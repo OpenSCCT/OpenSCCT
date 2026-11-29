@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenScct.Master;
+using OpenScct.Master.Player;
 using OpenScct.Master.Web;
 using Xunit;
 
@@ -20,6 +21,64 @@ public sealed class WebsiteNavigationTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]") });
+    }
+
+    private sealed class ReportFeed(Func<HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        public int Requests;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref Requests);
+            return Task.FromResult(respond());
+        }
+    }
+
+    [Fact]
+    public async Task ProgressReportsFollowTheFeedAndKeepItAcrossRestarts()
+    {
+        string directory = Directory.CreateTempSubdirectory("openscct-progress-feed-").FullName;
+        try
+        {
+            string sidecar = Path.Combine(directory, "project-progress.json");
+            using var stream = typeof(MasterHost).Assembly.GetManifestResourceStream("project-progress.json")!;
+            JsonNode report = JsonNode.Parse(stream)!;
+            JsonNode target = report["editions"]!.AsArray().Single(e => e!["id"]!.GetValue<string>() == "pc")!["targets"]![0]!;
+            target["label"] = "Feed checkpoint";
+            target["matched_bytes"] = 731;
+            target["matched_units"] = 1;
+            string served = report.ToJsonString();
+            File.WriteAllText(sidecar, served.Replace("Feed checkpoint", "Stale sidecar", StringComparison.Ordinal));
+
+            HttpStatusCode status = HttpStatusCode.OK;
+            using var feed = new ReportFeed(() => new HttpResponseMessage(status) { Content = new StringContent(served) });
+            using var client = new HttpClient(feed);
+            static string Label(ProjectProgressReport source) => source.ReadEditions().EnumerateArray()
+                .Single(e => e.GetProperty("id").GetString() == "pc").GetProperty("targets")[0].GetProperty("label").GetString()!;
+            Assert.Equal("Stale sidecar", Label(new ProjectProgressReport(sidecar)));
+
+            // Refresh before the first page, so no background refresh races the assertions below.
+            var progress = new ProjectProgressReport(sidecar, "https://feed.invalid/progress.json", client);
+            await progress.RefreshAsync();
+            Assert.Equal("Feed checkpoint", Label(progress));
+            Assert.Equal(served, File.ReadAllText(sidecar));
+
+            // A failed or malformed fetch keeps the last good report.
+            status = HttpStatusCode.BadGateway;
+            await progress.RefreshAsync();
+            served = "{\"schema_version\":1,\"editions\":[]}";
+            status = HttpStatusCode.OK;
+            await progress.RefreshAsync();
+            Assert.Equal("Feed checkpoint", Label(progress));
+
+            // A restarted master without a reachable feed serves the persisted copy.
+            Assert.Equal("Feed checkpoint", Label(new ProjectProgressReport(sidecar)));
+            Assert.Equal(3, feed.Requests);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]

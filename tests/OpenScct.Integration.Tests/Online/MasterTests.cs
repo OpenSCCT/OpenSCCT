@@ -19,6 +19,7 @@ public sealed class MasterTests
         {
             HttpUrl = "http://127.0.0.1:0", PublicHost = "127.0.0.1", UdpBind = "127.0.0.1", IntroducerPort = 0, RelayPort = 0,
             ProbePort = 0, HeartbeatSeconds = 5, ExpirySeconds = 15, RegistrationSeconds = 15,
+            ProgressReportUrl = null,
         };
         options.InviteKeys.AddRange(keys);
         return options;

@@ -121,6 +121,13 @@ public sealed class MasterOptions
     /// </summary>
     public string? DataDirectory { get; set; }
 
+    /// <summary>
+    /// The decomp progress report the /progress page polls every ten minutes (default: <c>reports/progress.json</c>
+    /// on the scct-decomp main branch). Empty: serve only <c>project-progress.json</c> in <see cref="DataDirectory"/>
+    /// and the copy built in.
+    /// </summary>
+    public string? ProgressReportUrl { get; set; } = Player.ProjectProgressReport.MainFeed;
+
     /// <summary>Discord sign-in. Accounts are on when both the client id and the secret are set.</summary>
     public DiscordOptions Discord { get; set; } = new();
 

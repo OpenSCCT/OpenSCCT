@@ -169,7 +169,7 @@ internal sealed partial class PlayerPortal
         GuideSection("retail-maps", "PC / Steam", "SCCT Map Manager", "Download and manage original, Enhanced and community maps for the retail PC Versus game.",
             Link("https://github.com/OpenSCCT/SCCT-Map-Manager", "Map Manager") + Link("https://github.com/OpenSCCT/SCCT-Maps", "Map collection")) + "</div></div>");
 
-    private readonly ProjectProgressReport _progressReport = new(options.ResolvePath(ProjectProgressReport.Filename));
+    private readonly ProjectProgressReport _progressReport = new(options.ResolvePath(ProjectProgressReport.Filename), options.ProgressReportUrl);
 
     private static (string Bytes, string Percent) Measure(JsonElement target)
     {

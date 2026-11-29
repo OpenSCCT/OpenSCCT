@@ -1,18 +1,44 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net.Http;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace OpenScct.Master.Player;
 
-/// <summary>Serves one immutable report per page, including during an atomic sidecar replacement.</summary>
-internal sealed class ProjectProgressReport(string path)
+/// <summary>
+/// Serves one immutable report per page. The report comes from the decomp repository's main branch when a feed is
+/// configured, then from the sidecar file (which each fetch refreshes), then from the copy embedded at build time.
+/// </summary>
+internal sealed class ProjectProgressReport
 {
     internal const string Filename = "project-progress.json";
+    internal const string MainFeed = "https://raw.githubusercontent.com/OpenSCCT/scct-decomp/main/reports/progress.json";
+    private const int MaxReportBytes = 1024 * 1024;
     private static readonly JsonElement Embedded = ReadEmbedded();
+    private static readonly Lazy<HttpClient> SharedClient = new(CreateClient);
+    private readonly string _path;
+    private readonly string? _feed;
+    private readonly HttpClient? _client;
+    private readonly TimeProvider _time;
     private readonly object _gate = new();
     private JsonElement _editions = Embedded;
+    private JsonElement? _fetched;
     private byte[]? _previous;
+    private DateTimeOffset _refreshAfter;
+    private Task? _refresh;
+
+    /// <param name="path">The sidecar file.</param>
+    /// <param name="feed">The report URL to poll, or null or empty to serve only the sidecar and the embedded copy.</param>
+    internal ProjectProgressReport(string path, string? feed = null, HttpClient? client = null, TimeProvider? time = null)
+    {
+        _path = path;
+        _feed = string.IsNullOrWhiteSpace(feed) ? null : feed;
+        _client = client;
+        _time = time ?? TimeProvider.System;
+    }
 
     private static JsonElement ReadEmbedded()
     {
@@ -26,24 +52,89 @@ internal sealed class ProjectProgressReport(string path)
     {
         lock (_gate)
         {
-            if (!File.Exists(path)) return _editions;
+            // Pages never wait for GitHub: a due refresh runs in the background and the next page shows it.
+            if (_feed is not null && _refresh is null && _time.GetUtcNow() >= _refreshAfter)
+                _refresh = Task.Run(RefreshAsync);
+            if (_fetched is JsonElement fetched) return fetched;
+            if (!File.Exists(_path)) return _editions;
             try
             {
-                byte[] data = File.ReadAllBytes(path);
+                byte[] data = File.ReadAllBytes(_path);
                 if (_previous is not null && data.AsSpan().SequenceEqual(_previous)) return _editions;
                 _previous = data;
-                using JsonDocument report = JsonDocument.Parse(data);
-                JsonElement root = report.RootElement;
-                if (root.GetProperty("schema_version").GetInt32() == 1 && ValidEditions(root.GetProperty("editions")))
-                    _editions = root.GetProperty("editions").Clone();
+                if (Parse(data) is JsonElement editions) _editions = editions;
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException
-                or KeyNotFoundException or InvalidOperationException or FormatException or OverflowException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                // Keep serving the last complete report if an operator supplies an unreadable or malformed file.
+                // Keep serving the last complete report if an operator supplies an unreadable file.
             }
             return _editions;
         }
+    }
+
+    /// <summary>Fetches the feed once. A failed or invalid fetch keeps the current report and retries sooner.</summary>
+    internal async Task RefreshAsync()
+    {
+        bool fetched = false;
+        try
+        {
+            using HttpResponseMessage response = await (_client ?? SharedClient.Value)
+                .GetAsync(_feed, HttpCompletionOption.ResponseContentRead, CancellationToken.None).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            byte[] data = await response.Content.ReadAsByteArrayAsync(CancellationToken.None).ConfigureAwait(false);
+            if (data.Length <= MaxReportBytes && Parse(data) is JsonElement editions)
+            {
+                lock (_gate) _fetched = editions;
+                fetched = true;
+                Persist(data);
+            }
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or InvalidOperationException)
+        {
+            // GitHub unreachable: keep serving what we have.
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                _refreshAfter = _time.GetUtcNow().AddMinutes(fetched ? 10 : 2);
+                _refresh = null;
+            }
+        }
+    }
+
+    /// <summary>Keeps the fetched report across restarts. Best effort: the in-memory copy is served either way.</summary>
+    private void Persist(byte[] data)
+    {
+        string temporary = _path + ".fetch";
+        try
+        {
+            if (File.Exists(_path) && File.ReadAllBytes(_path).AsSpan().SequenceEqual(data)) return;
+            File.WriteAllBytes(temporary, data);
+            File.Move(temporary, _path, overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            try { File.Delete(temporary); }
+            catch (Exception d) when (d is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>The editions of a complete schema-1 report, or null.</summary>
+    private static JsonElement? Parse(byte[] data)
+    {
+        try
+        {
+            using JsonDocument report = JsonDocument.Parse(data);
+            JsonElement root = report.RootElement;
+            if (root.GetProperty("schema_version").GetInt32() == 1 && ValidEditions(root.GetProperty("editions")))
+                return root.GetProperty("editions").Clone();
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException
+            or FormatException or OverflowException)
+        {
+        }
+        return null;
     }
 
     private static bool ValidEditions(JsonElement editions)
@@ -74,4 +165,11 @@ internal sealed class ProjectProgressReport(string path)
 
     private static bool HasText(JsonElement entry, string property) =>
         !string.IsNullOrWhiteSpace(entry.GetProperty(property).GetString());
+
+    private static HttpClient CreateClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = MaxReportBytes };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("OpenSCCT-PlayerHub/1.0");
+        return client;
+    }
 }
