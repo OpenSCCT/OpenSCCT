@@ -253,7 +253,7 @@ controller with the new state's name. The handlers that matter for gameplay:
     quick exit, no wait for the palm clip; the state change clears the flag) and, when the pistol was out, sets
     `bFireMode` to 1 so the spy keeps it drawn; the next frame after the change puts `bFireMode` back to 0. Ported in
     SPlayerController.ReloadedStateHooks.cs (the raised `bFireMode` is applied again in NativeComputeControlVariables,
-    since our input layer copies the held keys onto it every frame).
+    since OpenSCCT's input layer copies the held keys onto it every frame).
 37. `s_Binoculars_Def` (0x10017c00): the sniper torch fix (rule 6). The `*_GoTo` states and `GameEnded`, `s_Dead`
     set flags for Reloaded's own frame limiter and HUD (no gameplay effect).
 

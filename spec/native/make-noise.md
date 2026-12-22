@@ -65,4 +65,4 @@ Server only (rule 1). Nothing is replicated.
 1. The zone test of rule 6 compares a field at the same offset on the controller and on the noise maker; it reads
    as the zone of each, not confirmed. Bots treat every noise as a player's (rule 6 first branch).
 2. `HearingThreshold` has no reader in the SCCT native; bots use it as the hearing radius of a noise of loudness 1
-   (radius `HearingThreshold x sqrt(Loudness)`, the UE2 AI convention), which is our choice, not the original's.
+   (radius `HearingThreshold x sqrt(Loudness)`, the UE2 AI convention), which is an OpenSCCT choice, not the original's.

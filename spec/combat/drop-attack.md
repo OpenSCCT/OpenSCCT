@@ -77,7 +77,7 @@ technique, kills him). The same contact with a player wearing sticky-shocker ski
    16)`, message 16 (always, even if P died).
 6. `TellServerToFallAttack(Other)` (reliable owner-to-server RPC) is sent by the owner from `NotifyBump` in
    `PlayerFallingInerte`, `PlayerFallingKO` and `s_FallAfterGrabbedFromLedge` when Other is an SBasePawn whose top
-   (Z + 0.8 * CollisionHeight) is at or below our feet (Z - CollisionHeight), unless Other has sticky skin (rule 12).
+   (Z + 0.8 * CollisionHeight) is at or below the owner's feet (Z - CollisionHeight), unless Other has sticky skin (rule 12).
    Server: if `Other.Controller.CanBeDropAttacked()`: `Other.m_AttackedBy = attacker`; if the two have different
    SPawnType: `AddPoint(0, Other's controller, 16)` when the attacker is a spy, else `AddPoint(1, Other's controller,
    16)` (the victim's score receives the points: original quirk); attacker music 'Jingl_AsomDrop_Attac', victim

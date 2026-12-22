@@ -32,7 +32,7 @@ IReadOnlyList<MapPlaylist> filters = maps.GetMapFilters(); // All, Enhanced, Sto
 | `DisplayName` | the name every page shows, upper case as the original's menus (`ENHANCED AQUARIUS`) | the map's identity name upper-cased, else `SMapSettings.MapName` of `<Map>-i.utc` |
 | `Name` | the name Reloaded's lobby shows (`Enhanced Aquarius`) | the map's identity, else Reloaded's map name table, else the manifest title |
 | `SortName`, `VariantWord` | the name without its variant word (`Aquarius`, `Enhanced`), as Reloaded sorts and dims it | the identity's family and variant, else Reloaded's variant words |
-| `Kind` | `Versus` (hostable), `Menu` (Entry, Lobby), `Training` (TSP, TME), `Test` (our own TestRange, fixtures) | the original's map list rules; outside the original's list, maps converted from a real map and editor maps (`source.kind` `authored`) with a playable mode are `Versus` |
+| `Kind` | `Versus` (hostable), `Menu` (Entry, Lobby), `Training` (TSP, TME), `Test` (OpenSCCT's TestRange, fixtures) | the original's map list rules; outside the original's list, maps converted from a real map and editor maps (`source.kind` `authored`) with a playable mode are `Versus` |
 | `HostOrder`, `OriginalOrder` | index in `GetHostMaps()` (Reloaded order) and in the original's host list (-1 when not listed) | see "Order" |
 | `Modes` | one `MapModeInfo` per mode the original's mode box offers (Story, Disk Hunt, Deathmatch, Merc Deathmatch) | see "Modes" |
 | `DefaultMode` | the mode to preselect: Story when it plays, else the first that plays | |
@@ -170,7 +170,7 @@ later spawns use the map's starts, and a blocked spot falls back to a start
 | Tool | What |
 |---|---|
 | [tools/mapsweep](../tools/mapsweep) (`OpenScct.MapSweep`) | the sweep: `dotnet run --project tools/mapsweep -c Release -- --maps=all --modes=all --seconds=240 --parallel=6` |
-| `--maps=` | `all` (every installed map of the catalog: host, training, menu and our own maps), `host` (the host list), `enhanced` (the Enhanced versions, the E maps), `default` (the maps with no variant word, such as the D maps), or a comma list |
+| `--maps=` | `all` (every installed map of the catalog: host, training, menu and OpenSCCT's own maps), `host` (the host list), `enhanced` (the Enhanced versions, the E maps), `default` (the maps with no variant word, such as the D maps), or a comma list |
 | `--modes=` | `all`: one run per mode that plays on the map (the catalog's `Playable`; a front end map is loaded once as a server and as a client, not played), or a comma list (`Story,DiskHunt,Deathmatch,MercDeathMatch`); reports are then `<map>-<mode>.txt` |
 | `--side=merc`, `--bots=N`, `--mode=`, `--seed=`, `--out=` | the local player's side, the server bots (3: a 2v2), the mode without `--modes` (the one the host menu preselects: Story when it plays, else the first mode that plays), the seed, the report folder (default `local/test-results/mapsweep`); a tutorial is always played alone as its side (TSP spy, TME merc) |
 | `--catalog` | prints the map catalog (docs/MAPS.md "The map catalog") as a table, then the playlists |
@@ -304,7 +304,7 @@ Findings of this sweep beyond the bots:
   twice on the client around it; the same in every mode.
 - PanaD, PanaS (M): the two skylight spy starts hang 500 uu over the floor (listed below); a spy bot was seen inside
   the level geometry at (6077, -759, 53) in Story.
-- TestRange and the TestBox fixture (ours) end Deathmatch with a spy win: their Deathmatch missions have objectives
+- TestRange and the TestBox fixture (both made for OpenSCCT) end Deathmatch with a spy win: their Deathmatch missions have objectives
   (`game-modes.md` edge case); not a stock map.
 
 ## Results: Story and Deathmatch maps (earlier sweep of 2026-10-25, 240 s per map, seed 1; shots of the same day)
@@ -398,7 +398,7 @@ slow mode; walking keeps the 3000 test).
 ### Fixed: !next, !prev and Random Map could land on a tutorial or a test level
 
 The session moved through every listed map (`MapCatalog.ListMaps`, folder order), which holds the tutorials (TSP,
-TME), our TestRange and the fixtures: a player typing `!next` on TermD went to TestRange, and Random Map could
+TME), the TestRange and the fixtures: a player typing `!next` on TermD went to TestRange, and Random Map could
 draw TSP21 (it has a Story entry). The original's list (`GetMapList`) and Reloaded's lobby never show those.
 `!next`, `!prev` and Random Map now use `MapCatalog.RotationMaps()`, the host list in Reloaded's order, and the
 lobby room lists the same maps under the original's names. Test: `MapRotationTests` (two players over the network

@@ -22,7 +22,7 @@ OpenScct.Physics. Script-side movement is in spec/movement; this folder is the n
 Unit ids: native UFunctions keep their `nat:` ids; engine functions without a script binding use
 `eng:<CppClass>::<Function>` (not yet in re/inventory/inventory.json).
 
-Evidence tooling (tracked, our code): re/ghidra/scripts/physics/ (query server, type builder from the reflection
+Evidence tooling (tracked, the project's own code): re/ghidra/scripts/physics/ (query server, type builder from the reflection
 dumps, signature and naming helpers, editor-to-game matchers). Decompiled output stays in local/re-out/c/physics/.
 Names and addresses: re/ghidra/annotations/physics.json.
 

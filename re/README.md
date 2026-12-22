@@ -1,8 +1,8 @@
 # Reverse-engineering tools
 
-These tools turn observations of the original game into evidence for our
+These tools turn observations of the original game into evidence for the
 [behaviour specs](../spec/README.md). They identify the exact build being studied, collect
-reflection data, decode packages and keep our Ghidra names and comments in Git.
+reflection data, decode packages and keep the project's Ghidra names and comments in Git.
 
 Start with the [provenance rules](PROVENANCE.md). Game files, decompiled code, traces and
 Ghidra databases stay in ignored local folders.
@@ -24,7 +24,7 @@ Ghidra databases stay in ignored local folders.
 |---|---|
 | Binary hashes in `re/binaries.lock.json` | Game install, read-only |
 | Tools and Ghidra scripts | Python environment in `re/.venv-ghidra/` |
-| Our names, addresses, types and comments in `re/ghidra/annotations/` | Ghidra databases and logs in `local/ghidra/` |
+| The project's names, addresses, types and comments in `re/ghidra/annotations/` | Ghidra databases and logs in `local/ghidra/` |
 | Original specs and synthetic tests | Dumps, decompiled output and reports in `local/re-out/` |
 
 The [provenance guide](PROVENANCE.md) defines the full rules and exceptions.
@@ -69,7 +69,7 @@ scripting) and open `local\ghidra\SVM.gpr`.
 ## Scripts
 
 All scripts are Python run by PyGhidra (`@runtime PyGhidra`). Each one checks the program's SHA-256
-against the lock and refuses any other build. Names we add are user-defined symbols; a name typed in
+against the lock and refuses any other build. Names added here are user-defined symbols; a name typed in
 by hand is never overwritten by a script (the scripts keep track of the names they set themselves).
 
 | Script | Program | What it does |
@@ -80,7 +80,7 @@ by hand is never overwritten by a script (the scripts keep track of the names th
 | `13_statics_vtables.py` | game | Labels the 438 static `UClass` objects (`<CppClass>::PrivateStaticClass`) and the 193 vtables (`<CppClass>::vftable`, owner = nearest native class), and types the vtable slots as pointers |
 | `20_editor_guards.py` | editor | Names each guarded function from its `Class::Function` guard string, found through the MSVC exception tables (the string is pushed by the function's `catch(...)` handler) |
 | `21_editor_natives.py` | editor | Names the editor's exec thunks from its `GRegisterNative(index, func)` calls; a differing guard name is kept as a comment |
-| `30_export.py` | both | Exports our names, namespaces, function entries and comments to `re/ghidra/annotations/<id>.json` |
+| `30_export.py` | both | Exports the project's names, namespaces, function entries and comments to `re/ghidra/annotations/<id>.json` |
 
 Inputs from other repositories are read-only and machine-specific, so their paths live in the
 untracked file `local/re-inputs.json` (an environment variable or a script argument overrides it):
@@ -110,7 +110,7 @@ than editing the JSON by hand.
 
 `python -I re/tools/lock_binaries.py` rewrites `re/binaries.lock.json` from the install; `--check`
 verifies it. Scripts load it through `re/tools/binlock.py` (`verify_file`, `verify_sha256`,
-`locked_path`). Rewrite the lock only when we deliberately move to another build, and expect every
+`locked_path`). Rewrite the lock only for a deliberate move to another build, and expect every
 annotation file to need a fresh build afterwards.
 
 `re/tools/upkg.py` reads package headers, names, imports and exports of `System/_PC_/*.u`, enough

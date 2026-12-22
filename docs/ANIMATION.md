@@ -257,8 +257,8 @@ Reports: `local/difftest/anim/report.md` and one JSON per scenario (never tracke
 ## Clips in play: the gap table
 
 What the original plays in normal spy and merc play (execute-action.md, the goldens, the SPerso.PRO and SPerso.Def
-packages: 339 spy and 144 merc sequences, all named by the ported code or its generated defaults) against what our
-client drew. "Before" is the build Ryan tested (fa7fd88); "now" is after this wave. The play check is the
+packages: 339 spy and 144 merc sequences, all named by the ported code or its generated defaults) against what the
+OpenSCCT client drew. "Before" is the build Ryan tested (fa7fd88); "now" is after this wave. The play check is the
 `play-anim` smoke (below) and [tests/OpenScct.Game.Tests/Animation/ActionClipTests.cs](../tests/OpenScct.Game.Tests/Animation/ActionClipTests.cs).
 
 | Group | Original clips (examples) | Channel, by | Before | Now |
@@ -365,7 +365,7 @@ tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game 
   toe joints are 2.5 uu under the cylinder's bottom (crouched: PrePivot.Z 37.5, height 50; standing: 0 and 87.5;
   the original reads the same), and in part blends they go lower in both: the original's toes reach 12.8 uu under
   the floor while a crouched walk blends in (JoggCrAlFd0 at 0.6) and 14.5 uu while it stands up out of a walk
-  (WaitCrAlEd0 under the fading JoggStAlFd0 and JoggCrAlFd0); ours reach 8.8 (WaitCrAlEd0 under fading walk
+  (WaitCrAlEd0 under the fading JoggStAlFd0 and JoggCrAlFd0); OpenSCCT's reach 8.8 (WaitCrAlEd0 under fading walk
   channels) and 15.3 (play-crouch). Ryan's "up to 13 uu" for the player is the original's own blend. Bots: the
   play-inspect readings of up to 36 uu are proxies a tick behind their bot where the floor steps (the floor trace
   is taken under the new location while the mesh is drawn at the old one); placement is otherwise the server's.
@@ -419,7 +419,7 @@ session; clip fraction a second, loop time in brackets):
 
 The idle loops already ran at the original's rate. What looked like a fast, shuffling merc idle was the bots'
 turn on the clients: a standing bot's proxy turned 1.90 times as far as the bot on the server (MercBot1: 357468
-against 188575 yaw units standing in 40 s) because the Rotation our server pushes between position samples
+against 188575 yaw units standing in 40 s) because the Rotation the server pushes between position samples
 (net-proxy.md rule 3) turned the proxy at once, and the next proxy tick turned it back toward the last sample's yaw
 (rule 15), back and forth. In the original `ASBasePawn` overrides PostNetReceive (editor 0x1120be70, rule 15a): the
 received Rotation never turns a pawn standing on the world; it becomes the proxy's ReceivedRotation, the target the

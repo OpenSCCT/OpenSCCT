@@ -650,7 +650,7 @@ clear that flag again right after.
 - Game: exec 0x10ad6800, body 0x10ad6840, setPhysics 0x10ad29a0 (slot +0xfc), PlayAnim 0x10a23590 (slot
   +0x124).
 - Reloaded.Core: wrapper 0x10023740.
-- Tools (tracked, our code): re/ghidra/scripts/actions/ (ghserve.py, a30_names.py, a35_noreturn_fix.py,
+- Tools (tracked, the project's own code): re/ghidra/scripts/actions/ (ghserve.py, a30_names.py, a35_noreturn_fix.py,
   cases.py, compare_cases.py); names in re/ghidra/annotations/actions.json. Case splits stay in
   local/re-out/c/actions/cases/.
 - Clip names: the hard-coded FName indices resolve through the reflection name table; they match the Bridge's

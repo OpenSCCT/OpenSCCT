@@ -152,7 +152,7 @@ frequency-dependent decay, echo, modulation, reference frequencies, room rolloff
 
 Zone changes update the same effect instance and retain its delay state. A zone without an effect gets
 the native NULL fallback, at the start of a map too. (The original keeps the driver's Generic default until the first
-effect; ours departs from that since 2026-11-12, because in that room every 3D source feeds the reverb at full level
+effect; OpenSCCT departs from that since 2026-11-12, because in that room every 3D source feeds the reverb at full level
 whatever its distance, and a map with no zone effects, MoonD, stays in it for good.) All 232 distinct
 converted map blocks were tested against the original provider: 218 are accepted; 14 are rejected as whole
 updates, retaining the previous environment. The rewrite preserves those rejections. The original's malformed
@@ -225,7 +225,7 @@ belongs to: the Lobby's for the Lobby Room and the offline lobby, the Entry's fo
 loading pages, the results and the round's scene (its map plays its own Song). A change of track fades the old one
 out over 2 s (PlayMusic's minimum) and starts the new one at once, on `SvmMenuMusic` at the menu music volume, without the
 Sound's own gain (as the map music). It also plays the lobby's join sound (rl:qol.lobby, rl:audio.join: which sound
-Reloaded plays is not decoded; ours is `Interface.Menu.bip_message` at its own gain, on `SvmMenuSound`). Headless
+Reloaded plays is not decoded; OpenSCCT uses `Interface.Menu.bip_message` at its own gain, on `SvmMenuSound`). Headless
 runs and `SVM_AUDIO_MUTE=1` play nothing.
 
 Volume sliders (Options, Audio) each drive a bus under Master: sound effects (`SvmWorld`, `SvmFlat`, the reverb
@@ -310,7 +310,7 @@ yaw instead of along the foot bone, and the texture's axes on the floor are esti
 
 ## Not done yet
 
-- Doppler (rule 17) is our pitch change on the Godot voice: DirectSound's own arithmetic and its speed of sound are
+- Doppler (rule 17) is a pitch change on the Godot voice: DirectSound's own arithmetic and its speed of sound are
   not read (343 m/s taken). The distance factor is decoded (UUNIAudioSubsystem::SetViewport and ReinitDirectSound set
   the listener's SetDistanceFactor to 0.0127, then SetRolloffFactor(RollOff) and SetDopplerFactor(DopplerFactor)).
 - Bone sources heard from the server: `ClientHearSound` sends BoneIdx 0 (the server has no skeleton to number the

@@ -12,7 +12,7 @@ test commands, see [development](DEVELOPMENT.md) and [testing](TESTING.md).
 
 ## Write the specification first
 
-A C# port needs a spec anchor in `spec/<subsystem>/`. Describe the behavior in our own
+A C# port needs a spec anchor in `spec/<subsystem>/`. Describe the behavior in your own
 words: rules, constants, state changes, network roles and evidence. Evidence may be a
 native address, a decompiler unit or a recorded scenario.
 

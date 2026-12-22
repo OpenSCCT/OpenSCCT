@@ -95,7 +95,7 @@ None (the manager has no states; slots are free or timed).
   draw.
 - The effect actors and decals are local to each machine (RemoteRole None), so a client that joins later sees only
   impacts made after it.
-- Port note: our combat bridge carries owner-only calls, so the broadcast is sent as one server-to-owner call per
+- Port note: the combat bridge carries owner-only calls, so the broadcast is sent as one server-to-owner call per
   connected player (the same set of machines as the manager's channels, since the manager is always relevant).
 - Pawn impacts also carry a decal-suppression flag, so a destroyed pawn whose actor reference arrives as null
   cannot leave a floating world decal.

@@ -439,9 +439,9 @@ and the JUnit file are uploaded as the `godot-smoke` artifact.
 ### Godot --import crash
 
 `--import` of a fresh project crashed now and then (exit 139, a segmentation fault in Git Bash; 5 of 72 runs here),
-in the glsl importer (the log stops at `reimport | svm_display_post.glsl`) or at exit. A project holding only our three
-`.glsl` files crashed the same way (1 in 30), an empty project never (0 in 30), and ours without its autoloads still
-did (1 in 30): Godot 4.7.2's headless glsl import, which our compute shaders trigger. They are now imported with the
+in the glsl importer (the log stops at `reimport | svm_display_post.glsl`) or at exit. A project holding only OpenSCCT's three
+`.glsl` files crashed the same way (1 in 30), an empty project never (0 in 30), and OpenSCCT's without its autoloads still
+did (1 in 30): Godot 4.7.2's headless glsl import, which OpenSCCT's compute shaders trigger. They are now imported with the
 `keep` importer (exported as they are) and compiled on the rendering device at run time
 (`Render/ComputeShaderSource.cs`, used by the display post pass, the vision blur and the spot shadow depth pass):
 0 crashes in 40 imports of the full project and in 30 of the three-file project. The post pass draws as before (the

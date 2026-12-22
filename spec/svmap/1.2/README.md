@@ -371,7 +371,7 @@ Unresolved or deleted carriers provide no grab. Static GEs, including all legacy
 Packages using attachments require the matching client/server implementation; `platform` still means the original
 console platform selector and is never a mover reference.
 
-A GE without `attachedTo` that lies on a mover is attached when the map loads (`PhysicsWorld.AttachGEsToMovers`, ours:
+A GE without `attachedTo` that lies on a mover is attached when the map loads (`PhysicsWorld.AttachGEsToMovers`, an OpenSCCT rule:
 the original keeps every GE in the level's static partition and none moves). A map in the original's format has only
 world-space GEs and nothing that names an actor, so the tie is read from where the actors stand at load: both ends and
 the middle of the GE are within a box of half size 2, 4, 8 or 16 uu of the mover's collision, and nothing else (BSP, a

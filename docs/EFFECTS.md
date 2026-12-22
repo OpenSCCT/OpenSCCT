@@ -243,7 +243,7 @@ on every machine through the action stream.
   floor shows the straight line of that surface; not yet compared with a capture of the original.
 - Map mesh emitters draw the map library's copy of their mesh (docs/RENDERING.md#emitters). Not done: a
   UseParticleColor tint over the mesh's own materials (no map uses it), and with UseMeshBlendMode off the decoded
-  particle material takes the mesh section's texture only when it is a plain bitmap (we draw the sub-emitter's
+  particle material takes the mesh section's texture only when it is a plain bitmap (OpenSCCT draws the sub-emitter's
   Texture); no map uses that either.
 - Beams (spec/native/emitters.md rule 25): the low and high frequency noise is drawn as decoded (points made at
   spawn, a strip through them). Not done: branches (no SCCT beam names a BranchEmitter, so none spawns in the

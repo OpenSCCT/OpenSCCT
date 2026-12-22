@@ -1,7 +1,7 @@
 # Answers from the fidelity pass (sim against the real-game goldens)
 
 Rules confirmed in the native code while closing the findings of docs/spikes/R4-sim-vs-game.md (F1 to F12), and the
-spec errors they exposed. Each section gives the rule in our own words, the evidence (editor and game addresses,
+spec errors they exposed. Each section gives the rule in the project's own words, the evidence (editor and game addresses,
 golden scenarios, the editor's live collision queries) and the spec that needs the change. Spec owners fold these
 in; the port already follows them.
 

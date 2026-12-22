@@ -1,7 +1,7 @@
 # Sidearm art sources
 
 The pistols are adapted from four free CC-BY 4.0 assets by Joche007, IVA, Neerhom_mod and ELIZION. The original
-downloads, source URLs and licenses are under `sources/`; [CREDITS.txt](CREDITS.txt) records authorship and our changes. The
+downloads, source URLs and licenses are under `sources/`; [CREDITS.txt](CREDITS.txt) records authorship and the changes made. The
 suppressor and speedloader are original OpenSCCT parts. Run `author.py` in Blender with `--repo <checkout>` to
 regenerate the editable `.blend` scenes, third-person parts, speedloader and rendered icons under `export/`.
 

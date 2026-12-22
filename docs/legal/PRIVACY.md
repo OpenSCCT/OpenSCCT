@@ -1,21 +1,21 @@
 # OpenSCCT Privacy Policy
 
-Last updated: 18 November 2026
+Last updated: 22 December 2026
 
 This explains what OpenSCCT (the game, the launcher, the master server and the OpenSCCT Discord app) collects and
-why. We keep it to what the game needs. We don't sell data, show ads or track you across other sites.
+why. It collects only what the game needs. OpenSCCT doesn't sell data, show ads or track you across other sites.
 
 ## Signing in with Discord (optional)
 
-Signing in is optional; you can play offline, on LAN and on open servers without it. If you sign in, we ask Discord
-for the `identify` scope only. We store:
+Signing in is optional; you can play offline, on LAN and on open servers without it. If you sign in, OpenSCCT asks Discord
+for the `identify` scope only. It stores:
 
 - your **Discord user id**, to know which account is yours;
 - the **player name** you choose, and your past names;
 - your **stats, achievements, unlocks and synced game settings**;
-- a **sign-in token** (we keep only a hash of it).
+- a **sign-in token** (only a hash of it is kept).
 
-We don't ask for or store your email, password, friends list or servers.
+OpenSCCT doesn't ask for or store your email, password, friends list or servers.
 
 ## Player website
 
@@ -29,13 +29,13 @@ It applies to historical website pages as well as new ones. Administrators can s
 Website privacy does not hide your name during gameplay or change existing recordings or scoreboards saved on
 players' computers.
 
-Website sign-in uses necessary browser cookies for a session and short-lived sign-in state. We store only a hash
+Website sign-in uses necessary browser cookies for a session and short-lived sign-in state. OpenSCCT stores only a hash
 of each session token, along with its account, creation and last-used times and a form-protection token. You can
-end individual game or website sign-ins, or sign out other sessions, from your account. We do not use advertising
+end individual game or website sign-ins, or sign out other sessions, from your account. The website does not use advertising
 or analytics cookies. Discord identifiers, connection addresses, session credentials, previous names, synced
 controls and administrative records are not shown on public profile pages.
 
-When you change cosmetics or your title on the website, we store your selection and its revision so the game can
+When you change cosmetics or your title on the website, OpenSCCT stores your selection and its revision so the game can
 synchronize it without overwriting unrelated settings. Account and moderation changes are audited to help resolve
 conflicts and prevent misuse.
 
@@ -60,12 +60,12 @@ offline, cleanup resumes after startup.
 ## Discord Rich Presence
 
 If the Discord app is running, the game shows your current activity (menu, map, mode, team, server name, player
-count) on your Discord profile, and lets friends join you. This goes to Discord on your own PC; it is not sent to us.
+count) on your Discord profile, and lets friends join you. This goes to Discord on your own PC; it is not sent to OpenSCCT.
 You can turn it off in Options → HUD → "Discord status".
 
 ## Sharing
 
-Public profile and match information is visible to website visitors as described above. We also share data with
+Public profile and match information is visible to website visitors as described above. OpenSCCT also shares data with
 the services that run OpenSCCT (the server host and cloud storage for demos) and when required by law.
 Discord's handling of your data is covered by
 [Discord's Privacy Policy](https://discord.com/privacy).
@@ -78,7 +78,7 @@ Account data and reported scoreboards are kept while your account exists; scoreb
 deleted with match timelines or demos. Demos are deleted after 7 days. Locally saved scoreboards remain on the
 computer where they were saved. To have your account and its data
 deleted, open an issue at [github.com/OpenSCCT/OpenSCCT/issues](https://github.com/OpenSCCT/OpenSCCT/issues) (don't
-post personal details there; we'll follow up). You can also remove the OpenSCCT app under Discord → User Settings →
+post personal details there; OpenSCCT will follow up). You can also remove the OpenSCCT app under Discord → User Settings →
 Authorized Apps.
 
 ## Children

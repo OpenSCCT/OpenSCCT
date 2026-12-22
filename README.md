@@ -13,7 +13,7 @@ You can play the original game from your own copy. You can also play Spies vs. M
 
 ## Play
 
-Start with **OpenSCCT Godot**, our rebuilt Spies vs. Mercenaries. It needs Chaos Theory installed from Steam. The launcher doesn't accept other copies for the rebuilt versions yet. It copies the maps, characters and sounds it needs and leaves your original files alone.
+Start with **OpenSCCT Godot**, a rebuilt Spies vs. Mercenaries. It needs Chaos Theory installed from Steam. The launcher doesn't accept other copies for the rebuilt versions yet. It copies the maps, characters and sounds it needs and leaves your original files alone.
 
 1. Download **OpenSCCT.Launcher.exe** from the [latest release](https://github.com/OpenSCCT/OpenSCCT/releases/latest) and put it in its own folder.
 2. Open it, choose **OpenSCCT Godot** and install it. The launcher looks for your Steam copy of the game.
@@ -49,7 +49,7 @@ OpenSCCT is still being built. Expect bugs and differences from the original.
 
 ## Rebuilding the original code
 
-We are also rebuilding the original game's source code, piece by piece.
+The original game's source code is also being rebuilt, piece by piece.
 
 > [!IMPORTANT]
 > | Original PC game | Matched so far |

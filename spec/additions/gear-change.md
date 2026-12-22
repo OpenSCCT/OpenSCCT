@@ -3,7 +3,7 @@
 The original game picks gear once, on the loading screen, from the player's profile (`spec/equipment/loadouts.md`).
 This port has no profile, so before this addition every player always got the fixed side kit. The gear change lets a
 player pick a kit at any time, with rules that keep it fair. Nothing here is a port: there is no `[PortOf]` and no
-provenance tag. The numbers are our own and live in `OpenScct.Game.Equipment.GearK` and `OpenScct.Server.Hub.HubK`.
+provenance tag. The numbers are original to OpenSCCT and live in `OpenScct.Game.Equipment.GearK` and `OpenScct.Server.Hub.HubK`.
 
 ## Rules
 
@@ -70,7 +70,7 @@ provenance tag. The numbers are our own and live in `OpenScct.Game.Equipment.Gea
        slot's old gadget) and goes back. Cancel or Escape goes back without a change.
    - Icons are the HUD atlases' tiles at each class's IconU/IconV; the portraits and icons show in both menu looks,
      and the frames and background follow the menu look (the Modern look draws the same shapes in its colours).
-   - A line under the Equipment page states the rule (our addition).
+   - A line under the Equipment page states the rule (an OpenSCCT addition).
 
 ## Constants
 

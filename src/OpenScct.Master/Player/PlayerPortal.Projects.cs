@@ -219,7 +219,7 @@ internal sealed partial class PlayerPortal
     private static string ProgramPanel(ProgramProgress program)
     {
         string unconfirmed = program.Unconfirmed > 0
-            ? $"<p>Another {CoverageRate(program.Unconfirmed, program.Total)} matches too. We still need to confirm which compiler settings the original used.</p>"
+            ? $"<p>Another {CoverageRate(program.Unconfirmed, program.Total)} matches too. The compiler settings the original used still need to be confirmed.</p>"
             : "";
         return $"""
             <article class="program">
@@ -234,7 +234,7 @@ internal sealed partial class PlayerPortal
     {
         long functions = programs.Sum(p => p.Functions + p.UnconfirmedFunctions);
         string started = functions == 0 ? "No functions match yet." : functions == 1 ? "One function matches so far." : Functions(functions) + " match so far.";
-        return $"<p class=\"program-pending\">There is no percentage for this version yet. First we have to work out how much of each file on the disc is code. {started}</p>";
+        return $"<p class=\"program-pending\">There is no percentage for this version yet. The amount of code in each file on the disc has to be worked out first. {started}</p>";
     }
 
     private IResult ProjectProgress(HttpContext c)
@@ -244,7 +244,7 @@ internal sealed partial class PlayerPortal
         var body = new StringBuilder($"""
             <div class="project-site progress-page">
               <header class="hub-page-head"><h1>Rebuilding the original game</h1>
-                <p>We are rewriting the code of Splinter Cell Chaos Theory, one piece at a time. A piece counts as matched when it compiles into exactly the same bytes as the original game.</p></header>
+                <p>The code of Splinter Cell Chaos Theory is being rewritten, one piece at a time. A piece counts as matched when it compiles into exactly the same bytes as the original game.</p></header>
               <ul class="grid-key"><li class="key-matched">Matched</li><li class="key-unconfirmed">Matches, settings not confirmed</li><li class="key-left">Still to do</li></ul>
               <p class="grid-note">Each square is 16 KB of the game’s code. The squares show how much is done, not which parts.</p>
             """);
@@ -255,7 +255,7 @@ internal sealed partial class PlayerPortal
                      .OrderByDescending(e => e.Programs.Any(p => p.Total > 0)))
         {
             string name = edition.Id == "ps2" ? "PlayStation 2 game" : "PC game";
-            body.Append($"<section id=\"{H(edition.Id)}\" class=\"hub-section\"><header class=\"hub-heading\"><h2>{name}</h2>{Link("/projects/" + edition.Id + "/decomp", "How we match it")}</header>");
+            body.Append($"<section id=\"{H(edition.Id)}\" class=\"hub-section\"><header class=\"hub-heading\"><h2>{name}</h2>{Link("/projects/" + edition.Id + "/decomp", "How it’s matched")}</header>");
             foreach (ProgramProgress program in edition.Programs.Where(p => p.Total > 0).OrderByDescending(p => (decimal)p.Matched / p.Total))
                 body.Append(ProgramPanel(program));
             List<ProgramProgress> pending = edition.Programs.FindAll(p => p.Total <= 0);

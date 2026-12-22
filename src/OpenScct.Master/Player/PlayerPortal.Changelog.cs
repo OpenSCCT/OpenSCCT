@@ -25,7 +25,7 @@ internal sealed partial class PlayerPortal
             Link("/download", "Download the latest version →", "button secondary")));
         foreach (var product in new[] { (Feed: game, Name: "game", Url: ReleaseChangelog.ReleasesUrl), (Feed: editor, Name: "Editor", Url: ReleaseChangelog.EditorReleasesUrl) })
             if (product.Feed.Unavailable)
-                body.Append("<p class=\"notice\" role=\"status\">We could not check for new ").Append(product.Name).Append(" updates. ")
+                body.Append("<p class=\"notice\" role=\"status\">New ").Append(product.Name).Append(" updates could not be checked. ")
                     .Append(product.Feed.Entries.Count > 0 ? "The last available notes are shown below. " : "")
                     .Append(Link(product.Url, "Read " + product.Name + " updates on GitHub ↗")).Append("</p>");
         if (entries.Length == 0 && !game.Unavailable && !editor.Unavailable)

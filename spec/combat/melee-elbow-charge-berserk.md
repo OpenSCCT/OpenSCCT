@@ -374,7 +374,7 @@ stateDiagram-v2
   ForceRotateTo stores FRTarget and nothing turns the merc, as in the port; the double-tap quick turn does not
   exist on PC either.
 
-- Whether a proxy merc in our port draws the relayed 315 and 8 clips: not confirmed by reading (the relay and the
+- Whether a proxy merc in the port draws the relayed 315 and 8 clips: not confirmed by reading (the relay and the
   shared ExecuteAction look complete); the two-world test of the brief settles it.
 
 ### Resolved

@@ -78,7 +78,7 @@ master see (`SessionPhase`):
    docs/MENUS.md): map, mode, time limit, both sides' lives (the kill limit in Merc Deathmatch), respawn delay, Disk
    Hunt's disk counts, revenge and games in a row, the voice chat mode (Modern, Classic, Team, Open), voice in the
    lobby and random map, starting from the map's own settings for the mode (`LobbySetup.ForMap` over
-   `OpenScct.Game.Modes.MatchSetup.Defaults`), and our own bot rows (Bots, Bots per Side, Bot Skill; see "Bots"
+   `OpenScct.Game.Modes.MatchSetup.Defaults`), and OpenSCCT's bot rows (Bots, Bots per Side, Bot Skill; see "Bots"
    below). Any change of the setup un-readies the players (the host need not be
    ready); Merc Deathmatch moves everyone to the mercenaries and Switch Team does nothing there.
    - Who may change the setup: the listen host (proved by its host key) or an authenticated admin; on a dedicated
@@ -127,7 +127,7 @@ goes back to its lobby.
 
 A player who drops out of a round, whatever the cause (a crash, Alt+F4, a killed process, a dead PC, a lost
 connection, or leaving through the menu), is offered the round again the next time the game shows its main menu,
-as long as the round is still being played. Our addition; the original's reconnect take-over
+as long as the round is still being played. An OpenSCCT addition; the original's reconnect take-over
 (`SGameInfo.Login`) only works before the match starts.
 
 - **The server keeps his place** (`OnlineServer.Rejoin.cs`): a person on a side who leaves while the session is
@@ -221,7 +221,7 @@ clients ignore it.
 
 ### Bots
 
-The original has no bots in a network session; ours are an addition. The host sets them on the Create Session page
+The original has no bots in a network session; OpenSCCT adds them. The host sets them on the Create Session page
 (and in the lobby's Session Parameters, like every other row): **Bots** Off, **Per Side** (Bots per Side, 1 to 12, on
 each side) or **Fill Slots** (each side filled to half of Max Players, the spies taking the odd place), and **Bot
 Skill** Easy, Normal, Hard or Expert (docs/AI.md, "Difficulty"). The dedicated server's console has
@@ -786,8 +786,8 @@ the lives and respawn change from the next round. Its rounds:
 Everything runs on the server (`OnlineServer.Practice.cs`); the tank rule is a level service (`PracticeRules`) that
 `SPlayerController.PawnTakeDamage` asks before any reaction, installed on the round's map on the server only. The
 server's info (flag bit 8) and its master listing say practice, and the server browser shows "(practice)" after the
-mode. Reloaded's exact `!regen` and `!tank` effects are not decoded; the rate above is ours. Its extra ammunition is
-not decoded either; `!ammo` is ours: ammunition is kept by the player's own machine, so the server sends it the ammo
+mode. Reloaded's exact `!regen` and `!tank` effects are not decoded; the rate above is OpenSCCT's choice. Its extra ammunition is
+not decoded either; `!ammo` is an OpenSCCT addition: ammunition is kept by the player's own machine, so the server sends it the ammo
 crate's `ReloadAmmoStock` call (a server-to-client function in the original too).
 
 Bans (rl:ac.bans) are by account, player key, install id and address (no hardware fingerprints), with an optional end.
@@ -854,8 +854,8 @@ kick, ban, voice ban, Alternate Mode, the briefing, countdown, chat), the round 
 the local input; the HUD, chat and scoreboard work as offline; the HUD's ping column reads `PRI.Ping`, which the
 server sets from the connection's round trip), the results (ready for the next round, back to lobby for the host,
 leave), and the main menu with the reason when a visit ends. Online settings live in `user://online.cfg` (master,
-invite key, saved addresses, connect path, hosting choices, install id). The master and invite key start as our
-AWS master, `https://master.lumbridge.co.uk` (`OnlineSettings.DefaultMasterUrl`, `DefaultInviteKey`); a saved file
+invite key, saved addresses, connect path, hosting choices, install id). The master and invite key start as the
+project's AWS master, `https://master.lumbridge.co.uk` (`OnlineSettings.DefaultMasterUrl`, `DefaultInviteKey`); a saved file
 with no master picks it up once (`[master] defaults`), and a player who clears it afterwards keeps it cleared. Smoke
 runs (isolated settings) keep the master empty.
 
@@ -1094,7 +1094,7 @@ dotnet run --project src/OpenScct.Server.Cli -- --online --master http://127.0.0
   destination address but not for another is not caught and shows as needs intro (the relay is still tried after
   a failed punch).
 - No IPv6 pinholes for listen hosts: Godot's `Upnp` has no IPv6 firewall control (WANIPv6FirewallControl's
-  AddPinhole), so it would need our own UPnP SOAP client; a host behind an IPv6 firewall is reached through the
+  AddPinhole), so it would need a custom UPnP SOAP client; a host behind an IPv6 firewall is reached through the
   punch or the relay as before. The host's own addresses sent to the master (players on the same network try them
   first) are its IPv4 ones, then up to two IPv6 ones (global or unique local, stable before temporary; no link-local).
 - Lag compensation is on by default, as in Reloaded (ceiling 120 ms as Reloaded); real-link behavior needs gameplay validation in addition to automated checks. The map list's playlists (rl:qol.lobbymaps) show variant words as part of the

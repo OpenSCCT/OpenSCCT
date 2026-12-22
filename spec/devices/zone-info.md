@@ -42,7 +42,7 @@ SShaker shake events limited to one zone, SAlarmZoneInfo (alarm zones), and the 
    nothing. The LevelInfo is always in its own zone. Clients run the same lookup for replicated actors when their
    smoothed position is applied.
 3. Refresh first leaves the current zone (ActorLeaving) and puts the actor in the LevelInfo's zone, so entering a
-   real zone sends ActorEntered. In our port map start runs after the begin-play passes (the physics binds after
+   real zone sends ActorEntered. In the port, map start runs after the begin-play passes (the physics binds after
    the load); the original zones actors before PreBeginPlay (estimated, no map relies on the order: no
    SAlarmZoneInfo is placed).
 4. ZoneInfo.ActorEntered and ActorLeaving are empty; Actor.ZoneChange is empty. Subclass SAlarmZoneInfo uses

@@ -208,8 +208,8 @@ not decoded) runs the view at threshold 255. At threshold 255 nothing passes (L 
 (0x10963090) reads the scene before any composite and runs the driver in mode 1 with its own tint (not ported, see open
 issues); thermal, motion and EMF have their own passes. With FlashColor.A set the driver runs mode 2 (ps 0x10c4e920,
 the frame lerped to FlashColor first) and the composite adds the flash colour (ps 0x10c4eb10); no script sets it, so
-mode 2 is not ported. The original asks for texture filter 5 (gaussian cubic) for the bright pass's 2x reduction; we
-sample bilinear.
+mode 2 is not ported. The original asks for texture filter 5 (gaussian cubic) for the bright pass's 2x reduction; OpenSCCT
+samples bilinear.
 
 **Distance fog.** The retail renderer uses linear table fog on view depth (D3D W fog: FOGTABLEMODE linear when the
 device has table and W fog, 0x1095d640). The rewrite's registered cameras use Enhanced B5 radial distance, BSP zone
@@ -857,7 +857,7 @@ Lights with `UsesLightBeam` and a `LightBeamMesh` (200 placed, `TestMapStaticM.A
   RiveE's and FactD's beams disappear from views where the game shows them.
 - A map light that is not an LE_ESpotShadow light draws no beam (BankD's and BankP's red alarm lights,
   STriggerLight10185 and 11326, LightType 2 with UsesLightBeam): the game after the vault opens, and an original
-  capture with both switched on, show none where ours filled the vault chamber with a pink fan.
+  capture with both switched on, show none where OpenSCCT filled the vault chamber with a pink fan.
 - A beam whose light projects a texture (EchelonLightMaterial, 66 of the 202) draws at `ProjectedBeamGain` (0.3) of
   that. Measured on BankD's vault lamp (STriggerLight1680, switched on by the vault event) against the game: its beam
   adds 60 to 77 of 255 seen from inside, where the rule above gave a solid white cone from every side. Which stage of
@@ -921,7 +921,7 @@ colour through the EMF pass, the thermal sky the table's far, cold end).
 - The camera basis is UE right, up and backward through `UeSpace` (Godot cameras look down -Z).
 - FovAngle is horizontal over a 4:3 picture; wider pictures add width (Hor+), so the vertical angle is
   `2 atan(tan(FovAngle / 2) x 3 / 4)` whatever the aspect (measured on the 1280x720 captures).
-- The projection is shifted half a pixel down and right: phase correlation of every capture against our renders gave
+- The projection is shifted half a pixel down and right: phase correlation of every capture against OpenSCCT's renders gave
   (0.5, 0.5) px, D3D's pixel centre convention. The shift alone raised SteeE's median SSIM from 0.922 to 0.966.
 - Near 2 uu, far 65536 uu.
 - `RendMap` picks the vision mode (below). `BinocularsOn` and `BinocularsOverlay` are the binocular hook: the HUD's

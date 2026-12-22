@@ -29,7 +29,7 @@ For build instructions and the current implementation, start with the
 
 ## Read the evidence
 
-Specs are written in our own words. Their evidence usually points to decoded behaviour,
+Specs are written in the project's own words. Their evidence usually points to decoded behaviour,
 measurements from the original, or a test scenario. **Estimated** means the behaviour still
 needs confirmation. An address or function name identifies evidence; it does not prove the
 current port behaves correctly.

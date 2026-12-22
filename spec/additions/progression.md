@@ -2,7 +2,7 @@
 
 A Call of Duty 4 style rank for signed-in players: XP from counted rounds and achievements, 55 levels, 10 prestiges
 each with its own emblem, a master prestige emblem at the very end, and titles to show under the name. Nothing here
-is a port: there is no `[PortOf]` and no provenance tag. The numbers are our own and live in
+is a port: there is no `[PortOf]` and no provenance tag. The numbers are original to OpenSCCT and live in
 `OpenScct.Net.Cosmetics.ProgressionK`.
 
 ## Rules

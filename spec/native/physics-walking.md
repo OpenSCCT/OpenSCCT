@@ -110,7 +110,7 @@ While T > 0 and Iterations < 8 and the Controller still exists:
      - hit with (Hit.Actor != Base or FloorDist > 1.42): MoveActor(Down) (drop to it), then SetBase(Hit.Actor)
        when it changed;
      - else when FloorDist < 1.39: MoveActor((0, 0, 1.405 - FloorDist)) and keep the floor normal (Time 0).
-   - Otherwise (a steep surface we are moving into): move by the down vector projected on that surface,
+   - Otherwise (a steep surface the pawn is moving into): move by the down vector projected on that surface,
      `F = N (N . (0, 0, 34)) - (0, 0, 34)`, zeroed when `|F|^2 < 0.009`; then SetBase on change.
 8. Walkable floor hit (Time < 1, Normal.Z >= 0.7): next iteration. (The UE2 slope slide that follows is dead code
    here: it needs `Normal.Z * 8 < 3.3`.)

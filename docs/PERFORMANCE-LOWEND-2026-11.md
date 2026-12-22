@@ -60,7 +60,7 @@ Load times include one-off pipeline compiles on the first run after a shader cha
 
 ### Plain depth pre-pass
 
-Godot's Forward+ depth pre-pass ran our whole world shader a second time. Every world material:
+Godot's Forward+ depth pre-pass ran the whole world shader a second time. Every world material:
 
 - wrote the stencil
 - wrote `POSITION`
@@ -140,11 +140,11 @@ With shading as simple as the original's, Godot's Forward+ frame still costs abo
 pre-pass 1.1, opaque 1.1, screen copy 1.0, depth copy 0.5, tonemap 0.85, and the frame takes 6.9 ms in all. AquaE adds
 four spot-shadow SubViewport renders (3.8 ms, each with its own tonemap and copies; kept live by gameplay objects on
 the World layer) and 1.8 ms of rain. The original draws straight into an 8-bit back buffer with none of these passes,
-so matching it needs our own 3D renderer on Godot's RenderingDevice, with Godot keeping UI, audio and input.
+so matching it needs a custom 3D renderer on Godot's RenderingDevice, with Godot keeping UI, audio and input.
 
-## A renderer of our own (RenderingDevice prototype, 2026-11-09)
+## A custom renderer (RenderingDevice prototype, 2026-11-09)
 
-To find out whether our own renderer on Godot's RenderingDevice would beat Forward+, we built a prototype: `perf/rd-proto`, `game/Scripts/Render/RdProto/`, switched on with `SVM_RD_PROTO=1`. It draws only the static map cells, as texture × (lightmap + vertex light). That is the same shading as the "trivial" Forward+ ceiling run. Godot's 3D is turned off; the image is shown under the HUD through a `Texture2DRD`.
+To find out whether a custom renderer on Godot's RenderingDevice would beat Forward+, a prototype was built: `perf/rd-proto`, `game/Scripts/Render/RdProto/`, switched on with `SVM_RD_PROTO=1`. It draws only the static map cells, as texture × (lightmap + vertex light). That is the same shading as the "trivial" Forward+ ceiling run. Godot's 3D is turned off; the image is shown under the HUD through a `Texture2DRD`.
 
 | UHD 770, 2560×1440 | SteeE | AquaE |
 |---|---|---|
@@ -195,15 +195,15 @@ An HDMI cable from the motherboard now feeds a display nobody watches (physical 
 
 ## The world drawn inside Godot's frame (2026-11-09, `perf/rd-world`)
 
-The first prototype (`SVM_RD_PROTO=1`) turns Godot's 3D off, so its 200 FPS is the cost of a trivially shaded world and nothing else: no characters, objects, effects, shadows or post. `SVM_RD_PROTO=frame` measures the other way round. Godot's frame stays whole, and only the merged map cells and the sky zone are drawn by our code, with the same trivial shading (texture × (lightmap + vertex light)):
+The first prototype (`SVM_RD_PROTO=1`) turns Godot's 3D off, so its 200 FPS is the cost of a trivially shaded world and nothing else: no characters, objects, effects, shadows or post. `SVM_RD_PROTO=frame` measures the other way round. Godot's frame stays whole, and only the merged map cells and the sky zone are drawn by custom code, with the same trivial shading (texture × (lightmap + vertex light)):
 
 - A compositor effect on the main camera runs between Godot's depth pre-pass and its opaque pass (`RdProtoFrameEffect`, `EFFECT_CALLBACK_TYPE_PRE_OPAQUE`).
 - It draws into Godot's own colour and depth buffers with the projection and view of Godot's scene data (`RenderSceneData.GetCamProjection`, which already holds the y flip and reverse Z), so both renderers share one depth buffer.
-- The environment's background mode is Keep, so Godot's opaque pass loads our colour instead of clearing it (`render_forward_clustered.cpp`, `load_color`). We clear the colour ourselves.
+- The environment's background mode is Keep, so Godot's opaque pass loads the custom pass's colour instead of clearing it (`render_forward_clustered.cpp`, `load_color`). The custom pass clears the colour itself.
 - The cells leave the main camera's cull mask (`StaticWorld`, and `Sky` when the main view draws the sky zone). The shadow cameras still draw them. Cells with an animated shadow material stay with Godot.
 - Drawing after the opaque pass instead was slower than Forward+ (82.7 FPS on SteeE): nothing hid Godot's sky zone, so it was shaded across the whole screen in both of Godot's passes.
 
-The picture is right: Godot's characters, objects, effects and the HUD sit in the world drawn by our pass, hidden by it where they should be.
+The picture is right: Godot's characters, objects, effects and the HUD sit in the world drawn by the custom pass, hidden by it where they should be.
 
 UHD 770, 2560×1440, off-screen, gameplay cameras with the player's character and HUD, one build (`build-world2`), GPU ms from `--gpu-profile`:
 
@@ -214,13 +214,13 @@ UHD 770, 2560×1440, off-screen, gameplay cameras with the player's character an
 | GPU ms, main view | 7.13 | 5.31 | | 19.86 | 9.09 | |
 | GPU ms, spot shadow viewports | 0 | 0 | | 3.71 | 3.72 | |
 | **Stages, summed over every viewport** | | | | | | |
-| Our world pass | | 1.59 | 1.21 | | 1.30 | 0.99 |
+| Custom world pass | | 1.59 | 1.21 | | 1.30 | 0.99 |
 | Godot depth pre-pass | 1.10 | 0.36 | | 2.09 | 1.51 | |
 | Godot opaque pass | 2.98 | 0.31 | | 12.58 | 1.09 | |
 | Shadow depth capture | 0 | 0 | | 0.79 | 0.79 | |
 | Depth copy | 0 | 0 | | 0.47 | 0.47 | |
 | Transparent pass (rain on AquaE) | 0.11 | 0 | | 1.78 | 1.76 | |
-| Our post (display pass, glow) | 1.71 | 1.76 | | 3.02 | 3.03 | |
+| Custom post (display pass, glow) | 1.71 | 1.76 | | 3.02 | 3.03 | |
 | Tonemap | 0.84 | 0.85 | | 1.94 | 1.94 | |
 
 "Replaced" is `SVM_RD_PROTO=1`: it draws none of the rows below its world pass. On AquaE the four shadow viewports' own pre-pass, opaque pass, capture and tonemap are inside the stage rows (3.7 ms in all); without them the main view's pre-pass and opaque pass come to about 0.8 ms in the in-frame run, as on SteeE (0.67 ms). In the Forward+ and in-frame runs 3.4–4.0 ms of every frame lies outside the timed GPU work: presentation on this PC, plus CPU.
@@ -228,12 +228,12 @@ UHD 770, 2560×1440, off-screen, gameplay cameras with the player's character an
 What the table says:
 
 1. **The 200 FPS of the replacement prototype is not a forecast.** On AquaE, 11.5 of the in-frame run's 12.8 ms of GPU time is work the replacement prototype does not do at all, and a finished renderer of any kind has to do all of it.
-2. **Staying inside Godot's frame costs about 1.3 ms at 1440p**: the tonemap pass (0.85 ms) and the wider colour buffer under our pass (1.59 against 1.21 ms). That is all a full replacement of Godot's 3D can still win over the in-frame world pass, in exchange for rewriting characters, particles, effects, vision modes, post and the capture tools.
-3. **Most of the time is in work that is ours either way.** The world's real shading costs 1.8 ms more than the trivial one on SteeE and 10.8 ms more on AquaE (Forward+'s pre-pass and opaque pass against the in-frame run's). Then the post chain (1.7–3.0 ms), the spot shadow viewports (3.7 ms), rain (1.8 ms) and presentation. Porting `svm_world` to GLSL with the same variant matrix would carry its cost over unchanged.
+2. **Staying inside Godot's frame costs about 1.3 ms at 1440p**: the tonemap pass (0.85 ms) and the wider colour buffer under the custom pass (1.59 against 1.21 ms). That is all a full replacement of Godot's 3D can still win over the in-frame world pass, in exchange for rewriting characters, particles, effects, vision modes, post and the capture tools.
+3. **Most of the time is in work that OpenSCCT has to do either way.** The world's real shading costs 1.8 ms more than the trivial one on SteeE and 10.8 ms more on AquaE (Forward+'s pre-pass and opaque pass against the in-frame run's). Then the post chain (1.7–3.0 ms), the spot shadow viewports (3.7 ms), rain (1.8 ms) and presentation. Porting `svm_world` to GLSL with the same variant matrix would carry its cost over unchanged.
 
 ## The world pass (`SVM_RD_WORLD=1`, 2026-11-09)
 
-Step 1 of the plan above, built: the merged map and the sky zone's solid surfaces are drawn by our own pass inside Godot's frame, with the template's real lighting, shadows lookups and fog. It is off unless `SVM_RD_WORLD=1` is set. Code: `game/Scripts/Render/Rd/`.
+Step 1 of the plan above, built: the merged map and the sky zone's solid surfaces are drawn by a custom pass inside Godot's frame, with the template's real lighting, shadows lookups and fog. It is off unless `SVM_RD_WORLD=1` is set. Code: `game/Scripts/Render/Rd/`.
 
 UHD 770, 2560×1440, off-screen, build `build-w14`:
 
@@ -248,9 +248,9 @@ UHD 770, 2560×1440, off-screen, build `build-w14`:
 | AquaE spawn | 37.7 (33.9) | 56.0 (49.6) | 23.32 | 14.71 |
 | AquaE spawn, MSAA on | 31.2 | 43.5 | 28.89 | 19.81 |
 
-The world itself (Godot's depth pre-pass and opaque pass before, our pass plus what Godot still draws after): SteeE 4.07 → 2.53 ms, AquaE 14.65 → 6.29 ms, of which our pass is 1.85 and 3.69 ms. **The gate of 3 ms on AquaE is missed by 0.7 ms**; portal fog is 1.4 ms of it (below).
+The world itself (Godot's depth pre-pass and opaque pass before, the custom pass plus what Godot still draws after): SteeE 4.07 → 2.53 ms, AquaE 14.65 → 6.29 ms, of which the custom pass is 1.85 and 3.69 ms. **The gate of 3 ms on AquaE is missed by 0.7 ms**; portal fog is 1.4 ms of it (below).
 
-**Same pixels.** With both renderers held at 30 FPS (so time-driven content is in step), the five views match Forward+ to within one 8-bit level, apart from single pixels on edges where a surface of ours meets one of Godot's (at most 0.03 % of a frame differ by more than 2 levels). Uncapped runs differ in the rain and the animated signs only because they are captured at different times. With MSAA 1.2 % of pixels differ by a level or two; not looked into.
+**Same pixels.** With both renderers held at 30 FPS (so time-driven content is in step), the five views match Forward+ to within one 8-bit level, apart from single pixels on edges where a custom-drawn surface meets one of Godot's (at most 0.03 % of a frame differ by more than 2 levels). Uncapped runs differ in the rain and the animated signs only because they are captured at different times. With MSAA 1.2 % of pixels differ by a level or two; not looked into.
 
 ### How it draws
 
@@ -259,7 +259,7 @@ The world itself (Godot's depth pre-pass and opaque pass before, our pass plus w
 - **Which surfaces.** Solid and masked buckets of the merged cells whose normal-vision twin translates. Blended surfaces, authored materials, material sequences and masked materials with animated shadows stay with Godot (SteeE 34 of 324 buckets, AquaE 16 of 385). Taken buckets keep a Godot mesh on layers of their own (`StaticWorldRd`, `SkyRd`): the shadow cameras draw it, and the main view draws it whenever the pass sits out.
 - **When it sits out.** Thermal and EMF, responsive smoke compiled in, maps with an outdoor sky, and after any failure of the pass. Godot then draws everything, as before.
 - **Geometry as Godot packs it.** Normals octahedral in 16 bits, colours cut to bytes, so vertex data is bit for bit what Godot's own meshes hold.
-- **Frame.** One draw list: our own depth pre-pass for the solid world, then colour front to back. A clip position computed by one expression in both (`invariant`) lets the colour pass find its own depth.
+- **Frame.** One draw list: a dedicated depth pre-pass for the solid world, then colour front to back. A clip position computed by one expression in both (`invariant`) lets the colour pass find its own depth.
 
 ### What makes it faster than Forward+ with the same shading
 
@@ -287,24 +287,24 @@ A shader that holds more code shades slower on this GPU whether or not the code 
 
 ## The shadow pass (`SVM_RD_SHADOWS=1`, 2026-11-09)
 
-Step 2 of the plan, built: the moving casters of a spot shadow light are drawn by our own code instead of a Godot SubViewport per light per frame. Off unless `SVM_RD_SHADOWS=1` is set; it works with or without the world pass. Code: `game/Scripts/Render/Rd/RdShadowPass.cs`, called from `SpotShadowLight.RefreshShadowPass`.
+Step 2 of the plan, built: the moving casters of a spot shadow light are drawn by custom code instead of a Godot SubViewport per light per frame. Off unless `SVM_RD_SHADOWS=1` is set; it works with or without the world pass. Code: `game/Scripts/Render/Rd/RdShadowPass.cs`, called from `SpotShadowLight.RefreshShadowPass`.
 
 UHD 770, 2560×1440, off-screen, gameplay cameras, build `build-s9` (another game was running on the RTX 4070 during these runs; the earlier figures reproduce within 1 FPS):
 
 | | SteeE FPS (1% low) | AquaE FPS (1% low) | AquaE GPU ms | of which shadows |
 |---|---:|---:|---:|---:|
 | Forward+, shadow viewports | 90.9 (75.4) | 36.0 (31.8) | 23.80 | 3.76 |
-| Forward+, our shadow pass | 90.8 (74.8) | 40.6 (37.0) | 20.18 | 0.57 |
+| Forward+, custom shadow pass | 90.8 (74.8) | 40.6 (37.0) | 20.18 | 0.57 |
 | World pass, shadow viewports | 106.7 (88.6) | 51.3 (44.7) | 15.37 | 3.75 |
-| World pass, our shadow pass | 106.0 (90.0) | 61.4 (54.8) | 11.70 | 0.57 |
+| World pass, custom shadow pass | 106.0 (90.0) | 61.4 (54.8) | 11.70 | 0.57 |
 
 SteeE's camera has no live shadow pass, so nothing changes there.
 
 - **Why the viewports cost so much.** Four of AquaE's lights redrew every frame because something that is not static world sat in their frusta: the player, sharks, cloth, objective props. Each redraw was a whole Godot frame at up to 1707×1024: pre-pass, colour pass, depth copy and tonemap, about 0.95 ms a light, half of it for a colour image nobody reads.
-- **What ours does.** A light whose static world is already cached gets its tile as a copy of the cached tile with the casters drawn over it. Each caster writes its distance along the light's axis and the nearest wins (minimum blending), which is the value the viewport pass and its depth copy produce. Skinned meshes are skinned in the vertex shader from the skeleton's pose; cloth is drawn from the arrays its simulation rewrites. Only the boxes the casters cover now, or covered at the last write, are copied from the cache.
-- **Checked against Godot texel by texel.** `SVM_RD_SHADOWS=verify` keeps the viewport passes and, every 150 frames, draws the same tiles of the same frame with our pass into a scratch texture, reads both back and compares them. On AquaE, with the player, sharks, cloth and props in the frusta: two tiles identical to 2 mm, the other two with 10 to 38 texels of 1.5 million apart by more than the shadow bias, all on silhouette edges.
+- **What the custom pass does.** A light whose static world is already cached gets its tile as a copy of the cached tile with the casters drawn over it. Each caster writes its distance along the light's axis and the nearest wins (minimum blending), which is the value the viewport pass and its depth copy produce. Skinned meshes are skinned in the vertex shader from the skeleton's pose; cloth is drawn from the arrays its simulation rewrites. Only the boxes the casters cover now, or covered at the last write, are copied from the cache.
+- **Checked against Godot texel by texel.** `SVM_RD_SHADOWS=verify` keeps the viewport passes and, every 150 frames, draws the same tiles of the same frame with the custom pass into a scratch texture, reads both back and compares them. On AquaE, with the player, sharks, cloth and props in the frusta: two tiles identical to 2 mm, the other two with 10 to 38 texels of 1.5 million apart by more than the shadow bias, all on silhouette edges.
 - **Still tracked without drawing.** A caster whose mesh never changes (MapBuilder's gameplay meshes, `SpotShadowLight.MarkRigid`) no longer forces any redraw while it keeps its place: the tile is kept until it moves, hides or takes another mesh. This also holds without `SVM_RD_SHADOWS` (`SVM_SHADOW_RIGID=0` turns it off).
-- **Falls back per light, per frame.** A light keeps its viewport pass while its static cache is not written (a light that moves every frame, so the merc's torch), and whenever its frustum holds something our pass cannot draw as Godot would: a node that is not a MeshInstance3D, a mesh rewritten in place that does not hand over its shape (`MarkMutable` without `SetDynamic`: the escalator steps), eight bone weights, a material outside the Faithful template, a cut-out that animates or fades. `SVM_SHADOW_STATS=1` names the caster that keeps a pass live.
+- **Falls back per light, per frame.** A light keeps its viewport pass while its static cache is not written (a light that moves every frame, so the merc's torch), and whenever its frustum holds something the custom pass cannot draw as Godot would: a node that is not a MeshInstance3D, a mesh rewritten in place that does not hand over its shape (`MarkMutable` without `SetDynamic`: the escalator steps), eight bone weights, a material outside the Faithful template, a cut-out that animates or fades. `SVM_SHADOW_STATS=1` names the caster that keeps a pass live.
 
 ### Open
 
@@ -331,7 +331,7 @@ UHD 770, 2560×1440, off-screen, gameplay cameras, world pass and shadow pass on
 - **The final pass was paying for code it never ran.** `svm_display_post.glsl` holds fallback fog, portal fog, the gate, the glow and five vision modes behind branches, and binds ten resources. A normal frame runs the gate, the glow add and the sRGB decode. Those three now have a shader of their own with two bindings and push constants; the full shader still runs for vision modes, fallback fog and the warm-up. Same rule as the world shaders: on this GPU a shader costs by what it holds.
 - **The bright pass read the frame four times a texel.** It filtered four image loads by hand into a 1024² target. The normal view now reads the frame through a bilinear sampler, one fetch a texel. The sampler's weights have 8 fractional bits, so values can differ in their last bits; EMF's mask pass is unchanged.
 - **Parity.** Both renderers capped at 30 FPS, lean against `SVM_POST_LEAN=0`: SteeE's crane, shop and spy spawn views identical in every pixel; the courtyard view (0.06% of pixels) and AquaE (2.1%) differ by as much as two runs of the unchanged chain differ from each other (0.06% and 2.7%: signs and rain).
-- **Left.** Godot's tonemap pass (0.85 ms) is a copy of the frame into the viewport's texture with a linear curve; our decode cannot be folded into it without changing the engine. The four blurs and the composite are 0.43 ms together.
+- **Left.** Godot's tonemap pass (0.85 ms) is a copy of the frame into the viewport's texture with a linear curve; the custom decode cannot be folded into it without changing the engine. The four blurs and the composite are 0.43 ms together.
 
 ## Load time (2026-11-09)
 
@@ -356,7 +356,7 @@ Time from starting a load to the first frame the player controls (`SVM_LOAD done
 |---|---:|---|
 | `session.*` | 2000 | The host's world, the map's actors and the client's world (1.5 s without the shader workers beside it) |
 | `warmup.frame1` to `warmup.finish` | 1000 | First frames: 269 pipelines made, the world pass's own shaders |
-| `play.outfits` | 450–850 | Two character models; the 9.9 MB JSON of the spy's file is still parsed by us (100 ms) and its clips built |
+| `play.outfits` | 450–850 | Two character models; the 9.9 MB JSON of the spy's file is still parsed by OpenSCCT (100 ms) and its clips built |
 | `build.*` | 600 | Map build with its shaders ready |
 | `first-control` | 330 | Frames until the pawn is controlled |
 | `play.view`, `play.hud`, `play.spy-first-person` | 450 | |
@@ -369,11 +369,11 @@ Time from starting a load to the first frame the player controls (`SVM_LOAD done
 
 ## Where AquaE's frame goes against the original's (2026-11-10)
 
-The original draws the AquaE spawn view at 2560×1440 on the UHD 770 in 6.3 ms a frame (159 FPS, "The target" below). Ours took 14.6 ms. The frame taken apart with measurement switches (`SVM_RD_WORLD_TEST=only|clear|depth|nosky`, `SVM_RD_WORLD_MASK=<hex layers Godot's main view keeps>`, `SVM_PERF_HIDE=<words in node paths>`, `SVM_PERF_SURVEY=1`), world pass, shadow pass and lean post on, GPU 92% busy throughout:
+The original draws the AquaE spawn view at 2560×1440 on the UHD 770 in 6.3 ms a frame (159 FPS, "The target" below). OpenSCCT took 14.6 ms. The frame taken apart with measurement switches (`SVM_RD_WORLD_TEST=only|clear|depth|nosky`, `SVM_RD_WORLD_MASK=<hex layers Godot's main view keeps>`, `SVM_PERF_HIDE=<words in node paths>`, `SVM_PERF_SURVEY=1`), world pass, shadow pass and lean post on, GPU 92% busy throughout:
 
 | Part | Frame ms | Notes |
 |---|---:|---|
-| Godot's frame with nothing in it, our post chain and shadow pass | 6.98 | 2.87 timed (tonemap 0.87, final display pass 0.64, glow 0.65, shadow pass 0.57, depth clear 0.25) and 4.1 untimed (the copy to the display's GPU, 2.3; Godot's own target and swapchain copy) |
+| Godot's frame with nothing in it, custom post chain and shadow pass | 6.98 | 2.87 timed (tonemap 0.87, final display pass 0.64, glow 0.65, shadow pass 0.57, depth clear 0.25) and 4.1 untimed (the copy to the display's GPU, 2.3; Godot's own target and swapchain copy) |
 | World pass without portal fog | +2.75 | 2.25 timed: 0.53 depth pre-pass, 1.7 colour |
 | Portal fog in the world's shaders | +1.5 | |
 | Map projectors | +1.5 | fixed, below |
@@ -403,9 +403,9 @@ What the original draws in one frame of the AquaE spawn view at 2560×1440 on th
 - **The scene has no pixel shaders and no vertex shaders.** Every scene draw is fixed-function: one texture stage on 48 of the 55 draws of the first stretch, two or three on the rest, fog switched on as a render state. The only pixel shaders in the frame are the four of the glow chain (ps_1_1 and one ps_1_4, 116 to 164 bytes).
 - **One pass, no depth pre-pass, 8 bits a channel.** Solid draws first, then blended ones, straight into the scene target.
 - **Filling the screen costs it about 0.9 ms.** Two draws with two textures (94 triangles, the room's large surfaces) take 0.89 ms; 55 single-texture draws take 0.44 ms.
-- **Its present costs about 2 ms on this PC**, hidden desktop or not. So the earlier comparison stands as measured: 6.3 ms against ours with both paying a copy to the display's GPU.
+- **Its present costs about 2 ms on this PC**, hidden desktop or not. So the earlier comparison stands as measured: 6.3 ms against OpenSCCT's frame with both paying a copy to the display's GPU.
 
-Ours on the same view (13.1 ms): world 3.7, objects and characters 0.95, effects and depth copy 0.9, shadows 0.57 (scene 6.1 against 2.8); tonemap, final pass and glow 2.3 (against 0.53); presentation and untimed copies 4.1 (against 2.3).
+OpenSCCT on the same view (13.1 ms): world 3.7, objects and characters 0.95, effects and depth copy 0.9, shadows 0.57 (scene 6.1 against 2.8); tonemap, final pass and glow 2.3 (against 0.53); presentation and untimed copies 4.1 (against 2.3).
 
 ### The states it draws with
 
@@ -425,9 +425,9 @@ The same trace with each draw's fixed-function state (`STATE` lines of `D:\OpenS
 - **Fog is a render state on every scene draw:** table fog, linear, with no vertex fog mode. The hardware fogs each pixel by its depth; there is no fog code anywhere.
 - **Characters and props are lit per vertex** by Direct3D's own lights, with an ambient colour set for each draw.
 - **A light or shadow that falls on the world is a second draw of the surfaces it reaches,** multiplied into the frame, not a term in every surface's shader. Its 128×128 texture is drawn first: six untextured draws of the casters (2,618 triangles), then nine blended quads.
-- **Nothing in this frame is a shadow map lookup or a fog integral.** Our per-pixel spot shadow slots and portal fog either stand for something this view does not use, or for Reloaded features switched off at the capture's settings; which one is the next thing to settle before they are carried into a new renderer.
+- **Nothing in this frame is a shadow map lookup or a fog integral.** OpenSCCT's per-pixel spot shadow slots and portal fog either stand for something this view does not use, or for Reloaded features switched off at the capture's settings; which one is the next thing to settle before they are carried into a new renderer.
 
-### What follows for a renderer of our own
+### What follows for a custom renderer
 
 - **Target and passes as the original's:** one 8-bit scene target in display values, solid then blended, no pre-pass, the glow chain at its sizes, one full-screen pass to the screen that also adds the glow. No tonemap copy, no float target, no separate decode pass.
 - **Shaders as small as its texture stages.** A surface is its diffuse texture times its lightmap or vertex colour, with fog from the vertex. The Faithful template computes per pixel what the original gets from two or three texture stages and a fog state; the frame budget is the original's 0.9 ms a screen.
@@ -435,7 +435,7 @@ The same trace with each draw's fixed-function state (`STATE` lines of `D:\OpenS
 
 ## Own frame, first stage (`SVM_RD_FRAME=1`, 2026-11-10, `perf/own-frame`)
 
-The world pass's batches, culling and draw order, drawn the original's way: into an RGBA8 target of our own with a 32-bit depth buffer, one pass, no pre-pass, each surface a shader the size of the original's texture stages (texture × vertex colour × 2, texture × lightmap × scale, or the texture alone; masked ones cut at half alpha). Godot draws no 3D in the main viewport (`Viewport.Disable3D`); the target is a full-screen `TextureRect` under the HUD. Code: `Rd/RdWorldGpu.RenderOwn`, `Rd/RdWorldRenderer.PreDrawOwn`. Off unless the variable is set.
+The world pass's batches, culling and draw order, drawn the original's way: into a separate RGBA8 target with a 32-bit depth buffer, one pass, no pre-pass, each surface a shader the size of the original's texture stages (texture × vertex colour × 2, texture × lightmap × scale, or the texture alone; masked ones cut at half alpha). Godot draws no 3D in the main viewport (`Viewport.Disable3D`); the target is a full-screen `TextureRect` under the HUD. Code: `Rd/RdWorldGpu.RenderOwn`, `Rd/RdWorldRenderer.PreDrawOwn`. Off unless the variable is set.
 
 AquaE spawn view, 2560×1440, UHD 770, build `build-o2`:
 
@@ -448,7 +448,7 @@ AquaE spawn view, 2560×1440, UHD 770, build `build-o2`:
 - The room and the view through the door draw as before to the eye; not compared pixel by pixel yet.
 - **Not drawn yet:** characters, gameplay objects, blended surfaces, projector passes (shadows, lights, the rain ripples), rain, emitters, coronas, fog, glow, vision modes. The 6.04 ms is the floor these are added to; the original spends about 1.8 ms on the same things and 0.53 ms on glow.
 - The shadow pass still runs and is not read (0.58 ms of the 6.04).
-- 3.5 ms of the frame is outside the timed work: the copy to the display's GPU, Godot's canvas pass (0.68 ms timed, most of it showing our target) and its swapchain copy. The original's present costs about 2.3 ms with the proxy's copy.
+- 3.5 ms of the frame is outside the timed work: the copy to the display's GPU, Godot's canvas pass (0.68 ms timed, most of it showing the custom target) and its swapchain copy. The original's present costs about 2.3 ms with the proxy's copy.
 
 ### Second stage: gameplay meshes (`Rd/RdObjects.cs`)
 
@@ -533,7 +533,7 @@ Own frame (build `build-o16`) against the Godot path at a 30 FPS cap, pixels mor
 | Godot path (portal fog) | 5.8 | 57.9 | 171.4 |
 
   The own frame's one ramp is what the original draws; the Godot path's fog through portals darkens the water by 30 levels. Whether Reloaded has a setting that turns per-zone fog on is not known; at the sandbox's settings it does not.
-- **Both of ours are darker than the original on that view's dark floor** (mean 6.0, 5.2, 4.5 against 11.5, 9.4, 7.5). The own frame and the Godot path agree with each other there, so it is not from this work: the gate of the final pass, or the floor's light. Not looked into.
+- **Both OpenSCCT renderers are darker than the original on that view's dark floor** (mean 6.0, 5.2, 4.5 against 11.5, 9.4, 7.5). The own frame and the Godot path agree with each other there, so it is not from this work: the gate of the final pass, or the floor's light. Not looked into.
 
 Own frame (build `build-o17`) against the Godot path, 30 FPS cap, pixels more than 2 levels apart: SteeE's eight reference views 0.00% to 1.64%; AquaE's 0.04% to 6.9% (the window above).
 
@@ -558,7 +558,7 @@ Not drawn by the own frame: maps with an outdoor sky (OpenSCCT's own; none of th
 
 The own frame is the options' **Renderer: Fast (beta)** (Performance page, `renderer` in the settings; Standard, Godot's renderer, is the default until Fast has been played). `SVM_RD_FRAME=1` or `0` overrides the setting, as the benchmark scripts do. Maps with an outdoor sky and every vision mode but the normal one still go to Godot's renderer.
 
-**All maps.** `own-sweep.sh` captured the eight golden views of one map of each family (34 maps, 268 views) with the Godot path and with the own frame, and both were measured against the original's own captures (`local/golden/allmaps/game`; `svm/` there holds ours). Mean absolute difference from the original, levels of 255: Godot path 2.84, own frame 2.86 before the last three fixes below, which each removed the largest remaining differences (MuseD spy-180 from +9.7 to -4.4 against the Godot path, SlauS from +5 to 0, DeftD from +5.6 to 0). What the sweep found and what was done:
+**All maps.** `own-sweep.sh` captured the eight golden views of one map of each family (34 maps, 268 views) with the Godot path and with the own frame, and both were measured against the original's own captures (`local/golden/allmaps/game`; `svm/` there holds OpenSCCT's). Mean absolute difference from the original, levels of 255: Godot path 2.84, own frame 2.86 before the last three fixes below, which each removed the largest remaining differences (MuseD spy-180 from +9.7 to -4.4 against the Godot path, SlauS from +5 to 0, DeftD from +5.6 to 0). What the sweep found and what was done:
 
 - **Zone ambient** (`svm_zone_amb`) was missing from the small world shaders: outdoor zones (OrphD, MissD, SancD's church) were dark. It is read at the vertex from the zone in the colour's alpha.
 - **Mirrored instances** (a model matrix with a negative determinant) drew their back faces: SancD's ammunition lockers stood open. They take pipelines with the other front face.
@@ -567,7 +567,7 @@ The own frame is the options' **Renderer: Fast (beta)** (Performance page, `rend
 - **Light beams were also drawn as props** (the beam shader's comment names the template file; the test now looks for the include line).
 - **Map surfaces the world pass leaves** (a sequence, an authored material, no entry) are drawn by the object pass, with the lightmap's UV in the rigid vertex. No map of the sweep has any; unexercised.
 - **Cloth** kept still: its on-screen notifier never fires without Godot's 3D view. A cloth the own frame has in view counts as on screen.
-- **A fog rule tried and dropped**: MissD's spy views have no fog by our zone lookup while the original (traced, `missD-spy0.log`) fogs the frame 300 to 4000. Taking a neighbouring zone's fog hazed SlauS and MuseD and was not what made MissD right; the zone found for that eye is the open question, in both of our renderers.
+- **A fog rule tried and dropped**: MissD's spy views have no fog by OpenSCCT's zone lookup while the original (traced, `missD-spy0.log`) fogs the frame 300 to 4000. Taking a neighbouring zone's fog hazed SlauS and MuseD and was not what made MissD right; the zone found for that eye is the open question, in both OpenSCCT renderers.
 
 Differences that are not faults: rain, flickering and blinking lights and animated screens differ between any two runs; glow around saturated lights is nearer the original in the own frame (FactD, MissD, AquaE far views); additive sums past white clamp in the 8-bit target (RiveD's holograms, +0.3 to +0.6).
 
@@ -587,7 +587,7 @@ Open: the frame's time outside GPU work (Godot's canvas and swapchain copies); t
 
 ### Eleventh stage: an option, and made safe to ship
 
-**Renderer: Standard or Fast (beta)** (Options, Performance; `renderer` in the settings, Standard by default). A map takes the choice when it is built (`RdWorldRenderer.LatchOwnFrame`), so a change waits for the next map. Standard is Godot's renderer with none of our own passes: the world pass in Godot's frame (`SVM_RD_WORLD`) and the shadow pass (`SVM_RD_SHADOWS`) were on by default for a day and now follow Fast; each variable set to 1 or 0 still forces its pass, and `SVM_RD_FRAME=1` or `0` forces the renderer, for measurements.
+**Renderer: Standard or Fast (beta)** (Options, Performance; `renderer` in the settings, Standard by default). A map takes the choice when it is built (`RdWorldRenderer.LatchOwnFrame`), so a change waits for the next map. Standard is Godot's renderer with none of the custom passes: the world pass in Godot's frame (`SVM_RD_WORLD`) and the shadow pass (`SVM_RD_SHADOWS`) were on by default for a day and now follow Fast; each variable set to 1 or 0 still forces its pass, and `SVM_RD_FRAME=1` or `0` forces the renderer, for measurements.
 
 **The device lost on the NVIDIA card.** The smokes run on the RTX 4070 SUPER crashed now and then just after a map's load (`VK_ERROR_DEVICE_LOST`, then an access violation in `nvoglv64.dll`; `nvlddmkm` event 153 in the system log): three times in some sixty runs, never twice at the same place on demand, never on the UHD 770. Standard toured all 87 maps without it. The Vulkan validation layer (`--gpu-validation`; a copy of `VkLayer_khronos_validation.dll` found on the machine, named by a manifest in `VK_LAYER_PATH`) reported one error, four times in two map loads: `VUID-VkImageViewCreateInfo-image-01762`. Godot's texture storage makes an sRGB view of every 8-bit texture a `Texture2DRD` wraps, and the frame's targets were made for one format only, so that view was invalid. They are now made with both formats shareable (`RdWorldGpu.Shown`), and all three modes validate with no error. The layer's GPU-assisted checks crash the game themselves and were not used. The passes carry breadcrumb marks (`RdWorldGpu.Breadcrumb` plus 1 to 6), so a lost device names the pass it was in.
 
@@ -803,7 +803,7 @@ put in a separate render thread. Tried in order:
 - **A separate render thread gives nothing.** In that mode the main thread waited on the render thread inside
   `GetInstanceShaderParameter` (a call the rendering server answers, so it waits for the frame being drawn): 55%
   of the main thread's time, in `SkeletalModel.SetGlowHue` every frame and in `RdObjects.Gather`. Those reads now
-  come from a record on our side (`Render/InstanceParams`: every write of an instance shader parameter goes through
+  come from a record on the C# side (`Render/InstanceParams`: every write of an instance shader parameter goes through
   it). With them gone, and with the benchmark's own profiling calls off, the frame is the same to a hundredth of a
   millisecond with and without the thread (AquaE 4.64 and 4.66 ms, SteeE 3.29 and 3.29 at 1080p).
 - **Less processor time gives nothing either.** The shadow lights' caster scan (`SpotShadowLight.StaticCasters`, 0.45
@@ -827,7 +827,7 @@ Reloaded captured again the same afternoon, same layout (`capture_original.py --
 | SteeE spawn | 145.1 (122) | 187 to 191 (125 to 130) | 6.89 against 5.3 |
 
 At 1920 x 1080 Reloaded holds its 240 cap on AquaE (1% low 237); Fast runs it at about 215. The timed GPU passes
-are level on AquaE (ours 3.6 ms, its 3.5): the millisecond between the two frames is outside them, and what Fast
+are level on AquaE (OpenSCCT 3.6 ms, the original 3.5): the millisecond between the two frames is outside them, and what Fast
 has there that Reloaded has not is a second full-screen copy: its last pass writes the viewport's target (0.86 ms,
 timed) and the engine then copies that target to the screen (not timed; a full-screen pass costs 0.3 to 0.9 ms on
 this GPU), where Reloaded's one pass writes the back buffer. Stock Godot offers no way to draw into the screen's
@@ -843,7 +843,7 @@ draw phase.
 
 ### The original at 2560×1440 on the UHD 770 (measured 2026-11-10)
 
-Reloaded editor Play Level in the automation sandbox, hidden desktop, gameplay view (HUD and character), same spawn cameras as ours, `tools/benchmark/capture_original.py --cap 240 --width 2560 --height 1440`. The Windows GPU counters showed the play process at 99% 3D use on the Intel adapter, so both figures are below the cap and are what the GPU can do.
+Reloaded editor Play Level in the automation sandbox, hidden desktop, gameplay view (HUD and character), same spawn cameras as OpenSCCT's runs, `tools/benchmark/capture_original.py --cap 240 --width 2560 --height 1440`. The Windows GPU counters showed the play process at 99% 3D use on the Intel adapter, so both figures are below the cap and are what the GPU can do.
 
 | | Original FPS (1% low) | Frame ms | OpenSCCT, world + shadow pass + lean post (1% low) | Frame ms |
 |---|---:|---:|---:|---:|
@@ -851,7 +851,7 @@ Reloaded editor Play Level in the automation sandbox, hidden desktop, gameplay v
 | AquaE spy spawn, turned 180° | 159.1 (129.7) | 6.3 | 69 (57–58) | 14.5 |
 
 - **The bar is 144 and 159 FPS on these two cameras, not 240.** The 1080p captures sat on the cap; at 1440p the original is GPU-bound too.
-- SteeE is 1.3 ms a frame away. AquaE is 8.2 ms away: our frame is 2.3 times the original's.
+- SteeE is 1.3 ms a frame away. AquaE is 8.2 ms away: OpenSCCT's frame is 2.3 times the original's.
 - The play process is the image `System\SCCT Versus` (no extension) in the sandbox, not `SCCT_Versus.exe`: the Windows per-app GPU preference must name that path, or the capture runs on the Nvidia card (239.9 FPS on both maps, which says nothing).
 - **At 1920×1080** the original holds its 240 cap on both cameras (1% low 237) with the Intel GPU 84% busy on AquaE and 94% on SteeE, so its ceiling there is a little above the cap. OpenSCCT on the same cameras (build `build-l7`, profiling on): SteeE 197 FPS (1% low 143, GPU 2.68 ms), AquaE 106 FPS (1% low 88, GPU 6.13 ms); without the world pass 147 and 71.
 - `--uncap` refuses in this sandbox (its Reloaded.Core is not the verified build). Not needed at this resolution.
@@ -862,16 +862,16 @@ Reloaded editor Play Level in the automation sandbox, hidden desktop, gameplay v
 - The original has not been measured where that target sits. Its captures are at 1080p under its 240 cap: 239.5 FPS with a 1% low of 203 on SteeE, with the Intel 3D engine about 95% busy (`tools/benchmark/RESULTS-2026-11-08.md` on `feature/low-end-renderer`), and 226 FPS with a 1% low of 59 on AquaE. A GPU that busy at 1080p is unlikely to hold 240 at 1.78× the pixels. Reloaded's cap setting stops at 240, so the measurement that settles it is the original at 2560×1440 on the UHD 770.
 - Until then the bar is: at least the original's mean and 1% low on the same camera, resolution and display path. The reported low-end machine is an i5-1135G7 (Iris Xe) laptop, which presents on its own panel.
 
-## Plan (revised 2026-11-09): our own world renderer, inside Godot's frame
+## Plan (revised 2026-11-09): a custom world renderer, inside Godot's frame
 
-Building our own renderer on RenderingDevice stays the direction for the map: Godot's scene renderer cannot draw a UE2 world cheaply (pre-pass, one uber-shader per pixel, a SubViewport per shadow). What changes is the scope and the order.
+Building a custom renderer on RenderingDevice stays the direction for the map: Godot's scene renderer cannot draw a UE2 world cheaply (pre-pass, one uber-shader per pixel, a SubViewport per shadow). What changes is the scope and the order.
 
-- **Scope.** Our code draws the static world: cells, sky zone, later their shadow depth. Godot keeps characters, gameplay objects, particles, effects, vision post, HUD, menus, hub and the capture tools. No `IRenderScene` facade, no replacement for `Skeleton3D`, particles or the post chain. Replacing the rest of Godot's 3D stays possible later and reuses all of this; it is worth about 1.3 ms at 1440p, so it waits for numbers that say it is needed.
+- **Scope.** Custom code draws the static world: cells, sky zone, later their shadow depth. Godot keeps characters, gameplay objects, particles, effects, vision post, HUD, menus, hub and the capture tools. No `IRenderScene` facade, no replacement for `Skeleton3D`, particles or the post chain. Replacing the rest of Godot's 3D stays possible later and reuses all of this; it is worth about 1.3 ms at 1440p, so it waits for numbers that say it is needed.
 - **Fallback is per cell and per frame.** A cell the world pass cannot draw exactly stays on Godot's layer (as cells with animated shadows do now), and thermal, EMF or any unsupported state turns the pass off for that frame. Each map can ship as soon as it matches, compared against Forward+ in the same process.
 - **Lighting is designed for cost, not translated.** The original lights a surface with what reaches that surface. The world pass gets per-draw light lists (which spot slots, which dynamic lights, which fog) chosen on the CPU, with pipelines specialised by count, so a pixel that no spot reaches runs no spot code. Vertex fog where the original's fog is per vertex.
 - **Order: the hard case first.**
   1. AquaE with its real lighting, shadows lookups and fog in the world pass. Gate: world pass at or under 3 ms at 1440p on the UHD 770 with a picture matching Forward+. If the lighting cannot be made that cheap, no renderer reaches the target and the lighting model is the work. **Built (see "The world pass"): 3.7 ms with the same pixels, 0.7 ms over the gate; portal fog is the part left.**
-  2. Spot shadow depth from our own depth-only passes over the same buffers, replacing the SubViewports (3.7 ms on AquaE). Godot draws only the moving casters. **Built (see "The shadow pass"): 3.75 → 0.57 ms on AquaE; our pass draws the moving casters too.**
+  2. Spot shadow depth from dedicated depth-only passes over the same buffers, replacing the SubViewports (3.7 ms on AquaE). Godot draws only the moving casters. **Built (see "The shadow pass"): 3.75 → 0.57 ms on AquaE; the custom pass draws the moving casters too.**
   3. The post chain: one fused full-screen pass where there are two or three now (1.7–3.0 ms plus the tonemap). **Built (see "The post chain"): 1.8 → 0.5–0.7 ms for the final pass, 0.88 → 0.31 ms for the glow's bright pass; the tonemap copy stays.**
   4. Per-map parity and release behind a setting, Forward+ as the fallback.
   5. Then decide on replacing the rest of Godot's 3D, and on a Godot build with direct presentation, from the numbers at that point.

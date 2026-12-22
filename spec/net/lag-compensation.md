@@ -12,7 +12,7 @@ the bullet's impact a round trip after he fired. Reloaded adds two things: a ser
 (`!lagcomp [on|off|reset|<ceiling>]`, "lagcomp: on - ceiling {}ms") and client fire prediction (impacts and their
 sounds drawn by the shooter at once; its server half replaces the first two FRand calls of `TraceFire` and
 `TraceFireWithPos` with a hash both ends can compute). Only those observable parts are Reloaded's; how the rewrite does
-it is described here in our own terms.
+it is described here in the project's own terms.
 
 ## Data
 

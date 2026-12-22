@@ -190,8 +190,8 @@ those options cannot discard them. Smoke runs keep their own unsaved volumes.
 ## Microphone clean-up
 
 `OpenScct.Net.Voice.Dsp.VoiceDsp` runs on each 20 ms microphone frame after the resampler (48 kHz) and before the
-gain and the gate (FEATURES rl:voice.noise, rl:voice.gain, rl:voice.echo). All of it is our own managed code: no
-native library and no package. Reloaded uses speexdsp; its tuning is not decoded, so ours follows the textbook
+gain and the gate (FEATURES rl:voice.noise, rl:voice.gain, rl:voice.echo). All of it is OpenSCCT's own managed code: no
+native library and no package. Reloaded uses speexdsp; its tuning is not decoded, so OpenSCCT follows the textbook
 methods.
 
 - **Echo cancellation** (`VoiceEchoCanceller`, experimental, off by default): a partitioned-block frequency-domain

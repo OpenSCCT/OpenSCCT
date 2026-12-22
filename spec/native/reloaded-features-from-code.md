@@ -8,7 +8,7 @@ rl:input.curves, rl:input.mouse, rl:input.pad, rl:input.rumble
 
 `spec/reloaded/FEATURES.md` lists what Reloaded v4.0d gives players, from its config file, strings and
 release notes. This file adds what the code shows: formats, numbers, timings and where each feature hooks
-the game, and says what the rewrite needs to match. Behaviour only, in our own words. The rewrite never
+the game, and says what the rewrite needs to match. Behaviour only, in the project's own words. The rewrite never
 talks to Reloaded's master server and never reproduces or works around its integrity system (section 9).
 Native replacements are in `reloaded-hooks.md`.
 

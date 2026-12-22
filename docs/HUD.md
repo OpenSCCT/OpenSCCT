@@ -22,7 +22,7 @@ extension points. See [menus](MENUS.md) for the front-end flow and
 | [spec/hud/](../spec/hud) | the decoded HUD rules (index in [spec/hud/INDEX.md](../spec/hud/INDEX.md)) |
 | [game/Scripts/UI/](../game/Scripts/UI), [game/Scenes/UI/](../game/Scenes/UI) | front end: main menu, lobby, results, the play entry and lobby interfaces |
 
-Evidence comes from our own decodes (specs in [spec/hud/](../spec/hud), the natives in a local Ghidra copy) and from the HUD
+Evidence comes from the project's own decodes (specs in [spec/hud/](../spec/hud), the natives in a local Ghidra copy) and from the HUD
 research of the SCCT Versus UE5 Bridge project (its [docs/HUD.md](HUD.md), `docs/OVERLAYS.md`, `docs/overlays/*.md`).
 Constants live in `HudK` (and the classes that use them) with their `[Provenance]`.
 
@@ -529,7 +529,7 @@ grow with the width (`HudLayout.HudScreen`: either `widescreen` or `widescreen_h
   left-hand areas keep their distance from the left edge and right-hand ones from the right edge. Reloaded moves its
   virtual edges out by `ceil((aspect / (4/3) - 1) x 320)` page units on each side. Checked against the original's
   HUD captured in the sandbox: the spy's gadget box spans x 742 to 939 at 1024 x 768 and 1015 to 1200 at 1280 x 720
-  (ours 1015.6 to 1200.3), the merc's left column starts at x 82 and 78.
+  (OpenSCCT: 1015.6 to 1200.3), the merc's left column starts at x 82 and 78.
 - Enhanced Reality icons (`HudMarkers`) draw on a canvas of HudScreenRight x HudScreenBottom (0x10079880): with
   `ws_er_small` (Reloaded's first-run default) the icons keep the 4:3 size, without it the 640 wide canvas is kept
   and they grow with the width (`HudMarkers.ErSmall`, `WidescreenHud`; the settings file has no keys for them yet).

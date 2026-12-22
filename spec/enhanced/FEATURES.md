@@ -6,7 +6,7 @@ earlier research; its open questions and implementation notes are not a current 
 Status: research spec, M0. Scope: what the Enhanced SCCT Versus patch (by Joshhhuaaa, GitHub
 Joshhhuaaa/EnhancedSCCTVersus) changes in the game, and how each change reaches the rewrite.
 Companion: `spec/reloaded/FEATURES.md` (the Reloaded patch, bundled with Enhanced). Not to be confused
-with the plan's "Enhanced" render profile (PBR, GI), which is our own feature.
+with the plan's "Enhanced" render profile (PBR, GI), which is an OpenSCCT feature.
 
 ## 1. Sources
 
@@ -34,13 +34,13 @@ Reloaded v4.0d binary and are marked "v4.0".
   also bundles Reloaded (`Reloaded.Core.dll`), Creative ALchemy (`dsound.dll`) and D3D compiler runtimes.
 - The plan already converts content from the reference install and decompiles its `_PC_/*.u`. Because that
   install is Enhanced 4.0, Enhanced script changes arrive through the SBase port and the content pipeline
-  without extra work, provided we never mix in stock packages.
+  without extra work, provided stock packages are never mixed in packages.
 - Behavioural target: Enhanced 4.0 + Reloaded 4.0d. Stock-only behaviour is kept only where Enhanced or
   Reloaded expose it as an option (original crosshair, legacy sniper vertical speed).
 - Some Enhanced notes describe fixes contributed through Reloaded (credited to AllyPal). Those are specced in
   the Reloaded document and cross-referenced here. Items below say "script" (Enhanced packages), "content"
   (maps, sounds) or "via Reloaded".
-- Enhanced versions are not compatible with each other or with stock (ENHR). Our handshake must keep the
+- Enhanced versions are not compatible with each other or with stock (ENHR). The OpenSCCT handshake must keep the
   same strictness (protocol hash plus content hash).
 - IDs: `enh:<group>.<name>`. The coverage tool needs an `enh:` prefix next to `rl:`; until then these map to
   the `uc:` units of the Enhanced packages and to content validation.
@@ -264,7 +264,7 @@ Reloaded v4.0d binary and are marked "v4.0".
 - **Players get (v4.0):** Invert Y, Invert X (Spy), and buttons Configure mouse, Configure controller,
   Configure voice chat, which open the Reloaded pages; an Objective Sounds toggle in the audio settings.
 - **Evidence:** INT40 `[Controller_Settings]`, `[Audio_Settings]`.
-- **Rewrite:** our options pages hold all of these; Objective Sounds toggles the objective announcement
+- **Rewrite:** the OpenSCCT options pages hold all of these; Objective Sounds toggles the objective announcement
   sounds.
 - **Priority:** P1.
 

@@ -76,7 +76,7 @@ few units.
   and simple sets, PrePivot), glass a quad, the grating a box that lets bullets through; interaction cylinders and
   zones as the converter writes them.
 - Render: the world polygons as vertex-lit meshes (`render/world.glb`), lit by the map's lights with the actor
-  lighting model and no shadows, on our own 128 x 128 grid textures (one tile per 256 uu). The lights and zones are in
+  lighting model and no shadows, on the project's own 128 x 128 grid textures (one tile per 256 uu). The lights and zones are in
   `render/lighting.json`, so pawns and the bots' light field use them as on converted maps. The pipe and the distance
   marks are drawn and do not collide; the twin has neither (the original draws no pipe there).
 - Materials: every surface names the stock texture the twin uses and carries that texture's SurfaceType,
@@ -91,7 +91,7 @@ ids and points, sizes, and the actors by id.
 | Station | Kind | Spot (yaw) | What | Copies |
 |---|---|---|---|---|
 | Ledge128, Ledge208, Ledge264, Ledge320 | ledge | 100 south of each block (+Y) | blocks against the north wall, LG on the south lip | the 208 to 320 hang range (RE+), SteeE LG 104 (263.5) |
-| Boost448 | coopBoost | 100 south (+Y) | a lip out of solo reach | our choice: the boost's reach is not measured |
+| Boost448 | coopBoost | 100 south (+Y) | a lip out of solo reach | chosen for OpenSCCT: the boost's reach is not measured |
 | WallJump408 | wallJump | 210 south (+Y) | a wall with an LG on its 408 lip | SteeE LG 205 (409.3, 210 run-up) |
 | Pipe512 | pipe | 120 south (+Y) | PIPE 16 off a 512 block, top flush | SteeE PIPE 22 |
 | Ladder320 | ladder | 146 south (+Y) | LADDER 4 off a 320 block, top flush | MounE LADDER 149 |
@@ -157,7 +157,7 @@ twin before recording on it.
 
 - The map's name has nine letters. Play Level runs it; the game's own map lists want five (RE+ `newmap.py`), so the
   twin is not a map to ship.
-- The co-op boost lip's height is ours: the boost's reach has not been measured in the game.
+- The co-op boost lip's height is an OpenSCCT choice: the boost's reach has not been measured in the game.
 - The SVMap form's world light is a vertex bake with no shadows; the twin's is the editor's lightmaps. Lights,
   zones and their ambient are the same in both.
 - The sandbox is shared by the SVM workers: `twin.py play` keeps the Autoplay map only while its own game holds the

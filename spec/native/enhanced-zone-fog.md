@@ -3,7 +3,7 @@
 Evidence: the B5 `Reloaded.Core.dll` embeds its shader source (local extraction
 `local/b5-fixes/content/fog-shaders.txt`, binary string offsets 4412000–4449000).
 Native resource setup is at `0x1016d240`; actor/property discovery is at `0x1017c650`.
-This document describes the recovered behavior in our own words.
+This document describes the recovered behavior in the project's own words.
 
 ## Portal zones
 
@@ -34,7 +34,7 @@ The camera zone uses the engine's current blended fog settings. Other zones use
 their own settings. Thermal has no distance fog and EMF retains its dedicated
 fog settings. Sky rendering has its own view and settings.
 
-Our conversion preserves portal geometry separately from collision. Candidate
+The OpenSCCT conversion preserves portal geometry separately from collision. Candidate
 selection is conservative screen tiling and does not impose a portal-count cap.
 This is an implementation choice, not a decoded B5 performance constant.
 

@@ -25,7 +25,7 @@ See the [architecture](../../docs/ARCHITECTURE.md) for how Core fits into the ga
   `NormalizeAxis`, `Vector`, `GetAxes`; `r * f` rounds like UE2.
 - `SvmMath`:
   - `Sin(int)` / `Cos(int)`: the UE2 16384-entry table, indexed `(a >> 2) & 16383` and `((a + 16384) >> 2) & 16383`.
-    The table is computed with our own double-precision kernels; every entry equals `(float)Math.Sin` of the UE2
+    The table is computed with custom double-precision kernels; every entry equals `(float)Math.Sin` of the UE2
     argument (tested).
   - `Sin(float)`, `Cos`, `Tan`, `Atan`, `Atan2`, `Acos`, `Asin`, `Exp`, `Loge`, `Pow` take radians and return the
     nearest float to the C runtime result, computed without the runtime (tested within 1 ulp).

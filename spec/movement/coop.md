@@ -455,7 +455,7 @@ tolerances and TopSynchro in physics-rootmotion-repositioning.md).
   update game 0x109b9c40, LockRootMotion game 0x109b82b0; pose build editor 0x11109a50 (bone 0 with a lock: root + field 0x224 - field
   0x284, the backward branch with field 0x2e4), root update 0x111015f0 (root track sampler when the clip has track
   keys, else the root bone; writes 0x284, or 0x2e4 for frame 0), LockRootMotion 0x11105e70 (0x224 = the root at the
-  lock). The field roles are read from these three functions; the names are ours.
+  lock). The field roles are read from these three functions; the names were chosen for this spec.
 - Clip data: .content/shared/chars/SPerso/PRO.anim.json (rootTrack and rootBone of every clip above).
 - Port evidence (smokes, local/fixsim/team-*.log, SteeE): the boosted bot climber's track samples match rule 7
   exactly (Z -79, -69.3, -40.5, -21.3, 65.3, 206.8 during CoopBtwAlHpEdS), it is in PHYS_Ledge at (-3340, 2429.6,

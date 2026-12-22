@@ -125,7 +125,7 @@ internal sealed class ProjectProgressReport : IDisposable
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or InvalidOperationException)
         {
-            // GitHub unreachable: keep serving what we have.
+            // GitHub unreachable: keep serving the last good copy.
         }
         finally
         {

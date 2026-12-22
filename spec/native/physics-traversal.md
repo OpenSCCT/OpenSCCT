@@ -101,7 +101,7 @@ right, then 79.4 (crouched 92.7) forward. The first argument (bIsLeftPart in the
 5. Move Delta = Acceleration.X Dir dt. A zero Delta ends the call here (no move, no wall event, no chain). In the
    legs-over pose (0 < Acceleration.X <
    120): a zero-extent trace (flags 0x201) from Location to Location + Delta + 140 Dir. A hit on a pawn in zone
-   config 3 that faces us (`Dir . its rotation vector <= 0`) zeroes the move; any other hit is re-tested to
+   config 3 that faces the moving pawn (`Dir . its rotation vector <= 0`) zeroes the move; any other hit is re-tested to
    Location + Delta + 70 Dir, and a hit there zeroes the move.
 6. MoveActor(Delta). On the controlling side: a hit calls NotifyHitWall. With a second GE from step 4 (a PIPE as
    the first GE replaces it):

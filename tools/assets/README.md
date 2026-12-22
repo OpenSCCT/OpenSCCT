@@ -129,7 +129,7 @@ UV set are skipped because their lightmaps require a rebake. Collision and
 simulation exports keep the original geometry. The generated manifest contains
 SHA-256 hashes and rejects changed mesh bytes. Each affected map receives a
 `render/mesh-credits.txt` with the pack's per-model authors, sources and licences,
-plus a description of our changes. Those asset licences are separate from the
+plus a description of the changes made. Those asset licences are separate from the
 repack reader's MIT licence.
 
 See [the measured results](../benchmark/RESULTS-2026-11-14-REPACK.md) for visual

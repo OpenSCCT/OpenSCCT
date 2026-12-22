@@ -1,24 +1,24 @@
 # Provenance and source-data rules
 
-OpenSCCT studies a commercial game. Commit our own code, descriptions and approved source assets.
+OpenSCCT studies a commercial game. Commit the project's own code, descriptions and approved source assets.
 Keep original game files and game-derived data in ignored local folders. The rules below explain
 what belongs in each category.
 
 ## Class A: tracked in git
 
-Our own work, safe to commit:
+The project's own work, safe to commit:
 
-- C# and Python code written by us, including the RE tools and the Ghidra scripts in `re/ghidra/scripts`.
-- Behaviour specs in `spec/`, in our own words: rules, constants, state diagrams, network role and
+- C# and Python code written for OpenSCCT, including the RE tools and the Ghidra scripts in `re/ghidra/scripts`.
+- Behaviour specs in `spec/`, in the project's own words: rules, constants, state diagrams, network role and
   evidence references. Short identifiers (class, function and field names, addresses) are fine; code
   is not.
-- File format specs, including [SVMap 1.1](../spec/svmap/1.1/README.md), and our descriptions of decoded formats.
+- File format specs, including [SVMap 1.1](../spec/svmap/1.1/README.md), and the project's descriptions of decoded formats.
 - Ghidra annotations exported to `re/ghidra/annotations/*.json`: names, types and comments only,
   never decompiled function bodies.
 - `re/binaries.lock.json`: SHA-256 hashes of the game exe, the editor, `Reloaded.Core.dll` and the
   `*.u` packages. Hashes only, never the files.
-- `coverage/status.yaml`, scenario files that we write (`tests/scenarios/*.scenario.json`), synthetic
-  test data (`fixtures/`, the generated TestBox map), docs and our own images in `docs/images/`.
+- `coverage/status.yaml`, scenario files written for the project (`tests/scenarios/*.scenario.json`), synthetic
+  test data (`fixtures/`, the generated TestBox map), docs and the project's own images in `docs/images/`.
 
 ## Class B: local only
 
@@ -87,4 +87,4 @@ reviewer should check that the sample really is hand-written.
   session, and never entering a CD key. The recorder reads memory only by default. The in-process
   TestHook probe is used only with the owner's OK, and only if it does not trip Reloaded's integrity
   check.
-- Our services never touch the original or Reloaded master servers.
+- OpenSCCT services never touch the original or Reloaded master servers.

@@ -45,7 +45,7 @@ is an estimate and needs visual comparison with the original menus.
 Page titles type out at ten letters a second with a blinking cursor (GUIPage.MyDrawPage); page buttons sit along the
 bottom, B first and A last. Without converted content the pages fall back to plain colours.
 
-That is the original look. The default is our own modern look (`UiLook.Modern`): the same layout and behaviour, drawn
+That is the original look. The default is OpenSCCT's modern look (`UiLook.Modern`): the same layout and behaviour, drawn
 by the game at the window's size so it stays sharp at 1080p, 1440p and 4K, with no texture from the original.
 
 | Part | How it is drawn |
@@ -60,7 +60,7 @@ by the game at the window's size so it stays sharp at 1080p, 1440p and 4K, with 
 
 The look is picked by `--svm-ui-look=original|modern`, then `SVM_UI_LOOK`, then `look` under `[ui]` in
 `user://ui.cfg`; the default is modern. `UiStyle` holds the switch (`UiStyle.Look`) and the shared colours
-(`MenuText`, `MenuFocus`, `MenuTitle`), which follow the look. In the modern look `MenuTexture` returns our own
+(`MenuText`, `MenuFocus`, `MenuTitle`), which follow the look. In the modern look `MenuTexture` returns OpenSCCT's own
 drawing for the textures pages show as icons (the Lobby Room's speaking icon) and nothing for the rest. The `menu-art` smoke is a preview, not a check: with a window
 (`--svm-background`) and `SVM_PLAY_SHOTS` it saves offline and populated main menus from 800×600 through ultrawide
 and 4K, Create Session, Join with IP and every options tab.
@@ -249,7 +249,7 @@ Rows, captions and ranges are the page's (spec rules 1 to 9):
 | Active Disks, Disks to Take | 1 to the map's most | Disk Hunt only; Disks to Take never above Active Disks |
 | Practice | off | Reloaded's practice server: unlimited lives, 1 s respawn, `!heal` `!regen` `!tank` `!kill` `!ammo`, no stats (docs/ONLINE.md, "Practice servers") |
 
-The Maps list (ours, `UI/MapPickerView.cs`) shows a landscape picture per map of the selected mode; a click picks it.
+The Maps list (an OpenSCCT addition, `UI/MapPickerView.cs`) shows a landscape picture per map of the selected mode; a click picks it.
 The selected map's full name stays above the browser. Search and map group filters show a result count and an empty
 state with Reset filters when nothing matches; filtering does not change the selected map. The display selector offers
 Picture grid, List view and Thumbnail list. Thumbnail rows show a small landscape preview, the map name and its short
@@ -277,7 +277,7 @@ menu's Tutorials button:
 
 | Page | What it shows |
 |---|---|
-| Tutorials | View HUD, Tips, Gadget Details, Spy Tutorial Maps, Mercenary Tutorial Maps, Visit a Map, and a line of the player's progress (ours) |
+| Tutorials | View HUD, Tips, Gadget Details, Spy Tutorial Maps, Mercenary Tutorial Maps, Visit a Map, and a line of the player's progress (an OpenSCCT addition) |
 | Spy / Mercenary Tutorial Maps | a tick and a name per map: spies `TSP20` to `TSP23` and the Exam `TSP29`, mercs `TME30`, `TME32`, `TME33`; a row plays the map (greyed when the map is not converted) |
 | Tips | nine tips per side, Switch Team; a tip shows its picture, legend and explanation (keys named from the player's layout), Next wraps |
 | Gadget Details | the side's eight gadgets, Switch Team; a gadget shows its HUD icon, explanation and legend, Next wraps |
@@ -394,7 +394,7 @@ Map button (an OpenSCCT addition) shows the selected map's pictures and legend w
 | Look | Picture | Markers |
 |---|---|---|
 | original | the map's floor picture in a thin frame | Menu_PC `YouAreHereTexPC` and `ButtonWhite`, turned and tinted with the original's blink colours |
-| modern | the same picture in the `UiBox` thumbnail frame | our own: a dot with a view cone, and a ringed dot, in the same colours |
+| modern | the same picture in the `UiBox` thumbnail frame | new: a dot with a view cone, and a ringed dot, in the same colours |
 
 The pictures are map content: the maps step writes them to `ui/strategicmap/floor<n>.png` of each map folder, and the
 ui step exports the two marker textures. Until the content is rebuilt (the `maps` step for every map, and the `ui`
@@ -568,7 +568,7 @@ Beside Reloaded's rows (mode, monitor, window size, frame caps, shadow quality a
 original Video_Settings' own:
 
 - Post-render quality, Normal or High (`post_quality`, default High as DefaultProfile.ini's GraphPostQual 1). What the
-  original's native GRAPHICPOSTQUALITY changes is not decoded; ours: Normal leaves the glow out of the normal view.
+  original's native GRAPHICPOSTQUALITY changes is not decoded; in OpenSCCT, Normal leaves the glow out of the normal view.
 - Brightness configuration (GUI.Mire, `Options/BrightnessTest.cs`): the test pattern on black, three dark squares with
   a check mark in the left one; the original look shows the converted calibrage picture, the modern look draws it at
   the picture's levels. Back or Escape closes it.

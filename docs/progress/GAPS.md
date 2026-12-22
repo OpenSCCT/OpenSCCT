@@ -27,7 +27,7 @@ server's content must be rebuilt too) and the `ui` step (tutorial pictures, stra
 | Gap | What the original does | Status |
 |---|---|---|
 | Arm aim IK | `TurnHead`'s arm cases (ChangeLeftArmRot, ChangeRightArmRot, ...Grab, ...PipH2/PipH4, OrienteForVandamme, RemoveBTWArmControl) turn the upper arms toward the aim for corner fire, fire while grabbing, pipe-hang fire and split-jump fire | done (SetBoneDirection's world mode estimated: if an arm points the wrong way, start there) |
-| Rain in game logic | 173 ERainVolumes in 12 maps exist only for drawing; nothing sets `CurrentRainVolume`/`bWet`. Blocks the Shocker's ×1.3 rain freeze, laser heat ×0.5, the cloak's rain block, HUD droplets, wet skins and head splashes | done (point-in-box test is ours; needs the maps rebuild for servers without render files) |
+| Rain in game logic | 173 ERainVolumes in 12 maps exist only for drawing; nothing sets `CurrentRainVolume`/`bWet`. Blocks the Shocker's ×1.3 rain freeze, laser heat ×0.5, the cloak's rain block, HUD droplets, wet skins and head splashes | done (the point-in-box test is an OpenSCCT choice; needs the maps rebuild for servers without render files) |
 | Disconnect flag drop | a carrier who disconnects drops the flag/disk (`Destroyed` → `DiscardFlag`) | done |
 | Rifle interact and mine states | `SWeaponDefense` s_Interacting and s_DropMine* (clips, laser off/on); the controller already enters them | done |
 | Give gadget to a teammate | share menu Give (`AskServerGiveObjectToPawn`); receive side exists | done (the original's empty "gave" word kept) |
@@ -36,13 +36,13 @@ server's content must be rebuilt too) and the `ui` step (tutorial pictures, stra
 | Pad aim assist | `NativeFindTargetToSnap` never decoded; nothing sets `bSnappedToTarget` | done (decoded; spine height estimated) |
 | Merc squint | `NativeComputeSquinting` never decoded | done, sim only (no visible effect in the original either) |
 | Merc elbow turn / quick 180 | global `UpdateRotationDefenseur` / `NativeRotationCameraDefenseur` | n-a (never runs on PC) |
-| Free camera, hide HUD | Enhanced cinematic camera gated by `bAvlb_CinematicCamera`; ported (spec/hud/cinematic-camera.md), with pad controls (triggers up and down, shoulder buttons speed: our mapping); speed, wheel steps, Shift x4 / Alt x0.25 and speed easing are Reloaded's decoded values | done |
+| Free camera, hide HUD | Enhanced cinematic camera gated by `bAvlb_CinematicCamera`; ported (spec/hud/cinematic-camera.md), with pad controls (triggers up and down, shoulder buttons speed: an OpenSCCT mapping); speed, wheel steps, Shift x4 / Alt x0.25 and speed easing are Reloaded's decoded values | done |
 
 ## Effects and looks
 
 | Gap | What the original does | Status |
 |---|---|---|
-| Merc gas mask | `SGasMask` on bone B Head for every merc with the gadget; ours is spawned unattached and never drawn | done |
+| Merc gas mask | `SGasMask` on bone B Head for every merc with the gadget; OpenSCCT's is spawned unattached and never drawn | done |
 | Wet skins, head rain splashes | `BeginWetSkin` (HEAT_*_wet), `SFlicFlocEmitter` | done (normal-vision wet LitSpecularMaterials: env map through the specularity mask; needs the chars rebuild) |
 | Binocular HUD sounds | s_H_Binoculars_Def/_Att loops and the 5 s detect blip | done |
 | HUD shutdown sounds, throw charge tick | Snd_HudShutdown, msg 8, Hud_viseProgress | done |
@@ -66,8 +66,8 @@ Who-hears-whom matches the original (rules in `VoiceRouting.cs`). Gaps:
 |---|---|
 | Client is never told the voice mode (Team mode still shows Hack/Speak prompts and plays the hacking sound) | done |
 | Voice bans can't be set | done (console, chat and lobby) |
-| Hack Comm stops on any grab, including ledges, in the original; ours only in s_GrabbingPlayer | done |
-| Symmetric mute lists (Xbox Live) | by design: ours are one-way per listener |
+| Hack Comm stops on any grab, including ledges, in the original; in OpenSCCT only in s_GrabbingPlayer | done |
+| Symmetric mute lists (Xbox Live) | by design: OpenSCCT's are one-way per listener |
 | Voice in offline play (`--svm-play`'s local listen server) | by design: the other players there are bots, which neither talk nor listen |
 
 ## Reloaded and Enhanced features
@@ -81,16 +81,16 @@ Who-hears-whom matches the original (rules in `VoiceRouting.cs`). Gaps:
 | classic_crosshair, hack_alpha, Shocker snap option, location name on the HUD | hack_alpha, location, the Shocker draw snap (removed by design) and classic_crosshair (Reloaded's fixed reticle spots decoded) done |
 | Anisotropic level, shadow quality, low-latency mode, window position | done (low latency: Ultra = On, Godot's floor) |
 | Crash log, process priority/affinity | done (priority/affinity on the client and `svm-server`; Godot-callback exceptions not caught) |
-| Microphone noise suppression, automatic gain, echo cancellation (rl:voice.noise, gain, echo) | done (our own managed DSP, docs/VOICE.md "Microphone clean-up"; not tuned against Reloaded's speexdsp) |
+| Microphone noise suppression, automatic gain, echo cancellation (rl:voice.noise, gain, echo) | done (OpenSCCT's own managed DSP, docs/VOICE.md "Microphone clean-up"; not tuned against Reloaded's speexdsp) |
 | MMCSS "Pro Audio" voice thread (rl:audio.thread) | done (the microphone clean-up's thread) |
-| Analog stick movement, hot plug lines, first-run controller prompt (rl:input.pad) | done (the analog rule is ours: spec/native/input.md rule 9; stick-click/bumper swap done: swap_ls_lb / swap_rs_rb per side on the Controller page) |
+| Analog stick movement, hot plug lines, first-run controller prompt (rl:input.pad) | done (the analog rule is OpenSCCT's: spec/native/input.md rule 9; stick-click/bumper swap done: swap_ls_lb / swap_rs_rb per side on the Controller page) |
 | Share one key layout for both sides (rl:input.keyboard) | done (default stays split) |
 | `widescreen_hud`, `ws_er_small` keys (rl:gfx.hud) | done (they followed `widescreen` before) |
 | Flashlight in the scope, ledge assist (Reloaded natives) | done (also Reloaded's slow-strafe diagonal fix, found in the same function); Reloaded's ledge test patches done: no auto hop onto low ledges, wider waist window, deeper hang window in the wall jump climb, waist grab blocked in the jump's first tick (spec/movement/ledge.md) |
 | `!resign`, jitter in `!pings` | done |
 | Lag compensation (rl:net.lagcomp) | done (on by default, as in Reloaded: `lagcomp off`, `!lagcomp off` or config `"lagComp": false` turn it off; docs/NETCODE.md "Lag compensation"; ceiling 120 ms, 0 to 500, as Reloaded) |
 | Client fire prediction (rl:net.fireprediction) | done (for the merc rifles/SMG and the spy pistol's world impacts; option `fire_prediction`, on; pawn hits stay server-confirmed) |
-| Practice server mode, `!heal` `!regen` `!tank` `!kill` | done (extra ammunition as our `!ammo` command, the ammo crate refill sent to the player's machine; `!regen`/`!tank`/`!ammo` effects are our choice: docs/ONLINE.md "Practice servers") |
+| Practice server mode, `!heal` `!regen` `!tank` `!kill` | done (extra ammunition as OpenSCCT's `!ammo` command, the ammo crate refill sent to the player's machine; `!regen`/`!tank`/`!ammo` effects are OpenSCCT choices: docs/ONLINE.md "Practice servers") |
 | Client console, `set`/`get` | done (docs/HUD.md "Developer console") |
 | MSAA/SMAA (rl:gfx.aa) | done: Display options msaa, msaa_samples, smaa (first run all off, 4 samples), applied at once; alpha to coverage on masked surfaces from the next map; with MSAA the post passes run on a copy of the resolved frame (docs/RENDERING.md "Anti-aliasing"). Not yet seen running with MSAA on |
 | Map BeamEmitter / SparkEmitter, mirrors (RENDERING.md open issues) | n-a: sparks were already drawn (rule 22) and beams as straight strips; no map places a beam, the one map spark emitter (PanaD/PanaS Emitter241) waits for its event; every PF_Mirrored BSP surface (MuseD/E/T, OffsD, ScheU, SteeD/E/P/T, TermD) is also PF_Invisible, and UE2 leaves invisible surfaces out of drawing, so no map shows a mirror (the DTK_mirroir "mirrors" of ClarD and CpusS are plain textured meshes, already drawn) |
@@ -98,7 +98,7 @@ Who-hears-whom matches the original (rules in `VoiceRouting.cs`). Gaps:
 | Unverified Reloaded fixes: grab angle, jump lock-on 7.5 m, KO after interrupt, slow strafe, disk radar threshold, crosshair shift, sticky cam fixes | partial: jump lock-on (750 below, sight lines ignore volumes), KO after interrupt (second GotoWaitingState after a hack's fast leave), disk radar (200 uu/s), crosshair shift (fixed reticle spot), camo unseen by security cameras, CheckGEForWallJump's -10 preset done (spec/native/reloaded-hooks.md rules 29 to 37); grab angle: no Reloaded patch, script ported as is; sticky cam none-left and camo slot 2: Enhanced script, ported as is; east sound (SStickyCam angle defaults 12345678), the sticky cam leave hook (quick exit, pistol kept, gadget re-arm) and the camo motion-vision draw hook (a fully cloaked spy not drawn in motion vision) done |
 | Signed releases | open (small or optional) |
 | Menu and lobby music (enh:audio.lobby_music: the Entry and Lobby levels' Songs, already converted by the maps step) | done (`FrontEndAudio`; docs/AUDIO.md "Front end") |
-| Lobby join sound (rl:qol.lobby, rl:audio.join) | done (Reloaded's sound not decoded: ours is Interface.Menu.bip_message) |
+| Lobby join sound (rl:qol.lobby, rl:audio.join) | done (Reloaded's sound not decoded: OpenSCCT uses Interface.Menu.bip_message) |
 | Scoreboard split at team size, Merc Deathmatch result lines (rl:qol.scoreboard) | done (Reloaded's drawing not decoded: the mercs' column copies the list's layout; the lines are the results headline; Reloaded's "Elapsed Time" line not shown) |
 | Enhanced tips on the loading pages (enh:ui.tips) | done (the team's converted aTipStrings) |
 | Local match log (rl:qol.matchlog) | done (svm-server `matches.jsonl`, one JSON line per round; config `matchLog`; no stats upload; listen hosts keep none) |

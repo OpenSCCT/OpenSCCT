@@ -624,7 +624,7 @@ are from the map's area manifest (`HubLayout`) and keeps the boards in `HubScore
   JetBrains Mono, the menus' fonts (OFL, `game/branding/fonts`). Emote captions go under the name tags.
 - **World.** `HubProps`: the gates (rings and posts), the firing line, the targets (they flip up and down), the
   ball (run on between the server's updates with the same friction), the goals and the jukebox, all plain shapes.
-- **Sound.** `HubAudio`: a small synthesiser of our own makes the jukebox's four tracks (pad, bass, arpeggio and
+- **Sound.** `HubAudio`: a small built-in synthesiser makes the jukebox's four tracks (pad, bass, arpeggio and
   hi-hat over four chords: "Plaza Drift", "Night Shift", "Rooftop Run", "Static Lounge"), on the music bus and faded
   by the distance to the jukebox, and the chimes (start, checkpoint, finish, personal best or fanfare, hit,
   headshot, round over) on the flat effects bus. No recorded audio: nothing to license.
@@ -668,7 +668,7 @@ over the pawn's own animation: `SimPawnView.Overlay` (an `IPawnPoseOverlay`) giv
 (forward, right, up), the view turns them into skeleton space and `ChannelPoseApplier.ExtraTurns` applies them parent
 first after the blend and the aim; `ExtraShift` lowers the hips for sit. Each blends in and out over 0.25 s. The
 server ends an emote for everyone near when its player moves faster than 60 uu/s or jumps (`hubplay emote <id> -`).
-The angles are our own, tuned by eye, and want a look in the game.
+The angles are original to OpenSCCT, tuned by eye, and want a look in the game.
 
 ## Accounts and moderation
 

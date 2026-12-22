@@ -48,14 +48,14 @@ Enhanced 4.0 menu text. Items marked "v4.0" are therefore observed, not announce
   old shader assembly, and draws its own UI with Dear ImGui.
 - Third-party code visible in the DLL: Dear ImGui 1.92.8, SDL3 (gamepads), Opus 1.5.2, speexdsp
   (preprocess and echo canceller), MiniUPnPc 2.3.2, c-ares (DNS), nlohmann/json, SMAA, stb_image,
-  Fork Awesome icons, D3DX9 (shader compile). These hint at our own picks (section 11).
+  Fork Awesome icons, D3DX9 (shader compile). These hint at OpenSCCT's own picks (section 11).
 - Some v4.0 features only switch on for the latest Enhanced build ("addresses are latest-Enhanced only",
   RC@0x2b7e6c, RC@0x2b85b0). Some Reloaded release notes have an "Enhanced only" section.
 
 Consequence for the difftest program: the reference install runs with Reloaded injected, so recorded
-traces already contain Reloaded behaviour (fixed grenades, frame-rate fixes, lag compensation). Our target
+traces already contain Reloaded behaviour (fixed grenades, frame-rate fixes, lag compensation). The OpenSCCT target
 is "Enhanced 4.0 + Reloaded 4.0d", not stock. Two practical rules for R4 sandboxes: pin `fps_spy` and
-`fps_merc` to 60 to match our 60 Hz tick, and keep `list_on_reloaded_master_server` false and `host_upnp`
+`fps_merc` to 60 to match OpenSCCT's 60 Hz tick, and keep `list_on_reloaded_master_server` false and `host_upnp`
 false (MEM feedback-testing-servers). Where a decompiled Enhanced script and a trace disagree, the
 difference is probably a Reloaded memory patch and needs its own spec entry.
 
@@ -140,7 +140,7 @@ difference is probably a Reloaded memory patch and needs its own spec entry.
 - **Evidence:** RL11, CFG, HOST, ENH README (relay address list for players in Russia).
 - **Config:** `server_list` = [] (array of "ip:queryport" strings).
 - **Stock:** none outside Ubi.com.
-- **Rewrite:** settings key `server_list` (same format, our query port) plus a "Join address" box and
+- **Rewrite:** settings key `server_list` (same format, OpenSCCT's query port) plus a "Join address" box and
   invite codes. Entries are queried like master entries.
 - **Priority:** P0.
 
@@ -345,7 +345,7 @@ Modern, Classic, Team and Open (see `spec/enhanced/FEATURES.md`, `enh:voice.mode
 - **Config:** `voice_input_gain` = 1.0 (ignored while auto gain is on); `voice_auto_gain` = true.
 - **Rewrite:** simple gain stage; AGC from the chosen DSP library (speexdsp-style AGC or WebRTC AGC2).
 - **Priority:** P1.
-- **Done (2026-10-28):** our own managed speex-style AGC (`VoiceAutoGain`, docs/VOICE.md "Microphone clean-up"):
+- **Done (2026-10-28):** a custom managed speex-style AGC (`VoiceAutoGain`, docs/VOICE.md "Microphone clean-up"):
   speech aimed at -20 dBFS, moved only by frames well over the noise floor; Auto-Adjust Mic Volume on the Voice page.
 
 ### rl:voice.noise - Noise suppression
@@ -361,7 +361,7 @@ Modern, Classic, Team and Open (see `spec/enhanced/FEATURES.md`, `enh:voice.mode
 ### rl:voice.echo - Echo cancellation
 - **Players get:** play on speakers without sending everyone's voices back (experimental).
 - **Config:** `voice_echo_cancellation` = false.
-- **Rewrite:** we generate the voice playback mix ourselves, so it is the far-end reference for an echo
+- **Rewrite:** OpenSCCT generates the voice playback mix itself, so it is the far-end reference for an echo
   canceller (speexdsp or WebRTC AEC3). Voice only, like Reloaded.
 - **Priority:** P2.
 - **Done (2026-10-28):** a managed partitioned-block frequency-domain adaptive filter (MDF's method,
@@ -406,7 +406,7 @@ Modern, Classic, Team and Open (see `spec/enhanced/FEATURES.md`, `enh:voice.mode
 
 ## 6. Display and graphics
 
-The rewrite renders with its own Godot pipeline, so the D3D8-era fixes become requirements on our
+The rewrite renders with its own Godot pipeline, so the D3D8-era fixes become requirements on the
 Faithful renderer rather than ports.
 
 ### rl:gfx.widescreen - Widescreen 3D and the mercenary FOV cap
@@ -452,7 +452,7 @@ Faithful renderer rather than ports.
   `Default.ini` holds 2560x1440, the fresh one 640x480). Retired: `labs_borderless_fullscreen` (CFG36).
 - **Stock:** limited mode list, fixed refresh, flicker during profile selection and launch (fixed in v1.1).
 - **Rewrite:** Godot `DisplayServer` window modes (exclusive fullscreen, fullscreen, windowed),
-  `window_set_current_screen`, refresh from the OS. We do not switch display modes; a lower "game
+  `window_set_current_screen`, refresh from the OS. OpenSCCT does not switch display modes; a lower "game
   resolution" becomes `Viewport.scaling_3d_scale` with the HUD at native resolution, which replaces the
   stretched-with-bars case. Keep the key names, map `window_position` to placement in windowed mode.
 - **Priority:** P0 (mode, monitor, scale), P1 (the rest).
@@ -626,7 +626,7 @@ Faithful renderer rather than ports.
   the curve's scale, times scope under the binoculars; merc look over the scale, times scope in the scope and the
   vertical also times scope_vertical; the groups' `vertical` is not used. In a camera view the multiplier is a fixed
   3.2 (over the scale for the merc only), and `0x10019b20` then applies the pad's `cam` x 10 with fSensibiliteSouris
-  0.4. `GamepadInput.StickCountsPerSecond`, `CurveGain` and `CameraStickMultiplier` follow it; our `look_scale`
+  0.4. `GamepadInput.StickCountsPerSecond`, `CurveGain` and `CameraStickMultiplier` follow it; OpenSCCT's `look_scale`
   setting (1 = Enhanced) multiplies the whole. Open: whether the engine's DeltaTime is ever clamped against wall time
   (the stick's rate would change by the ratio).
 
@@ -644,7 +644,7 @@ Faithful renderer rather than ports.
   Stock aliases (`AliasHaut`, `AliasBas`, `AliasGauche`, `AliasDroite`, `GadgetQuickChoice`, `SwitchHeadset`)
   map to named actions.
 - **Priority:** P0.
-- **Done (2026-10-28):** the share toggle (Keys page): off, both sides load the spy's layout and user file. Our
+- **Done (2026-10-28):** the share toggle (Keys page): off, both sides load the spy's layout and user file. OpenSCCT's
   default is on (split), so layouts saved before the toggle keep both sides.
 
 ### rl:input.pad - Native controller support
@@ -772,7 +772,7 @@ Notes:
 - "R" items need numbers. The 7.5 m lock-on height is given; the grab angle, disk velocity threshold and
   slow-strafe speed must be measured or read from the decompiled Enhanced script (some may be in script,
   some in Reloaded memory patches). Tag each constant `measured` or `decoded` in the subsystem spec.
-- The camo and flashlight items apply only on Enhanced builds; since our target is Enhanced, they are on.
+- The camo and flashlight items apply only on Enhanced builds; since OpenSCCT's target is Enhanced, they are on.
 - Decoded from Reloaded.Core (2026-10-28; spec/native/reloaded-hooks.md rules 29 to 37) and ported: jump_lockon
   (physics-falling.md section 4 rule 3), ko_after_interrupt (state entry hook, rule 35), disk_radar (200 uu/s,
   disk-flag.md rule 34), crosshair_shift (fixed reticle spot, merc-reticle.md rule 3), camo_detection for security
@@ -931,7 +931,7 @@ The rewrite never touches these checks. It provides its own protection:
 ### rl:qol.menuskip - Skipped stock pages
 - **Players get:** no ESRB notice, no Ubi.com pages or terms of use (Enhanced and Reloaded hook these
   pages: `PandoraESRBMessageMenu`, `UserAgreement`, `GSConnection`).
-- **Rewrite:** n/a; our menus never had them.
+- **Rewrite:** n/a; OpenSCCT's menus never had them.
 - **Priority:** n/a.
 
 ### rl:qol.misc - Smaller items
@@ -1018,7 +1018,7 @@ Values: Ryan (CFG) / first-run (CFGREF, v4.0b). "same" means equal. Rewrite colu
 | map_playlists_v3 | 5 playlists (15, 25, 13, 7, 15 maps) | same, Extended has 26 | Playlist definitions (internal) | content/playlists.json |
 | map_variant_words | 7 words | same | Variant markers for map sorting | lobby.variant_words |
 | map_variant_words_last | true | same | Show variant word after the name | lobby.variant_last |
-| master_server_dns | "master-v2.scct-reloaded.ovh" | same | Master server host | net.master_hosts (ours) |
+| master_server_dns | "master-v2.scct-reloaded.ovh" | same | Master server host | net.master_hosts (OpenSCCT's) |
 | msaa | true | false | MSAA on | gfx.msaa |
 | msaa_samples | 8 | 4 | 2, 4 or 8 samples | gfx.msaa_samples |
 | override_console_key | true | same | Console on the key left of 1 | input.console_key |
@@ -1081,7 +1081,7 @@ The importer maps those that still have a meaning and ignores the rest.
   and admin keys.
 - Chat and console lists are in `rl:qol.chatcmds` and `rl:qol.console`.
 
-## 14. Appendix C: third-party pieces and our equivalents
+## 14. Appendix C: third-party pieces and OpenSCCT equivalents
 
 | Reloaded uses | Purpose | Rewrite choice |
 |---|---|---|

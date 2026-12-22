@@ -102,7 +102,7 @@ Hide HUD (`ToggleHideHud`, native 1901):
 | Speed easing | min(4 x step, 1) of the gap per tick | | decoded | Reloaded 0x1000ea40 |
 | Longest step | 0.1 | s | decoded | Reloaded 0x1000ea40 |
 | Shift / Alt | x4 / x0.25 | | decoded | Reloaded 0x1000ea40 |
-| Pitch limit | +-16000 | rotator units | estimated | ours (Reloaded's tick does not turn the camera) |
+| Pitch limit | +-16000 | rotator units | estimated | OpenSCCT's choice (Reloaded's tick does not turn the camera) |
 | Messages | "Free look is not enabled on this server.", "Hiding the hud is not enabled on this server." | | decoded | SPlayerController.FreeCam, HideHud |
 
 ## Network
@@ -138,6 +138,6 @@ the server's GRI and the answer comes back to the client's controller, where the
 
 1. The free camera's turn (rate and pitch limit) comes from the controller's rotation update, not Reloaded's tick
    (rule 8a); the rewrite's turn in rule 11 is still its estimate. Speed, Shift/Alt and collision are decoded.
-2. Whether Reloaded stops the free camera when the pawn dies (rule 12 is ours).
-3. The pad mapping of rule 11a (which trigger is up, one speed step per shoulder press) is ours; Enhanced's exact
+2. Whether Reloaded stops the free camera when the pawn dies (rule 12 is an OpenSCCT choice).
+3. The pad mapping of rule 11a (which trigger is up, one speed step per shoulder press) is OpenSCCT's; Enhanced's exact
    pad code was not decoded.

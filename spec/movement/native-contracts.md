@@ -81,7 +81,7 @@ Units:
 
 The movement script decides states; the engine moves the pawn. This file lists everything the script expects from
 native code, so OpenScct.Physics can implement it. Each entry gives the observable contract, the inputs and outputs the
-script reads, the evidence, and how sure we are. The native bodies are now decoded in `spec/native`
+script reads, the evidence, and how certain it is. The native bodies are now decoded in `spec/native`
 (physics-*.md, collision-*.md, execute-action.md, anim.md, input.md, net-*.md); this file keeps the script-side
 contract and points there for the full rules. "inferred" marks entries no native study has confirmed yet.
 

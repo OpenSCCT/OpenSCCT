@@ -750,7 +750,7 @@ occupied and can reverse a closing leg. Relays retain that detector as the event
 resting positions use the existing mover replication, so clients and late joiners follow the server without
 running a separate door timer (`Mover.Presence.cs`, `SPresenceTrigger.cs`).
 
-Every machine runs its own copy of a mover. The original keeps them together only loosely, and four things of ours
+Every machine runs its own copy of a mover. The original keeps them together only loosely, and four OpenSCCT additions
 tighten that (`Mover.ClientSync.cs`, `Mover.Legs.cs`, `PawnProxies.PostMover`):
 
 - **Exact leg time.** A leg's rate goes over the wire in `SimInterpolate.Y`, a vector component rounded to a whole
@@ -774,7 +774,7 @@ tighten that (`Mover.ClientSync.cs`, `Mover.Legs.cs`, `PawnProxies.PostMover`):
   the rim) and forward again on the next sample. A spinning copy is now turned only when two samples in a row ask for
   the same turn (`Mover.ClientSyncSpin`); a copy that is really out of phase is put right a second later than before.
 
-A player walking on a spinning mover has two more rules of ours (`ClientMoves.ReceiveAuthoritativeState`,
+A player walking on a spinning mover has two more OpenSCCT rules (`ClientMoves.ReceiveAuthoritativeState`,
 `SBasePawnMoves.AccelerationOnSpinningBase`):
 
 - **No velocity check on a turning base.** The server sends a correction with every acknowledgement of a rider (its
@@ -832,7 +832,7 @@ coordinates and need the server's help:
   much. The server ties the pawn in the tick it enters the hold (`setPhysics`) and again after each move's reliable
   calls (`BindHeldGE`): one acknowledgement telling of a hold without its base corrected the client off the ledge.
 
-**A pawn that leaves a mover keeps its speed** (`PawnPhysicsState.AirCarry`, ours). The original gives a jump only the
+**A pawn that leaves a mover keeps its speed** (`PawnPhysicsState.AirCarry`, an OpenSCCT rule). The original gives a jump only the
 base's vertical speed, so a spy who stepped or jumped off the monorail car was left behind at 12.7 uu a tick and
 could not reach the car's ledge from its roof. `setPhysics` now notes the horizontal velocity of the mover a pawn
 stood on or hung from when it starts to fall, and `physFalling` moves the pawn by it before each step of its own,
