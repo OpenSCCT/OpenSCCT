@@ -3,7 +3,7 @@
 # OpenSCCT<br clear="right">
 
 OpenSCCT is a fan project that keeps **Tom Clancy’s Splinter Cell Chaos Theory** alive.
-Play the original game from your own copy, or play Spies vs. Mercenaries rebuilt with modern graphics and features.
+You can play the original game from your own copy. You can also play Spies vs. Mercenaries rebuilt with modern graphics and features.
 
 [![Latest release](https://img.shields.io/github/v/release/OpenSCCT/OpenSCCT?style=for-the-badge&label=Download&color=2ea44f)](https://github.com/OpenSCCT/OpenSCCT/releases/latest)
 
@@ -13,11 +13,12 @@ Play the original game from your own copy, or play Spies vs. Mercenaries rebuilt
 
 ## Play
 
-You need the Steam version of Chaos Theory. OpenSCCT uses the maps, characters and sounds from your copy and leaves your original files alone.
+Start with **OpenSCCT Godot**, our rebuilt Spies vs. Mercenaries. It needs Chaos Theory installed from Steam. The launcher doesn't accept other copies for the rebuilt versions yet. It copies the maps, characters and sounds it needs and leaves your original files alone.
 
 1. Download **OpenSCCT.Launcher.exe** from the [latest release](https://github.com/OpenSCCT/OpenSCCT/releases/latest) and put it in its own folder.
 2. Open it, choose **OpenSCCT Godot** and install it. The launcher looks for your Steam copy of the game.
-3. Let it build the game content, then press **Play**.
+3. Wait for it to build the game content.
+4. Press **Play**.
 
 Stuck? Read the [launcher guide](docs/LAUNCHER.md).
 
@@ -29,9 +30,9 @@ The launcher has four versions of the game:
 
 | Version | What it is |
 |---|---|
-| **OpenSCCT Godot** | Spies vs. Mercenaries rebuilt, with the most features. Start here. |
-| **OpenSCCT Unreal** | Spies vs. Mercenaries rebuilt with Unreal Engine 5 graphics. Windows only. |
-| **Original PC** | The original campaign, co-op and Versus, from your own copy |
+| **OpenSCCT Godot** | Spies vs. Mercenaries rebuilt, with the most features. Start here. Needs the Steam version. |
+| **OpenSCCT Unreal** | Spies vs. Mercenaries rebuilt with Unreal Engine 5 graphics. Windows only. Needs the Steam version. |
+| **Original PC** | The original campaign, co-op and Versus. You can choose any installed PC copy, not just Steam. |
 | **Original PlayStation 2** | The original PS2 game, from your own disc image. You also need the PCSX2 emulator and your PS2 BIOS. [PS2 guide](docs/editions/ps2.md) |
 
 In OpenSCCT Godot you can:
@@ -44,7 +45,7 @@ In OpenSCCT Godot you can:
 
 Want to make your own maps? Get the [map editor](https://github.com/OpenSCCT/OpenSCCT-Editor).
 
-OpenSCCT is still being built, so expect bugs and differences from the original.
+OpenSCCT is still being built. Expect bugs and differences from the original.
 
 ## Rebuilding the original code
 
