@@ -80,18 +80,18 @@ def test_empty_scope_has_no_misleading_percentage():
 def test_cli_checks_without_writing_then_refreshes_only_metrics(tmp_path, monkeypatch):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     original = f"# Project\n\n{docs.START}\nstale\n{docs.END}\n\nKeep this text.\n"
-    write(tmp_path, "README.md", original)
+    write(tmp_path, docs.METRICS, original)
     write(tmp_path, "docs/progress/coverage.json", json.dumps(report()))
     write(tmp_path, "docs/progress/history.csv", "date,units,na_units,in_scope_bytes,specced_units,ported_units,verified_units\n")
     monkeypatch.setattr(docs, "ROOT", tmp_path)
     monkeypatch.setattr(sys, "argv", ["docs.py"])
     assert docs.main() == 1
-    assert (tmp_path / "README.md").read_text() == original
+    assert (tmp_path / docs.METRICS).read_text() == original
     monkeypatch.setattr(sys, "argv", ["docs.py", "--write"])
     assert docs.main() == 0
-    updated = (tmp_path / "README.md").read_text()
+    updated = (tmp_path / docs.METRICS).read_text()
     assert updated.startswith("# Project\n\n" + docs.START)
     assert updated.endswith(docs.END + "\n\nKeep this text.\n")
     monkeypatch.setattr(sys, "argv", ["docs.py"])
     assert docs.main() == 0
-    assert (tmp_path / "README.md").read_text() == updated
+    assert (tmp_path / docs.METRICS).read_text() == updated

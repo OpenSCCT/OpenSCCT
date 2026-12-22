@@ -55,5 +55,5 @@ tests that run in CI. Do not edit generated defaults or coverage reports by hand
   as current status.
 - Preserve specification IDs, evidence, public anchors and attribution.
 
-Run `python tools/ci/docs.py` to check repository links and the README coverage table.
+Run `python tools/ci/docs.py` to check repository links and the coverage table in [Testing](docs/TESTING.md#what-coverage-means-here).
 After refreshing the coverage report, run `python tools/ci/docs.py --write` to update that table.

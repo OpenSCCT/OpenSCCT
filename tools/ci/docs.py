@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check local Markdown links and the README's porting metrics; --write refreshes the metrics.
+"""Check local Markdown links and the porting metrics in docs/TESTING.md; --write refreshes the metrics.
 
 Only tracked and non-ignored new files are checked. External URLs are not fetched.
 Supports inline links/images, reference definitions, HTML href/src and ATX headings.
@@ -23,6 +23,7 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[2]
 START = "<!-- coverage:start -->"
 END = "<!-- coverage:end -->"
+METRICS = "docs/TESTING.md"
 
 
 def prose_lines(text: str):
@@ -135,24 +136,24 @@ def coverage_block(report: dict, history: list[dict]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write", action="store_true", help="refresh only the README coverage block, then check links")
+    parser.add_argument("--write", action="store_true", help="refresh only the coverage block, then check links")
     args = parser.parse_args()
-    readme = ROOT / "README.md"
-    current = readme.read_text(encoding="utf-8-sig")
+    page = ROOT / METRICS
+    current = page.read_text(encoding="utf-8-sig")
     report = json.loads((ROOT / "docs/progress/coverage.json").read_text(encoding="utf-8-sig"))
     with (ROOT / "docs/progress/history.csv").open(encoding="utf-8-sig", newline="") as handle:
         expected = coverage_block(report, list(csv.DictReader(handle)))
     if current.count(START) != 1 or current.count(END) != 1 or current.index(START) > current.index(END):
-        print("README.md: expected one ordered pair of coverage markers", file=sys.stderr)
+        print(f"{METRICS}: expected one ordered pair of coverage markers", file=sys.stderr)
         return 1
     updated = current[:current.index(START)] + expected + current[current.index(END) + len(END):]
     errors = []
     if current != updated:
         if args.write:
-            readme.write_text(updated, encoding="utf-8", newline="\n")
-            print("Updated README porting metrics.")
+            page.write_text(updated, encoding="utf-8", newline="\n")
+            print(f"Updated the porting metrics in {METRICS}.")
         else:
-            errors.append("README.md: coverage table is stale; run python tools/ci/docs.py --write")
+            errors.append(f"{METRICS}: coverage table is stale; run python tools/ci/docs.py --write")
     result = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
                             cwd=ROOT, check=True, capture_output=True)
     paths = {path for path in result.stdout.decode("utf-8").split("\0") if path and (ROOT / path).is_file()}
@@ -161,7 +162,7 @@ def main() -> int:
         print("\n".join(errors), file=sys.stderr)
         return 1
     count = sum(path.endswith(".md") for path in paths)
-    print(f"Documentation OK: {count} Markdown files; README metrics match the checked-in report.")
+    print(f"Documentation OK: {count} Markdown files; porting metrics match the checked-in report.")
     return 0
 
 

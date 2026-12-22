@@ -75,7 +75,23 @@ The [coverage report](progress/COVERAGE.md) tracks original-game units through s
 porting and recorded comparison checks. It is separate from the automated test suites.
 CI does not currently publish C# line or branch coverage.
 
-The README shows a dated snapshot from the checked-in report. To refresh it after the relevant
+<!-- coverage:start -->
+Snapshot: **2026-10-28**. Generated from the checked-in coverage report.
+
+| Scope | In-scope units | Specced | Ported | Verified | Ported bytecode |
+|---|---:|---:|---:|---:|---:|
+| All inventoried units | 7,084 | 4,282 (60.4%) | 3,414 (48.2%) | 168 (2.4%) | 53.3% |
+| SBase gameplay package | 3,637 | 3,365 (92.5%) | 2,888 (79.4%) | 168 (4.6%) | 92.4% |
+
+Bytecode percentages weight each unit by its original script size; units without
+bytecode count only in the unit columns.
+<!-- coverage:end -->
+
+“Specced” includes ported and verified units; “ported” includes verified units. Percentages
+exclude units marked out of scope. A marked port may still need gameplay checks. “Verified”
+records a port with passing comparison results, or an explicit evidence-backed status.
+
+The table is a dated snapshot from the checked-in report. To refresh it after the relevant
 code and comparison evidence are ready:
 
 ```powershell
@@ -90,7 +106,7 @@ local comparison report; without that input they can fall. Do not regenerate a r
 to make a badge look newer. The [coverage tool guide](../tools/OpenScct.Coverage/README.md)
 defines the rules and output files.
 
-`python tools/ci/docs.py` checks that the README table matches the report and that repository
+`python tools/ci/docs.py` checks that this table matches the report and that repository
 Markdown links and heading anchors resolve. It does not check external websites or prove
 that the coverage report reflects the latest source.
 
