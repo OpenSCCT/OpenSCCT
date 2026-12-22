@@ -171,90 +171,113 @@ internal sealed partial class PlayerPortal
 
     private readonly ProjectProgressReport _progressReport = new(options.ResolvePath(ProjectProgressReport.Filename), options.ProgressReportUrl);
 
-    private static (string Bytes, string Percent) Measure(JsonElement target)
+    // One square of the code grid. Every program uses the same size, so a bigger program draws a bigger grid.
+    private const int GridCellBytes = 16 * 1024;
+    private const int GridColumns = 50;
+
+    /// <summary>One executable of the report. Matched code counts once its original compiler and flags are proven.</summary>
+    private sealed record ProgramProgress(string Name, string Scope, string Evidence, long Matched, long Functions, long Unconfirmed, long UnconfirmedFunctions, long Total)
     {
-        JsonElement bytes = target.GetProperty("total_bytes");
-        if (bytes.ValueKind != JsonValueKind.Number || bytes.GetInt64() <= 0)
-            return ("Code boundaries under study", "Unmeasured");
-        long total = bytes.GetInt64();
-        long matched = target.GetProperty("matched_bytes").GetInt64();
-        return (N(matched) + " / " + N(total) + " bytes", CoverageRate(matched, total));
+        public static ProgramProgress Read(JsonElement target)
+        {
+            JsonElement total = target.GetProperty("total_bytes");
+            return new(target.GetProperty("label").GetString()!.Split(" · ", 2, StringSplitOptions.None)[^1],
+                target.GetProperty("scope").GetString()!, DecompSource + "/blob/main/" + target.GetProperty("evidence").GetString(),
+                target.GetProperty("matched_bytes").GetInt64(), target.GetProperty("matched_units").GetInt64(),
+                target.GetProperty("candidate_bytes").GetInt64(), target.GetProperty("candidate_units").GetInt64(),
+                total.ValueKind == JsonValueKind.Number ? total.GetInt64() : 0);
+        }
     }
 
+    /// <summary>A share rounded down, as the project's README shows it, so nothing reads 100% before it is finished.</summary>
     private static string CoverageRate(long bytes, long total)
     {
-        decimal percent = 100m * bytes / total;
-        return percent is > 0 and < 0.01m ? "<0.01%" : percent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+        decimal percent = Math.Floor(10000m * bytes / total) / 100m;
+        return bytes > 0 && percent == 0 ? "<0.01%" : percent.ToString("0.00", CultureInfo.InvariantCulture) + "%";
     }
 
-    private static string CoverageCard(JsonElement target)
+    private static string Functions(long count) => N(count) + (count == 1 ? " function" : " functions");
+
+    /// <summary>The program's code as equal squares: matched, then unconfirmed, then what is left.</summary>
+    private static string CodeGrid(ProgramProgress program)
     {
-        long bytes = target.GetProperty("candidate_bytes").GetInt64() + target.GetProperty("matched_bytes").GetInt64();
-        long functions = target.GetProperty("candidate_units").GetInt64() + target.GetProperty("matched_units").GetInt64();
-        JsonElement denominator = target.GetProperty("total_bytes");
-        long total = denominator.ValueKind == JsonValueKind.Number ? denominator.GetInt64() : 0;
-        string label = target.GetProperty("label").GetString()!;
-        string[] title = label.Split(" · ", 2, StringSplitOptions.None);
-        string platform = title.Length == 2 ? $"<small>{H(title[0])}</small>" : "";
-        string meter = total > 0
-            ? $"<progress aria-label='{H(label)} byte-identical coverage' value='{bytes}' max='{total}'></progress>"
-            : "";
-        string description = total > 0 ? $"{N(bytes)} of {N(total)} code bytes" : $"{N(bytes)} code bytes · total under study";
-        string rate = total > 0 ? CoverageRate(bytes, total) : "Unmeasured";
+        long cells = (program.Total + GridCellBytes - 1) / GridCellBytes;
+        if (cells > 5000) return ""; // Far above any retail program: a wrong total must not build a huge page.
+        long matched = program.Matched / GridCellBytes;
+        long rebuilt = (program.Matched + program.Unconfirmed) / GridCellBytes;
+        StringBuilder done = new(), unconfirmed = new(), left = new();
+        for (int i = 0; i < cells; i++)
+            (i < matched ? done : i < rebuilt ? unconfirmed : left).Append(CultureInfo.InvariantCulture, $"M{i % GridColumns} {i / GridColumns}h.84v.84h-.84z");
+        long rows = (cells + GridColumns - 1) / GridColumns;
         return $"""
-            <article class="coverage-card">
-              {platform}<h3>{H(title[^1])}</h3>
-              <strong class="coverage-rate{(total > 0 ? "" : " pending")}">{H(rate)}</strong>
-              {meter}<p>{description}</p>
-              <footer><span>{N(functions)} {(functions == 1 ? "function" : "functions")}</span>{Link(DecompSource + "/blob/main/" + target.GetProperty("evidence").GetString(), "Evidence ↗")}</footer>
+            <svg class="code-grid" viewBox="0 0 {GridColumns} {rows}" role="img" aria-label="{H(program.Name)}: {CoverageRate(program.Matched, program.Total)} of the code is matched">
+              <path class="grid-left" d="{left}"/><path class="grid-unconfirmed" d="{unconfirmed}"/><path class="grid-matched" d="{done}"/>
+            </svg>
+            """;
+    }
+
+    private static string ProgramPanel(ProgramProgress program)
+    {
+        string unconfirmed = program.Unconfirmed > 0
+            ? $"<p>Another {CoverageRate(program.Unconfirmed, program.Total)} matches too. We still need to confirm which compiler settings the original used.</p>"
+            : "";
+        return $"""
+            <article class="program">
+              <header><h3>{H(program.Name)}</h3><p class="program-rate"><strong>{H(CoverageRate(program.Matched, program.Total))}</strong> matched</p></header>
+              {CodeGrid(program)}
+              <div class="program-notes"><p>{Functions(program.Functions)} rebuilt so far.</p>{unconfirmed}</div>
             </article>
             """;
     }
 
+    private static string UnmeasuredPrograms(IReadOnlyList<ProgramProgress> programs)
+    {
+        long functions = programs.Sum(p => p.Functions + p.UnconfirmedFunctions);
+        string started = functions == 0 ? "No functions match yet." : functions == 1 ? "One function matches so far." : Functions(functions) + " match so far.";
+        return $"<p class=\"program-pending\">There is no percentage for this version yet. First we have to work out how much of each file on the disc is code. {started}</p>";
+    }
+
     private IResult ProjectProgress(HttpContext c)
     {
-        var body = new StringBuilder("<div class=\"project-site\">");
-        body.Append(ProjectHeading("Development", "Progress reports", "Track byte matches for the original executables and playable releases for the Godot and Unreal game versions."))
-            .Append("<header class=\"hub-heading\"><h2>Original executable reconstruction</h2></header>")
-            .Append("<p>Coverage measures code rebuilt byte for byte against each original executable. Compiler verification also requires evidence of the original compiler and flags.</p>")
-            .Append("<div class=\"hub-link-row report-links\">").Append(Link(DecompGuide, "Reproduction guide"))
-            .Append(Link(DecompSource + "/blob/main/reports/progress.json", "Report source")).Append("</div>");
-        var editions = _progressReport.ReadEditions().EnumerateArray();
-        foreach (JsonElement edition in editions.OrderByDescending(e => e.GetProperty("targets").EnumerateArray()
-                     .Any(t => t.GetProperty("total_bytes").ValueKind == JsonValueKind.Number && t.GetProperty("total_bytes").GetInt64() > 0)))
+        JsonElement editions = _progressReport.ReadEditions();
+        string updated = _progressReport.Checked is { } time ? $" Last checked {Time(time.ToUnixTimeSeconds())}." : "";
+        var body = new StringBuilder($"""
+            <div class="project-site progress-page">
+              <header class="hub-page-head"><h1>Rebuilding the original game</h1>
+                <p>We are rewriting the code of Splinter Cell Chaos Theory, one piece at a time. A piece counts as matched when it compiles into exactly the same bytes as the original game.</p></header>
+              <ul class="grid-key"><li class="key-matched">Matched</li><li class="key-unconfirmed">Matches, settings not confirmed</li><li class="key-left">Still to do</li></ul>
+              <p class="grid-note">Each square is 16 KB of the game’s code. The squares show how much is done, not which parts.</p>
+            """);
+        var rows = new List<string[]>();
+        // Programs with a percentage come first.
+        foreach (var edition in editions.EnumerateArray()
+                     .Select(e => (Id: e.GetProperty("id").GetString()!, Programs: e.GetProperty("targets").EnumerateArray().Select(ProgramProgress.Read).ToList()))
+                     .OrderByDescending(e => e.Programs.Any(p => p.Total > 0)))
         {
-            string? id = edition.GetProperty("id").GetString();
-            ProjectEdition project = Editions.First(e => e.Id == id);
-            body.Append($"""
-                <section id="{H(id)}" class="hub-section coverage-edition">
-                  <header class="coverage-banner"><img src="{H(EditionImage(project))}" alt="" loading="lazy">
-                    <div><p class="edition-platform">{H(edition.GetProperty("stage").GetString())}</p><h2>{H(project.Name)}</h2></div>
-                    {Link("/projects/" + id + "/decomp", "Matching guide ↗")}
-                  </header><div class="coverage-grid">
-                """);
-            var rows = new List<string[]>();
-            foreach (JsonElement target in edition.GetProperty("targets").EnumerateArray())
-            {
-                body.Append(CoverageCard(target));
-                var measure = Measure(target);
-                string evidence = DecompSource + "/blob/main/" + target.GetProperty("evidence").GetString();
-                long units = target.GetProperty("candidate_units").GetInt64();
-                string candidates = N(units) + (units == 1 ? " function" : " functions") + " · " + N(target.GetProperty("candidate_bytes").GetInt64()) + " bytes";
-                rows.Add([Link(evidence, target.GetProperty("label").GetString()!), H(target.GetProperty("scope").GetString()), candidates, H(measure.Bytes), H(measure.Percent)]);
-            }
-            body.Append("</div>");
-            if (rows.Count > 0)
-                body.Append("<details class='coverage-proof'><summary>Compiler verification &amp; byte counts</summary>")
-                    .Append(Table(["Executable", "Scope", "Byte-identical candidates", "Verified code", "Verified progress"], rows)).Append("</details>");
+            string name = edition.Id == "ps2" ? "PlayStation 2 game" : "PC game";
+            body.Append($"<section id=\"{H(edition.Id)}\" class=\"hub-section\"><header class=\"hub-heading\"><h2>{name}</h2>{Link("/projects/" + edition.Id + "/decomp", "How we match it")}</header>");
+            foreach (ProgramProgress program in edition.Programs.Where(p => p.Total > 0).OrderByDescending(p => (decimal)p.Matched / p.Total))
+                body.Append(ProgramPanel(program));
+            List<ProgramProgress> pending = edition.Programs.FindAll(p => p.Total <= 0);
+            if (pending.Count > 0) body.Append(UnmeasuredPrograms(pending));
             body.Append("</section>");
+            rows.AddRange(edition.Programs.Select(p => new[]
+            {
+                Link(p.Evidence, (edition.Id == "ps2" ? "PS2: " : "PC: ") + p.Name), H(p.Scope),
+                H(N(p.Matched) + (p.Total > 0 ? " / " + N(p.Total) : "")) + " bytes", Functions(p.Functions),
+                N(p.Unconfirmed) + " bytes, " + Functions(p.UnconfirmedFunctions),
+            }));
         }
-        body.Append("<section class=\"hub-section\"><header class=\"hub-heading\"><h2>Game versions</h2></header>")
-            .Append(GuideSection("godot", "Godot 4", "OpenSCCT", "Follow Windows and Linux builds, gameplay features and the porting evidence for the shared simulation.",
-                Link("/changelog#game-latest", "Godot release notes") + Link("/improvements", "Features") +
-                Link(HubSource + "/blob/main/docs/progress/COVERAGE.md", "Simulation coverage")))
-            .Append(GuideSection("unreal", "Unreal Engine 5", "OpenSCCT Unreal 5.8.4", "Follow packaged builds, gameplay changes and open issues for the modern Spies vs. Mercenaries client.",
-                Link(UnrealSource + "/releases", "Unreal release notes") + Link(UnrealSource + "/issues", "Issue tracker")))
+        body.Append("<details class=\"exact-numbers\"><summary>Exact numbers</summary>")
+            .Append(Table(["Program", "What it is", "Matched code", "Matched functions", "Settings not confirmed"], rows)).Append("</details>")
+            .Append($"<p class=\"grid-note\">These numbers come from {Link(DecompSource + "/blob/main/reports/progress.json", "the report on GitHub")} and update by themselves.{updated}</p>")
+            .Append("<section class=\"hub-section\"><header class=\"hub-heading\"><h2>Versions you can play now</h2></header>")
+            .Append("<p>These are separate from the work above. They are new versions of Spies vs. Mercenaries with their own code.</p>")
+            .Append(GuideSection("godot", "Godot 4", "OpenSCCT", "Has the most features. Runs on Windows, with experimental Linux support.",
+                Link("/projects/godot", "About this version") + Link("/changelog#game-latest", "What’s new") + Link("/improvements", "Features")))
+            .Append(GuideSection("unreal", "Unreal Engine 5", "OpenSCCT Unreal 5.8.4", "Has new lighting, materials and effects. Runs on Windows.",
+                Link("/projects/unreal", "About this version") + Link(UnrealSource + "/releases", "What’s new") + Link(UnrealSource + "/issues", "Known problems")))
             .Append("</section></div>");
-        return Show(c, "Progress reports", "progress", body.ToString());
+        return Show(c, "Progress", "progress", body.ToString());
     }
 }

@@ -74,6 +74,15 @@ public sealed class WebsiteNavigationTests
             // A restarted master without a reachable feed serves the persisted copy.
             Assert.Equal("Feed checkpoint", Label(new ProjectProgressReport(sidecar)));
             Assert.Equal(3, feed.Requests);
+
+            // Once started it fetches without a visitor, so the first page already shows the new numbers.
+            served = report.ToJsonString().Replace("Feed checkpoint", "Polled checkpoint", StringComparison.Ordinal);
+            using var polled = new ProjectProgressReport(sidecar, "https://feed.invalid/progress.json", client);
+            Assert.Null(polled.Checked);
+            polled.Start();
+            for (int i = 0; i < 200 && polled.Checked is null; i++) await Task.Delay(25, TestContext.Current.CancellationToken);
+            Assert.NotNull(polled.Checked);
+            Assert.Equal("Polled checkpoint", Label(polled));
         }
         finally
         {
@@ -107,6 +116,9 @@ public sealed class WebsiteNavigationTests
             target["label"] = label;
             target["matched_bytes"] = 731;
             target["matched_units"] = 1;
+            target["total_bytes"] = 8_000_000;
+            target["candidate_bytes"] = 4_000_000;
+            target["candidate_units"] = 2;
             void Replace(string data)
             {
                 File.WriteAllText(sidecar + ".new", data);
@@ -115,6 +127,10 @@ public sealed class WebsiteNavigationTests
             Replace(report.ToJsonString());
             Assert.Contains(label, await http.GetStringAsync("/progress", ct), StringComparison.Ordinal);
             Assert.Contains("731 / ", await http.GetStringAsync("/progress", ct), StringComparison.Ordinal);
+            // The headline is confirmed code alone, the same figure as the project's README.
+            string page = await http.GetStringAsync("/progress", ct);
+            Assert.Contains("<strong>&lt;0.01%</strong> matched", page, StringComparison.Ordinal);
+            Assert.Contains("Another 50.00% matches too.", page, StringComparison.Ordinal);
             target["matched_bytes"] = 732;
             Replace(report.ToJsonString());
             Assert.Contains("732 / ", await http.GetStringAsync("/progress", ct), StringComparison.Ordinal);
@@ -214,7 +230,7 @@ public sealed class WebsiteNavigationTests
             Assert.Contains("No results", searchMiss, StringComparison.Ordinal);
             Assert.DoesNotContain("<script>", searchMiss, StringComparison.Ordinal);
             Assert.Contains("Full report and sources", home, StringComparison.Ordinal);
-            Assert.Contains("Report source", progress, StringComparison.Ordinal);
+            Assert.Contains("href=\"https://github.com/OpenSCCT/scct-decomp/blob/main/reports/progress.json\"", progress, StringComparison.Ordinal);
             // The matching decompilation and its evidence live in OpenSCCT/scct-decomp, not the hub.
             foreach (string page in new[] { progress, await http.GetStringAsync("/projects/pc", ct), await http.GetStringAsync("/projects/ps2", ct) })
             {

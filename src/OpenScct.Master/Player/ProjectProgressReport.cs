@@ -12,11 +12,13 @@ namespace OpenScct.Master.Player;
 /// Serves one immutable report per page. The report comes from the decomp repository's main branch when a feed is
 /// configured, then from the sidecar file (which each fetch refreshes), then from the copy embedded at build time.
 /// </summary>
-internal sealed class ProjectProgressReport
+internal sealed class ProjectProgressReport : IDisposable
 {
     internal const string Filename = "project-progress.json";
     internal const string MainFeed = "https://raw.githubusercontent.com/OpenSCCT/scct-decomp/main/reports/progress.json";
     private const int MaxReportBytes = 1024 * 1024;
+    private static readonly TimeSpan PollEvery = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(1);
     private static readonly JsonElement Embedded = ReadEmbedded();
     private static readonly Lazy<HttpClient> SharedClient = new(CreateClient);
     private readonly string _path;
@@ -27,8 +29,9 @@ internal sealed class ProjectProgressReport
     private JsonElement _editions = Embedded;
     private JsonElement? _fetched;
     private byte[]? _previous;
-    private DateTimeOffset _refreshAfter;
-    private Task? _refresh;
+    private DateTimeOffset? _checked;
+    private ITimer? _timer;
+    private bool _disposed;
 
     /// <param name="path">The sidecar file.</param>
     /// <param name="feed">The report URL to poll, or null or empty to serve only the sidecar and the embedded copy.</param>
@@ -48,13 +51,39 @@ internal sealed class ProjectProgressReport
         return report.RootElement.GetProperty("editions").Clone();
     }
 
+    /// <summary>When the feed last answered with a valid report, or null when it has not since the start.</summary>
+    internal DateTimeOffset? Checked
+    {
+        get { lock (_gate) return _checked; }
+    }
+
+    /// <summary>
+    /// Polls the feed from now on, whether or not anyone opens a page: a refresh started by a visit would show that
+    /// visitor the old report. Does nothing without a feed.
+    /// </summary>
+    internal void Start()
+    {
+        lock (_gate)
+        {
+            if (_feed is null || _disposed || _timer is not null) return;
+            _timer = _time.CreateTimer(_ => _ = RefreshAsync(), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            _disposed = true;
+            _timer?.Dispose();
+            _timer = null;
+        }
+    }
+
     internal JsonElement ReadEditions()
     {
         lock (_gate)
         {
-            // Pages never wait for GitHub: a due refresh runs in the background and the next page shows it.
-            if (_feed is not null && _refresh is null && _time.GetUtcNow() >= _refreshAfter)
-                _refresh = Task.Run(RefreshAsync);
             if (_fetched is JsonElement fetched) return fetched;
             if (!File.Exists(_path)) return _editions;
             try
@@ -84,7 +113,12 @@ internal sealed class ProjectProgressReport
             byte[] data = await response.Content.ReadAsByteArrayAsync(CancellationToken.None).ConfigureAwait(false);
             if (data.Length <= MaxReportBytes && Parse(data) is JsonElement editions)
             {
-                lock (_gate) _fetched = editions;
+                lock (_gate)
+                {
+                    _fetched = editions;
+                    _checked = _time.GetUtcNow();
+                }
+
                 fetched = true;
                 Persist(data);
             }
@@ -95,11 +129,8 @@ internal sealed class ProjectProgressReport
         }
         finally
         {
-            lock (_gate)
-            {
-                _refreshAfter = _time.GetUtcNow().AddMinutes(fetched ? 10 : 2);
-                _refresh = null;
-            }
+            // One shot at a time, so a slow fetch never overlaps the next one.
+            lock (_gate) _timer?.Change(fetched ? PollEvery : RetryAfter, Timeout.InfiniteTimeSpan);
         }
     }
 

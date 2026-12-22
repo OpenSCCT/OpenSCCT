@@ -7,7 +7,7 @@
       The master's own version (MasterBuildInfo, the status answer's masterVersion, shown in the game under its own
       version). Bump it when the master changes; it is apart from the game's VersionPrefix and a release's -p:Version.
     -->
-    <MasterVersion>1.1.45</MasterVersion>
+    <MasterVersion>1.1.46</MasterVersion>
   </PropertyGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
@@ -31,7 +31,7 @@
     <None Update="svm-master.example.json" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Admin/assets/*" LogicalName="admin/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Web/assets/*.css;Web/assets/*.woff2;Web/assets/site.js;Web/assets/mark*.svg" LogicalName="web/%(Filename)%(Extension)" />
-    <!-- The progress feed comes from the scct-decomp submodule; publish_progress.py replaces it live. -->
+    <!-- Shown until the first poll of scct-decomp main answers (ProjectProgressReport). -->
     <EmbeddedResource Include="../../decomp/reports/progress.json" LogicalName="project-progress.json" />
     <EmbeddedResource Include="Web/map-downloads.json" LogicalName="map-downloads.json" />
     <EmbeddedResource Include="Web/archive-maps.json" LogicalName="archive-maps.json" />

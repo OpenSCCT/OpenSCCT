@@ -18,7 +18,7 @@ namespace OpenScct.Master.Player;
 /// <summary>The public player site and its independent, account-scoped browser session.</summary>
 internal sealed partial class PlayerPortal(MasterOptions options, AccountStore store, ServerRegistry registry, Func<HttpContext, IPAddress> clientIp,
     ReleaseChangelog releases, string? browserGameRoot = null, TicketSigner? browserTickets = null,
-    string? browserContentRoot = null, bool enableBrowserPrototype = false)
+    string? browserContentRoot = null, bool enableBrowserPrototype = false) : IDisposable
 {
     internal const string SessionCookie = "svm_player";
     private const string StateCookie = "svm_player_state";
@@ -34,8 +34,11 @@ internal sealed partial class PlayerPortal(MasterOptions options, AccountStore s
     private readonly ReleaseChangelog _editorReleases = releases.CreateEditorFeed();
     private sealed record Viewer(AccountRow Account, PlayerWebSessionRow Session);
 
+    public void Dispose() => _progressReport.Dispose();
+
     public void Map(WebApplication app)
     {
+        _progressReport.Start();
         app.MapGet("/", (Func<HttpContext, Task<IResult>>)ProjectHome);
         Get(app, "/search", ProjectSearch);
         Get(app, "/search/suggestions", ProjectSuggestions);

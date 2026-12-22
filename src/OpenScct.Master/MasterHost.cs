@@ -580,6 +580,7 @@ public sealed class MasterHost : IAsyncDisposable
         }
 
         await _app.DisposeAsync().ConfigureAwait(false);
+        _players?.Dispose();
         _introducer?.Dispose();
         _relay?.Dispose();
         _prober?.Dispose();

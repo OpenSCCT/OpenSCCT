@@ -49,7 +49,7 @@ internal sealed partial class PlayerPortal
         {
             ("/download", "Download the launcher", "Windows, Linux and Steam Deck installation"),
             ("/mods", "Mods", "Optional community maps and Enhanced SCCT Versus, including Reloaded"),
-            ("/progress", "Progress reports", "Exact matches, verified retail code and release notes"),
+            ("/progress", "Progress", "How much of the original game’s code is rebuilt"),
             ("/tools#decomp-tools", "Decompilation tools", "ByteMatch, decomp.me, objdiff, splat, spimdisasm, m2c, Ghidra and PCSX2"),
             ("/tools#maps", "Map editors and tools", "OpenSCCT Editor and SCCT Map Manager"),
             ("/projects/ps2/decomp", "PlayStation 2 matching guide", "PS2 disc, disassembly and MIPS executables"),

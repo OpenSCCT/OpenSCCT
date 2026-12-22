@@ -122,7 +122,7 @@ public sealed class MasterOptions
     public string? DataDirectory { get; set; }
 
     /// <summary>
-    /// The decomp progress report the /progress page polls every ten minutes (default: <c>reports/progress.json</c>
+    /// The decomp progress report the /progress page polls every five minutes (default: <c>reports/progress.json</c>
     /// on the scct-decomp main branch). Empty: serve only <c>project-progress.json</c> in <see cref="DataDirectory"/>
     /// and the copy built in.
     /// </summary>
