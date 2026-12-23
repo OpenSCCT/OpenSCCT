@@ -8,7 +8,7 @@ Options menu, per-role bindings, saved loadouts, HUD and sound run in the browse
 The content bundle includes TestRange and the official server's SteeE.
 Leaving a session opens a browser-specific native menu with both roles and lessons.
 
-Prerequisites: .NET 10 SDK, `dotnet workload install wasm-tools`, Python 3, and a
+Prerequisites: .NET 11 SDK, `dotnet workload install wasm-tools`, Python 3, and a
 desktop browser with WebGPU and hardware acceleration. Package downloads come
 from the pinned official 2dog release and are SHA-256 checked.
 

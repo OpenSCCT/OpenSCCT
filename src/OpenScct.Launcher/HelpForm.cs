@@ -65,7 +65,7 @@ internal sealed class HelpForm : Form
             Padding = new Padding(16, 16, 16, 0),
             BackColor = Theme.Background,
         };
-        TableLayoutPanel root = Theme.Grid(Theme.Fill);
+        TableLayoutPanel root = Theme.Grid(Theme.Fill());
         root.Dock = DockStyle.Top;
 
         void Row(Control control, int gap = 8)
@@ -109,7 +109,7 @@ internal sealed class HelpForm : Form
         var copyDetails = Theme.Button("Copy d&etails");
         copyDetails.Name = "CopyDetails";
         copyDetails.Click += (_, _) => CopyDetails();
-        TableLayoutPanel detailsHeader = Theme.Grid(Theme.Fill, Theme.Auto);
+        TableLayoutPanel detailsHeader = Theme.Grid(Theme.Fill(), Theme.Auto());
         Theme.AddRow(detailsHeader, Theme.Wrapping(Theme.Label("Version details", Theme.Heading)), copyDetails);
         Row(detailsHeader, 16);
         Row(Theme.Wrapping(Theme.Label("The launcher includes these version details only. It does not attach logs, account details or local paths.", Theme.Body, Theme.Muted)));

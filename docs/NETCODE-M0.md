@@ -295,4 +295,4 @@ dotnet run --project src/OpenScct.Server.Cli -- --port 28888 --max 4 --map TestB
 ```
 
 To see the measured numbers, run the test executable with live output, for example
-`tests/OpenScct.Integration.Tests/bin/Debug/net10.0/OpenScct.Integration.Tests.exe -showLiveOutput`.
+`tests/OpenScct.Integration.Tests/bin/Debug/net11.0/OpenScct.Integration.Tests.exe -showLiveOutput`.

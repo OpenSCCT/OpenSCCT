@@ -61,7 +61,7 @@ if ($DedicatedExe) {
     if (!$SkipBuild) { throw 'An explicit -DedicatedExe requires -SkipBuild to preserve its build identity.' }
     $dedicatedExe = (Resolve-Path -LiteralPath $DedicatedExe).Path
 } else {
-    $dedicatedExe = Join-Path $repo 'tools/network-lab-server/bin/Debug/net10.0/OpenScct.NetworkLab.Server.exe'
+    $dedicatedExe = Join-Path $repo 'tools/network-lab-server/bin/Debug/net11.0/OpenScct.NetworkLab.Server.exe'
 }
 $roles = @('host','guest')
 if ($Observer -or $SecondObserver) { $roles += 'observer' }

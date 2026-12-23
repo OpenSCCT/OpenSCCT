@@ -266,9 +266,9 @@ internal static class Theme
         }
     }
 
-    public static ColumnStyle Auto => new(SizeType.AutoSize);
+    public static ColumnStyle Auto() => new(SizeType.AutoSize);
 
-    public static ColumnStyle Fill => new(SizeType.Percent, 100f);
+    public static ColumnStyle Fill() => new(SizeType.Percent, 100f);
 
     /// <summary>Controls side by side (or stacked when <paramref name="down"/>), sized to them.</summary>
     public static FlowLayoutPanel Flow(bool down = false, params Control[] controls)

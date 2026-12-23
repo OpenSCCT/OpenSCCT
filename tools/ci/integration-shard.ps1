@@ -8,7 +8,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$dll = Join-Path $root 'tests/OpenScct.Integration.Tests/bin/Release/net10.0/OpenScct.Integration.Tests.dll'
+$dll = Join-Path $root 'tests/OpenScct.Integration.Tests/bin/Release/net11.0/OpenScct.Integration.Tests.dll'
 $discovery = & dotnet $dll -noAutoReporters -noColor -list full/json
 if ($LASTEXITCODE -ne 0) { throw 'Integration test discovery failed.' }
 $methods = @($discovery | ConvertFrom-Json | Group-Object { "$($_.Class).$($_.Method)" })

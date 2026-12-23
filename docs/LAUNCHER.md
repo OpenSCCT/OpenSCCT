@@ -264,9 +264,9 @@ and dialog layouts at 100%, 150% and 200% scaling, saving offscreen PNGs under
 `local/launcher-smoke/artifacts`. It uses temporary installations without starting downloads or the game.
 
 The publish command creates a self-contained `OpenSCCT.Launcher.exe` in
-`src/OpenScct.Launcher/bin/Release/net10.0-windows/win-x64/publish/`. Players do not need .NET installed.
+`src/OpenScct.Launcher/bin/Release/net11.0-windows/win-x64/publish/`. Players do not need .NET installed.
 For a framework-dependent build, add `--self-contained false -p:PublishReadyToRun=false`; that build
-requires the .NET 10 Desktop Runtime.
+requires the .NET 11 Desktop Runtime.
 
 The Linux project uses Avalonia and publishes a self-contained single executable named
 `OpenSCCT.Launcher-linux-x64`. Its managed and native libraries are bundled for self-update;

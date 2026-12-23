@@ -114,7 +114,7 @@ internal sealed class MapsForm : Form
         Theme.Wrapping(_status);
         _stop.Visible = false;
 
-        TableLayoutPanel buttons = Theme.Grid(Theme.Fill, Theme.Auto);
+        TableLayoutPanel buttons = Theme.Grid(Theme.Fill(), Theme.Auto());
         buttons.Dock = DockStyle.Fill;
         buttons.Margin = new Padding(0, 8, 0, 0);
         Theme.AddRow(buttons, Theme.Flow(false, _download, _remove, _stop, _refresh, _web), _close);

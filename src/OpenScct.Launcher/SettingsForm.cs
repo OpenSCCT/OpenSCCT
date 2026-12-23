@@ -112,7 +112,7 @@ internal sealed class SettingsForm : Form
             Padding = new Padding(20, 16, 20, 12),
             BackColor = Theme.Background,
         };
-        TableLayoutPanel root = Theme.Grid(Theme.Fill);
+        TableLayoutPanel root = Theme.Grid(Theme.Fill());
         root.Dock = DockStyle.Top;
         void Row(Control c, int top = 0)
         {

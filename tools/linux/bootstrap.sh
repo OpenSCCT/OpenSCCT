@@ -37,6 +37,6 @@ if [[ ! -x "$repo_root/local/toolchain/dotnet/dotnet" ]]; then
     # Where https://dot.net/v1/dotnet-install.sh redirects to: that redirect host timed out in four of five CI runs
     # on 2026-11-13 while this one answered.
     fetch https://builds.dotnet.microsoft.com/dotnet/scripts/v1/dotnet-install.sh dotnet-install.sh
-    bash dotnet-install.sh --version 10.0.302 --install-dir "$repo_root/local/toolchain/dotnet"
+    bash dotnet-install.sh --version 11.0.101 --install-dir "$repo_root/local/toolchain/dotnet"
 fi
 printf '\nBuild with:\n  export PATH="%s/local/toolchain/dotnet:$PATH"\n  GODOT="%s/local/toolchain/Godot_v4.7.2-stable_mono_linux_x86_64/Godot_v4.7.2-stable_mono_linux.x86_64" tools/linux/build.sh\n' "$repo_root" "$repo_root"

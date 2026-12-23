@@ -28,7 +28,7 @@ internal sealed partial class MainForm
 
     private Control BuildSourceCard()
     {
-        var card = Theme.Grid(Theme.Auto, Theme.Fill, Theme.Auto);
+        var card = Theme.Grid(Theme.Auto(), Theme.Fill(), Theme.Auto());
         card.Name = "EditionSource";
         card.BackColor = Theme.Panel;
         card.Padding = new Padding(17, 13, 15, 13);
@@ -38,7 +38,7 @@ internal sealed partial class MainForm
         icon.Disposed += (_, _) => icon.Image?.Dispose();
         icon.Anchor = AnchorStyles.Left;
         icon.Margin = new Padding(0, 0, 13, 0);
-        var labels = Theme.Grid(Theme.Fill);
+        var labels = Theme.Grid(Theme.Fill());
         _sourceHeading.UseMnemonic = _sourceDetail.UseMnemonic = false;
         _sourceHeading.Margin = new Padding(0, 0, 0, 4);
         labels.Margin = new Padding(0, 0, 12, 0);
@@ -125,7 +125,7 @@ internal sealed partial class MainForm
 
     private Control BuildGameDetails()
     {
-        var sections = Theme.Grid(Theme.Fill);
+        var sections = Theme.Grid(Theme.Fill());
         var mods = ActionButton("Manage mods", () => SelectPage(LibraryPage.Mods));
         var preferences = ActionButton("Settings", () => SelectPage(LibraryPage.Settings));
         void Add(string title, string body, params Button[] actions)

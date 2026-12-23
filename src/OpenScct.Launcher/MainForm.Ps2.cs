@@ -30,7 +30,7 @@ internal sealed partial class MainForm
 
     private Control BuildPs2Setup()
     {
-        TableLayoutPanel grid = Theme.Grid(Theme.Fill, Theme.Auto);
+        TableLayoutPanel grid = Theme.Grid(Theme.Fill(), Theme.Auto());
         AddPs2Row(grid, "Original disc", Ps2.DiscPath, "Choose ISO",
             () => PickPs2File("Choose your Chaos Theory PS2 disc", Ps2.WithDisc));
         AddPs2Row(grid, "PCSX2", Ps2.EmulatorPath, "Choose PCSX2", PickPs2Emulator);
@@ -39,7 +39,7 @@ internal sealed partial class MainForm
 
     private Control BuildPs2Mods()
     {
-        TableLayoutPanel grid = Theme.Grid(Theme.Fill, Theme.Auto);
+        TableLayoutPanel grid = Theme.Grid(Theme.Fill(), Theme.Auto());
         AddPs2Row(grid, "Patched disc image", Ps2.ModPath ?? "Choose a separately patched ISO for your disc release.",
             "Choose modded ISO", PickPs2Mod);
         if (Ps2.ModPath != null)
@@ -53,7 +53,7 @@ internal sealed partial class MainForm
 
     private static void AddPs2Row(TableLayoutPanel grid, string title, string? detail, string action, Action click)
     {
-        TableLayoutPanel labels = Theme.Grid(Theme.Fill);
+        TableLayoutPanel labels = Theme.Grid(Theme.Fill());
         labels.Margin = new Padding(0, 4, 12, 8);
         Theme.AddRow(labels, Theme.Label(title, Theme.Heading));
         Theme.AddRow(labels, Theme.Wrapping(Theme.Label(detail ?? "Choose a local file.", Theme.Small, Theme.Muted)));

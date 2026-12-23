@@ -134,7 +134,7 @@ internal sealed partial class MainForm
 
     private Control BuildRetailMods()
     {
-        var grid = Theme.Grid(Theme.Fill);
+        var grid = Theme.Grid(Theme.Fill());
         var active = Theme.Wrapping(Theme.Label(string.Empty, Theme.Heading));
         var location = Theme.Wrapping(Theme.Label(string.Empty, Theme.Small, Theme.Muted));
         location.UseMnemonic = false;

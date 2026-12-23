@@ -19,7 +19,7 @@ internal sealed partial class MainForm
     private readonly Button _retailSecondary = Theme.QuietButton("", onPanel: true);
     private readonly ComboBox _compactPicker = new() { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat };
     private readonly Label _editionTitle = Theme.Wrapping(Theme.Label("", Theme.Title));
-    private readonly TableLayoutPanel _details = Theme.Grid(Theme.Fill);
+    private readonly TableLayoutPanel _details = Theme.Grid(Theme.Fill());
     private ProductStatus _ps2ActionStatus = new(string.Empty, StatusKind.Normal);
     private ProductStatus _retailActionStatus = new(string.Empty, StatusKind.Normal);
     private string? _detailsKey;
@@ -101,16 +101,16 @@ internal sealed partial class MainForm
         var version = Theme.Label(_launcherVersion?.ToString() ?? "dev", Theme.Mono, Theme.Muted);
         version.Margin = new Padding(9, 0, 17, 0);
         version.Anchor = AnchorStyles.Left;
-        var brand = Theme.Grid(Theme.Auto, Theme.Auto, Theme.Auto);
+        var brand = Theme.Grid(Theme.Auto(), Theme.Auto(), Theme.Auto());
         Theme.AddRow(brand, _brandLogo, wordmark, version);
         brand.Anchor = AnchorStyles.Left;
         FlowLayoutPanel links = Theme.Flow(false, _website);
         links.Anchor = AnchorStyles.Right;
-        var header = Theme.Grid(Theme.Auto, Theme.Fill, Theme.Auto);
+        var header = Theme.Grid(Theme.Auto(), Theme.Fill(), Theme.Auto());
         Theme.AddRow(header, brand, pages, links);
         header.Padding = new Padding(0, 0, 0, 14);
 
-        var rail = Theme.Grid(Theme.Fill);
+        var rail = Theme.Grid(Theme.Fill());
         rail.Name = "EditionLibrary";
         rail.Padding = new Padding(0, 0, 18, 0);
         var railButtons = new[] { _gameTab, _unrealTab, _editorTab };
@@ -163,7 +163,7 @@ internal sealed partial class MainForm
             Dock = DockStyle.Top, ColumnCount = 1, RowCount = 0, Margin = new Padding(0),
             BackColor = Color.Transparent, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
         };
-        content.ColumnStyles.Add(Theme.Fill);
+        content.ColumnStyles.Add(Theme.Fill());
         foreach (Control row in new Control[] { _compactPicker, _sourceCard, launch, _details, tools, preview })
         {
             int r = content.RowCount++;
@@ -176,12 +176,12 @@ internal sealed partial class MainForm
         detailPane.Controls.Add(content);
         var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(0) };
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 310));
-        body.ColumnStyles.Add(Theme.Fill);
+        body.ColumnStyles.Add(Theme.Fill());
         body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         body.Controls.Add(rail, 0, 0);
         body.Controls.Add(detailPane, 1, 0);
         var shell = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = new Padding(0) };
-        shell.ColumnStyles.Add(Theme.Fill);
+        shell.ColumnStyles.Add(Theme.Fill());
         shell.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         shell.Controls.Add(header, 0, 0);
@@ -397,7 +397,7 @@ internal sealed partial class MainForm
                 ActionButton("Choose Steam folder", ChooseSteamSource), rebuild, ActionButton("Open settings", OpenSettings));
         }
 
-        var grid = Theme.Grid(Theme.Fill);
+        var grid = Theme.Grid(Theme.Fill());
         Control setup = _selected == Product.Ps2 ? BuildPs2Setup() : LibraryCard("Retail installation", RetailBase?.Folder ?? RetailStatus,
             ActionButton("Choose game folder", ChooseRetailFolder));
         var updates = new CheckBox
@@ -471,7 +471,7 @@ internal sealed partial class MainForm
 
     private static Control LibraryCard(string title, string description, params Button[] buttons)
     {
-        var card = Theme.Grid(Theme.Fill);
+        var card = Theme.Grid(Theme.Fill());
         card.BackColor = Theme.Panel;
         card.Padding = new Padding(18, 16, 18, 16);
         var heading = Theme.Wrapping(Theme.Label(title, CardHeading));
@@ -620,8 +620,8 @@ internal sealed class LibraryBanner : TableLayoutPanel
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         ColumnCount = 2;
-        ColumnStyles.Add(Theme.Fill);
-        ColumnStyles.Add(Theme.Auto);
+        ColumnStyles.Add(Theme.Fill());
+        ColumnStyles.Add(Theme.Auto());
         Margin = new Padding(0, 0, 0, 12);
         BackColor = Theme.Panel;
         LibraryVisuals.Round(this, 18);

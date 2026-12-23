@@ -178,7 +178,7 @@ internal sealed partial class MainForm : Form
         _installedInfo.Name = "InstalledVersion";
         _installedInfo.Margin = new Padding(0, 6, 0, 0);
         _launchDetail.Margin = new Padding(0, 8, 0, 0);
-        TableLayoutPanel summary = Theme.Grid(Theme.Fill);
+        TableLayoutPanel summary = Theme.Grid(Theme.Fill());
         _brandSubtitle = Theme.Wrapping(Theme.Label("", Theme.Mono, Theme.Accent));
         _brandSubtitle.Margin = new Padding(0, 0, 0, 4);
         _editionTitle.Margin = new Padding(0, 0, 0, 10);
@@ -197,7 +197,7 @@ internal sealed partial class MainForm : Form
         _playCurrent.Anchor = AnchorStyles.Right;
         _playCurrent.Margin = new Padding(0, 4, 0, 0);
         _playCurrent.Visible = false;
-        TableLayoutPanel actions = Theme.Grid(Theme.Auto);
+        TableLayoutPanel actions = Theme.Grid(Theme.Auto());
         _moreActions.Name = "EditionActions";
         _moreActions.AccessibleName = "More edition actions";
         _moreActions.Click += (_, _) => OpenEditionActions();
@@ -259,9 +259,9 @@ internal sealed partial class MainForm : Form
         _previewTitle.Name = "ReleaseTitle";
         _previewTitle.UseMnemonic = false;
         _previewTitle.Margin = new Padding(0, 6, 0, 0);
-        TableLayoutPanel notesHeader = Theme.Grid(Theme.Fill, Theme.Auto);
+        TableLayoutPanel notesHeader = Theme.Grid(Theme.Fill(), Theme.Auto());
         Theme.AddRow(notesHeader, _previewTitle, _whatsNew);
-        TableLayoutPanel notes = Theme.Grid(Theme.Fill);
+        TableLayoutPanel notes = Theme.Grid(Theme.Fill());
         notes.Dock = DockStyle.Top;
         Theme.AddRow(notes, notesHeader);
         for (int i = 0; i < _previewItems.Length; i++)

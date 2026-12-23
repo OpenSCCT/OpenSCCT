@@ -29,7 +29,7 @@ test inputs.
 | Input | Path | Gives |
 |---|---|---|
 | Inventory | `re/inventory/inventory.json` | every unit, its kind, class, subsystem guess, slice flag and bytecode size |
-| Assemblies | `src/*/bin/<newest or -c config>/net10.0/<Project>.dll`, `game/.godot/mono/temp/bin/**/OpenScctGame.dll` | `[PortOf]`, `[Uc]` and `[UcNative]` attributes, and the generated class skeletons (types with a nested `UcMeta`), read as metadata with System.Reflection.Metadata, never loaded |
+| Assemblies | `src/*/bin/<newest or -c config>/net11.0/<Project>.dll`, `game/.godot/mono/temp/bin/**/OpenScctGame.dll` | `[PortOf]`, `[Uc]` and `[UcNative]` attributes, and the generated class skeletons (types with a nested `UcMeta`), read as metadata with System.Reflection.Metadata, never loaded |
 | Status file | `coverage/status.yaml` | explicit unit statuses and out-of-scope (n-a) globs with reasons |
 | Specs | `spec/**/*.md` | the `Units:` lists: a line starting with `Units:`, inline or as bullets, up to the next blank line or heading; brace groups `State.{A, B}` expand, notes in parentheses are ignored |
 | Scenarios | `tests/scenarios/**/*.scenario.json` | the `covers` list of each scenario |
