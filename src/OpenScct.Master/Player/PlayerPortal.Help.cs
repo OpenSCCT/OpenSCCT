@@ -17,7 +17,7 @@ internal sealed partial class PlayerPortal
     private IResult Help(HttpContext c)
     {
         ReportContext context = WebsiteReportContext();
-        return Show(c, "Help & feedback", "help",
+        return Show(c, "OpenSCCT help and feedback", "help",
             PageHeader("OPENSCCT", "Help & feedback", "Installation, gameplay and editor guides, feature suggestions and contributions.") +
             "<div class=\"help-page\"><section class=\"panel help-start\" aria-labelledby=\"help-guides\"><h2 id=\"help-guides\">Guides</h2>" +
             "<p>The wiki covers setup, gameplay, hosting and map making. Pick a topic below or search all the guides. " +
@@ -55,6 +55,7 @@ internal sealed partial class PlayerPortal
             Link("/wiki/editor-getting-started", "Map making →", "text-link") +
             Link(ProjectLinks.Url(ProjectDestination.PullRequests), "View pull requests ↗", "text-link") +
             Link(ProjectLinks.Url(ProjectDestination.NewPullRequest), "Open a pull request ↗", "text-link") +
-            "</div><p class=\"account-side-note\">To open a pull request, push your changes to a branch or fork, then choose it on GitHub's comparison page.</p></section></div>");
+            "</div><p class=\"account-side-note\">To open a pull request, push your changes to a branch or fork, then choose it on GitHub's comparison page.</p></section></div>",
+            description: "Fix common OpenSCCT problems: installation, join links, missing maps, stats and graphics drivers. Find guides, suggest a feature or contribute.");
     }
 }

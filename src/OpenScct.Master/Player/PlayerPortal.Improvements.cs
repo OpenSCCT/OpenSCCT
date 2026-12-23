@@ -13,10 +13,10 @@ internal sealed partial class PlayerPortal
 
     private static readonly IReadOnlyDictionary<string, ShowcaseImage> ShowcaseImages = new Dictionary<string, ShowcaseImage>
     {
-        ["play"] = new("showcase-play.png", "Create Session showing installed maps and match settings.", "Installed maps and match settings in Create Session."),
-        ["equipment"] = new("showcase-sidearm.png", "A Desert Eagle with its default finish during a Steel Squat match.", "The default Desert Eagle in a Steel Squat match."),
-        ["hub"] = new("showcase-hub.png", "A spy in the OpenSCCT community hub.", "The community hub viewed as a spy."),
-        ["replays"] = new("showcase-replays.png", "A recorded Aquarius bot match playing in OpenSCCT.", "Playback of a recorded bot match on Aquarius."),
+        ["play"] = new("showcase-play.webp", "Create Session showing installed maps and match settings.", "Installed maps and match settings in Create Session."),
+        ["equipment"] = new("showcase-sidearm.webp", "A Desert Eagle with its default finish during a Steel Squat match.", "The default Desert Eagle in a Steel Squat match."),
+        ["hub"] = new("showcase-hub.webp", "A spy in the OpenSCCT community hub.", "The community hub viewed as a spy."),
+        ["replays"] = new("showcase-replays.webp", "A recorded Aquarius bot match playing in OpenSCCT.", "Playback of a recorded bot match on Aquarius."),
         ["player"] = new("showcase-scoreboard.webp", "The round scoreboard shows Spy and Mercenary teams in an Aquarius practice match.", "The round scoreboard shows public scores and delayed combat counters."),
         ["setup"] = new("showcase-editor.webp", "OpenSCCT Editor with Enhanced Aquarius open in four viewports.", "Enhanced Aquarius open in the OpenSCCT Editor."),
     };
@@ -108,7 +108,8 @@ internal sealed partial class PlayerPortal
             </dialog>
             </div>
             """);
-        return Show(c, "OpenSCCT improvements", "improvements", body.ToString());
+        return Show(c, "OpenSCCT features and improvements", "improvements", body.ToString(), image: "/web/assets/showcase-scoreboard.webp",
+            description: "What OpenSCCT adds to Spies vs. Mercenaries: offline bots, replays, a HUD editor, key bindings, unlockables, community hubs and a map editor.");
     }
 
     private static void AppendStripImage(StringBuilder body, string file, string alt, string label, string caption) =>

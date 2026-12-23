@@ -12,6 +12,9 @@ using Microsoft.AspNetCore.Http;
 
 namespace OpenScct.Master.Web;
 
+/// <summary>What search engines and link previews read about a page. Without a canonical address it is not indexed.</summary>
+internal sealed record PageMeta(string Description, string? Canonical, string Image, string? StructuredData);
+
 /// <summary>Shared presentation primitives and static resources. This class performs no authorization.</summary>
 internal static class WebHtml
 {
@@ -40,12 +43,13 @@ internal static class WebHtml
     }
 
     public static IResult Page(HttpContext context, string title, string active, string body, string? name = null, string? csrf = null,
-        string? notice = null, bool bad = false, int status = 200, bool isAdmin = false, bool editorTheme = false)
+        string? notice = null, bool bad = false, int status = 200, bool isAdmin = false, bool editorTheme = false, PageMeta? meta = null)
     {
         Secure(context);
+        string fullTitle = title.Contains("OpenSCCT", StringComparison.Ordinal) ? title : title + " · OpenSCCT";
         string mark = AssetUrl(editorTheme ? "/web/assets/mark-editor.svg" : "/web/assets/mark.svg");
         var html = new StringBuilder("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">");
-        html.Append("<meta name=\"color-scheme\" content=\"dark\"><title>").Append(H(title)).Append(" · OpenSCCT</title>")
+        html.Append("<meta name=\"color-scheme\" content=\"dark\"><title>").Append(H(fullTitle)).Append("</title>")
             .Append($"<link rel=\"icon\" href=\"{H(mark)}\" type=\"image/svg+xml\"><link rel=\"stylesheet\" href=\"{H(AssetUrl("/web/assets/site.css"))}\">")
             .Append($"<script src=\"{H(AssetUrl("/web/assets/site.js"))}\" defer></script>");
         if (active is "community" or "leaderboards" or "help" or "improvements")
@@ -54,16 +58,7 @@ internal static class WebHtml
             html.Append($"<link rel=\"stylesheet\" href=\"{H(AssetUrl("/web/assets/projects.css"))}\">");
         if (active == "mods") html.Append($"<link rel=\"stylesheet\" href=\"{H(AssetUrl("/web/assets/mods.css"))}\">");
         if (active == "wiki") html.Append($"<link rel=\"stylesheet\" href=\"{H(AssetUrl("/web/assets/wiki.css"))}\">");
-        if (active is "home" or "help" or "wiki" or "improvements")
-            html.Append("<meta name=\"description\" content=\"").Append(H(active switch
-            {
-                "home" => "Play OpenSCCT or OpenSCCT Unreal 5.8.4 and follow the reconstruction of Chaos Theory on PlayStation 2 and PC.",
-                "wiki" when editorTheme => "OpenSCCT Editor documentation for map projects, geometry, events, lighting and playtesting.",
-                "wiki" => "OpenSCCT documentation for gameplay, gadgets, hosting, controls and map editing.",
-                "help" => "OpenSCCT installation, troubleshooting and contribution guides.",
-                _ => "OpenSCCT equipment, practice, replays, player statistics and configuration options.",
-            })).Append("\">");
-        if (active == "account") html.Append("<meta name=\"robots\" content=\"noindex, nofollow\">");
+        if (meta is not null) AppendMeta(html, fullTitle, meta);
         html.Append("</head><body class=\"player-site").Append(editorTheme ? " editor-theme" : active == "home" ? " project-home" : active == "download" ? " project-download" : "").Append("\"><a class=\"skip-link\" href=\"#main\">Skip to content</a>")
             .Append($"<header class=\"site-header\"><div class=\"header-inner\"><a class=\"site-brand\" href=\"{(editorTheme ? "/wiki/editor" : "/")}\"><img src=\"{H(mark)}\" alt=\"\" width=\"36\" height=\"36\"><span class=\"brand-copy\">{Wordmark}<small>{(editorTheme ? "MAP EDITOR" : "CHAOS THEORY PROJECTS")}</small></span></a>")
             .Append(active == "home" ? "<form class=\"home-search\" method=\"get\" action=\"/search\" role=\"search\"><label class=\"sr-only\" for=\"home-query\">Search OpenSCCT</label><input id=\"home-query\" role=\"combobox\" aria-expanded=\"false\" aria-autocomplete=\"list\" aria-controls=\"home-suggestions\" aria-keyshortcuts=\"/\" autocomplete=\"off\" name=\"q\" type=\"search\" maxlength=\"96\" placeholder=\"Search\"><button type=\"submit\" aria-label=\"Search OpenSCCT\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" aria-hidden=\"true\"><circle cx=\"10\" cy=\"10\" r=\"6\"/><path d=\"m15 15 5 5\"/></svg></button><kbd aria-hidden=\"true\">/</kbd><ul id=\"home-suggestions\" role=\"listbox\" class=\"home-suggestions\" aria-label=\"Search suggestions\" hidden></ul></form>" : "")
@@ -87,6 +82,28 @@ internal static class WebHtml
             .Append("<a href=\"/legal\">Legal</a><a href=\"https://github.com/OpenSCCT/OpenSCCT/blob/main/docs/legal/PRIVACY.md\">Privacy</a><a href=\"https://github.com/OpenSCCT/OpenSCCT/blob/main/docs/legal/TERMS.md\">Terms</a></nav>")
             .Append("<small>Community project. Not affiliated with Ubisoft.</small></footer></body></html>");
         return Results.Content(html.ToString(), "text/html; charset=utf-8", Encoding.UTF8, status);
+    }
+
+    private static void AppendMeta(StringBuilder html, string title, PageMeta meta)
+    {
+        void Tag(string kind, string name, string value) =>
+            html.Append("<meta ").Append(kind).Append("=\"").Append(name).Append("\" content=\"").Append(H(value)).Append("\">");
+        Tag("name", "description", meta.Description);
+        if (meta.Canonical is null) Tag("name", "robots", "noindex, follow");
+        else
+        {
+            html.Append("<link rel=\"canonical\" href=\"").Append(H(meta.Canonical)).Append("\">");
+            Tag("name", "robots", "max-image-preview:large");
+            Tag("property", "og:url", meta.Canonical);
+        }
+        Tag("property", "og:type", "website");
+        Tag("property", "og:site_name", "OpenSCCT");
+        Tag("property", "og:title", title);
+        Tag("property", "og:description", meta.Description);
+        Tag("property", "og:image", meta.Image);
+        Tag("name", "twitter:card", "summary_large_image");
+        // A data block never runs, so the script policy does not apply. The JSON encoder escapes "<".
+        if (meta.StructuredData is not null) html.Append("<script type=\"application/ld+json\">").Append(meta.StructuredData).Append("</script>");
     }
 
     public static string PageHeader(string eyebrow, string title, string description, string action = "") =>
@@ -159,7 +176,9 @@ internal static class WebHtml
     public static void MapAssets(WebApplication app) => app.MapGet("/web/assets/{file}", (HttpContext c, string file) =>
     {
         if (!Assets.TryGetValue(file, out var asset)) return Results.NotFound();
-        c.Response.Headers.CacheControl = "public, max-age=300";
+        // A versioned address names these exact bytes, so it never needs to be fetched again.
+        bool versioned = AssetVersions.TryGetValue("/web/assets/" + file, out string? version) && c.Request.Query["v"] == version;
+        c.Response.Headers.CacheControl = versioned ? "public, max-age=31536000, immutable" : "public, max-age=300";
         c.Response.Headers["X-Content-Type-Options"] = "nosniff";
         return Results.Bytes(asset.Bytes, asset.Type);
     });

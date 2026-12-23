@@ -30,7 +30,7 @@ internal sealed partial class PlayerPortal
                 body.Append("</div>");
             }
         }
-        return Show(c, "Search", "search", body.Append("</div>").ToString());
+        return Show(c, "Search", "search", body.Append("</div>").ToString(), index: false);
     }
 
     private IResult ProjectSuggestions(HttpContext c)

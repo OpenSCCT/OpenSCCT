@@ -5,7 +5,7 @@ namespace OpenScct.Master.Player;
 
 internal sealed partial class PlayerPortal
 {
-    private IResult Download(HttpContext c) => Show(c, "Download OpenSCCT", "download",
+    private IResult Download(HttpContext c) => Show(c, "Download OpenSCCT for Windows and Linux", "download",
         PageHeader("DOWNLOAD OPENSCCT", "Download OpenSCCT", "Get the launcher for your platform. OpenSCCT builds its content from your installed Steam copy of Chaos Theory.") +
         """
         <div class="download-platforms">
@@ -105,5 +105,6 @@ internal sealed partial class PlayerPortal
         Section("Getting started", "<div class=\"grid-three\">" +
             Feature("01", "Playing without an account", "You can play offline and join servers marked Guests welcome from inside the game without an account. Sign in with Discord to reserve a name and save your stats.", "/account", "Set up your account →") +
             Feature("02", "Games and hubs", "The server list shows available games and social hubs. Some servers require an account or password.", "/servers", "View games and hubs →") +
-            Feature("03", "Installation help", "Setup guides, troubleshooting and suggestions.", "/help", "View help →") + "</div>"));
+            Feature("03", "Installation help", "Setup guides, troubleshooting and suggestions.", "/help", "View help →") + "</div>"),
+        description: "Download OpenSCCT free for Windows, Linux and Steam Deck. The launcher builds Spies vs. Mercenaries from your Steam copy of Splinter Cell: Chaos Theory.");
 }

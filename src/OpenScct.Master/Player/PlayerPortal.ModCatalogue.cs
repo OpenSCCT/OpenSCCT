@@ -105,7 +105,8 @@ internal sealed partial class PlayerPortal
         }
         if (shown == 0 && query.Length > 0)
             body.Append("<p class=\"mod-empty\">No mods match your search. Try another name or edition.</p>");
-        return Show(c, "Mods", "mods", body.Append("</div>").ToString());
+        return Show(c, "Splinter Cell Chaos Theory mods and Versus maps", "mods", body.Append("</div>").ToString(),
+            description: "Download Splinter Cell: Chaos Theory Versus mods and community maps, including Enhanced SCCT Versus, SCCT Versus Reloaded and maps for OpenSCCT.");
     }
 
     private IResult ModMap(HttpContext c)
@@ -116,7 +117,8 @@ internal sealed partial class PlayerPortal
             return Show(c, "Map unavailable", "mods", "<div class=\"project-site mod-library\">" +
                 ProjectHeading("Mods", "Map unavailable", "Choose a map from the current community catalogue.") +
                 Link("/mods", "Browse mods", "hub-secondary") + "</div>", status: 404);
-        return Show(c, map.Title, "mods", $"""
+        string shot = "/web/assets/showcase-map-" + map.Code.ToLowerInvariant() + ".jpg";
+        return Show(c, map.Title + " map for Spies vs. Mercenaries", "mods", $"""
             <div class="project-site mod-library">
               {Link("/mods", "All mods", "hub-back")}
               {ProjectHeading("Community maps", map.Title, string.Join(" · ", map.Modes))}
@@ -132,6 +134,8 @@ internal sealed partial class PlayerPortal
               </div>
               <section class="mod-section"><h2>Credits</h2><p>{H(map.Credits)}</p>{Link(map.Source, "View the map source record", "hub-secondary")}</section>
             </div>
-            """);
+            """, path: MapPage(map), image: AssetUrl(shot) == shot ? null : shot,
+            description: $"Install {map.Title}, a community map for Spies vs. Mercenaries in OpenSCCT. Modes: {string.Join(", ", map.Modes)}.",
+            structuredData: BreadcrumbData(("Mods", "/mods"), (map.Title, MapPage(map))));
     }
 }

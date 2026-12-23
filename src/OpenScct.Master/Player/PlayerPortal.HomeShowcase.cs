@@ -19,11 +19,11 @@ internal sealed partial class PlayerPortal
             "Earn suits, light colours and weapon finishes, then preview them in the Armoury.")),
         ("OFFLINE BOTS", new("showcase-bots.webp", "A spy and a teammate bot climb a ledge together in night vision.",
             "Fill out both teams with bots and practise co-op moves like boosts and hoists.", 1280, 720)),
-        ("MERCENARY SIDEARMS", new("showcase-sidearm.png", "A mercenary holding a Desert Eagle during a Steel Squat match.",
+        ("MERCENARY SIDEARMS", new("showcase-sidearm.webp", "A mercenary holding a Desert Eagle during a Steel Squat match.",
             "Draw a backup pistol in sessions with sidearms enabled.")),
-        ("GAMEPLAY REPLAYS", new("showcase-replays.png", "A mercenary replay on Aquarius, with playback controls visible.",
+        ("GAMEPLAY REPLAYS", new("showcase-replays.webp", "A mercenary replay on Aquarius, with playback controls visible.",
             "Watch a recorded match with playback controls and first-person or free camera views.")),
-        ("COMMUNITY HUBS", new("showcase-hub.png", "A spy in the OpenSCCT community hub.",
+        ("COMMUNITY HUBS", new("showcase-hub.webp", "A spy in the OpenSCCT community hub.",
             "Meet up between matches and join a game from the hub.")),
     ];
 

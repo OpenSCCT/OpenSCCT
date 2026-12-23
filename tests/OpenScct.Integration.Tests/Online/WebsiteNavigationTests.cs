@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using OpenScct.Master;
 using OpenScct.Master.Player;
 using OpenScct.Master.Web;
@@ -170,6 +171,85 @@ public sealed class WebsiteNavigationTests
             }
             File.Delete(sidecar);
             Assert.Contains(label, await http.GetStringAsync("/progress", ct), StringComparison.Ordinal);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task SearchEnginesGetASitemapDistinctPageMetadataAndCompressedPages()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string directory = Directory.CreateTempSubdirectory("openscct-seo-").FullName;
+        try
+        {
+            using var feed = new HttpClient(new EmptyReleases());
+            MasterOptions options = MasterTests.LocalOptions("seo-fixture");
+            options.Introducer = options.Relay = options.Probe = false;
+            options.DataDirectory = directory;
+            options.Database = "accounts.db";
+            options.TicketKeyFile = "tickets.pem";
+            options.PublicUrl = "https://site.example";
+            options.Discord.ClientId = "fixture-client";
+            options.Discord.ClientSecret = "fixture-secret";
+            await using MasterHost master = await MasterHost.StartAsync(options, new ReleaseChangelog(feed), ct);
+            using var http = new HttpClient { BaseAddress = new Uri(master.HttpAddress) };
+
+            string robots = await http.GetStringAsync("/robots.txt", ct);
+            Assert.Contains("Sitemap: https://site.example/sitemap.xml", robots, StringComparison.Ordinal);
+            XDocument sitemap = XDocument.Parse(await http.GetStringAsync("/sitemap.xml", ct));
+            string[] pages = sitemap.Descendants().Where(e => e.Name.LocalName == "loc").Select(e => e.Value).ToArray();
+            Assert.Equal(pages.Length, pages.Distinct(StringComparer.Ordinal).Count());
+            foreach (WikiContent.Article article in WikiContent.Articles)
+                Assert.Contains("https://site.example/wiki/" + article.Slug, pages);
+
+            var titles = new HashSet<string>(StringComparer.Ordinal);
+            var descriptions = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string page in pages)
+            {
+                string html = await http.GetStringAsync(page["https://site.example".Length..], ct);
+                Assert.Contains("<link rel=\"canonical\" href=\"" + page + "\">", html, StringComparison.Ordinal);
+                Assert.DoesNotContain("noindex", html, StringComparison.Ordinal);
+                Assert.True(titles.Add(Regex.Match(html, "<title>(.+?)</title>").Groups[1].Value), "Repeated title: " + page);
+                string description = WebUtility.HtmlDecode(Regex.Match(html, "<meta name=\"description\" content=\"([^\"]+)\">").Groups[1].Value);
+                Assert.True(descriptions.Add(description), "Repeated description: " + page);
+                Assert.InRange(description.Length, 20, 170);
+                Assert.Single(Regex.Matches(html, "<h1[ >]"));
+                string image = Regex.Match(html, "<meta property=\"og:image\" content=\"https://site\\.example([^\"]+)\">").Groups[1].Value;
+                using HttpResponseMessage preview = await http.GetAsync(image, ct);
+                Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+                Assert.Contains("immutable", preview.Headers.CacheControl!.ToString(), StringComparison.Ordinal);
+                foreach (Match data in Regex.Matches(html, "<script type=\"application/ld\\+json\">(.+?)</script>"))
+                    Assert.Equal("https://schema.org", JsonNode.Parse(data.Groups[1].Value)!["@context"]!.GetValue<string>());
+            }
+
+            // Filters and tracking parameters belong to the plain page. Searches, later pages and private pages stay out.
+            foreach (string variant in new[] { "/mods?edition=godot", "/mods?utm_source=x", "/Mods/" })
+                Assert.Contains("<link rel=\"canonical\" href=\"https://site.example/mods\">", await http.GetStringAsync(variant, ct), StringComparison.Ordinal);
+            foreach (string variant in new[] { "/mods?q=bank", "/search", "/players?page=2", "/account" })
+            {
+                string html = await http.GetStringAsync(variant, ct);
+                Assert.Contains("content=\"noindex, follow\"", html, StringComparison.Ordinal);
+                Assert.DoesNotContain("rel=\"canonical\"", html, StringComparison.Ordinal);
+            }
+
+            using HttpResponseMessage head = await http.SendAsync(new HttpRequestMessage(HttpMethod.Head, "/"), ct);
+            Assert.Equal(HttpStatusCode.OK, head.StatusCode);
+
+            // A signed-in page carries a form token, so it is never compressed.
+            async Task<bool> Compressed(string path, string? cookie = null)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, path);
+                request.Headers.Add("Accept-Encoding", "br");
+                if (cookie is not null) request.Headers.Add("Cookie", cookie);
+                using HttpResponseMessage response = await http.SendAsync(request, ct);
+                return response.Content.Headers.ContentEncoding.Contains("br");
+            }
+            Assert.True(await Compressed("/mods"));
+            Assert.True(await Compressed("/web/assets/site.css"));
+            Assert.True(await Compressed("/web/assets/site.css", "svm_player=token"));
+            Assert.False(await Compressed("/mods", "svm_player=token"));
+            Assert.False(await Compressed("/account"));
+            Assert.False(await Compressed("/api/v1/status"));
         }
         finally { Directory.Delete(directory, recursive: true); }
     }

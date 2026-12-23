@@ -163,6 +163,13 @@ editor claims should also be checked against the current `OpenSCCT-Editor` proje
 self-contained and use related article links rather than sending readers to source documentation.
 `WikiPageTests` and `WebsiteNavigationTests` check public access, search, article links and embedded assets.
 
+### Search engines and link previews
+
+`Player/PlayerPortal.Seo.cs` serves `/robots.txt` and `/sitemap.xml` and decides which pages may be indexed. Give each new
+public page its own title and `description` in its `Show` call, and add its path to `SitemapPages`. Filtered views name the
+plain page as canonical. Search results, later list pages, single profiles, single rounds and account pages are `noindex`.
+`WebsiteNavigationTests` checks every page in the sitemap. Addresses come from the master's `PublicUrl`.
+
 ## Deploying and rolling back
 
 Database upgrades run transactionally and preserve existing accounts and history. The website's account,

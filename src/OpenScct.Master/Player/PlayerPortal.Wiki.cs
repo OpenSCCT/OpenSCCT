@@ -39,7 +39,8 @@ internal sealed partial class PlayerPortal
         AppendWikiAreaCard(body, "editor", "Editor wiki", "CREATE MAPS", "Set up the map editor, build a layout, add objectives and lighting, then test and share your map.", "Browse editor guides", "/web/assets/mark-editor.svg");
         body.Append("</div><section class=\"wiki-help panel\"><h2>Need a hand?</h2><p>Get help with a problem or suggest a documentation correction.</p>")
             .Append(Link("/help", "Help & feedback →", "text-link")).Append("</section></div>");
-        return Show(c, "Wiki", "wiki", body.ToString());
+        return Show(c, "OpenSCCT wiki", "wiki", body.ToString(),
+            description: "Guides to OpenSCCT: installation, spy and mercenary gameplay, gadgets, hosting, controls and map editing.");
     }
 
     private IResult WikiArea(HttpContext c, string area)
@@ -98,7 +99,9 @@ internal sealed partial class PlayerPortal
         body.Append("<section class=\"wiki-help panel\"><h2>Further help</h2><p>Troubleshooting and documentation corrections.</p><div class=\"button-row\">")
             .Append(Link(editor ? "/wiki/editor-testing#check" : "/wiki/troubleshooting", editor ? "Map checks →" : "Troubleshooting →", "text-link"))
             .Append(Link("/help", "Help & feedback →", "text-link")).Append("</div></section></div>");
-        return Show(c, title, "wiki", body.ToString(), editorTheme: editor);
+        return Show(c, editor ? "OpenSCCT Editor wiki" : "OpenSCCT game wiki", "wiki", body.ToString(), editorTheme: editor, description: editor
+            ? "OpenSCCT Editor guides to map projects, geometry, objectives, lighting and playtesting for Spies vs. Mercenaries maps."
+            : "OpenSCCT guides to installation, spy and mercenary roles, equipment, movement, online sessions and player stats.");
     }
 
     private IResult WikiArticle(HttpContext c)
@@ -134,7 +137,8 @@ internal sealed partial class PlayerPortal
             body.Append("</div></section>");
         }
         body.Append("</div>");
-        return Show(c, article.Title, "wiki", body.ToString(), editorTheme: editor);
+        return Show(c, article.Title + " · OpenSCCT wiki", "wiki", body.ToString(), editorTheme: editor, description: article.Summary,
+            structuredData: BreadcrumbData(("Wiki", "/wiki"), (editor ? "Editor wiki" : "Game wiki", areaUrl), (article.Title, "/wiki/" + article.Slug)));
     }
 
     private static string WikiAreaNavigation(string area) =>

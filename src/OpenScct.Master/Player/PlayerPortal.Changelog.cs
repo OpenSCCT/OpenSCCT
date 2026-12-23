@@ -64,6 +64,7 @@ internal sealed partial class PlayerPortal
             .Append(Link(ReleaseChangelog.ReleasesUrl, "All Godot and launcher versions on GitHub ↗", "button secondary"))
             .Append(Link(ReleaseChangelog.EditorReleasesUrl, "All Editor versions on GitHub ↗", "button secondary editor-theme")).Append("</div>");
         body.Append("<p class=\"help-context\">Problem after an update? ").Append(Link("/help", "Get help →", "text-link")).Append("</p>");
-        return Show(c, "Updates", "changelog", body.ToString());
+        return Show(c, "OpenSCCT updates and release notes", "changelog", body.ToString(),
+            description: "Release notes for OpenSCCT, its launcher and the map editor: new features, changes and fixes in every version.");
     }
 }

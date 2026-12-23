@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -127,6 +128,11 @@ public sealed class MasterHost : IAsyncDisposable
                 json.SerializerOptions.Converters.Add(c);
             }
         });
+        builder.Services.AddResponseCompression(compression =>
+        {
+            compression.EnableForHttps = true; // MapEndpoints leaves out every response that could carry a secret.
+            compression.MimeTypes = ResponseCompressionDefaults.MimeTypes.Append("image/svg+xml");
+        });
         WebApplication app = builder.Build();
         ILoggerFactory logs = app.Services.GetRequiredService<ILoggerFactory>();
         var registry = new ServerRegistry(options, time);
@@ -205,8 +211,21 @@ public sealed class MasterHost : IAsyncDisposable
 
     // ---- HTTP API ----------------------------------------------------------------------------------------------
 
+    /// <summary>
+    /// Compresses site assets and pages for signed-out visitors. Signed-in pages hold a form token next to text from the
+    /// address, which compression could leak (BREACH). The game API and the admin portal stay as they were.
+    /// </summary>
+    private static bool Compressible(HttpContext context)
+    {
+        PathString path = context.Request.Path;
+        if (path.StartsWithSegments("/web/assets", StringComparison.OrdinalIgnoreCase)) return true;
+        return !context.Request.Cookies.ContainsKey(Player.PlayerPortal.SessionCookie) &&
+            new[] { "/api", "/admin", "/auth", "/link", "/account" }.All(p => !path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase));
+    }
+
     private void MapEndpoints()
     {
+        _app.UseWhen(Compressible, branch => branch.UseResponseCompression());
         _app.Use(async (context, next) =>
         {
             // Obsolete game clients may retry many assets. Retire the entire prefix before spending a page request.

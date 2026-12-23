@@ -49,7 +49,7 @@ internal sealed partial class PlayerPortal
               <img class="hero-backdrop" src="{H(AssetUrl("/web/assets/showcase-hero.webp"))}" width="1920" height="817" fetchpriority="high" alt="">
               <div class="hero-inner"><div class="project-hero-copy">
                 <a class="hero-release" href="/changelog#game-latest"><span class="release-dot"></span>{H(releaseLabel)}<span class="release-date">{H(releaseDate)}</span><span aria-hidden="true">↗</span></a>
-                <h1 id="project-title">Chaos Theory<span>reconstructed.</span></h1>
+                <h1 id="project-title">Chaos Theory <span>reconstructed.</span></h1>
                 <p class="hero-summary">Play Spies vs. Mercenaries in OpenSCCT or OpenSCCT Unreal 5.8.4. Follow the work to rebuild the original code, byte for byte.</p>
                 <div class="hub-actions"><a class="hub-primary" href="/download">{HubIcon("download")} Download the launcher</a><a class="hub-secondary" href="/progress">{HubIcon("progress")} See progress</a></div>
                 <p class="hero-requirement">Build game content from your installed Steam copy of Chaos Theory. <a href="/legal">How it works</a></p>
@@ -72,7 +72,8 @@ internal sealed partial class PlayerPortal
             .Append(Resource(UnrealSource + "/releases", "Unreal releases", "Windows builds, engine changes and the history of the Unreal modernisation."))
             .Append(Resource(DecompSource + "/tree/main/reports", "Reconstruction reports", "Read the measurements and compiler evidence behind each original target."))
             .Append("</div></section></div></div><div class=\"legal-band\"><div class=\"band-inner\">").Append(LegalSection()).Append("</div></div></div>");
-        return Show(c, "Chaos Theory projects", "home", body.ToString());
+        return Show(c, "OpenSCCT: Splinter Cell Chaos Theory Spies vs. Mercenaries", "home", body.ToString(), structuredData: SiteData(),
+            description: "Play Splinter Cell: Chaos Theory's Spies vs. Mercenaries on modern Windows and Linux. OpenSCCT is a free fan project with online matches, bots and maps.");
     }
 
     private static string HubIcon(string name)
@@ -155,20 +156,22 @@ internal sealed partial class PlayerPortal
         }
         body.Append("</section>");
         if (edition.Id == "ps2") body.Append(Link(HubSource + "/blob/main/docs/editions/ps2.md", "Disc setup and supported serials →", "hub-back"));
-        return Show(c, edition.Name, "projects", body.Append("</div>").ToString());
+        return Show(c, edition.Name + " for " + edition.Scope, "projects", body.Append("</div>").ToString(), description: edition.Summary,
+            image: "/web/assets/showcase-edition-" + edition.Id + ".webp");
     }
 
     private static string GuideSection(string id, string eyebrow, string title, string description, string links) =>
         $"<section id=\"{H(id)}\" class=\"hub-entry {H(id)}\"><p class=\"edition-platform\">{H(eyebrow)}</p><div><h2>{H(title)}</h2><p>{H(description)}</p><div class=\"hub-link-row\">{links}</div></div></section>";
 
-    private IResult Tools(HttpContext c) => Show(c, "Tools", "tools", "<div class=\"project-site\">" +
+    private IResult Tools(HttpContext c) => Show(c, "Chaos Theory map editor and decompilation tools", "tools", "<div class=\"project-site\">" +
         ProjectHeading("Development", "Tools & resources", "Find the matching guides for each original, the tools used to study retail executables and the editors for community maps.") +
         ReconstructionResources() + "<header class=\"hub-heading\"><h2>Map authoring and modding</h2></header>" +
         "<div class=\"hub-list\">" +
         GuideSection("maps", "Map authoring", "OpenSCCT Editor", "Edit geometry, lighting and objectives. Export a compiled map and playtest it with the target client.",
             Link("/wiki/editor", "Editor manual") + Link(EditorSource, "Editor source")) +
         GuideSection("retail-maps", "PC / Steam", "SCCT Map Manager", "Download and manage original, Enhanced and community maps for the retail PC Versus game.",
-            Link("https://github.com/OpenSCCT/SCCT-Map-Manager", "Map Manager") + Link("https://github.com/OpenSCCT/SCCT-Maps", "Map collection")) + "</div></div>");
+            Link("https://github.com/OpenSCCT/SCCT-Map-Manager", "Map Manager") + Link("https://github.com/OpenSCCT/SCCT-Maps", "Map collection")) + "</div></div>",
+        description: "Map editors, map managers and decompilation tools for Splinter Cell: Chaos Theory on PC and PlayStation 2.");
 
     private readonly ProjectProgressReport _progressReport = new(options.ResolvePath(ProjectProgressReport.Filename), options.ProgressReportUrl);
 
@@ -285,6 +288,7 @@ internal sealed partial class PlayerPortal
             .Append(GuideSection("unreal", "Unreal Engine 5", "OpenSCCT Unreal 5.8.4", "Has new lighting, materials and effects. Runs on Windows.",
                 Link("/projects/unreal", "About this version") + Link(UnrealSource + "/releases", "What’s new") + Link(UnrealSource + "/issues", "Known problems")))
             .Append("</section></div>");
-        return Show(c, "Progress", "progress", body.ToString());
+        return Show(c, "Splinter Cell Chaos Theory decompilation progress", "progress", body.ToString(),
+            description: "See how much of Splinter Cell: Chaos Theory has been decompiled into source code that compiles to the same bytes as the PC and PlayStation 2 originals.");
     }
 }

@@ -57,7 +57,9 @@ internal sealed partial class PlayerPortal
             + GuideSection("verify", "Verify", "Compare the complete bytes",
                 "Check the full function length, relocations and retail hash. Only functions built with the verified original compiler and flags that reproduce every byte contribute to the report. Other toolchain experiments are recorded separately.",
                 Link(DecompGuide + "/" + edition, "Build and verification commands") + Link("/progress#" + edition, "Current evidence"));
-        return Show(c, title, "projects", "<div class=\"project-site\">" + body + "</div>");
+        return Show(c, "Chaos Theory decompilation: " + title, "projects", "<div class=\"project-site\">" + body + "</div>", description: ps2
+            ? "How to disassemble, rewrite and verify functions from the PlayStation 2 version of Splinter Cell: Chaos Theory in a matching decompilation."
+            : "How to disassemble, rewrite and verify functions from the Steam version of Splinter Cell: Chaos Theory in a matching decompilation.");
     }
 
     private const string LegalCards = """
@@ -77,5 +79,6 @@ internal sealed partial class PlayerPortal
         + ProjectHeading("OpenSCCT", "Legal", "Game ownership, project downloads and attribution.") + LegalCards + Trademark
         + "<section class=\"hub-section\"><h2>Game versions and community content</h2><p>Steam-based setup requires launcher 0.9.2 and game tools 0.8.166 or later. OpenSCCT Unreal 5.8.4 offers a separate Windows converter. The Editor also reads content built locally from Steam. Additional community maps are available separately. Earlier releases and the historical content catalogue include converted assets.</p><div class=\"hub-link-row\">"
         + Link("/projects/godot", "Godot setup") + Link("/projects/unreal", "Unreal setup") + Link(DecompGuide, "Matching project source")
-        + Link("https://www.ubisoft.com/en-US/games/9058ea04-847b-4c8d-af09-438b8d804640", "Ubisoft game page") + "</div></section></div>");
+        + Link("https://www.ubisoft.com/en-US/games/9058ea04-847b-4c8d-af09-438b8d804640", "Ubisoft game page") + "</div></section></div>",
+        description: "OpenSCCT is an unofficial fan project. Read about game ownership, project downloads, trademarks and attribution.");
 }

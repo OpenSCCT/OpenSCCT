@@ -65,7 +65,8 @@ internal sealed partial class PlayerPortal
             Feature("02", "Leaderboards", "Rank public player profiles by XP, wins, combat stats or objectives completed.", "/leaderboards", "Leaderboards") +
             Feature("03", "Match results", "Recorded rounds include the winner, participating players and their scores.", "/matches", "Match history") + "</div>"));
         body.Append(Section("Documentation", "<div class=\"panel community-wiki-callout\"><div><p class=\"eyebrow\">WIKI</p><h3>OpenSCCT wiki</h3><p>Articles about gameplay, server hosting and the map editor.</p></div>" + Link("/wiki", "Wiki", "button secondary") + "</div>"));
-        return Show(c, "Player hub", "community", body.ToString());
+        return Show(c, "Play Spies vs. Mercenaries online", "community", body.ToString(),
+            description: "Find Spies vs. Mercenaries games online, learn the spy and mercenary roles, and browse OpenSCCT players, leaderboards and match results.");
     }
 
     private static string Feature(string step, string title, string description, string url, string label) =>
@@ -85,7 +86,7 @@ internal sealed partial class PlayerPortal
             FilterSelect("mode", "Mode", new[] { ("", "All modes") }.Concat(all.Where(s => s.Kind != ServerKind.Hub).Select(s => s.Mode).Distinct().Order().Select(m => (m.ToString(CultureInfo.InvariantCulture), ModeName(m)))), mode) +
             FilterSelect("region", "Region", new[] { ("", "All regions") }.Concat(all.Select(s => s.Region).Where(r => r.Length > 0).Distinct().Order().Select(r => (r, r))), region) +
             FilterSelect("space", "Player spaces", [("", "Show all"), ("1", "Not full")], space ? "1" : "") + "<button class=\"button\">Apply filters</button>" + Link("/servers", "Clear filters", "text-link") + "</form>";
-        return Show(c, "Games and hubs", "servers", PageHeader("SERVERS", "Games and hubs online", "Choose Join to open the game. Hubs are social spaces where you can meet other players between matches.", LiveStatus) +
+        return Show(c, "Spies vs. Mercenaries servers", "servers", PageHeader("SERVERS", "Games and hubs online", "Choose Join to open the game. Hubs are social spaces where you can meet other players between matches.", LiveStatus) +
             filters + "<aside id=\"join-status\" class=\"notice\" role=\"status\" hidden><strong>Opening OpenSCCT…</strong> " +
             "Allow your browser to open the launcher. If nothing opens, " + Link("/download", "install or update the launcher") +
             ", run it once, then try Join again. Sign in inside the game if prompted.</aside>" +
@@ -94,7 +95,8 @@ internal sealed partial class PlayerPortal
                 "On Linux, run install.sh from the native launcher archive to enable Join links, or install the Flatpak. On Steam Deck, start in Desktop Mode. Your browser may ask permission to open OpenSCCT. Website Join links use your Discord sign-in inside the game; signing in on the website does not sign you into the game.</p>" +
                 "<p>If the game is already running, Join uses that window. If you are in a match, it waits until you return to the main menu. Enter any server password in the game.</p>" +
                 "<p class=\"account-side-note\">You can also browse games through Find a Session or visit hubs through Hub in the game.</p>" +
-                Link("/download", "Downloads and updates", "text-link") + "</div>"));
+                Link("/download", "Downloads and updates", "text-link") + "</div>"),
+            description: "Live list of OpenSCCT game servers and social hubs with maps, modes and player counts. Join a Spies vs. Mercenaries match from the list.");
     }
 
     private static string FilterSelect(string name, string label, IEnumerable<(string Value, string Label)> values, string selected) =>
@@ -124,7 +126,7 @@ internal sealed partial class PlayerPortal
             "<form method=\"get\" action=\"/players\" class=\"filters\"><label class=\"grow\">Player name<input type=\"search\" name=\"q\" maxlength=\"64\" placeholder=\"Search public player profiles\" value=\"" + H(q) +
             "\"></label><button class=\"button\">Search</button>" + Link("/players", "Clear search", "text-link") + "</form><p class=\"muted\">" + N(total) + " public player" + (total == 1 ? "" : "s") + "</p>" +
             PlayerTable(rows, false, page) + Pager("/players?q=" + U(q), page, (page + 1) * PageSize < total);
-        return Show(c, "Players", "players", body);
+        return Show(c, "Player profiles", "players", body, description: "Search public OpenSCCT player profiles for levels, wins, kills, achievements and match history.");
     }
 
     private IResult Leaderboards(HttpContext c)
@@ -134,12 +136,13 @@ internal sealed partial class PlayerPortal
         int page = PageOf(c);
         (List<PublicPlayerRow> rows, int total) = _store.PublicPlayers(null, sort, page, PageSize);
         string description = LeaderboardMetrics.First(m => m.Key == sort).Description;
-        return Show(c, "Leaderboards", "leaderboards", PageHeader("ALL TIME", "Leaderboards", "Public player rankings by lifetime XP, wins, rounds played, kills, objectives, headshot kills and damage dealt.", Link("/players", "Player search", "button secondary compact")) +
+        return Show(c, "Spies vs. Mercenaries leaderboards", "leaderboards", PageHeader("ALL TIME", "Leaderboards", "Public player rankings by lifetime XP, wins, rounds played, kills, objectives, headshot kills and damage dealt.", Link("/players", "Player search", "button secondary compact")) +
             "<form method=\"get\" action=\"/leaderboards\" class=\"filters\">" + FilterSelect("sort", "Rank players by", LeaderboardMetrics.Select(m => (m.Key, m.Label)), sort) +
             "<button class=\"button\">Apply</button><span class=\"field-help\">Public profiles · Lifetime totals</span></form>" +
             "<div class=\"leaderboard-summary\"><p><strong>" + H(LeaderboardMetrics.First(m => m.Key == sort).Label) + "</strong> · " + H(description) + "</p><span>" + N(total) + " eligible player" + (total == 1 ? "" : "s") + "</span></div>" +
             LeaderboardTable(rows, sort, page) + Pager("/leaderboards?sort=" + U(sort), page, (page + 1) * PageSize < total) +
-            Section("How these rankings work", "<div class=\"grid-two\"><div class=\"panel\"><h3>Rounds that count</h3><p>Finish a non-practice OpenSCCT round against players or bots while signed in to earn career credit. Player-hosted games count.</p><p class=\"account-side-note\">Win-rate rankings need at least 10 counted rounds. Detailed counters reflect the history recorded for that stat; older rounds may not include every counter.</p>" + Link("/wiki/progression-and-stats", "Progression and stats", "text-link") + "</div><div class=\"panel\"><h3>Profile visibility</h3><p>Named public profiles appear here. Private, hidden and actively banned accounts are excluded. Lifetime XP is retained through prestige.</p><p class=\"account-side-note\">K/D means kills per death. A dash means there is no denominator yet. Ties use XP, wins or rounds played, followed by account order.</p>" + Link("/account/privacy", "Profile privacy", "text-link") + "</div></div>"));
+            Section("How these rankings work", "<div class=\"grid-two\"><div class=\"panel\"><h3>Rounds that count</h3><p>Finish a non-practice OpenSCCT round against players or bots while signed in to earn career credit. Player-hosted games count.</p><p class=\"account-side-note\">Win-rate rankings need at least 10 counted rounds. Detailed counters reflect the history recorded for that stat; older rounds may not include every counter.</p>" + Link("/wiki/progression-and-stats", "Progression and stats", "text-link") + "</div><div class=\"panel\"><h3>Profile visibility</h3><p>Named public profiles appear here. Private, hidden and actively banned accounts are excluded. Lifetime XP is retained through prestige.</p><p class=\"account-side-note\">K/D means kills per death. A dash means there is no denominator yet. Ties use XP, wins or rounds played, followed by account order.</p>" + Link("/account/privacy", "Profile privacy", "text-link") + "</div></div>"),
+            description: "All-time OpenSCCT rankings by XP, wins, win rate, kills, spy objectives and mercenary headshots.");
     }
 
     private static readonly (string Key, string Label, string Description)[] LeaderboardMetrics =
@@ -202,7 +205,7 @@ internal sealed partial class PlayerPortal
         if (!_store.IsProfilePublic(id) || _store.FindById(id) is not { } player) return NotFound(c);
         // Recheck visibility after constructing the projection so a concurrent privacy change is respected.
         string body = ProfileBody(player, false, PageOf(c));
-        return _store.IsProfilePublic(id) ? Show(c, player.Name ?? "Player", "players", body) : NotFound(c);
+        return _store.IsProfilePublic(id) ? Show(c, player.Name ?? "Player", "players", body, index: false) : NotFound(c);
     }
 
     private string ProfileBody(AccountRow account, bool owner, int page = 0)
@@ -305,8 +308,9 @@ internal sealed partial class PlayerPortal
     {
         int page = PageOf(c);
         List<MatchRow> matches = _store.Matches(page, PageSize, lookAhead: true);
-        return Show(c, "Recent matches", "matches", PageHeader("MATCH HISTORY", "Recent matches", "Recorded match results. Signed-in players can also earn career credit in bot and player-hosted games.", LiveStatus) +
-            "<div data-live=\"matches\">" + MatchTable(matches.Take(PageSize)) + Pager("/matches", page, matches.Count > PageSize) + "</div>");
+        return Show(c, "Recent Spies vs. Mercenaries matches", "matches", PageHeader("MATCH HISTORY", "Recent matches", "Recorded match results. Signed-in players can also earn career credit in bot and player-hosted games.", LiveStatus) +
+            "<div data-live=\"matches\">" + MatchTable(matches.Take(PageSize)) + Pager("/matches", page, matches.Count > PageSize) + "</div>",
+            description: "Results of recent OpenSCCT rounds with the map, mode, server, winner and duration.");
     }
 
     private static string MatchTable(IEnumerable<MatchRow> matches) => Table(["Round", "Server", "Winner", "Duration", "Player stats"], matches.Select(m => new[]
@@ -328,7 +332,7 @@ internal sealed partial class PlayerPortal
             body += Section(side == 0 ? "Spies" : side == 1 ? "Mercenaries" : "Other participants", Table(["Player", "Score", "Kills", "Deaths"],
                 found.Rows.Where(r => r.Team == side).Select(r => new[] { MatchIdentity(r, owner), N(r.Score), N(r.Kills), N(r.Deaths) })));
         body += "<p class=\"inline-notice\">Players with private or hidden profiles appear without their names here. This only affects the website; names in saved game replays stay unchanged.</p>";
-        return Show(c, "Round " + id, "matches", body);
+        return Show(c, "Round " + id, "matches", body, index: false);
     }
 
     private string MatchIdentity(MatchPlayerRow row, long? owner)

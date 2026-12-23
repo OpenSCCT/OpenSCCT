@@ -39,7 +39,8 @@ internal sealed partial class PlayerPortal(MasterOptions options, AccountStore s
     public void Map(WebApplication app)
     {
         _progressReport.Start();
-        app.MapGet("/", (Func<HttpContext, Task<IResult>>)ProjectHome);
+        MapSeo(app);
+        app.MapMethods("/", Reads, (Func<HttpContext, Task<IResult>>)ProjectHome);
         Get(app, "/search", ProjectSearch);
         Get(app, "/search/suggestions", ProjectSuggestions);
         Get(app, "/community", Community);
@@ -65,7 +66,7 @@ internal sealed partial class PlayerPortal(MasterOptions options, AccountStore s
         if (enableBrowserPrototype)
             MapBrowserGame(app);
         Get(app, "/improvements", Improvements);
-        app.MapGet("/changelog", (Func<HttpContext, Task<IResult>>)Changelog);
+        app.MapMethods("/changelog", Reads, (Func<HttpContext, Task<IResult>>)Changelog);
         Get(app, "/servers", Servers);
         Get(app, "/players", Players);
         Get(app, "/players/{id:long}", c => Profile(c, Id(c)));
@@ -98,8 +99,11 @@ internal sealed partial class PlayerPortal(MasterOptions options, AccountStore s
         return Results.File(file, "image/png");
     }
 
+    // Crawlers, link previews and uptime checks also ask for the headers alone.
+    private static readonly string[] Reads = ["GET", "HEAD"];
+
     private static void Get(WebApplication app, string pattern, Func<HttpContext, IResult> handler) =>
-        app.MapGet(pattern, (HttpContext c) => handler(c));
+        app.MapMethods(pattern, Reads, (HttpContext c) => handler(c));
 
     private void Post(WebApplication app, string pattern, Func<HttpContext, Viewer, IFormCollection, IResult> handler) =>
         app.MapPost(pattern, (RequestDelegate)(async c =>
@@ -139,11 +143,13 @@ internal sealed partial class PlayerPortal(MasterOptions options, AccountStore s
 
     private IResult WithViewer(HttpContext c, Func<Viewer, IResult> body) => Current(c) is { } v ? body(v) : SignIn(c);
 
-    private IResult Show(HttpContext c, string title, string active, string body, string? notice = null, bool bad = false, int status = 200, bool editorTheme = false)
+    private IResult Show(HttpContext c, string title, string active, string body, string? notice = null, bool bad = false, int status = 200, bool editorTheme = false,
+        string? description = null, string? path = null, bool index = true, string? image = null, string? structuredData = null)
     {
         Viewer? viewer = Current(c);
         return Page(c, title, active, body, viewer?.Account.Name ?? (viewer is null ? null : "My account"), viewer?.Session.Csrf, notice, bad, status,
-            isAdmin: viewer is not null && _options.IsAdmin(viewer.Account.DiscordId), editorTheme: editorTheme);
+            isAdmin: viewer is not null && _options.IsAdmin(viewer.Account.DiscordId), editorTheme: editorTheme,
+            meta: Meta(c, active, status, description, path, index, image, structuredData));
     }
 
     private IResult NotFound(HttpContext c, string title = "Player unavailable") =>

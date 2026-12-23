@@ -116,3 +116,6 @@ editor: docs/images/website/showcase-editor.webp | source SHA-256 715f9427b745e3
 showcase-unreal-aquarius.webp: Unreal client capture from Saved/LocalSteamReleaseCheck/steam-aquarius-preflight/AQU03-Story-0.png.
 
 Original PC library, 20 November 2026. The archive-maps.json snapshot indexes SCCT-Maps commit c787c38e607c43761f9b0553fe7f7895bae44b2e. Each showcase-archive thumbnail corresponds to its catalogue path and package code. Map previews use the original menu/loading texture or a matching OpenSCCT game capture. Level layouts use the map geometry or actor positions in the level package. Calypso Casino shows its port texture library. Stock includes the Enhanced 4.0 distribution, with training and front-end packages grouped separately.
+
+Smaller website copies, 23 December 2026. showcase-play.webp, showcase-sidearm.webp, showcase-hub.webp and
+showcase-replays.webp are the PNG files of the same names, compressed to WebP at quality 84 and their original size.
