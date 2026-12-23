@@ -134,6 +134,33 @@ public sealed class WebsiteNavigationTests
             target["matched_bytes"] = 732;
             Replace(report.ToJsonString());
             Assert.Contains("732 / ", await http.GetStringAsync("/progress", ct), StringComparison.Ordinal);
+            // Three 16 KB squares, the last one partly filled: it is done only when every byte is.
+            foreach ((int matched, int candidates, int[] squares) in new (int, int, int[])[]
+                { (39_999, 0, [1, 0, 2]), (40_000, 0, [0, 0, 3]), (20_000, 19_999, [1, 1, 1]), (20_000, 20_000, [0, 2, 1]) })
+            {
+                target["total_bytes"] = 40_000;
+                target["matched_bytes"] = matched;
+                target["candidate_bytes"] = candidates;
+                target["candidate_units"] = Math.Min(candidates, 2);
+                Replace(report.ToJsonString());
+                Match grid = Regex.Match(await http.GetStringAsync("/progress", ct),
+                    "aria-label=\"" + label + ":[^>]*>\\s*<path class=\"grid-left\" d=\"([^\"]*)\"/><path class=\"grid-unconfirmed\" d=\"([^\"]*)\"/><path class=\"grid-matched\" d=\"([^\"]*)\"/>");
+                Assert.True(grid.Success);
+                Assert.Equal(squares, grid.Groups.Values.Skip(1).Select(g => g.Value.Count(c => c == 'M')));
+            }
+            // The home page shows each program's share. A program without a measured total has none.
+            target["matched_bytes"] = 10_001;
+            Replace(report.ToJsonString());
+            Assert.Contains("<strong>25.00%</strong> <span>of the " + label + " code matched</span>", await http.GetStringAsync("/", ct), StringComparison.Ordinal);
+            target["total_bytes"] = null;
+            Replace(report.ToJsonString());
+            Assert.DoesNotContain(label, await http.GetStringAsync("/", ct), StringComparison.Ordinal);
+            target["total_bytes"] = 8_000_000;
+            target["matched_bytes"] = 732;
+            target["candidate_bytes"] = 4_000_000;
+            target["candidate_units"] = 2;
+            Replace(report.ToJsonString());
+            Assert.Contains("732 / ", await http.GetStringAsync("/progress", ct), StringComparison.Ordinal);
             target["matched_bytes"] = 733;
             target.AsObject().Remove("candidate_units");
             foreach (string invalid in new[] { "{", "{}", """{"schema_version":1,"editions":[]}""", report.ToJsonString() })

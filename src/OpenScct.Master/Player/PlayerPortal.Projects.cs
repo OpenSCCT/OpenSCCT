@@ -40,9 +40,10 @@ internal sealed partial class PlayerPortal
         var release = (await _releases.GetAsync(c.RequestAborted).ConfigureAwait(false)).Entries.FirstOrDefault();
         string releaseLabel = release is null ? "Release notes" : "Release " + release.Tag;
         string releaseDate = release is null ? "" : " · " + release.Published.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
-        JsonElement progress = _progressReport.ReadEditions();
-        long matched = progress.EnumerateArray().SelectMany(e => e.GetProperty("targets").EnumerateArray())
-            .Sum(t => t.GetProperty("matched_bytes").GetInt64());
+        string rates = string.Concat(Measured(_progressReport.ReadEditions().EnumerateArray()
+                .SelectMany(e => e.GetProperty("targets").EnumerateArray()).Select(ProgramProgress.Read))
+            .Select(p => $"<p><strong>{H(CoverageRate(p.Matched, p.Total))}</strong> <span>of the {H(p.Name)} code matched</span></p>"));
+        string stat = rates.Length == 0 ? "" : $"<aside class=\"hero-stat\" aria-label=\"Matching decompilation progress\">{rates}</aside>";
         body.Append($"""
             <section class="project-hero" aria-labelledby="project-title">
               <img class="hero-backdrop" src="{H(AssetUrl("/web/assets/showcase-hero.webp"))}" width="1920" height="817" fetchpriority="high" alt="">
@@ -53,7 +54,7 @@ internal sealed partial class PlayerPortal
                 <div class="hub-actions"><a class="hub-primary" href="/download">{HubIcon("download")} Download the launcher</a><a class="hub-secondary" href="/progress">{HubIcon("progress")} See progress</a></div>
                 <p class="hero-requirement">Build game content from your installed Steam copy of Chaos Theory. <a href="/legal">How it works</a></p>
               </div>
-              <aside class="hero-stat" aria-label="Matching decompilation progress"><strong>{N(matched)} <small>bytes</small></strong><span>of original code verified</span></aside></div>
+              {stat}</div>
             </section>
             <div class="directory-band"><div class="band-inner" id="editions">
               <header class="hub-heading"><div><p class="hub-eyebrow">Project directory</p><h2>Choose your edition</h2></div><a href="/progress">Full report and sources ↗</a></header>
@@ -189,6 +190,10 @@ internal sealed partial class PlayerPortal
         }
     }
 
+    /// <summary>The programs that have a percentage, the most complete first.</summary>
+    private static IEnumerable<ProgramProgress> Measured(IEnumerable<ProgramProgress> programs) =>
+        programs.Where(p => p.Total > 0).OrderByDescending(p => (decimal)p.Matched / p.Total);
+
     /// <summary>A share rounded down, as the project's README shows it, so nothing reads 100% before it is finished.</summary>
     private static string CoverageRate(long bytes, long total)
     {
@@ -203,8 +208,10 @@ internal sealed partial class PlayerPortal
     {
         long cells = (program.Total + GridCellBytes - 1) / GridCellBytes;
         if (cells > 5000) return ""; // Far above any retail program: a wrong total must not build a huge page.
-        long matched = program.Matched / GridCellBytes;
-        long rebuilt = (program.Matched + program.Unconfirmed) / GridCellBytes;
+        // Rounded down, except that the last square covers less than 16 KB: it is filled once every byte is.
+        long Filled(long bytes) => bytes == program.Total ? cells : bytes / GridCellBytes;
+        long matched = Filled(program.Matched);
+        long rebuilt = Filled(program.Matched + program.Unconfirmed);
         StringBuilder done = new(), unconfirmed = new(), left = new();
         for (int i = 0; i < cells; i++)
             (i < matched ? done : i < rebuilt ? unconfirmed : left).Append(CultureInfo.InvariantCulture, $"M{i % GridColumns} {i / GridColumns}h.84v.84h-.84z");
@@ -256,7 +263,7 @@ internal sealed partial class PlayerPortal
         {
             string name = edition.Id == "ps2" ? "PlayStation 2 game" : "PC game";
             body.Append($"<section id=\"{H(edition.Id)}\" class=\"hub-section\"><header class=\"hub-heading\"><h2>{name}</h2>{Link("/projects/" + edition.Id + "/decomp", "How it’s matched")}</header>");
-            foreach (ProgramProgress program in edition.Programs.Where(p => p.Total > 0).OrderByDescending(p => (decimal)p.Matched / p.Total))
+            foreach (ProgramProgress program in Measured(edition.Programs))
                 body.Append(ProgramPanel(program));
             List<ProgramProgress> pending = edition.Programs.FindAll(p => p.Total <= 0);
             if (pending.Count > 0) body.Append(UnmeasuredPrograms(pending));
