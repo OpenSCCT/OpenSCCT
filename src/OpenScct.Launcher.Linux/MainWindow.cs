@@ -564,10 +564,10 @@ internal sealed partial class MainWindow : Window
             _games.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Width = 560;
             Height = 430;
-            _model.Report("Choose your Steam installation to build the original Versus maps.");
+            _model.Report("Install OpenSCCT to download its game files from GitHub.");
             await Task.Delay(200);
-            if (_main.Bounds.Width <= 0 || _main.Bounds.Height <= 0 || _main.Content?.ToString() != "Choose Steam folder")
-                throw new InvalidOperationException("The Steam setup action was not laid out.");
+            if (_main.Bounds.Width <= 0 || _main.Bounds.Height <= 0 || _main.Content?.ToString() is not ("Install" or "Download game files"))
+                throw new InvalidOperationException("The install action was not laid out.");
             SaveSmokeImage("launcher-compact");
             _settings.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             RequirePage("Settings", "Game");
@@ -597,7 +597,7 @@ internal sealed partial class MainWindow : Window
             SaveSmokeImage("launcher-progress");
             _model.Cancel();
             await busy;
-            Console.WriteLine("Linux launcher UI smoke passed: edition navigation, PS2 and PC mod views, Windows Unreal availability, Godot Steam setup, compact layout, settings, maps and progress controls.");
+            Console.WriteLine("Linux launcher UI smoke passed: edition navigation, PS2 and PC mod views, Windows Unreal availability, Godot GitHub setup, compact layout, settings, maps and progress controls.");
             (Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown(0);
         }
         catch (Exception ex)
