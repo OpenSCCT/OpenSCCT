@@ -183,7 +183,7 @@ public static class ContentPacks
     public static string InstallAction(ContentMap map) => map.SteamRecipe is not null ? "Download and build from Steam" : "Download";
 
     public static string SteamMapSetup(string code) =>
-        $"Build {code} from your installed Steam game in the OpenSCCT launcher.";
+        $"{code} comes with the game files. Download them again in the OpenSCCT launcher's Settings.";
 
     public static ContentMap? Find(string code) => CanDownloadMap(code) ? Index?.FindMap(code) : null;
 

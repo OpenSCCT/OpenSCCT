@@ -59,7 +59,7 @@ public partial class ContentScreen : MenuPage
 
         VBoxContainer where = CareerPanels.Card(Body, "Where", "Your library");
         CareerPanels.Text(where, "Help", OperatingSystem.IsBrowser() ? "Download maps to explore or join a session." :
-            "Install extra maps alongside the maps built from your Steam game.", dim: true, size: 14);
+            "Install extra maps from OpenSCCT-Content alongside the maps that came with your game files.", dim: true, size: 14);
         _where = new Label { Name = "WhereText", AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = UiStyle.Dim };
         _where.AddThemeFontSizeOverride("font_size", 13);
         where.AddChild(_where);
