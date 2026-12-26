@@ -37,7 +37,7 @@ from typing import Callable, Iterable, Sequence
 
 from . import canonical
 from .hashing import FileHasher
-from .paths import REPO_ROOT, is_within
+from .paths import REPO_ROOT, is_within, resolved
 
 MATERIAL_FORMAT = 1
 
@@ -511,7 +511,7 @@ class Graph:
         out = step_outputs(ctx, step, unit)
         if out is not None:
             inside = all(is_within(out.base / f, ctx.out) for f in out.files) if out.files is not None else \
-                is_within(out.base, ctx.out) and out.base.resolve() != ctx.out.resolve()
+                is_within(out.base, ctx.out) and resolved(out.base) != resolved(ctx.out)
             if not inside:
                 return UnitResult(step.name, unit, "failed", key, error=f"output folder {out.base} is outside {ctx.out}")
         t0 = time.perf_counter()

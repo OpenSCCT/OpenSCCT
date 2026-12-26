@@ -48,9 +48,18 @@ def import_scctpkg(require_class_defaults: bool = False):
     return scctpkg
 
 
+def resolved(path: Path) -> Path:
+    r"""Path.resolve() without the \\?\ prefix. On Windows it can keep the prefix for a missing path when another
+    worker creates one of its parent folders during the call."""
+    text = str(Path(path).resolve())
+    if text.startswith("\\\\?\\UNC\\"):
+        return Path("\\\\" + text[8:])
+    return Path(text[4:] if text.startswith("\\\\?\\") else text)
+
+
 def is_within(path: Path, root: Path) -> bool:
     try:
-        Path(path).resolve().relative_to(Path(root).resolve())
+        resolved(path).relative_to(resolved(root))
         return True
     except ValueError:
         return False
