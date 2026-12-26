@@ -298,7 +298,7 @@ internal sealed partial class MainForm
                 Product.Ps2 => BuildPs2Mods(),
                 Product.Retail => BuildRetailMods(),
                 Product.Unreal => BuildUnrealMods(),
-                _ => LibraryCard("Additional maps", "The original map set is built from Steam. Download other maps individually.",
+                _ => LibraryCard("Additional maps", "The stock maps come with the game files. Download other maps individually.",
                     ActionButton("Browse maps", OpenMaps)),
             },
             _ => BuildGameDetails(),
@@ -384,15 +384,31 @@ internal sealed partial class MainForm
     {
         if (!IsOriginalEdition)
         {
+            if (_selected != Product.Unreal)
+            {
+                bool client = Content.GodotSteamContent.SupportsClient(_store.Current());
+                Button download = ActionButton("Download game files again", () =>
+                {
+                    SelectPage(LibraryPage.Games);
+                    _ = RunAsync(DownloadGameFilesAsync);
+                });
+                download.Enabled = client;
+                Button build = ActionButton("Build from Steam instead", () =>
+                {
+                    SelectPage(LibraryPage.Games);
+                    _ = RunAsync(BuildSteamContentAsync);
+                });
+                build.Enabled = client && _steamSource.Value is not null;
+                return LibraryCard("Game files", "Maps, characters and sounds download from OpenSCCT-Content on GitHub. " +
+                    "To build them from your own Steam copy instead, choose its folder and build.",
+                    download, ActionButton("Choose Steam folder", ChooseSteamSource), build, ActionButton("Open settings", OpenSettings));
+            }
             Button rebuild = ActionButton("Rebuild game files", () =>
             {
                 SelectPage(LibraryPage.Games);
-                if (_selected == Product.Unreal) _ = RunAsync(cancel => SetUpUnrealContentAsync(cancel, true));
-                else _ = RunAsync(BuildSteamContentAsync);
+                _ = RunAsync(cancel => SetUpUnrealContentAsync(cancel, true));
             });
-            rebuild.Enabled = _selected == Product.Unreal
-                ? UnrealService.SupportsSteamContent(_unreal.Installed()?.Version) && !_unreal.IsRunning
-                : Content.GodotSteamContent.SupportsClient(_store.Current()) && _steamSource.Value is not null;
+            rebuild.Enabled = UnrealService.SupportsSteamContent(_unreal.Installed()?.Version) && !_unreal.IsRunning;
             return LibraryCard("Steam installation", _steamSource.Value ?? "Choose the folder where Steam installed Chaos Theory.",
                 ActionButton("Choose Steam folder", ChooseSteamSource), rebuild, ActionButton("Open settings", OpenSettings));
         }

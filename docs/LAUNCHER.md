@@ -21,7 +21,7 @@ Put it in a writable folder and open **Games**. **Originals** contains PlayStati
 |---|---|---|
 | **PlayStation 2** | Select a local Chaos Theory PS2 ISO and the PCSX2 executable. Configure your BIOS in PCSX2. **Play in PCSX2** starts the disc. | Choose a separately patched ISO of the same disc release. **Use original disc** restores the base selection. |
 | **PC / Steam** | The launcher looks for Steam app 13570. You can also choose an installed game folder. **Play campaign / co-op** starts the main game. **Play Versus** starts the multiplayer executable. | Choose a separate modded copy under **Mods**. A Versus-only profile such as Enhanced or Reloaded keeps the base campaign available. A full-game profile can supply a modified campaign. Select the base installation again to play stock. |
-| **OpenSCCT Godot** | Install the Godot client. The launcher finds the original game in Steam or lets you select its folder. Build the Versus content from that installation, then choose **Play**. | **Maps** offers additional maps, from the community catalogue. |
+| **OpenSCCT Godot** | Install the Godot client. The launcher downloads its maps and assets from OpenSCCT-Content on GitHub, then choose **Play**. | **Maps** offers every other map in the catalogue. |
 | **OpenSCCT Unreal** | On Windows, install the modern Versus client and build its required content from your Steam game. The launch panel shows its next install, update or play action. | Select a parent folder containing compiled community SVMap directories. Enable or disable those maps before starting the client. |
 
 Enhanced and Reloaded apply to original PC Versus. Enhanced includes Reloaded.
@@ -33,21 +33,21 @@ See the [PS2 setup guide](editions/ps2.md) for disc compatibility and PCSX2 setu
 
 ### Godot setup
 
-Select **OpenSCCT Godot** under **Modernisations**. Install Chaos Theory in
-Steam, including its Versus files. The launcher checks the source folder and
-builds OpenSCCT's maps, characters, sounds and shared assets in its own data
-folder. It reads the stock game in place. Keep a separate Enhanced or Reloaded
-copy for playing modded original PC Versus.
+Select **OpenSCCT Godot** under **Modernisations** and press **Install**. The
+launcher downloads the client, then the shared packs (characters, sounds and
+shared assets) and the stock maps from
+[OpenSCCT-Content](https://github.com/OpenSCCT/OpenSCCT-Content) on GitHub.
+No copy of the original game is needed. **Play** becomes available once the
+download completes and is checked. **Maps** lists every other map in the
+catalogue.
 
-The Steam depot includes 11 multiplayer maps and eight training maps. The two
-menu packages are also part of the source. Once the build completes, **Play**
-starts Godot using those local files. **Maps** offers additional downloads.
-See the [stock map list](../shared/SteamVersusMaps.txt) for the package IDs.
-
-If you played an earlier Godot build that downloaded shared packs, select the
-Steam installation and complete the local build once. Your saved settings and
-optional maps stay available. A completed local build is selected only after
-the converter has produced and checked its output.
+The first download holds 11 multiplayer maps, eight training maps and the two
+menu levels as one generation of game files
+(see the [stock map list](../shared/SteamVersusMaps.txt)), then the other stock
+maps into the packs folder. **Settings > Download game files again** replaces
+the generation. To build the files from your own Steam copy instead, choose its
+folder in **Settings** and press **Build from Steam instead**. A generation is
+selected only after its files are complete.
 
 Managed products show their release information, update progress and available
 actions for the selected product. **Full changelog** opens its release notes.
@@ -243,8 +243,9 @@ Deleting the launcher data folder removes installed builds and content; use it o
 
 ## Game content
 
-Godot, Unreal and the Editor read their base assets and stock maps from the local build. Optional map packs
-use the [content repository](https://github.com/OpenSCCT/OpenSCCT-Content).
+Godot and the Editor read their base assets and stock maps from the game files the launcher downloaded from the
+[content repository](https://github.com/OpenSCCT/OpenSCCT-Content), or built from Steam. Unreal builds its own from Steam.
+Optional map packs come from the same repository.
 See
 [Content packs](CONTENT-PACKS.md) for their archive format and
 [the content converter](../content/README.md) for build details.

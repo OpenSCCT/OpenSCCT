@@ -86,13 +86,10 @@ public sealed record ContentMap
 
     public SteamMapRecipe? SteamRecipe { get; init; }
 
-    public bool CanDistribute => !SteamVersusMaps.Contains(Code) && !string.Equals(SourceKind, "install", StringComparison.OrdinalIgnoreCase) &&
-        (SteamRecipe is { } recipe
-            ? recipe.Code == Code && Full is null && Sim is null && ContentHash.Length == 16 && ContentHash.All(char.IsAsciiHexDigit)
-            : Full is not null && Sim is not null && Distribution is { Kind: "community-authored" } review &&
-              !string.IsNullOrWhiteSpace(review.Credits) && !string.IsNullOrWhiteSpace(review.License) &&
-              Uri.TryCreate(review.Evidence, UriKind.Absolute, out var evidence) && evidence.Scheme == Uri.UriSchemeHttps &&
-              ContentDistribution.Matches(review.FullSha256, Full.Sha256) && ContentDistribution.Matches(review.SimSha256, Sim.Sha256));
+    /// <summary>The map has a download in the catalogue, or a recipe that builds it from the player's own install.</summary>
+    public bool CanDistribute => SteamRecipe is { } recipe
+        ? recipe.Code == Code && Full is null && Sim is null && ContentHash.Length == 16 && ContentHash.All(char.IsAsciiHexDigit)
+        : Full is not null && Sim is not null;
 
     public long DownloadSize(ContentKind kind = ContentKind.Full) =>
         SteamRecipe?.DownloadSize ?? (kind == ContentKind.Sim ? Sim : Full)?.Size ?? 0;
@@ -132,13 +129,12 @@ public sealed record ContentIndex
 
     public static ContentIndex Empty { get; } = new();
 
-    /// <summary>The reviewed public map feed. Historical shared packs and unreviewed archives are local-use only.</summary>
-    public ContentIndex PublicDownloads() => this with
+    /// <summary>The catalogue's installable entries: shared packs, maps with an archive or recipe, and their bot navigation.</summary>
+    public ContentIndex Downloads() => this with
     {
-        Shared = [],
         Maps = Maps.Where(map => map.CanDistribute).Select(map => map with
         {
-            BotNavigation = map.SteamRecipe is null && map.BotNavigation is { } nav && ContentDistribution.Matches(map.Distribution?.NavigationSha256, nav.Download.Sha256)
+            BotNavigation = map.SteamRecipe is null && map.BotNavigation is { } nav && IsSha256(nav.Download.Sha256)
                 ? nav with { ApprovedSha256 = nav.Download.Sha256 } : null,
         }).ToArray(),
     };

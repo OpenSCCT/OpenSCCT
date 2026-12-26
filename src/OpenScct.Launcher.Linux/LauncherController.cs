@@ -78,7 +78,6 @@ internal sealed class LauncherController : IDisposable
     public LauncherAction Next => Busy ? LauncherAction.Cancel
         : Store.Pending() is not null ? LauncherAction.Waiting
         : ClientUpdateRequired ? LauncherAction.Update
-        : !ContentReady && SteamSource is null ? LauncherAction.ChooseSteam
         : Store.Current() is null ? LauncherAction.Install
         : Check?.GameUpdateAvailable == true ? LauncherAction.Update
         : !ContentReady ? LauncherAction.FinishInstall : LauncherAction.Play;
@@ -171,8 +170,7 @@ internal sealed class LauncherController : IDisposable
         if (Store.Current() is null)
             throw new InvalidOperationException("No native Linux game build is available on this release channel yet. No Windows build was downloaded.");
         if (ClientUpdateRequired) throw new InvalidOperationException("This client predates Steam content builds. Connect to the release channel and update Godot.");
-        if (!ContentReady && SteamSource is null) Report("Choose your Steam installation to build the game content.");
-        else if (!ContentReady) await InstallContentAsync(cancel);
+        if (!ContentReady) await InstallContentAsync(cancel);
         else Report("OpenSCCT is ready to play.");
     }
 
@@ -185,7 +183,27 @@ internal sealed class LauncherController : IDisposable
         Report("Steam installation selected.");
     }
 
+    /// <summary>Downloads the game content from OpenSCCT-Content on GitHub, then the other stock maps into the packs folder.</summary>
     public async Task InstallContentAsync(CancellationToken cancel)
+    {
+        if (GameRunning) throw new InvalidOperationException("Close Godot before downloading its game content.");
+        SemVersion current = Store.Current() ?? throw new InvalidOperationException("Install the Godot client before downloading its game content.");
+        if (!GodotSteamContent.SupportsClient(current)) throw new InvalidOperationException("Update Godot before downloading its game content.");
+        Operation = "Downloading game content";
+        Progress = null;
+        Notify();
+        ContentIndex index = await Packs.FetchIndexAsync(cancel);
+        if (index.FromOfflineCache) throw new IOException("GitHub could not be reached. Check your internet connection and try again.");
+        await _steamContent.DownloadAsync(index, _http, PackReporter, cancel);
+        var extra = PackedContent.MapsToFetch(index, Packs, firstDownload: true).Where(m => !SteamVersusMaps.Contains(m.Code)).ToList();
+        int n = 0;
+        foreach (ContentMap map in extra)
+            await Packs.InstallMapAsync(map, ContentKind.Full, PackReporter($"{map.DisplayTitle} ({++n} of {extra.Count} more maps)"), cancel);
+        Report("Game content downloaded. OpenSCCT is ready to play.");
+    }
+
+    /// <summary>Builds the game content from the player's own Steam copy instead of downloading it.</summary>
+    public async Task BuildSteamContentAsync(CancellationToken cancel)
     {
         if (GameRunning) throw new InvalidOperationException("Close Godot before building its game content.");
         string source = SteamSource ?? throw new InvalidOperationException("Choose the installed Steam copy of Chaos Theory first.");
@@ -206,8 +224,8 @@ internal sealed class LauncherController : IDisposable
 
     public async Task PlayAsync(bool skipUpdateCheck, Func<UpdateCheck, Task<PlayUpdateChoice>> choose, CancellationToken cancel)
     {
-        string contentRoot = _steamContent.ActiveRoot() ?? throw new InvalidOperationException("Build game content from Steam first.");
-        if (!GodotSteamContent.SupportsClient(Store.Current())) throw new InvalidOperationException("Install or update Godot before playing with Steam content.");
+        string contentRoot = _steamContent.ActiveRoot() ?? throw new InvalidOperationException("Download the game content first.");
+        if (!GodotSteamContent.SupportsClient(Store.Current())) throw new InvalidOperationException("Install or update Godot before playing.");
         if (!skipUpdateCheck)
         {
             UpdateCheck? check = null;

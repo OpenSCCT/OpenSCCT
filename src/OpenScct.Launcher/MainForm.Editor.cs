@@ -159,11 +159,11 @@ internal sealed partial class MainForm
             : prerequisite is not null ? "Finish editor setup" : update ? "Editor update available" : "Ready to create";
         _launchDetail.Text = recover ? "An interrupted editor update needs recovery. Your project files are kept."
             : installed is null
-            ? "Install the editor and build its original maps and assets from your copy of Chaos Theory on Steam."
+            ? "Install the editor and download its maps and assets from GitHub."
             : prerequisite ?? (update ? $"Editor {_editorCheck!.Latest!.Version} is ready to download." : "Create, edit, and test your maps.");
         _launchDetail.Visible = !busy && VisibleStatus.Kind is not (StatusKind.Warning or StatusKind.Error);
         _main.Text = busy ? (_operationCanCancel ? "Cancel" : "Please wait")
-            : recover ? "Recover Editor" : NeedsSteamSource ? "Choose Steam folder" : oldEditor ? (update ? "Update Editor" : "Check for updates") : installed is null || prerequisite is not null ? "Set up Editor"
+            : recover ? "Recover Editor" : oldEditor ? (update ? "Update Editor" : "Check for updates") : installed is null || prerequisite is not null ? "Set up Editor"
             : _editorSetupFailed ? "Retry update" : update ? "Update Editor" : "Open Editor";
         _main.Enabled = !busy || _operationCanCancel;
         Theme.SetButtonEmphasis(_main, !busy, Palette);
@@ -263,7 +263,6 @@ internal sealed partial class MainForm
             });
             return;
         }
-        if (NeedsSteamSource) { ChooseSteamSource(); return; }
         if (_editor.Installed() is { } legacy && !EditorService.SupportsSteamContent(legacy.Version)
             && !EditorService.SupportsSteamContent(_editorCheck?.Latest?.Version))
         { await RunAsync(CheckSelectedAsync); return; }

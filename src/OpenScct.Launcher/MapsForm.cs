@@ -77,7 +77,7 @@ internal sealed class MapsForm : Form
 
         Label title = Theme.Label("Maps", Theme.Heading, Theme.Accent);
         Label intro = Theme.Wrapping(Theme.Label(
-            "Download additional maps individually. The original Versus map set is built from your Steam installation.",
+            "Download additional maps individually. The original Versus map set comes with the game files.",
             Theme.Small, Theme.Muted));
 
         _search.PlaceholderText = "Search maps";

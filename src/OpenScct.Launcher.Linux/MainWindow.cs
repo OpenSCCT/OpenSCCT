@@ -33,7 +33,7 @@ internal sealed partial class MainWindow : Window
     private readonly TextBlock _notes = Ui.Text("Check for updates to load the latest changes.", 14, Ui.Muted);
     private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 100, Height = 5, IsVisible = false };
     private readonly Button _main = Ui.Button("Install", primary: true);
-    private readonly Button _rebuildSteam = Ui.Button("Rebuild from Steam");
+    private readonly Button _rebuildSteam = Ui.Button("Build from Steam instead");
     private readonly Button _chooseSteam = Ui.Button("Choose Steam folder");
     private readonly TextBlock _sourcePath = Ui.Text(string.Empty, 13, Ui.Muted);
     private readonly Button _playCurrent = Ui.Button("Play current version");
@@ -84,13 +84,13 @@ internal sealed partial class MainWindow : Window
         changelog.Click += async (_, _) => await ShowNotesAsync();
         var release = Ui.Panel(Ui.Stack(Ui.Columns(_notesTitle, changelog), _notes));
         _chooseSteam.Click += async (_, _) => await ChooseSteamAsync();
-        _rebuildSteam.Click += async (_, _) => await model.RunAsync("Rebuilding Steam content", model.InstallContentAsync);
+        _rebuildSteam.Click += async (_, _) => await model.RunAsync("Building Steam content", model.BuildSteamContentAsync);
         _godotSourceNotice = SourceStrip("Where is your Steam installation?", "Godot builds its original Versus maps and assets from your installed copy.",
             Link("Steam store", "https://store.steampowered.com/app/13570/"));
         _godotPage = Ui.Stack(_godotSourceNotice,
             GameHero("Game", "Game versions · Godot Engine", "OpenSCCT", "Native Linux client for Spies vs. Mercs.", _main, _godotSteps),
             _installActivity,
-            Card("Game files", "Your Steam source and installed client", _sourcePath, _installed,
+            Card("Game files", "Downloaded from GitHub, or built from your Steam copy", _sourcePath, _installed,
                 ButtonRow(_chooseSteam, _rebuildSteam, _check)),
             Card("Community maps", "Download additional maps. Build source maps with your local Steam assets.", _maps), release);
         _godotPage.Spacing = 13;
@@ -204,10 +204,10 @@ internal sealed partial class MainWindow : Window
         _detail.Text = next switch
         {
             LauncherAction.ChooseSteam => "Install Chaos Theory in Steam, then choose its installation folder.",
-            LauncherAction.Install => "Install the native client and build its content from your Steam installation.",
-            LauncherAction.Update => _model.ClientUpdateRequired ? "Update the client to enable Steam content builds."
+            LauncherAction.Install => "Install the native client and download its game content from GitHub.",
+            LauncherAction.Update => _model.ClientUpdateRequired ? "Update the client to play."
                 : "Only changed game files are downloaded. Your settings and saves are kept.",
-            LauncherAction.FinishInstall => "Build the original Versus maps and game assets from your Steam installation.",
+            LauncherAction.FinishInstall => "Download the original Versus maps and game assets from GitHub.",
             LauncherAction.Waiting => "Close the running game to activate the new build.",
             LauncherAction.Play => _model.PendingJoin is null ? "Your installation is ready. You can also play offline." : "A website Join request is waiting.",
             _ => "You can stop and continue later. Completed downloads are kept.",
@@ -217,26 +217,26 @@ internal sealed partial class MainWindow : Window
             LauncherAction.ChooseSteam => "Choose Steam folder",
             LauncherAction.Install => "Install",
             LauncherAction.Update => "Update",
-            LauncherAction.FinishInstall => "Build from Steam",
+            LauncherAction.FinishInstall => "Download game files",
             LauncherAction.Cancel => "Stop",
             LauncherAction.Waiting => "Waiting for game",
             _ => _model.PendingJoin is null ? "PLAY" : "JOIN SESSION",
         };
         _main.IsEnabled = next != LauncherAction.Waiting;
-        _sourcePath.Text = _model.SteamSource ?? "Steam installation not found.";
+        _sourcePath.Text = _model.SteamSource is { } steam ? "Steam copy: " + steam : "From OpenSCCT-Content on GitHub";
         _chooseSteam.IsEnabled = !_model.Busy && !_model.GameRunning;
         _chooseSteam.IsVisible = next != LauncherAction.ChooseSteam;
-        _rebuildSteam.IsVisible = _model.Playable && _model.SteamSource is not null;
+        _rebuildSteam.IsVisible = _model.SteamSource is not null && _model.Store.Current() is not null && !_model.ClientUpdateRequired;
         _rebuildSteam.IsEnabled = !_model.Busy && !_model.GameRunning;
         if (_editionStates.TryGetValue("Game", out TextBlock? state))
         {
             state.Text = GodotStatus();
             _editionLights["Game"].Background = _model.Playable ? Ui.Accent : Pending;
         }
-        var steps = (_model.SteamSource is not null, current is not null && !_model.ClientUpdateRequired, _model.ContentReady);
+        var steps = (current is not null && !_model.ClientUpdateRequired, _model.ContentReady, _model.Playable);
         if (_lastSteps != steps)
         {
-            Milestones(_godotSteps, ("Steam installation", steps.Item1), ("Client installed", steps.Item2), ("Maps built", steps.Item3));
+            Milestones(_godotSteps, ("Client installed", steps.Item1), ("Game files downloaded", steps.Item2), ("Ready to play", steps.Item3));
             _lastSteps = steps;
         }
         _godotSourceNotice.IsVisible = !steps.Item1 && !steps.Item3;
@@ -275,7 +275,7 @@ internal sealed partial class MainWindow : Window
             case LauncherAction.Cancel: _model.Cancel(); break;
             case LauncherAction.Install:
             case LauncherAction.Update: await _model.RunAsync("Installing OpenSCCT", _model.InstallAsync); break;
-            case LauncherAction.FinishInstall: await _model.RunAsync("Building Steam content", _model.InstallContentAsync); break;
+            case LauncherAction.FinishInstall: await _model.RunAsync("Downloading game content", _model.InstallContentAsync); break;
             case LauncherAction.Play: await PlayAsync(false); break;
         }
     }
@@ -499,7 +499,7 @@ internal sealed partial class MainWindow : Window
             if (_smoke)
             {
                 index = new ContentIndex { Maps = [SmokeMap("AQU03", "Aquarius", "stock"),
-                    SmokeMap("Community", "Community map", "community")] }.PublicDownloads();
+                    SmokeMap("Community", "Community map", "community")] }.Downloads();
                 _model.Report("Select maps to download, update or remove.");
                 Fill();
             }

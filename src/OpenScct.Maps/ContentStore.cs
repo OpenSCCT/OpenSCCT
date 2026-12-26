@@ -55,7 +55,7 @@ public sealed partial class ContentStore
 {
     public const string Owner = "OpenSCCT";
     public const string Repo = "OpenSCCT-Content";
-    public const string IndexUrl = $"https://raw.githubusercontent.com/{Owner}/{Repo}/main/community.json";
+    public const string IndexUrl = $"https://raw.githubusercontent.com/{Owner}/{Repo}/main/index.json";
     public const string WebUrl = $"https://github.com/{Owner}/{Repo}";
 
     /// <summary>Largest index accepted.</summary>
@@ -92,7 +92,7 @@ public sealed partial class ContentStore
     /// <summary>Browser mirror paths may resolve against Source; normal desktop indexes require absolute HTTPS URLs.</summary>
     public bool AllowRelativeDownloads { get; init; }
 
-    private ContentIndex ReadIndex(string json) => ContentIndex.Parse(json, AllowRelativeDownloads ? new Uri(Source) : null).PublicDownloads();
+    private ContentIndex ReadIndex(string json) => ContentIndex.Parse(json, AllowRelativeDownloads ? new Uri(Source) : null).Downloads();
 
     /// <summary>The installed packs.</summary>
     public IReadOnlyList<InstalledContent> Installed()
@@ -137,8 +137,8 @@ public sealed partial class ContentStore
     public async Task<ContentIndex> FetchIndexAsync(CancellationToken cancel)
     {
         string cacheDir = Path.Combine(Root, "cache");
-        string cacheFile = Path.Combine(cacheDir, "community.json");
-        string etagFile = Path.Combine(cacheDir, "community.etag");
+        string cacheFile = Path.Combine(cacheDir, "index.json");
+        string etagFile = Path.Combine(cacheDir, "index.etag");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
         try
@@ -199,7 +199,7 @@ public sealed partial class ContentStore
         }
 
         if (!map.CanDistribute)
-            throw new InvalidDataException("This map archive has no matching community distribution record.");
+            throw new InvalidDataException($"The catalogue has no download for {map.Code}.");
 
         SemaphoreSlim busy = Busy(map.Code);
         await busy.WaitAsync(cancel).ConfigureAwait(false);
@@ -255,9 +255,82 @@ public sealed partial class ContentStore
         }
     }
 
-    /// <summary>Older callers receive the migration guidance before making a network request.</summary>
-    public Task<InstalledContent> InstallSharedAsync(ContentSharedPack pack, IProgress<PackProgress>? progress, CancellationToken cancel) =>
-        Task.FromException<InstalledContent>(new InvalidDataException("Build shared game assets from your installed copy of Chaos Theory."));
+    /// <summary>Downloads and installs a shared pack: each of its contents replaces the same name under shared/.</summary>
+    public async Task<InstalledContent> InstallSharedAsync(ContentSharedPack pack, IProgress<PackProgress>? progress, CancellationToken cancel)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        if (!ContentIndex.IsSafeCode(pack.Id))
+        {
+            throw new InvalidDataException($"The shared pack id {pack.Id} is not valid.");
+        }
+
+        SemaphoreSlim busy = Busy("shared/" + pack.Id);
+        await busy.WaitAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            string archive = await DownloadAsync(pack.Download, progress, cancel).ConfigureAwait(false);
+            string incoming = Staging("shared-" + pack.Id);
+            try
+            {
+                progress?.Report(new PackProgress(pack.Download.Size, pack.Download.Size, true));
+                Extract(archive, incoming);
+                cancel.ThrowIfCancellationRequested();
+                var entry = new InstalledContent
+                {
+                    Id = "shared/" + pack.Id, Code = pack.Id, Version = pack.Version, Sha256 = pack.Download.Sha256,
+                    Kind = ContentKind.Full, InstalledAt = DateTimeOffset.UtcNow,
+                };
+                using var lease = LockLibrary();
+                Directory.CreateDirectory(SharedRoot);
+                foreach (string name in pack.Contents.Count > 0 ? pack.Contents : Directory.EnumerateFileSystemEntries(incoming).Select(Path.GetFileName).OfType<string>())
+                {
+                    MapPaths.ValidateRelative(name);
+                    string from = Path.Combine(incoming, name);
+                    string to = Path.Combine(SharedRoot, name);
+                    if (Directory.Exists(from))
+                    {
+                        ReplaceDirectory(from, to);
+                    }
+                    else if (File.Exists(from))
+                    {
+                        File.Move(from, to, overwrite: true);
+                    }
+                }
+                Record(entry);
+                return entry;
+            }
+            finally
+            {
+                TryDeleteDirectory(incoming);
+                TryDelete(archive);
+            }
+        }
+        finally
+        {
+            busy.Release();
+        }
+    }
+
+    /// <summary>Puts <paramref name="from"/> at <paramref name="to"/>, restoring the old folder if the move fails.</summary>
+    private void ReplaceDirectory(string from, string to)
+    {
+        string? aside = null;
+        if (Directory.Exists(to))
+        {
+            aside = Staging("old-shared-" + Path.GetFileName(to));
+            Directory.Move(to, aside);
+        }
+        try
+        {
+            Directory.Move(from, to);
+        }
+        catch
+        {
+            if (aside is not null && !Directory.Exists(to)) Directory.Move(aside, to);
+            throw;
+        }
+        if (aside is not null) TryDeleteDirectory(aside);
+    }
 
     /// <summary>Navigation is shared by matching converted and downloaded maps and survives map pack updates.</summary>
     public static string? BotNavigationPath(string root, string simHash, int formatVersion) =>
@@ -272,7 +345,7 @@ public sealed partial class ContentStore
         string path = BotNavigationPath(Root, nav.SimHash, nav.FormatVersion)
             ?? throw new InvalidDataException("Invalid bot navigation identity.");
         if (!ContentDistribution.Matches(nav.ApprovedSha256, nav.Download.Sha256))
-            throw new InvalidDataException("This navigation archive has no matching community distribution record.");
+            throw new InvalidDataException("The catalogue has no valid checksum for this bot navigation.");
 
         SemaphoreSlim busy = Busy(path);
         await busy.WaitAsync(cancel).ConfigureAwait(false);

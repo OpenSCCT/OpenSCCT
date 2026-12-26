@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -17,31 +18,30 @@ public sealed class PublicContentTests
     private static readonly ContentMap Approved = new() { Id = "community/Map", Code = "Map", Full = Full, Sim = Sim, Distribution = Review };
 
     [Fact]
-    public void OnlyReviewedArchiveRevisionsAreListed()
+    public void EveryMapWithAnArchiveIsListed()
     {
         var unreviewed = Approved with { Distribution = null };
         var retail = Approved with { Code = "AQU03" };
-        var differentSim = Approved with { Sim = Full };
-        var noEvidence = Approved with { Distribution = Review with { Evidence = "" } };
-        var noCredit = Approved with { Distribution = Review with { Credits = " " } };
+        var noArchive = Approved with { Code = "Empty", Full = null, Sim = null };
         var nav = new ContentBotNavigation(Sim.Sha256, 2, 0, Sim);
-        var index = new ContentIndex { Maps = [unreviewed, retail, differentSim, noEvidence, noCredit, Approved with { BotNavigation = nav }] };
-        var result = Assert.Single(index.PublicDownloads().Maps);
-        Assert.Null(result.BotNavigation);
-        Assert.Equal(Approved.Code, result.Code);
-        var reviewedNavigation = result with { BotNavigation = nav, Distribution = Review with { NavigationSha256 = Sim.Sha256 } };
-        Assert.NotNull(Assert.Single(new ContentIndex { Maps = [reviewedNavigation] }.PublicDownloads().Maps).BotNavigation);
+        var badNav = new ContentBotNavigation(Sim.Sha256, 2, 0, Sim with { Sha256 = "zz" });
+        var index = new ContentIndex { Maps = [unreviewed, retail, noArchive, Approved with { Code = "Nav", BotNavigation = nav },
+            Approved with { Code = "BadNav", BotNavigation = badNav }] };
+        var maps = index.Downloads().Maps;
+        Assert.Equal(["Map", "AQU03", "Nav", "BadNav"], maps.Select(m => m.Code));
+        Assert.NotNull(maps.Single(m => m.Code == "Nav").BotNavigation);
+        Assert.Null(maps.Single(m => m.Code == "BadNav").BotNavigation);
     }
 
     [Fact]
-    public async Task UnreviewedDirectInstallsStopBeforeNetworkOrFilesystemWrites()
+    public async Task InstallsWithoutAValidArchiveStopBeforeNetworkOrFilesystemWrites()
     {
         using var dir = new TempDir();
         using var http = new HttpClient(new RejectNetwork());
         var store = new ContentStore(dir.Path, http);
         var ct = TestContext.Current.CancellationToken;
-        await Assert.ThrowsAsync<InvalidDataException>(() => store.InstallMapAsync(Approved with { Full = Sim }, ContentKind.Full, null, ct));
-        await Assert.ThrowsAsync<InvalidDataException>(() => store.InstallSharedAsync(new ContentSharedPack { Id = "core", Download = Full }, null, ct));
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.InstallMapAsync(Approved with { Full = null, Sim = null }, ContentKind.Full, null, ct));
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.InstallSharedAsync(new ContentSharedPack { Id = "../core", Download = Full }, null, ct));
         await Assert.ThrowsAsync<InvalidDataException>(() => store.InstallBotNavigationAsync(new ContentBotNavigation(Sim.Sha256, 2, 0, Sim), _ => false, null, ct));
         Assert.Empty(Directory.GetFileSystemEntries(dir.Path));
     }
@@ -60,7 +60,7 @@ public sealed class PublicContentTests
             steamRecipe = new { commit = new string('a', 40), credits = "Demo author", evidence = "https://example.test/source",
                 files = new[] { new { path, destination, size = 36, sha256 = new string('b', 64) } } },
         } } };
-        var maps = ContentIndex.Parse(JsonSerializer.Serialize(index)).PublicDownloads().Maps;
+        var maps = ContentIndex.Parse(JsonSerializer.Serialize(index)).Downloads().Maps;
         if (accepted)
         {
             var map = Assert.Single(maps);

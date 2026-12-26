@@ -1,6 +1,9 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,7 +15,10 @@ using OpenScct.Maps;
 
 namespace OpenScct.Launcher.Content;
 
-/// <summary>Builds Godot's base game content in a fresh generation from Steam app 13570.</summary>
+/// <summary>
+/// Godot's base game content, in a fresh generation: downloaded from OpenSCCT-Content on GitHub, or built from
+/// Steam app 13570 when the player chooses their own install.
+/// </summary>
 public sealed class GodotSteamContent(LauncherLayout layout)
 {
     public static SemVersion MinimumGameVersion { get; } = SemVersion.Parse("0.8.166");
@@ -77,6 +83,50 @@ public sealed class GodotSteamContent(LauncherLayout layout)
         }, cancel).ConfigureAwait(false);
     }
 
+    /// <summary>The base maps every generation holds, as the GitHub catalogue has them.</summary>
+    public static IReadOnlyList<ContentMap> BaseMaps(ContentIndex index)
+    {
+        ArgumentNullException.ThrowIfNull(index);
+        return SteamVersusMaps.All.Select(code => index.FindMap(code)
+            ?? throw new InvalidDataException($"The OpenSCCT-Content map list has no download for {code}.")).ToList();
+    }
+
+    /// <summary>Bytes a GitHub download of the base content takes.</summary>
+    public static long DownloadSize(ContentIndex index) =>
+        index.Shared.Sum(p => p.Download.Size) + BaseMaps(index).Sum(m => m.DownloadSize());
+
+    /// <summary>
+    /// Downloads the shared packs and the base maps from OpenSCCT-Content into a new generation and selects it.
+    /// <paramref name="progress"/> gets a reporter for each archive, named after it.
+    /// </summary>
+    public async Task<string> DownloadAsync(ContentIndex index, HttpClient http, Func<string, IProgress<PackProgress>?> progress,
+        CancellationToken cancel)
+    {
+        ArgumentNullException.ThrowIfNull(index);
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(progress);
+        foreach (string id in PackedContent.SharedIds)
+        {
+            if (!index.Shared.Any(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException($"The OpenSCCT-Content list has no {id} pack. Try again later.");
+        }
+        var maps = BaseMaps(index);
+        return await PublishAsync(async (output, token) =>
+        {
+            var store = new ContentStore(output, http);
+            int n = 0, total = index.Shared.Count + maps.Count;
+            foreach (ContentSharedPack pack in index.Shared)
+                await store.InstallSharedAsync(pack, progress($"{pack.Title} ({++n} of {total})"), token).ConfigureAwait(false);
+            foreach (ContentMap map in maps)
+                await store.InstallMapAsync(map, ContentKind.Full, progress($"{map.DisplayTitle} ({++n} of {total})"), token).ConfigureAwait(false);
+            foreach (string scratch in new[] { "downloads", ".staging", "cache" })
+            {
+                string dir = Path.Combine(output, scratch);
+                if (Directory.Exists(dir)) SafeDelete.Tree(dir, output);
+            }
+        }, cancel).ConfigureAwait(false);
+    }
+
     internal async Task<string> PublishAsync(Func<string, CancellationToken, Task> convert, CancellationToken cancel)
     {
         cancel.ThrowIfCancellationRequested();
@@ -99,7 +149,7 @@ public sealed class GodotSteamContent(LauncherLayout layout)
             await convert(output, cancel).ConfigureAwait(false);
             cancel.ThrowIfCancellationRequested();
             if (SteamContentInstall.MissingFile(output) is { } missing)
-                throw new InvalidDataException("Steam conversion did not produce " + missing + ". Check the build log and verify the original installation.");
+                throw new InvalidDataException("The game files are incomplete: " + missing + " is missing. Try again, or build them from Steam.");
             AtomicFile.WriteAllText(Path.Combine(layout.Content, SteamContentInstall.PointerFile),
                 JsonSerializer.Serialize(new { format = SteamContentInstall.Format, build = id }));
             published = true;
@@ -115,7 +165,7 @@ public sealed class GodotSteamContent(LauncherLayout layout)
     private FileStream AcquireBuildLock()
     {
         try { return new FileStream(Path.Combine(layout.Content, "steam-build.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-        catch (IOException ex) { throw new IOException("Could not start the Godot content build. Another launcher may already be building it.", ex); }
+        catch (IOException ex) { throw new IOException("Could not prepare the Godot game files. Another launcher may already be preparing them.", ex); }
     }
 
     private bool ContentInUse()

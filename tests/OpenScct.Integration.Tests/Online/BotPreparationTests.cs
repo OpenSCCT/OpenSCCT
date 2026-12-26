@@ -273,7 +273,7 @@ public sealed class BotPreparationTests
                 Distribution = new ContentDistribution("community-authored", "OpenSCCT", "fixture", "https://example.test/source",
                     download.Sha256, download.Sha256, download.Sha256),
                 BotNavigation = new ContentBotNavigation(map.SimHash, NavGraph.FormatVersion, map.Gameplay.GEActivationMask, download) };
-            var asset = new ContentIndex { Maps = [reviewedMap] }.PublicDownloads().Maps.Single().BotNavigation!;
+            var asset = new ContentIndex { Maps = [reviewedMap] }.Downloads().Maps.Single().BotNavigation!;
             string installed = ContentStore.BotNavigationPath(store.Root, map.SimHash, asset.FormatVersion)!;
             var cancel = TestContext.Current.CancellationToken;
             bool Matches(string path) => AiNavCache.PackMatches(path, map.Id, asset.SimHash, asset.ActivationMask);

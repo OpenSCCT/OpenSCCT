@@ -207,8 +207,7 @@ internal sealed partial class MainWindow
     private string GodotStatus() => _model.Busy ? "Working..."
         : _model.ClientUpdateRequired ? "Update Godot"
         : _model.Playable ? "Ready to play"
-        : _model.SteamSource is null ? "Steam folder needed"
-        : _model.Store.Current() is null ? "Ready to install" : "Build Steam content";
+        : _model.Store.Current() is null ? "Ready to install" : "Download game files";
 
     private void SelectEdition(string id)
     {

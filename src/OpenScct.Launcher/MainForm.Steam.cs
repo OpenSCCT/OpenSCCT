@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenScct.Launcher.Content;
 using OpenScct.Launcher.Versioning;
+using OpenScct.Maps;
 
 namespace OpenScct.Launcher.App;
 
@@ -49,8 +50,6 @@ internal sealed partial class MainForm
         }
     }
 
-    private bool NeedsSteamSource => _steamContentRoot is null && _steamSource.Value is null;
-
     private async Task EnsureSteamContentAsync(CancellationToken cancel, SemVersion? requiredGame = null)
     {
         var minimum = requiredGame > GodotSteamContent.MinimumGameVersion ? requiredGame : GodotSteamContent.MinimumGameVersion;
@@ -63,7 +62,45 @@ internal sealed partial class MainForm
             if (_store.Current() is not { } installed || installed < minimum)
                 throw new InvalidOperationException("Close the running game to finish installing the Steam content builder.");
         }
-        if (_steamContent.ActiveRoot() is null) await BuildSteamContentAsync(cancel);
+        if (_steamContent.ActiveRoot() is null) await DownloadGameFilesAsync(cancel);
+    }
+
+    /// <summary>
+    /// Downloads the shared packs and the base maps from OpenSCCT-Content into a new game file generation, then the
+    /// other stock maps into the packs folder, where Maps manages them.
+    /// </summary>
+    private async Task DownloadGameFilesAsync(CancellationToken cancel)
+    {
+        if (_steamContent.ActiveRoot() is not null && (_games.Running().Count > 0 || _unreal.IsRunning || EditorUsesSharedContent()))
+            throw new InvalidOperationException("Close the game versions and editor before downloading their game files again.");
+        SetOperation("Downloading game files");
+        SetStatus("Loading the map list from GitHub.", Theme.Muted);
+        var packs = new ContentStore(_layout.Packs, Http);
+        ContentIndex index = await packs.FetchIndexAsync(cancel);
+        if (index.FromOfflineCache)
+            throw new IOException("GitHub could not be reached. Check your internet connection and try again.");
+        await _steamContent.DownloadAsync(index, Http, PackReporter, cancel);
+        var extra = PackedContent.MapsToFetch(index, packs, firstDownload: true)
+            .Where(m => !SteamVersusMaps.Contains(m.Code)).ToList();
+        int n = 0;
+        foreach (ContentMap map in extra)
+            await packs.InstallMapAsync(map, ContentKind.Full, PackReporter($"{map.DisplayTitle} ({++n} of {extra.Count} more maps)"), cancel);
+        SetStatus("Game files are ready.", Theme.Accent);
+    }
+
+    private IProgress<PackProgress> PackReporter(string name)
+    {
+        SetStatus("Downloading " + name + ".", Theme.Muted);
+        _progress.Fraction = 0;
+        _progress.Visible = true;
+        _progressText.Visible = true;
+        return new Progress<PackProgress>(p =>
+        {
+            if (IsDisposed || _work is null) return;
+            _progress.Visible = p.Total > 0;
+            _progress.Fraction = p.Total > 0 ? (double)p.Received / p.Total : 0;
+            _progressText.Text = p.Extracting ? "Unpacking " + name : $"{name}  ·  {Mb(p.Received)} of {Mb(p.Total)}";
+        });
     }
 
     private async Task BuildSteamContentAsync(CancellationToken cancel)

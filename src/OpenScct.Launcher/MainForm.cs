@@ -49,7 +49,6 @@ internal sealed partial class MainForm : Form
         Check,
         Install,
         Update,
-        ChooseSource,
         BuildFiles,
         Play,
         Cancel,
@@ -459,8 +458,8 @@ internal sealed partial class MainForm : Form
         bool update = GodotUpdateAvailable(current);
         bool checkedOnline = _lastCheck is { Feed.Source: ReleaseFeedSource.Network or ReleaseFeedSource.NotModified };
         _installedInfo.Text = current is not null
-            ? $"Version {current}" + (playable ? "  ·  Steam game files ready" : " installed")
-            : latest is not null ? $"Latest version {latest.Version}" : "Godot client and locally built game files";
+            ? $"Version {current}" + (playable ? "  ·  game files ready" : " installed")
+            : latest is not null ? $"Latest version {latest.Version}" : "Godot client and its game files";
 
         if (busy)
         {
@@ -470,20 +469,15 @@ internal sealed partial class MainForm : Form
         {
             _heading.Text = pending is null ? "Godot client update required" : "Update ready";
             _launchDetail.Text = pending is null
-                ? "Update the Godot client to build and play files from your Steam installation."
+                ? "Update the Godot client to download its game files and play."
                 : $"Close the running game to activate version {pending}.";
-        }
-        else if (_steamContentRoot is null && _steamSource.Value is null)
-        {
-            _heading.Text = "Locate Chaos Theory on Steam";
-            _launchDetail.Text = "Choose the Steam installation to build the original Versus maps, characters and sounds for Godot.";
         }
         else if (current is null)
         {
             _heading.Text = "Install OpenSCCT";
             _launchDetail.Text = _lastCheck is { Latest: null }
                 ? "No download found. Check your connection and try again."
-                : "Download the Godot client and build the game files from your Steam installation.";
+                : "Download the Godot client and its game files from GitHub.";
         }
         else if (pending is not null)
         {
@@ -497,8 +491,8 @@ internal sealed partial class MainForm : Form
         }
         else if (!playable)
         {
-            _heading.Text = "Steam files needed";
-            _launchDetail.Text = "Build the original Versus maps and assets from Steam. Find additional maps under Mods.";
+            _heading.Text = "Game files needed";
+            _launchDetail.Text = "Download the maps, characters and sounds from GitHub. Find additional maps under Mods.";
         }
         else
         {
@@ -529,14 +523,12 @@ internal sealed partial class MainForm : Form
             : current is not null && !compatible
                 ? _store.Pending() is not null ? (NextAction.Check, "Waiting for game to close", false)
                     : update ? (NextAction.Update, "Update", true) : (NextAction.Check, "Check for updates", true)
-            : _steamContentRoot is null && _steamSource.Value is null
-                ? (NextAction.ChooseSource, "Choose Steam folder", true)
             : current is null
                 ? (NextAction.Install, "Install", true)
                 : update
                     ? (NextAction.Update, "Update", true)
                     : !playable
-                        ? (NextAction.BuildFiles, "Build game files", true)
+                        ? (NextAction.BuildFiles, "Download game files", true)
                         : (NextAction.Play, "PLAY", true);
         if (!busy && _pendingWebJoin is not null && current is not null)
         {
@@ -586,11 +578,8 @@ internal sealed partial class MainForm : Form
             case NextAction.Update:
                 await RunAsync(UpdateGameAsync);
                 break;
-            case NextAction.ChooseSource:
-                ChooseSteamSource();
-                break;
             case NextAction.BuildFiles:
-                await RunAsync(BuildSteamContentAsync);
+                await RunAsync(DownloadGameFilesAsync);
                 break;
             case NextAction.Play:
                 await PlayOrJoinAsync();
@@ -873,10 +862,10 @@ internal sealed partial class MainForm : Form
     private async Task UpdateGameAsync(CancellationToken cancel)
     {
         if (_lastCheck?.Latest is { } candidate && !GodotSteamContent.SupportsClient(candidate.Version))
-            throw new InvalidOperationException("A newer Godot client is required to build game files from Steam. Check for updates again.");
+            throw new InvalidOperationException("A newer Godot client is required for its game files. Check for updates again.");
         await UpdateGameBinaryAsync(cancel);
-        if (GodotSteamContent.SupportsClient(_store.Current()) && _steamContent.ActiveRoot() is null && _steamSource.Value is not null)
-            await BuildSteamContentAsync(cancel);
+        if (GodotSteamContent.SupportsClient(_store.Current()) && _steamContent.ActiveRoot() is null)
+            await DownloadGameFilesAsync(cancel);
     }
 
     private async Task UpdateGameBinaryAsync(CancellationToken cancel)
@@ -1011,13 +1000,13 @@ internal sealed partial class MainForm : Form
 
         if (!GodotSteamContent.SupportsClient(current))
         {
-            SetStatus("Update the Godot client to play with your Steam game files.", Theme.Warning);
+            SetStatus("Update the Godot client to play with its game files.", Theme.Warning);
             return false;
         }
         string? contentRoot = _steamContent.ActiveRoot();
         if (contentRoot is null)
         {
-            SetStatus("Build the Godot game files from your Steam installation first.", Theme.Warning);
+            SetStatus("Download the Godot game files first.", Theme.Warning);
             return false;
         }
 

@@ -16,7 +16,7 @@ namespace OpenScct.Launcher.Tests;
 public sealed class ContentVisualUpdateTests
 {
     [Fact]
-    public async Task PublicCatalogueNeverFetchesOrReplacesInstalledSharedAssets()
+    public async Task CatalogueOffersSharedUpdatesOnlineWithoutTouchingInstalledFiles()
     {
         CancellationToken cancel = TestContext.Current.CancellationToken;
         using var root = new TempDir();
@@ -47,19 +47,19 @@ public sealed class ContentVisualUpdateTests
         await File.WriteAllTextAsync(model, "old models", cancel);
 
         ContentIndex online = await store.FetchIndexAsync(cancel);
-        Assert.Empty(online.Shared);
-        Assert.False(PackedContent.HasOnlineSharedUpdate(online, store));
+        Assert.Equal("chars", Assert.Single(online.Shared).Id);
+        Assert.True(PackedContent.HasOnlineSharedUpdate(online, store));
 
         offline = true;
         ContentIndex cached = await store.FetchIndexAsync(cancel);
         Assert.True(cached.FromOfflineCache);
-        Assert.Empty(cached.Shared);
+        Assert.Single(cached.Shared);
+        Assert.False(PackedContent.HasOnlineSharedUpdate(cached, store));
 
         offline = false;
         ContentIndex revalidated = await store.FetchIndexAsync(cancel);
         Assert.False(revalidated.FromOfflineCache);
-        Assert.Empty(revalidated.Shared);
-        Assert.Empty(PackedContent.SharedToFetch(revalidated, store));
+        Assert.Single(PackedContent.SharedToFetch(revalidated, store));
         Assert.Equal(3, handler.Requests.Count);
         Assert.Equal(oldReceipt, await File.ReadAllTextAsync(receipt, cancel));
         Assert.Equal("old models", await File.ReadAllTextAsync(model, cancel));

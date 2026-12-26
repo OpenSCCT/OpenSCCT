@@ -56,7 +56,7 @@ internal sealed partial class MainForm
             SemVersion? current = _store.Current();
             if (current is null)
             {
-                SetStatus("Your Join request is saved for this launcher session. Set up Godot from your Steam installation.", Theme.Warning);
+                SetStatus("Your Join request is saved for this launcher session. Install OpenSCCT here to continue.", Theme.Warning);
                 return;
             }
             if (current < WebJoinRequest.MinimumGameVersion)
@@ -66,12 +66,12 @@ internal sealed partial class MainForm
             }
             if (!Content.GodotSteamContent.SupportsClient(current))
             {
-                SetStatus("Update the Godot client to play from Steam. Your Join request will continue when setup is complete.", Theme.Warning);
+                SetStatus("Update the Godot client to play. Your Join request will continue when setup is complete.", Theme.Warning);
                 return;
             }
             if (_steamContent.ActiveRoot() is null)
             {
-                SetStatus("Build the Godot game files from your Steam installation. Your Join request will continue when they are ready.", Theme.Warning);
+                SetStatus("Download the Godot game files. Your Join request will continue when they are ready.", Theme.Warning);
                 return;
             }
             if (_pendingWebJoin != serverId) return;

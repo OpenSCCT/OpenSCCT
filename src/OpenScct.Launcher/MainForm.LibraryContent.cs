@@ -81,15 +81,23 @@ internal sealed partial class MainForm
         }
         else
         {
-            source = steam ? ("Steam installation located", steamName ?? _steamSource.Value!, "Change folder")
-                : ("Where is your Steam copy of Chaos Theory?", "Choose your Steam game folder to build this edition's maps and assets locally.", "Choose folder");
             var editor = _selected == Product.Editor;
             var unreal = _selected == Product.Unreal;
             bool client = unreal ? UnrealService.SupportsSteamContent(_unreal.Installed()?.Version)
                 : editor ? _editor.Installed() is not null : GodotSteamContent.SupportsClient(_store.Current());
             bool assets = unreal ? _unreal.Installed() is not null && _unreal.PrerequisiteProblem() is null : _steamContentRoot is not null;
-            steps = [("Steam source", steam), (editor ? "Editor installed" : "Game installed", client),
-                (unreal ? "Unreal assets built" : "Steam maps built", assets)];
+            if (unreal)
+            {
+                source = steam ? ("Steam installation located", steamName ?? _steamSource.Value!, "Change folder")
+                    : ("Where is your Steam copy of Chaos Theory?", "Choose your Steam game folder to build this edition's maps and assets locally.", "Choose folder");
+                steps = [("Steam source", steam), ("Game installed", client), ("Unreal assets built", assets)];
+            }
+            else
+            {
+                source = ("Game files from GitHub", "Maps, characters and sounds download from OpenSCCT-Content. You can build them from Steam in Settings instead.", "Use Steam copy");
+                steps = [(editor ? "Editor installed" : "Game installed", client), ("Game files downloaded", assets),
+                    ("Ready to play", client && assets)];
+            }
         }
         (_sourceHeading.Text, _sourceDetail.Text, _sourcePick.Text) = source;
         for (int i = 0; i < _setupSteps.Length; i++)
@@ -157,12 +165,12 @@ internal sealed partial class MainForm
                     _ => _store.Current() is { } current ? _layout.VersionDir(current.ToString()) : null,
                 };
                 string title = _selected == Product.Editor ? "Map projects" : "Maps and mods";
-                string body = _selected == Product.Editor ? "Create maps with local Steam assets and browse additional maps."
-                    : "Build the stock Versus maps from Steam. Browse additional maps and choose which ones to install.";
+                string body = _selected == Product.Editor ? "Create maps with the downloaded game assets and browse additional maps."
+                    : "The stock Versus maps download from GitHub. Browse additional maps and choose which ones to install.";
                 Add(title, body, ActionButton("Browse maps", OpenMaps), mods);
                 string description = _selected switch
                 {
-                    Product.Editor => "Set the Steam source and manage your installed map editor.",
+                    Product.Editor => "Manage your installed map editor.",
                     Product.Unreal => "OpenSCCT Unreal 5.8.4 rebuilds Versus in Unreal Engine with new graphics and local Steam assets.",
                     _ => "OpenSCCT rebuilds Versus in Godot with modern rendering, networking and controls.",
                 };
