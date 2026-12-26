@@ -32,9 +32,7 @@ internal static class LauncherSmoke
             using var http = new HttpClient(server);
             var games = new GameProbe();
             using var model = new LauncherController(new LauncherLayout(root, LauncherPlatform.LinuxX64), http, null, games, discoverSteam: false);
-            Require(model.Next == LauncherAction.ChooseSteam, "Fresh installs must require an original Steam installation.");
-            await model.RunAsync("Testing missing Steam installation", model.InstallAsync);
-            Require(model.IsError && server.Requests == 0, "Missing Steam media must stop setup before any download.");
+            Require(model.Next == LauncherAction.Install, "Fresh installs must offer Install without a Steam installation.");
             if (OperatingSystem.IsLinux())
             {
                 string game = MakeSteamInstall(root);
@@ -43,27 +41,25 @@ internal static class LauncherSmoke
                     LauncherSettings.Load(model.Layout.Settings).GodotSteamFolder == model.SteamSource,
                     "Choosing a Steam game must save its Versus source.");
             }
-            else
-            {
-                SeedSteamBuild(model.Layout.Content);
-            }
-            Require(model.Next == LauncherAction.Install, "Steam setup must allow native client installation.");
+            // Stands in for the game files a real install downloads from OpenSCCT-Content.
+            SeedSteamBuild(model.Layout.Content);
+            Require(model.Next == LauncherAction.Install, "Ready game files must still allow native client installation.");
             await model.RunAsync("Installing fixture", model.InstallAsync);
             Require(!model.IsError, model.Status);
-            Require(model.Next == LauncherAction.Play, "A verified game and its Steam-built content must enable Play.");
+            Require(model.Next == LauncherAction.Play, "A verified game and its game files must enable Play.");
             Require(model.Store.Current()?.ToString() == "1.0.0", "The downloaded Linux game must become current.");
             Require(Path.GetFileName(model.Store.ExePath(model.Store.Current()!)) == "OpenSCCT.x86_64", "Linux must never launch the Windows executable.");
-            Require(model.Packs.Installed().Count == 0 && server.CatalogueRequests == 0, "Installing the Godot client must never fetch shared content or stock maps.");
+            Require(model.Packs.Installed().Count == 0 && server.CatalogueRequests == 0, "Installing the Godot client must not fetch game files that are already ready.");
             Require(model.Packs.InstalledMap("SmokeExtra") is null, "Optional maps must not be downloaded on first install.");
             ContentIndex catalogue = await model.LoadMapsAsync(CancellationToken.None);
             ContentMap extra = catalogue.FindMap("SmokeExtra")!;
             await model.RunAsync("Downloading optional map", cancel => model.DownloadMapsAsync([extra], cancel));
             Require(model.Packs.Has(extra) && model.Packs.Installed().Count == 1, "Downloading an additional map must install only that map.");
-            Require(catalogue.FindMap("AQU03") is null && catalogue.FindMap("Unreviewed") is null && catalogue.Shared.Count == 0,
-                "The public catalogue must exclude Steam originals, shared packs and unreviewed maps.");
+            Require(catalogue.FindMap("Unreviewed") is not null,
+                "The catalogue must list every map that has a download.");
             ContentMap original = extra with { Code = "AQU03" };
             await model.RunAsync("Testing original map", cancel => model.DownloadMapsAsync([original], cancel));
-            Require(model.IsError && model.Packs.InstalledMap("AQU03") is null, "Steam originals must never be downloaded as extras.");
+            Require(model.IsError && model.Packs.InstalledMap("AQU03") is null, "Base maps come with the game files, never as extras.");
             model.RemoveMaps([extra.Code]);
             Require(model.Packs.InstalledMap(extra.Code) is null && !Directory.Exists(Path.Combine(model.Packs.SvMapRoot, extra.Code)),
                 "Removing a map must remove both its files and installation record.");
@@ -121,10 +117,10 @@ internal static class LauncherSmoke
             await model.RunAsync("Starting an old client", cancel => model.PlayAsync(true, _ => Task.FromResult(PlayUpdateChoice.PlayCurrent), cancel));
             Require(model.IsError && model.PendingJoin == "test_server-42", "An old game client must not consume a website Join.");
             model.Reset();
-            Require(!model.ContentReady && model.Next == (model.SteamSource is null ? LauncherAction.ChooseSteam : LauncherAction.Install),
-                "Reset must remove converted content and keep the Steam folder selection.");
+            Require(!model.ContentReady && model.Next == LauncherAction.Install,
+                "Reset must remove the game files and offer Install again.");
             Require(File.Exists(model.Layout.Settings), "Reset must retain launcher preferences.");
-            Console.WriteLine("Linux launcher smoke passed: Steam source requirement, Godot client install, isolated additional map downloads, native executable permissions, update, running-game deferral, rollback, cancellation, offline readiness, settings and reset.");
+            Console.WriteLine("Linux launcher smoke passed: install without Steam, Steam folder selection, Godot client install, isolated additional map downloads, native executable permissions, update, running-game deferral, rollback, cancellation, offline readiness, settings and reset.");
             return 0;
         }
         catch (Exception ex)

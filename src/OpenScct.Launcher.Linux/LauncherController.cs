@@ -366,7 +366,7 @@ internal sealed class LauncherController : IDisposable
         if (GameRunning) throw new InvalidOperationException("Close OpenSCCT before changing its downloaded maps.");
         foreach (ContentMap map in maps)
         {
-            if (SteamVersusMaps.Contains(map.Code)) throw new InvalidOperationException("Build original maps from your Steam installation.");
+            if (SteamVersusMaps.Contains(map.Code)) throw new InvalidOperationException($"{map.Code} comes with the game files. Download them again in Settings.");
             await Packs.InstallMapAsync(map, ContentKind.Full, PackReporter(map.DisplayTitle), cancel);
         }
         Report("Selected maps installed.");
