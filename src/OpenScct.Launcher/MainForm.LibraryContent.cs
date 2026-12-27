@@ -162,7 +162,7 @@ internal sealed partial class MainForm
                 {
                     Product.Unreal => _unreal.Installed()?.Folder,
                     Product.Editor => Directory.Exists(_layout.Editor) ? _layout.Editor : null,
-                    _ => _store.Current() is { } current ? _layout.VersionDir(current.ToString()) : null,
+                    _ => _store.Current() is { } current ? _store.DirOf(current) : null,
                 };
                 string title = _selected == Product.Editor ? "Map projects" : "Maps and mods";
                 string body = _selected == Product.Editor ? "Create maps with the downloaded game assets and browse additional maps."

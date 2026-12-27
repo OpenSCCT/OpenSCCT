@@ -122,17 +122,20 @@ public sealed class UpdateServiceTests
         {
             store.InstallFromZip(WriteZip(dir, "0.1.0"), SemVersion.Parse("0.1.0"));
             store.Activate(SemVersion.Parse("0.1.0"));
-            games.Games.Add(new RunningGame(1, Path.Combine(layout.VersionDir("0.1.0"), "OpenSCCT.exe")));
+            games.Games.Add(new RunningGame(1, store.ExePath(SemVersion.Parse("0.1.0"))));
 
             UpdateCheck check = await service.CheckAsync(false, null, TestContext.Current.CancellationToken);
             Assert.Equal(InstallOutcome.WaitingForGameToClose, await service.InstallAsync(check.Latest!, null, TestContext.Current.CancellationToken));
             Assert.Equal(SemVersion.Parse("0.1.0"), store.Current());
             Assert.Equal(InstallOutcome.WaitingForGameToClose, service.TryFinishPending());
+            service.RemoveOldVersions();
+            Assert.Equal("exe 0.1.0", File.ReadAllText(Path.Combine(layout.CurrentDir, "OpenSCCT.exe")));
 
             games.Games.Clear();
             Assert.Equal(InstallOutcome.Activated, service.TryFinishPending());
             Assert.Equal(SemVersion.Parse("0.2.0"), store.Current());
             Assert.False(Directory.Exists(layout.VersionDir("0.1.0")));
+            Assert.Equal("exe 0.2.0", File.ReadAllText(Path.Combine(layout.CurrentDir, "OpenSCCT.exe")));
         }
     }
 

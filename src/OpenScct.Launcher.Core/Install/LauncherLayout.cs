@@ -8,7 +8,8 @@ namespace OpenScct.Launcher.Install;
 /// <code>
 /// install.json          which version is current and which is kept for rollback
 /// launcher.json         launcher settings
-/// versions\0.2.0\       one game build per version, side by side
+/// versions\current\     the build Play starts (Windows): one path for every version, so firewall permissions stay
+/// versions\0.2.0\       a build that waits to become current, or an older one a game still runs from
 /// downloads\            downloads in progress and finished zips
 /// cache\                the release list and its ETag
 /// content\              game content built from the player's own install (later)
@@ -89,5 +90,12 @@ public sealed class LauncherLayout
     /// <summary>Map packs the Unreal build downloads and mounts by itself; the launcher only deletes them on request.</summary>
     public string UnrealPacks => Path.Combine(Root, "unreal-packs");
 
+    /// <summary>
+    /// The folder of the current build on Windows. Windows Firewall, graphics driver profiles and the like remember a
+    /// program by its full path. It stays under versions\ because the game finds its content from there.
+    /// </summary>
+    public string CurrentDir => Path.Combine(Versions, "current");
+
+    /// <summary>A version's own folder. An installed version may be in <see cref="CurrentDir"/> instead: ask <see cref="VersionStore.DirOf"/>.</summary>
     public string VersionDir(string version) => Path.Combine(Versions, version);
 }

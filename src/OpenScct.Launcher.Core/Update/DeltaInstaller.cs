@@ -256,7 +256,7 @@ public sealed class DeltaInstaller
 
         foreach (SemVersion v in versions)
         {
-            string dir = _layout.VersionDir(v.ToString());
+            string dir = _store.DirOf(v);
             foreach (string path in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
             {
                 cancel.ThrowIfCancellationRequested();

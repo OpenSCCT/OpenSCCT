@@ -137,7 +137,7 @@ public sealed class UpdateService
 
         if (running.Any(g => g.ExePath is null))
         {
-            return _store.Installed().Select(v => _layout.VersionDir(v.ToString())).ToList();
+            return _store.Installed().Select(_store.DirOf).ToList();
         }
 
         return running.Select(g => _store.VersionDirOf(g.ExePath!)).OfType<string>().Distinct(_layout.Platform.PathComparer).ToList();
@@ -264,9 +264,18 @@ public sealed class UpdateService
 
     /// <summary>
     /// Deletes the versions nothing needs any more, such as one an older launcher kept or one a game still used at the
-    /// last update. Call on start, before any install.
+    /// last update. A current version still in a folder of its own moves to the fixed one. Call on start, before any
+    /// install.
     /// </summary>
-    public void RemoveOldVersions() => _store.Prune(VersionDirsInUse());
+    public void RemoveOldVersions()
+    {
+        if (!GameRunning)
+        {
+            _store.Settle();
+        }
+
+        _store.Prune(VersionDirsInUse());
+    }
 
     /// <summary>Downloads and verifies the launcher exe of <paramref name="release"/> and stages it for the swap on restart.</summary>
     public async Task StageLauncherAsync(VersionedRelease release, LauncherSwap swap, IProgress<DownloadProgress>? progress, CancellationToken cancel)

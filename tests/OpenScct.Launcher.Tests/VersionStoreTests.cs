@@ -1,5 +1,7 @@
 using System;
+using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using OpenScct.Launcher.Install;
 using OpenScct.Launcher.Versioning;
 using Xunit;
@@ -37,6 +39,177 @@ public sealed class VersionStoreTests
         Assert.Equal(V("0.1.0"), store.Previous());
         Assert.Equal("exe 0.2.0", File.ReadAllText(store.ExePath(V("0.2.0"))));
         Assert.Equal("exe 0.1.0", File.ReadAllText(store.ExePath(V("0.1.0"))));
+    }
+
+    /// <summary>Windows Firewall remembers a program by its path: every version has to start from the same one.</summary>
+    [Fact]
+    public void EveryVersionStartsFromTheSamePath()
+    {
+        using var dir = new TempDir();
+        var layout = new LauncherLayout(dir.Combine("root"), LauncherPlatform.WindowsX64);
+        var store = new VersionStore(layout);
+        string fixedPath = Path.Combine(layout.Versions, "current", "OpenSCCT.exe");
+        foreach (string v in new[] { "0.1.0", "0.2.0", "0.3.0" })
+        {
+            store.InstallFromZip(Zip(dir, v), V(v));
+            store.Activate(V(v));
+            store.Prune([]);
+            Assert.Equal(V(v), store.Current());
+            Assert.Equal(fixedPath, store.ExePath(V(v)));
+            Assert.Equal("exe " + v, File.ReadAllText(fixedPath));
+            AssertOnlyCurrent(layout, v);
+        }
+    }
+
+    /// <summary>
+    /// versions\current holds the only build, and the numbered folder leads to it: released Editors build the game's path
+    /// from the version in install.json.
+    /// </summary>
+    private static void AssertOnlyCurrent(LauncherLayout layout, string version)
+    {
+        string[] expected = OperatingSystem.IsWindows() ? [layout.VersionDir(version), layout.CurrentDir] : [layout.CurrentDir];
+        Assert.Equal(expected, Directory.GetDirectories(layout.Versions).Order(StringComparer.Ordinal));
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal(layout.CurrentDir, new DirectoryInfo(layout.VersionDir(version)).LinkTarget);
+            Assert.Equal("exe " + version, File.ReadAllText(Path.Combine(layout.VersionDir(version), "OpenSCCT.exe")));
+        }
+    }
+
+    [Fact]
+    public void ReinstallingTheCurrentVersionReplacesItsLink()
+    {
+        using var dir = new TempDir();
+        var layout = new LauncherLayout(dir.Combine("root"), LauncherPlatform.WindowsX64);
+        var store = new VersionStore(layout);
+        store.InstallFromZip(Zip(dir, "0.1.0"), V("0.1.0"));
+        store.Activate(V("0.1.0"));
+        store.SetAside(V("0.1.0"));
+        Assert.Null(store.Current());
+        store.InstallFromZip(Zip(dir, "0.1.0"), V("0.1.0"));
+        store.Activate(V("0.1.0"));
+        store.Prune([]);
+        AssertOnlyCurrent(layout, "0.1.0");
+    }
+
+    /// <summary>The Editor's Play starts the game through the link.</summary>
+    [Fact]
+    public void AProgramStartsThroughTheLinkAndTheResetLeavesNothing()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Junctions are Windows only.");
+        using var dir = new TempDir();
+        var layout = new LauncherLayout(dir.Combine("root with ünicode"), LauncherPlatform.WindowsX64);
+        var store = new VersionStore(layout);
+        store.InstallFromZip(Zip(dir, "0.1.0"), V("0.1.0"));
+        store.Activate(V("0.1.0"));
+        File.Copy(Environment.ExpandEnvironmentVariables(@"%SystemRoot%\System32\where.exe"), store.ExePath(V("0.1.0")), overwrite: true);
+        using (Process process = Process.Start(new ProcessStartInfo(Path.Combine(layout.VersionDir("0.1.0"), "OpenSCCT.exe"), "/?") { RedirectStandardOutput = true })!)
+        {
+            process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            Assert.Equal(0, process.ExitCode);
+        }
+
+        Assert.Empty(InstallReset.Run(layout, null));
+        Assert.False(Directory.Exists(layout.Versions));
+    }
+
+    [Fact]
+    public void AnInstallFromAnOlderLauncherMovesOnce()
+    {
+        using var dir = new TempDir();
+        var layout = new LauncherLayout(dir.Combine("root"), LauncherPlatform.WindowsX64);
+        Directory.CreateDirectory(layout.VersionDir("0.1.0"));
+        File.WriteAllText(Path.Combine(layout.VersionDir("0.1.0"), "OpenSCCT.exe"), "exe 0.1.0");
+        new InstallManifest { Current = "0.1.0" }.Save(layout.Manifest);
+
+        var store = new VersionStore(layout);
+        Assert.Equal(V("0.1.0"), store.Current());
+        store.Settle();
+        store.Settle();
+
+        Assert.Equal(V("0.1.0"), store.Current());
+        Assert.Equal("exe 0.1.0", File.ReadAllText(Path.Combine(layout.CurrentDir, "OpenSCCT.exe")));
+        AssertOnlyCurrent(layout, "0.1.0");
+    }
+
+    /// <summary>A virus scanner or an open file refuses the rename: the update still starts, and moves the next time.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFileInUseDelaysTheMoveAndNotTheUpdate(bool newBuildLocked)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to rename a folder with an open file.");
+        using var dir = new TempDir();
+        var layout = new LauncherLayout(dir.Combine("root"), LauncherPlatform.WindowsX64);
+        var store = new VersionStore(layout);
+        store.InstallFromZip(Zip(dir, "0.1.0"), V("0.1.0"));
+        store.Activate(V("0.1.0"));
+        store.InstallFromZip(Zip(dir, "0.2.0"), V("0.2.0"));
+        using (new FileStream(store.ExePath(V(newBuildLocked ? "0.2.0" : "0.1.0")), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            store.Activate(V("0.2.0"));
+            Assert.Equal(V("0.2.0"), store.Current());
+            Assert.Equal("exe 0.2.0", File.ReadAllText(store.ExePath(V("0.2.0"))));
+            Assert.Equal("exe 0.1.0", File.ReadAllText(store.ExePath(V("0.1.0"))));
+        }
+
+        store.Settle();
+        store.Prune([]);
+        Assert.Equal("exe 0.2.0", File.ReadAllText(Path.Combine(layout.CurrentDir, "OpenSCCT.exe")));
+        AssertOnlyCurrent(layout, "0.2.0");
+    }
+
+    /// <summary>The PC goes off between the two renames, or before the manifest is written: one complete version is found and used.</summary>
+    [Fact]
+    public void AnInterruptedSwitchLeavesAVersionThatStarts()
+    {
+        using var dir = new TempDir();
+        var layout = new LauncherLayout(dir.Combine("root"), LauncherPlatform.WindowsX64);
+        var store = new VersionStore(layout);
+        store.InstallFromZip(Zip(dir, "0.1.0"), V("0.1.0"));
+        store.Activate(V("0.1.0"));
+        store.InstallFromZip(Zip(dir, "0.2.0"), V("0.2.0"));
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.Delete(layout.VersionDir("0.1.0")); // The link.
+        }
+
+        Directory.Move(layout.CurrentDir, layout.VersionDir("0.1.0"));
+
+        Assert.Equal(V("0.1.0"), store.Current());
+        Assert.Equal("exe 0.1.0", File.ReadAllText(store.ExePath(V("0.1.0"))));
+        store.Activate(V("0.2.0"));
+        Assert.Equal("exe 0.2.0", File.ReadAllText(Path.Combine(layout.CurrentDir, "OpenSCCT.exe")));
+    }
+
+    [Fact]
+    public void AFixedFolderWithoutItsVersionIsReplaced()
+    {
+        using var dir = new TempDir();
+        var layout = new LauncherLayout(dir.Combine("root"), LauncherPlatform.WindowsX64);
+        Directory.CreateDirectory(layout.CurrentDir);
+        File.WriteAllText(Path.Combine(layout.CurrentDir, "OpenSCCT.exe"), "unknown");
+        var store = new VersionStore(layout);
+        Assert.Null(store.Current());
+        store.InstallFromZip(Zip(dir, "0.1.0"), V("0.1.0"));
+        store.Activate(V("0.1.0"));
+        store.Prune([]);
+        Assert.Equal("exe 0.1.0", File.ReadAllText(Path.Combine(layout.CurrentDir, "OpenSCCT.exe")));
+        AssertOnlyCurrent(layout, "0.1.0");
+    }
+
+    [Fact]
+    public void LinuxKeepsAFolderPerVersion()
+    {
+        using var dir = new TempDir();
+        var layout = new LauncherLayout(dir.Combine("root"), LauncherPlatform.LinuxX64);
+        Directory.CreateDirectory(layout.VersionDir("0.1.0"));
+        File.WriteAllText(Path.Combine(layout.VersionDir("0.1.0"), "OpenSCCT.x86_64"), "game");
+        var store = new VersionStore(layout);
+        store.Activate(V("0.1.0"));
+        Assert.Equal(layout.VersionDir("0.1.0"), store.DirOf(V("0.1.0")));
+        Assert.False(Directory.Exists(layout.CurrentDir));
     }
 
     [Fact]

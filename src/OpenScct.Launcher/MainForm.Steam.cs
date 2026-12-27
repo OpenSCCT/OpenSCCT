@@ -153,7 +153,7 @@ internal sealed partial class MainForm
         using var tick = new System.Windows.Forms.Timer { Interval = 1000 };
         tick.Tick += (_, _) => Show();
         tick.Start();
-        await _steamContent.BuildAsync(_layout.VersionDir(version.ToString()), source, progress, cancel);
+        await _steamContent.BuildAsync(_store.DirOf(version), source, progress, cancel);
         tick.Stop();
         SetStatus("Steam game files are ready.", Theme.Accent);
     }
