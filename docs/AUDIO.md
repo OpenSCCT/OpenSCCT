@@ -200,7 +200,9 @@ keeps hearing from there. First person keeps the camera (where the original's co
 - Rule 5: an unattenuated call of the actor the local player views (the controller itself before it has a view
   target) plays 2D (`SimEvent.Flat`, decided where the call is made).
 
-`SVM_AUDIO_MUTE=1` mutes the Master bus (the sound buses still mix and are metered) and `SVM_AUDIO_LOG=1` prints the
+Every `--svm-smoke` run turns the Master bus 80 dB down, so tests make no sound on the machine they run on.
+`SVM_AUDIO_MUTE=0` lets one be heard.
+`SVM_AUDIO_MUTE=1` mutes the Master bus of any run (the sound buses still mix and are metered) and `SVM_AUDIO_LOG=1` prints the
 voices, the router's counts and every bus's peak every 10 s (`SVM_AUDIO ...` lines).
 
 Wiring in another host (tools, smokes):

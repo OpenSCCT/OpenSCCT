@@ -358,6 +358,7 @@ public static class SettingsApplier
             {
                 if (name is not (MasterBus or VoiceBus)) v *= NonVoiceHeadroom;
                 AudioServer.SetBusVolumeDb(i, v <= 0f ? -80f : Mathf.LinearToDb(v));
+                if (name == MasterBus) Audio.TestMute.Apply();
             }
         }
     }
