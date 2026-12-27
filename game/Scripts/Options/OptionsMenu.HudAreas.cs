@@ -27,6 +27,7 @@ public partial class OptionsMenu
         _controls["show_objective_markers"].TooltipText = "The icons over objectives and active alarms in the world.";
         LayoutArea(grid, "Interaction prompt", "area_interaction", "Speak", "The list of actions near you and the Speak or Hack line. When this is off, the list shows only while you hold Use to choose from it.");
         LayoutArea(grid, "Co-op prompt", "area_coop", "Coop", "The icons for moves you can do with a teammate.");
+        LayoutArea(grid, "Vision mode name", "area_vision", "Vision", "The name of the vision mode you have on, above your gadget. The original game does not show it.");
         LayoutArea(grid, "Chat", "area_chat", "Chat", "Incoming chat messages. Opening chat to type always shows it.");
         LayoutArea(grid, "Radar", "area_radar", "Radar", "The radar in the corner.");
         TelemetryDisplay(grid, "FPS display", "show_fps", _edit.FpsTelemetry, _edit.ShowFps, value => _edit.ShowFps = value);

@@ -434,7 +434,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
                         i.Path.StartsWith("Reticule/Reticule/FN2000/", StringComparison.Ordinal)).Select(i => i.Path + ":" + i.Colors.Max(c => c.A))) + ")");
                 layer.Options.Crosshair.Custom = true;
                 StepAt(24f);
-                Expect(!page.DrawList.Any("Extras/") && layer.ActivityDrawer.VisibleCount == 0,
+                Expect(!page.DrawList.Any("Extras/") && !page.DrawList.Any("Vision/") && layer.ActivityDrawer.VisibleCount == 0,
                     $"merc shutdown suppresses custom crosshair, readouts and activity at {fps} fps");
                 for (int i = 4 * fps + 1; i <= 13 * fps; i++) StepAt(20f + i * dt);
                 Expect(!scene.MercHud.bShutDown, $"merc shutdown flag clears before reboot at {fps} fps");
@@ -909,7 +909,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         Expect(!layer.Spy!.Root.Visible, "spy page hidden for the merc");
         ExpectText(list, "Ammo/TextAmmoStock", "17/92");
         ExpectText(list, "Extras/FireMode", s.Rifle.GetROFName());
-        ExpectText(list, "Extras/Vision", "Motion tracking");
+        ExpectText(list, "Vision/Name", "Motion tracking");
         ExpectText(list, "Chrono/Chrono", "8:45");
         ExpectText(list, "Objectif/Story/Objectif", "3");
         ExpectText(list, "ChronoObjectif/Chrono_Objectif", "0:07");
