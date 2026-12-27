@@ -75,7 +75,7 @@ public sealed class PlayLasersSmoke : SmokeTest
         Add(PlaySide.Spy, "spy beam, crouched, view level", 6, s => s.AimPitch(0), s => s.CheckSpyBeam(0, crouched: true));
         Add(PlaySide.Spy, "spy beam, crouched, aiming up", 6, s => s.AimPitch(2500), s => s.CheckSpyBeam(2500, crouched: true));
         Add(PlaySide.Spy, "spy beam, crouched, aiming down", 6, s => s.AimPitch(-3500), s => s.CheckSpyBeam(-3500, crouched: true));
-        Add(PlaySide.Spy, "stand (C)", 4, s => s.TapAt("Crouch", 2), s => s.Pawn is { bIsCrouched: false } && s.Ticks > 40 ? "standing" : null);
+        Add(PlaySide.Spy, "stand (C)", 4, s => s.TapAt("bCrouch", 2), s => s.Pawn is { bIsCrouched: false } && s.Ticks > 40 ? "standing" : null);
         Add(PlaySide.Spy, "spy beam, standing, view level", 6, s => s.AimPitch(0), s => s.CheckSpyBeam(0, crouched: false));
         Add(PlaySide.Spy, "spy beam, standing, aiming up", 6, s => s.AimPitch(2500), s => s.CheckSpyBeam(2500, crouched: false));
         Add(PlaySide.Spy, "spy beam, standing, aiming down", 6, s => s.AimPitch(-3500), s => s.CheckSpyBeam(-3500, crouched: false));
@@ -300,7 +300,7 @@ public sealed class PlayLasersSmoke : SmokeTest
             _keys!.Press("BT_Up");
             if (tapCrouch)
             {
-                _keys.Tap("Crouch");
+                _keys.Tap("bCrouch");
             }
         }
     }

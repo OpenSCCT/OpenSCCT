@@ -152,7 +152,7 @@ public sealed class RangeRollSmoke : SmokeTest
         var steps = new List<KeyStep>();
         if (crouched)
         {
-            steps.Add(new KeyStep("stand", 1.2) { Tap = ["Crouch"] });
+            steps.Add(new KeyStep("stand", 1.2) { Tap = ["bCrouch"] });
         }
 
         steps.Add(new KeyStep("fast", 0.4) { Tap = ["ChangeSpeed"] });

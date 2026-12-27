@@ -90,7 +90,7 @@ public static class StatsModel
             .Concat(RetiredGuns.All.Select(g => (g.Id, g.Name)).Concat(RetiredSidearms.All.Select(g => (g.Id, g.Name)))
                 .Where(g => Total(FeatKeys.GunKills(g.Id)) > 0));
         if (account.Career?.Feats.TryGetValue(FeatKeys.GunKills("fn2000"), out int historicalKills) == true && historicalKills > 0)
-            rows.Add(new("Weapons", "FN2000 (legacy) · Kills", Number(historicalKills)));
+            rows.Add(new("Weapons", "FN2000 (older records) · Kills", Number(historicalKills)));
         foreach (var gun in guns)
         {
             rows.Add(new("Weapons", gun.Name + " · Kills", Feat(FeatKeys.GunKills(gun.Id))));
