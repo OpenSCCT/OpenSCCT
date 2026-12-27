@@ -77,8 +77,8 @@ It stays opt-in until it is approved. Browser builds keep their own menu.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
 mouse moves the focus, so one item is lit whichever device is in use. Green and amber only mean spies and mercenaries.
-`UiLight` holds the colours, fonts and controls. The font is Saira when `game/branding/fonts/saira/Saira-Variable.ttf`
-is there and Inter otherwise. The page behind the menu is a loading picture from the player's own installed maps
+`UiLight` holds the colours, fonts and controls. The font is Saira (SIL Open Font License,
+`game/branding/fonts/saira/`), with Inter as the fallback. The page behind the menu is a loading picture from the player's own installed maps
 (`StroD`, then `TermD`, then `ClubS`), slightly out of focus. Without one it is a plain dark wall. No picture from the
 original game is in the repository.
 
