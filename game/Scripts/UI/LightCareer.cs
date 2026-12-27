@@ -18,20 +18,28 @@ public partial class LightCareerHead : HBoxContainer
 
     public LightCareerHead() : this(CareerPart.Overview, static _ => { }) { }
 
-    public LightCareerHead(CareerPart current, Action<CareerPart> open)
+    public LightCareerHead(CareerPart current, Action<CareerPart> open) : this("Career",
+        [nameof(CareerPart.Overview), nameof(CareerPart.Achievements), nameof(CareerPart.Matches), nameof(CareerPart.Stats)],
+        ["Overview", "Achievements", "Match history", "All stats"], (int)current, at => open((CareerPart)at)) { }
+
+    /// <summary>The heading of any place with parts. Its name comes before the names of its buttons.</summary>
+    public LightCareerHead(string place, IReadOnlyList<string> parts, IReadOnlyList<string> texts, int current, Action<int> open)
     {
-        Name = "CareerHead";
-        _heading = UiLight.Trimmed(UiLight.Label("CareerHeading", "Career", 38, UiLight.Text, UiLight.Wide));
+        ArgumentNullException.ThrowIfNull(parts);
+        ArgumentNullException.ThrowIfNull(texts);
+        Name = place + "Head";
+        _heading = UiLight.Trimmed(UiLight.Label(place + "Heading", place, 38, UiLight.Text, UiLight.Wide));
         AddChild(_heading);
-        foreach ((CareerPart part, string text) in new[] { (CareerPart.Overview, "Overview"), (CareerPart.Achievements, "Achievements"), (CareerPart.Matches, "Match history"), (CareerPart.Stats, "All stats") })
+        for (int i = 0; i < parts.Count; i++)
         {
-            var tab = new LightButton("Career" + part, () => open(part), UiLight.Slate) { Text = text, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            int at = i;
+            var tab = new LightButton(place + parts[i], () => open(at), UiLight.Slate) { Text = texts[i], SizeFlagsVertical = SizeFlags.ShrinkCenter };
             _tabs.Add(tab);
             AddChild(tab);
         }
 
-        Current = _tabs[(int)current];
-        Show(current);
+        Current = _tabs[current];
+        Show((CareerPart)current);
     }
 
     public LightButton Current { get; private set; }

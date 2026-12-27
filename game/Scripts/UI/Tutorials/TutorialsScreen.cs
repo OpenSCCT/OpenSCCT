@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using OpenScct.Game.GameFlow;
 using OpenScct.Provenance;
@@ -29,6 +30,12 @@ public partial class TutorialsScreen : MenuPage
         Name = "Tutorials";
         // Menu_Multi.InitComponent turns the in-game help off; the menus here open from it, so it is off again.
         TutorialProfile.DisplayHelpInGame = false;
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         BuildFrame(TutorialText.Caption(Section, "TitlePage", "Tutorials"), 940f, responsive: true);
         Body.AddThemeConstantOverride("separation", 14);
         _pages = new BoxContainer { Name = "Pages", Vertical = AvailableBodyWidth < 840f };
@@ -69,6 +76,12 @@ public partial class TutorialsScreen : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
+        if (_training is not null)
+        {
+            ProcessLight();
+            return;
+        }
+
         if (_pages is not null) _pages.Vertical = AvailableBodyWidth < 840f;
     }
 

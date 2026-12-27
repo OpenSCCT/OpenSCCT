@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using OpenScct.Core;
@@ -45,6 +46,12 @@ public partial class GadgetDetailsScreen : MenuPage
     public override void _Ready()
     {
         Name = "GadgetDetails";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         IReadOnlyList<string> titles = Titles(Team);
         string title = Gadget >= 0 && Gadget < titles.Count
             ? titles[Gadget]
@@ -65,6 +72,12 @@ public partial class GadgetDetailsScreen : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
+        if (_frame is not null)
+        {
+            ProcessLight();
+            return;
+        }
+
         Fit();
     }
 

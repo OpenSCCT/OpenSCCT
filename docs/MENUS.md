@@ -77,7 +77,8 @@ tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game 
 Create a session (`HostScreen.Light.cs`), the Lobby Room (`LobbyRoomScreen.Light.cs`), its Match rules
 (`LobbyRoomScreen.LightRules.cs`), the Loadout page (`GearMenu.Light.cs`), the Briefing (`LightBriefing.cs`), the
 Strategic map (`StrategicMapScreen.Light.cs`), the Armoury (`ArmouryScreen.Light.cs`), Career (`StatsScreen.Light.cs`,
-`AchievementsScreen.Light.cs` and `DemosScreen.Light.cs`), the results (`ResultsScreen.Light.cs`) with every
+`AchievementsScreen.Light.cs` and `DemosScreen.Light.cs`), Learn (`LightTraining.cs` and the light parts in
+`game/Scripts/UI/Tutorials/`), the results (`ResultsScreen.Light.cs`) with every
 scoreboard (`LightRoundPage.cs`) and every question (`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
 It stays opt-in until it is approved. Browser builds keep their own menu.
 
@@ -212,6 +213,22 @@ The Demos page itself has the modern look.
 
 The `history-light` smoke checks Match history from 800×600 to 4K: many matches, a saved demo, an account's matches without
 a side and none, then the kinds, search, order, more matches, keys, mouse and scoreboard.
+
+Learn has five parts beside its heading: Training, Tips, Gadgets, HUD and keys, and Visit a map. They are the Tutorials
+pages in one place, and the side the player reads about stays the same from part to part. In a window wider than 2000
+logical units the page keeps that width in the middle.
+
+- Training shows both sides' lessons and the two drills as pictures, with the lit one large beside them. It opens on the
+  first lesson that is not done. A lesson whose map is missing says so and leads to Maps and content.
+- Tips and Gadgets show what the focus is on. Enter goes on to the next one. Cloak stands among the spy's gadgets with the
+  note that it uses no slot.
+- The HUD picture is the original's without its frame. The part the focus is on stands out and says what it is for.
+- The keys are the player's own for each side, on a drawn keyboard and mouse (`LightKeyboard`). They take the place of the
+  original's two keyboard pictures, which name actions without their keys.
+- Visit a map uses the maps of Create a session. A second press on a map goes on to Start visit.
+
+The `learn-light` smoke checks these pages from 800×600 to 5120×1440 and with a live resize. It shows every lesson, tip,
+gadget, HUD part and key at three sizes, then uses the keys, the mouse and the sides and starts a visit.
 
 The results say who won, what the round earned and what is next, over the scoreboard. The same page opens from Match
 history, the lobby's last game and the Demos page over whatever is behind it. Both teams show the counts that matter, the own
