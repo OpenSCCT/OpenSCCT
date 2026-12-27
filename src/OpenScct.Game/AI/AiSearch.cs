@@ -16,6 +16,7 @@ public sealed class AiSearch
         public FVector Floor { get; } = floor;
         public float Evidence;
         public bool Visited;
+        public bool Cleared;
     }
 
     private readonly AiWorld _world;
@@ -50,6 +51,22 @@ public sealed class AiSearch
     public int Plans { get; private set; }
 
     public bool Finished { get; private set; }
+
+    /// <summary>When the last search ended, and the place it was about.</summary>
+    public float FinishedAt { get; private set; } = -100f;
+
+    public FVector Origin => _origin;
+
+    /// <summary>The floors of the last search he did not get a proper look at (dark, behind something, not reached).</summary>
+    public void Unsearched(List<FVector> into)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+        into.Clear();
+        foreach (Site site in _sites)
+        {
+            if (!site.Cleared) into.Add(site.Floor);
+        }
+    }
 
     /// <summary>An exhausted location is retried only after a pause and a fresh report, or a displaced observation.</summary>
     public bool CanSearch(AiContact contact, float now) => !Finished || !ReferenceEquals(contact, _contact) ||
@@ -208,6 +225,7 @@ public sealed class AiSearch
     private void Finish(AiContact contact, float now)
     {
         Finished = true;
+        FinishedAt = now;
         _evidenceTime = contact.Time;
         _retryAfter = now + 3f;
         // Apply once per search, rather than the old 0.3 multiplier every frame after four seconds.
@@ -246,6 +264,7 @@ public sealed class AiSearch
             if (site.Evidence >= difficulty.SpotSeconds)
             {
                 Visit(site);
+                site.Cleared = true;
                 Inspections++;
             }
         }

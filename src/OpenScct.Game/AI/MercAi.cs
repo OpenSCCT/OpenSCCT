@@ -233,6 +233,9 @@ public sealed partial class MercAi : AiBrain
         GFinish => "finish",
         GDefuse => "defuse",
         GErrand => "errand",
+        GCutOff => "cut off",
+        GFeint => "feint",
+        GBombWatch => "watch bomb",
         _ => "guard",
     };
 
@@ -250,6 +253,11 @@ public sealed partial class MercAi : AiBrain
         _investigating = null;
         _respondTo = null;
         _bombShotAt = null;
+        _bombWatched = null;
+        _runner = null;
+        _feintPhase = 0;
+        _stickySeen = _stickyLeft = null;
+        _quietSince = -1f;
         DropErrand();
         Search.Reset();
         _inSmokeSince = -1f;
@@ -278,10 +286,10 @@ public sealed partial class MercAi : AiBrain
 
         if (ErrandHolds(now)) return GErrand;
 
-        Span<AiOption> options = stackalloc AiOption[7];
+        Span<AiOption> options = stackalloc AiOption[10];
         int n = 0;
         // Mines first: until the sector has its traps, only a spy in sight, a hack or a hit takes the merc off them.
-        options[n++] = new AiOption(GGuard, SettingUp(now) ? 1.2f : 0.4f + .2f * (1f - Bot.Personality.Aggression));
+        options[n++] = new AiOption(GGuard, SettingUp(now) ? 1.2f : 0.4f + .2f * (1f - Bot.Personality.Aggression) + .12f * Holding);
         _target = null;
         _investigating = null;
         AiContact? lost = null;
@@ -300,7 +308,7 @@ public sealed partial class MercAi : AiBrain
                 }
             }
             else if ((c.Confidence > 0.2f || c.Visible && c.Spot > 0f) && (c.Visible || Search.CanSearch(c, now)) &&
-                !LeftToMate(c, now) &&
+                !LeftToMate(c, now) && !TooFarToChase(c, now) &&
                 (lost is null || c.Visible && !lost.Visible || c.Visible == lost.Visible && c.Confidence > lost.Confidence))
             {
                 lost = c;
@@ -326,6 +334,13 @@ public sealed partial class MercAi : AiBrain
         {
             (bool assigned, _responseCover, _responseApproach) = World.RespondTo(Bot, _alert, now);
             if (assigned) options[n++] = new AiOption(GRespond, _responseCover ? 1.35f : 1.55f);
+        }
+
+        // A mate is on him: to the way out he is likely to take, instead of the two of them behind him.
+        if (_target is null && CutOff(now) is { } runner)
+        {
+            if (ReferenceEquals(lost, runner)) lost = null;
+            options[n++] = new AiOption(GCutOff, 1.05f);
         }
 
         // Hit from quite another side than the one he looks for: this is somebody else.
@@ -385,7 +400,7 @@ public sealed partial class MercAi : AiBrain
         {
             _investigating = lost;
             options[n++] = new AiOption(GInvestigate, (lost.Visible ? 0.95f : 0.55f) + 0.6f * lost.Confidence +
-                (now - Bot.HurtAt < 3f ? 0.5f : 0f) + (Vanished(lost, now) ? 0.6f : 0f) + .3f * (Bot.Personality.Aggression - 1f));
+                (now - Bot.HurtAt < 3f ? 0.5f : 0f) + (Vanished(lost, now) ? 0.6f : 0f) + .3f * (Bot.Personality.Aggression - 1f) + .2f * Hunting);
             if (Goal != GInvestigate || NavFollower.Horizontal(_investigate - lost.Position) > 200f)
             {
                 _investigate = lost.Position;
@@ -420,6 +435,9 @@ public sealed partial class MercAi : AiBrain
             _fragObjective = alarm;
         }
 
+        if (_bomb is not null && WatchesBomb(_bomb)) options[n++] = new AiOption(GBombWatch, 1.3f);
+        else _bombWatched = null;
+        if (n == 1 && Feinting(now)) options[n++] = new AiOption(GFeint, 0.85f);
         if (ErrandOption(now, n > 1) is > 0f and var errand) options[n++] = new AiOption(GErrand, errand);
 
         return Pick(options[..n]);
@@ -553,6 +571,7 @@ public sealed partial class MercAi : AiBrain
             _watchYaw = -1;
         }
 
+        if (from == GFeint) _feintPhase = 0;
         if (from == GErrand) LeaveErrand(now);
         if (to == GErrand) SetOutOnErrand(now);
         if (from == GInvestigate)
@@ -635,6 +654,12 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
+        if (ShootStickyCam(now, ref plan))
+        {
+            Lights(now, ref plan);
+            return;
+        }
+
         switch (Goal)
         {
             case GEngage:
@@ -654,6 +679,15 @@ public sealed partial class MercAi : AiBrain
                 break;
             case GFinish:
                 Finish(now, ref plan);
+                break;
+            case GCutOff:
+                HeadOff(now, ref plan);
+                break;
+            case GFeint:
+                Feint(now, ref plan);
+                break;
+            case GBombWatch:
+                WatchBomb(now, ref plan);
                 break;
             case GErrand:
                 RunErrand(now, ref plan, sneak: false);
@@ -676,6 +710,7 @@ public sealed partial class MercAi : AiBrain
         }
 
         Reload(ref plan);
+        TacticalReload(now, ref plan);
         Lights(now, ref plan);
     }
 
@@ -842,7 +877,7 @@ public sealed partial class MercAi : AiBrain
         {
             plan.Keys.BT_Up = 1;
         }
-        else if (range < AiK.EngageBackOff && range > MercAiK.PointBlank && c.BodyVisible && (c.Velocity | (Pawn.Location - c.Position)) > 0f)
+        else if (range < (LastLife ? LastLifeBackOff : AiK.EngageBackOff) && range > MercAiK.PointBlank && c.BodyVisible && (c.Velocity | (Pawn.Location - c.Position)) > 0f)
         {
             plan.Keys.BT_Down = 1;
         }
@@ -1208,7 +1243,8 @@ public sealed partial class MercAi : AiBrain
         FVector to = spy.Location - merc.Location;
         float dist = to.Size();
         GameReplicationInfo? gri = Pc.GameReplicationInfo;
-        bool charge = dist > AiK.MercChargeMin && dist < AiK.MercChargeReach && ChargeAllowed(now, merc, gri) &&
+        // A charge into the open is no risk for a last life.
+        bool charge = !LastLife && dist > AiK.MercChargeMin && dist < AiK.MercChargeReach && ChargeAllowed(now, merc, gri) &&
             AimErrorTo(spy.Location) < AiK.MercChargeAimDegrees && World.LineOpen(merc.Location, spy.Location) &&
             World.LineOpen(AiSight.Eye(merc), spy.Location) && !MateNearLine(merc.Location, spy.Location, MercAiK.ChargeMateClearance) &&
             ChargeRoom(merc, spy);

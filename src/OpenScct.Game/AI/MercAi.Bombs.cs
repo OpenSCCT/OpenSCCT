@@ -85,8 +85,6 @@ public sealed partial class MercAi
 
     private SBombTargetObjectiveTrigger? _bombShotAt;
     private int _bombShots;
-    private float _bombShotTime = -10f;
-    private float _bombAimSince = -1f;
 
     /// <summary>A bullet from the rifle reaches the charge from here (any damage defuses it), within the rifle's range.</summary>
     internal bool CanShootBomb(SBombTargetObjectiveTrigger bomb)
@@ -95,6 +93,48 @@ public sealed partial class MercAi
         if (ReferenceEquals(bomb, _bombShotAt) && _bombShots >= AiK.BombShotTries) return false;
         float d = (bomb.Location - AiSight.Eye(Pawn)).Size();
         return d > 120f && d < EngageRange && !ShotBlocked(bomb.Location);
+    }
+
+    public const int GBombWatch = 10;
+
+    private FVector _bombWatch;
+    private SBombTargetObjectiveTrigger? _bombWatched;
+    private bool _bombWatching;
+
+    /// <summary>
+    /// A charge a mate deals with: this merc, when he is near enough, covers the place from the other side.
+    /// </summary>
+    private bool WatchesBomb(SBombTargetObjectiveTrigger bomb) =>
+        Difficulty.Teamwork > .3f && (bomb.Location - Pawn.Location).Size() < 2600f && !BombIsMine(bomb);
+
+    /// <summary>
+    /// The spies come back to guard their charge: he stands off it where he sees it, on the side the mate does not come
+    /// from, and watches the ways to it with a glance at the charge.
+    /// </summary>
+    private void WatchBomb(float now, ref AiPlan plan)
+    {
+        if (_bomb is not { } bomb) return;
+        if (!ReferenceEquals(bomb, _bombWatched))
+        {
+            _responseApproach = NearestMate(bomb.Location);
+            if (Vantage(_bombFloor, cover: true) is not { } post) return;
+            _bombWatched = bomb;
+            _bombWatch = post;
+            _bombWatching = false;
+        }
+
+        if (!_bombWatching && (Feet - _bombWatch).Size() > 60f)
+        {
+            if (MoveTo(_bombWatch, now, ref plan, sneak: false) && !Follower.Arrived) return;
+        }
+
+        if (!_bombWatching)
+        {
+            _bombWatching = true;
+            FindWatchLines();
+        }
+
+        WatchLines(now, bomb.Location, ref plan);
     }
 
     /// <summary>Counts a shot at the charge that is planted at <paramref name="bomb"/> now.</summary>
@@ -112,7 +152,7 @@ public sealed partial class MercAi
     /// </summary>
     private void ShootBomb(SBombTargetObjectiveTrigger bomb, float now, ref AiPlan plan)
     {
-        if (!ReferenceEquals(bomb, _bombShotAt)) _bombAimSince = -1f;
+        if (!ReferenceEquals(bomb, _bombShotAt)) _smallAimSince = -1f;
         Follower.Clear();
         plan.Keys = default;
         plan.MoveYaw = null;
@@ -129,21 +169,9 @@ public sealed partial class MercAi
         if (scope) _scopeWantAt = now;
         if (scope && !Scoped) return;
 
-        // The charge is a hand's width: the aim must be within it at this distance.
-        float within = MathF.Max(0.35f, SvmMath.Atan2(AiK.BombHalfSize, d) * (180f / MathF.PI));
-        if (AimErrorTo(bomb.Location) > within)
-        {
-            _bombAimSince = -1f;
-            return;
-        }
-
-        if (_bombAimSince < 0f) _bombAimSince = now;
-        if (now - _bombAimSince < Bot.ReactionTime || now - _bombShotTime < AiK.ScopeShotSeconds || TeammateInTheWay(bomb.Location)) return;
-        _bombShotTime = now;
+        if (!ShootSmall(bomb.Location, now, ref plan)) return;
         NoteBombShot(bomb);
         if (scope) ScopedShots++;
-        plan.Keys.Press(AiCommand.Fire);
-        plan.Keys.bFire = 1;
     }
 
     private void Defuse(float now, ref AiPlan plan)
