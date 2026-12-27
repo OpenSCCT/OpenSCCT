@@ -21,7 +21,7 @@ public sealed class OfflineProgressSmoke : SmokeTest
     public override string Name => TestName;
 
     private static readonly Vector2I[] Sizes = [new(800, 600), new(1280, 720), new(1920, 1080), new(3840, 2160)];
-    private static readonly string[] Steps = ["results", "armoury-locked", "armoury-one", "armoury-ask", "armoury-all", "achievements", "stats", "reset-ask", "reset-done"];
+    private static readonly string[] Steps = ["results", "armoury-locked", "armoury-one", "armoury-ask", "armoury-all", "achievements", "stats", "reset-ask", "reset-done", "hosting"];
 
     private readonly List<string> _problems = new();
     private Control? _screen;
@@ -97,6 +97,14 @@ public sealed class OfflineProgressSmoke : SmokeTest
             case "stats":
                 _screen = FrontEnd.ShowStats(tree);
                 break;
+            case "hosting":
+                HostScreen host = FrontEnd.ShowHost(tree);
+                _screen = host;
+                host.SettingsTabs!.CurrentTab = 2;
+                var offline = (CheckBox)host.FindChild("OfflineSession", true, false);
+                offline.ButtonPressed = true;
+                offline.GrabFocus();
+                break;
             case "reset-ask":
                 Press("ResetOffline");
                 break;
@@ -138,6 +146,10 @@ public sealed class OfflineProgressSmoke : SmokeTest
             case "reset-ask":
                 Expect(_screen.FindChild("Text", true, false) is Label q && q.Text.Contains("online progress are not touched", StringComparison.Ordinal),
                     "the question does not say online progress stays");
+                break;
+            case "hosting":
+                Expect(labels.Any(l => l.Contains("Nothing counts for your account", StringComparison.Ordinal)), "the page does not say where an offline session counts");
+                Expect(_screen.FindChild("Listed", true, false) is CheckBox { Disabled: true }, "an offline session can be listed");
                 break;
             case "reset-done":
                 Expect(p is { Stats.Matches: 0, TotalXp: 0, FreeUnlocks.Count: 0, Earned.Count: 0 }, "the record was not cleared");
