@@ -9,7 +9,7 @@ using OpenScct.Physics.Collision;
 namespace OpenScct.Game.AI;
 
 /// <summary>What the bots of one level share: the map's navigation, light and noise, the objectives and the teams' boards.</summary>
-public sealed class AiWorld
+public sealed partial class AiWorld
 {
     private const ETraceFlags SightFlags = ETraceFlags.TRACE_World | ETraceFlags.TRACE_StopAtFirstHit;
 
@@ -197,6 +197,7 @@ public sealed class AiWorld
         _expansionsAtTick = SpyNav.Expansions + MercNav.Expansions;
         _workCharged = 0;
         _bots.RemoveAll(bot => bot.Controller.bDeleteMe);
+        FollowOpenings();
         _smokes.Clear();
         foreach (SSmokeEmitter s in Level.DynamicActors<SSmokeEmitter>())
         {

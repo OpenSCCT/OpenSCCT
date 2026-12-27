@@ -268,6 +268,24 @@ A door nobody on the side can open, or one whose hack failed twice, is shut. A w
 20 s does the same: the walk edges across a line in front of it (160 uu each way along a door's face, 64 otherwise)
 are left out of the side's plans for 60 s, so later plans, even for a new goal, go another way.
 
+#### Ways that break open
+
+The stored graphs take every breakable object as solid. On Factory that hid six of the eight objectives from the bots
+behind boarded windows and wooden doors, so every spy went for the same one. `NavOpenings` adds the missing ways when a
+match starts, in memory only: stored and downloaded graphs keep their format and stay valid. An object counts when it
+can be damaged, leaves the way free at 100 % damage and does not come back. Each way passes the graph builder's own
+tests with these objects taken away, and is left out where the graph already has a way of 1200 uu or less.
+
+- Spies get the hops over the sill of a boarded window. Their Shocker breaks the boards (`SDTStickyShocker`).
+- Mercs get the walk through a wooden door. Their rifle breaks it (`SDTBase`). The same way is shut for spies until a
+  merc has shot the door away.
+- `AiBrain.BreakOpen` does the work: about 330 uu before such a way the bot stops, fires at what it sees of the
+  boards, and walks on when the last one is gone. After 9 s without success the way is left out like any failed link.
+- Followers that do not shoot (team orders, course runners) treat these ways as walls (`NavFollower.BreaksBoards`).
+
+Four of Factory's objectives still have no route for spies: the pipes and zip lines there start and end on ledges the
+builder finds no floor node for. That needs a new graph format.
+
 An automatic ladder grab or a route change halfway along a ladder is recovered before replanning: climb toward the
 goal's height, then plan again from a floor. A missing floor node in midair must not strand the controller on a rung.
 Fence grabs and top crossings are likewise recovered before floor planning. The brain finishes an active traversal

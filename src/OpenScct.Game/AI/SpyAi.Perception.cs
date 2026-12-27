@@ -17,7 +17,7 @@ public sealed partial class SpyAi
 
     private void AttendToContacts(float now, ref AiPlan plan)
     {
-        if (Goal is not (GIdle or GHack or GObjective) || AtTerminal || Doors.Busy ||
+        if (Goal is not (GIdle or GHack or GObjective) || AtTerminal || OpeningWay ||
             Bot.Gadgets.Active != SpyGadgetAct.None || Pawn.Physics != EPhysics.PHYS_Walking ||
             Follower.CurrentKind is not (null or NavEdgeKind.Walk or NavEdgeKind.Crouch) ||
             !CanGlance(plan.Keys))

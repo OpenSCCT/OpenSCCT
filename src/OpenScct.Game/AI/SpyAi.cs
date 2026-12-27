@@ -146,6 +146,7 @@ public sealed partial class SpyAi : AiBrain
         : base(bot)
     {
         Follower.DeferLink = ExposedClimb;
+        Follower.BreaksBoards = true;
     }
 
     public SpySecurity Security { get; } = new();
@@ -781,7 +782,7 @@ public sealed partial class SpyAi : AiBrain
     {
         // A gadget sequence (heartbeat sweep, aimed throw, cam) owns the fire-mode key and the drawn gun.
         if (Pawn.WeaponLoaded is not (1 or 2 or 7) || Pawn.bWeaponTransit || (Goal == GShock && _shockPhase != ShockPhase.None) ||
-            Bot.Gadgets.Active != SpyGadgetAct.None ||
+            Bot.Gadgets.Active != SpyGadgetAct.None || BreakingBoards ||
             Pc.IsInState(NAME_s_PlayerWalkingMario_T_0HTo2H) || Pc.IsInState(NAME_s_PlayerWalkingMario_T_2HToOH) ||
             now - _holsterTapAt < SpyAiK.HolsterRetrySeconds)
         {
@@ -1055,7 +1056,7 @@ public sealed partial class SpyAi : AiBrain
                 World.Teams[0].Claim(t, Bot);
 
                 // Standing still on purpose is not being stuck: a gadget in use, a door waited for, a freeze in the dark.
-                if (Bot.Gadgets.Active != SpyGadgetAct.None || Doors.Busy || Bot.Evasion.Last == SpyEvasionAct.Freeze)
+                if (Bot.Gadgets.Active != SpyGadgetAct.None || OpeningWay || Bot.Evasion.Last == SpyEvasionAct.Freeze)
                 {
                     _progressAt = now;
                 }

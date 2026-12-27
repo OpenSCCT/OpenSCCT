@@ -333,7 +333,7 @@ public sealed partial class NavFollower
             penalty = n => (_avoid.Contains(n) ? 5000f : 0f) + (inner?.Invoke(n) ?? 0f);
         }
 
-        if (!g.BeginPath(search, from, to, _stealth, penalty, BlockedLinks(), float.MaxValue, _world.BadEdges(_spy), allowPartial: true,
+        if (!g.BeginPath(search, from, to, _stealth, penalty, BlockedLinks(), float.MaxValue, BlockedEdges(), allowPartial: true,
                 BeltCost(g)))
         {
             Failed = true;
@@ -346,9 +346,26 @@ public sealed partial class NavFollower
         return true;
     }
 
+    /// <summary>
+    /// The walker breaks the boards and doors on its way (<see cref="NavOpening"/>). Others plan as if those ways
+    /// were walls until somebody has broken them.
+    /// </summary>
+    public bool BreaksBoards { get; set; }
+
+    private IReadOnlySet<int> BlockedEdges() => With(_world.BadEdges(_spy), BreaksBoards ? null : _world.BoardedEdges(_spy));
+
+    private static IReadOnlySet<int> With(IReadOnlySet<int> set, IReadOnlySet<int>? more)
+    {
+        if (more is null || more.Count == 0) return set;
+        if (set.Count == 0) return more;
+        var both = new HashSet<int>(set);
+        both.UnionWith(more);
+        return both;
+    }
+
     private IReadOnlySet<int> BlockedLinks()
     {
-        IReadOnlySet<int> world = _world.BadLinks(_spy);
+        IReadOnlySet<int> world = With(_world.BadLinks(_spy), BreaksBoards ? null : _world.BoardedLinks(_spy));
         if (_deferredLinks.Count == 0) return world;
 
         float now = _world.Now;

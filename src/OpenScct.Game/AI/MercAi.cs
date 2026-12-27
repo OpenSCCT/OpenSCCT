@@ -177,6 +177,7 @@ public sealed partial class MercAi : AiBrain
         : base(bot)
     {
         Search = new AiSearch(bot.World, bot, 1);
+        Follower.BreaksBoards = true;
         _strafeLeft = bot.Personality.AimYaw < 0;
         _trapNext = bot.World.Now + bot.Personality.ScanDelay * .35f;
     }
@@ -575,7 +576,7 @@ public sealed partial class MercAi : AiBrain
         }
 
         KeepOffBlast(ref plan);
-        if (!Doors.Busy && Goal is not (GEngage or GFinish or GFrag) && now - _feltAt < MercAiK.FeltLookSeconds)
+        if (!OpeningWay && Goal is not (GEngage or GFinish or GFrag) && now - _feltAt < MercAiK.FeltLookSeconds)
         {
             // Something stopped the walk: stand and look at it (down at the feet for a crouched spy).
             plan.Keys.BT_Up = 0;
@@ -622,14 +623,14 @@ public sealed partial class MercAi : AiBrain
         if (!_responseCover && _respondArrivedAt >= 0f && now - _respondArrivedAt > AiK.RespondCloseSeconds)
         {
             MoveTo(spot, now, ref plan, sneak: false);
-            if (Doors.Busy) return;
+            if (OpeningWay) return;
             LookAt(watch, ref plan);
             return;
         }
 
         MoveTo(_respondSpot, now, ref plan, sneak: false);
         if (_respondArrivedAt < 0f && (Follower.Arrived || (Feet - _respondSpot).Size() < 80f)) _respondArrivedAt = now;
-        if (Doors.Busy) return;
+        if (OpeningWay) return;
         if (World.LineOpen(AiSight.Eye(Pawn), watch))
         {
             LookAt(watch, ref plan);
@@ -733,7 +734,7 @@ public sealed partial class MercAi : AiBrain
                 if (_clearSpotFound && (Feet - _clearSpot).Size() > 60f)
                 {
                     MoveTo(_clearSpot, now, ref plan, sneak: false);
-                    if (Doors.Busy) return;
+                    if (OpeningWay) return;
                 }
 
                 LookAt(c.Position, ref plan);
@@ -978,7 +979,7 @@ public sealed partial class MercAi : AiBrain
                 plan.Keys.BT_Up = World.LineOpen(Pawn.Location, at) ? (byte)1 : (byte)0;
             }
 
-            if (Doors.Busy) return;
+            if (OpeningWay) return;
         }
 
         // Keep the camera on the fallen body while approaching it, including when the last sight was a moment ago.
@@ -1314,7 +1315,7 @@ public sealed partial class MercAi : AiBrain
                 }
 
                 // Door handling owns the view as well as Use; watching the search spot prevents facing its button.
-                if (Doors.Busy) return;
+                if (OpeningWay) return;
 
                 if (Follower.Arrived || (Feet - searchFloor).Size() < 80f)
                 {
@@ -1346,7 +1347,7 @@ public sealed partial class MercAi : AiBrain
         if (_investigateArrived < 0f)
         {
             MoveTo(floor, now, ref plan, sneak: false);
-            if (Doors.Busy) return;
+            if (OpeningWay) return;
             if (Follower.Arrived || Follower.Failed || (Feet - floor).Size() < 80f)
             {
                 _investigateArrived = now;

@@ -16,7 +16,7 @@ public readonly record struct AiOption(int Id, float Score);
 /// noise and a bonus for the current goal, so the bot does not flicker), and the shared skills: walking a route,
 /// looking at a point, using a terminal, picking gadgets from the pawn's list.
 /// </summary>
-public abstract class AiBrain
+public abstract partial class AiBrain
 {
     private float _nextDecision;
     private float _failedAt = -10f;
@@ -303,6 +303,12 @@ public abstract class AiBrain
 
         // A closed door on the route takes the keys while it is opened or waited for.
         if (Doors.Steer(now, ref plan))
+        {
+            return true;
+        }
+
+        // So do boards or a door that a shot opens.
+        if (BreakOpen(now, ref plan))
         {
             return true;
         }

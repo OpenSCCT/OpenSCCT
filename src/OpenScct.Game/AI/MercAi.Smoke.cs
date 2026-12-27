@@ -142,7 +142,7 @@ public sealed partial class MercAi
         }
 
         MoveTo(_smokeExit, now, ref plan, sneak: false, penalty: KeepToNear);
-        if (Doors.Busy) return true;
+        if (OpeningWay) return true;
         if ((_target ?? _investigating) is { } seen &&
             MercSmokeTactics.LastSeenShot(World, AiSight.Eye(Pawn), seen, now, out FVector remembered))
         {
@@ -176,7 +176,7 @@ public sealed partial class MercAi
         if ((Feet - _watchSpot).Size() > 60f)
         {
             MoveTo(_watchSpot, now, ref plan, sneak: false);
-            if (Doors.Busy) return;
+            if (OpeningWay) return;
         }
 
         if (MercSmokeTactics.LastSeenShot(World, eye, c, now, out FVector remembered))
@@ -241,7 +241,7 @@ public sealed partial class MercAi
     protected override bool WaitOnWay(ref AiPlan plan)
     {
         if (_fleeing) return false;
-        if (_blasts.Count > 0 && Pawn.Physics == EPhysics.PHYS_Walking && !Doors.Busy && !InBlast(Feet, 0f))
+        if (_blasts.Count > 0 && Pawn.Physics == EPhysics.PHYS_Walking && !OpeningWay && !InBlast(Feet, 0f))
         {
             for (int i = Follower.NextIndex; i < Follower.Path.Count && i < Follower.NextIndex + 4; i++)
             {
@@ -251,7 +251,7 @@ public sealed partial class MercAi
             }
         }
 
-        if (World.Smokes.Count == 0 || SmokeWorthEntering || Doors.Busy || Pawn.Physics != EPhysics.PHYS_Walking || World.InSmoke(Pawn.Location) ||
+        if (World.Smokes.Count == 0 || SmokeWorthEntering || OpeningWay || Pawn.Physics != EPhysics.PHYS_Walking || World.InSmoke(Pawn.Location) ||
             World.InSmoke(AiSight.Eye(Pawn))) return false;
         for (int i = Follower.NextIndex; i < Follower.Path.Count && i < Follower.NextIndex + 3; i++)
         {

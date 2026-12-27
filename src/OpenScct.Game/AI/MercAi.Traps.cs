@@ -179,7 +179,7 @@ public sealed partial class MercAi
                 return false;
             }
 
-            if (Doors.Busy)
+            if (OpeningWay)
             {
                 _trapUntil = now + 6f;
                 return true;
