@@ -389,7 +389,7 @@ at the actual interaction point, and off-grid route endpoints require a clear fi
 | Merc goal | When | What |
 |---|---|---|
 | Defuse | an active planted bomb, unless a confirmed spy is within immediate melee range | stop pursuing distant spies, approach the bomb and select its normal removal interaction |
-| Finish | a spy it saw go down (lying, in sight or seen lying in the last 7 s; also one he had in sight within 2 s of the fall and within 700 uu, where the floor is too dark to make the body out: he goes there with the torch) | run to him, face him, press Use when the game's finishing search would take him (FindPawnToReanimateOrTerminate: 250 uu, in front, feet within 10 uu, clear box to the spot 110 uu behind him), then Use again in the hold to kill at once; shoot him low (0.6 of his height under his centre) until then. A press that has him walking again with the spy still down was refused: that spy is shot instead |
+| Finish | a spy it saw go down (lying, in sight or seen lying in the last 7 s; also one he had in sight within 2 s of the fall and within 700 uu, where the floor is too dark to make the body out: he goes there with the torch) | run to him, face him, press Use when the game's finishing search would take him (FindPawnToReanimateOrTerminate: 250 uu, in front, feet within 10 uu, clear box to the spot 110 uu behind him), then Use again in the hold to kill at once; shoot him low (0.8 of his height under his centre, the middle of the lying trunk) until then. A press that has him walking again with the spy still down was refused: that spy is shot instead |
 | Engage | a confirmed spy in sight, within 2500 uu (4500 uu with a scope to raise) | after the reaction time aim at the chest (leading by the lead factor) with an error that shrinks from the first-shot to the settled spread while tracking; fire short bursts, not through a teammate; side-step at range (hard and expert); reload on an empty clip. A spy 1300 uu or farther is taken through the scope (see "The scope") |
 | Respond | the objective radar reports an active hack | one Merc approaches the use spot. With enough teamwork a second watches a different angle. If multiple terminals go hot, Mercs prioritize the nearest alarm |
 | Frag | a recent visual or teammate report, or a hack alert that is distant, on a different floor, or behind cover | fire from the normal rifle launcher. For a hack alert, sample arcs near the terminal use spot and predict the bounce and blast through openings. A viable blast must reach the use spot with the Merc team clear |
@@ -556,7 +556,7 @@ its normal air supply. Silent unseen cameras and friendly network cameras do not
 
 At close quarters an engaging merc presses the Use key as a player does (spec/combat/melee-elbow-charge-berserk.md
 rule 1), only when the controller's rules would take it: with a spy 140 to 550 uu ahead, lined up within 12 degrees,
-on a clear line and with the charge and spin cooldowns met, forward and Use (the charge, which homes within the 0.8
+on a clear line with room for his body (no prop or crate in the way) and with the charge and spin cooldowns met, forward and Use (the charge, which homes within the 0.8
 cone); within 130 uu in front, out of the spy's wake protection and with no team mate within 220 uu, Use alone (the
 berserk spin when ready, the elbow while it cools). Each chance is taken by MeleeUse, looked at once a second; hard
 and expert mercs leave a spy holding his shocker alone (a charge into him shocks the merc). During a charge or a spin

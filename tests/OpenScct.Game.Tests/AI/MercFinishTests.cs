@@ -49,6 +49,23 @@ public sealed class MercFinishTests
         Assert.True(moves > 0, "the finishing move never went through\n" + string.Join('\n', lines));
     }
 
+    /// <summary>A bullet straight at the point the merc aims at strikes the lying body, whichever way he lies.</summary>
+    [Fact]
+    public void TheAimAtALyingSpyIsOnHisBody()
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            using BotScene s = BotScene.Start();
+            Assert.True(s.Pair(100f, 600f, i, maxStep: 40f));
+            Assert.True(s.KnockOut(s.Spy));
+            var gun = (SWeaponDefense)s.Merc.Pawn!.MyWeapon!;
+            FVector eye = gun.AimRay(default).Start;
+            FVector aim = AiObservedPose.Capture(s.Spy.Pawn!).Body;
+            var hit = OpenScct.Game.Combat.CombatServices.HitZones(gun).TraceBone(gun, eye + (aim - eye).SafeNormal() * 5000f, eye, true);
+            Assert.True(ReferenceEquals(hit.Actor, s.Spy.Pawn), $"scene {i}: the aim misses him");
+        }
+    }
+
     /// <summary>The finishing move broken off (nobody can take it here): he shoots instead of pressing Use for ever.</summary>
     [Fact]
     public void ARefusedFinishingMoveIsFollowedByBullets()

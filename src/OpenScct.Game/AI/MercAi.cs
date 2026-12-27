@@ -51,11 +51,10 @@ public static class MercAiK
     public const float FinishRefusedSeconds = 9f;
 
     /// <summary>
-    /// The aim at a lying spy, as a share of his collision height below his centre: the server's estimated pill pose
-    /// keeps the calves and feet on the centre line from -0.5 to -0.97 (IHitZones.cs), and the body on screen lies on
-    /// the floor, so a low aim hits both.
+    /// The aim at a lying spy, as a share of his collision height below his centre: the middle of his
+    /// trunk as he lies on the floor. At 0.6 the point was in the air just over him, which only a spraying gun hid.
     /// </summary>
-    public const float LyingAimDrop = 0.6f;
+    public const float LyingAimDrop = 0.8f;
 
     /// <summary>A spy this close (horizontal) is at point blank: the rifle may be blocked by his body.</summary>
     public const float PointBlank = 110f;
@@ -71,6 +70,9 @@ public static class MercAiK
 
     /// <summary>A charge is not started with a team mate this close to its line or to the spy (the charge knocks mates down too).</summary>
     public const float ChargeMateClearance = 120f;
+
+    /// <summary>The height a charge goes over without stopping (the pawn's step up).</summary>
+    public const float ChargeStep = 34f;
 }
 
 /// <summary>
@@ -1118,7 +1120,8 @@ public sealed partial class MercAi : AiBrain
         GameReplicationInfo? gri = Pc.GameReplicationInfo;
         bool charge = dist > AiK.MercChargeMin && dist < AiK.MercChargeReach && ChargeAllowed(now, merc, gri) &&
             AimErrorTo(spy.Location) < AiK.MercChargeAimDegrees && World.LineOpen(merc.Location, spy.Location) &&
-            World.LineOpen(AiSight.Eye(merc), spy.Location) && !MateNearLine(merc.Location, spy.Location, MercAiK.ChargeMateClearance);
+            World.LineOpen(AiSight.Eye(merc), spy.Location) && !MateNearLine(merc.Location, spy.Location, MercAiK.ChargeMateClearance) &&
+            ChargeRoom(merc, spy);
         bool strike = !charge && dist < AiK.MercElbowReach && (to.SafeNormal() | merc.Rotation.Vector()) > K.ElbowMercCone + 0.1f &&
             !spy.bStickyShocking && now - spy.iLastWakeTime > K.ElbowWakeProtection && StrikeAllowed(now, merc, gri) && !MateNear(merc);
         if (!charge && !strike)
@@ -1155,6 +1158,25 @@ public sealed partial class MercAi : AiBrain
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Room for the charging merc's body up to the spy's: he sees over a crate or past its corner and still runs into it.
+    /// The sight line does not show props at all.
+    /// </summary>
+    private bool ChargeRoom(SPAWNDEFENSE merc, SBasePawn spy)
+    {
+        World.ChargeWork(AiK.SweptTraceWork);
+        FVector to = spy.Location - merc.Location;
+        float run = NavFollower.Horizontal(to) - merc.CollisionRadius - spy.CollisionRadius;
+        if (run <= 0f) return true;
+        // Raised over what he steps up, at his full width: brushing a corner turns the charge past the spy.
+        float raise = MercAiK.ChargeStep * 0.5f;
+        var extent = new FVector(merc.CollisionRadius, merc.CollisionRadius, merc.CollisionHeight - raise);
+        FVector from = merc.Location + new FVector(0f, 0f, raise + 1f);
+        FVector end = from + new FVector(to.X, to.Y, 0f).SafeNormal() * run;
+        return !World.Collision.LineCheck(out _, merc, end, from, extent,
+            ETraceFlags.TRACE_World | ETraceFlags.TRACE_Others | ETraceFlags.TRACE_Blocking);
     }
 
     /// <summary>The charge test of the Use edge (rule 1) as the controller makes it; the target lock is the view's line up.</summary>
