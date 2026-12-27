@@ -540,6 +540,8 @@ public sealed partial class MercAi : AiBrain
         if (Goal != GGuard) _trapApproach = false;
 
         Feel(now);
+        NoteFrags(now);
+        if (Pawn.Physics == EPhysics.PHYS_Walking && FleeBlast(now, ref plan)) return;
         if (LeaveSmoke(now, ref plan))
         {
             Reload(ref plan);
@@ -572,6 +574,7 @@ public sealed partial class MercAi : AiBrain
                 break;
         }
 
+        KeepOffBlast(ref plan);
         if (!Doors.Busy && Goal is not (GEngage or GFinish or GFrag) && now - _feltAt < MercAiK.FeltLookSeconds)
         {
             // Something stopped the walk: stand and look at it (down at the feet for a crouched spy).

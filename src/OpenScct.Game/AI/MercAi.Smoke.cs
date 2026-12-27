@@ -19,6 +19,8 @@ public sealed partial class MercAi
 
     private readonly PriorityQueue<int, (float Cost, int Node)> _nearQueue = new();
     private readonly Dictionary<int, float> _nearCost = new();
+    private readonly Dictionary<int, int> _nearFrom = new();
+    private readonly HashSet<int> _nearOpen = new();
     private readonly List<FVector> _smokeRim = new();
     private float _inSmokeSince = -1f;
     private FVector _smokeExit;
@@ -34,7 +36,8 @@ public sealed partial class MercAi
 
     /// <summary>
     /// The floor nearest on foot for which <paramref name="score"/> gives a number, lowest walk plus score first; null
-    /// when there is none within <paramref name="reach"/>. Walking and crouching only, at most 500 nodes.
+    /// when there is none within <paramref name="reach"/>. Walking and crouching only, not through a closed
+    /// door, at most 500 nodes.
     /// </summary>
     private FVector? NearFloor(float reach, Func<FVector, float?> score)
     {
@@ -43,6 +46,8 @@ public sealed partial class MercAi
         if (start < 0) return null;
         _nearQueue.Clear();
         _nearCost.Clear();
+        _nearFrom.Clear();
+        _nearOpen.Clear();
         _nearCost[start] = 0f;
         _nearQueue.Enqueue(start, (0f, start));
         IReadOnlySet<int> bad = World.BadLinks(false);
@@ -51,10 +56,19 @@ public sealed partial class MercAi
         int expanded = 0;
         while (expanded < 500 && _nearQueue.TryDequeue(out int node, out (float Cost, int Node) at))
         {
-            if (at.Cost > _nearCost[node]) continue;
+            if (!_nearCost.TryGetValue(node, out float known) || at.Cost > known) continue;
             if (at.Cost >= bestScore) break;
             expanded++;
             FVector floor = graph.Node(node).Floor;
+            if (_nearFrom.TryGetValue(node, out int before) &&
+                !World.BodyFits(graph.Node(before).Floor, floor))
+            {
+                // Another way may still lead there.
+                _nearCost.Remove(node);
+                continue;
+            }
+
+            _nearOpen.Add(node);
             if (graph.Node(node).Standing && score(floor) is { } extra && at.Cost + extra < bestScore)
             {
                 bestScore = at.Cost + extra;
@@ -67,13 +81,20 @@ public sealed partial class MercAi
                 if (total > reach || kind is not (NavEdgeKind.Walk or NavEdgeKind.Crouch) || bad.Contains(link) ||
                     _nearCost.TryGetValue(to, out float old) && old <= total) continue;
                 _nearCost[to] = total;
+                _nearFrom[to] = node;
                 _nearQueue.Enqueue(to, (total, to));
             }
         }
 
-        World.ChargeWork(expanded);
+        World.ChargeWork(expanded * 3);
         return best;
     }
+
+    /// <summary>
+    /// The cost that keeps the route to a floor of <see cref="NearFloor"/> on the floors that search found open: the
+    /// planner knows a shorter way through a door, and there is no time to open one.
+    /// </summary>
+    private float KeepToNear(int node) => _nearOpen.Contains(node) ? 0f : 1500f;
 
     /// <summary>Goals that go into a cloud for a moment: the thing he goes for is inside.</summary>
     private bool SmokeWorthEntering => Goal is GDefuse or GFinish || Goal == GRespond && !_responseCover;
@@ -120,7 +141,7 @@ public sealed partial class MercAi
             return false;
         }
 
-        MoveTo(_smokeExit, now, ref plan, sneak: false);
+        MoveTo(_smokeExit, now, ref plan, sneak: false, penalty: KeepToNear);
         if (Doors.Busy) return true;
         if ((_target ?? _investigating) is { } seen &&
             MercSmokeTactics.LastSeenShot(World, AiSight.Eye(Pawn), seen, now, out FVector remembered))
@@ -216,9 +237,20 @@ public sealed partial class MercAi
         }
     }
 
-    /// <summary>The next step of a walk would go into a cloud: he waits at its edge and watches it instead.</summary>
+    /// <summary>The next step of a walk would go into a cloud or a blast: he waits at its edge and watches it instead.</summary>
     protected override bool WaitOnWay(ref AiPlan plan)
     {
+        if (_fleeing) return false;
+        if (_blasts.Count > 0 && Pawn.Physics == EPhysics.PHYS_Walking && !Doors.Busy && !InBlast(Feet, 0f))
+        {
+            for (int i = Follower.NextIndex; i < Follower.Path.Count && i < Follower.NextIndex + 4; i++)
+            {
+                FVector at = Follower.Path[i].Point;
+                if ((at - Feet).Size() > 250f) break;
+                if (InBlast(at)) return true;
+            }
+        }
+
         if (World.Smokes.Count == 0 || SmokeWorthEntering || Doors.Busy || Pawn.Physics != EPhysics.PHYS_Walking || World.InSmoke(Pawn.Location) ||
             World.InSmoke(AiSight.Eye(Pawn))) return false;
         for (int i = Follower.NextIndex; i < Follower.Path.Count && i < Follower.NextIndex + 3; i++)

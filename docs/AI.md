@@ -439,6 +439,12 @@ In and around smoke (`MercAi.Smoke.cs`):
   and the edges in turn until the cloud thins. The search starts then.
 - A route that leads into a cloud waits at its edge.
 
+Mercs and their own frags (`MercAi.Blast.cs`): a merc knows his own live frag at once and a mate's within 900 uu with a
+line to it after 0.6 of his reaction time. When its blast (500 uu plus 60) would reach him he runs to the nearest floor
+out of its reach or fully behind something, by open floor only since a door costs more time than the 2 s fuse. Routes
+and side-steps stop at the edge of a blast. He does not throw where a mate stands within 550 uu, or comes that near in the
+next 2.8 s by his present walk or, for a bot, by his planned route.
+
 Mercs equip their carried mask after noticing nearby smoke, visible spy cameras/gas, or an audible nearby spy
 camera. Reaction takes 1.5 times the difficulty's reaction time (easy 1.35 s, normal 0.675 s, hard 0.42 s,
 expert 0.27 s). They retain the mask while the hazard remains and remove it after two safe seconds to conserve

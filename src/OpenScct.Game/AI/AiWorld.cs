@@ -290,6 +290,13 @@ public sealed class AiWorld
     /// <summary>True when the line from <paramref name="a"/> to <paramref name="b"/> hits no level geometry or mover.</summary>
     public bool LineOpen(FVector a, FVector b) => !Collision.LineCheck(out _, null, b, a, default, SightFlags);
 
+    /// <summary>
+    /// True when nothing of the level, doors as they stand now included, is between two neighbouring floors: a box
+    /// from the knee to the chest of a standing merc, slimmer than he is.
+    /// </summary>
+    public bool BodyFits(FVector floorA, FVector floorB) => !Collision.LineCheck(out _, null,
+        floorB + new FVector(0f, 0f, 95f), floorA + new FVector(0f, 0f, 95f), new FVector(14f, 14f, 45f), SightFlags);
+
     /// <summary>True when the segment passes through a smoke cloud (a sphere of RadiusEffect round the emitter).</summary>
     public bool SmokeBetween(FVector a, FVector b)
     {
