@@ -449,6 +449,30 @@ public sealed class CreateSessionModel
     /// <summary>The Alternate Mode page's values (abilities, gadgets and slots), clamped to the page's ranges.</summary>
     public void SetAlternate(AlternateRules rules) => Set(Setup with { Alternate = rules.Clamped() });
 
+    /// <summary>
+    /// The session with every rule under "More rules" (<see cref="SessionDraft.MoreRules"/>) as the map and mode give it.
+    /// The players, the bots and the time limit stay as they are.
+    /// </summary>
+    public LobbySetup MapDefaults() => LobbySetup.ForMap(Setup.Map, Setup.Mode, _settings(Setup.Map), Setup.MaxPlayers) with
+    {
+        TimeLimit = Setup.TimeLimit, Bots = Setup.Bots, BotsPerSide = Setup.BotsPerSide, SpyBots = Setup.SpyBots, MercBots = Setup.MercBots,
+        BotSkill = Setup.BotSkill, Sidearms = Setup.Sidearms, Rifles = Setup.Rifles, ResponsiveSmoke = Setup.ResponsiveSmoke,
+    };
+
+    /// <summary>Whether a rule stands as the map and mode give it.</summary>
+    public bool IsMapDefault(SessionRow row)
+    {
+        var map = new CreateSessionModel(_maps, _settings, MapDefaults());
+        return IsCheck(row) ? map.Checked(row) == Checked(row) : map.Number(row) == Number(row);
+    }
+
+    /// <summary>Takes the map's rules back (<see cref="MapDefaults"/>).</summary>
+    public void ResetToMap()
+    {
+        _gamesBeforeRevenge = 1;
+        Set(MapDefaults());
+    }
+
     /// <summary>Another map: the rules reload from its settings for the mode (or its first mode when it lacks this one).</summary>
     public void SelectMap(string map)
     {
