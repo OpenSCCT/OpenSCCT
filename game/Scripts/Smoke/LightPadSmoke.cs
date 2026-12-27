@@ -32,6 +32,7 @@ internal sealed class LightPadSmoke : SmokeTest
     private UiLook _before;
     private GameSettings? _settings;
     private int _page, _size, _frames;
+    private bool _again;
     private Node? _shown;
 
     public override string Name => TestName;
@@ -66,6 +67,7 @@ internal sealed class LightPadSmoke : SmokeTest
             _shown = tree.CurrentScene;
             _reached.Clear();
             _open.Clear();
+            _again = false;
             if (tree.Root.GuiGetFocusOwner() is null) Tap(JoyButton.DpadDown);
             if (tree.Root.GuiGetFocusOwner() is not { } first) _problems.Add(where + "a controller finds nothing to light");
             else Reach(first);
@@ -89,6 +91,14 @@ internal sealed class LightPadSmoke : SmokeTest
         if (_open.Count > 0 && _frames < 600) return SmokeResult.Running;
         Control[] all = [.. _shown!.FindChildren("*", nameof(Control), true, false).OfType<Control>().Where(Takes)];
         Control[] missed = [.. all.Where(c => !_reached.Contains(c.GetPath().ToString()))];
+        if (missed.Length > 0 && !_again)
+        {
+            // The online list can arrive during the walk and add choices behind it.
+            _again = true;
+            foreach (string path in _reached) _open.Enqueue(path);
+            return SmokeResult.Running;
+        }
+
         _counts.Add($"{name} {all.Length - missed.Length}/{all.Length}");
         if (missed.Length > 0) _problems.Add(where + $"out of reach: {string.Join(", ", missed.Take(8).Select(c => c.Name))}{(missed.Length > 8 ? $" and {missed.Length - 8} more" : string.Empty)}");
         _frames = 0;

@@ -237,7 +237,12 @@ public sealed class PopupsLightSmoke : SmokeTest
                 Control panel = Top(tree)!;
                 if (state is "weapon" or "gadgets" or "name") Take(panel, "Bot1_1");
                 if (state == "weapon") Take(panel, "BotWeapon");
-                if (state == "gadgets") Take(panel, "BotGadget1");
+                if (state == "gadgets")
+                {
+                    Take(panel, "VariedGadgets");
+                    Take(panel, "BotGadget1");
+                }
+
                 if (state == "look")
                 {
                     Take(panel, "BotLook1");
@@ -377,11 +382,13 @@ public sealed class PopupsLightSmoke : SmokeTest
             Take(Lineup(), "BotSkill");
             Take(Lineup(), "Choice4");
             Expect(Lineup().Model.Bot.Skill == OpenScct.Game.AI.AiSkill.Expert && ((LightOptionRow)Named(Lineup(), "BotSkill")).Value == OnlineBotRoster.SkillNames[3], "the skill did not change");
+            Expect(!Shown(Lineup(), "BotGadget1"), "varied gadgets show a kit");
+            Take(Lineup(), "VariedGadgets");
             Take(Lineup(), "BotGadget2");
             Take(Lineup(), "Choice3");
-            Expect(Lineup().Model.Bot.Gadgets.Count == 4 && ((LightOptionRow)Named(Lineup(), "UsualGadgets")).Value == "Off", "a gadget of its own did not end the usual ones");
-            Take(Lineup(), "UsualGadgets");
-            Expect(Lineup().Model.Bot.Gadgets.Count == 0, "the usual gadgets did not come back");
+            Expect(Lineup().Model.Bot.Gadgets.Count == 4 && ((LightOptionRow)Named(Lineup(), "VariedGadgets")).Value == "Off", "a gadget of its own did not end the varied ones");
+            Take(Lineup(), "VariedGadgets");
+            Expect(Lineup().Model.Bot.Gadgets.Count == 0, "the varied gadgets did not come back");
             Take(Lineup(), "BotLook1");
             Named(Lineup(), "Choice2").GrabFocus();
             Expect(Lineup().Model.Bot.Look.Equals(new BotProfile(0, 3).Look), "looking at a finish wore it");

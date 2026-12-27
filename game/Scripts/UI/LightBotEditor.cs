@@ -32,7 +32,7 @@ public partial class LightBotEditor : HBoxContainer
     private readonly HBoxContainer _choiceHead;
     private readonly CosmeticPreview _preview;
     private readonly PanelContainer _stage;
-    private readonly LightOptionRow _skill, _style, _weapon, _usual;
+    private readonly LightOptionRow _skill, _style, _weapon, _varied;
     private readonly List<LightOptionRow> _gadgets = [], _looks = [], _choiceRows = [];
     private readonly List<Label> _captions = [], _sections = [];
     private readonly List<LineEdit> _fields = [];
@@ -73,8 +73,8 @@ public partial class LightBotEditor : HBoxContainer
         _kit = Group("Kit");
         _weapon = Row("BotWeapon", Weapons);
         _kit.AddChild(_weapon);
-        _usual = new LightOptionRow("UsualGadgets", ToggleUsual);
-        _kit.AddChild(_usual);
+        _varied = new LightOptionRow("VariedGadgets", ToggleVaried);
+        _kit.AddChild(_varied);
         Section("Appearance");
         _look = Group("LookRows");
         Actions = new HFlowContainer { Name = "BotActions" };
@@ -245,9 +245,9 @@ public partial class LightBotEditor : HBoxContainer
             _weapon.Set("Weapon", bot.Weapon.Length == 0 ? "Usual weapon" : GearMenuModel.NameOf(bot.Weapon) + (off ? ", " + _model.OffMark : string.Empty), quiet: off);
         }
 
-        bool usual = bot.Gadgets.Count == 0;
-        _usual.Visible = gear.Slots > 0;
-        _usual.Set("Usual gadgets", LightRules.OnOff(usual));
+        bool varied = bot.Gadgets.Count == 0;
+        _varied.Visible = gear.Slots > 0;
+        _varied.Set("Varied gadgets", LightRules.OnOff(varied));
         while (_gadgets.Count < gear.Slots)
         {
             int slot = _gadgets.Count;
@@ -259,19 +259,20 @@ public partial class LightBotEditor : HBoxContainer
 
         for (int i = 0; i < _gadgets.Count; i++)
         {
-            _gadgets[i].Visible = i < gear.Slots;
-            if (i < gear.Slots) _gadgets[i].Set("Gadget " + (i + 1), GearMenuModel.NameOf(gear.Gadgets[i]), quiet: usual);
+            _gadgets[i].Visible = i < gear.Slots && !varied;
+            if (i < gear.Slots) _gadgets[i].Set("Gadget " + (i + 1), GearMenuModel.NameOf(gear.Gadgets[i]));
         }
 
         _kitTitle.Visible = _weapon.Visible || gear.Slots > 0;
-        LightWindow.Write(_kitNote, gear.Slots == 0 ? "This session's rules give this side no gadgets." : _model.KitRule);
+        LightWindow.Write(_kitNote, gear.Slots == 0 ? "This session's rules give this side no gadgets."
+            : varied ? "Each match gives this bot a different mix of the gadgets it allows. Switch this off to choose them." : _model.KitRule);
     }
 
-    private void ToggleUsual()
+    private void ToggleVaried()
     {
         BotProfile bot = _model.Bot;
         GearMenuModel gear = _model.Gear(bot);
-        if (bot.Gadgets.Count > 0) _model.UseUsualGadgets();
+        if (bot.Gadgets.Count > 0) _model.UseVariedGadgets();
         else if (gear.Slots > 0) _model.ChooseGadget(0, gear.Gadgets[0]);
     }
 
@@ -287,7 +288,6 @@ public partial class LightBotEditor : HBoxContainer
             Array.FindIndex(guns, g => string.Equals(g, bot.Weapon, StringComparison.OrdinalIgnoreCase)) + 1, i => _model.ChooseWeapon(i == 0 ? string.Empty : guns[i - 1]));
     }
 
-    /// <summary>A gadget of its own ends the usual ones.</summary>
     private LightOptions Gadgets(int slot)
     {
         GearMenuModel gear = _model.Gear(_model.Bot);
@@ -432,7 +432,7 @@ public partial class LightBotEditor : HBoxContainer
         foreach (string edge in Edges) _sideMargin.AddThemeConstantOverride(edge, compact ? 8 : medium ? 14 : 20);
         _words.AddThemeConstantOverride("separation", compact ? 3 : 6);
         _sideMargin.GetChild<VBoxContainer>(0).AddThemeConstantOverride("separation", compact ? 6 : 10);
-        foreach (LightOptionRow row in new[] { _skill, _style, _weapon, _usual }.Concat(_gadgets).Concat(_looks).Concat(_choiceRows).Concat(Top.GetChildren().OfType<LightOptionRow>())) row.Fit(compact);
+        foreach (LightOptionRow row in new[] { _skill, _style, _weapon, _varied }.Concat(_gadgets).Concat(_looks).Concat(_choiceRows).Concat(Top.GetChildren().OfType<LightOptionRow>())) row.Fit(compact);
         foreach (Label caption in _captions)
         {
             caption.AddThemeFontSizeOverride("font_size", compact ? 15 : 18);
