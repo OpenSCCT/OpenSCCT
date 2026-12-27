@@ -211,15 +211,15 @@ public class MatchOptionsTests
     }
 
     [Theory]
-    [InlineData("", false, false)]
-    [InlineData("?SvmResponsiveSmoke=0?SvmRifles=0?SvmSidearms=0", false, false)]
-    [InlineData("?SvmResponsiveSmoke=1?SvmRifles=1?SvmSidearms=1", true, true)]
-    public void SmokeAndEquipmentRulesAreCopiedToReplicationInfo(string options, bool responsiveSmoke, bool enabled)
+    [InlineData("", false)]
+    [InlineData("?SvmResponsiveSmoke=0?SvmRifles=0?SvmSidearms=0", false)]
+    [InlineData("?SvmResponsiveSmoke=1?SvmRifles=1?SvmSidearms=1", true)]
+    public void SmokeAndEquipmentRulesAreCopiedToReplicationInfo(string options, bool responsiveSmoke)
     {
         GameWorld world = new GameWorld().Load(options);
         Assert.Equal(responsiveSmoke, world.Gri.ResponsiveSmokeEnabled);
-        Assert.Equal(enabled, world.Gri.RiflesEnabled);
-        Assert.False(world.Gri.SidearmsEnabled); // carried pistols are gone, whatever the setup text says
+        // The added guns and the pistols are gone, whatever the setup text says.
+        Assert.False(world.Gri.RiflesEnabled || world.Gri.SidearmsEnabled);
     }
 
     [Fact]

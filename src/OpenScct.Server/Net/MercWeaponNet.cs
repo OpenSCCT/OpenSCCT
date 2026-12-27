@@ -6,8 +6,8 @@ using OpenScct.Net;
 namespace OpenScct.Server;
 
 /// <summary>
-/// The replicated weapon fields of a merc. The layout, the carried pistols' part included, is that of 0.8.172: the
-/// protocol hash covers it (RetiredSidearmActors.cs).
+/// The replicated weapon fields of a merc. The layout, the retired guns' and pistols' part included, is that of
+/// 0.8.172: the protocol hash covers it (RetiredGunActors.cs, RetiredSidearmActors.cs).
 /// </summary>
 public static class MercWeaponNet
 {
@@ -35,8 +35,8 @@ public static class MercWeaponNet
             if (!typeof(SWeaponDefense).IsAssignableFrom(weaponType)) continue;
             var ammo = new RepExtension();
             ammo.Properties.Add(new("WeaponAttachmentMask", nameof(SWeaponDefense.AttachmentMask), RepLeafKind.Int));
-            // Keep the original bolt-action channel layout for older recordings of its adjustable magazine.
-            if (WeaponAttachments.SupportsExtendedMagazine(weaponType) || weaponType == typeof(Game.Svm.BoltRifle))
+            if (weaponType == typeof(SWeaponDefense) || weaponType == typeof(SWeaponDefense_Uzi) ||
+                typeof(Game.Svm.RetiredRifle).IsAssignableFrom(weaponType))
             {
                 ammo.Properties.Add(new("MagazineCapacity", nameof(SWeaponDefense.ClipMaxAmmo), RepLeafKind.Int));
                 ammo.Properties.Add(new("AmmoCapacity", nameof(SWeaponDefense.MaxAmmo), RepLeafKind.Int));

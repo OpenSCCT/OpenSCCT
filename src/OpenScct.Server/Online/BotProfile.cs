@@ -28,9 +28,8 @@ public sealed record BotProfile(byte Team, int Number)
         new STeamDefenseur().ClassInventory.Select(c => c.Path ?? string.Empty).Where(p => p.Length > 0).ToArray(),
     ];
 
-    // The original guns, then the added ones. A round gives the counterpart of a gun its rules do not have.
-    private static readonly string[] s_weapons = new[] { false, true }.SelectMany(extra =>
-        MercPrimarySelection.Catalogue(new STeamDefenseur().ClassWeapon.Select(c => c.Path ?? string.Empty), extra)).ToArray();
+    private static readonly string[] s_weapons =
+        new STeamDefenseur().ClassWeapon.Select(c => c.Path ?? string.Empty).Where(p => p.Length > 0).ToArray();
 
     /// <summary>"" for the usual name (SpyBot1).</summary>
     public string Name { get; init; } = string.Empty;

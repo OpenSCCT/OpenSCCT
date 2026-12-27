@@ -169,7 +169,6 @@ public static class PawnInventory
         (Pawn.PrimaryWeapon as SWeaponDefense)?.Dummy?.Destroy();
         Pawn.PrimaryWeapon?.Destroy();
         Pawn.PrimaryWeapon = null;
-        Pawn.PrimaryAttachmentMask = 0;
         Pawn.MyWeapon = active;
         DeleteWeapon(Pawn);
         if (Pawn is SPAWNDEFENSE merc)

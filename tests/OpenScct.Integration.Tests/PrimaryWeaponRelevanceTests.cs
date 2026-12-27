@@ -19,18 +19,11 @@ public sealed class PrimaryWeaponRelevanceTests
     }
 
     [Theory]
-    [InlineData(WeaponAttachments.M4, 30, 80)]
-    [InlineData("Svm.Galil", 30, 105)]
-    [InlineData("SBase.SWeaponDefense_Uzi", 60, 300)]
-    [InlineData("Svm.CompactSMG", 30, 100)]
-    [InlineData("Svm.PumpShotgun", 6, 44)]
-    [InlineData("Svm.BoltRifle", 5, 40)]
-    [InlineData("Svm.DesignatedMarksman", 30, 60)]
-    public void OwnerObserverAndLateJoinerReceiveTheWeaponMaskAndMagazineCapacity(string gun, int capacity, int reserve)
+    [InlineData(MercPrimarySelection.Rifle, 25, 100)]
+    [InlineData(MercPrimarySelection.Uzi, 60, 300)]
+    [InlineData(MercPrimarySelection.Shotgun, 6, 44)]
+    public void OwnerObserverAndLateJoinerReceiveTheWeaponAndItsMagazine(string gun, int capacity, int reserve)
     {
-        int primaryMask = capacity == 30 ? WeaponAttachments.Acog | WeaponAttachments.ExtendedMagazine : WeaponAttachments.Acog;
-        int requested = primaryMask;
-        if (WeaponAttachments.Supported(gun) == 0) primaryMask = WeaponAttachments.Laser; // an original gun has only its built-in laser
         var clock = new VirtualClock();
         var network = new SimLinkNetwork(clock, 1853, SimLinkProfile.Get("100"));
         using var match = new BotMatch(new BotMatchSettings
@@ -58,16 +51,10 @@ public sealed class PrimaryWeaponRelevanceTests
         SPAWNDEFENSE AsSeenBy(ClientSession client) => Assert.IsAssignableFrom<SPAWNDEFENSE>(
             client.ActorChannels.Single(c => c.NetGuid == pawn.ActorId).Actor);
         var observer = AsSeenBy(match.Bots[0].Session);
-        pc.GameReplicationInfo!.RiflesEnabled = true;
-        pawn.PlayerReplicationInfo!.SvmRank = 99;
-        if (gun == "SBase.SWeaponDefense_Uzi")
-            Assert.IsAssignableFrom<STeamInfo>(pawn.PlayerReplicationInfo.Team).ClassWeapon = [new ClassRef(gun)];
-        for (int i = 0; i < 50; i++) WeaponCareer.RecordKill(pc, gun);
         PawnInventory.DeleteAllInventory(pawn);
         Loadouts.OpenGrant(pawn, EGameMode.GM_Multi);
-        Loadouts.ServerSpawnWeapon(owner, new ClassRef(gun), requested);
+        Loadouts.ServerSpawnWeapon(owner, new ClassRef(gun));
         Tick(90);
-        Assert.Equal(primaryMask, observer.PrimaryAttachmentMask);
         Assert.Null(observer.PrimaryWeapon);
         Assert.Equal(capacity, Assert.IsAssignableFrom<SWeaponDefense>(owner.PrimaryWeapon).ClipAmmo);
 
@@ -77,29 +64,21 @@ public sealed class PrimaryWeaponRelevanceTests
         later = arriving;
         Tick(360);
         Assert.Equal(EClientState.Joined, arriving.State);
-        // Spectators see the third-person weapon only, and its mask.
+        // Spectators see the third-person weapon only.
         foreach (var view in new[] { observer, AsSeenBy(arriving) })
-        {
-            Assert.Equal(primaryMask, view.PrimaryAttachmentMask);
             Assert.NotNull(view.WeaponDummy);
-        }
         var views = new[] { pawn, owner };
         foreach (var view in views)
         {
-            Assert.Equal(primaryMask, view.PrimaryAttachmentMask);
             var rifle = Assert.IsAssignableFrom<SWeaponDefense>(view.PrimaryWeapon);
-            Assert.Equal(gun, WeaponAttachments.Key(rifle));
-            Assert.Equal(primaryMask, rifle.AttachmentMask);
+            Assert.Equal(gun, rifle.GetUcClass().Path);
+            Assert.Equal(1, rifle.AttachmentMask); // The laser of a 0.8.172 client.
             Assert.Equal(capacity, rifle.ClipMaxAmmo);
             Assert.Equal(capacity + reserve, rifle.MaxAmmo);
             Assert.Null(view.SidearmWeapon);
             Assert.Same(view.PrimaryWeapon, view.MyWeapon);
         }
-        // Kill achievements classify optics from this authority state when a fatal shot lands.
         var drawn = Assert.IsAssignableFrom<SWeaponDefense>(owner.MyWeapon);
-        drawn.SetAiming(bot.Controller!, true);
-        Tick(30);
-        Assert.True(Assert.IsAssignableFrom<SWeaponDefense>(pawn.MyWeapon).AimRequested);
         drawn.FireWeapon();
         Tick(120);
         foreach (var view in views)

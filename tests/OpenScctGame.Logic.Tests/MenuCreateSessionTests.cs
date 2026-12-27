@@ -57,22 +57,6 @@ public sealed class MenuCreateSessionTests
     }
 
     [Fact]
-    public void OldSavedHostSetupsLoseTheirForcedExtraWeaponsAndNothingElse()
-    {
-        var previous = new LobbySetup { Map = "SteeE", Rifles = false, ResponsiveSmoke = false, TimeLimit = 11 };
-        LobbySetup old = previous.WithExtraWeapons(true) with { ResponsiveSmoke = true, SpyLives = 7 };
-        string upgraded = LobbySetup.WithoutOldWeaponDefaults(old.ToOptions());
-        Assert.Equal(old.WithExtraWeapons(false).ToOptions(), upgraded);
-        Assert.Equal(old.WithExtraWeapons(false), LobbySetup.FromOptions(upgraded));
-        Assert.False(LobbySetup.FromOptions("?MapName=SteeE").ExtraWeapons);
-
-        var remote = Page(previous);
-        remote.SelectMode(EGameMode.GM_DiskHunt);
-        remote.SelectMap("WildX");
-        Assert.False(remote.Setup.Rifles || remote.Setup.ResponsiveSmoke);
-    }
-
-    [Fact]
     public void ThePageOpensWithTheMapsRulesAndTheProfileDefaults()
     {
         CreateSessionModel page = Page();

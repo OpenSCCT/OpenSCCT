@@ -104,12 +104,6 @@ public sealed class AudioLibrary
         string? mapDir = mapFolder is null ? null : System.IO.Path.Combine(mapFolder, "audio");
         var lib = new AudioLibrary(sharedDir, mapDir);
         lib.ReadShared(System.IO.Path.Combine(sharedDir, "audio.json"));
-        string weapons = System.IO.Path.Combine(sharedDir, "weapons.json");
-        if (File.Exists(weapons)) lib.ReadShared(weapons);
-        string rifles = System.IO.Path.Combine(sharedDir, "rifles.json");
-        if (File.Exists(rifles)) lib.ReadShared(rifles);
-        string userGuns = System.IO.Path.Combine(sharedDir, "user-gun-audio.json");
-        if (File.Exists(userGuns)) lib.ReadShared(userGuns);
         if (mapDir is not null && System.IO.File.Exists(System.IO.Path.Combine(mapDir, "audio.json")))
         {
             lib.Map = MapAudioDoc.Load(System.IO.Path.Combine(mapDir, "audio.json"));
@@ -139,12 +133,13 @@ public sealed class AudioLibrary
             }
     }
 
-    public SoundDef? Find(string? path) => path is null ? null : _sounds.TryGetValue(path, out SoundDef? d) ? d : RetiredSidearm(path);
+    public SoundDef? Find(string? path) => path is null ? null : _sounds.TryGetValue(path, out SoundDef? d) ? d : RetiredWeapon(path);
 
-    // An older server or replay still names the sounds of the retired pistols. The original rifle's stand for them, so
-    // nobody is shot by a silent gun.
-    private SoundDef? RetiredSidearm(string path) => path.StartsWith("OpenScctSidearms.", StringComparison.OrdinalIgnoreCase)
-        ? _sounds.GetValueOrDefault(path.EndsWith("_reload", StringComparison.OrdinalIgnoreCase)
+    // An older server or replay still names the sounds of the retired guns and pistols. The original rifle's stand for
+    // them, so nobody is shot by a silent gun.
+    private SoundDef? RetiredWeapon(string path) => path.StartsWith("OpenScctSidearms.", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWith("OpenScctRifles.", StringComparison.OrdinalIgnoreCase)
+        ? _sounds.GetValueOrDefault(path.Contains("_reload", StringComparison.OrdinalIgnoreCase)
             ? "Armes_impacts.Armes.RA_Reload_Def" : "Armes_impacts.Armes.RA_GunDef_1shot")
         : null;
 

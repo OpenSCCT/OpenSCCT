@@ -278,7 +278,7 @@ public sealed class LadderTests
     [InlineData("bottom", false)]
     [InlineData("top", true)]
     [InlineData("bottom", true)]
-    public void M4RedrawOnDismountReturnsToAnActiveLocomotionPose(string exit, bool useCharacterClips)
+    public void RifleRedrawOnDismountReturnsToAnActiveLocomotionPose(string exit, bool useCharacterClips)
     {
         var options = useCharacterClips ? ContentOptions() : null;
         if (useCharacterClips && options is null) Assert.Skip("no converted characters under .content/shared/chars");
@@ -286,7 +286,7 @@ public sealed class LadderTests
         PawnRig rig = PawnRig.Create(PawnTeam.Merc, level.Build(), ges, options);
         rig.Place(V(0f, 20f, 89.5f), new FRotator(0, 16384, 0), new FRotator(0, 16384, 0), false);
         rig.WaitStill(120);
-        var rifle = rig.Pawn.XLevel.Spawn<M4A1S>(rig.Pawn.Location)!;
+        var rifle = rig.Pawn.XLevel.Spawn<SWeaponDefense>(rig.Pawn.Location)!;
         rifle.GiveTo(rig.Pawn);
         rig.Pawn.WeaponLoaded = 2;
         rifle.bDrawWeapon = true;

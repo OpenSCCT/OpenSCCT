@@ -76,7 +76,13 @@ public static class PawnCosmetics
 
         if (sb is not SPAWNDEFENSE merc) return null;
         SWeapon? displayed = carriedWeapon ?? merc.PrimaryWeapon;
-        return look.WeaponItem(displayed is SWeaponDefense weapon ? WeaponAttachments.Key(weapon) : merc.WeaponDummy?.Mesh.Path);
+        return displayed switch
+        {
+            SWeaponDefense_Uzi or OpenScct.Game.Svm.CompactSMG => look[CosmeticSlot.GunSmg],
+            SWeaponDefense_Shotgun => look[CosmeticSlot.GunShotgun],
+            SWeaponDefense => look[CosmeticSlot.GunAr],
+            _ => look.WeaponItem(merc.WeaponDummy?.Mesh.Path),
+        };
     }
 
     /// <summary>The hue turn (radians) from the side's retail light colour to the item's, or null for retail.</summary>

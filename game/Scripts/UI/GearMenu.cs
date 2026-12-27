@@ -129,9 +129,8 @@ public partial class GearMenu : MenuPage
         main.AddChild(centre);
         string caption = _category == Category.Primary ? "PRIMARY WEAPONS" : "GADGETS  /  SLOT " + (_slot + 1);
         centre.AddChild(Text(caption, 15, Accent));
-        centre.AddChild(Text(_category == Category.Primary ? m.RiflesEnabled
-                ? "Select a weapon. Use your Scope binding to aim down its sights."
-                : "Select a weapon. All three have a laser sight. The FN2000 also has a scope." :
+        centre.AddChild(Text(_category == Category.Primary
+            ? "Select a weapon. All three have a laser sight. The FN2000 also has a scope." :
             "Equipped gadgets swap slots when selected again.", 13, Muted));
 
         bool wide = width >= 1170;
@@ -218,7 +217,7 @@ public partial class GearMenu : MenuPage
             bool held = _category == Category.Primary ? chosen : m.IsEquipped(path);
             Style(card, chosen);
             status.Text = chosen ? "SELECTED" : held ? "EQUIPPED" : !allowed ? "LOCKED" :
-                MercRifles.Find(path)?.Suppressed == true ? "SUPPRESSED" : _category == Category.Primary ? "PRIMARY" : "AVAILABLE";
+                _category == Category.Primary ? "PRIMARY" : "AVAILABLE";
             status.LabelSettings.FontColor = chosen ? Accent : Muted;
         }
         _refreshSelections.Add(RefreshSelection);
@@ -226,7 +225,6 @@ public partial class GearMenu : MenuPage
         stack.AddChild(Picture(path, _category == Category.Primary ? 76 : 56));
         stack.AddChild(Text(GearMenuModel.NameOf(path), 17, allowed ? TextColour : Muted));
         string sub = !allowed && m.RequiredLevel(path) > 0 ? "REQUIRES LEVEL " + m.RequiredLevel(path) :
-            MercRifles.Find(path) is { } rifle ? $"{rifle.Magazine} RDS  /  {rifle.Rpm} RPM" :
             Item(path) is SWeaponDefense gun ? $"{gun.ClipMaxAmmo} RDS  /  {MathF.Round(60f / gun.RateOfFire)} RPM" : Item(path) is { CanQuickLaunch: true } ? "QUICK USE" : "FIELD EQUIPMENT";
         stack.AddChild(Text(sub, 10, Muted));
         card.MouseEntered += () => ShowDetails(path);
@@ -253,10 +251,8 @@ public partial class GearMenu : MenuPage
         _details.AddChild(Text("EQUIPMENT INTEL", 11, Muted));
         _details.AddChild(Picture(path, 125));
         _details.AddChild(Text(GearMenuModel.NameOf(path), 25));
-        var rifle = MercRifles.Find(path);
-        if (rifle is not null) _details.AddChild(Text(rifle.Role, 11, Accent));
         _details.AddChild(new HSeparator());
-        _details.AddChild(Text(rifle?.Description ?? StockDescription(path) ?? Item(path)?.ItemDescription ?? "Select equipment to see its details.", 14));
+        _details.AddChild(Text(StockDescription(path) ?? Item(path)?.ItemDescription ?? "Select equipment to see its details.", 14));
         bool allowed = _model!.IsAllowed(path);
         if (!allowed) _details.AddChild(Text(Restriction(path), 13, new Color("efb27d")));
         if (WeaponInfo(path) is { } weapon)
@@ -278,15 +274,10 @@ public partial class GearMenu : MenuPage
                 ? "Maximum if all 9 pellets hit the same zone. Spread usually reduces damage."
                 : "Against a standing Spy. Limbs deal less damage. Damage falls with distance.", 11, Muted));
             Stat("MAGAZINE / RESERVE", $"{weapon.ClipMaxAmmo} / {weapon.MaxAmmo - weapon.ClipMaxAmmo}");
-            Stat("RATE OF FIRE", rifle?.BurstDefault == true ? "667 auto / 800 burst RPM" : MathF.Round(60f / weapon.RateOfFire) + " RPM");
-            float reload = rifle?.ReloadSeconds ?? ViewModelClips.DataOf(weapon.AFirstReloSt).Seconds(1f);
-            if (rifle?.EmptyReloadSeconds is float emptyReload)
-                Stat("RELOAD / EMPTY", $"{reload:0.00} / {emptyReload:0.00} s");
-            else
-                Stat("RELOAD", reload.ToString("0.00") + " s");
-            if (WeaponAttachments.IsOriginal(weapon) && weapon.bCanSnipe) Stat("THROUGH THE SCOPE", "Head shot kills");
-            Stat("SIGHTS", rifle is null ? weapon.bCanSnipe ? "Scope" : "Hip fire" : rifle.Id == "M4A1S" ? "Red dot" : "Iron sights");
-            if (_model!.RequiredLevel(path) > 0) Stat("UNLOCK", "Level " + _model.RequiredLevel(path));
+            Stat("RATE OF FIRE", MathF.Round(60f / weapon.RateOfFire) + " RPM");
+            Stat("RELOAD", ViewModelClips.DataOf(weapon.AFirstReloSt).Seconds(1f).ToString("0.00") + " s");
+            if (weapon.bCanSnipe) Stat("THROUGH THE SCOPE", "Head shot kills");
+            Stat("SIGHTS", weapon.bCanSnipe ? "Scope" : "Hip fire");
         }
         else if (Item(path) is SGadget gadget)
         {
@@ -315,7 +306,7 @@ public partial class GearMenu : MenuPage
     private Texture2D? Icon(string path)
     {
         if (_icons.TryGetValue(path, out var known)) return known;
-        string? file = MercRifles.Find(path) is { } rifle ? Path.Combine(SkeletalModel.DefaultSharedRoot(), "chars", "OpenScctRifles", "textures", rifle.Id.ToLowerInvariant() + "_icon.png") : null;
+        string? file = null;
         if (StockAsset(path) is { } stock)
             file = Path.Combine(SkeletalModel.DefaultSharedRoot(), "chars", "SWeaponFirst", "textures", stock + "_icon.png");
         Texture2D? icon = null;

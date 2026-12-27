@@ -77,7 +77,6 @@ public sealed record PlayConfig
             Bots = options.PlayBots,
             Difficulty = options.PlayDifficulty,
             MatchPlayers = options.PlayPlayers,
-            Rifles = options.Rifles,
             ResponsiveSmoke = options.ResponsiveSmoke,
             UnlimitedGear = options.Practice,
             OfflineRules = options.Practice,
@@ -511,7 +510,7 @@ public partial class PlayRoot : Node3D
             LoadTimer.Mark("play.pawn-views");
             PlaySettings built = Session.Settings;
             var needs = FirstPersonNeeds.Of(Config.Demo is not null, Session.IsRemote, built.Side == PlaySide.Merc,
-                built.Mode, built.Rifles, Session.Client.World.Level);
+                built.Mode);
             FirstPerson.Preload(needs);
             LoadTimer.Mark("play.merc-guns");
             SpyFirstPerson = new SpyFirstPersonView { Map = Map, SharedRoot = Map.SharedRoot };
@@ -1006,12 +1005,6 @@ public partial class PlayRoot : Node3D
     private void DrawViews(PlaySession session, float alpha, float dt)
     {
         SPlayerController? pc = session.LocalController;
-        if (FirstPerson is { } firstPersonView && Camera is { } aimCamera)
-        {
-            float target = session.LocalPawn?.MyWeapon is OpenScct.Game.Svm.MercRifle { AimRequested: true } ? 1f : 0f;
-            firstPersonView.AimBlend = Mathf.Lerp(firstPersonView.AimBlend, target, 1f - MathF.Exp(-18f * dt));
-            aimCamera.RifleAimBlend = firstPersonView.AimBlend;
-        }
         _alpha = alpha;
 
         // The mouse turn not yet simulated is drawn now (no frame of delay, as the original's per-frame controller).

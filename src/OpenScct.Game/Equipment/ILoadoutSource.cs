@@ -15,7 +15,4 @@ public interface ILoadoutSource
 
     /// <summary>The side's weapon.</summary>
     ClassRef Weapon(bool Spy);
-
-
-    int Attachments(string weaponClass) => 0;
 }

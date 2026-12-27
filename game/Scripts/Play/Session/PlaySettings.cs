@@ -81,9 +81,6 @@ public sealed record PlaySettings
 
     public PlayRules Rules { get; init; } = PlayRules.MapSettings;
 
-    /// <summary>The added merc guns replace the three original ones (off by default).</summary>
-    public bool Rifles { get; init; }
-
     /// <summary>Use the shared responsive smoke field for this local match.</summary>
     public bool ResponsiveSmoke { get; init; }
 
@@ -186,12 +183,12 @@ public sealed record PlaySettings
         if (UnlimitedGear) players += "?MaxPlayers=24";
         if (Rules == PlayRules.PlayLevel)
         {
-            return $"?GameMode={mode}?Team={Team}?Editeur=true?SvmSidearms=0?SvmRifles={(Rifles ? 1 : 0)}?SvmResponsiveSmoke={(ResponsiveSmoke ? 1 : 0)}{players}";
+            return $"?GameMode={mode}?Team={Team}?Editeur=true?SvmResponsiveSmoke={(ResponsiveSmoke ? 1 : 0)}{players}";
         }
 
         // The untouched match creation page for the mode (spec/game/game-modes.md rules 1 to 5), launched from the
         // lobby (match-options.md rule 27).
-        return Setup(gameplay).GameOptions(1) + "?SvmSidearms=0?SvmRifles=" + (Rifles ? "1" : "0") + "?SvmResponsiveSmoke=" + (ResponsiveSmoke ? "1" : "0") + players;
+        return Setup(gameplay).GameOptions(1) + "?SvmSidearms=0?SvmRifles=0?SvmResponsiveSmoke=" + (ResponsiveSmoke ? "1" : "0") + players;
     }
 
     /// <summary>

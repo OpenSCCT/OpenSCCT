@@ -316,42 +316,39 @@ public sealed class CombatDeathProvenanceTests
     }
 
     [Theory]
-    [MemberData(nameof(MasteryShots))]
-    public void ActualFatalTraceCreditsOnlyItsExactGunAndSight(PrimaryMasteryWeapon weapon, bool head, int optic, bool aim)
+    [MemberData(nameof(OriginalGunShots))]
+    public void ActualFatalTraceCreditsOnlyItsExactGunAndSight(string gunClass, string family, bool head, bool scope)
     {
         var (world, spy, merc) = Match();
         spy.Pawn!.SetLocation(new FVector(100, 0, 100));
         merc.Pawn!.SetLocation(new FVector(0, 0, 100));
         world.Level.SetService<IHitZones>(new HitPawn((SBasePawn)spy.Pawn, head ? 1 : 2));
         spy.Pawn.Health = 1;
-        var gun = Assert.IsAssignableFrom<SWeaponDefense>(DeviceClasses.Spawn(merc.Pawn, new(weapon.ClassPath), merc.Pawn, default, merc.Pawn.Location, default));
+        var gun = Assert.IsAssignableFrom<SWeaponDefense>(DeviceClasses.Spawn(merc.Pawn, new(gunClass), merc.Pawn, default, merc.Pawn.Location, default));
         gun.GiveTo(merc.Pawn);
-        WeaponAttachments.Apply(gun, optic);
         gun.GotoState("s_Selected");
-        gun.SetAiming(merc, aim);
-        Assert.Equal(aim, gun.AimRequested);
+        if (scope) merc.GotoState("s_Binoculars_Def");
         gun.TraceFire(0, 0, 0);
         var stats = merc.PlayerReplicationInfo!.Stats!;
-        foreach (var primary in MercPrimaryMastery.All)
+        foreach (string other in new[] { "ar", "smg", "shotgun" })
         {
-            Assert.Equal(primary == weapon ? 1 : 0, stats.Feats.GetValueOrDefault(FeatKeys.GunKills(primary.Id)));
-            Assert.Equal(primary == weapon && head ? 1 : 0, stats.Feats.GetValueOrDefault(FeatKeys.GunHeadshots(primary.Id)));
+            Assert.Equal(other == family ? 1 : 0, stats.Feats.GetValueOrDefault(FeatKeys.GunKills(other)));
+            Assert.Equal(other == family && head ? 1 : 0, stats.Feats.GetValueOrDefault(FeatKeys.GunHeadshots(other)));
         }
-        Assert.Equal(1, stats.Feats[FeatKeys.GunKills(weapon.Family)]);
-        Assert.Equal(head ? 1 : 0, stats.Feats.GetValueOrDefault(FeatKeys.GunHeadshots(weapon.Family)));
-        Assert.Equal(aim && WeaponAttachments.OpticPower(gun) > 1f ? 1 : 0, stats.Feats.GetValueOrDefault(FeatKeys.MercSniperKills));
-        Assert.Equal(aim && head && WeaponAttachments.OpticPower(gun) > 1f ? 1 : 0, stats.Merc_SniperHeadshots);
-        Assert.Equal(aim ? 0 : 1, stats.Feats.GetValueOrDefault(FeatKeys.MercHipfireKills));
+        foreach (var retired in RetiredGuns.All) Assert.False(stats.Feats.ContainsKey(FeatKeys.GunKills(retired.Id)));
+        Assert.Equal(scope ? 1 : 0, stats.Feats.GetValueOrDefault(FeatKeys.MercSniperKills));
+        Assert.Equal(scope && head ? 1 : 0, stats.Merc_SniperHeadshots);
+        Assert.Equal(scope ? 0 : 1, stats.Feats.GetValueOrDefault(FeatKeys.MercHipfireKills));
     }
 
-    public static IEnumerable<object[]> MasteryShots()
+    public static IEnumerable<object[]> OriginalGunShots()
     {
-        foreach (var primary in MercPrimaryMastery.All)
+        foreach (bool head in new[] { false, true })
         {
-            yield return [primary, false, 0, false];
-            yield return [primary, true, WeaponAttachments.Acog, true];
-            yield return [primary, true, WeaponAttachments.RedDot, true];
-            yield return [primary, false, 0, true];
+            yield return ["SBase.SWeaponDefense", "ar", head, false];
+            yield return ["SBase.SWeaponDefense", "ar", head, true];
+            yield return ["SBase.SWeaponDefense_Uzi", "smg", head, false];
+            yield return ["SBase.SWeaponDefense_Shotgun", "shotgun", head, false];
         }
     }
 
@@ -361,11 +358,10 @@ public sealed class CombatDeathProvenanceTests
     [InlineData(CombatDeathCause.Shotgun, false)]
     [InlineData(CombatDeathCause.Shotgun, true)]
     [InlineData(CombatDeathCause.Smg, false)]
-    [InlineData(CombatDeathCause.Smg, false, true)]
-    [InlineData(CombatDeathCause.Smg, true, true)]
+    [InlineData(CombatDeathCause.Smg, true)]
     [InlineData(CombatDeathCause.Sniper, false)]
     [InlineData(CombatDeathCause.Sniper, true)]
-    public void ActualWeaponTraceReportsWeaponAndLethalHeadHits(CombatDeathCause cause, bool head, bool compactSmg = false)
+    public void ActualWeaponTraceReportsWeaponAndLethalHeadHits(CombatDeathCause cause, bool head)
     {
         var (world, spy, merc) = Match();
         spy.Pawn!.SetLocation(new FVector(100, 0, 100));
@@ -375,7 +371,7 @@ public sealed class CombatDeathProvenanceTests
         SWeaponDefense gun = cause switch
         {
             CombatDeathCause.Shotgun => new SWeaponDefense_Shotgun(),
-            CombatDeathCause.Smg => compactSmg ? new Svm.CompactSMG() : new SWeaponDefense_Uzi(),
+            CombatDeathCause.Smg => new SWeaponDefense_Uzi(),
             _ => new SWeaponDefense(),
         };
         world.Level.SpawnActor(gun, merc.Pawn.Location, default, merc.Pawn, merc.Pawn);
@@ -389,8 +385,7 @@ public sealed class CombatDeathProvenanceTests
         Assert.Equal(cause == CombatDeathCause.Sniper && head ? 1 : 0, merc.PlayerReplicationInfo!.Stats!.Merc_SniperHeadshots);
         if (cause == CombatDeathCause.Smg)
         {
-            Assert.Equal(compactSmg ? 1 : 0, merc.WeaponProgress.Kills("Svm.CompactSMG"));
-            Assert.Equal(compactSmg ? 0 : 1, merc.WeaponProgress.Kills("SBase.SWeaponDefense_Uzi"));
+            Assert.Equal(1, merc.WeaponProgress.Kills("SBase.SWeaponDefense_Uzi"));
             Assert.Equal(1, merc.PlayerReplicationInfo.Stats.Feats["merc.smg.kills"]);
         }
     }

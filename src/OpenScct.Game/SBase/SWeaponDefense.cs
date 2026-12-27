@@ -16,29 +16,6 @@ namespace OpenScct.Game.SBase;
 /// </summary>
 public partial class SWeaponDefense
 {
-    public bool AimRequested;
-
-    public void SetAiming(SPlayerController pc, bool requested)
-    {
-        if (!ReferenceEquals(Instigator?.Controller, pc)) return;
-        bool aiming = requested && CanAim(pc);
-        if (Role == ENetRole.ROLE_Authority)
-            GadgetNet.ToOwner(pc, new CombatCall(new Name("RifleAimState")) { Target = this, Bool1 = aiming });
-        if (AimRequested == aiming) return;
-        AimRequested = aiming;
-        GadgetNet.ToServer(this, pc, new CombatCall(new Name("SetRifleAim")) { Target = this, Bool1 = aiming });
-    }
-
-    private bool CanAim(SPlayerController pc) =>
-        Instigator is SBasePawn { Health: > 0, bWeaponTransit: false, bStickyShocking: false } pawn &&
-        ReferenceEquals(pc.SBPawn, pawn) && ReferenceEquals(pawn.MyWeapon, this) &&
-        !pc.bIsInInventoryMode && pc.iDontUpdatePadInput == 0 && pc.FreeCameraFlying == 0 &&
-        (IsInState("s_Selected") || IsInState("s_Firing"));
-
-    public virtual float ShotInterval => RateOfFire;
-    public virtual bool RequiresTriggerRelease => false;
-    private bool _triggerDown;
-    private float _nextTriggerShot;
     /// <summary>The muzzle bone of the first-person and third-person guns.</summary>
     public static readonly Name FxBone = new("FX");
 
@@ -172,6 +149,7 @@ public partial class SWeaponDefense
         if (Role == ENetRole.ROLE_Authority)
         {
             Controller = Other.Controller;
+            AttachmentMask = BuiltInLaserMask;
             SpawnDummy();
         }
     }
@@ -202,12 +180,6 @@ public partial class SWeaponDefense
     [PortOf("uc:SBase.SWeaponDefense:Fire", Spec = "spec/equipment/merc-rifle.md#rules")]
     public override void Fire(float Value)
     {
-        if (RequiresTriggerRelease)
-        {
-            if (_triggerDown) return;
-            _triggerDown = true;
-            if (!IsInState(CNAME_s_Selected) || XLevel.WorldTimeSeconds + .0001f < _nextTriggerShot) return;
-        }
         if (ClipAmmo == 0)
         {
             ServerSound(EmptySound, ESoundSlot.SLOT_None, (int)K.WeaponSoundRadius);
@@ -239,7 +211,6 @@ public partial class SWeaponDefense
     [PortOf("uc:SBase.SWeaponDefense:FireWeapon", Spec = "spec/equipment/merc-rifle.md#rules")]
     public virtual void FireWeapon()
     {
-        if (RequiresTriggerRelease) _nextTriggerShot = XLevel.WorldTimeSeconds + ShotInterval;
         // Automatic fire's pull budget normally mirrors the magazine. Practice keeps
         // that magazine full, so its pull must also remain live until fire is released.
         // Burst and single-shot modes still finish their normal number of shots.
@@ -265,10 +236,8 @@ public partial class SWeaponDefense
 
         SpawnSFX();
         ApplyWeaponJump();
-        bool manualCycle = this is Svm.BoltRifle or Svm.PumpShotgun;
-        ViewAnim.SetAlpha(ACTIONCHANNEL, manualCycle ? 1f : K.ShotClipAlpha);
-        ViewAnim.Play(ACTIONCHANNEL, AFirstShooSt, ViewModelClips.DataOf(AFirstShooSt),
-            Duration: manualCycle || this is Svm.CompactSMG or Svm.DesignatedMarksman ? ShotInterval : 0f);
+        ViewAnim.SetAlpha(ACTIONCHANNEL, K.ShotClipAlpha);
+        ViewAnim.Play(ACTIONCHANNEL, AFirstShooSt, ViewModelClips.DataOf(AFirstShooSt));
     }
 
     /// <summary>
@@ -341,7 +310,7 @@ public partial class SWeaponDefense
             bool predicted = PredictsImpacts && FirePrediction.IsOn(this);
             if (predicted)
             {
-                PredictTraceFire(shot, AimingThroughScope ? 0f : GetAccuracy());
+                PredictTraceFire(shot, InScope ? 0f : GetAccuracy());
             }
 
             // The owner hears the shot with its predicted recoil and flash, including on the first rifle shot.
@@ -365,35 +334,31 @@ public partial class SWeaponDefense
             SPlayerController.IncStat(pc, static s => s.ShotsFired++);
         }
 
-        DispersionActuelle = AimingThroughScope ? 0f : GetAccuracy();
+        DispersionActuelle = InScope ? 0f : GetAccuracy();
         TraceFire(DispersionActuelle, 0f, 0f);
         PlayShotSound();
         if (Dummy is { } dummy)
         {
             dummy.AddMuzzleCount();
-            dummy.NotifyNoise(MercRifles.NoiseScale(this));
+            dummy.NotifyNoise(1f);
         }
     }
 
     private void PlayShotSound()
     {
         if (Instigator is not { } shooter) return;
-        bool fitted = (AttachmentMask & WeaponAttachments.Suppressor) != 0;
-        shooter.PlayOwnedSound(FireSingleShotSound, ESoundSlot.SLOT_None, fitted ? shooter.TransientSoundVolume * .5f : null,
-            Radius: K.ShotSoundRadius * MercRifles.NoiseScale(this), Pitch: fitted ? .94f : 1f);
+        shooter.PlayOwnedSound(FireSingleShotSound, ESoundSlot.SLOT_None, Radius: K.ShotSoundRadius);
     }
 
     /// <summary>True when the server's copy of the owner's controller is in the scope (exactly s_Binoculars_Def).</summary>
     public bool InScope => bCanSnipe && OwnerPC?.GetStateName() == CNAME_s_Binoculars_Def;
-    private bool AimingThroughScope => InScope || this is Svm.PrecisionRifle { AimRequested: true };
 
     /// <summary>GetAccuracy (native 1286): the spread of the shot (rule 13).</summary>
     [UcNative("ASWeaponDefense::execGetAccuracy", Exe = 0x10abcfc0)]
     [Uc("SBase.SWeaponDefense.GetAccuracy", Sha1 = "067d5096f219c64b53bb1c7d5e3754285b565a47")]
     [PortOf("nat:SBase.SWeaponDefense.GetAccuracy", Spec = "spec/equipment/merc-rifle.md#rules")]
     public float GetAccuracy() =>
-        WeaponRules.Accuracy(Instigator?.Velocity.Size() ?? 0f, MinDispersion, MaxDispersion, BulletInARow) *
-        (this is Svm.MercRifle { AimRequested: true } ? .45f : 1f);
+        WeaponRules.Accuracy(Instigator?.Velocity.Size() ?? 0f, MinDispersion, MaxDispersion, BulletInARow);
 
     /// <summary>
     /// The server trace of one bullet (rule 10): spread in a square around the aim, the ray from the gun or the eye,
@@ -412,8 +377,8 @@ public partial class SWeaponDefense
 
         CombatDeathCause activityCause = this switch
         {
-            SWeaponDefense_Uzi or Svm.CompactSMG => CombatDeathCause.Smg,
-            _ => AimingThroughScope ? CombatDeathCause.Sniper : CombatDeathCause.Rifle,
+            SWeaponDefense_Uzi => CombatDeathCause.Smg,
+            _ => InScope ? CombatDeathCause.Sniper : CombatDeathCause.Rifle,
         };
         using var activity = CombatDeathContext.Push(new(activityCause));
         ShotRay(shooter, Accuracy, ActiveShotId, TraceStartLocation, out FVector startTrace, out FVector endTrace, out FVector wStart);
@@ -484,13 +449,7 @@ public partial class SWeaponDefense
 
         victim.LastBulletWeapon = this;
         FVector momentum = (hit.HitLocation - startTrace) * K.BulletMomentumScale;
-        if (this is Svm.PrecisionRifle precision)
-        {
-            using var direct = CombatDeathContext.Push(CombatDeathContext.Current with { DirectFirearm = precision });
-            victim.Controller?.PawnTakeDamage(BaseDamage, shooter, hit.HitLocation, momentum,
-                AimingThroughScope ? SDamageType.SDTSnipeShot : MyDamageType, hit.PillTag, PercentDamageRefillable);
-        }
-        else if (InScope)
+        if (InScope)
         {
             victim.Controller?.PawnTakeDamage(BaseDamage, shooter, hit.HitLocation, momentum, SDamageType.SDTSnipeShot, hit.PillTag,
                 PercentDamageRefillable);
@@ -664,14 +623,11 @@ public partial class SWeaponDefense
     [PortOf("uc:SBase.SWeaponDefense:GetNbBulletsFromROF", Spec = "spec/equipment/merc-rifle.md#rules")]
     public int GetNbBulletsFromROF() => WeaponRules.BulletsForMode(ROFMode, ClipAmmo);
 
-    protected virtual bool SupportsFireMode(SRateOfFireMode mode) => true;
-
     /// <summary>The owner's rate of fire on the server (reliable owner to server).</summary>
     [Uc("SBase.SWeaponDefense.ServerSetROF", Sha1 = "1deec70343687193c452a617b95e68abda610ed7")]
     [PortOf("uc:SBase.SWeaponDefense:ServerSetROF", Spec = "spec/equipment/merc-rifle.md#rules")]
     public void ServerSetROF(SRateOfFireMode newROFMode)
     {
-        if (!SupportsFireMode(newROFMode)) return;
         if (Role < ENetRole.ROLE_Authority && OwnerPC is { } pc)
         {
             CombatServices.Net(this).ServerCall(pc, new CombatCall(CNAME_ServerSetROF) { Target = this, Int1 = (int)newROFMode });
@@ -712,11 +668,10 @@ public partial class SWeaponDefense
     /// <summary>The HUD name of the mode.</summary>
     [Uc("SBase.SWeaponDefense.GetROFName", Sha1 = "9d1e9cd3c3b597b0e6c332818ddd00bf0906436d")]
     [PortOf("uc:SBase.SWeaponDefense:GetROFName", Spec = "spec/equipment/merc-rifle.md#rules")]
-    public virtual string GetROFName() => WeaponRules.ModeName(ROFMode);
+    public string GetROFName() => WeaponRules.ModeName(ROFMode);
 
     private void SetMode(SRateOfFireMode mode)
     {
-        if (!SupportsFireMode(mode)) return;
         ServerSound(SwitchROFSound, ESoundSlot.SLOT_None, (int)K.WeaponSoundRadius);
         ROFMode = mode;
         if (Skins.Count > ROF_MaterialID)
@@ -782,30 +737,10 @@ public partial class SWeaponDefense
 
     // ---- tick ---------------------------------------------------------------------------------------------
 
-    protected override void NativeTick(float deltaSeconds)
-    {
-        if (RequiresTriggerRelease)
-        {
-            if (!FireHeld) _triggerDown = false;
-            else if (!IsInState(CNAME_s_Selected)) _triggerDown = true;
-        }
-        base.NativeTick(deltaSeconds);
-    }
-
     /// <summary>The global tick: the native spread decay.</summary>
     [Uc("SBase.SWeaponDefense.Tick", Sha1 = "f722d00d54cc6605a6a8eb31656fa13351c1e4ee")]
     [PortOf("uc:SBase.SWeaponDefense:Tick", Spec = "spec/equipment/merc-rifle.md#rules")]
-    protected override void Tick(float DeltaTime)
-    {
-        NativeTickSWeaponDefense(DeltaTime);
-        if (AimRequested)
-        {
-            // An observing client has no owning controller and receives the pose from the server.
-            var owner = OwnerPC;
-            if (owner is null ? Role == ENetRole.ROLE_Authority : !CanAim(owner))
-                AimRequested = false;
-        }
-    }
+    protected override void Tick(float DeltaTime) => NativeTickSWeaponDefense(DeltaTime);
 
     /// <summary>
     /// NativeTickSWeaponDefense (native 1285, decoded part, rule 12): the spread stays open one RateOfFire after the

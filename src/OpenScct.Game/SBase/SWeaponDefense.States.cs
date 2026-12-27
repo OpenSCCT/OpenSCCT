@@ -43,12 +43,9 @@ public partial class SWeaponDefense
     /// </summary>
     private protected void ReloadBegin(float MessageTime, int Action = SBasePawn.SA_RELOAD, bool ClearFlash = true)
     {
-        ServerSound(ReloadAudio(), ESoundSlot.SLOT_None, (int)K.WeaponSoundRadius);
+        ServerSound(ReloadSound, ESoundSlot.SLOT_None, (int)K.WeaponSoundRadius);
         ViewAnim.SetAlpha(ACTIONCHANNEL, 1f);
-        var clip = ViewModelClips.DataOf(AFirstReloSt);
-        float rate = this is Svm.MercRifle rifle ? clip.Seconds(1f) / rifle.Definition.ReloadSeconds : 1f;
-        ViewAnim.Play(ACTIONCHANNEL, AFirstReloSt, clip, rate,
-            Duration: this is Svm.M4A1S or Svm.CompactSMG or Svm.PrecisionRifle ? AuthoritativeReloadSeconds() : 0f);
+        ViewAnim.Play(ACTIONCHANNEL, AFirstReloSt, ViewModelClips.DataOf(AFirstReloSt), Duration: ReloadClipSeconds);
         if (Action >= 0 && Instigator is SBasePawn pawn)
         {
             CombatServices.Ports(this).ChangeEnumAction(pawn, Action, false);
@@ -57,8 +54,7 @@ public partial class SWeaponDefense
         if (OwnerPC is { } pc)
         {
             pc.bNoReticule = true;
-            // The added guns keep their fitted laser on while they reload.
-            if (WeaponAttachments.IsOriginal(this)) pc.EteintLaser();
+            pc.EteintLaser();
             if (ClearFlash && pc.myHUD is SHud hud)
             {
                 hud.bReticuleFlash = false;
@@ -68,8 +64,8 @@ public partial class SWeaponDefense
         LocalMessage(TextReloading, MessageTime, K.ReloadMessagePriority);
     }
 
-    /// <summary>Choose from this reload's magazine state without changing the weapon's default sound.</summary>
-    protected virtual AssetRef ReloadAudio() => ReloadSound;
+    /// <summary>How long the reload clip plays, or 0 for its own length.</summary>
+    protected virtual float ReloadClipSeconds => 0f;
 
     /// <summary>
     /// The end of a reload clip on the action channel: s_Firing or s_Selected. Every channel then goes to the global
@@ -81,7 +77,7 @@ public partial class SWeaponDefense
         if (Channel == ACTIONCHANNEL)
         {
             ViewAnim.SetAlpha(ACTIONCHANNEL, 0f);
-            GotoState(FireHeld && !RequiresTriggerRelease ? CNAME_s_Firing : CNAME_s_Selected);
+            GotoState(FireHeld ? CNAME_s_Firing : CNAME_s_Selected);
         }
 
         AnimEnd(Channel);
@@ -94,7 +90,7 @@ public partial class SWeaponDefense
         ViewAnim.Stop(ACTIONCHANNEL);
         if (OwnerPC is { } pc)
         {
-            if (WeaponAttachments.IsOriginal(this)) pc.RallumeLaserEteint();
+            pc.RallumeLaserEteint();
             pc.bNoReticule = false;
         }
     }
@@ -218,7 +214,7 @@ public partial class SWeaponDefense
                 w.OwnerPC?.Vibration_Tir();
             }
 
-            w.SetTimer(w.ShotInterval, true);
+            w.SetTimer(w.RateOfFire, true);
             w.CreateSmoke1();
         }
 

@@ -86,9 +86,9 @@ public static class StatsModel
         long Total(string key) => account.Career?.Feats.GetValueOrDefault(key) ?? 0;
         rows.Add(new("Weapons", "Accuracy", account.Career is null ? "—" : Ratio(Total(CareerStatCounters.ShotsHit), Total(CareerStatCounters.ShotsFired), true)));
         var guns = new[] { (Id: "ar", Name: "Rifle family"), (Id: "smg", Name: "SMG family"), (Id: "shotgun", Name: "Shotgun family") }
-            .Concat(MercPrimaryMastery.All.Select(g => (g.Id, g.Name)))
-            // A retired pistol is listed only for a player who has kills with it.
-            .Concat(RetiredSidearms.All.Where(g => Total(FeatKeys.GunKills(g.Id)) > 0).Select(g => (g.Id, g.Name)));
+            // A retired gun or pistol is listed only for a player who has kills with it.
+            .Concat(RetiredGuns.All.Select(g => (g.Id, g.Name)).Concat(RetiredSidearms.All.Select(g => (g.Id, g.Name)))
+                .Where(g => Total(FeatKeys.GunKills(g.Id)) > 0));
         if (account.Career?.Feats.TryGetValue(FeatKeys.GunKills("fn2000"), out int historicalKills) == true && historicalKills > 0)
             rows.Add(new("Weapons", "FN2000 (legacy) · Kills", Number(historicalKills)));
         foreach (var gun in guns)

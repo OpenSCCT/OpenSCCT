@@ -15,6 +15,12 @@ public partial class SWeaponDefense
     // A reliable batch may recover one second of previously fired shots. The client's rate still has to
     // match the weapon, and its total clock advance may never run arbitrarily ahead of real server time.
     private const float MaximumShotClockLead = 1f;
+
+    /// <summary>
+    /// The laser bit of the attachments that releases up to 0.8.172 had. Their clients use the laser only when the gun
+    /// says it carries one, so a server always says so. Nothing here reads the mask.
+    /// </summary>
+    public const int BuiltInLaserMask = 1;
     public int AttachmentMask;
     public int CarriedClip;
     public int CarriedAmmo;
@@ -57,6 +63,7 @@ public partial class SWeaponDefense
         !pawn.bSleeping && !pawn.bLyingOnGround && !pawn.bStickyShocking && pawn.m_AttackedBy is null &&
         ReferenceEquals(pawn.MyWeapon, this);
 
+    /// <summary>How long the server lets a reload take.</summary>
     protected virtual float AuthoritativeReloadSeconds() => ViewModelClips.DataOf(AFirstReloSt).Seconds(1f);
 
     public void RequestCarriedReload()
@@ -92,8 +99,8 @@ public partial class SWeaponDefense
     private bool AcceptShotClock()
     {
         float now = XLevel.WorldTimeSeconds;
-        float rate = System.Math.Max(Sim.DeltaTime, ShotInterval);
-        float tolerance = RequiresTriggerRelease ? .0001f : Sim.DeltaTime * 2;
+        float rate = System.Math.Max(Sim.DeltaTime, RateOfFire);
+        float tolerance = Sim.DeltaTime * 2;
         if (ActiveClientShotTime is not { } stamp)
         {
             if (now + tolerance < _nextCarriedShot) return false;

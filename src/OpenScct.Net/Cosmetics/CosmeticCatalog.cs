@@ -129,15 +129,6 @@ public static class CosmeticCatalog
     private static readonly CosmeticItem?[][] s_bySlotCode = new CosmeticItem?[16][];
     private static readonly byte[] s_lookCodes;
 
-    private static readonly (CosmeticSlot Slot, string Class)[] s_primaries =
-    [
-        (CosmeticSlot.M4A1S, "Svm.M4A1S"), (CosmeticSlot.AK47, "Svm.AK47"),
-        (CosmeticSlot.Galil, "Svm.Galil"), (CosmeticSlot.Famas, "Svm.Famas"),
-    ];
-
-    /// <summary>The approved model for an individual primary slot. Family and non-weapon slots have no individual model.</summary>
-    public static string? PrimaryClass(CosmeticSlot slot) => s_primaries.FirstOrDefault(p => p.Slot == slot).Class;
-
     /// <summary>Accepts a weapon class or the mesh shown on a remote player's replicated weapon dummy.</summary>
     public static CosmeticSlot? WeaponSlot(string? classPath) =>
         classPath != null && s_weaponSlots.TryGetValue(classPath, out var slot) ? slot : null;
@@ -171,8 +162,11 @@ public static class CosmeticCatalog
         ? [CosmeticSlot.Body, CosmeticSlot.Light, CosmeticSlot.Pistol]
         : [CosmeticSlot.Body, CosmeticSlot.Light, CosmeticSlot.GunAr, CosmeticSlot.GunSmg, CosmeticSlot.GunShotgun, CosmeticSlot.M4A1S, CosmeticSlot.AK47, CosmeticSlot.Galil, CosmeticSlot.Famas, CosmeticSlot.Unsuppressed, CosmeticSlot.Automatic, CosmeticSlot.Suppressed, CosmeticSlot.Magnum44, CosmeticSlot.DesertEagle];
 
-    /// <summary>A slot of the carried pistols, which left the game after 0.8.172. Its items, bits and saved choices stay reserved.</summary>
-    public static bool IsRetired(CosmeticSlot slot) => slot is >= CosmeticSlot.Suppressed and <= CosmeticSlot.Unsuppressed;
+    /// <summary>
+    /// A slot of the carried pistols or the added guns, which left the game after 0.8.172. Its items, bits and saved
+    /// choices stay reserved.
+    /// </summary>
+    public static bool IsRetired(CosmeticSlot slot) => slot is >= CosmeticSlot.Suppressed and <= CosmeticSlot.Famas;
 
     /// <summary>The slots a player can still dress: <see cref="SlotsOf"/> without the retired ones.</summary>
     public static IEnumerable<CosmeticSlot> ShownSlotsOf(CosmeticSide side) => SlotsOf(side).Where(slot => !IsRetired(slot));
@@ -196,7 +190,7 @@ public static class CosmeticCatalog
         CosmeticSlot.DesertEagle => "Desert Eagle",
         CosmeticSlot.Unsuppressed => "Unsuppressed pistol",
         CosmeticSlot.M4A1S or CosmeticSlot.AK47 or CosmeticSlot.Galil or CosmeticSlot.Famas =>
-            MercPrimaryMastery.Find(PrimaryClass(slot))!.Name,
+            RetiredGuns.All[slot - CosmeticSlot.M4A1S].Name,
         _ => slot.ToString(),
     };
 
@@ -385,13 +379,13 @@ public static class CosmeticCatalog
                 Add($"merc.{pistol.Id}.{camo}", PatternName(patterns, camo), CosmeticSide.Merc,
                     (CosmeticSlot)(6 + (int)pistol.Kind), CosmeticKind.Texture, pattern: camo);
 
-        foreach ((CosmeticSlot slot, string classPath) in s_primaries)
+        // Reserved: the finishes of the retired guns (IsRetired).
+        CosmeticSlot gunSlot = CosmeticSlot.M4A1S;
+        foreach (var gun in RetiredGuns.All.Where(g => g.HasSkinRewards))
         {
-            var primary = MercPrimaryMastery.Find(classPath)!;
-            s_weaponSlots.Add(primary.ClassPath, slot);
-            s_weaponSlots.Add("OpenScctRifles." + primary.Id, slot);
             foreach (string camo in new[] { "woodland", "desert", "digital", "red_tiger", "blue_tiger", "golden" })
-                Add($"merc.{primary.Id}.{camo}", PatternName(patterns, camo), CosmeticSide.Merc, slot, CosmeticKind.Texture, pattern: camo);
+                Add($"merc.{gun.Id}.{camo}", PatternName(patterns, camo), CosmeticSide.Merc, gunSlot, CosmeticKind.Texture, pattern: camo);
+            gunSlot++;
         }
         s_weaponSlots.Add("SBase.SWeaponDefense", CosmeticSlot.GunAr);
         s_weaponSlots.Add("SWeaponFirst.M160", CosmeticSlot.GunAr);

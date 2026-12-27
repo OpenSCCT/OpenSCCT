@@ -51,15 +51,6 @@ public sealed class WeaponRulesTests
     public void TheUziAndTheShotgunKeepTheirOwnBands(bool shotgun, float distance, int expected) =>
         Assert.Equal(expected, WeaponRules.DistanceDamage(shotgun ? new SWeaponDefense_Shotgun() : new SWeaponDefense_Uzi(), distance));
 
-    [Fact]
-    public void AnAddedRifleKeepsItsContinuousFalloff()
-    {
-        var rifle = new OpenScct.Game.Svm.Famas();
-        float close = WeaponRules.DistanceDamageFloat(rifle, 0f), far = WeaponRules.DistanceDamageFloat(rifle, 1270f);
-        Assert.Equal(close * .96f, far, 3);
-        Assert.True(WeaponRules.DistanceDamageFloat(rifle, 10000f) < WeaponRules.DistanceDamageFloat(rifle, 5000f));
-    }
-
     [Theory]
     [InlineData(0f, 0, 0.15f)]
     [InlineData(0f, 4, 0.55f)]

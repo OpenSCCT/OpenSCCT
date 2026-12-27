@@ -148,27 +148,12 @@ public sealed record LobbySetup
     /// </summary>
     public bool Practice { get; init; }
 
-    /// <summary>The added guns and their attachments replace the three original merc guns. Part of <see cref="ExtraWeapons"/>.</summary>
-    public bool Rifles { get; init; }
-
-    /// <summary>
-    /// The host's "Extra weapons" rule, off by default (<c>SvmRifles</c> in the options). The options also say
-    /// <c>SvmSidearms=0</c>: without it a server or client up to 0.8.172 turns the carried pistols on.
-    /// </summary>
-    public bool ExtraWeapons => Rifles;
-
-    public LobbySetup WithExtraWeapons(bool on) => this with { Rifles = on };
+    // Added guns and carried pistols left the game after 0.8.172. Servers and clients up to that release turn them on
+    // unless the options say otherwise, so the options always do. The values are never read.
+    internal const string NoRetiredWeapons = "?SvmSidearms=0?SvmRifles=0";
 
     /// <summary>Geometry-filling spy smoke. The host's choice applies to all players for the round.</summary>
     public bool ResponsiveSmoke { get; init; }
-
-    /// <summary>
-    /// Saved options from 0.8.172 or older with the extra weapons turned off. Those versions had no switch for them and
-    /// always saved them as on, so the value was never the host's choice. The rest of the text stays as it is.
-    /// </summary>
-    public static string WithoutOldWeaponDefaults(string options) => options
-        .Replace("?SvmSidearms=1", "?SvmSidearms=0", StringComparison.OrdinalIgnoreCase)
-        .Replace("?SvmRifles=1", "?SvmRifles=0", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A mode by its menu name or number.</summary>
     public static bool TryParseMode(string? text, out EGameMode mode)
@@ -261,7 +246,7 @@ public sealed record LobbySetup
     /// the number of players the server waits for.
     /// </summary>
     public string ToGameOptions(int players) =>
-        RoundMatchInfo().GetOptionsString() + "?SvmSidearms=0?SvmRifles=" + (Rifles ? "1" : "0") + "?SvmResponsiveSmoke=" + (ResponsiveSmoke ? "1" : "0") + "?NBPlayers=" + Math.Max(1, players).ToString(CultureInfo.InvariantCulture);
+        RoundMatchInfo().GetOptionsString() + NoRetiredWeapons + "?SvmResponsiveSmoke=" + (ResponsiveSmoke ? "1" : "0") + "?NBPlayers=" + Math.Max(1, players).ToString(CultureInfo.InvariantCulture);
 
     /// <summary>The round's match settings: a practice round has no time limit, unlimited lives on both sides and the shortest respawn.</summary>
     private USMatchInfo RoundMatchInfo()
@@ -302,7 +287,6 @@ public sealed record LobbySetup
         gri.VoiceChatMode = VoiceMode;
         gri.allowVoiceChatInLobby = VoiceInLobby;
         gri.bRandomMap = RandomMap;
-        gri.RiflesEnabled = Rifles;
         gri.ResponsiveSmokeEnabled = ResponsiveSmoke;
     }
 
@@ -342,7 +326,7 @@ public sealed record LobbySetup
             $"?SvmDisks={Disks}?SvmDisksToWin={DisksToWin}?SvmDisksMax={DisksMax}?SvmVoice={VoiceMenuIndex(VoiceMode)}?SvmVoiceLobby={(VoiceInLobby ? 1 : 0)}?SvmRandomMap={(RandomMap ? 1 : 0)}") +
         string.Create(CultureInfo.InvariantCulture, $"?SvmBots={(int)Bots}?SvmBotsPerSide={BotsPerSide}?SvmBotSkill={(int)BotSkill}?SvmBal={(AutoBalance ? 1 : 0)}?SvmPr={(Practice ? 1 : 0)}") +
         string.Create(CultureInfo.InvariantCulture, $"?SvmSpyBots={SpyBots}?SvmMercBots={MercBots}") +
-        "?SvmSidearms=0?SvmRifles=" + (Rifles ? "1" : "0") + "?SvmResponsiveSmoke=" + (ResponsiveSmoke ? "1" : "0") + Alternate.ToOptions();
+        NoRetiredWeapons + "?SvmResponsiveSmoke=" + (ResponsiveSmoke ? "1" : "0") + Alternate.ToOptions();
 
     /// <summary>Reads a setup from options (as <see cref="ToOptions"/> writes them); missing values keep <paramref name="fallback"/>'s.</summary>
     public static LobbySetup FromOptions(string options, LobbySetup? fallback = null)
@@ -380,7 +364,6 @@ public sealed record LobbySetup
             AutoBalance = UcOptions.GetIntOption(options, "SvmBal", f.AutoBalance ? 1 : 0) != 0,
             Alternate = AlternateRules.FromOptions(options, f.Alternate),
             Practice = UcOptions.GetIntOption(options, "SvmPr", f.Practice ? 1 : 0) != 0,
-            Rifles = UcOptions.GetIntOption(options, "SvmRifles", f.Rifles ? 1 : 0) != 0,
             ResponsiveSmoke = UcOptions.GetIntOption(options, "SvmResponsiveSmoke", f.ResponsiveSmoke ? 1 : 0) != 0,
         }.Clamped();
     }
@@ -416,7 +399,7 @@ public sealed record LobbySetup
         int respawn = Practice ? MinRespawn : RespawnSeconds;
         string practice = Practice ? ", practice" : string.Empty;
         return string.Create(CultureInfo.InvariantCulture,
-            $"{Map} {ModeName(Mode)}{practice}, {time}, {rules}, respawn {respawn} s{series}{random}{bots}, voice {VoiceModeName(VoiceMode)}{(AutoBalance ? ", auto balance" : "")}{(ExtraWeapons ? ", extra weapons" : "")}{(ResponsiveSmoke ? ", responsive smoke" : "")}{Alternate.Describe()}");
+            $"{Map} {ModeName(Mode)}{practice}, {time}, {rules}, respawn {respawn} s{series}{random}{bots}, voice {VoiceModeName(VoiceMode)}{(AutoBalance ? ", auto balance" : "")}{(ResponsiveSmoke ? ", responsive smoke" : "")}{Alternate.Describe()}");
     }
 
     private static string Lives(int lives) => lives <= 0 ? "unlimited" : lives.ToString(CultureInfo.InvariantCulture);

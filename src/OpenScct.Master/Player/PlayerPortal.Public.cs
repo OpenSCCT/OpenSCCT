@@ -280,9 +280,9 @@ internal sealed partial class PlayerPortal
         if (displayed == 0) groups.Append("<p class=\"muted\">Detailed stats appear after you play rounds that qualify for stats and XP.</p>");
         groups.Append("</div></div></div>");
         var weapons = new[] { (Id: "ar", Name: "Rifle family"), (Id: "smg", Name: "SMG family"), (Id: "shotgun", Name: "Shotgun family") }
-            .Concat(MercPrimaryMastery.All.Select(g => (g.Id, g.Name)))
-            // A retired pistol is listed only for a player who has kills with it.
-            .Concat(RetiredSidearms.All.Where(g => progress.Feat(FeatKeys.GunKills(g.Id)) > 0).Select(g => (g.Id, g.Name))).ToArray();
+            // A retired gun or pistol is listed only for a player who has kills with it.
+            .Concat(RetiredGuns.All.Select(g => (g.Id, g.Name)).Concat(RetiredSidearms.All.Select(g => (g.Id, g.Name)))
+                .Where(g => progress.Feat(FeatKeys.GunKills(g.Id)) > 0)).ToArray();
         if (weapons.Any(g => progress.Feats.ContainsKey(FeatKeys.GunKills(g.Id)) || progress.Feats.ContainsKey(FeatKeys.GunHeadshots(g.Id))))
             groups.Append("<div class=\"section\">").Append(Table(["Weapon", "Kills", "Headshot kills"], weapons.Select(g => new[]
                 { H(g.Name), N(progress.Feat(FeatKeys.GunKills(g.Id))), N(progress.Feat(FeatKeys.GunHeadshots(g.Id))) }))).Append("</div>");

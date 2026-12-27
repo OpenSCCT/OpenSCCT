@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Text.Json.Nodes;
 using OpenScct.Core.Engine;
+using OpenScct.Game.Equipment;
 using OpenScct.Server.Online;
 using OpenScctGame.Controls;
 using OpenScctGame.Options;
@@ -9,9 +10,24 @@ using Xunit;
 
 namespace OpenScctGame.Logic.Tests;
 
-/// <summary>Settings saved by a release that had carried pistols.</summary>
-public sealed class RetiredSidearmSettingsTests
+/// <summary>Settings saved by a release that had added guns and carried pistols.</summary>
+public sealed class RetiredWeaponSettingsTests
 {
+    [Theory]
+    [InlineData("Svm.M4A1S")]
+    [InlineData("svm.compactsmg")]
+    [InlineData("Svm.PumpShotgun")]
+    [InlineData("Svm.DesignatedMarksman")]
+    public void ASavedAddedGunIsReadAsTheOriginalRifleAndNothingElseChanges(string gun)
+    {
+        GameSettings s = GameSettings.FromJson($$"""{ "version": 4, "player_name": "Sam", "loadout": { "merc_weapon": "{{gun}}", "weapon_attachments": { "Svm.M4A1S": 6 } } }""");
+        Assert.Equal((MercPrimarySelection.Rifle, "Sam"), (s.Loadout.MercWeapon, s.PlayerName));
+        var model = GearMenuModel.ForLobby(1, new LobbySetup(), s.Loadout, 55, true)!;
+        Assert.Equal(MercPrimarySelection.Rifle, model.ChosenWeapon);
+        s.Loadout.MercWeapon = MercPrimarySelection.Uzi;
+        Assert.Equal(MercPrimarySelection.Uzi, GameSettings.FromJson(s.ToJson()).Loadout.MercWeapon);
+    }
+
     [Fact]
     public void ASavedPistolIsIgnoredAndWrittenBackUnchanged()
     {
@@ -20,7 +36,7 @@ public sealed class RetiredSidearmSettingsTests
         Assert.Equal("OpenScct.Sidearm_magnum44", (string?)Loadout(s)["merc_sidearm"]);
         // A new profile has no such line.
         Assert.False(Loadout(GameSettings.FromJson("{}")).ContainsKey("merc_sidearm"));
-        var model = GearMenuModel.ForLobby(1, new LobbySetup { Rifles = true }, s.Loadout, 55, true)!;
+        var model = GearMenuModel.ForLobby(1, new LobbySetup(), s.Loadout, 55, true)!;
         Assert.DoesNotContain(model.Weapons, RetiredSidearms.Is);
         model.SaveTo(s.Loadout);
         Assert.Equal("OpenScct.Sidearm_magnum44", (string?)Loadout(s)["merc_sidearm"]);

@@ -32,10 +32,6 @@ public sealed class LaunchOptions
     public const string RecordFlag = "--svm-record";
     public const string ResponsiveSmokeFlag = "--svm-responsive-smoke";
     public const string PracticeFlag = "--svm-practice";
-    public const string RiflesFlag = "--svm-rifles";
-
-    /// <summary>The same by the name of the host's rule, "Extra weapons".</summary>
-    public const string ExtraWeaponsFlag = "--svm-extra-weapons";
     public const string SmokeModePrefix = "--svm-smoke-mode=";
     public const string DemoPrefix = "--svm-demo=";
     public const string PriorityPrefix = "--priority=";
@@ -123,9 +119,6 @@ public sealed class LaunchOptions
     /// <summary>Record the offline play (<c>--svm-record</c>) as a demo in the user's demos folder (docs/DEMOS.md).</summary>
     public bool PlayRecord { get; private init; }
 
-    /// <summary>The added merc guns in a local test launch.</summary>
-    public bool Rifles { get; private init; }
-
     public bool ResponsiveSmoke { get; private init; }
 
     /// <summary>Enable Practice rules in a local test launch.</summary>
@@ -211,7 +204,6 @@ public sealed class LaunchOptions
         bool record = false;
         bool practice = false;
         bool responsiveSmoke = false;
-        bool rifles = false;
         string? smokeMode = null;
         string? demo = null;
         string? priority = null;
@@ -313,10 +305,6 @@ public sealed class LaunchOptions
             {
                 responsiveSmoke = true;
             }
-            else if (arg is RiflesFlag or ExtraWeaponsFlag)
-            {
-                rifles = true;
-            }
             else if (arg == PracticeFlag)
             {
                 practice = true;
@@ -403,7 +391,6 @@ public sealed class LaunchOptions
             PlayDifficulty = difficulty,
             PlayRecord = record,
             Practice = practice,
-            Rifles = rifles,
             ResponsiveSmoke = smokeMode is null ? responsiveSmoke : smokeMode != "original",
             SmokeMode = smokeMode,
             DemoFile = demo,

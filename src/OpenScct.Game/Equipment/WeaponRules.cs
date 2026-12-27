@@ -55,27 +55,13 @@ public static class WeaponRules
         : DistanceFactor(d, w.CMax, w.CoefCaC, w.CoefMed, w.CoefMin, w.DistCac, w.DistMed, w.DistLoin);
 
     /// <summary>
-    /// The damage before truncation. The three original guns use their decoded distance bands. The added guns and the
-    /// pistols lose damage continuously (CS2-style exponential falloff per 500 Source inches, 1270 SCCT units).
+    /// The damage before truncation, by the decoded distance bands.
     /// </summary>
-    // Rifle range modifiers and cycle times: GameTracking-CS2/game/csgo/pak01_dir/scripts/weapons.vdata.
-    public static float DistanceDamageFloat(SWeaponDefense weapon, float distance)
-    {
-        if (!WeaponAttachments.IsOriginal(weapon))
-            return weapon.BaseDamage * weapon.CMax * SvmMath.Pow(RangeModifier(weapon), System.Math.Max(0f, distance) / 1270f);
-        return weapon.BaseDamage * (weapon is SWeaponDefense_Shotgun
+    public static float DistanceDamageFloat(SWeaponDefense weapon, float distance) =>
+        weapon.BaseDamage * (weapon is SWeaponDefense_Shotgun
             ? PelletFactor(weapon, distance)
             : DistanceFactor(distance, weapon.CMax, weapon.CoefCaC, weapon.CoefMed, weapon.CoefMin, weapon.DistCac,
                 weapon.DistMed, weapon.DistLoin));
-    }
-
-    /// <summary>The continuous falloff of an added gun.</summary>
-    public static float RangeModifier(SWeaponDefense weapon) => weapon switch
-    {
-        Svm.MercRifle rifle => rifle.Definition.RangeModifier,
-        Svm.PumpShotgun => MercRifles.PumpShotgun.RangeModifier,
-        _ => 1f,
-    };
 
     /// <summary>
     /// GetAccuracy (native 1286): <c>min(|V| / 600 + MinDispersion + 0.1 * BulletInARow, MaxDispersion)</c>.

@@ -47,9 +47,6 @@ public enum SessionRow
     ResponsiveSmoke,
     SpyBots,
     MercBots,
-
-    /// <summary>"Extra weapons": the added merc guns and attachments. Off by default.</summary>
-    ExtraWeapons,
 }
 
 /// <summary>
@@ -57,7 +54,7 @@ public enum SessionRow
 /// (spec/game/lobby-and-match-creation.md rules 1 to 9): the rows, their captions and ranges, which show in which
 /// mode, what a change of map or mode reloads, Revenge's two games, Merc Deathmatch's "Kills to Win", the disk clamps,
 /// the voice hint and the password's characters. Three rows are ours, not the original's (which has no bots in a
-/// network session): Bots (Off, Per Side, Fill Slots), Bots per Side and Bot Skill. A fourth, Practice, is Reloaded's practice server mode. Extra weapons is ours as well. The same rows make the lobby's Session Parameters, editable for the
+/// network session): Bots (Off, Per Side, Fill Slots), Bots per Side and Bot Skill. A fourth, Practice, is Reloaded's practice server mode. The same rows make the lobby's Session Parameters, editable for the
 /// host and read only for the others. Values are a <see cref="LobbySetup"/> (what the session protocol carries).
 /// </summary>
 public sealed class CreateSessionModel
@@ -181,7 +178,6 @@ public sealed class CreateSessionModel
         SessionRow.MercBots => "Mercenary bots",
         SessionRow.BotSkill => "Bot Skill",
         SessionRow.Practice => "Practice",
-        SessionRow.ExtraWeapons => "Extra weapons",
         SessionRow.ResponsiveSmoke => "Responsive smoke (experimental)",
         _ => row.ToString(),
     };
@@ -202,7 +198,7 @@ public sealed class CreateSessionModel
     /// <summary>Whether a row is a check box.</summary>
     public static bool IsCheck(SessionRow row) =>
         row is SessionRow.Revenge or SessionRow.RandomMap or SessionRow.VoiceInLobby or SessionRow.AutoBalance or SessionRow.Alternate
-            or SessionRow.Practice or SessionRow.ExtraWeapons;
+            or SessionRow.Practice;
 
     /// <summary>The range of a number row (inclusive).</summary>
     public (int Min, int Max) Range(SessionRow row) => row switch
@@ -249,7 +245,6 @@ public sealed class CreateSessionModel
         SessionRow.AutoBalance => Setup.AutoBalance,
         SessionRow.Alternate => Setup.Alternate.On,
         SessionRow.Practice => Setup.Practice,
-        SessionRow.ExtraWeapons => Setup.ExtraWeapons,
         SessionRow.ResponsiveSmoke => Setup.ResponsiveSmoke,
         _ => false,
     };
@@ -280,7 +275,7 @@ public sealed class CreateSessionModel
             case SessionRow.BotSkill:
                 return OnlineBotRoster.SkillNames[(int)Setup.BotSkill];
             case SessionRow.Revenge or SessionRow.RandomMap or SessionRow.VoiceInLobby or SessionRow.AutoBalance or SessionRow.Alternate
-                or SessionRow.ExtraWeapons or SessionRow.ResponsiveSmoke or SessionRow.Practice:
+                or SessionRow.ResponsiveSmoke or SessionRow.Practice:
                 return Checked(row) ? "Yes" : "No";
             case SessionRow.TimeLimit or SessionRow.MercLives:
                 return Number(row) == 0 ? InfiniteText : Number(row).ToString(CultureInfo.InvariantCulture);
@@ -358,7 +353,7 @@ public sealed class CreateSessionModel
                 Set(Setup with { BotSkill = (OpenScct.Game.AI.AiSkill)Wrap((int)Setup.BotSkill + delta, OnlineBotRoster.SkillNames.Count) });
                 return;
             case SessionRow.Revenge or SessionRow.RandomMap or SessionRow.VoiceInLobby or SessionRow.AutoBalance or SessionRow.Alternate
-                or SessionRow.ExtraWeapons or SessionRow.ResponsiveSmoke or SessionRow.Practice:
+                or SessionRow.ResponsiveSmoke or SessionRow.Practice:
                 SetChecked(row, !Checked(row));
                 return;
             case SessionRow.Password or SessionRow.Map:
@@ -442,9 +437,6 @@ public sealed class CreateSessionModel
             case SessionRow.Practice:
                 Set(Setup with { Practice = on });
                 break;
-            case SessionRow.ExtraWeapons:
-                Set(Setup.WithExtraWeapons(on));
-                break;
         }
     }
 
@@ -500,7 +492,7 @@ public sealed class CreateSessionModel
         Set(fresh with
         {
             VoiceMode = Setup.VoiceMode, VoiceInLobby = Setup.VoiceInLobby, RandomMap = Setup.RandomMap, Revenge = Setup.Revenge,
-            AutoBalance = Setup.AutoBalance, Alternate = Setup.Alternate, Practice = Setup.Practice, Rifles = Setup.Rifles, ResponsiveSmoke = Setup.ResponsiveSmoke,
+            AutoBalance = Setup.AutoBalance, Alternate = Setup.Alternate, Practice = Setup.Practice, ResponsiveSmoke = Setup.ResponsiveSmoke,
             Bots = Setup.Bots, BotsPerSide = Setup.BotsPerSide, SpyBots = Setup.SpyBots, MercBots = Setup.MercBots, BotSkill = Setup.BotSkill,
             GamesInARow = Setup.Revenge ? LobbySetup.RevengeGames : Setup.GamesInARow, MaxPlayers = players,
         });

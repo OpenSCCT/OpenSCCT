@@ -471,7 +471,6 @@ public partial class CombatFxView : Node3D
             return any;
         }
 
-        // Every gun flashes. The M4A1-S is as loud as every rifle until a suppressor is fitted (MercRifles.NoiseScale).
         Add("SBase.SMuzzleGenerique", 1.5f + (rng.Next() * 2f), firstPerson ? new FVector(3.5f + (rng.Next() * 2f), 1f, 1f) : new FVector(1f, 1f, 1f));
         // The first-person Uzi and shotgun have no barrel flash; both shotguns add their spray (merc-guns.md).
         if (!(firstPerson && source is SWeaponDefense_Uzi or SWeaponDefense_Shotgun))

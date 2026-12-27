@@ -158,8 +158,8 @@ public static class PracticeBotCommands
             {
                 "rifle" => new(MercPrimarySelection.Rifle),
                 "uzi" => new(MercPrimarySelection.Uzi),
-                "shotgun" => new(MercPrimarySelection.ExtraWeapons(pc) ? MercPrimarySelection.Shotgun : MercPrimarySelection.OriginalShotgun),
-                _ => Loadouts.Team(pawn) is { } team ? MercPrimarySelection.Resolve(default, team, pc) : default,
+                "shotgun" => new(MercPrimarySelection.Shotgun),
+                _ => Loadouts.Team(pawn) is { } team ? MercPrimarySelection.Resolve(default, team) : default,
             };
             if (cls.IsNone || DeviceClasses.Spawn(pawn, cls, pawn, default, pawn.Location, pawn.Rotation) is not SWeaponDefense next) continue;
             var old = pawn.PrimaryWeapon ?? pawn.MyWeapon;
@@ -168,7 +168,6 @@ public static class PracticeBotCommands
             pawn.MyWeapon = pawn.PrimaryWeapon = null;
             if (pawn is SPAWNDEFENSE merc) merc.WeaponDummy = null;
             next.GiveTo(pawn);
-            pawn.PrimaryAttachmentMask = next.AttachmentMask;
             if (pawn is SPAWNDEFENSE equipped) equipped.WeaponDummy = next.Dummy;
             changed++;
         }

@@ -186,7 +186,7 @@ internal sealed partial class AccountStore : IDisposable
             row => row.GetInt64(0)))
         {
             AccountProgress progress = ProgressLocked(accountId);
-            foreach (Achievement achievement in Achievements.PrimaryMasteries)
+            foreach (Achievement achievement in Achievements.All.Where(a => a.Id.StartsWith("primary_", StringComparison.Ordinal)))
             {
                 var (current, target) = achievement.Goal(progress);
                 if (current < target || !progress.Earned.Add(achievement.Id)) continue;

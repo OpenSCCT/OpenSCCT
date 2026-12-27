@@ -223,8 +223,7 @@ public sealed class HudSimReader : IHudSource
                 SWeaponDefense_Shotgun => HudWeaponKind.Shotgun,
                 _ => HudWeaponKind.Rifle,
             };
-            s.ShowReticle = pawn.WeaponLoaded != 0 && !pc.bNoReticule && !s.LaserOn && !pc.bLaserEtaitAllume &&
-                weapon is not OpenScct.Game.Svm.MercRifle { AimRequested: true };
+            s.ShowReticle = pawn.WeaponLoaded != 0 && !pc.bNoReticule && !s.LaserOn && !pc.bLaserEtaitAllume;
             float range = weapon.MaxDispersion - weapon.MinDispersion;
             s.ReticleFrame = range > 0f ? (int)(10f * weapon.GetAccuracy() / range) : 0;
             s.ReticleHit = pc.fDateLastShootedPawn > 0f && pc.fDateLastShootedPawn + HudK.ReticleHitTime > pc.Level.TimeSeconds;

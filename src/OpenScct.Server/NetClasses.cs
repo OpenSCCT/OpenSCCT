@@ -82,10 +82,10 @@ public static class NetClasses
                 pawn.Functions.AddRange(equipment.Functions);
                 registry.Extend(type, pawn);
             }
-            if (typeof(MercRifle).IsAssignableFrom(type))
+            if (typeof(RetiredRifle).IsAssignableFrom(type))
             {
                 var aim = new RepExtension();
-                aim.Properties.Add(new(nameof(MercRifle.AimRequested), nameof(MercRifle.AimRequested), RepLeafKind.Bool));
+                aim.Properties.Add(new(nameof(RetiredRifle.AimRequested), nameof(RetiredRifle.AimRequested), RepLeafKind.Bool));
                 registry.Extend(type, aim);
             }
             if (typeof(SVitre).IsAssignableFrom(type))

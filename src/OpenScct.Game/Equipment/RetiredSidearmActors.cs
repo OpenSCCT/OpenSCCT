@@ -25,6 +25,7 @@ namespace OpenScct.Game.SBase
     {
         public int Kind;
         public SRateOfFireMode SidearmFireMode = SRateOfFireMode.ROF_Auto;
+        public bool AimRequested;
     }
 
     /// <summary>Its third-person part. It keeps the original rifle's mesh.</summary>

@@ -12,9 +12,8 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// The three original merc guns in a round with the default rules, granted the way a player gets them. The saved loadout
-/// asks for added guns and a pistol, which the default rules turn into the original gun and no pistol. Each gun is drawn
-/// from the eye, with its laser, through its scope where it has one, firing and reloading.
+/// The three original merc guns in a round, granted the way a player gets them. The first saved loadout still names a
+/// removed gun, which gives the original rifle. Each gun is drawn
 /// </summary>
 public sealed class OriginalGunsSmoke : SmokeTest
 {
@@ -23,8 +22,8 @@ public sealed class OriginalGunsSmoke : SmokeTest
     private static readonly (string Saved, string Gun, string Shot, int Clip, int Reserve, bool Scope)[] Guns =
     [
         ("Svm.M4A1S", MercPrimarySelection.Rifle, "rifle", 25, 125, true),
-        ("Svm.CompactSMG", MercPrimarySelection.Uzi, "uzi", 60, 360, false),
-        ("Svm.PumpShotgun", MercPrimarySelection.OriginalShotgun, "shotgun", 6, 50, false),
+        ("sbase.sweapondefense_uzi", MercPrimarySelection.Uzi, "uzi", 60, 360, false),
+        ("SBase.SWeaponDefense_Shotgun", MercPrimarySelection.Shotgun, "shotgun", 6, 50, false),
     ];
 
     private PlayRoot? _root;
@@ -72,8 +71,8 @@ public sealed class OriginalGunsSmoke : SmokeTest
             case 0:
                 if (pawn.MyWeapon is not SWeaponDefense gun || server.MyWeapon is not SWeaponDefense authority)
                     return Done(SmokeResult.Fail(want.Shot + ": the merc has no gun"));
-                string got = $"{WeaponAttachments.Key(gun)} {gun.ClipAmmo}/{gun.ClipMaxAmmo} of {gun.Ammo}/{gun.MaxAmmo}";
-                if (WeaponAttachments.Key(gun) != want.Gun || WeaponAttachments.Key(authority) != want.Gun)
+                string got = $"{gun.GetUcClass().Path} {gun.ClipAmmo}/{gun.ClipMaxAmmo} of {gun.Ammo}/{gun.MaxAmmo}";
+                if (gun.GetUcClass().Path != want.Gun || authority.GetUcClass().Path != want.Gun)
                     return Done(SmokeResult.Fail($"{want.Saved} gave {got}, expected {want.Gun}"));
                 if ((gun.ClipAmmo, gun.ClipMaxAmmo, gun.Ammo) != (want.Clip, want.Clip, want.Reserve))
                     return Done(SmokeResult.Fail($"{want.Shot}: {got}, expected {want.Clip} of {want.Reserve}"));

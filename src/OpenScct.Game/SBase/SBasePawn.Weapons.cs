@@ -4,11 +4,10 @@ public partial class SBasePawn
 {
     public SWeapon? LastBulletWeapon;
     public SWeapon? PrimaryWeapon;
-    // A remote viewer may receive only the primary dummy, without its first-person actor.
-    public int PrimaryAttachmentMask;
 
-    // Replicated by servers up to 0.8.172 that hand out carried pistols. Never written here, but part of the network
-    // layout (RetiredSidearmActors.cs).
+    // Replicated by servers up to 0.8.172 for attachments and carried pistols. Never written here, but part of the
+    // network layout (RetiredGunActors.cs, RetiredSidearmActors.cs).
+    public int PrimaryAttachmentMask;
     public MercSidearm? SidearmWeapon;
     public int ActiveWeaponSlot;
     public bool WeaponSwitching;

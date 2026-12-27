@@ -12,8 +12,8 @@ using Xunit;
 
 namespace OpenScct.Integration.Tests;
 
-/// <summary>Playing with releases up to 0.8.172, whose servers could hand out carried pistols (spec/additions/merc-sidearms.md).</summary>
-public sealed class RetiredSidearmCompatibilityTests
+/// <summary>Playing with releases up to 0.8.172, whose servers could hand out added guns and carried pistols (spec/additions/retired-weapons.md).</summary>
+public sealed class RetiredWeaponCompatibilityTests
 {
     private sealed class IdleBrain : BotBrain
     {
@@ -27,34 +27,37 @@ public sealed class RetiredSidearmCompatibilityTests
         Assert.Equal(0xE6C45B859F3BD207UL, NetClasses.Create().ComputeProtocolHash());
 
     [Fact]
-    public void HostedRulesAlwaysSayThatThereAreNoPistols()
+    public void HostedRulesAlwaysSayThatThereAreNoAddedGunsAndNoPistols()
     {
         // An older client reads a missing option as "on", so the rule is always written.
-        Assert.Contains("?SvmSidearms=0", new LobbySetup().ToGameOptions(2));
-        Assert.Contains("?SvmSidearms=0", new LobbySetup { Rifles = true }.ToGameOptions(2));
-        LobbySetup old = LobbySetup.FromOptions("?MapName=ClubE?SvmRifles=0?SvmSidearms=1");
-        Assert.False(old.ExtraWeapons);
-        Assert.Contains("?SvmSidearms=0", old.ToGameOptions(2));
+        // A release that had the rules on is read as off.
+        foreach (LobbySetup setup in new[] { new LobbySetup(), LobbySetup.FromOptions("?MapName=ClubE?SvmRifles=1?SvmSidearms=1") })
+        foreach (string text in new[] { setup.ToGameOptions(2), setup.ToOptions() })
+        {
+            Assert.Contains("?SvmSidearms=0", text);
+            Assert.Contains("?SvmRifles=0", text);
+            Assert.DoesNotContain("=1?SvmRifles", text);
+        }
+        // Unset rows of the lobby still compare equal with what an older host sent.
+        Assert.Equal(new LobbySetup { Map = "ClubE" }, LobbySetup.FromOptions("?MapName=ClubE?SvmRifles=1?SvmSidearms=1"));
     }
 
     [Fact]
-    public void AnOlderClientsPistolRequestIsRefusedAndItsMercKeepsHisGunAndGadgets()
+    public void AnOlderClientsRequestsGiveTheRifleAndNoPistol()
     {
         using var rig = new Rig();
         var (pawn, owner, _) = rig.Merc();
-        var authority = (SPlayerController)pawn.Controller!;
-        authority.GameReplicationInfo!.RiflesEnabled = true;
         pawn.PlayerReplicationInfo!.SvmSidearmsUnrestricted = true;
         PawnInventory.DeleteAllInventory(pawn);
         Loadouts.OpenGrant(pawn, EGameMode.GM_Multi);
-        Loadouts.ServerSpawnWeapon(owner, new ClassRef(MercPrimarySelection.Uzi));
-        foreach (var pistol in RetiredSidearms.All) Loadouts.ServerSpawnInventory(owner, new ClassRef(pistol.CarryId), WeaponAttachments.RedDot);
+        Loadouts.ServerSpawnWeapon(owner, new ClassRef("Svm.CompactSMG"));
+        foreach (var pistol in RetiredSidearms.All) Loadouts.ServerSpawnInventory(owner, new ClassRef(pistol.CarryId));
         rig.Tick(120);
         foreach (var view in new[] { pawn, owner })
         {
             Assert.Null(view.SidearmWeapon);
             Assert.Equal(0, view.ActiveWeaponSlot);
-            Assert.IsType<OpenScct.Game.Svm.CompactSMG>(view.MyWeapon);
+            Assert.IsType<SWeaponDefense>(view.MyWeapon);
         }
         Assert.Equal(EClientState.Joined, rig.Match.Bots[1].Session.State);
     }
@@ -108,6 +111,50 @@ public sealed class RetiredSidearmCompatibilityTests
             Assert.Equal(0, view.ActiveWeaponSlot);
             Assert.NotNull(view.WeaponDummy);
         }
+        Assert.All(rig.Match.Bots, b => Assert.Equal(EClientState.Joined, b.Session.State));
+    }
+
+    /// <summary>The authority plays a 0.8.172 server again, with "Extra weapons" on.</summary>
+    [Theory]
+    [InlineData("M4A1S", 20, 100, typeof(SWeaponDefense))]
+    [InlineData("AK47", 20, 110, typeof(SWeaponDefense))]
+    [InlineData("Galil", 20, 125, typeof(SWeaponDefense))]
+    [InlineData("Famas", 20, 120, typeof(SWeaponDefense))]
+    [InlineData("CompactSMG", 20, 120, typeof(SWeaponDefense_Uzi))]
+    [InlineData("PumpShotgun", 6, 50, typeof(SWeaponDefense_Shotgun))]
+    [InlineData("BoltRifle", 5, 45, typeof(SWeaponDefense))]
+    [InlineData("DesignatedMarksman", 20, 80, typeof(SWeaponDefense))]
+    public void AnOlderServersAddedGunReachesEverybodyAndItsShotsStayInStep(string name, int magazine, int ammo, System.Type looksLike)
+    {
+        using var rig = new Rig();
+        var (pawn, owner, observer) = rig.Merc();
+        rig.Match.ServerController(rig.Match.Bots[1])!.GameReplicationInfo!.RiflesEnabled = true;
+        PawnInventory.DeleteAllInventory(pawn);
+        var dummy = (SWeaponDefenseDummy)OpenScct.Game.Devices.DeviceClasses.Spawn(pawn, new ClassRef($"Svm.{name}Dummy"), pawn, default, pawn.Location, pawn.Rotation)!;
+        dummy.Instigator = pawn;
+        dummy.SetBase(pawn);
+        var gun = (SWeaponDefense)OpenScct.Game.Devices.DeviceClasses.Index.Find("Svm." + name)!.Create()!;
+        gun.Dummy = dummy;
+        pawn.XLevel.SpawnActor(gun, pawn.Location, pawn.Rotation, pawn, pawn);
+        gun.GiveTo(pawn);
+        gun.AttachmentMask = 0;
+        pawn.WeaponDummy = dummy;
+        pawn.PrimaryWeapon = pawn.MyWeapon = gun;
+        rig.Tick(180);
+        SPAWNDEFENSE late = rig.JoinLate(pawn);
+
+        var original = (SWeaponDefense)System.Activator.CreateInstance(looksLike)!;
+        foreach (var view in new[] { owner, observer, late })
+            Assert.Equal("Svm." + name + "Dummy", view.WeaponDummy!.GetUcClass().Path);
+        var held = Assert.IsAssignableFrom<SWeaponDefense>(owner.MyWeapon);
+        Assert.Equal("Svm." + name, held.GetUcClass().Path);
+        Assert.Equal(original.Mesh, held.Mesh);
+        Assert.Equal((magazine, magazine, ammo), (held.ClipAmmo, held.ClipMaxAmmo, held.Ammo));
+
+        held.FireWeapon();
+        rig.Tick(120);
+        Assert.Equal((magazine - 1, ammo - 1), (gun.ClipAmmo, gun.Ammo));
+        Assert.Equal((magazine - 1, ammo - 1), (held.ClipAmmo, held.Ammo));
         Assert.All(rig.Match.Bots, b => Assert.Equal(EClientState.Joined, b.Session.State));
     }
 

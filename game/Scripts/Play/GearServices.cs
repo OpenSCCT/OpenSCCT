@@ -39,13 +39,7 @@ public sealed class SettingsLoadoutSource : ILoadoutSource
 
     public ClassRef Weapon(bool Spy)
     {
-        if (Spy)
-        {
-            return Loadouts.SpyWeapon;
-        }
-
-        string merc = SettingsStore.Current.Loadout.MercWeapon;
-        return new ClassRef(MercPrimarySelection.SavedPreference(merc));
+        return Spy ? Loadouts.SpyWeapon : new ClassRef(MercPrimarySelection.SavedPreference(SettingsStore.Current.Loadout.MercWeapon));
     }
 }
 

@@ -470,8 +470,8 @@ public enum MapBrowserView
 /// </summary>
 public sealed class GameSettings
 {
-    /// <summary>3: one frame cap applies everywhere. 4: the renderer can be Automatic. 5: the original merc guns are the usual ones.</summary>
-    public const int Version = 5;
+    /// <summary>3: one frame cap applies everywhere. 4: the renderer can be Automatic.</summary>
+    public const int Version = 4;
 
     public static readonly string[] Responses = ["Linear", "CurveSoft", "CurveMedium", "CurveAggressive"];
 
@@ -1067,16 +1067,6 @@ public sealed class GameSettings
 
         // Every older file holds "Standard", chosen or not: it was the default and all values are written.
         if (FileVersion < 4 && Renderer == "Standard") Renderer = "Automatic";
-
-        // Older versions replaced the three original guns with these in every saved loadout. A gun the player picked
-        // himself (an AK-47) stays saved; matches without the extra weapons give its original counterpart.
-        if ((FileVersion < 5 || (root.ValueKind == JsonValueKind.Object && !root.TryGetProperty("version", out _))) && Loadout is { } loadout &&
-            (string.Equals(loadout.MercWeapon, WeaponAttachments.M4, StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(loadout.MercWeapon, MercPrimarySelection.Smg, StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(loadout.MercWeapon, MercPrimarySelection.Shotgun, StringComparison.OrdinalIgnoreCase)))
-        {
-            loadout.MercWeapon = MercPrimarySelection.Original(loadout.MercWeapon);
-        }
 
         FileVersion = Version;
 

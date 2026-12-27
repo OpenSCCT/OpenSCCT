@@ -444,23 +444,18 @@ public class DeathLivesRespawnTests
     // ---- the Merc Deathmatch respawn weapon (rules 17 to 21) ----------------------------------------------------
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void The_respawn_weapon_cycles_through_the_allowed_team_list_while_dead(bool rifles)
+    [InlineData("")]
+    [InlineData("?SvmRifles=1")] // the setup text of a release that had added guns
+    public void The_respawn_weapon_cycles_through_the_three_guns_while_dead(string options)
     {
-        (GameWorld w, SPlayerController[] p) = Match("?GameMode=7?LivesDEF=5?SvmRifles=" + (rifles ? "1" : "0"), "?Name=A", "?Name=B");
+        (GameWorld w, SPlayerController[] p) = Match("?GameMode=7?LivesDEF=5" + options, "?Name=A", "?Name=B");
         SPlayerController a = p[0];
         Assert.False(a.CanPickRespawnWeapon());
         a.GotoState("s_Dead");
         Assert.True(a.CanPickRespawnWeapon());
         Assert.Equal(-1, a.MercWeaponIndex(a.RespawnWeapon));
 
-        var remaining = new HashSet<ClassRef>();
-        if (!rifles)
-            remaining = [new("SBase.SWeaponDefense"), new("SBase.SWeaponDefense_Uzi"), new("SBase.SWeaponDefense_Shotgun")];
-        else
-            foreach (string rifle in new[] { "CompactSMG", "PumpShotgun", "M4A1S", "AK47", "Galil", "Famas", "BoltRifle", "DesignatedMarksman" })
-                remaining.Add(new ClassRef("Svm." + rifle));
+        var remaining = new HashSet<ClassRef> { new("SBase.SWeaponDefense"), new("SBase.SWeaponDefense_Uzi"), new("SBase.SWeaponDefense_Shotgun") };
         int count = remaining.Count;
         ClassRef first = default;
         for (int i = 0; i < count; i++)
@@ -486,12 +481,6 @@ public class DeathLivesRespawnTests
         Assert.Equal(uzi, plain[0].SpawnWeaponFor(uzi));
         Assert.Equal(uzi, plain[0].SpawnWeaponFor(new ClassRef("SBase.SWeaponDefense_Shotgun")));
         Assert.Equal(new ClassRef("SBase.SWeaponDefense"), Match("?GameMode=7", "?Name=B").Players[0].SpawnWeaponFor(new ClassRef("SBase.Nothing")));
-
-        (GameWorld _, SPlayerController[] dm) = Match("?GameMode=7?SvmRifles=1", "?Name=A");
-        var smg = new ClassRef("Svm.CompactSMG");
-        Assert.Equal(smg, dm[0].SpawnWeaponFor(uzi));
-        Assert.Equal(smg, dm[0].SpawnWeaponFor(new ClassRef("Svm.PumpShotgun")));
-        Assert.Equal(new ClassRef("Svm.M4A1S"), Match("?GameMode=7?SvmRifles=1", "?Name=B").Players[0].SpawnWeaponFor(new ClassRef("SBase.Nothing")));
     }
 
     [Fact]

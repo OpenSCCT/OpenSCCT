@@ -32,7 +32,7 @@ public sealed class StartupWeaponsSmoke : SmokeTest
             {
                 Name = "Startup smoke", Port = 0, LanPort = 0, LoopbackOnly = true, Listed = false, Upnp = false,
                 Setup = LobbySetup.ForMap("AquaE", OpenScct.Core.EGameMode.GM_Multi,
-                    _online.Catalog.Maps.GetMapSettings("AquaE"), 8) with { Rifles = true },
+                    _online.Catalog.Maps.GetMapSettings("AquaE"), 8),
             })) return Done(false, _online.LastError ?? "hosting failed");
             _online.Hosting!.Server.HostStarted += host =>
             {

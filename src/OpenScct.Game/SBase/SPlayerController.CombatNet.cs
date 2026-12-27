@@ -187,10 +187,10 @@ public partial class SPlayerController
                 taser.UseBulletSet();
                 break;
             case "ServerSpawnInventory" when target is SBasePawn pawn:
-                Loadouts.ServerSpawnInventory(pawn, new ClassRef(c.Name1.ToString()), c.Int1);
+                Loadouts.ServerSpawnInventory(pawn, new ClassRef(c.Name1.ToString()));
                 break;
             case "ServerSpawnWeapon" when target is SBasePawn pawn:
-                Loadouts.ServerSpawnWeapon(pawn, new ClassRef(c.Name1.ToString()), c.Int1);
+                Loadouts.ServerSpawnWeapon(pawn, new ClassRef(c.Name1.ToString()));
                 break;
             case "ServerChangeGear":
                 ServerChangeGear();

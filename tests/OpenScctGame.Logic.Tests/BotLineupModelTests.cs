@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using OpenScct.Core;
+using OpenScct.Core.Engine;
 using OpenScct.Game.AI;
 using OpenScct.Game.Equipment;
 using OpenScct.Net.Cosmetics;
@@ -43,17 +44,13 @@ public sealed class BotLineupModelTests
         Assert.Equal("SBase.SGadFlareLauncher", model.Bot.Gadgets[3]);
         model.UseUsualGadgets();
         Assert.True(model.Bot.IsDefault);
-        Assert.Equal([MercPrimarySelection.Rifle, MercPrimarySelection.Uzi, MercPrimarySelection.OriginalShotgun], model.Gear(model.Bot).Weapons);
+        Assert.Equal([MercPrimarySelection.Rifle, MercPrimarySelection.Uzi, MercPrimarySelection.Shotgun], model.Gear(model.Bot).Weapons);
         model.ChooseWeapon("Svm.AK47");
         Assert.Equal(MercPrimarySelection.Rifle, model.Gear(model.Bot).ChosenWeapon);
         Assert.Contains(CosmeticSlot.GunAr, model.LookSlots); // What he carries here: the original rifle.
 
-        model = new BotLineupModel(BotLineup.Empty, Setup.WithExtraWeapons(true), 0, 0);
-        model.Select((1, 1));
         model.ChooseWeapon(MercPrimarySelection.Shotgun);
-        Assert.Equal([CosmeticSlot.Body, CosmeticSlot.Light], model.LookSlots); // The added shotgun has no finishes.
-        model.ChooseWeapon("Svm.AK47");
-        Assert.Contains(CosmeticSlot.AK47, model.LookSlots);
+        Assert.Contains(CosmeticSlot.GunShotgun, model.LookSlots);
     }
 
     [Fact]
@@ -61,7 +58,6 @@ public sealed class BotLineupModelTests
     {
         LobbySetup strict = Setup with
         {
-            Rifles = false,
             Alternate = (AlternateRules.Default with { On = true, SpyGadgetCount = 2 }).WithGadget(0, 0, false),
         };
         var model = new BotLineupModel(BotLineup.Empty, strict, 0, 0);
@@ -75,7 +71,7 @@ public sealed class BotLineupModelTests
             Assert.All(bots, b => Assert.False(b.Look.IsDefault));
             Assert.All(bots, b => Assert.Contains(b.Gadgets, BotLineupModel.IsUsed));
             Assert.All(bots.Where(b => b.Team == 0), b => Assert.True(b.Gadgets.Count == 2 && !b.Gadgets.Contains("SBase.SGadSmokeGrenade") && b.Weapon == ""));
-            Assert.All(bots.Where(b => b.Team == 1), b => Assert.False(MercPrimarySelection.RequiresRifleOption(b.Weapon)));
+            Assert.All(bots.Where(b => b.Team == 1), b => Assert.Null(RetiredGuns.Find(b.Weapon)));
         }
 
         model.ResetAll();

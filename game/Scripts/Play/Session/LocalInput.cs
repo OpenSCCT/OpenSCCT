@@ -277,11 +277,6 @@ public static class PlayerCommands
                 pc.eventSwitchHeadset(command.Arg);
                 return true;
             case "SWITCHBINOCULARVISION":
-                if (pc.SBPawn?.MyWeapon is OpenScct.Game.Svm.MercRifle rifle)
-                {
-                    rifle.SetAiming(pc, !rifle.AimRequested);
-                    return true;
-                }
                 pc.eventSwitchBinocularVision();
                 return true;
             case "SETWALK":
@@ -295,11 +290,6 @@ public static class PlayerCommands
                 else pc.bFastSpeed = true;
                 return true;
             case "SETSCOPE":
-                if (pc.SBPawn?.MyWeapon is OpenScct.Game.Svm.MercRifle aimedRifle)
-                {
-                    aimedRifle.SetAiming(pc, command.Arg != 0);
-                    return true;
-                }
                 if (pc.SBPawn is SPAWNDEFENSE && pc.bBinocularVision != (command.Arg != 0))
                 {
                     if (command.Arg != 0) pc.eventSwitchBinocularVision();
