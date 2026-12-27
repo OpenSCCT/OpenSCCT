@@ -26,6 +26,9 @@ public partial class EffectMaterial : ShaderMaterial
         Rebuild();
     }
 
+    // Animated every frame by the beams and marks: names made once.
+    private static readonly StringName s_colorName = "effect_color", s_scaleName = "effect_uv_scale", s_offsetName = "effect_uv_offset";
+
     public BaseMaterial3D.ShadingModeEnum ShadingMode
     {
         get => BaseMaterial3D.ShadingModeEnum.Unshaded;
@@ -53,14 +56,14 @@ public partial class EffectMaterial : ShaderMaterial
     public int StencilFlags { get => _stencilFlags; set { _stencilFlags = value; Rebuild(); } }
     public BaseMaterial3D.StencilCompareEnum StencilCompare { get => _compare; set { _compare = value; Rebuild(); } }
     public int StencilReference { get => _reference; set { _reference = value; Rebuild(); } }
-    public Color AlbedoColor { get => _color; set { _color = value; SetShaderParameter("effect_color", value); } }
+    public Color AlbedoColor { get => _color; set { _color = value; SetShaderParameter(s_colorName, value); } }
     public Texture2D? AlbedoTexture
     {
         get => _texture;
         set { _texture = value; SetShaderParameter("effect_texture", value is null ? default(Variant) : Variant.From(value)); SetShaderParameter("effect_has_texture", value is not null); }
     }
-    public Vector3 Uv1Scale { get => _scale; set { _scale = value; SetShaderParameter("effect_uv_scale", value); } }
-    public Vector3 Uv1Offset { get => _offset; set { _offset = value; SetShaderParameter("effect_uv_offset", value); } }
+    public Vector3 Uv1Scale { get => _scale; set { _scale = value; SetShaderParameter(s_scaleName, value); } }
+    public Vector3 Uv1Offset { get => _offset; set { _offset = value; SetShaderParameter(s_offsetName, value); } }
 
     private void Rebuild()
     {

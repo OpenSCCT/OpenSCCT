@@ -16,7 +16,8 @@ namespace OpenScctGame.Render;
 /// height, grey vertex colour round(255 x clamp((Falloff - d) / Falloff x FadeScale, 0, 1)) at distance d. A sheet is
 /// drawn while it lies in [min, max) of its axis, its grey is not 0 and it is within m_maxDistFromCamera of the camera;
 /// the walk stops at the first step that draws neither sheet. One texture repeat per m_RainMatScale uu, from a per-sheet
-/// offset, then the material's panner. A negative FadeScale (Stat*) draws nothing. docs/RENDERING.md#rain-volumes.
+/// offset, then the material's panner. A negative FadeScale draws the sheets beyond Falloff instead of those within it:
+/// Stat* (Falloff 12, D 26, FadeScale -2) has its nearest sheets at 13 uu, grey 0.17. docs/RENDERING.md#rain-volumes.
 /// </summary>
 [PortOf("eng:Render.RainVolumes", Spec = "docs/RENDERING.md#rain-volumes")]
 public sealed class RainVolumes
@@ -206,7 +207,8 @@ public sealed class RainVolumes
         _mesh.SurfaceSetColor(colour);
         _mesh.SurfaceSetUV(new Vector2(u, v));
         _mesh.SurfaceAddVertex(position);
-        RdVertices.AddRange([position.X, position.Y, position.Z, u, v, colour.R]);
+        ReadOnlySpan<float> vertex = [position.X, position.Y, position.Z, u, v, colour.R];
+        RdVertices.AddRange(vertex);
         (ShaderMaterial material, int first, int count) = RdRuns[^1];
         RdRuns[^1] = (material, first, count + 1);
     }

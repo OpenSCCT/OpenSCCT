@@ -211,7 +211,8 @@ public sealed class EaxSourceRoute(string dryBus, string roomBus, AudioEffect di
     }
     private EaxSourceLevels _direct = new(float.NaN, float.NaN), _room = new(float.NaN, float.NaN);
     private float _reference = float.NaN;
-    private readonly float[] _dryValues = new float[3], _roomValues = new float[3], _spatialValues = new float[4];
+    private static readonly EffectSettings s_filterSettings = new(3), s_spatialSettings = new(4);
+    private readonly float[] _spatialValues = new float[4];
     private bool _headphones;
     private bool _spatialConfigured;
     public int SpatializerLatency => binaural?.Call("get_latency_samples").AsInt32() ?? 0;
@@ -238,32 +239,31 @@ public sealed class EaxSourceRoute(string dryBus, string roomBus, AudioEffect di
             _spatialValues[2] == direction.Z && _spatialValues[3] == (headphones ? 1 : 0)) return;
         _spatialValues[0] = direction.X; _spatialValues[1] = direction.Y; _spatialValues[2] = direction.Z;
         _spatialValues[3] = headphones ? 1 : 0;
-        if (!binaural.Call("configure", _spatialValues).AsBool())
+        if (!s_spatialSettings.Send(binaural, _spatialValues))
             throw new InvalidOperationException("Invalid binaural source direction.");
     }
     public void Set(EaxSourceLevels dry, EaxSourceLevels wet, float reference)
     {
         if (_direct != dry || _reference != reference)
         {
-            if (!Configure(direct, DryBus, dry, reference, _dryValues))
+            if (!Configure(direct, DryBus, dry, reference))
                 throw new InvalidOperationException("Invalid EAX direct-source filter.");
             _direct = dry;
         }
         if (_room != wet || _reference != reference)
         {
-            if (!Configure(room, RoomBus, wet, reference, _roomValues))
+            if (!Configure(room, RoomBus, wet, reference))
                 throw new InvalidOperationException("Invalid EAX room-source filter.");
             _room = wet;
         }
         _reference = reference;
     }
 
-    private static bool Configure(AudioEffect effect, string bus, EaxSourceLevels levels, float reference, float[] values)
+    private static bool Configure(AudioEffect effect, string bus, EaxSourceLevels levels, float reference)
     {
         if (effect is not AudioEffectHighShelfFilter filter)
         {
-            values[0] = levels.Gain; values[1] = levels.GainHF; values[2] = reference;
-            return effect.Call("configure", values).AsBool();
+            return s_filterSettings.Send(effect, [levels.Gain, levels.GainHF, reference]);
         }
         filter.CutoffHz = Math.Clamp(reference, 1, 20500);
         filter.Gain = Math.Clamp(levels.GainHF, 0.0001f, 4);

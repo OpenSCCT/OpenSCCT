@@ -209,6 +209,10 @@ public sealed partial class SpyLaserView : Node3D
         return (start, hit, (hit - start).SafeNormal());
     }
 
+    // Set every frame: a name made from a string each time is one more object for the finalizer.
+    private static readonly StringName s_projOrigin = "proj_origin", s_projX = "proj_x", s_projY = "proj_y", s_projZ = "proj_z",
+        s_projShape = "proj_shape", s_uvOffset = "uv_offset";
+
     private static readonly Name BoneLaser = new("Laser");
     private static readonly Name BoneRightHand = new("B R Hand");
     private static readonly Name BoneLeftHand = new("B L Hand");
@@ -231,11 +235,11 @@ public sealed partial class SpyLaserView : Node3D
         dot.GlobalTransform = new Transform3D(new Basis(side * width, up * width, -along * depth), centre);
         var material = (ShaderMaterial)dot.MaterialOverride;
         Vector3 origin = centre - along * (depth * 0.5f);
-        material.SetShaderParameter("proj_origin", new Vector4(origin.X, origin.Y, origin.Z, depth));
-        material.SetShaderParameter("proj_x", along);
-        material.SetShaderParameter("proj_y", side);
-        material.SetShaderParameter("proj_z", -up);
-        material.SetShaderParameter("proj_shape", new Vector4(width * 0.5f, width * 0.5f, 0f, projectOnBackfaces ? 1f : 0f));
+        material.SetShaderParameter(s_projOrigin, new Vector4(origin.X, origin.Y, origin.Z, depth));
+        material.SetShaderParameter(s_projX, along);
+        material.SetShaderParameter(s_projY, side);
+        material.SetShaderParameter(s_projZ, -up);
+        material.SetShaderParameter(s_projShape, new Vector4(width * 0.5f, width * 0.5f, 0f, projectOnBackfaces ? 1f : 0f));
     }
 
     private const string DotShaderCode = "shader_type spatial;\n"
@@ -488,7 +492,7 @@ public sealed partial class SpyLaserView : Node3D
         material.Uv1Offset = new Vector3(offset.X, offset.Y, 0f);
         // The thermal pass must sample the same moving core as the additive colour pass.
         if (material.NextPass is ShaderMaterial thermal)
-            thermal.SetShaderParameter("uv_offset", offset);
+            thermal.SetShaderParameter(s_uvOffset, offset);
     }
 
     /// <summary>
