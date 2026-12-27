@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .sidearm_models import append, values
+from .glb_edit import append, values
 from .writers.glb import ARRAY_BUFFER, ELEMENT_ARRAY_BUFFER, pack_glb, read_glb
 
 

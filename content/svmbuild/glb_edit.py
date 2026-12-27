@@ -1,6 +1,4 @@
-"""Assemble authored pistol parts onto the player's converted merc arms without shipping retail geometry."""
-from copy import deepcopy
-from pathlib import Path
+"""Read, edit and write GLB files: accessors, buffers and node transforms."""
 import json
 import struct
 import numpy as np
@@ -68,7 +66,3 @@ def world_matrices(doc):
         return cache[i]
     return [get(i) for i in range(len(doc['nodes']))],parents
 
-
-def assemble(chars_dir,pistol):
-    from .pistol_arms import assemble as assemble_authored_arms
-    assemble_authored_arms(chars_dir,pistol)
