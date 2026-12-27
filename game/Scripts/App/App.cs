@@ -103,6 +103,7 @@ public partial class App : Node
             return;
         }
         if (RestartedOnVulkan()) return;
+        Audio.TestMute.Apply();
         if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--svm-animation-probe") >= 0)
         { GD.Print("OPENSCCT_ANIMATION_RUNTIME=1"); GetTree().Quit(); return; }
         Options = LaunchOptions.Parse(OS.GetCmdlineUserArgs());
