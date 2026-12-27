@@ -398,13 +398,13 @@ public sealed class NavGraph
         internal int PenaltyCalls;
     }
 
-    private PathSearch? _sync;
+    private readonly System.Threading.ThreadLocal<PathSearch> _sync = new(() => new PathSearch());
 
     /// <summary>
-    /// The graph's own search, for a search run from start to end in one call (one at a time per graph: searches
-    /// run on the host's thread).
+    /// The graph's own search, for a search run from start to end in one call (one at a time per thread:
+    /// the matches of a hub share a map's graph and each runs on a thread of its own).
     /// </summary>
-    internal PathSearch SharedSearch => _sync ??= new PathSearch();
+    internal PathSearch SharedSearch => _sync.Value!;
 
     /// <summary>
     /// Starts <paramref name="search"/> on the path <see cref="FindPath"/> describes, expanding nothing yet. False
@@ -630,14 +630,14 @@ public sealed class NavGraph
     /// <summary>
     /// Recomputes reachability into caller-owned storage, with exactly <see cref="NodeCount"/> entries. Reusing
     /// this storage avoids a graph-sized allocation on every bot decision; costs and blocked routes are still
-    /// evaluated afresh. Like <see cref="FindPath"/>, searches run one at a time on the host's thread.
+    /// evaluated afresh. Searches run one at a time per thread, as with <see cref="FindPath"/>.
     /// </summary>
     public void CostsFrom(int from, Span<float> costs, float maxCost = float.MaxValue,
         IReadOnlySet<int>? badLinks = null, IReadOnlySet<int>? badEdges = null)
     {
-        _syncSweep ??= new CostSweep();
-        BeginCosts(_syncSweep, from, costs, maxCost, badLinks, badEdges);
-        StepCosts(_syncSweep, costs, int.MaxValue);
+        CostSweep sweep = _syncSweep.Value!;
+        BeginCosts(sweep, from, costs, maxCost, badLinks, badEdges);
+        StepCosts(sweep, costs, int.MaxValue);
     }
 
     /// <summary>
@@ -656,7 +656,7 @@ public sealed class NavGraph
         public bool Running { get; internal set; }
     }
 
-    private CostSweep? _syncSweep;
+    private readonly System.Threading.ThreadLocal<CostSweep> _syncSweep = new(() => new CostSweep());
 
     /// <summary>
     /// Starts <paramref name="sweep"/> from <paramref name="from"/> into <paramref name="costs"/> (one entry per
