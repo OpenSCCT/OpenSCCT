@@ -11,7 +11,7 @@ using OpenScctGame.Tutorials;
 namespace OpenScctGame.UI;
 
 /// <summary>The pages that carry the "In the light" bar, left to right. Q and E (LB and RB) step between them.</summary>
-public enum LightTab { Home, Play, Armoury }
+public enum LightTab { Home, Play, Armoury, Career }
 
 /// <summary>
 /// The bar along the top of the "In the light" pages (docs/MENUS.md): the places to go, who is online, the account and
@@ -46,7 +46,7 @@ public partial class LightTopBar : PanelContainer
         Tab(line, LightTab.Home, "TabHome", "Home", stay);
         Tab(line, LightTab.Play, "TabPlay", "Play", stay);
         Tab(line, LightTab.Armoury, "Armoury", "Armoury", stay);
-        Add(line, "StatsPage", "Career", () => FrontEnd.ShowStats(GetTree()));
+        Tab(line, LightTab.Career, "StatsPage", "Career", stay);
         Add(line, "Tutorials", "Learn", () => TutorialsScreen.Show(GetTree()));
         line.AddChild(new Control { Name = "Gap", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         _online = UiLight.Label("PlayersOnline", string.Empty, 18, UiLight.Dim);
@@ -105,6 +105,7 @@ public partial class LightTopBar : PanelContainer
     {
         if (tab == LightTab.Home) FrontEnd.ShowMainMenu(GetTree());
         else if (tab == LightTab.Armoury) FrontEnd.ShowArmoury(GetTree());
+        else if (tab == LightTab.Career) FrontEnd.ShowStats(GetTree());
         else FrontEnd.ShowServerBrowser(GetTree());
     }
 

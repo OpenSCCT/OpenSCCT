@@ -280,7 +280,11 @@ public sealed class PlayLightSmoke : SmokeTest
         if (_frames == SettleFrames)
         {
             Press(tree, Key.E);
-            Expect(tree.CurrentScene is ArmouryScreen, "E left the last page");
+            Expect(tree.CurrentScene is StatsScreen, "E did not go on to Career");
+            Press(tree, Key.E);
+            Expect(tree.CurrentScene is StatsScreen, "E left the last page");
+            Press(tree, Key.Q);
+            Expect(tree.CurrentScene is ArmouryScreen, "Q did not go back to the Armoury");
             Press(tree, Key.Q);
             Expect(tree.CurrentScene is ServerBrowserScreen, "Q did not go back to Play");
             return SmokeResult.Running;

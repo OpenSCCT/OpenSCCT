@@ -55,6 +55,12 @@ public partial class AchievementsScreen : MenuPage
     public override void _Ready()
     {
         Name = "Achievements";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         _selected = InitialAchievement;
         BuildFrame("Achievements", BodyWidth, responsive: true);
         Body.AddThemeConstantOverride("separation", 12);
@@ -126,6 +132,7 @@ public partial class AchievementsScreen : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
+        if (_light) ProcessLight();
         FitHeight();
         if (_refresh is { IsCompleted: true } refresh)
         {
@@ -223,6 +230,12 @@ public partial class AchievementsScreen : MenuPage
 
     private void Rebuild()
     {
+        if (_light)
+        {
+            RebuildLight();
+            return;
+        }
+
         foreach (Node child in _list!.GetChildren())
         {
             _list.RemoveChild(child);

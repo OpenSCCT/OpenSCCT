@@ -16,12 +16,9 @@ namespace OpenScctGame.UI;
 /// </summary>
 public partial class ArmouryScreen
 {
-    private const int LightThumb = 128;
-
     private readonly List<(CosmeticItem? Item, LightCosmeticTile Tile)> _tiles = [];
     private readonly List<LightButton> _slotRows = [];
     private readonly List<Label> _viewCaptions = [], _viewWords = [];
-    private readonly List<(Label Cap, string Keyboard, string Pad, Label Text)> _keys = [];
     private readonly HashSet<string> _open = new(StringComparer.Ordinal);
     private bool _light, _padInUse, _settingsOpen;
     private PlayRowSize? _lightSize;
@@ -29,16 +26,15 @@ public partial class ArmouryScreen
     private MenuDashboardService? _data;
     private IDisposable? _watch;
     private HBoxContainer? _lightMain, _lightHead, _lightMiddle;
-    private VBoxContainer? _lightLeft, _slotList, _nav, _finishes, _settingsView, _panelText;
-    private PanelContainer? _lightFooter, _panel;
-    private MarginContainer? _panelMargin;
+    private VBoxContainer? _lightLeft, _slotList, _nav, _finishes, _settingsView;
+    private LightItemPanel? _panel;
+    private LightKeys? _keys;
     private GridContainer? _tileGrid;
     private LightScroll? _tileScroll, _settingsScroll;
     private LightChoices? _sides, _source;
     private LightValueRow? _settingsRow, _showOthers, _showMine;
     private LightButton? _achievements, _unlockEverything, _reloadLook, _keepLook;
-    private Label? _lightHeading, _finishNote, _itemName, _itemHow, _itemCount, _itemState, _sourceNote, _syncCaption, _syncStatus;
-    private ColorRect? _bar, _barFill;
+    private Label? _lightHeading, _finishNote, _sourceNote, _syncCaption, _syncStatus;
     private CosmeticItem? _tried;
     private Control? _lastFocus;
     private AccountInfo? _shownAccount;
@@ -79,8 +75,11 @@ public partial class ArmouryScreen
         BuildLightNav();
         BuildFinishes();
         BuildLightSettings();
-        BuildLightPanel();
-        BuildLightKeys();
+        _panel = new LightItemPanel();
+        _lightMain.AddChild(_panel);
+        _preview = _panel.Preview;
+        _keys = new LightKeys(LeaveLight, ("Drag", string.Empty, "Turn the model"), ("Enter", "A", "Select"), ("Tab", string.Empty, "Next group"));
+        PageCanvas.AddChild(_keys);
         if (AccountService.HasMaster && AccountSettings.Current.SignedIn) _refresh = AccountService.Call(c => c.AccountAsync());
         ShowLightSide(_side);
         FocusTile();
@@ -172,62 +171,6 @@ public partial class ArmouryScreen
         }
     }
 
-    private void BuildLightPanel()
-    {
-        _panel = new PanelContainer { Name = "ItemPanel" };
-        _panel.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Slate));
-        _lightMain!.AddChild(_panel);
-        var column = new VBoxContainer { Name = "Column" };
-        column.AddThemeConstantOverride("separation", 0);
-        _panel.AddChild(column);
-        var stage = new PanelContainer { Name = "Stage", SizeFlagsVertical = SizeFlags.ExpandFill };
-        stage.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Ink));
-        column.AddChild(stage);
-        _preview = new CosmeticPreview(new Vector2(200f, 160f));
-        stage.AddChild(_preview);
-        _panelMargin = new MarginContainer { Name = "Margin" };
-        column.AddChild(_panelMargin);
-        _panelText = new VBoxContainer { Name = "ItemText" };
-        _panelMargin.AddChild(_panelText);
-        _itemName = UiLight.Trimmed(UiLight.Label("ItemName", string.Empty, 28, UiLight.Text, UiLight.Bold));
-        _panelText.AddChild(_itemName);
-        _itemHow = UiLight.Label("ItemHow", string.Empty, 18, UiLight.Note);
-        _itemHow.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _itemHow.VerticalAlignment = VerticalAlignment.Top;
-        _panelText.AddChild(_itemHow);
-        _bar = new ColorRect { Name = "Progress", Color = UiLight.Ink, CustomMinimumSize = new Vector2(0f, 8f), MouseFilter = MouseFilterEnum.Ignore };
-        _barFill = new ColorRect { Name = "Fill", Color = UiLight.Paper, AnchorBottom = 1f, MouseFilter = MouseFilterEnum.Ignore };
-        _bar.AddChild(_barFill);
-        _panelText.AddChild(_bar);
-        var state = new HBoxContainer { Name = "State" };
-        _panelText.AddChild(state);
-        _itemState = UiLight.Trimmed(UiLight.Label("ItemState", string.Empty, 18, UiLight.Text, UiLight.Semi));
-        state.AddChild(_itemState);
-        _itemCount = UiLight.Label("ItemCount", string.Empty, 18, UiLight.Text, UiLight.Semi);
-        state.AddChild(_itemCount);
-    }
-
-    private void BuildLightKeys()
-    {
-        _lightFooter = new PanelContainer { Name = "ArmouryFooter", AnchorRight = 1f, AnchorTop = 1f, AnchorBottom = 1f, GrowVertical = GrowDirection.Begin };
-        PageCanvas.AddChild(_lightFooter);
-        var line = new HBoxContainer { Name = "Line", Alignment = BoxContainer.AlignmentMode.End };
-        line.AddThemeConstantOverride("separation", 9);
-        _lightFooter.AddChild(line);
-        foreach ((string keyboard, string pad, string text) in new[] { ("Drag", string.Empty, "Turn the model"), ("Enter", "A", "Select"), ("Tab", string.Empty, "Next group"), ("Esc", "B", string.Empty) })
-        {
-            Label cap = UiLight.KeyCap(keyboard), label = UiLight.Label("Text", text + "  ", 16, UiLight.Note);
-            line.AddChild(cap);
-            if (text.Length > 0) line.AddChild(label);
-            _keys.Add((cap, keyboard, pad, label));
-        }
-
-        var back = new LightButton("Back", LeaveLight) { Text = "Back", Padding = 9f };
-        back.AddThemeFontSizeOverride("font_size", 16);
-        back.Relight();
-        line.AddChild(back);
-    }
-
     // ---- values -----------------------------------------------------------------------------------------------------
 
     /// <summary>
@@ -236,6 +179,9 @@ public partial class ArmouryScreen
     /// </summary>
     private static IEnumerable<CosmeticSlot> LightSlots(CosmeticSide side) => CosmeticCatalog.SlotsOf(side).Where(s =>
         s is CosmeticSlot.Body or CosmeticSlot.Light || CosmeticPreview.AssetFor(side, s) != CosmeticPreview.AssetFor(side, CosmeticSlot.Body));
+
+    /// <summary>Whether something can still wear the item (<see cref="LightSlots"/>).</summary>
+    internal static bool Wearable(CosmeticItem item) => LightSlots(item.Side).Contains(item.Slot);
 
     private void ShowLightSide(CosmeticSide side)
     {
@@ -296,7 +242,7 @@ public partial class ArmouryScreen
 
         void Add(CosmeticItem? item)
         {
-            var tile = new LightCosmeticTile("Item" + (item?.Id ?? _slot + ".retail").Replace('.', '_'), item?.Name ?? "Retail", () => Press(item));
+            var tile = new LightCosmeticTile("Item" + (item?.Id ?? _slot + ".retail").Replace('.', '_'), item?.Name ?? "Retail", () => Press(item)) { Item = item };
             tile.FocusEntered += () =>
             {
                 _tried = item;
@@ -401,18 +347,14 @@ public partial class ArmouryScreen
         _preview!.ShowLook(_side, Look(_side).With(_slot, item), _slot);
         bool open = IsOpen(item), worn = ReferenceEquals(Look(_side)[_slot], item);
         AchievementInfo? from = From(item);
-        _itemName!.Text = item?.Name ?? "Retail";
-        _itemName.TooltipText = _itemName.Text;
         // The list of a signed-out player, or of an older server, does not name every finish. The game's own does.
         string how = from is not null ? from.Title + ": " + from.Description
             : item is not null && Achievements.All.FirstOrDefault(a => a.Rewards.Contains(item.Id)) is { } known ? known.Title + ": " + known.Description
             : "Unlocked as your account advances.";
-        _itemHow!.Text = item is null ? "The original look." : how;
         bool count = !open && from is { Target: > 1 };
-        _bar!.Visible = count;
-        _barFill!.AnchorRight = count ? Math.Clamp((float)from!.Current / from.Target, 0f, 1f) : 0f;
-        _itemCount!.Text = count ? Count(from!) : string.Empty;
-        _itemState!.Text = worn ? "Equipped" : open ? "Select to equip" : ProgressSourceBar.Offline ? "Select to unlock here" : "Locked";
+        _panel!.Set(item?.Name ?? "Retail", item is null ? "The original look." : how,
+            worn ? "Equipped" : open ? "Select to equip" : ProgressSourceBar.Offline ? "Select to unlock here" : "Locked",
+            count ? Count(from!) : string.Empty, count ? (float)from!.Current / from.Target : 0f);
     }
 
     private void OnLightData()
@@ -437,14 +379,12 @@ public partial class ArmouryScreen
         _topBar?.Fit(compact, edge, LayoutSize.X);
         if (_lightSize == size) return;
         _lightSize = size;
-        float foot = compact ? 40f : 56f, gap = compact ? 12f : medium ? 18f : 28f;
+        float foot = _keys!.Fit(size), gap = compact ? 12f : medium ? 18f : 28f;
         _lightMain!.OffsetLeft = edge;
         _lightMain.OffsetRight = -edge;
         _lightMain.OffsetTop = (_topBar is null ? 0f : compact ? 56f : 72f) + gap;
         _lightMain.OffsetBottom = -foot - gap;
         _lightMain.AddThemeConstantOverride("separation", compact ? 12 : 28);
-        _lightFooter!.OffsetTop = -foot;
-        _lightFooter.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Bar, edge - 9f));
         _lightLeft!.AddThemeConstantOverride("separation", compact ? 8 : medium ? 12 : 20);
         _lightMiddle!.AddThemeConstantOverride("separation", compact ? 10 : 28);
         _lightHeading!.AddThemeFontSizeOverride("font_size", compact ? 23 : medium ? 32 : 40);
@@ -474,16 +414,7 @@ public partial class ArmouryScreen
         _showOthers!.Fit(compact);
         _showMine!.Fit(compact);
         foreach (LightButton button in new[] { _unlockEverything!, _reloadLook!, _keepLook! }) Size(button, compact ? 38f : 48f, 10f, compact ? 15 : 18);
-        _panel!.CustomMinimumSize = new Vector2(compact ? 252f : medium ? 380f : 500f, 0f);
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
-            _panelMargin!.AddThemeConstantOverride(side, compact ? 12 : medium ? 16 : 26);
-        _panelText!.AddThemeConstantOverride("separation", compact ? 5 : 10);
-        _itemName!.AddThemeFontSizeOverride("font_size", compact ? 19 : medium ? 24 : 30);
-        int words2 = compact ? 14 : medium ? 16 : 19;
-        foreach (Label label in new[] { _itemHow!, _itemState!, _itemCount! }) label.AddThemeFontSizeOverride("font_size", words2);
-        _itemHow!.AddThemeConstantOverride("line_spacing", -3);
-        // Room for the longest words, so that the model does not move from one finish to the next.
-        _itemHow.CustomMinimumSize = new Vector2(0f, words2 * (compact ? 5f : 3.2f));
+        _panel!.Fit(size);
 
         static void Size(LightButton button, float tall, float padding, int font)
         {
@@ -500,24 +431,8 @@ public partial class ArmouryScreen
         // As many finishes side by side as have room.
         int columns = Math.Max(2, (int)(_tileScroll!.Size.X / (_lightSize == PlayRowSize.Compact ? 145f : 172f)));
         if (_finishes!.Visible && _tileGrid!.Columns != columns) _tileGrid.Columns = columns;
-        // The pictures come a few a frame: some slots have sixty.
-        int load = 3;
-        foreach ((CosmeticItem? item, LightCosmeticTile tile) in _tiles)
-        {
-            if (item is null || tile.Picture is not null || tile.HasMeta("asked")) continue;
-            tile.SetMeta("asked", true);
-            tile.Picture = CosmeticThumbs.For(item, LightThumb);
-            if (--load == 0) break;
-        }
-
-        bool pad = _padInUse && SettingsStore.Current.Pad.Enabled;
-        foreach ((Label cap, string keyboard, string padKey, Label text) in _keys)
-        {
-            string key = pad ? padKey : keyboard;
-            if (key.Length > 0 && cap.Text != key) cap.Text = key;
-            cap.Visible = text.Visible = key.Length > 0;
-        }
-
+        LightCosmeticTile.LoadSome(_tiles.Select(t => t.Tile));
+        _keys!.ShowKeys(_padInUse && SettingsStore.Current.Pad.Enabled);
         if (!IsVisibleInTree() || GetChildren().Concat(PageCanvas.GetChildren()).Any(c => c is ConfirmBox && !c.IsQueuedForDeletion())) return;
         if (GetViewport().GuiGetFocusOwner() is { } focus && focus.IsVisibleInTree())
         {
@@ -538,7 +453,7 @@ public partial class ArmouryScreen
         if (!_light) return;
         _padInUse = LightTopBar.FromPad(@event, _padInUse);
         if (!IsVisibleInTree() || @event is not InputEventKey { Pressed: true, Keycode: Key.Tab } key || key.IsCommandOrControlPressed() || key.AltPressed) return;
-        if (GetViewport().GuiGetFocusOwner() is not { } focus || !_lightMain!.IsAncestorOf(focus) && !_lightFooter!.IsAncestorOf(focus) && _topBar?.IsAncestorOf(focus) != true) return;
+        if (GetViewport().GuiGetFocusOwner() is not { } focus || !_lightMain!.IsAncestorOf(focus) && !_keys!.IsAncestorOf(focus) && _topBar?.IsAncestorOf(focus) != true) return;
         UiLight.NextGroup(LightGroups(), focus, key.ShiftPressed).GrabFocus();
         GetViewport().SetInputAsHandled();
     }
@@ -571,7 +486,7 @@ public partial class ArmouryScreen
         yield return (_sides!.Current!, [_sides]);
         yield return (_slotRows.FirstOrDefault(r => r.Name == "SlotTab" + _slot) ?? _slotRows[0], [_slotList!]);
         yield return (_settingsRow!, _achievements is null ? [_settingsRow!] : [_settingsRow!, _achievements]);
-        yield return ((Control)_lightFooter!.FindChild("Back", true, false), [_lightFooter]);
+        yield return (_keys!.BackButton, [_keys]);
         if (_topBar is not null) yield return ((Control)_topBar.FindChild("Armoury", true, false), [_topBar]);
     }
 }

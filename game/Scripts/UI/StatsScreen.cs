@@ -33,6 +33,12 @@ public partial class StatsScreen : MenuPage
     public override void _Ready()
     {
         Name = "Stats";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         BuildFrame("Player stats", 1180f, responsive: true);
         PageCanvas.GetNode<ScrollContainer>("BodyScroll").AddChild(new CareerScroll());
         _service = AccountService.Get(GetTree());
@@ -92,6 +98,7 @@ public partial class StatsScreen : MenuPage
     {
         _service.Changed -= Rebuild;
         OfflineProgressStore.Changed -= Rebuild;
+        _frame?.Release();
     }
 
     private void Refresh()
@@ -110,6 +117,7 @@ public partial class StatsScreen : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
+        if (_light) ProcessLight();
         if (_refresh is not { IsCompleted: true } task) return;
         _refresh = null;
         if (task.IsCompletedSuccessfully && AccountSettings.Current.SignedIn && task.Result.Id == AccountSettings.Current.AccountId)
@@ -166,6 +174,12 @@ public partial class StatsScreen : MenuPage
     private void Rebuild()
     {
         bool offline = ProgressSourceBar.Offline;
+        if (_light)
+        {
+            ShowCareer(offline ? OfflineProgressStore.Account : AccountSettings.Current.SignedIn || AccountSettings.Isolated ? _service.Account : null);
+            return;
+        }
+
         _reset.Visible = offline;
         _prestige.Visible = offline && OfflineProgressStore.Current.Rank.CanPrestige;
         _refreshButton.Visible = !offline;
@@ -224,7 +238,7 @@ public partial class StatsScreen : MenuPage
         if (_category is "Gadgets" or "Weapons" or "Maps")
         {
             foreach (var group in rows.GroupBy(r => r.Label.Split(" · ")[0]))
-                AddGroup(grid, group.Key, group.Select(r => r with { Label = r.Label[(r.Label.IndexOf(" · ", StringComparison.Ordinal) + 3)..] }));
+                AddGroup(grid, group.Key, group.Select(r => r.Label.Contains(" · ", StringComparison.Ordinal) ? r with { Label = r.Label[(r.Label.IndexOf(" · ", StringComparison.Ordinal) + 3)..] } : r));
         }
         else if (_category == "Overview")
         {

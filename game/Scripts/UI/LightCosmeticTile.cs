@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
+using OpenScct.Net.Cosmetics;
 
 namespace OpenScctGame.UI;
 
@@ -45,6 +48,35 @@ public partial class LightCosmeticTile : LightButton
         Relight();
     }
 
+    /// <summary>What the tile's picture shows, or null for none.</summary>
+    public CosmeticItem? Item { get; init; }
+
+    /// <summary>A long title goes on to a second line. The picture gives up the room.</summary>
+    public bool TwoLines
+    {
+        get => _title.MaxLinesVisible == 2;
+        init
+        {
+            if (!value) return;
+            _title.TextOverrunBehavior = TextServer.OverrunBehavior.NoTrimming;
+            _title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _title.MaxLinesVisible = 2;
+        }
+    }
+
+    /// <summary>The picture has been looked up.</summary>
+    public bool Loaded { get; private set; }
+
+    /// <summary>Loads a few of the missing pictures. Called each frame: some lists have sixty and more.</summary>
+    public static void LoadSome(IEnumerable<LightCosmeticTile> tiles)
+    {
+        foreach (LightCosmeticTile tile in tiles.Where(t => !t.Loaded && t.Item is not null).Take(3))
+        {
+            tile.Loaded = true;
+            tile.Picture = CosmeticThumbs.For(tile.Item!, 128);
+        }
+    }
+
     public string Title => _title.Text;
 
     public string Note => _note.Text;
@@ -71,6 +103,16 @@ public partial class LightCosmeticTile : LightButton
         _title.AddThemeFontSizeOverride("font_size", compact ? 15 : medium ? 16 : 18);
         _note.AddThemeFontSizeOverride("font_size", compact ? 13 : medium ? 14 : 16);
         foreach (Label label in new[] { _title, _note }) label.AddThemeConstantOverride("line_spacing", -4);
+        if (TwoLines)
+        {
+            // A label that wraps asks for no height of its own.
+            int letters = compact ? 13 : medium ? 15 : 16;
+            float line = _title.GetThemeFont("font").GetHeight(letters) - 4f;
+            _title.AddThemeFontSizeOverride("font_size", letters);
+            _title.CustomMinimumSize = new Vector2(0f, line * 2f);
+            CustomMinimumSize += new Vector2(0f, line - 4f);
+        }
+
         Relight();
     }
 }

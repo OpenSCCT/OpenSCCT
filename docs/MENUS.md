@@ -75,7 +75,8 @@ tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game 
 `light` is a look in progress. The main menu (`MainMenu.Light.cs`), the Play page (`ServerBrowserScreen.Light.cs`),
 Create a session (`HostScreen.Light.cs`), the Lobby Room (`LobbyRoomScreen.Light.cs`), its Match rules
 (`LobbyRoomScreen.LightRules.cs`), the Loadout page (`GearMenu.Light.cs`), the Briefing (`LightBriefing.cs`), the
-Strategic map (`StrategicMapScreen.Light.cs`), the Armoury (`ArmouryScreen.Light.cs`) and every question (`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
+Strategic map (`StrategicMapScreen.Light.cs`), the Armoury (`ArmouryScreen.Light.cs`), Career (`StatsScreen.Light.cs` and
+`AchievementsScreen.Light.cs`) and every question (`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
 It stays opt-in until it is approved. Browser builds keep their own menu.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
@@ -193,6 +194,16 @@ and which look to keep when the account has another one. Opened from the lobby o
 
 The `armoury-light` smoke checks it from 800×600 to 4K, every finish of every slot at three sizes, the keys, wearing and
 unlocking, and that this PC's look and the account's stay apart.
+
+Career has four parts beside its heading. Overview shows the level, both sides' records, the three unlocks nearest to their
+goal and the last matches. Achievements shows each one as a picture of what it unlocks, with the lit one on the model. All
+stats has every counter of `StatsModel` under headings. Match history opens the existing page, which has the modern look.
+`CareerModel` picks the unlocks and matches. A match that only the account's history has shows no side, because the server
+does not say which one was played. An achievement is listed when it unlocks nothing or something that can still be worn, by
+the same rule as the Armoury's slots. A round total appears beside a side's wins only when both were counted together.
+
+The `career-light` smoke checks it from 800×600 to 4K: a full, new, older and signed-out career, every counter, every
+achievement's words and picture, the keys, a scoreboard and the question before an offline reset.
 
 The loading page between maps is the original's (GUI.loading): "Loading...", the mode's picture (common `L_Story`,
 `L_diskhunt`, `L_Death`) and name, and the map's explanation of the mode for the player's side
