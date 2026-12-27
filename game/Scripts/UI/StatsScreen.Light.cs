@@ -460,7 +460,7 @@ public partial class StatsScreen
         }
     }
 
-    private float StatsWidth => LayoutSize.X - (_frame!.Size == PlayRowSize.Compact ? 210f : 340f);
+    private float StatsWidth => LayoutSize.X - 2f * UiLight.Edge(_frame!.Size == PlayRowSize.Compact, LayoutSize) - (_frame.Size == PlayRowSize.Compact ? 170f : 244f);
 
     // ---- layout and keys --------------------------------------------------------------------------------------------
 

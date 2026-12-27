@@ -1016,7 +1016,8 @@ through `OpenScct.Server.ProcessOptions` (affinity on Windows and Linux).
 **Crash reports** (rl:ac.crash): an exception nothing catches (any thread, or a faulted task nobody awaited) writes
 `crash-<utc>.log` into the user data folder, next to `settings.json`, with the build, the OS, the map and mode being
 played and the managed stack (`CrashLog`). Exceptions inside Godot's callbacks are caught and printed by Godot;
-native crashes keep Godot's handler.
+native crashes keep Godot's handler. A request to the master server that got no answer and that nobody waits for
+any more is a line in `godot.log`, not a report (`MasterException.IsMissedAnswer`).
 
 `--svm-smoke=frame-rate` (`Smoke/FrameRateSmoke.cs`) checks it through the player's path: the spy plays SteeE as the
 launchers run it, and for each case of `SVM_FRAMERATE_CASES` (default `monitor,60,144,165,240,unlimited,monitor-vsync,

@@ -27,10 +27,7 @@ public sealed class PlayLightSmoke : SmokeTest
     private const string Password = "lantern";
 
     private static readonly Vector2I[] Sizes =
-    [
-        new(800, 600), new(1024, 768), new(1280, 720), new(1280, 800), new(1600, 900), new(1920, 1080),
-        new(2560, 1440), new(3440, 1440), new(3840, 1080), new(3840, 2160),
-    ];
+    LightSizes.All;
 
     private static readonly string[] States = ["busy", "quiet", "loading", "offline", "no-server", "long"];
 

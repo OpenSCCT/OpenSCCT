@@ -207,6 +207,7 @@ public partial class LobbyRoomScreen
             _settingsCanvas.Scale = Vector2.One * scale;
             _settingsCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
             _settingsCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
+            RedrawSoon(_settingsCanvas);
         }
         if (_settingsCanvas.Size != Size / scale) _settingsCanvas.Size = Size / scale;
         LobbyPanels.FitDialog(_settingsPanel, _settingsCanvas.Size, new Vector2(1500, 820));

@@ -295,6 +295,16 @@ public sealed partial class NavFollower
         Failed = false;
     }
 
+    private FVector _shunned;
+    private float _shunUntil = -100f;
+
+    /// <summary>Plans made before <paramref name="until"/> go round <paramref name="at"/>, where something is in the way that the graph does not know.</summary>
+    public void Shun(FVector at, float until)
+    {
+        _shunned = at;
+        _shunUntil = until;
+    }
+
     /// <summary>Plans to the goal now, the whole search in this call.</summary>
     private bool Plan(Pawn pawn)
     {
@@ -331,6 +341,14 @@ public sealed partial class NavFollower
         {
             Func<int, float>? inner = _penalty;
             penalty = n => (_avoid.Contains(n) ? 5000f : 0f) + (inner?.Invoke(n) ?? 0f);
+        }
+
+        if (_world.Now < _shunUntil)
+        {
+            Func<int, float>? inner = penalty;
+            FVector shunned = _shunned;
+            penalty = n => (Horizontal(g.Node(n).Floor - shunned) < AiK.ShunRadius && MathF.Abs(g.Node(n).Floor.Z - shunned.Z) < 200f ? 5000f : 0f) +
+                (inner?.Invoke(n) ?? 0f);
         }
 
         if (!g.BeginPath(search, from, to, _stealth, penalty, BlockedLinks(), float.MaxValue, BlockedEdges(), allowPartial: true,

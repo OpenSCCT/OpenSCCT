@@ -31,7 +31,14 @@ public static class CrashLog
 
         s_folder = folder;
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Write(e.ExceptionObject as Exception, e.IsTerminating ? "unhandled (terminating)" : "unhandled");
-        TaskScheduler.UnobservedTaskException += (_, e) => Write(e.Exception, "unobserved task");
+        TaskScheduler.UnobservedTaskException += (_, e) => Unobserved(e.Exception);
+    }
+
+    /// <summary>A request to the master server that nobody waited for any more is a line in the log, not a crash.</summary>
+    private static void Unobserved(AggregateException error)
+    {
+        if (MasterException.IsMissedAnswer(error)) Godot.GD.Print("Online: " + (error.InnerException?.Message ?? "a request was given up"));
+        else Write(error, "unobserved task");
     }
 
     /// <summary>Writes a report for <paramref name="error"/>; returns its path, or null when it could not be written.</summary>
