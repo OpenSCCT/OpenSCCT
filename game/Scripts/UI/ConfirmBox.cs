@@ -63,6 +63,11 @@ public partial class ConfirmBox : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = UiStyle.MenuTheme;
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
 
         // A dim layer over the page keeps it from taking clicks while the question is open.
         var dim = new ColorRect { Name = "Dim", Color = new Color(0f, 0f, 0f, 0.55f), MouseFilter = MouseFilterEnum.Stop };

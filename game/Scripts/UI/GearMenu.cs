@@ -44,6 +44,12 @@ public partial class GearMenu : MenuPage
 
     public override void _Ready()
     {
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         BuildFrame("Equipment", 1380f, responsive: true);
         PageButton("Cancel", () => Closed?.Invoke(), "Cancel");
         var swap = PageButton(_model?.Spy == true ? "Switch to Merc" : "Switch to Spy",
@@ -61,6 +67,12 @@ public partial class GearMenu : MenuPage
 
     public override void _Input(InputEvent e)
     {
+        if (_light)
+        {
+            LightInput(e);
+            return;
+        }
+
         if (OwnKeys && IsVisibleInTree() && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
         {
             GetViewport().SetInputAsHandled();
@@ -71,6 +83,12 @@ public partial class GearMenu : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
+        if (_light)
+        {
+            ProcessLight();
+            return;
+        }
+
         if (_waitingForTeam && TeamModelSource?.Invoke() is { } next && next.Spy != _model?.Spy)
         {
             _waitingForTeam = false;
@@ -271,16 +289,7 @@ public partial class GearMenu : MenuPage
             _details.AddChild(new HSeparator());
             Stat("DAMAGE", "Head / body");
             foreach (int metres in new[] { 0, 10, 25, 50 })
-            {
-                int body = WeaponRules.DistanceDamage(weapon, metres * 100f);
-                int head = body * 3;
-                if (weapon is SWeaponDefense_Shotgun shotgun)
-                {
-                    body = (int)(body * 9 * shotgun.TotalShotgunDamageMultipler);
-                    head = (int)(head * 9 * shotgun.TotalShotgunDamageMultipler);
-                }
-                Stat(metres + " m", metres * 100f > weapon.ShootingRange ? "Out of range" : $"{head} / {body}");
-            }
+                Stat(metres + " m", DamageAt(weapon, metres));
             _details.AddChild(Text(weapon is SWeaponDefense_Shotgun
                 ? "Maximum if all 9 pellets hit the same zone. Spread usually reduces damage."
                 : "Against a standing Spy. Limbs deal less damage. Damage falls with distance.", 11, Muted));
@@ -293,11 +302,28 @@ public partial class GearMenu : MenuPage
         else if (Item(path) is SGadget gadget)
         {
             _details.AddChild(new HSeparator());
-            Stat("USES", path == OpenScct.Game.Svm.CloneGadget.ClassPath ? "Recharges every 60 s" : path == OpenScct.Game.Svm.MineHackGadget.ClassPath ? "2 per life" : gadget.Charge > 0 ? gadget.Charge.ToString() : "Reusable");
+            Stat("USES", UsesOf(gadget, path));
             if (path == OpenScct.Game.Svm.MineHackGadget.ClassPath) Stat("HACK TIME", "Hold for 3 s");
             if (_model!.RequiredLevel(path) > 0) Stat("UNLOCK", "Level " + _model.RequiredLevel(path));
         }
     }
+
+    /// <summary>What a hit to the head and to the body takes at a distance.</summary>
+    private static string DamageAt(SWeaponDefense weapon, int metres)
+    {
+        int body = WeaponRules.DistanceDamage(weapon, metres * 100f);
+        int head = body * 3;
+        if (weapon is SWeaponDefense_Shotgun shotgun)
+        {
+            body = (int)(body * 9 * shotgun.TotalShotgunDamageMultipler);
+            head = (int)(head * 9 * shotgun.TotalShotgunDamageMultipler);
+        }
+
+        return metres * 100f > weapon.ShootingRange ? "Out of range" : $"{head} / {body}";
+    }
+
+    private static string UsesOf(SGadget gadget, string path) => path == OpenScct.Game.Svm.CloneGadget.ClassPath ? "Recharges every 60 s"
+        : path == OpenScct.Game.Svm.MineHackGadget.ClassPath ? "2 per life" : gadget.Charge > 0 ? gadget.Charge.ToString() : "Reusable";
 
     private void Stat(string caption, string value)
     {

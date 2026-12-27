@@ -148,6 +148,12 @@ public partial class LobbyRoomScreen
 
     private void RefreshSettingsSummary()
     {
+        if (_light)
+        {
+            RefreshLightRules();
+            return;
+        }
+
         if (Parameters is null || Session is null || _settingsMapTitle is null) return;
         _settingsMapTitle.Text = Parameters.Text(SessionRow.Map);
         _settingsVoiceHint!.Text = Parameters.VoiceHint;
@@ -188,6 +194,12 @@ public partial class LobbyRoomScreen
 
     private void FitSettingsPanel()
     {
+        if (_light)
+        {
+            FitLightRulesCanvas();
+            return;
+        }
+
         if (_settingsCanvas is null || _settingsPanel is null || _settingsColumns is null) return;
         float scale = Math.Max(1, Math.Min(Size.X / 1600f, Size.Y / 900f));
         if (_settingsCanvas.Scale.X != scale)
@@ -207,6 +219,7 @@ public partial class LobbyRoomScreen
 
     private void FocusSettingsMap()
     {
+        if (_light) return;
         SettingsTabs!.CurrentTab = 0;
         if (SettingsPicker is { Visible: true } picker)
         {
