@@ -481,4 +481,10 @@ public static class AiK
 
     /// <summary>A route plan that waits for one of the side's searches is made at once after this many ticks in a row (0.1 s).</summary>
     public const int PlanWaitTicks = 6;
+
+    /// <summary>
+    /// How a body behind something see-through counts in EMF, by the share of its picture that is left: a body glows
+    /// against a dim picture, so four tenths of it are as good as all (play choice).
+    /// </summary>
+    public const float EmfThroughGain = 2.5f;
 }

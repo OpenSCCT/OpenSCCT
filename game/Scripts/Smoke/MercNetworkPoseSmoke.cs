@@ -15,7 +15,7 @@ using OpenScctGame.Views;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>Draws remote sidearm and gas knockout poses through the snapshot and skeleton paths.</summary>
+/// <summary>Draws remote gun, grenade and gas knockout poses through the snapshot and skeleton paths.</summary>
 public sealed class MercNetworkPoseSmoke : SmokeTest
 {
     public const string TestName = "merc-network-pose";
@@ -42,7 +42,7 @@ public sealed class MercNetworkPoseSmoke : SmokeTest
     private ClientSession? _replay;
     private DemoPlaybackTransport? _playback;
     private uint _demoTick, _demoEnd;
-    private int _pistolClipBefore;
+    private int _clipBefore;
     private int _demoFps = Sim.Hz;
     private double _demoFraction;
     private StreamWriter? _poseTrace;
@@ -88,8 +88,7 @@ public sealed class MercNetworkPoseSmoke : SmokeTest
             if (_frame % 6 == 0) _owner.eventAltFire(1f);
         }
         else _owner.bAltFire = 0;
-        if (_frame is 250 or 300 or 350 or 400) _owner.SwapWeapon();
-        if (_frame == 420) _pistolClipBefore = ((MercSidearm)_owner.SBPawn!.MyWeapon!).ClipAmmo;
+        if (_frame == 420) _clipBefore = ((SWeaponDefense)_owner.SBPawn!.MyWeapon!).ClipAmmo;
         _mercBrain.Input = _frame is >= 420 and < 465
             ? new BotInput { View = new FRotator((int)(MathF.Sin((_frame - 420) * .15f) * 9000), (_frame - 420) * 500, 0),
                 FireHeld = _frame % 18 < 3, FirePressed = _frame % 18 == 0 }
@@ -103,23 +102,22 @@ public sealed class MercNetworkPoseSmoke : SmokeTest
         if (++_frame == 30)
         {
             _idleHeadY = headY;
-            _pendingShot = "pistol-standing";
+            _pendingShot = "gun-standing";
             if (!_view.Attachments!.TryGetWeapon(out _, out SkeletalModel? gun) || gun is null)
-                return Finish(SmokeResult.Fail("Remote pistol attachment missing"));
+                return Finish(SmokeResult.Fail("Remote gun attachment missing"));
         }
-        if (_frame == 45) _pendingShot = "pistol-side";
+        if (_frame == 45) _pendingShot = "gun-side";
         if (!_throw && _seen.PawnAnim[SBasePawn.WEAPONCHANNEL].BlendAlpha > .5f &&
             _seen.PawnAnim[SBasePawn.WEAPONCHANNEL].Sequence == new Name("ReloStSpFd1"))
-        { _throw = true; _pendingShot = "pistol-grenade"; }
-        if (_frame is 255 or 305 or 355 or 405) _pendingShot = "swap-" + _frame;
-        if (_frame is 432 or 452) _pendingShot = "pistol-aim-fire-" + _frame;
+        { _throw = true; _pendingShot = "gun-grenade"; }
+        if (_frame is 432 or 452) _pendingShot = "gun-aim-fire-" + _frame;
         if (_frame == 470)
         {
-            if (((MercSidearm)_owner.SBPawn!.MyWeapon!).ClipAmmo >= _pistolClipBefore)
-                return Finish(SmokeResult.Fail("Pistol input did not fire after weapon swaps"));
+            if (((SWeaponDefense)_owner.SBPawn!.MyWeapon!).ClipAmmo >= _clipBefore)
+                return Finish(SmokeResult.Fail("Fire input did nothing after rapid grenade taps"));
             if (_seen.PawnAnim[SBasePawn.WEAPONCHANNEL].BlendAlpha > .01f)
-                return Finish(SmokeResult.Fail("Grenade overlay stuck after rapid taps and swaps"));
-            _pendingShot = "pistol-after-spam";
+                return Finish(SmokeResult.Fail("Grenade overlay stuck after rapid taps"));
+            _pendingShot = "gun-after-spam";
         }
         if (_frame == 480)
         {
@@ -127,7 +125,7 @@ public sealed class MercNetworkPoseSmoke : SmokeTest
             gas.Instigator = _match!.ServerController(_match.Bots[0])!.Pawn;
         }
         if (!_fall && _seen.bSleeping && _seen.PawnAnim[0].Frame is > .2f and < .8f)
-        { _fall = true; _pendingShot = "pistol-falling-asleep"; }
+        { _fall = true; _pendingShot = "gun-falling-asleep"; }
         if (!_sleep && _seen.bSleeping && _owner.IsInState("s_LyingOnGround") && _seen.PawnAnim[0].Frame > .9f)
         {
             if (_idleHeadY - headY < .4f)
@@ -135,12 +133,12 @@ public sealed class MercNetworkPoseSmoke : SmokeTest
             for (int c = 1; c < PawnAnimation.ChannelCount; c++)
                 if (_view.DrawnChannels[c].Alpha > .01f)
                     return Finish(SmokeResult.Fail($"Sleeping overlay {c} remains at {_view.DrawnChannels[c].Alpha}"));
-            _sleep = true; _pendingShot = "pistol-asleep";
+            _sleep = true; _pendingShot = "gun-asleep";
         }
-        if (_sleep && !_wake && !_seen.bSleeping) { _wake = true; _pendingShot = "pistol-waking"; }
+        if (_sleep && !_wake && !_seen.bSleeping) { _wake = true; _pendingShot = "gun-waking"; }
         if (_frame < 30 * Sim.Hz) return SmokeResult.Running;
         return Finish(_fall && _sleep && _wake && _throw
-            ? SmokeResult.Pass($"Listen server, 35ms jitter/loss: remote pistol aim/fire, rapid grenade taps, swaps, rendered fall, sleep and wake; {_folder}")
+            ? SmokeResult.Pass($"Listen server, 35ms jitter/loss: remote aim/fire, rapid grenade taps, rendered fall, sleep and wake; {_folder}")
             : SmokeResult.Fail($"Missing transitions: grenade={_throw}, fall={_fall}, sleep={_sleep}, wake={_wake}"));
     }
 
@@ -191,14 +189,12 @@ public sealed class MercNetworkPoseSmoke : SmokeTest
         _owner = _match.Bots[1].Controller!;
         _body = (SBasePawn)_authority.Pawn!;
         _body.Health = 10000;
-        SidearmEquipment.Give(_body, SidearmKind.Suppressed);
         var grenade = _authority.XLevel.SpawnActor(new SGadFragGrenade(), _body.Location, default, _body, _body)!;
         grenade.GiveTo(_body); grenade.Charge = 1;
-        StepNetwork(120); _owner.SwapWeapon(); StepNetwork(120);
+        StepNetwork(240);
         _body.SelectedGadget = grenade;
         _owner.SBPawn!.SelectedGadget = (SGadFragGrenade)_match.Bots[1].Session.Driver.FindActorByNetGuid((uint)grenade.ActorId)!;
         _seen = (SBasePawn)_match.Bots[0].Session.Driver.FindActorByNetGuid((uint)_body.ActorId)!;
-        if (_seen.ActiveWeaponSlot != 1) throw new InvalidOperationException("Remote pistol selection did not replicate");
         BuildViewport(context);
         if (_blast)
         {

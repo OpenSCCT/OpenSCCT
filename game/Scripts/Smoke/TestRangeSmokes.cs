@@ -90,6 +90,13 @@ public static class TestRange
     public static void Place(PlaySession session, Func<ServerHost, SPlayerController?> pawnOf, FVector feet, int yaw)
     {
         ArgumentNullException.ThrowIfNull(session);
+        Place(session.Host, pawnOf, feet, yaw);
+    }
+
+    /// <summary>The same for a server the smoke runs itself.</summary>
+    public static void Place(ServerHost server, Func<ServerHost, SPlayerController?> pawnOf, FVector feet, int yaw)
+    {
+        ArgumentNullException.ThrowIfNull(server);
         Action<ServerHost>? once = null;
         once = host =>
         {
@@ -111,7 +118,7 @@ public static class TestRange
                 moves.ReinitPawn();
             }
         };
-        session.Host.BeforeWorldTick += once;
+        server.BeforeWorldTick += once;
     }
 
     /// <summary>

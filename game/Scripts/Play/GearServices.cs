@@ -37,17 +37,9 @@ public sealed class SettingsLoadoutSource : ILoadoutSource
     public ClassRef[] Gadgets(bool Spy) =>
         Array.ConvertAll(SettingsStore.Current.Loadout.GadgetsOf(Spy), p => p.Length == 0 ? default : new ClassRef(p));
 
-    public ClassRef Sidearm() => new(SettingsStore.Current.Loadout.MercSidearm);
-
     public ClassRef Weapon(bool Spy)
     {
-        if (Spy)
-        {
-            return Loadouts.SpyWeapon;
-        }
-
-        string merc = SettingsStore.Current.Loadout.MercWeapon;
-        return new ClassRef(MercPrimarySelection.SavedPreference(merc));
+        return Spy ? Loadouts.SpyWeapon : new ClassRef(MercPrimarySelection.SavedPreference(SettingsStore.Current.Loadout.MercWeapon));
     }
 }
 

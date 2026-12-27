@@ -324,13 +324,12 @@ public sealed class ResponsiveSmokeTests(ITestOutputHelper output)
     [InlineData(0, false, true)]
     [InlineData(0, true, true)]
     [InlineData(1, false, false)]
-    [InlineData(2, false, false)]
     [InlineData(3, false, false)]
     [InlineData(3, true, false)]
     public void ActualWeaponRaysClearHitsAndMissesIncludingScopeAndPellets(int kind, bool hit, bool scoped)
     {
         CombatScene scene = Scene(); var (pc, pawn) = GadgetKit.Local(scene, false, new FVector(-200, 0, 0));
-        SWeaponDefense weapon = kind switch { 1 => new SWeaponDefense_Uzi(), 2 => new MercSidearm(), 3 => new SWeaponDefense_Shotgun(), _ => new SWeaponDefense() };
+        SWeaponDefense weapon = kind switch { 1 => new SWeaponDefense_Uzi(), 3 => new SWeaponDefense_Shotgun(), _ => new SWeaponDefense() };
         weapon = scene.Give(weapon, pawn); weapon.GiveTo(pawn); pawn.WeaponLoaded = 2;
         SSmokeEmitter cloud = Cloud(scene); scene.Run(2);
         if (scoped) pc.GotoState(new Name("s_Binoculars_Def"));

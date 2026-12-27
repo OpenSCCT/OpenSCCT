@@ -57,22 +57,6 @@ public sealed class MenuCreateSessionTests
     }
 
     [Fact]
-    public void OlderHostPreferencesUpgradeWhenStartingANewMatchAndRemoteRulesRemainExplicit()
-    {
-        var previous = new LobbySetup { Map = "SteeE", Rifles = false, Sidearms = false, ResponsiveSmoke = false, TimeLimit = 11 };
-        var fresh = Page(previous.WithStandardFeatures());
-        Assert.True(fresh.Setup.Rifles && fresh.Setup.Sidearms);
-        Assert.False(fresh.Setup.ResponsiveSmoke);
-        Assert.True((previous with { ResponsiveSmoke = true }).WithStandardFeatures().ResponsiveSmoke);
-        Assert.Equal(previous.TimeLimit, fresh.Setup.TimeLimit);
-
-        var remote = Page(previous);
-        remote.SelectMode(EGameMode.GM_DiskHunt);
-        remote.SelectMap("WildX");
-        Assert.False(remote.Setup.Rifles || remote.Setup.Sidearms || remote.Setup.ResponsiveSmoke);
-    }
-
-    [Fact]
     public void ThePageOpensWithTheMapsRulesAndTheProfileDefaults()
     {
         CreateSessionModel page = Page();

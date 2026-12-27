@@ -29,7 +29,7 @@ public sealed record BotProfile(byte Team, int Number)
     ];
 
     private static readonly string[] s_weapons =
-        MercPrimarySelection.Catalogue(new STeamDefenseur().ClassWeapon.Select(c => c.Path ?? string.Empty), riflesEnabled: true);
+        new STeamDefenseur().ClassWeapon.Select(c => c.Path ?? string.Empty).Where(p => p.Length > 0).ToArray();
 
     /// <summary>"" for the usual name (SpyBot1).</summary>
     public string Name { get; init; } = string.Empty;
@@ -69,9 +69,11 @@ public sealed record BotProfile(byte Team, int Number)
     /// A name of letters, digits, spaces and _ - . ' only, at most <see cref="MaxNameLength"/> characters. Login
     /// options are cut at '?' and '=', and '#' marks a guest's tag, so none of them can be in a name.
     /// </summary>
-    public static string CleanName(string? name)
+    public static string CleanName(string? name) => CleanName(name, MaxNameLength);
+
+    internal static string CleanName(string? name, int maxLength)
     {
-        var sb = new StringBuilder(MaxNameLength);
+        var sb = new StringBuilder(maxLength);
         foreach (char c in (name ?? string.Empty).Trim())
         {
             bool space = char.IsWhiteSpace(c);
@@ -80,7 +82,7 @@ public sealed record BotProfile(byte Team, int Number)
                 sb.Append(space ? ' ' : c);
             }
 
-            if (sb.Length == MaxNameLength)
+            if (sb.Length == maxLength)
             {
                 break;
             }

@@ -10,12 +10,13 @@ namespace OpenScct.Game.SBase;
 public partial class SPlayerController
 {
     /// <remarks>
-    /// Not ported here: the free-fly PlayerMove and MyProcessMove (they need the MoveSmooth native), the HUD toggle
-    /// of GadTorcheSwitch, and the ignored input functions that have no state dispatch yet. Fire and AltFire are
+    /// Not ported here: the free-fly PlayerMove and MyProcessMove (they need the MoveSmooth native) and the
+    /// ignored input functions that have no state dispatch yet. Fire and AltFire are
     /// ignored (the spectating states below give Fire its meaning); damage is ignored by the combat dispatch.
     /// </remarks>
     [Uc("SBase.SPlayerController.s_BaseSpectating")]
-    public class s_BaseSpectating : UcActorState, IPlayerTick, IAntiBugTellServerIAmDead, IFire, IAltFire, ISwitchHeadset
+    public class s_BaseSpectating : UcActorState, IPlayerTick, IAntiBugTellServerIAmDead, IFire, IAltFire, ISwitchHeadset,
+        IGadTorcheSwitch
     {
         public static readonly s_BaseSpectating Instance = new(UcMeta.s_BaseSpectating, null);
 
@@ -54,6 +55,17 @@ public partial class SPlayerController
             };
             goggle.CurrentMode = goggle.CurrentMode == mode ? SGoggle.REN_DynLight : mode;
             goggle.Activate();
+        }
+
+        /// <summary>Hides the HUD and shows it again (rule 6). EndState always shows it.</summary>
+        [Uc("SBase.SPlayerController.s_BaseSpectating.GadTorcheSwitch", Sha1 = "195ba5734d741a206a18fb286ba8412ffc11077d")]
+        [PortOf("uc:SBase.SPlayerController:s_BaseSpectating.GadTorcheSwitch", Spec = "spec/game/spectating.md#rules")]
+        public void GadTorcheSwitch(SPlayerController self)
+        {
+            if (self.myHUD is { } hud)
+            {
+                hud.bHideHUD = !hud.bHideHUD;
+            }
         }
 
         [Uc("SBase.SPlayerController.s_BaseSpectating.BeginState", Sha1 = "e8843a4cbfa520331982a18eb02ec92e3a49b4d0")]

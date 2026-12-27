@@ -229,6 +229,15 @@ internal sealed class RdObjects
 
     /// <summary>Adds the visible meshes under <paramref name="root"/> (main thread, after <see cref="Begin"/>).</summary>
     private readonly HashSet<ulong> _prepared = [];
+    // Nodes whose name was looked at. Reading a name makes a tracked object, for every node of the scene in each walk.
+    private readonly Dictionary<ulong, bool> _isStatic = [];
+
+    private bool IsStaticRoot(Node node)
+    {
+        ulong id = node.GetInstanceId();
+        if (!_isStatic.TryGetValue(id, out bool known)) _isStatic[id] = known = node.Name == s_static;
+        return known;
+    }
     private static readonly string? s_dump = System.Environment.GetEnvironmentVariable("SVM_RD_FRAME_DUMP") is { Length: > 0 } path ? path : null;
     private int _dumpFrame;
 
@@ -367,7 +376,7 @@ internal sealed class RdObjects
             while (_stack.Count > 0)
             {
                 Node at = _stack.Pop();
-                if (at.Name == s_static)
+                if (IsStaticRoot(at))
                 {
                     // The map's merged meshes do not change after the map is built: found once. Only those the world
                     // pass left are this pass's (its own are on its own layers).
@@ -394,7 +403,7 @@ internal sealed class RdObjects
                     continue;
                 }
 
-                foreach (Node child in at.GetChildren()) _stack.Push(child);
+                for (int i = 0, children = at.GetChildCount(); i < children; i++) _stack.Push(at.GetChild(i));
                 if (at is MeshInstance3D found)
                 {
                     _nodes.Add(found);

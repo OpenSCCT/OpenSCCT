@@ -38,6 +38,7 @@ internal sealed class RdProjectors
         public required Vector4[] Planes;
     }
 
+    private static readonly StringName s_uvAnimType = "uv_anim_type", s_luminance = "proj_luminance", s_texture = "proj_tex", s_planes = "proj_planes";
     private static readonly StringName[] s_vec4 = ["proj_origin", "proj_x", "proj_y", "proj_z", "proj_shape", "proj_flip", "uv_row_u", "uv_row_v", "uv_anim_a", "uv_anim_b"];
     private readonly List<Info> _projectors = [];
 
@@ -167,17 +168,17 @@ internal sealed class RdProjectors
             (block[i * 4], block[(i * 4) + 1], block[(i * 4) + 2], block[(i * 4) + 3]) = (v.X, v.Y, v.Z, v.W);
         }
 
-        Variant anim = material.GetShaderParameter("uv_anim_type");
+        Variant anim = material.GetShaderParameter(s_uvAnimType);
         block[40] = anim.VariantType == Variant.Type.Nil ? 0f : anim.AsInt32();
         block[41] = laser ? 3 : kind;
-        Variant luminance = material.GetShaderParameter("proj_luminance");
+        Variant luminance = material.GetShaderParameter(s_luminance);
         block[42] = luminance.VariantType == Variant.Type.Bool && luminance.AsBool() ? 1 : 0;
-        Rid texture = material.GetShaderParameter("proj_tex").AsGodotObject() is Texture2D t ? RenderingServer.TextureGetRdTexture(t.GetRid(), false) : default;
+        Rid texture = material.GetShaderParameter(s_texture).AsGodotObject() is Texture2D t ? RenderingServer.TextureGetRdTexture(t.GetRid(), false) : default;
         return new Info
         {
             Node = node, Box = node.GlobalTransform * mesh.GetAabb(), Block = block, Texture = texture, Kind = kind,
             SkipStaticMeshes = code.Contains("stencil_mode read", StringComparison.Ordinal),
-            Planes = material.GetShaderParameter("proj_planes") is { VariantType: Variant.Type.PackedVector4Array } planes ? planes.AsVector4Array() : [],
+            Planes = material.GetShaderParameter(s_planes) is { VariantType: Variant.Type.PackedVector4Array } planes ? planes.AsVector4Array() : [],
         };
     }
 

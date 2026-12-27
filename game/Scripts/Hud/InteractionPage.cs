@@ -31,10 +31,14 @@ public sealed class InteractionPage
 
     public MagmaNode? Root => _root;
 
-    public void Update(HudSnapshot s, float dt)
+    /// <param name="prompt">
+    /// False when the player hid the interaction prompt (an OpenSCCT option): the list then shows only while Use is
+    /// held, when he chooses from it.
+    /// </param>
+    public void Update(HudSnapshot s, float dt, bool prompt = true)
     {
         ArgumentNullException.ThrowIfNull(s);
-        bool show = s.Valid && !s.HideHud && s.ShowInteractions;
+        bool show = s.Valid && !s.HideHud && s.ShowInteractions && (prompt || s.InteractionFocus);
         if (!show)
         {
             _root = null;

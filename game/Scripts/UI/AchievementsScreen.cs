@@ -258,18 +258,18 @@ public partial class AchievementsScreen : MenuPage
             Earned = new HashSet<string>(_reported.Values.Where(a => a.Earned is not null).Select(a => a.Id), StringComparer.Ordinal),
         };
 
-        int earned = Achievements.All.Count(a => _reported.TryGetValue(a.Id, out AchievementInfo? r) && r.Earned is not null);
-        _overall!.Value = Achievements.All.Count == 0 ? 0f : earned / (float)Achievements.All.Count;
+        int earned = Achievements.Shown.Count(a => _reported.TryGetValue(a.Id, out AchievementInfo? r) && r.Earned is not null);
+        _overall!.Value = Achievements.Shown.Count == 0 ? 0f : earned / (float)Achievements.Shown.Count;
         _overall.Visible = account is not null;
         _summary!.Text = account is null
             ? AccountService.HasMaster
                 ? "Sign in on the Account page to earn these in completed rounds against players or bots. Each one unlocks cosmetics for the Armoury."
                 : "Achievements are earned on servers linked to an official master server; none is set up."
             : string.Create(CultureInfo.InvariantCulture,
-                $"{earned} of {Achievements.All.Count} earned {(offline ? "offline on this PC" : "online")}. Completed rounds against players or bots count.");
+                $"{earned} of {Achievements.Shown.Count} earned {(offline ? "offline on this PC" : "online")}. Completed rounds against players or bots count.");
 
         Achievement? first = null;
-        foreach (IGrouping<AchievementCategory, Achievement> group in Achievements.All.GroupBy(a => a.Category))
+        foreach (IGrouping<AchievementCategory, Achievement> group in Achievements.Shown.GroupBy(a => a.Category))
         {
             if (_filter is { } f && f != group.Key)
             {
@@ -290,7 +290,7 @@ public partial class AchievementsScreen : MenuPage
             }
         }
 
-        Achievement? selected = Achievements.All.FirstOrDefault(a => a.Id == _selected && _tiles.ContainsKey(a.Id)) ?? first;
+        Achievement? selected = Achievements.Shown.FirstOrDefault(a => a.Id == _selected && _tiles.ContainsKey(a.Id)) ?? first;
         Select(selected);
         FitHeight();
     }

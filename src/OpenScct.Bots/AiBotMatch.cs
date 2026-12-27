@@ -57,6 +57,17 @@ public sealed record AiBotReport(
     public int SearchInspections { get; init; }
 
     public int SearchPlans { get; init; }
+
+    /// <summary>Errands that did what they were for, by <see cref="AiErrand"/>.</summary>
+    public IReadOnlyList<int> Errands { get; init; } = [];
+
+    /// <summary>Team goals finished, by <see cref="TeamGoal"/>.</summary>
+    public IReadOnlyList<int> TeamGoals { get; init; } = [];
+
+    /// <summary>Mines a merc took up and placed again.</summary>
+    public int MinesMoved { get; init; }
+
+    public string World { get; init; } = "";
 }
 
 /// <summary>The outcome of a server bot match.</summary>
@@ -83,7 +94,7 @@ public sealed record AiBotMatchReport(
         {
             sb.AppendLine();
             sb.Append(string.Create(CultureInfo.InvariantCulture,
-                $"  {b.Name} ({(b.Team == 0 ? "spy" : "merc")}, {b.Skill}): kills {b.Kills} deaths {b.Deaths} score {b.Score:F0}, links {b.LinksDone}/{b.LinksFailed} failed, hacked {b.Hacked} (uses {b.UseRequests}), bursts {b.Bursts}, frags {b.Frags}, smokes {b.Smokes}, shocks {b.Shocks}, searches {b.SearchPlans} inspected {b.SearchInspections}; goals {b.Goals}; {b.Status}"));
+                $"  {b.Name} ({(b.Team == 0 ? "spy" : "merc")}, {b.Skill}): kills {b.Kills} deaths {b.Deaths} score {b.Score:F0}, links {b.LinksDone}/{b.LinksFailed} failed, hacked {b.Hacked} (uses {b.UseRequests}), bursts {b.Bursts}, frags {b.Frags}, smokes {b.Smokes}, shocks {b.Shocks}, searches {b.SearchPlans} inspected {b.SearchInspections}; {b.World}; goals {b.Goals}; {b.Status}"));
         }
 
         return sb.ToString();
@@ -205,6 +216,10 @@ public sealed class AiBotMatch : IDisposable
             {
                 SearchInspections = merc?.Search.Inspections ?? 0,
                 SearchPlans = merc?.Search.Plans ?? 0,
+                Errands = brain?.ErrandsDone ?? [],
+                TeamGoals = bot.TeamPlay.Done,
+                MinesMoved = merc?.MinesMoved ?? 0,
+                World = $"errands {brain?.ErrandText}, mines moved {merc?.MinesMoved ?? 0}, mates revived {bot.TeamPlay.Done[(int)TeamGoal.Revive]} healed {bot.TeamPlay.Done[(int)TeamGoal.Heal]} refilled {bot.TeamPlay.Done[(int)TeamGoal.Refill]} given {bot.TeamPlay.Done[(int)TeamGoal.Give]}",
             });
         }
 

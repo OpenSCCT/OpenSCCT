@@ -118,10 +118,9 @@ public sealed class PrimaryMasteryAccountTests
             Assert.Equal([.. LegacyMerc, "merc.m4a1s.woodland"], selected);
             var liveLook = CosmeticLook.FromIds(CosmeticSide.Merc, selected)
                 .Validate(CosmeticSide.Merc, new CosmeticUnlocks(freshTicket.Unlocks));
-            Assert.Equal("merc.m4a1s.woodland", liveLook.WeaponItem("Svm.M4A1S")!.Id);
-            Assert.Equal("merc.ar.golden", liveLook.WeaponItem("Svm.AK47")!.Id);
-            Assert.All(new[] { "Svm.CompactSMG", "Svm.PumpShotgun", "Svm.BoltRifle", "Svm.DesignatedMarksman" },
-                gun => Assert.Null(liveLook.WeaponItem(gun)));
+            // The gun left the game. Its finish stays in the look and dresses nothing.
+            Assert.Equal("merc.m4a1s.woodland", liveLook[CosmeticSlot.M4A1S]!.Id);
+            Assert.Equal("merc.ar.golden", liveLook.WeaponItem("SBase.SWeaponDefense")!.Id);
             using var legacy = JsonDocument.Parse(reopened.Profile(id)!.Data);
             Assert.True(legacy.RootElement.GetProperty("settings").GetProperty("invert_y").GetBoolean());
             Assert.Equal(selected, legacy.RootElement.GetProperty("settings").GetProperty("cosmetics_merc").EnumerateArray().Select(v => v.GetString()));

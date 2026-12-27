@@ -9,6 +9,7 @@ public partial class GameReplicationInfo : ReplicationInfo
     public string GameName = string.Empty;
     public string ServerName = string.Empty;
     public bool bTeamGame;
+    /// <summary>Always false. Servers up to 0.8.172 set it when mercs carry pistols. It stays for the network layout.</summary>
     public bool SidearmsEnabled;
     public bool RiflesEnabled;
 

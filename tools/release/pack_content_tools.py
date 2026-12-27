@@ -25,9 +25,7 @@ LINUX_PYTHON = (
     "3288c54cea3db350052019b3f8b558dd8a3da8afa6fda573f5fd2bcb37635b4a",
 )
 SOURCES = (
-    "content/svmbuild", "content/assets/cosmetics", "content/assets/sidearms/export",
-    "content/assets/sidearms/CREDITS.txt", "content/assets/weapons/export", "content/assets/rifles/export",
-    "content/assets/sidearm_audio/export", "content/assets/user_gun_audio/export", "content/assets/*/CREDITS.txt",
+    "content/svmbuild", "content/assets/cosmetics", "content/assets/*/CREDITS.txt",
     "tools/scctpkg/scctpkg",
     "re/formats/scctformats", "spec/svmap", "shared/SteamVersusMaps.txt",
 )

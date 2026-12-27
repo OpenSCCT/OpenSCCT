@@ -60,8 +60,8 @@ public partial class SGameInfo
                                 CombatDeathContext.Current.Cause is CombatDeathCause.Rifle or CombatDeathCause.Shotgun or
                                     CombatDeathCause.Smg or CombatDeathCause.Sniper or CombatDeathCause.Pistol or CombatDeathCause.Revolver &&
                                 KilledPawn is SBasePawn { LastBulletWeapon: SWeaponDefense firearm } &&
-                                ReferenceEquals(firearm.Instigator?.Controller, Killer) && WeaponAttachments.Key(firearm) is { } key)
-                                WeaponCareer.RecordKill(Killer, key, Killed is SPlayerController victimPlayer &&
+                                ReferenceEquals(firearm.Instigator?.Controller, Killer))
+                                WeaponCareer.RecordKill(Killer, firearm.GetUcClass().Path, Killed is SPlayerController victimPlayer &&
                                     victimPlayer.LastDamages[0].PillTag == K.HeadPill);
                             CountKillFeats(Killer, Killed, KilledPawn, DamageType);
                         }
@@ -190,13 +190,8 @@ public partial class SGameInfo
     public override void BroadcastDeathMessage(Controller? Killer, Controller? Other, SDamageType DamageType)
     {
         int msgSwitch = (int)DamageType;
-        var firingWeapon = Other?.Pawn is SBasePawn { LastBulletWeapon: { } gun } &&
-            ReferenceEquals(gun.Instigator?.Controller, Killer) ? gun : null;
-        if (DamageType is SDamageType.SDTSnipeShot or SDamageType.SDTBase &&
-            IsMagnifiedShot(firingWeapon, DamageType) && Other is SPlayerController victim &&
-            victim.LastDamages[0].PillTag == K.HeadPill &&
-            (DamageType == SDamageType.SDTSnipeShot || CombatDeathContext.Current.Cause is
-                CombatDeathCause.Rifle or CombatDeathCause.Shotgun or CombatDeathCause.Smg or CombatDeathCause.Pistol or CombatDeathCause.Revolver))
+        if (DamageType == SDamageType.SDTSnipeShot && Other is SPlayerController victim &&
+            victim.LastDamages[0].PillTag == K.HeadPill)
         {
             msgSwitch = K.DeathMessageHeadshot;
             if (Killer is SPlayerController { PlayerReplicationInfo.Stats: { } stats })

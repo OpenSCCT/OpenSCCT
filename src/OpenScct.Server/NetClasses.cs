@@ -77,15 +77,15 @@ public static class NetClasses
             if (typeof(SBasePawn).IsAssignableFrom(type))
             {
                 RepExtension pawn = PawnStateReplication.CreateExtension();
-                RepExtension equipment = SidearmNet.PawnExtension();
+                RepExtension equipment = MercWeaponNet.PawnExtension();
                 pawn.Properties.AddRange(equipment.Properties);
                 pawn.Functions.AddRange(equipment.Functions);
                 registry.Extend(type, pawn);
             }
-            if (typeof(MercRifle).IsAssignableFrom(type))
+            if (typeof(RetiredRifle).IsAssignableFrom(type))
             {
                 var aim = new RepExtension();
-                aim.Properties.Add(new(nameof(MercRifle.AimRequested), nameof(MercRifle.AimRequested), RepLeafKind.Bool));
+                aim.Properties.Add(new(nameof(RetiredRifle.AimRequested), nameof(RetiredRifle.AimRequested), RepLeafKind.Bool));
                 registry.Extend(type, aim);
             }
             if (typeof(SVitre).IsAssignableFrom(type))
@@ -121,7 +121,7 @@ public static class NetClasses
         registry.Extend<SMineProx>(mineState);
         registry.Extend<SMineLaser>(mineState);
         registry.Extend<SMinePoison>(mineState);
-        SidearmNet.Register(registry);
+        MercWeaponNet.Register(registry);
         registry.Extend<SSmokeEmitter>(ResponsiveSmokeReplication.CreateExtension());
         registry.Extend<OpenScct.Core.Engine.LevelInfo>(NetDeviceEvents.CreateExtension());
         registry.Extend<OpenScct.Core.Engine.PlayerReplicationInfo>(PlayerLookNet.CreateExtension());

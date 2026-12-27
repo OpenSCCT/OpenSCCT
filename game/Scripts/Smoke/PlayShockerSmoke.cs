@@ -74,7 +74,7 @@ public sealed class PlayShockerSmoke : SmokeTest
         _steps.Add(new StepDef("hold E 0.8 s: slow draw, no laser", 8, s => s.HoldDraw(), s => s.HoldDrawDone()));
         _steps.Add(new StepDef("L: laser on", 4, s => s.TapAt("SwitchLaser", 2), s => s.LaserDrawn(true)));
         _steps.Add(new StepDef("L: laser off", 4, s => s.TapAt("SwitchLaser", 2), s => s.LaserDrawn(false)));
-        _steps.Add(new StepDef("tap E: holster", 6, s => s.TapAt("FireMode", 2), s => s.Pawn is { WeaponLoaded: 0 } && s.Unarmed && s.Ticks > 20 ? $"holstered, {s.PC!.GetStateName()}" : null));
+        _steps.Add(new StepDef("tap E: holster", 6, s => s.TapAt("bFireMode", 2), s => s.Pawn is { WeaponLoaded: 0 } && s.Unarmed && s.Ticks > 20 ? $"holstered, {s.PC!.GetStateName()}" : null));
         _steps.Add(new StepDef("tap E: quick draw with the laser", 6, s => s.TapDraw(), s => s.TapDrawDone()));
         _steps.Add(new StepDef("hold a merc bot in front (server setup)", 20, s =>
         {
@@ -340,13 +340,13 @@ public sealed class PlayShockerSmoke : SmokeTest
         DrawMemo m = Memo;
         if (_frame == 2)
         {
-            _keys!.Press("FireMode");
+            _keys!.Press("bFireMode");
             m.PressedAt = Now;
         }
 
         if (m.PressedAt >= 0f && m.ReleasedAt < 0f && Now - m.PressedAt >= 0.8f)
         {
-            _keys!.Release("FireMode");
+            _keys!.Release("bFireMode");
             m.ReleasedAt = Now;
         }
 
@@ -380,7 +380,7 @@ public sealed class PlayShockerSmoke : SmokeTest
         DrawMemo m = Memo;
         if (_frame == 2)
         {
-            _keys!.Tap("FireMode");
+            _keys!.Tap("bFireMode");
             m.PressedAt = Now;
         }
 

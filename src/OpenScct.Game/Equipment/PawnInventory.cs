@@ -167,16 +167,8 @@ public static class PawnInventory
 
         SWeapon? active = Pawn.MyWeapon;
         (Pawn.PrimaryWeapon as SWeaponDefense)?.Dummy?.Destroy();
-        Pawn.SidearmWeapon?.Dummy?.Destroy();
         Pawn.PrimaryWeapon?.Destroy();
-        if (!ReferenceEquals(Pawn.SidearmWeapon, Pawn.PrimaryWeapon)) Pawn.SidearmWeapon?.Destroy();
         Pawn.PrimaryWeapon = null;
-        Pawn.PrimaryAttachmentMask = 0;
-        Pawn.SidearmWeapon = null;
-        Pawn.ActiveWeaponSlot = 0;
-        Pawn.WeaponSwitchUntil = 0;
-        Pawn.WeaponFireLatch = false;
-        Pawn.WeaponSwitching = false;
         Pawn.MyWeapon = active;
         DeleteWeapon(Pawn);
         if (Pawn is SPAWNDEFENSE merc)
@@ -341,20 +333,10 @@ public static class PawnInventory
     /// <summary>The selection steps shared by SelectGagdet and SPlayerController.SelectGadget.</summary>
     internal static void SelectSlot(SBasePawn Pawn, int num)
     {
-        SGadget? slotGadget = null;
-        bool hasCarry = false;
-        int slotIndex = 0;
-        for (SGadget? gadget = Pawn.MyGadget; gadget is not null; gadget = gadget.MyGadget)
-        {
-            hasCarry |= gadget is SidearmCarry;
-            if (!IsSelectable(gadget)) continue;
-            if (slotIndex++ == num) slotGadget = gadget;
-        }
-        if (hasCarry && (slotGadget is null || !IsSelectable(slotGadget))) return;
         SGadget? before = Pawn.SelectedGadget;
         before?.Unload();
-        Pawn.SelectedGadget = hasCarry ? slotGadget : Pawn.MyGadget?.SelectNext();
-        for (int i = 0; !hasCarry && i < num; i++)
+        Pawn.SelectedGadget = Pawn.MyGadget?.SelectNext();
+        for (int i = 0; i < num; i++)
         {
             NextGadget(Pawn, false);
         }

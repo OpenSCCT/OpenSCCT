@@ -11,6 +11,9 @@ namespace OpenScct.Game.AI;
 /// <summary>Tuning of the merc bot's close fighting (choices of the bots, not game values; docs/AI.md).</summary>
 public static class MercAiK
 {
+    /// <summary>The torch stays lit this long after he last had a use for it, and the laser this long.</summary>
+    public const float TorchKeepSeconds = 8f, LaserKeepSeconds = 2f;
+
     /// <summary>A downed spy is finished from this far (path start distance, uu).</summary>
     public const float FinishRange = 1500f;
 
@@ -48,11 +51,10 @@ public static class MercAiK
     public const float FinishRefusedSeconds = 9f;
 
     /// <summary>
-    /// The aim at a lying spy, as a share of his collision height below his centre: the server's estimated pill pose
-    /// keeps the calves and feet on the centre line from -0.5 to -0.97 (IHitZones.cs), and the body on screen lies on
-    /// the floor, so a low aim hits both.
+    /// The aim at a lying spy, as a share of his collision height below his centre: the middle of his
+    /// trunk as he lies on the floor. At 0.6 the point was in the air just over him, which only a spraying gun hid.
     /// </summary>
-    public const float LyingAimDrop = 0.6f;
+    public const float LyingAimDrop = 0.8f;
 
     /// <summary>A spy this close (horizontal) is at point blank: the rifle may be blocked by his body.</summary>
     public const float PointBlank = 110f;
@@ -68,6 +70,9 @@ public static class MercAiK
 
     /// <summary>A charge is not started with a team mate this close to its line or to the spy (the charge knocks mates down too).</summary>
     public const float ChargeMateClearance = 120f;
+
+    /// <summary>The height a charge goes over without stopping (the pawn's step up).</summary>
+    public const float ChargeStep = 34f;
 }
 
 /// <summary>
@@ -136,6 +141,7 @@ public sealed partial class MercAi : AiBrain
     private SGadFragGrenade? _fragLauncher;
     private int _fragCharge;
     private float _torchAt = -100f;
+    private float _torchWantedAt = -100f, _laserWantedAt = -100f;
     private float _visionAt = -100f;
     private SComputerObjectiveTrigger? _alert;
     private SComputerObjectiveTrigger? _respondTo;
@@ -215,6 +221,7 @@ public sealed partial class MercAi : AiBrain
         GFrag => "frag",
         GFinish => "finish",
         GDefuse => "defuse",
+        GErrand => "errand",
         _ => "guard",
     };
 
@@ -229,6 +236,7 @@ public sealed partial class MercAi : AiBrain
         _postUntil = 0f;
         _downed = null;
         _investigating = null;
+        DropErrand();
         Search.Reset();
         _inSmokeSince = -1f;
         _smokeExitUntil = -100f;
@@ -252,7 +260,9 @@ public sealed partial class MercAi : AiBrain
             return GFrag;
         }
 
-        Span<AiOption> options = stackalloc AiOption[6];
+        if (ErrandHolds(now)) return GErrand;
+
+        Span<AiOption> options = stackalloc AiOption[7];
         int n = 0;
         // Mines first: until the sector has its traps, only a spy in sight, a hack or a hit takes the merc off them.
         options[n++] = new AiOption(GGuard, SettingUp(now) ? 1.2f : 0.4f + .2f * (1f - Bot.Personality.Aggression));
@@ -360,6 +370,8 @@ public sealed partial class MercAi : AiBrain
             _fragTarget = grenadeTarget;
             _fragObjective = alarm;
         }
+
+        if (ErrandOption(now, n > 1) is > 0f and var errand) options[n++] = new AiOption(GErrand, errand);
 
         return Pick(options[..n]);
     }
@@ -485,6 +497,8 @@ public sealed partial class MercAi : AiBrain
             _watchYaw = -1;
         }
 
+        if (from == GErrand) LeaveErrand(now);
+        if (to == GErrand) SetOutOnErrand(now);
         if (from == GInvestigate)
         {
             World.Teams[1].ReleaseSearch(Bot);
@@ -550,6 +564,13 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
+        if (ThroughCover(now, ref plan))
+        {
+            Reload(ref plan);
+            Lights(now, ref plan);
+            return;
+        }
+
         switch (Goal)
         {
             case GEngage:
@@ -569,6 +590,9 @@ public sealed partial class MercAi : AiBrain
                 break;
             case GFinish:
                 Finish(now, ref plan);
+                break;
+            case GErrand:
+                RunErrand(now, ref plan, sneak: false);
                 break;
             default:
                 Guard(now, ref plan);
@@ -864,17 +888,6 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
-        if (w.RequiresTriggerRelease)
-        {
-            _burstStart = -1f;
-            if (!w.IsInState("s_Selected")) return;
-            _pauseUntil = now + w.ShotInterval;
-            Bursts++;
-            plan.Keys.Press(AiCommand.Fire);
-            plan.Keys.bFire = 1;
-            return;
-        }
-
         if (_burstStart < 0f)
         {
             _burstStart = now;
@@ -1107,7 +1120,8 @@ public sealed partial class MercAi : AiBrain
         GameReplicationInfo? gri = Pc.GameReplicationInfo;
         bool charge = dist > AiK.MercChargeMin && dist < AiK.MercChargeReach && ChargeAllowed(now, merc, gri) &&
             AimErrorTo(spy.Location) < AiK.MercChargeAimDegrees && World.LineOpen(merc.Location, spy.Location) &&
-            World.LineOpen(AiSight.Eye(merc), spy.Location) && !MateNearLine(merc.Location, spy.Location, MercAiK.ChargeMateClearance);
+            World.LineOpen(AiSight.Eye(merc), spy.Location) && !MateNearLine(merc.Location, spy.Location, MercAiK.ChargeMateClearance) &&
+            ChargeRoom(merc, spy);
         bool strike = !charge && dist < AiK.MercElbowReach && (to.SafeNormal() | merc.Rotation.Vector()) > K.ElbowMercCone + 0.1f &&
             !spy.bStickyShocking && now - spy.iLastWakeTime > K.ElbowWakeProtection && StrikeAllowed(now, merc, gri) && !MateNear(merc);
         if (!charge && !strike)
@@ -1144,6 +1158,25 @@ public sealed partial class MercAi : AiBrain
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Room for the charging merc's body up to the spy's: he sees over a crate or past its corner and still runs into it.
+    /// The sight line does not show props at all.
+    /// </summary>
+    private bool ChargeRoom(SPAWNDEFENSE merc, SBasePawn spy)
+    {
+        World.ChargeWork(AiK.SweptTraceWork);
+        FVector to = spy.Location - merc.Location;
+        float run = NavFollower.Horizontal(to) - merc.CollisionRadius - spy.CollisionRadius;
+        if (run <= 0f) return true;
+        // Raised over what he steps up, at his full width: brushing a corner turns the charge past the spy.
+        float raise = MercAiK.ChargeStep * 0.5f;
+        var extent = new FVector(merc.CollisionRadius, merc.CollisionRadius, merc.CollisionHeight - raise);
+        FVector from = merc.Location + new FVector(0f, 0f, raise + 1f);
+        FVector end = from + new FVector(to.X, to.Y, 0f).SafeNormal() * run;
+        return !World.Collision.LineCheck(out _, merc, end, from, extent,
+            ETraceFlags.TRACE_World | ETraceFlags.TRACE_Others | ETraceFlags.TRACE_Blocking);
     }
 
     /// <summary>The charge test of the Use edge (rule 1) as the controller makes it; the target lock is the view's line up.</summary>
@@ -1484,8 +1517,9 @@ public sealed partial class MercAi : AiBrain
             MercSmokeTactics.LastSeenShot(World, AiSight.Eye(Pawn), target, now, out _, 7f);
         if (Pawn is SPAWNDEFENSE { TorcheLaser: { } laser } && now - _torchAt > .5f)
         {
-            bool wantLaser = smokeShot && Difficulty.GadgetUse >= .5f && LaserAllowed && Equipment.WeaponAttachments.HasLaser(Pawn);
-            if (wantLaser != laser.bInUse)
+            bool wantLaser = smokeShot && Difficulty.GadgetUse >= .5f && LaserAllowed;
+            if (wantLaser) _laserWantedAt = now;
+            if (wantLaser ? !laser.bInUse : laser.bInUse && now - _laserWantedAt > MercAiK.LaserKeepSeconds)
             {
                 plan.Keys.Press(AiCommand.GadLaserSwitch);
                 _torchAt = now;
@@ -1538,7 +1572,9 @@ public sealed partial class MercAi : AiBrain
 
         bool dark = light < (torch.bInUse ? 0.35f : 0.15f);
         bool wantTorch = TorchAllowed && dark && (searching || Goal == GEngage || _guardTorch);
-        if (wantTorch != torch.bInUse)
+        if (wantTorch) _torchWantedAt = now;
+        // Kept lit for a while after its last use: every switch is a click the spies hear.
+        if (wantTorch ? !torch.bInUse : torch.bInUse && now - _torchWantedAt > MercAiK.TorchKeepSeconds)
         {
             plan.Keys.Press(AiCommand.GadTorcheSwitch);
             _torchAt = now;
@@ -1562,7 +1598,8 @@ public sealed partial class MercAi : AiBrain
 
     /// <summary>
     /// A short look through EMF, the one way to see a camo suit: where a spy in plain view was gone from one moment to
-    /// the next, and now and then at the end of a search that shows nothing. EMF shows no spy whose electronics are
+    /// the next, at a place behind something it sees through (<see cref="EmfWouldShow"/>), and now and then at the end
+    /// of a search that shows nothing. EMF shows no spy whose electronics are
     /// off, so the look is short and the normal view comes back. True while it has the goggles.
     /// </summary>
     private bool EmfSweep(float now, int mode, ref AiPlan plan)
@@ -1587,7 +1624,8 @@ public sealed partial class MercAi : AiBrain
             return false;
         }
 
-        if (!Vanished(lost, now) && _investigateArrived < 0f) return false;
+        _emfAtSpot = false;
+        if (!Vanished(lost, now) && _investigateArrived < 0f && !EmfWouldShow(lost, now)) return false;
         plan.Keys.Press(AiCommand.SwitchHeadset, 2);
         _visionAt = now;
         _emfUntil = now + MercAiK.EmfSweepSeconds;

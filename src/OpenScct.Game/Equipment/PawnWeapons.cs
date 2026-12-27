@@ -83,7 +83,7 @@ public static class PawnWeapons
             return;
         }
 
-        if (GadgetClass != TorcheLaserClass || !WeaponAttachments.HasLaser(Merc))
+        if (GadgetClass != TorcheLaserClass)
         {
             return;
         }

@@ -38,10 +38,10 @@ public sealed partial class MercAi
     public bool WantsScope(float now) => _scopeWantAt == now;
 
     /// <summary>The scope is up and zoomed (the raise clip has ended).</summary>
-    private bool Scoped => Pawn.MyWeapon is Svm.PrecisionRifle { AimRequested: true } ||
-        (Pc.bBinocularVision && Pc.GetStateName() == NameScope && Pc.FovAngle <= Equipment.K.ScopeFov1 + 1f);
+    private bool Scoped =>
+        Pc.bBinocularVision && Pc.GetStateName() == NameScope && Pc.FovAngle <= Equipment.K.ScopeFov1 + 1f;
 
-    private bool CanSnipe => Difficulty.GadgetUse >= 0.5f && Pawn.MyWeapon is (Svm.PrecisionRifle or SWeaponDefense { bCanSnipe: true });
+    private bool CanSnipe => Difficulty.GadgetUse >= 0.5f && Pawn.MyWeapon is SWeaponDefense { bCanSnipe: true };
 
     /// <summary>The range a spy is shot at: with a scope to raise, as far as it reaches.</summary>
     private float EngageRange => CanSnipe ? AiK.MercScopeRange : AiK.MercEngageRange;
@@ -565,6 +565,7 @@ public sealed partial class MercAi
     /// </summary>
     private bool OpenAim(AiContact c, FVector chest, out FVector aim, out bool covered)
     {
+        _edgeOnly = false;
         aim = chest;
         covered = false;
         if (!BodyShotBlocked(c, chest)) return true;
@@ -573,6 +574,7 @@ public sealed partial class MercAi
         aim = c.Position + new FVector(0f, 0f, c.Pose is { } pose ? pose.CollisionHeight * 0.7f : 55f);
         if (!BodyShotBlocked(c, aim)) return true;
         if (!c.BodyVisible) return false;
+        _edgeOnly = true;
         FVector to = c.Position - Pawn.Location;
         FVector across = new FRotator(0, to.Rotation().Yaw + 16384, 0).Vector() * AiK.PawnRadius;
         // As near his middle as the cover allows: the cylinder is wider than the body in it.
@@ -587,15 +589,19 @@ public sealed partial class MercAi
         return false;
     }
 
+    /// <summary>True when the last <see cref="OpenAim"/> found neither his chest nor his head, at best an edge beside his cover.</summary>
+    private bool _edgeOnly;
+
     // ---- the scope -------------------------------------------------------------------------------------------
 
     /// <summary>
     /// The scope for a spy in sight: far enough (nearer once it is up), the merc not hurt in the last 2 s and no other
-    /// spy believed close, since the scoped view is narrow and a scoped merc can be grabbed.
+    /// spy believed close, since the scoped view is narrow and a scoped merc can be grabbed. An edge beside his cover is
+    /// too thin for single shots: bursts and a walk closer do better.
     /// </summary>
     private bool ScopeWanted(AiContact target, float now)
     {
-        if (!CanSnipe || now - Bot.HurtAt < 2f || Pawn.Physics != EPhysics.PHYS_Walking)
+        if (!CanSnipe || _edgeOnly || now - Bot.HurtAt < 2f || Pawn.Physics != EPhysics.PHYS_Walking)
         {
             return false;
         }
@@ -635,8 +641,7 @@ public sealed partial class MercAi
             return;
         }
 
-        float interval = rifle is Svm.PrecisionRifle ? rifle.ShotInterval : AiK.ScopeShotSeconds;
-        if (now - _scopeShotAt < interval || AimErrorTo(target) > spread + AiK.ScopeAimSlack || TeammateInTheWay(target) ||
+        if (now - _scopeShotAt < AiK.ScopeShotSeconds || AimErrorTo(target) > spread + AiK.ScopeAimSlack || TeammateInTheWay(target) ||
             BodyShotBlocked(contact, target))
         {
             return;

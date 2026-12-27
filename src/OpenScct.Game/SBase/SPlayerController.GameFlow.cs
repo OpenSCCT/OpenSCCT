@@ -743,17 +743,7 @@ public partial class SPlayerController
             return;
         }
 
-        int start = MercWeaponIndex(RespawnWeapon);
-        for (int step = 1; step <= team.ClassWeapon.Count; step++)
-        {
-            int i = (start + step) % team.ClassWeapon.Count;
-            ClassRef candidate = team.ClassWeapon[i];
-            if (!EquipmentUnlocks.Available(this, candidate.Path) ||
-                (MercPrimarySelection.IsLegacy(candidate.Path) && MercPrimarySelection.Resolve(candidate, team, this) != candidate)) continue;
-            RespawnWeapon = candidate;
-            break;
-        }
-
+        RespawnWeapon = team.ClassWeapon[(MercWeaponIndex(RespawnWeapon) + 1) % team.ClassWeapon.Count];
         ClientSetRespawnWeapon(RespawnWeapon);
     }
 
@@ -769,7 +759,7 @@ public partial class SPlayerController
 
         if (PlayerReplicationInfo?.Team is STeamInfo { ClassWeapon.Count: > 0 } team)
         {
-            ClassRef chosen = MercPrimarySelection.Resolve(RespawnWeapon.IsNone ? Requested : RespawnWeapon, team, this);
+            ClassRef chosen = MercPrimarySelection.Resolve(RespawnWeapon.IsNone ? Requested : RespawnWeapon, team);
             if (chosen != RespawnWeapon)
             {
                 RespawnWeapon = chosen;

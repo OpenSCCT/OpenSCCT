@@ -12,42 +12,14 @@ namespace OpenScct.Game.Tests.Combat;
 
 public sealed class ShotgunPelletTests
 {
-    [Fact]
-    public void PumpShotgunRequiresAnotherPressAfterCyclingAndDisplaysItsActualAction()
-    {
-        var scene = new CombatScene(ENetMode.NM_ListenServer);
-        var (pc, merc) = scene.Player(false, new FVector(0, 0, 100));
-        var gun = scene.Level.SpawnActor(new Svm.PumpShotgun(), merc.Location, merc.Rotation, merc, merc)!;
-        gun.GiveTo(merc);
-        merc.WeaponLoaded = 2;
-        scene.Run(1);
-        pc.GotoState(new Name("s_PlayerWalkingSt2H"));
-        gun.ServerSetROF(SRateOfFireMode.ROF_Auto);
-        Assert.Equal(SRateOfFireMode.ROF_Single, gun.ROFMode);
-        Assert.Equal("Pump Action", gun.GetROFName());
-
-        pc.bFire = 1;
-        pc.eventFire(1f);
-        Assert.Equal(5, gun.ClipAmmo);
-        for (int tick = 0; tick < 2 * Sim.Hz; tick++)
-        {
-            scene.World.Step();
-            pc.eventFire(1f);
-        }
-        Assert.Equal(5, gun.ClipAmmo);
-        pc.bFire = 0;
-        scene.World.Step();
-        pc.bFire = 1;
-        pc.eventFire(1f);
-        Assert.Equal(4, gun.ClipAmmo);
-    }
-
     [Theory]
     [InlineData(0, 0)]
-    [InlineData(1, 23)]
-    [InlineData(3, 69)]
-    [InlineData(9, 207)]
-    public void PartialHitsAccumulateOnlyThePelletsThatHit(int pellets, int damage)
+    [InlineData(1, 20)]
+    [InlineData(3, 60)]
+    [InlineData(5, 100)]
+    [InlineData(6, 120)]
+    [InlineData(9, 120)]
+    public void PelletsAddUpToSix(int pellets, int damage)
     {
         var (scene, gun, target) = Rig();
         var rays = new Rays(scene.Level.Info, i => i < pellets ? target : null);
@@ -58,16 +30,25 @@ public sealed class ShotgunPelletTests
     }
 
     [Fact]
-    public void EachPelletsHitZoneIsScaledBeforeSummingAndTheFinalMultiplierRunsOnce()
+    public void ZonesCountForEachPelletAndOnlyOnce()
     {
         var (scene, gun, target) = Rig();
         var rays = new Rays(scene.Level.Info, i => i < 3 ? target : null) { Pills = [1, 2, 5] };
         scene.Level.SetService<IHitZones>(rays);
         gun.TraceFire(0, 0, 0);
-        // At 1 m, trunc(119 * .7^(100/1270)) = 115: head 345 + torso 115 + limb 23.
-        // Apply the final multiplier once: trunc(483 * .2) = 96.
-        Assert.Equal(904, target.Health);
-        Assert.Equal(96, ((SPlayerController)target.Controller!).LastDamages[0].Damage);
+        // Head 30, trunk 20, hand 17.
+        Assert.Equal(933, target.Health);
+        Assert.Equal(67, ((SPlayerController)target.Controller!).LastDamages[0].Damage);
+    }
+
+    [Fact]
+    public void DamageFallsWithoutSteps()
+    {
+        for (float d = 0; d < 2500; d++)
+        {
+            float step = ShotgunDamage.DistanceShare(d) - ShotgunDamage.DistanceShare(d + 1);
+            Assert.InRange(step, -1e-6f, .002f);
+        }
     }
 
     [Fact]
@@ -79,12 +60,12 @@ public sealed class ShotgunPelletTests
         var rays = new Rays(scene.Level.Info, i => i == 0 ? first : second);
         scene.Level.SetService<IHitZones>(rays);
         gun.TraceFire(0, 0, 0);
-        Assert.Equal(977, first.Health);
-        Assert.Equal(816, second.Health);
+        Assert.Equal(980, first.Health);
+        Assert.Equal(880, second.Health); // Eight pellets, six counted.
         rays.Traces.Clear();
         gun.TraceFire(0, 0, 0);
-        Assert.Equal(954, first.Health);
-        Assert.Equal(632, second.Health);
+        Assert.Equal(960, first.Health);
+        Assert.Equal(760, second.Health);
     }
 
     [Fact]
@@ -105,23 +86,25 @@ public sealed class ShotgunPelletTests
     [Theory]
     [InlineData(0)]
     [InlineData(16000)]
-    public void SpreadIsACentreAndEightEquallySpacedPelletsInTheShotPlane(int pitch)
+    public void MovingOpensTheSamePatternAroundTheSameCentre(int pitch)
     {
         var (scene, gun, _) = Rig();
         gun.AccurateRotation = new FRotator(pitch, 7000, 3000);
         var rays = new Rays(scene.Level.Info, _ => null);
         scene.Level.SetService<IHitZones>(rays);
         gun.TraceFire(0, 0, 0);
+        gun.AccurateRotation.GetAxes(out _, out FVector right, out FVector up);
+        (float Up, float Right)[] pattern =
+            [(0, 0), (.5f, 0), (-.5f, 0), (0, .5f), (0, -.5f), (.7071f, .7071f), (.7071f, -.7071f), (-.7071f, .7071f), (-.7071f, -.7071f)];
+        float spread = gun.ShootingRange * ShotgunDamage.RunningSpread;
         FVector centre = rays.Traces[0].End;
-        FVector direction = (centre - rays.Traces[0].Start).SafeNormal();
-        float radius = gun.ShootingRange * .194f * gun.RadiusScale;
-        for (int i = 1; i < 9; i++)
+        rays.Traces.Clear();
+        gun.TraceFire(.7f, 0, 0); // At a full run.
+        Assert.Equal(centre, rays.Traces[0].End);
+        for (int i = 0; i < 9; i++)
         {
-            FVector offset = rays.Traces[i].End - centre;
-            FVector next = rays.Traces[i == 8 ? 1 : i + 1].End - centre;
-            Assert.InRange(MathF.Abs(offset.Size() - radius), 0, .002f);
-            Assert.InRange(MathF.Abs(offset | direction), 0, .002f);
-            Assert.InRange(MathF.Abs((offset.SafeNormal() | next.SafeNormal()) - MathF.Sqrt(.5f)), 0, .0001f);
+            FVector wanted = up * (pattern[i].Up * spread) + right * (pattern[i].Right * spread);
+            Assert.InRange((rays.Traces[i].End - rays.Traces[0].End - wanted).Size(), 0, .01f);
         }
     }
 
@@ -148,7 +131,7 @@ public sealed class ShotgunPelletTests
             Assert.Equal(ownerRays.Traces[i].Start, serverRays.Traces[i].Start);
             Assert.Equal(ownerRays.Traces[i].End, serverRays.Traces[i].End);
         }
-        Assert.Equal(793, serverVictim.Health);
+        Assert.Equal(880, serverVictim.Health);
     }
 
     private static (CombatScene Scene, SWeaponDefense_Shotgun Gun, SBasePawn Target) Rig(

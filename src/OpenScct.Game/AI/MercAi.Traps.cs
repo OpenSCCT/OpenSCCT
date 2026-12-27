@@ -276,6 +276,7 @@ public sealed partial class MercAi
     private void GiveUpWall(float now)
     {
         _trapBadWall = _trapWall;
+        _trapBadReach = 120f;
         _trapBadUntil = now + 60f;
         _trapApproach = false;
         _trapNext = now + 3f * Bot.Personality.Tempo;
@@ -431,7 +432,7 @@ public sealed partial class MercAi
             if (!World.Collision.LineCheck(out var hit, Pawn, from + direction * 400f, from, default,
                 SGadMultiMinesLauncher.WallTraceFlags) || hit.bStartPenetrating || MathF.Abs(hit.Normal.Z) > .2f ||
                 hit.Actor is Mover || KeptOut(hit.Location) ||
-                (now < _trapBadUntil && (hit.Location - _trapBadWall).SizeSquared() < 120f * 120f)) continue;
+                (now < _trapBadUntil && (hit.Location - _trapBadWall).SizeSquared() < _trapBadReach * _trapBadReach)) continue;
 
             float distance = (hit.Location - from).Size();
             if (distance < 70f) continue;

@@ -213,6 +213,7 @@ public partial class MainMenu
         WhatsNewButton = Link("WhatsNew", "What’s new", () => DashboardDetailsScreen.ShowChangelog(GetTree()));
         Link("AchievementsPage", "Achievements", () => FrontEnd.ShowAchievements(GetTree()));
         Link("Demos", "Demos", () => FrontEnd.ShowDemos(GetTree()));
+        if (!OperatingSystem.IsBrowser()) Link("BotProfiles", "Bot profiles", () => BotLibraryPanel.Open(this));
         Link("Content", "Maps and content", () => FrontEnd.ShowContent(GetTree()));
         HelpButton = Link("HelpFeedbackButton", "Help and feedback", () => HelpFeedbackScreen.Open(this, HelpButton, actions: HelpActions));
         line.AddChild(new Control { Name = "Gap", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
@@ -273,6 +274,7 @@ public partial class MainMenu
             UiLight.Style(_messageText!, compact ? 16 : 19, UiLight.Text);
             _version!.Visible = !compact;
             _selectHint!.Visible = !compact;
+            if (_footerLinks.Find(l => l.Name == "BotProfiles") is { } bots) bots.Text = compact ? "Bots" : "Bot profiles";
             foreach (LightButton link in _footerLinks)
             {
                 link.Padding = compact ? 7f : 10f;

@@ -154,7 +154,7 @@ public static class MenuDashboardModel
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var unlocked = new HashSet<string>(account.Unlocked, StringComparer.Ordinal);
         MenuUnlock? best = null;
-        foreach (Achievement achievement in Achievements.All)
+        foreach (Achievement achievement in Achievements.Shown)
         {
             if (!reported.TryGetValue(achievement.Id, out AchievementInfo? progress) || progress.Earned is not null ||
                 progress.Target <= 1 || progress.Current >= progress.Target) continue;

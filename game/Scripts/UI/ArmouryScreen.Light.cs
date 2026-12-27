@@ -173,12 +173,8 @@ public partial class ArmouryScreen
 
     // ---- values -----------------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// What can be dressed. A gun slot that has no model any more belongs to a gun that left the game: the preview falls
-    /// back to the character for it.
-    /// </summary>
-    private static IEnumerable<CosmeticSlot> LightSlots(CosmeticSide side) => CosmeticCatalog.SlotsOf(side).Where(s =>
-        s is CosmeticSlot.Body or CosmeticSlot.Light || CosmeticPreview.AssetFor(side, s) != CosmeticPreview.AssetFor(side, CosmeticSlot.Body));
+    /// <summary>What can be dressed: the slots of guns that left the game are not listed.</summary>
+    private static IEnumerable<CosmeticSlot> LightSlots(CosmeticSide side) => CosmeticCatalog.ShownSlotsOf(side);
 
     /// <summary>Whether something can still wear the item (<see cref="LightSlots"/>).</summary>
     internal static bool Wearable(CosmeticItem item) => LightSlots(item.Side).Contains(item.Slot);

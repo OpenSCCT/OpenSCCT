@@ -243,6 +243,15 @@ he backs into the wall where the sandbox merc did (35 uu behind his eye) and a r
 go off, as they do in the original (spec/equipment/grenade-throw.md, Resolved). Sandbox captures for comparison:
 `local/lasers/capture.py --side spy|merc|wall`.
 
+`--svm-smoke=spy-laser-colours` ([game/Scripts/Smoke/SpyLaserColoursSmoke.cs](../game/Scripts/Smoke/SpyLaserColoursSmoke.cs)) puts the dot on the
+wall beside the SteeE spawn in every laser colour, on the Standard and the Fast renderer. It measures the light around
+the dot, which must not be less than the retail red gives. Night and thermal vision must draw the retail laser. Run it
+with a window; `SVM_PLAY_SHOTS` saves each colour.
+
+`--svm-smoke=spy-light-colours` ([game/Scripts/Smoke/SpyLightColoursSmoke.cs](../game/Scripts/Smoke/SpyLightColoursSmoke.cs)) stands behind
+the own spy at the dark SteeE spawn and wears every light colour on both renderers, in normal, night and thermal vision.
+White must give the light of the retail green within 5%. Run it with a window.
+
 ## Spotlight cookies and map re-entry
 
 `--svm-smoke=spot-shadow-cookies` uses synthetic PNGs to check CPU image caching, shared cookie layers, missing-cookie
@@ -289,7 +298,7 @@ An optional `--svm-play=<map>` selects another map; its geometry can obstruct th
 ## Merc body animation (merc-network-pose smoke)
 
 The windowed `merc-network-pose` smoke draws a remote merc through the real network and skeleton paths.
-Its default case checks sidearm actions, camera-gas collapse and recovery. Set `SVM_MERC_POSE_BLAST=1`
+Its default case checks weapon actions, camera-gas collapse and recovery. Set `SVM_MERC_POSE_BLAST=1`
 for a fatal frag with 144 rendered samples per second; it checks that the airborne body keeps moving
 between simulation ticks and lands. Captures and motion traces go to `local/merc-network-pose`.
 
@@ -333,6 +342,21 @@ the limit. Run it with a window; `SVM_AUDIO_MUTE=1` keeps it quiet. `--svm-play=
 two seconds and turns the view all the time: standing still shows none of the hitches of things coming into view.
 `SVM_HITCH server` gives the server thread's tick times, and the slow lines have the render times and draw calls too.
 
+To compare places of a map:
+
+- `SVM_HITCH_STOPS=x,y,z;x,y,z` gives the tour its own stops, such as an outdoor and an indoor route.
+- `SVM_HITCH_WALK=1` holds the forward key. With the tour the player walks in circles. Rain sheets, sound routes and
+  light choice follow the camera's place, so a player who only turns does not pay for them.
+- `SVM_HITCH_SIZE=1920x1080` sets the picture size. The window's default is 1152 x 648.
+- `SVM_HITCH_SHOTS=folder` keeps the view still and saves the window near the end of each stop, for comparing the pictures
+  of two builds. Such a run measures nothing: saving a picture takes longer than the limit.
+- `SVM_HITCH place` lines sum up each zone. `SVM_HITCH_CSV=file` writes every frame.
+
+`finalizable/frame` in the summary counts the objects with a finalizer that each frame leaves to the garbage collector.
+It does not depend on the load of the machine. The smoke fails above 30 a frame, because they set the length of every
+collection's pause. A slow line's `globalTextures` counts the global shader textures set in that frame, with the name of
+the last one.
+
 ```
 set SVM_AUDIO_MUTE=1
 tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game -- --svm-smoke=play-hitch --svm-smoke-timeout=300
@@ -368,7 +392,8 @@ tour, 15 s a run, three interleaved runs of each build:
 | SteeE | 5.3, 4.3, 4.1 | 6.0, 5.6, 6.6 | 11, 11, 11 | 10, 10, 14 |
 
 Other work ran on the machine, so the slower figures of a row are load. Most of the frames that remain are .NET collections of 10 to 18 ms,
-25 to 35 a minute on every map.
+25 to 35 a minute on every map. The changes of 2026-12-27 shortened them:
+[Uneven frames on Station](PERFORMANCE-LOWEND-2026-11.md#uneven-frames-on-station-2026-12-27).
 
 ## Routes and online rounds from the command line
 

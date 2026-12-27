@@ -30,7 +30,7 @@ public sealed partial class OnlineServer
     private bool _practiceRound;
 
     /// <summary>A setup that starts from a map's or the rotation's values keeps the server's practice switch.</summary>
-    private LobbySetup KeepPractice(LobbySetup next) => next with { Practice = Setup.Practice, Sidearms = Setup.Sidearms, Rifles = Setup.Rifles, ResponsiveSmoke = Setup.ResponsiveSmoke };
+    private LobbySetup KeepPractice(LobbySetup next) => next with { Practice = Setup.Practice, ResponsiveSmoke = Setup.ResponsiveSmoke };
 
     /// <summary>A new round's map server: no switches carry over, and the practice rules go on its level.</summary>
     private void StartPracticeRound(ServerHost host)

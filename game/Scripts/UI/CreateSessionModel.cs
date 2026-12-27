@@ -44,11 +44,9 @@ public enum SessionRow
 
     /// <summary>Practice server (Reloaded, rl:net.practice): unlimited lives, quick respawns, practice commands, no stats.</summary>
     Practice,
-    Sidearms,
     ResponsiveSmoke,
     SpyBots,
     MercBots,
-    Rifles,
 }
 
 /// <summary>
@@ -120,7 +118,7 @@ public sealed class CreateSessionModel
 
     /// <summary>The rows in page order: Map / Mode, then the session rows, then the rules boxes.</summary>
     public static IReadOnlyList<SessionRow> Rows { get; } = Array.FindAll(Enum.GetValues<SessionRow>(),
-        row => row is not (SessionRow.Sidearms or SessionRow.Rifles or SessionRow.ResponsiveSmoke));
+        row => row is not SessionRow.ResponsiveSmoke);
 
     /// <summary>
     /// The modes the current map offers, as the page lists them: the map's own entries, then Merc Deathmatch. An
@@ -180,8 +178,6 @@ public sealed class CreateSessionModel
         SessionRow.MercBots => "Mercenary bots",
         SessionRow.BotSkill => "Bot Skill",
         SessionRow.Practice => "Practice",
-        SessionRow.Sidearms => "Sidearms",
-        SessionRow.Rifles => "Additional rifles",
         SessionRow.ResponsiveSmoke => "Responsive smoke (experimental)",
         _ => row.ToString(),
     };
@@ -191,7 +187,7 @@ public sealed class CreateSessionModel
     {
         SessionRow.ActiveDisks or SessionRow.DisksToTake => Setup.Mode == EGameMode.GM_DiskHunt,
         SessionRow.GamesInARow => !Setup.Revenge,
-        SessionRow.Sidearms or SessionRow.Rifles or SessionRow.ResponsiveSmoke => false,
+        SessionRow.ResponsiveSmoke => false,
         SessionRow.BotsPerSide => Setup.Bots == BotFill.PerSide,
         SessionRow.BotSkill => Setup.Bots != BotFill.Off,
         SessionRow.SpyBots => Setup.Bots == BotFill.Custom && Setup.Mode != EGameMode.GM_MercDeathMatch,
@@ -249,8 +245,6 @@ public sealed class CreateSessionModel
         SessionRow.AutoBalance => Setup.AutoBalance,
         SessionRow.Alternate => Setup.Alternate.On,
         SessionRow.Practice => Setup.Practice,
-        SessionRow.Sidearms => Setup.Sidearms,
-        SessionRow.Rifles => Setup.Rifles,
         SessionRow.ResponsiveSmoke => Setup.ResponsiveSmoke,
         _ => false,
     };
@@ -281,7 +275,7 @@ public sealed class CreateSessionModel
             case SessionRow.BotSkill:
                 return OnlineBotRoster.SkillNames[(int)Setup.BotSkill];
             case SessionRow.Revenge or SessionRow.RandomMap or SessionRow.VoiceInLobby or SessionRow.AutoBalance or SessionRow.Alternate
-                or SessionRow.Sidearms or SessionRow.Rifles or SessionRow.ResponsiveSmoke or SessionRow.Practice:
+                or SessionRow.ResponsiveSmoke or SessionRow.Practice:
                 return Checked(row) ? "Yes" : "No";
             case SessionRow.TimeLimit or SessionRow.MercLives:
                 return Number(row) == 0 ? InfiniteText : Number(row).ToString(CultureInfo.InvariantCulture);
@@ -359,7 +353,7 @@ public sealed class CreateSessionModel
                 Set(Setup with { BotSkill = (OpenScct.Game.AI.AiSkill)Wrap((int)Setup.BotSkill + delta, OnlineBotRoster.SkillNames.Count) });
                 return;
             case SessionRow.Revenge or SessionRow.RandomMap or SessionRow.VoiceInLobby or SessionRow.AutoBalance or SessionRow.Alternate
-                or SessionRow.Sidearms or SessionRow.Rifles or SessionRow.ResponsiveSmoke or SessionRow.Practice:
+                or SessionRow.ResponsiveSmoke or SessionRow.Practice:
                 SetChecked(row, !Checked(row));
                 return;
             case SessionRow.Password or SessionRow.Map:
@@ -528,7 +522,7 @@ public sealed class CreateSessionModel
         Set(fresh with
         {
             VoiceMode = Setup.VoiceMode, VoiceInLobby = Setup.VoiceInLobby, RandomMap = Setup.RandomMap, Revenge = Setup.Revenge,
-            AutoBalance = Setup.AutoBalance, Alternate = Setup.Alternate, Practice = Setup.Practice, Sidearms = Setup.Sidearms, Rifles = Setup.Rifles, ResponsiveSmoke = Setup.ResponsiveSmoke,
+            AutoBalance = Setup.AutoBalance, Alternate = Setup.Alternate, Practice = Setup.Practice, ResponsiveSmoke = Setup.ResponsiveSmoke,
             Bots = Setup.Bots, BotsPerSide = Setup.BotsPerSide, SpyBots = Setup.SpyBots, MercBots = Setup.MercBots, BotSkill = Setup.BotSkill,
             GamesInARow = Setup.Revenge ? LobbySetup.RevengeGames : Setup.GamesInARow, MaxPlayers = players,
         });

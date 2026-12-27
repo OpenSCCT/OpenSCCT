@@ -36,9 +36,6 @@ public sealed class ViewModelPose
     private float _landingBlendLeft;
     private const float LandingBlendSeconds = 0.1f;
 
-    private static bool IsLocomotion(Name sequence) =>
-        sequence == ViewModelClips.FirstWalkStFd2 || sequence == ViewModelClips.FirstWaitStFd2;
-
     private static bool IsLanding(Name sequence) =>
         sequence == ViewModelClips.FirstLandStFd2 || sequence == ViewModelClips.FirstLandStHi2;
 
@@ -91,8 +88,7 @@ public sealed class ViewModelPose
     /// The channels for this draw, from <paramref name="anim"/>, sampled from <paramref name="sampler"/>'s clips;
     /// <paramref name="tickAlpha"/> is how far the clock is into the next tick (1 draws the last tick's state).
     /// </summary>
-    public ReadOnlySpan<ChannelPose> Update(ViewModelAnim anim, AnimSampler sampler, float dt, float tickAlpha = 1f,
-        bool exclusiveAction = false, bool blendLandingRecovery = true, bool blendLocomotion = false)
+    public ReadOnlySpan<ChannelPose> Update(ViewModelAnim anim, AnimSampler sampler, float dt, float tickAlpha = 1f)
     {
         ArgumentNullException.ThrowIfNull(anim);
         ArgumentNullException.ThrowIfNull(sampler);
@@ -106,11 +102,8 @@ public sealed class ViewModelPose
                 // Animation sets without a native entry tween keep their existing easing.
                 // The original Merc clips already meet locomotion in the
                 // same visible pose, with compensating neck/clavicle transforms; blending those
-                // local joints on recovery moves the support hand off its grip. Custom sidearms
-                // can still request recovery easing for their own animation sets.
-                if (c == 0 && !_sequence[c].IsNone && !exclusiveAction &&
-                    ((IsLanding(sequence) && anim.TweenTime(c) <= 0f) || (blendLandingRecovery && IsLanding(_sequence[c])) ||
-                     (blendLocomotion && IsLocomotion(sequence) && IsLocomotion(_sequence[c]))))
+                // local joints on recovery moves the support hand off its grip.
+                if (c == 0 && !_sequence[c].IsNone && IsLanding(sequence) && anim.TweenTime(c) <= 0f)
                     _landingBlendLeft = LandingBlendSeconds;
                 else if (c == 0)
                     _landingBlendLeft = 0f;
@@ -181,16 +174,6 @@ public sealed class ViewModelPose
         }
 
         _landingBlendLeft = MathF.Max(0f, _landingBlendLeft - MathF.Max(0f, dt));
-
-        if (exclusiveAction && _channels[4].Clip is not null)
-        {
-            // A sidearm reload owns both arms and the mechanisms. Keep the
-            // movement clocks advancing, but do not layer jump/landing poses
-            // or other overlays into the contact-driven reload.
-            for (int c = 0; c < _channels.Length; c++)
-                if (c != 4) _channels[c] = default;
-            _channels[4].Alpha = 1f;
-        }
         return _channels;
     }
 }

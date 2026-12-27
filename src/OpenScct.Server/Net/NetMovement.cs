@@ -123,8 +123,6 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
 
     public float RunningSpeed => P?.RunningSpeed ?? 0f;
 
-    public float GroundSpeedMultiplier => SPlayerController.WeaponGroundSpeedScale(P);
-
     public float GroundSpeed
     {
         get => P?.GroundSpeed ?? 0f;

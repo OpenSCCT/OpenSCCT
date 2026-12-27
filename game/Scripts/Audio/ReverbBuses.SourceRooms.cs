@@ -122,13 +122,12 @@ public sealed partial class ReverbBuses
         internal bool ReservedForGameplay { get; }=reservedForGameplay;
         public float Gain { get; private set; }=float.NaN;
         public float HF { get; private set; }=float.NaN;
-        private readonly float[] _values=new float[3];
+        private static readonly EffectSettings s_settings=new(3);
         internal void Apply(float gain,float hf)
         {
             if (gain==Gain && hf==HF) return;
             Gain=gain; HF=hf;
-            _values[0]=gain; _values[1]=hf; _values[2]=Environment.HighFrequencyReference;
-            if (!filter.Call("configure",_values).AsBool())
+            if (!s_settings.Send(filter,[gain,hf,Environment.HighFrequencyReference]))
                 throw new InvalidOperationException("Invalid reflected ambience transmission.");
         }
     }

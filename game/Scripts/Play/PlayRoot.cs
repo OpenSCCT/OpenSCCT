@@ -286,13 +286,14 @@ public partial class PlayRoot : Node3D
                 LoadTimer.Mark("ready.spy-first-person");
                 if (Map is { } map)
                 {
-                    Render.Characters.PawnOutfits.Warmup(map.Outfits, map.Folder, map.SharedRoot, warmup.Samples,
-                        sidearms: FirstPerson?.Needs.Sidearms ?? true);
+                    Render.Characters.PawnOutfits.Warmup(map.Outfits, map.Folder, map.SharedRoot, warmup.Samples);
                     LoadTimer.Mark("ready.outfits");
                     DeviceViews.PreloadSecuritySkins(map, warmup.Samples);
                     DeviceViews.PreloadSkeletalProps(map, warmup.Samples);
                     LoadTimer.Mark("ready.security-skins");
                 }
+                _spyShadowProjector?.Prepare();
+                LoadTimer.Mark("ready.spy-shadow");
                 warmup.PreloadScene(this);
                 warmup.Begin(FinishLoading);
                 LoadTimer.Mark("ready.warmup-begin");
@@ -420,8 +421,7 @@ public partial class PlayRoot : Node3D
         SpyFirstPerson?.Warmup(samples);
         if (Map is { } map)
         {
-            Render.Characters.PawnOutfits.Warmup(map.Outfits, map.Folder, map.SharedRoot, samples,
-                sidearms: FirstPerson?.Needs.Sidearms ?? true);
+            Render.Characters.PawnOutfits.Warmup(map.Outfits, map.Folder, map.SharedRoot, samples);
             DeviceViews.PreloadSecuritySkins(map, samples);
             DeviceViews.PreloadSkeletalProps(map, samples);
         }
@@ -512,9 +512,9 @@ public partial class PlayRoot : Node3D
             LoadTimer.Mark("play.pawn-views");
             PlaySettings built = Session.Settings;
             var needs = FirstPersonNeeds.Of(Config.Demo is not null, Session.IsRemote, built.Side == PlaySide.Merc,
-                built.Mode, built.Sidearms, Session.Client.World.Level);
+                built.Mode);
             FirstPerson.Preload(needs);
-            LoadTimer.Mark("play.sidearms");
+            LoadTimer.Mark("play.merc-guns");
             SpyFirstPerson = new SpyFirstPersonView { Map = Map, SharedRoot = Map.SharedRoot };
             AddChild(SpyFirstPerson);
             if (needs.Spy) SpyFirstPerson.Preload();
@@ -1007,12 +1007,6 @@ public partial class PlayRoot : Node3D
     private void DrawViews(PlaySession session, float alpha, float dt)
     {
         SPlayerController? pc = session.LocalController;
-        if (FirstPerson is { } firstPersonView && Camera is { } aimCamera)
-        {
-            float target = session.LocalPawn?.MyWeapon is OpenScct.Game.Svm.MercRifle { AimRequested: true } ? 1f : 0f;
-            firstPersonView.AimBlend = Mathf.Lerp(firstPersonView.AimBlend, target, 1f - MathF.Exp(-18f * dt));
-            aimCamera.RifleAimBlend = firstPersonView.AimBlend;
-        }
         _alpha = alpha;
 
         // The mouse turn not yet simulated is drawn now (no frame of delay, as the original's per-frame controller).

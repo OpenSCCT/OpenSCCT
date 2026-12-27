@@ -603,6 +603,8 @@ public sealed class PlayMercSmoke : SmokeTest
     /// <summary>The server hook that holds the spy bot in front of the merc (setup only; the bot keeps its controller).</summary>
     private static Action<PlaySession> PinBot(KeyState state, float distance) => session =>
     {
+        // A bot let go stands still: he would shock the merc while the steps after this one fire at the wall.
+        if (session.Bots is { } brains && state.PinSpot is not null) brains.Stopped = !state.Pinning;
         if (!state.Pinning || session.Bots is not { } bots || session.ServerController?.Pawn is not SBasePawn merc)
         {
             return;

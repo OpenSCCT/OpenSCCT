@@ -1,7 +1,7 @@
 """Bake textured side renders from locally converted weapons, without a Blender dependency."""
 import numpy as np
 from PIL import Image
-from .sidearm_models import read, values, world_matrices
+from .glb_edit import read, values, world_matrices
 
 
 def render(path, output):

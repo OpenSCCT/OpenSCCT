@@ -29,12 +29,12 @@ public sealed class LoadoutSettings
     public string[] MercGadgets { get; set; } = DefaultMerc();
 
     [JsonPropertyName("merc_weapon")]
-    public string MercWeapon { get; set; } = WeaponAttachments.M4;
+    public string MercWeapon { get; set; } = MercPrimarySelection.Rifle;
 
+    /// <summary>The pistol saved by a release up to 0.8.172. Unused, and written back as it was read.</summary>
     [JsonPropertyName("merc_sidearm")]
-    public string MercSidearm { get; set; } = DefaultSidearm;
-
-    public static string DefaultSidearm => OpenScct.Core.Engine.Sidearms.Get(OpenScct.Core.Engine.SidearmKind.Unsuppressed).CarryId;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RetiredSidearm { get; set; }
 
     public static string[] DefaultSpy() => Array.ConvertAll(Loadouts.SpyFixedGadgets, c => c.Path ?? "");
 
@@ -56,13 +56,10 @@ public sealed class LoadoutSettings
         }
         MercGadgets = Fit(MercGadgets, DefaultMerc());
         MercWeapon = MercPrimarySelection.SavedPreference(MercWeapon);
-        MercSidearm ??= DefaultSidearm;
-        bool migrated = false;
         for (int i = 0; i < MercGadgets.Length; i++)
         {
-            if (OpenScct.Core.Engine.Sidearms.Find(MercGadgets[i]) is not { } pistol) continue;
-            if (!migrated) MercSidearm = pistol.CarryId;
-            migrated = true;
+            // Early releases kept a pistol in a gadget slot.
+            if (!OpenScct.Core.Engine.RetiredSidearms.Is(MercGadgets[i])) continue;
             MercGadgets[i] = "";
             foreach (string replacement in DefaultMerc())
                 if (Array.IndexOf(MercGadgets, replacement) < 0) { MercGadgets[i] = replacement; break; }
@@ -292,7 +289,7 @@ public sealed class PadSettings
         ["B"] = "bCrouch",
         ["X"] = "bUsing",
         ["Y"] = "SwitchHeadset",
-        ["LB"] = merc ? "Action:swapweapon" : "bUseBackToWall",
+        ["LB"] = merc ? "" : "bUseBackToWall",
         ["RB"] = "bRoll",
         ["LT"] = "bAltFire",
         ["RT"] = "bFire",
@@ -449,7 +446,8 @@ public sealed class PadSettings
         {
             if (saved.TryGetValue(control, out string? action))
             {
-                clean[control] = action ?? "";
+                // Swap weapon went with the carried pistols.
+                clean[control] = action is null or "Action:swapweapon" ? "" : action;
             }
         }
 
@@ -961,6 +959,21 @@ public sealed class GameSettings
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:qol.location show_location = true")]
     public bool ShowLocation { get; set; } = true;
 
+    /// <summary>
+    /// How match events are written: "Modern" (the event feed) or "Classic" (the original's message lines). Off is not
+    /// stored here: it is the feed hidden in the HUD layout of both roles (<see cref="HudAreas"/>).
+    /// </summary>
+    [JsonPropertyName("event_log")]
+    public string EventLog { get; set; } = HudAreas.Modern;
+
+    /// <summary>The icons over objectives and alarms in the world (Enhanced Reality's drawing, both roles).</summary>
+    [JsonPropertyName("show_objective_markers")]
+    public bool ShowObjectiveMarkers { get; set; } = true;
+
+    /// <summary>The marks team mates place in the world. Hiding them does not stop the player placing his own for the team.</summary>
+    [JsonPropertyName("show_team_pings")]
+    public bool ShowTeamPings { get; set; } = true;
+
     [JsonPropertyName("teammate_names_spy")]
     public bool TeammateNamesSpy { get; set; }
 
@@ -1103,6 +1116,7 @@ public sealed class GameSettings
         Crosshair.Clamp();
         HudLayout ??= new();
         HudLayout.Clamp();
+        if (EventLog != HudAreas.Classic) EventLog = HudAreas.Modern;
         FpsTelemetry ??= new FpsTelemetrySettings();
         FpsTelemetry.Clamp();
         NetworkTelemetry ??= new NetworkTelemetrySettings();

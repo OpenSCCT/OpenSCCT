@@ -231,7 +231,7 @@ def test_size_limit_applies_in_fixtures(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("prefix", ["", "contenttools/repo/"])
 def test_reviewed_art_requires_exact_path_size_and_hash(tmp_path: Path, prefix: str) -> None:
-    path = "content/assets/sidearms/export/reviewed.png"
+    path = "content/assets/cosmetics/textures/reviewed.png"
     data = b"\x89PNG\r\n\x1a\n" + b"a" * (5 * MB)
     approval = {path: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}}
     write(tmp_path, prefix + path, data)
@@ -247,7 +247,7 @@ def test_reviewed_art_requires_exact_path_size_and_hash(tmp_path: Path, prefix: 
 
 @pytest.mark.parametrize("kind", ["package", "executable"])
 def test_reviewed_art_cannot_exempt_original_packages_or_executables(tmp_path: Path, kind: str) -> None:
-    path = "content/assets/sidearms/export/payload.glb"
+    path = "content/assets/cosmetics/textures/payload.glb"
     data = ngd.UE_PACKAGE_MAGIC + b"\0" * 100 if kind == "package" else pe_header()
     write(tmp_path, path, data)
     approval = {path: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}}
@@ -255,9 +255,9 @@ def test_reviewed_art_cannot_exempt_original_packages_or_executables(tmp_path: P
 
 
 def test_art_manifest_normalizes_path_case(tmp_path: Path) -> None:
-    path = "content/assets/sidearms/export/OpenSCCT.png"
+    path = "content/assets/cosmetics/textures/OpenSCCT.png"
     data = b"\x89PNG\r\n\x1a\n" + b"x" * 100
-    manifest = {"license": "CC-BY-4.0", "credits": "content/assets/sidearms/CREDITS.txt",
+    manifest = {"license": "CC-BY-4.0", "credits": "content/assets/cosmetics/CREDITS.txt",
                 "assets": {path: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}}}
     write(tmp_path, path, data)
     assert ngd.scan(ngd.iter_tree_entries(tmp_path), ngd.load_art_manifest(json.dumps(manifest).encode()))[1] == []
@@ -266,12 +266,11 @@ def test_art_manifest_normalizes_path_case(tmp_path: Path) -> None:
 def test_cosmetic_art_requires_credits_and_exact_source_hash(tmp_path: Path) -> None:
     path = 'content/assets/cosmetics/textures/woodland.png'
     data = b'\x89PNG\r\n\x1a\n' + b'original artwork' * 10
-    manifest = {'license': 'Original generated OpenSCCT artwork',
-                'credits': 'content/assets/sidearms/CREDITS.txt',
+    manifest = {'license': 'Original generated OpenSCCT artwork', 'credits': '',
                 'assets': {path: {'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}}}
-    with pytest.raises(ngd.GuardError, match='cosmetic assets require their own credits'):
+    with pytest.raises(ngd.GuardError, match='missing credits'):
         ngd.load_art_manifest(json.dumps(manifest).encode())
-    manifest['additional_credits'] = ['content/assets/cosmetics/CREDITS.txt']
+    manifest['credits'] = 'content/assets/cosmetics/CREDITS.txt'
     approval = ngd.load_art_manifest(json.dumps(manifest).encode())
     write(tmp_path, path, data)
     assert ngd.scan(ngd.iter_tree_entries(tmp_path), approval)[1] == []
@@ -279,27 +278,17 @@ def test_cosmetic_art_requires_credits_and_exact_source_hash(tmp_path: Path) -> 
     assert [finding.rule for finding in ngd.scan(ngd.iter_tree_entries(tmp_path), approval)[1]] == ['media']
 
 
+@pytest.mark.parametrize('folder', ['rifles', 'sidearms', 'sidearm_audio', 'user_gun_audio', 'weapons'])
+def test_removed_weapon_art_cannot_be_approved_again(folder: str) -> None:
+    manifest = {'license': 'CC-BY-4.0', 'credits': 'content/assets/cosmetics/CREDITS.txt',
+                'assets': {f'content/assets/{folder}/export/part.png': {'bytes': 100, 'sha256': 'a' * 64}}}
+    with pytest.raises(ngd.GuardError, match='invalid art entry'):
+        ngd.load_art_manifest(json.dumps(manifest).encode())
+
+
 def test_large_file_still_gets_magic_check(tmp_path: Path) -> None:
     data = bytes((0xC1, 0x83, 0x2A, 0x9E)) + b"\0" * (6 * MB)
     assert rules_for(tmp_path, "data/huge.bin", data) == ["size", "ue-package"]
-
-
-@pytest.mark.parametrize('folder,credits', [('rifles','export/CREDITS.txt'),
-    ('sidearm_audio','CREDITS.txt'), ('user_gun_audio','export/CREDITS.txt')])
-def test_custom_weapon_art_requires_credits_and_exact_hash(tmp_path: Path, folder: str, credits: str) -> None:
-    path = f'content/assets/{folder}/export/report.wav'
-    data = b'RIFF\x24\0\0\0WAVEfmt '+b'synthetic audio'*8
-    manifest = {'license':'CC0-1.0 audio and CC-BY-4.0 models',
-        'credits':'content/assets/sidearms/CREDITS.txt',
-        'assets':{path:{'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()}}}
-    with pytest.raises(ngd.GuardError, match='require their own credits'):
-        ngd.load_art_manifest(json.dumps(manifest).encode())
-    manifest['additional_credits'] = [f'content/assets/{folder}/{credits}']
-    approved = ngd.load_art_manifest(json.dumps(manifest).encode())
-    write(tmp_path,path,data)
-    assert ngd.scan(ngd.iter_tree_entries(tmp_path),approved)[1] == []
-    write(tmp_path,path,data[:-1]+b'x')
-    assert [finding.rule for finding in ngd.scan(ngd.iter_tree_entries(tmp_path),approved)[1]] == ['media']
 
 
 def test_pe_binary(tmp_path: Path) -> None:
@@ -482,9 +471,9 @@ def staged_paths(repo: Path) -> list[tuple[str, str]]:
 
 @needs_git
 def test_staged_reviewed_art_uses_its_complete_blob_and_staged_provenance(repo: Path) -> None:
-    path = "content/assets/sidearms/export/reviewed.png"
+    path = "content/assets/cosmetics/textures/reviewed.png"
     data = b"\x89PNG\r\n\x1a\n" + b"a" * (5 * MB)
-    manifest = {"license": "CC-BY-4.0", "credits": "content/assets/sidearms/CREDITS.txt",
+    manifest = {"license": "CC-BY-4.0", "credits": "content/assets/cosmetics/CREDITS.txt",
                 "assets": {path: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}}}
     art = write(repo, path, data)
     provenance = write(repo, ngd.ART_MANIFEST, json.dumps(manifest))

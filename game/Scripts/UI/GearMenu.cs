@@ -14,7 +14,7 @@ namespace OpenScctGame.UI;
 /// <summary>A draft loadout with persistent slots, a directly selectable catalogue and item details.</summary>
 public partial class GearMenu : MenuPage
 {
-    private enum Category { Primary, Sidearm, Gadget }
+    private enum Category { Primary, Gadget }
     private static readonly Color Ink = new("10171d"), Surface = new("18232b"), Edge = new("30424b"),
         Accent = new("a5edba"), TextColour = new("edf3f3"), Muted = new("9aaeb6");
     private GearMenuModel? _model;
@@ -63,6 +63,8 @@ public partial class GearMenu : MenuPage
         Rebuild();
     }
 
+    private int _framesToTop;
+
     public override void _Input(InputEvent e)
     {
         if (_light)
@@ -97,6 +99,13 @@ public partial class GearMenu : MenuPage
             if (_switchTeam is not null) _switchTeam.Text = next.Spy ? "Switch to Merc" : "Switch to Spy";
             Rebuild();
         }
+        // The first tile takes the focus before the page is laid out, which scrolled the page to its end.
+        if (_framesToTop > 0 && --_framesToTop == 0)
+        {
+            for (Node? parent = Body?.GetParent(); parent is not null; parent = parent.GetParent())
+                if (parent is ScrollContainer scroll) { scroll.ScrollVertical = 0; break; }
+        }
+
         float gap = LayoutSize.X < 1000 ? 12 : 24;
         float width = Math.Min(220f, (Math.Min(1100f, LayoutSize.X - 48f) - gap * 3f) / 4f);
         foreach (Button button in PageButtons)
@@ -135,8 +144,7 @@ public partial class GearMenu : MenuPage
         kit.AddChild(Text("YOUR LOADOUT", 13, Muted));
         string primary = m.Spy ? Loadouts.SpyWeapon.Path ?? "" : m.ChosenWeapon;
         Slot(kit, "Weapon", "PRIMARY WEAPON", primary, Category.Primary, 0, m.Spy);
-        if (!m.Spy) Slot(kit, "Sidearm", "SIDEARM", m.ChosenSidearm, Category.Sidearm, 0, !m.SidearmsEnabled);
-        else kit.AddChild(Text("Cloak is standard equipment.\nIt uses no gadget slot.", 13, Muted));
+        if (m.Spy) kit.AddChild(Text("Cloak is standard equipment.\nIt uses no gadget slot.", 13, Muted));
         kit.AddChild(new HSeparator());
         for (int i = 0; i < 4; i++)
             Slot(kit, "Slot" + (i + 1), "GADGET " + (i + 1) +
@@ -146,19 +154,21 @@ public partial class GearMenu : MenuPage
         var centre = Column(0);
         centre.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         main.AddChild(centre);
-        string caption = _category switch { Category.Primary => "PRIMARY WEAPONS", Category.Sidearm => "SIDEARMS", _ => "GADGETS  /  SLOT " + (_slot + 1) };
+        string caption = _category == Category.Primary ? "PRIMARY WEAPONS" : "GADGETS  /  SLOT " + (_slot + 1);
         centre.AddChild(Text(caption, 15, Accent));
-        centre.AddChild(Text(_category == Category.Primary ? "Select a weapon. Use your Scope binding to aim down its sights." :
-            _category == Category.Sidearm ? "Your sidearm has its own slot." : "Equipped gadgets swap slots when selected again.", 13, Muted));
+        centre.AddChild(Text(_category == Category.Primary
+            ? "Select a weapon. All three have a laser sight. The FN2000 also has a scope." :
+            "Equipped gadgets swap slots when selected again.", 13, Muted));
 
         bool wide = width >= 1170;
         float catalogueWidth = width - 232 - (wide ? 324 : 0);
+        IReadOnlyList<string> options = _category == Category.Primary ? m.Weapons : m.Options;
+        if (options.Any(m.LevelLocked)) centre.AddChild(OfflineEquipment.Box());
         var grid = new GridContainer { Name = "EquipmentCatalogue", Columns = catalogueWidth >= 650 ? 3 : catalogueWidth >= 390 ? 2 : 1,
             SizeFlagsHorizontal = SizeFlags.ExpandFill };
         grid.AddThemeConstantOverride("h_separation", 10);
         grid.AddThemeConstantOverride("v_separation", 10);
         centre.AddChild(grid);
-        IReadOnlyList<string> options = _category switch { Category.Primary => m.Weapons, Category.Sidearm => m.SidearmOptions, _ => m.Options };
         for (int i = 0; i < options.Count; i++) AddOption(grid, options[i], i);
         if (options.Count == 0) centre.AddChild(Text("No equipment is available for this slot.", 15, Muted));
 
@@ -185,6 +195,7 @@ public partial class GearMenu : MenuPage
         Body.AddChild(Text(m.Rule, 13, Muted));
         string focus = _focusAfterBuild;
         _focusAfterBuild = "";
+        if (focus.Length == 0) _framesToTop = 4;
         var target = Body.FindChild(focus.Length > 0 ? focus : "Option1", true, false) as Control;
         if (target is Button { Disabled: false }) target.CallDeferred(Control.MethodName.GrabFocus);
     }
@@ -194,7 +205,7 @@ public partial class GearMenu : MenuPage
         bool active = _category == category && (category != Category.Gadget || _slot == slot);
         var button = new Button { Name = nodeName, Alignment = HorizontalAlignment.Left, CustomMinimumSize = new Vector2(0, 67),
             SizeFlagsHorizontal = SizeFlags.ExpandFill, Disabled = disabled,
-            TooltipText = disabled ? category == Category.Sidearm ? "Sidearms are disabled for this session." : "This slot is unavailable." : GearMenuModel.NameOf(path) };
+            TooltipText = disabled ? "This slot is unavailable." : GearMenuModel.NameOf(path) };
         Style(button, active);
         var box = Column(0);
         Fill(button, box, 13);
@@ -204,7 +215,7 @@ public partial class GearMenu : MenuPage
         _refreshSelections.Add(() =>
         {
             string current = category == Category.Primary ? (_model!.Spy ? Loadouts.SpyWeapon.Path ?? "" : _model!.ChosenWeapon) :
-                category == Category.Sidearm ? _model!.ChosenSidearm : _model!.Gadgets[slot];
+                _model!.Gadgets[slot];
             slotName.Text = GearMenuModel.NameOf(current);
             button.TooltipText = disabled ? button.TooltipText : slotName.Text;
         });
@@ -235,7 +246,7 @@ public partial class GearMenu : MenuPage
             bool held = _category == Category.Primary ? chosen : m.IsEquipped(path);
             Style(card, chosen);
             status.Text = chosen ? "SELECTED" : held ? "EQUIPPED" : !allowed ? "LOCKED" :
-                MercRifles.Find(path)?.Suppressed == true ? "SUPPRESSED" : _category == Category.Primary ? "PRIMARY" : "AVAILABLE";
+                _category == Category.Primary ? "PRIMARY" : "AVAILABLE";
             status.LabelSettings.FontColor = chosen ? Accent : Muted;
         }
         _refreshSelections.Add(RefreshSelection);
@@ -243,15 +254,13 @@ public partial class GearMenu : MenuPage
         stack.AddChild(Picture(path, _category == Category.Primary ? 76 : 56));
         stack.AddChild(Text(GearMenuModel.NameOf(path), 17, allowed ? TextColour : Muted));
         string sub = !allowed && m.RequiredLevel(path) > 0 ? "REQUIRES LEVEL " + m.RequiredLevel(path) :
-            MercRifles.Find(path) is { } rifle ? $"{rifle.Magazine} RDS  /  {rifle.Rpm} RPM" :
-            Sidearms.Find(path) is { } sidearm ? "LEVEL " + sidearm.Level : Item(path) is { CanQuickLaunch: true } ? "QUICK USE" : "FIELD EQUIPMENT";
+            Item(path) is SWeaponDefense gun ? $"{gun.ClipMaxAmmo} RDS  /  {MathF.Round(60f / gun.RateOfFire)} RPM" : Item(path) is { CanQuickLaunch: true } ? "QUICK USE" : "FIELD EQUIPMENT";
         stack.AddChild(Text(sub, 10, Muted));
         card.MouseEntered += () => ShowDetails(path);
         card.FocusEntered += () => ShowDetails(path);
         card.Pressed += () =>
         {
             if (_category == Category.Primary) m.ChooseWeapon(path);
-            else if (_category == Category.Sidearm) m.ChooseSidearm(path);
             else m.Choose(_slot, path);
             _inspected = path;
             foreach (var refresh in _refreshSelections) refresh();
@@ -260,8 +269,8 @@ public partial class GearMenu : MenuPage
         grid.AddChild(card);
     }
 
-    private string CurrentSelection() => _model is not { } m ? "" : _category switch
-    { Category.Primary => m.ChosenWeapon, Category.Sidearm => m.ChosenSidearm, _ => m.Gadgets[_slot] };
+    private string CurrentSelection() => _model is not { } m ? "" :
+        _category == Category.Primary ? m.ChosenWeapon : m.Gadgets[_slot];
 
     private void ShowDetails(string path)
     {
@@ -271,10 +280,8 @@ public partial class GearMenu : MenuPage
         _details.AddChild(Text("EQUIPMENT INTEL", 11, Muted));
         _details.AddChild(Picture(path, 125));
         _details.AddChild(Text(GearMenuModel.NameOf(path), 25));
-        var rifle = MercRifles.Find(path);
-        if (rifle is not null) _details.AddChild(Text(rifle.Role, 11, Accent));
         _details.AddChild(new HSeparator());
-        _details.AddChild(Text(rifle?.Description ?? StockDescription(path) ?? Sidearms.Find(path)?.Description ?? Item(path)?.ItemDescription ?? "Select equipment to see its details.", 14));
+        _details.AddChild(Text(StockDescription(path) ?? Item(path)?.ItemDescription ?? "Select equipment to see its details.", 14));
         bool allowed = _model!.IsAllowed(path);
         if (!allowed) _details.AddChild(Text(Restriction(path), 13, new Color("efb27d")));
         if (WeaponInfo(path) is { } weapon)
@@ -285,17 +292,12 @@ public partial class GearMenu : MenuPage
                 Stat(metres + " m", DamageAt(weapon, metres));
             _details.AddChild(Text(weapon is SWeaponDefense_Shotgun
                 ? "Maximum if all 9 pellets hit the same zone. Spread usually reduces damage."
-                : "Against a standing Spy. Limbs deal less damage. Damage falls continuously with distance.", 11, Muted));
+                : "Against a standing Spy. Limbs deal less damage. Damage falls with distance.", 11, Muted));
             Stat("MAGAZINE / RESERVE", $"{weapon.ClipMaxAmmo} / {weapon.MaxAmmo - weapon.ClipMaxAmmo}");
-            Stat("RATE OF FIRE", rifle?.BurstDefault == true ? "667 auto / 800 burst RPM" : MathF.Round(60f / weapon.RateOfFire) + " RPM");
-            float reload = rifle?.ReloadSeconds ?? Sidearms.Find(path)?.ReloadSeconds ??
-                ViewModelClips.DataOf(weapon.AFirstReloSt).Seconds(1f);
-            if (rifle?.EmptyReloadSeconds is float emptyReload)
-                Stat("RELOAD / EMPTY", $"{reload:0.00} / {emptyReload:0.00} s");
-            else
-                Stat("RELOAD", reload.ToString("0.00") + " s");
-            Stat("SIGHTS", rifle is null ? weapon.bCanSnipe ? "Scope" : "Hip fire" : rifle.Id == "M4A1S" ? "Red dot" : "Iron sights");
-            if (_model!.RequiredLevel(path) > 0) Stat("UNLOCK", "Level " + _model.RequiredLevel(path));
+            Stat("RATE OF FIRE", MathF.Round(60f / weapon.RateOfFire) + " RPM");
+            Stat("RELOAD", ViewModelClips.DataOf(weapon.AFirstReloSt).Seconds(1f).ToString("0.00") + " s");
+            if (weapon.bCanSnipe) Stat("THROUGH THE SCOPE", "Head shot kills");
+            Stat("SIGHTS", weapon.bCanSnipe ? "Scope" : "Hip fire");
         }
         else if (Item(path) is SGadget gadget)
         {
@@ -341,8 +343,7 @@ public partial class GearMenu : MenuPage
     private Texture2D? Icon(string path)
     {
         if (_icons.TryGetValue(path, out var known)) return known;
-        string? file = MercRifles.Find(path) is { } rifle ? Path.Combine(SkeletalModel.DefaultSharedRoot(), "chars", "OpenScctRifles", "textures", rifle.Id.ToLowerInvariant() + "_icon.png") :
-            Sidearms.Find(path) is { } sidearm ? Path.Combine(SkeletalModel.DefaultSharedRoot(), "chars", "OpenScctSidearms", "textures", sidearm.Id + "_icon.png") : null;
+        string? file = null;
         if (StockAsset(path) is { } stock)
             file = Path.Combine(SkeletalModel.DefaultSharedRoot(), "chars", "SWeaponFirst", "textures", stock + "_icon.png");
         Texture2D? icon = null;
@@ -372,22 +373,13 @@ public partial class GearMenu : MenuPage
         _ => null,
     };
 
-    private static SWeaponDefense? WeaponInfo(string path)
-    {
-        if (Sidearms.Find(path) is { } sidearm)
-        {
-            var pistol = new MercSidearm { Kind = (int)sidearm.Kind };
-            pistol.Configure(true);
-            return pistol;
-        }
-        return Item(path) as SWeaponDefense;
-    }
+    private static SWeaponDefense? WeaponInfo(string path) => Item(path) as SWeaponDefense;
 
     private static Inventory? Item(string path)
     {
         if (!Items.TryGetValue(path, out var item))
         {
-            item = Sidearms.Find(path) is { } pistol ? new SidearmCarry { Kind = (int)pistol.Kind } : DeviceClasses.Index.Find(path)?.Create() as Inventory;
+            item = DeviceClasses.Index.Find(path)?.Create() as Inventory;
             Items[path] = item;
         }
         return item;

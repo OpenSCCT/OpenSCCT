@@ -120,9 +120,6 @@ public partial class SPlayerController
                 else
                     weapon.ServerSound(new AssetRef(c.Name1.ToString()), (ESoundSlot)c.Int1, c.Int2);
                 break;
-            case "SelectCarriedWeapon" when ReferenceEquals(target, Pawn):
-                ReceiveWeaponSelection(c.Int1, c.Int2);
-                break;
             case "ServerSelectedGadget" when ReferenceEquals(target, Pawn) && target is SBasePawn selectionPawn:
                 PawnInventory.ReceiveSelection(selectionPawn, c.Actor1 as SGadget);
                 break;
@@ -131,9 +128,6 @@ public partial class SPlayerController
                 break;
             case "ReloadCarriedPrimary" when target is SWeaponDefense primary:
                 primary.RequestCarriedReload();
-                break;
-            case "ReloadSidearm" when target is MercSidearm sidearm:
-                sidearm.Reload();
                 break;
             case "ServerSetAccurateRotation" when target is SWeaponDefense rifle:
                 rifle.ServerSetAccurateRotation(c.Rotation.Yaw, c.Rotation.Pitch, c.Rotation.Roll);
@@ -193,10 +187,10 @@ public partial class SPlayerController
                 taser.UseBulletSet();
                 break;
             case "ServerSpawnInventory" when target is SBasePawn pawn:
-                Loadouts.ServerSpawnInventory(pawn, new ClassRef(c.Name1.ToString()), c.Int1);
+                Loadouts.ServerSpawnInventory(pawn, new ClassRef(c.Name1.ToString()));
                 break;
             case "ServerSpawnWeapon" when target is SBasePawn pawn:
-                Loadouts.ServerSpawnWeapon(pawn, new ClassRef(c.Name1.ToString()), c.Int1);
+                Loadouts.ServerSpawnWeapon(pawn, new ClassRef(c.Name1.ToString()));
                 break;
             case "ServerChangeGear":
                 ServerChangeGear();
@@ -234,10 +228,6 @@ public partial class SPlayerController
     {
         switch (c.Function.ToString())
         {
-            case "CarriedWeaponSelected" when SBPawn is { } selectedPawn:
-                if (selectedPawn.ActiveWeaponSlot != c.Int1) SidearmEquipment.Select(selectedPawn, c.Int1, true);
-                if (!c.Bool1) selectedPawn.WeaponSwitchUntil = selectedPawn.Level.TimeSeconds + c.Float1;
-                break;
             case "WeaponAmmoState" when c.Target is SWeaponDefense checkedWeapon:
                 if (c.Int3 == checkedWeapon.ShotCounter) { checkedWeapon.ClipAmmo = c.Int1; checkedWeapon.Ammo = c.Int2; }
                 break;

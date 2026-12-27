@@ -95,6 +95,16 @@ public partial class ConfirmBox : Control
         buttons.AddChild(YesButton);
         column.AddChild(buttons);
         panel.AddChild(column);
+
+        // The arrow keys and a controller stay on the two answers, whatever lies behind the box.
+        foreach (Button button in new[] { NoButton, YesButton })
+        {
+            button.FocusNeighborTop = button.FocusNeighborBottom = button.GetPathTo(button);
+            button.FocusNeighborLeft = button.GetPathTo(NoButton);
+            button.FocusNeighborRight = button.GetPathTo(YesButton);
+            button.FocusNext = button.FocusPrevious = button.GetPathTo(button == NoButton ? YesButton : NoButton);
+        }
+
         NoButton.GrabFocus();
     }
 

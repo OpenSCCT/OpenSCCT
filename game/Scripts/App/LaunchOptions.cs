@@ -32,8 +32,6 @@ public sealed class LaunchOptions
     public const string RecordFlag = "--svm-record";
     public const string ResponsiveSmokeFlag = "--svm-responsive-smoke";
     public const string PracticeFlag = "--svm-practice";
-    public const string SidearmsFlag = "--svm-sidearms";
-    public const string RiflesFlag = "--svm-rifles";
     public const string SmokeModePrefix = "--svm-smoke-mode=";
     public const string DemoPrefix = "--svm-demo=";
     public const string PriorityPrefix = "--priority=";
@@ -306,11 +304,6 @@ public sealed class LaunchOptions
             else if (arg == ResponsiveSmokeFlag)
             {
                 responsiveSmoke = true;
-            }
-            else if (arg is RiflesFlag or SidearmsFlag)
-            {
-                // Older launch commands explicitly enabled features which are now part of a normal match.
-                continue;
             }
             else if (arg == PracticeFlag)
             {

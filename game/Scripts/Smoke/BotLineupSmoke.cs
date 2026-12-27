@@ -24,7 +24,7 @@ public sealed class BotLineupSmoke : SmokeTest
         new(800, 600), new(1024, 768), new(1280, 720), new(1280, 800), new(1920, 1080), new(2560, 1440), new(3440, 1440), new(3840, 1080), new(3840, 2160),
     ];
 
-    private static readonly string[] Steps = ["button", "open", "edited", "merc", "look", "random", "ask", "saved", "room"];
+    private static readonly string[] Steps = ["button", "open", "edited", "merc", "look", "random", "ask", "saved", "fewer", "room"];
 
     private readonly List<string> _problems = new();
     private readonly LobbyLayoutSmoke.FixtureLobby _lobby = new() { BotLineup = BotLineup.Empty };
@@ -104,6 +104,10 @@ public sealed class BotLineupSmoke : SmokeTest
                 Press("No");
                 Press("BotsSave");
                 break;
+            case "fewer":
+                ((HostScreen)_screen!).Model!.Load(((HostScreen)_screen).Model!.Setup with { SpyBots = 0, MercBots = 1 });
+                Press("CustomizeBots");
+                break;
             case "room":
                 _lobby.BotLineup = BotLineup.FromText(OnlineSettings.Current.HostBots);
                 LobbyRoomScreen room = new() { Session = _lobby };
@@ -150,11 +154,19 @@ public sealed class BotLineupSmoke : SmokeTest
                 break;
             case "ask":
                 Expect(Panel is not null && Panel.FindChild("Yes", true, false) is Button, "Escape should ask before discarding");
+                _problems.AddRange(MenuReach.Problems(Panel!.GetChildren().OfType<ConfirmBox>().First()).Select(p => where + ": " + p));
                 break;
             case "saved":
                 Expect(Panel is null, "the page stayed open");
                 Expect(saved.Customized.Count == 7, "the bots were not kept with the host's settings");
                 Expect(_screen!.GetViewport().GuiGetFocusOwner()?.Name == "CustomizeBots", "the focus did not come back to the button");
+                break;
+            case "fewer":
+                Expect(Panel!.Model.Slots.SequenceEqual([((byte)0, 1), ((byte)1, 1)]), "one spy to prepare and the session's one merc should be listed");
+                Expect(((Button)Find("Bot0_1")).Text.Contains("Not in this session", StringComparison.Ordinal), "the spy is not marked as out of the session");
+                Expect(_screen!.FindChild("Bot1_2", true, false) is null, "the second merc is still listed");
+                Expect(Panel.Model.Lineup.Customized.Count == 7, "the bots that are not listed lost their settings");
+                CheckReach(where);
                 break;
             case "room":
                 Expect(Panel is { } room && room.Model.Lineup.Equals(saved), "the Lobby Room shows other bots");
@@ -165,25 +177,7 @@ public sealed class BotLineupSmoke : SmokeTest
         }
     }
 
-    /// <summary>Every control that takes the focus is reached from the first by the arrow keys.</summary>
-    private void CheckReach(string where)
-    {
-        var seen = new HashSet<Control>();
-        var open = new Queue<Control>();
-        if (_screen!.GetViewport().GuiGetFocusOwner() is { } start) open.Enqueue(start);
-        while (open.TryDequeue(out Control? at))
-        {
-            if (!seen.Add(at)) continue;
-            foreach (Side side in new[] { Side.Bottom, Side.Right, Side.Top, Side.Left })
-                if (at.FindValidFocusNeighbor(side) is { } next) open.Enqueue(next);
-        }
-
-        foreach (Control c in Panel!.FindChildren("*", nameof(Control), true, false).OfType<Control>())
-            if (c is BaseButton or LineEdit && c.FocusMode == Control.FocusModeEnum.All && c.IsVisibleInTree() && c is not BaseButton { Disabled: true } && !seen.Contains(c))
-                _problems.Add(where + ": the arrow keys do not reach " + c.Name);
-        foreach (Control c in seen)
-            if (!Panel.IsAncestorOf(c)) _problems.Add(where + ": the arrow keys leave the page for " + c.Name);
-    }
+    private void CheckReach(string where) => _problems.AddRange(MenuReach.Problems(Panel!).Select(p => where + ": " + p));
 
     private Control Find(string name) => _screen!.FindChild(name, true, false) as Control
         ?? throw new InvalidOperationException("Missing control " + name);
