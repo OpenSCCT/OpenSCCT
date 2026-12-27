@@ -36,6 +36,12 @@ public partial class JoinWithIpScreen : MenuPage
     public override void _Ready()
     {
         Name = "JoinWithIp";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         BuildFrame("Join with IP", 560f);
         OnlineSettings s = OnlineSettings.Current;
         (string host, int port) = Split(PresetAddress ?? s.LastAddress);

@@ -39,6 +39,12 @@ public partial class LoadingScreen : MenuPage
     public override void _Ready()
     {
         Name = "Loading";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         BuildFrame("Loading...", 760f);
         MapCatalog catalog = Maps ?? MapImages.Default;
         string title = MapTitles.Of(catalog, Map);

@@ -97,6 +97,8 @@ public partial class InGameMenu : Control
 
     private void Build(InGameMenuPage page, Vector2 size)
     {
+        if (KeepLight(page)) return;
+        LeaveLight();
         foreach (Node child in GetChildren())
         {
             if (ReferenceEquals(child, _options) || ReferenceEquals(child, _help))
@@ -122,6 +124,7 @@ public partial class InGameMenu : Control
             _help = null;
         }
 
+        if (BuildLight(page)) return;
         switch (page)
         {
             case InGameMenuPage.Main:
