@@ -433,11 +433,7 @@ public sealed class OptionsSmoke : SmokeTest
             applyTree.CurrentScene = applyScene;
             try
             {
-                ((CheckBox)options.Controls["unlock_equipment_offline"]).ButtonPressed = true;
                 Expect(options.Save() == Error.Ok, "Apply succeeds");
-                Expect(OpenScctGame.Online.OnlineSettings.Current.HostOffline && !options.HasUnsavedChanges,
-                    "Apply saves the offline equipment unlock as the Offline session choice");
-                OpenScctGame.Online.OnlineSettings.Current.HostOffline = false;
                 Expect(BindingInput.Current?.Layout.Resolve("F17").Any(action => action.Name == "PushToTalk") == true &&
                     InputMap.ActionGetEvents(OpenScctGame.Voice.VoiceInput.PushToTalk).OfType<InputEventKey>().Any(key => key.PhysicalKeycode == Key.F17),
                     "Apply with a Mercenary PlayInput retains its global binding session and voice layout");

@@ -133,8 +133,9 @@ public sealed class FrontEndLayoutSmoke : SmokeTest
         if (Pages[_page].Name == "armoury-pistol" && _screen.FindChild("SlotPistol", true, false) is null)
             _problems.Add(where + ": pistol tab did not show its equipment slot");
         if (Pages[_page].Name == "armoury-laser" && (_screen.FindChild("SlotLaser", true, false) is null
-            || _screen.FindChild("ViewName", true, false) is not Label { Text: "Pistol laser: Green  (trying on)" }))
-            _problems.Add(where + ": laser tab did not show its colours or try one on");
+            || _screen.FindChild("ViewName", true, false) is not Label { Text: "Pistol laser: Green  (trying on)" }
+            || _screen.FindChild("ViewUnlock", true, false) is not Label { Visible: true } unlock || !unlock.Text.Contains("Lights Out", StringComparison.Ordinal)))
+            _problems.Add(where + ": laser tab did not show its colours, try one on and name its achievement");
         if (Pages[_page].Name == "armoury-merc" && _screen.FindChild("SlotTabGunAr", true, false) is null)
             _problems.Add(where + ": mercenary tab did not show its weapon slots");
         if (Pages[_page].Name == "achievements-maps" &&
