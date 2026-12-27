@@ -67,7 +67,7 @@ public partial class BotLibraryPanel
         {
             bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
             columns.AddThemeConstantOverride("separation", compact ? 10 : 20);
-            _lightScroll.CustomMinimumSize = new Vector2(compact ? 182f : medium ? 270f : 330f, 0f);
+            _lightScroll.CustomMinimumSize = new Vector2(compact ? 182f : medium ? 300f : 340f, 0f);
             _lightList.AddThemeConstantOverride("separation", compact ? 3 : 5);
             foreach (Label title in new[] { _spyTitle, _mercTitle }) title.AddThemeFontSizeOverride("font_size", compact ? 17 : 22);
             foreach (LightOptionRow row in _lightRows) row.Fit(compact);

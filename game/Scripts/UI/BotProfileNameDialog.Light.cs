@@ -13,7 +13,7 @@ public partial class BotProfileNameDialog
         LightWindow.Write(window.About, "Keeps this bot in your profiles. You can use it for any bot of its side.");
         _name = new LineEdit
         {
-            Name = "ProfileName", MaxLength = SavedBotProfile.MaxTitleLength, Text = _bot.Name, PlaceholderText = SavedBotProfile.DefaultTitle(_bot.Team),
+            Name = "ProfileName", MaxLength = SavedBotProfile.MaxTitleLength, Text = _bot.Name, AccessibilityName = "Profile name", PlaceholderText = SavedBotProfile.DefaultTitle(_bot.Team),
         };
         UiLight.StyleField(_name);
         _name.TextSubmitted += _ => Save();

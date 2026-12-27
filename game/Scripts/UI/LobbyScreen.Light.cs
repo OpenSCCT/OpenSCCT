@@ -260,7 +260,7 @@ public partial class LobbyScreen
         }
 
         // The widest screens keep it all in the middle.
-        float margin = Math.Max(size == PlayRowSize.Compact ? 20f : 48f, (LayoutSize.X - 1700f) * 0.5f);
+        float margin = UiLight.Edge(size == PlayRowSize.Compact, LayoutSize);
         if (_lightMain!.OffsetLeft != margin)
         {
             _lightMain.OffsetLeft = margin;

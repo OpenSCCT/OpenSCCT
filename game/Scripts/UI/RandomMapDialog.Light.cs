@@ -13,8 +13,6 @@ namespace OpenScctGame.UI;
 /// </summary>
 public partial class RandomMapDialog
 {
-    private const double SpinSeconds = 4.1;
-
     private readonly List<LightOptionRow> _lightRows = [];
     private LightWindow? _window;
     private LightMapReel? _lightReel;
@@ -145,16 +143,12 @@ public partial class RandomMapDialog
         _animation?.Kill();
         _winner = null;
         _lightReel!.Fill(Order(maps, WinnerIndex + 5, winner), WinnerIndex);
-        _lightReel.At = StartIndex;
         _rolling = true;
         _close.GrabFocus();
         _roll.Disabled = _use.Disabled = true;
         foreach (LightOptionRow row in _lightRows) row.FocusMode = FocusModeEnum.None;
         Say("Drawing a map", "Close stops the draw. The session keeps its map.");
-        _animation = CreateTween();
-        _animation.TweenMethod(Callable.From<float>(at => _lightReel.At = at), (float)StartIndex, (float)WinnerIndex, SpinSeconds)
-            .SetTrans(Tween.TransitionType.Quart).SetEase(Tween.EaseType.Out);
-        _animation.TweenCallback(Callable.From(() => RevealLight(maps[winner])));
+        StartReel(at => _lightReel.At = at, () => RevealLight(maps[winner]));
     }
 
     /// <summary>Goes to the end of the draw at once (tests).</summary>

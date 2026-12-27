@@ -12,6 +12,7 @@ public partial class RandomMapDialog : Control
 {
     private const float CardWidth = 210, CardHeight = 148, Step = 222;
     private const int StartIndex = 4, WinnerIndex = 30;
+    private const double SpinSeconds = 4.1;
     private static readonly Color ReelBackground = new("0b1210");
     private static readonly Color Gold = new("ffd879");
     private static readonly Color[] CardAccents = [new("6e9b70"), new("68a6ae"), new("9c9261"), new("8a807c")];
@@ -278,12 +279,18 @@ public partial class RandomMapDialog : Control
         _result.Modulate = UiStyle.MenuText;
         _reticle.QueueRedraw();
         _lastTick = StartIndex;
-        AdvanceReel(StartIndex * Step);
+        StartReel(at => AdvanceReel(at * Step), () => Reveal(maps[winnerMapIndex], winnerCard));
+    }
 
+    /// <summary>Runs the reel from its first card to the drawn one. Both looks start it here and nowhere else.</summary>
+    /// <param name="advance">Brings a card to the middle.</param>
+    private void StartReel(Action<float> advance, Action reveal)
+    {
+        advance(StartIndex);
         _animation = CreateTween();
-        _animation.TweenMethod(Callable.From<float>(AdvanceReel), StartIndex * Step, WinnerIndex * Step, 4.1)
+        _animation.TweenMethod(Callable.From(advance), (float)StartIndex, (float)WinnerIndex, SpinSeconds)
             .SetTrans(Tween.TransitionType.Quart).SetEase(Tween.EaseType.Out);
-        _animation.TweenCallback(Callable.From(() => Reveal(maps[winnerMapIndex], winnerCard)));
+        _animation.TweenCallback(Callable.From(reveal));
     }
 
     private void AdvanceReel(float offset)

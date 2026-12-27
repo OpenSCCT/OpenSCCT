@@ -78,7 +78,7 @@ public partial class BotImportDialog
     protected override void BuildLight(LightWindow window)
     {
         LightWindow.Write(window.About, "Paste a code you were sent or open a profile file. Your own profiles are not changed.");
-        _code = new LineEdit { Name = "ImportCode", PlaceholderText = "Paste a code here", MaxLength = BotProfileCode.MaxLength + 1 };
+        _code = new LineEdit { Name = "ImportCode", AccessibilityName = "Profile code", PlaceholderText = "Paste a code here", MaxLength = BotProfileCode.MaxLength + 1 };
         UiLight.StyleField(_code);
         _code.TextChanged += Show;
         window.Body.AddChild(_code);

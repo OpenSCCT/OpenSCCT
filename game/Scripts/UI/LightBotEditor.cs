@@ -22,9 +22,6 @@ internal sealed record LightOptions(string Title, IReadOnlyList<LightOption> Ite
 public partial class LightBotEditor : HBoxContainer
 {
     private static readonly string[] Edges = ["margin_left", "margin_right", "margin_top", "margin_bottom"];
-    private static readonly string[] SkillNotes = ["As the session sets it for every bot"];
-    private static readonly string[] StyleNotes =
-        ["The match decides", "Waits and watches", "Presses the fight", "Stays with teammates and uses more gadgets", "Explores"];
 
     private readonly BotEditModel _model;
     private readonly LineEdit _name;
@@ -66,9 +63,9 @@ public partial class LightBotEditor : HBoxContainer
         _name.FocusExited += () => _name.Text = _model.Bot.Name; // Shows the name as it will be used.
         _rows.AddChild(FieldRow(nameLabel, _name));
         _skill = Row("BotSkill", () => new LightOptions("Skill",
-            [new LightOption("Session skill", SkillNotes[0]), .. OnlineBotRoster.SkillNames.Select(n => new LightOption(n))],
+            [new LightOption("Session skill", "As the session sets it for every bot."), .. OnlineBotRoster.SkillNames.Select(n => new LightOption(n))],
             _model.Bot.Skill is { } skill ? (int)skill + 1 : 0, i => _model.Set(_model.Bot with { Skill = i == 0 ? null : (AiSkill)(i - 1) })));
-        _style = Row("BotStyle", () => new LightOptions("Play style", [.. BotEditModel.StyleNames.Select((n, i) => new LightOption(n, StyleNotes[i]))],
+        _style = Row("BotStyle", () => new LightOptions("Play style", [.. BotEditModel.StyleNames.Select((n, i) => new LightOption(n, BotEditModel.StyleNotes[i]))],
             _model.Bot.Style is { } style ? (int)style + 1 : 0, i => _model.Set(_model.Bot with { Style = i == 0 ? null : (AiStyle)(i - 1) })));
         _rows.AddChild(_skill);
         _rows.AddChild(_style);
@@ -184,6 +181,7 @@ public partial class LightBotEditor : HBoxContainer
         label.VerticalAlignment = VerticalAlignment.Center;
         _captions.Add(label);
         field.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        if (field is LineEdit) field.AccessibilityName = caption;
         line.AddChild(label);
         line.AddChild(field);
         return line;
@@ -220,6 +218,18 @@ public partial class LightBotEditor : HBoxContainer
         {
             if (!Equals(open.Of, _model.EditKey) || !open.Row.Visible) CloseChoices();
             else FillChoices(open.Make());
+        }
+
+        // The rows scroll and the actions stand still, so the keys need to know what follows the last row.
+        LightButton[] actions = [.. Actions.GetChildren().OfType<LightButton>().Where(b => b.Visible && !b.Disabled)];
+        if (_looks.LastOrDefault(r => r.Visible) is { } last)
+        {
+            foreach (LightButton action in actions.Reverse()) LightWindow.Link(last, action);
+            for (int i = 0; i + 1 < actions.Length; i++)
+            {
+                actions[i].FocusNeighborRight = actions[i].GetPathTo(actions[i + 1]);
+                actions[i + 1].FocusNeighborLeft = actions[i + 1].GetPathTo(actions[i]);
+            }
         }
 
         _showing = false;
@@ -289,7 +299,7 @@ public partial class LightBotEditor : HBoxContainer
         LightOption Option(string gadget)
         {
             bool allowed = gear.IsAllowed(gadget);
-            return new LightOption(GearMenuModel.NameOf(gadget), !allowed ? Sentence(_model.OffMark) : BotEditModel.IsUsed(gadget) || gadget.Length == 0 ? string.Empty : "Bots do not use it", allowed);
+            return new LightOption(GearMenuModel.NameOf(gadget), !allowed ? Sentence(_model.OffMark) : BotEditModel.IsUsed(gadget) || gadget.Length == 0 ? string.Empty : "Bots do not use it.", allowed);
         }
     }
 

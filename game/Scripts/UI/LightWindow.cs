@@ -127,6 +127,18 @@ public partial class LightWindow : Control
         return page.GetChildren().Any(c => !c.IsQueuedForDeletion() && c.GetNodeOrNull("LightWindow") is LightWindow { _released: false });
     }
 
+    /// <summary>
+    /// The down key goes from one item to the other and the up key back. For items that stand under each other but not in
+    /// view together: the search by position does not find those.
+    /// </summary>
+    public static void Link(Control above, Control below)
+    {
+        ArgumentNullException.ThrowIfNull(above);
+        ArgumentNullException.ThrowIfNull(below);
+        above.FocusNeighborBottom = above.GetPathTo(below);
+        below.FocusNeighborTop = below.GetPathTo(above);
+    }
+
     /// <summary>Text over the whole width that breaks into lines.</summary>
     public static Label Words(string name, Color colour, int size = 17)
     {
@@ -213,6 +225,7 @@ public partial class LightWindow : Control
             _canvas.Scale = new Vector2(scale, scale);
             _canvas.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
             _canvas.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
+            MenuPage.RedrawSoon(_canvas);
         }
 
         if (_canvas.Size != room) _canvas.Size = room;

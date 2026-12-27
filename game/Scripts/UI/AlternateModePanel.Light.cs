@@ -25,7 +25,7 @@ public partial class AlternateModePanel
 
     private void OpenLight()
     {
-        _window = new LightWindow("Alternate rules", new Vector2(1420f, 800f));
+        _window = new LightWindow("Alternate rules", new Vector2(1420f, 850f));
         AddChild(_window);
         LightWindow.Write(_window.About, _editable ? "Choose which abilities and gadgets each side can use and how long hacks take."
             : "The host chooses which abilities and gadgets each side can use.");
@@ -74,6 +74,10 @@ public partial class AlternateModePanel
             foreach (Label title in _lightTitles) title.AddThemeFontSizeOverride("font_size", compact ? 18 : medium ? 22 : 26);
             foreach (Label caption in _lightCaptions) caption.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
         };
+        LightWindow.Link(_lightSlots[0].More, cinematic);
+        LightWindow.Link(_lightSlots[0].Less, cinematic);
+        LightWindow.Link(_lightSlots[1].Less, _lightHack.Less);
+        LightWindow.Link(_lightSlots[1].More, _lightHack.More);
         RefreshLight();
         _window.Refit();
         (LightWindow.Entry(spies) ?? close).GrabFocus();
@@ -102,7 +106,7 @@ public partial class AlternateModePanel
         _lightSlots[team] = Stepper(team == 0 ? "SpySlots" : "MercSlots", by => team == 0
             ? _rules with { SpyGadgetCount = (byte)Math.Max(0, _rules.SpyGadgetCount + by) }
             : _rules with { MercGadgetCount = (byte)Math.Max(0, _rules.MercGadgetCount + by) });
-        right.AddChild(_lightSlots[team]);
+        side.AddChild(_lightSlots[team]);
         return side;
 
         VBoxContainer Part(string caption)
