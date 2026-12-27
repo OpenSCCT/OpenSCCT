@@ -198,7 +198,8 @@ public sealed partial class PlayHitchSmoke : SmokeTest
         }
 
         NotePlace(context.Tree.Root, context.ElapsedSeconds - _startSeconds, frameMs, _root.Stats.LastSimMs, _root.Stats.LastViewMs, allocMain, pauseMs, pipes, serverMs, session.LocalPawn, session.LocalController?.Rotation.Yaw ?? 0);
-        if (_tour && session.LocalController is { } viewer)
+        SaveStop(context.Tree.Root, _serverTicks);
+        if (_tour && s_shots is null && session.LocalController is { } viewer)
         {
             viewer.Rotation = new FRotator(0, (int)((context.ElapsedSeconds - _startSeconds) * 40000.0) & 0xffff, 0);
         }

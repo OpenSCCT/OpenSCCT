@@ -390,7 +390,8 @@ tour, 15 s a run, three interleaved runs of each build:
 | SteeE | 5.3, 4.3, 4.1 | 6.0, 5.6, 6.6 | 11, 11, 11 | 10, 10, 14 |
 
 Other work ran on the machine, so the slower figures of a row are load. Most of the frames that remain are .NET collections of 10 to 18 ms,
-25 to 35 a minute on every map. Those pauses were the next cause, below.
+25 to 35 a minute on every map. The changes of 2026-12-27 shortened them:
+[Uneven frames on Station](PERFORMANCE-LOWEND-2026-11.md#uneven-frames-on-station-2026-12-27).
 
 ## Routes and online rounds from the command line
 

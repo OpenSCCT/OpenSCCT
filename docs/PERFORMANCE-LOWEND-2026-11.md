@@ -902,6 +902,40 @@ Open:
 - **The first load of a map with no shader cache** takes about a minute on four efficiency cores.
 - One frame of about 48 ms about a second into the first round.
 
+## Uneven frames on Station (2026-12-27)
+
+A player reported hitches on the normal Station (StatD), most of all outside. The graphics card was not the cause: it needs
+about 0.4 ms a frame there on the RTX 4070 SUPER. The frames that stood out were stops of the processor, with three causes:
+
+- **Garbage collections, on every map.** Each frame left 45 to 140 objects with a finalizer: settings arrays of the audio
+  filters, parameter names made from strings, child lists of the scene. Their number sets how long a collection stops the
+  game: 12 to 33 ms, about 20 times a minute. Outside there are more sounds, rain and beams, so more of them. The arrays and
+  names are now kept, and the Fast renderer asks the rendering server for a material's texture by ID.
+- **A light with a new cookie.** The first time it came into view, the shared cookie texture was set again. The engine then
+  built every material's uniform set anew: 18 to 24 ms. Loading now makes all of a map's cookies (`SpotShadowLight.Hold`).
+- **The spy's own shadow.** At each half metre it walked the whole scene. The first step onto a mesh read that mesh back
+  from the graphics card, 10 to 20 ms. The surfaces' arrays are now kept from when the map is built.
+
+`play-hitch`, StatD, 1920 x 1080, 7 bots, no frame limit, 25 s, walking and turning (`SVM_HITCH_WALK=1`). Release exports of
+the code before and after, in turn, two runs of each. Other work ran on the PC (2 to 54 % processor load), so the frame times
+are less certain than the counts:
+
+| Place, graphics card, renderer | Frames over 20 ms, before | after | Worst frame (ms), before | after | Pauses (ms a minute), before | after | Finalizable objects a frame, before | after |
+|---|---|---|---|---|---|---|---|---|
+| Outside, RTX, Standard | 2, 6 | 0, 0 | 21, 24 | 16, 14 | 521, 463 | 105, 100 | 62, 63 | 3, 4 |
+| Inside, RTX, Standard | 4, 5 | 0, 0 | 22, 22 | 13, 9 | 369, 380 | 97, 66 | 47, 49 | 4, 3 |
+| Outside, UHD 770, Fast | 11, 11 | 1, 1 | 41, 32 | 24, 24 | 535, 445 | 50, 49 | 142, 129 | 10, 10 |
+| Outside, UHD 770, Standard | 4, 3 | 0, 0 | 31, 30 | 16, 18 | 209, 193 | 36, 43 | 98, 96 | 7, 7 |
+
+The median frame did not change (2.2 to 2.6 ms outside on the RTX, 5.0 to 5.2 ms on the UHD in Fast). Fewer hitches, not a higher
+frame rate, is what these changes give.
+
+Open:
+
+- SteeE has one frame of 28 to 40 ms late in the tour, before and after. Four pipelines are compiled in it.
+- The first flare of a match sets a global texture in play, as the cookies did.
+- A collection still stops the game for 7 to 12 ms.
+
 ## The target
 
 ### The original at 2560×1440 on the UHD 770 (measured 2026-11-10)

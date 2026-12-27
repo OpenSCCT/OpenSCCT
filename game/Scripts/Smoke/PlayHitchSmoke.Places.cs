@@ -50,6 +50,27 @@ public sealed partial class PlayHitchSmoke
         }
     }
 
+    private static readonly string? s_shots = System.Environment.GetEnvironmentVariable("SVM_HITCH_SHOTS") is { Length: > 0 } folder ? folder : null;
+    private int _shotsTaken;
+    private long _shotStop = -1;
+
+    /// <summary>
+    /// <c>SVM_HITCH_SHOTS=folder</c>: the view stands still and the window is saved near the end of each stop of the tour, for
+    /// comparing two builds in play. Saving takes long: such a run measures nothing.
+    /// </summary>
+    private void SaveStop(Viewport window, long ticks)
+    {
+        if (s_shots is null || ticks / (2 * Sim.Hz) == _shotStop || ticks % (2 * Sim.Hz) < 7 * Sim.Hz / 4)
+        {
+            return;
+        }
+
+        _shotStop = ticks / (2 * Sim.Hz);
+        Directory.CreateDirectory(s_shots);
+        using Image shot = window.GetTexture().GetImage();
+        shot.SavePng(Path.Combine(s_shots, $"stop{_shotsTaken++}.png"));
+    }
+
     private static List<FVector>? StopsAsked()
     {
         if (System.Environment.GetEnvironmentVariable("SVM_HITCH_STOPS") is not { Length: > 0 } text)
