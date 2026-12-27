@@ -215,8 +215,10 @@ internal sealed partial class PlayerPortal
     private static string Swatch(CosmeticItem? item)
     {
         if (item is null) return "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><rect x=\"4\" y=\"4\" width=\"24\" height=\"24\" rx=\"5\" fill=\"#52625b\"/><path d=\"M9 23L23 9\" stroke=\"#839188\" stroke-width=\"2\"/></svg>";
+        if (item.Kind is CosmeticKind.WhiteLight or CosmeticKind.Laser)
+            return "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><circle cx=\"16\" cy=\"16\" r=\"11\" fill=\"#" + item.Rgb.ToString("X6", CultureInfo.InvariantCulture) + "\"/></svg>";
         if (item.Kind == CosmeticKind.Hue)
-            return "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><circle cx=\"16\" cy=\"16\" r=\"11\" fill=\"hsl(" + (item.Hue * 360f).ToString("0", CultureInfo.InvariantCulture) + " 70% 65%)\"/></svg>";
+            return "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><circle cx=\"16\" cy=\"16\" r=\"11\" fill=\"hsl(" + item.Hue.ToString("0", CultureInfo.InvariantCulture) + " 70% 65%)\"/></svg>";
         if (item.Kind == CosmeticKind.Texture && CosmeticCatalog.Patterns.FirstOrDefault(p => p.Id == item.Pattern) is { } pattern)
         {
             var svg = new StringBuilder("<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\">");

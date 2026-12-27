@@ -216,7 +216,8 @@ public sealed class MenuLightSmoke : SmokeTest
         }
 
         OnlineService service = OnlineService.Get(tree);
-        if (tree.CurrentScene is LobbyRoomScreen { Session: { } lobby })
+        // Who hosts is known once this player is in the lobby.
+        if (tree.CurrentScene is LobbyRoomScreen { Session: { } lobby } && lobby.Members.Any(m => m.IsLocal))
         {
             Expect(lobby.IsHost, "the bot match is hosted by somebody else");
             Expect(lobby.Setup.Bots == OpenScct.Server.Online.BotFill.Fill, "the bot match has no bots");

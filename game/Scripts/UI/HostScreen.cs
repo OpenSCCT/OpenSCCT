@@ -40,6 +40,12 @@ public partial class HostScreen : MenuPage
     private ScrollContainer? _bodyScroll;
     private bool _creating;
 
+    /// <summary>What the page sets besides the session's rules and password.</summary>
+    private sealed record HostDraft(bool Offline, string Name, int Port, string Master, bool Listed, bool Upnp, bool RequireAccounts, bool Record);
+
+    /// <summary>Opened from the Play page: Back goes there (the "In the light" look).</summary>
+    public bool FromSessions { get; init; }
+
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
     public TabContainer? SettingsTabs { get; private set; }
@@ -66,6 +72,8 @@ public partial class HostScreen : MenuPage
         {
             Model.Changed -= RefreshSummary;
         }
+
+        if (_light) LeaveLight();
     }
 
     private void RefreshSummary()
@@ -85,12 +93,13 @@ public partial class HostScreen : MenuPage
     {
         if (Model is { } model)
         {
-            var bots = new BotLineupModel(BotLineup.FromText(OnlineSettings.Current.HostBots), model.Setup, 0, 0);
+            (int spies, int mercs) = BotLineupModel.HostAlone(model.Setup);
+            var bots = new BotLineupModel(BotLineup.FromText(OnlineSettings.Current.HostBots), model.Setup, spies, mercs);
             AddChild(new BotLineupPanel(bots, lineup =>
             {
                 OnlineSettings.Current.HostBots = lineup.ToText();
                 OnlineSettings.Current.Save();
-            }));
+            }) { Note = spies > 0 ? "You count as a spy here. The lobby lists the bots for the side you pick there." : null });
         }
     }
 
@@ -105,18 +114,17 @@ public partial class HostScreen : MenuPage
     public override void _Ready()
     {
         Name = "Host";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLightPage();
+            return;
+        }
+
         BuildFrame("Create Session", 1500f, responsive: true);
         _bodyScroll = PageCanvas.GetNode<ScrollContainer>("BodyScroll");
         OnlineSettings s = OnlineSettings.Current;
-        OnlineService service = OnlineService.Get(GetTree());
-        MapCatalog maps = service.Catalog.Maps;
-        var list = new List<(string Id, string Title)>();
-        foreach (MapListEntry m in maps.ListMaps())
-        {
-            if (maps.GetCatalogEntry(m.Id)?.Kind is MapKind.Menu or MapKind.Training) continue;
-            list.Add((m.Id, MapTitles.Of(maps, m.Id)));
-        }
-
+        MapCatalog maps = OnlineService.Get(GetTree()).Catalog.Maps;
+        List<(string Id, string Title)> list = Installed(maps);
         LobbySetup start = StartSetup(s, maps, list);
         Model = new CreateSessionModel(list, maps.GetMapSettings, start, map => maps.GetCatalogEntry(map)?.StatedPlayers, s.HostPlayersChosen);
         Model.SetPassword(s.HostPassword);
@@ -224,13 +232,10 @@ public partial class HostScreen : MenuPage
 
         var originalSetup = Model.Setup;
         var originalPassword = Model.Password;
-        (bool, string, double, string, bool, bool, bool, bool) NetworkDraft() =>
-            (_offline.ButtonPressed, _name.Text, _port.Value, _master.Text, _listed.ButtonPressed, _upnp.ButtonPressed,
-                _requireAccounts.ButtonPressed, _record.ButtonPressed);
-        var originalNetwork = NetworkDraft();
+        HostDraft originalNetwork = Draft();
         void Back()
         {
-            if (Model.Setup != originalSetup || Model.Password != originalPassword || NetworkDraft() != originalNetwork)
+            if (Model.Setup != originalSetup || Model.Password != originalPassword || Draft() != originalNetwork)
                 ConfirmBox.Open(this, new ConfirmBox
                 {
                     Question = "Discard changes to the session setup?", YesCaption = "Discard", NoCaption = "Keep editing",
@@ -243,6 +248,22 @@ public partial class HostScreen : MenuPage
         FitHostLayout();
         Picker.FocusSearch();
     }
+
+    /// <summary>The installed maps a match can be played on, with the names the menus show.</summary>
+    private static List<(string Id, string Title)> Installed(MapCatalog maps)
+    {
+        var list = new List<(string Id, string Title)>();
+        foreach (MapListEntry m in maps.ListMaps())
+        {
+            if (maps.GetCatalogEntry(m.Id)?.Kind is MapKind.Menu or MapKind.Training) continue;
+            list.Add((m.Id, MapTitles.Of(maps, m.Id)));
+        }
+
+        return list;
+    }
+
+    private HostDraft Draft() => _light ? LightDraft() : new(_offline!.ButtonPressed, _name!.Text, (int)_port!.Value, _master!.Text,
+        _listed!.ButtonPressed, _upnp!.ButtonPressed, _requireAccounts!.ButtonPressed, _record!.ButtonPressed);
 
     private VBoxContainer SettingsTab(string title)
     {
@@ -290,10 +311,10 @@ public partial class HostScreen : MenuPage
         _listed!.Disabled = _upnp!.Disabled = _offline!.ButtonPressed;
         _master!.Editable = !_offline.ButtonPressed;
         _progressHint!.Text = !LinksMaster
-            ? "Rounds, achievements and XP are kept on this PC, and you wear your offline cosmetics. Nothing counts for your account."
+            ? "All equipment is unlocked for everyone in the session. Rounds, achievements and XP are kept on this PC. You wear your offline cosmetics. Nothing counts for your account."
             : AccountSettings.Current.SignedIn
-            ? "Rounds count for your account through the master server. Offline progress is not used."
-            : "You are signed out, so rounds are kept on this PC. Offline cosmetics are worn in offline sessions only.";
+            ? "Rounds count for your account through the master server. Offline progress is not used. Equipment needs its level, with bots too: tick Offline session to unlock all of it."
+            : "You are signed out, so rounds are kept on this PC. Offline cosmetics are worn in offline sessions only. Equipment needs its level, with bots too: tick Offline session to unlock all of it.";
         _listingHint.Text = _listed.ButtonPressed && LinksMaster
             ? "Players can find this session in the server browser."
             : "Players can join through LAN or a direct address.";
@@ -345,7 +366,8 @@ public partial class HostScreen : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
-        FitHostLayout();
+        if (_light) ProcessLight();
+        else FitHostLayout();
     }
 
     private void FitHostLayout()
@@ -377,6 +399,8 @@ public partial class HostScreen : MenuPage
     private async void Host()
     {
         if (_creating) return;
+        HostDraft draft = Draft();
+        bool linksMaster = !draft.Offline && draft.Master.Trim().Length > 0;
         _creating = true;
         HostButton!.Disabled = true;
         HostButton.Text = "Creating session…";
@@ -385,17 +409,17 @@ public partial class HostScreen : MenuPage
         FitHostLayout();
         OnlineSettings s = OnlineSettings.Current;
         LobbySetup setup = Model!.Setup;
-        s.HostName = _name!.Text.Trim();
-        s.HostPort = (int)_port!.Value;
+        s.HostName = draft.Name.Trim();
+        s.HostPort = draft.Port;
         s.HostMaxPlayers = setup.MaxPlayers;
         s.HostPlayersChosen = Model.PlayersChosen;
         s.HostPassword = Model.Password;
-        s.MasterUrl = _master!.Text.Trim();
-        s.HostOffline = _offline!.ButtonPressed;
-        s.HostListed = _listed!.ButtonPressed;
-        s.HostUpnp = _upnp!.ButtonPressed;
-        s.HostRequireAccounts = _requireAccounts!.ButtonPressed;
-        s.RecordDemos = _record!.ButtonPressed;
+        s.MasterUrl = draft.Master.Trim();
+        s.HostOffline = draft.Offline;
+        s.HostListed = draft.Listed;
+        s.HostUpnp = draft.Upnp;
+        s.HostRequireAccounts = draft.RequireAccounts;
+        s.RecordDemos = draft.Record;
         s.HostSetup = setup.ToOptions();
         s.Save();
 
@@ -410,10 +434,10 @@ public partial class HostScreen : MenuPage
             Password = Model.Password.Length > 0 ? Model.Password : null,
             Listed = s.HostListed,
             Upnp = s.HostUpnp && !s.HostOffline,
-            MasterUrl = LinksMaster ? s.MasterUrl : null,
+            MasterUrl = linksMaster ? s.MasterUrl : null,
             InviteKey = s.InviteKey.Length > 0 ? s.InviteKey : null,
             LanPort = s.LanPort,
-            RequireAccounts = s.HostRequireAccounts && LinksMaster,
+            RequireAccounts = s.HostRequireAccounts && linksMaster,
         };
         // Give the busy state a rendered frame before synchronous host setup or appearance preparation.
         SceneTree tree = GetTree();
@@ -435,5 +459,5 @@ public partial class HostScreen : MenuPage
     }
 
     /// <summary>The page's port as text (tests).</summary>
-    public string PortText => ((int)(_port?.Value ?? 0)).ToString(CultureInfo.InvariantCulture);
+    public string PortText => (_light ? Draft().Port : (int)(_port?.Value ?? 0)).ToString(CultureInfo.InvariantCulture);
 }

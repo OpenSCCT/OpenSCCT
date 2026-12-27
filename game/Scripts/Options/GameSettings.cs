@@ -959,6 +959,21 @@ public sealed class GameSettings
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:qol.location show_location = true")]
     public bool ShowLocation { get; set; } = true;
 
+    /// <summary>
+    /// How match events are written: "Modern" (the event feed) or "Classic" (the original's message lines). Off is not
+    /// stored here: it is the feed hidden in the HUD layout of both roles (<see cref="HudAreas"/>).
+    /// </summary>
+    [JsonPropertyName("event_log")]
+    public string EventLog { get; set; } = HudAreas.Modern;
+
+    /// <summary>The icons over objectives and alarms in the world (Enhanced Reality's drawing, both roles).</summary>
+    [JsonPropertyName("show_objective_markers")]
+    public bool ShowObjectiveMarkers { get; set; } = true;
+
+    /// <summary>The marks team mates place in the world. Hiding them does not stop the player placing his own for the team.</summary>
+    [JsonPropertyName("show_team_pings")]
+    public bool ShowTeamPings { get; set; } = true;
+
     [JsonPropertyName("teammate_names_spy")]
     public bool TeammateNamesSpy { get; set; }
 
@@ -1101,6 +1116,7 @@ public sealed class GameSettings
         Crosshair.Clamp();
         HudLayout ??= new();
         HudLayout.Clamp();
+        if (EventLog != HudAreas.Classic) EventLog = HudAreas.Modern;
         FpsTelemetry ??= new FpsTelemetrySettings();
         FpsTelemetry.Clamp();
         NetworkTelemetry ??= new NetworkTelemetrySettings();

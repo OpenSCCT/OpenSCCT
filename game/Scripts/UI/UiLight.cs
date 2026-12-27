@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace OpenScctGame.UI;
@@ -101,6 +102,62 @@ public static class UiLight
         if ((font ?? Regular) is { } f) label.AddThemeFontOverride("font", f);
     }
 
+    /// <summary>A key's name in a thin frame.</summary>
+    public static Label KeyCap(string key)
+    {
+        Label cap = Label("Key", key, 15, Text, Semi);
+        StyleBoxFlat box = Fill(Colors.Transparent, 8f, 2f);
+        box.BorderColor = new Color("7d9297");
+        box.SetBorderWidthAll(1);
+        cap.AddThemeStyleboxOverride("normal", box);
+        cap.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        return cap;
+    }
+
+    /// <summary>A text field that is lit while it has the focus, like every other item.</summary>
+    public static void StyleField(LineEdit field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        field.AddThemeStyleboxOverride("normal", Fill(Ink, 14f, 4f));
+        field.AddThemeStyleboxOverride("focus", Fill(Paper, 14f, 4f));
+        if (Semi is { } font) field.AddThemeFontOverride("font", font);
+        field.AddThemeColorOverride("caret_color", Ink);
+        field.FocusEntered += () => Colour(lit: true);
+        field.FocusExited += () => Colour(lit: false);
+        Colour(lit: false);
+
+        void Colour(bool lit)
+        {
+            field.AddThemeColorOverride("font_color", lit ? Ink : Text);
+            field.AddThemeColorOverride("font_placeholder_color", lit ? Ink with { A = 0.7f } : Dim);
+        }
+    }
+
+    /// <summary>The theme's scroll bar is green, which only means spies here.</summary>
+    public static void StyleScroll(ScrollContainer scroll)
+    {
+        ArgumentNullException.ThrowIfNull(scroll);
+        StyleBar(scroll.GetVScrollBar());
+    }
+
+    public static void StyleBar(ScrollBar bar)
+    {
+        ArgumentNullException.ThrowIfNull(bar);
+        // The bar is as wide as its boxes' margins: without them it cannot be seen.
+        bar.AddThemeStyleboxOverride("scroll", Fill(Ink, 4f));
+        foreach (string state in new[] { "grabber", "grabber_highlight", "grabber_pressed" })
+            bar.AddThemeStyleboxOverride(state, Fill(state == "grabber" ? Line : Note, 4f));
+    }
+
+    /// <summary>Where Tab goes: the next group's entry, or with <paramref name="back"/> the one before.</summary>
+    /// <param name="groups">The groups in order: where each is entered and what belongs to it.</param>
+    public static Control NextGroup(IEnumerable<(Control Entry, Control[] Parts)> groups, Control focus, bool back)
+    {
+        (Control Entry, Control[] Parts)[] all = [.. groups];
+        int at = Array.FindIndex(all, g => Array.Exists(g.Parts, p => p == focus || p.IsAncestorOf(focus)));
+        return all[at < 0 ? 0 : (at + (back ? -1 : 1) + all.Length) % all.Length].Entry;
+    }
+
     /// <summary>A label that ends in an ellipsis where it runs out of room.</summary>
     public static Label Trimmed(Label label)
     {
@@ -112,6 +169,32 @@ public static class UiLight
     }
 }
 
+/// <summary>A list that scrolls down. Its bar keeps clear of the content and takes no room while it is not needed.</summary>
+public partial class LightScroll : ScrollContainer
+{
+    private const int BarGap = 8;
+
+    public LightScroll() : this("LightScroll", new Control()) { }
+
+    public LightScroll(string name, Control content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        Name = name;
+        SizeFlagsVertical = SizeFlags.ExpandFill;
+        HorizontalScrollMode = ScrollMode.Disabled;
+        FollowFocus = true;
+        UiLight.StyleScroll(this);
+        var margin = new MarginContainer { Name = "Margin", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
+        margin.AddChild(content);
+        AddChild(margin);
+        VScrollBar bar = GetVScrollBar();
+        bar.VisibilityChanged += () => margin.AddThemeConstantOverride("margin_right", bar.Visible ? BarGap : 0);
+    }
+}
+
+/// <summary>The paper line on a button that is chosen but not lit.</summary>
+public enum LightEdge { None, Bottom, Left }
+
 /// <summary>
 /// A button that is lit while it has the focus. The mouse moves the focus with it, so exactly one item is lit at any time
 /// whichever device is in use.
@@ -122,18 +205,17 @@ public partial class LightButton : Button
     public const ulong RetargetMs = 400;
 
     private readonly Color _rest;
-    private readonly bool _underlined;
+    private LightEdge _edge;
     private string? _target;
     private ulong _readyAt;
 
     public LightButton() : this("LightButton", static () => { }) { }
 
-    public LightButton(string name, Action pressed, Color? rest = null, bool underlined = false)
+    public LightButton(string name, Action pressed, Color? rest = null)
     {
         ArgumentNullException.ThrowIfNull(pressed);
         Name = name;
         _rest = rest ?? Colors.Transparent;
-        _underlined = underlined;
         MouseDefaultCursorShape = CursorShape.PointingHand;
         Pressed += () =>
         {
@@ -159,27 +241,41 @@ public partial class LightButton : Button
         _target = target;
     }
 
+    /// <summary>Marks the button as the chosen one of its group, or takes the mark away.</summary>
+    public void Mark(LightEdge edge)
+    {
+        if (_edge == edge) return;
+        _edge = edge;
+        Relight();
+    }
+
     public void Relight()
     {
         bool lit = HasFocus();
         StyleBoxFlat box = UiLight.Fill(lit ? UiLight.Paper : _rest, Padding);
-        if (_underlined && !lit)
+        if (_edge != LightEdge.None && !lit)
         {
+            box.BgColor = _rest.A > 0f ? UiLight.Line : _rest;
             box.BorderColor = UiLight.Paper;
-            box.BorderWidthBottom = 4;
+            if (_edge == LightEdge.Bottom) box.BorderWidthBottom = 4;
+            else box.BorderWidthLeft = 4;
         }
 
         foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" }) AddThemeStyleboxOverride(state, box);
         foreach (string state in new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color" })
             AddThemeColorOverride(state, lit ? UiLight.Ink : UiLight.Text);
+        AddThemeColorOverride("font_disabled_color", (lit ? UiLight.Ink : UiLight.Dim) with { A = 0.6f });
         Relit?.Invoke(lit);
     }
 
     public override void _GuiInput(InputEvent @event)
     {
         // Real movement only: a page that opens under a still pointer keeps the focus it chose.
-        if (@event is InputEventMouseMotion { Relative: var moved } && moved != Vector2.Zero && !HasFocus()) GrabFocus();
+        if (@event is InputEventMouseMotion { Relative: var moved } && moved != Vector2.Zero && !HasFocus()) Hovered();
     }
+
+    /// <summary>The mouse came onto the button.</summary>
+    protected virtual void Hovered() => GrabFocus();
 }
 
 /// <summary>One line of the main menu: a name, a note and, on the large one, a chevron.</summary>

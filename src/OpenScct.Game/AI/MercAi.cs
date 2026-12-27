@@ -11,6 +11,9 @@ namespace OpenScct.Game.AI;
 /// <summary>Tuning of the merc bot's close fighting (choices of the bots, not game values; docs/AI.md).</summary>
 public static class MercAiK
 {
+    /// <summary>The torch stays lit this long after he last had a use for it, and the laser this long.</summary>
+    public const float TorchKeepSeconds = 8f, LaserKeepSeconds = 2f;
+
     /// <summary>A downed spy is finished from this far (path start distance, uu).</summary>
     public const float FinishRange = 1500f;
 
@@ -136,6 +139,7 @@ public sealed partial class MercAi : AiBrain
     private SGadFragGrenade? _fragLauncher;
     private int _fragCharge;
     private float _torchAt = -100f;
+    private float _torchWantedAt = -100f, _laserWantedAt = -100f;
     private float _visionAt = -100f;
     private SComputerObjectiveTrigger? _alert;
     private SComputerObjectiveTrigger? _respondTo;
@@ -215,6 +219,7 @@ public sealed partial class MercAi : AiBrain
         GFrag => "frag",
         GFinish => "finish",
         GDefuse => "defuse",
+        GErrand => "errand",
         _ => "guard",
     };
 
@@ -229,6 +234,7 @@ public sealed partial class MercAi : AiBrain
         _postUntil = 0f;
         _downed = null;
         _investigating = null;
+        DropErrand();
         Search.Reset();
         _inSmokeSince = -1f;
         _smokeExitUntil = -100f;
@@ -252,7 +258,9 @@ public sealed partial class MercAi : AiBrain
             return GFrag;
         }
 
-        Span<AiOption> options = stackalloc AiOption[6];
+        if (ErrandHolds(now)) return GErrand;
+
+        Span<AiOption> options = stackalloc AiOption[7];
         int n = 0;
         // Mines first: until the sector has its traps, only a spy in sight, a hack or a hit takes the merc off them.
         options[n++] = new AiOption(GGuard, SettingUp(now) ? 1.2f : 0.4f + .2f * (1f - Bot.Personality.Aggression));
@@ -360,6 +368,8 @@ public sealed partial class MercAi : AiBrain
             _fragTarget = grenadeTarget;
             _fragObjective = alarm;
         }
+
+        if (ErrandOption(now, n > 1) is > 0f and var errand) options[n++] = new AiOption(GErrand, errand);
 
         return Pick(options[..n]);
     }
@@ -485,6 +495,8 @@ public sealed partial class MercAi : AiBrain
             _watchYaw = -1;
         }
 
+        if (from == GErrand) LeaveErrand(now);
+        if (to == GErrand) SetOutOnErrand(now);
         if (from == GInvestigate)
         {
             World.Teams[1].ReleaseSearch(Bot);
@@ -550,6 +562,13 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
+        if (ThroughCover(now, ref plan))
+        {
+            Reload(ref plan);
+            Lights(now, ref plan);
+            return;
+        }
+
         switch (Goal)
         {
             case GEngage:
@@ -569,6 +588,9 @@ public sealed partial class MercAi : AiBrain
                 break;
             case GFinish:
                 Finish(now, ref plan);
+                break;
+            case GErrand:
+                RunErrand(now, ref plan, sneak: false);
                 break;
             default:
                 Guard(now, ref plan);
@@ -1474,7 +1496,8 @@ public sealed partial class MercAi : AiBrain
         if (Pawn is SPAWNDEFENSE { TorcheLaser: { } laser } && now - _torchAt > .5f)
         {
             bool wantLaser = smokeShot && Difficulty.GadgetUse >= .5f && LaserAllowed;
-            if (wantLaser != laser.bInUse)
+            if (wantLaser) _laserWantedAt = now;
+            if (wantLaser ? !laser.bInUse : laser.bInUse && now - _laserWantedAt > MercAiK.LaserKeepSeconds)
             {
                 plan.Keys.Press(AiCommand.GadLaserSwitch);
                 _torchAt = now;
@@ -1527,7 +1550,9 @@ public sealed partial class MercAi : AiBrain
 
         bool dark = light < (torch.bInUse ? 0.35f : 0.15f);
         bool wantTorch = TorchAllowed && dark && (searching || Goal == GEngage || _guardTorch);
-        if (wantTorch != torch.bInUse)
+        if (wantTorch) _torchWantedAt = now;
+        // Kept lit for a while after its last use: every switch is a click the spies hear.
+        if (wantTorch ? !torch.bInUse : torch.bInUse && now - _torchWantedAt > MercAiK.TorchKeepSeconds)
         {
             plan.Keys.Press(AiCommand.GadTorcheSwitch);
             _torchAt = now;
@@ -1551,7 +1576,8 @@ public sealed partial class MercAi : AiBrain
 
     /// <summary>
     /// A short look through EMF, the one way to see a camo suit: where a spy in plain view was gone from one moment to
-    /// the next, and now and then at the end of a search that shows nothing. EMF shows no spy whose electronics are
+    /// the next, at a place behind something it sees through (<see cref="EmfWouldShow"/>), and now and then at the end
+    /// of a search that shows nothing. EMF shows no spy whose electronics are
     /// off, so the look is short and the normal view comes back. True while it has the goggles.
     /// </summary>
     private bool EmfSweep(float now, int mode, ref AiPlan plan)
@@ -1576,7 +1602,8 @@ public sealed partial class MercAi : AiBrain
             return false;
         }
 
-        if (!Vanished(lost, now) && _investigateArrived < 0f) return false;
+        _emfAtSpot = false;
+        if (!Vanished(lost, now) && _investigateArrived < 0f && !EmfWouldShow(lost, now)) return false;
         plan.Keys.Press(AiCommand.SwitchHeadset, 2);
         _visionAt = now;
         _emfUntil = now + MercAiK.EmfSweepSeconds;

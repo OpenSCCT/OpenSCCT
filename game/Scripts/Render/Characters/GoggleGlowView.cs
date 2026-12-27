@@ -115,7 +115,7 @@ public sealed class GoggleGlowView
     /// bone at the side's relative rotation, in its normal skin (the spy's green, the merc's orange) turned by
     /// <paramref name="hueTurn"/> as the game turns it for the player's light colour.
     /// </summary>
-    public void DrawStill(bool merc, float? hueTurn)
+    public void DrawStill(bool merc, LightTurn? hueTurn)
     {
         if (!Load(merc ? "SGoggle.DEF01_beams" : "SGoggle.ATT01_beams"))
         {

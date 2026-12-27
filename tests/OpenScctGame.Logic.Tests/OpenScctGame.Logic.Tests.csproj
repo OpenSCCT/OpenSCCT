@@ -30,12 +30,16 @@
     <Compile Include="..\..\game\Scripts\Input\TeamPingInput.cs" Link="Linked\TeamPingInput.cs" />
     <Compile Include="..\..\game\Scripts\UI\MenuDashboardModel.cs" Link="Linked\MenuDashboardModel.cs" />
     <Compile Include="..\..\game\Scripts\UI\MenuSessions.cs" Link="Linked\MenuSessions.cs" />
+    <Compile Include="..\..\game\Scripts\UI\SessionBoard.cs" Link="Linked\SessionBoard.cs" />
+    <Compile Include="..\..\game\Scripts\UI\SessionDraft.cs" Link="Linked\SessionDraft.cs" />
+    <Compile Include="..\..\game\Scripts\UI\LobbyWords.cs" Link="Linked\LobbyWords.cs" />
     <Compile Include="..\..\game\Scripts\UI\ConsoleCommands.cs" Link="Linked\ConsoleCommands.cs" />
     <Compile Include="..\..\game\Scripts\UI\PlayerLocationReport.cs" Link="Linked\PlayerLocationReport.cs" />
     <Compile Include="..\..\game\Scripts\Options\SettingsConsole.cs" Link="Linked\SettingsConsole.cs" />
     <Compile Include="..\..\game\Scripts\UI\LinuxSetupContent.cs" Link="Linked\LinuxSetupContent.cs" />
     <Compile Include="..\..\game\Scripts\UI\GearMenuModel.cs" Link="Linked\GearMenuModel.cs" />
     <Compile Include="..\..\game\Scripts\Options\HudEditorSettings.cs" Link="Linked\HudEditorSettings.cs" />
+    <Compile Include="..\..\game\Scripts\Options\HudAreas.cs" Link="Linked\HudAreas.cs" />
     <Compile Include="..\..\game\Scripts\Options\GameSettings.cs" Link="Linked\GameSettings.cs" />
     <Compile Include="..\..\game\Scripts\Options\CrosshairSettings.cs" Link="Linked\CrosshairSettings.cs" />
     <Compile Include="..\..\game\Scripts\Options\TelemetrySettings.cs" Link="Linked\TelemetrySettings.cs" />
@@ -52,6 +56,7 @@
     <Compile Include="..\..\game\Scripts\Hud\HudActivityPresentation.cs" Link="Linked\HudActivityPresentation.cs" />
     <Compile Include="..\..\game\Scripts\Hud\HudActivityClassifier.cs" Link="Linked\HudActivityClassifier.cs" />
     <!-- The key token pass of drawn texts. -->
+    <Compile Include="..\..\game\Scripts\Hud\LocationNames.cs" Link="Linked\LocationNames.cs" />
     <Compile Include="..\..\game\Scripts\Input\KeyTokens.cs" Link="Linked\KeyTokens.cs" />
     <!-- The English names of the key bindings and the Magma text table, with the layout parser they read. -->
     <Compile Include="..\..\game\Scripts\UI\EnglishText.cs" Link="Linked\EnglishText.cs" />
@@ -71,6 +76,8 @@
     <!-- The Create Session page and the Lobby Room's rules (docs/MENUS.md). -->
     <Compile Include="..\..\game\Scripts\UI\CreateSessionModel.cs" Link="Linked\CreateSessionModel.cs" />
     <Compile Include="..\..\game\Scripts\UI\BotLineupModel.cs" Link="Linked\BotLineupModel.cs" />
+    <Compile Include="..\..\game\Scripts\UI\BotEditModel.cs" Link="Linked\BotEditModel.cs" />
+    <Compile Include="..\..\game\Scripts\UI\BotLibraryModel.cs" Link="Linked\BotLibraryModel.cs" />
     <Compile Include="..\..\game\Scripts\UI\LobbyPresentation.cs" Link="Linked\LobbyPresentation.cs" />
     <Compile Include="..\..\game\Scripts\UI\LobbyRoomModel.cs" Link="Linked\LobbyRoomModel.cs" />
     <!-- The play session (the listen server, the loopback client and the bots), for the client-side view checks. -->

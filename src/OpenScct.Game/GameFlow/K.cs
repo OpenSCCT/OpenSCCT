@@ -172,6 +172,14 @@ public static class K
     [Provenance(ProvenanceKind.Decoded, "SPlayerController GameEnded.PlayerTick: delay before the end menu")]
     public const float EndMenuDelay = 10f;
 
+    /// <summary>How long a death that decided the round plays before the result (the original shows it at once).</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: long enough for LandStXxBk2 and the ADeath clips (about 1.3 to 2.4 s)")]
+    public const float DeathResultHold = 2.5f;
+
+    /// <summary>A death this much older than <see cref="DeathResultHold"/> is not the one that decided the round.</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: allowance for the end call's way to a remote player")]
+    public const float DeathResultSlack = 1f;
+
     [Provenance(ProvenanceKind.Decoded, "SGameInfo.sEndGame: event fired at the end")]
     public static readonly Name EndGameEvent = new("EndGame");
 

@@ -1,0 +1,167 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using OpenScct.Core;
+using OpenScct.Game.AI;
+using OpenScct.Game.Equipment;
+using OpenScct.Net.Cosmetics;
+using OpenScct.Server.Online;
+using OpenScctGame.Options;
+
+namespace OpenScctGame.UI;
+
+/// <summary>
+/// One bot being edited (docs/MENUS.md): its kit under a set of session rules, its look, and what is random about a
+/// random one. The Customize bots page (<see cref="BotLineupModel"/>) and the Bot profiles page
+/// (<see cref="BotLibraryModel"/>) say which bot it is. Godot-free: <see cref="BotEditorView"/> draws it.
+/// </summary>
+public abstract class BotEditModel
+{
+    /// <summary>The play styles in page order; the first leaves it to the match.</summary>
+    public static IReadOnlyList<string> StyleNames { get; } = ["Automatic", "Patient", "Aggressive", "Support", "Scout"];
+
+    // OpenSCCT's own call signs for Randomize.
+    private static readonly string[] s_names =
+    [
+        "Falcon", "Marlin", "Copper", "Juniper", "Vector", "Onyx", "Tundra", "Saffron", "Cinder", "Halyard", "Mosaic", "Pylon",
+        "Quill", "Rook", "Sable", "Talon", "Umber", "Vesper", "Willow", "Zephyr", "Anvil", "Bramble", "Cobalt", "Drift",
+        "Ember", "Flint", "Gravel", "Harrier", "Indigo", "Jackdaw", "Kestrel", "Lantern", "Mercury", "Nimbus", "Osprey", "Pewter",
+        "Quartz", "Ripple", "Slate", "Thistle", "Ursa", "Violet", "Wren", "Yarrow", "Basalt", "Cedar", "Dynamo", "Echo",
+    ];
+
+    // The gadgets the AI has a use for (src/OpenScct.Game/AI). It carries any other without using it.
+    private static readonly string[] s_used =
+    [
+        "SBase.SGadSmokeGrenade", "SBase.SGadStickyCam", "SBase.SGadChaffeGrenade", "SBase.SGadFlashBang", "SBase.SGadHeartBeatSensor",
+        "SBase.SGadFragGrenade", "SBase.SGadMultiMinesLauncher", "SBase.SGadMultiPresDetectorLauncher", "SBase.SGadGasMask",
+    ];
+
+    /// <summary>The rules the kit is chosen under.</summary>
+    public abstract LobbySetup Rules { get; }
+
+    public abstract BotProfile Bot { get; }
+
+    /// <summary>What a choice the rules leave out is marked with.</summary>
+    public abstract string OffMark { get; }
+
+    /// <summary>What an empty name field shows.</summary>
+    public virtual string NameHint => UsualName(Bot);
+
+    /// <summary>The line under the kit.</summary>
+    public virtual string KitRule => "The session's rules decide what is allowed. A gadget that is off is replaced when the bot spawns.";
+
+    /// <summary>Tells one edited bot from another: a text field is filled again when it changes.</summary>
+    public abstract object? EditKey { get; }
+
+    public event Action? Changed;
+
+    public abstract void Set(BotProfile bot);
+
+    protected void Notify() => Changed?.Invoke();
+
+    public static bool IsUsed(string gadget) => s_used.Contains(gadget, StringComparer.OrdinalIgnoreCase);
+
+    public static string UsualName(BotProfile bot) => OnlineBotRoster.NameOf(bot.Team, bot.Number);
+
+    public static string NameOf(BotProfile bot) => bot.Name.Length > 0 ? bot.Name : UsualName(bot);
+
+    /// <summary>What is special about a bot, for its row in the list.</summary>
+    public static string Describe(BotProfile bot)
+    {
+        var parts = new List<string>();
+        if (bot.Name.Length > 0) parts.Add(UsualName(bot));
+        if (bot.Skill is { } skill) parts.Add(OnlineBotRoster.SkillNames[(int)skill]);
+        if (bot.Style is { } style) parts.Add(StyleNames[(int)style + 1]);
+        if (bot.Gear is not null) parts.Add("own kit");
+        if (!bot.Look.IsDefault) parts.Add("cosmetics");
+        return parts.Count == 0 ? "Default" : string.Join(", ", parts);
+    }
+
+    /// <summary>The gear picker for a bot under this session's rules, holding its kit (the usual one when it has none).</summary>
+    public GearMenuModel Gear(BotProfile bot)
+    {
+        ArgumentNullException.ThrowIfNull(bot);
+        var saved = new LoadoutSettings();
+        string[] slots = saved.GadgetsOf(bot.Team == 0);
+        IReadOnlyList<string> kit = bot.Gadgets.Count > 0 ? bot.Gadgets : Loadouts.BotKit(bot.Team == 0).Select(c => c.Path ?? "").ToArray();
+        for (int i = 0; i < slots.Length; i++) slots[i] = i < kit.Count ? kit[i] : "";
+        if (bot.Weapon.Length > 0) saved.MercWeapon = bot.Weapon;
+        return GearMenuModel.ForLobby(bot.Team, Rules, saved, unrestricted: true)!;
+    }
+
+    public void ChooseGadget(int slot, string gadget)
+    {
+        GearMenuModel gear = Gear(Bot);
+        gear.Choose(slot, gadget);
+        Set(Bot with { GadgetText = string.Join('+', gear.Gadgets.Where(g => g.Length > 0)) });
+    }
+
+    public void UseUsualGadgets() => Set(Bot with { GadgetText = string.Empty });
+
+    public void ChooseWeapon(string weapon) => Set(Bot with { Weapon = weapon });
+
+    /// <summary>The finishes that show on this bot: its clothes and light, and the gun it carries.</summary>
+    public IReadOnlyList<CosmeticSlot> LookSlots => Bot.Team == 0
+        ? CosmeticCatalog.SlotsOf(CosmeticSide.Spy)
+        : CosmeticCatalog.WeaponSlot(Gear(Bot).ChosenWeapon) is { } gun ? [CosmeticSlot.Body, CosmeticSlot.Light, gun] : [CosmeticSlot.Body, CosmeticSlot.Light];
+
+    public void Wear(CosmeticSlot slot, CosmeticItem? item) => Set(Bot with { Look = Bot.Look.With(slot, item) });
+
+    /// <summary>
+    /// What of the bot's own kit the rules replace when it spawns, in words. The choice itself is kept for sessions that
+    /// allow it.
+    /// </summary>
+    public virtual IReadOnlyList<string> Replaced(BotProfile bot)
+    {
+        ArgumentNullException.ThrowIfNull(bot);
+        GearMenuModel gear = Gear(bot);
+        var lines = new List<string>();
+        if (bot.Weapon.Length > 0 && !gear.IsAllowed(bot.Weapon))
+        {
+            lines.Add($"{GearMenuModel.NameOf(bot.Weapon)} is off in this session. The bot carries the {GearMenuModel.NameOf(gear.ChosenWeapon)} instead.");
+        }
+
+        string[] off = bot.Gadgets.Take(gear.Slots).Where(g => !gear.IsAllowed(g)).Select(GearMenuModel.NameOf).ToArray();
+        if (off.Length > 0)
+        {
+            lines.Add($"{(off.Length < 3 ? string.Join(" and ", off) : string.Join(", ", off.SkipLast(1)) + " and " + off[^1])} {(off.Length == 1 ? "is" : "are")} off in this session. The bot gets what is allowed instead.");
+        }
+
+        return lines;
+    }
+
+    /// <summary>A new name, the skill left alone, and a random style, look and kit within the rules.</summary>
+    protected BotProfile RandomBot(BotProfile before, IEnumerable<string> takenNames, Random random)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        ArgumentNullException.ThrowIfNull(before);
+        var taken = takenNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string[] names = s_names.Where(n => !taken.Contains(n)).ToArray();
+        GearMenuModel gear = Gear(new BotProfile(before.Team, before.Number));
+
+        // Half the kit is what the AI plays with, so a random bot is never a useless one.
+        string[] allowed = gear.Options.Where(gear.IsAllowed).ToArray();
+        random.Shuffle(allowed);
+        string[] useful = allowed.Where(IsUsed).Take((gear.Slots + 1) / 2).ToArray();
+        string[] kit = useful.Concat(allowed.Except(useful)).Take(gear.Slots).ToArray();
+        string[] weapons = gear.Weapons.Where(gear.IsAllowed).ToArray();
+        var bot = new BotProfile(before.Team, before.Number)
+        {
+            Name = names.Length > 0 ? names[random.Next(names.Length)] : before.Name,
+            Skill = before.Skill,
+            Style = (AiStyle)random.Next(StyleNames.Count - 1),
+            GadgetText = string.Join('+', kit),
+            Weapon = weapons.Length > 0 ? weapons[random.Next(weapons.Length)] : string.Empty,
+        };
+        CosmeticSlot[] worn = before.Team == 0 ? [.. CosmeticCatalog.SlotsOf(CosmeticSide.Spy)]
+            : CosmeticCatalog.WeaponSlot(bot.Weapon) is { } gun ? [CosmeticSlot.Body, CosmeticSlot.Light, gun] : [CosmeticSlot.Body, CosmeticSlot.Light];
+        CosmeticLook look = CosmeticLook.Default;
+        foreach (CosmeticSlot part in worn)
+        {
+            CosmeticItem[] items = CosmeticCatalog.For(bot.Side, part).ToArray();
+            if (items.Length > 0) look = look.With(part, items[random.Next(items.Length)]);
+        }
+
+        return bot with { Look = look };
+    }
+}

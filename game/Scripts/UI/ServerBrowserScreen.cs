@@ -73,6 +73,9 @@ public partial class ServerBrowserScreen : MenuPage
 
         /// <summary>The players and their sides (the server's own answer, else the master's list).</summary>
         public IReadOnlyList<ServerInfoPlayer> PlayerList { get; set; } = [];
+
+        /// <summary>When the server last answered itself (milliseconds of the engine's clock), or 0.</summary>
+        public ulong SeenAt { get; set; }
     }
 
     /// <summary>
@@ -127,6 +130,12 @@ public partial class ServerBrowserScreen : MenuPage
     public override void _Ready()
     {
         Name = "ServerBrowser";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLightPage();
+            return;
+        }
+
         // The list takes the screen's whole width (less the page margins), so long server and map names fit.
         BuildFrame("Sessions", GetViewportRect().Size.X - 72f);
         _service = OnlineService.Get(GetTree());
@@ -245,7 +254,7 @@ public partial class ServerBrowserScreen : MenuPage
     {
         if (_master is null)
         {
-            ShowStatus("Set a master server to join " + name + ".");
+            ShowStatus(_light ? $"Cannot join {name}: no session server is set." : "Set a master server to join " + name + ".");
             return;
         }
 
@@ -256,12 +265,15 @@ public partial class ServerBrowserScreen : MenuPage
             ShowStatus("Website joins need the official master and a game sign-in. Open Account, then try Join on the website again.");
             return;
         }
-        ShowStatus($"Asking the master how to reach {name}...");
+        ShowStatus(Asking(name));
         _join = new PendingJoin(_master.JoinAsync(serverId), serverId, name, RequireSignedInJoin, null, signedIn);
     }
 
+    private string Asking(string name) => _light ? $"Finding the way to {name}…" : $"Asking the master how to reach {name}...";
+
     public override void _ExitTree()
     {
+        LeaveLight();
         _query?.Dispose();
         _query = null;
         _master?.Dispose();
@@ -272,7 +284,8 @@ public partial class ServerBrowserScreen : MenuPage
     public void Refresh()
     {
         SaveSettings();
-        _rows.Clear();
+        // The new look keeps its rows: what does not answer again leaves on its own.
+        if (!_light) _rows.Clear();
         _query?.Dispose();
         _master?.Dispose();
         _master = null;
@@ -301,17 +314,27 @@ public partial class ServerBrowserScreen : MenuPage
                     _master.SessionToken = AccountSettings.Current.Token;
                 }
 
-                _list = _master.ListAsync();
-                ShowStatus("Asking the master server...");
+                if (!_light)
+                {
+                    _list = _master.ListAsync();
+                    ShowStatus("Asking the master server...");
+                }
             }
             catch (ArgumentException e)
             {
                 ShowStatus(e.Message);
             }
         }
-        else
+        else if (!_light)
         {
             ShowStatus("No master server set: searching the LAN and the saved addresses.");
+        }
+
+        if (_light)
+        {
+            ShowStatus(string.Empty);
+            if (_data is not null && s.MasterUrl.Length > 0) _data.Retry();
+            TakeOnlineList();
         }
 
         Redraw();
@@ -320,7 +343,8 @@ public partial class ServerBrowserScreen : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
-        PreferredBodyWidth = AvailableBodyWidth;
+        if (_light) ProcessLight(delta);
+        else PreferredBodyWidth = AvailableBodyWidth;
         if (Table is not null)
             Table.CustomMinimumSize = new Vector2(0f, Math.Max(220f, GetViewportRect().Size.Y - 390f));
         bool changed = false;
@@ -396,7 +420,7 @@ public partial class ServerBrowserScreen : MenuPage
             {
                 // Only the ticket was asked for: join without it.
                 GD.Print("SVM_BROWSER no ticket for " + join.ServerName + ": " + error);
-                _service!.Join(direct, _joinPassword);
+                _service!.Join(direct, _joinPassword, team: _joinTeam);
                 return true;
             }
 
@@ -416,7 +440,7 @@ public partial class ServerBrowserScreen : MenuPage
             GD.Print("SVM_BROWSER no ticket for " + join.ServerName + ": " + problem);
         }
 
-        _service!.Join(join.Direct ?? JoinTarget.FromJoin(result, OnlineSettings.Current.Path), _joinPassword, result.Ticket, join.ServerId);
+        _service!.Join(join.Direct ?? JoinTarget.FromJoin(result, OnlineSettings.Current.Path), _joinPassword, result.Ticket, join.ServerId, _joinTeam);
         return true;
     }
 
@@ -487,6 +511,7 @@ public partial class ServerBrowserScreen : MenuPage
             }
         }
 
+        if (_light) return;
         string motd = list.Motd is { Length: > 0 } m ? m + "  " : string.Empty;
         string update = list.LatestVersion is { Length: > 0 } latest && BuildInfo.CompareVersions(BuildInfo.Version, latest) < 0
             ? $"Version {latest} is available (you have {BuildInfo.Version}). "
@@ -513,6 +538,7 @@ public partial class ServerBrowserScreen : MenuPage
             }
 
             row.Seen = r;
+            row.SeenAt = Time.GetTicksMsec();
             row.PingMs = r.PingMs;
             row.Endpoint = r.GameEndPoint;
             row.Name = r.Info.Name;
@@ -625,33 +651,44 @@ public partial class ServerBrowserScreen : MenuPage
 
     /// <summary>Why this install cannot join a session with these facts, or null (the main menu asks the same).</summary>
     internal static string? JoinProblem(OnlineService service, ulong protocol, string mapId, ulong content, bool requireAccounts,
-        int players, int maxPlayers)
+        int players, int maxPlayers) => BlockOf(service, protocol, mapId, content, requireAccounts, players, maxPlayers) switch
+        {
+            JoinBlock.OtherBuild => "another build",
+            JoinBlock.MissingMap => "missing map " + mapId,
+            JoinBlock.OtherMapVersion => "different version of " + mapId,
+            JoinBlock.SignIn => "sign in to join",
+            JoinBlock.Full => "full",
+            _ => null,
+        };
+
+    private static JoinBlock BlockOf(OnlineService service, ulong protocol, string mapId, ulong content, bool requireAccounts, int players, int maxPlayers)
     {
         if (protocol != 0 && protocol != service.ProtocolHash)
         {
-            return "another build";
+            return JoinBlock.OtherBuild;
         }
 
-        if (mapId.Length > 0 && service.Catalog.Maps.FindMap(mapId) is not { } map)
+        if (mapId.Length > 0 && service.Catalog.Maps.FindMap(mapId) is null)
         {
-            return "missing map " + mapId;
+            return JoinBlock.MissingMap;
         }
 
         if (mapId.Length > 0 && content != 0 && service.Catalog.Maps.FindMap(mapId) is { } local && local.ContentHash != content)
         {
-            return "different version of " + mapId;
+            return JoinBlock.OtherMapVersion;
         }
 
         if (requireAccounts && !AccountSettings.Current.SignedIn)
         {
-            return "sign in to join";
+            return JoinBlock.SignIn;
         }
 
-        return maxPlayers > 0 && players >= maxPlayers ? "full" : null;
+        return maxPlayers > 0 && players >= maxPlayers ? JoinBlock.Full : JoinBlock.None;
     }
 
     private void Redraw()
     {
+        if (_light) ShowLightList();
         if (Table is null)
         {
             return;
@@ -704,7 +741,8 @@ public partial class ServerBrowserScreen : MenuPage
             return;
         }
 
-        if (Table?.GetSelected() is not { } item || Find(item.GetMetadata(0).AsString()) is not { } row)
+        string? key = _light ? _chosenKey : Table?.GetSelected()?.GetMetadata(0).AsString();
+        if (key is null || Find(key) is not { } row)
         {
             ShowStatus("Pick a server, or type an address and use Join address.");
             return;
@@ -725,7 +763,7 @@ public partial class ServerBrowserScreen : MenuPage
         bool signedIn = AccountSettings.Current.SignedIn && _master?.SessionToken is not null;
         if (row.Entry is { } entry && _master is not null)
         {
-            ShowStatus($"Asking the master how to reach {entry.Name}...");
+            ShowStatus(Asking(entry.Name));
             _join = new PendingJoin(_master.JoinAsync(entry.Id), entry.Id, entry.Name, row.RequireAccounts, null, signedIn);
             return;
         }
@@ -736,7 +774,7 @@ public partial class ServerBrowserScreen : MenuPage
             if (row.MasterId.Length > 0 && signedIn && _master is not null)
             {
                 // A LAN or saved server listed on the master: the master's ticket for it first, then straight there.
-                ShowStatus($"Asking the master for a ticket to {row.Name}...");
+                ShowStatus(_light ? Asking(row.Name) : $"Asking the master for a ticket to {row.Name}...");
                 _join = new PendingJoin(_master.JoinAsync(row.MasterId), row.MasterId, row.Name, row.RequireAccounts, direct, signedIn);
                 return;
             }
@@ -747,7 +785,7 @@ public partial class ServerBrowserScreen : MenuPage
                 return;
             }
 
-            _service!.Join(direct, _joinPassword);
+            _service!.Join(direct, _joinPassword, team: _joinTeam);
         }
     }
 
@@ -781,7 +819,8 @@ public partial class ServerBrowserScreen : MenuPage
         s.MasterUrl = _masterUrl?.Text.Trim() ?? s.MasterUrl;
         s.InviteKey = _inviteKey?.Text.Trim() ?? s.InviteKey;
         s.LastAddress = _address?.Text.Trim() ?? s.LastAddress;
-        s.ConnectMode = (_path?.Selected ?? 0) switch
+        // The new look has no such fields: it changes the way to connect at once.
+        if (_path is not null) s.ConnectMode = _path.Selected switch
         {
             1 => "direct",
             2 => "intro",
@@ -810,6 +849,7 @@ public partial class ServerBrowserScreen : MenuPage
         if (_status is not null)
         {
             _status.Text = text;
+            if (_light) _status.Visible = text.Length > 0;
         }
     }
 }

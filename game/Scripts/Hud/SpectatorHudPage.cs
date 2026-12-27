@@ -54,7 +54,9 @@ public sealed class SpectatorHudPage : HudPage
         {
             if (text.Contains(token, StringComparison.Ordinal))
             {
-                text = text.Replace(token, keyName?.Invoke(command) ?? stock, StringComparison.Ordinal);
+                string? key = keyName?.Invoke(command);
+                if (key is null && command == Controls.SpectatorHudKey.Command) key = keyName?.Invoke(Controls.SpectatorHudKey.Partner);
+                text = text.Replace(token, key ?? stock, StringComparison.Ordinal);
             }
         }
 

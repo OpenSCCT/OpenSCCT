@@ -10,6 +10,7 @@ For joining and hosting, start with [Online play](ONLINE.md); for microphone set
 | Start a match | [Create Session](#create-session), [Lobby Room](#lobby-room) |
 | Learn maps and gadgets | [Tutorials](#tutorials) |
 | Change gameplay restrictions | [Alternate Mode](#alternate-mode) |
+| Set up bots | [Customize bots](#customize-bots), [Bot profiles](#bot-profiles) |
 | Review progress | [Player stats and match history](#player-stats-and-match-history) |
 | Change bindings | [Role configuration and shared controls](#role-configuration-and-shared-controls) |
 | Change video settings | [Display page](#display-page-the-originals-video-options) |
@@ -72,7 +73,8 @@ tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game 
 
 ### In the light
 
-`light` is a look in progress. Only the main menu has it (`MainMenu.Light.cs`); every other page draws the modern look.
+`light` is a look in progress. The main menu (`MainMenu.Light.cs`), the Play page (`ServerBrowserScreen.Light.cs`),
+Create a session (`HostScreen.Light.cs`) and the Lobby Room (`LobbyRoomScreen.Light.cs`) have it. Every other page draws the modern look.
 It stays opt-in until it is approved. Browser builds keep their own menu.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
@@ -102,6 +104,62 @@ with and fills the empty places with bots. It opens the Lobby Room and leaves th
 Windows under 1240×700 logical units get smaller type and no map pictures. The `menu-light` smoke checks every state
 from 800×600 to 4K, the keys, a list change during a press and the bot match. With a window and `SVM_PLAY_SHOTS` it
 saves each page.
+
+These pages carry `LightTopBar`. Q and E, or LB and RB, step between the pages that have the bar. They do nothing while a
+question is open or a text field has the focus.
+
+The Play page is the Sessions page drawn anew. It shares the search and every way to join with it, also for a Discord,
+website or rejoin join. `SessionBoard` holds its rules:
+
+- A session that is listed online, answers on the local network and is saved is one line, by its most direct way.
+- Sessions this install can enter come first, then full ones, then those it cannot enter. Inside these groups somebody
+  playing goes before nobody, near before far, a lobby before a round, then the most players and the name.
+- The spy and merc place filters only keep sessions whose sides are known. Bots are listed on a side but not counted as
+  players, so a session with bots shows its total instead.
+- The large button names a side when only that side has places in a lobby, and the join asks the server for it. A round in
+  progress is watched until the next one. A full session can be watched. Missing maps lead to Maps and content.
+
+Keys or a controller show a session's details as they reach it and Enter joins. With the mouse a click shows the details
+and a double-click joins, because the way to the details crosses other rows. A typed password is cleared when another
+session is chosen. The online list is asked for again every 30 seconds, a session that answers directly every 3 seconds.
+F saves or forgets a session that has an address. Under 1240×700 logical units the mode and the state move under the name.
+
+The `play-light` smoke checks this from 800×600 to 4K. It also hosts a session with a password on this PC, finds it
+through the search and joins it as a mercenary.
+
+Create a session is the Create Session page drawn anew, with the same rules (`CreateSessionModel`) and the same way to
+host. The maps are pictures with groups, a search and a random pick. Maps that share a name show their code. Beside them
+are the choices most sessions need. More rules takes the place of the maps and holds the rest: lives, disks, alternate
+rules, voice, bots, hosting and demos. `SessionDraft` holds the page's wording:
+
+- Who can join is Everyone, With password or Offline. A typed password is only used with the last two. An empty one is
+  refused for With password. Whether the session is listed is a switch under More rules, and the line below the choice says so.
+- Fill with bots and Leave open are the usual fills. Set teams gives exact numbers and starts with one bot on each side.
+- More rules says how many of its rules differ from the map's. Map defaults takes them back and leaves the places, the
+  minutes and the bots alone. Another map or mode brings its own rules, as on the other page.
+
+Moving over a map only lights it. Enter or a click chooses it, and a second one goes on to Create session. Tab steps
+between the groups. What was set stays while the game runs, so leaving the page asks nothing; it is saved when the session
+is created. Alternate rules and Customize bots still open in the modern look.
+
+The `create-light` smoke checks this from 800×600 to 4K, including that the arrow keys reach everything. It then creates
+an offline session with a password.
+
+The Lobby Room is the same screen drawn anew: it shares the session, the match rules, the chat and every question with the
+other look. The two sides stand next to each other, with the way to join a side under its players. Your own side has
+Change loadout and Armoury there instead. `LobbyWords` holds the page's wording:
+
+- The line beside the large button says who the match waits for, or why it cannot start.
+- The large button is Ready, Cancel ready, Start match or Cancel start. After it changes, it ignores presses for 0.4 seconds.
+- A player's row shows the level, the ping, what holds them up and whether they are ready. Only your own row names
+  equipment, because the server does not send anybody else's.
+
+Enter on another player's row puts their voice volume and, for the host, the ways to remove them in place of the chat.
+G opens the loadout, T the chat. Escape goes back one step, then asks to leave. The match rules, the loadout, the
+briefing and the questions still open in the modern look. Windows under 1240×700 logical units leave out the map picture.
+
+The `lobby-light` smoke checks this from 800×600 to 4K with made-up sessions: a guest, a host with bots, 24 players, a
+player's actions and somebody watching. It then plays through the keys, the sides, the chat, the match rules and the start.
 
 The loading page between maps is the original's (GUI.loading): "Loading...", the mode's picture (common `L_Story`,
 `L_diskhunt`, `L_Death`) and name, and the map's explanation of the mode for the player's side
@@ -249,6 +307,7 @@ Main menu ── Create a Session ──> Create Session ── Create ──> L
           ── Account         ──> Sign in with Discord ──> (browser) ──> pick a name ──> stats, achievements
           ── Tutorials       ──> View HUD, Tips, Gadget Details, Spy / Mercenary Tutorial Maps ── a map ──> Loading ──> tutorial
                              ──> Visit a Map ── Launch ──> Loading ──> the map alone, help paths shown ──> (end) Tutorials
+          ── Bot profiles    ──> the player's saved bots, over the main menu (no session needed)
 Lobby Room ── Start match (server validates readiness) ──> Loading ──> round ──> results ── Next ──> next game of the series, or the Lobby Room
 ```
 
@@ -274,7 +333,7 @@ Rows, captions and ranges are the page's (spec rules 1 to 9):
 | Player slots | 2 to 24 (24) | total human players and bots, supporting 12v12; spectators have their own places |
 | Bots | Off, Per Side, Fill Slots, Custom teams | Custom teams offers separate exact bot counts; humans take priority when slots fill |
 | Spy bots / Mercenary bots | 0 to 24 | Custom teams only; total player slots still apply; 0 means no bots on that team; Spy bots is hidden in Merc Deathmatch |
-| Customize bots | | opens the page of the same name (below) |
+| Customize bots | | opens the page of the same name ([below](#customize-bots)) |
 | Revenge | | two games, sides swapped for the second; hides Games in a Row |
 | Random Map | | after the series, the next map is drawn at random (never the same one twice in a row) |
 | Voice in Lobby | on | players talk in the lobby |
@@ -302,7 +361,8 @@ name, its name without the variant word, or its short code (for example `AquaE`,
 
 Added for hosting from the game (the original took them from Ubi.com or the LAN service): server name, UDP port
 (28888), the master server, list on the master, map the port with UPnP. **Offline session** hosts without the master, the
-listing and UPnP, whatever those fields say; players on the LAN or a direct address can still join. The page keeps its last values
+listing and UPnP, whatever those fields say. It opens all equipment for everyone in it. **Unlock all equipment offline**
+in Options (HUD tab) and in the equipment menu is the same saved choice; players on the LAN or a direct address can still join. The page keeps its last values
 (`user://online.cfg`, `[host] setup`).
 
 Every page names a map the same way: the catalog's name of the original's map list (ENHANCED STEEL SQUAT,
@@ -405,13 +465,7 @@ Offline lobbies use the same team and map positions without online chat, spectat
   Apply changes sends the draft to the server; Discard changes restores the current server settings. Escape
   confirms before discarding an edited draft. Map picking and Alternate rules update the draft rather than
   applying implicitly. Changes received while a host draft is edited are flagged for review.
-- **Customize bots** (`BotLineupPanel`, on Create Session and in the Lobby Room's settings) lists the session's bots by
-  side. For each one it has the name, skill, play style, a mercenary's weapon, four gadgets, the cosmetics and a
-  picture of the bot wearing them. Usual gadgets keeps the standard kit. Randomize and Reset work on one bot or on all.
-  Nothing is kept before Save bots. Cancel, Escape and the controller's B ask before discarding changes. Below a width
-  that fits both columns the bot stands under the list, and choosing a bot goes to it. The page uses the names, gadgets
-  and weapons of the Equipment page and the cosmetics of the Armoury. The rules behind it: docs/ONLINE.md,
-  "Customized bots".
+- **Customize bots** in the settings panel opens the page of that name (below).
 - Automatically save demos is a personal switch in the lobby and the Game tab, available to hosts and guests alike.
   It is saved immediately, independently of Apply/Discard, and chooses whether upcoming rounds are saved under
   Demos on this computer. The lobby reports recording/download status; see [Demos](DEMOS.md) for delivery and playback.
@@ -434,6 +488,58 @@ controls, and uses the player menu and activity notices.
 Per-player volume and mute (rl:voice.mix) are Reloaded's: its overlay sets a player's volume with the scroll wheel and
 mutes with a click. The rewrite puts the same control in each lobby player menu and shows Reloaded's overlay in the round
 ("Guest - volume 40%", "Your microphone is muted"). Choices last for the visit, kept by player name.
+
+## Customize bots
+
+`BotLineupPanel`, on Create Session and in the Lobby Room's settings. It lists the bots the session will have, by side.
+For each one it has a saved profile to start from, the name, skill, play style, a mercenary's weapon, four gadgets, the
+cosmetics and a picture of the bot wearing them.
+
+- The list follows the bot count, the player slots, the mode and the people on each side. In the lobby it changes while
+  the page is open. On Create Session the host counts as a spy, because the lobby puts the first player there. In Merc
+  Deathmatch he counts as a mercenary.
+- A side without bots shows one bot, marked "Not in this session". It can be prepared for later.
+- Settings of a bot that is not listed are kept and return when the session has that bot again. Reset all clears those
+  as well, because it should leave nothing to come back.
+- A weapon or gadget this session's rules leave out stays the bot's choice. The page names what the bot carries instead.
+- Usual gadgets keeps the standard kit. Randomize and Reset work on one bot or on all.
+- **Profile** sets the selected bot from a saved profile of its side. It shows a profile's name as long as the bot is
+  exactly like it. **Save as profile** keeps the bot in the library. **Bot profiles** opens the library, where
+  **Use for** gives the selected profile to the bot.
+- Nothing is kept before Save bots. Cancel, Escape and the controller's B ask before discarding changes. Save as profile
+  is the exception and saves the profile at once.
+- Below a width that fits both columns the bot stands under the list, and choosing a bot goes to it.
+
+The page uses the names, gadgets and weapons of the Equipment page and the cosmetics of the Armoury. The rules behind
+it: docs/ONLINE.md, "Customized bots".
+
+## Bot profiles
+
+`BotLibraryPanel`, from **Bot profiles** on the main menu and in Customize bots. A profile is a named bot of one side:
+its name in a match, skill, play style, weapon, gadgets and cosmetics. It belongs to no slot and no session. A player
+starts with four examples (Shadow, Runner, Trapper and Breacher), which are ordinary profiles to change or delete.
+
+- New spy, New mercenary, Duplicate, Randomize and Delete work on the list, which holds up to 200 profiles. Delete asks
+  first. Changing the side keeps the name, skill and style, since gadgets and cosmetics belong to a side. Two profiles
+  cannot have the same name. Nothing is kept before Save profiles.
+- A profile that names a gun that left the game gets the usual weapon.
+- **Share** ticks one or more profiles and copies them as a code or saves them as a `.scctbots` file. The file holds the
+  same text.
+- **Import** takes a code or a file and lists what is in it before anything is added. A code already on the clipboard is
+  filled in. An import never changes a profile the player has: an identical one is skipped, and one with a taken name
+  gets a number.
+
+A code is `SCCTBOT1-`, base64 and a full stop that shows it is whole (`BotProfileCode`). The bytes are the first four of
+the text's SHA-256 and the deflated text, with one line for each profile: the escaped title, `|` and the bot as
+`BotProfile.ToText` writes it for the lobby. Codes come from strangers. Text and files over 256 KB are refused, and so is
+anything that inflates to more. Every value passes `BotProfile.Checked`, so an unknown weapon, gadget, cosmetic, skill or
+style becomes the usual one, and the import says which. A higher number after `SCCTBOT` asks for an update of the game.
+Later settings go at the end of the bot's line, where this version skips them and says so.
+
+Profiles are saved in `user://bot-profiles.json` (`BotProfileStore`, `BotProfileFile`) on this PC only. They are not part
+of the account and are never sent to a server. A bot set from one is sent like any other customized bot. A write
+replaces the file whole. A damaged file is moved aside as `bot-profiles.unreadable-<time>.json`. One with things this
+version lacks is copied there first. Smoke runs keep the profiles in memory.
 
 ## Strategic map
 
@@ -582,8 +688,15 @@ Display mode list reads "Borderless fullscreen" for Reloaded's `BorderlessFullsc
 checks draft/apply/discard, shared and separate layouts, independent controller dispatch, and every role subsection
 (including Advanced) at 1024x768, 1280x720 and 1920x1080. `SVM_PLAY_SHOTS` saves rendered review images.
 
-The HUD tab's **FPS & frame timing** and **Network information** sections each offer Never, Always, or Only during
-issues, followed by independent position, scale and opacity controls. Metric toggles, line/bar graph settings,
+The HUD tab opens with **HUD areas**: the event log (Modern, Classic or Off) and a switch for each optional part of
+the HUD, many of them per role. The FPS and network displays (Never, Always, or Only during issues) are there too. The
+page and the HUD editor's Visible boxes edit the same values. The rows are listed in [HUD.md](HUD.md).
+
+An open list or dialog is a window of its own, which receives the controller's events instead of the main window.
+`PadMenus` watches the focused one, so A chooses the marked entry and B closes the list.
+
+The HUD tab's **FPS & frame timing** and **Network information** sections have independent position, scale and opacity
+controls. Metric toggles, line/bar graph settings,
 history duration and warning thresholds follow. Position uses percentages of available screen travel, with
 0 at the left/top and 100 at the right/bottom. The usual Apply/Discard/Defaults behavior includes these settings;
 details of the measurements and issue detection are in [HUD.md](HUD.md).
@@ -651,6 +764,9 @@ original Video_Settings' own:
 
 ## Tests
 
+- `bot-profiles` smoke: the Bot profiles page from the main menu and from Customize bots at 800×600, 1280×720 and
+  1920×1080: making, sharing, importing, deleting and using profiles, and the lobby's bot list when someone joins. It
+  uses a clipboard of its own. `BotProfileLibraryTests` and `BotLibraryModelTests` check the code, the file and the rules.
 - `bot-lineup` smoke: the Customize bots page at nine window sizes, from Create Session and from the Lobby Room, with
   every control reached by the arrow keys. The `net-bots` smoke names a bot and finds the name on the second PC.
 

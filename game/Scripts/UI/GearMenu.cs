@@ -57,6 +57,8 @@ public partial class GearMenu : MenuPage
         Rebuild();
     }
 
+    private int _framesToTop;
+
     public override void _Input(InputEvent e)
     {
         if (OwnKeys && IsVisibleInTree() && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
@@ -79,6 +81,13 @@ public partial class GearMenu : MenuPage
             if (_switchTeam is not null) _switchTeam.Text = next.Spy ? "Switch to Merc" : "Switch to Spy";
             Rebuild();
         }
+        // The first tile takes the focus before the page is laid out, which scrolled the page to its end.
+        if (_framesToTop > 0 && --_framesToTop == 0)
+        {
+            for (Node? parent = Body?.GetParent(); parent is not null; parent = parent.GetParent())
+                if (parent is ScrollContainer scroll) { scroll.ScrollVertical = 0; break; }
+        }
+
         float gap = LayoutSize.X < 1000 ? 12 : 24;
         float width = Math.Min(220f, (Math.Min(1100f, LayoutSize.X - 48f) - gap * 3f) / 4f);
         foreach (Button button in PageButtons)
@@ -135,12 +144,13 @@ public partial class GearMenu : MenuPage
 
         bool wide = width >= 1170;
         float catalogueWidth = width - 232 - (wide ? 324 : 0);
+        IReadOnlyList<string> options = _category == Category.Primary ? m.Weapons : m.Options;
+        if (options.Any(m.LevelLocked)) centre.AddChild(OfflineEquipment.Box());
         var grid = new GridContainer { Name = "EquipmentCatalogue", Columns = catalogueWidth >= 650 ? 3 : catalogueWidth >= 390 ? 2 : 1,
             SizeFlagsHorizontal = SizeFlags.ExpandFill };
         grid.AddThemeConstantOverride("h_separation", 10);
         grid.AddThemeConstantOverride("v_separation", 10);
         centre.AddChild(grid);
-        IReadOnlyList<string> options = _category == Category.Primary ? m.Weapons : m.Options;
         for (int i = 0; i < options.Count; i++) AddOption(grid, options[i], i);
         if (options.Count == 0) centre.AddChild(Text("No equipment is available for this slot.", 15, Muted));
 
@@ -167,6 +177,7 @@ public partial class GearMenu : MenuPage
         Body.AddChild(Text(m.Rule, 13, Muted));
         string focus = _focusAfterBuild;
         _focusAfterBuild = "";
+        if (focus.Length == 0) _framesToTop = 4;
         var target = Body.FindChild(focus.Length > 0 ? focus : "Option1", true, false) as Control;
         if (target is Button { Disabled: false }) target.CallDeferred(Control.MethodName.GrabFocus);
     }

@@ -133,6 +133,11 @@ lines across the large cloud planes. The texture's RGB is retained; the emitter'
   details instead of intersecting them as the old beam-facing quad did. The shader keeps the additive texture,
   range-dependent width and all vision modes; foreground surfaces outside the volume occlude it. Like the map
   projectors, it uses the opaque depth buffer, so transparent surfaces without depth are not receivers.
+- The spy may wear a laser colour (`SpyLaserView.Colour.cs`, `LaserColour`). The beam, start glow and dot textures are
+  recoloured texel by texel to the lowest level that looks as bright as the retail red and gives as much light, so a
+  colour never hides the laser from a merc. Both renderers read the same textures. Night, thermal, motion and EMF
+  vision draw the retail textures: those passes read single colour channels. "Hide others' cosmetics" and a map's
+  retail outfits put the red back.
 - The pawn skins effects put on: `SBasePawn.BeginStickySkin` draws the Stickess shaders over the shocked pawn's body
   (`StickySkins`, from `effects.json` "skins": the body Diffuse with SPersoTextures.sfx_perso.pan_sticky, a TexPanner of
   shadwagent_sticky_1 at 0.5 a second along V, as self-illumination and its mask; the template's `si_pan`).

@@ -140,7 +140,7 @@ public static class Achievements
             Count("kills_750", "Reaper", "Take down 750 opponents.", G, p => p.Stats.Kills, 750, Both("body.ash")),
 
             // ---- Spy
-            Count("spy_win", "Ghost Protocol", "Win 5 matches as a spy.", S, p => p.Stats.SpyWins, 5, "spy.body.desert"),
+            Count("spy_win", "Ghost Protocol", "Win 5 matches as a spy.", S, p => p.Stats.SpyWins, 5, "spy.body.desert", "spy.laser.amber"),
             Count("spy_wins_15", "Infiltrator", "Win 15 matches as a spy.", S, p => p.Stats.SpyWins, 15, "spy.body.woodland", "spy.light.blue"),
             Count("spy_wins_40", "Shadow Operative", "Win 40 matches as a spy.", S, p => p.Stats.SpyWins, 40, "spy.body.digital"),
             Count("spy_wins_100", "Phantom", "Win 100 matches as a spy.", S, p => p.Stats.SpyWins, 100, "spy.body.red_tiger", "spy.light.magenta"),
@@ -157,11 +157,12 @@ public static class Achievements
                 "spy.pistol.red_tiger"),
             Once("spy_grab_3", "Triple Threat", "Kill 3 mercs with grabs in one round.", S,
                 (_, row, _) => row.Team == 0 && RowFeat(row, FeatKeys.SpyGrabKills) >= 3, "spy.body.blue_tiger", "spy.pistol.blue_tiger",
-                "spy.light.amber"),
+                "spy.light.amber", "spy.laser.magenta"),
             Count("spy_sticky_25", "Shockwave", "Knock out 25 mercs with sticky cam gas.", S, p => p.Feat(FeatKeys.SpyStickyKos), 25,
-                "spy.pistol.shockwave"),
+                "spy.pistol.shockwave", "spy.laser.blue"),
             Once("spy_untouchable", "Untouchable", "Win as a spy without dying.", S,
-                (_, row, r) => row.Team == 0 && Won(row, r) && row.Deaths == 0, "spy.body.night_ops", "spy.light.violet"),
+                (_, row, r) => row.Team == 0 && Won(row, r) && row.Deaths == 0, "spy.body.night_ops", "spy.light.violet",
+                "spy.laser.violet"),
 
             // ---- Merc
             Count("merc_win", "Lockdown", "Win 5 matches as a mercenary.", M, p => p.Stats.MercWins, 5, "merc.body.desert"),
@@ -191,11 +192,12 @@ public static class Achievements
                 "spy.body.smoke"),
             Count("spy_cam_50", "Eye in the Sky", "Use the sticky cam 50 times.", D, p => p.Feat(FeatKeys.SpyStickyCamUses), 50,
                 "spy.light.teal"),
-            Count("spy_chaff_40", "Static Field", "Jam 40 mercs with chaff.", D, p => p.Feat(FeatKeys.SpyChaffJams), 40, "spy.pistol.chaff"),
+            Count("spy_chaff_40", "Static Field", "Jam 40 mercs with chaff.", D, p => p.Feat(FeatKeys.SpyChaffJams), 40, "spy.pistol.chaff",
+                "spy.laser.cyan"),
             Count("spy_chaff_150", "Blackout", "Jam 150 mercs with chaff.", D, p => p.Feat(FeatKeys.SpyChaffJams), 150, "spy.body.chaff",
                 "spy.pistol.galaxy"),
             Count("spy_headshot_25", "Lights Out", "Land 25 Shocker headshots.", D, p => p.Feat(FeatKeys.SpyShockerHeadshots), 25,
-                "spy.light.orange"),
+                "spy.light.orange", "spy.laser.green"),
             Count("spy_ledge_15", "Over the Edge", "Grab 15 mercs from a ledge.", D, p => p.Feat(FeatKeys.SpyLedgeGrabs), 15,
                 "spy.pistol.smoke"),
             Count("spy_mine_3", "Own Goal", "Kill 3 mercs by setting off a merc mine.", D, p => p.Feat(FeatKeys.SpyMineKills), 3,
@@ -210,7 +212,8 @@ public static class Achievements
                     RowFeat(row, FeatKeys.SpyChaffJams) > 0 && RowFeat(row, FeatKeys.SpyFlashes) > 0,
                 "spy.body.gadgeteer", "spy.pistol.gadgeteer"),
             Once("spy_flash_10", "Whiteout", "Flash 10 mercs with flash-bangs in one match (every merc a flash catches counts).", D,
-                (_, row, _) => row.Team == 0 && RowFeat(row, FeatKeys.SpyFlashes) >= 10, "spy.body.flashbang", "spy.pistol.flashbang"),
+                (_, row, _) => row.Team == 0 && RowFeat(row, FeatKeys.SpyFlashes) >= 10, "spy.body.flashbang", "spy.pistol.flashbang",
+                "spy.laser.white"),
             Count("merc_taser_25", "Live Wire", "Tase 25 spies.", D, p => p.Feat(FeatKeys.MercTaserHits), 25, "merc.light.yellow"),
             Count("merc_taser_100", "High Voltage", "Tase 100 spies.", D, p => p.Feat(FeatKeys.MercTaserHits), 100,
                 "merc.body.voltage", "merc.ar.voltage", "merc.smg.voltage", "merc.shotgun.voltage"),
@@ -268,6 +271,11 @@ public static class Achievements
             p => (Math.Min(p.Stats.SpyWins, 40) + Math.Min(p.Stats.MercWins, 40), 80), Guns("kaido")));
         list.Add(Count("kills_1500", "Cryo", "Take down 1500 opponents.", G, p => p.Stats.Kills, 1500, Guns("cryo")));
         list.Add(Count("kills_666", "Bone Collector", "Take down 666 opponents.", G, p => p.Stats.Kills, 666, Both("body.skeleton")));
+
+        // Listed here for the same reason: Gilded Ghost needs what it needed before.
+        list.Add(Count("spy_pacifist", "Pacifist",
+            $"Finish {Pacifist.Target} matches in a row as a spy without killing anyone. Knockouts are allowed. Matches as a mercenary do not count.", S,
+            p => p.Feat(FeatKeys.SpyPacifistStreak), Pacifist.Target, "spy.light.white"));
 
         foreach ((string code, string name, _) in CosmeticCatalog.Maps)
         {

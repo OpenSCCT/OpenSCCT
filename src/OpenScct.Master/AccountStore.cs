@@ -786,6 +786,15 @@ internal sealed partial class AccountStore : IDisposable
                         }
                     }
 
+                    int streak = Convert.ToInt32(Scalar("SELECT COALESCE(MAX(total), 0) FROM feat_totals WHERE account_id = $a AND feat = $f;",
+                        ("$a", id), ("$f", FeatKeys.SpyPacifistStreak)), CultureInfo.InvariantCulture);
+                    if (Pacifist.After(streak, row, report) is { } peaceful)
+                    {
+                        Exec("INSERT INTO feat_totals (account_id, feat, total) VALUES ($a, $f, $v) " +
+                            "ON CONFLICT(account_id, feat) DO UPDATE SET total = $v;",
+                            ("$a", id), ("$f", FeatKeys.SpyPacifistStreak), ("$v", peaceful));
+                    }
+
                     if (won && CosmeticCatalog.BaseMap(report.Map) is { } baseMap)
                     {
                         Exec("INSERT INTO map_wins (account_id, map, team, wins) VALUES ($a, $m, $t, 1) " +

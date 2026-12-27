@@ -331,7 +331,7 @@ public sealed class AiController
     {
         // Combat and team orders can take over before the follower gets to steer an accidental grab.
         if (pawn.Physics != EPhysics.PHYS_Ledge || !Controller.IsInState(MovementStateNames.OnLedge) ||
-            TeamPlay.Goal is TeamGoal.OfferBoost or TeamGoal.ClimbHoist or TeamGoal.ClimbBoost)
+            TeamPlay.Goal is TeamGoal.OfferBoost or TeamGoal.ClimbHoist or TeamGoal.ClimbBoost or TeamGoal.OfferHoist)
         {
             _stillOnLedgeSince = -1f;
             return;

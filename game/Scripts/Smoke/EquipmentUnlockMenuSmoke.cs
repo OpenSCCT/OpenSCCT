@@ -52,6 +52,20 @@ public sealed class EquipmentUnlockMenuSmoke : SmokeTest
                 if (tile.Modulate.R > .6f) return SmokeResult.Fail("Locked gear is not greyed out");
             }
         }
+        if ((_page.FindChild("UnlockOffline", true, false) is not null) != options.Any(_model.LevelLocked))
+            return SmokeResult.Fail("The offline unlock must show exactly where levels lock gear: " + state);
+        if (_page.FindChild("UnlockOffline", true, false) is CheckBox unlock)
+        {
+            for (Node? parent = unlock.GetParent(); parent is not null; parent = parent.GetParent())
+                if (parent is ScrollContainer scroll && !scroll.GetGlobalRect().Encloses(unlock.GetGlobalRect()))
+                    return SmokeResult.Fail($"The offline unlock is out of sight when the menu opens at {size}");
+            if (!Online.OnlineSettings.Isolated || unlock.ButtonPressed) return SmokeResult.Fail("The offline unlock defaults to off");
+            unlock.ButtonPressed = true;
+            if (!Online.OnlineSettings.Current.HostOffline) return SmokeResult.Fail("The offline unlock is not the Offline session setting");
+            if (!grid.GetChildren().OfType<GearTile>().Any(t => t.Disabled) && options.Any(p => !_model.IsAllowed(p)))
+                return SmokeResult.Fail("The offline unlock changed the session that is running");
+            unlock.ButtonPressed = false;
+        }
         if (!_model.Spy && !options.SequenceEqual([MercPrimarySelection.Rifle, MercPrimarySelection.Uzi, MercPrimarySelection.Shotgun]))
             return SmokeResult.Fail("The merc guns are not the three original ones: " + string.Join(", ", options));
         MenuPage.Shot(_page, $"equipment-unlocks-{state}-{size.X}x{size.Y}");

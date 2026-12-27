@@ -78,11 +78,14 @@ public partial class SGadTorcheLaser
             PawnWeapons.LaserON(merc);
         }
 
-        PlaySound(SndUse, ESoundSlot.SLOT_None, null, false, K.WeaponSoundRadius);
+        LightSwitchSound.Play(this, SndUse);
         bInUse = true;
     }
 
-    /// <summary>The laser off (server).</summary>
+    /// <summary>
+    /// The laser off (server). Only a lit laser clicks (OpenSCCT: the original also clicks for one that is already off,
+    /// which doubled every torch switch).
+    /// </summary>
     [Uc("SBase.SGadTorcheLaser.TorcheOFF", Sha1 = "dd7bba1bec462f2c2623bdffe0f07a88316b13b6")]
     [PortOf("uc:SBase.SGadTorcheLaser:TorcheOFF", Spec = "spec/equipment/merc-laser.md#rules")]
     public void TorcheOFF()
@@ -92,7 +95,11 @@ public partial class SGadTorcheLaser
             return;
         }
 
-        PlaySound(SndUse, ESoundSlot.SLOT_None, null, false, K.WeaponSoundRadius);
+        if (bInUse)
+        {
+            LightSwitchSound.Play(this, SndUse);
+        }
+
         if (OwnerPawn is SPAWNDEFENSE merc)
         {
             PawnWeapons.LaserOFF(merc);

@@ -93,8 +93,8 @@ uniform bool vision_see_through = false;
 #error "The see-through pass draws only in thermal and EMF: it has no normal vision variant."
 #endif
 // OpenSCCT's own cosmetics (actors only): a colour tint (rgb, a = strength; keeps each texel's brightness) and a hue
-// turn of the self-illumination (x radians, y > 0 on; keeps brightness), for goggle lenses and lamps; z > 0 turns the
-// diffuse too (the goggle beams, whose colour is their texture). Read only under SVM_COSMETIC.
+// turn of the self-illumination (x radians, y 1 on; keeps brightness; y 2: white instead), for goggle lenses and lamps; z does
+// the same to the diffuse (the goggle beams, whose colour is their texture). Read only under SVM_COSMETIC.
 instance uniform vec4 svm_tint = vec4(1.0, 1.0, 1.0, 0.0);
 // w reserves foreground depth for the local weapon. Packed here because actor lighting uses all 16 instance slots.
 instance uniform vec4 svm_glow_hue = vec4(0.0);
@@ -123,6 +123,18 @@ vec3 svm_hue_turn(vec3 c, float angle) {
 	const vec3 k = vec3(0.57735);
 	float co = cos(angle);
 	return c * co + cross(k, c) * sin(angle) + k * dot(k, c) * (1.0 - co);
+}
+
+// A light's cosmetic colour: the hue turned (mode 1), or white as bright as the retail colour (mode 2). Night vision (34) sums
+// the display values by its own weights (svm_display_post), so white follows those while it is on.
+vec3 svm_glow_colour(vec3 c, float angle, float mode) {
+	if (mode > 1.5) {
+		if (svm_vision == 34) {
+			return vec3(dot(c, vec3(0.3, 0.59, 0.11)));
+		}
+		return vec3(pow(dot(pow(max(c, vec3(0.0)), vec3(2.2)), vec3(0.2126, 0.7152, 0.0722)), 1.0 / 2.2));
+	}
+	return clamp(svm_hue_turn(c, angle), 0.0, 1.0);
 }
 
 // OpenSCCT's own: a polished sheen on cosmetic camo materials (SkeletalModel.Cosmetic): its strength (0 off, 1 on the
@@ -1207,7 +1219,7 @@ void fragment() {
 		t.rgb = mix(t.rgb, svm_cosmetic_level(t.rgb), finish_coverage);
 	}
 	if (svm_glow_hue.z > 0.0) {
-		t.rgb = clamp(svm_hue_turn(t.rgb, svm_glow_hue.x), 0.0, 1.0);
+		t.rgb = svm_glow_colour(t.rgb, svm_glow_hue.x, svm_glow_hue.z);
 	}
 #endif
 #if defined(LIGHT_LIGHTMAP) || defined(LIGHT_VERTEX) || defined(LIGHT_ACTOR)
@@ -1370,7 +1382,7 @@ void fragment() {
 	float m = si.a;
 #endif
 #ifdef SVM_COSMETIC
-	vec3 glow = svm_glow_hue.y > 0.0 ? clamp(svm_hue_turn(si.rgb, svm_glow_hue.x), 0.0, 1.0) : si.rgb;
+	vec3 glow = svm_glow_hue.y > 0.0 ? svm_glow_colour(si.rgb, svm_glow_hue.x, svm_glow_hue.y) : si.rgb;
 #else
 	vec3 glow = si.rgb;
 #endif

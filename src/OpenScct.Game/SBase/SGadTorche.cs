@@ -3,6 +3,7 @@ using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Core.Uc;
 using OpenScct.Game.Combat;
+using OpenScct.Game.Equipment;
 using OpenScct.Provenance;
 using K = OpenScct.Game.Equipment.K;
 
@@ -79,7 +80,7 @@ public partial class SGadTorche
 
         LightType = ELightType.LT_Steady;
         UsesLightBeam = true;
-        PlaySound(SndUse, ESoundSlot.SLOT_None, null, false, K.WeaponSoundRadius);
+        LightSwitchSound.Play(this, SndUse);
         bInUse = true;
     }
 
@@ -95,7 +96,7 @@ public partial class SGadTorche
 
         LightType = ELightType.LT_None;
         UsesLightBeam = false;
-        PlaySound(SndUse, ESoundSlot.SLOT_None, null, false, K.WeaponSoundRadius);
+        LightSwitchSound.Play(this, SndUse);
         bInUse = false;
     }
 

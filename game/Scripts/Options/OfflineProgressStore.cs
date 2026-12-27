@@ -81,6 +81,11 @@ public static class OfflineProgressStore
         {
             if (StoreFile.Load(out string? problem) is { } saved)
             {
+                if (saved.RecountPacifist(() => ScoreboardHistory.Store.ReadAll()))
+                {
+                    StoreFile.Save(saved);
+                }
+
                 return saved;
             }
 
