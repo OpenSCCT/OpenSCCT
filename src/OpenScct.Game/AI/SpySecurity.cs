@@ -30,7 +30,8 @@ public sealed class SpySecurity
         Handling = false;
         if (!ReferenceEquals(_pawn, bot.Pawn))
         {
-            _known.Clear();
+            // Cameras and beams are part of the map: known for the rest of the match. The mercs' traps are not.
+            _known.RemoveAll(d => d is not (SCamera or SLaserTrigger));
             _avoidUntil.Clear();
             _engaging = null;
             _pawn = bot.Pawn;
@@ -181,6 +182,9 @@ public sealed class SpySecurity
         return false;
     }
 
+    /// <summary>The spy has better things to do than to shoot at the device he was at.</summary>
+    public void Disengage() => _engaging = null;
+
     public bool Steer(AiController bot, float now, ref AiPlan plan)
     {
         if (bot.Pawn is not SPawnAttaque { Health: > 0, bSleeping: false, bLyingOnGround: false, bStickyShocking: false } pawn ||
@@ -188,7 +192,8 @@ public sealed class SpySecurity
         int yaw = plan.MoveYaw ?? plan.Yaw ?? bot.Controller.Rotation.Yaw;
         FVector direction = new FRotator(0, yaw, 0).Vector();
         // Keep the target while turning/drawing; the new heading need not still cross its coverage.
-        SBasicGamePlayObject? threat = _engaging is { } current && Active(current) ? current : null;
+        SBasicGamePlayObject? threat = _engaging is { } current && Active(current) &&
+            !(current is SCamera && pawn.DesiredGlassEffect == SCamera.CloakedGlass) ? current : null;
         foreach (SBasicGamePlayObject device in _known)
         {
             if (threat is not null) break;
@@ -212,6 +217,7 @@ public sealed class SpySecurity
         }
         if (!ReferenceEquals(_engaging, threat))
         {
+            if (threat is SCamera && bot.Brain is SpyAi brain && brain.CloakPastCamera(now, ref plan)) return false;
             _engaging = threat;
             _engageAt = now;
         }
@@ -245,6 +251,12 @@ public sealed class SpySecurity
             _avoidUntil[threat] = now + 15f;
             _engaging = null;
             bot.Brain?.Follower.Clear();
+            return true;
+        }
+        // Short of energy he waits out of the coverage with his hands free. The pistol comes out when it can shoot.
+        if (pawn.EnergyLevel < SpyAiK.ShotEnergy)
+        {
+            _engageAt = MathF.Max(_engageAt, now - 1f);
             return true;
         }
         if (pawn.WeaponLoaded == 0 && !pawn.bWeaponTransit && now - _drawAt > 1f)
