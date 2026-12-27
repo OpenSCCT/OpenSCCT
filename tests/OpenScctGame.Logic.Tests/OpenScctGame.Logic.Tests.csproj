@@ -29,6 +29,7 @@
     <Compile Include="..\..\game\Scripts\Input\ScoreboardInputState.cs" Link="Linked\ScoreboardInputState.cs" />
     <Compile Include="..\..\game\Scripts\Input\TeamPingInput.cs" Link="Linked\TeamPingInput.cs" />
     <Compile Include="..\..\game\Scripts\UI\MenuDashboardModel.cs" Link="Linked\MenuDashboardModel.cs" />
+    <Compile Include="..\..\game\Scripts\UI\MenuSessions.cs" Link="Linked\MenuSessions.cs" />
     <Compile Include="..\..\game\Scripts\UI\ConsoleCommands.cs" Link="Linked\ConsoleCommands.cs" />
     <Compile Include="..\..\game\Scripts\UI\PlayerLocationReport.cs" Link="Linked\PlayerLocationReport.cs" />
     <Compile Include="..\..\game\Scripts\Options\SettingsConsole.cs" Link="Linked\SettingsConsole.cs" />

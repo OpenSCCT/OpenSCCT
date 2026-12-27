@@ -13,13 +13,19 @@ public enum UiLook
 
     /// <summary>The original's GUI textures and the HUD's bitmap font (the converted UI content), as before.</summary>
     Original,
+
+    /// <summary>
+    /// "In the light" (<see cref="UiLight"/>): the item in use is lit and the rest stays in shadow. Only the main menu
+    /// has this look so far; every other page draws the modern one.
+    /// </summary>
+    Light,
 }
 
 /// <summary>
 /// The front end's look. <see cref="UiLook.Modern"/> (the default) is our own art (<see cref="UiArt"/>);
 /// <see cref="UiLook.Original"/> is the HUD's HandelGothic bitmap font turned into a Godot font and the original's PC
 /// menu textures (when the UI content is converted). Pick the original with <c>SVM_UI_LOOK=original</c>,
-/// <c>--svm-ui-look=original</c> or <c>look="original"</c> under <c>[ui]</c> in <c>user://ui.cfg</c>.
+/// <c>--svm-ui-look=original</c> or <c>look="original"</c> under <c>[ui]</c> in <c>user://ui.cfg</c>. <c>light</c> picks <see cref="UiLook.Light"/>.
 /// </summary>
 public static class UiStyle
 {
@@ -55,17 +61,21 @@ public static class UiStyle
     /// <summary>True when the menus draw the original's textures.</summary>
     public static bool IsOriginal => Look == UiLook.Original;
 
+    /// <summary>True when the pages that have the "In the light" look draw it.</summary>
+    public static bool IsLight => Look == UiLook.Light;
+
     public static Color Background => IsOriginal ? OriginalBackground : UiArt.Ink;
 
     public static Color Text => IsOriginal ? OriginalText : UiArt.Text;
 
     public static Color Dim => IsOriginal ? OriginalDim : UiArt.TextDim;
 
-    /// <summary>Parses a look's name ("original", "modern"), or null.</summary>
+    /// <summary>Parses a look's name ("original", "modern", "light"), or null.</summary>
     public static UiLook? ParseLook(string? value) => value?.Trim().ToLowerInvariant() switch
     {
         "original" or "classic" => UiLook.Original,
         "modern" => UiLook.Modern,
+        "light" => UiLook.Light,
         _ => null,
     };
 

@@ -57,6 +57,9 @@ internal sealed class MenuDashboardRequest<T>(ulong interval) where T : class
         return changed;
     }
 
+    /// <summary>Asks again at once instead of waiting for the next poll.</summary>
+    public void Retry() => _next = 0;
+
     private void ObserveDiscarded()
     {
         if (_task is { } task)

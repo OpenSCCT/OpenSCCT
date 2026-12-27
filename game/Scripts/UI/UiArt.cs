@@ -95,7 +95,7 @@ public static class UiArt
     };
 
     /// <summary>The imported font, or the raw file read directly (a checkout whose fonts were not imported yet).</summary>
-    private static FontFile? LoadFont(string path)
+    internal static FontFile? LoadFont(string path)
     {
         FontFile? font = null;
         if (ResourceLoader.Exists(path))

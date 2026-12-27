@@ -268,6 +268,13 @@ public partial class RejoinService : Node
         }
     }
 
+    /// <summary>Smoke-only: shows an offer without a round behind it.</summary>
+    internal void SetPreview(RejoinChoice? offer)
+    {
+        if (!AccountSettings.Isolated) throw new InvalidOperationException("Rejoin previews require isolated settings.");
+        SetOffer(offer);
+    }
+
     /// <summary>Not now: the round is not offered again.</summary>
     public void Decline()
     {

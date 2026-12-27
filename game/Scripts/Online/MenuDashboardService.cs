@@ -60,6 +60,15 @@ public partial class MenuDashboardService : Node
         return new WatchLease(this);
     }
 
+    /// <summary>Asks the master for the status and both lists again now (the main menu's Try again).</summary>
+    public void Retry()
+    {
+        _status.Retry();
+        _games.Retry();
+        _hubs.Retry();
+        _Process(0);
+    }
+
     /// <summary>Smoke-only data injection; never changes account settings or sends requests.</summary>
     public void SetPreview(MenuDashboardSnapshot? snapshot)
     {

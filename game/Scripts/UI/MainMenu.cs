@@ -46,6 +46,12 @@ public partial class MainMenu : MenuPage
 
     public override void _Ready()
     {
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLightMenu();
+            return;
+        }
+
         BuildFrame(SplashTrivia.Pick(), 1000f, responsive: true);
         UseSplashTitle();
         Body.AddThemeConstantOverride("separation", 8);
@@ -105,6 +111,12 @@ public partial class MainMenu : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
+        if (_light)
+        {
+            ProcessLight(delta);
+            return;
+        }
+
         if (_wordmark is null || PageCanvas.GetNodeOrNull<Control>("Title") is not { } trivia ||
             PageCanvas.GetNodeOrNull<ScrollContainer>("BodyScroll") is not { } scroll) return;
         Vector2 size = _wordmark.GetCombinedMinimumSize();
@@ -317,6 +329,7 @@ public partial class MainMenu : MenuPage
 
     public override void _ExitTree()
     {
+        LeaveLight();
         if (_data is not null) _data.Changed -= ShowInformation;
         _watch?.Dispose();
         if (_rejoin is not null) _rejoin.Changed -= ShowRejoin;
