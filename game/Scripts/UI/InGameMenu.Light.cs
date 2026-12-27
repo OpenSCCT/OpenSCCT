@@ -97,6 +97,20 @@ public partial class InGameMenu
         });
     }
 
+    /// <summary>A hosted page that takes no focus itself gets it, so keys and the controller work there at once.</summary>
+    private static void FocusHosted(Control page)
+    {
+        if (!Light) return;
+        Callable.From(() =>
+        {
+            if (!IsInstanceValid(page) || !page.IsVisibleInTree() || page.GetViewport().GuiGetFocusOwner() is not null) return;
+            // Not a text field: Escape would only end the typing there.
+            Control? first = page.FindNextValidFocus();
+            for (int i = 0; i < 8 && first is LineEdit; i++) first = first.FindNextValidFocus();
+            if (first is not null && page.IsAncestorOf(first)) first.GrabFocus();
+        }).CallDeferred();
+    }
+
     /// <summary>Where the player is. The menu never stops the game, so it says so.</summary>
     private (string Heading, string Line) About(bool hub, bool replay)
     {

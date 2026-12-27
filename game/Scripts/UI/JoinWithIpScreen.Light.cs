@@ -41,7 +41,7 @@ public partial class JoinWithIpScreen
         _column = new VBoxContainer { Name = "JoinColumn", AnchorBottom = 1f, Alignment = BoxContainer.AlignmentMode.Center };
         PageCanvas.AddChild(_column);
         _heading = UiLight.Label("Heading", "Join by address", 46, UiLight.Text, UiLight.Wide);
-        _about = UiLight.Label("About", "For a session that is not in the list. Its host can tell you the address.", 18, UiLight.Note);
+        _about = UiLight.Label("About", "For a session that is not in the list", 18, UiLight.Note);
         _about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _column.AddChild(_heading);
         _column.AddChild(_about);
@@ -62,7 +62,7 @@ public partial class JoinWithIpScreen
         _column.AddChild(_join);
         _keys = new LightKeys(Back, ("Enter", "A", "Select"));
         PageCanvas.AddChild(_keys);
-        if (PresetAddress is not null) ShowStatus("Your Discord friend’s session has a password. Enter it to join.");
+        if (PresetAddress is not null) ShowStatus("Your Discord friend’s session needs a password");
         ShowTarget();
         FitLight();
         _data = MenuDashboardService.Get(GetTree());
@@ -128,6 +128,7 @@ public partial class JoinWithIpScreen
     {
         ShowStatus(string.Empty);
         Join();
+        FitLight();
         // Still here: the page says why. The focus goes to what has to change.
         if (_status is { Text.Length: > 0 } && !IsQueuedForDeletion()) (_status.Text.Contains("port", StringComparison.Ordinal) ? Port! : Address!).GrabFocus();
     }
@@ -144,7 +145,7 @@ public partial class JoinWithIpScreen
         _backdrop!.Compact = compact;
         float foot = _keys!.Fit(size);
         _column!.OffsetLeft = edge + (compact ? 0f : 26f);
-        _column.OffsetRight = _column.OffsetLeft + (compact ? 420f : 560f);
+        _column.OffsetRight = _column.OffsetLeft + (compact ? 440f : 560f);
         _column.OffsetTop = _topBar.OffsetBottom + 12f;
         _column.OffsetBottom = -foot - 12f;
         _column.AddThemeConstantOverride("separation", compact ? 6 : 10);
@@ -170,10 +171,24 @@ public partial class JoinWithIpScreen
         if (IsVisibleInTree() && GetViewport().GuiGetFocusOwner() is null) Address!.GrabFocus();
     }
 
-    /// <summary>Escape goes back also out of a field that is being typed in.</summary>
+    /// <summary>
+    /// Escape goes back also out of a field that is being typed in. A field keeps Up and Down for its caret, so they are
+    /// taken here: they move between the fields.
+    /// </summary>
     public override void _Input(InputEvent @event)
     {
-        if (!_light || !IsVisibleInTree() || IsQueuedForDeletion() || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
+        if (!_light || !IsVisibleInTree() || IsQueuedForDeletion()) return;
+        int at = _fields.FindIndex(f => f.Field.HasFocus());
+        bool down = @event.IsActionPressed("ui_down");
+        if (at >= 0 && (down || (at > 0 && @event.IsActionPressed("ui_up"))))
+        {
+            Control next = !down ? _fields[at - 1].Field : at + 1 < _fields.Count ? _fields[at + 1].Field : _join!;
+            GetViewport().SetInputAsHandled();
+            next.GrabFocus();
+            return;
+        }
+
+        if (@event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
         GetViewport().SetInputAsHandled();
         Back();
     }

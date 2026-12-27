@@ -240,6 +240,8 @@ public sealed class InGameLightSmoke : SmokeTest
 
         _problems.AddRange(page.FindChildren("*", string.Empty, true, false).OfType<Control>().Where(c => c.IsVisibleInTree() && c.FocusMode == Control.FocusModeEnum.All && c is LightButton or LineEdit)
             .Where(c => c.IsVisibleInTree() && c.AccessibilityName.Length == 0 && c is not Button { Text.Length: > 0 }).Select(c => where + $"{c.Name} has no name for a screen reader"));
+        if (page.FindChild("JoinIp", true, false) is Control join && page.FindChildren("*", string.Empty, true, false).OfType<LightKeys>().First() is { } keys)
+            Expect(join.GetGlobalRect().End.Y <= keys.GetGlobalRect().Position.Y + 1f, where + "Join runs under the keys");
         float unit = Math.Max(1f, Math.Min(size.X / 1600f, size.Y / 900f));
         _problems.AddRange(page.FindChildren("*", string.Empty, true, false).OfType<Control>().Where(c => c is LightRow or LineEdit or Label { AutowrapMode: not TextServer.AutowrapMode.Off })
             .Where(c => c.IsVisibleInTree() && c.GetGlobalRect().Size.X > 610f * unit).Select(c => where + $"{c.Name} is {c.GetGlobalRect().Size.X:0} px wide"));

@@ -157,6 +157,7 @@ public partial class InGameMenu : Control
                 _options = new OptionsMenu { Overlay = true };
                 _options.Closed += OnOptionsClosed;
                 AddChild(_options);
+                FocusHosted(_options);
                 break;
             case InGameMenuPage.Help when _help is null:
                 _help = HelpFeedbackScreen.Open(this, context: HelpContext, actions: HelpActions, closed: () =>
