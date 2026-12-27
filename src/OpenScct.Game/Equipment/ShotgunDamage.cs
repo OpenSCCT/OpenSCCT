@@ -12,8 +12,11 @@ namespace OpenScct.Game.Equipment;
 [Provenance(ProvenanceKind.Estimated, "OpenSCCT design; the reach follows the original's distance bands")]
 public static class ShotgunDamage
 {
-    /// <summary>The outer pellets' distance from the centre, as a share of the range.</summary>
-    public const float Spread = 0.045f;
+    /// <summary>The outer pellets' distance from the centre, as a share of the range: standing still, and at a full run.</summary>
+    public const float SteadySpread = 0.045f, RunningSpread = 0.11f;
+
+    /// <summary>The gun's accuracy value (<see cref="WeaponRules.Accuracy"/>) for a merc standing still, and at its worst.</summary>
+    public const float SteadyAccuracy = 0.25f, WorstAccuracy = 0.7f;
 
     public const float Diagonal = 0.70710677f;
 
@@ -31,6 +34,13 @@ public static class ShotgunDamage
 
     /// <summary>Head hits, and hits on arms, hands and feet, against 1 for the trunk and the legs.</summary>
     public const float HeadShare = 1.5f, ArmShare = 0.85f;
+
+    /// <summary>
+    /// The spread of a shot. Moving opens the pattern evenly, so a running merc has to be closer for the same damage. It
+    /// never moves the pattern off the aim.
+    /// </summary>
+    public static float Spread(float accuracy) =>
+        Between(Math.Clamp(accuracy, SteadyAccuracy, WorstAccuracy), SteadyAccuracy, SteadySpread, WorstAccuracy, RunningSpread);
 
     /// <summary>What is left of the damage at <paramref name="distance"/>: no steps, so one pace never decides a shot.</summary>
     public static float DistanceShare(float distance) => distance switch

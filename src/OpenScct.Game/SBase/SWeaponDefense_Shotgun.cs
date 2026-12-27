@@ -62,7 +62,7 @@ public partial class SWeaponDefense_Shotgun
 
     /// <summary>The owner's immediate pellet impacts use exactly the authority's numbered shot geometry.</summary>
     protected override void PredictTraceFire(int ShotId, float Accuracy, FVector TraceStartLocation = default) =>
-        TracePellets(ShotId, TraceStartLocation, prediction: true);
+        TracePellets(Accuracy, ShotId, TraceStartLocation, prediction: true);
 
     /// <summary>The barrel smoke of each shot: an SSmokeCanonEmitter at each barrel, 22 uu along the FX bone, 3 uu to each side.</summary>
     [Uc("SBase.SWeaponDefense_Shotgun.CreateSmoke1", Sha1 = "d75ca1e15a97bd9960893ce4b334a2f728cdb4f7")]
@@ -104,14 +104,14 @@ public partial class SWeaponDefense_Shotgun
     [PortOf("nat:SBase.SWeaponDefense_Shotgun.TraceFire", Spec = "spec/additions/shotgun-damage.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT damage model (spec/additions/shotgun-damage.md); the original rule is natives2-damage.md rule 7")]
     public override void TraceFire(float Accuracy, float YOffset, float ZOffset, FVector TraceStartLocation = default) =>
-        TracePellets(ActiveShotId, TraceStartLocation, prediction: false);
+        TracePellets(Accuracy, ActiveShotId, TraceStartLocation, prediction: false);
 
-    private void TracePellets(int shotId, FVector traceStart, bool prediction)
+    private void TracePellets(float accuracy, int shotId, FVector traceStart, bool prediction)
     {
         if (Instigator is not { Controller: not null } shooter) return;
         using var activity = CombatDeathContext.Push(new(CombatDeathCause.Shotgun));
         Span<FVector> ends = stackalloc FVector[K.ShotgunPellets];
-        PelletRays(shooter, traceStart, ends, out FVector start, out FVector aim);
+        PelletRays(shooter, accuracy, traceStart, ends, out FVector start, out FVector aim);
         int nearest = ShootingRange;
         int farthest = 0;
         int count = 0;
@@ -165,7 +165,7 @@ public partial class SWeaponDefense_Shotgun
         }
     }
 
-    private void PelletRays(Pawn shooter, FVector traceStart, Span<FVector> ends,
+    private void PelletRays(Pawn shooter, float accuracy, FVector traceStart, Span<FVector> ends,
         out FVector start, out FVector aim)
     {
         AccurateRotation.GetAxes(out FVector fwd, out FVector right, out FVector up);
@@ -175,7 +175,8 @@ public partial class SWeaponDefense_Shotgun
             : shooter.Location + new FVector(0f, 0f, shooter.EyeHeight) + shooter.WalkBob;
         start = !traceStart.IsZero() ? traceStart : onStillMover ? aim : GetFireStart();
         FVector centre = aim + fwd * ShootingRange;
-        FVector outerUp = up * (ShootingRange * ShotgunDamage.Spread), outerRight = right * (ShootingRange * ShotgunDamage.Spread);
+        float spread = ShootingRange * ShotgunDamage.Spread(accuracy);
+        FVector outerUp = up * spread, outerRight = right * spread;
         ends[0] = centre;
         // The inner four, up, down, right and left at half the spread; the outer four on the diagonals.
         ends[1] = centre + outerUp * 0.5f;

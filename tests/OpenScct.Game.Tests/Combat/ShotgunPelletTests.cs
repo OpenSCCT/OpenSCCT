@@ -86,7 +86,7 @@ public sealed class ShotgunPelletTests
     [Theory]
     [InlineData(0)]
     [InlineData(16000)]
-    public void SpreadIsTheSamePatternForEveryShot(int pitch)
+    public void MovingOpensTheSamePatternAroundTheSameCentre(int pitch)
     {
         var (scene, gun, _) = Rig();
         gun.AccurateRotation = new FRotator(pitch, 7000, 3000);
@@ -96,10 +96,10 @@ public sealed class ShotgunPelletTests
         gun.AccurateRotation.GetAxes(out _, out FVector right, out FVector up);
         (float Up, float Right)[] pattern =
             [(0, 0), (.5f, 0), (-.5f, 0), (0, .5f), (0, -.5f), (.7071f, .7071f), (.7071f, -.7071f), (-.7071f, .7071f), (-.7071f, -.7071f)];
-        float spread = gun.ShootingRange * ShotgunDamage.Spread;
+        float spread = gun.ShootingRange * ShotgunDamage.RunningSpread;
         FVector centre = rays.Traces[0].End;
         rays.Traces.Clear();
-        gun.TraceFire(.7f, 0, 0); // A merc on the run: the centre does not move.
+        gun.TraceFire(.7f, 0, 0); // At a full run.
         Assert.Equal(centre, rays.Traces[0].End);
         for (int i = 0; i < 9; i++)
         {
