@@ -57,6 +57,13 @@ public sealed class ScreenSizesTests
         Assert.Null(ScreenSizes.PictureFor(0, 0, null, capWide: true)); // a minimised window
     }
 
+    [Theory]
+    [InlineData("Windowed")]
+    [InlineData("BorderlessFullscreen")]
+    [InlineData("Fullscreen")]
+    public void SavedDisplayModesKeepTheirValue(string mode) =>
+        Assert.Equal(mode, GameSettings.FromJson("{\"display_mode\":\"" + mode + "\"}").DisplayMode);
+
     [Fact]
     public void TheScreenSettingsSurviveTheFileAndBadValuesFallBack()
     {

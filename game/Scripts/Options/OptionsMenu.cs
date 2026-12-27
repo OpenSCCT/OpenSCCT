@@ -476,7 +476,8 @@ public partial class OptionsMenu : Control
         else
         {
         Section(g, "Screen", "Choose the display, window mode and resolution.");
-        Choice(g, "Display mode", "display_mode", GameSettings.DisplayModes, _edit.DisplayMode, v => _edit.DisplayMode = v, DisplayModeLabel);
+        Choice(g, "Display mode", "display_mode", ["Windowed", "BorderlessFullscreen", "Fullscreen"], _edit.DisplayMode, v => _edit.DisplayMode = v, DisplayModeLabel);
+        _controls["display_mode"].TooltipText = "Borderless fullscreen leaves room for overlays and other windows on top. Exclusive fullscreen gives the game the whole screen, which can lower the delay. Switching may flash black. Both keep the monitor's own resolution and refresh rate and scale the game to it.";
         int screens = Math.Max(1, DisplayServer.GetScreenCount());
         var monitors = new string[screens];
         for (int i = 0; i < screens; i++)
@@ -866,6 +867,7 @@ public partial class OptionsMenu : Control
     private static string DisplayModeLabel(string mode) => mode switch
     {
         "BorderlessFullscreen" => "Borderless fullscreen",
+        "Fullscreen" => "Exclusive fullscreen",
         _ => mode,
     };
 

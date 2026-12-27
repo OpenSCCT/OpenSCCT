@@ -601,7 +601,7 @@ public sealed class GameSettings
 
     // ---- display -------------------------------------------------------------------------------------------
 
-    /// <summary>Fullscreen, BorderlessFullscreen or Windowed.</summary>
+    /// <summary>Fullscreen (the menu's Exclusive fullscreen), BorderlessFullscreen or Windowed: Reloaded's names.</summary>
     [JsonPropertyName("display_mode")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:gfx.modes display_mode BorderlessFullscreen")]
     public string DisplayMode { get; set; } = "BorderlessFullscreen";

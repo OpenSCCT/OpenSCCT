@@ -221,6 +221,18 @@ public static class SettingsApplier
         return order[Math.Clamp(monitor - 1, 0, screens - 1)];
     }
 
+    /// <summary>
+    /// Godot's window mode for a display_mode. Neither fullscreen mode changes the monitor's video mode (Godot 4.7.2,
+    /// DisplayServer.WindowMode): the exclusive one covers the screen exactly, so the driver can show the game without the
+    /// desktop's compositor, and the borderless one stops it from doing that. On Wayland the two are the same.
+    /// </summary>
+    public static DisplayServer.WindowMode WindowModeOf(string displayMode) => displayMode switch
+    {
+        "Fullscreen" => DisplayServer.WindowMode.ExclusiveFullscreen,
+        "Windowed" => DisplayServer.WindowMode.Windowed,
+        _ => DisplayServer.WindowMode.Fullscreen,
+    };
+
     /// <summary>The window as the settings ask (nothing headless).</summary>
     public static void ApplyDisplay(GameSettings s, Viewport? viewport = null)
     {
@@ -240,12 +252,7 @@ public static class SettingsApplier
         }
 
         int screen = ScreenForMonitor(s.Monitor);
-        DisplayServer.WindowMode mode = s.DisplayMode switch
-        {
-            "Fullscreen" => DisplayServer.WindowMode.ExclusiveFullscreen,
-            "Windowed" => DisplayServer.WindowMode.Windowed,
-            _ => DisplayServer.WindowMode.Fullscreen,
-        };
+        DisplayServer.WindowMode mode = WindowModeOf(s.DisplayMode);
         if (DisplayServer.WindowGetCurrentScreen() != screen)
         {
             DisplayServer.WindowSetCurrentScreen(screen);

@@ -68,6 +68,7 @@ public sealed partial class DisplayOptionsSmoke : SmokeTest
         }
 
         if (_frames < 10) return SmokeResult.Running;
+        CheckModes();
         CheckTypedSizes();
         CheckRevert();
         SettingsStore.Reset(_original);
@@ -75,7 +76,7 @@ public sealed partial class DisplayOptionsSmoke : SmokeTest
         WindowPicture.KeepShape = false;
         WindowPicture.Fit(root);
         foreach (string failure in _failures) GD.Print("SVM_DISPLAY fail " + failure);
-        return _failures.Count == 0 ? SmokeResult.Pass($"cases={Cases.Length} typed sizes and revert") : SmokeResult.Fail(string.Join(" | ", _failures));
+        return _failures.Count == 0 ? SmokeResult.Pass($"cases={Cases.Length} display modes, typed sizes and revert") : SmokeResult.Fail(string.Join(" | ", _failures));
     }
 
     private void Next(Window root, double now)
@@ -139,6 +140,29 @@ public sealed partial class DisplayOptionsSmoke : SmokeTest
         if (!c.Keep) return point * scale;
         float s = MathF.Min(scale.X, scale.Y);
         return point * s + ((Vector2)c.Window - (Vector2)c.Picture * s) * .5f;
+    }
+
+    /// <summary>The three named modes, each choosing the value older settings files have for it. No window mode is set here.</summary>
+    private void CheckModes()
+    {
+        var list = (OptionButton)_menu!.Controls["display_mode"];
+        (string Label, string Value, DisplayServer.WindowMode Mode)[] modes =
+        [
+            ("Windowed", "Windowed", DisplayServer.WindowMode.Windowed),
+            ("Borderless fullscreen", "BorderlessFullscreen", DisplayServer.WindowMode.Fullscreen),
+            ("Exclusive fullscreen", "Fullscreen", DisplayServer.WindowMode.ExclusiveFullscreen),
+        ];
+        Expect(list.ItemCount == modes.Length, $"{list.ItemCount} display modes");
+        string before = _menu.Editing.DisplayMode;
+        for (int i = 0; i < modes.Length; i++)
+        {
+            Expect(list.GetItemText(i) == modes[i].Label, $"display mode {i} is '{list.GetItemText(i)}'");
+            list.EmitSignal(OptionButton.SignalName.ItemSelected, (long)i);
+            Expect(_menu.Editing.DisplayMode == modes[i].Value, $"{modes[i].Label} saves '{_menu.Editing.DisplayMode}'");
+            Expect(SettingsApplier.WindowModeOf(modes[i].Value) == modes[i].Mode, $"{modes[i].Label} asks for {SettingsApplier.WindowModeOf(modes[i].Value)}");
+        }
+
+        _menu.Editing.DisplayMode = before;
     }
 
     private void CheckTypedSizes()
