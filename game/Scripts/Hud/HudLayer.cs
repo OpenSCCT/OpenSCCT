@@ -71,6 +71,10 @@ public partial class HudLayer : CanvasLayer
 
     public InteractionPage? Interaction { get; private set; }
 
+    /// <summary>The player keeps the interaction prompt on for this side (Options, HUD areas).</summary>
+    private bool ShowsInteractionPrompt(HudSide side) =>
+        Options.Layout.For(side == HudSide.Merc).GetValueOrDefault("Speak") is not { Visible: false };
+
     /// <summary>The binocular pages that replace the player pages in the binocular views.</summary>
     public HudBinocularPages? Binoculars { get; private set; }
 
@@ -413,7 +417,7 @@ public partial class HudLayer : CanvasLayer
         bool playerPage = ReferenceEquals(page, Spy) || ReferenceEquals(page, Merc);
         if (playerPage)
         {
-            Interaction.Update(Snapshot, dt);
+            Interaction.Update(Snapshot, dt, ShowsInteractionPrompt(Snapshot.Side));
         }
         else
         {
