@@ -4,6 +4,7 @@ using OpenScct.Core.Engine;
 using OpenScct.Game.Movement;
 using OpenScct.Game.SBase;
 using OpenScct.Net;
+using OpenScct.Net.Moves;
 using OpenScct.Server;
 using OpenScctGame.Play.Session;
 using Xunit;
@@ -97,14 +98,82 @@ public sealed class OwnerLatencyTests
         Assert.Equal(EPhysics.PHYS_Walking, session.LocalPawn!.Physics);
     }
 
-    [Fact]
-    public void ExtraFullMovementStepsInOneInputTickAreRejected()
+    /// <summary>A map whose characters are installed: the synthetic box, or Missile Strike from converted game content.</summary>
+    private static string? PlayableMap()
     {
-        Assert.SkipWhen(MapCatalog.CreateDefault().FindFolder("TestBox") is null, "TestBox content is required.");
+        var catalog = MapCatalog.CreateDefault();
+        return catalog.FindFolder("TestBox") is not null ? "TestBox" : catalog.FindFolder("MIS02") is not null ? "MIS02" : null;
+    }
+
+    /// <summary>
+    /// However a tick is split (a fall, a landing, a state that moves the pawn without input), the owner charges it for
+    /// one simulation step. Charging more closed the owner's connection, offline too.
+    /// </summary>
+    [Theory]
+    [InlineData("finishing move falls")]
+    [InlineData("fall reported after the step")]
+    [InlineData("fall then landing")]
+    [InlineData("step without input after a split")]
+    public void SplitsInOneTickNeverChargeMoreThanOneStep(string how)
+    {
+        string? map = PlayableMap();
+        Assert.SkipWhen(map is null, "TestBox or MIS02 content is required.");
         var clock = new StepClock();
         using var session = new PlaySession(new PlaySettings
         {
-            Map = "TestBox", Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline,
+            Map = map!, Side = PlaySide.Merc, Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline,
+            SimLink = SimLinkProfile.A, MatchSeed = 119,
+        }, clock);
+        void Tick(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                clock.NowMicroseconds += 1_000_000 / Sim.Hz;
+                session.Step(clock.NowMicroseconds);
+                session.Input.EndTick();
+            }
+        }
+        Tick(600);
+        var pc = Assert.IsAssignableFrom<SPlayerController>(session.LocalController);
+        var pawn = Assert.IsAssignableFrom<SBasePawn>(pc.Pawn);
+        var connection = session.Host.Driver.OwningConnection(session.ServerController!)!;
+        var endpoint = ((NetMovementBridge)pc.XLevel.GetService<IMovementNet>()!).EndpointOf(pc)!;
+        var server = ((NetMovementBridge)session.ServerController!.XLevel.GetService<IMovementNet>()!).EndpointOf(session.ServerController!)!;
+        ClientMoves client = endpoint.Client!;
+        switch (how)
+        {
+            case "finishing move falls":
+                pc.GotoState(new Name("s_TerminatePawn_Fall"));
+                pawn.Physics = EPhysics.PHYS_Falling;
+                break;
+            case "fall reported after the step":
+                client.MyReplicateMoveWithoutMoving(0f, default, Sim.DeltaTime);
+                break;
+            case "fall then landing":
+                client.MyReplicateMoveWithoutMoving(0f, default, Sim.DeltaTime);
+                client.MyReplicateMoveWithoutMoving(Sim.DeltaTime * 0.75f, default, Sim.DeltaTime);
+                break;
+            default:
+                client.SavedMoves.Add(-1f, pawn.Location, pawn.Physics, 0);
+                client.EnsurePredictionStep();
+                break;
+        }
+        endpoint.Sequenced!.SealPredictionTick();
+        Tick(120);
+        Assert.True(connection.State == EConnectionState.USOCK_Open, connection.CloseReason);
+        Assert.Equal(EClientState.Joined, session.Client.State);
+        Assert.Equal(0, server.Sequenced!.OverchargedCommands);
+    }
+
+    [Fact]
+    public void ExtraFullMovementStepsInOneInputTickGainNoTime()
+    {
+        string? map = PlayableMap();
+        Assert.SkipWhen(map is null, "TestBox or MIS02 content is required.");
+        var clock = new StepClock();
+        using var session = new PlaySession(new PlaySettings
+        {
+            Map = map!, Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline,
             SimLink = SimLinkProfile.A, MatchSeed = 119,
         }, clock);
         void Tick(int count)
@@ -120,13 +189,17 @@ public sealed class OwnerLatencyTests
         var pc = Assert.IsAssignableFrom<SPlayerController>(session.LocalController);
         var source = session.Host.Driver.OwningConnection(session.ServerController!)!;
         var moves = ((NetMovementBridge)pc.XLevel.GetService<IMovementNet>()!).EndpointOf(pc)!.Sequenced!;
-        // The normal tick already submitted its full physics step. A second full step with the
-        // same tick must not spend saved outage credit to accelerate this client's simulation.
+        var server = ((NetMovementBridge)session.ServerController!.XLevel.GetService<IMovementNet>()!).EndpointOf(session.ServerController!)!.Sequenced!;
+        // The normal tick already submitted its full physics step. A second full step with the same tick must not
+        // spend saved outage credit to accelerate this client's simulation. The server applies it without time.
+        FVector before = session.ServerController!.Pawn!.Location;
+        moves.DeltaTime = Sim.DeltaTime;
         moves.MyShortServerMove(pc.Level.TimeSeconds, pc.Pawn!.Location, 0, 0x10, 0, 0);
         moves.SealPredictionTick();
         Tick(60);
-        Assert.Equal(EConnectionState.USOCK_Closed, source.State);
-        Assert.StartsWith("Movement input exceeds one simulation step per tick", source.CloseReason);
+        Assert.True(source.State == EConnectionState.USOCK_Open, source.CloseReason);
+        Assert.Equal(1, server.OverchargedCommands);
+        Assert.True((session.ServerController!.Pawn!.Location - before).Size() < 1f);
     }
 
     [Fact]
