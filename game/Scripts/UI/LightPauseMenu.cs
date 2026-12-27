@@ -139,7 +139,7 @@ public partial class LightPauseMenu : MenuPage
         PlayRowSize size = LightSheet.SizeOf(LayoutSize);
         bool tight = LayoutSize.Y < 840f;
         // On a very wide window the column comes in from the edge, still clear of the middle.
-        float room = LightLoading.SideRoom(LayoutSize.X);
+        float room = UiLight.Edge(size == PlayRowSize.Compact, LayoutSize);
         float inset = Math.Max(Inset / PageCanvas.Scale.X, room < 200f ? 0f : room);
         if (_fitted == (size, tight, inset, LayoutSize.X)) return;
         _fitted = (size, tight, inset, LayoutSize.X);

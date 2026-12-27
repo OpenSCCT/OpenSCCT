@@ -193,6 +193,11 @@ it while it shows somebody, and does not throw a grenade at the empty place firs
 looks when see-through cover hides the place he is after, or when he has just heard somebody in a lit place in plain
 view and nobody is to be seen there.
 
+A merc whose walk is stopped by a spy he does not see stops and looks at the spot for 2 s (`MercAi.Feel`). When he
+bumps into him there again within 8 s he takes the way for blocked: he drops the contact, his routes go round the spot
+for 20 s and his next post is away from it. Before this, a merc whose post was where a cloaked spy sat pushed against
+him until his time at the post was over, up to half a minute.
+
 ### Seeing and shooting through cover
 
 `AiEmfView.cs`, `MercAi.Through.cs`, `SpyAi.Emf.cs`; the map's part is read by `MapEmfView.cs` in OpenScct.Server.
@@ -401,6 +406,11 @@ Mercs light the torch in the dark (on below light 0.15, off above 0.35) while re
 there) or on some dark posts; a terminal alert gets the torch, since a hacker stands still. Grenade opportunities
 use a recent visual position or teammate callout, with a ten-second cooldown between accepted throws. The bot
 waits for the selected gadget and rifle to be ready, and counts a throw only when a charge is consumed.
+
+A throw is rolled for every 4 s, with the bot's gadget use as the chance. The chance is at least 0.6 at every skill,
+and the throw goes before the rifle, for a merc who carries only grenades because the host wanted that: they were
+chosen for the bot, or are the one gadget the match allows the mercs (`MercAi.FragsChosen`). The usual kit of a map with
+one gadget slot is a grenade too and changes nothing.
 
 ### Variety (`AiTaste`)
 

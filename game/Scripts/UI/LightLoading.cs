@@ -42,12 +42,14 @@ public partial class LightLoading : Control
 {
     private readonly VBoxContainer _column = new() { Name = "LoadingColumn", AnchorTop = 1f, AnchorBottom = 1f, GrowVertical = GrowDirection.Begin };
     private readonly HBoxContainer _facts = new() { Name = "Facts" };
+    private readonly VBoxContainer _head = new() { Name = "Head" };
     private readonly VBoxContainer _steps = new() { Name = "Steps" };
     private readonly Label _state, _title, _mode, _side, _task, _tip, _notice;
     private readonly List<(Label Step, Label Outcome)> _stepLabels = [];
     private readonly Control _stage = new() { Name = "Stage", AnchorBottom = 1f, ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
     private LightBackdrop? _backdrop;
-    private (PlayRowSize Size, float Width)? _fitted;
+    private Vector2? _fitted;
+    private bool _compact;
 
     public LightLoading()
     {
@@ -65,6 +67,9 @@ public partial class LightLoading : Control
         AddChild(_column);
         _state = Line("State", UiLight.Note, UiLight.Semi);
         _title = Line("Heading", UiLight.Text, UiLight.Wide);
+        _column.AddChild(_head);
+        _state.Reparent(_head);
+        _title.Reparent(_head);
         _facts.AddThemeConstantOverride("separation", 0);
         _mode = UiLight.Label("Mode", string.Empty, 20, UiLight.Text, UiLight.Semi);
         _side = UiLight.Label("Side", string.Empty, 20, UiLight.Text, UiLight.Semi);
@@ -97,16 +102,10 @@ public partial class LightLoading : Control
     public void SetPicture(Texture2D? picture)
     {
         _backdrop?.Free();
-        _backdrop = new LightBackdrop(picture) { Compact = _fitted?.Size == PlayRowSize.Compact, Depth = 0.62f };
+        _backdrop = new LightBackdrop(picture) { Compact = _compact, Depth = 0.62f };
         _stage.AddChild(_backdrop);
         _stage.MoveChild(_backdrop, 0);
     }
-
-    /// <summary>
-    /// The free room at each side of a very wide window, in logical units. The page keeps to the middle there: words and
-    /// picture stay together, and the picture keeps its top and bottom.
-    /// </summary>
-    public static float SideRoom(float width) => Math.Max(0f, (width - 1900f) * 0.5f);
 
     /// <summary>The ground the words stand on, and the soft sides of a picture that does not reach the window's edges.</summary>
     private void DrawFade(Control on)
@@ -164,19 +163,22 @@ public partial class LightLoading : Control
     public void Fit(Vector2 layout)
     {
         PlayRowSize size = LightSheet.SizeOf(layout);
-        if (_fitted == (size, layout.X)) return;
-        _fitted = (size, layout.X);
-        float room = SideRoom(layout.X);
+        if (_fitted == layout) return;
+        _fitted = layout;
+        bool compact = _compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
+        // On a very wide window words and picture stay together in the middle and the picture keeps its top and bottom.
+        float side = UiLight.Edge(compact, layout), room = side > UiLight.Edge(compact, Vector2.Zero) ? side : 0f;
         _stage.OffsetLeft = room;
         _stage.OffsetRight = layout.X - room;
-        bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
         if (_backdrop is not null) _backdrop.Compact = compact;
-        float edge = room + (compact ? 28f : 74f);
+        float edge = side + (compact ? 8f : 26f);
         _column.OffsetLeft = edge;
         _column.OffsetRight = edge + (compact ? 440f : medium ? 520f : 600f);
         _column.OffsetTop = _column.OffsetBottom = compact ? -28f : -64f;
         _column.AddThemeConstantOverride("separation", compact ? 8 : 14);
-        _steps.AddThemeConstantOverride("separation", compact ? 0 : 2);
+        _head.AddThemeConstantOverride("separation", compact ? -4 : -10);
+        _steps.AddThemeConstantOverride("separation", 0);
+        foreach ((_, Label outcome) in _stepLabels) outcome.AddThemeStyleboxOverride("normal", new StyleBoxEmpty { ContentMarginBottom = compact ? 4f : 10f });
         int words = compact ? 16 : medium ? 18 : 20;
         foreach (Label label in new[] { _state, _mode, _side, _task, _tip, _notice }.Concat(_stepLabels.SelectMany(s => new[] { s.Step, s.Outcome }))) label.AddThemeFontSizeOverride("font_size", words);
         int title = compact ? 44 : medium ? 60 : 76;

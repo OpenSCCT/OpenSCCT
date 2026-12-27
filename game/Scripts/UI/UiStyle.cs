@@ -22,16 +22,13 @@ public enum UiLook
 }
 
 /// <summary>
-/// The front end's look. <see cref="UiLook.Modern"/> (the default) is our own art (<see cref="UiArt"/>);
+/// The front end's look. <see cref="UiLook.Light"/> is the default. <see cref="UiLook.Modern"/> is our earlier art (<see cref="UiArt"/>);
 /// <see cref="UiLook.Original"/> is the HUD's HandelGothic bitmap font turned into a Godot font and the original's PC
-/// menu textures (when the UI content is converted). Pick the original with <c>SVM_UI_LOOK=original</c>,
-/// <c>--svm-ui-look=original</c> or <c>look="original"</c> under <c>[ui]</c> in <c>user://ui.cfg</c>. <c>light</c> picks <see cref="UiLook.Light"/>.
+/// menu textures (when the UI content is converted). Pick the original with <c>SVM_UI_LOOK=original</c> or
+/// <c>--svm-ui-look=original</c>. Both older looks are for tests until their code is gone: players have no setting for them.
 /// </summary>
 public static class UiStyle
 {
-    /// <summary>The file that keeps the chosen look.</summary>
-    public const string LookFile = "user://ui.cfg";
-
     /// <summary>The theme type variation of the map picker's tiles.</summary>
     public const string TileVariation = "MapTile";
 
@@ -42,17 +39,23 @@ public static class UiStyle
     public static readonly Color Panel = new(0f, 0f, 0f, 0.55f);
 
     private static UiLook? _look;
+    private static bool _lookRead;
     private static Theme? _theme;
     private static HudAssets? _assets;
     private static bool _loaded;
 
-    /// <summary>The look in use: the command line, then SVM_UI_LOOK, then user://ui.cfg, else modern. Setting it rebuilds the themes.</summary>
+    /// <summary>The look in use: the command line, then SVM_UI_LOOK, else <see cref="DefaultLook"/>. Setting it rebuilds the themes.</summary>
     public static UiLook Look
     {
-        get => _look ??= ReadLook();
+        get
+        {
+            // Only a chosen look is kept: a smoke run says that it is one after the first page asked.
+            if (!_lookRead) (_look, _lookRead) = (ReadLook(), true);
+            return _look ?? DefaultLook;
+        }
         set
         {
-            _look = value;
+            (_look, _lookRead) = (value, true);
             _theme = null;
             _menuTheme = null;
         }
@@ -79,7 +82,7 @@ public static class UiStyle
         _ => null,
     };
 
-    private static UiLook ReadLook()
+    private static UiLook? ReadLook()
     {
         const string flag = "--svm-ui-look=";
         foreach (string arg in OS.GetCmdlineUserArgs())
@@ -95,14 +98,15 @@ public static class UiStyle
             return fromEnv;
         }
 
-        var file = new ConfigFile();
-        if (file.Load(LookFile) == Error.Ok && ParseLook(file.GetValue("ui", "look", string.Empty).AsString()) is { } fromFile)
-        {
-            return fromFile;
-        }
-
-        return UiLook.Modern;
+        return null;
     }
+
+    /// <summary>
+    /// Light for players. Browser builds have their own menu over the modern look. Smoke runs keep the modern look unless
+    /// they ask for another, because many of them check that look's pages.
+    /// </summary>
+    public static UiLook DefaultLook =>
+        OperatingSystem.IsBrowser() || OpenScctGame.Options.SettingsStore.Isolated ? UiLook.Modern : UiLook.Light;
 
     /// <summary>The converted UI content, or null when it is not there.</summary>
     public static HudAssets? Assets

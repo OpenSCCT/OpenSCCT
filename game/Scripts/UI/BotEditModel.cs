@@ -20,6 +20,16 @@ public abstract class BotEditModel
     /// <summary>The play styles in page order; the first leaves it to the match.</summary>
     public static IReadOnlyList<string> StyleNames { get; } = ["Automatic", "Patient", "Aggressive", "Support", "Scout"];
 
+    /// <summary>What each of <see cref="StyleNames"/> does, shown under the choice (AiPersonality).</summary>
+    public static IReadOnlyList<string> StyleNotes { get; } =
+    [
+        "The match picks a style for this bot.",
+        "Holds its ground, works with teammates and wanders less.",
+        "Presses the fight. Works alone more and uses fewer gadgets.",
+        "Works with teammates and uses more gadgets. Less eager to fight.",
+        "Explores the map more. Otherwise balanced.",
+    ];
+
     // OpenSCCT's own call signs for Randomize.
     private static readonly string[] s_names =
     [

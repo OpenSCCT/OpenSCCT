@@ -31,6 +31,9 @@ public sealed partial class MercAi
     /// <summary>Guard posts reached (a stop of the patrol).</summary>
     public int PostsReached { get; private set; }
 
+    /// <summary>Where the post is that he guards or walks to (tests).</summary>
+    internal FVector? PostFloor => _post is null ? null : _postFloor;
+
     /// <summary>The objectives this merc defends (diagnostics).</summary>
     public IReadOnlyList<SObjectiveTrigger> Sector => _sector;
 
@@ -435,6 +438,8 @@ public sealed partial class MercAi
             // Prefer 150 to 300 uu beside the use spot, with a closer reachable post only in cramped rooms.
             float s = MathF.Abs(d - 235f / Bot.Personality.Aggression) + (d < 150f ? 300f : 0f) +
                 Bot.Random.FRand() * 60f - World.Patrol.Interest(f) * 65f * Bot.Personality.Curiosity;
+            // Not back to a spot where something he could not see was in his way.
+            if (World.Now < _feltAvoidUntil) s += 5f * MathF.Max(0f, MercAiK.FeltAvoidRadius - NavFollower.Horizontal(f - _feltAvoid));
             if (s < postScore)
             {
                 postScore = s;

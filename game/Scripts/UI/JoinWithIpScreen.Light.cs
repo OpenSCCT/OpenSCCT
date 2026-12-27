@@ -24,7 +24,7 @@ public partial class JoinWithIpScreen
     private LightRow? _join;
     private MenuDashboardService? _data;
     private IDisposable? _watch;
-    private (PlayRowSize Size, float Width)? _fitted;
+    private Vector2? _fitted;
     private bool _light;
 
     protected override Vector2 ResponsiveReference => _light ? new(1600f, 900f) : base.ResponsiveReference;
@@ -74,12 +74,16 @@ public partial class JoinWithIpScreen
         LineEdit Field(string name, string caption, string text, string hint)
         {
             Label label = UiLight.Label(name + "Caption", caption, 18, UiLight.Text, UiLight.Semi);
-            var field = new LineEdit { Name = name, Text = text, PlaceholderText = hint };
+            var field = new LineEdit { Name = name, Text = text, PlaceholderText = hint, AccessibilityName = caption, AccessibilityDescription = hint, CaretColumn = text.Length };
             UiLight.StyleField(field);
             // Lit means ready to type, however the focus came here.
             field.FocusEntered += () => Callable.From(() =>
             {
-                if (IsInstanceValid(field) && field.HasFocus() && !field.IsEditing()) field.Edit();
+                if (IsInstanceValid(field) && field.HasFocus() && !field.IsEditing())
+                {
+                    field.Edit();
+                    field.CaretColumn = field.Text.Length;
+                }
             }).CallDeferred();
             field.TextSubmitted += _ => PressJoin();
             field.TextChanged += _ =>
@@ -132,22 +136,24 @@ public partial class JoinWithIpScreen
     {
         PlayRowSize size = LightSheet.SizeOf(LayoutSize);
         bool compact = size == PlayRowSize.Compact;
-        float edge = compact ? 20f : 48f;
+        float edge = UiLight.Edge(compact, LayoutSize);
         _topBar!.Fit(compact, edge, LayoutSize.X);
         _status!.Visible = _status.Text.Length > 0;
-        if (_fitted == (size, LayoutSize.X)) return;
-        _fitted = (size, LayoutSize.X);
+        if (_fitted == LayoutSize) return;
+        _fitted = LayoutSize;
         _backdrop!.Compact = compact;
         float foot = _keys!.Fit(size);
-        _column!.OffsetLeft = LightLoading.SideRoom(LayoutSize.X) + edge + (compact ? 0f : 26f);
+        _column!.OffsetLeft = edge + (compact ? 0f : 26f);
         _column.OffsetRight = _column.OffsetLeft + (compact ? 420f : 560f);
         _column.OffsetTop = _topBar.OffsetBottom + 12f;
         _column.OffsetBottom = -foot - 12f;
         _column.AddThemeConstantOverride("separation", compact ? 6 : 10);
         UiLight.Style(_heading!, compact ? 30 : size == PlayRowSize.Medium ? 40 : 46, UiLight.Text, UiLight.Wide);
         foreach (Label label in new[] { _about!, _status }.Concat(_fields.Select(f => f.Caption))) label.AddThemeFontSizeOverride("font_size", compact ? 15 : 18);
-        foreach ((_, LineEdit field) in _fields)
+        foreach ((Label caption, LineEdit field) in _fields)
         {
+            // The caption stands closer to its own field than to the one above.
+            caption.AddThemeStyleboxOverride("normal", new StyleBoxEmpty { ContentMarginTop = compact || LayoutSize.Y < 840f ? 0f : 10f });
             field.CustomMinimumSize = new Vector2(0f, compact ? 40f : 50f);
             field.AddThemeFontSizeOverride("font_size", compact ? 17 : 20);
         }

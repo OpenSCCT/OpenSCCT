@@ -26,11 +26,7 @@ public sealed class InGameLightSmoke : SmokeTest
 
     private const int SettleFrames = 10;
 
-    private static readonly Vector2I[] Sizes =
-    [
-        new(800, 600), new(1024, 768), new(1280, 720), new(1280, 800), new(1280, 1024), new(1366, 768), new(1600, 900), new(1920, 1080),
-        new(1920, 1200), new(2560, 1080), new(2560, 1440), new(3440, 1440), new(3840, 1080), new(3840, 1600), new(3840, 2160), new(5120, 1440),
-    ];
+    private static readonly Vector2I[] Sizes = LightSizes.All;
 
     private static readonly Vector2I Usual = new(1600, 900), Ultrawide = new(3440, 1440), Square = new(1280, 1024);
 
@@ -242,6 +238,8 @@ public sealed class InGameLightSmoke : SmokeTest
                 Expect(box.GetGlobalRect().Position.Y >= (column == "JoinColumn" ? 50f : 0f) && box.GetCombinedMinimumSize().Y <= box.Size.Y + 1f, where + column + " is too tall");
         }
 
+        _problems.AddRange(page.FindChildren("*", string.Empty, true, false).OfType<Control>().Where(c => c.IsVisibleInTree() && c.FocusMode == Control.FocusModeEnum.All && c is LightButton or LineEdit)
+            .Where(c => c.IsVisibleInTree() && c.AccessibilityName.Length == 0 && c is not Button { Text.Length: > 0 }).Select(c => where + $"{c.Name} has no name for a screen reader"));
         float unit = Math.Max(1f, Math.Min(size.X / 1600f, size.Y / 900f));
         _problems.AddRange(page.FindChildren("*", string.Empty, true, false).OfType<Control>().Where(c => c is LightRow or LineEdit or Label { AutowrapMode: not TextServer.AutowrapMode.Off })
             .Where(c => c.IsVisibleInTree() && c.GetGlobalRect().Size.X > 610f * unit).Select(c => where + $"{c.Name} is {c.GetGlobalRect().Size.X:0} px wide"));
@@ -474,6 +472,14 @@ public sealed class InGameLightSmoke : SmokeTest
 
         if (_root?.LoadError is { } error) return SmokeResult.Fail("the round did not load: " + error);
         double waited = context.ElapsedSeconds - _stepAt;
+        if (_step == 14)
+        {
+            // The round is gone here.
+            if (waited < 0.8) return SmokeResult.Running;
+            Expect(tree.CurrentScene is MainMenu && !GodotObject.IsInstanceValid(_root), "leaving the match did not end on the main menu");
+            return Finish(tree);
+        }
+
         if (_step == 0)
         {
             if (_root is not { IsLoaded: true, Session.LocalPawn: not null, Menu: not null, Controls: not null } || waited < 6)
@@ -569,9 +575,6 @@ public sealed class InGameLightSmoke : SmokeTest
                 Expect(Focus(tree) == "EndSession", "Down went to " + Focus(tree));
                 Press(tree, Key.Enter);
                 break;
-            default:
-                Expect(tree.CurrentScene is MainMenu && !GodotObject.IsInstanceValid(root), "leaving the match did not end on the main menu");
-                return Finish(tree);
         }
 
         return SmokeResult.Running;
