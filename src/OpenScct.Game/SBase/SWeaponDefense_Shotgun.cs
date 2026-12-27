@@ -12,7 +12,7 @@ namespace OpenScct.Game.SBase;
 /// <summary>
 /// SBase.SWeaponDefense_Shotgun: the merc shotgun (spec/equipment/merc-guns.md). The rifle's trigger, clip and
 /// states with a six-shell clip, no fire-mode switch, a pump on the third-person body after each shot, a reload that
-/// stops after the shells it needs, and Reloaded's nine-pellet trace and accumulated damage on the server.
+/// stops after the shells it needs, and the native nine-pellet trace on the server.
 /// </summary>
 public partial class SWeaponDefense_Shotgun
 {
@@ -23,10 +23,11 @@ public partial class SWeaponDefense_Shotgun
     private static readonly Name CNAME_s_Selected = new("s_Selected");
     private static readonly AssetRef PumpSound = new("Armes_impacts.Armes.Reload_Def_Pump");
 
-    // The actors hit by one shot, each with its accumulated pellet damage and first hit point.
+    // The actors hit by one shot, each with its strongest pellet: the damage, the hit point and the pill.
     private readonly Actor?[] _pelletActor = new Actor?[K.ShotgunPellets];
     private readonly int[] _pelletDamage = new int[K.ShotgunPellets];
     private readonly FVector[] _pelletHit = new FVector[K.ShotgunPellets];
+    private readonly int[] _pelletPill = new int[K.ShotgunPellets];
 
     /// <summary>The shotgun has one fire mode.</summary>
     [Uc("SBase.SWeaponDefense_Shotgun.SwitchROF", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]
@@ -89,17 +90,17 @@ public partial class SWeaponDefense_Shotgun
         return (still ? eye : GetFireStart(), eye + rotation.Vector() * ShootingRange);
     }
 
-    // ---- the Reloaded pellet trace -----------------------------------------------------------------------------
+    // ---- the pellet trace --------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Reloaded 4.0.4: a centre pellet and eight equally spaced ring pellets. Each actor takes the sum of its
-    /// distance- and pill-scaled pellets times TotalShotgunDamageMultipler, with each truncation preserved.
+    /// TraceFire (native 1799, server): a centre pellet, four around it and four on the diagonals. Only the strongest
+    /// pellet on each actor counts, with its hit point and pill; pellets do not add up.
     /// World impacts use those same rays; responsive smoke retains every traversed segment.
     /// </summary>
     [UcNative("ASWeaponDefense_Shotgun::execTraceFire", Exe = 0x10ab9d00, Editor = 0x111d69c0)]
     [Uc("SBase.SWeaponDefense_Shotgun.TraceFire", Sha1 = "205915467dd36e8dcbd313d69a76ff8fee165888")]
-    [PortOf("nat:SBase.SWeaponDefense_Shotgun.TraceFire", Spec = "spec/equipment/merc-guns.md#reloaded-404-pellets")]
-    [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 4.0.4 0x10145d80: nine circular traces, RadiusScale, sum of truncated pill-scaled pellets, TotalShotgunDamageMultipler; evidence ev_f843119571540e69c44ec9d9b2ad88bb11b2bf0021d1f1800c66bb9bed1ee379")]
+    [PortOf("nat:SBase.SWeaponDefense_Shotgun.TraceFire", Spec = "spec/native/natives2-damage.md#rules")]
+    [Provenance(ProvenanceKind.Decoded, "ASWeaponDefense_Shotgun::execTraceFire editor 0x111d69c0: nine traces, pellet factors 1, 0.3 and 0.5, the largest pellet per actor")]
     public override void TraceFire(float Accuracy, float YOffset, float ZOffset, FVector TraceStartLocation = default) =>
         TracePellets(Accuracy, ActiveShotId, TraceStartLocation, prediction: false);
 
@@ -126,7 +127,7 @@ public partial class SWeaponDefense_Shotgun
         for (int i = 0; i < count; i++)
         {
             Actor victim = _pelletActor[i]!;
-            int damage = SvmMath.Trunc(_pelletDamage[i] * TotalShotgunDamageMultipler);
+            int damage = _pelletDamage[i];
             FVector hit = _pelletHit[i];
             _pelletActor[i] = null;
             if (victim.bDeleteMe) continue;
@@ -148,9 +149,7 @@ public partial class SWeaponDefense_Shotgun
             if (victim is SBasePawn pawn)
             {
                 pawn.LastBulletWeapon = this;
-                // Pill multipliers were applied to each pellet already. An unspecified pill preserves that
-                // damage and lets the normal reaction choose an approximate pill from the first hit position.
-                pawn.Controller?.PawnTakeDamage(damage, shooter, hit, momentum, MyDamageType, 0, PercentDamageRefillable);
+                pawn.Controller?.PawnTakeDamage(damage, shooter, hit, momentum, MyDamageType, _pelletPill[i], PercentDamageRefillable);
                 if (pawn is SPawnAttaque spy) spy.BloodDropStartTime = Level.TimeSeconds;
             }
             else victim.eventTakeDamage(damage, shooter, hit, momentum, MyDamageType);
@@ -170,22 +169,18 @@ public partial class SWeaponDefense_Shotgun
         FVector centre = aim + fwd * ShootingRange
             + up * ((SpreadRandom(shotId, AccurateRotation.Yaw, ShotSpread.Merc, 0) - 0.5f) * spread)
             + right * ((SpreadRandom(shotId, AccurateRotation.Yaw, ShotSpread.Merc, 1) - 0.5f) * spread);
-        FVector direction = (centre - start).SafeNormal();
-        FVector ringUp = up - direction * (up | direction);
-        if (ringUp.Size() < 0.0001f)
-        {
-            FVector axis = MathF.Abs(direction.Z) > 0.99f ? new FVector(0, 1, 0) : new FVector(0, 0, 1);
-            ringUp = (axis ^ direction).SafeNormal();
-        }
-        else ringUp = ringUp.SafeNormal();
-        FVector ringRight = (direction ^ ringUp).SafeNormal();
-        float radius = ShootingRange * K.ShotgunRing * RadiusScale;
+        FVector ringUp = up * (ShootingRange * K.ShotgunRing), ringRight = right * (ShootingRange * K.ShotgunRing);
+        FVector diagonalUp = up * (ShootingRange * K.ShotgunDiagonal), diagonalRight = right * (ShootingRange * K.ShotgunDiagonal);
+        // The native's order: it decides which of two equally strong pellets counts.
         ends[0] = centre;
-        for (int i = 1; i < ends.Length; i++)
-        {
-            int angle = (i - 1) * 8192; // pi/4 in UE angle units; the deterministic sine table.
-            ends[i] = centre + (ringRight * SvmMath.Cos(angle) + ringUp * SvmMath.Sin(angle)) * radius;
-        }
+        ends[1] = centre + ringUp;
+        ends[2] = centre - ringUp;
+        ends[3] = centre + ringRight;
+        ends[4] = centre - ringRight;
+        ends[5] = centre + diagonalUp - diagonalRight;
+        ends[6] = centre + diagonalUp + diagonalRight;
+        ends[7] = centre - diagonalUp + diagonalRight;
+        ends[8] = centre - diagonalUp - diagonalRight;
     }
 
     private void Pellet(FVector start, FVector end, int shotId, int pellet, bool prediction,
@@ -209,19 +204,20 @@ public partial class SWeaponDefense_Shotgun
         }
         if (prediction) return;
 
-        int damage = SvmMath.Trunc(PelletDamage(FVector.Dist(hit.HitLocation, start)));
-        if (hit.Actor is SBasePawn && hit.PillTag > 0 && hit.PillTag <= DamageLookupTable.Length)
-            damage = SvmMath.Trunc(damage * DamageLookupTable[hit.PillTag - 1] * 0.01f);
+        float factor = pellet == 0 ? 1f : pellet <= 4 ? K.ShotgunRingFactor : K.ShotgunDiagonalFactor;
+        int damage = SvmMath.Trunc(SvmMath.Trunc(PelletDamage(FVector.Dist(hit.HitLocation, start))) * factor);
         int slot = 0;
         while (slot < count && !ReferenceEquals(_pelletActor[slot], hit.Actor)) slot++;
+        if (slot < count && damage <= _pelletDamage[slot]) return;
         if (slot == count)
         {
             _pelletActor[slot] = hit.Actor;
-            _pelletHit[slot] = hit.HitLocation;
-            _pelletDamage[slot] = damage;
             count++;
         }
-        else _pelletDamage[slot] += damage;
+
+        _pelletHit[slot] = hit.HitLocation;
+        _pelletDamage[slot] = damage;
+        _pelletPill[slot] = hit.PillTag;
     }
 
     private void PelletImpact(in BoneTraceResult hit, int shotId, int pellet, bool prediction)
