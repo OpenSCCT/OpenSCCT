@@ -12,9 +12,19 @@ public sealed class InputActionState
     private bool _perspectiveToggle;
     public bool ScopeHeld => _scopeHeld.Count > 0;
     public bool SpyFirstPersonRequested => _perspectiveToggle || _perspectiveHeld.Count > 0;
+    /// <summary>
+    /// The walk state after an input. A key toggles or holds. A wheel notch has a direction instead: up runs and down
+    /// walks, so another notch the same way changes nothing. The original's WheelUp sets bFastSpeed and its WheelDown
+    /// clears it, and there is no step between (spec/movement/input-and-rotation.md, bFastSpeed).
+    /// </summary>
     public bool Walk(string source, bool pressed, bool hold, bool pulse)
     {
-        if (hold && !pulse)
+        if (pulse && BindingKey.WheelDirection(source) is not 0 and int wheel)
+        {
+            if (pressed && wheel > 0) Run();
+            else if (pressed) _walkToggle = true;
+        }
+        else if (hold && !pulse)
         {
             if (pressed) _walkHeld.Add(source); else _walkHeld.Remove(source);
         }

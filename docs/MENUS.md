@@ -536,7 +536,7 @@ details of the measurements and issue detection are in [HUD.md](HUD.md).
 
 Spies can switch between third and first person with **X** (rebind **First / third person** under
 **Options → Spy → Bindings**). **Perspective** selects **Toggle** or **Hold**; the same choice applies to
-controller assignments, while wheel bindings always toggle. Separate **First person** and **Third person**
+controller assignments, while a wheel binding always toggles the view. Separate **First person** and **Third person**
 actions select that view on press and start unbound for keyboard, mouse and controller. For example, bind
 **First person** to scroll up and **Third person** to scroll down; repeated notches keep the chosen view.
 Existing X bindings are preserved. First person uses a collision-checked eye position inside the current
@@ -548,7 +548,8 @@ priority; focus loss and a new possession reset the perspective to third person.
 Both roles now expose **Walk**, **Next gadget** and **Previous gadget** as independent bindable actions.
 Running is the default. Role Bindings sections offer Hold or Toggle for Walk, and the Mercenary offers Hold or
 Toggle for scope aiming. These behavior choices apply to keyboard, mouse and controller. A scroll notch cannot
-be held, so wheel-bound Walk and scope always toggle. Hold sources are tracked separately: releasing one source
+be held, so wheel-bound scope always toggles. Walk on the wheel follows the direction, as in the original: up runs,
+down walks, and another notch the same way changes nothing. The original has these two speeds only. Hold sources are tracked separately: releasing one source
 does not release another held source. Focus/menu cleanup clears held actions, and new possession restores running.
 
 The Mercenary's new walk mode uses 0.5 input scale, including crouched movement; existing movement curves and

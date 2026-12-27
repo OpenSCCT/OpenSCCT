@@ -38,7 +38,7 @@ public static class ControlActions
         A("wall", "Movement", "Back to wall", "Enter or leave a back-to-wall position where supported.", "InvButton bUseBackToWall", "bUseBackToWall") with { Merc = false },
         A("coop", "Movement", "Co-op move", "Request the co-op movement available with your teammate.", "PerformCoopMvt", "PerformCoopMvt") with { Merc = false },
         A("run_compat", "Movement", "Run (saved shortcut)", "Compatibility for a previously configured run shortcut.", "Run", "Run") with { Available = false },
-        A("speed", "Movement", "Walk", "Run by default. Hold or toggle Walk using the behavior selected for this role. Wheel bindings always toggle. Contextual scrolling takes priority in zoom views and interaction menus.", "Walk", "Walk", "ChangeSpeed"),
+        A("speed", "Movement", "Walk", "Run by default. Hold or toggle Walk using the behavior selected for this role. On the mouse wheel, up runs and down walks. Contextual scrolling takes priority in zoom views and interaction menus.", "Walk", "Walk", "ChangeSpeed"),
         A("fire", "Combat", "Primary fire / contextual attack", "Fire the weapon or perform the primary action allowed by your current combat state.", "Button bFire | Function Fire", "bFire", "Fire"),
         A("altfire", "Combat", "Use selected gadget / alternate action", "Use the selected gadget or the alternate action of the current state. Grenade use can require holding and releasing.", "Button bAltFire | Function AltFire", "bAltFire", "AltFire"),
         A("grab", "Combat", "Grab only", "Grab a mercenary from behind, or pull one over the ledge you hang from. Unlike Interact, it never revives or elbows when no grab is possible. Starts unbound.", "GrabOnly", "GrabOnly") with { Merc = false },

@@ -20,6 +20,12 @@ public readonly record struct BindingKey(string Base, BindingModifiers Modifiers
 {
     public const string DoublePrefix = "Double";
     public bool IsPulse => Base.StartsWith("MouseWheel", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>1 for a wheel-up input, -1 for a wheel-down one, 0 for anything else; modifiers do not matter.</summary>
+    public static int WheelDirection(string input) => !TryParse(input, out var key) ? 0
+        : key.Base.Equals("MouseWheelUp", StringComparison.OrdinalIgnoreCase) ? 1
+        : key.Base.Equals("MouseWheelDown", StringComparison.OrdinalIgnoreCase) ? -1 : 0;
+
     public bool IsModifier => ModifierOf(Base) != BindingModifiers.None;
     public bool IsDoubleTap => Modifiers.HasFlag(BindingModifiers.Double);
 
