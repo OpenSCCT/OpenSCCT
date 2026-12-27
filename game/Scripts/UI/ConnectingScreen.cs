@@ -34,6 +34,12 @@ public partial class ConnectingScreen : MenuPage
     public override void _Ready()
     {
         Name = "Connecting";
+        if (UiStyle.IsLight && !System.OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         BuildFrame("Loading...", 760f);
         _heading = new Label { Name = "Heading", HorizontalAlignment = HorizontalAlignment.Center, Modulate = UiStyle.MenuFocus };
         Body.AddChild(_heading);
@@ -66,6 +72,12 @@ public partial class ConnectingScreen : MenuPage
 
     private void Refresh()
     {
+        if (_view is not null)
+        {
+            RefreshLight();
+            return;
+        }
+
         if (_heading is null || _log is null || Service?.Client is not { } client)
         {
             return;

@@ -17,6 +17,8 @@ public partial class HubLoadingScreen : CanvasLayer
 
     private Label? _status;
     private Page? _page;
+    private LightLoading? _view;
+    private LightLoadingWords _words = new() { State = "Loading the hub..." };
 
     public string HubName { get; init; } = string.Empty;
 
@@ -26,12 +28,14 @@ public partial class HubLoadingScreen : CanvasLayer
 
     public MapCatalog? Maps { get; init; }
 
-    /// <summary>The line under the picture (what the visit is doing).</summary>
+    /// <summary>What the visit is doing: the line over the hub's name.</summary>
     public string Status
     {
-        get => _status?.Text ?? string.Empty;
+        get => _status?.Text ?? _words.State;
         set
         {
+            _words = _words with { State = value };
+            _view?.Set(_words);
             if (_status is not null)
             {
                 _status.Text = value;
@@ -65,10 +69,18 @@ public partial class HubLoadingScreen : CanvasLayer
     {
         public HubLoadingScreen Cover { get; init; } = null!;
 
+        protected override Vector2 ResponsiveReference => Cover._view is null ? base.ResponsiveReference : new(1600f, 900f);
+
         public override void _Ready()
         {
             Name = "Page";
             MouseFilter = MouseFilterEnum.Stop;
+            if (UiStyle.IsLight && !System.OperatingSystem.IsBrowser())
+            {
+                BuildLight();
+                return;
+            }
+
             BuildFrame("Loading...", 760f);
             MapCatalog catalog = Cover.Maps ?? MapImages.Default;
             string title = Cover.HubName.Length > 0 ? Cover.HubName : MapTitles.Of(catalog, Cover.Map);
@@ -86,6 +98,22 @@ public partial class HubLoadingScreen : CanvasLayer
                 AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(740f, 0f),
             };
             Body.AddChild(Cover._status);
+        }
+
+        private void BuildLight()
+        {
+            MapCatalog catalog = Cover.Maps ?? MapImages.Default;
+            LightLoading view = Cover._view = new LightLoading();
+            BuildCanvas(responsive: true);
+            PageCanvas.AddChild(view);
+            view.SetPicture(MapImages.Loading(catalog, Cover.Map, Cover.Merc));
+            view.Set(Cover._words = Cover._words with
+            {
+                Title = Cover.HubName.Length > 0 ? Cover.HubName : LightLoading.MapName(catalog, Cover.Map),
+                Tip = LoadingTip.Pick(Cover.Merc),
+            });
+            view.Fit(LayoutSize);
+            Resized += () => view.Fit(LayoutSize);
         }
     }
 }

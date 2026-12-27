@@ -27,7 +27,7 @@ public partial class MainMenu
     private enum LightAction { Rejoin, QuickJoin, Bots }
 
     /// <summary>The maps whose loading pictures suit the page, best first: dark rooms with a clear pool of light.</summary>
-    private static readonly string[] BackdropMaps = ["StroD", "TermD", "ClubS"];
+    internal static readonly string[] BackdropMaps = ["StroD", "TermD", "ClubS"];
 
     private const int ShownSessions = 3;
 

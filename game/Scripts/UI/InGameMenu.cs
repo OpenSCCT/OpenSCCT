@@ -97,6 +97,8 @@ public partial class InGameMenu : Control
 
     private void Build(InGameMenuPage page, Vector2 size)
     {
+        if (KeepLight(page)) return;
+        LeaveLight();
         foreach (Node child in GetChildren())
         {
             if (ReferenceEquals(child, _options) || ReferenceEquals(child, _help))
@@ -122,6 +124,7 @@ public partial class InGameMenu : Control
             _help = null;
         }
 
+        if (BuildLight(page)) return;
         switch (page)
         {
             case InGameMenuPage.Main:
@@ -154,6 +157,7 @@ public partial class InGameMenu : Control
                 _options = new OptionsMenu { Overlay = true };
                 _options.Closed += OnOptionsClosed;
                 AddChild(_options);
+                FocusHosted(_options);
                 break;
             case InGameMenuPage.Help when _help is null:
                 _help = HelpFeedbackScreen.Open(this, context: HelpContext, actions: HelpActions, closed: () =>

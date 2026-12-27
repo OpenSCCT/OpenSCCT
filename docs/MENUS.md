@@ -81,7 +81,9 @@ Strategic map (`StrategicMapScreen.Light.cs`), the Armoury (`ArmouryScreen.Light
 `AchievementsScreen.Light.cs` and `DemosScreen.Light.cs`), Learn (`LightTraining.cs` and the light parts in
 `game/Scripts/UI/Tutorials/`), the results (`ResultsScreen.Light.cs`) with every scoreboard (`LightRoundPage.cs`), Account
 (`AccountScreen.Light.cs`), What's new and the announcement (`DashboardDetailsScreen.Light.cs`), Help and feedback
-(`HelpFeedbackScreen.Light.cs`), Options (`OptionsMenu.Light.cs`), the offline lobby (`LobbyScreen.Light.cs`), the Random
+(`HelpFeedbackScreen.Light.cs`), Options (`OptionsMenu.Light.cs`), the In-Game Menu
+(`InGameMenu.Light.cs`), the loading and connecting pages (`LightLoading.cs`, `ConnectingScreen.Light.cs`), Join by address
+(`JoinWithIpScreen.Light.cs`), the offline lobby (`LobbyScreen.Light.cs`), the Random
 map window, Alternate rules, Customize bots, Bot profiles and the windows they open (`LightWindow.cs`) and every question
 (`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
 It is the default since 0.8.174. Browser builds keep their own menu.
@@ -299,6 +301,24 @@ heading, the bar, the keys, Tab from group to group and a focus that never gets 
 
 The `account-light` smoke checks these pages from 800×600 to 5120×1440 with made-up accounts and asks no server: 25 states,
 the titles, a name change, the question before a prestige, the releases, the links and help in a running match.
+
+The In-Game Menu is one dark column (`LightPauseMenu`) at the left, so the game stays in view. The middle of the screen,
+where the pointer appears, has nothing to press. A question takes the list's place and opens on Keep playing. Coming back
+from any page returns to the line it was opened from. Besides the half second in which the menu takes no keys, the column
+ignores clicks in that time and a key that is still held from play. A question ignores presses for 0.4 seconds. The rules
+and actions are those of `InGameMenuModel`.
+
+The loading page shows the map's picture with its name, the mode, the side and a tip. The map loads in one go in which no
+frame is drawn, so there is no progress bar. The connecting page names the server, each way it tried with how that went and
+the seconds waited. Stop connecting or Escape ends a join. Between maps, and in a round this PC cannot show, Leave the
+session asks first. The other look has no way to stop there. Join by address is reached from the Play page or the main menu.
+Escape goes back to the one it was opened from.
+
+On windows wider than 2:1 these pages keep to the middle. The loading picture fades out at its sides.
+
+The `ingame-light` smoke checks every state of these pages at 16 window sizes from 800×600 to 5120×1440. It then joins an
+address on this PC where nobody answers and stops. Last it plays a round with a key held while the menu opens, every page the
+menu opens and leaving.
 
 The loading page between maps is the original's (GUI.loading): "Loading...", the mode's picture (common `L_Story`,
 `L_diskhunt`, `L_Death`) and name, and the map's explanation of the mode for the player's side

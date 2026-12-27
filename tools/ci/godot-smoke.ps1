@@ -100,7 +100,7 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 # cold navigation build (both teams on SteeE), so allow startup plus the unchanged per-step gameplay deadlines.
 # The cold build is reported by SVM_PLAY load; a warm cache does not consume this allowance.
 $minimumTimeouts = @{
-    'map-shots' = 1800.0; 'learn-light' = 480.0; 'net-lobby' = 360.0; 'net-bots' = 360.0
+    'map-shots' = 1800.0; 'learn-light' = 480.0; 'ingame-light' = 420.0; 'net-lobby' = 360.0; 'net-bots' = 360.0
     'play-shocker' = 240.0; 'play-merc' = 240.0; 'play-combat' = 240.0
 }
 # Smokes that only run with a window (-All leaves them out of a headless run), and helpers another smoke starts.

@@ -497,6 +497,8 @@ public partial class GearMenu
     {
         _padInUse = LightTopBar.FromPad(e, _padInUse);
         if (!IsVisibleInTree() || IsQueuedForDeletion() || Asking || e is not InputEventKey { Pressed: true } key || key.IsCommandOrControlPressed() || key.AltPressed) return;
+        // In a round leaving takes this page out of the tree at once. The key must not reach the In-Game Menu as well.
+        Viewport view = GetViewport();
         switch (key.Keycode)
         {
             // Also in a round: the In-Game Menu would close the page without asking about changes.
@@ -513,7 +515,7 @@ public partial class GearMenu
                 return;
         }
 
-        GetViewport().SetInputAsHandled();
+        view.SetInputAsHandled();
     }
 
     private IEnumerable<(Control Entry, Control[] Parts)> LightGroups()

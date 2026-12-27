@@ -490,6 +490,9 @@ public partial class LightBackdrop : Control
         }
     }
 
+    /// <summary>How much of the shade is drawn, for a page whose picture matters more than its text.</summary>
+    public float Depth { get; init; } = 1f;
+
     /// <summary>Covers the page with the picture at 4:3.</summary>
     private void Cover()
     {
@@ -513,7 +516,7 @@ public partial class LightBackdrop : Control
         for (int i = 1; i < shade.Length; i++)
         {
             float left = shade[i - 1].At * Size.X, right = shade[i].At * Size.X;
-            Color from = UiLight.Ink with { A = shade[i - 1].Shade }, to = UiLight.Ink with { A = shade[i].Shade };
+            Color from = UiLight.Ink with { A = shade[i - 1].Shade * Depth }, to = UiLight.Ink with { A = shade[i].Shade * Depth };
             _shade.DrawPolygon([new(left, 0f), new(right, 0f), new(right, Size.Y), new(left, Size.Y)], [from, to, to, from]);
         }
     }
