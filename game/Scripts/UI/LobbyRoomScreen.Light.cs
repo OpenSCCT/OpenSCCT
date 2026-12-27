@@ -731,6 +731,7 @@ public partial class LobbyRoomScreen
             Size((LightButton)MainButton!, tall, 10f, compact ? 19 : medium ? 23 : 27);
             MainButton!.CustomMinimumSize = new Vector2(compact ? 170f : medium ? 240f : 316f, tall);
             foreach (LightButton button in new[] { _options!, (LightButton)HelpButton!, (LightButton)SpectateButton!, _watchList! }) Size(button, 0f, 10f, compact ? 14 : 16);
+            FitLightRules(size);
             foreach ((_, _, _, Label text) in _keys) text.AddThemeFontSizeOverride("font_size", compact ? 14 : 16);
             FitRows();
         }
@@ -788,6 +789,10 @@ public partial class LobbyRoomScreen
             cap.Visible = text.Visible = key.Length > 0;
         }
 
+        // The arrow keys must not reach this page under another one. Match rules holds its focus back itself.
+        FocusBehaviorRecursiveEnum reach = _settingsPanel is not { Visible: true } && Covered() ? FocusBehaviorRecursiveEnum.Disabled : FocusBehaviorRecursiveEnum.Inherited;
+        if (PageCanvas.FocusBehaviorRecursive != reach) PageCanvas.FocusBehaviorRecursive = reach;
+        ProcessLightRules();
         KeepLightFocus();
     }
 
@@ -818,8 +823,10 @@ public partial class LobbyRoomScreen
         if (!_light) return;
         _padInUse = LightTopBar.FromPad(@event, _padInUse);
         if (@event is not InputEventKey { Pressed: true, Keycode: Key.Tab } key || key.IsCommandOrControlPressed() || key.AltPressed) return;
-        if (GetViewport().GuiGetFocusOwner() is not { } focus || !PageCanvas.IsAncestorOf(focus)) return;
-        UiLight.NextGroup(LightGroups(), focus, key.ShiftPressed).GrabFocus();
+        if (GetViewport().GuiGetFocusOwner() is not { } focus) return;
+        bool rules = _settingsPanel is { Visible: true } && _settingsPanel.IsAncestorOf(focus);
+        if (!rules && !PageCanvas.IsAncestorOf(focus)) return;
+        UiLight.NextGroup(rules ? RuleGroups() : LightGroups(), focus, key.ShiftPressed).GrabFocus();
         GetViewport().SetInputAsHandled();
     }
 

@@ -153,25 +153,8 @@ public partial class LobbyRoomScreen
     private void BuildSettingsPanel()
     {
         _settingsPanel = new PanelContainer { Name = "MatchSettingsPanel", Visible = false, MouseFilter = MouseFilterEnum.Stop };
-        _settingsPanel.AddThemeStyleboxOverride("panel", UiStyle.MenuPanelBox());
-        var margin = new MarginContainer();
-        foreach (string edge in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride("margin_" + edge, 12);
-        _settingsPanel.AddChild(margin);
-        var body = new VBoxContainer(); body.AddThemeConstantOverride("separation", 14); margin.AddChild(body);
-        var title = new Label { Text = "Match settings", Modulate = UiStyle.MenuFocus };
-        title.AddThemeFontSizeOverride("font_size", 26); body.AddChild(title);
-        _settingsDraftNote = LobbyPanels.Text("Choose the map and rules, then apply your changes.");
-        body.AddChild(_settingsDraftNote);
-        _settingsScroll = new ScrollContainer { Name = "SettingsScroll", FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            SizeFlagsVertical = SizeFlags.ExpandFill };
-        body.AddChild(_settingsScroll);
-        BuildSettingsContent();
-        var buttons = new HFlowContainer { Name = "SettingsButtons", Alignment = FlowContainer.AlignmentMode.End };
-        buttons.AddThemeConstantOverride("h_separation", 10); buttons.AddThemeConstantOverride("v_separation", 8); body.AddChild(buttons);
-        buttons.AddChild(LobbyPanels.Button("Discard / close", RequestCloseSettings, "DiscardSettings"));
-        ApplyButton = LobbyPanels.Button("Apply changes", Apply, "Apply"); buttons.AddChild(ApplyButton);
-        ApplyButton.AddThemeColorOverride("font_color", UiStyle.MenuFocus);
-        foreach (Control button in buttons.GetChildren()) button.CustomMinimumSize = new Vector2(0, 42);
+        if (_light) BuildLightRules();
+        else BuildSettingsBody(_settingsPanel);
         var dim = new ColorRect { Name = "SettingsDim", Color = new Color(0, 0, 0, 0.8f), Visible = false };
         dim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(dim);
@@ -193,6 +176,29 @@ public partial class LobbyRoomScreen
         FitSettingsPanel();
     }
 
+    private void BuildSettingsBody(PanelContainer panel)
+    {
+        panel.AddThemeStyleboxOverride("panel", UiStyle.MenuPanelBox());
+        var margin = new MarginContainer();
+        foreach (string edge in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride("margin_" + edge, 12);
+        panel.AddChild(margin);
+        var body = new VBoxContainer(); body.AddThemeConstantOverride("separation", 14); margin.AddChild(body);
+        var title = new Label { Text = "Match settings", Modulate = UiStyle.MenuFocus };
+        title.AddThemeFontSizeOverride("font_size", 26); body.AddChild(title);
+        _settingsDraftNote = LobbyPanels.Text("Choose the map and rules, then apply your changes.");
+        body.AddChild(_settingsDraftNote);
+        _settingsScroll = new ScrollContainer { Name = "SettingsScroll", FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsVertical = SizeFlags.ExpandFill };
+        body.AddChild(_settingsScroll);
+        BuildSettingsContent();
+        var buttons = new HFlowContainer { Name = "SettingsButtons", Alignment = FlowContainer.AlignmentMode.End };
+        buttons.AddThemeConstantOverride("h_separation", 10); buttons.AddThemeConstantOverride("v_separation", 8); body.AddChild(buttons);
+        buttons.AddChild(LobbyPanels.Button("Discard / close", RequestCloseSettings, "DiscardSettings"));
+        ApplyButton = LobbyPanels.Button("Apply changes", Apply, "Apply"); buttons.AddChild(ApplyButton);
+        ApplyButton.AddThemeColorOverride("font_color", UiStyle.MenuFocus);
+        foreach (Control button in buttons.GetChildren()) button.CustomMinimumSize = new Vector2(0, 42);
+    }
+
     private void OpenMatchSettings()
     {
         if (Session is null || _settingsPanel is null) return;
@@ -209,6 +215,12 @@ public partial class LobbyRoomScreen
         FitSettingsPanel();
         UpdateSettingsDraft();
         ApplyButton!.Visible = Session.CanControl;
+        if (_light)
+        {
+            FocusLightRules();
+            return;
+        }
+
         SettingsTabs!.CurrentTab = 0;
         if (Session.CanControl) FocusSettingsMap();
         else _settingsPanel.FindChild("DiscardSettings", true, false)?.Call("grab_focus");
@@ -429,7 +441,7 @@ public partial class LobbyRoomScreen
             if (_settingsPanel is { Visible: true })
             {
                 GetViewport().SetInputAsHandled();
-                RequestCloseSettings();
+                if (!CloseMoreRules()) RequestCloseSettings();
                 return;
             }
         }

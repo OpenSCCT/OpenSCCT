@@ -73,7 +73,9 @@ tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game 
 ### In the light
 
 `light` is a look in progress. The main menu (`MainMenu.Light.cs`), the Play page (`ServerBrowserScreen.Light.cs`),
-Create a session (`HostScreen.Light.cs`) and the Lobby Room (`LobbyRoomScreen.Light.cs`) have it. Every other page draws the modern look.
+Create a session (`HostScreen.Light.cs`), the Lobby Room (`LobbyRoomScreen.Light.cs`), its Match rules
+(`LobbyRoomScreen.LightRules.cs`), the Loadout page (`GearMenu.Light.cs`) and every question (`ConfirmBox.Light.cs`) have
+it. Every other page draws the modern look.
 It stays opt-in until it is approved. Browser builds keep their own menu.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
@@ -154,11 +156,26 @@ Change loadout and Armoury there instead. `LobbyWords` holds the page's wording:
   equipment, because the server does not send anybody else's.
 
 Enter on another player's row puts their voice volume and, for the host, the ways to remove them in place of the chat.
-G opens the loadout, T the chat. Escape goes back one step, then asks to leave. The match rules, the loadout, the
-briefing and the questions still open in the modern look. Windows under 1240×700 logical units leave out the map picture.
+G opens the loadout, T the chat. Escape goes back one step, then asks to leave. The briefing, the strategic map, the
+Random map window, the Armoury, Alternate rules and Customize bots still open in the modern look. Windows under 1240×700
+logical units leave out the map picture.
 
 The `lobby-light` smoke checks this from 800×600 to 4K with made-up sessions: a guest, a host with bots, 24 players, a
 player's actions and somebody watching. It then plays through the keys, the sides, the chat, the match rules and the start.
+
+Match rules opens over the Lobby Room. It uses the maps (`LightMapPicker`) and the rows (`LightRules`) of Create a session.
+The host changes a draft and Apply changes sends it. Leaving with changes asks first. If the match changes under the
+draft, both are kept and the page says so. A second press on a map goes on to Apply changes. Everyone else reads the map
+and the rules and can only change their own demo recording, which holds at once without Apply.
+
+Loadout is the Equipment page drawn anew, in the lobby and in the In-Game Menu. The row on top is what the player carries,
+with the spy's Cloak, which uses no slot. A slot, or 1 to 4, shows what fits it. Enter equips, and what another slot holds
+changes places with it. A second Enter goes on to Save loadout. Locked equipment can be looked at and names its level.
+The button for the other side moves the player there, as in the other look, so it only shows where that is allowed.
+Leaving with changes asks first.
+
+The `lobby-pages-light` smoke checks both pages from 800×600 to 4K, that every item's text fits, the draft, a host who
+loses the rights, and choosing, swapping, saving and leaving a loadout.
 
 The loading page between maps is the original's (GUI.loading): "Loading...", the mode's picture (common `L_Story`,
 `L_diskhunt`, `L_Death`) and name, and the map's explanation of the mode for the player's side
