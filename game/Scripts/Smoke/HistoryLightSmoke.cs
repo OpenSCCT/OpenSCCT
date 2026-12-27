@@ -226,7 +226,7 @@ public sealed class HistoryLightSmoke : SmokeTest
     /// <summary>What the details should say of a row: rows carry the map and the start.</summary>
     private static string RowFact(LightMatchRow row) => row.GetMeta("fact").AsString();
 
-    private static Window? Dialog(Node page) => page.FindChild("RoundScoreboardDialog", true, false) as Window;
+    private static Control? Dialog(Node page) => page.FindChild("RoundScoreboardDialog", true, false) as Control;
 
     private static Vector2 Middle(Control of) => of.GetGlobalTransformWithCanvas() * (of.Size / 2f);
 

@@ -77,7 +77,8 @@ tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game 
 Create a session (`HostScreen.Light.cs`), the Lobby Room (`LobbyRoomScreen.Light.cs`), its Match rules
 (`LobbyRoomScreen.LightRules.cs`), the Loadout page (`GearMenu.Light.cs`), the Briefing (`LightBriefing.cs`), the
 Strategic map (`StrategicMapScreen.Light.cs`), the Armoury (`ArmouryScreen.Light.cs`), Career (`StatsScreen.Light.cs`,
-`AchievementsScreen.Light.cs` and `DemosScreen.Light.cs`) and every question (`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
+`AchievementsScreen.Light.cs` and `DemosScreen.Light.cs`), the results (`ResultsScreen.Light.cs`) with every
+scoreboard (`LightRoundPage.cs`) and every question (`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
 It stays opt-in until it is approved. Browser builds keep their own menu.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
@@ -207,10 +208,18 @@ Match history has the kinds of match that were played at the left, the matches i
 right with its players. The arrow keys and a click show a match. Enter and a double-click open its scoreboard, and so does
 the button beside it. A match with a demo on this PC has Watch demo too. The search covers maps, players and servers. It
 reads the same records as **Demos → Match history** (`DemosScreen.History.cs`), and in this look that tab opens this page.
-The Demos page itself and the scoreboard window have the modern look.
+The Demos page itself has the modern look.
 
 The `history-light` smoke checks Match history from 800×600 to 4K: many matches, a saved demo, an account's matches without
 a side and none, then the kinds, search, order, more matches, keys, mouse and scoreboard.
+
+The results say who won, what the round earned and what is next, over the scoreboard. The same page opens from Match
+history, the lobby's last game and the Demos page over whatever is behind it. Both teams show the counts that matter, the own
+team first. The chosen player's every count is at the right, and a kept round can show its timeline there. The page opens on
+the own row, because a key held at the end of a round must not start the next one.
+
+The `results-light` smoke checks both from 800×600 to 4K: small, full, earning, unfinished and old rounds, a deathmatch, a
+timeline and the keys.
 
 The `career-light` smoke checks it from 800×600 to 4K: a full, new, older and signed-out career, every counter, every
 achievement's words and picture, the keys, a scoreboard and the question before an offline reset.

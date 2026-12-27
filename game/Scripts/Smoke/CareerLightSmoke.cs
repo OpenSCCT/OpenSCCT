@@ -220,7 +220,7 @@ public sealed class CareerLightSmoke : SmokeTest
 
         if (_frames == SettleFrames * 2)
         {
-            Expect(tree.CurrentScene!.FindChild("RoundScoreboardDialog", true, false) is Window, "a match did not open its scoreboard");
+            Expect(tree.CurrentScene!.FindChild("RoundScoreboardDialog", true, false) is LightRoundPage, "a match did not open its scoreboard");
             tree.CurrentScene!.FindChild("RoundScoreboardDialog", true, false)?.Free();
             Press(tree.CurrentScene!, "Unlock0");
             Expect(tree.CurrentScene is AchievementsScreen && Focus(tree).StartsWith("Achievement_", StringComparison.Ordinal), "an unlock did not open its achievement");

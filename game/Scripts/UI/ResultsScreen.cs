@@ -64,7 +64,8 @@ public partial class ResultsScreen : Control
     {
         Theme = UiStyle.MenuTheme;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(UiStyle.MenuBackdrop());
+        bool light = UiStyle.IsLight && !OperatingSystem.IsBrowser();
+        if (!light) AddChild(UiStyle.MenuBackdrop());
         MatchResult result = Result ?? new MatchResult { Reason = MatchEndReason.Aborted };
 
         // Online the banner already played over the world for the 10 s before the end menu (the HUD's P_EndGame,
@@ -74,6 +75,12 @@ public partial class ResultsScreen : Control
             _banner = new EndGamePage(assets, result.LocalWon);
             _canvas = new MagmaCanvas { Name = "Banner", Assets = assets };
             AddChild(_canvas);
+        }
+
+        if (light)
+        {
+            BuildLight(result);
+            return;
         }
 
         var scroll = new ScrollContainer
@@ -170,13 +177,8 @@ public partial class ResultsScreen : Control
         }
 
         column.AddChild(MenuButton);
-        if (Online is not null && AccountService.HasMaster && AccountSettings.Current.SignedIn && AccountService.Get(GetTree()).Account is { } known)
+        if (RememberAward())
         {
-            // OpenSCCT's own: the round reaches the master a moment after it ends; ask twice for what it earned.
-            _earnedBefore = new HashSet<string>(known.Achievements.Where(a => a.Earned is not null).Select(a => a.Id), StringComparer.Ordinal);
-            _xpBefore = known.Progress?.TotalXp;
-            _awardBefore = known.Progress?.LastAward?.When;
-            _askAt = [5f, 15f];
             Unlocks = new Label
             {
                 Name = "Unlocks", HorizontalAlignment = HorizontalAlignment.Center, Modulate = UiStyle.MenuFocus,
@@ -193,6 +195,18 @@ public partial class ResultsScreen : Control
         {
             MenuButton.GrabFocus();
         }
+    }
+
+    /// <summary>Online and signed in: notes what the account had, to tell what the round earned. False when nobody is asked.</summary>
+    private bool RememberAward()
+    {
+        if (Online is null || !AccountService.HasMaster || !AccountSettings.Current.SignedIn || AccountService.Get(GetTree()).Account is not { } known) return false;
+        // OpenSCCT's own: the round reaches the master a moment after it ends; ask twice for what it earned.
+        _earnedBefore = new HashSet<string>(known.Achievements.Where(a => a.Earned is not null).Select(a => a.Id), StringComparer.Ordinal);
+        _xpBefore = known.Progress?.TotalXp;
+        _awardBefore = known.Progress?.LastAward?.When;
+        _askAt = [5f, 15f];
+        return true;
     }
 
     /// <summary>Online and signed in: the achievements this round earned, once the master has them.</summary>
@@ -218,7 +232,7 @@ public partial class ResultsScreen : Control
     /// </summary>
     private void ShowOfflineAward()
     {
-        if (_offlineShown || _column is null || OfflineProgressStore.LastCounted is not { } counted ||
+        if (_offlineShown || (_column is null && _round is null) || OfflineProgressStore.LastCounted is not { } counted ||
             Result?.Scoreboard?.RoundId is not { Length: > 0 } round || counted.RoundId != round)
         {
             return;
@@ -281,11 +295,52 @@ public partial class ResultsScreen : Control
         Unlocks.Visible = true;
     }
 
+    private static List<string> XpParts(XpAward award)
+    {
+        var parts = new List<string>();
+        void Part(string what, int xp)
+        {
+            if (xp > 0)
+            {
+                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{what} {xp:N0}"));
+            }
+        }
+
+        Part("score", award.Score);
+        Part("finish", award.Finish);
+        Part("win", award.Win);
+        Part("objectives", award.Objectives);
+        Part("achievements", award.Achievements);
+        return parts;
+    }
+
+    private static List<string> XpNotes(XpAward award, PlayerRank rank, bool offline, IEnumerable<AchievementInfo>? achievements)
+    {
+        List<string> notes = (achievements ?? []).Select(a => "Achievement unlocked: " + a.Title).ToList();
+        if (award.LevelAfter > award.LevelBefore)
+        {
+            notes.Add(string.Create(CultureInfo.InvariantCulture, $"Level up! Level {award.LevelAfter}"));
+        }
+
+        notes.AddRange(award.NewTitles.Select(id => TitleCatalog.Find(id) is { } t ? "Title unlocked: " + t.Text : null).OfType<string>());
+        if (rank.CanPrestige)
+        {
+            notes.Add($"Level {ProgressionK.MaxLevel}: you can enter prestige {rank.Prestige + 1} on the {(offline ? "Stats" : "Account")} page.");
+        }
+        return notes;
+    }
+
     /// <summary>"+640 XP", the parts, the rank badge and bar, "Level up!", new titles and "Ready to prestige".</summary>
     private void ShowXp(XpAward award, AccountInfo account, string? heading = null, IEnumerable<AchievementInfo>? achievements = null)
     {
-        if (XpPanel is not null || _column is null)
+        if (XpPanel is not null || (_column is null && _round is null))
         {
+            return;
+        }
+
+        if (_round is not null)
+        {
+            ShowXpLight(award, account, heading, achievements);
             return;
         }
 
@@ -304,20 +359,7 @@ public partial class ResultsScreen : Control
         head.AddChild(total);
         XpPanel.AddChild(head);
 
-        var parts = new List<string>();
-        void Part(string what, int xp)
-        {
-            if (xp > 0)
-            {
-                parts.Add(string.Create(CultureInfo.InvariantCulture, $"{what} {xp:N0}"));
-            }
-        }
-
-        Part("score", award.Score);
-        Part("finish", award.Finish);
-        Part("win", award.Win);
-        Part("objectives", award.Objectives);
-        Part("achievements", award.Achievements);
+        List<string> parts = XpParts(award);
         XpPanel.AddChild(new Label { Text = string.Join("    ", parts), Modulate = UiStyle.Dim, HorizontalAlignment = HorizontalAlignment.Center });
         XpPanel.AddChild(new UiProgress
         {
@@ -325,18 +367,7 @@ public partial class ResultsScreen : Control
             SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
         });
 
-        List<string> notes = (achievements ?? []).Select(a => "Achievement unlocked: " + a.Title).ToList();
-        if (award.LevelAfter > award.LevelBefore)
-        {
-            notes.Add(string.Create(CultureInfo.InvariantCulture, $"Level up! Level {award.LevelAfter}"));
-        }
-
-        notes.AddRange(award.NewTitles.Select(id => TitleCatalog.Find(id) is { } t ? "Title unlocked: " + t.Text : null).OfType<string>());
-        if (rank.CanPrestige)
-        {
-            notes.Add($"Level {ProgressionK.MaxLevel}: you can enter prestige {rank.Prestige + 1} on the {(heading is null ? "Account" : "Stats")} page.");
-        }
-
+        List<string> notes = XpNotes(award, rank, heading is not null, achievements);
         if (notes.Count > 0)
         {
             XpPanel.AddChild(new Label
@@ -345,7 +376,7 @@ public partial class ResultsScreen : Control
             });
         }
 
-        _column.AddChild(XpPanel);
+        _column!.AddChild(XpPanel);
         if (Unlocks is not null)
         {
             _column.MoveChild(XpPanel, Unlocks.GetIndex());
@@ -398,6 +429,13 @@ public partial class ResultsScreen : Control
         if (_column is not null)
         {
             _column.Visible = true;
+        }
+
+        if (_round is not null)
+        {
+            _round.Visible = true;
+            _round.Enter();
+            return;
         }
 
         MenuButton?.GrabFocus();
@@ -494,6 +532,7 @@ public partial class ResultsScreen : Control
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
+        if (_round is not null) return; // The page has its own keys.
         if (@event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
         GetViewport().SetInputAsHandled();
         ToMainMenu();

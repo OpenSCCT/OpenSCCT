@@ -9,10 +9,11 @@ namespace OpenScctGame.UI;
 /// <summary>The same read-only round details opened from results, lobby and the match library.</summary>
 public partial class RoundScoreboardDialog : Window
 {
-    public static RoundScoreboardDialog Open(Node owner, RoundScoreboard scoreboard, int localParticipantId = -1,
+    public static Node Open(Node owner, RoundScoreboard scoreboard, int localParticipantId = -1,
         Action? watch = null, string replayStatus = "No replay available", IReadOnlyList<MatchTimelineEvent>? timeline = null,
         OpenScct.Server.MapCatalog? maps = null)
     {
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser()) return LightRoundPage.Open(owner, scoreboard, localParticipantId, watch, replayStatus, timeline, maps);
         var window = new RoundScoreboardDialog
         {
             Name = "RoundScoreboardDialog", Title = "Match scoreboard", Transient = true, Exclusive = true,

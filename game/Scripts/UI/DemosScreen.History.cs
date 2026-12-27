@@ -24,7 +24,7 @@ public partial class DemosScreen
     private readonly Dictionary<long, MatchHistoryEntry> _cloudHistory = new();
     private Task<MatchHistoryPage>? _historyRequest;
     private Task<MatchHistoryDetails>? _detailsRequest, _reconcileRequest;
-    private RoundScoreboardDialog? _historyDialog;
+    private Node? _historyDialog;
     private ArchivedScoreboard? _historyDialogEntry;
     private string? _historyError;
     private readonly Queue<string> _reconcile = new();
@@ -261,7 +261,7 @@ public partial class DemosScreen
             var identity = HistoryIdentity;
             if (_historyDialogEntry is { } shown && !ScoreboardArchive.VisibleTo(shown, identity.Master, identity.Account))
             {
-                if (GodotObject.IsInstanceValid(_historyDialog)) { _historyDialog!.Hide(); _historyDialog.QueueFree(); }
+                if (GodotObject.IsInstanceValid(_historyDialog)) { (_historyDialog as Window)?.Hide(); (_historyDialog as Control)?.Hide(); _historyDialog!.QueueFree(); }
                 _historyDialog = null;
                 _historyDialogEntry = null;
             }

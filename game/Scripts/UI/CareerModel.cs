@@ -86,6 +86,9 @@ public static class CareerModel
         static bool Same(string a, string b) => Guid.TryParse(a, out Guid x) && Guid.TryParse(b, out Guid y) ? x == y : a == b;
     }
 
+    /// <summary>A kept round's mode. The oldest records say nothing for Story.</summary>
+    public static OpenScct.Core.EGameMode ModeOf(int mode) => mode == 0 ? OpenScct.Core.EGameMode.GM_Multi : (OpenScct.Core.EGameMode)(byte)mode;
+
     /// <summary>What a list says of one record. The side is only known where the record says which player was this one.</summary>
     public static CareerMatch Match(ArchivedScoreboard entry)
     {
