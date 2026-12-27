@@ -48,6 +48,10 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
 
     public byte AdditionalSpyGadgets { get; init; }
 
+    /// <summary>Seconds added to every hack, 0 (the maps' own times) to <see cref="USPersistentData.MaxExtraHackSeconds"/>.</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: the setting is not in the game files on hand")]
+    public byte ExtraHackSeconds { get; init; }
+
     /// <summary>The abilities InitPersistentData gives: all but Lethal Drop Tech on both sides and the cinematic camera.</summary>
     public const AlternateAbility DefaultAbilities = AlternateAbility.SpyThermalVision | AlternateAbility.SpyNightVision |
         AlternateAbility.SpyGrab | AlternateAbility.SpyElbow | AlternateAbility.MercEmfVision | AlternateAbility.MercMotionTracking |
@@ -135,6 +139,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     public AlternateRules Clamped() => this with
     {
         Abilities = Abilities & AllAbilities,
+        ExtraHackSeconds = (byte)Math.Min((int)ExtraHackSeconds, USPersistentData.MaxExtraHackSeconds),
         AdditionalSpyGadgets = (byte)(AdditionalSpyGadgets & STeamAttaquant.AllAdditionalGadgets),
         SpyGadgetCount = (byte)Math.Clamp((int)SpyGadgetCount, 0, Math.Min(MaxGadgetCount, AvailableSpyGadgets)),
         MercGadgetCount = (byte)Math.Clamp((int)MercGadgetCount, 0, Math.Min(MaxGadgetCount, BitOperations.PopCount(MercGadgets))),
@@ -191,6 +196,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
         pd.b_SPY_NBGadget = r.SpyGadgetCount;
         pd.b_MERC_GadgetRestriction = r.MercGadgets;
         pd.b_MERC_NBGadget = r.MercGadgetCount;
+        pd.ExtraHackSeconds = r.ExtraHackSeconds;
     }
 
     /// <summary>
@@ -234,9 +240,11 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     /// The rules as one session option (part of <see cref="LobbySetup.ToOptions"/>), kept short because the setup
     /// line must stay under the control message's 512 bytes: <c>?SvmAlt=</c> then the original eleven hex digits and a trailing Spy gadget mask. The original fields are the switch (1),
     /// the abilities (4), the spy gadgets (2) and slots (1), the merc gadgets (2) and slots (1).
+    /// Extra hack time follows as <c>?SvmHack=</c> seconds, only when it is not 0; older versions ignore it.
     /// </summary>
     public string ToOptions() => string.Create(CultureInfo.InvariantCulture,
-        $"?SvmAlt={(On ? 1 : 0):X1}{(int)Abilities:X4}{SpyGadgets:X2}{SpyGadgetCount:X1}{MercGadgets:X2}{MercGadgetCount:X1}{AdditionalSpyGadgets:X1}");
+        $"?SvmAlt={(On ? 1 : 0):X1}{(int)Abilities:X4}{SpyGadgets:X2}{SpyGadgetCount:X1}{MercGadgets:X2}{MercGadgetCount:X1}{AdditionalSpyGadgets:X1}") +
+        (ExtraHackSeconds > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmHack={ExtraHackSeconds}") : string.Empty);
 
     /// <summary>Reads the rules from options (as <see cref="ToOptions"/> writes them); a missing or bad value keeps <paramref name="fallback"/>.</summary>
     public static AlternateRules FromOptions(string options, AlternateRules fallback)
@@ -255,7 +263,11 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
             (byte)(v >> 16 & 0xFF),
             (byte)(v >> 12 & 0xF),
             (byte)(v >> 4 & 0xFF),
-            (byte)(v & 0xF)) { AdditionalSpyGadgets = additional }.Clamped();
+            (byte)(v & 0xF)) 
+        {
+            AdditionalSpyGadgets = additional,
+            ExtraHackSeconds = (byte)Math.Clamp(UcOptions.GetIntOption(options!, "SvmHack", 0), 0, USPersistentData.MaxExtraHackSeconds),
+        }.Clamped();
     }
 
     /// <summary>A short line for the setup's description: what differs from the stock values.</summary>
@@ -281,6 +293,11 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
             {
                 off.Add((Has(a) ? "merc " : "no merc ") + caption);
             }
+        }
+
+        if (ExtraHackSeconds > 0)
+        {
+            off.Add(string.Create(CultureInfo.InvariantCulture, $"hacking +{ExtraHackSeconds} s"));
         }
 
         string gadgets = string.Create(CultureInfo.InvariantCulture,

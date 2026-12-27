@@ -42,8 +42,8 @@ public sealed class ActionBindingDraftTests
         Assert.True(state.Walk("B", true, true, false));
         Assert.True(state.Walk("A", false, true, false));
         Assert.False(state.Walk("B", false, true, false));
-        Assert.True(state.Walk("Wheel", true, true, true));
-        Assert.False(state.Walk("Wheel", true, true, true));
+        Assert.True(state.Walk("MouseWheelDown", true, true, true));
+        Assert.False(state.Walk("MouseWheelUp", true, true, true));
         Assert.True(state.Walk("A", true, false, false));
         Assert.True(state.Walk("A", false, false, false));
         Assert.True(state.Scope("ScopeA", true));
@@ -52,6 +52,28 @@ public sealed class ActionBindingDraftTests
         Assert.False(state.Scope("ScopeB", false));
         state.Clear();
         Assert.False(state.Walk("A", false, false, false));
+    }
+
+    [Theory]
+    [InlineData(false, "")]
+    [InlineData(true, "")]
+    [InlineData(false, "Ctrl+")]
+    public void WheelWalkIsDirectionalAndNeverToggles(bool hold, string modifier)
+    {
+        var state = new InputActionState();
+        string up = modifier + "MouseWheelUp", down = modifier + "MouseWheelDown";
+        Assert.False(state.Walk(up, true, hold, true));
+        Assert.True(state.Walk(down, true, hold, true));
+        Assert.True(state.Walk(down, false, hold, true));
+        Assert.True(state.Walk(down, true, hold, true));
+        Assert.True(state.Walk(down, true, hold, true));
+        Assert.False(state.Walk(up, true, hold, true));
+        Assert.False(state.Walk(up, true, hold, true));
+        // The wheel and a toggle key share one state.
+        Assert.True(state.Walk(down, true, hold, true));
+        Assert.False(state.Walk("K", true, false, false));
+        Assert.True(state.Walk("K", true, false, false));
+        Assert.False(state.Walk(up, true, hold, true));
     }
 
     [Fact]

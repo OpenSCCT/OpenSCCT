@@ -78,9 +78,10 @@ public partial class SComputerObjectiveTrigger
     public override void Reset()
     {
         base.Reset();
+        ApplyHostHackTime();
         if (bPS2Objective)
         {
-            CaptureTime = Ps2Neutralization ? Ps2TotalCaptureTime : _ps2InitialCaptureTime;
+            CaptureTime = Ps2Neutralization ? Ps2TotalCaptureTime : _ps2InitialCaptureTime + SGameInfo.ExtraHackSeconds(Level);
             _ps2RestoreStage = 0;
             bHidden = false;
             if (bTriggering) eventTriggering(false);
@@ -118,6 +119,22 @@ public partial class SComputerObjectiveTrigger
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SBase.SComputerObjectiveTrigger.Reset / Prepare SetCollision(true, true, true)")]
     public const bool BlocksPlayers = true;
+
+    /// <summary>The map's own hack seconds, kept before the host's extra time is added.</summary>
+    private int? _authoredCaptureTime;
+
+    /// <summary>
+    /// The map's hack seconds plus the host's extra time. Both the timer and the HUD percent read
+    /// <see cref="DominationCaptureTime"/>, which replicates. Always counted from the map's value, so a second reset
+    /// adds nothing.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: Alternate Mode's extra hack time")]
+    internal void ApplyHostHackTime()
+    {
+        if (Role != ENetRole.ROLE_Authority) return;
+        _authoredCaptureTime ??= DominationCaptureTime;
+        DominationCaptureTime = _authoredCaptureTime.Value + SGameInfo.ExtraHackSeconds(Level);
+    }
 
     // ---- the hack ------------------------------------------------------------------------------------------------
 

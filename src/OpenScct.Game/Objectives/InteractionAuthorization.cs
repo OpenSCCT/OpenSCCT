@@ -3,7 +3,9 @@ using System.Runtime.CompilerServices;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Equipment;
+using OpenScct.Game.Movement;
 using OpenScct.Game.SBase;
+using OpenScct.Provenance;
 
 namespace OpenScct.Game.Objectives;
 
@@ -57,7 +59,7 @@ internal static class InteractionAuthorization
         if (!CanStartInState(session)) return false;
         if (entry is not STriggerInteraction { Owner: SInterrupteur sw } || entry.bInUse) return false;
         session.Started = true;
-        session.EarliestCompletion = pc.XLevel.WorldTimeSeconds + Math.Max(0, sw.iHackingTime);
+        session.EarliestCompletion = pc.XLevel.WorldTimeSeconds + Math.Max(0, SwitchHackRules.HackSeconds(sw));
         return true;
     }
 
@@ -141,8 +143,8 @@ internal static class InteractionAuthorization
 /// <summary>
 /// The server's reach test of a use (<see cref="InteractionAuthorization"/>), for any pawn place: the pawn's cylinder
 /// overlaps the entry's (the larger of its collision and interaction cylinders), and the line from the pawn to the entry
-/// is open, stops on the entry or its owner, or stops on the surface the entry is mounted on. Tools ask it for floors a
-/// pawn could stand on.
+/// is open, stops on the entry or its owner, or stops on the surface the entry is mounted on. A Story disk or a drop
+/// zone may also be reached by a clear line to its stand spot. Tools ask it for floors a pawn could stand on.
 /// </summary>
 public static class InteractionReach
 {
@@ -152,6 +154,20 @@ public static class InteractionReach
     /// original's own use rule, the touch of the two cylinders, has no line to refuse it.
     /// </summary>
     public const float MountDepth = 16f;
+
+    /// <summary>
+    /// The pickup's own last look from the pawn to the entry (interaction-system.md rule 22). Some maps place disks a
+    /// few units into the floor, where the original's strict line cancels the pickup the server has already accepted,
+    /// so a surface within <see cref="MountDepth"/> of the entry does not count as an obstacle here either.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT tolerance: ZiopD, SancD and SancE place Disk Hunt disks up to a few units in the floor")]
+    internal static bool LineReaches(Actor from, FVector target, FVector start) =>
+        MovementNatives.Trace(from, out FVector blocked, out _, target, start, true) is null || (blocked - target).Size() <= MountDepth;
+
+    // The entries whose use runs s_FlagAndDropZone_GoTo (disk-flag.md rules 9 and 27).
+    private static bool WalksToStandSpot(SInteractObject entry) =>
+        entry is SPickupInteraction { Owner: SFlag { bPS2Objective: false } } ||
+        entry is SFlagDropZoneInteraction { Owner: not SFlagDropZone { bPS2Objective: true } };
 
     /// <summary>
     /// True when a pawn of <paramref name="pawnRadius"/> by <paramref name="pawnHeight"/> (half height) centred at
@@ -173,6 +189,13 @@ public static class InteractionReach
         if (entry is SInfirmaryInteraction or SAmmoStockInteraction)
             sightTarget += entry.Rotation.Vector() * K.StationSightFrontOffset;
         if (!world.LineCheck(out var hit, pawn, sightTarget, pawnLocation, FVector.Zero, flags) || !hit.bHit) return true;
-        return ReferenceEquals(hit.Actor, entry) || ReferenceEquals(hit.Actor, entry.Owner) || (hit.Location - entry.Location).Size() <= MountDepth;
+        if (ReferenceEquals(hit.Actor, entry) || ReferenceEquals(hit.Actor, entry.Owner) || (hit.Location - entry.Location).Size() <= MountDepth) return true;
+        if (!WalksToStandSpot(entry)) return false;
+        // The Story disk and its cases sit inside racks, shelves and niches (MUS08's storage disk is 26 to 41 uu behind
+        // the surfaces around it), so the line to their centre can be blocked from every side. The use walks the player
+        // to the stand spot in front of the object: a clear line to that spot shows he is on its open side.
+        FVector spot = entry.Location + (entry.Rotation.Vector() * K.FlagStandOff);
+        spot.Z = pawnLocation.Z;
+        return !world.LineCheck(out var toSpot, pawn, spot, pawnLocation, FVector.Zero, flags) || !toSpot.bHit;
     }
 }

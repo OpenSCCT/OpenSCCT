@@ -317,10 +317,18 @@ Create_Match's "Alternate" box and its page (GUI.AlternateModeSettings). With Al
 and the Cinematic Camera. Untouched values are the stock ones (every ability but the lethal drops, every gadget,
 four slots, no cinematic camera). With Alternate off a match uses the stock values, except Deathmatch, which gives
 spies the lethal drop, takes the mercs' EMF and motion tracking vision, laser and berserk away and allows one gadget a
-side (flash bang, flare launcher), as Create_Match's Apply does. The values travel in the setup line (`SvmAlt`), go
+side (flash bang, flare launcher), as Create_Match's Apply does. The values travel in the setup line (`SvmAlt`, plus
+`SvmHack` for extra hacking time), go
 into the host's settings object (`AlternateRules.ApplyTo`) and from there into each round's replicated game info and
 team infos, which gate the abilities (goggle modes, grab, elbows, lethal drop, torch, laser, berserk, charge) and the
-gear menu's choices and slots. In the lobby's Rules tab, "Configure alternate rules" opens the page while Alternate
+gear menu's choices and slots.
+
+**Additional hacking time** adds 0 to 30 seconds (default 0) to every computer, switch panel and modem hack while
+Alternate is on. The map's own time still counts, so a 10 second computer with 5 extra seconds takes 15. Bombs, disks
+and held switches keep their times. The setting is an OpenSCCT addition: the game files on hand have no such value,
+which makes the range an estimate. The server adds the time and clients show it in the hack percent.
+
+In the lobby's Rules tab, "Configure alternate rules" opens the page while Alternate
 is on: editable for the host (Save rules updates the match settings draft), read only for everyone else. The host
 then uses Apply changes in match settings to send the draft to the server.
 
@@ -536,7 +544,7 @@ details of the measurements and issue detection are in [HUD.md](HUD.md).
 
 Spies can switch between third and first person with **X** (rebind **First / third person** under
 **Options → Spy → Bindings**). **Perspective** selects **Toggle** or **Hold**; the same choice applies to
-controller assignments, while wheel bindings always toggle. Separate **First person** and **Third person**
+controller assignments, while a wheel binding always toggles the view. Separate **First person** and **Third person**
 actions select that view on press and start unbound for keyboard, mouse and controller. For example, bind
 **First person** to scroll up and **Third person** to scroll down; repeated notches keep the chosen view.
 Existing X bindings are preserved. First person uses a collision-checked eye position inside the current
@@ -548,7 +556,8 @@ priority; focus loss and a new possession reset the perspective to third person.
 Both roles now expose **Walk**, **Next gadget** and **Previous gadget** as independent bindable actions.
 Running is the default. Role Bindings sections offer Hold or Toggle for Walk, and the Mercenary offers Hold or
 Toggle for scope aiming. These behavior choices apply to keyboard, mouse and controller. A scroll notch cannot
-be held, so wheel-bound Walk and scope always toggle. Hold sources are tracked separately: releasing one source
+be held, so wheel-bound scope always toggles. Walk on the wheel follows the direction, as in the original: up runs,
+down walks, and another notch the same way changes nothing. The original has these two speeds only. Hold sources are tracked separately: releasing one source
 does not release another held source. Focus/menu cleanup clears held actions, and new possession restores running.
 
 The Mercenary's new walk mode uses 0.5 input scale, including crouched movement; existing movement curves and

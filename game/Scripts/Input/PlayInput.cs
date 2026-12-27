@@ -496,12 +496,12 @@ public partial class PlayInput : Node
                     }
                     continue;
                 }
-                if (a.Kind == KeyActionKind.Command && a.Name is "Walk" or "ChangeSpeed")
+                bool pulse = GodotKeys.IsPulse(ik);
+                if (a.Kind == KeyActionKind.Command && (a.Name is "Walk" or "ChangeSpeed" || (pulse && a.Name == "Run")))
                 {
-                    bool pulse = GodotKeys.IsPulse(ik);
                     if (pulse && Controller?.Invoke()?.StateNode is OpenScct.Game.SBase.SPlayerController.IWheel)
                     {
-                        if (pressed) input.Commands.Add(new InputCommand("WheelDown"));
+                        if (pressed) input.Commands.Add(new InputCommand(BindingKey.WheelDirection(ik) > 0 ? "WheelUp" : "WheelDown"));
                     }
                     else
                     {

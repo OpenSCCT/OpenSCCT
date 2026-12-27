@@ -428,7 +428,7 @@ public partial class OptionsMenu
         bool merc = editor.Side == PlaySide.Merc;
         LookSettings look = _edit.LookOf(merc, behavior == "walk" && editor.Pad);
         string value = behavior switch { "walk" => look.WalkBehavior, "scope" => _edit.MercKbm.ScopeBehavior, "perspective" => _edit.SpyKbm.PerspectiveBehavior, _ => _edit.SpyKbm.CloakBehavior };
-        var choice = new OptionButton { Name = "BindingBehavior_" + BindingNodeId(entry.Id), CustomMinimumSize = new Vector2(BindingBehaviorWidth, 32), FitToLongestItem = true, ClipText = false, TooltipText = "Hold stays active while pressed. Toggle switches on each press. Mouse wheel bindings always toggle." };
+        var choice = new OptionButton { Name = "BindingBehavior_" + BindingNodeId(entry.Id), CustomMinimumSize = new Vector2(BindingBehaviorWidth, 32), FitToLongestItem = true, ClipText = false, TooltipText = "Hold stays active while pressed. Toggle switches on each press. On the mouse wheel, Walk follows the scroll direction and other actions toggle." };
         choice.FocusEntered += () => SelectBindingEntry(editor, entry);
         choice.AddItem("Hold"); choice.AddItem("Toggle"); choice.Select(value == "Hold" ? 0 : 1);
         choice.ItemSelected += index =>

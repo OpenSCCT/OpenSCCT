@@ -735,7 +735,7 @@ The old single-map flags (`--map`, `--game`, `--bots`) still run a bare `ServerH
 | `maps` | none | extra SVMap folder (searched before `maps/` next to the executable) |
 | `rotation` | `[{ "map": "AQU03", "mode": "Story" }]` | each `{ map, mode, timeLimit, spyLives, mercLives, respawn, killLimit, disks, disksToWin, revenge, gamesInARow }`; unset values come from the map's own settings |
 | `autoBalance` | false | joiners asking for the bigger side go to the smaller one; no switch that leaves a side two people ahead |
-| `alternate` | none (off) | Alternate Mode for every match: `{ on, spyThermalVision, spyNightVision, spyGrab, spyElbow, spyLethalDrop, mercEmfVision, mercMotionTracking, mercElbow, mercLethalDrop, mercTorch, mercLaser, mercBerserk, mercCharge, cinematicCamera, spyGadgets, spySlots, mercGadgets, mercSlots }`; abilities left out keep the stock value, gadgets are the side's gear numbers 1 to 8 allowed (left out: all), slots 0 to 4 |
+| `alternate` | none (off) | Alternate Mode for every match: `{ on, spyThermalVision, spyNightVision, spyGrab, spyElbow, spyLethalDrop, mercEmfVision, mercMotionTracking, mercElbow, mercLethalDrop, mercTorch, mercLaser, mercBerserk, mercCharge, cinematicCamera, spyGadgets, spySlots, mercGadgets, mercSlots, extraHackSeconds }`; abilities left out keep the stock value, gadgets are the side's gear numbers 1 to 8 allowed (left out: all), slots 0 to 4, extra hack seconds 0 to 30 (default 0) |
 | `minPlayersToLaunch` | 2 | the lobby launches when this many are ready |
 | `launchCountdownSeconds` / `resultsSeconds` / `loadTimeoutSeconds` | 5 / 30 / 60 | |
 | `bansFile` | bans.json | next to the config |
@@ -752,7 +752,7 @@ Console (standard input, and `cmd <command>` from in-game admins): `status`, `pl
 `set time|spylives|merclives|respawn|score|revenge|games|maxplayers|bots|botsperside|botskill|balance|alternate|practice <value>`,
 `set alternate <item> <value>` (items: `spythermal`, `spynight`, `spygrab`, `spyelbow`, `spydrop`, `mercemf`,
 `mercmotion`, `mercelbow`, `mercdrop`, `merctorch`, `merclaser`, `mercberserk`, `merccharge`, `cinematic` on or off;
-`spygadget1` to `spygadget8`, `mercgadget1` to `mercgadget8` on or off; `spyslots`, `mercslots` 0 to 4),
+`spygadget1` to `spygadget8`, `mercgadget1` to `mercgadget8` on or off; `spyslots`, `mercslots` 0 to 4; `hacktime` 0 to 30 extra seconds),
 `practice [on|off]`, `lagcomp [on|off|reset|<ms>]` (also `set lagcomp ...`; see "Lag compensation" below), `launch`,
 `lobby`, `next`, `say <text>`, `close`. Chat commands (rl:qol.chatcmds): `!map <name> [mode]`, `!next`, `!prev`
 (`!back`), `!pings` (ping, jitter and loss per player), `!resign` (give up the round: your lives are spent;

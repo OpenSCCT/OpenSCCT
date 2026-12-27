@@ -10,6 +10,16 @@ public partial class USPersistentData
 {
     public byte AdditionalSpyGadgets;
 
+    /// <summary>
+    /// OpenSCCT: seconds the host's Alternate Mode adds to every hack (terminals, switch panels, the modem), 0 for the
+    /// maps' own times. Read through <see cref="SGameInfo.ExtraHackSeconds"/>.
+    /// </summary>
+    public byte ExtraHackSeconds;
+
+    /// <summary>Most seconds a host may add to a hack.</summary>
+    [Provenance(ProvenanceKind.Estimated, "no such setting in the game files on hand; 30 s is about three times a stock terminal (10 to 15 s)")]
+    public const int MaxExtraHackSeconds = 30;
+
     /// <summary>The engine's creation event: the lobby voice and friend flags, then the gameplay defaults.</summary>
     [Uc("Engine.PersistentData.Init", Sha1 = "6abb4052b6945f6af930b957bbb3e9ed305dae89")]
     [PortOf("uc:Engine.PersistentData:Init", Spec = "spec/equipment/loadouts.md#rules")]
@@ -49,6 +59,7 @@ public partial class USPersistentData
         b_SPY_NBGadget = (byte)Equipment.K.GadgetSlots;
         b_MERC_NBGadget = (byte)Equipment.K.GadgetSlots;
         bAvlb_CinematicCamera = false;
+        ExtraHackSeconds = 0;
     }
 
     /// <summary>A settings object as the engine makes it (class defaults, then <see cref="Init"/>).</summary>

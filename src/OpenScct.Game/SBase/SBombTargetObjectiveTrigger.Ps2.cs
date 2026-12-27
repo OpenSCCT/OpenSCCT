@@ -49,7 +49,7 @@ public partial class SBombTargetObjectiveTrigger
 
     private void Ps2ResetTarget()
     {
-        CaptureTime = _ps2InitialCaptureTime;
+        CaptureTime = _ps2InitialCaptureTime + SGameInfo.ExtraHackSeconds(Level);
         _ps2CaptureStarted = 0f;
         if (Ps2Computer is null)
             foreach (SComputerObjectiveTrigger console in XLevel.AllActors<SComputerObjectiveTrigger>())

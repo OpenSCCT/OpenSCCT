@@ -53,9 +53,24 @@ public partial class SGameInfo
 
             if (m.GameMode == mode)
             {
+                m.ClaimTriggers();
                 if (m.GameMode == EGameMode.GM_DiskHunt)
                 {
-                    m.MinimumObjectives = MatchSizeRules.For(XLevel)?.DiskHuntDisks(m, PersistentData.NumDisks) ?? PersistentData.NumDisks;
+                    int disks = MatchSizeRules.For(XLevel)?.DiskHuntDisks(m, PersistentData.NumDisks) ?? PersistentData.NumDisks;
+                    int placed = m.PlacedTriggers;
+                    if (placed > 0)
+                    {
+                        disks = SvmMath.Min(disks, placed);
+                    }
+
+                    // OpenSCCT: the HUD counts taken disks from the number put in play, which the map or its match-size
+                    // rules can make smaller or larger than the host's setting.
+                    m.MinimumObjectives = disks;
+                    if (gri is not null)
+                    {
+                        gri.NumDisks = disks > 0 ? disks : placed;
+                        gri.NumDisksToWin = disks > 0 ? SvmMath.Min(PersistentData.NumDisksToWin, disks) : PersistentData.NumDisksToWin;
+                    }
                 }
 
                 m.Reset();

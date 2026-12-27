@@ -218,6 +218,9 @@ public sealed class LobbyLayoutSmoke : SmokeTest
                     var ability = (CheckBox)alternate.FindChild("SpyGrab", true, false)!;
                     ability.ButtonPressed = !ability.ButtonPressed;
                     Expect(alternate.Rules != roomScreen.Parameters!.Setup.Alternate, "alternate changes wait for Save rules");
+                    var hackTime = (SpinBox)alternate.FindChild("HackTime", true, false)!;
+                    hackTime.Value = 7;
+                    Expect(alternate.Rules.ExtraHackSeconds == 7, "additional hacking time edits the alternate rules");
                 }
                 return SmokeResult.Running;
             }
@@ -230,6 +233,7 @@ public sealed class LobbyLayoutSmoke : SmokeTest
                     "last alternate rule is reachable by scrolling");
                 var live = _session!.Setup;
                 var rules = alternate.Rules;
+                Expect(((Control)alternate.FindChild("HackTime", true, false)!).IsVisibleInTree(), "additional hacking time stays visible");
                 Click(alternate, _session.CanControl ? "AlternateOk" : "AlternateClose");
                 if (_session.CanControl)
                     Expect(roomScreen.Parameters!.Setup.Alternate == rules && _session.Setup == live, "Save rules updates the draft without applying it to the match");

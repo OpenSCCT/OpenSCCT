@@ -186,6 +186,49 @@ public class DiskHuntTests
     }
 
     [Fact]
+    public void Disks_shared_with_a_later_mission_of_another_mode_still_count()
+    {
+        // ZiopD and ZiopS: the Deathmatch mission lists the same disks and loads after the Disk Hunt one.
+        var m = new ModeWorld(EGameMode.GM_DiskHunt);
+        foreach (SDisk d in m.Disks)
+        {
+            m.Deathmatch.Triggers.Add(d);
+            d.Objective = m.Deathmatch;
+        }
+
+        SPlayerController spy = m.Start("?Name=S?Team=0", "?Name=M?Team=1")[0];
+        PickUp(spy, m.Active()[0]);
+        FinishPickup(spy);
+        Assert.Equal(19, m.DiskHunt.TotalObjectivesLeft);
+        for (int i = 1; i < 10; i++)
+        {
+            PickUp(spy, m.Active()[0]);
+            FinishPickup(spy);
+        }
+
+        Assert.True(m.DiskHunt.ObjectiveTaken);
+        Assert.Equal(0, m.Gri.WinningTeam);
+    }
+
+    [Fact]
+    public void The_counter_uses_the_disks_the_map_really_has()
+    {
+        // The host asks for 20 disks and 10 to take on a map with 6: the counter starts at 0/6 and 6 disks win.
+        (ModeWorld m, SPlayerController spy, _) = Match(disks: 6);
+        Assert.Equal(6, m.Gri.NumDisks);
+        Assert.Equal(6, m.Gri.NumDisksToWin);
+        Assert.Equal(6, m.DiskHunt.TotalObjectivesLeft);
+        for (int i = 0; i < 6; i++)
+        {
+            Assert.False(m.DiskHunt.ObjectiveTaken);
+            PickUp(spy, m.Active()[0]);
+            FinishPickup(spy);
+        }
+
+        Assert.True(m.DiskHunt.ObjectiveTaken);
+    }
+
+    [Fact]
     public void Without_disks_to_take_the_spies_need_every_disk_in_play()
     {
         MatchSetup setup = MatchSetup.Defaults(null, EGameMode.GM_DiskHunt, "Map");

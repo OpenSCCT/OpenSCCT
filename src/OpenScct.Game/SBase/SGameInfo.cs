@@ -38,6 +38,23 @@ public partial class SGameInfo
         set => _persistentData = value;
     }
 
+    /// <summary>Seconds Alternate Mode adds to every hack on this server; 0 on a client and without Alternate Mode.</summary>
+    public static int ExtraHackSeconds(LevelInfo? level) =>
+        level?.Game is SGameInfo { PersistentData: { bAlternateMode: true } settings }
+            ? SvmMath.Min(settings.ExtraHackSeconds, USPersistentData.MaxExtraHackSeconds) : 0;
+
+    /// <summary>
+    /// Puts the extra hack time on the map's terminals. The host calls it before anyone joins, because clients get a
+    /// terminal's total only once, when its channel opens.
+    /// </summary>
+    public void ApplyHostHackTime()
+    {
+        foreach (SComputerObjectiveTrigger terminal in XLevel.AllActors<SComputerObjectiveTrigger>())
+        {
+            terminal.ApplyHostHackTime();
+        }
+    }
+
     /// <summary>Level.GetLevelSettings(MapName): the map's SMapSettings, or null when the map has none.</summary>
     public USMapSettings? LevelSettings { get; set; }
 

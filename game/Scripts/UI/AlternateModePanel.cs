@@ -23,6 +23,7 @@ public partial class AlternateModePanel : Control
     private readonly Dictionary<AlternateAbility, CheckBox> _abilities = new();
     private readonly CheckBox[,] _gadgets = new CheckBox[2, STeamAttaquant.GadgetOptions];
     private readonly SpinBox[] _slots = new SpinBox[2];
+    private SpinBox? _hackTime;
     private AlternateRules _rules;
     private readonly AlternateRules _original;
     private PanelContainer? _panel;
@@ -68,7 +69,7 @@ public partial class AlternateModePanel : Control
         margin.AddChild(column);
         var title = new Label { Name = "Title", Text = "Alternate rules", Modulate = UiStyle.MenuFocus };
         title.AddThemeFontSizeOverride("font_size", 26); column.AddChild(title);
-        column.AddChild(LobbyPanels.Text(_editable ? "Choose which abilities and gadgets each team can use. Save rules when you are done."
+        column.AddChild(LobbyPanels.Text(_editable ? "Choose which abilities and gadgets each team can use, and how long hacks take. Save rules when you are done."
             : "The host chooses which abilities and gadgets each team can use."));
 
         var scroll = new ScrollContainer
@@ -87,6 +88,19 @@ public partial class AlternateModePanel : Control
         cinematic.Toggled += on => Change(_rules.With(AlternateAbility.CinematicCamera, on));
         _abilities[AlternateAbility.CinematicCamera] = cinematic;
         column.AddChild(cinematic);
+
+        var hack = new HBoxContainer { Name = "HackTimeRow" };
+        hack.AddThemeConstantOverride("separation", 16);
+        hack.AddChild(new Label { Text = "Additional hacking time" });
+        _hackTime = new SpinBox
+        {
+            Name = "HackTime", MinValue = 0, MaxValue = USPersistentData.MaxExtraHackSeconds, Step = 1, Rounded = true, Suffix = "s",
+            Editable = _editable, CustomMinimumSize = new Vector2(120f, 0f),
+            TooltipText = "Seconds added to every computer, panel and modem hack. 0 keeps the map's own times.",
+        };
+        _hackTime.ValueChanged += v => Change(_rules with { ExtraHackSeconds = (byte)v });
+        hack.AddChild(_hackTime);
+        column.AddChild(hack);
 
         var buttons = new HBoxContainer { Name = "Buttons", Alignment = BoxContainer.AlignmentMode.End };
         buttons.AddThemeConstantOverride("separation", 16);
@@ -131,6 +145,7 @@ public partial class AlternateModePanel : Control
             box.SetPressedNoSignal(rules.Has(a));
         }
 
+        _hackTime?.SetValueNoSignal(rules.ExtraHackSeconds);
         for (int team = 0; team < 2; team++)
         {
             for (int g = 0; g < STeamAttaquant.GadgetOptions; g++)

@@ -264,6 +264,18 @@ internal static class BindingRuntimeChecks
                 Expect(local.Commands.All(c => c.Name != "SetSpyFirstPerson" || c.Arg == expected),
                     "direct perspective survives the wheel pulse release");
             }
+            ReleaseAll();
+            layout.Bind("MouseWheelUp", "Walk");
+            layout.Bind("MouseWheelDown", "Walk");
+            input.Bindings = InputBindings.FromLayout(layout, PlaySide.Spy);
+            foreach (MouseButton direction in new[] { MouseButton.WheelDown, MouseButton.WheelDown, MouseButton.WheelUp, MouseButton.WheelUp, MouseButton.WheelDown })
+            {
+                Send(new InputEventMouseButton { ButtonIndex = direction, Pressed = true });
+                Tick();
+                Expect(local.Commands.LastOrDefault(c => c.Name == "SetWalk") is { Name: "SetWalk" } speed &&
+                    speed.Arg == (direction == MouseButton.WheelDown ? 1 : 0), "wheel Walk runs on up and walks on down");
+                Tick();
+            }
             foreach (string id in new[] { "firstperson", "thirdperson" })
             {
                 string key = UI.ControlActions.VirtualPrefix + "RB:" + id;

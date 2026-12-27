@@ -59,12 +59,18 @@ public static class SwitchHackRules
             return;
         }
 
-        pc.SetTimer(sw.iHackingTime, true);
+        int seconds = HackSeconds(sw);
+        pc.SetTimer(seconds, true);
         if (sw.TriggerInteraction is { } entry && entry.IsInState(K.s_Hacking))
         {
-            entry.MinTriggerTime = ObjectiveNatives.PreciseElapsedTime(pc.Level) + sw.iHackingTime;
+            entry.MinTriggerTime = ObjectiveNatives.PreciseElapsedTime(pc.Level) + seconds;
         }
     }
+
+    /// <summary>A panel's hack seconds on the server: the map's time, plus the host's extra time when it is hackable at all.</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: Alternate Mode's extra hack time")]
+    public static int HackSeconds(SInterrupteur sw) =>
+        sw.iHackingTime > 0 ? sw.iHackingTime + SGameInfo.ExtraHackSeconds(sw.Level) : sw.iHackingTime;
 
     /// <summary><c>s_Hack_Use.Timer</c> (server, rule 13): a living player leaves with the success label.</summary>
     [Uc("SBase.SPlayerController.s_Hack_Use.Timer", Sha1 = "069fdbab5825b7a43ec9355daf8403b28f312cfb")]

@@ -158,6 +158,11 @@ Auto balance (Game_Settings, SGameInfo.PickTeam):
     the flash bang; merc 128, the flare launcher; one slot each). The GRI's cinematic camera is on only in Alternate
     Mode.
 
+OpenSCCT addition (estimated, the installed game files have no such setting): the page also has "Additional hacking
+time", 0 to 30 s, default 0. It applies only in Alternate Mode. The server adds it to a terminal's
+`DominationCaptureTime` at every reset, to a hackable switch's `iHackingTime` when a hack starts and to the modem's
+capture time. The session option is `SvmHack`, written only when it is not 0.
+
 ## Briefing
 30. The lobby's "Briefing" opens GUI.Briefing for the local player's side (team 0 spies, anything else the mercs'
     words): the level picture, "MISSION MAIN OBJECTIVE" with the map's ModesStrings[i].ExplicationModeSpy or
