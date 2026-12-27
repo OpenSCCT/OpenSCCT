@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using OpenScct.Net.Discovery;
+using OpenScct.Net.Cosmetics;
 using OpenScctGame.Online;
+using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
@@ -21,6 +24,9 @@ public partial class StatsScreen : MenuPage
     private Task<AccountInfo>? _refresh;
     private string _category = "Overview";
     private string? _error;
+    private Label _help = null!;
+    private Button _reset = null!;
+    private Button _prestige = null!;
 
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
@@ -38,6 +44,12 @@ public partial class StatsScreen : MenuPage
         _rank = new RankBadge(32, 16) { Name = "Rank", SizeFlagsVertical = SizeFlags.ShrinkCenter };
         identity.AddChild(_rank);
         _status = CareerPanels.Text(profile, "Status", string.Empty, dim: true, size: 14);
+        var source = new ProgressSourceBar(Rebuild);
+        _prestige = SmallButton("Enter prestige", AskPrestige, "OfflinePrestige");
+        source.AddChild(_prestige);
+        _reset = SmallButton("Reset offline progress", AskReset, "ResetOffline");
+        source.AddChild(_reset);
+        profile.AddChild(source);
         _summary = CareerPanels.Grid(Body, "CareerSummary", 210f, 4);
         _summary.Resized += () => _summary.Columns = _summary.Size.X >= 870f ? 4 : 2;
         var filters = new HFlowContainer { Name = "Categories" };
@@ -64,14 +76,14 @@ public partial class StatsScreen : MenuPage
         _rows = new VBoxContainer { Name = "StatsPanel" };
         _rows.AddThemeConstantOverride("separation", 10);
         Body.AddChild(_rows);
-        CareerPanels.Text(Body, "CountingHelp",
-            "Career totals count official rounds played against a signed-in opponent. Totals update after the round is reported.\nCategories can overlap. — means unavailable or no denominator.", dim: true, size: 14);
+        _help = CareerPanels.Text(Body, "CountingHelp", string.Empty, dim: true, size: 14);
         PageButton("Back", () => FrontEnd.ShowMainMenu(GetTree()), "Back").GrabFocus();
         PageButton("Account", () => FrontEnd.ShowAccount(GetTree()), "Account");
         PageButton("Match history", () => FrontEnd.ShowMatchHistory(GetTree()), "MatchHistory");
         _refreshButton = PageButton("Refresh", Refresh, "Refresh");
         foreach (Button button in PageButtons) button.CustomMinimumSize = new Vector2(144f, 44f);
         _service.Changed += Rebuild;
+        OfflineProgressStore.Changed += Rebuild;
         Rebuild();
         Refresh();
     }
@@ -79,10 +91,16 @@ public partial class StatsScreen : MenuPage
     public override void _ExitTree()
     {
         _service.Changed -= Rebuild;
+        OfflineProgressStore.Changed -= Rebuild;
     }
 
     private void Refresh()
     {
+        if (ProgressSourceBar.Offline)
+        {
+            Rebuild();
+        }
+
         if (_refresh is not null || !AccountSettings.Current.SignedIn || !AccountService.HasMaster) return;
         _error = null;
         _refresh = AccountService.Call(c => c.AccountAsync());
@@ -103,8 +121,64 @@ public partial class StatsScreen : MenuPage
         Rebuild();
     }
 
+    private static Button SmallButton(string text, Action pressed, string name)
+    {
+        Button button = UiStyle.MenuButton(text, pressed, name);
+        button.CustomMinimumSize = new Vector2(170f, 34f);
+        button.AddThemeFontSizeOverride("font_size", 14);
+        return button;
+    }
+
+    /// <summary>What a reset clears, in the player's own numbers, and what it leaves alone.</summary>
+    private void AskReset()
+    {
+        OfflineProgress p = OfflineProgressStore.Current;
+        ConfirmBox.Open(this, new ConfirmBox
+        {
+            Question = string.Create(CultureInfo.InvariantCulture,
+                $"Reset your offline progress on this PC?\n\nThis clears level {p.Rank.Level} and {p.TotalXp:N0} XP, the stats of {p.Stats.Matches:N0} round(s), " +
+                $"{p.Earned.Count} achievement(s), {p.Unlocked().Count} unlocked cosmetic(s) and your offline looks.\n\n" +
+                $"Your account and online progress are not touched. Settings, match history and demos stay. A backup is kept beside your settings."),
+            YesCaption = "Reset offline", NoCaption = "Keep it",
+            Yes = () =>
+            {
+                if (!OfflineProgressStore.Reset())
+                {
+                    _status.Text = OfflineProgressStore.LastError ?? "Offline progress was not reset.";
+                }
+            },
+        });
+    }
+
+    private void AskPrestige() => ConfirmBox.Open(this, new ConfirmBox
+    {
+        Question = $"Enter offline prestige {OfflineProgressStore.Current.Prestige + 1}?\nYou go back to level 1 and keep your stats, achievements and titles.",
+        YesCaption = "Enter prestige", NoCaption = "Not now",
+        Yes = () =>
+        {
+            if (OfflineProgressStore.Current.EnterPrestige())
+            {
+                OfflineProgressStore.Save();
+            }
+        },
+    });
+
     private void Rebuild()
     {
+        bool offline = ProgressSourceBar.Offline;
+        _reset.Visible = offline;
+        _prestige.Visible = offline && OfflineProgressStore.Current.Rank.CanPrestige;
+        _refreshButton.Visible = !offline;
+        _help.Text = (offline
+            ? "Offline totals count completed rounds that belong to no account: sessions without a master server, and rounds played signed out. They stay on this PC."
+            : "Online totals count completed rounds against players or bots in sessions on your master server while you are signed in. They update after the round is reported.") +
+            "\nCategories can overlap. — means unavailable or no denominator.";
+        if (offline)
+        {
+            RenderStats(OfflineProgressStore.Account);
+            return;
+        }
+
         bool signedIn = AccountSettings.Current.SignedIn;
         AccountInfo? account = signedIn ? _service.Account : null;
         _refreshButton.Disabled = !signedIn || !AccountService.HasMaster || _refresh is not null;
@@ -113,9 +187,11 @@ public partial class StatsScreen : MenuPage
 
     internal void RenderStats(AccountInfo? account)
     {
-        _status.Text = _error ?? (_refresh is not null ? "Refreshing career stats…" : account is null
+        _status.Text = ProgressSourceBar.Offline && account is not null
+            ? OfflineProgressStore.LastError ?? "Offline totals · Kept on this PC, apart from your account"
+            : _error ?? (_refresh is not null ? "Refreshing career stats…" : account is null
             ? AccountSettings.Current.SignedIn ? "Stats have not loaded. Use Refresh to try again." : "Sign in on the Account page to view your career stats."
-            : "Career totals · Counted official rounds");
+            : "Online totals · Your account's counted rounds");
         CareerPanels.Clear(_summary);
         CareerPanels.Clear(_rows);
         _player.Text = string.IsNullOrWhiteSpace(account?.Name) ? "Your career" : account.Name;

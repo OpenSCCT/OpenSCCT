@@ -188,6 +188,11 @@ grouped counters, with separate cards for weapons and maps. Cards reflow into fe
 the footer stays visible. Counters still come from `StatsModel`, including uncapped totals and unavailable `—`
 values on older masters or when a ratio has no denominator.
 
+Stats, Achievements and Armoury switch between **Online (account)** and **Offline (this PC)**
+([offline progress](PLAYER-STATS.md#offline-progress)). They open on the account when signed in, else on this PC, and
+over a lobby on whichever the session uses. The offline Armoury unlocks items on selection and has Unlock all cosmetics;
+offline Stats has Reset offline progress. Both ask first. The `offline-progress` smoke covers them.
+
 Match history presents map, outcome, date, duration and server in readable cards. Match details group the round
 summary, aligned scoreboard and event timeline. Both pages support the mouse wheel, Page Up/Down, Home/End and
 the controller's right stick. The `stats` smoke exercises 50 career layouts and 24 history layouts from 800×600
@@ -262,7 +267,8 @@ name, its name without the variant word, or its short code (for example `AquaE`,
 (`active_map_playlist`, All on a first run); the groups work without the optional shared catalog data.
 
 Added for hosting from the game (the original took them from Ubi.com or the LAN service): server name, UDP port
-(28888), the master server, list on the master, map the port with UPnP. The page keeps its last values
+(28888), the master server, list on the master, map the port with UPnP. **Offline session** hosts without the master, the
+listing and UPnP, whatever those fields say; players on the LAN or a direct address can still join. The page keeps its last values
 (`user://online.cfg`, `[host] setup`).
 
 Every page names a map the same way: the catalog's name of the original's map list (ENHANCED STEEL SQUAT,

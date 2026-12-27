@@ -9,6 +9,18 @@ public partial class AppearanceSyncPanel : VBoxContainer
     private AccountService? _service;
     private Label? _status;
     private HFlowContainer? _choices;
+    private bool _shown = true;
+
+    /// <summary>False while the page shows the offline look, which is not synchronized.</summary>
+    public bool Shown
+    {
+        get => _shown;
+        set
+        {
+            _shown = value;
+            Refresh();
+        }
+    }
 
     public override void _Ready()
     {
@@ -39,7 +51,7 @@ public partial class AppearanceSyncPanel : VBoxContainer
     private void Refresh()
     {
         if (_service is null || _status is null || _choices is null) return;
-        Visible = AccountSettings.Current.SignedIn && _service.AppearanceManaged;
+        Visible = _shown && AccountSettings.Current.SignedIn && _service.AppearanceManaged;
         _status.Text = _service.AppearanceStatus;
         _choices.Visible = _service.AppearanceConflict;
     }

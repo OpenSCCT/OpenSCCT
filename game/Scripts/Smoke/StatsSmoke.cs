@@ -43,6 +43,7 @@ public sealed class StatsSmoke : SmokeTest
         if (_page is null)
         {
             Resize(context, Sizes[0]);
+            ProgressSourceBar.Offline = false;
             _page = FrontEnd.ShowStats(context.Tree);
             Present();
             return SmokeResult.Running;

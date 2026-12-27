@@ -74,6 +74,8 @@ public partial class AchievementsScreen : MenuPage
         header.AddChild(_overall);
         overview.AddChild(header);
 
+        overview.AddChild(new ProgressSourceBar(Rebuild));
+
         var filters = new HFlowContainer { Name = "Filters" };
         filters.AddThemeConstantOverride("h_separation", 8);
         filters.AddThemeConstantOverride("v_separation", 8);
@@ -230,7 +232,8 @@ public partial class AchievementsScreen : MenuPage
         _tiles.Clear();
         _grids.Clear();
         _shown = null;
-        AccountInfo? account = _service?.Account;
+        bool offline = ProgressSourceBar.Offline;
+        AccountInfo? account = offline ? OfflineProgressStore.Account : _service?.Account;
         _reported = account?.Achievements.ToDictionary(a => a.Id, StringComparer.Ordinal)
             ?? new Dictionary<string, AchievementInfo>(StringComparer.Ordinal);
 
@@ -250,7 +253,7 @@ public partial class AchievementsScreen : MenuPage
                 ? "Sign in on the Account page to earn these in completed rounds against players or bots. Each one unlocks cosmetics for the Armoury."
                 : "Achievements are earned on servers linked to an official master server; none is set up."
             : string.Create(CultureInfo.InvariantCulture,
-                $"{earned} of {Achievements.All.Count} earned. Completed rounds against players or bots count.");
+                $"{earned} of {Achievements.All.Count} earned {(offline ? "offline on this PC" : "online")}. Completed rounds against players or bots count.");
 
         Achievement? first = null;
         foreach (IGrouping<AchievementCategory, Achievement> group in Achievements.All.GroupBy(a => a.Category))
