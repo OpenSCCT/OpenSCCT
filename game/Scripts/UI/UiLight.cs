@@ -78,6 +78,12 @@ public static class UiLight
 
     private static int Tag(string name) => (name[0] << 24) | (name[1] << 16) | (name[2] << 8) | name[3];
 
+    /// <summary>
+    /// The room beside a page's content. On a screen wider than 2:1 the content keeps to the middle, so a row's name and
+    /// its values stay together. Bars and pictures still run from side to side.
+    /// </summary>
+    public static float Edge(bool compact, Vector2 page) => Math.Max(compact ? 20f : 48f, MathF.Floor((page.X - 2f * page.Y) * 0.5f));
+
     public static StyleBoxFlat Fill(Color colour, float horizontal = 0f, float vertical = 0f) => new()
     {
         BgColor = colour,

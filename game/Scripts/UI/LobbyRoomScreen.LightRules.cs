@@ -325,6 +325,7 @@ public partial class LobbyRoomScreen
             _settingsCanvas.Scale = PageCanvas.Scale;
             _settingsCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
             _settingsCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
+            RedrawSoon(_settingsCanvas);
         }
 
         if (_settingsCanvas.Size != PageCanvas.Size) _settingsCanvas.Size = PageCanvas.Size;
@@ -334,7 +335,7 @@ public partial class LobbyRoomScreen
     {
         if (_rulesMain is null) return;
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
-        float edge = compact ? 20f : 48f, foot = compact ? 40f : 56f, gap = compact ? 12f : medium ? 20f : 34f;
+        float edge = UiLight.Edge(compact, LayoutSize), foot = compact ? 40f : 56f, gap = compact ? 12f : medium ? 20f : 34f;
         _rulesMain.OffsetLeft = edge;
         _rulesMain.OffsetRight = -edge;
         _rulesMain.OffsetTop = gap;

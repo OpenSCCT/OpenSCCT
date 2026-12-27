@@ -410,7 +410,7 @@ public partial class HostScreen
         float width = LayoutSize.X, height = LayoutSize.Y;
         PlayRowSize size = width < 1240f || height < 700f ? PlayRowSize.Compact : width < 1500f || height < 840f ? PlayRowSize.Medium : PlayRowSize.Wide;
         bool compact = size == PlayRowSize.Compact;
-        float edge = compact ? 20f : 48f;
+        float edge = UiLight.Edge(compact, LayoutSize);
         _topBar!.Fit(compact, edge, width);
         if (_lightSize != size)
         {

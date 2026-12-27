@@ -10,6 +10,35 @@ namespace OpenScct.Game.AI;
 
 public sealed partial class MercAi
 {
+    /// <summary>The chance of a roll for a frag at a contact: the gadget use, or more where grenades are what the host asked for.</summary>
+    internal float FragChance => FragsChosen && Difficulty.GadgetUse > 0f ? MathF.Max(Bot.Utility, AiK.FragOnlyChance) : Bot.Utility;
+
+    /// <summary>
+    /// Frags are his only gadget because the host wanted that: chosen for this bot, or the one gadget the match allows
+    /// the mercs. The usual kit of a map with one slot is a frag as well, and is no such wish.
+    /// </summary>
+    internal bool FragsChosen
+    {
+        get
+        {
+            bool frags = false;
+            for (SGadget? g = Pawn.MyGadget; g is not null; g = g.MyGadget)
+            {
+                if (g.bDeleteMe || !PawnInventory.IsSelectable(g)) continue;
+                if (g is not SGadFragGrenade) return false;
+                frags = true;
+            }
+
+            if (!frags) return false;
+            if (Pc.Player is AiViewport { Gear: { Spy: false, Gadgets.Count: > 0 } }) return true;
+            if (Loadouts.Team(Pawn) is not { } team) return false;
+            int allowed = 0;
+            for (int option = 0; option < Loadouts.GadgetOptionCount(team); option++)
+                if (Loadouts.IsAllowed(team, option)) allowed++;
+            return allowed == 1;
+        }
+    }
+
     private bool GrenadeOpportunity(AiContact? contact, float now, out FVector target)
     {
         target = default;

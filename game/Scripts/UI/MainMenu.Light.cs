@@ -257,7 +257,7 @@ public partial class MainMenu
         {
             _lightCompact = compact;
             _lightTight = tight;
-            float edge = compact ? 20f : 48f, foot = compact ? 44f : 56f, bottom = foot + (compact ? 22f : tight ? 28f : 44f);
+            float edge = UiLight.Edge(compact, LayoutSize), foot = compact ? 44f : 56f, bottom = foot + (compact ? 22f : tight ? 28f : 44f);
             _backdrop!.Compact = compact;
             _footer!.OffsetTop = -foot;
             _footer.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Bar, edge));
@@ -290,7 +290,7 @@ public partial class MainMenu
             }
         }
 
-        _topBar!.Fit(compact, compact ? 20f : 48f, LayoutSize.X);
+        _topBar!.Fit(compact, UiLight.Edge(compact, LayoutSize), LayoutSize.X);
         // The heading gives way when a notice or an extra row needs its room.
         float room = LayoutSize.Y + _left!.OffsetBottom - _topBar.OffsetBottom - 8f;
         float rows = _left.GetChildren().OfType<Control>().Where(c => c.Visible && c != _heading).Sum(c => c.GetCombinedMinimumSize().Y);
