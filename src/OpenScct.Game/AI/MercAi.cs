@@ -215,6 +215,7 @@ public sealed partial class MercAi : AiBrain
         GFrag => "frag",
         GFinish => "finish",
         GDefuse => "defuse",
+        GErrand => "errand",
         _ => "guard",
     };
 
@@ -229,6 +230,7 @@ public sealed partial class MercAi : AiBrain
         _postUntil = 0f;
         _downed = null;
         _investigating = null;
+        DropErrand();
         Search.Reset();
         _inSmokeSince = -1f;
         _smokeExitUntil = -100f;
@@ -252,7 +254,9 @@ public sealed partial class MercAi : AiBrain
             return GFrag;
         }
 
-        Span<AiOption> options = stackalloc AiOption[6];
+        if (ErrandHolds(now)) return GErrand;
+
+        Span<AiOption> options = stackalloc AiOption[7];
         int n = 0;
         // Mines first: until the sector has its traps, only a spy in sight, a hack or a hit takes the merc off them.
         options[n++] = new AiOption(GGuard, SettingUp(now) ? 1.2f : 0.4f + .2f * (1f - Bot.Personality.Aggression));
@@ -360,6 +364,8 @@ public sealed partial class MercAi : AiBrain
             _fragTarget = grenadeTarget;
             _fragObjective = alarm;
         }
+
+        if (ErrandOption(now, n > 1) is > 0f and var errand) options[n++] = new AiOption(GErrand, errand);
 
         return Pick(options[..n]);
     }
@@ -485,6 +491,8 @@ public sealed partial class MercAi : AiBrain
             _watchYaw = -1;
         }
 
+        if (from == GErrand) LeaveErrand(now);
+        if (to == GErrand) SetOutOnErrand(now);
         if (from == GInvestigate)
         {
             World.Teams[1].ReleaseSearch(Bot);
@@ -569,6 +577,9 @@ public sealed partial class MercAi : AiBrain
                 break;
             case GFinish:
                 Finish(now, ref plan);
+                break;
+            case GErrand:
+                RunErrand(now, ref plan, sneak: false);
                 break;
             default:
                 Guard(now, ref plan);
