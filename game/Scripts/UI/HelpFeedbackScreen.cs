@@ -50,6 +50,12 @@ public partial class HelpFeedbackScreen : MenuPage
 
     public override void _Ready()
     {
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         BuildFrame("Help & feedback", 900f, responsive: true);
         MouseFilter = MouseFilterEnum.Stop;
         _actions = Actions ?? new ProjectLinkActions(url => OS.ShellOpen(url) == Error.Ok, DisplayServer.ClipboardSet);

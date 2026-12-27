@@ -69,6 +69,12 @@ public partial class AccountScreen : MenuPage
     public override void _Ready()
     {
         Name = "Account";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         BuildFrame("Account", 1180f, responsive: true);
         PageCanvas.GetNode<ScrollContainer>("BodyScroll").AddChild(new CareerScroll());
         if (!string.IsNullOrWhiteSpace(Notice))
@@ -116,6 +122,7 @@ public partial class AccountScreen : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
+        if (_light) ProcessLight();
         if (Preview is not null) return;
         if (_start is { IsCompleted: true } start)
         {
@@ -274,7 +281,7 @@ public partial class AccountScreen : MenuPage
         ShowStatus(string.Empty);
         if (link.Url.Length > 0 && OS.ShellOpen(link.Url) != Error.Ok)
         {
-            ShowStatus("The browser did not open: open the address above yourself.");
+            ShowStatus(_light ? "The browser did not open. Copy the address and open it yourself." : "The browser did not open: open the address above yourself.");
         }
     }
 
@@ -360,6 +367,12 @@ public partial class AccountScreen : MenuPage
     {
         bool sameView = _view == view;
         _view = view;
+        if (_light)
+        {
+            ShowLightView(sameView);
+            return;
+        }
+
         if (_content is null)
         {
             return;
@@ -668,18 +681,20 @@ public partial class AccountScreen : MenuPage
             TooltipText = tooltip, Name = "Title_" + (id ?? "none"), CustomMinimumSize = new Vector2(0f, 32f),
         };
         button.AddThemeFontSizeOverride("font_size", 14);
-        button.Pressed += () =>
-        {
-            if (Preview is null)
-            {
-                GameSettings settings = SettingsStore.Current;
-                settings.Title = id;
-                SettingsStore.Save(settings);
-            }
-            if (_titleSummary is not null) _titleSummary.Text = id is null ? "No title equipped" : text;
-            ShowStatus(id is null ? "No title shown." : $"Title set: {text}. Players see it from your next join.");
-        };
+        button.Pressed += () => Equip(id, text);
         return button;
+    }
+
+    private void Equip(string? id, string text)
+    {
+        if (Preview is null)
+        {
+            GameSettings settings = SettingsStore.Current;
+            settings.Title = id;
+            SettingsStore.Save(settings);
+        }
+        if (_titleSummary is not null) _titleSummary.Text = id is null ? "No title equipped" : text;
+        ShowStatus(id is null ? "No title shown." : $"Title set: {text}. Players see it from your next join.");
     }
 
     private void Prestige()
@@ -696,7 +711,13 @@ public partial class AccountScreen : MenuPage
             return;
         }
 
-        if (Preview is not null) return;
+        SendPrestige();
+    }
+
+    /// <summary>Asks the master for the prestige. Both looks only come here after the player confirmed it.</summary>
+    private void SendPrestige()
+    {
+        if (Preview is not null || _prestige is not null) return;
         _prestige = AccountService.Call(c => c.PrestigeAsync());
         ShowStatus("Asking the master server...");
     }

@@ -146,6 +146,21 @@ public static class UiLight
         }
     }
 
+    /// <summary>A field to read and copy from, lit like <see cref="StyleField"/>.</summary>
+    public static void StyleReadOnly(LineEdit field)
+    {
+        StyleField(field);
+        field.FocusEntered += () => Colour(lit: true);
+        field.FocusExited += () => Colour(lit: false);
+        Colour(lit: false);
+
+        void Colour(bool lit)
+        {
+            field.AddThemeStyleboxOverride("read_only", Fill(lit ? Paper : Ink, 14f, 4f));
+            field.AddThemeColorOverride("font_uneditable_color", lit ? Ink : Text);
+        }
+    }
+
     /// <summary>The theme's scroll bar is green, which only means spies here.</summary>
     public static void StyleScroll(ScrollContainer scroll)
     {
