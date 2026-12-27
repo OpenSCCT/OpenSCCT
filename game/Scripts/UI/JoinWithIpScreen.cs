@@ -30,6 +30,9 @@ public partial class JoinWithIpScreen : MenuPage
     /// </summary>
     public string? PresetAddress { get; init; }
 
+    /// <summary>Opened from the Play page: Cancel goes back there.</summary>
+    public bool FromSessions { get; init; }
+
     public override void _Ready()
     {
         Name = "JoinWithIp";
@@ -53,7 +56,11 @@ public partial class JoinWithIpScreen : MenuPage
         Port.TextSubmitted += _ => Join();
         _status = new Label { Name = "Status", Modulate = UiStyle.MenuFocus, AutowrapMode = TextServer.AutowrapMode.WordSmart };
         Body.AddChild(_status);
-        PageButton("Cancel", () => FrontEnd.ShowMainMenu(GetTree()), "Cancel");
+        PageButton("Cancel", () =>
+        {
+            if (FromSessions) FrontEnd.ShowServerBrowser(GetTree());
+            else FrontEnd.ShowMainMenu(GetTree());
+        }, "Cancel");
         JoinButton = PageButton("Join", Join, "JoinIp");
         Password.TextSubmitted += _ => Join();
         if (PresetAddress is not null)

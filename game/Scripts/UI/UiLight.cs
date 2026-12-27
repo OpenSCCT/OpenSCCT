@@ -101,6 +101,18 @@ public static class UiLight
         if ((font ?? Regular) is { } f) label.AddThemeFontOverride("font", f);
     }
 
+    /// <summary>A key's name in a thin frame.</summary>
+    public static Label KeyCap(string key)
+    {
+        Label cap = Label("Key", key, 15, Text, Semi);
+        StyleBoxFlat box = Fill(Colors.Transparent, 8f, 2f);
+        box.BorderColor = new Color("7d9297");
+        box.SetBorderWidthAll(1);
+        cap.AddThemeStyleboxOverride("normal", box);
+        cap.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        return cap;
+    }
+
     /// <summary>A label that ends in an ellipsis where it runs out of room.</summary>
     public static Label Trimmed(Label label)
     {
@@ -112,6 +124,9 @@ public static class UiLight
     }
 }
 
+/// <summary>The paper line on a button that is chosen but not lit.</summary>
+public enum LightEdge { None, Bottom, Left }
+
 /// <summary>
 /// A button that is lit while it has the focus. The mouse moves the focus with it, so exactly one item is lit at any time
 /// whichever device is in use.
@@ -122,18 +137,17 @@ public partial class LightButton : Button
     public const ulong RetargetMs = 400;
 
     private readonly Color _rest;
-    private readonly bool _underlined;
+    private LightEdge _edge;
     private string? _target;
     private ulong _readyAt;
 
     public LightButton() : this("LightButton", static () => { }) { }
 
-    public LightButton(string name, Action pressed, Color? rest = null, bool underlined = false)
+    public LightButton(string name, Action pressed, Color? rest = null)
     {
         ArgumentNullException.ThrowIfNull(pressed);
         Name = name;
         _rest = rest ?? Colors.Transparent;
-        _underlined = underlined;
         MouseDefaultCursorShape = CursorShape.PointingHand;
         Pressed += () =>
         {
@@ -159,14 +173,24 @@ public partial class LightButton : Button
         _target = target;
     }
 
+    /// <summary>Marks the button as the chosen one of its group, or takes the mark away.</summary>
+    public void Mark(LightEdge edge)
+    {
+        if (_edge == edge) return;
+        _edge = edge;
+        Relight();
+    }
+
     public void Relight()
     {
         bool lit = HasFocus();
         StyleBoxFlat box = UiLight.Fill(lit ? UiLight.Paper : _rest, Padding);
-        if (_underlined && !lit)
+        if (_edge != LightEdge.None && !lit)
         {
+            box.BgColor = _rest.A > 0f ? UiLight.Line : _rest;
             box.BorderColor = UiLight.Paper;
-            box.BorderWidthBottom = 4;
+            if (_edge == LightEdge.Bottom) box.BorderWidthBottom = 4;
+            else box.BorderWidthLeft = 4;
         }
 
         foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" }) AddThemeStyleboxOverride(state, box);
@@ -178,8 +202,11 @@ public partial class LightButton : Button
     public override void _GuiInput(InputEvent @event)
     {
         // Real movement only: a page that opens under a still pointer keeps the focus it chose.
-        if (@event is InputEventMouseMotion { Relative: var moved } && moved != Vector2.Zero && !HasFocus()) GrabFocus();
+        if (@event is InputEventMouseMotion { Relative: var moved } && moved != Vector2.Zero && !HasFocus()) Hovered();
     }
+
+    /// <summary>The mouse came onto the button.</summary>
+    protected virtual void Hovered() => GrabFocus();
 }
 
 /// <summary>One line of the main menu: a name, a note and, on the large one, a chevron.</summary>

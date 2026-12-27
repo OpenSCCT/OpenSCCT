@@ -141,21 +141,23 @@ public partial class OnlineService : Node
     /// Joins a server (a browser entry, a LAN answer or a typed address) and shows the connecting screen.
     /// <paramref name="ticket"/> is the master's ticket for that server when the player is signed in;
     /// <paramref name="masterId"/> its master id when the target is an address of a listed server.
+    /// <paramref name="team"/> asks for a side (0 spies, 1 mercenaries, 255 to watch); -1 leaves it to the server.
     /// </summary>
-    public void Join(JoinTarget target, string? password = null, string? ticket = null, string? masterId = null)
+    public void Join(JoinTarget target, string? password = null, string? ticket = null, string? masterId = null,
+        int team = -1)
     {
         ArgumentNullException.ThrowIfNull(target);
-        AccountService.Get(GetTree()).PrepareAppearance(() => JoinPrepared(target, password, ticket, masterId));
+        AccountService.Get(GetTree()).PrepareAppearance(() => JoinPrepared(target, password, ticket, masterId, team));
     }
 
-    private void JoinPrepared(JoinTarget target, string? password, string? ticket, string? masterId)
+    private void JoinPrepared(JoinTarget target, string? password, string? ticket, string? masterId, int team)
     {
         ArgumentNullException.ThrowIfNull(target);
         EndVisit();
         LastError = null;
         _visitMasterId = masterId ?? target.MasterId;
         _visitPassword = password;
-        StartVisit(new OnlineClient(target, ClientSettings(password, ticket: ticket), _clock.NowMicroseconds));
+        StartVisit(new OnlineClient(target, ClientSettings(password, ticket: ticket) with { PreferredTeam = team }, _clock.NowMicroseconds));
     }
 
     /// <summary>The same lobby and travel flow through the site's granted WebSocket gateway.</summary>

@@ -50,10 +50,22 @@ public static class MenuSessions
     public static (SessionSide Spies, SessionSide Mercs)? Sides(ServerEntry session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.MaxPlayers < 2 || session.MaxPlayers % 2 != 0) return null;
-        int spies = session.PlayerTeams.Count(t => t == Spies), mercs = session.PlayerTeams.Count(t => t == Mercs);
-        int half = session.MaxPlayers / 2;
-        return spies + mercs != session.Players || spies > half || mercs > half
+        return Sides(session.Players, session.MaxPlayers, session.PlayerTeams);
+    }
+
+    /// <summary>The same from the counts and every listed player's side. Bots have a side but no count, so they give null.</summary>
+    public static (SessionSide Spies, SessionSide Mercs)? Sides(int players, int maxPlayers, IEnumerable<byte> teams)
+    {
+        ArgumentNullException.ThrowIfNull(teams);
+        if (maxPlayers < 2 || maxPlayers % 2 != 0) return null;
+        int spies = 0, mercs = 0, half = maxPlayers / 2;
+        foreach (byte team in teams)
+        {
+            if (team == Spies) spies++;
+            else if (team == Mercs) mercs++;
+        }
+
+        return spies + mercs != players || spies > half || mercs > half
             ? null : (new SessionSide(spies, half), new SessionSide(mercs, half));
     }
 

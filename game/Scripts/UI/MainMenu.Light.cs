@@ -34,14 +34,14 @@ public partial class MainMenu
     private bool _light;
     private bool? _lightCompact, _lightTight;
     private LightBackdrop? _backdrop;
-    private PanelContainer? _topBar, _footer;
+    private LightTopBar? _topBar;
+    private PanelContainer? _footer;
     private VBoxContainer? _left, _right, _messagePanel;
-    private Label? _heading, _online, _brand, _accountName, _accountLevel, _messageTitle, _messageText, _sessionsTitle, _version, _selectKey, _quitKey;
+    private Label? _heading, _messageTitle, _messageText, _sessionsTitle, _version, _selectKey, _quitKey;
     private Control? _sessionsHeader, _selectHint;
     private LightRow? _primary, _bots, _find, _host, _hub, _address, _training, _notNow;
     private LightButton? _retry, _notice;
     private readonly List<LightSessionRow> _sessionRows = [];
-    private readonly List<LightButton> _barButtons = [];
     private readonly List<LightButton> _footerLinks = [];
     private readonly Dictionary<string, int> _pings = new(StringComparer.Ordinal);
     private LightAction _action;
@@ -50,7 +50,7 @@ public partial class MainMenu
     private double _requery;
     private int _installedMaps;
     private string _botMap = string.Empty;
-    private bool _startingBots, _padInUse;
+    private bool _startingBots;
 
     /// <summary>The large action (tests).</summary>
     internal LightRow? PrimaryRow => _primary;
@@ -69,7 +69,11 @@ public partial class MainMenu
         _botMap = BotSetup(maps).Map;
         _backdrop = new LightBackdrop(BackdropMaps.Select(m => MapImages.Loading(maps, m, merc: false, seed: 0)).FirstOrDefault(p => p is not null));
         PageCanvas.AddChild(_backdrop);
-        BuildLightBar();
+        // This page's own tab only marks where the player is.
+        _topBar = new LightTopBar(LightTab.Home, () => _primary?.GrabFocus());
+        PageCanvas.AddChild(_topBar);
+        AccountButton = _topBar.AccountButton;
+        OptionsButton = _topBar.OptionsButton;
         BuildLightRows();
         BuildLightSessions();
         BuildLightFooter();
@@ -98,59 +102,6 @@ public partial class MainMenu
     }
 
     // ---- building ---------------------------------------------------------------------------------------------------
-
-    private void BuildLightBar()
-    {
-        _topBar = new PanelContainer { Name = "TopBar", AnchorRight = 1f };
-        PageCanvas.AddChild(_topBar);
-        var line = new HBoxContainer { Name = "Line" };
-        line.AddThemeConstantOverride("separation", 0);
-        _topBar.AddChild(line);
-        line.AddChild(new LightMark());
-        _brand = UiLight.Label("Brand", " OpenSCCT", 23, UiLight.Text, UiLight.Wide);
-        line.AddChild(_brand);
-        line.AddChild(new Control { Name = "BrandGap", CustomMinimumSize = new Vector2(16f, 0f), MouseFilter = MouseFilterEnum.Ignore });
-        // This page's own tab: it only marks where the player is.
-        BarButton(line, "TabHome", "Home", () => _primary?.GrabFocus(), current: true);
-        BarButton(line, "TabPlay", "Play", () => FrontEnd.ShowServerBrowser(GetTree()));
-        BarButton(line, "Armoury", "Armoury", () => FrontEnd.ShowArmoury(GetTree()));
-        BarButton(line, "StatsPage", "Career", () => FrontEnd.ShowStats(GetTree()));
-        BarButton(line, "Tutorials", "Learn", () => TutorialsScreen.Show(GetTree()));
-        line.AddChild(new Control { Name = "Gap", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
-        _online = UiLight.Label("PlayersOnline", string.Empty, 18, UiLight.Dim);
-        _online.VerticalAlignment = VerticalAlignment.Center;
-        line.AddChild(_online);
-        AccountButton = BuildLightAccount(line);
-        OptionsButton = BarButton(line, "Options", "Options", () => FrontEnd.ShowOptions(GetTree()));
-    }
-
-    private LightButton BarButton(Container parent, string name, string text, Action pressed, bool current = false)
-    {
-        var button = new LightButton(name, pressed, underlined: current) { Text = text };
-        _barButtons.Add(button);
-        parent.AddChild(button);
-        return button;
-    }
-
-    /// <summary>The player's name with the level beside it.</summary>
-    private LightButton BuildLightAccount(Container parent)
-    {
-        LightButton button = BarButton(parent, "Account", string.Empty, () => FrontEnd.ShowAccount(GetTree()));
-        var line = new HBoxContainer { Name = "AccountLine", MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
-        line.AddThemeConstantOverride("separation", 10);
-        line.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        _accountName = UiLight.Label("AccountName", string.Empty, 18, UiLight.Text, UiLight.Semi);
-        _accountName.ClipText = true;
-        _accountName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        _accountLevel = UiLight.Label("AccountLevel", string.Empty, 16, UiLight.Text, UiLight.Semi);
-        _accountLevel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        _accountLevel.AddThemeStyleboxOverride("normal", UiLight.Fill(UiLight.Line, 9f, 1f));
-        line.AddChild(_accountName);
-        line.AddChild(_accountLevel);
-        button.AddChild(line);
-        button.Relit = lit => _accountName.AddThemeColorOverride("font_color", lit ? UiLight.Ink : UiLight.Text);
-        return button;
-    }
 
     private void BuildLightRows()
     {
@@ -267,12 +218,12 @@ public partial class MainMenu
         line.AddChild(new Control { Name = "Gap", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         var hint = new HBoxContainer { Name = "SelectHint", MouseFilter = MouseFilterEnum.Ignore };
         hint.AddThemeConstantOverride("separation", 9);
-        _selectKey = KeyCap("Enter");
+        _selectKey = UiLight.KeyCap("Enter");
         hint.AddChild(_selectKey);
         hint.AddChild(UiLight.Label("SelectText", "Select", 16, UiLight.Note));
         _selectHint = hint;
         line.AddChild(hint);
-        _quitKey = KeyCap("Esc");
+        _quitKey = UiLight.KeyCap("Esc");
         line.AddChild(new Control { Name = "KeyGap", CustomMinimumSize = new Vector2(16f, 0f), MouseFilter = MouseFilterEnum.Ignore });
         line.AddChild(_quitKey);
         QuitButton = Link("Quit", "Quit", AskQuit);
@@ -288,17 +239,6 @@ public partial class MainMenu
         }
     }
 
-    private static Label KeyCap(string key)
-    {
-        Label cap = UiLight.Label("Key", key, 15, UiLight.Text, UiLight.Semi);
-        StyleBoxFlat box = UiLight.Fill(Colors.Transparent, 8f, 2f);
-        box.BorderColor = new Color("7d9297");
-        box.SetBorderWidthAll(1);
-        cap.AddThemeStyleboxOverride("normal", box);
-        cap.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        return cap;
-    }
-
     // ---- layout -----------------------------------------------------------------------------------------------------
 
     /// <summary>Two sets of sizes: the full one, and one for small windows with smaller type and no map pictures.</summary>
@@ -309,20 +249,10 @@ public partial class MainMenu
         {
             _lightCompact = compact;
             _lightTight = tight;
-            float edge = compact ? 20f : 48f, bar = compact ? 56f : 72f, foot = compact ? 44f : 56f, bottom = foot + (compact ? 22f : tight ? 28f : 44f);
+            float edge = compact ? 20f : 48f, foot = compact ? 44f : 56f, bottom = foot + (compact ? 22f : tight ? 28f : 44f);
             _backdrop!.Compact = compact;
-            _topBar!.OffsetBottom = bar;
-            _topBar.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Bar, edge));
             _footer!.OffsetTop = -foot;
             _footer.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Bar, edge));
-            _brand!.Visible = !compact;
-            foreach (LightButton button in _barButtons)
-            {
-                button.Padding = compact ? 12f : 20f;
-                button.AddThemeFontSizeOverride("font_size", compact ? 17 : 20);
-                button.Relight();
-            }
-
             _left!.OffsetLeft = edge;
             _left.OffsetRight = edge + (compact ? 400f : 600f);
             _left.OffsetTop = _left.OffsetBottom = -bottom;
@@ -351,27 +281,12 @@ public partial class MainMenu
             }
         }
 
-        // The narrowest bar leaves the count out: names and places come first.
-        _online!.Visible = LayoutSize.X >= 900f;
-        FitAccount();
+        _topBar!.Fit(compact, compact ? 20f : 48f, LayoutSize.X);
         // The heading gives way when a notice or an extra row needs its room.
-        float room = LayoutSize.Y + _left!.OffsetBottom - _topBar!.OffsetBottom - 8f;
+        float room = LayoutSize.Y + _left!.OffsetBottom - _topBar.OffsetBottom - 8f;
         float rows = _left.GetChildren().OfType<Control>().Where(c => c.Visible && c != _heading).Sum(c => c.GetCombinedMinimumSize().Y);
         bool fits = rows + _heading!.GetCombinedMinimumSize().Y <= room;
         if (_heading.Visible != fits) _heading.Visible = fits;
-    }
-
-    /// <summary>The account button takes its size from the name and level it holds, up to a limit.</summary>
-    private void FitAccount()
-    {
-        if (_accountName is null || AccountButton is null) return;
-        bool compact = _lightCompact == true;
-        int size = compact ? 16 : 18;
-        _accountName.AddThemeFontSizeOverride("font_size", size);
-        float name = _accountName.GetThemeFont("font").GetStringSize(_accountName.Text, HorizontalAlignment.Left, -1f, size).X + 2f;
-        _accountName.CustomMinimumSize = new Vector2(Math.Min(name, compact ? 130f : LayoutSize.X < 1500f ? 160f : 260f), 0f);
-        float level = _accountLevel!.Visible ? _accountLevel.GetCombinedMinimumSize().X + 10f : 0f;
-        AccountButton.CustomMinimumSize = new Vector2(_accountName.CustomMinimumSize.X + level + (compact ? 24f : 40f), 0f);
     }
 
     // ---- content ----------------------------------------------------------------------------------------------------
@@ -428,9 +343,7 @@ public partial class MainMenu
         ArrangeRows([.. shown]);
         ShowSessions(waiting, maps, offline, looking);
 
-        _online!.Text = offline ? "Offline " : _data.Status is { Unavailable: false, Value.PlayersOnline: { } count }
-            ? string.Create(CultureInfo.InvariantCulture, $"{count:N0} online ") : string.Empty;
-        ShowLightAccount();
+        _topBar!.Show(_data);
         string announcement = string.Join(' ', _data.Announcement.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         _notice!.Text = announcement;
         _notice.TooltipText = announcement;
@@ -487,17 +400,6 @@ public partial class MainMenu
         }
 
         SetShown(message, waiting.Count == 0);
-    }
-
-    private void ShowLightAccount()
-    {
-        AccountInfo? account = _data!.SignedIn ? _data.Account : null;
-        PlayerRank rank = RankBadge.OfAccount(account);
-        _accountName!.Text = !_data.SignedIn ? "Sign in" : account?.Name is { Length: > 0 } name ? name : "Signed in";
-        _accountLevel!.Text = rank.IsNone ? string.Empty : RankBadge.Text(rank);
-        _accountLevel.Visible = !rank.IsNone;
-        AccountButton!.TooltipText = rank.IsNone ? _accountName.Text : _accountName.Text + "\n" + RankBadge.Describe(rank);
-        FitAccount();
     }
 
     /// <summary>Shows these rows in this order. A row that goes takes the focus back to the large action.</summary>
@@ -653,18 +555,9 @@ public partial class MainMenu
     {
         FitLight();
         PollPings(delta);
-        bool pad = SettingsStore.Current.Pad.Enabled && _padInUse;
-        string select = pad ? "A" : "Enter", quit = pad ? "B" : "Esc";
+        string select = _topBar!.KeyName("Enter", "A"), quit = _topBar.KeyName("Esc", "B");
         if (_selectKey!.Text != select) _selectKey.Text = select;
         if (_quitKey!.Text != quit) _quitKey.Text = quit;
-    }
-
-    /// <summary>The key hints follow the device in use.</summary>
-    public override void _Input(InputEvent @event)
-    {
-        if (!_light) return;
-        if (@event is InputEventJoypadButton or InputEventJoypadMotion { AxisValue: > 0.5f or < -0.5f }) _padInUse = true;
-        else if (@event is InputEventMouseMotion or InputEventMouseButton || (@event is InputEventKey && !PadMenus.ButtonPressedNear(Time.GetTicksMsec()))) _padInUse = false;
     }
 
     /// <summary>Escape asks to quit, as the page's Quit does in the other looks.</summary>
