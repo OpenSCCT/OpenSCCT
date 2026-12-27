@@ -326,6 +326,20 @@ public static class AiK
     /// <summary>A bullet line that stops within this distance of the aim point (uu) reaches the target: the floor under a lying body, the wall at his back.</summary>
     public const float ShotCoverSlack = 60f;
 
+    /// <summary>How far outside a standing or crouched body's cylinder (uu) the world may stop a bullet that still counts as reaching it.</summary>
+    public const float BodyShotMargin = 4f;
+
+    /// <summary>Seconds a merc shoots at one spy without hurting him before he looks for a better spot: his chest in the open, and only a part of him showing.</summary>
+    public const float FruitlessOpenSeconds = 4f;
+
+    public const float FruitlessCoveredSeconds = 0.8f;
+
+    /// <summary>Beyond this range (uu) misses are spread, not cover, and a merc does not move for them.</summary>
+    public const float FruitlessRange = 900f;
+
+    /// <summary>The longest a merc walks to a better spot before he tries his rifle again.</summary>
+    public const float RepositionSeconds = 4f;
+
     /// <summary>A merc whose shot is blocked looks for a spot with a clear shot within this distance of the spy (uu).</summary>
     public const float ClearShotRadius = 1200f;
 

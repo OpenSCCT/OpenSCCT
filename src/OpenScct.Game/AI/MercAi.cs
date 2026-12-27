@@ -707,43 +707,26 @@ public sealed partial class MercAi : AiBrain
         }
 
         FVector aimPoint = c.Position - new FVector(0f, 0f, c.Pose is { Downed: true } p ? p.CollisionHeight * MercAiK.LyingAimDrop : Bot.Personality.AimHeight);
+        // Seen is not shootable: glass and grates show a spy and stop the bullet, and a shoulder past a crate shows him
+        // with the rest behind it. The chest is tried first, then what else is in the open; with all of it covered, or
+        // with bursts that keep missing him, the merc walks to a spot with a clear shot.
+        bool open = OpenAim(c, aimPoint, out aimPoint, out bool covered);
+        if (open && Fruitless(c, covered, now))
+        {
+            _repositionUntil = now + AiK.RepositionSeconds;
+            _clearSpotFound = false;
+            _clearSpotAt = -10f;
+        }
+
+        if (now < _repositionUntil && _clearSpotFound && (Feet - _clearSpot).Size() <= ClearSpotReached) _repositionUntil = -1f;
+        if (!open || now < _repositionUntil)
+        {
+            Reposition(c, now, ref plan);
+            return;
+        }
+
         // Lead by skill alone (it used to shrink with the reaction time, so Expert led less than Normal).
         aimPoint += c.Velocity * (AiK.LeadSeconds * Difficulty.LeadFactor);
-
-        // Seen is not shootable: glass and grates show a spy and stop the bullet. With the chest covered the head is
-        // tried; with both covered the merc holds its fire and walks to a spot with a clear shot, watching him.
-        if (ShotBlocked(aimPoint))
-        {
-            FVector head = c.Position + new FVector(0f, 0f, c.Pose is { Downed: false } standing ? standing.CollisionHeight * 0.7f : 55f);
-            if (c.Pose is { Downed: true } || ShotBlocked(head))
-            {
-                _burstStart = -1f;
-                _trackSince = -1f;
-                if (now - _clearSpotAt > 1.5f)
-                {
-                    // Asked again next tick while the sweep it reads is under way; the last spot stands meanwhile.
-                    bool found = ClearShotSpot(c.Position, out FVector clear, out bool ready);
-                    if (ready)
-                    {
-                        _clearSpotAt = now;
-                        _clearSpotFound = found;
-                        _clearSpot = clear;
-                    }
-                }
-
-                if (_clearSpotFound && (Feet - _clearSpot).Size() > 60f)
-                {
-                    MoveTo(_clearSpot, now, ref plan, sneak: false);
-                    if (OpeningWay) return;
-                }
-
-                LookAt(c.Position, ref plan);
-                HeldShots++;
-                return;
-            }
-
-            aimPoint = head;
-        }
 
         // A spy far off is taken through the scope: no spread, no falloff, one shot at a time.
         bool scope = ScopeWanted(c, now);
@@ -757,7 +740,7 @@ public sealed partial class MercAi : AiBrain
             _burstStart = -1f;
             if (scoped && c.BodyVisible && c.VisibleSince >= 0f && now - c.VisibleSince >= Bot.ReactionTime)
             {
-                ScopedShot(now, aimPoint, spread, ref plan);
+                ScopedShot(now, c, aimPoint, spread, ref plan);
             }
 
             return;
@@ -824,7 +807,7 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
-        Shoot(now, aimPoint, spread, ref plan);
+        Shoot(now, aimPoint, spread, ref plan, reaches: true);
     }
 
     /// <summary>The aim error: a fresh draw every 0.25 s, from the first-shot spread to the settled one while tracking.</summary>
@@ -865,12 +848,12 @@ public sealed partial class MercAi : AiBrain
     }
 
     /// <summary>Short bursts at <paramref name="target"/> while the view is on it, not through a team mate, with a loaded clip.</summary>
-    private void Shoot(float now, FVector target, float spread, ref AiPlan plan)
+    private void Shoot(float now, FVector target, float spread, ref AiPlan plan, bool reaches = false)
     {
         float error = AimErrorTo(target);
         bool onTarget = error < spread + 3f;
         // No burst into cover: the remembered spot of a blind shot through smoke can lie behind a wall or glass too.
-        if (!onTarget || TeammateInTheWay(target) || Pawn.MyWeapon is not SWeaponDefense w || w.ClipAmmo <= 0 || ShotBlocked(target))
+        if (!onTarget || TeammateInTheWay(target) || Pawn.MyWeapon is not SWeaponDefense w || w.ClipAmmo <= 0 || !reaches && ShotBlocked(target))
         {
             _burstStart = -1f;
             return;

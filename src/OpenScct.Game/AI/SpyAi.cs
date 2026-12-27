@@ -1429,7 +1429,7 @@ public sealed partial class SpyAi : AiBrain
                 }
 
                 // Seen through glass or a grate the shot would only hit the cover: the shock is called off.
-                if (ShotBlocked(aimPoint))
+                if (BodyShotBlocked(contact, aimPoint))
                 {
                     EndShock(now, SpyAiK.ShockAbortCooldown);
                     return;

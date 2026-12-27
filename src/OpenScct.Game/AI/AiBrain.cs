@@ -386,13 +386,35 @@ public abstract partial class AiBrain
     /// damage more than <see cref="AiK.ShotCoverSlack"/> short of the target. A fake ceiling is passed once, as the
     /// rifle's trace passes it; an object bullets break does not count as cover.
     /// </summary>
-    protected bool ShotBlockedFrom(FVector from, FVector target)
+    protected bool ShotBlockedFrom(FVector from, FVector target) => ShotBlockedFrom(from, target, null);
+
+    /// <summary>The bullet line from the gun to <paramref name="target"/> on the body of <paramref name="contact"/>.</summary>
+    protected bool BodyShotBlocked(AiContact contact, FVector target) =>
+        BodyShotBlockedFrom(Pawn.MyWeapon is SWeapon gun ? gun.GetFireStart() : AiSight.Eye(Pawn), contact, target);
+
+    /// <summary>
+    /// The bullet line from <paramref name="from"/> to <paramref name="target"/> on the body of
+    /// <paramref name="contact"/>. Only a bullet that gets into his cylinder reaches him: a crate he crouches against
+    /// stops it a hand's breadth from him, well inside <see cref="AiK.ShotCoverSlack"/>.
+    /// </summary>
+    protected bool BodyShotBlockedFrom(FVector from, AiContact contact, FVector target)
+    {
+        ArgumentNullException.ThrowIfNull(contact);
+        // A lying body is longer than its cylinder: the slack stands for it.
+        return ShotBlockedFrom(from, target, contact.Pose is { Downed: true } ? null : contact);
+    }
+
+    private static bool InBody(AiContact body, FVector point) =>
+        NavFollower.Horizontal(point - body.Position) < AiK.PawnRadius + AiK.BodyShotMargin &&
+        MathF.Abs(point.Z - body.Position.Z) < (body.Pose?.CollisionHeight ?? AiK.SpyCrouchHeight) + AiK.BodyShotMargin;
+
+    private bool ShotBlockedFrom(FVector from, FVector target, AiContact? body)
     {
         FVector start = from;
         for (int pass = 0; pass < 2; pass++)
         {
             if (!World.Collision.LineCheck(out FCheckResult hit, Pawn, target, start, default, Combat.TraceHitZones.WorldFlags) ||
-                (hit.Location - target).SizeSquared() < AiK.ShotCoverSlack * AiK.ShotCoverSlack ||
+                (body is null ? (hit.Location - target).SizeSquared() < AiK.ShotCoverSlack * AiK.ShotCoverSlack : InBody(body, hit.Location)) ||
                 hit.Actor is SBasicGamePlayObject { bDamageable: true })
             {
                 return false;

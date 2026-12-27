@@ -455,11 +455,12 @@ public sealed partial class MercAi
     public int HeldShots { get; private set; }
 
     /// <summary>
-    /// A standing spot within <see cref="AiK.ClearShotRadius"/> of <paramref name="target"/> from which a bullet reaches
-    /// it: reachable on the graph, the nearest to the merc among up to 64 samples.
+    /// A standing spot within <see cref="AiK.ClearShotRadius"/> of <paramref name="contact"/> from which a bullet reaches
+    /// his chest: reachable on the graph, not where the merc stands already, the nearest to him among up to 64 samples.
     /// </summary>
-    private bool ClearShotSpot(FVector target, out FVector spot, out bool ready)
+    private bool ClearShotSpot(AiContact contact, out FVector spot, out bool ready)
     {
+        FVector target = contact.Position;
         spot = default;
         float best = float.MaxValue;
         NavGraph graph = Follower.Graph;
@@ -482,7 +483,7 @@ public sealed partial class MercAi
             }
 
             FVector floor = graph.Node(n).Floor;
-            if (ShotBlockedFrom(floor + eyeLift, target))
+            if (NavFollower.Horizontal(floor - Feet) < ClearSpotReached * 2f || BodyShotBlockedFrom(floor + eyeLift, contact, target))
             {
                 continue;
             }
@@ -492,6 +493,98 @@ public sealed partial class MercAi
         }
 
         return best < float.MaxValue;
+    }
+
+    private const float ClearSpotReached = 40f;
+
+    /// <summary>
+    /// Holds fire and walks to a spot with a clear shot at <paramref name="c"/>, watching him. With no such spot known he
+    /// walks at him, which opens the line round any cover.
+    /// </summary>
+    private void Reposition(AiContact c, float now, ref AiPlan plan)
+    {
+        _burstStart = -1f;
+        _trackSince = -1f;
+        HeldShots++;
+        bool walking = _clearSpotFound && (Feet - _clearSpot).Size() > ClearSpotReached;
+        if (now - _clearSpotAt > (walking ? AiK.RepositionSeconds : 0.5f) || _clearSpotFound && (c.Position - _clearSpotFor).Size() > 80f)
+        {
+            // Asked again next tick while the sweep it reads is under way; the last spot stands meanwhile.
+            bool found = ClearShotSpot(c, out FVector clear, out bool ready);
+            if (ready)
+            {
+                _clearSpotAt = now;
+                _clearSpotFound = found;
+                _clearSpot = clear;
+                _clearSpotFor = c.Position;
+            }
+        }
+
+        MoveTo(_clearSpotFound ? _clearSpot : c.Position, now, ref plan, sneak: false);
+        if (OpeningWay) return;
+        LookAt(c.Position, ref plan);
+    }
+
+    private FVector _clearSpotFor;
+    private Pawn? _fruitlessAt;
+    private int _fruitlessHealth;
+    private float _fruitlessSeconds;
+    private float _fruitlessTick = -1f;
+    private float _repositionUntil = -1f;
+
+    /// <summary>
+    /// Counts the time spent shooting at <paramref name="c"/> without a hit, as a player sees no blood and no hit mark.
+    /// True when it is time to move: cover the bullet line does not show (a rail, a prop, a pose) is stopping them.
+    /// </summary>
+    private bool Fruitless(AiContact c, bool covered, float now)
+    {
+        if (!ReferenceEquals(_fruitlessAt, c.Pawn) || c.Pawn.Health < _fruitlessHealth || c.Velocity.Size() > AiK.StillSpeed)
+        {
+            _fruitlessSeconds = 0f;
+        }
+
+        _fruitlessAt = c.Pawn;
+        _fruitlessHealth = c.Pawn.Health;
+        float passed = now - _fruitlessTick;
+        _fruitlessTick = now;
+        // Reloads and the time before the first burst are not misses.
+        if (passed < 0.5f && (_burstStart >= 0f || now < _pauseUntil)) _fruitlessSeconds += passed;
+        if (_fruitlessSeconds < (covered ? AiK.FruitlessCoveredSeconds : AiK.FruitlessOpenSeconds) ||
+            (c.Position - Pawn.Location).Size() > AiK.FruitlessRange)
+        {
+            return false;
+        }
+
+        _fruitlessSeconds = 0f;
+        return true;
+    }
+
+    /// <summary>
+    /// A point of <paramref name="c"/>'s body the bullets reach: the chest, the head, then a side that sticks out of his
+    /// cover. False when cover takes them all.
+    /// </summary>
+    private bool OpenAim(AiContact c, FVector chest, out FVector aim, out bool covered)
+    {
+        aim = chest;
+        covered = false;
+        if (!BodyShotBlocked(c, chest)) return true;
+        if (c.Pose is { Downed: true }) return false;
+        covered = true;
+        aim = c.Position + new FVector(0f, 0f, c.Pose is { } pose ? pose.CollisionHeight * 0.7f : 55f);
+        if (!BodyShotBlocked(c, aim)) return true;
+        if (!c.BodyVisible) return false;
+        FVector to = c.Position - Pawn.Location;
+        FVector across = new FRotator(0, to.Rotation().Yaw + 16384, 0).Vector() * AiK.PawnRadius;
+        // As near his middle as the cover allows: the cylinder is wider than the body in it.
+        for (float part = 0.25f; part < 0.7f; part += 0.2f)
+        {
+            aim = c.Position + across * part;
+            if (!BodyShotBlocked(c, aim)) return true;
+            aim = c.Position - across * part;
+            if (!BodyShotBlocked(c, aim)) return true;
+        }
+
+        return false;
     }
 
     // ---- the scope -------------------------------------------------------------------------------------------
@@ -529,7 +622,7 @@ public sealed partial class MercAi
     /// One shot through the scope when the view is on the target, not through a team mate: the scope fires single
     /// shots without spread, so the bot's own aim error decides the hit. An empty clip is reloaded inside the scope.
     /// </summary>
-    private void ScopedShot(float now, FVector target, float spread, ref AiPlan plan)
+    private void ScopedShot(float now, AiContact contact, FVector target, float spread, ref AiPlan plan)
     {
         if (Pawn.MyWeapon is not SWeaponDefense rifle)
         {
@@ -544,7 +637,7 @@ public sealed partial class MercAi
 
         float interval = rifle is Svm.PrecisionRifle ? rifle.ShotInterval : AiK.ScopeShotSeconds;
         if (now - _scopeShotAt < interval || AimErrorTo(target) > spread + AiK.ScopeAimSlack || TeammateInTheWay(target) ||
-            ShotBlocked(target))
+            BodyShotBlocked(contact, target))
         {
             return;
         }
