@@ -20,7 +20,8 @@ namespace OpenScctGame.Smoke;
 /// event log style, chosen in the real options screen (Classic with the controller, the rest with their lists), and
 /// the HUD must change as soon as the page is applied. Off also takes the location name, radar, chat, markers and pings
 /// away, the HUD editor shows the same choice, and turning them on brings them back. On River Mall when it is installed,
-/// where the location name must be the readable one; on TestRange otherwise.
+/// where the location name must be the readable one and the co-op prompt is switched where a boost is possible; on
+/// TestRange otherwise.
 /// </summary>
 public sealed class HudAreasSmoke : SmokeTest
 {
@@ -188,6 +189,31 @@ public sealed class HudAreasSmoke : SmokeTest
                 Require(Feed(hud) >= 1, "the feed did not come back");
                 Areas(hud, true);
                 Shot("back on");
+                if (!_mall)
+                {
+                    _ = Finish(null);
+                    break;
+                }
+
+                // Under a high ledge where a spy can offer his teammate a boost, facing the wall.
+                TestRange.Place(session, _ => session.ServerController, new FVector(-1561, -1451, -127), 49152);
+                TestRange.Face(pc, 49152);
+                Next();
+                break;
+            case 15 when Waited(1.5) && hud.Snapshot.Coop == HudCoopIcon.OfferLadder:
+                Require(Coop(hud), "no co-op icon while the prompt is on");
+                Shot("co-op on");
+                OpenPage(runtime);
+                Next();
+                break;
+            case 16 when Waited(0.4):
+                Pick("area_coop", HudAreas.Off);
+                SaveAndClose();
+                Next();
+                break;
+            case 17 when Waited(0.7):
+                Require(hud.Snapshot.Coop == HudCoopIcon.OfferLadder && !Coop(hud), "the co-op icon shows while the prompt is off");
+                Shot("co-op off");
                 _ = Finish(null);
                 break;
         }
@@ -223,6 +249,9 @@ public sealed class HudAreasSmoke : SmokeTest
         Expect(_root.FindChildren("*", "", true, false).OfType<OpenScctGame.Chat.ChatPanel>().First().Visible, "chat");
         void Expect(bool drawn, string area) => Require(drawn == shown, area + (drawn ? " drawn while off" : " missing while on"));
     }
+
+    private static bool Coop(HudLayer hud) =>
+        hud.ActivePage!.DrawList.Items.Any(i => i.Path.StartsWith("Coop/", StringComparison.Ordinal));
 
     private static int Feed(HudLayer hud) => hud.ActivityDrawer.DrawList.Items.Count == 0 ? 0 : hud.ActivityDrawer.VisibleCount;
 

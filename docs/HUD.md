@@ -252,9 +252,12 @@ Modern is the activity feed below. Classic passes no feed to `HudMessages`, whic
 kills, joins and match notices go to the page's game message queue with their original priorities and times. A line
 can wait behind a mission notice there. Sleeps by gas have no original text and stay silent. Off still plays the
 messages' sounds. Rows saved in `hud_layout` are the HUD editor's own Visible boxes, so a change on either page shows
-on the other. Hidden pings only hide the marks: the player can still place his own for the team. Hiding the
-interaction prompt keeps the list for choosing between several actions. Hidden chat still opens for typing. `HudAreas`
-holds the rules. `--svm-smoke=hud-areas` plays them through the options screen in a match.
+on the other. Hidden pings only hide the marks: the player can still place his own for the team. The
+interaction prompt covers the page's Speak or Hack line and the list of actions (`P_InterATT`). Every usable thing adds
+Exit to its own action, which makes that list the prompt for a single terminal too. When hidden, the list shows only
+while Use is held. Hidden chat still opens for typing. `HudAreas`
+holds the rules. `--svm-smoke=hud-areas` plays them through the options screen in a match. `--svm-smoke=hud-prompts` stands at a
+terminal and brings up the Speak line with the interaction prompt on and off.
 
 **Activity feed and contextual messages.** `HudReceiver` routes localized match events into the `HudLayer`'s
 activity feed: kills, deaths, suicides, resignations, sleeps, knockouts, joins/leaves, match notices and last-life notices.

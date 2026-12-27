@@ -25,7 +25,7 @@ public partial class OptionsMenu
         _controls["show_team_pings"].TooltipText = "The marks your team places in the world. You can still place pings for your team when this is off.";
         Check(grid, "Objective markers", "show_objective_markers", _edit.ShowObjectiveMarkers, v => _edit.ShowObjectiveMarkers = v);
         _controls["show_objective_markers"].TooltipText = "The icons over objectives and active alarms in the world.";
-        LayoutArea(grid, "Interaction prompt", "area_interaction", "Speak", "The line that names what your Use key does here. The list for choosing between several actions always shows.");
+        LayoutArea(grid, "Interaction prompt", "area_interaction", "Speak", "The list of actions near you and the Speak or Hack line. When this is off, the list shows only while you hold Use to choose from it.");
         LayoutArea(grid, "Co-op prompt", "area_coop", "Coop", "The icons for moves you can do with a teammate.");
         LayoutArea(grid, "Chat", "area_chat", "Chat", "Incoming chat messages. Opening chat to type always shows it.");
         LayoutArea(grid, "Radar", "area_radar", "Radar", "The radar in the corner.");
