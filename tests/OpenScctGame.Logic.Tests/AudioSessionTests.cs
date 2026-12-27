@@ -41,6 +41,8 @@ public sealed class AudioSessionTests
     [Fact]
     public void TheClientHearsItsStepsTheBotsAndItsSpawn()
     {
+        // The step events come with the characters' animations, in the shared content. A downloaded SteeE alone has none.
+        Assert.SkipWhen(ContentPaths.Shared is null, "The shared content is not on this PC (local only).");
         var clock = new VirtualClock();
         PlaySession session;
         try
