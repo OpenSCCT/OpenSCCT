@@ -141,6 +141,32 @@ public sealed class AiLightField
 
     public int SpotLightCount => _spots.Length;
 
+    /// <summary>
+    /// The burning flares (SFlareEmitter), set once a tick by the world: point ambient lights that light every zone
+    /// they have an open line to, as the renderer draws them (FlareLights).
+    /// </summary>
+    public List<AiLight> Flares { get; } = [];
+
+    /// <summary>The flares' shadow test (from, to), where the field was read without one of its own.</summary>
+    public Func<FVector, FVector, bool>? FlareLine { get; set; }
+
+    /// <summary>The luminance the burning flares give a point (0 out of their reach or behind something).</summary>
+    public float FlareLevel(FVector point) => Flares.Count == 0 ? 0f
+        : SvmMath.Min(ActorLightRules.LightCap, FlareTerm(point, null).Luminance);
+
+    private LightRgb FlareTerm(FVector center, FVector? normal)
+    {
+        LightRgb sum = default;
+        for (int i = 0; i < Flares.Count; i++)
+        {
+            AiLight l = Flares[i];
+            LightRgb term = Contribution(in l, center, normal);
+            if (term.Max > 0f && (FlareLine?.Invoke(l.Location, center) ?? Open(l.Location, center))) sum += term;
+        }
+
+        return sum;
+    }
+
     /// <summary>Scene time (Level.TimeSeconds) the light types are evaluated at by <see cref="LevelAt"/>.</summary>
     public float Time { get; set; }
 
@@ -219,7 +245,7 @@ public sealed class AiLightField
                 }
             }
 
-            return SvmMath.Min(ActorLightRules.LightCap, UnknownLevel + torch);
+            return SvmMath.Min(ActorLightRules.LightCap, UnknownLevel + torch + FlareTerm(center, normal).Luminance);
         }
 
         return Evaluate(center, radius, normal, mean: false, torches).Luminance;
@@ -233,7 +259,7 @@ public sealed class AiLightField
     {
         if (!HasData)
         {
-            return UnknownLevel;
+            return SvmMath.Min(ActorLightRules.LightCap, UnknownLevel + FlareLevel(center));
         }
 
         return Evaluate(center, radius, null, mean: true, null).Luminance;
@@ -320,6 +346,7 @@ public sealed class AiLightField
             }
         }
 
+        if (Flares.Count > 0) spot += FlareTerm(center, normal);
         return ActorLightRules.Combine(set, spot);
     }
 

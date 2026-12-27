@@ -187,6 +187,7 @@ public sealed partial class MercAi
         }
 
         WatchApproaches(now, ref plan);
+        OpenCameras(now, ref plan);
     }
 
     private readonly List<int> _watchYaws = new();

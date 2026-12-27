@@ -57,12 +57,12 @@ internal sealed class BotScene : IDisposable
 
     /// <summary>A match of <paramref name="spies"/> and <paramref name="mercs"/>, all spawned, walking and held.</summary>
     public static BotScene Start(int spies = 1, int mercs = 1, AiDifficulty? difficulty = null, ulong seed = 9,
-        string map = MapCatalog.TestBox, Action<GameReplicationInfo>? rules = null, AiStyle? style = null, BotGear? gear = null)
+        string map = MapCatalog.TestBox, Action<GameReplicationInfo>? rules = null, AiStyle? style = null, BotGear? gear = null, BotGear? spyGear = null)
     {
         Assert.SkipUnless(Has(map), $"The map {map} is not in this checkout (SVM_CONTENT names converted maps).");
         difficulty ??= AiDifficulty.For(AiSkill.Hard);
         var bots = new List<ServerBotSpec>();
-        for (int i = 0; i < spies; i++) bots.Add(new ServerBotSpec("SpyBot" + (i + 1), 0, difficulty));
+        for (int i = 0; i < spies; i++) bots.Add(new ServerBotSpec("SpyBot" + (i + 1), 0, difficulty) { Gear = spyGear });
         for (int i = 0; i < mercs; i++) bots.Add(new ServerBotSpec("MercBot" + (i + 1), 1, difficulty) { Style = style, Gear = gear });
         var scene = new BotScene(new AiBotMatch(new AiBotMatchSettings
         {

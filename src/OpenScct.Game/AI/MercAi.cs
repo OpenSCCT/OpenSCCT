@@ -239,6 +239,7 @@ public sealed partial class MercAi : AiBrain
         _target = null;
         _burstStart = -1f;
         _fragPhase = 0;
+        _flarePhase = 0;
         _fragObjective = null;
         _post = null;
         _postUntil = 0f;
@@ -519,6 +520,7 @@ public sealed partial class MercAi : AiBrain
 
     protected override void Act(float now, ref AiPlan plan)
     {
+        if (WatchCameras(now, ref plan)) return;
         AdvanceObjectiveArcs(now);
         plan.Crouched = false;
 
@@ -576,6 +578,12 @@ public sealed partial class MercAi : AiBrain
         {
             Reload(ref plan);
             Lights(now, ref plan);
+            return;
+        }
+
+        if (Flare(now, ref plan))
+        {
+            KeepOffBlast(ref plan);
             return;
         }
 

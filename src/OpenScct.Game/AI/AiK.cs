@@ -280,6 +280,10 @@ public static class AiK
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: below this (none of the presets) a merc leaves its equipment alone")]
     public const float MinGadgetUse = 0.15f;
 
+    /// <summary>What a route pays per node right under a burning flare, falling to nothing at the edge of its light.</summary>
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: the same weight as a believed merc close by")]
+    public const float FlarePenalty = 60f;
+
     /// <summary>What his throw then scores above the usual one, so that the rifle does not win over it.</summary>
     public const float FragOnlyBonus = 0.5f;
 

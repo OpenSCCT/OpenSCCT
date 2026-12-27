@@ -505,12 +505,21 @@ public sealed class AiController
                 sightView = camView;
             }
 
+            // So does a merc in the camera network; a camera that was shot out shows nothing.
+            bool network = false, blind = false;
+            if (Brain is MercAi watcher && watcher.CameraView(out FVector netEye, out FRotator netView, out blind))
+            {
+                sightEye = netEye;
+                sightView = netView;
+                network = true;
+            }
+
             float zoom = pawn is SPAWNDEFENSE ? Zoom() : 1f;
             foreach (Pawn enemy in Enemies)
             {
-                AiSighting s = AiSight.Look(World, sightEye, sightView, Controller.FovAngle, mode, enemy, Difficulty, zoom);
+                AiSighting s = blind ? default : AiSight.Look(World, sightEye, sightView, Controller.FovAngle, mode, enemy, Difficulty, zoom);
                 bool bodyVisible = s.Visible;
-                if (mode == AiVisionMode.Motion)
+                if (mode == AiVisionMode.Motion && !network)
                 {
                     AiSighting tracked = Motion.Look(Controller, eye, Controller.Rotation, Controller.FovAngle, enemy);
                     if (tracked.Strength > s.Strength)
@@ -588,7 +597,9 @@ public sealed class AiController
     private AiInput Turn(AiPlan plan, float dt)
     {
         AiInput input = plan.Keys;
-        FRotator view = Controller.Rotation;
+        // In a cam view the mouse turns the cam, from where it points; no key given leaves it there.
+        var cam = SteeredCam(Controller);
+        FRotator view = cam is not null ? new FRotator(cam.iPitch, cam.iYaw, 0) : Controller.Rotation;
         // The scoped aim is slow (merc-scope.md rule 6): the bot turns it no faster than a player's scope does.
         float turnRate = Controller.bBinocularVision && _pawn is SPAWNDEFENSE
             ? SvmMath.Min(Difficulty.TurnRateDegrees, AiK.ScopeTurnDegrees)
@@ -608,7 +619,7 @@ public sealed class AiController
             int want = ((wantPitch + 32768) & 0xFFFF) - 32768;
             pitch = cur + Math.Clamp(want - cur, -maxStep, maxStep);
         }
-        else
+        else if (cam is null)
         {
             // Level the view back out while walking.
             int cur = ((pitch + 32768) & 0xFFFF) - 32768;
@@ -642,6 +653,11 @@ public sealed class AiController
 
         return input;
     }
+
+    /// <summary>The camera this controller's mouse turns now: a sticky cam or a network camera it controls, else null.</summary>
+    internal static SOrientableObject? SteeredCam(SPlayerController controller) =>
+        OpenScct.Game.Equipment.GadgetStates.InStickyCamViewState(controller) && controller.SBPawn is { UsedObject: SOrientableObject cam } pawn &&
+        (cam is not SCamNetwork shared || ReferenceEquals(shared.aUsedByPawn, pawn)) ? cam : null;
 
     private void Stance(SBasePawn pawn, ref AiInput input, bool? crouched, float now)
     {
