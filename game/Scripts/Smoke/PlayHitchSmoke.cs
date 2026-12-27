@@ -25,9 +25,10 @@ namespace OpenScctGame.Smoke;
 /// collections and their pause per minute and the allocation rate. <c>--svm-play=</c> picks another map,
 /// <c>SVM_HITCH_BOTS</c> the number of bots, and <c>SVM_HITCH_TOUR=1</c> moves the player to another start or objective of
 /// the map every two seconds while his view turns, so the whole map is drawn. A second summary line has the server
-/// thread's tick times. docs/TESTING-PLAY.md#frame-time.
+/// thread's tick times. The smoke also fails above <see cref="MaxFinalizable"/> finalizable objects a frame. Places of a map
+/// are compared with the switches in PlayHitchSmoke.Places.cs. docs/TESTING-PLAY.md#frame-time.
 /// </summary>
-public sealed class PlayHitchSmoke : SmokeTest
+public sealed partial class PlayHitchSmoke : SmokeTest
 {
     public const string TestName = "play-hitch";
 
@@ -51,6 +52,12 @@ public sealed class PlayHitchSmoke : SmokeTest
 
     private const double SlowMs = 20.0;
 
+    /// <summary>
+    /// Objects with a finalizer a frame may leave to the garbage collector. They set how long each collection stops the
+    /// game: 45 to 67 a frame gave pauses of 12 to 30 ms, 10 to 15 a frame about 8 ms.
+    /// </summary>
+    public const double MaxFinalizable = 30.0;
+
     /// <summary>Frames longer than this are printed with what ran in them (<c>SVM_HITCH_LOG_MS</c>, default 20).</summary>
     private double _logMs = SlowMs;
 
@@ -62,6 +69,9 @@ public sealed class PlayHitchSmoke : SmokeTest
     private List<FVector>? _stops;
     private int _stop;
     private long _tickCount;
+    private int _textureStamp;
+    private long _finalizable;
+    private int _finalizableFrames;
     private readonly List<double> _serverMs = new(1 << 13);
     private PlayRoot? _root;
     private double _measureFrom = -1;
@@ -111,6 +121,12 @@ public sealed class PlayHitchSmoke : SmokeTest
 
         if (!_root.IsLoaded || _root.Session is not { } session || session.LocalPawn is null)
         {
+            // Dead, waiting to respawn: those frames are not measured, and the wait is no long frame either.
+            if (_measureFrom >= 0)
+            {
+                Sample(Stopwatch.GetTimestamp(), out _, out _, out _, out _, out _, out _);
+            }
+
             return SmokeResult.Running;
         }
 
@@ -119,6 +135,7 @@ public sealed class PlayHitchSmoke : SmokeTest
             return Finish(SmokeResult.Fail("server failed: " + failure.Message));
         }
 
+        KeepWalking(_root);
         long now = Stopwatch.GetTimestamp();
         if (_measureFrom < 0)
         {
@@ -132,7 +149,9 @@ public sealed class PlayHitchSmoke : SmokeTest
             _logMs = double.TryParse(System.Environment.GetEnvironmentVariable("SVM_HITCH_LOG_MS"), NumberStyles.Float, CultureInfo.InvariantCulture, out double logMs)
                 ? logMs
                 : SlowMs;
+            SizeWindow(context.Tree.Root);
             RenderingServer.ViewportSetMeasureRenderTime(context.Tree.Root.GetViewportRid(), true);
+            Diagnostics.ViewportTimings.SetMeasuring(true);
             _measureFrom = context.ElapsedSeconds + WarmupSeconds;
             _measureUntil = _measureFrom + seconds;
             _host = session.Host;
@@ -157,6 +176,7 @@ public sealed class PlayHitchSmoke : SmokeTest
                 _gcStart[i] = GC.CollectionCount(i);
             }
 
+            Render.Projectors.SpyShadowProjector.ResetStatistics();
             _tickCount = _host?.TickTimes.Count ?? 0;
             _pauseStart = GC.GetTotalPauseDuration();
             _allocStart = GC.GetTotalAllocatedBytes(false);
@@ -171,6 +191,13 @@ public sealed class PlayHitchSmoke : SmokeTest
             _tickCount = count;
         }
 
+        if (gc[0] > 0)
+        {
+            _finalizable += GC.GetGCMemoryInfo(GCKind.Any).FinalizationPendingCount;
+            _finalizableFrames = _frames.Count;
+        }
+
+        NotePlace(context.Tree.Root, context.ElapsedSeconds - _startSeconds, frameMs, _root.Stats.LastSimMs, _root.Stats.LastViewMs, allocMain, pauseMs, pipes, serverMs, session.LocalPawn, session.LocalController?.Rotation.Yaw ?? 0);
         if (_tour && session.LocalController is { } viewer)
         {
             viewer.Rotation = new FRotator(0, (int)((context.ElapsedSeconds - _startSeconds) * 40000.0) & 0xffff, 0);
@@ -179,9 +206,10 @@ public sealed class PlayHitchSmoke : SmokeTest
         if (frameMs > _logMs)
         {
             _slow.Add(string.Create(CultureInfo.InvariantCulture,
-                $"f={Engine.GetProcessFrames()} t={context.ElapsedSeconds - _startSeconds:F2} at={DateTime.Now.AddMilliseconds(-frameMs):HH:mm:ss.fff} frame={frameMs:F1} sim={_root.Stats.LastSimMs:F1} view={_root.Stats.LastViewMs:F1} ticks={ticks} gc0={gc[0]} gc1={gc[1]} gc2={gc[2]} pause={pauseMs:F1} allocKB={alloc / 1024} mainKB={allocMain / 1024} pipelines={pipes:F0} serverGap={gap / 1000.0:F1} serverTick={serverMs:F1} process={Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:F1} physics={Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:F1} renderCpu={RenderingServer.ViewportGetMeasuredRenderTimeCpu(context.Tree.Root.GetViewportRid()):F1} setupCpu={RenderingServer.GetFrameSetupTimeCpu():F1} gpu={RenderingServer.ViewportGetMeasuredRenderTimeGpu(context.Tree.Root.GetViewportRid()):F1} draws={Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):F0} gcPromotedKB={(gc[0] > 0 ? GC.GetGCMemoryInfo(GCKind.Any).PromotedBytes / 1024 : 0)} gcPinned={(gc[0] > 0 ? GC.GetGCMemoryInfo(GCKind.Any).PinnedObjectsCount : 0)} gcFinal={(gc[0] > 0 ? GC.GetGCMemoryInfo(GCKind.Any).FinalizationPendingCount : 0)} heapMB={(gc[0] > 0 ? GC.GetGCMemoryInfo(GCKind.Any).HeapSizeBytes / 1048576 : 0)} vramMB={Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:F1} view={session.LocalPawn.Location} yaw={session.LocalController?.Rotation.Yaw}"));
+                $"f={Engine.GetProcessFrames()} t={context.ElapsedSeconds - _startSeconds:F2} at={DateTime.Now.AddMilliseconds(-frameMs):HH:mm:ss.fff} frame={frameMs:F1} sim={_root.Stats.LastSimMs:F1} view={_root.Stats.LastViewMs:F1} ticks={ticks} gc0={gc[0]} gc1={gc[1]} gc2={gc[2]} pause={pauseMs:F1} allocKB={alloc / 1024} mainKB={allocMain / 1024} pipelines={pipes:F0} globalTextures={Render.ShaderGlobals.TextureStamp - _textureStamp} lastTexture={Render.ShaderGlobals.LastTexture} serverGap={gap / 1000.0:F1} serverTick={serverMs:F1} process={Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:F1} physics={Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:F1} renderCpu={RenderingServer.ViewportGetMeasuredRenderTimeCpu(context.Tree.Root.GetViewportRid()):F1} setupCpu={RenderingServer.GetFrameSetupTimeCpu():F1} gpu={RenderingServer.ViewportGetMeasuredRenderTimeGpu(context.Tree.Root.GetViewportRid()):F1} draws={Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):F0} gcPromotedKB={(gc[0] > 0 ? GC.GetGCMemoryInfo(GCKind.Any).PromotedBytes / 1024 : 0)} gcPinned={(gc[0] > 0 ? GC.GetGCMemoryInfo(GCKind.Any).PinnedObjectsCount : 0)} gcFinal={(gc[0] > 0 ? GC.GetGCMemoryInfo(GCKind.Any).FinalizationPendingCount : 0)} heapMB={(gc[0] > 0 ? GC.GetGCMemoryInfo(GCKind.Any).HeapSizeBytes / 1048576 : 0)} vramMB={Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:F1} view={session.LocalPawn.Location} yaw={session.LocalController?.Rotation.Yaw}"));
         }
 
+        _textureStamp = Render.ShaderGlobals.TextureStamp;
         if (context.ElapsedSeconds < _measureUntil)
         {
             return SmokeResult.Running;
@@ -222,12 +250,15 @@ public sealed class PlayHitchSmoke : SmokeTest
     {
         if (_stops is null)
         {
-            _stops = [];
-            foreach (Actor a in host.World.Level.AllActors<Actor>())
+            _stops = StopsAsked() ?? [];
+            if (_stops.Count == 0)
             {
-                if (!a.bDeleteMe && a is PlayerStart or SObjective)
+                foreach (Actor a in host.World.Level.AllActors<Actor>())
                 {
-                    _stops.Add(a.Location);
+                    if (!a.bDeleteMe && a is PlayerStart or SObjective)
+                    {
+                        _stops.Add(a.Location);
+                    }
                 }
             }
         }
@@ -235,7 +266,7 @@ public sealed class PlayHitchSmoke : SmokeTest
         if (_root?.Session?.ServerController?.Pawn is SBasePawn { bDeleteMe: false, Health: > 0 } pawn && _stops.Count > 0)
         {
             pawn.Health = 100;
-            pawn.SetLocation(_stops[_stop++ % _stops.Count]);
+            PlaceNear(pawn, _stops[_stop++ % _stops.Count]);
         }
     }
 
@@ -288,14 +319,18 @@ public sealed class PlayHitchSmoke : SmokeTest
         double perMin(int gen) => (GC.CollectionCount(gen) - _gcStart[gen]) / minutes;
         double pauseMs = (GC.GetTotalPauseDuration() - _pauseStart).TotalMilliseconds;
         double allocMBs = (GC.GetTotalAllocatedBytes(false) - _allocStart) / (1024.0 * 1024.0) / seconds;
+        double finalizable = _finalizable / (double)Math.Max(1, _finalizableFrames);
         string summary = string.Create(CultureInfo.InvariantCulture,
-            $"seconds={seconds:F0} frames={_frames.Count} frame ms p50={P(0.5):F1} p95={P(0.95):F1} p99={P(0.99):F1} p999={P(0.999):F1} max={(sorted.Count > 0 ? sorted[^1] : 0):F1} over20={over20} over{_limit:F0}={overLimit} gc/min gen0={perMin(0):F1} gen1={perMin(1):F1} gen2={perMin(2):F1} pause ms/min={pauseMs / minutes:F1} alloc MB/s={allocMBs:F2} server ticks={_serverTicks} gc mode={(System.Runtime.GCSettings.IsServerGC ? "server" : "workstation")} latency={System.Runtime.GCSettings.LatencyMode} models read={Render.Characters.SkeletalModel.FilesRead} reused={Render.Characters.SkeletalModel.Reused} quad surfaces={Render.Particles.QuadBuffer.Built} fallbacks={Render.Particles.QuadBuffer.Fallbacks}");
+            $"seconds={seconds:F0} frames={_frames.Count} frame ms p50={P(0.5):F1} p95={P(0.95):F1} p99={P(0.99):F1} p999={P(0.999):F1} max={(sorted.Count > 0 ? sorted[^1] : 0):F1} over20={over20} over{_limit:F0}={overLimit} gc/min gen0={perMin(0):F1} gen1={perMin(1):F1} gen2={perMin(2):F1} pause ms/min={pauseMs / minutes:F1} alloc MB/s={allocMBs:F2} finalizable/frame={finalizable:F1} server ticks={_serverTicks} gc mode={(System.Runtime.GCSettings.IsServerGC ? "server" : "workstation")} latency={System.Runtime.GCSettings.LatencyMode} models read={Render.Characters.SkeletalModel.FilesRead} reused={Render.Characters.SkeletalModel.Reused} quad surfaces={Render.Particles.QuadBuffer.Built} fallbacks={Render.Particles.QuadBuffer.Fallbacks}");
         foreach (string line in _slow)
         {
             GD.Print("SVM_HITCH slow " + line);
         }
 
         GD.Print("SVM_HITCH summary " + summary);
+        GD.Print(string.Create(CultureInfo.InvariantCulture,
+            $"SVM_HITCH shadow searches={Render.Projectors.SpyShadowProjector.Searches} ms={Render.Projectors.SpyShadowProjector.SearchMs:F1} longest={Render.Projectors.SpyShadowProjector.LongestSearchMs:F2} prepared={Render.Projectors.SpyShadowProjector.Prepared.Meshes} meshes in {Render.Projectors.SpyShadowProjector.Prepared.Ms:F0} ms"));
+        ReportPlaces();
         var server = new List<double>(_serverMs);
         server.Sort();
         double S(double q) => server.Count == 0 ? 0 : server[Math.Min(server.Count - 1, (int)(q * server.Count))];
@@ -311,6 +346,11 @@ public sealed class PlayHitchSmoke : SmokeTest
             Render.SpotShadowLight.EnsureGlobals(pack);
             if (Render.ShaderGlobals.TextureStamp != stamp)
                 return SmokeResult.Fail("a spot light coming into view sets the attenuation texture again: " + summary);
+        }
+
+        if (finalizable > MaxFinalizable)
+        {
+            return SmokeResult.Fail(string.Create(CultureInfo.InvariantCulture, $"{finalizable:F1} finalizable objects a frame (limit {MaxFinalizable}): ") + summary);
         }
 
         if (overLimit == 0)
@@ -339,6 +379,7 @@ public sealed class PlayHitchSmoke : SmokeTest
             _host.BeforeWorldTick -= OnServerTick;
         }
 
+        Diagnostics.ViewportTimings.SetMeasuring(false);
         _root?.QueueFree();
         return SmokeResult.Running;
     }

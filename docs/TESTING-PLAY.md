@@ -333,6 +333,19 @@ the limit. Run it with a window; `SVM_AUDIO_MUTE=1` keeps it quiet. `--svm-play=
 two seconds and turns the view all the time: standing still shows none of the hitches of things coming into view.
 `SVM_HITCH server` gives the server thread's tick times, and the slow lines have the render times and draw calls too.
 
+To compare places of a map:
+
+- `SVM_HITCH_STOPS=x,y,z;x,y,z` gives the tour its own stops, such as an outdoor and an indoor route.
+- `SVM_HITCH_WALK=1` holds the forward key. With the tour the player walks in circles. Rain sheets, sound routes and
+  light choice follow the camera's place, so a player who only turns does not pay for them.
+- `SVM_HITCH_SIZE=1920x1080` sets the picture size. The window's default is 1152 x 648.
+- `SVM_HITCH place` lines sum up each zone. `SVM_HITCH_CSV=file` writes every frame.
+
+`finalizable/frame` in the summary counts the objects with a finalizer that each frame leaves to the garbage collector.
+It does not depend on the load of the machine. The smoke fails above 30 a frame, because they set the length of every
+collection's pause. A slow line's `globalTextures` counts the global shader textures set in that frame, with the name of
+the last one.
+
 ```
 set SVM_AUDIO_MUTE=1
 tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game -- --svm-smoke=play-hitch --svm-smoke-timeout=300
@@ -368,7 +381,7 @@ tour, 15 s a run, three interleaved runs of each build:
 | SteeE | 5.3, 4.3, 4.1 | 6.0, 5.6, 6.6 | 11, 11, 11 | 10, 10, 14 |
 
 Other work ran on the machine, so the slower figures of a row are load. Most of the frames that remain are .NET collections of 10 to 18 ms,
-25 to 35 a minute on every map.
+25 to 35 a minute on every map. Those pauses were the next cause, below.
 
 ## Routes and online rounds from the command line
 
