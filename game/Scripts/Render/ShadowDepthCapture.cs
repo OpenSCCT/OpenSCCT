@@ -74,14 +74,14 @@ internal sealed partial class ShadowDepthCapture : CompositorEffect
             return;
         }
 
-        _shader = ComputeShaderSource.CreateShader(_rd, ShaderPath, "svm_spot_depth", out string? error);
-        if (!_shader.IsValid)
+        // One shader and pipeline for every capture: a map with more spot lights than the shadow budget makes two captures
+        // each time a light comes into view.
+        if (!ComputeShaderSource.AcquireShared(_rd, ShaderPath, "svm_spot_depth", out _shader, out _pipeline, out string? error))
         {
             GD.PushError("svm_spot_depth: " + error);
             return;
         }
 
-        _pipeline = _rd.ComputePipelineCreate(_shader);
         _sampler = _rd.SamplerCreate(new RDSamplerState
         {
             MinFilter = RenderingDevice.SamplerFilter.Nearest,
@@ -98,16 +98,15 @@ internal sealed partial class ShadowDepthCapture : CompositorEffect
             return;
         }
 
-        Rid[] rids = [_pipeline, _shader, _sampler];
+        Rid shader = _shader;
+        Rid sampler = _sampler;
         _rd = null;
         RenderingServer.CallOnRenderThread(Callable.From(() =>
         {
-            foreach (Rid rid in rids)
+            ComputeShaderSource.ReleaseShared(rd, shader);
+            if (sampler.IsValid)
             {
-                if (rid.IsValid)
-                {
-                    rd.FreeRid(rid);
-                }
+                rd.FreeRid(sampler);
             }
         }));
     }
