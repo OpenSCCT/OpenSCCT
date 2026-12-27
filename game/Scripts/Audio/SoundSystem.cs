@@ -103,6 +103,12 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
     /// <summary>The pawn controlled by this machine; a spectated pawn is not locally controlled.</summary>
     public int LocalPawnId { get; set; }
 
+    /// <summary>
+    /// Raised once for each sound when it first gets loud enough to be heard: the call's path, the played sound's own
+    /// path and whether the local player's pawn made it (captions).
+    /// </summary>
+    public event Action<string, string?, bool>? Heard;
+
     /// <summary>The viewport controller; native local-pawn voices belong to it for actor-wide stops.</summary>
     public int LocalControllerId { get; set; }
 
@@ -895,6 +901,11 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
             if (!v.Virtual && !v.AmbientEligible && v.AmbientGain < 0.001f) { Virtualize(v); return; }
         }
         if (!_demoSeeking && !v.Virtual) ApplyVoice(v, dt, worldBus);
+        if (v.Unheard && !v.Virtual && Math.Max(v.AppliedGain, v.AppliedRoomGain) >= CaptionFeed.HeardGain)
+        {
+            v.Unheard = false;
+            Heard?.Invoke(v.CallPath, v.Leaf?.Path, v.ActorId != 0 && v.ActorId == LocalPawnId);
+        }
     }
 
     private void ApplyVoice(Voice v, float dt, string worldBus)
@@ -1501,6 +1512,9 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
         public int ListenerControllerId;
         public float AppliedGain;
         public float AppliedRoomGain;
+
+        /// <summary>Not yet loud enough to be heard since it started.</summary>
+        public bool Unheard;
         public float AppliedPitch;
 
         /// <summary>The bone of the actor's mesh the source follows (None: the actor's location).</summary>
@@ -1553,6 +1567,8 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
         public void Begin(string callPath, int actorId, int id, bool follow, FVector location, float priority)
         {
             Active = true;
+            Unheard = true;
+            AppliedGain = AppliedRoomGain = 0f;
             CallPath = callPath;
             ActorId = actorId;
             Id = id;

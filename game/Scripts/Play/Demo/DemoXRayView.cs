@@ -17,8 +17,8 @@ public sealed partial class DemoXRayView : Node
     private readonly Dictionary<MeshInstance3D, MeshInstance3D> _copies = new();
     private readonly HashSet<MeshInstance3D> _seen = new();
     private readonly List<MeshInstance3D> _gone = [];
-    private readonly StandardMaterial3D _spy = MaskMaterial(HudK.SpyColour);
-    private readonly StandardMaterial3D _merc = MaskMaterial(HudK.MercColour);
+    private readonly StandardMaterial3D _spy = MaskMaterial(Options.AccessibilityView.Spy);
+    private readonly StandardMaterial3D _merc = MaskMaterial(Options.AccessibilityView.Merc);
     private SubViewport? _mask;
     private Camera3D? _maskCamera;
     private TextureRect? _contour;

@@ -26,7 +26,9 @@ public partial class ChatPanel : Control
     private ChatChannel _channel;
     private bool _allowNearby, _expanded, _ready, _followLatest = true;
     private Vector2 _viewport;
-    private float _scale = 1f, _width, _historyWidth;
+    private float _scale = 1f, _screenScale = 1f, _wasText = 1f, _width, _historyWidth;
+    private bool _wasContrast;
+    private long _spoken;
     private bool _wasHubLayout;
     private HudSide _wasSide;
     private int _layoutFrames;
@@ -55,6 +57,7 @@ public partial class ChatPanel : Control
             if (ReferenceEquals(_transcript, value)) return;
             if (_ready) _transcript.Changed -= OnMessagesChanged;
             _transcript = value;
+            _spoken = value.Entries.Count > 0 ? value.Entries[^1].Id : 0;
             if (_ready)
             {
                 _transcript.Changed += OnMessagesChanged;
@@ -206,7 +209,8 @@ public partial class ChatPanel : Control
 
     public override void _Process(double delta)
     {
-        if (_viewport != LayoutScreen || _wasHubLayout != HubLayout || _wasSide != Side) ResizeSurface();
+        if (_viewport != LayoutScreen || _wasHubLayout != HubLayout || _wasSide != Side ||
+            _wasText != AccessibilityView.TextScale || _wasContrast != AccessibilityView.Current.HighContrastHud) ResizeSurface();
         if (Expanded)
         {
             if (_layoutFrames > 0)
@@ -290,8 +294,21 @@ public partial class ChatPanel : Control
         Entry.GrabFocus();
     }
 
+    /// <summary>The local player's id, whose own lines are not read aloud. Null where nothing is read aloud.</summary>
+    public Func<int>? SpeakFor { get; set; }
+
+    private void SpeakNew()
+    {
+        if (_transcript.Entries.Count == 0) return;
+        ChatEntry last = _transcript.Entries[^1];
+        if (last.Id <= _spoken) return;
+        _spoken = last.Id;
+        if (SpeakFor is { } local) ChatSpeech.Speak(last, local());
+    }
+
     private void OnMessagesChanged()
     {
+        SpeakNew();
         RememberScroll();
         if (Expanded && !_followLatest) NewMessagesButton.Show();
         RebuildMessages();
@@ -389,7 +406,7 @@ public partial class ChatPanel : Control
         row.Pop();
         if (entry.SenderName.Length > 0 && entry.Channel != ChatChannel.System)
         {
-            row.PushColor(entry.SenderTeam switch { 0 => HudK.SpyColour, 1 => HudK.MercColour, _ => UiArt.Text });
+            row.PushColor(AccessibilityView.Team(entry.SenderTeam, UiArt.Text));
             row.AddText(entry.SenderName + ": ");
             row.Pop();
         }
@@ -420,11 +437,14 @@ public partial class ChatPanel : Control
         _viewport = LayoutScreen;
         _wasHubLayout = HubLayout;
         _wasSide = Side;
-        _scale = Math.Clamp(_viewport.Y / 720f, 0.75f, 3f);
+        _wasText = AccessibilityView.TextScale;
+        _wasContrast = AccessibilityView.Current.HighContrastHud;
+        _screenScale = Math.Clamp(_viewport.Y / 720f, 0.75f, 3f);
+        _scale = _screenScale * _wasText;
         _width = Math.Min(350f * _scale, _viewport.X * 0.38f);
-        float left = 16f * _scale;
+        float left = 16f * _screenScale;
         float bottom = Bottom();
-        float height = Math.Min(235f * _scale, bottom - 16f * _scale);
+        float height = Math.Min(235f * _scale, bottom - 16f * _screenScale);
         _expandedPanel.Position = new Vector2(left, bottom - height);
         _expandedPanel.Size = new Vector2(_width, height);
         _expandedBase = new Rect2(_expandedPanel.Position, _expandedPanel.Size);
@@ -447,7 +467,7 @@ public partial class ChatPanel : Control
     }
 
     // The spy's coop icons occupy the bottom-left; merc gauges end above the bottom gutter.
-    private float Bottom() => _viewport.Y - (HubLayout ? 20f : Side == HudSide.Merc ? 16f : 120f) * _scale;
+    private float Bottom() => _viewport.Y - (HubLayout ? 20f : Side == HudSide.Merc ? 16f : 120f) * _screenScale;
 
     private void LayoutHistory()
     {
@@ -502,14 +522,14 @@ public partial class ChatPanel : Control
         foreach ((_, RichTextLabel row) in _recent)
             if (row.Visible) row.Position += new Vector2(0f, height);
         float bottom = Bottom();
-        _passivePanel.Position = new Vector2(16f * _scale, bottom - height);
+        _passivePanel.Position = new Vector2(16f * _screenScale, bottom - height);
         _passivePanel.Size = new Vector2(_width, height);
         _passiveBase = new Rect2(_passivePanel.Position, _passivePanel.Size);
         _passivePanel.Visible = !Expanded && PassiveLineCount > 0;
         // Fade the backing as the last message expires, without multiplying each message's alpha.
         if (_passivePanel.GetThemeStylebox("panel") is StyleBoxFlat style)
         {
-            style.BgColor = new Color(0.012f, 0.024f, 0.018f, 0.72f * opacity);
+            style.BgColor = _wasContrast ? new Color(0f, 0f, 0f, 0.95f * opacity) : new Color(0.012f, 0.024f, 0.018f, 0.72f * opacity);
             style.BorderColor = UiArt.Accent with { A = 0.38f * opacity };
         }
     }

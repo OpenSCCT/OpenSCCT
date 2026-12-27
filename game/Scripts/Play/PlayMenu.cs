@@ -70,10 +70,24 @@ public partial class PlayMenu : Node
         Menu.GearApplied += ApplyGear;
         _layer.AddChild(Menu);
         AddChild(_layer);
+        ScaleMenu();
+        GetViewport().SizeChanged += ScaleMenu;
+        Options.AccessibilityView.Changed += ScaleMenu;
+    }
+
+    /// <summary>The text size of the Accessibility page: a page of 1/n of the screen, drawn n times as large.</summary>
+    private void ScaleMenu()
+    {
+        if (Menu is null || !IsInsideTree()) return;
+        float scale = Render.WindowPicture.MenuScale(GetViewport().GetVisibleRect().Size);
+        Menu.Scale = Vector2.One * scale;
+        Menu.AnchorRight = Menu.AnchorBottom = 1f / scale;
     }
 
     public override void _ExitTree()
     {
+        GetViewport().SizeChanged -= ScaleMenu;
+        Options.AccessibilityView.Changed -= ScaleMenu;
         if (PlayInput is { } input) input.LocalCommand -= OnLocalCommand;
     }
 

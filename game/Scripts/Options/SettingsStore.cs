@@ -28,7 +28,14 @@ public static class SettingsStore
 
     public static string GlobalPath => ProjectSettings.GlobalizePath(FilePath);
 
-    public static GameSettings Current => _current ??= LoadCurrent();
+    public static GameSettings Current => _current ?? Use(LoadCurrent());
+
+    private static GameSettings Use(GameSettings settings)
+    {
+        _current = settings;
+        AccessibilityView.Apply(settings.Accessibility);
+        return settings;
+    }
 
     /// <summary>
     /// True in smoke runs: the settings are the defaults, whatever the player saved, and <see cref="Save"/> writes no
@@ -107,7 +114,7 @@ public static class SettingsStore
         // Launch overrides are for this run only: keep the player's file as it is.
         if (Isolated || Overrides.Count > 0)
         {
-            _current = settings;
+            Use(settings);
             Saved?.Invoke(settings);
             return Error.Ok;
         }
@@ -129,7 +136,7 @@ public static class SettingsStore
         }
 
         if (result != Error.Ok) return result;
-        _current = settings;
+        Use(settings);
         SettingsApplier.WriteStartOverrides(settings);
         UiSettings ui = UiSettings.Current;
         ui.PlayerName = settings.PlayerName;
@@ -158,5 +165,10 @@ public static class SettingsStore
     }
 
     /// <summary>Forgets the loaded settings (tests).</summary>
-    public static void Reset(GameSettings? settings = null) => _current = settings;
+    public static void Reset(GameSettings? settings = null)
+    {
+        _current = null;
+        if (settings is not null) Use(settings);
+        else AccessibilityView.Apply(new AccessibilitySettings());
+    }
 }

@@ -583,6 +583,12 @@ binocular frames cover the picture from edge to edge; the gas mask is drawn. Wit
 each view (`aspect-<side>-<ratio>-<view>.png`, the 21:9 ones stretched to the window). The overlays are forced over the
 player page for the check, so every key help line of a page shows at once.
 
+## Accessibility
+
+`HudAccessibilityFilter` changes the finished draw list just before the canvas gets it: backings, text size and the flash
+colour. Pages draw as if it were not there. `HudCaptions` draws the sound captions. The rules are in
+[Accessibility](../spec/additions/accessibility.md).
+
 ## Extension points
 
 | API | For |

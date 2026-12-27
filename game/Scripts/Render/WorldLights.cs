@@ -438,6 +438,10 @@ public sealed class WorldLights
     public static float Modulation(LightEntry l, float time)
     {
         ArgumentNullException.ThrowIfNull(l);
+        // Reduced flashing: a light that blinks, flickers or strobes gives its average light instead.
+        if (l.LightType is 3 or 4 or 5 && Options.AccessibilityView.Current.ReduceFlashing)
+            return ActorLightRules.MeanModulation(l.LightType);
+
         // The curves are ActorLightRules.Modulation (shared with the bots); the flicker's value and the strobe switch
         // are kept here, per frame.
         return ActorLightRules.Modulation(l.LightType, l.Period, l.Phase, time,

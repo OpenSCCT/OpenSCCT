@@ -621,6 +621,13 @@ back). Settings keys are Reloaded's (`voice_push_to_talk`, `voice_activation_thr
 `allow_voice_chat`. Auto-Adjust Mic Volume, Noise suppression with its level (Low, Standard, High, Extreme) and Echo
 cancellation (experimental) sit under Microphone Volume (docs/VOICE.md "Microphone clean-up").
 
+## Accessibility page
+
+`OptionsMenu.Accessibility.cs` builds the page: team colours, high contrast, text size, flashing, motion, captions, mono,
+spoken chat, one-handed layouts and press-instead-of-hold. The rules are in
+[Accessibility](../spec/additions/accessibility.md). `AccessibilityRuntime` fits the menus to the window and names controls
+for a screen reader. A new control needs a label before it, a tooltip or an `AccessibilityName`.
+
 ## Role configuration and shared controls
 
 Options has **Spy**, **Mercenary**, Display, Performance, Audio, Voice, HUD, HUD editor and **Controller (Shared)** tabs. Each role contains

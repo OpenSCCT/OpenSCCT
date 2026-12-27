@@ -294,7 +294,7 @@ public static class UiStyle
         return root;
     }
 
-    public static Color SideColour(HudSide side) => side == HudSide.Merc ? HudK.MercColour : HudK.SpyColour;
+    public static Color SideColour(HudSide side) => side == HudSide.Merc ? Options.AccessibilityView.Merc : Options.AccessibilityView.Spy;
 
     private static Theme BuildTheme()
     {

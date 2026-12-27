@@ -105,7 +105,7 @@ public partial class RoundScoreboardView : VBoxContainer
     private void TeamTable(RoundScoreboard board, int team, int font)
     {
         var players = RoundScoreboardModel.Team(board, team);
-        Color color = team == 0 ? HudK.SpyColour : HudK.MercColour;
+        Color color = team == 0 ? Options.AccessibilityView.Spy : Options.AccessibilityView.Merc;
         Text(this, team == 0 ? "SpyHeading" : "MercHeading", $"{(team == 0 ? "SPIES" : "MERCENARIES")}  ·  {players.Count}", color, font + 1);
         var table = new VBoxContainer { Name = team == 0 ? "Spies" : "Mercenaries", MouseFilter = MouseFilterEnum.Ignore };
         table.AddThemeConstantOverride("separation", !Detailed && _compact ? 0 : 1);

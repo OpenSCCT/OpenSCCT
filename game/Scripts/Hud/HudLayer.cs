@@ -42,6 +42,11 @@ public partial class HudLayer : CanvasLayer
     private MagmaCanvas? _canvas;
     private Func<SPlayerController?>? _controller;
     private WhiteRegion? _white;
+
+    /// <summary>Text size, backings and flash colour of the Accessibility page, applied to the finished frame.</summary>
+    public HudAccessibilityFilter Accessibility { get; } = new();
+
+    public HudCaptions Captions { get; } = new();
     private SPlayerController? _lastController;
     private SHud? _lastHud;
     private bool _mercAimRan;
@@ -497,6 +502,7 @@ public partial class HudLayer : CanvasLayer
                     new Rect2(0, (screen.Y - height) / 2, screen.X, height), height, MagmaAlign.Center, Colors.White));
             }
 
+            Captions.Draw(_overlayList, screen, overlayWhite);
             foreach (IHudOverlay o in _overlays)
             {
                 o.Draw(_overlayList, screen, overlayWhite);
@@ -557,7 +563,7 @@ public partial class HudLayer : CanvasLayer
         HudEditorTransform.Apply(Location.DrawList.Items, editorLayout, screen);
         _items.AddRange(Location.DrawList.Items);
 
-        _canvas?.Submit(_items);
+        _canvas?.Submit(Accessibility.Apply(_items, screen, _white, _canvas.Assets));
     }
 
     /// <summary>

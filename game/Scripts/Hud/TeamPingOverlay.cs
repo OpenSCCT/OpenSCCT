@@ -179,7 +179,7 @@ public partial class TeamPingOverlay : Control
         _ => "Ping",
     };
 
-    private static Color Accent(byte team, TeamPingKind kind) => kind == TeamPingKind.Mine ? Danger : team == 0 ? Spy : Merc;
+    private static Color Accent(byte team, TeamPingKind kind) => kind == TeamPingKind.Mine ? Danger : team == 0 ? Options.AccessibilityView.SpyOr(Spy) : Options.AccessibilityView.MercOr(Merc);
 
     private static readonly Vector2[] Pin = [new(-8f, -1f), new(0f, -9f), new(8f, -1f), new(0f, 9f), new(-8f, -1f)];
     private static readonly Vector2[] Eye = [new(-11f, 0f), new(-6f, -4.4f), new(0f, -6f), new(6f, -4.4f), new(11f, 0f),

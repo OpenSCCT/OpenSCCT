@@ -315,7 +315,7 @@ public partial class HubHud : CanvasLayer
                 icon.Texture = rank.IsNone ? null : OpenScctGame.UI.RankIcons.For(rank, (int)TagIconSize);
                 icon.Position = new Vector2(-TagIconSize - 4f, 0f);
             }
-            label.Modulate = tag.Team == 1 ? HudK.MercColour : HudK.SpyColour;
+            label.Modulate = tag.Team == 1 ? Options.AccessibilityView.Merc : Options.AccessibilityView.Spy;
             float scale = Mathf.Clamp(1.4f - tag.Distance / HubK.NameTagRange, 0.6f, 1.2f);
             label.Scale = new Vector2(scale, scale);
             label.ResetSize();

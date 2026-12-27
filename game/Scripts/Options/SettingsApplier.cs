@@ -345,7 +345,9 @@ public static class SettingsApplier
     public static void ApplyAudio(GameSettings s)
     {
         ArgumentNullException.ThrowIfNull(s);
-        Audio.AudioOutput.Configure(s.AudioOutputMode, s.AudioOutputDevice);
+        // Mono has no use for headphone positioning, which would only colour the sound.
+        Audio.AudioOutput.Configure(s.Accessibility.MonoAudio ? "Speakers" : s.AudioOutputMode, s.AudioOutputDevice);
+        ApplyMono(s.Accessibility.MonoAudio);
         EnsureBus(VoiceBus);
         for (int i = 0; i < AudioServer.BusCount; i++)
         {
@@ -368,6 +370,25 @@ public static class SettingsApplier
                 AudioServer.SetBusVolumeDb(i, v <= 0f ? -80f : Mathf.LinearToDb(v));
             }
         }
+    }
+
+    private static AudioEffectStereoEnhance? s_mono;
+
+    /// <summary>Both sides of the output play their average, last on the master bus.</summary>
+    private static void ApplyMono(bool on)
+    {
+        int master = AudioServer.GetBusIndex(MasterBus);
+        if (on == (s_mono is not null) || master < 0) return;
+        if (on)
+        {
+            s_mono = new AudioEffectStereoEnhance { PanPullout = 0f, TimePulloutMs = 0f, Surround = 0f };
+            AudioServer.AddBusEffect(master, s_mono);
+            return;
+        }
+
+        for (int i = AudioServer.GetBusEffectCount(master) - 1; i >= 0; i--)
+            if (AudioServer.GetBusEffect(master, i) == s_mono) AudioServer.RemoveBusEffect(master, i);
+        s_mono = null;
     }
 
     private static void EnsureBus(string name)

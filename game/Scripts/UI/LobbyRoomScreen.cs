@@ -52,6 +52,15 @@ public partial class LobbyRoomScreen : MenuPage
     private int _confirmKick = -1;
     private ConfirmAction _confirmAction;
     private int _shownMessages = -1;
+
+    /// <summary>Reads the lines that came since the last look aloud, except the player's own.</summary>
+    private void SpeakNew(IOnlineLobbySession session, IReadOnlyList<LobbyMessage> messages)
+    {
+        if (_shownMessages < 0 || !Options.AccessibilityView.Current.SpeakChat) return;
+        string? own = session.Players.FirstOrDefault(p => p.IsLocal)?.Name;
+        foreach (LobbyMessage m in messages.Skip(_shownMessages))
+            if (m.Sender is { } sender && sender != own) Chat.ChatSpeech.Speak(Chat.ChatWords.Of(sender, m.Text, m.TeamOnly));
+    }
     private double _countdownEnd;
     private float _lastCountdown;
     private LobbySetup? _modelSetup;
@@ -716,6 +725,7 @@ public partial class LobbyRoomScreen : MenuPage
 
         if (_messages is not null && (s.Messages.Count != _shownMessages || _activity.Count != _shownActivity))
         {
+            SpeakNew(s, s.Messages);
             _shownMessages = s.Messages.Count;
             _shownActivity = _activity.Count;
             var lines = new System.Text.StringBuilder();

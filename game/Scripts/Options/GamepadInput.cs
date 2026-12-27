@@ -245,7 +245,11 @@ public partial class GamepadInput : Node
             if (ev.Action is PadSettings.ClutchOneAction or PadSettings.ClutchTwoAction)
             {
                 HashSet<string> held = ev.Action == PadSettings.ClutchOneAction ? _clutchOne : _clutchTwo;
-                if (ev.Pressed) held.Add(ev.Control); else held.Remove(ev.Control);
+                if (Settings.Accessibility.Toggled("clutch"))
+                {
+                    if (ev.Pressed && !held.Remove(ev.Control)) held.Add(ev.Control);
+                }
+                else if (ev.Pressed) held.Add(ev.Control); else held.Remove(ev.Control);
                 continue;
             }
             string action = ev.Action;

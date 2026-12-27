@@ -32,6 +32,7 @@ public static class PlayHud
         ArgumentNullException.ThrowIfNull(session);
         OptionsRuntime options = OptionsRuntime.Attach(scene, session, input, hud);
         var chat = new ChatInput { Link = new SessionChatLink(session.Client), PlayInput = input };
+        chat.Panel.SpeakFor = () => session.LocalController?.PlayerReplicationInfo?.PlayerID ?? 0;
         chat.CanOpen = () => !session.IsStopped &&
             (scene is not PlayRoot root || root.Config.Demo is null && root.Menu?.IsOpen != true);
         var statusLayer = new CanvasLayer { Name = "StatusLayer", Layer = HudLayer.DefaultLayer + 2 };

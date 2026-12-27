@@ -19,6 +19,11 @@ public partial class PlayInput : Node
     private readonly List<int> _pressedSinceTick = new();
     private object? _actionPawn;
     private readonly InputActionState _actionState = new();
+    /// <summary>The buttons the Accessibility page made toggles, while they are on.</summary>
+    private readonly Options.ToggleLatch _latched = new();
+    private int _useLatchTicks;
+    /// <summary>Ticks a toggled Interact stays down when no interaction menu opens (a quarter of a second or so).</summary>
+    private const int UseLatchTicks = 15;
     private readonly HashSet<string> _physicalSources = new(StringComparer.OrdinalIgnoreCase);
     private BindingInput? _bindingInput;
     private InputBindings? _bindings;
@@ -431,6 +436,7 @@ public partial class PlayInput : Node
         {
             _actionPawn = pawn;
             _actionState.Clear();
+            ReleaseLatched(input);
             input.Commands.Add(new InputCommand("SetWalk", 0));
             input.Commands.Add(new InputCommand("SetScope", 0));
             input.Commands.Add(new InputCommand("SetSpyFirstPerson", 0));
@@ -443,6 +449,7 @@ public partial class PlayInput : Node
         }
 
         _pressedSinceTick.Clear();
+        ExpireUseLatch(input);
         float up = 0f;
         foreach ((string ik, bool pressed) in _pending)
         {
@@ -523,6 +530,16 @@ public partial class PlayInput : Node
                 switch (a.Kind)
                 {
                     case KeyActionKind.Button when LocalInput.IndexOf(a.Name) is var b and >= 0:
+                        if (pressed && a.Name.Equals("BT_Down", StringComparison.OrdinalIgnoreCase) && _latched.Release("BT_Up"))
+                            _pressedSinceTick.Add(LocalInput.IndexOf("BT_Up"));
+                        if (!pulse && TogglesButton(a.Name))
+                        {
+                            if (!pressed) break;
+                            if (_latched.Press(a.Name)) { input[b] = 1; _useLatchTicks = 0; }
+                            else _pressedSinceTick.Add(b);
+                            break;
+                        }
+
                         if (pressed)
                         {
                             input[b] = 1;
@@ -585,6 +602,7 @@ public partial class PlayInput : Node
         _physicalSources.Clear();
         _padWalk = null;
         _actionState.Clear();
+        _latched.Clear();
         _down.Clear();
         _pending.Clear();
         _pressedSinceTick.Clear();
@@ -613,8 +631,35 @@ public partial class PlayInput : Node
         return false;
     }
 
+    private static bool TogglesButton(string button)
+    {
+        Options.AccessibilitySettings settings = Options.AccessibilityView.Current;
+        return settings.Toggles.Count > 0 && Options.ToggleActions.Of(button) is { } action && settings.Toggled(action.Id);
+    }
+
+    private void ReleaseLatched(LocalInput input)
+    {
+        if (!_latched.Any) return;
+        foreach (Options.ToggleAction action in Options.ToggleActions.All)
+            if (_latched.IsOn(action.Input) && LocalInput.IndexOf(action.Input) is var b and >= 0) input[b] = 0;
+        _latched.Clear();
+    }
+
+    /// <summary>
+    /// A toggled Interact stays down only while its menu is open: the next press then chooses. Left on with nothing in
+    /// reach, it would open the menu of whatever the player walks past.
+    /// </summary>
+    private void ExpireUseLatch(LocalInput input)
+    {
+        if (!_latched.IsOn("bUsing") || ++_useLatchTicks < UseLatchTicks) return;
+        if (Controller?.Invoke()?.GetStateName().ToString() == "s_MenuInteraction") return;
+        _latched.Release("bUsing");
+        input[LocalInput.IndexOf("bUsing")] = 0;
+    }
+
     private bool IsButtonHeld(string button)
     {
+        if (_latched.IsOn(button)) return true;
         foreach (string ik in _down)
         {
             var actions = ActionsOf(ik);

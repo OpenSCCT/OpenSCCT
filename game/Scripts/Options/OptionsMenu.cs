@@ -149,6 +149,7 @@ public partial class OptionsMenu : Control
         _tabs.AddChild(PerformancePage());
         _tabs.AddChild(AudioPage());
         _tabs.AddChild(VoicePage());
+        _tabs.AddChild(AccessibilityPage());
         _tabs.AddChild(HudPage());
         _tabs.AddChild(new HudEditorPanel(() => _edit) { Name = "HUD editor" });
         _tabs.AddChild(PadPage());

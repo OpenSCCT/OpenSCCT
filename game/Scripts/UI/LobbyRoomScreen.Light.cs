@@ -646,6 +646,7 @@ public partial class LobbyRoomScreen
     {
         IReadOnlyList<LobbyMessage> messages = s.Messages;
         if (messages.Count == _shownMessages && _activity.Count == _shownActivity) return;
+        SpeakNew(s, messages);
         _shownMessages = messages.Count;
         _shownActivity = _activity.Count;
         var lines = new System.Text.StringBuilder();

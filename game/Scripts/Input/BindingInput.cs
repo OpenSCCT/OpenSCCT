@@ -164,14 +164,21 @@ public sealed partial class BindingInput : Node
         foreach (KeyAction action in _layout.Resolve(input.Key))
         {
             if (action.Kind != KeyActionKind.Command) continue;
-            if (action.Name.Equals("PushToTalk", StringComparison.OrdinalIgnoreCase)) SetHeld(_voiceAll, input);
-            else if (action.Name.Equals("TeamPushToTalk", StringComparison.OrdinalIgnoreCase)) SetHeld(_voiceTeam, input);
+            if (action.Name.Equals("PushToTalk", StringComparison.OrdinalIgnoreCase)) SetHeld(_voiceAll, input, "voice");
+            else if (action.Name.Equals("TeamPushToTalk", StringComparison.OrdinalIgnoreCase)) SetHeld(_voiceTeam, input, "teamvoice");
             else if (input.Pressed && action.Name.Equals("ToggleVoiceMute", StringComparison.OrdinalIgnoreCase)) _muteEdges++;
         }
     }
 
-    private static void SetHeld(HashSet<string> sources, BindingInputEvent input)
+    private static void SetHeld(HashSet<string> sources, BindingInputEvent input, string toggleId)
     {
+        if (Options.AccessibilityView.Current.Toggled(toggleId))
+        {
+            // One press talks, the next one stops, whichever of the action's keys it comes from.
+            if (!input.Pressed) return;
+            if (sources.Count > 0) sources.Clear(); else sources.Add(input.Key);
+            return;
+        }
         if (input.Pressed) sources.Add(input.Key); else sources.Remove(input.Key);
     }
 

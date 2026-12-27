@@ -24,6 +24,7 @@ public partial class OptionsRuntime : Node
     private CanvasLayer? _overlayLayer;
     private bool _inputWasEnabled = true;
     private FaithfulView? _view;
+    private ToggledKey _clutchOne, _clutchTwo;
 
     public OptionsRuntime()
     {
@@ -88,8 +89,9 @@ public partial class OptionsRuntime : Node
     {
         bool merc = session.LocalPawn is SPAWNDEFENSE;
         bool typing = GetViewport()?.GuiGetFocusOwner() is LineEdit or TextEdit;
-        bool one = !typing && KeyHeld(_settings.ClutchOneKey);
-        bool two = !typing && merc && KeyHeld(_settings.ClutchTwoKey);
+        bool toggled = _settings.Accessibility.Toggled("clutch");
+        bool one = _clutchOne.Update(!typing && KeyHeld(_settings.ClutchOneKey), toggled);
+        bool two = _clutchTwo.Update(!typing && merc && KeyHeld(_settings.ClutchTwoKey), toggled);
         float clutch = _settings.LookOf(merc, pad: false).ClutchOf(one, two);
         if (session.Mouse.Clutch != clutch)
         {
