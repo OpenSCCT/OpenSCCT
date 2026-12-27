@@ -71,13 +71,16 @@ public sealed class MercCloakTests
     }
 
     /// <summary>With EMF allowed a merc who loses a spy in plain view looks through it, and finds the suit.</summary>
-    [Fact]
-    public void AMercWhoLosesASpyInPlainViewLooksThroughEmf()
+    [Theory]
+    [InlineData(AiSkill.Easy)]
+    [InlineData(AiSkill.Expert)]
+    public void AMercWhoLosesASpyInPlainViewLooksThroughEmf(AiSkill skill)
     {
-        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert));
+        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(skill));
         Assert.True(s.Pair(500f, 900f, 3));
         Cloak(s);
         s.Seen();
+        s.Seen(); // An Easy merc takes 1.2 s to make a spy out.
         SBasePawn spy = s.Spy.Pawn!;
         s.Release(s.Merc);
         bool seen = false;

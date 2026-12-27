@@ -95,7 +95,7 @@ public sealed partial class MercAi
     private bool Refill(float now, ref AiPlan plan)
     {
         if (now - _refillAt < 0.6f || Pawn.bGasMask || Goal is GEngage or GFrag or GFinish || _trapApproach ||
-            plan.Keys.Command1 != AiCommand.None || Difficulty.GadgetUse < 0.15f) return false;
+            plan.Keys.Command1 != AiCommand.None || !Difficulty.UsesGadgets) return false;
         int slot = GadgetSlot<SGadBackPack>(out SGadBackPack? pack);
         if (slot < 0 || pack is null) return false;
         bool empty = false;

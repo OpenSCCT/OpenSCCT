@@ -44,6 +44,7 @@ public abstract class BotEditModel
     [
         "SBase.SGadSmokeGrenade", "SBase.SGadStickyCam", "SBase.SGadChaffeGrenade", "SBase.SGadFlashBang", "SBase.SGadHeartBeatSensor",
         "SBase.SGadFragGrenade", "SBase.SGadMultiMinesLauncher", "SBase.SGadMultiPresDetectorLauncher", "SBase.SGadGasMask",
+        "SBase.SGadTazerLauncher", "SBase.SGadBackPack",
     ];
 
     /// <summary>The rules the kit is chosen under.</summary>

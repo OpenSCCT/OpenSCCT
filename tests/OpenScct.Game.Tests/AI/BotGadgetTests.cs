@@ -67,6 +67,29 @@ public sealed class BotGadgetTests
         Assert.False(pawn.Torche?.bInUse);
     }
 
+    /// <summary>No skill is kept from a gadget: an Easy spy sweeps with the heartbeat sensor as the others do.</summary>
+    [Fact]
+    public void AnEasySpyUsesTheHeartbeatSensor()
+    {
+        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Easy));
+        s.Release(s.Spy);
+        Assert.True(s.Until(() => s.Spy.Gadgets.Scans > 0, 90f), "no sweep");
+    }
+
+    /// <summary>An Easy merc takes a far shot through the rifle's scope.</summary>
+    [Fact]
+    public void AnEasyMercUsesTheScope()
+    {
+        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Easy));
+        Assert.True(s.Pair(1350f, 1900f, 1), "no far line on the map");
+        s.Release(s.Merc);
+        Assert.True(s.Until(() =>
+        {
+            s.Seen();
+            return s.Merc.Controller.bBinocularVision;
+        }, 12f), "the scope stayed down");
+    }
+
     private static void Step(AiBotMatch match, float seconds)
     {
         long until = match.Frame + (long)(seconds * Sim.Hz);

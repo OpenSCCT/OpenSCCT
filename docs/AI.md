@@ -187,7 +187,7 @@ inspects an unconfirmed visible shape before attacking, rather than turning away
 spotting meter fills. When approaching a downed spy it watches the remembered prone body instead of the standing
 collision centre, and uses normal vision and the torch when appropriate.
 
-A merc with `GadgetUse` 0.5 or more, where the rules allow EMF, looks through it for 2.2 s when a spy he had confirmed
+A merc of any skill, where the rules allow EMF, looks through it for 2.2 s when a spy he had confirmed
 within 4 s is gone from a place in open view, and every 7 to 12 s at the end of a search that shows nothing. He keeps
 it while it shows somebody, and does not throw a grenade at the empty place first. On his way through a search he also
 looks when see-through cover hides the place he is after, or when he has just heard somebody in a lit place in plain
@@ -501,7 +501,7 @@ placement.
 
 ### The scope (`MercAi.Defence.cs`)
 
-Normal, Hard and Expert mercs (gadget use 0.5 and up) carrying the rifle use its scope through the scope key
+Mercs of every skill carrying the rifle use its scope through the scope key
 (`SwitchBinocularVision`); the uzi and the shotgun have none.
 
 - **Far shots.** A confirmed spy in sight at 1300 uu or more (800 uu once the scope is up) is taken through the scope
@@ -526,8 +526,8 @@ the bot selects the launcher's available presence detector instead.
 
 Smoke blocks direct sight. Mercs may fire for up to 2.5 seconds at a recently confirmed visual snapshot inside a
 new smoke cloud, with at least eight degrees of aim error and no tracking of unseen movement. Motion contacts do
-not grant precise fire through smoke. Normal/hard/expert gadget settings also enable the laser at that remembered
-spot, holding it for a total window of seven seconds to allow the normal marking dwell; easy does not. Server bots
+not grant precise fire through smoke. Every skill also enables the laser at that remembered
+spot, holding it for a total window of seven seconds to allow the normal marking dwell. Server bots
 run the laser's normal beam tracing and mark timer on dedicated servers too.
 
 In and around smoke (`MercAi.Smoke.cs`):
@@ -618,8 +618,8 @@ the cam's gas. Charges and refire times are checked; a use counts when the gadge
 | Heartbeat | on the way to a terminal (400 to 3500 uu out), or when no merc is known; no merc in sight | select the sensor, draw, sweep the view +-60 degrees toward the terminal (all round when nothing is known) for 1.6 to 2.4 s while walking on, holster. Each merc the radar shows (2200 uu, 30 degree half cone, through walls) goes into memory at confidence 0.8 (`AiContactSource.Sensed`), blurred by 3 % of its distance |
 | Sticky cam | a guard standing still near the target terminal | a wall is searched (33 lines round the guard) where the cam's gas point lands within 90 uu of him: the cam faces the spy after the entry and the gas goes 192 uu along its view. Shoot it, watch through it (the bot's sight then comes from the cam), press Use when a merc is within 168 uu of the gas point with an open line, leave with Alt-fire 1.5 s later, when hurt, when a merc is believed within 600 uu of the spy's body, or after 7.5 to 15 s |
 
-GadgetUse sets how readily each gadget is tried, the aim tolerance of a throw and the pause between uses; below 0.3
-(Easy) only the quick launches are used.
+GadgetUse sets how readily each gadget is tried, the aim tolerance of a throw and the pause between uses. No skill is
+kept from a gadget: Easy bots use all of them, less often and less exactly.
 
 ### Errands (`AiBrain.Errands.cs`)
 
@@ -940,7 +940,7 @@ weaker bot makes a wrong choice and keeps to it; it no longer turns to and fro.
   on within 300 uu, and Normal side-steps too (every 1.4 s; Hard and Expert every 0.8 s). Aim lead is 0.14 s x LeadFactor.
 - Motion tracking is used on the way to a noise only; the torch goes by the light at the feet or at the place
   searched (within 1200 uu), whichever is darker.
-- A frag at a contact is rolled once per 4 s, before the arc is traced; the banked objective frag needs utility 0.3.
+- A frag at a contact is rolled once per 4 s, before the arc is traced; the banked objective frag is open to every skill.
 
 **Team talk and hearing.** A callout is one per enemy per 1.5 s, to the nearest 128 uu, heard 0.4 s later at the
 earliest. A heard position is off by at least 6% of its distance.

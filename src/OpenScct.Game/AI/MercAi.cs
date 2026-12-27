@@ -281,7 +281,7 @@ public sealed partial class MercAi : AiBrain
         {
             bool smoke = World.SmokeBetween(AiSight.Eye(Pawn), c.Position);
             if (((c.Visible && c.Confirmed && !smoke) ||
-                MercSmokeTactics.LastSeenShot(World, AiSight.Eye(Pawn), c, now, out _, Difficulty.GadgetUse >= .5f ? 7f : 2.5f)) &&
+                MercSmokeTactics.LastSeenShot(World, AiSight.Eye(Pawn), c, now, out _, Difficulty.UsesGadgets ? 7f : 2.5f)) &&
                 (c.Position - Pawn.Location).Size() < EngageRange)
             {
                 if (_target is null || (c.Position - Pawn.Location).SizeSquared() < (_target.Position - Pawn.Location).SizeSquared())
@@ -372,7 +372,7 @@ public sealed partial class MercAi : AiBrain
             _fragObjective = null;
             _fragPawn = fragAt.Pawn;
         }
-        else if (_target is null && _alert is { } alarm && (Bot.Utility >= 0.3f || FragsChosen) && ObjectiveGrenadeOpportunity(alarm, now, out grenadeTarget))
+        else if (_target is null && _alert is { } alarm && Difficulty.UsesGadgets && ObjectiveGrenadeOpportunity(alarm, now, out grenadeTarget))
         {
             options[n++] = new AiOption(GFrag, 1.95f + (Goal != GFrag && ArcWeighedBeforeGoal ? AiK.GoalCommitBonus : 0f));
             _fragTarget = grenadeTarget;
@@ -1548,7 +1548,7 @@ public sealed partial class MercAi : AiBrain
     private void Lights(float now, ref AiPlan plan)
     {
         // The scope state ignores the torch and laser keys.
-        if (Difficulty.GadgetUse < 0.15f || Pc.bBinocularVision)
+        if (!Difficulty.UsesGadgets || Pc.bBinocularVision)
         {
             return;
         }
@@ -1557,7 +1557,7 @@ public sealed partial class MercAi : AiBrain
             MercSmokeTactics.LastSeenShot(World, AiSight.Eye(Pawn), target, now, out _, 7f);
         if (Pawn is SPAWNDEFENSE { TorcheLaser: { } laser } && now - _torchAt > .5f)
         {
-            bool wantLaser = smokeShot && Difficulty.GadgetUse >= .5f && LaserAllowed;
+            bool wantLaser = smokeShot && LaserAllowed;
             if (wantLaser) _laserWantedAt = now;
             if (wantLaser ? !laser.bInUse : laser.bInUse && now - _laserWantedAt > MercAiK.LaserKeepSeconds)
             {
@@ -1583,7 +1583,7 @@ public sealed partial class MercAi : AiBrain
             bool onTheWay = Goal == GInvestigate && _investigateArrived < 0f && _investigating is not { Visible: true };
             // With the torch forbidden it is all he has in the dark.
             bool wantMotion = MotionAllowed && (onTheWay || (Goal == GGuard && _guardMotion) || !TorchAllowed && searching &&
-                _investigating is not { Visible: true }) && Difficulty.GadgetUse >= 0.5f &&
+                _investigating is not { Visible: true }) &&
                 World.LightAround(Feet) < 0.2f;
             if (wantMotion != (mode == SGoggle.REN_MotionTrackingVision) && plan.Keys.Command2 == AiCommand.None)
             {
@@ -1629,7 +1629,7 @@ public sealed partial class MercAi : AiBrain
             AiSight.InView(c.Position - eye, Pc.Rotation, Pc.FovAngle) && World.LineOpen(eye, c.Position) && !World.SmokeBetween(eye, c.Position);
     }
 
-    private bool EmfAllowed => Difficulty.GadgetUse >= 0.5f && Pc.GameReplicationInfo is not { bAvlb_MERC_EMFVision: false };
+    private bool EmfAllowed => Difficulty.UsesGadgets && Pc.GameReplicationInfo is not { bAvlb_MERC_EMFVision: false };
 
     private float _emfUntil = -100f, _emfNext;
 

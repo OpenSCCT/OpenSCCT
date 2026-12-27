@@ -41,7 +41,7 @@ public enum SpyGadgetAct : byte
 /// </list>
 /// Everything goes through the keys: GadgetQuickChoice (holstered), SelectGadget, the fire-mode key to draw and
 /// holster, AltFire for an aimed throw or a cam, Use for the gas. The difficulty's GadgetUse sets how readily and how
-/// carefully (aim tolerance) the gadgets are used; below 0.3 only the quick launches are used.
+/// carefully (aim tolerance) the gadgets are used; every skill uses all of them.
 /// </summary>
 public sealed class SpyGadgets
 {
@@ -214,7 +214,6 @@ public sealed class SpyGadgets
         float use = _bot.Utility;
         bool holstered = spy.WeaponLoaded == 0;
         bool hurt = now - _bot.HurtAt < 1.5f;
-        bool careful = use >= SpyGadgetK.AimedGadgetUse;
         Pawn? merc = NearestSeen(spy, out float dist, out bool facing);
 
         // A merc facing the spy at close to mid range: flash him.
@@ -228,7 +227,7 @@ public sealed class SpyGadgets
                 return;
             }
 
-            if (!holstered && careful)
+            if (!holstered)
             {
                 StartAimed(SpyGadgetAct.Flash, fs, flash!, merc, merc.Location, now);
                 return;
@@ -259,7 +258,7 @@ public sealed class SpyGadgets
 
         if (brain.Goal is SpyAi.GHack or SpyAi.GIdle && merc is null || brain.Goal == SpyAi.GHack && merc is not null && !facing)
         {
-            if (GuardPlay(spy, brain, now, careful, holstered))
+            if (GuardPlay(spy, brain, now))
             {
                 return;
             }
@@ -277,7 +276,7 @@ public sealed class SpyGadgets
         }
 
         // The heartbeat on the way to a terminal, or when the bot does not know where the mercs are.
-        if (careful && merc is null && now >= _nextScan && brain.Goal is SpyAi.GHack or SpyAi.GIdle &&
+        if (merc is null && now >= _nextScan && brain.Goal is SpyAi.GHack or SpyAi.GIdle &&
             Slot(spy, out SGadHeartBeatSensor? hb) is >= 0 and var hs)
         {
             bool unsure = !MercKnownWithin(spy.Location, float.MaxValue, 0.3f);
@@ -430,9 +429,9 @@ public sealed class SpyGadgets
     /// A merc guarding the target terminal (a believed position near it): a sticky cam with gas where he stands, a
     /// chaff grenade at his feet, or a smoke grenade at him.
     /// </summary>
-    private bool GuardPlay(SBasePawn spy, SpyAi brain, float now, bool careful, bool holstered)
+    private bool GuardPlay(SBasePawn spy, SpyAi brain, float now)
     {
-        if (!careful || now < _nextGuard || brain.Target is not { } terminal)
+        if (now < _nextGuard || brain.Target is not { } terminal)
         {
             return false;
         }
@@ -1348,9 +1347,6 @@ public static class SpyGadgetK
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: below this (none of the presets) no gadgets at all")]
     public const float MinGadgetUse = 0.1f;
-
-    [Provenance(ProvenanceKind.Estimated, "Bot play choice: aimed throws, the heartbeat and the cam from Normal (0.6) up; Easy only quick launches")]
-    public const float AimedGadgetUse = 0.3f;
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: cosine from a merc's view within which he faces the spy (about 40 degrees)")]
     public const float FacingCos = 0.75f;

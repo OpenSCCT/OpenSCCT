@@ -116,6 +116,11 @@ public sealed class BotLineupModelTests
         Assert.Contains(CosmeticSlot.GunShotgun, model.LookSlots);
     }
 
+    [Theory]
+    [InlineData("SBase.SGadTazerLauncher")]
+    [InlineData("SBase.SGadBackPack")]
+    public void The_gadgets_a_merc_bot_uses_are_not_marked_unused(string gadget) => Assert.True(BotLineupModel.IsUsed(gadget));
+
     [Fact]
     public void Random_bots_obey_the_session_and_have_their_own_names()
     {

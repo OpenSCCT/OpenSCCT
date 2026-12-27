@@ -277,6 +277,9 @@ public static class AiK
     /// <summary>The least chance of that roll for a merc whose host chose grenades as his only gadget.</summary>
     public const float FragOnlyChance = 0.6f;
 
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: below this (none of the presets) a merc leaves its equipment alone")]
+    public const float MinGadgetUse = 0.15f;
+
     /// <summary>What his throw then scores above the usual one, so that the rifle does not win over it.</summary>
     public const float FragOnlyBonus = 0.5f;
 

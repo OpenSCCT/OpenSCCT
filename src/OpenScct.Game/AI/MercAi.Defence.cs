@@ -44,7 +44,7 @@ public sealed partial class MercAi
     private bool Scoped =>
         Pc.bBinocularVision && Pc.GetStateName() == NameScope && Pc.FovAngle <= Equipment.K.ScopeFov1 + 1f;
 
-    private bool CanSnipe => Difficulty.GadgetUse >= 0.5f && Pawn.MyWeapon is SWeaponDefense { bCanSnipe: true };
+    private bool CanSnipe => Difficulty.UsesGadgets && Pawn.MyWeapon is SWeaponDefense { bCanSnipe: true };
 
     /// <summary>The range a spy is shot at: with a scope to raise, as far as it reaches.</summary>
     private float EngageRange => CanSnipe ? AiK.MercScopeRange : AiK.MercEngageRange;
