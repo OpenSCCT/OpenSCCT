@@ -178,7 +178,7 @@ public partial class LightKeys : PanelContainer
         bool compact = size == PlayRowSize.Compact;
         float foot = compact ? 40f : 56f;
         OffsetTop = -foot;
-        AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Bar, (compact ? 20f : 48f) - 9f));
+        AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Bar, UiLight.Edge(compact, GetParentControl()?.Size ?? Vector2.Zero) - 9f));
         return foot;
     }
 }

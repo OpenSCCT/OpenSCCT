@@ -93,7 +93,7 @@ public partial class DemosScreen
         _lightSearch = new LineEdit
         {
             Name = "DemoSearch", PlaceholderText = "Search map, player or server", ClearButtonEnabled = true, SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            TooltipText = "Search by map, mode, player, server or file name.",
+            AccessibilityName = "Search demos", TooltipText = "Search by map, mode, player, server or file name.",
         };
         UiLight.StyleField(_lightSearch);
         _lightSearch.TextChanged += _ => FromTop();
@@ -348,7 +348,6 @@ public partial class DemosScreen
         if (demo.Cached) notes.Add("It goes after 7 days unless you keep it.");
         if (demo.Online is not null) notes.Add(demo.Playable ? "Watch downloads it first. Keep saves a copy without opening it." : "Keep saves a copy.");
         else if (board is null) notes.Add("It has no scoreboard.");
-        if (demo.Players.Length == 0) notes.Add("It names no players.");
         _demoPanel.Show(Spoken(demo.Map), (demo.Online is { } online ? Left(online) : demo.Cached ? "Download" : "Saved on this PC") + ", " + Bytes(demo.Bytes),
             MapImages.Wide(_maps, demo.Map), "There is no picture of this map",
             [

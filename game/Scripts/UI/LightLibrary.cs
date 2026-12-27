@@ -14,9 +14,6 @@ namespace OpenScctGame.UI;
 /// </summary>
 internal sealed class LightPageFrame
 {
-    /// <summary>Wider than this a row's name and its state are too far apart to read as one line.</summary>
-    private const float Widest = 1760f;
-
     private readonly MenuPage _page;
     private readonly Control _canvas;
     private readonly Action _enter;
@@ -95,14 +92,12 @@ internal sealed class LightPageFrame
     {
         PlayRowSize size = LightSheet.SizeOf(layout);
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
-        // An ultrawide window keeps the page in its middle, with the bar and the keys over the same width.
-        float edge = Math.Max(compact ? 20f : 48f, MathF.Floor((layout.X - Widest) * 0.5f));
+        float edge = UiLight.Edge(compact, layout);
         _bar.Fit(compact, edge, layout.X);
         if (Size == size && Mathf.IsEqualApprox(_edge, edge)) return false;
         Size = size;
         _edge = edge;
         float foot = Keys.Fit(size), gap = compact ? 12f : medium ? 18f : 28f;
-        Keys.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Bar, edge - 9f));
         _main.OffsetLeft = edge;
         _main.OffsetRight = -edge;
         _main.OffsetTop = (compact ? 56f : 72f) + gap;
@@ -325,6 +320,7 @@ public partial class LightLibraryRow : LightButton
 public partial class LightDetailPanel : PanelContainer
 {
     private const int MostFacts = 7;
+    private const int MostInLine = 6;
 
     /// <summary>A lower picture is only a strip.</summary>
     private const float LeastPicture = 56f;
@@ -446,7 +442,7 @@ public partial class LightDetailPanel : PanelContainer
             if (i >= known.Length) continue;
             caption.Text = known[i].Caption;
             value.Text = value.TooltipText = known[i].Value;
-            value.MaxLinesVisible = 2;
+            value.MaxLinesVisible = 3;
         }
 
         _note.Text = note;
@@ -458,7 +454,7 @@ public partial class LightDetailPanel : PanelContainer
     /// <summary>Who is in it: by side where there is room, else in one line of the facts.</summary>
     public void Players((string Name, int Team)[] players)
     {
-        _players = players;
+        _players = players.Length == 0 ? [("Not recorded", -1)] : players;
         ShowPlayers();
     }
 
@@ -471,7 +467,10 @@ public partial class LightDetailPanel : PanelContainer
         _bar.Value = value ?? 0f;
     }
 
-    /// <summary>Changes the buttons. When the one with the focus goes away, the next takes the focus.</summary>
+    /// <summary>
+    /// Changes the buttons. When the one with the focus goes away, the next takes the focus. Right goes from the chosen row
+    /// to the first button. Left goes back to that row, not to another one that is level with the button.
+    /// </summary>
     public void Offer(Action change, Control? otherwise)
     {
         ArgumentNullException.ThrowIfNull(change);
@@ -479,6 +478,10 @@ public partial class LightDetailPanel : PanelContainer
         change();
         foreach (HBoxContainer row in _rows) row.Visible = row.GetChildren().OfType<Control>().Any(c => c.Visible);
         if (had is { Visible: false }) (Entry ?? otherwise)?.GrabFocus();
+        if (otherwise is null || !IsInsideTree() || !otherwise.IsInsideTree()) return;
+        otherwise.FocusNeighborRight = Entry is { } entry ? otherwise.GetPathTo(entry) : new NodePath();
+        foreach (HBoxContainer row in _rows)
+            if (row.GetChildren().OfType<LightButton>().FirstOrDefault(b => b.Visible) is { } first) first.FocusNeighborLeft = first.GetPathTo(otherwise);
     }
 
     /// <summary>The words get the height they need, the picture what is left of it. Words that need more than there is scroll.</summary>
@@ -489,7 +492,13 @@ public partial class LightDetailPanel : PanelContainer
         float room = Math.Max(0f, Size.Y - around), words = MathF.Ceiling(_text.GetCombinedMinimumSize().Y);
         bool picture = _pictured && room - words >= LeastPicture;
         if (_stage.Visible != picture) _stage.Visible = picture;
-        SizeFlags fill = picture ? SizeFlags.Fill : SizeFlags.ExpandFill;
+        // A place without a picture stays small. A real one takes all the room that is left.
+        bool empty = _picture.Texture is null;
+        var place = new Vector2(0f, empty && picture ? Math.Min(room - words, 150f) : 0f);
+        if (_stage.CustomMinimumSize != place) _stage.CustomMinimumSize = place;
+        SizeFlags stage = empty ? SizeFlags.Fill : SizeFlags.ExpandFill;
+        if (_stage.SizeFlagsVertical != stage) _stage.SizeFlagsVertical = stage;
+        SizeFlags fill = picture && !empty ? SizeFlags.Fill : SizeFlags.ExpandFill;
         if (_margin.SizeFlagsVertical != fill) _margin.SizeFlagsVertical = fill;
         var least = new Vector2(0f, Math.Min(words, room));
         if (_scroll.CustomMinimumSize != least) _scroll.CustomMinimumSize = least;
@@ -511,8 +520,11 @@ public partial class LightDetailPanel : PanelContainer
         {
             line.Visible = true;
             caption.Text = "Players";
-            value.Text = value.TooltipText = string.Join(", ", _players.Select(p => p.Name));
-            value.MaxLinesVisible = size == PlayRowSize.Compact ? 4 : 3;
+            int first = _players.Length > MostInLine ? MostInLine - 1 : _players.Length;
+            value.Text = string.Join(", ", _players.Take(first).Select(p => p.Name)) +
+                (first < _players.Length ? string.Create(CultureInfo.InvariantCulture, $" and {_players.Length - first} more") : string.Empty);
+            value.TooltipText = string.Join(", ", _players.Select(p => p.Name));
+            value.MaxLinesVisible = size == PlayRowSize.Compact ? 6 : 4;
             return;
         }
 

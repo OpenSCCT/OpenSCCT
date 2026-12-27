@@ -9,6 +9,7 @@ using static OpenScct.Game.Tests.AI.AiTestKit;
 
 namespace OpenScct.Game.Tests.AI;
 
+[Collection(AiMatchCollection.Name)]
 public sealed class MercGrenadeAiTests
 {
     [Theory]
@@ -126,4 +127,20 @@ public sealed class MercGrenadeAiTests
         Assert.Equal(expected ? 1 : 0, Assert.IsType<MercAi>(bot.Brain).FragsThrown);
     }
 
+    /// <summary>Grenades as a bot's only gadget: thrown readily at any skill when the host chose that, and as before otherwise.</summary>
+    [Fact]
+    public void AMercWhoseHostChoseOnlyGrenadesThrowsThemReadily()
+    {
+        AiDifficulty easy = AiDifficulty.For(AiSkill.Easy);
+        using (BotScene chosen = BotScene.Start(difficulty: easy, style: AiStyle.Aggressive, gear: new BotGear(false, "", ["SBase.SGadFragGrenade"])))
+        {
+            Assert.True(chosen.MercBrain.FragsChosen);
+            Assert.Equal(AiK.FragOnlyChance, chosen.MercBrain.FragChance);
+        }
+
+        using BotScene usual = BotScene.Start(difficulty: easy, style: AiStyle.Aggressive);
+        Assert.False(usual.MercBrain.FragsChosen);
+        Assert.Equal(usual.Merc.Utility, usual.MercBrain.FragChance);
+        Assert.True(usual.MercBrain.FragChance < 0.25f);
+    }
 }

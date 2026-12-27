@@ -114,7 +114,7 @@ public partial class ContentScreen
 
         _mapSide = new VBoxContainer { Name = "MapSide", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _mapBody.AddChild(_mapSide);
-        _search = new LineEdit { Name = "Search", PlaceholderText = "Search maps", ClearButtonEnabled = true, TooltipText = "Search by map name or code" };
+        _search = new LineEdit { Name = "Search", PlaceholderText = "Search maps", AccessibilityName = "Search maps", ClearButtonEnabled = true, TooltipText = "Search by map name or code" };
         UiLight.StyleField(_search);
         _search.TextChanged += _ => FilterMaps();
         _mapSide.AddChild(_search);
@@ -567,6 +567,9 @@ public partial class ContentScreen
         PlayRowSize size = _light.Size!.Value;
         _mapPanel!.Fit(size, LayoutSize.Y);
         _packPanel!.Fit(size, LayoutSize.Y);
+        // There are no filters here, so the panel takes their room and the rows stay short.
+        var wide = new Vector2(MathF.Floor((LayoutSize.X - (2f * UiLight.Edge(size == PlayRowSize.Compact, LayoutSize))) * 0.4f), 0f);
+        if (_packPanel.CustomMinimumSize != wide) _packPanel.CustomMinimumSize = wide;
         if (!changed) return;
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
         foreach (HBoxContainer body in new[] { _mapBody!, _packBody! }) body.AddThemeConstantOverride("separation", compact ? 10 : 28);

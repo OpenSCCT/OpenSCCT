@@ -239,8 +239,30 @@ public partial class MenuPage : Control
             // Refresh after the transform changes so descendants do not keep sampling at the previous scale.
             _responsiveCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
             _responsiveCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
+            RedrawSoon(_responsiveCanvas);
         }
         if (_responsiveCanvas.Size != logical) _responsiveCanvas.Size = logical;
+    }
+
+    /// <summary>
+    /// Draws everything under a canvas again over the next frames. Godot drops the letters of a scale nobody uses any more,
+    /// and text that was drawn while the scale changed can keep pointing at them: it shows as solid boxes.
+    /// </summary>
+    internal static async void RedrawSoon(Control canvas)
+    {
+        for (int frame = 0; frame < 3; frame++)
+        {
+            if (!IsInstanceValid(canvas) || !canvas.IsInsideTree()) return;
+            await canvas.ToSignal(canvas.GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!IsInstanceValid(canvas) || !canvas.IsInsideTree()) return;
+            Redraw(canvas);
+        }
+    }
+
+    private static void Redraw(Node node)
+    {
+        if (node is CanvasItem item) item.QueueRedraw();
+        for (int i = 0; i < node.GetChildCount(true); i++) Redraw(node.GetChild(i, true));
     }
 
     /// <summary>

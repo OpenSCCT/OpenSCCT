@@ -28,7 +28,7 @@ public partial class LinuxSetupScreen
         canvas.AddChild(column);
         Label heading = Words("SetupHeading", "Set up OpenSCCT Godot", UiLight.Text, UiLight.Wide);
         column.AddChild(heading);
-        Label why = Words("SetupWhy", "It needs the game files from your own copy of the game. The launcher makes them once.", UiLight.Note, null);
+        Label why = Words("SetupWhy", "The launcher makes the game files once, from your own copy of the game.", UiLight.Note, null);
         column.AddChild(why);
         var lines = new VBoxContainer { Name = "SteamInstructions" };
         column.AddChild(lines);
@@ -70,12 +70,18 @@ public partial class LinuxSetupScreen
         void Fit()
         {
             float scale = Math.Max(1f, Math.Min(Size.X / 1280f, Size.Y / 720f));
-            canvas.Scale = new Vector2(scale, scale);
+            if (canvas.Scale.X != scale)
+            {
+                canvas.Scale = new Vector2(scale, scale);
+                MenuPage.RedrawSoon(canvas);
+            }
+
             canvas.Size = Size / scale;
             bool compact = canvas.Size.X < 1000f;
-            float edge = compact ? 28f : 96f;
-            column.OffsetLeft = edge;
-            column.OffsetRight = edge + Math.Min(720f, canvas.Size.X - (2f * edge));
+            float edge = compact ? 28f : 96f, width = Math.Min(720f, canvas.Size.X - (2f * edge));
+            // On a wider screen than 16:9 the text comes in from the side as well, until it is in the middle.
+            column.OffsetLeft = Math.Min((canvas.Size.X - width) * 0.5f, edge + Math.Max(0f, canvas.Size.X - 1280f));
+            column.OffsetRight = column.OffsetLeft + width;
             column.AddThemeConstantOverride("separation", compact ? 16 : 22);
             lines.AddThemeConstantOverride("separation", compact ? 4 : 6);
             heading.AddThemeFontSizeOverride("font_size", compact ? 32 : 44);

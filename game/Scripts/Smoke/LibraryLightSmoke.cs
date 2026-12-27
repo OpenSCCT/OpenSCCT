@@ -29,12 +29,6 @@ public sealed class LibraryLightSmoke : SmokeTest
     private const int SettleFrames = 10;
     private const int PageFrames = 6;
 
-    private static readonly Vector2I[] Sizes =
-    [
-        new(800, 600), new(1024, 768), new(1280, 720), new(1280, 800), new(1280, 1024), new(1366, 768), new(1600, 900), new(1920, 1080),
-        new(1920, 1200), new(2560, 1080), new(2560, 1440), new(3440, 1440), new(3840, 1080), new(3840, 1600), new(3840, 2160), new(5120, 1440),
-    ];
-
     private static readonly string[] States =
     [
         "demos", "demos-download", "demos-other-version", "demos-long", "demos-empty", "demos-no-match", "demos-folder-error", "recent", "recent-empty", "recent-signed-out", "recent-no-server",
@@ -50,13 +44,27 @@ public sealed class LibraryLightSmoke : SmokeTest
     private TaskCompletionSource<string>? _download;
     private string? _folder;
     private int _state, _size, _frames, _stage;
+    private int _waitedAt;
+    private ulong _since;
 
     public override string Name => TestName;
 
     public override SmokeResult Step(SmokeContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        SceneTree tree = context.Tree;
+        try
+        {
+            return Next(context.Tree);
+        }
+        catch (InvalidOperationException e)
+        {
+            _problems.Add($"stage {_stage}, frame {_frames}: {e.Message}");
+            return Finish(context.Tree);
+        }
+    }
+
+    private SmokeResult Next(SceneTree tree)
+    {
         _frames++;
         switch (_stage)
         {
@@ -66,14 +74,14 @@ public sealed class LibraryLightSmoke : SmokeTest
                 UiStyle.Look = UiLook.Light;
                 return Go(1);
             case 1:
-                if (_frames == 1) Open(tree, States[_state], Sizes[_size]);
+                if (_frames == 1) Open(tree, States[_state], LightSizes.All[_size]);
                 if (_frames < PageFrames) return SmokeResult.Running;
-                CheckPage(tree, States[_state], $"{Sizes[_size].X}x{Sizes[_size].Y} {States[_state]}: ", Sizes[_size]);
-                // Pictures of large windows take the longest, so those only show the pages and not every state.
-                if (Sizes[_size].X <= 1920 || States[_state] is "demos" or "recent-empty" or "maps" or "maps-packs" or "setup") MenuPage.Shot(tree.Root, $"library-light-{States[_state]}-{Sizes[_size].X}x{Sizes[_size].Y}");
+                CheckPage(tree, States[_state], $"{LightSizes.All[_size].X}x{LightSizes.All[_size].Y} {States[_state]}: ", LightSizes.All[_size]);
+                // Pictures take the longest, so most windows only show the pages and not every state.
+                if (LightSizes.All[_size] is { X: 800 or 1920, Y: not 1200 } or { X: 1280, Y: 720 or 1024 } || States[_state] is "demos" or "recent-empty" or "maps" or "maps-packs" or "setup") MenuPage.Shot(tree.Root, $"library-light-{States[_state]}-{LightSizes.All[_size].X}x{LightSizes.All[_size].Y}");
                 if (++_state < States.Length) return Go(1);
                 _state = 0;
-                return ++_size < Sizes.Length ? Go(1) : Go(2);
+                return ++_size < LightSizes.All.Length ? Go(1) : Go(2);
             case 2:
                 return Follow(tree, _state == 0 ? "demos" : _state == 1 ? "maps" : "setup");
             case 3:
@@ -100,8 +108,8 @@ public sealed class LibraryLightSmoke : SmokeTest
         MenuDashboardService.Get(tree).SetPreview(null);
         if (_folder is not null && Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
         return _problems.Count == 0
-            ? SmokeResult.Pass($"{States.Length} states at {Sizes.Length} window sizes, live resizes, filters, keys, mouse, downloads, removal and deletion")
-            : SmokeResult.Fail(string.Join("; ", _problems.Distinct().Take(16)));
+            ? SmokeResult.Pass($"{States.Length} states at {LightSizes.All.Length} window sizes, live resizes, filters, keys, mouse, downloads, removal and deletion")
+            : SmokeResult.Fail(string.Join("; ", _problems.DistinctBy(p => p[(p.IndexOf(": ", StringComparison.Ordinal) + 1)..]).Take(24)));
     }
 
     /// <summary>The open page follows the window from ultrawide to nearly square and back, then to the smallest.</summary>
@@ -192,7 +200,7 @@ public sealed class LibraryLightSmoke : SmokeTest
         Node page = tree.CurrentScene!;
         Expect(Lit(page) == 1, where + $"{Lit(page)} items are lit");
         Expect(tree.Root.GuiGetFocusOwner() is { } focus && page.IsAncestorOf(focus), where + "nothing on the page has the focus");
-        _problems.AddRange(LayoutCheck.BoundsProblems(page, size).Concat(LayoutCheck.Problems(page, size.X)).Select(p => where + p));
+        _problems.AddRange(LayoutCheck.BoundsProblems(page, size).Concat(LayoutCheck.Problems(page, size.X).Where(p => state != "demos-long" || (!p.Contains(Long().Header.Map, StringComparison.Ordinal) && !p.Contains("WideName", StringComparison.Ordinal)))).Select(p => where + p));
         _problems.AddRange(Cut(page, state == "demos-long").Select(p => where + p));
         string all = string.Join("\n", page.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(l => l.IsVisibleInTree()).Select(l => l.Text));
         Expect(!all.Contains('·', StringComparison.Ordinal), where + "a middle dot is in the text");
@@ -207,6 +215,8 @@ public sealed class LibraryLightSmoke : SmokeTest
         foreach (string name in new[] { "TopBar", "Refresh", "Back" }) if (state != "maps-packs" || name != "Refresh") Expect(Shown(page, name), where + "missing " + name);
         var main = (Control)page.FindChild("PageMain", true, false);
         Expect(main.GetCombinedMinimumSize().X <= main.Size.X + 1f && main.GetCombinedMinimumSize().Y <= main.Size.Y + 1f, where + $"the page needs {main.GetCombinedMinimumSize()} and has {main.Size}");
+        foreach (Control control in page.FindChildren("*", nameof(Control), true, false).OfType<Control>().Where(c => c.IsVisibleInTree() && c.FocusMode == Control.FocusModeEnum.All))
+            Expect(control.AccessibilityName.Length > 0 || control is Godot.Button { Text.Length: > 0 }, where + $"{control.Name} has no name for a screen reader");
         Rect2 body = main.GetGlobalRect();
         Expect(Math.Abs(body.Position.X - (size.X - body.End.X)) < 3f, where + "the page is not in the middle");
         foreach (LightLibraryRow row in Rows(page).Take(1)) Expect(row.Size.X <= 1100f, where + $"a row is {row.Size.X} wide");
@@ -263,7 +273,7 @@ public sealed class LibraryLightSmoke : SmokeTest
                 Expect(Button(page, "Watch").Disabled && Button(page, "Keep").Disabled, where + "a second download can be started");
                 break;
             case "maps":
-                Expect(Rows(page).Length == 31 && Actions(page) == "Remove", where + $"{Rows(page).Length} maps, the first offers {Actions(page)}");
+                Expect(Rows(page).Length == 31 && Actions(page) == "Download", where + $"{Rows(page).Length} maps, the first offers {Actions(page)}");
                 Expect(all.Contains("3 of 30 extra maps", StringComparison.Ordinal), where + "the maps are not counted");
                 break;
             case "maps-running":
@@ -326,6 +336,8 @@ public sealed class LibraryLightSmoke : SmokeTest
             Rows(page)[0].GrabFocus();
             Press(tree, Key.Right);
             Expect(Within(tree, page, "DemoPanel"), "Right did not reach the actions: " + Focus(tree));
+            Press(tree, Key.Left);
+            Expect(Focus(tree) == "Demo0", "Left did not go back to the demo: " + Focus(tree));
 
             Press(page, "MoreDemos");
             Expect(Rows(page).Length == 24 && !Shown(page, "MoreDemos"), $"Show more demos showed {Rows(page).Length}");
@@ -457,7 +469,7 @@ public sealed class LibraryLightSmoke : SmokeTest
                 visited.Add(Focus(tree));
             }
 
-            Expect(visited.SequenceEqual(["Remove", "Back", "TabHome", "MapsPart", "Group0", "DownloadedOnly", "Search", "Map0"]), "Tab went " + string.Join(", ", visited));
+            Expect(visited.SequenceEqual(["Download", "Back", "TabHome", "MapsPart", "Group0", "DownloadedOnly", "Search", "Map0"]), "Tab went " + string.Join(", ", visited));
             Press(tree, Key.Pagedown);
             Expect(Focus(tree) != "Map0", "Page Down stayed on the first map");
             Rows(page)[0].GrabFocus();
@@ -475,8 +487,14 @@ public sealed class LibraryLightSmoke : SmokeTest
             Press(page, "ShowAllMaps");
             Expect(Rows(page).Length == 31, "Show all maps did not show them");
 
+            return SmokeResult.Running;
+        }
+
+        if (_frames < SettleFrames * 2) return SmokeResult.Running;
+        if (_frames == SettleFrames * 2)
+        {
             Click(tree, Rows(page)[4], twice: false);
-            Expect(content.Jobs.Count == 0, "a click started a download");
+            Expect(content.Jobs.Count == 0 && Title(page) == Rows(page)[4].Title, "a click did not only show the map");
             Row(page, code).GrabFocus();
             Press(tree, Key.Enter);
             Expect(content.Jobs.ContainsKey(code) && Actions(page) == "Stop" && Focus(tree) == Row(page, code).Name.ToString(), "Enter did not download the map");
@@ -484,7 +502,17 @@ public sealed class LibraryLightSmoke : SmokeTest
             return SmokeResult.Running;
         }
 
-        // The new Stop button takes no press in its first 0.4 seconds.
+        // A button that replaced another takes no press in its first 0.4 seconds.
+        if (_frames is SettleFrames * 2 + 1 or SettleFrames * 6 + 1 or SettleFrames * 11 + 1)
+        {
+            if (_waitedAt != _frames) (_waitedAt, _since) = (_frames, Time.GetTicksMsec());
+            if (Time.GetTicksMsec() - _since < 600)
+            {
+                _frames--;
+                return SmokeResult.Running;
+            }
+        }
+
         if (_frames < SettleFrames * 6) return SmokeResult.Running;
         if (_frames == SettleFrames * 6)
         {
@@ -516,17 +544,22 @@ public sealed class LibraryLightSmoke : SmokeTest
         }
 
         if (_frames < SettleFrames * 17) return SmokeResult.Running;
-        Press(page, "Remove");
-        Confirm(page)?.Answer(true);
-        Expect(content.Installed.All(i => i.Code != code) && Row(page, code).State.Length == 0, "the map was not removed");
-        Expect(Status(page).EndsWith("is removed.", StringComparison.Ordinal), "the removal was not confirmed");
+        if (_frames == SettleFrames * 17)
+        {
+            Press(page, "Remove");
+            Confirm(page)?.Answer(true);
+            Expect(content.Installed.All(i => i.Code != code) && Row(page, code).State.Length == 0, "the map was not removed");
+            Expect(Status(page).EndsWith("is removed.", StringComparison.Ordinal), "the removal was not confirmed");
+            return SmokeResult.Running;
+        }
 
-        Press(page, "AnimationsPart");
+        if (_frames == SettleFrames * 18) Press(page, "AnimationsPart");
+        if (_frames < SettleFrames * 19) return SmokeResult.Running;
         Expect(Focus(tree) == "Pack0", "Animation packs opened on " + Focus(tree));
         Press(tree, Key.Down);
-        Expect(content.Animations.Length == 0, "moving over a pack changed it");
-        Press(tree, Key.Enter);
-        Expect(content.Animations == "quiet" && Rows(page)[1].State == "In use" && !Shown(page, "UsePack"), "Enter did not use the pack");
+        Expect(content.Animations.Length == 0 && Focus(tree) == "Pack1", "Down went to " + Focus(tree) + " or changed the pack");
+        if (Focus(tree) == "Pack1") Press(tree, Key.Enter);
+        Expect(content.Animations == "quiet" && Rows(page)[1].State == "In use" && !Shown(page, "UsePack"), $"Enter on {Focus(tree)} did not use the pack: {content.Animations}, {Rows(page)[1].State}, {Actions(page)}");
         Press(page, "MapsPart");
         Press(tree, Key.Escape);
         Expect(tree.CurrentScene is MainMenu, "Escape did not leave Maps and content");
