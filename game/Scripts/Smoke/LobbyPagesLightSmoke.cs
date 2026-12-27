@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using OpenScct.Core;
+using OpenScct.Game.SBase;
 using OpenScct.Server;
 using OpenScct.Server.Online;
 using OpenScctGame.Hud;
@@ -30,7 +31,7 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
         new(2560, 1440), new(3440, 1440), new(3840, 1080), new(3840, 2160),
     ];
 
-    private static readonly string[] States = ["rules", "more", "guest", "spy", "merc", "weapons"];
+    private static readonly string[] States = ["rules", "more", "guest", "spy", "merc", "weapons", "briefing", "map"];
 
     private readonly List<string> _problems = [];
     private UiLook _before;
@@ -39,6 +40,7 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
     private MapCatalog _maps = null!;
     private string _map = string.Empty, _other = string.Empty;
     private InGameMenu? _menu;
+    private (Vector2I Size, string Map, bool Spy)[] _briefings = [];
     private int _state, _size, _frames, _stage, _applied;
 
     public override string Name => TestName;
@@ -81,8 +83,12 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
                 return Rules(tree);
             case 5:
                 return Loadout(tree);
-            default:
+            case 6:
                 return InRound(tree);
+            case 7:
+                return Briefings(tree);
+            default:
+                return MapInRound(tree);
         }
     }
 
@@ -99,7 +105,7 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
         SettingsStore.Current.Loadout = _loadout;
         if (failure is not null) _problems.Add(failure);
         return _problems.Count == 0
-            ? SmokeResult.Pass($"{States.Length} pages at {Sizes.Length} window sizes, a live resize, the rules' draft, a guest, both loadouts and the one in a round")
+            ? SmokeResult.Pass($"{States.Length} pages at {Sizes.Length} window sizes, a live resize, the rules' draft, a guest, both loadouts and the one in a round, {_briefings.Length} briefings, and the strategic map in a round")
             : SmokeResult.Fail(string.Join("; ", _problems.Take(14)));
     }
 
@@ -140,6 +146,14 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
                 Pressed(page, "MatchSettings");
                 Pressed(page.MatchSettingsPanel!, "MoreRules");
                 break;
+            case "briefing":
+                Pressed(page, "Briefing");
+                break;
+            case "map":
+                Pressed(page, "StrategicMap");
+                break;
+            case "none":
+                break;
             default:
                 // A new player: some equipment is still locked.
                 var gear = new GearMenu(GearMenuModel.ForLobby(spy ? 0 : 1, setup, new LoadoutSettings(), 1)) { OwnKeys = true, CanSwitchTeam = true };
@@ -156,7 +170,8 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
         string where = $"{size.X}x{size.Y} {state}: ";
         if (tree.CurrentScene is not LobbyRoomScreen room) return;
         bool rules = state is "rules" or "more" or "guest";
-        Control? page = rules ? room.MatchSettingsPanel : room.FindChild("GearMenu", false, false) as Control;
+        bool sheet = state is "briefing" or "map";
+        Control? page = rules ? room.MatchSettingsPanel : room.FindChild(state switch { "briefing" => "Briefing", "map" => "StrategicMap", _ => "GearMenu" }, false, false) as Control;
         if (page is not { Visible: true })
         {
             _problems.Add(where + "the page did not open");
@@ -173,6 +188,8 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
             "rules" => ["RulesHeading", "MapSearch", "Mode_0", "Places_0", "MaxPlayers", "TimeLimit", "MoreRules", "RulesSummary", "RulesDraft", "Apply", "DiscardSettings"],
             "more" => ["CloseMoreRules", "MapDefaults", "RulesColumn", "SpyBots", "MercBots", "ActiveDisks", "AlternateMode", "CustomizeBots", "SettingsRecordDemos", "Apply", "DiscardSettings"],
             "guest" => ["ReadRules", "ModeIs", "TimeLimitIs", "SpyLivesIs", "DisksToTakeIs", "ReadAlternate", "GuestRecordDemos", "RulesMapName", "DiscardSettings"],
+            "briefing" => ["SheetHeading", "SideName", "SheetAbout", "Objective", "Plan", "PlanPicture", "Legend", "Close"],
+            "map" => ["SheetHeading", "SheetAbout", "Plan", "PlanPicture", "Legend", "Close"],
             _ => ["LoadoutHeading", "SideName", "SwitchTeam", "Weapon", "Slot1", "Slot4", "Choose", "Option1", "ItemName", "ItemWords", "Reset", "OK", "Cancel"],
         };
         foreach (string name in names) Expect(Shown(page, name), where + "missing " + name);
@@ -183,11 +200,21 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
         // Names may be cut: the tooltip says them in full.
         string[] cut = [.. page.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(l => l.TextOverrunBehavior != TextServer.OverrunBehavior.NoTrimming && l.Text.Length > 0).Select(l => "'" + l.Text)];
         _problems.AddRange(LayoutCheck.Problems(page, size.X).Where(p => !cut.Any(t => p.StartsWith(t, StringComparison.Ordinal)) && !InList(page, p)).Select(p => where + p));
-        foreach (string part in rules ? new[] { "RulesMain", "RulesHead", "RulesFooter" } : ["LoadoutMain", "LoadoutHead", "Carried", "LoadoutFooter"])
+        foreach (string part in sheet ? new[] { "SheetMain", "SheetHead", "SheetFooter" } : rules ? ["RulesMain", "RulesHead", "RulesFooter"] : ["LoadoutMain", "LoadoutHead", "Carried", "LoadoutFooter"])
         {
             var c = (Control)page.FindChild(part, true, false);
             Vector2 need = c.GetCombinedMinimumSize();
             Expect(need.X <= c.Size.X + 1f && need.Y <= c.Size.Y + 1f, where + $"{part} needs {need} and has {c.Size}");
+        }
+
+        if (sheet)
+        {
+            Vector2 plan = ((Control)page.FindChild("PlanPicture", true, false)).Size;
+            Expect(Math.Min(plan.X, plan.Y) >= 280f, where + $"the plan is only {plan}");
+            string about = LabelText(page, "SheetAbout");
+            Expect(about.StartsWith(LabelText(room, "Heading"), StringComparison.Ordinal), where + $"the map is called {about}, not as in the lobby");
+            if (size.X is 800 or 1600) CheckReach(tree, page, where);
+            return;
         }
 
         string list = state switch { "rules" => "SettingsScroll", "more" => "RulesScroll", "guest" => "ReadScroll", _ => "ItemScroll" };
@@ -441,10 +468,112 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
                 Pressed(page!, "OK");
                 Expect(_applied == 1 && !menu.Model.IsOpen, "Save loadout in a round did not");
                 menu.QueueFree();
-                return Finish();
+                return Go(7);
             default:
                 return SmokeResult.Running;
         }
+    }
+
+    /// <summary>The words of every map, side and mode can be read at each layout, and the page closes back to the lobby.</summary>
+    private SmokeResult Briefings(SceneTree tree)
+    {
+        Vector2I[] sizes = [new(800, 600), new(1280, 720), new(1600, 900)];
+        if (_frames == 1)
+        {
+            _briefings = [.. from size in sizes from map in _maps.RotationMaps() from spy in new[] { true, false } select (size, map, spy)];
+            Open(tree, "none", sizes[0]);
+        }
+
+        var room = (LobbyRoomScreen)tree.CurrentScene!;
+        (int at, int wait) = Math.DivRem(_frames - 1, 5);
+        if (at < _briefings.Length)
+        {
+            (Vector2I size, string map, bool spy) = _briefings[at];
+            string where = $"{size.X}x{size.Y} briefing of {map}, {(spy ? "spy" : "merc")}: ";
+            if (wait == 0)
+            {
+                if (tree.Root.Size != size) Resize(tree, size);
+                USMapSettings? settings = _maps.GetMapSettings(map);
+                BriefingPages pages = BriefingPages.For(settings, EGameMode.GM_Multi, spy);
+                room.AddChild(new LightBriefing(pages, spy ? HudSide.Spy : HudSide.Merc, MapTitles.Of(_maps, map), null, MapImages.Briefing(_maps, map), []));
+            }
+
+            if (wait != 4) return SmokeResult.Running;
+            var page = (LightBriefing)room.FindChild("Briefing", false, false);
+            var scroll = (ScrollContainer)page.FindChild("WordsScroll", true, false);
+            // The footer names the arrows only where they do something, and they reach the last line.
+            if (size.X >= 1600) Expect(!page.Scrolls, where + "the words do not fit a large window");
+            for (int i = 0; i < 40; i++) Press(tree, Key.Down);
+            Expect(page.Scrolls == scroll.ScrollVertical > 0, where + "the arrow keys do not scroll the words");
+            foreach (string part in new[] { "SheetMain", "Legend" })
+            {
+                var c = (Control)page.FindChild(part, true, false);
+                Expect(!c.Visible || (c.GetCombinedMinimumSize().Y <= c.Size.Y + 1f && page.GetNode<Control>(page.GetPathTo(c)).GetGlobalRect().End.Y <= size.Y), where + part + " does not fit");
+            }
+
+            if (at < _briefings.Length - 1)
+            {
+                page.Name = "Read";
+                page.QueueFree();
+            }
+            else Press(tree, Key.Escape);
+            return SmokeResult.Running;
+        }
+
+        if (wait < 3) return SmokeResult.Running;
+        Expect(room.FindChild("Briefing", false, false) is null && Lit(room) == 1 && Focus(tree) == "Main", "closing the briefing left the focus on " + Focus(tree));
+        return Go(8);
+    }
+
+    /// <summary>The Strategic map with players on it: whose floor is told, and every floor is one key away.</summary>
+    private SmokeResult MapInRound(SceneTree tree)
+    {
+        if (_frames == 1)
+        {
+            Resize(tree, new Vector2I(1600, 900));
+            (tree.CurrentScene as Control)?.Hide();
+            var camera = new StrategicMapCamera(new(0f, 0f, 1000f), new(0f, 0f, -1f), new(1f, 0f, 0f), new(0f, 1f, 0f), 90f);
+            string? folder = OpenScctGame.Render.MapBuilder.FindMapFolder(_map);
+            string? picture = StrategicMapData.Load(folder).Picture(0);
+            var data = new StrategicMapData([new(-500f, "", picture), new(0f, "", picture), new(500f, "", null)], camera, "1. TECH ROOM||2: BUILDING A.", [new(1, 1, 0.3f, 0.3f)]);
+            _menu = new InGameMenu
+            {
+                Now = () => 2,
+                StrategicMapSource = () => new StrategicMapScreen(data)
+                {
+                    Spy = true, Live = () => new(new(new(100f, 100f, 100f), 8192), [new(new(-200f, 50f, 100f), 0), new(new(0f, 0f, -200f), 0), new(new(10f, 0f, -200f), 0)]),
+                },
+            };
+            tree.Root.AddChild(_menu);
+            _menu.Model.OpenStrategicMap(new InGameMenuContext(true, InGameMenuNet.Lan, MatchBegun: true, Lives: 3), 2);
+            _menu.Sync();
+            return SmokeResult.Running;
+        }
+
+        if (_frames < SettleFrames) return SmokeResult.Running;
+        if (_menu!.FindChild("StrategicMap", true, false) is not StrategicMapScreen page) return Finish("the In-Game Menu did not open the strategic map");
+        if (_frames == SettleFrames)
+        {
+            string floors = string.Join(',', new[] { "Floor3", "Floor2", "Floor1" }.Select(f => ((LightValueRow)page.FindChild(f, true, false)).Value));
+            Expect(floors == ",You are here,2 teammates", "the floors say " + floors);
+            Expect(Focus(tree) == "Floor2" && page.Model.FloorIndex == 1 && Lit(page) == 1 && Shown(page, "Markers"), "the map does not open on the player's floor but on " + Focus(tree));
+            Expect(LabelText(page, "PlaceName") == "Tech room" && LightLegend.Lines("4 :MONOLITH ROOM|2: BUILDING A.")[1] == ("2", "Building A"), "the places are named " + LabelText(page, "PlaceName"));
+            MenuPage.Shot(tree.Root, "lobby-pages-round-map-1600x900");
+            return SmokeResult.Running;
+        }
+
+        Press(tree, Key.Key3);
+        Expect(page.Model.FloorIndex == 2 && Focus(tree) == "Floor3" && Shown(page, "NoPlan"), "3 did not show the third floor");
+        Press(tree, Key.Down);
+        Press(tree, Key.Down);
+        Press(tree, Key.Enter);
+        Expect(page.Model.FloorIndex == 0 && !Shown(page, "NoPlan"), "the lowest floor did not open from " + Focus(tree));
+        Press(tree, Key.Tab);
+        Expect(Focus(tree) == "Close", "Tab went to " + Focus(tree));
+        Press(tree, Key.Enter);
+        Expect(_menu.Model.Page != InGameMenuPage.StrategicMap || !_menu.Model.IsOpen, "Close left the strategic map open");
+        _menu.QueueFree();
+        return Finish();
     }
 
     private static LightGearCard Card(Node page, string name) => (LightGearCard)page.FindChild(name, true, false);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using OpenScct.Bots;
 using OpenScct.Core;
@@ -14,7 +15,8 @@ namespace OpenScct.Game.Tests.AI;
 
 /// <summary>
 /// Whole Hard matches with what each bot did and what a server tick cost, for a comparison before and after a change.
-/// Runs only when SVM_AI_PROBE names the maps; SVM_AI_PROBE_SEEDS (3) and SVM_AI_PROBE_SECONDS (240) set the length.
+/// Runs only when SVM_AI_PROBE names the maps; SVM_AI_PROBE_SEEDS (3) and SVM_AI_PROBE_SECONDS (240) set the length,
+/// SVM_AI_PROBE_WEAPON the mercs' gun.
 /// </summary>
 [Collection(AiMatchCollection.Name)]
 public sealed class BotMatchProbeTests
@@ -26,6 +28,7 @@ public sealed class BotMatchProbeTests
         Assert.SkipWhen(string.IsNullOrEmpty(maps), "SVM_AI_PROBE names no maps.");
         int seeds = Number("SVM_AI_PROBE_SEEDS", 3);
         int seconds = Number("SVM_AI_PROBE_SECONDS", 240);
+        string? weapon = Environment.GetEnvironmentVariable("SVM_AI_PROBE_WEAPON"); // A merc gun by class path.
         string label = Environment.GetEnvironmentVariable("SVM_AI_PROBE_LABEL") ?? "now";
         AiDifficulty hard = AiDifficulty.For(AiSkill.Hard);
         foreach (string map in maps!.Split(',', StringSplitOptions.RemoveEmptyEntries))
@@ -36,7 +39,8 @@ public sealed class BotMatchProbeTests
                 using var match = new AiBotMatch(new AiBotMatchSettings
                 {
                     Map = map, Seed = (ulong)seed, Classes = NetClasses.Create(), Maps = BotScene.Maps, Nav = BotScene.Nav,
-                    Bots = ServerBotSettings.TwoVersusTwo(hard, hard),
+                    Bots = weapon is null ? ServerBotSettings.TwoVersusTwo(hard, hard)
+                        : ServerBotSettings.TwoVersusTwo(hard, hard).Select(b => b.Team == 0 ? b : b with { Gear = new BotGear(false, weapon, null) }).ToArray(),
                 });
                 match.Bots.LoginAll();
                 var ticks = new List<double>();

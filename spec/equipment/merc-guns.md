@@ -70,9 +70,9 @@ FirstReloStFd2S 46 (AnimNotify_Script EventReloadFirst1..5 at 0.788, 1.110, 1.44
    empty. `FireWeapon` is the rifle's, then `ChangeEnumAction(SA_FIRE)` (the third-person pump, ReloStSpFd3).
    `CreateSmoke2` is empty (no barrel smoke after a pull); instead `CreateSmoke1`, at the start of every pull, spawns
    two SSmokeCanonEmitter on the FX bone at (22, 3, -1) and (22, -3, -1), one per barrel.
-4. **Shotgun damage.** `ServerFireWeapon` is the rifle's; OpenSCCT follows the Reloaded 4.0.4 pellet rework below.
-   The retained stock/editor native in `natives2-damage.md` rule 7 takes the largest pellet per actor; that old
-   damage rule is superseded. Near/far ranges remain available on the third-person gun for compatibility.
+4. **Shotgun damage.** `ServerFireWeapon` is the rifle's; the pellets and their damage are OpenSCCT's own
+   ([shotgun-damage.md](../additions/shotgun-damage.md)). The original native (`natives2-damage.md` rule 7) takes the
+   largest pellet per actor. Near/far ranges remain available on the third-person gun for compatibility.
 5. **Shotgun reload.** `s_Reloading.BeginState`: with no ammo or a full clip, back to s_Selected (PreviousState
    s_Selected). Else `iNbAmmoToReload = min(ClipMaxAmmo - ClipAmmo, Ammo)`; the rifle's reload start with the third-person
    action SA_RELOAD_1..5 for 1..5 shells and SA_RELOAD for 6. `s_FullReloading.BeginState` (ammo crate) the same
@@ -105,7 +105,8 @@ The rifle's; the shotgun redefines `s_Reloading` (extends the rifle's) and `s_Fu
 
 ## Reloaded 4.0.4 pellets
 
-Current OpenSCCT adopts the installed Reloaded 4.0.4 native damage and spread rules. The inspected DLL SHA-256 is
+Evidence only since 0.8.173: OpenSCCT has its own damage and spread (shotgun-damage.md) and keeps the presentation rules
+below (world marks from the same nine traces, shared shot numbers). The inspected DLL SHA-256 is
 `7b9297a5acff4588d502e01203d980688828340958c9736d40266bc125a9e71e`; native registration 1799 routes through
 `0x100253c0` to `0x10145d80`. Ghidra evidence is
 `ev_f843119571540e69c44ec9d9b2ad88bb11b2bf0021d1f1800c66bb9bed1ee379`, exported with its wrapper evidence to
@@ -132,8 +133,8 @@ ignored `local/shotgun-reloaded-4.0.4-evidence.json`. This is static shipped-cod
 - Fake-ceiling continuation retains the same pellet endpoint and contributes one damage hit. Every authoritative
   traced segment continues to affect responsive smoke. Prediction never deals damage or edits the smoke field.
 
-`ShotgunPelletTests` checks partial/full shells, mixed hit zones, separate victims, scratch reuse, tilted ring
-geometry, exact impact positions and identical numbered owner/authority rays without predicted damage.
+`ShotgunPelletTests` checks OpenSCCT's rule: the sum, hit zones, separate victims, scratch reuse, the tilted
+pattern, exact impact positions and identical numbered owner/authority rays without predicted damage.
 
 ## Constants
 | Name | Value | Unit | Provenance | Source |

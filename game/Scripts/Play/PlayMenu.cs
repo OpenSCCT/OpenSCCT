@@ -246,7 +246,7 @@ public partial class PlayMenu : Node
     private StrategicMapScreen StrategicMapPage()
     {
         _strategicMap ??= StrategicMapData.Load(Session?.MapFolder);
-        return new StrategicMapScreen(_strategicMap) { Live = LivePositions };
+        return new StrategicMapScreen(_strategicMap) { Live = LivePositions, Spy = Session?.LocalController?.PlayerReplicationInfo?.Team?.TeamIndex == 0 };
     }
 
     /// <summary>
