@@ -156,6 +156,13 @@ T5. `s_Throw`: BeginState SA_THROW (ThroStAlEdH / ThroCrAlEdH). The clip's AnimN
     s_PlayerWalkingCr0H crouched, else SA_WALK_ST_0H / s_PlayerWalkingSt0H.
 T6. `s_ThrowLeave`: BeginState camera ECM_Walking, SA_THROW_LEAVE (the raise clip backward); AnimEnd(0) as s_Throw.
 
+### OpenSCCT reach test
+
+The original has no line-of-sight test for a use. OpenSCCT's server has one (`InteractionReach`), against requests
+from the wrong side of a wall. A line to the disk's centre is not enough here, because racks, shelves and niches hide
+it: MUS08's storage disk lies 26 to 41 uu behind the surfaces around it. The Story disk and its drop zones therefore
+also accept a clear line from the pawn to the stand spot of rule 9 (67 uu in front, at the pawn's height).
+
 ## States
 
 Disk:
