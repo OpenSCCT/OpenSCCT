@@ -136,7 +136,11 @@ public sealed partial class AiWorld
         Patrol = level.GetService<AiPatrolHistory>() ?? new AiPatrolHistory();
         Teams = [new AiTeamBoard(0), new AiTeamBoard(1)];
         Defence = new MercDefence(this);
+        Match = new AiMatchState(level);
     }
+
+    /// <summary>The clock, the objectives left and the lives, as the scoreboard shows them to everybody.</summary>
+    public AiMatchState Match { get; }
 
     /// <summary>How the merc bots share out the objectives that are left (MercDefence.cs).</summary>
     public MercDefence Defence { get; }
@@ -198,6 +202,7 @@ public sealed partial class AiWorld
         _expansionsAtTick = SpyNav.Expansions + MercNav.Expansions;
         _workCharged = 0;
         _bots.RemoveAll(bot => bot.Controller.bDeleteMe);
+        Match.Refresh();
         FollowOpenings();
         _smokes.Clear();
         foreach (SSmokeEmitter s in Level.DynamicActors<SSmokeEmitter>())
