@@ -74,7 +74,7 @@ public static class CareerModel
         ArchivedScoreboard[] mine = [.. archive.Where(e => offline
             ? e.PlayedLocally && OfflineProgress.IsOffline(e) && !e.Scoreboard.Practice
             : ScoreboardArchive.CanQuery(e, master, accountId))];
-        var found = mine.Select(Of).ToList();
+        var found = mine.Select(Match).ToList();
         if (!offline)
         {
             found.AddRange(history.Where(h => !mine.Any(e => e.Scoreboard.MatchId == h.Id || (h.RoundId is { Length: > 0 } round && Same(round, e.Scoreboard.RoundId))))
@@ -86,8 +86,10 @@ public static class CareerModel
         static bool Same(string a, string b) => Guid.TryParse(a, out Guid x) && Guid.TryParse(b, out Guid y) ? x == y : a == b;
     }
 
-    private static CareerMatch Of(ArchivedScoreboard entry)
+    /// <summary>What a list says of one record. The side is only known where the record says which player was this one.</summary>
+    public static CareerMatch Match(ArchivedScoreboard entry)
     {
+        ArgumentNullException.ThrowIfNull(entry);
         RoundScoreboard board = entry.Scoreboard;
         int? team = entry.LocalParticipantId >= 0 && board.Rows.FirstOrDefault(r => r.ParticipantId == entry.LocalParticipantId) is { Team: 0 or 1 } own ? own.Team : null;
         string outcome = entry.LeftEarly ? "Left early" : board.Partial || !board.Completed ? "Unfinished" : Outcome(board.Winner, team);
