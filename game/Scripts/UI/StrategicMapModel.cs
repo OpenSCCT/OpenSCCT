@@ -303,6 +303,10 @@ public sealed class StrategicMapModel
     public bool Down(StrategicMapPosition? you, IEnumerable<StrategicMapPosition> mates) =>
         FloorIndex > 0 && Show(FloorIndex - 1, you, mates);
 
+    /// <summary>Shows a floor by its number (the light look has a button for each); true when the floor changed.</summary>
+    public bool Go(int floor, StrategicMapPosition? you, IEnumerable<StrategicMapPosition> mates) =>
+        floor != FloorIndex && floor >= 0 && floor < Data.Floors.Count && Show(floor, you, mates);
+
     private bool Show(int floor, StrategicMapPosition? you, IEnumerable<StrategicMapPosition> mates)
     {
         FloorIndex = floor;

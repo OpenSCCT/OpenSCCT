@@ -75,8 +75,8 @@ tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game 
 
 `light` is a look in progress. The main menu (`MainMenu.Light.cs`), the Play page (`ServerBrowserScreen.Light.cs`),
 Create a session (`HostScreen.Light.cs`), the Lobby Room (`LobbyRoomScreen.Light.cs`), its Match rules
-(`LobbyRoomScreen.LightRules.cs`), the Loadout page (`GearMenu.Light.cs`) and every question (`ConfirmBox.Light.cs`) have
-it. Every other page draws the modern look.
+(`LobbyRoomScreen.LightRules.cs`), the Loadout page (`GearMenu.Light.cs`), the Briefing (`LightBriefing.cs`), the
+Strategic map (`StrategicMapScreen.Light.cs`) and every question (`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
 It stays opt-in until it is approved. Browser builds keep their own menu.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
@@ -157,8 +157,7 @@ Change loadout and Armoury there instead. `LobbyWords` holds the page's wording:
   equipment, because the server does not send anybody else's.
 
 Enter on another player's row puts their voice volume and, for the host, the ways to remove them in place of the chat.
-G opens the loadout, T the chat. Escape goes back one step, then asks to leave. The briefing, the strategic map, the
-Random map window, the Armoury, Alternate rules and Customize bots still open in the modern look. Windows under 1240×700
+G opens the loadout, T the chat. Escape goes back one step, then asks to leave. The Random map window, the Armoury, Alternate rules and Customize bots still open in the modern look. Windows under 1240×700
 logical units leave out the map picture.
 
 The `lobby-light` smoke checks this from 800×600 to 4K with made-up sessions: a guest, a host with bots, 24 players, a
@@ -175,8 +174,18 @@ changes places with it. A second Enter goes on to Save loadout. Locked equipment
 The button for the other side moves the player there, as in the other look, so it only shows where that is allowed.
 Leaving with changes asks first.
 
-The `lobby-pages-light` smoke checks both pages from 800×600 to 4K, that every item's text fits, the draft, a host who
-loses the rights, and choosing, swapping, saving and leaving a loadout.
+Briefing puts the original's two pages on one: the objective, the words about the mission and the site, and the plan with
+the names of its numbered places. Somebody watching reads the mercenaries' words, as in the other look. Where the words
+need more height than the window has, the up and down keys scroll them.
+
+Strategic map has a button for each floor instead of Up and Down. 1 to 9 show a floor too. In a match each button says
+whether you or how many teammates are on that floor, and teammates have their side's colour. `LightPlan` draws the
+original's green plans in the page's own tones, because green only means spies here. Pictures in other colours stay as they
+are. `LightLegend` writes the capitals of a legend in ordinary letters.
+
+The `lobby-pages-light` smoke checks these four pages from 800×600 to 4K, that every item's text fits, the draft, a host who
+loses the rights, and choosing, swapping, saving and leaving a loadout. It opens the briefing of every map for both sides at
+three sizes and reads each to its end. It also shows the floors with players on them.
 
 The loading page between maps is the original's (GUI.loading): "Loading...", the mode's picture (common `L_Story`,
 `L_diskhunt`, `L_Death`) and name, and the map's explanation of the mode for the player's side

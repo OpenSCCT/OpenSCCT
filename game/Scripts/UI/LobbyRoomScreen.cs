@@ -161,6 +161,13 @@ public partial class LobbyRoomScreen : MenuPage
         bool spy = Local()?.Side == HudSide.Spy;
         string map = s.Setup.Map;
         BriefingPages pages = BriefingPages.For(s.MapSettings(map), s.Setup.Mode, spy);
+        if (_light)
+        {
+            string about = MenuSessions.Spoken(MapTitle(map)) + ", " + CreateSessionModel.ModeName(s.Setup.Mode);
+            AddChild(new LightBriefing(pages, Local()?.Side, about, MapImages.Loading(_mapCatalog, map, merc: !spy, seed: 0), MapImages.Briefing(_mapCatalog, map), PlaceMarks(map)));
+            return;
+        }
+
         string title = (_mapCatalog is { } maps ? MapTitles.Of(maps, map) : map) + " - " + CreateSessionModel.ModeName(s.Setup.Mode);
         AddChild(new BriefingPanel(pages, MapImages.Preview(_mapCatalog, map), MapImages.Briefing(_mapCatalog, map), PlaceMarks(map), title));
     }
@@ -497,7 +504,7 @@ public partial class LobbyRoomScreen : MenuPage
     {
         string map = Parameters?.Setup.Map ?? string.Empty;
         string? folder = string.IsNullOrEmpty(map) ? null : OpenScctGame.Render.MapBuilder.FindMapFolder(map);
-        var page = new StrategicMapScreen(StrategicMapData.Load(folder)) { OwnKeys = true };
+        var page = new StrategicMapScreen(StrategicMapData.Load(folder)) { OwnKeys = true, About = MenuSessions.Spoken(MapTitle(map)) };
         page.Closed += page.QueueFree;
         AddChild(page);
     }

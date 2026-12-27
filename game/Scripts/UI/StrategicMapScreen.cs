@@ -55,6 +55,12 @@ public partial class StrategicMapScreen : MenuPage
     [PortOf("def:GUI.StrategicMap", Spec = "spec/hud/strategic-map.md#rules")]
     public override void _Ready()
     {
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         BuildFrame(PageTitle, 1320f);
         float side = Math.Clamp(GetViewportRect().Size.Y * 0.58f, 256f, 760f);
 
@@ -98,7 +104,8 @@ public partial class StrategicMapScreen : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
-        if (_row is not null && _view is not null && _floors is not null && _legend is not null)
+        if (_light) ProcessLight();
+        else if (_row is not null && _view is not null && _floors is not null && _legend is not null)
         {
             float width = Math.Min(PreferredBodyWidth, AvailableBodyWidth);
             float reserved = _floors.GetCombinedMinimumSize().X + _legend.GetCombinedMinimumSize().X + 2 * _row.GetThemeConstant("separation");
@@ -117,7 +124,13 @@ public partial class StrategicMapScreen : MenuPage
         _timer -= StrategicMapModel.TimerSeconds;
         StrategicMapLive live = Now();
         _model.Tick(live.You, live.Mates);
+        _seen = live;
         Refresh();
+    }
+
+    public override void _Input(InputEvent @event)
+    {
+        if (_light) LightInput(@event);
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -170,6 +183,12 @@ public partial class StrategicMapScreen : MenuPage
 
     private void Refresh()
     {
+        if (_light)
+        {
+            RefreshLight();
+            return;
+        }
+
         if (_floor is not null)
         {
             _floor.Text = $"Floor {_model.FloorIndex + 1} / {_model.Data.Floors.Count}";
@@ -196,6 +215,12 @@ public partial class StrategicMapView : Control
 
     private readonly StrategicMapModel _model;
 
+    /// <summary>Draws only the markers, for the light look: the picture lies under it (<see cref="LightPlan"/>).</summary>
+    public bool Light { get; init; }
+
+    /// <summary>The team mates' colour in the light look.</summary>
+    public Color MateColour { get; init; }
+
     public StrategicMapView(StrategicMapModel model)
     {
         _model = model;
@@ -204,6 +229,12 @@ public partial class StrategicMapView : Control
 
     public override void _Draw()
     {
+        if (Light)
+        {
+            DrawLight();
+            return;
+        }
+
         var rect = new Rect2(Vector2.Zero, Size);
         DrawStyleBox(UiStyle.ThumbBox(), rect);
         Rect2 inner = rect.Grow(-2f);
@@ -232,6 +263,28 @@ public partial class StrategicMapView : Control
                 DrawMate(inner, m, MateUnits * scale, _model.Bright ? ShowMate : HideMate);
             }
         }
+    }
+
+    private void DrawLight()
+    {
+        var inner = new Rect2(Vector2.Zero, Size);
+        foreach (StrategicMapPlace place in _model.Data.Places)
+            if (place.Floor == _model.FloorIndex && place.U is >= 0f and <= 1f && place.V is >= 0f and <= 1f)
+                LightPlan.DrawNumber(this, new Vector2(place.U, place.V) * Size, place.Number, Mathf.Max(13, (int)(Size.X / 22f)));
+
+        // A dark edge keeps the markers readable on light rooms. They blink as the original's do.
+        float unit = Size.X / PictureUnits, blink = _model.Bright ? 1f : 0.65f;
+        foreach (StrategicMapMarker? mate in _model.Mates)
+        {
+            if (mate is not { } m) continue;
+            Vector2 at = new Vector2(m.U, m.V) * Size;
+            DrawCircle(at, unit * 5f, UiLight.Ink, true, -1f, true);
+            DrawCircle(at, unit * 3.6f, MateColour with { A = blink }, true, -1f, true);
+        }
+
+        if (_model.You is not { } you) return;
+        DrawCircle(inner.Position + new Vector2(you.U, you.V) * Size, unit * 5.4f, UiLight.Ink, true, -1f, true);
+        DrawYou(inner, you, YouUnits * unit, UiLight.Paper with { A = blink });
     }
 
     /// <summary>The numbers of the map's places on the shown floor, at the legend's text size.</summary>
@@ -288,7 +341,7 @@ public partial class StrategicMapView : Control
         DrawArc(at, size * 0.26f, 0f, Mathf.Tau, 24, colour, 1.5f);
     }
 
-    private static Texture2D? Load(string? path)
+    internal static Texture2D? Load(string? path)
     {
         if (string.IsNullOrEmpty(path))
         {
