@@ -192,7 +192,8 @@ public partial class OptionsMenu
                 }
                 return true;
             }
-            if (key.Pressed && GodotKeys.ToBinding(key) is { } binding) { capture.Modifier = null; CompleteBindingCapture(binding); }
+            // Print Screen: Windows sends only the release.
+            if ((key.Pressed || GodotKeys.ToIk(key) == GodotKeys.PrintScreen) && GodotKeys.ToBinding(key) is { } binding) { capture.Modifier = null; CompleteBindingCapture(binding); }
         }
         else if (@event is InputEventMouseButton { Pressed: true } button && GodotKeys.ToBinding(button) is { } binding)
             { capture.Modifier = null; CompleteBindingCapture(binding); }

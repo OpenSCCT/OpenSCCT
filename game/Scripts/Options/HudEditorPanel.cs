@@ -397,7 +397,7 @@ public partial class HudEditorPreview : Control
             DrawLine(offset + new Vector2(0, _displaySize.Y * i / 10), offset + new Vector2(_displaySize.X, _displaySize.Y * i / 10), new Color(1, 1, 1, .06f));
         }
         if (_page is null) { DrawString(ThemeDB.FallbackFont, new Vector2(12, 30), "HUD preview unavailable: " + _error, fontSize: 14); return; }
-        var sample = new HudSnapshot { Valid = true, HasPawn = true, HasWeapon = true, ClipAmmo = 24, ActiveWeaponName = "Rifle", FireModeName = "Auto", Side = _merc ? HudSide.Merc : HudSide.Spy, Health = 85, EnergyLevel = 70, EnergyLevelMax = 100, Ammo = 96, TimeLimit = 10, ElapsedTime = 125, ShowReticle = true, SpeakPrompt = "Interact", Gadget = new HudGadget("Sample gadget", 3, "", 0, 0) };
+        var sample = new HudSnapshot { Valid = true, HasPawn = true, HasWeapon = true, ClipAmmo = 24, ActiveWeaponName = "Rifle", FireModeName = "Auto", VisionName = _merc ? "Motion tracking" : "Night vision", Side = _merc ? HudSide.Merc : HudSide.Spy, Health = 85, EnergyLevel = 70, EnergyLevelMax = 100, Ammo = 96, TimeLimit = 10, ElapsedTime = 125, ShowReticle = true, SpeakPrompt = "Interact", Gadget = new HudGadget("Sample gadget", 3, "", 0, 0) };
         sample.TeamGadgetSlots = 4; sample.Ballistic = .6f;
         sample.HackCountdown = new HudCountdown(18); sample.AlarmSeconds = 12;
         sample.ObjectiveCountdowns.Add(new HudCountdown(35)); sample.ObjectiveCountdowns.Add(new HudCountdown(50));

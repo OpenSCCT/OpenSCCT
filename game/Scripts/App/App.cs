@@ -170,6 +170,7 @@ public partial class App : Node
         // sees every event first (the root is still adding its own children here, hence deferred).
         GetTree().Root.CallDeferred(Node.MethodName.AddChild, new OpenScctGame.Options.PadMirror());
         AddChild(new OpenScctGame.Audio.MenuFeedback { Name = "MenuFeedback" });
+        AddChild(new UI.ScreenshotTaker { Name = "ScreenshotTaker" });
 
         // The player's saved gear and the gear-change HUD line on every level the game loads (spec/additions/gear-change.md).
         OpenScctGame.Play.Session.PlayMapLoader.AddLevelServices = OpenScctGame.Play.GearServices.Install;

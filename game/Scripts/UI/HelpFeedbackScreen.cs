@@ -133,10 +133,7 @@ public partial class HelpFeedbackScreen : MenuPage
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             if (_closed || !IsInsideTree()) return;
             using Image image = GetViewport().GetTexture().GetImage();
-            string folder = ScreenshotFolder ?? ProjectSettings.GlobalizePath("user://screenshots");
-            Error directory = DirAccess.MakeDirRecursiveAbsolute(folder);
-            string file = System.IO.Path.Combine(folder, "screenshot-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + ".png");
-            if (directory != Error.Ok || image.SavePng(file) != Error.Ok)
+            if (ScreenshotTaker.Save(image, ScreenshotFolder ?? ScreenshotTaker.DefaultFolder) is not { } file)
             {
                 _screenshotStatus!.Text = "Could not save the screenshot.";
                 return;

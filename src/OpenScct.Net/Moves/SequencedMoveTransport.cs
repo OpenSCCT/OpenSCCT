@@ -52,12 +52,15 @@ public sealed class SequencedMoveTransport : IMoveTransport
     private long _ignoredBatches, _readErrors;
     private long _commandTick = -1;
     private int _commandsThisTick;
+    private float _chargedThisTick;
     private int _appliedThisInputTick;
     private bool _hasInputClock;
     private long _inputTickOffset;
     private const int InputBufferTicks = 2;
     public string? FirstResynchronization { get; private set; }
     public long CommandsRejected { get; private set; }
+    /// <summary>Server: commands that asked for more than one simulation step in their input tick and were cut to it.</summary>
+    public long OverchargedCommands { get; private set; }
 
     private struct Command
     {
@@ -89,7 +92,7 @@ public sealed class SequencedMoveTransport : IMoveTransport
     public readonly record struct AppliedCommandContext(uint Epoch, uint Sequence, long InputTick, float TimeSeconds, byte Flags);
     public AppliedCommandContext? ApplyingCommand { get; private set; }
     public string DescribeInputClock() => $"world {_driver.World?.TickCount}+{_driver.SkippedTicks}, pump {_lastPumpTick}, offset {_inputTickOffset}, appliedInput {_appliedInputTick}, nextInput {_ring[Slot(_applied + 1)].InputTick}, reliable {_ring[Slot(_applied + 1)].CompletedReliable}/{Channel?.Connection.InReliable[Channel.ChIndex]}";
-    public string DescribePending() => $"applied {_applied}, received {_highestReceived}, next {_ring[Slot(_applied + 1)].Sequence}/reliable {_ring[Slot(_applied + 1)].RequiredReliable}, epoch {_epoch}, credit {_simulationCredit:F1}, sent {_sent}, ack {_acknowledged}, resend {_resendCursor}, oldest {_ring[Slot(_acknowledged + 1)].Sequence} kind {_ring[Slot(_acknowledged + 1)].Kind} dt {_ring[Slot(_acknowledged + 1)].Delta} msa {_ring[Slot(_acknowledged + 1)].Move.MSATime} vel {_ring[Slot(_acknowledged + 1)].Move.Vel}, resets {ResynchronizationRequests}, rejected {CommandsRejected}: {_lastRejected.Sequence}/{_lastRejected.Kind}/{_lastRejected.Delta}/{_lastRejected.Move.MSATime}/{_lastRejected.Move.Vel}, sentFirst {_lastSentFirst} at {_lastTransmitTick}, ignored {_ignoredBatches}/{_lastIgnoredEpoch}/{_lastIgnoredPawn} pawn {_pawnGuid} reads {_readErrors}";
+    public string DescribePending() => $"applied {_applied}, received {_highestReceived}, next {_ring[Slot(_applied + 1)].Sequence}/reliable {_ring[Slot(_applied + 1)].RequiredReliable}, epoch {_epoch}, credit {_simulationCredit:F1}, sent {_sent}, ack {_acknowledged}, resend {_resendCursor}, oldest {_ring[Slot(_acknowledged + 1)].Sequence} kind {_ring[Slot(_acknowledged + 1)].Kind} dt {_ring[Slot(_acknowledged + 1)].Delta} msa {_ring[Slot(_acknowledged + 1)].Move.MSATime} vel {_ring[Slot(_acknowledged + 1)].Move.Vel}, resets {ResynchronizationRequests}, overcharged {OverchargedCommands}, rejected {CommandsRejected}: {_lastRejected.Sequence}/{_lastRejected.Kind}/{_lastRejected.Delta}/{_lastRejected.Move.MSATime}/{_lastRejected.Move.Vel}, sentFirst {_lastSentFirst} at {_lastTransmitTick}, ignored {_ignoredBatches}/{_lastIgnoredEpoch}/{_lastIgnoredPawn} pawn {_pawnGuid} reads {_readErrors}";
     public long RecoveredCommands { get; private set; }
     public long DuplicateCommands { get; private set; }
     public long HistoryResets { get; private set; }
@@ -97,6 +100,13 @@ public sealed class SequencedMoveTransport : IMoveTransport
     public int OutstandingReliable => 0;
     public float DeltaTime { get; set; } = Sim.DeltaTime;
     public bool Heartbeat { get; set; }
+
+    /// <summary>
+    /// Client: the simulation time this tick's commands have not asked for yet. A tick can queue several commands (a
+    /// fall, a landing, a state that moves the pawn without input) and together they are one step.
+    /// </summary>
+    public float RemainingStep => _driver.World is { } world && _commandTick == world.TickCount
+        ? Math.Max(0f, Sim.DeltaTime - _chargedThisTick) : Sim.DeltaTime;
 
     public static RepExtension CreateExtension()
     {
@@ -120,7 +130,7 @@ public sealed class SequencedMoveTransport : IMoveTransport
         _resendCursor = 1;
         Array.Clear(_batchNewest); _reportedReceived = 0;
         _ackTick = -1;
-        _commandTick = -1; _commandsThisTick = 0;
+        _commandTick = -1; _commandsThisTick = 0; _chargedThisTick = 0f;
         _hasInputClock = false; _inputTickOffset = 0;
         // A new lifetime does not compare positions in the frame of the mover the last one ended over.
         _frame = null; _reportedFrame = null; _reportedBase = null;
@@ -164,7 +174,7 @@ public sealed class SequencedMoveTransport : IMoveTransport
     {
         if (_driver.World!.IsReplaying || !HasCurrentPawn) return;
         long tick = _driver.World.TickCount;
-        if (_commandTick != tick) { _commandTick = tick; _commandsThisTick = 0; }
+        if (_commandTick != tick) { _commandTick = tick; _commandsThisTick = 0; _chargedThisTick = 0f; }
         if (_resetRequested || _commandsThisTick >= MaxCommandsPerTick || _sent - _acknowledged >= Capacity - 1 ||
             (_sent > _acknowledged && tick - _ring[Slot(_acknowledged + 1)].InputTick >= HistoryTicks))
         {
@@ -173,6 +183,8 @@ public sealed class SequencedMoveTransport : IMoveTransport
         }
         uint sequence = ++_sent;
         _commandsThisTick++;
+        float delta = Math.Clamp(DeltaTime, 0f, Sim.DeltaTime);
+        _chargedThisTick += delta;
         BigServerMoveData move = big;
         _frame = MoverFrame.Of(_pawn.Base, _pawn.Physics, _frame);
         if (_frame is not null) location = MoverFrame.ToFrame(location, _frame);
@@ -183,7 +195,7 @@ public sealed class SequencedMoveTransport : IMoveTransport
             Sequence = sequence, Kind = Heartbeat && kind != 3 ? (byte)4 : kind,
             InputTick = tick,
             RequiredReliable = channel is null ? (ushort)0 : (ushort)channel.Connection.OutReliable[channel.ChIndex],
-            Delta = Math.Clamp(DeltaTime, 0f, Sim.DeltaTime), Move = move,
+            Delta = delta, Move = move,
             ReportedLocation = location, ReportedDivers = divers,
             ReportedBase = _pawn.Base,
             Frame = _frame,
@@ -382,9 +394,12 @@ public sealed class SequencedMoveTransport : IMoveTransport
             ref Command next = ref transport!._ring[Slot(transport._applied + 1)];
             if (next.Sequence != transport._applied + 1) break;
             Command c = next;
-            float tickDelta = c.Delta + (_applied != 0 && c.InputTick == _appliedInputTick ? _appliedInputDelta : 0f);
-            if (tickDelta > Sim.DeltaTime + 0.00001f)
-            { channel.Connection.Close($"Movement input exceeds one simulation step per tick: delta {tickDelta}, {DescribeInputClock()}"); break; }
+            // One input tick buys one simulation step. A command asking for more is applied with what is left of it, so
+            // it gains no time. Closing the connection for it threw players out of their own offline matches.
+            float spent = _applied != 0 && c.InputTick == _appliedInputTick ? _appliedInputDelta : 0f;
+            bool overcharged = spent + c.Delta > Sim.DeltaTime + 0.00001f;
+            if (overcharged) c.Delta = Math.Max(0f, Sim.DeltaTime - spent);
+            float tickDelta = spent + c.Delta;
             if (_applied != 0 && (c.InputTick < _appliedInputTick || c.InputTick - _appliedInputTick > HistoryTicks ||
                 Math.Abs((c.Move.TimeStamp - (double)_appliedStamp) - (c.InputTick - _appliedInputTick) * (double)Sim.DeltaTime) > 2 * Sim.DeltaTime + 0.005))
             { channel.Connection.Close($"Invalid movement input timeline: stamp {_appliedStamp} to {c.Move.TimeStamp}, {DescribeInputClock()}"); break; }
@@ -469,6 +484,7 @@ public sealed class SequencedMoveTransport : IMoveTransport
                 _reportedFrame = told; _reportedOffset = reportedOffset;
                 _frame = MoverFrame.Of(_pawn.Base, _pawn.Physics, _frame);
                 _appliedInputDelta = tickDelta;
+                if (overcharged) OverchargedCommands++;
                 _appliedThisInputTick = commandsThisInputTick;
                 _simulationCredit -= cost;
             }

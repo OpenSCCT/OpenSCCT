@@ -245,7 +245,7 @@ Magma renderer does not yet reproduce, so showing it would leave the radar infor
 | Location name | On, Spy only, Mercenary only, Off | `show_location` and `hud_layout` |
 | Teammate names through walls | On, Spy only, Mercenary only, Off (default) | `teammate_names_spy`, `teammate_names_merc` |
 | Team pings, Objective markers | on or off | `show_team_pings`, `show_objective_markers` |
-| Interaction prompt, Co-op prompt, Chat, Radar | On, Spy only, Mercenary only, Off | `hud_layout` |
+| Interaction prompt, Co-op prompt, Vision mode name, Chat, Radar | On, Spy only, Mercenary only, Off | `hud_layout` |
 | FPS display, Network display | Never (default), Always, Only during issues | `show_fps`, `show_net` and their telemetry settings |
 
 Modern is the activity feed below. Classic passes no feed to `HudMessages`, which then writes the original's lines:
@@ -257,7 +257,7 @@ interaction prompt covers the page's Speak or Hack line and the list of actions 
 Exit to its own action, which makes that list the prompt for a single terminal too. When hidden, the list shows only
 while Use is held. Hidden chat still opens for typing. `HudAreas`
 holds the rules. `--svm-smoke=hud-areas` plays them through the options screen in a match. `--svm-smoke=hud-prompts` stands at a
-terminal and brings up the Speak line with the interaction prompt on and off.
+terminal and brings up the Speak line with the interaction prompt on and off, then the vision mode name.
 
 **Activity feed and contextual messages.** `HudReceiver` routes localized match events into the `HudLayer`'s
 activity feed: kills, deaths, suicides, resignations, sleeps, knockouts, joins/leaves, match notices and last-life notices.

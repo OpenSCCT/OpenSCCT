@@ -56,6 +56,7 @@ public sealed class HudEditorSettings
         ["Ammo"] = "Ammunition", ["ChronoHack"] = "Hacking countdown", ["ChronoObjectif"] = "Objective countdown",
         ["ChronoAlarm"] = "Alarm", ["AlertMessage"] = "Alert message", ["SystemMessage"] = "System messages",
         ["StateMessage"] = "State messages", ["ZoneMessage"] = "Zone messages", ["Speak"] = "Interaction prompt",
+        ["Vision"] = "Vision mode name",
         ["Coop"] = "Co-op prompt", ["Spy_Speed"] = "Movement indicator", ["Pos_Merc"] = "Merc posture",
         ["Ballistic"] = "Throw charge", ["ChronoObjectif2"] = "Secondary objective countdown",
         ["GameMessage"] = "Game messages", ["TutoMessage"] = "Tutorial prompts"

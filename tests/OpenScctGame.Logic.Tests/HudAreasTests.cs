@@ -14,7 +14,7 @@ public sealed class HudAreasTests
         Assert.Equal(HudAreas.Both, HudAreas.LocationShown(s));
         Assert.True(s.ShowObjectiveMarkers);
         Assert.True(s.ShowTeamPings);
-        Assert.All(new[] { "Speak", "Coop", "Chat", "Radar" }, id => Assert.Equal(HudAreas.Both, HudAreas.Shown(s, id)));
+        Assert.All(new[] { "Speak", "Coop", "Vision", "Chat", "Radar" }, id => Assert.Equal(HudAreas.Both, HudAreas.Shown(s, id)));
         Assert.Equal(HudAreas.Off, HudAreas.LocationShown(GameSettings.FromJson("""{"show_location":false}""")));
     }
 

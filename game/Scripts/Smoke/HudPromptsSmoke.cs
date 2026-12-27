@@ -21,6 +21,7 @@ public sealed class HudPromptsSmoke : SmokeTest
 {
     public const string TestName = "hud-prompts";
     private const string UseKey = ControlActions.VirtualPrefix + "use";
+    private const string VisionKey = ControlActions.VirtualPrefix + "vision1";
 
     private PlayRoot? _root;
     private int _phase;
@@ -108,6 +109,20 @@ public sealed class HudPromptsSmoke : SmokeTest
             case 6 when Waited(0.5):
                 Require(hud.Snapshot.SpeakPrompt.Length > 0 && !Drawn(hud, "Speak/"), "the Speak line shows while the prompt is off");
                 Shot("speak off");
+                input.Key(VisionKey, true);
+                input.Key(VisionKey, false);
+                Next();
+                break;
+            case 7 when Waited(2) && hud.Snapshot.VisionName.Length > 0:
+                Require(Drawn(hud, "Vision/"), "no vision mode name while it is on");
+                Shot("vision on");
+                Switch("Vision", HudAreas.MercOnly);
+                Next();
+                break;
+            case 8 when Waited(0.5):
+                Require(hud.Snapshot.VisionName.Length > 0 && !Drawn(hud, "Vision/"), "the vision mode name shows while it is off for spies");
+                Require(Drawn(hud, "Gadget/"), "hiding the vision mode name took the gadget box with it");
+                Shot("vision off");
                 _ = Finish(null);
                 break;
         }
@@ -144,7 +159,7 @@ public sealed class HudPromptsSmoke : SmokeTest
     private SmokeResult Finish(string? failure)
     {
         _result = failure is null
-            ? SmokeResult.Pass("the action list and the Speak line show while on and hide while off; holding Use shows the list")
+            ? SmokeResult.Pass("the action list, the Speak line and the vision mode name show while on and hide while off; holding Use shows the list")
             : SmokeResult.Fail(failure);
         _teardown = 0;
         _root?.QueueFree();
