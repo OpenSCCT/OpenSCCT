@@ -154,25 +154,20 @@ public static class PracticeBotCommands
         foreach (var pc in targets)
         {
             var pawn = (SBasePawn)pc.Pawn!;
-            // Keep the original explicit practice commands usable in recorded scenarios.
             ClassRef cls = weapon switch
             {
-                "rifle" => Loadouts.MercWeapon,
-                "uzi" => new("SBase.SWeaponDefense_Uzi"),
+                "rifle" => new(MercPrimarySelection.Rifle),
+                "uzi" => new(MercPrimarySelection.Uzi),
                 "shotgun" => new(MercPrimarySelection.Shotgun),
-                _ => Loadouts.Team(pawn) is { } team ? MercPrimarySelection.Resolve(default, team, pc) : default,
+                _ => Loadouts.Team(pawn) is { } team ? MercPrimarySelection.Resolve(default, team) : default,
             };
             if (cls.IsNone || DeviceClasses.Spawn(pawn, cls, pawn, default, pawn.Location, pawn.Rotation) is not SWeaponDefense next) continue;
             var old = pawn.PrimaryWeapon ?? pawn.MyWeapon;
             (old as SWeaponDefense)?.Dummy?.Destroy();
             old?.Destroy();
             pawn.MyWeapon = pawn.PrimaryWeapon = null;
-            pawn.ActiveWeaponSlot = 0;
-            pawn.WeaponSwitching = false;
-            pawn.WeaponSwitchUntil = 0;
             if (pawn is SPAWNDEFENSE merc) merc.WeaponDummy = null;
             next.GiveTo(pawn);
-            pawn.PrimaryAttachmentMask = next.AttachmentMask;
             if (pawn is SPAWNDEFENSE equipped) equipped.WeaponDummy = next.Dummy;
             changed++;
         }

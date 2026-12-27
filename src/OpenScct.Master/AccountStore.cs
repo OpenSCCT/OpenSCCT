@@ -186,7 +186,7 @@ internal sealed partial class AccountStore : IDisposable
             row => row.GetInt64(0)))
         {
             AccountProgress progress = ProgressLocked(accountId);
-            foreach (Achievement achievement in Achievements.PrimaryMasteries)
+            foreach (Achievement achievement in Achievements.All.Where(a => a.Id.StartsWith("primary_", StringComparison.Ordinal)))
             {
                 var (current, target) = achievement.Goal(progress);
                 if (current < target || !progress.Earned.Add(achievement.Id)) continue;
@@ -703,7 +703,7 @@ internal sealed partial class AccountStore : IDisposable
         }
 
         var progress = ProgressionOf(accountId);
-        foreach (var pistol in OpenScct.Core.Engine.Sidearms.All)
+        foreach (var pistol in OpenScct.Core.Engine.RetiredSidearms.All)
         {
             if (progress.Rank.Level >= pistol.Level + 5) ids.Add($"merc.{pistol.Id}.night_ops");
             if (progress.Rank.Level >= pistol.Level + 10) ids.Add($"merc.{pistol.Id}.cryo");
@@ -784,6 +784,15 @@ internal sealed partial class AccountStore : IDisposable
                                 "ON CONFLICT(account_id, feat) DO UPDATE SET total = total + $v;",
                                 ("$a", id), ("$f", feat), ("$v", Math.Min(value, CareerStatCounters.RoundLimit(feat, MaxFeatPerRound))));
                         }
+                    }
+
+                    int streak = Convert.ToInt32(Scalar("SELECT COALESCE(MAX(total), 0) FROM feat_totals WHERE account_id = $a AND feat = $f;",
+                        ("$a", id), ("$f", FeatKeys.SpyPacifistStreak)), CultureInfo.InvariantCulture);
+                    if (Pacifist.After(streak, row, report) is { } peaceful)
+                    {
+                        Exec("INSERT INTO feat_totals (account_id, feat, total) VALUES ($a, $f, $v) " +
+                            "ON CONFLICT(account_id, feat) DO UPDATE SET total = $v;",
+                            ("$a", id), ("$f", FeatKeys.SpyPacifistStreak), ("$v", peaceful));
                     }
 
                     if (won && CosmeticCatalog.BaseMap(report.Map) is { } baseMap)

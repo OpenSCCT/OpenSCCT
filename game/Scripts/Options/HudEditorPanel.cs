@@ -117,7 +117,7 @@ public partial class HudEditorPanel : VBoxContainer
         _opacity = Field(fields, "Opacity %", 10, 100, 1, v => EditSelection(e => e.Opacity = (float)v / 100));
         var visibility = InspectorRow(fields, "Visible");
         _visible = new CheckBox { Name = "HudEditorVisible" }; visibility.AddChild(_visible);
-        _visible.Toggled += v => { if (!_refreshing && _selection.Count > 0) Change(() => EditSelection(e => e.Visible = v)); };
+        _visible.Toggled += v => { if (!_refreshing && _selection.Count > 0) Change(() => ShowSelection(v)); };
         _elementMenu = new PopupMenu { Name = "HudEditorElementMenu" };
         AddChild(_elementMenu);
         _elementMenu.IdPressed += id => { if (id == 0) Change(() => ResetElements(_contextMerc, _contextElements)); };
@@ -137,6 +137,13 @@ public partial class HudEditorPanel : VBoxContainer
         _note = new Label { Name = "HudEditorHelp", Text = "Ctrl-click to add/remove elements • Drag or arrows to move selection • Right-click to reset • Apply to save.", AutowrapMode = TextServer.AutowrapMode.WordSmart, MaxLinesVisible = 2, CustomMinimumSize = new Vector2(0, 44), TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis }; AddChild(_note);
         RebuildElements();
         Refresh();
+        // The HUD page's area switches edit the same layout.
+        VisibilityChanged += Refresh;
+    }
+    private void ShowSelection(bool visible)
+    {
+        EditSelection(e => e.Visible = visible);
+        if (visible && _selection.Contains("Location")) _settings().ShowLocation = true;
     }
     public override void _Process(double delta)
     {

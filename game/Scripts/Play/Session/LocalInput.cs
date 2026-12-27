@@ -188,7 +188,7 @@ public static class PlayerCommands
     [
         "Fire", "AltFire", "Jump", "GadgetQuickChoice", "LaunchGadget", "UseGadget", "LongRoll", "SelectGadget", "SwitchHeadset", "SwitchBinocularVision",
         "SetWalk", "SetScope", "SwitchSpyPerspective", "SetSpyFirstPerson", "Walk", "Run", "NextGadget", "PreviousGadget", "ChangeSpeed", "GadLaserSwitch", "GadTorcheSwitch", "SwitchLaser", "WheelUp", "WheelDown", "ZoomIn", "ZoomOut",
-        "SwapWeapon", "SwitchROF", "PrevStickyCam", "PerformCoopMvt", "GrabOnly", "FreeCam", "HideHud",
+        "SwitchROF", "PrevStickyCam", "PerformCoopMvt", "GrabOnly", "FreeCam", "HideHud",
         "PadCloakQuick", "ToggleCloak", "PadCameraGas", "PadCameraExit",
     ];
 
@@ -277,11 +277,6 @@ public static class PlayerCommands
                 pc.eventSwitchHeadset(command.Arg);
                 return true;
             case "SWITCHBINOCULARVISION":
-                if (pc.SBPawn?.MyWeapon is OpenScct.Game.Svm.MercRifle rifle)
-                {
-                    rifle.SetAiming(pc, !rifle.AimRequested);
-                    return true;
-                }
                 pc.eventSwitchBinocularVision();
                 return true;
             case "SETWALK":
@@ -295,11 +290,6 @@ public static class PlayerCommands
                 else pc.bFastSpeed = true;
                 return true;
             case "SETSCOPE":
-                if (pc.SBPawn?.MyWeapon is OpenScct.Game.Svm.MercRifle aimedRifle)
-                {
-                    aimedRifle.SetAiming(pc, command.Arg != 0);
-                    return true;
-                }
                 if (pc.SBPawn is SPAWNDEFENSE && pc.bBinocularVision != (command.Arg != 0))
                 {
                     if (command.Arg != 0) pc.eventSwitchBinocularVision();
@@ -345,9 +335,6 @@ public static class PlayerCommands
                 return true;
             case "ZOOMOUT":
                 pc.eventZoomOut();
-                return true;
-            case "SWAPWEAPON":
-                pc.SwapWeapon();
                 return true;
             case "SWITCHROF":
                 pc.eventSwitchROF();

@@ -44,7 +44,6 @@ public static class ControlActions
         A("grab", "Combat", "Grab only", "Grab a mercenary from behind, or pull one over the ledge you hang from. Unlike Interact, it never revives or elbows when no grab is possible. Starts unbound.", "GrabOnly", "GrabOnly") with { Merc = false },
         A("ready", "Combat", "Ready / holster weapon", "With the weapon holstered, tap to ready it with the laser; hold longer than 0.5 seconds to ready it without the laser. Press again to leave weapon mode where permitted.", "InvButton bFireMode", "bFireMode") with { Merc = false },
         A("reload", "Combat", "Reload", "Reload the current weapon when permitted.", "Button bReload", "bReload"),
-        A("swapweapon", "Combat", "Swap weapon", "Switch between your primary and carried pistol. A pistol occupies one gadget slot.", "SwapWeapon", "SwapWeapon") with { Spy = false },
         A("rof", "Combat", "Switch fire mode", "Cycle the available firing modes on weapons that support more than one.", "Button bROF", "bROF", "SwitchROF") with { Spy = false },
         A("breath", "Combat", "Hold breath", "Hold to steady the mercenary sniper scope when available.", "Button bHoldBreath", "bHoldBreath") with { Spy = false },
         A("cloak", "Combat", "Cloak", "Use the spy's built-in camo suit, independently of gadgets. Hold activates on press and deactivates on release; Toggle switches on each press. Choose the behavior for this action. Wheel bindings always toggle.", "Button bCloak", "bCloak") with { Merc = false },

@@ -45,34 +45,8 @@ public sealed class LandingBlendSmoke : SmokeTest
             finally { primary.Root.Free(); }
         }
 
-        // Custom sidearms retain their existing entry and recovery easing.
-        string? path = SkeletalModel.FindGlb(Sidearms.All[0].Asset + "_first");
-        if (path is null) return SmokeResult.Fail("Missing first-person model");
-        var model = SkeletalModel.Load(path);
-        context.Tree.Root.AddChild(model.Root);
-        try
-        {
-            foreach (int fps in new[] { 30, 60, 144 })
-            foreach (var landing in new[] { ViewModelClips.FirstLandStFd2, ViewModelClips.FirstLandStHi2 })
-            {
-                var anim = new ViewModelAnim();
-                var pose = new ViewModelPose();
-                anim.Loop(0, ViewModelClips.FirstFallStFd2);
-                pose.Update(anim, model.Sampler, 1f / fps, blendLandingRecovery: true);
-                anim.Play(0, landing, ViewModelClips.DataOf(landing));
-                if (pose.Update(anim, model.Sampler, 1f / fps, blendLandingRecovery: true)[0].Frame >= 0)
-                    return SmokeResult.Fail($"{fps}: landing entry did not blend");
-                for (int i = 0; i < fps / 5; i++) pose.Update(anim, model.Sampler, 1f / fps, blendLandingRecovery: true);
-                if (pose.Update(anim, model.Sampler, 1f / fps, blendLandingRecovery: true)[0].Frame < 0)
-                    return SmokeResult.Fail($"{fps}: entry blend did not finish");
-                anim.Loop(0, ViewModelClips.FirstWaitStFd2);
-                if (pose.Update(anim, model.Sampler, 1f / fps, blendLandingRecovery: true)[0].Frame >= 0)
-                    return SmokeResult.Fail($"{fps}: landing recovery did not blend");
-            }
-            return SmokeResult.Pass($"36 primary landing dips/recoveries at 30/60/144 FPS: full authored dip after 0.2 s, grip error {maxContactError:F4} uu, " +
-                $"boundary movement beyond authored pose {maxBoundaryExcess:F4} uu; custom sidearm entry/recovery still blend");
-        }
-        finally { model.Root.Free(); }
+        return SmokeResult.Pass($"36 primary landing dips/recoveries at 30/60/144 FPS: full authored dip after 0.2 s, grip error {maxContactError:F4} uu, " +
+            $"boundary movement beyond authored pose {maxBoundaryExcess:F4} uu");
     }
 
     private static string? CheckPrimary(SkeletalModel model, string gunBone, int fps, Name landing, Name recovery,
@@ -86,20 +60,20 @@ public sealed class LandingBlendSmoke : SmokeTest
         var pose = new ViewModelPose();
         float dt = 1f / fps;
         anim.Loop(0, ViewModelClips.FirstFallStFd2);
-        applier.Apply(pose.Update(anim, model.Sampler, dt, blendLandingRecovery: false));
+        applier.Apply(pose.Update(anim, model.Sampler, dt));
         if (landing == ViewModelClips.FirstLandStHi2) owner.AnimateLandHigh(); else owner.AnimateLand();
         float entryElapsed = 0f;
         while (entryElapsed < K.LandingTweenSeconds)
         {
             float step = MathF.Min(dt, K.LandingTweenSeconds - entryElapsed);
-            var entry = pose.Update(anim, model.Sampler, step, blendLandingRecovery: false);
+            var entry = pose.Update(anim, model.Sampler, step);
             if (entry[0].Frame >= 0f || entry[0].ClipFrame != 0f)
                 return $"landing recovery advanced before the 0.2 s dip tween ended ({entryElapsed:F3} s)";
             applier.Apply(entry);
             anim.Advance(step, owner, (_, _) => { });
             entryElapsed += step;
         }
-        var dipped = pose.Update(anim, model.Sampler, 0f, blendLandingRecovery: false);
+        var dipped = pose.Update(anim, model.Sampler, 0f);
         applier.Apply(dipped);
         if (dipped[0].Clip is not { } landingClip) return "the landing clip is missing";
         foreach (int bone in new[] { gun, left, right, applier.FindBone("FX") })
@@ -112,7 +86,7 @@ public sealed class LandingBlendSmoke : SmokeTest
         bool hadLanding = false, sawRecovery = false;
         for (int frame = 0; frame < (int)MathF.Ceiling((ViewModelClips.DataOf(landing).Seconds(1f) + 0.3f) * fps); frame++)
         {
-            var channels = pose.Update(anim, model.Sampler, dt, blendLandingRecovery: false);
+            var channels = pose.Update(anim, model.Sampler, dt);
             ChannelPose channel = channels[0];
             if (channel.Clip is null) return "the movement channel has no imported clip";
             applier.Apply(channels);

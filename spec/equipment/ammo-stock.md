@@ -88,6 +88,6 @@ None of its own; the weapon goes `s_Selected -> s_FullReloading -> s_Selected / 
 ## OpenSCCT resupply corrections
 
 - Using a crate during a normal reload upgrades it to a full reload, including the shotgun's shell animation.
-- Remote mercs receive authoritative primary ammunition even without a sidearm; resupply cancels any pending carried-primary reload timer.
+- Remote mercs receive authoritative primary ammunition; resupply cancels any pending carried-primary reload timer.
 
 - A hosted session opens the touched interaction's actor channel for its owning player before sending its menu entry. This lets the replicated menu resolve the crate even when normal camera relevance has not sent it yet. Clubhouse coverage checks all three crates, opening the Use menu and refilling, on loopback and with latency.

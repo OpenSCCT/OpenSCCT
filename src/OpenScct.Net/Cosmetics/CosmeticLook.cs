@@ -17,12 +17,9 @@ public readonly record struct CosmeticLook(long Packed, long Extra = 0)
     public CosmeticItem? this[CosmeticSlot slot] =>
         CosmeticCatalog.ByLookCode(slot, (byte)(((int)slot < 8 ? Packed : Extra) >> (8 * ((int)slot % 8))));
 
-    /// <summary>Approved rifles keep their shared rifle finish until the player equips an individual one.</summary>
-    public CosmeticItem? WeaponItem(string? classPath)
-    {
-        if (CosmeticCatalog.WeaponSlot(classPath) is not { } slot) return null;
-        return this[slot] ?? (slot is >= CosmeticSlot.M4A1S and <= CosmeticSlot.Famas ? this[CosmeticSlot.GunAr] : null);
-    }
+    /// <summary>The finish of a gun, by its class or the mesh of its third-person part.</summary>
+    public CosmeticItem? WeaponItem(string? classPath) =>
+        CosmeticCatalog.WeaponSlot(classPath) is { } slot ? this[slot] : null;
 
     public CosmeticLook With(CosmeticSlot slot, CosmeticItem? item)
     {

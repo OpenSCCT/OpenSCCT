@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from svmbuild.sidearm_models import append, values, world_matrices
+from svmbuild.glb_edit import append, values, world_matrices
 from svmbuild.spy_viewmodel import LASER_OFFSET, bind_sleeves, install_models, refined_gloves
 from svmbuild.writers.glb import pack_glb, read_glb
 

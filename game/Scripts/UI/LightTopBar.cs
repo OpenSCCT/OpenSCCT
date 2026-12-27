@@ -172,11 +172,16 @@ public partial class LightTopBar : PanelContainer
         AccountButton.CustomMinimumSize = new Vector2(_accountName.CustomMinimumSize.X + level + (_compact ? 24f : 40f), 0f);
     }
 
-    public override void _Input(InputEvent @event)
+    public override void _Input(InputEvent @event) => PadInUse = FromPad(@event, PadInUse);
+
+    /// <summary>Whether a controller is in use after an input. A menu key the controller made does not count as the keyboard.</summary>
+    internal static bool FromPad(InputEvent e, bool before) => e switch
     {
-        if (@event is InputEventJoypadButton or InputEventJoypadMotion { AxisValue: > 0.5f or < -0.5f }) PadInUse = true;
-        else if (@event is InputEventMouseMotion or InputEventMouseButton || (@event is InputEventKey && !PadMenus.ButtonPressedNear(Time.GetTicksMsec()))) PadInUse = false;
-    }
+        InputEventJoypadButton or InputEventJoypadMotion { AxisValue: > 0.5f or < -0.5f } => true,
+        InputEventMouseMotion or InputEventMouseButton => false,
+        InputEventKey when !PadMenus.ButtonPressedNear(Time.GetTicksMsec()) => false,
+        _ => before,
+    };
 
     /// <summary>Q and E. A text field that is being typed in takes them first.</summary>
     public override void _UnhandledKeyInput(InputEvent @event)

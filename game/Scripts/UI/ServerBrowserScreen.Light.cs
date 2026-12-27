@@ -135,7 +135,7 @@ public partial class ServerBrowserScreen
         _pageTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(_pageTitle);
         head.AddChild(HeadButton("JoinAddress", "Join by address", () => FrontEnd.Show(GetTree(), new JoinWithIpScreen { FromSessions = true })));
-        head.AddChild(HeadButton("CreateSession", "Create a session", () => FrontEnd.ShowHost(GetTree())));
+        head.AddChild(HeadButton("CreateSession", "Create a session", () => FrontEnd.ShowHost(GetTree(), fromSessions: true)));
         _listColumn.AddChild(head);
 
         _status = UiLight.Label("Status", string.Empty, 17, UiLight.Text);
@@ -172,21 +172,9 @@ public partial class ServerBrowserScreen
         _header.AddChild(_headerEnd);
 
         _listColumn.AddChild(_header);
-        _scroll = new ScrollContainer
-        {
-            Name = "SessionScroll",
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            FollowFocus = true,
-        };
         _rowsBox = new VBoxContainer { Name = "Rows", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _rowsBox.AddThemeConstantOverride("separation", 4);
-        _scroll.AddChild(_rowsBox);
-        // The theme's bar is green, which only means spies here.
-        VScrollBar bar = _scroll.GetVScrollBar();
-        bar.AddThemeStyleboxOverride("scroll", UiLight.Fill(UiLight.Ink));
-        foreach (string state in new[] { "grabber", "grabber_highlight", "grabber_pressed" })
-            bar.AddThemeStyleboxOverride(state, UiLight.Fill(state == "grabber" ? UiLight.Line : UiLight.Note));
+        _scroll = new LightScroll("SessionScroll", _rowsBox);
         _listColumn.AddChild(_scroll);
 
         _message = new VBoxContainer { Name = "ListMessage", SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -274,15 +262,8 @@ public partial class ServerBrowserScreen
         _detailsColumn.AddChild(new Control { Name = "Gap", SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         _detailsReason = Line("DetailsReason");
         _password = new LineEdit { Name = "Password", PlaceholderText = "Password", Secret = true, MaxLength = LobbySetup.MaxPasswordLength, Visible = false };
-        _password.AddThemeStyleboxOverride("normal", UiLight.Fill(UiLight.Ink, 14f, 4f));
-        StyleBoxFlat typing = UiLight.Fill(UiLight.Paper, 14f, 4f);
-        _password.AddThemeStyleboxOverride("focus", typing);
-        if (UiLight.Semi is { } font) _password.AddThemeFontOverride("font", font);
-        // The field is lit while it has the focus, like every other item.
-        _password.FocusEntered += () => PasswordInk(lit: true);
-        _password.FocusExited += () => PasswordInk(lit: false);
+        UiLight.StyleField(_password);
         _password.TextSubmitted += _ => PressJoin();
-        PasswordInk(lit: false);
         _detailsColumn.AddChild(_password);
         _joinLight = new LightButton("Join", PressJoin, UiLight.Line);
         if (UiLight.Bold is { } bold) _joinLight.AddThemeFontOverride("font", bold);
@@ -298,13 +279,6 @@ public partial class ServerBrowserScreen
             else label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             _detailsColumn!.AddChild(label);
             return label;
-        }
-
-        void PasswordInk(bool lit)
-        {
-            _password!.AddThemeColorOverride("font_color", lit ? UiLight.Ink : UiLight.Text);
-            _password.AddThemeColorOverride("caret_color", UiLight.Ink);
-            _password.AddThemeColorOverride("font_placeholder_color", lit ? UiLight.Ink with { A = 0.7f } : UiLight.Dim);
         }
     }
 
@@ -633,7 +607,7 @@ public partial class ServerBrowserScreen
                 _data!.Retry();
                 break;
             case MessageAction.Create:
-                FrontEnd.ShowHost(GetTree());
+                FrontEnd.ShowHost(GetTree(), fromSessions: true);
                 break;
             case MessageAction.ClearFilters:
                 _filter = default;

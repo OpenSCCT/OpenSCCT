@@ -458,6 +458,8 @@ public partial class PlayInput : Node
 
             var actions = ActionsOf(ik);
             bool targetedGadget = SuppressAlternateFire(actions);
+            if (pressed && SpectatorHudKey.Adds(Controller?.Invoke(), actions, Bindings))
+                input.Commands.Add(new InputCommand(SpectatorHudKey.Command));
             foreach (KeyAction a in actions)
             {
                 // A quick-slot binding may share the legacy mouse alias for alternate fire.

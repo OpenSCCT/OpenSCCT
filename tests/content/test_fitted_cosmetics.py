@@ -6,36 +6,6 @@ import pytest
 from PIL import Image
 
 from svmbuild import cosmetics, skeleton
-from svmbuild.fitted import SurfaceMesh, coverage, body_group
-from svmbuild.sidearm_models import append, write
-
-
-def test_authored_reader_keeps_separate_buffers_and_node_transforms(tmp_path):
-    doc = dict(nodes=[], meshes=[], materials=[], images=[], textures=[], accessors=[], bufferViews=[])
-    binary = bytearray()
-    for i in range(2):
-        p = append(doc, binary, [[0,0,0],[1,0,0],[0,1,0]], 'VEC3')
-        n = append(doc, binary, [[0,0,1]]*3, 'VEC3')
-        uv = append(doc, binary, [[0,0],[1,0],[0,1]], 'VEC2')
-        ix = append(doc, binary, [[0],[1],[2]], 'SCALAR', 5123)
-        doc['images'].append({'uri':f'textures/part{i}.png'})
-        doc['textures'].append({'source':i})
-        doc['materials'].append({'pbrMetallicRoughness':{'baseColorTexture':{'index':i}}})
-        doc['meshes'].append({'primitives':[{'attributes':{'POSITION':p,'NORMAL':n,'TEXCOORD_0':uv},'indices':ix,'material':i}]})
-        doc['nodes'].append({'mesh':i,'translation':[i*3,0,0]})
-    path = tmp_path/'parts.glb';write(path,doc,binary)
-    mesh = SurfaceMesh(path)
-    assert len(mesh.pos) == 6
-    np.testing.assert_allclose(mesh.pos[3], [3,0,0])
-    np.testing.assert_array_equal(mesh.tris['part1'][0], [[3,4,5]])
-    assert skeleton.bake(mesh,'part1',16,16)['cover'].any()
-
-
-def test_authored_hand_joints_are_not_sleeves():
-    assert body_group('L_forearm_02') == skeleton.ARM_L
-    assert body_group('R_elbow_026') == skeleton.ARM_R
-    assert body_group('L_thumb1_04') == skeleton.HAND_L
-    assert body_group('R_wrist_028') == skeleton.HAND_R
 
 
 def test_missing_mesh_fails_instead_of_painting_flat(tmp_path):
@@ -56,17 +26,6 @@ def test_paint_preserves_uncovered_texels_and_alpha(monkeypatch):
     np.testing.assert_array_equal(out[mask==0],original[mask==0])
     np.testing.assert_array_equal(out[...,3],original[...,3])
     assert np.any(out[mask==1,:3]!=original[mask==1,:3])
-
-
-def test_all_authored_sidearm_materials_have_geometry(repo_root):
-    from svmbuild.sidearms import IDS, SOURCE
-    for name in IDS:
-        mesh=SurfaceMesh(SOURCE/(name+'.glb'))
-        for stem in mesh.tris:
-            layout=skeleton.bake(mesh,stem,32,32)
-            assert layout['cover'].any(), (name,stem)
-            source=SOURCE/'textures'/(stem+'.png')
-            assert source.exists()
 
 
 def test_fitted_tints_match_existing_account_colours(repo_root):
@@ -108,17 +67,26 @@ def test_boot_shaft_is_included_even_when_weighted_to_calf():
 
 
 def test_secondary_rebake_matches_full_bake(tmp_path, monkeypatch):
-    from svmbuild.fitted import refinish_parts
-    from svmbuild.sidearms import SOURCE
-    from svmbuild import cosmetic_art
+    from svmbuild import cosmetic_art, fitted
     y,x=np.mgrid[:64,:64].astype(np.float32)/63
     art=np.stack([.2+.7*x,.15+.6*y,.08+.1*x],-1)
     monkeypatch.setattr(cosmetic_art,'load',lambda pattern:art)
-    stem='OpenScctSidearms_magnum44_Taurus_baseColor'
-    job=(str(SOURCE/'textures'/(stem+'.png')),str(tmp_path/'gold.png'),'golden',stem,(64,64),str(SOURCE/'magnum44.glb'))
+    # A flat gun-sized plate under a retail gun's texture name: its low edge is the grip frame.
+    points=np.array([[0,0,0],[.6,0,0],[.6,.2,0],[0,.2,0]],np.float32)
+    groups=np.zeros((4,skeleton._GROUPS),np.float32);groups[:,skeleton.TORSO]=1
+    class Plate:pass  # hashable, as the fitted-gun cache needs
+    mesh=Plate()
+    vars(mesh).update(pos=points,nrm=np.tile(np.array([[0,0,1]],np.float32),(4,1)),
+                         uv=np.array([[0,1],[1,1],[1,0],[0,0]],np.float32),groups=groups,joints={},
+                         tris={'SWeaponTex_M160':[np.array([[0,1,2],[0,2,3]])]})
+    monkeypatch.setattr(fitted,'load_mesh',lambda *args:mesh)
+    src=tmp_path/'SWeaponTex_M160.png';Image.new('RGBA',(64,64),(120,110,100,255)).save(src)
+    model=tmp_path/'M160.glb';model.write_bytes(b'mesh')
+    job=(str(src),str(tmp_path/'gold.png'),'golden','SWeaponTex_M160',(64,64),str(model))
     cosmetics._paint_job(job)
     before=np.array(Image.open(job[1]))
-    refinish_parts(job)
+    assert np.any(before[...,:3]!=np.array([120,110,100]))
+    fitted.refinish_parts(job)
     np.testing.assert_array_equal(np.array(Image.open(job[1])),before)
 
 

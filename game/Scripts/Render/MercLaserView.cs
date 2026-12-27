@@ -224,7 +224,7 @@ public sealed partial class MercLaserView : Node3D
     {
         IHitZones zones = CombatServices.HitZones(weapon);
         // Local rendering uses the same interpolated camera frame as the weapon. Mixing a drawn muzzle with
-        // the simulation tick's eye/desired aim made sidearm beams judder during movement and pending mouse turns.
+        // the simulation tick's eye/desired aim made beams judder during movement and pending mouse turns.
         var ray = view is { } drawn
             ? (Start: drawn.Location, End: drawn.Location + drawn.Rotation.Vector() * K.TraceLength)
             : weapon.AimRay(aim);
@@ -241,8 +241,7 @@ public sealed partial class MercLaserView : Node3D
             Basis rotation = barrel.Basis.Orthonormalized() * zero.Basis.Orthonormalized().Inverse();
             direction = UeSpace.DirectionToUe(rotation * zeroDirection).SafeNormal();
         }
-        float pullBack = weapon is MercSidearm ? 0f : K.LaserFireStartPullBack;
-        FVector start = muzzle - direction * pullBack;
+        FVector start = muzzle - direction * K.LaserFireStartPullBack;
         FVector far = muzzle + direction * K.TraceLength;
         BoneTraceResult hit = zones.TraceBone(weapon, far, start, false);
         return (start, hit.bHit ? hit.HitLocation : far);

@@ -218,14 +218,10 @@ public partial class LobbyRoomScreen : MenuPage
             HudSide.Merc => 1,
             _ => -1,
         };
-        GearMenuModel? model = GearMenuModel.ForLobby(team, s.Setup, SettingsStore.Current.Loadout,
-            OpenScctGame.Online.AccountService.Get(GetTree()).Account?.Progress?.Level ?? 1, s.SidearmsUnrestricted);
-        var gear = new GearMenu(model)
+        var gear = new GearMenu(EquipmentModel(s, team))
         {
             OwnKeys = true, CanSwitchTeam = SwitchTeamButton is { Disabled: false },
-            TeamModelSource = () => GearMenuModel.ForLobby(Local()?.Side == HudSide.Spy ? 0 : Local()?.Side == HudSide.Merc ? 1 : -1,
-                s.Setup, SettingsStore.Current.Loadout,
-                OpenScctGame.Online.AccountService.Get(GetTree()).Account?.Progress?.Level ?? 1, s.SidearmsUnrestricted),
+            TeamModelSource = () => EquipmentModel(s, Local()?.Side == HudSide.Spy ? 0 : Local()?.Side == HudSide.Merc ? 1 : -1),
         };
         gear.TeamSwapRequested += () =>
         {
@@ -271,6 +267,14 @@ public partial class LobbyRoomScreen : MenuPage
     public override void _Ready()
     {
         Name = "LobbyRoom";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLightRoom();
+            Session!.Changed += Refresh;
+            Refresh();
+            return;
+        }
+
         BuildFrame("Lobby", 0f);
         LobbyPanels.ExpandBody(Body);
         BuildLobby();
@@ -503,17 +507,15 @@ public partial class LobbyRoomScreen : MenuPage
         if (Session is not { CanModerate: true }) return;
         _confirmKick = id;
         _confirmAction = action;
-        if (_confirmText is not null)
+        string question = action switch
         {
-            _confirmText.Text = action switch
-            {
-                ConfirmAction.Ban => "Do you want to ban " + name + " from this server?",
-                ConfirmAction.VoiceBan => "Do you want to ban " + name + " from voice chat?",
-                ConfirmAction.VoiceUnban => "Do you want to let " + name + " use voice chat again?",
-                _ => "Do you want to kick " + name + "?",
-            };
-        }
-
+            ConfirmAction.Ban => "Do you want to ban " + name + " from this server?",
+            ConfirmAction.VoiceBan => "Do you want to ban " + name + " from voice chat?",
+            ConfirmAction.VoiceUnban => "Do you want to let " + name + " use voice chat again?",
+            _ => "Do you want to kick " + name + "?",
+        };
+        if (_confirmText is not null) _confirmText.Text = question;
+        if (_light) AskLight(question);
         if (_confirm is not null)
         {
             _confirm.MoveToFront();
@@ -592,6 +594,12 @@ public partial class LobbyRoomScreen : MenuPage
     /// <summary>Redraws the lists, the parameters and the buttons from the session.</summary>
     public void Refresh()
     {
+        if (_light)
+        {
+            RefreshLight();
+            return;
+        }
+
         if (Session is not { } s || _spies is null || _mercs is null || _spectators is null)
         {
             return;
@@ -668,36 +676,8 @@ public partial class LobbyRoomScreen : MenuPage
             spectatorFrame.Visible = _spectators.GetChildCount() > 1;
         }
 
-        // Session Parameters: the host's edits stay until applied; the others follow the server (changes blink).
         bool control = s.CanControl;
-        if (_modelSetup is { } previous && previous != s.Setup)
-        {
-            string notice = LobbyPresentation.ChangeNotice(previous, s.Setup, MapTitle(s.Setup.Map));
-            if (notice.Length > 0) _activity.Add(notice);
-        }
-        if (_modelSetup != s.Setup)
-        {
-            _draftConflict = control && Parameters!.Setup != _modelSetup && Parameters.Setup != s.Setup;
-            // A client always shows the server's values; the host keeps his edits until he applies them.
-            if (!control || Parameters!.Setup == _modelSetup)
-            {
-                Parameters!.Load(s.Setup);
-            }
-
-            _modelSetup = s.Setup;
-        }
-
-        ParameterRows!.Editable = control;
-        // Losing control must show live settings even when the server's setup has not changed.
-        if (!control && Parameters!.Setup != s.Setup) Parameters.Load(s.Setup);
-        ApplyButton!.Visible = control;
-        if (!control && _confirm is { Visible: true }) ConfirmKick(false);
-
-        ShowAlternateButton();
-        if (!control && IsInstanceValid(_alternate))
-        {
-            _alternate!.ShowRules(s.Setup.Alternate);
-        }
+        FollowSetup(s);
         TeamVoiceOnlyBox!.SetPressedNoSignal(s.TeamVoiceOnly);
         OnlineLobbyPlayer? local = Local();
         SwitchTeamButton!.Disabled = local is null || (local.Ready && !control) || s.Setup.Mode == OpenScct.Core.EGameMode.GM_MercDeathMatch;
@@ -749,6 +729,42 @@ public partial class LobbyRoomScreen : MenuPage
 
             foreach (string notice in _activity) lines.AppendLine(Dim(notice));
             _messages.Text = lines.ToString();
+        }
+    }
+
+    /// <summary>
+    /// The setup and its rules after a change: the host's edits stay until applied, the others follow the server.
+    /// </summary>
+    private void FollowSetup(IOnlineLobbySession s)
+    {
+        bool control = s.CanControl;
+        if (_modelSetup is { } previous && previous != s.Setup)
+        {
+            string notice = LobbyPresentation.ChangeNotice(previous, s.Setup, MapTitle(s.Setup.Map));
+            if (notice.Length > 0) _activity.Add(notice);
+        }
+        if (_modelSetup != s.Setup)
+        {
+            _draftConflict = control && Parameters!.Setup != _modelSetup && Parameters.Setup != s.Setup;
+            // A client always shows the server's values; the host keeps his edits until he applies them.
+            if (!control || Parameters!.Setup == _modelSetup)
+            {
+                Parameters!.Load(s.Setup);
+            }
+
+            _modelSetup = s.Setup;
+        }
+
+        ParameterRows!.Editable = control;
+        // Losing control must show live settings even when the server's setup has not changed.
+        if (!control && Parameters!.Setup != s.Setup) Parameters.Load(s.Setup);
+        ApplyButton!.Visible = control;
+        if (!control && _confirm is { Visible: true }) ConfirmKick(false);
+
+        ShowAlternateButton();
+        if (!control && IsInstanceValid(_alternate))
+        {
+            _alternate!.ShowRules(s.Setup.Alternate);
         }
     }
 
@@ -868,20 +884,18 @@ public partial class LobbyRoomScreen : MenuPage
         base._Process(delta);
         if (_settingsPanel is { Visible: true }) FitSettingsPanel();
         RefreshRecordingControls();
+        if (_light)
+        {
+            ProcessLight();
+            return;
+        }
+
         if (Session is not { } s || _status is null)
         {
             return;
         }
 
-        double now = Time.GetTicksMsec() / 1000.0;
-        if (Math.Abs(s.Countdown - _lastCountdown) > 0.05f)
-        {
-            _lastCountdown = s.Countdown;
-            _countdownEnd = now + s.Countdown;
-        }
-
-        double left = _countdownEnd - now;
-        UpdatePreparation(s, (int)Math.Ceiling(Math.Max(0, left)));
+        UpdatePreparation(s, SecondsLeft(s));
         ShowMapFetch(s);
         foreach (PlayerRow row in _rows.Values)
         {
@@ -894,10 +908,23 @@ public partial class LobbyRoomScreen : MenuPage
         }
     }
 
+    /// <summary>The countdown between the server's updates.</summary>
+    private int SecondsLeft(IOnlineLobbySession s)
+    {
+        double now = Time.GetTicksMsec() / 1000.0;
+        if (Math.Abs(s.Countdown - _lastCountdown) > 0.05f)
+        {
+            _lastCountdown = s.Countdown;
+            _countdownEnd = now + s.Countdown;
+        }
+
+        return (int)Math.Ceiling(Math.Max(0, _countdownEnd - now));
+    }
+
     /// <summary>Chat text with its BBCode brackets made literal (a player can type "[b]").</summary>
     private static string Escape(string text) => text.Replace("[", "[lb]", StringComparison.Ordinal);
 
-    private static string Dim(string text) => "[color=#" + UiStyle.MenuDisabled.ToHtml(true) + "]" + Escape(text) + "[/color]";
+    private string Dim(string text) => "[color=#" + (_light ? UiLight.Dim : UiStyle.MenuDisabled).ToHtml(true) + "]" + Escape(text) + "[/color]";
 
     private static string HostName(IOnlineLobbySession s)
     {
@@ -915,6 +942,7 @@ public partial class LobbyRoomScreen : MenuPage
     /// <summary>The row of a player by name (tests and the menu pilot).</summary>
     public Control? PlayerLine(string playerName)
     {
+        if (_light) return LightLine(playerName);
         foreach (PlayerRow row in _rows.Values)
         {
             if (row.PlayerName == playerName)

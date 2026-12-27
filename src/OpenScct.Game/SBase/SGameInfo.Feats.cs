@@ -13,8 +13,7 @@ public partial class SGameInfo
     /// <summary>The merc gun class of a weapon for the camo ladders ("ar", "smg", "shotgun"), or null.</summary>
     public static string? GunClassOf(SWeapon? weapon) => weapon switch
     {
-        MercSidearm pistol => pistol.Definition.Id,
-        SWeaponDefense_Uzi or Svm.CompactSMG => "smg",
+        SWeaponDefense_Uzi => "smg",
         SWeaponDefense_Shotgun => "shotgun",
         SWeaponDefense => "ar",
         _ => null,
@@ -34,11 +33,6 @@ public partial class SGameInfo
 
         spy.PlayerReplicationInfo?.Stats?.AddFeat(FeatKeys.SpyMineKills);
     }
-
-    private static bool IsMagnifiedShot(SWeapon? weapon, SDamageType type) =>
-        weapon is SWeaponDefense { AimRequested: true } aimed
-            ? WeaponAttachments.OpticPower(aimed) > 1f
-            : type == SDamageType.SDTSnipeShot;
 
     /// <summary>Counts one enemy kill's cause for the killer and the victim.</summary>
     private static void CountKillFeats(Controller killer, Controller killed, Pawn? killedPawn, SDamageType type)
@@ -137,7 +131,7 @@ public partial class SGameInfo
             ks.AddFeat(FeatKeys.GunHeadshots(gun));
         }
 
-        if (IsMagnifiedShot(firearm, type))
+        if (type == SDamageType.SDTSnipeShot)
         {
             ks.Merc_WeaponSniperKills++;
             ks.AddFeat(FeatKeys.MercSniperKills);
@@ -146,7 +140,7 @@ public partial class SGameInfo
                 vs.Spy_DeathFromWeaponSniper++;
             }
         }
-        else if (firearm is not SWeaponDefense { AimRequested: true })
+        else
         {
             ks.Merc_WeaponHipfireKills++;
             ks.AddFeat(FeatKeys.MercHipfireKills);

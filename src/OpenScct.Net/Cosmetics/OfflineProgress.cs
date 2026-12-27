@@ -121,6 +121,11 @@ public sealed class OfflineProgress
             }
         }
 
+        if (Pacifist.After(Feats.GetValueOrDefault(FeatKeys.SpyPacifistStreak), row, report) is { } streak)
+        {
+            Feats[FeatKeys.SpyPacifistStreak] = streak;
+        }
+
         if (won && CosmeticCatalog.BaseMap(report.Map) is { } map)
         {
             int at = Maps.FindIndex(m => m.Map == map);
@@ -172,6 +177,48 @@ public sealed class OfflineProgress
         }
     }
 
+    /// <summary>
+    /// Fills in the pacifist streak of a record from before it was kept, from the match history. Only the counted rounds are
+    /// used, in the order they counted. One that is no longer in the history might hold a kill, so it starts the streak again.
+    /// The achievement itself comes with the next counted round. True when the record changed.
+    /// </summary>
+    public bool RecountPacifist(Func<IEnumerable<ArchivedScoreboard>> history)
+    {
+        ArgumentNullException.ThrowIfNull(history);
+        if (Rounds.Count == 0 || Feats.ContainsKey(FeatKeys.SpyPacifistStreak))
+        {
+            return false;
+        }
+
+        var byId = new Dictionary<string, ArchivedScoreboard>(StringComparer.Ordinal);
+        foreach (ArchivedScoreboard entry in history())
+        {
+            if (Guid.TryParse(entry.Scoreboard.RoundId, out Guid id))
+            {
+                byId[id.ToString("N")] = entry;
+            }
+        }
+
+        int streak = 0;
+        foreach (string id in Rounds)
+        {
+            if (!byId.TryGetValue(id, out ArchivedScoreboard? entry))
+            {
+                streak = streak >= Pacifist.Target ? streak : 0;
+                continue;
+            }
+
+            ResultsReport report = PersonalRounds.ReportOf(entry.Scoreboard, entry.LocalParticipantId, accountId: 0);
+            if (report.Rows.FirstOrDefault(r => r.AccountId.HasValue) is { } row)
+            {
+                streak = Pacifist.After(streak, row, report) ?? streak;
+            }
+        }
+
+        Feats[FeatKeys.SpyPacifistStreak] = streak;
+        return true;
+    }
+
     private AccountProgress Progress() => new()
     {
         Stats = Stats, Feats = Feats, Earned = new HashSet<string>(Earned.Keys, StringComparer.Ordinal),
@@ -196,12 +243,12 @@ public sealed class OfflineProgress
         return true;
     }
 
-    /// <summary>What the offline rounds unlocked: achievement rewards and the sidearms' level skins.</summary>
+    /// <summary>What the offline rounds unlocked: achievement rewards, and the level finishes of the retired pistols so a saved look keeps them.</summary>
     public IReadOnlyList<string> EarnedUnlocks()
     {
         var ids = new List<string>(Achievements.Unlocked(Earned.Keys));
         int level = Rank.Level;
-        foreach (SidearmDefinition pistol in Sidearms.All)
+        foreach (RetiredSidearm pistol in RetiredSidearms.All)
         {
             if (level >= pistol.Level + 5)
             {

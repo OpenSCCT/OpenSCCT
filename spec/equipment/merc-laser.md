@@ -49,6 +49,9 @@ def:SBase.SGadTorcheLaser (ItemName localized "Laser"):
 4. **TorcheON** (client -> server reliable): turn the torch off if it is on; owner hears SndUse;
    `SPAWNDEFENSE.LaserON()` (`bLaserOn = true`); `bInUse = true`. **TorcheOFF**: sound, `LaserOFF()`, `bInUse = false`.
    **Unload**: message if on, `TorcheOFF()`.
+   OpenSCCT differs in the sound only: a laser that is already off makes none (the original's torch key unloads the
+   laser first, so every torch switch clicked twice), changing between torch and laser is one click, and the switch
+   sound of both has radius 30 instead of 60, after player feedback that it carried too far.
 5. **Temporary off** (`EteintLaser`, used by reload, full reload, grenade throw, electric shock, interactions, mine
    placement, elbow attack): only for a merc on the machine that controls him (`RemoteRole != AutonomousProxy`):
    if the laser is on, `bLaserEtaitAllume = true` and `Use(1)` (off, message suppressed).
@@ -147,7 +150,7 @@ passes follow the texture's lit core and respect the first-person weapon stencil
 The local beam uses the weapon's current drawn `FX` pose, including movement and action channels. A fixed neutral
 idle pose calibrates the sight; jumps and reloads rotate it with the barrel rather than keeping its end at the
 screen centre. Both its calibration trace and muzzle use the same interpolated camera frame. Mixing the
-simulation eye/desired rotation with the drawn weapon caused sidearm laser jitter between ticks. This visual
+simulation eye/desired rotation with the drawn weapon caused laser jitter between ticks. This visual
 placement does not change the simulation's shot or spy-marking traces.
 
 ## Rewrite authority (2026-11-03)

@@ -31,6 +31,7 @@ public sealed class OptionsCategoriesSmoke : SmokeTest
             tree.Root.AddChild(_options);
             tree.CurrentScene = _options;
             CheckStagedControls(_options);
+            CheckOfflineEquipment(_options);
             CheckHudEditor(_options);
             _browsers = _options.FindChildren("*", nameof(Control), true, false).OfType<Control>()
                 .Where(c => c.HasMeta("settings_browser") && c.GetMeta("settings_browser").AsBool()).ToArray();
@@ -235,6 +236,20 @@ public sealed class OptionsCategoriesSmoke : SmokeTest
             row.EmitSignal(Control.SignalName.MouseEntered);
             Expect(title?.Text == label.Text && !string.IsNullOrWhiteSpace(text?.Text), where + ": hovering " + KeyOf(row) + " explains that setting");
         }
+    }
+
+    /// <summary>The box is a draft until Apply, which sets Create Session's Offline session choice. Run before the pages are gathered: Apply rebuilds them.</summary>
+    private void CheckOfflineEquipment(OptionsMenu options)
+    {
+        CheckBox Box() => (CheckBox)options.Controls["unlock_equipment_offline"];
+        Expect(!Box().ButtonPressed && !OfflineEquipment.On, "offline equipment unlock defaults to off");
+        Box().ButtonPressed = true;
+        Expect(options.HasUnsavedChanges && !OfflineEquipment.On, "offline equipment unlock stays in the draft");
+        Expect(options.Save() == Error.Ok && OpenScctGame.Online.OnlineSettings.Current.HostOffline && !options.HasUnsavedChanges,
+            "Apply saves the offline equipment unlock as the Offline session choice");
+        Expect(Box().ButtonPressed, "offline equipment unlock shows the saved choice");
+        Box().ButtonPressed = false;
+        Expect(options.Save() == Error.Ok && !OfflineEquipment.On, "offline equipment unlock turns off again");
     }
 
     private void CheckStagedControls(OptionsMenu options)

@@ -146,6 +146,9 @@ public partial class OptionsRuntime : Node
             Hud.Net.Settings = s.NetworkTelemetry.Clone();
             Hud.Net.ShowLoss = s.ShowNetLoss;
             Hud.ShowLocation = s.ShowLocation;
+            Hud.ClassicEvents = s.EventLog == HudAreas.Classic;
+            Hud.ShowObjectiveMarkers = s.ShowObjectiveMarkers;
+            Hud.ShowTeamPings = s.ShowTeamPings;
             Hud.TeammateNames.ShowSpy = s.TeammateNamesSpy;
             Hud.TeammateNames.ShowMerc = s.TeammateNamesMerc;
             Hud.TeammateNames.ShowHealth = s.TeammateHealth;

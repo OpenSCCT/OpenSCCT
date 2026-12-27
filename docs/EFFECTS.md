@@ -133,6 +133,11 @@ lines across the large cloud planes. The texture's RGB is retained; the emitter'
   details instead of intersecting them as the old beam-facing quad did. The shader keeps the additive texture,
   range-dependent width and all vision modes; foreground surfaces outside the volume occlude it. Like the map
   projectors, it uses the opaque depth buffer, so transparent surfaces without depth are not receivers.
+- The spy may wear a laser colour (`SpyLaserView.Colour.cs`, `LaserColour`). The beam, start glow and dot textures are
+  recoloured texel by texel to the lowest level that looks as bright as the retail red and gives as much light, so a
+  colour never hides the laser from a merc. Both renderers read the same textures. Night, thermal, motion and EMF
+  vision draw the retail textures: those passes read single colour channels. "Hide others' cosmetics" and a map's
+  retail outfits put the red back.
 - The pawn skins effects put on: `SBasePawn.BeginStickySkin` draws the Stickess shaders over the shocked pawn's body
   (`StickySkins`, from `effects.json` "skins": the body Diffuse with SPersoTextures.sfx_perso.pan_sticky, a TexPanner of
   shadwagent_sticky_1 at 0.5 a second along V, as self-illumination and its mask; the template's `si_pan`).
@@ -179,8 +184,7 @@ pawn presentation layouts require matching client and server builds; existing co
 `CombatFxView` per shot: SMuzzleSticky for the Shocker; SMuzzleGenerique and sMuzzleCanon for the rifle, with the
 SDouilleEmitter casing (first person at the rifle's FX_DOUILLE bone); each impact mark draws its class's decal texture
 (`ImpactMaterial`) and starts its spark emitter (SSparkBeton, SMetalSpark, SSparkWood, SSparkWater, SSparkShocker...).
-Every merc gun flashes, in first person and in the hands of other mercs and bots, except the suppressed pistol. The
-M4A1-S flashes too: it is the default gun and as loud as the other rifles until a suppressor is fitted. The
+Every merc gun flashes, in first person and in the hands of other mercs and bots. The
 `muzzle-flash` smoke fires every gun in both views and, with a window, checks that the flash shows in the picture.
 
 Disabled Camnet cameras have a separate OpenSCCT status cue (`Fx/CamnetDisabledView`): a small amber X on the

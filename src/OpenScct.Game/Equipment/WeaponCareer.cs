@@ -47,8 +47,6 @@ public sealed class WeaponCareer
         string key = WeaponCareerCounters.Key(index);
         if (Array.IndexOf(WeaponCareerCounters.NewRifleKeys, key) >= 0)
             killer.PlayerReplicationInfo?.Stats?.AddFeat(key);
-        if (headshot && MercPrimaryMastery.Find(weapon) is { } primary)
-            killer.PlayerReplicationInfo?.Stats?.AddFeat(FeatKeys.GunHeadshots(primary.Id));
         if (killer is SPlayerController pc)
         {
             var career = pc.WeaponProgress;

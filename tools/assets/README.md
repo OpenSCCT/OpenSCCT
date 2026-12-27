@@ -10,7 +10,7 @@ experiments. Keep game-derived outputs under ignored `local/` or `.content/`; se
 - [SCCT-Repack meshes](#scct-repack-mesh-overrides)
 - [Mixamo retargeting](#mixamo-retarget-pilot)
 - [Validation](#verification)
-- [Spy first-person](#spy-first-person-authoring), [weapon reloads](#weapon-reload-authoring) and [audio](#weapon-audio)
+- [Spy first-person](#spy-first-person-authoring)
 
 ## Editable spy and merc bases
 
@@ -239,57 +239,3 @@ blender -b --python-exit-code 1 --python tools/assets/author_spy_viewmodel.py --
 The script saves `local/spy-viewmodel/spy-viewmodel.blend`. Use `--chars` to
 preview another converted chars folder. The script keeps an existing workspace
 unless you pass `--replace`.
-
-## Weapon reload authoring
-
-The content build applies `content/svmbuild/reload_choreography.py` to the rifle,
-Uzi, shotgun and all five merc sidearms. Revision 2 replaces the reload timelines:
-independent weapon presentation, hand contacts, magazine extraction/insertion,
-slide/bolt handling and recovery. Reference grip offsets and finger shapes are
-calibrated from the source clips; the old motion is no longer the underlying
-trajectory. A separate dropped magazine permits the old magazine to fall while
-the spare approaches. The shotgun has a new visible shell prop, and the revolver
-has independent cylinder, loader and support-hand paths with ejected cases.
-The familiar primary geometry and credited replacement sidearm models remain.
-
-The pass preserves gameplay clip names/durations, shotgun shell cues and ammo
-rules. Each main reload has its own profile; contextual grenade/other reload
-clips are preserved. Third-person character reloads are
-unchanged. The spy shocker does not have a magazine reload to replace.
-
-Generate editable first-person workspaces after building content:
-
-```powershell
-blender -b --python-exit-code 1 --python tools/assets/author_weapon_rigs.py -- --repo .
-```
-
-Each `local/weapons/<weapon>/<weapon>-authoring.blend` contains a separate FK
-control skeleton, grouped hands/fingers/mechanisms, reusable Action assets, a
-selected reload and timing markers. Mesh weights stay on the export skeleton.
-Textures and a complete reference GLB live alongside it. Existing workspaces
-are kept; `--replace` explicitly rebuilds them and discards edits. These weapon
-controls are FK; they do not currently have the body rigs' IK switches.
-
-Use `export_character.py --clip NAME` to bake edited control motion to a staged
-single-clip GLB. Do not install that preview over a complete gameplay model:
-the remaining clips and source node mapping must be retained when integrating
-an edited clip. The deterministic content pass is the installed reload path.
-
-The first local install retains original first-person GLBs under
-`local/weapons/before-reloads/`. Generated retail-derived models and authoring
-files stay outside source control. Rebuilding content reapplies the motion pass;
-do not apply the pass twice to the same GLB.
-
-## Weapon audio
-
-`python content/assets/weapons/author_audio.py` creates the 18-recording bank:
-eight firing sounds, eight reload handling sounds, a shell insertion and a pump.
-The audio content step installs `weapons.json` after the original/sidearm banks.
-Shotgun shell sounds follow actual insertion events, including early exits.
-The shell and primary reload hooks retain gameplay timing and ammo accounting.
-
-Recordings, edits and licenses are documented in
-`content/assets/weapons/CREDITS.txt`; the export includes the sidearm credits
-for its source layers. Original source recordings and deterministic authoring
-code are retained. Blender/Mixamo do not provide an audio library: the additional
-recordings came from the credited OpenGameArt sources.

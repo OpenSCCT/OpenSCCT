@@ -52,7 +52,6 @@ public sealed class LaserAlignmentSmoke : SmokeTest
         var wall = new Wall();
         level.SetService<IHitZones>(wall);
         var weapons = new List<SWeaponDefense> { new SWeaponDefense(), new SWeaponDefense_Uzi(), new SWeaponDefense_Shotgun() };
-        for (int kind = 0; kind < Sidearms.All.Count; kind++) weapons.Add(new MercSidearm { Kind = kind });
         float worst = 0f;
         int cases = 0, reloadFrames = 0;
         foreach (var weapon in weapons)
@@ -62,7 +61,6 @@ public sealed class LaserAlignmentSmoke : SmokeTest
             weapon.SetOwner(pawn);
             weapon.GiveTo(pawn);
             pawn.MyWeapon = weapon;
-            if (weapon is MercSidearm pistol) pistol.Configure(true);
             string asset = weapon.Mesh.Path!;
             string? path = SkeletalModel.FindGlb(asset);
             if (path is null) return SmokeResult.Fail("missing " + asset);
@@ -100,7 +98,7 @@ public sealed class LaserAlignmentSmoke : SmokeTest
                         if (idleDirection is { } expected && local.DistanceTo(expected) > .001f)
                             return SmokeResult.Fail(asset + " laser slid relative to barrel during idle");
                         idleDirection ??= local;
-                        float pullBack = weapon is MercSidearm ? 0f : OpenScct.Game.Equipment.K.LaserFireStartPullBack;
+                        float pullBack = OpenScct.Game.Equipment.K.LaserFireStartPullBack;
                         if (FVector.Dist(beam.Start + direction * pullBack, UeSpace.ToUe(barrel.Origin)) > .01f)
                             return SmokeResult.Fail(asset + " idle laser detached from muzzle");
                         // The neutral sight points at what the centre of the view is on, no nearer than its least zero.
@@ -134,7 +132,7 @@ public sealed class LaserAlignmentSmoke : SmokeTest
                     mountedDirection ??= local;
                     firstDirection ??= direction;
                     sweep = MathF.Max(sweep, FVector.Dist(firstDirection.Value, direction));
-                    float pullBack = weapon is MercSidearm ? 0f : OpenScct.Game.Equipment.K.LaserFireStartPullBack;
+                    float pullBack = OpenScct.Game.Equipment.K.LaserFireStartPullBack;
                     if (FVector.Dist(beam.Start + direction * pullBack, UeSpace.ToUe(barrel.Origin)) > .01f)
                         return SmokeResult.Fail(asset + " laser detached from muzzle");
                     reloadFrames++;
@@ -410,7 +408,7 @@ public sealed class LaserAlignmentSmoke : SmokeTest
                 int fx = drawn.Skeleton.FindBone("FX");
                 FVector muzzle = UeSpace.ToUe((drawn.Skeleton.GlobalTransform * drawn.CurrentBonePose(fx)).Origin);
                 FVector direction = (lasers.LocalEnd - lasers.LocalStart).SafeNormal();
-                float pullBack = weapon is MercSidearm ? 0f : OpenScct.Game.Equipment.K.LaserFireStartPullBack;
+                float pullBack = OpenScct.Game.Equipment.K.LaserFireStartPullBack;
                 if (FVector.Dist(lasers.LocalStart + direction * pullBack, muzzle) > .01f)
                     return "beam sampled a stale muzzle during jump";
                 jumpAngle = MathF.Max(jumpAngle, FVector.Dist(direction, turn.Vector()));
@@ -426,7 +424,7 @@ public sealed class LaserAlignmentSmoke : SmokeTest
                 if (FVector.Dist(start, lasers.LocalStart) > .01f || FVector.Dist(end, lasers.LocalEnd) > .01f)
                     return "beam mixed simulation eye/aim with the drawn camera";
             }
-            if (weapon is not MercSidearm && jumpAngle < .025f) return "jump animation left the laser pinned to camera centre";
+            if (jumpAngle < .025f) return "jump animation left the laser pinned to camera centre";
             GD.Print($"SVM_LASER drawn-frame jump sweep={jumpAngle:F3}; stale simulation eye/aim has no effect");
             return null;
         }

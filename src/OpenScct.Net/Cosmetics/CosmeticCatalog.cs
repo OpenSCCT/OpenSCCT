@@ -30,6 +30,7 @@ public enum CosmeticSlot : byte
     AK47 = 12,
     Galil = 13,
     Famas = 14,
+    Laser = 15,
 }
 
 public enum CosmeticKind : byte
@@ -42,6 +43,12 @@ public enum CosmeticKind : byte
 
     /// <summary>A new hue for a light (goggles, torch, helmet lamp); brightness and saturation stay retail.</summary>
     Hue,
+
+    /// <summary>A light without colour, as bright as the retail light (goggles).</summary>
+    WhiteLight,
+
+    /// <summary>A colour for the spy pistol's laser, drawn to be seen as well as the retail red (<see cref="LaserColour"/>).</summary>
+    Laser,
 }
 
 /// <summary>
@@ -129,15 +136,6 @@ public static class CosmeticCatalog
     private static readonly CosmeticItem?[][] s_bySlotCode = new CosmeticItem?[16][];
     private static readonly byte[] s_lookCodes;
 
-    private static readonly (CosmeticSlot Slot, string Class)[] s_primaries =
-    [
-        (CosmeticSlot.M4A1S, "Svm.M4A1S"), (CosmeticSlot.AK47, "Svm.AK47"),
-        (CosmeticSlot.Galil, "Svm.Galil"), (CosmeticSlot.Famas, "Svm.Famas"),
-    ];
-
-    /// <summary>The approved model for an individual primary slot. Family and non-weapon slots have no individual model.</summary>
-    public static string? PrimaryClass(CosmeticSlot slot) => s_primaries.FirstOrDefault(p => p.Slot == slot).Class;
-
     /// <summary>Accepts a weapon class or the mesh shown on a remote player's replicated weapon dummy.</summary>
     public static CosmeticSlot? WeaponSlot(string? classPath) =>
         classPath != null && s_weaponSlots.TryGetValue(classPath, out var slot) ? slot : null;
@@ -168,8 +166,20 @@ public static class CosmeticCatalog
 
     /// <summary>The slots a side's look uses.</summary>
     public static IReadOnlyList<CosmeticSlot> SlotsOf(CosmeticSide side) => side == CosmeticSide.Spy
-        ? [CosmeticSlot.Body, CosmeticSlot.Light, CosmeticSlot.Pistol]
+        ? [CosmeticSlot.Body, CosmeticSlot.Light, CosmeticSlot.Pistol, CosmeticSlot.Laser]
         : [CosmeticSlot.Body, CosmeticSlot.Light, CosmeticSlot.GunAr, CosmeticSlot.GunSmg, CosmeticSlot.GunShotgun, CosmeticSlot.M4A1S, CosmeticSlot.AK47, CosmeticSlot.Galil, CosmeticSlot.Famas, CosmeticSlot.Unsuppressed, CosmeticSlot.Automatic, CosmeticSlot.Suppressed, CosmeticSlot.Magnum44, CosmeticSlot.DesertEagle];
+
+    /// <summary>
+    /// A slot of the carried pistols or the added guns, which left the game after 0.8.172. Its items, bits and saved
+    /// choices stay reserved.
+    /// </summary>
+    public static bool IsRetired(CosmeticSlot slot) => slot is >= CosmeticSlot.Suppressed and <= CosmeticSlot.Famas;
+
+    /// <summary>The slots a player can still dress: <see cref="SlotsOf"/> without the retired ones.</summary>
+    public static IEnumerable<CosmeticSlot> ShownSlotsOf(CosmeticSide side) => SlotsOf(side).Where(slot => !IsRetired(slot));
+
+    /// <summary>How many of the item ids are items a player can still wear.</summary>
+    public static int ShownCount(IEnumerable<string> ids) => ids.Count(id => Find(id) is { } item && !IsRetired(item.Slot));
 
     public static IEnumerable<CosmeticItem> For(CosmeticSide side, CosmeticSlot slot) => All.Where(i => i.Side == side && i.Slot == slot);
 
@@ -178,6 +188,7 @@ public static class CosmeticCatalog
         CosmeticSlot.Body => side == CosmeticSide.Spy ? "Suit" : "Armour",
         CosmeticSlot.Light => side == CosmeticSide.Spy ? "Goggle light" : "Torch and lamp",
         CosmeticSlot.Pistol => "Pistol",
+        CosmeticSlot.Laser => "Pistol laser",
         CosmeticSlot.GunAr => "Assault rifle",
         CosmeticSlot.GunSmg => "SMG",
         CosmeticSlot.GunShotgun => "Shotgun",
@@ -187,7 +198,7 @@ public static class CosmeticCatalog
         CosmeticSlot.DesertEagle => "Desert Eagle",
         CosmeticSlot.Unsuppressed => "Unsuppressed pistol",
         CosmeticSlot.M4A1S or CosmeticSlot.AK47 or CosmeticSlot.Galil or CosmeticSlot.Famas =>
-            MercPrimaryMastery.Find(PrimaryClass(slot))!.Name,
+            RetiredGuns.All[slot - CosmeticSlot.M4A1S].Name,
         _ => slot.ToString(),
     };
 
@@ -223,6 +234,13 @@ public static class CosmeticCatalog
         ("urban", "Urban grey", 0x9AA0A8), ("sand", "Sand", 0xD8C49A), ("olive", "Olive", 0x8A9A5A), ("midnight", "Midnight", 0x50586E),
         ("arctic", "Arctic", 0xE8F0F8), ("crimson", "Crimson", 0xC85050), ("navy", "Navy", 0x5A6EA8), ("rust", "Rust", 0xB8784A),
         ("ash", "Ash", 0x787470),
+    ];
+
+    // None is harder to see than the retail red (LaserCosmeticsTests).
+    private static readonly (string Id, string Name, uint Rgb)[] s_lasers =
+    [
+        ("amber", "Amber", 0xFFA61A), ("green", "Green", 0x1AFF40), ("cyan", "Cyan", 0x33E6FF), ("blue", "Blue", 0x5999FF),
+        ("violet", "Violet", 0xB359FF), ("magenta", "Magenta", 0xFF40CC), ("white", "White", 0xFFFFFF),
     ];
 
     static CosmeticCatalog()
@@ -370,25 +388,28 @@ public static class CosmeticCatalog
             Add($"merc.{gun}.galaxy", PatternName(patterns, "galaxy"), CosmeticSide.Merc, slot, CosmeticKind.Texture, pattern: "galaxy");
         }
 
-        foreach (var pistol in OpenScct.Core.Engine.Sidearms.All)
+        // Reserved: the finishes of the retired pistols (IsRetired).
+        foreach (var pistol in RetiredSidearms.All)
             foreach (string camo in new[] { "night_ops", "cryo", "woodland", "desert", "digital", "red_tiger", "blue_tiger", "golden" })
                 Add($"merc.{pistol.Id}.{camo}", PatternName(patterns, camo), CosmeticSide.Merc,
                     (CosmeticSlot)(6 + (int)pistol.Kind), CosmeticKind.Texture, pattern: camo);
 
-        foreach ((CosmeticSlot slot, string classPath) in s_primaries)
+        // Reserved: the finishes of the retired guns (IsRetired).
+        CosmeticSlot gunSlot = CosmeticSlot.M4A1S;
+        foreach (var gun in RetiredGuns.All.Where(g => g.HasSkinRewards))
         {
-            var primary = MercPrimaryMastery.Find(classPath)!;
-            s_weaponSlots.Add(primary.ClassPath, slot);
-            s_weaponSlots.Add("OpenScctRifles." + primary.Id, slot);
             foreach (string camo in new[] { "woodland", "desert", "digital", "red_tiger", "blue_tiger", "golden" })
-                Add($"merc.{primary.Id}.{camo}", PatternName(patterns, camo), CosmeticSide.Merc, slot, CosmeticKind.Texture, pattern: camo);
+                Add($"merc.{gun.Id}.{camo}", PatternName(patterns, camo), CosmeticSide.Merc, gunSlot, CosmeticKind.Texture, pattern: camo);
+            gunSlot++;
         }
-        foreach (var pistol in Sidearms.All)
+
+        foreach ((string id, string name, uint rgb) in s_lasers)
         {
-            var slot = (CosmeticSlot)(6 + (int)pistol.Kind);
-            s_weaponSlots.Add(pistol.CarryId, slot);
-            s_weaponSlots.Add(pistol.Asset, slot);
+            Add($"spy.laser.{id}", name, CosmeticSide.Spy, CosmeticSlot.Laser, CosmeticKind.Laser, rgb);
         }
+
+        Add("spy.light.white", "White", CosmeticSide.Spy, CosmeticSlot.Light, CosmeticKind.WhiteLight);
+
         s_weaponSlots.Add("SBase.SWeaponDefense", CosmeticSlot.GunAr);
         s_weaponSlots.Add("SWeaponFirst.M160", CosmeticSlot.GunAr);
         s_weaponSlots.Add("SBase.SWeaponDefense_Uzi", CosmeticSlot.GunSmg);
@@ -410,9 +431,16 @@ public static class CosmeticCatalog
         {
             s_byBit[i.Bit] = i;
             // Released slots store the global entitlement bit + 1. New slots number items locally
-            // so the same two replicated 64-bit words still hold every weapon's selection.
+            // so the same two replicated 64-bit words still hold every weapon's selection. Items of a released slot
+            // whose bit no longer fits take the slot's free codes from 255 down: older games know no item there.
             int slot = (int)i.Slot;
-            byte code = checked((byte)(slot <= (int)CosmeticSlot.Unsuppressed ? i.Bit + 1 : ++slotCounts[slot]));
+            byte code = checked((byte)(slot > (int)CosmeticSlot.Unsuppressed ? ++slotCounts[slot]
+                : i.Bit < byte.MaxValue ? i.Bit + 1 : byte.MaxValue - slotCounts[slot]++));
+            if (s_bySlotCode[slot]?[code] is { } taken)
+            {
+                throw new InvalidOperationException($"{i.Id} and {taken.Id} have the same look code.");
+            }
+
             s_lookCodes[i.Bit] = code;
             (s_bySlotCode[slot] ??= new CosmeticItem?[256])[code] = i;
         }

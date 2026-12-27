@@ -236,11 +236,8 @@ public partial class SWeaponDefense_Shotgun
         else ImpactManager.AddImpact(this, effect, hit.HitLocation, rotation, PredictedBy, hit.Actor);
     }
 
-    /// <summary>BaseDamage times the band factor at distance <paramref name="d"/>: flat CMax before DistCac (rule 7.6).</summary>
-    private float PelletDamage(float d)
-    {
-        return WeaponRules.DistanceDamageFloat(this, d);
-    }
+    /// <summary>One pellet's damage at distance <paramref name="d"/> (<see cref="WeaponRules.PelletFactor"/>).</summary>
+    private float PelletDamage(float d) => WeaponRules.DistanceDamageFloat(this, d);
 
     // ---- the reload ---------------------------------------------------------------------------------------------
 

@@ -18,7 +18,7 @@ public sealed class OfflineLookTests
     [InlineData(true)]
     public void Only_a_server_without_a_master_takes_offline_cosmetics(bool linked)
     {
-        CosmeticLook first = CosmeticLook.Default.With(CosmeticSlot.Body, Suits[0]), second = CosmeticLook.Default.With(CosmeticSlot.Body, Suits[1]);
+        CosmeticLook first = CosmeticLook.Default.With(CosmeticSlot.Body, Suits[0]).With(CosmeticSlot.Laser, CosmeticCatalog.Find("spy.laser.green")), second = CosmeticLook.Default.With(CosmeticSlot.Body, Suits[1]);
         CosmeticLook gun = CosmeticLook.Default.With(CosmeticSlot.GunAr, CosmeticCatalog.For(CosmeticSide.Merc, CosmeticSlot.GunAr).First());
         var clock = new VirtualClock();
         var network = new SimLinkNetwork(clock, 7, SimLinkProfile.A);

@@ -7,7 +7,7 @@ using OpenScctGame.Views;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>Real scope handover with a carried pistol, through simulation, view model and HUD.</summary>
+/// <summary>Real scope handover, through simulation, view model and HUD.</summary>
 public sealed class ScopeLifecycleSmoke : SmokeTest
 {
     public const string TestName = "scope-lifecycle";
@@ -23,7 +23,6 @@ public sealed class ScopeLifecycleSmoke : SmokeTest
         rifle.Instigator = pawn;
         rifle.SetOwner(pawn);
         rifle.GiveTo(pawn);
-        SidearmEquipment.Give(pawn, SidearmKind.Suppressed);
         pawn.WeaponLoaded = 2;
         pc.GotoState(new Name("s_PlayerWalkingSt2H"));
         pc.bBehindView = false;
@@ -55,12 +54,11 @@ public sealed class ScopeLifecycleSmoke : SmokeTest
             {
                 world.Step();
                 if (Check(false, HudBinocularMode.Merc, $"scoped tick {tick}") is { } scoped) return SmokeResult.Fail(scoped);
-                if (pawn.SidearmWeapon!.bDrawWeapon) return SmokeResult.Fail("carried pistol became visible while scoped");
             }
             pc.SwitchBinocularVision();
             pc.eventPlayerMove(Sim.DeltaTime);
             if (Check(true, HudBinocularMode.None, "exit") is { } exit) return SmokeResult.Fail(exit);
-            return SmokeResult.Pass("carried pistol: gun visible during raise; scope replaces gun for 30 ticks; exit restores gun");
+            return SmokeResult.Pass("gun visible during raise; scope replaces gun for 30 ticks; exit restores gun");
         }
         finally { view.Free(); }
     }

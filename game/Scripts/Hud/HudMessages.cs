@@ -244,6 +244,12 @@ public static class HudMessages
             feed.Add(activity);
             return;
         }
+        // The gas sleeps are the feed's own messages: the original has no text for them and shows nothing.
+        if (text.Length == 0 && IsClass(messageClass, GameMessagesClass) && Switch is OpenScct.Game.Combat.K.MsgSmokeSleep or OpenScct.Game.Combat.K.MsgStickyCameraSleep)
+        {
+            return;
+        }
+
         if (IsClass(messageClass, GameMessagesClass))
         {
             if (Array.IndexOf(GameQueueSwitches, Switch) >= 0)

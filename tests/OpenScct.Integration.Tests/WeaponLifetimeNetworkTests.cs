@@ -40,9 +40,10 @@ public sealed class WeaponLifetimeNetworkTests
         var bot = match.Bots[2];
         var owner = Assert.IsAssignableFrom<SBasePawn>(bot.Controller!.Pawn);
         var source = Assert.IsAssignableFrom<SBasePawn>(match.ServerController(bot)!.Pawn);
-        var gun = Assert.IsType<M4A1S>(owner.MyWeapon);
-        var authority = Assert.IsType<M4A1S>(source.MyWeapon);
+        var gun = Assert.IsType<SWeaponDefense>(owner.MyWeapon);
+        var authority = Assert.IsType<SWeaponDefense>(source.MyWeapon);
         int ammo = gun.Ammo, clip = gun.ClipAmmo;
+        Assert.Equal((25, 125), (clip, ammo));
         gun.FireWeapon();
         Tick(120);
         Assert.Equal(clip - 1, gun.ClipAmmo);

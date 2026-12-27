@@ -26,7 +26,7 @@ public partial class SGadTorcheLaser
     public override void Use(float Value)
     {
         GameReplicationInfo? gri = (OwnerPawn?.Controller as PlayerController)?.GameReplicationInfo ?? Level.Game?.GameReplicationInfo;
-        if (!bInUse && (!WeaponAttachments.HasLaser(OwnerPawn) || gri is { bAvlb_MERC_Laser: false }))
+        if (!bInUse && gri is { bAvlb_MERC_Laser: false })
         {
             return;
         }
@@ -62,8 +62,7 @@ public partial class SGadTorcheLaser
     [PortOf("uc:SBase.SGadTorcheLaser:TorcheON", Spec = "spec/equipment/merc-laser.md#rules")]
     public void TorcheON()
     {
-        if (!WeaponAttachments.HasLaser(OwnerPawn) ||
-            ((OwnerPawn?.Controller as PlayerController)?.GameReplicationInfo ?? Level.Game?.GameReplicationInfo) is { bAvlb_MERC_Laser: false } ||
+        if (((OwnerPawn?.Controller as PlayerController)?.GameReplicationInfo ?? Level.Game?.GameReplicationInfo) is { bAvlb_MERC_Laser: false } ||
             ServerRelay(CNAME_TorcheON))
         {
             return;
@@ -79,11 +78,14 @@ public partial class SGadTorcheLaser
             PawnWeapons.LaserON(merc);
         }
 
-        PlaySound(SndUse, ESoundSlot.SLOT_None, null, false, K.WeaponSoundRadius);
+        LightSwitchSound.Play(this, SndUse);
         bInUse = true;
     }
 
-    /// <summary>The laser off (server).</summary>
+    /// <summary>
+    /// The laser off (server). Only a lit laser clicks (OpenSCCT: the original also clicks for one that is already off,
+    /// which doubled every torch switch).
+    /// </summary>
     [Uc("SBase.SGadTorcheLaser.TorcheOFF", Sha1 = "dd7bba1bec462f2c2623bdffe0f07a88316b13b6")]
     [PortOf("uc:SBase.SGadTorcheLaser:TorcheOFF", Spec = "spec/equipment/merc-laser.md#rules")]
     public void TorcheOFF()
@@ -93,7 +95,11 @@ public partial class SGadTorcheLaser
             return;
         }
 
-        PlaySound(SndUse, ESoundSlot.SLOT_None, null, false, K.WeaponSoundRadius);
+        if (bInUse)
+        {
+            LightSwitchSound.Play(this, SndUse);
+        }
+
         if (OwnerPawn is SPAWNDEFENSE merc)
         {
             PawnWeapons.LaserOFF(merc);
@@ -195,7 +201,7 @@ public partial class SGadTorcheLaser
     {
         pawn = OwnerPawn as SPAWNDEFENSE;
         if (!bInUse || bDeleteMe || pawn is not { Health: > 0, bDeleteMe: false, Controller: PlayerController pc } ||
-            !ReferenceEquals(pc.Pawn, pawn) || !WeaponAttachments.HasLaser(pawn) || PawnInventory.SelectionRefused(pawn, false)) return false;
+            !ReferenceEquals(pc.Pawn, pawn) || PawnInventory.SelectionRefused(pawn, false)) return false;
         return (pc.GameReplicationInfo ?? Level.Game?.GameReplicationInfo) is not { bAvlb_MERC_Laser: false };
     }
 

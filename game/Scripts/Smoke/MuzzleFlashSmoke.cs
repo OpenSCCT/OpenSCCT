@@ -4,9 +4,7 @@ using System.IO;
 using Godot;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
-using OpenScct.Game.Equipment;
 using OpenScct.Game.SBase;
-using OpenScct.Game.Svm;
 using OpenScct.Server;
 using OpenScctGame.Fx;
 using OpenScctGame.Play;
@@ -18,7 +16,7 @@ namespace OpenScctGame.Smoke;
 /// <c>--svm-smoke=muzzle-flash</c>: every merc gun fired in first person from the keys, then in the hands of a merc bot
 /// that stands across the spy's view, whose shots reach this machine only as the replicated muzzle count. With a window
 /// it compares the picture of the flash with the one just before the shot, so a flash that is spawned but not drawn
-/// fails: an unsilenced gun must brighten the picture around its muzzle, a silenced one must show no flash mesh.
+/// fails: the gun must brighten the picture around its muzzle.
 /// SVM_PLAY_SHOTS names the folder the pictures go to. docs/EFFECTS.md, spec/equipment/merc-rifle.md rules 22 and 24.
 /// </summary>
 public sealed class MuzzleFlashSmoke : SmokeTest
@@ -30,7 +28,7 @@ public sealed class MuzzleFlashSmoke : SmokeTest
 
     private const float BrightStep = 0.25f;
 
-    private static readonly string[] Guns = BuildGuns();
+    private static readonly string[] Guns = ["SBase.SWeaponDefense", "SBase.SWeaponDefense_Uzi", "SBase.SWeaponDefense_Shotgun"];
     private readonly List<string> _done = [];
     private readonly List<string> _failed = [];
     private readonly ServerSide _server = new();
@@ -50,24 +48,6 @@ public sealed class MuzzleFlashSmoke : SmokeTest
 
     public override string Name => TestName;
 
-    private static string[] BuildGuns()
-    {
-        var list = new List<string> { "SBase.SWeaponDefense", "SBase.SWeaponDefense_Uzi", "SBase.SWeaponDefense_Shotgun" };
-        foreach (MercRifleDefinition rifle in MercRifles.All)
-        {
-            list.Add(rifle.ClassPath);
-        }
-
-        for (int i = 0; i < Sidearms.All.Count; i++)
-        {
-            list.Add("sidearm:" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        }
-
-        return list.ToArray();
-    }
-
-    private static bool Silenced(string gun) => gun is "sidearm:0";
-
     public override SmokeResult Step(SmokeContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -84,7 +64,7 @@ public sealed class MuzzleFlashSmoke : SmokeTest
                 Settings = launcher.Settings with
                 {
                     Map = context.App.Options.PlayMap ?? "SteeE", Side = _spyView ? PlaySide.Spy : PlaySide.Merc, Mode = "Story",
-                    Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline, Bots = _spyView ? 1 : 0, Sidearms = true,
+                    Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline, Bots = _spyView ? 1 : 0,
                 },
                 Render = true, Hud = true, Audio = false, TicksPerFrame = 1, Pilot = null,
             });
@@ -255,9 +235,9 @@ public sealed class MuzzleFlashSmoke : SmokeTest
         {
             _failed.Add(line + " (no flash)");
         }
-        else if (Silenced(gun) ? meshes != 0 : meshes == 0 || (_before is not null && _best < MinBrightPixels))
+        else if (meshes == 0 || (_before is not null && _best < MinBrightPixels))
         {
-            _failed.Add(line + (Silenced(gun) ? " (a silenced gun drew a flash)" : " (not visible)"));
+            _failed.Add(line + " (not visible)");
         }
     }
 
@@ -296,20 +276,13 @@ public sealed class MuzzleFlashSmoke : SmokeTest
     private static void Give(SBasePawn pawn, string gun)
     {
         pawn.MyWeapon?.Destroy();
-        SWeaponDefense weapon = gun.StartsWith("sidearm:", StringComparison.Ordinal)
-            ? new MercSidearm { Kind = int.Parse(gun[8..], System.Globalization.CultureInfo.InvariantCulture) }
-            : OpenScct.Game.Devices.DeviceClasses.Index.Find(gun)?.Create() as SWeaponDefense
+        SWeaponDefense weapon = OpenScct.Game.Devices.DeviceClasses.Index.Find(gun)?.Create() as SWeaponDefense
                 ?? throw new InvalidOperationException("no weapon class " + gun);
         pawn.XLevel.SpawnActor(weapon, pawn.Location, default);
         weapon.GiveTo(pawn);
         weapon.bDrawWeapon = true;
         weapon.GotoState("s_Selected");
         pawn.MyWeapon = weapon;
-        if (weapon is MercSidearm)
-        {
-            pawn.ActiveWeaponSlot = 1;
-        }
-
         pawn.WeaponLoaded = 2;
         pawn.bWeaponTransit = false;
     }

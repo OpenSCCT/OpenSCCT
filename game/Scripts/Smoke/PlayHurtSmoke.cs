@@ -42,7 +42,7 @@ public sealed class PlayHurtSmoke : PlayPoseSmoke
 
     protected override List<KeyStep> Timeline(SBasePawn local) =>
     [
-        new KeyStep("stand", 1.0) { Tap = ["Crouch"] },
+        new KeyStep("stand", 1.0) { Tap = ["bCrouch"] },
         new KeyStep(Legs[0].Step, 3.0) { Hold = ["BT_Up"] },
         new KeyStep("back", 3.0) { Hold = ["BT_Down"] },
         new KeyStep(Legs[1].Step, 3.0) { Hold = ["BT_Up"] },

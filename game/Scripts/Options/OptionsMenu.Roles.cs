@@ -21,7 +21,7 @@ public partial class OptionsMenu
     private bool _dialogOpen;
     private bool _closeAfterKeep;
 
-    public bool HasUnsavedChanges => _baseline != _edit.ToJson() || ModelsToCommit().Any(m => m.Draft?.Dirty == true);
+    public bool HasUnsavedChanges => _baseline != _edit.ToJson() || OfflineEquipmentChanged || ModelsToCommit().Any(m => m.Draft?.Dirty == true);
 
     private void EnsureDrafts()
     {

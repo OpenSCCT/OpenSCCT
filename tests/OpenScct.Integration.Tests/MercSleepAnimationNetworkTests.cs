@@ -22,14 +22,12 @@ public sealed class MercSleepAnimationNetworkTests
     }
 
     [Theory]
-    [InlineData(NetProfile.Stock, ENetMode.NM_DedicatedServer, false, false, false)]
-    [InlineData(NetProfile.Enhanced, ENetMode.NM_DedicatedServer, false, false, false)]
-    [InlineData(NetProfile.Enhanced, ENetMode.NM_ListenServer, false, false, false)]
-    [InlineData(NetProfile.Enhanced, ENetMode.NM_ListenServer, true, false, false)]
-    [InlineData(NetProfile.Enhanced, ENetMode.NM_ListenServer, false, true, false)]
-    [InlineData(NetProfile.Enhanced, ENetMode.NM_ListenServer, true, true, false)]
-    [InlineData(NetProfile.Enhanced, ENetMode.NM_ListenServer, true, true, true)]
-    public void CameraGasPlaysFallAndWakeClipsOnAuthorityOwnerAndObserver(NetProfile profile, ENetMode mode, bool moving, bool sidearm, bool stallObserver)
+    [InlineData(NetProfile.Stock, ENetMode.NM_DedicatedServer, false, false)]
+    [InlineData(NetProfile.Enhanced, ENetMode.NM_DedicatedServer, false, false)]
+    [InlineData(NetProfile.Enhanced, ENetMode.NM_ListenServer, false, false)]
+    [InlineData(NetProfile.Enhanced, ENetMode.NM_ListenServer, true, false)]
+    [InlineData(NetProfile.Enhanced, ENetMode.NM_ListenServer, true, true)]
+    public void CameraGasPlaysFallAndWakeClipsOnAuthorityOwnerAndObserver(NetProfile profile, ENetMode mode, bool moving, bool stallObserver)
     {
         var clock = new VirtualClock();
         var network = new SimLinkNetwork(clock, 506, mode == ENetMode.NM_ListenServer
@@ -70,13 +68,6 @@ public sealed class MercSleepAnimationNetworkTests
         var owner = Assert.IsType<SPlayerController>(client.Controller);
         var ownPawn = Assert.IsAssignableFrom<SBasePawn>(owner.Pawn);
         var seenPawn = Assert.IsAssignableFrom<SBasePawn>(observer.Session.Driver.FindActorByNetGuid((uint)pawn.ActorId));
-        if (sidearm)
-        {
-            SidearmEquipment.Give(pawn, SidearmKind.Suppressed);
-            Tick(120); owner.SwapWeapon(); Tick(120);
-            Assert.Equal(1, pawn.ActiveWeaponSlot);
-            Assert.Equal(1, ownPawn.ActiveWeaponSlot);
-        }
         Name fall = pawn.ADeathStDown2H;
         var sourceClips = new HashSet<Name>();
         var ownerClips = new HashSet<Name>();

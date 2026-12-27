@@ -480,7 +480,7 @@ impact; with lag compensation on they mostly agree.
 
 ### Function calls
 
-Merc rifles, Uzi, shotgun and carried sidearms share authoritative ammunition and reload accounting.
+The merc rifle, Uzi and shotgun share authoritative ammunition and reload accounting.
 Owner prediction is reconciled against the existing carried-ammo revision and shot number. Reliable shot
 requests require consecutive sequence numbers and the current living possessed pawn. Each merc shot also
 carries its owner simulation time; this is separate from the displayed-target time

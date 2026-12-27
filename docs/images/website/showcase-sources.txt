@@ -27,26 +27,12 @@ Size: 1472735 bytes
 Caption: The Armoury with the default spy appearance; no account statistics are shown.
 SHA-256: 16BAB4D82A31717AC113DE37CEF277B4FEBAB9656CF97D239E5C1CD4DCA74D25
 
-Asset: showcase-armoury.png
-Source: local/website-capture-20261103/captures/showcase-armoury.png
-Dimensions: 1920 x 1080
-Size: 1465194 bytes
-Caption: The Desert Eagle with its default finish in the Armoury.
-SHA-256: 39039F3784E5EEED7E9AC57D7CCF85BA1B1167416A59FD469BA182B43C883053
-
 Asset: showcase-setup.png
 Source: local/website-capture-20261103/captures/showcase-setup.png
 Dimensions: 1920 x 1080
 Size: 590477 bytes
 Caption: The normal Display options page.
 SHA-256: CB493434DB2D3E4899BB1FD77A3F8B77AAA71DDC059473DB0252EC620E052BC5
-
-Asset: showcase-sidearm.png
-Source: local/website-capture-20261103/captures/showcase-sidearm.png
-Dimensions: 1920 x 1080
-Size: 1962352 bytes
-Caption: A default-finish Desert Eagle in its normal idle pose in an actual Steel Squat match.
-SHA-256: 6D80E764FD59AF0852486DA20849157504BB18CF7CFF8536B874088E2FBCD484
 
 Asset: showcase-hub.png
 Source: local/website-capture-20261103/captures/showcase-hub.png
@@ -117,5 +103,5 @@ showcase-unreal-aquarius.webp: Unreal client capture from Saved/LocalSteamReleas
 
 Original PC library, 20 November 2026. The archive-maps.json snapshot indexes SCCT-Maps commit c787c38e607c43761f9b0553fe7f7895bae44b2e. Each showcase-archive thumbnail corresponds to its catalogue path and package code. Map previews use the original menu/loading texture or a matching OpenSCCT game capture. Level layouts use the map geometry or actor positions in the level package. Calypso Casino shows its port texture library. Stock includes the Enhanced 4.0 distribution, with training and front-end packages grouped separately.
 
-Smaller website copies, 23 December 2026. showcase-play.webp, showcase-sidearm.webp, showcase-hub.webp and
+Smaller website copies, 23 December 2026. showcase-play.webp, showcase-hub.webp and
 showcase-replays.webp are the PNG files of the same names, compressed to WebP at quality 84 and their original size.

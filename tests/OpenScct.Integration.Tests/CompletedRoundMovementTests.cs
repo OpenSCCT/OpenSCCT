@@ -56,7 +56,8 @@ public sealed class CompletedRoundMovementTests
 
         SPlayerController teammate = match.ServerController(match.Bots[victimIndex + 1])!;
         teammate.PawnTakeDamage(1000, null, teammate.Pawn!.Location, default, SDamageType.SDTBase);
-        Tick(120);
+        // The player whose death ended the round follows once it has played (K.DeathResultHold, 2.5 s).
+        Tick(180);
         Assert.True(match.Server.Game.bGameEnded);
         int winner = victimIndex == 0 ? 1 : 0;
         var endedSequences = new uint[match.Bots.Count];

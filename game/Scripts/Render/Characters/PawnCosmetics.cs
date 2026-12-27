@@ -10,9 +10,12 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.Render.Characters;
 
+/// <summary>A light's new colour: its hue turned by <paramref name="Radians"/>, or <paramref name="White"/> at the same luminance.</summary>
+public readonly record struct LightTurn(float Radians, bool White = false);
+
 /// <summary>
 /// OpenSCCT's own cosmetics on the drawn models: a pawn's look (replicated on its PlayerReplicationInfo) turned into
-/// camo textures, tints and light hues. Lights change hue only: brightness and size stay retail.
+/// camo textures, tints and light hues. Lights change colour only: brightness and size stay retail.
 /// </summary>
 public static class PawnCosmetics
 {
@@ -75,20 +78,31 @@ public static class PawnCosmetics
         }
 
         if (sb is not SPAWNDEFENSE merc) return null;
-        SWeapon? displayed = carriedWeapon ?? (NetworkPawnAttachments.For(merc).ActiveSlot == 0 ? merc.PrimaryWeapon : merc.SidearmWeapon);
-        return look.WeaponItem(displayed is SWeaponDefense weapon ? WeaponAttachments.Key(weapon) : merc.WeaponDummy?.Mesh.Path);
+        SWeapon? displayed = carriedWeapon ?? merc.PrimaryWeapon;
+        return displayed switch
+        {
+            SWeaponDefense_Uzi or OpenScct.Game.Svm.CompactSMG => look[CosmeticSlot.GunSmg],
+            SWeaponDefense_Shotgun => look[CosmeticSlot.GunShotgun],
+            SWeaponDefense => look[CosmeticSlot.GunAr],
+            _ => look.WeaponItem(merc.WeaponDummy?.Mesh.Path),
+        };
     }
 
-    /// <summary>The hue turn (radians) from the side's retail light colour to the item's, or null for retail.</summary>
-    public static float? HueTurn(CosmeticItem? light, CosmeticSide side)
+    /// <summary>What the item does to the side's retail light colour, or null for retail.</summary>
+    public static LightTurn? HueTurn(CosmeticItem? light, CosmeticSide side)
     {
+        if (light is { Kind: CosmeticKind.WhiteLight })
+        {
+            return new LightTurn(0f, White: true);
+        }
+
         if (light is not { Kind: CosmeticKind.Hue })
         {
             return null;
         }
 
         float from = side == CosmeticSide.Spy ? SpyRetailHue : MercRetailHue;
-        return Mathf.DegToRad(light.Hue - from);
+        return new LightTurn(Mathf.DegToRad(light.Hue - from));
     }
 
     /// <summary>Draws a body or gun item (camo or tint) on a model; null puts the retail look back.</summary>

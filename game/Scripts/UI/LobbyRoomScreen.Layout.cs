@@ -108,18 +108,7 @@ public partial class LobbyRoomScreen
         _recordingNote.AddThemeFontSizeOverride("font_size", 14);
         _recordingNote.Modulate = UiStyle.Dim;
         recording.AddChild(_recordingNote);
-        int? Stated(string map) => _mapCatalog?.GetCatalogEntry(map)?.StatedPlayers;
-
-        // The session's slots keep following the map while they are what following gave.
-        Parameters = new CreateSessionModel(session.Maps, session.MapSettings, session.Setup, Stated,
-            playersChosen: session.Setup.MaxPlayers != CreateSessionModel.FollowedPlayers(Stated(session.Setup.Map)));
-        _modelSetup = session.Setup;
-        var rows = new List<SessionRow>(CreateSessionModel.Rows); rows.Remove(SessionRow.Password);
-        ParameterRows = new SessionRowsView(Parameters, rows, showPassword: false, form: true) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        if (_mapCatalog is not null) Parameters.MapFilter = MapPickerView.FilterFor(_mapCatalog, SettingsStore.Current.ActiveMapPlaylist);
-        Parameters.Changed += ShowMapPicture; Parameters.Changed += ShowAlternateButton; Parameters.Changed += UpdateSettingsDraft;
-        ParameterRows.PendingEditsChanged += UpdateSettingsDraft;
-        BuildSettingsPanel();
+        BuildParameters(session);
         var preparation = LobbyPanels.Preparation(this);
         _loadout = LobbyPanels.Text(); _loadout.Name = "LoadoutSummary";
         _loadout.AutowrapMode = TextServer.AutowrapMode.Off;
@@ -144,28 +133,28 @@ public partial class LobbyRoomScreen
         ShowMapPicture();
     }
 
+    /// <summary>The setup's rules and the match settings panel that shows them.</summary>
+    private void BuildParameters(IOnlineLobbySession session)
+    {
+        int? Stated(string map) => _mapCatalog?.GetCatalogEntry(map)?.StatedPlayers;
+
+        // The session's slots keep following the map while they are what following gave.
+        Parameters = new CreateSessionModel(session.Maps, session.MapSettings, session.Setup, Stated,
+            playersChosen: session.Setup.MaxPlayers != CreateSessionModel.FollowedPlayers(Stated(session.Setup.Map)));
+        _modelSetup = session.Setup;
+        var rows = new List<SessionRow>(CreateSessionModel.Rows); rows.Remove(SessionRow.Password);
+        ParameterRows = new SessionRowsView(Parameters, rows, showPassword: false, form: true) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        if (_mapCatalog is not null) Parameters.MapFilter = MapPickerView.FilterFor(_mapCatalog, SettingsStore.Current.ActiveMapPlaylist);
+        Parameters.Changed += ShowMapPicture; Parameters.Changed += ShowAlternateButton; Parameters.Changed += UpdateSettingsDraft;
+        ParameterRows.PendingEditsChanged += UpdateSettingsDraft;
+        BuildSettingsPanel();
+    }
+
     private void BuildSettingsPanel()
     {
         _settingsPanel = new PanelContainer { Name = "MatchSettingsPanel", Visible = false, MouseFilter = MouseFilterEnum.Stop };
-        _settingsPanel.AddThemeStyleboxOverride("panel", UiStyle.MenuPanelBox());
-        var margin = new MarginContainer();
-        foreach (string edge in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride("margin_" + edge, 12);
-        _settingsPanel.AddChild(margin);
-        var body = new VBoxContainer(); body.AddThemeConstantOverride("separation", 14); margin.AddChild(body);
-        var title = new Label { Text = "Match settings", Modulate = UiStyle.MenuFocus };
-        title.AddThemeFontSizeOverride("font_size", 26); body.AddChild(title);
-        _settingsDraftNote = LobbyPanels.Text("Choose the map and rules, then apply your changes.");
-        body.AddChild(_settingsDraftNote);
-        _settingsScroll = new ScrollContainer { Name = "SettingsScroll", FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            SizeFlagsVertical = SizeFlags.ExpandFill };
-        body.AddChild(_settingsScroll);
-        BuildSettingsContent();
-        var buttons = new HFlowContainer { Name = "SettingsButtons", Alignment = FlowContainer.AlignmentMode.End };
-        buttons.AddThemeConstantOverride("h_separation", 10); buttons.AddThemeConstantOverride("v_separation", 8); body.AddChild(buttons);
-        buttons.AddChild(LobbyPanels.Button("Discard / close", RequestCloseSettings, "DiscardSettings"));
-        ApplyButton = LobbyPanels.Button("Apply changes", Apply, "Apply"); buttons.AddChild(ApplyButton);
-        ApplyButton.AddThemeColorOverride("font_color", UiStyle.MenuFocus);
-        foreach (Control button in buttons.GetChildren()) button.CustomMinimumSize = new Vector2(0, 42);
+        if (_light) BuildLightRules();
+        else BuildSettingsBody(_settingsPanel);
         var dim = new ColorRect { Name = "SettingsDim", Color = new Color(0, 0, 0, 0.8f), Visible = false };
         dim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(dim);
@@ -187,6 +176,29 @@ public partial class LobbyRoomScreen
         FitSettingsPanel();
     }
 
+    private void BuildSettingsBody(PanelContainer panel)
+    {
+        panel.AddThemeStyleboxOverride("panel", UiStyle.MenuPanelBox());
+        var margin = new MarginContainer();
+        foreach (string edge in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride("margin_" + edge, 12);
+        panel.AddChild(margin);
+        var body = new VBoxContainer(); body.AddThemeConstantOverride("separation", 14); margin.AddChild(body);
+        var title = new Label { Text = "Match settings", Modulate = UiStyle.MenuFocus };
+        title.AddThemeFontSizeOverride("font_size", 26); body.AddChild(title);
+        _settingsDraftNote = LobbyPanels.Text("Choose the map and rules, then apply your changes.");
+        body.AddChild(_settingsDraftNote);
+        _settingsScroll = new ScrollContainer { Name = "SettingsScroll", FollowFocus = true, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsVertical = SizeFlags.ExpandFill };
+        body.AddChild(_settingsScroll);
+        BuildSettingsContent();
+        var buttons = new HFlowContainer { Name = "SettingsButtons", Alignment = FlowContainer.AlignmentMode.End };
+        buttons.AddThemeConstantOverride("h_separation", 10); buttons.AddThemeConstantOverride("v_separation", 8); body.AddChild(buttons);
+        buttons.AddChild(LobbyPanels.Button("Discard / close", RequestCloseSettings, "DiscardSettings"));
+        ApplyButton = LobbyPanels.Button("Apply changes", Apply, "Apply"); buttons.AddChild(ApplyButton);
+        ApplyButton.AddThemeColorOverride("font_color", UiStyle.MenuFocus);
+        foreach (Control button in buttons.GetChildren()) button.CustomMinimumSize = new Vector2(0, 42);
+    }
+
     private void OpenMatchSettings()
     {
         if (Session is null || _settingsPanel is null) return;
@@ -203,6 +215,12 @@ public partial class LobbyRoomScreen
         FitSettingsPanel();
         UpdateSettingsDraft();
         ApplyButton!.Visible = Session.CanControl;
+        if (_light)
+        {
+            FocusLightRules();
+            return;
+        }
+
         SettingsTabs!.CurrentTab = 0;
         if (Session.CanControl) FocusSettingsMap();
         else _settingsPanel.FindChild("DiscardSettings", true, false)?.Call("grab_focus");
@@ -267,18 +285,33 @@ public partial class LobbyRoomScreen
         AddChild(_randomMapDialog);
     }
 
+    /// <summary>A side's equipment as this session allows it: by the player's level, unless the session unlocks everything.</summary>
+    private GearMenuModel? EquipmentModel(IOnlineLobbySession session, int team) => GearMenuModel.ForLobby(team, session.Setup,
+        SettingsStore.Current.Loadout, OpenScctGame.Online.AccountService.Get(GetTree()).Account?.Progress?.Level ?? 1, session.SidearmsUnrestricted);
+
     private void UpdateLoadout()
     {
+        if (_light)
+        {
+            RefreshLight();
+            return;
+        }
+
         if (_loadout is null || Session is not { } s) return;
         var local = Local();
         if (local?.Side is null) { _loadout.Text = "Your role: Spectator"; return; }
         bool spy = local.Side == HudSide.Spy;
-        var model = GearMenuModel.ForLobby(spy ? 0 : 1, s.Setup, SettingsStore.Current.Loadout,
-            OpenScctGame.Online.AccountService.Get(GetTree()).Account?.Progress?.Level ?? 1, !OpenScctGame.Online.AccountService.HasMaster);
-        string equipment = model is null ? "Choose your equipment" : string.Join(", ", model.Gadgets.Take(model.Slots).Select(GearMenuModel.NameOf));
-        if (!spy && model is not null) equipment = GearMenuModel.NameOf(model.ChosenWeapon) + " · " + equipment;
-        _loadout.Text = "You: " + (spy ? "Spy" : "Mercenary") + " · " + equipment;
+        _loadout.Text = "You: " + (spy ? "Spy" : "Mercenary") + " · " + Carried(s, spy, " · ");
         _loadout.TooltipText = _loadout.Text;
+    }
+
+    /// <summary>What the local player carries on a side under the match's rules.</summary>
+    private string Carried(IOnlineLobbySession s, bool spy, string afterWeapon)
+    {
+        var model = EquipmentModel(s, spy ? 0 : 1);
+        string equipment = model is null ? "Choose your equipment" : string.Join(", ", model.Gadgets.Take(model.Slots).Select(GearMenuModel.NameOf));
+        if (!spy && model is not null) equipment = GearMenuModel.NameOf(model.ChosenWeapon) + afterWeapon + equipment;
+        return equipment;
     }
 
     /// <summary>
@@ -408,11 +441,12 @@ public partial class LobbyRoomScreen
             if (_settingsPanel is { Visible: true })
             {
                 GetViewport().SetInputAsHandled();
-                RequestCloseSettings();
+                if (!CloseMoreRules()) RequestCloseSettings();
                 return;
             }
         }
-        base._UnhandledKeyInput(e);
+        if (_light) LightKey(e);
+        else base._UnhandledKeyInput(e);
     }
 
     private void RequestCloseSettings()

@@ -47,7 +47,7 @@ public sealed class GearMenuModel
     private string _preferredWeapon;
 
     public GearMenuModel(bool spy, int slots, IReadOnlyList<string> options, int allowedMask, IReadOnlyList<string> weapons,
-        LoadoutSettings saved, bool hub, int currentLevel = 1, bool unrestricted = false, bool riflesEnabled = false)
+        LoadoutSettings saved, bool hub, int currentLevel = 1, bool unrestricted = false)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(weapons);
@@ -58,21 +58,11 @@ public sealed class GearMenuModel
         CurrentLevel = currentLevel;
         Unrestricted = unrestricted;
         _allowed = allowedMask;
-        RiflesEnabled = riflesEnabled;
-        Weapons = MercPrimarySelection.Catalogue(weapons, riflesEnabled);
+        Weapons = weapons.Where(w => w.Length > 0).ToArray();
         Hub = hub;
         Gadgets = (string[])saved.GadgetsOf(spy).Clone();
         _preferredWeapon = spy ? "" : MercPrimarySelection.SavedPreference(saved.MercWeapon);
         ChosenWeapon = _preferredWeapon;
-        ChosenSidearm = spy ? "" : saved.MercSidearm;
-        bool migrated = false;
-        for (int i = 0; !spy && i < Gadgets.Length; i++)
-        {
-            if (Sidearms.Find(Gadgets[i]) is not { } pistol) continue;
-            if (!migrated) ChosenSidearm = pistol.CarryId;
-            migrated = true;
-            Gadgets[i] = LoadoutSettings.DefaultMerc().FirstOrDefault(g => !Gadgets.Contains(g)) ?? "";
-        }
         Normalize();
     }
 
@@ -92,15 +82,6 @@ public sealed class GearMenuModel
     public IReadOnlyList<string> Weapons { get; }
 
     public string ChosenWeapon { get; private set; }
-    public bool SidearmsEnabled { get; init; } = true;
-    public bool RiflesEnabled { get; }
-    public string ChosenSidearm { get; private set; }
-    public IReadOnlyList<string> SidearmOptions => Spy || !SidearmsEnabled ? [] : Sidearms.All.OrderBy(p => p.Level).Select(p => p.CarryId).ToArray();
-
-    public void ChooseSidearm(string option)
-    {
-        if (!Spy && Sidearms.Find(option) is not null && IsAllowed(option)) ChosenSidearm = option;
-    }
 
     public string Rule => (Spy ? "Cloak is standard spy equipment and uses no gadget slot. " : "") + (RuleText ?? (Hub ? HubRule : MatchRule));
 
@@ -138,9 +119,8 @@ public sealed class GearMenuModel
 
         return new GearMenuModel(spy, team.iNBGadgets, options, Loadouts.GadgetMask(team), weapons, saved, hub, (pc.PlayerReplicationInfo.SvmRank & 255),
             pc.Level.NetMode == ENetMode.NM_Standalone || pc.PlayerReplicationInfo.SvmSidearmsUnrestricted ||
-            OpenScct.Game.Modes.PracticeRules.IsOn(pc), riflesEnabled: pc.GameReplicationInfo?.RiflesEnabled == true)
+            OpenScct.Game.Modes.PracticeRules.IsOn(pc))
         {
-            SidearmsEnabled = hub || pc.GameReplicationInfo?.SidearmsEnabled == true,
             Portrait = team.MaterialOfMesh.Count > 0 ? team.MaterialOfMesh[0].Path ?? "" : "",
             RuleText = !hub && OpenScct.Game.Modes.PracticeRules.IsOn(pc) ? PracticeRule : null,
         };
@@ -182,19 +162,16 @@ public sealed class GearMenuModel
         }
 
         return new GearMenuModel(team == 0, info.iNBGadgets, options, Loadouts.GadgetMask(info), weapons, saved, hub: false, currentLevel,
-            unrestricted || setup.Practice, riflesEnabled: setup.Rifles)
+            unrestricted || setup.Practice)
         {
             Portrait = info.MaterialOfMesh.Count > 0 ? info.MaterialOfMesh[0].Path ?? "" : "",
             RuleText = LobbyRule,
-            SidearmsEnabled = setup.Sidearms,
         };
     }
 
     /// <summary>The name a class path shows (its localized ItemName), or "Empty".</summary>
     public static string NameOf(string path)
     {
-        if (MercRifles.Find(path) is { } rifle) return rifle.Name;
-        if (Sidearms.Find(path) is { } pistol) return pistol.Name;
         if (string.IsNullOrEmpty(path))
         {
             return Empty;
@@ -221,17 +198,17 @@ public sealed class GearMenuModel
     public bool IsAllowed(string path)
     {
         if (SpyCloak.IsLegacyGadget(path)) return false;
-        if (Sidearms.Find(path) is { } pistol) return !Spy && SidearmsEnabled && Sidearms.Available(pistol.Kind, CurrentLevel, Unrestricted);
-        if (MercRifles.Find(path) is not null) return !Spy && ContainsWeapon(path) &&
-            EquipmentUnlocks.LevelAllows(path, CurrentLevel, Unrestricted);
         if (ContainsWeapon(path)) return !Spy;
         int option = IndexOf(path);
         return option >= 0 && ((_allowed >> option) & 1) != 0 && EquipmentUnlocks.LevelAllows(path, CurrentLevel, Unrestricted);
     }
 
-    public int RequiredLevel(string path) => Sidearms.Find(path)?.Level ?? EquipmentUnlocks.RequiredLevel(path);
+    public int RequiredLevel(string path) => EquipmentUnlocks.RequiredLevel(path);
 
-    public string Restriction(string path) => !Unrestricted && Math.Max(1, CurrentLevel) < RequiredLevel(path)
+    /// <summary>The session keeps this equipment from the player until a higher level.</summary>
+    public bool LevelLocked(string path) => !Unrestricted && Math.Max(1, CurrentLevel) < RequiredLevel(path);
+
+    public string Restriction(string path) => LevelLocked(path)
         ? "Requires level " + RequiredLevel(path) + "."
         : "Disabled by the host's equipment rules.";
 
@@ -241,7 +218,6 @@ public sealed class GearMenuModel
     /// <summary>Whether a slot holds <paramref name="option"/> (the grid's "Equipped").</summary>
     public bool IsEquipped(string option)
     {
-        if (!Spy && Same(ChosenSidearm, option)) return true;
         for (int i = 0; i < Slots; i++)
         {
             if (option.Length > 0 && Same(Gadgets[i], option))
@@ -259,14 +235,14 @@ public sealed class GearMenuModel
     /// </summary>
     public void Choose(int slot, string option)
     {
-        if (slot < 0 || slot >= Slots || Sidearms.Find(option) is not null || !IsAllowed(option))
+        if (slot < 0 || slot >= Slots || !IsAllowed(option))
         {
             return;
         }
 
         for (int i = 0; i < Slots; i++)
         {
-            if (i != slot && (Same(Gadgets[i], option) || (Sidearms.Find(option) is not null && Sidearms.Find(Gadgets[i]) is not null)))
+            if (i != slot && Same(Gadgets[i], option))
             {
                 Gadgets[i] = Gadgets[slot];
             }
@@ -282,8 +258,7 @@ public sealed class GearMenuModel
         Array.Copy(defaults, Gadgets, Math.Min(defaults.Length, Gadgets.Length));
         if (!Spy)
         {
-            _preferredWeapon = WeaponAttachments.M4;
-            ChosenSidearm = LoadoutSettings.DefaultSidearm;
+            _preferredWeapon = MercPrimarySelection.Rifle;
         }
 
         Normalize();
@@ -291,28 +266,27 @@ public sealed class GearMenuModel
 
     public void ChooseWeapon(string option)
     {
-        if (!Spy && ContainsWeapon(option) && IsAllowed(option)) _preferredWeapon = ChosenWeapon = option;
+        if (!Spy && ContainsWeapon(option)) _preferredWeapon = ChosenWeapon = option;
     }
 
     /// <summary>Moves the merc's weapon to the next (or previous) of the team's weapons.</summary>
     public void CycleWeapon(int step)
     {
-        var available = Weapons.Where(IsAllowed).ToArray();
-        if (available.Length == 0)
+        if (Weapons.Count == 0)
         {
             return;
         }
 
         int at = 0;
-        for (int i = 0; i < available.Length; i++)
+        for (int i = 0; i < Weapons.Count; i++)
         {
-            if (Same(available[i], ChosenWeapon))
+            if (Same(Weapons[i], ChosenWeapon))
             {
                 at = i;
             }
         }
 
-        ChooseWeapon(available[(((at + Math.Sign(step)) % available.Length) + available.Length) % available.Length]);
+        ChooseWeapon(Weapons[(at + Math.Sign(step) + Weapons.Count) % Weapons.Count]);
     }
 
     /// <summary>Writes the choice into <paramref name="target"/> (slots past the host's count keep what they held).</summary>
@@ -320,15 +294,11 @@ public sealed class GearMenuModel
     {
         ArgumentNullException.ThrowIfNull(target);
         string[] slots = target.GadgetsOf(Spy);
-        if (!Spy)
-            for (int i = Slots; i < slots.Length; i++)
-                if (Sidearms.Find(slots[i]) is not null) slots[i] = Gadgets[i];
         for (int i = 0; i < Slots && i < slots.Length; i++)
         {
             slots[i] = Gadgets[i];
         }
 
-        if (!Spy) target.MercSidearm = ChosenSidearm;
         if (!Spy && _preferredWeapon.Length > 0)
         {
             target.MercWeapon = _preferredWeapon;
@@ -337,20 +307,13 @@ public sealed class GearMenuModel
 
     /// <summary>
     /// What a spawn would give: a slot holding an option the host bans, or one an earlier slot holds, takes the first
-    /// allowed option no slot holds. A restricted primary takes the same legal replacement as it would on spawn.
+    /// allowed option no slot holds.
     /// </summary>
     private void Normalize()
     {
-        if (!Spy && SidearmsEnabled && (Sidearms.Find(ChosenSidearm) is null || !IsAllowed(ChosenSidearm)))
-            ChosenSidearm = LoadoutSettings.DefaultSidearm;
         for (int s = 0; s < Slots; s++)
         {
             string g = Gadgets[s];
-            if (Sidearms.Find(g) is not null)
-            {
-                if (!IsAllowed(g) || Array.FindIndex(Gadgets, 0, s, x => Sidearms.Find(x) is not null) >= 0) Gadgets[s] = "";
-                continue;
-            }
             bool duplicate = false;
             for (int e = 0; e < s; e++)
             {
@@ -373,8 +336,9 @@ public sealed class GearMenuModel
             }
         }
 
-        // The host can restrict this match while the profile keeps its preferred primary for the next match.
-        if (!Spy) ChosenWeapon = MercPrimarySelection.Choose(_preferredWeapon, Weapons, IsAllowed);
+        // What the spawn gives when this side does not have the saved gun (MercPrimarySelection.Resolve).
+        if (!Spy) ChosenWeapon = Weapons.FirstOrDefault(w => Same(w, _preferredWeapon)) ??
+            Weapons.FirstOrDefault(w => Same(w, MercPrimarySelection.Rifle)) ?? Weapons.FirstOrDefault() ?? "";
     }
 
     private bool ContainsWeapon(string path)
@@ -394,7 +358,7 @@ public sealed class GearMenuModel
     {
         for (int i = 0; i < Slots; i++)
         {
-            if (i != slot && (Same(Gadgets[i], option) || (Sidearms.Find(option) is not null && Sidearms.Find(Gadgets[i]) is not null)))
+            if (i != slot && Same(Gadgets[i], option))
             {
                 return true;
             }
