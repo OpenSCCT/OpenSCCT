@@ -46,7 +46,7 @@ public sealed class LaserCosmeticsTests
         }
 
         // Bits of 0.8.172 end below the lasers: they are stored in accounts and tickets.
-        Assert.Equal(CosmeticCatalog.All.Count - Lasers.Length, Lasers.Min(i => i.Bit));
+        Assert.Equal(CosmeticCatalog.All.Count - Lasers.Length - 1, Lasers.Min(i => i.Bit));
         Assert.Equal("merc.famas.golden", CosmeticCatalog.ByBit(Lasers.Min(i => i.Bit) - 1)!.Id);
         Assert.InRange(Lasers.Max(i => i.Bit), 0, CosmeticCatalog.MaxBit);
     }

@@ -42,6 +42,9 @@ public static class CosmeticThumbs
             case CosmeticKind.Hue:
                 image = Swatch(Color.FromHsv(item.Hue / 360f, 0.85f, 1f), size);
                 break;
+            case CosmeticKind.WhiteLight:
+                image = Swatch(Colors.White, size);
+                break;
             case CosmeticKind.Laser:
                 image = LaserDot(item, size);
                 break;

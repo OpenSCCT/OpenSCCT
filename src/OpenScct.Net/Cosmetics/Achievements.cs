@@ -266,6 +266,11 @@ public static class Achievements
         list.Add(Count("kills_1500", "Cryo", "Take down 1500 opponents.", G, p => p.Stats.Kills, 1500, Guns("cryo")));
         list.Add(Count("kills_666", "Bone Collector", "Take down 666 opponents.", G, p => p.Stats.Kills, 666, Both("body.skeleton")));
 
+        // Listed here for the same reason: Gilded Ghost needs what it needed before.
+        list.Add(Count("spy_pacifist", "Pacifist",
+            $"Finish {Pacifist.Target} matches in a row as a spy without killing anyone. Knockouts are allowed. Matches as a mercenary do not count.", S,
+            p => p.Feat(FeatKeys.SpyPacifistStreak), Pacifist.Target, "spy.light.white"));
+
         foreach ((string code, string name, _) in CosmeticCatalog.Maps)
         {
             string camo = "body.map_" + code.ToLowerInvariant();

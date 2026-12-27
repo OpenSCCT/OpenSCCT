@@ -27,7 +27,7 @@ public static class SmokeTests
             PlayExitSmoke.TestName, AspectSmoke.TestName, DisplayOptionsSmoke.TestName, PlayTeamSmoke.TestName, TeamPingSmoke.TestName,
             RangeTraversalSmoke.TestName, RangeMotionSmoke.TestName, RangeBotsSmoke.TestName, RangeSimSmoke.TestName,
             PlayShockerSmoke.TestName, PlayMotionSmoke.TestName, PlayMercSmoke.TestName, PlaySidearmSmoke.TestName, SidearmMenuSmoke.TestName, EquipmentUnlockMenuSmoke.TestName, SmoothSmoke.TestName,
-            MapShotsSmoke.TestName, SpyLaserColoursSmoke.TestName, PlayReticleSmoke.TestName, PlayTorchSmoke.TestName, MercJumpPoseSmoke.TestName, AnimBonesSmoke.TestName, TraversalMirrorSmoke.TestName, MantleHeadSmoke.TestName, CharacterAnimationAuditSmoke.TestName, NetworkOverlaySmoke.TestName, TelemetrySmoke.TestName, PlayHitchSmoke.TestName, PlayLasersSmoke.TestName,
+            MapShotsSmoke.TestName, SpyLaserColoursSmoke.TestName, SpyLightColoursSmoke.TestName, PlayReticleSmoke.TestName, PlayTorchSmoke.TestName, MercJumpPoseSmoke.TestName, AnimBonesSmoke.TestName, TraversalMirrorSmoke.TestName, MantleHeadSmoke.TestName, CharacterAnimationAuditSmoke.TestName, NetworkOverlaySmoke.TestName, TelemetrySmoke.TestName, PlayHitchSmoke.TestName, PlayLasersSmoke.TestName,
             FrameRateSmoke.TestName, GoggleGlowSmoke.TestName, LobbyLayoutSmoke.TestName, OptionsSmoke.TestName, OptionsNavigationSmoke.TestName, MouseAimSmoke.TestName, OptionsCategoriesSmoke.TestName, FrontEndLayoutSmoke.TestName, MenuLayoutSmoke.TestName, MenuArtSmoke.TestName, GameplayFxWarmupSmoke.TestName, PlayHurtSmoke.TestName, Hub.HubSmoke.TestName, MercImmunityHudSmoke.TestName, MercStatusVisualSmoke.TestName, SpyBackLightSmoke.TestName];
 
     public static SmokeTest? Create(string name) => name switch
@@ -232,6 +232,7 @@ public static class SmokeTests
         PlayShockerSmoke.TestName => new PlayShockerSmoke(),
         PlayLasersSmoke.TestName => new PlayLasersSmoke(),
         SpyLaserColoursSmoke.TestName => new SpyLaserColoursSmoke(),
+        SpyLightColoursSmoke.TestName => new SpyLightColoursSmoke(),
         PlayExitSmoke.TestName => new PlayExitSmoke(),
         AspectSmoke.TestName => new AspectSmoke(),
         DisplayOptionsSmoke.TestName => new DisplayOptionsSmoke(),

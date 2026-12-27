@@ -1141,12 +1141,13 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     }
 
     /// <summary>
-    /// Turns the hue of the self-illumination (goggle lenses, lamps) by <paramref name="radians"/>, keeping its
+    /// Gives the self-illumination (goggle lenses, lamps) the colour of <paramref name="turn"/>, keeping its
     /// brightness; with <paramref name="diffuse"/> the textures too (the goggle beams). Null puts the retail colour back.
     /// </summary>
-    public void SetGlowHue(float? radians, bool diffuse = false)
+    public void SetGlowHue(LightTurn? turn, bool diffuse = false)
     {
-        Vector4 value = radians is { } r ? new Vector4(r, 1f, diffuse ? 1f : 0f, 0f) : Vector4.Zero;
+        float mode = turn is { White: true } ? 2f : 1f; // svm_glow_colour
+        Vector4 value = turn is { } t ? new Vector4(t.Radians, mode, diffuse ? mode : 0f, 0f) : Vector4.Zero;
         foreach (MeshInstance3D mesh in _meshes)
         {
             Variant previous = OpenScctGame.Render.InstanceParams.Get(mesh, GlowHueParameter);

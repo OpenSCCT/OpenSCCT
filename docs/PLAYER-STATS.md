@@ -35,7 +35,8 @@ The record is `offline-progress.json` beside `settings.json` in the game's user 
 read is kept as `offline-progress.unreadable-<time>.json`.
 
 **The first start with this record** fills it from this PC: the completed rounds in match history that belong to no
-account, and the cosmetics worn until then. The history and the settings are only read. Before this change a signed-in
+account, and the cosmetics worn until then. The history and the settings are only read. A record from before the
+Pacifist achievement takes its streak from the counted rounds still in match history. Before this change a signed-in
 player's offline rounds were also sent to the account. The master keeps what it already counted.
 
 ## Read the numbers

@@ -36,6 +36,12 @@ public static class FeatKeys
     /// <summary>Mercs a spy's flash-bangs flashed (every merc each flash catches counts).</summary>
     public const string SpyFlashes = "spy.flashes";
 
+    /// <summary>
+    /// Matches in a row finished as a spy without a kill, up to the achievement's target. The master and the offline record keep it
+    /// among the totals. It is not in <see cref="All"/>: no server may send it.
+    /// </summary>
+    public const string SpyPacifistStreak = "spy.pacifist_streak";
+
     public const string MercSniperKills = "merc.sniper_kills";
     public const string MercHeadshots = "merc.headshots";
     public const string MercTerminateKills = "merc.terminate_kills";

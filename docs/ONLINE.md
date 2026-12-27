@@ -432,7 +432,14 @@ target) and unlocks cosmetics:
   on each side) and Cryo (1500 kills) give the painted gun skins.
 - **Spy:** win tiers (5, 15, 40, 100), objectives taken (25, 100), neck breaks (25, 100), 10 drop-attack kills,
   three grab kills in a round (Triple Threat), sticky cam gas knockouts, and Untouchable (win without dying). Rewards
-  are suit camos, pistol camos, goggle light colours and pistol laser colours. Gilded Ghost (every spy achievement) gives the golden pistol.
+  are suit camos, pistol camos, goggle light colours and pistol laser colours. Gilded Ghost (every spy achievement but Pacifist) gives the golden pistol.
+- **Pacifist:** finish 5 matches in a row as a spy without killing anyone. It gives the white goggle light
+  (`OpenScct.Net.Cosmetics.Pacifist`). A match is one counted round, as in the stats, so the round after a side swap is a
+  match of its own.
+  - A kill as a spy starts the streak again. So does a merc killed by a merc mine the spy set off.
+  - Knockouts and non-lethal grabs are allowed.
+  - Matches as a merc neither count nor reset it. Practice rounds and rounds left early do not count.
+  - A match without a single point or spy action is skipped, so waiting in a corner earns nothing.
 - **Merc:** win tiers (5, 15, 40, 100), The Wall (win without losing an objective), marking 50 spies (Laser Grid)
   and charge hits.
 - **Weapons:** a CoD4/MW2-style camo ladder for each merc gun (assault rifle, SMG, shotgun):
@@ -480,6 +487,11 @@ without these counters cannot be backfilled. Existing totals are preserved.
 - **Sticky and smoke knockouts, sticky cam uses, Shocker headshots, ledge grabs, charge, taser and berserk hits,
   mines placed and objectives** come from the retail statistics.
 
+The Pacifist streak is a row of `feat_totals` (`spy.pacifist_streak`) that the master writes itself. It ignores the name
+in a report. No database upgrade is needed. Online the streak starts at zero with the master that knows it: rounds of
+community games were never stored one by one, so an earlier streak cannot be proved. Until that master is deployed the
+achievement shows 0/5 online and nothing counts towards it. The offline record starts from its own match history.
+
 **Cosmetics** (`src/OpenScct.Net/Cosmetics/CosmeticCatalog.cs`). Every item has a permanent id and bit. A slot is a
 suit or armour, a light colour, the spy pistol, its laser, or one of the merc's guns. An item is one of:
 - a camo texture, which the content builder paints over the player's own retail texture (`content/svmbuild/cosmetics.py`,
@@ -488,9 +500,14 @@ suit or armour, a light colour, the spy pistol, its laser, or one of the merc's 
 - a tint, a colour drawn at the retail suit's mean brightness (`SVM_TINT_REF`), the suit's detail kept in proportion;
 - a light hue, which turns the goggle lenses, helmet lamp and the normal goggle beam to a new hue at the same
   brightness. The merc's motion and EMF beams keep their colours, and the torch stays white.
+- the white goggle light: no hue, at the luminance of the retail green. Night vision weighs colours in its own way, so
+  white follows its weights while it is on. It looks as bright as the retail light in both, and thermal vision shows none.
 - a laser colour for the spy pistol's beam and dot. Seven colours come from existing spy achievements, so a player who
   has one gets the colour at once: amber (Ghost Protocol), green (Lights Out), cyan (Static Field), blue (Shockwave),
   violet (Untouchable), magenta (Triple Threat), white (Whiteout). How they are drawn: [EFFECTS.md](EFFECTS.md).
+
+The white light has look code 255, because its bit no longer fits the byte. 0.8.172 knows no light with that code and
+draws the retail green.
 
 The laser took the look's last free byte (slot 15). A 0.8.172 client, server or master ignores a byte or an item id it
 does not know and keeps the rest of the look, so old and new versions play together: the laser is red where one side is

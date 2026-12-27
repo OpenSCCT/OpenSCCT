@@ -33,7 +33,7 @@ public partial class CosmeticPreview : Control
     private SkeletalModel? _model;
     private GoggleGlowView? _glow;
     private bool _glowMerc;
-    private float? _glowHue;
+    private LightTurn? _glowHue;
     private bool _glowOn;
     private string? _asset;
     private bool _frameNext;
@@ -178,7 +178,7 @@ public partial class CosmeticPreview : Control
         _flat.Visible = false;
         bool character = view is CosmeticSlot.Body or CosmeticSlot.Light;
         PawnCosmetics.ApplyItem(_model, character ? look[CosmeticSlot.Body] : look[view == CosmeticSlot.Laser ? CosmeticSlot.Pistol : view]);
-        float? hue = character ? PawnCosmetics.HueTurn(look[CosmeticSlot.Light], side) : null;
+        LightTurn? hue = character ? PawnCosmetics.HueTurn(look[CosmeticSlot.Light], side) : null;
         _model.SetGlowHue(hue);
         SetGlow(character, side == CosmeticSide.Merc, hue);
         ShowLaser(view == CosmeticSlot.Laser, look[CosmeticSlot.Laser]);
@@ -191,7 +191,7 @@ public partial class CosmeticPreview : Control
     }
 
     /// <summary>Whether the goggle beam shows, for which side and in which colour (drawn each frame on the posed head).</summary>
-    private void SetGlow(bool on, bool merc, float? hueTurn)
+    private void SetGlow(bool on, bool merc, LightTurn? hueTurn)
     {
         _glowOn = on;
         _glowMerc = merc;

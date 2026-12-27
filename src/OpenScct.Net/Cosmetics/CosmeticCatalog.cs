@@ -44,6 +44,9 @@ public enum CosmeticKind : byte
     /// <summary>A new hue for a light (goggles, torch, helmet lamp); brightness and saturation stay retail.</summary>
     Hue,
 
+    /// <summary>A light without colour, as bright as the retail light (goggles).</summary>
+    WhiteLight,
+
     /// <summary>A colour for the spy pistol's laser, drawn to be seen as well as the retail red (<see cref="LaserColour"/>).</summary>
     Laser,
 }
@@ -400,6 +403,8 @@ public static class CosmeticCatalog
             Add($"spy.laser.{id}", name, CosmeticSide.Spy, CosmeticSlot.Laser, CosmeticKind.Laser, rgb);
         }
 
+        Add("spy.light.white", "White", CosmeticSide.Spy, CosmeticSlot.Light, CosmeticKind.WhiteLight);
+
         foreach (var pistol in Sidearms.All)
         {
             var slot = (CosmeticSlot)(6 + (int)pistol.Kind);
@@ -427,9 +432,16 @@ public static class CosmeticCatalog
         {
             s_byBit[i.Bit] = i;
             // Released slots store the global entitlement bit + 1. New slots number items locally
-            // so the same two replicated 64-bit words still hold every weapon's selection.
+            // so the same two replicated 64-bit words still hold every weapon's selection. Items of a released slot
+            // whose bit no longer fits take the slot's free codes from 255 down: older games know no item there.
             int slot = (int)i.Slot;
-            byte code = checked((byte)(slot <= (int)CosmeticSlot.Unsuppressed ? i.Bit + 1 : ++slotCounts[slot]));
+            byte code = checked((byte)(slot > (int)CosmeticSlot.Unsuppressed ? ++slotCounts[slot]
+                : i.Bit < byte.MaxValue ? i.Bit + 1 : byte.MaxValue - slotCounts[slot]++));
+            if (s_bySlotCode[slot]?[code] is { } taken)
+            {
+                throw new InvalidOperationException($"{i.Id} and {taken.Id} have the same look code.");
+            }
+
             s_lookCodes[i.Bit] = code;
             (s_bySlotCode[slot] ??= new CosmeticItem?[256])[code] = i;
         }
