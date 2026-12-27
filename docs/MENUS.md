@@ -311,8 +311,10 @@ restores focus to the control that opened it.
 available match details. In a map, the copied details include the player's position, facing and movement
 state when help opened. If a browser link fails to open, you can select and copy its address.
 
-During a game, you can capture a screenshot, preview it and open its location under `user://screenshots`.
-The capture stays on your computer.
+**Take screenshot** (Print Screen by default, under Interface in the controls) saves a picture of the screen to
+`user://screenshots` in matches and menus. Windows can be set to open its own capture tool with Print Screen;
+choose another key then. During a game the help page can also capture a screenshot, preview it and open its
+location. Screenshots stay on your computer.
 
 The contribution section links to guides and pull requests. Submitting a suggestion or opening a pull
 request requires GitHub sign-in. The help menu also works offline.

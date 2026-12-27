@@ -7,6 +7,9 @@ namespace OpenScctGame.Controls;
 /// <summary>The UE2 input key names of the layouts (IK_ prefix removed) and the Godot keys and buttons they are.</summary>
 public static class GodotKeys
 {
+    /// <summary>UE2's IK_PrintScrn. Windows reports only its release to a window (BindingInput makes a press of it).</summary>
+    public const string PrintScreen = "PrintScrn";
+
     private static readonly Dictionary<string, Key> s_keys = Build();
 
     private static readonly Dictionary<string, MouseButton> s_mouse = new(StringComparer.OrdinalIgnoreCase)
@@ -31,7 +34,7 @@ public static class GodotKeys
             "GREYSLASH" => "Numpad /", "GREYSTAR" => "Numpad *", "GREYPLUS" => "Numpad +", "GREYMINUS" => "Numpad -",
             "LEFTMOUSE" => "LMB", "RIGHTMOUSE" => "RMB", "MIDDLEMOUSE" => "MMB",
             "MOUSEX1" => "MB4", "MOUSEX2" => "MB5", "MOUSEWHEELUP" => "WH UP", "MOUSEWHEELDOWN" => "WH DN",
-            "PAGEUP" => "PG UP", "PAGEDOWN" => "PG DN", "CAPSLOCK" => "CAPS", "NUMLOCK" => "NUM LK", "SCROLLLOCK" => "SCR LK",
+            "PAGEUP" => "PG UP", "PAGEDOWN" => "PG DN", "CAPSLOCK" => "CAPS", "NUMLOCK" => "NUM LK", "SCROLLLOCK" => "SCR LK", "PRINTSCRN" => "PRT SC",
             "UP" => "↑", "DOWN" => "↓", "LEFT" => "←", "RIGHT" => "→",
             "SPACE" => "Space", "CTRL" => "Ctrl", "TILDE" => "` / ~", "SINGLEQUOTE" => "'",
             "SEMICOLON" => ";", "EQUALS" => "=", "COMMA" => ",", "MINUS" => "-",
@@ -84,6 +87,7 @@ public static class GodotKeys
         map["Tilde"] = Key.Quoteleft;
         map["CapsLock"] = Key.Capslock;
         map["Pause"] = Key.Pause;
+        map[PrintScreen] = Key.Print;
         map["NumLock"] = Key.Numlock;
         map["ScrollLock"] = Key.Scrolllock;
         map["GreyStar"] = Key.KpMultiply;

@@ -132,6 +132,22 @@ public sealed class DefaultKeyLayoutTests
         Assert.False(DefaultKeyLayout.IsLegacyMercDefault(BeforeEnhancedDefaults(legacy), "Gadget"));
     }
 
+    [Fact]
+    public void ScreenshotKeyIsAddedOnceAndNeverTakesAUsedKey()
+    {
+        static string? KeyOf(KeyLayout l) => l.Bindings.Keys.SingleOrDefault(k => l.Resolve(k).Any(a => a.Name == DefaultKeyLayout.ScreenshotCommand));
+        KeyLayout fresh = DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), null, "Gadget");
+        Assert.Equal(DefaultKeyLayout.ScreenshotKey, KeyOf(fresh));
+        // A layout saved before the action existed gains it; one where the player cleared it stays cleared.
+        string before = fresh.ToIni().Replace(DefaultKeyLayout.ScreenshotBindingMarker + "\n", "", StringComparison.Ordinal)
+            .Replace("IK_PrintScrn=Screenshot\n", "", StringComparison.Ordinal);
+        Assert.Equal(DefaultKeyLayout.ScreenshotKey, KeyOf(DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), before, "Gadget")));
+        fresh.Bind(DefaultKeyLayout.ScreenshotKey, "");
+        Assert.Null(KeyOf(DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), fresh.ToIni(), "Gadget")));
+        KeyLayout used = DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), before + "IK_PrintScrn=CustomAction\n", "Gadget");
+        Assert.Equal("CustomAction", Assert.Single(used.Resolve(DefaultKeyLayout.ScreenshotKey)).Name);
+    }
+
     // Released Merc defaults predate both the Enhanced migration and the configurable Hub actions.
     private static string BeforeEnhancedDefaults(KeyLayout layout) => layout.ToIni()
         .Replace(DefaultKeyLayout.EnhancedDefaultsMarker + "\n", "", StringComparison.Ordinal)
