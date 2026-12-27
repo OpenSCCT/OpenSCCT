@@ -28,6 +28,65 @@ public sealed class NavGraphTests
     private static NavGraph Build(CollisionDataBuilder level, NavProfile profile, TraversalDoc? ges, FVector min, FVector max) =>
         NavBuilder.Build(CollisionWorld.Build(level.Build()), min, max, profile, ges?.Ges);
 
+    /// <summary>A collision world the builder cannot copy, so it builds with one thread and the live queries.</summary>
+    private sealed class OneThread(CollisionWorld world) : ICollisionWorld
+    {
+        public bool LineCheck(out FCheckResult Hit, Actor? SourceActor, FVector End, FVector Start, FVector Extent, ETraceFlags TraceFlags) =>
+            world.LineCheck(out Hit, SourceActor, End, Start, Extent, TraceFlags & ~ETraceFlags.TRACE_StopAtFirstHit);
+
+        public int MultiLineCheck(List<FCheckResult> Hits, Actor? SourceActor, FVector End, FVector Start, FVector Extent, ETraceFlags TraceFlags) =>
+            world.MultiLineCheck(Hits, SourceActor, End, Start, Extent, TraceFlags);
+
+        public bool PointCheck(out FCheckResult Hit, Actor? SourceActor, FVector Location, FVector Extent, ETraceFlags TraceFlags) =>
+            world.PointCheck(out Hit, SourceActor, Location, Extent, TraceFlags);
+
+        public bool OverlapMoveShape(out FCheckResult hit, Actor? source, FVector location, FVector extent, ETraceFlags flags) =>
+            world.OverlapMoveShape(out hit, source, location, extent, flags & ~ETraceFlags.TRACE_StopAtFirstHit);
+
+        public bool FastTrace(FVector End, FVector Start) => world.FastTrace(End, Start);
+
+        public int GetZoneIndex(FVector Location) => world.GetZoneIndex(Location);
+
+        public ZoneInfo? GetZoneInfo(FVector Location) => world.GetZoneInfo(Location);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheGraphIsTheSameHoweverManyThreadsBuildIt(bool spy)
+    {
+        // Stairs, a gap to jump, drops, low ceilings and walls off the grid, over more nodes than one slice holds.
+        var random = new System.Random(1812);
+        CollisionDataBuilder level = Floor();
+        for (int i = 0; i < 6; i++) level.AddBox(V(-500f + 30f * i, -500f, 0f), V(-470f + 30f * i, -300f, 20f * (i + 1)));
+        level.AddBox(V(-320f, -500f, 0f), V(-100f, -300f, 120f));
+        level.AddBox(V(60f, -500f, 0f), V(280f, -300f, 120f));
+        level.AddBox(V(-100f, 0f, 110f), V(200f, 200f, 130f));
+        for (int i = 0; i < 25; i++)
+        {
+            FVector at = V((float)random.NextDouble() * 1000f - 500f, (float)random.NextDouble() * 700f - 200f, 0f);
+            level.AddBox(at, at + V(20f + i * 3f, 90f - i * 3f, 30f + i * 12f));
+        }
+
+        TraversalDoc ges = Doc(Ge(0, GEKind.LG, V(-320f, -300f, 120f), V(-100f, -300f, 120f)));
+        CollisionWorld world = CollisionWorld.Build(level.Build());
+        NavProfile profile = spy ? NavProfile.Spy : NavProfile.Merc;
+        FVector min = V(-560f, -560f, -100f), max = V(560f, 560f, 500f);
+        NavGraph one = NavBuilder.Build(new OneThread(world), min, max, profile, ges.Ges);
+        NavGraph many = NavBuilder.Build(world, min, max, profile, ges.Ges);
+        Assert.True(one.NodeCount > 600, $"nodes {one.NodeCount}");
+        NavEdgeKind[] made = spy ? [NavEdgeKind.Walk, NavEdgeKind.Crouch, NavEdgeKind.Drop, NavEdgeKind.Jump] : [NavEdgeKind.Walk];
+        Assert.All(made, kind => Assert.True(one.CountEdges(kind) > 0, $"no {kind} edge"));
+        Assert.Equal(Bytes(one), Bytes(many));
+
+        static byte[] Bytes(NavGraph graph)
+        {
+            using var stream = new MemoryStream();
+            graph.Write(stream, "map");
+            return stream.ToArray();
+        }
+    }
+
     [Fact]
     public void InteractionPointInsideWallIsRejectedInsteadOfAppendingAnImpossibleFinalWalk()
     {

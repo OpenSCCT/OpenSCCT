@@ -259,14 +259,10 @@ public sealed partial class CollisionWorld
     [Provenance(ProvenanceKind.Decoded, "FCollisionHash::ActorLineCheck 0x1115f5a0, AActor / APawn ShouldTrace (spec/native/collision-traces.md)")]
     private void SweepActors(ref Query q)
     {
-        List<Actor> list = CylinderActors;
-        if (list.Count == 0)
-        {
-            return;
-        }
-
         FVector smin = CollisionMath.MinV(q.S, q.S + q.D);
         FVector smax = CollisionMath.MaxV(q.S, q.S + q.D);
+        // A line can meet a gadget's mesh outside its cylinder.
+        List<Actor> list = q.Zero ? CylinderActors : CylindersNear(smin - q.NodeE, smax + q.NodeE);
         for (int i = 0; i < list.Count; i++)
         {
             Actor a = list[i];
@@ -381,7 +377,7 @@ public sealed partial class CollisionWorld
 
     private void OverlapActors(ref Query q)
     {
-        List<Actor> list = CylinderActors;
+        List<Actor> list = CylindersNear(q.S - q.NodeE, q.S + q.NodeE);
         for (int i = 0; i < list.Count; i++)
         {
             Actor a = list[i];

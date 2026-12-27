@@ -9,12 +9,28 @@ public sealed partial class NavBuilder
 {
     private void AddJumps()
     {
+        var found = new List<(NavLink Link, float Cost)>[Slices(_nodes.Count)];
+        InSlices(_nodes.Count, SliceNodes, (world, first, end) =>
+        {
+            NavBuilder part = PartOn(world);
+            part.AddJumps(first, end);
+            found[first / SliceNodes] = part._found!;
+        });
+
+        foreach (var slice in found)
+        {
+            foreach ((NavLink link, float cost) in slice) AddLink(link, cost);
+        }
+    }
+
+    private void AddJumps(int first, int end)
+    {
         // Only launch near a break in standing walk connectivity. Ordinary floor must not acquire thousands of
         // redundant jumps, and every takeoff needs a supported run-up behind it.
         ReadOnlySpan<(int X, int Y)> directions = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
         float gravity = -OpenScct.Physics.K.DefaultGravity;
         float peak = _profile.JumpZ * _profile.JumpZ / (2f * gravity);
-        for (int from = 0; from < _nodes.Count; from++)
+        for (int from = first; from < end; from++)
         {
             if (!_nodes[from].Standing) continue;
             FVector a = _nodes[from].Floor;
@@ -122,7 +138,7 @@ public sealed partial class NavBuilder
             float t = time * i / samples;
             FVector next = origin + direction * (_profile.JumpSpeed * t) +
                 new FVector(0f, 0f, _profile.JumpZ * t - 0.5f * gravity * t * t);
-            if (_world.LineCheck(out _, CollisionProbe, next, previous, body, WorldFlags)) return false;
+            if (_world.LineCheck(out _, CollisionProbe, next, previous, body, AnyHit)) return false;
             previous = next;
         }
         return true;

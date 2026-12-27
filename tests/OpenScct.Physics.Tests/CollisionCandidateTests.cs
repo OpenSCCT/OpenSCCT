@@ -37,6 +37,68 @@ public sealed class CollisionCandidateTests(ITestOutputHelper output)
         for (int i = 0; i < collision.ColliderCount; i++) collision.SyncCollider(collision.ColliderAt(i));
     }
 
+    /// <summary>A frozen view answers as its world does: moved, disabled and distant colliders and cylinders, any query.</summary>
+    [Fact]
+    public void AFrozenCopyAnswersLikeItsWorld()
+    {
+        var random = new Random(4711);
+        var world = new World(12);
+        var builder = new CollisionDataBuilder();
+        var owners = new Dictionary<string, Actor>();
+        for (int i = 0; i < 60; i++)
+        {
+            FVector half = V(20f + i, 30f + i, 45f + i);
+            Actor actor = world.Level.SpawnActor(new CandidateActor(), RandomPoint(random, 1500f), default)!;
+            owners.Add("mesh" + i, actor);
+            builder.AddBoxHullCollider(ColliderKind.Gpo, "mesh" + i, CollisionDataBuilder.WorldFlags, -half, half, actor.Location,
+                writeCorners: i % 2 == 0);
+            Actor cylinder = world.Level.SpawnActor(new CandidateActor(), RandomPoint(random, 1500f), default)!;
+            (cylinder.CollisionRadius, cylinder.CollisionHeight) = (20f + i, 40f + i);
+            cylinder.bCollideActors = cylinder.bBlockActors = cylinder.bBlockPlayers = true;
+        }
+
+        CollisionWorld live = CollisionWorld.Build(builder.Build());
+        live.BindLevel(world.Level, id => owners.GetValueOrDefault(id));
+        foreach (Actor actor in owners.Values)
+        {
+            actor.Location = RandomPoint(random, 1500f);
+            actor.Rotation = new FRotator(0, random.Next(65536), 0);
+        }
+
+        for (int i = 0; i < live.ColliderCount; i += 7) live.SetColliderEnabled(i, false);
+        CollisionWorld frozen = live.FrozenCopy();
+        var liveMulti = new List<FCheckResult>();
+        var frozenMulti = new List<FCheckResult>();
+        int meshes = 0, cylinders = 0, overlaps = 0;
+        FVector at = default;
+        for (int q = 0; q < 6000; q++)
+        {
+            // Runs of short queries side by side, as a graph build makes, and then a jump elsewhere.
+            at = q % 40 == 0 ? RandomPoint(random, 1500f) : at + RandomPoint(random, 40f);
+            FVector end = at + (q % 5 == 0 ? RandomPoint(random, 2500f) : RandomPoint(random, 200f));
+            FVector extent = q % 6 == 0 ? default : V(34f, 34f, 60f);
+            bool expectedHit = live.LineCheck(out FCheckResult expected, null, end, at, extent, ETraceFlags.TRACE_AllColliding);
+            bool actualHit = frozen.LineCheck(out FCheckResult actual, null, end, at, extent, ETraceFlags.TRACE_AllColliding);
+            Same(expectedHit, expected, actualHit, actual);
+            if (expectedHit && expected.Collider >= 0) meshes++;
+            if (expectedHit && expected.Collider < 0) cylinders++;
+            Assert.Equal(expectedHit, frozen.LineCheck(out _, null, end, at, extent,
+                ETraceFlags.TRACE_AllColliding | ETraceFlags.TRACE_StopAtFirstHit));
+
+            expectedHit = live.OverlapMoveShape(out expected, null, at, extent, ETraceFlags.TRACE_AllColliding);
+            Same(expectedHit, expected, frozen.OverlapMoveShape(out actual, null, at, extent, ETraceFlags.TRACE_AllColliding), actual);
+            Assert.Equal(expectedHit, frozen.OverlapMoveShape(out _, null, at, extent,
+                ETraceFlags.TRACE_AllColliding | ETraceFlags.TRACE_StopAtFirstHit));
+            if (expectedHit) overlaps++;
+
+            live.MultiLineCheck(liveMulti, null, end, at, extent, ETraceFlags.TRACE_AllColliding);
+            frozen.MultiLineCheck(frozenMulti, null, end, at, extent, ETraceFlags.TRACE_AllColliding);
+            Assert.Equal(liveMulti.Count, frozenMulti.Count);
+        }
+
+        Assert.True(meshes > 100 && cylinders > 100 && overlaps > 100, $"meshes {meshes}, cylinders {cylinders}, overlaps {overlaps}");
+    }
+
     [Fact]
     public void MovedMeshesMatchEagerSyncAndBruteForceIncludingTeleportsAndRotations()
     {

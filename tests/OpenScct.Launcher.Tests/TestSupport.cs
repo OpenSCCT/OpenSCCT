@@ -31,8 +31,9 @@ internal sealed class TempDir : IDisposable
         {
             Directory.Delete(Path, recursive: true);
         }
-        catch (IOException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
+            // Windows may hold the program of a process a test has just stopped a little longer.
         }
     }
 }

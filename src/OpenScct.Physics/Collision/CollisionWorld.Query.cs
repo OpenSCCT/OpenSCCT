@@ -90,6 +90,8 @@ public sealed partial class CollisionWorld
         public int BestMaterial;
         public Actor? BestActor;
 
+        /// <summary>A sweep-shape overlap asked for any hit has one.</summary>
+        public readonly bool OverlapDone => StopAtFirst && MoveShape && HasHit;
         public readonly bool VisibleSurface => Zero && (Flags & ETraceFlags.TRACE_VisibleSurface) != 0;
         public readonly float Limit => !Collect && !StopAtFirst && HasHit ? SvmMath.Min(1f, BestPulled + MaxPull) : 1f;
     }
@@ -238,8 +240,9 @@ public sealed partial class CollisionWorld
         if ((flags & GeometryBits) != 0)
         {
             OverlapSet(_static, ref q, bruteForce);
-            foreach (int di in _dynamicColliders)
+            foreach (int di in DynamicNear(p - q.NodeE, p + q.NodeE))
             {
+                if (q.OverlapDone) break;
                 ColliderState c = _colliders[di];
                 if (!c.Enabled || (onlyCollider >= 0 && di != onlyCollider))
                 {
@@ -257,7 +260,7 @@ public sealed partial class CollisionWorld
             }
         }
 
-        if ((flags & ActorBits) != 0 && onlyCollider < 0)
+        if ((flags & ActorBits) != 0 && onlyCollider < 0 && !q.OverlapDone)
         {
             OverlapActors(ref q);
         }
@@ -427,7 +430,7 @@ public sealed partial class CollisionWorld
             {
                 FVector smin = CollisionMath.MinV(q.S, q.S + q.D) - q.NodeE;
                 FVector smax = CollisionMath.MaxV(q.S, q.S + q.D) + q.NodeE;
-                foreach (int di in _dynamicColliders)
+                foreach (int di in DynamicNear(smin, smax))
                 {
                     ColliderState c = _colliders[di];
                     if (!c.Enabled || (q.Flags & c.TraceBits) == 0 || (q.OnlyCollider >= 0 && di != q.OnlyCollider))
@@ -1012,7 +1015,7 @@ public sealed partial class CollisionWorld
             }
         }
 
-        if (set.Hulls.Length > 0)
+        if (set.Hulls.Length > 0 && !q.OverlapDone)
         {
             if (bruteForce)
             {
@@ -1053,6 +1056,8 @@ public sealed partial class CollisionWorld
                     {
                         OverlapTri(set, i, ref q);
                     }
+
+                    if (q.OverlapDone) return;
                 }
 
                 continue;

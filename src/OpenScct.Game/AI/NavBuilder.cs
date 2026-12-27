@@ -26,12 +26,17 @@ namespace OpenScct.Game.AI;
 /// line) from the floor on one side to the floor on the other. Poles get no links (the movement port has no pole
 /// states, and no converted map has a POLE GE).</item>
 /// </list>
+/// A build uses several processors: the floors, the edges and the jumps are found in slices, each with its own view of
+/// the collision, and put together in the order one thread finds them. The graph does not depend on the processors.
 /// </summary>
 public sealed partial class NavBuilder
 {
     // What a walking pawn collides with, without other pawns and movers (doors open as they are reached).
     private const ETraceFlags WorldFlags = ETraceFlags.TRACE_Blocking | ETraceFlags.TRACE_Level | ETraceFlags.TRACE_LevelGeometry |
         ETraceFlags.TRACE_Volumes | ETraceFlags.TRACE_Others;
+
+    // For tests that only ask whether something is in the way.
+    private const ETraceFlags AnyHit = WorldFlags | ETraceFlags.TRACE_StopAtFirstHit;
 
     // A source-less query includes decorative meshes that explicitly do not block players.
     private sealed class NavigationPawn : Pawn;
@@ -126,34 +131,55 @@ public sealed partial class NavBuilder
 
     private float Lift(float h) => h + _profile.StepUp * 0.25f + 2f;
 
-    private bool Fits(FVector floor, float h) => !_world.OverlapMoveShape(out _, CollisionProbe, floor + new FVector(0f, 0f, Lift(h)), Body(h), WorldFlags);
+    private bool Fits(FVector floor, float h) => !_world.OverlapMoveShape(out _, CollisionProbe, floor + new FVector(0f, 0f, Lift(h)), Body(h), AnyHit);
 
     private void SampleFloors()
     {
-        // On stairs the body rests on the highest tread under its footprint, not the tread under its centre.
-        // Sampling only the centre makes the next tread appear to penetrate the body and deletes the stair nodes.
-        var supportProbe = new FVector(_profile.Radius, _profile.Radius, FloorProbe.Z);
-        for (int ix = 0; ix < _nx; ix++)
+        var rows = new NavBuilder[_nx];
+        InSlices(_nx, 1, (world, ix, _) =>
         {
-            for (int iy = 0; iy < _ny; iy++)
-            {
-                FVector c = ColumnXY(ix, iy);
-                List<int>? column = null;
-                if (SampleColumn(c, supportProbe, ref column, shifted: false))
-                {
-                    SampleShifted(c, supportProbe, ref column);
-                }
+            var row = new NavBuilder(world, _profile, _min, _max);
+            row.SampleRow(ix);
+            rows[ix] = row;
+        });
 
-                if (column is not null)
-                {
-                    _columns[(ix, iy)] = column;
-                }
+        foreach (NavBuilder row in rows)
+        {
+            int first = _nodes.Count;
+            _nodes.AddRange(row._nodes);
+            foreach (int n in row._shifted) _shifted.Add(first + n);
+            foreach (((int X, int Y) cell, List<int> column) in row._columns)
+            {
+                for (int i = 0; i < column.Count; i++) column[i] += first;
+                _columns[cell] = column;
             }
         }
 
         for (int i = 0; i < _nodes.Count; i++)
         {
             _edges.Add(new List<(int, NavEdgeKind, float, int)>(8));
+        }
+    }
+
+    /// <summary>The floors of the columns at <paramref name="ix"/>.</summary>
+    private void SampleRow(int ix)
+    {
+        // On stairs the body rests on the highest tread under its footprint, not the tread under its centre.
+        // Sampling only the centre makes the next tread appear to penetrate the body and deletes the stair nodes.
+        var supportProbe = new FVector(_profile.Radius, _profile.Radius, FloorProbe.Z);
+        for (int iy = 0; iy < _ny; iy++)
+        {
+            FVector c = ColumnXY(ix, iy);
+            List<int>? column = null;
+            if (SampleColumn(c, supportProbe, ref column, shifted: false))
+            {
+                SampleShifted(c, supportProbe, ref column);
+            }
+
+            if (column is not null)
+            {
+                _columns[(ix, iy)] = column;
+            }
         }
     }
 
@@ -215,7 +241,7 @@ public sealed partial class NavBuilder
             // reports the same solid as another floor every few units and greatly inflates the graph.
             z = floorZ - 2f;
             int digs = 0;
-            for (; digs < 64 && z > bottom && _world.OverlapMoveShape(out _, CollisionProbe, new FVector(c.X, c.Y, z), supportProbe, WorldFlags); digs++)
+            for (; digs < 64 && z > bottom && _world.OverlapMoveShape(out _, CollisionProbe, new FVector(c.X, c.Y, z), supportProbe, AnyHit); digs++)
             {
                 // A usable lower floor needs a whole crouched body of clear space above it. Sampling
                 // by half that height cannot skip such a gap and avoids hundreds of probes inside walls.
@@ -309,34 +335,55 @@ public sealed partial class NavBuilder
 
     private void Connect()
     {
-        float s = _profile.Spacing;
-        Span<(int dx, int dy)> dirs = stackalloc (int, int)[] { (1, 0), (0, 1), (1, 1), (1, -1) };
         // Build the immediate neighbours first. Longer connections are for missing stair/threshold nodes,
         // not shortcuts that repeat the same rays along an already connected run of ordinary walk edges.
+        // A pass can run in slices: its walk chains are made of single-cell edges, which only the first pass adds.
         for (int k = 1; k <= 3; k++)
         {
-            for (int n = 0; n < _nodes.Count; n++)
+            int cells = k;
+            var found = new List<(int From, int To, NavEdgeKind Kind, float Cost)>[Slices(_nodes.Count)];
+            InSlices(_nodes.Count, SliceNodes, (world, first, end) =>
             {
-                FVector a = _nodes[n].Floor;
-                int ix = (int)MathF.Round((a.X - _min.X) / s);
-                int iy = (int)MathF.Round((a.Y - _min.Y) / s);
-                foreach ((int dx, int dy) in dirs)
-                {
-                    for (int sign = -1; sign <= 1; sign += 2)
-                    {
-                        int cx = ix + sign * dx * k;
-                        int cy = iy + sign * dy * k;
-                        if (!_columns.TryGetValue((cx, cy), out List<int>? column))
-                        {
-                            continue;
-                        }
+                NavBuilder part = PartOn(world);
+                part.Connect(first, end, cells);
+                found[first / SliceNodes] = part._foundEdges;
+            });
 
-                        // Each walk pair once (the lower index tests it), each drop once (its higher end tests it);
-                        // drops reach up to three cells out.
-                        foreach (int m in column)
-                        {
-                            TryPair(n, m, k, dx != 0 && dy != 0);
-                        }
+            foreach (var slice in found)
+            {
+                foreach ((int from, int to, NavEdgeKind kind, float cost) in slice)
+                {
+                    _edges[from].Add((to, kind, cost, -1));
+                }
+            }
+        }
+    }
+
+    private void Connect(int first, int end, int k)
+    {
+        float s = _profile.Spacing;
+        Span<(int dx, int dy)> dirs = stackalloc (int, int)[] { (1, 0), (0, 1), (1, 1), (1, -1) };
+        for (int n = first; n < end; n++)
+        {
+            FVector a = _nodes[n].Floor;
+            int ix = (int)MathF.Round((a.X - _min.X) / s);
+            int iy = (int)MathF.Round((a.Y - _min.Y) / s);
+            foreach ((int dx, int dy) in dirs)
+            {
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    int cx = ix + sign * dx * k;
+                    int cy = iy + sign * dy * k;
+                    if (!_columns.TryGetValue((cx, cy), out List<int>? column))
+                    {
+                        continue;
+                    }
+
+                    // Each walk pair once (the lower index tests it), each drop once (its higher end tests it);
+                    // drops reach up to three cells out.
+                    foreach (int m in column)
+                    {
+                        TryPair(n, m, k, dx != 0 && dy != 0);
                     }
                 }
             }
@@ -399,8 +446,8 @@ public sealed partial class NavBuilder
 
         float h = _profile.CrouchHeight;
         var over = new FVector(b.X, b.Y, a.Z + Lift(h));
-        if (_world.LineCheck(out _, CollisionProbe, over, a + new FVector(0f, 0f, Lift(h)), Body(h), WorldFlags) ||
-            _world.LineCheck(out _, CollisionProbe, b + new FVector(0f, 0f, Lift(h)), over, Body(h), WorldFlags))
+        if (_world.LineCheck(out _, CollisionProbe, over, a + new FVector(0f, 0f, Lift(h)), Body(h), AnyHit) ||
+            _world.LineCheck(out _, CollisionProbe, b + new FVector(0f, 0f, Lift(h)), over, Body(h), AnyHit))
         {
             return;
         }
@@ -429,7 +476,7 @@ public sealed partial class NavBuilder
         }
 
         float hurt = -dz > _profile.SafeDrop ? (-dz - _profile.SafeDrop) * 6f : 0f;
-        _edges[n].Add((m, NavEdgeKind.Drop, horizontal + -dz * 0.5f + _profile.Spacing + hurt, -1));
+        _foundEdges.Add((n, m, NavEdgeKind.Drop, horizontal + -dz * 0.5f + _profile.Spacing + hurt));
     }
 
     private bool HasWalkChain(int from, int to, int cells)
@@ -504,7 +551,7 @@ public sealed partial class NavBuilder
     {
         var from = new FVector(a.X, a.Y, z + Lift(h));
         var to = new FVector(b.X, b.Y, z + Lift(h));
-        return !_world.LineCheck(out _, CollisionProbe, to, from, Body(h), WorldFlags);
+        return !_world.LineCheck(out _, CollisionProbe, to, from, Body(h), AnyHit);
     }
 
     /// <summary>
@@ -538,8 +585,8 @@ public sealed partial class NavBuilder
 
     private void AddBoth(int n, int m, NavEdgeKind kind, float cost)
     {
-        _edges[n].Add((m, kind, cost, -1));
-        _edges[m].Add((n, kind, cost, -1));
+        _foundEdges.Add((n, m, kind, cost));
+        _foundEdges.Add((m, n, kind, cost));
     }
 
     // ---- traversal links -------------------------------------------------------------------------------------
@@ -987,7 +1034,7 @@ public sealed partial class NavBuilder
         // Mesh/corner sweeps can instead report a slanted surface without the penetration flag.
         if (!_world.LineCheck(out FCheckResult hit, CollisionProbe, end, start, probe, WorldFlags) ||
             hit.bStartPenetrating || hit.Normal.Z < _profile.MinFloorNormalZ ||
-            _world.OverlapMoveShape(out _, CollisionProbe, start, probe, WorldFlags))
+            _world.OverlapMoveShape(out _, CollisionProbe, start, probe, AnyHit))
         {
             return null;
         }

@@ -556,7 +556,7 @@ Not drawn by the own frame: maps with an outdoor sky (OpenSCCT's own; none of th
 
 ### Tenth stage: every map compared, on by default
 
-The own frame is the options' **Renderer: Fast (beta)** (Performance page, `renderer` in the settings; Standard, Godot's renderer, is the default until Fast has been played). `SVM_RD_FRAME=1` or `0` overrides the setting, as the benchmark scripts do. Maps with an outdoor sky and every vision mode but the normal one still go to Godot's renderer.
+The own frame is the options' **Renderer: Fast (beta)** (Performance page, `renderer` in the settings; Automatic, the default since 0.8.171, takes Fast on integrated graphics and Standard on a graphics card). `SVM_RD_FRAME=1` or `0` overrides the setting, as the benchmark scripts do. Maps with an outdoor sky and every vision mode but the normal one still go to Godot's renderer.
 
 **All maps.** `own-sweep.sh` captured the eight golden views of one map of each family (34 maps, 268 views) with the Godot path and with the own frame, and both were measured against the original's own captures (`local/golden/allmaps/game`; `svm/` there holds OpenSCCT's). Mean absolute difference from the original, levels of 255: Godot path 2.84, own frame 2.86 before the last three fixes below, which each removed the largest remaining differences (MuseD spy-180 from +9.7 to -4.4 against the Godot path, SlauS from +5 to 0, DeftD from +5.6 to 0). What the sweep found and what was done:
 
@@ -587,7 +587,7 @@ Open: the frame's time outside GPU work (Godot's canvas and swapchain copies); t
 
 ### Eleventh stage: an option, and made safe to ship
 
-**Renderer: Standard or Fast (beta)** (Options, Performance; `renderer` in the settings, Standard by default). A map takes the choice when it is built (`RdWorldRenderer.LatchOwnFrame`), so a change waits for the next map. Standard is Godot's renderer with none of the custom passes: the world pass in Godot's frame (`SVM_RD_WORLD`) and the shadow pass (`SVM_RD_SHADOWS`) were on by default for a day and now follow Fast; each variable set to 1 or 0 still forces its pass, and `SVM_RD_FRAME=1` or `0` forces the renderer, for measurements.
+**Renderer: Standard or Fast (beta)** (Options, Performance; `renderer` in the settings; Standard was the default until 0.8.171). A map takes the choice when it is built (`RdWorldRenderer.LatchOwnFrame`), so a change waits for the next map. Standard is Godot's renderer with none of the custom passes: the world pass in Godot's frame (`SVM_RD_WORLD`) and the shadow pass (`SVM_RD_SHADOWS`) were on by default for a day and now follow Fast; each variable set to 1 or 0 still forces its pass, and `SVM_RD_FRAME=1` or `0` forces the renderer, for measurements.
 
 **The device lost on the NVIDIA card.** The smokes run on the RTX 4070 SUPER crashed now and then just after a map's load (`VK_ERROR_DEVICE_LOST`, then an access violation in `nvoglv64.dll`; `nvlddmkm` event 153 in the system log): three times in some sixty runs, never twice at the same place on demand, never on the UHD 770. Standard toured all 87 maps without it. The Vulkan validation layer (`--gpu-validation`; a copy of `VkLayer_khronos_validation.dll` found on the machine, named by a manifest in `VK_LAYER_PATH`) reported one error, four times in two map loads: `VUID-VkImageViewCreateInfo-image-01762`. Godot's texture storage makes an sRGB view of every 8-bit texture a `Texture2DRD` wraps, and the frame's targets were made for one format only, so that view was invalid. They are now made with both formats shareable (`RdWorldGpu.Shown`), and all three modes validate with no error. The layer's GPU-assisted checks crash the game themselves and were not used. The passes carry breadcrumb marks (`RdWorldGpu.Breadcrumb` plus 1 to 6), so a lost device names the pass it was in.
 
@@ -838,6 +838,70 @@ Open, in order of what they are worth: a Direct3D 12 path for Intel that does no
 the runtime's EventPipe is set up in `D:\OpenSCCT
 d-builds\prof`, not yet taken); the engine's own time in the
 draw phase.
+
+## Offline play with bots on slow processors (2026-12-27, 0.8.171)
+
+Measured with the exported game on the UHD 770 at 1920 x 1080, seven bots, 60 Hz server, tied to four efficiency cores
+(`Invoke-OpenScct.ps1 -Affinity 983040`). A listen server runs beside the player's client in the same process, so its work
+and its garbage are paid out of the frame's cores.
+
+| Map (two views) | Standard, FPS (1% low) | Fast, FPS (1% low) |
+|---|---|---|
+| SteeE, 0.8.170 / now | 174 (41), 90 (76) | 199 (107), 202 (97) |
+| AquaE, 0.8.170 / now | 60 (34), 81 (62) | 124 (61), 114 (72) |
+| StatE | 165 (93), 71 (41) | 277 (132), 157 (62) |
+| BankD | 60 (45), 54 (48) | 132 (97), 124 (89) |
+| ClubD | 59 (39), 70 (55) | 128 (82), 173 (84) |
+| OrphD | 58 (44), 82 (69) | 226 (121), 184 (92) |
+| MuseD | 62 (47), 65 (53) | 128 (92), 145 (89) |
+| FactE | 99 (48), 132 (79) | 110 (61), 342 (127) |
+| SlauS | 126 (92), 108 (60) | 221 (113), 201 (61) |
+| RiveD | 54 (49), 72 (50) | 117 (68), 205 (80) |
+
+The first two rows compare the released 0.8.170 with this version, the others the two renderers in this version. The
+pictures of StatE, ClubD, MuseD, SlauS and RiveD differ by less than one level on average. Fast's glow around very bright
+windows is stronger on BankD and FactE.
+
+What was found and done:
+
+- **Fast's per-frame garbage.** `RdWorldGeometry.Refresh` read every live material's values each frame through new
+  `StringName` and `Variant` objects, each with a finalizer. The names are kept, the values go to a kept buffer, and a
+  texture's `Variant` is disposed at once. Cloth's vertex buffer comes back from the render thread for the next frame.
+  With the HUD's name lookups, allocation fell from 8 to 3 MB/s and collector pauses from about 70 to 12 ms in 8 s.
+- **A larger young generation is worse.** 64 MB made the pauses rarer but up to 113 ms long.
+- **Replication compared every actor twice.** `ReplicatePriorityOwners` and the main pass each captured and compared all
+  actors. The first now only closes the channels of destroyed ones. Unchanged values are no longer copied.
+- **Accessors compiled in play.** The getters of replicated members were compiled once for each class and registry, at the
+  first actor of the class. They are shared by member now (`PropertyPath.Accessors`) and made on a background thread
+  beside the first map load (`NetClassRegistry.Prepare`, 0.24 s on an efficiency core).
+- **Ahead-of-time code.** The export publishes our assemblies ReadyToRun, and `TieredPGO` is off: together the slow server
+  ticks of the first view fell from 33 to 11 of 479.
+- **Bot navigation was built on the player's PC, for minutes.** The published navigation files are format 17. The game has
+  asked for format 18 since 2026-11-20, so it offers no download and builds each map's graphs at its first bot match.
+  A build is now faster with the same bytes out: `CollisionWorld.FrozenCopy` gives each thread a view that only looks at
+  the moving colliders and actors near a query (every query walked all of them, 245 on SteeE), yes-or-no queries stop at
+  the first hit, and floors, edges and jumps are found in slices on all processors.
+
+  | Map | Four efficiency cores, before | after | This PC, before | after |
+  |---|---|---|---|---|
+  | StatE | 73 s | 9.6 s | 62 s | 4.9 s |
+  | ClubD | 120 s | 14.8 s | 98 s | 6.4 s |
+  | SteeE | | | 38 s | 3.8 s |
+
+- **A higher priority for the server's thread was tried and dropped.** On two cores its worst waits fell, but the 1% low
+  fell from 74 to about 48 FPS.
+
+A bot match gives the same positions before and after the server changes (a hash of every bot's position twice a second
+for 30 s, on SteeE and AquaE).
+
+Open:
+
+- **Publishing navigation files of format 18** would save the remaining seconds. That is a change to the content repository.
+- **Memory at start.** Godot takes about 1.7 GB before any of our code runs, on both graphics adapters (68 MB with
+  `--headless`). It is the engine's own shader setup. The export's `shader_baker/enabled` may avoid it. The baker needs a
+  rendering device in the exporting editor, which the headless CI export lacks.
+- **The first load of a map with no shader cache** takes about a minute on four efficiency cores.
+- One frame of about 48 ms about a second into the first round.
 
 ## The target
 
