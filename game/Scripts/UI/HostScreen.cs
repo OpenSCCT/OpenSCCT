@@ -85,12 +85,13 @@ public partial class HostScreen : MenuPage
     {
         if (Model is { } model)
         {
-            var bots = new BotLineupModel(BotLineup.FromText(OnlineSettings.Current.HostBots), model.Setup, 0, 0);
+            (int spies, int mercs) = BotLineupModel.HostAlone(model.Setup);
+            var bots = new BotLineupModel(BotLineup.FromText(OnlineSettings.Current.HostBots), model.Setup, spies, mercs);
             AddChild(new BotLineupPanel(bots, lineup =>
             {
                 OnlineSettings.Current.HostBots = lineup.ToText();
                 OnlineSettings.Current.Save();
-            }));
+            }) { Note = spies > 0 ? "You count as a spy here. The lobby lists the bots for the side you pick there." : null });
         }
     }
 

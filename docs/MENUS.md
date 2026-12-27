@@ -10,6 +10,7 @@ For joining and hosting, start with [Online play](ONLINE.md); for microphone set
 | Start a match | [Create Session](#create-session), [Lobby Room](#lobby-room) |
 | Learn maps and gadgets | [Tutorials](#tutorials) |
 | Change gameplay restrictions | [Alternate Mode](#alternate-mode) |
+| Set up bots | [Customize bots](#customize-bots), [Bot profiles](#bot-profiles) |
 | Review progress | [Player stats and match history](#player-stats-and-match-history) |
 | Change bindings | [Role configuration and shared controls](#role-configuration-and-shared-controls) |
 | Change video settings | [Display page](#display-page-the-originals-video-options) |
@@ -249,6 +250,7 @@ Main menu ── Create a Session ──> Create Session ── Create ──> L
           ── Account         ──> Sign in with Discord ──> (browser) ──> pick a name ──> stats, achievements
           ── Tutorials       ──> View HUD, Tips, Gadget Details, Spy / Mercenary Tutorial Maps ── a map ──> Loading ──> tutorial
                              ──> Visit a Map ── Launch ──> Loading ──> the map alone, help paths shown ──> (end) Tutorials
+          ── Bot profiles    ──> the player's saved bots, over the main menu (no session needed)
 Lobby Room ── Start match (server validates readiness) ──> Loading ──> round ──> results ── Next ──> next game of the series, or the Lobby Room
 ```
 
@@ -274,7 +276,7 @@ Rows, captions and ranges are the page's (spec rules 1 to 9):
 | Player slots | 2 to 24 (24) | total human players and bots, supporting 12v12; spectators have their own places |
 | Bots | Off, Per Side, Fill Slots, Custom teams | Custom teams offers separate exact bot counts; humans take priority when slots fill |
 | Spy bots / Mercenary bots | 0 to 24 | Custom teams only; total player slots still apply; 0 means no bots on that team; Spy bots is hidden in Merc Deathmatch |
-| Customize bots | | opens the page of the same name (below) |
+| Customize bots | | opens the page of the same name ([below](#customize-bots)) |
 | Revenge | | two games, sides swapped for the second; hides Games in a Row |
 | Random Map | | after the series, the next map is drawn at random (never the same one twice in a row) |
 | Voice in Lobby | on | players talk in the lobby |
@@ -405,13 +407,7 @@ Offline lobbies use the same team and map positions without online chat, spectat
   Apply changes sends the draft to the server; Discard changes restores the current server settings. Escape
   confirms before discarding an edited draft. Map picking and Alternate rules update the draft rather than
   applying implicitly. Changes received while a host draft is edited are flagged for review.
-- **Customize bots** (`BotLineupPanel`, on Create Session and in the Lobby Room's settings) lists the session's bots by
-  side. For each one it has the name, skill, play style, a mercenary's weapon, four gadgets, the cosmetics and a
-  picture of the bot wearing them. Usual gadgets keeps the standard kit. Randomize and Reset work on one bot or on all.
-  Nothing is kept before Save bots. Cancel, Escape and the controller's B ask before discarding changes. Below a width
-  that fits both columns the bot stands under the list, and choosing a bot goes to it. The page uses the names, gadgets
-  and weapons of the Equipment page and the cosmetics of the Armoury. The rules behind it: docs/ONLINE.md,
-  "Customized bots".
+- **Customize bots** in the settings panel opens the page of that name (below).
 - Automatically save demos is a personal switch in the lobby and the Game tab, available to hosts and guests alike.
   It is saved immediately, independently of Apply/Discard, and chooses whether upcoming rounds are saved under
   Demos on this computer. The lobby reports recording/download status; see [Demos](DEMOS.md) for delivery and playback.
@@ -434,6 +430,58 @@ controls, and uses the player menu and activity notices.
 Per-player volume and mute (rl:voice.mix) are Reloaded's: its overlay sets a player's volume with the scroll wheel and
 mutes with a click. The rewrite puts the same control in each lobby player menu and shows Reloaded's overlay in the round
 ("Guest - volume 40%", "Your microphone is muted"). Choices last for the visit, kept by player name.
+
+## Customize bots
+
+`BotLineupPanel`, on Create Session and in the Lobby Room's settings. It lists the bots the session will have, by side.
+For each one it has a saved profile to start from, the name, skill, play style, a mercenary's weapon, four gadgets, the
+cosmetics and a picture of the bot wearing them.
+
+- The list follows the bot count, the player slots, the mode and the people on each side. In the lobby it changes while
+  the page is open. On Create Session the host counts as a spy, because the lobby puts the first player there. In Merc
+  Deathmatch he counts as a mercenary.
+- A side without bots shows one bot, marked "Not in this session". It can be prepared for later.
+- Settings of a bot that is not listed are kept and return when the session has that bot again. Reset all clears those
+  as well, because it should leave nothing to come back.
+- A weapon or gadget this session's rules leave out stays the bot's choice. The page names what the bot carries instead.
+- Usual gadgets keeps the standard kit. Randomize and Reset work on one bot or on all.
+- **Profile** sets the selected bot from a saved profile of its side. It shows a profile's name as long as the bot is
+  exactly like it. **Save as profile** keeps the bot in the library. **Bot profiles** opens the library, where
+  **Use for** gives the selected profile to the bot.
+- Nothing is kept before Save bots. Cancel, Escape and the controller's B ask before discarding changes. Save as profile
+  is the exception and saves the profile at once.
+- Below a width that fits both columns the bot stands under the list, and choosing a bot goes to it.
+
+The page uses the names, gadgets and weapons of the Equipment page and the cosmetics of the Armoury. The rules behind
+it: docs/ONLINE.md, "Customized bots".
+
+## Bot profiles
+
+`BotLibraryPanel`, from **Bot profiles** on the main menu and in Customize bots. A profile is a named bot of one side:
+its name in a match, skill, play style, weapon, gadgets and cosmetics. It belongs to no slot and no session. A player
+starts with four examples (Shadow, Runner, Trapper and Breacher), which are ordinary profiles to change or delete.
+
+- New spy, New mercenary, Duplicate, Randomize and Delete work on the list, which holds up to 200 profiles. Delete asks
+  first. Changing the side keeps the name, skill and style, since gadgets and cosmetics belong to a side. Two profiles
+  cannot have the same name. Nothing is kept before Save profiles.
+- A profile may name one of the added guns. The page says what the bot carries where the host leaves those out.
+- **Share** ticks one or more profiles and copies them as a code or saves them as a `.scctbots` file. The file holds the
+  same text.
+- **Import** takes a code or a file and lists what is in it before anything is added. A code already on the clipboard is
+  filled in. An import never changes a profile the player has: an identical one is skipped, and one with a taken name
+  gets a number.
+
+A code is `SCCTBOT1-`, base64 and a full stop that shows it is whole (`BotProfileCode`). The bytes are the first four of
+the text's SHA-256 and the deflated text, with one line for each profile: the escaped title, `|` and the bot as
+`BotProfile.ToText` writes it for the lobby. Codes come from strangers. Text and files over 256 KB are refused, and so is
+anything that inflates to more. Every value passes `BotProfile.Checked`, so an unknown weapon, gadget, cosmetic, skill or
+style becomes the usual one, and the import says which. A higher number after `SCCTBOT` asks for an update of the game.
+Later settings go at the end of the bot's line, where this version skips them and says so.
+
+Profiles are saved in `user://bot-profiles.json` (`BotProfileStore`, `BotProfileFile`) on this PC only. They are not part
+of the account and are never sent to a server. A bot set from one is sent like any other customized bot. A write
+replaces the file whole. A damaged file is moved aside as `bot-profiles.unreadable-<time>.json`. One with things this
+version lacks is copied there first. Smoke runs keep the profiles in memory.
 
 ## Strategic map
 
@@ -651,6 +699,9 @@ original Video_Settings' own:
 
 ## Tests
 
+- `bot-profiles` smoke: the Bot profiles page from the main menu and from Customize bots at 800×600, 1280×720 and
+  1920×1080: making, sharing, importing, deleting and using profiles, and the lobby's bot list when someone joins. It
+  uses a clipboard of its own. `BotProfileLibraryTests` and `BotLibraryModelTests` check the code, the file and the rules.
 - `bot-lineup` smoke: the Customize bots page at nine window sizes, from Create Session and from the Lobby Room, with
   every control reached by the arrow keys. The `net-bots` smoke names a bot and finds the name on the second PC.
 
