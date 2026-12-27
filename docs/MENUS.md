@@ -72,8 +72,8 @@ tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game 
 
 ### In the light
 
-`light` is a look in progress. The main menu (`MainMenu.Light.cs`) and the Play page (`ServerBrowserScreen.Light.cs`)
-have it. Every other page draws the modern look.
+`light` is a look in progress. The main menu (`MainMenu.Light.cs`), the Play page (`ServerBrowserScreen.Light.cs`)
+and Create a session (`HostScreen.Light.cs`) have it. Every other page draws the modern look.
 It stays opt-in until it is approved. Browser builds keep their own menu.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
@@ -104,7 +104,7 @@ Windows under 1240×700 logical units get smaller type and no map pictures. The 
 from 800×600 to 4K, the keys, a list change during a press and the bot match. With a window and `SVM_PLAY_SHOTS` it
 saves each page.
 
-Both pages carry `LightTopBar`. Q and E, or LB and RB, step between the pages that have the bar. They do nothing while a
+These pages carry `LightTopBar`. Q and E, or LB and RB, step between the pages that have the bar. They do nothing while a
 question is open or a text field has the focus.
 
 The Play page is the Sessions page drawn anew. It shares the search and every way to join with it, also for a Discord,
@@ -125,6 +125,24 @@ F saves or forgets a session that has an address. Under 1240×700 logical units 
 
 The `play-light` smoke checks this from 800×600 to 4K. It also hosts a session with a password on this PC, finds it
 through the search and joins it as a mercenary.
+
+Create a session is the Create Session page drawn anew, with the same rules (`CreateSessionModel`) and the same way to
+host. The maps are pictures with groups, a search and a random pick. Maps that share a name show their code. Beside them
+are the choices most sessions need. More rules takes the place of the maps and holds the rest: lives, disks, alternate
+rules, voice, bots, hosting and demos. `SessionDraft` holds the page's wording:
+
+- Who can join is Everyone, With password or Offline. A typed password is only used with the last two. An empty one is
+  refused for With password. Whether the session is listed is a switch under More rules, and the line below the choice says so.
+- Fill with bots and Leave open are the usual fills. Set teams gives exact numbers and starts with one bot on each side.
+- More rules says how many of its rules differ from the map's. Map defaults takes them back and leaves the places, the
+  minutes and the bots alone. Another map or mode brings its own rules, as on the other page.
+
+Moving over a map only lights it. Enter or a click chooses it, and a second one goes on to Create session. Tab steps
+between the groups. What was set stays while the game runs, so leaving the page asks nothing; it is saved when the session
+is created. Alternate rules and Customize bots still open in the modern look.
+
+The `create-light` smoke checks this from 800×600 to 4K, including that the arrow keys reach everything. It then creates
+an offline session with a password.
 
 The loading page between maps is the original's (GUI.loading): "Loading...", the mode's picture (common `L_Story`,
 `L_diskhunt`, `L_Death`) and name, and the map's explanation of the mode for the player's side

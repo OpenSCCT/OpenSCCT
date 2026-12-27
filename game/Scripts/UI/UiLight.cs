@@ -113,6 +113,36 @@ public static class UiLight
         return cap;
     }
 
+    /// <summary>A text field that is lit while it has the focus, like every other item.</summary>
+    public static void StyleField(LineEdit field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        field.AddThemeStyleboxOverride("normal", Fill(Ink, 14f, 4f));
+        field.AddThemeStyleboxOverride("focus", Fill(Paper, 14f, 4f));
+        if (Semi is { } font) field.AddThemeFontOverride("font", font);
+        field.AddThemeColorOverride("caret_color", Ink);
+        field.FocusEntered += () => Colour(lit: true);
+        field.FocusExited += () => Colour(lit: false);
+        Colour(lit: false);
+
+        void Colour(bool lit)
+        {
+            field.AddThemeColorOverride("font_color", lit ? Ink : Text);
+            field.AddThemeColorOverride("font_placeholder_color", lit ? Ink with { A = 0.7f } : Dim);
+        }
+    }
+
+    /// <summary>The theme's scroll bar is green, which only means spies here.</summary>
+    public static void StyleScroll(ScrollContainer scroll)
+    {
+        ArgumentNullException.ThrowIfNull(scroll);
+        VScrollBar bar = scroll.GetVScrollBar();
+        // The bar is as wide as its boxes' margins: without them it cannot be seen.
+        bar.AddThemeStyleboxOverride("scroll", Fill(Ink, 4f));
+        foreach (string state in new[] { "grabber", "grabber_highlight", "grabber_pressed" })
+            bar.AddThemeStyleboxOverride(state, Fill(state == "grabber" ? Line : Note, 4f));
+    }
+
     /// <summary>A label that ends in an ellipsis where it runs out of room.</summary>
     public static Label Trimmed(Label label)
     {
@@ -121,6 +151,29 @@ public static class UiLight
         label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         return label;
+    }
+}
+
+/// <summary>A list that scrolls down. Its bar keeps clear of the content and takes no room while it is not needed.</summary>
+public partial class LightScroll : ScrollContainer
+{
+    private const int BarGap = 8;
+
+    public LightScroll() : this("LightScroll", new Control()) { }
+
+    public LightScroll(string name, Control content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        Name = name;
+        SizeFlagsVertical = SizeFlags.ExpandFill;
+        HorizontalScrollMode = ScrollMode.Disabled;
+        FollowFocus = true;
+        UiLight.StyleScroll(this);
+        var margin = new MarginContainer { Name = "Margin", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
+        margin.AddChild(content);
+        AddChild(margin);
+        VScrollBar bar = GetVScrollBar();
+        bar.VisibilityChanged += () => margin.AddThemeConstantOverride("margin_right", bar.Visible ? BarGap : 0);
     }
 }
 

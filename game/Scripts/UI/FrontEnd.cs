@@ -86,7 +86,8 @@ public static class FrontEnd
     public static ContentScreen ShowContent(SceneTree tree) => Show(tree, new ContentScreen());
 
     /// <summary>Create Session (map, mode, the session's options and rules, hosting).</summary>
-    public static HostScreen ShowHost(SceneTree tree) => Show(tree, new HostScreen());
+    /// <param name="fromSessions">Opened from the Play page: Back goes there (the "In the light" look).</param>
+    public static HostScreen ShowHost(SceneTree tree, bool fromSessions = false) => Show(tree, new HostScreen { FromSessions = fromSessions });
 
     /// <summary>Makes a screen built in code the current scene.</summary>
     public static T Show<T>(SceneTree tree, T screen)
