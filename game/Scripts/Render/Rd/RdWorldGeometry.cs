@@ -519,9 +519,15 @@ internal sealed class RdWorldGeometry
             }
 
             IReadOnlyList<RdMaterialTexture> slots = material.Shader.Textures;
+            Rid server = slots.Count > 0 ? source.GetRid() : default;
             for (int i = 0; i < slots.Count; i++)
             {
-                if (ReferenceEquals(TextureOf(source, slots[i]), material.Textures[i])) continue;
+                // The rendering server's record is a plain ID. The material's own answer is an object, tracked and
+                // finalized at every read: asked only when the ID is another one.
+                Texture2D? held = material.Textures[i];
+                Rid shown = RenderingServer.MaterialGetParam(server, KeyOf(slots[i].Name)).AsRid();
+                if (held is null ? !shown.IsValid : GodotObject.IsInstanceValid(held) && held.GetRid() == shown) continue;
+                if (ReferenceEquals(TextureOf(source, slots[i]), held)) continue;
                 material.Textures = TexturesOf(source, material.Shader);
                 material.TextureVersion++;
                 break;

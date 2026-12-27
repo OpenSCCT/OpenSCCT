@@ -40,9 +40,9 @@ internal sealed class RdCoronas
 
         if (_root is null) return;
         _visible.Clear();
-        foreach (Node child in _root.GetChildren())
+        for (int at = 0, children = _root.GetChildCount(); at < children; at++)
         {
-            if (child is not MeshInstance3D { Visible: true, MaterialOverride: ShaderMaterial material } node) continue;
+            if (_root.GetChild(at) is not MeshInstance3D { Visible: true, MaterialOverride: ShaderMaterial material } node) continue;
             if (!_textures.TryGetValue(material, out Rid texture))
             {
                 texture = material.GetShaderParameter(s_texture).AsGodotObject() is Texture2D t ? RenderingServer.TextureGetRdTexture(t.GetRid(), false) : default;

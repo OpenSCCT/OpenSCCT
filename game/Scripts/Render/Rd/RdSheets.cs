@@ -356,6 +356,10 @@ internal static class RdSheets
     private static bool s_beamSearched;
     private static int s_beamWait;
 
+    // Made once: a parameter name converted from a string in each read is a tracked object with a finalizer.
+    private static readonly StringName s_beamOrigin = "beam_origin", s_beamX = "beam_x", s_beamY = "beam_y", s_beamZ = "beam_z", s_beamShape = "beam_shape",
+        s_beamBoost = "beam_boost", s_beamSlot = "beam_slot", s_beamVisibility = "beam_visibility";
+
     /// <summary>
     /// The light beams shown this frame (the LightBeams node's meshes, MapLightBeams): each slice mesh stretched along
     /// its light here as the beam shader's vertex stage does it, and added as one draw.
@@ -371,9 +375,10 @@ internal static class RdSheets
         }
 
         if (s_beamRoot is not Node3D root || !root.IsVisibleInTree()) return;
-        foreach (Node child in root.GetChildren())
+        // Child by child: GetChildren makes a tracked array of them, each frame.
+        for (int at = 0, children = root.GetChildCount(); at < children; at++)
         {
-            if (child is not MeshInstance3D { Visible: true, Mesh: { } mesh, MaterialOverride: ShaderMaterial material }) continue;
+            if (root.GetChild(at) is not MeshInstance3D { Visible: true, Mesh: { } mesh, MaterialOverride: ShaderMaterial material }) continue;
             if (!s_beamMeshes.TryGetValue(mesh, out Vector3[]? triangles))
             {
                 Godot.Collections.Array arrays = mesh.SurfaceGetArrays(0);
@@ -384,10 +389,10 @@ internal static class RdSheets
                 s_beamMeshes[mesh] = triangles;
             }
 
-            Vector3 origin = material.GetShaderParameter("beam_origin").AsVector3();
-            Vector3 x = material.GetShaderParameter("beam_x").AsVector3(), y = material.GetShaderParameter("beam_y").AsVector3(), z = material.GetShaderParameter("beam_z").AsVector3();
-            Vector4 shape = material.GetShaderParameter("beam_shape").AsVector4(), boost = material.GetShaderParameter("beam_boost").AsVector4();
-            Variant slot = material.GetShaderParameter("beam_slot"), visibility = material.GetShaderParameter("beam_visibility");
+            Vector3 origin = material.GetShaderParameter(s_beamOrigin).AsVector3();
+            Vector3 x = material.GetShaderParameter(s_beamX).AsVector3(), y = material.GetShaderParameter(s_beamY).AsVector3(), z = material.GetShaderParameter(s_beamZ).AsVector3();
+            Vector4 shape = material.GetShaderParameter(s_beamShape).AsVector4(), boost = material.GetShaderParameter(s_beamBoost).AsVector4();
+            Variant slot = material.GetShaderParameter(s_beamSlot), visibility = material.GetShaderParameter(s_beamVisibility);
             float shown = visibility.VariantType == Variant.Type.Nil ? 1f : visibility.AsSingle();
             int first = s_vertices.Count / Stride;
             foreach (Vector3 m in triangles)
