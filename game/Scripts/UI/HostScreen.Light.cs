@@ -575,9 +575,9 @@ public partial class HostScreen
         // These three work through the session server or the open port, which an offline session has not.
         _listedRow.Visible = _accountsRow.Visible = online;
         _upnpRow.Visible = _access != SessionAccess.Offline;
-        _hostingNote!.Text = !online ? "Rounds, achievements and XP are kept on this PC. Nothing counts for your account."
-            : AccountSettings.Current.SignedIn ? "Rounds count for your account."
-            : "You are signed out, so your rounds are kept on this PC.";
+        _hostingNote!.Text = !online ? "All equipment is unlocked for everyone in the session. Rounds and XP are kept on this PC, not on your account."
+            : AccountSettings.Current.SignedIn ? "Rounds count for your account. Equipment needs its level."
+            : "You are signed out, so your rounds are kept on this PC. Equipment needs its level.";
         _moreRules!.Set("More rules", SessionDraft.RulesNote(model));
         _moreRules.Mark(_rulesOpen ? LightEdge.Left : LightEdge.None);
         _summary.Text = SessionDraft.Summary(model, _tiles.FirstOrDefault(Chosen)?.Title ?? model.Setup.Map);
@@ -779,10 +779,7 @@ public partial class HostScreen
         if (!_light || @event is not InputEventKey { Pressed: true, Keycode: Key.Tab } key || key.IsCommandOrControlPressed() || key.AltPressed) return;
         // A page over this one has its own order.
         if (GetViewport().GuiGetFocusOwner() is not { } focus || !PageCanvas.IsAncestorOf(focus)) return;
-        (Control Entry, Control[] Parts)[] groups = [.. Groups()];
-        int at = Array.FindIndex(groups, g => g.Parts.Any(p => p == focus || p.IsAncestorOf(focus)));
-        int next = at < 0 ? 0 : (at + (key.ShiftPressed ? -1 : 1) + groups.Length) % groups.Length;
-        groups[next].Entry.GrabFocus();
+        UiLight.NextGroup(Groups(), focus, key.ShiftPressed).GrabFocus();
         GetViewport().SetInputAsHandled();
     }
 

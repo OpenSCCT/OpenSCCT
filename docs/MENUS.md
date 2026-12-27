@@ -72,8 +72,8 @@ tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game 
 
 ### In the light
 
-`light` is a look in progress. The main menu (`MainMenu.Light.cs`), the Play page (`ServerBrowserScreen.Light.cs`)
-and Create a session (`HostScreen.Light.cs`) have it. Every other page draws the modern look.
+`light` is a look in progress. The main menu (`MainMenu.Light.cs`), the Play page (`ServerBrowserScreen.Light.cs`),
+Create a session (`HostScreen.Light.cs`) and the Lobby Room (`LobbyRoomScreen.Light.cs`) have it. Every other page draws the modern look.
 It stays opt-in until it is approved. Browser builds keep their own menu.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
@@ -143,6 +143,22 @@ is created. Alternate rules and Customize bots still open in the modern look.
 
 The `create-light` smoke checks this from 800×600 to 4K, including that the arrow keys reach everything. It then creates
 an offline session with a password.
+
+The Lobby Room is the same screen drawn anew: it shares the session, the match rules, the chat and every question with the
+other look. The two sides stand next to each other, with the way to join a side under its players. Your own side has
+Change loadout and Armoury there instead. `LobbyWords` holds the page's wording:
+
+- The line beside the large button says who the match waits for, or why it cannot start.
+- The large button is Ready, Cancel ready, Start match or Cancel start. After it changes, it ignores presses for 0.4 seconds.
+- A player's row shows the level, the ping, what holds them up and whether they are ready. Only your own row names
+  equipment, because the server does not send anybody else's.
+
+Enter on another player's row puts their voice volume and, for the host, the ways to remove them in place of the chat.
+G opens the loadout, T the chat. Escape goes back one step, then asks to leave. The match rules, the loadout, the
+briefing and the questions still open in the modern look. Windows under 1240×700 logical units leave out the map picture.
+
+The `lobby-light` smoke checks this from 800×600 to 4K with made-up sessions: a guest, a host with bots, 24 players, a
+player's actions and somebody watching. It then plays through the keys, the sides, the chat, the match rules and the start.
 
 The loading page between maps is the original's (GUI.loading): "Loading...", the mode's picture (common `L_Story`,
 `L_diskhunt`, `L_Death`) and name, and the map's explanation of the mode for the player's side
