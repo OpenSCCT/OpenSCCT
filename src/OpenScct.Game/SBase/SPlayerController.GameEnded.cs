@@ -54,7 +54,7 @@ public partial class SPlayerController
             pc.EndCoughNow();
             pc.ReadyToPlayAgain(false);
             pc.FlashColor = pc.FlashColor with { A = 0 };
-            pc.fGrabDate = pc.Level.TimeSeconds;
+            pc.BeginResultHold();
             pc.bEndOfFade = false;
             pc.bLineEffect = false;
             if (pc.Goggle is not null)
@@ -95,7 +95,7 @@ public partial class SPlayerController
             {
                 pc.fGrabDate = pc.Level.TimeSeconds;
             }
-            else if (!pc.bLineEffect)
+            else if (!pc.bLineEffect && pc.RoundResultShown)
             {
                 pc.bLineEffect = true;
                 AssetRef music = winningTeam == (int)pc.SPawnType ? pc.VictoryMusic : pc.LooseMusic;

@@ -86,6 +86,12 @@ public sealed class EndGamePage
             return null;
         }
 
+        // OpenSCCT: a death that decided the round plays for a moment first (end-of-round.md rule 24).
+        if (pc is OpenScct.Game.SBase.SPlayerController { RoundResultShown: false, bGameEnded: true })
+        {
+            return null;
+        }
+
         return team.TeamIndex == gri.WinningTeam ? YouWin : YouLose;
     }
 

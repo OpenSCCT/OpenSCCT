@@ -36,6 +36,7 @@ public partial class SPlayerController
         {
             var pc = (SPlayerController)self;
             IGameFlowPorts ports = pc.Ports;
+            pc.NoteDeath();
             ports.BeginDeath(pc);
             if (pc.SBPawn is { } corpse)
             {

@@ -719,6 +719,7 @@ public partial class SPlayerController
                 return;
             }
 
+            pc.NoteDeath();
             pc.SetTimer(K.FallingInerteTimeout, false);
             pc.CombatPorts.ChangeEnumAction(pawn, SBasePawn.SA_FALL_INERTE, true);
             if (pawn.Physics is EPhysics.PHYS_OnLadder or EPhysics.PHYS_OnPipe or EPhysics.PHYS_OnVerticalPlane)
