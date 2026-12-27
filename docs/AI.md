@@ -70,7 +70,7 @@ or practice is disabled. These commands are unavailable in ordinary matches and 
 | [src/OpenScct.Game/AI/RouteAi.cs](../src/OpenScct.Game/AI/RouteAi.cs) | a route bot for test rounds (`--svm-route`): walks stops in order on its side's navigation and reports each one reached or where it got stuck; no fighting, gadgets or lifts |
 | [src/OpenScct.Game/AI/Evasion.cs](../src/OpenScct.Game/AI/Evasion.cs), `SpyGadgets.cs` | a spy's play round the motion tracker; its smoke, flash, chaff, heartbeat and sticky cam |
 | [src/OpenScct.Game/AI/MercDefence.cs](../src/OpenScct.Game/AI/MercDefence.cs), `MercAi.Defence.cs`, `MercAi.Traps.cs` | the mercs' defence: objectives shared out in sectors, the patrol and its posts, mines and trackers, the scope |
-| [src/OpenScct.Game/AI/TeamAi.cs](../src/OpenScct.Game/AI/TeamAi.cs), `TeamAi.Supplies.cs` | team play: revive, heal and unspy a mate, share gadget charges, stand still for a helper, climb on a mate's boost or hoist, offer a boost |
+| [src/OpenScct.Game/AI/TeamAi.cs](../src/OpenScct.Game/AI/TeamAi.cs), `TeamAi.Supplies.cs`, `TeamAi.Hoist.cs` | team play: revive, heal and unspy a mate, share gadget charges, stand still for a helper, climb on a mate's boost or hoist, offer a boost |
 | [src/OpenScct.Game/AI/AiDevices.cs](../src/OpenScct.Game/AI/AiDevices.cs) | what the map's switches and computers do, read from their wiring; the ammo crates and health stations |
 | [src/OpenScct.Game/AI/AiBrain.Errands.cs](../src/OpenScct.Game/AI/AiBrain.Errands.cs), `MercAi.Errands.cs`, `SpyAi.Errands.cs` | errands: a switch, an ammo crate, a health station, moving a mine |
 | [src/OpenScct.Game/AI/AiDifficulty.cs](../src/OpenScct.Game/AI/AiDifficulty.cs), `AiK.cs` | presets and constants (decoded ones carry their provenance) |
@@ -615,7 +615,7 @@ fight and is not walked up to for a heal or unspy):
 |  | (Unspy and Heal only for a mate on his feet: walking, not hanging, climbing or falling) | |
 | Refill | a mate's back pack holds a charge for a gadget the bot has used up | the same with Refill |
 | Give | the bot has two or more charges of a grenade or mine launcher that a mate carries empty | select it, then the same with Give: one charge changes hands |
-| Climb on a boost | a spy mate crouches ready to boost (`bReadyForShortLadder`) | walk in front of him, press the co-op key (T) when the mate search answers 1 (the HUD's "climb on him"), let the moves run, pull up |
+| Climb on a boost | a spy mate crouches ready to boost (`bReadyForShortLadder`) | walk in front of him, press the co-op key (T) when the mate search answers 1 (the HUD's "climb on him"), let the moves run, then the second part below |
 | Climb on a hoist | a spy mate hangs ready to hoist | stand under him, facing the wall, press T when the search answers 3 |
 | Offer a boost | a human spy mate stands still for 1 s within 260 uu of a boost spot, looking up at its ledge | walk to a spot of that ledge beside him, press T (the helper walks onto it and crouches); stand down after 20 s ready with nobody climbing |
 
@@ -626,6 +626,20 @@ over rifle ammo: mercs fill their guns at the crates.
 within 500 uu stops and turns to him, for 9 s at most, unless it is in a fight or at a terminal. Hurt or marked, it
 does the same for a human team mate who looks at it from within 260 uu. Before, a hurt bot walked on and its helper
 followed it until he gave up.
+
+**Both parts of a co-op climb** (`TeamAi.Hoist.cs`, [spec/movement/coop.md](../spec/movement/coop.md)). A boost leaves
+the climber hanging from the ledge. The partner on the ground gets up over him.
+
+- *The bot was boosted*: it lets the hang settle for 0.4 s and presses T once, which bends its legs up. It offers only
+  where `FindHoistClimbType` finds room. Then it presses nothing at all, because T again, the stick, jump, fire or
+  reload would take the offer back. It hangs for 12 s at most, longer only while the partner is already climbing. It
+  stops sooner when he dies or lies on the ground, is over 600 uu away or busy elsewhere for 1.5 s, when a merc is
+  believed within 900 uu of either, or when it is hit. Forward then takes the offer back and pulls it up. It is not offered again
+  on that ledge visit. With somebody standing on the edge above, it shimmies aside to find room and lets go after 8 s.
+- *The bot gave the boost*: it stands up and waits under the hanging partner for up to 8 s. When he bends his legs up it
+  climbs over him with T, then walks clear of the edge so that he can follow. When he goes on up or drops, it leaves.
+
+Bots do this with players and with each other. A bot offers the first boost to a player only (or on a Co-op Boost ping).
 
 The menu approach: the bot walks to a point 190 uu out along the line the mate faces (shorter when that line is
 blocked), then straight at him so its body turns with the walk, stops 125 uu short (closer, a walk into him starts
