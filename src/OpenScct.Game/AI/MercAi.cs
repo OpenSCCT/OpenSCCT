@@ -229,6 +229,9 @@ public sealed partial class MercAi : AiBrain
         _downed = null;
         _investigating = null;
         Search.Reset();
+        _inSmokeSince = -1f;
+        _smokeExitUntil = -100f;
+        _watchPickedAt = -100f;
         _trapApproach = false;
         _postReached = false;
         _watchYaw = -1;
@@ -537,6 +540,13 @@ public sealed partial class MercAi : AiBrain
         if (Goal != GGuard) _trapApproach = false;
 
         Feel(now);
+        if (LeaveSmoke(now, ref plan))
+        {
+            Reload(ref plan);
+            Lights(now, ref plan);
+            return;
+        }
+
         switch (Goal)
         {
             case GEngage:
@@ -670,17 +680,7 @@ public sealed partial class MercAi : AiBrain
         if (c is null) return;
         if (World.SmokeBetween(AiSight.Eye(Pawn), c.Position))
         {
-            if (MercSmokeTactics.LastSeenShot(World, AiSight.Eye(Pawn), c, now, out FVector remembered))
-            {
-                float blindSpread = Spread(now, 3f);
-                Aim(remembered, ref plan);
-                Shoot(now, remembered, blindSpread, ref plan);
-            }
-            else if (Difficulty.GadgetUse >= .5f && MercSmokeTactics.LastSeenShot(World, AiSight.Eye(Pawn), c, now, out remembered, 7f))
-            {
-                // Give the laser time to tag someone still at the remembered spot; no unseen movement is followed.
-                LookAt(remembered, ref plan);
-            }
+            WatchSmoke(c, now, ref plan);
             return;
         }
         if (!c.Visible || c.BodyVisible && c.Pose is { Alive: false })
@@ -1249,6 +1249,12 @@ public sealed partial class MercAi : AiBrain
 
     private void Investigate(float now, ref AiPlan plan)
     {
+        if (_investigating is { } hidden && BehindSmoke(hidden))
+        {
+            WatchSmoke(hidden, now, ref plan);
+            return;
+        }
+
         if (_investigating is { Visible: true } shape)
         {
             // Inspect a shape before committing to an attack. Walking through it while waiting to identify it

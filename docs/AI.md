@@ -429,6 +429,16 @@ not grant precise fire through smoke. Normal/hard/expert gadget settings also en
 spot, holding it for a total window of seven seconds to allow the normal marking dwell; easy does not. Server bots
 run the laser's normal beam tracing and mark timer on dedicated servers too.
 
+In and around smoke (`MercAi.Smoke.cs`):
+
+- A merc inside a cloud walks out by the nearest floor outside it that is not within 350 uu of where he last saw the
+  spy, after his reaction time and with the mask on or off, since he sees nothing there. He stays in for the thing he
+  came for only: a bomb, a downed spy or a terminal being hacked, for 2.5 s or as long as his mask is on.
+- With a cloud between him and the spy he fires the short burst above, then moves (never less than 200 uu, not where he
+  fired from) to a floor 380 to 1000 uu from the cloud that sees most of its edges, and watches the last known place
+  and the edges in turn until the cloud thins. The search starts then.
+- A route that leads into a cloud waits at its edge.
+
 Mercs equip their carried mask after noticing nearby smoke, visible spy cameras/gas, or an audible nearby spy
 camera. Reaction takes 1.5 times the difficulty's reaction time (easy 1.35 s, normal 0.675 s, hard 0.42 s,
 expert 0.27 s). They retain the mask while the hazard remains and remove it after two safe seconds to conserve
