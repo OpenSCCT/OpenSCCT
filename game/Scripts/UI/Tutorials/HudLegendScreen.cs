@@ -121,6 +121,12 @@ public partial class HudLegendScreen : MenuPage
     public override void _Ready()
     {
         Name = "HudLegend";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         (string section, string title, string texture, Spot[] spots, HudLegendPage next, string nextCaption) = Page switch
         {
             HudLegendPage.MercHud => ("View_Hud_Sentry", "Mercenary HUD", "SENTRY_Tutorial2_User_Interface", MercSpots, HudLegendPage.SpyHud, "Spy HUD"),

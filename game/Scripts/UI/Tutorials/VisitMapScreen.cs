@@ -42,6 +42,12 @@ public partial class VisitMapScreen : MenuPage
     public override void _Ready()
     {
         Name = "VisitMap";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         BuildFrame(TutorialText.Caption(Section, "TitlePage", "Visit a Map"), 1180f, responsive: true);
         Body.AddThemeConstantOverride("separation", 14);
         var row = _row = new BoxContainer { Name = "Row" };
@@ -115,6 +121,12 @@ public partial class VisitMapScreen : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
+        if (_frame is not null)
+        {
+            ProcessLight();
+            return;
+        }
+
         Fit();
     }
 

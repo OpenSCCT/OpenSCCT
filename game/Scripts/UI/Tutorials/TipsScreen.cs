@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using OpenScct.Provenance;
@@ -35,6 +36,12 @@ public partial class TipsScreen : MenuPage
     public override void _Ready()
     {
         Name = "Tips";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         string title = Team == 0 ? TutorialText.Caption(ListSection, "TitreATT", "Spy Tips") : TutorialText.Caption(ListSection, "TitreDEF", "Mercenary Tips");
         BuildFrame(title, Tip < 0 ? 680f : 1000f, responsive: true);
         Body.AddThemeConstantOverride("separation", 14);
@@ -52,6 +59,12 @@ public partial class TipsScreen : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
+        if (_frame is not null)
+        {
+            ProcessLight();
+            return;
+        }
+
         Fit();
     }
 

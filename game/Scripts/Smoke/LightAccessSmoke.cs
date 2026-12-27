@@ -36,6 +36,11 @@ internal sealed class LightAccessSmoke : SmokeTest
         ("news", t => FrontEnd.Show(t, new DashboardDetailsScreen())),
         ("help", t => FrontEnd.Show(t, new HelpFeedbackScreen())),
         ("options", t => FrontEnd.ShowOptions(t)),
+        ("training", t => FrontEnd.Show(t, new TutorialsScreen())),
+        ("tips", t => FrontEnd.Show(t, new TipsScreen())),
+        ("gadgets", t => FrontEnd.Show(t, new GadgetDetailsScreen())),
+        ("hud", t => FrontEnd.Show(t, new HudLegendScreen())),
+        ("visit", t => FrontEnd.Show(t, new VisitMapScreen())),
     ];
 
     private readonly List<string> _problems = [];

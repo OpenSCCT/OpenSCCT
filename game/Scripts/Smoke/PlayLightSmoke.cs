@@ -279,7 +279,11 @@ public sealed class PlayLightSmoke : SmokeTest
             Press(tree, Key.E);
             Expect(tree.CurrentScene is StatsScreen, "E did not go on to Career");
             Press(tree, Key.E);
-            Expect(tree.CurrentScene is StatsScreen, "E left the last page");
+            Expect(tree.CurrentScene is TutorialsScreen, "E did not go on to Learn");
+            Press(tree, Key.E);
+            Expect(tree.CurrentScene is TutorialsScreen, "E left the last page");
+            Press(tree, Key.Q);
+            Expect(tree.CurrentScene is StatsScreen, "Q did not go back to Career");
             Press(tree, Key.Q);
             Expect(tree.CurrentScene is ArmouryScreen, "Q did not go back to the Armoury");
             Press(tree, Key.Q);

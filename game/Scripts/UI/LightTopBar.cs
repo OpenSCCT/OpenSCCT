@@ -11,7 +11,7 @@ using OpenScctGame.Tutorials;
 namespace OpenScctGame.UI;
 
 /// <summary>The pages that carry the "In the light" bar, left to right. Q and E (LB and RB) step between them.</summary>
-public enum LightTab { Home, Play, Armoury, Career }
+public enum LightTab { Home, Play, Armoury, Career, Learn }
 
 /// <summary>
 /// The bar along the top of the "In the light" pages (docs/MENUS.md): the places to go, who is online, the account and
@@ -47,7 +47,7 @@ public partial class LightTopBar : PanelContainer
         Tab(line, LightTab.Play, "TabPlay", "Play", stay);
         Tab(line, LightTab.Armoury, "Armoury", "Armoury", stay);
         Tab(line, LightTab.Career, "StatsPage", "Career", stay);
-        Add(line, "Tutorials", "Learn", () => TutorialsScreen.Show(GetTree()));
+        Tab(line, LightTab.Learn, "Tutorials", "Learn", stay);
         line.AddChild(new Control { Name = "Gap", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         _online = UiLight.Label("PlayersOnline", string.Empty, 18, UiLight.Dim);
         _online.VerticalAlignment = VerticalAlignment.Center;
@@ -74,6 +74,9 @@ public partial class LightTopBar : PanelContainer
         OptionsButton = Add(line, "Options", "Options", () => FrontEnd.ShowOptions(GetTree()));
     }
 
+    /// <summary>The page's own tab.</summary>
+    public LightButton Current { get; private set; } = null!;
+
     public LightButton AccountButton { get; }
 
     /// <summary>On the Account page itself: what a press on the account does there.</summary>
@@ -97,7 +100,9 @@ public partial class LightTopBar : PanelContainer
     private void Tab(Container line, LightTab tab, string name, string text, Action stay)
     {
         LightButton button = Add(line, name, text, tab == _current ? stay : () => Open(tab));
-        if (tab == _current) button.Mark(LightEdge.Bottom);
+        if (tab != _current) return;
+        button.Mark(LightEdge.Bottom);
+        Current = button;
     }
 
     private LightButton Add(Container line, string name, string text, Action pressed)
@@ -113,6 +118,7 @@ public partial class LightTopBar : PanelContainer
         if (tab == LightTab.Home) FrontEnd.ShowMainMenu(GetTree());
         else if (tab == LightTab.Armoury) FrontEnd.ShowArmoury(GetTree());
         else if (tab == LightTab.Career) FrontEnd.ShowStats(GetTree());
+        else if (tab == LightTab.Learn) TutorialsScreen.Show(GetTree());
         else FrontEnd.ShowServerBrowser(GetTree());
     }
 

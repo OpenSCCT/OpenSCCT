@@ -40,6 +40,12 @@ public partial class TutorialMapsScreen : MenuPage
     public override void _Ready()
     {
         Name = Team == 0 ? "SpyTutorialMaps" : "MercTutorialMaps";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         BuildFrame(Team == 0 ? TutorialText.Caption(Section, "TitleSpy", "Spy Tutorial Maps") : TutorialText.Caption(Section, "TitleMerc", "Mercenary Tutorial Maps"), 1000f, responsive: true);
         Body.AddThemeConstantOverride("separation", 14);
         TutorialProgress progress = TutorialProfile.Current;
@@ -90,6 +96,12 @@ public partial class TutorialMapsScreen : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
+        if (_training is not null)
+        {
+            ProcessLight();
+            return;
+        }
+
         Fit();
     }
 
