@@ -25,7 +25,7 @@ public static class TraversalActions
     [Provenance(ProvenanceKind.Decoded, "execute-action.md cases 148 and 19: fPhysReposLinearSpeed 180")]
     public const float ReposSpeed = 180f;
 
-    [Provenance(ProvenanceKind.Decoded, "execute-action.md case 161: fPhysReposLinearSpeed 300")]
+    [Provenance(ProvenanceKind.Decoded, "execute-action.md cases 161 and 328: fPhysReposLinearSpeed 300")]
     public const float FastReposSpeed = 300f;
 
     [Provenance(ProvenanceKind.Decoded, "execute-action.md case 225: Velocity = 200 X with Z = -162")]
@@ -213,6 +213,13 @@ public static class TraversalActions
                 break;
             case SBasePawn.SA_FAST_REPOS:
                 Repos(pawn, FastReposSpeed);
+                break;
+            case SBasePawn.SA_FAST_REPOS_SANS_RECAL:
+                // The merc's walk to the finishing spot. The two flags follow the physics change, which clears the
+                // first. The second keeps the end of the walk from snapping him.
+                Repos(pawn, FastReposSpeed);
+                pawn.bKeepLocalVandammePos = true;
+                pawn.bNoReposAtEnd = true;
                 break;
             case SBasePawn.SA_EXIT_REPOS:
                 pawn.bNoReposAtEnd = true;

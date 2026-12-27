@@ -15,7 +15,16 @@ public static class MercAiK
     public const float FinishRange = 1500f;
 
     /// <summary>A downed spy out of sight is still taken as down this long after he was last seen lying (a charge or spin KO lasts 3 s).</summary>
-    public const float FinishMemorySeconds = 3f;
+    public const float FinishMemorySeconds = 7f;
+
+    /// <summary>A spy he had in sight this recently went down in front of him, even where the floor is too dark to make him out.</summary>
+    public const float FallSeenSeconds = 2f;
+
+    /// <summary>How far off such a fall is placed.</summary>
+    public const float FallSeenRange = 700f;
+
+    /// <summary>He walks this close to a body he cannot make out.</summary>
+    public const float FinishWalkBlind = 60f;
 
     /// <summary>The merc walks up to a downed spy until this close (horizontal), then turns to him and presses Use.</summary>
     public const float FinishWalkUntil = 140f;
@@ -25,6 +34,12 @@ public static class MercAiK
 
     /// <summary>The finishing press wants the body facing the downed spy at least this much (the game takes over -0.5).</summary>
     public const float TerminateFacingDot = 0.3f;
+
+    /// <summary>A finishing press that has not moved him by this long afterwards was refused.</summary>
+    public const float FinishRetrySeconds = 0.6f;
+
+    /// <summary>How long after a first press a refused body is shot instead: longer than any lying time (7 s).</summary>
+    public const float FinishRefusedSeconds = 9f;
 
     /// <summary>
     /// The aim at a lying spy, as a share of his collision height below his centre: the server's estimated pill pose
@@ -130,6 +145,10 @@ public sealed partial class MercAi : AiBrain
     private bool _wasCharging;
     private SBasePawn? _downed;
     private float _downedSeenAt = -100f;
+
+    /// <summary>The body the finishing press was tried on (and since when), and the one it was refused on (until when).</summary>
+    private Pawn? _finishTried, _finishRefused;
+    private float _finishAt = -100f, _finishRefusedUntil = -100f;
     private float _feltAt = -100f;
     private FVector _feltSpot;
 
@@ -344,6 +363,19 @@ public sealed partial class MercAi : AiBrain
         float bestD = MercAiK.FinishRange;
         foreach (AiContact c in Bot.Memory.Contacts)
         {
+            if (!c.BodyVisible && now - c.LastConfirmedAt < MercAiK.FallSeenSeconds && c.Pose is { Alive: true, Downed: false } &&
+                c.Pawn is SPawnAttaque { bLyingOnGround: true, Health: > 0, GlassEffect: 0 } fell &&
+                (fell.Location - Pawn.Location).Size() < MercAiK.FallSeenRange &&
+                World.LineOpen(AiSight.Eye(Pawn), fell.Location) && !World.SmokeBetween(AiSight.Eye(Pawn), fell.Location))
+            {
+                // He watched him a moment ago: he knows where the shape dropped, and goes there with the torch.
+                c.Pose = AiObservedPose.Capture(fell);
+                c.PoseTime = now;
+                c.Position = fell.Location;
+                _downedSeenAt = now;
+                return fell;
+            }
+
             if (c.BodyVisible && c.Pose is { Alive: true, Downed: true } pose && c.Pawn is SPawnAttaque spy &&
                 (pose.Position - Pawn.Location).Size() < bestD)
             {
@@ -356,6 +388,17 @@ public sealed partial class MercAi : AiBrain
         {
             _downedSeenAt = now;
             return best;
+        }
+
+        // A body made out for a moment and lost in the dark stays where it lay.
+        foreach (AiContact c in Bot.Memory.Contacts)
+        {
+            if (_downed is null && !c.Visible && c.Pose is { Alive: true, Downed: true } && c.Pawn is SPawnAttaque spy && c.Confidence > 0f &&
+                now - c.PoseTime < MercAiK.FallSeenSeconds && (c.Position - Pawn.Location).Size() < MercAiK.FallSeenRange)
+            {
+                _downedSeenAt = c.PoseTime;
+                return spy;
+            }
         }
 
         // Out of sight now: still taken as down for a moment where he fell (a spy seen standing again is not).
@@ -871,7 +914,20 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
-        if (TerminateReady(pose))
+        if (_finishTried is not null && ReferenceEquals(_finishTried, spy) && now - _finishAt > MercAiK.FinishRetrySeconds &&
+            now < _finishRefusedUntil)
+        {
+            // He is back on his feet with the spy still down: the move was refused or broken off. Bullets then, rather
+            // than standing over him with the hand on Use.
+            _finishTried = null;
+            _finishRefused = spy;
+        }
+        else if (now >= _finishRefusedUntil)
+        {
+            _finishRefused = null;
+        }
+
+        if (!ReferenceEquals(_finishRefused, spy) && TerminateReady(pose))
         {
             // No stick on the press: Use with forward is the charge.
             LookAt(pose.Body, ref plan);
@@ -879,6 +935,13 @@ public sealed partial class MercAi : AiBrain
             plan.MoveYaw = null;
             if (now - _useAt > 0.25f)
             {
+                if (!ReferenceEquals(_finishTried, spy))
+                {
+                    _finishTried = spy;
+                    _finishAt = now;
+                    _finishRefusedUntil = now + MercAiK.FinishRefusedSeconds;
+                }
+
                 _useAt = now;
                 Terminates++;
                 plan.Keys.bUsing = 1;
@@ -889,7 +952,7 @@ public sealed partial class MercAi : AiBrain
 
         FVector feet = pose.Feet;
         FVector away = new FVector(Pawn.Location.X - at.X, Pawn.Location.Y - at.Y, 0f).SafeNormal();
-        if (NavFollower.Horizontal(at - Pawn.Location) > MercAiK.FinishWalkUntil)
+        if (NavFollower.Horizontal(at - Pawn.Location) > (seen ? MercAiK.FinishWalkUntil : MercAiK.FinishWalkBlind))
         {
             int node = Follower.Graph.NearestNode(feet + (away * 100f) + new FVector(0f, 0f, 60f), 0f, 300f);
             if (node < 0 || !MoveTo(Follower.Graph.Node(node).Floor, now, ref plan, sneak: false))
@@ -1452,7 +1515,8 @@ public sealed partial class MercAi : AiBrain
         // lights the dark room it searches.
         float light = World.LightAround(Feet);
         FVector focus = Goal == GInvestigate ? (_investigating is not null ? _searchFloor : _investigate)
-            : Goal == GRespond && _alert is not null ? _alert.Location : Feet;
+            : Goal == GRespond && _alert is not null ? _alert.Location
+            : Goal == GFinish && _downed is not null && Bot.Memory.Find(_downed) is { } body ? body.Position : Feet;
         if ((focus - Feet).SizeSquared() is > 1f and < AiK.TorchReach * AiK.TorchReach)
         {
             light = MathF.Min(light, World.LightAround(focus));
