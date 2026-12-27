@@ -50,10 +50,11 @@ public sealed class HudActivityFeedDrawer
         if (!shown || _white is null || entries.Count == 0 || screen.X <= 0f || screen.Y <= 0f) return;
 
         float scale = screen.Y / HudLayout.PageHeight;
-        float feedScale = scale * .65f;
+        float textScale = AccessibilityView.TextScale;
+        float feedScale = scale * .65f * textScale;
         float gap = Math.Max(3f, MathF.Round(3f * feedScale));
         float margin = Math.Max(6f, MathF.Round(12f * scale));
-        float h = Math.Clamp(MathF.Round(10f * feedScale), 12f, 26f);
+        float h = Math.Clamp(MathF.Round(10f * feedScale / textScale), 12f, 26f) * textScale;
         float small = Math.Max(10f, MathF.Round(h * .78f));
         float rowHeight = Math.Max(36f, Math.Max(36f * feedScale, h + small + 12f * feedScale));
         bool positioned = editorPreview || layout is not null;
@@ -274,7 +275,7 @@ public sealed class HudActivityFeedDrawer
     {
         string path = "Activity/" + entry.Id.ToString(CultureInfo.InvariantCulture) + "/";
         Color tone = Tone(entry.Kind);
-        Quad(path + "Panel", rect, Tint(Back, alpha));
+        Quad(path + "Panel", rect, Tint(AccessibilityView.Current.HighContrastHud ? Colors.Black : Back, alpha));
         Quad(path + "Accent", new Rect2(rect.Position, new Vector2(Math.Max(2f, 1.5f * scale), rect.Size.Y)), Tint(tone, alpha));
         if (entry.InvolvesLocalPlayer)
             Quad(path + "Local", new Rect2(rect.Position + new Vector2(2f, 0), rect.Size - new Vector2(2f, 0)), Tint(new Color(tone.R, tone.G, tone.B, .10f), alpha));
@@ -367,7 +368,7 @@ public sealed class HudActivityFeedDrawer
             [Vector2.Zero, Vector2.Right, Vector2.One, Vector2.Down], [colour, colour, colour, colour]);
     }
 
-    private static Color TeamColour(int? team) => team switch { 0 => HudK.SpyColour, 1 => HudK.MercColour, _ => TextColour };
+    private static Color TeamColour(int? team) => AccessibilityView.Team(team, TextColour);
     private static Color Tone(HudActivityKind kind) => kind switch
     {
         HudActivityKind.Kill or HudActivityKind.Death or HudActivityKind.Suicide => new Color(1f, .47f, .43f),

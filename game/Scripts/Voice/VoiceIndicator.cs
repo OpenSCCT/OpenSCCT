@@ -21,6 +21,8 @@ public partial class VoiceIndicator : CanvasLayer
     private VBoxContainer? _rows;
     private bool _dirty = true;
     private bool _shownMuted;
+    private float _shownScale = 1f;
+    private bool _shownContrast;
 
     public VoiceIndicator() => Layer = DefaultLayer;
 
@@ -50,6 +52,10 @@ public partial class VoiceIndicator : CanvasLayer
         }
 
         bool selfMuted = Chat.Settings.MicMuted;
+        float textScale = Options.AccessibilityView.TextScale;
+        bool contrast = Options.AccessibilityView.Current.HighContrastHud;
+        if (textScale != _shownScale || contrast != _shownContrast) _dirty = true;
+        (_shownScale, _shownContrast) = (textScale, contrast);
         if (!_dirty && selfMuted == _shownMuted)
         {
             return;
@@ -82,7 +88,7 @@ public partial class VoiceIndicator : CanvasLayer
                 line += "  " + (s.Volume * 100f).ToString("0", CultureInfo.InvariantCulture) + "%";
             }
 
-            AddRow(line, s.Team switch { 0 => SpyColour, 1 => MercColour, _ => OtherColour }, text, s.IsLocal ? (ushort)0 : s.Talker);
+            AddRow(line, s.Team switch { 0 => Options.AccessibilityView.SpyOr(SpyColour), 1 => Options.AccessibilityView.MercOr(MercColour), _ => OtherColour }, text, s.IsLocal ? (ushort)0 : s.Talker);
         }
 
         Text = text.ToString();
@@ -114,6 +120,10 @@ public partial class VoiceIndicator : CanvasLayer
             };
         label.AddThemeColorOverride("font_color", colour);
         label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.8f));
+        if (_shownScale > 1f)
+            label.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(label.GetThemeDefaultFontSize() * _shownScale));
+        if (_shownContrast)
+            label.AddThemeStyleboxOverride("normal", new StyleBoxFlat { BgColor = new Color(0f, 0f, 0f, 0.9f), ContentMarginLeft = 6f, ContentMarginRight = 6f });
         _rows!.AddChild(label);
         text.AppendLine(line);
     }

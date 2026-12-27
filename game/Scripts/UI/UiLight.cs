@@ -31,12 +31,19 @@ public static class UiLight
     public static readonly Color Note = new("d5dfdd");
 
     public static readonly Color Text = new("eef3ee");
-    public static readonly Color Spy = new("8fe3a8");
-    public static readonly Color Merc = new("ffb454");
+    public static Color Spy => Options.AccessibilityView.SpyOr(s_spy);
+    public static Color Merc => Options.AccessibilityView.MercOr(s_merc);
+    private static readonly Color s_spy = new("8fe3a8");
+    private static readonly Color s_merc = new("ffb454");
 
     /// <summary>The side colours on the lit item, dark enough to read on <see cref="Paper"/>.</summary>
-    public static readonly Color SpyLit = new("1b6b38");
-    public static readonly Color MercLit = new("8a4b00");
+    public static Color SpyLit => Lit(s_spyLit, Options.AccessibilityView.SpyOr(s_spyLit));
+    public static Color MercLit => Lit(s_mercLit, Options.AccessibilityView.MercOr(s_mercLit));
+    private static readonly Color s_spyLit = new("1b6b38");
+    private static readonly Color s_mercLit = new("8a4b00");
+
+    // A chosen colour is meant for a dark page: a lit row needs a dark shade of it.
+    private static Color Lit(Color original, Color chosen) => chosen == original ? original : chosen.Darkened(0.6f);
 
     public static readonly Color Bar = Ink with { A = 0.82f };
     public static readonly Color Panel = Base with { A = 0.88f };

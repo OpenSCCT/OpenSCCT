@@ -25,11 +25,31 @@ public static class WindowPicture
     /// <summary>True while a round's view limits the picture to 16:9 (Render/FaithfulView).</summary>
     public static bool CapWide { get; set; }
 
+    /// <summary>True while a map is drawn in the main window: its size in pixels is the picture's, so nothing scales it.</summary>
+    public static bool ShowsMap { get; set; }
+
+    /// <summary>The smallest page the menus are laid out for.</summary>
+    private const float MinMenuWidth = 1152f, MinMenuHeight = 648f;
+
+    /// <summary>
+    /// How much larger the menus are drawn for the chosen text size, no more than leaves them the smallest page they
+    /// fit on.
+    /// </summary>
+    public static float MenuScale(Vector2 picture) =>
+        System.Math.Max(1f, System.Math.Min(AccessibilityView.TextScale, System.Math.Min(picture.X / MinMenuWidth, picture.Y / MinMenuHeight)));
+
     /// <summary>Sets the main window's scaling for what is asked now; does nothing when it already fits.</summary>
     public static void Fit(Window window)
     {
         System.ArgumentNullException.ThrowIfNull(window);
         Vector2I size = window.Size;
+        FitPicture(window, size);
+        float factor = ShowsMap ? 1f : MenuScale(s_active ? window.ContentScaleSize : size);
+        if (window.ContentScaleFactor != factor) window.ContentScaleFactor = factor;
+    }
+
+    private static void FitPicture(Window window, Vector2I size)
+    {
         if (ScreenSizes.PictureFor(size.X, size.Y, Resolution, CapWide) is not { } picture)
         {
             if (!s_active) return;

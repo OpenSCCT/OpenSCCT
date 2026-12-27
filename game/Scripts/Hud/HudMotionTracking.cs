@@ -110,7 +110,9 @@ public sealed class HudMotionTracking
             TargetTracker.BuildHud(_list, _inputs);
             if (hud!.TargetNameLabel(t => _inputs.Measure(t, MotionHudFont.Medium)) is { } name)
             {
-                _list.Add(name);
+                // The simulation writes a teammate's name in the HUD's friend colour; the player may have chosen another.
+                bool friend = name.Colour.R == hud.iColorFriend_R && name.Colour.G == hud.iColorFriend_G && name.Colour.B == hud.iColorFriend_B;
+                _list.Add(friend ? name with { Colour = new MotionHudColour(_inputs.FriendR, _inputs.FriendG, _inputs.FriendB, name.Colour.A) } : name);
             }
         }
 
@@ -135,6 +137,8 @@ public sealed class HudMotionTracking
             _inputs.FriendR = (byte)Math.Clamp(hud.iColorFriend_R, 0, 255);
             _inputs.FriendG = (byte)Math.Clamp(hud.iColorFriend_G, 0, 255);
             _inputs.FriendB = (byte)Math.Clamp(hud.iColorFriend_B, 0, 255);
+            Color friend = Options.AccessibilityView.TeammateOr(Color.Color8(_inputs.FriendR, _inputs.FriendG, _inputs.FriendB));
+            (_inputs.FriendR, _inputs.FriendG, _inputs.FriendB) = ((byte)friend.R8, (byte)friend.G8, (byte)friend.B8);
             if (hud is SHud shud && shud.StrDistanceUnit.Length > 0)
             {
                 _inputs.DistanceUnit = shud.fDistanceUnit;

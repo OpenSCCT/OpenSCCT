@@ -585,6 +585,7 @@ public partial class PlayRoot : Node3D
             else
             {
                 Hud.Net.Source = ReadNet;
+                if (Audio?.Sound is { } heard) heard.Heard += Hud.Captions.Heard;
                 if (Hud.GadgetViews is { } gadgets && Audio is { } audio)
                 {
                     // The heart sensor's heartbeat and scan ping (spec/equipment/gadget-hud.md rules 24 and 27).
@@ -1029,6 +1030,8 @@ public partial class PlayRoot : Node3D
             if (_browserPreparingPlayer && _browserPlayerFrames / 2 < BrowserPlayerVisions.Length)
                 rendMap = BrowserPlayerVisions[_browserPlayerFrames / 2];
             View.SquintingFactor = pc?.SquintingFactor ?? 0f;
+            if (pc is not null && OpenScct.Game.Camera.PlayerCamera.Of(pc) is { } playerCam)
+                playerCam.MotionScale = OpenScctGame.Options.AccessibilityView.MotionScale;
             if (rendMap != _lastRendMap)
             {
                 _lastRendMap = rendMap;

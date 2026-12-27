@@ -63,8 +63,8 @@ public partial class GameStatusPage : Control
         column.AddChild(UiStyle.Title("Mission Status", HudK.SpyColour, 32));
         var teams = new HBoxContainer { Name = "Teams", Alignment = BoxContainer.AlignmentMode.Center };
         teams.AddThemeConstantOverride("separation", 40);
-        (VBoxContainer spyBox, _spies, _spyKills) = TeamList("Spies", "Spy", "Objectives", HudK.SpyColour);
-        (VBoxContainer mercBox, _mercs, _) = TeamList("Mercenaries", "Mercenary", "Kills", HudK.MercColour);
+        (VBoxContainer spyBox, _spies, _spyKills) = TeamList("Spies", "Spy", "Objectives", Options.AccessibilityView.Spy);
+        (VBoxContainer mercBox, _mercs, _) = TeamList("Mercenaries", "Mercenary", "Kills", Options.AccessibilityView.Merc);
         teams.AddChild(spyBox);
         teams.AddChild(mercBox);
         column.AddChild(teams);
@@ -201,7 +201,7 @@ public partial class GameStatusPage : Control
                 continue;
             }
 
-            Color colour = r.Local ? (team == 0 ? HudK.SpyColour : HudK.MercColour) : UiStyle.Text;
+            Color colour = r.Local ? Options.AccessibilityView.Team(team == 0 ? 0 : 1, UiStyle.Text) : UiStyle.Text;
             grid.AddChild(NameCell(r.Name, r.Rank, colour));
             grid.AddChild(Cell((team == 0 ? r.ObjOrKills : r.Kills).ToString(CultureInfo.InvariantCulture), colour));
             grid.AddChild(Cell(r.Lives < HudK.InfiniteLives ? r.Lives.ToString(CultureInfo.InvariantCulture) : "Infinite", colour));

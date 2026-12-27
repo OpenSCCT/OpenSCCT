@@ -30,6 +30,8 @@ public sealed partial class ShockFxView : Node3D
     [Provenance(ProvenanceKind.Estimated, "LT_Blink on and off; the period is not decoded")]
     public const float BlinkPeriod = 0.2f;
 
+    private const float LightEnergy = 2f;
+
     private readonly Dictionary<Actor, Node3D> _sparks = new(ReferenceEqualityComparer.Instance);
     private readonly List<Actor> _gone = new();
     private float _time;
@@ -82,7 +84,9 @@ public sealed partial class ShockFxView : Node3D
             node.GlobalPosition = at;
             if (node.GetNodeOrNull<OmniLight3D>("Light") is { } light)
             {
-                light.Visible = (int)(_time / BlinkPeriod) % 2 == 0;
+                bool steady = Options.AccessibilityView.Current.ReduceFlashing;
+                light.Visible = steady || (int)(_time / BlinkPeriod) % 2 == 0;
+                light.LightEnergy = steady ? LightEnergy * 0.5f : LightEnergy;
             }
 
             SparksDrawn++;
@@ -107,7 +111,7 @@ public sealed partial class ShockFxView : Node3D
             {
                 Name = "Light",
                 LightColor = colour,
-                LightEnergy = 2f,
+                LightEnergy = LightEnergy,
                 OmniRange = UeSpace.LengthToGodot(LightRadiusUnit * (e.LightRadius + 1f)),
                 ShadowEnabled = false,
             });

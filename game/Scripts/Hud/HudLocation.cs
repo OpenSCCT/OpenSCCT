@@ -111,7 +111,7 @@ public sealed class HudLocation
         float s = screen.Y / MagmaRenderer.PageHeight;
         Vector2 at = renderer?.ToScreen(new Vector2(left, top), anchor) ?? new Vector2(left * s, top * s);
         float h = Mathf.Round(TextHeight * s);
-        Color colour = page?.Side == HudSide.Merc ? HudK.MercColour : HudK.SpyColour;
+        Color colour = page?.Side == HudSide.Merc ? Options.AccessibilityView.Merc : Options.AccessibilityView.Spy;
         // Use the actual glyph width rather than a box extending to the screen's right edge. The HUD editor
         // clamps and hit-tests this box; a screen-wide box prevented moving the zone label to the right.
         float width = page?.Assets.Font(HudAssets.DefaultFont)?.Measure(Shown, h, 1f, HudText.Tracking * h)

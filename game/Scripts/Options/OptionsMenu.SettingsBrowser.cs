@@ -211,6 +211,14 @@ public partial class OptionsMenu
                 if (control is CheckBox) control.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
                 if (control is Button button) button.ClipText = true;
                 if (control is not Container && control.TooltipText.Length == 0) control.TooltipText = entry.Description;
+                if (!entry.Panel && control is not (Container or Label) && control.FocusMode != FocusModeEnum.None)
+                {
+                    // The label beside it is a separate node: a screen reader needs it on the control.
+                    control.AccessibilityName = control is Button { Text.Length: > 0 } and not OptionButton
+                        ? entry.Label + ": " + ((Button)control).Text : entry.Label;
+                    control.AccessibilityDescription = entry.Description;
+                    if (control is SpinBox spin) spin.GetLineEdit().AccessibilityName = entry.Label;
+                }
                 input.AddChild(control);
             }
             row.AddChild(input);

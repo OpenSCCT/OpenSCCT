@@ -914,6 +914,10 @@ public sealed class GameSettings
     [JsonPropertyName("hud_layout")]
     public HudEditorSettings HudLayout { get; set; } = new();
 
+    /// <summary>The Accessibility page (spec/additions/accessibility.md).</summary>
+    [JsonPropertyName("accessibility")]
+    public AccessibilitySettings Accessibility { get; set; } = new();
+
     // ---- HUD -----------------------------------------------------------------------------------------------
 
     /// <summary>Legacy source compatibility only. The removed compact roster's saved state is ignored.</summary>
@@ -1116,6 +1120,8 @@ public sealed class GameSettings
         Crosshair.Clamp();
         HudLayout ??= new();
         HudLayout.Clamp();
+        Accessibility ??= new();
+        Accessibility.Clamp();
         if (EventLog != HudAreas.Classic) EventLog = HudAreas.Modern;
         FpsTelemetry ??= new FpsTelemetrySettings();
         FpsTelemetry.Clamp();

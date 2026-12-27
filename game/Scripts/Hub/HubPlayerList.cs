@@ -67,8 +67,8 @@ public partial class HubPlayerList : Control
         var columns = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         columns.AddThemeConstantOverride("separation", 24);
         scroll.AddChild(columns);
-        _spies = Column(columns, "SPIES", HudK.SpyColour);
-        _mercs = Column(columns, "MERCS", HudK.MercColour);
+        _spies = Column(columns, "SPIES", Options.AccessibilityView.Spy);
+        _mercs = Column(columns, "MERCS", Options.AccessibilityView.Merc);
         Refresh();
     }
 

@@ -38,7 +38,7 @@ public static class UiArt
 
     private static bool _fontsLoaded;
     private static Font? _body, _title, _caption, _wordLight, _wordBold;
-    private static Shader? _backdropShader;
+    private static ShaderMaterial? _backdrop;
 
     // ---- fonts ----------------------------------------------------------------------------------------------------
 
@@ -570,13 +570,23 @@ public static class UiArt
     /// </summary>
     public static ColorRect Backdrop()
     {
-        _backdropShader ??= new Shader { Code = BackdropShader };
+        if (_backdrop is null)
+        {
+            _backdrop = new ShaderMaterial { Shader = new Shader { Code = BackdropShader } };
+            Options.AccessibilityView.Changed += StillBackdrop;
+            StillBackdrop();
+        }
+
         return new ColorRect
         {
             Name = "Backdrop", Color = Ink, AnchorRight = 1f, AnchorBottom = 1f, MouseFilter = Control.MouseFilterEnum.Ignore,
-            Material = new ShaderMaterial { Shader = _backdropShader },
+            Material = _backdrop,
         };
     }
+
+    /// <summary>Reduced motion stops the sweep and the grain.</summary>
+    private static void StillBackdrop() =>
+        _backdrop?.SetShaderParameter("motion", Options.AccessibilityView.Current.ReduceMotion ? 0f : 1f);
 
     private const string BackdropShader = """
         shader_type canvas_item;
@@ -584,6 +594,7 @@ public static class UiArt
         uniform vec3 top_colour = vec3(0.030, 0.046, 0.038);
         uniform vec3 bottom_colour = vec3(0.008, 0.012, 0.010);
         uniform vec3 accent = vec3(0.49, 1.0, 0.58);
+        uniform float motion = 1.0;
 
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -615,9 +626,9 @@ public static class UiArt
             col *= 0.94 + 0.06 * sin(FRAGCOORD.y * 3.14159 / (1.5 * s));
             float sweep = fract(TIME * 0.045) * 1.3 - 0.15;
             float band = uv.y - sweep;
-            col += accent * (0.035 * exp(-band * band * 900.0) + 0.012 * exp(-max(-band, 0.0) * 12.0) * step(band, 0.0));
+            col += motion * accent * (0.035 * exp(-band * band * 900.0) + 0.012 * exp(-max(-band, 0.0) * 12.0) * step(band, 0.0));
             // Grain and vignette.
-            col += (hash(floor(FRAGCOORD.xy / s) + floor(TIME * 20.0)) - 0.5) * 0.012;
+            col += (hash(floor(FRAGCOORD.xy / s) + floor(TIME * 20.0 * motion)) - 0.5) * 0.012;
             vec2 v = uv - 0.5;
             col *= 1.0 - dot(v, v) * 1.1;
             COLOR = vec4(max(col, vec3(0.0)), 1.0);

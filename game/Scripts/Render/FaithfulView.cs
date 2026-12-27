@@ -561,6 +561,7 @@ public partial class FaithfulView : Node3D
         if (GetViewport() is Window window && ReferenceEquals(window, GetTree()?.Root))
         {
             WindowPicture.CapWide = StretchPastWidest;
+            WindowPicture.ShowsMap = true;
             WindowPicture.Fit(window);
         }
     }
@@ -570,6 +571,7 @@ public partial class FaithfulView : Node3D
         if (GetTree()?.Root is { } root && ReferenceEquals(GetViewport(), root))
         {
             WindowPicture.CapWide = false;
+            WindowPicture.ShowsMap = false;
             WindowPicture.Fit(root);
         }
     }

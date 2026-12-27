@@ -278,6 +278,13 @@ public partial class RandomMapDialog : Control
         _lastTick = StartIndex;
         AdvanceReel(StartIndex * Step);
 
+        if (Options.AccessibilityView.Current.ReduceMotion)
+        {
+            AdvanceReel(WinnerIndex * Step);
+            Reveal(maps[winnerMapIndex], winnerCard);
+            return;
+        }
+
         _animation = CreateTween();
         _animation.TweenMethod(Callable.From<float>(AdvanceReel), StartIndex * Step, WinnerIndex * Step, 4.1)
             .SetTrans(Tween.TransitionType.Quart).SetEase(Tween.EaseType.Out);

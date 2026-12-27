@@ -241,6 +241,12 @@ Hover/focus shares a 65 ms cooldown; programmatic focus and stationary-pointer p
 interrupt hover but use a separate player from lobby notifications and music. Headless and `SVM_AUDIO_MUTE` runs
 remain silent.
 
+### Captions and mono
+
+`SoundSystem.Heard` reports each sound once, when it first gets loud enough to be heard. `SoundCaptions` turns its path
+into words for the HUD. Mono is a stereo effect at the end of the master bus, there only while the setting is on. The
+rules are in [Accessibility](../spec/additions/accessibility.md).
+
 ### Smoke test
 
 `--svm-smoke=audio` loads SteeE's audio and simulation (a merc `PawnRig`), binds the sound system to the rig's

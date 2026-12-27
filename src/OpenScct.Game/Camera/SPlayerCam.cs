@@ -298,6 +298,14 @@ public partial class SPlayerCam
     public static string SGetCamModeStringFromEnum(ECamMode Mode) => Mode.ToString();
 
     /// <summary>
+    /// The share of the shake, tilt and walking sway that the view shows (the client's reduced camera motion,
+    /// spec/additions/accessibility.md). The effects themselves, the aim and the recoil do not depend on it.
+    /// </summary>
+    public float MotionScale { get; set; } = 1f;
+
+    private int Shown(int effect) => MotionScale == 1f ? effect : SvmMath.Trunc(effect * MotionScale);
+
+    /// <summary>
     /// UpdateView: the view effects on a rotation. A live hit roll replaces the roll and fades toward 0 at
     /// m_hitFadeOut; a live shake replaces the roll (after the hit), its target moves toward 0 at m_shakeFadeOut per
     /// second and flips sign once reached (<see cref="SwingTarget"/>), while the shake follows it at m_shakeSpeed, so the roll swings
@@ -316,20 +324,20 @@ public partial class SPlayerCam
         int roll = Rot.Roll;
         if (m_hitRoll != 0)
         {
-            roll = m_hitRoll;
+            roll = Shown(m_hitRoll);
             m_hitRoll = CameraMath.ApproachInt(m_hitRoll, 0, m_hitFadeOut * dt);
         }
 
         if (m_shakeRoll != 0 || m_shakeTargetRoll != 0)
         {
-            roll = m_shakeRoll;
+            roll = Shown(m_shakeRoll);
             m_shakeTargetRoll = SwingTarget(m_shakeRoll, m_shakeTargetRoll, m_shakeFadeOut * dt);
             m_shakeRoll = CameraMath.ApproachInt(m_shakeRoll, m_shakeTargetRoll, m_shakeSpeed * dt);
         }
 
         if (m_tiltPitch != 0 || m_tiltTargetPitch != 0)
         {
-            pitch += m_tiltPitch;
+            pitch += Shown(m_tiltPitch);
             m_tiltTargetPitch = SwingTarget(m_tiltPitch, m_tiltTargetPitch, m_tiltFadeOut * dt);
             m_tiltPitch = CameraMath.ApproachInt(m_tiltPitch, m_tiltTargetPitch, m_tiltSpeed * dt);
         }
@@ -662,7 +670,7 @@ public partial class SPlayerCam
         {
             if (pawn is not null)
             {
-                location += pawn.WalkBob + new FVector(0f, 0f, pawn.EyeHeight);
+                location += (MotionScale == 1f ? pawn.WalkBob : pawn.WalkBob * MotionScale) + new FVector(0f, 0f, pawn.EyeHeight);
             }
 
             // The original's UpdateView turns the controller, not this view, whose roll stays 0: in first person the
@@ -671,7 +679,7 @@ public partial class SPlayerCam
             rotation = new FRotator(effects.Pitch, effects.Yaw, 0);
         }
 
-        location += PC.ShakeOffset;
+        location += MotionScale == 1f ? PC.ShakeOffset : PC.ShakeOffset * MotionScale;
         if (m_SmoothDisplacement && m_Smoothvalue > 0f)
         {
             if (!m_SmoothIsAlwaysActive && ((m_PrevRotation.Yaw ^ rotation.Yaw) & 0xffff) == 0)
