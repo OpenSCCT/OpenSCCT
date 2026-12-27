@@ -262,6 +262,11 @@ public sealed class OptionsCategoriesSmoke : SmokeTest
             options.Editing.Pad.Rumble == !rumble && options.Editing.Crosshair.Custom == !crosshair,
             "existing audio, voice, controller and crosshair setting IDs keep their callbacks");
         Expect(options.HasUnsavedChanges && SettingsStore.Current.ToJson() == original, "settings-browser edits stay in the draft");
+        var equipment = (CheckBox)options.Controls["unlock_equipment_offline"];
+        Expect(!equipment.ButtonPressed && !OfflineEquipment.On, "offline equipment unlock defaults to off");
+        equipment.ButtonPressed = true;
+        Expect(!OfflineEquipment.On, "offline equipment unlock stays in the draft");
+        equipment.ButtonPressed = false;
         ((HSlider)options.Controls["sound_volume"]).Value = sound;
         ((CheckBox)options.Controls["voice_muted"]).ButtonPressed = voice;
         ((CheckBox)options.Controls["controller.rumble"]).ButtonPressed = rumble;

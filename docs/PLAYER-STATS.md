@@ -24,6 +24,9 @@ never sent to a server. Practice rounds and rounds you leave early count nowhere
   all cosmetics**. No challenge is needed. Such items never count as earned and never open online.
 - **Where offline cosmetics show.** They are worn in sessions without a master server, where other players see them
   too. A server on a master ignores them: it accepts only what the master signed for your account.
+- **All equipment.** A session without a master server opens all equipment at any level, for everyone in it
+  ([which sessions](../spec/additions/equipment-unlocks.md#which-sessions-apply-the-levels)). A bot game on your master
+  server applies the levels.
 - **Reset.** Stats has **Reset offline progress**. It clears the level, XP, stats, achievements, unlocked cosmetics
   and offline looks. Your account, settings, match history, demos and tutorials stay.
 

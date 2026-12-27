@@ -791,6 +791,32 @@ public sealed class LobbyLayoutSmoke : SmokeTest
         return false;
     }
 
+    /// <summary>The "You:" line names the saved gear in a session that unlocks all equipment, also with a master set up.</summary>
+    private void CheckOfflineLoadoutLine(LobbyRoomScreen room, FixtureLobby session)
+    {
+        LoadoutSettings loadout = SettingsStore.Current.Loadout;
+        string[] saved = loadout.SpyGadgets;
+        string clone = OpenScct.Game.Svm.CloneGadget.ClassPath;
+        loadout.SpyGadgets = [clone, .. saved.Skip(1)];
+        var line = (Label)room.FindChild("LoadoutSummary", true, false)!;
+        string url = OnlineSettings.Current.MasterUrl;
+        foreach (string master in new[] { "", "https://master.invalid" })
+        {
+            OnlineSettings.Current.MasterUrl = master;
+            foreach (bool open in new[] { true, false })
+            {
+                session.SidearmsUnrestricted = open;
+                session.Notify();
+                Expect(line.Text.Contains(GearMenuModel.NameOf(clone), StringComparison.Ordinal) == open,
+                    $"the loadout line follows the session's level rule (unrestricted {open}, master \"{master}\"): {line.Text}");
+            }
+        }
+
+        OnlineSettings.Current.MasterUrl = url;
+        loadout.SpyGadgets = saved;
+        session.Notify();
+    }
+
     private void CheckInteractions(LobbyRoomScreen room, FixtureLobby session)
     {
         Expect((room.FindChild("RandomMap", true, false) as Button)?.Visible == session.CanControl,
@@ -815,6 +841,7 @@ public sealed class LobbyLayoutSmoke : SmokeTest
         chat.EmitSignal(LineEdit.SignalName.TextSubmitted, chat.Text);
         Expect(session.LastTeamChat && session.LastChat == "preserve my draft", "Enter sends to selected Team channel");
         CheckPersonalRecording(room, session);
+        CheckOfflineLoadoutLine(room, session);
         Click(room, "MatchSettings");
         Expect(room.MatchSettingsPanel!.Visible && room.ParameterRows!.Editable == session.CanControl, "settings permissions");
         CheckBotControls(room, session);
@@ -1026,6 +1053,7 @@ public sealed class LobbyLayoutSmoke : SmokeTest
         public OpenScct.Net.Scoreboards.RoundScoreboard? LastScoreboard { get; set; }
         public int LastScoreboardLocalParticipantId { get; set; } = -1;
         public bool CanControl { get; set; } = true;
+        public bool SidearmsUnrestricted { get; set; }
         public bool Dedicated { get; set; }
         public BotLineup? BotLineup { get; set; } = OpenScct.Server.Online.BotLineup.Empty;
         public void SetBotLineup(BotLineup lineup) => BotLineup = lineup;

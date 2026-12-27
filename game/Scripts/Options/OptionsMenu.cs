@@ -721,6 +721,7 @@ public partial class OptionsMenu : Control
         // Reloaded's settings page offers 20 % to 100 %; stored 0 to 255.
         Slider(g, "Objective icon opacity while hacking (%)", "hack_alpha", 20f, 100f, 1f, Math.Max(20f, _edit.HackAlpha * 100f / 255f),
             v => _edit.HackAlpha = (int)MathF.Round(v * 255f / 100f), "0");
+        OfflineEquipmentRow(g);
         Section(g, "Discord", "Choose whether Discord displays your game and lets friends join.");
         Check(g, "Discord status (shows your game, lets friends join)", "discord_presence", _edit.DiscordPresence, v => _edit.DiscordPresence = v);
         return CreateSettingsEditor("HUD", g);
@@ -1018,6 +1019,7 @@ public partial class OptionsMenu : Control
             return result;
         }
         foreach (KeyBindingsModel model in ModelsToCommit()) model.Draft?.Accept();
+        SaveOfflineEquipment();
         SettingsApplier.ApplyDisplay(_edit, GetViewport());
         _previewSelectedMonitor = false;
         SettingsApplier.ApplyAudio(_edit);
@@ -1147,6 +1149,7 @@ public partial class OptionsMenu : Control
     {
         string name = _edit.PlayerName;
         _edit = new GameSettings { PlayerName = name };
+        _unlockOffline = false;
         foreach (PlaySide side in new[] { PlaySide.Spy, PlaySide.Merc }) ResetBindings(side);
         RebuildPages();
     }

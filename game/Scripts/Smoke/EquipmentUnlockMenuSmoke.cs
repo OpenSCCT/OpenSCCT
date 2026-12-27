@@ -59,6 +59,20 @@ public sealed class EquipmentUnlockMenuSmoke : SmokeTest
         }
         if (!_model.RiflesEnabled && options.Any(MercPrimarySelection.RequiresRifleOption))
             return SmokeResult.Fail("Disabled rifles remain visible");
+        if ((_page.FindChild("UnlockOffline", true, false) is not null) != options.Any(_model.LevelLocked))
+            return SmokeResult.Fail("The offline unlock must show exactly where levels lock gear: " + state);
+        if (_page.FindChild("UnlockOffline", true, false) is CheckBox unlock)
+        {
+            for (Node? parent = unlock.GetParent(); parent is not null; parent = parent.GetParent())
+                if (parent is ScrollContainer scroll && !scroll.GetGlobalRect().Encloses(unlock.GetGlobalRect()))
+                    return SmokeResult.Fail($"The offline unlock is out of sight when the menu opens at {size}");
+            if (!Online.OnlineSettings.Isolated || unlock.ButtonPressed) return SmokeResult.Fail("The offline unlock defaults to off");
+            unlock.ButtonPressed = true;
+            if (!Online.OnlineSettings.Current.HostOffline) return SmokeResult.Fail("The offline unlock is not the Offline session setting");
+            if (!grid.GetChildren().OfType<GearTile>().Any(t => t.Disabled) && options.Any(p => !_model.IsAllowed(p)))
+                return SmokeResult.Fail("The offline unlock changed the session that is running");
+            unlock.ButtonPressed = false;
+        }
         MenuPage.Shot(_page, $"equipment-unlocks-{state}-{size.X}x{size.Y}");
         if (_page.FindChild("OK", true, false) is not Button apply ||
             apply.GetGlobalRect().End.X > size.X + 1 || apply.GetGlobalRect().End.Y > size.Y + 1)
@@ -77,9 +91,13 @@ public sealed class EquipmentUnlockMenuSmoke : SmokeTest
             if (DisplayServer.GetName() != "headless") DisplayServer.WindowSetSize(size);
             context.Tree.Root.Size = size;
             context.Tree.Root.ContentScaleSize = size;
+            Online.OnlineSettings.Current.HostOffline = true;
             _host = new HostScreen();
             context.Tree.Root.AddChild(_host);
             _host._Process(3);
+            if (_host.FindChild("OfflineSession", true, false) is not CheckBox { ButtonPressed: true })
+                return SmokeResult.Fail("Create Session does not follow the offline unlock");
+            Online.OnlineSettings.Current.HostOffline = false;
             _host.SettingsTabs!.CurrentTab = 1;
             return SmokeResult.Running;
         }

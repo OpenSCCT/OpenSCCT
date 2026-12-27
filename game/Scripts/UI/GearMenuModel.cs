@@ -231,7 +231,10 @@ public sealed class GearMenuModel
 
     public int RequiredLevel(string path) => Sidearms.Find(path)?.Level ?? EquipmentUnlocks.RequiredLevel(path);
 
-    public string Restriction(string path) => !Unrestricted && Math.Max(1, CurrentLevel) < RequiredLevel(path)
+    /// <summary>The session keeps this equipment from the player until a higher level.</summary>
+    public bool LevelLocked(string path) => !Unrestricted && Math.Max(1, CurrentLevel) < RequiredLevel(path);
+
+    public string Restriction(string path) => LevelLocked(path)
         ? "Requires level " + RequiredLevel(path) + "."
         : "Disabled by the host's equipment rules.";
 
