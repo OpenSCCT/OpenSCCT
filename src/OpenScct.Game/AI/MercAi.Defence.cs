@@ -34,9 +34,6 @@ public sealed partial class MercAi
     /// <summary>Where the post is that he guards or walks to (tests).</summary>
     internal FVector? PostFloor => _post is null ? null : _postFloor;
 
-    /// <summary>The objectives this merc defends (diagnostics).</summary>
-    public IReadOnlyList<SObjectiveTrigger> Sector => _sector;
-
     /// <summary>True when the brain asked for the scope at <paramref name="now"/> (this tick's plan); the controller presses the key.</summary>
     public bool WantsScope(float now) => _scopeWantAt == now;
 
@@ -124,16 +121,7 @@ public sealed partial class MercAi
             }
         }
 
-        foreach (SPAWNDEFENSE mate in World.Level.DynamicActors<SPAWNDEFENSE>())
-        {
-            if (!ReferenceEquals(mate, Pawn) && mate is { bDeleteMe: false, Health: > 0, bSleeping: false, bLyingOnGround: false } &&
-                (contact.Position - mate.Location).Size() < mine)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return MateNearerTo(contact.Position);
     }
 
     private void Guard(float now, ref AiPlan plan)

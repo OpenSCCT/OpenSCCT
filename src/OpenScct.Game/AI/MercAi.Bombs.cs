@@ -89,12 +89,20 @@ public sealed partial class MercAi
     private float _bombAimSince = -1f;
 
     /// <summary>A bullet from the rifle reaches the charge from here (any damage defuses it), within the rifle's range.</summary>
-    private bool CanShootBomb(SBombTargetObjectiveTrigger bomb)
+    internal bool CanShootBomb(SBombTargetObjectiveTrigger bomb)
     {
         if (Pawn.MyWeapon is not SWeaponDefense || Pawn.Physics != EPhysics.PHYS_Walking) return false;
         if (ReferenceEquals(bomb, _bombShotAt) && _bombShots >= AiK.BombShotTries) return false;
         float d = (bomb.Location - AiSight.Eye(Pawn)).Size();
         return d > 120f && d < EngageRange && !ShotBlocked(bomb.Location);
+    }
+
+    /// <summary>Counts a shot at the charge that is planted at <paramref name="bomb"/> now.</summary>
+    internal void NoteBombShot(SBombTargetObjectiveTrigger bomb)
+    {
+        if (!ReferenceEquals(bomb, _bombShotAt)) _bombShots = 0;
+        _bombShotAt = bomb;
+        _bombShots++;
     }
 
     /// <summary>
@@ -104,13 +112,7 @@ public sealed partial class MercAi
     /// </summary>
     private void ShootBomb(SBombTargetObjectiveTrigger bomb, float now, ref AiPlan plan)
     {
-        if (!ReferenceEquals(bomb, _bombShotAt))
-        {
-            _bombShotAt = bomb;
-            _bombShots = 0;
-            _bombAimSince = -1f;
-        }
-
+        if (!ReferenceEquals(bomb, _bombShotAt)) _bombAimSince = -1f;
         Follower.Clear();
         plan.Keys = default;
         plan.MoveYaw = null;
@@ -138,7 +140,7 @@ public sealed partial class MercAi
         if (_bombAimSince < 0f) _bombAimSince = now;
         if (now - _bombAimSince < Bot.ReactionTime || now - _bombShotTime < AiK.ScopeShotSeconds || TeammateInTheWay(bomb.Location)) return;
         _bombShotTime = now;
-        _bombShots++;
+        NoteBombShot(bomb);
         if (scope) ScopedShots++;
         plan.Keys.Press(AiCommand.Fire);
         plan.Keys.bFire = 1;

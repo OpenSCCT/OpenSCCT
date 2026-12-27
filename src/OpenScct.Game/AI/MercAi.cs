@@ -14,6 +14,9 @@ public static class MercAiK
     /// <summary>The torch stays lit this long after he last had a use for it, and the laser this long.</summary>
     public const float TorchKeepSeconds = 8f, LaserKeepSeconds = 2f;
 
+    /// <summary>Hit by somebody unseen he keeps looking to where it came from this long before he looks round.</summary>
+    public const float HurtLookSeconds = 2.5f;
+
     /// <summary>A downed spy is finished from this far (path start distance, uu).</summary>
     public const float FinishRange = 1500f;
 
@@ -118,12 +121,12 @@ public sealed partial class MercAi : AiBrain
     private float _errorAt = -10f;
     private float _burstStart = -1f;
     private float _pauseUntil;
-    private float _strafeAt;
-    private bool _strafeLeft;
+    private readonly bool _strafeLeft;
     private SObjectiveTrigger? _post;
     private FVector _postFloor;
     private float _postUntil;
     private float _lookAt;
+    private float _hurtFaced = -100f;
     private int _lookYaw;
     private FVector _investigate;
     private AiContact? _investigating;
@@ -245,6 +248,8 @@ public sealed partial class MercAi : AiBrain
         _postUntil = 0f;
         _downed = null;
         _investigating = null;
+        _respondTo = null;
+        _bombShotAt = null;
         DropErrand();
         Search.Reset();
         _inSmokeSince = -1f;
@@ -263,6 +268,8 @@ public sealed partial class MercAi : AiBrain
     protected override int Choose(float now)
     {
         _bomb = ArmedBomb();
+        // The shots counted at a charge are for that charge: the next one planted there starts afresh.
+        if (_bombShotAt is not { bDeleteMe: false, bActive: true, bTriggering: true }) _bombShotAt = null;
         if (_bomb is not null && !ImmediateBombThreat() && BombIsMine(_bomb)) return GDefuse;
         if (Goal == GFrag && _fragPhase is > 0 and < 4 && now - _fragPhaseAt < 2.5f)
         {
@@ -285,7 +292,9 @@ public sealed partial class MercAi : AiBrain
                 MercSmokeTactics.LastSeenShot(World, AiSight.Eye(Pawn), c, now, out _, Difficulty.UsesGadgets ? 7f : 2.5f)) &&
                 (c.Position - Pawn.Location).Size() < EngageRange)
             {
-                if (_target is null || (c.Position - Pawn.Location).SizeSquared() < (_target.Position - Pawn.Location).SizeSquared())
+                // The nearest, one on his feet before one on the floor.
+                if (_target is null || (Standing(c) != Standing(_target) ? Standing(c)
+                    : (c.Position - Pawn.Location).SizeSquared() < (_target.Position - Pawn.Location).SizeSquared()))
                 {
                     _target = c;
                 }
@@ -303,26 +312,45 @@ public sealed partial class MercAi : AiBrain
             options[n++] = new AiOption(GEngage, 2f);
         }
 
-        // A spy it saw go down: finish him (the finishing move, or the rifle) before he gets up.
+        // A spy it saw go down: finish him (the finishing move, or the rifle) before he gets up. One on his feet in sight
+        // can shock, grab or wake him meanwhile: he comes first, by more than the bonus for a goal just taken.
         if (DownedSpy(now) is { } downed)
         {
             _downed = downed;
-            options[n++] = new AiOption(GFinish, 2.2f);
+            options[n++] = new AiOption(GFinish, _target is { } up && Standing(up) ? 1.4f : 2.2f);
         }
 
         _alert = HackAlert();
+        if (_alert is null) _respondTo = null; // A new hack at the same terminal is answered from a vantage again.
         if (_alert is not null)
         {
             (bool assigned, _responseCover, _responseApproach) = World.RespondTo(Bot, _alert, now);
             if (assigned) options[n++] = new AiOption(GRespond, _responseCover ? 1.35f : 1.55f);
         }
 
-        // Hurt by someone it cannot see: turn and search where the nearest known spy was, or behind.
+        // Hit from quite another side than the one he looks for: this is somebody else.
+        if (_target is null && now - Bot.HurtAt < 3f && lost is { Visible: false } && lost.Time < Bot.HurtAt - 0.3f && !Pc.HitFrom.IsZero() &&
+            NavFollower.YawError(Pc.HitFrom.Rotation().Yaw & 0xFFFF, NavFollower.YawTo(Pawn.Location, lost.Position) & 0xFFFF) > 14000)
+        {
+            lost = null;
+        }
+
+        // Hurt by someone it cannot see: turn to where the hit came from.
         if (_target is null && now - Bot.HurtAt < 3f && lost is null)
         {
-            _investigate = Pawn.Location - Pawn.Rotation.Vector() * 300f;
+            if (_hurtFaced != Bot.HurtAt)
+            {
+                // The push of the hit says where it came from: that way first, whatever he was looking at.
+                _hurtFaced = Bot.HurtAt;
+                FVector from = new FVector(Pc.HitFrom.X, Pc.HitFrom.Y, 0f).SafeNormal();
+                if (from.IsZero()) from = Pawn.Rotation.Vector() * -1f;
+                _investigate = Pawn.Location + from * 300f;
+                _lookYaw = NavFollower.YawTo(Pawn.Location, _investigate) & 0xFFFF;
+                _lookAt = now + MercAiK.HurtLookSeconds;
+            }
+
             _investigateArrived = now;
-            options[n++] = new AiOption(GInvestigate, 1.1f);
+            options[n++] = new AiOption(GInvestigate, OffThePost(1.3f));
         }
 
         // A team mate firing or going down within reach, and nothing of its own to go on: have a look there.
@@ -339,6 +367,18 @@ public sealed partial class MercAi : AiBrain
 
                 options[n++] = new AiOption(GInvestigate, 0.9f);
             }
+        }
+
+        // A mine of the team went off within earshot, and nothing better to go on: somebody walked into it or shot it.
+        if (_target is null && lost is null && MineToLookAt(now) is { } blown)
+        {
+            if (Goal != GInvestigate || NavFollower.Horizontal(_investigate - blown) > 100f)
+            {
+                _investigate = blown;
+                _investigateArrived = -1f;
+            }
+
+            options[n++] = new AiOption(GInvestigate, OffThePost(1.25f));
         }
 
         if (lost is not null)
@@ -385,6 +425,12 @@ public sealed partial class MercAi : AiBrain
         return Pick(options[..n]);
     }
 
+    /// <summary>A hit or a mine going off takes a guard away even as he starts on his mines (the bonus for a new goal and all).</summary>
+    private float OffThePost(float score) => Goal == GGuard ? 1.9f : score;
+
+    /// <summary>In sight now and, as far as the merc can tell, on his feet.</summary>
+    private static bool Standing(AiContact c) => c.Visible && c.Confirmed && c.Pose is not { Downed: true } and not { Alive: false };
+
     /// <summary>
     /// The nearest spy the merc saw lying on the ground (a body on the floor, as the screen shows it): in sight now, or
     /// seen lying within <see cref="MercAiK.FinishMemorySeconds"/>.
@@ -398,9 +444,10 @@ public sealed partial class MercAi : AiBrain
             if (!c.BodyVisible && now - c.LastConfirmedAt < MercAiK.FallSeenSeconds && c.Pose is { Alive: true, Downed: false } &&
                 c.Pawn is SPawnAttaque { bLyingOnGround: true, Health: > 0, GlassEffect: 0 } fell &&
                 (fell.Location - Pawn.Location).Size() < MercAiK.FallSeenRange &&
+                AiSight.InView(fell.Location - AiSight.Eye(Pawn), Pc.Rotation, Pc.FovAngle) &&
                 World.LineOpen(AiSight.Eye(Pawn), fell.Location) && !World.SmokeBetween(AiSight.Eye(Pawn), fell.Location))
             {
-                // He watched him a moment ago: he knows where the shape dropped, and goes there with the torch.
+                // He watched him a moment ago and the fall was on his screen: he goes where the shape dropped, with the torch.
                 c.Pose = AiObservedPose.Capture(fell);
                 c.PoseTime = now;
                 c.Position = fell.Location;
@@ -520,6 +567,7 @@ public sealed partial class MercAi : AiBrain
 
     protected override void Act(float now, ref AiPlan plan)
     {
+        HearMines(now);
         if (WatchCameras(now, ref plan)) return;
         AdvanceObjectiveArcs(now);
         plan.Crouched = false;
@@ -800,20 +848,14 @@ public sealed partial class MercAi : AiBrain
         }
         else if (Difficulty.Skill >= AiSkill.Normal && range > 600f)
         {
-            if (now - _strafeAt > (Difficulty.Skill >= AiSkill.Hard ? 0.8f : 1.4f) * Bot.Personality.Tempo)
-            {
-                _strafeAt = now;
-                _strafeLeft = !_strafeLeft;
-            }
+            Strafe(now, ref plan);
+        }
 
-            if (_strafeLeft)
-            {
-                plan.Keys.BT_Left = 1;
-            }
-            else
-            {
-                plan.Keys.BT_Right = 1;
-            }
+        // A mate in the line: to where it is clear, rather than to stand and wait for him to move.
+        if (ClearLane(aimPoint, now, ref plan))
+        {
+            _burstStart = -1f;
+            return;
         }
 
         // At point blank the spy's body can block the muzzle (CheckIfCanFire, merc-rifle.md rule 3): the rifle does not
@@ -1288,9 +1330,10 @@ public sealed partial class MercAi : AiBrain
         return false;
     }
 
-    private bool TeammateInTheWay(FVector target)
+    private bool TeammateInTheWay(FVector target) => MateInLine(AiSight.Eye(Pawn), target);
+
+    private bool MateInLine(FVector eye, FVector target)
     {
-        FVector eye = AiSight.Eye(Pawn);
         FVector d = target - eye;
         float len2 = d.SizeSquared();
         if (len2 <= 0f)
@@ -1582,7 +1625,10 @@ public sealed partial class MercAi : AiBrain
 
         bool searching = Goal is GInvestigate or GRespond or GFinish;
         if (EmfSweep(now, mode, ref plan)) return;
-        if ((now - _visionAt > 4f || Goal == GFinish && now - _visionAt > 0.75f) && Goal != GEngage)
+        // A fight is no place for motion tracking, except for a spy whose body only the tracker shows, out of the torch's reach.
+        bool fighting = Goal == GEngage;
+        bool byTracker = fighting && _target is { BodyVisible: false } only && (only.Position - Pawn.Location).Size() > AiK.TorchReach;
+        if ((now - _visionAt > 4f || (fighting || Goal == GFinish) && now - _visionAt > 0.75f) && !byTracker)
         {
             // Motion tracking for a noise (something moved there) and on some dark posts; the torch (normal view)
             // for a terminal alert, since a hacker stands still and motion tracking does not show it.
@@ -1590,7 +1636,7 @@ public sealed partial class MercAi : AiBrain
             // tracking halves what the eye makes out and shows nothing of a spy who sits still.
             bool onTheWay = Goal == GInvestigate && _investigateArrived < 0f && _investigating is not { Visible: true };
             // With the torch forbidden it is all he has in the dark.
-            bool wantMotion = MotionAllowed && (onTheWay || (Goal == GGuard && _guardMotion) || !TorchAllowed && searching &&
+            bool wantMotion = MotionAllowed && !fighting && (onTheWay || (Goal == GGuard && _guardMotion) || !TorchAllowed && searching &&
                 _investigating is not { Visible: true }) &&
                 World.LightAround(Feet) < 0.2f;
             if (wantMotion != (mode == SGoggle.REN_MotionTrackingVision) && plan.Keys.Command2 == AiCommand.None)
