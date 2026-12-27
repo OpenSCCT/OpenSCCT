@@ -110,7 +110,7 @@ public sealed partial class SpotShadowLight : IDisposable
 
     /// <summary>
     /// The shadow map height the next set of lights uses (Reloaded's shadow_quality, <see cref="MapSizeFor"/>): read
-    /// when the first light of a map takes the shared atlas, so a change applies from the next map.
+    /// when a map takes the shared atlas (<see cref="Hold"/>), so a change applies from the next map.
     /// </summary>
     public static int MapSize { get; set; } = RenderK.SpotShadowMapSize;
 
@@ -239,7 +239,7 @@ public sealed partial class SpotShadowLight : IDisposable
         ArgumentNullException.ThrowIfNull(shape);
         Shape = shape;
         EnsureGlobals(pack);
-        if (!s_atlas.IsValid && !s_atlasPending && Array.TrueForAll(s_slots, x => x is null))
+        if (s_holds == 0 && !s_atlas.IsValid && !s_atlasPending && Array.TrueForAll(s_slots, x => x is null))
         {
             s_mapSize = MapSize;
         }
@@ -1099,7 +1099,11 @@ public sealed partial class SpotShadowLight : IDisposable
         image.Resize(RenderK.SpotCookieSize, RenderK.SpotCookieSize, Image.Interpolation.Bilinear);
         s_cookies.Add(image);
         s_cookieLayers.Add(cookie, s_cookies.Count);
-        ShaderGlobals.Set(s_cookiesName, Cookies());
+        if (!s_collecting)
+        {
+            ShaderGlobals.Set(s_cookiesName, Cookies());
+        }
+
         return s_cookies.Count;
     }
 
@@ -1211,7 +1215,7 @@ public sealed partial class SpotShadowLight : IDisposable
         _capture.Release();
         _staticCapture?.Release();
         _searchPlanes = null;
-        if (Array.TrueForAll(s_slots, s => s is null))
+        if (s_holds == 0 && Array.TrueForAll(s_slots, s => s is null))
         {
             ReleaseShared();
         }

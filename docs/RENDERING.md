@@ -509,8 +509,10 @@ washed out by the spots in front of them).
   hands, from its `LightName`.
 Cookies share a texture array (`svm_spot_cookies`, each resampled to 256 x 256; layer 0 white). Map and pack cookies
 come from retained CPU images. Each cookie is normalized once into a separate copy, leaving its source unchanged;
-adding another layer never reads earlier textures back from the GPU. The last light releases these copies, so map
-travel starts with a fresh cookie array.
+adding another layer never reads earlier textures back from the GPU. `MapSpotLights` registers every cookie of the map and
+the torch's while the map loads (`SpotShadowLight.Hold`) and keeps them with the shadow atlas until the map is left: a new
+global texture makes the engine build every material's uniform set again (about 20 ms), which showed when a light came
+into view. Leaving the map releases them, so map travel starts with a fresh cookie array.
 
 - Map LE_ESpotShadow lights (`MapSpotLights`, 364 over all maps) are not in the baked light: the bridge found FactD's
   lightmap uniform under the window patches the game draws with bar shadows (fix_plan I8), so every one that is on
@@ -548,8 +550,8 @@ travel starts with a fresh cookie array.
   `Laser` bone (NativeTickTorche is not decoded; the UE5 client found that bone). `On` follows LightType.
 - Shadow settings (rl:gfx.shadows): `shadow_quality` sets the map height of the spot shadow lights,
   256 x the quality as a power of two from 128 to 2048 (`SpotShadowLight.MapSizeFor`: 2 is the old fixed 512, the
-  first run's 3 gives 1024, the sandbox's 8 gives 2048, an 8192 x 8192 R32F atlas of 256 MB); it is read when the
-  first light of a map makes the shared atlas, so a change applies from the next map. `shadow_edge_smoothing`
+  first run's 3 gives 1024, the sandbox's 8 gives 2048, an 8192 x 8192 R32F atlas of 256 MB); it is read when a
+  map loads and makes the shared atlas, so a change applies from the next map. `shadow_edge_smoothing`
   switches the eight-lookup disc (`SpotShadowSoftRadius`, 1.5 texels) on or off. Reloaded's `shadow_optimized`
   (per-light resolution by screen size) is not done.
 
@@ -1246,7 +1248,8 @@ camera coordinate is clamped to [min - D/2, max + D/2] (D = m_DistanceToCamera);
 height, with grey vertex colour `round(255 x clamp((Falloff - d) / Falloff x FadeScale, 0, 1))` at distance d. A sheet
 is drawn while it lies in [min, max) of its axis, its grey is not 0 and it is within m_maxDistFromCamera of the camera;
 the walk stops at the first step that draws neither sheet. So only the nearest sheets show (OrphD: two each way at
-75 uu, grey 0.125) and a negative FadeScale (Stat*) draws nothing. Texture coordinates repeat once per m_RainMatScale
+75 uu, grey 0.125). A negative FadeScale shows sheets beyond Falloff instead: Stat* (Falloff 12, D 26, FadeScale -2)
+draws its nearest ones at 13 uu with grey 0.17. Texture coordinates repeat once per m_RainMatScale
 uu from a per-sheet offset; the material (StandardRainMaterial: FB_Translucent, drawn additive) pans them.
 
 Estimates: the per-sheet offsets (the game fills its 16-float table at run time), the TexFriendlyPanner as

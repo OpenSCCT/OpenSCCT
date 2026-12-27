@@ -292,6 +292,8 @@ public partial class PlayRoot : Node3D
                     DeviceViews.PreloadSkeletalProps(map, warmup.Samples);
                     LoadTimer.Mark("ready.security-skins");
                 }
+                _spyShadowProjector?.Prepare();
+                LoadTimer.Mark("ready.spy-shadow");
                 warmup.PreloadScene(this);
                 warmup.Begin(FinishLoading);
                 LoadTimer.Mark("ready.warmup-begin");

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using OpenScct.Core;
 using OpenScct.Provenance;
@@ -27,6 +28,7 @@ public sealed class MapSpotLights : IDisposable
     private readonly MapSpotLightBudget _budget = new(RenderK.SpotShadowMapLights);
     private readonly List<int> _drop = [];
     private readonly Plane[] _frustum = new Plane[6];
+    private bool _disposed;
 
     public MapSpotLights(RenderMap map, Node parent)
     {
@@ -42,7 +44,15 @@ public sealed class MapSpotLights : IDisposable
                 _bounds.Add(SpotShadowShape.Of(l, l.Echelon).InfluenceBounds(l.Location, l.Rotation));
             }
         }
+
+        // Every cookie the map's lights project, and the torch's: none is new to the shaders when its light comes into view.
+        SpotShadowLight.Hold(map.Pack, _lights.Select(l => Cookie(l) ?? PackCookie(SpotShadowShape.Of(l, l.Echelon!).Cookie))
+            .Append(PackCookie(RenderPack.TorchCookie)));
     }
+
+    private Image? Cookie(LightEntry light) => _map.Textures.GetImage(light.Echelon!.Texture);
+
+    private Image? PackCookie(string? name) => string.IsNullOrEmpty(name) ? null : _map.Pack?.Image(name);
 
     /// <summary>The map's LE_ESpotShadow lights.</summary>
     public int Count => _lights.Count;
@@ -54,6 +64,7 @@ public sealed class MapSpotLights : IDisposable
     [Provenance(ProvenanceKind.Estimated, "visible-first shadow budget with hysteresis and fading; the original's limit is not decoded")]
     public void Update(FVector camera)
     {
+        SpotShadowLight.BindShared();
         Camera3D? cameraNode = _parent.GetViewport().GetCamera3D();
         if (cameraNode is not null) ViewFrustum.Read(cameraNode, _frustum);
         _candidates.Clear();
@@ -90,8 +101,7 @@ public sealed class MapSpotLights : IDisposable
             if (!_drawn.TryGetValue(index, out SpotShadowLight? light))
             {
                 EchelonSpot e = l.Echelon!;
-                Image? cookie = _map.Textures.GetImage(e.Texture);
-                light = new SpotShadowLight(_parent, _map.Pack, SpotShadowShape.Of(l, e), cookie, cacheStatic: true)
+                light = new SpotShadowLight(_parent, _map.Pack, SpotShadowShape.Of(l, e), Cookie(l), cacheStatic: true)
                 {
                     Zone = l.OwnZoneOnly ? l.ZoneIndex : -1,
                     LightName = l.Name,
@@ -135,5 +145,10 @@ public sealed class MapSpotLights : IDisposable
         }
 
         _drawn.Clear();
+        if (!_disposed)
+        {
+            _disposed = true;
+            SpotShadowLight.ReleaseHold();
+        }
     }
 }
