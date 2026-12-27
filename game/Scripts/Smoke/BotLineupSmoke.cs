@@ -82,7 +82,7 @@ public sealed class BotLineupSmoke : SmokeTest
                 Type("BotName", "Shadow?");
                 Choose("BotSkill", 4);
                 Choose("BotStyle", 2);
-                ((CheckBox)Find("UsualGadgets")).ButtonPressed = false;
+                ((CheckBox)Find("VariedGadgets")).ButtonPressed = false;
                 break;
             case "merc":
                 Press("Bot1_2");

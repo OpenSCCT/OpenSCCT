@@ -21,7 +21,7 @@ public sealed class SteelSquatFragTests
         using var match = new AiBotMatch(new AiBotMatchSettings
         {
             Map = "SteeE", Maps = maps, Seed = 24,
-            Bots = [new ServerBotSpec("Spy", 0, quiet), new ServerBotSpec("Merc", 1, quiet)],
+            Bots = [new ServerBotSpec("Spy", 0, quiet), new ServerBotSpec("Merc", 1, quiet) { VariedKit = false }],
         });
 
         match.Step();

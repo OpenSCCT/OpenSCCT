@@ -520,7 +520,7 @@ Mercs of every skill carrying the rifle use its scope through the scope key
   a walk, a team goal, a traversal, a trap. The breath sway is corrected by re-aiming each tick; the bot does not hold
   its breath and stays on the first zoom level.
 
-Merc bots spawn with frags, mines, intel traps and a gas mask, subject to host equipment restrictions. Wall approaches
+Merc bots spawn with mines and a varied rest (see "Varied kits"), subject to host equipment restrictions. Wall approaches
 leave clearance above the floor; placements use the real eye height. Where a tracker beam has no opposite wall,
 the bot selects the launcher's available presence detector instead.
 
@@ -603,6 +603,17 @@ does not evade. The creep is kept for the dark: when the light on the spy, as a 
 above 0.25 (the level the hide choice calls dark; a map without light data reads 0.6 everywhere), the merc sees the
 spy whatever its speed and the bot walks on at full speed (with creeping everywhere, Normal spies crossed TestBox at
 88 uu/s under the guards' eyes and reached a terminal in 1 of 12 matches).
+
+### Varied kits (`BotKits`, Equipment/BotKits.cs)
+
+A bot whose host chose no gadgets gets a mix of those the match allows. The deal comes from the match seed, so another
+match gives other kits and a bot keeps its own through its lives.
+
+- A spy gets one gadget to get away with (smoke, flash-bang or chaff). Two or three spies get different ones.
+- A merc gets his mines, which the defence is built on. With one gadget slot, mercs take turns at frags and mines.
+- The other slots are dealt from the shuffled rest, each bot taking the cards after its team mate's. Two spies with four
+  slots carry every other spy gadget between them.
+- `ServerBotSpec.VariedKit = false` gives the standard kit, which most bot tests use.
 
 ### Spy gadgets (`SpyGadgets`, SpyGadgets.cs)
 
