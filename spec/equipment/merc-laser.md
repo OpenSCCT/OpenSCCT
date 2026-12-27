@@ -147,7 +147,7 @@ passes follow the texture's lit core and respect the first-person weapon stencil
 The local beam uses the weapon's current drawn `FX` pose, including movement and action channels. A fixed neutral
 idle pose calibrates the sight; jumps and reloads rotate it with the barrel rather than keeping its end at the
 screen centre. Both its calibration trace and muzzle use the same interpolated camera frame. Mixing the
-simulation eye/desired rotation with the drawn weapon caused sidearm laser jitter between ticks. This visual
+simulation eye/desired rotation with the drawn weapon caused laser jitter between ticks. This visual
 placement does not change the simulation's shot or spy-marking traces.
 
 ## Rewrite authority (2026-11-03)

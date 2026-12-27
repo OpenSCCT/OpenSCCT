@@ -14,7 +14,7 @@ internal sealed partial class PlayerPortal
     private static readonly IReadOnlyDictionary<string, ShowcaseImage> ShowcaseImages = new Dictionary<string, ShowcaseImage>
     {
         ["play"] = new("showcase-play.webp", "Create Session showing installed maps and match settings.", "Installed maps and match settings in Create Session."),
-        ["equipment"] = new("showcase-sidearm.webp", "A Desert Eagle with its default finish during a Steel Squat match.", "The default Desert Eagle in a Steel Squat match."),
+        ["equipment"] = new("showcase-cloak.webp", "A cloaked spy on Aquarius with the suit energy meter visible.", "The spy cloak and its energy meter on Aquarius."),
         ["hub"] = new("showcase-hub.webp", "A spy in the OpenSCCT community hub.", "The community hub viewed as a spy."),
         ["replays"] = new("showcase-replays.webp", "A recorded Aquarius bot match playing in OpenSCCT.", "Playback of a recorded bot match on Aquarius."),
         ["player"] = new("showcase-scoreboard.webp", "The round scoreboard shows Spy and Mercenary teams in an Aquarius practice match.", "The round scoreboard shows public scores and delayed combat counters."),

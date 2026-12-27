@@ -793,12 +793,11 @@ by the target map; omitting it keeps the current mode when playable, otherwise t
 Ctrl+C, SIGTERM and `close` tell the players and the master before
 stopping.
 
-### Extra weapons
+### Merc weapons
 
-Mercs have the three original guns. The **Extra weapons** row in Create Session and the lobby gives them the added guns,
-attachments and a sidearm instead (`spec/additions/equipment-unlocks.md`). A dedicated server uses the `extraWeapons`
-config field (default `false`) or the console's `set extraweapons on|off`. The protocol keeps the older
-`?SvmRifles=` and `?SvmSidearms=` options.
+Mercs always have the three original guns. Releases up to 0.8.172 had host options for added guns and pistols. Their
+`?SvmRifles=` and `?SvmSidearms=` options are always sent as 0 and ignored when read
+([retired weapons](../spec/additions/retired-weapons.md)).
 
 ### Practice servers
 

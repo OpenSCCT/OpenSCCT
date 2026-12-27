@@ -35,13 +35,8 @@ internal static class GameAdditions
                 "/wiki/practice", "Practice and tutorials"),
         ]),
 
-        new("equipment", "Equipment and player options", "Loadouts, sidearms, cloak and view controls.",
+        new("equipment", "Equipment and player options", "Loadouts, cloak and view controls.",
         [
-            // spec/additions/merc-sidearms.md; src/OpenScct.Core/Engine/Sidearms.cs.
-            new("sidearms", "Mercenary sidearms", "With the Extra weapons rule on, mercenaries carry a pistol in a dedicated sidearm slot.",
-                ["Your sidearm leaves all gadget slots available.", "Five pistols have different ammunition, firing and reload characteristics.", "Pistols unlock as you gain levels. Offline, LAN and practice sessions offer the full selection."],
-                "/wiki/gadgets-and-loadouts#sidearms", "Sidearm and loadout guide"),
-
             // docs/HUD.md, Options and settings; docs/MENUS.md, Role configuration.
             new("cloak", "Spy cloak", "Spies have a cloak ability with its own control.",
                 ["It does not use a gadget slot and shares energy with the shocker.", "Cloak can activate with any remaining energy when its movement and weapon restrictions allow it. Energy drains continuously while it is on and recharges after it finishes fading out.", "Hold the control to stay cloaked, or choose Toggle to switch cloak on and off with a press."],

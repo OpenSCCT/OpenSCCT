@@ -25,22 +25,19 @@ without stretching to the width of padded sleeves. The source PNGs are unchanged
 Gold artwork is RGB paint like other finishes; its
 reflective response remains the runtime material's masked gold sheen.
 
-[content/svmbuild/fitted.py](../content/svmbuild/fitted.py) reads every primitive of authored sidearms, including
-independent vertex buffers and scene transforms. Retail meshes retain their existing
-bind-pose reader. The baker needs the actual model; missing geometry is an error,
+[content/svmbuild/fitted.py](../content/svmbuild/fitted.py) lays each finish on the retail mesh in its bind pose.
+The baker needs the actual model; missing geometry is an error,
 not permission to draw a pattern across the UV atlas.
 
 Weapon finishes use receiver, barrel, magazine and small-part classification. Retail
-lower-frame profiles identify grips welded into the receiver; authored pistols use
-their common mechanical coordinate frame. Head coverings, gloves, boots, grip frames
+lower-frame profiles identify grips welded into the receiver. Head coverings, gloves, boots, grip frames
 and small parts get the actual skin motif in their own local frames at the same
 physical texture scale as the main panels,
 including nebulae, flames and camouflage. Original
 weave, grip and moulded detail is retained. Boots include the shafts weighted to calf bones.
 Displays, exposed skin and equipment markings retain their original material.
 Atlas exclusions are for the current retail
-UV layouts and must be reviewed when those layouts change. Authored arm bone names
-are mapped separately so fingers cannot be classified as sleeves.
+UV layouts and must be reviewed when those layouts change.
 
 ## Material masks
 
@@ -57,7 +54,7 @@ python tools/assets/preview_fitted_skins.py --workers 4
 ```
 
 This stages full-size textures and masks under `local/fitted-skins-review`, renders
-both sides of all 13 reference models, and writes `index.html`, readable contact-sheet
+both sides of every reference model, and writes `index.html`, readable contact-sheet
 pages and a hash manifest. `--cap 512` is available for faster drafts; drafts cannot
 be installed. A coverage audit checks every model/finish against the original,
 including the spy's head and full boots and weapon grip/small-part regions.

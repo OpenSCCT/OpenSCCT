@@ -179,8 +179,7 @@ pawn presentation layouts require matching client and server builds; existing co
 `CombatFxView` per shot: SMuzzleSticky for the Shocker; SMuzzleGenerique and sMuzzleCanon for the rifle, with the
 SDouilleEmitter casing (first person at the rifle's FX_DOUILLE bone); each impact mark draws its class's decal texture
 (`ImpactMaterial`) and starts its spark emitter (SSparkBeton, SMetalSpark, SSparkWood, SSparkWater, SSparkShocker...).
-Every merc gun flashes, in first person and in the hands of other mercs and bots, except the suppressed pistol. The
-M4A1-S flashes too: it is as loud as the other rifles until a suppressor is fitted. The
+Every merc gun flashes, in first person and in the hands of other mercs and bots. The
 `muzzle-flash` smoke fires every gun in both views and, with a window, checks that the flash shows in the picture.
 
 Disabled Camnet cameras have a separate OpenSCCT status cue (`Fx/CamnetDisabledView`): a small amber X on the

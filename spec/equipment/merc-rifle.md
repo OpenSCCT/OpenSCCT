@@ -295,7 +295,6 @@ native TraceFire override (nat:SBase.SWeaponDefense_Shotgun.TraceFire at 0x10ab9
       OpenSCCT records each local `SpawnSFX` in a presentation counter, so the renderer retains shots raised before
       the next simulation tick and emits one flash per shot even when practice mode leaves ammunition unchanged.
       Reloading, revisiting the same weapon and replaying simulation ticks do not add flashes.
-      The added M4A1-S draws the same flash and light.
     - `AnimateWaiting`: moving faster than 10 uu/s loops FirstWalkStFd2 at rate `clamp(|V| * 0.006, 0, 3)` (tween 0
       after a landing clip, else 0.1 s), otherwise loops FirstWaitStFd2 if not already playing.
     - Global `AnimEnd`: channel 0 after FirstJumpStFd2 plays the fall clip when falling, else waits; after a landing or
@@ -308,9 +307,9 @@ native TraceFire override (nat:SBase.SWeaponDefense_Shotgun.TraceFire at 0x10ab9
     - OpenSCCT presentation: the original rifle, Uzi and shotgun use their authored landing recovery directly.
       Landing first tweens toward the clip's first (fully dipped) key for the original 0.2 s, with playback paused;
       advancing the recovery during that entry tween attenuates the dip. The entry time is included in the weapon
-      channel's completion timer. Custom sidearms retain their existing entry easing.
+      channel's completion timer.
       Their compensating neck and clavicle transforms keep the support hand on the gun; interpolating those local
-      joints into the idle or walk pose separates the grip. Custom sidearms retain their recovery easing.
+      joints into the idle or walk pose separates the grip.
       The `landing-blend` smoke applies the imported skeletal poses and checks both hands against their authored
       full landing dip and gun contact through low/high landings and idle/walk recoveries at 30, 60 and 144 FPS.
 

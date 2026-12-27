@@ -51,7 +51,7 @@ internal sealed partial class PlayerPortal
         body.Append(Section("Roles", "<div class=\"grid-two role-introductions\">" +
             "<article class=\"panel role-introduction spy-introduction\"><p class=\"eyebrow\">THIRD PERSON</p><h3>Spies</h3><p>Spies use a built-in cloak, gadgets and traversal routes to slip past defenders. In Story mode, they complete the map's objectives.</p>" +
             Link("/wiki/spy", "Spy guide", "text-link") + "</article>" +
-            "<article class=\"panel role-introduction merc-introduction\"><p class=\"eyebrow\">FIRST PERSON</p><h3>Mercenaries</h3><p>Mercenaries use firearms, detection equipment and traps to defend objectives in Story mode. Hosts can enable a dedicated sidearm slot.</p>" +
+            "<article class=\"panel role-introduction merc-introduction\"><p class=\"eyebrow\">FIRST PERSON</p><h3>Mercenaries</h3><p>Mercenaries use firearms, detection equipment and traps to defend objectives in Story mode.</p>" +
             Link("/wiki/mercenary", "Mercenary guide", "text-link") + "</article></div>"));
         body.Append(Section("Games and hubs online", "<div data-live=\"home-servers\">" + ServerTable(servers.Take(4)) + "</div>",
             "<div class=\"button-row\">" + LiveStatus + Link("/servers", "All games and hubs", "text-link") + "</div>"));

@@ -4,7 +4,7 @@ using OpenScct.Game.SBase;
 // The network shape of the carried pistols of releases up to 0.8.172, and nothing else. No game code spawns these
 // classes. They stay registered so the protocol hash is unchanged, older servers that still hand out pistols can be
 // joined, and older replays play. They have no model or sound of their own: a pistol is drawn as the merc's primary
-// gun, or as the original rifle where that is unknown (spec/additions/merc-sidearms.md).
+// gun, or as the original rifle where that is unknown (spec/additions/retired-weapons.md).
 
 namespace OpenScct.Game.Equipment
 {
