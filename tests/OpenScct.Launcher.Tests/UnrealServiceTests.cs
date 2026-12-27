@@ -203,8 +203,8 @@ public sealed class UnrealServiceTests
         Assert.Equal(New, File.ReadAllBytes(Path.Combine(installed.Folder, "data", "big.bin")));
         Assert.Equal(version, File.ReadAllBytes(Path.Combine(installed.Folder, "version.json")));
         Assert.Equal("shipping 0.1.0", File.ReadAllText(Path.Combine(installed.Folder, Shipping)));
-        // The previous version is kept for rollback.
-        Assert.True(Directory.Exists(Path.Combine(layout.Unreal, "versions", "0.1.0")));
+        // Nothing can switch back to the previous version, so it is not left on disk.
+        Assert.False(Directory.Exists(Path.Combine(layout.Unreal, "versions", "0.1.0")));
     }
 
     [Theory]

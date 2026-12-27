@@ -20,12 +20,17 @@ public sealed class VersionStore
 
     private readonly LauncherLayout _layout;
     private readonly TimeProvider _time;
+    private readonly bool _keepPrevious;
 
-    public VersionStore(LauncherLayout layout, TimeProvider? time = null)
+    /// <param name="layout">Where the versions live.</param>
+    /// <param name="time">The clock; the system's by default.</param>
+    /// <param name="keepPrevious">Keep the previous version on disk for <see cref="Rollback"/>. Only a launcher that offers the rollback needs it.</param>
+    public VersionStore(LauncherLayout layout, TimeProvider? time = null, bool keepPrevious = false)
     {
         ArgumentNullException.ThrowIfNull(layout);
         _layout = layout;
         _time = time ?? TimeProvider.System;
+        _keepPrevious = keepPrevious;
     }
 
     public InstallManifest LoadManifest() => InstallManifest.Load(_layout.Manifest);
@@ -238,7 +243,8 @@ public sealed class VersionStore
     }
 
     /// <summary>
-    /// Deletes version folders other than the current and the previous one, and leftovers of interrupted installs.
+    /// Deletes version folders other than the current and the pending one, and leftovers of interrupted installs. The
+    /// previous version stays only in a store that keeps it for a rollback.
     /// Folders in <paramref name="inUse"/> (a game is running from them) are kept. Returns what was deleted.
     /// </summary>
     public IReadOnlyList<string> Prune(IReadOnlyCollection<string> inUse)
@@ -255,7 +261,12 @@ public sealed class VersionStore
             keep.Add(current.ToString());
         }
 
-        if (Previous() is { } previous)
+        if (Pending() is { } pending)
+        {
+            keep.Add(pending.ToString());
+        }
+
+        if (_keepPrevious && Previous() is { } previous)
         {
             keep.Add(previous.ToString());
         }

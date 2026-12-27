@@ -64,12 +64,14 @@ public sealed class VersionStoreTests
         Assert.False(store.Rollback());
     }
 
-    [Fact]
-    public void PruneKeepsCurrentPreviousAndFoldersInUse()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PruneKeepsThePreviousVersionOnlyForARollback(bool keepPrevious)
     {
         using var dir = new TempDir();
         var layout = new LauncherLayout(dir.Combine("root"), LauncherPlatform.WindowsX64);
-        var store = new VersionStore(layout);
+        var store = new VersionStore(layout, keepPrevious: keepPrevious);
         foreach (string v in new[] { "0.1.0", "0.2.0", "0.3.0", "0.4.0" })
         {
             store.InstallFromZip(Zip(dir, v), V(v));
@@ -80,10 +82,26 @@ public sealed class VersionStoreTests
         store.Prune([layout.VersionDir("0.1.0")]);
 
         Assert.True(store.IsInstalled(V("0.4.0")));
-        Assert.True(store.IsInstalled(V("0.3.0")));
+        Assert.Equal(keepPrevious, store.IsInstalled(V("0.3.0")));
         Assert.True(store.IsInstalled(V("0.1.0")));
         Assert.False(store.IsInstalled(V("0.2.0")));
         Assert.False(Directory.Exists(Path.Combine(layout.Versions, ".staging-0.5.0-deadbeef")));
+    }
+
+    [Fact]
+    public void PruneKeepsAVersionThatWaitsForTheGameToClose()
+    {
+        using var dir = new TempDir();
+        var store = new VersionStore(new LauncherLayout(dir.Combine("root"), LauncherPlatform.WindowsX64));
+        store.InstallFromZip(Zip(dir, "0.1.0"), V("0.1.0"));
+        store.Activate(V("0.1.0"));
+        store.InstallFromZip(Zip(dir, "0.2.0"), V("0.2.0"));
+        store.MarkPending(V("0.2.0"));
+
+        store.Prune([]);
+
+        Assert.Equal(V("0.1.0"), store.Current());
+        Assert.Equal(V("0.2.0"), store.Pending());
     }
 
     [Fact]

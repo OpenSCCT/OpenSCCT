@@ -132,7 +132,7 @@ public sealed class UpdateServiceTests
             games.Games.Clear();
             Assert.Equal(InstallOutcome.Activated, service.TryFinishPending());
             Assert.Equal(SemVersion.Parse("0.2.0"), store.Current());
-            Assert.Equal(SemVersion.Parse("0.1.0"), store.Previous());
+            Assert.False(Directory.Exists(layout.VersionDir("0.1.0")));
         }
     }
 

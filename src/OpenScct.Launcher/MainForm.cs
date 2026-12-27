@@ -376,6 +376,7 @@ internal sealed partial class MainForm : Form
     {
         base.OnShown(e);
         _service.TryFinishPending();
+        _service.RemoveOldVersions();
         FinishUnrealSwitch();
         RefreshLocal();
         _pendingTimer.Start();

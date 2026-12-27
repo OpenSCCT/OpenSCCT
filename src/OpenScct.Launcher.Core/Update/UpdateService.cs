@@ -262,6 +262,12 @@ public sealed class UpdateService
         return pending is null ? null : FinishSwitch(pending);
     }
 
+    /// <summary>
+    /// Deletes the versions nothing needs any more, such as one an older launcher kept or one a game still used at the
+    /// last update. Call on start, before any install.
+    /// </summary>
+    public void RemoveOldVersions() => _store.Prune(VersionDirsInUse());
+
     /// <summary>Downloads and verifies the launcher exe of <paramref name="release"/> and stages it for the swap on restart.</summary>
     public async Task StageLauncherAsync(VersionedRelease release, LauncherSwap swap, IProgress<DownloadProgress>? progress, CancellationToken cancel)
     {

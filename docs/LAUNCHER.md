@@ -143,8 +143,8 @@ list, or when a file's asset can no longer be found. Before it writes anything, 
 has room for the downloads and the new version folder, and says how much space is needed if not. If the current
 version's folder is damaged (its `version.json` is missing or unreadable), installing the same version again
 moves that folder aside and rebuilds it. If the game is running, the new version becomes current when the game closes. The running game is a process
-named `OpenSCCTUnreal` or `OpenSCCTUnreal-Win64-Shipping` started from `unreal\`. Cleanup keeps the current and
-previous versions. The launcher never updates itself from these releases.
+named `OpenSCCTUnreal` or `OpenSCCTUnreal-Win64-Shipping` started from `unreal\`. Cleanup keeps only the
+current version. The launcher never updates itself from these releases.
 
 **What it passes to the game.** The launcher starts `versions\<version>\OpenSCCTUnreal.exe` from its own folder,
 with the completed local Steam build as its content root. If the required files are missing, select Chaos Theory's Steam folder and build again. With custom maps enabled, the
@@ -333,7 +333,8 @@ The shared `game-files` prerelease stores the files downloaded by the launcher:
 The updater reuses unchanged files from the current and previous installations, then downloads and
 verifies missing files. Downloads resume where supported. It installs into a staging directory and
 switches `install.json` atomically. A running game keeps its version; the switch waits until it exits.
-Cleanup retains the current and previous builds and avoids paths used by running games.
+Cleanup then deletes the older builds, except one that a running game still uses. That one goes at the next
+launcher start. The Linux launcher also keeps the previous build, because it can switch back to it.
 
 **Keep the `game-files` release and every asset referenced by a published file list, patches included.** Older game
 versions can depend on those files. The publishing script stops before the release reaches 990 assets.

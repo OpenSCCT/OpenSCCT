@@ -39,7 +39,7 @@ internal sealed class LauncherController : IDisposable
         Layout = layout;
         _http = http;
         _games = games ?? new GameProcessProbe(layout.Platform);
-        Store = new VersionStore(layout);
+        Store = new VersionStore(layout, keepPrevious: true);
         Packs = new ContentStore(layout.Packs, http);
         Settings = LauncherSettings.Load(layout.Settings);
         _steamContent = new GodotSteamContent(layout);
