@@ -160,7 +160,8 @@ public sealed class BotLineupTests
         SPlayerController shadow = Bot(rig, "Shadow"), red = Bot(rig, "Big Red");
         Assert.Equal([Smoke, Flash], GadgetsOf(shadow));
         Assert.Equal([Mask, Mines], GadgetsOf(red));
-        Assert.Equal(MercPrimarySelection.Shotgun, ((SBasePawn)red.Pawn!).MyWeapon!.GetUcClass().Path, ignoreCase: true);
+        // His saved added gun gives the original one while the Extra weapons rule is off.
+        Assert.Equal(MercPrimarySelection.OriginalShotgun, ((SBasePawn)red.Pawn!).MyWeapon!.GetUcClass().Path, ignoreCase: true);
         Assert.Equal(SpySuit.Packed, Seen(client, "Shadow")!.SvmLook);
         Assert.Equal(MercSuit.Packed, Seen(client, "Big Red")!.SvmLook);
         // The bots' AI is the game's own business: only this check looks inside.
@@ -206,7 +207,7 @@ public sealed class BotLineupTests
         SPlayerController red = Bot(rig, "Big Red");
         string carried = Assert.Single(GadgetsOf(red));
         Assert.NotEqual(Mines, carried);
-        Assert.False(MercPrimarySelection.RequiresRifleOption(((SBasePawn)red.Pawn!).MyWeapon!.GetUcClass().Path));
+        Assert.True(MercPrimarySelection.IsLegacy(((SBasePawn)red.Pawn!).MyWeapon!.GetUcClass().Path));
     }
 
     private static List<SPlayerController> Bots(OnlineRig rig)
