@@ -40,7 +40,7 @@ public static class UcText
 
     /// <summary>The localized value of <paramref name="property"/> in class <paramref name="classPath"/>, or <paramref name="fallback"/>.</summary>
     public static string Get(string classPath, string property, string fallback) =>
-        NeutralPlayerText.Apply(classPath, property, -1,
+        Shown(classPath, property, -1,
             Find(classPath, property) is { ValueKind: JsonValueKind.String } v ? v.GetString() ?? fallback : fallback);
 
     /// <summary>Element <paramref name="index"/> of a localized static array, or <paramref name="fallback"/>.</summary>
@@ -65,7 +65,7 @@ public static class UcText
             JsonValueKind.Array when index >= 0 && index < v.GetArrayLength() => (e = v[index]).ValueKind != JsonValueKind.Undefined,
             _ => false,
         };
-        return NeutralPlayerText.Apply(classPath, property, index,
+        return Shown(classPath, property, index,
             found && e.ValueKind == JsonValueKind.String ? e.GetString() ?? fallback : fallback);
     }
 
@@ -85,9 +85,13 @@ public static class UcText
         int index = 0;
         foreach (JsonElement e in v.EnumerateArray())
         {
-            list.Add(NeutralPlayerText.Apply(classPath, property, index++, e.ValueKind == JsonValueKind.String ? e.GetString() ?? string.Empty : string.Empty));
+            list.Add(Shown(classPath, property, index++, e.ValueKind == JsonValueKind.String ? e.GetString() ?? string.Empty : string.Empty));
         }
     }
+
+    /// <summary>The text as the player sees it: OpenSCCT's own wording where it has one, else the content's with its misspellings corrected.</summary>
+    private static string Shown(string classPath, string property, int index, string text) =>
+        TextCorrections.Apply(NeutralPlayerText.Apply(classPath, property, index, text));
 
     private static JsonElement? Find(string classPath, string property)
     {
