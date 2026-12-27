@@ -1837,7 +1837,12 @@ public sealed partial class SpyAi : AiBrain
         int mode = AiSight.RendMapOf(Pc);
         bool smoke = World.InSmoke(Pawn.Location, 400f);
         float light = World.LightAround(Feet);
-        int want = smoke ? SGoggle.REN_ThermalVision : light < 0.12f ? SGoggle.REN_NightVision : SGoggle.REN_DynLight;
+        // What the match's rules leave him: thermal also shows a body in the dark, night vision nothing in smoke.
+        bool thermal = Pc.GameReplicationInfo is not { bAvlb_SPY_ThermalVision: false };
+        bool night = Pc.GameReplicationInfo is not { bAvlb_SPY_NightVision: false };
+        int want = smoke && thermal ? SGoggle.REN_ThermalVision
+            : light < 0.12f && !smoke ? night ? SGoggle.REN_NightVision : thermal ? SGoggle.REN_ThermalVision : SGoggle.REN_DynLight
+            : SGoggle.REN_DynLight;
         if (want == mode)
         {
             return;

@@ -67,39 +67,10 @@ public partial class SGadTazerLauncher
         }
 
         FCoords fx = CombatServices.Ports(this).BoneCoords(weapon, SWeaponDefense.FxBone);
-        FVector aimFrom = fx.Origin - fx.XAxis * K.TazerAimPullBack;
-        FVector traceFrom = fx.Origin - fx.XAxis * K.TazerTracePullBack;
         STazerEmitter? last = null;
         foreach (SBasePawn p in GadgetWorld.Pawns(XLevel))
         {
-            FVector at = p.Location;
-            if (p.bLyingOnGround)
-            {
-                at.Z -= p.CollisionHeight * K.TazerLyingAimHeight;
-            }
-            else if (!p.bIsCrouched)
-            {
-                at.Z += K.TazerStandingAimRaise;
-            }
-
-            if (p.Health <= 0 || ReferenceEquals(p, merc) || p.m_AttackedBy is not null || p.bStickyShocking)
-            {
-                continue;
-            }
-
-            float dist = (at - aimFrom).Size();
-            if (!(dist < fBulletRange) ||
-                !(SvmMath.Cos((fBulletRange - dist) * K.TazerConeScale + K.TazerConeMin) < (fx.XAxis | (at - aimFrom).SafeNormal())))
-            {
-                continue;
-            }
-
-            if (p.bLyingOnGround)
-            {
-                at.Z += K.TazerLyingAimRaise;
-            }
-
-            if (LineBlocked(this, at, traceFrom))
+            if (!Reaches(merc, fx, p, out FVector at))
             {
                 continue;
             }
@@ -122,6 +93,45 @@ public partial class SGadTazerLauncher
         FVector x = fx.XAxis;
         var along = new FRotator(TruncRotator(SvmMath.Atan2(x.Z, SvmMath.Sqrt(x.X * x.X + x.Y * x.Y))), TruncRotator(SvmMath.Atan2(x.Y, x.X)), 0);
         SpawnBeam(merc, fx.Origin, along, merc);
+    }
+
+    /// <summary>True when a shot fired now would hit <paramref name="p"/> (the bots' test before they fire).</summary>
+    public bool Reaches(SBasePawn p) => OwnerPawn is { MyWeapon: { } weapon } merc &&
+        Reaches(merc, CombatServices.Ports(this).BoneCoords(weapon, SWeaponDefense.FxBone), p, out _);
+
+    /// <summary>The pawn filters, range, cone and line of a shot (tazer.md rules 3 and 4); <paramref name="at"/> is the point aimed at.</summary>
+    private bool Reaches(SBasePawn merc, in FCoords fx, SBasePawn p, out FVector at)
+    {
+        FVector aimFrom = fx.Origin - fx.XAxis * K.TazerAimPullBack;
+        FVector traceFrom = fx.Origin - fx.XAxis * K.TazerTracePullBack;
+        at = p.Location;
+        if (p.bLyingOnGround)
+        {
+            at.Z -= p.CollisionHeight * K.TazerLyingAimHeight;
+        }
+        else if (!p.bIsCrouched)
+        {
+            at.Z += K.TazerStandingAimRaise;
+        }
+
+        if (p.Health <= 0 || ReferenceEquals(p, merc) || p.m_AttackedBy is not null || p.bStickyShocking)
+        {
+            return false;
+        }
+
+        float dist = (at - aimFrom).Size();
+        if (!(dist < fBulletRange) ||
+            !(SvmMath.Cos((fBulletRange - dist) * K.TazerConeScale + K.TazerConeMin) < (fx.XAxis | (at - aimFrom).SafeNormal())))
+        {
+            return false;
+        }
+
+        if (p.bLyingOnGround)
+        {
+            at.Z += K.TazerLyingAimRaise;
+        }
+
+        return !LineBlocked(this, at, traceFrom);
     }
 
     /// <summary>A beam at the FX bone from <paramref name="Merc"/> to <paramref name="Target"/> (the merc himself: a miss).</summary>

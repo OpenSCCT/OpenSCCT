@@ -797,6 +797,12 @@ public sealed partial class MercAi : AiBrain
         bool pointBlank = NavFollower.Horizontal(c.Position - Pawn.Location) < MercAiK.PointBlank;
         bool muzzleBlocked = pointBlank && !Pc.CheckIfCanFire();
         bool reacted = c.VisibleSince >= 0f && now - c.VisibleSince >= Bot.ReactionTime;
+        if (reacted && c.BodyVisible && c.Pawn is SBasePawn near && Taser(now, near, range, ref plan))
+        {
+            _burstStart = -1f;
+            return;
+        }
+
         if (reacted && c.BodyVisible && c.Pawn is SBasePawn spy && Melee(now, spy, muzzleBlocked, ref plan))
         {
             _burstStart = -1f;
@@ -1105,7 +1111,9 @@ public sealed partial class MercAi : AiBrain
     {
         if (Difficulty.MeleeUse <= 0f || Pawn is not SPAWNDEFENSE merc || merc.bIsCrouched || merc.Physics != EPhysics.PHYS_Walking ||
             !Pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal) ||
-            (Pc.IManager?.HasUsableInteractions() ?? false) || (spy.bStickyShocking && Difficulty.Skill >= AiSkill.Hard))
+            (Pc.IManager?.HasUsableInteractions() ?? false) || (spy.bStickyShocking && Difficulty.Skill >= AiSkill.Hard) ||
+            // The charge and the elbow go over a spy on the floor.
+            spy.bLyingOnGround)
         {
             return false;
         }
@@ -1492,7 +1500,7 @@ public sealed partial class MercAi : AiBrain
             MercSmokeTactics.LastSeenShot(World, AiSight.Eye(Pawn), target, now, out _, 7f);
         if (Pawn is SPAWNDEFENSE { TorcheLaser: { } laser } && now - _torchAt > .5f)
         {
-            bool wantLaser = smokeShot && Difficulty.GadgetUse >= .5f && Equipment.WeaponAttachments.HasLaser(Pawn);
+            bool wantLaser = smokeShot && Difficulty.GadgetUse >= .5f && LaserAllowed && Equipment.WeaponAttachments.HasLaser(Pawn);
             if (wantLaser != laser.bInUse)
             {
                 plan.Keys.Press(AiCommand.GadLaserSwitch);
@@ -1500,10 +1508,13 @@ public sealed partial class MercAi : AiBrain
                 return;
             }
         }
+        int mode = AiSight.RendMapOf(Pc);
+        // A sweep in EMF ends whatever he does next: he sees no uncloaked spy in it.
+        if (mode == SGoggle.REN_EMFVision && EmfSweep(now, mode, ref plan)) return;
         if (smokeShot || _trapApproach) return;
+        if (Refill(now, ref plan)) return;
 
         bool searching = Goal is GInvestigate or GRespond or GFinish;
-        int mode = AiSight.RendMapOf(Pc);
         if (EmfSweep(now, mode, ref plan)) return;
         if ((now - _visionAt > 4f || Goal == GFinish && now - _visionAt > 0.75f) && Goal != GEngage)
         {
@@ -1512,7 +1523,9 @@ public sealed partial class MercAi : AiBrain
             // On the way to a noise only: once there (or with a shape in view) the search is by torch, since motion
             // tracking halves what the eye makes out and shows nothing of a spy who sits still.
             bool onTheWay = Goal == GInvestigate && _investigateArrived < 0f && _investigating is not { Visible: true };
-            bool wantMotion = (onTheWay || (Goal == GGuard && _guardMotion)) && Difficulty.GadgetUse >= 0.5f &&
+            // With the torch forbidden it is all he has in the dark.
+            bool wantMotion = MotionAllowed && (onTheWay || (Goal == GGuard && _guardMotion) || !TorchAllowed && searching &&
+                _investigating is not { Visible: true }) && Difficulty.GadgetUse >= 0.5f &&
                 World.LightAround(Feet) < 0.2f;
             if (wantMotion != (mode == SGoggle.REN_MotionTrackingVision) && plan.Keys.Command2 == AiCommand.None)
             {
@@ -1540,7 +1553,7 @@ public sealed partial class MercAi : AiBrain
         }
 
         bool dark = light < (torch.bInUse ? 0.35f : 0.15f);
-        bool wantTorch = dark && (searching || Goal == GEngage || _guardTorch);
+        bool wantTorch = TorchAllowed && dark && (searching || Goal == GEngage || _guardTorch);
         if (wantTorch != torch.bInUse)
         {
             plan.Keys.Press(AiCommand.GadTorcheSwitch);
@@ -1575,7 +1588,7 @@ public sealed partial class MercAi : AiBrain
             bool shows = false;
             foreach (AiContact c in Bot.Memory.Contacts) shows |= c.Visible;
             if (shows) _emfUntil = MathF.Max(_emfUntil, now + MercAiK.EmfLoseSeconds);
-            if (now >= _emfUntil && plan.Keys.Command2 == AiCommand.None)
+            if (now >= _emfUntil && now - _visionAt > 0.6f && plan.Keys.Command2 == AiCommand.None)
             {
                 plan.Keys.Press(AiCommand.SwitchHeadset, 2);
                 _visionAt = now;

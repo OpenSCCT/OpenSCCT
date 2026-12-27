@@ -439,6 +439,19 @@ In and around smoke (`MercAi.Smoke.cs`):
   and the edges in turn until the cloud thins. The search starts then.
 - A route that leads into a cloud waits at its edge.
 
+Bots under a host's rules (Alternate Mode):
+
+- Restricted gadgets are replaced as a player's are (`Loadouts.ApplyRestrictions`): the first allowed option not carried.
+- A merc with a **taser** (`MercAi.Kit.cs`) selects it when a spy in view is within 650 uu. By a roll a second on the
+  higher of gadget and melee use, he steps up to a spy within 330 uu for 1.5 s at most, rifle and charge held. He fires it
+  when the shot would reach the spy and no team mate. The rifle or the finishing move follows on the stunned spy.
+- A merc with a **back pack** fills a gadget that ran out from it in a quiet moment. As in the original the pack's own
+  share needs a full kit (as many gadgets as the team's count).
+- Switched off abilities are not tried: merc charge, spin, elbow, EMF, motion tracking, torch and laser; spy grab, night
+  and thermal vision. Without the torch a merc searches the dark in motion tracking. Without night vision a spy uses thermal in
+  the dark.
+- Bots do not use the flare launcher or the camera network: their light model does not know flares.
+
 Mercs and their own frags (`MercAi.Blast.cs`): a merc knows his own live frag at once and a mate's within 900 uu with a
 line to it after 0.6 of his reaction time. When its blast (500 uu plus 60) would reach him he runs to the nearest floor
 out of its reach or fully behind something, by open floor only since a door costs more time than the 2 s fuse. Routes

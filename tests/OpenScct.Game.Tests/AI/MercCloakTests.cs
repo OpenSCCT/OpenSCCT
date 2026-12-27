@@ -94,6 +94,9 @@ public sealed class MercCloakTests
             Assert.True(AiSight.ModeOf(s.Merc.Controller) == AiVisionMode.Emf || spy.DesiredGlassEffect == 0, "seen without EMF");
         });
         Assert.True(s.MercBrain.EmfSweeps > 0, trace.ToString());
+        // The sweep ends: he does not go on in EMF, which shows no uncloaked spy.
+        s.Spy.Pawn!.SetLocation(s.Spy.Pawn.Location + new FVector(0f, 0f, 4000f));
+        Assert.True(s.Until(() => AiSight.ModeOf(s.Merc.Controller) != AiVisionMode.Emf, 5f), "stuck in EMF");
         Assert.True(seen, trace.ToString());
     }
 
