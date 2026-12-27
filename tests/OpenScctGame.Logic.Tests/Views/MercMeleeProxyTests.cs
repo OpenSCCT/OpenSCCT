@@ -78,6 +78,12 @@ public sealed class MercMeleeProxyTests
 
         Run(2 * Sim.Hz);
         // Within 3 s of the spin: no second berserk, the elbow whiff.
+        // The bot walks on meanwhile, and beside a usable interaction Use means that instead of the elbow: wait until he is past it.
+        for (int i = 0; i < 5 * Sim.Hz && (pc.IManager?.HasUsableInteractions() ?? false); i++)
+        {
+            Run(1);
+        }
+
         Assert.True(pc.FindPawnToElbowShotAndGoForIt(true));
         bool struck = false;
         for (int i = 0; i < Sim.Hz && !struck; i++)
