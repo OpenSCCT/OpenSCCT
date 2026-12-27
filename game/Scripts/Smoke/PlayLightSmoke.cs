@@ -82,6 +82,8 @@ public sealed class PlayLightSmoke : SmokeTest
                 return Choices(tree);
             case 3:
                 return Tabs(tree);
+            case 4:
+                return LastTab(tree);
             default:
                 return RealJoin(tree);
         }
@@ -232,7 +234,7 @@ public sealed class PlayLightSmoke : SmokeTest
         return Go(3);
     }
 
-    /// <summary>E and Q step between Home and Play, but not while a question is open or a field takes the letters.</summary>
+    /// <summary>E and Q step between Home, Play and the Armoury, but not while a question is open or a field takes the letters.</summary>
     private SmokeResult Tabs(SceneTree tree)
     {
         if (_frames == 1)
@@ -266,9 +268,28 @@ public sealed class PlayLightSmoke : SmokeTest
         Expect(tree.CurrentScene == page, "Q left the page while a password was typed");
         page.ShownPlayRows[0].GrabFocus();
         Expect(field.Text.Length == 0, "a typed password stayed for another session");
+        Press(tree, Key.E);
+        Expect(tree.CurrentScene is ArmouryScreen, "E did not go to the Armoury");
+        return Go(4);
+    }
+
+    /// <summary>The last page with the bar: E stays there, Q goes back page by page.</summary>
+    private SmokeResult LastTab(SceneTree tree)
+    {
+        if (_frames < SettleFrames) return SmokeResult.Running;
+        if (_frames == SettleFrames)
+        {
+            Press(tree, Key.E);
+            Expect(tree.CurrentScene is ArmouryScreen, "E left the last page");
+            Press(tree, Key.Q);
+            Expect(tree.CurrentScene is ServerBrowserScreen, "Q did not go back to Play");
+            return SmokeResult.Running;
+        }
+
+        if (_frames < SettleFrames * 2) return SmokeResult.Running;
         Press(tree, Key.Q);
         Expect(tree.CurrentScene is MainMenu, "Q did not go back to Home");
-        return Go(4);
+        return Go(5);
     }
 
     /// <summary>A hosted session with a password, found by the search of this PC and joined on the side that is asked for.</summary>
