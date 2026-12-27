@@ -25,10 +25,7 @@ public sealed class CareerLightSmoke : SmokeTest
     private const string Master = "http://127.0.0.1:9";
 
     private static readonly Vector2I[] Sizes =
-    [
-        new(800, 600), new(1024, 768), new(1280, 720), new(1280, 800), new(1600, 900), new(1920, 1080),
-        new(2560, 1440), new(3440, 1440), new(3840, 1080), new(3840, 2160),
-    ];
+    LightSizes.All;
 
     private static readonly string[] States = ["overview", "new", "legacy", "signed-out", "prestige", "achievements", "earned", "general", "gadgets", "maps"];
 
@@ -137,7 +134,7 @@ public sealed class CareerLightSmoke : SmokeTest
         switch (state)
         {
             case "overview":
-                Expect(unlocks == 3 && matches == (size.X == 1280 && size.Y == 720 ? 3 : 4), where + $"{unlocks} unlocks and {matches} matches");
+                Expect(unlocks == 3 && matches == (size.Y is 720 or 768 && size.X >= 1280 ? 3 : 4), where + $"{unlocks} unlocks and {matches} matches");
                 Expect(Words(page).Contains("won of 13") && Words(page).Contains("Won") && Words(page).Contains("Lost"), where + "the record is missing");
                 break;
             case "new":

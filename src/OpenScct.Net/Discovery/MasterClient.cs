@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -13,6 +14,17 @@ namespace OpenScct.Net.Discovery;
 /// <summary>A master request that failed, with a message a player can read.</summary>
 public sealed class MasterException : Exception
 {
+    /// <summary>
+    /// True when all of <paramref name="error"/> is a master server that did not answer, or a request given up. A page
+    /// closed while its request is under way leaves such a task behind: nothing is wrong with the program.
+    /// </summary>
+    public static bool IsMissedAnswer(Exception? error) => error switch
+    {
+        AggregateException all => all.InnerExceptions.Count > 0 && all.Flatten().InnerExceptions.All(IsMissedAnswer),
+        MasterException or OperationCanceledException => true,
+        _ => false,
+    };
+
     public MasterException(string message, int statusCode = 0, Exception? inner = null)
         : base(message, inner)
     {

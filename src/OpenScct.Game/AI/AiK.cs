@@ -274,8 +274,17 @@ public static class AiK
     /// <summary>Seconds one roll for a frag at a contact stands.</summary>
     public const float FragRollSeconds = 4f;
 
+    /// <summary>The least chance of that roll for a merc whose host chose grenades as his only gadget.</summary>
+    public const float FragOnlyChance = 0.6f;
+
+    /// <summary>What his throw then scores above the usual one, so that the rifle does not win over it.</summary>
+    public const float FragOnlyBonus = 0.5f;
+
     /// <summary>A place a walker stuck at is avoided with the nodes this near it (uu).</summary>
     public const float StuckAvoidRadius = 64f;
+
+    /// <summary>How far (uu) a route keeps from a spot the walker felt somebody at (<see cref="NavFollower.Shun"/>).</summary>
+    public const float ShunRadius = 90f;
 
     /// <summary>The torch lights a place this near (uu): its light there decides the torch, as the light at the feet does.</summary>
     public const float TorchReach = 1200f;
