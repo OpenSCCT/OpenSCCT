@@ -33,6 +33,10 @@ public partial class ProgressSourceBar : HFlowContainer
         Add("Offline (this PC)", "SourceOffline", offline: true, group);
     }
 
+    /// <summary>The session being played or waited in belongs to an account, bots or not: nothing chosen for offline play is worn in it.</summary>
+    public static bool InOnlineSession(SceneTree tree) =>
+        tree.Root.GetNodeOrNull<OnlineService>(OnlineService.NodeName)?.Client is not null && !OfflineProgressStore.InOfflineSession;
+
     /// <summary>Opens on the progress the session being played or waited in uses, or keeps the choice outside one.</summary>
     public static void FollowSession(SceneTree tree)
     {

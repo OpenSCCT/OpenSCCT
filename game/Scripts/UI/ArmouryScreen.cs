@@ -282,8 +282,10 @@ public partial class ArmouryScreen : MenuPage
         bool offline = ProgressSourceBar.Offline;
         AccountInfo? account = offline ? OfflineProgressStore.Account : _service?.Account;
         var unlocked = new HashSet<string>(account?.Unlocked ?? [], StringComparer.Ordinal);
-        _help!.Text = offline
-            ? "Worn in offline sessions on this PC. Select a locked item to unlock it here without the challenge. This never unlocks anything online."
+        _help!.Text = offline && ProgressSourceBar.InOnlineSession(GetTree())
+            ? "Not worn in the current session, which is online even with only bots in it: you wear your Online (account) outfit there. To wear this one, tick Offline session on the Hosting tab of Create Session."
+            : offline
+            ? "Worn in offline sessions on this PC (Create Session, Hosting tab, Offline session). Select a locked item to unlock it here without the challenge. This never unlocks anything online."
             : "Worn on servers that use your account. Preview any item; equip unlocked items.";
         _sync!.Shown = !offline;
         _unlockAll!.Visible = offline;
