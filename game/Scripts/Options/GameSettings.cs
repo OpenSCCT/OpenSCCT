@@ -472,8 +472,8 @@ public enum MapBrowserView
 /// </summary>
 public sealed class GameSettings
 {
-    /// <summary>3: one frame cap applies everywhere.</summary>
-    public const int Version = 3;
+    /// <summary>3: one frame cap applies everywhere. 4: the renderer can be Automatic.</summary>
+    public const int Version = 4;
 
     public static readonly string[] Responses = ["Linear", "CurveSoft", "CurveMedium", "CurveAggressive"];
 
@@ -765,13 +765,17 @@ public sealed class GameSettings
 
     /// <summary>
     /// What draws a map: Standard is Godot's renderer; Fast is the game's own frame (Render/Rd), made for integrated
-    /// graphics, in beta. Fast hands vision modes, responsive smoke and outdoor-sky maps to Standard. From the next map.
+    /// graphics, in beta. Fast hands vision modes, responsive smoke and outdoor-sky maps to Standard. Automatic is Fast
+    /// on integrated graphics and Standard on a graphics card. From the next map.
     /// </summary>
     [JsonPropertyName("renderer")]
-    [Provenance(ProvenanceKind.Estimated, "OpenSCCT choice: Standard until Fast has been played (docs/PERFORMANCE-LOWEND-2026-11.md)")]
-    public string Renderer { get; set; } = "Standard";
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT choice: Fast draws about twice as many frames on integrated graphics (docs/PERFORMANCE-LOWEND-2026-11.md)")]
+    public string Renderer { get; set; } = "Automatic";
 
-    public static readonly string[] Renderers = ["Standard", "Fast"];
+    public static readonly string[] Renderers = ["Automatic", "Standard", "Fast"];
+
+    /// <summary>Whether a map is drawn by the Fast renderer on this kind of graphics.</summary>
+    public bool UsesFastRenderer(bool integratedGraphics) => Renderer == "Fast" || (Renderer == "Automatic" && integratedGraphics);
 
     /// <summary>Windows: opt the game out of power throttling (EcoQoS) at start (Reloaded's throttle_stop, experimental).</summary>
     [JsonPropertyName("throttle_stop")]
@@ -1062,6 +1066,9 @@ public sealed class GameSettings
                 ObjectiveVolume = off ? 0f : SoundVolume;
             }
         }
+
+        // Every older file holds "Standard", chosen or not: it was the default and all values are written.
+        if (FileVersion < 4 && Renderer == "Standard") Renderer = "Automatic";
 
         FileVersion = Version;
 

@@ -555,9 +555,9 @@ public partial class OptionsMenu : Control
             Section(g, "WebGPU", "The browser preview uses WebGPU. Graphics options are on the Display page.");
             return CreateSettingsEditor("Performance", g);
         }
-        Section(g, "Renderer", "Fast is a new renderer made for integrated graphics. It is in beta: switch back to Standard if a map looks wrong.");
+        Section(g, "Renderer", "Automatic uses Fast on integrated graphics and Standard on a graphics card. Fast is in beta: choose Standard if a map looks wrong.");
         Choice(g, "Renderer", "renderer", GameSettings.Renderers, _edit.Renderer, v => _edit.Renderer = v, v => v == "Fast" ? "Fast (beta)" : v);
-        _controls["renderer"].TooltipText = "Standard draws maps with the engine's renderer. Fast (beta) draws them the way the original game did and runs much quicker on integrated graphics. Vision modes and responsive smoke still use Standard. A change takes effect on the next map, not the one you are playing.";
+        _controls["renderer"].TooltipText = "Automatic picks the renderer that suits your graphics hardware. Standard draws maps with the engine's renderer. Fast (beta) draws them the way the original game did and runs much quicker on integrated graphics. Vision modes and responsive smoke still use Standard. A change takes effect on the next map, not the one you are playing.";
         Section(g, "Latency & power", "These settings require restarting the game.");
         Choice(g, "Reduce input lag (restart)", "low_latency_mode", GameSettings.LatencyModes, _edit.LowLatencyMode, v => _edit.LowLatencyMode = v);
         _controls["low_latency_mode"].TooltipText = "On uses double buffering. This can lower latency, but may reduce frame rate when vertical sync is enabled and your PC cannot keep up.";

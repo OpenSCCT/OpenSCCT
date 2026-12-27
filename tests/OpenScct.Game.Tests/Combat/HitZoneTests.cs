@@ -75,6 +75,25 @@ public sealed class HitZoneTests
     }
 
     [Fact]
+    public void AServerAndAClientTraceAtOnceThroughTheSharedInstance()
+    {
+        // Offline play: the listen server's thread and the player's client each trace in a world of their own.
+        System.Threading.Tasks.Parallel.For(0, 4, _ =>
+        {
+            var scene = new CombatScene();
+            (var _, SBasePawn spy) = scene.Player(true, new FVector(0f, 0f, 100f));
+            (var _, SBasePawn merc) = scene.Player(false, new FVector(-500f, 0f, 100f));
+            float headZ = spy.Location.Z + 0.87f * spy.CollisionHeight;
+            for (int i = 0; i < 5000; i++)
+            {
+                BoneTraceResult hit = TraceHitZones.Instance.TraceBone(merc, new FVector(500f, 0f, headZ), new FVector(-400f, 0f, headZ), true);
+                Assert.Same(spy, hit.Actor);
+                Assert.Equal(1, hit.PillTag);
+            }
+        });
+    }
+
+    [Fact]
     public void TheShooterIsNeverHitByHisOwnTrace()
     {
         var scene = new CombatScene();

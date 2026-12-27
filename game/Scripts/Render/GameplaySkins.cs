@@ -30,6 +30,8 @@ public static class GameplaySkins
     private const float BombGhostFrameRate = 3f;
 
     private static readonly Dictionary<string, Material[]> s_cache = new(StringComparer.OrdinalIgnoreCase);
+    private static RenderPack? s_bombGhostPack;
+    private static string s_bombGhostKey = string.Empty;
 
     private static readonly Dictionary<string, PackSkins> s_packSkins = new(StringComparer.OrdinalIgnoreCase);
 
@@ -124,7 +126,9 @@ public static class GameplaySkins
     [Provenance(ProvenanceKind.Decoded, "SGameplayObjectsTex.Object.FX_pose_bomb_fx Shader (Diffuse = Opacity = SelfIllumination = FX_pose_bomb, TwoSided); FX_pose_bomb AnimNext FX_pose_bomb_2 at 3 fps; FX_pose_bomb_heat HeatTexture = EMFTexture = FX_pose_bomb")]
     private static Material[] BombGhostFrames(RenderPack pack)
     {
-        string key = pack.Root + "|" + BombGhost;
+        // Asked for every armed bomb each frame: one key per pack.
+        string key = ReferenceEquals(pack, s_bombGhostPack) ? s_bombGhostKey : pack.Root + "|" + BombGhost;
+        (s_bombGhostPack, s_bombGhostKey) = (pack, key);
         if (s_cache.TryGetValue(key, out Material[]? cached))
         {
             return cached;

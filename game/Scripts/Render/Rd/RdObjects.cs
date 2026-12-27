@@ -32,6 +32,8 @@ internal sealed class RdObjects
         public required uint[] Indices;
         public required int VertexCount;
         public required bool Skinned;
+        /// <summary>Where the vertex bytes go back to once the GPU has its copy (a mesh rewritten in place), or null.</summary>
+        public System.Collections.Concurrent.ConcurrentBag<byte[]>? Spare;
     }
 
     public struct Draw
@@ -66,6 +68,8 @@ internal sealed class RdObjects
         /// <summary>A mesh rewritten in place (cloth): the version of its arrays the GPU copy holds, and its index list.</summary>
         public int Version = -1;
         public uint[]? Indices;
+        /// <summary>Vertex bytes the render thread is done with. Cloth is rewritten every frame it is in view.</summary>
+        public System.Collections.Concurrent.ConcurrentBag<byte[]>? Spare;
     }
 
     /// <summary>The current shape of a mesh that is rewritten in place (SoftBodyViews), as it was last written.</summary>
@@ -100,7 +104,9 @@ internal sealed class RdObjects
     private static Upload PackDynamic(DynamicSource source, SurfaceInfo surface)
     {
         Vector3[] positions = source.Positions;
-        var bytes = new byte[positions.Length * Stride];
+        surface.Spare ??= [];
+        // A kept buffer has the last frame's vertices: every byte below is written but the padding, which stays zero.
+        if (!surface.Spare.TryTake(out byte[]? bytes) || bytes.Length != positions.Length * Stride) bytes = new byte[positions.Length * Stride];
         for (int i = 0; i < positions.Length; i++)
         {
             Span<byte> v = bytes.AsSpan(i * Stride, Stride);
@@ -118,7 +124,7 @@ internal sealed class RdObjects
             for (int i = 0; i < source.Indices.Length; i++) surface.Indices[i] = (uint)source.Indices[i];
         }
 
-        return new Upload { Surface = surface.Id, Vertices = bytes, Indices = surface.Indices, VertexCount = positions.Length, Skinned = false };
+        return new Upload { Surface = surface.Id, Vertices = bytes, Indices = surface.Indices, VertexCount = positions.Length, Skinned = false, Spare = surface.Spare };
     }
 
     private sealed class SkinInfo

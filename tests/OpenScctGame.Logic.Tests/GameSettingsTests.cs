@@ -357,6 +357,19 @@ public sealed class GameSettingsTests : IDisposable
         Assert.Equal("defaults", GameSettings.Load(Path.Combine(_dir, "missing.json")).LoadNote);
     }
 
+    [Theory]
+    [InlineData("{ }", true, true)]
+    [InlineData("{ }", false, false)]
+    [InlineData("{ \"version\": 3, \"renderer\": \"Standard\" }", true, true)]
+    [InlineData("{ \"version\": 3, \"renderer\": \"Fast\" }", false, true)]
+    [InlineData("{ \"version\": 4, \"renderer\": \"Standard\" }", true, false)]
+    public void IntegratedGraphicsGetTheFastRendererUnlessStandardWasChosen(string json, bool integrated, bool fast)
+    {
+        GameSettings s = GameSettings.FromJson(json);
+        Assert.Equal(fast, s.UsesFastRenderer(integrated));
+        Assert.Equal(fast, GameSettings.FromJson(s.ToJson()).UsesFastRenderer(integrated));
+    }
+
     [Fact]
     public void ResolutionsParseAndKeysAreListed()
     {

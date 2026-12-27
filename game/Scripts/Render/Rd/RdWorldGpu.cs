@@ -1342,6 +1342,8 @@ internal sealed class RdWorldGpu
                 if (old.Skinned == upload.Skinned && _objectSurfaceBytes.GetValueOrDefault(upload.Surface) == (upload.Vertices.Length, upload.Indices.Length))
                 {
                     rd.BufferUpdate(old.Vertices, 0, (uint)upload.Vertices.Length, upload.Vertices);
+                    // BufferUpdate copied the bytes: the next rewrite of the mesh can have them.
+                    upload.Spare?.Add(upload.Vertices);
                     continue;
                 }
 

@@ -81,7 +81,8 @@ public static class SettingsApplier
         Render.SpotShadowLight.HighQualityFilter = s.HighQualityShadows;
         Render.Post.BloomPrefilter.Filtering = s.StableBloom;
         Render.RenderK.HighQualityVision = s.HighQualityVision;
-        Render.Rd.RdWorldRenderer.OwnFrameSetting = !OperatingSystem.IsBrowser() && s.Renderer == "Fast";
+        Render.Rd.RdWorldRenderer.OwnFrameSetting = !OperatingSystem.IsBrowser()
+            && s.UsesFastRenderer(RenderingServer.GetVideoAdapterType() == RenderingDevice.DeviceType.IntegratedGpu);
     }
 
     /// <summary>

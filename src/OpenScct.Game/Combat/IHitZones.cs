@@ -370,7 +370,10 @@ public sealed class TraceHitZones : IHitZones
 {
     public static readonly TraceHitZones Instance = new(EstimatedPillPose.Instance);
 
-    private readonly List<PillShape> _shapes = [];
+    // One list per thread, not per object: the shared instance serves the listen server's thread and the player's client
+    // at once in offline play.
+    [System.ThreadStatic]
+    private static List<PillShape>? t_shapes;
 
     public TraceHitZones(IPillPose pose)
     {
@@ -421,6 +424,7 @@ public sealed class TraceHitZones : IHitZones
 
         IPillPose pose = level.GetService<IPillPose>() ?? Pose;
         IPillHistory? past = level.GetService<IPillHistory>();
+        List<PillShape> shapes = t_shapes ??= [];
         foreach (Pawn p in level.DynamicActors<Pawn>())
         {
             if (p is not SBasePawn pawn || ReferenceEquals(pawn, source) || IsBaseOf(pawn, source) ||
@@ -430,9 +434,9 @@ public sealed class TraceHitZones : IHitZones
             }
 
             // A rewound shot (lag compensation) sees the pawn where the shooter saw it; otherwise the live pose.
-            _shapes.Clear();
+            shapes.Clear();
             FVector origin = pawn.Location;
-            bool rewound = past is not null && past.TryGetPills(pawn, _shapes, out origin);
+            bool rewound = past is not null && past.TryGetPills(pawn, shapes, out origin);
             if (!rewound)
             {
                 origin = pawn.Location;
@@ -445,11 +449,11 @@ public sealed class TraceHitZones : IHitZones
 
             if (!rewound)
             {
-                pose.GetPills(pawn, _shapes);
+                pose.GetPills(pawn, shapes);
             }
 
-            if (_shapes.Count == 0 ||
-                !PillLineCheck.Check(_shapes, TraceStart, TraceEnd, out float t, out FVector loc, out FVector n, out int pill) ||
+            if (shapes.Count == 0 ||
+                !PillLineCheck.Check(shapes, TraceStart, TraceEnd, out float t, out FVector loc, out FVector n, out int pill) ||
                 !(t < bestT))
             {
                 continue;

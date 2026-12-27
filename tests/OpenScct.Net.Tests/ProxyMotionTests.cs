@@ -112,6 +112,28 @@ public sealed class ProxyMotionTests
     }
 
     [Fact]
+    public void RegistriesShareTheirCompiledAccessors()
+    {
+        // A client and a server beside it have a registry each: the second must not compile the same members again.
+        NetClassRegistry first = NetRig.CreateRegistry(), second = NetRig.CreateRegistry();
+        first.Prepare();
+        second.Prepare();
+        for (int i = 0; i < first.Count; i++)
+        {
+            RepProperty[] a = first.Classes[i].Layout.Properties, b = second.Classes[i].Layout.Properties;
+            for (int p = 0; p < a.Length; p++)
+            {
+                for (int l = 0; l < a[p].Leaves.Length; l++)
+                {
+                    if (a[p].Leaves[l].Kind is not RepLeafKind.Bool) continue;
+                    Assert.Same(a[p].Leaves[l].Path.Getter<bool>(), b[p].Leaves[l].Path.Getter<bool>());
+                    Assert.Same(a[p].Leaves[l].Path.Setter<bool>(), b[p].Leaves[l].Path.Setter<bool>());
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void FineMovementRoundTrips()
     {
         RepLayout layout = NetRig.CreateRegistry().Find(typeof(TestMover))!.Layout;
