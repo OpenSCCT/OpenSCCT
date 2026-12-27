@@ -44,7 +44,7 @@ public sealed class AccountLightSmoke : SmokeTest
     private UiLook _before;
     private string? _title;
     private string _copied = string.Empty;
-    private bool _browser;
+    private bool _browser, _wide;
     private PlayRoot? _play;
     private long _tick;
     private int _round;
@@ -405,6 +405,9 @@ public sealed class AccountLightSmoke : SmokeTest
         if (_play is null)
         {
             Resize(tree, RoundSizes[_round]);
+            // Without this a round is drawn at 16:9 at most and stretched over the window, and the page over it as well.
+            _wide = SettingsStore.Current.Ultrawide;
+            SettingsStore.Current.Ultrawide = true;
             bool window = DisplayServer.GetName() != "headless";
             _play = PlayRoot.Enter(tree, new PlayConfig
             {
@@ -450,6 +453,7 @@ public sealed class AccountLightSmoke : SmokeTest
 
             _problems.AddRange(LayoutCheck.BoundsProblems(help, RoundSizes[_round]).Concat(LayoutCheck.Problems(help, RoundSizes[_round].X)).Concat(Cut(help)).Select(p => where + p));
             Expect(Find<Control>(help, "PageMain").GetGlobalRect().End.Y <= Find<Control>(help, "Keys").GetGlobalRect().Position.Y + 1f, where + "the page ends under the keys");
+            Expect((Vector2I)tree.Root.GetVisibleRect().Size == RoundSizes[_round], where + $"the picture is {tree.Root.GetVisibleRect().Size}");
             Expect(Lit(help) == 1, where + $"{Lit(help)} items are lit");
             Expect(_play.Session!.Client.LocalTick > _tick, where + "help stopped the match");
             Press(tree, Key.Escape);
@@ -466,6 +470,7 @@ public sealed class AccountLightSmoke : SmokeTest
 
             _play.Session!.Stop();
             _play.QueueFree();
+            SettingsStore.Current.Ultrawide = _wide;
             return Finish(tree);
         }
 
