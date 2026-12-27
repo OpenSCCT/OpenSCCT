@@ -1338,10 +1338,16 @@ internal sealed partial class MainForm : Form
                 logo.Image = null;
                 image?.Dispose();
             }
-            foreach (Image image in _artwork.Values) image.Dispose();
             _work?.Dispose();
         }
 
         base.Dispose(disposing);
+        // The library entries draw this artwork, so release it only once they are gone: a repaint during
+        // teardown would otherwise read a disposed bitmap and throw.
+        if (disposing)
+        {
+            foreach (Image image in _artwork.Values) image.Dispose();
+            _artwork.Clear();
+        }
     }
 }
