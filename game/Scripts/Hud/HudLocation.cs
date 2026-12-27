@@ -49,6 +49,21 @@ public sealed class HudLocation
         return pawn.Region.Zone is { } zone && Named(zone.LocationName) ? zone.LocationName : "";
     }
 
+    private string? _map, _raw;
+    private string _readable = "";
+
+    /// <summary>The name shown to the player for <paramref name="raw"/> on <paramref name="map"/> (<see cref="LocationNames"/>), kept until either changes.</summary>
+    public string Readable(string? map, string raw)
+    {
+        if (!string.Equals(raw, _raw, StringComparison.Ordinal) || !string.Equals(map, _map, StringComparison.Ordinal))
+        {
+            (_map, _raw) = (map, raw);
+            _readable = raw.Length == 0 ? "" : LocationNames.Readable(map, raw);
+        }
+
+        return _readable;
+    }
+
     private static bool Named(string? name) =>
         !string.IsNullOrWhiteSpace(name) && !string.Equals(name, Unspecified, StringComparison.OrdinalIgnoreCase);
 

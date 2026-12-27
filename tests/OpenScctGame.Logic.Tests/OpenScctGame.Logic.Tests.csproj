@@ -37,6 +37,7 @@
     <Compile Include="..\..\game\Scripts\UI\LinuxSetupContent.cs" Link="Linked\LinuxSetupContent.cs" />
     <Compile Include="..\..\game\Scripts\UI\GearMenuModel.cs" Link="Linked\GearMenuModel.cs" />
     <Compile Include="..\..\game\Scripts\Options\HudEditorSettings.cs" Link="Linked\HudEditorSettings.cs" />
+    <Compile Include="..\..\game\Scripts\Options\HudAreas.cs" Link="Linked\HudAreas.cs" />
     <Compile Include="..\..\game\Scripts\Options\GameSettings.cs" Link="Linked\GameSettings.cs" />
     <Compile Include="..\..\game\Scripts\Options\CrosshairSettings.cs" Link="Linked\CrosshairSettings.cs" />
     <Compile Include="..\..\game\Scripts\Options\TelemetrySettings.cs" Link="Linked\TelemetrySettings.cs" />
@@ -53,6 +54,7 @@
     <Compile Include="..\..\game\Scripts\Hud\HudActivityPresentation.cs" Link="Linked\HudActivityPresentation.cs" />
     <Compile Include="..\..\game\Scripts\Hud\HudActivityClassifier.cs" Link="Linked\HudActivityClassifier.cs" />
     <!-- The key token pass of drawn texts. -->
+    <Compile Include="..\..\game\Scripts\Hud\LocationNames.cs" Link="Linked\LocationNames.cs" />
     <Compile Include="..\..\game\Scripts\Input\KeyTokens.cs" Link="Linked\KeyTokens.cs" />
     <!-- The English names of the key bindings and the Magma text table, with the layout parser they read. -->
     <Compile Include="..\..\game\Scripts\UI\EnglishText.cs" Link="Linked\EnglishText.cs" />

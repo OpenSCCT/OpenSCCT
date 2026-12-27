@@ -654,8 +654,15 @@ Display mode list reads "Borderless fullscreen" for Reloaded's `BorderlessFullsc
 checks draft/apply/discard, shared and separate layouts, independent controller dispatch, and every role subsection
 (including Advanced) at 1024x768, 1280x720 and 1920x1080. `SVM_PLAY_SHOTS` saves rendered review images.
 
-The HUD tab's **FPS & frame timing** and **Network information** sections each offer Never, Always, or Only during
-issues, followed by independent position, scale and opacity controls. Metric toggles, line/bar graph settings,
+The HUD tab opens with **HUD areas**: the event log (Modern, Classic or Off) and a switch for each optional part of
+the HUD, many of them per role. The FPS and network displays (Never, Always, or Only during issues) are there too. The
+page and the HUD editor's Visible boxes edit the same values. The rows are listed in [HUD.md](HUD.md).
+
+An open list or dialog is a window of its own, which receives the controller's events instead of the main window.
+`PadMenus` watches the focused one, so A chooses the marked entry and B closes the list.
+
+The HUD tab's **FPS & frame timing** and **Network information** sections have independent position, scale and opacity
+controls. Metric toggles, line/bar graph settings,
 history duration and warning thresholds follow. Position uses percentages of available screen travel, with
 0 at the left/top and 100 at the right/bottom. The usual Apply/Discard/Defaults behavior includes these settings;
 details of the measurements and issue detection are in [HUD.md](HUD.md).

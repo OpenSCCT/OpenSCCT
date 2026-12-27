@@ -9,6 +9,9 @@ namespace OpenScct.Game.SBase;
 // SBase.SGameInfo state s_MatchOver: the round is over. Written from spec/game/end-of-round.md.
 public partial class SGameInfo
 {
+    /// <summary>A player who died with the round is still outside GameEnded.</summary>
+    private bool _deathsPlaying;
+
     [Uc("SBase.SGameInfo.s_MatchOver")]
     public class s_MatchOver : UcActorState, IRestartPlayer, IChangeTeam, IScoreKill
     {
@@ -28,6 +31,7 @@ public partial class SGameInfo
         public override void BeginState(Actor self)
         {
             var game = (SGameInfo)self;
+            game._deathsPlaying = false;
             for (Controller? p = game.Level.ControllerList; p is not null; p = p.nextController)
             {
                 if (p is not PlayerController pc)
@@ -35,19 +39,32 @@ public partial class SGameInfo
                     continue;
                 }
 
-                if (pc.IsRemotePlayer)
+                if (pc is SPlayerController { DeathStillStarting: true } dying)
                 {
-                    game.Host.ClientCall(pc, new GameCall("ClientGameEnded"));
-                }
-                else
-                {
-                    pc.ClientGameEnded();
+                    dying.bEndsAfterDeath = true;
+                    game._deathsPlaying = true;
+                    continue;
                 }
 
-                pc.GameHasEnded();
+                EndFor(game, pc);
             }
 
-            game.SetTimer(K.MatchOverTimer, true);
+            // The player whose death ended the round follows after his death has played (rule 23).
+            game.SetTimer(game._deathsPlaying ? K.DeathResultHold : K.MatchOverTimer, !game._deathsPlaying);
+        }
+
+        private static void EndFor(SGameInfo game, PlayerController pc)
+        {
+            if (pc.IsRemotePlayer)
+            {
+                game.Host.ClientCall(pc, new GameCall("ClientGameEnded"));
+            }
+            else
+            {
+                pc.ClientGameEnded();
+            }
+
+            pc.GameHasEnded();
         }
 
         /// <summary>Travels again when every controller is an SBase player that asked to play again (legacy menu).</summary>
@@ -56,6 +73,22 @@ public partial class SGameInfo
         public override void Timer(Actor self)
         {
             var game = (SGameInfo)self;
+            if (game._deathsPlaying)
+            {
+                game._deathsPlaying = false;
+                for (Controller? p = game.Level.ControllerList; p is not null; p = p.nextController)
+                {
+                    if (p is SPlayerController { bEndsAfterDeath: true } pc)
+                    {
+                        pc.bEndsAfterDeath = false;
+                        EndFor(game, pc);
+                    }
+                }
+
+                game.SetTimer(K.MatchOverTimer, true);
+                return;
+            }
+
             bool bRestart = true;
             for (Controller? p = game.Level.ControllerList; p is not null; p = p.nextController)
             {

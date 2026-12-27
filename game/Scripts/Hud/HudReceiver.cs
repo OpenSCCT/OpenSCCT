@@ -85,7 +85,7 @@ public sealed class HudReceiver
                 Received++;
                 _hud.Activity.Bind(pc, pc.Level.TimeSeconds);
                 HudMessages.ReceiveLocalizedMessage(pc, call.Class.Path ?? HudMessages.GameMessagesClass, call.Int, call.Pri1, call.Pri2,
-                    call.Object ?? call.Actor, _hud.Activity);
+                    call.Object ?? call.Actor, _hud.ClassicEvents ? null : _hud.Activity);
                 return true;
             case "TeamMessage":
                 Received++;

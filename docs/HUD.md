@@ -177,7 +177,7 @@ commands are reused between samples, and rebuilt for a resize or FPS visibility 
 normal and large-counter layouts from 320×240 through 3440×1440 and that unchanged frames allocate nothing.
 
 **Performance telemetry controls.** Options → HUD has independent **FPS & frame timing** and **Network information**
-sections. Each display offers Never, Always, or Only during issues, scale (50–200%) and opacity (0–100%).
+sections. Their displays are switched under **HUD areas** (Never, Always, or Only during issues). Each has scale (50–200%) and opacity (0–100%).
 Position is controlled in **HUD editor**, with separate Spy/Merc layouts; saved legacy percentage positions remain
 the baseline for existing profiles. Appearance affects the entire element, including text, shadow, background and
 graphs. Untouched network information stacks below the FPS panel's visible bounds. Edited telemetry uses fixed
@@ -236,6 +236,25 @@ the destination's actions so restored areas cannot drift back into shutdown keys
 shutdown, reboot and continued recovery at 30, 60 and 144 FPS.
 The radar is suppressed until reboot finishes: its authored disruption uses per-pixel noise masks that the
 Magma renderer does not yet reproduce, so showing it would leave the radar information readable during shutdown.
+
+**HUD areas.** Options → HUD starts with one switch per part of the HUD. Every default keeps the HUD as it was.
+
+| Row | Choices | Saved as |
+|---|---|---|
+| Event log | Modern, Classic, Off | `event_log`; Off is the feed hidden for both roles in `hud_layout` |
+| Location name | On, Spy only, Mercenary only, Off | `show_location` and `hud_layout` |
+| Teammate names through walls | On, Spy only, Mercenary only, Off (default) | `teammate_names_spy`, `teammate_names_merc` |
+| Team pings, Objective markers | on or off | `show_team_pings`, `show_objective_markers` |
+| Interaction prompt, Co-op prompt, Chat, Radar | On, Spy only, Mercenary only, Off | `hud_layout` |
+| FPS display, Network display | Never (default), Always, Only during issues | `show_fps`, `show_net` and their telemetry settings |
+
+Modern is the activity feed below. Classic passes no feed to `HudMessages`, which then writes the original's lines:
+kills, joins and match notices go to the page's game message queue with their original priorities and times. A line
+can wait behind a mission notice there. Sleeps by gas have no original text and stay silent. Off still plays the
+messages' sounds. Rows saved in `hud_layout` are the HUD editor's own Visible boxes, so a change on either page shows
+on the other. Hidden pings only hide the marks: the player can still place his own for the team. Hiding the
+interaction prompt keeps the list for choosing between several actions. Hidden chat still opens for typing. `HudAreas`
+holds the rules. `--svm-smoke=hud-areas` plays them through the options screen in a match.
 
 **Activity feed and contextual messages.** `HudReceiver` routes localized match events into the `HudLayer`'s
 activity feed: kills, deaths, suicides, resignations, sleeps, knockouts, joins/leaves, match notices and last-life notices.
@@ -393,7 +412,7 @@ applies them at start and on save.
 | controller | `controller`: `enabled`, `deadzone_left` 0.25, `deadzone_right` 0.15, `vertical_scale` 0.75, `run_threshold` 0.95, `slow_walk` (on), `prompted`, `rumble` (off), `rumble_strength` 1.0, 8-way move per side, `look_scale` (1 = Enhanced's stick speed), the pad layouts (`Clutch1`, `Clutch2` hold the clutches) |
 | display | `display_mode` (Windowed, Fullscreen: the exclusive one, BorderlessFullscreen), `display_monitor`, `resolution` (the window), `window_position` (Default, Centered, Stretched), `fullscreen_resolution` (empty: the screen's own), `picture_fit` (Stretch, Keep), `vsync`, `widescreen`, `ultrawide` (off), `widescreen_hud`, `ws_er_small`, `ws_fov` (95..112, default 112), `max_fps` (Match refresh rate by default, Unlimited or 30 to 700), `resolution_scale`, `auto_scale_fps` (0 off, or the frame rate the automatic render scale holds: 30, 45, 60, 75, 90, 120, 144), `filter_level`, `msaa`, `msaa_samples`, `smaa`, `shadow_quality`, `shadow_edge_smoothing`, `post_quality` (0 Normal: no glow, 1 High), `low_latency_mode`, `throttle_stop` (docs/RENDERING.md) |
 | audio | `master_volume`, `sound_volume`, `objective_volume` (the objective jingles; 0 is profile bObjectiveSounds off; replaces the old `objective_sounds` switch), `music_volume` (a round's music), `menu_music_volume`, `menu_sound_volume`, `voice_output_volume` (Godot buses Master, SvmWorld and the effect buses, SvmObjective, SvmMusic, SvmMenuMusic, SvmMenuSound, SvmVoice). A file without the three new volumes takes `sound_volume` for the objective and menu sounds (0 for the objective when `objective_sounds` was off) and `music_volume` for the menu music |
-| HUD | `show_fps`, `show_net`, `show_net_loss` (off), `show_location`, `hack_alpha` (0..255, 178), `hud_feet` (profile bInFeet), `fire_prediction` (on; docs/NETCODE.md "Lag compensation and fire prediction"); old compact-scoreboard preferences are ignored |
+| HUD | `show_fps`, `show_net`, `show_net_loss` (off), `show_location`, `event_log` (Modern), `show_objective_markers` (on), `show_team_pings` (on), `hack_alpha` (0..255, 178), `hud_feet` (profile bInFeet), `fire_prediction` (on; docs/NETCODE.md "Lag compensation and fire prediction"); old compact-scoreboard preferences are ignored |
 | console | `override_console_key` (true: the key left of 1; false: the apostrophe key) |
 
 `OptionsMenu` is the screen from the main menu or the in-game F12 overlay. Spy and Mercenary each contain
@@ -492,8 +511,12 @@ notifications through `HudEffects.Applied`, keeps the script's priority rule and
 on the controller in use, scaled by `rumble_strength`. The Controller page's Test plays the blast's rumble.
 
 **HUD extras.** `HudLocation` writes the name of the place the viewed pawn is in (the highest-priority named volume it
-touches, else its zone's name: the map data's LocationName) at the top centre (`show_location`; Enhanced's position
-is not decoded). `HudMarkers.HackAlpha` draws the icon of an objective being hacked at `hack_alpha` / 255.
+touches, else its zone's name: the map data's LocationName) just above the radar (`show_location`; Enhanced's position
+is not decoded). The name passes through `LocationNames.Readable` first. A table keyed by map and original name gives
+readable English for names a mapper left as an identifier or misspelled: River Mall's `Lobby2ndGauche` reads
+"Upper lobby, left wing". Identifiers on maps outside the table are split into words and their common French terms
+translated. Names written for players stay as they are. The simulation and the map data keep the original names.
+`HudMarkers.HackAlpha` draws the icon of an objective being hacked at `hack_alpha` / 255.
 `classic_crosshair` (Options, HUD page, off by default) moves the merc reticle to Reloaded's classic spot, 3 page
 units left and 3 down of the centred one (`MercHudPage.ReticlePosition`, spec/hud/merc-reticle.md rule 3).
 The stock reticle is centred using the loaded artwork's dot and inner instance origins, so content packs with
@@ -677,7 +700,7 @@ on Alternate Mode and its "Cinematic Camera" switch (offline they always work). 
 - The full scoreboard starts closed each round. F10 toggles it; the optional hold action is initially unbound.
 # Optional teammate names
 
-Each role's settings page has **Show teammate names through walls**, saved independently as
+Options → HUD → HUD areas has **Teammate names through walls** for both roles, one or neither, saved independently as
 `teammate_names_spy` and `teammate_names_merc` (both default off). Living teammates' replicated player names
 draw above their collision bounds as HUD text without a depth test. Labels exclude the local player, enemies,
 dead pawns and spectators, and hide outside the view or when the player HUD is hidden. They smoothly shrink

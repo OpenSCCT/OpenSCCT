@@ -165,6 +165,21 @@ Other entry points:
 21. `NotifyDogTag()`: `GRI.NumDogTagsTaken++`, then the end check (Deathmatch dog tags; objectives spec).
 22. `CheckEndGame` returns false and `EndGame` is empty in SGameInfo: the Engine end path is disabled.
 
+### Rewrite only: the death that ended the round
+
+In the original the result covers a deciding death at once. `Killed` runs the end check before the death
+state is mirrored, and GameEnded ignores that mirror. A player killed by a fall is in the air for the server at that
+moment, so the body kept its living pose and no death played for anyone.
+
+23. s_MatchOver.BeginState leaves out a player who is dead and has not reached `s_Dead`. The timer lets
+    him into GameEnded `K.DeathResultHold` (2.5 s) later, then continues with its 1 s period. The winner,
+    the reason, `bGameEnded` of the game and the stopped clock are set in the tick of the death, as in rule 12.
+24. When a death decided the round (END_TEAMDEATH, or END_STORY in Merc Deathmatch), the end banner and the end
+    music wait on each client until 2.5 s after that death. Other endings show at once. The dead player's
+    machine counts from his death; the others count from their `ClientGameEnded`.
+25. No message or field was added. An older client enters GameEnded later on a new server when its own player
+    made the deciding death. A new client on an older server still waits with its banner.
+
 ## States
 ```mermaid
 stateDiagram-v2

@@ -2090,6 +2090,7 @@ public partial class SPlayerController
         }
 
         pawn.Health = PawnHealth;
+        NoteDeath();
         int action = Momentum == DeathFallMomentum
             ? SBasePawn.SA_DIE_FALLING
             : CombatRules.DeathAction(CombatPorts.ChooseDeathAnimation(pawn, Momentum));
