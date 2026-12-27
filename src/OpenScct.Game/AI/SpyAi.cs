@@ -170,7 +170,7 @@ public sealed partial class SpyAi : AiBrain
     internal bool HackUseSpot(SComputerObjectiveTrigger terminal, out FVector floor) => UseSpot(terminal, out floor, out _);
 
     /// <summary>At the terminal: settling, asking or hacking (no gadget then).</summary>
-    public bool AtTerminal => Goal == GHack && _hack != HackPhase.Walk || Goal == GObjective && (_objectiveUseAt >= 0f || InOtherObjectiveState());
+    public bool AtTerminal => Goal == GHack && _hack != HackPhase.Walk || Goal == GObjective && (_objectiveUseAt >= 0f || InOtherObjectiveState()) || AtErrand;
 
     /// <summary>In a melee move (a grab or a drop under way): no gadget then.</summary>
     public bool InMelee => (Goal == GGrab && _grabTarget is not null) || (Goal == GDrop && _dropTarget is not null) || InGrabStates();
@@ -209,12 +209,14 @@ public sealed partial class SpyAi : AiBrain
         GGrab => "grab",
         GDrop => "drop",
         GObjective => "objective",
+        GErrand => "errand",
         _ => "idle",
     };
 
     public override void Reset()
     {
         base.Reset();
+        DropErrand();
         World.Teams[0].Release(Bot);
         // He died on this one: the next life has a look at another first, when one is about as good.
         _lastLifeTarget = _target;
@@ -269,7 +271,7 @@ public sealed partial class SpyAi : AiBrain
         _threat = threat;
         _exposure = exposure;
         float myLight = World.LightOn(Pawn, threat is null ? AiSight.Eye(Pawn) + Pawn.Rotation.Vector() * 300f : AiSight.Eye(threat));
-        Span<AiOption> options = stackalloc AiOption[9];
+        Span<AiOption> options = stackalloc AiOption[10];
         int n = 0;
         options[n++] = new AiOption(GIdle, 0.05f);
         bool hasTerminal = Pawn.CarriedFlag is null && (NextTerminal(now) is not null || _terminalPending);
@@ -346,6 +348,7 @@ public sealed partial class SpyAi : AiBrain
             options[n++] = new AiOption(GShock, shock);
         }
 
+        if (ErrandOption(now, exposure) is > 0f and var errand) options[n++] = new AiOption(GErrand, errand);
         int pick = Pick(options[..n]);
         if (pick == GShock && Goal != GShock)
         {
@@ -682,6 +685,8 @@ public sealed partial class SpyAi : AiBrain
             _hack = HackPhase.Walk;
         }
 
+        if (from == GErrand) LeaveErrand(now);
+        if (to == GErrand) SetOutOnErrand(now);
         if (from == GObjective) _objectiveUseAt = -1f;
         if (to == GObjective)
         {
@@ -761,6 +766,9 @@ public sealed partial class SpyAi : AiBrain
                 break;
             case GDrop:
                 Drop(now, ref plan);
+                break;
+            case GErrand:
+                RunErrand(now, ref plan, ShouldSneak(now));
                 break;
             default:
                 Wander(now, ref plan);

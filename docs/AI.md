@@ -70,7 +70,9 @@ or practice is disabled. These commands are unavailable in ordinary matches and 
 | [src/OpenScct.Game/AI/RouteAi.cs](../src/OpenScct.Game/AI/RouteAi.cs) | a route bot for test rounds (`--svm-route`): walks stops in order on its side's navigation and reports each one reached or where it got stuck; no fighting, gadgets or lifts |
 | [src/OpenScct.Game/AI/Evasion.cs](../src/OpenScct.Game/AI/Evasion.cs), `SpyGadgets.cs` | a spy's play round the motion tracker; its smoke, flash, chaff, heartbeat and sticky cam |
 | [src/OpenScct.Game/AI/MercDefence.cs](../src/OpenScct.Game/AI/MercDefence.cs), `MercAi.Defence.cs`, `MercAi.Traps.cs` | the mercs' defence: objectives shared out in sectors, the patrol and its posts, mines and trackers, the scope |
-| [src/OpenScct.Game/AI/TeamAi.cs](../src/OpenScct.Game/AI/TeamAi.cs) | team play: revive, heal and unspy a mate, climb on a mate's boost or hoist, offer a boost |
+| [src/OpenScct.Game/AI/TeamAi.cs](../src/OpenScct.Game/AI/TeamAi.cs), `TeamAi.Supplies.cs`, `TeamAi.Hoist.cs` | team play: revive, heal and unspy a mate, share gadget charges, stand still for a helper, climb on a mate's boost or hoist, offer a boost |
+| [src/OpenScct.Game/AI/AiDevices.cs](../src/OpenScct.Game/AI/AiDevices.cs) | what the map's switches and computers do, read from their wiring; the ammo crates and health stations |
+| [src/OpenScct.Game/AI/AiBrain.Errands.cs](../src/OpenScct.Game/AI/AiBrain.Errands.cs), `MercAi.Errands.cs`, `SpyAi.Errands.cs` | errands: a switch, an ammo crate, a health station, moving a mine |
 | [src/OpenScct.Game/AI/AiDifficulty.cs](../src/OpenScct.Game/AI/AiDifficulty.cs), `AiK.cs` | presets and constants (decoded ones carry their provenance) |
 | [src/OpenScct.Bots/ServerBots.cs](../src/OpenScct.Bots/ServerBots.cs) | adds bots to a `ServerHost` (login, per-tick drive) |
 | [src/OpenScct.Game/AI/AiEmfView.cs](../src/OpenScct.Game/AI/AiEmfView.cs), `MercAi.Through.cs`, `SpyAi.Emf.cs`, [MapEmfView.cs](../src/OpenScct.Server/Maps/MapEmfView.cs) | what EMF shows through, the look and the burst through cover, the spy's answer |
@@ -609,6 +611,36 @@ the cam's gas. Charges and refire times are checked; a use counts when the gadge
 GadgetUse sets how readily each gadget is tried, the aim tolerance of a throw and the pause between uses; below 0.3
 (Easy) only the quick launches are used.
 
+### Errands (`AiBrain.Errands.cs`)
+
+In a quiet moment a bot may go off to use something of the map. A merc is quiet with no spy believed about, no alarm,
+no hit in the last 8 s and his mines up (ammo and health do not wait for the mines). A spy is quiet when nobody watches
+him and no merc is near. An enemy believed within 900 uu of the place calls the errand off. The errands draw from
+their own random stream (81).
+
+| Errand | When | What |
+|---|---|---|
+| Ammo (mercs) | fewer than 40 % of the rounds left; under 12 % it goes before the patrol and the mines | the nearest crate within a walk of 7000; the crate fills every gun |
+| Health (both) | under 60 % health, urgent under 35 % | the nearest station within 4500 that is not recharging |
+| Device (both) | looked for every 9 s or so, by the bot's gadget sense, at most three a life | see "Map devices" |
+| Move a mine (mercs) | one roll a life: 0.35 x gadget sense, or 0.8 x for a mine that no longer guards an objective or a station | one own proximity, laser or poison mine that has lain for a minute is taken up. The next mine search leaves out the walls within 320 uu of the old place |
+
+All of it goes through the player's keys: walk to a floor from which the server takes the use (`InteractionReach`),
+turn to the thing, hold Use, move the selection with S, let go. Three presses that open nothing leave the thing alone
+for a minute. A thing the bot was called away from is left
+alone for 20 s. A mate's errand to the same thing is respected. Trackers are never taken up, because the game gives no
+charge back for them. Neither is any mine while the launcher is full.
+
+**Map devices** (`AiDevices`). No map is known by name. A press is followed along the level's own events (the switch,
+its relays with their delays, the tagged actors) and compared with the present state of what it reaches. Hazards,
+cameras, laser beams, volume sensors and lights help the mercs while they are on, so a merc presses what would turn
+them on and a spy hacks what would turn them off. On River Mall a spy stops the vent fans and the seven cameras. The
+mercs' switches come alive after that and a merc starts them again. A switch is left alone when its effect is unknown
+(a mover alone, an objective), when it helps both sides about equally, or while an earlier press is still running. One
+exception is a mercs' switch that starts out of use and shares its event with a spies' switch: it puts back what the
+spy moved. An effect that ends by itself (the gas of map MIS02) is used only with a spy believed in it and no merc
+inside. A team leaves a switch it used alone for a minute.
+
 ### Helping team mates (`TeamAi.cs`)
 
 Before the side's brain, every tick, the bot looks at its team mates (any player of its side, human or bot) and may
@@ -623,9 +655,33 @@ fight and is not walked up to for a heal or unspy):
 | Unspy | a mate carries a spy mark | stand in front of him, facing him (the menu's mate search wants both: 200 uu, 0.75 both ways), press Use, move the selection with S to Unspy Mate, release Use |
 | Heal | a mate is under 80 % of his class health | the same with Heal Mate |
 |  | (Unspy and Heal only for a mate on his feet: walking, not hanging, climbing or falling) | |
-| Climb on a boost | a spy mate crouches ready to boost (`bReadyForShortLadder`) | walk in front of him, press the co-op key (T) when the mate search answers 1 (the HUD's "climb on him"), let the moves run, pull up |
+| Refill | a mate's back pack holds a charge for a gadget the bot has used up | the same with Refill |
+| Give | the bot has two or more charges of a grenade or mine launcher that a mate carries empty | select it, then the same with Give: one charge changes hands |
+| Climb on a boost | a spy mate crouches ready to boost (`bReadyForShortLadder`) | walk in front of him, press the co-op key (T) when the mate search answers 1 (the HUD's "climb on him"), let the moves run, then the second part below |
 | Climb on a hoist | a spy mate hangs ready to hoist | stand under him, facing the wall, press T when the search answers 3 |
 | Offer a boost | a human spy mate stands still for 1 s within 260 uu of a boost spot, looking up at its ledge | walk to a spot of that ledge beside him, press T (the helper walks onto it and crouches); stand down after 20 s ready with nobody climbing |
+
+Refill and Give wait for a quiet moment within 1200 uu and a minute between two times. The original has no way to hand
+over rifle ammo: mercs fill their guns at the crates.
+
+**Standing still for a helper.** The mate entries want both players face to face. A bot that is being helped by a bot
+within 500 uu stops and turns to him, for 9 s at most, unless it is in a fight or at a terminal. Hurt or marked, it
+does the same for a human team mate who looks at it from within 260 uu. Before, a hurt bot walked on and its helper
+followed it until he gave up.
+
+**Both parts of a co-op climb** (`TeamAi.Hoist.cs`, [spec/movement/coop.md](../spec/movement/coop.md)). A boost leaves
+the climber hanging from the ledge. The partner on the ground gets up over him.
+
+- *The bot was boosted*: it lets the hang settle for 0.4 s and presses T once, which bends its legs up. It offers only
+  where `FindHoistClimbType` finds room. Then it presses nothing at all, because T again, the stick, jump, fire or
+  reload would take the offer back. It hangs for 12 s at most, longer only while the partner is already climbing. It
+  stops sooner when he dies or lies on the ground, is over 600 uu away or busy elsewhere for 1.5 s, when a merc is
+  believed within 900 uu of either, or when it is hit. Forward then takes the offer back and pulls it up. It is not offered again
+  on that ledge visit. With somebody standing on the edge above, it shimmies aside to find room and lets go after 8 s.
+- *The bot gave the boost*: it stands up and waits under the hanging partner for up to 8 s. When he bends his legs up it
+  climbs over him with T, then walks clear of the edge so that he can follow. When he goes on up or drops, it leaves.
+
+Bots do this with players and with each other. A bot offers the first boost to a player only (or on a Co-op Boost ping).
 
 The menu approach: the bot walks to a point 190 uu out along the line the mate faces (shorter when that line is
 blocked), then straight at him so its body turns with the walk, stops 125 uu short (closer, a walk into him starts
@@ -799,6 +855,11 @@ test bot (`RouteAi`), and a path search made at once when all four of a side's s
   mouse), so it places the cam where the cam's own facing puts the gas on the guard.
 - **Map changes at run time**: the graphs use the GE activation mask at the start and the static geometry; doors are
   planned as open and handled on the way (`DoorAi`); other map events that open routes are not followed.
+- **Hazards on a route**: the bots know what a fan or gas switch does, but their routes do not avoid a hazard that is
+  on. A spy bot can walk into running vent fans.
+- **Spawn floors**: on MIS02 the merc bots can wedge on the sloped floor of their base for a whole round (seen on some
+  seeds with the errands switched off too).
+- **Sticky cams** are not picked up again by spy bots.
 - **Pipes**: the movement port's pipe hold compares NewZipP with ZipP, which a plain grab does not set (see the
   traversal tests); a pipe link that fails is left out for a minute.
 - **Torch placement** in the light rule is the merc's eye along its view (NativeTickTorche is not decoded; the

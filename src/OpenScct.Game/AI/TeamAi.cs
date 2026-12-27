@@ -34,6 +34,18 @@ public enum TeamGoal : byte
     OfferBoost,
     Watch,
     Check,
+
+    /// <summary>A mate's back pack holds a charge for an empty gadget: the Use menu's Refill.</summary>
+    Refill,
+
+    /// <summary>A mate has used up a gadget the bot still has two of: the Use menu's Give, one charge.</summary>
+    Give,
+
+    /// <summary>Boosted up by a mate: hang with the legs bent up so that he can climb over the bot.</summary>
+    OfferHoist,
+
+    /// <summary>The bot boosted a mate: stand ready under him for the hoist he may offer.</summary>
+    AwaitHoist,
 }
 
 /// <summary>Tuning of the bots' team play (choices of the bots, not game values; docs/AI.md).</summary>
@@ -44,6 +56,18 @@ public static class TeamAiK
 
     /// <summary>How far the bot goes to help (path start distance, uu).</summary>
     public const float HelpRange = 2500f;
+
+    /// <summary>How far the bot goes to share gadget charges (uu), and from which teamwork on.</summary>
+    public const float SupplyRange = 1200f, SupplyTeamwork = 0.4f;
+
+    /// <summary>Not hit for this long before sharing, and this long between two times (s).</summary>
+    public const float SupplyQuietSeconds = 8f, SupplyRestSeconds = 60f;
+
+    /// <summary>A bot stops for a bot mate who comes to help within the first distance (uu), for a human who looks at it within the second.</summary>
+    public const float HoldRange = 500f, HumanHoldRange = 260f;
+
+    /// <summary>It waits this long at most (s), then goes on for the second time; not within the third of a hit.</summary>
+    public const float HoldSeconds = 9f, HoldRestSeconds = 20f, HoldQuietSeconds = 3f;
 
     /// <summary>A downed mate is not walked to while an enemy is believed within this of him (uu).</summary>
     public const float ReviveDangerRange = 800f;
@@ -178,7 +202,7 @@ public sealed partial class TeamAi
     public SBasePawn? Target => _target;
 
     /// <summary>Goals finished (diagnostics), by goal.</summary>
-    public int[] Done { get; } = new int[(int)TeamGoal.Check + 1];
+    public int[] Done { get; } = new int[(int)TeamGoal.AwaitHoist + 1];
 
     public string Status => Goal == TeamGoal.None
         ? "team none"
@@ -216,7 +240,7 @@ public sealed partial class TeamAi
 
         if (Goal == TeamGoal.None)
         {
-            return false;
+            return HoldForHelper(pawn, now, ref plan);
         }
 
         // No way to the mate (no route and no open line) for a while, or too long on it: given up for a while.
@@ -233,14 +257,18 @@ public sealed partial class TeamAi
             TeamGoal.Revive => Revive(pawn, now, ref plan),
             TeamGoal.Heal => Menu(pawn, now, ref plan, slot: 2),
             TeamGoal.Unspy => Menu(pawn, now, ref plan, slot: 1),
+            TeamGoal.Refill => Menu(pawn, now, ref plan, slot: 0),
+            TeamGoal.Give => Menu(pawn, now, ref plan, slot: 3),
             TeamGoal.ClimbBoost => Climb(pawn, now, ref plan, hoist: false),
             TeamGoal.ClimbHoist => Climb(pawn, now, ref plan, hoist: true),
             TeamGoal.OfferBoost => Offer(pawn, now, ref plan),
+            TeamGoal.OfferHoist => OfferHoist(pawn, now, ref plan),
+            TeamGoal.AwaitHoist => AwaitHoist(pawn, now, ref plan),
             TeamGoal.Watch or TeamGoal.Check => ActOnPing(pawn, now, ref plan),
             _ => false,
         };
 
-        if (!keep)
+        if (!keep && Goal != TeamGoal.None)
         {
             Finish(now, gaveUp: false);
         }
@@ -255,6 +283,7 @@ public sealed partial class TeamAi
         return state == "s_MenuInteraction" || state.StartsWith("s_ReanimateFriend", StringComparison.Ordinal) ||
             state.StartsWith("s_ShortLadder", StringComparison.Ordinal) || state.StartsWith("s_Hoist", StringComparison.Ordinal) ||
             state.StartsWith("s_Coop", StringComparison.Ordinal) || state.StartsWith("s_ItTarget", StringComparison.Ordinal) ||
+            Goal is TeamGoal.OfferHoist or TeamGoal.AwaitHoist ||
             (Goal is TeamGoal.ClimbBoost or TeamGoal.ClimbHoist && _pressedCoop && pawn.Physics != EPhysics.PHYS_Walking);
     }
 
@@ -321,6 +350,7 @@ public sealed partial class TeamAi
             Consider(TeamGoal.Unspy, mate, mate.bSpyBulletOn && onFeet && d < TeamAiK.HelpRange, 0.75f, d);
             Consider(TeamGoal.Heal, mate, mate.Health < full * TeamAiK.HealBelow && onFeet && d < TeamAiK.HelpRange,
                 0.6f + (0.4f * (1f - (mate.Health / (float)Math.Max(1, full)))), d);
+            ConsiderSupplies(mate, onFeet, d);
             if (spy && pawn.Physics == EPhysics.PHYS_Walking)
             {
                 Consider(TeamGoal.ClimbBoost, mate, mate.bReadyForShortLadder && d < TeamAiK.ClimbRange, 0.7f, d);
@@ -345,7 +375,15 @@ public sealed partial class TeamAi
         _since = now;
         _pressedCoop = false;
         _menuDownHeld = false;
+        _gave = false;
         _follower?.Clear();
+
+        void ConsiderSupplies(SBasePawn mate, bool onFeet, float d)
+        {
+            if (!onFeet || d >= TeamAiK.SupplyRange || !SupplyTime(now)) return;
+            Consider(TeamGoal.Refill, mate, PackHoldsMine(pawn, mate), 0.4f, d);
+            Consider(TeamGoal.Give, mate, GadgetToGive(pawn, mate) is not null, 0.35f, d);
+        }
 
         void Consider(TeamGoal goal, SBasePawn mate, bool wanted, float score, float d)
         {
@@ -469,6 +507,7 @@ public sealed partial class TeamAi
         OrderRequester = null;
         _orderDoors = null;
         _boostLedge = null;
+        _boosted = null;
         _doneGoal = Goal;
         _doneTarget = _target;
         _doneAt = now;
@@ -582,10 +621,22 @@ public sealed partial class TeamAi
             return false;
         }
 
-        bool wanted = slot == 2 ? mate.Health != SHealMateInteraction.DefaultHealth(mate) : mate.bSpyBulletOn;
+        bool wanted = slot switch
+        {
+            0 => PackHoldsMine(pawn, mate),
+            1 => mate.bSpyBulletOn,
+            2 => mate.Health != SHealMateInteraction.DefaultHealth(mate),
+            _ => !_gave && GadgetToGive(pawn, mate) is not null,
+        };
         // The built-in entries move down as touched objects are inserted ahead of them: find the entry by class.
         SInteractObject? entry = Pc.IManager is { } manager
-            ? Array.Find(manager.Interactions, e => slot == 2 ? e is SHealMateInteraction : e is SRemoveSpyBulletInteraction)
+            ? Array.Find(manager.Interactions, e => slot switch
+            {
+                0 => e is SBackPackInteraction,
+                1 => e is SRemoveSpyBulletInteraction,
+                2 => e is SHealMateInteraction,
+                _ => e is SShareObjectInteraction,
+            })
             : null;
         if (Pc.IsInState(NAME_s_MenuInteraction))
         {
@@ -603,6 +654,7 @@ public sealed partial class TeamAi
             if (ReferenceEquals(selected, entry))
             {
                 plan.Keys.bUsing = 0;
+                _gave = slot == 3;
                 return true;
             }
 
@@ -640,6 +692,7 @@ public sealed partial class TeamAi
             // the berserk spin or the elbow, into the mate. No stick while pressing (Use with forward is the charge).
             LookAt(pawn, mate.Location, ref plan);
             plan.Keys = default;
+            if (slot == 3 && SelectGift(pawn, mate, now, ref plan)) return true;
             if (_pressSince >= 0f || entry?.CanUse(Pc) == true)
             {
                 if (_pressSince < 0f)
@@ -778,17 +831,19 @@ public sealed partial class TeamAi
             if (state.StartsWith("s_ShortLadder", StringComparison.Ordinal) || state.StartsWith("s_Hoist", StringComparison.Ordinal) ||
                 state.StartsWith("s_Coop", StringComparison.Ordinal) || state.StartsWith("s_ItTarget", StringComparison.Ordinal))
             {
+                _thrown |= state == "s_ShortLadder_S_Jump";
                 return true;
             }
 
             if (Pc.IsInState(NAME_OnLedge) || pawn.Physics == EPhysics.PHYS_Ledge)
             {
-                // Boosted to the ledge: pull up.
-                plan.Keys.BT_Up = 1;
-                plan.Yaw = pawn.Rotation.Yaw & 0xFFFF;
-                plan.Tolerance = 65536;
-                return true;
+                // Boosted to the ledge: the second part of the move, for the mate below. On a ledge another way (caught
+                // on the walk, a hoist that ended there) it only climbs out.
+                BeginOfferHoist(now, offer: !hoist && _thrown);
+                return OfferHoist(pawn, now, ref plan);
             }
+
+            if (hoist && ClearTheEdge(pawn, mate, now, ref plan)) return true;
 
             // Walking again (on top, or back down when the move failed): done.
             return pawn.Physics != EPhysics.PHYS_Walking && now - _since < TeamAiK.GoalTimeout;
@@ -804,6 +859,7 @@ public sealed partial class TeamAi
         {
             plan.Keys.Press(AiCommand.PerformCoopMvt);
             _pressedCoop = true;
+            _thrown = false;
             return true;
         }
 
@@ -866,6 +922,7 @@ public sealed partial class TeamAi
                 }
             }
 
+            if (state == "s_ShortLadder_P_WaitForShortLadder") NoteBoosted(pawn);
             _pressedCoop = true;
             return true;
         }
@@ -873,7 +930,9 @@ public sealed partial class TeamAi
         if (_pressedCoop)
         {
             // The boost is over (or the offer was taken back).
-            return false;
+            if (_boosted is not { } climber) return false;
+            BeginAwaitHoist(climber, now);
+            return AwaitHoist(pawn, now, ref plan);
         }
 
         if (!requesterGone && _boostLedge is { } ledge) return StageRemoteBoost(pawn, ledge, now, ref plan);
