@@ -108,18 +108,7 @@ public partial class LobbyRoomScreen
         _recordingNote.AddThemeFontSizeOverride("font_size", 14);
         _recordingNote.Modulate = UiStyle.Dim;
         recording.AddChild(_recordingNote);
-        int? Stated(string map) => _mapCatalog?.GetCatalogEntry(map)?.StatedPlayers;
-
-        // The session's slots keep following the map while they are what following gave.
-        Parameters = new CreateSessionModel(session.Maps, session.MapSettings, session.Setup, Stated,
-            playersChosen: session.Setup.MaxPlayers != CreateSessionModel.FollowedPlayers(Stated(session.Setup.Map)));
-        _modelSetup = session.Setup;
-        var rows = new List<SessionRow>(CreateSessionModel.Rows); rows.Remove(SessionRow.Password);
-        ParameterRows = new SessionRowsView(Parameters, rows, showPassword: false, form: true) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        if (_mapCatalog is not null) Parameters.MapFilter = MapPickerView.FilterFor(_mapCatalog, SettingsStore.Current.ActiveMapPlaylist);
-        Parameters.Changed += ShowMapPicture; Parameters.Changed += ShowAlternateButton; Parameters.Changed += UpdateSettingsDraft;
-        ParameterRows.PendingEditsChanged += UpdateSettingsDraft;
-        BuildSettingsPanel();
+        BuildParameters(session);
         var preparation = LobbyPanels.Preparation(this);
         _loadout = LobbyPanels.Text(); _loadout.Name = "LoadoutSummary";
         _loadout.AutowrapMode = TextServer.AutowrapMode.Off;
@@ -142,6 +131,23 @@ public partial class LobbyRoomScreen
         }
         MainButton.AddThemeColorOverride("font_color", UiStyle.MenuFocus);
         ShowMapPicture();
+    }
+
+    /// <summary>The setup's rules and the match settings panel that shows them.</summary>
+    private void BuildParameters(IOnlineLobbySession session)
+    {
+        int? Stated(string map) => _mapCatalog?.GetCatalogEntry(map)?.StatedPlayers;
+
+        // The session's slots keep following the map while they are what following gave.
+        Parameters = new CreateSessionModel(session.Maps, session.MapSettings, session.Setup, Stated,
+            playersChosen: session.Setup.MaxPlayers != CreateSessionModel.FollowedPlayers(Stated(session.Setup.Map)));
+        _modelSetup = session.Setup;
+        var rows = new List<SessionRow>(CreateSessionModel.Rows); rows.Remove(SessionRow.Password);
+        ParameterRows = new SessionRowsView(Parameters, rows, showPassword: false, form: true) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        if (_mapCatalog is not null) Parameters.MapFilter = MapPickerView.FilterFor(_mapCatalog, SettingsStore.Current.ActiveMapPlaylist);
+        Parameters.Changed += ShowMapPicture; Parameters.Changed += ShowAlternateButton; Parameters.Changed += UpdateSettingsDraft;
+        ParameterRows.PendingEditsChanged += UpdateSettingsDraft;
+        BuildSettingsPanel();
     }
 
     private void BuildSettingsPanel()
@@ -273,15 +279,27 @@ public partial class LobbyRoomScreen
 
     private void UpdateLoadout()
     {
+        if (_light)
+        {
+            RefreshLight();
+            return;
+        }
+
         if (_loadout is null || Session is not { } s) return;
         var local = Local();
         if (local?.Side is null) { _loadout.Text = "Your role: Spectator"; return; }
         bool spy = local.Side == HudSide.Spy;
+        _loadout.Text = "You: " + (spy ? "Spy" : "Mercenary") + " · " + Carried(s, spy, " · ");
+        _loadout.TooltipText = _loadout.Text;
+    }
+
+    /// <summary>What the local player carries on a side under the match's rules.</summary>
+    private string Carried(IOnlineLobbySession s, bool spy, string afterWeapon)
+    {
         var model = EquipmentModel(s, spy ? 0 : 1);
         string equipment = model is null ? "Choose your equipment" : string.Join(", ", model.Gadgets.Take(model.Slots).Select(GearMenuModel.NameOf));
-        if (!spy && model is not null) equipment = GearMenuModel.NameOf(model.ChosenWeapon) + " · " + equipment;
-        _loadout.Text = "You: " + (spy ? "Spy" : "Mercenary") + " · " + equipment;
-        _loadout.TooltipText = _loadout.Text;
+        if (!spy && model is not null) equipment = GearMenuModel.NameOf(model.ChosenWeapon) + afterWeapon + equipment;
+        return equipment;
     }
 
     /// <summary>
@@ -415,7 +433,8 @@ public partial class LobbyRoomScreen
                 return;
             }
         }
-        base._UnhandledKeyInput(e);
+        if (_light) LightKey(e);
+        else base._UnhandledKeyInput(e);
     }
 
     private void RequestCloseSettings()

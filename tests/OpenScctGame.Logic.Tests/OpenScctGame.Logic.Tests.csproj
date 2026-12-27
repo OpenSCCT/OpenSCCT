@@ -32,6 +32,7 @@
     <Compile Include="..\..\game\Scripts\UI\MenuSessions.cs" Link="Linked\MenuSessions.cs" />
     <Compile Include="..\..\game\Scripts\UI\SessionBoard.cs" Link="Linked\SessionBoard.cs" />
     <Compile Include="..\..\game\Scripts\UI\SessionDraft.cs" Link="Linked\SessionDraft.cs" />
+    <Compile Include="..\..\game\Scripts\UI\LobbyWords.cs" Link="Linked\LobbyWords.cs" />
     <Compile Include="..\..\game\Scripts\UI\ConsoleCommands.cs" Link="Linked\ConsoleCommands.cs" />
     <Compile Include="..\..\game\Scripts\UI\PlayerLocationReport.cs" Link="Linked\PlayerLocationReport.cs" />
     <Compile Include="..\..\game\Scripts\Options\SettingsConsole.cs" Link="Linked\SettingsConsole.cs" />

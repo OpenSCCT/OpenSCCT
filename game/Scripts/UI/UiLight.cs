@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace OpenScctGame.UI;
@@ -136,11 +137,25 @@ public static class UiLight
     public static void StyleScroll(ScrollContainer scroll)
     {
         ArgumentNullException.ThrowIfNull(scroll);
-        VScrollBar bar = scroll.GetVScrollBar();
+        StyleBar(scroll.GetVScrollBar());
+    }
+
+    public static void StyleBar(ScrollBar bar)
+    {
+        ArgumentNullException.ThrowIfNull(bar);
         // The bar is as wide as its boxes' margins: without them it cannot be seen.
         bar.AddThemeStyleboxOverride("scroll", Fill(Ink, 4f));
         foreach (string state in new[] { "grabber", "grabber_highlight", "grabber_pressed" })
             bar.AddThemeStyleboxOverride(state, Fill(state == "grabber" ? Line : Note, 4f));
+    }
+
+    /// <summary>Where Tab goes: the next group's entry, or with <paramref name="back"/> the one before.</summary>
+    /// <param name="groups">The groups in order: where each is entered and what belongs to it.</param>
+    public static Control NextGroup(IEnumerable<(Control Entry, Control[] Parts)> groups, Control focus, bool back)
+    {
+        (Control Entry, Control[] Parts)[] all = [.. groups];
+        int at = Array.FindIndex(all, g => Array.Exists(g.Parts, p => p == focus || p.IsAncestorOf(focus)));
+        return all[at < 0 ? 0 : (at + (back ? -1 : 1) + all.Length) % all.Length].Entry;
     }
 
     /// <summary>A label that ends in an ellipsis where it runs out of room.</summary>
@@ -249,6 +264,7 @@ public partial class LightButton : Button
         foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" }) AddThemeStyleboxOverride(state, box);
         foreach (string state in new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color" })
             AddThemeColorOverride(state, lit ? UiLight.Ink : UiLight.Text);
+        AddThemeColorOverride("font_disabled_color", (lit ? UiLight.Ink : UiLight.Dim) with { A = 0.6f });
         Relit?.Invoke(lit);
     }
 

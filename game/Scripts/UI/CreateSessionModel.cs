@@ -447,11 +447,17 @@ public sealed class CreateSessionModel
     /// The session with every rule under "More rules" (<see cref="SessionDraft.MoreRules"/>) as the map and mode give it.
     /// The players, the bots and the time limit stay as they are.
     /// </summary>
-    public LobbySetup MapDefaults() => LobbySetup.ForMap(Setup.Map, Setup.Mode, _settings(Setup.Map), Setup.MaxPlayers) with
+    public LobbySetup MapDefaults()
     {
-        TimeLimit = Setup.TimeLimit, Bots = Setup.Bots, BotsPerSide = Setup.BotsPerSide, SpyBots = Setup.SpyBots, MercBots = Setup.MercBots,
-        BotSkill = Setup.BotSkill, ResponsiveSmoke = Setup.ResponsiveSmoke,
-    };
+        LobbySetup map = LobbySetup.ForMap(Setup.Map, Setup.Mode, _settings(Setup.Map), Setup.MaxPlayers);
+        return Setup with
+        {
+            ScoreLimit = map.ScoreLimit, SpyLives = map.SpyLives, MercLives = map.MercLives, RespawnSeconds = map.RespawnSeconds,
+            Disks = map.Disks, DisksToWin = map.DisksToWin, DisksMax = map.DisksMax, Revenge = map.Revenge, GamesInARow = map.GamesInARow,
+            RandomMap = map.RandomMap, AutoBalance = map.AutoBalance, VoiceMode = map.VoiceMode, VoiceInLobby = map.VoiceInLobby,
+            Practice = map.Practice, Alternate = map.Alternate,
+        };
+    }
 
     /// <summary>Whether a rule stands as the map and mode give it.</summary>
     public bool IsMapDefault(SessionRow row)

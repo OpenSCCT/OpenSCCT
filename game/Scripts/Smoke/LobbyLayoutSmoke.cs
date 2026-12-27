@@ -1086,6 +1086,10 @@ public sealed class LobbyLayoutSmoke : SmokeTest
             new(4, "Spectator", null, false, false, false, 65, ""),
         };
         public IReadOnlyList<OnlineLobbyPlayer> Members => _members;
+        internal string? Talking { get; set; }
+        internal USMapSettings? Settings { get; set; }
+        /// <summary>Another roster. The local player is the first.</summary>
+        internal void Load(params OnlineLobbyPlayer[] members) { _members.Clear(); _members.AddRange(members); Notify(); }
         internal void AddRemotePlayer()
         {
             _members.Add(new(9, "New remote player", HudSide.Merc, false, false, false, 42, ""));
@@ -1100,7 +1104,7 @@ public sealed class LobbyLayoutSmoke : SmokeTest
                     true, id == 1, id == 1, 42, ""));
         }
         public IReadOnlyList<LobbyPlayer> Players => _members.Where(p => p.Side is not null).Select(p => new LobbyPlayer(p.Name, p.Side!.Value, p.Ready, p.IsLocal, p.IsBot)).ToArray();
-        public IReadOnlyList<LobbyMessage> Messages => Array.Empty<LobbyMessage>();
+        public IReadOnlyList<LobbyMessage> Messages { get; set; } = Array.Empty<LobbyMessage>();
         public IReadOnlyList<(string Id, string Title)> Maps { get; init; } = new[] { ("TestBox", "Test Box") };
         public event Action? Changed;
         public void Notify() => Changed?.Invoke();
@@ -1109,7 +1113,7 @@ public sealed class LobbyLayoutSmoke : SmokeTest
         public void Spectate() { _members[0] = _members[0] with { Side = null }; Notify(); }
         public void ApplySetup(LobbySetup setup) { Setup = setup; Notify(); }
         public LobbySetup DefaultsFor(string map, EGameMode mode) => new() { Map = map, Mode = mode };
-        public USMapSettings? MapSettings(string map) => null;
+        public USMapSettings? MapSettings(string map) => Settings;
         public void Start(SceneTree tree) { Launching = !Launching; Notify(); }
         public int Leaves { get; private set; }
         public void Leave() { Leaves++; }
@@ -1122,9 +1126,10 @@ public sealed class LobbyLayoutSmoke : SmokeTest
         public void SetRecordDemos(bool record) { RecordDemos = record; Notify(); }
         public float VoiceVolume(string name) => _volume;
         public void SetVoiceVolume(string name, float volume) { _volume = volume; }
-        public bool VoiceMuted(string name) => false;
-        public void SetVoiceMuted(string name, bool muted) { }
-        public bool Speaking(string name) => false;
+        private bool _muted;
+        public bool VoiceMuted(string name) => _muted;
+        public void SetVoiceMuted(string name, bool muted) { _muted = muted; }
+        public bool Speaking(string name) => name == Talking;
         public void StartMapFetch() { }
         public void CancelMapFetch() { }
         public void UpdateMapFetch() { }
