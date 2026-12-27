@@ -18,7 +18,7 @@ public partial class BotEditorView : BoxContainer
     private readonly LineEdit _name;
     private readonly OptionButton _skill, _style;
     private readonly VBoxContainer _kit, _look;
-    private readonly Label _kitNote, _replaced;
+    private readonly Label _styleNote, _kitNote, _replaced;
     private readonly CosmeticPreview _preview;
     private object? _namedBot;
     private CosmeticSlot _shown = CosmeticSlot.Body;
@@ -44,8 +44,12 @@ public partial class BotEditorView : BoxContainer
             i => _model.Set(_model.Bot with { Skill = i == 0 ? null : (AiSkill)(i - 1) }));
         Row(play, "Skill", _skill);
         _style = Choice("BotStyle", BotEditModel.StyleNames, i => _model.Set(_model.Bot with { Style = i == 0 ? null : (AiStyle)(i - 1) }));
-        _style.TooltipText = "Patient waits and watches. Aggressive presses the fight. Support stays with teammates and uses more gadgets. Scout explores.";
         Row(play, "Play style", _style);
+        _styleNote = LobbyPanels.Text();
+        _styleNote.Name = "StyleNote";
+        _styleNote.Modulate = UiStyle.Dim;
+        _styleNote.AddThemeFontSizeOverride("font_size", 14);
+        play.AddChild(_styleNote);
         _kit = new VBoxContainer { Name = "Kit" };
         _kit.AddThemeConstantOverride("separation", 6);
         play.AddChild(_kit);
@@ -84,6 +88,7 @@ public partial class BotEditorView : BoxContainer
         _namedBot = _model.EditKey;
         _skill.Select(bot.Skill is { } skill ? (int)skill + 1 : 0);
         _style.Select(bot.Style is { } style ? (int)style + 1 : 0);
+        _styleNote.Text = BotEditModel.StyleNotes[_style.Selected];
         ShowKit(bot);
         ShowLook(bot);
         _showing = false;
