@@ -53,7 +53,11 @@ public partial class LightTopBar : PanelContainer
         _online.VerticalAlignment = VerticalAlignment.Center;
         line.AddChild(_online);
 
-        AccountButton = Add(line, "Account", string.Empty, () => FrontEnd.ShowAccount(GetTree()));
+        AccountButton = Add(line, "Account", string.Empty, () =>
+        {
+            if (AccountStay is { } stayThere) stayThere();
+            else FrontEnd.ShowAccount(GetTree());
+        });
         var account = new HBoxContainer { Name = "AccountLine", MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
         account.AddThemeConstantOverride("separation", 10);
         account.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -71,6 +75,9 @@ public partial class LightTopBar : PanelContainer
     }
 
     public LightButton AccountButton { get; }
+
+    /// <summary>On the Account page itself: what a press on the account does there.</summary>
+    public Action? AccountStay { get; init; }
 
     public LightButton OptionsButton { get; }
 

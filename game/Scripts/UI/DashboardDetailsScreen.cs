@@ -31,6 +31,12 @@ public partial class DashboardDetailsScreen : MenuPage
     public override void _Ready()
     {
         Name = IsAnnouncement ? "AnnouncementDetails" : "ChangelogDetails";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         BuildFrame(IsAnnouncement ? "Announcement" : "What’s new", 940f, responsive: true);
         _scroll = PageCanvas.GetNode<ScrollContainer>("BodyScroll");
         Body.AddThemeConstantOverride("separation", 14);
@@ -85,6 +91,7 @@ public partial class DashboardDetailsScreen : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
+        if (_light) ProcessLight();
         if (_scroll is null || !IsVisibleInTree() || IsQueuedForDeletion() || !SettingsStore.Current.Pad.Enabled) return;
         int device = PadMenus.CurrentDevice();
         float axis = device < 0 ? 0f : Input.GetJoyAxis(device, JoyAxis.RightY);
@@ -98,6 +105,12 @@ public partial class DashboardDetailsScreen : MenuPage
     private void Refresh()
     {
         if (_data is null) return;
+        if (_light)
+        {
+            RefreshLight();
+            return;
+        }
+
         if (IsAnnouncement)
         {
             _announcement!.Text = string.IsNullOrWhiteSpace(_data.Announcement) ? "There are no current announcements." : _data.Announcement;

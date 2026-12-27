@@ -67,7 +67,7 @@ public partial class MainMenu
         MapCatalog maps = service.Catalog.Maps;
         _installedMaps = maps.ListMaps().Count(m => maps.GetCatalogEntry(m.Id)?.Kind is not (MapKind.Menu or MapKind.Training));
         _botMap = BotSetup(maps).Map;
-        _backdrop = new LightBackdrop(BackdropMaps.Select(m => MapImages.Loading(maps, m, merc: false, seed: 0)).FirstOrDefault(p => p is not null));
+        _backdrop = new LightBackdrop(LightPicture(GetTree()));
         PageCanvas.AddChild(_backdrop);
         // This page's own tab only marks where the player is.
         _topBar = new LightTopBar(LightTab.Home, () => _primary?.GrabFocus());
@@ -90,6 +90,13 @@ public partial class MainMenu
         ShowLight();
         Button? restore = _rejoin.Offer is null && InitialFocus is { } focus ? FindChild(focus, true, false) as Button : null;
         (restore is { Disabled: false } && restore.IsVisibleInTree() ? restore : _primary)?.GrabFocus();
+    }
+
+    /// <summary>The loading picture behind this menu, for other pages with little on them. Null without the original content.</summary>
+    internal static Texture2D? LightPicture(SceneTree tree)
+    {
+        MapCatalog maps = OnlineService.Get(tree).Catalog.Maps;
+        return BackdropMaps.Select(m => MapImages.Loading(maps, m, merc: false, seed: 0)).FirstOrDefault(p => p is not null);
     }
 
     private void LeaveLight()

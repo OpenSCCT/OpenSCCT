@@ -221,7 +221,7 @@ public sealed class FrontEndLayoutSmoke : SmokeTest
     };
 
     // Fixture data is passed to the page directly; it never signs in, polls or changes saved account settings.
-    private static AccountScreen AccountPreview(string state)
+    internal static AccountScreen AccountPreview(string state)
     {
         var progress = new ProgressInfo
         {
