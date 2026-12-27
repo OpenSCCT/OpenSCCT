@@ -59,7 +59,7 @@ public partial class BotShareDialog : BotDialog
         (_copy.Disabled ? _boxes.Values.First() : _copy).GrabFocus();
     }
 
-    private SavedBotProfile[] Ticked => _boxes.Where(b => b.Value.ButtonPressed).Select(b => b.Key).ToArray();
+    private SavedBotProfile[] Ticked => Window is not null ? LightTicked : _boxes.Where(b => b.Value.ButtonPressed).Select(b => b.Key).ToArray();
 
     private void Count()
     {

@@ -108,11 +108,18 @@ public partial class BotLibraryPanel : BotDialog
     private void FocusSelected()
     {
         if (Model.Selected is { } profile) _rows[profile.Title].GrabFocus();
+        else if (_light is not null) _newSpy!.GrabFocus();
         else _list!.GetParent().GetNode<Button>("New/NewSpy").GrabFocus();
     }
 
     private void Refresh()
     {
+        if (_light is not null)
+        {
+            RefreshLight();
+            return;
+        }
+
         ListProfiles();
         _editorCard!.Visible = Model.Selected is not null;
         _share!.Disabled = Model.Library.Profiles.Count == 0;

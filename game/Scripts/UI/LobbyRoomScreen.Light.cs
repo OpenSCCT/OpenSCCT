@@ -790,7 +790,7 @@ public partial class LobbyRoomScreen
         }
 
         // The arrow keys must not reach this page under another one. Match rules holds its focus back itself.
-        FocusBehaviorRecursiveEnum reach = _settingsPanel is not { Visible: true } && Covered() ? FocusBehaviorRecursiveEnum.Disabled : FocusBehaviorRecursiveEnum.Inherited;
+        FocusBehaviorRecursiveEnum reach = (_settingsPanel is not { Visible: true } && Covered()) || LightWindow.IsOver(this) ? FocusBehaviorRecursiveEnum.Disabled : FocusBehaviorRecursiveEnum.Inherited;
         if (PageCanvas.FocusBehaviorRecursive != reach) PageCanvas.FocusBehaviorRecursive = reach;
         ProcessLightRules();
         KeepLightFocus();

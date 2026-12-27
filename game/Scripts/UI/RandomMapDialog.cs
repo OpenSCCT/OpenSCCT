@@ -59,6 +59,12 @@ public partial class RandomMapDialog : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = UiStyle.MenuTheme;
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            OpenLight();
+            return;
+        }
+
         foreach (Control control in GetParent().FindChildren("*", nameof(Control), true, false).OfType<Control>())
             if (control != this && !IsAncestorOf(control) && control.FocusMode != FocusModeEnum.None)
             {
@@ -128,11 +134,7 @@ public partial class RandomMapDialog : Control
             buttons.AddChild(button);
         }
 
-        if (DisplayServer.GetName() != "headless" && System.Environment.GetEnvironmentVariable("SVM_AUDIO_MUTE") is not ("1" or "true"))
-        {
-            _tick = AddSound(MenuFeedback.Tone(0.035, 1200, 760), -23);
-            _lock = AddSound(MenuFeedback.Tone(0.29, 420, 680), -17);
-        }
+        AddSounds();
         Resized += FitPanel;
         FitPanel();
         PreviewPlaylist();
@@ -319,6 +321,13 @@ public partial class RandomMapDialog : Control
         _animation = CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         _animation.TweenProperty(card, "scale", Vector2.One, 0.5);
         _animation.Parallel().TweenProperty(style, "shadow_color", Gold with { A = 0.26f }, 0.5);
+    }
+
+    private void AddSounds()
+    {
+        if (DisplayServer.GetName() == "headless" || System.Environment.GetEnvironmentVariable("SVM_AUDIO_MUTE") is "1" or "true") return;
+        _tick = AddSound(MenuFeedback.Tone(0.035, 1200, 760), -23);
+        _lock = AddSound(MenuFeedback.Tone(0.29, 420, 680), -17);
     }
 
     private AudioStreamPlayer AddSound(AudioStream stream, float volume)

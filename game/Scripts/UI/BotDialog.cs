@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -32,6 +33,12 @@ public abstract partial class BotDialog : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = UiStyle.MenuTheme;
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            OpenLight();
+            return;
+        }
+
         _previousFocus = GetViewport().GuiGetFocusOwner();
         foreach (Node node in GetParent().FindChildren("*", nameof(Control), true, false)) KeepOut(node);
         _tree = GetTree();
@@ -98,6 +105,12 @@ public abstract partial class BotDialog : Control
     {
         if (_returned) return;
         _returned = true;
+        if (Window is not null)
+        {
+            Window.Release();
+            return;
+        }
+
         _tree!.NodeAdded -= KeepOut;
         foreach (var entry in _backgroundFocus)
             if (IsInstanceValid(entry.Key)) entry.Key.FocusMode = entry.Value;
@@ -108,7 +121,7 @@ public abstract partial class BotDialog : Control
     {
         if (@event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
         GetViewport().SetInputAsHandled();
-        RequestClose();
+        if (!StepBack()) RequestClose();
     }
 
     protected static ScrollContainer Scroll(Container parent)

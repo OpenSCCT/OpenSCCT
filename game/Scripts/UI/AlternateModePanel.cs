@@ -49,6 +49,12 @@ public partial class AlternateModePanel : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = UiStyle.MenuTheme;
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            OpenLight();
+            return;
+        }
+
         _previousFocus = GetViewport().GuiGetFocusOwner();
         foreach (Node node in GetParent().FindChildren("*", nameof(Control), true, false))
             if (node is Control control && control != this && !IsAncestorOf(control) && control.FocusMode != FocusModeEnum.None)
@@ -140,6 +146,12 @@ public partial class AlternateModePanel : Control
     public void ShowRules(AlternateRules rules)
     {
         _rules = rules;
+        if (_window is not null)
+        {
+            RefreshLight();
+            return;
+        }
+
         foreach ((AlternateAbility a, CheckBox box) in _abilities)
         {
             box.SetPressedNoSignal(rules.Has(a));
