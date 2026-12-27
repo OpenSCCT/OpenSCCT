@@ -68,6 +68,15 @@ public class CareerModelTests
     }
 
     [Fact]
+    public void AnAchievementForAGunNeedsTheGun()
+    {
+        Achievement some = Achievements.All.First();
+        Assert.True(CareerModel.Earnable(some with { Category = AchievementCategory.Weapons, Rewards = [], Title = "SMG family · 10 kills" }, _ => false));
+        Assert.False(CareerModel.Earnable(some with { Category = AchievementCategory.Weapons, Rewards = [], Title = "Blunderbuss · 10 kills" }, _ => true));
+        Assert.True(CareerModel.Earnable(some with { Rewards = [], Title = "For the record" }, _ => false));
+    }
+
+    [Fact]
     public void EveryCounterIsInOneGroup()
     {
         IReadOnlyList<StatsModel.Row> rows = StatsModel.Build(new AccountInfo { Career = new() { Maps = [new() { Map = "Stee", SpyWins = 1 }] } });

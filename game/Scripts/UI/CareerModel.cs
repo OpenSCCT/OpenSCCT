@@ -33,6 +33,21 @@ public static class CareerModel
         ];
     }
 
+    /// <summary>
+    /// Whether it can still be earned. One with looks needs a look that can be worn. One without looks that is named after a
+    /// gun ("Compact SMG · Gold mastery") needs that gun: the stats list a gun for a new player only while the game has it.
+    /// </summary>
+    public static bool Earnable(Achievement achievement, Func<CosmeticItem, bool> wearable)
+    {
+        ArgumentNullException.ThrowIfNull(achievement);
+        if (achievement.Rewards.Count > 0) return Rewards(achievement, wearable).Count > 0;
+        int gun = achievement.Title.IndexOf(" · ", StringComparison.Ordinal);
+        return gun < 0 || achievement.Category != AchievementCategory.Weapons || Guns.Value.Contains(achievement.Title[..gun]);
+    }
+
+    private static readonly Lazy<HashSet<string>> Guns = new(() =>
+        [.. Groups("Weapons", StatsModel.Build(new AccountInfo { Career = new CareerStats() })).Select(g => g.Title)]);
+
     public static IReadOnlyList<CosmeticItem> Rewards(Achievement achievement, Func<CosmeticItem, bool> wearable)
     {
         ArgumentNullException.ThrowIfNull(achievement);

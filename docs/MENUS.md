@@ -199,8 +199,8 @@ Career has four parts beside its heading. Overview shows the level, both sides' 
 goal and the last matches. Achievements shows each one as a picture of what it unlocks, with the lit one on the model. All
 stats has every counter of `StatsModel` under headings. Match history opens the existing page, which has the modern look.
 `CareerModel` picks the unlocks and matches. A match that only the account's history has shows no side, because the server
-does not say which one was played. An achievement is listed when it unlocks nothing or something that can still be worn, by
-the same rule as the Armoury's slots. A round total appears beside a side's wins only when both were counted together.
+does not say which one was played. An achievement is listed while a look it unlocks can be worn, by the same rule as the
+Armoury's slots. One without looks that is named after a gun is listed while the stats list that gun. A round total appears beside a side's wins only when both were counted together.
 
 The `career-light` smoke checks it from 800×600 to 4K: a full, new, older and signed-out career, every counter, every
 achievement's words and picture, the keys, a scoreboard and the question before an offline reset.

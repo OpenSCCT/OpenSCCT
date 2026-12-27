@@ -98,9 +98,9 @@ public partial class AchievementsScreen
         else FrontEnd.Show(GetTree(), new StatsScreen { AllStats = part == CareerPart.Stats });
     }
 
-    /// <summary>What can be earned. An achievement whose every look belongs to equipment that left the game is not among it.</summary>
+    /// <summary>What can be earned. Achievements for equipment that left the game are not among it.</summary>
     internal static IEnumerable<Achievement> Listed(AchievementCategory? category) => Achievements.All.Where(a =>
-        (category is null || a.Category == category) && (a.Rewards.Count == 0 || CareerModel.Rewards(a, ArmouryScreen.Wearable).Count > 0));
+        (category is null || a.Category == category) && CareerModel.Earnable(a, ArmouryScreen.Wearable));
 
     private void ShowTiles()
     {
