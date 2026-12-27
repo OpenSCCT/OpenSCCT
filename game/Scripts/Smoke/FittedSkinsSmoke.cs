@@ -11,7 +11,7 @@ public sealed class FittedSkinsSmoke : SmokeTest
 {
     public const string TestName = "fitted-skins";
     public override string Name => TestName;
-    private readonly CosmeticItem[] _items = CosmeticCatalog.All.Where(i => i.Kind != CosmeticKind.Hue).ToArray();
+    private readonly CosmeticItem[] _items = CosmeticCatalog.All.Where(i => i.Kind != CosmeticKind.Hue && !CosmeticCatalog.IsRetired(i.Slot)).ToArray();
     private CanvasLayer? _layer;
     private readonly CosmeticPreview[] _views = new CosmeticPreview[6];
     private readonly Label[] _labels = new Label[6];

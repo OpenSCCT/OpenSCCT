@@ -70,7 +70,7 @@ public sealed class PlayLasersSmoke : SmokeTest
     {
         Add(PlaySide.Spy, "settle", 60, _ => { }, s => s.Walking && s.Ticks > 90 && s._keys!.Ready ? $"in {s.PC!.GetStateName()}" : null);
         Add(PlaySide.Spy, "night vision (F1)", 4, s => s.TapAt("IK_F1", 2), s => s.PC is { RendMap: not 0 } && s.Ticks > 10 ? "on" : null);
-        Add(PlaySide.Spy, "tap E: draw with the laser", 8, s => s.TapAt("FireMode", 2), s => s.Pistol is { bLaserOn: true } && s.Aiming && s.Ticks > 30 ? "laser on" : null);
+        Add(PlaySide.Spy, "tap E: draw with the laser", 8, s => s.TapAt("bFireMode", 2), s => s.Pistol is { bLaserOn: true } && s.Aiming && s.Ticks > 30 ? "laser on" : null);
         // The spy starts crouched on SteeE.
         Add(PlaySide.Spy, "spy beam, crouched, view level", 6, s => s.AimPitch(0), s => s.CheckSpyBeam(0, crouched: true));
         Add(PlaySide.Spy, "spy beam, crouched, aiming up", 6, s => s.AimPitch(2500), s => s.CheckSpyBeam(2500, crouched: true));

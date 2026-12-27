@@ -139,7 +139,8 @@ public partial class FirstPersonView : Node3D
             return;
         }
 
-        _model!.ApplyAnimations(weapon!.XLevel.GetService<OpenScct.Server.AnimationWorld>()?.Project, weapon.Mesh.Path);
+        // The weapon of a watched replay player is a stand-in outside the level.
+        _model!.ApplyAnimations((weapon!.XLevel ?? pawn?.XLevel)?.GetService<OpenScct.Server.AnimationWorld>()?.Project, weapon.Mesh.Path);
         _model.Place(cameraLocation, cameraRotation, default);
         Vector4 ownVision = GameplayObjects.VisionOf(weapon!);
         // The foreground weapon is a solid overlay. Dithering it by the world actor's EMF opacity
