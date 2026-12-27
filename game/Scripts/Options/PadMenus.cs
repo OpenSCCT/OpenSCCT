@@ -390,6 +390,7 @@ public partial class PadMenus : Node
     public override void _Process(double delta)
     {
         AdoptCandidate();
+        WatchFocusedWindow();
         if (!SettingsStore.Current.Pad.Enabled || GamepadInput.GameplayActive || ListeningForBinding ||
             !GetWindow().HasFocus() && !Pointer.Detached)
             _navigation.Reset();
