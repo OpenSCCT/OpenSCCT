@@ -231,7 +231,7 @@ public partial class MenuPage : Control
     {
         if (_responsiveCanvas is null) return;
         // Design units scale together on large/high-DPI windows. Small windows reflow instead of shrinking text.
-        float scale = Math.Max(1f, Math.Min(Size.X / ResponsiveReference.X, Size.Y / ResponsiveReference.Y));
+        float scale = Render.WindowPicture.PageScale(this, ResponsiveReference);
         Vector2 logical = Size / scale;
         if (_responsiveCanvas.Scale.X != scale)
         {

@@ -359,7 +359,7 @@ public partial class OptionsMenu
 
     private void FitLight()
     {
-        float scale = Math.Max(1f, Math.Min(Size.X / 1600f, Size.Y / 900f));
+        float scale = Render.WindowPicture.PageScale(this, new Vector2(1600f, 900f));
         Vector2 logical = Size / scale;
         if (_lightCanvas!.Scale.X != scale || _lightSize is null)
         {

@@ -38,6 +38,22 @@ public static class WindowPicture
     public static float MenuScale(Vector2 picture) =>
         System.Math.Max(1f, System.Math.Min(AccessibilityView.TextScale, System.Math.Min(picture.X / MinMenuWidth, picture.Y / MinMenuHeight)));
 
+    /// <summary>
+    /// The scale of a page that grows with the window: as large as <paramref name="reference"/> asks on this screen, times
+    /// the chosen text size, no more than leaves it the smallest page the menus fit on. What already enlarges the page (the
+    /// window's scaling, a menu around it) is taken off, or a large screen would undo the text size.
+    /// </summary>
+    public static float PageScale(Control page, Vector2 reference)
+    {
+        System.ArgumentNullException.ThrowIfNull(page);
+        float applied = page.IsInsideTree() ? page.GetGlobalTransform().Scale.X * (page.GetViewport() is Window window ? window.ContentScaleFactor : 1f) : 1f;
+        Vector2 picture = page.Size * applied;
+        float plain = System.Math.Max(1f, System.Math.Min(picture.X / reference.X, picture.Y / reference.Y));
+        float most = System.Math.Min(picture.X / MinMenuWidth, picture.Y / MinMenuHeight);
+        float wanted = System.Math.Max(plain, System.Math.Min(plain * AccessibilityView.TextScale, most));
+        return System.Math.Max(1f, wanted / applied);
+    }
+
     /// <summary>Sets the main window's scaling for what is asked now; does nothing when it already fits.</summary>
     public static void Fit(Window window)
     {

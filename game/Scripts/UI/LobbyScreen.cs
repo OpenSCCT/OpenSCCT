@@ -30,6 +30,12 @@ public partial class LobbyScreen : MenuPage
 
     public override void _Ready()
     {
+        if (UiStyle.IsLight && !System.OperatingSystem.IsBrowser())
+        {
+            BuildLightLobby();
+            return;
+        }
+
         BuildFrame("Lobby", 0);
         LobbyPanels.ExpandBody(Body);
         var teams = new LobbyColumns { Name = "Teams" };
@@ -77,6 +83,12 @@ public partial class LobbyScreen : MenuPage
     /// <summary>Rebuilds the player lists and the button states from the session.</summary>
     public void Refresh()
     {
+        if (_light)
+        {
+            RefreshLight();
+            return;
+        }
+
         if (Session is not { } session || _spies is null || _mercs is null)
         {
             return;

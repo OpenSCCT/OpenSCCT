@@ -80,7 +80,8 @@ Create a session (`HostScreen.Light.cs`), the Lobby Room (`LobbyRoomScreen.Light
 Strategic map (`StrategicMapScreen.Light.cs`), the Armoury (`ArmouryScreen.Light.cs`), Career (`StatsScreen.Light.cs`,
 `AchievementsScreen.Light.cs` and `DemosScreen.Light.cs`), the results (`ResultsScreen.Light.cs`) with every
 scoreboard (`LightRoundPage.cs`), Account (`AccountScreen.Light.cs`), What's new and the announcement
-(`DashboardDetailsScreen.Light.cs`), Help and feedback (`HelpFeedbackScreen.Light.cs`), Options (`OptionsMenu.Light.cs`) and every question
+(`DashboardDetailsScreen.Light.cs`), Help and feedback (`HelpFeedbackScreen.Light.cs`), Options (`OptionsMenu.Light.cs`), the offline lobby (`LobbyScreen.Light.cs`),
+the Random map window, Alternate rules, Customize bots, Bot profiles and the windows they open (`LightWindow.cs`) and every question
 (`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
 It is the default since 0.8.174. Browser builds keep their own menu.
 
@@ -147,7 +148,7 @@ rules, voice, bots, hosting and demos. `SessionDraft` holds the page's wording:
 
 Moving over a map only lights it. Enter or a click chooses it, and a second one goes on to Create session. Tab steps
 between the groups. What was set stays while the game runs, so leaving the page asks nothing; it is saved when the session
-is created. Alternate rules and Customize bots still open in the modern look.
+is created.
 
 The `create-light` smoke checks this from 800×600 to 4K, including that the arrow keys reach everything. It then creates
 an offline session with a password.
@@ -162,7 +163,7 @@ Change loadout and Armoury there instead. `LobbyWords` holds the page's wording:
   equipment, because the server does not send anybody else's.
 
 Enter on another player's row puts their voice volume and, for the host, the ways to remove them in place of the chat.
-G opens the loadout, T the chat. Escape goes back one step, then asks to leave. The Random map window, Alternate rules and Customize bots still open in the modern look. Windows under 1240×700
+G opens the loadout, T the chat. Escape goes back one step, then asks to leave. Windows under 1240×700
 logical units leave out the map picture.
 
 The `lobby-light` smoke checks this from 800×600 to 4K with made-up sessions: a guest, a host with bots, 24 players, a
@@ -220,6 +221,24 @@ The results say who won, what the round earned and what is next, over the scoreb
 history, the lobby's last game and the Demos page over whatever is behind it. Both teams show the counts that matter, the own
 team first. The chosen player's every count is at the right, and a kept round can show its timeline there. The page opens on
 the own row, because a key held at the end of a round must not start the next one.
+
+Random map, Alternate rules, Customize bots and Bot profiles are windows over the page (`LightWindow`). The page behind
+is dimmed and takes no key, click or focus until the window closes. The focus then goes back to where it was. Windows can
+open over windows. Tab goes from group to group, Page Up and Page Down go through a long list, and Escape goes back one step.
+
+- Random map has the playlists beside the reel. `StartReel` is the one place where the reel starts. Use map ignores
+  presses for a moment after the draw, so a press meant for something else does not change the map.
+- Alternate rules shows each ability and gadget as On or Off. Everyone but the host only reads them.
+- Customize bots and Bot profiles share `LightBotEditor`. Enter on a row opens its choices in the bot's place. For a
+  finish the bot stays above them and tries on the lit one. Nothing changes before Enter or a click. A choice that is not
+  allowed can be read with its reason.
+
+The offline lobby is the Lobby Room without what needs other people: both sides, the job on the map and one large button,
+which is Ready and then Start match.
+
+The `popups-light` smoke checks the random map, the alternate rules and the offline lobby in every window size.
+`popups-light-bots` does so for the bot windows. `popups-light-use` works through all of them with keys and mouse: what they
+change, their questions, the clipboard, and where the focus goes.
 
 On a screen wider than 2:1 the content of every light page keeps to the middle (`UiLight.Edge`), so a row's name and its
 values stay together. Bars and pictures still run from side to side. The light smokes use the 16 windows of `LightSizes.All`:

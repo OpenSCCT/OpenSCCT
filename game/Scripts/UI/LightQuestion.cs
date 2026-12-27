@@ -96,7 +96,7 @@ public partial class LightQuestion : Control
         void Fit()
         {
             if (!IsInstanceValid(over) || !IsInstanceValid(centre)) return;
-            float scale = Math.Max(1f, Math.Min(over.Size.X / 1280f, over.Size.Y / 720f));
+            float scale = Render.WindowPicture.PageScale(over, new Vector2(1280f, 720f));
             if (centre.Scale.X != scale)
             {
                 centre.Scale = new Vector2(scale, scale);

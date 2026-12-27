@@ -102,6 +102,12 @@ public partial class BotLineupPanel : BotDialog
         // New rows would take the focus from a page that is open over this one.
         _stale = Covered;
         if (_stale) return;
+        if (_light is not null)
+        {
+            RefreshLight();
+            return;
+        }
+
         ListBots();
         BotProfile bot = Model.Bot;
         _heading!.Text = (bot.Team == 0 ? "Spy: " : "Mercenary: ") + BotEditModel.NameOf(bot) + (Model.InSession(Model.Selected) ? string.Empty : " (not in this session)");

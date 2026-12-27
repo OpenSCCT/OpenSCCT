@@ -135,6 +135,8 @@ public static class UiLight
         field.AddThemeStyleboxOverride("focus", Fill(Paper, 14f, 4f));
         if (Semi is { } font) field.AddThemeFontOverride("font", font);
         field.AddThemeColorOverride("caret_color", Ink);
+        field.AddThemeColorOverride("selection_color", Ink);
+        field.AddThemeColorOverride("font_selected_color", Paper);
         field.FocusEntered += () => Colour(lit: true);
         field.FocusExited += () => Colour(lit: false);
         Colour(lit: false);

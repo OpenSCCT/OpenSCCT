@@ -201,7 +201,7 @@ public partial class LobbyRoomScreen
         }
 
         if (_settingsCanvas is null || _settingsPanel is null || _settingsColumns is null) return;
-        float scale = Math.Max(1, Math.Min(Size.X / 1600f, Size.Y / 900f));
+        float scale = Render.WindowPicture.PageScale(this, new Vector2(1600f, 900f));
         if (_settingsCanvas.Scale.X != scale)
         {
             _settingsCanvas.Scale = Vector2.One * scale;

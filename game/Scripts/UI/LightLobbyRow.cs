@@ -83,12 +83,15 @@ public partial class LightLobbyRow : LightButton
         if (_talking.Visible != talking) _talking.Visible = talking;
     }
 
+    /// <summary>A lobby without ranks leaves no room for them.</summary>
+    public void HideRank() => _rank.Visible = false;
+
     public void Fit(PlayRowSize size, bool dense)
     {
         bool compact = size == PlayRowSize.Compact;
         CustomMinimumSize = new Vector2(0f, compact ? 44f : size == PlayRowSize.Medium ? 54f : dense ? 58f : 78f);
         _rank.CustomMinimumSize = new Vector2(compact ? 34f : 52f, 0f);
-        _margin.AddThemeConstantOverride("margin_left", compact ? 4 : 10);
+        _margin.AddThemeConstantOverride("margin_left", _rank.Visible ? compact ? 4 : 10 : compact ? 12 : 18);
         _margin.AddThemeConstantOverride("margin_right", compact ? 8 : 18);
         _rank.AddThemeFontSizeOverride("font_size", compact ? 14 : 18);
         _name.AddThemeFontSizeOverride("font_size", compact ? 16 : size == PlayRowSize.Medium ? 18 : 21);

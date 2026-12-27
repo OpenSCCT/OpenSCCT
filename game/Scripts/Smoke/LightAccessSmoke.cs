@@ -10,14 +10,14 @@ namespace OpenScctGame.Smoke;
 
 /// <summary>
 /// <c>light-access</c>: the settings of the Accessibility page on the light pages. Every page opens with blue and orange
-/// sides and the largest text. Nothing may keep the original side colours or be cut off, and everything that takes the
-/// focus needs a name for a screen reader.
+/// sides and the largest text. The text has to be larger than without the setting on every screen, 4K included. Nothing may
+/// keep the original side colours or be cut off, and everything that takes the focus needs a name for a screen reader.
 /// </summary>
 internal sealed class LightAccessSmoke : SmokeTest
 {
     public const string TestName = "light-access";
 
-    private static readonly Vector2I[] Sizes = [new(1920, 1080), new(1366, 768), new(1280, 1024), new(3440, 1440)];
+    private static readonly Vector2I[] Sizes = [new(1920, 1080), new(1366, 768), new(1280, 1024), new(3440, 1440), new(3840, 2160)];
 
     /// <summary>The original side colours: on the page, on the lit item and on the HUD.</summary>
     private static readonly Color[] Originals = [new("8fe3a8"), new("ffb454"), new("1b6b38"), new("8a4b00"), Hud.HudK.SpyColour, Hud.HudK.MercColour];
@@ -32,6 +32,10 @@ internal sealed class LightAccessSmoke : SmokeTest
         ("achievements", t => FrontEnd.ShowAchievements(t)),
         ("history", t => FrontEnd.Show(t, new DemosScreen { StartWithHistory = true, PreviewHistory = HistoryLightSmoke.Matches(), PreviewLocal = [] })),
         ("results", t => FrontEnd.ShowResults(t, ResultsLightSmoke.PlainResult()).SkipBanner()),
+        ("account", t => FrontEnd.Show(t, AccountLightSmoke.Account("signed-in"))),
+        ("news", t => FrontEnd.Show(t, new DashboardDetailsScreen())),
+        ("help", t => FrontEnd.Show(t, new HelpFeedbackScreen())),
+        ("options", t => FrontEnd.ShowOptions(t)),
     ];
 
     private readonly List<string> _problems = [];
@@ -77,6 +81,12 @@ internal sealed class LightAccessSmoke : SmokeTest
         string where = $"{Pages[_page].Name} {Sizes[_size].X}x{Sizes[_size].Y}: ";
         var page = (Control)tree.CurrentScene;
         Vector2 room = tree.Root.GetVisibleRect().Size;
+        // How large the page is drawn, against how large it is drawn at 100%.
+        float plain = Math.Max(1f, Math.Min(Sizes[_size].X / 1600f, Sizes[_size].Y / 900f));
+        float most = Math.Min(Sizes[_size].X / 1152f, Sizes[_size].Y / 648f);
+        float wanted = Math.Max(plain, Math.Min(plain * 1.5f, most));
+        float drawn = page.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(l => l.IsVisibleInTree()).Select(l => l.GetGlobalTransform().Scale.X).DefaultIfEmpty().Max() * tree.Root.ContentScaleFactor;
+        if (MathF.Abs(drawn - wanted) > 0.02f) _problems.Add($"{where}the page is drawn {drawn:0.00} times as large, not {wanted:0.00}");
         // A map's name on its tile and long invented names may end in an ellipsis. Everything else has to fit.
         string[] tiles = [.. page.FindChildren("*", nameof(Control), true, false).OfType<LightMapTile>().SelectMany(t => t.FindChildren("*", nameof(Label), true, false).OfType<Label>()).Select(l => $"'{l.Text}'")];
         _problems.AddRange(LayoutCheck.BoundsProblems(page, room).Concat(LayoutCheck.Problems(page, room.X)).Where(p => !p.Contains("long", StringComparison.Ordinal) && !tiles.Any(p.Contains)).Select(p => where + p));

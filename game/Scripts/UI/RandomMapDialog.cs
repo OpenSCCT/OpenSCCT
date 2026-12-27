@@ -12,6 +12,7 @@ public partial class RandomMapDialog : Control
 {
     private const float CardWidth = 210, CardHeight = 148, Step = 222;
     private const int StartIndex = 4, WinnerIndex = 30;
+    private const double SpinSeconds = 4.1;
     private static readonly Color ReelBackground = new("0b1210");
     private static readonly Color Gold = new("ffd879");
     private static readonly Color[] CardAccents = [new("6e9b70"), new("68a6ae"), new("9c9261"), new("8a807c")];
@@ -59,6 +60,12 @@ public partial class RandomMapDialog : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = UiStyle.MenuTheme;
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            OpenLight();
+            return;
+        }
+
         foreach (Control control in GetParent().FindChildren("*", nameof(Control), true, false).OfType<Control>())
             if (control != this && !IsAncestorOf(control) && control.FocusMode != FocusModeEnum.None)
             {
@@ -128,11 +135,7 @@ public partial class RandomMapDialog : Control
             buttons.AddChild(button);
         }
 
-        if (DisplayServer.GetName() != "headless" && System.Environment.GetEnvironmentVariable("SVM_AUDIO_MUTE") is not ("1" or "true"))
-        {
-            _tick = AddSound(MenuFeedback.Tone(0.035, 1200, 760), -23);
-            _lock = AddSound(MenuFeedback.Tone(0.29, 420, 680), -17);
-        }
+        AddSounds();
         Resized += FitPanel;
         FitPanel();
         PreviewPlaylist();
@@ -276,19 +279,25 @@ public partial class RandomMapDialog : Control
         _result.Modulate = UiStyle.MenuText;
         _reticle.QueueRedraw();
         _lastTick = StartIndex;
-        AdvanceReel(StartIndex * Step);
+        StartReel(at => AdvanceReel(at * Step), () => Reveal(maps[winnerMapIndex], winnerCard));
+    }
 
+    /// <summary>Runs the reel from its first card to the drawn one. Both looks start it here and nowhere else.</summary>
+    /// <param name="advance">Brings a card to the middle.</param>
+    private void StartReel(Action<float> advance, Action reveal)
+    {
         if (Options.AccessibilityView.Current.ReduceMotion)
         {
-            AdvanceReel(WinnerIndex * Step);
-            Reveal(maps[winnerMapIndex], winnerCard);
+            advance(WinnerIndex);
+            reveal();
             return;
         }
 
+        advance(StartIndex);
         _animation = CreateTween();
-        _animation.TweenMethod(Callable.From<float>(AdvanceReel), StartIndex * Step, WinnerIndex * Step, 4.1)
+        _animation.TweenMethod(Callable.From(advance), (float)StartIndex, (float)WinnerIndex, SpinSeconds)
             .SetTrans(Tween.TransitionType.Quart).SetEase(Tween.EaseType.Out);
-        _animation.TweenCallback(Callable.From(() => Reveal(maps[winnerMapIndex], winnerCard)));
+        _animation.TweenCallback(Callable.From(reveal));
     }
 
     private void AdvanceReel(float offset)
@@ -326,6 +335,13 @@ public partial class RandomMapDialog : Control
         _animation = CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         _animation.TweenProperty(card, "scale", Vector2.One, 0.5);
         _animation.Parallel().TweenProperty(style, "shadow_color", Gold with { A = 0.26f }, 0.5);
+    }
+
+    private void AddSounds()
+    {
+        if (DisplayServer.GetName() == "headless" || System.Environment.GetEnvironmentVariable("SVM_AUDIO_MUTE") is "1" or "true") return;
+        _tick = AddSound(MenuFeedback.Tone(0.035, 1200, 760), -23);
+        _lock = AddSound(MenuFeedback.Tone(0.29, 420, 680), -17);
     }
 
     private AudioStreamPlayer AddSound(AudioStream stream, float volume)

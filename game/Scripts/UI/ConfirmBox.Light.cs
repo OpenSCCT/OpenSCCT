@@ -53,7 +53,7 @@ public partial class ConfirmBox
         // As large as the pages under it on a big screen.
         void Fit()
         {
-            float scale = Math.Max(1f, Math.Min(Size.X / 1280f, Size.Y / 720f));
+            float scale = Render.WindowPicture.PageScale(this, new Vector2(1280f, 720f));
             centre.Scale = new Vector2(scale, scale);
             centre.Size = Size / scale;
         }

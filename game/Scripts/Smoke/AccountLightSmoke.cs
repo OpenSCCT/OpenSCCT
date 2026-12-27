@@ -154,7 +154,7 @@ public sealed class AccountLightSmoke : SmokeTest
         else FrontEnd.Show(tree, Account(state));
     }
 
-    private static AccountScreen Account(string state)
+    internal static AccountScreen Account(string state)
     {
         AccountScreen page = FrontEndLayoutSmoke.AccountPreview(state is "notice" or "refused" ? "signed-out" : state is "failed" ? "loading" : state is "conflict" ? "signed-in" : state);
         AccountScreen.PreviewState preview = page.Preview!;
