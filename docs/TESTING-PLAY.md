@@ -348,6 +348,8 @@ To compare places of a map:
 - `SVM_HITCH_WALK=1` holds the forward key. With the tour the player walks in circles. Rain sheets, sound routes and
   light choice follow the camera's place, so a player who only turns does not pay for them.
 - `SVM_HITCH_SIZE=1920x1080` sets the picture size. The window's default is 1152 x 648.
+- `SVM_HITCH_SHOTS=folder` keeps the view still and saves the window near the end of each stop, for comparing the pictures
+  of two builds. Such a run measures nothing: saving a picture takes longer than the limit.
 - `SVM_HITCH place` lines sum up each zone. `SVM_HITCH_CSV=file` writes every frame.
 
 `finalizable/frame` in the summary counts the objects with a finalizer that each frame leaves to the garbage collector.
