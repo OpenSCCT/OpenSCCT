@@ -165,6 +165,9 @@ public sealed record OnlineServerSettings
     /// </summary>
     public OnlineBotFactory? Bots { get; init; }
 
+    /// <summary>The host's customized bots at the start of the session; the lobby can change them.</summary>
+    public BotLineup BotLineup { get; init; } = BotLineup.Empty;
+
     /// <summary>Prepares bot navigation asynchronously while players remain connected to the lobby.</summary>
     public OnlineBotPreparation? PrepareBots { get; init; }
 
@@ -226,6 +229,9 @@ public sealed class SessionPlayer
     /// (voice, the launch's ready check, the server's player count).
     /// </summary>
     public bool IsBot { get; internal set; }
+
+    /// <summary>A bot's number on its lobby side, from 1: which of the host's customized bots it is (<see cref="BotLineup"/>).</summary>
+    internal int BotNumber { get; set; }
 
     /// <summary>Waiting for this player to come back after a travel.</summary>
     internal bool Expected { get; set; }
@@ -400,6 +406,7 @@ public sealed partial class OnlineServer : IDisposable
         _lagCompensation = settings.LagCompensation;
         _lagCompensationCeilingMs = settings.LagCompensationCeilingMs;
         Setup = (settings.Setup with { MaxPlayers = settings.MaxPlayers }).Clamped();
+        BotLineup = settings.BotLineup;
         if (Maps.FindMap(Setup.Map) is null)
         {
             throw new InvalidOperationException($"Unknown map '{Setup.Map}'.");
@@ -881,7 +888,7 @@ public sealed partial class OnlineServer : IDisposable
         {
             if (p.IsBot)
             {
-                bots.Add(new OnlineBot(p.Id, p.Name, p.Team, Setup.BotSkill, SeriesOptions(host.Game)));
+                bots.Add(BotFor(p, host));
             }
         }
 
@@ -1750,7 +1757,7 @@ public sealed partial class OnlineServer : IDisposable
                 ? ticket.Name
                 : hostAccount is not null
                 ? hostAccount.Name
-                : UniqueName(Settings.Master is not null ? PlayerNames.GuestName(name, installId) : name);
+                : UniqueName(Settings.Master is not null ? PlayerNames.GuestName(name, installId) : name, person: Phase == SessionPhase.Lobby);
             bool masterAdmin = ticket is { IsAdmin: true } && Master is { Trusted: true } && Settings.Master?.ServerKey is { Length: > 0 };
             CosmeticUnlocks unlocks = UnlocksOf(ticket, hostAccount);
             player = new SessionPlayer(_nextPlayerId++, shown, token == 0 ? NewToken() : token)
@@ -1761,8 +1768,10 @@ public sealed partial class OnlineServer : IDisposable
                 Verified = ticket is not null || hostAccount is not null,
                 Unlocks = unlocks,
                 WeaponProgress = new(dropped?.WeaponKills ?? ticket?.WeaponKills ?? hostAccount?.WeaponKills),
-                SpyLook = CheckedLook(options, "SvmLookS", CosmeticSide.Spy, unlocks),
-                MercLook = CheckedLook(options, "SvmLookM", CosmeticSide.Merc, unlocks),
+                SpyLook = OfflineLook(UcOptions.ParseOption(options, "SvmOfflineLookS"), CosmeticSide.Spy)
+                    ?? CheckedLook(options, "SvmLookS", CosmeticSide.Spy, unlocks),
+                MercLook = OfflineLook(UcOptions.ParseOption(options, "SvmOfflineLookM"), CosmeticSide.Merc)
+                    ?? CheckedLook(options, "SvmLookM", CosmeticSide.Merc, unlocks),
                 Rank = PlayerRanks.Checked(UcOptions.ParseOption(options, "SvmTitle"), ticket, hostAccount),
                 IsAdmin = masterAdmin,
                 IsHost = host,
@@ -1964,6 +1973,13 @@ public sealed partial class OnlineServer : IDisposable
     internal static CosmeticLook CheckedLook(string options, string key, CosmeticSide side, CosmeticUnlocks unlocks) =>
         CosmeticLook.ParseHex(UcOptions.ParseOption(options, key)).Validate(side, unlocks);
 
+    /// <summary>
+    /// The look a player brings from the progress on his own PC, or null when this server does not take it. Only a
+    /// server without a master does: nothing is earned there. With a master the signed ticket alone decides.
+    /// </summary>
+    private CosmeticLook? OfflineLook(string text, CosmeticSide side) =>
+        Settings.Master is null && text.Length > 0 ? CosmeticLook.ParseHex(text).Validate(side, CosmeticUnlocks.All) : null;
+
     /// <summary>What a joining player has unlocked: the master's ticket, or the listen host's own account; none for guests.</summary>
     internal static CosmeticUnlocks UnlocksOf(PlayerTicket? ticket, HostAccount? host) =>
         ticket is not null ? new CosmeticUnlocks(ticket.Unlocks)
@@ -1974,7 +1990,11 @@ public sealed partial class OnlineServer : IDisposable
     private static string SeriesOptions(SGameInfo? game) =>
         game?.MatchInfo is { Revenge: true } match ? "?GamesInARow=" + match.GamesInARow.ToString(CultureInfo.InvariantCulture) : string.Empty;
 
-    private string UniqueName(string name)
+    /// <summary>
+    /// <paramref name="name"/> cleaned, with a number when someone else (not <paramref name="self"/>) has it. In the
+    /// lobby a bot gives its name up to a person and is renamed (<see cref="RenameBots"/>).
+    /// </summary>
+    private string UniqueName(string name, SessionPlayer? self = null, bool person = false)
     {
         string clean = SessionProtocol.Clean(name).Trim();
         if (clean.Length == 0)
@@ -1988,7 +2008,8 @@ public sealed partial class OnlineServer : IDisposable
         }
 
         string candidate = clean;
-        for (int n = 2; _players.Exists(p => string.Equals(p.Name, candidate, StringComparison.OrdinalIgnoreCase)); n++)
+        for (int n = 2; _players.Exists(p => !ReferenceEquals(p, self) && !(person && p.IsBot) &&
+            string.Equals(p.Name, candidate, StringComparison.OrdinalIgnoreCase)); n++)
         {
             string suffix = "(" + n.ToString(CultureInfo.InvariantCulture) + ")";
             candidate = (clean.Length + suffix.Length > OpenScct.Game.GameFlow.K.PlayerNameLength
@@ -2032,6 +2053,7 @@ public sealed partial class OnlineServer : IDisposable
         (int wantSpies, int wantMercs) = Settings.Bots is null ? (0, 0) : OnlineBotRoster.Wanted(Setup, spies, mercs, Setup.MaxPlayers);
         bool changed = SyncBots(0, wantSpies);
         changed |= SyncBots(1, wantMercs);
+        RenameBots();
         if (changed)
         {
             Master?.HeartbeatSoon();
@@ -2051,16 +2073,7 @@ public sealed partial class OnlineServer : IDisposable
 
         for (int n = side.Count; n < wanted; n++)
         {
-            int number = 1;
-            while (_players.Exists(p => string.Equals(p.Name, OnlineBotRoster.NameOf(team, number), StringComparison.OrdinalIgnoreCase)))
-            {
-                number++;
-            }
-
-            var bot = new SessionPlayer(_nextPlayerId++, OnlineBotRoster.NameOf(team, number), 0)
-            {
-                IsBot = true, Team = team, Ready = true, Map = MapState.Ok,
-            };
+            SessionPlayer bot = NewBot(_nextPlayerId++, team);
             _players.Add(bot);
             BroadcastPlayer(bot);
             changed = true;

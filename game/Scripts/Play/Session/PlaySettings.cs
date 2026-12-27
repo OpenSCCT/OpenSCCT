@@ -112,6 +112,9 @@ public sealed record PlaySettings
     /// </summary>
     public int Bots { get; init; }
 
+    /// <summary>The host's customized bots, which <see cref="Bots"/> are drawn from side by side.</summary>
+    public OpenScct.Server.Online.BotLineup BotLineup { get; init; } = OpenScct.Server.Online.BotLineup.Empty;
+
     /// <summary>A route bot added to <see cref="Bots"/>, or null (<see cref="PlayRoute"/>).</summary>
     public PlayRoute? Route { get; init; }
 
@@ -212,8 +215,12 @@ public sealed record PlaySettings
         return OfflineRules ? setup.WithOfflineRules() : setup;
     }
 
+    /// <summary>The local player's offline cosmetics on <see cref="Side"/>.</summary>
+    public OpenScct.Net.Cosmetics.CosmeticLook Look { get; init; }
+
     /// <summary>The login options of the local player.</summary>
     public string LoginOptions =>
         string.Create(CultureInfo.InvariantCulture, $"?Name={PlayerName}?Team={Team}") +
+        (Look.IsDefault ? string.Empty : "?SvmLook=" + Look.ToHex()) +
         (Rules == PlayRules.PlayLevel ? "?Editeur=true" : string.Empty);
 }

@@ -175,6 +175,19 @@ public sealed class OnlineLobby : IOnlineLobbySession
 
     public void ApplySetup(LobbySetup setup) => _client.SetSetup(setup);
 
+    public BotLineup? BotLineup => State.BotLineup;
+
+    public void SetBotLineup(BotLineup lineup)
+    {
+        _client.SetBotLineup(lineup);
+        if (_service.Hosting is not null)
+        {
+            // The host's own bots: the next session starts with them too.
+            OnlineSettings.Current.HostBots = lineup.ToText();
+            OnlineSettings.Current.Save();
+        }
+    }
+
     public LobbySetup DefaultsFor(string map, EGameMode mode) =>
         LobbySetup.ForMap(map, mode, _client.Maps.GetMapSettings(map), State.Setup.MaxPlayers) with
         {
@@ -204,7 +217,9 @@ public sealed class OnlineLobby : IOnlineLobbySession
     public void SendLook()
     {
         OpenScctGame.Options.GameSettings s = OpenScctGame.Options.SettingsStore.Current;
-        _client.SetLook(s.SharedLook(OpenScct.Net.Cosmetics.CosmeticSide.Spy).ToHex(), s.SharedLook(OpenScct.Net.Cosmetics.CosmeticSide.Merc).ToHex());
+        _client.SetLook(s.SharedLook(OpenScct.Net.Cosmetics.CosmeticSide.Spy).ToHex(), s.SharedLook(OpenScct.Net.Cosmetics.CosmeticSide.Merc).ToHex(),
+            OpenScctGame.Options.OfflineProgressStore.SharedLook(OpenScct.Net.Cosmetics.CosmeticSide.Spy).ToHex(),
+            OpenScctGame.Options.OfflineProgressStore.SharedLook(OpenScct.Net.Cosmetics.CosmeticSide.Merc).ToHex());
     }
 
     private OpenScct.Server.Online.OnlineVoice? Voice => _service.VoiceChat?.Voice;

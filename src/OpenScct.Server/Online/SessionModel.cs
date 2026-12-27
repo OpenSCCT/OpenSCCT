@@ -104,6 +104,9 @@ public sealed class LobbyState
 
     public LobbySetup Setup { get; internal set; } = new();
 
+    /// <summary>The host's customized bots, or null on a server from before them.</summary>
+    public BotLineup? BotLineup { get; internal set; }
+
     /// <summary>The server's content hash of the setup's map.</summary>
     public ulong SetupContentHash { get; internal set; }
 

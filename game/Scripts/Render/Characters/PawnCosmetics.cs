@@ -46,7 +46,8 @@ public static class PawnCosmetics
         GameSettings settings = SettingsStore.Current;
         bool mine = ReferenceEquals(pawn.Level?.GetLocalPlayerController()?.PlayerReplicationInfo, pri);
         CosmeticLook look = mine
-            ? settings.CosmeticsHideMine ? settings.OwnLook(SideOf(pawn)) : new CosmeticLook(pri.SvmLook, pri.SvmLookExtra)
+            ? !settings.CosmeticsHideMine ? new CosmeticLook(pri.SvmLook, pri.SvmLookExtra)
+                : OfflineProgressStore.InOfflineSession ? OfflineProgressStore.OwnLook(SideOf(pawn)) : settings.OwnLook(SideOf(pawn))
             : settings.CosmeticsHideOthers ? CosmeticLook.Default : new CosmeticLook(pri.SvmLook, pri.SvmLookExtra);
         TeamOutfit? outfit = Outfits.For(spy: pawn is not SPAWNDEFENSE);
         return outfit?.Cosmetics switch

@@ -68,6 +68,7 @@
     <Compile Include="..\..\game\Scripts\UI\InGameMenuModel.cs" Link="Linked\InGameMenuModel.cs" />
     <!-- The Create Session page and the Lobby Room's rules (docs/MENUS.md). -->
     <Compile Include="..\..\game\Scripts\UI\CreateSessionModel.cs" Link="Linked\CreateSessionModel.cs" />
+    <Compile Include="..\..\game\Scripts\UI\BotLineupModel.cs" Link="Linked\BotLineupModel.cs" />
     <Compile Include="..\..\game\Scripts\UI\LobbyPresentation.cs" Link="Linked\LobbyPresentation.cs" />
     <Compile Include="..\..\game\Scripts\UI\LobbyRoomModel.cs" Link="Linked\LobbyRoomModel.cs" />
     <!-- The play session (the listen server, the loopback client and the bots), for the client-side view checks. -->

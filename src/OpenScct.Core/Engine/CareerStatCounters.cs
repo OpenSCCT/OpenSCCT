@@ -53,5 +53,8 @@ public static class CareerStatCounters
     public const string ShotsFired = "career.shotsfired";
     public const string ShotsHit = "career.shotshit";
 
+    /// <summary>The most one round may add to a feat without a limit of its own.</summary>
+    public const int MaxFeatPerRound = 200;
+
     public static int RoundLimit(string key, int fallback) => Array.Find(All, c => c.Key == key)?.RoundLimit ?? fallback;
 }

@@ -188,4 +188,6 @@ public struct AiInput
 /// </summary>
 public sealed class AiViewport : UViewport, OpenScct.Core.Engine.IHeadlessPlayer
 {
+    /// <summary>The kit the host chose for this bot, or null for the usual one.</summary>
+    public BotGear? Gear { get; init; }
 }

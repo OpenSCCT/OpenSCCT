@@ -51,7 +51,7 @@ public sealed class AiController
     private bool _attemptedLedgeExit;
     private SBasePawn? _pawn;
 
-    public AiController(AiWorld world, SPlayerController controller, AiDifficulty difficulty, int index)
+    public AiController(AiWorld world, SPlayerController controller, AiDifficulty difficulty, int index, AiStyle? style = null)
     {
         World = world ?? throw new ArgumentNullException(nameof(world));
         Controller = controller ?? throw new ArgumentNullException(nameof(controller));
@@ -59,7 +59,7 @@ public sealed class AiController
         Index = index;
         Random = world.Level.World.CreateRandom(1000 + index, 77);
         int styleOffset = world.Level.World.CreateRandom(1000, 79).Rand(4);
-        Personality = AiPersonality.Create((AiStyle)((styleOffset + index) % 4), world.Level.World.CreateRandom(1000 + index, 78));
+        Personality = AiPersonality.Create(style ?? (AiStyle)((styleOffset + index) % 4), world.Level.World.CreateRandom(1000 + index, 78));
         TeamPlay = new TeamAi(this);
         Evasion = new SpyEvasion(this);
         Gadgets = new SpyGadgets(this);

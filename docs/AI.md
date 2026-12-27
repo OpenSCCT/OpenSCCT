@@ -573,6 +573,17 @@ and its timing, aiming and burst habits. A profile persists through respawns. He
 retry intervals vary independently for each Spy. The layered design is inspired by the shipped Counter-Strike 2 bot profiles, which combine
 aggression, teamwork, reaction and attack timing, and equipment preferences with difficulty.
 
+## Customized bots
+
+A host can choose a bot's skill, play style, weapon and gadgets (docs/ONLINE.md, "Customized bots"). The bots receive
+them through what they already had:
+
+- `ServerBotSpec.Difficulty` is the bot's own skill, and `ServerBotSpec.Style` replaces the style the match would have
+  picked. The random draws are the same with and without a chosen style, so the other bots play as before.
+- `ServerBotSpec.Gear` (`BotGear`) goes to the bot's `AiViewport`, where `Loadouts` reads it in place of the usual kit
+  and then applies the round's restrictions. A bot on the other side from its gear spawns with the usual kit.
+- The AI does not use every gadget. The page marks those it does not use. They can still be given.
+
 ## Using it
 
 - Offline play: `--bots=N` (up to 15) fills the other slots around the local player's side, `--difficulty=` picks the

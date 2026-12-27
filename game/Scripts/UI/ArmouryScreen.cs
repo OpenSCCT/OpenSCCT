@@ -16,7 +16,8 @@ namespace OpenScctGame.UI;
 /// each merc gun) beside a kit panel with a turning 3D preview of the chosen look (the character in its suit and light
 /// colour, or a gun in its camo). Pointing at any item, locked ones too, tries it on in the preview; picking an
 /// unlocked one saves it to the settings, which follow the account. Servers check the choice against the account's
-/// unlocks when the player joins.
+/// unlocks when the player joins. "Offline (this PC)" shows the kit of sessions without a master instead: it has its own
+/// unlocks and look, and there the player may unlock anything without the challenge (docs/PLAYER-STATS.md).
 /// </summary>
 public partial class ArmouryScreen : MenuPage
 {
@@ -39,6 +40,9 @@ public partial class ArmouryScreen : MenuPage
     private VBoxContainer? _kit;
     private CosmeticPreview? _preview;
     private Label? _viewName;
+    private AppearanceSyncPanel? _sync;
+    private Button? _unlockAll;
+    private Label? _help;
     private HFlowContainer? _views;
     private VBoxContainer? _equipped;
     private AccountService? _service;
@@ -62,10 +66,18 @@ public partial class ArmouryScreen : MenuPage
         BuildFrame("Armoury", BodyWidth, responsive: true);
         Body.AddThemeConstantOverride("separation", 12);
         var overview = CareerPanels.Card(Body, "CollectionOverview", "Your collection");
-        CareerPanels.Text(overview, "Help", "Select an equipment slot. Preview any item; equip unlocked items.", dim: true, size: 14);
+        _help = CareerPanels.Text(overview, "Help", string.Empty, dim: true, size: 14);
+        ProgressSourceBar.FollowSession(GetTree());
+        var source = new ProgressSourceBar(() => ShowSide(_side));
+        _unlockAll = UiStyle.MenuButton("Unlock all cosmetics", AskUnlockAll, "UnlockAll");
+        _unlockAll.CustomMinimumSize = new Vector2(190f, 34f);
+        _unlockAll.AddThemeFontSizeOverride("font_size", 14);
+        source.AddChild(_unlockAll);
+        overview.AddChild(source);
         _service = AccountService.Get(GetTree());
         _service.AppearanceChanged += OnAppearanceChanged;
-        Body.AddChild(new AppearanceSyncPanel());
+        _sync = new AppearanceSyncPanel();
+        Body.AddChild(_sync);
         var sides = new HFlowContainer { Name = "Sides" };
         sides.AddThemeConstantOverride("h_separation", 8);
         sides.AddThemeConstantOverride("v_separation", 8);
@@ -267,8 +279,15 @@ public partial class ArmouryScreen : MenuPage
             child.QueueFree();
         }
 
-        AccountInfo? account = _service?.Account;
+        bool offline = ProgressSourceBar.Offline;
+        AccountInfo? account = offline ? OfflineProgressStore.Account : _service?.Account;
         var unlocked = new HashSet<string>(account?.Unlocked ?? [], StringComparer.Ordinal);
+        _help!.Text = offline
+            ? "Worn in offline sessions on this PC. Select a locked item to unlock it here without the challenge. This never unlocks anything online."
+            : "Worn on servers that use your account. Preview any item; equip unlocked items.";
+        _sync!.Shown = !offline;
+        _unlockAll!.Visible = offline;
+        _unlockAll.Disabled = unlocked.Count >= CosmeticCatalog.All.Count;
         if (account is null)
         {
             _content.AddChild(Note(AccountService.HasMaster
@@ -303,13 +322,19 @@ public partial class ArmouryScreen : MenuPage
     private Button ItemButton(CosmeticSide side, CosmeticSlot slot, CosmeticItem? item, bool chosen, bool open, AchievementInfo? from)
     {
         string name = item?.Name ?? "Retail";
-        string text = name + (chosen ? "  · Equipped" : !open ? "  · Locked" : string.Empty);
+        bool offline = ProgressSourceBar.Offline;
+        string text = name + (chosen ? "  · Equipped" : !open ? offline ? "  · Select to unlock" : "  · Locked" : string.Empty);
         if (!open && from is { Target: > 1 })
         {
             text += string.Create(CultureInfo.InvariantCulture, $"  {from.Current}/{from.Target}");
         }
 
-        Button b = UiStyle.MenuButton(text, () => { if (open) Choose(side, slot, item); else TryOn(slot, item); }, "Item" + (item?.Id ?? slot + ".retail").Replace('.', '_'));
+        Button b = UiStyle.MenuButton(text, () =>
+        {
+            if (open) Choose(side, slot, item);
+            else if (offline && item is not null) UnlockOffline(side, slot, item);
+            else TryOn(slot, item);
+        }, "Item" + (item?.Id ?? slot + ".retail").Replace('.', '_'));
         b.CustomMinimumSize = new Vector2(300f, 60f);
         b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         b.ClipText = true;
@@ -322,7 +347,7 @@ public partial class ArmouryScreen : MenuPage
         b.Icon = item is null ? null : CosmeticThumbs.For(item, ThumbSize);
         b.ExpandIcon = false;
         b.TooltipText = open ? (item is null ? "The original look." : CosmeticCatalog.Describe(item))
-            : "Locked. Unlocked by: " + (from is null ? LevelSkinRequirement(item) : from.Title + " (" + from.Description + ")");
+            : (offline ? "Select to unlock it offline, or earn it by: " : "Locked. Unlocked by: ") + (from is null ? LevelSkinRequirement(item) : from.Title + " (" + from.Description + ")");
         if (chosen)
         {
             b.Modulate = UiStyle.MenuFocus;
@@ -423,6 +448,15 @@ public partial class ArmouryScreen : MenuPage
     private void Choose(CosmeticSide side, CosmeticSlot slot, CosmeticItem? item)
     {
         CosmeticLook look = Look(side).With(slot, item);
+        if (ProgressSourceBar.Offline)
+        {
+            OfflineProgressStore.Current.Wear(side, look);
+            OfflineProgressStore.Save();
+            _view = slot;
+            ShowAndRefocus(side);
+            return;
+        }
+
         string[] ids = CosmeticCatalog.SlotsOf(side).Select(s => look[s]?.Id).Where(id => id is not null).Select(id => id!).ToArray();
         GameSettings settings = SettingsStore.Current;
         if (side == CosmeticSide.Spy)
@@ -436,10 +470,41 @@ public partial class ArmouryScreen : MenuPage
 
         SettingsStore.Save(settings);
         _view = slot;
-        ShowSide(side);
+        ShowAndRefocus(side);
     }
 
+    /// <summary>Rebuilds the list and gives the focus back to the item that had it, for keyboard and controller.</summary>
+    private void ShowAndRefocus(CosmeticSide side)
+    {
+        string? focused = GetViewport().GuiGetFocusOwner() is { } owner && _content!.IsAncestorOf(owner) ? owner.Name : null;
+        ShowSide(side);
+        if (focused is not null && _content!.FindChild(focused, recursive: true, owned: false) is Control again)
+        {
+            again.GrabFocus();
+        }
+    }
+
+    /// <summary>Offline only: opens one item without its challenge and puts it on.</summary>
+    private void UnlockOffline(CosmeticSide side, CosmeticSlot slot, CosmeticItem item)
+    {
+        OfflineProgressStore.Current.Unlock(item.Id);
+        Choose(side, slot, item);
+    }
+
+    private void AskUnlockAll() => ConfirmBox.Open(this, new ConfirmBox
+    {
+        Question = "Unlock every cosmetic for offline play on this PC?\nThey do not count as earned, offline or online, and your account is not changed.",
+        YesCaption = "Unlock all", NoCaption = "Cancel",
+        Yes = () =>
+        {
+            OfflineProgressStore.Current.UnlockAll();
+            OfflineProgressStore.Save();
+            ShowSide(_side);
+        },
+    });
+
     private static CosmeticLook Look(CosmeticSide side) =>
+        ProgressSourceBar.Offline ? OfflineProgressStore.OwnLook(side) :
         CosmeticLook.FromIds(side, side == CosmeticSide.Spy ? SettingsStore.Current.CosmeticsSpy : SettingsStore.Current.CosmeticsMerc);
 
     /// <summary>

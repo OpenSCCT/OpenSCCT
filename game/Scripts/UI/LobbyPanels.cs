@@ -82,6 +82,7 @@ public partial class LobbyColumns : BoxContainer
                 width = scroll.Size.X - (scroll.GetVScrollBar().Visible ? scroll.GetVScrollBar().Size.X : 0f);
                 break;
             }
-        Vertical = width < StackBelow;
+        // A scroll that cannot scroll sideways grows with its content too, so the window is the last word.
+        Vertical = Mathf.Min(width, GetViewportRect().Size.X) < StackBelow;
     }
 }

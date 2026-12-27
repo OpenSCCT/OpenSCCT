@@ -736,7 +736,7 @@ internal sealed partial class AccountStore : IDisposable
     }
 
     /// <summary>The most one round may add to one feat.</summary>
-    public const int MaxFeatPerRound = 200;
+    public const int MaxFeatPerRound = CareerStatCounters.MaxFeatPerRound;
 
     /// <summary>
     /// Counts a finished round (already checked as countable) for every signed-in player in it and grants the

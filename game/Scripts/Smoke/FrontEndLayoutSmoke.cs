@@ -44,6 +44,9 @@ public sealed class FrontEndLayoutSmoke : SmokeTest
         ("account-master", () => AccountPreview("master"), false),
         ("account-new", () => AccountPreview("new"), false),
         ("stats", () => new StatsScreen(), false),
+        ("stats-offline", () => new StatsScreen(), false),
+        ("armoury-offline", () => new ArmouryScreen(), false),
+        ("achievements-offline", () => new AchievementsScreen(), false),
         ("content", () => new ContentScreen(), false),
         ("armoury", () => new ArmouryScreen(), false),
         ("armoury-merc", () => new ArmouryScreen(), false),
@@ -89,6 +92,7 @@ public sealed class FrontEndLayoutSmoke : SmokeTest
             if (_page == 0) _savedList = SettingsStore.Current.MapListView;
             SettingsStore.Current.MapListView = Pages[_page].List;
             Resize(context.Tree, Sizes[_size]);
+            ProgressSourceBar.Offline = Pages[_page].Name.EndsWith("-offline", StringComparison.Ordinal);
             _screen = FrontEnd.Show(context.Tree, Pages[_page].Create());
             string? collectionTab = Pages[_page].Name switch
             {

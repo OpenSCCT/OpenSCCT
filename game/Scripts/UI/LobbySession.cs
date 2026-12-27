@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using OpenScct.Server.Online;
 using OpenScctGame.Hud;
 
 namespace OpenScctGame.UI;
@@ -60,6 +61,13 @@ public interface IOnlineLobbySession : ILobbySession
     bool RecordDemos => false;
     string DemoRecordingStatus => string.Empty;
     void SetRecordDemos(bool enabled) { }
+
+    /// <summary>The host's customized bots, or null when the server is from before them.</summary>
+    OpenScct.Server.Online.BotLineup? BotLineup => null;
+
+    /// <summary>The host or an admin, in the lobby: new customized bots, for everyone at once.</summary>
+    void SetBotLineup(OpenScct.Server.Online.BotLineup lineup) { }
+
     bool SidearmsUnrestricted => false;
     string ServerName { get; }
 
@@ -239,13 +247,14 @@ public sealed class LocalLobby : ILobbySession
     private void FillBots()
     {
         _players.RemoveAll(p => p.IsBot);
-        int n = 1;
+        BotLineup lineup = BotLineup.FromText(OpenScctGame.Online.OnlineSettings.Current.HostBots);
         foreach (HudSide side in new[] { HudSide.Spy, HudSide.Merc })
         {
+            byte team = (byte)(side == HudSide.Spy ? 0 : 1);
+            int n = 1;
             while (Count(side) < PerSide && _players.Count < _request.Bots + 1)
             {
-                string name = "Bot" + n.ToString(CultureInfo.InvariantCulture);
-                _players.Add(new LobbyPlayer(name, side, true, false, true));
+                _players.Add(new LobbyPlayer(BotLineupModel.NameOf(lineup[team, n]), side, true, false, true));
                 n++;
             }
         }

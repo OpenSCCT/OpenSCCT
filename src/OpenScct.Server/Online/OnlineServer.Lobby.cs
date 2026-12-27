@@ -48,6 +48,7 @@ public sealed partial class OnlineServer
         SendDemoWelcome(p);
         Send(p, SessionProtocol.Line("sidearms", Settings.Master is null ? 1 : 0));
         SendSetup(p);
+        SendBotLineup(p);
         if (_loadingPicture is { } picture)
         {
             // A player joining after the travel shows the same loading picture as the others. Older clients ignore it.
@@ -177,6 +178,10 @@ public sealed partial class OnlineServer
                 p.SpyLook = CosmeticLook.ParseHex(SessionProtocol.Text(f, 0)).Validate(CosmeticSide.Spy, p.Unlocks);
                 p.MercLook = CosmeticLook.ParseHex(SessionProtocol.Text(f, 1)).Validate(CosmeticSide.Merc, p.Unlocks);
                 break;
+            case "offlinelook" when !p.IsBot:
+                p.SpyLook = OfflineLook(SessionProtocol.Text(f, 0), CosmeticSide.Spy) ?? p.SpyLook;
+                p.MercLook = OfflineLook(SessionProtocol.Text(f, 1), CosmeticSide.Merc) ?? p.MercLook;
+                break;
             case "teamvoice":
                 // The lobby's "Restrict Mic to Team" (Lobby_Create.TeamVoiceOnlyChange -> ServerSetTeamVoiceOnly).
                 p.TeamVoiceOnly = SessionProtocol.Int(f, 0) != 0;
@@ -203,6 +208,9 @@ public sealed partial class OnlineServer
                 break;
             case "setup" when CanControl(p) && Phase == SessionPhase.Lobby:
                 ChangeSetup(p, SessionProtocol.Text(f, 0));
+                break;
+            case "botcfg" when CanControl(p) && Phase == SessionPhase.Lobby:
+                ChangeBot(SessionProtocol.Text(f, 0));
                 break;
             case "launch" when CanLaunch(p):
                 if (Phase == SessionPhase.Lobby)

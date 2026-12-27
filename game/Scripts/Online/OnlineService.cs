@@ -125,6 +125,8 @@ public partial class OnlineService : Node
         Ticket = ticket,
         SpyLook = SettingsStore.Current.SharedLook(CosmeticSide.Spy).ToHex(),
         MercLook = SettingsStore.Current.SharedLook(CosmeticSide.Merc).ToHex(),
+        OfflineSpyLook = OfflineProgressStore.SharedLook(CosmeticSide.Spy).ToHex(),
+        OfflineMercLook = OfflineProgressStore.SharedLook(CosmeticSide.Merc).ToHex(),
         Title = SettingsStore.Current.Title,
         Maps = Catalog.Maps,
         Classes = Classes,

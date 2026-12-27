@@ -19,7 +19,7 @@ namespace OpenScctGame.Online;
 /// <c>--svm-smoke=net-bots</c> is player 1, the host; it starts player 2 (<c>--svm-smoke=net-bots-guest</c>), and both
 /// are driven only through their menus and keys, over UDP on localhost.
 /// <para>Player 1: Create a Session; Max Players 4, Game Length 1 minute, Bots Fill Slots, Bot Skill Easy, the map, UPnP
-/// off; Create; the Lobby Room shows him on the spies with one spy bot and two merc bots; player 2 joins by Join with IP
+/// off; Create; the Lobby Room shows him on the spies with one spy bot and two merc bots; he names the spy bot in Customize bots; player 2 joins by Join with IP
 /// on the mercenaries and a merc bot makes room (a 2v2: one bot on each side); launches when player 2 is ready; the
 /// round has four players, the bots' pawns among them; the results list the bots; Next; back in the Lobby Room with
 /// the same bots; player 2 leaves and a merc bot takes his place; leaves.</para>
@@ -37,15 +37,20 @@ public sealed class NetBotsSmoke : SmokeTest
     public const string GuestName = "Guest";
     public const string ServerName = "Net bots test";
 
+    /// <summary>What the host names his spy bot in the Lobby Room.</summary>
+    public const string SpyName = "Shadow";
+
     private readonly NetLobbyScript _script;
     private int _guestPid = -1;
     private string _guestLog = string.Empty;
     private bool _restored;
+    private readonly string _hostBots;
 
     public NetBotsSmoke()
     {
         Ports();
         NetLobbyScript.PrepareEnvironment();
+        _hostBots = OnlineSettings.Current.HostBots;
         _script = new NetLobbyScript("host", Steps());
     }
 
@@ -94,6 +99,7 @@ public sealed class NetBotsSmoke : SmokeTest
         if (s.HostSetup.Length > 0)
         {
             s.HostSetup = (LobbySetup.FromOptions(s.HostSetup) with { Bots = BotFill.Off }).ToOptions();
+            s.HostBots = _hostBots;
             s.Save();
         }
     }
@@ -119,7 +125,7 @@ public sealed class NetBotsSmoke : SmokeTest
         foreach (Pawn p in root.Session!.Client.World.Level.AllActors<Pawn>())
         {
             if (!p.bDeleteMe && p.PlayerReplicationInfo?.PlayerName is { } name &&
-                (name.StartsWith("SpyBot", StringComparison.Ordinal) || name.StartsWith("MercBot", StringComparison.Ordinal)))
+                (name == SpyName || name.StartsWith("SpyBot", StringComparison.Ordinal) || name.StartsWith("MercBot", StringComparison.Ordinal)))
             {
                 n++;
             }
@@ -179,6 +185,16 @@ public sealed class NetBotsSmoke : SmokeTest
         yield return new("lobby room as host", 30, _ => Room() is { Session: { IsHost: true, CanControl: true } } && OnlineService.Get(s.Tree).Hosting is not null);
         yield return new("bots fill the empty places", 20, _ => Bots(Room(), 0) == 1 && Bots(Room(), 1) == 2 &&
             MarkedBot(Room(), "SpyBot1"));
+        yield return new("session options", 10, _ => Room()!.MatchSettingsPanel is { Visible: true } || (s.Pilot.Click(s.Pilot.Find<Button>("MatchSettings"), "Session Options") && false));
+        yield return new("customize bots", 10, _ => s.Pilot.Find<BotLineupPanel>("BotLineup") is not null || (s.Pilot.Click(Room()!.BotsButton, "Customize bots") && false));
+        yield return new("name the spy bot", 10, _ => s.Typed("BotName", SpyName));
+        yield return new("save bots", 10, _ =>
+        {
+            s.Shot("customize-bots");
+            return s.Pilot.Click(s.Pilot.Find<Button>("BotsSave"), "Save bots");
+        });
+        yield return new("the bot has its name", 10, _ => MarkedBot(Room(), SpyName) && BotLineup.FromText(OnlineSettings.Current.HostBots)[0, 1].Name == SpyName);
+        yield return new("close options", 10, _ => Room()!.MatchSettingsPanel is { Visible: false } || (s.Pilot.Click(s.Pilot.Find<Button>("DiscardSettings"), "Close") && false));
         yield return new("start player 2", 10, _ =>
         {
             s.Shot("lobby-bots");
@@ -197,7 +213,7 @@ public sealed class NetBotsSmoke : SmokeTest
             s.Shot("lobby-2v2", once: true);
             return Guest() is { Ready: true };
         });
-        yield return new("launch", 10, _ => Room()!.MainButton?.Text == "Launch" && s.Pilot.Click(Room()!.MainButton, "Launch"));
+        yield return new("launch", 10, _ => Room()!.MainButton?.Text == "Start match" && s.Pilot.Click(Room()!.MainButton, "Launch"));
         yield return new("the round on the map", 180, _ =>
             s.Tree.CurrentScene is PlayRoot { IsLoaded: true, Session: { IsRemote: true, LocalPawn: not null } } &&
             OnlineService.Get(s.Tree).Client?.State == OnlineClientState.Match);
@@ -216,7 +232,7 @@ public sealed class NetBotsSmoke : SmokeTest
         yield return new("results", 240, _ =>
             s.Tree.CurrentScene is ResultsScreen { BannerShowing: false, RematchButton.Visible: true } &&
             OnlineService.Get(s.Tree).Client?.Results is { } results &&
-            s.Expect(results.Rows.Count == 4 && results.Rows.Any(r => r.Name == "SpyBot1"),
+            s.Expect(results.Rows.Count == 4 && results.Rows.Any(r => r.Name == SpyName),
                 "the results list four players, the bots among them: " + string.Join(", ", results.Rows.Select(r => r.Name))));
         yield return new("next", 10, _ =>
         {
@@ -243,6 +259,7 @@ public sealed class NetBotsSmoke : SmokeTest
             return s.Expect(code == 0, $"player 2's process ended with exit code {code}");
         });
         yield return new("leave", 10, _ => s.Pilot.Click(Room()?.LeaveButton, "Leave"));
+        yield return new("confirm leave", 10, _ => s.Pilot.Click(Room()?.GetNodeOrNull<ConfirmBox>("LeaveLobbyConfirmation")?.YesButton, "Leave lobby"));
         yield return new("main menu", 30, _ => s.Tree.CurrentScene is MainMenu && OnlineService.Get(s.Tree).Hosting is null);
     }
 
@@ -279,7 +296,7 @@ public sealed class NetBotsSmoke : SmokeTest
         args.Add("--svm-smoke-timeout=600");
         foreach (string arg in OS.GetCmdlineUserArgs())
         {
-            if (arg.StartsWith("--svm-maps=", StringComparison.Ordinal) || arg.StartsWith("--svm-game-root=", StringComparison.Ordinal))
+            if (arg.StartsWith("--svm-maps=", StringComparison.Ordinal) || arg.StartsWith("--svm-content=", StringComparison.Ordinal) || arg.StartsWith("--svm-game-root=", StringComparison.Ordinal))
             {
                 args.Add(arg);
             }
@@ -333,8 +350,8 @@ public sealed class NetBotsGuestSmoke : SmokeTest
             }
 
             s.Shot("lobby-bots", once: true);
-            return s.Expect(NetBotsSmoke.MarkedBot(Room(), "SpyBot1"), "the spy bot's row reads Bot") &&
-                s.Expect(Room()!.PlayerLine("SpyBot1")?.FindChild("Volume", recursive: true, owned: false) is null, "a bot's row has no volume slider") &&
+            return s.Expect(NetBotsSmoke.MarkedBot(Room(), NetBotsSmoke.SpyName), "the spy bot's row has the host's name and reads Bot") &&
+                s.Expect(Room()!.PlayerLine(NetBotsSmoke.SpyName)?.FindChild("Volume", recursive: true, owned: false) is null, "a bot's row has no volume slider") &&
                 s.Expect(Room()!.PlayerLine(NetBotsSmoke.HostName)?.FindChild("Volume", recursive: true, owned: false) is not null, "the host's row has one");
         });
         yield return new("ready", 10, _ => Room()!.MainButton?.Text == "Ready" && s.Pilot.Click(Room()!.MainButton, "Ready"));
@@ -390,6 +407,7 @@ public sealed class NetBotsGuestSmoke : SmokeTest
             s.Shot("lobby-after-round");
             return s.Pilot.Click(Room()!.LeaveButton, "Leave");
         });
+        yield return new("confirm leave", 10, _ => s.Pilot.Click(Room()?.GetNodeOrNull<ConfirmBox>("LeaveLobbyConfirmation")?.YesButton, "Leave lobby"));
         yield return new("main menu", 30, _ => s.Tree.CurrentScene is MainMenu);
     }
 }

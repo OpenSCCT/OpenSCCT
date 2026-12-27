@@ -513,13 +513,7 @@ internal sealed partial class AccountApi
         return Results.Json(new ResultsResponse { MatchId = matchId, Equipment = equipment }, MasterApi.Json);
     }
 
-    internal static bool Countable(ResultsReport report)
-    {
-        var participants = report.Rows.Where(r => !r.LeftEarly && r.Team is 0 or 1).ToArray();
-        return report.WinningTeam is 0 or 1 && participants.Any(r => !r.Bot && r.AccountId.HasValue) &&
-            (report.Mode == 7 ? participants.Length >= 2 :
-                participants.Any(r => r.Team == 0) && participants.Any(r => r.Team == 1));
-    }
+    internal static bool Countable(ResultsReport report) => OpenScct.Net.Scoreboards.PersonalRounds.Counts(report);
 
     // ---- Pages -----------------------------------------------------------------------------------------------
 

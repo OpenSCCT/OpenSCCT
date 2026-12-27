@@ -252,6 +252,31 @@ Skill** Easy, Normal, Hard or Expert (docs/AI.md, "Difficulty"). The dedicated s
   defaults (InitPersistentData: goggles, torch, laser, grab, elbows, berserk and charge on), PostLogin copies them into
   the replicated game info for every login, and the clients read them from there.
 
+#### Customized bots
+
+The host can set each bot's name, skill, play style, cosmetics, weapon (mercenaries) and gadgets (docs/MENUS.md,
+"Customize bots"). A bot is known by its side and its number there, so SpyBot2's choices belong to the second spy bot.
+Anything left alone stays as it was: the usual name, the session's Bot Skill, a style the match picks, the retail look
+and the usual kit. This works the same offline, in a hosted lobby and on a dedicated server whose admin opens the page.
+
+- **Kept by the server** as `BotLineup`, apart from the session's setup. Changing the map, mode or rules does not
+  touch it. Bots that are not in the session at the moment keep their choices as well.
+- **Saved** with the host's own settings (`online.cfg`, `[host] bots`). Create Session and the Lobby Room both write
+  it. An admin who edits another server's bots does not change their own.
+- **Sent** as `botcfg <bot>`, one line for each bot. A client sends only the bots it changed. The server takes the line
+  only in the lobby and only from someone who may change the setup, checks it, and sends the result to everyone. A
+  player who enters gets an empty `botcfg` first, which says that this server takes them. An older server sends none,
+  so the page's button stays hidden there. An older client ignores the lines. It still sees the names and cosmetics,
+  because both reach it as any player's do.
+- **Checked by the server** (`BotProfile.Checked`), whatever the sender's page allowed. A name has at most 20 letters,
+  digits, spaces and `_ - . '`. A name that a person in the session has gets a number behind it, and a bot gives its
+  name up when a person with that name joins. Unknown skills, styles, weapons, gadgets and cosmetics, and those of the
+  other side, go back to the default. The round's rules come last: Alternate Mode's gadget lists and slot counts, the
+  weapons the session allows and the merc deathmatch rules apply when the bot spawns, as they do for the usual kit.
+- **In a revenge pair's second game** the sides are swapped. The bot keeps its name, skill and style. It takes the
+  cosmetics and kit of the bot with its number on the side it now plays.
+- Bots may wear any cosmetic in the catalogue. They have no account, and nothing they wear unlocks anything.
+
 ### Voice
 
 Every map of the session, the lobby included, carries voice on its own transport (`VoiceTransport` over the map's
@@ -396,7 +421,8 @@ players only" on the Host page: no valid ticket, no entry. The listen host's own
 - the host reports the full round to `POST /api/v1/results`. Its response includes the match ID for demo uploads.
 
 Signed-in clients can also send their own completed scoreboard to `POST /api/v1/results/personal` after a
-bot game or player-hosted match. Only the authenticated account receives career credit. Each account earns
+bot game or player-hosted match in a session linked to that master. A scoreboard without a master name is an offline
+session's and is refused ([offline progress](PLAYER-STATS.md#offline-progress)). Only the authenticated account receives career credit. Each account earns
 credit once per round even when the official host also reports it. Practice rounds and early departures earn no credit.
 
 **Achievements** (`src/OpenScct.Net/Cosmetics/Achievements.cs`, shared by the master and the game) come in six groups. Each one has progress (current and
@@ -474,7 +500,9 @@ How a look gets into a match:
    `settings.json`. The settings sync carries them to other PCs.
 3. The client sends its looks in the Hello as `?SvmLookS=` and `?SvmLookM=` (`CosmeticLook`, hex, a byte per slot).
 4. The server keeps only the items the ticket unlocks; for the listen host, its own account's list. Guests and bots
-   wear the retail look.
+   wear the retail look. A server without a master takes the looks of the player's
+   [offline progress](PLAYER-STATS.md#offline-progress) instead: `?SvmOfflineLookS=` and `?SvmOfflineLookM=` in the Hello,
+   and the lobby line `offlinelook <spy> <merc>` after `look`. Servers on a master and older servers ignore both.
 5. The server passes the checked look to the map login as `?SvmLook=`. The game stores it on
    `PlayerReplicationInfo.SvmLookLow/High`, replicated by `PlayerLookNet`, so every client draws it
    (`PawnCosmetics`, `SkeletalModel.SetCosmetic/SetTint/SetGlowHue`).
