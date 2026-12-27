@@ -793,6 +793,13 @@ by the target map; omitting it keeps the current mode when playable, otherwise t
 Ctrl+C, SIGTERM and `close` tell the players and the master before
 stopping.
 
+### Extra weapons
+
+Mercs have the three original guns. The **Extra weapons** row in Create Session and the lobby gives them the added guns,
+attachments and a sidearm instead (`spec/additions/equipment-unlocks.md`). A dedicated server uses the `extraWeapons`
+config field (default `false`) or the console's `set extraweapons on|off`. The protocol keeps the older
+`?SvmRifles=` and `?SvmSidearms=` options.
+
 ### Practice servers
 
 A practice server (Reloaded's practice mode, rl:net.practice) is a switch of the session's setup (`LobbySetup.Practice`,

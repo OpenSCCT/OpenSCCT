@@ -104,4 +104,8 @@ unarmed pawn may finish a delayed initial kit grant without gaining extra weapon
 
 ## Session availability
 
-Mercenary sidearms are opt-in. The **Sidearms** checkbox in Create Session and lobby Session Parameters defaults to off, independently of Alternate and Practice. The setting is saved with the setup (`SvmSidearms=0|1`), retained when changing maps/modes, and replicated in the round rules. With it off, the server rejects sidearm grants even for unrestricted players, and the equipment picker is disabled without discarding the saved pistol choice. Turning it on enables the existing level unlock rules. Local Play Level scenarios also default to off and can opt in through `PlaySettings.Sidearms`.
+Mercenary sidearms are part of the host's **Extra weapons** rule (`equipment-unlocks.md`), which is off by default. The
+setting is saved with the setup (`SvmSidearms=0|1`), kept when changing maps or modes and replicated in the round
+rules. With it off the server rejects sidearm grants even for unrestricted players. The equipment menu then has no
+sidearm slot and keeps the saved pistol choice. Turning it on enables the existing level unlock rules. Local Play Level
+rounds also default to off and can opt in through `PlaySettings.Sidearms`.

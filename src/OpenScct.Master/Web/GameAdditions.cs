@@ -38,7 +38,7 @@ internal static class GameAdditions
         new("equipment", "Equipment and player options", "Loadouts, sidearms, cloak and view controls.",
         [
             // spec/additions/merc-sidearms.md; src/OpenScct.Core/Engine/Sidearms.cs.
-            new("sidearms", "Mercenary sidearms", "Mercenaries carry a pistol in a dedicated sidearm slot.",
+            new("sidearms", "Mercenary sidearms", "With the Extra weapons rule on, mercenaries carry a pistol in a dedicated sidearm slot.",
                 ["Your sidearm leaves all gadget slots available.", "Five pistols have different ammunition, firing and reload characteristics.", "Pistols unlock as you gain levels. Offline, LAN and practice sessions offer the full selection."],
                 "/wiki/gadgets-and-loadouts#sidearms", "Sidearm and loadout guide"),
 
