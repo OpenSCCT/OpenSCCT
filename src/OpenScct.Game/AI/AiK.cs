@@ -246,8 +246,9 @@ public static class AiK
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: a small thing on a wall")]
     public const float SnareSeenRange = 400f;
 
-    /// <summary>A pawn slower than this (uu/s) counts as still for motion vision.</summary>
-    public const float MotionSpeed = 60f;
+    /// <summary>News of an enemy this near where he could have run to since the last is news of the same place (uu).</summary>
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: the coarseness of a shape, a noise and a call together")]
+    public const float SameContactRange = 300f;
 
     /// <summary>Range at which a merc engages.</summary>
     public const float MercEngageRange = 2500f;

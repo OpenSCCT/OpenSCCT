@@ -312,4 +312,62 @@ public sealed class AiPerceptionTests
 
         Assert.Empty(memory.Contacts);
     }
+
+    [Fact]
+    public void AFaintGlimpseKeepsWhatASureContactSaid()
+    {
+        PawnRig rig = Rig(Floor(), null, default);
+        AiDifficulty d = AiDifficulty.For(AiSkill.Normal);
+        var memory = new AiMemory();
+        memory.Observe(rig.Pawn, new AiSighting(true, 1f, 1f, 1f, true), 0f, 1f, d);
+        // Two seconds later the spotting meter has run down and only a shape shows, close to where he was.
+        AiContact c = memory.Find(rig.Pawn)!;
+        c.Visible = false;
+        c.Spot = 0f;
+        c.Confidence = 0.8f;
+        memory.Observe(rig.Pawn, new AiSighting(true, 0.1f, 0.1f, 1f, true), 2f, 0.1f, d);
+        Assert.False(c.Confirmed);
+        Assert.Equal(0.8f, c.Confidence, 3);
+        Assert.Equal(2f, c.Time);
+
+        // A shape much too far off to be the man he was so sure of does not move him there.
+        FVector was = c.Position;
+        rig.Pawn.Location += V(4000f, 0f, 0f);
+        memory.Observe(rig.Pawn, new AiSighting(true, 0.1f, 0.1f, 1f, true), 2.1f, 0.1f, d);
+        Assert.Equal(was, c.Position);
+        Assert.Equal(0.8f, c.Confidence, 3);
+    }
+
+    [Fact]
+    public void ASureReportIsHeardWhileOnlyAShapeShows()
+    {
+        PawnRig rig = Rig(Floor(), null, default);
+        AiDifficulty d = AiDifficulty.For(AiSkill.Normal);
+        var memory = new AiMemory();
+        AiContact c = memory.Observe(rig.Pawn, new AiSighting(true, 0.1f, 0.1f, 1f, true), 1f, 0.1f, d);
+        Assert.True(c is { Visible: true, Confirmed: false });
+        memory.Report(rig.Pawn, V(300f, 0f, 90f), 1.2f, 0.7f, AiContactSource.Told);
+        Assert.Equal(0.7f, c.Confidence, 3);
+        Assert.Equal(V(300f, 0f, 90f), c.Position);
+        Assert.Equal(AiContactSource.Told, c.Source);
+    }
+
+    [Fact]
+    public void AWeakReportBringsOnlyItsOwnCertainty()
+    {
+        PawnRig rig = Rig(Floor(), null, default);
+        var memory = new AiMemory();
+        memory.Report(rig.Pawn, V(0f, 0f, 90f), 0f, 0.9f, AiContactSource.Alert);
+        AiContact c = memory.Find(rig.Pawn)!;
+
+        // Somewhere else and much weaker: the sure one stands.
+        memory.Report(rig.Pawn, V(5000f, 0f, 90f), 2f, 0.2f, AiContactSource.Heard);
+        Assert.Equal(V(0f, 0f, 90f), c.Position);
+        Assert.Equal(0.9f, c.Confidence, 3);
+
+        // Somewhere else and about as good, later: the news is taken for what it is worth.
+        memory.Report(rig.Pawn, V(5000f, 0f, 90f), 3f, 0.5f, AiContactSource.Heard);
+        Assert.Equal(V(5000f, 0f, 90f), c.Position);
+        Assert.Equal(0.5f, c.Confidence, 3);
+    }
 }
