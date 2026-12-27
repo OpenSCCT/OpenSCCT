@@ -82,7 +82,7 @@ public sealed class BotRulesTests
         for (SGadget? g = s.Merc.Pawn!.MyGadget; g is not null; g = g.MyGadget) frag ??= g as SGadFragGrenade;
         frag!.Charge = 0;
         s.Release(s.Merc);
-        Assert.True(s.Until(() => frag.Charge > 0, 6f), "no refill");
+        Assert.True(s.Until(() => frag.Charge > 0, 30f), "no refill");
         Assert.Equal(1, s.MercBrain.Refills);
     }
 

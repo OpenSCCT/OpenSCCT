@@ -51,7 +51,7 @@ public sealed class MercMeleeBotTests
         var match = new AiBotMatch(new AiBotMatchSettings
         {
             Map = MapCatalog.TestBox,
-            Bots = [new ServerBotSpec("SpyBot1", 0, AiDifficulty.For(AiSkill.Normal)), new ServerBotSpec("MercBot1", 1, merc with { GadgetUse = 0.1f })],
+            Bots = [new ServerBotSpec("SpyBot1", 0, AiDifficulty.For(AiSkill.Normal)), new ServerBotSpec("MercBot1", 1, merc with { GadgetUse = MathF.Min(merc.GadgetUse, 0.1f) })],
             Seed = 9,
             Classes = NetClasses.Create(),
             Maps = Maps,
@@ -212,7 +212,8 @@ public sealed class MercMeleeBotTests
     [Fact]
     public void AMercBotElbowsASpyInReachWhileItsSpinCoolsDown()
     {
-        using Scene? s = Start(100f, AiDifficulty.For(AiSkill.Hard) with { MeleeUse = 1f });
+        // No gadgets: a merc off to a mine wall turns his back on a spy he has not spotted yet.
+        using Scene? s = Start(100f, AiDifficulty.For(AiSkill.Hard) with { MeleeUse = 1f, GadgetUse = 0f });
         Assert.SkipWhen(s is null, "The TestBox fixture is not in this checkout.");
 
         // A spin just made: the Use key gives the elbow for the next 3 s (rule 1).
