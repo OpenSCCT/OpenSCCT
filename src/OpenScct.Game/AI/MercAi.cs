@@ -23,6 +23,12 @@ public static class MercAiK
     /// <summary>How far off such a fall is placed.</summary>
     public const float FallSeenRange = 700f;
 
+    /// <summary>One EMF look, and how long it goes on after the last sight of somebody.</summary>
+    public const float EmfSweepSeconds = 2.2f, EmfLoseSeconds = 1f;
+
+    /// <summary>A spy confirmed this recently, this near, whose place is in open view without him in it, has vanished.</summary>
+    public const float VanishSeconds = 4f, VanishRange = 1800f;
+
     /// <summary>He walks this close to a body he cannot make out.</summary>
     public const float FinishWalkBlind = 60f;
 
@@ -316,7 +322,7 @@ public sealed partial class MercAi : AiBrain
         {
             _investigating = lost;
             options[n++] = new AiOption(GInvestigate, (lost.Visible ? 0.95f : 0.55f) + 0.6f * lost.Confidence +
-                (now - Bot.HurtAt < 3f ? 0.5f : 0f) + .3f * (Bot.Personality.Aggression - 1f));
+                (now - Bot.HurtAt < 3f ? 0.5f : 0f) + (Vanished(lost, now) ? 0.6f : 0f) + .3f * (Bot.Personality.Aggression - 1f));
             if (Goal != GInvestigate || NavFollower.Horizontal(_investigate - lost.Position) > 200f)
             {
                 _investigate = lost.Position;
@@ -326,7 +332,8 @@ public sealed partial class MercAi : AiBrain
 
         // One roll per contact per 4 s (rolled at every decision, an Easy merc threw nearly as often as an Expert),
         // and before the arc is traced.
-        AiContact? fragAt = _target ?? lost;
+        // A spy gone from open view may be cloaked: the goggles come before a grenade at an empty floor.
+        AiContact? fragAt = _target ?? (lost is not null && EmfAllowed && Vanished(lost, now) ? null : lost);
         if (fragAt is not null && (!ReferenceEquals(fragAt, _fragRolledFor) || now >= _fragRollUntil))
         {
             _fragRolledFor = fragAt;
@@ -1488,6 +1495,7 @@ public sealed partial class MercAi : AiBrain
 
         bool searching = Goal is GInvestigate or GRespond or GFinish;
         int mode = AiSight.RendMapOf(Pc);
+        if (EmfSweep(now, mode, ref plan)) return;
         if ((now - _visionAt > 4f || Goal == GFinish && now - _visionAt > 0.75f) && Goal != GEngage)
         {
             // Motion tracking for a noise (something moved there) and on some dark posts; the torch (normal view)
@@ -1529,5 +1537,56 @@ public sealed partial class MercAi : AiBrain
             plan.Keys.Press(AiCommand.GadTorcheSwitch);
             _torchAt = now;
         }
+    }
+
+    /// <summary>The place a spy was at a moment ago is in open view, and he is not to be seen there.</summary>
+    private bool Vanished(AiContact c, float now)
+    {
+        FVector eye = AiSight.Eye(Pawn);
+        return !c.Visible && now - c.LastConfirmedAt < MercAiK.VanishSeconds && (c.Position - eye).Size() < MercAiK.VanishRange &&
+            AiSight.InView(c.Position - eye, Pc.Rotation, Pc.FovAngle) && World.LineOpen(eye, c.Position) && !World.SmokeBetween(eye, c.Position);
+    }
+
+    private bool EmfAllowed => Difficulty.GadgetUse >= 0.5f && Pc.GameReplicationInfo is not { bAvlb_MERC_EMFVision: false };
+
+    private float _emfUntil = -100f, _emfNext;
+
+    /// <summary>EMF sweeps begun (diagnostics).</summary>
+    public int EmfSweeps { get; private set; }
+
+    /// <summary>
+    /// A short look through EMF, the one way to see a camo suit: where a spy in plain view was gone from one moment to
+    /// the next, and now and then at the end of a search that shows nothing. EMF shows no spy whose electronics are
+    /// off, so the look is short and the normal view comes back. True while it has the goggles.
+    /// </summary>
+    private bool EmfSweep(float now, int mode, ref AiPlan plan)
+    {
+        if (mode == SGoggle.REN_EMFVision)
+        {
+            bool shows = false;
+            foreach (AiContact c in Bot.Memory.Contacts) shows |= c.Visible;
+            if (shows) _emfUntil = MathF.Max(_emfUntil, now + MercAiK.EmfLoseSeconds);
+            if (now >= _emfUntil && plan.Keys.Command2 == AiCommand.None)
+            {
+                plan.Keys.Press(AiCommand.SwitchHeadset, 2);
+                _visionAt = now;
+            }
+
+            return true;
+        }
+
+        if (now < _emfNext || Goal != GInvestigate || !EmfAllowed || plan.Keys.Command2 != AiCommand.None ||
+            _investigating is not { Visible: false } lost)
+        {
+            return false;
+        }
+
+        if (!Vanished(lost, now) && _investigateArrived < 0f) return false;
+        plan.Keys.Press(AiCommand.SwitchHeadset, 2);
+        _visionAt = now;
+        _emfUntil = now + MercAiK.EmfSweepSeconds;
+        _emfNext = _emfUntil + Bot.Random.RandRange(5f, 10f);
+        EmfSweeps++;
+        return true;
     }
 }

@@ -98,14 +98,18 @@ network test players for the netcode checks (docs/NETCODE.md, "Bot matches").
 
 | Mode (RendMap) | Shows the target when |
 |---|---|
-| Normal (5) | strength is `clamp(L / (LightThreshold x (0.5 + d / 1000)), 0, 1)`; dim light accumulates evidence slowly instead of falling below a hard invisibility cutoff. A running target shows 1.5 times better; within 100 uu on the floor (and 250 uu in all) a dark shape shows anyway |
+| Normal (5) | strength is `clamp(L / (LightThreshold x (0.5 + d / 1000)), 0, 1)`; dim light accumulates evidence slowly, down to an eighth of what the distance asks for; darker gives none. A running target shows 1.5 times better; within 100 uu on the floor (and 250 uu in all) a dark shape shows anyway |
 | Night (34) | as normal with the light boosted: `(L + 1.4 x 30 / 255) x 4` (the mode's boost and post gain) |
 | Thermal (36) | always (pawns are hot), strength `1 - d / 5000` |
 | Motion (37) | the normal scene is still drawn under the blurred colour pass: ordinary body sight at 0.65 strength, plus the bot's own tracker brackets at full strength (`AiMotionSense`, spec/equipment/motion-tracking.md). A stationary or prone body can therefore be seen without a lock. Fully cloaked spy bodies are hidden, matching the renderer. A lock out of view is only a beep |
 | EMF (38) | a spy only with its electronics on (`PawnVision.IsSpyEmfVisible`: weapon out, goggles on, binoculars, spy bullet, cloak, phosphorus); mercs always |
 
-A cloaked spy (`GlassEffect`) is up to 85 % harder to see in normal view; night vision draws the opaque body as the
-renderer does. Each look feeds a spotting meter
+A spy whose camo suit is up (`AiSight.IsCloaked`) shows to a merc in EMF only, at any distance and in any light (night
+vision, which mercs do not have, draws the body whole as the renderer does); a suit fading in
+or out hides him in proportion (`GlassEffect`). A touch, a noise and a tracker bracket taken before he cloaked still
+count, as they do for a player. No other knowledge path gives him away: a hidden spy is not called out, and a merc has
+only the last place he saw him at. Below an eighth of the light his distance asks for a spy is part of the dark, and a
+spy who sits still in poor light takes twice as long to make out. Each look feeds a spotting meter
 that fills in `SpotSeconds / strength`; at 1 the contact is confirmed and its position known exactly.
 
 ### Light (`AiLightField`)
@@ -178,6 +182,10 @@ A brief loss of sight preserves recognition for 1.5 s and the original reaction 
 inspects an unconfirmed visible shape before attacking, rather than turning away or walking through it while its
 spotting meter fills. When approaching a downed spy it watches the remembered prone body instead of the standing
 collision centre, and uses normal vision and the torch when appropriate.
+
+A merc with `GadgetUse` 0.5 or more, where the rules allow EMF, looks through it for 2.2 s when a spy he had confirmed
+within 4 s is gone from a place in open view, and every 7 to 12 s at the end of a search that shows nothing. He keeps
+it while it shows somebody, and does not throw a grenade at the empty place first.
 
 ### Searching after a lost contact (`AiSearch`)
 

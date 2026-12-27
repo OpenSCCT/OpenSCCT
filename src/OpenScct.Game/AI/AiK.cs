@@ -75,6 +75,12 @@ public static class AiK
     /// <summary>Body detail retained by motion vision's blurred normal scene (bot perception tuning).</summary>
     public const float MotionSightFactor = 0.65f;
 
+    /// <summary>The share of the light a distance asks for below which a body is part of the dark (bot perception tuning).</summary>
+    public const float DarkestSeen = 0.125f;
+
+    /// <summary>Below this speed (uu/s) a spy sits still, and shows this much less in poor light (bot perception tuning).</summary>
+    public const float StillSpeed = 20f, StillSightFactor = 0.5f;
+
     /// <summary>A smoke cloud's effect radius (SSmokeEmitter.RadiusEffect) and life.</summary>
     [Provenance(ProvenanceKind.Decoded, "spec/equipment/smoke-grenade.md: RadiusEffect 300, LifeSpan 10")]
     public const float SmokeRadius = 300f;

@@ -1,0 +1,139 @@
+using System.Linq;
+using OpenScct.Core;
+using OpenScct.Core.Engine;
+using OpenScct.Game.AI;
+using OpenScct.Game.Equipment;
+using OpenScct.Game.SBase;
+using Xunit;
+
+namespace OpenScct.Game.Tests.AI;
+
+/// <summary>What a merc bot may know of a spy in his camo suit, or of one who sits in the dark.</summary>
+[Collection(AiMatchCollection.Name)]
+public sealed class MercCloakTests
+{
+    private static void Cloak(BotScene s)
+    {
+        var spy = (SPawnAttaque)s.Spy.Pawn!;
+        s.Step(0.2f);
+        SpyCloak.SetActive(spy, true);
+        Assert.Equal(byte.MaxValue, spy.DesiredGlassEffect);
+        s.Until(() => AiSight.IsCloaked(spy), 6f);
+        Assert.True(AiSight.IsCloaked(spy));
+    }
+
+    private static void KeepCharged(BotScene s) => ((SPawnAttaque)s.Spy.Pawn!).EnergyLevel = 100f;
+
+    /// <summary>In full light, in front of him, near or far: nothing but EMF shows the suit.</summary>
+    [Theory]
+    [InlineData(80f, 160f)]
+    [InlineData(200f, 500f)]
+    [InlineData(500f, 1200f)]
+    public void OnlyEmfShowsACloakedSpy(float near, float far)
+    {
+        using BotScene s = BotScene.Start();
+        Assert.True(s.Pair(near, far, 2));
+        SBasePawn merc = s.Merc.Pawn!, spy = s.Spy.Pawn!;
+        FVector eye = AiSight.Eye(merc);
+        FRotator view = (spy.Location - eye).Rotation();
+        AiSighting Look(AiVisionMode mode) => AiSight.Look(s.World, eye, view, 90f, mode, spy, s.Merc.Difficulty);
+        Assert.True(Look(AiVisionMode.Normal).Visible);
+        Cloak(s);
+        Assert.False(Look(AiVisionMode.Normal).Visible);
+        Assert.False(Look(AiVisionMode.Motion).Visible);
+        Assert.True(Look(AiVisionMode.Emf).Visible);
+    }
+
+    /// <summary>Two mercs, a spy who cloaks in front of them, no EMF: neither gets a sight or a call of him afterwards.</summary>
+    [Fact]
+    public void NobodyKeepsTrackOfASpyWhoCloaks()
+    {
+        using BotScene s = BotScene.Start(mercs: 2, rules: g => g.bAvlb_MERC_EMFVision = false);
+        Assert.True(s.Pair(500f, 900f, 3));
+        Cloak(s);
+        s.Seen();
+        SBasePawn spy = s.Spy.Pawn!;
+        float hidden = s.Now;
+        s.Release(s.Mercs.ToArray());
+        s.Step(8f, () =>
+        {
+            KeepCharged(s);
+            foreach (AiController merc in s.Mercs)
+            {
+                AiContact? c = merc.Memory.Find(spy);
+                Assert.False(c is { Visible: true }, "a cloaked spy was seen");
+                Assert.False(c is { Source: AiContactSource.Seen } && c.Time > hidden + 0.01f, "his place was refreshed by sight");
+                Assert.False(AiSight.ModeOf(merc.Controller) == AiVisionMode.Emf, "EMF is forbidden here");
+            }
+        });
+        // No rifle fire either. (A grenade at the place he vanished from is fair.)
+        Assert.All(s.Mercs, m => Assert.Equal(0, ((MercAi)m.Brain!).Bursts));
+    }
+
+    /// <summary>With EMF allowed a merc who loses a spy in plain view looks through it, and finds the suit.</summary>
+    [Fact]
+    public void AMercWhoLosesASpyInPlainViewLooksThroughEmf()
+    {
+        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert));
+        Assert.True(s.Pair(500f, 900f, 3));
+        Cloak(s);
+        s.Seen();
+        SBasePawn spy = s.Spy.Pawn!;
+        s.Release(s.Merc);
+        bool seen = false;
+        var trace = new System.Text.StringBuilder();
+        string last = "";
+        s.Step(8f, () =>
+        {
+            KeepCharged(s);
+            string l = $"{MercAi.GoalName(s.MercBrain.Goal)} {AiSight.ModeOf(s.Merc.Controller)} hp {spy.Health} vis {s.Merc.Memory.Find(spy)?.Visible} cloak {spy.DesiredGlassEffect}";
+            if (l != last) trace.AppendLine($"{s.Now:F2} {last = l}");
+            if (s.Merc.Memory.Find(spy) is not { Visible: true }) return;
+            seen = true;
+            // The goggles are what shows him (a tenth of a second may pass between the look and the switch back).
+            Assert.True(AiSight.ModeOf(s.Merc.Controller) == AiVisionMode.Emf || spy.DesiredGlassEffect == 0, "seen without EMF");
+        });
+        Assert.True(s.MercBrain.EmfSweeps > 0, trace.ToString());
+        Assert.True(seen, trace.ToString());
+    }
+
+    /// <summary>A trace of light is not enough, however long he looks; poor light takes longer for a spy who sits still.</summary>
+    [Fact]
+    public void ASpySittingInTheDarkIsNotFoundByStaring()
+    {
+        AiDifficulty expert = AiDifficulty.For(AiSkill.Expert);
+        float needed = expert.LightThreshold * (0.5f + 0.7f);
+        Assert.Equal(0f, AiSight.LitStrength(needed * 0.1f, 700f, expert));
+        Assert.True(AiSight.LitStrength(needed * 0.2f, 700f, expert) > 0.1f);
+    }
+
+    /// <summary>On the game's maps: dark corners the shadow meter calls hidden hold for a crouched spy 10 s long.</summary>
+    [Theory]
+    [InlineData("FAC05")]
+    [InlineData("BNK11")]
+    public void DarkCornersHideACrouchedSpy(string map)
+    {
+        using BotScene s = BotScene.Start(map: map);
+        int dark = 0, found = 0;
+        for (int i = 0; i < 60 && dark < 6; i++)
+        {
+            if (!s.Pair(350f, 700f, i)) continue;
+            SBasePawn spy = s.Spy.Pawn!;
+            float light = s.World.LightOn(spy, AiSight.Eye(s.Merc.Pawn!));
+            if (light > 0.01f) continue;
+            dark++;
+            var memory = new AiMemory();
+            FVector eye = AiSight.Eye(s.Merc.Pawn!);
+            for (int n = 0; n < 100; n++)
+            {
+                memory.Observe(spy, AiSight.Look(s.World, eye, (spy.Location - eye).Rotation(), 90f, AiVisionMode.Normal, spy, s.Merc.Difficulty),
+                    s.Now + (n * AiK.SightSeconds), AiK.SightSeconds, s.Merc.Difficulty);
+            }
+
+            if (memory.Find(spy) is { Confirmed: true }) found++;
+        }
+
+        Assert.True(dark > 0, "no dark place was tried");
+        Assert.Equal(0, found);
+    }
+}

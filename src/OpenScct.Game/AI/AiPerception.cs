@@ -91,7 +91,9 @@ public static class AiSight
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(difficulty);
-        if (mode == AiVisionMode.Motion && target is SPawnAttaque && target.GlassEffect == byte.MaxValue)
+        // Of a merc's views only EMF shows a camo suit that is up, at any distance and in any light. (The tracker's
+        // brackets, a touch and a noise are read elsewhere.) Night vision, which no merc has, draws the body whole.
+        if (mode is not (AiVisionMode.Emf or AiVisionMode.Night) && IsCloaked(target))
         {
             return default;
         }
@@ -199,10 +201,16 @@ public static class AiSight
             strength = SvmMath.Max(strength, 0.5f);
         }
 
-        // Glass is drawn in normal view only; night vision still draws the opaque body, like SimPawnView.
-        if (mode == AiVisionMode.Normal && target.GlassEffect > 0)
+        // A suit fading in or out hides him in proportion.
+        if (mode is not (AiVisionMode.Emf or AiVisionMode.Night) && target.GlassEffect > 0)
         {
-            strength *= 1f - 0.85f * (target.GlassEffect / 255f);
+            strength *= 1f - (target.GlassEffect / 255f);
+        }
+
+        // Eyes catch movement: a spy sitting still in poor light takes twice the time to make out.
+        if (mode is AiVisionMode.Normal or AiVisionMode.Motion && target is SPawnAttaque && strength < 0.5f && BotSpeed(target) < AiK.StillSpeed)
+        {
+            strength *= AiK.StillSightFactor;
         }
 
         strength *= exposure * (inFocus ? 1f : difficulty.PeripheralFactor);
@@ -225,9 +233,18 @@ public static class AiSight
         }
 
         // Dim visible bodies accumulate evidence slowly. The old subtraction made every target below half the
-        // threshold completely invisible, however long the merc watched it. True darkness still gives no evidence.
-        return SvmMath.Clamp(light / SvmMath.Max(0.001f, needed), 0f, 1f);
+        // threshold completely invisible, however long the merc watched it. Below an eighth he is part of the dark:
+        // without that limit the meter filled in any trace of light, given time, and a hidden spy was always found.
+        float ratio = light / SvmMath.Max(0.001f, needed);
+        return ratio < AiK.DarkestSeen ? 0f : SvmMath.Min(ratio, 1f);
     }
+
+    /// <summary>
+    /// The camo suit of <paramref name="target"/> is up: asked for, and past the flicker it comes up with (or already
+    /// drawn as full glass).
+    /// </summary>
+    public static bool IsCloaked(Pawn target) => target is SPawnAttaque spy && (spy.GlassEffect == byte.MaxValue ||
+        spy.DesiredGlassEffect == byte.MaxValue && spy.Level.TimeSeconds - spy.PerturbationStartTime >= spy.PerturbationDuration);
 
     private static float BotSpeed(Pawn p) => SvmMath.Sqrt(p.Velocity.X * p.Velocity.X + p.Velocity.Y * p.Velocity.Y);
 }
