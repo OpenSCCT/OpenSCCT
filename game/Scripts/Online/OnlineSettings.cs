@@ -80,6 +80,9 @@ public sealed class OnlineSettings
     /// <summary>List a hosted game on the master (rl:net.listing).</summary>
     public bool HostListed { get; set; } = true;
 
+    /// <summary>Create Session's "Offline session": no master, so progress stays on this PC (docs/PLAYER-STATS.md).</summary>
+    public bool HostOffline { get; set; }
+
     /// <summary>List a hub hosted from the game in the master's hub list (docs/HUB.md).</summary>
     public bool HubListed { get; set; } = true;
 
@@ -154,6 +157,7 @@ public sealed class OnlineSettings
 
             s.HostSetup = file.GetValue("host", "setup", s.HostSetup).AsString();
             s.HostListed = file.GetValue("host", "listed", s.HostListed).AsBool();
+            s.HostOffline = file.GetValue("host", "offline", s.HostOffline).AsBool();
             s.HostUpnp = file.GetValue("host", "upnp", s.HostUpnp).AsBool();
             s.HubListed = file.GetValue("hub", "listed", s.HubListed).AsBool();
             s.HostPassword = file.GetValue("host", "password", s.HostPassword).AsString();
@@ -205,6 +209,7 @@ public sealed class OnlineSettings
         file.SetValue("host", "players_chosen", HostPlayersChosen);
         file.SetValue("host", "setup", HostSetup);
         file.SetValue("host", "listed", HostListed);
+        file.SetValue("host", "offline", HostOffline);
         file.SetValue("host", "upnp", HostUpnp);
         file.SetValue("hub", "listed", HubListed);
         file.SetValue("host", "password", HostPassword);

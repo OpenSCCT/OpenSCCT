@@ -48,17 +48,20 @@ public sealed class ScoreboardCapture : IDisposable
             board.Rows.Count(r => !r.LeftEarly) >= 2 && _submittedRound != board.RoundId &&
             !AccountSettings.Isolated && _account > 0 && AccountSettings.Current.SignedIn &&
             AccountSettings.Current.AccountId == _account && OnlineSettings.Current.MasterUrl == _master &&
-            (string.IsNullOrEmpty(board.Master) || ScoreboardArchive.NormaliseMaster(board.Master) == ScoreboardArchive.NormaliseMaster(_master)))
+            !string.IsNullOrEmpty(board.Master) && ScoreboardArchive.NormaliseMaster(board.Master) == ScoreboardArchive.NormaliseMaster(_master))
         {
             _submittedRound = board.RoundId;
             _ = Submit(board, local);
         }
-        ScoreboardHistory.Save(new ArchivedScoreboard
+        var entry = new ArchivedScoreboard
         {
             Scoreboard = board, LocalParticipantId = local, Master = board.Master ?? "",
             AccountId = board.Master is { } master && ScoreboardArchive.NormaliseMaster(master) == ScoreboardArchive.NormaliseMaster(_master) ? _account : 0,
             PlayedLocally = true, LeftEarly = left,
-        });
+        };
+        // Before the archive: a new offline record is filled from it, and this round must not be in it twice.
+        OpenScctGame.Options.OfflineProgressStore.Count(entry);
+        ScoreboardHistory.Save(entry);
     }
 
     private static async System.Threading.Tasks.Task Submit(RoundScoreboard board, int local)

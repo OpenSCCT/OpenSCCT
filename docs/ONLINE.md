@@ -396,7 +396,8 @@ players only" on the Host page: no valid ticket, no entry. The listen host's own
 - the host reports the full round to `POST /api/v1/results`. Its response includes the match ID for demo uploads.
 
 Signed-in clients can also send their own completed scoreboard to `POST /api/v1/results/personal` after a
-bot game or player-hosted match. Only the authenticated account receives career credit. Each account earns
+bot game or player-hosted match in a session linked to that master. A scoreboard without a master name is an offline
+session's and is refused ([offline progress](PLAYER-STATS.md#offline-progress)). Only the authenticated account receives career credit. Each account earns
 credit once per round even when the official host also reports it. Practice rounds and early departures earn no credit.
 
 **Achievements** (`src/OpenScct.Net/Cosmetics/Achievements.cs`, shared by the master and the game) come in six groups. Each one has progress (current and
@@ -474,7 +475,9 @@ How a look gets into a match:
    `settings.json`. The settings sync carries them to other PCs.
 3. The client sends its looks in the Hello as `?SvmLookS=` and `?SvmLookM=` (`CosmeticLook`, hex, a byte per slot).
 4. The server keeps only the items the ticket unlocks; for the listen host, its own account's list. Guests and bots
-   wear the retail look.
+   wear the retail look. A server without a master takes the looks of the player's
+   [offline progress](PLAYER-STATS.md#offline-progress) instead: `?SvmOfflineLookS=` and `?SvmOfflineLookM=` in the Hello,
+   and the lobby line `offlinelook <spy> <merc>` after `look`. Servers on a master and older servers ignore both.
 5. The server passes the checked look to the map login as `?SvmLook=`. The game stores it on
    `PlayerReplicationInfo.SvmLookLow/High`, replicated by `PlayerLookNet`, so every client draws it
    (`PawnCosmetics`, `SkeletalModel.SetCosmetic/SetTint/SetGlowHue`).

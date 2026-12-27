@@ -65,6 +65,8 @@ public sealed class OfflinePlayEntry : IPlayEntry
                 Map = request.Map,
                 Side = request.Side == HudSide.Merc ? PlaySide.Merc : PlaySide.Spy,
                 PlayerName = string.IsNullOrWhiteSpace(request.PlayerName) ? "Player" : request.PlayerName,
+                Look = OpenScctGame.Options.OfflineProgressStore.SharedLook(request.Side == HudSide.Merc
+                    ? OpenScct.Net.Cosmetics.CosmeticSide.Merc : OpenScct.Net.Cosmetics.CosmeticSide.Spy),
             },
         };
         if (config.Settings.Bots > 0 && tree.CurrentScene is { } scene &&

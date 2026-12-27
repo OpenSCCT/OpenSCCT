@@ -210,6 +210,25 @@ public partial class ResultsScreen : Control
     private float _time;
     private Task<AccountInfo>? _ask;
 
+    private bool _offlineShown;
+
+    /// <summary>
+    /// A round that belongs to no account: what it earned on this PC, once the final scoreboard is counted. It can
+    /// arrive just after the results themselves.
+    /// </summary>
+    private void ShowOfflineAward()
+    {
+        if (_offlineShown || _column is null || OfflineProgressStore.LastCounted is not { } counted ||
+            Result?.Scoreboard?.RoundId is not { Length: > 0 } round || counted.RoundId != round)
+        {
+            return;
+        }
+
+        _offlineShown = true;
+        AccountInfo account = OfflineProgressStore.Account;
+        ShowXp(counted.Award, account, "Offline progress, kept on this PC", account.Achievements.Where(a => counted.Achievements.Contains(a.Id)));
+    }
+
     private void AskForAchievements(float delta)
     {
         if (_earnedBefore is null)
@@ -238,9 +257,9 @@ public partial class ResultsScreen : Control
         AccountService.Get(GetTree()).Update(ask.Result);
         List<AchievementInfo> fresh = ask.Result.Achievements.Where(a => a.Earned is not null && !_earnedBefore.Contains(a.Id)).ToList();
         XpAward? award = ask.Result.Progress is { LastAward: { } last } p && (p.TotalXp != _xpBefore || last.When != _awardBefore) ? last : null;
-        if (award is not null && ask.Result.Progress is { } progress)
+        if (award is not null)
         {
-            ShowXp(award, progress);
+            ShowXp(award, ask.Result);
         }
 
         if (fresh.Count == 0 || Unlocks is null)
@@ -263,15 +282,20 @@ public partial class ResultsScreen : Control
     }
 
     /// <summary>"+640 XP", the parts, the rank badge and bar, "Level up!", new titles and "Ready to prestige".</summary>
-    private void ShowXp(XpAward award, ProgressInfo progress)
+    private void ShowXp(XpAward award, AccountInfo account, string? heading = null, IEnumerable<AchievementInfo>? achievements = null)
     {
         if (XpPanel is not null || _column is null)
         {
             return;
         }
 
-        PlayerRank rank = RankBadge.OfAccount(AccountService.Get(GetTree()).Account);
+        PlayerRank rank = RankBadge.OfAccount(account);
         XpPanel = new VBoxContainer { Name = "Xp", Alignment = BoxContainer.AlignmentMode.Center };
+        if (heading is not null)
+        {
+            XpPanel.AddChild(new Label { Text = heading, Modulate = UiStyle.Dim, HorizontalAlignment = HorizontalAlignment.Center });
+        }
+
         var head = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         head.AddThemeConstantOverride("separation", 16);
         head.AddChild(new RankBadge(40, 18).Show(rank, withTitle: true));
@@ -301,7 +325,7 @@ public partial class ResultsScreen : Control
             SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
         });
 
-        var notes = new List<string>();
+        List<string> notes = (achievements ?? []).Select(a => "Achievement unlocked: " + a.Title).ToList();
         if (award.LevelAfter > award.LevelBefore)
         {
             notes.Add(string.Create(CultureInfo.InvariantCulture, $"Level up! Level {award.LevelAfter}"));
@@ -316,7 +340,7 @@ public partial class ResultsScreen : Control
         notes.AddRange(award.NewTitles.Select(id => TitleCatalog.Find(id) is { } t ? "Title unlocked: " + t.Text : null).OfType<string>());
         if (rank.CanPrestige)
         {
-            notes.Add($"Level {ProgressionK.MaxLevel}: you can enter prestige {rank.Prestige + 1} on the Account page.");
+            notes.Add($"Level {ProgressionK.MaxLevel}: you can enter prestige {rank.Prestige + 1} on the {(heading is null ? "Account" : "Stats")} page.");
         }
 
         if (notes.Count > 0)
@@ -337,6 +361,7 @@ public partial class ResultsScreen : Control
     public override void _Process(double delta)
     {
         AskForAchievements((float)delta);
+        ShowOfflineAward();
         if (_banner is null || _canvas is null)
         {
             return;

@@ -8,6 +8,7 @@ is a port: there is no `[PortOf]` and no provenance tag. The numbers are origina
 ## Rules
 
 1. **Who has a rank.** Only signed-in accounts on a master with levels (schema v5). Guests and bots receive no awards.
+   The game keeps a separate offline rank for rounds that belong to no account (docs/PLAYER-STATS.md "Offline progress").
 2. **Which rounds give XP.** Completed non-practice rounds with opponents and a winner count, including bot
    games and player-hosted sessions. The signed-in client reports its own participant to the master. Official
    hosts can also report the full match. Each account earns credit once per round. The master awards the XP in

@@ -177,6 +177,10 @@ public sealed partial class OnlineServer
                 p.SpyLook = CosmeticLook.ParseHex(SessionProtocol.Text(f, 0)).Validate(CosmeticSide.Spy, p.Unlocks);
                 p.MercLook = CosmeticLook.ParseHex(SessionProtocol.Text(f, 1)).Validate(CosmeticSide.Merc, p.Unlocks);
                 break;
+            case "offlinelook" when !p.IsBot:
+                p.SpyLook = OfflineLook(SessionProtocol.Text(f, 0), CosmeticSide.Spy) ?? p.SpyLook;
+                p.MercLook = OfflineLook(SessionProtocol.Text(f, 1), CosmeticSide.Merc) ?? p.MercLook;
+                break;
             case "teamvoice":
                 // The lobby's "Restrict Mic to Team" (Lobby_Create.TeamVoiceOnlyChange -> ServerSetTeamVoiceOnly).
                 p.TeamVoiceOnly = SessionProtocol.Int(f, 0) != 0;

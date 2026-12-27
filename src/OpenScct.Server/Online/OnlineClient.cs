@@ -66,6 +66,14 @@ public sealed record OnlineClientSettings
 
     public string? MercLook { get; init; }
 
+    /// <summary>
+    /// The looks for a server without a master (CosmeticLook hex), from the progress kept on the player's PC. A server
+    /// on a master ignores them, as do servers from before they existed.
+    /// </summary>
+    public string? OfflineSpyLook { get; init; }
+
+    public string? OfflineMercLook { get; init; }
+
     /// <summary>The title the player shows (OpenScct.Net.Cosmetics.TitleCatalog id); the server keeps it only when the ticket unlocks it.</summary>
     public string? Title { get; init; }
 
@@ -136,6 +144,8 @@ public sealed partial class OnlineClient : IDisposable
     /// <summary>The looks last sent with <see cref="SetLook"/>, or null for the settings' own.</summary>
     private string? _spyLook;
     private string? _mercLook;
+    private string? _offlineSpyLook;
+    private string? _offlineMercLook;
     private ITransport? _inner;
     private int _attempt = -1;
     private long _attemptStart;
@@ -266,11 +276,18 @@ public sealed partial class OnlineClient : IDisposable
     /// A look changed in the Armoury over the lobby (CosmeticLook hex per side): the server keeps what the player
     /// unlocks and uses it from the next round. A later reconnect logs in with it too.
     /// </summary>
-    public void SetLook(string spyLook, string mercLook)
+    public void SetLook(string spyLook, string mercLook, string? offlineSpyLook = null, string? offlineMercLook = null)
     {
         _spyLook = spyLook;
         _mercLook = mercLook;
+        _offlineSpyLook = offlineSpyLook ?? _offlineSpyLook ?? Settings.OfflineSpyLook;
+        _offlineMercLook = offlineMercLook ?? _offlineMercLook ?? Settings.OfflineMercLook;
         SendLine(SessionProtocol.Line("look", spyLook, mercLook));
+        if (_offlineSpyLook is not null && _offlineMercLook is not null)
+        {
+            // A line of its own: servers from before it ignore it.
+            SendLine(SessionProtocol.Line("offlinelook", _offlineSpyLook, _offlineMercLook));
+        }
     }
 
     /// <summary>The lobby's "Restrict Mic to Team": in the lobby the other team stops hearing this player.</summary>
@@ -567,6 +584,16 @@ public sealed partial class OnlineClient : IDisposable
         if ((_mercLook ?? Settings.MercLook) is { Length: > 0 } mercLook && mercLook != "0")
         {
             options += "?SvmLookM=" + Clean(mercLook);
+        }
+
+        if ((_offlineSpyLook ?? Settings.OfflineSpyLook) is { Length: > 0 } offlineSpy)
+        {
+            options += "?SvmOfflineLookS=" + Clean(offlineSpy);
+        }
+
+        if ((_offlineMercLook ?? Settings.OfflineMercLook) is { Length: > 0 } offlineMerc)
+        {
+            options += "?SvmOfflineLookM=" + Clean(offlineMerc);
         }
 
         if (Settings.Title is { Length: > 0 } title)

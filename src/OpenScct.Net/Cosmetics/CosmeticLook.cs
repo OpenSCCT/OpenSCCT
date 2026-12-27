@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace OpenScct.Net.Cosmetics;
 
@@ -88,6 +89,9 @@ public sealed class CosmeticUnlocks
     }
 
     public static CosmeticUnlocks None => new();
+
+    /// <summary>Every item, for a server without a master: nothing is earned there, so nothing is locked.</summary>
+    public static CosmeticUnlocks All { get; } = Of(CosmeticCatalog.All.Select(i => i.Id));
 
     public static CosmeticUnlocks Of(IEnumerable<string> ids)
     {

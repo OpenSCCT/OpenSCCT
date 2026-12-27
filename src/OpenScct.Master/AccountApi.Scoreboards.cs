@@ -16,19 +16,11 @@ internal sealed partial class AccountApi
             !board.Rows.Any(p => p.ParticipantId == round.ParticipantId && !p.Bot && !p.LeftEarly))
             return Error(400, "Invalid participant or scoreboard.");
 
-        var report = new ResultsReport
-        {
-            ServerId = "community", Map = board.Map, Mode = board.Mode, Scoreboard = board,
-            WinningTeam = board.Winner, WinningReason = board.Reason,
-            ObjectivesTaken = board.ObjectivesTaken, ObjectivesNeeded = board.ObjectivesNeeded,
-            DurationSeconds = (int)Math.Clamp(board.ElapsedSeconds, 0, 86400),
-            Rows = board.Rows.Select(p => new ResultsReportRow
-            {
-                AccountId = p.ParticipantId == round.ParticipantId ? account : null,
-                Name = p.Name, Team = p.Team, Score = p.Score, Kills = p.Kills, Deaths = p.Deaths,
-                Bot = p.Bot, LeftEarly = p.LeftEarly, Feats = p.Stats!,
-            }).ToArray(),
-        };
+        // A session with no master belongs to the progress kept on the player's PC. Older games send those rounds too.
+        if (string.IsNullOrWhiteSpace(board.Master))
+            return Error(400, "Offline rounds do not count for an account.");
+
+        ResultsReport report = PersonalRounds.ReportOf(board, round.ParticipantId, account);
         if (!ValidScoreboard(report) || !Countable(report)) return Error(400, "Ineligible round.");
         _store.ApplyResults(report, "Community game");
         return Microsoft.AspNetCore.Http.Results.Json(new ResultsResponse(), MasterApi.Json);

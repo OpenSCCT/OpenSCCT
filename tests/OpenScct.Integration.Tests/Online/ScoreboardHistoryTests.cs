@@ -55,12 +55,15 @@ public sealed class ScoreboardHistoryTests
             await using var master = await MasterHost.StartAsync(options, cancellationToken: TestContext.Current.CancellationToken);
             using var client = new MasterClient(master.HttpAddress);
             var board = Report(new() { Team = 0, Name = "Player", Kills = 4 },
-                new() { Team = 1, Bot = true, Name = "Bot" }).Scoreboard!;
+                new() { Team = 1, Bot = true, Name = "Bot" }).Scoreboard! with { Master = "https://master.test" };
             var round = new PersonalRound(board, 1);
             await Assert.ThrowsAsync<MasterException>(() => client.ReportPersonalRoundAsync(round));
             client.SessionToken = store.CreateSession(account.Id);
             await Assert.ThrowsAsync<MasterException>(() => client.ReportPersonalRoundAsync(round with { ParticipantId = 2 }));
             await Assert.ThrowsAsync<MasterException>(() => client.ReportPersonalRoundAsync(round with { Board = board with { Practice = true } }));
+            // Offline sessions name no master: their progress stays on the player's PC.
+            await Assert.ThrowsAsync<MasterException>(() => client.ReportPersonalRoundAsync(round with { Board = board with { Master = null } }));
+            Assert.Equal(0, store.Progress(account.Id).Stats.Matches);
             await client.ReportPersonalRoundAsync(round);
             await client.ReportPersonalRoundAsync(round);
             Assert.Equal(1, store.Progress(account.Id).Stats.Matches);

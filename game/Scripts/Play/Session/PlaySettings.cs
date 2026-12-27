@@ -212,8 +212,12 @@ public sealed record PlaySettings
         return OfflineRules ? setup.WithOfflineRules() : setup;
     }
 
+    /// <summary>The local player's offline cosmetics on <see cref="Side"/>.</summary>
+    public OpenScct.Net.Cosmetics.CosmeticLook Look { get; init; }
+
     /// <summary>The login options of the local player.</summary>
     public string LoginOptions =>
         string.Create(CultureInfo.InvariantCulture, $"?Name={PlayerName}?Team={Team}") +
+        (Look.IsDefault ? string.Empty : "?SvmLook=" + Look.ToHex()) +
         (Rules == PlayRules.PlayLevel ? "?Editeur=true" : string.Empty);
 }

@@ -204,7 +204,9 @@ public sealed class OnlineLobby : IOnlineLobbySession
     public void SendLook()
     {
         OpenScctGame.Options.GameSettings s = OpenScctGame.Options.SettingsStore.Current;
-        _client.SetLook(s.SharedLook(OpenScct.Net.Cosmetics.CosmeticSide.Spy).ToHex(), s.SharedLook(OpenScct.Net.Cosmetics.CosmeticSide.Merc).ToHex());
+        _client.SetLook(s.SharedLook(OpenScct.Net.Cosmetics.CosmeticSide.Spy).ToHex(), s.SharedLook(OpenScct.Net.Cosmetics.CosmeticSide.Merc).ToHex(),
+            OpenScctGame.Options.OfflineProgressStore.SharedLook(OpenScct.Net.Cosmetics.CosmeticSide.Spy).ToHex(),
+            OpenScctGame.Options.OfflineProgressStore.SharedLook(OpenScct.Net.Cosmetics.CosmeticSide.Merc).ToHex());
     }
 
     private OpenScct.Server.Online.OnlineVoice? Voice => _service.VoiceChat?.Voice;

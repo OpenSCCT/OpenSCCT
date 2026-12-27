@@ -1760,8 +1760,10 @@ public sealed partial class OnlineServer : IDisposable
                 Verified = ticket is not null || hostAccount is not null,
                 Unlocks = unlocks,
                 WeaponProgress = new(dropped?.WeaponKills ?? ticket?.WeaponKills ?? hostAccount?.WeaponKills),
-                SpyLook = CheckedLook(options, "SvmLookS", CosmeticSide.Spy, unlocks),
-                MercLook = CheckedLook(options, "SvmLookM", CosmeticSide.Merc, unlocks),
+                SpyLook = OfflineLook(UcOptions.ParseOption(options, "SvmOfflineLookS"), CosmeticSide.Spy)
+                    ?? CheckedLook(options, "SvmLookS", CosmeticSide.Spy, unlocks),
+                MercLook = OfflineLook(UcOptions.ParseOption(options, "SvmOfflineLookM"), CosmeticSide.Merc)
+                    ?? CheckedLook(options, "SvmLookM", CosmeticSide.Merc, unlocks),
                 Rank = PlayerRanks.Checked(UcOptions.ParseOption(options, "SvmTitle"), ticket, hostAccount),
                 IsAdmin = masterAdmin,
                 IsHost = host,
@@ -1962,6 +1964,13 @@ public sealed partial class OnlineServer : IDisposable
     /// <summary>A look from the join's options with every item the ticket does not unlock set back to retail.</summary>
     internal static CosmeticLook CheckedLook(string options, string key, CosmeticSide side, CosmeticUnlocks unlocks) =>
         CosmeticLook.ParseHex(UcOptions.ParseOption(options, key)).Validate(side, unlocks);
+
+    /// <summary>
+    /// The look a player brings from the progress on his own PC, or null when this server does not take it. Only a
+    /// server without a master does: nothing is earned there. With a master the signed ticket alone decides.
+    /// </summary>
+    private CosmeticLook? OfflineLook(string text, CosmeticSide side) =>
+        Settings.Master is null && text.Length > 0 ? CosmeticLook.ParseHex(text).Validate(side, CosmeticUnlocks.All) : null;
 
     /// <summary>What a joining player has unlocked: the master's ticket, or the listen host's own account; none for guests.</summary>
     internal static CosmeticUnlocks UnlocksOf(PlayerTicket? ticket, HostAccount? host) =>

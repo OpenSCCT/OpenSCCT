@@ -22,6 +22,8 @@ public partial class HostScreen : MenuPage
 {
     private LineEdit? _name;
     private SpinBox? _port;
+    private CheckBox? _offline;
+    private Label? _progressHint;
     private CheckBox? _listed;
     private CheckBox? _upnp;
     private CheckBox? _requireAccounts;
@@ -163,6 +165,12 @@ public partial class HostScreen : MenuPage
         rules.AddChild(AlternateButton);
 
         VBoxContainer net = SettingsTab("Hosting");
+        Heading(net, "Progress");
+        _offline = Toggle(net, "Offline session", "OfflineSession", s.HostOffline);
+        _offline.TooltipText = "Hosts without the master server. Progress, cosmetics and stats are the ones kept on this PC.";
+        _progressHint = Note("");
+        _progressHint.Name = "ProgressHint";
+        net.AddChild(_progressHint);
         Heading(net, "Access & discovery");
         _listed = Toggle(net, "Show in the server browser", "Listed", s.HostListed);
         _listingHint = Note("");
@@ -179,6 +187,7 @@ public partial class HostScreen : MenuPage
         net.AddChild(Note("Public sessions can use the master server's relay when a direct connection is unavailable."));
         _master.TextChanged += _ => { ShowRequireAccounts(); ShowListingHint(); };
         _listed.Toggled += _ => ShowListingHint();
+        _offline.Toggled += _ => { ShowRequireAccounts(); ShowListingHint(); };
         ShowRequireAccounts();
         ShowListingHint();
         Rows.Hide(); // The map is selected through the browser; every other row now lives in a settings tab.
@@ -196,8 +205,8 @@ public partial class HostScreen : MenuPage
 
         var originalSetup = Model.Setup;
         var originalPassword = Model.Password;
-        (string, double, string, bool, bool, bool, bool) NetworkDraft() =>
-            (_name.Text, _port.Value, _master.Text, _listed.ButtonPressed, _upnp.ButtonPressed,
+        (bool, string, double, string, bool, bool, bool, bool) NetworkDraft() =>
+            (_offline.ButtonPressed, _name.Text, _port.Value, _master.Text, _listed.ButtonPressed, _upnp.ButtonPressed,
                 _requireAccounts.ButtonPressed, _record.ButtonPressed);
         var originalNetwork = NetworkDraft();
         void Back()
@@ -253,10 +262,20 @@ public partial class HostScreen : MenuPage
         return toggle;
     }
 
+    /// <summary>The session would be registered with a master, as the page stands.</summary>
+    private bool LinksMaster => _offline is { ButtonPressed: false } && (_master?.Text.Trim().Length ?? 0) > 0;
+
     private void ShowListingHint()
     {
         if (_listingHint is null) return;
-        _listingHint.Text = _listed!.ButtonPressed && _master!.Text.Trim().Length > 0
+        _listed!.Disabled = _upnp!.Disabled = _offline!.ButtonPressed;
+        _master!.Editable = !_offline.ButtonPressed;
+        _progressHint!.Text = !LinksMaster
+            ? "Rounds, achievements and XP are kept on this PC, and you wear your offline cosmetics. Nothing counts for your account."
+            : AccountSettings.Current.SignedIn
+            ? "Rounds count for your account through the master server. Offline progress is not used."
+            : "You are signed out, so rounds are kept on this PC. Offline cosmetics are worn in offline sessions only.";
+        _listingHint.Text = _listed.ButtonPressed && LinksMaster
             ? "Players can find this session in the server browser."
             : "Players can join through LAN or a direct address.";
     }
@@ -298,7 +317,7 @@ public partial class HostScreen : MenuPage
             return;
         }
 
-        bool master = (_master?.Text.Trim().Length ?? 0) > 0;
+        bool master = LinksMaster;
         _requireAccounts.Disabled = !master;
         _requireNote.Visible = !master;
         _requireNote.Text = "Signed-in players only needs a master server: players get their tickets from it.";
@@ -353,6 +372,7 @@ public partial class HostScreen : MenuPage
         s.HostPlayersChosen = Model.PlayersChosen;
         s.HostPassword = Model.Password;
         s.MasterUrl = _master!.Text.Trim();
+        s.HostOffline = _offline!.ButtonPressed;
         s.HostListed = _listed!.ButtonPressed;
         s.HostUpnp = _upnp!.ButtonPressed;
         s.HostRequireAccounts = _requireAccounts!.ButtonPressed;
@@ -369,11 +389,11 @@ public partial class HostScreen : MenuPage
             MaxPlayers = setup.MaxPlayers,
             Password = Model.Password.Length > 0 ? Model.Password : null,
             Listed = s.HostListed,
-            Upnp = s.HostUpnp,
-            MasterUrl = s.MasterUrl.Length > 0 ? s.MasterUrl : null,
+            Upnp = s.HostUpnp && !s.HostOffline,
+            MasterUrl = LinksMaster ? s.MasterUrl : null,
             InviteKey = s.InviteKey.Length > 0 ? s.InviteKey : null,
             LanPort = s.LanPort,
-            RequireAccounts = s.HostRequireAccounts && s.MasterUrl.Length > 0,
+            RequireAccounts = s.HostRequireAccounts && LinksMaster,
         };
         // Give the busy state a rendered frame before synchronous host setup or appearance preparation.
         SceneTree tree = GetTree();
