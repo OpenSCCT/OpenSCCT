@@ -75,7 +75,7 @@ public static class PawnCosmetics
         }
 
         if (sb is not SPAWNDEFENSE merc) return null;
-        SWeapon? displayed = carriedWeapon ?? (NetworkPawnAttachments.For(merc).ActiveSlot == 0 ? merc.PrimaryWeapon : merc.SidearmWeapon);
+        SWeapon? displayed = carriedWeapon ?? merc.PrimaryWeapon;
         return look.WeaponItem(displayed is SWeaponDefense weapon ? WeaponAttachments.Key(weapon) : merc.WeaponDummy?.Mesh.Path);
     }
 

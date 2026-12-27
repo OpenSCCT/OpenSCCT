@@ -18,7 +18,6 @@ public sealed class RifleUnlockPickerTests
         Assert.Equal(MercPrimarySelection.Rifle, model.ChosenWeapon);
         model.ChooseWeapon("Svm.M4A1S");
         Assert.Equal(MercPrimarySelection.Rifle, model.ChosenWeapon);
-        Assert.Empty(model.SidearmOptions);
         model.SaveTo(saved);
         Assert.Equal("Svm.M4A1S", saved.MercWeapon);
         model.ChooseWeapon(MercPrimarySelection.Uzi);

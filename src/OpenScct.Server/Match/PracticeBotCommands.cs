@@ -166,9 +166,6 @@ public static class PracticeBotCommands
             (old as SWeaponDefense)?.Dummy?.Destroy();
             old?.Destroy();
             pawn.MyWeapon = pawn.PrimaryWeapon = null;
-            pawn.ActiveWeaponSlot = 0;
-            pawn.WeaponSwitching = false;
-            pawn.WeaponSwitchUntil = 0;
             if (pawn is SPAWNDEFENSE merc) merc.WeaponDummy = null;
             next.GiveTo(pawn);
             pawn.PrimaryAttachmentMask = next.AttachmentMask;

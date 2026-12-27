@@ -471,14 +471,10 @@ public partial class CombatFxView : Node3D
             return any;
         }
 
-        bool pistol = source is MercSidearm or MercSidearmDummy;
-        // Only the suppressed pistol hides its flash. The M4A1-S is as loud as every rifle until a suppressor is fitted
-        // (MercRifles.NoiseScale). It flashes as the original's rifle does.
-        bool suppressed = source is MercSidearm { Kind: 0 } or MercSidearmDummy { Kind: 0 };
-        bool revolver = source is MercSidearm { Kind: 2 } or MercSidearmDummy { Kind: 2 };
-        if (!suppressed) Add("SBase.SMuzzleGenerique", pistol ? 0.6f : 1.5f + (rng.Next() * 2f), firstPerson ? new FVector(3.5f + (rng.Next() * 2f), 1f, 1f) : new FVector(1f, 1f, 1f));
+        // Every gun flashes. The M4A1-S is as loud as every rifle until a suppressor is fitted (MercRifles.NoiseScale).
+        Add("SBase.SMuzzleGenerique", 1.5f + (rng.Next() * 2f), firstPerson ? new FVector(3.5f + (rng.Next() * 2f), 1f, 1f) : new FVector(1f, 1f, 1f));
         // The first-person Uzi and shotgun have no barrel flash; both shotguns add their spray (merc-guns.md).
-        if (!pistol && !suppressed && !(firstPerson && source is SWeaponDefense_Uzi or SWeaponDefense_Shotgun))
+        if (!(firstPerson && source is SWeaponDefense_Uzi or SWeaponDefense_Shotgun))
         {
             Add("SBase.sMuzzleCanon", 1f, new FVector(1f, 1f, 1f));
         }
@@ -496,7 +492,7 @@ public partial class CombatFxView : Node3D
             casing = UeSpace.ToUe(t.Origin);
         }
 
-        if (!revolver && _effects?.Spawn("SBase.SDouilleEmitter", casing, aim) is not null)
+        if (_effects?.Spawn("SBase.SDouilleEmitter", casing, aim) is not null)
         {
             Casings++;
         }

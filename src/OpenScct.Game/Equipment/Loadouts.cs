@@ -157,10 +157,6 @@ public static class Loadouts
             }
         }
 
-        // UpdateInventory can arrive before the owning client receives the sidearm rule. Request its saved
-        // sidearm with the spawn kit; the server's grant checks the match rule and the player's unlock.
-        if (!spy && source?.Sidearm() is { IsNone: false } sidearm)
-            ServerSpawnInventory(Pawn, sidearm, source.Attachments(sidearm.Path ?? ""));
         ServerSpawnWeapon(Pawn, weapon, source?.Attachments(weapon.Path ?? "") ?? 0);
         PawnInventory.SelectGagdet(Pawn, 0);
         if (spy && IsBombMode(Mode))
@@ -245,7 +241,6 @@ public static class Loadouts
         switch (DeviceClasses.Spawn(Pawn, Class, Pawn, default, Pawn.Location, Pawn.Rotation))
         {
             case SGadget gadget:
-                if (gadget is SidearmCarry carry) carry.AttachmentMask = WeaponAttachments.Granted(Pawn, Class.Path, attachments);
                 gadget.GiveTo(Pawn);
                 if (Stats(Pawn) is { } stats && ReferenceEquals(gadget.Owner, Pawn))
                 {
@@ -346,7 +341,6 @@ public static class Loadouts
         Pawn.GearGrantUntil = Pawn.Level.TimeSeconds + GearK.GrantSeconds;
         Pawn.GearGrantGadgets = Team(Pawn) is null ? K.TeamOptions : PawnInventory.TeamSlots(Pawn);
         Pawn.GearGrantWeapon = true;
-        Pawn.GearGrantSidearm = Pawn is SPAWNDEFENSE && SidearmEquipment.Enabled(Pawn);
         Pawn.GearGrantBomb = Pawn is SPawnAttaque && IsBombMode(Mode);
     }
 
@@ -359,7 +353,8 @@ public static class Loadouts
     /// </summary>
     private static bool TakeGrant(SBasePawn Pawn, ClassRef Class, bool Weapon)
     {
-        if (Class.IsNone || SpyCloak.IsLegacyGadget(Class.Path) ||
+        // An older client may still ask for a carried pistol.
+        if (Class.IsNone || SpyCloak.IsLegacyGadget(Class.Path) || RetiredSidearms.Is(Class.Path) ||
             !EquipmentUnlocks.Available(Pawn.Controller as PlayerController, Class.Path))
         {
             return false;
@@ -383,14 +378,6 @@ public static class Loadouts
             }
 
             Pawn.GearGrantWeapon = false;
-            return true;
-        }
-
-        if (Sidearms.Find(Class.Path) is { } sidearm)
-        {
-            if (!Pawn.GearGrantSidearm || Pawn.SidearmWeapon is not null ||
-                !SidearmEquipment.Available(Pawn, sidearm.Kind)) return false;
-            Pawn.GearGrantSidearm = false;
             return true;
         }
 
@@ -440,7 +427,7 @@ public static class Loadouts
     {
         for (SGadget? g = Pawn.MyGadget; g is not null; g = g.MyGadget)
         {
-            if (g is SidearmCarry || g.IsAPadUpGadget || PawnInventory.IsA(g, GadBomb))
+            if (g.IsAPadUpGadget || PawnInventory.IsA(g, GadBomb))
             {
                 continue;
             }
@@ -451,8 +438,6 @@ public static class Loadouts
             }
         }
 
-        if (Pawn.SidearmWeapon is { } sidearm && (sidearm.Ammo != Pawn.GearSidearmStartAmmo ||
-            sidearm.ClipAmmo != Pawn.GearSidearmStartClip)) return true;
         return (Pawn.PrimaryWeapon ?? Pawn.MyWeapon) switch
         {
             SWeaponDefense rifle => rifle.Ammo != Pawn.GearStartAmmo || rifle.ClipAmmo != Pawn.GearStartClipAmmo,

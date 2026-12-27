@@ -48,7 +48,7 @@ public sealed class RifleHandlingVisualSmoke : SmokeTest
             _root = PlayRoot.Create(launcher with
             {
                 Settings = launcher.Settings with { Map = "AquaE", Side = PlaySide.Merc,
-                    Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline, Bots = 0, Sidearms = true, Rifles = true },
+                    Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline, Bots = 0, Rifles = true },
                 Render = true, Hud = true, Audio = false, TicksPerFrame = _grenades ? 3 : 1, Pilot = null,
             });
             context.Tree.Root.AddChild(_root);
@@ -64,23 +64,18 @@ public sealed class RifleHandlingVisualSmoke : SmokeTest
         }
         if (session.TicksRun < 100) return SmokeResult.Running;
         string classPath = System.Environment.GetEnvironmentVariable("SVM_RIFLE_CLASS") ??
-            (_gun < MercRifles.All.Count ? MercRifles.All[_gun].ClassPath : "sidearm:"+(_gun-MercRifles.All.Count));
-        string id = classPath.StartsWith("sidearm:", StringComparison.Ordinal)
-            ? Sidearms.Get((SidearmKind)int.Parse(classPath[8..])).Id
-            : MercRifles.All[_gun].Id.ToLowerInvariant();
+            MercRifles.All[_gun].ClassPath;
+        string id = MercRifles.All[_gun].Id.ToLowerInvariant();
         long elapsed = session.TicksRun - _at;
         switch (_phase)
         {
             case 0:
                 serverPawn.MyWeapon?.Destroy();
-                var weapon = classPath.StartsWith("sidearm:", StringComparison.Ordinal)
-                    ? new MercSidearm { Kind = int.Parse(classPath[8..]) }
-                    : OpenScct.Game.Devices.DeviceClasses.Index.Find(classPath)!.Create() as SWeaponDefense
+                var weapon = OpenScct.Game.Devices.DeviceClasses.Index.Find(classPath)!.Create() as SWeaponDefense
                     ?? throw new InvalidOperationException("Rifle class is missing");
                 serverPawn.XLevel.SpawnActor(weapon, serverPawn.Location, default);
                 weapon.GiveTo(serverPawn); weapon.bDrawWeapon = true; weapon.GotoState("s_Selected");
                 serverPawn.MyWeapon = weapon;
-                if (weapon is MercSidearm) serverPawn.ActiveWeaponSlot = 1;
                 _expectedClass = weapon.GetUcClass().Path;
                 serverPawn.WeaponLoaded = 2; serverPawn.bWeaponTransit = false;
                 if (_grenades)
@@ -244,7 +239,7 @@ public sealed class RifleHandlingVisualSmoke : SmokeTest
                 _evidence.Add(new { weapon = id, maxHandStretchMeters = _handStretch, grenadeUsed = true, returnedToIdle = true });
                 goto case 99;
             case 99:
-                int count = MercRifles.All.Count+(_grenades ? Sidearms.All.Count : 0);
+                int count = MercRifles.All.Count;
                 if (System.Environment.GetEnvironmentVariable("SVM_RIFLE_ONCE") != "1" && ++_gun < count) { _phase = 0; break; }
                 string folder = Folder();
                 Directory.CreateDirectory(folder);

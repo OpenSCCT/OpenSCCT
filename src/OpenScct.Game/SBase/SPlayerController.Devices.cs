@@ -90,7 +90,6 @@ public partial class SPlayerController
         {
             if (SBPawn is SPAWNDEFENSE carried)
             {
-                carried.SidearmWeapon?.FullReload();
                 if ((carried.PrimaryWeapon ?? carried.MyWeapon) is SWeaponDefense primary)
                 {
                     primary.CancelCarriedReload();
@@ -134,7 +133,6 @@ public partial class SPlayerController
             {
                 hooks?.FullReload(weapon);
                 if (pawn.PrimaryWeapon is { } primary && !ReferenceEquals(primary, weapon)) hooks?.FullReload(primary);
-                if (pawn.SidearmWeapon is { } sidearm && !ReferenceEquals(sidearm, weapon)) hooks?.FullReload(sidearm);
             }
 
             PlayOwnedSound(AmmoStockSound, ESoundSlot.SLOT_Misc, 1f, false, DeviceK.AmmoSoundRadius);

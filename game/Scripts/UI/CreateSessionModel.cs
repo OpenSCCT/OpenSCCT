@@ -48,7 +48,7 @@ public enum SessionRow
     SpyBots,
     MercBots,
 
-    /// <summary>"Extra weapons": the added merc guns, attachments and sidearms (both setup switches). Off by default.</summary>
+    /// <summary>"Extra weapons": the added merc guns and attachments. Off by default.</summary>
     ExtraWeapons,
 }
 
@@ -500,7 +500,7 @@ public sealed class CreateSessionModel
         Set(fresh with
         {
             VoiceMode = Setup.VoiceMode, VoiceInLobby = Setup.VoiceInLobby, RandomMap = Setup.RandomMap, Revenge = Setup.Revenge,
-            AutoBalance = Setup.AutoBalance, Alternate = Setup.Alternate, Practice = Setup.Practice, Sidearms = Setup.Sidearms, Rifles = Setup.Rifles, ResponsiveSmoke = Setup.ResponsiveSmoke,
+            AutoBalance = Setup.AutoBalance, Alternate = Setup.Alternate, Practice = Setup.Practice, Rifles = Setup.Rifles, ResponsiveSmoke = Setup.ResponsiveSmoke,
             Bots = Setup.Bots, BotsPerSide = Setup.BotsPerSide, SpyBots = Setup.SpyBots, MercBots = Setup.MercBots, BotSkill = Setup.BotSkill,
             GamesInARow = Setup.Revenge ? LobbySetup.RevengeGames : Setup.GamesInARow, MaxPlayers = players,
         });

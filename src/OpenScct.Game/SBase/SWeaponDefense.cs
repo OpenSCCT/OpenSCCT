@@ -32,8 +32,6 @@ public partial class SWeaponDefense
     private bool CanAim(SPlayerController pc) =>
         Instigator is SBasePawn { Health: > 0, bWeaponTransit: false, bStickyShocking: false } pawn &&
         ReferenceEquals(pc.SBPawn, pawn) && ReferenceEquals(pawn.MyWeapon, this) &&
-        (this is not MercSidearm sidearm || (sidearm.ReloadUntil <= 0f && !pawn.bLyingOnGround &&
-            pawn.Level.TimeSeconds >= pawn.WeaponSwitchUntil)) &&
         !pc.bIsInInventoryMode && pc.iDontUpdatePadInput == 0 && pc.FreeCameraFlying == 0 &&
         (IsInState("s_Selected") || IsInState("s_Firing"));
 
@@ -204,7 +202,6 @@ public partial class SWeaponDefense
     [PortOf("uc:SBase.SWeaponDefense:Fire", Spec = "spec/equipment/merc-rifle.md#rules")]
     public override void Fire(float Value)
     {
-        if (!SidearmEquipment.Ready(this)) return;
         if (RequiresTriggerRelease)
         {
             if (_triggerDown) return;
@@ -362,7 +359,7 @@ public partial class SWeaponDefense
         }
 
         if (!AcceptCarriedShot()) return;
-        BulletInARow = Instigator is SBasePawn { SidearmWeapon: not null } ? System.Math.Clamp(iBulletInARow, 0, ClipMaxAmmo) : iBulletInARow;
+        BulletInARow = iBulletInARow;
         if (OwnerPC is { } pc)
         {
             SPlayerController.IncStat(pc, static s => s.ShotsFired++);
@@ -382,9 +379,7 @@ public partial class SWeaponDefense
     {
         if (Instigator is not { } shooter) return;
         bool fitted = (AttachmentMask & WeaponAttachments.Suppressor) != 0;
-        var cue = fitted && this is MercSidearm { Kind: (int)SidearmKind.Unsuppressed }
-            ? new AssetRef("OpenScctSidearms.suppressed_fire") : FireSingleShotSound;
-        shooter.PlayOwnedSound(cue, ESoundSlot.SLOT_None, fitted ? shooter.TransientSoundVolume * .5f : null,
+        shooter.PlayOwnedSound(FireSingleShotSound, ESoundSlot.SLOT_None, fitted ? shooter.TransientSoundVolume * .5f : null,
             Radius: K.ShotSoundRadius * MercRifles.NoiseScale(this), Pitch: fitted ? .94f : 1f);
     }
 
@@ -417,8 +412,6 @@ public partial class SWeaponDefense
 
         CombatDeathCause activityCause = this switch
         {
-            MercSidearm { Kind: (int)SidearmKind.Magnum44 } => CombatDeathCause.Revolver,
-            MercSidearm => CombatDeathCause.Pistol,
             SWeaponDefense_Uzi or Svm.CompactSMG => CombatDeathCause.Smg,
             _ => AimingThroughScope ? CombatDeathCause.Sniper : CombatDeathCause.Rifle,
         };
@@ -685,11 +678,6 @@ public partial class SWeaponDefense
             return;
         }
 
-        if (this is MercSidearm pistol)
-        {
-            pistol.SetSidearmFireMode(newROFMode);
-            return;
-        }
         ROFMode = newROFMode;
     }
 
@@ -912,13 +900,13 @@ public partial class SWeaponDefense
     [PortOf("uc:SBase.SWeaponDefense:AnimateLand", Spec = "spec/equipment/merc-rifle.md#rules")]
     public void AnimateLand(float TweenTime = 0f) =>
         ViewAnim.Play(MVTCHANNEL, ViewModelClips.FirstLandStFd2, ViewModelClips.DataOf(ViewModelClips.FirstLandStFd2),
-            TweenTime: this is MercSidearm ? 0f : K.LandingTweenSeconds);
+            TweenTime: K.LandingTweenSeconds);
 
     [Uc("SBase.SWeaponDefense.AnimateLandHigh", Sha1 = "cdae3cbaedbeb783a6ae59a385fc8268857a2afc")]
     [PortOf("uc:SBase.SWeaponDefense:AnimateLandHigh", Spec = "spec/equipment/merc-rifle.md#rules")]
     public void AnimateLandHigh(float TweenTime = 0f) =>
         ViewAnim.Play(MVTCHANNEL, ViewModelClips.FirstLandStHi2, ViewModelClips.DataOf(ViewModelClips.FirstLandStHi2),
-            TweenTime: this is MercSidearm ? 0f : K.LandingTweenSeconds);
+            TweenTime: K.LandingTweenSeconds);
 
     [Uc("SBase.SWeaponDefense.AnimateFall", Sha1 = "7f26bba6433dfd00dfddec4ec0b69dfe6a5b540c")]
     [PortOf("uc:SBase.SWeaponDefense:AnimateFall", Spec = "spec/equipment/merc-rifle.md#rules")]

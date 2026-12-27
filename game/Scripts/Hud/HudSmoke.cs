@@ -869,7 +869,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         var merc = new MercHudPage(assets);
         var snap = new HudSnapshot { Valid = true, HasPawn = true, HasWeapon = true, ShowReticle = true };
         merc.Update(snap, 0f);
-        // Weapon changes need not produce a hidden frame between the primary and sidearm.
+        // Weapon changes need not produce a hidden frame between two guns.
         foreach (HudWeaponKind kind in new[] { HudWeaponKind.Uzi, HudWeaponKind.Rifle, HudWeaponKind.Shotgun, HudWeaponKind.Rifle })
         {
             snap.WeaponKind = kind;

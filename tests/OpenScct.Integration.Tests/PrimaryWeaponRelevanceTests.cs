@@ -26,12 +26,11 @@ public sealed class PrimaryWeaponRelevanceTests
     [InlineData("Svm.PumpShotgun", 6, 44)]
     [InlineData("Svm.BoltRifle", 5, 40)]
     [InlineData("Svm.DesignatedMarksman", 30, 60)]
-    public void OwnerObserverAndLateJoinerReceiveBothWeaponMasksAndMagazineCapacity(string gun, int capacity, int reserve)
+    public void OwnerObserverAndLateJoinerReceiveTheWeaponMaskAndMagazineCapacity(string gun, int capacity, int reserve)
     {
         int primaryMask = capacity == 30 ? WeaponAttachments.Acog | WeaponAttachments.ExtendedMagazine : WeaponAttachments.Acog;
         int requested = primaryMask;
         if (WeaponAttachments.Supported(gun) == 0) primaryMask = WeaponAttachments.Laser; // an original gun has only its built-in laser
-        const int sidearmMask = WeaponAttachments.RedDot;
         var clock = new VirtualClock();
         var network = new SimLinkNetwork(clock, 1853, SimLinkProfile.Get("100"));
         using var match = new BotMatch(new BotMatchSettings
@@ -60,13 +59,10 @@ public sealed class PrimaryWeaponRelevanceTests
             client.ActorChannels.Single(c => c.NetGuid == pawn.ActorId).Actor);
         var observer = AsSeenBy(match.Bots[0].Session);
         pc.GameReplicationInfo!.RiflesEnabled = true;
-        pc.GameReplicationInfo.SidearmsEnabled = true;
         pawn.PlayerReplicationInfo!.SvmRank = 99;
         if (gun == "SBase.SWeaponDefense_Uzi")
             Assert.IsAssignableFrom<STeamInfo>(pawn.PlayerReplicationInfo.Team).ClassWeapon = [new ClassRef(gun)];
-        string pistol = Sidearms.Get(SidearmKind.Magnum44).CarryId;
         for (int i = 0; i < 50; i++) WeaponCareer.RecordKill(pc, gun);
-        for (int i = 0; i < 10; i++) WeaponCareer.RecordKill(pc, pistol);
         PawnInventory.DeleteAllInventory(pawn);
         Loadouts.OpenGrant(pawn, EGameMode.GM_Multi);
         Loadouts.ServerSpawnWeapon(owner, new ClassRef(gun), requested);
@@ -75,16 +71,19 @@ public sealed class PrimaryWeaponRelevanceTests
         Assert.Null(observer.PrimaryWeapon);
         Assert.Equal(capacity, Assert.IsAssignableFrom<SWeaponDefense>(owner.PrimaryWeapon).ClipAmmo);
 
-        Loadouts.ServerSpawnInventory(owner, new ClassRef(pistol), sidearmMask);
-        Tick(120);
-        Assert.True(SidearmEquipment.Select(pawn, 1, force: true));
         using var arriving = new ClientSession(network.Bind("late"), "server", clock.NowMicroseconds,
             new ClientSettings { PlayerName = "Late", Gameplay = true, Maps = WalkerRig.Maps, Classes = WalkerRig.Classes },
             ownsTransport: true);
         later = arriving;
         Tick(360);
         Assert.Equal(EClientState.Joined, arriving.State);
-        var views = new[] { pawn, owner, observer, AsSeenBy(arriving) };
+        // Spectators see the third-person weapon only, and its mask.
+        foreach (var view in new[] { observer, AsSeenBy(arriving) })
+        {
+            Assert.Equal(primaryMask, view.PrimaryAttachmentMask);
+            Assert.NotNull(view.WeaponDummy);
+        }
+        var views = new[] { pawn, owner };
         foreach (var view in views)
         {
             Assert.Equal(primaryMask, view.PrimaryAttachmentMask);
@@ -93,26 +92,10 @@ public sealed class PrimaryWeaponRelevanceTests
             Assert.Equal(primaryMask, rifle.AttachmentMask);
             Assert.Equal(capacity, rifle.ClipMaxAmmo);
             Assert.Equal(capacity + reserve, rifle.MaxAmmo);
-            Assert.Equal(sidearmMask, Assert.IsType<MercSidearm>(view.SidearmWeapon).AttachmentMask);
-            Assert.Equal(1, view.ActiveWeaponSlot);
-            Assert.Same(view.SidearmWeapon, view.MyWeapon);
-        }
-        // The fitted sidearm and replacement pump both use the same validated owner-to-server sight action.
-        // Kill achievements classify optics from this authority state when a fatal shot lands.
-        var ownerSidearm = Assert.IsType<MercSidearm>(owner.MyWeapon);
-        ownerSidearm.SetAiming(bot.Controller!, true);
-        Tick(30);
-        Assert.True(Assert.IsType<MercSidearm>(pawn.MyWeapon).AimRequested);
-        ownerSidearm.SetAiming(bot.Controller!, false);
-        Tick(30);
-        Assert.False(Assert.IsType<MercSidearm>(pawn.MyWeapon).AimRequested);
-        Assert.True(SidearmEquipment.Select(pawn, 0, force: true));
-        Tick(100);
-        foreach (var view in views)
-        {
+            Assert.Null(view.SidearmWeapon);
             Assert.Same(view.PrimaryWeapon, view.MyWeapon);
-            Assert.Equal(primaryMask, Assert.IsAssignableFrom<SWeaponDefense>(view.MyWeapon).AttachmentMask);
         }
+        // Kill achievements classify optics from this authority state when a fatal shot lands.
         var drawn = Assert.IsAssignableFrom<SWeaponDefense>(owner.MyWeapon);
         drawn.SetAiming(bot.Controller!, true);
         Tick(30);
@@ -128,96 +111,7 @@ public sealed class PrimaryWeaponRelevanceTests
     }
 
     [Fact]
-    public void PistolAimIsVisibleAcrossTheNetworkAndClearsOnReloadHolsterAndRespawn()
-    {
-        var clock = new VirtualClock();
-        var network = new SimLinkNetwork(clock, 1298, SimLinkProfile.Get("100"));
-        using var match = new BotMatch(new BotMatchSettings
-        {
-            Map = MapCatalog.TestBox, Maps = WalkerRig.Maps, Classes = WalkerRig.Classes,
-            GameOptions = "?GameMode=5?TimeLimit=0?LivesATT=4?LivesDEF=4?TimesRespawnsATT=1",
-            Bots = BotMatchSettings.TwoVersusTwo(_ => new IdleBrain(), _ => new IdleBrain()),
-        }, network.Bind, "server", 0);
-        long frame = 0;
-        void Tick(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
-                match.Step(clock.NowMicroseconds);
-            }
-        }
-        Tick(900);
-        var merc = match.Bots[2];
-        var client = merc.Controller!;
-        var server = match.ServerController(merc)!;
-        var pawn = Assert.IsAssignableFrom<SPAWNDEFENSE>(server.Pawn);
-        SidearmEquipment.Give(pawn, SidearmKind.Unsuppressed);
-        Tick(90);
-        client.SwapWeapon();
-        Tick(90);
-        var pistol = Assert.IsType<MercSidearm>(client.SBPawn!.MyWeapon);
-        var authority = Assert.IsType<MercSidearm>(pawn.MyWeapon);
-        var observer = Assert.IsAssignableFrom<SPAWNDEFENSE>(match.Bots[0].Session.ActorChannels
-            .Single(c => c.NetGuid == pawn.ActorId).Actor);
-        var remote = Assert.IsType<MercSidearm>(observer.MyWeapon);
-
-        void AssertAim(bool aimed)
-        {
-            Assert.Equal(aimed, pistol.AimRequested);
-            Assert.Equal(aimed, authority.AimRequested);
-            Assert.Equal(aimed, remote.AimRequested);
-            float scale = aimed ? OpenScct.Game.Svm.MercRifle.AimSpeedScale : 1f;
-            Assert.Equal(scale, new SBasePawnMoves(client).GroundSpeedMultiplier);
-            Assert.Equal(scale, new SBasePawnMoves(server).GroundSpeedMultiplier);
-        }
-
-        pistol.SetAiming(client, true);
-        Tick(60);
-        AssertAim(true);
-        authority.ClipAmmo--;
-        authority.Ammo--;
-        authority.PublishCarriedAmmo();
-        Tick(45);
-        Assert.True(pistol.eventReload());
-        Tick(20);
-        Assert.True(authority.ReloadUntil > authority.Level.TimeSeconds);
-        AssertAim(false);
-        pistol.SetAiming(client, true);
-        Tick(15);
-        AssertAim(false);
-        Tick((int)(pistol.Definition.ReloadSeconds * Sim.Hz) + 30);
-        Assert.Equal(pistol.ClipMaxAmmo, authority.ClipAmmo);
-
-        pistol.SetAiming(client, true);
-        Tick(60);
-        AssertAim(true);
-        client.SwapWeapon();
-        Tick(90);
-        Assert.Same(pawn.PrimaryWeapon, pawn.MyWeapon);
-        AssertAim(false);
-        client.SwapWeapon();
-        Tick(90);
-        AssertAim(false);
-
-        pistol.SetAiming(client, true);
-        Tick(60);
-        AssertAim(true);
-        server.PawnTakeDamage(1000, null, pawn.Location, default, SDamageType.SDTBase);
-        Tick(660);
-        var replacement = Assert.IsAssignableFrom<SPAWNDEFENSE>(server.Pawn);
-        Assert.NotSame(pawn, replacement);
-        SidearmEquipment.Give(replacement, SidearmKind.Unsuppressed);
-        Tick(90);
-        client.SwapWeapon();
-        Tick(90);
-        Assert.False(Assert.IsType<MercSidearm>(client.SBPawn!.MyWeapon).AimRequested);
-        Assert.False(Assert.IsType<MercSidearm>(replacement.MyWeapon).AimRequested);
-        Assert.Equal(1f, new SBasePawnMoves(server).GroundSpeedMultiplier);
-    }
-
-    [Fact]
-    public void SingleRifleObserversDoNotRetryAnInvisibleInventoryReferenceAndCanReceiveALaterSidearm()
+    public void SingleRifleObserversDoNotRetryAnInvisibleInventoryReference()
     {
         var clock = new VirtualClock();
         var network = new SimLinkNetwork(clock, 8817, SimLinkProfile.Get("100"));
@@ -252,19 +146,5 @@ public sealed class PrimaryWeaponRelevanceTests
         int before = channel.PropertyBunchesSent;
         Tick(120);
         Assert.InRange(channel.PropertyBunchesSent - before, 0, 2);
-
-        SidearmEquipment.Give(pawn, SidearmKind.Magnum44);
-        Tick(180);
-        Assert.NotNull(observer.PrimaryWeapon);
-        Assert.NotNull(observer.SidearmWeapon?.Dummy);
-        Assert.NotNull(Assert.IsAssignableFrom<SWeaponDefense>(observer.PrimaryWeapon).Dummy);
-        var carriedPrimary = observer.PrimaryWeapon;
-        pawn.SidearmWeapon!.Dummy?.Destroy();
-        pawn.SidearmWeapon.Destroy();
-        pawn.SidearmWeapon = null;
-        Tick(120);
-        Assert.Same(carriedPrimary, observer.PrimaryWeapon);
-        Assert.False(carriedPrimary.bDeleteMe);
-        Assert.Same(owner.MyWeapon, owner.PrimaryWeapon);
     }
 }

@@ -29,7 +29,7 @@ public sealed class ResponsiveSmokeSettingsTests : IDisposable
         var clock = new VirtualClock();
         var network = new SimLinkNetwork(clock, 19, SimLinkProfile.A);
         OnlineServerSettings settings = OnlineRig.Settings(MapCatalog.TestBox, timeLimit: 1);
-        settings = settings with { DemoFolder = _demos, Setup = settings.Setup with { Revenge = true, ResponsiveSmoke = enabled, Rifles = !enabled, Sidearms = enabled } };
+        settings = settings with { DemoFolder = _demos, Setup = settings.Setup with { Revenge = true, ResponsiveSmoke = enabled, Rifles = !enabled } };
         using var rig = new OnlineRig(new OnlineServer(network.Bind("server"), settings, clock.NowMicroseconds), clock);
         OnlineClient Join(string name, int team)
         {
@@ -53,11 +53,11 @@ public sealed class ResponsiveSmokeSettingsTests : IDisposable
         void VerifyRule()
         {
             bool Matches(OpenScct.Core.Engine.GameReplicationInfo? gri) =>
-                gri != null && gri.ResponsiveSmokeEnabled == enabled && gri.RiflesEnabled == !enabled && gri.SidearmsEnabled == enabled;
+                gri != null && gri.ResponsiveSmokeEnabled == enabled && gri.RiflesEnabled == !enabled && !gri.SidearmsEnabled;
             Assert.True(Matches(rig.Server.Host.Game!.GameReplicationInfo));
             Assert.True(rig.RunUntil(() => Matches(spy.Session?.LocalPlayer?.GameReplicationInfo) &&
                 Matches(merc.Session?.LocalPlayer?.GameReplicationInfo), 10));
-            foreach (var option in new[] { $"?SvmResponsiveSmoke={(enabled ? 1 : 0)}", $"?SvmRifles={(enabled ? 0 : 1)}", $"?SvmSidearms={(enabled ? 1 : 0)}" })
+            foreach (var option in new[] { $"?SvmResponsiveSmoke={(enabled ? 1 : 0)}", $"?SvmRifles={(enabled ? 0 : 1)}", "?SvmSidearms=0" })
             {
                 Assert.Contains(option, rig.Server.Host.Settings.GameOptions);
                 Assert.Contains(option, rig.Server.Host.Recorder!.Writer.Header.GameOptions);

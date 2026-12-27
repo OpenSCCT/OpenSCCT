@@ -117,19 +117,14 @@ public sealed class PawnAttachments
         }
 
         NetworkPawnAttachments presentation = NetworkPawnAttachments.For(pawn);
-        SWeaponDefense? selectedWeapon = presentation.ActiveSlot == 0 ? pawn.PrimaryWeapon as SWeaponDefense : pawn.SidearmWeapon;
+        // A pistol of an older server or replay has no model: the merc's primary gun stands for it.
+        var selectedWeapon = pawn.PrimaryWeapon as SWeaponDefense;
         SWeaponDefenseDummy? selectedDummy = selectedWeapon?.Dummy ?? (pawn as SPAWNDEFENSE)?.WeaponDummy;
-        if (pawn is SPAWNDEFENSE merc && selectedDummy is { bDeleteMe: false } dummy && !dummy.Mesh.IsNone)
+        if (pawn is SPAWNDEFENSE && selectedDummy is { bDeleteMe: false } dummy && !dummy.Mesh.IsNone)
         {
             Place(dummy.Mesh.Path!, (presentation.WeaponInHand ?? dummy.InHand) ? BoneRightHand : BoneHolster, null, dt, null,
                 PawnCosmetics.GunItem(pawn, selectedWeapon));
             DrawVision(dummy.Mesh.Path!, dummy);
-            SWeaponDefense? holstered = presentation.ActiveSlot == 0 ? merc.SidearmWeapon : merc.PrimaryWeapon as SWeaponDefense;
-            if (holstered is { bDeleteMe: false, Dummy: { } carried } && !carried.Mesh.IsNone)
-            {
-                Place(carried.Mesh.Path!, BoneHolster, null, dt, null, PawnCosmetics.GunItem(pawn, holstered));
-                DrawVision(carried.Mesh.Path!, carried);
-            }
         }
         // MyWeapon replicates to the owner only (bNetOwner); other players' spies (bots too) have the pistol in
         // WeaponDummy, which replicates to everyone.

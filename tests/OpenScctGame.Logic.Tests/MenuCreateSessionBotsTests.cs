@@ -38,16 +38,16 @@ public sealed class MenuCreateSessionBotsTests
         Assert.Contains(SessionRow.ExtraWeapons, CreateSessionModel.Rows);
         Assert.True(page.Visible(SessionRow.ExtraWeapons) && CreateSessionModel.IsCheck(SessionRow.ExtraWeapons));
         Assert.Equal(("Extra weapons", "No"), (page.Caption(SessionRow.ExtraWeapons), page.Text(SessionRow.ExtraWeapons)));
-        Assert.False(page.Setup.Rifles || page.Setup.Sidearms);
+        Assert.False(page.Setup.Rifles);
         LobbySetup before = page.Setup;
 
         page.SetChecked(SessionRow.ExtraWeapons, true);
         Assert.Contains(SessionRow.ExtraWeapons, LobbyRoomModel.Differences(before, page.Setup));
         page.SelectMap("Other");
-        Assert.True(page.Setup.Rifles && page.Setup.Sidearms);
+        Assert.True(page.Setup.Rifles);
 
         page.Step(SessionRow.ExtraWeapons, 1);
-        Assert.False(page.Setup.Rifles || page.Setup.Sidearms);
+        Assert.False(page.Setup.Rifles);
     }
 
     [Fact]

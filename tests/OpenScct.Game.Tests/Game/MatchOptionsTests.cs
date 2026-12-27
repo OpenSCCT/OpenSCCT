@@ -219,7 +219,7 @@ public class MatchOptionsTests
         GameWorld world = new GameWorld().Load(options);
         Assert.Equal(responsiveSmoke, world.Gri.ResponsiveSmokeEnabled);
         Assert.Equal(enabled, world.Gri.RiflesEnabled);
-        Assert.Equal(enabled, world.Gri.SidearmsEnabled);
+        Assert.False(world.Gri.SidearmsEnabled); // carried pistols are gone, whatever the setup text says
     }
 
     [Fact]

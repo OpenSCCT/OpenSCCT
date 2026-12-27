@@ -13,7 +13,6 @@ public partial class SGameInfo
     /// <summary>The merc gun class of a weapon for the camo ladders ("ar", "smg", "shotgun"), or null.</summary>
     public static string? GunClassOf(SWeapon? weapon) => weapon switch
     {
-        MercSidearm pistol => pistol.Definition.Id,
         SWeaponDefense_Uzi or Svm.CompactSMG => "smg",
         SWeaponDefense_Shotgun => "shotgun",
         SWeaponDefense => "ar",

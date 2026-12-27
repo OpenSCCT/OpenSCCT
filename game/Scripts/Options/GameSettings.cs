@@ -31,10 +31,10 @@ public sealed class LoadoutSettings
     [JsonPropertyName("merc_weapon")]
     public string MercWeapon { get; set; } = MercPrimarySelection.Rifle;
 
+    /// <summary>The pistol saved by a release up to 0.8.172. Unused, and written back as it was read.</summary>
     [JsonPropertyName("merc_sidearm")]
-    public string MercSidearm { get; set; } = DefaultSidearm;
-
-    public static string DefaultSidearm => OpenScct.Core.Engine.Sidearms.Get(OpenScct.Core.Engine.SidearmKind.Unsuppressed).CarryId;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RetiredSidearm { get; set; }
 
     public static string[] DefaultSpy() => Array.ConvertAll(Loadouts.SpyFixedGadgets, c => c.Path ?? "");
 
@@ -56,13 +56,10 @@ public sealed class LoadoutSettings
         }
         MercGadgets = Fit(MercGadgets, DefaultMerc());
         MercWeapon = MercPrimarySelection.SavedPreference(MercWeapon);
-        MercSidearm ??= DefaultSidearm;
-        bool migrated = false;
         for (int i = 0; i < MercGadgets.Length; i++)
         {
-            if (OpenScct.Core.Engine.Sidearms.Find(MercGadgets[i]) is not { } pistol) continue;
-            if (!migrated) MercSidearm = pistol.CarryId;
-            migrated = true;
+            // Early releases kept a pistol in a gadget slot.
+            if (!OpenScct.Core.Engine.RetiredSidearms.Is(MercGadgets[i])) continue;
             MercGadgets[i] = "";
             foreach (string replacement in DefaultMerc())
                 if (Array.IndexOf(MercGadgets, replacement) < 0) { MercGadgets[i] = replacement; break; }
@@ -292,7 +289,7 @@ public sealed class PadSettings
         ["B"] = "bCrouch",
         ["X"] = "bUsing",
         ["Y"] = "SwitchHeadset",
-        ["LB"] = merc ? "Action:swapweapon" : "bUseBackToWall",
+        ["LB"] = merc ? "" : "bUseBackToWall",
         ["RB"] = "bRoll",
         ["LT"] = "bAltFire",
         ["RT"] = "bFire",
@@ -449,7 +446,8 @@ public sealed class PadSettings
         {
             if (saved.TryGetValue(control, out string? action))
             {
-                clean[control] = action ?? "";
+                // Swap weapon went with the carried pistols.
+                clean[control] = action is null or "Action:swapweapon" ? "" : action;
             }
         }
 

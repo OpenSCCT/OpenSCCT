@@ -692,7 +692,7 @@ public sealed partial class OnlineServer : IDisposable
         // Native series URLs omit added match rules. Freeze the pending host choice into both the
         // game initialization URL and recorded metadata before creating the next round.
         if (!isLobby)
-            gameOptions = NativeUrl.Rebuild(gameOptions + $"?SvmSidearms={(Setup.Sidearms ? 1 : 0)}?SvmRifles={(Setup.Rifles ? 1 : 0)}" +
+            gameOptions = NativeUrl.Rebuild(gameOptions + $"?SvmSidearms=0?SvmRifles={(Setup.Rifles ? 1 : 0)}" +
                 $"?SvmResponsiveSmoke={(Setup.ResponsiveSmoke ? 1 : 0)}");
         var settings = new ServerSettings
         {

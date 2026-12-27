@@ -365,8 +365,6 @@ public sealed class CombatDeathProvenanceTests
     [InlineData(CombatDeathCause.Smg, true, true)]
     [InlineData(CombatDeathCause.Sniper, false)]
     [InlineData(CombatDeathCause.Sniper, true)]
-    [InlineData(CombatDeathCause.Pistol, false)]
-    [InlineData(CombatDeathCause.Revolver, true)]
     public void ActualWeaponTraceReportsWeaponAndLethalHeadHits(CombatDeathCause cause, bool head, bool compactSmg = false)
     {
         var (world, spy, merc) = Match();
@@ -378,8 +376,6 @@ public sealed class CombatDeathProvenanceTests
         {
             CombatDeathCause.Shotgun => new SWeaponDefense_Shotgun(),
             CombatDeathCause.Smg => compactSmg ? new Svm.CompactSMG() : new SWeaponDefense_Uzi(),
-            CombatDeathCause.Pistol => new MercSidearm { Kind = (int)SidearmKind.Unsuppressed },
-            CombatDeathCause.Revolver => new MercSidearm { Kind = (int)SidearmKind.Magnum44 },
             _ => new SWeaponDefense(),
         };
         world.Level.SpawnActor(gun, merc.Pawn.Location, default, merc.Pawn, merc.Pawn);

@@ -8,7 +8,7 @@ public sealed class SmokeLaunchModeTests
     public void OlderEnableFlagsRemainRecognisedWithTheNewDefaults()
     {
         Assert.False(LaunchOptions.Parse([]).ResponsiveSmoke);
-        var options = LaunchOptions.Parse(["--svm-play=AquaE", "--svm-rifles", "--svm-sidearms", "--svm-practice"]);
+        var options = LaunchOptions.Parse(["--svm-play=AquaE", "--svm-rifles", "--svm-practice"]);
         Assert.True(options.Practice);
         Assert.Empty(options.Unknown);
     }

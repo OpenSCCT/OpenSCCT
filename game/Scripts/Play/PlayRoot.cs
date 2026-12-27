@@ -78,7 +78,6 @@ public sealed record PlayConfig
             Difficulty = options.PlayDifficulty,
             MatchPlayers = options.PlayPlayers,
             Rifles = options.Rifles,
-            Sidearms = options.Sidearms,
             ResponsiveSmoke = options.ResponsiveSmoke,
             UnlimitedGear = options.Practice,
             OfflineRules = options.Practice,
@@ -288,8 +287,7 @@ public partial class PlayRoot : Node3D
                 LoadTimer.Mark("ready.spy-first-person");
                 if (Map is { } map)
                 {
-                    Render.Characters.PawnOutfits.Warmup(map.Outfits, map.Folder, map.SharedRoot, warmup.Samples,
-                        sidearms: FirstPerson?.Needs.Sidearms ?? true);
+                    Render.Characters.PawnOutfits.Warmup(map.Outfits, map.Folder, map.SharedRoot, warmup.Samples);
                     LoadTimer.Mark("ready.outfits");
                     DeviceViews.PreloadSecuritySkins(map, warmup.Samples);
                     DeviceViews.PreloadSkeletalProps(map, warmup.Samples);
@@ -422,8 +420,7 @@ public partial class PlayRoot : Node3D
         SpyFirstPerson?.Warmup(samples);
         if (Map is { } map)
         {
-            Render.Characters.PawnOutfits.Warmup(map.Outfits, map.Folder, map.SharedRoot, samples,
-                sidearms: FirstPerson?.Needs.Sidearms ?? true);
+            Render.Characters.PawnOutfits.Warmup(map.Outfits, map.Folder, map.SharedRoot, samples);
             DeviceViews.PreloadSecuritySkins(map, samples);
             DeviceViews.PreloadSkeletalProps(map, samples);
         }
@@ -514,9 +511,9 @@ public partial class PlayRoot : Node3D
             LoadTimer.Mark("play.pawn-views");
             PlaySettings built = Session.Settings;
             var needs = FirstPersonNeeds.Of(Config.Demo is not null, Session.IsRemote, built.Side == PlaySide.Merc,
-                built.Mode, built.Sidearms, built.Rifles, Session.Client.World.Level);
+                built.Mode, built.Rifles, Session.Client.World.Level);
             FirstPerson.Preload(needs);
-            LoadTimer.Mark("play.sidearms");
+            LoadTimer.Mark("play.merc-guns");
             SpyFirstPerson = new SpyFirstPersonView { Map = Map, SharedRoot = Map.SharedRoot };
             AddChild(SpyFirstPerson);
             if (needs.Spy) SpyFirstPerson.Preload();

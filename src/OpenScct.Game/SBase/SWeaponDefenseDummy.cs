@@ -69,9 +69,7 @@ public partial class SWeaponDefenseDummy
         {
             MyMuzzleCount += 1;
             bool remoteHere = Instigator?.Controller is SPlayerController { IsRemotePlayer: true };
-            bool carriedRemote = Instigator is SBasePawn { SidearmWeapon: not null } carried &&
-                !ReferenceEquals(carried, Level.GetLocalPlayerController()?.Pawn);
-            if (Instigator is SBasePawn { MyWeapon: null } || remoteHere || carriedRemote)
+            if (Instigator is SBasePawn { MyWeapon: null } || remoteHere)
             {
                 ClientFireMuzzle();
             }

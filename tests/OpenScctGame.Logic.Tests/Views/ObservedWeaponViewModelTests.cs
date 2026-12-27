@@ -44,14 +44,14 @@ public sealed class ObservedWeaponViewModelTests
         Assert.IsType<SWeaponDefense_Uzi>(observed.Update(pawn, 0f));
         pawn.WeaponDummy = new SWeaponDefenseDummy_Shotgun();
         Assert.IsType<SWeaponDefense_Shotgun>(observed.Update(pawn, 0f));
-        foreach (SidearmDefinition definition in Sidearms.All)
-        {
-            pawn.SidearmWeapon = new MercSidearm { Dummy = new MercSidearmDummy { Kind = (int)definition.Kind } };
-            pawn.NetworkAttachments = new(1, true);
-            SWeaponDefense weapon = Assert.IsType<MercSidearm>(observed.Update(pawn, 0f));
-            Assert.Equal(definition.Asset + "_first", weapon.Mesh.Path);
-            Assert.NotSame(pawn.SidearmWeapon, weapon);
-        }
+        // An older replay or server with a carried pistol in hand: his primary gun is drawn for it.
+        pawn.SidearmWeapon = new MercSidearm { Dummy = new MercSidearmDummy { Kind = 2 } };
+        pawn.NetworkAttachments = new(1, true);
+        pawn.PrimaryWeapon = new SWeaponDefense_Uzi { Dummy = new SWeaponDefenseDummy_Uzi() };
+        pawn.WeaponDummy = pawn.SidearmWeapon.Dummy;
+        Assert.IsType<SWeaponDefense_Uzi>(observed.Update(pawn, 0f));
+        pawn.PrimaryWeapon = null;
+        Assert.IsType<SWeaponDefense>(observed.Update(pawn, 0f));
         Assert.Null(observed.Update(null, 0f));
         Assert.Null(observed.Update(new SPawnAttaque(), 0f));
     }

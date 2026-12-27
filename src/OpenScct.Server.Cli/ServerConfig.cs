@@ -309,7 +309,7 @@ internal sealed record ServerConfig
     public bool Practice { get; init; }
 
     /// <summary>
-    /// The added merc guns, attachments and sidearms (default off: mercs have the three original guns). The console's
+    /// The added merc guns and attachments (default off: mercs have the three original guns). The console's
     /// <c>set extraweapons on|off</c> changes it while running.
     /// </summary>
     public bool ExtraWeapons { get; init; }

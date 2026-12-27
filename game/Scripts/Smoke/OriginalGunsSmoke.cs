@@ -30,7 +30,7 @@ public sealed class OriginalGunsSmoke : SmokeTest
     private PlayRoot? _root;
     private int _gun, _phase, _settle, _clip;
     private long _at;
-    private string? _savedGun, _savedPistol;
+    private string? _savedGun;
 
     public override string Name => TestName;
 
@@ -43,9 +43,7 @@ public sealed class OriginalGunsSmoke : SmokeTest
             // The last round's scene leaves the tree first.
             if (_settle > 0 && _settle-- > 0) return SmokeResult.Running;
             _savedGun ??= loadout.MercWeapon;
-            _savedPistol ??= loadout.MercSidearm;
             loadout.MercWeapon = want.Saved;
-            loadout.MercSidearm = Sidearms.Get(SidearmKind.Unsuppressed).CarryId;
             PlayConfig launch = PlayConfig.FromOptions(context.App.Options);
             _root = PlayRoot.Create(launch with
             {
@@ -161,7 +159,6 @@ public sealed class OriginalGunsSmoke : SmokeTest
     {
         LoadoutSettings loadout = SettingsStore.Current.Loadout;
         if (_savedGun is not null) loadout.MercWeapon = _savedGun;
-        if (_savedPistol is not null) loadout.MercSidearm = _savedPistol;
         _root?.QueueFree();
         return result;
     }

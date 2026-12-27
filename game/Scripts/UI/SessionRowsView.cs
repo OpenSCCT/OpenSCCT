@@ -562,7 +562,7 @@ public partial class SessionRowsView : VBoxContainer
         SessionRow.AutoBalance => "Keep the teams balanced when players join.",
         SessionRow.Alternate => "Customize the abilities and gadgets allowed for each team using Alternate rules.",
         SessionRow.Practice => "Unlimited lives, quick respawns and practice commands. Match stats are not recorded.",
-        SessionRow.ExtraWeapons => "Mercenaries get the added guns with attachments and a sidearm in place of the three original guns.",
+        SessionRow.ExtraWeapons => "Mercenaries get the added guns with attachments in place of the three original guns.",
         SessionRow.MaxPlayers => "Up to 24 places for human players and bots (12v12). Spectators do not use these places.",
         SessionRow.SpyBots or SessionRow.MercBots => "Requested bots on this team. Use 0 for no bots. Human players take priority when slots are full.",
         _ => string.Empty,

@@ -97,7 +97,7 @@ public sealed class EquipmentUnlockMenuSmoke : SmokeTest
             _hostPrepared = true;
             return SmokeResult.Running;
         }
-        if (!_host.Model!.Setup.Rifles || !_host.Model.Setup.Sidearms) return SmokeResult.Fail("Extra weapons checkbox does not update host rules");
+        if (!_host.Model!.Setup.Rifles) return SmokeResult.Fail("Extra weapons checkbox does not update host rules");
         MenuPage.Shot(_host, $"extra-weapons-host-option-{size.X}x{size.Y}");
         check.ButtonPressed = false;
         _host.QueueFree();

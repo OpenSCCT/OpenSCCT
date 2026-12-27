@@ -32,10 +32,9 @@ public sealed class LaunchOptions
     public const string RecordFlag = "--svm-record";
     public const string ResponsiveSmokeFlag = "--svm-responsive-smoke";
     public const string PracticeFlag = "--svm-practice";
-    public const string SidearmsFlag = "--svm-sidearms";
     public const string RiflesFlag = "--svm-rifles";
 
-    /// <summary>Both of the above: the "Extra weapons" rule.</summary>
+    /// <summary>The same by the name of the host's rule, "Extra weapons".</summary>
     public const string ExtraWeaponsFlag = "--svm-extra-weapons";
     public const string SmokeModePrefix = "--svm-smoke-mode=";
     public const string DemoPrefix = "--svm-demo=";
@@ -127,9 +126,6 @@ public sealed class LaunchOptions
     /// <summary>The added merc guns in a local test launch.</summary>
     public bool Rifles { get; private init; }
 
-    /// <summary>Merc pistols in a local test launch.</summary>
-    public bool Sidearms { get; private init; }
-
     public bool ResponsiveSmoke { get; private init; }
 
     /// <summary>Enable Practice rules in a local test launch.</summary>
@@ -216,7 +212,6 @@ public sealed class LaunchOptions
         bool practice = false;
         bool responsiveSmoke = false;
         bool rifles = false;
-        bool sidearms = false;
         string? smokeMode = null;
         string? demo = null;
         string? priority = null;
@@ -318,10 +313,9 @@ public sealed class LaunchOptions
             {
                 responsiveSmoke = true;
             }
-            else if (arg is RiflesFlag or SidearmsFlag or ExtraWeaponsFlag)
+            else if (arg is RiflesFlag or ExtraWeaponsFlag)
             {
-                rifles |= arg != SidearmsFlag;
-                sidearms |= arg != RiflesFlag;
+                rifles = true;
             }
             else if (arg == PracticeFlag)
             {
@@ -410,7 +404,6 @@ public sealed class LaunchOptions
             PlayRecord = record,
             Practice = practice,
             Rifles = rifles,
-            Sidearms = sidearms,
             ResponsiveSmoke = smokeMode is null ? responsiveSmoke : smokeMode != "original",
             SmokeMode = smokeMode,
             DemoFile = demo,

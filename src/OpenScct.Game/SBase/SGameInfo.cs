@@ -65,7 +65,6 @@ public partial class SGameInfo
     /// <summary>The level's hooks into other areas.</summary>
     protected IGameFlowPorts Ports => GameFlowServices.Ports(this);
 
-    private bool _sidearmsEnabled;
     private bool _riflesEnabled;
     private bool _responsiveSmokeEnabled;
 
@@ -79,7 +78,6 @@ public partial class SGameInfo
     [PortOf("uc:SBase.SGameInfo:InitGame", Spec = "spec/game/match-options.md#rules")]
     public override void InitGame(string Options, ref string Error)
     {
-        _sidearmsEnabled = GetIntOption(Options, "SvmSidearms", 0) != 0;
         _riflesEnabled = GetIntOption(Options, "SvmRifles", 0) != 0;
         _responsiveSmokeEnabled = GetIntOption(Options, "SvmResponsiveSmoke", 0) != 0;
         _matchPlayersOption = SvmMath.Clamp(GetIntOption(Options, "SvmMatchPlayers", 0), 0, Core.Match.MatchRuleSet.MostPlayers);
@@ -179,7 +177,6 @@ public partial class SGameInfo
             return;
         }
 
-        gri.SidearmsEnabled = _sidearmsEnabled;
         gri.RiflesEnabled = _riflesEnabled;
         gri.ResponsiveSmokeEnabled = _responsiveSmokeEnabled;
         USMatchInfo? m = MatchInfo;

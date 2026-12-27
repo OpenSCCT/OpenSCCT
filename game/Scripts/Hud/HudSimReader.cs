@@ -213,7 +213,6 @@ public sealed class HudSimReader : IHudSource
         {
             s.HasWeapon = true;
             s.ActiveWeaponName = weapon.GetType() == typeof(SWeaponDefense) ? "FN2000" : weapon.ItemName;
-            s.HasSidearm = pawn.SidearmWeapon is not null;
             s.ClipAmmo = weapon.ClipAmmo;
             s.Ammo = weapon.Ammo;
             s.FireMode = (int)weapon.ROFMode;

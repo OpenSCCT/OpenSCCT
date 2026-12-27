@@ -25,13 +25,11 @@ public sealed class ObservedWeaponViewModel
             return Clear();
 
         NetworkPawnAttachments state = NetworkPawnAttachments.For(pawn);
-        SWeaponDefense? carried = state.ActiveSlot == 0 ? pawn.PrimaryWeapon as SWeaponDefense : pawn.SidearmWeapon;
-        SWeaponDefenseDummy? dummy = carried?.Dummy ?? pawn.WeaponDummy;
+        SWeaponDefenseDummy? dummy = (pawn.PrimaryWeapon as SWeaponDefense)?.Dummy ?? pawn.WeaponDummy;
         if (dummy is not { bDeleteMe: false } || !(state.WeaponInHand ?? dummy.InHand))
             return Clear();
 
-        if (!ReferenceEquals(_pawn, pawn) || !ReferenceEquals(_dummy, dummy) ||
-            dummy is MercSidearmDummy sidearm && _weapon is MercSidearm pistol && sidearm.Kind != pistol.Kind)
+        if (!ReferenceEquals(_pawn, pawn) || !ReferenceEquals(_dummy, dummy))
         {
             _pawn = pawn;
             _dummy = dummy;
@@ -41,12 +39,10 @@ public sealed class ObservedWeaponViewModel
                 OpenScct.Game.Svm.AK47Dummy => new OpenScct.Game.Svm.AK47(),
                 OpenScct.Game.Svm.GalilDummy => new OpenScct.Game.Svm.Galil(),
                 OpenScct.Game.Svm.FamasDummy => new OpenScct.Game.Svm.Famas(),
-                MercSidearmDummy side => new MercSidearm { Kind = side.Kind },
                 SWeaponDefenseDummy_Uzi => new SWeaponDefense_Uzi(),
                 SWeaponDefenseDummy_Shotgun => new SWeaponDefense_Shotgun(),
                 _ => new SWeaponDefense(),
             };
-            if (_weapon is MercSidearm selected) selected.Configure();
             _weapon.Instigator = pawn;
             ShotCount = dummy.MuzzleCount;
             _reloadSequence = default;
@@ -80,7 +76,6 @@ public sealed class ObservedWeaponViewModel
             weapon.ViewAnim.Play(SWeaponDefense.ACTIONCHANNEL, weapon.AFirstShooSt, ViewModelClips.DataOf(weapon.AFirstShooSt));
         }
         ShotCount = dummy.MuzzleCount;
-        if (weapon is MercSidearm observedSidearm) observedSidearm.ReloadUntil = reloading ? 1f : 0f;
         return weapon;
     }
 

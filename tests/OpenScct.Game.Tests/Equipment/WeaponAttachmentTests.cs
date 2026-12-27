@@ -39,9 +39,6 @@ public sealed class WeaponAttachmentTests
         foreach (var rifle in MercRifles.All)
             Assert.Equal(rifle.ClassPath is "Svm.PumpShotgun" or "Svm.BoltRifle" ? Common : Common | WeaponAttachments.ExtendedMagazine,
                 WeaponAttachments.Supported(rifle.ClassPath));
-        foreach (var pistol in Sidearms.All)
-            Assert.Equal(pistol.Kind == SidearmKind.Suppressed ? Common & ~WeaponAttachments.Suppressor : Common,
-                WeaponAttachments.Supported(pistol.CarryId));
         foreach (string original in new[] { MercPrimarySelection.Rifle, MercPrimarySelection.Uzi, MercPrimarySelection.OriginalShotgun })
             Assert.Equal(0, WeaponAttachments.Supported(original));
         Assert.Equal(0, WeaponAttachments.Supported(Loadouts.SpyWeapon.Path));
@@ -105,18 +102,13 @@ public sealed class WeaponAttachmentTests
     [InlineData("Svm.BoltRifle", 5, 5, 40)]
     [InlineData("Svm.DesignatedMarksman", 20, 30, 60)]
     [InlineData("SBase.SWeaponDefense_Shotgun", 6, 6, 44)]
-    [InlineData("OpenScct.Sidearm_suppressed", 12, 12, 48)]
-    [InlineData("OpenScct.Sidearm_automatic", 20, 20, 80)]
-    [InlineData("OpenScct.Sidearm_magnum44", 6, 6, 24)]
-    [InlineData("OpenScct.Sidearm_desert_eagle", 7, 7, 21)]
-    [InlineData("OpenScct.Sidearm_unsuppressed", 12, 12, 48)]
     public void SpawningEachGunRespectsItsMagazineSupportReserveAndOptic(string gun, int standard, int extended, int reserve)
     {
         foreach (int requested in new[] { 0, WeaponAttachments.ExtendedMagazine, WeaponAttachments.Acog })
         {
             var scene = new CombatScene(ENetMode.NM_ListenServer);
             var (owner, pawn) = scene.Player(false, FVector.Zero);
-            owner.GameReplicationInfo = new GameReplicationInfo { RiflesEnabled = true, SidearmsEnabled = true };
+            owner.GameReplicationInfo = new GameReplicationInfo { RiflesEnabled = true };
             var team = new STeamDefenseur();
             // Custom maps can still require one of the original weapons.
             if (gun is "SBase.SWeaponDefense" or "SBase.SWeaponDefense_Uzi" or "SBase.SWeaponDefense_Shotgun")
@@ -125,10 +117,9 @@ public sealed class WeaponAttachmentTests
             pawn.PlayerReplicationInfo.SvmRank = 50;
             for (int i = 0; i < 50; i++) WeaponCareer.RecordKill(owner, gun);
             Loadouts.OpenGrant(pawn, EGameMode.GM_Multi);
-            bool pistol = Sidearms.Find(gun) != null;
-            owner.ReceiveCombatCall(new CombatCall(new Name(pistol ? "ServerSpawnInventory" : "ServerSpawnWeapon"))
+            owner.ReceiveCombatCall(new CombatCall(new Name("ServerSpawnWeapon"))
                 { Target = pawn, Name1 = new Name(gun), Int1 = requested }, FromOwner: true);
-            var weapon = Assert.IsAssignableFrom<SWeaponDefense>(pistol ? pawn.SidearmWeapon : pawn.PrimaryWeapon);
+            var weapon = Assert.IsAssignableFrom<SWeaponDefense>(pawn.PrimaryWeapon);
             Assert.Equal(gun, WeaponAttachments.Key(weapon));
             int capacity = requested == WeaponAttachments.ExtendedMagazine ? extended : standard;
             // The original guns take no attachment. Their mask only says that the laser is built in.
@@ -186,8 +177,6 @@ public sealed class WeaponAttachmentTests
         Assert.Equal(magazine, issued.ClipAmmo);
         Assert.True(WeaponAttachments.HasLaser(pawn));
         Assert.False(pawn.GearGrantWeapon);
-        Loadouts.ServerSpawnInventory(pawn, new ClassRef(Sidearms.Get(SidearmKind.Unsuppressed).CarryId));
-        Assert.Null(pawn.SidearmWeapon);
     }
 
     [Fact]
@@ -196,7 +185,7 @@ public sealed class WeaponAttachmentTests
         var scene = new CombatScene(ENetMode.NM_ListenServer);
         var (first, _) = scene.Player(false, FVector.Zero);
         var (other, _) = scene.Player(false, new FVector(200, 0, 0));
-        string pistol = Sidearms.Get(SidearmKind.Unsuppressed).CarryId;
+        string pistol = RetiredSidearms.All[4].CarryId;
         for (int kill = 0; kill < 20; kill++) WeaponCareer.RecordKill(first, M4);
         WeaponCareer.RecordKill(first, pistol);
         WeaponCareer.RecordKill(other, "Svm.Galil");

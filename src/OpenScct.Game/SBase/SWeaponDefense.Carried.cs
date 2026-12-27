@@ -55,13 +55,13 @@ public partial class SWeaponDefense
 
     private bool CanUseOwnedWeapon(SBasePawn pawn) => pawn.Health > 0 && !pawn.bDeleteMe &&
         !pawn.bSleeping && !pawn.bLyingOnGround && !pawn.bStickyShocking && pawn.m_AttackedBy is null &&
-        ReferenceEquals(pawn.MyWeapon, this) && SidearmEquipment.Ready(this);
+        ReferenceEquals(pawn.MyWeapon, this);
 
     protected virtual float AuthoritativeReloadSeconds() => ViewModelClips.DataOf(AFirstReloSt).Seconds(1f);
 
     public void RequestCarriedReload()
     {
-        if (Instigator is not SBasePawn pawn || this is MercSidearm) return;
+        if (Instigator is not SBasePawn pawn) return;
         if (Role < ENetRole.ROLE_Authority && OwnerPC is { } pc)
             CombatServices.Net(this).ServerCall(pc, new CombatCall(new Name("ReloadCarriedPrimary")) { Target = this });
         else if (CanUseOwnedWeapon(pawn) && _carriedReloadUntil <= 0 && ClipAmmo < ClipMaxAmmo && Ammo > ClipAmmo)
@@ -75,7 +75,7 @@ public partial class SWeaponDefense
     {
         if (Instigator is not SBasePawn pawn) return false;
         bool accept = CanUseOwnedWeapon(pawn) && ClipAmmo > 0 && Ammo > 0 &&
-            _carriedReloadUntil <= 0 && (this is not MercSidearm pistol || pistol.ReloadUntil <= 0) && AcceptShotClock();
+            _carriedReloadUntil <= 0 && AcceptShotClock();
         if (accept)
         {
             if (OwnerPC is { IsRemotePlayer: true } && !Modes.PracticeRules.ResourcesInfinite(this)) { ClipAmmo--; Ammo--; }

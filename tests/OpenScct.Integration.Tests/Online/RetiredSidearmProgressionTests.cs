@@ -6,8 +6,9 @@ using Xunit;
 
 namespace OpenScct.Integration.Tests.Online;
 
-public sealed class SidearmProgressionTests
+public sealed class RetiredSidearmProgressionTests
 {
+    // The pistols are gone. What accounts earned with them, and the rules of a saved look, stay as they were.
     [Fact]
     public void SuppressedFinishesFollowItsNewUnlockLevel()
     {
@@ -24,13 +25,13 @@ public sealed class SidearmProgressionTests
     }
 
     [Fact]
-    public void PrestigeRelocksLevelFinishesAndPistolsUntilTheirLevelsAreReachedAgain()
+    public void PrestigeRelocksLevelFinishesUntilTheirLevelsAreReachedAgain()
     {
         using var store=AccountStore.Open(":memory:");
         long account=store.GetOrCreate("sidearm-test").Id;
         store.SetRank(account,0,55);
         var unlocked=store.Unlocked(account);
-        foreach(var pistol in Sidearms.All)
+        foreach(var pistol in RetiredSidearms.All)
         {
             Assert.Contains("merc."+pistol.Id+".night_ops",unlocked);
             Assert.Contains("merc."+pistol.Id+".cryo",unlocked);
@@ -39,9 +40,8 @@ public sealed class SidearmProgressionTests
         Assert.Equal(PrestigeResult.Done,store.Prestige(account));
         Assert.Equal(1,store.ProgressionOf(account).Rank.Level);
         Assert.Equal(55,store.ProgressionOf(account).BestLevel);
-        foreach(var pistol in Sidearms.All)
+        foreach(var pistol in RetiredSidearms.All)
         {
-            Assert.Equal(pistol.Level == 1, Sidearms.Available(pistol.Kind,store.ProgressionOf(account).Rank.Level,false));
             Assert.DoesNotContain("merc."+pistol.Id+".night_ops",store.Unlocked(account));
             Assert.DoesNotContain("merc."+pistol.Id+".cryo",store.Unlocked(account));
             store.SetRank(account,1,pistol.Level + 5);

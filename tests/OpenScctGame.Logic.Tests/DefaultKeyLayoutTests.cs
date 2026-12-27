@@ -57,7 +57,7 @@ public sealed class DefaultKeyLayoutTests
 
         Assert.Equal(snapshot, reloaded.ToIni());
         Assert.Equal("ChangeGear", Assert.Single(reloaded.Resolve("I")).Name);
-        Assert.Equal(new[] { "SwapWeapon", "HubEmotes" }, reloaded.Resolve("G").Select(a => a.Name));
+        Assert.Equal("HubEmotes", Assert.Single(reloaded.Resolve("G")).Name);
         Assert.Equal("PushToTalk", Assert.Single(reloaded.Resolve("CapsLock")).Name);
         Assert.Equal("TeamPushToTalk", Assert.Single(reloaded.Resolve("Y")).Name);
         Assert.Equal(new[] { "DisplaySessionStatus", "ToggleVoiceMute" }, reloaded.Resolve("F8").Select(a => a.Name));

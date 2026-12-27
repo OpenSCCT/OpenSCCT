@@ -31,8 +31,6 @@ public partial class FirstPersonView : Node3D
     private readonly Dictionary<string, (SkeletalModel Model, ChannelPoseApplier Applier, IReadOnlyList<MeshInstance3D> Arms)> _loaded = new(StringComparer.OrdinalIgnoreCase);
     private int _lastShot;
     private SWeaponDefense? _lastWeapon;
-    private float _revolverKick;
-    private readonly Dictionary<SkeletalModel, Transform3D> _sidearmSightOffsets = new();
     private readonly Dictionary<SkeletalModel, Transform3D> _rifleSightOffsets = new();
     public float AimBlend { get; set; }
     private readonly ObservedWeaponViewModel _observed = new();
@@ -41,13 +39,13 @@ public partial class FirstPersonView : Node3D
     public FirstPersonNeeds Needs { get; private set; } = FirstPersonNeeds.All;
 
     /// <summary>
-    /// Reads and converts the view models this match can draw during map loading, so a weapon switch (a pistol drawn
-    /// mid-fight) never reads a file. A model left out still loads on its first draw, as before any preload.
+    /// Reads and converts the view models this match can draw during map loading, so the first draw of a gun
+    /// never reads a file. A model left out still loads on its first draw, as before any preload.
     /// </summary>
     public void Preload(FirstPersonNeeds needs)
     {
         Needs = needs;
-        // Every file read below, started on worker threads first: the pistols are about 10 MB each.
+        // Every file read below, started on worker threads first.
         string? shared = SharedRoot ?? Map?.SharedRoot;
         var ahead = new List<string?>();
         if (needs.Merc)
@@ -61,15 +59,6 @@ public partial class FirstPersonView : Node3D
             }
         }
 
-        if (needs.Sidearms)
-        {
-            foreach (var pistol in Sidearms.All)
-            {
-                if (needs.Merc) ahead.Add(SkeletalModel.FindGlb(pistol.Asset + "_first", shared));
-                ahead.Add(SkeletalModel.FindGlb(pistol.Asset, shared));
-            }
-        }
-
         SkeletalModel.Prefetch(ahead);
         if (needs.Merc)
         {
@@ -79,16 +68,6 @@ public partial class FirstPersonView : Node3D
             {
                 Load(rifle.Asset + "_first");
                 if (SkeletalModel.FindGlb(rifle.Asset, shared) is { } world) SkeletalModel.Load(world).Root.Free();
-            }
-        }
-        if (needs.Sidearms)
-        {
-            foreach (var pistol in Sidearms.All)
-            {
-                if (needs.Merc) Load(pistol.Asset + "_first");
-                // Any merc can carry one, the local player or not: his body draws it (PawnAttachments).
-                if (SkeletalModel.FindGlb(pistol.Asset, SharedRoot ?? Map?.SharedRoot) is { } third)
-                    SkeletalModel.Load(third).Root.Free();
             }
         }
         if (_model is not null) _model.Root.Visible = false;
@@ -183,45 +162,22 @@ public partial class FirstPersonView : Node3D
         {
             _lastWeapon = weapon;
             _lastShot = shotCount;
-            _revolverKick = 0f;
         }
-        if (weapon is MercSidearm { Kind: (int)SidearmKind.Magnum44 } && shotCount != _lastShot)
-            _revolverKick = 0.42f;
         _lastShot = shotCount;
         DrawCosmetic(pawn, weapon);
         DrawSkins(weapon!);
-        bool customHandling = weapon is MercSidearm or OpenScct.Game.Svm.MercRifle &&
-            (weapon is MercSidearm { ReloadUntil: > 0 } || weapon.ViewAnim.Sequence(SWeaponDefense.ACTIONCHANNEL) == weapon.AFirstReloGrenSt ||
+        bool customHandling = weapon is OpenScct.Game.Svm.MercRifle &&
+            (weapon.ViewAnim.Sequence(SWeaponDefense.ACTIONCHANNEL) == weapon.AFirstReloGrenSt ||
              weapon.ViewAnim.Sequence(SWeaponDefense.ACTIONCHANNEL) == weapon.AFirstReloSt);
-        Pose(weapon!.ViewAnim, dt, alpha, exclusiveAction: customHandling,
-            blendLandingRecovery: weapon is MercSidearm);
-        if (weapon is MercSidearm && _sidearmSightOffsets.TryGetValue(_model, out Transform3D sightOffset))
-            _model.Root.Transform *= sightOffset;
+        Pose(weapon!.ViewAnim, dt, alpha, exclusiveAction: customHandling);
         if (weapon is OpenScct.Game.Svm.MercRifle && _rifleSightOffsets.TryGetValue(_model, out Transform3D rifleOffset))
             _model.Root.Transform *= Transform3D.Identity.InterpolateWith(rifleOffset, AimBlend);
-        if (_revolverKick > 0f)
-        {
-            // Actor-local +X is forward and +Z is screen-right (UE mapping),
-            // so pitch around +Z; rotating around +X only rolls the gun.
-            _model.Root.RotateObjectLocal(Vector3.Back, _revolverKick);
-            _model.Root.RotateObjectLocal(Vector3.Up, -_revolverKick * 0.45f);
-            _revolverKick *= MathF.Exp(-10f * dt);
-        }
         _relightClock -= dt;
         if (_relightClock <= 0f && Map is not null)
         {
             _relightClock = 0.1f;
             _model.Light(LightAtEye(Map, cameraLocation));
         }
-    }
-
-    /// <summary>A fixed ten-metre sight zero, computed once in camera-local space.</summary>
-    internal static Transform3D SidearmSightOffset(Transform3D neutralBarrel)
-    {
-        Vector3 target = Vector3.Right * 10f;
-        Vector3 direction = (target - neutralBarrel.Origin).Normalized();
-        var rotation = new Basis(new Quaternion(neutralBarrel.Basis.X.Normalized(), direction));
-        return new Transform3D(rotation, neutralBarrel.Origin - rotation * neutralBarrel.Origin);
     }
 
     /// <summary>
@@ -249,7 +205,7 @@ public partial class FirstPersonView : Node3D
 
     /// <summary>
     /// The merc's first-person sleeves and gloves, in every merc view model: the guns' 1DEF_01, 1DEF_Uzi and
-    /// 1DEF_shotgun, and the pistols' arms (a model of their own under the same material name).
+    /// 1DEF_shotgun.
     /// </summary>
     public const string ArmsMaterial = "SWeaponTex.1DEF_01";
 
@@ -326,13 +282,6 @@ public partial class FirstPersonView : Node3D
         }
 
         AddChild(_model.Root);
-        if (asset.StartsWith("OpenScctSidearms.", StringComparison.OrdinalIgnoreCase) &&
-            _model.Skeleton.FindBone("FX") is var fx and >= 0 && _model.Sampler.Find("FirstWaitStFd2") is { } idle)
-        {
-            Transform3D neutral = _model.Root.GlobalTransform.AffineInverse() * _model.Skeleton.GlobalTransform *
-                _model.Sampler.SampleBone(idle, fx, .5f);
-            _sidearmSightOffsets[_model] = SidearmSightOffset(neutral);
-        }
         // Arms and gun float at the eye: the main view draws them, the shadow cameras do not (RenderLayers.FirstPerson).
         foreach (MeshInstance3D mesh in _model.Root.FindChildren("*", nameof(MeshInstance3D), true, false))
         {
@@ -356,7 +305,7 @@ public partial class FirstPersonView : Node3D
 
     /// <summary>
     /// The map's merc outfit on the arms (spec/additions/map-outfits.md): its sleeves and gloves, when it has a model
-    /// or a body texture. The pistols' arms share no bones with the merc and keep their own look.
+    /// or a body texture.
     /// </summary>
     private void DressArms(string viewModelGlb)
     {
@@ -393,8 +342,8 @@ public partial class FirstPersonView : Node3D
         }
     }
 
-    private void Pose(ViewModelAnim anim, float dt, float alpha, bool exclusiveAction, bool blendLandingRecovery) =>
-        _applier!.Apply(_pose.Update(anim, _model!.Sampler, dt, alpha, exclusiveAction, blendLandingRecovery, blendLocomotion: AimBlend > .001f));
+    private void Pose(ViewModelAnim anim, float dt, float alpha, bool exclusiveAction) =>
+        _applier!.Apply(_pose.Update(anim, _model!.Sampler, dt, alpha, exclusiveAction, blendLocomotion: AimBlend > .001f));
 }
 
 /// <summary>
@@ -402,36 +351,35 @@ public partial class FirstPersonView : Node3D
 /// </summary>
 /// <param name="Merc">The merc's guns in first person: the local player can be a merc, or a demo shows observed mercs.</param>
 /// <param name="Spy">The spy's eye-view P190: the local player can be a spy in a live round.</param>
-/// <param name="Sidearms">The session can give mercs pistols, or its rules have not arrived yet.</param>
-public readonly record struct FirstPersonNeeds(bool Merc, bool Spy, bool Sidearms, bool Rifles)
+/// <param name="Rifles">The session can give mercs the added guns, or its rules have not arrived yet.</param>
+public readonly record struct FirstPersonNeeds(bool Merc, bool Spy, bool Rifles)
 {
     /// <summary>Everything, as every match read before.</summary>
-    public static readonly FirstPersonNeeds All = new(true, true, true, true);
+    public static readonly FirstPersonNeeds All = new(true, true, true);
 
     /// <summary>
     /// The needs of a round. Offline the local player keeps the side he asked for (no Switch Team, no travel); a remote
     /// round can move him to the other side (the hub's side change, practice Switch Team), so it keeps both. Merc
     /// Deathmatch puts everyone on the mercs. A demo draws observed mercs' guns and never the spy eye view
-    /// (PlayRoot draws it only without FirstPersonOverride). Pistols exist only with SvmSidearms and the added guns only
-    /// with SvmRifles (SidearmEquipment.Available, MercPrimarySelection.ExtraWeapons): offline that is the host's own option, remote the replicated rules when they are
+    /// (PlayRoot draws it only without FirstPersonOverride). The added guns exist only
+    /// with SvmRifles (MercPrimarySelection.ExtraWeapons): offline that is the host's own option, remote the replicated rules when they are
     /// already here, else they are assumed.
     /// </summary>
-    public static FirstPersonNeeds Of(bool demo, bool remote, bool merc, string? mode, bool sidearms, bool rifles, Level level)
+    public static FirstPersonNeeds Of(bool demo, bool remote, bool merc, string? mode, bool rifles, Level level)
     {
         ArgumentNullException.ThrowIfNull(level);
         bool mercsOnly = OpenScct.Server.MapCatalog.ModeOfKey(mode) == EGameMode.GM_MercDeathMatch;
         bool mayBeMerc = demo || mercsOnly || remote || merc;
         bool mayBeSpy = !demo && !mercsOnly && (remote || !merc);
-        (bool Sidearms, bool Rifles) added = !remote && !demo ? (sidearms, rifles) : AddedWeapons(level) ?? (true, true);
-        return new FirstPersonNeeds(mayBeMerc, mayBeSpy, added.Sidearms, added.Rifles);
+        return new FirstPersonNeeds(mayBeMerc, mayBeSpy, !remote && !demo ? rifles : AddedWeapons(level) ?? true);
     }
 
     // The client's replicated game rules, or null before they arrive.
-    private static (bool Sidearms, bool Rifles)? AddedWeapons(Level level)
+    private static bool? AddedWeapons(Level level)
     {
-        if (level.Info.GRI is { bDeleteMe: false } rules) return (rules.SidearmsEnabled, rules.RiflesEnabled);
+        if (level.Info.GRI is { bDeleteMe: false } rules) return rules.RiflesEnabled;
         foreach (GameReplicationInfo info in level.AllActors<GameReplicationInfo>())
-            if (!info.bDeleteMe) return (info.SidearmsEnabled, info.RiflesEnabled);
+            if (!info.bDeleteMe) return info.RiflesEnabled;
         return null;
     }
 }

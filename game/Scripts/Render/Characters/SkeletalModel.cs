@@ -652,7 +652,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         }
 
         long compiling = System.Diagnostics.Stopwatch.GetTimestamp();
-        // Shared: the sidearm, arms and outfit models of a package name the same PNGs, made once for all of them.
+        // Shared: the gun, arms and outfit models of a package name the same PNGs, made once for all of them.
         var textures = new TextureCache(Path.GetDirectoryName(glbPath) ?? ".") { Shared = true };
         // shared/chars/<Package>/<Mesh>.glb: the render pack (heat and EMF skins) is shared/render.
         string? shared = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(glbPath))));
@@ -664,8 +664,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
             // Character models carry OpenSCCT's cosmetics (tints, light hues, camos).
             Cosmetics = true,
             // An outfit's own materials have no heat or EMF skins: masks made from the stock mesh it stands in for.
-            // Any other model's are in the pack, except the pistols' (SidearmVision).
-            OwnVision = clipsFrom is null ? SidearmVision : name => OutfitSkins.For(glbPath, clipsFrom.Glb)?.Vision(name),
+            // Any other model's are in the pack, except the added guns' (AddedGunVision).
+            OwnVision = clipsFrom is null ? AddedGunVision : name => OutfitSkins.For(glbPath, clipsFrom.Glb)?.Vision(name),
             // Stock first-person sleeves share an all-black EMF modifier with the weapon.
             // Cloth must not become another white weapon silhouette. Keep its thermal mask.
             EmfOverride = glbPath.Replace('\\', '/').Contains("/SWeaponFirst/", StringComparison.OrdinalIgnoreCase)
@@ -1496,20 +1496,18 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         return result;
     }
 
-    // OpenSCCT's pistols are not in the game's packages, so no heat or EMF modifier names their materials. A material
-    // without one draws in EMF vision as a wall does (the bare environment), so the pistol could not be told from the
-    // room behind it, while the merc's rifle is white there: its EMF texture is black where its faces lie. The pistols
-    // take a black EMF texture, and a heat texture that leaves the actor's flat heat as it is (HEATTEX_Cool, 4 x 0.25).
-    private const string SidearmMaterials = "OpenScctSidearms.";
-    private static VisionMasks? s_sidearmVision;
+    // OpenSCCT's guns are not in the game's packages, so no heat or EMF modifier names their materials. A material
+    // without one draws in EMF vision as a wall does (the bare environment), so the gun could not be told from the
+    // room behind it, while the original rifle is white there: its EMF texture is black where its faces lie. The added
+    // guns take a black EMF texture, and a heat texture that leaves the actor's flat heat as it is (HEATTEX_Cool, 4 x 0.25).
+    private static VisionMasks? s_addedGunVision;
     private static VisionMasks? s_fabricVision;
 
-    private static VisionMasks? SidearmVision(string material) =>
-        (material.StartsWith(SidearmMaterials, StringComparison.OrdinalIgnoreCase) ||
-         material.StartsWith("OpenScctRifles.", StringComparison.OrdinalIgnoreCase))
+    private static VisionMasks? AddedGunVision(string material) =>
+        material.StartsWith("OpenScctRifles.", StringComparison.OrdinalIgnoreCase)
             ? material.EndsWith(".Arms", StringComparison.OrdinalIgnoreCase) || material.EndsWith(".Gloves", StringComparison.OrdinalIgnoreCase)
                 ? s_fabricVision ??= new VisionMasks(Flat(0.25f), Flat(1f))
-                : s_sidearmVision ??= new VisionMasks(Flat(0.25f), Flat(0f))
+                : s_addedGunVision ??= new VisionMasks(Flat(0.25f), Flat(0f))
             : null;
 
     private static ImageTexture Flat(float value)

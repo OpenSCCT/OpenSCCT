@@ -13,7 +13,7 @@ public sealed class RankTitleResetTests
     {
         using var store = AccountStore.Open(":memory:");
         long id = store.GetOrCreate("cosmetic-reset").Id;
-        foreach (var pistol in OpenScct.Core.Engine.Sidearms.All)
+        foreach (var pistol in OpenScct.Core.Engine.RetiredSidearms.All)
         foreach (string finish in new[] { "night_ops", "cryo" })
         {
             store.SetRank(id, 1, 55);

@@ -16,7 +16,7 @@ public static class WeaponCareerCounters
         ("Svm.AK47", "merc.ak47.kills"),
         ("Svm.Galil", "merc.galil.kills"),
         ("Svm.Famas", "merc.famas.kills"),
-        .. Sidearms.All.Select(p => (p.CarryId, "merc." + p.Id + ".kills")),
+        .. RetiredSidearms.All.Select(p => (p.CarryId, "merc." + p.Id + ".kills")),
         ("Svm.CompactSMG", "merc.compactsmg.kills"),
         ("Svm.PumpShotgun", "merc.pumpshotgun.kills"),
         ("Svm.BoltRifle", "merc.boltrifle.kills"),

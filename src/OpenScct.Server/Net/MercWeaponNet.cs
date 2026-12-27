@@ -5,7 +5,11 @@ using OpenScct.Net;
 
 namespace OpenScct.Server;
 
-public static class SidearmNet
+/// <summary>
+/// The replicated weapon fields of a merc. The layout, the carried pistols' part included, is that of 0.8.172: the
+/// protocol hash covers it (RetiredSidearmActors.cs).
+/// </summary>
+public static class MercWeaponNet
 {
     private static readonly RepCondition PrimaryWeaponVisible = RepCondition.Bind(
         RepExpr.Or(RepExpr.Net(RepNetVar.bNetOwner), RepExpr.Ne(RepExpr.Prop(nameof(SBasePawn.SidearmWeapon)), RepExpr.Null)),
@@ -52,7 +56,6 @@ public static class SidearmNet
     {
         var ext = new RepExtension();
         // A single rifle's first-person actor is only relevant to its owner; observers use WeaponDummy.
-        // Granting a sidearm makes both carried weapons follow the pawn, so observers can then resolve them.
         // Sending the hidden rifle to other clients otherwise retries an unmappable reference every tick.
         ext.Properties.Add(new("PrimaryWeapon", nameof(SBasePawn.PrimaryWeapon), RepLeafKind.Object, PrimaryWeaponVisible));
         ext.Properties.Add(new("SidearmWeapon", nameof(SBasePawn.SidearmWeapon), RepLeafKind.Object));

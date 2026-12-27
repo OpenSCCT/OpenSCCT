@@ -148,19 +148,16 @@ public sealed record LobbySetup
     /// </summary>
     public bool Practice { get; init; }
 
-    /// <summary>Mercs carry a pistol beside their primary. Part of <see cref="ExtraWeapons"/>.</summary>
-    public bool Sidearms { get; init; }
-
     /// <summary>The added guns and their attachments replace the three original merc guns. Part of <see cref="ExtraWeapons"/>.</summary>
     public bool Rifles { get; init; }
 
     /// <summary>
-    /// The host's "Extra weapons" rule, off by default: both switches above, which stay separate in the options
-    /// (<c>SvmSidearms</c>, <c>SvmRifles</c>) for 0.8.172 servers, clients and replays.
+    /// The host's "Extra weapons" rule, off by default (<c>SvmRifles</c> in the options). The options also say
+    /// <c>SvmSidearms=0</c>: without it a server or client up to 0.8.172 turns the carried pistols on.
     /// </summary>
-    public bool ExtraWeapons => Sidearms || Rifles;
+    public bool ExtraWeapons => Rifles;
 
-    public LobbySetup WithExtraWeapons(bool on) => this with { Sidearms = on, Rifles = on };
+    public LobbySetup WithExtraWeapons(bool on) => this with { Rifles = on };
 
     /// <summary>Geometry-filling spy smoke. The host's choice applies to all players for the round.</summary>
     public bool ResponsiveSmoke { get; init; }
@@ -264,7 +261,7 @@ public sealed record LobbySetup
     /// the number of players the server waits for.
     /// </summary>
     public string ToGameOptions(int players) =>
-        RoundMatchInfo().GetOptionsString() + "?SvmSidearms=" + (Sidearms ? "1" : "0") + "?SvmRifles=" + (Rifles ? "1" : "0") + "?SvmResponsiveSmoke=" + (ResponsiveSmoke ? "1" : "0") + "?NBPlayers=" + Math.Max(1, players).ToString(CultureInfo.InvariantCulture);
+        RoundMatchInfo().GetOptionsString() + "?SvmSidearms=0?SvmRifles=" + (Rifles ? "1" : "0") + "?SvmResponsiveSmoke=" + (ResponsiveSmoke ? "1" : "0") + "?NBPlayers=" + Math.Max(1, players).ToString(CultureInfo.InvariantCulture);
 
     /// <summary>The round's match settings: a practice round has no time limit, unlimited lives on both sides and the shortest respawn.</summary>
     private USMatchInfo RoundMatchInfo()
@@ -305,7 +302,6 @@ public sealed record LobbySetup
         gri.VoiceChatMode = VoiceMode;
         gri.allowVoiceChatInLobby = VoiceInLobby;
         gri.bRandomMap = RandomMap;
-        gri.SidearmsEnabled = Sidearms;
         gri.RiflesEnabled = Rifles;
         gri.ResponsiveSmokeEnabled = ResponsiveSmoke;
     }
@@ -346,7 +342,7 @@ public sealed record LobbySetup
             $"?SvmDisks={Disks}?SvmDisksToWin={DisksToWin}?SvmDisksMax={DisksMax}?SvmVoice={VoiceMenuIndex(VoiceMode)}?SvmVoiceLobby={(VoiceInLobby ? 1 : 0)}?SvmRandomMap={(RandomMap ? 1 : 0)}") +
         string.Create(CultureInfo.InvariantCulture, $"?SvmBots={(int)Bots}?SvmBotsPerSide={BotsPerSide}?SvmBotSkill={(int)BotSkill}?SvmBal={(AutoBalance ? 1 : 0)}?SvmPr={(Practice ? 1 : 0)}") +
         string.Create(CultureInfo.InvariantCulture, $"?SvmSpyBots={SpyBots}?SvmMercBots={MercBots}") +
-        "?SvmSidearms=" + (Sidearms ? "1" : "0") + "?SvmRifles=" + (Rifles ? "1" : "0") + "?SvmResponsiveSmoke=" + (ResponsiveSmoke ? "1" : "0") + Alternate.ToOptions();
+        "?SvmSidearms=0?SvmRifles=" + (Rifles ? "1" : "0") + "?SvmResponsiveSmoke=" + (ResponsiveSmoke ? "1" : "0") + Alternate.ToOptions();
 
     /// <summary>Reads a setup from options (as <see cref="ToOptions"/> writes them); missing values keep <paramref name="fallback"/>'s.</summary>
     public static LobbySetup FromOptions(string options, LobbySetup? fallback = null)
@@ -384,7 +380,6 @@ public sealed record LobbySetup
             AutoBalance = UcOptions.GetIntOption(options, "SvmBal", f.AutoBalance ? 1 : 0) != 0,
             Alternate = AlternateRules.FromOptions(options, f.Alternate),
             Practice = UcOptions.GetIntOption(options, "SvmPr", f.Practice ? 1 : 0) != 0,
-            Sidearms = UcOptions.GetIntOption(options, "SvmSidearms", f.Sidearms ? 1 : 0) != 0,
             Rifles = UcOptions.GetIntOption(options, "SvmRifles", f.Rifles ? 1 : 0) != 0,
             ResponsiveSmoke = UcOptions.GetIntOption(options, "SvmResponsiveSmoke", f.ResponsiveSmoke ? 1 : 0) != 0,
         }.Clamped();

@@ -196,12 +196,12 @@ public sealed class OfflineProgress
         return true;
     }
 
-    /// <summary>What the offline rounds unlocked: achievement rewards and the sidearms' level skins.</summary>
+    /// <summary>What the offline rounds unlocked: achievement rewards, and the level finishes of the retired pistols so a saved look keeps them.</summary>
     public IReadOnlyList<string> EarnedUnlocks()
     {
         var ids = new List<string>(Achievements.Unlocked(Earned.Keys));
         int level = Rank.Level;
-        foreach (SidearmDefinition pistol in Sidearms.All)
+        foreach (RetiredSidearm pistol in RetiredSidearms.All)
         {
             if (level >= pistol.Level + 5)
             {

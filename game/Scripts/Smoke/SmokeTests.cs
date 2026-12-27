@@ -7,7 +7,7 @@ namespace OpenScctGame.Smoke;
 public static class SmokeTests
 {
     public static IReadOnlyList<string> Names { get; } =
-        [Ps2HospitalWorldSmoke.TestName, Ps2InteractionPromptSmoke.TestName, Ps2PortProfileSmoke.TestName, Ps2LiftExitSmoke.TestName, Ps2GameplayRegressionSmoke.TestName, Ps2MapDiscoverySmoke.TestName, Ps2PickupSmoke.TestName, Ps2ObjectivesSmoke.TestName, CameraEdgeSmoke.TestName, CameraEdgeMapSmoke.TestName, VisionPyramidSmoke.TestName, SpyShadowSmoke.TestName, SurfaceProjectorSmoke.TestName, AuthoredMaterialSmoke.TestName, WindowDynamicLightSmoke.TestName, AmbientOcclusionSmoke.TestName, GameplaySmokeFirstUseSmoke.TestName, GameplayFirstUseSmoke.TestName, MercNetworkPoseSmoke.TestName, ResponsiveSmokePoolSmoke.TestName, ResponsiveSmokeSpySmoke.TestName, ResponsiveSmokeLightingSmoke.TestName, ResponsiveSmokePlaySmoke.TestName, ResponsiveSmokeRenderSmoke.TestName, SpotShadowCookiesSmoke.TestName, DetectorLaserSmoke.TestName, RiflePresentationSmoke.TestName, RifleHandlingVisualSmoke.TestName, OriginalGunsSmoke.TestName, RifleInputRegressionSmoke.TestName, CloneRechargeNetSmoke.TestName, RifleTracerDiagnosticSmoke.TestName, DestructibleSkinSmoke.TestName, ScoreboardSmoke.TestName, MatchLibrarySmoke.TestName, HelpFeedbackSmoke.TestName, SurfaceFogSmoke.TestName, RemanenceRenderSmoke.TestName, EffectMaterialSmoke.TestName, ResignMenuSmoke.TestName, FogVolumeSmoke.TestName, PortalFogSmoke.TestName, MaterialSequenceSmoke.TestName, VisitMapSmoke.TestName, MapLightSpritesSmoke.TestName, DestructibleFxSmoke.TestName, SpyPerspectiveSmoke.TestName, MineLightSmoke.TestName, CamnetDisabledSmoke.TestName, AmmoMenuHudSmoke.TestName, LandingBlendSmoke.TestName, GlassBlendSmoke.TestName, ScopeLifecycleSmoke.TestName, SidearmReloadPoseSmoke.TestName, MenuEscapeSmoke.TestName, FittedSkinsSmoke.TestName, ViewmodelLightSmoke.TestName, StatsSmoke.TestName, OfflineProgressSmoke.TestName, BotLineupSmoke.TestName, StartupWeaponsSmoke.TestName, LaserAlignmentSmoke.TestName, BootSmoke.TestName, TestBoxSmoke.TestName, SelfTestFailSmoke.TestName, SteeERenderSmoke.TestName, GoldenSmoke.TestName, MuzzleFlashSmoke.TestName,
+        [Ps2HospitalWorldSmoke.TestName, Ps2InteractionPromptSmoke.TestName, Ps2PortProfileSmoke.TestName, Ps2LiftExitSmoke.TestName, Ps2GameplayRegressionSmoke.TestName, Ps2MapDiscoverySmoke.TestName, Ps2PickupSmoke.TestName, Ps2ObjectivesSmoke.TestName, CameraEdgeSmoke.TestName, CameraEdgeMapSmoke.TestName, VisionPyramidSmoke.TestName, SpyShadowSmoke.TestName, SurfaceProjectorSmoke.TestName, AuthoredMaterialSmoke.TestName, WindowDynamicLightSmoke.TestName, AmbientOcclusionSmoke.TestName, GameplaySmokeFirstUseSmoke.TestName, GameplayFirstUseSmoke.TestName, MercNetworkPoseSmoke.TestName, ResponsiveSmokePoolSmoke.TestName, ResponsiveSmokeSpySmoke.TestName, ResponsiveSmokeLightingSmoke.TestName, ResponsiveSmokePlaySmoke.TestName, ResponsiveSmokeRenderSmoke.TestName, SpotShadowCookiesSmoke.TestName, DetectorLaserSmoke.TestName, RiflePresentationSmoke.TestName, RifleHandlingVisualSmoke.TestName, OriginalGunsSmoke.TestName, RifleInputRegressionSmoke.TestName, CloneRechargeNetSmoke.TestName, RifleTracerDiagnosticSmoke.TestName, DestructibleSkinSmoke.TestName, ScoreboardSmoke.TestName, MatchLibrarySmoke.TestName, HelpFeedbackSmoke.TestName, SurfaceFogSmoke.TestName, RemanenceRenderSmoke.TestName, EffectMaterialSmoke.TestName, ResignMenuSmoke.TestName, FogVolumeSmoke.TestName, PortalFogSmoke.TestName, MaterialSequenceSmoke.TestName, VisitMapSmoke.TestName, MapLightSpritesSmoke.TestName, DestructibleFxSmoke.TestName, SpyPerspectiveSmoke.TestName, MineLightSmoke.TestName, CamnetDisabledSmoke.TestName, AmmoMenuHudSmoke.TestName, LandingBlendSmoke.TestName, GlassBlendSmoke.TestName, ScopeLifecycleSmoke.TestName, MenuEscapeSmoke.TestName, FittedSkinsSmoke.TestName, ViewmodelLightSmoke.TestName, StatsSmoke.TestName, OfflineProgressSmoke.TestName, BotLineupSmoke.TestName, StartupWeaponsSmoke.TestName, LaserAlignmentSmoke.TestName, BootSmoke.TestName, TestBoxSmoke.TestName, SelfTestFailSmoke.TestName, SteeERenderSmoke.TestName, GoldenSmoke.TestName, MuzzleFlashSmoke.TestName,
             BrowserAudioSmoke.TestName, InteractiveLessonsSmoke.TestName, SpyFirstPersonVisualSmoke.TestName, PoisonHudSmoke.TestName, CloakRenderSmoke.TestName, LaserDotSmoke.TestName, DemoUiSmoke.TestName, DemoXRaySmoke.TestName, DemoLibraryCardsSmoke.TestName, DemoWeaponSmoke.TestName, LocalExplosiveHudSmoke.TestName, NearbyGrenadeSmoke.TestName,
             ControllerUiSmoke.TestName, ModernChatSmoke.TestName, MenuPilotPopupSmoke.TestName, JoinFocusSmoke.TestName, ControllerDefaultsSmoke.TestName, Hud.HudSmoke.TestName, Hud.HudSmoke.TeammateNamesTestName, HudActivityFeedSmoke.TestName, RainHudSmoke.TestName, AudioSmoke.TestName, ReverbSmoke.TestName, IdleBusSmoke.TestName, AudioModernizationSmoke.TestName, AquaAudioRegressionSmoke.TestName, PlaySpySmoke.TestName, PlayCraneSmoke.TestName,
             PlayDiskHuntSmoke.TestName, PlayDeathmatchSmoke.TestName, Voice.VoiceSmoke.TestName, VoiceLifecycleSmoke.TestName, VoiceOutputSmoke.TestName,
@@ -26,7 +26,7 @@ public static class SmokeTests
             PlayTraversalSmoke.TestName, PlayAimSmoke.TestName, PlayAimCamSmoke.TestName, PlayFxSmoke.TestName,
             PlayExitSmoke.TestName, AspectSmoke.TestName, DisplayOptionsSmoke.TestName, PlayTeamSmoke.TestName, TeamPingSmoke.TestName,
             RangeTraversalSmoke.TestName, RangeMotionSmoke.TestName, RangeBotsSmoke.TestName, RangeSimSmoke.TestName,
-            PlayShockerSmoke.TestName, PlayMotionSmoke.TestName, PlayMercSmoke.TestName, PlaySidearmSmoke.TestName, SidearmMenuSmoke.TestName, EquipmentUnlockMenuSmoke.TestName, SmoothSmoke.TestName,
+            PlayShockerSmoke.TestName, PlayMotionSmoke.TestName, PlayMercSmoke.TestName, EquipmentUnlockMenuSmoke.TestName, SmoothSmoke.TestName,
             MapShotsSmoke.TestName, PlayReticleSmoke.TestName, PlayTorchSmoke.TestName, MercJumpPoseSmoke.TestName, AnimBonesSmoke.TestName, TraversalMirrorSmoke.TestName, MantleHeadSmoke.TestName, CharacterAnimationAuditSmoke.TestName, NetworkOverlaySmoke.TestName, TelemetrySmoke.TestName, PlayHitchSmoke.TestName, PlayLasersSmoke.TestName,
             FrameRateSmoke.TestName, GoggleGlowSmoke.TestName, LobbyLayoutSmoke.TestName, OptionsSmoke.TestName, OptionsNavigationSmoke.TestName, MouseAimSmoke.TestName, OptionsCategoriesSmoke.TestName, FrontEndLayoutSmoke.TestName, MenuLayoutSmoke.TestName, MenuArtSmoke.TestName, GameplayFxWarmupSmoke.TestName, PlayHurtSmoke.TestName, Hub.HubSmoke.TestName, MercImmunityHudSmoke.TestName, MercStatusVisualSmoke.TestName, SpyBackLightSmoke.TestName];
 
@@ -143,7 +143,6 @@ public static class SmokeTests
         CloakRenderSmoke.TestName => new CloakRenderSmoke(),
         PumpLightingSmoke.TestName => new PumpLightingSmoke(),
         ScopeLifecycleSmoke.TestName => new ScopeLifecycleSmoke(),
-        SidearmReloadPoseSmoke.TestName => new SidearmReloadPoseSmoke(),
         MenuEscapeSmoke.TestName => new MenuEscapeSmoke(),
         FittedSkinsSmoke.TestName => new FittedSkinsSmoke(),
         ViewmodelLightSmoke.TestName => new ViewmodelLightSmoke(),
@@ -154,7 +153,6 @@ public static class SmokeTests
         // Opt-in network test: excludes ~490 MiB of downloads from the ordinary smoke suite.
         LinuxSetupSmoke.TestName => new LinuxSetupSmoke(),
         BootSmoke.TestName => new BootSmoke(),
-        SidearmMenuSmoke.TestName => new SidearmMenuSmoke(),
         EquipmentUnlockMenuSmoke.TestName => new EquipmentUnlockMenuSmoke(),
         LobbyLayoutSmoke.TestName => new LobbyLayoutSmoke(),
         OptionsSmoke.TestName => new OptionsSmoke(),
@@ -228,7 +226,6 @@ public static class SmokeTests
         RangeMotionSmoke.TestName => new RangeMotionSmoke(),
         RangeBotsSmoke.TestName => new RangeBotsSmoke(),
         RangeSimSmoke.TestName => new RangeSimSmoke(),
-        PlaySidearmSmoke.TestName => new PlaySidearmSmoke(),
         PlayMercSmoke.TestName => new PlayMercSmoke(),
         PlayShockerSmoke.TestName => new PlayShockerSmoke(),
         PlayLasersSmoke.TestName => new PlayLasersSmoke(),

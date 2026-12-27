@@ -166,45 +166,28 @@ public sealed class RifleTests
     }
 
     [Theory]
-    [InlineData(typeof(M4A1S), false)]
-    [InlineData(typeof(Famas), false)]
-    [InlineData(typeof(Galil), false)]
-    [InlineData(typeof(M4A1S), true)]
-    [InlineData(typeof(Famas), true)]
-    [InlineData(typeof(Galil), true)]
-    public void RifleRecoilRecoversAcrossReloadAndWeaponSwap(System.Type type, bool swap)
+    [InlineData(typeof(M4A1S))]
+    [InlineData(typeof(Famas))]
+    [InlineData(typeof(Galil))]
+    public void RifleRecoilRecoversAcrossReload(System.Type type)
     {
         var (scene, pc, rifle) = Merc((SWeaponDefense)System.Activator.CreateInstance(type)!);
         var pawn = pc.SBPawn!;
         if (rifle.ROFMode == SRateOfFireMode.ROF_Burst) rifle.SwitchROF();
-        SidearmEquipment.Give(pawn, SidearmKind.Unsuppressed);
         pc.GotoState(new Name("s_PlayerWalkingSt2H"));
         pc.bFire = 1;
         pc.eventFire(1f);
         scene.World.Step(3);
         Assert.True(pc.LocalMyDesiredRotation.Pitch > 0);
         pc.bFire = 0;
-        if (swap)
-        {
-            pc.SwapWeapon();
-            Assert.Same(pawn.SidearmWeapon, pawn.MyWeapon);
-        }
-        else
-        {
-            scene.World.Step(4);
-            Assert.True(rifle.eventReload());
-            Assert.Equal(Reloading, rifle.GetStateName());
-        }
+        scene.World.Step(4);
+        Assert.True(rifle.eventReload());
+        Assert.Equal(Reloading, rifle.GetStateName());
         scene.Run(3.5f);
         Assert.Equal(0, pc.LocalMyDesiredRotation.Pitch);
         Assert.Equal(0, pc.LocalMyDesiredRotation.Yaw);
-        if (swap)
-        {
-            pc.SwapWeapon();
-            scene.Run(.6f);
-        }
         Assert.Same(rifle, pawn.MyWeapon);
-        Assert.Equal(swap ? 19 : 20, rifle.ClipAmmo);
+        Assert.Equal(20, rifle.ClipAmmo);
         pc.bFire = 1;
         pc.eventFire(1f);
         scene.World.Step(4);

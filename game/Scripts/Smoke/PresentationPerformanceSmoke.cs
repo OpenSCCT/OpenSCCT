@@ -21,8 +21,6 @@ public sealed class PresentationPerformanceSmoke : SmokeTest
                 + CheckModel("SWeaponFirst.M160") + CheckModel("SWeaponFirst.p190")
                 + CheckModel("SWeaponFirst.1DEF_01") + CheckModel("SWeaponFirst.1DEF_Uzi")
                 + CheckModel("SWeaponFirst.1DEF_shotgun");
-            foreach (string sidearm in new[] { "automatic", "desert_eagle", "magnum44", "suppressed", "unsuppressed" })
-                poses += CheckModel("OpenScctSidearms." + sidearm + "_first");
             CheckLayers(context.Tree);
             CheckSignedScale();
             return SmokeResult.Pass($"{poses} exact cached/uncached poses; signed/zero scale; vision and nested attachment/reparent/reentry layers");

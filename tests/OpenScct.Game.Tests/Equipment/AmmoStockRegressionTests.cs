@@ -15,7 +15,6 @@ public sealed class AmmoStockRegressionTests
     {
         public ClassRef[] Gadgets(bool spy) => [];
         public ClassRef Weapon(bool spy) => spy ? Loadouts.SpyWeapon : new(primary);
-        public ClassRef Sidearm() => new(Sidearms.Get(SidearmKind.Suppressed).CarryId);
         public int Attachments(string weaponClass) => weaponClass == primary ? mask : 0;
     }
 
@@ -32,7 +31,7 @@ public sealed class AmmoStockRegressionTests
     [InlineData("Svm.DesignatedMarksman", WeaponAttachments.ExtendedMagazine, 30, 60)]
     [InlineData("Svm.Famas", 0, 20, 100)]
     [InlineData("Svm.Famas", WeaponAttachments.ExtendedMagazine, 30, 100)]
-    public void RifleKitRetainsCapacityAcrossReloadCrateWeaponSwitchAndRespawn(string weaponClass, int mask, int capacity, int reserve)
+    public void RifleKitRetainsCapacityAcrossReloadCrateAndRespawn(string weaponClass, int mask, int capacity, int reserve)
     {
         SObjective? objective = null;
         var world = new GameWorld().Load(MatchLifecycleTests.SteeEStory, map =>
@@ -45,7 +44,7 @@ public sealed class AmmoStockRegressionTests
         world.Level.SetService<ILoadoutSource>(new RifleLoadout(weaponClass, mask));
         var pc = world.Join("?Name=Merc?Team=1", local: true);
         world.Join("?Name=Spy?Team=0");
-        world.Gri.RiflesEnabled = world.Gri.SidearmsEnabled = true;
+        world.Gri.RiflesEnabled = true;
         // With the added guns on, normal merc kits replace the original ones. Authored maps can still issue a single original primary.
         if (MercPrimarySelection.IsLegacy(weaponClass))
         {
@@ -80,11 +79,6 @@ public sealed class AmmoStockRegressionTests
         Assert.Equal(capacity, rifle.ClipAmmo);
         Assert.Equal(reserve - 1, rifle.Ammo - rifle.ClipAmmo);
 
-        Assert.True(SidearmEquipment.Select(pawn, 1, force: true));
-        Assert.Equal(12, pawn.SidearmWeapon!.ClipMaxAmmo);
-        Assert.True(SidearmEquipment.Select(pawn, 0, force: true));
-        Assert.Same(rifle, pawn.MyWeapon);
-        Assert.Equal(capacity, rifle.ClipAmmo);
         world.Run(1f);
         rifle.FireWeapon();
         Assert.Equal(capacity - 1, rifle.ClipAmmo);
@@ -128,7 +122,7 @@ public sealed class AmmoStockRegressionTests
     }
 
     [Fact]
-    public void RemoteMercWithoutASidearmReceivesAuthoritativeAmmo()
+    public void RemoteMercReceivesAuthoritativeAmmo()
     {
         var scene = new CombatScene();
         var (pc, pawn) = scene.Player(false, default);

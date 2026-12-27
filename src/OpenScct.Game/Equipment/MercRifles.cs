@@ -68,6 +68,6 @@ public static class MercRifles
         return null;
     }
 
-    public static float NoiseScale(SWeaponDefense weapon) => weapon is MercSidearm { Kind: 0 } ? .25f :
+    public static float NoiseScale(SWeaponDefense weapon) => 
         (weapon.AttachmentMask & WeaponAttachments.Suppressor) != 0 ? .4f : 1f;
 }

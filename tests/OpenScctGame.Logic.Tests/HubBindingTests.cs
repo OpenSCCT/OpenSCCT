@@ -36,7 +36,6 @@ public sealed class HubBindingTests
         Assert.DoesNotContain(layout.Resolve("F4"), a => a.Name == "HubTravel");
         Assert.Contains(layout.Resolve("F4"), a => a.Name == "DisplayHud");
         Assert.Equal("Unbound", HubBindings.Hint(layout, "HubEmotes"));
-        Assert.Contains(layout.Resolve("G"), a => a.Name == "SwapWeapon");
         Assert.Equal(draft.Layout.ToIni(), layout.ToIni());
     }
 }

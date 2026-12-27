@@ -188,7 +188,7 @@ public static class PlayerCommands
     [
         "Fire", "AltFire", "Jump", "GadgetQuickChoice", "LaunchGadget", "UseGadget", "LongRoll", "SelectGadget", "SwitchHeadset", "SwitchBinocularVision",
         "SetWalk", "SetScope", "SwitchSpyPerspective", "SetSpyFirstPerson", "Walk", "Run", "NextGadget", "PreviousGadget", "ChangeSpeed", "GadLaserSwitch", "GadTorcheSwitch", "SwitchLaser", "WheelUp", "WheelDown", "ZoomIn", "ZoomOut",
-        "SwapWeapon", "SwitchROF", "PrevStickyCam", "PerformCoopMvt", "GrabOnly", "FreeCam", "HideHud",
+        "SwitchROF", "PrevStickyCam", "PerformCoopMvt", "GrabOnly", "FreeCam", "HideHud",
         "PadCloakQuick", "ToggleCloak", "PadCameraGas", "PadCameraExit",
     ];
 
@@ -345,9 +345,6 @@ public static class PlayerCommands
                 return true;
             case "ZOOMOUT":
                 pc.eventZoomOut();
-                return true;
-            case "SWAPWEAPON":
-                pc.SwapWeapon();
                 return true;
             case "SWITCHROF":
                 pc.eventSwitchROF();

@@ -31,19 +31,18 @@ public static class WeaponAttachments
         if (weaponClass is null) return null;
         foreach (string stock in StockGuns)
             if (string.Equals(stock, weaponClass, StringComparison.OrdinalIgnoreCase)) return stock;
-        return MercRifles.Find(weaponClass)?.ClassPath ?? Sidearms.Find(weaponClass)?.CarryId;
+        return MercRifles.Find(weaponClass)?.ClassPath;
     }
 
     private static readonly string[] StockGuns = ["SBase.SWeaponDefense", "SBase.SWeaponDefense_Uzi", "SBase.SWeaponDefense_Shotgun"];
 
-    /// <summary>One of the original game's guns, not an added gun or a pistol.</summary>
-    public static bool IsOriginal(SWeaponDefense weapon) => weapon is not (MercRifle or PumpShotgun or MercSidearm);
+    /// <summary>One of the original game's guns, not an added gun.</summary>
+    public static bool IsOriginal(SWeaponDefense weapon) => weapon is not (MercRifle or PumpShotgun);
 
     private static bool IsOriginalKey(string key) => Array.IndexOf(StockGuns, key) >= 0;
 
     public static string? Key(SWeaponDefense weapon) => weapon switch
     {
-        MercSidearm pistol => pistol.Definition.CarryId,
         MercRifle rifle => rifle.Definition.ClassPath,
         PumpShotgun => MercRifles.PumpShotgun.ClassPath,
         SWeaponDefense_Uzi => StockGuns[1],
@@ -56,10 +55,8 @@ public static class WeaponAttachments
     {
         string? key = Key(weaponClass);
         if (key == null || IsOriginalKey(key)) return 0;
-        int mask = Laser | Optics;
-        var pistol = Sidearms.Find(key);
-        if (pistol?.Kind != SidearmKind.Suppressed) mask |= Suppressor;
-        if (pistol == null && key != MercRifles.PumpShotgun.ClassPath && key != MercRifles.BoltRifle.ClassPath)
+        int mask = Laser | Optics | Suppressor;
+        if (key != MercRifles.PumpShotgun.ClassPath && key != MercRifles.BoltRifle.ClassPath)
             mask |= ExtendedMagazine;
         return mask;
     }
@@ -110,7 +107,6 @@ public static class WeaponAttachments
     public static int MagazineCapacity(string? weaponClass, int mask)
     {
         if (Key(weaponClass) is not { } key) return 0;
-        if (Sidearms.Find(key) is { } pistol) return pistol.Magazine;
         if (key == MercRifles.PumpShotgun.ClassPath) return MercRifles.PumpShotgun.Magazine;
         if (key == MercRifles.BoltRifle.ClassPath) return MercRifles.BoltRifle.Magazine;
         return IsOriginalKey(key) ? OriginalMagazines[Array.IndexOf(StockGuns, key)] : RifleCapacity(mask);

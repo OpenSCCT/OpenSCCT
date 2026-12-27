@@ -171,6 +171,15 @@ public static class CosmeticCatalog
         ? [CosmeticSlot.Body, CosmeticSlot.Light, CosmeticSlot.Pistol]
         : [CosmeticSlot.Body, CosmeticSlot.Light, CosmeticSlot.GunAr, CosmeticSlot.GunSmg, CosmeticSlot.GunShotgun, CosmeticSlot.M4A1S, CosmeticSlot.AK47, CosmeticSlot.Galil, CosmeticSlot.Famas, CosmeticSlot.Unsuppressed, CosmeticSlot.Automatic, CosmeticSlot.Suppressed, CosmeticSlot.Magnum44, CosmeticSlot.DesertEagle];
 
+    /// <summary>A slot of the carried pistols, which left the game after 0.8.172. Its items, bits and saved choices stay reserved.</summary>
+    public static bool IsRetired(CosmeticSlot slot) => slot is >= CosmeticSlot.Suppressed and <= CosmeticSlot.Unsuppressed;
+
+    /// <summary>The slots a player can still dress: <see cref="SlotsOf"/> without the retired ones.</summary>
+    public static IEnumerable<CosmeticSlot> ShownSlotsOf(CosmeticSide side) => SlotsOf(side).Where(slot => !IsRetired(slot));
+
+    /// <summary>How many of the item ids are items a player can still wear.</summary>
+    public static int ShownCount(IEnumerable<string> ids) => ids.Count(id => Find(id) is { } item && !IsRetired(item.Slot));
+
     public static IEnumerable<CosmeticItem> For(CosmeticSide side, CosmeticSlot slot) => All.Where(i => i.Side == side && i.Slot == slot);
 
     public static string SlotName(CosmeticSlot slot, CosmeticSide side) => slot switch
@@ -370,7 +379,8 @@ public static class CosmeticCatalog
             Add($"merc.{gun}.galaxy", PatternName(patterns, "galaxy"), CosmeticSide.Merc, slot, CosmeticKind.Texture, pattern: "galaxy");
         }
 
-        foreach (var pistol in OpenScct.Core.Engine.Sidearms.All)
+        // Reserved: the finishes of the retired pistols (IsRetired).
+        foreach (var pistol in RetiredSidearms.All)
             foreach (string camo in new[] { "night_ops", "cryo", "woodland", "desert", "digital", "red_tiger", "blue_tiger", "golden" })
                 Add($"merc.{pistol.Id}.{camo}", PatternName(patterns, camo), CosmeticSide.Merc,
                     (CosmeticSlot)(6 + (int)pistol.Kind), CosmeticKind.Texture, pattern: camo);
@@ -382,12 +392,6 @@ public static class CosmeticCatalog
             s_weaponSlots.Add("OpenScctRifles." + primary.Id, slot);
             foreach (string camo in new[] { "woodland", "desert", "digital", "red_tiger", "blue_tiger", "golden" })
                 Add($"merc.{primary.Id}.{camo}", PatternName(patterns, camo), CosmeticSide.Merc, slot, CosmeticKind.Texture, pattern: camo);
-        }
-        foreach (var pistol in Sidearms.All)
-        {
-            var slot = (CosmeticSlot)(6 + (int)pistol.Kind);
-            s_weaponSlots.Add(pistol.CarryId, slot);
-            s_weaponSlots.Add(pistol.Asset, slot);
         }
         s_weaponSlots.Add("SBase.SWeaponDefense", CosmeticSlot.GunAr);
         s_weaponSlots.Add("SWeaponFirst.M160", CosmeticSlot.GunAr);

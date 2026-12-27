@@ -104,12 +104,8 @@ public sealed class AudioLibrary
         string? mapDir = mapFolder is null ? null : System.IO.Path.Combine(mapFolder, "audio");
         var lib = new AudioLibrary(sharedDir, mapDir);
         lib.ReadShared(System.IO.Path.Combine(sharedDir, "audio.json"));
-        string sidearms = System.IO.Path.Combine(sharedDir, "sidearms.json");
-        if (File.Exists(sidearms)) lib.ReadShared(sidearms);
         string weapons = System.IO.Path.Combine(sharedDir, "weapons.json");
         if (File.Exists(weapons)) lib.ReadShared(weapons);
-        string sidearmAudio = System.IO.Path.Combine(sharedDir, "sidearm-audio.json");
-        if (File.Exists(sidearmAudio)) lib.ReadShared(sidearmAudio);
         string rifles = System.IO.Path.Combine(sharedDir, "rifles.json");
         if (File.Exists(rifles)) lib.ReadShared(rifles);
         string userGuns = System.IO.Path.Combine(sharedDir, "user-gun-audio.json");
@@ -143,7 +139,14 @@ public sealed class AudioLibrary
             }
     }
 
-    public SoundDef? Find(string? path) => path is not null && _sounds.TryGetValue(path, out SoundDef? d) ? d : null;
+    public SoundDef? Find(string? path) => path is null ? null : _sounds.TryGetValue(path, out SoundDef? d) ? d : RetiredSidearm(path);
+
+    // An older server or replay still names the sounds of the retired pistols. The original rifle's stand for them, so
+    // nobody is shot by a silent gun.
+    private SoundDef? RetiredSidearm(string path) => path.StartsWith("OpenScctSidearms.", StringComparison.OrdinalIgnoreCase)
+        ? _sounds.GetValueOrDefault(path.EndsWith("_reload", StringComparison.OrdinalIgnoreCase)
+            ? "Armes_impacts.Armes.RA_Reload_Def" : "Armes_impacts.Armes.RA_GunDef_1shot")
+        : null;
 
     /// <summary>Decode every possible leaf of a sound before its first use.</summary>
     public void Preload(string path, bool forceLoop = false, bool pin = false)

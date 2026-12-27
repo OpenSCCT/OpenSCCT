@@ -69,15 +69,11 @@ public static class WeaponRules
                 weapon.DistMed, weapon.DistLoin));
     }
 
-    /// <summary>The continuous falloff of an added gun or a pistol.</summary>
+    /// <summary>The continuous falloff of an added gun.</summary>
     public static float RangeModifier(SWeaponDefense weapon) => weapon switch
     {
         Svm.MercRifle rifle => rifle.Definition.RangeModifier,
         Svm.PumpShotgun => MercRifles.PumpShotgun.RangeModifier,
-        MercSidearm { Kind: (int)SidearmKind.Automatic } => .85f,
-        MercSidearm { Kind: (int)SidearmKind.Magnum44 } => .94f,
-        MercSidearm { Kind: (int)SidearmKind.DesertEagle } => .81f,
-        MercSidearm => .91f,
         _ => 1f,
     };
 
