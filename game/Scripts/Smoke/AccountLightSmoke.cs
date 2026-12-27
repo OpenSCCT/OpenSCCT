@@ -45,6 +45,7 @@ public sealed class AccountLightSmoke : SmokeTest
     private string? _title;
     private string _copied = string.Empty;
     private bool _browser, _wide;
+    private ulong _openedAt;
     private PlayRoot? _play;
     private long _tick;
     private int _round;
@@ -427,7 +428,20 @@ public sealed class AccountLightSmoke : SmokeTest
         if (_frames == SettleFrames)
         {
             menu.HelpActions = new ProjectLinkActions(_ => true, _ => { });
-            _play.Menu!.Open();
+            // The menu takes no press in its first half second.
+            if (_openedAt == 0)
+            {
+                _play.Menu!.Open();
+                _openedAt = Time.GetTicksMsec();
+            }
+
+            if (Time.GetTicksMsec() < _openedAt + 700)
+            {
+                _frames--;
+                return SmokeResult.Running;
+            }
+
+            _openedAt = 0;
             menu.HelpButton!.EmitSignal(BaseButton.SignalName.Pressed);
         }
         else if (_frames == SettleFrames * 2)
