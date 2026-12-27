@@ -15,6 +15,7 @@ public sealed partial class MercAi
 
     private SBombTargetObjectiveTrigger? ArmedBomb()
     {
+        if (World.FreeForAll) return null;
         SBombTargetObjectiveTrigger? best = null;
         float distance = float.MaxValue;
         NavGraph graph = Follower.Graph;

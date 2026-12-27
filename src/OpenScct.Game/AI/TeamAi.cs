@@ -240,6 +240,13 @@ public sealed partial class TeamAi
             return false;
         }
 
+        if (_bot.World.FreeForAll)
+        {
+            // Everyone on this side is a rival: nobody is helped or waited for.
+            if (Goal != TeamGoal.None) CallOff();
+            return false;
+        }
+
         if (_follower is null || !ReferenceEquals(_follower.Graph, _bot.World.NavFor(pawn is SPawnAttaque)))
             _follower = Follow(new NavFollower(_bot.World, pawn is SPawnAttaque), pawn is SPawnAttaque);
         if (pawn.Physics is EPhysics.PHYS_OnPipe or EPhysics.PHYS_OnLadder)

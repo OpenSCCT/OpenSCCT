@@ -491,7 +491,7 @@ public sealed partial class AiController
             {
                 // A merc takes a clone for a spy until it is gone; a spy knows his own side's.
                 if (p is Svm.SpyClone ? !spy && !p.bDeleteMe
-                    : !p.bDeleteMe && p.Health > 0 && !ReferenceEquals(p, _pawn) && (p is SPawnAttaque) != spy)
+                    : !p.bDeleteMe && p.Health > 0 && !ReferenceEquals(p, _pawn) && (World.FreeForAll || (p is SPawnAttaque) != spy))
                 {
                     _enemies.Add(p);
                 }
@@ -557,7 +557,9 @@ public sealed partial class AiController
             ReadMarks(now);
         }
 
-        if (pawn is SPAWNDEFENSE)
+        // In a deathmatch no radar tells of spies and nobody is a mate.
+        bool free = World.FreeForAll;
+        if (pawn is SPAWNDEFENSE && !free)
         {
             MercAlerts(pawn, now);
             HearSnares(eye, now);
@@ -569,7 +571,7 @@ public sealed partial class AiController
         {
             AiNoise noise = noises[i];
             // A team mate's rifle within earshot: something is going on there.
-            if (pawn is SPAWNDEFENSE && noise.Instigator is SPAWNDEFENSE { Health: > 0 } firing && !ReferenceEquals(firing, pawn) &&
+            if (pawn is SPAWNDEFENSE && !free && noise.Instigator is SPAWNDEFENSE { Health: > 0 } firing && !ReferenceEquals(firing, pawn) &&
                 !noise.FromMakeNoise && noise.Radius >= AiK.MateFireRadius && (noise.Location - eye).SizeSquared() < noise.Radius * noise.Radius)
             {
                 MateAlertAt = now;
@@ -577,7 +579,7 @@ public sealed partial class AiController
             }
 
             // The snares are heard on their own account (HearSnares).
-            if (noise.Source is SNoiseEmitter || noise.Instigator is not { } who || ReferenceEquals(who, pawn) || who.Health <= 0 || (who is SPawnAttaque) == (pawn is SPawnAttaque))
+            if (noise.Source is SNoiseEmitter || noise.Instigator is not { } who || ReferenceEquals(who, pawn) || who.Health <= 0 || !free && (who is SPawnAttaque) == (pawn is SPawnAttaque))
             {
                 continue;
             }

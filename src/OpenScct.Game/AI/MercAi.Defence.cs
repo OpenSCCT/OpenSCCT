@@ -79,7 +79,7 @@ public sealed partial class MercAi
 
         _setupAt = now;
         _setup = false;
-        if (!CanTrap())
+        if (World.FreeForAll || !CanTrap())
         {
             return false;
         }
@@ -104,7 +104,7 @@ public sealed partial class MercAi
     /// </summary>
     private bool LeftToMate(AiContact contact, float now)
     {
-        if (contact.Visible || Difficulty.Teamwork <= .3f || now - Bot.HurtAt < 3f)
+        if (World.FreeForAll || contact.Visible || Difficulty.Teamwork <= .3f || now - Bot.HurtAt < 3f)
         {
             return false;
         }
@@ -138,6 +138,12 @@ public sealed partial class MercAi
 
     private void Guard(float now, ref AiPlan plan)
     {
+        if (World.FreeForAll)
+        {
+            Roam(now, ref plan);
+            return;
+        }
+
         RefreshSector(now);
         if (DefendWithTrap(now, ref plan)) return;
         // This objective has its traps and another still lacks them: on to that one now.

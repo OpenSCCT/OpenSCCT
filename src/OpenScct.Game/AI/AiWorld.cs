@@ -140,11 +140,11 @@ public sealed partial class AiWorld
         if (_bots.Remove(bot)) bot.Retire();
     }
 
-    public bool HasOrderRecipients(int team) => _bots.Exists(bot => bot.Team == team && bot.Route is null && !bot.Controller.bDeleteMe);
+    public bool HasOrderRecipients(int team) => !FreeForAll && _bots.Exists(bot => bot.Team == team && bot.Route is null && !bot.Controller.bDeleteMe);
 
     public AiController? IssueOrder(SPlayerController player, int team, AiOrder order, FVector location)
     {
-        if (player.Pawn is not SBasePawn requester || team is < 0 or > 1) return null;
+        if (FreeForAll || player.Pawn is not SBasePawn requester || team is < 0 or > 1) return null;
         var candidates = new List<(AiController Bot, float Cost)>();
         foreach (AiController bot in _bots)
         {
@@ -248,6 +248,7 @@ public sealed partial class AiWorld
         _workCharged = 0;
         for (int i = _bots.Count - 1; i >= 0; i--)
             if (_bots[i].Controller.bDeleteMe) Forget(_bots[i]);
+        ReadSides();
         Match.Refresh();
         FollowOpenings();
         _smokes.Clear();
@@ -562,6 +563,10 @@ public sealed class AiTeamBoard
     }
 
     public int Team { get; }
+
+    /// <summary>False where everyone plays for himself: nothing is called and no claim counts.</summary>
+    public bool Shared { get; internal set; } = true;
+
     private readonly Dictionary<SComputerObjectiveTrigger, (AiController Lead, AiController Helper, FVector Screen, float HoldUntil, float Expires)> _smokePlays = new();
 
     internal bool ReserveSmoke(SComputerObjectiveTrigger target, AiController lead, AiController helper, FVector screen, float now)
@@ -606,6 +611,7 @@ public sealed class AiTeamBoard
 
     public void Call(Pawn enemy, FVector position, float time, object from)
     {
+        if (!Shared) return;
         for (int i = 0; i < _callouts.Count; i++)
         {
             if (ReferenceEquals(_callouts[i].Enemy, enemy))
@@ -639,6 +645,7 @@ public sealed class AiTeamBoard
     public bool Claim(Actor target, object owner)
     {
         ArgumentNullException.ThrowIfNull(target);
+        if (!Shared) return true;
         if (_claims.TryGetValue(target, out object? holder) && !ReferenceEquals(holder, owner))
         {
             return false;
@@ -649,12 +656,13 @@ public sealed class AiTeamBoard
     }
 
     public bool IsClaimedByOther(Actor target, object owner) =>
-        _claims.TryGetValue(target, out object? holder) && !ReferenceEquals(holder, owner);
+        Shared && _claims.TryGetValue(target, out object? holder) && !ReferenceEquals(holder, owner);
 
     public void ClaimSearch(FVector at, object owner, float now) => _searchClaims[owner] = (at, now + 2f);
 
     public bool SearchClaimedByOther(FVector at, object owner, float now)
     {
+        if (!Shared) return false;
         foreach (KeyValuePair<object, (FVector At, float Until)> claim in _searchClaims)
         {
             if (!ReferenceEquals(claim.Key, owner) && claim.Value.Until > now &&
