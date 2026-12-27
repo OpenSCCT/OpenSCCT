@@ -73,6 +73,7 @@ or practice is disabled. These commands are unavailable in ordinary matches and 
 | [src/OpenScct.Game/AI/TeamAi.cs](../src/OpenScct.Game/AI/TeamAi.cs) | team play: revive, heal and unspy a mate, climb on a mate's boost or hoist, offer a boost |
 | [src/OpenScct.Game/AI/AiDifficulty.cs](../src/OpenScct.Game/AI/AiDifficulty.cs), `AiK.cs` | presets and constants (decoded ones carry their provenance) |
 | [src/OpenScct.Bots/ServerBots.cs](../src/OpenScct.Bots/ServerBots.cs) | adds bots to a `ServerHost` (login, per-tick drive) |
+| [src/OpenScct.Game/AI/AiEmfView.cs](../src/OpenScct.Game/AI/AiEmfView.cs), `MercAi.Through.cs`, `SpyAi.Emf.cs`, [MapEmfView.cs](../src/OpenScct.Server/Maps/MapEmfView.cs) | what EMF shows through, the look and the burst through cover, the spy's answer |
 | [src/OpenScct.Bots/AiNavCache.cs](../src/OpenScct.Bots/AiNavCache.cs), `AiMapLight.cs` | graphs per map content hash with a disk cache; lights from `render/lighting.json` |
 | [src/OpenScct.Bots/AiBotMatch.cs](../src/OpenScct.Bots/AiBotMatch.cs) | a headless bot-versus-bot match with a report |
 | [game/Scripts/Play](../game/Scripts/Play) | `--bots=` and `--difficulty=` for offline play |
@@ -92,8 +93,9 @@ network test players for the netcode checks (docs/NETCODE.md, "Bot matches").
 3. A line: from the eye (location + 60 standing, + 30 crouched) to five body samples (head, chest, feet, shoulders)
    through level geometry and movers; each sample must also be on screen. A prone body's samples follow the body
    along the floor, below its unchanged collision cylinder's centre. The share that is open scales strength. Smoke clouds (a 300 uu
-   sphere round each `SSmokeEmitter`) block normal, night and motion vision; thermal sees through at 0.8; EMF draws no
-   particles.
+   sphere round each `SSmokeEmitter`) block normal, night and motion vision; thermal sees through at 0.8. EMF draws no
+   particles, yet a cloud blocks it for the bots too (a play choice). In EMF the line also passes what that picture
+   shows through: see "Seeing and shooting through cover".
 4. Lit enough, by vision mode:
 
 | Mode (RendMap) | Shows the target when |
@@ -102,9 +104,9 @@ network test players for the netcode checks (docs/NETCODE.md, "Bot matches").
 | Night (34) | as normal with the light boosted: `(L + 1.4 x 30 / 255) x 4` (the mode's boost and post gain) |
 | Thermal (36) | always (pawns are hot), strength `1 - d / 5000` |
 | Motion (37) | the normal scene is still drawn under the blurred colour pass: ordinary body sight at 0.65 strength, plus the bot's own tracker brackets at full strength (`AiMotionSense`, spec/equipment/motion-tracking.md). A stationary or prone body can therefore be seen without a lock. Fully cloaked spy bodies are hidden, matching the renderer. A lock out of view is only a beep |
-| EMF (38) | a spy only with its electronics on (`PawnVision.IsSpyEmfVisible`: weapon out, goggles on, binoculars, spy bullet, cloak, phosphorus); mercs always |
+| EMF (38) | a spy only with its electronics on (`PawnVision.IsSpyEmfVisible`: weapon out, goggles on, binoculars, spy bullet, cloak, phosphorus); mercs always. Nobody past 2000 uu: the EMF pass fades into its fog from 1500 uu |
 
-A spy whose camo suit is up (`AiSight.IsCloaked`) shows to a merc in EMF only, at any distance and in any light (night
+A spy whose camo suit is up (`AiSight.IsCloaked`) shows to a merc in EMF only, in any light (night
 vision, which mercs do not have, draws the body whole as the renderer does); a suit fading in
 or out hides him in proportion (`GlassEffect`). A touch, a noise and a tracker bracket taken before he cloaked still
 count, as they do for a player. No other knowledge path gives him away: a hidden spy is not called out, and a merc has
@@ -185,7 +187,47 @@ collision centre, and uses normal vision and the torch when appropriate.
 
 A merc with `GadgetUse` 0.5 or more, where the rules allow EMF, looks through it for 2.2 s when a spy he had confirmed
 within 4 s is gone from a place in open view, and every 7 to 12 s at the end of a search that shows nothing. He keeps
-it while it shows somebody, and does not throw a grenade at the empty place first.
+it while it shows somebody, and does not throw a grenade at the empty place first. On his way through a search he also
+looks when see-through cover hides the place he is after, or when he has just heard somebody in a lit place in plain
+view and nobody is to be seen there.
+
+### Seeing and shooting through cover
+
+`AiEmfView.cs`, `MercAi.Through.cs`, `SpyAi.Emf.cs`; the map's part is read by `MapEmfView.cs` in OpenScct.Server.
+
+**What EMF shows through** is what the renderer draws (docs/RENDERING.md, vision modes). An actor with `EMFOpacity` 0 is
+not drawn. Below 0.99 it is blended over what is behind it by that share. From 0.99 up it is solid. Movers and game
+objects carry the value; still scenery has it in `render/world.glb`, matched to its collider by the collision data's CSRC
+chunk. A translucent material hides half of that (estimated: the glass textures average an alpha near 0.45). BSP walls
+are always solid. `AiWorld.EmfThrough` multiplies what each thing leaves; below a tenth nothing is made out. So a wood
+crate of the Bank (0.8) shows a glowing spy faintly, and two in a row hide him. The strength of a look falls with it.
+The rules of the mode stay: a spy with his electronics off does not show, and a host who forbids EMF has none. A server
+without the render part, or a map converted without the CSRC chunk, treats still scenery as solid.
+
+**The look.** When the place a contact was at within 8 s, or the place the search has come to, is behind such
+cover within 1500 uu, the merc stops, turns to it, puts EMF on and watches it for the 2.2 s of a sweep
+(`EmfWouldShow`). The usual 5 to 10 s pass before the next.
+
+**What a bullet passes** (`ThroughShot.Reaches`) is asked of the shot's own trace: actors with `bBulletGoTru` (curtains,
+grilles, fences, the factory's windows) and one fake ceiling panel. A breakable object with at most 60 hit points counts
+as passed when bullets open it. Everything else stops the bullet. No blind burst is fired where it would meet an
+objective's device or something that blows up, up to 700 uu behind the spy. A team mate in that line holds it as well.
+
+**The burst.** A merc who saw a spy within 2.5 s, or heard or was told of one within 1.5 s, and has him behind such cover
+within 1800 uu, may shoot at that place. He aims at the body he last saw or the place he heard, never at where the spy is
+now. One roll per contact holds for 4 s:
+
+| | Easy | Normal | Hard | Expert |
+|---|---|---|---|---|
+| Shoots | 10 % | 35 % | 70 % | 95 % |
+| Bursts | 1 | 2 | 3 | 4 |
+
+He waits for his reaction time, has the aim error of a target just acquired and stands while he fires. A merc still
+setting up his mines does this for a spy he saw, not for a noise. A spy he sees in EMF through cover that bullets pass is
+an ordinary target; when the cover stops them he walks to a clear spot as for any other.
+
+**Spies.** A spy who sees a merc with the EMF glow facing him within 2000 uu, nothing solid between, turns his goggles off
+(`WatchedInEmf`).
 
 ### Searching after a lost contact (`AiSearch`)
 
@@ -734,6 +776,9 @@ of bots. Constants are in `AiK`.
   decision; the decision takes the arc the sweep found.
 - **A spy's scan of the other objectives** (`SpyAi.Objectives.cs`): asked again after 2, 4, then every 8 s while the
   same objectives stay out of reach, instead of every second.
+- **Looks through cover** (`AiWorld.EmfThrough`, `ThroughShot`): the second trace of an EMF look runs only when the
+  open line is blocked. The merc asks whether a burst or an EMF look is worth it four times a second, not every tick. Each
+  such trace is charged.
 - **Hide and wander spots** (`AiBrain.ReachableAround`): picked among nodes the spy can walk to, not by radius alone.
 
 Not metered: the walk to a door's switch (`DoorAi`), the team goals' routes and ping orders (`TeamAi`), the route

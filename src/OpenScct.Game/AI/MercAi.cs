@@ -554,6 +554,13 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
+        if (ThroughCover(now, ref plan))
+        {
+            Reload(ref plan);
+            Lights(now, ref plan);
+            return;
+        }
+
         switch (Goal)
         {
             case GEngage:
@@ -1569,7 +1576,8 @@ public sealed partial class MercAi : AiBrain
 
     /// <summary>
     /// A short look through EMF, the one way to see a camo suit: where a spy in plain view was gone from one moment to
-    /// the next, and now and then at the end of a search that shows nothing. EMF shows no spy whose electronics are
+    /// the next, at a place behind something it sees through (<see cref="EmfWouldShow"/>), and now and then at the end
+    /// of a search that shows nothing. EMF shows no spy whose electronics are
     /// off, so the look is short and the normal view comes back. True while it has the goggles.
     /// </summary>
     private bool EmfSweep(float now, int mode, ref AiPlan plan)
@@ -1594,7 +1602,8 @@ public sealed partial class MercAi : AiBrain
             return false;
         }
 
-        if (!Vanished(lost, now) && _investigateArrived < 0f) return false;
+        _emfAtSpot = false;
+        if (!Vanished(lost, now) && _investigateArrived < 0f && !EmfWouldShow(lost, now)) return false;
         plan.Keys.Press(AiCommand.SwitchHeadset, 2);
         _visionAt = now;
         _emfUntil = now + MercAiK.EmfSweepSeconds;

@@ -28,7 +28,8 @@ public readonly record struct AiSighting(bool Visible, float Strength, float Dis
 /// faces the observer plus every torch on it; night vision boosts the light; thermal shows heat through smoke and in
 /// the dark, fading with depth; motion vision retains the blurred normal scene, supplemented by the tracker's locks;
 /// EMF shows only electronics (a spy with its weapon out, its
-/// goggles on, binoculars, a spy bullet, a cloak or a phosphorus mark). Nothing hidden is read (no position of a pawn
+/// goggles on, binoculars, a spy bullet, a cloak or a phosphorus mark), up to its fog and through what the EMF picture
+/// draws see-through (<see cref="AiEmfView"/>). Nothing hidden is read (no position of a pawn
 /// out of view, no state of another player's controller).
 /// </summary>
 public static class AiSight
@@ -91,9 +92,15 @@ public static class AiSight
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(difficulty);
-        // Of a merc's views only EMF shows a camo suit that is up, at any distance and in any light. (The tracker's
+        // Of a merc's views only EMF shows a camo suit that is up, in any light. (The tracker's
         // brackets, a touch and a noise are read elsewhere.) Night vision, which no merc has, draws the body whole.
         if (mode is not (AiVisionMode.Emf or AiVisionMode.Night) && IsCloaked(target))
+        {
+            return default;
+        }
+
+        bool emf = mode == AiVisionMode.Emf;
+        if (emf && target is SPawnAttaque electronics && !PawnVision.IsSpyEmfVisible(electronics))
         {
             return default;
         }
@@ -117,6 +124,13 @@ public static class AiSight
             range = SvmMath.Min(range, AiK.ThermalRange);
         }
 
+        // The EMF pass has a fog of its own, by true distance: the scope does not see past it.
+        float fog = emf ? AiEmfView.FogLeaves(distance) : 1f;
+        if (fog <= 0f)
+        {
+            return default;
+        }
+
         // Through the scope the picture is larger: the target is judged at the distance it appears at.
         float shown = distance / SvmMath.Max(1f, zoom);
         if (shown > range)
@@ -130,6 +144,7 @@ public static class AiSight
         // modes must not refresh a hidden body's pose; tracker brackets are handled separately.
         bool smokeBlocks = mode != AiVisionMode.Thermal;
         int open = 0;
+        float shows = 0f;
         bool prone = target is SBasePawn { bLyingOnGround: true };
         FVector along = new FRotator(0, target.Rotation.Yaw, 0).Vector();
         FVector across = new FRotator(0, target.Rotation.Yaw + 16384, 0).Vector();
@@ -140,9 +155,11 @@ public static class AiSight
                 ? prone ? center + along * ((i - 1) * target.CollisionHeight * 0.55f)
                     : center + new FVector(0f, 0f, target.CollisionHeight * HeightFractions[i])
                 : center + across * ((i == 3 ? -1f : 1f) * target.CollisionRadius * 0.7f);
-            if (InView(p - eye, view, fovDegrees) && world.LineOpen(eye, p) && !(smokeBlocks && world.SmokeBetween(eye, p)))
+            if (InView(p - eye, view, fovDegrees) && (emf ? world.EmfThrough(eye, p) : world.LineOpen(eye, p) ? 1f : 0f) is > 0f and var through &&
+                !(smokeBlocks && world.SmokeBetween(eye, p)))
             {
                 open++;
+                shows += through;
             }
         }
 
@@ -166,12 +183,8 @@ public static class AiSight
 
                 break;
             case AiVisionMode.Emf:
-                if (target is SBasePawn sp && target is SPawnAttaque && !PawnVision.IsSpyEmfVisible(sp))
-                {
-                    return default;
-                }
-
-                strength = 1f - shown / (range + 1f);
+                // A faint picture behind something see-through takes longer to make out.
+                strength = (1f - shown / (range + 1f)) * fog * SvmMath.Min(1f, shows / open * AiK.EmfThroughGain);
                 break;
             case AiVisionMode.Motion:
                 // The renderer still draws the normal scene (docs/RENDERING.md, vision modes). The blurred colour

@@ -1866,6 +1866,7 @@ public sealed partial class SpyAi : AiBrain
         int want = smoke && thermal ? SGoggle.REN_ThermalVision
             : light < 0.12f && !smoke ? night ? SGoggle.REN_NightVision : thermal ? SGoggle.REN_ThermalVision : SGoggle.REN_DynLight
             : SGoggle.REN_DynLight;
+        if (want != SGoggle.REN_DynLight && WatchedInEmf()) want = SGoggle.REN_DynLight;
         if (want == mode)
         {
             return;

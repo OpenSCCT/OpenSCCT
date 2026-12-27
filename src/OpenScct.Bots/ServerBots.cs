@@ -170,6 +170,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         World = new AiWorld(Host.World.Level, physics.Collision, spyNav, mercNav, light);
         World.SetOpenings(spy: true, spyWays);
         World.SetOpenings(spy: false, mercWays);
+        World.EmfView = maps.GetEmfView(Host.Map.Name);
         AiWorld.Install(World);
         for (int i = 0; i < Settings.Bots.Count; i++)
         {
