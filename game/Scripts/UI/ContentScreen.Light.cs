@@ -333,7 +333,7 @@ public partial class ContentScreen
                 MapState.Downloaded => "It is ready to play.",
                 MapState.UpdateAvailable => "Everyone in a session needs the same version.",
                 MapState.InGame => "It came with your game files.",
-                MapState.Unlisted => "The online list no longer has it.",
+                MapState.Unlisted => LightIndex is null ? "It is ready to play." : "The online list no longer has it.",
                 _ when steam => "Build this map in the OpenSCCT launcher.",
                 _ when entry.Map!.SteamRecipe is not null => "It is built from your own Steam copy of the game.",
                 _ => "Download it to host it, join it or explore it.",
