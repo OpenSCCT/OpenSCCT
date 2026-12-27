@@ -655,7 +655,7 @@ public sealed class MercHudPage : HudPage
                 HudK.MercColour);
         }
 
-        ExtraText("Extras/Vision", s.VisionName, new Rect4(49f, 326f, 178f, 340f), MagmaAnchor.Left, MagmaAlign.Center,
+        ExtraText("Vision/Name", s.VisionName, new Rect4(49f, 326f, 178f, 340f), MagmaAnchor.Left, MagmaAlign.Center,
             HudK.MercColour);
     }
 }

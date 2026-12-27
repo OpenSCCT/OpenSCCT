@@ -172,6 +172,7 @@ public partial class App : Node
         GetTree().Root.CallDeferred(Node.MethodName.AddChild, new OpenScctGame.Options.PadMirror());
         AddChild(new OpenScctGame.Audio.MenuFeedback { Name = "MenuFeedback" });
         AddChild(new OpenScctGame.Options.AccessibilityRuntime { Name = "AccessibilityRuntime" });
+        AddChild(new UI.ScreenshotTaker { Name = "ScreenshotTaker" });
 
         // The player's saved gear and the gear-change HUD line on every level the game loads (spec/additions/gear-change.md).
         OpenScctGame.Play.Session.PlayMapLoader.AddLevelServices = OpenScctGame.Play.GearServices.Install;

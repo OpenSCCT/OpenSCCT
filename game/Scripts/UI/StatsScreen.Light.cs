@@ -308,7 +308,7 @@ public partial class StatsScreen
         {
             CareerMatch match = matches[i];
             string map = MapTitles.Of(maps, match.Map);
-            var row = new LightMatchRow("Match" + i, match, map.Length > 0 ? MenuSessions.Spoken(map) : "Unknown map", CreateSessionModel.ModeName((EGameMode)(byte)match.Mode),
+            var row = new LightMatchRow("Match" + i, match, map.Length > 0 ? MenuSessions.Spoken(map) : "Unknown map", CreateSessionModel.ModeName(CareerModel.ModeOf(match.Mode)),
                 MapImages.Preview(maps, match.Map), () => OpenMatch(match));
             _matchRows.Add(row);
             _matchList!.AddChild(row);

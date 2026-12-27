@@ -325,7 +325,9 @@ public sealed class ClientMoves
 
         EPhysics physics = Pawn.Physics;
         SavedMove saved = SavedMoves.Add(TimeStamp, Pawn.Location, physics, (byte)(DiversInfos & 3));
-        saved.DeltaTime = Modern ? Math.Max(0f, fPendingDeltaTime)
+        // A second split after one with no time left, or the step without input after a split, would charge the
+        // frame again: together this tick's moves are one step.
+        saved.DeltaTime = Transport is SequencedMoveTransport { RemainingStep: var left } ? Math.Clamp(fPendingDeltaTime, 0f, left)
             : fPendingDeltaTime > 0f ? fPendingDeltaTime : Sim.DeltaTime;
         saved.SavedVelocity = Pawn.Velocity; saved.SavedBase = Pawn.Base;
         saved.Acceleration = Accel; saved.Jump = Controller.bPressedJump;

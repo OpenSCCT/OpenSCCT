@@ -130,7 +130,7 @@ public sealed class SpyHudPage : HudPage
     protected override void DrawExtras(HudSnapshot s)
     {
         // Above the gadget box (462, 369), right anchored like it.
-        ExtraText("Extras/Vision", s.VisionName, new Rect4(462f, 350f, 591f, 366f), MagmaAnchor.Right, MagmaAlign.Center,
+        ExtraText("Vision/Name", s.VisionName, new Rect4(462f, 350f, 591f, 366f), MagmaAnchor.Right, MagmaAlign.Center,
             HudK.SpyColour);
     }
 }

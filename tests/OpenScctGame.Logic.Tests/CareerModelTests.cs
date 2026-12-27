@@ -88,6 +88,25 @@ public class CareerModelTests
         }
     }
 
+    [Theory]
+    [InlineData(1, 0, false, "Won")]
+    [InlineData(1, 1, false, "Lost")]
+    [InlineData(-1, 1, false, "Mercs won")]
+    [InlineData(9, 0, false, "Spies won")]
+    [InlineData(1, 255, false, "Stopped")]
+    [InlineData(1, 0, true, "Left early")]
+    public void AMatchNamesASideOnlyWhenTheRecordDoes(int own, int winner, bool left, string outcome)
+    {
+        var record = new ArchivedScoreboard
+        {
+            LocalParticipantId = own, LeftEarly = left,
+            Scoreboard = new RoundScoreboard { Map = "Stee", Winner = winner, Completed = true, Rows = [new() { ParticipantId = 1, Team = 0 }] },
+        };
+        CareerMatch match = CareerModel.Match(record);
+        Assert.Equal(outcome, match.Outcome);
+        Assert.Equal(own == 1 ? 0 : null, match.Team);
+    }
+
     [Fact]
     public void DaysReadAsPeopleSayThem()
     {

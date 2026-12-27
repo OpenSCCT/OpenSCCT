@@ -24,7 +24,7 @@ public partial class DemosScreen
     private readonly Dictionary<long, MatchHistoryEntry> _cloudHistory = new();
     private Task<MatchHistoryPage>? _historyRequest;
     private Task<MatchHistoryDetails>? _detailsRequest, _reconcileRequest;
-    private RoundScoreboardDialog? _historyDialog;
+    private Node? _historyDialog;
     private ArchivedScoreboard? _historyDialogEntry;
     private string? _historyError;
     private readonly Queue<string> _reconcile = new();
@@ -39,7 +39,13 @@ public partial class DemosScreen
     {
         _historyIdentity = HistoryIdentity;
         _history.Clear();
-        if (AccountSettings.Isolated && PreviewHistory is { } preview) { _history.AddRange(preview); return; }
+        if (AccountSettings.Isolated && PreviewHistory is { } preview) 
+        {
+            _history.AddRange(preview);
+            foreach (MatchHistoryEntry entry in PreviewCloud ?? []) _cloudHistory[entry.Id] = entry;
+            return;
+        }
+
         _history.AddRange(ScoreboardHistory.Read());
         // A copied v3 recording carries a trustworthy round ID and final board without requiring playback.
         foreach (var (demo, _) in _local)
@@ -73,6 +79,12 @@ public partial class DemosScreen
 
     private void SelectHistory()
     {
+        if (LightLook)
+        {
+            FrontEnd.ShowMatchHistory(GetTree());
+            return;
+        }
+
         _historySelected = true;
         _advanceHistoryPage = false;
         _historyPage = 0;
@@ -92,7 +104,8 @@ public partial class DemosScreen
         _historyRequest = AccountService.Call(c => c.MatchHistoryAsync(page, _lifetime.Token));
     }
 
-    private IEnumerable<HistoryItem> HistoryItems()
+    /// <summary>This PC's records and the account's history, each match once.</summary>
+    private IEnumerable<HistoryItem> AllHistory()
     {
         var items = new Dictionary<string, HistoryItem>();
         foreach (var entry in _history) items[ScoreboardArchive.Identity(entry)] = new(entry,
@@ -113,7 +126,12 @@ public partial class DemosScreen
             string key = ScoreboardArchive.Identity(record);
             items[key] = items.TryGetValue(key, out var found) ? found with { CloudId = entry.Id } : new(record, entry.Id);
         }
-        var filtered = items.Values.Where(e => Matches(ModeName(e.Record.Scoreboard.Mode), e.Record.Scoreboard.Map,
+        return items.Values;
+    }
+
+    private IEnumerable<HistoryItem> HistoryItems()
+    {
+        var filtered = AllHistory().Where(e => Matches(ModeName(e.Record.Scoreboard.Mode), e.Record.Scoreboard.Map,
             MapTitle(e.Record.Scoreboard.Map), e.Record.Scoreboard.Server, string.Join(" ", e.Record.Scoreboard.Rows.Select(r => r.Name))));
         return _order.Selected == 1 ? filtered.OrderBy(e => e.Record.Scoreboard.StartedUtc) : filtered.OrderByDescending(e => e.Record.Scoreboard.StartedUtc);
     }
@@ -243,7 +261,7 @@ public partial class DemosScreen
             var identity = HistoryIdentity;
             if (_historyDialogEntry is { } shown && !ScoreboardArchive.VisibleTo(shown, identity.Master, identity.Account))
             {
-                if (GodotObject.IsInstanceValid(_historyDialog)) { _historyDialog!.Hide(); _historyDialog.QueueFree(); }
+                if (GodotObject.IsInstanceValid(_historyDialog)) { (_historyDialog as Window)?.Hide(); (_historyDialog as Control)?.Hide(); _historyDialog!.QueueFree(); }
                 _historyDialog = null;
                 _historyDialogEntry = null;
             }

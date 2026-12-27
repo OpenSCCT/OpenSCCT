@@ -27,7 +27,7 @@ public sealed class HudAreasSmoke : SmokeTest
 {
     public const string TestName = "hud-areas";
     private const string Mall = "Map12";
-    private static readonly string[] RoleAreas = ["show_location", "teammate_names", "area_interaction", "area_coop", "area_chat", "area_radar"];
+    private static readonly string[] RoleAreas = ["show_location", "teammate_names", "area_interaction", "area_coop", "area_vision", "area_chat", "area_radar"];
     private PlayRoot? _root;
     private OptionsMenu? _options;
     private bool _mall;

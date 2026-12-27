@@ -50,9 +50,15 @@ public partial class DemosScreen : MenuPage
     public override void _Ready()
     {
         Name = "Demos";
-        BuildFrame("Demos", 1180f, responsive: true);
         _protocol = OpenScct.Server.NetClasses.Create().ComputeProtocolHash();
         _maps = new MapCatalog([.. App.From(this).Options.MapRoots, .. MapImages.Default.Roots]);
+        if (StartWithHistory && LightLook)
+        {
+            BuildLight();
+            return;
+        }
+
+        BuildFrame("Demos", 1180f, responsive: true);
         Body.AddThemeConstantOverride("separation", 12);
         var introduction = Card(Body, "DemoLibraryHeader");
         var heading = new HBoxContainer();
@@ -144,8 +150,11 @@ public partial class DemosScreen : MenuPage
         FitLibrary();
     }
 
+    private static bool LightLook => UiStyle.IsLight && !OperatingSystem.IsBrowser();
+
     public override void _ExitTree()
     {
+        _frame?.Release();
         _lifetime.Cancel();
         _lifetime.Dispose();
     }
@@ -153,7 +162,8 @@ public partial class DemosScreen : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
-        FitLibrary();
+        if (_light) ProcessLight();
+        else FitLibrary();
         if (_listing is { IsCompleted: true } listing)
         {
             _listing = null;
@@ -234,6 +244,12 @@ public partial class DemosScreen : MenuPage
 
     private void Render()
     {
+        if (_light)
+        {
+            RenderLight();
+            return;
+        }
+
         Clear(_cards);
         _downloadButtons.Clear();
         _historyTab.SetPressedNoSignal(_historySelected);
@@ -427,8 +443,9 @@ public partial class DemosScreen : MenuPage
     public void ShowStatus(string text)
     {
         _status.Text = text;
-        _status.Modulate = UiStyle.MenuFocus;
         _statusPanel.Visible = text.Length > 0;
+        if (_light) return;
+        _status.Modulate = UiStyle.MenuFocus;
         if (text.Length > 0) Callable.From(() =>
         {
             if (IsInsideTree() && !IsQueuedForDeletion())
@@ -439,7 +456,7 @@ public partial class DemosScreen : MenuPage
     public void ShowError(string text)
     {
         ShowStatus(text);
-        _status.Modulate = new Color(1f, 0.68f, 0.54f);
+        if (!_light) _status.Modulate = new Color(1f, 0.68f, 0.54f);
     }
 
     private void Empty(string title, string message, string? action = null, Action? pressed = null, bool reset = false)

@@ -149,7 +149,11 @@ public sealed partial class BindingInput : Node
             GodotKeys.ToIk(input) is not { } physical) return;
         bool pressed = input.IsPressed();
         if (!pressed) _gameplayBlocked.Remove(physical);
-        var events = _state.Update(_layout, physical, pressed, GodotKeys.ModifiersOf(input), CaptureSuspended);
+        IReadOnlyList<BindingInputEvent> events = Array.Empty<BindingInputEvent>();
+        // Windows tells a window only that Print Screen went up: the missing press comes first.
+        if (!pressed && physical == GodotKeys.PrintScreen && !_state.PhysicalDown.Contains(physical))
+            events = [.. _state.Update(_layout, physical, true, GodotKeys.ModifiersOf(input), CaptureSuspended)];
+        events = [.. events, .. _state.Update(_layout, physical, pressed, GodotKeys.ModifiersOf(input), CaptureSuspended)];
         string? selected = events.FirstOrDefault(e => e.Pressed).Key;
         _last = new BindingResolution(id, selected, events);
         foreach (var ev in events)

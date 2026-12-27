@@ -14,6 +14,9 @@ public static class DefaultKeyLayout
     public const string StockHackKey = "H";
     public const string AutoHackCommand = "ToggleAutoHack";
     public const string AutoHackBindingMarker = "; OpenSCCT auto hack binding v1";
+    public const string ScreenshotKey = "PrintScrn";
+    public const string ScreenshotCommand = "Screenshot";
+    public const string ScreenshotBindingMarker = "; OpenSCCT screenshot binding v1";
     public const string EnhancedDefaultsMarker = "; OpenSCCT Enhanced keyboard defaults v1";
 
     /// <summary>Both Enhanced Beta 3 and Beta 5 Default_kbd_0/1.ini layouts resolve to these same bindings.</summary>
@@ -50,7 +53,7 @@ public static class DefaultKeyLayout
         {
             (GearKey, "ChangeGear"), ("G", "SwapWeapon"), ("N", "ToggleTeammateNames"),
             ("CapsLock", "PushToTalk"), ("Y", "TeamPushToTalk"),
-            (SpyPerspectiveKey, "SwitchSpyPerspective"), (CloakKey, "Button bCloak"),
+            (SpyPerspectiveKey, "SwitchSpyPerspective"), (CloakKey, "Button bCloak"), (ScreenshotKey, ScreenshotCommand),
             // The old preset hacks on numpad minus; its double tap is the auto hack default added on load.
             (new BindingKey("GreyMinus", BindingModifiers.Double).Canonical, AutoHackCommand),
         })
@@ -94,6 +97,8 @@ public static class DefaultKeyLayout
             AddIfFree(layout, CloakKey, "Button bCloak");
         if (saved?.Contains(AutoHackBindingMarker, StringComparison.Ordinal) != true)
             AddIfFree(layout, new BindingKey(HackKey(layout), BindingModifiers.Double).Canonical, AutoHackCommand);
+        if (saved?.Contains(ScreenshotBindingMarker, StringComparison.Ordinal) != true)
+            AddIfFree(layout, ScreenshotKey, ScreenshotCommand);
         HubBindings.Upgrade(layout, saved);
         RemoveCommand(layout, "SwapWeapon");
         layout.UpgradeWheelBindings(wheelMode);

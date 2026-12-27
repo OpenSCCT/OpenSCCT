@@ -176,11 +176,23 @@ public partial class LightMatchRow : LightButton
     private readonly Label _map, _mode, _side, _outcome, _day;
     private readonly HBoxContainer _line;
     private readonly int? _team;
+    private readonly bool _tall;
+    private bool _hovering, _mouse, _double;
 
     public LightMatchRow() : this("LightMatchRow", null!, string.Empty, string.Empty, null, static () => { }) { }
 
-    public LightMatchRow(string name, CareerMatch match, string map, string mode, Texture2D? picture, Action pressed) : base(name, pressed, UiLight.Slate)
+    /// <param name="tall">The mode stands under the map and the day under the outcome: for a list beside other things.</param>
+    public LightMatchRow(string name, CareerMatch match, string map, string mode, Texture2D? picture, Action pressed, bool tall = false) : this(name, match, map, mode, picture, pressed, tall, new Holder()) { }
+
+    private LightMatchRow(string name, CareerMatch match, string map, string mode, Texture2D? picture, Action pressed, bool tall, Holder holder)
+        : base(name, () => holder.Row?.Press(pressed), UiLight.Slate)
     {
+        holder.Row = this;
+        _tall = tall;
+        FocusEntered += () =>
+        {
+            if (!_hovering) Chosen?.Invoke();
+        };
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _team = match?.Team;
         _line = new HBoxContainer { Name = "Line", MouseFilter = MouseFilterEnum.Ignore };
@@ -196,31 +208,82 @@ public partial class LightMatchRow : LightButton
             MouseFilter = MouseFilterEnum.Ignore,
         };
         _line.AddChild(_picture);
-        _map = Cell("Map", map, UiLight.Semi);
+        Container left = tall ? Stack("Names", expand: true) : _line;
+        _map = Cell(left, "Map", map, UiLight.Semi);
         UiLight.Trimmed(_map);
-        _mode = Cell("Mode", mode);
-        _side = Cell("Side", _team switch { 0 => "Spy", 1 => "Mercenary", _ => string.Empty }, UiLight.Semi);
-        _outcome = Cell("Outcome", match?.Outcome ?? string.Empty, UiLight.Semi);
-        _day = Cell("Day", match is null ? string.Empty : CareerModel.Day(match.When, DateTimeOffset.UtcNow));
-        _day.HorizontalAlignment = HorizontalAlignment.Right;
+        _mode = Cell(left, "Mode", mode);
+        if (tall) UiLight.Trimmed(_mode);
+        _side = Cell(_line, "Side", _team switch { 0 => "Spy", 1 => "Mercenary", _ => string.Empty }, UiLight.Semi);
+        Container right = tall ? Stack("End", expand: false) : _line;
+        _outcome = Cell(right, "Outcome", match?.Outcome ?? string.Empty, UiLight.Semi);
+        _day = Cell(right, "Day", match is null ? string.Empty : CareerModel.Day(match.When, DateTimeOffset.UtcNow));
+        if (!tall) _day.HorizontalAlignment = HorizontalAlignment.Right;
         TooltipText = map;
         AccessibilityName = string.Join(", ", new[] { map, mode, _side.Text, _outcome.Text, _day.Text }.Where(t => t.Length > 0));
         Relit = lit =>
         {
-            foreach (Label label in new[] { _map, _mode, _outcome }) label.AddThemeColorOverride("font_color", lit ? UiLight.Ink : UiLight.Text);
+            foreach (Label label in new[] { _map, _outcome }) label.AddThemeColorOverride("font_color", lit ? UiLight.Ink : UiLight.Text);
+            _mode.AddThemeColorOverride("font_color", lit ? UiLight.Ink : tall ? UiLight.Dim : UiLight.Text);
             _day.AddThemeColorOverride("font_color", lit ? UiLight.Ink : UiLight.Dim);
             _side.AddThemeColorOverride("font_color", _team == 1 ? lit ? UiLight.MercLit : UiLight.Merc : lit ? UiLight.SpyLit : UiLight.Spy);
         };
         Relight();
 
-        Label Cell(string cell, string text, Font? font = null)
+        Container Stack(string stack, bool expand)
+        {
+            var column = new VBoxContainer { Name = stack, Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+            if (expand) column.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            column.AddThemeConstantOverride("separation", -3);
+            _line.AddChild(column);
+            return column;
+        }
+
+        Label Cell(Container parent, string cell, string text, Font? font = null)
         {
             Label label = UiLight.Label(cell, text, 18, UiLight.Text, font);
             label.VerticalAlignment = VerticalAlignment.Center;
             label.SizeFlagsVertical = SizeFlags.Fill;
-            _line.AddChild(label);
+            parent.AddChild(label);
             return label;
         }
+    }
+
+    /// <summary>The row reached from the press handler, which the base constructor takes before the row exists.</summary>
+    private sealed class Holder
+    {
+        public LightMatchRow? Row { get; set; }
+    }
+
+    /// <summary>
+    /// For a list with details beside it: keys and a click choose the row, Enter and a double-click open it. A pointer that
+    /// only crosses the row changes nothing.
+    /// </summary>
+    public Action? Chosen { get; init; }
+
+    protected override void Hovered()
+    {
+        _hovering = true;
+        GrabFocus();
+        _hovering = false;
+    }
+
+    public override void _GuiInput(InputEvent @event)
+    {
+        base._GuiInput(@event);
+        if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } click)
+        {
+            _mouse = true;
+            _double = click.DoubleClick;
+        }
+        else if (@event is InputEventKey or InputEventJoypadButton) _mouse = _double = false;
+    }
+
+    private void Press(Action open)
+    {
+        bool only = Chosen is not null && _mouse && !_double;
+        _mouse = _double = false;
+        Chosen?.Invoke();
+        if (!only) open();
     }
 
     public string Outcome => _outcome.Text;
@@ -240,6 +303,14 @@ public partial class LightMatchRow : LightButton
         _day.CustomMinimumSize = new Vector2(compact ? 76f : medium ? 88f : 90f, 0f);
         foreach (Label label in new[] { _map, _mode, _side, _outcome, _day })
             label.AddThemeFontSizeOverride("font_size", compact ? 14 : medium ? 16 : label == _map ? 19 : 18);
+        if (_tall)
+        {
+            CustomMinimumSize = new Vector2(0f, compact ? 50f : medium ? 60f : 72f);
+            _mode.Visible = true;
+            _mode.CustomMinimumSize = Vector2.Zero;
+            foreach (Label label in new[] { _mode, _day }) label.AddThemeFontSizeOverride("font_size", compact ? 13 : medium ? 14 : 16);
+        }
+
         Relight();
     }
 }

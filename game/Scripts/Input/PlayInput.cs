@@ -473,6 +473,8 @@ public partial class PlayInput : Node
                 // Only its explicit target should run; the currently displayed gadget must stay idle.
                 if (targetedGadget && (a.Name.Equals("bAltFire", StringComparison.OrdinalIgnoreCase) || a.Name.Equals("AltFire", StringComparison.OrdinalIgnoreCase))) continue;
                 if (IsTeamPing(a)) continue;
+                // Taken by UI.ScreenshotTaker, in play and in menus alike.
+                if (a.Name.Equals(DefaultKeyLayout.ScreenshotCommand, StringComparison.OrdinalIgnoreCase)) continue;
                 if (a.Kind == KeyActionKind.Command && a.Name.Equals(UI.ControlActions.AutoHackCommand, StringComparison.OrdinalIgnoreCase))
                 {
                     // A setting, not a pawn command: the HUD's commands flip it and show the message.
