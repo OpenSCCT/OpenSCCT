@@ -101,6 +101,26 @@ public sealed class ChatRelay
         return true;
     }
 
+    /// <summary>
+    /// A bot's line to the people who play on its team (an OpenSCCT addition). The bots limit themselves, so it takes
+    /// nothing from what the players may write in a second. Spectators do not get it: they could pass it on.
+    /// </summary>
+    public void SayToTeam(int senderId, string name, byte team, string text)
+    {
+        string line = Clean(text);
+        if (line.Length == 0) return;
+        var chat = new ChatLine(EChatScope.TeamSay, senderId, name, team, line);
+        ControlMessage message = ControlMessage.Chat(chat);
+        foreach (PlayerSlot p in _players())
+        {
+            if (p.Controller?.PlayerReplicationInfo is { bOnlySpectator: false, Team: TeamInfo side } && side.TeamIndex == team &&
+                p.Connection.ReliableBunchesInFlight < TeamPingWire.MaxInFlight)
+                p.Connection.ControlChannel?.Send(message);
+        }
+
+        Relayed?.Invoke(chat);
+    }
+
     /// <summary>The game timer's BroadcastHandler.UpdateSentText, once a second of game time.</summary>
     [Uc("Engine.BroadcastHandler.UpdateSentText", Sha1 = "4668758fd42afc5cf93b4c1ccbf33fdd69dede31")]
     [PortOf("uc:Engine.BroadcastHandler:UpdateSentText", Spec = "spec/hud/chat.md#rules")]

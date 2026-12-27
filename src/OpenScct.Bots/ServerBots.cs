@@ -175,6 +175,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         World.SetOpenings(spy: false, mercWays);
         World.EmfView = maps.GetEmfView(Host.Map.Name);
         AiWorld.Install(World);
+        World.Said += OnSaid;
         for (int i = 0; i < Settings.Bots.Count; i++)
         {
             ServerBotSpec spec = Settings.Bots[i];
@@ -325,6 +326,12 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         // The loading page's report of a loaded client (the dedicated start gate waits for it).
         spc.PlayerWaitingToPlayToServer(true);
         return spc;
+    }
+
+    private void OnSaid(AiController bot, string line)
+    {
+        if (bot.Controller.PlayerReplicationInfo is { } pri)
+            Host.Chat.SayToTeam(pri.PlayerID, pri.PlayerName, (byte)(bot.Team & 1), line);
     }
 
     private void OnBeforeWorldTick(ServerHost host)

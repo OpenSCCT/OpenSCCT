@@ -620,6 +620,7 @@ public sealed partial class AiController
         }
 
         Memory.Decay(dt, Difficulty);
+        Talk(pawn, now);
     }
 
     // ---- view and stance -------------------------------------------------------------------------------------

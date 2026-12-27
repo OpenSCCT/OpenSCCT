@@ -468,6 +468,8 @@ public sealed partial class MercAi : AiBrain
                     if (mate < float.MaxValue) d -= mate;
                 }
 
+                // A person of the team is on his way to that one.
+                if (World.IsHumanTarget(t, 1)) d += 3000f;
                 if (d < bestD)
                 {
                     bestD = d;

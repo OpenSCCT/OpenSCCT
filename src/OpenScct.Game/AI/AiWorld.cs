@@ -26,7 +26,12 @@ public sealed partial class AiWorld
     private readonly Dictionary<(Pawn Enemy, (int X, int Y, int Z) Cell), float> _patrolSeen = new();
 
     internal AiPatrolHistory Patrol { get; }
-    private sealed record MercResponse(AiController Primary, AiController? Cover, FVector Approach, float ReassignAt);
+    /// <summary>Who answers an alarm: a bot or a person goes in, a bot covers the way out.</summary>
+    private sealed record MercResponse(AiController? Primary, SBasePawn? Person, AiController? Cover, FVector Approach, float ReassignAt)
+    {
+        public bool Stands => Person is not null || AvailableForAlarm(Primary!);
+    }
+
 
     internal (bool Assigned, bool Cover, FVector Approach) RespondTo(AiController bot, SComputerObjectiveTrigger terminal, float now)
     {
@@ -36,8 +41,10 @@ public sealed partial class AiWorld
         foreach (SComputerObjectiveTrigger t in _terminals)
             if (t.bTriggering && !IsTaken(t) && ++alarms > 1) return (true, false, default);
 
+        // A person who goes for it is the one of the pair who goes in.
+        SBasePawn? person = HumanAnswering(terminal, 1);
         if (!_responses.TryGetValue(terminal, out MercResponse? response) ||
-            now >= response.ReassignAt || !AvailableForAlarm(response.Primary))
+            now >= response.ReassignAt || !ReferenceEquals(person, response.Person) || !response.Stands)
         {
             AiController? primary = null;
             AiController? cover = null;
@@ -63,7 +70,8 @@ public sealed partial class AiWorld
             }
 
             if (primary is null) return (true, false, default);
-            response = new(primary, cover, primary.Pawn!.Location, now + 7f);
+            response = person is not null ? new(null, person, primary, person.Location, now + 7f)
+                : new(primary, null, cover, primary.Pawn!.Location, now + 7f);
             _responses[terminal] = response;
         }
 
@@ -81,7 +89,7 @@ public sealed partial class AiWorld
         {
             if (!t.bTriggering || IsTaken(t)) continue;
             if (!_responses.TryGetValue(t, out MercResponse? r) || now >= r.ReassignAt || r.Cover is null ||
-                ReferenceEquals(r.Primary, bot) || ReferenceEquals(r.Cover, bot) || !AvailableForAlarm(r.Primary)) return true;
+                ReferenceEquals(r.Primary, bot) || ReferenceEquals(r.Cover, bot) || !r.Stands) return true;
         }
 
         return false;
@@ -93,7 +101,7 @@ public sealed partial class AiWorld
         if (bot.Pawn is not { } pawn) return false;
         foreach (SBombTargetObjectiveTrigger bomb in Level.AllActors<SBombTargetObjectiveTrigger>())
         {
-            if (bomb.bDeleteMe || !bomb.bActive || !bomb.bTriggering) continue;
+            if (bomb.bDeleteMe || !bomb.bActive || !bomb.bTriggering || IsHumanTarget(bomb, 1)) continue;
             float mine = (bomb.Location - pawn.Location).Size();
             bool left = false;
             foreach (AiController mate in _bots)
@@ -132,6 +140,11 @@ public sealed partial class AiWorld
             if (ReferenceEquals(bot.Controller, controller)) return bot;
         return null;
     }
+
+    /// <summary>A bot says something to the people of its own side, for the team chat.</summary>
+    public event Action<AiController, string>? Said;
+
+    internal void Say(AiController bot, string line) => Said?.Invoke(bot, line);
 
     /// <summary>A bot leaves the round: what it held goes back and no other bot counts on it.</summary>
     public void Forget(AiController bot)
@@ -298,6 +311,8 @@ public sealed partial class AiWorld
 
         foreach (SComputerObjectiveTrigger terminal in _terminals)
             if (!terminal.bTriggering) _responses.Remove(terminal);
+        GatherTriggers();
+        WatchPeople();
         Noise.Gather(Level);
         foreach (AiTeamBoard team in Teams)
         {
@@ -655,8 +670,35 @@ public sealed class AiTeamBoard
         return true;
     }
 
+    /// <summary>The objectives the people of this side see to themselves (<see cref="AiWorld.IsHumanTarget"/>).</summary>
+    internal HashSet<Actor> PeopleSeeTo { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Another bot holds <paramref name="target"/>, or a person of this side is at it.</summary>
     public bool IsClaimedByOther(Actor target, object owner) =>
-        Shared && _claims.TryGetValue(target, out object? holder) && !ReferenceEquals(holder, owner);
+        Shared && (PeopleSeeTo.Contains(target) || _claims.TryGetValue(target, out object? holder) && !ReferenceEquals(holder, owner));
+
+    // ---- what was said in the team chat ---------------------------------------------------------------------------
+
+    private readonly List<(Pawn Enemy, string Place, float Time)> _told = new();
+
+    internal bool MayTalk(float now) => _told.Count == 0 || now - _told[^1].Time >= AiK.TalkTeamSeconds || now < _told[^1].Time;
+
+    internal bool IsNews(Pawn enemy, float now)
+    {
+        foreach (var line in _told)
+            if (ReferenceEquals(line.Enemy, enemy) && now - line.Time < AiK.TalkSameEnemySeconds) return false;
+        return true;
+    }
+
+    /// <summary>Notes a line about <paramref name="enemy"/> at <paramref name="place"/>; false when the side has just read that place.</summary>
+    internal bool Tell(Pawn enemy, string place, float now)
+    {
+        _told.RemoveAll(line => now - line.Time >= AiK.TalkSamePlaceSeconds || now < line.Time);
+        foreach (var line in _told)
+            if (line.Place == place) return false;
+        _told.Add((enemy, place, now));
+        return true;
+    }
 
     public void ClaimSearch(FVector at, object owner, float now) => _searchClaims[owner] = (at, now + 2f);
 

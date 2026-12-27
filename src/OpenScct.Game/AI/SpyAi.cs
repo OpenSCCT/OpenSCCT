@@ -941,7 +941,9 @@ public sealed partial class SpyAi : AiBrain
             // The terminal in hand is kept while nothing speaks against it. Chased off it, a merc believed beside
             // it or the mate hacking it: the choice is made again (every 2 s at most), and may come out the same.
             bool contested = (ReferenceEquals(current, _flushedFrom) && now < _flushedUntil) ||
-                (current.bTriggering && _hack == HackPhase.Walk) || MercBelievedAt(current.Location, 700f);
+                (current.bTriggering && _hack == HackPhase.Walk) || MercBelievedAt(current.Location, 700f) ||
+                // A person of the team goes for it, and this spy is not there yet.
+                World.IsHumanTarget(current, 0) && (current.Location - Pawn.Location).SizeSquared() > 600f * 600f;
             if (!contested || now < _retargetAt)
             {
                 return current;

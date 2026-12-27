@@ -232,6 +232,24 @@ public static class AiK
     /// <summary>Another merc must be this much nearer a charge to be the one who deals with it (uu).</summary>
     public const float BombNearerMargin = 300f;
 
+    /// <summary>An enemy this near a person's team ping is what the ping is about, if he sees him (uu).</summary>
+    public const float PingEnemyRange = 250f;
+
+    /// <summary>How often a bot thinks of something to say (s).</summary>
+    public const float TalkLookSeconds = 0.5f;
+
+    /// <summary>The least time between two lines of one bot, and what a bot without teamwork adds to it (s).</summary>
+    public const float TalkGapSeconds = 8f, TalkShyness = 12f;
+
+    /// <summary>The least time between two lines of one side's bots (s).</summary>
+    public const float TalkTeamSeconds = 6f;
+
+    /// <summary>The same enemy is not told of again for this long, nor the same place (s).</summary>
+    public const float TalkSameEnemySeconds = 10f, TalkSamePlaceSeconds = 20f;
+
+    /// <summary>A noise worth a line was heard this clearly.</summary>
+    public const float TalkHeardConfidence = 0.5f;
+
     /// <summary>Shots at a charge before the merc walks to it instead.</summary>
     public const int BombShotTries = 6;
 
