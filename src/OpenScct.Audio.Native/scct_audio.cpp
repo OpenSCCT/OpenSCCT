@@ -70,18 +70,18 @@ class ScctEaxReverbInstance : public AudioEffectInstance {
     uint64_t raw_revision = 0, reset_seen = 0;
     bool raw_mode = false;
     int sample_rate = 48000;
-    int64_t tail_remaining = 0;
-    int64_t tail_duration = 0;
 protected:
     static void _bind_methods() {}
 public:
     void initialize(const Ref<ScctEaxReverbEffect> &owner);
     ~ScctEaxReverbInstance() override { scct_reverb_destroy(backend); }
     void _process(const void *source, AudioFrame *destination, int32_t count) override;
-    // Godot queries this before processing AND before swapping its scratch buffer.
-    // A tail flag that becomes false in _process skips that swap on an inactive bus,
-    // leaving stale input to be fed through this chain on subsequent mixer blocks.
-    bool _process_silence() const override { return true; }
+    // Never on an idle bus. Godot keeps a bus running, on a cleared buffer, until its output (tail included) has
+    // stayed below -60 dB for two seconds. After that it no longer clears the buffer: an effect that still asked to
+    // run would be fed its own output, block after block, and a room or HRTF with more than unit gain round that loop
+    // grows without limit until the next sound opens the bus. The answer must not change within a block either:
+    // Godot asks before processing and again before swapping its scratch buffer.
+    bool _process_silence() const override { return false; }
 };
 
 class ScctEaxReverbEffect : public AudioEffect {
@@ -178,7 +178,7 @@ void ScctEaxReverbInstance::_process(const void *source, AudioFrame *destination
     if (!backend) { std::memset(output, 0, count * 2 * sizeof(float)); return; }
     auto generation=effect->reset_generation.load(std::memory_order_acquire);
     if (generation!=reset_seen) {
-        reset_seen=generation; scct_reverb_reset(backend); tail_remaining=0;
+        reset_seen=generation; scct_reverb_reset(backend);
     }
     std::array<float, 27> snapshot;
     bool wants_raw = effect->raw_mode.load(std::memory_order_acquire);
@@ -189,10 +189,6 @@ void ScctEaxReverbInstance::_process(const void *source, AudioFrame *destination
         scct_eax3_environment native;
         if (effect->raw_parameters.load(raw, raw_revision) && decode_eax(raw.data(), native)) {
             if (!scct_reverb_set_eax_environment(backend, &native)) effect->errors.fetch_add(1);
-            double decay = std::max({native.decay_time, native.decay_time * native.decay_hf_ratio,
-                native.decay_time * native.decay_lf_ratio});
-            tail_duration = static_cast<int64_t>(std::ceil(sample_rate * (2 * decay + native.reflections_delay +
-                native.reverb_delay + native.echo_time + native.modulation_time)));
         }
     } else
 #endif
@@ -203,15 +199,7 @@ void ScctEaxReverbInstance::_process(const void *source, AudioFrame *destination
         std::memcpy(&environment, snapshot.data(), 26 * sizeof(float));
         environment.decay_hf_limit = snapshot[26] != 0;
         if (!scct_reverb_set_environment(backend, &environment)) effect->errors.fetch_add(1);
-        double decay = std::max({environment.decay_time, environment.decay_time * environment.decay_hf_ratio,
-            environment.decay_time * environment.decay_lf_ratio});
-        tail_duration = static_cast<int64_t>(std::ceil(sample_rate * (2 * decay + environment.reflections_delay +
-            environment.late_reverb_delay + environment.echo_time + environment.modulation_time)));
     }
-    const float *input = static_cast<const float *>(source);
-    bool active = false;
-    if (input) for (int i = 0; i < count * 2; ++i) if (std::abs(input[i]) > 1e-10f) { active = true; break; }
-    tail_remaining = active ? tail_duration : std::max<int64_t>(0, tail_remaining - count);
     if (!scct_reverb_process(backend, static_cast<const float *>(source), output, count)) {
         std::memset(output, 0, count * 2 * sizeof(float));
         effect->errors.fetch_add(1);
@@ -237,7 +225,7 @@ public:
     void initialize(const Ref<ScctEaxSourceFilter> &owner);
     ~ScctEaxSourceFilterInstance() override { scct_source_filter_destroy(backend); }
     void _process(const void *source, AudioFrame *destination, int32_t count) override;
-    bool _process_silence() const override { return true; }
+    bool _process_silence() const override { return false; } // as ScctEaxReverbInstance
 };
 
 class ScctEaxSourceFilter : public AudioEffect {
@@ -326,7 +314,7 @@ public:
     void initialize(const Ref<ScctBinauralEffect> &owner);
     ~ScctBinauralInstance() override { scct_binaural_destroy(backend); }
     void _process(const void *source, AudioFrame *destination, int32_t count) override;
-    bool _process_silence() const override { return true; }
+    bool _process_silence() const override { return false; } // as ScctEaxReverbInstance
 };
 
 class ScctBinauralEffect : public AudioEffect {

@@ -125,6 +125,8 @@ struct Reverb {
             const int count = std::min(chunk_frames, frames - position);
             for (int i = 0; i < count; ++i) {
                 mono[i] = input ? (input[(position + i) * 2] + input[(position + i) * 2 + 1]) * 0.5f : 0;
+                // The network keeps what it is fed: one bad sample would silence the room for good.
+                if (!std::isfinite(mono[i])) mono[i] = 0;
                 // The Generic driver environment can already be sounding before
                 // a first authored zone is entered. That is a live transition,
                 // whereas constructor priming and silent setup remain immediate.

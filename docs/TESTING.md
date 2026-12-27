@@ -61,7 +61,7 @@ and [TestRange](TESTMAP.md) for the synthetic map.
 |---|---|---|
 | [CI](../.github/workflows/ci.yml): `linux` | Push to `main`, pull request, manual run | Data guard, docs check, vendored-tool check, .NET build/tests, Python tests; uploads `svm-server-linux-x64` |
 | CI: `windows` | Same | Data guard, .NET build/tests and banned-API check |
-| CI: `godot-smoke` | Same | Generates TestRange; runs `boot`, `testbox`, `range-sim` and the expected failure; uploads `godot-smoke` logs and JUnit report even on failure |
+| CI: `godot-smoke` | Same | Generates TestRange; runs `boot`, `testbox`, `range-sim`, `help-feedback`, `controller-ui`, `idle-audio-bus` and the expected failure; uploads `godot-smoke` logs and JUnit report even on failure |
 | [Linux export](../.github/workflows/linux-export.yml): `package` | Relevant source, client, packaging or toolchain changes on a PR or `main`; manual run | Native export and Flatpak installation/runtime smokes; uploads `openscct-linux-flatpak` |
 
 Download artifacts from the run's page in [Actions](https://github.com/OpenSCCT/OpenSCCT/actions).
