@@ -42,11 +42,33 @@ public static class CosmeticThumbs
             case CosmeticKind.Hue:
                 image = Swatch(Color.FromHsv(item.Hue / 360f, 0.85f, 1f), size);
                 break;
+            case CosmeticKind.Laser:
+                image = LaserDot(item, size);
+                break;
         }
 
         Texture2D? texture = image is null ? null : ImageTexture.CreateFromImage(image);
         s_cache[(item.Id, size)] = texture;
         return texture;
+    }
+
+    /// <summary>The laser's dot on black: a white core in a glow of the item's colour.</summary>
+    private static Image LaserDot(CosmeticItem item, int size)
+    {
+        (float r, float g, float b) = item.Colour;
+        Image image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float d = new Vector2(x + 0.5f - (size * 0.5f), y + 0.5f - (size * 0.5f)).Length() / (size * 0.5f);
+                float glow = Mathf.Clamp(1.15f - d, 0f, 1f), core = Mathf.Clamp(1f - (d * 3f), 0f, 1f);
+                glow *= glow;
+                image.SetPixel(x, y, new Color(Mathf.Lerp(r * glow, 1f, core), Mathf.Lerp(g * glow, 1f, core), Mathf.Lerp(b * glow, 1f, core)));
+            }
+        }
+
+        return image;
     }
 
     private static Image Swatch(Color colour, int size)

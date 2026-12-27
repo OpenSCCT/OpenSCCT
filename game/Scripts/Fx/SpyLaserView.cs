@@ -14,7 +14,7 @@ using OpenScctGame.Views;
 namespace OpenScctGame.Fx;
 
 /// <summary>
-/// The spy pistol's laser on screen (spec/equipment/spy-shocker.md, "Laser drawing"): the red dot of every spy pistol
+/// The spy pistol's laser on screen (spec/equipment/spy-shocker.md, "Laser drawing"): the dot of every spy pistol
 /// (its SLaserProjector, on every machine) and the beam of the local spy's own pistol (its SLaserBeam). As the native
 /// places them on each machine from that machine's bones, both are drawn from the drawn hand of the pistol's pawn
 /// (30 X - 4 Y + 8 Z of B R Hand, a few uu behind the drawn pistol's FX bone) along the hand's X axis to the first
@@ -23,6 +23,7 @@ namespace OpenScctGame.Fx;
 /// The simulation's placement is used when the pawn is not drawn. The dot is RET_Laser (SWeaponTex.Reticules, 32 x 32, additive) projected
 /// along the line, 32 uu times its DrawScale wide, on whatever it hit; the beam is the SLaserBeam class mesh
 /// (SGameplayObjects.Objects.LaserBeam, 1 uu along X) at DrawScale3D (length + 1, 0.5, 0.5), in every vision mode.
+/// The spy may wear another colour (SpyLaserView.Colour.cs).
 /// Drawn nodes join the groups <c>svm_spy_laser_beam</c> and <c>svm_spy_laser_dot</c> so checks can see them.
 /// </summary>
 [PortOf("nat:SBase.SWeaponAttaque.TickSWeaponAttaque", Spec = "spec/equipment/spy-shocker.md#rules")]
@@ -88,6 +89,7 @@ public sealed partial class SpyLaserView : Node3D
             _nodes[pistol].Beam.QueueFree();
             _nodes[pistol].Dot.QueueFree();
             _nodes.Remove(pistol);
+            _drawnColours.Remove(pistol);
         }
 
         _gone.Clear();
@@ -111,6 +113,7 @@ public sealed partial class SpyLaserView : Node3D
                 continue;
             }
 
+            ApplyColour(pistol, beam, dot);
             (FVector start, FVector hit, FVector dir) = LineFromHand(pistol);
             if (beam.Visible && SpyFirstPerson is { } first && first.OwnsWeapon(pistol))
             {
@@ -143,7 +146,7 @@ public sealed partial class SpyLaserView : Node3D
             }
         }
 
-        AnimateBeam(_beamLook, drawnTime ?? level.TimeSeconds);
+        AnimateBeams(drawnTime ?? level.TimeSeconds);
     }
 
     /// <summary>
@@ -306,7 +309,7 @@ public sealed partial class SpyLaserView : Node3D
             beam.MaterialOverride = new EffectMaterial
             {
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                AlbedoColor = new Color(1f, 0.08f, 0.05f, 0.7f),
+                AlbedoColor = StandInColour(0),
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 BlendMode = BaseMaterial3D.BlendModeEnum.Add,
                 NextPass = ThermalBeamPass(null),
@@ -560,6 +563,7 @@ public sealed partial class SpyLaserView : Node3D
             string? path = SharedRoot is null ? null : Path.Combine(SharedRoot, "fx", "textures", DotTexture);
             if (path is not null && File.Exists(path) && Image.LoadFromFile(path) is { } image && !image.IsEmpty())
             {
+                _dotImage = image;
                 _dotTexture = ImageTexture.CreateFromImage(image);
             }
             else
@@ -576,6 +580,7 @@ public sealed partial class SpyLaserView : Node3D
                     }
                 }
 
+                _dotImage = img;
                 _dotTexture = ImageTexture.CreateFromImage(img);
             }
         }

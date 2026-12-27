@@ -51,6 +51,7 @@ public sealed class FrontEndLayoutSmoke : SmokeTest
         ("armoury", () => new ArmouryScreen(), false),
         ("armoury-merc", () => new ArmouryScreen(), false),
         ("armoury-pistol", () => new ArmouryScreen(), false),
+        ("armoury-laser", () => new ArmouryScreen(), false),
         ("achievements", () => new AchievementsScreen(), false),
         ("achievements-maps", () => new AchievementsScreen(), false),
         ("tutorials", () => new TutorialsScreen(), false),
@@ -98,6 +99,7 @@ public sealed class FrontEndLayoutSmoke : SmokeTest
             {
                 "armoury-merc" => "SideMerc",
                 "armoury-pistol" => "SlotTabPistol",
+                "armoury-laser" => "SlotTabLaser",
                 "achievements-maps" => "FilterMaps",
                 _ => null,
             };
@@ -110,6 +112,8 @@ public sealed class FrontEndLayoutSmoke : SmokeTest
                 }
                 else _problems.Add("Missing collection tab: " + collectionTab);
             }
+            if (Pages[_page].Name == "armoury-laser" && _screen.FindChild("Itemspy_laser_green", true, false) is Button green)
+                green.EmitSignal(Control.SignalName.MouseEntered);
             if (Pages[_page].Name == "account-locked-titles" && _screen.FindChild("BrowseTitles", true, false) is Button browse)
                 browse.ButtonPressed = true;
             if (Pages[_page].Name == "account-actions") _savedTitle = SettingsStore.Current.Title;
@@ -128,6 +132,9 @@ public sealed class FrontEndLayoutSmoke : SmokeTest
         _problems.AddRange(LayoutCheck.BoundsProblems(_screen, size).Select(p => where + ": " + p));
         if (Pages[_page].Name == "armoury-pistol" && _screen.FindChild("SlotPistol", true, false) is null)
             _problems.Add(where + ": pistol tab did not show its equipment slot");
+        if (Pages[_page].Name == "armoury-laser" && (_screen.FindChild("SlotLaser", true, false) is null
+            || _screen.FindChild("ViewName", true, false) is not Label { Text: "Pistol laser: Green  (trying on)" }))
+            _problems.Add(where + ": laser tab did not show its colours or try one on");
         if (Pages[_page].Name == "armoury-merc" && _screen.FindChild("SlotTabGunAr", true, false) is null)
             _problems.Add(where + ": mercenary tab did not show its weapon slots");
         if (Pages[_page].Name == "achievements-maps" &&

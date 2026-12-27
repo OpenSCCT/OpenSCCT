@@ -349,7 +349,7 @@ public partial class ArmouryScreen : MenuPage
         b.Icon = item is null ? null : CosmeticThumbs.For(item, ThumbSize);
         b.ExpandIcon = false;
         b.TooltipText = open ? (item is null ? "The original look." : CosmeticCatalog.Describe(item))
-            : (offline ? "Select to unlock it offline, or earn it by: " : "Locked. Unlocked by: ") + (from is null ? LevelSkinRequirement(item) : from.Title + " (" + from.Description + ")");
+            : (offline ? "Select to unlock it offline, or earn it by: " : "Locked. Unlocked by: ") + (from is null ? UnlockedBy(item) : from.Title + " (" + from.Description + ")");
         if (chosen)
         {
             b.Modulate = UiStyle.MenuFocus;
@@ -530,6 +530,12 @@ public partial class ArmouryScreen : MenuPage
         Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart,
         Modulate = UiStyle.MenuFocus,
     };
+
+    /// <summary>What opens an item the account's own list does not name: a master older than the item leaves it out.</summary>
+    private static string UnlockedBy(CosmeticItem? item) =>
+        item is not null && Achievements.All.FirstOrDefault(a => a.Rewards.Contains(item.Id)) is { } known
+            ? known.Title + " (" + known.Description + ")" : LevelSkinRequirement(item);
+
     private static string LevelSkinRequirement(CosmeticItem? item)
     {
         if (item is not null && (int)item.Slot >= 6 && (int)item.Slot < 6 + OpenScct.Core.Engine.Sidearms.All.Count)

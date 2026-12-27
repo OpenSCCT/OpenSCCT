@@ -125,6 +125,7 @@ public partial class CosmeticPreview : Control
         // The goggle beam as the game draws it, on the character views: in the item's colour for a light.
         bool character = item is { Slot: CosmeticSlot.Body or CosmeticSlot.Light };
         SetGlow(character, item?.Side == CosmeticSide.Merc, item is { Slot: CosmeticSlot.Light } ? PawnCosmetics.HueTurn(item, item.Side) : null);
+        ShowLaser(item is { Slot: CosmeticSlot.Laser }, item);
 
         bool head = item is { Slot: CosmeticSlot.Light };
         if (head != _headShot)
@@ -145,7 +146,7 @@ public partial class CosmeticPreview : Control
         CosmeticSlot.Automatic => "OpenScctSidearms.automatic",
         CosmeticSlot.Magnum44 => "OpenScctSidearms.magnum44",
         CosmeticSlot.DesertEagle => "OpenScctSidearms.desert_eagle",
-        CosmeticSlot.Pistol => "SWeaponFirst.p190",
+        CosmeticSlot.Pistol or CosmeticSlot.Laser => "SWeaponFirst.p190",
         CosmeticSlot.GunAr => "SWeaponFirst.M160",
         CosmeticSlot.GunSmg => "SWeaponFirst.Hk81",
         CosmeticSlot.GunShotgun => "SWeaponFirst.BM401",
@@ -176,10 +177,11 @@ public partial class CosmeticPreview : Control
 
         _flat.Visible = false;
         bool character = view is CosmeticSlot.Body or CosmeticSlot.Light;
-        PawnCosmetics.ApplyItem(_model, character ? look[CosmeticSlot.Body] : look[view]);
+        PawnCosmetics.ApplyItem(_model, character ? look[CosmeticSlot.Body] : look[view == CosmeticSlot.Laser ? CosmeticSlot.Pistol : view]);
         float? hue = character ? PawnCosmetics.HueTurn(look[CosmeticSlot.Light], side) : null;
         _model.SetGlowHue(hue);
         SetGlow(character, side == CosmeticSide.Merc, hue);
+        ShowLaser(view == CosmeticSlot.Laser, look[CosmeticSlot.Laser]);
         bool head = view == CosmeticSlot.Light;
         if (head != _headShot)
         {
@@ -206,6 +208,7 @@ public partial class CosmeticPreview : Control
         {
             _glow?.HideGlow();
             _glow = null;
+            ClearLaser();
             foreach (Node child in _turntable.GetChildren())
             {
                 _turntable.RemoveChild(child);
@@ -334,6 +337,7 @@ public partial class CosmeticPreview : Control
             bounds = bounds is { } b ? b.Merge(box) : box;
         }
 
+        if (bounds is { } gun) bounds = PlaceLaser(gun, toTable);
         _turntable.Basis = turn;
         if (bounds is not { } all || all.Size.LengthSquared() <= 0f)
         {

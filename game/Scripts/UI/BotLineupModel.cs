@@ -128,7 +128,7 @@ public sealed class BotLineupModel
 
     /// <summary>The finishes that show on this bot: its clothes and light, and the gun it carries.</summary>
     public IReadOnlyList<CosmeticSlot> LookSlots => Bot.Team == 0
-        ? [CosmeticSlot.Body, CosmeticSlot.Light, CosmeticSlot.Pistol]
+        ? CosmeticCatalog.SlotsOf(CosmeticSide.Spy)
         : CosmeticCatalog.WeaponSlot(Gear(Bot).ChosenWeapon) is { } gun ? [CosmeticSlot.Body, CosmeticSlot.Light, gun] : [CosmeticSlot.Body, CosmeticSlot.Light];
 
     public void Wear(CosmeticSlot slot, CosmeticItem? item) => Set(Bot with { Look = Bot.Look.With(slot, item) });
@@ -176,7 +176,7 @@ public sealed class BotLineupModel
             GadgetText = string.Join('+', kit),
             Weapon = weapons.Length > 0 ? weapons[random.Next(weapons.Length)] : string.Empty,
         };
-        CosmeticSlot[] worn = slot.Team == 0 ? [CosmeticSlot.Body, CosmeticSlot.Light, CosmeticSlot.Pistol]
+        CosmeticSlot[] worn = slot.Team == 0 ? [.. CosmeticCatalog.SlotsOf(CosmeticSide.Spy)]
             : CosmeticCatalog.WeaponSlot(bot.Weapon) is { } gun ? [CosmeticSlot.Body, CosmeticSlot.Light, gun] : [CosmeticSlot.Body, CosmeticSlot.Light];
         CosmeticLook look = CosmeticLook.Default;
         foreach (CosmeticSlot part in worn)

@@ -432,7 +432,7 @@ target) and unlocks cosmetics:
   on each side) and Cryo (1500 kills) give the painted gun skins.
 - **Spy:** win tiers (5, 15, 40, 100), objectives taken (25, 100), neck breaks (25, 100), 10 drop-attack kills,
   three grab kills in a round (Triple Threat), sticky cam gas knockouts, and Untouchable (win without dying). Rewards
-  are suit camos, pistol camos and goggle light colours. Gilded Ghost (every spy achievement) gives the golden pistol.
+  are suit camos, pistol camos, goggle light colours and pistol laser colours. Gilded Ghost (every spy achievement) gives the golden pistol.
 - **Merc:** win tiers (5, 15, 40, 100), The Wall (win without losing an objective), marking 50 spies (Laser Grid)
   and charge hits.
 - **Weapons:** a CoD4/MW2-style camo ladder for each merc gun (assault rifle, SMG, shotgun):
@@ -481,13 +481,22 @@ without these counters cannot be backfilled. Existing totals are preserved.
   mines placed and objectives** come from the retail statistics.
 
 **Cosmetics** (`src/OpenScct.Net/Cosmetics/CosmeticCatalog.cs`). Every item has a permanent id and bit. A slot is a
-suit or armour, a light colour, the spy pistol, or one of the three merc guns. An item is one of:
+suit or armour, a light colour, the spy pistol, its laser, or one of the merc's guns. An item is one of:
 - a camo texture, which the content builder paints over the player's own retail texture (`content/svmbuild/cosmetics.py`,
   in the chars step), upscaled to 2048 for suits and armour and 1024 for guns (map camos 1024), with a flat 256 px
   picture per pattern in `chars/thumbs/` for the menus;
 - a tint, a colour drawn at the retail suit's mean brightness (`SVM_TINT_REF`), the suit's detail kept in proportion;
 - a light hue, which turns the goggle lenses, helmet lamp and the normal goggle beam to a new hue at the same
   brightness. The merc's motion and EMF beams keep their colours, and the torch stays white.
+- a laser colour for the spy pistol's beam and dot. Seven colours come from existing spy achievements, so a player who
+  has one gets the colour at once: amber (Ghost Protocol), green (Lights Out), cyan (Static Field), blue (Shockwave),
+  violet (Untouchable), magenta (Triple Threat), white (Whiteout). How they are drawn: [EFFECTS.md](EFFECTS.md).
+
+The laser took the look's last free byte (slot 15). A 0.8.172 client, server or master ignores a byte or an item id it
+does not know and keeps the rest of the look, so old and new versions play together: the laser is red where one side is
+old. The master grants the colours, puts them in tickets and saves the choice in the account only once it knows them.
+Until it is updated they stay locked online. Offline they work without it. An Armoury change made with 0.8.172 on
+another PC drops the saved laser colour from the account.
 
 Camo and tint texels go through `svm_cosmetic_level` (world shader) before the light: up to 0.2 they are kept, above
 that they rise at 0.375 of the rate, so white ends at 0.5, the range the retail textures are painted for under the
