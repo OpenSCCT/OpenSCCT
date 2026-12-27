@@ -32,6 +32,9 @@ public sealed class HudOptions
     /// </summary>
     public bool StretchHud { get; set; }
 
+    /// <summary>The round is laid out for the screen's whole width, past 16:9 (the ultrawide setting).</summary>
+    public bool Ultrawide { get; set; }
+
     /// <summary>Reloaded's classic_crosshair: the merc reticle at the original off-centre spot (rl:qol.crosshair).</summary>
     public bool ClassicCrosshair { get; set; }
 

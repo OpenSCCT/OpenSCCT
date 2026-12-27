@@ -33,6 +33,16 @@ public static class Pointer
 
     public static bool IsCaptured => Mode == Input.MouseModeEnum.Captured;
 
+    /// <summary>
+    /// How far the mouse itself moved. An event's Relative is in picture pixels: a picture stretched over the window
+    /// (Render/WindowPicture) would turn the view slower one way than the other. Events made by tests may carry Relative only.
+    /// </summary>
+    public static Vector2 Moved(InputEventMouseMotion motion)
+    {
+        System.ArgumentNullException.ThrowIfNull(motion);
+        return motion.ScreenRelative == Vector2.Zero ? motion.Relative : motion.ScreenRelative;
+    }
+
     public static void Capture() => Mode = Input.MouseModeEnum.Captured;
 
     public static void Release() => Mode = Input.MouseModeEnum.Visible;

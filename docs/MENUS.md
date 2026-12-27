@@ -572,9 +572,18 @@ original Video_Settings' own:
 - Brightness configuration (GUI.Mire, `Options/BrightnessTest.cs`): the test pattern on black, three dark squares with
   a check mark in the left one; the original look shows the converted calibrage picture, the modern look draws it at
   the picture's levels. Back or Escape closes it.
-- Keep these settings (GUI.Validate_VideoSettings): after Save changes the display mode, monitor or window size,
-  "Do you want to keep these settings? Original settings will be reset in: 15" counts down; Yes keeps them, No or
-  the end of the count saves and applies the old three back.
+- Fullscreen resolution (`fullscreen_resolution`) and Window size (`resolution`) list the sizes the monitor reports
+  (`MonitorModes`, Windows only) and the common 4:3, 5:4, 16:10, 16:9, 21:9 and 32:9 ones that fit the chosen monitor
+  (`ScreenSizes`). The box beside each takes any other size from 800x600 to the monitor's own. Fullscreen resolution is a
+  new key: `resolution` never had an effect in fullscreen, so old values there must not start to have one. A size kept from a larger monitor is made smaller
+  in proportion.
+- Picture shape (`picture_fit`): a picture that is not the shape of the screen, such as 1280 x 1024 on an ultrawide monitor, fills the
+  screen or keeps its shape between black bars. The menus and the mouse follow the same scaling.
+- Full ultrawide view (`ultrawide`, off): docs/HUD.md, "Widescreen layout".
+- Keep these settings (GUI.Validate_VideoSettings): after Save changes the display mode, monitor, either size, the
+  picture shape or the window position, "Do you want to keep these settings? Original settings will be reset in: 15" counts down; Yes keeps them, No or
+  the end of the count saves and applies the old ones back. The `display-options` smoke checks this, the typed sizes, and
+  clicks and mouse movement on a stretched picture.
 
 ## Tests
 

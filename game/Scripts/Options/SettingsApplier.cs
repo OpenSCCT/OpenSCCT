@@ -263,6 +263,7 @@ public static class SettingsApplier
             PlaceWindow(s, screen);
         }
 
+        FitPicture(s, screen);
         if (viewport is not null)
         {
             // With the automatic render scale on, DynamicRenderScale owns the scale; the setting is its upper bound.
@@ -271,6 +272,29 @@ public static class SettingsApplier
 
         ApplyRendering(s, viewport);
         ApplyPacing(s);
+    }
+
+    /// <summary>
+    /// The fullscreen resolution and the shape setting. The picture is drawn at that size and scaled over the screen, in
+    /// both fullscreen modes: the monitor keeps its own mode, so no choice can leave it without a signal.
+    /// </summary>
+    private static void FitPicture(GameSettings s, int screen)
+    {
+        Vector2I area = DisplayServer.ScreenGetSize(screen);
+        (int Width, int Height)? chosen = s.DisplayMode == "Windowed" ? null : GameSettings.ParseResolution(s.FullscreenResolution);
+        if (chosen is { } size)
+        {
+            size = ScreenSizes.FitWithin(size, area.X, area.Y);
+            // A smaller one can come from the console or a file edited by hand; the menus do not fit on it.
+            chosen = size == (area.X, area.Y) || !ScreenSizes.Allowed(size.Width, size.Height, area.X, area.Y) ? null : size;
+        }
+
+        Render.WindowPicture.Resolution = chosen;
+        Render.WindowPicture.KeepShape = s.PictureFit == "Keep";
+        if (Engine.GetMainLoop() is SceneTree { Root: { } root })
+        {
+            Render.WindowPicture.Fit(root);
+        }
     }
 
     /// <summary>
@@ -292,6 +316,9 @@ public static class SettingsApplier
             return;
         }
 
+        // A size kept from a larger monitor would put the window's title bar out of reach.
+        Vector2I room = DisplayServer.ScreenGetSize(screen);
+        size = ScreenSizes.FitWithin(size, room.X, room.Y);
         var wanted = new Vector2I(size.Width, size.Height);
         DisplayServer.WindowSetSize(wanted);
         if (s.WindowPosition == "Centered")

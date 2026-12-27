@@ -550,68 +550,27 @@ public partial class FaithfulView : Node3D
 
     /// <summary>
     /// Reloaded's widescreen limit (rl:gfx.widescreen, Hud/HudLayout): on a window wider than 16:9 the game is drawn at
-    /// 16:9 and stretched across it, 3D and HUD alike. True while the widescreen setting is on; only a view drawing into
+    /// 16:9 and stretched across it, 3D and HUD alike. True while the widescreen setting is on and ultrawide is off; only a view drawing into
     /// the main window changes the window.
     /// </summary>
     public bool StretchPastWidest { get; set; } = true;
 
-    private bool _stretching;
-    private Window.ContentScaleModeEnum _oldScaleMode;
-    private Window.ContentScaleAspectEnum _oldScaleAspect;
-    private Vector2I _oldScaleSize;
-
-    /// <summary>Stretches a 16:9 picture over a wider main window, or puts the window's own scaling back.</summary>
+    /// <summary>Stretches a 16:9 picture over a wider main window (<see cref="WindowPicture"/>).</summary>
     private void FitWindow()
     {
-        if (GetViewport() is not Window window || !ReferenceEquals(window, GetTree()?.Root))
+        if (GetViewport() is Window window && ReferenceEquals(window, GetTree()?.Root))
         {
-            return;
+            WindowPicture.CapWide = StretchPastWidest;
+            WindowPicture.Fit(window);
         }
-
-        Vector2I size = window.Size;
-        bool wide = StretchPastWidest && size.Y > 0 && size.X > size.Y * Hud.HudLayout.WidestAspect + 1f;
-        if (wide)
-        {
-            if (!_stretching)
-            {
-                _stretching = true;
-                _oldScaleMode = window.ContentScaleMode;
-                _oldScaleAspect = window.ContentScaleAspect;
-                _oldScaleSize = window.ContentScaleSize;
-            }
-
-            var target = new Vector2I((int)MathF.Round(Hud.HudLayout.LayoutWidth(size.X, size.Y)), size.Y);
-            if (window.ContentScaleSize != target || window.ContentScaleMode != Window.ContentScaleModeEnum.Viewport)
-            {
-                window.ContentScaleMode = Window.ContentScaleModeEnum.Viewport;
-                window.ContentScaleAspect = Window.ContentScaleAspectEnum.Ignore;
-                window.ContentScaleSize = target;
-            }
-        }
-        else
-        {
-            RestoreWindow(window);
-        }
-    }
-
-    private void RestoreWindow(Window window)
-    {
-        if (!_stretching)
-        {
-            return;
-        }
-
-        _stretching = false;
-        window.ContentScaleMode = _oldScaleMode;
-        window.ContentScaleAspect = _oldScaleAspect;
-        window.ContentScaleSize = _oldScaleSize;
     }
 
     public override void _ExitTree()
     {
-        if (GetTree()?.Root is { } root)
+        if (GetTree()?.Root is { } root && ReferenceEquals(GetViewport(), root))
         {
-            RestoreWindow(root);
+            WindowPicture.CapWide = false;
+            WindowPicture.Fit(root);
         }
     }
 

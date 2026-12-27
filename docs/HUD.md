@@ -391,7 +391,7 @@ applies them at start and on save.
 | player | `player_name`, `invert_y`, `invert_x_spy` (profile InvertX), `mouse_wheel` (Gadget, Speed: profile SelectedMouse 0 and 1), `clutch_one_key`, `clutch_two_key`, `use_split_spy_merc_keyboard` (on: separate layouts) |
 | look per team | `controls_spy_kbm`, `controls_merc_kbm` (`look`, `free_look`, `scope`, `scope_vertical`, `vertical`, `cam`, `look_response`, `clutch_one`, `clutch_one_enabled`, `clutch_two`, `clutch_two_enabled`), and the same for `controls_spy_pad`, `controls_merc_pad` |
 | controller | `controller`: `enabled`, `deadzone_left` 0.25, `deadzone_right` 0.15, `vertical_scale` 0.75, `run_threshold` 0.95, `slow_walk` (on), `prompted`, `rumble` (off), `rumble_strength` 1.0, 8-way move per side, `look_scale` (1 = Enhanced's stick speed), the pad layouts (`Clutch1`, `Clutch2` hold the clutches) |
-| display | `display_mode` (Windowed, Fullscreen, BorderlessFullscreen), `display_monitor`, `resolution`, `window_position` (Default, Centered, Stretched), `vsync`, `widescreen`, `widescreen_hud`, `ws_er_small`, `ws_fov` (95..112, default 112), `max_fps` (Match refresh rate by default, Unlimited or 30 to 700), `resolution_scale`, `auto_scale_fps` (0 off, or the frame rate the automatic render scale holds: 30, 45, 60, 75, 90, 120, 144), `filter_level`, `msaa`, `msaa_samples`, `smaa`, `shadow_quality`, `shadow_edge_smoothing`, `post_quality` (0 Normal: no glow, 1 High), `low_latency_mode`, `throttle_stop` (docs/RENDERING.md) |
+| display | `display_mode` (Windowed, Fullscreen, BorderlessFullscreen), `display_monitor`, `resolution` (the window), `window_position` (Default, Centered, Stretched), `fullscreen_resolution` (empty: the screen's own), `picture_fit` (Stretch, Keep), `vsync`, `widescreen`, `ultrawide` (off), `widescreen_hud`, `ws_er_small`, `ws_fov` (95..112, default 112), `max_fps` (Match refresh rate by default, Unlimited or 30 to 700), `resolution_scale`, `auto_scale_fps` (0 off, or the frame rate the automatic render scale holds: 30, 45, 60, 75, 90, 120, 144), `filter_level`, `msaa`, `msaa_samples`, `smaa`, `shadow_quality`, `shadow_edge_smoothing`, `post_quality` (0 Normal: no glow, 1 High), `low_latency_mode`, `throttle_stop` (docs/RENDERING.md) |
 | audio | `master_volume`, `sound_volume`, `objective_volume` (the objective jingles; 0 is profile bObjectiveSounds off; replaces the old `objective_sounds` switch), `music_volume` (a round's music), `menu_music_volume`, `menu_sound_volume`, `voice_output_volume` (Godot buses Master, SvmWorld and the effect buses, SvmObjective, SvmMusic, SvmMenuMusic, SvmMenuSound, SvmVoice). A file without the three new volumes takes `sound_volume` for the objective and menu sounds (0 for the objective when `objective_sounds` was off) and `music_volume` for the menu music |
 | HUD | `show_fps`, `show_net`, `show_net_loss` (off), `show_location`, `hack_alpha` (0..255, 178), `hud_feet` (profile bInFeet), `fire_prediction` (on; docs/NETCODE.md "Lag compensation and fire prediction"); old compact-scoreboard preferences are ignored |
 | console | `override_console_key` (true: the key left of 1; false: the apostrophe key) |
@@ -524,7 +524,12 @@ grow with the width (`HudLayout.HudScreen`: either `widescreen` or `widescreen_h
   (0x100a6260), so a window wider than 16:9 shows the 16:9 picture, 3D and HUD, stretched across it: its options
   call those modes "(21:9 stretched)". `FaithfulView` does the same on the main window (content scale mode
   viewport, aspect ignore, size `round(16/9 H) x H`) while `widescreen` is on, and puts the window's scaling back
-  when the view goes.
+  when the view goes. `Render/WindowPicture` owns that scaling, together with the player's fullscreen resolution and
+  picture shape (docs/MENUS.md, "Display page").
+- OpenSCCT's own `ultrawide` setting lifts the 16:9 limit: the camera keeps its vertical angle and the view, HUD and icons
+  use the whole width (the merc sees 126 degrees at 21:9 and 142 at 32:9, against 111). Full-frame overlays still
+  stretch over the picture. It is off by default, because it shows more than other players see.
+- The mouse turns the view by its own movement (`Pointer.Moved`), whatever the picture is stretched by.
 - The HUD keeps the 4:3 scale (H / 480); an area is anchored left, right or centre by where its contents sit, so
   left-hand areas keep their distance from the left edge and right-hand ones from the right edge. Reloaded moves its
   virtual edges out by `ceil((aspect / (4/3) - 1) x 320)` page units on each side. Checked against the original's
@@ -543,8 +548,9 @@ grow with the width (`HudLayout.HudScreen`: either `widescreen` or `widescreen_h
 - Near-black art: a texture whose every visible texel is RGB 12 or less loads as pure black (`HudAssets`), its alpha
   untouched. Only `maskgaz` qualifies: its DXT black is flat 4 x 4 patches of RGB 0 to 10, magnified to visible blocks.
 
-`--svm-smoke=aspect` plays SteeE as the spy and as the merc at 1024 x 768, 1152 x 720, 1280 x 720 and 1680 x 720 and
-checks each: the window is stretched only at 21:9 and the play view is then 1280 x 720; the camera's vertical angle
+`--svm-smoke=aspect` plays SteeE as the spy and as the merc at 1024 x 768, 1152 x 720, 1280 x 720 and 1680 x 720, with
+the ultrawide view at 21:9 and 32:9, and with a 1280 x 1024 picture stretched and kept in shape. It
+checks each: without those choices the window is stretched only at 21:9 and the play view is then 1280 x 720; the camera's vertical angle
 is the 4:3 one (59.84 degrees for the spy's FovAngle 75, 78.60 for the merc's 95) at every size; every unrotated image
 of a side area lies inside its page rect as HudLayout maps it and on the picture; the sticky cam, camera network and
 binocular frames cover the picture from edge to edge; the gas mask is drawn. With a window and `SVM_PLAY_SHOTS` it saves

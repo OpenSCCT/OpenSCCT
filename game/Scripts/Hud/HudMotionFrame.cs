@@ -14,10 +14,13 @@ public readonly record struct MotionHudFrame(float ScaleX, float ScaleY, float O
     public const float Height = 480f;
     public const float CentreX = 320f;
 
-    /// <summary>The frame on a screen of <paramref name="width"/> x <paramref name="height"/> pixels.</summary>
+    /// <summary>
+    /// The frame on a screen of <paramref name="width"/> x <paramref name="height"/> pixels. With <paramref name="ultrawide"/>
+    /// the picture is laid out past 16:9 and nothing stretches it.
+    /// </summary>
     [Provenance(ProvenanceKind.Measured, "local/motion-capture HUD frames at 1280 x 720: zoom box x 160..1120, clean view and corners 1.5 px a unit")]
     [Provenance(ProvenanceKind.Decoded, "Reloaded widescreen: picture laid out at most 16:9 and stretched wider (HudLayout); tracker frame centred at x 320 (Reloaded.Core 0x10361004)")]
-    public static MotionHudFrame For(float width, float height, bool stretch)
+    public static MotionHudFrame For(float width, float height, bool stretch, bool ultrawide = false)
     {
         float sy = HudLayout.PageScale(height);
         if (stretch)
@@ -25,7 +28,7 @@ public readonly record struct MotionHudFrame(float ScaleX, float ScaleY, float O
             return new MotionHudFrame(width / Width, sy, 0f);
         }
 
-        float sx = sy * HudLayout.StretchX(width, height);
+        float sx = ultrawide ? sy : sy * HudLayout.StretchX(width, height);
         return new MotionHudFrame(sx, sy, (width * 0.5f) - (CentreX * sx));
     }
 

@@ -610,9 +610,29 @@ public sealed class GameSettings
     [JsonPropertyName("display_monitor")]
     public int Monitor { get; set; } = 1;
 
-    /// <summary>Window size in windowed mode and the exclusive fullscreen mode, "WxH"; empty follows the desktop.</summary>
+    /// <summary>Window size in windowed mode, "WxH"; empty leaves the window as it is.</summary>
     [JsonPropertyName("resolution")]
     public string Resolution { get; set; } = "";
+
+    /// <summary>
+    /// The size the picture is drawn at in both fullscreen modes, "WxH"; empty is the screen's own. A key of its own:
+    /// <see cref="Resolution"/> never did anything in fullscreen, so players have old values there.
+    /// </summary>
+    [JsonPropertyName("fullscreen_resolution")]
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition; Reloaded changes the monitor's mode for its resolutions")]
+    public string FullscreenResolution { get; set; } = "";
+
+    /// <summary>What happens to a picture whose shape is not the screen's: Stretch fills the screen, Keep adds black bars.</summary>
+    [JsonPropertyName("picture_fit")]
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition; Stretch is Reloaded's \"(21:9 stretched)\"")]
+    public string PictureFit { get; set; } = "Stretch";
+
+    public static readonly string[] PictureFits = ["Stretch", "Keep"];
+
+    /// <summary>Lays a round out for the whole width of a screen wider than 16:9, instead of Reloaded's 16:9 picture.</summary>
+    [JsonPropertyName("ultrawide")]
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition; Reloaded caps the layout at 16:9 (rl:gfx.widescreen)")]
+    public bool Ultrawide { get; set; }
 
     /// <summary>Vertical sync; off as the original's render device (UseVSync=False), whose frames Reloaded's limiter paces.</summary>
     [JsonPropertyName("vsync")]
@@ -1129,6 +1149,8 @@ public sealed class GameSettings
 
         Monitor = Math.Max(1, Monitor);
         Resolution = ParseResolution(Resolution) is { } r ? FormatResolution(r.Width, r.Height) : "";
+        FullscreenResolution = ParseResolution(FullscreenResolution) is { } f ? FormatResolution(f.Width, f.Height) : "";
+        PictureFit = OneOf(PictureFits, PictureFit);
         MercFovCap = LookSettings.Range(MercFovCap, MinMercFov, MaxMercFov);
         FpsLimit = ClampFps(FpsLimit);
         RenderScale = LookSettings.Range(RenderScale, 0.5f, 1f);

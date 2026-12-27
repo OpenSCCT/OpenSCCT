@@ -290,7 +290,8 @@ public partial class DemoHud : CanvasLayer
                 Handled();
                 return;
             case InputEventMouseMotion motion when _looking:
-                _player.Turn(motion.Relative.X, motion.Relative.Y);
+                Vector2 moved = OpenScctGame.Controls.Pointer.Moved(motion);
+                _player.Turn(moved.X, moved.Y);
                 Handled();
                 return;
             case InputEventKey { Pressed: true, Echo: false } key:

@@ -175,6 +175,7 @@ public partial class OptionsMenu : Control
         }
 
         column.AddChild(buttons);
+        _footer = buttons;
         LoadLayout(_bindingSide);
         _layoutSize = new Vector2(-1, -1);
         UpdateLayout();
@@ -216,6 +217,8 @@ public partial class OptionsMenu : Control
         return column;
     }
 
+    private HBoxContainer? _footer;
+
     private float FrameWidth => MathF.Min(1500f, MathF.Max(0f, Size.X - 32f));
 
     /// <summary>Keep controls readable on narrow windows without spreading settings across an ultrawide screen.</summary>
@@ -248,6 +251,14 @@ public partial class OptionsMenu : Control
                 if (control is Label label) label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             }
         }
+        // Five buttons of the usual width do not fit an 800 pixel wide picture: there each is as wide as its words.
+        foreach (Button button in _footer?.GetChildren().OfType<Button>() ?? [])
+        {
+            button.CustomMinimumSize = new Vector2(width < 900f ? 0f : 160f, 44f);
+            if (width < 900f) button.AddThemeFontSizeOverride("font_size", 16);
+            else button.RemoveThemeFontSizeOverride("font_size");
+        }
+
         if (_crosshairTop is not null) _crosshairTop.Vertical = width < 1000f;
         UpdateBindingEditorLayout();
     }
@@ -459,6 +470,7 @@ public partial class OptionsMenu : Control
     private Control DisplayPage()
     {
         GridContainer g = Grid("Display");
+        _sizeLists.Clear();
         if (OperatingSystem.IsBrowser())
             Section(g, "Browser window", "Resize your browser to change the game size. Use Full screen above the game to fill your display.");
         else
@@ -478,14 +490,21 @@ public partial class OptionsMenu : Control
                 _edit.Monitor = int.Parse(v, CultureInfo.InvariantCulture);
                 _previewSelectedMonitor = true;
                 RefreshFrameRateChoice();
+                foreach (Action refresh in _sizeLists) refresh();
             });
-        Choice(g, "Window size", "resolution", Resolutions(), _edit.Resolution.Length == 0 ? DesktopLabel : _edit.Resolution,
-            v => _edit.Resolution = v == DesktopLabel ? "" : v);
+        SizeChoice(g, "Fullscreen resolution", "fullscreen_resolution", NativeLabel, () => _edit.FullscreenResolution, v => _edit.FullscreenResolution = v);
+        _controls["fullscreen_resolution"].TooltipText = "The size the game is drawn at in fullscreen and borderless fullscreen. Type a size beside the list for one that is not in it.";
+        Choice(g, "Picture shape", "picture_fit", GameSettings.PictureFits, _edit.PictureFit, v => _edit.PictureFit = v,
+            v => v == "Keep" ? "Keep shape (black bars)" : "Stretch to fill the screen");
+        _controls["picture_fit"].TooltipText = "What happens when the picture is not the shape of the screen, such as 1280 x 1024 on a wide monitor.";
+        SizeChoice(g, "Window size", "resolution", DesktopLabel, () => _edit.Resolution, v => _edit.Resolution = v);
         Choice(g, "Window position (windowed)", "window_position", GameSettings.WindowPositions, _edit.WindowPosition, v => _edit.WindowPosition = v,
             w => w switch { "Default" => "Top left", "Stretched" => "Fill the screen", _ => w });
         }
         Section(g, "Widescreen layout", "Widen the view and adjust how the HUD fits a widescreen display.");
         Check(g, "Wider field of view on widescreen", "widescreen", _edit.Widescreen, v => _edit.Widescreen = v);
+        Check(g, "Full ultrawide view (wider than 16:9)", "ultrawide", _edit.Ultrawide, v => _edit.Ultrawide = v);
+        _controls["ultrawide"].TooltipText = "On a 21:9 or 32:9 screen, shows more at the sides instead of stretching a 16:9 picture. Needs the wider field of view above.";
         Check(g, "Fit HUD to widescreen", "widescreen_hud", _edit.WidescreenHud, v => _edit.WidescreenHud = v);
         Check(g, "Small Enhanced Reality icons in widescreen", "ws_er_small", _edit.WideErSmall, v => _edit.WideErSmall = v);
         Section(g, "Image quality", "Lower render scale improves performance at the cost of sharpness. Texture filtering keeps angled surfaces clearer; anti-aliasing smooths jagged edges.");
@@ -590,19 +609,67 @@ public partial class OptionsMenu : Control
         }
     }
 
-    private static string[] Resolutions()
+    private const string NativeLabel = "Same as the screen";
+
+    /// <summary>Fill the size lists again (another monitor was chosen).</summary>
+    private readonly List<Action> _sizeLists = [];
+
+    /// <summary>The size of the monitor chosen on the page.</summary>
+    private Vector2I ChosenScreen() => DisplayServer.GetName() == "headless"
+        ? new Vector2I(1920, 1080) : DisplayServer.ScreenGetSize(SettingsApplier.ScreenForMonitor(_edit.Monitor));
+
+    /// <summary>A list of sizes with a box beside it for any other ("1280x1024"). Empty in the settings is the first item.</summary>
+    private void SizeChoice(GridContainer grid, string label, string key, string none, Func<string> get, Action<string> set)
     {
-        var list = new List<string> { DesktopLabel };
-        Vector2I desktop = DisplayServer.GetName() == "headless" ? new Vector2I(1920, 1080) : DisplayServer.ScreenGetSize();
-        foreach ((int w, int h) in new[] { (1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440), (3840, 2160), (1024, 768), (1600, 1200) })
+        var option = new OptionButton
         {
-            if (w <= desktop.X && h <= desktop.Y)
-            {
-                list.Add(GameSettings.FormatResolution(w, h));
-            }
+            Name = Safe(key), ClipText = true, FitToLongestItem = false, CustomMinimumSize = new Vector2(320f, 0f), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        var box = new LineEdit
+        {
+            Name = Safe(key) + "_Custom", PlaceholderText = "Custom", MaxLength = 11, SelectAllOnFocus = true, CustomMinimumSize = new Vector2(110f, 0f),
+            TooltipText = "Type a size such as 1280x1024.",
+        };
+        string[] items = [];
+        void Fill()
+        {
+            Vector2I screen = ChosenScreen();
+            int number = DisplayServer.GetName() == "headless" ? 0 : SettingsApplier.ScreenForMonitor(_edit.Monitor);
+            var sizes = ScreenSizes.Offer(screen.X, screen.Y, MonitorModes.Of(number), GameSettings.ParseResolution(get()));
+            items = [none, .. sizes.Select(s => GameSettings.FormatResolution(s.Width, s.Height))];
+            option.Clear();
+            option.AddItem(none);
+            foreach ((int w, int h) in sizes) option.AddItem(ScreenSizes.Label(w, h));
+            option.Selected = Math.Max(0, Array.IndexOf(items, get()));
         }
 
-        return list.ToArray();
+        void Typed()
+        {
+            string text = box.Text.Trim();
+            box.Text = "";
+            if (text.Length == 0) return;
+            Vector2I screen = ChosenScreen();
+            if (GameSettings.ParseResolution(text) is not { } size || !ScreenSizes.Allowed(size.Width, size.Height, screen.X, screen.Y))
+            {
+                if (_note is not null)
+                    _note.Text = string.Create(CultureInfo.InvariantCulture, $"Type a size from {ScreenSizes.MinWidth}x{ScreenSizes.MinHeight} to {screen.X}x{screen.Y}, such as 1280x1024.");
+                return;
+            }
+
+            if (_note is not null) _note.Text = "";
+            set(GameSettings.FormatResolution(size.Width, size.Height));
+            Fill();
+        }
+
+        option.ItemSelected += index => set(index == 0 ? "" : items[(int)index]);
+        box.TextSubmitted += _ => Typed();
+        box.FocusExited += Typed;
+        grid.AddChild(new Label { Text = label, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(300f, 0f) });
+        grid.AddChild(option);
+        grid.AddChild(box);
+        _controls[key] = option;
+        _sizeLists.Add(Fill);
+        Fill();
     }
 
     private Control AudioPage()
@@ -928,7 +995,10 @@ public partial class OptionsMenu : Control
     {
         GameSettings before = SettingsStore.Current.Clone();
         bool screenChanged = !string.Equals(before.DisplayMode, _edit.DisplayMode, StringComparison.Ordinal) || before.Monitor != _edit.Monitor ||
-            !string.Equals(before.Resolution, _edit.Resolution, StringComparison.Ordinal);
+            !string.Equals(before.Resolution, _edit.Resolution, StringComparison.Ordinal) ||
+            !string.Equals(before.FullscreenResolution, _edit.FullscreenResolution, StringComparison.Ordinal) ||
+            !string.Equals(before.PictureFit, _edit.PictureFit, StringComparison.Ordinal) ||
+            !string.Equals(before.WindowPosition, _edit.WindowPosition, StringComparison.Ordinal);
         bool splitChanged = _edit.SplitKeyboard != before.SplitKeyboard;
         // No disk or live input mutation takes place before Apply.
         foreach (KeyBindingsModel model in ModelsToCommit())
@@ -986,7 +1056,7 @@ public partial class OptionsMenu : Control
     private double _keepEnd;
 
     /// <summary>
-    /// GUI.Validate_VideoSettings: after a change of the screen (display mode, monitor, window size), "Do you want to
+    /// GUI.Validate_VideoSettings: after a change of the screen (display mode, monitor, sizes, picture shape), "Do you want to
     /// keep these settings? Original settings will be reset in: 15" counting down; Yes keeps them, No or the end of
     /// the count puts the old ones back (saved and applied). The original asked after its resolution and quality rows;
     /// the rewrite asks after the rows that can leave the player without a usable screen.
@@ -1013,14 +1083,10 @@ public partial class OptionsMenu : Control
                 _keep = null;
                 _closeAfterKeep = false;
                 GameSettings back = SettingsStore.Current.Clone();
-                back.DisplayMode = before.DisplayMode;
-                back.Monitor = before.Monitor;
-                back.Resolution = before.Resolution;
+                CopyScreen(before, back);
                 SettingsStore.Save(back);
                 SettingsApplier.ApplyDisplay(back, GetViewport());
-                _edit.DisplayMode = back.DisplayMode;
-                _edit.Monitor = back.Monitor;
-                _edit.Resolution = back.Resolution;
+                CopyScreen(back, _edit);
                 _baseline = _edit.ToJson();
                 RebuildPages();
                 if (_note is not null)
@@ -1029,6 +1095,17 @@ public partial class OptionsMenu : Control
                 }
             },
         });
+    }
+
+    /// <summary>The settings the keep question is asked about.</summary>
+    private static void CopyScreen(GameSettings from, GameSettings to)
+    {
+        to.DisplayMode = from.DisplayMode;
+        to.Monitor = from.Monitor;
+        to.Resolution = from.Resolution;
+        to.FullscreenResolution = from.FullscreenResolution;
+        to.PictureFit = from.PictureFit;
+        to.WindowPosition = from.WindowPosition;
     }
 
     private static string KeepText(int seconds) =>
