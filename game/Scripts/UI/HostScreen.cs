@@ -312,7 +312,7 @@ public partial class HostScreen : MenuPage
 
     /// <summary>The last session's values when its map is still installed, else the first map's defaults. The player
     /// slots are the host's last pick, else what the map gets (<see cref="CreateSessionModel.FollowedPlayers"/>).</summary>
-    private static LobbySetup StartSetup(OnlineSettings s, MapCatalog maps, List<(string Id, string Title)> list)
+    internal static LobbySetup StartSetup(OnlineSettings s, MapCatalog maps, List<(string Id, string Title)> list)
     {
         int Players(string map) => s.HostPlayersChosen ? s.HostMaxPlayers : CreateSessionModel.FollowedPlayers(maps.GetCatalogEntry(map)?.StatedPlayers);
         if (s.HostSetup.Length > 0)

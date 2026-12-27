@@ -1,0 +1,408 @@
+using System;
+using Godot;
+
+namespace OpenScctGame.UI;
+
+/// <summary>
+/// The "In the light" look (<see cref="UiLook.Light"/>, docs/MENUS.md "In the light"). One rule carries it: the item in
+/// use is lit (paper fill, dark ink) and everything else stays in shadow. Green and amber only ever mean spies and
+/// mercenaries. Corners are square and nothing is framed for decoration.
+/// </summary>
+public static class UiLight
+{
+    /// <summary>Text on the lit item.</summary>
+    public static readonly Color Ink = new("10181b");
+
+    /// <summary>The lit item.</summary>
+    public static readonly Color Paper = new("eaf0e6");
+
+    /// <summary>The page where no picture is drawn.</summary>
+    public static readonly Color Base = new("17222a");
+
+    public static readonly Color Slate = new("22313a");
+
+    /// <summary>Key caps, badges and the outline of a quiet button.</summary>
+    public static readonly Color Line = new("3b4f59");
+
+    public static readonly Color Dim = new("a9bcc0");
+
+    /// <summary>The notes beside the rows: between <see cref="Text"/> and <see cref="Dim"/>, readable on a picture.</summary>
+    public static readonly Color Note = new("d5dfdd");
+
+    public static readonly Color Text = new("eef3ee");
+    public static readonly Color Spy = new("8fe3a8");
+    public static readonly Color Merc = new("ffb454");
+
+    /// <summary>The side colours on the lit item, dark enough to read on <see cref="Paper"/>.</summary>
+    public static readonly Color SpyLit = new("1b6b38");
+    public static readonly Color MercLit = new("8a4b00");
+
+    public static readonly Color Bar = Ink with { A = 0.82f };
+    public static readonly Color Panel = Base with { A = 0.88f };
+
+    /// <summary>The look's own font. Inter stands in while the file is not there.</summary>
+    private const string SairaPath = "res://branding/fonts/saira/Saira-Variable.ttf";
+
+    private const string InterPath = "res://branding/fonts/inter/InterVariable.ttf";
+
+    private static bool _loaded;
+    private static Font? _regular, _semi, _bold, _wide;
+
+    public static Font? Regular { get { Load(); return _regular; } }
+
+    public static Font? Semi { get { Load(); return _semi; } }
+
+    public static Font? Bold { get { Load(); return _bold; } }
+
+    /// <summary>The wide cut, for the heading and the name in the top bar.</summary>
+    public static Font? Wide { get { Load(); return _wide; } }
+
+    private static void Load()
+    {
+        if (_loaded) return;
+        _loaded = true;
+        if ((UiArt.LoadFont(SairaPath) ?? UiArt.LoadFont(InterPath)) is not { } file) return;
+        // Godot takes a variation axis by its numeric tag. The text "wght" is silently ignored.
+        _regular = Cut(file, 500, 100);
+        _semi = Cut(file, 620, 100);
+        _bold = Cut(file, 720, 100);
+        _wide = Cut(file, 720, 112);
+    }
+
+    private static FontVariation Cut(Font font, int weight, int width) => new()
+    {
+        BaseFont = font,
+        VariationOpentype = new Godot.Collections.Dictionary { { Tag("wght"), weight }, { Tag("wdth"), width } },
+    };
+
+    private static int Tag(string name) => (name[0] << 24) | (name[1] << 16) | (name[2] << 8) | name[3];
+
+    public static StyleBoxFlat Fill(Color colour, float horizontal = 0f, float vertical = 0f) => new()
+    {
+        BgColor = colour,
+        ContentMarginLeft = horizontal,
+        ContentMarginRight = horizontal,
+        ContentMarginTop = vertical,
+        ContentMarginBottom = vertical,
+    };
+
+    public static Label Label(string name, string text, int size, Color colour, Font? font = null)
+    {
+        var label = new Label { Name = name, Text = text, MouseFilter = Control.MouseFilterEnum.Ignore };
+        Style(label, size, colour, font);
+        return label;
+    }
+
+    public static void Style(Label label, int size, Color colour, Font? font = null)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        label.AddThemeFontSizeOverride("font_size", size);
+        label.AddThemeColorOverride("font_color", colour);
+        if ((font ?? Regular) is { } f) label.AddThemeFontOverride("font", f);
+    }
+
+    /// <summary>A label that ends in an ellipsis where it runs out of room.</summary>
+    public static Label Trimmed(Label label)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        label.ClipText = true;
+        label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        return label;
+    }
+}
+
+/// <summary>
+/// A button that is lit while it has the focus. The mouse moves the focus with it, so exactly one item is lit at any time
+/// whichever device is in use.
+/// </summary>
+public partial class LightButton : Button
+{
+    /// <summary>How long a button whose target just changed ignores presses, so nobody starts what they did not read.</summary>
+    public const ulong RetargetMs = 400;
+
+    private readonly Color _rest;
+    private readonly bool _underlined;
+    private string? _target;
+    private ulong _readyAt;
+
+    public LightButton() : this("LightButton", static () => { }) { }
+
+    public LightButton(string name, Action pressed, Color? rest = null, bool underlined = false)
+    {
+        ArgumentNullException.ThrowIfNull(pressed);
+        Name = name;
+        _rest = rest ?? Colors.Transparent;
+        _underlined = underlined;
+        MouseDefaultCursorShape = CursorShape.PointingHand;
+        Pressed += () =>
+        {
+            if (Time.GetTicksMsec() >= _readyAt) pressed();
+        };
+        FocusEntered += Relight;
+        FocusExited += Relight;
+        if (UiLight.Semi is { } font) AddThemeFontOverride("font", font);
+        AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        Relight();
+    }
+
+    /// <summary>Extra colouring of a button's own labels, run with true when it is lit.</summary>
+    public Action<bool>? Relit { get; set; }
+
+    /// <summary>Side padding of the text.</summary>
+    public float Padding { get; set; }
+
+    /// <summary>What a press acts on now. A change holds presses back for <see cref="RetargetMs"/>.</summary>
+    public void Target(string target)
+    {
+        if (_target is not null && _target != target) _readyAt = Time.GetTicksMsec() + RetargetMs;
+        _target = target;
+    }
+
+    public void Relight()
+    {
+        bool lit = HasFocus();
+        StyleBoxFlat box = UiLight.Fill(lit ? UiLight.Paper : _rest, Padding);
+        if (_underlined && !lit)
+        {
+            box.BorderColor = UiLight.Paper;
+            box.BorderWidthBottom = 4;
+        }
+
+        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" }) AddThemeStyleboxOverride(state, box);
+        foreach (string state in new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color" })
+            AddThemeColorOverride(state, lit ? UiLight.Ink : UiLight.Text);
+        Relit?.Invoke(lit);
+    }
+
+    public override void _GuiInput(InputEvent @event)
+    {
+        // Real movement only: a page that opens under a still pointer keeps the focus it chose.
+        if (@event is InputEventMouseMotion { Relative: var moved } && moved != Vector2.Zero && !HasFocus()) GrabFocus();
+    }
+}
+
+/// <summary>One line of the main menu: a name, a note and, on the large one, a chevron.</summary>
+public partial class LightRow : LightButton
+{
+    private readonly bool _large;
+    private readonly MarginContainer _margin = new() { Name = "Margin", MouseFilter = MouseFilterEnum.Ignore };
+    private readonly Label _title, _note;
+    private bool _compact, _chevronInk;
+
+    public LightRow() : this("LightRow", static () => { }) { }
+
+    public LightRow(string name, Action pressed, bool large = false) : base(name, pressed, large ? UiLight.Panel : null)
+    {
+        _large = large;
+        SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _title = UiLight.Label("RowTitle", string.Empty, 27, UiLight.Text);
+        _note = UiLight.Trimmed(UiLight.Label("RowNote", string.Empty, 17, UiLight.Note));
+        _title.VerticalAlignment = _note.VerticalAlignment = VerticalAlignment.Center;
+        _margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        BoxContainer line = large ? new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center } : new HBoxContainer();
+        line.MouseFilter = MouseFilterEnum.Ignore;
+        line.AddThemeConstantOverride("separation", large ? 0 : 20);
+        if (!large)
+        {
+            _note.HorizontalAlignment = HorizontalAlignment.Right;
+            _note.SizeFlagsVertical = SizeFlags.Fill;
+        }
+
+        line.AddChild(_title);
+        line.AddChild(_note);
+        _margin.AddChild(line);
+        AddChild(_margin);
+        Relit = Colour;
+        Fit(compact: false, tight: false);
+    }
+
+    public string Title => _title.Text;
+
+    public string Note => _note.Text;
+
+    public void Set(string title, string note)
+    {
+        if (_title.Text != title) _title.Text = title;
+        if (_note.Text != note) _note.Text = note;
+        AccessibilityName = title;
+        AccessibilityDescription = note;
+    }
+
+    /// <summary>Sizes for the window: compact for small windows, tight for a short one.</summary>
+    public void Fit(bool compact, bool tight)
+    {
+        _compact = compact;
+        CustomMinimumSize = new Vector2(0f, _large ? compact ? 78f : 109f : compact ? 48f : tight ? 54f : 62f);
+        int side = compact ? 18 : 26;
+        _margin.AddThemeConstantOverride("margin_left", side);
+        _margin.AddThemeConstantOverride("margin_right", side + (_large ? compact ? 34 : 48 : 0));
+        Relight();
+    }
+
+    private void Colour(bool lit)
+    {
+        // The base constructor lights the button before this class has its labels.
+        if (_title is null || _note is null) return;
+        _chevronInk = lit;
+        UiLight.Style(_title, _large ? _compact ? 27 : 36 : _compact ? 21 : 27, lit ? UiLight.Ink : UiLight.Text, _large ? UiLight.Bold : UiLight.Semi);
+        UiLight.Style(_note, _large ? _compact ? 16 : 18 : _compact ? 15 : 17, lit ? UiLight.Ink : UiLight.Note);
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        if (!_large) return;
+        float h = _compact ? 9f : 12f;
+        var tip = new Vector2(Size.X - (_compact ? 22f : 34f), Size.Y * 0.5f);
+        DrawPolyline([tip + new Vector2(-h, -h), tip, tip + new Vector2(-h, h)], _chevronInk ? UiLight.Ink : UiLight.Text, _compact ? 3f : 4f, true);
+    }
+}
+
+/// <summary>A side's places: filled for a player, open for a free place.</summary>
+public partial class SidePips : Control
+{
+    private SessionSide _side;
+    private Color _colour = UiLight.Text;
+
+    public float Square { get; set; } = 13f;
+
+    /// <summary>More places than this are written as numbers.</summary>
+    public const int MostPips = 6;
+
+    public SidePips() => MouseFilter = MouseFilterEnum.Ignore;
+
+    public void Show(SessionSide side, Color colour)
+    {
+        _side = side;
+        _colour = colour;
+        CustomMinimumSize = new Vector2(side.Places * (Square + 4f) - 4f, Square);
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        for (int i = 0; i < _side.Places; i++)
+        {
+            var box = new Rect2(i * (Square + 4f), 0f, Square, Square);
+            if (i < _side.Players) DrawRect(box, _colour);
+            else DrawRect(box.Grow(-1f), _colour with { A = 0.75f }, false, 2f);
+        }
+    }
+}
+
+/// <summary>
+/// The page behind the menu: a loading picture of an installed map under a shade that is deepest where the text is. The
+/// pictures are 4:3 stored in 512 x 512, so they are drawn at 4:3 and a little out of focus, which hides their pixels.
+/// Without one the page is a plain dark wall with a light on it.
+/// </summary>
+public partial class LightBackdrop : Control
+{
+    private static readonly (float At, float Shade)[] WideShade = [(0f, 0.9f), (0.34f, 0.72f), (0.58f, 0.16f), (1f, 0.3f)];
+    private static readonly (float At, float Shade)[] CompactShade = [(0f, 0.92f), (0.5f, 0.7f), (1f, 0.35f)];
+    private const string SoftShader = """
+        shader_type canvas_item;
+
+        uniform float spread = 1.1;
+
+        void fragment() {
+            vec2 texel = TEXTURE_PIXEL_SIZE * spread;
+            vec3 sum = vec3(0.0);
+            float total = 0.0;
+            for (int y = -2; y <= 2; y++) {
+                for (int x = -2; x <= 2; x++) {
+                    float weight = exp(-0.5 * float(x * x + y * y) / 1.3);
+                    sum += texture(TEXTURE, clamp(UV + vec2(float(x), float(y)) * texel * 0.6, vec2(0.0), vec2(1.0))).rgb * weight;
+                    total += weight;
+                }
+            }
+            COLOR = vec4(sum / total, 1.0);
+        }
+        """;
+
+    private static Shader? _soft;
+    private readonly TextureRect _image;
+    private readonly Control _shade;
+    private bool _compact;
+
+    public LightBackdrop() : this(null) { }
+
+    public LightBackdrop(Texture2D? picture)
+    {
+        Name = "LightBackdrop";
+        MouseFilter = MouseFilterEnum.Ignore;
+        ClipContents = true;
+        TextureFilter = TextureFilterEnum.Linear;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _soft ??= new Shader { Code = SoftShader };
+        _image = new TextureRect
+        {
+            Name = "Picture",
+            Texture = picture,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
+            MouseFilter = MouseFilterEnum.Ignore,
+            Visible = picture is not null,
+            Material = new ShaderMaterial { Shader = _soft },
+        };
+        AddChild(_image);
+        _shade = new Control { Name = "Shade", MouseFilter = MouseFilterEnum.Ignore };
+        _shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _shade.Draw += DrawShade;
+        AddChild(_shade);
+        Resized += Cover;
+    }
+
+    public bool Compact
+    {
+        get => _compact;
+        set
+        {
+            if (_compact == value) return;
+            _compact = value;
+            _shade.QueueRedraw();
+        }
+    }
+
+    /// <summary>Covers the page with the picture at 4:3.</summary>
+    private void Cover()
+    {
+        const float aspect = 4f / 3f;
+        float width = Math.Max(Size.X, Size.Y * aspect);
+        _image.Size = new Vector2(width, width / aspect);
+        _image.Position = (Size - _image.Size) * 0.5f;
+    }
+
+    public override void _Draw()
+    {
+        DrawRect(new Rect2(Vector2.Zero, Size), UiLight.Base);
+        if (_image.Visible) return;
+        var lamp = new Vector2(Size.X * 0.68f, Size.Y * 0.3f);
+        for (int ring = 24; ring > 0; ring--) DrawCircle(lamp, Size.Y * 0.036f * ring, UiLight.Line with { A = 0.03f }, true, -1f, true);
+    }
+
+    private void DrawShade()
+    {
+        (float At, float Shade)[] shade = _compact ? CompactShade : WideShade;
+        for (int i = 1; i < shade.Length; i++)
+        {
+            float left = shade[i - 1].At * Size.X, right = shade[i].At * Size.X;
+            Color from = UiLight.Ink with { A = shade[i - 1].Shade }, to = UiLight.Ink with { A = shade[i].Shade };
+            _shade.DrawPolygon([new(left, 0f), new(right, 0f), new(right, Size.Y), new(left, Size.Y)], [from, to, to, from]);
+        }
+    }
+}
+
+/// <summary>The project's mark on its own, for the top bar.</summary>
+public partial class LightMark : Control
+{
+    public LightMark()
+    {
+        Name = "Mark";
+        MouseFilter = MouseFilterEnum.Ignore;
+        CustomMinimumSize = new Vector2(34f, 34f);
+        SizeFlagsVertical = SizeFlags.ShrinkCenter;
+    }
+
+    public override void _Draw() => UiWordmark.DrawMark(this, Size * 0.5f, 38f, UiLight.Paper, UiLight.Paper);
+}

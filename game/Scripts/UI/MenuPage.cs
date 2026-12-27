@@ -100,19 +100,7 @@ public partial class MenuPage : Control
     protected void BuildFrame(string title, float bodyWidth = 1100f, bool responsive = false)
     {
         PreferredBodyWidth = bodyWidth;
-        Theme = UiStyle.MenuTheme;
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        if (responsive)
-        {
-            _responsiveCanvas = new Control
-            {
-                Name = "ResponsiveCanvas",
-                // Rasterize fonts and SVG icons at the displayed scale instead of enlarging their 720p caches.
-                OversamplingWithScale = OversamplingWithScaleEnum.Enabled,
-            };
-            AddChild(_responsiveCanvas);
-            FitResponsiveCanvas();
-        }
+        BuildCanvas(responsive);
         PageCanvas.AddChild(UiStyle.MenuBackdrop());
         _titleText = title;
         _title = new Label
@@ -192,6 +180,22 @@ public partial class MenuPage : Control
         Resized += FitPageWidth;
         scroll.Resized += FitPageWidth;
         FitPageWidth();
+    }
+
+    /// <summary>The page's theme and canvas alone, for a page that lays out its own frame. Call first in _Ready.</summary>
+    protected void BuildCanvas(bool responsive)
+    {
+        Theme = UiStyle.MenuTheme;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        if (!responsive) return;
+        _responsiveCanvas = new Control
+        {
+            Name = "ResponsiveCanvas",
+            // Rasterize fonts and SVG icons at the displayed scale instead of enlarging their 720p caches.
+            OversamplingWithScale = OversamplingWithScaleEnum.Enabled,
+        };
+        AddChild(_responsiveCanvas);
+        FitResponsiveCanvas();
     }
 
     private void FitPageWidth()

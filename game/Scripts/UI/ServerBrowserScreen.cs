@@ -620,27 +620,34 @@ public partial class ServerBrowserScreen : MenuPage
     /// <summary>Why this install cannot join a row, or null.</summary>
     private string? Problem(Row row)
     {
-        if (row.Protocol != 0 && row.Protocol != _service!.ProtocolHash)
+        return JoinProblem(_service!, row.Protocol, row.Map, row.Content, row.RequireAccounts, row.Players, row.MaxPlayers);
+    }
+
+    /// <summary>Why this install cannot join a session with these facts, or null (the main menu asks the same).</summary>
+    internal static string? JoinProblem(OnlineService service, ulong protocol, string mapId, ulong content, bool requireAccounts,
+        int players, int maxPlayers)
+    {
+        if (protocol != 0 && protocol != service.ProtocolHash)
         {
             return "another build";
         }
 
-        if (row.Map.Length > 0 && _service!.Catalog.Maps.FindMap(row.Map) is not { } map)
+        if (mapId.Length > 0 && service.Catalog.Maps.FindMap(mapId) is not { } map)
         {
-            return "missing map " + row.Map;
+            return "missing map " + mapId;
         }
 
-        if (row.Map.Length > 0 && row.Content != 0 && _service!.Catalog.Maps.FindMap(row.Map) is { } local && local.ContentHash != row.Content)
+        if (mapId.Length > 0 && content != 0 && service.Catalog.Maps.FindMap(mapId) is { } local && local.ContentHash != content)
         {
-            return "different version of " + row.Map;
+            return "different version of " + mapId;
         }
 
-        if (row.RequireAccounts && !AccountSettings.Current.SignedIn)
+        if (requireAccounts && !AccountSettings.Current.SignedIn)
         {
             return "sign in to join";
         }
 
-        return row.MaxPlayers > 0 && row.Players >= row.MaxPlayers ? "full" : null;
+        return maxPlayers > 0 && players >= maxPlayers ? "full" : null;
     }
 
     private void Redraw()

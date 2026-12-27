@@ -58,7 +58,7 @@ by the game at the window's size so it stays sharp at 1080p, 1440p and 4K, with 
 | text | Inter (text and titles: weight 500, titles 640, spaced capitals with a faint glow) and JetBrains Mono (panel captions), both under the SIL Open Font License, in `game/branding/fonts/` with their licence files |
 | OpenSCCT wordmark | `UiWordmark`: the mark of `game/branding` (ring, scan gap, centre dot, four ticks; the proportions of `tools/branding/make_branding.py`) drawn with lines, then "OPEN" light and "SCCT" bold |
 
-The look is picked by `--svm-ui-look=original|modern`, then `SVM_UI_LOOK`, then `look` under `[ui]` in
+The look is picked by `--svm-ui-look=original|modern|light`, then `SVM_UI_LOOK`, then `look` under `[ui]` in
 `user://ui.cfg`; the default is modern. `UiStyle` holds the switch (`UiStyle.Look`) and the shared colours
 (`MenuText`, `MenuFocus`, `MenuTitle`), which follow the look. In the modern look `MenuTexture` returns OpenSCCT's own
 drawing for the textures pages show as icons (the Lobby Room's speaking icon) and nothing for the rest. The `menu-art` smoke is a preview, not a check: with a window
@@ -69,6 +69,39 @@ and 4K, Create Session, Join with IP and every options tab.
 set SVM_AUDIO_MUTE=1 & set SVM_PLAY_SHOTS=C:\...\local\menu-art
 tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game -- --svm-smoke=menu-art --svm-background
 ```
+
+### In the light
+
+`light` is a look in progress. Only the main menu has it (`MainMenu.Light.cs`); every other page draws the modern look.
+It stays opt-in until it is approved. Browser builds keep their own menu.
+
+One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
+mouse moves the focus, so one item is lit whichever device is in use. Green and amber only mean spies and mercenaries.
+`UiLight` holds the colours, fonts and controls. The font is Saira when `game/branding/fonts/saira/Saira-Variable.ttf`
+is there and Inter otherwise. The page behind the menu is a loading picture from the player's own installed maps
+(`StroD`, then `TermD`, then `ClubS`), slightly out of focus. Without one it is a plain dark wall. No picture from the
+original game is in the repository.
+
+The large action follows the session list:
+
+| State | Large action | Beside it |
+|---|---|---|
+| a round to rejoin | Rejoin your round, with Not now under it | the waiting sessions |
+| somebody waits for players | Quick join: the best session and what it needs | up to three waiting sessions |
+| nobody waits, or the list is still loading | Play against bots | what to do next |
+| the session server is out of reach or not set | Play against bots | the reason, and Try again |
+
+`MenuSessions` decides which sessions wait: a game with somebody in it and a free place that this install can join
+without a password (`ServerBrowserScreen.JoinProblem`, the rule the Sessions page uses). A ping under 150 ms goes first,
+then a lobby, then the fewest free places. Only servers that answer directly show a ping. When the list changes what a
+button does, the button ignores presses for 0.4 seconds, so nobody starts something they did not read.
+
+Play against bots hosts on this PC only: not listed, no open port, no account. It uses the rules the player last hosted
+with and fills the empty places with bots. It opens the Lobby Room and leaves the saved host settings alone.
+
+Windows under 1240×700 logical units get smaller type and no map pictures. The `menu-light` smoke checks every state
+from 800×600 to 4K, the keys, a list change during a press and the bot match. With a window and `SVM_PLAY_SHOTS` it
+saves each page.
 
 The loading page between maps is the original's (GUI.loading): "Loading...", the mode's picture (common `L_Story`,
 `L_diskhunt`, `L_Death`) and name, and the map's explanation of the mode for the player's side
