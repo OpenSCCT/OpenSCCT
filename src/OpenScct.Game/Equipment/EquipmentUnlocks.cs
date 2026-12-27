@@ -15,8 +15,9 @@ public static class EquipmentUnlocks
     public static bool LevelAllows(string? path, int level, bool unrestricted) =>
         unrestricted || Math.Max(1, level) >= RequiredLevel(path);
 
+    /// <summary>The levels are a player's rewards: a bot has none and may carry whatever the host gives it.</summary>
     public static bool Available(PlayerController? pc, string? path) =>
         LevelAllows(path, (pc?.PlayerReplicationInfo?.SvmRank ?? 0) & 255,
-            pc is not null && (pc.Level.NetMode == ENetMode.NM_Standalone ||
+            pc is not null && (pc.Player is AI.AiViewport || pc.Level.NetMode == ENetMode.NM_Standalone ||
             pc.PlayerReplicationInfo?.SvmSidearmsUnrestricted == true || Modes.PracticeRules.IsOn(pc)));
 }

@@ -19,6 +19,10 @@ public enum SpyGadgetAct : byte
     Chaff,
     Heartbeat,
     StickyCam,
+    Snare,
+    SpyBullet,
+    Clone,
+    MineHack,
 }
 
 /// <summary>
@@ -38,12 +42,13 @@ public enum SpyGadgetAct : byte
 /// <item><b>Sticky cam</b>: shot onto a wall near a guard so that the gas point (192 uu in front of the cam, which
 /// faces the spy after the entry) is where he stands; the bot watches through the cam (its sight then comes from the
 /// cam, see <see cref="CamView"/>) and releases the gas when a merc comes within reach, then leaves the view.</item>
+/// <item><b>Alarm snare, spy bullet, clone, mine hack</b>: see SpyGadgets.Decoys.cs.</item>
 /// </list>
 /// Everything goes through the keys: GadgetQuickChoice (holstered), SelectGadget, the fire-mode key to draw and
 /// holster, AltFire for an aimed throw or a cam, Use for the gas. The difficulty's GadgetUse sets how readily and how
 /// carefully (aim tolerance) the gadgets are used; every skill uses all of them.
 /// </summary>
-public sealed class SpyGadgets
+public sealed partial class SpyGadgets
 {
     private static readonly SStickyCam s_camDefaults = new();
 
@@ -60,6 +65,7 @@ public sealed class SpyGadgets
         CamView,
         CamLeave,
         Holster,
+        Hack,
     }
 
     private readonly AiController _bot;
@@ -163,6 +169,7 @@ public sealed class SpyGadgets
         _gassedAt = -1f;
         _blinded.Clear();
         _coveredTerminal = null;
+        ResetDecoys();
     }
 
     /// <summary>Adjusts the brain's plan for this tick: carries on with a gadget in use, or picks one when due.</summary>
@@ -251,6 +258,10 @@ public sealed class SpyGadgets
             return;
         }
 
+        if (SendClone(spy, brain, merc, dist, facing, hurt, now)) return;
+        if (!hurt && StartMineHack(spy, brain, merc, dist, facing, now)) return;
+        if (!hurt && (SetSnare(spy, brain, merc, dist, facing, now) || MarkMerc(spy, brain, merc, dist, facing, now))) return;
+
         // A merc standing or strolling with his eyes elsewhere: the sleep cam, whatever the spy was on its way to.
         if (!hurt && brain.Goal is SpyAi.GHack or SpyAi.GIdle or SpyAi.GObjective or SpyAi.GHide && SleepCam(spy, now)) return;
 
@@ -293,7 +304,7 @@ public sealed class SpyGadgets
 
     private bool TryPairedSmoke(SBasePawn spy, SpyAi brain, float now)
     {
-        if (_bot.Difficulty.Teamwork <= .3f || now < _nextSmoke ||
+        if (now < _nextSmoke ||
             Slot(spy, out SGadSmokeGrenade? smoke) is not (>= 0 and var slot) || !Ready(smoke!, now)) return false;
 
         var world = _bot.World;
@@ -692,6 +703,9 @@ public sealed class SpyGadgets
             case Step.Holster:
                 Holster(spy, now, ref plan);
                 break;
+            case Step.Hack:
+                HackMine(spy, now, ref plan);
+                break;
         }
     }
 
@@ -699,6 +713,7 @@ public sealed class SpyGadgets
     {
         SpyGadgetAct.StickyCam => SpyGadgetK.CamSetupSeconds + SpyGadgetK.CamWatchSeconds,
         SpyGadgetAct.Heartbeat => SpyGadgetK.ScanSeconds + 4f,
+        SpyGadgetAct.MineHack => SpyGadgetK.HackSeconds,
         _ => 5f,
     };
 
@@ -730,7 +745,21 @@ public sealed class SpyGadgets
             case SpyGadgetAct.StickyCam:
                 _nextCam = now + pause;
                 break;
+            case SpyGadgetAct.Snare:
+                _nextSnare = now + MathF.Max(pause, _decoyDone ? SpyGadgetK.SnarePause : 6f);
+                break;
+            case SpyGadgetAct.SpyBullet:
+                _nextBullet = now + MathF.Max(pause, 4f);
+                break;
+            case SpyGadgetAct.Clone:
+                _nextClone = now + pause;
+                break;
+            case SpyGadgetAct.MineHack:
+                _nextHack = now + MathF.Max(pause, 1f);
+                break;
         }
+
+        _decoyDone = false;
 
         // A route followed while standing still for a while is planned afresh.
         if (now - _actAt > 1f)
@@ -783,7 +812,17 @@ public sealed class SpyGadgets
     private void Quick(SBasePawn spy, float now, ref AiPlan plan)
     {
         StandStill(ref plan);
-        if (_target is not null && _bot.Memory.Find(_target) is { } contact)
+        if (_act == SpyGadgetAct.Clone)
+        {
+            // It runs the way the spy looks.
+            plan.Yaw = _cloneYaw;
+            plan.Pitch = 0;
+            plan.Tolerance = 65536;
+            if (!_pressed && NavFollower.YawError(_bot.Controller.Rotation.Yaw & 0xFFFF, _cloneYaw) > SpyGadgetK.CloneAim &&
+                now - _stepAt < SpyGadgetK.CloneTurnSeconds) return;
+            if (!_pressed) _stepAt = now;
+        }
+        else if (_target is not null && _bot.Memory.Find(_target) is { } contact)
         {
             LookAt(contact.Position, ref plan);
         }
@@ -813,6 +852,12 @@ public sealed class SpyGadgets
     {
         if (ReferenceEquals(spy.SelectedGadget, _gadget))
         {
+            if (_act == SpyGadgetAct.MineHack)
+            {
+                Enter(Step.Hack, now);
+                return;
+            }
+
             Enter(Step.Draw, now);
             Draw(spy, now, ref plan);
             return;
@@ -867,6 +912,12 @@ public sealed class SpyGadgets
         if (!ReferenceEquals(spy.SelectedGadget, _gadget))
         {
             Enter(Step.Holster, now);
+            return;
+        }
+
+        if (_act is SpyGadgetAct.Snare or SpyGadgetAct.SpyBullet)
+        {
+            AimShot(spy, now, ref plan);
             return;
         }
 
@@ -1229,6 +1280,9 @@ public sealed class SpyGadgets
             case SpyGadgetAct.StickyCam:
                 CamsPlaced++;
                 break;
+            default:
+                CountDecoy();
+                break;
         }
     }
 
@@ -1478,4 +1532,106 @@ public static class SpyGadgetK
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: seconds of a seen merc's speed taken into account")]
     public const float GasLead = 0.3f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: chance per look of using a snare, a spy bullet or a clone as a decoy when it would help, plus DecoySkillChance times the gadget skill")]
+    public const float DecoyBaseChance = 0.25f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: see DecoyBaseChance")]
+    public const float DecoySkillChance = 0.6f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: a merc facing the spy from nearer than this leaves no time to line something up")]
+    public const float WatchedRange = 1500f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: seconds before the next snare")]
+    public const float SnarePause = 30f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: this near the terminal the spy just hacks")]
+    public const float SnareHackRange = 350f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: a merc believed this near the terminal is worth drawing off")]
+    public const float SnareGuardRange = 1500f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: directions tried for a snare wall")]
+    public const int SnareProbes = 24;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: farthest wall for a snare (the launcher reaches 10000)")]
+    public const float SnareReach = 4000f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: the noise is not made beside the spy")]
+    public const float SnareSpyMin = 400f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: the noise is not made beside the terminal")]
+    public const float SnareTerminalMin = 550f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: the snare is loud within 1000 uu")]
+    public const float SnareHeard = 1200f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: within the snare's 200 uu reach for false alarms")]
+    public const float SnareAlarmRange = 180f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: nearest merc shot with a spy bullet")]
+    public const float BulletMin = 300f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: farthest shot with a spy bullet")]
+    public const float BulletMax = 2600f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: a merc seen this long ago is still aimed for; the shot goes once he is in sight")]
+    public const float BulletFreshSeconds = 2f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: from nearer the spy sees for himself")]
+    public const float MarkerMin = 600f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: a merc believed this near the terminal is worth a marker")]
+    public const float MarkerMercRange = 1200f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: the marker reaches 500 uu")]
+    public const float MarkerFit = 300f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: uu the straight shot may be off the point when it goes")]
+    public const float ShotMiss = 12f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: tightest aim asked of a straight shot (65536 a turn)")]
+    public const float ShotAimMin = 50f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: loosest aim of a straight shot (65536 a turn)")]
+    public const float ShotAimMax = 350f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: seconds to line a straight shot up")]
+    public const float ShotGiveUp = 2f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: a merc facing the spy from nearer than this has him")]
+    public const float CloneFacedRange = 1800f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: a clone is sent past a guard from this near the terminal")]
+    public const float CloneDecoyRange = 1800f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: open floor a clone needs")]
+    public const float CloneRun = 500f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: the clone goes within about 8 degrees of the way picked")]
+    public const int CloneAim = 1500;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: longest turn before the clone goes anyway")]
+    public const float CloneTurnSeconds = 0.8f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: a mine this near the way is hacked")]
+    public const float HackRange = 600f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: the tool reaches 120 uu")]
+    public const float HackReach = 108f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: near enough to the spot picked")]
+    public const float HackStand = 14f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: the tool takes 0.92")]
+    public const float HackAimCos = 0.97f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: no hack with a merc nearer than this in sight")]
+    public const float HackMercMin = 700f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: longest time for the walk up and the three seconds")]
+    public const float HackSeconds = 14f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: seconds before the same mine is tried again")]
+    public const float HackAgain = 25f;
 }

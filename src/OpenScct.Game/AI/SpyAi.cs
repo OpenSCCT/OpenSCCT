@@ -1039,6 +1039,9 @@ public sealed partial class SpyAi : AiBrain
     /// <summary>The objective the spy is after (diagnostics).</summary>
     public Actor? Objective => _target ?? (Actor?)_otherObjective;
 
+    /// <summary>What the spy is on his way to now: a terminal, a flag, a place to put something. Null on any other errand.</summary>
+    internal Actor? Wanted => Goal switch { GHack => _target, GObjective => _otherObjective, _ => null };
+
     private Actor? _lastLifeTarget;
     private SComputerObjectiveTrigger? _flushedFrom;
     private float _flushedUntil = -100f;

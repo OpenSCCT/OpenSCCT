@@ -157,7 +157,6 @@ public partial class BotEditorView : BoxContainer
                 bool allowed = gear.IsAllowed(options[i]);
                 choice.SetItemDisabled(i, !allowed);
                 if (!allowed) choice.SetItemText(i, GearMenuModel.NameOf(options[i]) + $" ({_model.OffMark})");
-                else if (!BotEditModel.IsUsed(options[i])) choice.SetItemText(i, GearMenuModel.NameOf(options[i]) + " (bots do not use it)");
             }
 
             choice.Select(IndexOf(options, gear.Gadgets[s]));

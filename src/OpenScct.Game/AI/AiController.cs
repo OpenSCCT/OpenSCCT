@@ -37,7 +37,7 @@ public struct AiPlan
 /// no faster than its difficulty's turn rate. Godot-free and deterministic: its random stream is seeded from the world's
 /// match seed and the bot's index.
 /// </summary>
-public sealed class AiController
+public sealed partial class AiController
 {
     private readonly List<AiMessage> _messages = new();
     private readonly List<Pawn> _enemies = new();
@@ -471,7 +471,9 @@ public sealed class AiController
             bool spy = _pawn is SPawnAttaque;
             foreach (SBasePawn p in World.Level.DynamicActors<SBasePawn>())
             {
-                if (!p.bDeleteMe && p.Health > 0 && !ReferenceEquals(p, _pawn) && (p is SPawnAttaque) != spy)
+                // A merc takes a clone for a spy until it is gone; a spy knows his own side's.
+                if (p is Svm.SpyClone ? !spy && !p.bDeleteMe
+                    : !p.bDeleteMe && p.Health > 0 && !ReferenceEquals(p, _pawn) && (p is SPawnAttaque) != spy)
                 {
                     _enemies.Add(p);
                 }
@@ -514,12 +516,14 @@ public sealed class AiController
                 network = true;
             }
 
+            // A flash-bang or a shot clone in his face: white for a few seconds.
+            if (pawn is SPAWNDEFENSE && now - Controller.FlashedAt < AiK.FlashedSeconds) blind = true;
             float zoom = pawn is SPAWNDEFENSE ? Zoom() : 1f;
             foreach (Pawn enemy in Enemies)
             {
                 AiSighting s = blind ? default : AiSight.Look(World, sightEye, sightView, Controller.FovAngle, mode, enemy, Difficulty, zoom);
                 bool bodyVisible = s.Visible;
-                if (mode == AiVisionMode.Motion && !network)
+                if (mode == AiVisionMode.Motion && !network && !blind)
                 {
                     AiSighting tracked = Motion.Look(Controller, eye, Controller.Rotation, Controller.FovAngle, enemy);
                     if (tracked.Strength > s.Strength)
@@ -537,11 +541,13 @@ public sealed class AiController
             }
 
             Memory.EndLook(now);
+            ReadMarks(now);
         }
 
         if (pawn is SPAWNDEFENSE)
         {
             MercAlerts(pawn, now);
+            HearSnares(eye, now);
         }
 
         // Hearing: every noise of the last tick that reaches this pawn and is not its own side's.
@@ -557,7 +563,8 @@ public sealed class AiController
                 MateAlertPosition = firing.Location;
             }
 
-            if (noise.Instigator is not { } who || ReferenceEquals(who, pawn) || who.Health <= 0 || (who is SPawnAttaque) == (pawn is SPawnAttaque))
+            // The snares are heard on their own account (HearSnares).
+            if (noise.Source is SNoiseEmitter || noise.Instigator is not { } who || ReferenceEquals(who, pawn) || who.Health <= 0 || (who is SPawnAttaque) == (pawn is SPawnAttaque))
             {
                 continue;
             }

@@ -39,14 +39,6 @@ public abstract class BotEditModel
         "Quartz", "Ripple", "Slate", "Thistle", "Ursa", "Violet", "Wren", "Yarrow", "Basalt", "Cedar", "Dynamo", "Echo",
     ];
 
-    // The gadgets the AI has a use for (src/OpenScct.Game/AI). It carries any other without using it.
-    private static readonly string[] s_used =
-    [
-        "SBase.SGadSmokeGrenade", "SBase.SGadStickyCam", "SBase.SGadChaffeGrenade", "SBase.SGadFlashBang", "SBase.SGadHeartBeatSensor",
-        "SBase.SGadFragGrenade", "SBase.SGadMultiMinesLauncher", "SBase.SGadMultiPresDetectorLauncher", "SBase.SGadGasMask",
-        "SBase.SGadTazerLauncher", "SBase.SGadBackPack",
-    ];
-
     /// <summary>The rules the kit is chosen under.</summary>
     public abstract LobbySetup Rules { get; }
 
@@ -69,8 +61,6 @@ public abstract class BotEditModel
     public abstract void Set(BotProfile bot);
 
     protected void Notify() => Changed?.Invoke();
-
-    public static bool IsUsed(string gadget) => s_used.Contains(gadget, StringComparer.OrdinalIgnoreCase);
 
     public static string UsualName(BotProfile bot) => OnlineBotRoster.NameOf(bot.Team, bot.Number);
 
@@ -150,11 +140,9 @@ public abstract class BotEditModel
         string[] names = s_names.Where(n => !taken.Contains(n)).ToArray();
         GearMenuModel gear = Gear(new BotProfile(before.Team, before.Number));
 
-        // Half the kit is what the AI plays with, so a random bot is never a useless one.
         string[] allowed = gear.Options.Where(gear.IsAllowed).ToArray();
         random.Shuffle(allowed);
-        string[] useful = allowed.Where(IsUsed).Take((gear.Slots + 1) / 2).ToArray();
-        string[] kit = useful.Concat(allowed.Except(useful)).Take(gear.Slots).ToArray();
+        string[] kit = allowed.Take(gear.Slots).ToArray();
         string[] weapons = gear.Weapons.Where(gear.IsAllowed).ToArray();
         var bot = new BotProfile(before.Team, before.Number)
         {

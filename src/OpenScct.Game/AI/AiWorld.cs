@@ -221,6 +221,12 @@ public sealed partial class AiWorld
             }
         }
 
+        _snares.Clear();
+        foreach (SNoiseEmitter snare in Level.DynamicActors<SNoiseEmitter>())
+        {
+            if (!snare.bDeleteMe) _snares.Add(snare);
+        }
+
         _torches.Clear();
         foreach (SPAWNDEFENSE m in Level.DynamicActors<SPAWNDEFENSE>())
         {
@@ -246,6 +252,11 @@ public sealed partial class AiWorld
             team.Expire(Now);
         }
     }
+
+    private readonly List<SNoiseEmitter> _snares = new();
+
+    /// <summary>The spies' alarm snares on the walls now.</summary>
+    public IReadOnlyList<SNoiseEmitter> Snares => _snares;
 
     public NavGraph NavFor(bool spy) => spy ? SpyNav : MercNav;
 

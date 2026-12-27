@@ -5,6 +5,7 @@ using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.AI;
 using OpenScct.Game.SBase;
+using OpenScct.Game.Svm;
 using Xunit;
 
 namespace OpenScct.Game.Tests.AI;
@@ -131,4 +132,162 @@ public sealed class BotEveryGadgetTests
             return seenByCamera && BotScene.Walking(s.Merc);
         }, 150f), $"viewed {viewed} seen {seenByCamera} state {s.Merc.Controller.GetStateName()} {s.Merc.Status}\n{Log(s.Merc)}");
     }
+
+    // ---- the clone -----------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(AiSkill.Easy)]
+    [InlineData(AiSkill.Expert)]
+    public void ASpyInAMercsSightsSendsHisCloneAcrossHisView(AiSkill skill)
+    {
+        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(skill), spyGear: SpyKit("Svm.CloneGadget"));
+        Assert.True(s.Pair(700f, 1300f, 3), "no open line on the map");
+        AiController spy = s.Spy;
+        SeenBySpy(s);
+        s.Release(spy);
+        SpyClone? clone = null;
+        Assert.True(s.Until(() =>
+        {
+            foreach (SpyClone c in s.World.Level.DynamicActors<SpyClone>()) clone ??= c;
+            return clone is not null;
+        }, 15f), $"no clone: {spy.Status}\n{Log(spy)}");
+        FVector way = clone!.Rotation.Vector();
+        FVector toMerc = (s.Merc.Pawn!.Location - clone.Location).SafeNormal();
+        Assert.InRange(way | toMerc, -0.95f, 0.95f);
+        s.Step(0.1f);
+        Assert.Equal(1, spy.Gadgets.Clones);
+    }
+
+    [Fact]
+    public void AMercShootsACloneAndIsBlindedByIt()
+    {
+        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert));
+        FVector home = s.Spy.Pawn!.Location;
+        Assert.True(s.Pair(500f, 800f, 4), "no open line on the map");
+        FVector at = s.Spy.Pawn!.Location;
+        Assert.True(s.Spy.Pawn!.SetLocation(home));
+        Bright(s);
+        var clone = new SpyClone();
+        clone.CopyAppearance((SPawnAttaque)s.Spy.Pawn!);
+        Assert.NotNull(s.World.Level.SpawnActor(clone, at, (at - s.Merc.Pawn!.Location).Rotation() with { Pitch = 0 }));
+        s.Merc.Memory.Observe(clone, new AiSighting(true, 1f, 1f, 1f, true), s.Now, 1f, s.Merc.Difficulty);
+        s.Release(s.Merc);
+        bool believed = false;
+        Assert.True(s.Until(() =>
+        {
+            believed |= s.Merc.Memory.Find(clone) is { Confirmed: true };
+            return clone.bDeleteMe;
+        }, 8f), $"{s.Merc.Status}\n{Log(s.Merc)}");
+        Assert.True(believed, "he never took it for a spy");
+        Assert.InRange(s.Now - s.Merc.Controller.FlashedAt, 0f, 0.5f);
+        s.Step(0.2f);
+        Assert.Null(s.Merc.Memory.Find(clone));
+    }
+
+    // ---- the alarm snare -----------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(AiSkill.Easy)]
+    [InlineData(AiSkill.Expert)]
+    public void ASpySetsASnareAwayFromTheTerminalAGuardWatches(AiSkill skill)
+    {
+        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(skill), spyGear: SpyKit("SBase.SGadNoiseEmitter"));
+        AiController spy = s.Spy;
+        s.Release(spy);
+        SNoiseEmitter? snare = null;
+        FVector terminal = default;
+        Assert.True(s.Until(() =>
+        {
+            if (((SpyAi)spy.Brain!).Objective is { } t)
+            {
+                terminal = t.Location;
+                spy.Memory.Report(s.Merc.Pawn!, t.Location + (spy.Pawn!.Location - t.Location).SafeNormal() * 200f, s.Now, 0.8f, AiContactSource.Sensed);
+            }
+
+            snare ??= s.World.Snares.FirstOrDefault();
+            return snare is not null;
+        }, 60f), $"no snare: {spy.Status}\n{Log(spy)}");
+        Assert.True((snare!.Location - terminal).Size() > 500f, "the noise is at the terminal");
+        Assert.True((snare.Location - spy.Pawn!.Location).Size() > 300f, "the noise is at the spy");
+        Assert.Equal(1, spy.Gadgets.Snares);
+    }
+
+    [Theory]
+    [InlineData(AiSkill.Easy)]
+    [InlineData(AiSkill.Expert)]
+    public void AMercGoesToASnareUntilHeSeesWhatItIs(AiSkill skill)
+    {
+        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(skill));
+        FVector home = s.Spy.Pawn!.Location;
+        Assert.True(s.Pair(700f, 900f, 5, facing: false), "no open line on the map");
+        FVector at = s.Spy.Pawn!.Location + new FVector(0f, 0f, 30f);
+        Assert.True(s.Spy.Pawn!.SetLocation(home));
+        SNoiseEmitter snare = s.World.Level.SpawnActor(new SNoiseEmitter(), at, (s.Merc.Pawn!.Location - at).Rotation() with { Pitch = 0 })!;
+        snare.LifeSpan = 60f;
+        snare.Owner = s.Spy.Controller;
+        s.Release(s.Merc);
+        bool heard = false;
+        Assert.True(s.Until(() =>
+        {
+            heard |= s.Merc.Memory.Find(s.Spy.Pawn!) is { Source: AiContactSource.Heard } c && (c.Position - at).Size() < 250f;
+            return heard && (s.Merc.Pawn!.Location - at).Size() < AiK.SnareSeenRange;
+        }, 30f), $"heard {heard} {s.Merc.Status}\n{Log(s.Merc)}");
+        // Once he has seen it, it no longer fools him.
+        Assert.True(s.Until(() => s.Merc.Memory.Find(s.Spy.Pawn!) is null or { Confidence: < 0.1f }, 10f), s.Merc.Status);
+        s.Step(4f);
+        Assert.True(s.Merc.Memory.Find(s.Spy.Pawn!) is null or { Confidence: < 0.1f }, "fooled again");
+    }
+
+    // ---- the spy bullet ------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(AiSkill.Easy)]
+    [InlineData(AiSkill.Expert)]
+    public void ASpyMarksAMercForHisWholeSide(AiSkill skill)
+    {
+        using BotScene s = BotScene.Start(spies: 2, difficulty: AiDifficulty.For(skill), spyGear: SpyKit("SBase.SSpyBulletLauncher"));
+        Assert.True(s.Pair(700f, 1300f, 6, facing: false), "no open line on the map");
+        Bright(s);
+        FRotator look = (s.Merc.Pawn!.Location - s.Spy.Pawn!.Location).Rotation() with { Pitch = 0 };
+        s.Spy.Controller.SetViewRotation(look);
+        SeenBySpy(s);
+        s.Release([.. s.Spies]);
+        Assert.True(s.Until(() => s.Merc.Pawn!.bSpyBulletOn, 25f), $"no mark: {s.Spy.Gadgets.Bullets} shots, {s.Spy.Status}\n{Log(s.Spy)}");
+        Assert.True(s.Until(() => s.Spies.All(b => b.Memory.Find(s.Merc.Pawn!) is { Confidence: > 0.5f }), 1f), "his mate does not know");
+    }
+
+    // ---- the mine hack -------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(AiSkill.Easy, false)]
+    [InlineData(AiSkill.Expert, false)]
+    [InlineData(AiSkill.Easy, true)]
+    [InlineData(AiSkill.Expert, true)]
+    public void ASpyTurnsAMineBesideHisWayOnTheMercs(AiSkill skill, bool poison)
+    {
+        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(skill), spyGear: SpyKit("Svm.MineHackGadget"));
+        FVector mercAt = s.Merc.Pawn!.Location;
+        Assert.True(s.Pair(350f, 500f, 7), "no open line on the map");
+        // The mine stands where the merc stood, on the floor, looking up (the poison beam goes the same way).
+        FVector at = NavFollower.Feet(s.Merc.Pawn!) + new FVector(0f, 0f, 3f);
+        Assert.True(s.Merc.Pawn!.SetLocation(mercAt));
+        SMines mine = poison
+            ? s.World.Level.SpawnActor(new SMinePoison(), at, new FRotator(16384, 0, 0))!
+            : s.World.Level.SpawnActor(new SMineProx(), at, new FRotator(16384, 0, 0))!;
+        AiController spy = s.Spy;
+        spy.Controller.SetViewRotation((at - spy.Pawn!.Location).Rotation() with { Pitch = 0 });
+        s.Release(spy);
+        Assert.True(s.Until(() => mine.IsHacked || mine.bDeleteMe, 40f),
+            $"not hacked, spy at {(spy.Pawn!.Location - at).Size():0} {spy.Gadgets.Active} {spy.Status}\n{Log(spy)}");
+        Assert.True(mine.IsHacked, "he set it off");
+        Assert.True(BotScene.Walking(spy), "he did not live through it");
+        Assert.False(SpySecurity.Active(mine));
+        s.Step(0.2f);
+        Assert.Equal(1, spy.Gadgets.MinesHacked);
+    }
+
+    private static void Bright(BotScene s) => s.World.Light = new AiLightField([], new Dictionary<int, AiRgb> { [0] = new(1f, 1f, 1f) }, _ => 0);
+
+    /// <summary>The spy has just seen the merc where he is.</summary>
+    private static void SeenBySpy(BotScene s) => s.Spy.Memory.Observe(s.Merc.Pawn!, new AiSighting(true, 1f, 1f, 1f, true), s.Now, 1f, s.Spy.Difficulty);
 }

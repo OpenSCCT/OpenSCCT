@@ -1811,11 +1811,15 @@ public partial class SPlayerController
         }
     }
 
+    /// <summary>When a flash last reached this player's eyes (the bots' sight).</summary>
+    internal float FlashedAt = -100f;
+
     internal void ApplyCloneFlash()
     {
         if (Equipment.GadgetNet.ToOwner(this, new CombatCall(new Name("CloneFlash")))) return;
 
         PlaySound(Snd_FlashBangSiffle, ESoundSlot.SLOT_None, Equipment.K.FlashWhistleVolume, false, Equipment.K.FlashWhistleRadius, 1f);
+        FlashedAt = Level.TimeSeconds;
         CombatFx.Notify(this, CombatFx.ClientDamageHudEffect, 1f, Slot: (int)SDamageType.SDTFlash);
         ClientStopBinoculars();
     }
@@ -1861,6 +1865,7 @@ public partial class SPlayerController
         ClientDamageHudEffect(DamageType);
         if (DamageType == SDamageType.SDTFlash)
         {
+            FlashedAt = Level.TimeSeconds;
             ClientStopBinoculars();
         }
 

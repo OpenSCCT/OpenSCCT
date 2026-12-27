@@ -19,6 +19,10 @@ public sealed class SpySecurity
     private float _engageAt;
     private readonly Dictionary<SBasicGamePlayObject, float> _avoidUntil = new();
     public bool Engaging => _engaging is not null;
+
+    /// <summary>The devices this spy has seen.</summary>
+    public IReadOnlyList<SBasicGamePlayObject> Known => _known;
+
     public bool Handling { get; private set; }
 
     public void Observe(AiController bot, float now)
@@ -67,11 +71,14 @@ public sealed class SpySecurity
     /// <summary>Route cost of a node a laser mine's beam crosses: only taken when there is no other way.</summary>
     public const float LaserMineCost = 4000f;
 
-    /// <summary>A trap the mercs place against spies: a laser mine of theirs, a proximity mine, a presence detector.</summary>
+    /// <summary>
+    /// A trap the mercs place against spies: a laser mine of theirs, a poison mine, a proximity mine, a presence
+    /// detector.
+    /// </summary>
     public static bool MercTrap(SBasicGamePlayObject device) => device switch
     {
         SMineLaser laser => laser.bMineDefenseur,
-        SMineProx or SPresDetector => true,
+        SMineProx or SMinePoison or SPresDetector => true,
         _ => false,
     };
 
@@ -83,7 +90,8 @@ public sealed class SpySecurity
         SLaserTrigger laser => laser.IsInState(NameActive) && !laser.bIsBroken,
         SCamera camera => camera.IsInState(NamePatrol),
         SPresDetector detector => !detector.bExploding && !detector.bChaffed,
-        SMines mine => !mine.bExploding,
+        // A hacked mine only goes off for mercs.
+        SMines mine => !mine.bExploding && !mine.IsHacked,
         _ => false,
     };
 
@@ -100,10 +108,10 @@ public sealed class SpySecurity
             FVector separation = center - (a + delta * t);
             return separation.X * separation.X + separation.Y * separation.Y <= radius * radius && MathF.Abs(separation.Z) <= height;
         }
-        if (device is SMineLaser mineLaser)
+        if (device is SMineLaser or SMinePoison)
         {
-            FVector a = mineLaser.Location;
-            FVector delta = mineLaser.vMurTouche - a;
+            FVector a = device.Location;
+            FVector delta = (device is SMinePoison poison ? poison.LaserEndLocation : ((SMineLaser)device).vMurTouche) - a;
             float length = delta.SizeSquared();
             float t = length > 0f ? Math.Clamp((center - a).Dot(delta) / length, 0f, 1f) : 0f;
             FVector separation = center - (a + delta * t);
@@ -137,7 +145,7 @@ public sealed class SpySecurity
         {
             FVector center = floor + new FVector(0, 0, AiK.SpyCrouchHeight);
             if (Covers(device, center, AiK.PawnRadius + 40f, AiK.SpyCrouchHeight) &&
-                (device is SLaserTrigger or SMineLaser || bot.World.LineOpen(device.Location, center)))
+                (device is SLaserTrigger or SMineLaser or SMinePoison || bot.World.LineOpen(device.Location, center)))
             {
                 if (_avoidUntil.TryGetValue(device, out float until) && bot.World.Now < until)
                 {
@@ -148,7 +156,7 @@ public sealed class SpySecurity
                 }
                 // A laser mine kills: another way round unless there is none. A proximity mine or a tracker is
                 // crept through (MustCreep), which costs time.
-                cost += device is SMineLaser ? LaserMineCost : SpeedTrap(device) ? 60f : 150f;
+                cost += device is SMineLaser or SMinePoison ? LaserMineCost : SpeedTrap(device) ? 60f : 150f;
             }
         }
         return cost;

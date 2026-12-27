@@ -238,6 +238,14 @@ public static class AiK
     /// <summary>Seconds between two sight checks of one target.</summary>
     public const float SightSeconds = 0.1f;
 
+    /// <summary>A merc sees nothing for this long after a flash in his face.</summary>
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: the after-image fades from 1 to 0 over 8 s; the first part of it hides everything")]
+    public const float FlashedSeconds = 3f;
+
+    /// <summary>From this near a merc sees an alarm snare for what it is.</summary>
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: a small thing on a wall")]
+    public const float SnareSeenRange = 400f;
+
     /// <summary>A pawn slower than this (uu/s) counts as still for motion vision.</summary>
     public const float MotionSpeed = 60f;
 

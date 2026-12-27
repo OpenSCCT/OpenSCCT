@@ -553,7 +553,8 @@ public readonly record struct AiObservedPose(FVector Position, FVector Velocity,
     public static AiObservedPose Capture(Pawn pawn)
     {
         SBasePawn? p = pawn as SBasePawn;
-        bool alive = pawn.Health > 0 && !pawn.bDeleteMe;
+        // A clone passes for the spy it copies.
+        bool alive = !AiMemory.IsDead(pawn);
         bool down = p?.bLyingOnGround == true;
         return new(pawn.Location, pawn.Velocity, pawn.Rotation, pawn.CollisionHeight,
             pawn.bIsCrouched ? AiK.EyeHeightCrouched : AiK.EyeHeightStanding, alive, down, p?.bCanBeTerminated == true,
@@ -753,7 +754,8 @@ public sealed class AiMemory
         }
     }
 
-    public static bool IsDead(Pawn pawn) => pawn.Health <= 0 || pawn.bDeleteMe;
+    /// <summary>A spy's clone has no health and is there until it is deleted.</summary>
+    public static bool IsDead(Pawn pawn) => pawn.bDeleteMe || pawn.Health <= 0 && pawn is not Svm.SpyClone;
 
     /// <summary>A report from outside sight (a noise, a teammate, an alert), kept when it is fresher or surer.</summary>
     public void Report(Pawn pawn, FVector position, float now, float confidence, AiContactSource source)
