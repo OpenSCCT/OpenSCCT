@@ -96,7 +96,7 @@ public sealed class PlayReticleSmoke : SmokeTest
         public Vector3 DotRay;
         public Vector3 Forward;
         public Vector2 PageScale;
-        public int Clip;
+        public long Shots;
         public float Accuracy;
         public FVector CamUe;
         public FVector EyeUe;
@@ -275,7 +275,7 @@ public sealed class PlayReticleSmoke : SmokeTest
                 return SmokeResult.Running;
             case 4:
                 // The frame the player clicked on is the one drawn before the tick that fired.
-                if (_shotSnap is null && before is not null && now.Clip < before.Clip)
+                if (_shotSnap is null && before is not null && now.Shots > before.Shots)
                 {
                     _shotSnap = before;
                     _shotSnap.Accuracy = MathF.Max(before.Accuracy, now.Accuracy);
@@ -437,7 +437,7 @@ public sealed class PlayReticleSmoke : SmokeTest
         SBasePawn? pawn = session.LocalPawn;
         if (pawn?.MyWeapon is SWeaponDefense rifle)
         {
-            s.Clip = rifle.ClipAmmo;
+            s.Shots = rifle.MuzzleFlashCount; // Practice ammo is unlimited: the clip does not count shots.
             s.Accuracy = rifle.GetAccuracy();
         }
 
