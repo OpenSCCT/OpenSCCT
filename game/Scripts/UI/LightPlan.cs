@@ -278,7 +278,7 @@ public sealed class LightSheet
     public void Fit(PlayRowSize size)
     {
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
-        float edge = compact ? 20f : 48f, foot = compact ? 40f : 56f, gap = compact ? 12f : medium ? 20f : 34f;
+        float edge = UiLight.Edge(compact, _main.GetParentControl().Size), foot = compact ? 40f : 56f, gap = compact ? 12f : medium ? 20f : 34f;
         _main.OffsetLeft = edge;
         _main.OffsetRight = -edge;
         _main.OffsetTop = gap;

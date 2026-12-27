@@ -68,6 +68,12 @@ public static class MercAiK
     /// <summary>After feeling a spy the merc stops and looks at the spot this long.</summary>
     public const float FeltLookSeconds = 2f;
 
+    /// <summary>A second touch this soon, this near the first, tells him that the way is blocked for good.</summary>
+    public const float FeltAgainSeconds = 8f, FeltAgainRadius = 120f;
+
+    /// <summary>A spot he gave up is kept away from this long, with posts this far from it preferred.</summary>
+    public const float FeltAvoidSeconds = 20f, FeltAvoidRadius = 400f;
+
     /// <summary>A charge is not started with a team mate this close to its line or to the spy (the charge knocks mates down too).</summary>
     public const float ChargeMateClearance = 120f;
 
@@ -163,6 +169,8 @@ public sealed partial class MercAi : AiBrain
     private float _finishAt = -100f, _finishRefusedUntil = -100f;
     private float _feltAt = -100f;
     private FVector _feltSpot;
+    private FVector _feltAvoid;
+    private float _feltAvoidUntil = -100f;
 
     private static readonly Name NameCharging = new("s_PlayerCharging");
     private static readonly Name NameReloading = new("s_Reloading");
@@ -352,19 +360,19 @@ public sealed partial class MercAi : AiBrain
         {
             _fragRolledFor = fragAt;
             _fragRollUntil = now + AiK.FragRollSeconds;
-            _fragRollOk = Bot.Random.FRand() < Bot.Utility;
+            _fragRollOk = Bot.Random.FRand() < FragChance;
         }
 
         if (fragAt is not null && _fragRollOk && GrenadeOpportunity(fragAt, now, out FVector grenadeTarget))
         {
             // An accepted tactical throw must beat routine investigation (including its keep-goal bonus).
             // Visible, stationary targets at range are also opportunities; rifle fire is not the only combat option.
-            options[n++] = new AiOption(GFrag, _target is not null ? 2.35f : 1.45f);
+            options[n++] = new AiOption(GFrag, (_target is not null ? 2.35f : 1.45f) + (FragsChosen ? AiK.FragOnlyBonus : 0f));
             _fragTarget = grenadeTarget;
             _fragObjective = null;
             _fragPawn = fragAt.Pawn;
         }
-        else if (_target is null && _alert is { } alarm && Bot.Utility >= 0.3f && ObjectiveGrenadeOpportunity(alarm, now, out grenadeTarget))
+        else if (_target is null && _alert is { } alarm && (Bot.Utility >= 0.3f || FragsChosen) && ObjectiveGrenadeOpportunity(alarm, now, out grenadeTarget))
         {
             options[n++] = new AiOption(GFrag, 1.95f + (Goal != GFrag && ArcWeighedBeforeGoal ? AiK.GoalCommitBonus : 0f));
             _fragTarget = grenadeTarget;
@@ -1084,9 +1092,20 @@ public sealed partial class MercAi : AiBrain
                 continue;
             }
 
+            // Given up a moment ago: no new stop, he is on his way elsewhere.
+            if (now < _feltAvoidUntil && NavFollower.Horizontal(spy.Location - _feltAvoid) < MercAiK.FeltAgainRadius)
+            {
+                return;
+            }
+
             if (now - _feltAt > MercAiK.FeltLookSeconds)
             {
                 Touches++;
+                if (now - _feltAt < MercAiK.FeltAgainSeconds && NavFollower.Horizontal(spy.Location - _feltSpot) < MercAiK.FeltAgainRadius)
+                {
+                    GiveUpFeltSpot(spy, now);
+                    return;
+                }
             }
 
             _feltAt = now;
@@ -1094,6 +1113,27 @@ public sealed partial class MercAi : AiBrain
             Bot.Memory.Report(spy, spy.Location, now, 0.9f, AiContactSource.Heard);
             return;
         }
+    }
+
+    /// <summary>
+    /// He felt something, looked for it, saw nobody and walks into it again: he takes the way for blocked and goes
+    /// elsewhere. Without this a merc whose post was where a cloaked spy sat pushed against him for half a minute.
+    /// </summary>
+    private void GiveUpFeltSpot(Pawn spy, float now)
+    {
+        if (Bot.Memory.Find(spy) is not { Visible: false } contact)
+        {
+            return;
+        }
+
+        _feltAvoid = spy.Location;
+        _feltAvoidUntil = now + MercAiK.FeltAvoidSeconds;
+        contact.Confidence = MathF.Min(contact.Confidence, 0.15f);
+        if (_trapApproach) GiveUpWall(now);
+        Search.SkipGoal();
+        _postUntil = MathF.Min(_postUntil, now - 0.01f);
+        Follower.Shun(_feltAvoid, _feltAvoidUntil);
+        Follower.Clear();
     }
 
     /// <summary>

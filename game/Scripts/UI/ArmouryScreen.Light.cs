@@ -371,7 +371,7 @@ public partial class ArmouryScreen
     {
         PlayRowSize size = LightSheet.SizeOf(LayoutSize);
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
-        float edge = compact ? 20f : 48f;
+        float edge = UiLight.Edge(compact, LayoutSize);
         _topBar?.Fit(compact, edge, LayoutSize.X);
         if (_lightSize == size) return;
         _lightSize = size;
