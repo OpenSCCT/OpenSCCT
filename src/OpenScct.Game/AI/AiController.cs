@@ -90,6 +90,9 @@ public sealed partial class AiController
     public float ReactionTime => Difficulty.ReactionTime * Personality.Reaction;
     public float Utility => Difficulty.GadgetUse * Personality.Utility;
 
+    /// <summary>The will to help: the difficulty's knob times the personality's.</summary>
+    public float Teamwork => Difficulty.Teamwork * Personality.Teamwork;
+
     public AiMemory Memory { get; } = new();
 
     /// <summary>The brain of the current pawn's side (made when the pawn arrives).</summary>

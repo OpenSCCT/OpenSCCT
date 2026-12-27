@@ -479,7 +479,7 @@ public abstract partial class AiBrain
     }
 
     /// <summary>A danger cost per node from the contacts of <paramref name="memory"/> (the nodes near believed enemies).</summary>
-    protected Func<int, float>? DangerPenalty(float scale)
+    protected internal Func<int, float>? DangerPenalty(float scale)
     {
         AiLight[]? flares = Spy && World.Light.Flares.Count > 0 ? World.Light.Flares.ToArray() : null;
         if (scale <= 0f || Bot.Memory.Contacts.Count == 0 && flares is null)

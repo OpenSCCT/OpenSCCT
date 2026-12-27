@@ -71,6 +71,39 @@ public sealed partial class AiWorld
         return (covering || ReferenceEquals(response.Primary, bot), covering, response.Approach);
     }
 
+    /// <summary>
+    /// A terminal is being hacked and nobody else has it in hand: this merc is one of the pair that answers it, or no
+    /// pair is named yet.
+    /// </summary>
+    internal bool NeededForAlarm(AiController bot, float now)
+    {
+        foreach (SComputerObjectiveTrigger t in _terminals)
+        {
+            if (!t.bTriggering || IsTaken(t)) continue;
+            if (!_responses.TryGetValue(t, out MercResponse? r) || now >= r.ReassignAt || r.Cover is null ||
+                ReferenceEquals(r.Primary, bot) || ReferenceEquals(r.Cover, bot) || !AvailableForAlarm(r.Primary)) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>A charge is planted and no other merc bot on its feet is clearly nearer to it.</summary>
+    internal bool NeededForBomb(AiController bot)
+    {
+        if (bot.Pawn is not { } pawn) return false;
+        foreach (SBombTargetObjectiveTrigger bomb in Level.AllActors<SBombTargetObjectiveTrigger>())
+        {
+            if (bomb.bDeleteMe || !bomb.bActive || !bomb.bTriggering) continue;
+            float mine = (bomb.Location - pawn.Location).Size();
+            bool left = false;
+            foreach (AiController mate in _bots)
+                left |= !ReferenceEquals(mate, bot) && AvailableForAlarm(mate) && (bomb.Location - mate.Pawn!.Location).Size() + AiK.BombNearerMargin < mine;
+            if (!left) return true;
+        }
+
+        return false;
+    }
+
     private static bool AvailableForAlarm(AiController bot) =>
         bot.Team == 1 && bot.Route is null && !bot.Held && !bot.Stopped &&
         bot.TeamPlay.Goal == TeamGoal.None && bot.Pawn is SPAWNDEFENSE { Health: > 0, bDeleteMe: false, bLyingOnGround: false, bSleeping: false } pawn &&
