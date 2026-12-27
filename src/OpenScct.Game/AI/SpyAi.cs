@@ -216,6 +216,8 @@ public sealed partial class SpyAi : AiBrain
     {
         base.Reset();
         World.Teams[0].Release(Bot);
+        // He died on this one: the next life has a look at another first, when one is about as good.
+        _lastLifeTarget = _target;
         _target = null;
         _flushedFrom = null;
         _exposedBy = null;
@@ -969,7 +971,7 @@ public sealed partial class SpyAi : AiBrain
             int node = Follower.Graph.NearestNode(useFloor);
             if (node < 0 || !float.IsFinite(reachable[node])) continue;
             // Prefer reachable routes, including ladders, over a short straight line through a wall.
-            float score = reachable[node];
+            float score = reachable[node] * Appeal(t);
             foreach (AiContact c in Bot.Memory.Contacts)
             {
                 if (c.Confidence > 0.2f)
@@ -1010,6 +1012,18 @@ public sealed partial class SpyAi : AiBrain
         return best;
     }
 
+    /// <summary>How much farther than it is an objective seems to this spy in this life: 1 to 1.8, and the one of his last life 0.4 more.</summary>
+    private float Appeal(Actor objective) => 1f + (SpyAiK.ObjectiveTaste * Bot.Taste.Of(((int)objective.Location.X * 31) ^ (int)objective.Location.Y)) +
+        (ReferenceEquals(objective, _lastLifeTarget) ? SpyAiK.LastLifeTargetCost : 0f);
+
+    /// <summary>A walk across the map goes by the ways this spy likes in this life, on top of what else it avoids.</summary>
+    private Func<int, float> ByTaste(Func<int, float>? other) => n =>
+        (other?.Invoke(n) ?? 0f) + Bot.Taste.RouteCost(Follower.Graph.Node(n).Floor, Follower.Graph.Profile.Spacing, SpyAiK.RouteTaste);
+
+    /// <summary>The objective the spy is after (diagnostics).</summary>
+    public Actor? Objective => _target ?? (Actor?)_otherObjective;
+
+    private Actor? _lastLifeTarget;
     private SComputerObjectiveTrigger? _flushedFrom;
     private float _flushedUntil = -100f;
     private float _retargetAt = -100f;
@@ -1068,7 +1082,7 @@ public sealed partial class SpyAi : AiBrain
                 }
 
                 bool sneak = ShouldSneak(now, floor);
-                if (!MoveTo(floor, now, ref plan, sneak, Difficulty.Stealth, DangerPenalty(Difficulty.Stealth)))
+                if (!MoveTo(floor, now, ref plan, sneak, Difficulty.Stealth, ByTaste(DangerPenalty(Difficulty.Stealth))))
                 {
                     // No way from here: wiggle free a couple of times before the terminal is given up.
                     if (Follower.Failed && now - _lastFailAt > 1.2f)
@@ -1865,6 +1879,15 @@ public sealed partial class SpyAi : AiBrain
 /// <summary>Constants of the spy bots' shock, grab, drop and roll (play choices unless decoded).</summary>
 public static class SpyAiK
 {
+    /// <summary>The most an objective's distance is stretched by a spy's taste.</summary>
+    public const float ObjectiveTaste = 0.8f;
+
+    /// <summary>Added to the stretch for the objective of the spy's last life.</summary>
+    public const float LastLifeTargetCost = 0.4f;
+
+    /// <summary>The most a step costs extra on ground the spy does not like, as a part of the step.</summary>
+    public const float RouteTaste = 0.9f;
+
     /// <summary>Seconds a spy goes on evading a merc that faced it after losing sight of him (it turned to run).</summary>
     public const float EvadeMemorySeconds = 4f;
 

@@ -60,6 +60,7 @@ public sealed class AiController
         Random = world.Level.World.CreateRandom(1000 + index, 77);
         int styleOffset = world.Level.World.CreateRandom(1000, 79).Rand(4);
         Personality = AiPersonality.Create((AiStyle)((styleOffset + index) % 4), world.Level.World.CreateRandom(1000 + index, 78));
+        _tastes = world.Level.World.CreateRandom(1000 + index, 80);
         TeamPlay = new TeamAi(this);
         Evasion = new SpyEvasion(this);
         Gadgets = new SpyGadgets(this);
@@ -79,6 +80,12 @@ public sealed class AiController
     public int Index { get; }
 
     public SimRandom Random { get; }
+
+    private readonly SimRandom _tastes;
+
+    /// <summary>What the bot likes in this life (<see cref="AiTaste"/>); drawn anew with each pawn.</summary>
+    public AiTaste Taste { get; private set; }
+
     public AiPersonality Personality { get; }
     public float DecisionPeriod => Difficulty.DecisionPeriod * Personality.Tempo;
     public float ReactionTime => Difficulty.ReactionTime * Personality.Reaction;
@@ -242,6 +249,7 @@ public sealed class AiController
         {
             TeamPlay.CancelOrder(now);
             _pawn = pawn;
+            Taste = new AiTaste(_tastes.NextUInt());
             _stillOnLedgeSince = -1f;
             EnsureGoggle(pawn);
             _lastHealth = pawn.Health;
