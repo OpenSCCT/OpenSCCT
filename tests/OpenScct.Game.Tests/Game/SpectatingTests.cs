@@ -24,6 +24,28 @@ public class SpectatingTests
         Assert.Equal(expected, pc.IsSpectating());
     }
 
+    [Theory]
+    [InlineData("s_BaseSpectating")]
+    [InlineData("s_MultiSpectating")]
+    [InlineData("s_MultiSpectating_WhenKilled")]
+    [InlineData("s_Spectating_Visitor")]
+    public void The_torch_key_hides_the_hud_shows_it_again_and_leaving_always_shows_it(string state)
+    {
+        GameWorld world = new GameWorld().Load(Story);
+        var pc = world.Level.Spawn<SPlayerController>()!;
+        pc.myHUD ??= world.Level.Spawn<SHud>()!;
+        pc.GotoState(state);
+        pc.eventGadTorcheSwitch();
+        Assert.True(pc.myHUD.bHideHUD);
+        pc.eventGadTorcheSwitch();
+        Assert.False(pc.myHUD.bHideHUD);
+        pc.eventGadTorcheSwitch();
+        pc.GotoState("s_PlayerWalkingCr0H");
+        Assert.False(pc.myHUD.bHideHUD);
+        pc.eventGadTorcheSwitch();
+        Assert.False(pc.myHUD.bHideHUD);
+    }
+
     private static (GameWorld W, SPlayerController[] P) Match(params string[] joins) =>
         DeathLivesRespawnTests.Match(Story, joins);
 
