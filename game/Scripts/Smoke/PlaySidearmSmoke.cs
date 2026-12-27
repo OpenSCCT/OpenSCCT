@@ -40,7 +40,7 @@ public sealed class PlaySidearmSmoke : SmokeTest
         {
             _root=PlayRoot.Create(new PlayConfig
             {
-                Settings=new PlaySettings { Map="SteeE", Side=PlaySide.Merc, Rules=PlayRules.PlayLevel, Sidearms=true, Rifles=true,
+                Settings=new PlaySettings { Map="SteeE", Side=PlaySide.Merc, Rules=PlayRules.PlayLevel, Sidearms=true,
                     HostMode=PlayHostMode.Inline, MapRoots=[Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"),"..",".content","svmap")), ..context.App.Options.MapRoots] },
                 Render=true, Hud=true, TicksPerFrame=1,
             });
