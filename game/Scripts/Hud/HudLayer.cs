@@ -252,6 +252,9 @@ public partial class HudLayer : CanvasLayer
     /// <summary>The location readout.</summary>
     public HudLocation Location { get; } = new();
 
+    /// <summary>The folder name of the map in play, which <see cref="LocationNames"/> looks its place names up by.</summary>
+    public Func<string?>? MapName { get; set; }
+
     /// <summary>
     /// The profile's bInFeet: the HUD's distances in feet instead of metres (SHud.HudUnit). A change applies to the
     /// HUD in use at once, as SPlayerProfile.SetUnit does.
@@ -522,8 +525,9 @@ public partial class HudLayer : CanvasLayer
         _items.AddRange(_overlayList.Items);
         _items.AddRange(Fps.DrawList.Items);
         _items.AddRange(Net.DrawList.Items);
-        Location.Draw(screen, Snapshot.Valid && !Snapshot.HideHud && !mercShutdown && pc is not null ? HudLocation.NameAt(pc.ViewTarget as OpenScct.Core.Engine.Pawn ?? pc.Pawn) : "",
-            ShowLocation, page);
+        string place = Snapshot.Valid && !Snapshot.HideHud && !mercShutdown && pc is not null
+            ? HudLocation.NameAt(pc.ViewTarget as OpenScct.Core.Engine.Pawn ?? pc.Pawn) : "";
+        Location.Draw(screen, Location.Readable(MapName?.Invoke(), place), ShowLocation, page);
         HudEditorTransform.Apply(Location.DrawList.Items, editorLayout, screen);
         _items.AddRange(Location.DrawList.Items);
 

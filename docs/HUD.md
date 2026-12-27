@@ -492,8 +492,12 @@ notifications through `HudEffects.Applied`, keeps the script's priority rule and
 on the controller in use, scaled by `rumble_strength`. The Controller page's Test plays the blast's rumble.
 
 **HUD extras.** `HudLocation` writes the name of the place the viewed pawn is in (the highest-priority named volume it
-touches, else its zone's name: the map data's LocationName) at the top centre (`show_location`; Enhanced's position
-is not decoded). `HudMarkers.HackAlpha` draws the icon of an objective being hacked at `hack_alpha` / 255.
+touches, else its zone's name: the map data's LocationName) just above the radar (`show_location`; Enhanced's position
+is not decoded). The name passes through `LocationNames.Readable` first. A table keyed by map and original name gives
+readable English for names a mapper left as an identifier or misspelled: River Mall's `Lobby2ndGauche` reads
+"Upper lobby, left wing". Identifiers on maps outside the table are split into words and their common French terms
+translated. Names written for players stay as they are. The simulation and the map data keep the original names.
+`HudMarkers.HackAlpha` draws the icon of an objective being hacked at `hack_alpha` / 255.
 `classic_crosshair` (Options, HUD page, off by default) moves the merc reticle to Reloaded's classic spot, 3 page
 units left and 3 down of the centred one (`MercHudPage.ReticlePosition`, spec/hud/merc-reticle.md rule 3).
 The stock reticle is centred using the loaded artwork's dot and inner instance origins, so content packs with
