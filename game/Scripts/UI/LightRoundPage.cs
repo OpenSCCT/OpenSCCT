@@ -195,7 +195,7 @@ public partial class LightRoundPage : MenuPage
         if (_size == size) return;
         _size = size;
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
-        float edge = compact ? 20f : 48f, foot = Keys.Fit(size), gap = compact ? 12f : medium ? 20f : 30f;
+        float edge = UiLight.Edge(compact, LayoutSize), foot = Keys.Fit(size), gap = compact ? 12f : medium ? 20f : 30f;
         _main.OffsetLeft = edge;
         _main.OffsetRight = -edge;
         _main.OffsetTop = gap;

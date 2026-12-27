@@ -46,7 +46,7 @@ is an estimate and needs visual comparison with the original menus.
 Page titles type out at ten letters a second with a blinking cursor (GUIPage.MyDrawPage); page buttons sit along the
 bottom, B first and A last. Without converted content the pages fall back to plain colours.
 
-That is the original look. The default is OpenSCCT's modern look (`UiLook.Modern`): the same layout and behaviour, drawn
+That is the original look. OpenSCCT's modern look (`UiLook.Modern`) has the same layout and behaviour, drawn
 by the game at the window's size so it stays sharp at 1080p, 1440p and 4K, with no texture from the original.
 
 | Part | How it is drawn |
@@ -60,7 +60,8 @@ by the game at the window's size so it stays sharp at 1080p, 1440p and 4K, with 
 | OpenSCCT wordmark | `UiWordmark`: the mark of `game/branding` (ring, scan gap, centre dot, four ticks; the proportions of `tools/branding/make_branding.py`) drawn with lines, then "OPEN" light and "SCCT" bold |
 
 The look is picked by `--svm-ui-look=original|modern|light`, then `SVM_UI_LOOK`, then `look` under `[ui]` in
-`user://ui.cfg`; the default is modern. `UiStyle` holds the switch (`UiStyle.Look`) and the shared colours
+`user://ui.cfg`. The default is light for players. It is modern in browser builds and in smoke runs, unless they ask for
+another. `UiStyle` holds the switch (`UiStyle.Look`) and the shared colours
 (`MenuText`, `MenuFocus`, `MenuTitle`), which follow the look. In the modern look `MenuTexture` returns OpenSCCT's own
 drawing for the textures pages show as icons (the Lobby Room's speaking icon) and nothing for the rest. The `menu-art` smoke is a preview, not a check: with a window
 (`--svm-background`) and `SVM_PLAY_SHOTS` it saves offline and populated main menus from 800×600 through ultrawide
@@ -73,13 +74,13 @@ tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game 
 
 ### In the light
 
-`light` is a look in progress. The main menu (`MainMenu.Light.cs`), the Play page (`ServerBrowserScreen.Light.cs`),
+`light` is the default look. The main menu (`MainMenu.Light.cs`), the Play page (`ServerBrowserScreen.Light.cs`),
 Create a session (`HostScreen.Light.cs`), the Lobby Room (`LobbyRoomScreen.Light.cs`), its Match rules
 (`LobbyRoomScreen.LightRules.cs`), the Loadout page (`GearMenu.Light.cs`), the Briefing (`LightBriefing.cs`), the
 Strategic map (`StrategicMapScreen.Light.cs`), the Armoury (`ArmouryScreen.Light.cs`), Career (`StatsScreen.Light.cs`,
 `AchievementsScreen.Light.cs` and `DemosScreen.Light.cs`), the results (`ResultsScreen.Light.cs`) with every
 scoreboard (`LightRoundPage.cs`) and every question (`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
-It stays opt-in until it is approved. Browser builds keep their own menu.
+It is the default since 0.8.174. Browser builds keep their own menu.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
 mouse moves the focus, so one item is lit whichever device is in use. Green and amber only mean spies and mercenaries.
@@ -217,6 +218,11 @@ The results say who won, what the round earned and what is next, over the scoreb
 history, the lobby's last game and the Demos page over whatever is behind it. Both teams show the counts that matter, the own
 team first. The chosen player's every count is at the right, and a kept round can show its timeline there. The page opens on
 the own row, because a key held at the end of a round must not start the next one.
+
+On a screen wider than 2:1 the content of every light page keeps to the middle (`UiLight.Edge`), so a row's name and its
+values stay together. Bars and pictures still run from side to side. The light smokes use the 16 windows of `LightSizes.All`:
+4:3, 5:4, 16:10, 16:9 and ultrawide up to 5120×1440. The `menu-text` smoke changes the window 36 times and checks that no
+text is left as solid boxes (`MenuPage.RedrawSoon`).
 
 The `results-light` smoke checks both from 800×600 to 4K: small, full, earning, unfinished and old rounds, a deathmatch, a
 timeline and the keys.

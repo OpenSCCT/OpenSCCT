@@ -63,7 +63,7 @@ internal sealed class LightCareerFrame
     {
         PlayRowSize size = LightSheet.SizeOf(layout);
         bool compact = size == PlayRowSize.Compact;
-        float edge = compact ? 20f : 48f;
+        float edge = UiLight.Edge(compact, layout);
         _bar.Fit(compact, edge, layout.X);
         if (Size == size) return false;
         Size = size;

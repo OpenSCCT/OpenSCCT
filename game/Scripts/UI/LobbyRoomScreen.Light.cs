@@ -677,7 +677,7 @@ public partial class LobbyRoomScreen
         {
             _lightSize = size;
             bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
-            float edge = compact ? 20f : 48f, foot = compact ? 40f : 56f;
+            float edge = UiLight.Edge(compact, LayoutSize), foot = compact ? 40f : 56f;
             _lightMain!.OffsetLeft = edge;
             _lightMain.OffsetRight = -edge;
             _lightMain.OffsetTop = compact ? 10f : medium ? 18f : 30f;
