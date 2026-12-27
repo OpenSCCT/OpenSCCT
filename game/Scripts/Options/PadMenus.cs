@@ -1,5 +1,6 @@
 using Godot;
 using OpenScctGame.Controls;
+using OpenScctGame.UI;
 
 namespace OpenScctGame.Options;
 
@@ -256,6 +257,8 @@ public partial class PadMenus : Node
         Control? focus = view.GuiGetFocusOwner();
         if (key is PaneLeft or PaneRight)
         {
+            // The pages with the "In the light" bar step between its places instead.
+            if (view == GetViewport() && LightTopBar.Step(key == PaneLeft ? -1 : 1)) return;
             if (focus is not null) PadFocusPanes.Step(focus, key == PaneLeft ? -1 : 1);
             return;
         }

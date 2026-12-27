@@ -73,7 +73,8 @@ tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game 
 
 ### In the light
 
-`light` is a look in progress. Only the main menu has it (`MainMenu.Light.cs`); every other page draws the modern look.
+`light` is a look in progress. The main menu (`MainMenu.Light.cs`) and the Play page (`ServerBrowserScreen.Light.cs`)
+have it. Every other page draws the modern look.
 It stays opt-in until it is approved. Browser builds keep their own menu.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
@@ -103,6 +104,28 @@ with and fills the empty places with bots. It opens the Lobby Room and leaves th
 Windows under 1240×700 logical units get smaller type and no map pictures. The `menu-light` smoke checks every state
 from 800×600 to 4K, the keys, a list change during a press and the bot match. With a window and `SVM_PLAY_SHOTS` it
 saves each page.
+
+Both pages carry `LightTopBar`. Q and E, or LB and RB, step between the pages that have the bar. They do nothing while a
+question is open or a text field has the focus.
+
+The Play page is the Sessions page drawn anew. It shares the search and every way to join with it, also for a Discord,
+website or rejoin join. `SessionBoard` holds its rules:
+
+- A session that is listed online, answers on the local network and is saved is one line, by its most direct way.
+- Sessions this install can enter come first, then full ones, then those it cannot enter. Inside these groups somebody
+  playing goes before nobody, near before far, a lobby before a round, then the most players and the name.
+- The spy and merc place filters only keep sessions whose sides are known. Bots are listed on a side but not counted as
+  players, so a session with bots shows its total instead.
+- The large button names a side when only that side has places in a lobby, and the join asks the server for it. A round in
+  progress is watched until the next one. A full session can be watched. Missing maps lead to Maps and content.
+
+Keys or a controller show a session's details as they reach it and Enter joins. With the mouse a click shows the details
+and a double-click joins, because the way to the details crosses other rows. A typed password is cleared when another
+session is chosen. The online list is asked for again every 30 seconds, a session that answers directly every 3 seconds.
+F saves or forgets a session that has an address. Under 1240×700 logical units the mode and the state move under the name.
+
+The `play-light` smoke checks this from 800×600 to 4K. It also hosts a session with a password on this PC, finds it
+through the search and joins it as a mercenary.
 
 The loading page between maps is the original's (GUI.loading): "Loading...", the mode's picture (common `L_Story`,
 `L_diskhunt`, `L_Death`) and name, and the map's explanation of the mode for the player's side
