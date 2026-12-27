@@ -703,18 +703,16 @@ public partial class OptionsMenu : Control
     private Control HudPage()
     {
         GridContainer g = Grid("HUD");
+        HudAreaControls(g);
         TelemetryControls(g);
         Section(g, "Online feedback", "");
         Check(g, "Fire prediction (your bullet impacts show at once online)", "fire_prediction", _edit.FirePrediction,
             v => _edit.FirePrediction = v);
         Section(g, "Gameplay display", "");
-        Check(g, "Show teammate names through walls as Spy", "teammate_names_spy", _edit.TeammateNamesSpy, v => _edit.TeammateNamesSpy = v);
-        Check(g, "Show teammate names through walls as Mercenary", "teammate_names_merc", _edit.TeammateNamesMerc, v => _edit.TeammateNamesMerc = v);
         Check(g, "Show HP beside teammate names", "teammate_health", _edit.TeammateHealth, v => _edit.TeammateHealth = v);
-        _controls["teammate_health"].TooltipText = "Adds current HP to teammate names enabled above.";
+        _controls["teammate_health"].TooltipText = "Adds current HP to the teammate names enabled under HUD areas.";
         Slider(g, "Team nametag opacity (%)", "teammate_names_opacity", 10f, 100f, 1f, _edit.TeammateNamesOpacity,
             v => _edit.TeammateNamesOpacity = (int)MathF.Round(v), "0");
-        Check(g, "Show current location", "show_location", _edit.ShowLocation, v => _edit.ShowLocation = v);
         Check(g, "Use feet for distances", "hud_feet", _edit.HudFeet, v => _edit.HudFeet = v);
         Check(g, "Classic crosshair position (merc, slightly off-centre)", "classic_crosshair", _edit.ClassicCrosshair,
             v => _edit.ClassicCrosshair = v);
@@ -723,7 +721,7 @@ public partial class OptionsMenu : Control
             v => _edit.HackAlpha = (int)MathF.Round(v * 255f / 100f), "0");
         Section(g, "Discord", "Choose whether Discord displays your game and lets friends join.");
         Check(g, "Discord status (shows your game, lets friends join)", "discord_presence", _edit.DiscordPresence, v => _edit.DiscordPresence = v);
-        return CreateSettingsEditor("HUD", g);
+        return FollowHudEditor(CreateSettingsEditor("HUD", g));
     }
 
     // ---- building blocks -----------------------------------------------------------------------------------

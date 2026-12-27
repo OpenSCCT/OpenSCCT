@@ -149,7 +149,7 @@ internal sealed partial class TeamPingHud : CanvasLayer
             else _visuals.Add(new TeamPingVisual(active.Mark, Math.Min(1f, remaining / FadeTicks)));
         }
 
-        if (Blocked || _root.Camera is not { Occluded: false } || !TeamPingPlacement.TryGetSource(_session.LocalController, out _, out _))
+        if (Blocked || _hud.Hud?.ShowTeamPings == false || _root.Camera is not { Occluded: false } || !TeamPingPlacement.TryGetSource(_session.LocalController, out _, out _))
         {
             _visuals.Clear();
         }

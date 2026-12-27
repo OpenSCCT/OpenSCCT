@@ -249,6 +249,28 @@ public partial class HudLayer : CanvasLayer
     /// <summary>The location readout above the radar (rl:qol.location, show_location).</summary>
     public bool ShowLocation { get; set; } = true;
 
+    /// <summary>
+    /// Match events as the original writes them (the page's message lines) instead of in the event feed. Switching
+    /// empties the feed; lines already written run out on their own.
+    /// </summary>
+    public bool ClassicEvents
+    {
+        get => _classicEvents;
+        set
+        {
+            if (value && !_classicEvents) Activity.Clear();
+            _classicEvents = value;
+        }
+    }
+
+    private bool _classicEvents;
+
+    /// <summary>The icons over objectives and alarms (<see cref="Markers"/>), a player's choice on top of Enhanced Reality.</summary>
+    public bool ShowObjectiveMarkers { get; set; } = true;
+
+    /// <summary>The marks of the team's pings, which <see cref="TeamPingHud"/> draws.</summary>
+    public bool ShowTeamPings { get; set; } = true;
+
     /// <summary>The location readout.</summary>
     public HudLocation Location { get; } = new();
 
@@ -403,7 +425,7 @@ public partial class HudLayer : CanvasLayer
 
         page.Draw(screen, Snapshot);
         Interaction.Draw(screen);
-        if (playerPage)
+        if (playerPage && ShowObjectiveMarkers)
         {
             Markers.Draw(Snapshot, screen);
         }
