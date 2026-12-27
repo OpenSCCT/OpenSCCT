@@ -147,7 +147,9 @@ protected override void SetDefaults()
   `UcText.Fill` (`OpenScct.Core.Uc`) from the player's built `shared/classes.json`, in the language they chose, and
   keeps the inherited value when that file or the key is missing. `ContentPaths.Configure` points `UcText` at the
   launcher's content; a checkout falls back to `.content/shared/classes.json`. Without content these strings are
-  empty, so tests that need the text must have built content.
+  empty, so tests that need the text must have built content. `TextCorrections` corrects known misspellings of the
+  original English as the text is read ("desactivated"), here and in the UI's `strings.json`, so content built earlier
+  needs no new conversion. It matches whole words only, which leaves other languages and identifiers alone.
 - Order of construction: field initializers of every class run first, then `SetDefaults()` (from the `UObject`
   constructor), then the constructor bodies from base to derived. A hand-written constructor body therefore wins
   over a decoded default; the report lists the literals that disagree. A hand-written field initializer never

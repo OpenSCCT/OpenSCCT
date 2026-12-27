@@ -16,16 +16,33 @@ namespace OpenScctGame.Smoke;
 /// widescreen rules (Hud/HudLayout, docs/HUD.md): the camera keeps the 4:3 vertical angle and opens up to 16:9; a
 /// wider window shows the 16:9 picture stretched across it; every HUD area keeps its side at the 4:3 scale and stays
 /// on the picture; the full-frame overlays (sticky cam, camera network, both binoculars) cover the picture from edge to
-/// edge; the gas mask area is drawn. With a window and <c>SVM_PLAY_SHOTS</c> (a folder under local/) it saves each
+/// edge; the gas mask area is drawn. Then the choices of the Display page: the full ultrawide view at 21:9 and 32:9, and
+/// a 1280 x 1024 picture stretched over a wide window or kept in shape. With a window and <c>SVM_PLAY_SHOTS</c> (a folder under local/) it saves each
 /// view, the 21:9 ones stretched to the window as the player sees them. Headless it lays the HUD out for each size.
 /// </summary>
 public sealed class AspectSmoke : SmokeTest
 {
     public const string TestName = "aspect";
 
-    private static readonly Vector2I[] Sizes = [new(1024, 768), new(1152, 720), new(1280, 720), new(1680, 720)];
+    /// <summary>A window, and the player's choices about the picture in it.</summary>
+    private sealed record Shape(string Label, Vector2I Window, (int, int)? Resolution = null, bool Keep = false, bool Ultrawide = false)
+    {
+        public Vector2I Picture
+        {
+            get
+            {
+                (int w, int h) = Options.ScreenSizes.PictureFor(Window.X, Window.Y, Resolution, capWide: !Ultrawide) ?? (Window.X, Window.Y);
+                return new Vector2I(w, h);
+            }
+        }
+    }
 
-    private static readonly string[] Labels = ["4x3", "16x10", "16x9", "21x9"];
+    private static readonly Shape[] Sizes =
+    [
+        new("4x3", new(1024, 768)), new("16x10", new(1152, 720)), new("16x9", new(1280, 720)), new("21x9", new(1680, 720)),
+        new("21x9-ultrawide", new(1720, 720), Ultrawide: true), new("32x9-ultrawide", new(2560, 720), Ultrawide: true),
+        new("5x4-stretched", new(1720, 720), (1280, 1024)), new("5x4-kept", new(1720, 720), (1280, 1024), Keep: true),
+    ];
 
     /// <summary>Seconds a window size is held before its checks (the window, the projection and the HUD settle).</summary>
     private const double SettleSeconds = 0.8;
@@ -131,6 +148,8 @@ public sealed class AspectSmoke : SmokeTest
 
         // Next side, or done.
         context.Tree.Root.Size = _originalSize;
+        Render.WindowPicture.Resolution = null;
+        Render.WindowPicture.KeepShape = false;
         _root.QueueFree();
         _root = null;
         if (_side == PlaySide.Spy)
@@ -220,15 +239,20 @@ public sealed class AspectSmoke : SmokeTest
         _size = index;
         _view = -1;
         _phaseStart = now;
-        Vector2I size = Sizes[index];
+        Shape shape = Sizes[index];
         if (DisplayServer.GetName() == "headless")
         {
             // No window to resize: lay the HUD out for the picture the window would show.
-            _root!.Hud!.ScreenSize = new Vector2(HudLayout.LayoutWidth(size.X, size.Y), size.Y);
+            _root!.Hud!.ScreenSize = Picture();
         }
         else
         {
-            context.Tree.Root.Size = size;
+            context.Tree.Root.Size = shape.Window;
+            Render.WindowPicture.Resolution = shape.Resolution;
+            Render.WindowPicture.KeepShape = shape.Keep;
+            Options.GameSettings settings = Options.SettingsStore.Current.Clone();
+            settings.Ultrawide = shape.Ultrawide;
+            _root!.FindChildren("*", "", true, false).OfType<Options.OptionsRuntime>().First().Apply(settings);
         }
     }
 
@@ -239,25 +263,24 @@ public sealed class AspectSmoke : SmokeTest
         _forced.Page = _views[index].Page;
     }
 
-    private string Tag => _side.ToString().ToLowerInvariant() + "-" + Labels[_size];
+    private string Tag => _side.ToString().ToLowerInvariant() + "-" + Sizes[_size].Label;
 
     private Vector2 Picture()
     {
-        Vector2I size = Sizes[_size];
-        return new Vector2(HudLayout.LayoutWidth(size.X, size.Y), size.Y);
+        return Sizes[_size].Picture;
     }
 
     /// <summary>The camera, the window stretch and the player page's areas.</summary>
     private void CheckPlayerView()
     {
-        Vector2I size = Sizes[_size];
+        Vector2I size = Sizes[_size].Window;
         Vector2 picture = Picture();
         Window root = _root!.GetTree().Root;
         bool headless = DisplayServer.GetName() == "headless";
         if (!headless)
         {
-            bool wide = size.X > size.Y * HudLayout.WidestAspect + 1f;
-            bool stretched = root.ContentScaleMode == Window.ContentScaleModeEnum.Viewport && root.ContentScaleAspect == Window.ContentScaleAspectEnum.Ignore;
+            bool wide = picture != (Vector2)size;
+            bool stretched = root.ContentScaleMode == Window.ContentScaleModeEnum.Viewport && root.ContentScaleAspect == (Sizes[_size].Keep ? Window.ContentScaleAspectEnum.Keep : Window.ContentScaleAspectEnum.Ignore);
             Expect(wide == stretched, $"{Tag}: window {size.X} x {size.Y} stretched={stretched}");
             if (wide)
             {
@@ -381,8 +404,8 @@ public sealed class AspectSmoke : SmokeTest
 
         System.IO.Directory.CreateDirectory(folder);
         Image image = _root.GetViewport().GetTexture().GetImage();
-        Vector2I window = Sizes[_size];
-        if (image.GetWidth() != window.X || image.GetHeight() != window.Y)
+        Vector2I window = Sizes[_size].Window;
+        if (!Sizes[_size].Keep && (image.GetWidth() != window.X || image.GetHeight() != window.Y))
         {
             // The window shows the drawn picture stretched to its own size.
             image.Resize(window.X, window.Y, Image.Interpolation.Bilinear);

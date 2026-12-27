@@ -221,6 +221,18 @@ public static class SettingsApplier
         return order[Math.Clamp(monitor - 1, 0, screens - 1)];
     }
 
+    /// <summary>
+    /// Godot's window mode for a display_mode. Neither fullscreen mode changes the monitor's video mode (Godot 4.7.2,
+    /// DisplayServer.WindowMode): the exclusive one covers the screen exactly, so the driver can show the game without the
+    /// desktop's compositor, and the borderless one stops it from doing that. On Wayland the two are the same.
+    /// </summary>
+    public static DisplayServer.WindowMode WindowModeOf(string displayMode) => displayMode switch
+    {
+        "Fullscreen" => DisplayServer.WindowMode.ExclusiveFullscreen,
+        "Windowed" => DisplayServer.WindowMode.Windowed,
+        _ => DisplayServer.WindowMode.Fullscreen,
+    };
+
     /// <summary>The window as the settings ask (nothing headless).</summary>
     public static void ApplyDisplay(GameSettings s, Viewport? viewport = null)
     {
@@ -240,12 +252,7 @@ public static class SettingsApplier
         }
 
         int screen = ScreenForMonitor(s.Monitor);
-        DisplayServer.WindowMode mode = s.DisplayMode switch
-        {
-            "Fullscreen" => DisplayServer.WindowMode.ExclusiveFullscreen,
-            "Windowed" => DisplayServer.WindowMode.Windowed,
-            _ => DisplayServer.WindowMode.Fullscreen,
-        };
+        DisplayServer.WindowMode mode = WindowModeOf(s.DisplayMode);
         if (DisplayServer.WindowGetCurrentScreen() != screen)
         {
             DisplayServer.WindowSetCurrentScreen(screen);
@@ -263,6 +270,7 @@ public static class SettingsApplier
             PlaceWindow(s, screen);
         }
 
+        FitPicture(s, screen);
         if (viewport is not null)
         {
             // With the automatic render scale on, DynamicRenderScale owns the scale; the setting is its upper bound.
@@ -271,6 +279,29 @@ public static class SettingsApplier
 
         ApplyRendering(s, viewport);
         ApplyPacing(s);
+    }
+
+    /// <summary>
+    /// The fullscreen resolution and the shape setting. The picture is drawn at that size and scaled over the screen, in
+    /// both fullscreen modes: the monitor keeps its own mode, so no choice can leave it without a signal.
+    /// </summary>
+    private static void FitPicture(GameSettings s, int screen)
+    {
+        Vector2I area = DisplayServer.ScreenGetSize(screen);
+        (int Width, int Height)? chosen = s.DisplayMode == "Windowed" ? null : GameSettings.ParseResolution(s.FullscreenResolution);
+        if (chosen is { } size)
+        {
+            size = ScreenSizes.FitWithin(size, area.X, area.Y);
+            // A smaller one can come from the console or a file edited by hand; the menus do not fit on it.
+            chosen = size == (area.X, area.Y) || !ScreenSizes.Allowed(size.Width, size.Height, area.X, area.Y) ? null : size;
+        }
+
+        Render.WindowPicture.Resolution = chosen;
+        Render.WindowPicture.KeepShape = s.PictureFit == "Keep";
+        if (Engine.GetMainLoop() is SceneTree { Root: { } root })
+        {
+            Render.WindowPicture.Fit(root);
+        }
     }
 
     /// <summary>
@@ -292,6 +323,9 @@ public static class SettingsApplier
             return;
         }
 
+        // A size kept from a larger monitor would put the window's title bar out of reach.
+        Vector2I room = DisplayServer.ScreenGetSize(screen);
+        size = ScreenSizes.FitWithin(size, room.X, room.Y);
         var wanted = new Vector2I(size.Width, size.Height);
         DisplayServer.WindowSetSize(wanted);
         if (s.WindowPosition == "Centered")

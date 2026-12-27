@@ -5,6 +5,9 @@ using System.Globalization;
 using System.Text;
 using System.Threading;
 using Godot;
+using OpenScct.Core;
+using OpenScct.Core.Engine;
+using OpenScct.Game.SBase;
 using OpenScct.Server;
 using OpenScctGame.Play;
 
@@ -19,7 +22,10 @@ namespace OpenScctGame.Smoke;
 /// their pause, the bytes allocated, Godot's pipeline compilations and the longest gap between server ticks.
 /// <c>SVM_HITCH_SECONDS</c> changes the play time, <c>SVM_HITCH_MS</c> the threshold and <c>SVM_HITCH_LOG_MS</c> the
 /// frame time from which a frame is printed (default 20 ms). The summary line has the frame time distribution, the
-/// collections and their pause per minute and the allocation rate. docs/TESTING-PLAY.md#frame-time.
+/// collections and their pause per minute and the allocation rate. <c>--svm-play=</c> picks another map,
+/// <c>SVM_HITCH_BOTS</c> the number of bots, and <c>SVM_HITCH_TOUR=1</c> moves the player to another start or objective of
+/// the map every two seconds while his view turns, so the whole map is drawn. A second summary line has the server
+/// thread's tick times. docs/TESTING-PLAY.md#frame-time.
 /// </summary>
 public sealed class PlayHitchSmoke : SmokeTest
 {
@@ -48,6 +54,15 @@ public sealed class PlayHitchSmoke : SmokeTest
     /// <summary>Frames longer than this are printed with what ran in them (<c>SVM_HITCH_LOG_MS</c>, default 20).</summary>
     private double _logMs = SlowMs;
 
+    private readonly int _bots = int.TryParse(System.Environment.GetEnvironmentVariable("SVM_HITCH_BOTS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int bots)
+        ? Math.Clamp(bots, 0, 7)
+        : PlayInspectSmoke.BotCount;
+
+    private readonly bool _tour = System.Environment.GetEnvironmentVariable("SVM_HITCH_TOUR") == "1";
+    private List<FVector>? _stops;
+    private int _stop;
+    private long _tickCount;
+    private readonly List<double> _serverMs = new(1 << 13);
     private PlayRoot? _root;
     private double _measureFrom = -1;
     private double _measureUntil;
@@ -85,7 +100,7 @@ public sealed class PlayHitchSmoke : SmokeTest
 
         if (_root is null)
         {
-            _root = PlayInspectSmoke.StartPlay(context);
+            _root = PlayInspectSmoke.StartPlay(context, bots: _bots, map: context.App.Options.PlayMap ?? "SteeE");
             return SmokeResult.Running;
         }
 
@@ -117,6 +132,7 @@ public sealed class PlayHitchSmoke : SmokeTest
             _logMs = double.TryParse(System.Environment.GetEnvironmentVariable("SVM_HITCH_LOG_MS"), NumberStyles.Float, CultureInfo.InvariantCulture, out double logMs)
                 ? logMs
                 : SlowMs;
+            RenderingServer.ViewportSetMeasureRenderTime(context.Tree.Root.GetViewportRid(), true);
             _measureFrom = context.ElapsedSeconds + WarmupSeconds;
             _measureUntil = _measureFrom + seconds;
             _host = session.Host;
@@ -141,15 +157,29 @@ public sealed class PlayHitchSmoke : SmokeTest
                 _gcStart[i] = GC.CollectionCount(i);
             }
 
+            _tickCount = _host?.TickTimes.Count ?? 0;
             _pauseStart = GC.GetTotalPauseDuration();
             _allocStart = GC.GetTotalAllocatedBytes(false);
         }
 
         _frames.Add(frameMs);
+        double serverMs = 0;
+        if (_host is { } measured && measured.TickTimes.Count is var count && count > _tickCount)
+        {
+            serverMs = measured.TickTimes.Recent((int)(count - _tickCount)).MaxMs;
+            _serverMs.Add(serverMs);
+            _tickCount = count;
+        }
+
+        if (_tour && session.LocalController is { } viewer)
+        {
+            viewer.Rotation = new FRotator(0, (int)((context.ElapsedSeconds - _startSeconds) * 40000.0) & 0xffff, 0);
+        }
+
         if (frameMs > _logMs)
         {
             _slow.Add(string.Create(CultureInfo.InvariantCulture,
-                $"t={context.ElapsedSeconds - _startSeconds:F2} at={DateTime.Now.AddMilliseconds(-frameMs):HH:mm:ss.fff} frame={frameMs:F1} sim={_root.Stats.LastSimMs:F1} view={_root.Stats.LastViewMs:F1} ticks={ticks} gc0={gc[0]} gc1={gc[1]} gc2={gc[2]} pause={pauseMs:F1} allocKB={alloc / 1024} mainKB={allocMain / 1024} pipelines={pipes:F0} serverGap={gap / 1000.0:F1} process={Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:F1} physics={Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:F1}"));
+                $"f={Engine.GetProcessFrames()} t={context.ElapsedSeconds - _startSeconds:F2} at={DateTime.Now.AddMilliseconds(-frameMs):HH:mm:ss.fff} frame={frameMs:F1} sim={_root.Stats.LastSimMs:F1} view={_root.Stats.LastViewMs:F1} ticks={ticks} gc0={gc[0]} gc1={gc[1]} gc2={gc[2]} pause={pauseMs:F1} allocKB={alloc / 1024} mainKB={allocMain / 1024} pipelines={pipes:F0} serverGap={gap / 1000.0:F1} serverTick={serverMs:F1} process={Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:F1} physics={Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:F1} renderCpu={RenderingServer.ViewportGetMeasuredRenderTimeCpu(context.Tree.Root.GetViewportRid()):F1} setupCpu={RenderingServer.GetFrameSetupTimeCpu():F1} gpu={RenderingServer.ViewportGetMeasuredRenderTimeGpu(context.Tree.Root.GetViewportRid()):F1} draws={Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):F0} gcPromotedKB={(gc[0] > 0 ? GC.GetGCMemoryInfo(GCKind.Any).PromotedBytes / 1024 : 0)} gcPinned={(gc[0] > 0 ? GC.GetGCMemoryInfo(GCKind.Any).PinnedObjectsCount : 0)} gcFinal={(gc[0] > 0 ? GC.GetGCMemoryInfo(GCKind.Any).FinalizationPendingCount : 0)} heapMB={(gc[0] > 0 ? GC.GetGCMemoryInfo(GCKind.Any).HeapSizeBytes / 1048576 : 0)} vramMB={Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:F1} view={session.LocalPawn.Location} yaw={session.LocalController?.Rotation.Yaw}"));
         }
 
         if (context.ElapsedSeconds < _measureUntil)
@@ -166,6 +196,11 @@ public sealed class PlayHitchSmoke : SmokeTest
         long last = _serverLastTick;
         _serverLastTick = now;
         _serverTicks++;
+        if (_tour && _serverTicks % (2 * Sim.Hz) == 0)
+        {
+            Tour(host);
+        }
+
         if (last != 0)
         {
             long gapMicros = (long)Stopwatch.GetElapsedTime(last, now).TotalMicroseconds;
@@ -179,6 +214,28 @@ public sealed class PlayHitchSmoke : SmokeTest
                 }
             }
             while (Interlocked.CompareExchange(ref _serverMaxGap, gapMicros, seen) != seen);
+        }
+    }
+
+    // On the server's thread: the next start or objective of the map for the local player, who cannot die meanwhile.
+    private void Tour(ServerHost host)
+    {
+        if (_stops is null)
+        {
+            _stops = [];
+            foreach (Actor a in host.World.Level.AllActors<Actor>())
+            {
+                if (!a.bDeleteMe && a is PlayerStart or SObjective)
+                {
+                    _stops.Add(a.Location);
+                }
+            }
+        }
+
+        if (_root?.Session?.ServerController?.Pawn is SBasePawn { bDeleteMe: false, Health: > 0 } pawn && _stops.Count > 0)
+        {
+            pawn.Health = 100;
+            pawn.SetLocation(_stops[_stop++ % _stops.Count]);
         }
     }
 
@@ -239,6 +296,23 @@ public sealed class PlayHitchSmoke : SmokeTest
         }
 
         GD.Print("SVM_HITCH summary " + summary);
+        var server = new List<double>(_serverMs);
+        server.Sort();
+        double S(double q) => server.Count == 0 ? 0 : server[Math.Min(server.Count - 1, (int)(q * server.Count))];
+        int late = server.FindAll(static ms => ms > TickTimes.SlotMs).Count;
+        GD.Print(string.Create(CultureInfo.InvariantCulture,
+            $"SVM_HITCH server ticks={server.Count} ms p50={S(0.5):F2} p95={S(0.95):F2} p99={S(0.99):F2} max={(server.Count > 0 ? server[^1] : 0):F1} over{TickTimes.SlotMs:F1}={late} skipped={_host?.Driver.SkippedTicks} stops={_stop}"));
+
+        // Each spot light that comes into view asks for the shader globals. Setting a global texture again costs a frame.
+        if (_root?.View?.Map?.Pack is { } pack)
+        {
+            Render.SpotShadowLight.EnsureGlobals(pack);
+            int stamp = Render.ShaderGlobals.TextureStamp;
+            Render.SpotShadowLight.EnsureGlobals(pack);
+            if (Render.ShaderGlobals.TextureStamp != stamp)
+                return SmokeResult.Fail("a spot light coming into view sets the attenuation texture again: " + summary);
+        }
+
         if (overLimit == 0)
         {
             return SmokeResult.Pass(summary);

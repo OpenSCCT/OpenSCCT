@@ -26,7 +26,7 @@ public static class ProfileSync
     /// <summary>The settings keys each PC keeps for itself (GameSettings' JSON names).</summary>
     public static readonly string[] LocalKeys =
     [
-        "display_mode", "display_monitor", "resolution", "resolution_scale", "auto_scale_fps", "graphics_driver", "responsive_smoke_quality", "vsync", "max_fps", "fps_spy", "fps_merc", "voice_input_device",
+        "display_mode", "display_monitor", "resolution", "fullscreen_resolution", "picture_fit", "ultrawide", "resolution_scale", "auto_scale_fps", "graphics_driver", "responsive_smoke_quality", "vsync", "max_fps", "fps_spy", "fps_merc", "voice_input_device",
         "audio_output_mode", "audio_output_device",
     ];
 

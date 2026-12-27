@@ -415,7 +415,7 @@ public partial class HudLayer : CanvasLayer
         bool camNetwork = IsCamNetworkPage(page);
         SCamNetwork? disabledCamera = camNetwork && pc?.SBPawn?.UsedObject is SCamNetwork { IsShotDisabled: true } camera ? camera : null;
         bool targetName = camNetwork || (mercPage && _mercAimRan && pc?.myHUD is SHud aimHud && aimHud.TargetNameInAimHelper());
-        Motion.Update((mercPage || camNetwork) && disabledCamera is null && !mercShutdown ? pc : null, screen, Projector, Options.StretchHud, Assets, targetName);
+        Motion.Update((mercPage || camNetwork) && disabledCamera is null && !mercShutdown ? pc : null, screen, Projector, Options.StretchHud, Assets, targetName, Options.Ultrawide);
         _canvasList.Clear();
         ShockImmunity.Draw(screen, Snapshot, _white, Options.StretchHud,
             suppressed: pc is { bGameEnded: true } || mercShutdown);

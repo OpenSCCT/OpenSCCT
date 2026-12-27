@@ -328,7 +328,10 @@ the bytes allocated (all threads and the main thread), Godot's pipeline compilat
 ticks and Godot's process time. `SVM_HITCH summary` gives the frame time distribution (p50 to p99.9, max, counts over
 20 ms and over the limit), collections and pause per minute, the allocation rate, the skeletal model files read and
 reused, and the particle surfaces written in place. `SVM_HITCH_SECONDS` and `SVM_HITCH_MS` change the play time and
-the limit. Run it with a window; `SVM_AUDIO_MUTE=1` keeps it quiet.
+the limit. Run it with a window; `SVM_AUDIO_MUTE=1` keeps it quiet. `--svm-play=BNK11` picks another map and
+`SVM_HITCH_BOTS` the number of bots (0 to 7). `SVM_HITCH_TOUR=1` moves the player to another start or objective every
+two seconds and turns the view all the time: standing still shows none of the hitches of things coming into view.
+`SVM_HITCH server` gives the server thread's tick times, and the slow lines have the render times and draw calls too.
 
 ```
 set SVM_AUDIO_MUTE=1
@@ -349,6 +352,23 @@ Before: max frame 567 ms, 6 frames over 20 ms, 124 gen0 and 124 gen1 collections
 minute, 37 MB/s allocated. After: max 15 ms, none over 20 ms, 55 gen0 and 5 gen1 a minute with 43 ms of pause a minute
 (under 1 ms each), 16 MB/s allocated, nearly all of it the HUD's draw lists (Magma draw items and strings), which die
 young and cost no visible time.
+
+Bank stuttered where other maps did not (December 2026). Its maps have 15 spot shadow lights for the 6 the shadow budget
+draws; SteeE has 1 and AquaE 4. Turning the view swaps lights in and out, and every light that came in set the
+attenuation texture again as a global shader parameter. Setting a global texture makes Godot rebuild the uniform set of
+every material that reads it: 11 ms in one frame, once per light. The texture is now set once per render pack
+(`SpotShadowLight.EnsureGlobals`), and the shadow captures share one compute pipeline. The picture does not change. With the
+tour, 15 s a run, three interleaved runs of each build:
+
+| Map | p99 frame, before (ms) | after | Frames over 12 ms, before | after |
+|---|---|---|---|---|
+| BNK11 | 13.2, 14.2, 13.1 | 4.1, 4.4, 7.7 | 84, 83, 85 | 10, 11, 12 |
+| BankD | 15.7, 20.6, 25.8 | 4.4, 5.6, 7.4 | 81, 83, 83 | 10, 8, 11 |
+| BankP | 14.9, 15.0, 15.6 | 6.0, 6.3, 4.9 | 83, 86, 82 | 13, 10, 11 |
+| SteeE | 5.3, 4.3, 4.1 | 6.0, 5.6, 6.6 | 11, 11, 11 | 10, 10, 14 |
+
+Other work ran on the machine, so the slower figures of a row are load. Most of the frames that remain are .NET collections of 10 to 18 ms,
+25 to 35 a minute on every map.
 
 ## Routes and online rounds from the command line
 

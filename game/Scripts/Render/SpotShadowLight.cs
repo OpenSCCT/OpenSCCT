@@ -167,6 +167,7 @@ public sealed partial class SpotShadowLight : IDisposable
     private static int s_lastCount;
     private static ImageTexture? s_noDepth;
     private static readonly Texture2Drd s_atlasTexture = new();
+    private static WeakReference<RenderPack>? s_rampsPack;
     private static Rid s_atlas;
     private static Rid s_staticAtlas;
     private static bool s_staticAtlasPending;
@@ -991,8 +992,11 @@ public sealed partial class SpotShadowLight : IDisposable
             s_globalsAdded = true;
         }
 
-        if (pack is not null)
+        // Setting a global texture makes the engine rebuild the uniform set of every material of the map (11 ms on the Bank
+        // maps), and each light that comes into view asks for the globals: set the ramps once per pack.
+        if (pack is not null && !(s_rampsPack is not null && s_rampsPack.TryGetTarget(out RenderPack? current) && ReferenceEquals(current, pack)))
         {
+            s_rampsPack = new WeakReference<RenderPack>(pack);
             ShaderGlobals.Set(ParamAttenuation, Ramps(pack));
         }
     }

@@ -129,7 +129,7 @@ public sealed class HudAssets
                     var keys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                     foreach (JsonProperty key in section.Value.EnumerateObject())
                     {
-                        keys[key.Name] = key.Value.GetString() ?? "";
+                        keys[key.Name] = OpenScct.Core.Uc.TextCorrections.Apply(key.Value.GetString() ?? "");
                     }
 
                     sections[section.Name] = keys;
@@ -158,8 +158,8 @@ public sealed class HudAssets
                 {
                     if (w.Kind == MagmaWidgetKind.Text)
                     {
-                        w.Text = OpenScctGame.UI.EnglishText.ResolveMagma(area.Name, w.Name, w.Text,
-                            (_, widget) => keys is not null && keys.TryGetValue(widget, out string? text) ? text : null);
+                        w.Text = OpenScct.Core.Uc.TextCorrections.Apply(OpenScctGame.UI.EnglishText.ResolveMagma(area.Name, w.Name, w.Text,
+                            (_, widget) => keys is not null && keys.TryGetValue(widget, out string? text) ? text : null));
                     }
                 }
             }

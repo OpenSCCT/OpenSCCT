@@ -295,6 +295,7 @@ native TraceFire override (nat:SBase.SWeaponDefense_Shotgun.TraceFire at 0x10ab9
       OpenSCCT records each local `SpawnSFX` in a presentation counter, so the renderer retains shots raised before
       the next simulation tick and emits one flash per shot even when practice mode leaves ammunition unchanged.
       Reloading, revisiting the same weapon and replaying simulation ticks do not add flashes.
+      The M4A1-S, which stands in for the original rifle as the default gun, draws the same flash and light.
     - `AnimateWaiting`: moving faster than 10 uu/s loops FirstWalkStFd2 at rate `clamp(|V| * 0.006, 0, 3)` (tween 0
       after a landing clip, else 0.1 s), otherwise loops FirstWaitStFd2 if not already playing.
     - Global `AnimEnd`: channel 0 after FirstJumpStFd2 plays the fall clip when falling, else waits; after a landing or

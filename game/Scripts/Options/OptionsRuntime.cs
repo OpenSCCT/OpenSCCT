@@ -136,6 +136,7 @@ public partial class OptionsRuntime : Node
             Hud.Options.Crosshair = s.Crosshair.Clone();
             Hud.Options.Layout = s.HudLayout.Clone();
             Hud.Options.StretchHud = !s.WidescreenHud;
+            Hud.Options.Ultrawide = s is { Widescreen: true, Ultrawide: true };
             Hud.Markers.Widescreen = s.Widescreen;
             Hud.Markers.WidescreenHud = s.WidescreenHud;
             Hud.Markers.ErSmall = s.WideErSmall;
@@ -182,7 +183,7 @@ public partial class OptionsRuntime : Node
 
         if (_view is not null)
         {
-            _view.StretchPastWidest = _settings.Widescreen;
+            _view.StretchPastWidest = _settings is { Widescreen: true, Ultrawide: false };
         }
 
         if (AudioServer.BusCount != _busCount)

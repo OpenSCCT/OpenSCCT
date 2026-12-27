@@ -39,6 +39,7 @@
     <Compile Include="..\..\game\Scripts\Options\CrosshairSettings.cs" Link="Linked\CrosshairSettings.cs" />
     <Compile Include="..\..\game\Scripts\Options\TelemetrySettings.cs" Link="Linked\TelemetrySettings.cs" />
     <Compile Include="..\..\game\Scripts\Options\DisplayFrameCap.cs" Link="Linked\DisplayFrameCap.cs" />
+    <Compile Include="..\..\game\Scripts\Options\ScreenSizes.cs" Link="Linked\ScreenSizes.cs" />
     <Compile Include="..\..\game\Scripts\Options\ViewFov.cs" Link="Linked\ViewFov.cs" />
     <Compile Include="..\..\game\Scripts\Options\UserDataMigration.cs" Link="Linked\UserDataMigration.cs" />
     <!-- Reloaded's widescreen layout rules for the picture and the HUD. -->

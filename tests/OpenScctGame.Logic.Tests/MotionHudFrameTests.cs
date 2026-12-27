@@ -37,6 +37,15 @@ public sealed class MotionHudFrameTests
     }
 
     [Fact]
+    public void AnUltrawidePictureKeepsTheFrameUnstretchedInTheMiddle()
+    {
+        MotionHudFrame f = MotionHudFrame.For(1680f, 720f, stretch: false, ultrawide: true);
+        Assert.Equal(f.ScaleY, f.ScaleX, 4);
+        Assert.Equal(360f, f.ToScreen(0f, 0f).X, 2);
+        Assert.Equal(1320f, f.ToScreen(640f, 0f).X, 2);
+    }
+
+    [Fact]
     public void AStretchedHudStretchesTheFrameOverTheScreen()
     {
         MotionHudFrame f = MotionHudFrame.For(1280f, 720f, stretch: true);

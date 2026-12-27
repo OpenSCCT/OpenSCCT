@@ -58,7 +58,7 @@ public sealed class HudMotionTracking
     /// HUD's own tracker, that tracker's brackets, the typed name, then the tracker's expiry.
     /// </summary>
     public void Update(SPlayerController? pc, Vector2 screen, Func<FVector, Vector2?>? project, bool stretch, HudAssets? assets,
-        bool targetName = false)
+        bool targetName = false, bool ultrawide = false)
     {
         DrawList.Clear();
         CleanRects.Clear();
@@ -80,7 +80,7 @@ public sealed class HudMotionTracking
             return;
         }
 
-        MotionHudFrame frame = MotionHudFrame.For(screen.X, screen.Y, stretch);
+        MotionHudFrame frame = MotionHudFrame.For(screen.X, screen.Y, stretch, ultrawide);
         Frame = frame;
         float now = pc.Level.TimeSeconds;
         FRotator boxAxes = pc.Pawn?.Rotation ?? pc.Rotation;

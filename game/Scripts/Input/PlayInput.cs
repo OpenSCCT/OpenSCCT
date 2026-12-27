@@ -305,13 +305,14 @@ public partial class PlayInput : Node
         switch (@event)
         {
             case InputEventMouseMotion motion:
+                Vector2 moved = Pointer.Moved(motion);
                 if (TeamPing.WheelOpen)
                 {
-                    TeamPing.MouseMotion(motion.Relative.X, motion.Relative.Y);
+                    TeamPing.MouseMotion(moved.X, moved.Y);
                     break;
                 }
-                _mouseX += motion.Relative.X;
-                _mouseY -= motion.Relative.Y;
+                _mouseX += moved.X;
+                _mouseY -= moved.Y;
                 break;
             case InputEventKey { Echo: true }:
                 return;
