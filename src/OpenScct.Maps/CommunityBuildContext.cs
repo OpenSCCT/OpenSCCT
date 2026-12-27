@@ -45,6 +45,8 @@ public sealed record CommunityBuildContext(BuilderTool Tool, string SteamVersusF
         string? version = ReadString(Path.Combine(launcher, "install.json"), "Current");
         if (version is { Length: > 0 } && version != "." && version != ".." && Path.GetFileName(version) == version)
             yield return Path.Combine(launcher, "versions", version);
+        // Where the Windows launcher keeps the current version.
+        yield return Path.Combine(launcher, "versions", "current");
         yield return Path.Combine(launcher, "editor");
     }
 

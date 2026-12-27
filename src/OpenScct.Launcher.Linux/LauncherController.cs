@@ -218,7 +218,7 @@ internal sealed class LauncherController : IDisposable
             Progress = p.Total > 0 ? (double)p.Done / p.Total : null;
             Report(p.Line);
         });
-        await _steamContent.BuildAsync(Layout.VersionDir(current.ToString()), source, progress, cancel);
+        await _steamContent.BuildAsync(Store.DirOf(current), source, progress, cancel);
         Report("Steam content built. OpenSCCT is ready to play.");
     }
 

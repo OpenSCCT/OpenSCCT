@@ -75,7 +75,7 @@ public sealed class UnrealServiceTests
 
         UnrealInstallation installed = service.Installed()!;
         Assert.Equal("0.1.11", installed.Version.ToString());
-        Assert.Equal(Path.Combine(layout.Unreal, "versions", "0.1.11"), installed.Folder);
+        Assert.Equal(Path.Combine(layout.Unreal, "versions", "current"), installed.Folder);
         Assert.Equal("0.8.161", installed.OpenscctVersion);
         Assert.Equal("abc123", installed.OpenscctCommit);
         Assert.True(File.Exists(Path.Combine(installed.Folder, Shipping)));
@@ -348,7 +348,7 @@ public sealed class UnrealServiceTests
         }
 
         // The damaged folders were set aside and pruned.
-        Assert.Equal(new[] { "0.1.0" }, Directory.GetDirectories(Path.Combine(layout.Unreal, "versions")).Select(Path.GetFileName));
+        Assert.Equal(OperatingSystem.IsWindows() ? ["0.1.0", "current"] : new[] { "current" }, Directory.GetDirectories(Path.Combine(layout.Unreal, "versions")).Select(Path.GetFileName));
     }
 
     [Fact]
@@ -431,7 +431,7 @@ public sealed class UnrealServiceTests
         Assert.Equal("0.2.0", service.Installed()!.Version.ToString());
         Assert.Null(service.Pending);
         Assert.False(service.FinishPendingSwitch());
-        Assert.EndsWith(Path.Combine("0.2.0", UnrealService.StarterExe), service.StartInfo().FileName, StringComparison.Ordinal);
+        Assert.EndsWith(Path.Combine("current", UnrealService.StarterExe), service.StartInfo().FileName, StringComparison.Ordinal);
     }
 
     [Fact]

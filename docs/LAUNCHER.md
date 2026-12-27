@@ -107,7 +107,7 @@ game. It uses the same launch panel as the other tabs, with an orange colour sch
 preview preference and startup update check. OpenSCCT Unreal runs on Windows only.
 
 **Where it installs.** The build goes in `%LOCALAPPDATA%\OpenSCCT\unreal\`, which is laid out like the launcher
-folder: `install.json`, `versions\<version>\`, `downloads\` and `cache\`. The Godot game's files are not touched.
+folder: `install.json`, `versions\`, `downloads\` and `cache\`. The Godot game's files are not touched.
 
 **Where releases come from.** By default the releases come from the GitHub repository
 `OpenSCCT/OpenSCCT-Unreal`, which must be public. `UnrealRepository` in `launcher.json` (`"owner/name"`)
@@ -146,7 +146,7 @@ moves that folder aside and rebuilds it. If the game is running, the new version
 named `OpenSCCTUnreal` or `OpenSCCTUnreal-Win64-Shipping` started from `unreal\`. Cleanup keeps only the
 current version. The launcher never updates itself from these releases.
 
-**What it passes to the game.** The launcher starts `versions\<version>\OpenSCCTUnreal.exe` from its own folder,
+**What it passes to the game.** The launcher starts `versions\current\OpenSCCTUnreal.exe` from its own folder,
 with the completed local Steam build as its content root. If the required files are missing, select Chaos Theory's Steam folder and build again. With custom maps enabled, the
 launcher also supplies the selected map root. Paths containing spaces are quoted
 and paths containing a double quote are rejected. The launcher removes the
@@ -225,7 +225,8 @@ The launcher stores its files under `%LOCALAPPDATA%\OpenSCCT` on Windows and
 | --- | --- |
 | `install.json` | Current, previous and pending game versions |
 | `launcher.json` | Startup update and preview-release preferences, and the Unreal release repository |
-| `versions/<version>/` | One exported game build per version |
+| `versions/current/` | The game build that Play starts (Windows) |
+| `versions/<version>/` | A link to `versions/current` for programs that look for the version by number, such as the Editor. Otherwise a build that waits for the game to close, or on Linux every build |
 | `editor/` | Optional managed Windows editor, including its CLI and update recovery state |
 | `editor-cache/`, `editor-downloads/` | Independent editor release cache, bootstrap downloads and external helpers |
 | `unreal/` | The Unreal build: its own `install.json`, `versions/`, `downloads/` and `cache/` (Windows) |
@@ -235,6 +236,13 @@ The launcher stores its files under `%LOCALAPPDATA%\OpenSCCT` on Windows and
 | `content/` | Locally converted Steam builds and the marker selecting the completed build |
 | `packs/` | Downloaded [content packs](CONTENT-PACKS.md) |
 | `maps/` | Original-format maps downloaded by older launchers |
+
+On Windows the current build always has the same path. Windows Firewall stores its permissions by the full path of a
+program, so a new folder for each version made it ask again after every update. An update is still downloaded, checked and
+built in its own folder first, and becomes `versions/current` by a rename once no game runs (`VersionStore.Settle`). If
+Windows refuses the rename because a file is in use, the build starts from its own folder and the launcher tries again at
+its next start. The first start of launcher 0.9.21 moves an existing installation, so Windows can ask one last time. The
+`unreal/` folder works the same way.
 
 Game settings, bindings and saves live separately in
 `%APPDATA%\Godot\app_userdata\OpenSCCT` (Godot's `user://`). The launcher does not delete that folder.

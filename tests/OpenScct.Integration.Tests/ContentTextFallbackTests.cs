@@ -9,15 +9,17 @@ namespace OpenScct.Integration.Tests;
 [Collection(BotMatchCollection.Name)]
 public sealed class ContentTextFallbackTests
 {
-    [Fact]
-    public void OlderEditorUsesActiveSteamBaseAndRetainsTheAddonLibrary()
+    [Theory]
+    [InlineData("0.8.165")]
+    [InlineData("current")] // Where the Windows launcher keeps the build it starts.
+    public void OlderEditorUsesActiveSteamBaseAndRetainsTheAddonLibrary(string folder)
     {
         string install = Path.Combine(Path.GetTempPath(), "openscct-editor-" + Guid.NewGuid());
         string packs = Path.Combine(install, "packs");
         string content = Path.Combine(install, "content");
         string id = Guid.NewGuid().ToString("N");
         string generation = Path.Combine(content, "steam-builds", id);
-        string exe = Path.Combine(install, "versions", "0.8.165");
+        string exe = Path.Combine(install, "versions", folder);
         string? oldRoot = ContentPaths.Root;
         string oldPacks = ContentPaths.PacksFolder;
         try

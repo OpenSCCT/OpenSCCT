@@ -143,7 +143,7 @@ public sealed class UnrealService
             return null;
         }
 
-        string folder = _install.VersionDir(version.ToString());
+        string folder = _store.DirOf(version);
         try
         {
             using JsonDocument doc = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(folder, "version.json")));
