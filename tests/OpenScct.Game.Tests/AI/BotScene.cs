@@ -22,7 +22,7 @@ internal sealed class BotScene : IDisposable
     /// <summary>The checkout's maps, with the converted maps of SVM_CONTENT when it is set (read only).</summary>
     public static readonly MapCatalog Maps = Catalog();
 
-    private static readonly AiNavCache Nav = new();
+    internal static readonly AiNavCache Nav = new();
 
     private BotScene(AiBotMatch match) => Match = match;
 

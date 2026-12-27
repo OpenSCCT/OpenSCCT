@@ -358,6 +358,34 @@ there) or on some dark posts; a terminal alert gets the torch, since a hacker st
 use a recent visual position or teammate callout, with a ten-second cooldown between accepted throws. The bot
 waits for the selected gadget and rifle to be ready, and counts a throw only when a charge is consumed.
 
+### Variety (`AiTaste`)
+
+Each bot draws a taste for each life from its own seeded stream (`CreateRandom(1000 + index, 80)`), so rounds, lives
+and bots differ while one match seed always replays the same. A taste only decides between choices that are about
+equally good:
+
+- **Objectives**: a spy sees the way to an objective stretched by up to 0.8, and by 0.4 more for the one of its last
+  life. The danger and team-mate terms are added after that as before.
+- **Routes**: a long walk to an objective costs up to 0.9 of its length extra through the parts of the map the spy does
+  not like in this life. Danger, light and security devices weigh on top. A disk carrier on the run takes the short way.
+- **Mines**: a wall may score up to 420 worse than the best wall (1.1 per uu of distance) and still be taken.
+
+`BotVarietyTests` measures it over many seeds. It runs only when `SVM_AI_VARIETY` names the maps. Twenty rounds of
+150 s, two Hard spies against two Hard mercs, 2026-12-27:
+
+| | FAC05 before | FAC05 after | BNK11 before | BNK11 after |
+|---|---|---|---|---|
+| Objectives gone for first, spy 1 / spy 2 | 1 / 1 | 3 / 4 | 1 / 1 | 4 / 4 |
+| Part of the route not shared with another round | 0.21 / 0.08 | 0.42 / 0.51 | 0.44 / 0.33 | 0.54 / 0.52 |
+| The same from one life to the next | 0.38 | 0.62 | 0.43 | 0.58 |
+| Mine spots used (mines) | 13 (113) | 24 (187) | 24 (171) | 36 (187) |
+| Mines where one lay in another round | 79 % | 56 % | 58 % | 47 % |
+| Average score lost to the best wall | 17 | 55 | 34 | 73 |
+| Uu walked per spy and round | 9171 / 8170 | 9511 / 10381 | 8327 / 7903 | 9291 / 7838 |
+| Objectives taken, all rounds | 4 | 5 | 1 | 2 |
+
+A hosted lobby and each hub match draw a random match seed. A dedicated server uses the seed of its configuration.
+
 ### Defending the objectives (`MercDefence`, `MercAi.Defence.cs`)
 
 The mercs divide the objectives that are left, as a team of players does. `MercDefence` (one per level) groups the
