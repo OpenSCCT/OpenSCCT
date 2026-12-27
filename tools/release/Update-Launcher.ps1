@@ -40,7 +40,7 @@ param(
     [string]$Platform = 'win-x64',
 
     # The release that holds every version's game files (ReleasePicker.StoreTag in the launcher).
-    [string]$StoreTag = 'game-files-4'
+    [string]$StoreTag = 'game-files-5'
 )
 
 $ErrorActionPreference = 'Stop'
