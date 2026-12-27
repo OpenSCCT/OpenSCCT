@@ -22,7 +22,7 @@ public sealed class BotProfilesSmoke : SmokeTest
     public const string TestName = "bot-profiles";
     public override string Name => TestName;
 
-    private const string AddedGun = "Svm.AK47";
+    private const string Gun = "SBase.SWeaponDefense_Shotgun";
     private static readonly Vector2I[] Sizes = [new(800, 600), new(1280, 720), new(1920, 1080)];
 
     private static readonly string[] Steps =
@@ -96,7 +96,7 @@ public sealed class BotProfilesSmoke : SmokeTest
                 Type("BotName", "Slate");
                 Choose("BotSkill", 3);
                 var gun = (OptionButton)Find("BotWeapon");
-                Choose("BotWeapon", Enumerable.Range(0, gun.ItemCount).First(i => gun.GetItemText(i) == GearMenuModel.NameOf(AddedGun)));
+                Choose("BotWeapon", Enumerable.Range(0, gun.ItemCount).First(i => gun.GetItemText(i) == GearMenuModel.NameOf(Gun)));
                 break;
             case "share":
                 Press("ShareProfiles");
@@ -132,7 +132,7 @@ public sealed class BotProfilesSmoke : SmokeTest
                 OnlineSettings.Current.HostBots = BotLineup.Empty.With(new BotProfile(1, 1) { Name = "First" }).With(new BotProfile(1, 2) { Name = "Second" }).ToText();
                 HostScreen host = FrontEnd.ShowHost(tree);
                 _screen = host;
-                host.Model!.Load(host.Model.Setup with { Bots = BotFill.Custom, SpyBots = 0, MercBots = 1, MaxPlayers = 4, Rifles = false });
+                host.Model!.Load(host.Model.Setup with { Bots = BotFill.Custom, SpyBots = 0, MercBots = 1, MaxPlayers = 4 });
                 Press("CustomizeBots");
                 Press("Bot1_1");
                 break;
@@ -190,7 +190,7 @@ public sealed class BotProfilesSmoke : SmokeTest
                 Expect(!((Control)Find("UseProfile")).Visible, "there is no bot to use a profile for");
                 break;
             case "edit":
-                Expect(library!.Selected is { Title: "Rifleman", Bot: { Team: 1, Name: "Slate", Skill: AiSkill.Hard, Weapon: AddedGun } }, "the profile is not as edited");
+                Expect(library!.Selected is { Title: "Rifleman", Bot: { Team: 1, Name: "Slate", Skill: AiSkill.Hard, Weapon: Gun } }, "the profile is not as edited");
                 Expect(((Control)Find("KitReplaced")).Visible, "nothing says that the gun depends on the host");
                 Expect(saved.Profiles.Count == 4, "nothing may be kept before Save profiles");
                 break;
@@ -220,12 +220,12 @@ public sealed class BotProfilesSmoke : SmokeTest
                 Expect(lineup!.Slots.Count == 2 && lineup.Bot.Name == "First", "a session with one merc bot should list one");
                 break;
             case "applied":
-                Expect(lineup!.Bot is { Number: 1, Name: "Slate", Weapon: AddedGun }, "the profile was not applied");
+                Expect(lineup!.Bot is { Number: 1, Name: "Slate", Weapon: Gun }, "the profile was not applied");
                 Expect(((Label)Find("KitReplaced")).Text.Contains("off in this session", StringComparison.Ordinal), "nothing says that the gun is off");
                 Expect(lineup.Lineup[1, 2].Name == "Second", "another bot changed");
                 break;
             case "kept":
-                Expect(saved.Find("Marlin")?.Bot is { Name: "Marlin", Weapon: AddedGun }, "the bot was not saved as a profile");
+                Expect(saved.Find("Marlin")?.Bot is { Name: "Marlin", Weapon: Gun }, "the bot was not saved as a profile");
                 Expect(((OptionButton)Find("BotProfile")).Text == "Marlin", "the row does not show the bot's profile");
                 break;
             case "library":

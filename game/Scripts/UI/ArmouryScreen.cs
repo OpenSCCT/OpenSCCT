@@ -259,7 +259,7 @@ public partial class ArmouryScreen : MenuPage
             CareerPanels.Clear(_slots!);
             _tabsSide = side;
             var slotGroup = new ButtonGroup();
-            foreach (CosmeticSlot slot in CosmeticCatalog.SlotsOf(side))
+            foreach (CosmeticSlot slot in CosmeticCatalog.ShownSlotsOf(side))
             {
                 var tab = UiStyle.MenuButton(CosmeticCatalog.SlotName(slot, side), () =>
                 {
@@ -297,7 +297,7 @@ public partial class ArmouryScreen : MenuPage
             : "Worn on servers that use your account. Preview any item; equip unlocked items.";
         _sync!.Shown = !offline;
         _unlockAll!.Visible = offline;
-        _unlockAll.Disabled = unlocked.Count >= CosmeticCatalog.All.Count;
+        _unlockAll.Disabled = CosmeticCatalog.ShownCount(unlocked) >= CosmeticCatalog.All.Count(i => !CosmeticCatalog.IsRetired(i.Slot));
         if (account is null)
         {
             _content.AddChild(Note(AccountService.HasMaster
@@ -306,7 +306,7 @@ public partial class ArmouryScreen : MenuPage
         }
 
         CosmeticLook look = Look(side);
-        foreach (CosmeticSlot slot in CosmeticCatalog.SlotsOf(side))
+        foreach (CosmeticSlot slot in CosmeticCatalog.ShownSlotsOf(side))
         {
             if (slot != _slot) continue;
             VBoxContainer panel = CareerPanels.Card(_content, "Slot" + slot, CosmeticCatalog.SlotName(slot, side));
@@ -418,7 +418,7 @@ public partial class ArmouryScreen : MenuPage
             child.QueueFree();
         }
 
-        foreach (CosmeticSlot slot in CosmeticCatalog.SlotsOf(_side))
+        foreach (CosmeticSlot slot in CosmeticCatalog.ShownSlotsOf(_side))
         {
             CosmeticSlot s = slot;
             var chip = new Button
@@ -442,7 +442,7 @@ public partial class ArmouryScreen : MenuPage
         }
 
         CosmeticLook chosen = Look(_side);
-        foreach (CosmeticSlot slot in CosmeticCatalog.SlotsOf(_side))
+        foreach (CosmeticSlot slot in CosmeticCatalog.ShownSlotsOf(_side))
         {
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 8);
@@ -546,16 +546,5 @@ public partial class ArmouryScreen : MenuPage
     /// <summary>What opens an item the account's own list does not name: a master older than the item leaves it out.</summary>
     private static string UnlockedBy(CosmeticItem? item) =>
         item is not null && Achievements.All.FirstOrDefault(a => a.Rewards.Contains(item.Id)) is { } known
-            ? known.Title + " (" + known.Description + ")" : LevelSkinRequirement(item);
-
-    private static string LevelSkinRequirement(CosmeticItem? item)
-    {
-        if (item is not null && (int)item.Slot >= 6 && (int)item.Slot < 6 + OpenScct.Core.Engine.Sidearms.All.Count)
-        {
-            var pistol = OpenScct.Core.Engine.Sidearms.Get((OpenScct.Core.Engine.SidearmKind)((int)item.Slot - 6));
-            if (item.Pattern is "night_ops" or "cryo") return "account level " + (pistol.Level + (item.Pattern == "night_ops" ? 5 : 10));
-        }
-        return "an achievement";
-    }
-
+            ? known.Title + " (" + known.Description + ")" : "an achievement";
 }

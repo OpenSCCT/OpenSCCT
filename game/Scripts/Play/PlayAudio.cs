@@ -82,10 +82,6 @@ public sealed partial class PlayAudio : Node
         // The blast sound is a nested random list. Decode every leaf while loading rather than reading
         // and decoding a different WAV on the frame of each of the first few explosions.
         audio.Library.Preload("Armes_impacts.Grenade.RA_GrenExpl");
-        foreach (var pistol in Sidearms.All)
-            foreach (string action in new[] { "fire", "reload" })
-                if (audio.Library.Find("OpenScctSidearms." + pistol.Id + "_" + action) is { } sound)
-                    audio.Library.Stream(sound, false);
         audio.Sound = new SoundSystem { Name = "SoundSystem", Headphones = AudioOutput.Headphones,
             Acoustics = parent is PlayRoot { Map: { } rendered } ? MapAcoustics.FromLighting(rendered.Lighting) : null };
         audio.AddChild(audio.Sound);

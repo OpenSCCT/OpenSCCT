@@ -220,7 +220,7 @@ The server rechecks remaining charges when receiving a throw, in addition to its
 A client can queue another click before its previous throw's charge update arrives; that request must
 not spawn a projectile after the final charge was spent. A locally rejected aimed launch also leaves
 the merc weapon animation unchanged, so cooldown or empty-charge rejection cannot replay a throw.
-These checks apply with both the primary weapon and an added sidearm. `MercGrenadeRequestTests`
+`MercGrenadeRequestTests`
 covers exhausted remote requests and rejected local presentation.
 
 ## Evidence

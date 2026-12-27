@@ -29,7 +29,7 @@ public sealed record BotProfile(byte Team, int Number)
     ];
 
     private static readonly string[] s_weapons =
-        MercPrimarySelection.Catalogue(new STeamDefenseur().ClassWeapon.Select(c => c.Path ?? string.Empty), riflesEnabled: true);
+        new STeamDefenseur().ClassWeapon.Select(c => c.Path ?? string.Empty).Where(p => p.Length > 0).ToArray();
 
     /// <summary>"" for the usual name (SpyBot1).</summary>
     public string Name { get; init; } = string.Empty;

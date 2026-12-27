@@ -77,7 +77,6 @@ public static class DefaultKeyLayout
         if (saved?.StartsWith(KeyLayout.SnapshotMarker, StringComparison.Ordinal) != true)
         {
             AddIfFree(layout, GearKey, "ChangeGear");
-            AddIfFree(layout, "G", "SwapWeapon");
             AddIfFree(layout, "N", "ToggleTeammateNames");
             foreach ((string key, string command) in new[] { ("CapsLock", "PushToTalk"), ("Y", "TeamPushToTalk"), ("F8", "ToggleVoiceMute") })
             {
@@ -96,6 +95,7 @@ public static class DefaultKeyLayout
         if (saved?.Contains(AutoHackBindingMarker, StringComparison.Ordinal) != true)
             AddIfFree(layout, new BindingKey(HackKey(layout), BindingModifiers.Double).Canonical, AutoHackCommand);
         HubBindings.Upgrade(layout, saved);
+        RemoveCommand(layout, "SwapWeapon");
         layout.UpgradeWheelBindings(wheelMode);
         return layout;
     }
@@ -111,6 +111,17 @@ public static class DefaultKeyLayout
 
     private static bool HasAction(KeyLayout layout, string command) =>
         layout.Bindings.Keys.Any(key => layout.Resolve(key).Any(a => a.Name.Equals(command, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Takes an action that no longer exists off its keys. Other actions on the same key stay.</summary>
+    private static void RemoveCommand(KeyLayout layout, string command)
+    {
+        foreach ((string key, string raw) in layout.Bindings.ToArray())
+        {
+            string[] parts = raw.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            string[] kept = parts.Where(part => !part.Equals(command, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (kept.Length < parts.Length) layout.Bind(key, string.Join(" | ", kept));
+        }
+    }
 
     private static void AddIfFree(KeyLayout layout, string key, string command)
     {

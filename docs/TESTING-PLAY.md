@@ -298,7 +298,7 @@ An optional `--svm-play=<map>` selects another map; its geometry can obstruct th
 ## Merc body animation (merc-network-pose smoke)
 
 The windowed `merc-network-pose` smoke draws a remote merc through the real network and skeleton paths.
-Its default case checks sidearm actions, camera-gas collapse and recovery. Set `SVM_MERC_POSE_BLAST=1`
+Its default case checks weapon actions, camera-gas collapse and recovery. Set `SVM_MERC_POSE_BLAST=1`
 for a fatal frag with 144 rendered samples per second; it checks that the airborne body keeps moving
 between simulation ticks and lands. Captures and motion traces go to `local/merc-network-pose`.
 

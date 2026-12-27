@@ -360,11 +360,6 @@ public sealed class AiController
     /// </summary>
     private void ScopeKey(float now, ref AiPlan plan, bool wanted)
     {
-        if (Controller.SBPawn?.MyWeapon is Svm.PrecisionRifle rifle)
-        {
-            if (rifle.AimRequested != wanted) rifle.SetAiming(Controller, wanted);
-            return;
-        }
         if (Controller.bBinocularVision == wanted || now - _scopeKeyAt < 0.5f)
         {
             return;
@@ -377,8 +372,6 @@ public sealed class AiController
     /// <summary>How much larger the screen shows the scene than the default view: 1, or the scope's magnification.</summary>
     private float Zoom()
     {
-        if (Controller.SBPawn?.MyWeapon is Svm.PrecisionRifle { AimRequested: true } rifle)
-            return Equipment.WeaponAttachments.OpticPower(rifle);
         float fov = Controller.FovAngle;
         float normal = Controller.DefaultFOV;
         return fov > 1f && fov < normal - 1f

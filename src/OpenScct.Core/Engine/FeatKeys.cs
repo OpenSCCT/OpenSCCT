@@ -68,7 +68,7 @@ public static class FeatKeys
     [
         .. CareerStatCounters.All.Select(c => c.Key),
         .. WeaponCareerCounters.NewRifleKeys,
-        .. MercPrimaryMastery.All.Select(gun => GunHeadshots(gun.Id)),
+        .. RetiredGuns.All.Select(gun => GunHeadshots(gun.Id)),
         SpyGrabKills, SpyGrabKos, SpyShockerStuns, SpyDropKos, EnemyKills, SpyNeutralisations,
         SpyNeckBreaks, SpyChokes, SpyDropKills, SpyStickyKos, SpyObjectives,
         SpySmokeKos, SpyStickyCamUses, SpyShockerHeadshots, SpyLedgeGrabs, SpyChaffJams, SpyMineKills, SpyBulletHits, SpyFlashes,

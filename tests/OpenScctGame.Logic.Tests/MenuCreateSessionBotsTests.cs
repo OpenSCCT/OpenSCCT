@@ -19,20 +19,15 @@ public sealed class MenuCreateSessionBotsTests
         return new CreateSessionModel(maps, _ => story, LobbySetup.ForMap("SteeE", EGameMode.GM_Multi, story, 4));
     }
 
-    [Theory]
-    [InlineData(SessionRow.Sidearms)]
-    [InlineData(SessionRow.Rifles)]
-    [InlineData(SessionRow.ResponsiveSmoke)]
-    public void StandardRulesAreEnabledAndDoNotAppearInTheHostMenu(SessionRow rule)
+    [Fact]
+    public void ExperimentalSmokeDoesNotAppearInTheHostMenu()
     {
         var page = Page();
-        Assert.DoesNotContain(rule, CreateSessionModel.Rows);
-        Assert.False(page.Visible(rule));
-        Assert.False(CreateSessionModel.IsCheck(rule));
-        page.SetChecked(rule, false);
-        page.Step(rule, -1);
-        page.SelectMap("Other");
-        Assert.True(page.Setup.Rifles && page.Setup.Sidearms);
+        Assert.DoesNotContain(SessionRow.ResponsiveSmoke, CreateSessionModel.Rows);
+        Assert.False(page.Visible(SessionRow.ResponsiveSmoke));
+        Assert.False(CreateSessionModel.IsCheck(SessionRow.ResponsiveSmoke));
+        page.SetChecked(SessionRow.ResponsiveSmoke, true);
+        page.Step(SessionRow.ResponsiveSmoke, 1);
         Assert.False(page.Setup.ResponsiveSmoke);
     }
 

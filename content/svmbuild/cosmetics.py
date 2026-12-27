@@ -1620,7 +1620,7 @@ def _paint_job(job: tuple) -> str:
     if mesh_path:
         from .fitted import load_mesh
         stat = Path(mesh_path).stat()
-        mesh = load_mesh(mesh_path, stem.startswith('OpenScctSidearms_'), stat.st_mtime_ns, stat.st_size)
+        mesh = load_mesh(mesh_path, stat.st_mtime_ns, stat.st_size)
     elif stem != 'thumb':
         raise ValueError(f'Cannot fit {pattern} to {stem} without its mesh')
     Image.fromarray(paint(np.asarray(retail, dtype=np.uint8), pattern, stem, mesh)).save(dst, compress_level=6)
@@ -1676,7 +1676,7 @@ def _available_memory() -> int | None:
 
 
 def paint_pool():
-    """A process pool for camo painting (this module's, the sidearms' and the rifles' finishes): one worker per core
+    """A process pool for camo painting: one worker per core
     up to 12, fewer when free memory is short. A 2048 camo holds about 1.5 GB at its peak; leave room for whatever
     else is running (the maps' workers)."""
     import concurrent.futures as cf  # noqa: PLC0415

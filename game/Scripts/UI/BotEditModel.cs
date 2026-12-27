@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenScct.Core;
+using OpenScct.Core.Engine;
 using OpenScct.Game.AI;
 using OpenScct.Game.Equipment;
 using OpenScct.Net.Cosmetics;
@@ -116,9 +117,10 @@ public abstract class BotEditModel
         ArgumentNullException.ThrowIfNull(bot);
         GearMenuModel gear = Gear(bot);
         var lines = new List<string>();
-        if (bot.Weapon.Length > 0 && !gear.IsAllowed(bot.Weapon))
+        if (bot.Weapon.Length > 0 && (RetiredGuns.Find(bot.Weapon) is not null || !gear.IsAllowed(bot.Weapon)))
         {
-            lines.Add($"{GearMenuModel.NameOf(bot.Weapon)} is off in this session. The bot carries the {GearMenuModel.NameOf(gear.ChosenWeapon)} instead.");
+            string why = RetiredGuns.Find(bot.Weapon) is { } gone ? $"The {gone.Name} is no longer in the game" : $"{GearMenuModel.NameOf(bot.Weapon)} is off in this session";
+            lines.Add($"{why}. The bot carries the {GearMenuModel.NameOf(gear.ChosenWeapon)} instead.");
         }
 
         string[] off = bot.Gadgets.Take(gear.Slots).Where(g => !gear.IsAllowed(g)).Select(GearMenuModel.NameOf).ToArray();

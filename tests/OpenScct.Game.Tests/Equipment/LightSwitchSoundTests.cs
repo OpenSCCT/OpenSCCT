@@ -20,7 +20,6 @@ public sealed class LightSwitchSoundTests
         (_, SBasePawn pawn) = scene.Player(false, new FVector(0f, 0f, 100f));
         var merc = (SPAWNDEFENSE)pawn;
         SWeaponDefense rifle = scene.Give(new SWeaponDefense(), merc);
-        rifle.AttachmentMask = WeaponAttachments.Laser;
         rifle.GiveTo(merc);
         merc.WeaponLoaded = 2;
         scene.Run(1f);

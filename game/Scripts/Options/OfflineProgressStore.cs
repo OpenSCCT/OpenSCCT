@@ -55,7 +55,7 @@ public static class OfflineProgressStore
 
     /// <summary>
     /// True while the session being played or waited in has no master: its rounds count here and its players wear their
-    /// offline looks. A server without a master says so when it opens every sidearm.
+    /// offline looks. A server without a master says so when it opens every item (the <c>sidearms</c> line).
     /// </summary>
     public static bool InOfflineSession
     {

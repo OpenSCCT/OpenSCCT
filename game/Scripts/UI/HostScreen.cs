@@ -338,7 +338,7 @@ public partial class HostScreen : MenuPage
         int Players(string map) => s.HostPlayersChosen ? s.HostMaxPlayers : CreateSessionModel.FollowedPlayers(maps.GetCatalogEntry(map)?.StatedPlayers);
         if (s.HostSetup.Length > 0)
         {
-            LobbySetup last = LobbySetup.FromOptions(s.HostSetup).WithStandardFeatures();
+            LobbySetup last = LobbySetup.FromOptions(s.HostSetup);
             if (maps.FindMap(last.Map) is not null)
             {
                 return last with { MaxPlayers = Players(last.Map) };

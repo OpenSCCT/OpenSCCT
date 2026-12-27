@@ -78,8 +78,14 @@ public static class PawnCosmetics
         }
 
         if (sb is not SPAWNDEFENSE merc) return null;
-        SWeapon? displayed = carriedWeapon ?? (NetworkPawnAttachments.For(merc).ActiveSlot == 0 ? merc.PrimaryWeapon : merc.SidearmWeapon);
-        return look.WeaponItem(displayed is SWeaponDefense weapon ? WeaponAttachments.Key(weapon) : merc.WeaponDummy?.Mesh.Path);
+        SWeapon? displayed = carriedWeapon ?? merc.PrimaryWeapon;
+        return displayed switch
+        {
+            SWeaponDefense_Uzi or OpenScct.Game.Svm.CompactSMG => look[CosmeticSlot.GunSmg],
+            SWeaponDefense_Shotgun => look[CosmeticSlot.GunShotgun],
+            SWeaponDefense => look[CosmeticSlot.GunAr],
+            _ => look.WeaponItem(merc.WeaponDummy?.Mesh.Path),
+        };
     }
 
     /// <summary>What the item does to the side's retail light colour, or null for retail.</summary>

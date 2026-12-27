@@ -51,6 +51,12 @@ public sealed record Achievement(
     IReadOnlyList<string> Rewards,
     Func<AccountProgress, ResultsReportRow, ResultsReport, bool>? Round = null)
 {
+    /// <summary>
+    /// Only a carried pistol or an added gun could earn it, and those left the game after 0.8.172. The id, the records
+    /// and the rewards stay valid, and results from older servers still count. Lists of what can be earned leave it out.
+    /// </summary>
+    public bool Retired => Id.StartsWith("sidearm_", StringComparison.Ordinal) || Id.StartsWith("primary_", StringComparison.Ordinal);
+
     public bool Earned(AccountProgress p, ResultsReportRow row, ResultsReport report)
     {
         if (Round is not null)
@@ -85,8 +91,8 @@ public static class Achievements
     private const int MapWinsPerSide = 3;
 
     public static IReadOnlyList<Achievement> All { get; } = Build();
-    public static IReadOnlyList<Achievement> PrimaryMasteries { get; } =
-        All.Where(a => a.Id.StartsWith("primary_", StringComparison.Ordinal)).ToArray();
+    /// <summary>The achievements that can still be earned.</summary>
+    public static IReadOnlyList<Achievement> Shown { get; } = All.Where(a => !a.Retired).ToArray();
 
     /// <summary>The cosmetics an account has from its earned achievements.</summary>
     public static IReadOnlyList<string> Unlocked(IEnumerable<string> earned)
@@ -280,7 +286,7 @@ public static class Achievements
                 Both(camo)));
         }
 
-        foreach (var pistol in OpenScct.Core.Engine.Sidearms.All)
+        foreach (var pistol in RetiredSidearms.All)
         {
             var requirements = new List<string>();
             foreach (var tier in s_gunLadder)
@@ -298,7 +304,7 @@ public static class Achievements
                 (p, _, _) => requirements.All(p.Earned.Contains)));
         }
 
-        foreach (var gun in MercPrimaryMastery.All)
+        foreach (var gun in RetiredGuns.All)
         {
             string prefix = $"primary_{gun.Id}_";
             var requirements = new List<string>();

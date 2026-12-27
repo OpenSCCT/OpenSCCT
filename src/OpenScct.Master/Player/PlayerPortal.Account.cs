@@ -155,7 +155,7 @@ internal sealed partial class PlayerPortal
             CosmeticLook look = CosmeticLook.FromIds(side, selectedIds);
             string prefix = side == CosmeticSide.Spy ? "spy" : "merc";
             fields.Append("<section class=\"panel\"><p class=\"side-label\">").Append(side == CosmeticSide.Spy ? "SPY" : "MERCENARY").Append("</p><div class=\"appearance-slots\">");
-            foreach (CosmeticSlot slot in CosmeticCatalog.SlotsOf(side))
+            foreach (CosmeticSlot slot in CosmeticCatalog.ShownSlotsOf(side))
             {
                 CosmeticItem? selected = look[slot];
                 fields.Append("<div class=\"appearance-slot\"><div class=\"appearance-swatch\" aria-hidden=\"true\">").Append(Swatch(selected)).Append("</div><label>").Append(H(SlotName(side, slot)))
@@ -184,8 +184,12 @@ internal sealed partial class PlayerPortal
         if (Restriction(c, viewer) is { } restriction) return Appearance(c, viewer, restriction, true);
         if (!long.TryParse(Field(form, "revision", 24), NumberStyles.None, CultureInfo.InvariantCulture, out long revision))
             return Appearance(c, viewer, "This appearance form has expired. Review your selection and try again.", true);
-        IReadOnlyList<string> Selected(CosmeticSide side, string prefix) => CosmeticCatalog.SlotsOf(side)
-            .Select(slot => Field(form, prefix + "." + slot, 128)).Where(id => id.Length > 0).ToArray();
+        // The form has no fields for the retired pistols. Saving keeps what was chosen for them before.
+        AccountAppearance saved = _store.Appearance(viewer.Account.Id);
+        IReadOnlyList<string> Selected(CosmeticSide side, string prefix) => CosmeticCatalog.ShownSlotsOf(side)
+            .Select(slot => Field(form, prefix + "." + slot, 128)).Where(id => id.Length > 0)
+            .Concat((side == CosmeticSide.Spy ? saved.Spy : saved.Merc).Where(id => CosmeticCatalog.Find(id) is { } item && CosmeticCatalog.IsRetired(item.Slot)))
+            .ToArray();
         var request = new AppearanceUpdateRequest
         {
             ExpectedRevision = revision, Spy = Selected(CosmeticSide.Spy, "spy"), Merc = Selected(CosmeticSide.Merc, "merc"),
@@ -204,9 +208,8 @@ internal sealed partial class PlayerPortal
         CosmeticSlot.Body => side == CosmeticSide.Spy ? "Suit" : "Armour",
         CosmeticSlot.Light => side == CosmeticSide.Spy ? "Goggle lights" : "Helmet light",
         CosmeticSlot.Pistol => "Shocker", CosmeticSlot.GunAr => "Shared rifle finish",
-        CosmeticSlot.GunSmg => "Legacy Uzi", CosmeticSlot.GunShotgun => "Legacy shotgun",
-        CosmeticSlot.Suppressed => "Suppressed pistol", CosmeticSlot.Automatic => "Automatic pistol", CosmeticSlot.Magnum44 => ".44 Magnum",
-        CosmeticSlot.DesertEagle => "Desert Eagle", CosmeticSlot.Unsuppressed => "Pistol", _ => CosmeticCatalog.SlotName(slot, side),
+        CosmeticSlot.GunSmg => "Uzi", CosmeticSlot.GunShotgun => "Shotgun",
+        _ => CosmeticCatalog.SlotName(slot, side),
     };
 
     private static string Swatch(CosmeticItem? item)

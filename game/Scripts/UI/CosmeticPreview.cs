@@ -141,16 +141,11 @@ public partial class CosmeticPreview : Control
     /// <summary>The model a slot is seen on: the side's character for a body or light, else that gun.</summary>
     public static string AssetFor(CosmeticSide side, CosmeticSlot slot) => slot switch
     {
-        CosmeticSlot.Suppressed => "OpenScctSidearms.suppressed",
-        CosmeticSlot.Unsuppressed => "OpenScctSidearms.unsuppressed",
-        CosmeticSlot.Automatic => "OpenScctSidearms.automatic",
-        CosmeticSlot.Magnum44 => "OpenScctSidearms.magnum44",
-        CosmeticSlot.DesertEagle => "OpenScctSidearms.desert_eagle",
         CosmeticSlot.Pistol or CosmeticSlot.Laser => "SWeaponFirst.p190",
         CosmeticSlot.GunAr => "SWeaponFirst.M160",
         CosmeticSlot.GunSmg => "SWeaponFirst.Hk81",
         CosmeticSlot.GunShotgun => "SWeaponFirst.BM401",
-        _ => MercRifles.Find(CosmeticCatalog.PrimaryClass(slot))?.Asset ?? (side == CosmeticSide.Spy ? "SPerso.ATT_01" : "SPerso.DEF_01"),
+        _ => side == CosmeticSide.Spy ? "SPerso.ATT_01" : "SPerso.DEF_01",
     };
 
     /// <summary>

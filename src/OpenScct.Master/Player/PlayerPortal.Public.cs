@@ -51,7 +51,7 @@ internal sealed partial class PlayerPortal
         body.Append(Section("Roles", "<div class=\"grid-two role-introductions\">" +
             "<article class=\"panel role-introduction spy-introduction\"><p class=\"eyebrow\">THIRD PERSON</p><h3>Spies</h3><p>Spies use a built-in cloak, gadgets and traversal routes to slip past defenders. In Story mode, they complete the map's objectives.</p>" +
             Link("/wiki/spy", "Spy guide", "text-link") + "</article>" +
-            "<article class=\"panel role-introduction merc-introduction\"><p class=\"eyebrow\">FIRST PERSON</p><h3>Mercenaries</h3><p>Mercenaries use firearms, detection equipment and traps to defend objectives in Story mode. Hosts can enable a dedicated sidearm slot.</p>" +
+            "<article class=\"panel role-introduction merc-introduction\"><p class=\"eyebrow\">FIRST PERSON</p><h3>Mercenaries</h3><p>Mercenaries use firearms, detection equipment and traps to defend objectives in Story mode.</p>" +
             Link("/wiki/mercenary", "Mercenary guide", "text-link") + "</article></div>"));
         body.Append(Section("Games and hubs online", "<div data-live=\"home-servers\">" + ServerTable(servers.Take(4)) + "</div>",
             "<div class=\"button-row\">" + LiveStatus + Link("/servers", "All games and hubs", "text-link") + "</div>"));
@@ -224,14 +224,14 @@ internal sealed partial class PlayerPortal
             .Append(Stat("Rounds played", N(stats.Matches), "Rounds included in these stats"))
             .Append(Stat("Wins", N((long)stats.SpyWins + stats.MercWins), Ratio((long)stats.SpyWins + stats.MercWins, stats.Matches, true) + " win rate"))
             .Append(Stat("Kills / deaths", N(stats.Kills) + " / " + N(stats.Deaths), Ratio(stats.Kills, stats.Deaths) + " kills per death"))
-            .Append(Stat("Achievements", N(earned.Count) + " / " + N(Achievements.All.Count), N(_store.Unlocked(account.Id).Count) + " cosmetics unlocked"))
+            .Append(Stat("Achievements", N(Achievements.Shown.Count(a => earned.ContainsKey(a.Id))) + " / " + N(Achievements.Shown.Count), N(CosmeticCatalog.ShownCount(_store.Unlocked(account.Id))) + " cosmetics unlocked"))
             .Append("</div>");
         body.Append(Section("Stats by role and weapon", CareerDetails(progress, level)));
         List<MatchRow> matches = _store.Matches(page, PageSize, account.Id, lookAhead: true);
         string matchesUrl = owner ? "/account" : "/players/" + account.Id.ToString(CultureInfo.InvariantCulture);
         body.Append(Section("Recent matches", MatchTable(matches.Take(PageSize)) + Pager(matchesUrl, page, matches.Count > PageSize)));
         var achievements = new StringBuilder();
-        foreach (IGrouping<AchievementCategory, Achievement> group in Achievements.All.GroupBy(a => a.Category))
+        foreach (IGrouping<AchievementCategory, Achievement> group in Achievements.Shown.GroupBy(a => a.Category))
         {
             int count = group.Count(a => earned.ContainsKey(a.Id));
             achievements.Append("<details").Append(group.Key == AchievementCategory.General ? " open" : "").Append("><summary>").Append(H(group.Key.ToString())).Append(" · ").Append(count).Append(" / ").Append(group.Count()).Append(" earned</summary><div class=\"achievement-grid\">");
@@ -252,7 +252,7 @@ internal sealed partial class PlayerPortal
         body.Append(Section("Achievements", achievements.ToString()));
         var unlocks = new StringBuilder("<div class=\"cosmetic-list\">");
         foreach (string id in _store.Unlocked(account.Id))
-            if (CosmeticCatalog.Find(id) is { } item) unlocks.Append("<span class=\"cosmetic-chip\">").Append(Swatch(item)).Append(H(item.Name)).Append("</span>");
+            if (CosmeticCatalog.Find(id) is { } item && !CosmeticCatalog.IsRetired(item.Slot)) unlocks.Append("<span class=\"cosmetic-chip\">").Append(Swatch(item)).Append(H(item.Name)).Append("</span>");
         unlocks.Append("</div>");
         body.Append(Section("Unlocked cosmetics", unlocks.ToString()));
         string titles = string.Concat(level.Titles.Select(id => TitleCatalog.Find(id)).OfType<TitleItem>()
@@ -280,8 +280,9 @@ internal sealed partial class PlayerPortal
         if (displayed == 0) groups.Append("<p class=\"muted\">Detailed stats appear after you play rounds that qualify for stats and XP.</p>");
         groups.Append("</div></div></div>");
         var weapons = new[] { (Id: "ar", Name: "Rifle family"), (Id: "smg", Name: "SMG family"), (Id: "shotgun", Name: "Shotgun family") }
-            .Concat(MercPrimaryMastery.All.Select(g => (g.Id, g.Name)))
-            .Concat(Sidearms.All.Select(g => (g.Id, g.Name))).ToArray();
+            // A retired gun or pistol is listed only for a player who has kills with it.
+            .Concat(RetiredGuns.All.Select(g => (g.Id, g.Name)).Concat(RetiredSidearms.All.Select(g => (g.Id, g.Name)))
+                .Where(g => progress.Feat(FeatKeys.GunKills(g.Id)) > 0)).ToArray();
         if (weapons.Any(g => progress.Feats.ContainsKey(FeatKeys.GunKills(g.Id)) || progress.Feats.ContainsKey(FeatKeys.GunHeadshots(g.Id))))
             groups.Append("<div class=\"section\">").Append(Table(["Weapon", "Kills", "Headshot kills"], weapons.Select(g => new[]
                 { H(g.Name), N(progress.Feat(FeatKeys.GunKills(g.Id))), N(progress.Feat(FeatKeys.GunHeadshots(g.Id))) }))).Append("</div>");

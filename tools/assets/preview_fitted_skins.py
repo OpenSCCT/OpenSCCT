@@ -22,8 +22,6 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'content'))
 from svmbuild import cosmetic_art, cosmetics, gunskin, skeleton
-from svmbuild.fitted import SurfaceMesh, ARMS
-from svmbuild.sidearms import IDS, FINISHES, SOURCE
 
 
 def digest(path):
@@ -90,7 +88,7 @@ def validate_records(stage, jobs, records, sources):
 def mask_group(group):
     from svmbuild.fitted import load_mesh, coverage
     job=group[0];src,dst,pattern,stem,size,path=job
-    stat=Path(path).stat();mesh=load_mesh(path,stem.startswith('OpenScctSidearms_'),stat.st_mtime_ns,stat.st_size)
+    stat=Path(path).stat();mesh=load_mesh(path,stat.st_mtime_ns,stat.st_size)
     with Image.open(src) as image:
         retail=np.array(image.convert('RGBA').resize(size,Image.Resampling.LANCZOS))
     mask=coverage(retail,mesh,stem,pattern,lighting=True)
@@ -147,17 +145,16 @@ def apply_reviewed(stage, chars):
 
 
 def audit_coverage(stage):
-    from svmbuild.fitted import secondary_parts, _LOWER_FRAME, sidearm
+    from svmbuild.fitted import secondary_parts, _LOWER_FRAME
     manifest=json.loads((stage/'manifest.json').read_text());results=[];failures=[]
     for key,item in manifest['models'].items():
-        authored=item['package']=='OpenScctSidearms'
-        mesh=SurfaceMesh(item['path']) if authored else skeleton.Mesh(Path(item['path']))
+        mesh=skeleton.Mesh(Path(item['path']))
         layouts={stem:skeleton.bake(mesh,stem,128,128) for stem in item['textures']}
         originals={stem:np.array(Image.open(source).convert('RGB').resize((128,128),Image.Resampling.LANCZOS)).astype(int)
                    for stem,source in item['textures'].items()}
         guns={}
         for stem in item['textures']:
-            if sidearm(stem) or stem in _LOWER_FRAME:
+            if stem in _LOWER_FRAME:
                 _,forward,up,sleeves=gunskin.GUN_MESH.get(stem,('',gunskin._X,gunskin._Y,False))
                 guns[stem]=gunskin._fitted_gun(mesh,stem,128,128,forward,up,sleeves)
         for pattern in item['patterns']:
@@ -173,12 +170,9 @@ def audit_coverage(stage):
                 if key=='SPerso/ATT_01':
                     parts=secondary_parts(mesh,layout)
                     regions.update(head=parts[skeleton.HEAD],boots=parts[skeleton.FOOT_L]|parts[skeleton.FOOT_R])
-                elif sidearm(stem) or stem in _LOWER_FRAME:
+                elif stem in _LOWER_FRAME:
                     p=layout['P'];cover=layout['cover']
-                    if sidearm(stem):
-                        grip=cover&(p[...,1]<-.025)&(p[...,0]<mesh.pos[:,0].min()+np.ptp(mesh.pos[:,0])*.40)
-                    else:
-                        grip=cover&(p[...,1]<mesh.pos[:,1].min()+np.ptp(mesh.pos[:,1])*_LOWER_FRAME[stem])
+                    grip=cover&(p[...,1]<mesh.pos[:,1].min()+np.ptp(mesh.pos[:,1])*_LOWER_FRAME[stem])
                     regions['grip']=grip
                     gun=guns[stem]
                     small=cover&(gun.role==gunskin.SMALL)
@@ -208,7 +202,7 @@ def inventory(chars, stage, cap):
         with Image.open(source) as im:
             original_size = im.size
         for pattern in patterns:
-            size = ((2048,2048) if stem == ARMS else (1024,1024)) if package == 'OpenScctSidearms' else cosmetics.output_size(package, pattern, *original_size)
+            size = cosmetics.output_size(package, pattern, *original_size)
             if cap and max(size) > cap:
                 size = tuple(max(1, round(x * cap / max(size))) for x in size)
             dest = stage / package / 'textures' / f'cosmetic_{pattern}_{stem}.png'
@@ -217,12 +211,6 @@ def inventory(chars, stage, cap):
     for package, stem, patterns in cosmetics.TARGETS:
         name = gunskin.GUN_MESH[stem][0] if stem in gunskin.GUN_MESH else cosmetics.SKELETON_MESH[stem]
         add(package, stem, patterns, chars / package / name, chars / package / 'textures' / (stem + '.png'))
-    for name in (*IDS, 'arms_base'):
-        path = SOURCE / (name + '.glb')
-        mesh = SurfaceMesh(path)
-        for stem in mesh.tris:
-            add('OpenScctSidearms', stem, cosmetics._MERC_SUITS if stem == ARMS else FINISHES,
-                path, SOURCE / 'textures' / (stem + '.png'))
     return models, jobs
 
 
@@ -277,8 +265,7 @@ def projection(mesh, width, height, character, reverse=False):
 def render(models, stage):
     links = []
     for key, item in models.items():
-        authored = item['package'] == 'OpenScctSidearms'
-        mesh = SurfaceMesh(item['path']) if authored else skeleton.Mesh(Path(item['path']))
+        mesh = skeleton.Mesh(Path(item['path']))
         character = item['package'] == 'SPerso'
         width, height = (240, 320) if character else (320, 180)
         buffers = [projection(mesh, width, height, character, r) for r in (False, True)]

@@ -5,73 +5,7 @@ from functools import lru_cache
 import numpy as np
 
 from . import skeleton
-from .sidearm_models import read, values, world_matrices
 
-
-def body_group(name):
-    if name.startswith(('L_', 'R_')):
-        side = 0 if name.startswith('L_') else 1
-        return (skeleton.ARM_L if any(k in name for k in ('arm_', 'elbow_', 'forearm_'))
-                else skeleton.HAND_L) + side
-    return skeleton._group_of(name)
-
-
-class SurfaceMesh:
-    """All primitives in an authored GLB, in scene space, including separate vertex buffers.
-
-    Retail Mesh deliberately assumes one shared vertex buffer. Authored sidearms do not.
-    Keeping this reader separate preserves retail bind-pose/skeleton semantics.
-    """
-    def __init__(self, path):
-        doc, data = read(Path(path))
-        worlds, _ = world_matrices(doc)
-        positions, normals, uvs, groups = [], [], [], []
-        self.tris, self.joints = {}, {}
-        offset = 0
-        for ni, node in enumerate(doc['nodes']):
-            if 'mesh' not in node:
-                continue
-            world = worlds[ni]
-            skin = doc.get('skins', [])[node['skin']] if 'skin' in node else None
-            names = [doc['nodes'][j].get('name', '') for j in skin['joints']] if skin else []
-            for pr in doc['meshes'][node['mesh']]['primitives']:
-                if pr.get('mode', 4) != 4:
-                    raise ValueError('Cosmetic surfaces must be triangles')
-                mat = doc['materials'][pr['material']]
-                ti = mat.get('pbrMetallicRoughness', {}).get('baseColorTexture', {}).get('index')
-                if ti is None:
-                    continue
-                stem = Path(doc['images'][doc['textures'][ti]['source']]['uri']).stem
-                a = pr['attributes']
-                p = values(doc, data, a['POSITION'])
-                n = values(doc, data, a['NORMAL']) @ np.linalg.inv(world[:3, :3])
-                n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
-                positions.append(p @ world[:3, :3].T + world[:3, 3])
-                normals.append(n)
-                uvs.append(values(doc, data, a['TEXCOORD_0']))
-                g = np.zeros((len(p), skeleton._GROUPS), np.float32)
-                if skin and 'JOINTS_0' in a:
-                    js = values(doc, data, a['JOINTS_0']).astype(int)
-                    ws = values(doc, data, a['WEIGHTS_0'])
-                    for k in range(js.shape[1]):
-                        ids = np.array([body_group(names[j]) for j in js[:, k]])
-                        np.add.at(g, (np.arange(len(p)), ids), ws[:, k])
-                else:
-                    g[:, skeleton.TORSO] = 1
-                g /= np.maximum(g.sum(1, keepdims=True), 1e-12)
-                groups.append(g)
-                indices = values(doc, data, pr['indices']).reshape(-1, 3) if 'indices' in pr else np.arange(len(p)).reshape(-1, 3)
-                self.tris.setdefault(stem, []).append(indices.astype(np.int64) + offset)
-                offset += len(p)
-        if not positions:
-            raise ValueError(f'No textured surfaces in {path}')
-        self.pos = np.concatenate(positions).astype(np.float32)
-        self.nrm = np.concatenate(normals).astype(np.float32)
-        self.uv = np.concatenate(uvs).astype(np.float32)
-        self.groups = np.concatenate(groups)
-
-
-ARMS = 'OpenScctSidearms_arms_arms_baseColor'
 
 # Grip/trigger-frame boundaries for the retail meshes. Unlike separate-shell
 # classification these also protect grips welded into the receiver's vertex shell.
@@ -81,13 +15,9 @@ _LOWER_FRAME = {'SWeaponTex_p190': .34, 'SWeaponTex_M160': .36,
 
 
 @lru_cache(maxsize=2)
-def load_mesh(path, authored, stamp, size):
+def load_mesh(path, stamp, size):
     """Bound cache to two models; stat keys invalidate edited authoring inputs."""
-    return SurfaceMesh(path) if authored else skeleton.Mesh(Path(path))
-
-
-def sidearm(stem):
-    return stem.startswith('OpenScctSidearms_') and stem != ARMS
+    return skeleton.Mesh(Path(path))
 
 
 def part_regions(mesh, stem, h, w):
@@ -123,7 +53,7 @@ def coordinated_parts(colours, retail, mesh, stem, pattern, *, return_regions=Fa
     h,w=retail.shape[:2];layout=part_regions(mesh,stem,h,w)
     shape,palette=cosmetics.PATTERNS[pattern]
     out=colours.copy();p=layout['P'];cover=layout['cover']
-    suit=stem.startswith('SPersoTextures_') or stem in (ARMS,'SWeaponTex_1DEF_01')
+    suit=stem.startswith('SPersoTextures_') or stem=='SWeaponTex_1DEF_01'
     regions=[]
     if suit:
         for group,region in secondary_parts(mesh,layout).items():
@@ -143,7 +73,6 @@ def coordinated_parts(colours, retail, mesh, stem, pattern, *, return_regions=Fa
         _,forward,up,sleeves=gunskin.GUN_MESH.get(stem,('',gunskin._X,gunskin._Y,False))
         gun=gunskin._fitted_gun(mesh,stem,h,w,forward,up,sleeves)
         region=cover & np.isin(gun.role,[gunskin.SMALL,gunskin.HANG])
-        if sidearm(stem):region |= cover&(p[...,1]<-.025)&(p[...,0]<mesh.pos[:,0].min()+np.ptp(mesh.pos[:,0])*.40)
         if stem in _LOWER_FRAME:
             region |= cover&(p[...,1]<mesh.pos[:,1].min()+np.ptp(mesh.pos[:,1])*_LOWER_FRAME[stem])
         if region.any():
@@ -182,7 +111,7 @@ def refinish_parts(job):
     from PIL import Image
     from . import cosmetics
     src,dst,pattern,stem,size,path=job
-    stat=Path(path).stat();mesh=load_mesh(path,stem.startswith('OpenScctSidearms_'),stat.st_mtime_ns,stat.st_size)
+    stat=Path(path).stat();mesh=load_mesh(path,stat.st_mtime_ns,stat.st_size)
     with Image.open(src) as image:
         retail=np.array(image.convert('RGBA').resize(size,Image.Resampling.LANCZOS))
     with Image.open(dst) as image:result=np.array(image.convert('RGBA'))
@@ -214,24 +143,12 @@ def coverage(retail, mesh, stem, pattern, *, lighting=False):
     rgb = retail[..., :3].astype(np.float32) / 255
     lum = rgb @ np.array([.3, .59, .11])
     # Keep recessed seams and original hardware shading, rather than flooding black cavities.
-    if stem == ARMS or sidearm(stem):
-        # Authored PBR bases are much darker than the baked retail atlases. A
-        # retail brightness threshold reduces their cloth/slide to coloured
-        # speckles. Use geometry for material separation and keep only true
-        # black cavities; paint() still retains their local shading.
-        mask *= np.clip(lum / .004, 0, 1)
-    else:
-        mask *= np.clip((lum - .018) / .065, 0, 1)
-    if sidearm(stem):
-        p = layout['P']
-        length = np.ptp(mesh.pos[:, 0])
-        grip = (p[..., 1] < -.025) & (p[..., 0] < mesh.pos[:, 0].min() + length * .40)
-        mask[grip & layout['cover']] = 0 if lighting else 1
+    mask *= np.clip((lum - .018) / .065, 0, 1)
     if stem in _LOWER_FRAME:
         y0, y1 = mesh.pos[:, 1].min(), mesh.pos[:, 1].max()
         lower=layout['cover'] & (layout['P'][..., 1] < y0 + (y1-y0)*_LOWER_FRAME[stem])
         mask[lower] = 0 if lighting else 1
-    suit = stem.startswith('SPersoTextures_') or stem == ARMS or stem == 'SWeaponTex_1DEF_01'
+    suit = stem.startswith('SPersoTextures_') or stem == 'SWeaponTex_1DEF_01'
     if suit:
         secondary = np.logical_or.reduce(list(secondary_parts(mesh,layout).values()))
         # These parts receive muted, purpose-designed accents; their rubber and

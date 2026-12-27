@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using OpenScct.Core;
+using OpenScct.Core.Engine;
 using OpenScct.Game.AI;
 using OpenScct.Game.Equipment;
 using OpenScct.Net.Cosmetics;
@@ -76,19 +77,18 @@ public sealed class BotLineupModelTests
     public void A_profile_applies_to_any_bot_of_its_side_and_says_what_the_session_leaves_out()
     {
         var profile = new SavedBotProfile("Rifleman", new BotProfile(1, 1) { Name = "Slate", Skill = AiSkill.Hard, Weapon = "Svm.AK47", GadgetText = "SBase.SGadFragGrenade" });
-        LobbySetup original = Setup with { Rifles = false, Alternate = (AlternateRules.Default with { On = true }).WithGadget(1, GadgetIndex("SBase.SGadFragGrenade"), false) };
+        LobbySetup original = Setup with { Alternate = (AlternateRules.Default with { On = true }).WithGadget(1, GadgetIndex("SBase.SGadFragGrenade"), false) };
         var model = new BotLineupModel(BotLineup.Empty, original, 1, 0);
         model.Apply(profile);
         Assert.True(model.Bot.IsDefault); // The spy that is selected first takes no mercenary's profile.
         model.Select((1, 3));
         model.Apply(profile);
         Assert.Equal(profile.For(3), model.Bot);
-        Assert.Equal("Svm.CompactSMG", model.Gear(model.Bot).ChosenWeapon);
+        Assert.Equal(MercPrimarySelection.Rifle, model.Gear(model.Bot).ChosenWeapon);
         Assert.Equal(2, model.Replaced(model.Bot).Count);
-        Assert.StartsWith("AK-47 is off in this session. The bot carries the Compact SMG instead.", model.Replaced(model.Bot)[0]);
-        model.Update(Setup with { Rifles = true }, 1, 0);
-        Assert.Empty(model.Replaced(model.Bot));
-        Assert.Equal("Svm.AK47", model.Gear(model.Bot).ChosenWeapon);
+        Assert.StartsWith("The AK-47 is no longer in the game. The bot carries the FN2000 instead.", model.Replaced(model.Bot)[0]);
+        model.Update(Setup, 1, 0);
+        Assert.Single(model.Replaced(model.Bot)); // The gadget is allowed here.
     }
 
     private static int GadgetIndex(string path) =>
@@ -107,10 +107,13 @@ public sealed class BotLineupModelTests
         Assert.Equal("SBase.SGadFlareLauncher", model.Bot.Gadgets[3]);
         model.UseUsualGadgets();
         Assert.True(model.Bot.IsDefault);
-        model.ChooseWeapon(MercPrimarySelection.Shotgun);
-        Assert.Equal([CosmeticSlot.Body, CosmeticSlot.Light], model.LookSlots); // The new shotgun has no finishes.
+        Assert.Equal([MercPrimarySelection.Rifle, MercPrimarySelection.Uzi, MercPrimarySelection.Shotgun], model.Gear(model.Bot).Weapons);
         model.ChooseWeapon("Svm.AK47");
-        Assert.Contains(CosmeticSlot.AK47, model.LookSlots);
+        Assert.Equal(MercPrimarySelection.Rifle, model.Gear(model.Bot).ChosenWeapon);
+        Assert.Contains(CosmeticSlot.GunAr, model.LookSlots); // What he carries here: the original rifle.
+
+        model.ChooseWeapon(MercPrimarySelection.Shotgun);
+        Assert.Contains(CosmeticSlot.GunShotgun, model.LookSlots);
     }
 
     [Fact]
@@ -118,7 +121,6 @@ public sealed class BotLineupModelTests
     {
         LobbySetup strict = Setup with
         {
-            Rifles = false,
             Alternate = (AlternateRules.Default with { On = true, SpyGadgetCount = 2 }).WithGadget(0, 0, false),
         };
         var model = new BotLineupModel(BotLineup.Empty, strict, 0, 0);
@@ -132,7 +134,7 @@ public sealed class BotLineupModelTests
             Assert.All(bots, b => Assert.False(b.Look.IsDefault));
             Assert.All(bots, b => Assert.Contains(b.Gadgets, BotLineupModel.IsUsed));
             Assert.All(bots.Where(b => b.Team == 0), b => Assert.True(b.Gadgets.Count == 2 && !b.Gadgets.Contains("SBase.SGadSmokeGrenade") && b.Weapon == ""));
-            Assert.All(bots.Where(b => b.Team == 1), b => Assert.False(MercPrimarySelection.RequiresRifleOption(b.Weapon)));
+            Assert.All(bots.Where(b => b.Team == 1), b => Assert.Null(RetiredGuns.Find(b.Weapon)));
         }
 
         model.ResetAll();

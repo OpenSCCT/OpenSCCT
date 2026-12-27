@@ -12,41 +12,11 @@ namespace OpenScct.Game.Tests.Combat;
 
 public sealed class ShotgunPelletTests
 {
-    [Fact]
-    public void PumpShotgunRequiresAnotherPressAfterCyclingAndDisplaysItsActualAction()
-    {
-        var scene = new CombatScene(ENetMode.NM_ListenServer);
-        var (pc, merc) = scene.Player(false, new FVector(0, 0, 100));
-        var gun = scene.Level.SpawnActor(new Svm.PumpShotgun(), merc.Location, merc.Rotation, merc, merc)!;
-        gun.GiveTo(merc);
-        merc.WeaponLoaded = 2;
-        scene.Run(1);
-        pc.GotoState(new Name("s_PlayerWalkingSt2H"));
-        gun.ServerSetROF(SRateOfFireMode.ROF_Auto);
-        Assert.Equal(SRateOfFireMode.ROF_Single, gun.ROFMode);
-        Assert.Equal("Pump Action", gun.GetROFName());
-
-        pc.bFire = 1;
-        pc.eventFire(1f);
-        Assert.Equal(5, gun.ClipAmmo);
-        for (int tick = 0; tick < 2 * Sim.Hz; tick++)
-        {
-            scene.World.Step();
-            pc.eventFire(1f);
-        }
-        Assert.Equal(5, gun.ClipAmmo);
-        pc.bFire = 0;
-        scene.World.Step();
-        pc.bFire = 1;
-        pc.eventFire(1f);
-        Assert.Equal(4, gun.ClipAmmo);
-    }
-
     [Theory]
     [InlineData(0, 0)]
     [InlineData(1, 23)]
-    [InlineData(3, 69)]
-    [InlineData(9, 207)]
+    [InlineData(3, 71)]
+    [InlineData(9, 214)]
     public void PartialHitsAccumulateOnlyThePelletsThatHit(int pellets, int damage)
     {
         var (scene, gun, target) = Rig();
@@ -64,10 +34,9 @@ public sealed class ShotgunPelletTests
         var rays = new Rays(scene.Level.Info, i => i < 3 ? target : null) { Pills = [1, 2, 5] };
         scene.Level.SetService<IHitZones>(rays);
         gun.TraceFire(0, 0, 0);
-        // At 1 m, trunc(119 * .7^(100/1270)) = 115: head 345 + torso 115 + limb 23.
-        // Apply the final multiplier once: trunc(483 * .2) = 96.
-        Assert.Equal(904, target.Health);
-        Assert.Equal(96, ((SPlayerController)target.Controller!).LastDamages[0].Damage);
+        // Base 119: head 357 + torso 119 + limb 23; trunc(499 * .2) = 99.
+        Assert.Equal(901, target.Health);
+        Assert.Equal(99, ((SPlayerController)target.Controller!).LastDamages[0].Damage);
     }
 
     [Fact]
@@ -80,11 +49,11 @@ public sealed class ShotgunPelletTests
         scene.Level.SetService<IHitZones>(rays);
         gun.TraceFire(0, 0, 0);
         Assert.Equal(977, first.Health);
-        Assert.Equal(816, second.Health);
+        Assert.Equal(810, second.Health);
         rays.Traces.Clear();
         gun.TraceFire(0, 0, 0);
         Assert.Equal(954, first.Health);
-        Assert.Equal(632, second.Health);
+        Assert.Equal(620, second.Health);
     }
 
     [Fact]
@@ -148,7 +117,7 @@ public sealed class ShotgunPelletTests
             Assert.Equal(ownerRays.Traces[i].Start, serverRays.Traces[i].Start);
             Assert.Equal(ownerRays.Traces[i].End, serverRays.Traces[i].End);
         }
-        Assert.Equal(793, serverVictim.Health);
+        Assert.Equal(786, serverVictim.Health);
     }
 
     private static (CombatScene Scene, SWeaponDefense_Shotgun Gun, SBasePawn Target) Rig(

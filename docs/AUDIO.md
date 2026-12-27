@@ -89,9 +89,9 @@ python -m svmbuild audio audio-map --maps all --jobs 6
 | Missing streams | 14 references in 8 maps (CineS, ClarD, MounS, OffsD, PyroD, VertE, VertU, VertX): the map uses a streamed sound of a package its bank does not hold; silent in the original as well (spec open question 5) |
 | Times | `audio` 1.5 s; `audio-map` 0.4 to 1.2 s a map, all 83 in 21 s with 6 jobs |
 
-Original rifle, Uzi and shotgun sound paths retain the extracted recordings and list definitions;
-`weapons.json` must not alias them to authored replacements. Primary reloads use the original animation
-tracks and `ReloadSound` cues. Authored sidearm assets remain separate.
+The rifle, Uzi and shotgun use the extracted recordings and list definitions. Reloads use the original animation
+tracks and `ReloadSound` cues. Older content packs may hold `weapons.json` and other files of removed guns. The game
+does not read them.
 
 Footstep, running gear and breath notifies use owner-predicted playback: the local client plays them
 at its animation notify, and the server relays them only to other listeners. This avoids a second

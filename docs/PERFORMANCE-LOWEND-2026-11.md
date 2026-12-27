@@ -622,7 +622,6 @@ Measured cold on the UHD 770 (`tools` outside the repository: an empty user fold
 - **Shaders of a load are compiled together.** `Precompile` compiles the GLSL this machine has never compiled on the same threads before the variants are made (0.9 s to 0.25 s here; the SPIR-V cache makes it nothing on later loads).
 - **Model files are read on worker threads.** `SkeletalModel.Prefetch` reads a file, parses it and has Godot make its scene on a worker; `Load` takes the result and builds materials on the main thread as before. `FirstPersonView.Preload` asks for the mercenary's weapons and the five pistols (about 10 MB each) this way. `SVM_MODEL_THREADS=0` turns it off.
 - **`SVM_RD_FRAME first frame`** prints where a load's first Fast frame went, and the warm-up line now splits compile, shaders and pipelines.
-- `--svm-sidearms` gives a command-line round its pistols, so their load can be measured.
 
 Left: Godot's own 210 pipelines of the first frame (2.7 s here, the same on Standard), the map's Godot shaders on a machine's first load of a map (`build.cell-materials`, 1.7 s here and 5.5 s on the laptop; the list `ResponsiveSmokeShaders.Prewarm` reads exists only from the second load), and the 2.3 s between the cover lifting and first control on a cold machine.
 

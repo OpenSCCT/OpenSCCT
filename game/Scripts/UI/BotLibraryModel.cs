@@ -13,7 +13,7 @@ namespace OpenScctGame.UI;
 /// </summary>
 public sealed class BotLibraryModel : BotEditModel
 {
-    private static readonly LobbySetup s_everything = new() { Rifles = true, Sidearms = true };
+    private static readonly LobbySetup s_everything = new();
 
     private string? _selected;
 
@@ -44,15 +44,6 @@ public sealed class BotLibraryModel : BotEditModel
     public override string KitRule => "Each session's rules decide what is allowed. What is off is replaced when the bot spawns.";
 
     public override object? EditKey => _selected;
-
-    /// <summary>The added guns depend on the host, and the profile should say so before a session does.</summary>
-    public override IReadOnlyList<string> Replaced(BotProfile bot)
-    {
-        ArgumentNullException.ThrowIfNull(bot);
-        if (!MercPrimarySelection.RequiresRifleOption(bot.Weapon)) return [];
-        GearMenuModel original = GearMenuModel.ForLobby(1, s_everything with { Rifles = false }, new LoadoutSettings { MercWeapon = bot.Weapon }, unrestricted: true)!;
-        return [$"{GearMenuModel.NameOf(bot.Weapon)} is an added gun. Where the host leaves those out, the bot carries the {GearMenuModel.NameOf(original.ChosenWeapon)} instead."];
-    }
 
     public void MarkSaved() => Original = Library;
 

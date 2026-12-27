@@ -9,7 +9,7 @@ namespace OpenScct.Game.Tests.Equipment;
 
 public sealed class MercGrenadeRequestTests
 {
-    private static (CombatScene Scene, SBasePawn Pawn, SWeaponDefense Weapon, SGadFragGrenade Gadget) Rig(bool sidearm)
+    private static (CombatScene Scene, SBasePawn Pawn, SWeaponDefense Weapon, SGadFragGrenade Gadget) Rig()
     {
         var scene = GadgetKit.Scene();
         var (pc, pawn) = GadgetKit.Local(scene, false, new FVector(0, 0, 100));
@@ -17,22 +17,15 @@ public sealed class MercGrenadeRequestTests
         primary.GiveTo(pawn);
         pawn.WeaponLoaded = 2;
         pc.GotoState(new Name("s_PlayerWalkingSt2H"));
-        if (sidearm)
-        {
-            SidearmEquipment.Give(pawn, SidearmKind.Suppressed);
-            Assert.True(SidearmEquipment.Select(pawn, 1, force: true));
-        }
         var gadget = GadgetKit.Gadget(scene, pawn, new SGadFragGrenade());
         scene.Run(3f);
         return (scene, pawn, Assert.IsAssignableFrom<SWeaponDefense>(pawn.MyWeapon), gadget);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AQueuedRemoteThrowCannotExceedTheRemainingGrenadeCharges(bool sidearm)
+    [Fact]
+    public void AQueuedRemoteThrowCannotExceedTheRemainingGrenadeCharges()
     {
-        var (scene, pawn, _, gadget) = Rig(sidearm);
+        var (scene, pawn, _, gadget) = Rig();
         gadget.Charge = 1;
         gadget.ServerThrowGren(500, pawn.Location + new FVector(400, 0, 0), default, false);
         Assert.Single(GadgetKit.All<SProjFrag>(scene));
@@ -47,13 +40,11 @@ public sealed class MercGrenadeRequestTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public void ARejectedThrowDoesNotPlayTheGrenadeAnimation(bool sidearm, bool coolingDown)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARejectedThrowDoesNotPlayTheGrenadeAnimation(bool coolingDown)
     {
-        var (_, _, weapon, gadget) = Rig(sidearm);
+        var (_, _, weapon, gadget) = Rig();
         gadget.Charge = coolingDown ? 1 : 0;
         if (coolingDown) gadget.LastUsed = gadget.Level.TimeSeconds;
 

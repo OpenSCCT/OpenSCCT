@@ -13,6 +13,8 @@ public static class StatsModel
 {
     public sealed record Row(string Category, string Label, string Value);
 
+    private static readonly HashSet<string> RetiredIds = Achievements.All.Where(a => a.Retired).Select(a => a.Id).ToHashSet(StringComparer.Ordinal);
+
     public static readonly string[] Categories = ["Overview", "Spy", "Mercenary", "Gadgets", "Weapons", "Maps", "Progression"];
 
     public static readonly (string Category, string Key, string Label)[] Counters =
@@ -84,8 +86,9 @@ public static class StatsModel
         long Total(string key) => account.Career?.Feats.GetValueOrDefault(key) ?? 0;
         rows.Add(new("Weapons", "Accuracy", account.Career is null ? "—" : Ratio(Total(CareerStatCounters.ShotsHit), Total(CareerStatCounters.ShotsFired), true)));
         var guns = new[] { (Id: "ar", Name: "Rifle family"), (Id: "smg", Name: "SMG family"), (Id: "shotgun", Name: "Shotgun family") }
-            .Concat(MercPrimaryMastery.All.Select(g => (g.Id, g.Name)))
-            .Concat(Sidearms.All.Select(g => (g.Id, g.Name)));
+            // A retired gun or pistol is listed only for a player who has kills with it.
+            .Concat(RetiredGuns.All.Select(g => (g.Id, g.Name)).Concat(RetiredSidearms.All.Select(g => (g.Id, g.Name)))
+                .Where(g => Total(FeatKeys.GunKills(g.Id)) > 0));
         if (account.Career?.Feats.TryGetValue(FeatKeys.GunKills("fn2000"), out int historicalKills) == true && historicalKills > 0)
             rows.Add(new("Weapons", "FN2000 (legacy) · Kills", Number(historicalKills)));
         foreach (var gun in guns)
@@ -101,8 +104,8 @@ public static class StatsModel
             rows.Add(new("Maps", name + " · Spy wins", account.Career is null ? "—" : Number(totals?.SpyWins ?? 0)));
             rows.Add(new("Maps", name + " · Mercenary wins", account.Career is null ? "—" : Number(totals?.MercWins ?? 0)));
         }
-        Add("Progression", "Achievements earned", account.Achievements.Count(a => a.Earned is not null));
-        Add("Progression", "Cosmetics unlocked", account.Unlocked.Count);
+        Add("Progression", "Achievements earned", account.Achievements.Count(a => a.Earned is not null && !RetiredIds.Contains(a.Id)));
+        Add("Progression", "Cosmetics unlocked", CosmeticCatalog.ShownCount(account.Unlocked));
         if (account.Progress is { } p)
         {
             Add("Progression", "Level", p.Level);

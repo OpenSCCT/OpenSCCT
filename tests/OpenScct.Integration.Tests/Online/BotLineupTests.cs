@@ -188,14 +188,13 @@ public sealed class BotLineupTests
         var clock = new VirtualClock();
         var network = new SimLinkNetwork(clock, 5, SimLinkProfile.A);
         OnlineServerSettings settings = Hosted(OnlineServerBots.Factory(new AiNavCache(string.Empty)));
-        // One merc gadget, no mines, and none of the added rifles.
+        // One merc gadget, no mines, and a saved gun that left the game.
         AlternateRules rules = AlternateRules.Default with { On = true, MercGadgetCount = 1 };
         int mines = new STeamDefenseur().ClassInventory.FindIndex(c => c.Path == Mines);
-        string rifle = BotProfile.WeaponOptions.First(MercPrimarySelection.RequiresRifleOption);
         settings = settings with
         {
-            Setup = settings.Setup with { Bots = BotFill.Custom, MercBots = 1, Rifles = false, Alternate = rules.WithGadget(1, mines, false) },
-            BotLineup = BotLineup.Empty.With(Merc with { Weapon = rifle, GadgetText = Mines + "+" + Flare }),
+            Setup = settings.Setup with { Bots = BotFill.Custom, MercBots = 1, Alternate = rules.WithGadget(1, mines, false) },
+            BotLineup = BotLineup.Empty.With(Merc with { Weapon = "Svm.AK47", GadgetText = Mines + "+" + Flare }),
         };
         using var rig = new OnlineRig(new OnlineServer(network.Bind("server"), settings, clock.NowMicroseconds), clock);
         OnlineClient client = rig.Add(new OnlineClient(JoinTarget.Custom("Bots", () => network.Bind("client"), "server"),
@@ -206,7 +205,7 @@ public sealed class BotLineupTests
         SPlayerController red = Bot(rig, "Big Red");
         string carried = Assert.Single(GadgetsOf(red));
         Assert.NotEqual(Mines, carried);
-        Assert.False(MercPrimarySelection.RequiresRifleOption(((SBasePawn)red.Pawn!).MyWeapon!.GetUcClass().Path));
+        Assert.Equal(MercPrimarySelection.Rifle, ((SBasePawn)red.Pawn!).MyWeapon!.GetUcClass().Path);
     }
 
     private static List<SPlayerController> Bots(OnlineRig rig)

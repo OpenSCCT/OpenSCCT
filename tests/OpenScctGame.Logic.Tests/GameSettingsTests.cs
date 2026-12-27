@@ -227,7 +227,7 @@ public sealed class GameSettingsTests : IDisposable
         Assert.Equal(0, s.Pad.LayoutVersion);
         Assert.Equal(0.5f, s.Pad.TriggerThreshold);
         Assert.Equal("Jump", s.Pad.SpyButtons["A"]);
-        Assert.Equal("Action:swapweapon", s.Pad.MercButtons["LB"]);
+        Assert.Equal("", s.Pad.MercButtons["LB"]);
         Assert.Equal("CurveAggressive", s.SpyPad.GunLookResponse);
         Assert.DoesNotContain("B:Hold", s.Pad.SpyButtons.Keys);
     }

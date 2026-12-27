@@ -95,7 +95,7 @@ public sealed class DemoWeaponSmoke : SmokeTest
                 NetworkAttachments = new NetworkPawnAttachments(0, true),
             };
             foreach (SWeaponDefenseDummy dummy in new SWeaponDefenseDummy[]
-                { new(), new SWeaponDefenseDummy_Uzi(), new SWeaponDefenseDummy_Shotgun(), new MercSidearmDummy() })
+                { new(), new SWeaponDefenseDummy_Uzi(), new SWeaponDefenseDummy_Shotgun() })
             {
                 pawn.WeaponDummy = dummy;
                 view.OnObservedTick(pawn);
@@ -112,7 +112,7 @@ public sealed class DemoWeaponSmoke : SmokeTest
             if (view.Shown) return SmokeResult.Fail("Changing to third-person/free camera left the weapon visible");
             view.Draw(null, default, default, Sim.DeltaTime);
             if (view.Shown) return SmokeResult.Fail("Spectator controller unexpectedly drew a local weapon");
-            return SmokeResult.Pass("Recorded attachments draw rifle, SMG, shotgun and sidearm with idle/fire poses; camera changes hide them");
+            return SmokeResult.Pass("Recorded attachments draw rifle, SMG and shotgun with idle/fire poses; camera changes hide them");
         }
         finally { view.Free(); }
     }
