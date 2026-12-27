@@ -413,6 +413,7 @@ internal sealed class SurfaceBuilder
             ? Materials.AuthoredMeshLods.Create(arrays, (ulong)flags) : new Godot.Collections.Dictionary();
         var blendShapes = new Godot.Collections.Array<Godot.Collections.Array>();
         MeshCpuArrays.Add(mesh, Mesh.PrimitiveType.Triangles, arrays, blendShapes, lods, flags);
+        MeshCpuArrays.KeepTriangles(mesh, mesh.GetSurfaceCount() - 1, s.Positions, s.Indices);
         GC.KeepAlive(blendShapes);
         if (material is not null)
         {

@@ -22,6 +22,9 @@ internal sealed partial class SpyShadowProjector : Node3D
     private readonly List<(MeshInstance3D Source, MeshInstance3D Copy)> _casters = [];
     private readonly Dictionary<Mesh, (Vector3[] Vertices, int[] Indices)[]> _triangles = [];
     private readonly List<(MeshInstance3D Node, Transform3D Transform, Mesh Mesh)> _nearby = [];
+    private static readonly StringName s_displacement = "authored_displacement", s_origin = "shadow_origin", s_forward = "shadow_forward",
+        s_u = "shadow_u", s_v = "shadow_v", s_darkness = "shadow_darkness", s_range = "shadow_range", s_cull = "shadow_cull";
+    private HashSet<MeshInstance3D>? _candidates;
     private SkeletalModel? _model;
     private Aabb? _receiverBounds;
     private bool _logged;
@@ -81,13 +84,13 @@ internal sealed partial class SpyShadowProjector : Node3D
         _camera.LookAt(origin, MathF.Abs(up.Dot(Vector3.Forward)) < .99f ? Vector3.Forward : Vector3.Right);
         _camera.Fov = 2f * Mathf.RadToDeg(MathF.Atan2(half, LightDistance));
         Vector3 right = _camera.GlobalBasis.X, down = -_camera.GlobalBasis.Y;
-        _material.SetShaderParameter("shadow_origin", origin);
-        _material.SetShaderParameter("shadow_forward", -up);
-        _material.SetShaderParameter("shadow_u", right / (2f * half));
-        _material.SetShaderParameter("shadow_v", down / (2f * half));
-        _material.SetShaderParameter("shadow_darkness", darkness / 255f);
-        _material.SetShaderParameter("shadow_range", Range);
-        _material.SetShaderParameter("shadow_cull", CullDistance);
+        _material.SetShaderParameter(s_origin, origin);
+        _material.SetShaderParameter(s_forward, -up);
+        _material.SetShaderParameter(s_u, right / (2f * half));
+        _material.SetShaderParameter(s_v, down / (2f * half));
+        _material.SetShaderParameter(s_darkness, darkness / 255f);
+        _material.SetShaderParameter(s_range, Range);
+        _material.SetShaderParameter(s_cull, CullDistance);
         bool movedReceiver = false;
         foreach (var (node, transform, mesh) in _nearby)
             if (!GodotObject.IsInstanceValid(node) || node.GlobalTransform != transform || node.Mesh != mesh || !node.IsVisibleInTree()) { movedReceiver = true; break; }
@@ -95,7 +98,15 @@ internal sealed partial class SpyShadowProjector : Node3D
         for (int end = 0; end < 2; end++) for (int u = -1; u <= 1; u += 2) for (int v = -1; v <= 1; v += 2)
             wanted = wanted.Expand(origin - up * (end * Range) + right * (u * half) + down * (v * half));
         if (_receiverBounds is not { } cached || !cached.Encloses(wanted) || movedReceiver)
+        {
+            long began = System.Diagnostics.Stopwatch.GetTimestamp();
             Receivers(wanted.Grow(.5f));
+            double ms = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
+            Searches++;
+            SearchMs += ms;
+            LongestSearchMs = Math.Max(LongestSearchMs, ms);
+        }
+
         _decal.Visible = _decal.Mesh is not null;
         _capture.RenderTargetUpdateMode = _decal.Visible ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
         if (!_logged && _decal.Visible)
@@ -103,6 +114,18 @@ internal sealed partial class SpyShadowProjector : Node3D
             GD.Print($"SVM_PAWN_SHADOW darkness={darkness} origin={origin} half={half:F3} texture={TextureSize}"); _logged = true;
         }
     }
+
+    /// <summary>Searches for the surfaces under the shadow so far, their time and the longest one (the play-hitch smoke).</summary>
+    public static int Searches { get; private set; }
+
+    /// <summary>The meshes the last <see cref="Prepare"/> read, and its time.</summary>
+    public static (int Meshes, double Ms) Prepared { get; private set; }
+
+    public static double SearchMs { get; private set; }
+
+    public static double LongestSearchMs { get; private set; }
+
+    public static void ResetStatistics() => (Searches, SearchMs, LongestSearchMs) = (0, 0, 0);
 
     public void HideShadow()
     {
@@ -112,17 +135,30 @@ internal sealed partial class SpyShadowProjector : Node3D
 
     public override void _Ready()
     {
-        GetTree().NodeAdded += ReceiverChanged; GetTree().NodeRemoved += ReceiverChanged;
+        GetTree().NodeAdded += ReceiverAdded; GetTree().NodeRemoved += ReceiverRemoved;
     }
 
     public override void _ExitTree()
     {
-        GetTree().NodeAdded -= ReceiverChanged; GetTree().NodeRemoved -= ReceiverChanged;
+        GetTree().NodeAdded -= ReceiverAdded; GetTree().NodeRemoved -= ReceiverRemoved;
     }
 
     private void ReceiverChanged(Node node)
     {
         if (node is MeshInstance3D && GodotObject.IsInstanceValid(_world) && _world.IsAncestorOf(node)) _receiverBounds = null;
+    }
+
+    private void ReceiverAdded(Node node)
+    {
+        ReceiverChanged(node);
+        if (_candidates is not null && node is MeshInstance3D mesh && GodotObject.IsInstanceValid(_world) && _world.IsAncestorOf(node))
+            _candidates.Add(mesh);
+    }
+
+    private void ReceiverRemoved(Node node)
+    {
+        ReceiverChanged(node);
+        if (node is MeshInstance3D mesh) _candidates?.Remove(mesh);
     }
 
     private void Bind(SkeletalModel model)
@@ -162,6 +198,69 @@ internal sealed partial class SpyShadowProjector : Node3D
         return material;
     }
 
+    private const uint ReceiverLayers = RenderLayers.World | RenderLayers.StaticWorldAll;
+
+    /// <summary>
+    /// Reads the geometry of the map's receivers while the map loads. In play the first step onto each mesh read it back
+    /// from the graphics card: a frame of 10 to 20 ms.
+    /// </summary>
+    public void Prepare()
+    {
+        if (s_disabled || DisplayServer.GetName() == "headless") return;
+        long began = System.Diagnostics.Stopwatch.GetTimestamp();
+        foreach (MeshInstance3D receiver in Candidates())
+        {
+            if ((receiver.Layers & ReceiverLayers) == 0 || receiver is not { Mesh: { } mesh, Skin: null }) continue;
+            bool receives = false;
+            for (int surface = 0; surface < mesh.GetSurfaceCount() && !receives; surface++) receives = Receives(receiver, surface);
+            if (receives) Geometry(mesh);
+        }
+
+        Prepared = (_triangles.Count, System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds);
+    }
+
+    // Every mesh of the world, kept up to date by the tree's signals. Walking the whole tree at each half metre the spy
+    // moved left an array, its tracking entries and the child wrappers of every node to the garbage collector.
+    private HashSet<MeshInstance3D> Candidates()
+    {
+        if (_candidates is null)
+        {
+            _candidates = [];
+            Collect(_world);
+        }
+
+        return _candidates;
+    }
+
+    private void Collect(Node node)
+    {
+        if (node is MeshInstance3D mesh) _candidates!.Add(mesh);
+        for (int i = 0, count = node.GetChildCount(); i < count; i++) Collect(node.GetChild(i));
+    }
+
+    private static bool Receives(MeshInstance3D receiver, int surface)
+    {
+        if (receiver.GetActiveMaterial(surface) is not { } active) return true;
+        if (active.HasMeta(s_displacement)) return false;
+        if (active is not ShaderMaterial { Shader: { } shader }) return true;
+        string code = ResponsiveSmokeShaders.BaseCode(shader);
+        return !code.Contains("#define BLEND_", StringComparison.Ordinal) && !code.Contains("#define BILLBOARD", StringComparison.Ordinal);
+    }
+
+    private (Vector3[] Vertices, int[] Indices)[] Geometry(Mesh mesh)
+    {
+        if (_triangles.TryGetValue(mesh, out var surfaces)) return surfaces;
+        surfaces = new (Vector3[], int[])[mesh.GetSurfaceCount()];
+        for (int surface = 0; surface < surfaces.Length; surface++)
+        {
+            if (mesh is ArrayMesh arrayMesh && arrayMesh.SurfaceGetPrimitiveType(surface) != Mesh.PrimitiveType.Triangles) continue;
+            surfaces[surface] = MeshCpuArrays.Triangles(mesh, surface);
+        }
+
+        _triangles[mesh] = surfaces;
+        return surfaces;
+    }
+
     private void Receivers(Aabb reach)
     {
         _receiverBounds = reach; _nearby.Clear();
@@ -188,32 +287,17 @@ internal sealed partial class SpyShadowProjector : Node3D
             for (int i = 1; i + 1 < polygon.Count; i++)
             { positions.Add(polygon[0]); positions.Add(polygon[i]); positions.Add(polygon[i+1]); }
         }
-        void Visit(Node node)
+        foreach (MeshInstance3D receiver in Candidates())
         {
-            if (node is MeshInstance3D { Mesh: { } mesh, Skin: null } receiver && receiver.IsVisibleInTree() &&
-                (receiver.Layers & (RenderLayers.World | RenderLayers.StaticWorldAll)) != 0 && reach.Intersects(receiver.GlobalTransform * receiver.GetAabb()))
+            if (reach.Intersects(receiver.GlobalTransform * receiver.GetAabb()) && receiver.IsVisibleInTree() &&
+                (receiver.Layers & ReceiverLayers) != 0 && receiver is { Mesh: { } mesh, Skin: null })
             {
                 Transform3D transform = receiver.GlobalTransform;
                 _nearby.Add((receiver, transform, mesh));
-                if (!_triangles.TryGetValue(mesh, out var surfaces))
-                {
-                    surfaces = new (Vector3[], int[])[mesh.GetSurfaceCount()];
-                    for (int surface = 0; surface < surfaces.Length; surface++)
-                    {
-                        if (mesh is ArrayMesh arrayMesh && arrayMesh.SurfaceGetPrimitiveType(surface) != Mesh.PrimitiveType.Triangles) continue;
-                        var arrays = mesh.SurfaceGetArrays(surface);
-                        surfaces[surface] = (arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(), arrays[(int)Mesh.ArrayType.Index].AsInt32Array());
-                    }
-                    _triangles[mesh] = surfaces;
-                }
+                (Vector3[] Vertices, int[] Indices)[] surfaces = Geometry(mesh);
                 for (int surface = 0; surface < surfaces.Length; surface++)
                 {
-                    if (receiver.GetActiveMaterial(surface) is { } active && active.HasMeta("authored_displacement")) continue;
-                    if (receiver.GetActiveMaterial(surface) is ShaderMaterial { Shader: { } shader })
-                    {
-                        string code = ResponsiveSmokeShaders.BaseCode(shader);
-                        if (code.Contains("#define BLEND_", StringComparison.Ordinal) || code.Contains("#define BILLBOARD", StringComparison.Ordinal)) continue;
-                    }
+                    if (!Receives(receiver, surface)) continue;
                     var (vertices, indices) = surfaces[surface];
                     if (vertices is null) continue;
                     int count = indices.Length > 0 ? indices.Length : vertices.Length;
@@ -227,11 +311,10 @@ internal sealed partial class SpyShadowProjector : Node3D
                     }
                 }
             }
-            foreach (Node child in node.GetChildren()) Visit(child);
         }
-        Visit(_world);
+
         if (positions.Count == 0) { _decal.Mesh = null; return; }
-        var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = positions.ToArray();
         var result = new ArrayMesh(); result.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         _decal.Mesh = result;
