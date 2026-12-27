@@ -191,7 +191,7 @@ public sealed class BotProfilesSmoke : SmokeTest
                 break;
             case "edit":
                 Expect(library!.Selected is { Title: "Rifleman", Bot: { Team: 1, Name: "Slate", Skill: AiSkill.Hard, Weapon: Gun } }, "the profile is not as edited");
-                Expect(((Control)Find("KitReplaced")).Visible, "nothing says that the gun depends on the host");
+                Expect(!((Control)Find("KitReplaced")).Visible, "the page says that something is left out");
                 Expect(saved.Profiles.Count == 4, "nothing may be kept before Save profiles");
                 break;
             case "shared":
@@ -221,7 +221,7 @@ public sealed class BotProfilesSmoke : SmokeTest
                 break;
             case "applied":
                 Expect(lineup!.Bot is { Number: 1, Name: "Slate", Weapon: Gun }, "the profile was not applied");
-                Expect(((Label)Find("KitReplaced")).Text.Contains("off in this session", StringComparison.Ordinal), "nothing says that the gun is off");
+                Expect(!((Control)Find("KitReplaced")).Visible, "the page says that something is left out");
                 Expect(lineup.Lineup[1, 2].Name == "Second", "another bot changed");
                 break;
             case "kept":

@@ -96,7 +96,8 @@ public sealed class SpyLightColoursSmoke : SmokeTest
     private SmokeResult Colour(SmokeContext context, SBasePawn pawn, SPlayerController pc)
     {
         if (_frames == 0) Use(context, _renderers[_renderer]);
-        if (++_frames < (_item == 0 ? 60 : 14)) return SmokeResult.Running;
+        // A vision mode fades in over game time, which a fast machine draws in many frames.
+        if (++_frames < (_item == 0 ? 60 : 14) || Ticks < 3 * Sim.Hz) return SmokeResult.Running;
         string name = $"{_renderers[_renderer]} {_items[_item]?.Name ?? "Retail"} {s_visions[_vision].Name}";
         if (_vision > 0 && pc.RendMap is (0 or 5)) return Finish(context, SmokeResult.Fail(name + ": the vision mode did not come on"));
         if (_root!.Pawns?.ViewOf(pawn)?.GoggleGlow is not { Shown: true } glow) return Finish(context, SmokeResult.Fail(name + ": the goggle glow is not drawn"));
