@@ -252,6 +252,31 @@ Skill** Easy, Normal, Hard or Expert (docs/AI.md, "Difficulty"). The dedicated s
   defaults (InitPersistentData: goggles, torch, laser, grab, elbows, berserk and charge on), PostLogin copies them into
   the replicated game info for every login, and the clients read them from there.
 
+#### Customized bots
+
+The host can set each bot's name, skill, play style, cosmetics, weapon (mercenaries) and gadgets (docs/MENUS.md,
+"Customize bots"). A bot is known by its side and its number there, so SpyBot2's choices belong to the second spy bot.
+Anything left alone stays as it was: the usual name, the session's Bot Skill, a style the match picks, the retail look
+and the usual kit. This works the same offline, in a hosted lobby and on a dedicated server whose admin opens the page.
+
+- **Kept by the server** as `BotLineup`, apart from the session's setup. Changing the map, mode or rules does not
+  touch it. Bots that are not in the session at the moment keep their choices as well.
+- **Saved** with the host's own settings (`online.cfg`, `[host] bots`). Create Session and the Lobby Room both write
+  it. An admin who edits another server's bots does not change their own.
+- **Sent** as `botcfg <bot>`, one line for each bot. A client sends only the bots it changed. The server takes the line
+  only in the lobby and only from someone who may change the setup, checks it, and sends the result to everyone. A
+  player who enters gets an empty `botcfg` first, which says that this server takes them. An older server sends none,
+  so the page's button stays hidden there. An older client ignores the lines. It still sees the names and cosmetics,
+  because both reach it as any player's do.
+- **Checked by the server** (`BotProfile.Checked`), whatever the sender's page allowed. A name has at most 20 letters,
+  digits, spaces and `_ - . '`. A name that a person in the session has gets a number behind it, and a bot gives its
+  name up when a person with that name joins. Unknown skills, styles, weapons, gadgets and cosmetics, and those of the
+  other side, go back to the default. The round's rules come last: Alternate Mode's gadget lists and slot counts, the
+  weapons the session allows and the merc deathmatch rules apply when the bot spawns, as they do for the usual kit.
+- **In a revenge pair's second game** the sides are swapped. The bot keeps its name, skill and style. It takes the
+  cosmetics and kit of the bot with its number on the side it now plays.
+- Bots may wear any cosmetic in the catalogue. They have no account, and nothing they wear unlocks anything.
+
 ### Voice
 
 Every map of the session, the lobby included, carries voice on its own transport (`VoiceTransport` over the map's

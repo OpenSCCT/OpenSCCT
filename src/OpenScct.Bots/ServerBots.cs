@@ -15,6 +15,12 @@ public sealed record ServerBotSpec(string Name, int Team, AiDifficulty Difficult
     /// <summary>More login options after the name and team (an online series' <c>?GamesInARow=</c>, for the revenge swap).</summary>
     public string ExtraOptions { get; init; } = string.Empty;
 
+    /// <summary>The play style the host chose, or null for the match's own pick.</summary>
+    public AiStyle? Style { get; init; }
+
+    /// <summary>The kit the host chose, or null for the usual one.</summary>
+    public BotGear? Gear { get; init; }
+
     /// <summary>A scripted route the bot walks instead of playing, or null.</summary>
     public AiRoute? Route { get; init; }
 }
@@ -162,7 +168,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
             ServerBotSpec spec = Settings.Bots[i];
             if (Login(game, spec) is { } pc)
             {
-                _bots.Add(new AiController(World, pc, spec.Difficulty, _nextIndex++) { Route = spec.Route, Stopped = Stopped });
+                _bots.Add(new AiController(World, pc, spec.Difficulty, _nextIndex++, spec.Style) { Route = spec.Route, Stopped = Stopped });
             }
         }
     }
@@ -199,7 +205,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
             if (game.GameReplicationInfo is { } gri) gri.bMatchLaunching = launching;
         }
         if (pc is null) return null;
-        var bot = new AiController(World, pc, spec.Difficulty, _nextIndex++) { Route = spec.Route, Stopped = Stopped };
+        var bot = new AiController(World, pc, spec.Difficulty, _nextIndex++, spec.Style) { Route = spec.Route, Stopped = Stopped };
         _bots.Add(bot);
         if (pc.PlayerReplicationInfo is { } pri)
             pri.NumLives = spec.Team == 0 ? game.MatchInfo?.NumLivesATT ?? 1 : game.MatchInfo?.NumLivesDEF ?? 1;
@@ -278,7 +284,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         }
 
         // ULevel::SpawnPlayActor for a player of this machine, without making it the level's local player.
-        spc.Player = new AiViewport();
+        spc.Player = new AiViewport { Gear = spec.Gear };
         spc.Role = ENetRole.ROLE_Authority;
         spc.RemoteRole = ENetRole.ROLE_SimulatedProxy;
         game.PostLogin(spc);

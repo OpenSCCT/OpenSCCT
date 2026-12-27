@@ -18,6 +18,7 @@ public partial class LobbyRoomScreen
     private Label? _settingsRecordingNote;
     private MapThumb? _settingsMapPreview;
     private string? _settingsPreviewMap;
+    private BotLineupPanel? _bots;
 
     public TabContainer? SettingsTabs { get; private set; }
     public MapPickerView? SettingsPicker { get; private set; }
@@ -75,6 +76,8 @@ public partial class LobbyRoomScreen
         _settingsBotHint = SettingsNote("");
         _settingsBotHint.Name = "BotHint";
         game.AddChild(_settingsBotHint);
+        BotsButton = LobbyPanels.Button("Customize bots", OpenBots, "CustomizeBots");
+        game.AddChild(BotsButton);
         _settingsRoster = SettingsNote("");
         _settingsRoster.Name = "RosterPreview";
         _settingsRoster.Modulate = UiStyle.MenuFocus;
@@ -102,6 +105,17 @@ public partial class LobbyRoomScreen
         rules.AddChild(AlternateButton);
         ParameterRows.Hide();
         RefreshSettingsSummary();
+    }
+
+    public Button? BotsButton { get; private set; }
+
+    private void OpenBots()
+    {
+        if (Session is not { CanControl: true, BotLineup: { } lineup } s || Parameters is null || IsInstanceValid(_bots)) return;
+        var model = new BotLineupModel(lineup, Parameters.Setup,
+            s.Members.Count(p => !p.IsBot && p.Side == HudSide.Spy), s.Members.Count(p => !p.IsBot && p.Side == HudSide.Merc));
+        _bots = new BotLineupPanel(model, s.SetBotLineup);
+        AddChild(_bots);
     }
 
     private VBoxContainer SettingsTab(string title)
@@ -138,6 +152,7 @@ public partial class LobbyRoomScreen
         _settingsMapTitle.Text = Parameters.Text(SessionRow.Map);
         _settingsVoiceHint!.Text = Parameters.VoiceHint;
         _settingsBotHint!.Text = Parameters.BotHint;
+        BotsButton!.Visible = Session.CanControl && Session.BotLineup is not null;
         _settingsRoster!.Text = LobbyPresentation.PlayerSlots(Parameters.Setup,
             Session.Members.Count(player => !player.IsBot && player.Side == HudSide.Spy),
             Session.Members.Count(player => !player.IsBot && player.Side == HudSide.Merc));

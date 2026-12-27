@@ -43,6 +43,9 @@ public static class Loadouts
         new("SBase.SGadMultiPresDetectorLauncher"), new("SBase.SGadGasMask"),
     ];
 
+    /// <summary>The gadgets a bot spawns with unless the host chose others.</summary>
+    public static IReadOnlyList<ClassRef> BotKit(bool spy) => spy ? SpyFixedGadgets : MercBotGadgets;
+
     [Provenance(ProvenanceKind.Decoded, "loadouts.md: ATTWeapClass SStickyShocker")]
     public static readonly ClassRef SpyWeapon = new("SBase.SStickyShocker");
 
@@ -79,6 +82,13 @@ public static class Loadouts
         if (profile is null && source is null)
         {
             ClassRef[] fixedEquipment = spy ? SpyFixedGadgets : bot ? MercBotGadgets : MercFixedGadgets;
+            // The host's own choice for this bot (an OpenSCCT addition). A bot moved to the other side has the usual kit.
+            var chosen = bot && ((PlayerController)Pawn.Controller!).Player is AI.AiViewport { Gear: { } gear } && gear.Spy == spy ? gear : null;
+            if (chosen?.Gadgets is { } gadgets)
+            {
+                fixedEquipment = new ClassRef[gadgets.Count];
+                for (int i = 0; i < gadgets.Count; i++) fixedEquipment[i] = new ClassRef(gadgets[i]);
+            }
             if (bot && Team(Pawn) is { } botTeam)
             {
                 fixedEquipment = (ClassRef[])fixedEquipment.Clone();
@@ -89,7 +99,7 @@ public static class Loadouts
                 if (!g.IsNone) ServerSpawnInventory(Pawn, g);
             }
 
-            ClassRef fixedWeapon = spy ? SpyWeapon : MercWeapon;
+            ClassRef fixedWeapon = spy ? SpyWeapon : chosen is { Weapon.Length: > 0 } ? new ClassRef(chosen.Weapon) : MercWeapon;
             if (!spy && !tutorial && Team(Pawn) is { ClassWeapon.Count: > 0 } mercTeam)
                 fixedWeapon = MercPrimarySelection.Resolve(fixedWeapon, mercTeam, Pawn.Controller as PlayerController);
             ServerSpawnWeapon(Pawn, fixedWeapon, bot && !spy ? WeaponAttachments.Laser : 0);

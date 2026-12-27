@@ -175,6 +175,19 @@ public sealed class OnlineLobby : IOnlineLobbySession
 
     public void ApplySetup(LobbySetup setup) => _client.SetSetup(setup);
 
+    public BotLineup? BotLineup => State.BotLineup;
+
+    public void SetBotLineup(BotLineup lineup)
+    {
+        _client.SetBotLineup(lineup);
+        if (_service.Hosting is not null)
+        {
+            // The host's own bots: the next session starts with them too.
+            OnlineSettings.Current.HostBots = lineup.ToText();
+            OnlineSettings.Current.Save();
+        }
+    }
+
     public LobbySetup DefaultsFor(string map, EGameMode mode) =>
         LobbySetup.ForMap(map, mode, _client.Maps.GetMapSettings(map), State.Setup.MaxPlayers) with
         {

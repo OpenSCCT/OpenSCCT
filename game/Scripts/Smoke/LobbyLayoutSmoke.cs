@@ -1023,6 +1023,8 @@ public sealed class LobbyLayoutSmoke : SmokeTest
         public int LastScoreboardLocalParticipantId { get; set; } = -1;
         public bool CanControl { get; set; } = true;
         public bool Dedicated { get; set; }
+        public BotLineup? BotLineup { get; set; } = OpenScct.Server.Online.BotLineup.Empty;
+        public void SetBotLineup(BotLineup lineup) => BotLineup = lineup;
         public bool IsHost => CanControl && !Dedicated;
         public bool CanLaunch => CanControl || (Dedicated && _members[0].Side is not null);
         public LobbySetup Setup { get; set; } = new() { Map = "TestBox", TimeLimit = 10, SpyLives = 3, MercLives = 3,

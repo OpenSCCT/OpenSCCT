@@ -28,7 +28,14 @@ public enum BotFill : byte
 /// A bot of the session as the round's map logs it in: its session id, name, lobby side, skill, and the login options
 /// after its name and side (a revenge series' <c>?GamesInARow=</c>, so Login swaps it in the second game).
 /// </summary>
-public sealed record OnlineBot(int Id, string Name, byte Team, AiSkill Skill, string LoginOptions);
+public sealed record OnlineBot(int Id, string Name, byte Team, AiSkill Skill, string LoginOptions)
+{
+    /// <summary>The host's choice of play style, or null for the match's own pick.</summary>
+    public AiStyle? Style { get; init; }
+
+    /// <summary>The host's choice of kit, or null for the usual one.</summary>
+    public BotGear? Gear { get; init; }
+}
 
 /// <summary>The bots of one round's map, playing on the server's thread with the game's own AI.</summary>
 public interface IOnlineBotRunner : IDisposable

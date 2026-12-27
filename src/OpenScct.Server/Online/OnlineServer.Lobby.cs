@@ -48,6 +48,7 @@ public sealed partial class OnlineServer
         SendDemoWelcome(p);
         Send(p, SessionProtocol.Line("sidearms", Settings.Master is null ? 1 : 0));
         SendSetup(p);
+        SendBotLineup(p);
         if (_loadingPicture is { } picture)
         {
             // A player joining after the travel shows the same loading picture as the others. Older clients ignore it.
@@ -207,6 +208,9 @@ public sealed partial class OnlineServer
                 break;
             case "setup" when CanControl(p) && Phase == SessionPhase.Lobby:
                 ChangeSetup(p, SessionProtocol.Text(f, 0));
+                break;
+            case "botcfg" when CanControl(p) && Phase == SessionPhase.Lobby:
+                ChangeBot(SessionProtocol.Text(f, 0));
                 break;
             case "launch" when CanLaunch(p):
                 if (Phase == SessionPhase.Lobby)

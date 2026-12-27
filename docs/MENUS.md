@@ -241,6 +241,7 @@ Rows, captions and ranges are the page's (spec rules 1 to 9):
 | Player slots | 2 to 24 (24) | total human players and bots, supporting 12v12; spectators have their own places |
 | Bots | Off, Per Side, Fill Slots, Custom teams | Custom teams offers separate exact bot counts; humans take priority when slots fill |
 | Spy bots / Mercenary bots | 0 to 24 | Custom teams only; total player slots still apply; 0 means no bots on that team; Spy bots is hidden in Merc Deathmatch |
+| Customize bots | | opens the page of the same name (below) |
 | Revenge | | two games, sides swapped for the second; hides Games in a Row |
 | Random Map | | after the series, the next map is drawn at random (never the same one twice in a row) |
 | Voice in Lobby | on | players talk in the lobby |
@@ -363,6 +364,13 @@ Offline lobbies use the same team and map positions without online chat, spectat
   Apply changes sends the draft to the server; Discard changes restores the current server settings. Escape
   confirms before discarding an edited draft. Map picking and Alternate rules update the draft rather than
   applying implicitly. Changes received while a host draft is edited are flagged for review.
+- **Customize bots** (`BotLineupPanel`, on Create Session and in the Lobby Room's settings) lists the session's bots by
+  side. For each one it has the name, skill, play style, a mercenary's weapon, four gadgets, the cosmetics and a
+  picture of the bot wearing them. Usual gadgets keeps the standard kit. Randomize and Reset work on one bot or on all.
+  Nothing is kept before Save bots. Cancel, Escape and the controller's B ask before discarding changes. Below a width
+  that fits both columns the bot stands under the list, and choosing a bot goes to it. The page uses the names, gadgets
+  and weapons of the Equipment page and the cosmetics of the Armoury. The rules behind it: docs/ONLINE.md,
+  "Customized bots".
 - Automatically save demos is a personal switch in the lobby and the Game tab, available to hosts and guests alike.
   It is saved immediately, independently of Apply/Discard, and chooses whether upcoming rounds are saved under
   Demos on this computer. The lobby reports recording/download status; see [Demos](DEMOS.md) for delivery and playback.
@@ -583,6 +591,9 @@ original Video_Settings' own:
   the end of the count saves and applies the old three back.
 
 ## Tests
+
+- `bot-lineup` smoke: the Customize bots page at nine window sizes, from Create Session and from the Lobby Room, with
+  every control reached by the arrow keys. The `net-bots` smoke names a bot and finds the name on the second PC.
 
 Unexpected returns to the main menu can be traced through `SVM_MAIN_MENU` (previous scene and calling method).
 `SVM_SESSION_FAILURE` records the online session state and connection-close reason before disposal;

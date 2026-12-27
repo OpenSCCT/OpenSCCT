@@ -112,6 +112,9 @@ public sealed record PlaySettings
     /// </summary>
     public int Bots { get; init; }
 
+    /// <summary>The host's customized bots, which <see cref="Bots"/> are drawn from side by side.</summary>
+    public OpenScct.Server.Online.BotLineup BotLineup { get; init; } = OpenScct.Server.Online.BotLineup.Empty;
+
     /// <summary>A route bot added to <see cref="Bots"/>, or null (<see cref="PlayRoute"/>).</summary>
     public PlayRoute? Route { get; init; }
 

@@ -25,7 +25,7 @@ public sealed class OnlineServerBots : IOnlineBotRunner
         var specs = new List<ServerBotSpec>(roster.Count);
         foreach (OnlineBot b in roster)
         {
-            specs.Add(new ServerBotSpec(b.Name, b.Team, AiDifficulty.For(b.Skill)) { ExtraOptions = b.LoginOptions });
+            specs.Add(SpecOf(b));
         }
 
         _bots = new ServerBots(host, new ServerBotSettings
@@ -47,6 +47,11 @@ public sealed class OnlineServerBots : IOnlineBotRunner
         }
     }
 
+    private static ServerBotSpec SpecOf(OnlineBot bot) => new(bot.Name, bot.Team, AiDifficulty.For(bot.Skill))
+    {
+        ExtraOptions = bot.LoginOptions, Style = bot.Style, Gear = bot.Gear,
+    };
+
     /// <summary>The bots' log (login failures).</summary>
     public IReadOnlyList<string> Log => _bots.Log;
 
@@ -54,7 +59,7 @@ public sealed class OnlineServerBots : IOnlineBotRunner
 
     public PlayerController? Add(OnlineBot bot)
     {
-        var pc = _bots.Add(new ServerBotSpec(bot.Name, bot.Team, AiDifficulty.For(bot.Skill)) { ExtraOptions = bot.LoginOptions });
+        var pc = _bots.Add(SpecOf(bot));
         if (pc is not null) _roster.Add(bot);
         return pc;
     }

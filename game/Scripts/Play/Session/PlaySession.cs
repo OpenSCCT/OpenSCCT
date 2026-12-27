@@ -622,7 +622,7 @@ public sealed class PlaySession : IDisposable
         }
 
         AiDifficulty difficulty = AiDifficulty.TryParse(Settings.Difficulty, out AiSkill skill) ? AiDifficulty.For(skill) : AiDifficulty.For(AiSkill.Normal);
-        var bots = new List<ServerBotSpec>(ServerBotSettings.Fill(Settings.Bots, Settings.Team, difficulty));
+        List<ServerBotSpec> bots = Customized(ServerBotSettings.Fill(Settings.Bots, Settings.Team, difficulty));
         if (Settings.Route is { } route)
         {
             bots.Add(RouteBot(route, difficulty));
@@ -636,6 +636,26 @@ public sealed class PlaySession : IDisposable
             TerminalsBlockPlayers = Settings.TerminalsBlockPlayers ?? true,
             PrepareWhenEmpty = !OperatingSystem.IsBrowser(),
         });
+    }
+
+    /// <summary>The host's customized bots in place of the usual ones, by their number on each side (docs/ONLINE.md).</summary>
+    private List<ServerBotSpec> Customized(IReadOnlyList<ServerBotSpec> usual)
+    {
+        var bots = new List<ServerBotSpec>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Settings.PlayerName };
+        int[] count = [0, 0];
+        foreach (ServerBotSpec bot in usual)
+        {
+            OpenScct.Server.Online.BotProfile own = Settings.BotLineup[(byte)bot.Team, ++count[bot.Team]];
+            bots.Add(new ServerBotSpec(own.Name.Length > 0 && names.Add(own.Name) ? own.Name : bot.Name, bot.Team,
+                own.Skill is { } skill ? AiDifficulty.For(skill) : bot.Difficulty)
+            {
+                ExtraOptions = own.Look.IsDefault ? string.Empty : "?SvmLook=" + own.Look.ToHex(),
+                Style = own.Style, Gear = own.Gear,
+            });
+        }
+
+        return bots;
     }
 
     private bool OnPracticeBotChat(PlayerSlot player, string text)

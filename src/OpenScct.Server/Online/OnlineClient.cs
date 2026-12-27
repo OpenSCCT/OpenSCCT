@@ -296,6 +296,21 @@ public sealed partial class OnlineClient : IDisposable
     /// <summary>Host or admin: a new match setup.</summary>
     public void SetSetup(LobbySetup setup) => SendLine(SessionProtocol.Line("setup", (setup ?? throw new ArgumentNullException(nameof(setup))).ToOptions()));
 
+    /// <summary>Host or admin, in the lobby: the customized bots. Only the bots that changed are sent, each on its own line.</summary>
+    public void SetBotLineup(BotLineup lineup)
+    {
+        ArgumentNullException.ThrowIfNull(lineup);
+        if (Lobby.BotLineup is not { } current)
+        {
+            return;
+        }
+
+        foreach (BotProfile bot in lineup.ChangesFrom(current))
+        {
+            SendLine(SessionProtocol.Line("botcfg", bot.ToText()));
+        }
+    }
+
     /// <summary>Host or admin: launch from the lobby, or go on to the next round from the results.</summary>
     public void Launch() => SendLine(SessionProtocol.Line("launch"));
 
@@ -784,6 +799,7 @@ public sealed partial class OnlineClient : IDisposable
                 }
 
                 Lobby.ClearPlayers();
+                Lobby.BotLineup = null;
                 WeaponProgress = new();
                 Lobby.LocalId = SessionProtocol.Int(f, 1, -1);
                 Lobby.Dedicated = SessionProtocol.Int(f, 2) != 0;
@@ -812,6 +828,16 @@ public sealed partial class OnlineClient : IDisposable
                 CheckMap();
                 break;
             }
+
+            case "botcfg":
+                // Without a bot: this server takes customized bots. The ones it has follow.
+                Lobby.BotLineup ??= BotLineup.Empty;
+                if (BotProfile.Parse(SessionProtocol.Text(f, 0)) is { } bot)
+                {
+                    Lobby.BotLineup = Lobby.BotLineup.With(bot);
+                }
+
+                break;
 
             case "mapsource":
                 // Follows the setup when the host downloaded its map: map, fingerprint, commit, id (with spaces).

@@ -61,6 +61,9 @@ public sealed class OnlineSettings
     /// <summary>The Create Session page's last values (LobbySetup options), as the original keeps them in the profile.</summary>
     public string HostSetup { get; set; } = string.Empty;
 
+    /// <summary>The host's customized bots (<c>BotLineup</c> text), for every session and offline round.</summary>
+    public string HostBots { get; set; } = string.Empty;
+
     /// <summary>
     /// The LAN discovery port a host answers on and the browser searches (28889). <c>SVM_LAN_PORT</c> moves it, so a test
     /// on this machine never meets a game someone else hosts.
@@ -156,6 +159,7 @@ public sealed class OnlineSettings
                 s.HostMaxPlayers != OpenScct.Server.Online.LobbySetup.DefaultMaxPlayers).AsBool();
 
             s.HostSetup = file.GetValue("host", "setup", s.HostSetup).AsString();
+            s.HostBots = file.GetValue("host", "bots", s.HostBots).AsString();
             s.HostListed = file.GetValue("host", "listed", s.HostListed).AsBool();
             s.HostOffline = file.GetValue("host", "offline", s.HostOffline).AsBool();
             s.HostUpnp = file.GetValue("host", "upnp", s.HostUpnp).AsBool();
@@ -208,6 +212,7 @@ public sealed class OnlineSettings
         file.SetValue("host", "max_players", HostMaxPlayers);
         file.SetValue("host", "players_chosen", HostPlayersChosen);
         file.SetValue("host", "setup", HostSetup);
+        file.SetValue("host", "bots", HostBots);
         file.SetValue("host", "listed", HostListed);
         file.SetValue("host", "offline", HostOffline);
         file.SetValue("host", "upnp", HostUpnp);

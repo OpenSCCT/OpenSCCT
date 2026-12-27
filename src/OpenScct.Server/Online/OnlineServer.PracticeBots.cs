@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using OpenScct.Core.Engine;
+using OpenScct.Net.Cosmetics;
 using OpenScct.Net.Discovery;
 
 namespace OpenScct.Server.Online;
@@ -95,15 +96,13 @@ public sealed partial class OnlineServer
             }
             server._bots ??= server.StartBots(server.Host, addingBot: true);
             if (server._bots is not { } bots) return null;
-            int number = 1;
-            while (server._players.Exists(p => p.Name.Equals(OnlineBotRoster.NameOf(team, number), StringComparison.OrdinalIgnoreCase))) number++;
-            int id = server._nextPlayerId++;
-            string name = OnlineBotRoster.NameOf(team, number);
             // The command names the current side, regardless of a revenge round's lobby-side swap.
-            var pc = bots.Add(new OnlineBot(id, name, team, server.Setup.BotSkill, "?GamesInARow=2"));
+            byte lobbyTeam = SidesSwapped(server.Host) ? (byte)(1 - team) : team;
+            SessionPlayer row = server.NewBot(server._nextPlayerId++, lobbyTeam);
+            OnlineBot bot = server.BotFor(row, server.Host);
+            // The last GamesInARow would swap him again: 2 logs him in on the side as given.
+            var pc = bots.Add(bot with { Team = team, LoginOptions = "?GamesInARow=2" + bot.LoginOptions });
             if (pc is null) return null;
-            byte lobbyTeam = server.Host.Game?.MatchInfo is { Revenge: true, GamesInARow: < 2 } ? (byte)(1 - team) : team;
-            var row = new SessionPlayer(id, name, 0) { IsBot = true, Team = lobbyTeam, Ready = true, Map = MapState.Ok };
             server._players.Add(row);
             server.BroadcastPlayer(row);
             SaveRoster();
@@ -136,7 +135,16 @@ public sealed partial class OnlineServer
         {
             var row = server._players.Find(p => p.IsBot && ReferenceEquals(server._bots?.ControllerOf(p.Id), controller));
             if (row is null || !server._bots!.ChangeTeam(row.Id, team)) return false;
-            row.Team = server.Host.Game?.MatchInfo is { Revenge: true, GamesInARow: < 2 } ? (byte)(1 - team) : team;
+            row.Team = SidesSwapped(server.Host) ? (byte)(1 - team) : team;
+            row.BotNumber = 0;
+            row.BotNumber = server.FreeBotNumber(row.Team);
+            if (controller.PlayerReplicationInfo is { } pri)
+            {
+                CosmeticLook look = server.BotLineup[team, row.BotNumber].Look;
+                (pri.SvmLookLow, pri.SvmLookHigh) = look.Split();
+                pri.SvmLookExtraLow = (int)look.Extra;
+                pri.SvmLookExtraHigh = (int)(look.Extra >> 32);
+            }
             server.BroadcastPlayer(row);
             SaveRoster();
             return true;

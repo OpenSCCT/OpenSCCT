@@ -58,6 +58,8 @@ public partial class HostScreen : MenuPage
     /// <summary>"Alternate Mode": opens the Alternate Mode page (enabled while Alternate is checked).</summary>
     public Button? AlternateButton { get; private set; }
 
+    public Button? BotsButton { get; private set; }
+
     public override void _ExitTree()
     {
         if (Model is not null)
@@ -76,6 +78,20 @@ public partial class HostScreen : MenuPage
         if (_selectedMap is not null) _selectedMap.Text = Model.Text(SessionRow.Map);
         if (_voiceHint is not null) _voiceHint.Text = Model.VoiceHint;
         if (_botHint is not null) _botHint.Text = Model.BotHint;
+    }
+
+    /// <summary>Opens Customize bots over the page. Saved bots are kept at once: they are the host's, not this session's.</summary>
+    private void OpenBots()
+    {
+        if (Model is { } model)
+        {
+            var bots = new BotLineupModel(BotLineup.FromText(OnlineSettings.Current.HostBots), model.Setup, 0, 0);
+            AddChild(new BotLineupPanel(bots, lineup =>
+            {
+                OnlineSettings.Current.HostBots = lineup.ToText();
+                OnlineSettings.Current.Save();
+            }));
+        }
     }
 
     private void OpenAlternate()
@@ -145,6 +161,9 @@ public partial class HostScreen : MenuPage
         _botHint = Note("");
         _botHint.Name = "BotHint";
         game.AddChild(_botHint);
+        BotsButton = UiStyle.MenuButton("Customize bots", OpenBots, "CustomizeBots");
+        BotsButton.CustomMinimumSize = new Vector2(0, 36);
+        game.AddChild(BotsButton);
         Heading(game, "Your recording");
         _record = Toggle(game, DemoRecordingText.Label, "RecordDemos", s.RecordDemos);
         _record.TooltipText = DemoRecordingText.Tooltip;
@@ -385,6 +404,7 @@ public partial class HostScreen : MenuPage
         {
             Name = s.HostName.Length > 0 ? s.HostName : "OpenSCCT game",
             Setup = setup,
+            BotLineup = BotLineup.FromText(s.HostBots),
             Port = s.HostPort,
             MaxPlayers = setup.MaxPlayers,
             Password = Model.Password.Length > 0 ? Model.Password : null,

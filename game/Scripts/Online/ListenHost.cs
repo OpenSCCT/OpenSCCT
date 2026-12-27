@@ -18,6 +18,9 @@ public sealed record HostRequest
 
     public LobbySetup Setup { get; init; } = new();
 
+    /// <summary>The host's customized bots.</summary>
+    public BotLineup BotLineup { get; init; } = BotLineup.Empty;
+
     public int Port { get; init; } = BuildInfo.DefaultGamePort;
 
     public int MaxPlayers { get; init; } = LobbySetup.DefaultMaxPlayers;
@@ -137,6 +140,7 @@ public sealed class ListenHost : IDisposable
                 MaxPlayers = request.MaxPlayers,
                 Password = string.IsNullOrEmpty(request.Password) ? null : request.Password,
                 Setup = request.Setup,
+                BotLineup = request.BotLineup,
                 Maps = maps,
                 MapSource = MapDownloads.SourceOf,
                 Classes = classes,
