@@ -30,20 +30,21 @@ public partial class DemosScreen
             string saved = Path.Combine(DemoLibrary.SavedFolder, name);
             if (File.Exists(saved))
             {
-                if (keep) ShowStatus(demo.Map + " is already saved in your library.");
+                if (keep) ShowStatus((_light ? Spoken(demo.Map) : demo.Map) + " is already saved in your library.");
                 else DemoLibrary.Watch(GetTree(), saved);
                 return;
             }
             string path = Path.Combine(DemoLibrary.CacheFolder, name);
             _keepDownload = keep;
-            _downloadMap = demo.Map;
+            _downloadMap = _light ? Spoken(demo.Map) : demo.Map;
             Interlocked.Exchange(ref _downloadBytes, 0);
             Interlocked.Exchange(ref _downloadSize, demo.Size);
-            ShowStatus("Preparing " + demo.Map + "…");
+            ShowStatus("Preparing " + _downloadMap + "…");
             _progress.Visible = true;
             _progress.Value = 0;
             CancellationToken token = _lifetime.Token;
-            _download = AccountService.Call(client => Download(client, demo, path, token));
+            _download = Previewing && PreviewDownload is { } preview ? preview(demo, bytes => Interlocked.Exchange(ref _downloadBytes, bytes))
+                : AccountService.Call(client => Download(client, demo, path, token));
             UpdateDownloadButtons();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -63,6 +64,7 @@ public partial class DemosScreen
             _progress.Value = total > 0 ? Math.Min(100d, received * 100d / total) : 0d;
             _status.Text = received == 0 ? "Preparing " + _downloadMap + "…"
                 : total > 0 && received >= total ? "Verifying " + _downloadMap + "…"
+                : _light ? LightDownload(received, total)
                 : $"Downloading {_downloadMap} · {Bytes(received)}" + (total > 0 ? " / " + Bytes(total) : string.Empty);
             return;
         }
@@ -97,6 +99,7 @@ public partial class DemosScreen
 
     private void UpdateDownloadButtons()
     {
+        if (_library is not null) ShowDemo();
         foreach (Button button in _downloadButtons)
             button.Disabled = _download is not null || !button.GetMeta("compatible").AsBool();
     }

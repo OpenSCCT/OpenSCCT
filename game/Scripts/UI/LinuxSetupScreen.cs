@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using OpenScct.Server;
 
@@ -11,6 +12,12 @@ public partial class LinuxSetupScreen : Control
     public override void _Ready()
     {
         Name = "LinuxSetup";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         Theme = new Theme { DefaultFontSize = 22 };
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var background = new ColorRect { Color = new Color(0.035f, 0.055f, 0.045f) };

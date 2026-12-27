@@ -52,9 +52,10 @@ public partial class DemosScreen : MenuPage
         Name = "Demos";
         _protocol = OpenScct.Server.NetClasses.Create().ComputeProtocolHash();
         _maps = new MapCatalog([.. App.From(this).Options.MapRoots, .. MapImages.Default.Roots]);
-        if (StartWithHistory && LightLook)
+        if (LightLook)
         {
-            BuildLight();
+            if (StartWithHistory) BuildLight();
+            else BuildLibrary();
             return;
         }
 
@@ -155,6 +156,7 @@ public partial class DemosScreen : MenuPage
     public override void _ExitTree()
     {
         _frame?.Release();
+        _library?.Release();
         _lifetime.Cancel();
         _lifetime.Dispose();
     }
@@ -217,7 +219,7 @@ public partial class DemosScreen : MenuPage
     private void ReadLocal()
     {
         _local.Clear();
-        _localError = null;
+        _localError = Previewing ? PreviewLocalError : null;
         if (Previewing) { if (PreviewLocal is { } preview) _local.AddRange(preview); return; }
         try
         {
@@ -232,6 +234,7 @@ public partial class DemosScreen : MenuPage
 
     private void LoadRecent(int page)
     {
+        if (Previewing && PreviewPages is { } pages) _online = pages(page);
         if (Previewing || _listing is not null) { Render(); return; }
         _listingError = null;
         if (AccountService.HasMaster && AccountSettings.Current.SignedIn)
@@ -246,7 +249,8 @@ public partial class DemosScreen : MenuPage
     {
         if (_light)
         {
-            RenderLight();
+            if (_library is null) RenderLight();
+            else RenderLibrary();
             return;
         }
 
@@ -407,7 +411,7 @@ public partial class DemosScreen : MenuPage
         ConfirmBox.Open(this, new ConfirmBox
         {
             Name = "DeleteDemoConfirmation", YesCaption = "Delete", NoCaption = "Cancel",
-            Question = $"Delete this demo?\n\n{MapTitle(entry.Header.Map)} · {when}\n{entry.FileName}\n\nThis permanently removes the recording from this computer.",
+            Question = _light ? LightDeleteQuestion(entry) : $"Delete this demo?\n\n{MapTitle(entry.Header.Map)} · {when}\n{entry.FileName}\n\nThis permanently removes the recording from this computer.",
             Yes = () => Delete(entry),
             No = () => { if (GodotObject.IsInstanceValid(previousFocus)) previousFocus!.GrabFocus(); },
         });
@@ -420,7 +424,8 @@ public partial class DemosScreen : MenuPage
             DemoLibrary.Delete(entry.Path);
             _local.RemoveAll(item => string.Equals(item.Entry.Path, entry.Path, StringComparison.OrdinalIgnoreCase));
             Render();
-            _localTab.GrabFocus();
+            if (_light) FocusDemo();
+            else _localTab.GrabFocus();
             ShowStatus("Deleted " + MapTitle(entry.Header.Map) + " from this computer.");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

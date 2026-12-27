@@ -156,6 +156,13 @@ public partial class LightKeys : PanelContainer
         if (_keys.Count > 0 && _keys[^1].Text is { } loose && loose.GetParent() is null) loose.QueueFree();
     }
 
+    /// <summary>Says something else about a key, for a page whose parts use it differently.</summary>
+    public void Rename(string keyboard, string text)
+    {
+        foreach ((_, string key, _, Label label) in _keys)
+            if (key == keyboard && label.Text != text + "  ") label.Text = text + "  ";
+    }
+
     public void ShowKeys(bool pad)
     {
         foreach ((Label cap, string keyboard, string padKey, Label text) in _keys)

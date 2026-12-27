@@ -78,7 +78,8 @@ Create a session (`HostScreen.Light.cs`), the Lobby Room (`LobbyRoomScreen.Light
 (`LobbyRoomScreen.LightRules.cs`), the Loadout page (`GearMenu.Light.cs`), the Briefing (`LightBriefing.cs`), the
 Strategic map (`StrategicMapScreen.Light.cs`), the Armoury (`ArmouryScreen.Light.cs`), Career (`StatsScreen.Light.cs`,
 `AchievementsScreen.Light.cs` and `DemosScreen.Light.cs`), the results (`ResultsScreen.Light.cs`) with every
-scoreboard (`LightRoundPage.cs`) and every question (`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
+scoreboard (`LightRoundPage.cs`), the Demos library (`DemosScreen.LightLibrary.cs`), Maps and content
+(`ContentScreen.Light.cs`), the setup page (`LinuxSetupScreen.Light.cs`) and every question (`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
 It stays opt-in until it is approved. Browser builds keep their own menu.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
@@ -208,7 +209,7 @@ Match history has the kinds of match that were played at the left, the matches i
 right with its players. The arrow keys and a click show a match. Enter and a double-click open its scoreboard, and so does
 the button beside it. A match with a demo on this PC has Watch demo too. The search covers maps, players and servers. It
 reads the same records as **Demos → Match history** (`DemosScreen.History.cs`), and in this look that tab opens this page.
-The Demos page itself has the modern look.
+Its first two tabs open the Demos library.
 
 The `history-light` smoke checks Match history from 800×600 to 4K: many matches, a saved demo, an account's matches without
 a side and none, then the kinds, search, order, more matches, keys, mouse and scoreboard.
@@ -223,6 +224,21 @@ timeline and the keys.
 
 The `career-light` smoke checks it from 800×600 to 4K: a full, new, older and signed-out career, every counter, every
 achievement's words and picture, the keys, a scoreboard and the question before an offline reset.
+
+The Demos library has the filters at the left (mode, storage, order, Save demos, the folder), the demos in the middle and the
+chosen one with its actions at the right. On this PC, Recent online and Match history are its tabs. The arrow keys only show a
+demo. Enter or a double-click watches it. A demo of another game version says which version plays it and offers no Watch.
+Deleting asks first. An empty list says why it is empty and offers the next step.
+
+Maps and content uses the same layout (`LightLibrary.cs`). Its parts are Maps and Animation packs. Enter downloads the map or its
+update. A running download shows its progress in the list and beside it, where Stop replaces Download. Removing a map asks
+first. Folders shows where maps are kept. The setup page shows its three steps and one Quit button.
+
+Pages wider than 1760 units stay in the middle of an ultrawide window. The details beside a list give their picture up before
+their text, then the text scrolls. The buttons always stay in view.
+
+The `library-light` smoke checks these three pages in 23 states at 16 window sizes from 800×600 to 5120×1440. It uses made-up demos and
+maps, so it contacts no server and changes no map. It only deletes recordings that it wrote itself.
 
 The loading page between maps is the original's (GUI.loading): "Loading...", the mode's picture (common `L_Story`,
 `L_diskhunt`, `L_Death`) and name, and the map's explanation of the mode for the player's side

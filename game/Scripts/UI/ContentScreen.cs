@@ -53,6 +53,12 @@ public partial class ContentScreen : MenuPage
     public override void _Ready()
     {
         Name = "Content";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         BuildFrame("Maps & Content", 1180f, responsive: true);
         Body.AddThemeConstantOverride("separation", 12);
         PageCanvas.GetNode<ScrollContainer>("BodyScroll").AddChild(new CareerScroll());
@@ -111,6 +117,12 @@ public partial class ContentScreen : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
+        if (_light is not null)
+        {
+            ProcessLight();
+            return;
+        }
+
         ContentIndex? index = ContentPacks.Index;
         string? error = ContentPacks.IndexError;
         if (!ReferenceEquals(index, _shownIndex) || error != _shownError || ContentPacks.Generation != _generation || RowChanged())
@@ -133,7 +145,11 @@ public partial class ContentScreen : MenuPage
         RefreshCatalog();
     }
 
-    public override void _ExitTree() => RefreshCatalog();
+    public override void _ExitTree()
+    {
+        _light?.Release();
+        RefreshCatalog();
+    }
 
     /// <summary>After a download or a removal, the game's own map list (Create a Session, the lobby) reads the folders again.</summary>
     private void RefreshCatalog()
@@ -242,13 +258,14 @@ public partial class ContentScreen : MenuPage
         }
     }
 
-    private void FillMaps(ContentStore store, IReadOnlyList<InstalledContent> installed)
+    /// <summary>The list's maps with what is downloaded of them, then downloads the list no longer has.</summary>
+    private static List<(ContentMap? Map, InstalledContent? Pack)> Catalogue(ContentIndex? index, IReadOnlyList<InstalledContent> installed)
     {
         var packs = installed.Where(p => !p.IsShared && ContentPacks.CanDownloadMap(p.Code)).ToDictionary(p => p.Code, StringComparer.OrdinalIgnoreCase);
         var rows = new List<(ContentMap? Map, InstalledContent? Pack)>();
-        if (_shownIndex is not null)
+        if (index is not null)
         {
-            foreach (ContentMap m in _shownIndex.PlayableMaps().Where(m => ContentPacks.CanDownloadMap(m.Code)).OrderBy(m => ContentIndex.CategoryRank(m.Category))
+            foreach (ContentMap m in index.PlayableMaps().Where(m => ContentPacks.CanDownloadMap(m.Code)).OrderBy(m => ContentIndex.CategoryRank(m.Category))
                 .ThenBy(m => m.DisplayTitle, StringComparer.OrdinalIgnoreCase))
             {
                 rows.Add((m, packs.GetValueOrDefault(m.Code)));
@@ -258,7 +275,12 @@ public partial class ContentScreen : MenuPage
 
         // Downloaded maps the list no longer has (or before it has loaded), so they can still be removed.
         rows.AddRange(packs.Values.OrderBy(p => p.Code, StringComparer.OrdinalIgnoreCase).Select(p => ((ContentMap?)null, (InstalledContent?)p)));
+        return rows;
+    }
 
+    private void FillMaps(ContentStore store, IReadOnlyList<InstalledContent> installed)
+    {
+        List<(ContentMap? Map, InstalledContent? Pack)> rows = Catalogue(_shownIndex, installed);
         string query = _search?.Text.Trim() ?? string.Empty;
         string category = _category is { Selected: > 0 } c ? c.GetItemText(c.Selected) : string.Empty;
         bool onlyHere = _downloadedOnly?.ButtonPressed == true;
@@ -267,7 +289,7 @@ public partial class ContentScreen : MenuPage
         {
             string code = map?.Code ?? pack!.Code;
             string title = map?.DisplayTitle ?? pack!.Code;
-            string cat = map?.Category ?? (pack!.Id.Split('/') is [var first, _] ? first : string.Empty);
+            string cat = CategoryOf(map, pack);
             MapState state = StateOf(store, map, pack);
             if ((query.Length > 0 && !title.Contains(query, StringComparison.OrdinalIgnoreCase) && !code.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
                 (category.Length > 0 && !string.Equals(cat, category, StringComparison.Ordinal)) ||
@@ -289,6 +311,9 @@ public partial class ContentScreen : MenuPage
             });
         }
     }
+
+    private static string CategoryOf(ContentMap? map, InstalledContent? pack) =>
+        map?.Category ?? (pack!.Id.Split('/') is [var first, _] ? first : string.Empty);
 
     private static bool InGameFiles(string code) =>
         ContentPaths.SvMap is { } svmap && File.Exists(Path.Combine(svmap, code, "manifest.json"));

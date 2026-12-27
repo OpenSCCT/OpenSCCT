@@ -102,6 +102,7 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $minimumTimeouts = @{
     'map-shots' = 1800.0; 'net-lobby' = 360.0; 'net-bots' = 360.0
     'play-shocker' = 240.0; 'play-merc' = 240.0; 'play-combat' = 240.0
+    'library-light' = 300.0
 }
 # Smokes that only run with a window (-All leaves them out of a headless run), and helpers another smoke starts.
 $windowOnly = @('screenshot-key', 'camera-edge', 'camera-edge-map', 'vision-pyramid', 'spy-shadow', 'surface-projector', 'detector-laser', 'golden', 'frame-rate', 'merc-status-visual', 'spy-back-light', 'laser-dot', 'spy-laser-colours', 'spy-light-colours', 'cloak-render', 'demo-xray', 'spy-first-person-visual', 'gameplay-first-use', 'gameplay-smoke-first-use', 'responsive-smoke-pool', 'merc-network-pose')
