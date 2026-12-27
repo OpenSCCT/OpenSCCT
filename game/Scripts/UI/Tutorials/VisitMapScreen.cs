@@ -24,12 +24,7 @@ public partial class VisitMapScreen : MenuPage
 
     private static string? _lastMap;
     private static PlaySide _lastSide = PlaySide.Spy;
-
-    private readonly ButtonGroup _group = new();
     private TextureRect? _portrait;
-    private Label? _side;
-    private Label? _mapName;
-    private Button? _launch;
     private ScrollContainer? _scroll;
     private string? _map;
     private BoxContainer? _row, _sideContent;
@@ -42,80 +37,7 @@ public partial class VisitMapScreen : MenuPage
     public override void _Ready()
     {
         Name = "VisitMap";
-        if (UiStyle.IsLight)
-        {
-            BuildLight();
-            return;
-        }
-
-        BuildFrame(TutorialText.Caption(Section, "TitlePage", "Visit a Map"), 1180f, responsive: true);
-        Body.AddThemeConstantOverride("separation", 14);
-        var row = _row = new BoxContainer { Name = "Row" };
-        row.AddThemeConstantOverride("separation", 14);
-        Body.AddChild(row);
-
-        VBoxContainer sideColumn = Panel(row, "Side", "Your role");
-        sideColumn.AddThemeConstantOverride("separation", 10);
-        _sideContent = new BoxContainer { Name = "SideContent", Vertical = true };
-        _sideContent.AddThemeConstantOverride("separation", 14);
-        sideColumn.AddChild(_sideContent);
-        _portrait = new TextureRect
-        {
-            Name = "Portrait", CustomMinimumSize = new Vector2(192f, 240f), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-        };
-        _sideContent.AddChild(_portrait);
-        var role = new VBoxContainer { Name = "Role", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        role.AddThemeConstantOverride("separation", 10);
-        _sideContent.AddChild(role);
-        _side = new Label { Name = "SideName", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        role.AddChild(_side);
-        role.AddChild(new Label
-        {
-            Name = "PracticeHelp", Text = "Explore alone with help paths and unlimited equipment.",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = UiStyle.Dim,
-        });
-
-        VBoxContainer mapColumn = Panel(row, "Maps", TutorialText.Caption(Section, "ImageMap.Caption", "Choose Map"));
-        mapColumn.AddThemeConstantOverride("separation", 10);
-        mapColumn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        ((Control)mapColumn.GetParent()).SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _mapName = new Label { Name = "MapName", Modulate = UiStyle.MenuFocus, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        mapColumn.AddChild(_mapName);
-        var scroll = _scroll = new ScrollContainer
-        {
-            Name = "MapScroll", FollowFocus = true, CustomMinimumSize = new Vector2(0f, 360f), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
-        mapColumn.AddChild(scroll);
-        var grid = new MapBrowserGrid();
-        mapColumn.AddChild(grid.ViewToggle);
-        mapColumn.MoveChild(grid.ViewToggle, 1);
-        scroll.AddChild(grid);
-
-        MapCatalog maps = MapImages.Default;
-        List<MapCatalogEntry> visitable = Visitable(maps);
-        foreach (MapCatalogEntry entry in visitable)
-        {
-            Tile(grid, maps, entry.Id);
-        }
-
-        if (visitable.Count == 0)
-        {
-            mapColumn.AddChild(new Label { Text = "No converted map to visit (convert the maps first).", Modulate = UiStyle.Dim, AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        }
-
-        PageButton("Back", () => TutorialsScreen.Show(GetTree()), "Back");
-        PageButton(TutorialText.Caption(Section, "ButtonY", "Switch Team"), SwitchTeam, "SwitchTeam");
-        _launch = PageButton(TutorialText.Caption(Section, "ButtonA", "Launch"), Launch, "Launch");
-
-        string? pick = _lastMap is not null && visitable.Exists(e => Same(e.Id, _lastMap)) ? _lastMap
-            : visitable.Exists(e => Same(e.Id, FirstMap)) ? FirstMap
-            : visitable.Count > 0 ? visitable[0].Id : null;
-        Select(pick);
-        ShowSide();
-        Fit();
-        _launch.GrabFocus();
+        BuildLight();
     }
 
     public override void _Process(double delta)
@@ -156,25 +78,10 @@ public partial class VisitMapScreen : MenuPage
         return list;
     }
 
-    private Button Tile(MapBrowserGrid grid, MapCatalog maps, string id)
-    {
-        string title = MapTitles.Of(maps, id);
-        var tile = grid.AddMap(maps, id, title);
-        tile.ToggleMode = true;
-        tile.ButtonGroup = _group;
-        tile.Pressed += () => Select(id);
-        tile.SetMeta("map", id);
-        return tile;
-    }
-
     private void Select(string? id)
     {
         _map = id;
         _lastMap = id ?? _lastMap;
-        if (_mapName is not null)
-        {
-            _mapName.Text = id is null ? string.Empty : MapTitles.Of(MapImages.Default, id);
-        }
 
         foreach (Node node in FindChildren("Map_*", "Button", true, false))
         {
@@ -182,11 +89,6 @@ public partial class VisitMapScreen : MenuPage
             {
                 b.SetPressedNoSignal(id is not null && Same(b.GetMeta("map").AsString(), id));
             }
-        }
-
-        if (_launch is not null)
-        {
-            _launch.Disabled = id is null;
         }
     }
 
@@ -205,12 +107,6 @@ public partial class VisitMapScreen : MenuPage
         {
             // TeamInfo.MaterialOfMesh[0]: the side's picture, the equipment page's portrait here (character art: both looks).
             _portrait.Texture = UiStyle.Assets?.Texture("GUIContent", merc ? "MN_DEFperso" : "MN_ATTperso");
-        }
-
-        if (_side is not null)
-        {
-            _side.Text = merc ? "Mercenary" : "Spy";
-            _side.Modulate = UiStyle.SideColour(merc ? HudSide.Merc : HudSide.Spy);
         }
     }
 

@@ -39,34 +39,7 @@ public partial class LoadingScreen : MenuPage
     public override void _Ready()
     {
         Name = "Loading";
-        if (UiStyle.IsLight)
-        {
-            BuildLight();
-            return;
-        }
-
-        BuildFrame("Loading...", 760f);
-        MapCatalog catalog = Maps ?? MapImages.Default;
-        string title = MapTitles.Of(catalog, Map);
-        Body.AddChild(new Label { Name = "Heading", Text = "Loading " + title, HorizontalAlignment = HorizontalAlignment.Center, Modulate = UiStyle.MenuFocus });
-        var picture = new MapThumb(new Vector2(360f, 360f), scaleWithViewport: true) { Name = "MapPicture", SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
-        picture.SetMap(MapImages.Loading(catalog, Map, Merc), title);
-        Body.AddChild(picture);
-        var modeRow = new HBoxContainer { Name = "ModeRow", Alignment = BoxContainer.AlignmentMode.Center };
-        modeRow.AddChild(new TextureRect
-        {
-            Name = "ModeImage", CustomMinimumSize = new Vector2(96f, 96f), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            Texture = UiStyle.Assets?.Texture("common", Mode switch
-            {
-                EGameMode.GM_DiskHunt => "L_diskhunt",
-                EGameMode.GM_DeathMatch or EGameMode.GM_MercDeathMatch => "L_Death",
-                _ => "L_Story",
-            }),
-        });
-        modeRow.AddChild(new Label { Name = "Mode", Text = LobbySetup.ModeName(Mode), Modulate = UiStyle.MenuTitle, VerticalAlignment = VerticalAlignment.Center });
-        Body.AddChild(modeRow);
-        Body.AddChild(LoadingTip.Label(LoadingTip.Pick(Merc)));
+        BuildLight();
     }
 
     public override void _Process(double delta)

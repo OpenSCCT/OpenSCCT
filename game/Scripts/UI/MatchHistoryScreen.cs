@@ -229,7 +229,7 @@ public partial class MatchHistoryScreen : MenuPage
             MouseFilter = MouseFilterEnum.Ignore,
         };
         label.AddThemeFontSizeOverride("font_size", dim ? 14 : 16);
-        if (!UiStyle.IsOriginal && UiArt.CaptionFont is { } font) label.AddThemeFontOverride("font", font);
+        if (UiArt.CaptionFont is { } font) label.AddThemeFontOverride("font", font);
         parent.AddChild(label);
         return label;
     }

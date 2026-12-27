@@ -64,8 +64,6 @@ public partial class ResultsScreen : Control
     {
         Theme = UiStyle.MenuTheme;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        bool light = UiStyle.IsLight;
-        if (!light) AddChild(UiStyle.MenuBackdrop());
         MatchResult result = Result ?? new MatchResult { Reason = MatchEndReason.Aborted };
 
         // Online the banner already played over the world for the 10 s before the end menu (the HUD's P_EndGame,
@@ -77,124 +75,7 @@ public partial class ResultsScreen : Control
             AddChild(_canvas);
         }
 
-        if (light)
-        {
-            BuildLight(result);
-            return;
-        }
-
-        var scroll = new ScrollContainer
-        {
-            Name = "ResultsScroll", AnchorRight = 1f, AnchorBottom = 1f,
-            OffsetLeft = 24f, OffsetTop = 24f, OffsetRight = -24f, OffsetBottom = -24f,
-            HorizontalScrollMode = ScrollContainer.ScrollMode.ShowNever,
-        };
-        AddChild(scroll);
-        var centre = new CenterContainer { Name = "Centre", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
-        scroll.AddChild(centre);
-        var column = new VBoxContainer { Name = "Column" };
-        column.AddThemeConstantOverride("separation", 10);
-        centre.AddChild(column);
-        void Fit() => column.CustomMinimumSize = new Vector2(Math.Min(result.Scoreboard is null ? 820f : 1380f, Math.Max(1f, Size.X - 66f)), 0f);
-        Resized += Fit;
-        Fit();
-        _column = column;
-        string headline = result.Winner switch
-        {
-            HudSide.Spy => "SPIES WIN",
-            HudSide.Merc => "MERCENARIES WIN",
-            _ => "NO WINNER",
-        };
-
-        // Merc Deathmatch has one side: Reloaded names the player with the most kills instead.
-        string? deathmatch = result.DeathmatchLine();
-        Headline = deathmatch is not null
-            ? UiStyle.Title(deathmatch, UiStyle.SideColour(HudSide.Merc))
-            : UiStyle.Title(headline, result.Winner is { } w ? UiStyle.SideColour(w) : UiStyle.Text);
-        Headline.Name = "Headline";
-        Headline.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        column.AddChild(Headline);
-        string detail = MatchResult.ReasonText(result.Reason);
-        if (result.ObjectivesTotal > 0)
-        {
-            detail += string.Create(CultureInfo.InvariantCulture, $" - objectives {result.ObjectivesTaken} / {result.ObjectivesTotal}");
-        }
-
-        column.AddChild(new Label { Name = "Reason", Text = detail, HorizontalAlignment = HorizontalAlignment.Center, Modulate = UiStyle.Dim,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart });
-
-        Table = new GridContainer { Name = "Table", Columns = 6 };
-        Table.AddThemeConstantOverride("h_separation", 28);
-        foreach (string head in new[] { "Player", "Side", "Score", "Kills", "Deaths", "Objectives" })
-        {
-            Table.AddChild(new Label { Text = head, Modulate = UiStyle.Dim });
-        }
-
-        foreach (MatchResultRow row in result.Rows)
-        {
-            Color c = row.IsLocal ? UiStyle.SideColour(row.Side) : UiStyle.Text;
-            AddNameCell(row.Name, row.Rank, c);
-            AddCell(row.Side == HudSide.Spy ? "Spy" : "Merc", c);
-            AddCell(row.Score.ToString(CultureInfo.InvariantCulture), c);
-            AddCell(row.Kills.ToString(CultureInfo.InvariantCulture), c);
-            AddCell(row.Deaths.ToString(CultureInfo.InvariantCulture), c);
-            AddCell(row.Objectives.ToString(CultureInfo.InvariantCulture), c);
-        }
-
-        if (result.Scoreboard is { } scoreboard)
-        {
-            Table.Visible = false;
-            column.AddChild(new RoundScoreboardView { Scoreboard = scoreboard, LocalParticipantId = result.LocalParticipantId, Detailed = true, Maps = Online?.Maps });
-        }
-        column.AddChild(Table);
-        // Online, the original's end menu: Next (ready for the next game of the series, or the lobby) and Leave.
-        RematchButton = UiStyle.MenuButton(Online is null ? "Rematch" : "Next", Rematch, "Rematch");
-        RematchButton.Disabled = result.Request is null && Online is null;
-        MenuButton = UiStyle.MenuButton(Online is null ? "Main menu" : "Leave", ToMainMenu, "MainMenu");
-        column.AddChild(RematchButton);
-        if (Online is { } online)
-        {
-            Waiting = new Label { Name = "Waiting", HorizontalAlignment = HorizontalAlignment.Center, Modulate = UiStyle.Dim,
-                AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            column.AddChild(Waiting);
-            VBoxContainer demo = LobbyPanels.Card(column, "MatchDemo", "Match demo");
-            _demoPanel = (Control)demo.GetParent();
-            _demoStatus = LobbyPanels.Text();
-            _demoStatus.Name = "DemoStatus";
-            demo.AddChild(_demoStatus);
-            _demoHint = LobbyPanels.Text("Stay connected until saving finishes. You can watch this match later from Demos.");
-            _demoHint.Name = "DemoHint";
-            _demoHint.Modulate = UiStyle.Dim;
-            _demoHint.AddThemeFontSizeOverride("font_size", 14);
-            demo.AddChild(_demoHint);
-            _demoFolder = LobbyPanels.Button("Open demos folder", () => OS.ShellOpen(Play.Demo.DemoLibrary.SavedFolder), "DemoFolder");
-            demo.AddChild(_demoFolder);
-            LobbyButton = UiStyle.MenuButton("Back to lobby", online.BackToLobby, "BackToLobby");
-            LobbyButton.Visible = online.Lobby.CanControl;
-            column.AddChild(LobbyButton);
-            online.Changed += RefreshWaiting;
-            RefreshWaiting();
-        }
-
-        column.AddChild(MenuButton);
-        if (RememberAward())
-        {
-            Unlocks = new Label
-            {
-                Name = "Unlocks", HorizontalAlignment = HorizontalAlignment.Center, Modulate = UiStyle.MenuFocus,
-                AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false,
-            };
-            column.AddChild(Unlocks);
-        }
-
-        if (_banner is not null)
-        {
-            column.Visible = false;
-        }
-        else
-        {
-            MenuButton.GrabFocus();
-        }
+        BuildLight(result);
     }
 
     /// <summary>Online and signed in: notes what the account had, to tell what the round earned. False when nobody is asked.</summary>
@@ -440,31 +321,6 @@ public partial class ResultsScreen : Control
 
         MenuButton?.GrabFocus();
     }
-
-    /// <summary>The player's name, with his rank emblem and level before it when he has one.</summary>
-    private void AddNameCell(string name, int rank, Color colour)
-    {
-        PlayerRank r = PlayerRank.Unpack(rank);
-        if (r.IsNone)
-        {
-            Table!.AddChild(NameLabel(name, colour));
-            return;
-        }
-
-        var cell = new HBoxContainer();
-        cell.AddThemeConstantOverride("separation", 8);
-        cell.AddChild(new RankBadge(22).Show(r));
-        cell.AddChild(NameLabel(name, colour));
-        Table!.AddChild(cell);
-    }
-
-    private void AddCell(string text, Color colour) => Table!.AddChild(new Label { Text = text, Modulate = colour });
-
-    private static Label NameLabel(string name, Color colour) => new()
-    {
-        Text = name, Modulate = colour, CustomMinimumSize = new Vector2(120f, 0f),
-        AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill,
-    };
 
     public override void _ExitTree()
     {

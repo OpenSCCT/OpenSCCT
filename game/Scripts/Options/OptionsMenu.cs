@@ -103,66 +103,7 @@ public partial class OptionsMenu : Control
     private void Build()
     {
         EnsureDrafts();
-        if (UiStyle.IsLight)
-        {
-            BuildLight();
-            return;
-        }
-
-        Theme = UiStyle.Theme;
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        if (Overlay)
-        {
-            var dim = new ColorRect { Name = "Dim", Color = new Color(0f, 0f, 0f, 0.8f) };
-            dim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-            AddChild(dim);
-        }
-        else
-        {
-            AddChild(UiStyle.Backdrop());
-        }
-
-        AddChild(BuildLabel.Corner());
-
-        VBoxContainer column = Frame();
-        column.AddChild(UiStyle.Title("OPTIONS", HudK.SpyColour));
-        GridContainer player = Grid("Player");
-        bool account = PlayerRow(player);
-        column.AddChild(player);
-        if (account)
-        {
-            column.AddChild(new Label
-            {
-                Name = "AccountNameNote", Text = "Your account name; change it on the Account page.", Modulate = UiStyle.Dim,
-            });
-        }
-
-        _tabs = CreateTabs();
-        column.AddChild(_tabs);
-
-        _note = new Label { Name = "Note", Modulate = UiStyle.Dim, Text = EnhancedImportStartup.TakeResult() ?? _edit.LoadNote, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        column.AddChild(_note);
-        _dirtyLabel = Help("All changes applied");
-        column.AddChild(_dirtyLabel);
-        var buttons = new HBoxContainer { Name = "Buttons", Alignment = BoxContainer.AlignmentMode.Center };
-        foreach (Button b in new[]
-                 {
-                     UiStyle.MenuButton("Apply", () => Save(), "Save"),
-                     UiStyle.MenuButton("Save & Close", SaveAndClose, "SaveAndClose"),
-                     UiStyle.MenuButton("Reset all", ConfirmDefaults, "Defaults"),
-                     UiStyle.MenuButton("Import from Enhanced", PickEnhancedInstall, "ImportEnhanced"),
-                     UiStyle.MenuButton("Back", Back, "Back"),
-                 })
-        {
-            b.CustomMinimumSize = new Vector2(160f, 44f);
-            buttons.AddChild(b);
-        }
-
-        column.AddChild(buttons);
-        _footer = buttons;
-        LoadLayout(_bindingSide);
-        _layoutSize = new Vector2(-1, -1);
-        UpdateLayout();
+        BuildLight();
     }
 
     /// <summary>The player's name. True when it is an account's, which changes on the Account page.</summary>
@@ -238,8 +179,6 @@ public partial class OptionsMenu : Control
         return column;
     }
 
-    private HBoxContainer? _footer;
-
     private float FrameWidth => MathF.Min(1500f, MathF.Max(0f, Size.X - 32f));
 
     /// <summary>Keep controls readable on narrow windows without spreading settings across an ultrawide screen.</summary>
@@ -272,14 +211,6 @@ public partial class OptionsMenu : Control
                 if (control is Label label) label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             }
         }
-        // Five buttons of the usual width do not fit an 800 pixel wide picture: there each is as wide as its words.
-        foreach (Button button in _footer?.GetChildren().OfType<Button>() ?? [])
-        {
-            button.CustomMinimumSize = new Vector2(width < 900f ? 0f : 160f, 44f);
-            if (width < 900f) button.AddThemeFontSizeOverride("font_size", 16);
-            else button.RemoveThemeFontSizeOverride("font_size");
-        }
-
         if (_crosshairTop is not null) _crosshairTop.Vertical = width < 1000f;
         UpdateBindingEditorLayout();
     }

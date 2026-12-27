@@ -41,7 +41,6 @@ public sealed class AccountLightSmoke : SmokeTest
 
     private readonly List<string> _problems = [];
     private readonly List<string> _links = [];
-    private UiLook _before;
     private string? _title;
     private string _copied = string.Empty;
     private bool _browser, _wide;
@@ -62,9 +61,7 @@ public sealed class AccountLightSmoke : SmokeTest
         {
             case 0:
                 if (!AccountSettings.Isolated) return SmokeResult.Fail("this check needs isolated settings");
-                _before = UiStyle.Look;
                 _title = SettingsStore.Current.Title;
-                UiStyle.Look = UiLook.Light;
                 return Go(1);
             case 1:
                 if (_frames == 1) Open(tree, States[_state], Sizes[_size]);
@@ -108,7 +105,6 @@ public sealed class AccountLightSmoke : SmokeTest
 
     private SmokeResult Finish(SceneTree tree)
     {
-        UiStyle.Look = _before;
         MenuDashboardService.Get(tree).SetPreview(null);
         Expect(SettingsStore.Current.Title == _title, "a preview changed the saved title");
         return _problems.Count == 0
@@ -122,7 +118,7 @@ public sealed class AccountLightSmoke : SmokeTest
     {
         Resize(tree, size);
         MenuDashboardSnapshot data = MenuLightSmoke.Preview("waiting");
-        MenuDashboardSnapshot longer = MenuLayoutSmoke.PreviewSnapshot();
+        MenuDashboardSnapshot longer = FixtureDashboard.PreviewSnapshot();
         MenuDashboardService.Get(tree).SetPreview(state switch
         {
             "news" => data with { Changelog = new(longer.Changelog.Value! with { Unavailable = false }) },
@@ -346,7 +342,7 @@ public sealed class AccountLightSmoke : SmokeTest
         if (_frames < SettleFrames * 2) return SmokeResult.Running;
         Expect(!scroll.GetVScrollBar().Visible || scroll.ScrollVertical > 0, "Page Down did not scroll the notes");
         // New data keeps the release that is being read.
-        MenuDashboardSnapshot old = MenuLayoutSmoke.PreviewSnapshot();
+        MenuDashboardSnapshot old = FixtureDashboard.PreviewSnapshot();
         MenuDashboardService.Get(tree).SetPreview(MenuLightSmoke.Preview("waiting") with { Changelog = old.Changelog });
         Expect(Chosen(page) == "v0.9.3" && Shown(page, "FeedStatus"), "new data changed the release");
         Press(tree, Key.Escape);

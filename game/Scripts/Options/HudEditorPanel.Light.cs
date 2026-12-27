@@ -13,7 +13,6 @@ public partial class HudEditorPanel
 
     private void DressLight()
     {
-        if (!Light) return;
         UiLight.StyleField(_search);
         _search.AccessibilityName = "Find a HUD element";
         _preview.AccessibilityName = "HUD picture";
@@ -58,7 +57,6 @@ public partial class HudEditorPanel
 
     private void DressLightRows()
     {
-        if (!Light) return;
         _elementRows.AddThemeConstantOverride("separation", 2);
         foreach (Button row in _elementButtons.Values)
         {

@@ -9,7 +9,7 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// The "In the light" Options: every page from 800×600 to 5120×1440, every setting of the other look with the same choices,
+/// The "In the light" Options: every page from 800×600 to 5120×1440, every setting on a page,
 /// then the keys, the mouse, a changed key with its questions, the brightness test and leaving with unsaved changes.
 /// </summary>
 public sealed class OptionsLightSmoke : SmokeTest
@@ -24,7 +24,6 @@ public sealed class OptionsLightSmoke : SmokeTest
     private readonly List<(int Tab, int Section, string Name)> _pages = [];
     private Dictionary<string, string> _settings = [];
     private HashSet<string> _buttons = [];
-    private UiLook _before;
     private OptionsMenu? _menu;
     private int _page, _size, _frames, _stage;
 
@@ -39,15 +38,12 @@ public sealed class OptionsLightSmoke : SmokeTest
         {
             case 0:
                 if (!SettingsStore.Isolated) return SmokeResult.Fail("this check needs isolated settings");
-                _before = UiStyle.Look;
-                UiStyle.Look = UiLook.Modern;
-                _menu = (OptionsMenu)FrontEnd.ShowOptions(tree);
-                _settings = Settings(_menu);
-                _buttons = Buttons(_menu);
-                UiStyle.Look = UiLook.Light;
                 Resize(tree, Sizes[0]);
                 _menu = (OptionsMenu)FrontEnd.ShowOptions(tree);
                 CheckNothingLost(_menu);
+                _problems.AddRange(BindingEditorChecks.Run(_menu));
+                SettingsStore.Reset(new GameSettings());
+                _menu = (OptionsMenu)FrontEnd.ShowOptions(tree);
                 // Whatever pages there are, each has its way in.
                 foreach (Control tab in _menu.Tabs!.GetChildren().OfType<Control>())
                     Expect(_menu.FindChildren("Page_*", nameof(Button), true, false).OfType<LightButton>().Any(b => b.Name == "Page_" + string.Concat(tab.Name.ToString().Select(c => char.IsLetterOrDigit(c) ? c : '_'))), "no way to the page " + tab.Name);
@@ -118,18 +114,10 @@ public sealed class OptionsLightSmoke : SmokeTest
 
     private void CheckNothingLost(OptionsMenu light)
     {
-        Dictionary<string, string> now = Settings(light);
-        Expect(_settings.Count > 100, $"only {_settings.Count} settings were found in the other look");
-        foreach ((string key, string what) in _settings)
-        {
-            if (!now.TryGetValue(key, out string? there)) _problems.Add("the setting " + key + " is missing");
-            else if (there != what) _problems.Add($"{key} was {what} and is {there}");
-        }
-
-        // A control that was built but lies on no page is lost too.
+        _settings = Settings(light);
+        Expect(_settings.Count > 100, $"only {_settings.Count} settings were found");
+        // A control that was built but lies on no page is lost.
         foreach ((string key, Control control) in light.Controls) Expect(control.IsInsideTree() && light.IsAncestorOf(control), key + " is on no page");
-        HashSet<string> buttons = Buttons(light);
-        foreach (string name in _buttons.Where(n => !buttons.Contains(n))) _problems.Add("the button " + name + " is missing");
     }
 
     private static Dictionary<string, string> Settings(OptionsMenu menu)
@@ -156,11 +144,6 @@ public sealed class OptionsLightSmoke : SmokeTest
         Button button => "a button " + button.Text,
         _ => control.GetType().Name,
     };
-
-    private static HashSet<string> Buttons(OptionsMenu menu) =>
-        [.. menu.FindChildren("*", nameof(Button), true, false).OfType<Button>().Select(b => b.Name.ToString()).Where(n => !n.StartsWith('@') && !n.StartsWith("Category", StringComparison.Ordinal) && !n.StartsWith("BindingCategory", StringComparison.Ordinal) &&
-            // The other look's ways to a category and to the crosshair's picture. Here a list and the picture itself are always in sight.
-            !n.StartsWith("SettingsCategory_", StringComparison.Ordinal) && !n.StartsWith("MouseAimCategory", StringComparison.Ordinal) && n != "CrosshairShowPreview")];
 
     // ---- the pages ------------------------------------------------------------------------------------------
 
@@ -475,9 +458,8 @@ public sealed class OptionsLightSmoke : SmokeTest
         if (GodotObject.IsInstanceValid(over)) over.Free();
         Expect(under.FocusBehaviorRecursive != Control.FocusBehaviorRecursiveEnum.Disabled, "the page under Options stays without keys");
         host.Free();
-        UiStyle.Look = _before;
         return _problems.Count == 0
-            ? SmokeResult.Pass($"{_pages.Count} pages at {Sizes.Length} window sizes, all {_settings.Count} settings of the other look, keys, mouse, bindings, brightness test and questions")
+            ? SmokeResult.Pass($"{_pages.Count} pages at {Sizes.Length} window sizes, all {_settings.Count} settings, keys, mouse, bindings, brightness test and questions")
             : SmokeResult.Fail(string.Join("; ", _problems.Distinct().Take(40)));
     }
 

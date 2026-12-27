@@ -30,9 +30,6 @@ public partial class StrategicMapScreen : MenuPage
 
     private readonly StrategicMapModel _model;
     private StrategicMapView? _view;
-    private Label? _floor;
-    private BoxContainer? _row;
-    private Control? _floors, _legend;
     private double _timer;
 
     public StrategicMapScreen(StrategicMapData data)
@@ -55,66 +52,13 @@ public partial class StrategicMapScreen : MenuPage
     [PortOf("def:GUI.StrategicMap", Spec = "spec/hud/strategic-map.md#rules")]
     public override void _Ready()
     {
-        if (UiStyle.IsLight)
-        {
-            BuildLight();
-            return;
-        }
-
-        BuildFrame(PageTitle, 1320f);
-        float side = Math.Clamp(GetViewportRect().Size.Y * 0.58f, 256f, 760f);
-
-        var row = new BoxContainer { Name = "Row", Alignment = BoxContainer.AlignmentMode.Center };
-        _row = row;
-        row.AddThemeConstantOverride("separation", 24);
-        Body.AddChild(row);
-
-        // GUI.StrategicMap: Up above Down, at the picture's lower left; shown only for a map with more than one floor.
-        var floors = new VBoxContainer { Name = "Floors", CustomMinimumSize = new Vector2(150f, 0f), SizeFlagsVertical = SizeFlags.ShrinkEnd };
-        _floors = floors;
-        floors.AddThemeConstantOverride("separation", 8);
-        row.AddChild(floors);
-        if (_model.HasFloorButtons)
-        {
-            _floor = new Label { Name = "FloorCaption", HorizontalAlignment = HorizontalAlignment.Center, Modulate = UiStyle.MenuFocus };
-            floors.AddChild(_floor);
-            floors.AddChild(FloorButton(UpCaption, () => _model.Up(Now().You, Now().Mates)));
-            floors.AddChild(FloorButton(DownCaption, () => _model.Down(Now().You, Now().Mates)));
-        }
-
-        _view = new StrategicMapView(_model) { Name = "Map", CustomMinimumSize = new Vector2(side, side) };
-        row.AddChild(_view);
-
-        VBoxContainer legend = Panel(row, "Legend", null, 300f);
-        _legend = legend.GetParent<Control>();
-        legend.GetParent<Control>().SizeFlagsVertical = SizeFlags.ShrinkBegin;
-        legend.AddChild(new Label
-        {
-            Name = "LegendText", Text = _model.Data.Legend, AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            CustomMinimumSize = new Vector2(300f, 0f), Modulate = UiStyle.MenuText,
-        });
-
-        PageButton("Back", Close, "Back").CallDeferred(Control.MethodName.GrabFocus);
-
-        StrategicMapLive live = Now();
-        _model.Open(live.You, live.Mates);
-        Refresh();
+        BuildLight();
     }
 
     public override void _Process(double delta)
     {
         base._Process(delta);
-        if (_light) ProcessLight();
-        else if (_row is not null && _view is not null && _floors is not null && _legend is not null)
-        {
-            float width = Math.Min(PreferredBodyWidth, AvailableBodyWidth);
-            float reserved = _floors.GetCombinedMinimumSize().X + _legend.GetCombinedMinimumSize().X + 2 * _row.GetThemeConstant("separation");
-            _row.Vertical = width < reserved + 400f;
-            float side = Math.Min(Math.Clamp(GetViewportRect().Size.Y * 0.58f, 256f, 760f),
-                _row.Vertical ? width : Math.Max(1f, width - reserved));
-            _view.CustomMinimumSize = new Vector2(side, side);
-            _view.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
-        }
+        ProcessLight();
         _timer += delta;
         if (_timer < StrategicMapModel.TimerSeconds)
         {
@@ -130,7 +74,7 @@ public partial class StrategicMapScreen : MenuPage
 
     public override void _Input(InputEvent @event)
     {
-        if (_light) LightInput(@event);
+        LightInput(@event);
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -168,33 +112,9 @@ public partial class StrategicMapScreen : MenuPage
         }
     }
 
-    private Button FloorButton(string caption, Func<bool> press)
-    {
-        Button b = UiStyle.MenuButton(caption, () =>
-        {
-            if (press())
-            {
-                Refresh();
-            }
-        }, caption);
-        b.CustomMinimumSize = new Vector2(150f, 40f);
-        return b;
-    }
-
     private void Refresh()
     {
-        if (_light)
-        {
-            RefreshLight();
-            return;
-        }
-
-        if (_floor is not null)
-        {
-            _floor.Text = $"Floor {_model.FloorIndex + 1} / {_model.Data.Floors.Count}";
-        }
-
-        _view?.QueueRedraw();
+        RefreshLight();
     }
 }
 
@@ -311,17 +231,10 @@ public partial class StrategicMapView : Control
     {
         Vector2 at = inner.Position + new Vector2(m.U, m.V) * inner.Size;
         DrawSetTransform(at, m.Angle, Vector2.One);
-        if (UiStyle.IsOriginal && UiStyle.Assets?.Texture("Menu_PC", "YouAreHereTexPC") is { } tex)
-        {
-            DrawTextureRect(tex, new Rect2(new Vector2(-size, -size) * 0.5f, new Vector2(size, size)), false, colour);
-        }
-        else
-        {
-            // A dot with a view cone opening the way the player faces (0: right).
-            float r = size * 0.5f;
-            DrawColoredPolygon([new Vector2(0f, 0f), new Vector2(r * 1.6f, -r * 0.9f), new Vector2(r * 1.6f, r * 0.9f)], colour with { A = colour.A * 0.45f });
-            DrawCircle(Vector2.Zero, r * 0.45f, colour);
-        }
+        // A dot with a view cone opening the way the player faces (0: right).
+        float r = size * 0.5f;
+        DrawColoredPolygon([new Vector2(0f, 0f), new Vector2(r * 1.6f, -r * 0.9f), new Vector2(r * 1.6f, r * 0.9f)], colour with { A = colour.A * 0.45f });
+        DrawCircle(Vector2.Zero, r * 0.45f, colour);
 
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
     }
@@ -329,13 +242,6 @@ public partial class StrategicMapView : Control
     private void DrawMate(Rect2 inner, StrategicMapMarker m, float size, Color colour)
     {
         Vector2 at = inner.Position + new Vector2(m.U, m.V) * inner.Size;
-        if (UiStyle.IsOriginal && UiStyle.Assets?.Texture("Menu_PC", "ButtonWhite") is { } tex)
-        {
-            DrawSetTransform(at, m.Angle, Vector2.One);
-            DrawTextureRect(tex, new Rect2(new Vector2(-size, -size) * 0.5f, new Vector2(size, size)), false, colour);
-            DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
-            return;
-        }
 
         DrawCircle(at, size * 0.16f, colour);
         DrawArc(at, size * 0.26f, 0f, Mathf.Tau, 24, colour, 1.5f);

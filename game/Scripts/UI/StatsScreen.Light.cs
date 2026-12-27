@@ -40,7 +40,6 @@ public partial class StatsScreen
     private readonly List<LightMatchRow> _matchRows = [];
     private readonly List<LightStatCard> _statCards = [];
     private readonly List<Label> _captions = [];
-    private bool _light;
     private LightCareerFrame? _frame;
     private HBoxContainer? _overviewPart, _statsPart, _sideCards, _cardColumns, _levelLine;
     private VBoxContainer? _profileSide, _unlockSide, _unlockList, _matchList, _statsNav, _statsSide, _profileText;
@@ -67,7 +66,6 @@ public partial class StatsScreen
 
     private void BuildLight()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         ProgressSourceBar.FollowSession(GetTree());
         _service = AccountService.Get(GetTree());

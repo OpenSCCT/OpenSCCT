@@ -69,9 +69,6 @@ public partial class SessionRowsView : VBoxContainer
         foreach (SpinBox number in _numbers.Values) number.Apply();
     }
 
-    /// <summary>Blinking of values the host changed (clients), or null.</summary>
-    public LobbyRoomModel? Blink { get; set; }
-
     /// <summary>The host edits; others read.</summary>
     public bool Editable
     {
@@ -237,18 +234,6 @@ public partial class SessionRowsView : VBoxContainer
         var column = new VBoxContainer { Name = "Column" };
         frame.AddChild(column);
         return column;
-    }
-
-    /// <summary>Place form controls in the host page's sections while retaining their shared model binding.</summary>
-    public void MoveRowsTo(Container parent, params SessionRow[] rows)
-    {
-        ArgumentNullException.ThrowIfNull(parent);
-        foreach (SessionRow row in rows)
-        {
-            if (!_rows.TryGetValue(row, out Control? line)) continue;
-            line.GetParent()?.RemoveChild(line);
-            parent.AddChild(line);
-        }
     }
 
     private Control MakeFormRow(SessionRow row)
@@ -525,20 +510,6 @@ public partial class SessionRowsView : VBoxContainer
             // Use the viewport, not our minimum-inflated width, so a row can recover after shrinking.
             float width = GetParent() is ScrollContainer scroll ? scroll.Size.X : GetViewportRect().Size.X;
             _columns.Vertical = width < (_compact ? 1080f : 1200f);
-        }
-        if (Blink is null)
-        {
-            return;
-        }
-
-        double now = Time.GetTicksMsec() / 1000.0;
-        foreach ((SessionRow row, Control line) in _rows)
-        {
-            float a = Blink.Lit(row, now) ? 1f : 0.15f;
-            if (!Mathf.IsEqualApprox(line.Modulate.A, a))
-            {
-                line.Modulate = new Color(1f, 1f, 1f, a);
-            }
         }
     }
 

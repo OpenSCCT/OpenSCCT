@@ -19,7 +19,6 @@ public partial class GearMenu : MenuPage
         Accent = new("a5edba"), TextColour = new("edf3f3"), Muted = new("9aaeb6");
     private GearMenuModel? _model;
     private bool _waitingForTeam;
-    private Button? _switchTeam;
     private readonly List<Action> _refreshSelections = new();
     public Func<GearMenuModel?>? TeamModelSource { get; init; }
     private Category _category;
@@ -44,72 +43,20 @@ public partial class GearMenu : MenuPage
 
     public override void _Ready()
     {
-        if (UiStyle.IsLight)
-        {
-            BuildLight();
-            return;
-        }
-
-        BuildFrame("Equipment", 1380f, responsive: true);
-        PageButton("Cancel", () => Closed?.Invoke(), "Cancel");
-        var swap = PageButton(_model?.Spy == true ? "Switch to Merc" : "Switch to Spy",
-            () => { if (CanSwitchTeam) { _waitingForTeam = true; TeamSwapRequested?.Invoke(); } }, "SwitchTeam");
-        _switchTeam = swap;
-        swap.Disabled = !CanSwitchTeam;
-        swap.TooltipText = CanSwitchTeam ? "Change sides and use that team's loadout." : "Teams can be changed in the lobby or practice.";
-        PageButton("Reset loadout", () => { _model?.Reset(); Rebuild(); }, "Reset");
-        PageButton("Apply loadout", () => { if (_model is { } m) Applied?.Invoke(m); }, "OK");
-        Resized += Rebuild;
-        Rebuild();
+        BuildLight();
     }
 
     private int _framesToTop;
 
     public override void _Input(InputEvent e)
     {
-        if (_light)
-        {
-            LightInput(e);
-            return;
-        }
-
-        if (OwnKeys && IsVisibleInTree() && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
-        {
-            GetViewport().SetInputAsHandled();
-            Closed?.Invoke();
-        }
+        LightInput(e);
     }
 
     public override void _Process(double delta)
     {
         base._Process(delta);
-        if (_light)
-        {
-            ProcessLight();
-            return;
-        }
-
-        if (_waitingForTeam && TeamModelSource?.Invoke() is { } next && next.Spy != _model?.Spy)
-        {
-            _waitingForTeam = false;
-            _model = next;
-            _category = next.Spy ? Category.Gadget : Category.Primary;
-            _slot = 0;
-            _inspected = _focusAfterBuild = "";
-            if (_switchTeam is not null) _switchTeam.Text = next.Spy ? "Switch to Merc" : "Switch to Spy";
-            Rebuild();
-        }
-        // The first tile takes the focus before the page is laid out, which scrolled the page to its end.
-        if (_framesToTop > 0 && --_framesToTop == 0)
-        {
-            for (Node? parent = Body?.GetParent(); parent is not null; parent = parent.GetParent())
-                if (parent is ScrollContainer scroll) { scroll.ScrollVertical = 0; break; }
-        }
-
-        float gap = LayoutSize.X < 1000 ? 12 : 24;
-        float width = Math.Min(220f, (Math.Min(1100f, LayoutSize.X - 48f) - gap * 3f) / 4f);
-        foreach (Button button in PageButtons)
-            button.CustomMinimumSize = new Vector2(width, 44f);
+        ProcessLight();
     }
 
     private void Rebuild()

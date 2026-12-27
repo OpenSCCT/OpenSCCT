@@ -18,7 +18,6 @@ public partial class AchievementsScreen
 {
     private readonly List<(Achievement Item, LightCosmeticTile Tile)> _lightTiles = [];
     private readonly List<(AchievementCategory? Category, LightValueRow Row)> _groupRows = [];
-    private bool _light;
     private LightCareerFrame? _frame;
     private HBoxContainer? _lightBody;
     private VBoxContainer? _groupList, _tileSide;
@@ -32,7 +31,6 @@ public partial class AchievementsScreen
 
     private void BuildLight()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         ProgressSourceBar.FollowSession(GetTree());
         _service = AccountService.Get(GetTree());

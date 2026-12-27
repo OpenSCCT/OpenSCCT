@@ -30,7 +30,7 @@ public sealed class HelpFeedbackSmoke : SmokeTest
     private Control? _page;
     private Button? _entry;
     private HelpFeedbackScreen? _help;
-    private LobbyLayoutSmoke.FixtureLobby? _lobby;
+    private FixtureLobby? _lobby;
     private Node? _currentScene;
     private ProjectLinkActions? _actions;
     private string _opened = "", _copied = "";
@@ -200,7 +200,7 @@ public sealed class HelpFeedbackSmoke : SmokeTest
         }
         else if (_case is 1 or 2)
         {
-            _lobby = new LobbyLayoutSmoke.FixtureLobby { CanControl = _case == 1 };
+            _lobby = new FixtureLobby { CanControl = _case == 1 };
             _lobby.SetReady(true);
             var menu = new LobbyRoomScreen { Session = _lobby, HelpActions = _actions };
             _viewport.AddChild(menu); _page = menu; _entry = menu.HelpButton;

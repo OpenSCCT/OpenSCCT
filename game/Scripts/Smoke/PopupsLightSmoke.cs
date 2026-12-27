@@ -41,12 +41,11 @@ public sealed class PopupsLightSmoke : SmokeTest
 
     private readonly List<string> _problems = [];
     private readonly List<Action> _steps = [];
-    private UiLook _before;
     private string _hostBots = string.Empty, _clipboard = string.Empty;
     private BotProfileLibrary _library = BotProfileLibrary.Empty;
     private Action<string>? _copy;
     private Func<string>? _paste;
-    private LobbyLayoutSmoke.FixtureLobby _lobby = null!;
+    private FixtureLobby _lobby = null!;
     private LocalLobby? _offline;
     private MapCatalog _maps = null!;
     private string _map = string.Empty;
@@ -69,8 +68,6 @@ public sealed class PopupsLightSmoke : SmokeTest
         {
             case 0:
                 if (!AccountSettings.Isolated || !SettingsStore.Isolated) return SmokeResult.Fail("this check needs isolated settings");
-                _before = UiStyle.Look;
-                UiStyle.Look = UiLook.Light;
                 _hostBots = OnlineSettings.Current.HostBots;
                 _library = BotProfileStore.Current;
                 (_copy, _paste) = (BotShareDialog.Copy, BotShareDialog.Paste);
@@ -118,7 +115,6 @@ public sealed class PopupsLightSmoke : SmokeTest
 
     private SmokeResult Finish()
     {
-        UiStyle.Look = _before;
         (BotShareDialog.Copy, BotShareDialog.Paste) = (_copy!, _paste!);
         BotProfileStore.Save(_library);
         OnlineSettings.Current.HostBots = _hostBots;
@@ -189,7 +185,7 @@ public sealed class PopupsLightSmoke : SmokeTest
     private void OpenRoom(SceneTree tree, bool guest = false)
     {
         LobbySetup setup = LobbySetup.ForMap(_map, EGameMode.GM_Multi, _maps.GetMapSettings(_map), 8) with { Bots = BotFill.Fill };
-        _lobby = new LobbyLayoutSmoke.FixtureLobby
+        _lobby = new FixtureLobby
         {
             CanControl = !guest, Setup = setup with { Alternate = setup.Alternate with { On = true } }, Settings = _maps.GetMapSettings(_map),
             Maps = [.. _maps.RotationMaps().Select(m => (m, MapTitles.Of(_maps, m)))],

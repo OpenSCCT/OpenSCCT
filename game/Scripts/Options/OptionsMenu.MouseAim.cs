@@ -106,7 +106,7 @@ public partial class OptionsMenu
             detailText.Text = description;
             detailText.TooltipText = description;
         }
-        GridContainer? light = _light ? Grid("MouseAim") : null;
+        GridContainer? light = Grid("MouseAim");
         int lightGroup = -1;
         void Add(int group, string key, string label, string description, Action<GridContainer> build)
         {

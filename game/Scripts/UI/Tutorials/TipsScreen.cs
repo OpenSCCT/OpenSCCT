@@ -36,24 +36,7 @@ public partial class TipsScreen : MenuPage
     public override void _Ready()
     {
         Name = "Tips";
-        if (UiStyle.IsLight)
-        {
-            BuildLight();
-            return;
-        }
-
-        string title = Team == 0 ? TutorialText.Caption(ListSection, "TitreATT", "Spy Tips") : TutorialText.Caption(ListSection, "TitreDEF", "Mercenary Tips");
-        BuildFrame(title, Tip < 0 ? 680f : 1000f, responsive: true);
-        Body.AddThemeConstantOverride("separation", 14);
-        if (Tip < 0)
-        {
-            BuildList();
-        }
-        else
-        {
-            BuildTip();
-        }
-        Fit();
+        BuildLight();
     }
 
     public override void _Process(double delta)

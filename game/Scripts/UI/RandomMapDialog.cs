@@ -24,7 +24,6 @@ public partial class RandomMapDialog : Control
     private readonly Control _returnFocus;
     private readonly Action<string> _useMap;
     private readonly Dictionary<Control, FocusModeEnum> _backgroundFocus = new();
-    private PanelContainer _panel = null!;
     private OptionButton _playlist = null!;
     private Control _reel = null!, _track = null!, _reticle = null!;
     private Label _status = null!, _result = null!;
@@ -60,145 +59,10 @@ public partial class RandomMapDialog : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = UiStyle.MenuTheme;
-        if (UiStyle.IsLight)
-        {
-            OpenLight();
-            return;
-        }
-
-        foreach (Control control in GetParent().FindChildren("*", nameof(Control), true, false).OfType<Control>())
-            if (control != this && !IsAncestorOf(control) && control.FocusMode != FocusModeEnum.None)
-            {
-                _backgroundFocus[control] = control.FocusMode;
-                control.FocusMode = FocusModeEnum.None;
-            }
-
-        var dim = new ColorRect { Color = new Color(0, 0, 0, 0.78f), MouseFilter = MouseFilterEnum.Stop };
-        AddChild(dim);
-        dim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        _panel = new PanelContainer { Name = "RandomMapPanel" };
-        _panel.AddThemeStyleboxOverride("panel", UiStyle.MenuPanelBox());
-        AddChild(_panel);
-        var margin = new MarginContainer();
-        foreach (string edge in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride("margin_" + edge, 10);
-        _panel.AddChild(margin);
-        var body = new VBoxContainer();
-        body.AddThemeConstantOverride("separation", 12);
-        margin.AddChild(body);
-
-        var title = new Label { Text = "Random map", Modulate = UiStyle.MenuFocus };
-        title.AddThemeFontSizeOverride("font_size", 26);
-        body.AddChild(title);
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 12);
-        body.AddChild(row);
-        row.AddChild(new Label { Text = "Playlist" });
-        _playlist = new OptionButton
-        {
-            Name = "RandomMapPlaylist", CustomMinimumSize = new Vector2(0, 40), SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-        };
-        row.AddChild(_playlist);
-        int selected = 0;
-        foreach (var (playlist, maps) in _playlists)
-        {
-            int index = _playlist.ItemCount;
-            _playlist.AddItem($"{MapPickerView.PlaylistTitle(playlist)}  ·  {maps.Length}");
-            _playlist.SetItemDisabled(index, maps.Length == 0);
-            _playlist.GetPopup().SetItemTooltip(index, playlist.Description);
-            if (maps.Length > 0 && string.Equals(playlist.Name, _preferredPlaylist, StringComparison.OrdinalIgnoreCase))
-                selected = index;
-        }
-        _playlist.Select(selected);
-        _playlist.ItemSelected += _ => PreviewPlaylist();
-
-        _status = new Label { Name = "ReelStatus", Modulate = UiStyle.MenuFocus };
-        _status.AddThemeFontSizeOverride("font_size", 13);
-        body.AddChild(_status);
-        BuildReel(body);
-        _result = new Label
-        {
-            Name = "RandomMapResult", ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-            CustomMinimumSize = new Vector2(0, 25),
-        };
-        body.AddChild(_result);
-        var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
-        buttons.AddThemeConstantOverride("separation", 10);
-        body.AddChild(buttons);
-        _close = LobbyPanels.Button("Close", Close, "CloseRandomMap");
-        _roll = LobbyPanels.Button("Spin", Roll, "SpinMap");
-        _use = LobbyPanels.Button("Use map", Accept, "UseRandomMap");
-        _use.AddThemeColorOverride("font_color", Gold);
-        foreach (var button in new[] { _close, _roll, _use })
-        {
-            button.CustomMinimumSize = new Vector2(100, 40);
-            buttons.AddChild(button);
-        }
-
-        AddSounds();
-        Resized += FitPanel;
-        FitPanel();
-        PreviewPlaylist();
-        _playlist.GrabFocus();
-    }
-
-    private void FitPanel() => LobbyPanels.FitDialog(_panel, Size, new Vector2(1000, 430));
-
-    private void BuildReel(Container parent)
-    {
-        _reel = new ColorRect
-        {
-            Name = "MapReel", Color = ReelBackground, ClipContents = true, MouseFilter = MouseFilterEnum.Ignore,
-            CustomMinimumSize = new Vector2(0, 166), SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        parent.AddChild(_reel);
-        _track = new Control { Name = "ReelTrack", MouseFilter = MouseFilterEnum.Ignore };
-        _reel.AddChild(_track);
-        _reticle = new Control { MouseFilter = MouseFilterEnum.Ignore };
-        _reel.AddChild(_reticle);
-        _reticle.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        _reticle.Draw += DrawReticle;
-        _reticle.Resized += _reticle.QueueRedraw;
-        _reel.Resized += PositionTrack;
-    }
-
-    private void DrawReticle()
-    {
-        float width = _reticle.Size.X, height = _reticle.Size.Y, x = width * 0.5f;
-        float shade = width * 0.2f;
-        Color edge = ReelBackground with { A = 0.97f };
-        Color clear = ReelBackground with { A = 0 };
-        _reticle.DrawPolygon([new(0, 0), new(shade, 0), new(shade, height), new(0, height)], [edge, clear, clear, edge]);
-        _reticle.DrawPolygon([new(width - shade, 0), new(width, 0), new(width, height), new(width - shade, height)], [clear, edge, edge, clear]);
-        Color accent = _winner is not null ? Gold : UiStyle.MenuFocus;
-        _reticle.DrawRect(new Rect2(0, 0, width, height), accent with { A = 0.35f }, false);
-        if (_winner is null)
-        {
-            _reticle.DrawLine(new Vector2(x, 0), new Vector2(x, height), accent with { A = 0.24f }, 8);
-            _reticle.DrawLine(new Vector2(x, 0), new Vector2(x, height), accent with { A = 0.78f }, 2);
-        }
-        _reticle.DrawColoredPolygon([new(x - 9, 0), new(x + 9, 0), new(x, 14)], accent);
-        _reticle.DrawColoredPolygon([new(x - 9, height), new(x + 9, height), new(x, height - 14)], accent);
+        OpenLight();
     }
 
     private (string Id, string Title)[] SelectedMaps => _playlists[_playlist.Selected].Maps;
-
-    private void PreviewPlaylist()
-    {
-        _animation?.Kill();
-        _winner = null;
-        var maps = SelectedMaps;
-        _status.Text = maps.Length == 0 ? "PLAYLIST EMPTY" : "READY TO SPIN";
-        _result.Text = maps.Length == 0 ? "This playlist has no maps available to the lobby." : "Spin to draw a map from this playlist.";
-        _result.Modulate = UiStyle.MenuText;
-        _use.Disabled = true;
-        _roll.Disabled = maps.Length == 0;
-        _roll.Text = "Spin";
-        BuildTrack(maps, StartIndex * 2 + 1);
-        _offset = StartIndex * Step;
-        PositionTrack();
-        _reticle.QueueRedraw();
-    }
 
     private Panel? BuildTrack((string Id, string Title)[] maps, int count, int winnerMapIndex = -1)
     {

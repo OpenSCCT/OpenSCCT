@@ -11,17 +11,6 @@ public partial class AppearanceSyncPanel : VBoxContainer
     private HFlowContainer? _choices;
     private bool _shown = true;
 
-    /// <summary>False while the page shows the offline look, which is not synchronized.</summary>
-    public bool Shown
-    {
-        get => _shown;
-        set
-        {
-            _shown = value;
-            Refresh();
-        }
-    }
-
     public override void _Ready()
     {
         _service = AccountService.Get(GetTree());

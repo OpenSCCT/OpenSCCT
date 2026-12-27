@@ -222,7 +222,7 @@ public partial class LobbyRoomScreen
     /// <summary>Escape leaves More rules before it leaves the page.</summary>
     private bool CloseMoreRules()
     {
-        if (!_light || !_moreOpen || !_ruleEditor) return false;
+        if (!_moreOpen || !_ruleEditor) return false;
         OpenMoreRules(false);
         return true;
     }

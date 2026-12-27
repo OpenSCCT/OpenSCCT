@@ -17,15 +17,11 @@ namespace OpenScctGame.UI;
 /// </summary>
 public partial class ContentScreen : MenuPage
 {
-    private const string AllCategories = "All categories";
-
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
     private VBoxContainer? _maps;
-    private Label? _where;
     private Label? _status;
     private LineEdit? _search;
-    private OptionButton? _category;
     private CheckBox? _downloadedOnly;
     private ContentIndex? _shownIndex;
     private string? _shownError;
@@ -53,95 +49,13 @@ public partial class ContentScreen : MenuPage
     public override void _Ready()
     {
         Name = "Content";
-        if (UiStyle.IsLight)
-        {
-            BuildLight();
-            return;
-        }
-
-        BuildFrame("Maps & Content", 1180f, responsive: true);
-        Body.AddThemeConstantOverride("separation", 12);
-        PageCanvas.GetNode<ScrollContainer>("BodyScroll").AddChild(new CareerScroll());
-
-        VBoxContainer where = CareerPanels.Card(Body, "Where", "Your library");
-        CareerPanels.Text(where, "Help", "Install extra maps from OpenSCCT-Content alongside the maps that came with your game files.", dim: true, size: 14);
-        _where = new Label { Name = "WhereText", AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = UiStyle.Dim };
-        _where.AddThemeFontSizeOverride("font_size", 13);
-        where.AddChild(_where);
-
-        VBoxContainer maps = CareerPanels.Card(Body, "Maps", "Map catalogue");
-        var filters = new HFlowContainer { Name = "Filters" };
-        filters.AddThemeConstantOverride("h_separation", 8);
-        filters.AddThemeConstantOverride("v_separation", 8);
-        maps.AddChild(filters);
-        _search = new LineEdit { Name = "Search", CustomMinimumSize = new Vector2(260f, 36f), PlaceholderText = "Search maps", SizeFlagsHorizontal = SizeFlags.ExpandFill, ClearButtonEnabled = true };
-        _search.TextChanged += _ => Fill();
-        filters.AddChild(_search);
-        _category = new OptionButton { Name = "Category", CustomMinimumSize = new Vector2(200f, 0f), FitToLongestItem = false, ClipText = true };
-        _category.AddItem(AllCategories);
-        _category.ItemSelected += _ => Fill();
-        filters.AddChild(_category);
-        _downloadedOnly = new CheckBox { Name = "DownloadedOnly", Text = "On this computer" };
-        _downloadedOnly.Toggled += _ => Fill();
-        filters.AddChild(_downloadedOnly);
-
-        var mapScroll = new ScrollContainer { CustomMinimumSize = new Vector2(0f, 300f), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        maps.AddChild(mapScroll);
-        _maps = new VBoxContainer { Name = "MapRows", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _maps.AddThemeConstantOverride("separation", 8);
-        mapScroll.FollowFocus = true;
-        mapScroll.AddChild(_maps);
-
-        AnimationPacks();
-
-        _status = new Label { Name = "Status", Modulate = UiStyle.MenuFocus, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        Body.AddChild(_status);
-
-        PageButton("Back", () => FrontEnd.ShowMainMenu(GetTree()), "Back");
-        PageButton("Open Folder", OpenFolder, "OpenFolder");
-        PageButton("Refresh", () =>
-        {
-            ContentPacks.RefreshIndex(force: true);
-            ShowStatus("Loading the content list...");
-            _shownIndex = null;
-            Fill();
-        }, "Refresh");
-
-        foreach (Button button in PageButtons) button.CustomMinimumSize = new Vector2(144f, 44f);
-        ContentPacks.RefreshIndex();
-        Fill();
-        _search.GrabFocus();
+        BuildLight();
     }
 
     public override void _Process(double delta)
     {
         base._Process(delta);
-        if (_light is not null)
-        {
-            ProcessLight();
-            return;
-        }
-
-        ContentIndex? index = ContentPacks.Index;
-        string? error = ContentPacks.IndexError;
-        if (!ReferenceEquals(index, _shownIndex) || error != _shownError || ContentPacks.Generation != _generation || RowChanged())
-        {
-            Fill();
-        }
-
-        foreach (RowView view in _views)
-        {
-            if (view.Row.Vertical != CompactRows) view.Row.Vertical = CompactRows;
-            if (JobOf(view) is { Running: true } job)
-            {
-                view.Status.Text = job.DescribeBrief();
-                view.Status.TooltipText = job.Describe();
-                view.Status.MouseFilter = MouseFilterEnum.Pass;
-                view.Bar.Value = (float)job.Fraction;
-            }
-        }
-
-        RefreshCatalog();
+        ProcessLight();
     }
 
     public override void _ExitTree()
@@ -160,25 +74,6 @@ public partial class ContentScreen : MenuPage
 
         _catalogGeneration = ContentPacks.Generation;
         OnlineService.Get(GetTree()).Catalog.Maps.Refresh();
-    }
-
-    // ---- the rows --------------------------------------------------------------------------------------------------
-
-    private static ContentPacks.DownloadJob? JobOf(RowView view) =>
-        ContentPacks.Job(view.Key);
-
-    /// <summary>A download started, finished or failed since the rows were built (here, in the lobby or the hub).</summary>
-    private bool RowChanged()
-    {
-        foreach (RowView view in _views)
-        {
-            if (JobState(JobOf(view)) != view.BuiltWith)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static string? JobState(ContentPacks.DownloadJob? job) =>
@@ -209,8 +104,7 @@ public partial class ContentScreen : MenuPage
                 ? "Could not read the content list (" + e + "). Maps already on this computer are listed; press Refresh to try again."
                 : "Loading the content list...");
         }
-        else if (_status?.Text.StartsWith("Loading", StringComparison.Ordinal) == true || _status?.Text.Length == 0 ||
-            _status?.Text.StartsWith("Downloading", StringComparison.Ordinal) == true && _views.All(v => JobOf(v)?.Running != true))
+        else if (_status?.Text.Length == 0)
         {
             int count = _shownIndex.PlayableMaps().Count(m => ContentPacks.CanDownloadMap(m.Code));
             int have = installed.Count(c => !c.IsShared && ContentPacks.CanDownloadMap(c.Code));
@@ -229,26 +123,10 @@ public partial class ContentScreen : MenuPage
 
     private void ShowWhere()
     {
-        if (_where is null)
-        {
-            return;
-        }
-
-        _where.Text = $"Game files: {ContentPaths.Root}\nOptional maps: {ContentPaths.PacksFolder}";
     }
 
     private void FillCategories(ContentIndex? index)
     {
-        if (_category is null || index is null || _category.ItemCount > 1)
-        {
-            return;
-        }
-
-        foreach (string c in index.PlayableMaps().Where(m => ContentPacks.CanDownloadMap(m.Code)).Select(m => m.Category).Where(c => c.Length > 0).Distinct()
-            .OrderBy(ContentIndex.CategoryRank).ThenBy(c => c, StringComparer.Ordinal))
-        {
-            _category.AddItem(c);
-        }
     }
 
     /// <summary>The list's maps with what is downloaded of them, then downloads the list no longer has.</summary>
@@ -275,7 +153,7 @@ public partial class ContentScreen : MenuPage
     {
         List<(ContentMap? Map, InstalledContent? Pack)> rows = Catalogue(_shownIndex, installed);
         string query = _search?.Text.Trim() ?? string.Empty;
-        string category = _category is { Selected: > 0 } c ? c.GetItemText(c.Selected) : string.Empty;
+        string category = string.Empty;
         bool onlyHere = _downloadedOnly?.ButtonPressed == true;
         int shown = 0;
         foreach ((ContentMap? map, InstalledContent? pack) in rows)
@@ -504,9 +382,5 @@ public partial class ContentScreen : MenuPage
 
     private void ShowStatus(string text)
     {
-        if (_status is not null)
-        {
-            _status.Text = text;
-        }
     }
 }

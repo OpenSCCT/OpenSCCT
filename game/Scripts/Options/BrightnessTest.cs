@@ -29,49 +29,7 @@ public partial class BrightnessTest : Control
         Theme = UiStyle.MenuTheme;
         MouseFilter = MouseFilterEnum.Stop;
         AddChild(new ColorRect { Name = "Black", Color = Colors.Black, AnchorRight = 1f, AnchorBottom = 1f, MouseFilter = MouseFilterEnum.Ignore });
-        if (UiStyle.IsLight)
-        {
-            BuildLight();
-            return;
-        }
-
-        Texture2D? picture = UiStyle.IsOriginal ? UiStyle.Assets?.Texture("Options", "calibrage") : null;
-        if (picture is not null)
-        {
-            // Mire.Background: the picture over the whole page.
-            AddChild(new TextureRect
-            {
-                Name = "Calibrage", Texture = picture, AnchorRight = 1f, AnchorBottom = 1f, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore,
-            });
-        }
-        else
-        {
-            AddChild(new BrightnessPattern { Name = "Pattern", AnchorLeft = 0.1f, AnchorRight = 0.9f, AnchorTop = 0.35f, AnchorBottom = 0.8f, MouseFilter = MouseFilterEnum.Ignore });
-        }
-
-        var title = UiStyle.Title(OpenScctGame.Tutorials.TutorialText.Caption(Section, "TitlePage", "Brightness Configuration"), UiStyle.MenuTitle, 30);
-        title.AnchorRight = 1f;
-        title.OffsetTop = 24f;
-        AddChild(title);
-
-        // Mire.TextVideo: WinTop 0.2, WinLeft 0.1, WinWidth 0.8.
-        AddChild(new Label
-        {
-            Name = "Text", AnchorLeft = 0.1f, AnchorRight = 0.9f, AnchorTop = 0.2f, AnchorBottom = 0.3f, HorizontalAlignment = HorizontalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = UiStyle.MenuText,
-            Text = OpenScctGame.Tutorials.TutorialText.Lines(OpenScctGame.Tutorials.TutorialText.Caption(Section, "TextVideo.Caption",
-                "Adjust your screen brightness so that you can see|the left square checked.|The other two squares should stay black.")),
-        });
-        Button back = UiStyle.MenuButton("Back", Close, "Back");
-        back.AnchorLeft = back.AnchorRight = 0.5f;
-        back.AnchorTop = back.AnchorBottom = 1f;
-        back.OffsetLeft = -110f;
-        back.OffsetRight = 110f;
-        back.OffsetTop = -66f;
-        back.OffsetBottom = -22f;
-        AddChild(back);
-        back.GrabFocus();
+        BuildLight();
     }
 
     public override void _Input(InputEvent @event)

@@ -16,7 +16,7 @@ namespace OpenScctGame.UI;
 /// </summary>
 public partial class GearMenu
 {
-    private bool _light, _padInUse;
+    private bool _padInUse;
     private PlayRowSize? _lightSize;
     private VBoxContainer? _lightMain, _lightLeft, _panelColumn, _facts;
     private HBoxContainer? _lightHead, _cards, _lightMiddle, _panelButtons;
@@ -37,7 +37,6 @@ public partial class GearMenu
 
     private void BuildLight()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         var ground = new ColorRect { Name = "Ground", Color = UiLight.Base };
         ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);

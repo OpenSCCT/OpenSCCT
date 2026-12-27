@@ -13,7 +13,7 @@ public partial class StrategicMapScreen
 {
     private readonly List<LightValueRow> _floorRows = [];
     private readonly List<Label> _sideCaptions = [];
-    private bool _light, _padInUse;
+    private bool _padInUse;
     private PlayRowSize? _lightSize;
     private LightSheet? _sheet;
     private LightPlan? _plan;
@@ -30,7 +30,6 @@ public partial class StrategicMapScreen
 
     private void BuildLight()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         var ground = new ColorRect { Name = "Ground", Color = UiLight.Base };
         ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);

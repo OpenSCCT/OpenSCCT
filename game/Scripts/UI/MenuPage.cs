@@ -110,19 +110,16 @@ public partial class MenuPage : Control
         };
         _title.SetAnchorsPreset(LayoutPreset.TopWide);
         _title.OffsetTop = 24f;
-        if (!UiStyle.IsOriginal)
-        {
-            // The modern title: Inter, spaced out, capitals, a faint green glow.
-            _title.LabelSettings.Font = UiArt.TitleFont;
-            _title.LabelSettings.FontSize = UiArt.TitleSize;
-            _title.LabelSettings.FontColor = UiArt.MenuTitle;
-            _title.LabelSettings.ShadowColor = UiArt.Accent with { A = 0.25f };
-            _title.LabelSettings.ShadowOffset = Vector2.Zero;
-            _title.LabelSettings.ShadowSize = 10;
-            _title.Uppercase = true;
-            AddRule("TitleRule", top: true);
-            AddRule("ButtonRule", top: false);
-        }
+        // The modern title: Inter, spaced out, capitals, a faint green glow.
+        _title.LabelSettings.Font = UiArt.TitleFont;
+        _title.LabelSettings.FontSize = UiArt.TitleSize;
+        _title.LabelSettings.FontColor = UiArt.MenuTitle;
+        _title.LabelSettings.ShadowColor = UiArt.Accent with { A = 0.25f };
+        _title.LabelSettings.ShadowOffset = Vector2.Zero;
+        _title.LabelSettings.ShadowSize = 10;
+        _title.Uppercase = true;
+        AddRule("TitleRule", top: true);
+        AddRule("ButtonRule", top: false);
 
         PageCanvas.AddChild(_title);
         foreach ((string name, Vector2 anchor, bool flipH, bool flipV) in new[]
@@ -131,26 +128,12 @@ public partial class MenuPage : Control
                      ("CornerBR", new Vector2(1f, 1f), false, true), ("CornerBL", new Vector2(0f, 1f), true, true),
                  })
         {
-            if (!UiStyle.IsOriginal)
+            PageCanvas.AddChild(new UiCorner(flipH, flipV)
             {
-                PageCanvas.AddChild(new UiCorner(flipH, flipV)
-                {
-                    Name = name, AnchorLeft = anchor.X, AnchorRight = anchor.X, AnchorTop = anchor.Y, AnchorBottom = anchor.Y,
-                    OffsetLeft = anchor.X > 0 ? -76f : 14f, OffsetRight = anchor.X > 0 ? -14f : 76f,
-                    OffsetTop = anchor.Y > 0 ? -62f : 12f, OffsetBottom = anchor.Y > 0 ? -12f : 62f,
-                });
-            }
-            else if (UiStyle.MenuTexture("GUIContent", "MN_cadre03") is { } corner)
-            {
-                var c = new TextureRect
-                {
-                    Name = name, Texture = corner, FlipH = flipH, FlipV = flipV, MouseFilter = MouseFilterEnum.Ignore,
-                    AnchorLeft = anchor.X, AnchorRight = anchor.X, AnchorTop = anchor.Y, AnchorBottom = anchor.Y,
-                    OffsetLeft = anchor.X > 0 ? -42f : 10f, OffsetRight = anchor.X > 0 ? -10f : 42f,
-                    OffsetTop = anchor.Y > 0 ? -40f : 8f, OffsetBottom = anchor.Y > 0 ? -8f : 40f,
-                };
-                PageCanvas.AddChild(c);
-            }
+                Name = name, AnchorLeft = anchor.X, AnchorRight = anchor.X, AnchorTop = anchor.Y, AnchorBottom = anchor.Y,
+                OffsetLeft = anchor.X > 0 ? -76f : 14f, OffsetRight = anchor.X > 0 ? -14f : 76f,
+                OffsetTop = anchor.Y > 0 ? -62f : 12f, OffsetBottom = anchor.Y > 0 ? -12f : 62f,
+            });
         }
 
         var scroll = new ScrollContainer
@@ -265,27 +248,6 @@ public partial class MenuPage : Control
         for (int i = 0; i < node.GetChildCount(true); i++) Redraw(node.GetChild(i, true));
     }
 
-    /// <summary>
-    /// Turns the page title into a splash line (the main menu's trivia): smaller, in sentence case, in the menu's
-    /// highlight green, still typed out. Call after <see cref="BuildFrame"/>.
-    /// </summary>
-    protected void UseSplashTitle()
-    {
-        if (_title is null)
-        {
-            return;
-        }
-
-        _title.Uppercase = false;
-        _title.LabelSettings.FontSize = UiStyle.IsOriginal ? 20 : UiArt.BodySize + 3;
-        _title.LabelSettings.FontColor = UiStyle.IsOriginal ? UiStyle.MenuFocus : UiArt.Accent;
-        _title.OffsetTop = 30f;
-        _title.OffsetLeft = 90f;
-        _title.OffsetRight = -90f;
-        _title.ClipText = true;
-        _title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-    }
-
     /// <summary>Centres the body up and down as well as across (while it fits; a taller body still scrolls).</summary>
     protected void CentreBodyVertically()
     {
@@ -367,15 +329,12 @@ public partial class MenuPage : Control
         if (caption is not null)
         {
             var label = new Label { Name = "Caption", Text = caption, Modulate = UiStyle.MenuFocus };
-            if (!UiStyle.IsOriginal)
+            // Captions in small spaced capitals of the mono font.
+            label.Uppercase = true;
+            label.AddThemeFontSizeOverride("font_size", UiArt.CaptionSize);
+            if (UiArt.CaptionFont is { } mono)
             {
-                // Captions in small spaced capitals of the mono font.
-                label.Uppercase = true;
-                label.AddThemeFontSizeOverride("font_size", UiArt.CaptionSize);
-                if (UiArt.CaptionFont is { } mono)
-                {
-                    label.AddThemeFontOverride("font", mono);
-                }
+                label.AddThemeFontOverride("font", mono);
             }
 
             column.AddChild(label);
@@ -398,7 +357,4 @@ public partial class MenuPage : Control
         viewport.GetTexture().GetImage().SavePng(file);
         return file;
     }
-
-    /// <summary>The side colour of the lists (the HUD's spy and merc colours).</summary>
-    protected static Color SideColour(HudSide side) => UiStyle.SideColour(side);
 }

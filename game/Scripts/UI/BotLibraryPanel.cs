@@ -18,10 +18,8 @@ public partial class BotLibraryPanel : BotDialog
     private readonly System.Random _random = new();
     private BoxContainer? _columns;
     private Control? _editorCard;
-    private VBoxContainer? _list;
-    private Label? _heading, _status, _titleProblem;
+    private Label? _status, _titleProblem;
     private LineEdit? _title;
-    private OptionButton? _side;
     private BotEditorView? _editor;
     private Button? _use, _share;
     private bool _showing;
@@ -46,59 +44,6 @@ public partial class BotLibraryPanel : BotDialog
         if (over.GetNodeOrNull("BotLibrary") is null) over.AddChild(new BotLibraryPanel(new BotLibraryModel(BotProfileStore.Reload())));
     }
 
-    protected override void Build(VBoxContainer column)
-    {
-        column.AddChild(LobbyPanels.Text("Profiles are saved on this PC. Use them for any bot of their side in Customize bots, whatever the size of the session."));
-        _status = StatusLine(column);
-        Tell(_status, BotProfileStore.Problem);
-        _columns = new BoxContainer { Name = "Columns", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _columns.AddThemeConstantOverride("separation", 14);
-        Scroll(column).AddChild(_columns);
-        VBoxContainer card = LobbyPanels.Card(_columns, "Profiles", "Your profiles");
-        ((Control)card.GetParent()).SizeFlagsStretchRatio = 0.55f;
-        HFlowContainer make = Buttons(card, "New", end: false);
-        Action(make, "New spy", () => New(0), "NewSpy");
-        Action(make, "New mercenary", () => New(1), "NewMerc");
-        _list = new VBoxContainer { Name = "List" };
-        _list.AddThemeConstantOverride("separation", 4);
-        card.AddChild(_list);
-
-        VBoxContainer editor = LobbyPanels.Card(_columns, "Editor", "Profile");
-        _editorCard = (Control)editor.GetParent();
-        _heading = editor.GetNode<Label>("Heading");
-        _editor = new BotEditorView(Model, "Bot name");
-        editor.AddChild(_editor);
-        _title = new LineEdit { Name = "ProfileName", MaxLength = SavedBotProfile.MaxTitleLength, CustomMinimumSize = new Vector2(0, 38) };
-        _title.TextChanged += text => { if (!_showing) Tell(_titleProblem, Model.Rename(text)); };
-        _title.FocusExited += ShowTitle;
-        BotEditorView.Row(_editor.Top, "Profile", _title);
-        _titleProblem = StatusLine(_editor.Top);
-        _titleProblem.Name = "ProfileNameProblem";
-        _side = BotEditorView.Choice("ProfileSide", ["Spy", "Mercenary"], i => Model.SetSide((byte)i));
-        _side.TooltipText = "The other side has its own gadgets and cosmetics. The profile starts with the usual ones there.";
-        BotEditorView.Row(_editor.Top, "Side", _side);
-        HFlowContainer actions = Buttons(editor, "ProfileActions", end: false);
-        _use = Action(actions, "Use", Use, "UseProfile", primary: true);
-        Action(actions, "Duplicate", Duplicate, "DuplicateProfile");
-        Action(actions, "Randomize", () => Model.Randomize(_random), "RandomizeProfile");
-        Action(actions, "Delete", AskDelete, "DeleteProfile");
-
-        HFlowContainer buttons = Buttons(column);
-        Action(buttons, "Import", () => { if (!Covered) AddChild(new BotImportDialog(Import)); }, "ImportProfiles");
-        _share = Action(buttons, "Share", () => { if (!Covered) AddChild(new BotShareDialog(Model.Library, Model.Selected?.Title)); }, "ShareProfiles");
-        Action(buttons, "Cancel", RequestClose, "ProfilesCancel");
-        Action(buttons, "Save profiles", () => { if (Save()) Close(); }, "ProfilesSave", primary: true);
-        Model.Changed += Refresh;
-        Refresh();
-        FocusSelected();
-    }
-
-    protected override void Fit(float width)
-    {
-        _columns!.Vertical = width < 820;
-        _editor!.Vertical = width < 1040;
-    }
-
     public override void _ExitTree()
     {
         Model.Changed -= Refresh;
@@ -108,66 +53,18 @@ public partial class BotLibraryPanel : BotDialog
     private void FocusSelected()
     {
         if (Model.Selected is { } profile) _rows[profile.Title].GrabFocus();
-        else if (_light is not null) _newSpy!.GrabFocus();
-        else _list!.GetParent().GetNode<Button>("New/NewSpy").GrabFocus();
+        else _newSpy!.GrabFocus();
     }
 
     private void Refresh()
     {
-        if (_light is not null)
-        {
-            RefreshLight();
-            return;
-        }
-
-        ListProfiles();
-        _editorCard!.Visible = Model.Selected is not null;
-        _share!.Disabled = Model.Library.Profiles.Count == 0;
-        if (Model.Selected is not { } profile) return;
-        _showing = true;
-        _heading!.Text = (profile.Bot.Team == 0 ? "Spy: " : "Mercenary: ") + profile.Title;
-        if (!_title!.HasFocus()) ShowTitle();
-        _side!.Select(profile.Bot.Team);
-        _use!.Visible = UseFor?.Team == profile.Bot.Team;
-        _use.Text = "Use for " + UseFor?.Name;
-        _editor!.Refresh();
-        _showing = false;
+        RefreshLight();
     }
 
     private void ShowTitle()
     {
         _title!.Text = Model.Selected?.Title ?? string.Empty;
         Tell(_titleProblem, null);
-    }
-
-    private void ListProfiles()
-    {
-        // The rows are only text and order, so they are made anew. The page scrolls to the focus, which stays.
-        string? focused = GetViewport().GuiGetFocusOwner() is { } owner && _list!.IsAncestorOf(owner) ? owner.Name : null;
-        foreach (Node child in _list!.GetChildren())
-        {
-            _list.RemoveChild(child);
-            child.QueueFree();
-        }
-
-        _rows.Clear();
-        int n = 0;
-        foreach (var side in Model.Library.Profiles.GroupBy(p => p.Bot.Team))
-        {
-            _list.AddChild(new Label { Text = side.Key == 0 ? "Spies" : "Mercenaries", Modulate = UiStyle.MenuFocus });
-            foreach (SavedBotProfile profile in side)
-            {
-                Button row = BotDialogList.Row(_list, "Profile" + n++, () => Select(profile.Title));
-                string about = BotEditModel.Describe(profile.Bot with { Name = string.Empty });
-                row.Text = profile.Title + "\n" + (profile.Bot.Name.Length > 0 ? profile.Bot.Name + ", " + about.ToLowerInvariant() : about);
-                row.TooltipText = row.Text;
-                row.SetPressedNoSignal(profile == Model.Selected);
-                _rows[profile.Title] = row;
-            }
-        }
-
-        if (n == 0) _list.AddChild(LobbyPanels.Text("You have no profiles. Make or import one here. You can also save a bot from Customize bots."));
-        if (focused is not null) (_list.GetNodeOrNull<Button>(focused) ?? _rows.Values.LastOrDefault())?.GrabFocus();
     }
 
     private void Select(string title)

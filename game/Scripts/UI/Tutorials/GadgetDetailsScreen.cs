@@ -46,27 +46,7 @@ public partial class GadgetDetailsScreen : MenuPage
     public override void _Ready()
     {
         Name = "GadgetDetails";
-        if (UiStyle.IsLight)
-        {
-            BuildLight();
-            return;
-        }
-
-        IReadOnlyList<string> titles = Titles(Team);
-        string title = Gadget >= 0 && Gadget < titles.Count
-            ? titles[Gadget]
-            : Team == 0 ? TutorialText.Caption(ListSection, "TitlePageSpy", "Spy Gadgets") : TutorialText.Caption(ListSection, "TitlePageMerc", "Mercenary Gadgets");
-        BuildFrame(title, Gadget < 0 ? 680f : 1000f, responsive: true);
-        Body.AddThemeConstantOverride("separation", 14);
-        if (Gadget < 0)
-        {
-            BuildList(titles);
-        }
-        else
-        {
-            BuildGadget(titles.Count);
-        }
-        Fit();
+        BuildLight();
     }
 
     public override void _Process(double delta)

@@ -30,8 +30,6 @@ public partial class MainMenu
     internal static readonly string[] BackdropMaps = ["StroD", "TermD", "ClubS"];
 
     private const int ShownSessions = 3;
-
-    private bool _light;
     private bool? _lightCompact, _lightTight;
     private LightBackdrop? _backdrop;
     private LightTopBar? _topBar;
@@ -61,7 +59,6 @@ public partial class MainMenu
 
     private void BuildLightMenu()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         OnlineService service = OnlineService.Get(GetTree());
         MapCatalog maps = service.Catalog.Maps;
@@ -101,7 +98,6 @@ public partial class MainMenu
 
     private void LeaveLight()
     {
-        if (!_light) return;
         if (_data is not null) _data.Changed -= ShowLight;
         if (_rejoin is not null) _rejoin.Changed -= ShowLight;
         _query?.Dispose();
@@ -572,12 +568,6 @@ public partial class MainMenu
     /// <summary>Escape asks to quit, as the page's Quit does in the other looks.</summary>
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!_light)
-        {
-            base._UnhandledKeyInput(@event);
-            return;
-        }
-
         if (!IsVisibleInTree() || IsQueuedForDeletion() ||
             @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
         GetViewport().SetInputAsHandled();

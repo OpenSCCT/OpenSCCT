@@ -49,7 +49,6 @@ internal sealed class LightAccessSmoke : SmokeTest
 
     private readonly List<string> _problems = [];
     private readonly HashSet<string> _nameless = [];
-    private UiLook _before;
     private int _page, _size, _frames;
 
     public override string Name => TestName;
@@ -59,8 +58,6 @@ internal sealed class LightAccessSmoke : SmokeTest
         SceneTree tree = context.Tree;
         if (_frames++ == 0)
         {
-            if (_page == 0 && _size == 0) _before = UiStyle.Look;
-            UiStyle.Look = UiLook.Light;
             if (DisplayServer.GetName() != "headless") DisplayServer.WindowSetSize(Sizes[_size]);
             tree.Root.Size = Sizes[_size];
             AccessibilityView.Apply(new AccessibilitySettings { TeamColours = AccessibilitySettings.BlueOrange, TextSize = 150 });
@@ -76,7 +73,6 @@ internal sealed class LightAccessSmoke : SmokeTest
         _page = 0;
         if (++_size < Sizes.Length) return SmokeResult.Running;
 
-        UiStyle.Look = _before;
         AccessibilityView.Apply(new AccessibilitySettings());
         MenuDashboardService.Get(tree).SetPreview(null);
         _problems.AddRange(_nameless.Select(n => "no name for a screen reader: " + n));

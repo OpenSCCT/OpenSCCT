@@ -20,24 +20,6 @@ public partial class BotProfileNameDialog : BotDialog
         _saved = saved;
     }
 
-    protected override void Build(VBoxContainer column)
-    {
-        column.AddChild(LobbyPanels.Text("Keeps this bot in your profiles. You can use it for any bot of its side."));
-        _name = new LineEdit
-        {
-            Name = "ProfileName", MaxLength = SavedBotProfile.MaxTitleLength, CustomMinimumSize = new Vector2(0, 38),
-            Text = _bot.Name, PlaceholderText = SavedBotProfile.DefaultTitle(_bot.Team),
-        };
-        _name.TextSubmitted += _ => Save();
-        BotEditorView.Row(column, "Profile", _name);
-        _status = StatusLine(column);
-        HFlowContainer buttons = Buttons(column);
-        Action(buttons, "Cancel", RequestClose, "SaveProfileCancel");
-        Action(buttons, "Save profile", Save, "SaveProfileOk", primary: true);
-        _name.GrabFocus();
-        _name.SelectAll();
-    }
-
     private void Save()
     {
         if (Covered) return;

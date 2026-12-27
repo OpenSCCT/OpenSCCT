@@ -52,7 +52,6 @@ public partial class DemosScreen
 
     private void BuildLibrary()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         _library = new LightLibraryFrame(this, PageCanvas, "Demos",
             [("LocalTab", "On this PC", () => SelectDemos(false)), ("RecentTab", "Recent online", () => SelectDemos(true)), ("HistoryTab", "Match history", SelectHistory)],

@@ -44,20 +44,4 @@ public static class SplashTrivia
         "Liev Schreiber voices Sam Fisher in Netflix's Splinter Cell: Deathwatch.",
         "Ubisoft Toronto announced a remake of the first Splinter Cell in 2021.",
     };
-
-    private static readonly Random Rng = new();
-    private static int _last = -1;
-
-    /// <summary>A line at random, never the same one twice in a row.</summary>
-    public static string Pick()
-    {
-        int i = Rng.Next(Lines.Count);
-        if (Lines.Count > 1 && i == _last)
-        {
-            i = (i + 1 + Rng.Next(Lines.Count - 1)) % Lines.Count;
-        }
-
-        _last = i;
-        return Lines[i];
-    }
 }

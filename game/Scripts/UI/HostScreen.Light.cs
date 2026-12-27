@@ -25,7 +25,7 @@ public partial class HostScreen
 
     private static Kept? _kept;
 
-    private bool _light, _rulesOpen;
+    private bool _rulesOpen;
     private PlayRowSize? _lightSize;
     private Kept? _saved;
     private MapCatalog? _maps;
@@ -66,7 +66,6 @@ public partial class HostScreen
 
     private void BuildLightPage()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         _maps = OnlineService.Get(GetTree()).Catalog.Maps;
         List<(string Id, string Title)> list = Installed(_maps);
@@ -480,7 +479,7 @@ public partial class HostScreen
     /// <summary>Tab and Shift+Tab go from group to group: the arrows walk inside one.</summary>
     public override void _Input(InputEvent @event)
     {
-        if (!_light || @event is not InputEventKey { Pressed: true, Keycode: Key.Tab } key || key.IsCommandOrControlPressed() || key.AltPressed) return;
+        if (@event is not InputEventKey { Pressed: true, Keycode: Key.Tab } key || key.IsCommandOrControlPressed() || key.AltPressed) return;
         // A page over this one has its own order.
         if (GetViewport().GuiGetFocusOwner() is not { } focus || !PageCanvas.IsAncestorOf(focus)) return;
         UiLight.NextGroup(Groups(), focus, key.ShiftPressed).GrabFocus();
@@ -512,12 +511,6 @@ public partial class HostScreen
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!_light)
-        {
-            base._UnhandledKeyInput(@event);
-            return;
-        }
-
         if (!IsVisibleInTree() || IsQueuedForDeletion() || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
         GetViewport().SetInputAsHandled();
         GoBack();

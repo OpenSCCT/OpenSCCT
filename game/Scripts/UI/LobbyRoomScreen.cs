@@ -24,31 +24,12 @@ public partial class LobbyRoomScreen : MenuPage
 {
     /// <summary>What a server bot's row reads in the ready column.</summary>
     public const string BotText = "Bot";
-
-    /// <summary>
-    /// The mark after a signed-in (verified) player's name: a check mark when the menu font draws one, else "[v]"
-    /// (the original look's bitmap font has no such glyph).
-    /// </summary>
-    private static string VerifiedMark =>
-        (UiStyle.IsOriginal ? UiStyle.MenuTheme.DefaultFont : UiArt.BodyFont) is { } font && font.HasChar('✓') ? " ✓" : " [v]";
-
-    private readonly Dictionary<int, PlayerRow> _rows = new();
     private readonly LobbyRoomModel _room = new();
-    private VBoxContainer? _spies;
-    private VBoxContainer? _mercs;
-    private VBoxContainer? _spectators;
-    private Label? _spiesWaiting;
-    private Label? _mercsWaiting;
-    private Label? _status;
-    private HBoxContainer? _mapFetchBar;
-    private Label? _mapFetchText;
-    private ProgressBar? _mapFetchProgress;
     private Button? _mapFetchButton;
     private Label? _microphone;
     private RichTextLabel? _messages;
     private LineEdit? _chat;
     private Control? _confirm;
-    private Label? _confirmText;
     private int _confirmKick = -1;
     private ConfirmAction _confirmAction;
     private int _shownMessages = -1;
@@ -75,17 +56,10 @@ public partial class LobbyRoomScreen : MenuPage
         VoiceUnban,
     }
 
-    // The Admin menu's item ids (also their indexes).
-    private const int AdminKick = 0;
-    private const int AdminBan = 1;
-    private const int AdminVoiceBan = 2;
-
     private sealed class PlayerRow
     {
         /// <summary>The whole row (its background and, inside, the columns).</summary>
         public required PanelContainer Line { get; init; }
-
-        public required TextureRect Speaker { get; init; }
 
         public required Label Name { get; init; }
 
@@ -94,28 +68,13 @@ public partial class LobbyRoomScreen : MenuPage
 
         public required RankBadge Rank { get; init; }
 
-        /// <summary>The Rank column's cell: kept (empty) for a player without a rank while others have one.</summary>
-        public required Control RankSlot { get; init; }
-
-        /// <summary>The side whose colour the local player's row wears now (null: not drawn yet, or a spectator).</summary>
-        public HudSide? Worn { get; set; }
-
-        public bool Styled { get; set; }
-
         public required Label Ready { get; init; }
 
         public required Label Ping { get; init; }
 
         public HSlider? Volume { get; init; }
 
-        public Label? VolumeText { get; init; }
-
         public CheckBox? Mute { get; init; }
-
-        /// <summary>The host's Kick, Ban and Voice Ban, in one menu (null on the local player's and bots' rows).</summary>
-        public MenuButton? Admin { get; init; }
-
-        public bool VoiceBanned { get; set; }
 
         public string PlayerName { get; set; } = string.Empty;
     }
@@ -170,15 +129,8 @@ public partial class LobbyRoomScreen : MenuPage
         bool spy = Local()?.Side == HudSide.Spy;
         string map = s.Setup.Map;
         BriefingPages pages = BriefingPages.For(s.MapSettings(map), s.Setup.Mode, spy);
-        if (_light)
-        {
-            string about = MenuSessions.Spoken(MapTitle(map)) + ", " + CreateSessionModel.ModeName(s.Setup.Mode);
-            AddChild(new LightBriefing(pages, Local()?.Side, about, MapImages.Loading(_mapCatalog, map, merc: !spy, seed: 0), MapImages.Briefing(_mapCatalog, map), PlaceMarks(map)));
-            return;
-        }
-
-        string title = (_mapCatalog is { } maps ? MapTitles.Of(maps, map) : map) + " - " + CreateSessionModel.ModeName(s.Setup.Mode);
-        AddChild(new BriefingPanel(pages, MapImages.Preview(_mapCatalog, map), MapImages.Briefing(_mapCatalog, map), PlaceMarks(map), title));
+        string about = MenuSessions.Spoken(MapTitle(map)) + ", " + CreateSessionModel.ModeName(s.Setup.Mode);
+        AddChild(new LightBriefing(pages, Local()?.Side, about, MapImages.Loading(_mapCatalog, map, merc: !spy, seed: 0), MapImages.Briefing(_mapCatalog, map), PlaceMarks(map)));
     }
 
     /// <summary>The room a place number takes on the plan, as a share of its width and height (two digits at the
@@ -283,18 +235,7 @@ public partial class LobbyRoomScreen : MenuPage
     public override void _Ready()
     {
         Name = "LobbyRoom";
-        if (UiStyle.IsLight)
-        {
-            BuildLightRoom();
-            Session!.Changed += Refresh;
-            Refresh();
-            return;
-        }
-
-        BuildFrame("Lobby", 0f);
-        LobbyPanels.ExpandBody(Body);
-        BuildLobby();
-        BuildConfirm();
+        BuildLightRoom();
         Session!.Changed += Refresh;
         Refresh();
     }
@@ -326,33 +267,6 @@ public partial class LobbyRoomScreen : MenuPage
         MapPicture.SetMap(MapImages.Preview(_mapCatalog, map), _mapCatalog is { } maps ? MapTitles.Of(maps, map) : map);
     }
 
-    /// <summary>
-    /// The line under the status when the local player lacks the setup's map (or has another version): what is
-    /// missing, a Download button from OpenSCCT-Content (Stop while it runs) and the progress (docs/ONLINE.md
-    /// "Missing maps").
-    /// </summary>
-    private void BuildMapFetchBar()
-    {
-        _mapFetchBar = new HBoxContainer { Name = "MapFetch", Visible = false };
-        _mapFetchBar.AddThemeConstantOverride("separation", 12);
-        _mapFetchText = new Label
-        {
-            Name = "Text", SizeFlagsHorizontal = SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        _mapFetchProgress = new ProgressBar
-        {
-            Name = "Progress", CustomMinimumSize = new Vector2(220f, 20f), MinValue = 0, MaxValue = 1, Step = 0.001,
-            ShowPercentage = false, SizeFlagsVertical = SizeFlags.ShrinkCenter, Visible = false,
-        };
-        _mapFetchButton = UiStyle.MenuButton("Download", PressMapFetch, "MapFetchButton");
-        _mapFetchButton.CustomMinimumSize = new Vector2(180f, 36f);
-        _mapFetchBar.AddChild(_mapFetchText);
-        _mapFetchBar.AddChild(_mapFetchProgress);
-        _mapFetchBar.AddChild(_mapFetchButton);
-        Body.AddChild(_mapFetchBar);
-    }
-
     private void PressMapFetch()
     {
         if (Session?.MapFetch is not { } fetch)
@@ -368,47 +282,6 @@ public partial class LobbyRoomScreen : MenuPage
         {
             Session.StartMapFetch();
         }
-    }
-
-    private void ShowMapFetch(IOnlineLobbySession s)
-    {
-        s.UpdateMapFetch();
-        if (_mapFetchBar is null || _mapFetchText is null || _mapFetchProgress is null || _mapFetchButton is null)
-        {
-            return;
-        }
-
-        LobbyMapFetch? fetch = s.MapFetch;
-        _mapFetchBar.Visible = fetch is not null;
-        if (fetch is null)
-        {
-            return;
-        }
-
-        _mapFetchText.Text = fetch.Text;
-        _mapFetchText.Modulate = fetch.Problem ? UiStyle.MenuDisabled : UiStyle.MenuFocus;
-        _mapFetchProgress.Visible = fetch.Running;
-        _mapFetchProgress.Value = fetch.Fraction;
-        _mapFetchButton.Visible = fetch.Running || fetch.CanStart;
-        _mapFetchButton.Text = fetch.Running ? "Stop" : fetch.Problem ? "Try again" : "Download";
-    }
-
-    private void BuildConfirm()
-    {
-        _confirm = new PanelContainer { Name = "KickConfirm", Visible = false, AnchorLeft = 0.35f, AnchorRight = 0.65f, AnchorTop = 0.4f, AnchorBottom = 0.55f };
-        _confirm.AddThemeStyleboxOverride("panel", UiStyle.MenuPanelBox());
-        var column = new VBoxContainer();
-        _confirmText = new Label { Name = "Text", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        column.AddChild(_confirmText);
-        var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        Button yes = UiStyle.MenuButton("Yes", () => ConfirmKick(true), "KickYes");
-        Button no = UiStyle.MenuButton("No", () => ConfirmKick(false), "KickNo");
-        yes.CustomMinimumSize = no.CustomMinimumSize = new Vector2(140f, 40f);
-        buttons.AddChild(yes);
-        buttons.AddChild(no);
-        column.AddChild(buttons);
-        _confirm.AddChild(column);
-        AddChild(_confirm);
     }
 
     private void SwitchTeam()
@@ -530,13 +403,7 @@ public partial class LobbyRoomScreen : MenuPage
             ConfirmAction.VoiceUnban => "Do you want to let " + name + " use voice chat again?",
             _ => "Do you want to kick " + name + "?",
         };
-        if (_confirmText is not null) _confirmText.Text = question;
-        if (_light) AskLight(question);
-        if (_confirm is not null)
-        {
-            _confirm.MoveToFront();
-            _confirm.Visible = true;
-        }
+        AskLight(question);
     }
 
     private void ConfirmKick(bool yes)
@@ -558,10 +425,6 @@ public partial class LobbyRoomScreen : MenuPage
         }
 
         _confirmKick = -1;
-        if (_confirm is not null)
-        {
-            _confirm.Visible = false;
-        }
     }
 
     /// <summary>
@@ -610,143 +473,7 @@ public partial class LobbyRoomScreen : MenuPage
     /// <summary>Redraws the lists, the parameters and the buttons from the session.</summary>
     public void Refresh()
     {
-        if (_light)
-        {
-            RefreshLight();
-            return;
-        }
-
-        if (Session is not { } s || _spies is null || _mercs is null || _spectators is null)
-        {
-            return;
-        }
-
-        RefreshLastGame();
-        var seen = new HashSet<int>();
-        var placed = new Dictionary<VBoxContainer, int> { [_spies] = 0, [_mercs] = 0, [_spectators] = 1 };
-        // People above bots, each group in the server's order.
-        foreach (OnlineLobbyPlayer p in s.Members.OrderBy(p => p.IsBot))
-        {
-            seen.Add(p.Id);
-            if (!_rows.TryGetValue(p.Id, out PlayerRow? row))
-            {
-                row = MakeRow(p, s);
-                _rows[p.Id] = row;
-            }
-
-            VBoxContainer list = p.Side switch
-            {
-                HudSide.Spy => _spies,
-                HudSide.Merc => _mercs,
-                _ => _spectators,
-            };
-            if (row.Line.GetParent() != list)
-            {
-                row.Line.GetParent()?.RemoveChild(row.Line);
-                list.AddChild(row.Line);
-            }
-
-            list.MoveChild(row.Line, placed[list]++);
-            if (p.IsLocal && (!row.Styled || row.Worn != p.Side))
-            {
-                row.Line.AddThemeStyleboxOverride("panel", RowBox(p.Side ?? HudSide.Spy));
-                row.Worn = p.Side;
-                row.Styled = true;
-            }
-
-            row.PlayerName = p.Name;
-            row.Name.Text = p.Name + (p.IsLocal ? " (you)" : string.Empty) + (p.IsVerified ? VerifiedMark : string.Empty);
-            row.Name.Modulate = p.IsLocal ? UiStyle.SideColour(p.Side ?? HudSide.Spy) : UiStyle.MenuText;
-            var notes = new List<string>();
-            if (p.TeamVoiceOnly) notes.Add("mic to team only");
-            if (p.VoiceBanned) notes.Add("voice banned");
-            if (p.MapNote.Length > 0) notes.Add(p.MapNote);
-            row.Note.Text = string.Join(" · ", notes);
-            row.Note.Visible = notes.Count > 0;
-            row.Rank.Show(OpenScct.Net.Cosmetics.PlayerRank.Unpack(p.Rank), withTitle: false);
-            // A bot is always ready and the host launches instead: their column says what they are.
-            row.Ready.Text = p.IsBot ? BotText : p.IsHost ? "Host" : p.Side is null ? string.Empty : p.Ready ? "Ready" : "Not ready";
-            row.Ready.Modulate = p.IsBot ? UiStyle.Dim : p.IsHost ? UiStyle.MenuText : p.Ready ? UiStyle.MenuFocus : UiStyle.Dim;
-            row.Ping.Text = p.PingMs > 0 ? string.Create(CultureInfo.InvariantCulture, $"{p.PingMs} ms") : string.Empty;
-            row.VoiceBanned = p.VoiceBanned;
-            if (row.Admin is not null)
-            {
-                row.Admin.Visible = s.CanModerate;
-                row.Admin.GetPopup().SetItemText(AdminVoiceBan, p.VoiceBanned ? "Voice Unban" : "Voice Ban");
-            }
-        }
-
-        foreach (int id in new List<int>(_rows.Keys))
-        {
-            if (!seen.Contains(id))
-            {
-                _rows[id].Line.GetParent()?.RemoveChild(_rows[id].Line);
-                _rows[id].Line.QueueFree();
-                _rows.Remove(id);
-            }
-        }
-
-        // The spectators' frame only when someone watches (the original lobby has no such list).
-        if (_spectators.GetParent() is Control spectatorFrame)
-        {
-            spectatorFrame.Visible = _spectators.GetChildCount() > 1;
-        }
-
-        bool control = s.CanControl;
-        FollowSetup(s);
-        TeamVoiceOnlyBox!.SetPressedNoSignal(s.TeamVoiceOnly);
-        OnlineLobbyPlayer? local = Local();
-        SwitchTeamButton!.Disabled = local is null || (local.Ready && !control) || s.Setup.Mode == OpenScct.Core.EGameMode.GM_MercDeathMatch;
-        SpectateButton!.Disabled = local is null || local.Side is null || (local.Ready && !control);
-        EquipmentButton!.Disabled = local?.Side is null || s.Launching;
-        NoteJoins(s);
-        MainButton!.Text = s.IsHost && s.PreparingBots ? "Cancel start" : LobbyRoomModel.MainButton(s.IsHost, local?.Ready ?? false, s.Launching);
-        MainButton.Disabled = local is null || (!s.IsHost && (local.Side is null || !LobbyRoomModel.CanToggleReady(local.Ready, s.HasReadyMap)))
-            || (s.IsHost && !s.Launching && !s.CanStart);
-        StartButton!.Visible = !s.IsHost && s.CanLaunch;
-        StartButton.Text = s.PreparingBots ? "Cancel start" : LobbyRoomModel.MainButton(true, false, s.Launching);
-        StartButton.Disabled = !s.Launching && !s.CanStart;
-        UpdateOverview();
-        UpdateLoadout();
-        UpdateTeamCards();
-        if (JoinMercButton is not null)
-        {
-            bool locked = local is null || (local.Ready && !control) || s.Launching;
-            SwitchTeamButton.Disabled = locked || s.Setup.Mode == OpenScct.Core.EGameMode.GM_MercDeathMatch;
-            // No Join button under the local player's own team.
-            _joinSpiesButton!.Visible = local?.Side != HudSide.Spy;
-            _joinSpiesButton.Disabled = locked || s.Setup.Mode == OpenScct.Core.EGameMode.GM_MercDeathMatch;
-            JoinMercButton.Visible = local?.Side != HudSide.Merc;
-            JoinMercButton.Disabled = locked;
-            SpectateButton.Disabled = locked || local?.Side is null;
-        }
-        if (_rulesButton is not null) _rulesButton.Text = "Session Options";
-        UpdateSettingsDraft();
-
-        if (_messages is not null && (s.Messages.Count != _shownMessages || _activity.Count != _shownActivity))
-        {
-            SpeakNew(s, s.Messages);
-            _shownMessages = s.Messages.Count;
-            _shownActivity = _activity.Count;
-            var lines = new System.Text.StringBuilder();
-            // Server and network notes dimmed so the players' lines stand out; a team line in the team's colour.
-            foreach (LobbyMessage m in s.Messages)
-            {
-                if (m.Sender is null)
-                {
-                    lines.AppendLine(Dim(m.Text));
-                    continue;
-                }
-
-                string said = Escape(m.Sender) + ": " + Escape(m.Text);
-                lines.AppendLine(m.TeamOnly
-                    ? "[color=#" + UiStyle.SideColour(m.Side ?? HudSide.Spy).ToHtml(false) + "](Team) " + said + "[/color]"
-                    : said);
-            }
-
-            foreach (string notice in _activity) lines.AppendLine(Dim(notice));
-            _messages.Text = lines.ToString();
-        }
+        RefreshLight();
     }
 
     /// <summary>
@@ -785,144 +512,12 @@ public partial class LobbyRoomScreen : MenuPage
         }
     }
 
-    private PlayerRow MakeRow(OnlineLobbyPlayer p, IOnlineLobbySession s)
-    {
-        // Fixed columns (LobbyRoomScreen.Layout's widths, shared with the titles): speaking, name, rank, status, ping, menu.
-        var box = new PanelContainer { Name = "Player" + p.Id.ToString(CultureInfo.InvariantCulture), CustomMinimumSize = new Vector2(0f, 32f) };
-        box.AddThemeStyleboxOverride("panel", RowBox(null));
-        var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", RowGap);
-        box.AddChild(line);
-        // The icon shows only while the player talks; its cell stays so the name does not jump.
-        var speakerSlot = new Control { Name = "SpeakingSlot", CustomMinimumSize = new Vector2(SpeakerWidth, SpeakerWidth), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        var speaker = new TextureRect
-        {
-            Name = "Speaking", Texture = UiStyle.MenuTexture("Menu_PC", "CommunicatorON"), Visible = false,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, Modulate = UiStyle.MenuFocus,
-        };
-        speakerSlot.AddChild(speaker);
-        speaker.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        line.AddChild(speakerSlot);
-        // The name takes the row's spare width and the row grows for a long one, nothing cut.
-        var who = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        who.AddThemeConstantOverride("separation", 0);
-        var name = new Label { Name = "Name", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(80f, 0f), SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var note = new Label { Name = "Note", AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill, Modulate = UiStyle.Dim, Visible = false };
-        note.AddThemeFontSizeOverride("font_size", 13);
-        who.AddChild(name);
-        who.AddChild(note);
-        line.AddChild(who);
-        var rankSlot = new HBoxContainer { Name = "RankSlot", CustomMinimumSize = new Vector2(RankWidth, 0f), Visible = false };
-        var rank = new RankBadge(22, 14) { Name = "Rank", Visible = false };
-        rankSlot.AddChild(rank);
-        line.AddChild(rankSlot);
-        var ready = new Label { Name = "ReadyState", CustomMinimumSize = new Vector2(StatusWidth, 0f) };
-        var ping = new Label { Name = "Ping", CustomMinimumSize = new Vector2(PingWidth, 0f), HorizontalAlignment = HorizontalAlignment.Right, Modulate = UiStyle.Dim };
-        line.AddChild(ready);
-        line.AddChild(ping);
-        var menuSlot = new HBoxContainer { Name = "MenuSlot", CustomMinimumSize = new Vector2(MenuWidth, 0f) };
-        line.AddChild(menuSlot);
-        HSlider? volume = null;
-        Label? volumeText = null;
-        CheckBox? mute = null;
-        MenuButton? admin = null;
-        // A bot never talks and follows the Bots setting: no volume, mute or kick on its row.
-        if (!p.IsLocal && !p.IsBot)
-        {
-            // Reloaded's "scroll to adjust" and "click to mute", as a slider and a box per player.
-            string player = p.Name;
-            volume = new NotchedSlider
-            {
-                Scrollable = false,
-                Notches = [0, 25, 50, 75, 100, 150, 200],
-                Name = "Volume", MinValue = 0, MaxValue = 200, Step = 5, Value = s.VoiceVolume(player) * 100f,
-                CustomMinimumSize = new Vector2(90f, 20f), TooltipText = "This player's voice volume",
-            };
-            volumeText = new Label { Name = "VolumeText", CustomMinimumSize = new Vector2(48f, 0f) };
-            void Apply(double v)
-            {
-                v = ((NotchedSlider)volume).Resolve(v);
-                s.SetVoiceVolume(player, (float)v / 100f);
-                volumeText.Text = string.Create(CultureInfo.InvariantCulture, $"{v:0}%");
-            }
-
-            // A click on the track moves the grabber without value_changed (Godot's Slider blocks it on press): take the
-            // value when the press ends too.
-            volume.ValueChanged += Apply;
-            volume.DragEnded += _ => Apply(((NotchedSlider)volume).Resolve(volume.Value, released: true));
-            volumeText.Text = string.Create(CultureInfo.InvariantCulture, $"{volume.Value:0}%");
-            mute = new CheckBox { Name = "Mute", Text = "Mute", ButtonPressed = s.VoiceMuted(player) };
-            mute.Toggled += on => s.SetVoiceMuted(player, on);
-            var popup = new PopupPanel { Name = "PlayerMenu" };
-            line.AddChild(popup);
-            var menu = new VBoxContainer { CustomMinimumSize = new Vector2(280, 0) };
-            popup.AddChild(menu);
-            menu.AddChild(LobbyPanels.Text(p.Name));
-            menu.AddChild(new Label { Text = "Voice volume" });
-            menu.AddChild(volume);
-            menu.AddChild(volumeText);
-            menu.AddChild(mute);
-            var playerMenu = LobbyPanels.Button("•••", () => popup.PopupCentered(new Vector2I(320, 220)), "PlayerActions");
-            playerMenu.CustomMinimumSize = new Vector2(MenuWidth, 28f);
-            playerMenu.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            playerMenu.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            playerMenu.TooltipText = "Voice and player actions for " + p.Name;
-            menuSlot.AddChild(playerMenu);
-            admin = new MenuButton { Name = "Admin", Text = "Admin ▾", Flat = false, FocusMode = FocusModeEnum.All, TooltipText = "Kick, ban or voice ban this player" };
-            PopupMenu items = admin.GetPopup();
-            items.AddItem("Kick", AdminKick);
-            items.AddItem("Ban", AdminBan);
-            items.AddItem("Voice Ban", AdminVoiceBan);
-            menu.AddChild(admin);
-        }
-
-        var row = new PlayerRow
-        {
-            Line = box, Speaker = speaker, Name = name, Note = note, Rank = rank, RankSlot = rankSlot, Ready = ready, Ping = ping, Volume = volume, VolumeText = volumeText,
-            Mute = mute, Admin = admin,
-        };
-        if (admin is not null)
-        {
-            int id = p.Id;
-            string player = p.Name;
-            admin.GetPopup().IdPressed += item => AskKick(id, player, item switch
-            {
-                AdminBan => ConfirmAction.Ban,
-                AdminVoiceBan => row.VoiceBanned ? ConfirmAction.VoiceUnban : ConfirmAction.VoiceBan,
-                _ => ConfirmAction.Kick,
-            });
-        }
-
-        return row;
-    }
-
     public override void _Process(double delta)
     {
         base._Process(delta);
         if (_settingsPanel is { Visible: true }) FitSettingsPanel();
         RefreshRecordingControls();
-        if (_light)
-        {
-            ProcessLight();
-            return;
-        }
-
-        if (Session is not { } s || _status is null)
-        {
-            return;
-        }
-
-        UpdatePreparation(s, SecondsLeft(s));
-        ShowMapFetch(s);
-        foreach (PlayerRow row in _rows.Values)
-        {
-            row.Speaker.Visible = s.Speaking(row.PlayerName);
-        }
-
-        if (_microphone is not null)
-        {
-            _microphone.Text = s.MicrophoneLine;
-        }
+        ProcessLight();
     }
 
     /// <summary>The countdown between the server's updates.</summary>
@@ -941,7 +536,7 @@ public partial class LobbyRoomScreen : MenuPage
     /// <summary>Chat text with its BBCode brackets made literal (a player can type "[b]").</summary>
     private static string Escape(string text) => text.Replace("[", "[lb]", StringComparison.Ordinal);
 
-    private string Dim(string text) => "[color=#" + (_light ? UiLight.Dim : UiStyle.MenuDisabled).ToHtml(true) + "]" + Escape(text) + "[/color]";
+    private string Dim(string text) => "[color=#" + (UiLight.Dim).ToHtml(true) + "]" + Escape(text) + "[/color]";
 
     private static string HostName(IOnlineLobbySession s)
     {
@@ -959,15 +554,6 @@ public partial class LobbyRoomScreen : MenuPage
     /// <summary>The row of a player by name (tests and the menu pilot).</summary>
     public Control? PlayerLine(string playerName)
     {
-        if (_light) return LightLine(playerName);
-        foreach (PlayerRow row in _rows.Values)
-        {
-            if (row.PlayerName == playerName)
-            {
-                return row.Line;
-            }
-        }
-
-        return null;
+        return LightLine(playerName);
     }
 }

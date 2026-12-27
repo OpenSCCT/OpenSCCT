@@ -18,7 +18,6 @@ namespace OpenScctGame.UI;
 public partial class TutorialMapsScreen : MenuPage
 {
     public const string Section = "Tuto_MapsList";
-    private ScrollContainer? _scroll;
 
     protected override bool CenterBodyVertically => true;
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
@@ -40,57 +39,7 @@ public partial class TutorialMapsScreen : MenuPage
     public override void _Ready()
     {
         Name = Team == 0 ? "SpyTutorialMaps" : "MercTutorialMaps";
-        if (UiStyle.IsLight)
-        {
-            BuildLight();
-            return;
-        }
-
-        BuildFrame(Team == 0 ? TutorialText.Caption(Section, "TitleSpy", "Spy Tutorial Maps") : TutorialText.Caption(Section, "TitleMerc", "Mercenary Tutorial Maps"), 1000f, responsive: true);
-        Body.AddThemeConstantOverride("separation", 14);
-        TutorialProgress progress = TutorialProfile.Current;
-        IReadOnlyList<string> maps = TutorialMaps.Of(Team);
-        VBoxContainer column = Panel(Body, "Maps", Team == 0 ? "Spy training" : "Mercenary training");
-        column.AddThemeConstantOverride("separation", 10);
-        var grid = new MapBrowserGrid();
-        column.AddChild(grid.ViewToggle);
-        var scroll = _scroll = new ScrollContainer { Name = "MapScroll", FollowFocus = true, CustomMinimumSize = new Vector2(0, 360), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        column.AddChild(scroll);
-        scroll.AddChild(grid);
-        Button? first = null;
-        for (int i = 0; i < maps.Count; i++)
-        {
-            int row = Rows[Team][i];
-            string map = maps[i];
-            bool done = Team == 0 && i == TutorialMaps.ExamIndex ? progress.ExamDone : progress.GetMapTutorialDone(i, Team);
-            string title = TutorialText.Caption(Section, "TutoMap" + (row + 1) + ".Caption", RowFallback[row]);
-            Button b = grid.AddMap(MapImages.Default, map, title + (done ? "  (Done)" : "  (Not done yet)"));
-            b.Pressed += () => TutorialPlay.PlayTutorial(GetTree(), map, Team);
-            if (!TutorialPlay.CanPlay(GetTree(), map))
-            {
-                b.Disabled = true;
-                b.TooltipText = map + " is not installed (convert the maps first).";
-            }
-
-            first ??= b.Disabled ? null : b;
-        }
-
-        // Downloaded training layouts have their own names and side, without
-        // taking one of the original profile's numbered tutorial progress slots.
-        string prefix = Team == 0 ? "TSP" : "TME";
-        foreach (MapCatalogEntry entry in MapImages.Default.GetCatalog().Where(e => e.Kind == MapKind.Training &&
-            e.Id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !maps.Contains(e.Id, StringComparer.OrdinalIgnoreCase)))
-        {
-            string map = entry.Id;
-            Button b = grid.AddMap(MapImages.Default, map, MapTitles.Of(MapImages.Default, map));
-            b.Pressed += () => TutorialPlay.PlayTutorial(GetTree(), map, Team);
-            b.Disabled = !TutorialPlay.CanPlay(GetTree(), map);
-            first ??= b.Disabled ? null : b;
-        }
-
-        Fit();
-        PageButton("Back", () => TutorialsScreen.Show(GetTree()), "Back");
-        (first ?? PageButtons[0]).GrabFocus();
+        BuildLight();
     }
 
     public override void _Process(double delta)
@@ -107,7 +56,5 @@ public partial class TutorialMapsScreen : MenuPage
 
     private void Fit()
     {
-        if (_scroll is not null)
-            _scroll.CustomMinimumSize = new Vector2(0f, Math.Clamp(LayoutSize.Y - 240f, 240f, 480f));
     }
 }
