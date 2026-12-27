@@ -8,6 +8,8 @@ public partial class NotchedSlider : HSlider
 {
     public double[] Notches { get; set; } = [];
 
+    public Color NotchColour { get; set; } = new(0.65f, 0.8f, 0.7f, 0.8f);
+
     public double Resolve(double value, bool released = false)
     {
         if (!released && !Input.IsMouseButtonPressed(MouseButton.Left)) return value;
@@ -36,7 +38,7 @@ public partial class NotchedSlider : HSlider
             float ratio = (float)((notch - MinValue) / (MaxValue - MinValue));
             if (IsLayoutRtl()) ratio = 1 - ratio;
             float x = grabber / 2 + ratio * (Size.X - grabber);
-            DrawLine(new Vector2(x, Size.Y / 2 + 4), new Vector2(x, Size.Y / 2 + 9), new Color(0.65f, 0.8f, 0.7f, 0.8f));
+            DrawLine(new Vector2(x, Size.Y / 2 + 4), new Vector2(x, Size.Y / 2 + 9), NotchColour);
         }
     }
 

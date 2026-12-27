@@ -267,7 +267,7 @@ public static class UiArt
     private static string Hex(Color c) => "#" + c.ToHtml(false);
 
     /// <summary>An icon from SVG, drawn sharp at the size it is shown (an image texture where DpiTexture is not available).</summary>
-    private static Texture2D? Svg(int w, int h, string body)
+    internal static Texture2D? Svg(int w, int h, string body)
     {
         string svg = $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\">{body}</svg>";
         try

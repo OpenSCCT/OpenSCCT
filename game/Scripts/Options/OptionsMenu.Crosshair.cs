@@ -97,6 +97,7 @@ public partial class OptionsMenu
         SettingsPanel(g, "crosshair_code", "Share code", "Paste a CS2 crosshair code and select Import. Copy my code exports the current draft; Reset restores the default appearance.", share);
         Control editor = CreateSettingsEditor("CrosshairSettings", g, "Crosshair");
         page.AddChild(editor);
+        if (_light) return page;
         var dock = new VBoxContainer { Name = "CrosshairPreviewDock", CustomMinimumSize = new Vector2(220, 0) };
         dock.AddChild(new Label { Text = "Live preview", Modulate = UiStyle.MenuFocus });
         dock.AddChild(new CrosshairPreview(() => _edit.Crosshair) { Name = "Preview", CustomMinimumSize = new Vector2(220, 160) });

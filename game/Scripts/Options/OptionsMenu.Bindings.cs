@@ -120,6 +120,7 @@ public partial class OptionsMenu
         compact.ItemSelected += index => SelectBindingCategory(editor, editor.CategoryNames[(int)index]);
         scroll.GetVScrollBar().ValueChanged += _ => _hoveredBinding = null;
         page.VisibilityChanged += () => { QueueScrollFocusLinks(rows); QueueScrollFocusLinks(categories); };
+        if (_light) LightBindingPage(editor);
         return page;
     }
 
@@ -293,6 +294,7 @@ public partial class OptionsMenu
         editor.Scroll.SetDeferred(ScrollContainer.PropertyName.ScrollVertical, scroll);
         editor.Building = false;
         UpdateBindingEditorLayout();
+        if (_light) LightBindingRows(editor);
         QueueScrollFocusLinks(editor.Rows);
         QueueScrollFocusLinks(editor.Categories);
         if (focusName is not null && (focusName.StartsWith("BindingCategory_", StringComparison.Ordinal) || focusName.StartsWith("BindingSlot_", StringComparison.Ordinal) || focusName.StartsWith("BindingAction_", StringComparison.Ordinal)))
@@ -490,7 +492,7 @@ public partial class OptionsMenu
 
     private void UpdateBindingEditorLayout()
     {
-        bool sidebar = FrameWidth >= 1000f;
+        bool sidebar = !_light && FrameWidth >= 1000f;
         foreach (BindingEditor editor in _bindingEditors.Values.Concat(_padBindingEditors.Values))
         {
             editor.Search.PlaceholderText = sidebar ? "Search all actions or keys" : "Search";
@@ -498,7 +500,8 @@ public partial class OptionsMenu
             editor.CategoryMargin.Visible = sidebar;
             editor.ColumnDivider.Visible = sidebar;
             editor.CompactCategory.Visible = !sidebar;
-            foreach (Control column in editor.SlotColumns) column.CustomMinimumSize = new Vector2(FrameWidth < 900f ? 90 : 108, column is Button ? 32 : 0);
+            if (_light) FitLightBindings(editor);
+            else foreach (Control column in editor.SlotColumns) column.CustomMinimumSize = new Vector2(FrameWidth < 900f ? 90 : 108, column is Button ? 32 : 0);
         }
     }
 
@@ -509,7 +512,7 @@ public partial class OptionsMenu
             if (!editor.Page.IsVisibleInTree() || editor.Rows.Size.X <= 0f) continue;
             // Rows lose the scrollbar gutter; their headers must reserve the same space to stay centered.
             float gutter = MathF.Max(0f, editor.Scroll.GetGlobalRect().End.X - editor.Rows.GetGlobalRect().End.X);
-            var minimum = new Vector2(BindingMoreWidth + gutter, 0f);
+            var minimum = new Vector2((_light ? LightMoreWidth : BindingMoreWidth) + gutter, 0f);
             if (editor.HeadingTail.CustomMinimumSize != minimum) editor.HeadingTail.CustomMinimumSize = minimum;
         }
     }

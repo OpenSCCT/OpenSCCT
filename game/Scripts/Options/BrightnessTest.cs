@@ -29,6 +29,12 @@ public partial class BrightnessTest : Control
         Theme = UiStyle.MenuTheme;
         MouseFilter = MouseFilterEnum.Stop;
         AddChild(new ColorRect { Name = "Black", Color = Colors.Black, AnchorRight = 1f, AnchorBottom = 1f, MouseFilter = MouseFilterEnum.Ignore });
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         Texture2D? picture = UiStyle.IsOriginal ? UiStyle.Assets?.Texture("Options", "calibrage") : null;
         if (picture is not null)
         {

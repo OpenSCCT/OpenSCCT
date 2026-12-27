@@ -39,7 +39,7 @@ internal static class PadFocusPanes
     /// </summary>
     public static bool LeavesPane(Control from, bool left)
     {
-        if (from is Slider or SpinBox or LineEdit or TextEdit or TabBar or Tree or ItemList || PaneOf(from) is not { } pane)
+        if (from is Slider or SpinBox or LineEdit or TextEdit or TabBar or Tree or ItemList || from.HasMeta(UI.LightSkin.StepsMeta) || PaneOf(from) is not { } pane)
         {
             return false;
         }

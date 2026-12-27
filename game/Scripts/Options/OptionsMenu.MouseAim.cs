@@ -106,8 +106,21 @@ public partial class OptionsMenu
             detailText.Text = description;
             detailText.TooltipText = description;
         }
+        GridContainer? light = _light ? Grid("MouseAim") : null;
+        int lightGroup = -1;
         void Add(int group, string key, string label, string description, Action<GridContainer> build)
         {
+            if (light is not null)
+            {
+                // The rows of the shared settings page, one section for each category.
+                if (group != lightGroup) Section(light, categories[lightGroup = group]);
+                int at = light.GetChildCount();
+                build(light);
+                light.GetChild<Label>(at).Text = label;
+                light.GetChild<Control>(at + 1).TooltipText = description;
+                return;
+            }
+
             // Reuse the setting callbacks and typed-value synchronization, then own the complete row here.
             // Each editor keeps its own columns without affecting other settings.
             var source = new GridContainer();
@@ -213,6 +226,13 @@ public partial class OptionsMenu
         if (merc) Add(3, "ws_fov", "Field of view cap", "Maximum field of view for the Mercenary camera, in degrees.",
             g => Slider(g, "Field of view cap", "ws_fov", GameSettings.MinMercFov, GameSettings.MaxMercFov, 1,
                 _edit.MercFovCap, v => _edit.MercFovCap = v, "0", typed: true));
+
+        if (light is not null)
+        {
+            toolbar.RemoveChild(reset);
+            page.Free();
+            return CreateSettingsEditor("Mouse & Aim", light, "mouse_aim." + side, reset);
+        }
 
         var empty = new Label { Name = "MouseAimEmpty", Text = "No settings match your search.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         rows.AddChild(empty);

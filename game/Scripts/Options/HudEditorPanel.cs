@@ -137,6 +137,7 @@ public partial class HudEditorPanel : VBoxContainer
         _note = new Label { Name = "HudEditorHelp", Text = "Ctrl-click to add/remove elements • Drag or arrows to move selection • Right-click to reset • Apply to save.", AutowrapMode = TextServer.AutowrapMode.WordSmart, MaxLinesVisible = 2, CustomMinimumSize = new Vector2(0, 44), TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis }; AddChild(_note);
         RebuildElements();
         Refresh();
+        DressLight();
         // The HUD page's area switches edit the same layout.
         VisibilityChanged += Refresh;
     }
@@ -292,6 +293,7 @@ public partial class HudEditorPanel : VBoxContainer
         if (_selection.Count == 1 && matches.Length > 0 && !matches.Any(e => e.Key == _selected))
         { _selected = matches[0].Key; _selection.Clear(); _selection.Add(_selected); }
         _elements.Disabled = matches.Length == 0;
+        DressLightRows();
         Refresh();
     }
     private void Refresh()
