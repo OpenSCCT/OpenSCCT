@@ -79,7 +79,9 @@ Create a session (`HostScreen.Light.cs`), the Lobby Room (`LobbyRoomScreen.Light
 (`LobbyRoomScreen.LightRules.cs`), the Loadout page (`GearMenu.Light.cs`), the Briefing (`LightBriefing.cs`), the
 Strategic map (`StrategicMapScreen.Light.cs`), the Armoury (`ArmouryScreen.Light.cs`), Career (`StatsScreen.Light.cs`,
 `AchievementsScreen.Light.cs` and `DemosScreen.Light.cs`), the results (`ResultsScreen.Light.cs`) with every
-scoreboard (`LightRoundPage.cs`) and every question (`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
+scoreboard (`LightRoundPage.cs`), Account (`AccountScreen.Light.cs`), What's new and the announcement
+(`DashboardDetailsScreen.Light.cs`), Help and feedback (`HelpFeedbackScreen.Light.cs`) and every question
+(`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
 It is the default since 0.8.174. Browser builds keep their own menu.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
@@ -229,6 +231,22 @@ timeline and the keys.
 
 The `career-light` smoke checks it from 800×600 to 4K: a full, new, older and signed-out career, every counter, every
 achievement's words and picture, the keys, a scoreboard and the question before an offline reset.
+
+Account shows one thing to do over the menu's picture until somebody is signed in: find a server, sign in, finish in the
+browser or choose a name. The server's answer stands under it. Signed in, the rank, the prestige and the account's own
+actions are at the left. The career in six numbers and the titles are at the right. Entering a prestige asks first and the
+answer that changes nothing has the focus. A locked title can be lit to read how it is unlocked. An account that did not
+load offers Try again.
+
+What's new lists the latest five releases with the chosen one's notes beside them. The arrow keys and a click show a
+release. The announcement has the page to itself. Lines of both stay under about 90 letters on any window.
+
+Help and feedback has its links at the left. What a report needs is at the right: the details to copy, the saved picture of
+the game in a match and the address of a link that did not open. The three pages share `LightPageFrame`: the ground, the
+heading, the bar, the keys, Tab from group to group and a focus that never gets lost.
+
+The `account-light` smoke checks these pages from 800×600 to 5120×1440 with made-up accounts and asks no server: 25 states,
+the titles, a name change, the question before a prestige, the releases, the links and help in a running match.
 
 The loading page between maps is the original's (GUI.loading): "Loading...", the mode's picture (common `L_Story`,
 `L_diskhunt`, `L_Death`) and name, and the map's explanation of the mode for the player's side

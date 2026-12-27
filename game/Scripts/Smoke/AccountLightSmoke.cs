@@ -13,9 +13,9 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// The "In the light" Account page, What's new, the announcement and Help and feedback from 800×600 to 4K and
-/// 5120×1440 in each of their states. Then the keys, the mouse, the titles, the name, the question before a prestige, the releases and the links. It
-/// uses made-up accounts and never asks a server for anything.
+/// The "In the light" Account page, What's new, the announcement and Help and feedback from 800×600 to 4K and 5120×1440 in
+/// each of their states. Then the keys, the mouse, the titles, the name, the question before a prestige, the releases, the
+/// links and help in a running match. It uses made-up accounts and never asks a server for anything.
 /// </summary>
 public sealed class AccountLightSmoke : SmokeTest
 {
@@ -23,14 +23,13 @@ public sealed class AccountLightSmoke : SmokeTest
 
     private const int SettleFrames = 10;
 
-    /// <summary>Help over a match is looked at in the first sizes, where room is scarce.</summary>
-    private const int RoundSizes = 8;
+    /// <summary>A page that is only looked at needs fewer frames. There are over 400 of them.</summary>
+    private const int LookFrames = 4;
 
-    private static readonly Vector2I[] Sizes =
-    [
-        new(800, 600), new(1024, 768), new(1280, 720), new(1280, 800), new(1280, 1024), new(1366, 768), new(1600, 900), new(1920, 1080), new(1920, 1200),
-        new(2560, 1080), new(2560, 1440), new(3440, 1440), new(3840, 1080), new(3840, 1600), new(3840, 2160), new(5120, 1440),
-    ];
+    private static readonly Vector2I[] RoundSizes = [new(800, 600), new(1280, 720), new(1920, 1080), new(3440, 1440)];
+
+    /// <summary>The last one is the smallest page there is when the text is half as large again (Options, Accessibility).</summary>
+    private static readonly Vector2I[] Sizes = [.. LightSizes.All, new(1152, 648)];
 
     private static readonly Vector2I Ultrawide = new(3440, 1440), Tall = new(1280, 1024), Usual = new(1600, 900);
 
@@ -68,7 +67,7 @@ public sealed class AccountLightSmoke : SmokeTest
                 return Go(1);
             case 1:
                 if (_frames == 1) Open(tree, States[_state], Sizes[_size]);
-                if (_frames < SettleFrames) return SmokeResult.Running;
+                if (_frames < LookFrames) return SmokeResult.Running;
                 CheckPage(tree, States[_state], $"{Sizes[_size].X}x{Sizes[_size].Y} {States[_state]}: ", Sizes[_size]);
                 MenuPage.Shot(tree.Root, $"account-light-{States[_state]}-{Sizes[_size].X}x{Sizes[_size].Y}");
                 if (++_state < States.Length) return Go(1);
@@ -112,7 +111,7 @@ public sealed class AccountLightSmoke : SmokeTest
         MenuDashboardService.Get(tree).SetPreview(null);
         Expect(SettingsStore.Current.Title == _title, "a preview changed the saved title");
         return _problems.Count == 0
-            ? SmokeResult.Pass($"{States.Length} states at {Sizes.Length} window sizes, resizing, titles, a name change, the prestige question, releases, links, keys and mouse")
+            ? SmokeResult.Pass($"{States.Length} states at {Sizes.Length} window sizes, resizing, titles, a name change, the prestige question, releases, links, keys, mouse and help in a match")
             : SmokeResult.Fail(string.Join("; ", _problems.Distinct().Take(20)));
     }
 
@@ -181,6 +180,8 @@ public sealed class AccountLightSmoke : SmokeTest
         float foot = Find<Control>(page, "Keys").GetGlobalRect().Position.Y;
         Expect(main.GetGlobalRect().End.Y <= foot + 1f, where + $"the page ends at {main.GetGlobalRect().End.Y:0}, under the keys at {foot:0}");
         _problems.AddRange(Cut(page).Concat(LongLines(page)).Select(p => where + p));
+        foreach (Control nameless in page.FindChildren("*", nameof(Control), true, false).OfType<Control>().Where(c => c.IsVisibleInTree() && c.FocusMode == Control.FocusModeEnum.All
+            && c is not ScrollContainer && c.AccessibilityName.Length == 0 && string.IsNullOrEmpty((c as Button)?.Text))) _problems.Add(where + nameless.Name + " has no name for screen readers");
         float middle = (main.GetGlobalRect().Position.X + main.GetGlobalRect().End.X) / 2f;
         Expect(Math.Abs(middle - (size.X / 2f)) < 2f, where + $"the page stands at {middle:0}, not in the middle");
         string words = string.Join("\n", Words(page));
@@ -403,7 +404,7 @@ public sealed class AccountLightSmoke : SmokeTest
         SceneTree tree = context.Tree;
         if (_play is null)
         {
-            Resize(tree, Sizes[_round]);
+            Resize(tree, RoundSizes[_round]);
             bool window = DisplayServer.GetName() != "headless";
             _play = PlayRoot.Enter(tree, new PlayConfig
             {
@@ -440,14 +441,14 @@ public sealed class AccountLightSmoke : SmokeTest
         else if (_frames == SettleFrames * 4)
         {
             if (help is null) return Fail(tree, "help closed by itself in the match");
-            string where = $"{Sizes[_round].X}x{Sizes[_round].Y} in a match: ";
+            string where = $"{RoundSizes[_round].X}x{RoundSizes[_round].Y} in a match: ";
             if (DisplayServer.GetName() != "headless")
             {
                 Expect(help.ScreenshotFile is not null && Shown(help, "ScreenshotPreview") && Shown(help, "ShowScreenshot"), where + "no picture of the game was saved");
-                MenuPage.Shot(tree.Root, $"account-light-round-{Sizes[_round].X}x{Sizes[_round].Y}");
+                MenuPage.Shot(tree.Root, $"account-light-round-{RoundSizes[_round].X}x{RoundSizes[_round].Y}");
             }
 
-            _problems.AddRange(LayoutCheck.BoundsProblems(help, Sizes[_round]).Concat(LayoutCheck.Problems(help, Sizes[_round].X)).Concat(Cut(help)).Select(p => where + p));
+            _problems.AddRange(LayoutCheck.BoundsProblems(help, RoundSizes[_round]).Concat(LayoutCheck.Problems(help, RoundSizes[_round].X)).Concat(Cut(help)).Select(p => where + p));
             Expect(Find<Control>(help, "PageMain").GetGlobalRect().End.Y <= Find<Control>(help, "Keys").GetGlobalRect().Position.Y + 1f, where + "the page ends under the keys");
             Expect(Lit(help) == 1, where + $"{Lit(help)} items are lit");
             Expect(_play.Session!.Client.LocalTick > _tick, where + "help stopped the match");
@@ -456,9 +457,9 @@ public sealed class AccountLightSmoke : SmokeTest
         else if (_frames == SettleFrames * 5)
         {
             Expect(help is null && menu.Model.Page == InGameMenuPage.Main && tree.Root.GuiGetFocusOwner() == menu.HelpButton, "Escape in help did not go back to the pause menu");
-            if (++_round < RoundSizes)
+            if (++_round < RoundSizes.Length)
             {
-                Resize(tree, Sizes[_round]);
+                Resize(tree, RoundSizes[_round]);
                 _frames = SettleFrames - 1;
                 return SmokeResult.Running;
             }

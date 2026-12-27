@@ -7,7 +7,7 @@ namespace OpenScctGame.UI;
 
 /// <summary>
 /// Help and feedback in the "In the light" look (docs/MENUS.md): the links at the left, what a report needs at the right.
-/// It lies over the page or the match that opened it, as in the other look, and shares its links, copying and screenshots.
+/// It lies over the page or the match that opened it.
 /// </summary>
 public partial class HelpFeedbackScreen
 {
@@ -63,6 +63,8 @@ public partial class HelpFeedbackScreen
 
         VBoxContainer side = frame.Panel(body, "ReportSide");
         var panel = (Control)side.GetParent();
+        panel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        panel.SizeFlagsStretchRatio = 0.8f;
         frame.Fit(s => panel.CustomMinimumSize = new Vector2(LightPageFrame.Pick(s, 330f, 480f, 620f), 0f));
         if (shots is not null)
         {
@@ -88,7 +90,7 @@ public partial class HelpFeedbackScreen
             RefreshMessage();
         }, UiLight.Line);
         _message = frame.Text(side, "ActionStatus", string.Empty, (14, 16, 18), UiLight.Text, UiLight.Semi);
-        _url = new LineEdit { Name = "TargetUrl", Editable = false, Visible = false, SelectAllOnFocus = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _url = new LineEdit { Name = "TargetUrl", AccessibilityName = "Link to open yourself", Editable = false, Visible = false, SelectAllOnFocus = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         UiLight.StyleReadOnly(_url);
         side.AddChild(_url);
         frame.Fit(s => _url.CustomMinimumSize = new Vector2(0f, LightPageFrame.Pick(s, 36f, 42f, 46f)));
@@ -146,6 +148,7 @@ public partial class HelpFeedbackScreen
         var details = new TextEdit
         {
             Name = "SessionDetails",
+            AccessibilityName = "Game and session details",
             Text = ProjectLinks.EnvironmentDetails(Context),
             Editable = false,
             FocusMode = FocusModeEnum.Click,

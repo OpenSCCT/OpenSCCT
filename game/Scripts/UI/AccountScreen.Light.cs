@@ -12,8 +12,8 @@ namespace OpenScctGame.UI;
 
 /// <summary>
 /// The Account page in the "In the light" look (docs/MENUS.md): one thing to do over a picture until somebody is signed in,
-/// then the rank, the account's own actions, the career in six numbers and the titles. The sign-in, the name, the prestige
-/// and every message are the other look's.
+/// then the rank, the account's own actions, the career in six numbers and the titles. Signing in, claiming a name and the
+/// rest of the talk with the master are in AccountScreen.cs.
 /// </summary>
 public partial class AccountScreen
 {
@@ -253,7 +253,7 @@ public partial class AccountScreen
         words.AddChild(code);
         _frame!.Fit(s => code.AddThemeFontSizeOverride("font_size", LightPageFrame.Pick(s, 40, 54, 66)));
         _frame.Note(words, "UrlHelp", "If the browser did not open, open this address yourself:");
-        var url = new LineEdit { Name = "Url", Text = _link?.Url ?? string.Empty, Editable = false, VirtualKeyboardEnabled = false, SelectAllOnFocus = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var url = new LineEdit { Name = "Url", AccessibilityName = "Sign-in address", Text = _link?.Url ?? string.Empty, Editable = false, VirtualKeyboardEnabled = false, SelectAllOnFocus = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         UiLight.StyleReadOnly(url);
         words.AddChild(url);
         FitField(url);
@@ -273,7 +273,7 @@ public partial class AccountScreen
             $"This is the name other players see. It has {PlayerNames.MinClaimLength} to {PlayerNames.MaxClaimLength} letters, digits, _ - or . characters. Nobody else can use it while it is yours.");
         string start = typed ?? (Preview is { } preview ? preview.Account?.Name ?? string.Empty : AccountSettings.Current.Name);
         if (typed is null && start.Length == 0 && PlayerNames.ClaimProblem(SettingsStore.Current.PlayerName) is null) start = SettingsStore.Current.PlayerName;
-        _nameEdit = new LineEdit { Name = "Name", Text = start, MaxLength = PlayerNames.MaxClaimLength, PlaceholderText = "Your name", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _nameEdit = new LineEdit { Name = "Name", AccessibilityName = "Player name", Text = start, MaxLength = PlayerNames.MaxClaimLength, PlaceholderText = "Your name", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         UiLight.StyleField(_nameEdit);
         _nameEdit.CaretColumn = start.Length;
         _nameEdit.TextSubmitted += _ => Claim();
@@ -328,13 +328,16 @@ public partial class AccountScreen
         _frame.Button(choices, "ReloadAppearance", "Take the account’s look", () => _service?.ReloadAppearance());
         _frame.Button(choices, "ReapplyAppearance", "Keep this PC’s look", () => _service?.ReapplyAppearance());
         ShowAppearance();
+        var notes = new VBoxContainer { Name = "ProfileNotes", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _frame.Gap(notes, 6, 10, 14);
+        facts.AddChild(_frame.Measured(notes, 610, 650, 740));
         if (info?.Progress is not null)
         {
-            _frame.Note(facts, "XpHelp", $"A finished round gives {ProgressionK.FinishXp} XP and {ProgressionK.ScoreXp} for each point of score. A win gives {ProgressionK.WinXp}, an objective {ProgressionK.ObjectiveXp} " +
+            _frame.Note(notes, "XpHelp", $"A finished round gives {ProgressionK.FinishXp} XP and {ProgressionK.ScoreXp} for each point of score. A win gives {ProgressionK.WinXp}, an objective {ProgressionK.ObjectiveXp} " +
                 $"and an achievement {ProgressionK.AchievementXp} to {ProgressionK.MetaAchievementXp}. Rounds against bots count too.");
         }
 
-        _frame.Note(facts, "SettingsHelp", "Your settings and controls follow your account. Display and microphone settings stay on this PC.");
+        _frame.Note(notes, "SettingsHelp", "Your settings and controls follow your account. Display and microphone settings stay on this PC.");
 
         var buttons = new VBoxContainer { Name = "AccountButtons" };
         side.AddChild(buttons);
@@ -428,7 +431,6 @@ public partial class AccountScreen
             if (needs > player.Size.X - 2f) size = Math.Max(14, (int)(most * (player.Size.X - 2f) / needs));
             if (player.GetThemeFontSize("font_size") != size) player.AddThemeFontSizeOverride("font_size", size);
         }
-
     }
 
     private void LightEmblems(Container parent, PlayerRank rank)
@@ -539,7 +541,7 @@ public partial class AccountScreen
                 _wornTitle = id;
                 Equip(id, text);
                 MarkTitles();
-            }) { TooltipText = how, AccessibilityDescription = how };
+            }) { TooltipText = how };
             row.FocusEntered += () => _titleNote!.Text = how;
             row.FocusExited += () =>
             {
@@ -559,7 +561,9 @@ public partial class AccountScreen
         foreach (LightTitleRow row in _titleRows)
         {
             row.Mark(row.Title == _wornTitle ? LightEdge.Left : LightEdge.None);
-            row.Set(row.AccessibilityName, row.Title == _wornTitle ? "In use" : row.Unlocked ? string.Empty : "Locked");
+            string state = row.Title == _wornTitle ? "In use" : row.Unlocked ? string.Empty : "Locked";
+            row.Set(row.AccessibilityName, state);
+            row.AccessibilityDescription = state.Length > 0 ? state + ". " + row.TooltipText : row.TooltipText;
         }
     }
 
@@ -578,15 +582,8 @@ public partial class AccountScreen
             NoCaption = "Cancel",
             Yes = () =>
             {
-                if (Preview is not null)
-                {
-                    PreviewPrestiges++;
-                    return;
-                }
-
-                // The question was the first press of the other look.
-                _prestigeArmed = true;
-                Prestige();
+                if (Preview is not null) PreviewPrestiges++;
+                SendPrestige();
             },
         });
     }

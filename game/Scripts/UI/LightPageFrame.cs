@@ -14,9 +14,6 @@ namespace OpenScctGame.UI;
 /// </summary>
 internal sealed partial class LightPageFrame : Node
 {
-    /// <summary>The page is never wider than this. On a very wide window it stands in the middle.</summary>
-    private const float Widest = 1504f;
-
     private readonly MenuPage _page;
     private readonly Control _canvas;
     private readonly Action _leave;
@@ -195,11 +192,10 @@ internal sealed partial class LightPageFrame : Node
         _fitted = _canvas.Size;
         PlayRowSize size = Size;
         bool compact = size == PlayRowSize.Compact;
-        float edge = compact ? 20f : 48f, top = Bar is null ? 0f : compact ? 56f : 72f;
+        float edge = UiLight.Edge(compact, _fitted), top = Bar is null ? 0f : compact ? 56f : 72f;
         Bar?.Fit(compact, edge, _fitted.X);
-        float aside = Math.Max(edge, (_fitted.X - Widest) / 2f);
-        _main.OffsetLeft = aside;
-        _main.OffsetRight = -aside;
+        _main.OffsetLeft = edge;
+        _main.OffsetRight = -edge;
         if (!changed) return;
         float foot = Keys.Fit(size), gap = Pick(size, 12f, 18f, 28f);
         _main.OffsetTop = top + gap;

@@ -711,7 +711,13 @@ public partial class AccountScreen : MenuPage
             return;
         }
 
-        if (Preview is not null) return;
+        SendPrestige();
+    }
+
+    /// <summary>Asks the master for the prestige. Both looks only come here after the player confirmed it.</summary>
+    private void SendPrestige()
+    {
+        if (Preview is not null || _prestige is not null) return;
         _prestige = AccountService.Call(c => c.PrestigeAsync());
         ShowStatus("Asking the master server...");
     }

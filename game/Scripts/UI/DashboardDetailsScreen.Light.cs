@@ -10,7 +10,7 @@ namespace OpenScctGame.UI;
 
 /// <summary>
 /// What's new and the announcement in the "In the light" look (docs/MENUS.md): the releases at the left with the chosen
-/// one's notes beside them, or the announcement alone. They read the same data as the other look.
+/// one's notes beside them, or the announcement alone.
 /// </summary>
 public partial class DashboardDetailsScreen
 {
@@ -145,6 +145,7 @@ public partial class DashboardDetailsScreen
         {
             var row = new LightReleaseRow("Release" + _releaseRows.Count, release.Tag, () => ShowRelease(release));
             row.Set(release.Tag, release.Published.ToString("d MMM yyyy", CultureInfo.InvariantCulture));
+            row.AccessibilityDescription = release.Published.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
             row.Fit(_frame!.Size == PlayRowSize.Compact);
             _releaseRows.Add(row);
             _releaseList!.AddChild(row);
