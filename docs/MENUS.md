@@ -80,7 +80,7 @@ Create a session (`HostScreen.Light.cs`), the Lobby Room (`LobbyRoomScreen.Light
 Strategic map (`StrategicMapScreen.Light.cs`), the Armoury (`ArmouryScreen.Light.cs`), Career (`StatsScreen.Light.cs`,
 `AchievementsScreen.Light.cs` and `DemosScreen.Light.cs`), the results (`ResultsScreen.Light.cs`) with every
 scoreboard (`LightRoundPage.cs`), Account (`AccountScreen.Light.cs`), What's new and the announcement
-(`DashboardDetailsScreen.Light.cs`), Help and feedback (`HelpFeedbackScreen.Light.cs`) and every question
+(`DashboardDetailsScreen.Light.cs`), Help and feedback (`HelpFeedbackScreen.Light.cs`), Options (`OptionsMenu.Light.cs`) and every question
 (`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
 It is the default since 0.8.174. Browser builds keep their own menu.
 
@@ -232,6 +232,19 @@ for original side colours, cut text and controls without a name for a screen rea
 
 The `results-light` smoke checks both from 800×600 to 4K: small, full, earning, unfinished and old rounds, a deathmatch, a
 timeline and the keys.
+
+Options builds the same pages as before and draws them anew (`OptionsMenu.Light.cs`, `OptionsMenu.LightPages.cs`). The list
+at the left holds whatever tabs there are. The chosen role opens its own pages under it. Every setting made with the row
+builders becomes a `LightSetting`: one row with its name and its controls, lit while one of them has the focus. A new
+setting or tab needs nothing more. What the lit setting does is at the right, or under the list in a small window.
+`LightSkin` dresses the ordinary controls. Left and Right change a slider or a list. Enter on a slider goes to its number.
+Left from any other row goes back to the pages, and Tab goes through the groups. General holds the player name, the import
+from Enhanced and Reset all. The crosshair, the HUD editor's picture and the brightness pattern are the same drawings.
+A key that is in use asks in the page (`LightQuestion`). Over a round or a lobby, the page under Options gets no keys.
+
+The `options-light` smoke checks every page at the sizes in `LightSizes`. It compares every setting with the other look:
+its kind, choices, range and value. It then uses the keys, the mouse, a new key with its questions, the brightness test, Apply and leaving with unsaved
+changes.
 
 The `career-light` smoke checks it from 800×600 to 4K: a full, new, older and signed-out career, every counter, every
 achievement's words and picture, the keys, a scoreboard and the question before an offline reset.

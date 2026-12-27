@@ -105,6 +105,7 @@ public partial class OptionsMenu
         _bindingCapture = capture;
         PadMenus.ListeningForBinding = true;
         AddChild(overlay);
+        if (_light) LightCapture(overlay, center, panel);
         cancel.GrabFocus();
     }
 
@@ -329,6 +330,12 @@ public partial class OptionsMenu
 
     private void OpenBindingConflict(string title, string existing, Action replace, Action? swap, Action? share, PlaySide side, bool pad, string actionId, string newInput)
     {
+        if (_light)
+        {
+            OpenLightConflict(title, existing, replace, swap, share, side, pad, actionId, newInput);
+            return;
+        }
+
         _dialogOpen = true;
         IDisposable suppression = BindingInput.SuspendCapture();
         var dialog = new ConfirmationDialog { Name = "BindingConflict", Title = title, DialogText = existing + "\n\nReplace reassigns this input." + (share is null ? "" : " Share keeps its current actions.") + (swap is null ? "" : " Swap exchanges the selected binding."), OkButtonText = "Replace", CancelButtonText = "Cancel", Exclusive = true };

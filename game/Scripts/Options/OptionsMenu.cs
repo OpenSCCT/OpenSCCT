@@ -75,6 +75,7 @@ public partial class OptionsMenu : Control
     public override void _Process(double delta)
     {
         UpdateLayout();
+        ProcessLight();
         UpdateBindingHeadingGutters();
         TickBindingCapture(delta);
         UpdateVoicePage();
@@ -91,6 +92,7 @@ public partial class OptionsMenu : Control
 
     public override void _ExitTree()
     {
+        ReleaseLight();
         CancelBindingActions();
         CancelBindingCapture();
         StopMeter();
@@ -101,6 +103,12 @@ public partial class OptionsMenu : Control
     private void Build()
     {
         EnsureDrafts();
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         Theme = UiStyle.Theme;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         if (Overlay)
@@ -119,41 +127,17 @@ public partial class OptionsMenu : Control
         VBoxContainer column = Frame();
         column.AddChild(UiStyle.Title("OPTIONS", HudK.SpyColour));
         GridContainer player = Grid("Player");
-        if ((OpenScctGame.Online.AccountSettings.Current.AccountName ?? BrowserPlatform.AccountName) is { } accountName)
+        bool account = PlayerRow(player);
+        column.AddChild(player);
+        if (account)
         {
-            // A signed-in player's name is the account's; it changes on the Account page.
-            Row(player, "Player name", "player_name", new LineEdit
-            {
-                Text = accountName, Editable = false, SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                TooltipText = "Your account name; change it on the Account page.",
-            }, _ => { });
-            column.AddChild(player);
             column.AddChild(new Label
             {
                 Name = "AccountNameNote", Text = "Your account name; change it on the Account page.", Modulate = UiStyle.Dim,
             });
         }
-        else
-        {
-            Row(player, "Player name", "player_name", new LineEdit
-            {
-                Text = _edit.PlayerName, MaxLength = 24, SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            }, c => _edit.PlayerName = ((LineEdit)c).Text);
-            column.AddChild(player);
-        }
 
-        _tabs = new TabContainer { Name = "Tabs", SizeFlagsVertical = SizeFlags.ExpandFill };
-        _tabs.AddChild(RolePage(PlaySide.Spy));
-        _tabs.AddChild(RolePage(PlaySide.Merc));
-        _tabs.AddChild(DisplayPage());
-        _tabs.AddChild(PerformancePage());
-        _tabs.AddChild(AudioPage());
-        _tabs.AddChild(VoicePage());
-        _tabs.AddChild(AccessibilityPage());
-        _tabs.AddChild(HudPage());
-        _tabs.AddChild(new HudEditorPanel(() => _edit) { Name = "HUD editor" });
-        _tabs.AddChild(PadPage());
-
+        _tabs = CreateTabs();
         column.AddChild(_tabs);
 
         _note = new Label { Name = "Note", Modulate = UiStyle.Dim, Text = EnhancedImportStartup.TakeResult() ?? _edit.LoadNote, AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -180,6 +164,43 @@ public partial class OptionsMenu : Control
         LoadLayout(_bindingSide);
         _layoutSize = new Vector2(-1, -1);
         UpdateLayout();
+    }
+
+    /// <summary>The player's name. True when it is an account's, which changes on the Account page.</summary>
+    private bool PlayerRow(GridContainer player)
+    {
+        if ((OpenScctGame.Online.AccountSettings.Current.AccountName ?? BrowserPlatform.AccountName) is { } accountName)
+        {
+            Row(player, "Player name", "player_name", new LineEdit
+            {
+                Text = accountName, Editable = false, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                TooltipText = "Your account name; change it on the Account page.",
+            }, _ => { });
+            return true;
+        }
+
+        Row(player, "Player name", "player_name", new LineEdit
+        {
+            Text = _edit.PlayerName, MaxLength = 24, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        }, c => _edit.PlayerName = ((LineEdit)c).Text);
+        return false;
+    }
+
+    /// <summary>Every page, in both looks.</summary>
+    private TabContainer CreateTabs()
+    {
+        var tabs = new TabContainer { Name = "Tabs", SizeFlagsVertical = SizeFlags.ExpandFill };
+        tabs.AddChild(RolePage(PlaySide.Spy));
+        tabs.AddChild(RolePage(PlaySide.Merc));
+        tabs.AddChild(DisplayPage());
+        tabs.AddChild(PerformancePage());
+        tabs.AddChild(AudioPage());
+        tabs.AddChild(VoicePage());
+        tabs.AddChild(AccessibilityPage());
+        tabs.AddChild(HudPage());
+        tabs.AddChild(new HudEditorPanel(() => _edit) { Name = "HUD editor" });
+        tabs.AddChild(PadPage());
+        return tabs;
     }
 
     /// <summary>
@@ -972,7 +993,10 @@ public partial class OptionsMenu : Control
         {
             GetViewport().SetInputAsHandled();
             Back();
+            return;
         }
+
+        LightInput(@event);
     }
 
     public override void _UnhandledKeyInput(InputEvent @event)
@@ -1213,6 +1237,8 @@ public partial class OptionsMenu : Control
     {
         if (Overlay)
         {
+            // The page under it takes the focus back at once.
+            ReleaseLight();
             Closed?.Invoke();
             return;
         }

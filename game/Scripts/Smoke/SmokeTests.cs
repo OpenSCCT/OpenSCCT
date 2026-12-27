@@ -26,6 +26,7 @@ public static class SmokeTests
             PlayTraversalSmoke.TestName, PlayAimSmoke.TestName, PlayAimCamSmoke.TestName, PlayFxSmoke.TestName,
             PlayExitSmoke.TestName, AspectSmoke.TestName, DisplayOptionsSmoke.TestName, AccessibilitySmoke.TestName, AccessibilityPlaySmoke.TestName, PlayTeamSmoke.TestName, TeamPingSmoke.TestName,
             RangeTraversalSmoke.TestName, RangeMotionSmoke.TestName, RangeBotsSmoke.TestName, RangeSimSmoke.TestName,
+            OptionsLightSmoke.TestName,
             PlayShockerSmoke.TestName, ArmouryLightSmoke.TestName, AccountLightSmoke.TestName, CareerLightSmoke.TestName, HistoryLightSmoke.TestName, ResultsLightSmoke.TestName, LobbyPagesLightSmoke.TestName, LobbyLightSmoke.TestName, PlayMotionSmoke.TestName, PlayMercSmoke.TestName, EquipmentUnlockMenuSmoke.TestName, SmoothSmoke.TestName,
             MapShotsSmoke.TestName, CreateLightSmoke.TestName, SpyLaserColoursSmoke.TestName, SpyLightColoursSmoke.TestName, PlayReticleSmoke.TestName, PlayTorchSmoke.TestName, MercJumpPoseSmoke.TestName, AnimBonesSmoke.TestName, TraversalMirrorSmoke.TestName, MantleHeadSmoke.TestName, CharacterAnimationAuditSmoke.TestName, NetworkOverlaySmoke.TestName, TelemetrySmoke.TestName, PlayHitchSmoke.TestName, PlayLasersSmoke.TestName,
             FrameRateSmoke.TestName, GoggleGlowSmoke.TestName, LobbyLayoutSmoke.TestName, OptionsSmoke.TestName, OptionsNavigationSmoke.TestName, MouseAimSmoke.TestName, OptionsCategoriesSmoke.TestName, FrontEndLayoutSmoke.TestName, MenuLayoutSmoke.TestName, MenuArtSmoke.TestName, MenuLightSmoke.TestName, MenuTextSmoke.TestName, LightAccessSmoke.TestName, PlayLightSmoke.TestName, GameplayFxWarmupSmoke.TestName, PlayHurtSmoke.TestName, Hub.HubSmoke.TestName, MercImmunityHudSmoke.TestName, MercStatusVisualSmoke.TestName, SpyBackLightSmoke.TestName];
@@ -180,6 +181,7 @@ public static class SmokeTests
         AccountLightSmoke.TestName => new AccountLightSmoke(),
         HistoryLightSmoke.TestName => new HistoryLightSmoke(),
         ResultsLightSmoke.TestName => new ResultsLightSmoke(),
+        OptionsLightSmoke.TestName => new OptionsLightSmoke(),
         CreateLightSmoke.TestName => new CreateLightSmoke(),
         LobbyLightSmoke.TestName => new LobbyLightSmoke(),
         LobbyPagesLightSmoke.TestName => new LobbyPagesLightSmoke(),

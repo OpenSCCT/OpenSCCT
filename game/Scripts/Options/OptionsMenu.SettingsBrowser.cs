@@ -84,6 +84,7 @@ public partial class OptionsMenu
         }
         _settingsGrids.Remove(source);
         source.Free();
+        if (_light) return LightSettingsPage(name, identity, categories, entries, toolbarAction);
 
         var state = _settingsBrowsing.GetValueOrDefault(identity, (Category: -1, Search: ""));
         int selected = Math.Clamp(state.Category, -1, categories.Count - 1);
