@@ -299,7 +299,7 @@ public partial class LightBotEditor : HBoxContainer
         LightOption Option(string gadget)
         {
             bool allowed = gear.IsAllowed(gadget);
-            return new LightOption(GearMenuModel.NameOf(gadget), !allowed ? Sentence(_model.OffMark) : BotEditModel.IsUsed(gadget) || gadget.Length == 0 ? string.Empty : "Bots do not use it.", allowed);
+            return new LightOption(GearMenuModel.NameOf(gadget), allowed ? string.Empty : Sentence(_model.OffMark), allowed);
         }
     }
 
