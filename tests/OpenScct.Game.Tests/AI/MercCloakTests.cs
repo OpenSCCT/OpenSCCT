@@ -100,6 +100,32 @@ public sealed class MercCloakTests
         Assert.True(seen, trace.ToString());
     }
 
+    /// <summary>
+    /// A cloaked spy sits right where a merc wants to stand. The merc bumps into him, looks, bumps again and goes
+    /// elsewhere. He used to push against him until his time at the post was over (half a minute).
+    /// </summary>
+    [Theory]
+    [InlineData(AiSkill.Easy)]
+    [InlineData(AiSkill.Normal)]
+    public void AMercDoesNotKeepPushingAgainstACloakedSpy(AiSkill skill)
+    {
+        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(skill) with { MeleeUse = 0f }, rules: g => g.bAvlb_MERC_EMFVision = false);
+        Cloak(s);
+        s.Release(s.Merc);
+        Assert.True(s.Until(() => s.MercBrain.PostFloor is { } post && NavFollower.Horizontal(post - s.Merc.Pawn!.Location) > 250f, 60f), "no post to walk to");
+        SBasePawn spy = s.Spy.Pawn!;
+        Assert.True(s.Put(s.Spy, s.MercBrain.PostFloor!.Value, 0));
+        float beside = 0f, longest = 0f;
+        s.Step(40f, () =>
+        {
+            KeepCharged(s);
+            beside = (s.Merc.Pawn!.Location - spy.Location).Size() < 130f ? beside + Sim.DeltaTime : 0f;
+            longest = System.MathF.Max(longest, beside);
+        });
+        Assert.True(s.MercBrain.Touches > 0, "he never walked into the spy");
+        Assert.True(longest < 8f, $"{longest:F1} s beside him");
+    }
+
     /// <summary>A trace of light is not enough, however long he looks; poor light takes longer for a spy who sits still.</summary>
     [Fact]
     public void ASpySittingInTheDarkIsNotFoundByStaring()
