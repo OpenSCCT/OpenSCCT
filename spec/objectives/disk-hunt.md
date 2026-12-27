@@ -116,6 +116,16 @@ Disk life cycle (server):
     carried) and not active is hidden; otherwise (carried, or active) it is shown. This overrides the replicated
     `bHidden` locally.
 
+OpenSCCT additions to rules 1, 2 and 9:
+
+- A trigger reports to the last loaded objective that lists it (`missions.md` rule 38). ZiopD and ZiopS list all their
+  disks in the Disk Hunt mission and again in the Deathmatch mission, which loads later. Taken disks then reported to a
+  mission that was not in play: the counter stayed at 0/10 and the spies could not win. `StartMatch` now makes the
+  mission it starts the owner of its triggers (`SMission.ClaimTriggers`), in every mode.
+- `StartMatch` lowers the active count to the disks the map has. It then writes the count really in play, and disks to
+  take no higher than that, to `GRI.NumDisks` and `NumDisksToWin`. The HUD counter and the win test therefore agree on
+  maps with fewer disks than the host asked for and with match-size rules that change the count.
+
 Host settings (`GUI.Create_Match`, contract; the full menu contract is in `spec/game/game-modes.md`):
 
 17. Untouched menu defaults read the map's Disk Hunt entry: `Handicap` clamped to 1..`NumDisksMax` (below 1 gives 1,

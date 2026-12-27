@@ -19,6 +19,12 @@ public partial class SObjective
     protected override void PreBeginPlay()
     {
         RemainingTime = K.ObjectiveRemainingTime;
+        OwnTriggers();
+    }
+
+    /// <summary>Makes this objective the one its triggers report to.</summary>
+    internal void OwnTriggers()
+    {
         foreach (SObjectiveTrigger? trigger in Triggers)
         {
             if (trigger is not null)

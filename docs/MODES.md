@@ -117,7 +117,9 @@ cases 226 to 229, 244, 245, 322 and 323 in `Movement/InteractionActions.cs`.
 **Disk Hunt:** `SMission.ActivateDisks` puts the active count in play one group at a time; a spy takes a disk
 from the Use menu (it leaves play and counts as taken); the mission completes, and the spies win, once
 `active count - disks still in play >= disks to take`; a dying carrier throws all his disks back into play; mercs
-walking over a dropped disk send it home; a dropped disk goes home on its own after 20 s.
+walking over a dropped disk send it home; a dropped disk goes home on its own after 20 s. The mission a match starts owns its
+disks even when another mode's mission lists them too (ZiopD, ZiopS), and the HUD counter uses the number of disks
+really in play.
 
 **Bomb spots:** a spy with the modem plants (about 1 s), the charge counts down `CaptureTime` seconds, mercs can
 remove it from the menu and any damage defuses it; only one spot of an objective can be armed; the blast is the

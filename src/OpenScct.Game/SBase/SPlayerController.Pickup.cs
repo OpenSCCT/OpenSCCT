@@ -203,7 +203,7 @@ public partial class SPlayerController
             }
 
             FVector target = self.IManager?.GetCurrentInteraction()?.Location ?? pawn.Location;
-            if (MovementNatives.Trace(self, out _, out _, target, pawn.Location, true) is not null)
+            if (!InteractionReach.LineReaches(self, target, pawn.Location))
             {
                 self.eventChangeState(K.s_PlayerWalkingSt0H);
                 return;

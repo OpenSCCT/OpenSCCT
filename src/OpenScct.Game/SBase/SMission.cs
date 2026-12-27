@@ -168,6 +168,55 @@ public partial class SMission
         TriggerEvent(AtResetEvent, this, null);
     }
 
+    /// <summary>
+    /// Makes this mission and its children the owners of their triggers. A trigger reports to one objective, the last
+    /// one loaded that lists it (rule 38), and a map can list the same triggers in two modes' missions: ZiopD and ZiopS
+    /// list every disk in the Disk Hunt and the Deathmatch mission, so a taken disk reported to a mission that was not
+    /// in play. The mission a match starts takes them back.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT fix: the original keeps the last loaded objective as the owner, which leaves Disk Hunt on ZiopD and ZiopS without a count or a win")]
+    internal void ClaimTriggers()
+    {
+        // A child that is this mission or one of its parents would never end; no map has one, an edited map could.
+        ClaimTriggers(new HashSet<SMission>());
+    }
+
+    private void ClaimTriggers(HashSet<SMission> visited)
+    {
+        if (!visited.Add(this))
+        {
+            return;
+        }
+
+        OwnTriggers();
+        foreach (SObjective? child in Objectives)
+        {
+            if (child is SMission sub)
+            {
+                sub.ClaimTriggers(visited);
+            }
+            else
+            {
+                child?.OwnTriggers();
+            }
+        }
+    }
+
+    /// <summary>The triggers this mission lists itself, empty entries left out.</summary>
+    internal int PlacedTriggers
+    {
+        get
+        {
+            int placed = 0;
+            foreach (SObjectiveTrigger? trigger in Triggers)
+            {
+                placed += trigger is null ? 0 : 1;
+            }
+
+            return placed;
+        }
+    }
+
     // ---- counters ---------------------------------------------------------------------------------------------
 
     /// <summary>The count of a nested mission before its own reset (rule 15; not the same formula as Reset's).</summary>
@@ -347,6 +396,12 @@ public partial class SMission
             int active = CountActiveTriggers();
             // SPersistentData(SGameInfo(Level.Game).GetPersistentData()).NumDisksToWin: the host's setting.
             int toWin = Level.Game is SGameInfo game ? game.PersistentData.NumDisksToWin : Level.GRI?.NumDisksToWin ?? 0;
+            if (toWin > 0 && MinimumObjectives > 0)
+            {
+                // Never more than the disks this round put in play (StartMatch shows the same number).
+                toWin = SvmMath.Min(toWin, MinimumObjectives);
+            }
+
             if (toWin > 0 ? MinimumObjectives - active < toWin : active > 0)
             {
                 return;

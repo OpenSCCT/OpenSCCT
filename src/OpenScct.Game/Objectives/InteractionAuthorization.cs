@@ -3,7 +3,9 @@ using System.Runtime.CompilerServices;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Equipment;
+using OpenScct.Game.Movement;
 using OpenScct.Game.SBase;
+using OpenScct.Provenance;
 
 namespace OpenScct.Game.Objectives;
 
@@ -152,6 +154,15 @@ public static class InteractionReach
     /// original's own use rule, the touch of the two cylinders, has no line to refuse it.
     /// </summary>
     public const float MountDepth = 16f;
+
+    /// <summary>
+    /// The pickup's own last look from the pawn to the entry (interaction-system.md rule 22). Some maps place disks a
+    /// few units into the floor, where the original's strict line cancels the pickup the server has already accepted,
+    /// so a surface within <see cref="MountDepth"/> of the entry does not count as an obstacle here either.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT tolerance: ZiopD, SancD and SancE place Disk Hunt disks up to a few units in the floor")]
+    internal static bool LineReaches(Actor from, FVector target, FVector start) =>
+        MovementNatives.Trace(from, out FVector blocked, out _, target, start, true) is null || (blocked - target).Size() <= MountDepth;
 
     // The entries whose use runs s_FlagAndDropZone_GoTo (disk-flag.md rules 9 and 27).
     private static bool WalksToStandSpot(SInteractObject entry) =>

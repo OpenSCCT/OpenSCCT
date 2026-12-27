@@ -4,11 +4,12 @@ using OpenScct.Core.Engine;
 using OpenScct.Game.Objectives;
 using OpenScct.Game.SBase;
 using OpenScct.Physics.Collision;
+using OpenScct.Physics.Movement;
 using Xunit;
 
 namespace OpenScct.Game.Tests.Objectives;
 
-// spec/objectives/disk-flag.md "OpenSCCT reach test".
+// spec/objectives/disk-flag.md "OpenSCCT reach test"; interaction-system.md rule 22.
 public sealed class InteractionReachTests
 {
     // A Story disk facing +X with a shelf front 30 uu before it, as in MUS08's storage room.
@@ -52,5 +53,19 @@ public sealed class InteractionReachTests
         ObjWorld.Touch(back, flag.PickupInteraction!);
         InteractionMenuRules.InteractionInit(back, flag.PickupInteraction!, 0);
         Assert.False(back.IsInState(K.s_FlagAndDropZone_GoTo));
+    }
+
+    [Theory]
+    [InlineData(-5f, true)] // five units into the floor
+    [InlineData(-40f, false)] // on the storey below
+    public void The_pickup_look_allows_an_entry_just_inside_the_floor(float z, bool reaches)
+    {
+        var w = new ObjWorld();
+        w.Load(_ => { });
+        var builder = new CollisionDataBuilder();
+        builder.AddBox(new FVector(-500f, -500f, -20f), new FVector(500f, 500f, 0f));
+        w.Level.PhysicsDriver = new PhysicsDriver(CollisionWorld.Build(builder.Build()));
+        TestPC spy = w.AddPlayer(true, new FVector(0f, 0f, 90f));
+        Assert.Equal(reaches, InteractionReach.LineReaches(spy.Pawn!, new FVector(30f, 0f, z), spy.Pawn!.Location));
     }
 }

@@ -115,6 +115,8 @@ Positioning helpers:
 
 21. `s_MenuInteraction_GoToInteractionPosition` (no script code enters it in this build): BeginState on the input machine: unless repositioning, action 19 (`SA_GRAB_REPOS` by value); target `= entry.Location + X * off.X + Y * off.Y + Z * off.Z` in the entry's axes with `off = vRelativePositionForInteraction`, Z set to the pawn's; facing `vector(rRotationForInteraction)`. `NotifyBump` and `TopSynchro`: `InteractionInit(entry, sub)`. EndState clears the target and restores the walk action.
 22. `s_Pickup_GoTo` (generic pickables; no SteeE object uses it): on the input machine, `SA_REPOS` unless repositioning; `O = entry.Location - Pawn.Location` with Z zeroed; target `= entry.Location + offset` in the axes of `rotator(O)`, Z set to the pawn's, then minus `CollisionRadius * X` if the entry is more than 20 uu below the pawn, else minus `2 * CollisionRadius * X`; facing `O`. Both machines `DiscardPickup()`. Bump or hit wall: `SA_EXIT_REPOS` then `TopSynchro`. `TopSynchro`: if a trace from the pawn to the entry hits something, back to `s_PlayerWalkingSt0H`; else `s_Pickup` with the low or forward pickup action chosen by stance and height (crouched: 20 uu below; standing: 30 uu below).
+    OpenSCCT addition (estimated): a hit within 16 uu of the entry does not cancel. ZiopD, SancD and SancE place some
+    Disk Hunt disks a few units into the floor. The server's reach test already allows that distance.
 
 Native contracts (Open questions hold the details):
 
