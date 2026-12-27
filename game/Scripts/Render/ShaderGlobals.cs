@@ -26,6 +26,9 @@ public static class ShaderGlobals
     /// <summary>Bumped when a texture parameter is set to another texture (uniform sets are made again).</summary>
     public static int TextureStamp { get; private set; }
 
+    /// <summary>The texture parameter last set (the slow-frame report of the play-hitch smoke names it).</summary>
+    public static StringName? LastTexture { get; private set; }
+
     /// <summary>RenderingServer.GlobalShaderParameterAdd, remembering the type, the place and the default.</summary>
     public static void Add(StringName name, RenderingServer.GlobalShaderParameterType type, Variant value)
     {
@@ -61,7 +64,12 @@ public static class ShaderGlobals
         RenderingServer.GlobalShaderParameterSet(name, value);
         lock (s_lock)
         {
-            if (s_index.TryGetValue(name, out int at) && IsTexture(s_slots[at].Type)) TextureStamp++;
+            if (s_index.TryGetValue(name, out int at) && IsTexture(s_slots[at].Type))
+            {
+                TextureStamp++;
+                LastTexture = name;
+            }
+
             s_values[name] = value;
         }
     }

@@ -22,6 +22,7 @@ public sealed class SpotShadowCookiesSmoke : SmokeTest
     private int _waited;
     private int _previousMapSize;
     private bool _gpu;
+    private bool _held;
 
     public override SmokeResult Step(SmokeContext context)
     {
@@ -59,9 +60,41 @@ public sealed class SpotShadowCookiesSmoke : SmokeTest
                 return SmokeResult.Running;
             }
 
-            if (_gpu) CheckLayers(Colors.White, Colors.Blue);
-            CheckSources();
-            return Finish(true, $"source images preserved; shared/missing cookies and map re-entry; narrow/regular/wide/parallel frusta; GPU layers={_gpu}");
+            if (_phase == 3)
+            {
+                if (_gpu) CheckLayers(Colors.White, Colors.Blue);
+                CheckSources();
+                // A map in play: what its lights share is made before any of them is seen.
+                ReleaseLights();
+                SpotShadowLight.Hold(null, [_red, null, _blue, _red]);
+                _held = true;
+                _probe?.SetShaderParameter("expected_layers", 3);
+                _phase = 4;
+                return SmokeResult.Running;
+            }
+
+            if (_phase == 4)
+            {
+                SpotShadowLight.BindShared();
+                if (_gpu) CheckLayers(Colors.White, Colors.Red, Colors.Blue);
+                int stamp = ShaderGlobals.TextureStamp;
+                for (int visit = 0; visit < 3; visit++)
+                {
+                    CreateLights();
+                    ReleaseLights();
+                }
+
+                Require(ShaderGlobals.TextureStamp == stamp,
+                    $"lights coming and going on a loaded map set {ShaderGlobals.TextureStamp - stamp} global textures again (last {ShaderGlobals.LastTexture})");
+                SpotShadowLight.ReleaseHold();
+                _held = false;
+                _probe?.SetShaderParameter("expected_layers", 1);
+                _phase = 5;
+                return SmokeResult.Running;
+            }
+
+            if (_gpu) CheckLayers(Colors.White);
+            return Finish(true, $"lights on a loaded map set no global texture; source images preserved; shared/missing cookies and map re-entry; narrow/regular/wide/parallel frusta; GPU layers={_gpu}");
         }
         catch (Exception ex)
         {
@@ -192,6 +225,7 @@ public sealed class SpotShadowCookiesSmoke : SmokeTest
     private SmokeResult Finish(bool passed, string detail)
     {
         ReleaseLights();
+        if (_held) SpotShadowLight.ReleaseHold();
         _viewport?.QueueFree();
         _red?.Dispose();
         _blue?.Dispose();
