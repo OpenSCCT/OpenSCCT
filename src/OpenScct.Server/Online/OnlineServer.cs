@@ -756,6 +756,7 @@ public sealed partial class OnlineServer : IDisposable
             game.MaxSpectators = Settings.MaxSpectators + (!Settings.Dedicated && Settings.HostKey is { Length: > 0 } ? 1 : 0);
             // The host settings the rules read (Disk Hunt's disk counts), as the match creation page stores them.
             Setup.ApplyTo(game.PersistentData);
+            game.ApplyHostHackTime();
             game.PersistentData.LevelName = map;
             if (game.GameReplicationInfo is { } gri)
             {

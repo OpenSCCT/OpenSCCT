@@ -82,6 +82,8 @@ internal sealed record AlternateConfig
 
     public int? MercSlots { get; init; }
 
+    public int? ExtraHackSeconds { get; init; }
+
     /// <summary>The rules these values make, from the stock ones.</summary>
     public AlternateRules ToRules()
     {
@@ -117,6 +119,7 @@ internal sealed record AlternateConfig
             MercGadgets = (byte)Mask(MercGadgets, r.MercGadgets, AlternateRules.GadgetOptions),
             SpyGadgetCount = (byte)Math.Clamp(SpySlots ?? r.SpyGadgetCount, 0, AlternateRules.MaxGadgetCount),
             MercGadgetCount = (byte)Math.Clamp(MercSlots ?? r.MercGadgetCount, 0, AlternateRules.MaxGadgetCount),
+            ExtraHackSeconds = (byte)Math.Clamp(ExtraHackSeconds ?? 0, 0, OpenScct.Game.SBase.USPersistentData.MaxExtraHackSeconds),
         };
         return r.Clamped();
     }

@@ -77,6 +77,7 @@ public partial class SComputerObjectiveTrigger
         public override void Reset(SObjectiveTrigger self)
         {
             var t = (SComputerObjectiveTrigger)self;
+            t.ApplyHostHackTime();
             t.CaptureTime = t.DominationCaptureTime;
             t.eventTriggering(false);
             t.bEMFIsOn = true;

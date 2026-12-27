@@ -59,7 +59,7 @@ internal static class InteractionAuthorization
         if (!CanStartInState(session)) return false;
         if (entry is not STriggerInteraction { Owner: SInterrupteur sw } || entry.bInUse) return false;
         session.Started = true;
-        session.EarliestCompletion = pc.XLevel.WorldTimeSeconds + Math.Max(0, sw.iHackingTime);
+        session.EarliestCompletion = pc.XLevel.WorldTimeSeconds + Math.Max(0, SwitchHackRules.HackSeconds(sw));
         return true;
     }
 

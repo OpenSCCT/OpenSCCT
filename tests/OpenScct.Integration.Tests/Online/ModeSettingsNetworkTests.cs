@@ -41,6 +41,28 @@ public sealed class ModeSettingsNetworkTests
         return (rig, spy);
     }
 
+    [Theory]
+    [InlineData(true, 5, 5)]
+    [InlineData(true, 0, 0)]
+    [InlineData(false, 5, 0)]
+    public void Extra_hack_time_reaches_the_terminals_on_both_machines(bool alternate, byte extra, int added)
+    {
+        LobbySetup setup = OnlineRig.Settings("SteeE").Setup with
+        {
+            Alternate = AlternateRules.Default with { On = alternate, ExtraHackSeconds = extra },
+        };
+        (OnlineRig rig, OnlineClient spy) = Launch("SteeE", setup);
+        using (rig)
+        {
+            var server = All<SComputerObjectiveTrigger>(rig.Server.Host.World).Where(t => t.bActive).ToList();
+            var client = All<SComputerObjectiveTrigger>(spy.Session!.World!).Where(t => t.bActive).ToList();
+            Assert.NotEmpty(server);
+            Assert.Equal(server.Count, client.Count);
+            Assert.All(server.Concat(client), t => Assert.Equal(10 + added, t.DominationCaptureTime));
+            Assert.All(server.Concat(client), t => Assert.Equal(10 + added, t.CaptureTime));
+        }
+    }
+
     [Fact]
     public void The_client_shows_the_disks_the_server_put_in_play()
     {

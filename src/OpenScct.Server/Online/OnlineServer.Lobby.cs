@@ -779,7 +779,8 @@ public sealed partial class OnlineServer
     /// <summary>
     /// <c>set alternate &lt;item&gt; &lt;value&gt;</c>: an ability (<see cref="AlternateKeys"/>) on or off, a gadget
     /// (<c>spygadget1</c> to <c>spygadget8</c>, <c>mercgadget1</c> to <c>mercgadget8</c>, in the side's gear order)
-    /// allowed or not, or a side's gadget slots (<c>spyslots</c>, <c>mercslots</c>, 0 to 4). Null for anything else.
+    /// allowed or not, or a side's gadget slots (<c>spyslots</c>, <c>mercslots</c>, 0 to 4), or the extra
+    /// hack seconds (<c>hacktime</c>, 0 to 30). Null for anything else.
     /// </summary>
     private static LobbySetup? SetAlternate(LobbySetup s, string value)
     {
@@ -814,6 +815,7 @@ public sealed partial class OnlineServer
         {
             "spyslots" when isInt => s with { Alternate = a with { SpyGadgetCount = (byte)Math.Clamp(n, 0, AlternateRules.MaxGadgetCount) } },
             "mercslots" when isInt => s with { Alternate = a with { MercGadgetCount = (byte)Math.Clamp(n, 0, AlternateRules.MaxGadgetCount) } },
+            "hacktime" when isInt => s with { Alternate = a with { ExtraHackSeconds = (byte)Math.Clamp(n, 0, OpenScct.Game.SBase.USPersistentData.MaxExtraHackSeconds) } },
             _ => null,
         };
     }

@@ -317,10 +317,18 @@ Create_Match's "Alternate" box and its page (GUI.AlternateModeSettings). With Al
 and the Cinematic Camera. Untouched values are the stock ones (every ability but the lethal drops, every gadget,
 four slots, no cinematic camera). With Alternate off a match uses the stock values, except Deathmatch, which gives
 spies the lethal drop, takes the mercs' EMF and motion tracking vision, laser and berserk away and allows one gadget a
-side (flash bang, flare launcher), as Create_Match's Apply does. The values travel in the setup line (`SvmAlt`), go
+side (flash bang, flare launcher), as Create_Match's Apply does. The values travel in the setup line (`SvmAlt`, plus
+`SvmHack` for extra hacking time), go
 into the host's settings object (`AlternateRules.ApplyTo`) and from there into each round's replicated game info and
 team infos, which gate the abilities (goggle modes, grab, elbows, lethal drop, torch, laser, berserk, charge) and the
-gear menu's choices and slots. In the lobby's Rules tab, "Configure alternate rules" opens the page while Alternate
+gear menu's choices and slots.
+
+**Additional hacking time** adds 0 to 30 seconds (default 0) to every computer, switch panel and modem hack while
+Alternate is on. The map's own time still counts, so a 10 second computer with 5 extra seconds takes 15. Bombs, disks
+and held switches keep their times. The setting is an OpenSCCT addition: the game files on hand have no such value,
+which makes the range an estimate. The server adds the time and clients show it in the hack percent.
+
+In the lobby's Rules tab, "Configure alternate rules" opens the page while Alternate
 is on: editable for the host (Save rules updates the match settings draft), read only for everyone else. The host
 then uses Apply changes in match settings to send the draft to the server.
 
