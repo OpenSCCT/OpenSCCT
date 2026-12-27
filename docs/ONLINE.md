@@ -260,9 +260,10 @@ Anything left alone stays as it was: the usual name, the session's Bot Skill, a 
 and the usual kit. This works the same offline, in a hosted lobby and on a dedicated server whose admin opens the page.
 
 - **Kept by the server** as `BotLineup`, apart from the session's setup. Changing the map, mode or rules does not
-  touch it. Bots that are not in the session at the moment keep their choices as well.
+  touch it. Bots that are not in the session at the moment keep their choices as well. The page does not list them.
 - **Saved** with the host's own settings (`online.cfg`, `[host] bots`). Create Session and the Lobby Room both write
-  it. An admin who edits another server's bots does not change their own.
+  it. An admin who edits another server's bots does not change their own. Named profiles (docs/MENUS.md, "Bot
+  profiles") are a separate file on the player's PC. Using one fills in a bot's choices, which then travel as below.
 - **Sent** as `botcfg <bot>`, one line for each bot. A client sends only the bots it changed. The server takes the line
   only in the lobby and only from someone who may change the setup, checks it, and sends the result to everyone. A
   player who enters gets an empty `botcfg` first, which says that this server takes them. An older server sends none,

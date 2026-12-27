@@ -668,6 +668,11 @@ them through what they already had:
   and then applies the round's restrictions. A bot on the other side from its gear spawns with the usual kit.
 - The AI does not use every gadget. The page marks those it does not use. They can still be given.
 
+Saved bot profiles (docs/MENUS.md, "Bot profiles") hold these same choices and nothing more. The finer traits of
+`AiPersonality` (aggression, teamwork, tempo and others) and `AiTaste` are drawn from the match seed around the play
+style, so that two bots with one profile still play differently. They are not settings: servers and players on 0.8.172
+have no field for them.
+
 ## Using it
 
 - Offline play: `--bots=N` (up to 15) fills the other slots around the local player's side, `--difficulty=` picks the

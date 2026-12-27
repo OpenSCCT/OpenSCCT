@@ -158,6 +158,7 @@ public partial class MainMenu : MenuPage
         AddButton(row, TutorialsScreen.MenuButton(this));
         AddButton(row, DemosScreen.MenuButton(this));
         AddButton(row, ContentScreen.MenuButton(this));
+        if (!OperatingSystem.IsBrowser()) AddButton(row, "Bot profiles", () => BotLibraryPanel.Open(this), "BotProfiles");
     }
 
     private void BuildProfile(VBoxContainer parent)

@@ -112,11 +112,11 @@ public partial class LobbyRoomScreen
     private void OpenBots()
     {
         if (Session is not { CanControl: true, BotLineup: { } lineup } s || Parameters is null || IsInstanceValid(_bots)) return;
-        var model = new BotLineupModel(lineup, Parameters.Setup,
-            s.Members.Count(p => !p.IsBot && p.Side == HudSide.Spy), s.Members.Count(p => !p.IsBot && p.Side == HudSide.Merc));
-        _bots = new BotLineupPanel(model, s.SetBotLineup);
+        _bots = new BotLineupPanel(new BotLineupModel(lineup, Parameters.Setup, Humans(HudSide.Spy), Humans(HudSide.Merc)), s.SetBotLineup);
         AddChild(_bots);
     }
+
+    private int Humans(HudSide side) => Session!.Members.Count(player => !player.IsBot && player.Side == side);
 
     private VBoxContainer SettingsTab(string title)
     {
@@ -153,9 +153,8 @@ public partial class LobbyRoomScreen
         _settingsVoiceHint!.Text = Parameters.VoiceHint;
         _settingsBotHint!.Text = Parameters.BotHint;
         BotsButton!.Visible = Session.CanControl && Session.BotLineup is not null;
-        _settingsRoster!.Text = LobbyPresentation.PlayerSlots(Parameters.Setup,
-            Session.Members.Count(player => !player.IsBot && player.Side == HudSide.Spy),
-            Session.Members.Count(player => !player.IsBot && player.Side == HudSide.Merc));
+        _settingsRoster!.Text = LobbyPresentation.PlayerSlots(Parameters.Setup, Humans(HudSide.Spy), Humans(HudSide.Merc));
+        if (IsInstanceValid(_bots)) _bots!.Model.Update(Parameters.Setup, Humans(HudSide.Spy), Humans(HudSide.Merc));
         RefreshRecordingControls();
         bool canBrowse = Session.CanControl && SettingsPicker is not null;
         _settingsMapHint!.Text = canBrowse ? "Double-click a map to apply changes. Changing map or mode loads its starting rules."
