@@ -1236,6 +1236,8 @@ public partial class OptionsMenu : Control
     {
         if (Overlay)
         {
+            // The page under it takes the focus back at once.
+            ReleaseLight();
             Closed?.Invoke();
             return;
         }

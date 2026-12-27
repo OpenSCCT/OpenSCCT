@@ -46,6 +46,7 @@ public partial class OptionsMenu
         LineEdit search = LightSearch("SettingsSearch", "Find a setting", state.Search);
         toolbar.AddChild(search);
         var category = new OptionButton { Name = "SettingsCategory", FitToLongestItem = false, ClipText = true, Visible = categories.Count > 1 };
+        category.AccessibilityName = "Category";
         category.AddItem("All settings");
         foreach (string group in groups) category.AddItem(group);
         LightSkin.Item(category, UiLight.Slate);
@@ -89,7 +90,7 @@ public partial class OptionsMenu
                 page.Help.Show(row.Title, help);
                 if (_lightByKey) page.List.CallDeferred(ScrollContainer.MethodName.EnsureControlVisible, row.Panel);
             };
-            row.Panel.SetMeta("options_help", help);
+            row.Help = help;
             page.Rows.Add(row);
             rows.AddChild(row.Panel);
         }
@@ -135,7 +136,7 @@ public partial class OptionsMenu
 
     private static LineEdit LightSearch(string name, string hint, string text)
     {
-        var search = new LineEdit { Name = name, PlaceholderText = hint, ClearButtonEnabled = true, Text = text, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var search = new LineEdit { Name = name, PlaceholderText = hint, AccessibilityName = hint, ClearButtonEnabled = true, Text = text, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         UiLight.StyleField(search);
         return search;
     }
@@ -225,6 +226,9 @@ public partial class OptionsMenu
         VBoxContainer root = editor.Page;
         var body = root.GetNode<HBoxContainer>("BindingBody");
         UiLight.StyleField(editor.Search);
+        editor.Search.AccessibilityName = "Find an action or a key";
+        editor.CompactCategory.AccessibilityName = "Category";
+        editor.Filter.AccessibilityName = "Which actions";
         foreach (Button tool in root.GetNode("BindingToolbar").GetChildren().OfType<Button>())
         {
             LightSkin.Item(tool, UiLight.Slate);
@@ -271,9 +275,14 @@ public partial class OptionsMenu
 
             if (row is not HBoxContainer) continue;
             row.AddThemeConstantOverride("separation", 4);
+            string action = row.GetChild<Button>(0).Text;
+            int keys = 0;
             foreach (Button part in row.GetChildren().OfType<Button>())
             {
                 bool slot = part.Name.ToString().StartsWith("BindingSlot_", StringComparison.Ordinal);
+                if (slot) part.AccessibilityName = $"{action}, {(keys++ == 0 ? "primary" : "alternate")}: {(part.Text is "-" ? "none" : part.Text)}";
+                else if (part is OptionButton) part.AccessibilityName = action + ", behavior";
+                else if (part is MenuButton) part.AccessibilityName = action + ", more keys";
                 part.TooltipText = slot ? "Right-click for actions. Delete clears the input under the pointer." : "";
                 if (part is not OptionButton and not MenuButton)
                 {

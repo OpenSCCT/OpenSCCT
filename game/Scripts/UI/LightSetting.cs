@@ -43,6 +43,8 @@ internal sealed class LightSetting
         {
             part.FocusEntered += Relight;
             part.FocusExited += Relight;
+            // The words beside a control are not its own: a screen reader needs them on the control.
+            if (part == Main || part is not Button { Text.Length: > 0 }) part.AccessibilityName = label.Text;
             if (part is Button button and not CheckBox)
             {
                 button.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
@@ -73,6 +75,9 @@ internal sealed class LightSetting
     public string Title => _label.Text;
 
     public bool IsLit => _lit;
+
+    /// <summary>What a screen reader says after the name.</summary>
+    public string Help { set => Main.AccessibilityDescription = value; }
 
     /// <summary>What Up and Down reach on this row, line by line. A number beside a slider is reached with Enter.</summary>
     public IEnumerable<Control[]> Lines()

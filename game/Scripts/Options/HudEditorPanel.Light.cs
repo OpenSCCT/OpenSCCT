@@ -15,6 +15,9 @@ public partial class HudEditorPanel
     {
         if (!Light) return;
         UiLight.StyleField(_search);
+        _search.AccessibilityName = "Find a HUD element";
+        _preview.AccessibilityName = "HUD picture";
+        _elements.AccessibilityName = "HUD element";
         UiLight.StyleScroll(_sidebar);
         // Room for the longest names.
         _sidebar.CustomMinimumSize = new Vector2(220f, 0f);
@@ -24,7 +27,9 @@ public partial class HudEditorPanel
             // The box to tick is drawn by the button itself.
             LightSkin.Item(button, UiLight.Slate);
             button.CustomMinimumSize = new Vector2(button.CustomMinimumSize.X, 36f);
-            if (button is OptionButton list) LightSkin.Steps(list);
+            if (button is not OptionButton list) continue;
+            LightSkin.Steps(list);
+            if (list != _elements) list.AccessibilityName = list.Name == "HudEditorRole" ? "Role" : "Screen shape";
         }
 
         LightSkin.Words(_elementTitle, UiLight.Text, UiLight.Bold);

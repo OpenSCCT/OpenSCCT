@@ -102,6 +102,7 @@ public partial class LightQuestion : Control
                 centre.Scale = new Vector2(scale, scale);
                 centre.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
                 centre.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
+                MenuPage.RedrawSoon(centre);
             }
 
             centre.Size = over.Size / scale;

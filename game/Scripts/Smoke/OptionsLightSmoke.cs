@@ -18,11 +18,7 @@ public sealed class OptionsLightSmoke : SmokeTest
 
     private const int SettleFrames = 9;
 
-    private static readonly Vector2I[] Sizes =
-    [
-        new(800, 600), new(1024, 768), new(1280, 720), new(1280, 800), new(1280, 1024), new(1366, 768), new(1600, 900), new(1920, 1080), new(1920, 1200),
-        new(2560, 1080), new(2560, 1440), new(3440, 1440), new(3840, 1080), new(3840, 1600), new(3840, 2160), new(5120, 1440),
-    ];
+    private static readonly Vector2I[] Sizes = LightSizes.All;
 
     private readonly List<string> _problems = [];
     private readonly List<(int Tab, int Section, string Name)> _pages = [];
@@ -52,6 +48,9 @@ public sealed class OptionsLightSmoke : SmokeTest
                 Resize(tree, Sizes[0]);
                 _menu = (OptionsMenu)FrontEnd.ShowOptions(tree);
                 CheckNothingLost(_menu);
+                // Whatever pages there are, each has its way in.
+                foreach (Control tab in _menu.Tabs!.GetChildren().OfType<Control>())
+                    Expect(_menu.FindChildren("Page_*", nameof(Button), true, false).OfType<LightButton>().Any(b => b.Name == "Page_" + string.Concat(tab.Name.ToString().Select(c => char.IsLetterOrDigit(c) ? c : '_'))), "no way to the page " + tab.Name);
                 foreach ((Control tab, int i) in _menu.Tabs!.GetChildren().OfType<Control>().Select((t, i) => (t, i)))
                 {
                     if (tab.GetNodeOrNull<TabContainer>("Sections") is { } sections)
@@ -195,6 +194,8 @@ public sealed class OptionsLightSmoke : SmokeTest
         Expect(Math.Abs(at.Position.X - (size.X - at.End.X)) < 2f, where + "the page is not in the middle");
         foreach (PanelContainer row in menu.FindChildren("Setting_*", nameof(PanelContainer), true, false).OfType<PanelContainer>().Where(r => r.IsVisibleInTree()))
             Expect(row.Size.X is > 280f and < 1250f, where + $"{row.Name} is {row.Size.X} wide");
+        foreach (Control silent in menu.FindChildren("*", nameof(Control), true, false).OfType<Control>().Where(c => c.IsVisibleInTree() && c.FocusMode == Control.FocusModeEnum.All && c is not ScrollBar &&
+                     c.AccessibilityName.Length == 0 && c is not Button { Text.Length: > 0 })) _problems.Add(where + silent.GetPath() + " has no name for a screen reader");
         _problems.AddRange(Cut(menu).Select(p => where + p));
     }
 
@@ -461,10 +462,15 @@ public sealed class OptionsLightSmoke : SmokeTest
         tree.Root.AddChild(host);
         bool closed = false;
         var over = new OptionsMenu { Overlay = true };
-        over.Closed += () => closed = true;
+        over.Closed += () =>
+        {
+            closed = true;
+            button.GrabFocus();
+        };
         host.AddChild(over);
         Expect(under.FocusBehaviorRecursive == Control.FocusBehaviorRecursiveEnum.Disabled, "the keys reach the page under Options");
         over.Back();
+        Expect(button.HasFocus(), "the page under Options does not get the focus back");
         Expect(closed, "Back did not close Options over another page");
         if (GodotObject.IsInstanceValid(over)) over.Free();
         Expect(under.FocusBehaviorRecursive != Control.FocusBehaviorRecursiveEnum.Disabled, "the page under Options stays without keys");

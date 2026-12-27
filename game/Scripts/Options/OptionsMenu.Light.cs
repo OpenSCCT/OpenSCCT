@@ -42,8 +42,6 @@ public partial class OptionsMenu
     private readonly Dictionary<Control, LightPage> _lightPages = [];
     private readonly List<(LightButton Button, int Tab, int Section)> _lightRail = [];
     private readonly List<(Control Behind, FocusBehaviorRecursiveEnum Before)> _lightBehind = [];
-    private const float LightWidest = 1720f;
-
     private bool _light, _lightPad, _lightByKey;
     private Control? _lightCanvas;
     private VBoxContainer? _lightMain, _lightRailRows;
@@ -54,6 +52,7 @@ public partial class OptionsMenu
     private PlayRowSize? _lightSize;
     private (int Tab, int Section) _lightShown = (-1, -1);
     private NodePath? _lightFocus;
+    private (Color Spy, Color Merc) _lightTeams;
 
     private void BuildLight()
     {
@@ -137,23 +136,22 @@ public partial class OptionsMenu
         for (int tab = 0; tab < _tabs!.GetTabCount(); tab++)
         {
             Control page = _tabs.GetTabControl(tab);
-            Color? side = page.Name == "Spy" ? UiLight.Spy : page.Name == "Mercenary" ? UiLight.Merc : null;
-            Add(page.Name, tab, -1, side);
+            Add(page.Name, tab, -1, page.Name == "Spy" ? true : page.Name == "Mercenary" ? false : null);
             if (LightSections(page) is not { } sections) continue;
             sections.TabsVisible = false;
             for (int section = 0; section < sections.GetTabCount(); section++) Add(sections.GetTabControl(section).Name, tab, section, null);
         }
 
-        void Add(string name, int tab, int section, Color? side)
+        void Add(string name, int tab, int section, bool? spy)
         {
             var button = new LightButton("Page_" + BindingNodeId((section < 0 ? string.Empty : _tabs!.GetTabControl(tab).Name + "_") + name), () => OpenLightPage(tab, section), section < 0 ? UiLight.Slate : UiLight.Base)
             {
                 Text = LightNames.GetValueOrDefault(name, name), Alignment = HorizontalAlignment.Left, SizeFlagsHorizontal = SizeFlags.ExpandFill,
             };
-            if (side is { } colour)
+            if (spy is { } ofSpies)
                 button.Relit = lit =>
                 {
-                    Color word = lit ? colour == UiLight.Spy ? UiLight.SpyLit : UiLight.MercLit : colour;
+                    Color word = ofSpies ? lit ? UiLight.SpyLit : UiLight.Spy : lit ? UiLight.MercLit : UiLight.Merc;
                     foreach (string state in new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color" }) button.AddThemeColorOverride(state, word);
                 };
             button.Relight();
@@ -225,6 +223,12 @@ public partial class OptionsMenu
         if (!_light || _lightCanvas is null) return;
         FitLight();
         ShowLightPage();
+        if (_lightTeams != (UiLight.Spy, UiLight.Merc))
+        {
+            _lightTeams = (UiLight.Spy, UiLight.Merc);
+            foreach ((LightButton button, _, _) in _lightRail) button.Relight();
+        }
+
         _lightKeys!.ShowKeys(_lightPad && SettingsStore.Current.Pad.Enabled);
         if (CurrentLightPage() is { } page)
         {
@@ -362,26 +366,19 @@ public partial class OptionsMenu
             _lightCanvas.Scale = new Vector2(scale, scale);
             _lightCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
             _lightCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
+            MenuPage.RedrawSoon(_lightCanvas);
         }
 
         if (_lightCanvas.Size != logical) _lightCanvas.Size = logical;
-        // On a very wide screen the page stays in the middle, so that a value is never far from its name.
-        float spare = Math.Max(0f, (logical.X - LightWidest) / 2f), side = Math.Max(spare, LightSheet.SizeOf(logical) == PlayRowSize.Compact ? 20f : 48f);
-        if (_lightMain!.OffsetLeft != side)
-        {
-            _lightMain.OffsetLeft = side;
-            _lightMain.OffsetRight = -side;
-            // The keys end where the page ends.
-            _lightKeys!.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Bar, side - 9f));
-        }
-
         PlayRowSize size = LightSheet.SizeOf(logical);
-        if (_lightSize == size) return;
-        _lightSize = size;
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
+        float side = UiLight.Edge(compact, logical);
+        if (_lightSize == size && _lightMain!.OffsetLeft == side) return;
+        _lightSize = size;
         _lightCanvas.Theme = LightSkin.Theme(compact);
         float foot = _lightKeys!.Fit(size), gap = compact ? 10f : medium ? 18f : 30f;
-        _lightKeys.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Bar, side - 9f));
+        _lightMain!.OffsetLeft = side;
+        _lightMain.OffsetRight = -side;
         _lightMain.OffsetTop = gap;
         _lightMain.OffsetBottom = -foot - gap;
         _lightMain.AddThemeConstantOverride("separation", compact ? 8 : medium ? 12 : 20);
