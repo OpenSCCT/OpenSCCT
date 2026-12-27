@@ -40,6 +40,8 @@ public partial class ArmouryScreen : MenuPage
     private VBoxContainer? _kit;
     private CosmeticPreview? _preview;
     private Label? _viewName;
+    private Label? _viewUnlock;
+    private readonly HashSet<string> _unlocked = new(StringComparer.Ordinal);
     private AppearanceSyncPanel? _sync;
     private Button? _unlockAll;
     private Label? _help;
@@ -220,6 +222,10 @@ public partial class ArmouryScreen : MenuPage
         frame.AddChild(_preview);
         _viewName = new Label { Name = "ViewName", Modulate = UiStyle.MenuFocus, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _kit.AddChild(_viewName);
+        // Said here as well as on the tooltip, which a controller does not show.
+        _viewUnlock = new Label { Name = "ViewUnlock", Modulate = UiStyle.Dim, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _viewUnlock.AddThemeFontSizeOverride("font_size", 14);
+        _kit.AddChild(_viewUnlock);
         _views = new HFlowContainer { Name = "Views" };
         _views.AddThemeConstantOverride("h_separation", 6);
         _views.AddThemeConstantOverride("v_separation", 6);
@@ -282,6 +288,8 @@ public partial class ArmouryScreen : MenuPage
         bool offline = ProgressSourceBar.Offline;
         AccountInfo? account = offline ? OfflineProgressStore.Account : _service?.Account;
         var unlocked = new HashSet<string>(account?.Unlocked ?? [], StringComparer.Ordinal);
+        _unlocked.Clear();
+        _unlocked.UnionWith(unlocked);
         _help!.Text = offline && ProgressSourceBar.InOnlineSession(GetTree())
             ? "Not worn in the current session, which is online even with only bots in it: you wear your Online (account) outfit there. To wear this one, tick Offline session on the Hosting tab of Create Session."
             : offline
@@ -349,7 +357,7 @@ public partial class ArmouryScreen : MenuPage
         b.Icon = item is null ? null : CosmeticThumbs.For(item, ThumbSize);
         b.ExpandIcon = false;
         b.TooltipText = open ? (item is null ? "The original look." : CosmeticCatalog.Describe(item))
-            : (offline ? "Select to unlock it offline, or earn it by: " : "Locked. Unlocked by: ") + (from is null ? LevelSkinRequirement(item) : from.Title + " (" + from.Description + ")");
+            : (offline ? "Select to unlock it offline, or earn it by: " : "Locked. Unlocked by: ") + (from is null ? UnlockedBy(item) : from.Title + " (" + from.Description + ")");
         if (chosen)
         {
             b.Modulate = UiStyle.MenuFocus;
@@ -399,6 +407,10 @@ public partial class ArmouryScreen : MenuPage
         _preview.ShowLook(_side, look, _view);
         CosmeticItem? shown = look[_view];
         _viewName!.Text = CosmeticCatalog.SlotName(_view, _side) + ": " + (shown?.Name ?? "Retail") + (_tryOn is not null ? "  (trying on)" : string.Empty);
+
+        bool locked = shown is not null && !_unlocked.Contains(shown.Id);
+        _viewUnlock!.Visible = locked;
+        _viewUnlock.Text = locked ? "Unlocked by: " + UnlockedBy(shown) : string.Empty;
 
         foreach (Node child in _views!.GetChildren())
         {
@@ -530,6 +542,12 @@ public partial class ArmouryScreen : MenuPage
         Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart,
         Modulate = UiStyle.MenuFocus,
     };
+
+    /// <summary>What opens an item the account's own list does not name: a master older than the item leaves it out.</summary>
+    private static string UnlockedBy(CosmeticItem? item) =>
+        item is not null && Achievements.All.FirstOrDefault(a => a.Rewards.Contains(item.Id)) is { } known
+            ? known.Title + " (" + known.Description + ")" : LevelSkinRequirement(item);
+
     private static string LevelSkinRequirement(CosmeticItem? item)
     {
         if (item is not null && (int)item.Slot >= 6 && (int)item.Slot < 6 + OpenScct.Core.Engine.Sidearms.All.Count)

@@ -267,14 +267,17 @@ public partial class LobbyRoomScreen
         AddChild(_randomMapDialog);
     }
 
+    /// <summary>A side's equipment as this session allows it: by the player's level, unless the session unlocks everything.</summary>
+    private GearMenuModel? EquipmentModel(IOnlineLobbySession session, int team) => GearMenuModel.ForLobby(team, session.Setup,
+        SettingsStore.Current.Loadout, OpenScctGame.Online.AccountService.Get(GetTree()).Account?.Progress?.Level ?? 1, session.SidearmsUnrestricted);
+
     private void UpdateLoadout()
     {
         if (_loadout is null || Session is not { } s) return;
         var local = Local();
         if (local?.Side is null) { _loadout.Text = "Your role: Spectator"; return; }
         bool spy = local.Side == HudSide.Spy;
-        var model = GearMenuModel.ForLobby(spy ? 0 : 1, s.Setup, SettingsStore.Current.Loadout,
-            OpenScctGame.Online.AccountService.Get(GetTree()).Account?.Progress?.Level ?? 1, !OpenScctGame.Online.AccountService.HasMaster);
+        var model = EquipmentModel(s, spy ? 0 : 1);
         string equipment = model is null ? "Choose your equipment" : string.Join(", ", model.Gadgets.Take(model.Slots).Select(GearMenuModel.NameOf));
         if (!spy && model is not null) equipment = GearMenuModel.NameOf(model.ChosenWeapon) + " · " + equipment;
         _loadout.Text = "You: " + (spy ? "Spy" : "Mercenary") + " · " + equipment;

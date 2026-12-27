@@ -304,7 +304,8 @@ name, its name without the variant word, or its short code (for example `AquaE`,
 
 Added for hosting from the game (the original took them from Ubi.com or the LAN service): server name, UDP port
 (28888), the master server, list on the master, map the port with UPnP. **Offline session** hosts without the master, the
-listing and UPnP, whatever those fields say; players on the LAN or a direct address can still join. The page keeps its last values
+listing and UPnP, whatever those fields say. It opens all equipment for everyone in it. **Unlock all equipment offline**
+in Options (HUD tab) and in the equipment menu is the same saved choice; players on the LAN or a direct address can still join. The page keeps its last values
 (`user://online.cfg`, `[host] setup`).
 
 Every page names a map the same way: the catalog's name of the original's map list (ENHANCED STEEL SQUAT,

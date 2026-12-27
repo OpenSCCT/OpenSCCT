@@ -291,10 +291,10 @@ public partial class HostScreen : MenuPage
         _listed!.Disabled = _upnp!.Disabled = _offline!.ButtonPressed;
         _master!.Editable = !_offline.ButtonPressed;
         _progressHint!.Text = !LinksMaster
-            ? "Rounds, achievements and XP are kept on this PC, and you wear your offline cosmetics. Nothing counts for your account."
+            ? "All equipment is unlocked for everyone in the session. Rounds, achievements and XP are kept on this PC. You wear your offline cosmetics. Nothing counts for your account."
             : AccountSettings.Current.SignedIn
-            ? "Rounds count for your account through the master server. Offline progress is not used."
-            : "You are signed out, so rounds are kept on this PC. Offline cosmetics are worn in offline sessions only.";
+            ? "Rounds count for your account through the master server. Offline progress is not used. Equipment needs its level, with bots too: tick Offline session to unlock all of it."
+            : "You are signed out, so rounds are kept on this PC. Offline cosmetics are worn in offline sessions only. Equipment needs its level, with bots too: tick Offline session to unlock all of it.";
         _listingHint.Text = _listed.ButtonPressed && LinksMaster
             ? "Players can find this session in the server browser."
             : "Players can join through LAN or a direct address.";

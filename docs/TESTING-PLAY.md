@@ -243,6 +243,15 @@ he backs into the wall where the sandbox merc did (35 uu behind his eye) and a r
 go off, as they do in the original (spec/equipment/grenade-throw.md, Resolved). Sandbox captures for comparison:
 `local/lasers/capture.py --side spy|merc|wall`.
 
+`--svm-smoke=spy-laser-colours` ([game/Scripts/Smoke/SpyLaserColoursSmoke.cs](../game/Scripts/Smoke/SpyLaserColoursSmoke.cs)) puts the dot on the
+wall beside the SteeE spawn in every laser colour, on the Standard and the Fast renderer. It measures the light around
+the dot, which must not be less than the retail red gives. Night and thermal vision must draw the retail laser. Run it
+with a window; `SVM_PLAY_SHOTS` saves each colour.
+
+`--svm-smoke=spy-light-colours` ([game/Scripts/Smoke/SpyLightColoursSmoke.cs](../game/Scripts/Smoke/SpyLightColoursSmoke.cs)) stands behind
+the own spy at the dark SteeE spawn and wears every light colour on both renderers, in normal, night and thermal vision.
+White must give the light of the retail green within 5%. Run it with a window.
+
 ## Spotlight cookies and map re-entry
 
 `--svm-smoke=spot-shadow-cookies` uses synthetic PNGs to check CPU image caching, shared cookie layers, missing-cookie
