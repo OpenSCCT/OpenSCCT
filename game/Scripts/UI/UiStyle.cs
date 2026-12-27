@@ -24,14 +24,11 @@ public enum UiLook
 /// <summary>
 /// The front end's look. <see cref="UiLook.Light"/> is the default. <see cref="UiLook.Modern"/> is our earlier art (<see cref="UiArt"/>);
 /// <see cref="UiLook.Original"/> is the HUD's HandelGothic bitmap font turned into a Godot font and the original's PC
-/// menu textures (when the UI content is converted). Pick the original with <c>SVM_UI_LOOK=original</c>,
-/// <c>--svm-ui-look=original</c> or <c>look="original"</c> under <c>[ui]</c> in <c>user://ui.cfg</c>.
+/// menu textures (when the UI content is converted). Pick the original with <c>SVM_UI_LOOK=original</c> or
+/// <c>--svm-ui-look=original</c>. Both older looks are for tests until their code is gone: players have no setting for them.
 /// </summary>
 public static class UiStyle
 {
-    /// <summary>The file that keeps the chosen look.</summary>
-    public const string LookFile = "user://ui.cfg";
-
     /// <summary>The theme type variation of the map picker's tiles.</summary>
     public const string TileVariation = "MapTile";
 
@@ -47,7 +44,7 @@ public static class UiStyle
     private static HudAssets? _assets;
     private static bool _loaded;
 
-    /// <summary>The look in use: the command line, then SVM_UI_LOOK, then user://ui.cfg, else <see cref="DefaultLook"/>. Setting it rebuilds the themes.</summary>
+    /// <summary>The look in use: the command line, then SVM_UI_LOOK, else <see cref="DefaultLook"/>. Setting it rebuilds the themes.</summary>
     public static UiLook Look
     {
         get
@@ -101,12 +98,6 @@ public static class UiStyle
             return fromEnv;
         }
 
-        var file = new ConfigFile();
-        if (file.Load(LookFile) == Error.Ok && ParseLook(file.GetValue("ui", "look", string.Empty).AsString()) is { } fromFile)
-        {
-            return fromFile;
-        }
-
         return null;
     }
 
@@ -116,17 +107,6 @@ public static class UiStyle
     /// </summary>
     public static UiLook DefaultLook =>
         OperatingSystem.IsBrowser() || OpenScctGame.Options.SettingsStore.Isolated ? UiLook.Modern : UiLook.Light;
-
-    /// <summary>Uses a look from now on and keeps it for the next start. Pages that are already open keep theirs.</summary>
-    public static Error KeepLook(UiLook look)
-    {
-        Look = look;
-        if (OpenScctGame.Options.SettingsStore.Isolated) return Error.Ok;
-        var file = new ConfigFile();
-        file.Load(LookFile);
-        file.SetValue("ui", "look", look.ToString().ToLowerInvariant());
-        return file.Save(LookFile);
-    }
 
     /// <summary>The converted UI content, or null when it is not there.</summary>
     public static HudAssets? Assets

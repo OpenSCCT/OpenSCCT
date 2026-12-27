@@ -59,8 +59,8 @@ by the game at the window's size so it stays sharp at 1080p, 1440p and 4K, with 
 | text | Inter (text and titles: weight 500, titles 640, spaced capitals with a faint glow) and JetBrains Mono (panel captions), both under the SIL Open Font License, in `game/branding/fonts/` with their licence files |
 | OpenSCCT wordmark | `UiWordmark`: the mark of `game/branding` (ring, scan gap, centre dot, four ticks; the proportions of `tools/branding/make_branding.py`) drawn with lines, then "OPEN" light and "SCCT" bold |
 
-The look is picked by `--svm-ui-look=original|modern|light`, then `SVM_UI_LOOK`, then `look` under `[ui]` in
-`user://ui.cfg`. The default is light for players. It is modern in browser builds and in smoke runs, unless they ask for
+The look is picked by `--svm-ui-look=original|modern|light`, then `SVM_UI_LOOK`. Players always get
+light: there is no setting for the older looks, which stay only until their code is removed. It is modern in browser builds and in smoke runs, unless they ask for
 another. `UiStyle` holds the switch (`UiStyle.Look`) and the shared colours
 (`MenuText`, `MenuFocus`, `MenuTitle`), which follow the look. In the modern look `MenuTexture` returns OpenSCCT's own
 drawing for the textures pages show as icons (the Lobby Room's speaking icon) and nothing for the rest. The `menu-art` smoke is a preview, not a check: with a window
