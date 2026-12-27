@@ -275,6 +275,12 @@ public partial class PadMenus : Node
         {
             return;
         }
+        // A controller cannot type, so left and right leave a text field instead of moving its cursor.
+        if (key is "Left" or "Right" && focus is LineEdit && focus.FindValidFocusNeighbor(key == "Left" ? Side.Left : Side.Right) is { } beside)
+        {
+            beside.GrabFocus();
+            return;
+        }
         if (GodotKeys.ToEvent(key) is not InputEventKey press) return;
         press.Keycode = press.PhysicalKeycode;
         press.Pressed = true;

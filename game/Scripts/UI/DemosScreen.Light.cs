@@ -48,12 +48,7 @@ public partial class DemosScreen
         _lightBody.AddChild(nav);
         _modeList = new VBoxContainer { Name = "Modes", SizeFlagsVertical = SizeFlags.ExpandFill };
         nav.AddChild(_modeList);
-        _lightOrder = new LightValueRow("MatchOrder", () =>
-        {
-            _lightOldest = !_lightOldest;
-            FromTop();
-        });
-        nav.AddChild(_lightOrder);
+        AddOrder(nav, "MatchOrder");
         _lightRefresh = new LightButton("Refresh", Refresh, UiLight.Slate) { Text = "Refresh", Alignment = HorizontalAlignment.Left };
         nav.AddChild(_lightRefresh);
 
@@ -71,17 +66,7 @@ public partial class DemosScreen
         _lightNote = UiLight.Label("MatchesNote", string.Empty, 17, UiLight.Note);
         _lightNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _matchSide.AddChild(_lightNote);
-        // What a download or a failed request says, shared with the Demos page.
-        var status = new VBoxContainer { Name = "StatusPanel", Visible = false };
-        _statusPanel = status;
-        _matchSide.AddChild(status);
-        _status = UiLight.Label("Status", string.Empty, 17, UiLight.Text, UiLight.Semi);
-        _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        status.AddChild(_status);
-        _progress = new ProgressBar { Name = "DownloadProgress", CustomMinimumSize = new Vector2(0f, 8f), ShowPercentage = false, Visible = false };
-        _progress.AddThemeStyleboxOverride("background", UiLight.Fill(UiLight.Ink));
-        _progress.AddThemeStyleboxOverride("fill", UiLight.Fill(UiLight.Paper));
-        status.AddChild(_progress);
+        AddStatus(_matchSide);
         _matchPanel = new LightMatchPanel(OpenChosen, WatchChosen);
         _lightBody.AddChild(_matchPanel);
 
@@ -91,6 +76,31 @@ public partial class DemosScreen
         FitLight();
         Render();
         FocusMatch();
+    }
+
+    private void AddOrder(Container nav, string name)
+    {
+        _lightOrder = new LightValueRow(name, () =>
+        {
+            _lightOldest = !_lightOldest;
+            FromTop();
+        });
+        nav.AddChild(_lightOrder);
+    }
+
+    /// <summary>What a download or a failed request says, in the library and in Match history.</summary>
+    private void AddStatus(Container side)
+    {
+        var status = new VBoxContainer { Name = "StatusPanel", Visible = false };
+        _statusPanel = status;
+        side.AddChild(status);
+        _status = UiLight.Label("Status", string.Empty, 17, UiLight.Text, UiLight.Semi);
+        _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        status.AddChild(_status);
+        _progress = new ProgressBar { Name = "DownloadProgress", CustomMinimumSize = new Vector2(0f, 8f), ShowPercentage = false, Visible = false };
+        _progress.AddThemeStyleboxOverride("background", UiLight.Fill(UiLight.Ink));
+        _progress.AddThemeStyleboxOverride("fill", UiLight.Fill(UiLight.Paper));
+        status.AddChild(_progress);
     }
 
     private void OpenPart(CareerPart part)
@@ -138,7 +148,7 @@ public partial class DemosScreen
     private void RenderLight()
     {
         HistoryItem[] found = [.. AllHistory().Where(Found)], items = LightItems();
-        ShowModes(found);
+        ShowModes([.. found.Select(i => ModeName(i.Record.Scoreboard.Mode))]);
         Control? focus = GetViewport().GuiGetFocusOwner();
         bool onMore = focus == _lightMore, onRow = _lightRows.Any(r => r.Row == focus);
         int before = _lightRows.Count;
@@ -183,10 +193,10 @@ public partial class DemosScreen
         else if (onRow || (onMore && !_lightMore.Visible)) FocusMatch();
     }
 
-    /// <summary>The kinds of match that were played, with how many there are.</summary>
-    private void ShowModes(HistoryItem[] found)
+    /// <summary>The kinds of match in the list, with how many there are.</summary>
+    private void ShowModes(string[] found)
     {
-        (string Mode, int Count)[] modes = [(string.Empty, found.Length), .. found.GroupBy(i => ModeName(i.Record.Scoreboard.Mode)).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g => (g.Key, g.Count()))];
+        (string Mode, int Count)[] modes = [(string.Empty, found.Length), .. found.GroupBy(m => m).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g => (g.Key, g.Count()))];
         if (_lightMode.Length > 0 && !modes.Any(m => m.Mode == _lightMode)) modes = [.. modes, (_lightMode, 0)];
         while (_modeRows.Count < modes.Length)
         {
@@ -198,7 +208,7 @@ public partial class DemosScreen
             });
             _modeRows.Add(row);
             _modeList!.AddChild(row);
-            if (_frame!.Size is { } size) row.Fit(size == PlayRowSize.Compact);
+            if ((_frame?.Size ?? _library?.Size) is { } size) row.Fit(size == PlayRowSize.Compact);
         }
 
         for (int i = 0; i < _modeRows.Count; i++)
@@ -286,15 +296,27 @@ public partial class DemosScreen
 
     private void ProcessLight()
     {
+        if (_library is not null)
+        {
+            FitDemos();
+            _library.Process();
+            return;
+        }
+
         FitLight();
         _frame!.Process();
     }
 
-    public override void _Input(InputEvent @event) => _frame?.Input(@event);
+    public override void _Input(InputEvent @event)
+    {
+        _frame?.Input(@event);
+        _library?.Input(@event);
+    }
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (_frame is { } frame) frame.Escape(@event);
+        else if (_library is { } library) library.Escape(@event);
         else base._UnhandledKeyInput(@event);
     }
 }

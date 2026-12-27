@@ -26,13 +26,14 @@ public static class SmokeTests
             PlayTraversalSmoke.TestName, PlayAimSmoke.TestName, PlayAimCamSmoke.TestName, PlayFxSmoke.TestName,
             PlayExitSmoke.TestName, AspectSmoke.TestName, DisplayOptionsSmoke.TestName, AccessibilitySmoke.TestName, AccessibilityPlaySmoke.TestName, PlayTeamSmoke.TestName, TeamPingSmoke.TestName,
             RangeTraversalSmoke.TestName, RangeMotionSmoke.TestName, RangeBotsSmoke.TestName, RangeSimSmoke.TestName,
+            LibraryLightSmoke.TestName,
             InGameLightSmoke.TestName,
             LearnLightSmoke.TestName,
             PopupsLightSmoke.TestName, PopupsLightSmoke.BotsTestName, PopupsLightSmoke.UseTestName,
             OptionsLightSmoke.TestName,
             PlayShockerSmoke.TestName, ArmouryLightSmoke.TestName, AccountLightSmoke.TestName, CareerLightSmoke.TestName, HistoryLightSmoke.TestName, ResultsLightSmoke.TestName, LobbyPagesLightSmoke.TestName, LobbyLightSmoke.TestName, PlayMotionSmoke.TestName, PlayMercSmoke.TestName, EquipmentUnlockMenuSmoke.TestName, SmoothSmoke.TestName,
             MapShotsSmoke.TestName, CreateLightSmoke.TestName, SpyLaserColoursSmoke.TestName, SpyLightColoursSmoke.TestName, PlayReticleSmoke.TestName, PlayTorchSmoke.TestName, MercJumpPoseSmoke.TestName, AnimBonesSmoke.TestName, TraversalMirrorSmoke.TestName, MantleHeadSmoke.TestName, CharacterAnimationAuditSmoke.TestName, NetworkOverlaySmoke.TestName, TelemetrySmoke.TestName, PlayHitchSmoke.TestName, PlayLasersSmoke.TestName,
-            FrameRateSmoke.TestName, GoggleGlowSmoke.TestName, LobbyLayoutSmoke.TestName, OptionsSmoke.TestName, OptionsNavigationSmoke.TestName, MouseAimSmoke.TestName, OptionsCategoriesSmoke.TestName, FrontEndLayoutSmoke.TestName, MenuLayoutSmoke.TestName, MenuArtSmoke.TestName, MenuLightSmoke.TestName, MenuTextSmoke.TestName, LightAccessSmoke.TestName, PlayLightSmoke.TestName, GameplayFxWarmupSmoke.TestName, PlayHurtSmoke.TestName, Hub.HubSmoke.TestName, MercImmunityHudSmoke.TestName, MercStatusVisualSmoke.TestName, SpyBackLightSmoke.TestName];
+            FrameRateSmoke.TestName, GoggleGlowSmoke.TestName, LobbyLayoutSmoke.TestName, OptionsSmoke.TestName, OptionsNavigationSmoke.TestName, MouseAimSmoke.TestName, OptionsCategoriesSmoke.TestName, FrontEndLayoutSmoke.TestName, MenuLayoutSmoke.TestName, MenuArtSmoke.TestName, MenuLightSmoke.TestName, MenuTextSmoke.TestName, LightAccessSmoke.TestName, LightPadSmoke.TestName, PlayLightSmoke.TestName, GameplayFxWarmupSmoke.TestName, PlayHurtSmoke.TestName, Hub.HubSmoke.TestName, MercImmunityHudSmoke.TestName, MercStatusVisualSmoke.TestName, SpyBackLightSmoke.TestName];
 
     public static SmokeTest? Create(string name) => name switch
     {
@@ -178,6 +179,7 @@ public static class SmokeTests
         MenuLightSmoke.TestName => new MenuLightSmoke(),
         MenuTextSmoke.TestName => new MenuTextSmoke(),
         LightAccessSmoke.TestName => new LightAccessSmoke(),
+        LightPadSmoke.TestName => new LightPadSmoke(),
         PlayLightSmoke.TestName => new PlayLightSmoke(),
         ArmouryLightSmoke.TestName => new ArmouryLightSmoke(),
         CareerLightSmoke.TestName => new CareerLightSmoke(),
@@ -185,6 +187,7 @@ public static class SmokeTests
         HistoryLightSmoke.TestName => new HistoryLightSmoke(),
         LearnLightSmoke.TestName => new LearnLightSmoke(),
         InGameLightSmoke.TestName => new InGameLightSmoke(),
+        LibraryLightSmoke.TestName => new LibraryLightSmoke(),
         ResultsLightSmoke.TestName => new ResultsLightSmoke(),
         OptionsLightSmoke.TestName => new OptionsLightSmoke(),
         PopupsLightSmoke.TestName or PopupsLightSmoke.BotsTestName or PopupsLightSmoke.UseTestName => new PopupsLightSmoke(name),

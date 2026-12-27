@@ -22,7 +22,7 @@ internal sealed class LightAccessSmoke : SmokeTest
     /// <summary>The original side colours: on the page, on the lit item and on the HUD.</summary>
     private static readonly Color[] Originals = [new("8fe3a8"), new("ffb454"), new("1b6b38"), new("8a4b00"), Hud.HudK.SpyColour, Hud.HudK.MercColour];
 
-    private static readonly (string Name, Action<SceneTree> Open)[] Pages =
+    internal static readonly (string Name, Action<SceneTree> Open)[] Pages =
     [
         ("menu", t => FrontEnd.ShowMainMenu(t)),
         ("play", t => FrontEnd.ShowServerBrowser(t)),
@@ -41,6 +41,8 @@ internal sealed class LightAccessSmoke : SmokeTest
         ("gadgets", t => FrontEnd.Show(t, new GadgetDetailsScreen())),
         ("hud", t => FrontEnd.Show(t, new HudLegendScreen())),
         ("visit", t => FrontEnd.Show(t, new VisitMapScreen())),
+        ("demos", t => FrontEnd.ShowDemos(t)),
+        ("maps", t => FrontEnd.ShowContent(t)),
         ("address", t => FrontEnd.Show(t, new JoinWithIpScreen())),
         ("loading", t => FrontEnd.Show(t, new LoadingScreen { Map = "AQU03", Merc = true })),
     ];
