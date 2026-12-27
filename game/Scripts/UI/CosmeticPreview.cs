@@ -53,7 +53,7 @@ public partial class CosmeticPreview : Control
         MouseFilter = MouseFilterEnum.Stop;
         MouseDefaultCursorShape = CursorShape.Drag;
         ClipContents = true;
-        var container = new SubViewportContainer { Name = "View", Stretch = true, MouseFilter = MouseFilterEnum.Ignore };
+        var container = new SubViewportContainer { Name = "View", Stretch = true, MouseFilter = MouseFilterEnum.Ignore, FocusMode = FocusModeEnum.None };
         container.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(container);
         // No MSAA: the post pass writes the colour buffer as a storage image, and the MSAA resolve target lacks that

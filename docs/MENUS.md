@@ -224,6 +224,10 @@ values stay together. Bars and pictures still run from side to side. The light s
 4:3, 5:4, 16:10, 16:9 and ultrawide up to 5120×1440. The `menu-text` smoke changes the window 36 times and checks that no
 text is left as solid boxes (`MenuPage.RedrawSoon`).
 
+The settings of the Accessibility page apply to every light page. `UiLight.Spy` and `UiLight.Merc` follow the team colours, so
+read them when drawing. The `light-access` smoke opens the pages with blue and orange sides and the largest text and looks
+for original side colours, cut text and controls without a name for a screen reader.
+
 The `results-light` smoke checks both from 800×600 to 4K: small, full, earning, unfinished and old rounds, a deathmatch, a
 timeline and the keys.
 

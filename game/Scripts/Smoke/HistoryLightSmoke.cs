@@ -241,7 +241,7 @@ public sealed class HistoryLightSmoke : SmokeTest
         new DemoHeader { Map = board.Map, RoundId = board.RoundId, ProtocolHash = NetClasses.Create().ComputeProtocolHash(), GameOptions = "?GameMode=0", TickRate = 60, ServerName = board.Server },
         new DemoIndex(), 1);
 
-    private static ArchivedScoreboard[] Matches() =>
+    internal static ArchivedScoreboard[] Matches() =>
     [
         .. Enumerable.Range(0, 26).Select(i => new ArchivedScoreboard
         {

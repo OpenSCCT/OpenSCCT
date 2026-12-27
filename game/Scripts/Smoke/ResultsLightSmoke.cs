@@ -102,6 +102,13 @@ public sealed class ResultsLightSmoke : SmokeTest
         results.SkipBanner();
     }
 
+    /// <summary>A won round against bots, for checks of other things than this page.</summary>
+    internal static MatchResult PlainResult() => new()
+    {
+        Map = "SteeE", Winner = HudSide.Spy, LocalSide = HudSide.Spy, Reason = MatchEndReason.Story, ObjectivesTaken = 3, ObjectivesTotal = 3,
+        Mode = EGameMode.GM_Multi, LocalParticipantId = 1, Scoreboard = Board(3), Rows = [], Request = null,
+    };
+
     /// <summary>A round with <paramref name="team"/> players on each side. The own one is the first spy.</summary>
     private static RoundScoreboard Board(int team) => new()
     {

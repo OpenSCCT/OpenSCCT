@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using OpenScctGame.Options;
 using OpenScctGame.UI;
 
 namespace OpenScctGame.Smoke;
@@ -13,10 +14,12 @@ internal sealed class MenuTextSmoke : SmokeTest
 {
     public const string TestName = "menu-text";
 
-    private const int Rounds = 36, Settle = 8;
+    private const int Rounds = 42, Settle = 8;
 
     private static readonly Vector2I[] Sizes =
         [new(3840, 2160), new(5120, 1440), new(1920, 1080), new(2560, 1440), new(1366, 768), new(3440, 1440), new(3840, 1600)];
+
+    private static readonly int[] TextSizes = [100, 100, 150, 125];
 
     private readonly List<string> _bad = [];
     private UiLook _before;
@@ -41,6 +44,8 @@ internal sealed class MenuTextSmoke : SmokeTest
         {
             DisplayServer.WindowSetSize(Sizes[_round % Sizes.Length]);
             tree.Root.Size = Sizes[_round % Sizes.Length];
+            // The text size of the Accessibility page scales the whole window. It changes with the window and on its own.
+            AccessibilityView.Apply(new AccessibilitySettings { TextSize = TextSizes[_round % TextSizes.Length] });
             // Every third round only resizes the page that is open.
             if (_round % 3 != 2) FrontEnd.ShowMainMenu(tree);
         }
@@ -55,16 +60,17 @@ internal sealed class MenuTextSmoke : SmokeTest
         Image fresh = tree.Root.GetTexture().GetImage();
         foreach (Label label in tree.CurrentScene.FindChildren("*", "Label", true, false).Cast<Label>().Where(l => l.IsVisibleInTree() && l.Text.Length > 0))
         {
-            float scale = label.GetGlobalTransformWithCanvas().Scale.X;
-            var area = new Rect2I((Vector2I)label.GetGlobalTransformWithCanvas().Origin, (Vector2I)(label.Size * scale));
+            Transform2D place = tree.Root.GetFinalTransform() * label.GetGlobalTransformWithCanvas();
+            var area = new Rect2I((Vector2I)place.Origin, (Vector2I)(label.Size * place.Scale));
             float off = Difference(_seen!, fresh, area);
-            if (off > 0.04f) _bad.Add($"round {_round}, {tree.Root.Size.X}x{tree.Root.Size.Y}: '{label.Text}' ({off:P0})");
+            if (off > 0.04f) _bad.Add($"round {_round}, {tree.Root.Size.X}x{tree.Root.Size.Y}, text {TextSizes[_round % TextSizes.Length]}%: '{label.Text}' ({off:P0})");
         }
 
         _frames = 0;
         if (++_round < Rounds) return SmokeResult.Running;
         UiStyle.Look = _before;
-        return _bad.Count == 0 ? SmokeResult.Pass($"{Rounds} window changes, every text drawn right")
+        AccessibilityView.Apply(new AccessibilitySettings());
+        return _bad.Count == 0 ? SmokeResult.Pass($"{Rounds} window and text size changes, every text drawn right")
             : SmokeResult.Fail($"{_bad.Count} texts were drawn wrong: {string.Join("; ", _bad.Take(12))}");
     }
 
