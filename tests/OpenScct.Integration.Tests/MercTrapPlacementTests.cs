@@ -16,7 +16,7 @@ public sealed class MercTrapPlacementTests(ITestOutputHelper output)
         using var match = new AiBotMatch(new AiBotMatchSettings
         {
             Map = "PolaE", Maps = WalkerRig.Maps, Classes = WalkerRig.Classes,
-            Bots = [new ServerBotSpec("TrapGuard", 1, AiDifficulty.For(AiSkill.Normal))],
+            Bots = [new ServerBotSpec("TrapGuard", 1, AiDifficulty.For(AiSkill.Normal)) { VariedKit = false }],
         });
         match.Bots.LoginAll();
         AiController bot = Assert.Single(match.Bots.Bots);

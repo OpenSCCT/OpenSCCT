@@ -22,6 +22,9 @@ public sealed record ServerBotSpec(string Name, int Team, AiDifficulty Difficult
     /// <summary>The kit the host chose, or null for the usual one.</summary>
     public BotGear? Gear { get; init; }
 
+    /// <summary>Gadgets the host did not choose are dealt by the match (default). False gives the standard kit, for tests.</summary>
+    public bool VariedKit { get; init; } = true;
+
     /// <summary>A scripted route the bot walks instead of playing, or null.</summary>
     public AiRoute? Route { get; init; }
 }
@@ -280,6 +283,8 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         return pc.Pawn is not null;
     }
 
+    private readonly int[] _kitsDealt = [0, 0];
+
     private SPlayerController? Login(SGameInfo game, ServerBotSpec spec)
     {
         string error = string.Empty;
@@ -293,7 +298,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         }
 
         // ULevel::SpawnPlayActor for a player of this machine, without making it the level's local player.
-        spc.Player = new AiViewport { Gear = spec.Gear };
+        spc.Player = new AiViewport { Gear = spec.Gear, KitNumber = spec.VariedKit ? _kitsDealt[spec.Team & 1]++ : -1 };
         spc.Role = ENetRole.ROLE_Authority;
         spc.RemoteRole = ENetRole.ROLE_SimulatedProxy;
         game.PostLogin(spc);

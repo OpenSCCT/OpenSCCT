@@ -43,7 +43,7 @@ public static class Loadouts
         new("SBase.SGadMultiPresDetectorLauncher"), new("SBase.SGadGasMask"),
     ];
 
-    /// <summary>The gadgets a bot spawns with unless the host chose others.</summary>
+    /// <summary>The standard gadgets of a bot: what a hand-made kit starts from. A match deals its bots others (<see cref="BotKits"/>).</summary>
     public static IReadOnlyList<ClassRef> BotKit(bool spy) => spy ? SpyFixedGadgets : MercBotGadgets;
 
     [Provenance(ProvenanceKind.Decoded, "loadouts.md: ATTWeapClass SStickyShocker")]
@@ -88,6 +88,11 @@ public static class Loadouts
             {
                 fixedEquipment = new ClassRef[gadgets.Count];
                 for (int i = 0; i < gadgets.Count; i++) fixedEquipment[i] = new ClassRef(gadgets[i]);
+            }
+            else if (bot && ((PlayerController)Pawn.Controller!).Player is AI.AiViewport { KitNumber: >= 0 } dealt &&
+                Team(Pawn) is { ClassInventory.Count: > 0 } side && Pawn.XLevel is { } level)
+            {
+                fixedEquipment = BotKits.Deal(side, spy, dealt.KitNumber, PawnInventory.TeamSlots(Pawn), level.World.MatchSeed);
             }
             if (bot && Team(Pawn) is { } botTeam)
             {

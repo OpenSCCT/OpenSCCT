@@ -97,7 +97,8 @@ public abstract class BotEditModel
         Set(Bot with { GadgetText = string.Join('+', gear.Gadgets.Where(g => g.Length > 0)) });
     }
 
-    public void UseUsualGadgets() => Set(Bot with { GadgetText = string.Empty });
+    /// <summary>Leaves the gadgets to the match, which deals each bot others.</summary>
+    public void UseVariedGadgets() => Set(Bot with { GadgetText = string.Empty });
 
     public void ChooseWeapon(string weapon) => Set(Bot with { Weapon = weapon });
 

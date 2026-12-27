@@ -257,7 +257,7 @@ Skill** Easy, Normal, Hard or Expert (docs/AI.md, "Difficulty"). The dedicated s
 The host can set each bot's name, skill, play style, cosmetics, weapon (mercenaries) and gadgets (docs/MENUS.md,
 "Customize bots"). A bot is known by its side and its number there, so SpyBot2's choices belong to the second spy bot.
 Anything left alone stays as it was: the usual name, the session's Bot Skill, a style the match picks, the retail look
-and the usual kit. This works the same offline, in a hosted lobby and on a dedicated server whose admin opens the page.
+and a varied kit (docs/AI.md, "Varied kits"). This works the same offline, in a hosted lobby and on a dedicated server whose admin opens the page.
 
 - **Kept by the server** as `BotLineup`, apart from the session's setup. Changing the map, mode or rules does not
   touch it. Bots that are not in the session at the moment keep their choices as well. The page does not list them.

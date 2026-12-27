@@ -105,7 +105,7 @@ public sealed class BotLineupModelTests
         Assert.Equal([usual[1], usual[0], usual[2], usual[3]], model.Bot.Gadgets);
         model.ChooseGadget(3, "SBase.SGadFlareLauncher");
         Assert.Equal("SBase.SGadFlareLauncher", model.Bot.Gadgets[3]);
-        model.UseUsualGadgets();
+        model.UseVariedGadgets();
         Assert.True(model.Bot.IsDefault);
         Assert.Equal([MercPrimarySelection.Rifle, MercPrimarySelection.Uzi, MercPrimarySelection.Shotgun], model.Gear(model.Bot).Weapons);
         model.ChooseWeapon("Svm.AK47");

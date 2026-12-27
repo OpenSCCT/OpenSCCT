@@ -683,7 +683,8 @@ cosmetics and a picture of the bot wearing them.
 - Settings of a bot that is not listed are kept and return when the session has that bot again. Reset all clears those
   as well, because it should leave nothing to come back.
 - A weapon or gadget this session's rules leave out stays the bot's choice. The page names what the bot carries instead.
-- Usual gadgets keeps the standard kit. Randomize and Reset work on one bot or on all.
+- **Varied gadgets** leaves the gadgets to the match, which gives each bot of a side a different mix (docs/AI.md, "Varied
+  kits"). Untick it to choose them one by one. Randomize and Reset work on one bot or on all.
 - **Profile** sets the selected bot from a saved profile of its side. It shows a profile's name as long as the bot is
   exactly like it. **Save as profile** keeps the bot in the library. **Bot profiles** opens the library, where
   **Use for** gives the selected profile to the bot.

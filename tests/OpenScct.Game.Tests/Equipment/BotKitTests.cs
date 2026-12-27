@@ -1,0 +1,94 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using OpenScct.Core.Uc;
+using OpenScct.Game.AI;
+using OpenScct.Game.Equipment;
+using OpenScct.Game.SBase;
+using OpenScct.Game.Tests.AI;
+using Xunit;
+
+namespace OpenScct.Game.Tests.Equipment;
+
+/// <summary>The gadgets a match deals its bots (<see cref="BotKits"/>).</summary>
+[Collection(AiMatchCollection.Name)]
+public sealed class BotKitTests
+{
+    private const string Mines = "SBase.SGadMultiMinesLauncher";
+    private static readonly string[] s_escapes = ["SBase.SGadSmokeGrenade", "SBase.SGadFlashBang", "SBase.SGadChaffeGrenade"];
+
+    private static STeamInfo Side(bool spy) => spy ? new STeamAttaquant { bDisallowedInv = 0xff } : new STeamDefenseur { bDisallowedInv = 0xff };
+
+    private static string[] Kit(STeamInfo team, bool spy, int number, ulong seed, int slots = 4) =>
+        BotKits.Deal(team, spy, number, slots, seed).Select(c => c.Path!).ToArray();
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Team_mates_carry_different_gadgets_and_every_gadget_gets_its_turn(bool spy)
+    {
+        STeamInfo team = Side(spy);
+        var seen = new HashSet<string>();
+        var kits = new HashSet<string>();
+        for (ulong seed = 1; seed <= 40; seed++)
+        {
+            string[] one = Kit(team, spy, 0, seed), two = Kit(team, spy, 1, seed);
+            Assert.Equal(one, Kit(team, spy, 0, seed));
+            foreach (string[] kit in new[] { one, two })
+            {
+                Assert.Equal(4, kit.Distinct().Count());
+                Assert.Single(kit, g => spy ? s_escapes.Contains(g) : g == Mines);
+                seen.UnionWith(kit);
+            }
+
+            Assert.Equal(spy ? [] : [Mines], one.Intersect(two));
+            kits.Add(string.Join('+', one.Order()));
+        }
+
+        string[] allowed = Enumerable.Range(0, Loadouts.GadgetOptionCount(team)).Where(o => Loadouts.IsAllowed(team, o))
+            .Select(o => team.ClassInventory[o].Path!).ToArray();
+        Assert.Equal(allowed.Order(), seen.Order());
+        Assert.True(kits.Count > 5, $"only {kits.Count} kits in 40 matches");
+    }
+
+    [Fact]
+    public void A_deal_keeps_to_the_rules_and_the_slots()
+    {
+        STeamInfo mercs = Side(spy: false);
+        int mines = mercs.ClassInventory.ToList().FindIndex(c => c.Path == Mines);
+        mercs.bDisallowedInv = (byte)(0xff & ~(1 << mines));
+        for (ulong seed = 1; seed <= 20; seed++) Assert.DoesNotContain(Mines, Kit(mercs, false, 0, seed));
+
+        mercs.bDisallowedInv = (byte)(1 << mines);
+        Assert.Equal([Mines], Kit(mercs, false, 3, 5));
+        Assert.Empty(Kit(mercs, false, 0, 5, slots: 0));
+
+        STeamInfo all = Side(spy: false);
+        Assert.Equal([Mines, "SBase.SGadFragGrenade"], new[] { Kit(all, false, 0, 5, 1), Kit(all, false, 1, 5, 1) }.Select(k => Assert.Single(k)).OrderDescending());
+    }
+
+    [Fact]
+    public void Bots_spawn_with_their_dealt_kit_unless_the_host_chose_one()
+    {
+        BotGear chosen = new(false, "", ["SBase.SGadGasMask", "SBase.SGadTazerLauncher"]);
+        using BotScene s = BotScene.Start(spies: 2, mercs: 1, gear: chosen, variedKits: true);
+        string[][] spies = s.Spies.Select(b => Carried(b.Pawn!)).ToArray();
+        for (int i = 0; i < 2; i++)
+        {
+            SBasePawn pawn = s.Spies[i].Pawn!;
+            string[] dealt = Kit(Loadouts.Team(pawn)!, true, i, 9, PawnInventory.TeamSlots(pawn));
+            Assert.Equal(dealt.Order(), spies[i].Intersect(dealt).Order());
+        }
+
+        Assert.DoesNotContain(spies[0].Intersect(spies[1]), g => g != "SBase.SGadBomb");
+        Assert.All(chosen.Gadgets!, g => Assert.Contains(g, Carried(s.Merc.Pawn!)));
+        Assert.DoesNotContain(Mines, Carried(s.Merc.Pawn!));
+    }
+
+    private static string[] Carried(SBasePawn pawn)
+    {
+        var held = new List<string>();
+        for (SGadget? g = pawn.MyGadget; g is not null; g = g.MyGadget) held.Add(g.GetUcClass().Path);
+        return held.ToArray();
+    }
+}

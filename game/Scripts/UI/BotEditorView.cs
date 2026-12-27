@@ -139,16 +139,16 @@ public partial class BotEditorView : BoxContainer
             Row(_kit, "Weapon", weapon);
         }
 
-        var usual = new CheckBox { Name = "UsualGadgets", Text = "Usual gadgets", ButtonPressed = bot.Gadgets.Count == 0, CustomMinimumSize = new Vector2(0, 34) };
-        usual.Toggled += on =>
+        var varied = new CheckBox { Name = "VariedGadgets", Text = "Varied gadgets", ButtonPressed = bot.Gadgets.Count == 0, CustomMinimumSize = new Vector2(0, 34) };
+        varied.Toggled += on =>
         {
-            if (on) _model.UseUsualGadgets();
+            if (on) _model.UseVariedGadgets();
             else if (gear.Slots > 0) _model.ChooseGadget(0, gear.Gadgets[0]);
         };
-        usual.Visible = gear.Slots > 0;
-        _kit.AddChild(usual);
+        varied.Visible = gear.Slots > 0;
+        _kit.AddChild(varied);
         IReadOnlyList<string> options = gear.Options;
-        for (int s = 0; s < gear.Slots; s++)
+        for (int s = 0; s < gear.Slots && bot.Gadgets.Count > 0; s++)
         {
             int slot = s;
             OptionButton choice = Choice("BotGadget" + (s + 1), options.Select(GearMenuModel.NameOf), i => _model.ChooseGadget(slot, options[i]));
@@ -160,12 +160,11 @@ public partial class BotEditorView : BoxContainer
             }
 
             choice.Select(IndexOf(options, gear.Gadgets[s]));
-            choice.Disabled = bot.Gadgets.Count == 0;
-            choice.FocusMode = choice.Disabled ? FocusModeEnum.None : FocusModeEnum.All;
             Row(_kit, "Gadget " + (s + 1), choice);
         }
 
         _kitNote.Text = gear.Slots == 0 ? "This session's rules give this side no gadgets."
+            : bot.Gadgets.Count == 0 ? "Each match gives this bot a different mix of the gadgets it allows. Untick to choose them."
             : _model.KitRule;
         _replaced.Text = string.Join("\n", _model.Replaced(bot));
         _replaced.Visible = _replaced.Text.Length > 0;

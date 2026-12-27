@@ -209,4 +209,7 @@ public sealed class AiViewport : UViewport, OpenScct.Core.Engine.IHeadlessPlayer
 {
     /// <summary>The kit the host chose for this bot, or null for the usual one.</summary>
     public BotGear? Gear { get; init; }
+
+    /// <summary>The bot's place in its side's deal of gadgets (<c>BotKits</c>), or -1 for the standard kit.</summary>
+    public int KitNumber { get; init; } = -1;
 }
