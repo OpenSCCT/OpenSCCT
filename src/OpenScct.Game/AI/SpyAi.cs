@@ -1016,9 +1016,17 @@ public sealed partial class SpyAi : AiBrain
     private float Appeal(Actor objective) => 1f + (SpyAiK.ObjectiveTaste * Bot.Taste.Of(((int)objective.Location.X * 31) ^ (int)objective.Location.Y)) +
         (ReferenceEquals(objective, _lastLifeTarget) ? SpyAiK.LastLifeTargetCost : 0f);
 
-    /// <summary>A walk across the map goes by the ways this spy likes in this life, on top of what else it avoids.</summary>
-    private Func<int, float> ByTaste(Func<int, float>? other) => n =>
-        (other?.Invoke(n) ?? 0f) + Bot.Taste.RouteCost(Follower.Graph.Node(n).Floor, Follower.Graph.Profile.Spacing, SpyAiK.RouteTaste);
+    /// <summary>
+    /// A walk across the map to <paramref name="goal"/> goes by the ways this spy likes in this life, on top of what
+    /// else it avoids. The last stretch is the straight one: what is used there is used from the front.
+    /// </summary>
+    private Func<int, float> ByTaste(FVector goal, Func<int, float>? other) => n =>
+    {
+        FVector floor = Follower.Graph.Node(n).Floor;
+        float cost = other?.Invoke(n) ?? 0f;
+        return (floor - goal).SizeSquared() < SpyAiK.PlainApproach * SpyAiK.PlainApproach ? cost
+            : cost + Bot.Taste.RouteCost(floor, Follower.Graph.Profile.Spacing, SpyAiK.RouteTaste);
+    };
 
     /// <summary>The objective the spy is after (diagnostics).</summary>
     public Actor? Objective => _target ?? (Actor?)_otherObjective;
@@ -1082,7 +1090,7 @@ public sealed partial class SpyAi : AiBrain
                 }
 
                 bool sneak = ShouldSneak(now, floor);
-                if (!MoveTo(floor, now, ref plan, sneak, Difficulty.Stealth, ByTaste(DangerPenalty(Difficulty.Stealth))))
+                if (!MoveTo(floor, now, ref plan, sneak, Difficulty.Stealth, ByTaste(floor, DangerPenalty(Difficulty.Stealth))))
                 {
                     // No way from here: wiggle free a couple of times before the terminal is given up.
                     if (Follower.Failed && now - _lastFailAt > 1.2f)
@@ -1887,6 +1895,9 @@ public static class SpyAiK
 
     /// <summary>The most a step costs extra on ground the spy does not like, as a part of the step.</summary>
     public const float RouteTaste = 0.9f;
+
+    /// <summary>Within this of the goal a route is not bent by taste (uu).</summary>
+    public const float PlainApproach = 500f;
 
     /// <summary>Seconds a spy goes on evading a merc that faced it after losing sight of him (it turned to run).</summary>
     public const float EvadeMemorySeconds = 4f;
