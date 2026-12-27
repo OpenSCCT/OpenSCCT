@@ -63,6 +63,12 @@ public partial class ArmouryScreen : MenuPage
     public override void _Ready()
     {
         Name = "Armoury";
+        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        {
+            BuildLight();
+            return;
+        }
+
         BuildFrame("Armoury", BodyWidth, responsive: true);
         Body.AddThemeConstantOverride("separation", 12);
         var overview = CareerPanels.Card(Body, "CollectionOverview", "Your collection");
@@ -152,17 +158,19 @@ public partial class ArmouryScreen : MenuPage
 
     public override void _ExitTree()
     {
+        ReleaseLight();
         if (_service is not null) _service.AppearanceChanged -= OnAppearanceChanged;
     }
 
     private void OnAppearanceChanged()
     {
-        if (_content is not null && _kit is not null) ShowSide(_side);
+        if (_light || _content is not null && _kit is not null) ShowSide(_side);
     }
 
     public override void _Process(double delta)
     {
         base._Process(delta);
+        if (_light) ProcessLight();
         FitHeight();
         if (_refresh is { IsCompleted: true } refresh)
         {
@@ -240,6 +248,12 @@ public partial class ArmouryScreen : MenuPage
 
     private void ShowSide(CosmeticSide side)
     {
+        if (_light)
+        {
+            ShowLightSide(side);
+            return;
+        }
+
         if (side != _side)
         {
             _view = CosmeticSlot.Body;
@@ -478,6 +492,12 @@ public partial class ArmouryScreen : MenuPage
     /// <summary>Rebuilds the list and gives the focus back to the item that had it, for keyboard and controller.</summary>
     private void ShowAndRefocus(CosmeticSide side)
     {
+        if (_light)
+        {
+            ShowLightSide(side);
+            return;
+        }
+
         string? focused = GetViewport().GuiGetFocusOwner() is { } owner && _content!.IsAncestorOf(owner) ? owner.Name : null;
         ShowSide(side);
         if (focused is not null && _content!.FindChild(focused, recursive: true, owned: false) is Control again)

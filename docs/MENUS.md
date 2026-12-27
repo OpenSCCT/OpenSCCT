@@ -75,7 +75,7 @@ tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game 
 `light` is a look in progress. The main menu (`MainMenu.Light.cs`), the Play page (`ServerBrowserScreen.Light.cs`),
 Create a session (`HostScreen.Light.cs`), the Lobby Room (`LobbyRoomScreen.Light.cs`), its Match rules
 (`LobbyRoomScreen.LightRules.cs`), the Loadout page (`GearMenu.Light.cs`), the Briefing (`LightBriefing.cs`), the
-Strategic map (`StrategicMapScreen.Light.cs`) and every question (`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
+Strategic map (`StrategicMapScreen.Light.cs`), the Armoury (`ArmouryScreen.Light.cs`) and every question (`ConfirmBox.Light.cs`) have it. Every other page draws the modern look.
 It stays opt-in until it is approved. Browser builds keep their own menu.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
@@ -156,7 +156,7 @@ Change loadout and Armoury there instead. `LobbyWords` holds the page's wording:
   equipment, because the server does not send anybody else's.
 
 Enter on another player's row puts their voice volume and, for the host, the ways to remove them in place of the chat.
-G opens the loadout, T the chat. Escape goes back one step, then asks to leave. The Random map window, the Armoury, Alternate rules and Customize bots still open in the modern look. Windows under 1240×700
+G opens the loadout, T the chat. Escape goes back one step, then asks to leave. The Random map window, Alternate rules and Customize bots still open in the modern look. Windows under 1240×700
 logical units leave out the map picture.
 
 The `lobby-light` smoke checks this from 800×600 to 4K with made-up sessions: a guest, a host with bots, 24 players, a
@@ -185,6 +185,14 @@ are. `LightLegend` writes the capitals of a legend in ordinary letters.
 The `lobby-pages-light` smoke checks these four pages from 800×600 to 4K, that every item's text fits, the draft, a host who
 loses the rights, and choosing, swapping, saving and leaving a loadout. It opens the briefing of every map for both sides at
 three sizes and reads each to its end. It also shows the floors with players on them.
+
+The Armoury has what can be dressed at the left, its finishes in the middle and the lit one tried on at the right. Only
+looking at a finish changes nothing: Enter or a click wears it. A locked one says how it is unlocked and how far that is.
+On Offline (this PC) the same press unlocks it. Settings holds Online or Offline, Unlock all cosmetics, who sees cosmetics,
+and which look to keep when the account has another one. Opened from the lobby or the hub it has no bar and Back returns there.
+
+The `armoury-light` smoke checks it from 800×600 to 4K, every finish of every slot at three sizes, the keys, wearing and
+unlocking, and that this PC's look and the account's stay apart.
 
 The loading page between maps is the original's (GUI.loading): "Loading...", the mode's picture (common `L_Story`,
 `L_diskhunt`, `L_Death`) and name, and the map's explanation of the mode for the player's side
