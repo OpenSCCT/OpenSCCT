@@ -139,8 +139,6 @@ public sealed class AiLightField
 
     public int LightCount => _lights.Length;
 
-    public int SpotLightCount => _spots.Length;
-
     /// <summary>
     /// The burning flares (SFlareEmitter), set once a tick by the world: point ambient lights that light every zone
     /// they have an open line to, as the renderer draws them (FlareLights).
@@ -214,13 +212,6 @@ public sealed class AiLightField
                 SetOn(name, on);
             }
         }
-    }
-
-    /// <summary>The zone ambient at <paramref name="p"/> (black when unknown).</summary>
-    public AiRgb AmbientAt(FVector p)
-    {
-        int zone = _zoneOf?.Invoke(p) ?? -1;
-        return zone >= 0 && _ambient.TryGetValue(zone, out AiRgb a) ? a : default;
     }
 
     /// <summary>

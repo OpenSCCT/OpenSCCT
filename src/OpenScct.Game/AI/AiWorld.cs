@@ -563,7 +563,7 @@ public sealed class AiTeamBoard
     }
 
     /// <summary>An enemy position a teammate saw or heard.</summary>
-    public readonly record struct Callout(Pawn Enemy, FVector Position, float Time, float Confidence, object From);
+    public readonly record struct Callout(Pawn Enemy, FVector Position, float Time, object From);
 
     public IReadOnlyList<Callout> Callouts => _callouts;
 
@@ -571,7 +571,7 @@ public sealed class AiTeamBoard
     private static FVector Rough(FVector p) => new(MathF.Round(p.X / AiK.CalloutGrid) * AiK.CalloutGrid,
         MathF.Round(p.Y / AiK.CalloutGrid) * AiK.CalloutGrid, p.Z);
 
-    public void Call(Pawn enemy, FVector position, float time, float confidence, object from)
+    public void Call(Pawn enemy, FVector position, float time, object from)
     {
         for (int i = 0; i < _callouts.Count; i++)
         {
@@ -580,14 +580,14 @@ public sealed class AiTeamBoard
                 // A callout is a few words, not a live feed: one per enemy every 1.5 s.
                 if (time - _callouts[i].Time >= AiK.CalloutSeconds || time < _callouts[i].Time)
                 {
-                    _callouts[i] = new Callout(enemy, Rough(position), time, confidence, from);
+                    _callouts[i] = new Callout(enemy, Rough(position), time, from);
                 }
 
                 return;
             }
         }
 
-        _callouts.Add(new Callout(enemy, Rough(position), time, confidence, from));
+        _callouts.Add(new Callout(enemy, Rough(position), time, from));
     }
 
     public void Expire(float now)

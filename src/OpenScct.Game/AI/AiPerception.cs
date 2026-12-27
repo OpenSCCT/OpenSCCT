@@ -266,20 +266,12 @@ public static class AiSight
 /// A merc bot in motion vision sees what its own goggle tracker shows a player (spec/equipment/motion-tracking.md):
 /// the tracker (SGoggle.MotionTrackingVision, run by the game's own scan on the bot's controller) locks pawns that
 /// move at 150 uu/s or more within range and in sight, and a lock's bracket is drawn while it lasts, following the
-/// locked pawn, when the pawn is in front of the view. A lock out of view is only the detect sound: something moved
-/// within range, no direction (<see cref="LastBeep"/>). This class reads only tracker brackets; ordinary body sight
+/// locked pawn, when the pawn is in front of the view. A lock out of view is only the detect sound, which gives no
+/// direction. This class reads only tracker brackets; ordinary body sight
 /// through the motion pass is evaluated separately by <see cref="AiSight"/>.
 /// </summary>
 public sealed class AiMotionSense
 {
-    private float _newest = -1f;
-
-    /// <summary>Last time a new lock beeped while its pawn was out of view.</summary>
-    public float LastBeep { get; private set; } = -100f;
-
-    /// <summary>Locks seen so far (diagnostics).</summary>
-    public int Locks { get; private set; }
-
     /// <summary>The tracker of <paramref name="pc"/>'s goggles while it is active, else null.</summary>
     public static SMotionTrackingVision? Tracker(SPlayerController pc)
     {
@@ -326,35 +318,6 @@ public sealed class AiMotionSense
         }
 
         return new AiSighting(true, 1f, (target.Location - eye).Size(), 0f, true);
-    }
-
-    /// <summary>Notes the locks that started since the last call: one out of view is a beep (<see cref="LastBeep"/>).</summary>
-    public void Update(SPlayerController pc, FVector eye, FRotator view, float fovDegrees, float now)
-    {
-        ArgumentNullException.ThrowIfNull(pc);
-        if (Tracker(pc) is not { } tracker)
-        {
-            _newest = -1f;
-            return;
-        }
-
-        float newest = _newest;
-        foreach (FLockedObject l in tracker.LockedObjects)
-        {
-            if (l.StartTime <= _newest || l.Actor is null)
-            {
-                continue;
-            }
-
-            Locks++;
-            newest = SvmMath.Max(newest, l.StartTime);
-            if (l.Actor is not Pawn p || !Shows(tracker, p, eye, view, fovDegrees))
-            {
-                LastBeep = now;
-            }
-        }
-
-        _newest = newest;
     }
 }
 

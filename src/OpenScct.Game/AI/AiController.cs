@@ -508,11 +508,6 @@ public sealed partial class AiController
         {
             _nextSight = now + AiK.SightSeconds;
             AiVisionMode mode = AiSight.ModeOf(Controller);
-            if (mode == AiVisionMode.Motion)
-            {
-                Motion.Update(Controller, eye, Controller.Rotation, Controller.FovAngle, now);
-            }
-
             // Through a sticky cam the screen shows the cam's picture: the spy sees from the cam, not its eye.
             FVector sightEye = eye;
             FRotator sightView = Controller.Rotation;
@@ -549,7 +544,7 @@ public sealed partial class AiController
                 AiContact c = Memory.Observe(enemy, s, now, AiK.SightSeconds, Difficulty, bodyVisible);
                 if (c.Visible && c.Confirmed)
                 {
-                    World.Teams[Team & 1].Call(enemy, c.Position, now, Difficulty.Teamwork, this);
+                    World.Teams[Team & 1].Call(enemy, c.Position, now, this);
                     if (pawn is SPAWNDEFENSE && enemy is SPawnAttaque && bodyVisible && Difficulty.Teamwork > .3f)
                         World.ObserveApproach(enemy, c.Position, now);
                 }

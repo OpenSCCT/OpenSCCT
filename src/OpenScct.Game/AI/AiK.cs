@@ -11,26 +11,6 @@ public static class AiK
 {
     // ---- the pawn lighting rule: OpenScct.Game.Lighting.ActorLightRules, shared with the renderer -------------
 
-    public const int MaxActorLights = ActorLightRules.MaxActorLights;
-
-    public const float PointLightGain = ActorLightRules.PointLightGain;
-
-    public const float SunLightGain = ActorLightRules.SunLightGain;
-
-    public const float HsvFullBrightness = ActorLightRules.HsvFullBrightness;
-
-    public const float LightRadiusUnits = ActorLightRules.LightRadiusUnits;
-
-    public const float SpotPhiScale = ActorLightRules.SpotPhiScale;
-
-    public const float LightCap = ActorLightRules.LightCap;
-
-    public const int LE_Sunlight = ActorLightRules.LE_Sunlight;
-
-    public const int LE_ESpotShadow = ActorLightRules.LE_ESpotShadow;
-
-    public const int LE_StaticSpot = ActorLightRules.LE_StaticSpot;
-
     public const int LE_Spotlight = ActorLightRules.LE_Spotlight;
 
     /// <summary>
@@ -56,9 +36,6 @@ public static class AiK
 
     [Provenance(ProvenanceKind.Decoded, "spec/equipment/merc-flashlight.md: LightSaturation 255")]
     public const byte TorchSaturation = 255;
-
-    /// <summary>The spot shadow light's gain (the Echelon light pass is not decoded; the renderer uses 2).</summary>
-    public const float TorchGain = ActorLightRules.SpotShadowGain;
 
     /// <summary>Night vision's light boost on lit surfaces: 1.4 x 30 / 255.</summary>
     [Provenance(ProvenanceKind.Measured, "docs/RENDERING.md vision modes: mode 34 boost 1.4 x 30 / 255")]
@@ -217,10 +194,6 @@ public static class AiK
     public const float FenceMinHeight = 120f;
 
     public const float FenceMaxHeight = 900f;
-
-    /// <summary>The top of a pipe exit: 177.9 up and 91 across from the hold.</summary>
-    [Provenance(ProvenanceKind.Measured, "docs/spikes/R4-traversal.md spy-pipe-climb-up: s_TopPipe +177.9 up, 91 across")]
-    public const float PipeTopAcross = 91f;
 
     // ---- bot tuning (not values of the original) -------------------------------------------------------------
 
