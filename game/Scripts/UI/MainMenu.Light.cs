@@ -344,6 +344,7 @@ public partial class MainMenu
             UiLight.Style(_messageText!, compact ? 16 : 19, UiLight.Text);
             _version!.Visible = !compact;
             _selectHint!.Visible = !compact;
+            if (_footerLinks.Find(l => l.Name == "BotProfiles") is { } bots) bots.Text = compact ? "Bots" : "Bot profiles";
             foreach (LightButton link in _footerLinks)
             {
                 link.Padding = compact ? 7f : 10f;
