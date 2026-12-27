@@ -59,7 +59,7 @@ public partial class VisitMapScreen
         // The chosen map large, with who visits it in front.
         _figure = new LightFigure("MapPicture", string.Empty) { Aspect = 16f / 9f, Fills = true };
         _visitor = new TextureRect { Name = "Portrait", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore };
-        _visitor.AnchorLeft = 0.5f;
+        _visitor.AnchorLeft = _map is null ? 0f : 0.5f;
         _visitor.AnchorRight = _visitor.AnchorBottom = 1f;
         _figure.AddChild(_visitor);
         _panel = new LightLearnPanel("VisitPanel", _figure);

@@ -184,9 +184,9 @@ internal sealed class LightTraining
 
         int lines = row && wide < 170f ? 3 : 2;
         foreach ((_, LightLearnTile tile, _) in _tiles) tile.Fit(now, 0f, lines);
-        // The pictures are 4:3. They give up their upper and lower edge where that shows both rows at once.
+        // The pictures are 4:3. They give up an edge where that shows both rows at once or fills the height.
         float fits = ((room.Y - 14f) / 2f) - _tiles[0].Tile.WordsHeight - _headings[0].GetCombinedMinimumSize().Y - 12f;
-        float picture = MathF.Floor(Math.Clamp(row ? fits : 0f, wide * 0.5625f, wide * 0.75f));
+        float picture = MathF.Floor(Math.Clamp(row ? fits : 0f, wide * 0.5625f, wide * 0.9f));
         foreach ((_, LightLearnTile tile, _) in _tiles) tile.Fit(now, picture, lines);
     }
 

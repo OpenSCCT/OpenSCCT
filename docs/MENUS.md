@@ -216,8 +216,7 @@ The `history-light` smoke checks Match history from 800×600 to 4K: many matches
 a side and none, then the kinds, search, order, more matches, keys, mouse and scoreboard.
 
 Learn has five parts beside its heading: Training, Tips, Gadgets, HUD and keys, and Visit a map. They are the Tutorials
-pages in one place, and the side the player reads about stays the same from part to part. In a window wider than 2000
-logical units the page keeps that width in the middle.
+pages in one place, and the side the player reads about stays the same from part to part.
 
 - Training shows both sides' lessons and the two drills as pictures, with the lit one large beside them. It opens on the
   first lesson that is not done. A lesson whose map is missing says so and leads to Maps and content.

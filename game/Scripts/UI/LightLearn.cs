@@ -27,7 +27,7 @@ internal static partial class LightLearn
         SceneTree tree = page.GetTree();
         return new LightCareerFrame(page, canvas, LightTab.Learn, "Learn",
             new LightCareerHead("Learn", Enum.GetNames<LearnPart>(), ["Training", "Tips", "Gadgets", "HUD and keys", "Visit a map"], (int)part, at => Open((LearnPart)at)),
-            () => Open(LearnPart.Training), enter, keys) { MostWidth = 2000f };
+            () => Open(LearnPart.Training), enter, keys);
 
         void Open(LearnPart to)
         {
@@ -279,6 +279,7 @@ public partial class LightLearnPanel : PanelContainer
         foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _margin.AddThemeConstantOverride(side, compact ? 12 : medium ? 18 : 28);
         if (_beside)
         {
+            _factsPlace.SizeFlagsStretchRatio = medium ? 1.6f : 2f;
             foreach (string side in new[] { "margin_left", "margin_right" }) _factsPlace.AddThemeConstantOverride(side, compact ? 10 : medium ? 16 : 24);
             foreach (string side in new[] { "margin_top", "margin_bottom" }) _factsPlace.AddThemeConstantOverride(side, compact ? 6 : 12);
         }

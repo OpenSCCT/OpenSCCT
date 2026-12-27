@@ -57,9 +57,6 @@ internal sealed class LightCareerFrame
 
     public PlayRowSize? Size { get; private set; }
 
-    /// <summary>The page stays this wide in the middle of a wider window. Without a value it takes all of it.</summary>
-    public float MostWidth { get; init; } = float.PositiveInfinity;
-
     public void Add(Control body)
     {
         body.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
@@ -76,9 +73,8 @@ internal sealed class LightCareerFrame
         bool compact = size == PlayRowSize.Compact;
         float edge = UiLight.Edge(compact, layout);
         _bar.Fit(compact, edge, layout.X);
-        float side = Math.Max(edge, (layout.X - MostWidth) * 0.5f);
-        _main.OffsetLeft = side;
-        _main.OffsetRight = -side;
+        _main.OffsetLeft = edge;
+        _main.OffsetRight = -edge;
         if (Size == size) return false;
         Size = size;
         float foot = Keys.Fit(size), gap = compact ? 12f : size == PlayRowSize.Medium ? 18f : 28f;

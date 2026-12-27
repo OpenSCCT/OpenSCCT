@@ -21,11 +21,7 @@ public sealed class LearnLightSmoke : SmokeTest
 
     private const int SettleFrames = 10;
 
-    private static readonly Vector2I[] Sizes =
-    [
-        new(800, 600), new(1024, 768), new(1280, 720), new(1280, 800), new(1280, 1024), new(1366, 768), new(1600, 900), new(1920, 1080),
-        new(1920, 1200), new(2560, 1080), new(2560, 1440), new(3440, 1440), new(3840, 1080), new(3840, 1600), new(3840, 2160), new(5120, 1440),
-    ];
+    private static readonly Vector2I[] Sizes = LightSizes.All;
 
     /// <summary>A live resize: ultrawide, nearly square and back.</summary>
     private static readonly Vector2I Wide = new(3440, 1440), Square = new(1280, 1024);
@@ -51,7 +47,7 @@ public sealed class LearnLightSmoke : SmokeTest
 
     private readonly List<string> _problems = [];
     private UiLook _before;
-    private int _page, _size, _frames, _stage, _at;
+    private int _page, _size, _frames, _stage, _at, _step;
 
     public override string Name => TestName;
 
@@ -173,6 +169,7 @@ public sealed class LearnLightSmoke : SmokeTest
             var main = (Control)page.FindChild("LearnMain", true, false);
             Expect(main.GetCombinedMinimumSize().Y <= main.Size.Y + 1f, where + $"{title} needs {main.GetCombinedMinimumSize().Y} and has {main.Size.Y}");
             _problems.AddRange(Cut(page).Select(p => where + p));
+            if (_size % sizes.Length == 1 && !Pages[_page].Name.StartsWith("training", StringComparison.Ordinal)) MenuPage.Shot(tree.Root, $"learn-light-each-{Pages[_page].Name}-{_at:00}");
         }
 
         if (_at < items.Length)
@@ -192,9 +189,15 @@ public sealed class LearnLightSmoke : SmokeTest
 
     private SmokeResult Keys(SceneTree tree)
     {
-        if (_frames == 1) Open(tree, 0, Sizes[6]);
+        if (_frames == 1 && _step == 0) Open(tree, 0, Sizes[6]);
         if (_frames < SettleFrames) return SmokeResult.Running;
-        if (_frames > SettleFrames) return Go(5);
+        Action<SceneTree>[] steps = [OnTraining, OnTips, OnGadgets, OnHud, OnKeys];
+        steps[_step](tree);
+        return Go(++_step < steps.Length ? 4 : 5);
+    }
+
+    private void OnTraining(SceneTree tree)
+    {
         Node page = tree.CurrentScene!;
         // Two lessons are done, so the third one waits.
         Expect(Focus(tree) == "Map_" + TutorialMaps.Of(0)[2], "training opened on " + Focus(tree));
@@ -203,8 +206,8 @@ public sealed class LearnLightSmoke : SmokeTest
         Tabs(tree, "Back", "Tutorials", "LearnTraining", "Map_" + TutorialMaps.Of(0)[2]);
         Press(tree, Key.Down);
         Expect(Focus(tree).StartsWith("Map_TME", StringComparison.Ordinal), "Down did not go to the mercenaries: " + Focus(tree));
-        Press(tree, Key.Down);
-        Expect(Focus(tree).StartsWith("Lesson_", StringComparison.Ordinal), "Down did not go to the drills: " + Focus(tree));
+        for (int i = 0; i < 3 && !Focus(tree).StartsWith("Lesson_", StringComparison.Ordinal); i++) Press(tree, Key.Right);
+        Expect(Focus(tree).StartsWith("Lesson_", StringComparison.Ordinal), "Right did not go to the drills: " + Focus(tree));
         if (!TutorialPlay.CanPlay(tree, "TestRange"))
         {
             Press(tree, Key.Enter);
@@ -213,7 +216,11 @@ public sealed class LearnLightSmoke : SmokeTest
         }
 
         Press(tree.CurrentScene!, "LearnTips");
-        page = tree.CurrentScene!;
+    }
+
+    private void OnTips(SceneTree tree)
+    {
+        Node page = tree.CurrentScene!;
         Expect(page is TipsScreen && Focus(tree) == "Tip0", "Tips did not open");
         Tabs(tree, "Back", "Tutorials", "LearnTips", "Side_0", "Tip0");
         Press(tree, Key.Down);
@@ -227,17 +234,24 @@ public sealed class LearnLightSmoke : SmokeTest
         Expect(((Label)page.FindChild("Kicker", true, false)).Text.StartsWith("Mercenary tip 1", StringComparison.Ordinal), "the mercenaries’ tips did not show");
 
         Press(page, "LearnGadgets");
-        page = tree.CurrentScene!;
+    }
+
+    private void OnGadgets(SceneTree tree)
+    {
+        Node page = tree.CurrentScene!;
         Expect(page is GadgetDetailsScreen && ((Label)page.FindChild("Kicker", true, false)).Text == "Mercenary gadget", "Gadgets did not keep the side");
-        Press(page, "Side_0");
-        ((Control)page.FindChild("Gadget" + OpenScct.Game.Equipment.SpyCloak.LegacyGadgetOption, true, false)).GrabFocus();
-        Expect(PanelTitle(page) == "Cloak" && Panel(page).Text.Contains("uses no gadget slot", StringComparison.Ordinal), "Cloak is not explained");
         ((Control)page.FindChild("Gadget0", true, false)).GrabFocus();
         Press(tree, Key.Down);
         Expect(Focus(tree) == "Gadget4", "Down did not go to the second row: " + Focus(tree));
-
+        Press(page, "Side_0");
+        ((Control)page.FindChild("Gadget" + OpenScct.Game.Equipment.SpyCloak.LegacyGadgetOption, true, false)).GrabFocus();
+        Expect(PanelTitle(page) == "Cloak" && Panel(page).Text.Contains("uses no gadget slot", StringComparison.Ordinal), "Cloak is not explained");
         Press(page, "LearnHud");
-        page = tree.CurrentScene!;
+    }
+
+    private void OnHud(SceneTree tree)
+    {
+        Node page = tree.CurrentScene!;
         Expect(page is HudLegendScreen { Page: HudLegendPage.SpyHud }, "the HUD did not open");
         Press(tree, Key.Down);
         Expect(((LightFigure)Panel(page).FindChild("Picture", true, false)).Part is not null, "no part of the HUD is picked out");
@@ -245,7 +259,11 @@ public sealed class LearnLightSmoke : SmokeTest
         page = tree.CurrentScene!;
         Expect(page is HudLegendScreen { Page: HudLegendPage.Keyboard2 }, "the mercenaries’ keys did not open");
         Press(page, "Page_2");
-        page = tree.CurrentScene!;
+    }
+
+    private void OnKeys(SceneTree tree)
+    {
+        Node page = tree.CurrentScene!;
         var keyboard = (LightKeyboard)page.FindChild("Keyboard", true, false);
         Expect(keyboard.Shown.Order().SequenceEqual(["A", "D", "S", "W"]), "Move shows " + string.Join(' ', keyboard.Shown));
         foreach (LightButton line in Items(page))
@@ -265,8 +283,6 @@ public sealed class LearnLightSmoke : SmokeTest
         Expect(tree.CurrentScene is TutorialsScreen, "E did not go on to Learn");
         Press(tree, Key.Escape);
         Expect(tree.CurrentScene is MainMenu, "Escape did not go back to the main menu");
-        Open(tree, 10, Sizes[6]);
-        return SmokeResult.Running;
     }
 
     /// <summary>Another map and side, then the visit itself.</summary>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Godot;
 using OpenScctGame.Tutorials;
@@ -90,7 +91,7 @@ public partial class GadgetDetailsScreen
         {
             int colon = line.IndexOf(':', StringComparison.Ordinal);
             string value = LightLearn.Tidy(line[(colon + 1)..]);
-            yield return colon < 0 ? (value, string.Empty) : (LightLearn.Tidy(line[..colon]), LightLearn.Sentence(value));
+            yield return colon < 0 ? (value, string.Empty) : (LightLearn.Tidy(line[..colon]), value.Length > 0 ? char.ToUpper(value[0], CultureInfo.CurrentCulture) + LightLearn.Sentence(value)[1..] : value);
         }
     }
 
@@ -132,7 +133,7 @@ public partial class GadgetDetailsScreen
             _panel!.Fit(size, under: true, compact ? 0.66f : 0.58f);
         }
 
-        float panel = _frame.Size == PlayRowSize.Compact ? 324f : _frame.Size == PlayRowSize.Medium ? 440f : Math.Clamp(LayoutSize.X * 0.32f, 500f, 660f);
+        float panel = _frame.Size == PlayRowSize.Compact ? 340f : _frame.Size == PlayRowSize.Medium ? 440f : Math.Clamp(LayoutSize.X * 0.32f, 540f, 660f);
         if (_panel!.CustomMinimumSize.X != panel) _panel.CustomMinimumSize = new Vector2(panel, 0f);
     }
 

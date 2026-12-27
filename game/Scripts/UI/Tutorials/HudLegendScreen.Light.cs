@@ -14,8 +14,8 @@ namespace OpenScctGame.UI;
 /// </summary>
 public partial class HudLegendScreen
 {
-    /// <summary>A part of the HUD: its label on the original's page, its place in the picture and what it is for.</summary>
-    private readonly record struct HudPart(string Control, Rect2 At, string Use);
+    /// <summary>A part of the HUD: its label on the original's page with the name without the game's texts, its place in the picture and what it is for.</summary>
+    private readonly record struct HudPart(string Control, string Fallback, Rect2 At, string Use);
 
     /// <summary>Something to do in play. Several actions share a line where they belong together.</summary>
     private readonly record struct KeyLine(string Title, string Use, params string[] Actions);
@@ -25,35 +25,35 @@ public partial class HudLegendScreen
 
     private static readonly HudPart[] SpyParts =
     [
-        new("LBLRadar", new(0.049f, 0.088f, 0.230f, 0.255f), "What is near you, such as what your gadgets pick up. The name under it is the player who is speaking."),
-        new("LBLStealth", new(0.289f, 0.350f, 0.091f, 0.113f), "Marks objectives and the places to reach them from. It shows how far they are and how much is done."),
-        new("LBLSystemMessage", new(0.412f, 0.100f, 0.167f, 0.047f), "News about objectives and alarms."),
-        new("LBLTime", new(0.760f, 0.137f, 0.150f, 0.113f), "How many objectives are left and how much time the round has."),
-        new("LBLInteractionMenu", new(0.748f, 0.314f, 0.179f, 0.167f), "What you can do here. It opens where there is more than one choice."),
-        new("LBLTimer", new(0.086f, 0.346f, 0.145f, 0.402f), "Count down alarms, hacking and objectives that are under way."),
-        new("LBLLife", new(0.895f, 0.478f, 0.034f, 0.292f), "Your health. When it is empty you are out until you respawn."),
-        new("LBLEnergy", new(0.863f, 0.478f, 0.034f, 0.292f), "The energy of your suit. Cloak uses it up."),
-        new("LBLGadget", new(0.721f, 0.770f, 0.203f, 0.147f), "The gadget you have selected and how many are left."),
-        new("LBLGameMessage", new(0.402f, 0.694f, 0.189f, 0.083f), "Tells you what to do next and what just happened to you."),
-        new("LBLAlarm", new(0.125f, 0.836f, 0.071f, 0.081f), "Shows when a move with your teammate is possible."),
+        new("LBLRadar", "Tactical Radar", new(0.049f, 0.088f, 0.230f, 0.255f), "What is near you, such as what your gadgets pick up. The name under it is the player who is speaking."),
+        new("LBLStealth", "Enhanced Reality", new(0.289f, 0.350f, 0.091f, 0.113f), "Marks objectives and the places to reach them from. It shows how far they are and how much is done."),
+        new("LBLSystemMessage", "System Messages", new(0.412f, 0.100f, 0.167f, 0.047f), "News about objectives and alarms."),
+        new("LBLTime", "Remaining Time and Objectives", new(0.760f, 0.137f, 0.150f, 0.113f), "How many objectives are left and how much time the round has."),
+        new("LBLInteractionMenu", "Interaction Menu", new(0.748f, 0.314f, 0.179f, 0.167f), "What you can do here. It opens where there is more than one choice."),
+        new("LBLTimer", "Timers", new(0.086f, 0.346f, 0.145f, 0.402f), "Count down alarms, hacking and objectives that are under way."),
+        new("LBLLife", "Life Indicator", new(0.895f, 0.478f, 0.034f, 0.292f), "Your health. When it is empty you are out until you respawn."),
+        new("LBLEnergy", "Energy Indicator", new(0.863f, 0.478f, 0.034f, 0.292f), "The energy of your suit. Cloak uses it up."),
+        new("LBLGadget", "Current Gadget", new(0.721f, 0.770f, 0.203f, 0.147f), "The gadget you have selected and how many are left."),
+        new("LBLGameMessage", "Game Status Messages", new(0.402f, 0.694f, 0.189f, 0.083f), "Tells you what to do next and what just happened to you."),
+        new("LBLAlarm", "Coop Move Indicator", new(0.125f, 0.836f, 0.071f, 0.081f), "Shows when a move with your teammate is possible."),
     ];
 
     private static readonly HudPart[] MercParts =
     [
-        new("LBLRadar", new(0.711f, 0.081f, 0.230f, 0.262f), "What is near you, such as alarms and what your gadgets pick up. The name under it is the player who is speaking."),
-        new("LBLER", new(0.211f, 0.358f, 0.086f, 0.110f), "Marks the objectives you protect. It shows how far they are and how much is done."),
-        new("LBLSystemMessage", new(0.429f, 0.105f, 0.164f, 0.047f), "News about objectives and alarms."),
-        new("LBLAlarm", new(0.414f, 0.248f, 0.189f, 0.137f), "Warns you while an objective is under attack."),
-        new("LBLRObj", new(0.071f, 0.147f, 0.120f, 0.051f), "How many objectives the spies still need."),
-        new("LBLTime", new(0.091f, 0.203f, 0.108f, 0.039f), "How much time the round has."),
-        new("LBLLocalMsg", new(0.279f, 0.473f, 0.157f, 0.042f), "Short notes about your weapon, beside your aim."),
-        new("LBLReticule", new(0.434f, 0.392f, 0.145f, 0.248f), "Where you aim. The arrows around it point to loud sounds: front, back, left, right, above and below."),
-        new("LBLTimer", new(0.775f, 0.346f, 0.150f, 0.409f), "Count down alarms, hacking and objectives that are under way."),
-        new("LBLInteraction", new(0.740f, 0.762f, 0.184f, 0.167f), "What you can do here, such as the kind of mine to place."),
-        new("LBLLife", new(0.074f, 0.475f, 0.037f, 0.289f), "Your health. When it is empty you are out until you respawn."),
-        new("LBLAmmo", new(0.108f, 0.703f, 0.037f, 0.061f), "Whether you stand or crouch."),
-        new("LBLGameMessage", new(0.402f, 0.728f, 0.189f, 0.051f), "Tells you what to do next and what just happened to you."),
-        new("LBLGadget", new(0.078f, 0.777f, 0.206f, 0.152f), "The gadget you have selected and how many are left."),
+        new("LBLRadar", "Tactical Radar", new(0.711f, 0.081f, 0.230f, 0.262f), "What is near you, such as alarms and what your gadgets pick up. The name under it is the player who is speaking."),
+        new("LBLER", "Enhanced Reality", new(0.211f, 0.358f, 0.086f, 0.110f), "Marks the objectives you protect. It shows how far they are and how much is done."),
+        new("LBLSystemMessage", "System Messages", new(0.429f, 0.105f, 0.164f, 0.047f), "News about objectives and alarms."),
+        new("LBLAlarm", "Alarm Indicator", new(0.417f, 0.316f, 0.186f, 0.069f), "Warns you while an objective is under attack."),
+        new("LBLRObj", "Remaining Objectives", new(0.071f, 0.147f, 0.120f, 0.051f), "How many objectives the spies still need."),
+        new("LBLTime", "Remaining Time", new(0.091f, 0.203f, 0.108f, 0.039f), "How much time the round has."),
+        new("LBLLocalMsg", "Local Messages", new(0.279f, 0.473f, 0.157f, 0.042f), "Short notes about your weapon, beside your aim."),
+        new("LBLReticule", "Reticle", new(0.434f, 0.392f, 0.145f, 0.248f), "Where you aim. The arrows around it point to loud sounds: front, back, left, right, above and below."),
+        new("LBLTimer", "Timers", new(0.775f, 0.346f, 0.150f, 0.409f), "Count down alarms, hacking and objectives that are under way."),
+        new("LBLInteraction", "Interaction Menu", new(0.740f, 0.762f, 0.184f, 0.167f), "What you can do here, such as the kind of mine to place."),
+        new("LBLLife", "Life Indicator", new(0.074f, 0.475f, 0.037f, 0.289f), "Your health. When it is empty you are out until you respawn."),
+        new("LBLAmmo", "Position Indicator", new(0.108f, 0.703f, 0.037f, 0.061f), "Whether you stand or crouch."),
+        new("LBLGameMessage", "Game Status Messages", new(0.402f, 0.728f, 0.189f, 0.051f), "Tells you what to do next and what just happened to you."),
+        new("LBLGadget", "Current Gadget", new(0.078f, 0.777f, 0.206f, 0.152f), "The gadget you have selected and how many are left."),
     ];
 
     /// <summary>What the original's keyboard page names, and the actions added since. A line without words takes the action's own.</summary>
@@ -85,7 +85,7 @@ public partial class HudLegendScreen
         new("Enhanced reality", string.Empty, "er"),
         new("Hack radio", string.Empty, "hackcomms"),
         new("Talk", string.Empty, "chat"),
-        new("Game status", string.Empty, "session"),
+        new("Game status", "Shows both teams and how the round stands.", "session"),
         new("Game menu", string.Empty, "menu"),
     ];
 
@@ -135,9 +135,9 @@ public partial class HudLegendScreen
 
     private void BuildHud()
     {
-        (string section, string texture, HudPart[] parts, Spot[] spots) = Team == 0
-            ? ("View_Hud_Spy", "SPY_Tutorial2_User_Interface", SpyParts, SpySpots)
-            : ("View_Hud_Sentry", "SENTRY_Tutorial2_User_Interface", MercParts, MercSpots);
+        (string section, string texture, HudPart[] parts) = Team == 0
+            ? ("View_Hud_Spy", "SPY_Tutorial2_User_Interface", SpyParts)
+            : ("View_Hud_Sentry", "SENTRY_Tutorial2_User_Interface", MercParts);
         _figure = new LightFigure("Picture", "The picture comes with the menu content. Install it under Maps and content.");
         if (!PreviewEmpty && UiStyle.Assets?.Texture("Tutorials_PC", texture) is { } page)
         {
@@ -149,7 +149,7 @@ public partial class HudLegendScreen
         AddPanel(_figure);
         foreach (HudPart part in parts)
         {
-            string name = LightLearn.Sentence(TutorialText.Caption(section, part.Control + ".Caption", spots.First(s => s.Control == part.Control).Fallback));
+            string name = LightLearn.Sentence(TutorialText.Caption(section, part.Control + ".Caption", part.Fallback));
             // The original's longest name does not fit beside the picture.
             if (name == "Remaining time and objectives") name = "Time and objectives";
             AddLine(name, string.Empty, () =>
