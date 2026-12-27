@@ -25,10 +25,10 @@ public sealed class BotLibraryModelTests
         Assert.Equal("Another profile has this name.", model.Rename("MERCENARY profile"));
         Assert.Equal("A profile needs a name.", model.Rename(" ?#= "));
         Assert.Null(model.Rename("Door guard"));
-        model.ChooseWeapon("Svm.AK47");
+        model.ChooseWeapon("SBase.SWeaponDefense_Uzi");
         model.Set(model.Bot with { Name = "Slate", Style = AiStyle.Support });
         Assert.Equal("Door guard", model.Selected!.Title);
-        Assert.Single(model.Replaced(model.Bot));
+        Assert.Empty(model.Replaced(model.Bot));
 
         model.Duplicate();
         Assert.Equal("Door guard 2", model.Selected!.Title);

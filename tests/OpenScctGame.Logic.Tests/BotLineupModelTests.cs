@@ -85,10 +85,10 @@ public sealed class BotLineupModelTests
         model.Apply(profile);
         Assert.Equal(profile.For(3), model.Bot);
         Assert.Equal(MercPrimarySelection.Rifle, model.Gear(model.Bot).ChosenWeapon);
-        Assert.Equal(2, model.Replaced(model.Bot).Count);
-        Assert.StartsWith("The AK-47 is no longer in the game. The bot carries the FN2000 instead.", model.Replaced(model.Bot)[0]);
+        Assert.Empty(model.Bot.Weapon); // The AK-47 left the game: the usual gun.
+        Assert.Single(model.Replaced(model.Bot));
         model.Update(Setup, 1, 0);
-        Assert.Single(model.Replaced(model.Bot)); // The gadget is allowed here.
+        Assert.Empty(model.Replaced(model.Bot));
     }
 
     private static int GadgetIndex(string path) =>

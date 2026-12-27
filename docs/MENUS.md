@@ -506,7 +506,7 @@ starts with four examples (Shadow, Runner, Trapper and Breacher), which are ordi
 - New spy, New mercenary, Duplicate, Randomize and Delete work on the list, which holds up to 200 profiles. Delete asks
   first. Changing the side keeps the name, skill and style, since gadgets and cosmetics belong to a side. Two profiles
   cannot have the same name. Nothing is kept before Save profiles.
-- A profile may still name a gun that left the game. The page says so and names the gun the bot carries instead.
+- A profile that names a gun that left the game gets the usual weapon.
 - **Share** ticks one or more profiles and copies them as a code or saves them as a `.scctbots` file. The file holds the
   same text.
 - **Import** takes a code or a file and lists what is in it before anything is added. A code already on the clipboard is

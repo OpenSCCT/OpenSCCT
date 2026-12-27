@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OpenScct.Core.Engine;
 using OpenScct.Game.AI;
 using OpenScct.Net.Cosmetics;
 using OpenScct.Server.Online;
@@ -126,7 +125,7 @@ public partial class BotEditorView : BoxContainer
             if (bot.Weapon.Length > 0 && (own < 0 || !gear.IsAllowed(bot.Weapon)))
             {
                 // Shown as the bot's choice, which it keeps for sessions that allow it.
-                weapon.AddItem(RetiredGuns.Find(bot.Weapon) is { } gone ? $"{gone.Name} (no longer in the game)" : $"{GearMenuModel.NameOf(bot.Weapon)} ({_model.OffMark})");
+                weapon.AddItem($"{GearMenuModel.NameOf(bot.Weapon)} ({_model.OffMark})");
                 own = weapon.ItemCount - 2;
                 weapon.SetItemDisabled(own + 1, true);
             }
