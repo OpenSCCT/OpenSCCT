@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
@@ -22,6 +24,13 @@ public sealed class PropertyPath
 {
     private const BindingFlags MemberFlags =
         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+
+    /// <summary>
+    /// The compiled accessors of the process. A subclass replicates its base classes' members too, and a client and a
+    /// server beside it each have their own layouts: without sharing, one member was compiled dozens of times, in the
+    /// middle of a match. A null value is a member that cannot be written.
+    /// </summary>
+    private static readonly ConcurrentDictionary<AccessorKey, Delegate?> Accessors = new();
 
     private readonly FieldInfo[] _structFields;
     private Delegate? _getter;
@@ -126,12 +135,29 @@ public sealed class PropertyPath
             return cached;
         }
 
-        ParameterExpression self = Expression.Parameter(typeof(UObject), "self");
-        Expression body = Convert(Leaf(self), typeof(T));
-        var getter = Expression.Lambda<Func<UObject, T>>(body, self).Compile();
+        var getter = (Func<UObject, T>)Accessors.GetOrAdd(KeyOf(typeof(T), write: false), static (_, path) => path.BuildGetter<T>(), this)!;
         _getter = getter;
         return getter;
     }
+
+    private Func<UObject, T> BuildGetter<T>()
+    {
+        ParameterExpression self = Expression.Parameter(typeof(UObject), "self");
+        Expression body = Convert(Leaf(self), typeof(T));
+        return Prepared(Expression.Lambda<Func<UObject, T>>(body, self).Compile());
+    }
+
+    /// <summary>Has the machine code made now, not at the first call.</summary>
+    private static T Prepared<T>(T accessor) where T : Delegate
+    {
+        RuntimeHelpers.PrepareDelegate(accessor);
+        return accessor;
+    }
+
+    private AccessorKey KeyOf(Type value, bool write) =>
+        new(Root, ArrayIndex, string.Join('.', Array.ConvertAll(_structFields, static f => f.Name)), value, write);
+
+    private readonly record struct AccessorKey(MemberInfo Root, int ArrayIndex, string Fields, Type Value, bool Write);
 
     /// <summary>A setter, or null when the leaf cannot be written (a property without a setter, a read-only field).</summary>
     public Action<UObject, T>? Setter<T>()
@@ -148,7 +174,7 @@ public sealed class PropertyPath
         {
             if (!_setterBuilt)
             {
-                _setter = BuildSetter<T>();
+                _setter = Accessors.GetOrAdd(KeyOf(typeof(T), write: true), static (_, path) => path.BuildSetter<T>(), this);
                 Volatile.Write(ref _setterBuilt, true);
             }
         }
@@ -189,7 +215,7 @@ public sealed class PropertyPath
             ParameterExpression value = Expression.Parameter(typeof(T), "value");
             Expression leaf = Leaf(self);
             Expression assign = Expression.Assign(leaf, Convert(value, leaf.Type));
-            return Expression.Lambda<Action<UObject, T>>(assign, self, value).Compile();
+            return Prepared(Expression.Lambda<Action<UObject, T>>(assign, self, value).Compile());
         }
         catch (ArgumentException)
         {

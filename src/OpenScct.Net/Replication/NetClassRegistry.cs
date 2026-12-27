@@ -219,6 +219,24 @@ public sealed class NetClassRegistry
         }
     }
 
+    /// <summary>
+    /// Compiles the accessors of every class, so the first actor of a class that appears in a match does not stop the
+    /// game for it. Safe beside running drivers; a loading screen calls it on a background thread.
+    /// </summary>
+    public void Prepare(bool read = true, bool write = true)
+    {
+        NetClassInfo[] classes;
+        lock (_classes)
+        {
+            classes = [.. _classes];
+        }
+
+        foreach (NetClassInfo info in classes)
+        {
+            info.Layout.Prepare(read, write);
+        }
+    }
+
     private ulong Hash()
     {
         ulong hash = NetHash.Fnv1a64(NetProtocol.Version);

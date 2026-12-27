@@ -728,8 +728,10 @@ public sealed class NetDriver : IDisposable
     public void ReplicatePriorityOwners()
     {
         if (!IsServer || World is null) return;
+        // Only the close of destroyed actors must come first. What changed is found once per send, by the main pass:
+        // an actor sent here is captured on demand.
         long stamp = ++_captureStamp;
-        PropagateDirty(stamp);
+        CloseDestroyed();
         foreach (NetConnection connection in _connections)
         {
             if (!connection.bJoined || connection.State != EConnectionState.USOCK_Open || connection.Actor is not { } actor) continue;
@@ -1008,8 +1010,8 @@ public sealed class NetDriver : IDisposable
         }
     }
 
-    /// <summary>Rule 1, and the channels of destroyed actors close.</summary>
-    private void PropagateDirty(long stamp)
+    /// <summary>The channels of destroyed actors close.</summary>
+    private void CloseDestroyed()
     {
         int write = 0;
         for (int i = 0; i < _states.Count; i++)
@@ -1028,6 +1030,19 @@ public sealed class NetDriver : IDisposable
             }
 
             _states[write++] = state;
+        }
+
+        _states.RemoveRange(write, _states.Count - write);
+    }
+
+    /// <summary>Rule 1, and the channels of destroyed actors close.</summary>
+    private void PropagateDirty(long stamp)
+    {
+        CloseDestroyed();
+        for (int i = 0; i < _states.Count; i++)
+        {
+            ActorNetState state = _states[i];
+            Actor actor = state.Actor;
             if (state.Channels.Count == 0)
             {
                 state.HasPrevious = false;
@@ -1050,8 +1065,6 @@ public sealed class NetDriver : IDisposable
                 }
             }
         }
-
-        _states.RemoveRange(write, _states.Count - write);
     }
 
     /// <summary>ULevel::ServerTickClient for one connection (rules 3 to 8).</summary>

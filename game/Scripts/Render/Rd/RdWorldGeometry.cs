@@ -507,18 +507,22 @@ internal sealed class RdWorldGeometry
     {
         try
         {
-            byte[] values = PackValues(source, material.Shader);
-            if (!values.AsSpan().SequenceEqual(material.Values))
+            // Read into a kept block: most values are what they were, and this runs for every live material each frame.
+            int size = material.Shader.ValueBlockSize;
+            if (t_values is null || t_values.Length < size) t_values = new byte[Math.Max(size, 1024)];
+            Span<byte> values = t_values.AsSpan(0, size);
+            PackValues(source, material.Shader, values);
+            if (!values.SequenceEqual(material.Values))
             {
-                material.Values = values;
+                material.Values = values.ToArray();
                 material.Version++;
             }
 
-            Texture2D?[] textures = TexturesOf(source, material.Shader);
-            for (int i = 0; i < textures.Length; i++)
+            IReadOnlyList<RdMaterialTexture> slots = material.Shader.Textures;
+            for (int i = 0; i < slots.Count; i++)
             {
-                if (ReferenceEquals(textures[i], material.Textures[i])) continue;
-                material.Textures = textures;
+                if (ReferenceEquals(TextureOf(source, slots[i]), material.Textures[i])) continue;
+                material.Textures = TexturesOf(source, material.Shader);
                 material.TextureVersion++;
                 break;
             }
@@ -529,14 +533,29 @@ internal sealed class RdWorldGeometry
         }
     }
 
+    [ThreadStatic]
+    private static byte[]? t_values;
+
+    // The engine's names of the parameters, each made once: a conversion from string is a tracked object with a finalizer.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, StringName> s_keys = new(StringComparer.Ordinal);
+
+    private static StringName KeyOf(string name) => s_keys.GetOrAdd(name, static n => new StringName(n));
+
     private static byte[] PackValues(ShaderMaterial source, RdTranslatedShader shader)
     {
         var bytes = new byte[shader.ValueBlockSize];
+        PackValues(source, shader, bytes);
+        return bytes;
+    }
+
+    private static void PackValues(ShaderMaterial source, RdTranslatedShader shader, Span<byte> bytes)
+    {
+        bytes.Clear();
         Span<float> floats = stackalloc float[4];
         Span<int> ints = stackalloc int[4];
         foreach (RdMaterialValue v in shader.Values)
         {
-            Variant value = source.GetShaderParameter(v.Name);
+            Variant value = source.GetShaderParameter(KeyOf(v.Name));
             bool integer = v.Type is "int" or "uint" or "bool" or "ivec2" or "ivec3" or "ivec4";
             int n = v.Default.Length;
             for (int i = 0; i < n; i++)
@@ -614,12 +633,10 @@ internal sealed class RdWorldGeometry
                     throw new NotSupportedException($"material parameter {v.Name} of type {value.VariantType}");
             }
 
-            Span<byte> to = bytes.AsSpan(v.Offset, n * 4);
+            Span<byte> to = bytes.Slice(v.Offset, n * 4);
             if (integer) MemoryMarshal.AsBytes(ints[..n]).CopyTo(to);
             else MemoryMarshal.AsBytes(floats[..n]).CopyTo(to);
         }
-
-        return bytes;
     }
 
     private static Texture2D?[] TexturesOf(ShaderMaterial source, RdTranslatedShader shader)
@@ -627,10 +644,17 @@ internal sealed class RdWorldGeometry
         var textures = new Texture2D?[shader.Textures.Count];
         for (int i = 0; i < textures.Length; i++)
         {
-            textures[i] = source.GetShaderParameter(shader.Textures[i].Name).Obj as Texture2D;
+            textures[i] = TextureOf(source, shader.Textures[i]);
         }
 
         return textures;
+    }
+
+    private static Texture2D? TextureOf(ShaderMaterial source, RdMaterialTexture slot)
+    {
+        // Disposed at once: left to the collector, each read costs a tracked object and a finalizer.
+        using Variant value = source.GetShaderParameter(KeyOf(slot.Name));
+        return value.Obj as Texture2D;
     }
 
     /// <summary>Concatenates the batches into one vertex and one index stream (indices absolute in the stream).</summary>

@@ -18,6 +18,8 @@ param(
     [string[]]$ProjectOverrides = @(),
     # Extra arguments for the game itself (after --), such as --svm-responsive-smoke.
     [string[]]$GameArgs = @(),
+    # Logical processors the game may use, as a bit mask (0xF0000 is four of an i9-14900K's efficiency cores). 0 is all of them.
+    [long]$Affinity = 0,
     [ValidateRange(0, 3600)][int]$QuietWaitSeconds = 120,
     [string[]]$IgnoreCompetitors = @()
 )
@@ -178,6 +180,7 @@ try {
     $runner.startedUtc = [DateTime]::UtcNow.ToString('o')
     $process = Start-Process -FilePath $exePath -ArgumentList $arguments -WindowStyle Hidden -PassThru `
         -RedirectStandardOutput (Join-Path $outPath 'game.log') -RedirectStandardError (Join-Path $outPath 'game.err')
+    if ($Affinity -ne 0) { $process.ProcessorAffinity = [IntPtr]$Affinity }
     if (-not [FpsBenchmarkProcess]::Unthrottle($process.Handle)) {
         Stop-Process -Id $process.Id -Force
         throw 'Could not disable background power throttling for the benchmark child'

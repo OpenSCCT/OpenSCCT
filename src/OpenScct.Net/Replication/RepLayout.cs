@@ -222,6 +222,67 @@ public sealed class RepLeaf
         return v;
     }
 
+    /// <summary>Builds the accessors now: the getter for a server, the setter for a client.</summary>
+    internal void Prepare(bool read, bool write)
+    {
+        switch (Kind)
+        {
+            case RepLeafKind.Bool:
+                Prepare<bool>(read, write);
+                break;
+            case RepLeafKind.Byte:
+            case RepLeafKind.Enum:
+            case RepLeafKind.Int:
+                Prepare<int>(read, write);
+                break;
+            case RepLeafKind.Float:
+                Prepare<float>(read, write);
+                break;
+            case RepLeafKind.Name:
+                Prepare<Name>(read, write);
+                break;
+            case RepLeafKind.String:
+                Prepare<string>(read, write);
+                break;
+            case RepLeafKind.Asset:
+                Prepare<AssetRef>(read, write);
+                break;
+            case RepLeafKind.Class:
+                Prepare<ClassRef>(read, write);
+                break;
+            case RepLeafKind.Object:
+                Prepare<UObject>(read, write);
+                break;
+            case RepLeafKind.Vector:
+            case RepLeafKind.VectorFine:
+                Prepare<FVector>(read, write);
+                break;
+            case RepLeafKind.Rotator:
+            case RepLeafKind.RotatorFine:
+                Prepare<FRotator>(read, write);
+                break;
+            case RepLeafKind.Plane:
+                Prepare<FPlane>(read, write);
+                break;
+            case RepLeafKind.CompressedPosition:
+                Prepare<FCompressedPosition>(read, write);
+                break;
+        }
+    }
+
+    private void Prepare<T>(bool read, bool write)
+    {
+        if (read)
+        {
+            _ = Get<T>();
+        }
+
+        if (write)
+        {
+            _ = Set<T>();
+        }
+    }
+
     private Func<UObject, T> Get<T>()
     {
         if (_get is Func<UObject, T> g)
@@ -574,6 +635,18 @@ public sealed class RepLayout
 
         _defaultWords.CopyTo(words);
         _defaultObjects!.CopyTo(objects);
+    }
+
+    /// <summary>Compiles what sending (<paramref name="read"/>) or receiving (<paramref name="write"/>) this class needs.</summary>
+    internal void Prepare(bool read, bool write)
+    {
+        foreach (RepProperty property in Properties)
+        {
+            foreach (RepLeaf leaf in property.Leaves)
+            {
+                leaf.Prepare(read, write);
+            }
+        }
     }
 
     /// <summary>Placeholder in the initial shadow of config properties: equal to no captured value.</summary>

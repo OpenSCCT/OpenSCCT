@@ -7,6 +7,17 @@
   </PropertyGroup>
 
   <!--
+    Exported games carry machine code for our own assemblies, as the .NET runtime beside them already does. Without
+    it, everything was compiled during the first minutes of a match, on the processor time a small PC needs for frames.
+    The runtime still recompiles what runs often with full optimisation.
+  -->
+  <PropertyGroup Condition="'$(Configuration)' == 'ExportRelease' and '$(RuntimeIdentifier)' != ''">
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <!-- Measuring hot code before optimising it slows a match's first minute by more than its better code gives back. -->
+    <TieredPGO>false</TieredPGO>
+  </PropertyGroup>
+
+  <!--
     Godot builds with Debug, ExportDebug or ExportRelease. The libraries only know Debug and Release,
     and a configuration name they do not know would build them without optimisation, so map it here.
     OpenScctGame.slnx carries the same mapping for solution builds.

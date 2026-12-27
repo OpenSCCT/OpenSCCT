@@ -61,6 +61,7 @@ public sealed class PlaySession : IDisposable
 
     public PlaySession(PlaySettings settings, IClock clock, Action<string>? loadProgress = null)
     {
+        PrepareReplication();
         Settings = settings ?? throw new ArgumentNullException(nameof(settings));
         Clock = clock ?? throw new ArgumentNullException(nameof(clock));
         var roots = new List<string>(settings.MapRoots);
@@ -144,6 +145,21 @@ public sealed class PlaySession : IDisposable
         // The zone hints (SZoneTips) show for the local player, as in the original's standalone game.
         System.Threading.Interlocked.Increment(ref s_offlineSessions);
         ClientSession.LoadPhase?.Invoke("session.client");
+    }
+
+    private static int s_replicationPrepared;
+
+    /// <summary>
+    /// Compiles the readers and writers of replicated values beside the first map load of the process. Otherwise the
+    /// first grenade, mine or device of its class stops the match for its own.
+    /// </summary>
+    private static void PrepareReplication()
+    {
+        if (OperatingSystem.IsBrowser() || System.Threading.Interlocked.Exchange(ref s_replicationPrepared, 1) != 0) return;
+        new System.Threading.Thread(static () => NetClasses.Create().Prepare())
+        {
+            IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal, Name = "SVM replication accessors",
+        }.Start();
     }
 
     /// <summary>The demo file this match records into (<see cref="PlaySettings.DemoFolder"/>), or null.</summary>
@@ -250,6 +266,7 @@ public sealed class PlaySession : IDisposable
     public PlaySession(PlaySettings settings, IClock clock, ClientSession client, MapCatalog catalog, string mapFolder,
         PlayMapLoader loader, Action<long>? stepPeers = null)
     {
+        PrepareReplication();
         Settings = settings ?? throw new ArgumentNullException(nameof(settings));
         Clock = clock ?? throw new ArgumentNullException(nameof(clock));
         Client = client ?? throw new ArgumentNullException(nameof(client));

@@ -793,7 +793,12 @@ internal sealed class RdObjects
             return;
         }
 
-        if (ReferenceEquals(was, now)) return;
+        if (!ReferenceEquals(was, now)) Forget(material, now);
+    }
+
+    /// <summary>Apart from <see cref="Known"/>, which runs for every surface of a frame: the lambda's capture allocates.</summary>
+    private void Forget(ShaderMaterial material, Shader? now)
+    {
         _shaders[material] = now;
         _materials.Remove(material);
         _wantsTemplate.Remove(material);

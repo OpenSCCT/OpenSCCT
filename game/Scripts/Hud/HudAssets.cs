@@ -20,8 +20,22 @@ public sealed class HudAssets
 
     private readonly Dictionary<string, MagmaPackage> _packages = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, MagmaFont> _fonts = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<(string, string), Vector2I> _textureSizes = new();
-    private readonly Dictionary<(string, string), string> _textureFiles = new();
+    private readonly Dictionary<(string, string), Vector2I> _textureSizes = new(NameComparer.Instance);
+    private readonly Dictionary<(string, string), string> _textureFiles = new(NameComparer.Instance);
+
+    /// <summary>Package and texture names regardless of case, without upper-case copies: the HUD looks them up for every
+    /// widget it draws.</summary>
+    private sealed class NameComparer : IEqualityComparer<(string, string)>
+    {
+        public static readonly NameComparer Instance = new();
+
+        public bool Equals((string, string) x, (string, string) y) =>
+            string.Equals(x.Item1, y.Item1, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(x.Item2, y.Item2, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode((string, string) name) => HashCode.Combine(
+            StringComparer.OrdinalIgnoreCase.GetHashCode(name.Item1), StringComparer.OrdinalIgnoreCase.GetHashCode(name.Item2));
+    }
     private readonly Dictionary<string, Texture2D?> _textures = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Dictionary<string, Dictionary<string, string>>> _strings = new(StringComparer.OrdinalIgnoreCase);
 
@@ -193,15 +207,15 @@ public sealed class HudAssets
         _fonts.TryGetValue(name, out MagmaFont? f) ? f : _fonts.TryGetValue(DefaultFont, out MagmaFont? d) ? d : null;
 
     public Vector2I? TextureSize(string package, string texture) =>
-        _textureSizes.TryGetValue((package.ToUpperInvariant(), texture.ToUpperInvariant()), out Vector2I size) ? size : null;
+        _textureSizes.TryGetValue((package, texture), out Vector2I size) ? size : null;
 
     public bool HasTexture(string package, string texture) =>
-        _textureFiles.ContainsKey((package.ToUpperInvariant(), texture.ToUpperInvariant()));
+        _textureFiles.ContainsKey((package, texture));
 
     /// <summary>The texture of a package (loaded on first use), or null when missing.</summary>
     public Texture2D? Texture(string package, string texture)
     {
-        if (!_textureFiles.TryGetValue((package.ToUpperInvariant(), texture.ToUpperInvariant()), out string? file))
+        if (!_textureFiles.TryGetValue((package, texture), out string? file))
         {
             return null;
         }

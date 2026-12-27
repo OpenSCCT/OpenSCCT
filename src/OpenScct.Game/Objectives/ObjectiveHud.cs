@@ -12,21 +12,20 @@ namespace OpenScct.Game.Objectives;
 public static class ObjectiveHud
 {
     /// <summary>Use the replicated backlink when PS2 map triggers have been replaced by dynamic channels.</summary>
-    public static IEnumerable<SObjectiveTrigger?> PresentationTriggers(SObjective objective)
+    /// <remarks>The HUD asks for every objective each frame, so the usual answer is the objective's own array.</remarks>
+    public static IReadOnlyList<SObjectiveTrigger?> PresentationTriggers(SObjective objective)
     {
         bool ps2 = false;
         foreach (SObjectiveTrigger? trigger in objective.Triggers)
             if (trigger is { bPS2Objective: true }) { ps2 = true; break; }
-        if (ps2 && objective.XLevel is { } level)
-        {
-            foreach (SObjectiveTrigger? trigger in objective.Triggers)
-                if (trigger is not { bPS2Objective: true }) yield return trigger;
-            foreach (SObjectiveTrigger trigger in level.AllActors<SObjectiveTrigger>())
-                if (trigger.bPS2Objective && !trigger.bDeleteMe && ReferenceEquals(trigger.Objective, objective))
-                    yield return trigger;
-        }
-        else
-            foreach (SObjectiveTrigger? trigger in objective.Triggers) yield return trigger;
+        if (!ps2 || objective.XLevel is not { } level) return objective.Triggers;
+        var shown = new List<SObjectiveTrigger?>();
+        foreach (SObjectiveTrigger? trigger in objective.Triggers)
+            if (trigger is not { bPS2Objective: true }) shown.Add(trigger);
+        foreach (SObjectiveTrigger trigger in level.AllActors<SObjectiveTrigger>())
+            if (trigger.bPS2Objective && !trigger.bDeleteMe && ReferenceEquals(trigger.Objective, objective))
+                shown.Add(trigger);
+        return shown;
     }
 
     /// <summary>PS2 delivery volumes implement Touch rather than the PC suitcase's triggering state.</summary>

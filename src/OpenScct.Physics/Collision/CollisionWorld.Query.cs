@@ -45,8 +45,9 @@ public sealed partial class CollisionWorld
         public FCheckResult Result;
     }
 
-    /// <summary>One query's input and running best result.</summary>
-    private struct Query
+    /// <summary>One query's input and running best result. By-ref-like: it is copied for every trace, and only a type
+    /// that cannot reach the heap is copied without the collector's write barriers.</summary>
+    private ref struct Query
     {
         public FVector S;
         public FVector D;

@@ -20,6 +20,7 @@ public static class ShaderGlobals
     private static readonly Dictionary<StringName, Variant> s_values = [];
     private static readonly Dictionary<StringName, int> s_index = [];
     private static readonly List<Slot> s_slots = [];
+    private static Slot[] s_slotArray = [];
     private static int s_blockSize, s_textures;
 
     /// <summary>Bumped when a texture parameter is set to another texture (uniform sets are made again).</summary>
@@ -68,7 +69,12 @@ public static class ShaderGlobals
     /// <summary>The registered parameters so far, in registration order.</summary>
     public static Slot[] Slots()
     {
-        lock (s_lock) return [.. s_slots];
+        lock (s_lock)
+        {
+            // Parameters are only ever added, so the count says whether the last copy still holds.
+            if (s_slotArray.Length != s_slots.Count) s_slotArray = [.. s_slots];
+            return s_slotArray;
+        }
     }
 
     /// <summary>The value last set (the default until then); false when the parameter was never registered here.</summary>

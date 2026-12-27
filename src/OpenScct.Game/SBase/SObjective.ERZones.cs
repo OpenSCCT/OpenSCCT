@@ -22,8 +22,10 @@ public partial class SObjective
             }
         }
 
-        foreach (SObjectiveTrigger? trigger in OpenScct.Game.Objectives.ObjectiveHud.PresentationTriggers(this))
+        System.Collections.Generic.IReadOnlyList<SObjectiveTrigger?> triggers = OpenScct.Game.Objectives.ObjectiveHud.PresentationTriggers(this);
+        for (int i = 0; i < triggers.Count; i++)
         {
+            SObjectiveTrigger? trigger = triggers[i];
             if (trigger is not null && trigger.Region.ZoneNumber == Viewer.ZoneNumber)
             {
                 return true;

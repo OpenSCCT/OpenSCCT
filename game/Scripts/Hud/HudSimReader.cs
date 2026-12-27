@@ -424,8 +424,10 @@ public sealed class HudSimReader : IHudSource
         bool anyTriggering = false, anyLocked = false;
         int best = -1;
         HudObjectiveKind icon = HudObjectiveKind.Other;
-        foreach (SObjectiveTrigger? t in ObjectiveHud.PresentationTriggers(objective))
+        IReadOnlyList<SObjectiveTrigger?> triggers = ObjectiveHud.PresentationTriggers(objective);
+        for (int i = 0; i < triggers.Count; i++)
         {
+            SObjectiveTrigger? t = triggers[i];
             if (t is not { bDeleteMe: false })
             {
                 continue;
@@ -450,8 +452,9 @@ public sealed class HudSimReader : IHudSource
             return;
         }
 
-        foreach (SObjectiveTrigger? t in ObjectiveHud.PresentationTriggers(objective))
+        for (int i = 0; i < triggers.Count; i++)
         {
+            SObjectiveTrigger? t = triggers[i];
             if (t is not { bDeleteMe: false } || ObjectiveKind(t) is HudObjectiveKind.Other or HudObjectiveKind.HuntDisk ||
                 objective.ERTriggerTargetVisibility(t, region) == 0)
             {

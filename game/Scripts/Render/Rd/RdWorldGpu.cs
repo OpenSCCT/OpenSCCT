@@ -2556,6 +2556,8 @@ internal sealed class RdWorldGpu
     /// <summary>SVM_RD_WORLD_TEST=noscissor draws every projector's batches whole, as before (a measurement switch).</summary>
     private static readonly bool s_testNoScissor = Test.Contains("noscissor");
 
+    private static readonly StringName s_fogView = "svm_fog_main_view", s_fogColor = "svm_fog_main_color";
+
     /// <summary>
     /// The template's draws in the own frame get the frame's one fog too: its globals say "one zone's ramp" (mode 1 of
     /// svm_fog.gdshaderinc) with the camera zone's ramp, whatever the Godot path's mode is.
@@ -2570,14 +2572,13 @@ internal sealed class RdWorldGpu
         foreach (ShaderGlobals.Slot slot in _slots)
         {
             if (slot.Size < 16 || slot.Place + 16 > _globalBlock.Length) continue;
-            string name = slot.Name.ToString();
             Span<float> to = MemoryMarshal.Cast<byte, float>(_globalBlock.AsSpan(slot.Place, 16));
-            if (name == "svm_fog_main_view")
+            if (slot.Name == s_fogView)
             {
                 (to[1], to[2], to[3]) = (on ? 1f : 0f, start, on ? start + (1f / rate) : 0f);
                 changed = true;
             }
-            else if (name == "svm_fog_main_color" && on)
+            else if (on && slot.Name == s_fogColor)
             {
                 (to[0], to[1], to[2]) = (fog[4], fog[5], fog[6]);
                 changed = true;

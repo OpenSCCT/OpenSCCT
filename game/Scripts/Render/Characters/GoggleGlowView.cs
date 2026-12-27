@@ -185,6 +185,8 @@ public sealed class GoggleGlowView
         return true;
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> s_skinKeys = new(StringComparer.Ordinal);
+
     /// <summary>A material path with groups (SGoggleTextures.beam_goggle.TRD_goggle_EMF) as package and name.</summary>
     public static string? SkinKey(string? path)
     {
@@ -193,8 +195,12 @@ public sealed class GoggleGlowView
             return null;
         }
 
-        int first = path.IndexOf('.', StringComparison.Ordinal), last = path.LastIndexOf('.');
-        return first > 0 ? path[..first] + path[last..] : path;
+        // Asked for every visible goggle light each frame, about a handful of materials.
+        return s_skinKeys.GetOrAdd(path, static p =>
+        {
+            int first = p.IndexOf('.', StringComparison.Ordinal), last = p.LastIndexOf('.');
+            return first > 0 ? p[..first] + p[last..] : p;
+        });
     }
 
     /// <summary>

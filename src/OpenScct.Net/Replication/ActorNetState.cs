@@ -96,10 +96,16 @@ public sealed class ActorNetState
     {
         EnsureCaptured(stamp);
         bool changed = !HasPrevious || !Words.AsSpan().SequenceEqual(PreviousWords) || !SameObjects();
+        if (!changed)
+        {
+            // Most actors of a map stand still: copying their unchanged values was a third of a listen server's tick.
+            return false;
+        }
+
         Words.CopyTo(PreviousWords, 0);
         Objects.CopyTo(PreviousObjects, 0);
         HasPrevious = true;
-        return changed;
+        return true;
     }
 
     private bool SameObjects()
