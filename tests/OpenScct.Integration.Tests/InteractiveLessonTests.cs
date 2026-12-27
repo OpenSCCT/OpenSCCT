@@ -11,7 +11,7 @@ using Xunit;
 
 namespace OpenScct.Integration.Tests;
 
-public sealed class BrowserLessonTests
+public sealed class InteractiveLessonTests
 {
     [Fact]
     public void BrowserCatchUpLimitDropsStaleWorkAndResumesOrdinaryTicks()
@@ -56,7 +56,7 @@ public sealed class BrowserLessonTests
     {
         public readonly StepClock Clock = new();
         public readonly PlaySession Session;
-        public readonly BrowserLesson Lesson;
+        public readonly InteractiveLesson Lesson;
 
         public Rig(string kind)
         {
@@ -67,10 +67,10 @@ public sealed class BrowserLessonTests
             {
                 Map = "TestRange", Side = PlaySide.Spy, Rules = PlayRules.PlayLevel,
                 HostMode = PlayHostMode.Inline, Bots = kind == "spy-grab" ? 1 : 0,
-                StartAt = BrowserLesson.Start(kind),
+                StartAt = InteractiveLesson.Start(kind),
                 MapRoots = roots,
             }, Clock);
-            Lesson = new BrowserLesson(Session, kind);
+            Lesson = new InteractiveLesson(Session, kind);
             for (int i = 0; i < 600 && !Lesson.Ready; i++) Tick();
             Assert.True(Lesson.Ready, Describe());
         }
@@ -182,7 +182,7 @@ public sealed class BrowserLessonTests
         for (int i = 0; i < 600 && rig.Lesson.RecoveryMs is null; i++) rig.Tick();
         Assert.NotNull(rig.Lesson.BaselineMs);
         Assert.Equal("Baseline", Assert.Single(rig.Lesson.History).Result);
-        var portal = BrowserLesson.ReturnPortal;
+        var portal = InteractiveLesson.ReturnPortal;
         Assert.True(rig.Session.ServerController!.Pawn!.SetLocation(portal));
         Assert.True(rig.Session.LocalPawn!.SetLocation(portal));
         rig.Tick();

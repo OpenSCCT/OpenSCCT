@@ -12,7 +12,7 @@ public partial class LinuxSetupScreen : Control
     public override void _Ready()
     {
         Name = "LinuxSetup";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLight();
             return;

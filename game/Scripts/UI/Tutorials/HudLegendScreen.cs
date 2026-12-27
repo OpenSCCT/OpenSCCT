@@ -121,7 +121,7 @@ public partial class HudLegendScreen : MenuPage
     public override void _Ready()
     {
         Name = "HudLegend";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLight();
             return;

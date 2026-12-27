@@ -65,7 +65,7 @@ public partial class ArmouryScreen : MenuPage
     public override void _Ready()
     {
         Name = "Armoury";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLight();
             return;

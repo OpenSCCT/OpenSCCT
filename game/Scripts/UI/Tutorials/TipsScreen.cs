@@ -36,7 +36,7 @@ public partial class TipsScreen : MenuPage
     public override void _Ready()
     {
         Name = "Tips";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLight();
             return;

@@ -33,7 +33,7 @@ public abstract partial class BotDialog : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = UiStyle.MenuTheme;
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             OpenLight();
             return;

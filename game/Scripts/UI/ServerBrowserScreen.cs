@@ -130,7 +130,7 @@ public partial class ServerBrowserScreen : MenuPage
     public override void _Ready()
     {
         Name = "ServerBrowser";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLightPage();
             return;

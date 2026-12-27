@@ -55,7 +55,7 @@ public partial class StrategicMapScreen : MenuPage
     [PortOf("def:GUI.StrategicMap", Spec = "spec/hud/strategic-map.md#rules")]
     public override void _Ready()
     {
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLight();
             return;

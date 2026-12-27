@@ -64,7 +64,7 @@ public partial class ResultsScreen : Control
     {
         Theme = UiStyle.MenuTheme;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        bool light = UiStyle.IsLight && !OperatingSystem.IsBrowser();
+        bool light = UiStyle.IsLight;
         if (!light) AddChild(UiStyle.MenuBackdrop());
         MatchResult result = Result ?? new MatchResult { Reason = MatchEndReason.Aborted };
 

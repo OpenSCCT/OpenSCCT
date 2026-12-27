@@ -30,7 +30,7 @@ public partial class TutorialsScreen : MenuPage
         Name = "Tutorials";
         // Menu_Multi.InitComponent turns the in-game help off; the menus here open from it, so it is off again.
         TutorialProfile.DisplayHelpInGame = false;
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLight();
             return;

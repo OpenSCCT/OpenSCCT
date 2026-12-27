@@ -44,7 +44,7 @@ public partial class GearMenu : MenuPage
 
     public override void _Ready()
     {
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLight();
             return;

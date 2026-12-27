@@ -9,7 +9,7 @@ namespace OpenScctGame.Options;
 /// <summary>The HUD editor in the "In the light" look (docs/MENUS.md): the same editor and picture with light controls around it.</summary>
 public partial class HudEditorPanel
 {
-    private static bool Light => UiStyle.IsLight && !OperatingSystem.IsBrowser();
+    private static bool Light => UiStyle.IsLight;
 
     private void DressLight()
     {

@@ -103,7 +103,7 @@ public partial class OptionsMenu : Control
     private void Build()
     {
         EnsureDrafts();
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLight();
             return;
@@ -154,7 +154,6 @@ public partial class OptionsMenu : Control
                      UiStyle.MenuButton("Back", Back, "Back"),
                  })
         {
-            if (OperatingSystem.IsBrowser() && b.Name == "ImportEnhanced") { b.Free(); continue; }
             b.CustomMinimumSize = new Vector2(160f, 44f);
             buttons.AddChild(b);
         }
@@ -169,7 +168,7 @@ public partial class OptionsMenu : Control
     /// <summary>The player's name. True when it is an account's, which changes on the Account page.</summary>
     private bool PlayerRow(GridContainer player)
     {
-        if ((OpenScctGame.Online.AccountSettings.Current.AccountName ?? BrowserPlatform.AccountName) is { } accountName)
+        if (OpenScctGame.Online.AccountSettings.Current.AccountName is { } accountName)
         {
             Row(player, "Player name", "player_name", new LineEdit
             {
@@ -493,10 +492,6 @@ public partial class OptionsMenu : Control
     {
         GridContainer g = Grid("Display");
         _sizeLists.Clear();
-        if (OperatingSystem.IsBrowser())
-            Section(g, "Browser window", "Resize your browser to change the game size. Use Full screen above the game to fill your display.");
-        else
-        {
         Section(g, "Screen", "Choose the display, window mode and resolution.");
         Choice(g, "Display mode", "display_mode", ["Windowed", "BorderlessFullscreen", "Fullscreen"], _edit.DisplayMode, v => _edit.DisplayMode = v, DisplayModeLabel);
         _controls["display_mode"].TooltipText = "Borderless fullscreen leaves room for overlays and other windows on top. Exclusive fullscreen gives the game the whole screen, which can lower the delay. Switching may flash black. Both keep the monitor's own resolution and refresh rate and scale the game to it.";
@@ -523,7 +518,7 @@ public partial class OptionsMenu : Control
         SizeChoice(g, "Window size", "resolution", DesktopLabel, () => _edit.Resolution, v => _edit.Resolution = v);
         Choice(g, "Window position (windowed)", "window_position", GameSettings.WindowPositions, _edit.WindowPosition, v => _edit.WindowPosition = v,
             w => w switch { "Default" => "Top left", "Stretched" => "Fill the screen", _ => w });
-        }
+
         Section(g, "Widescreen layout", "Widen the view and adjust how the HUD fits a widescreen display.");
         Check(g, "Wider field of view on widescreen", "widescreen", _edit.Widescreen, v => _edit.Widescreen = v);
         Check(g, "Full ultrawide view (wider than 16:9)", "ultrawide", _edit.Ultrawide, v => _edit.Ultrawide = v);
@@ -569,14 +564,9 @@ public partial class OptionsMenu : Control
     private Control PerformancePage()
     {
         GridContainer g = Grid("Performance");
-        Section(g, "Frame pacing", OperatingSystem.IsBrowser() ? "Choose a frame-rate limit. Your browser controls screen refresh." : "Choose the frame-rate limit and vertical sync. Match refresh rate follows your display; Unlimited removes the cap.");
-        if (!OperatingSystem.IsBrowser()) Check(g, "Vertical sync", "vsync", _edit.VSync, v => _edit.VSync = v);
+        Section(g, "Frame pacing", "Choose the frame-rate limit and vertical sync. Match refresh rate follows your display; Unlimited removes the cap.");
+        Check(g, "Vertical sync", "vsync", _edit.VSync, v => _edit.VSync = v);
         AddFrameRateSlider(g);
-        if (OperatingSystem.IsBrowser())
-        {
-            Section(g, "WebGPU", "The browser preview uses WebGPU. Graphics options are on the Display page.");
-            return CreateSettingsEditor("Performance", g);
-        }
         Section(g, "Renderer", "Automatic uses Fast on integrated graphics and Standard on a graphics card. Fast is in beta: choose Standard if a map looks wrong.");
         Choice(g, "Renderer", "renderer", GameSettings.Renderers, _edit.Renderer, v => _edit.Renderer = v, v => v == "Fast" ? "Fast (beta)" : v);
         _controls["renderer"].TooltipText = "Automatic picks the renderer that suits your graphics hardware. Standard draws maps with the engine's renderer. Fast (beta) draws them the way the original game did and runs much quicker on integrated graphics. Vision modes and responsive smoke still use Standard. A change takes effect on the next map, not the one you are playing.";

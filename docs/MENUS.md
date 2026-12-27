@@ -60,7 +60,7 @@ by the game at the window's size so it stays sharp at 1080p, 1440p and 4K, with 
 | OpenSCCT wordmark | `UiWordmark`: the mark of `game/branding` (ring, scan gap, centre dot, four ticks; the proportions of `tools/branding/make_branding.py`) drawn with lines, then "OPEN" light and "SCCT" bold |
 
 The look is picked by `--svm-ui-look=original|modern|light`, then `SVM_UI_LOOK`. Players always get
-light: there is no setting for the older looks, which stay only until their code is removed. It is modern in browser builds and in smoke runs, unless they ask for
+light: there is no setting for the older looks, which stay only until their code is removed. It is modern in smoke runs, unless they ask for
 another. `UiStyle` holds the switch (`UiStyle.Look`) and the shared colours
 (`MenuText`, `MenuFocus`, `MenuTitle`), which follow the look. In the modern look `MenuTexture` returns OpenSCCT's own
 drawing for the textures pages show as icons (the Lobby Room's speaking icon) and nothing for the rest. The `menu-art` smoke is a preview, not a check: with a window
@@ -88,7 +88,7 @@ library (`DemosScreen.LightLibrary.cs`), Maps and content (`ContentScreen.Light.
 (`JoinWithIpScreen.Light.cs`), the offline lobby (`LobbyScreen.Light.cs`), the Random
 map window, Alternate rules, Customize bots, Bot profiles and the windows they open (`LightWindow.cs`) and every question
 (`ConfirmBox.Light.cs`) have it.
-It is the default since 0.8.174. Browser builds keep their own menu.
+It is the default since 0.8.174.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
 mouse moves the focus, so one item is lit whichever device is in use. Green and amber only mean spies and mercenaries.

@@ -4,13 +4,13 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Play;
 
 /// <summary>Visible marker for the local lesson's walk-in return volume. The simulation owns teleporting.</summary>
-public partial class BrowserReturnPortal : Node3D
+public partial class LessonReturnPortal : Node3D
 {
-    public BrowserReturnPortal() => Name = "ReturnPortal";
+    public LessonReturnPortal() => Name = "ReturnPortal";
 
     public override void _Ready()
     {
-        Position = UeSpace.ToGodot(BrowserLesson.ReturnPortal);
+        Position = UeSpace.ToGodot(InteractiveLesson.ReturnPortal);
         var material = new StandardMaterial3D
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,

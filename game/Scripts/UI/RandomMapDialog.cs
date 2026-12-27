@@ -60,7 +60,7 @@ public partial class RandomMapDialog : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = UiStyle.MenuTheme;
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             OpenLight();
             return;

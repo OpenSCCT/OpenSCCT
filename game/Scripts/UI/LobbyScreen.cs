@@ -30,7 +30,7 @@ public partial class LobbyScreen : MenuPage
 
     public override void _Ready()
     {
-        if (UiStyle.IsLight && !System.OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLightLobby();
             return;

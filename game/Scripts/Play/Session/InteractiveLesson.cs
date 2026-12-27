@@ -10,7 +10,7 @@ using OpenScct.Server;
 namespace OpenScctGame.Play.Session;
 
 /// <summary>TestRange lessons using the normal client/server simulation and player input. No alternate mechanics.</summary>
-public sealed class BrowserLesson : IDisposable
+public sealed class InteractiveLesson : IDisposable
 {
     private readonly PlaySession _session;
     private readonly Queue<InputCommand> _commands = new();
@@ -34,7 +34,7 @@ public sealed class BrowserLesson : IDisposable
     public static FVector ReturnPortal => new(7136, 4800, 90);
     public const float PortalRadius = 100;
 
-    public BrowserLesson(PlaySession session, string kind)
+    public InteractiveLesson(PlaySession session, string kind)
     {
         if (session.IsRemote || session.Settings.HostMode != PlayHostMode.Inline ||
             session.Settings.Map != "TestRange" || session.Settings.Rules != PlayRules.PlayLevel)

@@ -13,7 +13,7 @@ public partial class RoundScoreboardDialog : Window
         Action? watch = null, string replayStatus = "No replay available", IReadOnlyList<MatchTimelineEvent>? timeline = null,
         OpenScct.Server.MapCatalog? maps = null)
     {
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser()) return LightRoundPage.Open(owner, scoreboard, localParticipantId, watch, replayStatus, timeline, maps);
+        if (UiStyle.IsLight) return LightRoundPage.Open(owner, scoreboard, localParticipantId, watch, replayStatus, timeline, maps);
         var window = new RoundScoreboardDialog
         {
             Name = "RoundScoreboardDialog", Title = "Match scoreboard", Transient = true, Exclusive = true,

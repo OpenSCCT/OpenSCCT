@@ -46,7 +46,7 @@ public partial class MainMenu : MenuPage
 
     public override void _Ready()
     {
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLightMenu();
             return;
@@ -81,7 +81,7 @@ public partial class MainMenu : MenuPage
         _status.Visible = false;
         OptionsButton = PageButton("Options", () => FrontEnd.ShowOptions(GetTree()), "Options");
         HelpButton = HelpUtility(() => HelpFeedbackScreen.Open(this, HelpButton, actions: HelpActions));
-        if (!OperatingSystem.IsBrowser()) QuitButton = PageButton("Quit", AskQuit, "Quit");
+        QuitButton = PageButton("Quit", AskQuit, "Quit");
         PageCanvas.AddChild(new BuildCornerLabel
         {
             Name = "BuildInfo", ForceCompact = true, Modulate = UiStyle.Dim,
@@ -93,12 +93,10 @@ public partial class MainMenu : MenuPage
         _watch = _data.Watch();
         ShowInformation();
         if (OnlineService.Get(GetTree()).LastError is { } error) ShowStatus(error);
-        if (!OperatingSystem.IsBrowser())
-        {
-            _rejoin = RejoinService.Get(GetTree());
-            _rejoin.Changed += ShowRejoin;
-            _rejoin.Check();
-        }
+        _rejoin = RejoinService.Get(GetTree());
+        _rejoin.Changed += ShowRejoin;
+        _rejoin.Check();
+
         ShowRejoin();
         if (_rejoin?.Offer is null)
         {
@@ -139,24 +137,13 @@ public partial class MainMenu : MenuPage
         RejoinButton = AddButton(_rejoinPanel, "Rejoin", () => _rejoin?.Rejoin(), "Rejoin");
         AddButton(_rejoinPanel, "Not now", () => _rejoin?.Decline(), "RejoinDecline");
         var play = Card(parent, "Online", "Play");
-        FindButton = AddButton(play, "Find a Session", () =>
-        {
-            if (OperatingSystem.IsBrowser()) BrowserPlatform.OpenMultiplayer?.Invoke();
-            else FrontEnd.ShowServerBrowser(GetTree());
-        }, "FindGame");
+        FindButton = AddButton(play, "Find a Session", () => FrontEnd.ShowServerBrowser(GetTree()), "FindGame");
         FindButton.CustomMinimumSize = new Vector2(0f, 44f);
         FindButton.Modulate = UiStyle.MenuFocus;
-        if (OperatingSystem.IsBrowser())
-        {
-            AddButton(play, "Practice as a spy", () => BrowserPlatform.StartRound?.Invoke("spy"), "BrowserSpy");
-            AddButton(play, "Practice as a mercenary", () => BrowserPlatform.StartRound?.Invoke("merc"), "BrowserMerc");
-        }
-        else
-        {
-            HostButton = AddButton(play, "Create a Session", () => FrontEnd.ShowHost(GetTree()), "Host");
-            HostButton.CustomMinimumSize = new Vector2(0f, 44f);
-            AddButton(play, OpenScctGame.Hub.HubScreen.MenuButton(this)).CustomMinimumSize = new Vector2(0f, 44f);
-        }
+        HostButton = AddButton(play, "Create a Session", () => FrontEnd.ShowHost(GetTree()), "Host");
+        HostButton.CustomMinimumSize = new Vector2(0f, 44f);
+        AddButton(play, OpenScctGame.Hub.HubScreen.MenuButton(this)).CustomMinimumSize = new Vector2(0f, 44f);
+
         _playersOnline = TextLine(play, "PlayersOnline", "Players Online: —", dim: true, small: true);
         _playersOnline.HorizontalAlignment = HorizontalAlignment.Center;
         var collection = Card(parent, "PlayerLinks", "Your collection");
@@ -170,7 +157,7 @@ public partial class MainMenu : MenuPage
         AddButton(row, TutorialsScreen.MenuButton(this));
         AddButton(row, DemosScreen.MenuButton(this));
         AddButton(row, ContentScreen.MenuButton(this));
-        if (!OperatingSystem.IsBrowser()) AddButton(row, "Bot profiles", () => BotLibraryPanel.Open(this), "BotProfiles");
+        AddButton(row, "Bot profiles", () => BotLibraryPanel.Open(this), "BotProfiles");
     }
 
     private void BuildProfile(VBoxContainer parent)

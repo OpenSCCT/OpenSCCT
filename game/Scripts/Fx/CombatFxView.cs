@@ -764,7 +764,7 @@ public partial class CombatFxView : Node3D
         samples.AddChild(cameraFault);
         cameraFault.Preload();
         samples.AddChild(new OmniLight3D { LightEnergy = 4f, OmniRange = 6.4f, ShadowEnabled = false });
-        // GetRid prepares shader resources, but the WebGPU pipeline also needs the real primitive layout to draw.
+        // GetRid prepares shader resources, but the pipeline also needs the real primitive layout to draw.
         Warm(new BoxMesh { Size = new(.03f, .03f, 2.4f) }, _tracerMaterial);
         Warm(new QuadMesh { Size = Vector2.One }, FlashMaterial(FromHue(40, 190)));
         Warm(new QuadMesh { Size = Vector2.One }, _bulletMark);

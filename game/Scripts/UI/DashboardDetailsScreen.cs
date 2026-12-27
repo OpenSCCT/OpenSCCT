@@ -31,7 +31,7 @@ public partial class DashboardDetailsScreen : MenuPage
     public override void _Ready()
     {
         Name = IsAnnouncement ? "AnnouncementDetails" : "ChangelogDetails";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLight();
             return;

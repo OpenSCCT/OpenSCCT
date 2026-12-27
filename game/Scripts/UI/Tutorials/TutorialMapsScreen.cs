@@ -40,7 +40,7 @@ public partial class TutorialMapsScreen : MenuPage
     public override void _Ready()
     {
         Name = Team == 0 ? "SpyTutorialMaps" : "MercTutorialMaps";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLight();
             return;

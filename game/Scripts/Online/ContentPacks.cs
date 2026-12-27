@@ -36,7 +36,7 @@ public static class ContentPacks
         }
     }
 
-    private static Task Run(Func<Task> action) => OperatingSystem.IsBrowser() ? action() : Task.Run(action);
+    private static Task Run(Func<Task> action) => Task.Run(action);
 
     /// <summary>One map's download as a screen shows it.</summary>
     public sealed class DownloadJob
@@ -149,7 +149,7 @@ public static class ContentPacks
 
             _indexAt = DateTime.UtcNow;
             ContentStore store = _store ??= new ContentStore(ContentPaths.PacksFolder, Http);
-            _index = OperatingSystem.IsBrowser() ? FetchIndexLoggedAsync(store) : Task.Run(() => FetchIndexLoggedAsync(store));
+            _index = Task.Run(() => FetchIndexLoggedAsync(store));
         }
     }
 
@@ -178,7 +178,7 @@ public static class ContentPacks
     public static bool CanDownloadMap(string code) => !SteamVersusMaps.Contains(code);
 
     public static bool NeedsNativeLauncher(ContentMap map) => map.SteamRecipe is not null &&
-        (OperatingSystem.IsBrowser() || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FLATPAK_ID")));
+        !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FLATPAK_ID"));
 
     public static string InstallAction(ContentMap map) => map.SteamRecipe is not null ? "Download and build from Steam" : "Download";
 
@@ -267,13 +267,6 @@ public static class ContentPacks
         {
             job.Step = $"Downloading {job.Title}";
             await store.InstallMapAsync(job.Map!, ContentKind.Full, Progress(job), job.Stop.Token).ConfigureAwait(false);
-            if (OperatingSystem.IsBrowser() && job.Map?.BotNavigation is { } nav && nav.FormatVersion == OpenScct.Game.AI.NavGraph.FormatVersion)
-            {
-                job.Step = "Downloading bot navigation";
-                await store.InstallBotNavigationAsync(nav,
-                    path => OpenScct.Bots.AiNavCache.PackMatches(path, job.Map.Code, nav.SimHash, nav.ActivationMask),
-                    Progress(job), job.Stop.Token).ConfigureAwait(false);
-            }
             job.Done = true;
             Interlocked.Increment(ref _generation);
         }

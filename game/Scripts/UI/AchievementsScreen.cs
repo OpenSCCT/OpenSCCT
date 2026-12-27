@@ -55,7 +55,7 @@ public partial class AchievementsScreen : MenuPage
     public override void _Ready()
     {
         Name = "Achievements";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLight();
             return;

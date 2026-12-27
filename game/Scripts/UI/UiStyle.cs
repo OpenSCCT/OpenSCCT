@@ -102,11 +102,11 @@ public static class UiStyle
     }
 
     /// <summary>
-    /// Light for players. Browser builds have their own menu over the modern look. Smoke runs keep the modern look unless
+    /// Light for players. Smoke runs keep the modern look unless
     /// they ask for another, because many of them check that look's pages.
     /// </summary>
     public static UiLook DefaultLook =>
-        OperatingSystem.IsBrowser() || OpenScctGame.Options.SettingsStore.Isolated ? UiLook.Modern : UiLook.Light;
+        OpenScctGame.Options.SettingsStore.Isolated ? UiLook.Modern : UiLook.Light;
 
     /// <summary>The converted UI content, or null when it is not there.</summary>
     public static HudAssets? Assets

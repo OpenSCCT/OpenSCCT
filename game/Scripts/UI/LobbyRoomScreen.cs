@@ -283,7 +283,7 @@ public partial class LobbyRoomScreen : MenuPage
     public override void _Ready()
     {
         Name = "LobbyRoom";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLightRoom();
             Session!.Changed += Refresh;

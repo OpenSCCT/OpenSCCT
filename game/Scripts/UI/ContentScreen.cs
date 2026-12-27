@@ -53,7 +53,7 @@ public partial class ContentScreen : MenuPage
     public override void _Ready()
     {
         Name = "Content";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLight();
             return;
@@ -64,8 +64,7 @@ public partial class ContentScreen : MenuPage
         PageCanvas.GetNode<ScrollContainer>("BodyScroll").AddChild(new CareerScroll());
 
         VBoxContainer where = CareerPanels.Card(Body, "Where", "Your library");
-        CareerPanels.Text(where, "Help", OperatingSystem.IsBrowser() ? "Download maps to explore or join a session." :
-            "Install extra maps from OpenSCCT-Content alongside the maps that came with your game files.", dim: true, size: 14);
+        CareerPanels.Text(where, "Help", "Install extra maps from OpenSCCT-Content alongside the maps that came with your game files.", dim: true, size: 14);
         _where = new Label { Name = "WhereText", AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = UiStyle.Dim };
         _where.AddThemeFontSizeOverride("font_size", 13);
         where.AddChild(_where);
@@ -82,7 +81,7 @@ public partial class ContentScreen : MenuPage
         _category.AddItem(AllCategories);
         _category.ItemSelected += _ => Fill();
         filters.AddChild(_category);
-        _downloadedOnly = new CheckBox { Name = "DownloadedOnly", Text = OperatingSystem.IsBrowser() ? "Installed this session" : "On this computer" };
+        _downloadedOnly = new CheckBox { Name = "DownloadedOnly", Text = "On this computer" };
         _downloadedOnly.Toggled += _ => Fill();
         filters.AddChild(_downloadedOnly);
 
@@ -93,13 +92,13 @@ public partial class ContentScreen : MenuPage
         mapScroll.FollowFocus = true;
         mapScroll.AddChild(_maps);
 
-        if (!OperatingSystem.IsBrowser()) AnimationPacks();
+        AnimationPacks();
 
         _status = new Label { Name = "Status", Modulate = UiStyle.MenuFocus, AutowrapMode = TextServer.AutowrapMode.WordSmart };
         Body.AddChild(_status);
 
         PageButton("Back", () => FrontEnd.ShowMainMenu(GetTree()), "Back");
-        if (!OperatingSystem.IsBrowser()) PageButton("Open Folder", OpenFolder, "OpenFolder");
+        PageButton("Open Folder", OpenFolder, "OpenFolder");
         PageButton("Refresh", () =>
         {
             ContentPacks.RefreshIndex(force: true);
@@ -232,12 +231,6 @@ public partial class ContentScreen : MenuPage
     {
         if (_where is null)
         {
-            return;
-        }
-
-        if (OperatingSystem.IsBrowser())
-        {
-            _where.Text = "Maps are installed for this browser session. Chrome may reuse cached archives on later visits; reload the page to restore bundled maps. Shared gameplay data is included with the game.";
             return;
         }
 

@@ -75,7 +75,7 @@ public partial class HubLoadingScreen : CanvasLayer
         {
             Name = "Page";
             MouseFilter = MouseFilterEnum.Stop;
-            if (UiStyle.IsLight && !System.OperatingSystem.IsBrowser())
+            if (UiStyle.IsLight)
             {
                 BuildLight();
                 return;

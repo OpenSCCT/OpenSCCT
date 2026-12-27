@@ -220,7 +220,7 @@ public partial class MainMenu
         WhatsNewButton = Link("WhatsNew", "What’s new", () => DashboardDetailsScreen.ShowChangelog(GetTree()));
         Link("AchievementsPage", "Achievements", () => FrontEnd.ShowAchievements(GetTree()));
         Link("Demos", "Demos", () => FrontEnd.ShowDemos(GetTree()));
-        if (!OperatingSystem.IsBrowser()) Link("BotProfiles", "Bot profiles", () => BotLibraryPanel.Open(this));
+        Link("BotProfiles", "Bot profiles", () => BotLibraryPanel.Open(this));
         Link("Content", "Maps and content", () => FrontEnd.ShowContent(GetTree()));
         HelpButton = Link("HelpFeedbackButton", "Help and feedback", () => HelpFeedbackScreen.Open(this, HelpButton, actions: HelpActions));
         line.AddChild(new Control { Name = "Gap", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });

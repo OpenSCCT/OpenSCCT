@@ -81,8 +81,7 @@ public static class SettingsApplier
         Render.SpotShadowLight.HighQualityFilter = s.HighQualityShadows;
         Render.Post.BloomPrefilter.Filtering = s.StableBloom;
         Render.RenderK.HighQualityVision = s.HighQualityVision;
-        Render.Rd.RdWorldRenderer.OwnFrameSetting = !OperatingSystem.IsBrowser()
-            && s.UsesFastRenderer(RenderingServer.GetVideoAdapterType() == RenderingDevice.DeviceType.IntegratedGpu);
+        Render.Rd.RdWorldRenderer.OwnFrameSetting = s.UsesFastRenderer(RenderingServer.GetVideoAdapterType() == RenderingDevice.DeviceType.IntegratedGpu);
     }
 
     /// <summary>
@@ -238,15 +237,6 @@ public static class SettingsApplier
     public static void ApplyDisplay(GameSettings s, Viewport? viewport = null)
     {
         ArgumentNullException.ThrowIfNull(s);
-        if (OperatingSystem.IsBrowser())
-        {
-            // The browser owns the canvas size and fullscreen gesture.
-            if (viewport is not null)
-                viewport.Scaling3DScale = s.AutoScaleFps > 0 ? Math.Min(viewport.Scaling3DScale, s.RenderScale) : s.RenderScale;
-            ApplyRendering(s, viewport);
-            ApplyPacing(s);
-            return;
-        }
         if (DisplayServer.GetName() == "headless")
         {
             return;

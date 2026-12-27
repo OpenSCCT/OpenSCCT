@@ -114,7 +114,7 @@ public partial class HostScreen : MenuPage
     public override void _Ready()
     {
         Name = "Host";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLightPage();
             return;

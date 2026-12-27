@@ -422,7 +422,7 @@ public static class MapBuilder
 {
     // A single-threaded browser cannot block waiting for scheduled worker work.
     private static Task<T> ReadData<T>(Func<T> read) =>
-        OperatingSystem.IsBrowser() ? Task.FromResult(read()) : Task.Run(read);
+        Task.Run(read);
 
     public const string WorldFile = "render/world.glb";
     public const string MaterialsFile = "render/materials.json";
@@ -440,18 +440,16 @@ public static class MapBuilder
         }
 
         all.AddRange(OpenScct.Server.ContentPaths.MapRoots);
-        if (!OperatingSystem.IsBrowser())
-        {
-            string projectDir = ProjectSettings.GlobalizePath("res://");
-            string repo = Path.GetFullPath(Path.Combine(projectDir, ".."));
-            all.Add(Path.Combine(repo, ".content", "svmap"));
-            string executableDir = Path.GetDirectoryName(OS.GetExecutablePath()) ?? ".";
-            all.Add(Path.Combine(executableDir, "maps"));
+        string projectDir = ProjectSettings.GlobalizePath("res://");
+        string repo = Path.GetFullPath(Path.Combine(projectDir, ".."));
+        all.Add(Path.Combine(repo, ".content", "svmap"));
+        string executableDir = Path.GetDirectoryName(OS.GetExecutablePath()) ?? ".";
+        all.Add(Path.Combine(executableDir, "maps"));
 
-            // An export inside a checkout (local\testbuild) can find the checkout like the play catalog.
-            if (OpenScct.Server.MapCatalog.FindRepoRoot(executableDir) is { } checkout)
-                all.Add(Path.Combine(checkout, ".content", "svmap"));
-        }
+        // An export inside a checkout (local\testbuild) can find the checkout like the play catalog.
+        if (OpenScct.Server.MapCatalog.FindRepoRoot(executableDir) is { } checkout)
+            all.Add(Path.Combine(checkout, ".content", "svmap"));
+
         foreach (string root in all)
         {
             string folder = Path.Combine(root, mapId);
@@ -994,11 +992,6 @@ public static class MapBuilder
         /// <summary>Runs <paramref name="body"/> for 0 to <paramref name="count"/> - 1 on worker threads; a failure is rethrown as itself.</summary>
         private static void ParallelFor(int count, Action<int> body)
         {
-            if (OperatingSystem.IsBrowser())
-            {
-                for (int i = 0; i < count; i++) body(i);
-                return;
-            }
             try
             {
                 Parallel.For(0, count, body);
@@ -1630,10 +1623,6 @@ public static class MapBuilder
         /// </summary>
         private LightReach.Twins TwinsOf((string Name, LightSource Light, VisionPass Pass) key)
         {
-            // WebGPU's cold shader compilation is much slower than the native backend. Keep the general shader,
-            // which already handles every light and vision mode, rather than compiling five shortcut variants
-            // per material before a browser can enter a round. This changes work performed, not lighting terms.
-            if (OperatingSystem.IsBrowser()) return default;
             MaterialCompiler compiler = _map.Compiler;
             bool plain = key.Pass == VisionPass.Plain;
             bool seeThrough = key.Pass == VisionPass.SeeThrough;

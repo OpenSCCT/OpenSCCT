@@ -33,7 +33,7 @@ public partial class StatsScreen : MenuPage
     public override void _Ready()
     {
         Name = "Stats";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLight();
             return;

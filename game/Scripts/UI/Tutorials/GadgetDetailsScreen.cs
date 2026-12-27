@@ -46,7 +46,7 @@ public partial class GadgetDetailsScreen : MenuPage
     public override void _Ready()
     {
         Name = "GadgetDetails";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLight();
             return;

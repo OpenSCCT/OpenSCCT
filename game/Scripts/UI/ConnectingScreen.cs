@@ -34,7 +34,7 @@ public partial class ConnectingScreen : MenuPage
     public override void _Ready()
     {
         Name = "Connecting";
-        if (UiStyle.IsLight && !System.OperatingSystem.IsBrowser())
+        if (UiStyle.IsLight)
         {
             BuildLight();
             return;

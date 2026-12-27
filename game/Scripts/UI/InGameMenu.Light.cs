@@ -19,7 +19,7 @@ public partial class InGameMenu
     private object? _columnEntries;
     private string? _lastLine;
 
-    private static bool Light => UiStyle.IsLight && !OperatingSystem.IsBrowser();
+    private static bool Light => UiStyle.IsLight;
 
     /// <summary>A new window size alone keeps the column, so the focus stays where it is.</summary>
     private bool KeepLight(InGameMenuPage page)

@@ -156,7 +156,7 @@ public sealed class StorageColor
         _checked = default;
     }
 
-    // Mobile/WebGPU scene buffers are render attachments without storage or copy-destination usage.
+    // Mobile scene buffers are render attachments without storage or copy-destination usage.
     // Draw the processed HDR copy back into that attachment before Godot's tone mapping.
     private void Present(RenderingDevice rd, Rid color)
     {

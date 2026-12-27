@@ -151,7 +151,7 @@ public partial class DemosScreen : MenuPage
         FitLibrary();
     }
 
-    private static bool LightLook => UiStyle.IsLight && !OperatingSystem.IsBrowser();
+    private static bool LightLook => UiStyle.IsLight;
 
     public override void _ExitTree()
     {
