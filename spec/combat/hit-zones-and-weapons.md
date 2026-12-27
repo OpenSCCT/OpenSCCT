@@ -187,8 +187,8 @@ Team weapon lists (def:SBase.STeamAttaquant.ClassWeapon = [SStickyShocker]; def:
 
 ### Merc shotgun (native TraceFire; decoded in natives2-damage.md rule 7, see the Resolved list)
 
-OpenSCCT follows the original native described here. From 2026-11-07 to 0.8.172 it used the Reloaded 4.0.4 pattern
-and summed damage ([merc-guns.md](../equipment/merc-guns.md#reloaded-404-pellets)), kept there as evidence.
+The original native is described here. OpenSCCT uses its own pattern and damage
+([shotgun-damage.md](../additions/shotgun-damage.md)).
 
 10. `SWeaponDefense_Shotgun.TraceFire` is native (1799, 0x10ab9d00). Script provides its parameters: the falloff
     coefficients above, ShootingRange 2500, its own DamageLookupTable, TotalShotgunDamageMultipler 0.2, RadiusScale
