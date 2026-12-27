@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using OpenScct.Content;
 using OpenScct.Core.Engine;
 using OpenScct.Game.AI;
 using OpenScct.Game.SBase;
@@ -161,7 +162,14 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         AiLightField light = AiMapLight.Load(maps.FindFolder(Host.Map.Name), physics.Collision, Host.Map.Loaded);
         spyNav.ApplyLight(light);
         mercNav.ApplyLight(light);
+        var ges = new List<GERecord>(physics.GEs.Count);
+        for (int i = 0; i < physics.GEs.Count; i++) ges.Add(physics.GEs[i]);
+        List<NavOpening> spyWays = [], mercWays = [];
+        spyNav = NavOpenings.Add(spyNav, Host.World.Level, physics.Collision, ges, mask, spy: true, spyWays);
+        mercNav = NavOpenings.Add(mercNav, Host.World.Level, physics.Collision, ges, mask, spy: false, mercWays);
         World = new AiWorld(Host.World.Level, physics.Collision, spyNav, mercNav, light);
+        World.SetOpenings(spy: true, spyWays);
+        World.SetOpenings(spy: false, mercWays);
         AiWorld.Install(World);
         for (int i = 0; i < Settings.Bots.Count; i++)
         {

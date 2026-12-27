@@ -9,7 +9,7 @@ using OpenScct.Physics.Collision;
 namespace OpenScct.Game.AI;
 
 /// <summary>What the bots of one level share: the map's navigation, light and noise, the objectives and the teams' boards.</summary>
-public sealed class AiWorld
+public sealed partial class AiWorld
 {
     private const ETraceFlags SightFlags = ETraceFlags.TRACE_World | ETraceFlags.TRACE_StopAtFirstHit;
 
@@ -197,6 +197,7 @@ public sealed class AiWorld
         _expansionsAtTick = SpyNav.Expansions + MercNav.Expansions;
         _workCharged = 0;
         _bots.RemoveAll(bot => bot.Controller.bDeleteMe);
+        FollowOpenings();
         _smokes.Clear();
         foreach (SSmokeEmitter s in Level.DynamicActors<SSmokeEmitter>())
         {
@@ -289,6 +290,13 @@ public sealed class AiWorld
 
     /// <summary>True when the line from <paramref name="a"/> to <paramref name="b"/> hits no level geometry or mover.</summary>
     public bool LineOpen(FVector a, FVector b) => !Collision.LineCheck(out _, null, b, a, default, SightFlags);
+
+    /// <summary>
+    /// True when nothing of the level, doors as they stand now included, is between two neighbouring floors: a box
+    /// from the knee to the chest of a standing merc, slimmer than he is.
+    /// </summary>
+    public bool BodyFits(FVector floorA, FVector floorB) => !Collision.LineCheck(out _, null,
+        floorB + new FVector(0f, 0f, 95f), floorA + new FVector(0f, 0f, 95f), new FVector(14f, 14f, 45f), SightFlags);
 
     /// <summary>True when the segment passes through a smoke cloud (a sphere of RadiusEffect round the emitter).</summary>
     public bool SmokeBetween(FVector a, FVector b)

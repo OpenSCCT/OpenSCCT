@@ -167,6 +167,67 @@ public sealed class NavGraph
         }
     }
 
+    /// <summary>
+    /// This graph with <paramref name="edges"/> and <paramref name="links"/> added (an edge's link counts on from this
+    /// graph's own). The nodes and their light are shared. <paramref name="at"/> gives each added edge's index.
+    /// </summary>
+    internal NavGraph With(IReadOnlyList<(int From, int To, NavEdgeKind Kind, float Cost, int Link)> edges, IReadOnlyList<NavLink> links,
+        out int[] at)
+    {
+        var order = new int[edges.Count];
+        for (int i = 0; i < order.Length; i++) order[i] = i;
+        Array.Sort(order, (a, b) => edges[a].From != edges[b].From ? edges[a].From.CompareTo(edges[b].From) : a.CompareTo(b));
+        at = new int[order.Length];
+        int total = _edgeTo.Length + order.Length;
+        var start = new int[_edgeStart.Length];
+        var to = new int[total];
+        var kind = new NavEdgeKind[total];
+        var cost = new float[total];
+        var link = new int[total];
+        int next = 0, write = 0;
+        for (int n = 0; n < _nodes.Length; n++)
+        {
+            start[n] = write;
+            int from = _edgeStart[n], count = _edgeStart[n + 1] - from;
+            Array.Copy(_edgeTo, from, to, write, count);
+            Array.Copy(_edgeKind, from, kind, write, count);
+            Array.Copy(_edgeCost, from, cost, write, count);
+            Array.Copy(_edgeLink, from, link, write, count);
+            write += count;
+            for (; next < order.Length && edges[order[next]].From == n; next++, write++)
+            {
+                var edge = edges[order[next]];
+                (to[write], kind[write], cost[write], link[write]) = (edge.To, edge.Kind, edge.Cost, edge.Link);
+                at[order[next]] = write;
+            }
+        }
+
+        start[_nodes.Length] = write;
+        NavLink[] all = [.. _links, .. links];
+        return new NavGraph(this, start, to, kind, cost, link, all);
+    }
+
+    private NavGraph(NavGraph nodes, int[] edgeStart, int[] edgeTo, NavEdgeKind[] edgeKind, float[] edgeCost, int[] edgeLink, NavLink[] links)
+    {
+        Profile = nodes.Profile;
+        Origin = nodes.Origin;
+        _nodes = nodes._nodes;
+        _columns = nodes._columns;
+        _light = nodes._light;
+        HasLight = nodes.HasLight;
+        _edgeStart = edgeStart;
+        _edgeTo = edgeTo;
+        _edgeKind = edgeKind;
+        _edgeCost = edgeCost;
+        _edgeLink = edgeLink;
+        _links = links;
+    }
+
+    /// <summary>The same edges and links in the same order (over the same nodes).</summary>
+    internal bool SameEdges(NavGraph other) => ReferenceEquals(_nodes, other._nodes) &&
+        _edgeTo.AsSpan().SequenceEqual(other._edgeTo) && _edgeStart.AsSpan().SequenceEqual(other._edgeStart) &&
+        _edgeCost.AsSpan().SequenceEqual(other._edgeCost) && _links.AsSpan().SequenceEqual(other._links);
+
     public NavProfile Profile { get; }
 
     /// <summary>An empty graph for read-only perception contexts that do not navigate or build map navigation.</summary>
@@ -398,13 +459,13 @@ public sealed class NavGraph
         internal int PenaltyCalls;
     }
 
-    private PathSearch? _sync;
+    private readonly System.Threading.ThreadLocal<PathSearch> _sync = new(() => new PathSearch());
 
     /// <summary>
-    /// The graph's own search, for a search run from start to end in one call (one at a time per graph: searches
-    /// run on the host's thread).
+    /// The graph's own search, for a search run from start to end in one call (one at a time per thread:
+    /// the matches of a hub share a map's graph and each runs on a thread of its own).
     /// </summary>
-    internal PathSearch SharedSearch => _sync ??= new PathSearch();
+    internal PathSearch SharedSearch => _sync.Value!;
 
     /// <summary>
     /// Starts <paramref name="search"/> on the path <see cref="FindPath"/> describes, expanding nothing yet. False
@@ -630,14 +691,14 @@ public sealed class NavGraph
     /// <summary>
     /// Recomputes reachability into caller-owned storage, with exactly <see cref="NodeCount"/> entries. Reusing
     /// this storage avoids a graph-sized allocation on every bot decision; costs and blocked routes are still
-    /// evaluated afresh. Like <see cref="FindPath"/>, searches run one at a time on the host's thread.
+    /// evaluated afresh. Searches run one at a time per thread, as with <see cref="FindPath"/>.
     /// </summary>
     public void CostsFrom(int from, Span<float> costs, float maxCost = float.MaxValue,
         IReadOnlySet<int>? badLinks = null, IReadOnlySet<int>? badEdges = null)
     {
-        _syncSweep ??= new CostSweep();
-        BeginCosts(_syncSweep, from, costs, maxCost, badLinks, badEdges);
-        StepCosts(_syncSweep, costs, int.MaxValue);
+        CostSweep sweep = _syncSweep.Value!;
+        BeginCosts(sweep, from, costs, maxCost, badLinks, badEdges);
+        StepCosts(sweep, costs, int.MaxValue);
     }
 
     /// <summary>
@@ -656,7 +717,7 @@ public sealed class NavGraph
         public bool Running { get; internal set; }
     }
 
-    private CostSweep? _syncSweep;
+    private readonly System.Threading.ThreadLocal<CostSweep> _syncSweep = new(() => new CostSweep());
 
     /// <summary>
     /// Starts <paramref name="sweep"/> from <paramref name="from"/> into <paramref name="costs"/> (one entry per

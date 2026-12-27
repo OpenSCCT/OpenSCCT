@@ -177,6 +177,9 @@ public sealed class HubMatchLauncher : IHubMatchLauncher
                 Setup = setup,
                 Maps = maps,
                 Classes = _classes,
+
+                // Every match its own: from the default seed the bots would play each one alike.
+                MatchSeed = BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8)),
                 Bots = _bots,
                 PrepareBots = PrepareBots,
                 AutoLaunch = true,

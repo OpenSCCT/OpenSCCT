@@ -109,6 +109,7 @@ public sealed partial class SpyAi
             // The mate's objective costs extra, as a claimed terminal does, so the two spies split.
             float claimed = World.Teams[0].IsClaimedByOther(candidate, Bot) ? 4000f * (0.3f + Difficulty.Teamwork) : 0f;
             bool standing = candidate is SFlag or SFlagDropZone;
+            float appeal = Appeal(candidate);
             FVector useFloor = default;
             if (standing && !FlagUseFloor(entry, out useFloor)) continue;
             // Use a reachable floor inside the real interaction cylinder. A nearest-node snap can choose
@@ -118,11 +119,11 @@ public sealed partial class SpyAi
                 standing ? graph.Profile.Spacing * 5f : Math.Max(100f, entry.CollisionRadius + Pawn.CollisionRadius), nodes);
             foreach (int node in nodes)
             {
-                if (!float.IsFinite(costs[node]) || costs[node] + claimed >= best) continue;
+                if (!float.IsFinite(costs[node]) || (costs[node] * appeal) + claimed >= best) continue;
                 FVector floor = graph.Node(node).Floor;
                 if (standing)
                 {
-                    float cost = costs[node] + claimed + NavFollower.Horizontal(floor - useFloor);
+                    float cost = (costs[node] * appeal) + claimed + NavFollower.Horizontal(floor - useFloor);
                     if (cost >= best || !Follower.Clear(floor, useFloor, crouched: true)) continue;
                     best = cost;
                     _otherObjective = candidate;
@@ -134,7 +135,7 @@ public sealed partial class SpyAi
                 if (NavFollower.Horizontal(center - entry.Location) > entry.CollisionRadius + Pawn.CollisionRadius - 32f ||
                     MathF.Abs(center.Z - entry.Location.Z) > entry.CollisionHeight + AiK.SpyCrouchHeight - 4f ||
                     !World.LineOpen(center, entry.Location)) continue;
-                best = costs[node] + claimed;
+                best = (costs[node] * appeal) + claimed;
                 _otherObjective = candidate;
                 _objectiveFloor = floor;
                 _objectiveStanding = false;
@@ -197,7 +198,8 @@ public sealed partial class SpyAi
             // Sneaking as on the way to a terminal; a disk carrier who has just been seen or hit runs for the drop.
             bool hunted = Pawn.CarriedFlag is not null && (now - _exposedAt < 8f || now - Bot.HurtAt < 8f);
             bool sneak = !hunted && ShouldSneak(now, _objectiveFloor);
-            if (!MoveTo(_objectiveFloor, now, ref plan, sneak, Difficulty.Stealth, DangerPenalty(Difficulty.Stealth)))
+            if (!MoveTo(_objectiveFloor, now, ref plan, sneak, Difficulty.Stealth,
+                hunted ? DangerPenalty(Difficulty.Stealth) : ByTaste(_objectiveFloor, DangerPenalty(Difficulty.Stealth))))
             {
                 if (Follower.Failed) FailOtherObjective(now);
                 return;

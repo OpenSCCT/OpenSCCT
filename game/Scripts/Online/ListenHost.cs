@@ -145,6 +145,9 @@ public sealed class ListenHost : IDisposable
                 MapSource = MapDownloads.SourceOf,
                 Classes = classes,
                 HostKey = key,
+
+                // Every hosting its own matches: from the default seed the bots would begin each evening alike.
+                MatchSeed = BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8)),
                 Bots = OpenScct.Bots.OnlineServerBots.Factory(botNavigation),
                 PrepareBots = OpenScct.Bots.OnlineServerBots.Preparation(botNavigation),
                 LanPort = request.LanPort,

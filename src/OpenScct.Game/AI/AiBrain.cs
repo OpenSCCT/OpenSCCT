@@ -16,7 +16,7 @@ public readonly record struct AiOption(int Id, float Score);
 /// noise and a bonus for the current goal, so the bot does not flicker), and the shared skills: walking a route,
 /// looking at a point, using a terminal, picking gadgets from the pawn's list.
 /// </summary>
-public abstract class AiBrain
+public abstract partial class AiBrain
 {
     private float _nextDecision;
     private float _failedAt = -10f;
@@ -216,6 +216,9 @@ public abstract class AiBrain
 
     // ---- skills ----------------------------------------------------------------------------------------------
 
+    /// <summary>True while the walk under way should stand and wait here, the view in <paramref name="plan"/>.</summary>
+    protected virtual bool WaitOnWay(ref AiPlan plan) => false;
+
     /// <summary>
     /// Walks toward <paramref name="floor"/>: plans when the goal moved more than 48 uu or the last plan is done, then
     /// steers. False when the goal cannot be reached.
@@ -301,6 +304,19 @@ public abstract class AiBrain
         // A closed door on the route takes the keys while it is opened or waited for.
         if (Doors.Steer(now, ref plan))
         {
+            return true;
+        }
+
+        // So do boards or a door that a shot opens.
+        if (BreakOpen(now, ref plan))
+        {
+            return true;
+        }
+
+        // A walk that waits (a cloud ahead) is not steered: the follower would take the stop for an obstacle.
+        if (WaitOnWay(ref plan))
+        {
+            Follower.Resume();
             return true;
         }
 

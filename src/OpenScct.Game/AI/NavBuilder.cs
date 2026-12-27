@@ -958,8 +958,17 @@ public sealed partial class NavBuilder
             (rideLength / AiK.ZipSpeed + 3f) * AiK.CrouchSpeed);
     }
 
+    /// <summary>Takes the links instead of the graph while ways through breakable objects are looked for.</summary>
+    private List<(NavLink Link, float Cost)>? _found;
+
     private void AddLink(NavLink link, float cost)
     {
+        if (_found is { } found)
+        {
+            found.Add((link, cost));
+            return;
+        }
+
         int index = _links.Count;
         _links.Add(link);
         _edges[link.From].Add((link.To, link.Kind, cost, index));

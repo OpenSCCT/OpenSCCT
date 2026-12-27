@@ -117,4 +117,22 @@ public sealed class NavCostTests(ITestOutputHelper output)
         Array.Fill(links, -1);
         return new NavGraph(NavProfile.Spy, default, nodes, starts, to.ToArray(), new NavEdgeKind[to.Count], costs, links, []);
     }
+
+    /// <summary>The matches of a hub share a map's graph, each on a thread of its own.</summary>
+    [Fact]
+    public void MatchesOnTwoThreadsPlanOnOneGraph()
+    {
+        NavGraph graph = Grid(40);
+        int count = graph.NodeCount;
+        var alone = new List<NavStep>();
+        Assert.True(graph.FindPath(0, count - 1, alone));
+        float[] costs = graph.CostsFrom(0);
+        System.Threading.Tasks.Parallel.For(0, 400, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+        {
+            var path = new List<NavStep>();
+            Assert.True(graph.FindPath(0, count - 1, path));
+            Assert.Equal(alone, path);
+            if (i % 4 == 0) Assert.Equal(costs, graph.CostsFrom(0));
+        });
+    }
 }

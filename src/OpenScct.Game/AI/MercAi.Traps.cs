@@ -44,10 +44,10 @@ public sealed partial class MercAi
     private float _trapVerifyUntil;
     private int _trapBeforeCharge;
     private readonly record struct TrapSite(FVector Floor, float Value);
-    private readonly record struct TrapCandidate(FVector Wall, FVector Normal, float Score);
+    private readonly record struct TrapCandidate(FVector Wall, FVector Normal, float Score, float Taste);
 
     /// <summary>A wall spot ranked for a mine: where to stand, the stance, and its score with the graph cost of the way there.</summary>
-    private readonly record struct TrapOption(FVector Wall, FVector Floor, bool Crouched, float Score);
+    private readonly record struct TrapOption(FVector Wall, FVector Floor, bool Crouched, float Score, float Plain);
 
     /// <summary>Where a search for a mine wall stands; each stage takes a tick or more (<see cref="DefendWithTrap"/>).</summary>
     private enum TrapStage
@@ -59,6 +59,18 @@ public sealed partial class MercAi
     }
 
     private TrapStage _trapStage;
+    private float _trapBest;
+
+    /// <summary>
+    /// How much worse than the best wall the wall taken may be, in the score's units: 1.1 per uu off the best distance
+    /// to the place it guards and 1.1 per uu of the merc's own walk to it. So he may walk 380 uu more for his mine at the very most; measured, he gives up about 60.
+    /// </summary>
+    private const float TrapTaste = 420f;
+
+    /// <summary>Walls chosen, and what their scores lost to the best wall of each search (diagnostics).</summary>
+    public int TrapPicks { get; private set; }
+
+    public float TrapScoreLoss { get; private set; }
 
     /// <summary>What the search probes round, nearest first (objectives, then heal stations); <see cref="_trapSource"/> is the next.</summary>
     private readonly List<Actor> _trapSources = new();
@@ -163,6 +175,8 @@ public sealed partial class MercAi
             if (!TrapRoute(option.Floor, out float routeLength) || routeLength > TrapRouteLength || OccupiedWall(option.Wall))
                 return false;
             _trapStage = TrapStage.Idle;
+            TrapScoreLoss += option.Plain - _trapBest;
+            TrapPicks++;
             _trapWall = option.Wall;
             _trapFloor = option.Floor;
             _trapCrouched = option.Crouched;
@@ -179,7 +193,7 @@ public sealed partial class MercAi
                 return false;
             }
 
-            if (Doors.Busy)
+            if (OpeningWay)
             {
                 _trapUntil = now + 6f;
                 return true;
@@ -332,7 +346,7 @@ public sealed partial class MercAi
         }
 
         TrapSite? first = null;
-        foreach (TrapSite site in sites.OrderByDescending(x => x.Value))
+        foreach (TrapSite site in sites.OrderByDescending(x => x.Value + (Bot.Taste.OfPlace(x.Floor, 200f) * TrapTaste)))
         {
             if (first is { } best && (site.Floor - best.Floor).SizeSquared() < 240f * 240f) continue;
             yield return site;
@@ -423,7 +437,9 @@ public sealed partial class MercAi
             if (distance < 70f) continue;
             float score = (hit.Location - Feet).Size() * .35f + MathF.Abs(distance - 120f) * 1.1f -
                 site.Value + MathF.Abs(height - _trapWanted) * 2f;
-            _trapCandidates.Add(new(hit.Location, hit.Normal, score));
+            // Of walls about as good the one this merc likes in this life: mines are not where they were last round.
+            float taste = Bot.Taste.OfPlace(hit.Location, 110f) * TrapTaste;
+            _trapCandidates.Add(new(hit.Location, hit.Normal, score + taste, taste));
         }
     }
 
@@ -462,9 +478,10 @@ public sealed partial class MercAi
             if (TrapInReach(candidate.Wall, approach.Floor, crouchEye)) crouched = true;
             else if (TrapInReach(candidate.Wall, approach.Floor, standEye)) crouched = false;
             else continue;
-            _trapOptions.Add(new(candidate.Wall, approach.Floor, crouched, candidate.Score + approach.Cost * .75f));
+            _trapOptions.Add(new(candidate.Wall, approach.Floor, crouched, candidate.Score + approach.Cost * .75f, candidate.Score - candidate.Taste + approach.Cost * .75f));
         }
 
+        _trapBest = _trapOptions.Count == 0 ? 0f : _trapOptions.Min(o => o.Plain);
         // OrderBy is stable: equal scores keep the order the probes found them in.
         var ranked = _trapOptions.OrderBy(o => o.Score).Take(TrapRouteChecks).ToList();
         _trapOptions.Clear();

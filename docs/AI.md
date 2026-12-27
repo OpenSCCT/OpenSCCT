@@ -98,14 +98,18 @@ network test players for the netcode checks (docs/NETCODE.md, "Bot matches").
 
 | Mode (RendMap) | Shows the target when |
 |---|---|
-| Normal (5) | strength is `clamp(L / (LightThreshold x (0.5 + d / 1000)), 0, 1)`; dim light accumulates evidence slowly instead of falling below a hard invisibility cutoff. A running target shows 1.5 times better; within 100 uu on the floor (and 250 uu in all) a dark shape shows anyway |
+| Normal (5) | strength is `clamp(L / (LightThreshold x (0.5 + d / 1000)), 0, 1)`; dim light accumulates evidence slowly, down to an eighth of what the distance asks for; darker gives none. A running target shows 1.5 times better; within 100 uu on the floor (and 250 uu in all) a dark shape shows anyway |
 | Night (34) | as normal with the light boosted: `(L + 1.4 x 30 / 255) x 4` (the mode's boost and post gain) |
 | Thermal (36) | always (pawns are hot), strength `1 - d / 5000` |
 | Motion (37) | the normal scene is still drawn under the blurred colour pass: ordinary body sight at 0.65 strength, plus the bot's own tracker brackets at full strength (`AiMotionSense`, spec/equipment/motion-tracking.md). A stationary or prone body can therefore be seen without a lock. Fully cloaked spy bodies are hidden, matching the renderer. A lock out of view is only a beep |
 | EMF (38) | a spy only with its electronics on (`PawnVision.IsSpyEmfVisible`: weapon out, goggles on, binoculars, spy bullet, cloak, phosphorus); mercs always |
 
-A cloaked spy (`GlassEffect`) is up to 85 % harder to see in normal view; night vision draws the opaque body as the
-renderer does. Each look feeds a spotting meter
+A spy whose camo suit is up (`AiSight.IsCloaked`) shows to a merc in EMF only, at any distance and in any light (night
+vision, which mercs do not have, draws the body whole as the renderer does); a suit fading in
+or out hides him in proportion (`GlassEffect`). A touch, a noise and a tracker bracket taken before he cloaked still
+count, as they do for a player. No other knowledge path gives him away: a hidden spy is not called out, and a merc has
+only the last place he saw him at. Below an eighth of the light his distance asks for a spy is part of the dark, and a
+spy who sits still in poor light takes twice as long to make out. Each look feeds a spotting meter
 that fills in `SpotSeconds / strength`; at 1 the contact is confirmed and its position known exactly.
 
 ### Light (`AiLightField`)
@@ -178,6 +182,10 @@ A brief loss of sight preserves recognition for 1.5 s and the original reaction 
 inspects an unconfirmed visible shape before attacking, rather than turning away or walking through it while its
 spotting meter fills. When approaching a downed spy it watches the remembered prone body instead of the standing
 collision centre, and uses normal vision and the torch when appropriate.
+
+A merc with `GadgetUse` 0.5 or more, where the rules allow EMF, looks through it for 2.2 s when a spy he had confirmed
+within 4 s is gone from a place in open view, and every 7 to 12 s at the end of a search that shows nothing. He keeps
+it while it shows somebody, and does not throw a grenade at the empty place first.
 
 ### Searching after a lost contact (`AiSearch`)
 
@@ -260,6 +268,24 @@ A door nobody on the side can open, or one whose hack failed twice, is shut. A w
 20 s does the same: the walk edges across a line in front of it (160 uu each way along a door's face, 64 otherwise)
 are left out of the side's plans for 60 s, so later plans, even for a new goal, go another way.
 
+#### Ways that break open
+
+The stored graphs take every breakable object as solid. On Factory that hid six of the eight objectives from the bots
+behind boarded windows and wooden doors, so every spy went for the same one. `NavOpenings` adds the missing ways when a
+match starts, in memory only: stored and downloaded graphs keep their format and stay valid. An object counts when it
+can be damaged, leaves the way free at 100 % damage and does not come back. Each way passes the graph builder's own
+tests with these objects taken away, and is left out where the graph already has a way of 1200 uu or less.
+
+- Spies get the hops over the sill of a boarded window. Their Shocker breaks the boards (`SDTStickyShocker`).
+- Mercs get the walk through a wooden door. Their rifle breaks it (`SDTBase`). The same way is shut for spies until a
+  merc has shot the door away.
+- `AiBrain.BreakOpen` does the work: about 330 uu before such a way the bot stops, fires at what it sees of the
+  boards, and walks on when the last one is gone. After 9 s without success the way is left out like any failed link.
+- Followers that do not shoot (team orders, course runners) treat these ways as walls (`NavFollower.BreaksBoards`).
+
+Four of Factory's objectives still have no route for spies: the pipes and zip lines there start and end on ledges the
+builder finds no floor node for. That needs a new graph format.
+
 An automatic ladder grab or a route change halfway along a ladder is recovered before replanning: climb toward the
 goal's height, then plan again from a floor. A missing floor node in midair must not strand the controller on a rung.
 Fence grabs and top crossings are likewise recovered before floor planning. The brain finishes an active traversal
@@ -319,7 +345,7 @@ at the actual interaction point, and off-grid route endpoints require a clear fi
 | Merc goal | When | What |
 |---|---|---|
 | Defuse | an active planted bomb, unless a confirmed spy is within immediate melee range | stop pursuing distant spies, approach the bomb and select its normal removal interaction |
-| Finish | a spy it saw go down (lying, in sight or seen lying in the last 3 s) | run to him, face him, press Use when the game's finishing search would take him (FindPawnToReanimateOrTerminate: 250 uu, in front, feet within 10 uu, clear box to the spot 110 uu behind him), then Use again in the hold to kill at once; shoot him low (0.6 of his height under his centre) until then |
+| Finish | a spy it saw go down (lying, in sight or seen lying in the last 7 s; also one he had in sight within 2 s of the fall and within 700 uu, where the floor is too dark to make the body out: he goes there with the torch) | run to him, face him, press Use when the game's finishing search would take him (FindPawnToReanimateOrTerminate: 250 uu, in front, feet within 10 uu, clear box to the spot 110 uu behind him), then Use again in the hold to kill at once; shoot him low (0.6 of his height under his centre) until then. A press that has him walking again with the spy still down was refused: that spy is shot instead |
 | Engage | a confirmed spy in sight, within 2500 uu (4500 uu with a scope to raise) | after the reaction time aim at the chest (leading by the lead factor) with an error that shrinks from the first-shot to the settled spread while tracking; fire short bursts, not through a teammate; side-step at range (hard and expert); reload on an empty clip. A spy 1300 uu or farther is taken through the scope (see "The scope") |
 | Respond | the objective radar reports an active hack | one Merc approaches the use spot. With enough teamwork a second watches a different angle. If multiple terminals go hot, Mercs prioritize the nearest alarm |
 | Frag | a recent visual or teammate report, or a hack alert that is distant, on a different floor, or behind cover | fire from the normal rifle launcher. For a hack alert, sample arcs near the terminal use spot and predict the bounce and blast through openings. A viable blast must reach the use spot with the Merc team clear |
@@ -331,6 +357,35 @@ Mercs light the torch in the dark (on below light 0.15, off above 0.35) while re
 there) or on some dark posts; a terminal alert gets the torch, since a hacker stands still. Grenade opportunities
 use a recent visual position or teammate callout, with a ten-second cooldown between accepted throws. The bot
 waits for the selected gadget and rifle to be ready, and counts a throw only when a charge is consumed.
+
+### Variety (`AiTaste`)
+
+Each bot draws a taste for each life from its own seeded stream (`CreateRandom(1000 + index, 80)`), so rounds, lives
+and bots differ while one match seed always replays the same. A taste only decides between choices that are about
+equally good:
+
+- **Objectives**: a spy sees the way to an objective stretched by up to 0.8, and by 0.4 more for the one of its last
+  life. The danger and team-mate terms are added after that as before.
+- **Routes**: a long walk to an objective costs up to 0.9 of its length extra through the parts of the map the spy does
+  not like in this life. Danger, light and security devices weigh on top. A disk carrier on the run takes the short way.
+  The last 500 uu are never bent.
+- **Mines**: a wall may score up to 420 worse than the best wall (1.1 per uu of distance) and still be taken.
+
+`BotVarietyTests` measures it over many seeds. It runs only when `SVM_AI_VARIETY` names the maps. Twenty rounds of
+150 s, two Hard spies against two Hard mercs, 2026-12-27:
+
+| | FAC05 before | FAC05 after | BNK11 before | BNK11 after |
+|---|---|---|---|---|
+| Objectives gone for first, spy 1 / spy 2 | 1 / 1 | 3 / 4 | 1 / 1 | 4 / 4 |
+| Part of the route not shared with another round | 0.21 / 0.08 | 0.38 / 0.54 | 0.44 / 0.33 | 0.46 / 0.51 |
+| The same from one life to the next | 0.38 | 0.60 | 0.43 | 0.57 |
+| Mine spots used (mines) | 13 (113) | 22 (182) | 24 (171) | 35 (183) |
+| Mines where one lay in another round | 79 % | 57 % | 58 % | 49 % |
+| Average score lost to the best wall | 17 | 47 | 34 | 68 |
+| Uu walked per spy and round | 9171 / 8170 | 9166 / 10362 | 8327 / 7903 | 9038 / 7255 |
+| Objectives taken, all rounds | 4 | 14 | 1 | 2 |
+
+A hosted lobby and each hub match draw a random match seed. A dedicated server uses the seed of its configuration.
 
 ### Defending the objectives (`MercDefence`, `MercAi.Defence.cs`)
 
@@ -420,6 +475,35 @@ new smoke cloud, with at least eight degrees of aim error and no tracking of uns
 not grant precise fire through smoke. Normal/hard/expert gadget settings also enable the laser at that remembered
 spot, holding it for a total window of seven seconds to allow the normal marking dwell; easy does not. Server bots
 run the laser's normal beam tracing and mark timer on dedicated servers too.
+
+In and around smoke (`MercAi.Smoke.cs`):
+
+- A merc inside a cloud walks out by the nearest floor outside it that is not within 350 uu of where he last saw the
+  spy, after his reaction time and with the mask on or off, since he sees nothing there. He stays in for the thing he
+  came for only: a bomb, a downed spy or a terminal being hacked, for 2.5 s or as long as his mask is on.
+- With a cloud between him and the spy he fires the short burst above, then moves (never less than 200 uu, not where he
+  fired from) to a floor 380 to 1000 uu from the cloud that sees most of its edges, and watches the last known place
+  and the edges in turn until the cloud thins. The search starts then.
+- A route that leads into a cloud waits at its edge.
+
+Bots under a host's rules (Alternate Mode):
+
+- Restricted gadgets are replaced as a player's are (`Loadouts.ApplyRestrictions`): the first allowed option not carried.
+- A merc with a **taser** (`MercAi.Kit.cs`) selects it when a spy in view is within 650 uu. By a roll a second on the
+  higher of gadget and melee use, he steps up to a spy within 330 uu for 1.5 s at most, rifle and charge held. He fires it
+  when the shot would reach the spy and no team mate. The rifle or the finishing move follows on the stunned spy.
+- A merc with a **back pack** fills a gadget that ran out from it in a quiet moment. As in the original the pack's own
+  share needs a full kit (as many gadgets as the team's count).
+- Switched off abilities are not tried: merc charge, spin, elbow, EMF, motion tracking, torch and laser; spy grab, night
+  and thermal vision. Without the torch a merc searches the dark in motion tracking. Without night vision a spy uses thermal in
+  the dark.
+- Bots do not use the flare launcher or the camera network: their light model does not know flares.
+
+Mercs and their own frags (`MercAi.Blast.cs`): a merc knows his own live frag at once and a mate's within 900 uu with a
+line to it after 0.6 of his reaction time. When its blast (500 uu plus 60) would reach him he runs to the nearest floor
+out of its reach or fully behind something, by open floor only since a door costs more time than the 2 s fuse. Routes
+and side-steps stop at the edge of a blast. He does not throw where a mate stands within 550 uu, or comes that near in the
+next 2.8 s by his present walk or, for a bot, by his planned route.
 
 Mercs equip their carried mask after noticing nearby smoke, visible spy cameras/gas, or an audible nearby spy
 camera. Reaction takes 1.5 times the difficulty's reaction time (easy 1.35 s, normal 0.675 s, hard 0.42 s,

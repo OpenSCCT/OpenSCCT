@@ -146,6 +146,7 @@ public sealed partial class SpyAi : AiBrain
         : base(bot)
     {
         Follower.DeferLink = ExposedClimb;
+        Follower.BreaksBoards = true;
     }
 
     public SpySecurity Security { get; } = new();
@@ -215,6 +216,8 @@ public sealed partial class SpyAi : AiBrain
     {
         base.Reset();
         World.Teams[0].Release(Bot);
+        // He died on this one: the next life has a look at another first, when one is about as good.
+        _lastLifeTarget = _target;
         _target = null;
         _flushedFrom = null;
         _exposedBy = null;
@@ -781,7 +784,7 @@ public sealed partial class SpyAi : AiBrain
     {
         // A gadget sequence (heartbeat sweep, aimed throw, cam) owns the fire-mode key and the drawn gun.
         if (Pawn.WeaponLoaded is not (1 or 2 or 7) || Pawn.bWeaponTransit || (Goal == GShock && _shockPhase != ShockPhase.None) ||
-            Bot.Gadgets.Active != SpyGadgetAct.None ||
+            Bot.Gadgets.Active != SpyGadgetAct.None || BreakingBoards ||
             Pc.IsInState(NAME_s_PlayerWalkingMario_T_0HTo2H) || Pc.IsInState(NAME_s_PlayerWalkingMario_T_2HToOH) ||
             now - _holsterTapAt < SpyAiK.HolsterRetrySeconds)
         {
@@ -968,7 +971,7 @@ public sealed partial class SpyAi : AiBrain
             int node = Follower.Graph.NearestNode(useFloor);
             if (node < 0 || !float.IsFinite(reachable[node])) continue;
             // Prefer reachable routes, including ladders, over a short straight line through a wall.
-            float score = reachable[node];
+            float score = reachable[node] * Appeal(t);
             foreach (AiContact c in Bot.Memory.Contacts)
             {
                 if (c.Confidence > 0.2f)
@@ -1009,6 +1012,26 @@ public sealed partial class SpyAi : AiBrain
         return best;
     }
 
+    /// <summary>How much farther than it is an objective seems to this spy in this life: 1 to 1.8, and the one of his last life 0.4 more.</summary>
+    private float Appeal(Actor objective) => 1f + (SpyAiK.ObjectiveTaste * Bot.Taste.Of(((int)objective.Location.X * 31) ^ (int)objective.Location.Y)) +
+        (ReferenceEquals(objective, _lastLifeTarget) ? SpyAiK.LastLifeTargetCost : 0f);
+
+    /// <summary>
+    /// A walk across the map to <paramref name="goal"/> goes by the ways this spy likes in this life, on top of what
+    /// else it avoids. The last stretch is the straight one: what is used there is used from the front.
+    /// </summary>
+    private Func<int, float> ByTaste(FVector goal, Func<int, float>? other) => n =>
+    {
+        FVector floor = Follower.Graph.Node(n).Floor;
+        float cost = other?.Invoke(n) ?? 0f;
+        return (floor - goal).SizeSquared() < SpyAiK.PlainApproach * SpyAiK.PlainApproach ? cost
+            : cost + Bot.Taste.RouteCost(floor, Follower.Graph.Profile.Spacing, SpyAiK.RouteTaste);
+    };
+
+    /// <summary>The objective the spy is after (diagnostics).</summary>
+    public Actor? Objective => _target ?? (Actor?)_otherObjective;
+
+    private Actor? _lastLifeTarget;
     private SComputerObjectiveTrigger? _flushedFrom;
     private float _flushedUntil = -100f;
     private float _retargetAt = -100f;
@@ -1055,7 +1078,7 @@ public sealed partial class SpyAi : AiBrain
                 World.Teams[0].Claim(t, Bot);
 
                 // Standing still on purpose is not being stuck: a gadget in use, a door waited for, a freeze in the dark.
-                if (Bot.Gadgets.Active != SpyGadgetAct.None || Doors.Busy || Bot.Evasion.Last == SpyEvasionAct.Freeze)
+                if (Bot.Gadgets.Active != SpyGadgetAct.None || OpeningWay || Bot.Evasion.Last == SpyEvasionAct.Freeze)
                 {
                     _progressAt = now;
                 }
@@ -1067,7 +1090,7 @@ public sealed partial class SpyAi : AiBrain
                 }
 
                 bool sneak = ShouldSneak(now, floor);
-                if (!MoveTo(floor, now, ref plan, sneak, Difficulty.Stealth, DangerPenalty(Difficulty.Stealth)))
+                if (!MoveTo(floor, now, ref plan, sneak, Difficulty.Stealth, ByTaste(floor, DangerPenalty(Difficulty.Stealth))))
                 {
                     // No way from here: wiggle free a couple of times before the terminal is given up.
                     if (Follower.Failed && now - _lastFailAt > 1.2f)
@@ -1837,7 +1860,12 @@ public sealed partial class SpyAi : AiBrain
         int mode = AiSight.RendMapOf(Pc);
         bool smoke = World.InSmoke(Pawn.Location, 400f);
         float light = World.LightAround(Feet);
-        int want = smoke ? SGoggle.REN_ThermalVision : light < 0.12f ? SGoggle.REN_NightVision : SGoggle.REN_DynLight;
+        // What the match's rules leave him: thermal also shows a body in the dark, night vision nothing in smoke.
+        bool thermal = Pc.GameReplicationInfo is not { bAvlb_SPY_ThermalVision: false };
+        bool night = Pc.GameReplicationInfo is not { bAvlb_SPY_NightVision: false };
+        int want = smoke && thermal ? SGoggle.REN_ThermalVision
+            : light < 0.12f && !smoke ? night ? SGoggle.REN_NightVision : thermal ? SGoggle.REN_ThermalVision : SGoggle.REN_DynLight
+            : SGoggle.REN_DynLight;
         if (want == mode)
         {
             return;
@@ -1859,6 +1887,18 @@ public sealed partial class SpyAi : AiBrain
 /// <summary>Constants of the spy bots' shock, grab, drop and roll (play choices unless decoded).</summary>
 public static class SpyAiK
 {
+    /// <summary>The most an objective's distance is stretched by a spy's taste.</summary>
+    public const float ObjectiveTaste = 0.8f;
+
+    /// <summary>Added to the stretch for the objective of the spy's last life.</summary>
+    public const float LastLifeTargetCost = 0.4f;
+
+    /// <summary>The most a step costs extra on ground the spy does not like, as a part of the step.</summary>
+    public const float RouteTaste = 0.9f;
+
+    /// <summary>Within this of the goal a route is not bent by taste (uu).</summary>
+    public const float PlainApproach = 500f;
+
     /// <summary>Seconds a spy goes on evading a merc that faced it after losing sight of him (it turned to run).</summary>
     public const float EvadeMemorySeconds = 4f;
 

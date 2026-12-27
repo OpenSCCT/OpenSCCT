@@ -38,17 +38,20 @@ public sealed partial class MercAi
         !weapon.IsInState(NameFullReloading) && !weapon.IsInState(NameFireGrenade) &&
         !weapon.IsInState(NameElbowShocking);
 
-    private bool GrenadeBlastClear(FVector target)
+    internal bool GrenadeBlastClear(FVector target)
     {
         if ((target - Pawn.Location).SizeSquared() < 550f * 550f) return false;
         foreach (SPAWNDEFENSE mate in World.Level.DynamicActors<SPAWNDEFENSE>())
         {
             if (!ReferenceEquals(mate, Pawn) && !mate.bDeleteMe && mate.Health > 0 &&
-                (mate.Location - target).SizeSquared() < 550f * 550f) return false;
+                MateNearBlast(mate, target, 550f, FragFlightAndFuse)) return false;
         }
 
         return true;
     }
+
+    /// <summary>From the decision to the bang: the launcher up, and the 2 s fuse that the throw starts.</summary>
+    private const float FragFlightAndFuse = 2.8f;
 
     private const float FragGravity = 750f;
     private const ETraceFlags FragArcTrace = ETraceFlags.TRACE_World | ETraceFlags.TRACE_Others | ETraceFlags.TRACE_OnlyProjActor;

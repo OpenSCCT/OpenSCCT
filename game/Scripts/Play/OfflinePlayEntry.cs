@@ -66,6 +66,8 @@ public sealed class OfflinePlayEntry : IPlayEntry
                 Side = request.Side == HudSide.Merc ? PlaySide.Merc : PlaySide.Spy,
                 PlayerName = string.IsNullOrWhiteSpace(request.PlayerName) ? "Player" : request.PlayerName,
                 BotLineup = OpenScct.Server.Online.BotLineup.FromText(OnlineSettings.Current.HostBots),
+                // Every match its own: from the default seed the bots would play each offline match alike.
+                MatchSeed = BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8)),
                 Look = OpenScctGame.Options.OfflineProgressStore.SharedLook(request.Side == HudSide.Merc
                     ? OpenScct.Net.Cosmetics.CosmeticSide.Merc : OpenScct.Net.Cosmetics.CosmeticSide.Spy),
             },
