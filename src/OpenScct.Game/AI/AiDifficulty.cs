@@ -79,6 +79,12 @@ public sealed record AiDifficulty
     /// <summary>How readily the bot uses gadgets and vision modes (0 never, 1 whenever they help).</summary>
     public float GadgetUse { get; init; } = 0.6f;
 
+    /// <summary>
+    /// The bot uses its equipment: true of every preset. No skill is kept from a gadget or a vision mode;
+    /// <see cref="GadgetUse"/> only sets how often and how well it is used.
+    /// </summary>
+    public bool UsesGadgets => GadgetUse >= AiK.MinGadgetUse;
+
     /// <summary>How much the bot shares and uses team information (0 alone, 1 full callouts).</summary>
     public float Teamwork { get; init; } = 0.5f;
 

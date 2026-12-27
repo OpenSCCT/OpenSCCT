@@ -481,7 +481,8 @@ public abstract partial class AiBrain
     /// <summary>A danger cost per node from the contacts of <paramref name="memory"/> (the nodes near believed enemies).</summary>
     protected Func<int, float>? DangerPenalty(float scale)
     {
-        if (scale <= 0f || Bot.Memory.Contacts.Count == 0)
+        AiLight[]? flares = Spy && World.Light.Flares.Count > 0 ? World.Light.Flares.ToArray() : null;
+        if (scale <= 0f || Bot.Memory.Contacts.Count == 0 && flares is null)
         {
             return null;
         }
@@ -496,7 +497,7 @@ public abstract partial class AiBrain
             }
         }
 
-        if (_danger.Count == 0)
+        if (_danger.Count == 0 && flares is null)
         {
             return null;
         }
@@ -512,6 +513,16 @@ public abstract partial class AiBrain
                 if (d2 < 900f * 900f)
                 {
                     cost += scale * conf * (1f - SvmMath.Sqrt(d2) / 900f) * 60f;
+                }
+            }
+
+            // A burning flare lights the floor round it: a spy walks round the light rather than through it.
+            if (flares is not null)
+            {
+                foreach (AiLight flare in flares)
+                {
+                    float reach = AiLightField.WorldRadius(in flare), d2 = FVector.DistSquared(p, flare.Location);
+                    if (d2 < reach * reach) cost += scale * (1f - SvmMath.Sqrt(d2) / reach) * AiK.FlarePenalty;
                 }
             }
 

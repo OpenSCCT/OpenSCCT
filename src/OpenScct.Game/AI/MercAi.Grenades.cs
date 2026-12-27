@@ -228,7 +228,13 @@ public sealed partial class MercAi
     private bool GrenadeAim(FVector target, out FRotator aim)
     {
         GadgetSlot<SGadFragGrenade>(out var grenade);
-        if (!SolveFragAim(target, grenade?.ProjectileDefaults, out aim, out FVector start, out FVector velocity, out float flight))
+        return LobAim(target, grenade?.ProjectileDefaults, out aim);
+    }
+
+    /// <summary>The same for any round of the launcher (a flare flies as a frag does).</summary>
+    private bool LobAim(FVector target, SProjGrenade? round, out FRotator aim)
+    {
+        if (!SolveFragAim(target, round, out aim, out FVector start, out FVector velocity, out float flight))
             return false;
 
         FVector previous = start;

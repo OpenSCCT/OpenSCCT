@@ -116,12 +116,24 @@ public struct AiInput
         // A sticky shock freezes the mouse (NativeComputeControlVariables with iDontUpdatePadInput): the bot's view
         // and aim, which stand for its mouse, stay where they are.
         bool frozen = pc.iDontUpdatePadInput != 0;
-        if (View is { } view && !frozen)
+        if (View is { } turned && !frozen && AiController.SteeredCam(pc) is { } cam)
+        {
+            // The mouse turns the cam (s_UseObject.UpdateRotation): the movement that brings it to this view in one tick.
+            float scale = Equipment.K.CamTurnScale * pc.fSensibiliteSouris * Sim.DeltaTime * pc.DesiredFOV /
+                Equipment.K.CamTurnFovReference * Movement.MovementK.LookScale;
+            pc.UseObjectMouseInput = true;
+            if (scale > 0f)
+            {
+                pc.aTurn = Counts(turned.Yaw - cam.iYaw) / scale;
+                pc.aLookUp = Counts(turned.Pitch - cam.iPitch) / scale;
+            }
+        }
+        else if (View is { } view && !frozen)
         {
             pc.Rotation = view;
         }
 
-        if (Aim is { } aim && !frozen)
+        if (Aim is { } aim && !frozen && AiController.SteeredCam(pc) is null)
         {
             pc.MyDesiredRotation = aim;
             pc.LocalMyDesiredRotation = aim;
@@ -133,6 +145,13 @@ public struct AiInput
 
         Run(pc, Command1, Arg1);
         Run(pc, Command2, Arg2);
+    }
+
+    /// <summary>A turn as the shortest signed one, half a unit over so that the truncation lands on it.</summary>
+    private static float Counts(int units)
+    {
+        int d = ((units + 32768) & 0xFFFF) - 32768;
+        return d + (d > 0 ? 0.5f : d < 0 ? -0.5f : 0f);
     }
 
     private static void Run(SPlayerController pc, AiCommand command, int arg)

@@ -238,6 +238,14 @@ public static class AiK
     /// <summary>Seconds between two sight checks of one target.</summary>
     public const float SightSeconds = 0.1f;
 
+    /// <summary>A merc sees nothing for this long after a flash in his face.</summary>
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: the after-image fades from 1 to 0 over 8 s; the first part of it hides everything")]
+    public const float FlashedSeconds = 3f;
+
+    /// <summary>From this near a merc sees an alarm snare for what it is.</summary>
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: a small thing on a wall")]
+    public const float SnareSeenRange = 400f;
+
     /// <summary>A pawn slower than this (uu/s) counts as still for motion vision.</summary>
     public const float MotionSpeed = 60f;
 
@@ -276,6 +284,13 @@ public static class AiK
 
     /// <summary>The least chance of that roll for a merc whose host chose grenades as his only gadget.</summary>
     public const float FragOnlyChance = 0.6f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: below this (none of the presets) a merc leaves its equipment alone")]
+    public const float MinGadgetUse = 0.15f;
+
+    /// <summary>What a route pays per node right under a burning flare, falling to nothing at the edge of its light.</summary>
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: the same weight as a believed merc close by")]
+    public const float FlarePenalty = 60f;
 
     /// <summary>What his throw then scores above the usual one, so that the rifle does not win over it.</summary>
     public const float FragOnlyBonus = 0.5f;

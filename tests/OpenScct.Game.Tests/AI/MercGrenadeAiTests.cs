@@ -80,7 +80,8 @@ public sealed class MercGrenadeAiTests
     [InlineData(true, false, true)]
     [InlineData(false, false, false)]
     [InlineData(true, true, false)]
-    public void MercUsesTheWindowToReachAnElevatedHackAlarm(bool window, bool teammateInside, bool expected)
+    [InlineData(true, false, true, AiSkill.Easy)]
+    public void MercUsesTheWindowToReachAnElevatedHackAlarm(bool window, bool teammateInside, bool expected, AiSkill skill = AiSkill.Hard)
     {
         var geometry = Floor();
         geometry.AddBox(V(-400f, 780f, 0f), V(400f, 1600f, 320f));
@@ -109,7 +110,7 @@ public sealed class MercGrenadeAiTests
             rig.Level.SpawnActor(new SPAWNDEFENSE(), V(60f, 1110f, 410f), default);
 
         for (int i = 0; i < 3 * Sim.Hz; i++) rig.World.Step();
-        var difficulty = AiDifficulty.For(AiSkill.Hard) with { SightRange = 1f, HearingScale = 0f };
+        var difficulty = AiDifficulty.For(skill) with { SightRange = 1f, HearingScale = 0f };
         var bot = new AiController(world, rig.Controller, difficulty, 0);
         int charges = frag.Charge;
         bool inside = false;

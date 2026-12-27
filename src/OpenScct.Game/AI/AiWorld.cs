@@ -131,7 +131,8 @@ public sealed partial class AiWorld
         Collision = collision ?? throw new ArgumentNullException(nameof(collision));
         SpyNav = spyNav ?? throw new ArgumentNullException(nameof(spyNav));
         MercNav = mercNav ?? throw new ArgumentNullException(nameof(mercNav));
-        Light = light ?? AiLightField.Unknown;
+        // The unknown field is shared by every world: this one gets its own, for its flares and its time.
+        Light = light is null || ReferenceEquals(light, AiLightField.Unknown) ? new AiLightField([]) : light;
         Patrol = level.GetService<AiPatrolHistory>() ?? new AiPatrolHistory();
         Teams = [new AiTeamBoard(0), new AiTeamBoard(1)];
         Defence = new MercDefence(this);
@@ -209,6 +210,23 @@ public sealed partial class AiWorld
 
         Light.Time = Level.TimeSeconds;
         Light.FollowSwitches();
+        Light.FlareLine ??= LineOpen;
+        Light.Flares.Clear();
+        foreach (SFlareEmitter f in Level.DynamicActors<SFlareEmitter>())
+        {
+            if (!f.bDeleteMe && f.LightBrightness > 0f)
+            {
+                Light.Flares.Add(new AiLight(f.Location, f.Rotation, f.LightBrightness, f.LightHue, f.LightSaturation, f.LightRadius,
+                    f.LightCone, (int)f.LightEffect, -1, OwnZoneOnly: false));
+            }
+        }
+
+        _snares.Clear();
+        foreach (SNoiseEmitter snare in Level.DynamicActors<SNoiseEmitter>())
+        {
+            if (!snare.bDeleteMe) _snares.Add(snare);
+        }
+
         _torches.Clear();
         foreach (SPAWNDEFENSE m in Level.DynamicActors<SPAWNDEFENSE>())
         {
@@ -234,6 +252,11 @@ public sealed partial class AiWorld
             team.Expire(Now);
         }
     }
+
+    private readonly List<SNoiseEmitter> _snares = new();
+
+    /// <summary>The spies' alarm snares on the walls now.</summary>
+    public IReadOnlyList<SNoiseEmitter> Snares => _snares;
 
     public NavGraph NavFor(bool spy) => spy ? SpyNav : MercNav;
 
@@ -373,6 +396,9 @@ public sealed partial class AiWorld
 
     /// <summary>The light around a floor point (for hiding spots); the unknown level without light data.</summary>
     public float LightAround(FVector floor) => Light.LevelAround(floor + new FVector(0f, 0f, AiK.SpyCrouchHeight), AiK.PawnRadius);
+
+    /// <summary>The light burning flares throw on a body at this floor point.</summary>
+    public float FlareLight(FVector floor) => Light.FlareLevel(floor + new FVector(0f, 0f, AiK.SpyCrouchHeight));
 
     // ---- objectives -------------------------------------------------------------------------------------------
 

@@ -1039,6 +1039,9 @@ public sealed partial class SpyAi : AiBrain
     /// <summary>The objective the spy is after (diagnostics).</summary>
     public Actor? Objective => _target ?? (Actor?)_otherObjective;
 
+    /// <summary>What the spy is on his way to now: a terminal, a flag, a place to put something. Null on any other errand.</summary>
+    internal Actor? Wanted => Goal switch { GHack => _target, GObjective => _otherObjective, _ => null };
+
     private Actor? _lastLifeTarget;
     private SComputerObjectiveTrigger? _flushedFrom;
     private float _flushedUntil = -100f;
@@ -1298,7 +1301,7 @@ public sealed partial class SpyAi : AiBrain
         for (int i = 0; i < nodes.Count; i += stride)
         {
             FVector floor = g.Node(nodes[i]).Floor;
-            float light = g.HasLight ? SvmMath.Max(0f, g.LightOf(nodes[i])) : 0.3f;
+            float light = (g.HasLight ? SvmMath.Max(0f, g.LightOf(nodes[i])) : 0.3f) + World.FlareLight(floor);
             bool seen = World.LineOpen(threatEye, floor + new FVector(0f, 0f, 60f));
             float away = (floor - threatEye).Size();
             float score = (seen ? 3f : 0f) + light * 2f - away / 1500f + (floor - Pawn.Location).Size() / 1200f;
