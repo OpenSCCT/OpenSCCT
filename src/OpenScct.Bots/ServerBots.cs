@@ -235,7 +235,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
     {
         if (Of(controller) is not { } bot) return;
         _bots.Remove(bot);
-        World?.Teams[bot.Team & 1].Release(bot);
+        World?.Forget(bot);
         var game = Host.World.Level.Info.Game as SGameInfo;
         Host.Scoreboards.Depart(controller.PlayerReplicationInfo);
         // Removing practice targets is roster editing, not a team forfeiting the round.

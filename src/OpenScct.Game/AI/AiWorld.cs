@@ -92,6 +92,21 @@ public sealed partial class AiWorld
     internal IReadOnlyList<AiController> Bots => _bots;
     internal void RegisterBot(AiController bot) => _bots.Add(bot);
 
+    /// <summary>The bot that plays <paramref name="controller"/>, or null (a person, or nobody).</summary>
+    internal AiController? BotOf(Controller controller)
+    {
+        foreach (AiController bot in _bots)
+            if (ReferenceEquals(bot.Controller, controller)) return bot;
+        return null;
+    }
+
+    /// <summary>A bot leaves the round: what it held goes back and no other bot counts on it.</summary>
+    public void Forget(AiController bot)
+    {
+        ArgumentNullException.ThrowIfNull(bot);
+        if (_bots.Remove(bot)) bot.Retire();
+    }
+
     public bool HasOrderRecipients(int team) => _bots.Exists(bot => bot.Team == team && bot.Route is null && !bot.Controller.bDeleteMe);
 
     public AiController? IssueOrder(SPlayerController player, int team, AiOrder order, FVector location)
@@ -161,9 +176,6 @@ public sealed partial class AiWorld
     /// <summary>The spies' (0) and mercs' (1) boards.</summary>
     public AiTeamBoard[] Teams { get; }
 
-    /// <summary>HUD messages delivered to bot controllers this tick and before (the bots read and clear their own).</summary>
-    public AiMessages Messages { get; } = new();
-
     public float Now => Level.TimeSeconds;
 
     /// <summary>The terminals of the level, in actor order.</summary>
@@ -184,7 +196,7 @@ public sealed partial class AiWorld
         IObjectiveNet inner = world.Level.GetService<IObjectiveNet>() ?? ObjectiveNetLocal.Instance;
         if (inner is not AiObjectiveTap)
         {
-            world.Level.SetService<IObjectiveNet>(new AiObjectiveTap(inner, world.Messages));
+            world.Level.SetService<IObjectiveNet>(new AiObjectiveTap(inner, world));
         }
     }
 
@@ -201,7 +213,8 @@ public sealed partial class AiWorld
         _gatheredTick = Level.TickCount;
         _expansionsAtTick = SpyNav.Expansions + MercNav.Expansions;
         _workCharged = 0;
-        _bots.RemoveAll(bot => bot.Controller.bDeleteMe);
+        for (int i = _bots.Count - 1; i >= 0; i--)
+            if (_bots[i].Controller.bDeleteMe) Forget(_bots[i]);
         Match.Refresh();
         FollowOpenings();
         _smokes.Clear();
@@ -645,52 +658,21 @@ public sealed class AiTeamBoard
     private readonly List<Actor> _released = new();
 }
 
-/// <summary>A HUD message one bot controller received.</summary>
-public readonly record struct AiMessage(PlayerController Receiver, int Switch, Actor? OptionalObject, float Time);
-
-/// <summary>The SGameMessages switches the bots' controllers received, as their HUD would show them.</summary>
-public sealed class AiMessages
-{
-    private readonly List<AiMessage> _messages = new();
-
-    public void Add(AiMessage message)
-    {
-        _messages.Add(message);
-        if (_messages.Count > 256)
-        {
-            _messages.RemoveRange(0, 128);
-        }
-    }
-
-    /// <summary>Moves the messages of <paramref name="receiver"/> into <paramref name="into"/>.</summary>
-    public void Take(PlayerController receiver, List<AiMessage> into)
-    {
-        ArgumentNullException.ThrowIfNull(into);
-        for (int i = 0; i < _messages.Count; i++)
-        {
-            if (ReferenceEquals(_messages[i].Receiver, receiver))
-            {
-                into.Add(_messages[i]);
-                _messages.RemoveAt(i);
-                i--;
-            }
-        }
-    }
-}
-
 /// <summary>
-/// The level's objective net calls with the localized messages to bot controllers noted for them (the HUD a bot would
-/// read). Everything goes on to the real implementation unchanged.
+/// The level's objective net calls, watched for the one HUD message that tells a merc bot something it does not learn
+/// elsewhere: the warning that a switch is being hacked, which names the place. The other messages (terminals, disks,
+/// charges) say what the objective markers show all the time, which the bots read there. Everything goes on to the real
+/// implementation unchanged.
 /// </summary>
 public sealed class AiObjectiveTap : IObjectiveNet
 {
     private readonly IObjectiveNet _inner;
-    private readonly AiMessages _messages;
+    private readonly AiWorld _world;
 
-    public AiObjectiveTap(IObjectiveNet inner, AiMessages messages)
+    public AiObjectiveTap(IObjectiveNet inner, AiWorld world)
     {
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
-        _messages = messages ?? throw new ArgumentNullException(nameof(messages));
+        _world = world ?? throw new ArgumentNullException(nameof(world));
     }
 
     public void AddRemoveObjectiveOnClientHud(SObjective Objective, bool Add) => _inner.AddRemoveObjectiveOnClientHud(Objective, Add);
@@ -709,9 +691,9 @@ public sealed class AiObjectiveTap : IObjectiveNet
 
     public void ReceiveLocalizedMessage(PlayerController Receiver, int Switch, Actor? OptionalObject)
     {
-        if (Receiver is { Player: AiViewport })
+        if (Switch == K.MsgWarnHacking && OptionalObject is not null && _world.BotOf(Receiver) is { } bot)
         {
-            _messages.Add(new AiMessage(Receiver, Switch, OptionalObject, Receiver.Level?.TimeSeconds ?? 0f));
+            bot.HudAlert(OptionalObject.Location);
         }
 
         _inner.ReceiveLocalizedMessage(Receiver, Switch, OptionalObject);

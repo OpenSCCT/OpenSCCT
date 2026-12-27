@@ -39,7 +39,6 @@ public struct AiPlan
 /// </summary>
 public sealed partial class AiController
 {
-    private readonly List<AiMessage> _messages = new();
     private readonly List<Pawn> _enemies = new();
     private float _nextSight;
     private int _crouchFrames;
@@ -107,16 +106,26 @@ public sealed partial class AiController
     /// <summary>Ticks the bot had a pawn.</summary>
     public long ThinkTicks { get; private set; }
 
-    /// <summary>Last time the pawn lost health, and how much.</summary>
     /// <summary>What the bot decided and ran into lately (<see cref="AiEventLog"/>).</summary>
     public AiEventLog Events { get; } = new();
 
+    /// <summary>Last time the pawn lost health.</summary>
     public float HurtAt { get; private set; } = -100f;
 
-    /// <summary>When a team mate last fired within earshot or went down (mercs), and where he was.</summary>
+    /// <summary>
+    /// When something last called for a look (mercs), and where: a team mate fired within earshot or went down, or the
+    /// HUD named a switch that is being hacked (<see cref="AiObjectiveTap"/>).
+    /// </summary>
     public float MateAlertAt { get; private set; } = -100f;
 
     public FVector MateAlertPosition { get; private set; }
+
+    /// <summary>The HUD told this merc that something is going on at <paramref name="at"/>.</summary>
+    internal void HudAlert(FVector at)
+    {
+        MateAlertAt = World.Now;
+        MateAlertPosition = at;
+    }
 
     private float _mercAlertsAt = -100f;
     private readonly HashSet<SBasePawn> _matesDown = new(ReferenceEqualityComparer.Instance);
@@ -170,10 +179,6 @@ public sealed partial class AiController
         }
     }
 
-    public int HurtAmount { get; private set; }
-
-    /// <summary>HUD messages received since the brain last read them.</summary>
-    public List<AiMessage> Inbox => _messages;
 
     /// <summary>
     /// Held by a test: the bot writes idle input (no keys, the view kept) and neither perceives nor decides until
@@ -209,7 +214,7 @@ public sealed partial class AiController
         float now = World.Now;
         float dt = _lastTick < 0f ? Sim.DeltaTime : SvmMath.Clamp(now - _lastTick, 0f, 0.25f);
         _lastTick = now;
-        World.Messages.Take(Controller, _messages);
+
         if (Stopped)
         {
             TeamPlay.CancelOrder(now);
@@ -233,11 +238,7 @@ public sealed partial class AiController
         {
             if (_pawn is not null)
             {
-                Brain?.Reset();
-                Gadgets.Reset();
-                TeamPlay.CancelOrder(now);
-                World.Teams[Team & 1].Release(this);
-                _pawn = null;
+                Retire();
             }
 
             Memory.Decay(dt, Difficulty);
@@ -247,7 +248,7 @@ public sealed partial class AiController
 
         if (!ReferenceEquals(pawn, _pawn))
         {
-            TeamPlay.CancelOrder(now);
+            TeamPlay.Reset();
             _pawn = pawn;
             Taste = new AiTaste(_tastes.NextUInt());
             _stillOnLedgeSince = -1f;
@@ -260,6 +261,8 @@ public sealed partial class AiController
             }
             else if (Brain is null || (pawn is SPawnAttaque) != (Brain is SpyAi))
             {
+                // A changed side leaves the old brain behind: what it had borrowed goes back.
+                Brain?.Reset();
                 Brain = pawn is SPawnAttaque ? new SpyAi(this) : new MercAi(this);
             }
             else
@@ -271,7 +274,6 @@ public sealed partial class AiController
         if (pawn.Health < _lastHealth)
         {
             HurtAt = now;
-            HurtAmount = _lastHealth - pawn.Health;
         }
 
         _lastHealth = pawn.Health;
@@ -325,6 +327,19 @@ public sealed partial class AiController
         Stance(pawn, ref input, plan.Crouched, now);
         Apply(input);
         GoggleClip(now);
+    }
+
+    /// <summary>
+    /// The life is over, or the bot leaves the round: everything it holds of what the bots share goes back (claims, a
+    /// reserved cloud, a route search under way), and no team goal is carried on.
+    /// </summary>
+    internal void Retire()
+    {
+        Brain?.Reset();
+        Gadgets.Reset();
+        TeamPlay.Reset();
+        foreach (AiTeamBoard team in World.Teams) team.Release(this);
+        _pawn = null;
     }
 
     private void RecoverFromIdleHang(SBasePawn pawn, float now, ref AiPlan plan)

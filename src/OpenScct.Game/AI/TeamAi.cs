@@ -517,6 +517,27 @@ public sealed partial class TeamAi
         _follower?.Clear();
     }
 
+    /// <summary>A new life, or none: nothing of the last one's team play is carried on.</summary>
+    internal void Reset()
+    {
+        Goal = TeamGoal.None;
+        _target = null;
+        OrderRequester = null;
+        _orderDoors = null;
+        _boostLedge = null;
+        _boosted = null;
+        _doneTarget = null;
+        _offerFor = null;
+        _doneGoal = TeamGoal.None;
+        _doneAt = _failedPlanAt = _lastUse = -10f;
+        _gaveUpAt = _holdSince = _holdRestUntil = -100f;
+        _offerWatch = _stuckSince = _readySince = _pressSince = -1f;
+        _pressedCoop = _menuDownHeld = _backingOff = _gave = _thrown = _hoisted = false;
+        _nextDecision = 0f;
+        _mateHealth.Clear();
+        _follower?.Clear();
+    }
+
     // ---- acting -------------------------------------------------------------------------------------------------
 
     private bool Revive(SBasePawn pawn, float now, ref AiPlan plan)

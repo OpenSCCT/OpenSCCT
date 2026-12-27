@@ -119,6 +119,22 @@ public sealed class TeamAiTests
         Assert.Equal(1, b.Bot.TeamPlay.Done[(int)TeamGoal.Heal] + (b.Bot.TeamPlay.Goal == TeamGoal.Heal ? 1 : 0));
     }
 
+    /// <summary>A bot shot on its way to a mate does not take the errand up again in its next life.</summary>
+    [Fact]
+    public void ATeamGoalEndsWithTheLife()
+    {
+        PawnRig rig = Rig(PawnTeam.Spy, yaw: 0);
+        BotMate b = Setup(rig, V(-900f, 700f, 0f), 0);
+        rig.Pawn.Health = 40;
+        Assert.True(b.Run(10f, () => b.Bot.TeamPlay.Goal == TeamGoal.Heal), b.Bot.Status);
+        int health = b.Mate.Pawn.Health;
+        b.Mate.Pawn.Health = 0;
+        b.Bot.Tick();
+        Assert.Equal(TeamGoal.None, b.Bot.TeamPlay.Goal);
+        Assert.Null(b.Bot.TeamPlay.Target);
+        b.Mate.Pawn.Health = health;
+    }
+
     [Fact]
     public void TheBotTakesTheSpyMarkOffThePlayer()
     {
