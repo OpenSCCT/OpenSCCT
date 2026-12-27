@@ -255,7 +255,13 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         game?.UpdateTeamNumLives();
     }
 
-    public bool ChangeTeam(PlayerController controller, byte team)
+    public bool ChangeTeam(PlayerController controller, byte team) => ChangeTeam(controller, team, null);
+
+    /// <summary>
+    /// Moves a bot to the other side, as the bot <paramref name="becomes"/> describes: its skill, style and kit (the
+    /// name stays). Without one it stays the player it was, with the kit its new side deals it.
+    /// </summary>
+    public bool ChangeTeam(PlayerController controller, byte team, ServerBotSpec? becomes)
     {
         if (Of(controller) is not { } bot || controller is not SPlayerController pc || Host.World.Level.Info.Game is not SGameInfo game) return false;
         World?.Teams[bot.Team & 1].Release(bot);
@@ -278,6 +284,19 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
             pri.MyMeshNum = 0;
             pri.NumLives = team == 0 ? game.MatchInfo?.NumLivesATT ?? 1 : game.MatchInfo?.NumLivesDEF ?? 1;
         }
+        if (pc.Player is AiViewport seat)
+        {
+            // A kit chosen for the other side does not fit here (Loadouts passes over it).
+            if (becomes is not null) seat.Gear = becomes.Gear;
+            if (seat.KitNumber >= 0) seat.KitNumber = _kitsDealt[team & 1]++;
+        }
+
+        if (becomes is not null)
+        {
+            bot.Difficulty = becomes.Difficulty;
+            if (becomes.Style is { } style) bot.PlayAs(style);
+        }
+
         game.eventRestartPlayer(pc);
         game.UpdateTeamNumLives();
         return pc.Pawn is not null;

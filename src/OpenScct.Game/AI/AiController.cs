@@ -85,7 +85,15 @@ public sealed partial class AiController
     /// <summary>What the bot likes in this life (<see cref="AiTaste"/>); drawn anew with each pawn.</summary>
     public AiTaste Taste { get; private set; }
 
-    public AiPersonality Personality { get; }
+    public AiPersonality Personality { get; private set; }
+
+    /// <summary>Another style from now on, with the traits this bot would have had with it from the start.</summary>
+    public void PlayAs(AiStyle style)
+    {
+        if (style != Personality.Style)
+            Personality = AiPersonality.Create(style, World.Level.World.CreateRandom(1000 + Index, 78));
+    }
+
     public float DecisionPeriod => Difficulty.DecisionPeriod * Personality.Tempo;
     public float ReactionTime => Difficulty.ReactionTime * Personality.Reaction;
     public float Utility => Difficulty.GadgetUse * Personality.Utility;
