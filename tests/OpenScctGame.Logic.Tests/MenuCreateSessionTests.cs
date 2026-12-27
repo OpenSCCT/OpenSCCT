@@ -57,14 +57,14 @@ public sealed class MenuCreateSessionTests
     }
 
     [Fact]
-    public void OlderHostPreferencesUpgradeWhenStartingANewMatchAndRemoteRulesRemainExplicit()
+    public void OldSavedHostSetupsLoseTheirForcedExtraWeaponsAndNothingElse()
     {
         var previous = new LobbySetup { Map = "SteeE", Rifles = false, Sidearms = false, ResponsiveSmoke = false, TimeLimit = 11 };
-        var fresh = Page(previous.WithStandardFeatures());
-        Assert.True(fresh.Setup.Rifles && fresh.Setup.Sidearms);
-        Assert.False(fresh.Setup.ResponsiveSmoke);
-        Assert.True((previous with { ResponsiveSmoke = true }).WithStandardFeatures().ResponsiveSmoke);
-        Assert.Equal(previous.TimeLimit, fresh.Setup.TimeLimit);
+        LobbySetup old = previous.WithExtraWeapons(true) with { ResponsiveSmoke = true, SpyLives = 7 };
+        string upgraded = LobbySetup.WithoutOldWeaponDefaults(old.ToOptions());
+        Assert.Equal(old.WithExtraWeapons(false).ToOptions(), upgraded);
+        Assert.Equal(old.WithExtraWeapons(false), LobbySetup.FromOptions(upgraded));
+        Assert.False(LobbySetup.FromOptions("?MapName=SteeE").ExtraWeapons);
 
         var remote = Page(previous);
         remote.SelectMode(EGameMode.GM_DiskHunt);

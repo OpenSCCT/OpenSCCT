@@ -81,10 +81,11 @@ public sealed record PlaySettings
 
     public PlayRules Rules { get; init; } = PlayRules.MapSettings;
 
-    public bool Sidearms { get; init; } = true;
+    /// <summary>Mercs carry a pistol too (off, as in the original).</summary>
+    public bool Sidearms { get; init; }
 
-    /// <summary>Allow the additional mercenary rifles.</summary>
-    public bool Rifles { get; init; } = true;
+    /// <summary>The added merc guns replace the three original ones (off by default).</summary>
+    public bool Rifles { get; init; }
 
     /// <summary>Use the shared responsive smoke field for this local match.</summary>
     public bool ResponsiveSmoke { get; init; }

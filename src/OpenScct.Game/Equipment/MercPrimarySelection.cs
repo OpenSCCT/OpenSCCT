@@ -7,45 +7,72 @@ using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.Equipment;
 
-/// <summary>Primary weapons offered to players. Original class references also serve scripted inventory and replays.</summary>
+/// <summary>
+/// The primary weapons mercs get. Normally these are the original game's three guns. The host's "Extra weapons" rule
+/// (<c>SvmRifles</c>, off by default) replaces them with the added guns. Either way a request for a gun of the other
+/// set gives its counterpart, so saved loadouts, bot profiles and older clients need no change.
+/// </summary>
 public static class MercPrimarySelection
 {
+    public const string Rifle = "SBase.SWeaponDefense";
+    public const string Uzi = "SBase.SWeaponDefense_Uzi";
+    public const string OriginalShotgun = "SBase.SWeaponDefense_Shotgun";
     public const string Smg = "Svm.CompactSMG";
     public const string Shotgun = "Svm.PumpShotgun";
 
     private static readonly Dictionary<string, string> Replacements = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["SBase.SWeaponDefense"] = WeaponAttachments.M4,
-        ["SBase.SWeaponDefense_Uzi"] = Smg,
-        ["SBase.SWeaponDefense_Shotgun"] = Shotgun,
+        [Rifle] = WeaponAttachments.M4,
+        [Uzi] = Smg,
+        [OriginalShotgun] = Shotgun,
     };
 
     public static bool IsLegacy(string? path) => path is not null && Replacements.ContainsKey(path);
 
-    public static string SavedPreference(string? path)
+    /// <summary>Whether the match has the added guns.</summary>
+    public static bool ExtraWeapons(PlayerController? controller) => controller?.GameReplicationInfo?.RiflesEnabled == true;
+
+    /// <summary>The saved choice, or the original rifle when nothing is saved. An added gun stays saved while a match cannot use it.</summary>
+    public static string SavedPreference(string? path) => path?.Trim() is { Length: > 0 } chosen ? chosen : Rifle;
+
+    /// <summary>The original gun an added one stands for: the Uzi, the shotgun or, for every rifle, the rifle.</summary>
+    public static string Original(string? path)
     {
-        string chosen = path?.Trim() ?? "";
-        if (chosen.Length == 0) return WeaponAttachments.M4;
-        return Replacements.GetValueOrDefault(chosen, chosen);
+        string chosen = SavedPreference(path);
+        if (MercRifles.Find(chosen) is not { } added) return chosen;
+        return ReferenceEquals(added, MercRifles.CompactSmg) ? Uzi :
+            ReferenceEquals(added, MercRifles.PumpShotgun) ? OriginalShotgun : Rifle;
     }
 
-    public static bool RequiresRifleOption(string? path) => MercRifles.Find(path) is { IsStandard: false };
+    /// <summary>True for the added guns, which a match has only with the "Extra weapons" rule.</summary>
+    public static bool RequiresRifleOption(string? path) => MercRifles.Find(path) is not null;
 
-    public static string[] Catalogue(IEnumerable<string> teamWeapons, bool riflesEnabled) =>
-        teamWeapons.Where(w => !string.IsNullOrEmpty(w) && !IsLegacy(w) && (riflesEnabled || !RequiresRifleOption(w)))
-            .OrderBy(RequiresRifleOption).ThenBy(EquipmentUnlocks.RequiredLevel).ToArray();
+    /// <summary>The guns a side's list offers under the rule: the original ones in the team's order, or the added ones.</summary>
+    public static string[] Catalogue(IEnumerable<string> teamWeapons, bool riflesEnabled)
+    {
+        var weapons = teamWeapons.Where(w => !string.IsNullOrEmpty(w) && Offered(w, riflesEnabled));
+        return riflesEnabled
+            ? weapons.OrderBy(w => MercRifles.Find(w) is { IsStandard: false }).ThenBy(EquipmentUnlocks.RequiredLevel).ToArray()
+            : weapons.ToArray();
+    }
 
-    /// <summary>Keep the player's selection or its replacement, then prefer an eligible M4 or stock SMG.</summary>
-    public static string Choose(string? requested, IEnumerable<string> candidates, Func<string, bool> allowed)
+    private static bool Offered(string path, bool extraWeapons) => extraWeapons ? !IsLegacy(path) : !RequiresRifleOption(path);
+
+    /// <summary>
+    /// The player's selection or its counterpart in the match's set. When that is not allowed: the original rifle, or
+    /// with the added guns an eligible M4 or the compact SMG.
+    /// </summary>
+    public static string Choose(string? requested, IEnumerable<string> candidates, Func<string, bool> allowed, bool extraWeapons)
     {
         requested = SavedPreference(requested);
+        requested = extraWeapons ? Replacements.GetValueOrDefault(requested, requested) : Original(requested);
         string fallback = "";
         int priority = int.MaxValue;
         foreach (string path in candidates)
         {
-            if (string.IsNullOrEmpty(path) || IsLegacy(path) || !allowed(path)) continue;
+            if (string.IsNullOrEmpty(path) || !Offered(path, extraWeapons) || !allowed(path)) continue;
             if (string.Equals(requested, path, StringComparison.OrdinalIgnoreCase)) return path;
-            int rank = string.Equals(path, WeaponAttachments.M4, StringComparison.OrdinalIgnoreCase) ? 0 :
+            int rank = string.Equals(path, extraWeapons ? WeaponAttachments.M4 : Rifle, StringComparison.OrdinalIgnoreCase) ? 0 :
                 string.Equals(path, Smg, StringComparison.OrdinalIgnoreCase) ? 1 : 2;
             if (rank < priority)
             {
@@ -59,7 +86,8 @@ public static class MercPrimarySelection
     public static ClassRef Resolve(ClassRef requested, STeamInfo team, PlayerController? controller)
     {
         bool Allowed(string path) => EquipmentUnlocks.Available(controller, path);
-        string chosen = Choose(requested.Path, team.ClassWeapon.Select(w => w.Path ?? ""), Allowed);
+        string chosen = Choose(requested.Path, team.ClassWeapon.Select(w => w.Path ?? ""), Allowed,
+            ExtraWeapons(controller));
         if (chosen.Length > 0) return new(chosen);
 
         // A custom team may explicitly contain only a legacy weapon.

@@ -43,8 +43,15 @@ public sealed class BotLineupModelTests
         Assert.Equal("SBase.SGadFlareLauncher", model.Bot.Gadgets[3]);
         model.UseUsualGadgets();
         Assert.True(model.Bot.IsDefault);
+        Assert.Equal([MercPrimarySelection.Rifle, MercPrimarySelection.Uzi, MercPrimarySelection.OriginalShotgun], model.Gear(model.Bot).Weapons);
+        model.ChooseWeapon("Svm.AK47");
+        Assert.Equal(MercPrimarySelection.Rifle, model.Gear(model.Bot).ChosenWeapon);
+        Assert.Contains(CosmeticSlot.GunAr, model.LookSlots); // What he carries here: the original rifle.
+
+        model = new BotLineupModel(BotLineup.Empty, Setup.WithExtraWeapons(true), 0, 0);
+        model.Select((1, 1));
         model.ChooseWeapon(MercPrimarySelection.Shotgun);
-        Assert.Equal([CosmeticSlot.Body, CosmeticSlot.Light], model.LookSlots); // The new shotgun has no finishes.
+        Assert.Equal([CosmeticSlot.Body, CosmeticSlot.Light], model.LookSlots); // The added shotgun has no finishes.
         model.ChooseWeapon("Svm.AK47");
         Assert.Contains(CosmeticSlot.AK47, model.LookSlots);
     }

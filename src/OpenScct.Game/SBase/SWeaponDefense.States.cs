@@ -38,7 +38,7 @@ public partial class SWeaponDefense
 
     /// <summary>
     /// The start of a reload: the sound, the reload clip, the third-person action (the shotgun passes its shell
-    /// count's, or -1 for none), hides the reticle and posts the message. <paramref name="ClearFlash"/> also stops the
+    /// count's, or -1 for none), hides the reticle (an original gun's laser goes off too) and posts the message. <paramref name="ClearFlash"/> also stops the
     /// low-ammo flash.
     /// </summary>
     private protected void ReloadBegin(float MessageTime, int Action = SBasePawn.SA_RELOAD, bool ClearFlash = true)
@@ -57,6 +57,8 @@ public partial class SWeaponDefense
         if (OwnerPC is { } pc)
         {
             pc.bNoReticule = true;
+            // The added guns keep their fitted laser on while they reload.
+            if (WeaponAttachments.IsOriginal(this)) pc.EteintLaser();
             if (ClearFlash && pc.myHUD is SHud hud)
             {
                 hud.bReticuleFlash = false;
@@ -92,6 +94,7 @@ public partial class SWeaponDefense
         ViewAnim.Stop(ACTIONCHANNEL);
         if (OwnerPC is { } pc)
         {
+            if (WeaponAttachments.IsOriginal(this)) pc.RallumeLaserEteint();
             pc.bNoReticule = false;
         }
     }

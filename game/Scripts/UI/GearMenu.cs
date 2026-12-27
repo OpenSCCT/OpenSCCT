@@ -117,8 +117,8 @@ public partial class GearMenu : MenuPage
         kit.AddChild(Text("YOUR LOADOUT", 13, Muted));
         string primary = m.Spy ? Loadouts.SpyWeapon.Path ?? "" : m.ChosenWeapon;
         Slot(kit, "Weapon", "PRIMARY WEAPON", primary, Category.Primary, 0, m.Spy);
-        if (!m.Spy) Slot(kit, "Sidearm", "SIDEARM", m.ChosenSidearm, Category.Sidearm, 0, !m.SidearmsEnabled);
-        else kit.AddChild(Text("Cloak is standard equipment.\nIt uses no gadget slot.", 13, Muted));
+        if (!m.Spy && m.SidearmsEnabled) Slot(kit, "Sidearm", "SIDEARM", m.ChosenSidearm, Category.Sidearm, 0, false);
+        if (m.Spy) kit.AddChild(Text("Cloak is standard equipment.\nIt uses no gadget slot.", 13, Muted));
         kit.AddChild(new HSeparator());
         for (int i = 0; i < 4; i++)
             Slot(kit, "Slot" + (i + 1), "GADGET " + (i + 1) +
@@ -130,7 +130,9 @@ public partial class GearMenu : MenuPage
         main.AddChild(centre);
         string caption = _category switch { Category.Primary => "PRIMARY WEAPONS", Category.Sidearm => "SIDEARMS", _ => "GADGETS  /  SLOT " + (_slot + 1) };
         centre.AddChild(Text(caption, 15, Accent));
-        centre.AddChild(Text(_category == Category.Primary ? "Select a weapon. Use your Scope binding to aim down its sights." :
+        centre.AddChild(Text(_category == Category.Primary ? m.RiflesEnabled
+                ? "Select a weapon. Use your Scope binding to aim down its sights."
+                : "Select a weapon. All three have a laser sight. The FN2000 also has a scope." :
             _category == Category.Sidearm ? "Your sidearm has its own slot." : "Equipped gadgets swap slots when selected again.", 13, Muted));
 
         bool wide = width >= 1170;
@@ -176,7 +178,7 @@ public partial class GearMenu : MenuPage
         bool active = _category == category && (category != Category.Gadget || _slot == slot);
         var button = new Button { Name = nodeName, Alignment = HorizontalAlignment.Left, CustomMinimumSize = new Vector2(0, 67),
             SizeFlagsHorizontal = SizeFlags.ExpandFill, Disabled = disabled,
-            TooltipText = disabled ? category == Category.Sidearm ? "Sidearms are disabled for this session." : "This slot is unavailable." : GearMenuModel.NameOf(path) };
+            TooltipText = disabled ? "This slot is unavailable." : GearMenuModel.NameOf(path) };
         Style(button, active);
         var box = Column(0);
         Fill(button, box, 13);
@@ -226,7 +228,8 @@ public partial class GearMenu : MenuPage
         stack.AddChild(Text(GearMenuModel.NameOf(path), 17, allowed ? TextColour : Muted));
         string sub = !allowed && m.RequiredLevel(path) > 0 ? "REQUIRES LEVEL " + m.RequiredLevel(path) :
             MercRifles.Find(path) is { } rifle ? $"{rifle.Magazine} RDS  /  {rifle.Rpm} RPM" :
-            Sidearms.Find(path) is { } sidearm ? "LEVEL " + sidearm.Level : Item(path) is { CanQuickLaunch: true } ? "QUICK USE" : "FIELD EQUIPMENT";
+            Sidearms.Find(path) is { } sidearm ? "LEVEL " + sidearm.Level :
+            Item(path) is SWeaponDefense gun ? $"{gun.ClipMaxAmmo} RDS  /  {MathF.Round(60f / gun.RateOfFire)} RPM" : Item(path) is { CanQuickLaunch: true } ? "QUICK USE" : "FIELD EQUIPMENT";
         stack.AddChild(Text(sub, 10, Muted));
         card.MouseEntered += () => ShowDetails(path);
         card.FocusEntered += () => ShowDetails(path);
@@ -276,7 +279,7 @@ public partial class GearMenu : MenuPage
             }
             _details.AddChild(Text(weapon is SWeaponDefense_Shotgun
                 ? "Maximum if all 9 pellets hit the same zone. Spread usually reduces damage."
-                : "Against a standing Spy. Limbs deal less damage. Damage falls continuously with distance.", 11, Muted));
+                : "Against a standing Spy. Limbs deal less damage. Damage falls with distance.", 11, Muted));
             Stat("MAGAZINE / RESERVE", $"{weapon.ClipMaxAmmo} / {weapon.MaxAmmo - weapon.ClipMaxAmmo}");
             Stat("RATE OF FIRE", rifle?.BurstDefault == true ? "667 auto / 800 burst RPM" : MathF.Round(60f / weapon.RateOfFire) + " RPM");
             float reload = rifle?.ReloadSeconds ?? Sidearms.Find(path)?.ReloadSeconds ??
@@ -285,6 +288,7 @@ public partial class GearMenu : MenuPage
                 Stat("RELOAD / EMPTY", $"{reload:0.00} / {emptyReload:0.00} s");
             else
                 Stat("RELOAD", reload.ToString("0.00") + " s");
+            if (WeaponAttachments.IsOriginal(weapon) && weapon.bCanSnipe) Stat("THROUGH THE SCOPE", "Head shot kills");
             Stat("SIGHTS", rifle is null ? weapon.bCanSnipe ? "Scope" : "Hip fire" : rifle.Id == "M4A1S" ? "Red dot" : "Iron sights");
             if (_model!.RequiredLevel(path) > 0) Stat("UNLOCK", "Level " + _model.RequiredLevel(path));
         }

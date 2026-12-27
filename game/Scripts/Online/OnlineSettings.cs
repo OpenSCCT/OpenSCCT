@@ -29,6 +29,12 @@ public sealed class OnlineSettings
     /// </summary>
     private const int MasterDefaultsVersion = 1;
 
+    /// <summary>
+    /// Raised when a rule's default changes in a way the saved setup must follow once: 1 turns off the extra weapons,
+    /// which every older file holds as on (<see cref="OpenScct.Server.Online.LobbySetup.WithoutOldWeaponDefaults"/>).
+    /// </summary>
+    private const int SetupVersion = 1;
+
     private static OnlineSettings? _current;
 
     /// <summary>
@@ -159,6 +165,12 @@ public sealed class OnlineSettings
                 s.HostMaxPlayers != OpenScct.Server.Online.LobbySetup.DefaultMaxPlayers).AsBool();
 
             s.HostSetup = file.GetValue("host", "setup", s.HostSetup).AsString();
+            if (file.GetValue("host", "setup_version", 0).AsInt32() < SetupVersion)
+            {
+                s.HostSetup = OpenScct.Server.Online.LobbySetup.WithoutOldWeaponDefaults(s.HostSetup);
+                upgraded = true;
+            }
+
             s.HostBots = file.GetValue("host", "bots", s.HostBots).AsString();
             s.HostListed = file.GetValue("host", "listed", s.HostListed).AsBool();
             s.HostOffline = file.GetValue("host", "offline", s.HostOffline).AsBool();
@@ -212,6 +224,7 @@ public sealed class OnlineSettings
         file.SetValue("host", "max_players", HostMaxPlayers);
         file.SetValue("host", "players_chosen", HostPlayersChosen);
         file.SetValue("host", "setup", HostSetup);
+        file.SetValue("host", "setup_version", SetupVersion);
         file.SetValue("host", "bots", HostBots);
         file.SetValue("host", "listed", HostListed);
         file.SetValue("host", "offline", HostOffline);

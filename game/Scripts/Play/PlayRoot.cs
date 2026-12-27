@@ -77,6 +77,8 @@ public sealed record PlayConfig
             Bots = options.PlayBots,
             Difficulty = options.PlayDifficulty,
             MatchPlayers = options.PlayPlayers,
+            Rifles = options.Rifles,
+            Sidearms = options.Sidearms,
             ResponsiveSmoke = options.ResponsiveSmoke,
             UnlimitedGear = options.Practice,
             OfflineRules = options.Practice,
@@ -512,7 +514,7 @@ public partial class PlayRoot : Node3D
             LoadTimer.Mark("play.pawn-views");
             PlaySettings built = Session.Settings;
             var needs = FirstPersonNeeds.Of(Config.Demo is not null, Session.IsRemote, built.Side == PlaySide.Merc,
-                built.Mode, built.Sidearms, Session.Client.World.Level);
+                built.Mode, built.Sidearms, built.Rifles, Session.Client.World.Level);
             FirstPerson.Preload(needs);
             LoadTimer.Mark("play.sidearms");
             SpyFirstPerson = new SpyFirstPersonView { Map = Map, SharedRoot = Map.SharedRoot };

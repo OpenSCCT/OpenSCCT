@@ -85,20 +85,20 @@ public sealed class EquipmentUnlockMenuSmoke : SmokeTest
         }
         if (++_frames < 12) return SmokeResult.Running;
         _frames = 0;
-        if (_host.FindChild("RiflesCheck", true, false) is not CheckBox check || !check.IsVisibleInTree())
-            return SmokeResult.Fail("Additional rifles host checkbox is missing");
+        if (_host.FindChild("ExtraWeaponsCheck", true, false) is not CheckBox check || !check.IsVisibleInTree())
+            return SmokeResult.Fail("Extra weapons host checkbox is missing");
         if (!_hostPrepared)
         {
-            if (_case == Cases.Length * 2 && (_host.Model!.Setup.Rifles || check.ButtonPressed))
-                return SmokeResult.Fail("Rifles default to enabled");
+            if (_case == Cases.Length * 2 && (_host.Model!.Setup.ExtraWeapons || check.ButtonPressed))
+                return SmokeResult.Fail("Extra weapons default to enabled");
             check.ButtonPressed = true;
             for (Node? parent = check.GetParent(); parent is not null; parent = parent.GetParent())
                 if (parent is ScrollContainer scroll) scroll.EnsureControlVisible(check);
             _hostPrepared = true;
             return SmokeResult.Running;
         }
-        if (!_host.Model!.Setup.Rifles) return SmokeResult.Fail("Rifle checkbox does not update host rules");
-        MenuPage.Shot(_host, $"rifle-host-option-{size.X}x{size.Y}");
+        if (!_host.Model!.Setup.Rifles || !_host.Model.Setup.Sidearms) return SmokeResult.Fail("Extra weapons checkbox does not update host rules");
+        MenuPage.Shot(_host, $"extra-weapons-host-option-{size.X}x{size.Y}");
         check.ButtonPressed = false;
         _host.QueueFree();
         _host = null;

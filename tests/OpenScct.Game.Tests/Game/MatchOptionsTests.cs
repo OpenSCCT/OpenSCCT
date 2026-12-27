@@ -211,7 +211,7 @@ public class MatchOptionsTests
     }
 
     [Theory]
-    [InlineData("", false, true)]
+    [InlineData("", false, false)]
     [InlineData("?SvmResponsiveSmoke=0?SvmRifles=0?SvmSidearms=0", false, false)]
     [InlineData("?SvmResponsiveSmoke=1?SvmRifles=1?SvmSidearms=1", true, true)]
     public void SmokeAndEquipmentRulesAreCopiedToReplicationInfo(string options, bool responsiveSmoke, bool enabled)

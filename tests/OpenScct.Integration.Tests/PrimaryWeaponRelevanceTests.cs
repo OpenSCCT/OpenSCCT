@@ -21,7 +21,7 @@ public sealed class PrimaryWeaponRelevanceTests
     [Theory]
     [InlineData(WeaponAttachments.M4, 30, 80)]
     [InlineData("Svm.Galil", 30, 105)]
-    [InlineData("SBase.SWeaponDefense_Uzi", 30, 300)]
+    [InlineData("SBase.SWeaponDefense_Uzi", 60, 300)]
     [InlineData("Svm.CompactSMG", 30, 100)]
     [InlineData("Svm.PumpShotgun", 6, 44)]
     [InlineData("Svm.BoltRifle", 5, 40)]
@@ -29,6 +29,8 @@ public sealed class PrimaryWeaponRelevanceTests
     public void OwnerObserverAndLateJoinerReceiveBothWeaponMasksAndMagazineCapacity(string gun, int capacity, int reserve)
     {
         int primaryMask = capacity == 30 ? WeaponAttachments.Acog | WeaponAttachments.ExtendedMagazine : WeaponAttachments.Acog;
+        int requested = primaryMask;
+        if (WeaponAttachments.Supported(gun) == 0) primaryMask = WeaponAttachments.Laser; // an original gun has only its built-in laser
         const int sidearmMask = WeaponAttachments.RedDot;
         var clock = new VirtualClock();
         var network = new SimLinkNetwork(clock, 1853, SimLinkProfile.Get("100"));
@@ -67,7 +69,7 @@ public sealed class PrimaryWeaponRelevanceTests
         for (int i = 0; i < 10; i++) WeaponCareer.RecordKill(pc, pistol);
         PawnInventory.DeleteAllInventory(pawn);
         Loadouts.OpenGrant(pawn, EGameMode.GM_Multi);
-        Loadouts.ServerSpawnWeapon(owner, new ClassRef(gun), primaryMask);
+        Loadouts.ServerSpawnWeapon(owner, new ClassRef(gun), requested);
         Tick(90);
         Assert.Equal(primaryMask, observer.PrimaryAttachmentMask);
         Assert.Null(observer.PrimaryWeapon);

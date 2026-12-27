@@ -61,8 +61,8 @@ public sealed class RifleTests
     {
         (_, _, SWeaponDefense rifle) = Merc();
         Assert.Equal(Selected, rifle.GetStateName());
-        Assert.Equal(20, rifle.ClipAmmo);
-        Assert.Equal(120, rifle.Ammo);
+        Assert.Equal(25, rifle.ClipAmmo);
+        Assert.Equal(125, rifle.Ammo);
         Assert.Equal(SRateOfFireMode.ROF_Auto, rifle.ROFMode);
     }
 
@@ -110,14 +110,14 @@ public sealed class RifleTests
         pc.bFire = 1;
         rifle.eventFire(1f);
         Assert.Equal(Firing, rifle.GetStateName());
-        Assert.Equal(19, rifle.ClipAmmo);
-        Assert.Equal(119, rifle.Ammo);
+        Assert.Equal(24, rifle.ClipAmmo);
+        Assert.Equal(124, rifle.Ammo);
         scene.Run(0.45f);
-        Assert.Equal(17, rifle.ClipAmmo);
+        Assert.Equal(22, rifle.ClipAmmo);
         pc.bFire = 0;
         scene.Run(0.25f);
         Assert.Equal(Selected, rifle.GetStateName());
-        Assert.Equal(17, rifle.ClipAmmo);
+        Assert.Equal(22, rifle.ClipAmmo);
     }
 
     [Fact]
@@ -311,7 +311,7 @@ public sealed class RifleTests
         pc.bFire = 1;
         rifle.eventFire(1f);
         scene.Run(1f);
-        Assert.Equal(17, rifle.ClipAmmo);
+        Assert.Equal(22, rifle.ClipAmmo);
         Assert.Equal(Selected, rifle.GetStateName());
     }
 
@@ -324,7 +324,7 @@ public sealed class RifleTests
         rifle.ROF_Single(true);
         rifle.eventFire(1f);
         rifle.eventFire(1f);
-        Assert.Equal(19, rifle.ClipAmmo);
+        Assert.Equal(24, rifle.ClipAmmo);
         Assert.Equal(SRateOfFireMode.ROF_Auto, rifle.PreviousROFMode);
     }
 
@@ -339,7 +339,7 @@ public sealed class RifleTests
         rifle.eventFire(1f);
         Assert.Equal(10, rifle.ClipAmmo);
         scene.Run(2.2f);
-        Assert.Equal(20, rifle.ClipAmmo);
+        Assert.Equal(25, rifle.ClipAmmo);
         Assert.Equal(110, rifle.Ammo);
         Assert.Equal(Selected, rifle.GetStateName());
     }
@@ -371,8 +371,8 @@ public sealed class RifleTests
         Assert.True(rifle.eventFullReload());
         Assert.Equal(FullReloading, rifle.GetStateName());
         scene.Run(2.2f);
-        Assert.Equal(120, rifle.Ammo);
-        Assert.Equal(20, rifle.ClipAmmo);
+        Assert.Equal(125, rifle.Ammo);
+        Assert.Equal(25, rifle.ClipAmmo);
     }
 
     [Fact]

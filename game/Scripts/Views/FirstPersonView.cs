@@ -54,7 +54,7 @@ public partial class FirstPersonView : Node3D
         {
             foreach (string primary in new[] { "SWeaponFirst.1DEF_01", "SWeaponFirst.1DEF_Uzi", "SWeaponFirst.1DEF_shotgun" })
                 ahead.Add(SkeletalModel.FindGlb(primary, shared));
-            foreach (var rifle in MercRifles.All)
+            if (needs.Rifles) foreach (var rifle in MercRifles.All)
             {
                 ahead.Add(SkeletalModel.FindGlb(rifle.Asset + "_first", shared));
                 ahead.Add(SkeletalModel.FindGlb(rifle.Asset, shared));
@@ -75,7 +75,7 @@ public partial class FirstPersonView : Node3D
         {
             foreach (string primary in new[] { "SWeaponFirst.1DEF_01", "SWeaponFirst.1DEF_Uzi", "SWeaponFirst.1DEF_shotgun" })
                 Load(primary);
-            foreach (var rifle in MercRifles.All)
+            if (needs.Rifles) foreach (var rifle in MercRifles.All)
             {
                 Load(rifle.Asset + "_first");
                 if (SkeletalModel.FindGlb(rifle.Asset, shared) is { } world) SkeletalModel.Load(world).Root.Free();
@@ -403,35 +403,35 @@ public partial class FirstPersonView : Node3D
 /// <param name="Merc">The merc's guns in first person: the local player can be a merc, or a demo shows observed mercs.</param>
 /// <param name="Spy">The spy's eye-view P190: the local player can be a spy in a live round.</param>
 /// <param name="Sidearms">The session can give mercs pistols, or its rules have not arrived yet.</param>
-public readonly record struct FirstPersonNeeds(bool Merc, bool Spy, bool Sidearms)
+public readonly record struct FirstPersonNeeds(bool Merc, bool Spy, bool Sidearms, bool Rifles)
 {
     /// <summary>Everything, as every match read before.</summary>
-    public static readonly FirstPersonNeeds All = new(true, true, true);
+    public static readonly FirstPersonNeeds All = new(true, true, true, true);
 
     /// <summary>
     /// The needs of a round. Offline the local player keeps the side he asked for (no Switch Team, no travel); a remote
     /// round can move him to the other side (the hub's side change, practice Switch Team), so it keeps both. Merc
     /// Deathmatch puts everyone on the mercs. A demo draws observed mercs' guns and never the spy eye view
-    /// (PlayRoot draws it only without FirstPersonOverride). Pistols exist only with SvmSidearms
-    /// (SidearmEquipment.Available): offline that is the host's own option, remote the replicated rules when they are
+    /// (PlayRoot draws it only without FirstPersonOverride). Pistols exist only with SvmSidearms and the added guns only
+    /// with SvmRifles (SidearmEquipment.Available, MercPrimarySelection.ExtraWeapons): offline that is the host's own option, remote the replicated rules when they are
     /// already here, else they are assumed.
     /// </summary>
-    public static FirstPersonNeeds Of(bool demo, bool remote, bool merc, string? mode, bool sidearms, Level level)
+    public static FirstPersonNeeds Of(bool demo, bool remote, bool merc, string? mode, bool sidearms, bool rifles, Level level)
     {
         ArgumentNullException.ThrowIfNull(level);
         bool mercsOnly = OpenScct.Server.MapCatalog.ModeOfKey(mode) == EGameMode.GM_MercDeathMatch;
         bool mayBeMerc = demo || mercsOnly || remote || merc;
         bool mayBeSpy = !demo && !mercsOnly && (remote || !merc);
-        bool pistols = !remote && !demo ? sidearms : RulesAllowSidearms(level) ?? true;
-        return new FirstPersonNeeds(mayBeMerc, mayBeSpy, pistols);
+        (bool Sidearms, bool Rifles) added = !remote && !demo ? (sidearms, rifles) : AddedWeapons(level) ?? (true, true);
+        return new FirstPersonNeeds(mayBeMerc, mayBeSpy, added.Sidearms, added.Rifles);
     }
 
     // The client's replicated game rules, or null before they arrive.
-    private static bool? RulesAllowSidearms(Level level)
+    private static (bool Sidearms, bool Rifles)? AddedWeapons(Level level)
     {
-        if (level.Info.GRI is { bDeleteMe: false } rules) return rules.SidearmsEnabled;
+        if (level.Info.GRI is { bDeleteMe: false } rules) return (rules.SidearmsEnabled, rules.RiflesEnabled);
         foreach (GameReplicationInfo info in level.AllActors<GameReplicationInfo>())
-            if (!info.bDeleteMe) return info.SidearmsEnabled;
+            if (!info.bDeleteMe) return (info.SidearmsEnabled, info.RiflesEnabled);
         return null;
     }
 }

@@ -473,8 +473,7 @@ public partial class CombatFxView : Node3D
 
         bool pistol = source is MercSidearm or MercSidearmDummy;
         // Only the suppressed pistol hides its flash. The M4A1-S is as loud as every rifle until a suppressor is fitted
-        // (MercRifles.NoiseScale), and it is the gun every merc and bot carries unless another is chosen, so it flashes
-        // as the original's rifle does.
+        // (MercRifles.NoiseScale). It flashes as the original's rifle does.
         bool suppressed = source is MercSidearm { Kind: 0 } or MercSidearmDummy { Kind: 0 };
         bool revolver = source is MercSidearm { Kind: 2 } or MercSidearmDummy { Kind: 2 };
         if (!suppressed) Add("SBase.SMuzzleGenerique", pistol ? 0.6f : 1.5f + (rng.Next() * 2f), firstPerson ? new FVector(3.5f + (rng.Next() * 2f), 1f, 1f) : new FVector(1f, 1f, 1f));

@@ -270,8 +270,9 @@ public static class Loadouts
             return;
         }
 
-        // Older clients can still send their former primary directly during the initial kit exchange.
-        if (Pawn is SPAWNDEFENSE && MercPrimarySelection.IsLegacy(Class.Path) &&
+        // Older clients, saved loadouts and bot profiles can name a gun of the set this match does not use.
+        if (Pawn is SPAWNDEFENSE && (MercPrimarySelection.ExtraWeapons(Pawn.Controller as PlayerController)
+                ? MercPrimarySelection.IsLegacy(Class.Path) : MercPrimarySelection.RequiresRifleOption(Class.Path)) &&
             (Pawn.Controller as PlayerController)?.GameReplicationInfo?.bTutorMode != true &&
             Team(Pawn) is { ClassWeapon.Count: > 0 } team)
         {
@@ -292,7 +293,7 @@ public static class Loadouts
             {
                 int granted = cls == Class ? WeaponAttachments.Granted(Pawn, cls.Path, attachments) : 0;
                 WeaponAttachments.Apply(gun, granted);
-                Pawn.PrimaryAttachmentMask = granted;
+                Pawn.PrimaryAttachmentMask = gun.AttachmentMask;
             }
             weapon.GiveTo(Pawn);
             if (Stats(Pawn) is { } stats && ReferenceEquals(weapon.Owner, Pawn)) stats.Weapon = cls.Path ?? string.Empty;

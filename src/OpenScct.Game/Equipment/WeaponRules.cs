@@ -46,21 +46,39 @@ public static class WeaponRules
         return SvmMath.Trunc(DistanceDamageFloat(Weapon, d));
     }
 
-    /// <summary>CS2-style exponential falloff per 500 Source inches (12.7 m / 1270 SCCT units).</summary>
-    // Rifle range modifiers and cycle times: GameTracking-CS2/game/csgo/pak01_dir/scripts/weapons.vdata.
-    public static float DistanceDamageFloat(SWeaponDefense weapon, float distance) =>
-        weapon.BaseDamage * weapon.CMax * SvmMath.Pow(RangeModifier(weapon), System.Math.Max(0f, distance) / 1270f);
+    /// <summary>
+    /// The factor of one shotgun pellet (merc-guns.md rule 7.6): as <see cref="DistanceFactor"/>, with a flat CMax
+    /// before DistCac.
+    /// </summary>
+    public static float PelletFactor(SWeaponDefense w, float d) => d < w.DistCac
+        ? w.CMax
+        : DistanceFactor(d, w.CMax, w.CoefCaC, w.CoefMed, w.CoefMin, w.DistCac, w.DistMed, w.DistLoin);
 
+    /// <summary>
+    /// The damage before truncation. The three original guns use their decoded distance bands. The added guns and the
+    /// pistols lose damage continuously (CS2-style exponential falloff per 500 Source inches, 1270 SCCT units).
+    /// </summary>
+    // Rifle range modifiers and cycle times: GameTracking-CS2/game/csgo/pak01_dir/scripts/weapons.vdata.
+    public static float DistanceDamageFloat(SWeaponDefense weapon, float distance)
+    {
+        if (!WeaponAttachments.IsOriginal(weapon))
+            return weapon.BaseDamage * weapon.CMax * SvmMath.Pow(RangeModifier(weapon), System.Math.Max(0f, distance) / 1270f);
+        return weapon.BaseDamage * (weapon is SWeaponDefense_Shotgun
+            ? PelletFactor(weapon, distance)
+            : DistanceFactor(distance, weapon.CMax, weapon.CoefCaC, weapon.CoefMed, weapon.CoefMin, weapon.DistCac,
+                weapon.DistMed, weapon.DistLoin));
+    }
+
+    /// <summary>The continuous falloff of an added gun or a pistol.</summary>
     public static float RangeModifier(SWeaponDefense weapon) => weapon switch
     {
         Svm.MercRifle rifle => rifle.Definition.RangeModifier,
-        SWeaponDefense_Shotgun => .7f,
-        SWeaponDefense_Uzi => .87f,
+        Svm.PumpShotgun => MercRifles.PumpShotgun.RangeModifier,
         MercSidearm { Kind: (int)SidearmKind.Automatic } => .85f,
         MercSidearm { Kind: (int)SidearmKind.Magnum44 } => .94f,
         MercSidearm { Kind: (int)SidearmKind.DesertEagle } => .81f,
         MercSidearm => .91f,
-        _ => .98f,
+        _ => 1f,
     };
 
     /// <summary>

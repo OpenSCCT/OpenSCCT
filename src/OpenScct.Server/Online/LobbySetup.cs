@@ -148,17 +148,30 @@ public sealed record LobbySetup
     /// </summary>
     public bool Practice { get; init; }
 
-    /// <summary>Allow mercenary sidearms in this session.</summary>
-    public bool Sidearms { get; init; } = true;
+    /// <summary>Mercs carry a pistol beside their primary. Part of <see cref="ExtraWeapons"/>.</summary>
+    public bool Sidearms { get; init; }
 
-    /// <summary>Allow the additional mercenary rifles.</summary>
-    public bool Rifles { get; init; } = true;
+    /// <summary>The added guns and their attachments replace the three original merc guns. Part of <see cref="ExtraWeapons"/>.</summary>
+    public bool Rifles { get; init; }
+
+    /// <summary>
+    /// The host's "Extra weapons" rule, off by default: both switches above, which stay separate in the options
+    /// (<c>SvmSidearms</c>, <c>SvmRifles</c>) for 0.8.172 servers, clients and replays.
+    /// </summary>
+    public bool ExtraWeapons => Sidearms || Rifles;
+
+    public LobbySetup WithExtraWeapons(bool on) => this with { Sidearms = on, Rifles = on };
 
     /// <summary>Geometry-filling spy smoke. The host's choice applies to all players for the round.</summary>
     public bool ResponsiveSmoke { get; init; }
 
-    /// <summary>Start a new player-hosted session with the standard rules, including when reusing an older saved setup.</summary>
-    public LobbySetup WithStandardFeatures() => this with { Sidearms = true, Rifles = true };
+    /// <summary>
+    /// Saved options from 0.8.172 or older with the extra weapons turned off. Those versions had no switch for them and
+    /// always saved them as on, so the value was never the host's choice. The rest of the text stays as it is.
+    /// </summary>
+    public static string WithoutOldWeaponDefaults(string options) => options
+        .Replace("?SvmSidearms=1", "?SvmSidearms=0", StringComparison.OrdinalIgnoreCase)
+        .Replace("?SvmRifles=1", "?SvmRifles=0", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A mode by its menu name or number.</summary>
     public static bool TryParseMode(string? text, out EGameMode mode)
@@ -408,7 +421,7 @@ public sealed record LobbySetup
         int respawn = Practice ? MinRespawn : RespawnSeconds;
         string practice = Practice ? ", practice" : string.Empty;
         return string.Create(CultureInfo.InvariantCulture,
-            $"{Map} {ModeName(Mode)}{practice}, {time}, {rules}, respawn {respawn} s{series}{random}{bots}, voice {VoiceModeName(VoiceMode)}{(AutoBalance ? ", auto balance" : "")}{(ResponsiveSmoke ? ", responsive smoke" : "")}{Alternate.Describe()}");
+            $"{Map} {ModeName(Mode)}{practice}, {time}, {rules}, respawn {respawn} s{series}{random}{bots}, voice {VoiceModeName(VoiceMode)}{(AutoBalance ? ", auto balance" : "")}{(ExtraWeapons ? ", extra weapons" : "")}{(ResponsiveSmoke ? ", responsive smoke" : "")}{Alternate.Describe()}");
     }
 
     private static string Lives(int lives) => lives <= 0 ? "unlimited" : lives.ToString(CultureInfo.InvariantCulture);

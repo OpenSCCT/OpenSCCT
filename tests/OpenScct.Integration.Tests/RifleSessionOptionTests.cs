@@ -12,11 +12,11 @@ namespace OpenScct.Integration.Tests;
 public sealed class RifleSessionOptionTests
 {
     [Fact]
-    public void DefaultsOnAndPreservesAnExplicitServerRule()
+    public void DefaultsOffAndPreservesAnExplicitServerRule()
     {
-        Assert.True(new LobbySetup().Rifles);
-        Assert.True(new PlaySettings().Rifles);
-        Assert.True(LobbySetup.FromOptions("?MapName=ClubE").Rifles);
+        Assert.False(new LobbySetup().Rifles);
+        Assert.False(new PlaySettings().Rifles);
+        Assert.False(LobbySetup.FromOptions("?MapName=ClubE").Rifles);
         var on = new LobbySetup { Rifles = true };
         Assert.True(LobbySetup.FromOptions(on.ToOptions()).Rifles);
         Assert.Contains("?SvmRifles=1", on.ToGameOptions(2));
@@ -53,11 +53,15 @@ public sealed class RifleSessionOptionTests
         Assert.Equal(enabled, session.LocalController!.GameReplicationInfo!.RiflesEnabled);
         PawnInventory.DeleteAllInventory(pawn);
         Loadouts.OpenGrant(pawn, EGameMode.GM_Multi);
-        // Even an unrestricted player's explicit request is rejected when disabled.
+        // Even an unrestricted player's explicit request becomes the original rifle when disabled.
         pawn.PlayerReplicationInfo!.SvmSidearmsUnrestricted = true;
         Loadouts.ServerSpawnWeapon(pawn, new OpenScct.Core.Uc.ClassRef("Svm.Galil"));
         Tick(90);
-        Assert.Equal(enabled, pawn.MyWeapon is OpenScct.Game.Svm.Galil);
-        Assert.Equal(enabled, session.LocalPawn!.MyWeapon is OpenScct.Game.Svm.Galil);
+        System.Type expected = enabled ? typeof(OpenScct.Game.Svm.Galil) : typeof(SWeaponDefense);
+        Assert.IsType(expected, pawn.MyWeapon);
+        Assert.IsType(expected, session.LocalPawn!.MyWeapon);
+        var held = (SWeaponDefense)session.LocalPawn.MyWeapon!;
+        Assert.Equal((((SWeaponDefense)pawn.MyWeapon!).ClipAmmo, ((SWeaponDefense)pawn.MyWeapon).ClipMaxAmmo), (held.ClipAmmo, held.ClipMaxAmmo));
+        Assert.Equal(!enabled, WeaponAttachments.HasLaser(session.LocalPawn));
     }
 }

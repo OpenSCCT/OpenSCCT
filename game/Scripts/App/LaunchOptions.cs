@@ -34,6 +34,9 @@ public sealed class LaunchOptions
     public const string PracticeFlag = "--svm-practice";
     public const string SidearmsFlag = "--svm-sidearms";
     public const string RiflesFlag = "--svm-rifles";
+
+    /// <summary>Both of the above: the "Extra weapons" rule.</summary>
+    public const string ExtraWeaponsFlag = "--svm-extra-weapons";
     public const string SmokeModePrefix = "--svm-smoke-mode=";
     public const string DemoPrefix = "--svm-demo=";
     public const string PriorityPrefix = "--priority=";
@@ -121,6 +124,12 @@ public sealed class LaunchOptions
     /// <summary>Record the offline play (<c>--svm-record</c>) as a demo in the user's demos folder (docs/DEMOS.md).</summary>
     public bool PlayRecord { get; private init; }
 
+    /// <summary>The added merc guns in a local test launch.</summary>
+    public bool Rifles { get; private init; }
+
+    /// <summary>Merc pistols in a local test launch.</summary>
+    public bool Sidearms { get; private init; }
+
     public bool ResponsiveSmoke { get; private init; }
 
     /// <summary>Enable Practice rules in a local test launch.</summary>
@@ -206,6 +215,8 @@ public sealed class LaunchOptions
         bool record = false;
         bool practice = false;
         bool responsiveSmoke = false;
+        bool rifles = false;
+        bool sidearms = false;
         string? smokeMode = null;
         string? demo = null;
         string? priority = null;
@@ -307,10 +318,10 @@ public sealed class LaunchOptions
             {
                 responsiveSmoke = true;
             }
-            else if (arg is RiflesFlag or SidearmsFlag)
+            else if (arg is RiflesFlag or SidearmsFlag or ExtraWeaponsFlag)
             {
-                // Older launch commands explicitly enabled features which are now part of a normal match.
-                continue;
+                rifles |= arg != SidearmsFlag;
+                sidearms |= arg != RiflesFlag;
             }
             else if (arg == PracticeFlag)
             {
@@ -398,6 +409,8 @@ public sealed class LaunchOptions
             PlayDifficulty = difficulty,
             PlayRecord = record,
             Practice = practice,
+            Rifles = rifles,
+            Sidearms = sidearms,
             ResponsiveSmoke = smokeMode is null ? responsiveSmoke : smokeMode != "original",
             SmokeMode = smokeMode,
             DemoFile = demo,

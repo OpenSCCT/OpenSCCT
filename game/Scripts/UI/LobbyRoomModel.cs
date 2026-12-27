@@ -78,6 +78,7 @@ public sealed class LobbyRoomModel
         Check(SessionRow.SpyBots, before.SpyBots != after.SpyBots);
         Check(SessionRow.MercBots, before.MercBots != after.MercBots);
         Check(SessionRow.BotSkill, before.BotSkill != after.BotSkill);
+        Check(SessionRow.ExtraWeapons, before.ExtraWeapons != after.ExtraWeapons);
         Check(SessionRow.Practice, before.Practice != after.Practice);
         return rows;
     }

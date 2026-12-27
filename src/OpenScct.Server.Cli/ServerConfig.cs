@@ -308,6 +308,12 @@ internal sealed record ServerConfig
     /// </summary>
     public bool Practice { get; init; }
 
+    /// <summary>
+    /// The added merc guns, attachments and sidearms (default off: mercs have the three original guns). The console's
+    /// <c>set extraweapons on|off</c> changes it while running.
+    /// </summary>
+    public bool ExtraWeapons { get; init; }
+
     /// <summary>Use responsive spy smoke for the server rotation.</summary>
     public bool ResponsiveSmoke { get; init; }
 
@@ -418,7 +424,7 @@ internal sealed record ServerConfig
                 Practice = Practice,
                 ResponsiveSmoke = ResponsiveSmoke,
             };
-            list.Add(s.Clamped());
+            list.Add(s.WithExtraWeapons(ExtraWeapons).Clamped());
         }
 
         if (list.Count == 0)

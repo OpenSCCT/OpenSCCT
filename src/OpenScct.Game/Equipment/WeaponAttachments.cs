@@ -5,6 +5,10 @@ using OpenScct.Game.Svm;
 
 namespace OpenScct.Game.Equipment;
 
+/// <summary>
+/// The added guns' attachments. The three original guns take none: their magazines, scope and laser are part of the
+/// gun, as in the original game (spec/equipment/merc-rifle.md, merc-guns.md, merc-laser.md).
+/// </summary>
 public static class WeaponAttachments
 {
     public const int Laser = 1, RedDot = 2, Suppressor = 4, ExtendedMagazine = 8, Acog = 16;
@@ -32,6 +36,11 @@ public static class WeaponAttachments
 
     private static readonly string[] StockGuns = ["SBase.SWeaponDefense", "SBase.SWeaponDefense_Uzi", "SBase.SWeaponDefense_Shotgun"];
 
+    /// <summary>One of the original game's guns, not an added gun or a pistol.</summary>
+    public static bool IsOriginal(SWeaponDefense weapon) => weapon is not (MercRifle or PumpShotgun or MercSidearm);
+
+    private static bool IsOriginalKey(string key) => Array.IndexOf(StockGuns, key) >= 0;
+
     public static string? Key(SWeaponDefense weapon) => weapon switch
     {
         MercSidearm pistol => pistol.Definition.CarryId,
@@ -46,11 +55,11 @@ public static class WeaponAttachments
     public static int Supported(string? weaponClass)
     {
         string? key = Key(weaponClass);
-        if (key == null) return 0;
+        if (key == null || IsOriginalKey(key)) return 0;
         int mask = Laser | Optics;
         var pistol = Sidearms.Find(key);
         if (pistol?.Kind != SidearmKind.Suppressed) mask |= Suppressor;
-        if (pistol == null && key != StockGuns[2] && key != MercRifles.PumpShotgun.ClassPath && key != MercRifles.BoltRifle.ClassPath)
+        if (pistol == null && key != MercRifles.PumpShotgun.ClassPath && key != MercRifles.BoltRifle.ClassPath)
             mask |= ExtendedMagazine;
         return mask;
     }
@@ -88,6 +97,10 @@ public static class WeaponAttachments
         return mask != 0 && IsValid(weaponClass, mask, int.MaxValue) ? mask & Available(weaponClass, kills) : 0;
     }
 
+    /// <summary>
+    /// The classes that replicate their magazine and reserve sizes. The original rifle and Uzi stay in the list although
+    /// they take no magazine now: it is part of the network layout that 0.8.172 clients, servers and replays share.
+    /// </summary>
     public static bool SupportsExtendedMagazine(Type weaponType) =>
         weaponType == typeof(SWeaponDefense) || weaponType == typeof(SWeaponDefense_Uzi) ||
         (weaponType != typeof(BoltRifle) && typeof(MercRifle).IsAssignableFrom(weaponType));
@@ -100,19 +113,24 @@ public static class WeaponAttachments
         if (Sidearms.Find(key) is { } pistol) return pistol.Magazine;
         if (key == MercRifles.PumpShotgun.ClassPath) return MercRifles.PumpShotgun.Magazine;
         if (key == MercRifles.BoltRifle.ClassPath) return MercRifles.BoltRifle.Magazine;
-        return key == StockGuns[2] ? ShotgunDefaults.Capacity : RifleCapacity(mask);
+        return IsOriginalKey(key) ? OriginalMagazines[Array.IndexOf(StockGuns, key)] : RifleCapacity(mask);
     }
 
-    private static class ShotgunDefaults
-    {
-        internal static readonly int Capacity = new SWeaponDefense_Shotgun().ClipMaxAmmo;
-    }
+    private static readonly int[] OriginalMagazines =
+        [new SWeaponDefense().ClipMaxAmmo, new SWeaponDefense_Uzi().ClipMaxAmmo, new SWeaponDefense_Shotgun().ClipMaxAmmo];
 
     public static int MagazineCapacity(MercRifleDefinition rifle, int mask) => MagazineCapacity(rifle.ClassPath, mask);
 
     // Initializes a fresh firearm, before the server publishes its loaded rounds and total ammo.
     public static void Apply(SWeaponDefense weapon, int mask)
     {
+        if (IsOriginal(weapon))
+        {
+            // The laser is built in. The mask says so for 0.8.172 clients, whose laser key asks for the attachment.
+            weapon.AttachmentMask = Laser;
+            return;
+        }
+
         weapon.AttachmentMask = mask != 0 && !IsValid(Key(weapon), mask, int.MaxValue) ? 0 : mask;
         if (!SupportsExtendedMagazine(weapon.GetType())) return;
         int reserve = weapon.MaxAmmo - weapon.ClipMaxAmmo;
@@ -128,7 +146,9 @@ public static class WeaponAttachments
         return weapon is MercRifle rifle ? rifle.Definition.NativeOpticPower : 1f;
     }
 
-    public static bool HasLaser(SBasePawn? pawn) => pawn?.MyWeapon is SWeaponDefense gun && (gun.AttachmentMask & Laser) != 0;
+    public static bool HasLaser(SWeaponDefense gun) => IsOriginal(gun) || (gun.AttachmentMask & Laser) != 0;
+
+    public static bool HasLaser(SBasePawn? pawn) => pawn?.MyWeapon is SWeaponDefense gun && HasLaser(gun);
 
     public static int Granted(SBasePawn pawn, string? weaponClass, int requested) =>
         requested != 0 && Key(weaponClass) is { } key &&

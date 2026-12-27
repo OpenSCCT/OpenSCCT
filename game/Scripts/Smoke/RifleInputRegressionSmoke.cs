@@ -41,7 +41,7 @@ public sealed class RifleInputRegressionSmoke : SmokeTest
             Options.SettingsStore.Current.LookOf(true, false).ScopeBehavior = "Hold";
             _root = PlayRoot.Create(launch with {
                 Settings = launch.Settings with { Map = "AquaE", Side = PlaySide.Merc, Rules = PlayRules.PlayLevel,
-                    HostMode = PlayHostMode.Inline, Bots = 0 }, Render = true, Hud = true, Audio = true,
+                    HostMode = PlayHostMode.Inline, Bots = 0, Rifles = true }, Render = true, Hud = true, Audio = true,
                 TicksPerFrame = 1, Pilot = null });
             context.Tree.Root.AddChild(_root);
             return SmokeResult.Running;

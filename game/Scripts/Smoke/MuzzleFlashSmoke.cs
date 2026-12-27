@@ -84,7 +84,7 @@ public sealed class MuzzleFlashSmoke : SmokeTest
                 Settings = launcher.Settings with
                 {
                     Map = context.App.Options.PlayMap ?? "SteeE", Side = _spyView ? PlaySide.Spy : PlaySide.Merc, Mode = "Story",
-                    Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline, Bots = _spyView ? 1 : 0, Sidearms = true,
+                    Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline, Bots = _spyView ? 1 : 0, Sidearms = true, Rifles = true,
                 },
                 Render = true, Hud = true, Audio = false, TicksPerFrame = 1, Pilot = null,
             });

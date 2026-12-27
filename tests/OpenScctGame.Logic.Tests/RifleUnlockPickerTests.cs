@@ -14,10 +14,48 @@ public sealed class RifleUnlockPickerTests
     {
         var saved = new LoadoutSettings { MercWeapon = "Svm.M4A1S" };
         var model = GearMenuModel.ForLobby(1, new LobbySetup { Rifles = false }, saved, 55, true)!;
-        Assert.Equal(new[] { MercPrimarySelection.Smg, MercPrimarySelection.Shotgun }, model.Weapons);
-        Assert.Equal(MercPrimarySelection.Smg, model.ChosenWeapon);
+        Assert.Equal(new[] { MercPrimarySelection.Rifle, MercPrimarySelection.Uzi, MercPrimarySelection.OriginalShotgun }, model.Weapons);
+        Assert.Equal(MercPrimarySelection.Rifle, model.ChosenWeapon);
         model.ChooseWeapon("Svm.M4A1S");
-        Assert.Equal(MercPrimarySelection.Smg, model.ChosenWeapon);
+        Assert.Equal(MercPrimarySelection.Rifle, model.ChosenWeapon);
+        Assert.Empty(model.SidearmOptions);
+        model.SaveTo(saved);
+        Assert.Equal("Svm.M4A1S", saved.MercWeapon);
+        model.ChooseWeapon(MercPrimarySelection.Uzi);
+        model.SaveTo(saved);
+        Assert.Equal(MercPrimarySelection.Uzi, saved.MercWeapon);
+    }
+
+    [Fact]
+    public void ANewProfileHasTheOriginalRifleAndResetGoesBackToIt()
+    {
+        Assert.Equal(MercPrimarySelection.Rifle, new LoadoutSettings().MercWeapon);
+        var model = GearMenuModel.ForLobby(1, new LobbySetup(), new(), 1)!;
+        Assert.Equal(3, model.Weapons.Count);
+        Assert.All(model.Weapons, w => Assert.True(model.IsAllowed(w)));
+        model.ChooseWeapon(MercPrimarySelection.OriginalShotgun);
+        model.Reset();
+        Assert.Equal(MercPrimarySelection.Rifle, model.ChosenWeapon);
+    }
+
+    [Theory]
+    [InlineData("Svm.M4A1S", "SBase.SWeaponDefense")]
+    [InlineData("svm.compactsmg", "SBase.SWeaponDefense_Uzi")]
+    [InlineData("Svm.PumpShotgun", "SBase.SWeaponDefense_Shotgun")]
+    [InlineData("Svm.AK47", "Svm.AK47")]
+    [InlineData("SBase.SWeaponDefense_Uzi", "SBase.SWeaponDefense_Uzi")]
+    public void AnOlderFileReturnsToTheOriginalGunOnce(string saved, string expected)
+    {
+        var old = new GameSettings { FileVersion = 4, PlayerName = "Sam", SoundVolume = 0.25f };
+        old.Loadout.MercWeapon = saved;
+        old.Loadout.MercGadgets[0] = "SBase.SGadMine";
+        GameSettings read = GameSettings.FromJson(old.ToJson());
+        Assert.Equal(expected, read.Loadout.MercWeapon);
+        Assert.Equal(("Sam", 0.25f, "SBase.SGadMine"), (read.PlayerName, read.SoundVolume, read.Loadout.MercGadgets[0]));
+
+        // A choice made after the upgrade stays.
+        read.Loadout.MercWeapon = "Svm.M4A1S";
+        Assert.Equal("Svm.M4A1S", GameSettings.FromJson(read.ToJson()).Loadout.MercWeapon);
     }
 
     [Theory]
@@ -32,7 +70,7 @@ public sealed class RifleUnlockPickerTests
     {
         var saved = new LoadoutSettings { MercWeapon = "Svm.M4A1S" };
         var model = GearMenuModel.ForLobby(1, new LobbySetup { Rifles = true }, saved, level)!;
-        var rifles = model.Weapons.Where(MercPrimarySelection.RequiresRifleOption).ToArray();
+        var rifles = model.Weapons.Except([MercPrimarySelection.Smg, MercPrimarySelection.Shotgun]).ToArray();
         Assert.Equal(new[] { "Svm.Galil", "Svm.BoltRifle", "Svm.DesignatedMarksman", "Svm.Famas", "Svm.AK47", "Svm.M4A1S" }, rifles);
         Assert.Equal(count + 2, rifles.Count(model.IsAllowed));
         Assert.Equal(level == 30 ? "Svm.M4A1S" : MercPrimarySelection.Smg, model.ChosenWeapon);
@@ -89,10 +127,11 @@ public sealed class RifleUnlockPickerTests
     }
 
     [Theory]
-    [InlineData("SBase.SWeaponDefense", WeaponAttachments.M4, MercPrimarySelection.Smg)]
-    [InlineData("sbase.sweapondefense_uzi", MercPrimarySelection.Smg, MercPrimarySelection.Smg)]
-    [InlineData("SBase.SWeaponDefense_Shotgun", MercPrimarySelection.Shotgun, MercPrimarySelection.Shotgun)]
-    public void LegacyPreferencesFollowTheirReplacementAcrossRooms(string previous, string unrestricted, string stock)
+    [InlineData("SBase.SWeaponDefense", WeaponAttachments.M4, MercPrimarySelection.Rifle)]
+    [InlineData("Svm.AK47", "Svm.AK47", MercPrimarySelection.Rifle)]
+    [InlineData("sbase.sweapondefense_uzi", MercPrimarySelection.Smg, MercPrimarySelection.Uzi)]
+    [InlineData("SBase.SWeaponDefense_Shotgun", MercPrimarySelection.Shotgun, MercPrimarySelection.OriginalShotgun)]
+    public void PreferencesFollowTheirCounterpartAcrossRooms(string previous, string unrestricted, string stock)
     {
         var profile = new LoadoutSettings { MercWeapon = previous };
         var stockRoom = GearMenuModel.ForLobby(1, new LobbySetup { Rifles = false }, profile, 1)!;

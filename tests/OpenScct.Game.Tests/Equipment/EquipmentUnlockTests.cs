@@ -44,7 +44,7 @@ public sealed class EquipmentUnlockTests
     }
 
     [Fact]
-    public void DisabledRiflesAreRejectedEvenForAnUnrestrictedPlayer()
+    public void DisabledRiflesBecomeTheOriginalRifleEvenForAnUnrestrictedPlayer()
     {
         var scene = new CombatScene();
         var (pc, pawn) = scene.Player(false, FVector.Zero);
@@ -53,9 +53,7 @@ public sealed class EquipmentUnlockTests
         pawn.PlayerReplicationInfo.SvmSidearmsUnrestricted = true;
         Loadouts.OpenGrant(pawn, EGameMode.GM_Multi);
         Loadouts.ServerSpawnWeapon(pawn, new ClassRef("Svm.M4A1S"));
-        Assert.Null(pawn.MyWeapon);
-        Loadouts.ServerSpawnWeapon(pawn, Loadouts.MercWeapon);
-        Assert.Equal(MercPrimarySelection.Smg, pawn.MyWeapon!.GetUcClass().Path);
+        Assert.Equal(MercPrimarySelection.Rifle, pawn.MyWeapon!.GetUcClass().Path);
     }
 
     [Fact]
@@ -72,12 +70,12 @@ public sealed class EquipmentUnlockTests
         pc.RespawnWeapon = new ClassRef("Svm.M4A1S");
         Assert.Equal("Svm.M4A1S", pc.SpawnWeaponFor(Loadouts.MercWeapon).Path);
         pc.GameReplicationInfo.RiflesEnabled = false;
-        Assert.Equal(MercPrimarySelection.Smg, pc.SpawnWeaponFor(Loadouts.MercWeapon).Path);
+        Assert.Equal(MercPrimarySelection.Rifle, pc.SpawnWeaponFor(Loadouts.MercWeapon).Path);
     }
 
     [Theory]
-    [InlineData(false, false, MercPrimarySelection.Smg)]
-    [InlineData(false, true, MercPrimarySelection.Smg)]
+    [InlineData(false, false, MercPrimarySelection.Rifle)]
+    [InlineData(false, true, MercPrimarySelection.Rifle)]
     [InlineData(true, false, WeaponAttachments.M4)]
     [InlineData(true, true, WeaponAttachments.M4)]
     public void AutomaticMercKitsRespectTheSamePrimaryChoices(bool rifles, bool bot, string expected)

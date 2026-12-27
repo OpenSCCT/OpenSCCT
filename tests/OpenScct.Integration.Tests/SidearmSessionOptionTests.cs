@@ -12,11 +12,11 @@ namespace OpenScct.Integration.Tests;
 public sealed class SidearmSessionOptionTests
 {
     [Fact]
-    public void DefaultsOnAndPreservesAnExplicitServerRule()
+    public void DefaultsOffAndPreservesAnExplicitServerRule()
     {
-        Assert.True(new LobbySetup().Sidearms);
-        Assert.True(new PlaySettings().Sidearms);
-        Assert.True(LobbySetup.FromOptions("?MapName=ClubE").Sidearms);
+        Assert.False(new LobbySetup().Sidearms);
+        Assert.False(new PlaySettings().Sidearms);
+        Assert.False(LobbySetup.FromOptions("?MapName=ClubE").Sidearms);
         var on = new LobbySetup { Sidearms = true };
         Assert.True(LobbySetup.FromOptions(on.ToOptions()).Sidearms);
         Assert.Contains("?SvmSidearms=1", on.ToGameOptions(2));

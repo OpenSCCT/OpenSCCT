@@ -82,7 +82,7 @@ public static class SidearmEquipment
             }
         }
         CarryEmf(pawn, pawn.MyWeapon, weapon);
-        if (weapon is SWeaponDefense next && (next.AttachmentMask & WeaponAttachments.Laser) == 0 &&
+        if (weapon is SWeaponDefense next && !WeaponAttachments.HasLaser(next) &&
             pawn is SPAWNDEFENSE { TorcheLaser: { bInUse: true } laser }) laser.TorcheOFF();
         pawn.ActiveWeaponSlot = slot;
         pawn.MyWeapon = weapon;

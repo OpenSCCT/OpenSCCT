@@ -16,9 +16,6 @@ namespace OpenScct.Game.SBase;
 /// </summary>
 public partial class SWeaponDefense
 {
-    // UObject has applied the concrete class defaults, including its reserve, before this constructor runs.
-    public SWeaponDefense() => WeaponAttachments.Apply(this, 0);
-
     public bool AimRequested;
 
     public void SetAiming(SPlayerController pc, bool requested)
@@ -502,9 +499,7 @@ public partial class SWeaponDefense
         }
         else if (InScope)
         {
-            int scopedDamage = SvmMath.Trunc(BaseDamage * SvmMath.Pow(WeaponRules.RangeModifier(this),
-                FVector.Dist(hit.HitLocation, wStart) / 1270f));
-            victim.Controller?.PawnTakeDamage(scopedDamage, shooter, hit.HitLocation, momentum, SDamageType.SDTSnipeShot, hit.PillTag,
+            victim.Controller?.PawnTakeDamage(BaseDamage, shooter, hit.HitLocation, momentum, SDamageType.SDTSnipeShot, hit.PillTag,
                 PercentDamageRefillable);
         }
         else

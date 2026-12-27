@@ -140,7 +140,7 @@ public sealed class GearMenuModel
             pc.Level.NetMode == ENetMode.NM_Standalone || pc.PlayerReplicationInfo.SvmSidearmsUnrestricted ||
             OpenScct.Game.Modes.PracticeRules.IsOn(pc), riflesEnabled: pc.GameReplicationInfo?.RiflesEnabled == true)
         {
-            SidearmsEnabled = hub || pc.GameReplicationInfo?.SidearmsEnabled == true,
+            SidearmsEnabled = pc.GameReplicationInfo?.SidearmsEnabled == true,
             Portrait = team.MaterialOfMesh.Count > 0 ? team.MaterialOfMesh[0].Path ?? "" : "",
             RuleText = !hub && OpenScct.Game.Modes.PracticeRules.IsOn(pc) ? PracticeRule : null,
         };
@@ -282,7 +282,7 @@ public sealed class GearMenuModel
         Array.Copy(defaults, Gadgets, Math.Min(defaults.Length, Gadgets.Length));
         if (!Spy)
         {
-            _preferredWeapon = WeaponAttachments.M4;
+            _preferredWeapon = RiflesEnabled ? WeaponAttachments.M4 : MercPrimarySelection.Rifle;
             ChosenSidearm = LoadoutSettings.DefaultSidearm;
         }
 
@@ -374,7 +374,7 @@ public sealed class GearMenuModel
         }
 
         // The host can restrict this match while the profile keeps its preferred primary for the next match.
-        if (!Spy) ChosenWeapon = MercPrimarySelection.Choose(_preferredWeapon, Weapons, IsAllowed);
+        if (!Spy) ChosenWeapon = MercPrimarySelection.Choose(_preferredWeapon, Weapons, IsAllowed, RiflesEnabled);
     }
 
     private bool ContainsWeapon(string path)

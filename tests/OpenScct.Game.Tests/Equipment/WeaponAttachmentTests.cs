@@ -34,7 +34,7 @@ public sealed class WeaponAttachmentTests
         Assert.Equal(expected, WeaponAttachments.Available(M4, kills));
 
     [Fact]
-    public void AllMercGunsSupportBothOpticsAndExtendedMagazinesApplyOnlyToEligiblePrimaries()
+    public void TheAddedGunsSupportBothOpticsAndTheOriginalGunsTakeNoAttachments()
     {
         foreach (var rifle in MercRifles.All)
             Assert.Equal(rifle.ClassPath is "Svm.PumpShotgun" or "Svm.BoltRifle" ? Common : Common | WeaponAttachments.ExtendedMagazine,
@@ -42,9 +42,8 @@ public sealed class WeaponAttachmentTests
         foreach (var pistol in Sidearms.All)
             Assert.Equal(pistol.Kind == SidearmKind.Suppressed ? Common & ~WeaponAttachments.Suppressor : Common,
                 WeaponAttachments.Supported(pistol.CarryId));
-        Assert.Equal(Common | WeaponAttachments.ExtendedMagazine, WeaponAttachments.Supported("SBase.SWeaponDefense"));
-        Assert.Equal(Common | WeaponAttachments.ExtendedMagazine, WeaponAttachments.Supported("SBase.SWeaponDefense_Uzi"));
-        Assert.Equal(Common, WeaponAttachments.Supported("SBase.SWeaponDefense_Shotgun"));
+        foreach (string original in new[] { MercPrimarySelection.Rifle, MercPrimarySelection.Uzi, MercPrimarySelection.OriginalShotgun })
+            Assert.Equal(0, WeaponAttachments.Supported(original));
         Assert.Equal(0, WeaponAttachments.Supported(Loadouts.SpyWeapon.Path));
     }
 
@@ -90,13 +89,13 @@ public sealed class WeaponAttachmentTests
         Assert.Equal(20, rifle.ClipMaxAmmo);
         var shotgun = new SWeaponDefense_Shotgun();
         WeaponAttachments.Apply(shotgun, WeaponAttachments.ExtendedMagazine);
-        Assert.Equal(0, shotgun.AttachmentMask);
+        Assert.Equal(WeaponAttachments.Laser, shotgun.AttachmentMask);
         Assert.Equal(6, shotgun.ClipMaxAmmo);
     }
 
     [Theory]
-    [InlineData("SBase.SWeaponDefense", 20, 30, 100)]
-    [InlineData("SBase.SWeaponDefense_Uzi", 20, 30, 300)]
+    [InlineData("SBase.SWeaponDefense", 25, 25, 100)]
+    [InlineData("SBase.SWeaponDefense_Uzi", 60, 60, 300)]
     [InlineData(M4, 20, 30, 80)]
     [InlineData("Svm.AK47", 20, 30, 90)]
     [InlineData("Svm.Galil", 20, 30, 105)]
@@ -132,7 +131,9 @@ public sealed class WeaponAttachmentTests
             var weapon = Assert.IsAssignableFrom<SWeaponDefense>(pistol ? pawn.SidearmWeapon : pawn.PrimaryWeapon);
             Assert.Equal(gun, WeaponAttachments.Key(weapon));
             int capacity = requested == WeaponAttachments.ExtendedMagazine ? extended : standard;
-            Assert.Equal(standard == extended && requested == WeaponAttachments.ExtendedMagazine ? 0 : requested,
+            // The original guns take no attachment. Their mask only says that the laser is built in.
+            Assert.Equal(MercPrimarySelection.IsLegacy(gun) ? WeaponAttachments.Laser :
+                standard == extended && requested == WeaponAttachments.ExtendedMagazine ? 0 : requested,
                 weapon.AttachmentMask);
             Assert.Equal(capacity, weapon.ClipAmmo);
             Assert.Equal(capacity, weapon.ClipMaxAmmo);
@@ -143,7 +144,6 @@ public sealed class WeaponAttachmentTests
 
     [Theory]
     [InlineData("SBase.SWeaponDefense", true, M4)]
-    [InlineData("SBase.SWeaponDefense", false, "Svm.CompactSMG")]
     [InlineData("SBase.SWeaponDefense_Uzi", true, "Svm.CompactSMG")]
     [InlineData("SBase.SWeaponDefense_Shotgun", true, "Svm.PumpShotgun")]
     public void AFormerPrimaryOnANormalMapMigratesWithoutTransferringItsAttachments(string former, bool rifles, string expected)
@@ -164,11 +164,15 @@ public sealed class WeaponAttachmentTests
     }
 
     [Theory]
-    [InlineData("Svm.CompactSMG", true)]
-    [InlineData("Svm.PumpShotgun", true)]
-    [InlineData("Svm.BoltRifle", false)]
-    [InlineData("Svm.DesignatedMarksman", false)]
-    public void StockOnlyHostsOfferTheTwoReplacementGunsAndEnforceThePrecisionRifleOption(string gun, bool supplied)
+    [InlineData("SBase.SWeaponDefense", MercPrimarySelection.Rifle, 25)]
+    [InlineData("SBase.SWeaponDefense_Uzi", MercPrimarySelection.Uzi, 60)]
+    [InlineData("SBase.SWeaponDefense_Shotgun", MercPrimarySelection.OriginalShotgun, 6)]
+    [InlineData(M4, MercPrimarySelection.Rifle, 25)]
+    [InlineData("Svm.AK47", MercPrimarySelection.Rifle, 25)]
+    [InlineData("Svm.BoltRifle", MercPrimarySelection.Rifle, 25)]
+    [InlineData("Svm.CompactSMG", MercPrimarySelection.Uzi, 60)]
+    [InlineData("Svm.PumpShotgun", MercPrimarySelection.OriginalShotgun, 6)]
+    public void WithoutExtraWeaponsEveryRequestGivesTheOriginalGun(string gun, string expected, int magazine)
     {
         var scene = new CombatScene(ENetMode.NM_ListenServer);
         var (owner, pawn) = scene.Player(false, FVector.Zero);
@@ -177,9 +181,13 @@ public sealed class WeaponAttachmentTests
         pawn.PlayerReplicationInfo.SvmRank = 1;
         Loadouts.OpenGrant(pawn, EGameMode.GM_Multi);
         Loadouts.ServerSpawnWeapon(pawn, new ClassRef(gun));
-        if (supplied) Assert.Equal(gun, WeaponAttachments.Key(Assert.IsAssignableFrom<SWeaponDefense>(pawn.MyWeapon)));
-        else Assert.Null(pawn.MyWeapon);
-        Assert.Equal(!supplied, pawn.GearGrantWeapon);
+        var issued = Assert.IsAssignableFrom<SWeaponDefense>(pawn.MyWeapon);
+        Assert.Equal(expected, WeaponAttachments.Key(issued));
+        Assert.Equal(magazine, issued.ClipAmmo);
+        Assert.True(WeaponAttachments.HasLaser(pawn));
+        Assert.False(pawn.GearGrantWeapon);
+        Loadouts.ServerSpawnInventory(pawn, new ClassRef(Sidearms.Get(SidearmKind.Unsuppressed).CarryId));
+        Assert.Null(pawn.SidearmWeapon);
     }
 
     [Fact]

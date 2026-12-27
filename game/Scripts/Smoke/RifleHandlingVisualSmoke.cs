@@ -48,7 +48,7 @@ public sealed class RifleHandlingVisualSmoke : SmokeTest
             _root = PlayRoot.Create(launcher with
             {
                 Settings = launcher.Settings with { Map = "AquaE", Side = PlaySide.Merc,
-                    Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline, Bots = 0, Sidearms = true },
+                    Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline, Bots = 0, Sidearms = true, Rifles = true },
                 Render = true, Hud = true, Audio = false, TicksPerFrame = _grenades ? 3 : 1, Pilot = null,
             });
             context.Tree.Root.AddChild(_root);

@@ -20,10 +20,8 @@ public sealed class AmmoStockRegressionTests
     }
 
     [Theory]
-    [InlineData("SBase.SWeaponDefense", 0, 20, 100)]
-    [InlineData("SBase.SWeaponDefense", WeaponAttachments.ExtendedMagazine, 30, 100)]
-    [InlineData("SBase.SWeaponDefense_Uzi", 0, 20, 300)]
-    [InlineData("SBase.SWeaponDefense_Uzi", WeaponAttachments.ExtendedMagazine, 30, 300)]
+    [InlineData("SBase.SWeaponDefense", WeaponAttachments.Laser, 25, 100)]
+    [InlineData("SBase.SWeaponDefense_Uzi", WeaponAttachments.Laser, 60, 300)]
     [InlineData("Svm.M4A1S", 0, 20, 80)]
     [InlineData("Svm.M4A1S", WeaponAttachments.ExtendedMagazine, 30, 80)]
     [InlineData("Svm.AK47", 0, 20, 90)]
@@ -48,7 +46,7 @@ public sealed class AmmoStockRegressionTests
         var pc = world.Join("?Name=Merc?Team=1", local: true);
         world.Join("?Name=Spy?Team=0");
         world.Gri.RiflesEnabled = world.Gri.SidearmsEnabled = true;
-        // Normal merc kits migrate legacy choices. Authored maps can still issue a single original primary.
+        // With the added guns on, normal merc kits replace the original ones. Authored maps can still issue a single original primary.
         if (MercPrimarySelection.IsLegacy(weaponClass))
         {
             var team = Assert.IsType<STeamDefenseur>(world.Mercs);

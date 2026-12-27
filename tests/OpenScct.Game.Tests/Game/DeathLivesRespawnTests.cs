@@ -455,9 +455,11 @@ public class DeathLivesRespawnTests
         Assert.True(a.CanPickRespawnWeapon());
         Assert.Equal(-1, a.MercWeaponIndex(a.RespawnWeapon));
 
-        var remaining = new HashSet<ClassRef> { new("Svm.CompactSMG"), new("Svm.PumpShotgun") };
-        if (rifles)
-            foreach (string rifle in new[] { "M4A1S", "AK47", "Galil", "Famas", "BoltRifle", "DesignatedMarksman" })
+        var remaining = new HashSet<ClassRef>();
+        if (!rifles)
+            remaining = [new("SBase.SWeaponDefense"), new("SBase.SWeaponDefense_Uzi"), new("SBase.SWeaponDefense_Shotgun")];
+        else
+            foreach (string rifle in new[] { "CompactSMG", "PumpShotgun", "M4A1S", "AK47", "Galil", "Famas", "BoltRifle", "DesignatedMarksman" })
                 remaining.Add(new ClassRef("Svm." + rifle));
         int count = remaining.Count;
         ClassRef first = default;
@@ -480,27 +482,32 @@ public class DeathLivesRespawnTests
         Assert.Equal(uzi, story[0].SpawnWeaponFor(uzi));
         Assert.True(story[0].RespawnWeapon.IsNone);
 
-        (GameWorld _, SPlayerController[] dm) = Match("?GameMode=7", "?Name=A");
+        (GameWorld _, SPlayerController[] plain) = Match("?GameMode=7", "?Name=A");
+        Assert.Equal(uzi, plain[0].SpawnWeaponFor(uzi));
+        Assert.Equal(uzi, plain[0].SpawnWeaponFor(new ClassRef("SBase.SWeaponDefense_Shotgun")));
+        Assert.Equal(new ClassRef("SBase.SWeaponDefense"), Match("?GameMode=7", "?Name=B").Players[0].SpawnWeaponFor(new ClassRef("SBase.Nothing")));
+
+        (GameWorld _, SPlayerController[] dm) = Match("?GameMode=7?SvmRifles=1", "?Name=A");
         var smg = new ClassRef("Svm.CompactSMG");
         Assert.Equal(smg, dm[0].SpawnWeaponFor(uzi));
         Assert.Equal(smg, dm[0].SpawnWeaponFor(new ClassRef("Svm.PumpShotgun")));
-        Assert.Equal(new ClassRef("Svm.M4A1S"), Match("?GameMode=7", "?Name=B").Players[0].SpawnWeaponFor(new ClassRef("SBase.Nothing")));
+        Assert.Equal(new ClassRef("Svm.M4A1S"), Match("?GameMode=7?SvmRifles=1", "?Name=B").Players[0].SpawnWeaponFor(new ClassRef("SBase.Nothing")));
     }
 
     [Fact]
     public void The_use_key_edge_cycles_the_respawn_weapon()
     {
-        (GameWorld _, SPlayerController[] p) = Match("?GameMode=7?LivesDEF=5?SvmRifles=0", "?Name=A");
+        (GameWorld _, SPlayerController[] p) = Match("?GameMode=7?LivesDEF=5", "?Name=A");
         SPlayerController a = p[0];
         a.GotoState("s_Dead");
         a.bUsing = 1;
         a.CheckRespawnWeaponKey();
         a.CheckRespawnWeaponKey();
-        Assert.Equal(new ClassRef("Svm.CompactSMG"), a.RespawnWeapon);
+        Assert.Equal(new ClassRef("SBase.SWeaponDefense"), a.RespawnWeapon);
         a.bUsing = 0;
         a.CheckRespawnWeaponKey();
         a.bUsing = 1;
         a.CheckRespawnWeaponKey();
-        Assert.Equal(new ClassRef("Svm.PumpShotgun"), a.RespawnWeapon);
+        Assert.Equal(new ClassRef("SBase.SWeaponDefense_Uzi"), a.RespawnWeapon);
     }
 }

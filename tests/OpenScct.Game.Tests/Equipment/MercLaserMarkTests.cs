@@ -119,7 +119,7 @@ public sealed class MercLaserMarkTests
         laser.NativeTickTorcheLaser(0f);
         switch (invalid)
         {
-            case "unequipped": ((SWeaponDefense)merc.MyWeapon!).AttachmentMask = 0; break;
+            case "unequipped": merc.MyWeapon = scene.Give(new OpenScct.Game.Svm.M4A1S(), merc); break; // an added gun without a laser
             case "out-of-range": spy.SetLocation(new FVector(50000f, 0f, 100f)); break;
             case "occluded": GadgetKit.Walls(scene, GadgetKit.WallAt(200f)); break;
             case "holstered": merc.WeaponLoaded = 0; break;
