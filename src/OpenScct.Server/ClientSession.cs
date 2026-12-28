@@ -280,6 +280,17 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
     /// <summary>Raised on this client's thread when a replicated actor channel opens.</summary>
     public event Action<ActorChannel>? ActorChannelOpened;
 
+    /// <summary>
+    /// Ticks the client's loop dropped after a stall: real time went on, this client will not live it. The view time and
+    /// the input clock go on with it, or both would run that far behind the server until they had caught up.
+    /// </summary>
+    public void SkipTicks(long ticks)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ticks);
+        LocalTick += ticks;
+        Driver.SkippedTicks += ticks;
+    }
+
     public void Tick(long nowMicros)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

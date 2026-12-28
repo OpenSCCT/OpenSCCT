@@ -143,6 +143,33 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
 
     public float AdrenalineFactor => _pc.AdrenalineFactor;
 
+    /// <summary>
+    /// The owner starts a charge and hears of a hit on his own clock, up to a round trip from this machine's: two seconds of
+    /// grace after either has ended here.
+    /// </summary>
+    public bool SpeedFlagCredible { get { NoteChargeAndHit(); return SpeedFlagKnown; } }
+
+    private bool SpeedFlagKnown => IsMerc
+        ? _pc.bIsCharging || Since(_chargeTick) < SpeedFlagGrace
+        : Since(_hitTick) < _pc.AdrenalineTime + SpeedFlagGrace;
+
+    // In this machine's ticks: the level's time is the owner's while his command runs, and the two drift apart.
+    private long _chargeTick = long.MinValue / 2, _hitTick = long.MinValue / 2;
+    private float _hitTime;
+
+    private float Since(long tick) => (_pc.XLevel.WorldTickCount - tick) * Sim.DeltaTime;
+
+    private void NoteChargeAndHit()
+    {
+        long now = _pc.XLevel.WorldTickCount;
+        if (_pc.bIsCharging) _chargeTick = now;
+        if (_pc.fTimeWhenHit == _hitTime) return;
+        _hitTime = _pc.fTimeWhenHit;
+        if (_hitTime > 0f) _hitTick = now;
+    }
+
+    private const float SpeedFlagGrace = 2f;
+
     /// <summary>Vandamme, the four BTW fire values, or PipH4/PipH2 fire (net-moves.md rule 3.5).</summary>
     public bool UsesPCRot => P is { } p && (p.Physics == EPhysics.PHYS_Vandamme ||
         p.BTW is BTW_.BTWFireStandLeft or BTW_.BTWFireStandRight or BTW_.BTWFireCrouchLeft or BTW_.BTWFireCrouchRight ||
@@ -207,31 +234,49 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
     // The big move resend's traversal points (the only writer of these setters) arrive rounded: the server takes the
     // GE point each was rounded from (GEPointCheck). They are written first point, then second: with the second the
     // pair is whole, and a pair that is a GE on a mover, as the client's copy of the mover had it, becomes that GE on
-    // the server's copy (GEPointCheck.ExactPair). The reposition target of the same move was worked out from the
+    // the server's copy (GEPointCheck.TryPair). The reposition target of the same move was worked out from the
     // client's points and goes the same way.
-    public FVector ZipP1 { get => P?.ZipP1 ?? default; set => Set(p => p.ZipP1 = GEPointCheck.Exact(p, value)); }
+    // A pair that is no GE of the map is not taken (GEPointCheck.TryPair), so the first point waits for the second.
+    public FVector ZipP1 { get => P?.ZipP1 ?? default; set => _toldZipP1 = value; }
+
+    private FVector _toldZipP1, _toldNewZipP1;
 
     public FVector ZipP2
     {
         get => P?.ZipP2 ?? default;
         set => Set(p =>
         {
-            FVector told = (p.ZipP1 + value) * 0.5f;
-            (p.ZipP1, p.ZipP2) = GEPointCheck.ExactPair(p, p.ZipP1, value);
+            _carrierShift = default;
+            FVector told = (_toldZipP1 + value) * 0.5f;
+            // A reposition tells the points of the last hold along, which it does not use.
+            if (GEPointCheck.TryPair(p, _toldZipP1, value, p.Physics == EPhysics.PHYS_Repositionnal ? null : Guards) is not { } held) return;
+            (p.ZipP1, p.ZipP2) = held;
             _carrierShift = (p.ZipP1 + p.ZipP2) * 0.5f - told;
             if (_carrierShift.SizeSquared() < 1f) _carrierShift = default;
         });
     }
 
-    public FVector NewZipP1 { get => P?.NewZipP1 ?? default; set => Set(p => p.NewZipP1 = GEPointCheck.Exact(p, value)); }
+    public FVector NewZipP1 { get => P?.NewZipP1 ?? default; set => _toldNewZipP1 = value; }
 
     public FVector NewZipP2
     {
         get => P?.NewZipP2 ?? default;
-        set => Set(p => (p.NewZipP1, p.NewZipP2) = GEPointCheck.ExactPair(p, p.NewZipP1, value));
+        set => Set(p => { if (GEPointCheck.TryPair(p, _toldNewZipP1, value, p.Physics == EPhysics.PHYS_Repositionnal ? null : Guards) is { } next) (p.NewZipP1, p.NewZipP2) = next; });
     }
 
-    public FVector vVandammePos { get => P?.vVandammePos ?? default; set => Set(p => p.vVandammePos = value + _carrierShift); }
+    public FVector vVandammePos { get => P?.vVandammePos ?? default; set => SetTarget(value + _carrierShift); }
+
+    /// <summary>
+    /// Only a reposition ends with a snap to its target. Honest targets told at another time can be old ones of another
+    /// place, so the check waits until the pawn goes there.
+    /// </summary>
+    internal void SetTarget(FVector told) => Set(p =>
+    {
+        _targetUnchecked = p.Physics != EPhysics.PHYS_Repositionnal;
+        p.vVandammePos = _targetUnchecked ? told : RepositionCheck.Accept(p, told, Guards);
+    });
+
+    private bool _targetUnchecked;
 
     /// <summary>How far the last ZipP pair of the command being applied was moved onto the server's copy of its mover (zero for a GE that does not move).</summary>
     private FVector _carrierShift;
@@ -271,8 +316,49 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
         _pc.ScriptMyProcessMove(deltaTime, AccelerationOnSpinningBase(p, acceleration));
         FVector a = p.Acceleration;
         p.Acceleration = new FVector(SvmMath.Trunc(a.X), SvmMath.Trunc(a.Y), SvmMath.Trunc(a.Z));
+        if (CommandDriven)
+        {
+            NoteChargeAndHit();
+            CheckHold(p);
+        }
+
         p.XLevel.PhysicsDriver?.performPhysics(p, deltaTime);
         if (CommandDriven) AdvanceMoveAnimation(deltaTime);
+    }
+
+    private int _stepsOffHold;
+
+    /// <summary>Server: where the checks of what the owner reports are counted.</summary>
+    internal NetGuardStats? Guards { get; set; }
+
+    /// <summary>Asks for a new movement lifetime from the server's state (the transport limits how often one starts).</summary>
+    internal Action? Resynchronize { get; set; }
+
+    /// <summary>
+    /// Server: a hold's physics pulls the pawn to the line of its ZipP points. The points are a GE of the map, though not
+    /// one near the pawn when the owner says so, or when his action names no new one: then the pawn lets go.
+    /// </summary>
+    private void CheckHold(SBasePawn pawn)
+    {
+        if (_targetUnchecked && pawn.Physics == EPhysics.PHYS_Repositionnal)
+        {
+            _targetUnchecked = false;
+            pawn.vVandammePos = RepositionCheck.Accept(pawn, pawn.vVandammePos, Guards);
+        }
+
+        if (pawn.Physics is not (EPhysics.PHYS_Ledge or EPhysics.PHYS_OnPipe or EPhysics.PHYS_OnPipeH or EPhysics.PHYS_OnLadder or
+            EPhysics.PHYS_Linear) || GEPointCheck.WithinReach(pawn, pawn.ZipP1, pawn.ZipP2))
+        {
+            _stepsOffHold = 0;
+            return;
+        }
+
+        // The points can come a command after the action that uses them.
+        if (++_stepsOffHold < 6) return;
+        _stepsOffHold = 0;
+        Guards?.Count(NetGuard.MoveHold);
+        MovementNatives.SetPhysics(pawn, EPhysics.PHYS_Falling);
+        Resynchronize?.Invoke();
     }
 
     public void ConsumeMoveRootMotion()
@@ -578,10 +664,12 @@ public sealed partial class NetMovementBridge : IMovementNet, IMoveEndpointSourc
         transport = sequenced ?? transport;
         pawn.CommandDriven = modern && _driver.IsServer;
         pawn.ModernCommands = modern;
+        if (_driver.IsServer) pawn.Guards = _driver.Guards;
         if (sequenced is not null && _driver.IsServer)
         {
             sequenced.ApplyControls = sequence => ApplyMovementCalls(pc, sequence);
             sequenced.PredictionReset = () => ResetMovementCalls(pc);
+            pawn.Resynchronize = sequenced.WantResynchronization;
         }
         if (_driver.IsServer)
         {
@@ -589,6 +677,7 @@ public sealed partial class NetMovementBridge : IMovementNet, IMoveEndpointSourc
             {
                 ClientNetSpeed = _driver.OwningConnection(pc)?.CurrentNetSpeed ?? K.ConfiguredInternetSpeed,
                 FixedTickSimulation = modern,
+                Guards = _driver.Guards,
             };
             adapter.Server = server;
             endpoint = new MoveEndpoint(server, null, sequenced);

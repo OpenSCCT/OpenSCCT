@@ -89,6 +89,9 @@ public interface IMovePawn
 
     float AdrenalineFactor { get; }
 
+    /// <summary>Server: the pawn's own state explains the speed flag of a move (a merc's charge, a spy's adrenaline).</summary>
+    bool SpeedFlagCredible => true;
+
     /// <summary>Vandamme, one of the four BTW fire values, or PipH4/PipH2 fire: the PCRot message (rule 3.5).</summary>
     bool UsesPCRot { get; }
 

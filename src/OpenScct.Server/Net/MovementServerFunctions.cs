@@ -47,7 +47,8 @@ public static class MovementServerFunctions
         {
             if (Pawn(self) is { } p)
             {
-                (p.ZipP1, p.ZipP2) = GEPointCheck.ExactPair(p, Arg(f, a, "vZipP1").V, Arg(f, a, "vZipP2").V);
+                if (GEPointCheck.TryPair(p, Arg(f, a, "vZipP1").V, Arg(f, a, "vZipP2").V, driver.Guards) is not { } held) return;
+                (p.ZipP1, p.ZipP2) = held;
                 p.NewZipP1 = p.ZipP1;
                 p.NewZipP2 = p.ZipP2;
             }
@@ -56,14 +57,15 @@ public static class MovementServerFunctions
         {
             if (Pawn(self) is { } p)
             {
-                (p.NewZipP1, p.NewZipP2) = GEPointCheck.ExactPair(p, Arg(f, a, "vZipP1").V, Arg(f, a, "vZipP2").V);
+                if (GEPointCheck.TryPair(p, Arg(f, a, "vZipP1").V, Arg(f, a, "vZipP2").V, driver.Guards) is { } next) (p.NewZipP1, p.NewZipP2) = next;
             }
         });
         driver.Functions.Register(Controller, "ServerGetZipPAndNormal", (self, f, a, _) =>
         {
             if (Pawn(self) is { } p)
             {
-                (p.ZipP1, p.ZipP2) = GEPointCheck.ExactPair(p, Arg(f, a, "vZipP1").V, Arg(f, a, "vZipP2").V);
+                if (GEPointCheck.TryPair(p, Arg(f, a, "vZipP1").V, Arg(f, a, "vZipP2").V, driver.Guards) is not { } held) return;
+                (p.ZipP1, p.ZipP2) = held;
                 p.NewZipP1 = p.ZipP1;
                 p.NewZipP2 = p.ZipP2;
                 p.m_geoNormal = Arg(f, a, "Normal").V * 0.001f;
@@ -80,7 +82,9 @@ public static class MovementServerFunctions
         {
             if (Pawn(self) is { } p)
             {
-                p.vVandammePos = Arg(f, a, "vPos").V;
+                FVector target = Arg(f, a, "vPos").V;
+                if (endpoints(self)?.Server?.Pawn is SBasePawnMoves moves) moves.SetTarget(target);
+                else p.vVandammePos = target;
                 p.vWallJumpDir = Arg(f, a, "wallDir").V * 0.001f;
                 p.fLastRootMotionTimeCalled = p.Level.TimeSeconds;
             }
@@ -108,6 +112,13 @@ public static class MovementServerFunctions
         FVector? Vel)
     {
         ArgumentNullException.ThrowIfNull(pc);
+        if (!float.IsFinite(BSTTime) || !float.IsFinite(MSATime) ||
+            (Vel is { } told && !(float.IsFinite(told.X) && float.IsFinite(told.Y) && float.IsFinite(told.Z))))
+        {
+            moves?.Guards?.Count(NetGuard.MoveNotFinite);
+            return;
+        }
+
         if (MathF.Abs(MSATime - pc.MirrorStateAcknowledgementTime) >= AckTolerance || pc.SBPawn is not { } pawn)
         {
             return;
@@ -116,7 +127,7 @@ public static class MovementServerFunctions
         bool hasKnockbackYaw = Execute(pawn, Val0, Val1, Vel, fromActionRpc: true);
         if (!hasKnockbackYaw && Vel is { } v)
         {
-            ApplyVelocity(pawn, v);
+            ApplyVelocity(pawn, v, moves);
         }
 
         if (moves is not null && BSTTime < moves.BSMS.TimeStamp)
@@ -128,7 +139,7 @@ public static class MovementServerFunctions
             }
             else if (!hasKnockbackYaw && Vel is { } again)
             {
-                ApplyVelocity(pawn, again);
+                ApplyVelocity(pawn, again, moves);
             }
         }
     }
@@ -150,7 +161,7 @@ public static class MovementServerFunctions
         return hasKnockbackYaw;
     }
 
-    private static void ApplyVelocity(SBasePawn pawn, FVector vel)
+    private static void ApplyVelocity(SBasePawn pawn, FVector vel, ServerMoves? moves)
     {
         if (pawn.Physics == EPhysics.PHYS_RootMotion)
         {
@@ -158,7 +169,7 @@ public static class MovementServerFunctions
         }
         else
         {
-            pawn.Velocity = vel * 0.01f;
+            pawn.Velocity = moves?.TrustedVelocity(vel * 0.01f) ?? vel * 0.01f;
         }
     }
 
