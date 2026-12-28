@@ -16,23 +16,32 @@ namespace OpenScct.Server;
 /// from a client carries the server time that client was showing other players (<see cref="ClientSession.ViewTimeFixed"/>),
 /// and while the call runs the bone traces it makes (the merc guns, the spy pistol, the shotgun's pellets) see the
 /// other pawns at that time, never further back than <see cref="CeilingMs"/>. Nothing is moved: the trace only reads the
-/// recorded pills, so the world, the physics and every other actor stay as they are.
+/// recorded pills. Doors, lifts and other movers stand where the client showed them while a bone trace runs and are back
+/// before anything else looks at them.
 /// <para>Enabled by default through <see cref="ServerSettings.LagCompensation"/>; configurable with the console's
 /// <c>lagcomp</c> and the chat command <c>!lagcomp</c>.</para>
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "Our design of Reloaded's server-side lag compensation; only its switch, its ceiling and its messages are observed")]
-public sealed class LagCompensation : IPillHistory, IPawnPoseHistory
+public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHistory
 {
     /// <summary>The ceiling a fresh server (and <c>!lagcomp reset</c>) uses.</summary>
-    [Provenance(ProvenanceKind.Estimated, "OpenSCCT tuning: cap the total displayed-view rewind at 200 ms")]
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT tuning: a round trip of 200 ms is compensated in full")]
     public const int DefaultCeilingMs = 200;
+
+    /// <summary>The longest presentation delay of a client. It comes on top of <see cref="CeilingMs"/>.</summary>
+    [Provenance(ProvenanceKind.Estimated, "PresentationClock's longest delay")]
+    public const int PresentationTicks = 6;
+
 
     /// <summary>The largest ceiling accepted (the history holds more than this).</summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core !lagcomp <n> (0x10076435): below 0 gives 0, above 500 gives 500")]
     public const int MaxCeilingMs = 500;
 
-    /// <summary>Recorded ticks per pawn: one second at 60 Hz and a few more.</summary>
-    private const int Frames = 64;
+    /// <summary>
+    /// Recorded ticks per pawn: two seconds at 60 Hz and a few more. After a stall of the server a shot can wait a
+    /// second for its movement command.
+    /// </summary>
+    private const int Frames = 128;
 
     private readonly Level _level;
     private readonly Dictionary<SBasePawn, Track> _tracks = new(ReferenceEqualityComparer.Instance);
@@ -40,6 +49,11 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory
     private int _ceilingMs = DefaultCeilingMs;
     private bool _enabled;
     private long _targetFixed = -1;
+    private long _moverFixed = -1;
+    private bool _overCeiling;
+    private readonly Dictionary<Mover, MoverTrack> _movers = new(ReferenceEqualityComparer.Instance);
+    private readonly List<Mover> _goneMovers = [];
+    private readonly List<(Mover Mover, FVector Location, FRotator Rotation)> _moved = [];
 
     private LagCompensation(Level level)
     {
@@ -54,6 +68,7 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory
         level.SetService(lag);
         level.SetService<IPillHistory>(lag);
         level.SetService<IPawnPoseHistory>(lag);
+        level.SetService<IMoverHistory>(lag);
         return lag;
     }
 
@@ -67,21 +82,31 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory
             if (!value)
             {
                 _tracks.Clear();
+                _movers.Clear();
             }
         }
     }
 
-    /// <summary>The longest rewind, in milliseconds (0 to <see cref="MaxCeilingMs"/>).</summary>
+    /// <summary>
+    /// The longest rewind for the network's part, in milliseconds (0 to <see cref="MaxCeilingMs"/>; 0 rewinds nothing).
+    /// The client's presentation delay, up to <see cref="PresentationTicks"/>, comes on top.
+    /// </summary>
     public int CeilingMs
     {
         get => _ceilingMs;
         set => _ceilingMs = Math.Clamp(value, 0, MaxCeilingMs);
     }
 
+    /// <summary>The ceiling with the presentation delay, in ticks times <see cref="NetTimeline.Fraction"/>.</summary>
+    internal long CeilingFixed => (long)_ceilingMs * Sim.Hz * NetTimeline.Fraction / 1000 + PresentationTicks * NetTimeline.Fraction;
+
     /// <summary>Shots traced in the past so far, and the last one's rewind in milliseconds (diagnostics).</summary>
     public long RewoundShots { get; private set; }
 
     public float LastRewindMs { get; private set; }
+
+    /// <summary>Shots whose view time lay further back than the ceiling allows (they were traced at the ceiling).</summary>
+    public long CeilingShots { get; private set; }
 
     /// <summary>The setting in Reloaded's words: "lagcomp: on - ceiling 120ms" or "lagcomp: off".</summary>
     public string Describe() => _enabled
@@ -162,17 +187,89 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory
         {
             _tracks.Remove(pawn);
         }
+
+        RecordMovers(tick);
+    }
+
+    private void RecordMovers(long tick)
+    {
+        int seen = 0;
+        foreach (Mover mover in _level.DynamicActors<Mover>())
+        {
+            if (mover.bDeleteMe) continue;
+            if (!_movers.TryGetValue(mover, out MoverTrack? track)) _movers[mover] = track = new MoverTrack(mover);
+            track.Record(tick);
+            seen++;
+        }
+
+        if (seen == _movers.Count) return;
+        _goneMovers.Clear();
+        foreach ((Mover mover, MoverTrack track) in _movers)
+        {
+            if (track.SeenTick != tick) _goneMovers.Add(mover);
+        }
+
+        foreach (Mover mover in _goneMovers) _movers.Remove(mover);
+    }
+
+    /// <summary>Puts every mover where the client of the running call showed it, except those under the shooter.</summary>
+    public void Rewind(Actor Shooter)
+    {
+        CountCeiling();
+        if (_moverFixed < 0) return;
+        foreach ((Mover mover, MoverTrack track) in _movers)
+        {
+            // The shooter's own place is live, so the lift that carries him is too.
+            if (mover.bDeleteMe || !track.TryGet(_moverFixed, out FVector location, out FRotator rotation) ||
+                Carries(mover, Shooter)) continue;
+            _moved.Add((mover, mover.Location, mover.Rotation));
+            mover.Location = location;
+            mover.Rotation = rotation;
+        }
+    }
+
+    // Once per call, and only for one that traces.
+    private void CountCeiling()
+    {
+        if (!_overCeiling) return;
+        _overCeiling = false;
+        CeilingShots++;
+    }
+
+    /// <summary>Puts the movers back.</summary>
+    public void Restore()
+    {
+        foreach ((Mover mover, FVector location, FRotator rotation) in _moved)
+        {
+            mover.Location = location;
+            mover.Rotation = rotation;
+        }
+
+        _moved.Clear();
+    }
+
+    private static bool Carries(Mover mover, Actor shooter)
+    {
+        for (Actor? b = shooter.Base; b is not null; b = b.Base)
+        {
+            if (ReferenceEquals(b, mover)) return true;
+        }
+
+        return false;
     }
 
     /// <summary>
     /// Starts a client's call: its traces see the pawns at <paramref name="ViewTimeFixed"/> (server ticks times
-    /// <see cref="NetTimeline.Fraction"/>), at most <see cref="CeilingMs"/> back. Off, without a view time or with
-    /// nothing to rewind, the live pose applies.
+    /// <see cref="NetTimeline.Fraction"/>), at most <see cref="CeilingMs"/> and the presentation delay
+    /// back. Off, without a view time or with nothing to rewind, the live pose applies. Movers have no presentation
+    /// delay on the client, so they are shown <paramref name="MoverLead"/> later than the pawns.
+    /// <paramref name="WaitedTicks"/> is how long the call has waited here for its movement command.
     /// </summary>
-    public void BeginShot(long ViewTimeFixed)
+    public void BeginShot(long ViewTimeFixed, long MoverLead = 0, long WaitedTicks = 0)
     {
-        _targetFixed = -1;
-        if (!_enabled || ViewTimeFixed < 0)
+        _targetFixed = _moverFixed = -1;
+        _overCeiling = false;
+        if (!_enabled || ViewTimeFixed < 0 || _ceilingMs == 0)
         {
             return;
         }
@@ -180,7 +277,8 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory
         // Owner combat calls execute inside the movement command's clock. Its input tick starts when that
         // client joined, while view times and recorded pills use the server's lifetime clock.
         long nowFixed = _level.WorldTickCount * NetTimeline.Fraction;
-        long ceilingFixed = (long)_ceilingMs * Sim.Hz * NetTimeline.Fraction / 1000;
+        long ceilingFixed = CeilingFixed + Math.Max(0, WaitedTicks) * NetTimeline.Fraction;
+        ceilingFixed = Math.Min(ceilingFixed, (Frames - 2) * NetTimeline.Fraction);
         if (ViewTimeFixed > nowFixed) return;
         long rewind = Math.Clamp(nowFixed - ViewTimeFixed, 0, ceilingFixed);
         if (rewind == 0)
@@ -188,18 +286,21 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory
             return;
         }
 
+        _overCeiling = nowFixed - ViewTimeFixed > ceilingFixed;
         _targetFixed = nowFixed - rewind;
+        _moverFixed = Math.Min(nowFixed, _targetFixed + Math.Clamp(MoverLead, 0, PresentationTicks * NetTimeline.Fraction));
         RewoundShots++;
         LastRewindMs = rewind * 1000f / (Sim.Hz * NetTimeline.Fraction);
     }
 
     /// <summary>Ends the call: the live pose again.</summary>
-    public void EndShot() => _targetFixed = -1;
+    public void EndShot() => _targetFixed = _moverFixed = -1;
 
     /// <summary>The pills at the shot's time: between the two recorded ticks around it, or the oldest one kept.</summary>
     public bool TryGetPills(SBasePawn Pawn, List<PillShape> Shapes, out FVector Origin)
     {
         Origin = default;
+        CountCeiling();
         return _targetFixed >= 0 && _tracks.TryGetValue(Pawn, out Track? track) && track.Sample(_targetFixed, Shapes, out Origin);
     }
 

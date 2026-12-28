@@ -197,9 +197,11 @@ internal static class OwnerGadgetCalls
 
     private static bool StackedMine(Actor source, FVector loc)
     {
+        // On a slow link he can place a second mine before he sees the first. A third is no accident.
+        int near = 0;
         foreach (SMines mine in source.XLevel.AllActors<SMines>())
         {
-            if (!mine.bDeleteMe && FVector.DistSquared(mine.Location, loc) < K.OwnerMineSpacing * K.OwnerMineSpacing)
+            if (!mine.bDeleteMe && FVector.DistSquared(mine.Location, loc) < K.OwnerMineSpacing * K.OwnerMineSpacing && ++near == 2)
             {
                 return true;
             }

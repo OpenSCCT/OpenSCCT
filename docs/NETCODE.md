@@ -500,22 +500,24 @@ a snap to the newest state would pop the pawn forward by the delay at every jump
 
 **Lag compensation (server, on by default as in Reloaded).** `LagCompensation` ([src/OpenScct.Server/Net/LagCompensation.cs](../src/OpenScct.Server/Net/LagCompensation.cs)) is
 installed on every `ServerHost` level. When on, after each world step (`ServerHost.Tick`) it records every
-SBasePawn's hit pills (from the level's `IPillPose`, the same pose the hit trace uses) and where it stood, 64 ticks per
-pawn (a little over a second at 60 Hz); a pawn that is destroyed or not seen loses its history. Every combat call a
+SBasePawn's hit pills (from the level's `IPillPose`, the same pose the hit trace uses) and where it stood, 128 ticks per
+pawn (two seconds at 60 Hz); a pawn that is destroyed or not seen loses its history. Every combat call a
 client sends (`NetCombatBridge`, function `SvmCombatCall`) carries that client's view time,
 `ClientSession.ViewTimeFixed`: `RenderTimeFixed` when the client interpolates proxies, `RenderTimeFixed` plus the
 interpolation delay with the stock dead reckoning (which walks proxies on to the newest server time it knows); it is
 taken when the call is made, so a call that waits for an actor channel keeps it. While the server runs that call,
 `LagCompensation` is the level's `IPillHistory`: `TraceHitZones.TraceBone` asks it for each pawn's pills before the
-live pose, and gets them at `max(view time, now − ceiling)`, blended between the two recorded ticks around it by the
+live pose, and gets them at the view time, blended between the two recorded ticks around it by the
 view time's fixed fraction (never across a jump of 200 uu or more, a respawn). So every bone trace a client's call
 makes is rewound: the merc rifle and SMG (`SWeaponDefense.TraceFire`), the shotgun's nine pellets, the spy pistol
 (`SWeaponAttaque.TraceFireWithPos`) and the spy bullet laser's trace. The shooter is never rewound (the trace skips
-it), the world, movers and the water probe stay live, and nothing is moved: the trace only reads recorded pills.
+it), the world and the water probe stay live. Doors, lifts and other movers stand where the client showed them for the
+length of the trace. The server first fits the view time to the link (`ViewTimeJudge`): the measured round trip plus the
+learned presentation delay, about 3 ticks either side, more under jitter, loss and stalls.
 Rewind validation and its ceiling use the host's world tick even when a shot is dispatched inside a movement
 command. That command's input tick belongs to the joining client and cannot be compared with server snapshot times.
 Shots of the host's own authority-side code and bots on the server have no view time and see the live pose.
-The setting: `ServerSettings.LagCompensation` and `LagCompensationCeilingMs` (modern default 200, range 0 to 500), changed at run
+The setting: `ServerSettings.LagCompensation` and `LagCompensationCeilingMs` (modern default 200 for the network's part, range 0 to 500; up to 100 ms of presentation delay come on top), changed at run
 time through `ServerHost.LagCompensation` (`Enabled`, `CeilingMs`, `Command`); online sessions keep it across rounds
 (`OnlineServerSettings`, console and chat commands: docs/ONLINE.md "Lag compensation").
 Offline listen matches accept the same `!lagcomp` commands in match chat. `!lagcomp` reports the current setting,
@@ -525,8 +527,8 @@ The host processes the command and sends its response privately to that player, 
 **Shot numbers and spread.** The owner's client numbers its merc gun and pistol shots (`SWeapon.ShotCounter`, sent as
 the `ServerFireWeapon` call's Int2 and the `ServerFireWeaponWithLocation` call's Int1). The server takes a number that
 follows the last one (`SWeapon.BeginClientShot`) as the seed of that shot's two spread numbers, as Reloaded's FRand
-hook does (reloaded-hooks.md rule 1): `ShotSpread.Unit(number, aim yaw, side, call)`, a 24-bit hash. A number out of
-order falls back to FRand and resyncs, so a client cannot pick a favourable spread by skipping numbers. Both ends
+hook does (reloaded-hooks.md rule 1): `ShotSpread.Unit(number, aim yaw, side, call)`, a 24-bit hash. After
+a skipped number ten shots fall back to FRand, so a client cannot pick a favourable spread by skipping numbers. Both ends
 therefore trace the same ray. Bots and the host's authority-side shots keep FRand.
 
 **Fire prediction (client, on by default).** `ClientSettings.FirePrediction` (from the game's `fire_prediction`
@@ -544,13 +546,13 @@ impact; with lag compensation on they mostly agree.
 ### Function calls
 
 The merc rifle, Uzi and shotgun share authoritative ammunition and reload accounting.
-Owner prediction is reconciled against the existing carried-ammo revision and shot number. Reliable shot
-requests require consecutive sequence numbers and the current living possessed pawn. Each merc shot also
+Owner prediction is reconciled against the existing carried-ammo revision and shot number. Shot
+requests require a new sequence number and the current living possessed pawn. A gap means lost shots. Each merc shot also
 carries its owner simulation time; this is separate from the displayed-target time
 used for hit rewind. Fire-rate validation follows cumulative weapon intervals instead of datagram arrival
 spacing, allowing delayed reliable batches without treating ordinary jitter as rapid fire. The shot clock
 may lead elapsed server time by at most one second, and non-finite, repeated or too-fast timestamps are
-rejected. An allowance on the server's own clock also refills at the weapon's rate and holds about one second, so
+rejected. An allowance on the server's own clock also refills at the weapon's rate and holds 1.25 s, so
 stamps that fall behind cannot save an idle spell for one burst. This bounds catch-up rather than permitting an unlimited burst. Internal/local shots retain their
 server-clock rate gate. Both peers must use the new combat contract.
 

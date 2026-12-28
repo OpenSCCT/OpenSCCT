@@ -399,10 +399,12 @@ only play view-model clips and toggle the laser; they are listed in INDEX.md as 
   (`spec/reloaded/FEATURES.md` rl:net.fireprediction); the stock rules above are the server truth.
 
 ### Server checks (intentional OpenSCCT deviation)
-- The owner's shot times must rise by the gun's rate of fire. The server's own clock also limits him to about 1 s of
-  saved shots (one shot for the shotgun), so an idle spell cannot be spent as a magazine in one tick.
+- The owner's shot times must rise by the gun's rate of fire. The server's own clock also limits him to 1.25 s of
+  saved shots (two for the shotgun; a stall of the server adds its own length), so an idle spell cannot be spent as a magazine in one tick.
 - The burst count that opens the spread is counted on the server from the accepted shots, by the rule of
   `NativeTickSWeaponDefense`. The owner's number is raised to at least that count less one. It is never negative.
+- A lost shot leaves a gap in the shot numbers. The server goes on with the next shot and draws ten shots from the
+  random stream. The reload call carries the owner's shot count, so late losses are not taken off the new magazine.
 - `ServerSetROF` takes only the three real modes. `ServerSound` plays only the gun's own sounds at 60 uu.
 
 ## Edge cases

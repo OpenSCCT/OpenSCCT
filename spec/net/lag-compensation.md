@@ -16,7 +16,7 @@ it is described here in the project's own terms.
 
 ## Data
 
-- **Pawn history (server).** Per pawn, a ring of the last 64 world ticks: the tick, the pawn's location and its hit
+- **Pawn history (server).** Per pawn, a ring of the last 128 world ticks: the tick, the pawn's location and its hit
   pills for that tick (the shapes the bone trace tests, from the same pose source). A pawn is recorded every tick it
   exists, so its ticks are contiguous; a destroyed pawn loses its history. Recording runs only while the switch is on;
   turning it off clears every history.
@@ -25,7 +25,7 @@ it is described here in the project's own terms.
   delay when it dead-reckons them (dead reckoning walks proxies on to the newest server time the client knows).
 - **Shot number.** Per weapon, on the owner's client: a counter of the merc gun or pistol shots it sent (starts at 0
   with the weapon actor). On the server: the last number received.
-- **Settings.** Server: the switch (on by default, as in Reloaded) and the ceiling in ms (OpenSCCT default 200, range 0 to 500). The retained Reloaded reference default was 120 ms. Client: fire
+- **Settings.** Server: the switch (on by default, as in Reloaded) and the ceiling in ms (OpenSCCT default 200, range 0 to 500). It limits the network's part of the rewind. The retained Reloaded reference default was 120 ms. Client: fire
   prediction (on by default).
 
 ## Rules
@@ -35,18 +35,24 @@ it is described here in the project's own terms.
 2. **View time on calls.** Every combat call a client sends to the server carries the client's view time of the
    moment the call was made (also when the call waits for an actor channel and goes later). Calls to clients carry
    none.
-3. **Rewind window.** When the server runs a client's call with the switch on, the target time is
-   `now − clamp(now − view time, 0, ceiling)`; `now` is the newest recorded tick. A target at `now` (or no view time)
-   means no rewind.
+3. **Rewind window.** When a call arrives, the server compares its age (`now − view time`) with the age this link
+   explains: the measured round trip plus the client's presentation delay. It learns that delay from the calls (a
+   running average with weight 1/16, 0 to 9 ticks). The age may differ by 3 ticks plus twice the measured jitter.
+   For 1.5 s after a lost packet it may be one round trip more. After a stall of either machine it may also be more by
+   the length of the stall (at most 1 s) and has no lower limit. A view time may not lie more than 3 ticks before the
+   last one. A view time outside this window moves to its edge. The call is never refused. No view time means no rewind.
+   When the call runs, the rewind is at most the ceiling plus 6 ticks of presentation delay plus the ticks the call has
+   waited for its movement command (126 ticks in all). `now` is the newest recorded tick. Ceiling 0 rewinds nothing.
 4. **Rewound pills.** During that call every bone trace tests each pawn (other than the shooter) with the pills it had
    at the target time: the recorded tick at or below it, blended with the next tick by the fixed fraction of the target
    (whole-number fraction over 256, so every run gives the same shapes), not blended when the two ticks differ in pill
    count or the pawn moved 200 uu or more between them (a respawn). A target older than the oldest kept tick uses the
-   oldest; a pawn without history uses its live pose. The pawn's nearness test uses the rewound location. Nothing in
-   the world is moved; world geometry, movers and every non-pill test stay live.
-5. **Shot numbers.** The owner's client gives every merc gun and pistol shot the next number. The server accepts a
-   number exactly one above the last it received as the shot's seed and stores it as the last; any other number is
-   refused (no way to choose a spread by skipping). A pistol shot without a number uses the random stream.
+   oldest; a pawn without history uses its live pose. The pawn's nearness test uses the rewound location. Every
+   non-pill test stays live, except movers (rule 9).
+5. **Shot numbers.** The owner's client gives every merc gun and pistol shot the next number. The server uses a
+   number exactly one above the last as the shot's seed. A higher number means that shots got lost, or that the client
+   wants to choose its spread: the shot counts, and it and the next nine use the random stream. A merc shot with an old
+   number is refused. A pistol shot without a number uses the random stream.
 6. **Hashed spread.** A seeded shot's two spread numbers are `hash(number, aim yaw, side tag, call) >> 8` times 2^-24,
    calls 0 and 1 (2 and 3 for the trace that goes on behind a fake ceiling); only the low 16 bits of the yaw count, so
    whole turns added to it cannot pick another spread; the merc side tag is `M` and the pistol's
@@ -63,12 +69,19 @@ it is described here in the project's own terms.
    predicted it. Damage, hit statistics, tracers, blood and all pawn reactions come only from the server. The shotgun
    predicts nothing new (its owner already draws its pellet marks in the original).
 
+9. **Movers.** The server also records the place and rotation of every mover while it moves. During a rewound bone
+   trace each mover stands where the client showed it. A client shows movers without the presentation delay of pawns, so
+   their time is the target time plus the learned delay (at most 6 ticks). A mover that carries the shooter stays live,
+   because his own place is live. All movers are back in place before anything but the trace runs.
+
 ## Constants
 
 | Name | Value | Unit | Provenance | Source |
 |---|---|---|---|---|
-| History length | 64 | ticks | estimated | a second at 60 Hz plus margin |
-| OpenSCCT default ceiling | 200 | ms | estimated | Total displayed-view rewind cap, including transport and presentation delay |
+| History length | 128 | ticks | estimated | two seconds at 60 Hz: the ceiling plus a long wait for a movement command |
+| Presentation delay on top of the ceiling | 6 | ticks | estimated | the longest delay of the client's presentation clock |
+| View time slack | 3 | ticks | estimated | plus twice the measured jitter |
+| OpenSCCT default ceiling | 200 | ms | estimated | Cap on the network's part. With the presentation delay the total is 300 ms |
 | Retained Reloaded reference default ceiling | 120 | ms | decoded | Reloaded.Core 0x103603a4 (initial value) and `!lagcomp reset` 0x10076455 |
 | Largest ceiling | 500 | ms | decoded | Reloaded.Core `!lagcomp <n>` 0x10076435 (below 0 gives 0, above 500 gives 500) |
 | Reloaded's own default switch | on | | decoded | Reloaded.Core 0x103603a8 starts at 1; the rewrite starts with it on too |
@@ -84,8 +97,9 @@ messages; the server decides everything that matters.
 
 ## Edge cases
 
-- A client controls its view time, so it can ask for any rewind up to the ceiling; that is the cost of the feature
-  and why the ceiling exists. It cannot shoot into the future (rewind is never negative).
+- A client controls its view time, but only inside the window of rule 3: about 3 ticks either side on a
+  steady link. Shots over the ceiling are traced at the ceiling and counted (`CeilingShots`, guard
+  `CombatViewTimeCeiling`). Other corrections count as `CombatViewTime`. A round trip above about 200 ms reaches it. It cannot shoot into the future (rewind is never negative).
 - Both ends can compute the next shot's spread, so a modified client can turn its aim to cancel it. Prediction needs
   the shared numbers. A server secret mixed into the hash would stop this at the cost of the prediction: the shooter
   would see his impact in one place and the server would hit another. A cheaper middle way is to keep the shared hash

@@ -256,9 +256,10 @@ public partial class SGadGrenLauncher
 
         // A player pressed against a wall holds the grenade a little inside it. It starts on his side of the wall then.
         float far = OwnerCallGuard.Reach(pawn, Origin);
-        if (far <= K.OwnerThrowReach && !OwnerCallGuard.Sees(pawn, Origin))
+        FVector step = (OwnerCallGuard.Eye(pawn) - Origin) * 0.25f;
+        for (int i = 0; i < 3 && far <= K.OwnerThrowReach && !OwnerCallGuard.Sees(pawn, Origin); i++)
         {
-            Origin += (OwnerCallGuard.Eye(pawn) - Origin).SafeNormal() * SvmMath.Min(K.OwnerThrowDepth, far);
+            Origin += step;
         }
 
         if (far > K.OwnerThrowReach || !OwnerCallGuard.Sees(pawn, Origin))

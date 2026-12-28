@@ -182,7 +182,12 @@ public sealed class ChargeKnockbackNetworkTests
         Assert.Equal(1, pistol.ShotCounter);
         rig.WaitUntil(() => serverPistol.MuzzleCount > muzzleCount, 2 * Sim.Hz);
         Assert.Equal(muzzleCount + 1, serverPistol.MuzzleCount);
-        Assert.Equal("", rig.Match.Server.World.Level.GetService<NetCombatBridge>()!.Guards.Describe());
+        // At 250 ms the shot is traced at the rewind ceiling. No other check may act.
+        NetGuardStats guards = rig.Match.Server.World.Level.GetService<NetCombatBridge>()!.Guards;
+        for (NetGuard guard = 0; guard < NetGuard.Count; guard++)
+        {
+            if (guard != NetGuard.CombatViewTimeCeiling) Assert.Equal(0, guards[guard]);
+        }
     }
 
     [Theory]

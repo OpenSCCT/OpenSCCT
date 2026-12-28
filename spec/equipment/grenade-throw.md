@@ -206,6 +206,11 @@ stateDiagram-v2
 - `ThrowGren` is replaced by Reloaded.Core.dll in the live game (rva 0x23c80): Reloaded simulates grenades on the
   server and fixes the "grenade at the merc's feet" desync when the host runs at a higher frame rate.
 
+### Server checks (intentional OpenSCCT deviation)
+For a remote thrower the server clamps the force to the weakest and hardest throw the gadget allows. The grenade must
+start within 200 uu of a place where he stood in the last second. A start inside a wall moves back towards his eye.
+Any other start becomes his eye. He needs a charge, and the refire time runs on the server's clock with 2 s saved.
+
 ## Edge cases
 - A spy with the Shocker drawn throws an aimed grenade with AltFire; holstered he can only quick launch.
 - A merc throw during reload is refused at `Use` time, after the charge gauge ran.

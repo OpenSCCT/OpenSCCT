@@ -289,13 +289,15 @@ The pistol object itself only has the auto state `s_Selected` (held-fire repeat)
 ### Server checks (intentional OpenSCCT deviation)
 The original server fires whatever the owner asks for. OpenSCCT checks a remote spy's shot first
 (`SWeaponAttaque.AcceptOwnerShot`):
-- the pistol is out or moving on the server, or was less than 0.5 s ago;
-- the server keeps its own battery budget: one full bar, one spare shot and the refill of 7 per second pay 15 for each
-  shot. The 0.5 s of rule 7 is the held trigger's repeat. A press has no rate in the original, so clicks are limited
-  only to 10 per second on average, with up to 0.5 s saved for a delayed batch;
-- the claimed pistol place is used when it is within 60 uu of the place the server computes and nothing is between the
+- the pistol is out or moving on the server, or was less than 1 s ago. Otherwise the server draws it when the spy
+  stands where he may draw, and refuses the shot when he does not;
+- the server keeps its own battery budget: one full bar, two spare shots and a slightly faster refill (7 x 1.3 per
+  second) pay 15 for each shot. The 0.5 s of rule 7 is the held trigger's repeat. A press has no rate in the original, so only this
+  budget limits clicks;
+- the claimed pistol place is used when it is within 120 uu of the place the server computes and nothing is between the
   two. Otherwise the shot starts at the server's place. The direction is always the owner's;
-- a shot number must follow the last one. Number 0 takes the random stream;
+- a skipped shot number is taken over, and that shot and the next nine take the random stream. A refused shot takes no
+  number. Number 0 takes the random stream;
 - `ServerSound` plays only the weapon's own empty, reload, mode and laser sounds, at the weapon's own radius.
 
 ## Edge cases

@@ -15,9 +15,6 @@ public static partial class K
     [Provenance(ProvenanceKind.Estimated, "The most shots in a row the spread counts: more than the largest magazine")]
     public const int OwnerBurstMost = 255;
 
-    [Provenance(ProvenanceKind.Estimated, "How deep in a wall the hand of a player pressed against it can be")]
-    public const float OwnerThrowDepth = 40f;
-
     [Provenance(ProvenanceKind.Estimated, "Seconds of refire time a remote owner's gadget can have saved: two uses can arrive together after a pause")]
     public const float OwnerGadgetSlack = 2f;
 

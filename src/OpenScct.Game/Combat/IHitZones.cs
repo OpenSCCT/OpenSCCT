@@ -76,6 +76,17 @@ public interface IPawnPoseHistory
     bool TryGetPose(SBasePawn Pawn, out FVector Location, out FRotator Rotation);
 }
 
+/// <summary>
+/// Doors, lifts and other movers at the moment the client whose call is running showed them, for one trace. Every
+/// <see cref="Rewind"/> is followed by a <see cref="Restore"/> before anything but the trace runs.
+/// </summary>
+public interface IMoverHistory
+{
+    void Rewind(Actor Shooter);
+
+    void Restore();
+}
+
 /// <summary>One collision pill of a pawn's current pose in world space: a capsule from A to B, or a sphere at A.</summary>
 public readonly record struct PillShape(int Pill, FVector A, FVector B, float Radius, int Priority, bool IsSphere);
 
@@ -406,7 +417,20 @@ public sealed class TraceHitZones : IHitZones
         Actor source = Shooter is Inventory { Instigator: { } owner } ? owner : Shooter;
         float bestT = float.MaxValue;
         ICollisionWorld? world = CollisionOf(Shooter);
-        if (world is not null && world.LineCheck(out FCheckResult hit, source, TraceEnd, TraceStart, FVector.Zero, WorldFlags))
+        IMoverHistory? movers = Shooter.XLevel?.GetService<IMoverHistory>();
+        FCheckResult hit = default;
+        bool blocked;
+        movers?.Rewind(source);
+        try
+        {
+            blocked = world is not null && world.LineCheck(out hit, source, TraceEnd, TraceStart, FVector.Zero, WorldFlags);
+        }
+        finally
+        {
+            movers?.Restore();
+        }
+
+        if (blocked)
         {
             result.bHit = true;
             result.Actor = hit.Actor ?? Shooter.Level;
