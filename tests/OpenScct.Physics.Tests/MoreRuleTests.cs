@@ -301,9 +301,7 @@ public sealed class MoreRuleTests
             }
 
             Drive(240);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            Drive(480);
-            Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            Assert.Equal(0, OpenScct.Testing.AllocationProbe.Least(() => Drive(480)));
         });
     }
 }

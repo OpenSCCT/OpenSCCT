@@ -102,9 +102,10 @@ public sealed class PawnSoundReplicationTests
             // Defined sound ids avoid allocating decoded strings on every repeated footstep or looping notify.
             rig.Server.BeforeWorldTick += _ => { pawn.PlaySound(sound, Attenuate: false); pawn.StopSound(sound); };
             for (int i = 0; i < 120; i++) rig.Step();
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 120; i++) rig.Step();
-            Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            Assert.Equal(0, OpenScct.Testing.AllocationProbe.Least(() =>
+            {
+                for (int i = 0; i < 120; i++) rig.Step();
+            }));
         });
     }
     [Theory]

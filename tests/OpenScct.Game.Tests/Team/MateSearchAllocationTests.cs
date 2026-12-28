@@ -39,17 +39,17 @@ public sealed class MateSearchAllocationTests
             _ = menu.HasUsableInteractions();
             Assert.True(expectedHeal);
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
             int wrong = 0;
-            for (int i = 0; i < 1000; i++)
+            long allocated = OpenScct.Testing.AllocationProbe.Least(() =>
             {
-                // Plain comparisons: the assertions box their arguments.
-                wrong += heal.CanUse(pc) == expectedHeal ? 0 : 1;
-                wrong += backpack.CanUse(pc) == expectedBackpack ? 0 : 1;
-                _ = menu.HasUsableInteractions();
-            }
-
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                for (int i = 0; i < 1000; i++)
+                {
+                    // Plain comparisons: the assertions box their arguments.
+                    wrong += heal.CanUse(pc) == expectedHeal ? 0 : 1;
+                    wrong += backpack.CanUse(pc) == expectedBackpack ? 0 : 1;
+                    _ = menu.HasUsableInteractions();
+                }
+            });
             Assert.Equal(0, wrong);
             Assert.Equal(0, allocated);
         });

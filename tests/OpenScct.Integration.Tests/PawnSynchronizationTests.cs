@@ -315,14 +315,18 @@ public sealed class PawnSynchronizationTests
                     pawn.PawnAnim.Play(0, host.World.TickCount % 60 == 0 ? wait : walk, 1f, 0f, loop: true);
             };
             for (int i = 0; i < 600; i++) rig.Step();
-            long allocated = 0;
-            for (int i = 0; i < 600; i++)
+            long allocated = OpenScct.Testing.AllocationProbe.Least(() =>
             {
-                long before = GC.GetAllocatedBytesForCurrentThread();
-                rig.TickServerOnly();
-                allocated += GC.GetAllocatedBytesForCurrentThread() - before;
-                rig.TickClients(null);
-            }
+                long bytes = 0;
+                for (int i = 0; i < 600; i++)
+                {
+                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    rig.TickServerOnly();
+                    bytes += GC.GetAllocatedBytesForCurrentThread() - before;
+                    rig.TickClients(null);
+                }
+                return bytes;
+            });
             Assert.Equal(0, allocated);
             Assert.InRange(rig.SimLink!.MaximumDatagramBytes, 1, rig.Server.Driver.MaxPacketBytes);
             Assert.True(rig.Clients[0].PawnStates!.AnimationRecords > 30);

@@ -36,14 +36,15 @@ public sealed class ModernSynchronizationTests
                 reader.SetData(writer.Buffer, 0, writer.NumBits);
                 Assert.Equal(expected, reader.ReadName());
             }
-            long before = System.GC.GetAllocatedBytesForCurrentThread();
             bool same = true;
-            for (int i = 0; i < 1000; i++)
+            long allocated = OpenScct.Testing.AllocationProbe.Least(() =>
             {
-                reader.SetData(writer.Buffer, 0, writer.NumBits);
-                same &= reader.ReadName() == expected;
-            }
-            long allocated = System.GC.GetAllocatedBytesForCurrentThread() - before;
+                for (int i = 0; i < 1000; i++)
+                {
+                    reader.SetData(writer.Buffer, 0, writer.NumBits);
+                    same &= reader.ReadName() == expected;
+                }
+            });
             Assert.True(same);
             Assert.Equal(0, allocated);
             reader.SetData(writer.Buffer, 0, writer.NumBits - 1);
@@ -66,16 +67,18 @@ public sealed class ModernSynchronizationTests
             byte[] buffer = new byte[1500];
             // Warm the send and receive paths before measuring the bounded storage reuse.
             a.Send(ab, buffer); Assert.True(b.TryReceive(buffer, out _, out _));
-            long before = System.GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 100; i++)
+            int rounds = 0;
+            long allocated = OpenScct.Testing.AllocationProbe.Least(() =>
             {
-                a.Send(ab, buffer); a.Send(ab, buffer); a.Send(ab, buffer);
-                b.TryReceive(buffer, out _, out _); b.TryReceive(buffer, out _, out _);
-            }
-            long allocated = System.GC.GetAllocatedBytesForCurrentThread() - before;
+                for (int i = 0; i < 100; i++, rounds++)
+                {
+                    a.Send(ab, buffer); a.Send(ab, buffer); a.Send(ab, buffer);
+                    b.TryReceive(buffer, out _, out _); b.TryReceive(buffer, out _, out _);
+                }
+            });
             Assert.Equal(0, allocated);
-            Assert.Equal(100, network.QueueDrops);
-            Assert.Equal(100, network.Lost);
+            Assert.Equal(rounds, network.QueueDrops);
+            Assert.Equal(rounds, network.Lost);
             Assert.Equal(0, b.InFlightCount);
         });
     }

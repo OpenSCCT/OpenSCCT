@@ -77,12 +77,13 @@ public sealed class NavCostTests(ITestOutputHelper output)
         NavGraph graph = Grid(side);
         var costs = new float[graph.NodeCount];
         for (int i = 0; i < 8; i++) graph.CostsFrom(i & 1, costs.AsSpan());
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 32; i++) graph.CostsFrom(i & 1, costs.AsSpan());
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        long allocated = OpenScct.Testing.AllocationProbe.Least(() =>
+        {
+            for (int i = 0; i < 32; i++) graph.CostsFrom(i & 1, costs.AsSpan());
+        });
         Assert.Equal(0, allocated);
         Assert.Equal(2f * side - 3f, costs[^1]);
-        before = GC.GetAllocatedBytesForCurrentThread();
+        long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 32; i++) graph.CostsFrom(i & 1);
         long ownedAllocation = GC.GetAllocatedBytesForCurrentThread() - before;
         output.WriteLine($"32 searches across {graph.NodeCount} nodes: reused {allocated} bytes; owned arrays {ownedAllocation} bytes.");

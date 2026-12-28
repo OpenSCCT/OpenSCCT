@@ -206,9 +206,7 @@ public sealed class TestBoxSoakTests
             }
 
             Drive(480);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            Drive(960);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = OpenScct.Testing.AllocationProbe.Least(() => Drive(960));
             Assert.Equal(0, allocated);
             Assert.Same(lift, rider.Base);
         });

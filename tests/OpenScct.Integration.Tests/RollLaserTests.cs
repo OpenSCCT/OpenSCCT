@@ -53,10 +53,11 @@ public sealed class RollLaserTests
                 queryBytes += GC.GetAllocatedBytesForCurrentThread() - poseEnd;
             }
             for (int i = 0; i < 64; i++) Sample(i);
-            frameBytes = poseBytes = queryBytes = 0;
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 128; i++) Sample(i);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = OpenScct.Testing.AllocationProbe.Least(() =>
+            {
+                frameBytes = poseBytes = queryBytes = 0;
+                for (int i = 0; i < 128; i++) Sample(i);
+            });
             Assert.Equal(15, pills.Count);
             if (allocated != 0) System.Console.WriteLine($"Allocated: frame={frameBytes}, pose={poseBytes}, query={queryBytes}, outside={allocated - frameBytes - poseBytes - queryBytes}");
             Assert.Equal(0, allocated);

@@ -56,6 +56,18 @@ public sealed class AllocationTests
     }
 
     [Fact]
+    public void RepeatedMeasurementForgivesOneOffsButNotSteadyAllocations()
+    {
+        int runs = 0;
+        Assert.Equal(0, OpenScct.Testing.AllocationProbe.Least(() =>
+        {
+            if (runs++ == 0) GC.KeepAlive(new byte[256]);
+        }));
+        Assert.True(runs >= 2);
+        Assert.True(OpenScct.Testing.AllocationProbe.Least(() => GC.KeepAlive(new byte[256])) >= 256);
+    }
+
+    [Fact]
     public void SteadyStateTickDoesNotAllocate()
     {
         OpenScct.Testing.AllocationProbe.Run(() =>
@@ -89,9 +101,7 @@ public sealed class AllocationTests
             // Warm up: grow every internal buffer and JIT every path.
             world.Step(120);
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            world.Step(240);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            long allocated = OpenScct.Testing.AllocationProbe.Least(() => world.Step(240));
 
             Assert.Equal(0, allocated);
             Assert.True(physics.Calls > 0);

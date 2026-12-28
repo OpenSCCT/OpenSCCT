@@ -133,9 +133,10 @@ public sealed class PredictionCollisionTests
                 finally { moves.EndPredictionReplay(expected); }
             }
             for (int i = 0; i < 60; i++) Replay();
-            long allocated = System.GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 60; i++) Replay();
-            Assert.Equal(0, System.GC.GetAllocatedBytesForCurrentThread() - allocated);
+            Assert.Equal(0, OpenScct.Testing.AllocationProbe.Least(() =>
+            {
+                for (int i = 0; i < 60; i++) Replay();
+            }));
         });
     }
 

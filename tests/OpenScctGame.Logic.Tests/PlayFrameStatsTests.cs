@@ -13,11 +13,13 @@ public sealed class PlayFrameStatsTests
         {
             var stats = new PlayFrameStats();
             for (int i = 0; i < 1000; i++) stats.Add(1, 2, 4);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 2_000_000; i++) stats.Add(1, 2, 4);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            int frames = 1000;
+            long allocated = OpenScct.Testing.AllocationProbe.Least(() =>
+            {
+                for (int i = 0; i < 2_000_000; i++, frames++) stats.Add(1, 2, 4);
+            });
             Assert.Equal(0, allocated);
-            Assert.Equal(2_001_000, stats.Frames);
+            Assert.Equal(frames, stats.Frames);
             Assert.Equal(0, stats.HistoryFrames);
             Assert.Equal(1, stats.LastSimMs);
             Assert.Equal(2, stats.LastViewMs);

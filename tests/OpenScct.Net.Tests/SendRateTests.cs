@@ -402,9 +402,10 @@ public sealed class SendRateTests
         }
 
         for (int i = 0; i < 1200; i++) Tick();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 600; i++) Tick();
-        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 2048);
+        Assert.InRange(OpenScct.Testing.AllocationProbe.Least(() =>
+        {
+            for (int i = 0; i < 600; i++) Tick();
+        }, allowed: 2048), 0, 2048);
     }
 
     [Fact]

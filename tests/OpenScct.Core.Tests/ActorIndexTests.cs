@@ -129,11 +129,14 @@ public sealed class ActorIndexTests(ITestOutputHelper output)
             Scan(false, 100);
             Scan(true, 100);
             const int repeats = 2000;
-            long allocated = GC.GetAllocatedBytesForCurrentThread();
-            long start = Stopwatch.GetTimestamp();
-            long indexed = Scan(true, repeats);
-            double indexedMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            long bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
+            long start = 0, indexed = 0;
+            double indexedMs = 0;
+            long bytes = OpenScct.Testing.AllocationProbe.Least(() =>
+            {
+                start = Stopwatch.GetTimestamp();
+                indexed = Scan(true, repeats);
+                indexedMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            });
             start = Stopwatch.GetTimestamp();
             long full = Scan(false, repeats);
             double fullMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;

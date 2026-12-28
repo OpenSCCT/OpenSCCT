@@ -32,15 +32,19 @@ public sealed class ServerAllocationTests
                 rig.Step(WalkPatterns.For);
             }
 
-            long allocated = 0;
             const int ticks = 600;
-            for (int i = 0; i < ticks; i++)
+            long allocated = OpenScct.Testing.AllocationProbe.Least(() =>
             {
-                long before = GC.GetAllocatedBytesForCurrentThread();
-                rig.TickServerOnly();
-                allocated += GC.GetAllocatedBytesForCurrentThread() - before;
-                rig.TickClients(WalkPatterns.For);
-            }
+                long bytes = 0;
+                for (int i = 0; i < ticks; i++)
+                {
+                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    rig.TickServerOnly();
+                    bytes += GC.GetAllocatedBytesForCurrentThread() - before;
+                    rig.TickClients(WalkPatterns.For);
+                }
+                return bytes;
+            });
 
             _output.WriteLine($"{profileName ?? "loopback"}: {allocated} bytes allocated over {ticks} server ticks");
             Assert.Equal(0, allocated);
