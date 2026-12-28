@@ -78,7 +78,10 @@ public sealed class MercCoverTests
         SimRandom random = s.World.Level.World.CreateRandom(9000 + pick, 5);
         SBasePawn first = s.Merc.Pawn!;
         var costs = new float[graph.NodeCount];
-        graph.CostsFrom(graph.NearestNode(first.Location, first.CollisionHeight), costs);
+        // Not behind a wall that only a map event opens.
+        var shut = new HashSet<int>(s.World.BadEdges(spy: false));
+        shut.UnionWith(s.World.BoardedEdges(spy: false));
+        graph.CostsFrom(graph.NearestNode(first.Location, first.CollisionHeight), costs, badLinks: s.World.BadLinks(spy: false), badEdges: shut);
         var around = new List<int>();
         var chest = new FVector(0f, 0f, 52f);
         var eye = new FVector(0f, 0f, graph.Profile.StandingHeight + first.EyeHeight);
