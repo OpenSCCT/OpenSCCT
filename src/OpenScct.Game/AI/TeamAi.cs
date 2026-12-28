@@ -795,7 +795,10 @@ public sealed partial class TeamAi
         float along = fromMate | facing;
         float across = NavFollower.Horizontal(fromMate - (facing * along));
         float d = NavFollower.Horizontal(fromMate);
-        if (along < TeamAiK.MenuStandOff * 0.5f || across > TeamAiK.MenuLaneWidth)
+        // A mate who has turned to the bot is walked up to as he stands. The lane is for one who looks elsewhere: on its
+        // edge the bot went back and forth between the two while the mate stood waiting for him.
+        bool faced = along > 0f && across < along * FacedSlope && _bot.World.LineOpen(pawn.Location, mate.Location);
+        if (!faced && (along < TeamAiK.MenuStandOff * 0.5f || across > TeamAiK.MenuLaneWidth))
         {
             if (StepBackFrom(pawn, mate, d, now, ref plan)) return true;
 
