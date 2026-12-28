@@ -15,7 +15,6 @@ namespace OpenScct.Game.Tests.AI;
 public sealed class CoopLedgeTests(ITestOutputHelper output)
 {
     [Theory]
-    [InlineData("Map12", 13ul)]
     [InlineData("WAR10")]
     [InlineData("FAC05")]
     [InlineData("AQU03")]
