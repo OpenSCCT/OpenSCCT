@@ -223,6 +223,24 @@ public sealed class SendRateTests
         }
     }
 
+    /// <summary>Jitter overtakes a third of the packets. Their properties are skipped and sent again, the link lost nothing.</summary>
+    [Fact]
+    public void HeavyJitterIsNotTakenForLoss()
+    {
+        using NetRig rig = Rig(new SimLinkProfile("jitter", 250, 80, 1f), 1, Enhanced());
+        var movers = new List<TestMover>();
+        for (int i = 0; i < 6; i++) movers.Add(rig.ServerWorld.Level.Spawn<TestMover>(new FVector(i * 50f, 0f, 0f))!);
+        for (int i = 0; i < 60 * 60; i++)
+        {
+            foreach (TestMover m in movers) m.Location += new FVector(1f, 0f, 0f);
+            Step(rig, null, _ => 0);
+        }
+
+        Assert.True(rig.Network.Reordered + rig.ServerSide(0).Stats.OutPacketsLost > 300, "the link did not reorder");
+        Assert.Equal(0, rig.Server.Guards[NetGuard.LinkRateCut]);
+        Assert.Equal(K.EnhancedMaxClientRate, rig.ServerSide(0).SendRate);
+    }
+
     [Fact]
     public void AFrozenClientIsNotTakenForACongestedLink()
     {

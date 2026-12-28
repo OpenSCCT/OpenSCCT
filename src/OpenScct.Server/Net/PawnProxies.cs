@@ -83,7 +83,7 @@ public sealed class PawnProxySender
     /// his view stays at the full rate however far away it is: he may be aiming at it. Anything else on his screen
     /// stays within the four ticks other players are shown behind, so it is drawn between two snapshots, never past one.
     /// </summary>
-    internal static int TightInterval(FVector pawn, FVector source, FVector facing)
+    public static int TightInterval(FVector pawn, FVector source, FVector facing)
     {
         FVector to = pawn - source;
         float distance = to.Size(), ahead = facing | to;

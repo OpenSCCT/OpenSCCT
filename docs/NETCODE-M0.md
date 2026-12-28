@@ -92,6 +92,7 @@ from the highest set bit of the last byte (the UE2 packet trailer).
 | Ack | 16 | newest packet received from the other side |
 | AckBits | 32 | bit i set: packet Ack-1-i was received too |
 | EchoDelay | 16 | how long packet Ack was held before this send (0.1 ms, saturating) |
+| LateCount | 8 | late packets that were not acked, wrapping; the rate control does not take them for lost |
 | Tick | 32 | sender's simulation tick when the packet was built |
 | bFlushComplete | 1 | last packet of a server replication pass that covered every relevant actor |
 
