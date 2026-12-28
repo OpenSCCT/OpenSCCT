@@ -4,7 +4,7 @@ using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.SBase;
 
-namespace OpenScct.Bots;
+namespace OpenScct.TestBots;
 
 /// <summary>Where a merc patrols.</summary>
 public enum EPatrol : byte

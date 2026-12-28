@@ -23,7 +23,8 @@ in the [documentation index](README.md).
 | Map services | [OpenScct.Maps](../src/OpenScct.Maps/) | Map downloads, installation and content storage |
 | Hosting | [OpenScct.Server](../src/OpenScct.Server/), [Server.Cli](../src/OpenScct.Server.Cli/) | Map catalog, shared server/session code and the dedicated server executable |
 | Online services | [OpenScct.Master](../src/OpenScct.Master/) | Server directory, accounts, player website and connection services |
-| Bot hosting and tests | [OpenScct.Bots](../src/OpenScct.Bots/) | Server bots, headless clients and automated matches |
+| Bot hosting | [OpenScct.Bots](../src/OpenScct.Bots/) | Puts the bots of OpenScct.Game/AI on a server, with their navigation |
+| Test bots | [OpenScct.TestBots](../src/OpenScct.TestBots/) | Scripted network clients and automated matches for tests and smoke runs |
 | Launcher | [OpenScct.Launcher](../src/OpenScct.Launcher/), [Launcher.Core](../src/OpenScct.Launcher.Core/) | Installation, updates and content preparation |
 | Game client | [game](../game/) | Godot scenes, views, cameras, HUD, audio and UI |
 | Content conversion | [content/svmbuild](../content/svmbuild/) | Converts an original installation into maps and shared content packs |

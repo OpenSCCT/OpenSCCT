@@ -15,6 +15,7 @@
     <Project Path="src/OpenScct.Provenance/OpenScct.Provenance.csproj" />
     <Project Path="src/OpenScct.Server.Cli/OpenScct.Server.Cli.csproj" />
     <Project Path="src/OpenScct.Server/OpenScct.Server.csproj" />
+    <Project Path="src/OpenScct.TestBots/OpenScct.TestBots.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/OpenScct.Content.Tests/OpenScct.Content.Tests.csproj" />

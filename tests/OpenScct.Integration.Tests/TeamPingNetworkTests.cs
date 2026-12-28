@@ -12,6 +12,7 @@ using OpenScct.Game.Equipment;
 using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Server;
+using OpenScct.TestBots;
 using OpenScctGame.Play.Session;
 using Xunit;
 

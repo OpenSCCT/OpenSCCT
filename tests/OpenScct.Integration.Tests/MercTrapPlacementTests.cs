@@ -3,6 +3,7 @@ using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Game.AI;
 using OpenScct.Game.SBase;
+using OpenScct.TestBots;
 using Xunit;
 
 namespace OpenScct.Integration.Tests;

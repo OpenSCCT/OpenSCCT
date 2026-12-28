@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 
-namespace OpenScct.Bots;
+namespace OpenScct.TestBots;
 
 /// <summary>
 /// Walks a pawn to a goal over a <see cref="NavGrid"/>: plans, pulls the path straight, and each frame turns the

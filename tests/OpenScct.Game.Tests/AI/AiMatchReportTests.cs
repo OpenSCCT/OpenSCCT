@@ -1,9 +1,9 @@
 using System;
-using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Server;
+using OpenScct.TestBots;
 using Xunit;
 
 namespace OpenScct.Game.Tests.AI;

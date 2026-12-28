@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.AI;

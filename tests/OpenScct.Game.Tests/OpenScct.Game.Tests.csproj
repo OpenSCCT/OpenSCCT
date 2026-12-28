@@ -9,5 +9,6 @@
     <ProjectReference Include="..\..\src\OpenScct.Content\OpenScct.Content.csproj" />
     <!-- AI/: the server bots' match tests run a dedicated server with server-side bots. -->
     <ProjectReference Include="..\..\src\OpenScct.Bots\OpenScct.Bots.csproj" />
+    <ProjectReference Include="..\..\src\OpenScct.TestBots\OpenScct.TestBots.csproj" />
   </ItemGroup>
 </Project>

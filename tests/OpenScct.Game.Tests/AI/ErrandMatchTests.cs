@@ -5,6 +5,7 @@ using OpenScct.Core;
 using OpenScct.Game.AI;
 using OpenScct.Net;
 using OpenScct.Server;
+using OpenScct.TestBots;
 using Xunit;
 
 namespace OpenScct.Game.Tests.AI;

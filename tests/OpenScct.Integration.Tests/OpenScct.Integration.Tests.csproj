@@ -6,6 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\OpenScct.Server\OpenScct.Server.csproj" />
     <ProjectReference Include="..\..\src\OpenScct.Bots\OpenScct.Bots.csproj" />
+    <ProjectReference Include="..\..\src\OpenScct.TestBots\OpenScct.TestBots.csproj" />
     <ProjectReference Include="..\..\src\OpenScct.Master\OpenScct.Master.csproj" />
   </ItemGroup>
   <!-- The Godot-free play session (game/Scripts/Play/Session), for the tests that play as the local player does. -->

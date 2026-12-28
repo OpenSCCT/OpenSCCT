@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.SBase;
@@ -8,7 +9,7 @@ using OpenScct.Net;
 using OpenScct.Net.Moves;
 using OpenScct.Server;
 
-namespace OpenScct.Bots;
+namespace OpenScct.TestBots;
 
 /// <summary>One bot of a match: its name, side and brain.</summary>
 public sealed record BotSpec(string Name, BotTeam Team, Func<BotBrain> Brain);
@@ -237,22 +238,10 @@ public sealed class BotMatch : IDisposable
 
     private void UnblockTerminals(World world)
     {
-        UnblockTerminalsOf(world);
+        ServerBots.UnblockTerminalsOf(world);
         foreach (BotClient bot in _bots)
         {
-            UnblockTerminalsOf(bot.Session.World);
-        }
-    }
-
-    /// <summary>Turns player blocking off on every terminal of <paramref name="world"/> (see <see cref="BotMatchSettings.TerminalsBlockPlayers"/>).</summary>
-    internal static void UnblockTerminalsOf(World world)
-    {
-        foreach (SComputerObjectiveTrigger t in world.Level.AllActors<SComputerObjectiveTrigger>())
-        {
-            if (t.bBlockPlayers)
-            {
-                t.SetCollision(t.bCollideActors, t.bBlockActors, false);
-            }
+            ServerBots.UnblockTerminalsOf(bot.Session.World);
         }
     }
 

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Godot;
-using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Content;
 using OpenScct.Core.Engine;

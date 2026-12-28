@@ -42,6 +42,10 @@
       <BuildType Solution="ExportDebug|*" Project="Debug" />
       <BuildType Solution="ExportRelease|*" Project="Release" />
     </Project>
+    <Project Path="../src/OpenScct.TestBots/OpenScct.TestBots.csproj">
+      <BuildType Solution="ExportDebug|*" Project="Debug" />
+      <BuildType Solution="ExportRelease|*" Project="Release" />
+    </Project>
   </Folder>
   <Project Path="OpenScctGame.csproj" />
 </Solution>

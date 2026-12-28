@@ -1170,7 +1170,7 @@ pwsh tools/ci/godot-smoke.ps1 -Tests online
 - `Online/MasterTests`: registration, filters, tokens, unlisting, invite keys, the minimum version, bad heartbeats,
   an unreachable master.
 - `Online/OnlineUdpTests` (real UDP on localhost, real time): a master, a dedicated server listed on it (probed
-  direct), the browser's info query, two players and two bots (OpenScct.Bots spies hacking the terminals) joining from
+  direct), the browser's info query, two players and two bots (OpenScct.TestBots spies hacking the terminals) joining from
   the list, the round on TestBox to the spies' objective win, the results, the lobby again and leaving; a
   relay-only host (probes off, no punch) joined and played through the relay, map change included; a NAT punch
   through the introducer; a LAN search and a readable error for an address where nothing answers; the join

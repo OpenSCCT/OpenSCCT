@@ -79,12 +79,12 @@ or practice is disabled. These commands are unavailable in ordinary matches and 
 | [src/OpenScct.Game/AI/AiDifficulty.cs](../src/OpenScct.Game/AI/AiDifficulty.cs), `AiK.cs` | presets and constants (decoded ones carry their provenance) |
 | [src/OpenScct.Bots/ServerBots.cs](../src/OpenScct.Bots/ServerBots.cs) | adds bots to a `ServerHost` (login, per-tick drive) |
 | [src/OpenScct.Game/AI/AiEmfView.cs](../src/OpenScct.Game/AI/AiEmfView.cs), `MercAi.Through.cs`, `SpyAi.Emf.cs`, [MapEmfView.cs](../src/OpenScct.Server/Maps/MapEmfView.cs) | what EMF shows through, the look and the burst through cover, the spy's answer |
-| [src/OpenScct.Bots/AiNavCache.cs](../src/OpenScct.Bots/AiNavCache.cs), `AiMapLight.cs` | graphs per map content hash with a disk cache; lights from `render/lighting.json` |
-| [src/OpenScct.Bots/AiBotMatch.cs](../src/OpenScct.Bots/AiBotMatch.cs) | a headless bot-versus-bot match with a report |
+| [src/OpenScct.Bots/AiNavCache.cs](../src/OpenScct.Bots/AiNavCache.cs), [MapAiLight.cs](../src/OpenScct.Server/Maps/MapAiLight.cs) | graphs per map content hash with a disk cache; lights from `render/lighting.json` |
+| [src/OpenScct.TestBots/AiBotMatch.cs](../src/OpenScct.TestBots/AiBotMatch.cs) | a headless bot-versus-bot match with a report |
 | [game/Scripts/Play](../game/Scripts/Play) | `--bots=` and `--difficulty=` for offline play |
 | [tests/OpenScct.Game.Tests/AI](../tests/OpenScct.Game.Tests/AI) | perception, navigation, following and match tests |
 
-The older client bots of `OpenScct.Bots` (`BotClient`, `SpyBrain`, `MercBrain`, `NavGrid`) stay: they are scripted
+The scripted client bots of `OpenScct.TestBots` (`BotClient`, `SpyBrain`, `MercBrain`, `NavGrid`) are not these bots: they are
 network test players for the netcode checks (docs/NETCODE.md, "Bot matches").
 
 ## Perception

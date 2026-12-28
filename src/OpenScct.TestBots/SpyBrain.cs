@@ -4,7 +4,7 @@ using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.SBase;
 
-namespace OpenScct.Bots;
+namespace OpenScct.TestBots;
 
 /// <summary>
 /// A spy's route script: the terminals of the map ranked by walking distance from the spy's spawn, and which of them

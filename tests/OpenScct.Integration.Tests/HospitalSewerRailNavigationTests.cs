@@ -4,6 +4,7 @@ using OpenScct.Core.Engine;
 using OpenScct.Game.AI;
 using OpenScct.Game.Movement;
 using OpenScct.Game.SBase;
+using OpenScct.TestBots;
 using Xunit;
 
 namespace OpenScct.Integration.Tests;

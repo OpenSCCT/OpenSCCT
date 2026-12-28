@@ -34,7 +34,7 @@ SCCT Versus netcode is mostly script-level, on top of the standard UE2 actor rep
 ## Layers
 
 ```
-BotMatch, BotClient, SpyBrain, MercBrain, NavGrid             OpenScct.Bots    (headless bot players, walk graphs)
+BotMatch, BotClient, SpyBrain, MercBrain, NavGrid             OpenScct.TestBots (headless bot players, walk graphs)
 ServerHost / ClientSession / ListenServer / MapCatalog       OpenScct.Server  (hosting, handshake, maps, bridges)
 GameplayServices, DedicatedStartGate                          OpenScct.Server  (the game on a host)
 NetObjectiveBridge, NetGameHost, NetMovementBridge,           OpenScct.Server  (game services on the network)
@@ -975,7 +975,7 @@ profiles A, B and C (not kept).
 
 ## Bot matches
 
-`OpenScct.Bots` plays matches with headless bot clients. Each `BotClient` is a `ClientSession` with gameplay on,
+`OpenScct.TestBots` plays matches with headless bot clients. Each `BotClient` is a `ClientSession` with gameplay on,
 whose brain writes the controller's input bytes, view and aim before every client tick, as PawnRig scenarios
 do; nothing is read from the server's world. Walk graphs (`NavGrid`, cached per map and team in `NavCache`)
 are built at run time from the map's collision: floor probes every 32 uu, a stair-tolerant body sweep for each

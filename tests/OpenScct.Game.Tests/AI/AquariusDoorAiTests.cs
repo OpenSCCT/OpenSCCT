@@ -10,6 +10,7 @@ using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Physics.Collision;
 using OpenScct.Server;
+using OpenScct.TestBots;
 using Xunit;
 
 namespace OpenScct.Game.Tests.AI;

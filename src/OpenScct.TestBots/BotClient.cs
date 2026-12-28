@@ -3,7 +3,7 @@ using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Server;
 
-namespace OpenScct.Bots;
+namespace OpenScct.TestBots;
 
 /// <summary>Which side a bot plays.</summary>
 public enum BotTeam : byte

@@ -1,12 +1,12 @@
 using System.Collections.Generic;
 using Godot;
-using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Movement;
 using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Physics.Collision;
+using OpenScct.TestBots;
 using OpenScctGame.Play.Session;
 using System.Linq;
 

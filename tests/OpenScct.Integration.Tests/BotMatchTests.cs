@@ -2,12 +2,12 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.Threading;
-using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Game.Movement;
 using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Server;
+using OpenScct.TestBots;
 using Xunit;
 
 namespace OpenScct.Integration.Tests;

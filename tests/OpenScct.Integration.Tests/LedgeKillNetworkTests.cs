@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Camera;
@@ -9,6 +8,7 @@ using OpenScct.Game.Movement;
 using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Server;
+using OpenScct.TestBots;
 using OpenScctGame.Play.Session;
 using Xunit;
 

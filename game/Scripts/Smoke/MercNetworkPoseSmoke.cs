@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using Godot;
-using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Equipment;
@@ -9,6 +8,7 @@ using OpenScct.Game.Movement;
 using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Server;
+using OpenScct.TestBots;
 using OpenScctGame.Render;
 using OpenScctGame.Render.Characters;
 using OpenScctGame.Views;

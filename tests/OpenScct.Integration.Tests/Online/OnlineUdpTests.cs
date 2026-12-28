@@ -7,12 +7,12 @@ using System.Net.Http;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
-using OpenScct.Bots;
 using OpenScct.Master;
 using OpenScct.Net;
 using OpenScct.Net.Discovery;
 using OpenScct.Server;
 using OpenScct.Server.Online;
+using OpenScct.TestBots;
 using Xunit;
 
 namespace OpenScct.Integration.Tests.Online;

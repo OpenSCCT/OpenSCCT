@@ -1,7 +1,6 @@
 using System;
 using System.Globalization;
 using System.Linq;
-using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Core.Uc;
@@ -10,6 +9,7 @@ using OpenScct.Game.Equipment;
 using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Server;
+using OpenScct.TestBots;
 using Xunit;
 
 namespace OpenScct.Integration.Tests;

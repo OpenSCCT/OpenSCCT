@@ -1,6 +1,6 @@
 using OpenScct.Provenance;
 
-namespace OpenScct.Bots;
+namespace OpenScct.TestBots;
 
 /// <summary>Tuning of the bots. These are choices of the test bots, not values of the original.</summary>
 public static class BotK

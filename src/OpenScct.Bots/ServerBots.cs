@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using OpenScct.Content;
+using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.AI;
 using OpenScct.Game.SBase;
@@ -153,7 +154,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
 
         if (!Settings.TerminalsBlockPlayers)
         {
-            BotMatch.UnblockTerminalsOf(Host.World);
+            UnblockTerminalsOf(Host.World);
         }
 
         // The bots play with the host's ability switches as they are, like the people: the settings object starts
@@ -162,7 +163,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         NavGraph spyNav = Nav.Get(Host.Map, spy: true, mask);
         NavGraph mercNav = Nav.Get(Host.Map, spy: false, mask);
         MapCatalog maps = Settings.Maps ?? MapCatalog.CreateDefault();
-        AiLightField light = AiMapLight.Load(maps.FindFolder(Host.Map.Name), physics.Collision, Host.Map.Loaded);
+        AiLightField light = MapAiLight.Load(maps.FindFolder(Host.Map.Name), physics.Collision, Host.Map.Loaded);
         spyNav.ApplyLight(light);
         mercNav.ApplyLight(light);
         var ges = new List<GERecord>(physics.GEs.Count);
@@ -348,12 +349,24 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
 
         if (!Settings.TerminalsBlockPlayers)
         {
-            BotMatch.UnblockTerminalsOf(host.World);
+            UnblockTerminalsOf(host.World);
         }
 
         foreach (AiController bot in _bots)
         {
             bot.Tick();
+        }
+    }
+
+    /// <summary>Turns player blocking off on every terminal of <paramref name="world"/> (see <see cref="ServerBotSettings.TerminalsBlockPlayers"/>).</summary>
+    public static void UnblockTerminalsOf(World world)
+    {
+        foreach (SComputerObjectiveTrigger t in world.Level.AllActors<SComputerObjectiveTrigger>())
+        {
+            if (t.bBlockPlayers)
+            {
+                t.SetCollision(t.bCollideActors, t.bBlockActors, false);
+            }
         }
     }
 

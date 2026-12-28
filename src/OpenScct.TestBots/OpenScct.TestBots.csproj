@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Scripted network players and automated matches for tests and smoke runs. The bots people play against are in
+       OpenScct.Game/AI and are hosted by OpenScct.Bots. -->
+  <Import Project="$(RepoRoot)build/Sim.props" />
+  <PropertyGroup>
+    <RootNamespace>OpenScct.TestBots</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OpenScct.Bots\OpenScct.Bots.csproj" />
+    <ProjectReference Include="..\OpenScct.Server\OpenScct.Server.csproj" />
+  </ItemGroup>
+</Project>

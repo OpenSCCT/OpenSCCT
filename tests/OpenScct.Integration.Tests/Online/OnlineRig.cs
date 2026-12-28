@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Threading;
-using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Server;
 using OpenScct.Server.Online;
+using OpenScct.TestBots;
 
 namespace OpenScct.Integration.Tests.Online;
 

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using OpenScct.Core;
 using OpenScct.Physics.Collision;
 
-namespace OpenScct.Bots;
+namespace OpenScct.TestBots;
 
 /// <summary>How a <see cref="NavGrid"/> is sampled and which moves it allows.</summary>
 public sealed record NavGridSettings

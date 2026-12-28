@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Combat;
@@ -8,6 +7,7 @@ using OpenScct.Game.Equipment;
 using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Server;
+using OpenScct.TestBots;
 using Xunit;
 using CombatK = OpenScct.Game.Combat.K;
 

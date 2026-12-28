@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.AI;
@@ -10,7 +11,7 @@ using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Server;
 
-namespace OpenScct.Bots;
+namespace OpenScct.TestBots;
 
 /// <summary>A headless match of server bots only.</summary>
 public sealed record AiBotMatchSettings

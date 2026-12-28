@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
+using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.SBase;
 using OpenScct.Server;
 
-namespace OpenScct.Bots;
+namespace OpenScct.TestBots;
 
 /// <summary>
 /// The walk graphs of the maps bots play, built once per map and side and shared by every bot of a process. The
@@ -61,7 +62,7 @@ public sealed class NavCache
 
         if (!terminalsBlockPlayers)
         {
-            BotMatch.UnblockTerminalsOf(world);
+            ServerBots.UnblockTerminalsOf(world);
         }
 
         Get(map, spy: true);

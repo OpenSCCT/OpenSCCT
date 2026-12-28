@@ -1,7 +1,7 @@
 using OpenScct.Core;
 using OpenScct.Game.SBase;
 
-namespace OpenScct.Bots;
+namespace OpenScct.TestBots;
 
 /// <summary>
 /// One frame of a bot's input, the shape of the movement port's <c>PlayerInputFrame</c>: the controller's input

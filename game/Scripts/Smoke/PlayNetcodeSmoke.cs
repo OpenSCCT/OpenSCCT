@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using OpenScct.Bots;
 using OpenScct.Content;
 using Godot;
 using OpenScct.Core;
@@ -8,6 +7,7 @@ using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Physics.Collision;
 using OpenScct.Server;
+using OpenScct.TestBots;
 using OpenScctGame.Play;
 using OpenScctGame.Play.Session;
 

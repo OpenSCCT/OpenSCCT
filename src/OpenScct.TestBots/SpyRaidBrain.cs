@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 
-namespace OpenScct.Bots;
+namespace OpenScct.TestBots;
 
 /// <summary>
 /// A spy that walks, crouched, from one merc start to the next (the map's PlayerStarts of team 1 it can reach),

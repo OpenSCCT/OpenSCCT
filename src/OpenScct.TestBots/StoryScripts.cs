@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using OpenScct.Game.SBase;
 
-namespace OpenScct.Bots;
+namespace OpenScct.TestBots;
 
 /// <summary>
 /// The SteeE Story 2v2 bot scripts and the round end each one leads to:

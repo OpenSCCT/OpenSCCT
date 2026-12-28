@@ -5,7 +5,7 @@ using OpenScct.Core.Engine;
 using OpenScct.Game.SBase;
 using OpenScct.Server;
 
-namespace OpenScct.Bots;
+namespace OpenScct.TestBots;
 
 /// <summary>What a brain sees each frame: its client, controller, pawn and the shared walk graphs.</summary>
 public sealed class BotContext

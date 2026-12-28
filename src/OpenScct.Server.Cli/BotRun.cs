@@ -1,8 +1,8 @@
 using System;
 using System.Globalization;
 using System.Threading;
-using OpenScct.Bots;
 using OpenScct.Net;
+using OpenScct.TestBots;
 
 namespace OpenScct.Server.Cli;
 
