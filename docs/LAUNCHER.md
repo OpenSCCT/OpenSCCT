@@ -285,7 +285,8 @@ players do not need a system .NET installation. The GUI uses X11 (or XWayland on
 
 [Directory.Build.props](../Directory.Build.props) defines `VersionPrefix` for the game and
 `LauncherVersion` for the launcher. [Directory.Build.targets](../Directory.Build.targets) derives the
-build number from the commit's UTC timestamp (`yyyyMMdd.HHmm`).
+build number from the commit's UTC timestamp (`yyyyMMdd.HHmm`). Debug builds show build 0 and
+no commit, so a new commit does not recompile every project. Pass `-p:OpenScctStampCommit=true` to stamp one.
 
 Bump `LauncherVersion` when launcher code, its shared dependencies or branding change. Game releases
 reuse the previously built launcher when its version is unchanged. Packaging refuses changed launcher

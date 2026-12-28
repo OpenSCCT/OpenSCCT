@@ -5,7 +5,19 @@
     assembly as AssemblyMetadata("BuildNumber"). Without git (a source zip) it is 0. The version itself is
     VersionPrefix in Directory.Build.props; tools/release/New-Release.ps1 overrides it with -p:Version.
   -->
-  <Target Name="OpenScctBuildNumber" BeforeTargets="GetAssemblyAttributes;GenerateAssemblyInfo" Condition="'$(OpenScctBuildNumber)' == ''">
+  <!--
+    Debug builds carry no build number, commit or Source Link. Each of them changes with every commit, so the first
+    build after a commit or a merge would compile every assembly again. Releases build Release and keep all three.
+    For a stamped Debug build pass -p:OpenScctStampCommit=true.
+  -->
+  <PropertyGroup>
+    <OpenScctStampCommit Condition="'$(OpenScctStampCommit)' == '' and '$(Configuration)' == 'Debug'">false</OpenScctStampCommit>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(OpenScctStampCommit)' == 'false'">
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableSourceLink>false</EnableSourceLink>
+  </PropertyGroup>
+  <Target Name="OpenScctBuildNumber" BeforeTargets="GetAssemblyAttributes;GenerateAssemblyInfo" Condition="'$(OpenScctBuildNumber)' == '' and '$(OpenScctStampCommit)' != 'false'">
     <PropertyGroup>
       <!-- cmd.exe consumes doubled percent signs; POSIX shells pass single ones straight to git. -->
       <OpenScctGitPercent Condition="'$(OS)' == 'Windows_NT'">%25%25</OpenScctGitPercent>
