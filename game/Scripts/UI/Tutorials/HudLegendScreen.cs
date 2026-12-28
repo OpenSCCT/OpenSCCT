@@ -30,7 +30,6 @@ public enum HudLegendPage
 /// </summary>
 public partial class HudLegendScreen : MenuPage
 {
-    protected override bool CenterBodyVertically => true;
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
     /// <summary>A label of a picture page: its caption key, fallback, alignment and place (fractions of the 640 x 480 page).</summary>
@@ -121,75 +120,7 @@ public partial class HudLegendScreen : MenuPage
     public override void _Ready()
     {
         Name = "HudLegend";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
-        {
-            BuildLight();
-            return;
-        }
-
-        (string section, string title, string texture, Spot[] spots, HudLegendPage next, string nextCaption) = Page switch
-        {
-            HudLegendPage.MercHud => ("View_Hud_Sentry", "Mercenary HUD", "SENTRY_Tutorial2_User_Interface", MercSpots, HudLegendPage.SpyHud, "Spy HUD"),
-            HudLegendPage.Keyboard1 => ("View_KeyboardConfigOne", "Keyboard Default Configuration 1", "clavier", KeyboardSpots, HudLegendPage.Keyboard2, "2nd Config"),
-            HudLegendPage.Keyboard2 => ("View_KeyboardConfigTwo", "Keyboard Default Configuration 2", "clavier", KeyboardSpots, HudLegendPage.Keyboard1, "1st Config"),
-            _ => ("View_Hud_Spy", "Spy HUD", "SPY_Tutorial2_User_Interface", SpySpots, HudLegendPage.MercHud, "Merc HUD"),
-        };
-        bool keyboard = Page is HudLegendPage.Keyboard1 or HudLegendPage.Keyboard2;
-        BuildFrame(TutorialText.Caption(section, "TitlePage", title), 640f, responsive: true);
-
-        var frame = new PanelContainer
-        {
-            Name = "Reference", AnchorRight = 1f, AnchorBottom = 1f,
-            OffsetTop = 78f, OffsetBottom = -78f, OffsetLeft = 24f, OffsetRight = -24f,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        frame.AddThemeStyleboxOverride("panel", UiStyle.MenuPanelBox());
-        PageCanvas.AddChild(frame);
-        var picture = new LegendPicture
-        {
-            Name = "Picture", Texture = UiStyle.Assets?.Texture("Tutorials_PC", texture),
-        };
-        frame.AddChild(picture);
-        for (int i = 0; i < spots.Length; i++)
-        {
-            Spot s = spots[i];
-            // The labels of the keyboard pages are in View_KeyboardConfigOne's section only (Two inherits them).
-            string caption = TutorialText.Caption(keyboard ? "View_KeyboardConfigOne" : section, s.Control + ".Caption", s.Fallback);
-            Vector2 at = Page == HudLegendPage.Keyboard2 && i == 0 ? ConfigTwoUse : new Vector2(s.Left, s.Top);
-            float width = s.Width;
-            float height = SpotHeight;
-            if (!UiStyle.IsOriginal)
-            {
-                // The modern font needs breathing room between adjacent legacy annotations.
-                if (keyboard)
-                {
-                    height = s.Control == "LBLSlowMode" ? 40f : 22f;
-                    if (s.Control == "LBLFire") width -= 0.02f;
-                    if (s.Control == "LBLPrevStickyCam") at.X += 0.04f;
-                }
-                else if (Page == HudLegendPage.MercHud)
-                {
-                    if (s.Control == "LBLLocalMsg") at.Y -= 0.02f;
-                    if (s.Control == "LBLER") at.Y += 0.02f;
-                }
-            }
-            picture.AddSpot(TutorialText.Lines(caption), s.Align, new Rect2(at.X, at.Y, width, height / LegendPicture.PageHeight));
-        }
-
-        if (picture.Texture is null)
-        {
-            frame.Visible = false;
-            VBoxContainer missing = Panel(Body, "MissingArtwork", "Reference unavailable");
-            missing.AddChild(new Label
-            {
-                Text = "Install the menu content to view the HUD and keyboard reference pictures.", Modulate = UiStyle.Dim,
-                HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            });
-        }
-
-        PageButton("Back", () => TutorialsScreen.Show(GetTree()), "Back");
-        PageButton(keyboard ? "HUD" : "Keyboard", () => Show(GetTree(), keyboard ? HudLegendPage.SpyHud : HudLegendPage.Keyboard1), "Pair");
-        PageButton(TutorialText.Caption(section, "ButtonA", nextCaption), () => Show(GetTree(), next), "Next").GrabFocus();
+        BuildLight();
     }
 }
 
@@ -208,8 +139,6 @@ public partial class LegendPicture : Control
     private readonly System.Collections.Generic.List<(Label Label, Rect2 Place)> _spots = [];
     private bool _layoutPending;
 
-    public Texture2D? Texture { get; init; }
-
     public LegendPicture()
     {
         MouseFilter = MouseFilterEnum.Ignore;
@@ -226,23 +155,6 @@ public partial class LegendPicture : Control
         if (!_layoutPending) return;
         _layoutPending = false;
         Layout();
-    }
-
-    /// <summary>Adds a label at <paramref name="place"/> (fractions of the page).</summary>
-    public void AddSpot(string text, HorizontalAlignment align, Rect2 place)
-    {
-        var box = new StyleBoxFlat { BgColor = SpotBack };
-        var label = new Label
-        {
-            Text = text, HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            LabelSettings = new LabelSettings { FontColor = UiStyle.MenuFocus, FontSize = 12 },
-        };
-        label.AddThemeStyleboxOverride("normal", box);
-        AddChild(label);
-        _spots.Add((label, place));
-        Layout();
-        _layoutPending = true;
     }
 
     private Rect2 Fitted()
@@ -270,9 +182,5 @@ public partial class LegendPicture : Control
 
     public override void _Draw()
     {
-        if (Texture is not null)
-        {
-            DrawTextureRect(Texture, Fitted(), false);
-        }
     }
 }

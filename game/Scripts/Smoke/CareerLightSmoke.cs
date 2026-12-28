@@ -30,7 +30,6 @@ public sealed class CareerLightSmoke : SmokeTest
     private static readonly string[] States = ["overview", "new", "legacy", "signed-out", "prestige", "achievements", "earned", "general", "gadgets", "maps"];
 
     private readonly List<string> _problems = [];
-    private UiLook _before;
     private string _masterBefore = string.Empty;
     private int _state, _size, _frames, _stage;
 
@@ -45,8 +44,6 @@ public sealed class CareerLightSmoke : SmokeTest
         {
             case 0:
                 if (!AccountSettings.Isolated) return SmokeResult.Fail("this check needs isolated settings");
-                _before = UiStyle.Look;
-                UiStyle.Look = UiLook.Light;
                 _masterBefore = OnlineSettings.Current.MasterUrl;
                 OnlineSettings.Current.MasterUrl = Master;
                 return Go(1);
@@ -84,7 +81,6 @@ public sealed class CareerLightSmoke : SmokeTest
 
     private SmokeResult Finish(SceneTree tree)
     {
-        UiStyle.Look = _before;
         OnlineSettings.Current.MasterUrl = _masterBefore;
         MenuDashboardService.Get(tree).SetPreview(null);
         AccountService.Get(tree).SignOutLocally();

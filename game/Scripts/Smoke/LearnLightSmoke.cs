@@ -46,7 +46,6 @@ public sealed class LearnLightSmoke : SmokeTest
     ];
 
     private readonly List<string> _problems = [];
-    private UiLook _before;
     private int _page, _size, _frames, _stage, _at, _step;
 
     public override string Name => TestName;
@@ -60,8 +59,6 @@ public sealed class LearnLightSmoke : SmokeTest
         {
             case 0:
                 if (!AccountSettings.Isolated) return SmokeResult.Fail("this check needs isolated settings");
-                _before = UiStyle.Look;
-                UiStyle.Look = UiLook.Light;
                 TutorialProfile.Current.MarkTutoAsDone(0, 0);
                 TutorialProfile.Current.MarkTutoAsDone(1, 0);
                 return Go(1);
@@ -93,7 +90,6 @@ public sealed class LearnLightSmoke : SmokeTest
 
     private SmokeResult Finish(SceneTree tree)
     {
-        UiStyle.Look = _before;
         LightLearn.Team = 0;
         MenuDashboardService.Get(tree).SetPreview(null);
         return _problems.Count == 0

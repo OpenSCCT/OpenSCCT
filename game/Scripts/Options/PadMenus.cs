@@ -453,23 +453,16 @@ public partial class PadMenus : Node
             {
                 Name = "PadNoticePanel", Theme = OpenScctGame.UI.UiStyle.Theme,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
-                AnchorLeft = .5f, AnchorRight = .5f, AnchorTop = 1f, AnchorBottom = 1f,
-                GrowHorizontal = Control.GrowDirection.Both, GrowVertical = Control.GrowDirection.Begin,
+                AnchorLeft = .5f, AnchorRight = .5f, GrowHorizontal = Control.GrowDirection.Both,
                 OversamplingWithScale = CanvasItem.OversamplingWithScaleEnum.Enabled,
             };
-            _noticePanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-            {
-                BgColor = new Color(.035f, .055f, .045f, 1f),
-                BorderColor = OpenScctGame.UI.UiStyle.MenuFocus,
-                BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 1,
-                ContentMarginLeft = 16, ContentMarginRight = 16, ContentMarginTop = 8, ContentMarginBottom = 8,
-            });
+            _noticePanel.AddThemeStyleboxOverride("panel", OpenScctGame.UI.UiLight.Fill(OpenScctGame.UI.UiLight.Slate, 16f, 8f));
             _notice = new Label
             {
-                Name = "PadNotice", HorizontalAlignment = HorizontalAlignment.Center, Theme = OpenScctGame.UI.UiStyle.Theme,
-                Modulate = OpenScctGame.UI.UiStyle.Text, MouseFilter = Control.MouseFilterEnum.Ignore,
+                Name = "PadNotice", HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore,
                 ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             };
+            OpenScctGame.UI.UiLight.Style(_notice, 18, OpenScctGame.UI.UiLight.Text, OpenScctGame.UI.UiLight.Semi);
             _noticePanel.AddChild(_notice);
             _noticeLayer!.AddChild(_noticePanel);
         }
@@ -485,13 +478,13 @@ public partial class PadMenus : Node
         Vector2 viewport = GetViewport().GetVisibleRect().Size;
         float scale = System.Math.Max(1f, System.Math.Min(viewport.X / 1600f, viewport.Y / 900f));
         float width = System.Math.Min(560f, System.Math.Max(1f, (viewport.X - 48f) / scale));
-        // Leave the menu's footer, build line and decorative corners clear, including scaled dashboards.
-        float footer = System.Math.Max(88f, viewport.Y * .1f);
+        // Under the bar at the top of the menus, where no page has a row to press.
+        float top = System.Math.Max(80f, viewport.Y * .11f);
         float height = _noticePanel!.GetCombinedMinimumSize().Y;
         _noticePanel.Scale = new Vector2(scale, scale);
         _noticePanel.OffsetLeft = -width * scale / 2f;
         _noticePanel.OffsetRight = _noticePanel.OffsetLeft + width;
-        _noticePanel.OffsetTop = -footer - height * scale;
+        _noticePanel.OffsetTop = top;
         _noticePanel.OffsetBottom = _noticePanel.OffsetTop + height;
     }
 

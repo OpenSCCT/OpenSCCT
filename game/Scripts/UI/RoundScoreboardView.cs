@@ -1,9 +1,7 @@
-using System;
 using System.Linq;
 using Godot;
 using OpenScct.Net.Cosmetics;
 using OpenScct.Net.Scoreboards;
-using OpenScctGame.Hud;
 
 namespace OpenScctGame.UI;
 
@@ -25,14 +23,11 @@ public partial class RoundScoreboardView : VBoxContainer
     }
     private double SnapshotAge => System.Diagnostics.Stopwatch.GetElapsedTime(_snapshotReceived).TotalSeconds;
     public int LocalParticipantId { get; set; } = -1;
-    public bool Detailed { get; set; }
     /// <summary>The round's map catalog (editor and downloaded maps with their identity names); null: the default one.</summary>
     public OpenScct.Server.MapCatalog? Maps { get; set; }
     /// <summary>Available screen height for a passive live board; menus use their normal scroll container.</summary>
     public float LiveHeight { get; set; } = 900;
     private bool _compact;
-    private int _selected = -1;
-    private VBoxContainer? _details;
 
     public override void _Ready()
     {
@@ -46,7 +41,7 @@ public partial class RoundScoreboardView : VBoxContainer
 
     public override void _Process(double delta)
     {
-        bool compact = Size.X < 1000 || !Detailed && LiveHeight < 700;
+        bool compact = Size.X < 1000 || LiveHeight < 700;
         if (_compact != compact) { _compact = compact; Refresh(); }
         if (_timing is not null && Scoreboard is { } board)
             _timing.Text = RoundScoreboardModel.Timing(board, SnapshotAge);
@@ -57,8 +52,7 @@ public partial class RoundScoreboardView : VBoxContainer
         if (!IsInsideTree()) return;
         CareerPanels.Clear(this);
         _timing = null;
-        _details = null;
-        AddThemeConstantOverride("separation", !Detailed && _compact ? 4 : 8);
+        AddThemeConstantOverride("separation", _compact ? 4 : 8);
         if (Scoreboard is not { } board)
         {
             Text(this, "Waiting", "Waiting for scoreboard…", UiStyle.Dim, 16);
@@ -72,7 +66,7 @@ public partial class RoundScoreboardView : VBoxContainer
         Text(heading, "Time", RoundScoreboardModel.Clock(board.ElapsedSeconds), UiStyle.Dim, font, 1, HorizontalAlignment.Right);
         _timing = Text(this, "Timing", RoundScoreboardModel.Timing(board, SnapshotAge), UiStyle.Dim, font);
         int first = RoundScoreboardModel.FirstTeam(board, LocalParticipantId);
-        var tableBoard = Detailed ? board : board with { Rows = RoundScoreboardModel.LiveRows(board) };
+        var tableBoard = board with { Rows = RoundScoreboardModel.LiveRows(board) };
         TeamTable(tableBoard, first, font);
         TeamTable(tableBoard, 1 - first, font);
         int omitted = board.Rows.Count(p => p.Team is 0 or 1) - tableBoard.Rows.Count(p => p.Team is 0 or 1);
@@ -81,25 +75,6 @@ public partial class RoundScoreboardView : VBoxContainer
         if (spectators.Length > 0)
             Text(this, "Spectators", "Spectators: " + string.Join(", ", spectators.Select(p => p.Name)), UiStyle.Dim, font);
         if (board.Rows.Count == 0) Text(this, "Empty", "No player scores were recorded.", UiStyle.Dim, font);
-        if (!Detailed) return;
-
-        Text(this, "BreakdownTitle", "Player breakdown", UiStyle.Text, 18);
-        var chooser = new OptionButton { Name = "ScoreboardPlayer", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var players = board.Rows.Where(p => p.Team is 0 or 1).OrderBy(p => p.Team == first ? 0 : 1).ThenBy(p => p.ParticipantId).ToArray();
-        if (!players.Any(p => p.ParticipantId == _selected))
-            _selected = players.FirstOrDefault(p => p.ParticipantId == LocalParticipantId)?.ParticipantId ?? players.FirstOrDefault()?.ParticipantId ?? -1;
-        foreach (ScoreboardPlayer player in players)
-        {
-            chooser.AddItem($"{player.Name} · {(player.Team == 0 ? "Spy" : "Mercenary")}{(player.LeftEarly ? " · Left early" : "")}", player.ParticipantId);
-            if (player.ParticipantId == _selected) chooser.Selected = chooser.ItemCount - 1;
-        }
-        chooser.Disabled = players.Length == 0;
-        chooser.ItemSelected += index => { _selected = chooser.GetItemId((int)index); RenderDetails(); };
-        AddChild(chooser);
-        _details = new VBoxContainer { Name = "Details", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        AddChild(_details);
-        RenderDetails();
-        Text(this, "CountingNote", "Categories overlap: a headshot can also be a weapon kill. Neutralisations count completed knockouts and enemy kills; stuns and flashes are separate. — means not recorded.", UiStyle.Dim, 13).AutowrapMode = TextServer.AutowrapMode.WordSmart;
     }
 
     private void TeamTable(RoundScoreboard board, int team, int font)
@@ -108,7 +83,7 @@ public partial class RoundScoreboardView : VBoxContainer
         Color color = team == 0 ? Options.AccessibilityView.Spy : Options.AccessibilityView.Merc;
         Text(this, team == 0 ? "SpyHeading" : "MercHeading", $"{(team == 0 ? "SPIES" : "MERCENARIES")}  ·  {players.Count}", color, font + 1);
         var table = new VBoxContainer { Name = team == 0 ? "Spies" : "Mercenaries", MouseFilter = MouseFilterEnum.Ignore };
-        table.AddThemeConstantOverride("separation", !Detailed && _compact ? 0 : 1);
+        table.AddThemeConstantOverride("separation", _compact ? 0 : 1);
         AddChild(table);
         var columns = RoundScoreboardModel.Columns(team);
         float rankWidth = GetThemeFont("font", "Label").GetStringSize("Master · 55", fontSize: font).X + font + 10;
@@ -130,7 +105,7 @@ public partial class RoundScoreboardView : VBoxContainer
             {
                 BgColor = player.ParticipantId == LocalParticipantId ? new Color(color.R, color.G, color.B, .16f) : new Color(1, 1, 1, .025f),
                 ContentMarginLeft = 3, ContentMarginRight = 3,
-                ContentMarginTop = !Detailed && _compact ? 0 : 1, ContentMarginBottom = !Detailed && _compact ? 0 : 1,
+                ContentMarginTop = _compact ? 0 : 1, ContentMarginBottom = _compact ? 0 : 1,
             };
             panel.AddThemeStyleboxOverride("panel", style);
             table.AddChild(panel);
@@ -172,22 +147,6 @@ public partial class RoundScoreboardView : VBoxContainer
         row.AddChild(ping);
         Text(ping, "Value", value, heading ? new Color(.65f, .79f, .88f) : new Color(.53f, .69f, .78f), font, 1,
             HorizontalAlignment.Right).TooltipText = column.Description;
-    }
-
-    private void RenderDetails()
-    {
-        if (_details is null || Scoreboard is not { } board) return;
-        CareerPanels.Clear(_details);
-        if (board.Rows.FirstOrDefault(p => p.ParticipantId == _selected) is not { } player) return;
-        var grid = new GridContainer { Name = "StatGroups", Columns = _compact ? 1 : 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        grid.AddThemeConstantOverride("h_separation", 12);
-        grid.AddThemeConstantOverride("v_separation", 10);
-        _details.AddChild(grid);
-        foreach (var group in RoundScoreboardModel.Details(board, player).GroupBy(d => d.Group))
-        {
-            var card = CareerPanels.Card(grid, "Group", group.Key);
-            foreach (var detail in group) CareerPanels.StatRow(card, detail.Label, detail.Value);
-        }
     }
 
     private static HBoxContainer Row(Container parent)

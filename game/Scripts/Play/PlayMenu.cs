@@ -419,7 +419,7 @@ public partial class PlayMenu : Node
                 break;
             case InGameMenuAction.QuitGame:
                 Leave();
-                if (!OperatingSystem.IsBrowser()) GetTree().Quit();
+                GetTree().Quit();
                 break;
         }
     }

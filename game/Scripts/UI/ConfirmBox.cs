@@ -63,49 +63,7 @@ public partial class ConfirmBox : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Theme = UiStyle.MenuTheme;
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
-        {
-            BuildLight();
-            return;
-        }
-
-        // A dim layer over the page keeps it from taking clicks while the question is open.
-        var dim = new ColorRect { Name = "Dim", Color = new Color(0f, 0f, 0f, 0.55f), MouseFilter = MouseFilterEnum.Stop };
-        dim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(dim);
-
-        // GUIYesNoPage's BckGround: WinLeft 0.2, WinTop 0.3, WinWidth 0.6, WinHeight 0.4.
-        var panel = new PanelContainer { Name = "Box", AnchorLeft = 0.2f, AnchorRight = 0.8f, AnchorTop = 0.3f, AnchorBottom = 0.7f };
-        panel.AddThemeStyleboxOverride("panel", UiStyle.MenuPanelBox());
-        AddChild(panel);
-        var column = new VBoxContainer { Name = "Column", Alignment = BoxContainer.AlignmentMode.Center };
-        column.AddThemeConstantOverride("separation", 24);
-        _text = new Label
-        {
-            Name = "Text", Text = Question, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Modulate = UiStyle.MenuFocus,
-        };
-        column.AddChild(_text);
-        var buttons = new HBoxContainer { Name = "Buttons", Alignment = BoxContainer.AlignmentMode.Center };
-        buttons.AddThemeConstantOverride("separation", 48);
-        NoButton = UiStyle.MenuButton(NoCaption, () => Answer(false), "No");
-        YesButton = UiStyle.MenuButton(YesCaption, () => Answer(true), "Yes");
-        NoButton.CustomMinimumSize = YesButton.CustomMinimumSize = new Vector2(180f, 44f);
-        buttons.AddChild(NoButton);
-        buttons.AddChild(YesButton);
-        column.AddChild(buttons);
-        panel.AddChild(column);
-
-        // The arrow keys and a controller stay on the two answers, whatever lies behind the box.
-        foreach (Button button in new[] { NoButton, YesButton })
-        {
-            button.FocusNeighborTop = button.FocusNeighborBottom = button.GetPathTo(button);
-            button.FocusNeighborLeft = button.GetPathTo(NoButton);
-            button.FocusNeighborRight = button.GetPathTo(YesButton);
-            button.FocusNext = button.FocusPrevious = button.GetPathTo(button == NoButton ? YesButton : NoButton);
-        }
-
-        NoButton.GrabFocus();
+        BuildLight();
     }
 
     public override void _Input(InputEvent @event)

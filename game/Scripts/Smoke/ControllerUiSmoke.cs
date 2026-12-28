@@ -176,19 +176,20 @@ public sealed class ControllerUiSmoke : SmokeTest
                 case 8:
                     return SmokeResult.Running;
                 case 9:
-                    _main!.FindButton!.GrabFocus();
+                    Button[] rows = [.. _main!.ShownRows];
+                    rows[0].GrabFocus();
                     Button(JoyButton.DpadDown, true);
                     Button(JoyButton.DpadDown, false);
-                    Require(_viewport!.GuiGetFocusOwner() == _main.HostButton, "main-menu D-pad down skipped Create a Session");
+                    Require(_viewport!.GuiGetFocusOwner() == rows[1], "main-menu D-pad down skipped the second row");
                     Button(JoyButton.DpadUp, true);
                     Button(JoyButton.DpadUp, false);
-                    Require(_viewport.GuiGetFocusOwner() == _main.FindButton, "main-menu D-pad up skipped Find a Session");
+                    Require(_viewport.GuiGetFocusOwner() == rows[0], "main-menu D-pad up skipped the first row");
                     Axis(.9f);
                     Axis(0);
-                    Require(_viewport.GuiGetFocusOwner() == _main.HostButton, "main-menu analog down skipped Create a Session");
+                    Require(_viewport.GuiGetFocusOwner() == rows[1], "main-menu analog down skipped the second row");
                     Axis(-.9f);
                     Axis(0);
-                    Require(_viewport.GuiGetFocusOwner() == _main.FindButton, "main-menu analog up skipped Find a Session");
+                    Require(_viewport.GuiGetFocusOwner() == rows[0], "main-menu analog up skipped the first row");
                     ShowNotice(context);
                     return SmokeResult.Running;
                 case 10:
@@ -239,8 +240,8 @@ public sealed class ControllerUiSmoke : SmokeTest
         Rect2 bounds = panel.GetGlobalRect();
         Require(panel.IsVisibleInTree() && _viewport!.GetVisibleRect().Encloses(bounds), "controller notice left the window");
         Require(panel.MouseFilter == Control.MouseFilterEnum.Ignore && panel.FocusMode == Control.FocusModeEnum.None, "controller notice intercepted menu input");
-        foreach (Control control in _main!.PageButtons.Concat<Control>([_main.GetNode<Control>("ResponsiveCanvas/BuildInfo")]))
-            Require(!bounds.Intersects(control.GetGlobalRect()), "controller notice overlaps the footer: " + control.Name);
+        foreach (Control control in _main!.ShownRows.Concat<Control>([_main.WhatsNewButton!, _main.HelpButton!, _main.QuitButton!]))
+            Require(!bounds.Intersects(control.GetGlobalRect()), "controller notice covers " + control.Name);
         Require(panel.GetParent<CanvasLayer>().Layer > 10, "controller notice is behind the gameplay HUD");
     }
     private void TapKey(Key key)

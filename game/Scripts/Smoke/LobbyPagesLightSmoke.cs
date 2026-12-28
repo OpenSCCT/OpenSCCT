@@ -31,9 +31,8 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
     private static readonly string[] States = ["rules", "more", "guest", "spy", "merc", "weapons", "briefing", "map"];
 
     private readonly List<string> _problems = [];
-    private UiLook _before;
     private LoadoutSettings _loadout = null!;
-    private LobbyLayoutSmoke.FixtureLobby _lobby = null!;
+    private FixtureLobby _lobby = null!;
     private MapCatalog _maps = null!;
     private string _map = string.Empty, _other = string.Empty;
     private InGameMenu? _menu;
@@ -51,9 +50,7 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
         {
             case 0:
                 if (!AccountSettings.Isolated) return SmokeResult.Fail("this check needs isolated settings");
-                _before = UiStyle.Look;
                 _loadout = SettingsStore.Current.Loadout;
-                UiStyle.Look = UiLook.Light;
                 _maps = OnlineService.Get(tree).Catalog.Maps;
                 _map = new[] { "AquaE", "Aquarius" }.FirstOrDefault(m => _maps.FindMap(m) is not null) ?? _maps.RotationMaps().First();
                 return Go(1);
@@ -98,7 +95,6 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
 
     private SmokeResult Finish(string? failure = null)
     {
-        UiStyle.Look = _before;
         SettingsStore.Current.Loadout = _loadout;
         if (failure is not null) _problems.Add(failure);
         return _problems.Count == 0
@@ -125,7 +121,7 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
         LobbySetup setup = LobbySetup.ForMap(_map, EGameMode.GM_Multi, _maps.GetMapSettings(_map), 8) with { Bots = BotFill.Fill };
         if (state is "more" or "guest")
             setup = setup with { Mode = EGameMode.GM_DiskHunt, Bots = BotFill.Custom, SpyBots = 3, MercBots = 4, MaxPlayers = 12, Alternate = setup.Alternate with { On = true } };
-        _lobby = new LobbyLayoutSmoke.FixtureLobby
+        _lobby = new FixtureLobby
         {
             CanControl = !guest,
             Setup = setup,

@@ -19,12 +19,10 @@ public partial class InGameMenu
     private object? _columnEntries;
     private string? _lastLine;
 
-    private static bool Light => UiStyle.IsLight && !OperatingSystem.IsBrowser();
-
     /// <summary>A new window size alone keeps the column, so the focus stays where it is.</summary>
     private bool KeepLight(InGameMenuPage page)
     {
-        if (!Light || _column is not { } column || !IsInstanceValid(column) || column.GetParent() != this ||
+        if (_column is not { } column || !IsInstanceValid(column) || column.GetParent() != this ||
             page != _columnPage || !ReferenceEquals(_columnEntries, Model.Entries)) return false;
         column.Inset = _shownInset;
         return true;
@@ -41,7 +39,6 @@ public partial class InGameMenu
     /// <summary>Draws the pages this look has its own drawing of. False for the pages that are screens of their own.</summary>
     private bool BuildLight(InGameMenuPage page)
     {
-        if (!Light) return false;
         ReportSession session = (HelpContext ?? GameReportContext.Capture(GetTree())).Session ?? ReportSession.Offline;
         bool hub = session is ReportSession.HubHost or ReportSession.HubClient;
         switch (page)
@@ -100,7 +97,6 @@ public partial class InGameMenu
     /// <summary>A hosted page that takes no focus itself gets it, so keys and the controller work there at once.</summary>
     private static void FocusHosted(Control page)
     {
-        if (!Light) return;
         Callable.From(() =>
         {
             if (!IsInstanceValid(page) || !page.IsVisibleInTree() || page.GetViewport().GuiGetFocusOwner() is not null) return;

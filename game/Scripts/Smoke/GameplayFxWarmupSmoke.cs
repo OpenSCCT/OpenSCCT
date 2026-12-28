@@ -28,7 +28,7 @@ public sealed class GameplayFxWarmupSmoke : SmokeTest
     private SmokeResult? _result;
     private GameplayFxWarmup? _sceneWarmup;
     private bool _sceneComplete;
-    private int _sceneVision, _controllerVision, _sceneLayouts;
+    private int _sceneVision, _controllerVision;
     private long _shotAt;
     private int _shotsBefore;
     private double _shotPipelines;
@@ -66,12 +66,9 @@ public sealed class GameplayFxWarmupSmoke : SmokeTest
                 _sceneWarmup = GameplayFxWarmup.For(_root.GetViewport());
                 context.Tree.Root.AddChild(_sceneWarmup);
                 _sceneWarmup.PreloadView(_root.View);
-                // The browser uses general world shaders. The native proxy also has LightReach shortcut
-                // materials: warm those at the now-bound player camera before measuring browser FX reuse.
+                // The map's shortcut materials are warmed at the now-bound player camera, before the effects are measured.
                 _root.Map?.LightReach.Warm();
                 _sceneWarmup.PreloadMap(_root.Map);
-                _sceneLayouts = _sceneWarmup.PreloadScene(_root, force: true);
-                if (_sceneLayouts == 0) return Finish(SmokeResult.Fail("browser scene warmup had no real map/weapon layouts"));
                 _sceneWarmup.Begin(() => _sceneComplete = true);
             }
             return SmokeResult.Running;
@@ -105,7 +102,6 @@ public sealed class GameplayFxWarmupSmoke : SmokeTest
             if (_root.Map is { } map) DeviceViews.PreloadSecuritySkins(map, _repeat.Samples);
             _securitySamples = _repeat.Samples.GetChildCount() - effectSamples;
             _repeat.PreloadView(_root.View);
-            _repeat.PreloadScene(_root, force: true);
             if (effects.Started.Count != started || _root.Fx.DisabledCameraCount != cameras || lasers.BeamsDrawn != beams)
                 return Finish(SmokeResult.Fail("warmup changed live effect counters"));
             _repeat.Begin(() => _complete = true);
@@ -132,7 +128,7 @@ public sealed class GameplayFxWarmupSmoke : SmokeTest
             return Finish(SmokeResult.Fail("first-shot input did not fire the real rifle"));
         double shotLate = Performance.GetMonitor(Performance.Monitor.PipelineCompilationsDraw) - _shotPipelines;
         if (shotLate != 0) return Finish(SmokeResult.Fail($"the real first rifle shot compiled {shotLate} new draw pipelines"));
-        return Finish(SmokeResult.Pass($"effects and {_sceneLayouts} real scene/weapon layouts warmed across vision modes; warmup left gameplay counters untouched; vision restored; cleanup complete; security skin samples={_securitySamples}; explosion sound leaves cached={_explosionSounds}; repeat and real first-shot draw pipeline compilations=0"));
+        return Finish(SmokeResult.Pass($"effects warmed; warmup left gameplay counters untouched; vision restored; cleanup complete; security skin samples={_securitySamples}; explosion sound leaves cached={_explosionSounds}; repeat and real first-shot draw pipeline compilations=0"));
     }
 
     private string? CheckExplosionSounds()

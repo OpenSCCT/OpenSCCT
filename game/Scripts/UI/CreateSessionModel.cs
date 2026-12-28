@@ -292,16 +292,6 @@ public sealed class CreateSessionModel
     /// <summary>The hint under Voice Chat (GUI.int [Create_Match] VoiceChatModeHints).</summary>
     public string VoiceHint => LobbySetup.VoiceModeHints[LobbySetup.VoiceMenuIndex(Setup.VoiceMode)];
 
-    public string BotHint => Setup.Bots switch
-    {
-        BotFill.Custom when Setup.Mode == EGameMode.GM_MercDeathMatch => "Set the exact number of mercenary bots. Bots share player slots and make room for people joining.",
-        BotFill.Custom => "Set the exact bots on each team; 0 leaves that team to human players. Bots share player slots and make room for people joining.",
-        BotFill.Fill => "Bots fill empty player slots and make room for people joining. Change Player slots to set the match size.",
-        BotFill.PerSide when Setup.Mode == EGameMode.GM_MercDeathMatch => "Each pair adds two mercenary bots, while space allows. Choose Custom teams to set an exact number.",
-        BotFill.PerSide => "Add the same number of bots to each team, while space allows. Choose Custom teams for different counts on each team.",
-        _ => "Human players only. Choose Custom teams to set exact bot counts, or Fill Slots to fill the match automatically.",
-    };
-
     /// <summary>
     /// Steps a row by <paramref name="delta"/> (the arrows): the next map or mode (each reloads the rules from the map,
     /// rule 1), the next voice mode, a number within its range, or a check box flipped.

@@ -12,13 +12,10 @@ namespace OpenScctGame.Options;
 public partial class OptionsMenu
 {
     private Label? _crosshairCodeNote;
-    private BoxContainer? _crosshairTop;
 
     private Control CrosshairPage()
     {
         CrosshairSettings c = _edit.Crosshair;
-        // The browser owns scrolling; the preview docks beside it only when there is room for both.
-        _crosshairTop = null;
         var page = new HBoxContainer { Name = "Crosshair", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
         page.AddThemeConstantOverride("separation", 14);
         var share = new VBoxContainer { Name = "Share", SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -97,27 +94,6 @@ public partial class OptionsMenu
         SettingsPanel(g, "crosshair_code", "Share code", "Paste a CS2 crosshair code and select Import. Copy my code exports the current draft; Reset restores the default appearance.", share);
         Control editor = CreateSettingsEditor("CrosshairSettings", g, "Crosshair");
         page.AddChild(editor);
-        if (_light) return page;
-        var dock = new VBoxContainer { Name = "CrosshairPreviewDock", CustomMinimumSize = new Vector2(220, 0) };
-        dock.AddChild(new Label { Text = "Live preview", Modulate = UiStyle.MenuFocus });
-        dock.AddChild(new CrosshairPreview(() => _edit.Crosshair) { Name = "Preview", CustomMinimumSize = new Vector2(220, 160) });
-        dock.AddChild(Help("Sound arrows and hit feedback remain available with either reticle."));
-        page.AddChild(dock);
-        var popup = new PopupPanel { Name = "CrosshairPreviewPopup" };
-        popup.AddChild(new CrosshairPreview(() => _edit.Crosshair) { Name = "PopupPreview", CustomMinimumSize = new Vector2(360, 180) });
-        page.AddChild(popup);
-        var previewButton = new Button { Name = "CrosshairShowPreview", Text = "Preview", CustomMinimumSize = new Vector2(90, 32) };
-        previewButton.Pressed += () => popup.PopupCentered(new Vector2I(360, 180));
-        editor.GetChild<HBoxContainer>(0).AddChild(previewButton);
-        void Fit()
-        {
-            bool wide = page.Size.X >= 1250;
-            dock.Visible = wide;
-            previewButton.Visible = !wide;
-        }
-        page.Resized += Fit;
-        page.VisibilityChanged += Fit;
-        Fit();
         return page;
     }
 

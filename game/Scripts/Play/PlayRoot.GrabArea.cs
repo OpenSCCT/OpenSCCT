@@ -22,7 +22,7 @@ public partial class PlayRoot
             _grabArea = new CanvasLayer { Name = "GrabArea", Layer = HudLayer.DefaultLayer - 1 };
             _grabArea.AddChild(new GrabAreaOverlay(() => Session, () => View?.Camera)
             {
-                ShowLegend = !System.OperatingSystem.IsBrowser() || BrowserPlatform.Lesson != "spy-grab",
+                ShowLegend = true,
             });
             AddChild(_grabArea);
         }

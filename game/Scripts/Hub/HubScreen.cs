@@ -14,33 +14,34 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Hub;
 
 /// <summary>
-/// The hub's page (an OpenSCCT addition), laid out like the other menu pages (<see cref="MenuPage"/>: the typed title,
-/// framed panels, the bottom bar): the visit (name, the side to arrive as), the master's hub list (the official hubs
-/// first, each with its region and ping, then the hubs players host), a hub's address to join, and hosting a hub on
-/// this PC. Join takes the hub picked in the list, or the typed address when none is picked. The hub service moves on
-/// to the play scene once the hub map is in; a hub that does not answer brings the player back here with the reason.
+/// The hub's page (an OpenSCCT addition; docs/MENUS.md "In the light"): the hubs open now, the official ones first and then
+/// the nearest, each joined with one press. Beside them the visit (name and the side to arrive as), a hub's address to join,
+/// and hosting a hub on this PC. The hub service moves on to the play scene once the hub map is in; a hub that does not
+/// answer brings the player back here with the reason.
 /// </summary>
 public partial class HubScreen : MenuPage
 {
-    private const int Columns = 5;
-
     private sealed class Row
     {
         public required ServerEntry Entry { get; init; }
 
         public int PingMs { get; set; } = -1;
+
+        public LightLobbyRow? Line { get; set; }
     }
 
     private readonly List<Row> _rows = new();
     private LineEdit? _address;
     private LineEdit? _name;
-    private OptionButton? _side;
-    private CheckBox? _listed;
-    private Label? _status;
+    private LightChoices? _side;
+    private LightValueRow? _listed;
+    private LightPageFrame? _frame;
+    private VBoxContainer? _hubs;
+    private Label? _empty;
+    private int _team;
     private Task<ServerListResponse>? _list;
     private ServerQuery? _query;
     private double _requery;
-    private bool _picked;
 
     /// <summary>The address typed last time (this process).</summary>
     public static string LastAddress { get; set; } = "127.0.0.1:" + HubService.DefaultPort.ToString(CultureInfo.InvariantCulture);
@@ -49,115 +50,152 @@ public partial class HubScreen : MenuPage
 
     public Button? HostButton { get; private set; }
 
-    public Button? BackButton { get; private set; }
-
     public Button? RefreshButton { get; private set; }
     public Button? HelpButton { get; private set; }
     internal ProjectLinkActions? HelpActions { get; init; }
 
-    /// <summary>The master's hubs.</summary>
-    public Tree? Table { get; private set; }
+    /// <summary>Hubs to show instead of asking the master server (tests).</summary>
+    internal IReadOnlyList<ServerEntry>? Preview { get; init; }
+
+    protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
     /// <summary>Shows the page as the current scene.</summary>
     public static HubScreen Show(SceneTree tree) => FrontEnd.Show(tree, new HubScreen());
 
-    /// <summary>The main menu's Hub button.</summary>
-    public static Button MenuButton(Control menu)
-    {
-        ArgumentNullException.ThrowIfNull(menu);
-        return UiStyle.MenuButton("Hub", () => Show(menu.GetTree()), "Hub");
-    }
-
     public override void _Ready()
     {
         Name = "HubScreen";
-        BuildFrame("Hub", 760f);
+        BuildCanvas(responsive: true);
+        LightPageFrame frame = _frame = new LightPageFrame(this, PageCanvas, "The hub", new LightTopBar(LightTab.Play, () => FrontEnd.ShowServerBrowser(GetTree())), Back,
+            ("Enter", "A", "Select"), ("Tab", string.Empty, "Next group"));
+        var body = new HBoxContainer { Name = "HubBody" };
+        frame.Gap(body, 12, 28, 32);
+        frame.Add(body);
 
-        VBoxContainer visit = Panel(Body, "Visit", "Your visit");
-        GridContainer visitGrid = Grid(visit);
-        visitGrid.AddChild(new Label { Text = "Name" });
-        _name = new LineEdit
-        {
-            Name = "PlayerName", Text = UiSettings.Current.PlayerName, PlaceholderText = "your name", MaxLength = 20,
-            CustomMinimumSize = new Vector2(300f, 0f),
-        };
-        visitGrid.AddChild(_name);
-        visitGrid.AddChild(new Label { Text = "Arrive as" });
-        _side = new OptionButton { Name = "Side" };
-        _side.AddItem("Spy", 0);
-        _side.AddItem("Merc", 1);
-        visitGrid.AddChild(_side);
+        var left = new VBoxContainer { Name = "Hubs", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        frame.Gap(left, 6, 8, 10);
+        body.AddChild(left);
+        frame.Caption(left, "Open now");
+        _empty = frame.Note(left, "NoHubs", string.Empty);
+        _hubs = new VBoxContainer { Name = "HubList", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        frame.Gap(_hubs, 4, 5, 6);
+        left.AddChild(new LightScroll("HubScroll", _hubs) { SizeFlagsVertical = SizeFlags.ExpandFill });
+        frame.Fit(_ => FitRows());
+        var under = new HBoxContainer { Name = "UnderHubs" };
+        frame.Gap(under, 4, 6, 8);
+        left.AddChild(under);
+        LightButton refresh = frame.Button(under, "RefreshHubs", "Refresh", Refresh, UiLight.Line);
+        RefreshButton = refresh;
+        LightButton help = frame.Button(under, "HelpFeedbackButton", "Help and feedback", () => HelpFeedbackScreen.Open(this, HelpButton, actions: HelpActions), UiLight.Line);
+        HelpButton = help;
 
-        VBoxContainer hubs = Panel(Body, "Hubs", "Hubs");
-        Table = new Tree
-        {
-            Name = "HubList", Columns = Columns, HideRoot = true, ColumnTitlesVisible = true, SelectMode = Tree.SelectModeEnum.Row,
-            CustomMinimumSize = new Vector2(700f, 190f), SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
-        string[] titles = ["Hub", "Region", "Hosted by", "Players", "Ping"];
-        for (int i = 0; i < titles.Length; i++)
-        {
-            Table.SetColumnTitle(i, titles[i]);
-            Table.SetColumnExpand(i, i == 0);
-            Table.SetColumnCustomMinimumWidth(i, i switch { 0 => 260, 1 => 80, 2 => 130, 3 => 90, _ => 70 });
-        }
+        VBoxContainer side = frame.Panel(body, "HubSide");
+        var panel = (Control)side.GetParent();
+        frame.Fit(s => panel.CustomMinimumSize = new Vector2(LightPageFrame.Pick(s, 350f, 460f, 600f), 0f));
+        var parts = new VBoxContainer { Name = "Parts", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        frame.Gap(parts, 4, 6, 8);
+        side.AddChild(new LightScroll("SideScroll", parts) { SizeFlagsVertical = SizeFlags.ExpandFill });
+        frame.Caption(parts, "Your visit");
+        _name = Field("PlayerName", "Your name", UiSettings.Current.PlayerName, "Your name");
+        _name.MaxLength = 20;
+        _side = new LightChoices("Side", ChooseSide);
+        parts.AddChild(_side);
+        ChooseSide(0);
+        frame.Fit(s => _side.Fit(s == PlayRowSize.Compact));
 
-        Table.ItemSelected += () => _picked = true;
-        Table.ItemActivated += Join;
-        hubs.AddChild(Table);
-        hubs.AddChild(Note("Official hubs are run by the OpenSCCT servers; the others are hosted by players. Pick the one with the lowest ping."));
-
-        VBoxContainer join = Panel(Body, "Join", "Join a hub by address");
-        GridContainer joinGrid = Grid(join);
-        joinGrid.AddChild(new Label { Text = "Hub Address" });
-        _address = new LineEdit
-        {
-            Name = "Address", Text = LastAddress, PlaceholderText = "address or address:port",
-            CustomMinimumSize = new Vector2(300f, 0f),
-        };
+        Space();
+        frame.Caption(parts, "Join by address");
+        _address = Field("Address", "Hub address", LastAddress, "Address or address:port");
         _address.TextSubmitted += _ => JoinAddress();
+        LightButton join = frame.Button(parts, "JoinHub", "Join this address", JoinAddress, UiLight.Line);
+        JoinButton = join;
 
-        // Typing an address means that one: the list's pick no longer counts.
-        _address.FocusEntered += Unpick;
-        joinGrid.AddChild(_address);
-        join.AddChild(Note("A hub on your network or at a direct IP; the port is " + HubService.DefaultPort.ToString(CultureInfo.InvariantCulture) + " unless the address names one."));
+        Space();
+        frame.Caption(parts, "Host a hub");
+        frame.Note(parts, "HostNote", "It opens on this PC and takes you in. It closes when you leave. Others need UDP port " +
+            HubService.DefaultPort.ToString(CultureInfo.InvariantCulture) + " to reach it.");
+        _listed = new LightValueRow("Listed", ToggleListed);
+        parts.AddChild(_listed);
+        frame.Fit(s => _listed.Fit(s == PlayRowSize.Compact));
+        ShowListed();
+        LightButton host = frame.Button(parts, "HostHub", "Host a hub", Host, UiLight.Line);
+        HostButton = host;
 
-        VBoxContainer host = Panel(Body, "Host", "Host a hub");
-        host.AddChild(Note("Opens a hub on this PC (UDP port " + HubService.DefaultPort.ToString(CultureInfo.InvariantCulture)
-            + ") and takes you in. Others join it from the hub list or by your address; the hub closes when you leave it."));
-        _listed = new CheckBox { Name = "Listed", Text = "Show it in the hub list", ButtonPressed = OnlineSettings.Current.HubListed };
-        _listed.Toggled += on =>
-        {
-            OnlineSettings.Current.HubListed = on;
-            OnlineSettings.Current.Save();
-        };
-        host.AddChild(_listed);
-
-        _status = new Label { Name = "Status", Modulate = UiStyle.MenuFocus, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        Body.AddChild(_status);
-        HelpButton = HelpUtility(() => HelpFeedbackScreen.Open(this, HelpButton, actions: HelpActions));
-
-        // The bottom bar in B, X, Y, A order as the other pages lay it out.
-        BackButton = PageButton("Back", Back, "Back");
-        HostButton = PageButton("Host", Host, "HostHub");
-        RefreshButton = PageButton("Refresh", Refresh, "RefreshHubs");
-        JoinButton = PageButton("Join", Join, "JoinHub");
-        JoinButton.GrabFocus();
+        frame.Groups = () => [((Control?)First ?? refresh, [left]), (_side.Current ?? (Control)_name, [_name, _side]), (join, [_address, join]), (host, [_listed, host])];
+        frame.Enter = () => ((Control?)First ?? refresh).GrabFocus();
+        AddChild(frame);
+        frame.FitPage();
+        refresh.GrabFocus();
         Refresh();
-        if (HubService.Get(GetTree()).LastError is { } error)
+        if (HubService.Get(GetTree()).LastError is { } error) Say(error);
+
+        LineEdit Field(string name, string caption, string text, string hint)
         {
-            _status.Text = error;
+            var field = new LineEdit { Name = name, Text = text, PlaceholderText = hint, AccessibilityName = caption, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            UiLight.StyleField(field);
+            parts.AddChild(field);
+            frame.Fit(s =>
+            {
+                field.CustomMinimumSize = new Vector2(0f, LightPageFrame.Pick(s, 38f, 44f, 50f));
+                field.AddThemeFontSizeOverride("font_size", LightPageFrame.Pick(s, 16, 18, 20));
+            });
+            return field;
         }
+
+        void Space()
+        {
+            var space = new Control { MouseFilter = MouseFilterEnum.Ignore };
+            parts.AddChild(space);
+            frame.Fit(s => space.CustomMinimumSize = new Vector2(0f, LightPageFrame.Pick(s, 2f, 8f, 16f)));
+        }
+    }
+
+    private LightLobbyRow? First => _rows.Count > 0 ? _rows[0].Line : null;
+
+    private void Say(string? text) => _frame!.Beside.Text = text ?? string.Empty;
+
+    private void ChooseSide(int team)
+    {
+        _team = team;
+        _side!.Set(["Arrive as a spy", "Arrive as a mercenary"], team);
+    }
+
+    private void ToggleListed()
+    {
+        OnlineSettings.Current.HubListed = !OnlineSettings.Current.HubListed;
+        OnlineSettings.Current.Save();
+        ShowListed();
+    }
+
+    private void ShowListed() => _listed!.Set("Show it in the hub list", LightRules.OnOff(OnlineSettings.Current.HubListed));
+
+    private void FitRows()
+    {
+        foreach (Row row in _rows) row.Line?.Fit(_frame!.Size, dense: true);
+    }
+
+    /// <summary>A field keeps Up, Down and Escape for itself, so they are taken here.</summary>
+    public override void _Input(InputEvent @event)
+    {
+        if (!IsVisibleInTree() || IsQueuedForDeletion() || GetViewport().GuiGetFocusOwner() is not LineEdit field || !PageCanvas.IsAncestorOf(field)) return;
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
+        {
+            GetViewport().SetInputAsHandled();
+            Back();
+            return;
+        }
+
+        bool down = @event.IsActionPressed("ui_down");
+        if (!down && !@event.IsActionPressed("ui_up")) return;
+        GetViewport().SetInputAsHandled();
+        field.FindValidFocusNeighbor(down ? Side.Bottom : Side.Top)?.GrabFocus();
     }
 
     public override void _Process(double delta)
     {
         base._Process(delta);
         HubService service = HubService.Get(GetTree());
-        if (_status is not null && service.Busy)
-        {
-            _status.Text = service.Status;
-        }
+        if (service.Busy) Say(service.Status);
 
         if (_list is { IsCompleted: true } list)
         {
@@ -166,9 +204,10 @@ public partial class HubScreen : MenuPage
             {
                 Listed(list.Result);
             }
-            else if (_status is not null && !service.Busy)
+            else
             {
-                _status.Text = "The master server's hub list did not come: " + (list.Exception?.InnerException?.Message ?? "no answer.");
+                _empty!.Text = "The hub list did not come. Try again or join a hub by its address.";
+                if (!service.Busy) Say(list.Exception?.InnerException?.Message);
             }
         }
 
@@ -196,34 +235,33 @@ public partial class HubScreen : MenuPage
         _query = null;
     }
 
-    private static GridContainer Grid(VBoxContainer panel)
-    {
-        var grid = new GridContainer { Columns = 2 };
-        grid.AddThemeConstantOverride("h_separation", 16);
-        panel.AddChild(grid);
-        return grid;
-    }
-
-    private static Label Note(string text) =>
-        new() { Text = text, Modulate = UiStyle.MenuFocus, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-
     private void Refresh()
     {
-        _rows.Clear();
-        _picked = false;
-        Redraw();
+        Clear();
         _query?.Dispose();
         _query = null;
-        _list = HubService.Get(GetTree()).ListHubs();
-        if (_status is not null && !HubService.Get(GetTree()).Busy)
+        if (!HubService.Get(GetTree()).Busy) Say(null);
+        if (Preview is { } preview)
         {
-            _status.Text = _list is null ? "No master server is set (Online settings): join a hub by its address." : "Asking the master server for hubs...";
+            Listed(new ServerListResponse { Servers = [.. preview] });
+            return;
         }
+
+        _list = HubService.Get(GetTree()).ListHubs();
+        _empty!.Text = _list is null ? "No master server is set in Options. Join a hub by its address." : "Looking for hubs…";
+    }
+
+    private void Clear()
+    {
+        // The focus must not go down with a row.
+        if (_rows.Exists(r => r.Line is { } line && line.HasFocus())) RefreshButton!.GrabFocus();
+        foreach (Row row in _rows) row.Line?.QueueFree();
+        _rows.Clear();
     }
 
     private void Listed(ServerListResponse list)
     {
-        _rows.Clear();
+        Clear();
         foreach (ServerEntry e in list.Servers)
         {
             _rows.Add(new Row { Entry = e });
@@ -243,12 +281,8 @@ public partial class HubScreen : MenuPage
         }
 
         Redraw();
-        if (_status is not null && !HubService.Get(GetTree()).Busy)
-        {
-            _status.Text = _rows.Count == 0
-                ? "No hub is listed right now. Host one, or join one by its address."
-                : string.Create(CultureInfo.InvariantCulture, $"{_rows.Count} hub(s) listed.");
-        }
+        _empty!.Text = _rows.Count == 0 ? "No hub is open right now. Host one or join one by its address." : "The official hubs come first and then the nearest.";
+        if (RefreshButton!.HasFocus()) First?.GrabFocus();
     }
 
     /// <summary>Asks every listed hub for its info (the ping column).</summary>
@@ -305,84 +339,50 @@ public partial class HubScreen : MenuPage
         if (MasterApi.TryParseHex(e.Protocol, out ulong protocol) && protocol != 0 &&
             protocol != service.Classes.ComputeProtocolHash())
         {
-            return "another build";
+            return "it runs another version of the game";
         }
 
         if (MasterApi.TryParseHex(e.Content, out ulong content) && content != 0 &&
             service.Catalog.Maps.FindMap(e.Map) is { } map && map.ContentHash != content)
         {
-            return "another hub map";
+            return "it has another hub map";
         }
 
-        return e.MaxPlayers > 0 && e.Players >= e.MaxPlayers ? "full" : null;
+        return e.MaxPlayers > 0 && e.Players >= e.MaxPlayers ? "it is full" : null;
     }
 
     private void Redraw()
     {
-        if (Table is null)
+        for (int i = 0; i < _rows.Count; i++)
         {
-            return;
-        }
-
-        string? selected = _picked ? Table.GetSelected()?.GetMetadata(0).AsString() : null;
-        Table.Clear();
-        TreeItem root = Table.CreateItem();
-        foreach (Row row in _rows)
-        {
+            Row row = _rows[i];
             ServerEntry e = row.Entry;
-            TreeItem item = Table.CreateItem(root);
-            string? problem = Problem(e);
-            item.SetText(0, e.Name + (problem is null ? string.Empty : " (" + problem + ")"));
-            item.SetText(1, e.Region.Length > 0 ? e.Region : "-");
-            item.SetText(2, e.Trusted ? "Official" : e.Dedicated ? "Dedicated" : "Player");
-            item.SetText(3, string.Create(CultureInfo.InvariantCulture, $"{e.Players}/{e.MaxPlayers}"));
-            item.SetText(4, row.PingMs >= 0 ? row.PingMs.ToString(CultureInfo.InvariantCulture) : "-");
-            item.SetMetadata(0, e.Id);
-            for (int c = 0; c < Columns; c++)
+            if (row.Line is null)
             {
-                if (problem is not null)
-                {
-                    item.SetCustomColor(c, UiStyle.MenuDisabled);
-                }
-                else if (e.Trusted)
-                {
-                    item.SetCustomColor(c, UiStyle.MenuTitle);
-                }
+                row.Line = new LightLobbyRow("Hub_" + e.Id, () => Join(e), own: false);
+                row.Line.Target(e.Id);
+                row.Line.HideRank();
+                _hubs!.AddChild(row.Line);
             }
 
-            if (e.Id == selected)
-            {
-                item.Select(0);
-            }
-        }
-    }
-
-    private void Unpick()
-    {
-        _picked = false;
-        Table?.DeselectAll();
-    }
-
-    /// <summary>The picked hub of the list, or else the typed address.</summary>
-    private void Join()
-    {
-        if (_picked && Table?.GetSelected() is { } item && _rows.Find(r => r.Entry.Id == item.GetMetadata(0).AsString()) is { } row)
-        {
-            if (Problem(row.Entry) is { } problem)
-            {
-                if (_status is not null)
-                {
-                    _status.Text = $"Cannot join {row.Entry.Name}: {problem}.";
-                }
-
-                return;
-            }
-
-            HubService.Get(GetTree()).JoinListed(row.Entry.Id, row.Entry.Name, PlayerName, Team);
-            return;
+            _hubs!.MoveChild(row.Line, i);
+            var facts = new List<string>();
+            if (Problem(e) is { } problem) facts.Add(problem);
+            facts.Add(e.Trusted ? "official" : e.Dedicated ? "dedicated server" : "hosted by a player");
+            if (row.PingMs >= 0) facts.Add(row.PingMs.ToString(CultureInfo.InvariantCulture) + " ms");
+            if (e.Region.Length > 0) facts.Add(e.Region);
+            string about = string.Join(", ", facts);
+            string players = string.Create(CultureInfo.InvariantCulture, $"{e.Players} of {e.MaxPlayers} here");
+            row.Line.Set(new LobbyRowText(string.Empty, e.Name, char.ToUpperInvariant(about[0]) + about[1..], players, e.Players > 0, Talking: false));
         }
 
-        JoinAddress();
+        FitRows();
+    }
+
+    private void Join(ServerEntry hub)
+    {
+        if (Problem(hub) is { } problem) Say($"You cannot join {hub.Name}: {problem}.");
+        else HubService.Get(GetTree()).JoinListed(hub.Id, hub.Name, PlayerName, Team);
     }
 
     private void JoinAddress()
@@ -396,16 +396,13 @@ public partial class HubScreen : MenuPage
         }
         catch (ArgumentException e)
         {
-            if (_status is not null)
-            {
-                _status.Text = e.Message;
-            }
+            Say(e.Message);
         }
     }
 
     private string PlayerName => _name?.Text ?? "Player";
 
-    private int Team => _side?.Selected == 1 ? 1 : 0;
+    private int Team => _team;
 
     private void Back()
     {
@@ -425,10 +422,7 @@ public partial class HubScreen : MenuPage
             {
                 LastAddress = service.Host!.LocalAddress;
             }
-            else if (_status is not null)
-            {
-                _status.Text = service.LastError;
-            }
+            else Say(service.LastError);
         });
     }
 }

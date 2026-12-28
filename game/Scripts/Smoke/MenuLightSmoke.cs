@@ -37,7 +37,6 @@ public sealed class MenuLightSmoke : SmokeTest
     ];
 
     private readonly List<string> _problems = [];
-    private UiLook _before;
     private string _masterBefore = string.Empty;
     private int _state, _size, _frames, _stage;
     private ulong _pressAt;
@@ -53,9 +52,7 @@ public sealed class MenuLightSmoke : SmokeTest
         {
             case 0:
                 if (!AccountSettings.Isolated) return SmokeResult.Fail("this check needs isolated settings");
-                _before = UiStyle.Look;
                 _masterBefore = OnlineSettings.Current.MasterUrl;
-                UiStyle.Look = UiLook.Light;
                 return Go(1);
             case 1:
                 if (_frames == 1)
@@ -93,7 +90,6 @@ public sealed class MenuLightSmoke : SmokeTest
 
     private SmokeResult Finish(SceneTree tree, string? failure = null)
     {
-        UiStyle.Look = _before;
         OnlineSettings.Current.MasterUrl = _masterBefore;
         RejoinService.Get(tree).SetPreview(null);
         MenuDashboardService.Get(tree).SetPreview(null);
@@ -253,7 +249,7 @@ public sealed class MenuLightSmoke : SmokeTest
         {
             Status = new(new MasterStatus { PlayersOnline = 31, Announcement = "Community night. Meet in the hub before a match." }),
             Hubs = new(Sessions(new ServerEntry { Id = "hub", Kind = ServerKind.Hub, Players = 12, MaxPlayers = 50 })),
-            Changelog = MenuLayoutSmoke.PreviewSnapshot().Changelog,
+            Changelog = FixtureDashboard.PreviewSnapshot().Changelog,
             Account = new AccountInfo { Id = 1, Name = "Kestrel", Progress = new ProgressInfo { Level = 12, BestLevel = 12, Xp = PlayerRank.XpToReach(12) + 375 } },
         };
         return state switch
@@ -268,7 +264,7 @@ public sealed class MenuLightSmoke : SmokeTest
             "long" => online with
             {
                 Games = new(Sessions(Session("a", "", 23, 24) with { Name = "A deliberately long session name that has to be cut before the edge of the row" })),
-                Status = new(new MasterStatus { PlayersOnline = 12345, Announcement = MenuLayoutSmoke.PreviewSnapshot().Status.Value!.Announcement }),
+                Status = new(new MasterStatus { PlayersOnline = 12345, Announcement = FixtureDashboard.PreviewSnapshot().Status.Value!.Announcement }),
                 Account = online.Account! with { Name = "WWWWWWWWWWWWWWWWWWWWWWWW" },
             },
             _ => new(),

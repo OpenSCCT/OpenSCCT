@@ -1475,8 +1475,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         }
 
         Expect(results.Headline?.Text == "SPIES WIN", $"results headline {results.Headline?.Text}");
-        Expect(results.Table?.GetChildCount() == 6 * 3, $"results table cells {results.Table?.GetChildCount()}");
-        Expect(!results.BannerShowing && results.Table is { Visible: true }, "table shown after the banner");
+        Expect(!results.BannerShowing, "the banner is gone");
     }
 
     private void CheckBanner()

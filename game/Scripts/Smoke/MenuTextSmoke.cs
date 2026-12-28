@@ -22,7 +22,6 @@ internal sealed class MenuTextSmoke : SmokeTest
     private static readonly int[] TextSizes = [100, 100, 150, 125];
 
     private readonly List<string> _bad = [];
-    private UiLook _before;
     private Image? _seen;
     private int _round = -1, _frames;
 
@@ -34,8 +33,6 @@ internal sealed class MenuTextSmoke : SmokeTest
         if (DisplayServer.GetName() == "headless") return SmokeResult.Pass("needs a window");
         if (_round < 0)
         {
-            _before = UiStyle.Look;
-            UiStyle.Look = UiLook.Light;
             _round = 0;
         }
 
@@ -68,7 +65,6 @@ internal sealed class MenuTextSmoke : SmokeTest
 
         _frames = 0;
         if (++_round < Rounds) return SmokeResult.Running;
-        UiStyle.Look = _before;
         AccessibilityView.Apply(new AccessibilitySettings());
         return _bad.Count == 0 ? SmokeResult.Pass($"{Rounds} window and text size changes, every text drawn right")
             : SmokeResult.Fail($"{_bad.Count} texts were drawn wrong: {string.Join("; ", _bad.Take(12))}");

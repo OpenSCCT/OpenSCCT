@@ -195,9 +195,6 @@ public partial class MapThumb : PanelContainer
         CustomMinimumSize = _baseSize * scale;
     }
 
-    /// <summary>The picture shown, or null for the placeholder.</summary>
-    public Texture2D? Picture => _picture.Texture;
-
     /// <summary>Shows <paramref name="texture"/>, or the placeholder with <paramref name="title"/> when it is null.</summary>
     public void SetMap(Texture2D? texture, string title)
     {

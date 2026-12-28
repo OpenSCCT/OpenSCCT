@@ -50,72 +50,7 @@ public partial class HelpFeedbackScreen : MenuPage
 
     public override void _Ready()
     {
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
-        {
-            BuildLight();
-            return;
-        }
-
-        BuildFrame("Help & feedback", 900f, responsive: true);
-        MouseFilter = MouseFilterEnum.Stop;
-        _actions = Actions ?? new ProjectLinkActions(url => OS.ShellOpen(url) == Error.Ok, DisplayServer.ClipboardSet);
-        DisableBackgroundFocus(GetParent());
-        Body.AddThemeConstantOverride("separation", 12);
-        Text("Introduction", "Feature requests and pull requests open in your browser and use GitHub sign-in.");
-        if (MatchContinues) Text("MatchContinues", "The match continues while this menu is open.", warning: true);
-
-        var feedback = Panel(Body, "Feedback", "Tell us about it");
-        _firstAction = AddLink(feedback, "Suggest a feature", ProjectDestination.FeatureRequest, "SuggestFeature");
-        AddLink(feedback, "Browse existing issues", ProjectDestination.Issues, "ExistingIssues");
-
-        if (GetTree().CurrentScene is PlayRoot && DisplayServer.GetName() != "headless")
-        {
-            var capture = UiStyle.MenuButton("Save game screenshot", CaptureScreenshot, "CaptureScreenshot");
-            capture.CustomMinimumSize = new Vector2(0f, 42f);
-            Body.AddChild(capture);
-            _screenshotPreview = new TextureRect { Name = "ScreenshotPreview", Visible = false,
-                CustomMinimumSize = new Vector2(0, 180), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
-            Body.AddChild(_screenshotPreview);
-            _showScreenshot = UiStyle.MenuButton("Show saved screenshot", () =>
-            {
-                if (ScreenshotFile is { } file) OS.ShellShowInFileManager(file);
-            }, "ShowScreenshot");
-            _showScreenshot.Visible = false;
-            Body.AddChild(_showScreenshot);
-            _screenshotStatus = Text("ScreenshotStatus", string.Empty);
-        }
-
-        Text("DetailsHint", "Game and session details");
-        var details = new TextEdit
-        {
-            Name = "SessionDetails", Text = ProjectLinks.EnvironmentDetails(Context), Editable = false,
-            CustomMinimumSize = new Vector2(0f, 140f), SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            WrapMode = TextEdit.LineWrappingMode.Boundary,
-        };
-        details.AddThemeColorOverride("font_readonly_color", UiStyle.MenuText);
-        Body.AddChild(details);
-        Button copyDetails = UiStyle.MenuButton("Copy details", () => { _actions.CopyDetails(Context); RefreshMessage(); }, "CopyDetails");
-        copyDetails.CustomMinimumSize = new Vector2(0f, 40f);
-        Body.AddChild(copyDetails);
-        _message = Text("ActionStatus", string.Empty);
-        _url = new LineEdit { Name = "TargetUrl", Editable = false, Visible = false,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0f, 40f) };
-        _url.AddThemeColorOverride("font_uneditable_color", UiStyle.MenuText);
-        Body.AddChild(_url);
-        AddLink(Body, "Documentation", ProjectDestination.Documentation, "Documentation");
-        var contribute = Panel(Body, "Project", "Contribute");
-        AddLink(contribute, "Contribution guide", ProjectDestination.Contributing, "Contribute");
-        AddLink(contribute, "Developer guide", ProjectDestination.Development, "Development");
-        AddLink(contribute, "View pull requests", ProjectDestination.PullRequests, "PullRequests");
-        AddLink(contribute, "Open a pull request", ProjectDestination.NewPullRequest, "NewPullRequest");
-        Text("ContributionHint", "To contribute code, make your changes on a branch or fork first, then open a pull request on GitHub.");
-        PageButton("Back", Close, "Back");
-        _tree = GetTree();
-        _viewport = GetViewport();
-        _tree.NodeAdded += OnBackgroundNodeAdded;
-        _viewport.GuiFocusChanged += KeepFocusInside;
-        _firstAction.CallDeferred(Control.MethodName.GrabFocus);
+        BuildLight();
     }
 
     public override void _Process(double delta)
@@ -159,23 +94,6 @@ public partial class HelpFeedbackScreen : MenuPage
             if (IsInstanceValid(hidden)) hidden.Modulate = modulate;
             _capturingScreenshot = false;
         }
-    }
-
-    private Label Text(string name, string text, bool warning = false)
-    {
-        var label = new Label { Name = name, Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, Modulate = warning ? UiStyle.MenuFocus : UiStyle.Text };
-        Body.AddChild(label);
-        return label;
-    }
-
-    private Button AddLink(Container parent, string caption, ProjectDestination destination, string name)
-    {
-        Button button = UiStyle.MenuButton(caption, () => OpenLink(destination), name);
-        button.TooltipText = "Opens your browser";
-        button.CustomMinimumSize = new Vector2(0f, 42f);
-        parent.AddChild(button);
-        return button;
     }
 
     private void OpenLink(ProjectDestination destination)

@@ -12,23 +12,6 @@ namespace OpenScctGame.UI;
 public partial class ContentScreen
 {
     public const string AnimationSelectionFile = "user://animation-pack.txt";
-    private void AnimationPacks()
-    {
-        VBoxContainer card = CareerPanels.Card(Body, "AnimationPacks", "Animation packs");
-        CareerPanels.Text(card, "Help", "Choose the pack used for new sessions. Every player and the host must use the same pack. Map-local animations take precedence.", dim: true, size: 14);
-        var choices = new OptionButton { Name = "ActiveAnimationPack", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        card.AddChild(choices); choices.AddItem("Stock animations"); choices.SetItemMetadata(0, "");
-        string selected = SelectedAnimations;
-        foreach ((string name, string folder) in InstalledAnimations())
-        {
-            choices.AddItem(name); int index = choices.ItemCount - 1; choices.SetItemMetadata(index, folder); if (folder == selected) choices.Selected = index;
-        }
-        var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart }; card.AddChild(status);
-        choices.ItemSelected += index => status.Text = SelectAnimations(choices.GetItemMetadata((int)index).AsString());
-        var import = UiStyle.MenuButton("Import Animation Pack…", () => ImportAnimations(text => status.Text = text,
-            name => status.Text = "Imported " + name + ". Reopen Maps & Content to select it."), "ImportAnimations");
-        card.AddChild(import);
-    }
 
     private static string AnimationLibrary => ProjectSettings.GlobalizePath("user://animation-packs");
 

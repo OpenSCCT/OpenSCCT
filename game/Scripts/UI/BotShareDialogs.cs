@@ -17,7 +17,7 @@ public partial class BotShareDialog : BotDialog
     private Button? _copy, _file;
 
     public BotShareDialog(BotProfileLibrary library, string? first)
-        : base("ShareProfiles", "Share profiles", new Vector2(760, 620))
+        : base("ShareProfiles", "Share profiles")
     {
         _library = library;
         _first = first;
@@ -27,37 +27,6 @@ public partial class BotShareDialog : BotDialog
     internal static Action<string> Copy { get; set; } = DisplayServer.ClipboardSet;
 
     internal static Func<string> Paste { get; set; } = DisplayServer.ClipboardGet;
-
-    protected override void Build(VBoxContainer column)
-    {
-        column.AddChild(LobbyPanels.Text("Tick the profiles to share and copy their code. A friend adds them by pasting it in Import. You can also save them as a file."));
-        var list = new VBoxContainer { Name = "List", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        Scroll(column).AddChild(list);
-        foreach (SavedBotProfile profile in _library.Profiles)
-        {
-            var box = new CheckBox
-            {
-                Name = "Share" + _boxes.Count, Text = profile.Title + (profile.Bot.Team == 0 ? " (spy)" : " (mercenary)"),
-                ButtonPressed = profile.Title == _first, CustomMinimumSize = new Vector2(0, 34),
-            };
-            box.Toggled += _ => Count();
-            _boxes[profile] = box;
-            list.AddChild(box);
-        }
-
-        _status = StatusLine(column);
-        HFlowContainer buttons = Buttons(column);
-        Action(buttons, "Select all", () =>
-        {
-            bool on = _boxes.Values.Any(b => !b.ButtonPressed);
-            foreach (CheckBox box in _boxes.Values) box.ButtonPressed = on;
-        }, "ShareAll");
-        Action(buttons, "Close", RequestClose, "ShareClose");
-        _file = Action(buttons, "Save as file", PickFile, "ShareFile");
-        _copy = Action(buttons, "Copy code", CopyCode, "ShareCopy", primary: true);
-        Count();
-        (_copy.Disabled ? _boxes.Values.First() : _copy).GrabFocus();
-    }
 
     private SavedBotProfile[] Ticked => Window is not null ? LightTicked : _boxes.Where(b => b.Value.ButtonPressed).Select(b => b.Key).ToArray();
 
@@ -109,28 +78,7 @@ public partial class BotImportDialog : BotDialog
     private Button? _ok;
 
     public BotImportDialog(Action<BotProfileCodeResult> add)
-        : base("ImportProfiles", "Import profiles", new Vector2(760, 520)) => _add = add;
-
-    protected override void Build(VBoxContainer column)
-    {
-        column.AddChild(LobbyPanels.Text("Paste a code you were sent or open a profile file. Your own profiles are not changed."));
-        _code = new LineEdit { Name = "ImportCode", PlaceholderText = "Paste a code here", CustomMinimumSize = new Vector2(0, 38), MaxLength = BotProfileCode.MaxLength + 1 };
-        _code.TextChanged += Show;
-        BotEditorView.Row(column, "Code", _code);
-        _status = StatusLine(column);
-        _contents = LobbyPanels.Text();
-        _contents.Name = "ImportContents";
-        Scroll(column).AddChild(_contents);
-        HFlowContainer buttons = Buttons(column);
-        Button paste = Action(buttons, "Paste", () => Take(BotShareDialog.Paste()), "ImportPaste");
-        Action(buttons, "Open file", () => BotFileDialog.Open(this, FileDialog.FileModeEnum.OpenFile, string.Empty, ReadFile), "ImportFile");
-        Action(buttons, "Cancel", RequestClose, "ImportCancel");
-        _ok = Action(buttons, "Add profiles", Add, "ImportAdd", primary: true);
-        _ok.Disabled = true;
-        string clipboard = BotShareDialog.Paste();
-        if (BotProfileCode.IsIn(clipboard)) Take(clipboard);
-        (_ok.Disabled ? paste : _ok).GrabFocus();
-    }
+        : base("ImportProfiles", "Import profiles") => _add = add;
 
     private void Take(string text)
     {
