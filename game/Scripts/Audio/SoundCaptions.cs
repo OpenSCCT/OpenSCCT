@@ -83,8 +83,8 @@ public static class SoundCaptions
         Important("Vision systems shut down", "Hud_shutDown");
         Other("Spy bullet fired", "SpyBullet_shot");
         Other("Hacking", "RA_Hack_try", "Hack_try");
-        Other("Camo suit damaged", "RA_Cape_damage", "Cape_damage");
-        Other("Camo suit", "Cape_InOut");
+        // The "damage" sound is the suit's flicker: it plays each time the suit goes on or off, not only after a hit.
+        Other("Camo suit", "Cape_InOut", "RA_Cape_damage", "Cape_damage");
         Other("Vision mode switched", "VisionSWIT");
         Other("Vision mode hums", "VisionRUN");
         Other("Camera network", "camNet_");

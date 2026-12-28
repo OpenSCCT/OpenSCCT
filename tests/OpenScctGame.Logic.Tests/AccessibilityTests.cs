@@ -135,6 +135,8 @@ public sealed class AccessibilityTests
     [InlineData("Armes_impacts.Armes.LaserMine_BipExplo_Def", "Mine about to explode")]
     [InlineData("Armes_impacts.Armes.LaserMine_Explo", "Mine explodes")]
     [InlineData("Armes_impacts.Impacts.RA_impactShot_BreakG", "Glass breaks")]
+    [InlineData("Armes_impacts.Gadgets.Cape_InOut", "Camo suit")]
+    [InlineData("Armes_impacts.Gadgets.RA_Cape_damage", "Camo suit")]
     [InlineData("Sound_Persos.FootSteps.RA_FootDEFcharge_Water", "Heavy footsteps")]
     [InlineData("Sound_Persos.FootSteps.SW_FootRun", "Footsteps")]
     [InlineData("Sound_Persos.FootSteps.RA_FootLA_Generic", "Landing")]
