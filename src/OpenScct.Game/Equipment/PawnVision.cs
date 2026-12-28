@@ -420,6 +420,18 @@ public static class PawnVision
     [Provenance(ProvenanceKind.Decoded, "SBasePawn.uc SetDesiredGlassValue: early return on the same target, slope (Desired - Glass) / Duration, B = Glass - now * slope, SetPerturbationGlass(Duration), then SetDesiredGlassValueOnClients")]
     public static void SetDesiredGlassValue(SBasePawn Pawn, byte DesiredValue, float Duration = 0f, int RequestId = 0)
     {
+        if (DesiredValue != 0 && Pawn.Role >= ENetRole.ROLE_Authority && SpyCloak.DisabledByHost(Pawn))
+        {
+            // The owner's own test refuses this already. One that asks all the same is put back to uncloaked.
+            if (RequestId != 0)
+            {
+                GadgetNet.ToOwner(Pawn.Controller as PlayerController,
+                    new CombatCall(CNAME_SetDesiredGlassValueOnClients) { Target = Pawn, Float1 = K.CloakForcedOff });
+            }
+
+            return;
+        }
+
         if (DesiredValue == Pawn.DesiredGlassEffect)
         {
             // A server-forced change may already have reached this target. Still acknowledge the owner's
@@ -638,6 +650,11 @@ public static class PawnVision
         float now = Pawn.Level.TimeSeconds;
         bool controlsCloak = Pawn.Role >= ENetRole.ROLE_AutonomousProxy &&
             Pawn.Controller is SPlayerController pc && pc.IAmOnClient();
+        if (Pawn.DesiredGlassEffect != 0 && (controlsCloak || Pawn.Role >= ENetRole.ROLE_Authority) && SpyCloak.DisabledByHost(Pawn))
+        {
+            SetDesiredGlassValue(Pawn, 0, K.CloakForcedOff);
+        }
+
         if (controlsCloak && Pawn.DesiredGlassEffect != 0 &&
             (Pawn.CurrentRainVolume is not null ||
              (Pawn.Velocity.Size() > K.CloakMaxSpeed && Pawn.Physics != EPhysics.PHYS_RootMotion) ||

@@ -59,6 +59,25 @@ public sealed class SpyPlaysTests
         Assert.True(s.Until(() => (s.Spy.Pawn!.Location - at).Size() > 300f, 25f), $"he stays there: {s.Spy.Status}\n{Log(s.Spy)}");
     }
 
+    /// <summary>The same merc with the cloak switched off by the host: the bot never presses the key.</summary>
+    [Fact]
+    public void ABotDoesNotTryASwitchedOffSuit()
+    {
+        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert) with { MeleeUse = 0f }, spyGear: new BotGear(true, "", []));
+        Assert.True(s.Pair(450f, 750f, 2));
+        s.Spy.Controller.HostRules!.CloakDisabled = true;
+        var past = new FRotator(0, (s.Merc.Pawn!.Rotation.Yaw + 20000) & 0xFFFF, 0);
+        s.Release(s.Spy);
+        s.Step(6f, () =>
+        {
+            s.Merc.Pawn.Rotation = past;
+            s.Merc.Controller.SetViewRotation(past);
+            Sees(s, s.Spy);
+            Assert.Equal(0, s.Spy.Controller.bCloak);
+        });
+        Assert.Equal(0, ((SpyAi)s.Spy.Brain!).Cloaks);
+    }
+
     [Fact]
     public void AMercWhoLooksAtHimIsNoReasonForTheSuit()
     {

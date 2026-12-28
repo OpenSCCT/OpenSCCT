@@ -195,7 +195,7 @@ public partial class GearMenu
             if (m.Spy)
             {
                 var cloak = new LightGearCard("Cloak", static () => { }, tile: false);
-                cloak.Set("Also carried", "Cloak", "Uses no slot", null, SideRest, SideLit);
+                cloak.Set("Also carried", "Cloak", m.CloakOff ? "Off in this match" : "Uses no slot", null, SideRest, SideLit);
                 cloak.Still();
                 _cards.AddChild(cloak);
             }

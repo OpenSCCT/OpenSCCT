@@ -15,6 +15,53 @@ public sealed class CloakVisionNetworkTests
         public override BotInput Think(BotContext context) => BotInput.Idle;
     }
 
+    /// <summary>Alternate Mode's cloak switch: the rule reaches the client, whose own test refuses. The server refuses one that asks anyway.</summary>
+    [Fact]
+    public void ASwitchedOffCloakStaysOffOnTheOwnerAndTheServer()
+    {
+        var clock = new VirtualClock();
+        var network = new SimLinkNetwork(clock, 742, SimLinkProfile.Ping200);
+        using var match = new BotMatch(new BotMatchSettings
+        {
+            Map = MapCatalog.TestBox, Maps = WalkerRig.Maps, Classes = WalkerRig.Classes,
+            Bots = [new("Spy", BotTeam.Spy, () => new IdleBrain()), new("Merc", BotTeam.Merc, () => new IdleBrain())],
+        }, network.Bind, "server", 0);
+        long frame = 0;
+        void Tick(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
+                match.Step(clock.NowMicroseconds);
+            }
+        }
+
+        Tick(900);
+        var owner = Assert.IsAssignableFrom<SPawnAttaque>(match.Bots[0].Controller!.Pawn);
+        var server = (SPlayerController)match.ServerController(match.Bots[0])!;
+        var authority = Assert.IsAssignableFrom<SPawnAttaque>(server.Pawn);
+        owner.WeaponLoaded = 0;
+        Rules(server).CloakDisabled = true;
+        Tick(120);
+        Assert.True(Rules(owner.Controller!).CloakDisabled);
+        SpyCloak.SetActive(owner, true);
+        Assert.Equal(0, owner.DesiredGlassEffect);
+
+        // A client that does not know the rule yet, or ignores it.
+        Rules(owner.Controller!).CloakDisabled = false;
+        SpyCloak.SetActive(owner, true);
+        Assert.Equal(255, owner.DesiredGlassEffect);
+        for (int i = 0; i < 180; i++)
+        {
+            Tick(1);
+            Assert.Equal(0, authority.DesiredGlassEffect);
+        }
+
+        Assert.Equal((0, 0), ((int)owner.DesiredGlassEffect, (int)owner.GlassEffect));
+
+        static STeamAttaquant Rules(OpenScct.Core.Engine.Controller c) => (STeamAttaquant)((SPlayerController)c).GameReplicationInfo!.Teams[0]!;
+    }
+
     [Theory]
     [InlineData(NetProfile.Stock)]
     [InlineData(NetProfile.Enhanced)]
