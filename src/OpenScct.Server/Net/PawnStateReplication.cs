@@ -20,6 +20,7 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     private const string Snapshot = "SvmPawnSnapshot";
     private const string Animation = "SvmPawnAnimation";
     private const string Presentation = "SvmPawnPresentation";
+    private const string Unseen = "SvmPawnUnseen";
     private readonly NetDriver _driver;
     private readonly MercShockStream _shock;
     private readonly Dictionary<SBasePawn, Track> _tracks = new(ReferenceEqualityComparer.Instance);
@@ -75,6 +76,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     public long MissingBaselines => _driver.Guards[NetGuard.SnapshotBaselineMissing];
     /// <summary>Tests and tools: send every snapshot whole.</summary>
     internal bool FullSnapshots { get; set; }
+    /// <summary>Server: tells which enemies are behind walls; null sends everybody.</summary>
+    public PawnVisibility? Visibility { get; set; }
     /// <summary>Diagnostic notification after the reliable receiver has deduplicated a transition.</summary>
     public event Action<SBasePawn, int, NetworkAnimChannel>? TransitionReceived;
 
@@ -162,6 +165,7 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         ext.Functions.Add(new(Snapshot, false, false, "pawn-snapshot-23", ReceiveSnapshot));
         ext.Functions.Add(new(Animation, true, false, "pawn-animation-5", ReceiveAnimation));
         ext.Functions.Add(new(Presentation, true, false, "pawn-presentation-8", ReceivePresentation));
+        ext.Functions.Add(new(Unseen, true, false, "pawn-unseen-1", ReceiveUnseen));
         ext.Functions.Add(MercShockStream.Extension());
         return ext;
     }
@@ -202,6 +206,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         public uint Epoch;
         public uint ShockLocalReset;
         public long Newest = -1;
+        /// <summary>Client: the tick from which the server says nothing of this enemy, or -1.</summary>
+        public long UnseenTick = -1;
         public bool Ready;
         public bool StateGapActive;
         public readonly ProxyMotion Motion = new();
@@ -220,7 +226,7 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         }
         public void Reset(uint epoch)
         {
-            Epoch = epoch; Newest = -1; Ready = StateGapActive = false; Motion.Reset();
+            Epoch = epoch; Newest = UnseenTick = -1; Ready = StateGapActive = false; Motion.Reset();
             foreach (Frame f in Frames) f.Tick = -1;
             foreach (ChannelHistory c in Channels) c.Reset();
             TransitionSequence = 0; StateSequence = 0; Array.Clear(Revisions); Array.Clear(LastPose);
@@ -242,6 +248,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         public readonly ushort[] Revisions = new ushort[PawnAnimation.ChannelCount];
         public readonly SnapshotBaselines Baselines = new();
         public byte View;
+        public bool Unseen;
+        public PawnVisibility.Pair Sight;
     }
 
     private struct Transition
@@ -481,6 +489,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         pawn.bCompressedPosition = true;
         if (!_tracks.TryGetValue(pawn, out Track? t) || t.Newest < 0 || connection.FindActorChannel(pawn) is not { OpenAcked: true, Closing: false } channel) return;
         if (!_viewers.TryGetValue(channel, out Viewer? viewer)) _viewers.Add(channel, viewer = new Viewer());
+        byte view = ViewOf(pawn, connection);
+        if (HoldsBack(pawn, connection, channel, viewer, t, view)) return;
         bool exhausted = viewer.WireEpoch != 0 && viewer.Epoch == t.Epoch &&
             ((viewer.Baseline && viewer.SentTick + 1 < t.Newest - History + 1) ||
             viewer.TransitionSequence < t.TransitionSequence - TransitionCapacity ||
@@ -495,7 +505,6 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
             viewer.StateTick = t.Newest - 1; viewer.StateBaseline = true;
             viewer.Baselines.Clear();
         }
-        byte view = ViewOf(pawn, connection);
         if (view != viewer.View)
         {
             // What this viewer may know changed (it now watches this pawn, or a side changed): start from a whole one.
@@ -546,6 +555,69 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         if (mine.TeamIndex == his.TeamIndex && !viewer.IsMercDeathMatch) return WholeView;
         return ReferenceEquals(_driver.ViewActor?.Invoke(connection), pawn) ? WholeView : OpponentView;
     }
+
+    /// <summary>
+    /// Nothing goes out about an enemy no line reaches. The client puts his body away, and he starts again from a whole
+    /// snapshot. Without the setting that happens only once he is no longer relevant and his channel is about to close.
+    /// </summary>
+    private bool HoldsBack(SBasePawn pawn, NetConnection connection, ActorChannel channel, Viewer viewer, Track track, byte view)
+    {
+        if (view != OpponentView || Visibility is null ||
+            !(_driver.Settings.HideUnseenPawns || NotRelevant(pawn, connection, channel)) ||
+            !Visibility.Hidden(ref viewer.Sight, pawn, connection, track.Newest))
+        {
+            viewer.Unseen = false;
+            return false;
+        }
+
+        if (viewer.Unseen) return true;
+        if (!connection.IsNetReady || channel.NumOutRec >= 96) return false;
+        FOutBunch bunch = channel.BeginFunction(channel.Layout!.FindFunction(Unseen)!, true);
+        uint epoch = Math.Max(1, viewer.WireEpoch);
+        bunch.Writer.WriteIntPacked(epoch); bunch.Writer.WriteIntPacked((uint)track.Newest);
+        if (channel.SendFunction(bunch) < 0) return false;
+        viewer.WireEpoch = epoch; viewer.Epoch = uint.MaxValue; viewer.Unseen = true;
+        _driver.Guards.Count(NetGuard.SnapshotUnseen);
+        return true;
+    }
+
+    /// <summary>The relevance test failed for a second (NetDriver tests again then) and fails now. A match's pawns are always relevant.</summary>
+    private bool NotRelevant(SBasePawn pawn, NetConnection connection, ActorChannel channel)
+    {
+        if (pawn.bAlwaysRelevant || _driver.Time - channel.RelevantTime <= RelevanceLapsedMicros) return false;
+        _driver.Relevancy.BeginPass();
+        return !_driver.Relevancy.IsRelevant(pawn, _driver.ViewerFor(connection));
+    }
+
+    private const long RelevanceLapsedMicros = 1_250_000;
+
+    /// <summary>Server: whether this player's machine has been told that the pawn is out of sight.</summary>
+    internal bool IsUnseen(SBasePawn pawn, NetConnection connection) =>
+        connection.FindActorChannel(pawn) is { } channel && _viewers.TryGetValue(channel, out Viewer? viewer) && viewer.Unseen;
+
+    private static void ReceiveUnseen(Actor actor, FBitReader r, NetConnection connection)
+    {
+        uint epoch = r.ReadIntPacked(); long tick = r.ReadIntPacked();
+        if (r.IsError || actor is not SBasePawn pawn || connection.Driver.World?.Level.GetService<PawnStateReplication>() is not { } stream) return;
+        Track track = stream.Get(pawn);
+        if (epoch < track.Epoch) return;
+        if (epoch > track.Epoch) { track.Reset(epoch); pawn.ResetNetworkHistory(); }
+        track.UnseenTick = tick;
+    }
+
+    /// <summary>An unseen enemy's body waits far below the map, where nothing meets, sees or draws it.</summary>
+    private static void PutAway(SBasePawn pawn, Track track)
+    {
+        pawn.NetworkPoseReady = false;
+        if (pawn.NetworkUnseen) return;
+        pawn.NetworkUnseen = true;
+        if (track.ElectricFxActive) { pawn.RestoreSkins(); pawn.StickyShockSfx(false); track.ElectricFxActive = false; }
+        pawn.SetBase(null, bNotifyActor: false);
+        pawn.Velocity = pawn.Acceleration = pawn.ReceivedVelocity = default;
+        MovementNatives.FarMoveActor(pawn, new FVector(pawn.Location.X, pawn.Location.Y, PutAwayHeight));
+    }
+
+    private const float PutAwayHeight = -200000f;
 
     private void SendPresentation(Track track, Viewer viewer, ActorChannel channel, NetConnection connection, SBasePawn pawn)
     {
@@ -748,7 +820,12 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
 
     public bool Tick(SBasePawn pawn, float deltaTime)
     {
-        if (!_tracks.TryGetValue(pawn, out Track? t) || t.Newest < 0 || RenderTimeFixed < 0)
+        if (_tracks.TryGetValue(pawn, out Track? t) && t.UnseenTick >= 0 && RenderTimeFixed >= t.UnseenTick * NetTimeline.Fraction)
+        {
+            PutAway(pawn, t);
+            return true;
+        }
+        if (t is null || t.Newest < 0 || RenderTimeFixed < 0)
         {
             pawn.NetworkPoseReady = false;
             return false;
@@ -815,6 +892,7 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         bool presentationOnly = true)
     {
         ResolveReferences(f, _driver);
+        pawn.NetworkUnseen = false;
         pawn.Physics = f.Physics; pawn.bIsCrouched = f.Crouched; pawn.bLyingOnGround = f.Lying; pawn.Health = f.Health;
         pawn.bSleeping = f.Sleeping; pawn.bHidden = f.Hidden;
         pawn.bReadyForShortLadder = f.ReadyBoost; pawn.bReadyForHoistClimb = f.ReadyHoist;

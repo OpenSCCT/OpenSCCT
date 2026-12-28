@@ -137,6 +137,9 @@ public sealed record NetDriverSettings
     /// runs the stock pass unchanged.
     /// </summary>
     public INetInterest? Interest { get; init; }
+
+    /// <summary>A player's machine is not told where an enemy behind walls is (docs/NETCODE.md, "Enemies out of sight").</summary>
+    public bool HideUnseenPawns { get; init; }
 }
 
 /// <summary>

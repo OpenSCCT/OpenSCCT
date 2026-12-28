@@ -32,6 +32,11 @@ public static class PawnVision
             ? state.ActiveMode switch { K.BeamModeMotion => (byte)1, K.BeamModeEmf => (byte)2, _ => (byte)0 }
             : (byte)0;
 
+    /// <summary>Goggles that show heat, motion or electronics are on or on their way: walls may not hide what they show.</summary>
+    public static bool SeesPastWalls(SBasePawn pawn) => GoggleVisuals.TryGetValue(pawn, out GoggleVisualState? state) &&
+        (state.RequestedMode is K.BeamModeThermal or K.BeamModeMotion or K.BeamModeEmf ||
+        state.ActiveMode is K.BeamModeThermal or K.BeamModeMotion or K.BeamModeEmf);
+
     internal static int SpyGlowMode(SPawnAttaque pawn) =>
         GoggleVisuals.TryGetValue(pawn, out GoggleVisualState? state)
             ? state.ActiveMode

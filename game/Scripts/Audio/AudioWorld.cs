@@ -140,14 +140,15 @@ public sealed class LevelAudioWorld(Level level, ICollisionWorld? collision, Fun
     {
         Actor? a = Level.FindActor(actorId);
         location = a?.Location ?? default;
-        return a is not null && !a.bDeleteMe;
+        // A sound of an enemy who is out of sight stays where the server said it was.
+        return a is not null && !a.bDeleteMe && a is not OpenScct.Game.SBase.SBasePawn { NetworkUnseen: true };
     }
 
     /// <summary>The bone as the pawn views last drew it (the level's camera bone service).</summary>
     public bool TryGetBoneLocation(int actorId, Name bone, out FVector location)
     {
         location = default;
-        return Level.FindActor(actorId) is Pawn { bDeleteMe: false } pawn &&
+        return Level.FindActor(actorId) is Pawn { bDeleteMe: false } pawn and not OpenScct.Game.SBase.SBasePawn { NetworkUnseen: true } &&
             Level.GetService<OpenScct.Game.Camera.ICameraBones>() is { } bones &&
             bones.TryGetBone(pawn, bone, out location, out _);
     }

@@ -11,6 +11,9 @@ public enum NetGuard
     /// <summary>A pawn's history was longer than the rings: its viewer started again from a whole snapshot. Counts after a long outage.</summary>
     SnapshotHistoryResync,
 
+    /// <summary>An enemy went out of sight and his place is no longer sent. Counts in ordinary play.</summary>
+    SnapshotUnseen,
+
     Count,
 }
 

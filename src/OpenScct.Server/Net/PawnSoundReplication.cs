@@ -194,7 +194,7 @@ public sealed partial class PawnSoundReplication
         if (definition) w.WriteString(e.What.ToString());
         if (e.Kind != SimEventKind.StopSound)
         {
-            w.WritePackedVector(e.Location);
+            w.WritePackedVector(HeardAt(source, e, channel.Connection));
             w.WriteBits((uint)e.Slot & 7u, 3);
             w.WriteBit(e.NoOverride); w.WriteBit(e.NoAttenuate);
             w.WriteFloat(e.Volume); w.WriteFloat(e.Radius); w.WriteFloat(e.Pitch);
@@ -203,6 +203,25 @@ public sealed partial class PawnSoundReplication
         known[soundId] = true;
         Sent++;
         return true;
+    }
+
+    /// <summary>
+    /// Where the player's machine is told the sound was. The place of an enemy it cannot see is rounded to between a
+    /// 32nd and a 16th of the distance: at most 3 degrees and half a decibel off, which nobody can hear. The rounded
+    /// place is in the same room.
+    /// </summary>
+    private FVector HeardAt(SBasePawn source, in SimEvent e, NetConnection connection)
+    {
+        if (e.NoAttenuate || _driver.World!.Level.GetService<PawnStateReplication>() is not { Visibility: { } visibility } states ||
+            !states.IsUnseen(source, connection) || connection.Actor is not PlayerController listener) return e.Location;
+        FVector ear = listener.ViewTarget?.Location ?? listener.Pawn?.Location ?? listener.Location;
+        float step = 1u << System.Numerics.BitOperations.Log2((uint)Math.Clamp(FVector.Dist(ear, e.Location) / 16f, 1f, 4096f));
+        for (; step >= 16f; step *= 0.5f)
+        {
+            var rounded = new FVector(MathF.Round(e.Location.X / step) * step, MathF.Round(e.Location.Y / step) * step, MathF.Round(e.Location.Z / step) * step);
+            if (visibility.SameRoom(e.Location, rounded)) return rounded;
+        }
+        return e.Location;
     }
 
     private static void Receive(Actor actor, FBitReader r, NetConnection connection)
@@ -244,7 +263,7 @@ public sealed partial class PawnSoundReplication
             SBasePawn? source = _driver.FindActorByNetGuid(pending.Source) as SBasePawn;
             bool expired = renderTimeFixed - sourceTime > 30L * NetTimeline.Fraction;
             if (sourceTime > renderTimeFixed || (!expired &&
-                (source is null || source is { Role: ENetRole.ROLE_SimulatedProxy, NetworkPoseReady: false })))
+                (source is null || source is { Role: ENetRole.ROLE_SimulatedProxy, NetworkPoseReady: false, NetworkUnseen: false })))
             {
                 // An unresolved pawn must not stall presentation events for all the other players.
                 _pending[(_start + _count++) & (Capacity - 1)] = pending;

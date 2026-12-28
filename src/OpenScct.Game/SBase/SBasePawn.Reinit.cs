@@ -11,6 +11,8 @@ public partial class SBasePawn
     public OpenScct.Core.FVector NetworkCorrectionOffset { get; set; }
     public float NetworkCorrectionSeconds { get; set; }
     public bool NetworkPoseReady { get; set; } = true;
+    /// <summary>Client: an enemy behind walls, whose place the server does not tell. His body is put away.</summary>
+    public bool NetworkUnseen { get; set; }
     public NetworkPawnAttachments? NetworkAttachments { get; set; }
 
     public void ResetNetworkHistory() { NetworkResetId++; NetworkAttachments = null; }
