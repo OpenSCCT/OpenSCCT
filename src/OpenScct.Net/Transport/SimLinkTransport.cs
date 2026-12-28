@@ -21,6 +21,15 @@ public sealed record SimLinkProfile(
     /// <summary>Optional directed delay, instead of half the RTT. Used by asymmetric link tests.</summary>
     public int? OneWayLatencyMs { get; init; }
 
+    /// <summary>
+    /// Bytes per second the link carries, IP and UDP headers included; 0 for no limit. What comes faster waits in a
+    /// queue of <see cref="QueueBytes"/> and is dropped when that is full, as in a home router.
+    /// </summary>
+    public int BytesPerSecond { get; init; }
+
+    /// <summary>Room in the queue before a limited link. Half a second or more at its rate is what players call bufferbloat.</summary>
+    public int QueueBytes { get; init; } = 64 * 1024;
+
     public static readonly SimLinkProfile Ping100 = new("100", 100, 20, 2f, 1f, 1f, 30);
     public static readonly SimLinkProfile Ping150 = new("150", 150, 20, 2f, 1f, 1f, 30);
     public static readonly SimLinkProfile Ping200 = new("200", 200, 20, 2f, 1f, 1f, 30);
@@ -63,6 +72,8 @@ public sealed class SimLinkNetwork
     private long _sequence;
     private readonly Dictionary<(string From, string To), SimLinkProfile> _profiles = new();
     private readonly Dictionary<(string From, string To), long> _outages = new();
+    private readonly Dictionary<(string From, string To), long> _busyUntil = new();
+    private readonly Dictionary<string, (int BytesPerSecond, int QueueBytes)> _uplinks = new(StringComparer.Ordinal);
 
     public SimLinkNetwork(IClock clock, ulong seed, SimLinkProfile profile, int maxDatagramSize = 1500,
         int maxBufferedDatagrams = 4096)
@@ -113,6 +124,34 @@ public sealed class SimLinkNetwork
         else _profiles[(from, to)] = profile;
     }
 
+    /// <summary>
+    /// Limits everything <paramref name="from"/> sends, to whomever, as a host's own upload does. It comes before the
+    /// limits of the single links. A rate of 0 removes it.
+    /// </summary>
+    public void SetUplink(string from, int bytesPerSecond, int queueBytes)
+    {
+        if (bytesPerSecond <= 0) _uplinks.Remove(from);
+        else _uplinks[from] = (bytesPerSecond, queueBytes);
+    }
+
+    /// <summary>Datagrams dropped because the queue before a limited link was full. Also counted in Lost.</summary>
+    public long LinkDrops { get; private set; }
+
+    /// <summary>Passes a datagram through a limited link: when it is through, or -1 when the queue was full.</summary>
+    private long PassQueue((string From, string To) link, long at, int length, int bytesPerSecond, int queueBytes)
+    {
+        int bytes = length + NetConnection.PacketOverheadBytes;
+        long free = Math.Max(at, _busyUntil.GetValueOrDefault(link));
+        if ((free - at) * bytesPerSecond / 1_000_000 + bytes > Math.Max(queueBytes, bytes))
+        {
+            LinkDrops++;
+            Lost++;
+            return -1;
+        }
+
+        return _busyUntil[link] = free + bytes * 1_000_000L / bytesPerSecond;
+    }
+
     /// <summary>Drops newly sent datagrams on one directed link until the injected clock reaches this time.</summary>
     public void PauseLink(string from, string to, long untilMicroseconds) => _outages[(from, to)] = untilMicroseconds;
 
@@ -145,23 +184,39 @@ public sealed class SimLinkNetwork
         }
 
         SimLinkProfile p = _profiles.GetValueOrDefault(key) ?? Profile;
+        long now = Clock.NowMicroseconds, through = now;
+        if (_uplinks.TryGetValue(from.Address, out var uplink))
+        {
+            through = PassQueue((from.Address, string.Empty), through, datagram.Length, uplink.BytesPerSecond, uplink.QueueBytes);
+        }
+
+        if (through >= 0 && p.BytesPerSecond > 0)
+        {
+            through = PassQueue(key, through, datagram.Length, p.BytesPerSecond, p.QueueBytes);
+        }
+
+        if (through < 0)
+        {
+            return;
+        }
+
         if (p.LossPercent > 0f && Random.FRand() * 100f < p.LossPercent)
         {
             Lost++;
             return;
         }
 
-        Schedule(from, to, datagram, p);
+        Schedule(from, to, datagram, p, through - now);
         if (p.DuplicatePercent > 0f && Random.FRand() * 100f < p.DuplicatePercent)
         {
             Duplicated++;
-            Schedule(from, to, datagram, p);
+            Schedule(from, to, datagram, p, through - now);
         }
     }
 
     public int MaximumDatagramBytes { get; private set; }
 
-    private void Schedule(SimLinkTransport from, SimLinkTransport to, ReadOnlySpan<byte> datagram, SimLinkProfile p)
+    private void Schedule(SimLinkTransport from, SimLinkTransport to, ReadOnlySpan<byte> datagram, SimLinkProfile p, long queued)
     {
         long delay = p.OneWayLatencyMs is { } oneWay ? oneWay * 1000L : p.LatencyMs * 1000L / 2;
         if (p.JitterMs > 0)
@@ -188,7 +243,7 @@ public sealed class SimLinkNetwork
             return;
         }
         datagram.CopyTo(buffer);
-        to.Enqueue(new SimLinkTransport.InFlight(buffer, datagram.Length, from), Clock.NowMicroseconds + delay, _sequence++);
+        to.Enqueue(new SimLinkTransport.InFlight(buffer, datagram.Length, from), Clock.NowMicroseconds + queued + delay, _sequence++);
     }
 
     internal void Return(byte[] buffer) => _pool.Push(buffer);

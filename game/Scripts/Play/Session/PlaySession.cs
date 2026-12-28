@@ -454,6 +454,8 @@ public sealed class PlaySession : IDisposable
         long due = (now - _start) * Sim.Hz / 1_000_000;
         if (due - _ticks > maxCatchUpTicks)
         {
+            // A server elsewhere (or on its own thread) ran through the stall. An inline one stood still with the client.
+            if (_listen is not null || _remote) Client.SkipTicks(due - maxCatchUpTicks - _ticks);
             _ticks = due - maxCatchUpTicks;
         }
 

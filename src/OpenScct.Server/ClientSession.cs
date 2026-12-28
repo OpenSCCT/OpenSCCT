@@ -130,7 +130,7 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
         _maps = Settings.Maps ?? MapCatalog.CreateDefault();
         _readyToPlay = Settings.AutoReportReady;
         World = new World(0, ENetMode.NM_Client);
-        Driver = new NetDriver(transport, Settings.Classes ?? NetClasses.Create(), this, isServer: false, Settings.Net) { World = World };
+        Driver = new NetDriver(transport, Settings.Classes ?? NetClasses.Create(), this, isServer: false, NetProfiles.ApplyClient(Settings.Net)) { World = World };
         var gameHost = new NetGameHost(Driver, Settings.ViewHost);
         World.Level.SetService<IGameHost>(gameHost);
         Movement = NetMovementBridge.Install(World.Level, Driver);
@@ -308,6 +308,17 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
     /// <summary>Raised on this client's thread when a replicated actor channel opens.</summary>
     public event Action<ActorChannel>? ActorChannelOpened;
 
+    /// <summary>
+    /// Ticks the client's loop dropped after a stall: real time went on, this client will not live it. The view time and
+    /// the input clock go on with it, or both would run that far behind the server until they had caught up.
+    /// </summary>
+    public void SkipTicks(long ticks)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ticks);
+        LocalTick += ticks;
+        Driver.SkippedTicks += ticks;
+    }
+
     public void Tick(long nowMicros)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -321,9 +332,11 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
         if (Driver.Timeline.IsValid)
         {
             Presentation.Observe(Driver.NewestServerTick, LocalTick);
+            long held = Presentation.Held;
             RenderTimeFixed = Settings.AdaptiveInterpolation
-                ? Presentation.Advance(LocalTick, Driver.Timeline, PawnProxies == PawnProxyMode.Snapshots ? Math.Max(4, InterpolationDelayTicks) : InterpolationDelayTicks)
+                ? Presentation.Advance(LocalTick, Driver.Timeline, PawnProxies == PawnProxyMode.Snapshots ? Math.Max(4, InterpolationDelayTicks) : InterpolationDelayTicks, Driver.Settings.MaxExtrapolationTicks)
                 : Driver.Timeline.RenderTimeFixed(LocalTick, InterpolationDelayTicks);
+            if (Presentation.Held != held) Driver.Guards.Count(NetGuard.LinkDisplayTimeHeld);
         }
 
         if (PawnInterpolation is { } pawns)

@@ -25,6 +25,13 @@ public enum EServerMoveKind : byte
 public sealed class ServerMoves
 {
     private readonly int[] _actions = new int[6];
+    private readonly MoveTrust _trust = new();
+
+    /// <summary>Where the checks of this pawn's moves are counted.</summary>
+    public NetGuardStats? Guards { get => _trust.Guards; set => _trust.Guards = value; }
+
+    /// <summary>Big moves whose place the server did not take (<see cref="MoveTrust"/>).</summary>
+    public long PlacesRefused => _trust.PlacesRefused;
 
     public ServerMoves(IMovePawn pawn, IMoveController controller, IMoveTransport transport)
     {
@@ -46,7 +53,20 @@ public sealed class ServerMoves
     public bool ReloadedPCRot { get; set; } = true;
 
     public bool FixedTickSimulation { get; set; }
-    public float? CommandDeltaTime { get; set; }
+
+    /// <summary>The simulation time of the command being applied, or null outside one.</summary>
+    public float? CommandDeltaTime
+    {
+        get => _commandDeltaTime;
+        set
+        {
+            _commandDeltaTime = value;
+            if (value is { } seconds) _trust.Elapse(seconds);
+        }
+    }
+
+    private float? _commandDeltaTime;
+    private int _stepsOnLine;
 
     // ---- PlayerController fields --------------------------------------------------------------------------------
 
@@ -189,6 +209,9 @@ public sealed class ServerMoves
     [PortOf("nat:SBase.SPlayerController.UnreliableReplicateBigServerMove", Spec = "spec/native/net-moves.md#rules")]
     public void UnreliableReplicateBigServerMove(in BigServerMoveData move) => ProcessBigMove(move, resend: true);
 
+    /// <summary>The velocity the pawn takes from one its owner reports with an action, as a big move's is taken.</summary>
+    public FVector TrustedVelocity(FVector claimed) => FixedTickSimulation ? _trust.TakeVelocity(claimed, Pawn.Velocity, Pawn.Velocity) : claimed;
+
     private void ProcessBigMove(in BigServerMoveData move, bool resend)
     {
         // Accepted when the epochs differ by less than 1 s (trunc of the difference is 0) and the stamp is new.
@@ -196,6 +219,19 @@ public sealed class ServerMoves
         {
             MovesIgnored++;
             return;
+        }
+
+        if (FixedTickSimulation)
+        {
+            Span<int> actions = stackalloc int[6];
+            if (MovePacking.UnCompressActions(move.Val0, move.Val1, actions) == 0)
+            {
+                // The owner sends a big move for its actions. One without any is an ordinary move: nothing in it explains a
+                // place the server's pawn did not reach.
+                ProcessServerMove(EServerMoveKind.Full, move.TimeStamp, move.InAccel, move.ClientLoc, move.View, (byte)move.iDiversInfos,
+                    -1, 0, snapped: false);
+                return;
+            }
         }
 
         if (resend)
@@ -209,9 +245,17 @@ public sealed class ServerMoves
 
         EPhysics previous = Pawn.Physics;
         float error = (Pawn.Location - move.ClientLoc).Size();
+        FVector off = move.ClientLoc - Pawn.Location, own = Pawn.Velocity;
         if (error < MoveK.BigMoveSnapRadius || previous != EPhysics.PHYS_RootMotion || Controller.bUseRootMotionAdditionnalPhysics)
         {
             Pawn.ExecuteReceivedActions(move.Val0, move.Val1);
+        }
+
+        if (FixedTickSimulation && error < MoveK.BigMoveSnapRadius &&
+            !_trust.TakePlace(off, own, Pawn.RunningSpeed, previous == EPhysics.PHYS_Falling && Pawn.Physics == EPhysics.PHYS_Falling, CommandDeltaTime ?? 0f))
+        {
+            // The action ran; the place is the server's, and the acknowledgement brings the owner to it.
+            error = MoveK.BigMoveSnapRadius;
         }
 
         bool snapped = false;
@@ -238,7 +282,8 @@ public sealed class ServerMoves
             FVector velocity = move.Vel * (1f / MoveK.VelocityWireScale);
             // No pawn moves faster than this: a velocity beyond it is not taken at its size.
             float speed = velocity.Size();
-            Pawn.Velocity = speed > MoveK.MaxTrustedSpeed ? velocity * (MoveK.MaxTrustedSpeed / speed) : velocity;
+            if (speed > MoveK.MaxTrustedSpeed) velocity *= MoveK.MaxTrustedSpeed / speed;
+            Pawn.Velocity = FixedTickSimulation ? _trust.TakeVelocity(velocity, own, Pawn.Velocity, Pawn.Physics == EPhysics.PHYS_RootMotion) : velocity;
         }
 
         if (resend)
@@ -399,7 +444,7 @@ public sealed class ServerMoves
         FVector accel = pcRot ? default : InAccel * (1f / MoveK.AccelWireScale);
         if (!pcRot)
         {
-            CapGroundSpeed(accel, speedFlag);
+            CapGroundSpeed(accel, speedFlag, deltaTime, clientPhysics);
         }
 
         // 11.7 following a parent: applied, no correction (the PCRot form has no such step, game 0x10aaec30).
@@ -472,8 +517,15 @@ public sealed class ServerMoves
 
     /// <summary>Rule 11.6: ground speed from the acceleration's size, capped per side.</summary>
     [Provenance(ProvenanceKind.Decoded, "net-moves.md rule 11.6 and its edge case (spy adrenaline reads as zone bits)")]
-    private void CapGroundSpeed(FVector accel, bool speedFlag)
+    private void CapGroundSpeed(FVector accel, bool speedFlag, float deltaTime, EPhysics clientPhysics)
     {
+        // The flag is the owner's word: the server must know of the charge or the hit itself, and a charge ends.
+        if (FixedTickSimulation && speedFlag)
+        {
+            speedFlag = Pawn.SpeedFlagCredible && (!Pawn.IsMerc || _trust.TakeSprint(deltaTime));
+            if (!speedFlag) Guards?.Count(NetGuard.MoveSpeedFlag);
+        }
+
         EPhysics physics = Pawn.Physics;
         float size = accel.Size();
         if (physics is EPhysics.PHYS_Walking or EPhysics.PHYS_Falling)
@@ -485,6 +537,14 @@ public sealed class ServerMoves
         }
         else if (physics == EPhysics.PHYS_Linear)
         {
+            // An owner who takes the line or leaves it sends his running pace for a step or two.
+            _stepsOnLine = clientPhysics == EPhysics.PHYS_Linear ? _stepsOnLine + 1 : 0;
+            if (FixedTickSimulation && size > MoveK.MaxZipAcceleration)
+            {
+                size = MoveK.MaxZipAcceleration;
+                if (_stepsOnLine > 3) Guards?.Count(NetGuard.MoveZipPace);
+            }
+
             Pawn.GroundSpeed = size / MoveK.LinearSpeedDivisor * Pawn.RunningSpeed;
         }
     }

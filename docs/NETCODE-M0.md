@@ -61,7 +61,8 @@ duplicate and reorder; everything else is done above it.
   and without allocating. A full ring drops, like a full socket buffer.
 - `SimLinkTransport` (on a `SimLinkNetwork`): in process, single-threaded, driven by an `IClock`. A seeded
   `SimRandom` applies loss, duplication, jitter and reordering; the same seed and call order give the same
-  deliveries. Profile latency and jitter are ping figures (round trip); each direction gets half.
+  deliveries. Profile latency and jitter are ping figures (round trip); each direction gets half. A profile can
+  limit the rate (`BytesPerSecond`) with a queue in front (`QueueBytes`). `SetUplink` limits everything one end sends.
 
   | Profile | Ping | Jitter | Loss | Duplicate | Reorder (extra delay) |
   |---|---|---|---|---|---|
@@ -90,10 +91,9 @@ from the highest set bit of the last byte (the UE2 packet trailer).
 | HasAck | 1 | the fields below are present |
 | Ack | 16 | newest packet received from the other side |
 | AckBits | 32 | bit i set: packet Ack-1-i was received too |
-| EchoTime | 16 | the other side's SendTime of packet Ack |
 | EchoDelay | 16 | how long packet Ack was held before this send (0.1 ms, saturating) |
+| LateCount | 8 | late packets that were not acked, wrapping; the rate control does not take them for lost |
 | Tick | 32 | sender's simulation tick when the packet was built |
-| SendTime | 16 | sender clock, 0.1 ms units, wrapping |
 | bFlushComplete | 1 | last packet of a server replication pass that covered every relevant actor |
 
 Rules:
@@ -103,11 +103,11 @@ Rules:
   (`NetStats.InWrongSalt`). Someone who cannot see the traffic cannot guess it, so a datagram spoofed from a
   player's address, or a late one of an earlier connection on the same socket (an online session's travel), cannot
   push the sequence on or close the connection. Demo playback takes the recorded salt (`ITransport.AdoptsRemoteSalt`).
-- A packet is processed only when it is newer than every packet processed before. Late and duplicated
-  packets are dropped whole and never acked, so an ack bit means "processed".
-- A sent packet older than the newest ack with its bit clear is lost (NAK) at once. A packet with no ack
+- Duplicated packets are dropped. A late packet delivers its reliable bunches and is acked unless it carried
+  something that was skipped and must be sent again ("Packet reordering" in NETCODE.md).
+- A sent packet older than the newest ack with its bit clear is lost (NAK) at once. A late ack takes that back. An ack of a packet that was never sent is ignored. A packet with no ack
   after the ack timeout (`AckTimeout` 1 s, or 3 round trips if that is longer) is lost too.
-- Round trip time: now minus EchoTime minus EchoDelay, smoothed (EWMA, 1/8) with a jitter estimate, in
+- Round trip time: now minus the time the sender noted for packet Ack minus EchoDelay, smoothed (EWMA, 1/8) with a jitter estimate, in
   `NetStats` together with byte, packet, loss and resend counters.
 - Bandwidth follows the UE2 QueuedBits rule: sending adds bits (UDP and IP headers included), time pays
   them off at the connection's net speed, and the server stops replicating to a saturated connection.
@@ -123,13 +123,16 @@ and the payload length in bits.
 
 - Reliable bunches are numbered per channel index; the counters live on the connection, so a reopened
   index carries on numbering and a stale copy can never reopen a closed channel. They are kept until acked,
-  resent in the next packet when their packet is lost, and delivered in order: bunches ahead of a gap wait
-  inside the channel. More than `RELIABLE_BUFFER` (128) unacked bunches on one channel closes the connection.
+  resent when their packet is lost or its ack is overdue, and delivered in order: bunches ahead of a gap wait
+  inside the channel. A connection closes when `K.ReliableWindow` (448) bunches of one channel follow an
+  unacknowledged one.
 - Unreliable bunches are handled as they arrive. Data for a channel that is not open is ignored, like UE2.
 - The first reliable bunch to arrive opens the channel, even when the open bunch itself is still on its way.
 - A channel closes with a reliable close bunch; its index is freed when the close is acked. New channels
   take indexes round robin, so a just-closed index is not reused at once.
-- A bunch must fit in one packet (no partial bunches yet).
+- A bunch must fit in one packet; there are no partial bunches. An update of an actor is split between properties.
+  One property longer than a packet is left out, counted (`NetGuard.LinkPropertyTooLong`) and named in
+  `NetDriverStats.LastPropertyTooLong`. A call longer than a packet closes the connection ("Bunch overflow").
 
 ### Control channel and handshake
 

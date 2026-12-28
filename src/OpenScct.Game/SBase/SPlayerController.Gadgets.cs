@@ -78,6 +78,7 @@ public partial class SPlayerController
     {
         if (GadgetNet.ToOwner(this, new CombatCall(CNAME_ReloadMine) { Actor1 = Owner }))
         {
+            IssueRefill(static g => PawnInventory.IsA(g, CREF_SGadMultiMinesLauncher) && !PawnInventory.IsA(g, CREF_SGadMultiPresDetectorLauncher));
             return;
         }
 
@@ -100,6 +101,31 @@ public partial class SPlayerController
 
             g = g.MyGadget?.SelectNext();
         }
+    }
+
+    /// <summary>
+    /// The server tells the owner to take one charge back. His machine picks the first gadget of the kind that misses one.
+    /// The server picks by the same rule and lets only that gadget claim the charge.
+    /// </summary>
+    private void IssueRefill(System.Func<SGadget, bool> takes)
+    {
+        SGadget? first = null;
+        for (SGadget? g = SBPawn?.MyGadget; g is not null; g = g.MyGadget)
+        {
+            if (!takes(g))
+            {
+                continue;
+            }
+
+            first ??= g;
+            if (g.ChargeLeft < g.ClassDefaults.Charge)
+            {
+                g.IssueRefill(1);
+                return;
+            }
+        }
+
+        first?.IssueRefill(1);
     }
 
     /// <summary>
@@ -148,6 +174,7 @@ public partial class SPlayerController
     {
         if (GadgetNet.ToOwner(this, new CombatCall(CNAME_TellClientToAddGadgetCharge) { Int1 = IDGadget, Int2 = NB }))
         {
+            IssueRefill(g => SGadget.GetUniqueIDByClass(new ClassRef(g.GetUcClass().Path)) == IDGadget);
             return;
         }
 

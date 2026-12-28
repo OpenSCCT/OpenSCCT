@@ -457,6 +457,11 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     internal static bool Gone(ActorChannel channel) => channel.Closing || channel.Connection.State == EConnectionState.USOCK_Closed ||
         channel.Released;
 
+    /// <summary>Ticks since this viewer was last sent a snapshot of <paramref name="pawn"/>; long.MaxValue before the first.</summary>
+    public long SnapshotAge(SBasePawn pawn, ActorChannel channel) =>
+        _tracks.TryGetValue(pawn, out Track? t) && _viewers.TryGetValue(channel, out Viewer? viewer) && viewer.SnapshotTick >= 0
+            ? t.Newest - viewer.SnapshotTick : long.MaxValue;
+
     public void Send(SBasePawn pawn, NetConnection connection, int snapshotInterval = 2)
     {
         pawn.bCompressedPosition = true;

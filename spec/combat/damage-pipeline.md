@@ -294,8 +294,7 @@ stateDiagram-v2
 - Damage is applied only on the server (SRTD reads and writes server state; Health replicates to everyone through
   Pawn replication, RepOffset 94).
 - `PawnTakeDamage` (Controller) and `DamagePawn_C2S` are reliable client-to-server RPCs. `DamagePawn_C2S` is fully
-  client authoritative. A faithful port must keep the RPC and its effects; adding server validation is a deliberate
-  deviation and should sit behind an option.
+  client authoritative in the original. OpenSCCT keeps the RPC and checks it (see "Owner calls").
 - `ClientDamage`, `PlayAnimDmg`, `PlayAnimDeath`, `TellClientServerWaitForFatalBlast`, `ClientStopBinoculars`,
   `Client_Jammed` are reliable server-to-owner RPCs. They execute in the owner's current state, which may differ from
   the server's state for a short time.
@@ -305,6 +304,27 @@ stateDiagram-v2
 - `bShootedPawn` replicates reliably to the shooter (bNetOwner condition through the controller).
 - On a listen server the host's own controller has Role Authority and RemoteRole not AutonomousProxy, so all of the
   above run locally and synchronously.
+
+### Owner calls (intentional OpenSCCT deviation)
+The original server believes every owner-to-server call. OpenSCCT treats each one as a claim and tests it with the
+server's own state (`Combat/OwnerCallGuard.cs`, `SPlayerController.OwnerCalls.cs`). A claim that fails is ignored or
+reduced. Nobody is kicked for it. The tolerances cover a 250 ms round trip with jitter and loss.
+
+- A call with NaN, infinity or a coordinate outside the engine's world is dropped whole.
+- Rates run on the server's clock, never on the command clock the owner sends. A saved-up allowance lets a delayed
+  batch of honest calls through at once.
+- `PawnTakeDamage` and `DamagePawn_C2S` on the owner's own pawn: the amount must be above 0 and is at most Health +
+  100. Accepted types are SFell, Suicided, SDTBase (crush), DamTypeGrabBreak (always 200, credited to the server's
+  `m_AttackedBy`), SDTStickyBlast (always 200) and SDTStickyShocker (always the charge damage). The last two credit
+  the named spy only when he is alive and within 350 uu. Every other type and every other instigator, pill and refill
+  share comes from the server. Damage to another player is accepted only as a checked charge hit.
+- `ServerSetVelocityAndOrientationForBlast`: one flight within 3 s of an explosion or sticky blast the server knows
+  of, at most `BlastSpeedMax`. `ServerSetVelocityForDyingPawn`: once for each dead body, at most 200 uu/s.
+- `AskServerToUnGrabPawn` and its free-guy form: a release that hurts the merc needs a merc in `s_GrabbedByPlayer` who
+  is held by this spy. `BothDie` needs a dead spy. `GrabbedAvoid` and `GrabSendServerCounterValue` are refused,
+  because no owner sends them.
+- `AskServerToElbowAttack`: the attacker is not knocked down, not already striking and has a clear line to the victim.
+- Falls and drops: see `drop-attack.md`, Network. Weapons and gadgets: see their own files under `spec/equipment`.
 
 ## Edge cases
 - A pawn already at Health <= 0 ignores all further damage, so a corpse cannot be killed twice or give a second
