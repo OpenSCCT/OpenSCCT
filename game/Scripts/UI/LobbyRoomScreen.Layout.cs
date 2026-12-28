@@ -32,7 +32,7 @@ public partial class LobbyRoomScreen
         Parameters = new CreateSessionModel(session.Maps, session.MapSettings, session.Setup, Stated,
             playersChosen: session.Setup.MaxPlayers != CreateSessionModel.FollowedPlayers(Stated(session.Setup.Map)));
         _modelSetup = session.Setup;
-        if (_mapCatalog is not null) Parameters.MapFilter = MapPickerView.FilterFor(_mapCatalog, SettingsStore.Current.ActiveMapPlaylist);
+        if (_mapCatalog is not null) Parameters.MapFilter = MapPlaylists.FilterFor(_mapCatalog, SettingsStore.Current.ActiveMapPlaylist);
         Parameters.Changed += ShowAlternateButton; Parameters.Changed += UpdateSettingsDraft;
         BuildSettingsPanel();
     }

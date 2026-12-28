@@ -62,11 +62,12 @@ public sealed class RetiredWeaponSettingsTests
     public void SwapWeaponLeavesTheSavedKeyboardAndController()
     {
         KeyLayout old = DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), null, "Gadget");
-        string ini = old.ToIni().Replace("G=HubEmotes", "G=SwapWeapon | HubEmotes", System.StringComparison.Ordinal);
+        string ini = old.ToIni().Replace("[Engine.Input]\n", "[Engine.Input]\nIK_G=SwapWeapon | HubEmotes | OwnCommand\n", System.StringComparison.Ordinal);
         Assert.Contains("SwapWeapon", ini);
         KeyLayout layout = DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), ini, "Gadget");
-        Assert.Equal("HubEmotes", Assert.Single(layout.Resolve("G")).Name);
+        Assert.Equal("OwnCommand", Assert.Single(layout.Resolve("G")).Name);
         Assert.DoesNotContain("SwapWeapon", layout.ToIni());
+        Assert.DoesNotContain("HubEmotes", layout.ToIni());
 
         GameSettings s = GameSettings.FromJson("""{ "controller": { "merc_buttons": { "LB": "Action:swapweapon", "X": "Action:reload" } } }""");
         Assert.Equal("", s.Pad.MercButtons["LB"]);

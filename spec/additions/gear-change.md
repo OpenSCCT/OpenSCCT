@@ -3,7 +3,7 @@
 The original game picks gear once, on the loading screen, from the player's profile (`spec/equipment/loadouts.md`).
 This port has no profile, so before this addition every player always got the fixed side kit. The gear change lets a
 player pick a kit at any time, with rules that keep it fair. Nothing here is a port: there is no `[PortOf]` and no
-provenance tag. The numbers are original to OpenSCCT and live in `OpenScct.Game.Equipment.GearK` and `OpenScct.Server.Hub.HubK`.
+provenance tag. The numbers are original to OpenSCCT and live in `OpenScct.Game.Equipment.GearK`.
 
 ## Rules
 
@@ -29,8 +29,6 @@ provenance tag. The numbers are original to OpenSCCT and live in `OpenScct.Game.
      - nothing of its kit has been used (`Loadouts.HasUsedKit`, see below).
    - **Practice round** (`PracticeRules.On`): **now** whenever the pawn is alive. Supplies never run out there, so
      a swap cannot be used to refill.
-   - **Hub** (`SHubGameInfo`): **now** while the player has a pawn, at most once every
-     `HubK.GearChangeCooldownSeconds` (10 s). Otherwise the answer is **Cooldown**, sent with the seconds left.
 4. **Nothing used** means all of these:
    - every gadget still has its class-default charge;
    - no gadget was used since the spawn (`LastUsed`);
@@ -44,7 +42,7 @@ provenance tag. The numbers are original to OpenSCCT and live in `OpenScct.Game.
    owner's HUD message area shows one of:
    - "Gear changed."
    - "Gear will change on your next spawn."
-   - "Wait N s before changing gear again."
+   - "Wait N s before changing gear again." (**Cooldown**: no current mode sends it.)
 7. **The spawn-request guard.** The original spawns any class a client asks for, at any time (loadouts.md "Edge
    cases"). Now the server opens a grant when it asks for a kit (`Loadouts.OpenGrant`). For `GearK.GrantSeconds`
    (30 s) it takes only:
@@ -55,7 +53,7 @@ provenance tag. The numbers are original to OpenSCCT and live in `OpenScct.Game.
    It refuses anything else without a message. Tutorial maps take any class. A team-less pawn takes up to 8 gadgets.
 8. **The picker.**
    - It opens from **Change Gear** in the In-Game Menu (under Back; not on tutorial maps), or from the key bound to
-     `ChangeGear`. That key is **I** by default: the stock layouts and the hub's keys leave it free, and it can be
+     `ChangeGear`. That key is **I** by default: the stock layouts leave it free, and it can be
      rebound.
    - Opened by the key, its Back and Escape close the whole menu.
    - It is drawn as the original's PC pages, at their positions on a 4:3 area (`GearMenu`):
@@ -78,5 +76,4 @@ provenance tag. The numbers are original to OpenSCCT and live in `OpenScct.Game.
 |---|---|---|
 | Swap window | 10 s | `GearK.SwapWindowSeconds` |
 | Spawn-request grant | 30 s | `GearK.GrantSeconds` |
-| Hub cooldown | 10 s | `HubK.GearChangeCooldownSeconds` |
 | Picker key | I | `InputBindings.GearKey` |

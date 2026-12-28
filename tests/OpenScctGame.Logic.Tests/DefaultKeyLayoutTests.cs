@@ -57,7 +57,7 @@ public sealed class DefaultKeyLayoutTests
 
         Assert.Equal(snapshot, reloaded.ToIni());
         Assert.Equal("ChangeGear", Assert.Single(reloaded.Resolve("I")).Name);
-        Assert.Equal("HubEmotes", Assert.Single(reloaded.Resolve("G")).Name);
+        Assert.Empty(reloaded.Resolve("G"));
         Assert.Equal("PushToTalk", Assert.Single(reloaded.Resolve("CapsLock")).Name);
         Assert.Equal("TeamPushToTalk", Assert.Single(reloaded.Resolve("Y")).Name);
         Assert.Equal(new[] { "DisplaySessionStatus", "ToggleVoiceMute" }, reloaded.Resolve("F8").Select(a => a.Name));
@@ -98,10 +98,10 @@ public sealed class DefaultKeyLayoutTests
         KeyLayout loaded = DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), overlay, "Gadget");
 
         Assert.False(loaded.Bindings.ContainsKey("I"));
-        Assert.Equal(new[] { "ChangeGear", "HubSpy" }, loaded.Resolve("J").Select(a => a.Name));
-        Assert.Equal(new[] { "CustomGadget", "HubEmotes" }, loaded.Resolve("G").Select(a => a.Name));
+        Assert.Equal(new[] { "ChangeGear" }, loaded.Resolve("J").Select(a => a.Name));
+        Assert.Equal(new[] { "CustomGadget" }, loaded.Resolve("G").Select(a => a.Name));
         Assert.Equal("CustomVoiceAction", Assert.Single(loaded.Resolve("CapsLock")).Name);
-        Assert.Equal(new[] { "PushToTalk", "HubUse" }, loaded.Resolve("U").Select(a => a.Name));
+        Assert.Equal(new[] { "PushToTalk" }, loaded.Resolve("U").Select(a => a.Name));
         Assert.Equal(new[] { "CustomStatus", "ToggleVoiceMute" }, loaded.Resolve("F8").Select(a => a.Name));
     }
 
@@ -113,7 +113,7 @@ public sealed class DefaultKeyLayoutTests
         KeyLayout legacy = LegacyMercLayout();
         Assert.Equal("BT_Up", Assert.Single(legacy.Resolve("Up")).Name);
         Assert.Empty(legacy.Resolve("W"));
-        KeyLayout saved = DefaultKeyLayout.ApplyProfile(legacy, HubBindings.Marker, wheelMode);
+        KeyLayout saved = DefaultKeyLayout.ApplyProfile(legacy, DefaultKeyLayout.HubBindingMarker, wheelMode);
         string old = BeforeEnhancedDefaults(saved);
         Assert.True(DefaultKeyLayout.IsLegacyMercDefault(old, wheelMode));
         Assert.False(DefaultKeyLayout.IsLegacyMercDefault(saved.ToIni(), wheelMode));
@@ -127,7 +127,7 @@ public sealed class DefaultKeyLayoutTests
     [InlineData("MouseX", "Axis aMouseX Speed=3.00")]
     public void OnePersonalMercBindingPreventsAutomaticDefaultUpgrade(string key, string command)
     {
-        KeyLayout legacy = DefaultKeyLayout.ApplyProfile(LegacyMercLayout(), HubBindings.Marker, "Gadget");
+        KeyLayout legacy = DefaultKeyLayout.ApplyProfile(LegacyMercLayout(), DefaultKeyLayout.HubBindingMarker, "Gadget");
         legacy.Bind(key, command);
         Assert.False(DefaultKeyLayout.IsLegacyMercDefault(BeforeEnhancedDefaults(legacy), "Gadget"));
     }
@@ -148,10 +148,10 @@ public sealed class DefaultKeyLayoutTests
         Assert.Equal("CustomAction", Assert.Single(used.Resolve(DefaultKeyLayout.ScreenshotKey)).Name);
     }
 
-    // Released Merc defaults predate both the Enhanced migration and the configurable Hub actions.
+    // Released Merc defaults predate both the Enhanced migration and the hub actions of 2026.
     private static string BeforeEnhancedDefaults(KeyLayout layout) => layout.ToIni()
         .Replace(DefaultKeyLayout.EnhancedDefaultsMarker + "\n", "", StringComparison.Ordinal)
-        .Replace(HubBindings.Marker + "\n", "", StringComparison.Ordinal);
+        .Replace(DefaultKeyLayout.HubBindingMarker + "\n", "", StringComparison.Ordinal);
 
     // Captured from the installed public shared pack, whose vanilla merc layout caused the report.
     private static KeyLayout LegacyMercLayout([CallerFilePath] string source = "") =>

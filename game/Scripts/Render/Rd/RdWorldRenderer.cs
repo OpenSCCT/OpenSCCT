@@ -127,9 +127,8 @@ public partial class RdWorldRenderer : Node
             foreach (string name in _geometry.TakenNames()) GD.Print("SVM_RD_WORLD material " + name);
         }
 
-        if (_map.Lighting.OutdoorSky || _geometry.Batches.Count == 0)
+        if (_geometry.Batches.Count == 0)
         {
-            // Godot's sky pass needs its own background mode: such a map stays with Godot.
             GD.Print("SVM_RD_WORLD off for " + _map.MapId);
             return;
         }

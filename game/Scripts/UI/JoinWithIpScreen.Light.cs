@@ -30,8 +30,7 @@ public partial class JoinWithIpScreen
     private void BuildLight()
     {
         BuildCanvas(responsive: true);
-        OpenScct.Server.MapCatalog maps = OnlineService.Get(GetTree()).Catalog.Maps;
-        _backdrop = new LightBackdrop(MainMenu.BackdropMaps.Select(m => MapImages.Loading(maps, m, merc: false, seed: 0)).FirstOrDefault(p => p is not null));
+        _backdrop = new LightBackdrop(LightBackdrop.MenuPicture);
         PageCanvas.AddChild(_backdrop);
         _topBar = new LightTopBar(LightTab.Play, () => FrontEnd.ShowServerBrowser(GetTree()));
         PageCanvas.AddChild(_topBar);

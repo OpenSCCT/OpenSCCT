@@ -175,8 +175,8 @@ Protection tied to a state without a fixed deadline holds the full effect until 
 sliver remains until the server clears protection, including when the displayed countdown reaches zero.
 
 The overlay uses a separate merc-body material, preserving cosmetics and vision colours. It is depth tested,
-does not emit world light or draw into shadow passes, and is absent from first-person arms, dead pawns, social
-hubs and previews. The merc's HUD shows the same timed status (docs/HUD.md). Snapshot observers sample status
+does not emit world light or draw into shadow passes, and is absent from first-person arms, dead pawns
+and previews. The merc's HUD shows the same timed status (docs/HUD.md). Snapshot observers sample status
 with the displayed pawn history; owners and legacy observers receive atomic status updates. Server game-time
 anchors account for time dilation without sending a new reliable message for every countdown tick. The changed
 pawn presentation layouts require matching client and server builds; existing content packs remain sufficient.

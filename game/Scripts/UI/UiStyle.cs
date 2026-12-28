@@ -6,7 +6,7 @@ using OpenScctGame.Hud.Magma;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The theme of the parts that are not menu pages: the panels of the hub, the status pages of a match and the HUD editor. The
+/// The theme of the parts that are not menu pages: the status pages of a match and the HUD editor. The
 /// menu pages use <see cref="UiLight"/>.
 /// </summary>
 public static class UiStyle

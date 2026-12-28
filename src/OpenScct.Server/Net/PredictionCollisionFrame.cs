@@ -7,7 +7,7 @@ namespace OpenScct.Server;
 /// <summary>Collision inputs observed by an owner, rather than another pawn's later presentation pose.</summary>
 internal sealed class PredictionCollisionFrame
 {
-    // A gameplay match has four pawns. Keep headroom for hub players and moving bases without an unbounded ring.
+    // A gameplay match has four pawns. Keep headroom for more players and moving bases without an unbounded ring.
     private const int Capacity = 128;
     private readonly Pose[] _poses = new Pose[Capacity];
     private int _count;

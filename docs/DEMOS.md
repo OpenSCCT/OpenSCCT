@@ -32,9 +32,6 @@ Transfers pause during active play or loading, resume across the session's map c
 chunks in the lobby/results screen. The client checks SHA-256 and the completed demo header/index before moving
 its temporary download into the demo library. Downloads are limited to 64 MB; the server retains at most two
 pending recordings per player. Leaving/disconnecting before completion cancels an incomplete download.
-Hub matches wait on the results screen for the requested download before returning to the pads, for up to five
-minutes. Leaving still returns immediately; an expired wait reports that the incomplete demo was not saved. The
-hub keeps the match server alive for progressing downloads during this bounded grace period.
 
 ## Watching (game)
 
@@ -144,8 +141,8 @@ companions are deleted with their replays once no recipient needs them. Older cl
 continue to receive just the replay.
 
 Keep the session connected until both saves finish. The replay becomes usable as soon as its own save completes;
-a missing or failed companion never invalidates it. The lobby/results status and hub return wait remain pending
-through the optional companion download, within the same bounded hub wait described above.
+a missing or failed companion never invalidates it. The lobby/results status remains pending
+through the optional companion download.
 
 The results screen gives the demo its own status panel while saving, then offers **Open demos folder** when the
 file is ready. If a requested demo is still pending, the Leave confirmation explains that disconnecting cancels

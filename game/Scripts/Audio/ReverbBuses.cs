@@ -14,7 +14,7 @@ public sealed partial class ReverbBuses : IDisposable
     /// <summary>The music of a round (a map's Song, the end of round music).</summary>
     public const string MusicBus = "SvmMusic";
 
-    /// <summary>The menus' music (the Entry and Lobby songs, the hub's jukebox).</summary>
+    /// <summary>The menus' music (the Entry and Lobby songs).</summary>
     public const string MenuMusicBus = "SvmMenuMusic";
 
     /// <summary>The objective jingles (<see cref="SoundRules.IsObjectiveJingle"/>).</summary>

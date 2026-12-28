@@ -37,8 +37,6 @@ public sealed class GearMenuModel
         $"New gear goes on now if you spawned less than {GearK.SwapWindowSeconds:0} s ago and have not used anything; " +
         "otherwise it goes on at your next spawn.";
 
-    public const string HubRule = "New gear goes on now; you can change it every 10 s.";
-
     /// <summary>A practice round's rule (an OpenSCCT addition): any change goes on at once.</summary>
     public const string PracticeRule = "Practice: new gear goes on now.";
 
@@ -47,7 +45,7 @@ public sealed class GearMenuModel
     private string _preferredWeapon;
 
     public GearMenuModel(bool spy, int slots, IReadOnlyList<string> options, int allowedMask, IReadOnlyList<string> weapons,
-        LoadoutSettings saved, bool hub, int currentLevel = 1, bool unrestricted = false)
+        LoadoutSettings saved, int currentLevel = 1, bool unrestricted = false)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(weapons);
@@ -59,7 +57,6 @@ public sealed class GearMenuModel
         Unrestricted = unrestricted;
         _allowed = allowedMask;
         Weapons = weapons.Where(w => w.Length > 0).ToArray();
-        Hub = hub;
         Gadgets = (string[])saved.GadgetsOf(spy).Clone();
         _preferredWeapon = spy ? "" : MercPrimarySelection.SavedPreference(saved.MercWeapon);
         ChosenWeapon = _preferredWeapon;
@@ -69,8 +66,6 @@ public sealed class GearMenuModel
     public bool Spy { get; }
     public int CurrentLevel { get; }
     public bool Unrestricted { get; }
-
-    public bool Hub { get; }
 
     /// <summary>Gadget slots the host gives this side.</summary>
     public int Slots { get; }
@@ -83,9 +78,9 @@ public sealed class GearMenuModel
 
     public string ChosenWeapon { get; private set; }
 
-    public string Rule => (Spy ? "Cloak is standard spy equipment and uses no gadget slot. " : "") + (RuleText ?? (Hub ? HubRule : MatchRule));
+    public string Rule => (Spy ? "Cloak is standard spy equipment and uses no gadget slot. " : "") + (RuleText ?? MatchRule);
 
-    /// <summary>The line about when new gear goes on, when it is neither the match's nor the hub's (the lobby's).</summary>
+    /// <summary>The line about when new gear goes on, when it is not the match's (the lobby's).</summary>
     public string? RuleText { get; init; }
 
     public const string LobbyRule = "Your gear goes on when the round starts; you can still change it in the round.";
@@ -94,7 +89,7 @@ public sealed class GearMenuModel
     public string Portrait { get; init; } = "";
 
     /// <summary>The picker for the player's current side, or null before the player has a team.</summary>
-    public static GearMenuModel? For(SPlayerController? pc, LoadoutSettings saved, bool hub, int currentLevel = 1, bool unrestricted = false)
+    public static GearMenuModel? For(SPlayerController? pc, LoadoutSettings saved, int currentLevel = 1, bool unrestricted = false)
     {
         if (pc?.PlayerReplicationInfo?.Team is not STeamInfo team)
         {
@@ -117,12 +112,12 @@ public sealed class GearMenuModel
             }
         }
 
-        return new GearMenuModel(spy, team.iNBGadgets, options, Loadouts.GadgetMask(team), weapons, saved, hub, (pc.PlayerReplicationInfo.SvmRank & 255),
+        return new GearMenuModel(spy, team.iNBGadgets, options, Loadouts.GadgetMask(team), weapons, saved, (pc.PlayerReplicationInfo.SvmRank & 255),
             pc.Level.NetMode == ENetMode.NM_Standalone || pc.PlayerReplicationInfo.SvmSidearmsUnrestricted ||
             OpenScct.Game.Modes.PracticeRules.IsOn(pc))
         {
             Portrait = team.MaterialOfMesh.Count > 0 ? team.MaterialOfMesh[0].Path ?? "" : "",
-            RuleText = !hub && OpenScct.Game.Modes.PracticeRules.IsOn(pc) ? PracticeRule : null,
+            RuleText = OpenScct.Game.Modes.PracticeRules.IsOn(pc) ? PracticeRule : null,
         };
     }
 
@@ -161,7 +156,7 @@ public sealed class GearMenuModel
             }
         }
 
-        return new GearMenuModel(team == 0, info.iNBGadgets, options, Loadouts.GadgetMask(info), weapons, saved, hub: false, currentLevel,
+        return new GearMenuModel(team == 0, info.iNBGadgets, options, Loadouts.GadgetMask(info), weapons, saved, currentLevel,
             unrestricted || setup.Practice)
         {
             Portrait = info.MaterialOfMesh.Count > 0 ? info.MaterialOfMesh[0].Path ?? "" : "",

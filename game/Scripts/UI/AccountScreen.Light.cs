@@ -40,7 +40,7 @@ public partial class AccountScreen
         _frame = new LightPageFrame(this, PageCanvas, "Account", new LightTopBar(LightTab.Career + 1, () => { }) { AccountStay = EnterLight }, StepBack,
             ("Page Up / Down", "Right stick", "Scroll"), ("Enter", "A", "Select"), ("Tab", string.Empty, "Next group"));
         _frame.Bar!.AccountButton.Mark(LightEdge.Bottom);
-        _backdrop = new LightBackdrop(MainMenu.LightPicture(GetTree()));
+        _backdrop = new LightBackdrop(LightBackdrop.MenuPicture);
         // Words stand anywhere over it on a wide window, so it is darker than behind the main menu.
         var shade = new ColorRect { Name = "Dusk", Color = UiLight.Ink with { A = 0.4f }, MouseFilter = MouseFilterEnum.Ignore };
         shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -553,7 +553,7 @@ public partial class AccountScreen
         }
     }
 
-    private const string TitleHelp = "Your title stands under your name in lobbies and the hub.";
+    private const string TitleHelp = "Your title stands under your name in lobbies.";
 
     private void MarkTitles()
     {

@@ -505,16 +505,15 @@ public sealed class MasterHost : IAsyncDisposable
             }
         }
 
-        // Game servers unless the asker wants hubs: older games send no kind and must not see hubs as games.
-        ServerKind kind = string.Equals(context.Request.Query["kind"].ToString(), MasterApi.KindText(ServerKind.Hub), StringComparison.OrdinalIgnoreCase)
-            ? ServerKind.Hub
-            : ServerKind.Game;
+        // Hubs are retired. Games up to 0.8.175 still ask for them and still host them: they get an empty list, and no
+        // hub is listed as a game.
+        bool hubs = string.Equals(context.Request.Query["kind"].ToString(), MasterApi.KindText(ServerKind.Hub), StringComparison.OrdinalIgnoreCase);
         var entries = new List<ServerEntry>();
         lock (Registry.Gate)
         {
             foreach (ServerRecord r in Registry.Snapshot())
             {
-                if (!r.Last.Listed || r.Last.Kind != kind || (protocol is { } wanted && !string.Equals(r.Last.Protocol, MasterApi.Hex(wanted), StringComparison.OrdinalIgnoreCase)) ||
+                if (hubs || !r.Last.Listed || r.Last.Kind != ServerKind.Game || (protocol is { } wanted && !string.Equals(r.Last.Protocol, MasterApi.Hex(wanted), StringComparison.OrdinalIgnoreCase)) ||
                     (content.Count > 0 && !content.Contains(r.Last.Content)))
                 {
                     continue;
@@ -524,7 +523,7 @@ public sealed class MasterHost : IAsyncDisposable
             }
         }
 
-        // The master's own (trusted) servers first: the official hub heads the hub list.
+        // The master's own (trusted) servers first.
         entries.Sort((a, b) => a.Trusted != b.Trusted ? b.Trusted.CompareTo(a.Trusted) : b.Players != a.Players ? b.Players.CompareTo(a.Players) : string.CompareOrdinal(a.Name, b.Name));
         return Results.Json(new ServerListResponse
         {

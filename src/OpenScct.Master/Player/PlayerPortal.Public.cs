@@ -14,16 +14,17 @@ namespace OpenScct.Master.Player;
 internal sealed partial class PlayerPortal
 {
     private sealed record PublicServer(string Id, string Name, string Map, int Mode, string Region, int Players, int Maximum,
-        bool Password, bool Accounts, bool Trusted, ServerKind Kind, SessionPhase Phase);
+        bool Password, bool Accounts, bool Trusted, SessionPhase Phase);
 
+    /// <summary>The listed game servers. Hubs are retired, but games up to 0.8.175 can still host one: those stay out.</summary>
     private List<PublicServer> LiveServers()
     {
         lock (_registry.Gate)
         {
-            return _registry.Snapshot().Where(r => r.Last.Listed).Select(r =>
+            return _registry.Snapshot().Where(r => r.Last.Listed && r.Last.Kind == ServerKind.Game).Select(r =>
             {
                 HeartbeatRequest h = r.Last;
-                return new PublicServer(r.Id, h.Name, h.Map, h.Mode, h.Region, h.Players, h.MaxPlayers, h.Password, h.RequireAccounts, r.Trusted, h.Kind, h.Phase);
+                return new PublicServer(r.Id, h.Name, h.Map, h.Mode, h.Region, h.Players, h.MaxPlayers, h.Password, h.RequireAccounts, r.Trusted, h.Phase);
             }).OrderByDescending(r => r.Trusted).ThenByDescending(r => r.Players).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
     }
@@ -43,8 +44,8 @@ internal sealed partial class PlayerPortal
             .Append(Link("/wiki/getting-started", "Getting started", "text-link")).Append("</p></div>")
             .Append(HomeShowcase()).Append("</section>")
             .Append("<div data-live=\"home-stats\"><div class=\"stats-grid\">")
-            .Append(Stat("Players online", N(servers.Sum(s => s.Players)), "In the games and hubs listed here"))
-            .Append(Stat("Games and hubs", N(servers.Count), "Currently online"))
+            .Append(Stat("Players online", N(servers.Sum(s => s.Players)), "In the games listed here"))
+            .Append(Stat("Games", N(servers.Count), "Currently online"))
             .Append(Stat("Player profiles", N(_store.PublicPlayers(null, "name", 0, 1).Total), "Public profiles you can browse"))
             .Append(Stat("Rounds today", N(_store.CountMatches(_store.Now / 86400 * 86400)), "Results received by the website"))
             .Append("</div></div>");
@@ -53,12 +54,12 @@ internal sealed partial class PlayerPortal
             Link("/wiki/spy", "Spy guide", "text-link") + "</article>" +
             "<article class=\"panel role-introduction merc-introduction\"><p class=\"eyebrow\">FIRST PERSON</p><h3>Mercenaries</h3><p>Mercenaries use firearms, detection equipment and traps to defend objectives in Story mode.</p>" +
             Link("/wiki/mercenary", "Mercenary guide", "text-link") + "</article></div>"));
-        body.Append(Section("Games and hubs online", "<div data-live=\"home-servers\">" + ServerTable(servers.Take(4)) + "</div>",
-            "<div class=\"button-row\">" + LiveStatus + Link("/servers", "All games and hubs", "text-link") + "</div>"));
+        body.Append(Section("Games online", "<div data-live=\"home-servers\">" + ServerTable(servers.Take(4)) + "</div>",
+            "<div class=\"button-row\">" + LiveStatus + Link("/servers", "All games", "text-link") + "</div>"));
         body.Append(Section("Getting started", "<div class=\"grid-three\">" +
             Feature("01", "Install", "Download the launcher for your platform. Choose OpenSCCT to build its assets and original Versus maps from your Steam installation.", "/download", "Downloads") +
             Feature("02", "Practice", "Offline bots and practice settings are available for testing controls, gadgets and map objectives.", "/wiki/practice", "Tutorials and practice") +
-            Feature("03", "Join a session", "The server browser lists games and social hubs. Sign in inside the game when a server requires an account.", "/servers", "Games and hubs") + "</div>"));
+            Feature("03", "Join a session", "The server browser lists open games. Sign in inside the game when a server requires an account.", "/servers", "Games") + "</div>"));
         body.Append(ImprovementsPreview());
         body.Append(Section("Players and results", "<div class=\"grid-three\">" +
             Feature("01", "Player directory", "Browse public profiles, player statistics and achievements.", "/players", "Player profiles") +
@@ -75,18 +76,17 @@ internal sealed partial class PlayerPortal
     private IResult Servers(HttpContext c)
     {
         List<PublicServer> all = LiveServers();
-        string q = Query(c, "q"), map = Query(c, "map"), mode = Query(c, "mode"), region = Query(c, "region"), kind = Query(c, "kind");
+        string q = Query(c, "q"), map = Query(c, "map"), mode = Query(c, "mode"), region = Query(c, "region");
         bool space = Query(c, "space") == "1";
         IEnumerable<PublicServer> rows = all.Where(s => s.Name.Contains(q, StringComparison.OrdinalIgnoreCase) &&
             (map.Length == 0 || s.Map == map) && (mode.Length == 0 || s.Mode.ToString(CultureInfo.InvariantCulture) == mode) &&
-            (region.Length == 0 || s.Region == region) && (kind.Length == 0 || (kind == "hub") == (s.Kind == ServerKind.Hub)) && (!space || s.Players < s.Maximum));
+            (region.Length == 0 || s.Region == region) && (!space || s.Players < s.Maximum));
         string filters = "<form method=\"get\" action=\"/servers\" class=\"filters\"><label class=\"grow\">Server name<input type=\"search\" name=\"q\" maxlength=\"64\" placeholder=\"Search by name\" value=\"" + H(q) + "\"></label>" +
-            FilterSelect("kind", "Type", [("", "Games and hubs"), ("game", "Games"), ("hub", "Social hubs")], kind) +
             FilterSelect("map", "Map", new[] { ("", "All maps") }.Concat(all.Select(s => s.Map).Where(m => m.Length > 0).Distinct().Order().Select(m => (m, MapName(m)))), map) +
-            FilterSelect("mode", "Mode", new[] { ("", "All modes") }.Concat(all.Where(s => s.Kind != ServerKind.Hub).Select(s => s.Mode).Distinct().Order().Select(m => (m.ToString(CultureInfo.InvariantCulture), ModeName(m)))), mode) +
+            FilterSelect("mode", "Mode", new[] { ("", "All modes") }.Concat(all.Select(s => s.Mode).Distinct().Order().Select(m => (m.ToString(CultureInfo.InvariantCulture), ModeName(m)))), mode) +
             FilterSelect("region", "Region", new[] { ("", "All regions") }.Concat(all.Select(s => s.Region).Where(r => r.Length > 0).Distinct().Order().Select(r => (r, r))), region) +
             FilterSelect("space", "Player spaces", [("", "Show all"), ("1", "Not full")], space ? "1" : "") + "<button class=\"button\">Apply filters</button>" + Link("/servers", "Clear filters", "text-link") + "</form>";
-        return Show(c, "Spies vs. Mercenaries servers", "servers", PageHeader("SERVERS", "Games and hubs online", "Choose Join to open the game. Hubs are social spaces where you can meet other players between matches.", LiveStatus) +
+        return Show(c, "Spies vs. Mercenaries servers", "servers", PageHeader("SERVERS", "Games online", "Choose Join to open the game.", LiveStatus) +
             filters + "<aside id=\"join-status\" class=\"notice\" role=\"status\" hidden><strong>Opening OpenSCCT…</strong> " +
             "Allow your browser to open the launcher. If nothing opens, " + Link("/download", "install or update the launcher") +
             ", run it once, then try Join again. Sign in inside the game if prompted.</aside>" +
@@ -94,9 +94,9 @@ internal sealed partial class PlayerPortal
             Section("Joining from your browser", "<div class=\"panel\"><p>On Windows, install or update the launcher and open it once to enable Join links. " +
                 "On Linux, run install.sh from the native launcher archive to enable Join links, or install the Flatpak. On Steam Deck, start in Desktop Mode. Your browser may ask permission to open OpenSCCT. Website Join links use your Discord sign-in inside the game; signing in on the website does not sign you into the game.</p>" +
                 "<p>If the game is already running, Join uses that window. If you are in a match, it waits until you return to the main menu. Enter any server password in the game.</p>" +
-                "<p class=\"account-side-note\">You can also browse games through Find a Session or visit hubs through Hub in the game.</p>" +
+                "<p class=\"account-side-note\">You can also browse games through Find a Session in the game.</p>" +
                 Link("/download", "Downloads and updates", "text-link") + "</div>"),
-            description: "Live list of OpenSCCT game servers and social hubs with maps, modes and player counts. Join a Spies vs. Mercenaries match from the list.");
+            description: "Live list of OpenSCCT game servers with maps, modes and player counts. Join a Spies vs. Mercenaries match from the list.");
     }
 
     private static string FilterSelect(string name, string label, IEnumerable<(string Value, string Label)> values, string selected) =>
@@ -107,8 +107,8 @@ internal sealed partial class PlayerPortal
     {
         var cells = new List<string>
         {
-        H(s.Name) + "<span class=\"table-sub\">" + H(s.Kind == ServerKind.Hub ? "Social hub" : s.Trusted ? "Records match results" : "Community game server") + (s.Region.Length > 0 ? " · " + H(s.Region) : "") + "</span>",
-        H(MapName(s.Map)) + "<span class=\"table-sub\">" + H(s.Kind == ServerKind.Hub ? "Social hub" : ModeName(s.Mode)) + "</span>",
+        H(s.Name) + "<span class=\"table-sub\">" + H(s.Trusted ? "Records match results" : "Community game server") + (s.Region.Length > 0 ? " · " + H(s.Region) : "") + "</span>",
+        H(MapName(s.Map)) + "<span class=\"table-sub\">" + H(ModeName(s.Mode)) + "</span>",
         $"<span class=\"numeric\">{s.Players} <span class=\"muted\">/ {s.Maximum}</span></span>",
         Badge(s.Phase switch { SessionPhase.Match => "Playing", SessionPhase.Loading => "Loading", SessionPhase.Results => "Viewing results", _ => "In lobby" }, s.Phase == SessionPhase.Match ? "ok" : ""),
         (s.Password ? Badge("Password needed", "warn") + " " : "") + (s.Accounts ? Badge("Account needed") : Badge("Guests welcome")),
@@ -116,7 +116,7 @@ internal sealed partial class PlayerPortal
         if (join) cells.Add(s.Maximum > 0 && s.Players >= s.Maximum ? Badge("Full") :
             "<a class=\"button secondary compact\" data-server-join href=\"openscct://join/" + U(s.Id) + "\" aria-label=\"" + H("Join " + s.Name + " in OpenSCCT") + "\">Join ↗</a>");
         return cells.ToArray();
-    }), "No games or hubs are listed for this view. Clear any filters or check again later.");
+    }), "No games are listed for this view. Clear any filters or check again later.");
 
     private IResult Players(HttpContext c)
     {
@@ -352,5 +352,5 @@ internal sealed partial class PlayerPortal
         ((double)numerator / denominator * (percentage ? 100 : 1)).ToString(percentage ? "0.0" : "0.00", CultureInfo.InvariantCulture) + (percentage ? "%" : "");
     private static string ModeName(int mode) => mode switch { 5 => "Story", 4 => "Disk Hunt", 6 => "Deathmatch", 7 => "Merc Deathmatch", 1 => "Extraction", 2 => "Sabotage", 3 => "Neutralization", _ => "Custom mode" };
     private static string Winner(int team) => team switch { 0 => "Spies", 1 => "Mercenaries", _ => "No winner" };
-    private static string MapName(string map) => CosmeticCatalog.Maps.FirstOrDefault(m => string.Equals(m.Code, CosmeticCatalog.BaseMap(map), StringComparison.OrdinalIgnoreCase)).Name ?? (map.Length > 0 ? map : "Community hub");
+    private static string MapName(string map) => CosmeticCatalog.Maps.FirstOrDefault(m => string.Equals(m.Code, CosmeticCatalog.BaseMap(map), StringComparison.OrdinalIgnoreCase)).Name ?? (map.Length > 0 ? map : "Unknown map");
 }

@@ -12,7 +12,6 @@ the lobby, rounds and results. Offline/LAN play and self-hosting can run without
 | --- | --- |
 | Join or host from the game | [Player quick start](#player-quick-start) |
 | Run a dedicated server | [Server configuration](#dedicated-server-svm-server) |
-| Run a social hub | [Hub guide](HUB.md) |
 | Set up discovery and accounts | [Master server](#master-server-svm-master), [Accounts](#accounts) |
 | Deploy or update services | [VPS setup](#deploying-on-a-vps), [Updates](#updating-the-vps) |
 | Investigate connection problems | [Join attempts and errors](#joining), [Ports](#ports), [Network testing](NETWORK-TEST.md) |
@@ -179,7 +178,7 @@ as long as the round is still being played. An OpenSCCT addition; the original's
   round after that and asks when the game next starts. Only an answer forgets it: no round is on, or the master said
   three times that it does not list the server (`RejoinRetry`). Leaving
   through the menu keeps it, but the panel only shows the next time the game starts. Without a remembered round the
-  panel shows the master's offer for the account. Hosting and hub pad matches are not remembered.
+  panel shows the master's offer for the account. Hosted sessions are not remembered.
 
 Limits: a round ends as before when a leaver was the last player of his side (the game's own end check) or the last
 person in it (back to the lobby), so there is then nothing to rejoin. A heartbeat names the dropped accounts without
@@ -194,7 +193,7 @@ each map's driver a new `SessionTransport` generation:
 1. The server sends `travel <map> <content> <picture>` to everyone (`<picture>` picks among the map's loading
    pictures, so the connecting screens of all players show the same picture of their side; older clients ignore it),
    stops taking new connections, and holds its peers. A player who joins after the travel gets the same pick in a
-   `picture <seed>` line of the welcome. The hub's loading screen and offline loads still pick at random.
+   `picture <seed>` line of the welcome. Offline loads still pick at random.
 2. Each client closes its connection at once (the close carries the acknowledgement), checks it has the map (same
    content hash, or it leaves with "Your game's version is not the same as the server's"), waits
    `TravelQuietSeconds` (2 s), drops whatever arrived meanwhile, and connects again on the same socket with its
@@ -401,7 +400,7 @@ HTTP API (`MasterApi`, JSON camelCase, enums as text). With invite keys set, eve
 | Call | What |
 |---|---|
 | `POST /api/v1/servers/heartbeat` | a host's info every 30 s; the first gets an id and a host token, later ones must send both |
-| `GET /api/v1/servers?protocol=&content=&kind=` | the listed servers (filter by build and map content hashes); `kind=hub` lists hubs instead of game servers; the master's trusted servers come first |
+| `GET /api/v1/servers?protocol=&content=&kind=` | the listed servers (filter by build and map content hashes); hubs are retired, so `kind=hub` answers an empty list and no hub is listed as a game; the master's trusted servers come first |
 | `GET /api/v1/servers/{id}` | one server, listed or not (join by server id) |
 | `POST /api/v1/servers/{id}/join` | how to reach it: public address, own addresses (same network only), a punch token, a relay token, the host's key and its other addresses |
 | `DELETE /api/v1/servers/{id}?hostToken=` | unlist now (listings lapse 90 s after the last heartbeat) |
@@ -646,7 +645,7 @@ server of an online session answers a remote player's Hello with a random challe
 connection's salt, and the server keeps the proven public key on the session player (`SessionPlayer.PublicKey`): the
 console's `players` shows its first 12 characters, `ban` bans it, `unban <key>` lifts it, rejoining a round matches a
 guest by it, and a session token that comes back on another map with another key is refused. A client without a key
-(bots, tools, the hub) joins without one; a wrong signature is refused. No hardware fingerprints are taken: a player
+(bots, tools) joins without one; a wrong signature is refused. No hardware fingerprints are taken: a player
 can make a new key, as he can reset his install id, so a key ban stops the same install and nobody can play under
 someone else's key.
 
@@ -726,7 +725,7 @@ progression rules, including the highest level reached since the last admin rank
 |---|---|
 | Dashboard | Live counts, 24-hour activity, latest rounds/audit events and issues requiring attention: stale heartbeats, version mismatches or pending commands. |
 | Search | Search player names, Discord/account IDs, live servers, maps and recorded match IDs in one place. |
-| Servers | All registered servers, including unlisted ones; filters by name/map, game/hub and trust. Detail pages show live rosters, stable player controls, communication, game-only round controls and the advanced console. |
+| Servers | All registered servers, including unlisted ones; filters by name/map and trust. Detail pages show live rosters, stable player controls, communication, game-only round controls and the advanced console. |
 | Players | Search and sort accounts; filter online, banned, private/hidden or admin accounts. |
 | Player | Overview, progression, rounds, moderation, individual/all game and player-website sessions, old names and targeted audit history. Name, rank and grant controls retain existing permissions. An admin can hide a profile without changing its owner's privacy choice. |
 | Bans | Active and ended bans. Preview the resolved name/account, Discord identity or IP/CIDR target; choose a positive temporary duration or explicitly permanent. Invalid durations fail. |
@@ -745,7 +744,7 @@ Public website text is plain text, escaped on display, and separate from the gam
 - The master journals a command as `queued`, then sends it to the trusted server in the next heartbeat answer
   (`HeartbeatResponse.Commands`) only after recording `dispatched`. The per-server queue is capped at 32.
 - While commands are sent, or while an admin watches a server, the answer asks for heartbeats every 5 seconds.
-- The server runs each line through its console handler (`OnlineServer.Execute` or the hub equivalent), except
+- The server runs each line through its console handler (`OnlineServer.Execute`), except
   closing the server, then returns output in `HeartbeatRequest.CommandResults`.
 - A result is accepted only from its trusted target server while that command is `dispatched`. The journal then
   records `response-received`. Output is displayed as returned, without treating it as proof of success.
@@ -1049,9 +1048,9 @@ Keeping updates seamless:
 What Ryan provisions later. Nothing here is deployed by the repository. One small VPS runs the master and a
 dedicated server: 1 vCPU, 1 GB RAM and a public IPv4 are enough for the master, the relay and one 2v2 server;
 traffic is about 5 KB/s per relayed player each way plus the server's own 2 to 5 KB/s per player.
-Empty servers idle (`RealtimeLoop`, an OpenSCCT addition): a dedicated server in its lobby with nobody connected,
-and a hub with nobody in it, tick 10 times a second instead of 60 and sleep in between, so they cost almost no CPU
-(this matters on burstable plans such as Lightsail's). The first connection puts them back on 60 Hz; a joining
+Empty servers idle (`RealtimeLoop`, an OpenSCCT addition): a dedicated server in its lobby with nobody connected
+ticks 10 times a second instead of 60 and sleeps in between. It then costs almost no CPU
+(this matters on burstable plans such as Lightsail's). The first connection puts it back on 60 Hz; a joining
 player waits at most a tenth of a second longer for the first answer.
 
 1. **Name.** Point a DNS name at the VPS, for example `master.example.org` (an A record; AAAA too if it has IPv6).
@@ -1153,27 +1152,7 @@ player waits at most a tenth of a second longer for the first answer.
     with its ping. Host a game from Ryan's PC with the same master: the lobby says "Players reach this server
     through the relay only"; a second player joins it from the list.
 
-11. **Dedicated hub** (docs/HUB.md). The same `svm-server` build runs the hub as a second service from its own
-    folder, so the game server can be updated apart: copy `local/publish/svm-server/*` to `/opt/svm/hub` (keep
-    `svm-server` executable: `chmod 755`), give it the game server's maps and characters
-    (`cp -as /opt/svm/server/maps /opt/svm/hub/maps`, `ln -s /opt/svm/server/chars /opt/svm/hub/chars`, the same for
-    `shared`), and add the hub map and its config: `fixtures/hub` to `/opt/svm/hub/maps/Hub` and `fixtures/hubmap`
-    (hub.json, areas.json) to `/opt/svm/hub/maps/hubmap` (a pad whose map is missing is turned off). Give the hub its
-    own trusted key in the master's `TrustedServers` (that makes it "Official"), then `/opt/svm/hub/svm-hub.json`:
-    ```json
-    { "name": "OpenSCCT Hub (EU)", "port": 28889, "maxPlayers": 50, "motd": "Welcome.",
-      "master": { "url": "https://master.example.org", "inviteKey": "<the invite key>",
-                  "serverKey": "<the hub's trusted key>", "region": "EU" } }
-    ```
-    and `/etc/systemd/system/svm-hub.service` as `svm-server.service` with `WorkingDirectory=/opt/svm/hub`,
-    `ExecStart=/opt/svm/hub/svm-server --hub --config /opt/svm/hub/svm-hub.json` and `ReadWritePaths=/opt/svm/hub`
-    (hub-scores.json is written there). Open `ufw allow 28889/udp` and `ufw allow 28890:28897/udp` (the pads'
-    matches), and the same UDP range in the provider's cloud firewall (Lightsail: Networking), then
-    `systemctl enable --now svm-hub`. The log should say "Players reach this server directly." The master must run
-    this build or newer first: an older master ignores the kind and would list the hub among the game servers. A
-    second region (a US VPS) is the same service there with `"region": "US"` and its own key.
-
-12. **Updates.** Publish again, `systemctl stop svm-server svm-master`, replace the files, start them. Raise
+11. **Updates.** Publish again, `systemctl stop svm-server svm-master`, replace the files, start them. Raise
     `LatestVersion` (notice) or `MinVersion` (refuse older hosts) in the master config. Back up
     `/opt/svm/server/bans.json`.
 

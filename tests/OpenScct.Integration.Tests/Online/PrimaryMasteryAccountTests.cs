@@ -243,6 +243,7 @@ public sealed class PrimaryMasteryAccountTests
         var (signed, error) = api.Ticket(context, "mastery-server");
         Assert.Null(error);
         using var publicKey = PlayerTicket.ImportPublicKey(signer.PublicKey)!;
-        return Assert.IsType<PlayerTicket>(new TicketGate().Check(signed!, publicKey, "mastery-server", DateTimeOffset.UtcNow, out _));
+        Assert.True(PlayerTicket.TryVerify(signed!, publicKey, "mastery-server", DateTimeOffset.UtcNow, out PlayerTicket? ticket, out _));
+        return ticket!;
     }
 }

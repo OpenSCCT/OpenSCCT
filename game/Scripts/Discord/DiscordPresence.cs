@@ -4,7 +4,6 @@ using DiscordRPC.Message;
 using Godot;
 using OpenScct.Net.Discovery;
 using OpenScct.Server.Online;
-using OpenScctGame.Hub;
 using OpenScctGame.Online;
 using OpenScctGame.Options;
 using OpenScctGame.UI;
@@ -273,7 +272,7 @@ public partial class DiscordPresence : Node
 
     /// <summary>
     /// Starts a friend's Join once the player is in the menus (a running match waits until it is left), the way the
-    /// browser, the address box or the hub page would.
+    /// browser or the address box would.
     /// </summary>
     private void TryJoin()
     {
@@ -289,25 +288,10 @@ public partial class DiscordPresence : Node
         }
 
         _pendingJoin = null;
-        HubService hub = HubService.Get(tree);
         OnlineService online = OnlineService.Get(tree);
         switch (join.Kind)
         {
-            case DiscordJoinKind.Hub:
-                if (online.Client is not null)
-                {
-                    online.Leave();
-                }
-
-                HubScreen.Show(tree);
-                hub.Join(join.Value, AccountSettings.Current.AccountName ?? SettingsStore.Current.PlayerName, 0);
-                break;
             case DiscordJoinKind.Master:
-                if (hub.Client is not null)
-                {
-                    hub.Leave(showMenu: false);
-                }
-
                 if (join.NeedsPassword)
                 {
                     // The friend's server has a password: the browser asks for it before it joins.
@@ -323,11 +307,6 @@ public partial class DiscordPresence : Node
                 FrontEnd.ShowServerBrowser(tree, join.Value);
                 break;
             default:
-                if (hub.Client is not null)
-                {
-                    hub.Leave(showMenu: false);
-                }
-
                 if (join.NeedsPassword)
                 {
                     // Join with IP, the address filled in and the password box waiting.

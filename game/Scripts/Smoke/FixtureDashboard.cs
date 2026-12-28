@@ -20,7 +20,7 @@ internal static class FixtureDashboard
         Status = new(new MasterStatus
         {
             PlayersOnline = 17,
-            Announcement = "Community night: meet in the hub before joining a match. " +
+            Announcement = "Community night: meet in a lobby before joining a match. " +
                 "Players of every experience level are welcome, and the tutorial pages explain the spy and mercenary controls. " +
                 "This deliberately long announcement also checks that the complete notice remains readable in a small window.",
         }),
@@ -28,10 +28,6 @@ internal static class FixtureDashboard
         {
             Servers = [new ServerEntry { Players = 4, MaxPlayers = 4 }, new ServerEntry { Players = 2, MaxPlayers = 4 }],
         }, Unavailable: true),
-        Hubs = new(new ServerListResponse
-        {
-            Servers = [new ServerEntry { Players = 12, MaxPlayers = 50, Kind = ServerKind.Hub }],
-        }),
         Changelog = new(new ChangelogResponse
         {
             Unavailable = true,

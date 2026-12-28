@@ -53,24 +53,6 @@ internal static class GameAdditions
                 "/wiki/controls-and-hud", "View and control settings"),
         ]),
 
-        new("hub", "Community hubs", "Hubs support chat, activities and queues for matches.",
-        [
-            // docs/HUB.md; HubServer.Social.cs; HubPlayerList.cs.
-            new("hub-social", "Hub sessions", "Players can visit or host a hub as either a spy or a mercenary.",
-                ["Talk to everyone, your team or nearby players.", "Nearby voice gets quieter with distance.", "The player list provides individual mute and volume controls."],
-                "/wiki/social-hubs", "Hub guide"),
-
-            // docs/HUB.md, Activities; src/OpenScct.Server/Hub/HubActivities*.cs.
-            new("hub-activities", "Hub activities", "The hub includes a spy course, mercenary aim range and other activities.",
-                ["The course records completion times and the aim range records scores.", "Kick the plaza ball into a goal.", "Use character emotes or change the shared jukebox track."],
-                "/wiki/social-hubs", "Hub activities guide"),
-
-            // docs/HUB.md, Match pads; HubLaptopPanel; HubPads; HubMatches.
-            new("hub-matches", "Start and watch hub matches", "Enter a marked match area in the hub, then ready up to join its queue.",
-                ["Use the nearby laptop to choose a map, mode, teams and match rules.", "Bots can fill the remaining places when configured.", "Watch a running match as a spectator and return to the hub afterwards."],
-                "/wiki/social-hubs", "Hub match guide"),
-        ]),
-
         new("replays", "Match recordings", "Server recordings, the replay library and playback controls.",
         [
             // Committed docs/DEMOS.md, Saving your own matches; OnlineServer.Demos.
@@ -116,13 +98,13 @@ internal static class GameAdditions
                 ["Noise reduction, automatic microphone volume and a microphone test are available.", "Set volume or mute for individual players.", "Hosts choose team and lobby voice rules; echo cancellation is experimental."],
                 "/wiki/voice", "Voice settings and troubleshooting"),
 
-            // docs/HUD.md, Text chat; ModernChat; HubServer.Social.
-            new("text-chat", "Text chat", "Send messages to everyone or your team, with a Nearby channel in hubs.",
+            // docs/HUD.md, Text chat; ModernChat.
+            new("text-chat", "Text chat", "Send messages to everyone or your team.",
                 ["Scroll through recent messages while new messages arrive.", "Change channels without losing the message you are writing.", "Chat supports text selection, copy and paste."],
                 "/wiki/voice", "Chat and communication guide"),
 
             // docs/DISCORD.md; DiscordPresence._Ready and HandleJoin.
-            new("discord", "Discord activity and joining", "Show your current map, mode or hub on your Discord profile.",
+            new("discord", "Discord activity and joining", "Show your current map and mode on your Discord profile.",
                 ["Friends can use Join or Ask to Join for eligible games; password-protected servers still ask for their password.", "Requires the Discord desktop app on Windows.", "Turn the activity display on or off in the game's options."],
                 "/wiki/hosting", "Joining friends"),
         ]),
@@ -136,7 +118,7 @@ internal static class GameAdditions
 
             // docs/CONTENT-PACKS.md; ContentScreen; MapPickerView; committed docs/ONLINE.md, Missing maps.
             new("maps", "Map browsing and downloads", "Browse maps with pictures, search and playlist filters.",
-                ["Filter Stock, Enhanced, Community and 3v3 maps; search by name or short code.", "Choose a picture grid, a compact list or a thumbnail list, with one saved preference across map browsers.", "Download additional maps through the launcher or Content page; lobbies and hub queues can offer a missing map when a matching download is available."],
+                ["Filter Stock, Enhanced, Community and 3v3 maps; search by name or short code.", "Choose a picture grid, a compact list or a thumbnail list, with one saved preference across map browsers.", "Download additional maps through the launcher or Content page; lobbies can offer a missing map when a matching download is available."],
                 "/wiki/maps", "Map browsing and downloads"),
 
             // Committed docs/ONLINE.md, Joining, Hosting, Rejoining; WebsiteJoinService.

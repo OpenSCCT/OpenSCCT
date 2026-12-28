@@ -565,7 +565,7 @@ equally good:
 | Uu walked per spy and round | 9171 / 8170 | 9166 / 10362 | 8327 / 7903 | 9038 / 7255 |
 | Objectives taken, all rounds | 4 | 14 | 1 | 2 |
 
-A hosted lobby and each hub match draw a random match seed. A dedicated server uses the seed of its configuration.
+A hosted lobby draws a random match seed. A dedicated server uses the seed of its configuration.
 
 ### Defending the objectives (`MercDefence`, `MercAi.Defence.cs`)
 

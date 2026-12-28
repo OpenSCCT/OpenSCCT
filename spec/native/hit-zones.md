@@ -129,7 +129,7 @@ even without traces or lag compensation. A trace samples a copy: additional shot
 Prediction replay steps do not overwrite the last simulation pose. Time moving backward or a network reset
 clears the cached pose. Missing character data, missing collision bones
 and unknown contributing clips retain the complete reference-pose fallback. A fresh history starts at the clip's
-first sample; renderer-only hub emote overlays are not applied to combat geometry.
+first sample.
 
 Synthetic tests cover both teams, masks/global starts, mirror joint ordering, transitions, sparse trace queries,
 root locks, full-spine aim, bone directions and laser/shot checks. The Godot `roll-collision` smoke compares installed

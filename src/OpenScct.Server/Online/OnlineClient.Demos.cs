@@ -9,7 +9,6 @@ namespace OpenScct.Server.Online;
 public sealed partial class OnlineClient
 {
     internal const long MaxPersonalDemoBytes = DemoFile.MaxPersonalDemoBytes;
-    public const int HubDemoWaitSeconds = 300;
     private bool _recordDemos;
     private bool _demoCapability;
     private bool _trainingCapability;

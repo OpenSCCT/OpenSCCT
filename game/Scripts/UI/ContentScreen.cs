@@ -13,7 +13,7 @@ namespace OpenScctGame.UI;
 /// <summary>
 /// Content (OpenSCCT's own, docs/CONTENT-PACKS.md): the optional maps in OpenSCCT-Content, with what this
 /// computer has. Download, Update, Stop and Remove work as the launcher's Maps window does, through
-/// <see cref="ContentPacks"/>, so a download started here is the same one the lobby and the hub show.
+/// <see cref="ContentPacks"/>, so a download started here is the same one the lobby shows.
 /// </summary>
 public partial class ContentScreen : MenuPage
 {

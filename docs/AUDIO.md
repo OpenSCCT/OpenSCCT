@@ -233,7 +233,7 @@ runs and `SVM_AUDIO_MUTE=1` play nothing.
 Volume sliders (Options, Audio) each drive a bus under Master: sound effects (`SvmWorld`, `SvmFlat`, the reverb
 buses), objective sounds (`SvmObjective`: a 2D sound that `SoundRules.IsObjectiveJingle` names, the Jingl sounds of
 `Interface.Objectifs`; at 0 the script also drops the ClientSetMusic jingles, as bObjectiveSounds off does), in-game
-music (`SvmMusic`: a map's Song and the end of round music), menu music (`SvmMenuMusic`, also the hub's jukebox) and
+music (`SvmMusic`: a map's Song and the end of round music), menu music (`SvmMenuMusic`) and
 menu sounds (`SvmMenuSound`: button feedback, the join sound, the random map draw).
 
 `MenuFeedback`, installed by `App`, adds quiet button hover/focus and click sounds across menu pages and in-game

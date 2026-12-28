@@ -10,7 +10,7 @@ using OpenScct.Server;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// Downloads optional map packs and tracks active jobs so the lobby, hub and content screen share progress.
+/// Downloads optional map packs and tracks active jobs so the lobby and content screen share progress.
 /// </summary>
 public static class ContentPacks
 {
@@ -189,7 +189,7 @@ public static class ContentPacks
 
     /// <summary>
     /// Removes a downloaded map (its folder under packs\svmap and its entry) and forgets its finished download, so
-    /// the lobby and the hub offer it again. A running download is left alone.
+    /// the lobby offers it again. A running download is left alone.
     /// </summary>
     public static void Remove(string code)
     {

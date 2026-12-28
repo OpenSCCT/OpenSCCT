@@ -120,7 +120,7 @@ public sealed class MercShockImmunityTests
         pawn.Health = 0;
         Assert.False(MercShockImmunity.Capture(pawn).Active);
         pawn.Health = 100;
-        scene.Level.SetService(PlayRules.Hub);
+        scene.Level.SetService(new PlayRules { PawnsTakeDamage = false });
         Assert.False(MercShockImmunity.Capture(pawn).Active);
         scene.Level.SetService(PlayRules.Original);
         pawn.bHidden = true;

@@ -58,14 +58,14 @@ public sealed class CareerStatsTests
             var options = MasterTests.LocalOptions();
             var api = new AccountApi(options, reopened, signer, new ServerRegistry(options), _ => IPAddress.Loopback, TimeProvider.System);
             using var key = PlayerTicket.ImportPublicKey(signer.PublicKey)!;
-            var gate = new TicketGate();
             int[] Counts(string session)
             {
                 var context = new DefaultHttpContext();
                 context.Request.Headers.Authorization = "Bearer " + session;
                 var (signed, problem) = api.Ticket(context, "weapon-test");
                 Assert.Null(problem);
-                return Assert.IsType<PlayerTicket>(gate.Check(signed!, key, "weapon-test", DateTimeOffset.UtcNow, out _)).WeaponKills;
+                Assert.True(PlayerTicket.TryVerify(signed!, key, "weapon-test", DateTimeOffset.UtcNow, out PlayerTicket? ticket, out _));
+                return ticket!.WeaponKills;
             }
             int[] veteranCounts = Counts(first);
             Assert.Equal(30, veteranCounts[WeaponCareerCounters.IndexOf("Svm.M4A1S")]);

@@ -70,7 +70,7 @@ public static class OneHandedLayouts
     {
         string[] commands = moves.Select(m => layout.Bindings.GetValueOrDefault(m.From, "")).ToArray();
         foreach ((string from, _) in moves) layout.Bind(from, "");
-        // What the new keys did before (Hub shortcuts) goes where the commands came from.
+        // What the new keys did before goes where the commands came from.
         string[] displaced = moves.Select(m => layout.Bindings.GetValueOrDefault(m.To, "")).ToArray();
         for (int i = 0; i < moves.Length; i++)
         {

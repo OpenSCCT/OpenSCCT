@@ -216,8 +216,7 @@ public partial class PlayMenu : Node
 
     /// <summary>The gear picker for the local player's side (spec/additions/gear-change.md).</summary>
     private GearMenuModel? GearModel() =>
-        GearMenuModel.For(Session?.LocalController, SettingsStore.Current.Loadout,
-            string.Equals(Session?.Settings.Map, OpenScct.Server.Hub.HubK.MapName, StringComparison.OrdinalIgnoreCase));
+        GearMenuModel.For(Session?.LocalController, SettingsStore.Current.Loadout);
 
     /// <summary>Apply: the choice is saved, then the server is asked to put it on (now or at the next spawn).</summary>
     private void ApplyGear(GearMenuModel model)

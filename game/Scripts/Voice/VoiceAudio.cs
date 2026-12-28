@@ -40,7 +40,7 @@ public partial class VoiceAudio : Node
 
     /// <summary>
     /// The capture bus read this process frame, shared by every voice node: each one reading the capture effect itself
-    /// would split the samples between them (the hub's voice chat and the Options meter got a share each).
+    /// would split the samples between them (a voice chat and the Options meter would get a share each).
     /// </summary>
     private static float[] s_mono = [];
     private static int s_monoCount;

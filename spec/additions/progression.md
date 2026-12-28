@@ -45,8 +45,7 @@ is a port: there is no `[PortOf]` and no provenance tag. The numbers are origina
    bit + 1 in 16-31).
 8. **Shown to everyone.** The server passes `?SvmRank=` to the map login, `SGameInfo.Login` sets
    `PlayerReplicationInfo.SvmRank`, and `PlayerLookNet` replicates it to every client. The lobby gets it as its own
-   session line, `rank <id> <packed>`, after the player line (older clients ignore unknown lines). The hub does the
-   same from its ticket.
+   session line, `rank <id> <packed>`, after the player line (older clients ignore unknown lines).
 
 ## Where it shows
 
@@ -57,7 +56,6 @@ is a port: there is no `[PortOf]` and no provenance tag. The numbers are origina
 - Mission status (F8): the emblem and level before each name. Connected players (F10): a Rank column with the level
   tag ("P3 42"), as the page is bitmap text.
 - Kill feed: "(P3 42) Name" for ranked players.
-- Hub: the emblem beside the name tag and the level and title under it.
 - Results: the emblem beside each name; after the master has the round, "+640 XP" with its parts, the bar,
   "Level up!", new titles and "you can prestige".
 - Admin portal: a Rank column in Players; on a player, the rank, lifetime XP, best level, titles, the last round's

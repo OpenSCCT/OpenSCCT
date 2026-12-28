@@ -21,7 +21,7 @@ internal sealed record MatchRow(
 internal sealed record MatchPlayerRow(long MatchId, long? AccountId, string Name, int Team, int Score, int Kills, int Deaths, bool Bot,
     IReadOnlyDictionary<string, int> Feats, RecordedLoadout? Loadout = null, bool LeftEarly = false);
 
-/// <summary>One sample of what the master saw (players online, servers, hubs, relay sessions).</summary>
+/// <summary>One sample of what the master saw (players online, servers, relay sessions). Hubs are retired: new samples hold 0.</summary>
 internal sealed record MetricRow(long Time, int Players, int Servers, int Hubs, int RelaySessions);
 
 /// <summary>A server the master refuses (by server id or public address).</summary>

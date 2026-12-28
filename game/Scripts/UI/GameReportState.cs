@@ -4,11 +4,10 @@ namespace OpenScctGame.UI;
 
 /// <summary>Classifies a report without depending on Godot, user identity or connection addresses.</summary>
 internal readonly record struct GameReportState(bool Replay = false, bool Online = false, bool OnlineHost = false,
-    bool Hub = false, bool HubHost = false, bool Playing = false)
+    bool Playing = false)
 {
     public ReportSession Session => Replay ? ReportSession.Replay
         : Online ? OnlineHost ? ReportSession.OnlineHost : ReportSession.OnlineClient
-        : Hub ? HubHost ? ReportSession.HubHost : ReportSession.HubClient
         : Playing ? ReportSession.Offline : ReportSession.Menu;
 
     public static string? Side(int? team, bool spectator) => spectator ? "Spectator"

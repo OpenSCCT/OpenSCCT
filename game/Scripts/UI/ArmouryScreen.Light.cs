@@ -48,7 +48,7 @@ public partial class ArmouryScreen
         ProgressSourceBar.FollowSession(GetTree());
         _service = AccountService.Get(GetTree());
         _service.AppearanceChanged += OnAppearanceChanged;
-        // Over the lobby or the hub the page has nowhere else to go.
+        // Over the lobby the page has nowhere else to go.
         if (Closed is null)
         {
             _topBar = new LightTopBar(LightTab.Armoury, FocusTile);

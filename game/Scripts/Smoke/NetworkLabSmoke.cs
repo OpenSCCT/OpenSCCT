@@ -13,7 +13,6 @@ using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Server;
 using OpenScct.Server.Online;
-using OpenScctGame.Hub;
 using OpenScctGame.Online;
 using OpenScctGame.Options;
 using OpenScctGame.Play;
@@ -29,7 +28,7 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
     private readonly ConcurrentQueue<object> _serverSamples = new();
     private readonly HashSet<string> _done = new(StringComparer.Ordinal);
     private string _directory = "", _role = "", _map = "TestBox";
-    private bool _hub, _dedicated, _started, _launched, _stopping;
+    private bool _dedicated, _started, _launched, _stopping;
     private bool _loadingStalled;
     private int _loadDelay;
     private int _sampleIntervalMs = 100;
@@ -55,7 +54,6 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
     {
         if (_directory.Length == 0) Initialize();
         OnlineService online = OnlineService.Get(context.Tree);
-        HubService hub = HubService.Get(context.Tree);
         if (!_started)
         {
             if (context.Tree.CurrentScene is not Boot) return SmokeResult.Running;
@@ -70,27 +68,25 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
                     setup = setup with { SpyLives = lives.GetInt32(), MercLives = lives.GetInt32() };
                 if (config.RootElement.TryGetProperty("respawnSeconds", out var respawn) && respawn.GetInt32() >= 1)
                     setup = setup with { RespawnSeconds = respawn.GetInt32() };
-                bool ok = _hub ? hub.HostAndJoin(port, "LabHost", _hostTeam, loopbackOnly: true) : online.Host(new HostRequest
+                bool ok = online.Host(new HostRequest
                 {
                     Name = "Network lab", Port = port, MaxPlayers = capacity, Upnp = false, LoopbackOnly = true, LanPort = 0,
                     Setup = setup,
                 });
-                if (!ok) return SmokeResult.Fail(online.LastError ?? hub.LastError ?? "Host failed");
-                if (_hub) hub.Host!.Ticked += s => RecordServer(s.Host, "hub");
-                else online.Hosting!.Ticked += s => RecordServer(s.Host, s.Phase.ToString());
-                Atomic(Path.Combine(_directory, "listening.json"), new { port, hub = _hub });
+                if (!ok) return SmokeResult.Fail(online.LastError ?? "Host failed");
+                online.Hosting!.Ticked += s => RecordServer(s.Host, s.Phase.ToString());
+                Atomic(Path.Combine(_directory, "listening.json"), new { port });
             }
             else
             {
                 if (!File.Exists(Path.Combine(_directory, "listening.json"))) return SmokeResult.Running;
                 int joinPort = !host && !observer && config.RootElement.TryGetProperty("joinPort", out var redirected) ? redirected.GetInt32() : port;
                 string address = "127.0.0.1:" + joinPort;
-                if (_hub) hub.Join(address, SettingsStore.Current.PlayerName, observer ? _observerTeam : 1 - _hostTeam);
-                else online.Join(JoinTarget.FromAddress(address));
+                online.Join(JoinTarget.FromAddress(address));
             }
             _started = true;
         }
-        if (!_hub && online.Client is { State: OnlineClientState.Lobby } client)
+        if (online.Client is { State: OnlineClientState.Lobby } client)
         {
             int desiredTeam = host ? _hostTeam : observer ? _observerTeam : 1 - _hostTeam;
             if (client.Lobby.Local is { } local)
@@ -105,7 +101,7 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
                 _launched = true;
             }
         }
-        if (!host && !observer && !_loadingStalled && (_hub ? hub.Client?.Session.Map is not null : online.Client?.State == OnlineClientState.Loading))
+        if (!host && !observer && !_loadingStalled && online.Client?.State == OnlineClientState.Loading)
         {
             _loadingStalled = true;
             Atomic(Path.Combine(_directory, "guest-loading.json"), new { started = DateTimeOffset.UtcNow, milliseconds = _loadDelay });
@@ -149,7 +145,7 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
             _pendingInput = null;
         }
         while (_serverSamples.TryDequeue(out object? sample)) _server = sample;
-        ClientSession? session = _hub ? hub.Client?.Session : online.Client?.Session;
+        ClientSession? session = online.Client?.Session;
         if (_recordAnimationPhases && session is not null)
         {
             // A brief falling clip can fit between status writes. Retain each actually presented
@@ -176,7 +172,7 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
             object data = new
             {
                 role = _role, utc = DateTimeOffset.UtcNow, elapsed = context.ElapsedSeconds,
-                phase = _hub ? hub.Status : online.Client?.State.ToString(), ready = session?.ReportedWaiting,
+                phase = online.Client?.State.ToString(), ready = session?.ReportedWaiting,
                 results = online.Client?.Results,
                 onlineError = online.LastError,
                 lobby = online.Client?.State == OnlineClientState.Lobby ? online.Client.Lobby.Players.Select(p => new { p.Name, p.Team, p.Ready, p.Map }).ToArray() : null,
@@ -250,7 +246,7 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
                     maxLandingTransitionFoot = float.IsFinite(p.MaxLandingTransitionFoot) ? (float?)p.MaxLandingTransitionFoot : null,
                 }).ToArray(),
                 poseIssues = _inspector?.Issues.Select(i => new { area = i.Area.ToString(), i.Subject, i.FirstStep, i.Count, i.Message, i.WorstMessage }).ToArray(),
-                error = online.Client?.Error ?? hub.LastError ?? _root?.LoadError,
+                error = online.Client?.Error ?? _root?.LoadError,
                 controls = session?.LocalPlayer is SPlayerController pc ? new
                 {
                     grabAllowed = pc.GameReplicationInfo?.bAvlb_SPY_Grab, use = pc.bUsing, oldUse = pc.oldbUsing,
@@ -273,8 +269,7 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
             File.AppendAllText(Path.Combine(_directory, _role + "-trace.jsonl"), JsonSerializer.Serialize(data, Json) + "\n");
             if (host && !_dedicated)
             {
-                if (_hub) hub.Host?.Inspect(s => _serverSamples.Enqueue(Server(s.Host, "hub")));
-                else online.Hosting?.Inspect(s => _serverSamples.Enqueue(Server(s.Host, s.Phase.ToString())));
+                online.Hosting?.Inspect(s => _serverSamples.Enqueue(Server(s.Host, s.Phase.ToString())));
             }
         }
         foreach (string file in Directory.EnumerateFiles(Path.Combine(_directory, _role), "*.json").Order(StringComparer.Ordinal))
@@ -368,11 +363,10 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
                             }
                             catch (Exception e) { Ack(id, e.Message); }
                         }
-                        if (_hub) hub.Host!.Inspect(s => Place(s.Host));
-                        else online.Hosting!.Inspect(s => Place(s.Host));
+                        online.Hosting!.Inspect(s => Place(s.Host));
                         break;
                     case "place-at-panel":
-                        if (!host || _hub || _dedicated) throw new ArgumentException("Panel placement requires a regular listen host.");
+                        if (!host || _dedicated) throw new ArgumentException("Panel placement requires a regular listen host.");
                         string panelPlayer = command.GetProperty("player").GetString()!;
                         string panelEvent = command.GetProperty("event").GetString()!;
                         online.Hosting!.Inspect(s =>
@@ -402,7 +396,7 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
                         });
                         break;
                     case "sticky-camera":
-                        if (!host || _hub || _dedicated) throw new ArgumentException("Sticky-camera fixture requires a regular listen host.");
+                        if (!host || _dedicated) throw new ArgumentException("Sticky-camera fixture requires a regular listen host.");
                         var cameraPosition = JsonSerializer.Deserialize<float[]>(command.GetProperty("position").GetRawText())!;
                         if (cameraPosition.Length != 3 || cameraPosition.Any(v => !float.IsFinite(v))) throw new ArgumentException("Expected three finite camera coordinates.");
                         int cameraYaw = command.GetProperty("yaw").GetInt32();
@@ -439,7 +433,7 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
                         break;
                     case "self-damage":
                         // Controlled owner-to-server RPC fixture, used to retain an old request across respawn.
-                        if (_hub || _root?.Session?.LocalController is not { Pawn: SBasePawn } self)
+                        if (_root?.Session?.LocalController is not { Pawn: SBasePawn } self)
                             throw new InvalidOperationException("Self-damage requires a possessed regular-session player.");
                         int selfAmount = command.GetProperty("amount").GetInt32();
                         if (selfAmount is < 1 or > 1000) throw new ArgumentException("Damage must be 1 to 1000.");
@@ -447,7 +441,7 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
                         Ack(id, null);
                         break;
                     case "damage":
-                        if (!host || _hub) throw new ArgumentException("Damage fixtures require the regular-session host.");
+                        if (!host) throw new ArgumentException("Damage fixtures require the regular-session host.");
                         string victimName = command.GetProperty("player").GetString()!;
                         int amount = command.GetProperty("amount").GetInt32();
                         bool requireAirborne = command.TryGetProperty("requireAirborne", out var airborne) && airborne.GetBoolean();
@@ -489,7 +483,7 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
                         Ack(id, null);
                         break;
                     case "disable-camera":
-                        if (!host || _hub || _dedicated) throw new ArgumentException("Camera fixture requires a regular listen host.");
+                        if (!host || _dedicated) throw new ArgumentException("Camera fixture requires a regular listen host.");
                         string cameraViewer = command.GetProperty("player").GetString()!;
                         online.Hosting!.Inspect(s =>
                         {
@@ -505,7 +499,7 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
                         });
                         break;
                     case "ready-next-round":
-                        if (_hub || online.Client is not { State: OnlineClientState.Results } resultsClient)
+                        if (online.Client is not { State: OnlineClientState.Results } resultsClient)
                             throw new InvalidOperationException("The client is not at regular-session results.");
                         _launched = false;
                         _loadingStalled = false;
@@ -514,7 +508,7 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
                         break;
                     case "leave":
                         if (host) throw new InvalidOperationException("Use a guest for controlled leave/rejoin.");
-                        if (_hub) hub.Leave(); else online.Leave();
+                        online.Leave();
                         Ack(id, null);
                         break;
                     case "rejoin":
@@ -525,8 +519,7 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
                                 ? redirected.GetInt32() : cfg.RootElement.GetProperty("port").GetInt32();
                             string address = "127.0.0.1:" + port;
                             _loadingStalled = false;
-                            if (_hub) hub.Join(address, SettingsStore.Current.PlayerName, observer ? _observerTeam : 1 - _hostTeam);
-                            else online.Join(JoinTarget.FromAddress(address));
+                            online.Join(JoinTarget.FromAddress(address));
                         }
                         Ack(id, null);
                         break;
@@ -543,7 +536,7 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
         if (_stopping)
         {
             _pilot?.ReleaseAll();
-            if (_hub) hub.Leave(false); else online.Leave();
+            online.Leave();
             return SmokeResult.Pass("Controlled session closed; scenario assertions are in the lab runner report.");
         }
         return SmokeResult.Running;
@@ -564,7 +557,6 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
         _role = host ? "host" : secondObserver ? "observer2" : observer ? "observer" : "guest";
         using JsonDocument config = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, "config.json")));
         _map = config.RootElement.GetProperty("map").GetString()!;
-        _hub = config.RootElement.GetProperty("hub").GetBoolean();
         _dedicated = config.RootElement.TryGetProperty("dedicated", out var dedicated) && dedicated.GetBoolean();
         _loadDelay = config.RootElement.TryGetProperty("loadDelayMs", out var delay) ? Math.Clamp(delay.GetInt32(), 0, 75000) : 0;
         _sampleIntervalMs = config.RootElement.TryGetProperty("sampleIntervalMs", out var interval) ? Math.Clamp(interval.GetInt32(), 50, 1000) : 100;
@@ -576,7 +568,7 @@ public sealed class NetworkLabSmoke(bool host, bool observer = false, bool secon
             _observerTeam = secondSide.GetInt32();
         SettingsStore.Current.PlayerName = host ? "LabHost" : secondObserver ? "LabObserver2" : observer ? "LabObserver" : "LabGuest";
         OnlineSettings.Current.MasterUrl = "";
-        OnlineSettings.Current.HubListed = OnlineSettings.Current.HostListed = false;
+        OnlineSettings.Current.HostListed = false;
         Directory.CreateDirectory(Path.Combine(_directory, _role));
         Directory.CreateDirectory(Path.Combine(_directory, _role + "-acks"));
     }

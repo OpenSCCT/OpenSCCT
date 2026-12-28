@@ -13,10 +13,7 @@ public sealed class GameReportStateTests
         Assert.Equal(ReportSession.Offline, new GameReportState(Playing: true).Session);
         Assert.Equal(ReportSession.OnlineClient, new GameReportState(Online: true, Playing: true).Session);
         Assert.Equal(ReportSession.OnlineHost, new GameReportState(Online: true, OnlineHost: true).Session);
-        Assert.Equal(ReportSession.HubClient, new GameReportState(Hub: true, Playing: true).Session);
-        Assert.Equal(ReportSession.HubHost, new GameReportState(Hub: true, HubHost: true).Session);
-        Assert.Equal(ReportSession.OnlineClient, new GameReportState(Online: true, Hub: true).Session);
-        Assert.Equal(ReportSession.Replay, new GameReportState(Replay: true, Online: true, Hub: true).Session);
+        Assert.Equal(ReportSession.Replay, new GameReportState(Replay: true, Online: true).Session);
     }
 
     [Theory]

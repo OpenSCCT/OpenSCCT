@@ -33,7 +33,7 @@ public partial class RandomMapDialog
             int at = i;
             (MapPlaylist playlist, (string Id, string Title)[] maps) = _playlists[i];
             var row = new LightOptionRow("Playlist" + i, () => PickPlaylist(at));
-            row.Set(MapPickerView.PlaylistTitle(playlist), maps.Length.ToString(CultureInfo.InvariantCulture), quiet: maps.Length == 0);
+            row.Set(MapPlaylists.Title(playlist), maps.Length.ToString(CultureInfo.InvariantCulture), quiet: maps.Length == 0);
             if (playlist.Description.Length > 0) row.TooltipText += "\n" + playlist.Description;
             row.Disabled = maps.Length == 0;
             row.FocusMode = row.Disabled ? FocusModeEnum.None : FocusModeEnum.All;

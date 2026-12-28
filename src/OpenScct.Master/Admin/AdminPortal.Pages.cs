@@ -46,15 +46,13 @@ internal sealed partial class AdminPortal
     {
         long now = _store.Now;
         List<ServerView> servers = Snapshot();
-        int inGames = servers.Where(s => s.Kind == ServerKind.Game).Sum(s => s.People);
-        int inHubs = servers.Where(s => s.Kind == ServerKind.Hub).Sum(s => s.People);
         (int accounts, int newToday) = _store.CountAccounts(now - 86400);
         (long relayed, long introductions) = _udpStats();
         var body = new StringBuilder();
         body.Append("<div class=\"dashboard-metrics\">").Append(Tiles(
-            ("Players online", N(inGames + inHubs), $"{inGames} in games, {inHubs} in hubs"),
-            ("Servers", N(servers.Count(s => s.Kind == ServerKind.Game)),
-                $"{servers.Count(s => s.Kind == ServerKind.Hub)} hub(s), {servers.Count(s => !s.Listed)} unlisted"),
+            ("Players online", N(servers.Sum(s => s.People)), "On all registered servers"),
+            ("Servers", N(servers.Count),
+                $"{servers.Count(s => !s.Listed)} unlisted"),
             ("Accounts", N(accounts), $"{newToday} new in 24 hours"),
             ("Rounds in 24 hours", N(_store.CountMatches(now - 86400)), null),
             ("Relay", N(_registry.RelaySessionCount) + " sessions", $"{N(relayed)} packets relayed"),

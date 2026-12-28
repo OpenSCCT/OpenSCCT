@@ -56,9 +56,7 @@ public sealed class PresentationPerformanceSmoke : SmokeTest
                     channels[1].ClipFrame = 1 - frame;
                     a.AimBone = b.AimBone = channels[1].StartBone;
                     a.AimRotation = b.AimRotation = new Quaternion(Vector3.Up, frame * 0.1f);
-                    a.ExtraShift = b.ExtraShift = new Vector3(0, frame * 0.01f, 0);
                     a.Directions[a.AimBone] = b.Directions[b.AimBone] = (new Quaternion(Vector3.Right, frame), 0.2f);
-                    a.ExtraTurns[a.AimBone] = b.ExtraTurns[b.AimBone] = new Quaternion(Vector3.Forward, frame * 0.1f);
                     RootLock rootLock = (poses / 20) % 3 == 0 ? RootLock.Translation | RootLock.Yaw : RootLock.None;
                     a.Apply(channels, rootLock, 0.25f);
                     b.Apply(channels, rootLock, 0.25f);

@@ -659,8 +659,6 @@ public sealed class LightingDoc
     public OpenScct.Core.FRotator SkyRotation { get; private set; }
 
     public int SkyZone { get; private set; } = -1;
-    /// <summary>Original outdoor backdrop for authored maps, independent of legacy miniature sky zones.</summary>
-    public bool OutdoorSky { get; private set; }
 
     /// <summary>LevelInfo.GlowThreshold (224 when the map does not store it).</summary>
     public int GlowThreshold { get; private set; } = 224;
@@ -808,7 +806,6 @@ public sealed class LightingDoc
             }
         }
 
-        doc.OutdoorSky = MaterialsDoc.Bool(root, "outdoor_sky");
         if (root.TryGetProperty("sky", out JsonElement sky) && sky.ValueKind == JsonValueKind.Object)
         {
             doc.SkyLocation = Vec(sky, "location");

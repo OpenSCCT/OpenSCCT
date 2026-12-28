@@ -85,7 +85,7 @@ public sealed class MasterOptions
 
     /// <summary>
     /// Most relay sessions the players behind one address may hold (IPv6: one /64), so that one address cannot take the
-    /// whole relay. A full lobby or hub of relayed players behind one router (a campus, a mobile carrier) fits, with the
+    /// whole relay. A full lobby of relayed players behind one router (a campus, a mobile carrier) fits, with the
     /// sessions of the connections they just lost.
     /// </summary>
     public int MaxRelaySessionsPerAddress { get; set; } = 96;

@@ -118,7 +118,6 @@ public static class ControlActions
         A("screenshot", "Interface", "Take screenshot", "Save a picture of the screen to the screenshots folder. Works in matches and menus. If Windows opens its own capture tool instead, choose another key.", DefaultKeyLayout.ScreenshotCommand, DefaultKeyLayout.ScreenshotCommand),
         A("menu", "Interface", "Open game menu", "Open the in-game menu.", "ShowMenu", "ShowMenu"),
         A("quit", "Interface", "Quit shortcut (unavailable)", "This legacy shortcut has no active handler in the current build. Use the game menu to quit.", "Quit", "Quit") with { Available = false },
-        .. HubBindings.All.Select(h => A(h.Id, "Hub", h.Label, "Available while visiting a Hub. Emote choices apply while the emote menu is open.", h.Command, h.Command)),
     ];
 
     public const string PadPrefix = "Action:";

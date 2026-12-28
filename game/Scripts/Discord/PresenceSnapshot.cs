@@ -7,9 +7,7 @@ using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.SBase;
 using OpenScct.Server;
-using OpenScct.Server.Hub;
 using OpenScct.Server.Online;
-using OpenScctGame.Hub;
 using OpenScctGame.Online;
 using OpenScctGame.Play;
 using OpenScctGame.Play.Session;
@@ -43,7 +41,7 @@ public sealed record PresenceState
     public DiscordJoinSecret? Join { get; init; }
 }
 
-/// <summary>Reads the game's current state (the scene, the online visit, the hub, the match) into a <see cref="PresenceState"/>.</summary>
+/// <summary>Reads the game's current state (the scene, the online visit, the match) into a <see cref="PresenceState"/>.</summary>
 public static class PresenceSnapshot
 {
     public static PresenceState Build(SceneTree tree)
@@ -55,11 +53,6 @@ public static class PresenceSnapshot
         if (tree.Root.GetNodeOrNull<OnlineService>(OnlineService.NodeName) is { Client: { } client } online)
         {
             return Online(online, client, round);
-        }
-
-        if (tree.Root.GetNodeOrNull<HubService>(HubService.NodeName) is { Client: { } hub } hubService)
-        {
-            return Hub(hubService, hub, round);
         }
 
         if (round?.Session is { } session)
@@ -74,7 +67,6 @@ public static class PresenceSnapshot
                 ServerBrowserScreen => "Browsing servers",
                 HostScreen => "Setting up a game",
                 LobbyScreen => "Setting up an offline match",
-                HubScreen => "Looking for a hub",
                 Options.OptionsMenu => "In the options",
                 ResultsScreen => "Looking at the results",
                 _ => "In the menus",
@@ -87,7 +79,7 @@ public static class PresenceSnapshot
         LobbyState lobby = client.Lobby;
         string server = lobby.ServerName.Length > 0 ? lobby.ServerName : client.Target.Name;
         string game = Game(lobby.Setup.Mode, MapTitles.Of(online.Catalog.Maps, client.CurrentMap ?? lobby.Setup.Map));
-        DiscordJoinSecret? join = online.InHubMatch ? null : OnlineJoin(online, client);
+        DiscordJoinSecret? join = OnlineJoin(online, client);
         var state = new PresenceState
         {
             PartyId = PartyId(join?.ToString() ?? "server:" + server),
@@ -112,36 +104,6 @@ public static class PresenceSnapshot
             default:
                 return state with { Details = "Joining " + server, State = game };
         }
-    }
-
-    private static PresenceState Hub(HubService service, HubClient hub, PlayRoot? round)
-    {
-        string name = hub.ServerName.Length > 0 ? hub.ServerName : service.Address;
-        DiscordJoinSecret? join = service.Host is null && DiscordJoinSecret.Shareable(service.Address)
-            ? new DiscordJoinSecret(DiscordJoinKind.Hub, service.Address)
-            : null;
-        int players = 1;
-        if (hub.LocalPlayer?.GameReplicationInfo is { } gri)
-        {
-            players = Math.Max(1, CountPlayers(gri));
-        }
-
-        string? side = hub.Team switch
-        {
-            0 => "spy",
-            1 => "merc",
-            _ => null,
-        };
-        return new PresenceState
-        {
-            Details = "In the hub: " + name,
-            State = round is null ? "Arriving" : side == "merc" ? "Mercenary" : side == "spy" ? "Spy" : "Looking around",
-            Side = round is null ? null : side,
-            PartyId = PartyId(join?.ToString() ?? "hub:" + name),
-            PartySize = players,
-            PartyMax = Math.Max(hub.MaxPlayers, players),
-            Join = join,
-        };
     }
 
     private static PresenceState Offline(PlaySession session)
@@ -175,20 +137,6 @@ public static class PresenceSnapshot
         }
 
         return (side, line);
-    }
-
-    private static int CountPlayers(GameReplicationInfo gri)
-    {
-        int count = 0;
-        foreach (PlayerReplicationInfo? pri in gri.PRIArray)
-        {
-            if (pri is { bDeleteMe: false, bOnlySpectator: false })
-            {
-                count++;
-            }
-        }
-
-        return count;
     }
 
     /// <summary>

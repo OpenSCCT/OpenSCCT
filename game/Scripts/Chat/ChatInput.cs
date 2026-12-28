@@ -21,7 +21,7 @@ public sealed class SessionChatLink(OpenScct.Server.ClientSession client) : ICha
     public void Send(EChatScope scope, string text) => client.SendChat(scope, text);
 }
 
-/// <summary>The shared chat composer's input and gameplay-focus boundary for matches and the hub.</summary>
+/// <summary>The shared chat composer's input and gameplay-focus boundary for matches.</summary>
 public partial class ChatInput : CanvasLayer, IHudOverlay
 {
     public const string SayPrefix = "Say ";
@@ -45,19 +45,10 @@ public partial class ChatInput : CanvasLayer, IHudOverlay
     public QuickChatMenu QuickChat { get; } = new();
     public ChatTranscript Transcript { get => Panel.Transcript; set => Panel.Transcript = value; }
     public Func<double> Clock { get => Panel.Clock; set => Panel.Clock = value; }
-    public bool AllowNearby { get => Panel.AllowNearby; set => Panel.AllowNearby = value; }
-    public bool HubLayout { get => Panel.HubLayout; set => Panel.HubLayout = value; }
     public IChatLink? Link { get; set; }
     public PlayInput? PlayInput { get; set; }
-
-    /// <summary>A hub can send through its existing channel router instead of the match link.</summary>
-    public Action<ChatChannel, string>? SendMessage { get; set; }
     public Func<bool>? CanOpen { get; set; }
     public Func<bool>? VisibilityAllowed { get; set; }
-
-    /// <summary>The hub supplies its own chat stream; do not also display the match relay's copy.</summary>
-    public bool ReceiveMatchMessages { get; set; } = true;
-    public bool AllowEnterShortcut { get; set; } = true;
     public bool IsOpen { get; private set; }
     public static ChatInput? Typing { get; private set; }
     public EChatScope Scope => Panel.Channel == ChatChannel.Team ? EChatScope.TeamSay : EChatScope.Say;
@@ -85,7 +76,7 @@ public partial class ChatInput : CanvasLayer, IHudOverlay
 
         IsOpen = true;
         Typing = this;
-        Panel.Channel = channel == ChatChannel.Nearby && !AllowNearby ? ChatChannel.All : channel;
+        Panel.Channel = channel;
         Panel.Draft = "";
         _pointerWas = Pointer.Mode;
         if (PlayInput is { } input)
@@ -170,22 +161,19 @@ public partial class ChatInput : CanvasLayer, IHudOverlay
     {
         Sent.Add((EChatScope.TeamSay, text));
         if (Sent.Count > 64) Sent.RemoveAt(0);
-        if (SendMessage is { } send) send(ChatChannel.Team, text);
-        else Link?.Send(EChatScope.TeamSay, text);
+        Link?.Send(EChatScope.TeamSay, text);
     }
 
     private void OnSubmitted(string draft)
     {
         if (!IsOpen) return;
-        ChatChannel channel = Panel.Channel;
         EChatScope scope = Scope;
         string text = Clean(draft);
         Close();
         if (text.Length == 0) return;
         Sent.Add((scope, text));
         if (Sent.Count > 64) Sent.RemoveAt(0);
-        if (SendMessage is { } send) send(channel, text);
-        else Link?.Send(scope, text);
+        Link?.Send(scope, text);
     }
 
     private static string Clean(string text)
@@ -217,7 +205,7 @@ public partial class ChatInput : CanvasLayer, IHudOverlay
                 return;
             }
             EChatScope? scope = ik is null ? null : CommandOf(ik);
-            bool enter = AllowEnterShortcut && @event is InputEventKey enterKey && Code(enterKey) is Key.Enter or Key.KpEnter &&
+            bool enter = @event is InputEventKey enterKey && Code(enterKey) is Key.Enter or Key.KpEnter &&
                 !enterKey.AltPressed && !enterKey.CtrlPressed && !enterKey.MetaPressed &&
                 (ik is null || (input.Bindings?.Actions(ik).Count ?? 0) == 0);
             if (scope is null && !enter) return;

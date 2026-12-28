@@ -20,24 +20,6 @@ internal sealed record CliOptions
           --master <url>    with --online: list on this master (never the original's or Reloaded's)
           --key <text>      with --master: the master's invite key
 
-        Hub (an OpenSCCT addition; docs/HUB.md):
-          --hub             run a hub server on the Hub map (up to 50 players unless --max says; UDP port 28886 unless --port says)
-          --hub --config <file>  take the hub's name, port, maxPlayers, motd, maps and master from this
-                            JSON file (the online server's format; rotation and lobby fields are ignored)
-          --name <text>     with --hub: the hub's name
-          --motd <text>     with --hub: a line shown to each player who joins
-          --master <url>    with --hub: list the hub on this master (in its hub list)
-          --key <text>      with --master: the master's invite key
-          --server-key <k>  with --master: the trusted-server key the master's admin gave (an official hub)
-          --unlisted        with --master: register but stay off the list (join by address or id)
-          --region <text>   with --master: where the hub stands (EU, US...), shown in the hub list
-          --no-interest     with --hub: replicate without interest management (for comparison)
-          --report <s>      with --hub or --hub-bots: seconds between measurement lines (default 10)
-          --report-file <f> with --hub: also append the measurement lines to this file
-          --hub-bots <n>    run n hub bot clients against --connect (or 127.0.0.1:--port) and report
-          --connect <addr>  with --hub-bots: the hub's address
-          --threads <n>     with --hub-bots: threads the bots run on (default 4)
-
         Single map server (tests and measurements):
           --port <n>        UDP port to listen on (default 28888)
           --max <n>         maximum players (default 4)
@@ -122,47 +104,14 @@ internal sealed record CliOptions
 
     public string? MasterKey { get; init; }
 
-    /// <summary>The trusted-server key for the master (<c>--server-key</c>).</summary>
-    public string? ServerKey { get; init; }
-
-    /// <summary>The region shown in the lists (<c>--region</c>), or null.</summary>
-    public string? Region { get; init; }
-
-    /// <summary>Register with the master but stay off its list.</summary>
-    public bool Unlisted { get; init; }
-
-    /// <summary>Run a hub server.</summary>
-    public bool Hub { get; init; }
-
-    /// <summary>Hub bots to run against <see cref="Connect"/>, or 0.</summary>
-    public int HubBots { get; init; }
-
-    public string? Connect { get; init; }
-
-    public int Threads { get; init; } = 4;
-
-    public bool NoInterest { get; init; }
-
-    public double ReportSeconds { get; init; } = 10;
-
-    public string? ReportFile { get; init; }
-
-    public string? Motd { get; init; }
-
     /// <summary><c>--priority</c>: the process priority class name (Reloaded's switch), or null.</summary>
     public string? Priority { get; init; }
 
     /// <summary><c>--affinity</c>: the CPUs the process may run on (a mask or a list), or null.</summary>
     public string? Affinity { get; init; }
 
-    /// <summary>--max was given.</summary>
-    public bool MaxGiven { get; init; }
-
-    /// <summary>--port was given (a hub otherwise takes its own default port, HubK.DefaultPort).</summary>
-    public bool PortGiven { get; init; }
-
-    /// <summary>The online server: a config file or <c>--online</c>, and not a hub (a hub reads the config itself).</summary>
-    public bool IsOnline => (Online || Config is not null) && !Hub;
+    /// <summary>The online server: a config file or <c>--online</c>.</summary>
+    public bool IsOnline => Online || Config is not null;
 
     public static bool TryParse(string[] args, out CliOptions options, out string? error)
     {
@@ -184,15 +133,6 @@ internal sealed record CliOptions
                     continue;
                 case "--online":
                     options = options with { Online = true };
-                    continue;
-                case "--hub":
-                    options = options with { Hub = true };
-                    continue;
-                case "--no-interest":
-                    options = options with { NoInterest = true };
-                    continue;
-                case "--unlisted":
-                    options = options with { Unlisted = true };
                     continue;
             }
 
@@ -229,10 +169,10 @@ internal sealed record CliOptions
                     options = options with { Affinity = value };
                     break;
                 case "--port" when TryInt(value, 1, 65535, out int port):
-                    options = options with { Port = port, PortGiven = true };
+                    options = options with { Port = port };
                     break;
                 case "--max" when TryInt(value, 1, 64, out int max):
-                    options = options with { MaxPlayers = max, MaxGiven = true };
+                    options = options with { MaxPlayers = max };
                     break;
                 case "--map" when value.Length > 0:
                     options = options with { Map = value };
@@ -281,30 +221,6 @@ internal sealed record CliOptions
                     break;
                 case "--key" when value.Length > 0:
                     options = options with { MasterKey = value };
-                    break;
-                case "--region" when value.Length is > 0 and <= 16:
-                    options = options with { Region = value };
-                    break;
-                case "--server-key" when value.Length > 0:
-                    options = options with { ServerKey = value };
-                    break;
-                case "--hub-bots" when TryInt(value, 1, 64, out int bots):
-                    options = options with { HubBots = bots };
-                    break;
-                case "--connect" when value.Length > 0:
-                    options = options with { Connect = value };
-                    break;
-                case "--threads" when TryInt(value, 1, 64, out int threads):
-                    options = options with { Threads = threads };
-                    break;
-                case "--report" when double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double report) && report > 0:
-                    options = options with { ReportSeconds = report };
-                    break;
-                case "--report-file" when value.Length > 0:
-                    options = options with { ReportFile = value };
-                    break;
-                case "--motd" when value.Length > 0:
-                    options = options with { Motd = value };
                     break;
                 default:
                     error = $"Bad value '{value}' for {arg}.";

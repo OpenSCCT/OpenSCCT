@@ -192,7 +192,7 @@ public partial class OnlineVoiceChat : Node
         }
     }
 
-    /// <summary>The options' Voice page into <paramref name="into"/> (the hub's voice reads it too).</summary>
+    /// <summary>The options' Voice page into <paramref name="into"/>.</summary>
     public static void CopySettings(GameSettings s, VoiceSettings into)
     {
         ArgumentNullException.ThrowIfNull(s);

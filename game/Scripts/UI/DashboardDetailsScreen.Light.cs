@@ -45,7 +45,7 @@ public partial class DashboardDetailsScreen
 
     private void BuildAnnouncement()
     {
-        _frame!.Behind.AddChild(new LightBackdrop(MainMenu.LightPicture(GetTree())));
+        _frame!.Behind.AddChild(new LightBackdrop(LightBackdrop.MenuPicture));
         var column = new VBoxContainer { Name = "Announcement", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _announcement = _frame.Text(column, "AnnouncementText", string.Empty, (18, 22, 26), UiLight.Text);
         _status = _frame.Note(column, "FeedStatus", string.Empty);

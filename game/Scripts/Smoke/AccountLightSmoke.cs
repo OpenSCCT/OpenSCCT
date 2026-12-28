@@ -4,7 +4,6 @@ using System.Linq;
 using Godot;
 using OpenScct.Net.Discovery;
 using OpenScct.Project;
-using OpenScctGame.Hub;
 using OpenScctGame.Online;
 using OpenScctGame.Options;
 using OpenScctGame.Play;
@@ -38,7 +37,6 @@ public sealed class AccountLightSmoke : SmokeTest
     [
         "no-master", "signed-out", "refused", "notice", "waiting", "pick-name", "change-name", "loading", "failed", "legacy", "signed-in", "conflict", "prestige",
         "prestige-confirm", "master", "new", "news", "news-old", "news-loading", "news-none", "announcement", "announcement-none", "help", "help-match", "help-failed",
-        "hub", "hub-none",
     ];
 
     private readonly List<string> _problems = [];
@@ -75,7 +73,7 @@ public sealed class AccountLightSmoke : SmokeTest
                 return ++_size < Sizes.Length ? Go(1) : Go(2);
             case 2:
                 // An open page follows the window from ultrawide to 5:4 and back.
-                string[] live = ["signed-in", "signed-out", "news", "help", "hub"];
+                string[] live = ["signed-in", "signed-out", "news", "help"];
                 if (_frames == 1) Open(tree, live[_state], Ultrawide);
                 if (_frames == SettleFrames) Resize(tree, Tall);
                 if (_frames == SettleFrames * 2)
@@ -93,8 +91,6 @@ public sealed class AccountLightSmoke : SmokeTest
                 return UseNews(tree);
             case 5:
                 return UseHelp(tree);
-            case 6:
-                return UseHub(tree);
             default:
                 return UseRound(context);
         }
@@ -152,19 +148,8 @@ public sealed class AccountLightSmoke : SmokeTest
             }, text => _copied = text), matchContinues: state == "help-match")!;
             if (state == "help-failed") Press(help, "SuggestFeature");
         }
-        else if (state.StartsWith("hub", StringComparison.Ordinal)) FrontEnd.Show(tree, Hub(state == "hub-none" ? 0 : 9));
         else FrontEnd.Show(tree, Account(state));
     }
-
-    /// <summary>The hub's page with made-up hubs. The first is official and full, the last is far down the list.</summary>
-    internal static HubScreen Hub(int count) => new()
-    {
-        Preview = [.. Enumerable.Range(0, count).Select(i => new ServerEntry
-        {
-            Id = "hub" + i, Name = i == 0 ? "OpenSCCT hub Frankfurt" : "Hub number " + i, Region = i % 2 == 0 ? "eu" : string.Empty,
-            Address = string.Empty, Players = i == 0 ? 32 : i, MaxPlayers = 32, Trusted = i == 0, Dedicated = i == 1,
-        })],
-    };
 
     internal static AccountScreen Account(string state)
     {
@@ -220,8 +205,6 @@ public sealed class AccountLightSmoke : SmokeTest
             "news-loading" or "news-none" => ["ReleaseTitle", "AllReleases"],
             "announcement" => ["AnnouncementText", "FeedStatus"],
             "announcement-none" => ["AnnouncementText"],
-            "hub" => ["HubList", "Hub_hub0", "RefreshHubs", "PlayerName", "Side", "Address", "JoinHub", "Listed", "HostHub", "HelpFeedbackButton"],
-            "hub-none" => ["NoHubs", "RefreshHubs", "JoinHub", "HostHub"],
             _ => ["SuggestFeature", "ExistingIssues", "Documentation", "Contribute", "Development", "PullRequests", "NewPullRequest", "SessionDetails", "CopyDetails"],
         };
         foreach (string name in needs) Expect(Shown(page, name), where + "missing " + name);
@@ -368,45 +351,6 @@ public sealed class AccountLightSmoke : SmokeTest
         Press(tree, Key.Enter);
         Expect(tree.CurrentScene is MainMenu, "Back did not leave the announcement");
         return Go(5);
-    }
-
-    private SmokeResult UseHub(SceneTree tree)
-    {
-        if (_frames == 1) Open(tree, "hub", Sizes[0]);
-        if (_frames < SettleFrames) return SmokeResult.Running;
-        if (tree.CurrentScene is not HubScreen page) return Fail(tree, "the hub's page left by itself");
-        bool listed = OnlineSettings.Current.HubListed;
-        if (_frames == SettleFrames)
-        {
-            Expect(Focus(tree) == "Hub_hub0", "the hub's page opened on " + Focus(tree));
-            Tabs(tree, ["Side_0", "JoinHub", "HostHub", "Back", "TabHome", "Hub_hub0"]);
-            Press(tree, Key.Enter);
-            Expect(Find<Label>(page, "HeadNote").Text == "You cannot join OpenSCCT hub Frankfurt: it is full.", "a full hub says " + Find<Label>(page, "HeadNote").Text);
-            Press(tree, Key.Up);
-            Find<Control>(page, "Hub_hub8").GrabFocus();
-            Press(page, "Side_1");
-            Press(page, "Listed");
-            Expect(OnlineSettings.Current.HubListed != listed, "the hub list switch did nothing");
-            Press(page, "Listed");
-            Expect(OnlineSettings.Current.HubListed == listed, "the hub list switch did not go back");
-            Find<Control>(page, "Address").GrabFocus();
-            Press(tree, Key.Down);
-            Expect(Focus(tree) == "JoinHub", "Down from the address went to " + Focus(tree));
-            Press(tree, Key.Up);
-            Expect(Focus(tree) == "Address", "Up to the address went to " + Focus(tree));
-            Find<LineEdit>(page, "Address").Text = "not an address:99999999";
-            Press(page, "JoinHub");
-            Expect(Find<Label>(page, "HeadNote").Text.Length > 0 && tree.CurrentScene == page, "a wrong address was not refused with words");
-            Find<Control>(page, "Hub_hub8").GrabFocus();
-            return SmokeResult.Running;
-        }
-
-        if (_frames < SettleFrames * 2) return SmokeResult.Running;
-        Expect(Find<Control>(page, "HubScroll").GetGlobalRect().Grow(1f).Encloses(Find<Control>(page, "Hub_hub8").GetGlobalRect()), "the last hub did not scroll into view");
-        Find<Control>(page, "Address").GrabFocus();
-        Press(tree, Key.Escape);
-        Expect(tree.CurrentScene is MainMenu, "Escape did not leave the hub's page");
-        return Go(7);
     }
 
     private SmokeResult UseHelp(SceneTree tree)

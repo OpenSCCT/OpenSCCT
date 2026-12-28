@@ -48,7 +48,7 @@ public sealed record OnlineServerSettings
 
     /// <summary>
     /// Network profile of each round's server (<see cref="ServerSettings.Profile"/>): Stock by default; the dedicated
-    /// server, the hub's matches and the game's own host choose Enhanced.
+    /// server and the game's own host choose Enhanced.
     /// </summary>
     public NetProfile Profile { get; init; } = NetProfile.Stock;
 
@@ -72,16 +72,6 @@ public sealed record OnlineServerSettings
 
     /// <summary>Players needed before a dedicated lobby launches on its own.</summary>
     public int MinPlayersToLaunch { get; init; } = 2;
-
-    /// <summary>
-    /// Dedicated servers: launch with the players there once this many seconds have passed since the session opened,
-    /// even when fewer than <see cref="MinPlayersToLaunch"/> came (0: wait). An OpenSCCT addition for the hub's
-    /// matches (spec/additions/hub.md), whose players are told to come and may not all make it.
-    /// </summary>
-    public float LaunchAfterSeconds { get; init; }
-
-    /// <summary>Players are ready as soon as they join the lobby (the hub's matches: the pad was the ready check).</summary>
-    public bool ReadyOnJoin { get; init; }
 
     /// <summary>Seconds between the launch and the travel (the lobby's countdown, launchMatchNow).</summary>
     public float LaunchCountdownSeconds { get; init; } = 0f;
@@ -1137,8 +1127,7 @@ public sealed partial class OnlineServer : IDisposable
         }
 
         int humans = CountHumans(spectators: false);
-        bool waitedLongEnough = Settings.LaunchAfterSeconds > 0 && humans > 0 && _now - _phaseStart >= (long)(Settings.LaunchAfterSeconds * Second);
-        if (!_botPreparationFailed && AutoLaunch && (humans >= Math.Max(1, Settings.MinPlayersToLaunch) || waitedLongEnough) && LaunchProblem() is null)
+        if (!_botPreparationFailed && AutoLaunch && humans >= Math.Max(1, Settings.MinPlayersToLaunch) && LaunchProblem() is null)
         {
             StartCountdown();
         }
@@ -1893,7 +1882,6 @@ public sealed partial class OnlineServer : IDisposable
                 Rank = same?.Rank ?? PlayerRanks.Checked(UcOptions.ParseOption(options, "SvmTitle"), ticket, hostAccount),
                 IsAdmin = masterAdmin || (dropped?.Token == token && token != 0 && dropped is { Player.IsAdmin: true }),
                 IsHost = host,
-                Ready = Settings.ReadyOnJoin,
                 Team = spectator ? SessionProtocol.SpectatorTeam
                     : dropped is not null ? dropped.Team
                     : (byte)(requested is 0 or 1 && !(Setup.AutoBalance && CountTeam((byte)requested) > CountTeam((byte)(1 - requested)))

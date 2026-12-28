@@ -33,18 +33,6 @@
       }
     },
     {
-      "name": "hub-rejoin",
-      "description": "Hub visitor leaves and rejoins through an asymmetric impaired link with fresh possession.",
-      "parameters": {
-        "Hub": true,
-        "Scenario": "rejoin",
-        "NetworkProfile": "asymmetric",
-        "Seed": 913,
-        "HostFps": 30,
-        "GuestFps": 144
-      }
-    },
-    {
       "name": "aquarius-automatic-fire",
       "description": "Remote rifle burst against a crouched target and reload agree with authority on ammunition.",
       "parameters": {

@@ -238,7 +238,7 @@ public sealed class PadSettings
     /// <summary>The pad bind held for the second clutch (the merc's).</summary>
     public const string ClutchTwoAction = "Clutch2";
 
-    /// <summary>The prefix of a binding that presses a key directly (the hub's own keys, which are not layout commands).</summary>
+    /// <summary>The prefix of a binding that presses a key directly.</summary>
     public const string KeyPrefix = "Key:";
 
     public const string WallLaserAction = "Pad:walllaser";
@@ -446,21 +446,13 @@ public sealed class PadSettings
         {
             if (saved.TryGetValue(control, out string? action))
             {
-                // Swap weapon went with the carried pistols.
-                clean[control] = action is null or "Action:swapweapon" ? "" : action;
+                // Swap weapon went with the carried pistols, the hub's actions with the hub.
+                clean[control] = action is null or "Action:swapweapon" || action.StartsWith("Action:hub_", StringComparison.Ordinal) ? "" : action;
             }
         }
 
         return clean;
     }
-}
-
-/// <summary>The shared display mode of the map browsers.</summary>
-public enum MapBrowserView
-{
-    PictureGrid = 0,
-    List = 1,
-    ThumbnailList = 2,
 }
 
 /// <summary>
@@ -803,7 +795,7 @@ public sealed class GameSettings
     [JsonPropertyName("music_volume")]
     public float MusicVolume { get; set; } = 0.5f;
 
-    /// <summary>The menus' music (main menu, lobby, the hub's jukebox). A file without it takes <c>music_volume</c>.</summary>
+    /// <summary>The menus' music (main menu, lobby). A file without it takes <c>music_volume</c>.</summary>
     [JsonPropertyName("menu_music_volume")]
     public float MenuMusicVolume { get; set; } = 0.5f;
 
@@ -1026,18 +1018,6 @@ public sealed class GameSettings
     // Default to all installed maps; retain the player's saved playlist choice.
     public string ActiveMapPlaylist { get; set; } = "All";
 
-    /// <summary>The saved display mode shared by all map browsers.</summary>
-    [JsonPropertyName("map_view")]
-    public MapBrowserView MapView { get; set; } = MapBrowserView.PictureGrid;
-
-    /// <summary>Compatibility with callers that choose between the original grid and text list.</summary>
-    [JsonIgnore]
-    public bool MapListView
-    {
-        get => MapView == MapBrowserView.List;
-        set => MapView = value ? MapBrowserView.List : MapBrowserView.PictureGrid;
-    }
-
     // ---- Discord -------------------------------------------------------------------------------------------
 
     /// <summary>Shows what the player is doing on their Discord profile, with Join for friends (docs/DISCORD.md).</summary>
@@ -1164,7 +1144,6 @@ public sealed class GameSettings
         ShadowQuality = LookSettings.Range(ShadowQuality, 0.5f, 16f);
         PostQuality = Math.Clamp(PostQuality, 0, 1);
         if (!Enum.IsDefined(SmokeQuality)) SmokeQuality = ResponsiveSmokeQuality.Medium;
-        if (!Enum.IsDefined(MapView)) MapView = MapBrowserView.PictureGrid;
         ScoreboardSplitTeamSize = Math.Clamp(ScoreboardSplitTeamSize, 1, 4);
         MsaaSamples = MsaaSamples <= 2 ? 2 : MsaaSamples <= 4 ? 4 : 8;
         HackAlpha = Math.Clamp(HackAlpha, 0, 255);
@@ -1258,12 +1237,6 @@ public sealed class GameSettings
     {
         using JsonDocument document = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
         GameSettings s = JsonSerializer.Deserialize<GameSettings>(json, Json) ?? new GameSettings();
-        // The old Boolean is read only when the new choice is absent, independent of the file's key order.
-        if (document.RootElement.ValueKind == JsonValueKind.Object &&
-            !document.RootElement.TryGetProperty("map_view", out _) &&
-            document.RootElement.TryGetProperty("map_list_view", out JsonElement legacyMapList) &&
-            legacyMapList.ValueKind is JsonValueKind.True or JsonValueKind.False)
-            s.MapListView = legacyMapList.GetBoolean();
         s.PreserveControllerProfile(document.RootElement);
         s.Upgrade(document.RootElement);
         s.Clamp();

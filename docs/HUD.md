@@ -216,7 +216,7 @@ stays full. After that state ends, any remaining timed cooldown appears. An acti
 the server clears protection. Timer resets and extensions update immediately.
 
 This is a canvas element, so scope and camera-network pages retain it. It follows HUD hiding and screen-effect
-washes, and is absent for dead players, spectators, end-game screens and social hubs. No floating world label
+washes, and is absent for dead players, spectators and end-game screens. No floating world label
 is added; other players read the remaining proportion from the merc's body effect. Spies have no immunity
 countdown or body effect; their combat immunity still applies. Headshot shutdown hides the merc's own
 readout while the authoritative immunity countdown continues. Original headshots add HUD disruption, not extra
@@ -310,7 +310,7 @@ session/controller replacement, match restart or backwards time, and expire whil
 Smoke and sticky-camera sleeps use additive `SGameMessages` switches 62/63 with attacker/victim PRIs and are
 published once by the authority for a valid gas-exposure episode; the RPC format is unchanged.
 
-**Console and chat.** Live matches and the hub use the shared native `ChatPanel`, with structured sender/channel
+**Console and chat.** Live matches use the shared native `ChatPanel`, with structured sender/channel
 information and 64-message `ChatTranscript` history. The original `HudConsole` drawing remains a fallback for
 legacy callers; ordinary system messages join the modern transcript without replacing objective or kill notifications.
 
@@ -342,7 +342,7 @@ survives respawns but is not persisted across connections.
 
 Talk (F5 by default) opens All chat, TeamTalk (F6) opens Team chat, and an unassigned Enter also opens All chat.
 Tab cycles the send channel while preserving the draft; Enter sends and closes, Escape discards and closes.
-Matches offer All/Team and the hub also offers Nearby. The native editor supports normal selection, caret
+Matches offer All/Team. The native editor supports normal selection, caret
 movement and copy/paste, with a 100-character message-body limit. Opening it releases the pointer and clears and
 blocks gameplay input; closing restores the prior input/capture state without overriding another menu.
 
@@ -358,14 +358,14 @@ The client sends `ControlMessage.Chat(scope, text)` on the control channel; the 
 original's rules (spectators may not chat unless dead and the voice mode allows it, a shared budget of 260
 characters a second, team lines to the sender's team) and sends each recipient a chat message with the sender's id,
 name and team. The display preserves that metadata for channel labels and team-coloured names and renders user
-text literally. The hub retains `/l`, emotes, chat muting and overhead bubbles. No optimistic local echoes are
+text literally. No optimistic local echoes are
 added. Spec: [spec/hud/chat.md](../spec/hud/chat.md); UI smoke: `modern-chat` (captures via `SVM_PLAY_SHOTS`).
 
 Admin announcements, moderation notices and command replies also appear as System entries. `OnlineService`
 forwards the session's separate system-message stream and buffers notices received while the match loads;
 ordinary player messages retain their existing receive path. Server announcements preserve the admin portal's
 150-character text, and legacy servers' duplicate announcement copies are combined into one complete row.
-Targeted replies remain private. Hub admin notices continue through `HubClient.ChatAdded`.
+Targeted replies remain private.
 
 ## Developer console
 
@@ -743,7 +743,7 @@ the HUD tab retains their display modes, metrics, graphs and appearance settings
 Previously saved telemetry positions remain the baseline for existing profiles.
 Crosshair retains its dedicated editor. World-space markers,
 damage washes and gameplay vision effects are outside this editor.
-Passive chat follows the role layout in matches and the hub; deliberately opening
+Passive chat follows the role layout in matches; deliberately opening
 the composer still shows it even if passive chat is hidden. The native composer
 uses the edited position and size, fitted to the available screen.
 The preview expands into available space; on narrow screens Layout tools collapses

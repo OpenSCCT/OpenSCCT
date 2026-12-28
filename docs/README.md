@@ -16,7 +16,6 @@ the Godot and Unreal modernisations, with source code, tools and progress report
 | Use the website, account or privacy settings | [Player hub](PLAYER-HUB.md) |
 | Understand stats and progression | [Player stats](PLAYER-STATS.md) |
 | View the scoreboard and past matches | [Scoreboards and match history](SCOREBOARD.md) |
-| Use the in-game hub | [Hub](HUB.md) |
 | Practice or play with bots | [Training](TRAINING.md), [AI bots](AI.md) |
 | Choose a mode | [Game modes](MODES.md) |
 | Record or watch a match | [Demos](DEMOS.md) |

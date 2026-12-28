@@ -94,4 +94,4 @@ rather than individual frames. This prevents neighboring frames from the same ma
 
 Capture writers and perception sampling fail independently of gameplay. An incomplete/oversized companion is
 abandoned, while the replay can still finish and be watched. Server retention and local cache housekeeping keep
-the companion with its replay. A hub wait may expire before both files arrive; a completed replay remains saved.
+the companion with its replay. A completed replay remains saved without its companion.

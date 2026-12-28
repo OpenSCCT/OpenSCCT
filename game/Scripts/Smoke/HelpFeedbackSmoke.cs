@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using Godot;
 using OpenScct.Project;
-using OpenScctGame.Hub;
 using OpenScctGame.Options;
 using OpenScctGame.Play;
 using OpenScctGame.Play.Session;
@@ -18,7 +17,7 @@ public sealed class HelpFeedbackSmoke : SmokeTest
     public override string Name => TestName;
     private static readonly Vector2I[] Sizes = [new(800, 600), new(1280, 720), new(3840, 2160)];
     private static readonly ReportSession[] Sessions = [ReportSession.Offline, ReportSession.OnlineHost,
-        ReportSession.OnlineClient, ReportSession.HubHost, ReportSession.HubClient, ReportSession.Replay];
+        ReportSession.OnlineClient, ReportSession.Replay];
     private static readonly (string Name, ProjectDestination Destination)[] Links =
     [
         ("SuggestFeature", ProjectDestination.FeatureRequest),
@@ -68,8 +67,8 @@ public sealed class HelpFeedbackSmoke : SmokeTest
             case 0:
                 if (_entry is null || !_entry.IsVisibleInTree()) return SmokeResult.Fail(label + "help entry is missing");
                 if (!new Rect2(Vector2.Zero, Sizes[_size]).Encloses(_entry.GetGlobalRect())) return SmokeResult.Fail(label + "help entry is outside the window");
-                if (_case < 4) Shot("entry-" + _case);
-                if (_case == 5) Shot("longest-menu");
+                if (_case < 3) Shot("entry-" + _case);
+                if (_case == 4) Shot("longest-menu");
                 _entry.GrabFocus();
                 _entry.EmitSignal(Button.SignalName.Pressed);
                 break;
@@ -113,7 +112,7 @@ public sealed class HelpFeedbackSmoke : SmokeTest
                 Press("CopyDetails");
                 if (_copied != ProjectLinks.EnvironmentDetails(_help!.Context) || !_copied.Contains("Source: OpenSCCT game", StringComparison.Ordinal))
                     return SmokeResult.Fail(label + "copy details lost the displayed context");
-                if (_case >= 4 && _help.Context.Session != Sessions[_case - 4])
+                if (_case >= 3 && _help.Context.Session != Sessions[_case - 3])
                     return SmokeResult.Fail(label + "play session role was lost");
                 if (_case is 1 or 2 && _help.Context.Session != (_case == 1 ? ReportSession.OnlineHost : ReportSession.OnlineClient))
                     return SmokeResult.Fail(label + "lobby role was lost");
@@ -172,7 +171,7 @@ public sealed class HelpFeedbackSmoke : SmokeTest
                 _page = null;
                 _lobby = null;
                 _phase = 0;
-                if (++_case == 4 + Sessions.Length) { _case = 0; _size++; }
+                if (++_case == 3 + Sessions.Length) { _case = 0; _size++; }
                 break;
         }
         return error is null ? SmokeResult.Running : SmokeResult.Fail(label + error);
@@ -204,22 +203,16 @@ public sealed class HelpFeedbackSmoke : SmokeTest
             if (_lobby.CanControl) menu.Parameters!.Load(menu.Parameters.Setup with { TimeLimit = 7 });
             ((LineEdit)menu.FindChild("ChatLine", true, false)).Text = "Unsent chat survives help";
         }
-        else if (_case == 3)
-        {
-            var menu = new HubScreen { HelpActions = _actions };
-            _viewport.AddChild(menu); _page = menu; _entry = menu.HelpButton;
-            ((LineEdit)menu.FindChild("Address", true, false)).Text = "private-hub.invalid";
-        }
         else
         {
-            ReportSession session = Sessions[_case - 4];
+            ReportSession session = Sessions[_case - 3];
             var menu = new InGameMenu
             {
                 Now = () => 2, HelpActions = _actions,
                 HelpContext = new ReportContext { Source = ReportSource.Game, Version = "smoke+prefill", Platform = "Test OS / x64",
                     Session = session, Map = "TestBox & Annex", Mode = "Story", Side = session == ReportSession.Replay ? "Spectator" : "Spy" },
             };
-            menu.Model.Open(new InGameMenuContext(session is ReportSession.OnlineHost or ReportSession.HubHost,
+            menu.Model.Open(new InGameMenuContext(session == ReportSession.OnlineHost,
                 session == ReportSession.Offline ? InGameMenuNet.None : InGameMenuNet.Lan, MatchBegun: true, Lives: 3), 0);
             menu.Acted += _ => _gameActions++;
             _viewport.AddChild(menu); _page = menu; _entry = menu.HelpButton;
@@ -240,8 +233,6 @@ public sealed class HelpFeedbackSmoke : SmokeTest
             !_lobby.Members.First(p => p.IsLocal).Ready || lobby.Parameters!.Setup.TimeLimit != (_lobby.CanControl ? 7 : 10) || _lobby.Setup.TimeLimit != 10 ||
             ((LineEdit)lobby.FindChild("ChatLine", true, false)).Text != "Unsent chat survives help"))
             return "help changed lobby membership, ready state, draft settings or unsent chat";
-        if (_page is HubScreen hub && ((LineEdit)hub.FindChild("Address", true, false)).Text != "private-hub.invalid")
-            return "help changed the hub form";
         return null;
     }
 

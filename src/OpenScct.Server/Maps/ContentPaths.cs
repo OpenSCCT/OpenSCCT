@@ -8,7 +8,7 @@ namespace OpenScct.Server;
 /// <summary>
 /// Where an installed game finds its content, set once at start. The launcher builds the player's content from
 /// their own install into one folder laid out as svmbuild writes it (<c>shared/</c>, <c>svmap/</c>) and starts the
-/// game with <c>--svm-content=&lt;folder&gt;</c> (or SVM_CONTENT); the maps a release ships itself (the hub and the
+/// game with <c>--svm-content=&lt;folder&gt;</c> (or SVM_CONTENT); the maps a release ships itself (the
 /// test maps) are in <c>maps/</c> next to the exe. A checkout keeps finding <c>.content</c> and <c>fixtures</c> as
 /// before: every lookup tries these folders first and then its own.
 /// </summary>

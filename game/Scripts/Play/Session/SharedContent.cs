@@ -6,7 +6,7 @@ namespace OpenScctGame.Play.Session;
 
 /// <summary>
 /// Finds the shared content packs (characters, render pack, fx, audio) a map folder plays with. A converted map sits in
-/// <c>.content/svmap/&lt;Map&gt;</c> with <c>.content/shared</c> two folders up; a map kept in the repository (the hub and
+/// <c>.content/svmap/&lt;Map&gt;</c> with <c>.content/shared</c> two folders up; a map kept in the repository (the
 /// test maps in <c>fixtures/</c>) has no shared folder beside it, so it uses the checkout's <c>.content/shared</c>.
 /// </summary>
 public static class SharedContent
@@ -37,7 +37,7 @@ public static class SharedContent
             return beside;
         }
 
-        // A map shipped with an installed build (the hub): the content the launcher built.
+        // A map shipped with an installed build: the content the launcher built.
         if (ContentPaths.Shared is { } content)
         {
             return content;

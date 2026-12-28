@@ -43,9 +43,6 @@ public partial class OnlineService : Node
     private int _loadingFrames;
     private readonly Queue<(ChatLine? Chat, string Text)> _pendingRoundNotices = new();
     private ClientSession? _noticeSession;
-    private Action<string?>? _hubReturn;
-    private bool _hubPlayed;
-    private long _hubDemoWaitStarted = -1;
 
     /// <summary>The visit's server on the master and its password, remembered with a round (RejoinService).</summary>
     private string? _visitMasterId;
@@ -172,83 +169,6 @@ public partial class OnlineService : Node
         }, _clock.NowMicroseconds));
     }
 
-    /// <summary>True while the visit is a hub pad's match (its end goes back to the hub, not to the main menu).</summary>
-    public bool InHubMatch => _hubReturn is not null;
-
-    /// <summary>
-    /// Joins a hub pad's match (docs/HUB.md "Match pads"): the session the hub opened, on the side it gave, with its
-    /// join token as the password. When the round is over (the results, after the end banner), the visit fails or the
-    /// player leaves, the visit ends and <paramref name="back"/> runs with a line for the hub (the hub service joins
-    /// the hub again).
-    /// </summary>
-    public void JoinFromHub(JoinTarget target, string password, int team, Action<string?> back, string? ticket = null)
-    {
-        ArgumentNullException.ThrowIfNull(target);
-        ArgumentNullException.ThrowIfNull(back);
-        AccountService.Get(GetTree()).PrepareAppearance(() => JoinFromHubPrepared(target, password, team, back, ticket));
-    }
-
-    private void JoinFromHubPrepared(JoinTarget target, string password, int team, Action<string?> back, string? ticket)
-    {
-        ArgumentNullException.ThrowIfNull(target);
-        ArgumentNullException.ThrowIfNull(back);
-        EndVisit();
-        LastError = null;
-        _hubReturn = back;
-        _hubPlayed = false;
-        _hubDemoWaitStarted = -1;
-        // Team 255 watches as a spectator; the ticket (a match on the hub's master) brings the account's name.
-        int preferred = team == SessionProtocol.SpectatorTeam ? team : team == 1 ? 1 : 0;
-        StartVisit(new OnlineClient(target, ClientSettings(password, ticket: ticket) with
-        {
-            PreferredTeam = preferred, ReconnectSeconds = ReconnectSeconds, RefreshTarget = RouteOf(target.MasterId),
-        }, _clock.NowMicroseconds));
-    }
-
-    /// <summary>Ends a hub match's visit and hands back to the hub.</summary>
-    private void ReturnToHub(string? note)
-    {
-        Action<string?>? back = _hubReturn;
-        _hubReturn = null;
-        EndVisit();
-        GD.Print("SVM_HUB back to the hub: " + (note ?? string.Empty));
-        back?.Invoke(note);
-    }
-
-    /// <summary>The hub match's own moves between states; true when it handled the state (the visit went back to the hub).</summary>
-    private bool HubMatchState(OnlineClient client, OnlineClientState state)
-    {
-        switch (state)
-        {
-            case OnlineClientState.Loading or OnlineClientState.Match:
-                _hubPlayed = true;
-                return false;
-            case OnlineClientState.Results:
-            case OnlineClientState.Lobby when _hubPlayed:
-                if (client.PendingDemoSave)
-                {
-                    if (_hubDemoWaitStarted < 0) _hubDemoWaitStarted = _clock.NowMicroseconds;
-                    if (_clock.NowMicroseconds - _hubDemoWaitStarted < OnlineClient.HubDemoWaitSeconds * 1_000_000L) return false;
-                    ReturnToHub(client.PendingTrainingSave
-                        ? "Replay saved. Its training data download did not finish within five minutes; returning to the pads without the incomplete training file."
-                        : "The demo download did not finish within five minutes. Back at the pads; the incomplete demo was not saved.");
-                    return true;
-                }
-                ReturnToHub("The match is over. Back at the pads." + (client.RecordDemos ? " " + client.DemoRecordingStatus : ""));
-                return true;
-            case OnlineClientState.Failed:
-                ReturnToHub(_hubPlayed
-                    ? "The match connection ended: " + (client.Error ?? "the server closed.")
-                    : "Could not join the match: " + (client.Error ?? "no answer from its server."));
-                return true;
-            case OnlineClientState.Left:
-                ReturnToHub("You left the match.");
-                return true;
-            default:
-                return false;
-        }
-    }
-
     /// <summary>Hosts a game: the listen server, then the host's own player in its lobby. False with <see cref="LastError"/> on failure.</summary>
     public bool Host(HostRequest request)
     {
@@ -308,12 +228,6 @@ public partial class OnlineService : Node
     /// <summary>Leaves the visit (and stops hosting), back to the main menu.</summary>
     public void Leave()
     {
-        if (_hubReturn is not null)
-        {
-            ReturnToHub("You left the match.");
-            return;
-        }
-
         RejoinService.Get(GetTree()).LeftByChoice();
         EndVisit();
         FrontEnd.ShowMainMenu(GetTree());
@@ -440,8 +354,6 @@ public partial class OnlineService : Node
     private void ShowState(OnlineClient client)
     {
         OnlineClientState state = client.State;
-        // Recheck after download progress even while the results/lobby screen's state stays the same.
-        if (_hubReturn is not null && HubMatchState(client, state)) return;
         if (state == _shownState)
         {
             return;
@@ -457,7 +369,7 @@ public partial class OnlineService : Node
 
         _shownState = state;
         SceneTree tree = GetTree();
-        if (Hosting is null && _hubReturn is null)
+        if (Hosting is null)
         {
             // A round of someone else's server is remembered, so the game can offer to rejoin it after a drop.
             RejoinService.Get(tree).Follow(client, state, _visitMasterId, _visitPassword);

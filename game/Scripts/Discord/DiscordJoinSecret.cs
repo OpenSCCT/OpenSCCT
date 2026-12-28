@@ -2,17 +2,16 @@ using System;
 
 namespace OpenScctGame.Discord;
 
-/// <summary>Where a Discord Join goes: a server listed on the master, a server by address, or a hub by address.</summary>
+/// <summary>Where a Discord Join goes: a server listed on the master, or a server by address.</summary>
 public enum DiscordJoinKind
 {
     Master,
     Address,
-    Hub,
 }
 
 /// <summary>
-/// The join secret on the player's Discord status (docs/DISCORD.md): "oscct1|m|&lt;master server id&gt;",
-/// "oscct1|a|&lt;host:port&gt;" or "oscct1|h|&lt;host:port&gt;". Discord hands it only to friends the player let in.
+/// The join secret on the player's Discord status (docs/DISCORD.md): "oscct1|m|&lt;master server id&gt;" or
+/// "oscct1|a|&lt;host:port&gt;". Older builds also sent "h" (a hub), which is ignored now: never reuse it. Discord hands it only to friends the player let in.
 /// A listed server goes by its master id so friends reach it the way the browser does (NAT punch, relay, tickets).
 /// A server with a password carries "mp" or "ap" instead (<see cref="NeedsPassword"/>): the password itself never goes
 /// to Discord; the friend's game asks for it. Older builds do not know those kinds and ignore the Join.
@@ -24,12 +23,7 @@ public sealed record DiscordJoinSecret(DiscordJoinKind Kind, string Value, bool 
     /// <summary>Discord's limit on a join secret.</summary>
     private const int MaxLength = 128;
 
-    public override string ToString() => Prefix + "|" + Kind switch
-    {
-        DiscordJoinKind.Master => "m",
-        DiscordJoinKind.Hub => "h",
-        _ => "a",
-    } + (NeedsPassword && Kind != DiscordJoinKind.Hub ? "p" : string.Empty) + "|" + Value;
+    public override string ToString() => Prefix + "|" + (Kind == DiscordJoinKind.Master ? "m" : "a") + (NeedsPassword ? "p" : string.Empty) + "|" + Value;
 
     /// <summary>The secret's text, or null when it would not fit Discord's limit.</summary>
     public string? Format()
@@ -55,7 +49,6 @@ public sealed record DiscordJoinSecret(DiscordJoinKind Kind, string Value, bool 
         {
             "m" or "mp" => DiscordJoinKind.Master,
             "a" or "ap" => DiscordJoinKind.Address,
-            "h" => DiscordJoinKind.Hub,
             _ => null,
         };
         return kind is { } k ? new DiscordJoinSecret(k, parts[2].Trim(), parts[1].EndsWith('p')) : null;

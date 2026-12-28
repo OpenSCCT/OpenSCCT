@@ -142,7 +142,7 @@ public sealed class RenderMap
 
     /// <summary>
     /// The shared packs of a map folder: .content/shared beside .content/svmap/&lt;Map&gt;, else the checkout's (maps kept
-    /// in fixtures/, such as the hub), else the export's or project's default.
+    /// in fixtures/), else the export's or project's default.
     /// </summary>
     public static string SharedRootOf(string mapFolder) =>
         OpenScctGame.Play.Session.SharedContent.FindRoot(mapFolder) ?? Characters.SkeletalModel.DefaultSharedRoot();
@@ -534,8 +534,6 @@ public static class MapBuilder
         map.MeshSpheres.Flush();
         map.RdGeometry?.Finish();
         map.RdWorld?.Finish();
-        OutdoorScenery.Build(map);
-        OutdoorGroundcover.Build(map);
         LoadTimer.Mark("build.outdoor");
         if (options.GameplayObjects)
         {

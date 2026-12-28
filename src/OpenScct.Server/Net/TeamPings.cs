@@ -5,7 +5,6 @@ using OpenScct.Core.Engine;
 using OpenScct.Game.AI;
 using OpenScct.Game.SBase;
 using OpenScct.Net;
-using OpenScct.Server.Hub;
 using OpenScct.Server.Online;
 
 namespace OpenScct.Server;
@@ -25,7 +24,7 @@ public readonly record struct TeamPingMark(int SenderId, byte Team, TeamPingKind
 public sealed partial class ServerHost
 {
     private SGameInfo? TeamPingGame => World.Level.Info.Game is SGameInfo
-        { GameReplicationInfo.GameMode: not EGameMode.GM_MercDeathMatch } game && game is not SHubGameInfo ? game : null;
+        { GameReplicationInfo.GameMode: not EGameMode.GM_MercDeathMatch } game ? game : null;
 
     private void OfferTeamPings(NetConnection connection)
     {

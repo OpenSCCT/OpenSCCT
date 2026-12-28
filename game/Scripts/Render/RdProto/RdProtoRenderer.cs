@@ -69,14 +69,6 @@ public partial class RdProtoRenderer : Node
     {
         if (RdProtoGeometry.InFrame)
         {
-            if (_map.Lighting.OutdoorSky)
-            {
-                // Godot's sky pass needs its own background mode: such a map stays with Godot.
-                GD.Print("SVM_RD_PROTO in-frame: off (outdoor sky), " + _map.MapId);
-                SetProcess(false);
-                return;
-            }
-
             // Godot keeps drawing everything but the merged cells: they leave the main view (the shadow cameras still
             // draw them) and this renderer draws them from the camera's compositor between Godot's depth pre-pass and
             // its opaque pass. The environment keeps the background, so that pass loads what was drawn here.

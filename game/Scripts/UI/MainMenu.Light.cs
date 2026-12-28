@@ -26,9 +26,6 @@ public partial class MainMenu
     /// <summary>What the large action does now.</summary>
     private enum LightAction { Rejoin, QuickJoin, Bots }
 
-    /// <summary>The maps whose loading pictures suit the page, best first: dark rooms with a clear pool of light.</summary>
-    internal static readonly string[] BackdropMaps = ["StroD", "TermD", "ClubS"];
-
     private const int ShownSessions = 3;
     private bool? _lightCompact, _lightTight;
     private LightBackdrop? _backdrop;
@@ -37,7 +34,7 @@ public partial class MainMenu
     private VBoxContainer? _left, _right, _messagePanel;
     private Label? _heading, _messageTitle, _messageText, _sessionsTitle, _version, _selectKey, _quitKey;
     private Control? _sessionsHeader, _selectHint;
-    private LightRow? _primary, _bots, _find, _host, _hub, _address, _training, _notNow;
+    private LightRow? _primary, _bots, _find, _host, _address, _training, _notNow;
     private LightButton? _retry, _notice;
     private readonly List<LightSessionRow> _sessionRows = [];
     private readonly List<LightButton> _footerLinks = [];
@@ -64,7 +61,7 @@ public partial class MainMenu
         MapCatalog maps = service.Catalog.Maps;
         _installedMaps = maps.ListMaps().Count(m => maps.GetCatalogEntry(m.Id)?.Kind is not (MapKind.Menu or MapKind.Training));
         _botMap = BotSetup(maps).Map;
-        _backdrop = new LightBackdrop(LightPicture(GetTree()));
+        _backdrop = new LightBackdrop(LightBackdrop.MenuPicture);
         PageCanvas.AddChild(_backdrop);
         // This page's own tab only marks where the player is.
         _topBar = new LightTopBar(LightTab.Home, () => _primary?.GrabFocus());
@@ -87,13 +84,6 @@ public partial class MainMenu
         ShowLight();
         Button? restore = _rejoin.Offer is null && InitialFocus is { } focus ? FindChild(focus, true, false) as Button : null;
         (restore is { Disabled: false } && restore.IsVisibleInTree() ? restore : _primary)?.GrabFocus();
-    }
-
-    /// <summary>The loading picture behind this menu, for other pages with little on them. Null without the original content.</summary>
-    internal static Texture2D? LightPicture(SceneTree tree)
-    {
-        MapCatalog maps = OnlineService.Get(tree).Catalog.Maps;
-        return BackdropMaps.Select(m => MapImages.Loading(maps, m, merc: false, seed: 0)).FirstOrDefault(p => p is not null);
     }
 
     private void LeaveLight()
@@ -124,7 +114,6 @@ public partial class MainMenu
         _bots = Row("PlayBots", PlayAgainstBots);
         _find = Row("FindGame", () => FrontEnd.ShowServerBrowser(GetTree()));
         _host = Row("Host", () => FrontEnd.ShowHost(GetTree()));
-        _hub = Row("Hub", () => OpenScctGame.Hub.HubScreen.Show(GetTree()));
         _address = Row("JoinAddress", () => FrontEnd.ShowJoinWithIp(GetTree()));
         _address.Set("Join by address", "For a server you know");
         _training = Row("Training", () => TutorialsScreen.Show(GetTree()));
@@ -331,17 +320,14 @@ public partial class MainMenu
         _find!.Set("Find a session", offline ? "On your local network" : looking ? "Looking…" : waiting.Count > 0
             ? string.Create(CultureInfo.InvariantCulture, $"{open:N0} to join") : open > 0
             ? string.Create(CultureInfo.InvariantCulture, $"{open:N0} open, nobody in yet") : "None open");
-        _host!.Set("Create a session", offline ? "For your local network" : waiting.Count > 0 || looking
-            ? MenuSessions.Count(_installedMaps, "map", "maps") + " installed" : "Others can join you");
-        MenuActivity hubs = _data.Hubs is { Unavailable: false, Value: { } h } ? MenuDashboardModel.Activity(h, ServerKind.Hub) : default;
-        _hub!.Set("Visit the hub", hubs.Sessions == 0 ? _data.Hubs.Value is null ? string.Empty : "None open"
-            : hubs.Players == 0 ? "Nobody there yet" : MenuSessions.Count(hubs.Players, "player", "players") + " there");
+        // Not who can join: the next page also makes offline sessions.
+        _host!.Set("Create a session", MenuSessions.Count(_installedMaps, "map", "maps") + " installed");
         (int done, int total) = TrainingDone();
         _training!.Set(done == 0 ? "Start training" : done < total ? "Continue training" : "Training",
             string.Create(CultureInfo.InvariantCulture, $"{done} of {total} maps done"));
 
         LightRow[] rows = offline ? [_find, _host, _address!, _training]
-            : waiting.Count > 0 ? [_find, _host, _hub] : [_host, _find, _hub, _training];
+            : waiting.Count > 0 ? [_find, _host, _training] : [_host, _find, _training];
         IEnumerable<LightRow> shown = rows;
         if (_action != LightAction.Bots) shown = shown.Prepend(_bots);
         if (_action == LightAction.Rejoin) shown = shown.Where(r => r != _training).Prepend(_notNow!);
@@ -391,8 +377,8 @@ public partial class MainMenu
         {
             bool noServer = OnlineSettings.Current.MasterUrl.Length == 0;
             _messageTitle!.Text = noServer ? "No session server is set" : "Can’t reach the session server";
-            _messageText!.Text = noServer ? "Online sessions, the hub and your account need one. Set its address when you create a session."
-                : "Online sessions, the hub and your account need it. Check your internet connection. If that works, the server may be down.";
+            _messageText!.Text = noServer ? "Online sessions and your account need one. Set its address when you create a session."
+                : "Online sessions and your account need it. Check your internet connection. If that works, the server may be down.";
             _retry!.Text = _data!.Games.Loading ? "Trying…" : "Try again";
             SetShown(_retry, !noServer);
         }

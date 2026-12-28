@@ -786,7 +786,7 @@ public sealed partial class OnlineClient : IDisposable
             options += "?SvmId=" + Clean(Settings.InstallId);
         }
 
-        // 255 asks for a spectator's place (a hub player watching a pad's match).
+        // 255 asks for a spectator's place.
         if (Settings.PreferredTeam is 0 or 1 or SessionProtocol.SpectatorTeam)
         {
             options += "?Team=" + Settings.PreferredTeam.ToString(CultureInfo.InvariantCulture);

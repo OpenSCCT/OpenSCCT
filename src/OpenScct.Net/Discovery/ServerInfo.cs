@@ -65,7 +65,7 @@ public sealed record ServerInfo
     /// <summary>Only signed-in players (with a master ticket) may join.</summary>
     public bool RequireAccounts { get; init; }
 
-    /// <summary>A hub (docs/HUB.md), not a game server: flag bit 4, which older readers ignore.</summary>
+    /// <summary>A hub of a version up to 0.8.175, not a game server: flag bit 4, not to be reused.</summary>
     public bool IsHub { get; init; }
 
     /// <summary>A practice server (spec/reloaded/FEATURES.md rl:net.practice): flag bit 8, which older readers ignore.</summary>

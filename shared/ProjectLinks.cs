@@ -11,7 +11,7 @@ internal enum ProjectDestination
 }
 
 internal enum ReportSource { Game, Launcher, Website }
-internal enum ReportSession { Menu, Offline, OnlineHost, OnlineClient, HubHost, HubClient, Replay }
+internal enum ReportSession { Menu, Offline, OnlineHost, OnlineClient, Replay }
 
 /// <summary>Only these product details may enter a report URL. Never pass account, address, connection or log data.</summary>
 internal sealed record ReportContext
@@ -85,8 +85,6 @@ internal static class ProjectLinks
                 ReportSession.Offline => "Offline",
                 ReportSession.OnlineHost => "Online host",
                 ReportSession.OnlineClient => "Online client",
-                ReportSession.HubHost => "Hub host",
-                ReportSession.HubClient => "Hub client",
                 ReportSession.Replay => "Replay",
                 _ => null,
             });

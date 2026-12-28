@@ -60,8 +60,8 @@ The historical `index.json` on the `main` branch is available at
 - `maps`:
   - `id` is `<category>/<code>`, where category is one of: `stock`, `original`, `community`, `enhanced`, `recovered`, `ports`.
   - `code` is the map's package name. It is also the svmap folder name and the name the game's catalog uses.
-  - `contentHash` is `MapCatalog.ContentHashOf`: the first 16 hex characters of the manifest's sim hash. This is what lobbies and the hub compare, so a client can tell whether its copy matches without downloading.
-  - `full` is everything the game needs to play the map. `sim` is `manifest.json` and `sim/` only, which is what a dedicated server or hub needs.
+  - `contentHash` is `MapCatalog.ContentHashOf`: the first 16 hex characters of the manifest's sim hash. This is what lobbies compare, so a client can tell whether its copy matches without downloading.
+  - `full` is everything the game needs to play the map. `sim` is `manifest.json` and `sim/` only, which is what a dedicated server needs.
   - `version` is the pack's version: SemVer, bumped for every republish of the same code.
 - The published index also carries `treeSha256` (spots unchanged packs), `generator` (the svmbuild or editor that
   made the pack) and `source.kind` (`install`, `repo` or `release` for a converted map, `authored` for a map made in
@@ -69,7 +69,7 @@ The historical `index.json` on the `main` branch is available at
   (`{"recommended": n}`) and `tags`; the game reads those from the map itself once it is installed.
 - **Duplicate codes:** a code may appear in two categories (`community/EDE64` and `recovered/EDE64`). A client takes
   the entry whose `contentHash` matches, else the first of stock, original, enhanced, recovered, ports, community
-  (`ContentIndex.FindMap`), so a player and a hub agree. Maps without `modes` (Entry, Lobby, the Double Agent ports
+  (`ContentIndex.FindMap`), so a player and a server agree. Maps without `modes` (Entry, Lobby, the Double Agent ports
   with no player starts) are not offered for play.
 - Unknown fields are ignored. Missing optional fields: `title` falls back to `code`, `modes` to empty, `sim` to `full`.
 
@@ -120,7 +120,7 @@ its multiplayer compatibility hash.
 | Who | Root | Layout |
 | --- | --- | --- |
 | Game (launcher install) | `%LOCALAPPDATA%\OpenSCCT\packs` | `svmap/<code>/`, `shared/`, `installed.json`, `downloads/` |
-| Dedicated server / hub | `<server>/packs` (or `--content-packs <dir>`) | the same |
+| Dedicated server | `<server>/packs` (or `--content-packs <dir>`) | the same |
 
 `installed.json` lists each installed pack: id, code, version, archive sha256, kind (`full` or `sim`) and when it was
 installed.

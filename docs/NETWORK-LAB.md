@@ -1,7 +1,7 @@
 # Network test lab
 
 [tools/network-lab.ps1](../tools/network-lab.ps1) launches separate game processes over loopback UDP, using the
-regular session or Hub code. `-Dedicated` adds a server process and connects the host
+regular session code. `-Dedicated` adds a server process and connects the host
 view over UDP too. `-Windowed` renders off screen without taking focus.
 
 These runs test controlled network conditions on one machine. Use the
@@ -62,13 +62,12 @@ pwsh tools/network-lab.ps1 -Action Run -Dedicated -Map AquaE -Scenario death -Li
 # Actual airborne damage; cannot be combined with crouched death.
 pwsh tools/network-lab.ps1 -Action Run -Map AquaE -Scenario death -Lives 2 -VictimRole guest -AirborneDeath -Windowed
 
-pwsh tools/network-lab.ps1 -Action Run -Hub -Scenario rejoin -Windowed -NetworkProfile typical
+pwsh tools/network-lab.ps1 -Action Run -Map AquaE -Scenario rejoin -Windowed -NetworkProfile typical
 pwsh tools/network-lab.ps1 -Action Run -Map AquaE -Scenario roundtrip -Lives 1 -Windowed
 pwsh tools/network-lab.ps1 -Action Run -Map AquaE -Scenario soak -SoakSeconds 3600 -HostFps 144 -GuestFps 30 -Windowed -NetworkProfile limited
 ```
 
-Supported scenarios also include `jump`, `stall`, `outage`, `stance` and `elimination`. Hub rules disable
-combat; grab/death/elimination tests belong in a regular session. Dedicated Hub mode is not implemented.
+Supported scenarios also include `jump`, `stall`, `outage`, `stance` and `elimination`.
 The host defaults to spy and guest to merc; `-ReverseRoles` swaps them. Observers are playing clients, so
 their team and personal lives affect the match. An actual visitor spectator has separate integration coverage.
 `-SecondObserverTeam` optionally gives the second observer a different side; its default `-1` inherits
@@ -145,9 +144,7 @@ replica samples and no maximum, rather than inventing coverage. This resting com
 after the three-second settle; moving remote poses must instead be compared at their displayed history tick.
 
 The soak drives every participating client, including `-Observer` and `-SecondObserver`. Use
-`-Hub -SecondObserver -Scenario soak` for four active Hub participants; the normal Hub capacity is 50,
-so this does not establish full-capacity behavior. Hub always loads the `Hub` map. New manifests record
-that name; the index preserves older ignored map arguments as `recordedMapArgument`.
+`-Observer -SecondObserver -Scenario soak` for four active participants.
 
 The strict rendered `stance` floor check is separate. Existing transient toe-depth failures are retained
 in the overnight report; do not replace its tolerance with the observed failure value to obtain a pass.

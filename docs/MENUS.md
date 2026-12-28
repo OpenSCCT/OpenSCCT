@@ -32,7 +32,7 @@ OpenSCCT adds its own dashboard, accounts, progression, achievements and cosmeti
 
 `MenuPilot` drives menus with input events for the smoke checks. `MenuPage` is the ground of every page, `UiLight` holds
 its colours, fonts and controls, and `LightPageFrame` is the frame of the simpler pages. Every page has one look. The parts
-that are not menu pages (the hub's laptop, the status pages of a match and the HUD editor) use `UiStyle` and `UiArt`.
+that are not menu pages (the status pages of a match and the HUD editor) use `UiStyle` and `UiArt`.
 
 ## Look
 
@@ -71,7 +71,7 @@ library (`DemosScreen.LightLibrary.cs`), Maps and content (`ContentScreen.Light.
 (`InGameMenu.Light.cs`), the loading and connecting pages (`LightLoading.cs`, `ConnectingScreen.Light.cs`), Join by address
 (`JoinWithIpScreen.Light.cs`), the offline lobby (`LobbyScreen.Light.cs`), the Random
 map window, Alternate rules, Customize bots, Bot profiles and the windows they open (`LightWindow.cs`) and every question
-(`ConfirmBox.Light.cs`), and the hub's page (`HubScreen.cs`). It came with 0.8.174.
+(`ConfirmBox.Light.cs`). It came with 0.8.174.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
 mouse moves the focus, so one item is lit whichever device is in use. Green and amber only mean spies and mercenaries.
@@ -182,7 +182,7 @@ three sizes and reads each to its end. It also shows the floors with players on 
 The Armoury has what can be dressed at the left, its finishes in the middle and the lit one tried on at the right. Only
 looking at a finish changes nothing: Enter or a click wears it. A locked one says how it is unlocked and how far that is.
 On Offline (this PC) the same press unlocks it. Settings holds Online or Offline, Unlock all cosmetics, who sees cosmetics,
-and which look to keep when the account has another one. Opened from the lobby or the hub it has no bar and Back returns there.
+and which look to keep when the account has another one. Opened from the lobby it has no bar and Back returns there.
 
 The `armoury-light` smoke checks it from 800×600 to 4K, every finish of every slot at three sizes, the keys, wearing and
 unlocking, and that this PC's look and the account's stay apart.
@@ -285,12 +285,8 @@ Help and feedback has its links at the left. What a report needs is at the right
 the game in a match and the address of a link that did not open. The three pages share `LightPageFrame`: the ground, the
 heading, the bar, the keys, Tab from group to group and a focus that never gets lost.
 
-The hub's page lists the hubs that are open, the official ones first and then the nearest. One press on a hub joins it. A
-hub that is full or runs another version says so and refuses with words. Beside the list are the name and the side to arrive
-as, a hub's address to join, and hosting a hub on this PC. Opening it, or a hub that did not answer, leads here with the reason.
-
-The `account-light` smoke checks these pages from 800×600 to 5120×1440 with made-up accounts and hubs and asks no server:
-every state, the titles, joining a full hub, a name change, the question before a prestige, the releases, the links and help in a running match.
+The `account-light` smoke checks these pages from 800×600 to 5120×1440 with made-up accounts and asks no server:
+every state, the titles, a name change, the question before a prestige, the releases, the links and help in a running match.
 
 The In-Game Menu is one dark column (`LightPauseMenu`) at the left, so the game stays in view. The middle of the screen,
 where the pointer appears, has nothing to press. A question takes the list's place and opens on Keep playing. Coming back
@@ -368,7 +364,7 @@ What's new shows the latest five stable releases in the game.
 Release notes are plain text, never executable HTML or BBCode. Announcements use the existing admin website's
 announcement field; an empty message hides the card, and long notices open in a scrolling detail page.
 
-Community activity counts players and sessions in the master's public game and hub lists, refreshed every 30 seconds.
+Community activity counts players and sessions in the master's public game list, refreshed every 30 seconds.
 These are heartbeat snapshots, not the total number of signed-in users. Status/announcements and signed-in account
 progress refresh at most once a minute; release notes use the shared master's ten-minute cache. Polling starts only
 while the dashboard or a detail page is open. Failed refreshes retain received information with a stale label;
@@ -382,7 +378,7 @@ tools/ci/godot-smoke.ps1 -Tests menu-light,account-light,career-light -ExpectedF
 
 ## Help & feedback
 
-Open **Help & feedback** from the main menu, Escape menu, online lobby or hub browser. It opens over
+Open **Help & feedback** from the main menu, Escape menu or online lobby. It opens over
 the current screen and returns to the same screen when closed. A match keeps running while help is open;
 lobby readiness, chat and settings stay in place. Escape or the controller's Back button closes help and
 restores focus to the control that opened it.

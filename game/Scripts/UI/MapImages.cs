@@ -9,7 +9,7 @@ namespace OpenScctGame.UI;
 /// The map pictures the menus show, from the map catalog's entries (docs/MAPS.md "Map identity": the map's own
 /// <c>ui/pictures</c>, else the maps step's <c>shared/maps/images</c> made from each map's SMapSettings textures, else a
 /// downloaded map's <c>catalog/</c>): the host list's picture, each side's loading pictures and the lobby's briefing
-/// plan. Each picture is read once. A map without one gets the <see cref="MapThumb"/> placeholder with its name.
+/// plan. Each picture is read once. A map without one has none (null).
 /// </summary>
 public static class MapImages
 {
@@ -80,7 +80,7 @@ public static class MapImages
     }
 
     /// <summary>A picture from the map's entry in the given catalog, else (picture by picture) from the install's
-    /// default catalog, which holds the shared pictures a server's or hub's own catalog may lack.</summary>
+    /// default catalog, which holds the shared pictures a server's own catalog may lack.</summary>
     private static Texture2D? First(MapCatalog? maps, string? map, Func<MapCatalogEntry, Texture2D?> picture)
     {
         if (string.IsNullOrEmpty(map))
@@ -140,68 +140,5 @@ public static class MapImages
 
         Textures[key] = texture;
         return texture;
-    }
-}
-
-/// <summary>
-/// A map's picture in a frame: the texture kept to its aspect, or, without one, a dark panel with the map's name.
-/// </summary>
-public partial class MapThumb : PanelContainer
-{
-    private readonly TextureRect _picture;
-    private readonly Label _placeholder;
-    private readonly Vector2 _baseSize;
-    private readonly bool _scaleWithViewport;
-
-    public MapThumb(Vector2 size, bool scaleWithViewport = false)
-    {
-        _baseSize = size;
-        _scaleWithViewport = scaleWithViewport;
-        Name = "MapThumb";
-        CustomMinimumSize = size;
-        MouseFilter = MouseFilterEnum.Ignore;
-        AddThemeStyleboxOverride("panel", UiStyle.ThumbBox());
-        _picture = new TextureRect
-        {
-            Name = "Picture", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        _placeholder = new Label
-        {
-            Name = "Placeholder", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = UiStyle.MenuFocus, MouseFilter = MouseFilterEnum.Ignore,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        AddChild(_picture);
-        AddChild(_placeholder);
-    }
-
-    public override void _Ready()
-    {
-        if (!_scaleWithViewport) return;
-        GetViewport().SizeChanged += ResizePreview;
-        ResizePreview();
-    }
-
-    public override void _ExitTree()
-    {
-        if (_scaleWithViewport) GetViewport().SizeChanged -= ResizePreview;
-    }
-
-    private void ResizePreview()
-    {
-        Vector2 viewport = GetViewportRect().Size;
-        float scale = Mathf.Clamp(Mathf.Min(viewport.X / 1280f, viewport.Y / 720f), 1f, 2f);
-        CustomMinimumSize = _baseSize * scale;
-    }
-
-    /// <summary>Shows <paramref name="texture"/>, or the placeholder with <paramref name="title"/> when it is null.</summary>
-    public void SetMap(Texture2D? texture, string title)
-    {
-        _picture.Texture = texture;
-        _picture.Visible = texture is not null;
-        _placeholder.Visible = texture is null;
-        _placeholder.Text = title;
-        TooltipText = title;
     }
 }

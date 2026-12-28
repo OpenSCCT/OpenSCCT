@@ -241,7 +241,7 @@ public partial class SPlayerController
 
         if (SBPawn is { } pawn)
         {
-            // Practice and hub side changes keep the controller (and its local goggles) alive.
+            // Practice side changes keep the controller (and its local goggles) alive.
             // Clear the previous role's vision before the replacement pawn enters play.
             if (_startedPawnSide is { } previousSide && previousSide != pawn.SPawnType)
             {

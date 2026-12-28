@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using OpenScct.Net.Voice.Proximity;
 using OpenScct.Provenance;
 
 namespace OpenScct.Net.Voice;
@@ -31,9 +30,6 @@ public sealed class VoiceRelayStats
 
     /// <summary>Copies not sent because the listener already received <see cref="VoiceK.MaxTalkersPerListener"/> talkers.</summary>
     public long TalkerCapReached { get; internal set; }
-
-    /// <summary>Copies not sent because the listener was out of the talker's hearing range (proximity voice only).</summary>
-    public long OutOfRange { get; internal set; }
 
     public long SendFailures { get; internal set; }
 }
@@ -115,12 +111,6 @@ public sealed class VoiceRelay : IVoiceEndpoint
         new(transport, new NetDriverVoiceDirectory(driver, links), clock);
 
     public VoiceRelayStats Stats { get; } = new();
-
-    /// <summary>
-    /// Positional voice (the hub, docs/HUB.md): when set, a frame goes only to the listeners in the talker's hearing
-    /// range, on top of the stock routing (it never widens what <see cref="VoiceRouting"/> allows). Null for a match.
-    /// </summary>
-    public ProximityRelayFilter? Proximity { get; set; }
 
     /// <summary>The roster of the last rebuild.</summary>
     public VoiceRoster Roster { get; } = new();
@@ -239,7 +229,6 @@ public sealed class VoiceRelay : IVoiceEndpoint
         foreach (ushort talker in _stale)
         {
             _peers.Remove(talker);
-            Proximity?.Forget(talker);
         }
     }
 
@@ -334,12 +323,6 @@ public sealed class VoiceRelay : IVoiceEndpoint
                 now - to.JoinedAt > expiry || to.HasMuted(talker) ||
                 !VoiceRouting.CanHear(Roster, in listener, in speaker, header.Channel))
             {
-                continue;
-            }
-
-            if (Proximity is { } proximity && !proximity.CanHear(listener.Talker, talker))
-            {
-                Stats.OutOfRange++;
                 continue;
             }
 

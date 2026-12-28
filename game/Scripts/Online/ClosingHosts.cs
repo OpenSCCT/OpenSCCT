@@ -5,7 +5,7 @@ using Godot;
 namespace OpenScctGame.Online;
 
 /// <summary>
-/// Closes a game or hub this PC hosted without holding the game's frame: telling the players, taking it off the master
+/// Closes a game this PC hosted without holding the game's frame: telling the players, taking it off the master
 /// and off the router takes from half a second to several. The next host waits for it, since it wants the same port,
 /// and so does the end of the program. Main thread only.
 /// </summary>

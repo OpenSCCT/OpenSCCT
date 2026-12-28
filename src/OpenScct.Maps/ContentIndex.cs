@@ -67,7 +67,7 @@ public sealed record ContentMap
     /// <summary>Mode names (Story, DiskHunt, Deathmatch, MercDeathmatch, ...).</summary>
     public IReadOnlyList<string> Modes { get; init; } = [];
 
-    /// <summary>MapCatalog.ContentHashOf of the pack: what lobbies and the hub compare.</summary>
+    /// <summary>MapCatalog.ContentHashOf of the pack: what lobbies compare.</summary>
     public string ContentHash { get; init; } = string.Empty;
 
     public string ManifestSha256 { get; init; } = string.Empty;
@@ -142,7 +142,7 @@ public sealed record ContentIndex
     /// <summary>
     /// The map of <paramref name="code"/> (case-insensitive), or null. Two categories may hold the same code (a
     /// community map and its recovered version): the one whose <paramref name="contentHash"/> matches wins, else the
-    /// first by <see cref="CategoryRank"/>, so a player and a hub asking for a code get the same map.
+    /// first by <see cref="CategoryRank"/>, so a player and a server asking for a code get the same map.
     /// </summary>
     public ContentMap? FindMap(string code, string? contentHash = null)
     {

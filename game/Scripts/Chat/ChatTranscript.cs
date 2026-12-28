@@ -3,8 +3,8 @@ using System.Collections.Generic;
 
 namespace OpenScctGame.Chat;
 
-/// <summary>Presentation channels; Nearby is available only in the hub.</summary>
-public enum ChatChannel { All, Team, Nearby, System }
+/// <summary>Presentation channels.</summary>
+public enum ChatChannel { All, Team, System }
 
 /// <summary>A received line. Identity and channel remain separate from the literal player text.</summary>
 public sealed record ChatEntry(long Id, ChatChannel Channel, string Text, string SenderName, int SenderId, int SenderTeam, double ReceivedAt)

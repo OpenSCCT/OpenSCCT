@@ -147,7 +147,7 @@ public sealed class InputBindings
         return bindings;
     }
 
-    /// <summary>The gear picker's default key: free in both stock layouts and among the hub's keys.</summary>
+    /// <summary>The gear picker's default key: free in both stock layouts.</summary>
     public const string GearKey = DefaultKeyLayout.GearKey;
 
     /// <summary>

@@ -41,12 +41,8 @@ public static class PlayHud
         scene.AddChild(statusLayer);
         if (hud is null)
         {
-            // The hub can adopt this same native composer even when converted Magma assets are unavailable.
-            void Received(ChatLine line)
-            {
-                if (chat.ReceiveMatchMessages)
-                    ChatNotifications.ReceiveChat(chat.Transcript, line, chat.Clock());
-            }
+            // The native composer works even when converted Magma assets are unavailable.
+            void Received(ChatLine line) => ChatNotifications.ReceiveChat(chat.Transcript, line, chat.Clock());
             session.Client.ChatReceived += Received;
             chat.TreeExiting += () => session.Client.ChatReceived -= Received;
             scene.AddChild(chat);

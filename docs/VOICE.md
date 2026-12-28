@@ -2,7 +2,7 @@
 
 [Documentation](README.md)
 
-Voice chat works in online lobbies, matches and social hubs. It supports push to talk, voice activation,
+Voice chat works in online lobbies and matches. It supports push to talk, voice activation,
 team chat, per-player mute/volume and speaking indicators. Who can hear you also depends on the match's
 voice mode and gameplay rules, including spectating, grabs and hacked communications.
 
@@ -10,7 +10,7 @@ voice mode and gameplay rules, including spectating, grabs and hacked communicat
 
 1. Open **Options → Voice**, enable voice chat and select your microphone.
 2. Use **Test my microphone** to check the input and adjust activation or push to talk.
-3. In the lobby or hub player list, adjust another player's volume or mute them.
+3. In the lobby player list, adjust another player's volume or mute them.
 
 The default talk key is **Caps Lock**; **Y** talks to your team and **F8** toggles your microphone mute.
 Automatic gain and Standard noise suppression start enabled. Echo cancellation is experimental and starts off.
@@ -181,8 +181,8 @@ synthetic test tone pass untouched. Per talker: `VoiceChat.SetMuted` (one way, a
 `game/project.godot` enables `audio/driver/enable_input`; Godot opens the microphone only when the capture player
 starts. Persisting the settings belongs to the options screen.
 
-The hub and online lobby's per-player volume sliders save each change locally to `user://voice-volumes.json`.
-These volumes are shared across hub visits, lobbies and matches and restored after restarting the game. They use
+The online lobby's per-player volume sliders save each change locally to `user://voice-volumes.json`.
+These volumes are shared across lobbies and matches and restored after restarting the game. They use
 case-insensitive player names because the client rosters do not expose a stable account ID; a renamed player starts
 at the default 100%. Volumes range from 0 to 200%. They are separate from the general options so applying or resetting
 those options cannot discard them. Smoke runs keep their own unsaved volumes.
@@ -211,7 +211,7 @@ methods.
 - Delay: with echo or noise on, 5 to 11 ms (the 256-sample blocks); the gain stage adds none. Switching the echo or
   noise stage starts both afresh.
 - **The voice thread** (`VoiceDspThread`, FEATURES rl:audio.thread): in the game (`VoiceClient.UseVoiceThread`, set
-  by the online and hub voice chats) the clean-up runs on its own thread, registered with MMCSS as "Pro Audio"
+  by the online voice chat) the clean-up runs on its own thread, registered with MMCSS as "Pro Audio"
   (`ProAudioThread`: `AvSetMmThreadCharacteristicsW` from avrt.dll, nothing elsewhere). Microphone and reference
   frames reach it through one queue in submission order; cleaned frames come back to the main thread on the next
   capture or `Update` and are gated and sent there. The thread starts when a stage is first on and stops on
@@ -268,7 +268,7 @@ bandwidth away from replication); the cap and the rate limit bound it instead.
   1's chat captures and sends it, the relay routes it to player 2 (same team) and not to player 3, and player 2 must
   hear 440 Hz; the speaking indicator must go on and off with push to talk and the uplink stay within budget. When the
   audio driver does not mix (headless), the tone is fed to the client directly and the detail says so.
-- `pwsh tools/ci/godot-smoke.ps1 -Tests voice-lifecycle`: repeated online, hub and direct voice attach/detach,
+- `pwsh tools/ci/godot-smoke.ps1 -Tests voice-lifecycle`: repeated online and direct voice attach/detach,
   same-client assignment, session replacement and native generator retirement. The process also exits with active
   playback to exercise tree teardown. `net-lobby` checks two complete multiplayer rounds, per-player volume,
   leave/rejoin and successful host/guest process exits; run without an attached debugger for shutdown validation.
@@ -281,7 +281,7 @@ settings saved in `user://settings.json`, per-player volume and mute from the lo
 Talker ids on the wire are PlayerReplicationInfo ids plus one (`VoiceK.TalkerOf`), session player ids in the lobby.
 
 Leaving or replacing a visit stops and releases its talker outputs. Generator playback holds a native reference to
-its generator through `Audio.GeneratorPlayback`, including hub audio and microphone tests. Godot 4.7.2 stops audio
+its generator through `Audio.GeneratorPlayback`, including microphone tests. Godot 4.7.2 stops audio
 asynchronously with a final fade; its generator playback stores a raw generator pointer. Keeping the generator
 owned by playback prevents the mixer from reading freed memory during that fade or application shutdown, even
 after the player and managed wrappers are disposed. The reference is released with native playback, without a

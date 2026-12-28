@@ -41,11 +41,6 @@ public sealed partial class OnlineServer
         public void Dispose() => File?.Dispose();
     }
 
-    /// <summary>A connected recipient is accepting a queued demo; used for bounded hub match shutdown grace.</summary>
-    public bool HasProgressingPersonalDemos => _players.Any(player => player.Slot?.Connection is { bJoined: true } &&
-        _personalDemos.TryGetValue(player.Id, out var queue) && queue.Count > 0 &&
-        (!_demoSends.TryGetValue(player.Id, out var transfer) || _now - transfer.LastAcknowledgedProgress < 30_000_000));
-
     private void SendDemoWelcome(SessionPlayer player)
     {
         // Keep the v1 field for older clients; v2 clients explicitly opt into the companion file.

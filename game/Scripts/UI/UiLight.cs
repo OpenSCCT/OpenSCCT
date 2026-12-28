@@ -451,6 +451,15 @@ public partial class LightBackdrop : Control
     private readonly Control _shade;
     private bool _compact;
 
+    /// <summary>From this width a picture is sharp enough for the whole window. The maps' loading pictures are 512 squares.</summary>
+    private const int SharpWidth = 1024;
+
+    /// <summary>The picture behind the pages that show no map of their own: a rooftop at dusk, rendered by the game.</summary>
+    public static Texture2D MenuPicture => _menuPicture ??= GD.Load<Texture2D>("res://branding/menu-backdrop.webp");
+
+    private static Texture2D? _menuPicture;
+    private readonly bool _sharp;
+
     public LightBackdrop() : this(null) { }
 
     public LightBackdrop(Texture2D? picture)
@@ -458,8 +467,9 @@ public partial class LightBackdrop : Control
         Name = "LightBackdrop";
         MouseFilter = MouseFilterEnum.Ignore;
         ClipContents = true;
-        TextureFilter = TextureFilterEnum.Linear;
+        TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _sharp = picture?.GetWidth() >= SharpWidth;
         _soft ??= new Shader { Code = SoftShader };
         _image = new TextureRect
         {
@@ -469,7 +479,7 @@ public partial class LightBackdrop : Control
             StretchMode = TextureRect.StretchModeEnum.Scale,
             MouseFilter = MouseFilterEnum.Ignore,
             Visible = picture is not null,
-            Material = new ShaderMaterial { Shader = _soft },
+            Material = _sharp ? null : new ShaderMaterial { Shader = _soft },
         };
         AddChild(_image);
         _shade = new Control { Name = "Shade", MouseFilter = MouseFilterEnum.Ignore };
@@ -493,10 +503,10 @@ public partial class LightBackdrop : Control
     /// <summary>How much of the shade is drawn, for a page whose picture matters more than its text.</summary>
     public float Depth { get; init; } = 1f;
 
-    /// <summary>Covers the page with the picture at 4:3.</summary>
+    /// <summary>Covers the page with the picture: a loading picture at 4:3, a sharp one in its own shape.</summary>
     private void Cover()
     {
-        const float aspect = 4f / 3f;
+        float aspect = _sharp ? _image.Texture.GetSize().Aspect() : 4f / 3f;
         float width = Math.Max(Size.X, Size.Y * aspect);
         _image.Size = new Vector2(width, width / aspect);
         _image.Position = (Size - _image.Size) * 0.5f;

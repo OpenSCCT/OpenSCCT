@@ -1,5 +1,4 @@
 using System;
-using OpenScct.Net.Voice.Proximity;
 
 namespace OpenScct.Net.Voice;
 
@@ -12,7 +11,6 @@ public sealed class VoiceTalker
     private readonly VoiceDecoder _decoder = new();
     private readonly short[] _pcm = new short[VoiceK.FrameSamples];
     private float _volume = 1f;
-    private float _lowPass;
 
     internal VoiceTalker(ushort id, int jitterFrames)
     {
@@ -31,13 +29,6 @@ public sealed class VoiceTalker
         get => _volume;
         set => _volume = Math.Clamp(value, 0f, 2f);
     }
-
-    /// <summary>
-    /// Positional voice (the hub, docs/HUB.md): the gain and low-pass cut-off of this talker as the listener hears him
-    /// (<see cref="ProximityPlayback"/>). The gain already holds the player's volume for the talker, so it replaces
-    /// <see cref="Volume"/> while set. Null (a match): the talker plays at <see cref="Volume"/>, unfiltered.
-    /// </summary>
-    public VoiceMix? Spatial { get; set; }
 
     /// <summary>Muted by this player: nothing is played, and the server is asked to stop sending.</summary>
     public bool Muted { get; internal set; }
@@ -80,7 +71,6 @@ public sealed class VoiceTalker
     {
         Buffer.Reset();
         _decoder.Reset();
-        _lowPass = 0f;
         Level = 0f;
         SpurtEndReceived = true;
     }
@@ -119,25 +109,11 @@ public sealed class VoiceTalker
             DecodeErrors++;
         }
 
-        VoiceMix? spatial = Spatial;
-        float volume = spatial is { } mix ? mix.Gain : _volume;
-        float gain = Muted ? 0f : volume * Math.Clamp(masterVolume, 0f, 1f) / 32768f;
-        float a = spatial is { } m ? ProximityVoice.LowPassCoefficient(m.LowPassHz, VoiceK.SampleRate) : 1f;
+        float gain = Muted ? 0f : _volume * Math.Clamp(masterVolume, 0f, 1f) / 32768f;
         double sum = 0;
         for (int i = 0; i < VoiceK.FrameSamples; i++)
         {
             float s = _pcm[i] * gain;
-            if (a < 1f)
-            {
-                // One-pole low-pass of the muffled voice.
-                _lowPass += a * (s - _lowPass);
-                s = _lowPass;
-            }
-            else
-            {
-                _lowPass = s;
-            }
-
             destination[i] = s;
             sum += s * s;
         }

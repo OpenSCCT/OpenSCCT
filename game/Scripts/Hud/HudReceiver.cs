@@ -120,7 +120,6 @@ public sealed class HudReceiver
         if (ModernChat is { } chat)
         {
             bool playerMessage = type is "Say" or "TeamSay";
-            if (playerMessage && !chat.ReceiveMatchMessages) return;
             chat.Transcript.Add(type == "TeamSay" ? ChatChannel.Team : type == "Say" ? ChatChannel.All : ChatChannel.System,
                 text, playerMessage ? pri?.PlayerName ?? "" : "", pri?.PlayerID ?? 0, pri?.Team?.TeamIndex ?? ChatK.NoTeam, chat.Clock());
         }
@@ -133,8 +132,7 @@ public sealed class HudReceiver
         Received++;
         if (ModernChat is { } chat)
         {
-            if (chat.ReceiveMatchMessages)
-                ChatNotifications.ReceiveChat(chat.Transcript, line, chat.Clock());
+            ChatNotifications.ReceiveChat(chat.Transcript, line, chat.Clock());
             return;
         }
         float now = (_client?.World.Level.Info.LocalPlayerController as SPlayerController)?.Level.TimeSeconds ?? _client?.World.TimeSeconds ?? 0f;

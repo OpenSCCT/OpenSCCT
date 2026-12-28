@@ -9,7 +9,7 @@ public enum GearChangeResult
     /// <summary>The new kit goes on at the next spawn.</summary>
     NextSpawn,
 
-    /// <summary>Too soon after the last change (hub); the wait is sent with it.</summary>
+    /// <summary>Too soon after the last change (servers of older versions); the wait is sent with it.</summary>
     Cooldown,
 }
 

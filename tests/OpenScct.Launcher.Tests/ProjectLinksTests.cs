@@ -78,8 +78,6 @@ public sealed class ProjectLinksTests
     [InlineData(ReportSession.Offline, "Offline")]
     [InlineData(ReportSession.OnlineHost, "Online host")]
     [InlineData(ReportSession.OnlineClient, "Online client")]
-    [InlineData(ReportSession.HubHost, "Hub host")]
-    [InlineData(ReportSession.HubClient, "Hub client")]
     [InlineData(ReportSession.Replay, "Replay")]
     internal void FeatureSuggestionRetainsSessionContext(ReportSession session, string label)
     {

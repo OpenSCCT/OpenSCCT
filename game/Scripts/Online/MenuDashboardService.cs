@@ -14,7 +14,6 @@ public partial class MenuDashboardService : Node
     private const string NodeName = "MenuDashboardService";
     private readonly MenuDashboardRequest<MasterStatus> _status = new(30_000);
     private readonly MenuDashboardRequest<ServerListResponse> _games = new(30_000);
-    private readonly MenuDashboardRequest<ServerListResponse> _hubs = new(30_000);
     private readonly MenuDashboardRequest<ChangelogResponse> _changelog = new(600_000);
     private (string Master, string Invite) _identity;
     private int _watchers;
@@ -24,7 +23,6 @@ public partial class MenuDashboardService : Node
     public event Action? Changed;
     public MenuDashboardFeed<MasterStatus> Status => _preview?.Status ?? _status.View;
     public MenuDashboardFeed<ServerListResponse> Games => _preview?.Games ?? _games.View;
-    public MenuDashboardFeed<ServerListResponse> Hubs => _preview?.Hubs ?? _hubs.View;
     public MenuDashboardFeed<ChangelogResponse> Changelog => _preview?.Changelog ?? _changelog.View;
     public string Announcement => Status.Value?.Announcement ?? string.Empty;
     public AccountInfo? Account => _preview is { } preview ? preview.Account : _accounts?.Account;
@@ -59,12 +57,11 @@ public partial class MenuDashboardService : Node
         return new WatchLease(this);
     }
 
-    /// <summary>Asks the master for the status and both lists again now (the main menu's Try again).</summary>
+    /// <summary>Asks the master for the status and the session list again now (the main menu's Try again).</summary>
     public void Retry()
     {
         _status.Retry();
         _games.Retry();
-        _hubs.Retry();
         _Process(0);
     }
 
@@ -89,7 +86,6 @@ public partial class MenuDashboardService : Node
             _identity = Identity();
             _status.Reset();
             _games.Reset();
-            _hubs.Reset();
             _changelog.Reset();
             changed = true;
         }
@@ -98,7 +94,6 @@ public partial class MenuDashboardService : Node
         {
             changed |= _status.Disable();
             changed |= _games.Disable();
-            changed |= _hubs.Disable();
             changed |= _changelog.Disable();
         }
         else
@@ -107,7 +102,6 @@ public partial class MenuDashboardService : Node
             bool active = _watchers > 0;
             changed |= _status.Pump(now, active, () => AccountService.Call(c => c.StatusAsync(), withToken: false));
             changed |= _games.Pump(now, active, () => AccountService.Call(c => c.ListAsync(kind: ServerKind.Game), withToken: false));
-            changed |= _hubs.Pump(now, active, () => AccountService.Call(c => c.ListAsync(kind: ServerKind.Hub), withToken: false));
             changed |= _changelog.Pump(now, active, () => AccountService.Call(c => c.ChangelogAsync(), withToken: false),
                 r => r.Unavailable, MenuDashboardModel.MergeChangelog);
             if (active) _accounts?.RefreshAccount();

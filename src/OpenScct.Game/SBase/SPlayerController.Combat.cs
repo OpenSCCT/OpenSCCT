@@ -121,7 +121,7 @@ public partial class SPlayerController
         // even when a rolling or melee attacker invokes this from an older input command.
         using var clock = WorldEventTime();
 
-        // An OpenSCCT addition: a hub level takes no damage at all (spec/additions/hub.md).
+        // An OpenSCCT addition: a level whose rules take no damage at all (PlayRules).
         if (!Modes.PlayRules.Of(this).PawnsTakeDamage)
         {
             return;

@@ -15,38 +15,6 @@ namespace OpenScct.Integration.Tests.Online;
 public sealed class LiveAppearanceResetTests
 {
     [Fact]
-    public void HubPawnReceivesCosmeticsAndTitleResetWhileConnected()
-    {
-        using var rig = new OpenScct.Integration.Tests.Hub.HubTests.Rig(0);
-        using var client = new OpenScct.Server.Hub.HubClient(rig.Network.Bind("visitor"), "server", rig.Now,
-            new OpenScct.Server.Hub.HubClientSettings { Maps = WalkerRig.Maps, Classes = WalkerRig.Classes, PlayerName = "Visitor", Team = 1 });
-        rig.Run(8, () => client.Tick(rig.Now));
-        var player = Assert.Single(rig.Server.Players);
-        typeof(OpenScct.Server.Hub.HubPlayer).GetProperty("AccountId")!.SetValue(player, (long?)42);
-        using var store = AccountStore.Open(":memory:");
-        long id = store.GetOrCreate("hub-reset").Id;
-        store.SetRank(id, 1, 55);
-        Assert.True(store.UpdateAppearance(id, new AppearanceUpdateRequest
-        {
-            ExpectedRevision = store.Appearance(id).Revision, Merc = ["merc.unsuppressed.cryo"], Title = "prestige_1",
-        }).Success);
-        void Apply() => typeof(OpenScct.Server.Hub.HubServer).GetMethod("ApplyAccountAppearances", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(rig.Server, [new Dictionary<long, LiveAccountAppearance> { [42] = store.LiveAppearance(id) }]);
-        Apply();
-        rig.Run(1, () => client.Tick(rig.Now));
-        Assert.NotEqual(0, client.Session.LocalPlayer!.PlayerReplicationInfo!.SvmLook | client.Session.LocalPlayer.PlayerReplicationInfo.SvmLookExtra);
-        store.SetRank(id, 1, 1);
-        Apply();
-        rig.Run(1, () => client.Tick(rig.Now));
-        var pri = client.Session.LocalPlayer!.PlayerReplicationInfo!;
-        Assert.Equal(0, pri.SvmLook);
-        Assert.Equal(0, pri.SvmLookExtra);
-        Assert.Equal(store.LiveAppearance(id).Rank, pri.SvmRank);
-        Assert.NotNull(client.Session.LocalPlayer.Pawn);
-        Assert.Same(player, Assert.Single(rig.Server.Players));
-    }
-
-    [Fact]
     public void ConnectedPlayerReceivesResetWithoutRejoiningAndStaleSnapshotsCannotRestoreIt()
     {
         using var store = AccountStore.Open(":memory:");

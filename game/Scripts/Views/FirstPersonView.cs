@@ -330,7 +330,7 @@ public readonly record struct FirstPersonNeeds(bool Merc, bool Spy)
 
     /// <summary>
     /// The needs of a round. Offline the local player keeps the side he asked for (no Switch Team, no travel); a remote
-    /// round can move him to the other side (the hub's side change, practice Switch Team), so it keeps both. Merc
+    /// round can move him to the other side (practice Switch Team), so it keeps both. Merc
     /// Deathmatch puts everyone on the mercs. A demo draws observed mercs' guns and never the spy eye view
     /// (PlayRoot draws it only without FirstPersonOverride).
     /// </summary>

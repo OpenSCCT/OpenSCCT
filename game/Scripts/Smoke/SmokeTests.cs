@@ -32,7 +32,7 @@ public static class SmokeTests
             OptionsLightSmoke.TestName,
             PlayShockerSmoke.TestName, ArmouryLightSmoke.TestName, AccountLightSmoke.TestName, CareerLightSmoke.TestName, HistoryLightSmoke.TestName, ResultsLightSmoke.TestName, LobbyPagesLightSmoke.TestName, LobbyLightSmoke.TestName, PlayMotionSmoke.TestName, PlayMercSmoke.TestName, SmoothSmoke.TestName,
             MapShotsSmoke.TestName, CreateLightSmoke.TestName, SpyLaserColoursSmoke.TestName, SpyLightColoursSmoke.TestName, PlayReticleSmoke.TestName, PlayTorchSmoke.TestName, MercJumpPoseSmoke.TestName, AnimBonesSmoke.TestName, TraversalMirrorSmoke.TestName, MantleHeadSmoke.TestName, CharacterAnimationAuditSmoke.TestName, NetworkOverlaySmoke.TestName, TelemetrySmoke.TestName, PlayHitchSmoke.TestName, PlayLasersSmoke.TestName,
-            FrameRateSmoke.TestName, GoggleGlowSmoke.TestName, MenuArtSmoke.TestName, MenuLightSmoke.TestName, MenuTextSmoke.TestName, LightAccessSmoke.TestName, LightPadSmoke.TestName, PlayLightSmoke.TestName, GameplayFxWarmupSmoke.TestName, PlayHurtSmoke.TestName, Hub.HubSmoke.TestName, MercImmunityHudSmoke.TestName, MercStatusVisualSmoke.TestName, SpyBackLightSmoke.TestName];
+            FrameRateSmoke.TestName, GoggleGlowSmoke.TestName, MenuArtSmoke.TestName, MenuLightSmoke.TestName, MenuTextSmoke.TestName, LightAccessSmoke.TestName, LightPadSmoke.TestName, PlayLightSmoke.TestName, GameplayFxWarmupSmoke.TestName, PlayHurtSmoke.TestName, MercImmunityHudSmoke.TestName, MercStatusVisualSmoke.TestName, SpyBackLightSmoke.TestName];
 
     public static SmokeTest? Create(string name) => name switch
     {
@@ -197,7 +197,6 @@ public static class SmokeTests
         Online.NetLobbySmoke.GuestTestName => new Online.NetLobbyGuestSmoke(),
         Online.NetBotsSmoke.TestName => new Online.NetBotsSmoke(),
         Online.NetBotsSmoke.GuestTestName => new Online.NetBotsGuestSmoke(),
-        Hub.HubSmoke.TestName => new Hub.HubSmoke(),
         GadgetsSmoke.TestName => new GadgetsSmoke(),
         PlayBotsSmoke.TestName => new PlayBotsSmoke(),
         PlayAudioSmoke.TestName => new PlayAudioSmoke(),

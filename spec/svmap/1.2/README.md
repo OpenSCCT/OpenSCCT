@@ -330,8 +330,8 @@ outside the spec):
 The files `identity.json` names, in the `ui` hash group. Suggested names: `menu.png`, `loading-spy.png` (then
 `loading-spy-2.png`...), `loading-merc.png`, `briefing.png`, `banner.jpg`. JPEG keeps 1024 x 1024 loading pictures
 near 200 KiB where PNG can take 1 to 2 MiB. In an online session OpenSCCT shows every player of a side the same
-loading picture: the server picks it when the map changes and tells players who join later. The hub and offline
-play pick one at random per load.
+loading picture: the server picks it when the map changes and tells players who join later. Offline
+play picks one at random per load.
 
 ## `ui/text/<lang>.json` (1.2)
 
@@ -365,7 +365,7 @@ anything missing falls back to the base language. Schema: [schemas/text.schema.j
 ### Authored moving traversal
 
 An optional `attachedTo` actor ID on a GE makes its points local to that actor's location and rotation (UU, before
-render conversion). Hub moving platforms use four LGs on their perimeter. Runtime GE queries resolve the current
+render conversion). Moving platforms can use four LGs on their perimeter. Runtime GE queries resolve the current
 pose; a hanging/climbing pawn is based on the carrier and its native world-space traversal anchors move with it.
 Unresolved or deleted carriers provide no grab. Static GEs, including all legacy manifests, keep world coordinates.
 Packages using attachments require the matching client/server implementation; `platform` still means the original

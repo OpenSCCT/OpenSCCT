@@ -21,7 +21,7 @@ public enum Reachability
     RelayOnly,
 }
 
-/// <summary>What a listed server is: a game server (lobby and rounds) or a hub (the social space, docs/HUB.md).</summary>
+/// <summary>What a listed server is: a game server (lobby and rounds) or a hub, which only versions up to 0.8.175 had: the value stays so that theirs is recognised.</summary>
 public enum ServerKind
 {
     Game,
@@ -203,7 +203,7 @@ public sealed record HeartbeatRequest
     /// <summary>Account ids of the signed-in players on the server (for global ban kicks).</summary>
     public IReadOnlyList<long> AccountIds { get; init; } = [];
 
-    /// <summary>A game server or a hub (older hosts send none: a game server).</summary>
+    /// <summary>A game server, or a hub of an older version (some hosts send none: a game server).</summary>
     public ServerKind Kind { get; init; }
 
     /// <summary>Where the server stands, as its operator names it (for example <c>EU</c>, <c>US</c>), or empty.</summary>
@@ -366,7 +366,7 @@ public sealed record ServerEntry
     /// <summary>Experimental responsive spy smoke is enabled.</summary>
     public bool ResponsiveSmoke { get; init; }
 
-    /// <summary>A game server or a hub.</summary>
+    /// <summary>A game server, or a hub of an older version.</summary>
     public ServerKind Kind { get; init; }
 
     /// <summary>The server's region (<c>EU</c>, <c>US</c>...), or empty when its operator gave none.</summary>

@@ -81,7 +81,7 @@ internal sealed partial class AdminPortal
         ["Server", "Kind", "Map", "Phase", "Players", "Version", "Address", "Up", ""],
         servers.Select(s => new[]
         {
-            Link($"/admin/servers/{s.Id}", s.Name), H(s.Kind == ServerKind.Hub ? "hub" : "game") + (s.Region.Length > 0 ? " " + H(s.Region) : string.Empty),
+            Link($"/admin/servers/{s.Id}", s.Name), H(s.Kind == ServerKind.Hub ? "retired hub" : "game") + (s.Region.Length > 0 ? " " + H(s.Region) : string.Empty),
             H(s.Map.Length > 0 ? $"{s.Map} {ModeName(s.Mode)}" : "-"), H(PhaseText(s)), H($"{s.People} / {s.MaxPlayers}"), H(s.Version), H(s.Ip),
             H(Duration(s.Age)),
             (s.Trusted ? Badge("trusted", "ok") : string.Empty) + (s.Listed ? string.Empty : Badge("unlisted")) +
@@ -91,14 +91,11 @@ internal sealed partial class AdminPortal
     private IResult Servers(HttpContext c, AdminSessionRow admin)
     {
         string query = Query(c, "q");
-        string kind = Query(c, "kind");
         string trust = Query(c, "trust");
         List<ServerView> servers = Snapshot().Where(s =>
             (query.Length == 0 || s.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || s.Map.Contains(query, StringComparison.OrdinalIgnoreCase)) &&
-            (kind.Length == 0 || (kind == "hub") == (s.Kind == ServerKind.Hub)) &&
             (trust.Length == 0 || (trust == "trusted") == s.Trusted)).ToList();
         string form = "<form method=\"get\" action=\"/admin/servers\" class=\"bar\">" + Input("q", "Server or map", query) +
-            Select("kind", [("", "Games and hubs"), ("game", "Games"), ("hub", "Hubs")], kind) +
             Select("trust", [("", "All trust levels"), ("trusted", "Trusted"), ("community", "Community")], trust) + Button("Filter") + "</form>";
         return Page(c, "Servers", "/admin/servers", admin.Name, form +
             Section("Live servers", $"<p class=\"muted\">{servers.Count} matching servers. Only trusted servers accept administrative commands.</p>" +
@@ -205,7 +202,7 @@ internal sealed partial class AdminPortal
         }
         if (current.Kind == ServerKind.Hub && action is "map" or "launch" or "next" or "lobby" or "restart" or "set")
         {
-            return Server(c, admin, id, "Round controls apply to game servers, not hubs.", true);
+            return Server(c, admin, id, "Round controls apply to game servers only.", true);
         }
 
         string? line = action switch
@@ -303,7 +300,7 @@ internal sealed partial class AdminPortal
         }
     }
 
-    /// <summary>Queues a line for every trusted game server and hub; returns how many.</summary>
+    /// <summary>Queues a line for every trusted game server; returns how many.</summary>
     public int QueueForAll(string line)
     {
         List<string> ids;
@@ -451,24 +448,17 @@ internal sealed partial class AdminPortal
         }
 
         _lastSample = now;
-        int players = 0, servers = 0, hubs = 0;
+        int players = 0, servers = 0;
         lock (_registry.Gate)
         {
             foreach (ServerRecord r in _registry.Snapshot())
             {
                 players += r.Last.Players;
-                if (r.Last.Kind == ServerKind.Hub)
-                {
-                    hubs++;
-                }
-                else
-                {
-                    servers++;
-                }
+                servers++;
             }
         }
 
-        _store.AddMetric(players, servers, hubs, _registry.RelaySessionCount);
+        _store.AddMetric(players, servers, hubs: 0, _registry.RelaySessionCount);
         _store.ExpireDemos();
     }
 }

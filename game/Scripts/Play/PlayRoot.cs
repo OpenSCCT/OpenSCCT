@@ -732,7 +732,7 @@ public partial class PlayRoot : Node3D
     private bool _seedInputMap;
 
     /// <summary>
-    /// The keys follow the local pawn's side: a hub side change (docs/HUB.md) gives the player the other side's pawn
+    /// The keys follow the local pawn's side: a side change in practice gives the player the other side's pawn
     /// in the same round, so the layout loaded for the side he entered with is swapped for the new side's (a merc on
     /// the spy layout had no fire key and threw the spy's gadgets).
     /// </summary>
@@ -756,7 +756,7 @@ public partial class PlayRoot : Node3D
     }
 
     /// <summary>
-    /// A rebind in the options (in-game menu or the hub) saved a side's keys: when it is the side being played, the
+    /// A rebind in the options (in-game menu) saved a side's keys: when it is the side being played, the
     /// round's layout is reloaded so the change applies at once instead of on the next round.
     /// </summary>
     private void OnKeysRebound(PlaySide side)

@@ -195,13 +195,6 @@ public sealed class ModernChatSmoke : SmokeTest
         Expect(chat.IsOpen && chat.Panel.Channel == ChatChannel.Team, "unassigned modifier combination falls back to the plain chat shortcut");
         chat.Close();
         input.Bindings = Bindings();
-        chat.AllowNearby = true;
-        chat.Open(ChatChannel.Team);
-        chat.Panel.Draft = "nearby draft";
-        Press(Key.Tab);
-        Expect(chat.Panel.Channel == ChatChannel.Nearby && chat.Panel.Draft == "nearby draft", "hub Nearby participates in channel cycle");
-        chat.Close();
-        chat.AllowNearby = false;
         chat.CanOpen = () => false;
         Press(Key.Enter);
         Expect(!chat.IsOpen, "menu guard blocks opening");
@@ -255,29 +248,26 @@ public sealed class ModernChatSmoke : SmokeTest
     {
         _case = index;
         _wait = 6;
-        Vector2I size = Sizes[index / 4];
-        int variant = index % 4;
+        Vector2I size = Sizes[index / 3];
+        int variant = index % 3;
         _source.Variant = variant;
         _viewport!.Size = size;
         _background!.Size = size;
         _hud!.ScreenSize = size;
-        _hud.Visible = variant != 3;
+        _hud.Visible = true;
         _chat!.Close();
-        _chat.HubLayout = variant == 3;
         _chat.Panel.Side = variant == 1 ? HudSide.Merc : HudSide.Spy;
-        _chat.AllowNearby = variant == 3;
         _chat.Transcript = new ChatTranscript();
-        _chat.Transcript.Add(ChatChannel.System, variant == 3 ? "Welcome to the hub." : "Ghost joined the match.", "", 0, -1, _now);
+        _chat.Transcript.Add(ChatChannel.System, "Ghost joined the match.", "", 0, -1, _now);
         _chat.Transcript.Add(ChatChannel.All, "Good luck, have fun!", "Shadownet", 2, 1, _now);
         _chat.Transcript.Add(ChatChannel.Team, "I'll cover the entrance while you reach the terminal. Watch the hallway on your left.", "Ghost", 1, 0, _now);
         _chat.Transcript.Add(ChatChannel.All, "[b]This is literal text[/b] — no formatting from players.", "[color=red]Sam[/color]", 3, 0, _now);
-        if (variant == 3) _chat.Transcript.Add(ChatChannel.Nearby, "Meet us at the next match pad.", "Lambert", 4, 1, _now);
     }
 
     private SmokeResult VisualCase()
     {
-        Vector2I size = Sizes[_case / 4];
-        string variant = new[] { "spy", "merc", "spectator", "hub" }[_case % 4];
+        Vector2I size = Sizes[_case / 3];
+        string variant = new[] { "spy", "merc", "spectator" }[_case % 3];
         Rect2 viewportRect = new(Vector2.Zero, size);
         ChatPanel panel = _chat!.Panel;
         if (!panel.Expanded)
@@ -297,7 +287,7 @@ public sealed class ModernChatSmoke : SmokeTest
         Expect(Descendants(panel).OfType<RichTextLabel>().Any(row => row.GetParsedText().Contains("[b]This is literal text[/b]", StringComparison.Ordinal)),
             $"{variant} {size}: player markup remains literal");
         Capture($"modern-chat-{variant}-{size.X}x{size.Y}-open");
-        if (_case + 1 < Sizes.Length * 4)
+        if (_case + 1 < Sizes.Length * 3)
         {
             BeginVisualCase(_case + 1);
             return SmokeResult.Running;
@@ -306,7 +296,7 @@ public sealed class ModernChatSmoke : SmokeTest
         Expect(ChatInput.Typing is null && !_chat.IsOpen, "scene exit closes and clears active composer");
         _chat.QueueFree();
         return Finish(_failures.Count == 0
-            ? SmokeResult.Pass($"editor, bindings, input isolation, history, fade and scroll checks; 20 HUD/layout cases, {_captures} captures")
+            ? SmokeResult.Pass($"editor, bindings, input isolation, history, fade and scroll checks; 15 HUD/layout cases, {_captures} captures")
             : SmokeResult.Fail(string.Join("; ", _failures)));
     }
 

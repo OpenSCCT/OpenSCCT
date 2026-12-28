@@ -21,8 +21,6 @@ internal sealed partial class PlayerPortal
             "Fill out both teams with bots and practise co-op moves like boosts and hoists.", 1280, 720)),
         ("GAMEPLAY REPLAYS", new("showcase-replays.webp", "A mercenary replay on Aquarius, with playback controls visible.",
             "Watch a recorded match with playback controls and first-person or free camera views.")),
-        ("COMMUNITY HUBS", new("showcase-hub.webp", "A spy in the OpenSCCT community hub.",
-            "Meet up between matches and join a game from the hub.")),
     ];
 
     private static string HomeShowcase()

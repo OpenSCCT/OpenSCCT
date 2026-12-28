@@ -27,11 +27,10 @@ public partial class ArmouryScreen : MenuPage
     private CosmeticSide _side = CosmeticSide.Spy;
 
     /// <summary>
-    /// Set when the page is opened over the hub or the lobby instead of as a menu screen: Back and Escape call it, and the
-    /// Achievements button is left out. Saved choices reach the hub through the saved settings (HubService); the lobby sends them on Back.
+    /// Set when the page is opened over the lobby instead of as a menu screen: Back and Escape call it, and the
+    /// Achievements button is left out. The lobby sends the saved choices on Back.
     /// </summary>
     public Action? Closed { get; init; }
-    public Func<InputEvent, bool>? CloseInput { get; init; }
 
     public override void _Ready()
     {
@@ -66,7 +65,7 @@ public partial class ArmouryScreen : MenuPage
         }
     }
 
-    /// <summary>Over the hub, Escape closes the page; no other key reaches the game behind it.</summary>
+    /// <summary>Over the lobby, Escape closes the page; no other key reaches the page behind it.</summary>
     public override void _UnhandledInput(InputEvent @event)
     {
         if (Closed is not { } closed || @event is not InputEventKey { Pressed: true } key)
@@ -74,7 +73,7 @@ public partial class ArmouryScreen : MenuPage
             return;
         }
 
-        if (CloseInput?.Invoke(@event) ?? (key.Keycode == Key.Escape && !key.Echo))
+        if (key.Keycode == Key.Escape && !key.Echo)
         {
             closed();
         }

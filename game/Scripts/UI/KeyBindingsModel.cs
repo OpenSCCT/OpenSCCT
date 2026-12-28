@@ -69,7 +69,7 @@ public sealed class KeyBindingsModel
 
     /// <summary>
     /// What a controller button can do on this side: nothing, the menu, each bound key's action (named as the key list
-    /// names it; the action is the key's first command or button), then the hub's own keys.
+    /// names it; the action is the key's first command or button).
     /// </summary>
     /// <remarks>
     /// Both stock layouts bind the same shared key list, so the other team's actions (<see cref="SpyOnly"/>,

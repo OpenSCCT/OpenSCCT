@@ -230,9 +230,8 @@ rewrite's side of `rl:net.rates` (spec/reloaded/FEATURES.md).
 
 **Who runs what.** The library default (`ServerSettings`, `OnlineServerSettings`) is the Stock rate preset.
 Both presets use modern synchronization. The hosts players play on choose Enhanced: `svm-server` single-map servers
-(`Program`), the online server (`svm-server --config` / `--online`, `OnlineRun`), the hub's matches
-(`HubMatchLauncher`), the game's online host ([game/Scripts/Online/ListenHost.cs](../game/Scripts/Online/ListenHost.cs)) and the game's own play session
-(`PlaySession`, `--svm-play`). The hub map itself stays Stock with its per-connection budget. A client learns the
+(`Program`), the online server (`svm-server --config` / `--online`, `OnlineRun`), the game's online host ([game/Scripts/Online/ListenHost.cs](../game/Scripts/Online/ListenHost.cs)) and the game's own play session
+(`PlaySession`, `--svm-play`). A client learns the
 rate from Welcome (`ClientSession.ServerNetRate`), so its interpolation delay follows.
 
 **Toggles.** `svm-server --net stock|enhanced` (single-map and online), `"netProfile": "stock"` in `svm-server.json`.
@@ -496,8 +495,7 @@ snapshot, transition and body-state counts/bytes, state gaps, pose/prediction re
 byte/packet/loss statistics. The parity audit
 and its validation boundaries are in [docs/NETCODE-PARITY.md](NETCODE-PARITY.md).
 
-The social hub uses Stock's 20 Hz preset with a 5,000 B/s per-visitor ceiling for its 50-player crowd budget.
-Match gameplay retains Enhanced as its normal 60 Hz default. Both use the same modern synchronization paths.
+Match gameplay uses Enhanced as its normal 60 Hz default.
 
 ### Legacy proxy interpolation (retained library helpers)
 
@@ -732,7 +730,7 @@ Online sessions (lobby, map travel, results, the master, NAT punch and relay) si
   the same as the server's" and names the differing file.
 - Gameplay Hello also carries the shared character-content hash. Both roles' animation JSON (canonicalized)
   and skeletal GLBs participate; texture differences do not. A mismatch is rejected as `shared/chars` before
-  map loading or spawning, including the Hub. The catalog caches the digest for its loaded content lifetime.
+  map loading or spawning. The catalog caches the digest for its loaded content lifetime.
 - `ServerHost` ticks the world at 60 Hz and runs a network frame at `NetRate` (the profile's rate unless
   overridden; see "Send rate and budget: Stock and Enhanced"); it installs the bridges, spawns
   an M0 `CubeWalker` per player unless told not to, and raises `PlayerJoined` so a game can give the connection

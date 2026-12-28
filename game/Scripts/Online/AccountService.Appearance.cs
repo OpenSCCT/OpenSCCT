@@ -6,7 +6,6 @@ using Godot;
 using OpenScct.Net.Cosmetics;
 using OpenScct.Net.Discovery;
 using OpenScct.Server.Online;
-using OpenScctGame.Hub;
 using OpenScctGame.Options;
 using OpenScctGame.Play;
 
@@ -56,9 +55,8 @@ public partial class AccountService
         SceneTree tree = GetTree();
         OnlineClient? online = tree.Root.GetNodeOrNull<OnlineService>(OnlineService.NodeName)?.Client;
         if (online?.State is OnlineClientState.Loading or OnlineClientState.Match) return false;
-        // Hubs already support live appearance changes. Offline rounds and replay scenes stay untouched.
-        return tree.CurrentScene is not PlayRoot play || play.Session?.IsStopped == true ||
-            tree.Root.GetNodeOrNull<HubService>(HubService.NodeName)?.Client is not null;
+        // Offline rounds and replay scenes stay untouched.
+        return tree.CurrentScene is not PlayRoot play || play.Session?.IsStopped == true;
     }
 
     private void ConfigureAppearance(AccountInfo account)

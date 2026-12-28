@@ -117,7 +117,7 @@ public partial class GamepadInput : Node
                 if (IsDown(Device, swaps.PhysicalControl(control), Settings.Pad.TriggerThreshold)) down.Add(control);
 
         if (!Settings.Pad.Enabled || PlayInput is not { Bindings: { } bindings } input || Typing() || !input.HasInputFocus ||
-            (!input.Enabled && input.ModalInputActive?.Invoke() != true))
+            !input.Enabled)
         {
             ReleaseAll();
             _buttonsState.Reset(down);
@@ -239,9 +239,7 @@ public partial class GamepadInput : Node
             CameraTransition: pc?.IsInState("s_UseObject_StickyCam_SmoothToPosition") == true);
         foreach (PadBindingEvent ev in _actionState.Update(_buttonsState.Update(Settings.Pad.ButtonsOf(merc), down, delta), delta, context))
         {
-            if (ev.Pressed && !input.Enabled &&
-                (input.ModalInputActive?.Invoke() != true ||
-                 !(ev.Action.StartsWith("Action:hub_", StringComparison.Ordinal) || ev.Action == "Action:menu"))) continue;
+            if (ev.Pressed && !input.Enabled) continue;
             if (ev.Action is PadSettings.ClutchOneAction or PadSettings.ClutchTwoAction)
             {
                 HashSet<string> held = ev.Action == PadSettings.ClutchOneAction ? _clutchOne : _clutchTwo;
@@ -453,7 +451,7 @@ public partial class GamepadInput : Node
         switch (GodotKeys.ToEvent(ik))
         {
             case InputEventKey key:
-                // Some handlers read Keycode (the hub), others PhysicalKeycode (the play input).
+                // Some handlers read Keycode, others PhysicalKeycode (the play input).
                 key.Keycode = key.PhysicalKeycode;
                 key.Pressed = down;
                 BindingInput.Inject(key);
@@ -507,12 +505,6 @@ public partial class GamepadInput : Node
         }
         if (down)
         {
-            if (action.StartsWith("Action:hub_", StringComparison.Ordinal))
-            {
-                var binding = OpenScctGame.Controls.HubBindings.All.FirstOrDefault(h => "Action:" + h.Id == action);
-                if (binding.Command is not null) input.SendLocalCommand(binding.Command);
-                return;
-            }
             if (action is "Action:menu" or "Action:session")
             {
                 input.SendLocalCommand(action == "Action:menu" ? "ShowMenu" : "DisplaySessionStatus");

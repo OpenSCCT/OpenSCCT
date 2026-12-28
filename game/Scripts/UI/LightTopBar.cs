@@ -23,6 +23,8 @@ public partial class LightTopBar : PanelContainer
     private readonly LightTab _current;
     private readonly List<LightButton> _buttons = [];
     private readonly Label _brand, _online, _accountName, _accountLevel;
+    private readonly PanelContainer _accountRank;
+    private readonly TextureRect _accountIcon;
     private bool _compact;
     private float _width = 1600f;
 
@@ -66,9 +68,21 @@ public partial class LightTopBar : PanelContainer
         _accountName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         _accountLevel = UiLight.Label("AccountLevel", string.Empty, 16, UiLight.Text, UiLight.Semi);
         _accountLevel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        _accountLevel.AddThemeStyleboxOverride("normal", UiLight.Fill(UiLight.Line, 9f, 1f));
+        _accountIcon = new TextureRect
+        {
+            Name = "RankIcon", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            CustomMinimumSize = new Vector2(28f, 28f), MouseFilter = MouseFilterEnum.Ignore,
+        };
+        // The insignia keep their own colours: the dark ground behind them stays while the tab is lit.
+        _accountRank = new PanelContainer { Name = "AccountRank", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _accountRank.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Line, 7f, 2f));
+        var mark = new HBoxContainer { Name = "Rank", MouseFilter = MouseFilterEnum.Ignore };
+        mark.AddThemeConstantOverride("separation", 6);
+        mark.AddChild(_accountIcon);
+        mark.AddChild(_accountLevel);
+        _accountRank.AddChild(mark);
         account.AddChild(_accountName);
-        account.AddChild(_accountLevel);
+        account.AddChild(_accountRank);
         AccountButton.AddChild(account);
         AccountButton.Relit = lit => _accountName.AddThemeColorOverride("font_color", lit ? UiLight.Ink : UiLight.Text);
         OptionsButton = Add(line, "Options", "Options", () => FrontEnd.ShowOptions(GetTree()));
@@ -170,20 +184,21 @@ public partial class LightTopBar : PanelContainer
         PlayerRank rank = RankBadge.OfAccount(account);
         _accountName.Text = !data.SignedIn ? "Sign in" : account?.Name is { Length: > 0 } name ? name : "Signed in";
         _accountLevel.Text = rank.IsNone ? string.Empty : RankBadge.Text(rank);
-        _accountLevel.Visible = !rank.IsNone;
+        _accountIcon.Texture = RankIcons.For(rank, 56);
+        _accountRank.Visible = !rank.IsNone;
         AccountButton.TooltipText = rank.IsNone ? _accountName.Text : _accountName.Text + "\n" + RankBadge.Describe(rank);
         AccountButton.AccessibilityName = _accountName.Text;
         FitAccount();
     }
 
-    /// <summary>The account button takes its size from the name and level it holds, up to a limit.</summary>
+    /// <summary>The account button takes its size from the name and rank it holds, up to a limit.</summary>
     private void FitAccount()
     {
         int size = _compact ? 16 : 18;
         _accountName.AddThemeFontSizeOverride("font_size", size);
         float name = _accountName.GetThemeFont("font").GetStringSize(_accountName.Text, HorizontalAlignment.Left, -1f, size).X + 2f;
         _accountName.CustomMinimumSize = new Vector2(Math.Min(name, _compact ? 130f : _width < 1500f ? 160f : 260f), 0f);
-        float level = _accountLevel.Visible ? _accountLevel.GetCombinedMinimumSize().X + 10f : 0f;
+        float level = _accountRank.Visible ? _accountRank.GetCombinedMinimumSize().X + 10f : 0f;
         AccountButton.CustomMinimumSize = new Vector2(_accountName.CustomMinimumSize.X + level + (_compact ? 24f : 40f), 0f);
     }
 

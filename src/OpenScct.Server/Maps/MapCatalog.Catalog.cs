@@ -594,7 +594,7 @@ public sealed partial class MapCatalog
 
         // Maps outside the original's host list (community maps, downloads) are hostable when converted from a real
         // map or made in the map editor (FolderEntry keeps an authored map with no playable mode out); our own
-        // synthetic levels (the hub, TestBox) are test maps.
+        // synthetic levels (TestBox) are test maps.
         return manifest?.Source.Kind is "converted" or "authored" ? MapKind.Versus : MapKind.Test;
     }
 

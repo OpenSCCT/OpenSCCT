@@ -1,7 +1,7 @@
 # US lobby configuration templates
 
-These templates configure two dedicated lobbies on one host. They do not provision a host or
-create a US hub. The master remains in London; players connect directly to the game host.
+These templates configure two dedicated lobbies on one host. They do not provision a host.
+The master remains in London; players connect directly to the game host.
 See the [online guide](../../../docs/ONLINE.md) for server setup.
 
 ## Lobby behaviour

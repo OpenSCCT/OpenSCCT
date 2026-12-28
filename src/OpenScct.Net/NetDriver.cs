@@ -162,12 +162,6 @@ public sealed record NetDriverSettings
     /// <summary>How other players' pawns move (Stock dead reckoning or Enhanced interpolation).</summary>
     public PawnProxyMode PawnProxies { get; init; } = PawnProxyMode.DeadReckoning;
 
-    /// <summary>
-    /// Interest management for large sessions (an OpenSCCT addition, <see cref="INetInterest"/>); null, the default,
-    /// runs the stock pass unchanged.
-    /// </summary>
-    public INetInterest? Interest { get; init; }
-
     /// <summary>A player's machine is not told where an enemy behind walls is (docs/NETCODE.md, "Enemies out of sight").</summary>
     public bool HideUnseenPawns { get; init; }
 }
@@ -256,12 +250,6 @@ public sealed class NetDriverStats
 
     /// <summary>Server: actor loops cut short by saturation.</summary>
     public long PassesCutShort { get; internal set; }
-
-    /// <summary>Server, with interest management: candidates the interest layer culled.</summary>
-    public long InterestCulled { get; internal set; }
-
-    /// <summary>Server, with interest management: channel updates the interest layer moved to a later pass.</summary>
-    public long InterestDeferred { get; internal set; }
 }
 
 /// <summary>
@@ -887,11 +875,6 @@ public sealed class NetDriver : IDisposable
         ActorChannel? channel = connection.FindActorChannel(pawn);
         if (channel is { OpenAcked: true } || channel is { Closing: true }) return;
         NetViewer viewer = ViewerOf(connection);
-        if (Settings.Interest is { } interest)
-        {
-            NetInterestDecision decision = interest.Evaluate(pawn, viewer, channel is not null);
-            if (decision.Cull || (channel is null && decision.MinUpdateSeconds > 0f)) return;
-        }
         Relevancy.BeginPass();
         if (!Relevancy.IsRelevant(pawn, viewer)) return;
         if (channel is null && Classes.Find(pawn.GetType()) is { } info) channel = OpenActorChannel(connection, pawn, info);
@@ -1222,7 +1205,6 @@ public sealed class NetDriver : IDisposable
     {
         NetViewer viewer = ViewerOf(connection);
         bool recorder = connection.IsRecorder;
-        INetInterest? interest = recorder ? null : Settings.Interest;
         Relevancy.BeginPass();
         float dt = (now - connection.LastServerTickTime) / 1_000_000f;
         int rate = GetMaxTickRate();
@@ -1260,38 +1242,19 @@ public sealed class NetDriver : IDisposable
             }
 
             ActorChannel? channel = connection.FindActorChannel(actor);
-            bool culled = false;
-            bool deferred = false;
-            if (interest is not null)
-            {
-                NetInterestDecision decision = interest.Evaluate(actor, viewer, channel is { Closing: false });
-                culled = decision.Cull;
-                if (culled)
-                {
-                    Stats.InterestCulled++;
-                    if (channel is null)
-                    {
-                        continue;
-                    }
-                }
-
-                deferred = decision.MinUpdateSeconds > 0f && channel is { SentInitial: true } &&
-                    now - channel.LastUpdateTime < (long)(decision.MinUpdateSeconds * 1_000_000f);
-            }
-
             if (!PassesUpdateGate(actor, rate, dt) && !PassesStarvationGuard(actor, channel, now))
             {
                 continue;
             }
 
-            if (actor.bOnlyDirtyReplication && !culled && channel is { SentInitial: true, ActorDirty: false, OwesOpening: false } && !channel.HasDirtyProperties)
+            if (actor.bOnlyDirtyReplication && channel is { SentInitial: true, ActorDirty: false, OwesOpening: false } && !channel.HasDirtyProperties)
             {
                 channel.RelevantTime = now;
                 continue;
             }
 
             bool relevant = false;
-            if (!actor.bTearOff && !culled && (channel is null || now - channel.RelevantTime > recheck))
+            if (!actor.bTearOff && (channel is null || now - channel.RelevantTime > recheck))
             {
                 relevant = recorder ? Relevancy.IsRelevantToRecorder(actor, viewer) : Relevancy.IsRelevant(actor, viewer);
             }
@@ -1326,13 +1289,6 @@ public sealed class NetDriver : IDisposable
             }
             else
             {
-                continue;
-            }
-
-            if (deferred)
-            {
-                // Interest management: the channel stays open and its changes stay dirty for a later pass.
-                Stats.InterestDeferred++;
                 continue;
             }
 

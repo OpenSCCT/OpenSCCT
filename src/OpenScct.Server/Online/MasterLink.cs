@@ -46,7 +46,7 @@ public sealed record MasterLinkSettings
     /// <summary>Tell the master only signed-in players may join (the browser shows it).</summary>
     public bool RequireAccounts { get; init; }
 
-    /// <summary>A game server or a hub: the master lists hubs apart.</summary>
+    /// <summary>Always a game server now: hubs ended with 0.8.175.</summary>
     public ServerKind Kind { get; init; }
 
     /// <summary>Where the server stands (<c>EU</c>, <c>US</c>...), shown in the lists; empty for none.</summary>

@@ -21,7 +21,7 @@ mkdir -p local/linux/licenses
 cp -a packaging/licenses/. local/linux/licenses/
 cp -a game/addons/scct_audio/licenses/. local/linux/licenses/
 mkdir -p local/linux/maps
-for map in hub hubmap testbox; do cp -a "fixtures/$map" local/linux/maps/; done
+cp -a fixtures/testbox local/linux/maps/
 python3 - <<'PY'
 import datetime,json,subprocess
 from pathlib import Path

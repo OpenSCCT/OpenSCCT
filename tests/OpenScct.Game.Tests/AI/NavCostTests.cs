@@ -118,7 +118,7 @@ public sealed class NavCostTests(ITestOutputHelper output)
         return new NavGraph(NavProfile.Spy, default, nodes, starts, to.ToArray(), new NavEdgeKind[to.Count], costs, links, []);
     }
 
-    /// <summary>The matches of a hub share a map's graph, each on a thread of its own.</summary>
+    /// <summary>Matches in one process share a map's graph, each on a thread of its own.</summary>
     [Fact]
     public void MatchesOnTwoThreadsPlanOnOneGraph()
     {

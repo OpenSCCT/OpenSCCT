@@ -48,13 +48,13 @@ public sealed class ChatTranscriptTests
     {
         var transcript = new ChatTranscript();
         transcript.Add(ChatChannel.All, "[color=red]literal[/color]", "[b]name[/b]", 2, 1, 0);
-        transcript.Add(ChatChannel.Nearby, "near you", "Sam", 3, 0, 0);
-        transcript.Add(ChatChannel.System, "Joined the hub", "", 0, -1, 0);
+        transcript.Add(ChatChannel.Team, "with you", "Sam", 3, 0, 0);
+        transcript.Add(ChatChannel.System, "Joined the match", "", 0, -1, 0);
 
         Assert.All(transcript.Entries, e => Assert.Equal(0, e.Opacity(100)));
         Assert.Equal(3, transcript.Entries.Count);
         Assert.Equal("[color=red]literal[/color]", transcript.Entries[0].Text);
         Assert.Equal("[b]name[/b]", transcript.Entries[0].SenderName);
-        Assert.Equal(new[] { ChatChannel.All, ChatChannel.Nearby, ChatChannel.System }, transcript.Entries.Select(e => e.Channel));
+        Assert.Equal(new[] { ChatChannel.All, ChatChannel.Team, ChatChannel.System }, transcript.Entries.Select(e => e.Channel));
     }
 }

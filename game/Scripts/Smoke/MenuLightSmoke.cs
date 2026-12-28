@@ -106,11 +106,11 @@ public sealed class MenuLightSmoke : SmokeTest
         string[] rows = menu.ShownRows.Skip(1).Select(r => r.Name.ToString()).ToArray();
         (string title, string note, string order, int sessions) = state switch
         {
-            "waiting" => ("Quick join", "needs one mercenary.", "PlayBots,FindGame,Host,Hub", 3),
-            "long" => ("Quick join", "has ", "PlayBots,FindGame,Host,Hub", 1),
-            "rejoin" => ("Rejoin your round", " on Session a", "RejoinDecline,PlayBots,FindGame,Host,Hub", 3),
+            "waiting" => ("Quick join", "needs one mercenary.", "PlayBots,FindGame,Host,Training", 3),
+            "long" => ("Quick join", "has ", "PlayBots,FindGame,Host,Training", 1),
+            "rejoin" => ("Rejoin your round", " on Session a", "RejoinDecline,PlayBots,FindGame,Host", 3),
             "offline" or "no-server" => ("Play against bots", "Pick your side", "FindGame,Host,JoinAddress,Training", 0),
-            _ => ("Play against bots", "Pick your side", "Host,FindGame,Hub,Training", 0),
+            _ => ("Play against bots", "Pick your side", "Host,FindGame,Training", 0),
         };
         Expect(primary.Title == title && primary.Note.Contains(note, StringComparison.Ordinal), where + $"the large action says '{primary.Title}: {primary.Note}'");
         Expect(string.Join(',', rows) == order, where + "rows are " + string.Join(',', rows));
@@ -247,8 +247,7 @@ public sealed class MenuLightSmoke : SmokeTest
         ServerListResponse Sessions(params ServerEntry[] entries) => new() { Servers = entries };
         MenuDashboardSnapshot online = new()
         {
-            Status = new(new MasterStatus { PlayersOnline = 31, Announcement = "Community night. Meet in the hub before a match." }),
-            Hubs = new(Sessions(new ServerEntry { Id = "hub", Kind = ServerKind.Hub, Players = 12, MaxPlayers = 50 })),
+            Status = new(new MasterStatus { PlayersOnline = 31, Announcement = "Community night. Meet in a lobby before a match." }),
             Changelog = FixtureDashboard.PreviewSnapshot().Changelog,
             Account = new AccountInfo { Id = 1, Name = "Kestrel", Progress = new ProgressInfo { Level = 12, BestLevel = 12, Xp = PlayerRank.XpToReach(12) + 375 } },
         };
@@ -259,8 +258,8 @@ public sealed class MenuLightSmoke : SmokeTest
                 Games = new(Sessions(Session("a", maps[0], 3, 4, 0, 0, 1), Session("b", maps[1], 7, 8, 0, 0, 0, 0, 1, 1, 1) with { Phase = SessionPhase.Match },
                     Session("c", maps[2], 2, 4, 0, 1), Session("d", maps[0], 1, 4, 1))),
             },
-            "quiet" => online with { Games = new(Sessions()), Hubs = new(Sessions()), Status = new(new MasterStatus { PlayersOnline = 3 }) },
-            "loading" => new() { Status = new(Loading: true), Games = new(Loading: true), Hubs = new(Loading: true), Changelog = new(Loading: true) },
+            "quiet" => online with { Games = new(Sessions()), Status = new(new MasterStatus { PlayersOnline = 3 }) },
+            "loading" => new() { Status = new(Loading: true), Games = new(Loading: true), Changelog = new(Loading: true) },
             "long" => online with
             {
                 Games = new(Sessions(Session("a", "", 23, 24) with { Name = "A deliberately long session name that has to be cut before the edge of the row" })),

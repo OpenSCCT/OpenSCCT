@@ -208,6 +208,5 @@ public sealed class AccessibilityTests
             KeyAction action = Assert.Single(layout.Resolve(key));
             Assert.Equal(button, action.Name);
         }
-        Assert.Contains(layout.Resolve("A"), a => a.Name == "HubSpy");
     }
 }

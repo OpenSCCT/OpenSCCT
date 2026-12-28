@@ -86,12 +86,6 @@ public sealed record ServerSettings
     public bool? UseStartGate { get; init; }
 
     /// <summary>
-    /// With <see cref="GameOptions"/>: spawns the game info from the level and the full URL (the map name and the
-    /// options), for rules built on SGameInfo (the hub's). Null spawns <see cref="SGameInfo"/>.
-    /// </summary>
-    public Func<Level, string, SGameInfo>? GameFactory { get; init; }
-
-    /// <summary>
     /// Trace clients' shots against the other players where each client saw them (Reloaded's lag compensation,
     /// <see cref="OpenScct.Server.LagCompensation"/>). On by default, as in Reloaded; <see cref="ServerHost.LagCompensation"/> changes
     /// it while the server runs.
@@ -210,9 +204,7 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
         string gameError = string.Empty;
         Action<Level>? spawnGame = options is null
             ? null
-            : Settings.GameFactory is { } factory
-                ? level => Game = factory(level, NativeUrl.Rebuild("?MapName=" + Settings.Map + options))
-                : level => Game = GameInfo.SpawnGameInfo<SGameInfo>(level, NativeUrl.Rebuild("?MapName=" + Settings.Map + options), ref gameError);
+            : level => Game = GameInfo.SpawnGameInfo<SGameInfo>(level, NativeUrl.Rebuild("?MapName=" + Settings.Map + options), ref gameError);
         if (!maps.TryLoad(World, Settings.Map, isClient: false, out MapInfo? map, out string? error, spawnGame))
         {
             throw new InvalidOperationException(error);

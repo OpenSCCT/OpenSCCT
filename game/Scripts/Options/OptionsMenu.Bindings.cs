@@ -126,7 +126,7 @@ public partial class OptionsMenu
         {
             ControlAction? action = actions.FirstOrDefault(a => assignment == ControlActions.PadPrefix + a.Id);
             string id = action?.Id ?? assignment.Replace(':', '_');
-            string category = action?.Category ?? (assignment.StartsWith("Pad:", StringComparison.Ordinal) ? "Contextual" : assignment.StartsWith(PadSettings.KeyPrefix, StringComparison.Ordinal) ? "Hub" : "Controller");
+            string category = action?.Category ?? (assignment.StartsWith("Pad:", StringComparison.Ordinal) ? "Contextual" : assignment.StartsWith(PadSettings.KeyPrefix, StringComparison.Ordinal) ? "Custom" : "Controller");
             string description = action?.Description ?? PadPresetDescription(assignment, label);
             result.Add(new BindingEntry(id, category, label, description, Action: action, PadAction: assignment));
         }
@@ -280,7 +280,7 @@ public partial class OptionsMenu
     private static int CategoryOrder(string category) => category switch
     {
         "Movement" => 0, "Combat" => 1, "Gadgets" => 2, "Vision" => 3, "Communication" => 4, "Interface" => 5,
-        "Contextual" => 6, "Controller" => 7, "Hub" => 8, _ => 9,
+        "Contextual" => 6, "Controller" => 7, _ => 8,
     };
 
     private bool MatchesBindingFilter(BindingEditor editor, BindingEntry entry, string query)

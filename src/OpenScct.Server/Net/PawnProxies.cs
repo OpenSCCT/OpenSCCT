@@ -158,7 +158,6 @@ public sealed class PawnProxySender
         _rotationPushes.Clear();
         _aimDue.Clear();
         float now = level.TimeSeconds;
-        INetInterest? interest = _driver.Settings.Interest;
         IReadOnlyList<NetConnection> viewers = _driver.ClientConnections;
         _pawns.Clear();
         // Clones use ordinary interpolated actor movement and advance their pose locally.
@@ -200,8 +199,7 @@ public sealed class PawnProxySender
 
                 if (_driver.Settings.PawnProxies == PawnProxyMode.Snapshots)
                 {
-                    int interval = interest is null || viewer.IsRecorder ? 2
-                        : Math.Max(2, (int)MathF.Ceiling(Sim.Hz * MinInterval * interest.ProxySampleScale(pawn, eyes)));
+                    int interval = 2;
                     PawnStateReplication? states = level.GetService<PawnStateReplication>();
                     if (viewer.IsTight && !viewer.IsRecorder && TightInterval(pawn.Location, eyes.Source, facing) is var spaced && spaced > interval)
                     {
@@ -217,7 +215,7 @@ public sealed class PawnProxySender
                     states?.Send(pawn, viewer, interval);
                 }
                 else
-                    Sample(pawn, viewer, pc, now, interest is null || viewer.IsRecorder ? 1f : interest.ProxySampleScale(pawn, _driver.ViewerFor(viewer)));
+                    Sample(pawn, viewer, pc, now);
             }
         }
 
@@ -244,7 +242,7 @@ public sealed class PawnProxySender
         _stale.Clear();
     }
 
-    private void Sample(SBasePawn pawn, NetConnection viewer, PlayerController pc, float now, float scale)
+    private void Sample(SBasePawn pawn, NetConnection viewer, PlayerController pc, float now)
     {
         if (!_states.TryGetValue((pawn.ActorId, viewer), out ViewerState? s))
         {
@@ -267,22 +265,11 @@ public sealed class PawnProxySender
 
         // Rule 2: dead reckoning from the reference this viewer last got.
         float dt = now - s.LastPositionTime;
-        float minInterval = MinInterval;
-        if (scale > 1f)
-        {
-            // Interest management (an OpenSCCT addition, NetDriverSettings.Interest): a distant viewer's samples are
-            // spaced by the scale, forced ones included; a batch that waits goes with the next sample.
-            minInterval = MinInterval * scale;
-            if (!s.Initial && dt < minInterval)
-            {
-                return;
-            }
-        }
 
         if (!force)
         {
             FVector v = pawn.Velocity;
-            if (dt >= ForcedInterval * scale)
+            if (dt >= ForcedInterval)
             {
                 force = true;
             }
@@ -290,7 +277,7 @@ public sealed class PawnProxySender
             {
                 force = true;
             }
-            else if (dt >= minInterval)
+            else if (dt >= MinInterval)
             {
                 bool falling = pawn.Physics == EPhysics.PHYS_Falling;
                 FVector vPred = s.Velocity;
@@ -327,7 +314,7 @@ public sealed class PawnProxySender
 
             s.LastAimTime = now;
         }
-        else if (now - s.LastAimTime >= minInterval || s.Initial)
+        else if (now - s.LastAimTime >= MinInterval || s.Initial)
         {
             _aimDue.Add((pawn.ActorId, viewer));
             if (!force && pawn.Rotation != s.Rotation)
@@ -540,7 +527,6 @@ public static class PawnProxyReceiver
         private int _pathTarget, _pathPrevious;
         private int _currentKey, _previousKey;
         private FRotator _spinSample;
-        private readonly HubMoverSmoothing _hubMovers = new();
         private FRotator _rotation;
         private int _aim;
         private Actor? _meshActor;
@@ -660,7 +646,7 @@ public static class PawnProxyReceiver
             if (mover.SimInterpolate != _simInterpolate || mover.Path is not null &&
                 (mover.PathTarget != _pathTarget || mover.PathPrevious != _pathPrevious))
             {
-                if (mover.Tag == "HubCourseMover" ? !_hubMovers.Receive(mover) : !OnAnnouncedLeg(mover))
+                if (!OnAnnouncedLeg(mover))
                     mover.ClientStartInterpolation();
             }
 

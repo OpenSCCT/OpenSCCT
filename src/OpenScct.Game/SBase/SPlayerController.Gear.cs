@@ -12,9 +12,6 @@ public partial class SPlayerController
     private static readonly Name CNAME_ServerChangeGear = new("ServerChangeGear");
     private static readonly Name CNAME_ClientGearChangeResult = new("ClientGearChangeResult");
 
-    /// <summary>Level time of this player's last kit swap (server; the hub's cooldown reads it).</summary>
-    public float GearChangedAt = float.NegativeInfinity;
-
     /// <summary>Owner to server: the player saved a new kit; the game info decides when it goes on.</summary>
     public void ServerChangeGear()
     {
@@ -32,7 +29,6 @@ public partial class SPlayerController
         GearChangeResult result = game.CanChangeGearNow(this, out float wait);
         if (result == GearChangeResult.Now && Pawn is SBasePawn pawn)
         {
-            GearChangedAt = Level.TimeSeconds;
             game.ChangeGearNow(pawn);
         }
 

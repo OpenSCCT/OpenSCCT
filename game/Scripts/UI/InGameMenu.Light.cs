@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using OpenScct.Project;
-using OpenScctGame.Hub;
 
 namespace OpenScctGame.UI;
 
@@ -40,27 +39,25 @@ public partial class InGameMenu
     private bool BuildLight(InGameMenuPage page)
     {
         ReportSession session = (HelpContext ?? GameReportContext.Capture(GetTree())).Session ?? ReportSession.Offline;
-        bool hub = session is ReportSession.HubHost or ReportSession.HubClient;
         switch (page)
         {
             case InGameMenuPage.Closed:
                 _lastLine = null;
                 return true;
             case InGameMenuPage.Main:
-                (string heading, string line) = About(hub, session == ReportSession.Replay);
-                Column(heading, line, [.. Lines(hub)], _lastLine);
+                (string heading, string line) = About(session == ReportSession.Replay);
+                Column(heading, line, [.. Lines()], _lastLine);
                 HelpButton = _column!.Rows.First(r => r.Name == nameof(InGameMenuButton.Help));
                 return true;
             case InGameMenuPage.ConfirmQuit:
-                (string question, string after) = hub ? ("Leave the hub?", Model.Context.IAmServer && session == ReportSession.HubHost ? "It closes for everyone in it." : string.Empty)
-                    : session == ReportSession.Replay ? ("Close the replay?", string.Empty)
+                (string question, string after) = session == ReportSession.Replay ? ("Close the replay?", string.Empty)
                     : Model.Context.Net == InGameMenuNet.None ? ("Leave the match?", "The match ends when you leave.")
                     : Model.Context.IAmServer ? ("End the session?", "It ends for everyone in it.")
                     : ("Leave the session?", "The others go on without you.");
                 Column(question, after,
                 [
                     Stay("Keep playing"),
-                    new("EndSession", QuitTitle(hub), string.Empty, () => Act(Model.EndSession(Now())), Apart: true),
+                    new("EndSession", QuitTitle(), string.Empty, () => Act(Model.EndSession(Now())), Apart: true),
                     new("QuitGame", "Quit to desktop", "Closes OpenSCCT", () => Act(Model.QuitGame())),
                 ]);
                 return true;
@@ -73,7 +70,7 @@ public partial class InGameMenu
                     [Stay("Keep playing"), new("Resign", "Resign", string.Empty, () => Act(Model.ConfirmResign()), Apart: true)]);
                 return true;
             case InGameMenuPage.Leaving:
-                Column(hub ? "Leaving the hub" : "Leaving the session", "One moment.", []);
+                Column("Leaving the session", "One moment.", []);
                 return true;
             default:
                 return false;
@@ -108,11 +105,10 @@ public partial class InGameMenu
     }
 
     /// <summary>Where the player is. The menu never stops the game, so it says so.</summary>
-    private (string Heading, string Line) About(bool hub, bool replay)
+    private (string Heading, string Line) About(bool replay)
     {
         ReportContext about = HelpContext ?? GameReportContext.Capture(GetTree());
         const string goesOn = "The game goes on behind this menu.";
-        if (hub) return ("The hub", goesOn);
         string heading = about.Map is { Length: > 0 } map ? LightRoundPage.MapName(map, null) : "In-game menu";
         if (replay) return (heading, "A replay");
         string mode = Model.Context.Tutorial || about.Mode is not { Length: > 0 } key ? string.Empty
@@ -120,10 +116,10 @@ public partial class InGameMenu
         return (heading, mode + goesOn);
     }
 
-    private string QuitTitle(bool hub) => hub ? "Leave the hub" : Model.Context.Net == InGameMenuNet.None ? "Leave the match" : Model.Context.IAmServer ? "End the session" : "Leave the session";
+    private string QuitTitle() => Model.Context.Net == InGameMenuNet.None ? "Leave the match" : Model.Context.IAmServer ? "End the session" : "Leave the session";
 
     /// <summary>The model's actions in its order. Help stands with the pages and the ways out stand apart.</summary>
-    private IEnumerable<LightPauseChoice> Lines(bool hub)
+    private IEnumerable<LightPauseChoice> Lines()
     {
         bool apart = false, helped = false;
         foreach (InGameMenuEntry entry in Model.Entries)
@@ -143,7 +139,7 @@ public partial class InGameMenu
                 InGameMenuButton.StrategicMap => ("Strategic map", string.Empty),
                 InGameMenuButton.Resign => ("Resign", "Give up this round"),
                 InGameMenuButton.ReturnToLobby => ("Return to the lobby", "For everyone"),
-                InGameMenuButton.QuitSession => (QuitTitle(hub), !hub && Model.Context is { IAmServer: true, Net: InGameMenuNet.Lan } ? "For everyone" : string.Empty),
+                InGameMenuButton.QuitSession => (QuitTitle(), Model.Context is { IAmServer: true, Net: InGameMenuNet.Lan } ? "For everyone" : string.Empty),
                 _ => (entry.Caption, string.Empty),
             };
             yield return Line(entry.Button, title, note, leaves && !apart);

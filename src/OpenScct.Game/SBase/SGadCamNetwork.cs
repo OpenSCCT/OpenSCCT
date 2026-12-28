@@ -27,7 +27,7 @@ public partial class SGadCamNetwork
             return;
         }
 
-        // An OpenSCCT fix: on a level with no network camera (the hub) the original still enters the wait-for-server
+        // An OpenSCCT fix: on a level with no network camera the original still enters the wait-for-server
         // state, the server finds no camera to hand over and the merc stays frozen in it. Nothing happens instead.
         if (!HasNetwork)
         {

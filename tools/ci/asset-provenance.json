@@ -1,5 +1,5 @@
 {
-  "license": "Original OpenSCCT artwork; CC-BY-4.0 hub scenery",
+  "license": "Original OpenSCCT artwork",
   "credits": "content/assets/cosmetics/CREDITS.txt",
   "assets": {
     "content/assets/cosmetics/textures/blue_tiger.png": {
@@ -277,18 +277,6 @@
     "content/assets/cosmetics/textures/woodland.png": {
       "bytes": 1421158,
       "sha256": "cb148891a9cdbda0c06bda5a7aa29d0fa46a2213b09a6093773686d657076b42"
-    },
-    "fixtures/hub/render/foliage.json": {
-      "bytes": 7775853,
-      "sha256": "3d7af5033ebd543742d4fceb8de9f974526e06433da9611efde92ace09bb0a5f"
-    },
-    "fixtures/hub/render/world.glb": {
-      "bytes": 10703488,
-      "sha256": "0842df20961b9d6d7319e84a79a69575a5a39f6fdae5c19e97d7566668c28422"
-    },
-    "fixtures/hub/sim/collision.bin": {
-      "bytes": 24314672,
-      "sha256": "239218f9bba7cfd94d35167194e49bf7ed780ed3018af0210a4bc2d6b818901a"
     },
     "src/openscct.launcher/branding/library-editor.jpg": {
       "bytes": 222457,

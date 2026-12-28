@@ -5,8 +5,6 @@
 The [player hub](https://master.lumbridge.co.uk) lists servers, profiles, leaderboards, recorded matches
 and project updates. Sign in with the Discord identity you use in the game to manage your account and appearance.
 
-This is the website. The in-game social space is covered in the [social hub guide](HUB.md).
-
 ## For players
 
 | Page | What you can do |
@@ -15,7 +13,7 @@ This is the website. The in-game social space is covered in the [social hub guid
 | Progress | See how much of the original game's code is rebuilt. The master checks scct-decomp `main` every five minutes, so nothing needs publishing. |
 | Legal | Read the project notice and see which original files each edition needs. |
 | Download | Compare Windows, native Linux and Flatpak downloads side by side, with platform setup instructions. |
-| Servers | Find listed games and hubs by map, mode, region and free space; join the installed game. |
+| Servers | Find listed games by map, mode, region and free space; join the installed game. |
 | Players | Find a player and view rank, stats, achievements, unlocks and recorded rounds. |
 | Leaderboards | Compare lifetime XP, wins, win rate, rounds, kills, role wins, spy objectives, mercenary headshot kills and damage dealt. |
 | Matches | Browse recorded rounds and team scoreboards; uncounted rounds are labelled. |
@@ -44,8 +42,8 @@ link, which leads to a separately authenticated portal.
 Names, prestige and unlocks follow the same rules as in the game. Prestige resets the current level and its
 level-specific unlocks; read the confirmation before submitting. Website forms cannot grant XP or admin access.
 
-The **Improvements** page at `/improvements` presents OpenSCCT features in six sections: matches and practice,
-equipment, hubs, recordings, player records, and setup. Screenshots open at full size; search filters the
+The **Improvements** page at `/improvements` presents OpenSCCT features in five sections: matches and practice,
+equipment, recordings, player records, and setup. Screenshots open at full size; search filters the
 feature descriptions. Images are captured from the running game with its normal menus and gameplay.
 Text, section links and images also work without JavaScript.
 The old `/progress` address redirects to this page.
@@ -94,7 +92,7 @@ session token, invite key, synced controls or audit trail is included in a publi
 The updated client synchronizes spy cosmetics, merc cosmetics and the displayed title independently of other
 settings. Changes refresh in menus and lobbies every 30 seconds and before joining. Appearance stays unchanged
 during a round. Website edits do not replace key bindings, audio settings, or display preferences.
-Other players see a changed title on your next join. Cosmetics can update in your current lobby or hub.
+Other players see a changed title on your next join. Cosmetics can update in your current lobby.
 
 Each appearance has a server revision. A save based on an older revision is rejected rather than silently
 overwriting a newer selection; reload the current appearance or explicitly reapply your selection. Items and

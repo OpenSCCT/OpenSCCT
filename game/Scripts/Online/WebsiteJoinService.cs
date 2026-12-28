@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Godot;
 using OpenScct.Net.Discovery;
 using OpenScct.Server;
-using OpenScctGame.Hub;
 using OpenScctGame.UI;
 
 namespace OpenScctGame.Online;
@@ -114,9 +113,8 @@ public partial class WebsiteJoinService : Node
 
         SceneTree tree = GetTree();
         OnlineService? online = tree.Root.GetNodeOrNull<OnlineService>(OnlineService.NodeName);
-        HubService? hub = tree.Root.GetNodeOrNull<HubService>(HubService.NodeName);
-        if (online?.Client is not null || online?.Hosting is not null || hub?.Busy == true || hub?.Host is not null ||
-            tree.CurrentScene is not (MainMenu or AccountScreen or ServerBrowserScreen or HubScreen))
+        if (online?.Client is not null || online?.Hosting is not null ||
+            tree.CurrentScene is not (MainMenu or AccountScreen or ServerBrowserScreen))
         {
             if (!_busyShown && tree.CurrentScene is not (Boot or LinuxSetupScreen))
             {
@@ -204,8 +202,7 @@ public partial class WebsiteJoinService : Node
         CancelPending();
         if (server.Kind == ServerKind.Hub)
         {
-            HubScreen.Show(tree);
-            HubService.Get(tree).JoinListed(serverId, server.Name, AccountSettings.Current.AccountName!, 0, requireAccount: true);
+            FrontEnd.ShowMainMenu(tree).ShowStatus("Website join: this server is a hub. OpenSCCT no longer has hubs.");
         }
         else
         {

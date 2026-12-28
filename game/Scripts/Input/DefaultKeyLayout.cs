@@ -19,6 +19,16 @@ public static class DefaultKeyLayout
     public const string ScreenshotBindingMarker = "; OpenSCCT screenshot binding v1";
     public const string EnhancedDefaultsMarker = "; OpenSCCT Enhanced keyboard defaults v1";
 
+    /// <summary>Written by the builds that had a hub. Its presence still tells that Enter was offered as a chat key.</summary>
+    public const string HubBindingMarker = "; OpenSCCT hub bindings v1";
+
+    /// <summary>The commands of the removed hub, taken off the keys of layouts saved while it existed.</summary>
+    private static readonly string[] HubCommands =
+    [
+        "HubTravel", "HubSpy", "HubMerc", "HubPlaza", "HubEmotes", "HubUse", "HubCancel", "HubWatch", "HubPlayers", "HubArmoury",
+        "HubEmote1", "HubEmote2", "HubEmote3", "HubEmote4", "HubEmote5", "HubEmote6", "HubEmote7", "HubEmote8",
+    ];
+
     /// <summary>Both Enhanced Beta 3 and Beta 5 Default_kbd_0/1.ini layouts resolve to these same bindings.</summary>
     public static KeyLayout Create() => KeyLayout.Parse(StockLayout);
 
@@ -77,6 +87,7 @@ public static class DefaultKeyLayout
     {
         ArgumentNullException.ThrowIfNull(source);
         KeyLayout layout = saved is null ? source.Clone() : KeyLayout.ApplyOverrides(source, saved);
+        foreach (string command in HubCommands) RemoveCommand(layout, command);
         if (saved?.StartsWith(KeyLayout.SnapshotMarker, StringComparison.Ordinal) != true)
         {
             AddIfFree(layout, GearKey, "ChangeGear");
@@ -99,7 +110,8 @@ public static class DefaultKeyLayout
             AddIfFree(layout, new BindingKey(HackKey(layout), BindingModifiers.Double).Canonical, AutoHackCommand);
         if (saved?.Contains(ScreenshotBindingMarker, StringComparison.Ordinal) != true)
             AddIfFree(layout, ScreenshotKey, ScreenshotCommand);
-        HubBindings.Upgrade(layout, saved);
+        if (saved?.Contains(HubBindingMarker, StringComparison.Ordinal) != true && !layout.Bindings.ContainsKey("Enter"))
+            layout.Bind("Enter", "Talk");
         RemoveCommand(layout, "SwapWeapon");
         layout.UpgradeWheelBindings(wheelMode);
         return layout;

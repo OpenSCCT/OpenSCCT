@@ -19,12 +19,12 @@ channel message instead of the controller's replicated `Say` / `TeamMessage` cal
 
 ## Modern client presentation
 
-Matches and the hub share `ChatPanel`, a native Godot control, and the bounded `ChatTranscript` model. `ChatInput`
+Matches use `ChatPanel`, a native Godot control, and the bounded `ChatTranscript` model. `ChatInput`
 coordinates the editor and gameplay input. The original client typing and drawing rules recorded below are
 historical evidence; the following intentional OpenSCCT additions supersede them in live play.
 
 - The lower-left tactical panel uses the modern text fonts, translucent backing, team-coloured sender names and
-  explicit All, Team, Nearby or System labels. Text is rendered literally, including names or messages containing markup.
+  explicit All, Team or System labels. Text is rendered literally, including names or messages containing markup.
 - Closed chat shows at most six wrapped lines. Messages remain fully visible for eight seconds, fade over one
   second, then disappear along with empty backing. The latest 64 messages remain available in arrival order in
   scrollable history, independently of pawn/controller replacement. History belongs to the connection/visit and
@@ -33,15 +33,14 @@ historical evidence; the following intentional OpenSCCT additions supersede them
   a New messages action returns to the latest. Selecting a channel affects sending, not the unified history.
 - The configured Talk and TeamTalk keys (F5/F6 by default) open All and Team chat. An unassigned Enter also opens
   All chat. While the editor is open, Tab cycles available send channels and preserves the draft, Enter sends and
-  closes, and Escape discards and closes. Matches have All/Team; the hub also has Nearby.
+  closes, and Escape discards and closes. The channels are All and Team.
 - The native editor supports caret movement, selection and copy/paste, with 100 characters of message body;
   display labels are not part of that limit. This replaces prefix-inclusive typing and Left-as-Backspace.
 - Opening chat clears held gameplay controls, disables gameplay keyboard/mouse/controller input and releases
   the pointer. Closing restores the preceding input/capture state, subject to other active menus. HUD visibility
   is respected; demos cannot send chat.
 - Match adapters retain complete `ChatLine` sender/channel metadata; ordinary HUD console messages appear as
-  System entries. Objective and kill notifications keep their existing HUD routes. The hub adapter consumes
-  `HubClient.ChatAdded` and preserves nearby `/l`, emotes, chat muting and overhead bubbles. There is one composer
+  System entries. Objective and kill notifications keep their existing HUD routes. There is one composer
   and one receive route per scene, and messages are displayed from the server relay rather than optimistic echoes.
 
 - Admin/server announcements and session `msg` notices join the same System history. Notices arriving during
@@ -52,7 +51,7 @@ historical evidence; the following intentional OpenSCCT additions supersede them
   complete notice. Independent repeated announcements remain separate entries.
 
 Player-chat scopes, wire messages, recipient restrictions, rate limits and sanitization are unchanged. Focused checks:
-`ChatTranscriptTests`, `ChatNotificationsTests`, the `modern-chat` and hub Godot smokes, and chat protocol/relay tests.
+`ChatTranscriptTests`, `ChatNotificationsTests`, the `modern-chat` Godot smoke, and chat protocol/relay tests.
 
 ## Data
 

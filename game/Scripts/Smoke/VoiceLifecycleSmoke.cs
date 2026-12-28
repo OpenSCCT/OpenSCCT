@@ -5,9 +5,7 @@ using Godot;
 using OpenScct.Net;
 using OpenScct.Net.Discovery;
 using OpenScct.Net.Voice;
-using OpenScct.Server.Hub;
 using OpenScct.Server.Online;
-using OpenScctGame.Hub;
 using OpenScctGame.Match;
 using OpenScctGame.Online;
 using OpenScctGame.Voice;
@@ -15,7 +13,7 @@ using OpenScctGame.Controls;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>Native audio ownership across repeated online/hub visits, without a microphone or network server.</summary>
+/// <summary>Native audio ownership across repeated online visits, without a microphone or network server.</summary>
 public sealed class VoiceLifecycleSmoke : SmokeTest
 {
     public const string TestName = "voice-lifecycle";
@@ -26,9 +24,7 @@ public sealed class VoiceLifecycleSmoke : SmokeTest
     private Node? _fixture;
     private VoiceAudio? _direct;
     private OnlineVoiceChat? _online;
-    private HubVoiceChat? _hub;
     private OnlineClient? _onlineClient;
-    private HubClient? _hubClient;
     private ITransport? _server;
     private int _opusBytes, _iteration, _phase;
     private bool _collected;
@@ -70,14 +66,12 @@ public sealed class VoiceLifecycleSmoke : SmokeTest
                 context.Tree.Root.AddChild(shutdown);
                 shutdown.SetProcess(false);
                 Feed(shutdown, shutdown.Client!, 1).Dispose();
-                return SmokeResult.Pass($"{Iterations} online, hub and direct audio visits; replacement, same-client assignment, repeated detach, native generators retained through mixing then released; active output at shutdown");
+                return SmokeResult.Pass($"{Iterations} online and direct audio visits; replacement, same-client assignment, repeated detach, native generators retained through mixing then released; active output at shutdown");
             }
 
             Exercise(_direct!, () => NewVoice(), voice => _direct!.Client = voice, () => _direct!.Client = null);
             Exercise(_online!.Audio!, () => { _online.Attach(_onlineClient!, _clock); return _online.Voice!.Voice; },
                 _ => { }, _online.Detach);
-            Exercise(_hub!.Audio!, () => { _hub.Attach(_hubClient!, _clock); return _hub.Voice!.Voice; },
-                _ => { }, _hub.Detach);
             if (++_iteration == Iterations) BeginCleanup();
             return SmokeResult.Running;
         }
@@ -96,18 +90,15 @@ public sealed class VoiceLifecycleSmoke : SmokeTest
         tree.Root.AddChild(_fixture);
         _direct = new VoiceAudio { Name = "DirectAudio" };
         _online = new OnlineVoiceChat { ReadKeys = false };
-        _hub = new HubVoiceChat { ReadKeys = false };
         _fixture.AddChild(_direct);
         _fixture.AddChild(_online);
-        _fixture.AddChild(_hub);
         // Exercise the audio boundary deterministically; ordinary scene frames still mix and delete native nodes.
-        foreach (Node node in new Node[] { _direct, _online, _online.Audio!, _hub, _hub.Audio! }) node.SetProcess(false);
-        foreach (VoiceAudio audio in new[] { _direct, _online.Audio!, _hub.Audio! }) audio.Pacing = VoicePlaybackPacing.Clock;
+        foreach (Node node in new Node[] { _direct, _online, _online.Audio! }) node.SetProcess(false);
+        foreach (VoiceAudio audio in new[] { _direct, _online.Audio! }) audio.Pacing = VoicePlaybackPacing.Clock;
         var network = new LoopbackNetwork();
         _server = network.Bind("absent");
         _onlineClient = new OnlineClient(JoinTarget.Custom("voice fixture", () => network.Bind("online"), "absent"),
             new OnlineClientSettings { PlayerName = "Voice fixture" }, _clock.NowMicroseconds);
-        _hubClient = new HubClient(network.Bind("hub"), "absent", _clock.NowMicroseconds, ownsTransport: true);
         var samples = new short[VoiceK.FrameSamples];
         for (int i = 0; i < samples.Length; i++) samples[i] = (short)(8000 * Math.Sin(i * 2 * Math.PI * 440 / VoiceK.SampleRate));
         _opusBytes = new VoiceEncoder().Encode(samples, _opus);
@@ -180,16 +171,11 @@ public sealed class VoiceLifecycleSmoke : SmokeTest
             Require(Math.Abs(_online.Voice.VolumeOf("Remote") - 1.1f) < 0.001f, "speaker scroll did not update named volume");
             _online.HandleSpeakerInput("Remote", new InputEventMouseButton { ButtonIndex = MouseButton.WheelDown, Pressed = true });
             Require(_online.Voice.VolumeOf("Remote") == 1f, "speaker scroll did not restore volume");
-            _hub!.Attach(_hubClient!, _clock);
-            _hub.ReadKeys = true;
-            Check(_hub._Process, _hub.Voice!.Voice);
         }
         finally
         {
             _online!.ReadKeys = false;
-            _hub!.ReadKeys = false;
             _online.Detach();
-            _hub.Detach();
             Key(Godot.Key.F22, false);
             Key(Godot.Key.F23, false);
             Key(Godot.Key.F24, false);
@@ -291,9 +277,7 @@ public sealed class VoiceLifecycleSmoke : SmokeTest
         _direct?.Client?.Dispose();
         if (_direct is not null) _direct.Client = null;
         _online?.Detach();
-        _hub?.Detach();
         _onlineClient?.Dispose();
-        _hubClient?.Dispose();
         _server?.Dispose();
         _fixture?.QueueFree();
         _phase = 2;

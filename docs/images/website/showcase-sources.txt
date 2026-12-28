@@ -6,7 +6,7 @@ The original November 3 PNG captures were not generated or retouched.
 No test UI fixtures, sample account statistics or artificial chat messages were used.
 Default cosmetic selections were used, including the Desert Eagle.
 The capture session used isolated settings and a separate user directory.
-Version labels and the hub key-help overlay were hidden in the running UI.
+Version labels were hidden in the running UI.
 The replay was recorded from a real local game with three bots; its match HUD
 was hidden while the native replay controls remained visible.
 
@@ -33,13 +33,6 @@ Dimensions: 1920 x 1080
 Size: 590477 bytes
 Caption: The normal Display options page.
 SHA-256: CB493434DB2D3E4899BB1FD77A3F8B77AAA71DDC059473DB0252EC620E052BC5
-
-Asset: showcase-hub.png
-Source: local/website-capture-20261103/captures/showcase-hub.png
-Dimensions: 1920 x 1080
-Size: 699020 bytes
-Caption: A spy in a local community hub. The normal key-help label was hidden before capture.
-SHA-256: 4862AA462B38FF36E7D8AE9A605992C1C51F5F0756B45871AD227C8A1B3E89EA
 
 Asset: showcase-replays.png
 Source: local/website-capture-20261103/captures/showcase-replays.png
@@ -103,5 +96,4 @@ showcase-unreal-aquarius.webp: Unreal client capture from Saved/LocalSteamReleas
 
 Original PC library, 20 November 2026. The archive-maps.json snapshot indexes SCCT-Maps commit c787c38e607c43761f9b0553fe7f7895bae44b2e. Each showcase-archive thumbnail corresponds to its catalogue path and package code. Map previews use the original menu/loading texture or a matching OpenSCCT game capture. Level layouts use the map geometry or actor positions in the level package. Calypso Casino shows its port texture library. Stock includes the Enhanced 4.0 distribution, with training and front-end packages grouped separately.
 
-Smaller website copies, 23 December 2026. showcase-play.webp, showcase-hub.webp and
-showcase-replays.webp are the PNG files of the same names, compressed to WebP at quality 84 and their original size.
+Smaller website copies, 23 December 2026. showcase-play.webp and showcase-replays.webp are the PNG files of the same names, compressed to WebP at quality 84 and their original size.

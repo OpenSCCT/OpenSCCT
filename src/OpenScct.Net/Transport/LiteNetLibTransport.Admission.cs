@@ -13,7 +13,7 @@ namespace OpenScct.Net;
 public sealed partial class LiteNetLibTransport
 {
     /// <summary>
-    /// Peers one address may have connected. More than any server of today takes, so that a full lobby or hub of players
+    /// Peers one address may have connected. More than any server of today takes, so that a full lobby of players
     /// behind one router fits with the connections they just lost.
     /// </summary>
     public const int MaxPeersPerAddress = 64;

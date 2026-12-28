@@ -146,7 +146,7 @@ foreach ($dir in $contentDirs) {
             Get-ChildItem -LiteralPath $mapRoot -Recurse -File | ForEach-Object {
                 $relativeMap = $_.FullName.Substring($mapRoot.Length + 1)
                 $expected = Join-Path (Join-Path $repoRoot 'fixtures') $relativeMap
-                if (($relativeMap -split '[/\\]')[0] -notin @('hub', 'hubmap', 'testbox') -or
+                if (($relativeMap -split '[/\\]')[0] -ne 'testbox' -or
                     -not (Test-Path -LiteralPath $expected -PathType Leaf) -or
                     (Get-FileHash -LiteralPath $_.FullName).Hash -ne (Get-FileHash -LiteralPath $expected).Hash) {
                     $problems += "unexpected or modified map: $relativeMap"
@@ -232,9 +232,9 @@ foreach ($nativeLicenseName in $nativeLicenseNames) {
     Copy-Item -LiteralPath $nativeLicensePath -Destination $licensesDir -Force
 }
 
-# The maps the game ships itself (ours, generated; no game data): the hub with its pad config and the test maps.
+# The maps the game ships itself (ours, generated; no game data): the test map.
 # The game finds them in maps\ next to the exe (OpenScct.Server.ContentPaths).
-foreach ($map in @('hub', 'hubmap', 'testbox')) {
+foreach ($map in @('testbox')) {
     $from = Join-Path $repoRoot "fixtures\$map"
     if (-not (Test-Path $from)) { throw "fixtures\$map is missing." }
     Copy-Item -LiteralPath $from -Destination (Join-Path $staging "maps\$map") -Recurse
@@ -269,13 +269,13 @@ if (-not $SkipContentTools) {
 $guard = Join-Path $repoRoot 'tools\ci\no_game_data.ps1'
 if (Test-Path $guard) {
     # The guard is written for commits, so a build always trips it on what a build is made of: program binaries
-    # ([pe-binary]), the engine exe's size ([size]) and our own maps copied from fixtures\ ([media] under maps\hub,
+    # ([pe-binary]), the engine exe's size ([size]) and our own maps copied from fixtures\ ([media] under
     # maps\testbox). Anything else it reports stops the release.
     $report = & $guard --all $staging 2>&1 | ForEach-Object { "$_" }
     $code = $LASTEXITCODE
     if ($code -eq 1) {
         $problems = $report | Where-Object { $_ -match '^\s+\S.*: \[' } |
-            Where-Object { $_ -notmatch '\[(pe-binary|size)\]' -and $_ -notmatch '^\s+maps/(hub|hubmap|testbox)/.*\[media\]' }
+            Where-Object { $_ -notmatch '\[(pe-binary|size)\]' -and $_ -notmatch '^\s+maps/testbox/.*\[media\]' }
         if ($problems) {
             $problems | ForEach-Object { Write-Host $_ -ForegroundColor Red }
             throw 'tools/ci/no_game_data found game data in the build.'

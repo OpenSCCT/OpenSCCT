@@ -92,13 +92,10 @@ public sealed class OnlineSettings
     /// <summary>Create Session's "Offline session": no master, so progress stays on this PC (docs/PLAYER-STATS.md).</summary>
     public bool HostOffline { get; set; }
 
-    /// <summary>List a hub hosted from the game in the master's hub list (docs/HUB.md).</summary>
-    public bool HubListed { get; set; } = true;
-
     /// <summary>Map the host's game port on the router (rl:net.upnp).</summary>
     public bool HostUpnp { get; set; } = true;
 
-    /// <summary>Hosted games and hubs keep this PC's address from the players: they come through the relay only.</summary>
+    /// <summary>Hosted games keep this PC's address from the players: they come through the relay only.</summary>
     public bool HostHideAddress { get; set; }
 
     public string HostPassword { get; set; } = string.Empty;
@@ -180,7 +177,6 @@ public sealed class OnlineSettings
             s.HostOffline = file.GetValue("host", "offline", s.HostOffline).AsBool();
             s.HostHideAddress = file.GetValue("host", "hide_address", s.HostHideAddress).AsBool();
             s.HostUpnp = file.GetValue("host", "upnp", s.HostUpnp).AsBool();
-            s.HubListed = file.GetValue("hub", "listed", s.HubListed).AsBool();
             s.HostPassword = file.GetValue("host", "password", s.HostPassword).AsString();
             s.HostRequireAccounts = file.GetValue("host", "require_accounts", s.HostRequireAccounts).AsBool();
             s.HostRecordDemos = file.GetValue("host", "record_demos", s.HostRecordDemos).AsBool();
@@ -235,7 +231,6 @@ public sealed class OnlineSettings
         file.SetValue("host", "offline", HostOffline);
         file.SetValue("host", "upnp", HostUpnp);
         file.SetValue("host", "hide_address", HostHideAddress);
-        file.SetValue("hub", "listed", HubListed);
         file.SetValue("host", "password", HostPassword);
         file.SetValue("host", "require_accounts", HostRequireAccounts);
         file.SetValue("host", "record_demos", HostRecordDemos);

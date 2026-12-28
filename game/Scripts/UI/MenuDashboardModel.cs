@@ -20,7 +20,6 @@ public sealed record MenuDashboardSnapshot
 {
     public MenuDashboardFeed<MasterStatus> Status { get; init; } = new(Unavailable: true);
     public MenuDashboardFeed<ServerListResponse> Games { get; init; } = new(Unavailable: true);
-    public MenuDashboardFeed<ServerListResponse> Hubs { get; init; } = new(Unavailable: true);
     public MenuDashboardFeed<ChangelogResponse> Changelog { get; init; } = new(Unavailable: true);
     public AccountInfo? Account { get; init; }
 }

@@ -56,7 +56,7 @@ public partial class ConnectingScreen
         {
             _lightPicture = picture;
             _view.SetPicture(now.Round ? MapImages.Loading(now.Maps, now.Map, now.Merc, now.Seed)
-                : MainMenu.BackdropMaps.Select(m => MapImages.Loading(now.Maps, m, merc: false, seed: 0)).FirstOrDefault(p => p is not null));
+                : LightBackdrop.MenuPicture);
             _lightTip = now.Round ? LoadingTip.Pick(now.Merc) : string.Empty;
         }
 

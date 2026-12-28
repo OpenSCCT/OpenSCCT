@@ -56,16 +56,6 @@ internal static class Program
             return RunOnline(options);
         }
 
-        if (options.HubBots > 0)
-        {
-            return HubRun.RunBots(options);
-        }
-
-        if (options.Hub)
-        {
-            return HubRun.RunServer(options.MaxGiven ? options : options with { MaxPlayers = OpenScct.Server.Hub.HubK.DefaultMaxPlayers });
-        }
-
         LiteNetLibTransport transport;
         try
         {

@@ -215,7 +215,7 @@ public sealed class MasterClient : IDisposable
     /// <summary>
     /// The listed servers. <paramref name="protocol"/> keeps only servers of that build; <paramref name="content"/>
     /// keeps only servers whose map has one of these content hashes (null keeps every map). <paramref name="kind"/>
-    /// picks game servers (the default, as older masters list) or hubs.
+    /// picks game servers (the default, as older masters list) or hubs of older versions.
     /// </summary>
     public Task<ServerListResponse> ListAsync(ulong? protocol = null, IEnumerable<ulong>? content = null,
         CancellationToken cancellationToken = default, ServerKind kind = ServerKind.Game)

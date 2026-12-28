@@ -127,7 +127,7 @@ entry's `Name`, its sort order and the playlist rules keep the map's own name, s
 every language. The catalog's `StatedPlayers` is the map's own `players.recommended` only. Until the host sets the
 player slots by hand (Create Session remembers that, `host/players_chosen`), they follow the map: its stated count,
 else 24, when the page opens and whenever the map changes; the lobby keeps following while the slots are what
-following gave. The hub laptop keeps its pad's slots. The picture grid's landscape cards and the thumbnail list show
+following gave. The picture grid's landscape cards and the thumbnail list show
 the map's banner (`BannerImage`, kept at 640 pixels wide with mipmaps, read when a card first shows it), else its
 menu picture.
 

@@ -402,7 +402,7 @@ public partial class ServerBrowserScreen : MenuPage
         {
             if (r.Info.IsHub)
             {
-                // A saved address that is a hub: hubs are joined from the Hub page, not as game sessions.
+                // A saved address that is a hub of an older version: this game cannot join it.
                 continue;
             }
 

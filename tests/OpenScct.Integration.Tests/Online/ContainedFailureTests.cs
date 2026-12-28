@@ -4,7 +4,6 @@ using System.Threading;
 using OpenScct.Core.Engine;
 using OpenScct.Net;
 using OpenScct.Server;
-using OpenScct.Server.Hub;
 using OpenScct.Server.Online;
 using Xunit;
 
@@ -13,26 +12,6 @@ namespace OpenScct.Integration.Tests.Online;
 /// <summary>A bug in one session's code ends that session with a reason, not the program.</summary>
 public sealed class ContainedFailureTests
 {
-    /// <summary>A wall clock that breaks after a while, as any bug on the match's thread would.</summary>
-    private sealed class BrokenClock : IClock
-    {
-        private readonly WallClock _wall = new();
-        private int _reads;
-
-        public long NowMicroseconds => ++_reads > 100 ? throw new NullReferenceException("a bug on the match thread") : _wall.NowMicroseconds;
-    }
-
-    [Fact]
-    public void AnyErrorOnAPadMatchsThreadFailsThatMatchOnly()
-    {
-        Assert.SkipWhen(WalkerRig.Maps.FindFolder(MapCatalog.TestBox) is null, "The TestBox fixture is not in this checkout.");
-        var launcher = new HubMatchLauncher(WalkerRig.Maps, WalkerRig.Classes, null, new HubConfig(), () => new BrokenClock(), loopbackOnly: true);
-        IHubMatch match = launcher.Start(new HubMatchRequest(new HubPadConfig { Id = "p1", Map = MapCatalog.TestBox }, [("Player", 0)], "token"));
-        Assert.True(SpinWait.SpinUntil(() => match.Status == HubMatchStatus.Failed, 10_000));
-        Assert.Equal("The match stopped: a bug on the match thread", match.Failure);
-        Assert.True(match.TryTakeLog(out _));
-    }
-
     [Fact]
     public void AnErrorWhileTheGameHandlesAPacketEndsTheVisitWithAReason()
     {

@@ -6,7 +6,6 @@ using Godot;
 using OpenScct.Net.Cosmetics;
 using OpenScct.Net.Discovery;
 using OpenScct.Net.Scoreboards;
-using OpenScctGame.Hub;
 using OpenScctGame.Online;
 using OpenScctGame.Play;
 
@@ -62,9 +61,8 @@ public static class OfflineProgressStore
         get
         {
             Window? root = (Engine.GetMainLoop() as SceneTree)?.Root;
-            return root?.GetNodeOrNull<OnlineService>(OnlineService.NodeName)?.Client is { } client
-                ? client.Lobby.SidearmsUnrestricted
-                : root?.GetNodeOrNull<HubService>(HubService.NodeName)?.Client is null;
+            return root?.GetNodeOrNull<OnlineService>(OnlineService.NodeName)?.Client is not { } client ||
+                client.Lobby.SidearmsUnrestricted;
         }
     }
 

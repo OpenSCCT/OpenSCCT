@@ -478,7 +478,7 @@ public sealed class NavGraph
 
     /// <summary>
     /// The graph's own search, for a search run from start to end in one call (one at a time per thread:
-    /// the matches of a hub share a map's graph and each runs on a thread of its own).
+    /// matches in one process share a map's graph and each runs on a thread of its own).
     /// </summary>
     internal PathSearch SharedSearch => _sync.Value!;
 
@@ -690,7 +690,7 @@ public sealed class NavGraph
 
     /// <summary>
     /// Nodes that searches of this thread have expanded, over all graphs: <see cref="AiWorld.BudgetSpent"/> meters a tick
-    /// with it. A match ticks on one thread, and the matches of a hub share their map's graphs. A count on the graph
+    /// with it. A match ticks on one thread, and matches in one process share their map's graphs. A count on the graph
     /// had them spend each other's budget.
     /// </summary>
     public static long ExpandedHere => t_expanded;

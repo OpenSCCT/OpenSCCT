@@ -8,7 +8,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.Chat;
 
-/// <summary>The shared match/hub chat surface. Transport, shortcuts and gameplay focus belong to ChatInput.</summary>
+/// <summary>The match chat surface. Transport, shortcuts and gameplay focus belong to ChatInput.</summary>
 public partial class ChatPanel : Control
 {
     public const int PassiveLines = 4;
@@ -24,12 +24,11 @@ public partial class ChatPanel : Control
     private readonly Label _count = new() { HorizontalAlignment = HorizontalAlignment.Right, MouseFilter = MouseFilterEnum.Ignore };
     private readonly Label _title = new() { Text = "CHAT", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
     private ChatChannel _channel;
-    private bool _allowNearby, _expanded, _ready, _followLatest = true;
+    private bool _expanded, _ready, _followLatest = true;
     private Vector2 _viewport;
     private float _scale = 1f, _screenScale = 1f, _wasText = 1f, _width, _historyWidth;
     private bool _wasContrast;
     private long _spoken;
-    private bool _wasHubLayout;
     private HudSide _wasSide;
     private int _layoutFrames;
     private long _anchorId;
@@ -69,19 +68,13 @@ public partial class ChatPanel : Control
     }
 
     public Func<double> Clock { get; set; } = () => Time.GetTicksMsec() / 1000d;
-    public bool HubLayout { get; set; }
     public HudSide Side { get; set; } = HudSide.Spy;
-    public bool AllowNearby
-    {
-        get => _allowNearby;
-        set { _allowNearby = value; if (!value && Channel == ChatChannel.Nearby) Channel = ChatChannel.All; }
-    }
     public ChatChannel Channel
     {
         get => _channel;
         set
         {
-            _channel = value == ChatChannel.System || value == ChatChannel.Nearby && !AllowNearby ? ChatChannel.All : value;
+            _channel = value == ChatChannel.System ? ChatChannel.All : value;
             UpdateChannel();
         }
     }
@@ -171,23 +164,13 @@ public partial class ChatPanel : Control
         else Entry.ReleaseFocus();
     }
 
-    public void CycleChannel() => Channel = Channel switch
-    {
-        ChatChannel.All => ChatChannel.Team,
-        ChatChannel.Team when AllowNearby => ChatChannel.Nearby,
-        _ => ChatChannel.All,
-    };
+    public void CycleChannel() => Channel = Channel == ChatChannel.All ? ChatChannel.Team : ChatChannel.All;
 
     private void UpdateChannel()
     {
         _channelButton.Text = Channel.ToString().ToUpperInvariant();
         _channelButton.Modulate = ChannelColour(Channel);
-        Entry.PlaceholderText = Channel switch
-        {
-            ChatChannel.Team => "Message your team…",
-            ChatChannel.Nearby => "Message nearby players…",
-            _ => "Message everyone…",
-        };
+        Entry.PlaceholderText = Channel == ChatChannel.Team ? "Message your team…" : "Message everyone…";
     }
 
     private void UpdateCounter() => _count.Text = $"{Entry.Text.Length}/{ChatK.MaxChars}";
@@ -209,7 +192,7 @@ public partial class ChatPanel : Control
 
     public override void _Process(double delta)
     {
-        if (_viewport != LayoutScreen || _wasHubLayout != HubLayout || _wasSide != Side ||
+        if (_viewport != LayoutScreen || _wasSide != Side ||
             _wasText != AccessibilityView.TextScale || _wasContrast != AccessibilityView.Current.HighContrastHud) ResizeSurface();
         if (Expanded)
         {
@@ -418,7 +401,6 @@ public partial class ChatPanel : Control
     private static Color ChannelColour(ChatChannel channel) => channel switch
     {
         ChatChannel.Team => UiArt.Accent,
-        ChatChannel.Nearby => new Color(0.55f, 0.8f, 1f),
         ChatChannel.System => UiArt.TextDim,
         _ => new Color(0.69f, 0.78f, 0.72f),
     };
@@ -435,7 +417,6 @@ public partial class ChatPanel : Control
         if (!_ready) return;
         RememberScroll();
         _viewport = LayoutScreen;
-        _wasHubLayout = HubLayout;
         _wasSide = Side;
         _wasText = AccessibilityView.TextScale;
         _wasContrast = AccessibilityView.Current.HighContrastHud;
@@ -467,7 +448,7 @@ public partial class ChatPanel : Control
     }
 
     // The spy's coop icons occupy the bottom-left; merc gauges end above the bottom gutter.
-    private float Bottom() => _viewport.Y - (HubLayout ? 20f : Side == HudSide.Merc ? 16f : 120f) * _screenScale;
+    private float Bottom() => _viewport.Y - (Side == HudSide.Merc ? 16f : 120f) * _screenScale;
 
     private void LayoutHistory()
     {

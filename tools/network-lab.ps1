@@ -11,7 +11,6 @@ param(
     [ValidateSet('Start','Run','Send','Status','Stop')][string]$Action = 'Start',
     [string]$RunDirectory,
     [string]$Map = 'TestBox',
-    [switch]$Hub,
     [switch]$Dedicated,
     [switch]$Observer,
     [switch]$SecondObserver,
@@ -48,14 +47,12 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 3
 $repo = Split-Path -Parent $PSScriptRoot
-if ($Dedicated -and $Hub) { throw 'Dedicated lab mode currently exercises regular sessions; use -Hub separately.' }
-if ($Scenario -eq 'grenade' -and ($Hub -or !$Windowed -or $Lives -lt 1 -or $RespawnSeconds -ne 3)) {
+if ($Scenario -eq 'grenade' -and (!$Windowed -or $Lives -lt 1 -or $RespawnSeconds -ne 3)) {
     throw 'Grenade acceptance requires a rendered regular session with -Windowed -Lives 1 or 2 -RespawnSeconds 3.'
 }
-if ($Scenario -eq 'load-timeout' -and ($Action -ne 'Run' -or $Hub -or $LoadDelayMs -lt 65000)) {
+if ($Scenario -eq 'load-timeout' -and ($Action -ne 'Run' -or $LoadDelayMs -lt 65000)) {
     throw 'Load-timeout requires -Action Run, a regular session and -LoadDelayMs of at least 65000.'
 }
-if ($Hub) { $Map = 'Hub' } # HubService always hosts HubK.MapName; record the map actually loaded.
 $dedicatedProject = Join-Path $repo 'tools/network-lab-server/OpenScct.NetworkLab.Server.csproj'
 if ($DedicatedExe) {
     if (!$SkipBuild) { throw 'An explicit -DedicatedExe requires -SkipBuild to preserve its build identity.' }
@@ -227,9 +224,7 @@ function Assert-Startup {
     $samples = @(Trace-Since 'server' $from | Where-Object { [DateTimeOffset]$_.utc -lt $until -and $null -ne $_.server })
     if ($samples.Count -lt 3) { throw 'Insufficient live server samples to prove the delayed-load barrier.' }
     foreach ($sample in $samples) {
-        if ($Hub) {
-            if (@($sample.server.pawns | Where-Object name -eq 'LabGuest').Count -gt 0) { throw 'Hub spawned the guest before its scene was ready.' }
-        } elseif ($sample.server.started -or @($sample.server.pawns).Count -gt 0) {
+        if ($sample.server.started -or @($sample.server.pawns).Count -gt 0) {
             throw 'Regular match started or spawned a player while the guest was loading.'
         }
     }
@@ -370,7 +365,7 @@ if ($Action -in @('Start','Run')) {
             $joinPort = (Read-Json $proxyReady).port
         }
         $contentRoot = Join-Path $repo '.content'
-        Write-Json (Join-Path $RunDirectory 'config.json') @{map=$Map;contentRoot=$contentRoot; hub=[bool]$Hub; dedicated=[bool]$Dedicated;port=$port; joinPort=$joinPort; loadDelayMs=$LoadDelayMs;players=$roles.Count;hostTeam=$(if($ReverseRoles){1}else{0});observerTeam=$ObserverTeam;observer2Team=$(if($SecondObserverTeam -ge 0){$SecondObserverTeam}else{$ObserverTeam});lives=$Lives;respawnSeconds=$RespawnSeconds;sampleIntervalMs=$(if($Scenario -eq 'soak'){1000}elseif($Scenario -in @('audio','ledge-kill')){50}else{100});recordAnimationPhases=($Scenario -eq 'ledge-kill')}
+        Write-Json (Join-Path $RunDirectory 'config.json') @{map=$Map;contentRoot=$contentRoot; dedicated=[bool]$Dedicated;port=$port; joinPort=$joinPort; loadDelayMs=$LoadDelayMs;players=$roles.Count;hostTeam=$(if($ReverseRoles){1}else{0});observerTeam=$ObserverTeam;observer2Team=$(if($SecondObserverTeam -ge 0){$SecondObserverTeam}else{$ObserverTeam});lives=$Lives;respawnSeconds=$RespawnSeconds;sampleIntervalMs=$(if($Scenario -eq 'soak'){1000}elseif($Scenario -in @('audio','ledge-kill')){50}else{100});recordAnimationPhases=($Scenario -eq 'ledge-kill')}
         if ($Dedicated) {
             if (!(Test-Path -LiteralPath $dedicatedExe)) { throw 'Build the dedicated lab server before using -SkipBuild.' }
             $serverArgs = @('"' + $RunDirectory + '"', "$processLifetime")
@@ -425,16 +420,15 @@ if ($Action -in @('Start','Run')) {
                 $fingerprints += @{path=$file.FullName;sha256=(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash}
             }
         }
-        $contentMap = if ($Hub) { 'Hub' } else { $Map }
         foreach ($relative in @('manifest.json','sim/gameplay.json','sim/collision.bin','render/world.glb')) {
-            $path = Join-Path $repo ".content/svmap/$contentMap/$relative"
+            $path = Join-Path $repo ".content/svmap/$Map/$relative"
             if (Test-Path -LiteralPath $path) { $fingerprints += @{path=$path;sha256=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash} }
         }
         foreach ($relative in @('PRO.anim.json','Def.anim.json','ATT_01.glb','DEF_01.glb')) {
             $path = Join-Path $repo ".content/shared/chars/SPerso/$relative"
             if (Test-Path -LiteralPath $path) { $fingerprints += @{path=$path;sha256=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash} }
         }
-        Write-Json (Join-Path $RunDirectory 'run.json') @{directory=$RunDirectory; executable=$Godot; exported=[bool]$GameExe; map=$Map; hub=[bool]$Hub; dedicated=[bool]$Dedicated;rendered=[bool]$Windowed; port=$port; joinPort=$joinPort; networkProfile=$NetworkProfile; seed=$Seed; hostFps=$HostFps; guestFps=$GuestFps; scenario=$Scenario; scenarioParameters=@{lives=$Lives;respawnSeconds=$RespawnSeconds;victimRole=$VictimRole;deathStance=$DeathStance;grabOutcome=$GrabOutcome;targetStance=$TargetStance;fireSeconds=$FireSeconds;gadgetDownBlackoutMs=$GadgetDownBlackoutMs;airborneDeath=[bool]$AirborneDeath;spectatorDisconnect=$SpectatorDisconnect;observerTeam=$ObserverTeam;secondObserverTeam=$SecondObserverTeam;reverseRoles=[bool]$ReverseRoles;soakSeconds=$SoakSeconds;loadDelayMs=$LoadDelayMs}; processes=$ownedProcesses; commit=(& git -C $repo rev-parse HEAD); dirty=$dirty; fingerprints=$fingerprints; started=[DateTimeOffset]::UtcNow}
+        Write-Json (Join-Path $RunDirectory 'run.json') @{directory=$RunDirectory; executable=$Godot; exported=[bool]$GameExe; map=$Map; dedicated=[bool]$Dedicated;rendered=[bool]$Windowed; port=$port; joinPort=$joinPort; networkProfile=$NetworkProfile; seed=$Seed; hostFps=$HostFps; guestFps=$GuestFps; scenario=$Scenario; scenarioParameters=@{lives=$Lives;respawnSeconds=$RespawnSeconds;victimRole=$VictimRole;deathStance=$DeathStance;grabOutcome=$GrabOutcome;targetStance=$TargetStance;fireSeconds=$FireSeconds;gadgetDownBlackoutMs=$GadgetDownBlackoutMs;airborneDeath=[bool]$AirborneDeath;spectatorDisconnect=$SpectatorDisconnect;observerTeam=$ObserverTeam;secondObserverTeam=$SecondObserverTeam;reverseRoles=[bool]$ReverseRoles;soakSeconds=$SoakSeconds;loadDelayMs=$LoadDelayMs}; processes=$ownedProcesses; commit=(& git -C $repo rev-parse HEAD); dirty=$dirty; fingerprints=$fingerprints; started=[DateTimeOffset]::UtcNow}
         if ($Scenario -ne 'load-timeout') { Wait-Playing }
     } catch {
         if (Test-Path -LiteralPath (Join-Path $RunDirectory 'run.json')) { Stop-Lab }
@@ -470,7 +464,7 @@ switch ($Action) {
             $startup = Assert-Startup
             if ($Scenario -eq 'grenade') { Assert-Grenade }
             if ($Scenario -eq 'door-timer') {
-                if ($Map -ne 'PolaE' -or $Hub -or $Dedicated) { throw 'Door timer acceptance requires PolaE in a regular listen session.' }
+                if ($Map -ne 'PolaE' -or $Dedicated) { throw 'Door timer acceptance requires PolaE in a regular listen session.' }
                 $spyRole = if ($ReverseRoles) { 'guest' } else { 'host' }
                 $mercRole = if ($ReverseRoles) { 'host' } else { 'guest' }
                 $spyName = if ($ReverseRoles) { 'LabGuest' } else { 'LabHost' }
@@ -520,7 +514,7 @@ switch ($Action) {
                 if (!$finished -or $positive.Count -lt 3) { throw "Door hack failed completion/countdown coverage: finished=$finished values=$($positive -join ',')." }
             }
             if ($Scenario -eq 'audio') {
-                if ($Map -ne 'SteeE' -or $Hub -or $Dedicated) { throw 'Audio acceptance requires the SteeE clear lane in a regular listen session.' }
+                if ($Map -ne 'SteeE' -or $Dedicated) { throw 'Audio acceptance requires the SteeE clear lane in a regular listen session.' }
                 $spyRole = if ($ReverseRoles) { 'guest' } else { 'host' }
                 $watchRole = if ($ReverseRoles) { 'host' } else { 'guest' }
                 $spyName = if ($ReverseRoles) { 'LabGuest' } else { 'LabHost' }
@@ -607,7 +601,7 @@ switch ($Action) {
                 Write-Json (Join-Path $RunDirectory 'audio-result.json') @{spyRole=$spyRole;walkingSamples=$walking.Count;runningSamples=$running.Count;rollingSamples=$rolling.Count;views=$evidence;placementFixture=$true;soundsViaNormalInput=$true;sampleIntervalMs=50}
             }
             if ($Scenario -eq 'camera-network') {
-                if ($Hub -or $Dedicated -or $ReverseRoles) { throw 'Camera network reproduction requires a spy listen host and merc client.' }
+                if ($Dedicated -or $ReverseRoles) { throw 'Camera network reproduction requires a spy listen host and merc client.' }
                 Invoke-Lab 'guest' @{op='input';steps=@(@{label='select camera network';seconds=1;tap=@('SelectGadget 2')})}
                 $selected = Own-Pawn (Read-Json (Join-Path $RunDirectory 'guest-status.json'))
                 if ($selected.gadget.type -ne 'SGadCamNetwork') { throw 'Camera network is not in the expected merc loadout slot.' }
@@ -653,7 +647,7 @@ switch ($Action) {
                 Write-Json (Join-Path $RunDirectory 'camera-network-result.json') @{entry=$entry;stableSamples=$samples.Count;turned=$turned;switched=$switched;disabled=$disabled;exitState=$exited.localController.state;disableViaDamageFixture=$true;controlViaNormalInput=$true}
             }
             if ($Scenario -eq 'sticky-gas') {
-                if ($Hub -or $Dedicated -or $ReverseRoles) { throw 'Sticky gas reproduction requires a spy listen host and merc client.' }
+                if ($Dedicated -or $ReverseRoles) { throw 'Sticky gas reproduction requires a spy listen host and merc client.' }
                 Invoke-Lab 'host' @{op='input';steps=@(@{label='stand before camera';seconds=0.2;tap=@('Jump')},@{label='settle';seconds=4})}
                 $merc = Own-Pawn (Read-Json (Join-Path $RunDirectory 'guest-status.json'))
                 $angle = $merc.yaw * (2 * [Math]::PI / 65536)
@@ -686,7 +680,7 @@ switch ($Action) {
                 Write-Json (Join-Path $RunDirectory 'sticky-gas-result.json') @{before=$before;after=$cam;views=$evidence;cameraPlacementFixture=$true;releaseViaNormalInput=$true}
             }
             if ($Scenario -eq 'gadget') {
-                if ($Hub -or $ReverseRoles) { throw 'The grenade fixture currently needs a regular-session remote merc.' }
+                if ($ReverseRoles) { throw 'The grenade fixture currently needs a regular-session remote merc.' }
                 Invoke-Lab 'guest' @{op='input';steps=@(@{label='settle before grenade';seconds=10})}
                 $thrower = Own-Pawn (Read-Json (Join-Path $RunDirectory 'guest-status.json'))
                 $viewer = Own-Pawn (Read-Json (Join-Path $RunDirectory 'host-status.json'))
@@ -746,7 +740,7 @@ switch ($Action) {
                 if ($source.gadget.charge -ne ($thrower.gadget.charge-1) -or $owner.gadget.charge -ne $source.gadget.charge) { throw 'Grenade charge did not decrease exactly once on owner and authority.' }
             }
             if ($Scenario -eq 'stale-combat') {
-                if ($Hub -or $NetworkProfile -ne 'lan' -or $Lives -lt 2 -or $RespawnSeconds -ne 1) {
+                if ($NetworkProfile -ne 'lan' -or $Lives -lt 2 -or $RespawnSeconds -ne 1) {
                     throw 'Stale-combat needs a regular session, -NetworkProfile lan, -Lives 2 or more and -RespawnSeconds 1.'
                 }
                 Invoke-Lab 'guest' @{op='input';steps=@(@{label='settle before delayed combat';seconds=10})}
@@ -786,7 +780,7 @@ switch ($Action) {
                 if ($fresh.controller.health -ge $source.controller.health -or $fresh.controller.health -le 0) { throw 'Fresh possession damage did not apply normally.' }
             }
             if ($Scenario -eq 'spectator') {
-                if ($Hub -or !$SecondObserver -or $Lives -ne 1) { throw 'Spectator progression needs a regular session, -SecondObserver and -Lives 1.' }
+                if (!$SecondObserver -or $Lives -ne 1) { throw 'Spectator progression needs a regular session, -SecondObserver and -Lives 1.' }
                 Invoke-Lab $VictimRole @{op='input';steps=@(@{label='spawn protection expires';seconds=10})}
                 $victim = (Read-Json (Join-Path $RunDirectory "$VictimRole-status.json")).localController
                 $source = (Read-Json (Join-Path $RunDirectory 'server-status.json')).server
@@ -827,7 +821,7 @@ switch ($Action) {
                 Write-Json (Join-Path $RunDirectory 'spectator-result.json') @{victim=$victim;twoAlive=$first.localController;oneAlive=$second.localController;firstHud=$first.hud;secondHud=$second.hud;results=$results.results;damageFixture=$true;disconnectStage=$SpectatorDisconnect}
             }
             if ($Scenario -in @('elimination','roundtrip')) {
-                if ($Hub -or $Lives -ne 1) { throw 'Elimination requires a regular session with -Lives 1.' }
+                if ($Lives -ne 1) { throw 'Elimination requires a regular session with -Lives 1.' }
                 Invoke-Lab $VictimRole @{op='input';steps=@(@{label='spawn protection expires';seconds=10})}
                 $victim = (Read-Json (Join-Path $RunDirectory "$VictimRole-status.json")).localController
                 $source = (Read-Json (Join-Path $RunDirectory 'server-status.json')).server
@@ -897,7 +891,7 @@ switch ($Action) {
                 }
                 Invoke-Lab 'guest' @{op='rejoin'}
                 Wait-Playing
-                if ($Hub) { $rejoinStartup = Assert-Startup } else { $rejoinStartup = 'NOT RUN: regular match continues during reconnect.' }
+                $rejoinStartup = 'NOT RUN: regular match continues during reconnect.'
                 Invoke-Lab 'guest' @{op='input';steps=@(@{label='rejoin jump';seconds=1;tap=@('Jump')},@{label='rejoin landing';seconds=5})}
                 $joined = Read-Json (Join-Path $RunDirectory 'guest-status.json')
                 $server = (Read-Json (Join-Path $RunDirectory 'server-status.json')).server
@@ -908,7 +902,7 @@ switch ($Action) {
                 Write-Json (Join-Path $RunDirectory 'rejoin-result.json') @{startup=$rejoinStartup;before=$old.localController;after=$joined.localController;source=$server}
             }
             if ($Scenario -eq 'ledge-kill') {
-                if ($Map -ne 'SteeE' -or $Hub -or $Lives -lt 1) { throw 'Ledge kill requires SteeE, regular session and at least one counted life.' }
+                if ($Map -ne 'SteeE' -or $Lives -lt 1) { throw 'Ledge kill requires SteeE, regular session and at least one counted life.' }
                 $spyRole = if ($ReverseRoles) { 'guest' } else { 'host' }
                 $mercRole = if ($ReverseRoles) { 'host' } else { 'guest' }
                 $spyName = if ($ReverseRoles) { 'LabGuest' } else { 'LabHost' }
@@ -1019,7 +1013,7 @@ switch ($Action) {
                 Write-Json (Join-Path $RunDirectory 'ledge-kill-result.json') @{spyRole=$spyRole;mercRole=$mercRole;placementFixture=$true;normalJump=$true;normalUse=$true;hang=$hang.localController;corpseSource=$corpseSource;copies=$copies;killer=$sourceSpy;victim=$sourceMerc;victimOwner=$mercAtDeath;outcome=$outcome;ended=$source.ended;winningTeam=$source.winningTeam}
             }
             if ($Scenario -eq 'ledge') {
-                if ($Map -ne 'AquaE' -or $Hub) { throw 'The Seaside ledge fixture requires Aquarius in a regular session.' }
+                if ($Map -ne 'AquaE') { throw 'The Seaside ledge fixture requires Aquarius in a regular session.' }
                 $spyRole = if ($ReverseRoles) { 'guest' } else { 'host' }
                 $spyName = if ($ReverseRoles) { 'LabGuest' } else { 'LabHost' }
                 Invoke-Lab $spyRole @{op='input';steps=@(@{label='stand from crouched spawn';seconds=1;tap=@('Jump')},@{label='settle';seconds=4})}
@@ -1041,7 +1035,6 @@ switch ($Action) {
                 Write-Json (Join-Path $RunDirectory 'ledge-result.json') @{spyRole=$spyRole;airborneSamples=$airborne.Count;owner=$owner;source=$source;error=$distance;fixture='Collision-checked placement at Seaside upper ledge, normal Jump and movement input thereafter.'}
             }
             if ($Scenario -eq 'death') {
-                if ($Hub) { throw 'Death scenarios require regular-session combat rules.' }
                 if ($AirborneDeath -and $DeathStance -ne 'standing') { throw 'Choose airborne or crouched death independently.' }
                 Invoke-Lab $VictimRole @{op='input';steps=@(@{label='spawn protection expires';seconds=10})}
                 $wantCrouched = $DeathStance -eq 'crouched'
@@ -1237,7 +1230,6 @@ switch ($Action) {
                 }
             }
             if ($Scenario -eq 'fire') {
-                if ($Hub) { throw 'Weapon damage checks require regular-session combat rules.' }
                 $spyRole = if ($ReverseRoles) { 'guest' } else { 'host' }
                 $mercRole = if ($ReverseRoles) { 'host' } else { 'guest' }
                 $spyName = if ($ReverseRoles) { 'LabGuest' } else { 'LabHost' }
@@ -1292,7 +1284,6 @@ switch ($Action) {
                 Write-Json (Join-Path $RunDirectory 'reload-result.json') @{owner=$reloaded;source=$sourceReloaded}
             }
             if ($Scenario -eq 'grab') {
-                if ($Hub) { throw 'Hub rules disable attacks; use a regular session for grab.' }
                 if ($GrabOutcome -ne 'knockout' -and $Lives -lt 2) { throw 'Lethal grab checks require -Lives 2 or greater to verify death and respawn.' }
                 $spyRole = if ($ReverseRoles) { 'guest' } else { 'host' }
                 $mercRole = if ($ReverseRoles) { 'host' } else { 'guest' }

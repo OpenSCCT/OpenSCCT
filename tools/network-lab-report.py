@@ -56,11 +56,11 @@ def collect(directory):
     return {
         "run": directory.name, "path": directory.resolve().as_posix(), "outcome": outcome,
         "recordedOutcome": recorded_outcome, "operatorInterruption": interruption or None,
-        "map": "Hub" if manifest.get("hub", config.get("hub")) else manifest.get("map", config.get("map")),
+        "map": manifest.get("map", config.get("map")),
         "recordedMapArgument": manifest.get("map", config.get("map")),
         "scenario": result.get("scenario", manifest.get("scenario", "manual/unknown")),
         "profile": result.get("networkProfile", manifest.get("networkProfile", "unknown")),
-        "mode": "Hub" if manifest.get("hub") else "dedicated" if manifest.get("dedicated") else "listen",
+        "mode": "dedicated" if manifest.get("dedicated") else "listen",
         "buildKind": "exported" if manifest.get("exported") else "project",
         "executable": manifest.get("executable"),
         "rendered": manifest.get("rendered", result.get("rendered", False)),
