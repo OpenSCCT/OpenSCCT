@@ -51,19 +51,21 @@ public sealed class HudActivityFeedDrawer
 
         float scale = screen.Y / HudLayout.PageHeight;
         float textScale = AccessibilityView.TextScale;
+        // The smallest sizes are for normal text: chosen smaller, they go down with it.
+        float least = Math.Min(1f, textScale);
         float feedScale = scale * .65f * textScale;
         float gap = Math.Max(3f, MathF.Round(3f * feedScale));
         float margin = Math.Max(6f, MathF.Round(12f * scale));
         float h = Math.Clamp(MathF.Round(10f * feedScale / textScale), 12f, 26f) * textScale;
-        float small = Math.Max(10f, MathF.Round(h * .78f));
-        float rowHeight = Math.Max(36f, Math.Max(36f * feedScale, h + small + 12f * feedScale));
+        float small = Math.Max(10f * least, MathF.Round(h * .78f));
+        float rowHeight = Math.Max(36f * least, Math.Max(36f * feedScale, h + small + 12f * feedScale));
         bool positioned = editorPreview || layout is not null;
         float layoutScale = layout?.Scale ?? 1f;
         float right = RightEdge(screen, positioned ? layoutPage ?? activePage : activePage, margin, scale, positioned);
         float width = Math.Min(300f * feedScale, right - margin);
         if (positioned) width = Math.Min(width, screen.X / layoutScale);
-        if (width < 96f) return;
-        float textWidth = width - Math.Max(24f, 22f * feedScale) - 3f * Math.Max(6f, 6f * feedScale);
+        if (width < 96f * least) return;
+        float textWidth = width - Math.Max(24f * least, 22f * feedScale) - 3f * Math.Max(6f * least, 6f * feedScale);
         _activeEntries.Clear();
         foreach (HudActivityEntry entry in entries)
         {

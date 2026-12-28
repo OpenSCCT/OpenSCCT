@@ -38,6 +38,9 @@ public sealed record RenderOptions
 
     /// <summary>Simulate and draw the map's particle emitters (render/fx.json).</summary>
     public bool Emitters { get; init; } = true;
+
+    /// <summary>Drawn by Godot whatever the player's renderer: our own world pass only draws into the main window.</summary>
+    public bool GodotRenderer { get; init; }
 }
 
 /// <summary>Counts of one build.</summary>
@@ -470,8 +473,28 @@ public static class MapBuilder
 
     public static RenderMap Build(string mapFolder, RenderOptions? options = null)
     {
+        RenderMap? built = null;
+        foreach (bool _ in Steps(mapFolder, options ?? new RenderOptions(), spread: false, map => built = map))
+        {
+            // One after another: nothing draws until the map is done.
+        }
+
+        return built!;
+    }
+
+    /// <summary>
+    /// The same build in many small steps, for a map that is made while something else is on screen: the caller takes
+    /// steps for as long as a frame allows. No step waits for worker threads. <paramref name="begun"/> gets the map as soon
+    /// as it has a root, so that a build given up half way can be freed; the map is ready when the steps end. Dispose the
+    /// enumerator to give up.
+    /// </summary>
+    public static IEnumerator<bool> BuildInSteps(string mapFolder, RenderOptions options, Action<RenderMap> begun) =>
+        Steps(mapFolder, options, spread: true, begun).GetEnumerator();
+
+    private static IEnumerable<bool> Steps(string mapFolder, RenderOptions options, bool spread, Action<RenderMap> begun)
+    {
         ArgumentException.ThrowIfNullOrEmpty(mapFolder);
-        options ??= new RenderOptions();
+        ArgumentNullException.ThrowIfNull(options);
         var clock = Stopwatch.StartNew();
         string glbPath = Path.Combine(mapFolder, WorldFile);
         if (!File.Exists(glbPath))
@@ -491,6 +514,16 @@ public static class MapBuilder
             ReadData(() => OpenScctGame.Render.Projectors.ProjectorsDoc.Load(mapFolder));
         var textures = new TextureCache(renderDir) { MipDrop = options.MipDrop };
         RenderPack? pack = RenderPack.Load(RenderMap.SharedRootOf(mapFolder));
+        string collisionPath = Path.Combine(mapFolder, CollisionFile);
+        // Shares the static collision the play session's worlds built from the same file (or builds it for them).
+        Task<CollisionWorld?>? zonesRead = spread && options.LoadZones && File.Exists(collisionPath)
+            ? ReadData<CollisionWorld?>(() => CollisionWorld.Load(collisionPath)) : null;
+        while (spread && !(materialsRead.IsCompleted && lightingRead.IsCompleted && glbRead.IsCompleted && actorsRead.IsCompleted &&
+            projectorsRead.IsCompleted && zonesRead?.IsCompleted != false))
+        {
+            yield return false;
+        }
+
         MaterialsDoc materials = materialsRead.GetAwaiter().GetResult();
         LightingDoc lighting = lightingRead.GetAwaiter().GetResult();
         // Shaders compile portal fog only for a map that can draw it; decided before any of its materials is built.
@@ -505,11 +538,10 @@ public static class MapBuilder
         };
         MaterialCompiler.SetEmfEnvironment(pack?.Texture(RenderPack.EmfEnvironment));
         LoadTimer.Mark("build.docs");
-        CollisionWorld? zones = null;
-        string collisionPath = Path.Combine(mapFolder, CollisionFile);
-        if (options.LoadZones && File.Exists(collisionPath))
+        yield return true;
+        CollisionWorld? zones = zonesRead?.GetAwaiter().GetResult();
+        if (!spread && options.LoadZones && File.Exists(collisionPath))
         {
-            // Shares the static collision the play session's worlds built from the same file (or builds it for them).
             zones = CollisionWorld.Load(collisionPath);
         }
 
@@ -519,6 +551,7 @@ public static class MapBuilder
         string mapId = Path.GetFileName(Path.GetFullPath(mapFolder));
         var root = new Node3D { Name = "RenderMap" };
         var map = new RenderMap(mapFolder, mapId, root, materials, lighting, textures, compiler, new ActorLighting(lighting), zones);
+        begun(map);
         map.Pack = pack;
         map.Actors = actorsRead.GetAwaiter().GetResult();
         map.Outfits = RenderMap.OutfitsOf(mapFolder);
@@ -528,13 +561,18 @@ public static class MapBuilder
         LoadTimer.Mark("build.actors");
         // SVM_RD_PROTO: copy the merged cell geometry out for the RenderingDevice prototype (RdProto/RdProtoRenderer).
         map.RdGeometry = RdProto.RdProtoGeometry.Enabled ? new RdProto.RdProtoGeometry() : null;
-        Rd.RdWorldRenderer.LatchOwnFrame();
-        map.RdWorld = Rd.RdWorldGeometry.Enabled ? new Rd.RdWorldGeometry(map.Compiler) : null;
-        new Builder(map, glb, options).Run();
+        Rd.RdWorldRenderer.LatchOwnFrame(options.GodotRenderer);
+        map.RdWorld = !options.GodotRenderer && Rd.RdWorldGeometry.Enabled ? new Rd.RdWorldGeometry(map.Compiler) : null;
+        foreach (bool step in new Builder(map, glb, options).Run(spread))
+        {
+            yield return step;
+        }
+
         map.MeshSpheres.Flush();
         map.RdGeometry?.Finish();
         map.RdWorld?.Finish();
         LoadTimer.Mark("build.outdoor");
+        yield return true;
         if (options.GameplayObjects)
         {
             OpenScctGame.Render.GameplayObjects.Build(map, map.Actors, pack);
@@ -543,6 +581,7 @@ public static class MapBuilder
         OpenScctGame.Render.GameplayObjects.ApplyVision(map, map.Actors);
         SpotShadowLight.SetIgnoreGroups(map.EchelonGroups);
         LoadTimer.Mark("build.objects");
+        yield return true;
         if (options.Emitters)
         {
             map.Emitters = new Particles.Emitters(map, root);
@@ -550,14 +589,17 @@ public static class MapBuilder
         }
 
         LoadTimer.Mark("build.emitters");
+        yield return true;
         if (projectors is not null)
         {
             map.Projectors = OpenScctGame.Render.Projectors.MapProjectors.Build(map, projectors, root);
         }
 
         LoadTimer.Mark("build.projectors");
+        yield return true;
         map.LightBeams = OpenScctGame.Render.LightBeams.MapLightBeams.Build(map, root);
         LoadTimer.Mark("build.beams");
+        yield return true;
         map.LightSprites = new MapLightSprites(map);
         foreach (string missing in map.LightSprites.Missing) map.Warnings.Add("light sprite texture missing: " + missing);
         if (pack is null)
@@ -581,8 +623,6 @@ public static class MapBuilder
         {
             map.Warnings.Add("texture missing: " + missing);
         }
-
-        return map;
     }
 
     /// <summary>One build: reads the glTF once and fills the map's nodes.</summary>
@@ -632,8 +672,13 @@ public static class MapBuilder
             }
         }
 
-        public void Run()
+        /// <summary>
+        /// Fills the map, a step at a time (<see cref="Steps"/>). A <paramref name="spread"/> build leaves half of the
+        /// processors to the picture on screen and never waits for its worker threads.
+        /// </summary>
+        public IEnumerable<bool> Run(bool spread)
         {
+            s_workers = spread ? Math.Max(1, System.Environment.ProcessorCount / 2) : -1;
             _map.Root.AddChild(_static);
             _map.Root.AddChild(_gameplay);
             ReadMaterials();
@@ -644,7 +689,22 @@ public static class MapBuilder
             List<(int Mesh, PrimitiveSource[] Sources)> wanted = MeshesToRead(bspMeshes);
             var decoded = new MeshPrimitive[]?[wanted.Count];
             Task decoding = ReadData(() => { ParallelFor(wanted.Count, i => decoded[i] = TryDecode(wanted[i].Sources)); return true; });
-            Prefetch();
+            if (spread)
+            {
+                List<(string, bool)> textures = TexturesToRead();
+                Task reading = ReadData(() => { _map.Textures.Prefetch(textures, s_workers); return true; });
+                while (!reading.IsCompleted || !decoding.IsCompleted)
+                {
+                    yield return false;
+                }
+
+                reading.GetAwaiter().GetResult();
+            }
+            else
+            {
+                _map.Textures.Prefetch(TexturesToRead());
+            }
+
             decoding.GetAwaiter().GetResult();
             for (int i = 0; i < wanted.Count; i++)
             {
@@ -658,7 +718,11 @@ public static class MapBuilder
             LoadTimer.Mark("build.prefetch");
             foreach ((int mesh, bool sky) in bspMeshes)
             {
-                AddBsp(mesh, sky);
+                foreach (MeshPrimitive prim in Primitives(mesh))
+                {
+                    AddBsp(prim, sky);
+                    yield return true;
+                }
             }
 
             LoadTimer.Mark("build.bsp");
@@ -668,13 +732,22 @@ public static class MapBuilder
                 foreach (JsonElement inst in instances.EnumerateArray())
                 {
                     AddInstance(inst);
+                    yield return true;
                 }
             }
 
             LoadTimer.Mark("build.instances");
-            AddSwapMeshes();
+            foreach (bool step in AddSwapMeshes(spread))
+            {
+                yield return step;
+            }
+
             LoadTimer.Mark("build.swap-meshes");
-            FlushCells();
+            foreach (bool step in FlushCells(spread))
+            {
+                yield return step;
+            }
+
             LoadTimer.Mark("build.cells");
         }
 
@@ -684,7 +757,7 @@ public static class MapBuilder
         /// a placed actor may use too (where its baked light does not suit an item moving through the map). They are
         /// built once, lit by the actor, for <see cref="RenderMap.SwapMeshes"/>.
         /// </summary>
-        private void AddSwapMeshes()
+        private IEnumerable<bool> AddSwapMeshes(bool spread)
         {
             // Materials are fetched here in the same order as one mesh at a time; the geometry, plain data, is then
             // written on worker threads and the meshes are made here, in the same order.
@@ -708,12 +781,19 @@ public static class MapBuilder
                     var surface = new SurfaceBuilder(false, false);
                     surface.Queue(Transform3D.Identity, prim, 0, null);
                     surfaces.Add((prim, material, surface));
+                    yield return true;
                 }
 
                 meshes.Add((name, mesh, used, particle, item, first, surfaces.Count - first));
             }
 
-            ParallelFor(surfaces.Count, i => surfaces[i].Surface.Prepare());
+            Task preparing = ReadData(() => { ParallelFor(surfaces.Count, i => surfaces[i].Surface.Prepare()); return true; });
+            while (spread && !preparing.IsCompleted)
+            {
+                yield return false;
+            }
+
+            preparing.GetAwaiter().GetResult();
             foreach ((string name, int mesh, bool used, bool particle, bool item, int first, int count) in meshes)
             {
                 var arrayMesh = new ArrayMesh { ResourceName = name };
@@ -737,6 +817,8 @@ public static class MapBuilder
                         _map.ParticleMeshes[name] = arrayMesh;
                     }
                 }
+
+                yield return true;
             }
         }
 
@@ -899,7 +981,7 @@ public static class MapBuilder
             }
         }
 
-        private void Prefetch()
+        private List<(string, bool)> TexturesToRead()
         {
             var wanted = new List<(string, bool)>();
             foreach (string name in _materialNames)
@@ -910,7 +992,7 @@ public static class MapBuilder
                 }
             }
 
-            _map.Textures.Prefetch(wanted);
+            return wanted;
         }
 
         private MeshPrimitive[] Primitives(int mesh)
@@ -987,12 +1069,15 @@ public static class MapBuilder
             }
         }
 
+        /// <summary>Worker threads of the build that runs now (-1: as many as there are processors).</summary>
+        private static int s_workers = -1;
+
         /// <summary>Runs <paramref name="body"/> for 0 to <paramref name="count"/> - 1 on worker threads; a failure is rethrown as itself.</summary>
         private static void ParallelFor(int count, Action<int> body)
         {
             try
             {
-                Parallel.For(0, count, body);
+                Parallel.For(0, count, new ParallelOptions { MaxDegreeOfParallelism = s_workers }, body);
             }
             catch (AggregateException e) when (e.InnerExceptions.Count > 0)
             {
@@ -1012,21 +1097,18 @@ public static class MapBuilder
             return s;
         }
 
-        /// <summary>A BSP mesh of the world; <paramref name="sky"/> marks the sky zone's own BSP (role bsp, sky true).</summary>
-        private void AddBsp(int mesh, bool sky)
+        /// <summary>A part of a BSP mesh of the world; <paramref name="sky"/> marks the sky zone's own BSP (role bsp, sky true).</summary>
+        private void AddBsp(MeshPrimitive prim, bool sky)
         {
-            foreach (MeshPrimitive prim in Primitives(mesh))
-            {
-                CheckHandedness(prim);
-                LightSource light = prim.Uv2s is not null ? LightSource.Lightmap : LightSource.None;
+            CheckHandedness(prim);
+            LightSource light = prim.Uv2s is not null ? LightSource.Lightmap : LightSource.None;
 
-                // BSP primitives can span the map: split them per triangle into cells.
-                AddSplitByCell(prim, light, sky);
-                _map.Stats.Triangles += prim.Indices.Length / 3;
-                if (sky)
-                {
-                    _map.Stats.SkyTriangles += prim.Indices.Length / 3;
-                }
+            // BSP primitives can span the map: split them per triangle into cells.
+            AddSplitByCell(prim, light, sky);
+            _map.Stats.Triangles += prim.Indices.Length / 3;
+            if (sky)
+            {
+                _map.Stats.SkyTriangles += prim.Indices.Length / 3;
             }
         }
 
@@ -1513,7 +1595,7 @@ public static class MapBuilder
         /// <summary>Godot's limit on surfaces in one mesh (RenderingServer MAX_MESH_SURFACES).</summary>
         private const int MaxSurfacesPerMesh = 256;
 
-        private void FlushCells()
+        private IEnumerable<bool> FlushCells(bool spread)
         {
             // The materials first, in the order the cells ask for them. The merged geometry of every drawn bucket is
             // then written on worker threads (plain data, each bucket in its own queued order), and the meshes are made
@@ -1535,20 +1617,38 @@ public static class MapBuilder
                         VisionPass.Plain => _map.Compiler.GetPlain(key.Item1, key.Item2),
                         _ => _map.Compiler.Get(key.Item1, key.Item2),
                     };
+                    yield return true;
                     if (material is not null)
                     {
                         // The sky zone (its own material variant, never drawn in thermal or EMF) keeps its materials.
-                        LightReach.Twins twins = cell.sky != 0 ? default : TwinsOf(key);
+                        LightReach.Twins twins = default;
+                        if (cell.sky == 0)
+                        {
+                            foreach (LightReach.Twins found in TwinsOf(key))
+                            {
+                                twins = found;
+                                yield return true;
+                            }
+                        }
+
                         drawn.Add((key, material, twins, buckets[key]));
                         merged.Add(buckets[key]);
                     }
+
+                    yield return true;
                 }
 
                 cells.Add((cell, drawn));
             }
 
             LoadTimer.Mark("build.cell-materials");
-            ParallelFor(merged.Count, i => merged[i].Prepare());
+            Task merging = ReadData(() => { ParallelFor(merged.Count, i => merged[i].Prepare()); return true; });
+            while (spread && !merging.IsCompleted)
+            {
+                yield return false;
+            }
+
+            merging.GetAwaiter().GetResult();
             LoadTimer.Mark("build.cell-geometry");
             foreach (((int x, int y, int sky) cell, List<((string, LightSource, VisionPass) Key, Material Material, LightReach.Twins Twins, SurfaceBuilder Surface)> drawn) in cells)
             {
@@ -1609,6 +1709,7 @@ public static class MapBuilder
                 }
 
                 FlushCellPart(surfaces, CellPartName(baseName, part), cell.sky != 0, keptByGodot);
+                yield return true;
                 FlushCellPart(rdSurfaces, CellPartName(baseName + "_Rd", rdPart), cell.sky != 0, rdLayer: rdLayer);
             }
         }
@@ -1619,18 +1720,21 @@ public static class MapBuilder
         /// whatever reaches them (their twins would lose the blended pass). A twin a material lacks falls back to the
         /// nearest it has: no spot to full, neither to no spot.
         /// </summary>
-        private LightReach.Twins TwinsOf((string Name, LightSource Light, VisionPass Pass) key)
+        /// <remarks>Each step makes one material more, and the last has them all: a new shader takes about 20 ms.</remarks>
+        private IEnumerable<LightReach.Twins> TwinsOf((string Name, LightSource Light, VisionPass Pass) key)
         {
             MaterialCompiler compiler = _map.Compiler;
             bool plain = key.Pass == VisionPass.Plain;
             bool seeThrough = key.Pass == VisionPass.SeeThrough;
             Material? normal = compiler.GetNormalVision(key.Name, key.Light, plain);
+            yield return default;
             Material? normalNoSpot = compiler.GetNormalVision(key.Name, key.Light, plain, keepSpot: false) ?? normal;
-            return new(
-                seeThrough ? null : compiler.GetUnreached(key.Name, key.Light, plain, keepDynamic: true),
-                seeThrough ? null : compiler.GetUnreached(key.Name, key.Light, plain, keepDynamic: false),
-                normal,
-                normalNoSpot,
+            yield return default;
+            Material? noSpot = seeThrough ? null : compiler.GetUnreached(key.Name, key.Light, plain, keepDynamic: true);
+            yield return default;
+            Material? neither = seeThrough ? null : compiler.GetUnreached(key.Name, key.Light, plain, keepDynamic: false);
+            yield return default;
+            yield return new(noSpot, neither, normal, normalNoSpot,
                 compiler.GetNormalVision(key.Name, key.Light, plain, keepSpot: false, keepDynamic: false) ?? normalNoSpot);
         }
 

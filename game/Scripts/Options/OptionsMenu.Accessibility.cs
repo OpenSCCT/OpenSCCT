@@ -39,8 +39,8 @@ public partial class OptionsMenu
         Section(g, "Reading");
         Check(g, "High contrast HUD", "access.high_contrast", now.HighContrastHud, v => _edit.Accessibility.HighContrastHud = v);
         Describe("access.high_contrast", "Puts solid dark backings behind HUD text and icons.");
-        Slider(g, "Text size (%)", "access.text_size", 100f, 150f, 5f, now.TextSize, v => _edit.Accessibility.TextSize = (int)MathF.Round(v), "0");
-        Describe("access.text_size", "Larger text on the HUD, in chat, in the activity feed and in menus, as far as there is room for it.");
+        Slider(g, "Text size (%)", "access.text_size", AccessibilitySettings.MinTextSize, AccessibilitySettings.MaxTextSize, 5f, now.TextSize, v => _edit.Accessibility.TextSize = (int)MathF.Round(v), "0");
+        Describe("access.text_size", "Smaller or larger text on the HUD, in chat, in the activity feed and in menus. Larger text grows as far as there is room for it.");
 
         Section(g, "Flashing and motion");
         Choice(g, "Flashbang colour", "access.flash_colour", AccessibilitySettings.FlashColours, now.FlashbangColour,

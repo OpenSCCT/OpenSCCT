@@ -44,7 +44,6 @@ public partial class MainMenu
     private ServerQuery? _query;
     private double _requery;
     private int _installedMaps;
-    private string _botMap = string.Empty;
     private bool _startingBots;
 
     /// <summary>The large action (tests).</summary>
@@ -60,7 +59,6 @@ public partial class MainMenu
         OnlineService service = OnlineService.Get(GetTree());
         MapCatalog maps = service.Catalog.Maps;
         _installedMaps = maps.ListMaps().Count(m => maps.GetCatalogEntry(m.Id)?.Kind is not (MapKind.Menu or MapKind.Training));
-        _botMap = BotSetup(maps).Map;
         _backdrop = new LightBackdrop(LightBackdrop.MenuPicture, moving: true);
         PageCanvas.AddChild(_backdrop);
         // This page's own tab only marks where the player is.
@@ -306,7 +304,7 @@ public partial class MainMenu
         RejoinChoice? offer = _rejoin?.Offer;
         _quickJoin = waiting.Count > 0 ? waiting[0] : null;
         _action = offer is not null ? LightAction.Rejoin : _quickJoin is not null ? LightAction.QuickJoin : LightAction.Bots;
-        string botNote = _startingBots ? "Setting up your match…" : $"On {MapName(maps, _botMap)}. Pick your side, then start.";
+        string botNote = _startingBots ? "Setting up your match…" : string.Empty;
         switch (_action)
         {
             case LightAction.Rejoin:

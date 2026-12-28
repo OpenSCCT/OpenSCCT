@@ -324,7 +324,7 @@ public partial class RdWorldRenderer : Node
     };
 
     /// <summary>Takes the renderer for the map about to be built.</summary>
-    internal static void LatchOwnFrame() => OwnFrame = s_ownFrameForced ?? OwnFrameSetting;
+    internal static void LatchOwnFrame(bool never = false) => OwnFrame = !never && (s_ownFrameForced ?? OwnFrameSetting);
 
     // The share of the depth range the sky zone is squeezed into, behind the world.
     private const float SkyDepth = RdWorldGpu.OwnSkyDepth;

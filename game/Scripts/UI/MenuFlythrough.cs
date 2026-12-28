@@ -1,36 +1,41 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Godot;
 using OpenScctGame.Options;
+using OpenScctGame.Render;
 
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// Slow camera flights through the original maps behind the main menu (docs/MENUS.md "Map flythroughs"). They are short
-/// clips the game rendered itself, because loading a map stops every frame until it is done. Nothing is opened until the
-/// menu has been on screen for a moment, and a PC that drops frames while a clip plays goes back to the still picture.
+/// Slow camera flights through one of the original maps behind the main menu (docs/MENUS.md "Map flythroughs"), drawn by
+/// the game itself. The map is built a little every frame once the menu has been on screen for a moment, under the still
+/// picture. A PC that drops frames gets a smaller picture first and then the still one.
 /// </summary>
 public partial class MenuFlythrough : Control
 {
-    private const double StartDelay = 1.5, FadeIn = 1.2, FadeOut = 0.9, WindowSeconds = 2.0;
+    private const double StartDelay = 1.5, FadeIn = 1.5, FadeOut = 0.9, WindowSeconds = 2.0;
 
-    /// <summary>A window is slow when its frames took this much longer than before the clip, and longer than 1/50 s.</summary>
+    /// <summary>A window is slow when its frames took this much longer than before the map, and longer than 1/50 s.</summary>
     private const double SlowFactor = 1.2, SlowFrame = 1.0 / 50.0;
 
-    /// <summary>Slow windows in a row that end the flythroughs for this run.</summary>
+    /// <summary>Slow windows in a row that make the picture smaller, and at the smallest end the flythroughs for this run.</summary>
     private const int SlowWindows = 2;
 
-    private static string[]? _clips;
-    private static int _next;
+    /// <summary>The picture's size against the window's, from the first try to the last.</summary>
+    private static readonly float[] Scales = [1f, 0.75f, 0.5f];
+
+    /// <summary>The largest picture drawn: a 4K window gets it enlarged.</summary>
+    private const float MostPixels = 2560f * 1440f;
+
+    private static string[]? _maps;
+    private static int _next, _scale;
     private static bool _tooSlow;
 
-    private readonly ColorRect _dark;
-    private readonly VideoStreamPlayer _player;
-    private double _waited, _clipTime, _windowTime, _restTime;
-    private int _windowFrames, _restFrames, _slow, _failed;
-    private bool _playing;
+    private readonly TextureRect _picture;
+    private MenuFlythroughMap? _map;
+    private double _waited, _shownTime, _flightTime, _windowTime, _restTime;
+    private int _windowFrames, _restFrames, _slow, _flight, _failed;
+    private bool _cut;
 
     private MenuFlythrough()
     {
@@ -39,20 +44,23 @@ public partial class MenuFlythrough : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Modulate = Colors.Transparent;
         Visible = false;
-        _dark = new ColorRect { Name = "Dark", Color = UiLight.Base, MouseFilter = MouseFilterEnum.Ignore };
-        _dark.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(_dark);
-        _player = new VideoStreamPlayer { Name = "Clip", Expand = true, MouseFilter = MouseFilterEnum.Ignore, VolumeDb = -80f };
-        _player.Finished += Next;
-        AddChild(_player);
-        Resized += Cover;
+        var dark = new ColorRect { Name = "Dark", Color = UiLight.Base, MouseFilter = MouseFilterEnum.Ignore };
+        dark.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(dark);
+        _picture = new TextureRect
+        {
+            Name = "Map", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale,
+            MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.Linear,
+        };
+        _picture.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(_picture);
     }
 
-    /// <summary>The one smoke run that tests the clips, in a window nobody looks at.</summary>
+    /// <summary>The one smoke run that tests the flythroughs, in a window nobody looks at.</summary>
     internal static bool InSmoke { get; set; }
 
-    /// <summary>This build has clips and this run may show them (never a smoke run, whose pictures must not change).</summary>
-    public static bool Available => (!SettingsStore.Isolated || InSmoke) && DisplayServer.GetName() != "headless" && Clips.Length > 0;
+    /// <summary>This PC has a map with flights and this run may show it (never a smoke run, whose pictures must not change).</summary>
+    public static bool Available => (!SettingsStore.Isolated || InSmoke) && DisplayServer.GetName() != "headless" && Maps.Length > 0;
 
     /// <summary>The player wants them: on in Options, without the accessibility setting for less movement.</summary>
     private static bool On => SettingsStore.Current.MenuFlythroughs && !SettingsStore.Current.Accessibility.ReduceMotion && !_tooSlow;
@@ -63,8 +71,11 @@ public partial class MenuFlythrough : Control
     /// <summary>The words of the menu's own switch.</summary>
     public static string SwitchText => On ? "Flythroughs on" : "Flythroughs off";
 
-    /// <summary>A clip is on screen (diagnostics).</summary>
-    public bool Playing => _playing;
+    /// <summary>A map is on screen (diagnostics).</summary>
+    public bool Playing => _map is { Ready: true };
+
+    /// <summary>A map is being built under the still picture (diagnostics).</summary>
+    internal MenuFlythroughMap? Map => _map;
 
     public static MenuFlythrough? Create() => Available ? new MenuFlythrough() : null;
 
@@ -72,32 +83,24 @@ public partial class MenuFlythrough : Control
     public static void Switch()
     {
         bool on = !SettingsStore.Current.MenuFlythroughs || _tooSlow;
+        if (_tooSlow) _scale = 0;
         _tooSlow = false;
         SettingsStore.Current.MenuFlythroughs = on;
         SettingsStore.Persist();
     }
 
-    /// <summary>
-    /// The clips in a random order: beside the exe in a release (files of their own, so an update of the game does not
-    /// download them again), in the project otherwise.
-    /// </summary>
-    private static string[] Clips => _clips ??= FindClips();
+    /// <summary>The installed maps that have flights, in a random order for this run.</summary>
+    private static string[] Maps => _maps is { Length: > 0 } ? _maps : _maps = FindMaps();
 
-    private static string[] FindClips()
+    private static string[] FindMaps()
     {
-        string beside = Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath()) ?? ".", "flythroughs");
-        string folder = Directory.Exists(beside) ? beside : ProjectSettings.GlobalizePath("res://branding/flythroughs");
-        try
-        {
-            string[] found = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.ogv") : [];
-            Random.Shared.Shuffle(found);
-            return found;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
+        string? wanted = System.Environment.GetEnvironmentVariable("SVM_MENU_MAP");
+        string[] found = MenuFlights.ByMap.Keys.Where(id => (wanted is not { Length: > 0 } || id == wanted) && MapBuilder.FindMapFolder(id) is not null).ToArray();
+        Random.Shared.Shuffle(found);
+        return found;
     }
+
+    public override void _ExitTree() => Unload();
 
     public override void _Process(double delta)
     {
@@ -107,36 +110,89 @@ public partial class MenuFlythrough : Control
             return;
         }
 
-        // Nobody watches a menu behind another window, so it costs nothing there.
-        bool watched = InSmoke || GetWindow().HasFocus();
-        if (_playing) _player.Paused = !watched;
+        // Nobody watches a menu behind another window or page, so it costs nothing there.
+        bool watched = (InSmoke || GetWindow().HasFocus()) && GetParent<CanvasItem>().IsVisibleInTree();
+        _map?.Draw(watched);
         if (!watched) return;
 
-        if (!_playing)
+        if (_map is null)
         {
             // A long frame is the page still starting: it counts neither as waiting nor as the menu's normal speed.
             bool starting = delta > 0.1;
             _waited += starting ? 0.0 : delta;
-            // The first half is the page's own start. The second half shows how fast the menu runs without a clip.
+            // The first half is the page's own start. The second half shows how fast the menu runs without a map.
             if (_waited > StartDelay * 0.5 && !starting) (_restTime, _restFrames) = (_restTime + delta, _restFrames + 1);
-            if (_waited >= StartDelay) Next();
+            if (_waited >= StartDelay) Open();
             return;
         }
 
-        _clipTime += delta;
-        Visible = true;
-        Modulate = Modulate with { A = Mathf.MoveToward(Modulate.A, 1f, (float)(delta / FadeIn)) };
-        double left = _player.GetStreamLength() - _player.StreamPosition;
-        float shown = (float)Math.Min(_clipTime / FadeIn, left > 0.0 ? left / FadeOut : 1.0);
-        _player.Modulate = Colors.White with { A = Mathf.Clamp(shown, 0f, 1f) };
+        if (!_map.Ready)
+        {
+            try
+            {
+                _map.Step();
+            }
+            catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException or System.Text.Json.JsonException or
+                System.Collections.Generic.KeyNotFoundException or InvalidOperationException or ArgumentException or FormatException)
+            {
+                // A map that cannot be read leaves the still picture; the next visit tries another one.
+                GD.PushWarning($"The menu could not show {_map.Id}: {e.Message}");
+                Unload();
+                _tooSlow = ++_failed >= Maps.Length;
+                return;
+            }
+
+            if (_map.Ready) Begin();
+            return;
+        }
+
+        Fly(delta);
         Watch(delta);
     }
 
-    /// <summary>Ends the flythroughs for this run when the menu runs clearly slower with a clip than without.</summary>
+    private void Open()
+    {
+        string id = Maps[_next++ % Maps.Length];
+        if (MapBuilder.FindMapFolder(id) is { } folder) _map = new MenuFlythroughMap(this, id, folder, MenuFlights.ByMap[id]);
+    }
+
+    private void Begin()
+    {
+        _picture.Texture = _map!.Texture;
+        Visible = true;
+        (_shownTime, _flightTime, _windowTime, _windowFrames, _slow, _flight, _cut) = (0.0, 0.0, 0.0, 0, 0, 0, true);
+    }
+
+    /// <summary>One flight after the other, for as long as the menu is up. The picture dips to dark between two.</summary>
+    private void Fly(double delta)
+    {
+        _shownTime += delta;
+        _flightTime += delta;
+        Modulate = Modulate with { A = Mathf.MoveToward(Modulate.A, 1f, (float)(delta / FadeIn)) };
+        MenuFlight[] flights = MenuFlights.ByMap[_map!.Id];
+        MenuFlight flight = flights[_flight];
+        if (_flightTime >= flight.Seconds)
+        {
+            _flight = (_flight + 1) % flights.Length;
+            flight = flights[_flight];
+            _flightTime = 0.0;
+            _cut = true;
+        }
+
+        Vector2 window = GetViewportRect().Size * GetWindow().ContentScaleFactor;
+        float scale = Scales[_scale] * Math.Min(1f, MathF.Sqrt(MostPixels / Math.Max(1f, window.X * window.Y)));
+        _map.Resize(new Vector2I(Math.Max(16, (int)(window.X * scale)), Math.Max(16, (int)(window.Y * scale))));
+        _map.Place(flight, (float)(_flightTime / flight.Seconds), delta, _cut);
+        _cut = false;
+        float shown = (float)Math.Min(_flightTime / FadeIn, (flight.Seconds - _flightTime) / FadeOut);
+        _picture.Modulate = Colors.White with { A = Mathf.Clamp(shown, 0f, 1f) };
+    }
+
+    /// <summary>Makes the picture smaller, and at last ends the flythroughs for this run, when the menu runs clearly slower with it.</summary>
     private void Watch(double delta)
     {
-        // Opening a clip is not its running cost.
-        if (_clipTime < 0.5) return;
+        // The first picture at full size is not the running cost.
+        if (_shownTime < 0.5) return;
         _windowTime += delta;
         _windowFrames++;
         if (_windowTime < WindowSeconds) return;
@@ -144,56 +200,25 @@ public partial class MenuFlythrough : Control
         (_windowTime, _windowFrames) = (0.0, 0);
         _slow = frame > SlowFrame && frame > rest * SlowFactor ? _slow + 1 : 0;
         if (_slow < SlowWindows) return;
-        _tooSlow = true;
-        GD.Print($"SVM_MENU flythroughs stopped: {frame * 1000.0:F1} ms a frame, {rest * 1000.0:F1} ms without them");
+        _slow = 0;
+        _tooSlow = _scale + 1 >= Scales.Length;
+        if (!_tooSlow) _scale++;
+        GD.Print($"SVM_MENU flythroughs {(_tooSlow ? "stopped" : $"drawn at {Scales[_scale]:P0}")}: {frame * 1000.0:F1} ms a frame, {rest * 1000.0:F1} ms without them");
     }
 
     private void Rest(double delta)
     {
-        if (!Visible)
-        {
-            if (_playing) StopClip();
-            return;
-        }
-
-        Modulate = Modulate with { A = Mathf.MoveToward(Modulate.A, 0f, (float)(delta / FadeOut)) };
-        if (Modulate.A <= 0f) StopClip();
+        if (Visible) Modulate = Modulate with { A = Mathf.MoveToward(Modulate.A, 0f, (float)(delta / FadeOut)) };
+        if (!Visible || Modulate.A <= 0f) Unload();
     }
 
-    private void StopClip()
+    private void Unload()
     {
-        _player.Stop();
-        _player.Stream = null;
-        Visible = _playing = false;
-        (_waited, _restTime, _restFrames, _slow) = (0.0, 0.0, 0, 0);
-    }
-
-    private void Next()
-    {
-        string clip = Clips[_next++ % Clips.Length];
-        _player.Stream = new VideoStreamTheora { File = clip };
-        _player.Modulate = Colors.Transparent;
-        _player.Play();
-        (_clipTime, _windowTime, _windowFrames) = (0.0, 0.0, 0);
-        _playing = _player.IsPlaying();
-        if (_playing)
-        {
-            _failed = 0;
-            Cover();
-        }
-        else if (++_failed >= Clips.Length)
-        {
-            // No clip can be read: keep the still picture.
-            _tooSlow = true;
-        }
-    }
-
-    /// <summary>The clips are 16:9 and cover the page whatever its shape.</summary>
-    private void Cover()
-    {
-        const float aspect = 16f / 9f;
-        float width = Math.Max(Size.X, Size.Y * aspect);
-        _player.Size = new Vector2(width, width / aspect);
-        _player.Position = (Size - _player.Size) * 0.5f;
+        _picture.Texture = null;
+        _map?.Dispose();
+        _map = null;
+        Visible = false;
+        Modulate = Colors.Transparent;
+        (_waited, _restTime, _restFrames) = (0.0, 0.0, 0);
     }
 }

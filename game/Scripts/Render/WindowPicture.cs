@@ -35,11 +35,12 @@ public static class WindowPicture
     private const float MinMenuWidth = 1152f, MinMenuHeight = 648f;
 
     /// <summary>
-    /// How much larger the menus are drawn for the chosen text size, no more than leaves them the smallest page they
-    /// fit on.
+    /// How much larger or smaller the menus are drawn for the chosen text size. Larger is no more than leaves them the
+    /// smallest page they fit on.
     /// </summary>
     public static float MenuScale(Vector2 picture) =>
-        System.Math.Max(1f, System.Math.Min(AccessibilityView.TextScale, System.Math.Min(picture.X / MinMenuWidth, picture.Y / MinMenuHeight)));
+        AccessibilityView.TextScale is < 1f and var smaller ? smaller
+            : System.Math.Max(1f, System.Math.Min(AccessibilityView.TextScale, System.Math.Min(picture.X / MinMenuWidth, picture.Y / MinMenuHeight)));
 
     /// <summary>
     /// The scale of a page that grows with the window: as large as <paramref name="reference"/> asks on this screen, times
@@ -53,8 +54,9 @@ public static class WindowPicture
         Vector2 picture = page.Size * applied;
         float plain = System.Math.Max(1f, System.Math.Min(picture.X / reference.X, picture.Y / reference.Y));
         float most = System.Math.Min(picture.X / MinMenuWidth, picture.Y / MinMenuHeight);
-        float wanted = System.Math.Max(plain, System.Math.Min(plain * AccessibilityView.TextScale, most));
-        return System.Math.Max(1f, wanted / applied);
+        float text = AccessibilityView.TextScale;
+        float wanted = text < 1f ? plain * text : System.Math.Max(plain, System.Math.Min(plain * text, most));
+        return System.Math.Max(System.Math.Min(1f, text), wanted / applied);
     }
 
     /// <summary>Sets the main window's scaling for what is asked now; does nothing when it already fits.</summary>

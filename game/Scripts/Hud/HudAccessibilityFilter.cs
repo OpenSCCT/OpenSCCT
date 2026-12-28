@@ -25,6 +25,9 @@ public sealed class HudAccessibilityFilter
     private const float BackingAlpha = 0.9f;
     private const float TextStep = 0.05f;
 
+    /// <summary>Pixels. The bitmap font has no shapes left below this.</summary>
+    private const float SmallestText = 7f;
+
     // The aim point, full-screen effects and graphics that must stay see-through.
     private static readonly string[] s_noBacking =
         ["Flash", "Sfx", "MotionTracking", "Activity", "TeammateNames", "Extras", "Captions"];
@@ -52,11 +55,11 @@ public sealed class HudAccessibilityFilter
         float scale = AccessibilityView.TextScale;
         bool contrast = settings.HighContrastHud && white is not null;
         _used = 0;
-        if (flash is null && scale <= 1f && !contrast) return items;
+        if (flash is null && scale == 1f && !contrast) return items;
 
         _out.Clear();
         _factors.Clear();
-        if (scale > 1f) FitTexts(items, screen, scale, assets);
+        if (scale != 1f) FitTexts(items, screen, scale, assets);
         int start = 0;
         while (start < items.Count)
         {
@@ -78,7 +81,7 @@ public sealed class HudAccessibilityFilter
                 MagmaDrawItem item = items[i];
                 if (item.Kind == MagmaWidgetKind.Text)
                 {
-                    if (scale > 1f && _factors.TryGetValue(item, out float f) && f > 1f) item = Scaled(item, f, screen, assets);
+                    if (scale != 1f && _factors.TryGetValue(item, out float f) && f != 1f) item = Scaled(item, f, screen, assets);
                     if (perText && item.Text.Length > 0 && item.Color.A > 0f)
                         Back(white!.Value, group, TextBounds(item, assets), item.Color.A, screen);
                 }
@@ -241,7 +244,7 @@ public sealed class HudAccessibilityFilter
         return new Rect2(x, r.Position.Y - (size.Y - r.Size.Y) * 0.5f, size);
     }
 
-    /// <summary>Each text grows by the chosen factor, or as far as it can without running into another one.</summary>
+    /// <summary>Each text shrinks by the chosen factor, or grows by it as far as it can without running into another one.</summary>
     private void FitTexts(IReadOnlyList<MagmaDrawItem> items, Vector2 screen, float scale, HudAssets? assets)
     {
         _texts.Clear();
@@ -255,6 +258,12 @@ public sealed class HudAccessibilityFilter
 
         for (int i = 0; i < _texts.Count; i++)
         {
+            if (scale < 1f)
+            {
+                _factors[_texts[i]] = scale;
+                continue;
+            }
+
             float f = Math.Min(scale, screen.X / Math.Max(1f, _textBounds[i].Size.X));
             for (int j = 0; j < _texts.Count && f > 1f; j++)
             {
@@ -271,7 +280,7 @@ public sealed class HudAccessibilityFilter
         Rect2 old = TextBounds(item, assets);
         MagmaDrawItem copy = Copy(item);
         // Whole pixels keep the bitmap font crisp, and must not turn a fitting line into one that wraps.
-        float height = MathF.Floor(item.HeightPx * factor);
+        float height = Math.Max(MathF.Floor(item.HeightPx * factor), Math.Min(item.HeightPx, SmallestText));
         float f = height / item.HeightPx;
         Rect2 rect = Grown(item.Rect, item.Align, f);
         copy.HeightPx = height;

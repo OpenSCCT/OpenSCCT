@@ -16,9 +16,6 @@ mkdir -p "$output_dir" "$staging/files/bin" "$staging/files/openscct" \
     "$staging/files/share/applications" "$staging/files/share/metainfo" \
     "$staging/files/share/icons/hicolor/scalable/apps"
 cp -a "$export_dir/." "$staging/files/openscct/"
-# The clips behind the main menu, beside the game (they are not in the .pck).
-mkdir -p "$staging/files/openscct/flythroughs"
-cp -a game/branding/flythroughs/*.ogv "$staging/files/openscct/flythroughs/"
 mkdir -p "$staging/files/share/licenses/$app_id"
 cp -a packaging/licenses/. "$staging/files/share/licenses/$app_id/"
 install -m755 packaging/flatpak/openscct "$staging/files/bin/openscct"

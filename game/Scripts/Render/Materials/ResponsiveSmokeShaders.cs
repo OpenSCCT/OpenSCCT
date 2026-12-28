@@ -83,13 +83,40 @@ public static class ResponsiveSmokeShaders
     /// that load too, set here so the shaders are made as that load made them; a match with other rules sets its own
     /// flags afterwards as always, and then only loses the time saved. Call it as early in a load as the map is known.
     /// </summary>
-    public static void Prewarm(string map)
+    /// <param name="map">The map about to be loaded.</param>
+    /// <param name="workers">Worker threads; 0 for all processors but two.</param>
+    public static void Prewarm(string map, int workers = 0)
     {
         Projectors.SurfaceProjector.EnsureReceiverGlobals();
         // Headless, Godot draws with a stand-in renderer whose shaders are not safe to make on worker threads.
         if (!PrewarmEnabled || DisplayServer.GetName() == "headless") return;
+        string path = ListPath(map);
+        foreach (bool _ in Start(path, Read(path, map), workers))
+        {
+            // One after another.
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Prewarm"/> under a picture that has to go on: the list is read on a worker thread too, and few workers
+    /// make the shaders, since a frame waits for the one being made. Done when the steps end; none of them waits.
+    /// </summary>
+    public static IEnumerable<bool> PrewarmInSteps(string map)
+    {
+        Projectors.SurfaceProjector.EnsureReceiverGlobals();
+        if (!PrewarmEnabled || DisplayServer.GetName() == "headless") yield break;
+        string path = ListPath(map);
+        System.Threading.Tasks.Task<ShaderList?> reading = System.Threading.Tasks.Task.Run(() => Read(path, map));
+        while (!reading.IsCompleted) yield return false;
+        foreach (bool step in Start(path, reading.GetAwaiter().GetResult(), workers: 1)) yield return step;
+        while (s_prewarm is { IsCompleted: false }) yield return false;
+    }
+
+    private static string ListPath(string map) => System.IO.Path.Combine(OS.GetUserDataDir(), "load_shaders", map + ".json");
+
+    private static ShaderList? Read(string path, string map)
+    {
         ShaderList? list = null;
-        string path = System.IO.Path.Combine(OS.GetUserDataDir(), "load_shaders", map + ".json");
         try
         {
             if (System.IO.File.Exists(path))
@@ -103,7 +130,11 @@ public static class ResponsiveSmokeShaders
         }
 
         // A map this machine has not loaded yet: the list the build carries for it (BundledList).
-        list ??= BundledList(map);
+        return list ?? BundledList(map);
+    }
+
+    private static IEnumerable<bool> Start(string path, ShaderList? list, int workers)
+    {
         string[] codes = list?.Codes ?? [];
         if (list is not null && codes.Length != 0)
         {
@@ -119,7 +150,11 @@ public static class ResponsiveSmokeShaders
             s_listed = codes;
             s_listedFlags = list?.Flags ?? -1;
             s_used = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string code in codes)
+        }
+
+        foreach (string code in codes)
+        {
+            lock (s_lock)
             {
                 if (string.IsNullOrEmpty(code) || s_byCode.ContainsKey(code)) continue;
                 Shader shader = Make(code, "svm prewarmed");
@@ -127,6 +162,8 @@ public static class ResponsiveSmokeShaders
                 s_ahead.Add(shader);
                 made.Add(shader);
             }
+
+            yield return true;
         }
 
         if (made.Count != 0)
@@ -134,7 +171,7 @@ public static class ResponsiveSmokeShaders
             s_prewarm = System.Threading.Tasks.Task.Run(() =>
             {
                 System.Threading.Tasks.Parallel.ForEach(made,
-                    new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 2) },
+                    new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = workers > 0 ? workers : Math.Max(1, System.Environment.ProcessorCount - 2) },
                     shader => _ = shader.GetRid());
                 OpenScctGame.Diagnostics.LoadTimer.Add("shader-prewarm-threads", started);
             });
@@ -179,7 +216,8 @@ public static class ResponsiveSmokeShaders
     }
 
     /// <summary>Writes the list <see cref="Prewarm"/> reads, when the load asked for other shaders than it holds.</summary>
-    public static void SaveList()
+    /// <param name="first">Only when this machine has no list of the map yet.</param>
+    public static void SaveList(bool first = false)
     {
         string? path;
         string[] used;
@@ -193,7 +231,7 @@ public static class ResponsiveSmokeShaders
             bool same = flags == s_listedFlags && used.Length == s_listed.Length && s_used.IsSupersetOf(s_listed);
             s_used = null;
             s_listPath = null;
-            if (same && !Baking) return;
+            if ((same || (first && System.IO.File.Exists(path))) && !Baking) return;
         }
 
         if (s_bakeFolder is not null)

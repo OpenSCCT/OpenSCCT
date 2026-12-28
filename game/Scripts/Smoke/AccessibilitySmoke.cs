@@ -183,6 +183,8 @@ public sealed class AccessibilitySmoke : SmokeTest
         Vector2 page = root.GetVisibleRect().Size;
         Expect(after >= before, $"menus grow with the text size ({before} to {after})");
         Expect(after == before || (page.X >= 1151f && page.Y >= 647f), $"menus keep room for a page ({page})");
+        AccessibilityView.Apply(new AccessibilitySettings { TextSize = 50 });
+        Expect(root.ContentScaleFactor == 0.5f, $"menus shrink with the text size ({root.ContentScaleFactor})");
     }
 
     private void Expect(bool condition, string what)

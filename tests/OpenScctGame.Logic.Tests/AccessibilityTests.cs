@@ -41,6 +41,9 @@ public sealed class AccessibilityTests
         Assert.Equal("12AB9F", a.SpyColour);
         Assert.Equal("FFA032", a.MercColour);
         Assert.Equal(150, a.TextSize);
+        a.TextSize = 1;
+        a.Clamp();
+        Assert.Equal(50, a.TextSize);
         Assert.Equal(50, a.SpeakChatSpeed);
         Assert.Equal(["use", "fire"], a.Toggles);
         a.Toggles = null!;

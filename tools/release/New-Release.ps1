@@ -240,15 +240,6 @@ foreach ($map in @('testbox')) {
     Copy-Item -LiteralPath $from -Destination (Join-Path $staging "maps\$map") -Recurse
 }
 
-# The clips behind the main menu (game/Scripts/UI/MenuFlythrough.cs). They stay out of the .pck: as files of their own
-# they download once, not with every update.
-$flythroughs = Join-Path $repoRoot 'game/branding/flythroughs'
-$flythroughsTo = Join-Path $staging 'flythroughs'
-New-Item -ItemType Directory -Force $flythroughsTo | Out-Null
-$clips = @(Get-ChildItem -LiteralPath $flythroughs -Filter '*.ogv' -File)
-if ($clips.Count -eq 0) { throw 'game/branding/flythroughs has no clips.' }
-$clips | Copy-Item -Destination $flythroughsTo
-
 # The content builder the launcher runs on the player's install (Build-ContentTools.ps1).
 if (-not $SkipContentTools) {
     $toolsPath = Join-Path $staging 'contenttools'
@@ -279,12 +270,12 @@ $guard = Join-Path $repoRoot 'tools\ci\no_game_data.ps1'
 if (Test-Path $guard) {
     # The guard is written for commits, so a build always trips it on what a build is made of: program binaries
     # ([pe-binary]), the engine exe's size ([size]) and our own maps copied from fixtures\ ([media] under
-    # maps\testbox, the menu's clips under flythroughs\). Anything else it reports stops the release.
+    # maps\testbox). Anything else it reports stops the release.
     $report = & $guard --all $staging 2>&1 | ForEach-Object { "$_" }
     $code = $LASTEXITCODE
     if ($code -eq 1) {
         $problems = $report | Where-Object { $_ -match '^\s+\S.*: \[' } |
-            Where-Object { $_ -notmatch '\[(pe-binary|size)\]' -and $_ -notmatch '^\s+(maps/testbox|flythroughs)/.*\[media\]' }
+            Where-Object { $_ -notmatch '\[(pe-binary|size)\]' -and $_ -notmatch '^\s+maps/testbox/.*\[media\]' }
         if ($problems) {
             $problems | ForEach-Object { Write-Host $_ -ForegroundColor Red }
             throw 'tools/ci/no_game_data found game data in the build.'

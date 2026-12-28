@@ -57,6 +57,9 @@ public sealed class AccessibilitySettings
     [JsonPropertyName("high_contrast_hud")]
     public bool HighContrastHud { get; set; }
 
+    /// <summary>The smallest and largest text size, in percent of the normal one.</summary>
+    public const int MinTextSize = 50, MaxTextSize = 150;
+
     /// <summary>Percent. HUD, chat and activity text use it as it is, menus as far as they still fit the window.</summary>
     [JsonPropertyName("text_size")]
     public int TextSize { get; set; } = 100;
@@ -114,7 +117,7 @@ public sealed class AccessibilitySettings
         SpyColour = Hex(SpyColour, "6EBEFF");
         MercColour = Hex(MercColour, "FFA032");
         TeammateColour = Hex(TeammateColour, "3C96FF");
-        TextSize = Math.Clamp(TextSize, 100, 150);
+        TextSize = Math.Clamp(TextSize, MinTextSize, MaxTextSize);
         SpeakChatVolume = Math.Clamp(SpeakChatVolume, 0, 100);
         SpeakChatSpeed = Math.Clamp(SpeakChatSpeed, 50, 300);
         Toggles = ToggleActions.All.Select(a => a.Id).Where((Toggles ?? []).Contains).ToList();

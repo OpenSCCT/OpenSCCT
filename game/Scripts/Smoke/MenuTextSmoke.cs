@@ -19,7 +19,7 @@ internal sealed class MenuTextSmoke : SmokeTest
     private static readonly Vector2I[] Sizes =
         [new(3840, 2160), new(5120, 1440), new(1920, 1080), new(2560, 1440), new(1366, 768), new(3440, 1440), new(3840, 1600)];
 
-    private static readonly int[] TextSizes = [100, 100, 150, 125];
+    private static readonly int[] TextSizes = [100, 50, 150, 75, 125];
 
     private readonly List<string> _bad = [];
     private Image? _seen;

@@ -7,17 +7,17 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// <c>--svm-smoke=menu-flythrough</c> (windowed): the clips behind the main menu open only after the menu has been up for
-/// a moment, play, and leave when they are switched off. Prints what a clip costs per frame with the frame cap off, and
-/// saves pictures with <c>SVM_PLAY_SHOTS</c>.
+/// <c>--svm-smoke=menu-flythrough</c> (windowed): the map behind the main menu is built only after the menu has been up
+/// for a moment, plays, and leaves when it is switched off. Prints the frames of the menu alone, during the build and with
+/// the map, with the frame cap off, and saves pictures with <c>SVM_PLAY_SHOTS</c>. <c>SVM_MENU_MAP</c> picks the map.
 /// </summary>
 public sealed class MenuFlythroughSmoke : SmokeTest
 {
     private const double PlaySeconds = 6.0;
 
-    private readonly List<double> _still = [], _moving = [];
+    private readonly List<double> _still = [], _building = [], _moving = [];
     private MenuFlythrough? _flythrough;
-    private ulong _last, _shown, _started, _off;
+    private ulong _last, _shown, _begun, _started, _off;
     private bool _saved;
 
     public const string TestName = "menu-flythrough";
@@ -49,20 +49,25 @@ public sealed class MenuFlythroughSmoke : SmokeTest
         {
             if (_flythrough.Visible) return now - _off > 5_000_000 ? SmokeResult.Fail("switched off but still shown") : SmokeResult.Running;
             MenuFlythrough.InSmoke = false;
-            return SmokeResult.Pass($"still {Text(_still)}; clip {Text(_moving)}");
+            return SmokeResult.Pass($"still {Text(_still)}; building {Text(_building)}; map {Text(_moving)}");
         }
 
         if (!_flythrough.Playing)
         {
-            if (up > 0.7) _still.Add(frame);
-            return up > 15.0 ? SmokeResult.Fail("no clip played") : SmokeResult.Running;
+            if (_flythrough.Map is not null)
+            {
+                if (up < 1.0) return SmokeResult.Fail($"a map was opened {up:F2} s after the menu");
+                if (_begun == 0) _begun = now;
+                _building.Add(frame);
+            }
+            else if (up > 0.7) _still.Add(frame);
+            return up > 60.0 ? SmokeResult.Fail("no map was shown") : SmokeResult.Running;
         }
 
         if (_started == 0)
         {
-            if (up < 1.0) return SmokeResult.Fail($"a clip opened {up:F2} s after the menu");
             _started = now;
-            GD.Print($"SVM_MENU clip opened {up:F2} s after the menu, in {frame:F1} ms");
+            GD.Print($"SVM_MENU {_flythrough.Map!.Id} shown {up:F2} s after the menu, built in {(now - _begun) / 1e6:F2} s, longest step {_flythrough.Map.LongestStep}");
             return SmokeResult.Running;
         }
 

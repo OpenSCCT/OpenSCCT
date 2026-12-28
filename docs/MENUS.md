@@ -99,17 +99,23 @@ with and fills the empty places with bots. It opens the Lobby Room and leaves th
 
 ### Map flythroughs
 
-Slow camera flights through the eleven original maps play behind the main menu (`MenuFlythrough.cs`). They are clips the
-game rendered itself (`--svm-mapshot`, one picture per frame), because loading a map draws no frame until it is done. The
-clips are `game/branding/flythroughs/<map>.ogv`: 1280×720, 30 frames a second, no sound, under 5 MB each. A release has them
-in `flythroughs/` beside the exe and not in the `.pck`, so they download once.
+Slow camera flights through the eleven original maps play behind the main menu. The game draws them live: `MenuFlights.cs`
+holds the camera moves, `MenuFlythroughMap.cs` builds and draws the map, `MenuFlythrough.cs` decides when.
 
-- Nothing is opened until the menu has been on screen for 1.5 seconds. The first clip fades in over the still picture.
-- The order is random. Coming back to the menu shows the next map.
-- They pause while another window has the focus.
-- If frames take over 20 ms and 20% longer than before the clip, for two windows of two seconds, they stop until the next start.
+- Nothing is opened until the menu has been on screen for 1.5 seconds. The map is then built in small steps under the still
+  picture (`MapBuilder.BuildInSteps`), about 3 ms a frame, with files and geometry on worker threads. It fades in when every
+  shader and pipeline of its flights is ready. That takes 2 to 4 seconds on a fast PC.
+- One map a visit, in a random order. Its flights repeat with a short dip to dark between them. Coming back to the menu shows
+  the next map. Leaving the menu frees it, so a match never shares the graphics memory with it.
+- The map is always drawn by Godot's renderer, whatever Renderer is set to. No match runs and nothing makes a sound.
+- It is drawn at the window's size, at most 2560×1440 pixels. If frames take over 20 ms and 20% longer than before the map,
+  for two windows of two seconds, the size drops to 75% and then 50%. After that they stop until the next start.
+- Building and drawing pause while another window has the focus or another page covers the menu.
 - "Flythroughs on" in the bottom bar, or Map flythroughs behind the main menu in Options, Display, switches them. Reduce
-  motion turns them off too. Smoke runs never show them.
+  motion turns them off too. Smoke runs never show them, except `menu-flythrough`, which measures them.
+- `game/LoadShaders` has a shader list for each of the maps. Without one the first visit makes its shaders on the main thread
+  and stutters for two seconds.
+- `SVM_MENU_MAP=<map>` picks the map and `SVM_MENU_TRACE=1` prints the slow steps.
 
 Windows under 1240×700 logical units get smaller type and no map pictures. The `menu-light` smoke checks every state
 from 800×600 to 4K, the keys, a list change during a press and the bot match. With a window and `SVM_PLAY_SHOTS` it
@@ -680,7 +686,7 @@ cancellation (experimental) sit under Microphone Volume (docs/VOICE.md "Micropho
 
 ## Accessibility page
 
-`OptionsMenu.Accessibility.cs` builds the page: team colours, high contrast, text size, flashing, motion, captions, mono,
+`OptionsMenu.Accessibility.cs` builds the page: team colours, high contrast, text size (50 to 150%), flashing, motion, captions, mono,
 spoken chat, one-handed layouts and press-instead-of-hold. The rules are in
 [Accessibility](../spec/additions/accessibility.md). `AccessibilityRuntime` fits the menus to the window and names controls
 for a screen reader. A new control needs a label before it, a tooltip or an `AccessibilityName`.

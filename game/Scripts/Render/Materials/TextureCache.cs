@@ -81,7 +81,7 @@ public sealed class TextureCache
     public List<string> Missing { get; } = [];
 
     /// <summary>Decodes the PNGs on worker threads ahead of <see cref="Get"/>; textures are made on the caller's thread.</summary>
-    public void Prefetch(IEnumerable<(string Uri, bool Mipmaps)> textures)
+    public void Prefetch(IEnumerable<(string Uri, bool Mipmaps)> textures, int workers = -1)
     {
         var work = new List<(string Uri, bool Mipmaps)>();
         foreach ((string uri, bool mipmaps) in textures)
@@ -94,7 +94,7 @@ public sealed class TextureCache
             }
         }
 
-        Parallel.ForEach(work, item => _decoded[Key(item.Uri, item.Mipmaps)] = Decode(item.Uri, item.Mipmaps));
+        Parallel.ForEach(work, new ParallelOptions { MaxDegreeOfParallelism = workers }, item => _decoded[Key(item.Uri, item.Mipmaps)] = Decode(item.Uri, item.Mipmaps));
     }
 
     /// <summary>Disposes the images <see cref="Prefetch"/> decoded that no <see cref="Get"/> or <see cref="GetImage"/> took.</summary>

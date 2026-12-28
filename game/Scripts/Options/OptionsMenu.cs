@@ -379,7 +379,7 @@ public partial class OptionsMenu : Control
 
         Section(g, "Main menu", "");
         Check(g, "Map flythroughs behind the main menu", "menu_flythroughs", _edit.MenuFlythroughs, v => _edit.MenuFlythroughs = v);
-        _controls["menu_flythroughs"].TooltipText = "Shows slow camera flights through the original maps. They start after the menu is up and stop by themselves if they slow it down. Off, or Reduce motion under Accessibility, keeps the still picture.";
+        _controls["menu_flythroughs"].TooltipText = "Shows slow camera flights through the original maps. They start after the menu is up. On a slow PC they get less sharp and then stop. Off, or Reduce motion under Accessibility, keeps the still picture.";
 
         Section(g, "Widescreen layout", "Widen the view and adjust how the HUD fits a widescreen display.");
         Check(g, "Wider field of view on widescreen", "widescreen", _edit.Widescreen, v => _edit.Widescreen = v);

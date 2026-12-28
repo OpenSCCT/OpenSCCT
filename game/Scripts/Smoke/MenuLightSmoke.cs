@@ -109,8 +109,8 @@ public sealed class MenuLightSmoke : SmokeTest
             "waiting" => ("Quick join", "needs one mercenary.", "PlayBots,FindGame,Host,Training", 3),
             "long" => ("Quick join", "has ", "PlayBots,FindGame,Host,Training", 1),
             "rejoin" => ("Rejoin your round", " on Session a", "RejoinDecline,PlayBots,FindGame,Host", 3),
-            "offline" or "no-server" => ("Play against bots", "Pick your side", "FindGame,Host,JoinAddress,Training", 0),
-            _ => ("Play against bots", "Pick your side", "Host,FindGame,Training", 0),
+            "offline" or "no-server" => ("Play against bots", "", "FindGame,Host,JoinAddress,Training", 0),
+            _ => ("Play against bots", "", "Host,FindGame,Training", 0),
         };
         Expect(primary.Title == title && primary.Note.Contains(note, StringComparison.Ordinal), where + $"the large action says '{primary.Title}: {primary.Note}'");
         Expect(string.Join(',', rows) == order, where + "rows are " + string.Join(',', rows));
