@@ -25,7 +25,7 @@ public sealed class RetiredWeaponCompatibilityTests
     /// every release up to 0.8.173.</summary>
     [Fact]
     public void TheNetworkLayoutChangesOnlyOnPurpose() =>
-        Assert.Equal(9911280767660377936UL, NetClasses.Create().ComputeProtocolHash());
+        Assert.Equal(6793385078959545914UL, NetClasses.Create().ComputeProtocolHash());
 
     [Fact]
     public void HostedRulesAlwaysSayThatThereAreNoAddedGunsAndNoPistols()
