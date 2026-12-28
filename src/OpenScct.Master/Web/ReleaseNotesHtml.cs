@@ -11,16 +11,18 @@ internal static class ReleaseNotesHtml
     public static string Render(string markdown)
     {
         var html = new StringBuilder();
-        var paragraph = new StringBuilder();
+        // The open paragraph or, while a list is open, its last item.
+        var text = new StringBuilder();
         string? list = null;
         char fence = '\0';
         int fenceLength = 0;
 
-        void EndParagraph()
+        void EndText()
         {
-            if (paragraph.Length == 0) return;
-            html.Append("<p>").Append(Inline(paragraph.ToString())).Append("</p>");
-            paragraph.Clear();
+            if (text.Length == 0) return;
+            string tag = list is null ? "p" : "li";
+            html.Append('<').Append(tag).Append('>').Append(Inline(text.ToString())).Append("</").Append(tag).Append('>');
+            text.Clear();
         }
 
         void EndList()
@@ -50,7 +52,7 @@ internal static class ReleaseNotesHtml
 
             if (markerLength >= 3)
             {
-                EndParagraph();
+                EndText();
                 EndList();
                 fence = line[0];
                 fenceLength = markerLength;
@@ -59,7 +61,7 @@ internal static class ReleaseNotesHtml
             }
             if (line.Length == 0)
             {
-                EndParagraph();
+                EndText();
                 EndList();
                 continue;
             }
@@ -68,7 +70,7 @@ internal static class ReleaseNotesHtml
             while (heading < line.Length && line[heading] == '#') heading++;
             if (heading is >= 1 and <= 6 && heading < line.Length && char.IsWhiteSpace(line[heading]))
             {
-                EndParagraph();
+                EndText();
                 EndList();
                 string level = heading <= 2 ? "h3" : "h4";
                 html.Append('<').Append(level).Append('>').Append(Inline(line[heading..].Trim()))
@@ -79,7 +81,7 @@ internal static class ReleaseNotesHtml
             (string? kind, int offset, int start) = ListItem(line);
             if (kind is not null)
             {
-                EndParagraph();
+                EndText();
                 if (list != kind)
                 {
                     EndList();
@@ -88,16 +90,16 @@ internal static class ReleaseNotesHtml
                     if (kind == "ol" && start != 1) html.Append(" start=\"").Append(start.ToString(CultureInfo.InvariantCulture)).Append('"');
                     html.Append('>');
                 }
-                html.Append("<li>").Append(Inline(line[offset..].Trim())).Append("</li>");
+                text.Append(line[offset..].Trim());
                 continue;
             }
 
-            EndList();
-            if (paragraph.Length > 0) paragraph.Append(' ');
-            paragraph.Append(line);
+            // A line under a paragraph or a list item continues it: the notes are wrapped in the source.
+            if (text.Length > 0) text.Append(' ');
+            text.Append(line);
         }
 
-        EndParagraph();
+        EndText();
         EndList();
         if (fence != '\0') html.Append("</code></pre>");
         return html.ToString();

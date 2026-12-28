@@ -48,7 +48,7 @@ public sealed class EditorChangelogTests
 
             object Release(string tag, int day) => new
             {
-                tag_name = tag, name = "", body = "- " + product + " notes " + tag,
+                tag_name = tag, name = "", body = "- " + product + " notes " + tag + ". Before,\n  it was **wrapped\n  here**.\n- Second\n\nA wrapped\nparagraph.",
                 published_at = new DateTimeOffset(2026, 10, day, 12, 0, 0, TimeSpan.Zero), draft = false, prerelease = false,
             };
         }
@@ -84,6 +84,8 @@ public sealed class EditorChangelogTests
             string editor = Assert.Single(cards, card => card.Contains("id=\"editor-v1.0.0\"", StringComparison.Ordinal));
             Assert.Contains("Godot and launcher changelog", game, StringComparison.Ordinal);
             Assert.Contains("<h2>OpenSCCT 1.0.0</h2>", game, StringComparison.Ordinal);
+            Assert.Contains("<ul><li>Game notes v1.0.0. Before, it was <strong>wrapped here</strong>.</li><li>Second</li></ul><p>A wrapped paragraph.</p>",
+                game, StringComparison.Ordinal);
             Assert.Contains("Editor changelog", editor, StringComparison.Ordinal);
             Assert.Contains("<h2>OpenSCCT Editor 1.0.0</h2>", editor, StringComparison.Ordinal);
             Assert.Contains("id=\"game-latest\" tabindex=\"-1\"", game, StringComparison.Ordinal);
