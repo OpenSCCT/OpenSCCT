@@ -99,7 +99,7 @@ public sealed class JoinTarget
             }
 
             routes.Add(a.Kind == ConnectKind.Relay
-                ? new ConnectRoute(RouteKind.Relay, a.Address, RelayDelaySeconds)
+                ? new ConnectRoute(RouteKind.Relay, a.Address, Attempts.Count > 1 ? RelayDelaySeconds : 0f)
                 : new ConnectRoute(a.IsLan ? RouteKind.Lan : RouteKind.Direct, a.Address));
         }
 

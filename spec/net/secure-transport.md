@@ -72,6 +72,9 @@ mapping, IPv6 addresses, a punched address and the relay. The client says hello 
 first answer wins. Direct paths have 0.6 s of a start before the relay, or none when the master knows that the host is
 only reachable through the relay.
 
+A master from before the keys and further addresses works as well (`OldMasterTests`, with `SVM_OLD_MASTER` naming that
+release's `svm-master.dll`). Players then take the key that comes.
+
 Then the client probes the other paths: four times a second for ten seconds, once a second for two minutes while the relay
 is in use, every 15 s after that. It moves
 
