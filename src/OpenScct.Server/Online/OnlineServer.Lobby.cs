@@ -638,11 +638,8 @@ public sealed partial class OnlineServer
             case "set" when arg.Equals("lagcomp", StringComparison.OrdinalIgnoreCase):
                 output.Add(LagCompensationCommand(rest) ?? LagCompensationUsage);
                 break;
-            case "set" when SetOption(arg, rest, out string? problem):
-                output.Add("next: " + Setup.Describe());
-                break;
             case "set":
-                output.Add("usage: set <time|spylives|merclives|respawn|revenge|games|maxplayers|bots|botsperside|botskill|balance|alternate|practice|responsivesmoke|lagcomp> <value>, or set alternate <spythermal|spynight|spygrab|spyelbow|spydrop|mercemf|mercmotion|mercelbow|mercdrop|merctorch|merclaser|mercberserk|merccharge|cinematic|spygadget1-8|mercgadget1-8|spyslots|mercslots> <value>");
+                output.Add(SetOption(arg, rest, out string? problem) ? "next: " + Setup.Describe() : problem ?? "usage: set <time|spylives|merclives|respawn|revenge|games|maxplayers|bots|botsperside|botskill|balance|alternate|practice|responsivesmoke|lagcomp> <value>, or set alternate <spythermal|spynight|spygrab|spyelbow|spydrop|mercemf|mercmotion|mercelbow|mercdrop|merctorch|merclaser|mercberserk|merccharge|cinematic|spygadget1-8|mercgadget1-8|spyslots|mercslots|mercrifle|mercuzi|mercshotgun|spylethalgrab|spyshocker|spycloak|knockouttime|hacktime> <value>");
                 break;
             case "practice":
                 if (arg.Length > 0 && SetOption("practice", arg, out _))
@@ -742,6 +739,7 @@ public sealed partial class OnlineServer
     private bool SetOption(string name, string value, out string? problem)
     {
         problem = null;
+        string? reason = null;
         bool isInt = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n);
         bool isBool = value is "1" or "on" or "true" or "0" or "off" or "false";
         bool on = value is "1" or "on" or "true";
@@ -772,12 +770,12 @@ public sealed partial class OnlineServer
             "botskill" => Enum.TryParse(value, ignoreCase: true, out OpenScct.Game.AI.AiSkill skill) ? s with { BotSkill = skill } : null,
             "balance" or "autobalance" when isBool => s with { AutoBalance = on },
             "alternate" when isBool => s with { Alternate = s.Alternate with { On = on } },
-            "alternate" => SetAlternate(s, value),
+            "alternate" => SetAlternate(s, value, ref reason),
             _ => null,
         };
         if (next is null)
         {
-            problem = "bad option";
+            problem = reason;
             return false;
         }
 
@@ -801,9 +799,10 @@ public sealed partial class OnlineServer
     /// (<c>spygadget1</c> to <c>spygadget8</c>, <c>mercgadget1</c> to <c>mercgadget8</c>, in the side's gear order)
     /// allowed or not, or a side's gadget slots (<c>spyslots</c>, <c>mercslots</c>, 0 to 4), or the extra
     /// hack seconds (<c>hacktime</c>, 0 to 30), the knock-out seconds (<c>knockouttime</c>, 1 to 30), or the spies' lethal grabs
-    /// (<c>spylethalgrab</c>), Shocker shots (<c>spyshocker</c>) and cloak (<c>spycloak</c>) on or off. Null for anything else.
+    /// (<c>spylethalgrab</c>), Shocker shots (<c>spyshocker</c>) and cloak (<c>spycloak</c>), or a merc gun
+    /// (<c>mercrifle</c>, <c>mercuzi</c>, <c>mercshotgun</c>) on or off. Null for anything else and for switching off the last gun.
     /// </summary>
-    private static LobbySetup? SetAlternate(LobbySetup s, string value)
+    private static LobbySetup? SetAlternate(LobbySetup s, string value, ref string? reason)
     {
         string[] p = value.ToLowerInvariant().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         if (p.Length != 2)
@@ -830,6 +829,14 @@ public sealed partial class OnlineServer
             {
                 return s with { Alternate = a.WithGadget(team, g - 1, on) };
             }
+        }
+
+        for (int g = 0; g < AlternateRules.MercWeaponKeys.Count; g++)
+        {
+            if (!isBool || p[0] != "merc" + AlternateRules.MercWeaponKeys[g]) continue;
+            if (on || !a.IsLastMercWeapon(g)) return s with { Alternate = a.WithMercWeapon(g, on) };
+            reason = "one mercenary gun must stay on";
+            return null;
         }
 
         return p[0] switch

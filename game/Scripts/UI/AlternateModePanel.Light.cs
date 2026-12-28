@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using Godot;
 using OpenScct.Core.Uc;
+using OpenScct.Game.Equipment;
 using OpenScct.Game.SBase;
 using OpenScct.Server.Online;
 using Vector2 = Godot.Vector2;
@@ -17,7 +18,7 @@ namespace OpenScctGame.UI;
 /// </summary>
 public partial class AlternateModePanel
 {
-    private readonly List<(LightOptionRow Row, Func<bool> On)> _lightRows = [];
+    private readonly List<(LightOptionRow Row, Func<bool> On, Func<string>? Note)> _lightRows = [];
     private readonly LightStepper[] _lightSlots = new LightStepper[2];
     private readonly List<Label> _lightTitles = [], _lightCaptions = [];
     private LightWindow? _window;
@@ -27,8 +28,8 @@ public partial class AlternateModePanel
     {
         _window = new LightWindow("Alternate rules", new Vector2(1420f, 850f));
         AddChild(_window);
-        LightWindow.Write(_window.About, _editable ? "Choose which abilities and gadgets each side can use and how long hacks and knock-outs last."
-            : "The host chooses which abilities and gadgets each side can use.");
+        LightWindow.Write(_window.About, _editable ? "Choose what each side can use and how long hacks and knock-outs last."
+            : "The host chooses what each side can use.");
         var all = new VBoxContainer { Name = "Rules", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var scroll = new LightScroll("RulesScroll", all);
         _window.Body.AddChild(scroll);
@@ -70,6 +71,9 @@ public partial class AlternateModePanel
             all.AddThemeConstantOverride("separation", compact ? 6 : 12);
             foreach (HBoxContainer line in new[] { sides, shared }) line.AddThemeConstantOverride("separation", compact ? 14 : 32);
             times.AddThemeConstantOverride("separation", compact ? 3 : 6);
+            var guns = mercs.GetNode<BoxContainer>("Guns");
+            guns.Vertical = compact;
+            guns.AddThemeConstantOverride("separation", compact ? 3 : 5);
             foreach (VBoxContainer side in new[] { spies, mercs })
             {
                 side.AddThemeConstantOverride("separation", compact ? 3 : 6);
@@ -80,7 +84,7 @@ public partial class AlternateModePanel
                 foreach (VBoxContainer part in parts.GetChildren().OfType<VBoxContainer>()) part.AddThemeConstantOverride("separation", compact ? 3 : 5);
             }
 
-            foreach ((LightOptionRow row, _) in _lightRows) row.Fit(compact);
+            foreach ((LightOptionRow row, _, _) in _lightRows) row.Fit(compact);
             foreach (LightStepper stepper in new[] { _lightSlots[0], _lightSlots[1], _lightHack, _lightKnockout }) stepper.Fit(compact);
             foreach (Label title in _lightTitles) title.AddThemeFontSizeOverride("font_size", compact ? 18 : medium ? 22 : 26);
             foreach (Label caption in _lightCaptions) caption.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
@@ -127,6 +131,23 @@ public partial class AlternateModePanel
                 () => _rules.GadgetAllowed(team, option), on => _rules.WithGadget(team, option, on)));
         }
 
+        if (team == 1)
+        {
+            Label caption = UiLight.Label("GunsTitle", "Guns", 17, UiLight.Note);
+            _lightCaptions.Add(caption);
+            side.AddChild(caption);
+            var guns = new BoxContainer { Name = "Guns" };
+            side.AddChild(guns);
+            for (int g = 0; g < MercPrimarySelection.Guns.Count; g++)
+            {
+                int gun = g;
+                LightOptionRow row = LightRow("MercGun" + (g + 1), GearMenuModel.NameOf(MercPrimarySelection.Guns[g]), () => _rules.MercWeaponAllowed(gun),
+                    on => _rules.WithMercWeapon(gun, on), () => _editable && _rules.IsLastMercWeapon(gun) ? "Must stay on" : string.Empty);
+                row.Explain("Off: mercenaries cannot use this gun in this match. One gun must stay on.");
+                guns.AddChild(row);
+            }
+        }
+
         _lightSlots[team] = Stepper(team == 0 ? "SpySlots" : "MercSlots", by => team == 0
             ? _rules with { SpyGadgetCount = (byte)Math.Max(0, _rules.SpyGadgetCount + by) }
             : _rules with { MercGadgetCount = (byte)Math.Max(0, _rules.MercGadgetCount + by) });
@@ -148,12 +169,12 @@ public partial class AlternateModePanel
         }
     }
 
-    private LightOptionRow LightRow(string name, string caption, Func<bool> on, Func<bool, AlternateRules> change)
+    private LightOptionRow LightRow(string name, string caption, Func<bool> on, Func<bool, AlternateRules> change, Func<string>? note = null)
     {
         var row = new LightOptionRow(name, () => Change(change(!on())));
         if (!_editable) Still(row);
         row.Set(caption, LightRules.OnOff(on()));
-        _lightRows.Add((row, on));
+        _lightRows.Add((row, on, note));
         return row;
     }
 
@@ -182,7 +203,7 @@ public partial class AlternateModePanel
     {
         // While the rows are being made.
         if (_lightHack is null || _lightKnockout is null) return;
-        foreach ((LightOptionRow row, Func<bool> on) in _lightRows) row.Set(row.Caption, LightRules.OnOff(on()), quiet: !on());
+        foreach ((LightOptionRow row, Func<bool> on, Func<string>? note) in _lightRows) row.Set(row.Caption, LightRules.OnOff(on()), note?.Invoke() ?? string.Empty, quiet: !on());
         for (int team = 0; team < 2; team++)
         {
             int allowed = team == 0 ? _rules.AvailableSpyGadgets : BitOperations.PopCount(_rules.MercGadgets);

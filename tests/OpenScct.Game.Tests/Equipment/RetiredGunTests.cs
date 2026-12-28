@@ -57,6 +57,29 @@ public sealed class RetiredGunTests
         Check(pawn, gun, magazine, reserve);
     }
 
+    /// <summary>Alternate Mode's gun switches: the server gives the rifle for a gun that is off, or the first allowed one when the rifle is off too.</summary>
+    [Theory]
+    [InlineData(MercPrimarySelection.Shotgun, 0b100, MercPrimarySelection.Rifle, 25, 100)]
+    [InlineData(MercPrimarySelection.Shotgun, 0b101, MercPrimarySelection.Uzi, 60, 300)]
+    [InlineData(MercPrimarySelection.Rifle, 0b011, MercPrimarySelection.Shotgun, 6, 44)]
+    [InlineData(MercPrimarySelection.Uzi, 0b101, MercPrimarySelection.Uzi, 60, 300)]
+    [InlineData(MercPrimarySelection.Uzi, 0b111, MercPrimarySelection.Rifle, 25, 100)] // All off: the rifle stays.
+    [InlineData("Svm.M4A1S", 0b001, MercPrimarySelection.Uzi, 60, 300)]
+    public void AGunTheHostSwitchedOffIsReplacedByTheServer(string asked, int off, string given, int magazine, int reserve)
+    {
+        var (owner, pawn) = Merc();
+        var team = (STeamDefenseur)pawn.PlayerReplicationInfo!.Team!;
+        team.WeaponsOff = (byte)off;
+        // As a client that ignores the rule sends it.
+        owner.ReceiveCombatCall(new CombatCall(new Name("ServerSpawnWeapon")) { Target = pawn, Name1 = new Name(asked) }, FromOwner: true);
+        Check(pawn, given, magazine, reserve);
+        Assert.Equal(given, MercPrimarySelection.Resolve(new ClassRef(asked), team).Path);
+    }
+
+    [Fact]
+    public void TheGunSwitchesAreTheTeamsGuns() =>
+        Assert.Equal(new STeamDefenseur().ClassWeapon.Select(g => g.Path), MercPrimarySelection.Guns);
+
     private static void Check(SBasePawn pawn, string gun, int magazine, int reserve)
     {
         var issued = Assert.IsAssignableFrom<SWeaponDefense>(pawn.MyWeapon);

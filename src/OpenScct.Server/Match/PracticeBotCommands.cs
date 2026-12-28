@@ -150,17 +150,19 @@ public static class PracticeBotCommands
         if (weapon is not ("default" or "rifle" or "uzi" or "shotgun")) return "usage: " + WeaponHelp;
         var targets = bots.Controllers.Where(pc => pc.Pawn is SPAWNDEFENSE { Health: > 0, bDeleteMe: false }).ToArray();
         if (targets.Length == 0) return "No living merc bots to equip.";
+        string? asked = weapon switch
+        {
+            "rifle" => MercPrimarySelection.Rifle,
+            "uzi" => MercPrimarySelection.Uzi,
+            "shotgun" => MercPrimarySelection.Shotgun,
+            _ => null,
+        };
+        if (Loadouts.Team((SBasePawn)targets[0].Pawn!) is { } rules && !MercPrimarySelection.IsAllowed(rules, asked)) return $"The {weapon} is off in this match.";
         int changed = 0;
         foreach (var pc in targets)
         {
             var pawn = (SBasePawn)pc.Pawn!;
-            ClassRef cls = weapon switch
-            {
-                "rifle" => new(MercPrimarySelection.Rifle),
-                "uzi" => new(MercPrimarySelection.Uzi),
-                "shotgun" => new(MercPrimarySelection.Shotgun),
-                _ => Loadouts.Team(pawn) is { } team ? MercPrimarySelection.Resolve(default, team) : default,
-            };
+            ClassRef cls = asked is not null ? new(asked) : Loadouts.Team(pawn) is { } team ? MercPrimarySelection.Resolve(default, team) : default;
             if (cls.IsNone || DeviceClasses.Spawn(pawn, cls, pawn, default, pawn.Location, pawn.Rotation) is not SWeaponDefense next) continue;
             var old = pawn.PrimaryWeapon ?? pawn.MyWeapon;
             (old as SWeaponDefense)?.Dummy?.Destroy();

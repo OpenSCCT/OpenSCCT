@@ -222,7 +222,7 @@ Team"; a player line carries it as flag 128). A bot's player line carries flag 2
 `SvmDisksToWin`, `SvmDisksMax`, `SvmVoice` (the page's voice index), `SvmVoiceLobby`, `SvmRandomMap`, `SvmBots`
 (0 off, 1 per side, 2 fill), `SvmBotsPerSide`, `SvmBotSkill` (0 Easy to 3 Expert), `SvmBal` (auto balance) and
 `SvmAlt` (Alternate Mode: eleven hex digits, the switch, the ability bits, the spy gadget mask and slots, the merc
-gadget mask and slots; `AlternateRules.ToOptions`; `SvmKo` follows with the knock-out seconds when they are not 7, and `SvmCloak=0` when the cloak is off). The whole line must stay under the control message's 512 bytes. A player's identity across maps is the session token in its login options
+gadget mask and slots; `AlternateRules.ToOptions`; `SvmKo` follows with the knock-out seconds when they are not 7, `SvmCloak=0` when the cloak is off; `SvmGunsOff` is the mask of merc guns that are off). The whole line must stay under the control message's 512 bytes. A player's identity across maps is the session token in its login options
 (`?SvmToken=`), with its install id (`?SvmId=`, bans), its proven player key (`?SvmKey=`, added by the server from the
 join challenge, below) and, for a listen host's own player, the host key (`?SvmHost=`).
 The Hello text that carries them may be up to 400 bytes (`ControlMessage.MaxLoginBytes`).
@@ -868,7 +868,7 @@ The old single-map flags (`--map`, `--game`, `--bots`) still run a bare `ServerH
 | `maps` | none | extra SVMap folder (searched before `maps/` next to the executable) |
 | `rotation` | `[{ "map": "AQU03", "mode": "Story" }]` | each `{ map, mode, timeLimit, spyLives, mercLives, respawn, killLimit, disks, disksToWin, revenge, gamesInARow }`; unset values come from the map's own settings |
 | `autoBalance` | false | joiners asking for the bigger side go to the smaller one; no switch that leaves a side two people ahead |
-| `alternate` | none (off) | Alternate Mode for every match: `{ on, spyThermalVision, spyNightVision, spyGrab, spyElbow, spyLethalDrop, mercEmfVision, mercMotionTracking, mercElbow, mercLethalDrop, mercTorch, mercLaser, mercBerserk, mercCharge, cinematicCamera, spyGadgets, spySlots, mercGadgets, mercSlots, extraHackSeconds, knockoutSeconds, spyLethalGrab, spyShocker, spyCloak }`; abilities left out keep the stock value, gadgets are the side's gear numbers 1 to 8 allowed (left out: all), slots 0 to 4, extra hack seconds 0 to 30 (default 0), knock-out seconds 1 to 30 (default 7) |
+| `alternate` | none (off) | Alternate Mode for every match: `{ on, spyThermalVision, spyNightVision, spyGrab, spyElbow, spyLethalDrop, mercEmfVision, mercMotionTracking, mercElbow, mercLethalDrop, mercTorch, mercLaser, mercBerserk, mercCharge, cinematicCamera, spyGadgets, spySlots, mercGadgets, mercSlots, extraHackSeconds, knockoutSeconds, spyLethalGrab, spyShocker, spyCloak, mercRifle, mercUzi, mercShotgun }`; abilities left out keep the stock value, gadgets are the side's gear numbers 1 to 8 allowed (left out: all), slots 0 to 4, extra hack seconds 0 to 30 (default 0), knock-out seconds 1 to 30 (default 7); with all three merc guns off the rifle stays on |
 | `minPlayersToLaunch` | 2 | the lobby launches when this many are ready |
 | `launchCountdownSeconds` / `resultsSeconds` / `loadTimeoutSeconds` | 5 / 30 / 60 | |
 | `bansFile` | bans.json | next to the config |
@@ -885,7 +885,7 @@ Console (standard input, and `cmd <command>` from in-game admins): `status`, `pl
 `set time|spylives|merclives|respawn|score|revenge|games|maxplayers|bots|botsperside|botskill|balance|alternate|practice <value>`,
 `set alternate <item> <value>` (items: `spythermal`, `spynight`, `spygrab`, `spyelbow`, `spydrop`, `mercemf`,
 `mercmotion`, `mercelbow`, `mercdrop`, `merctorch`, `merclaser`, `mercberserk`, `merccharge`, `cinematic` on or off;
-`spygadget1` to `spygadget8`, `mercgadget1` to `mercgadget8` on or off; `spyslots`, `mercslots` 0 to 4; `hacktime` 0 to 30 extra seconds; `knockouttime` 1 to 30 seconds; `spylethalgrab`, `spyshocker`, `spycloak` on or off),
+`spygadget1` to `spygadget8`, `mercgadget1` to `mercgadget8` on or off; `spyslots`, `mercslots` 0 to 4; `hacktime` 0 to 30 extra seconds; `knockouttime` 1 to 30 seconds; `spylethalgrab`, `spyshocker`, `spycloak`, `mercrifle`, `mercuzi`, `mercshotgun` on or off; the last merc gun stays on),
 `practice [on|off]`, `lagcomp [on|off|reset|<ms>]` (also `set lagcomp ...`; see "Lag compensation" below), `launch`,
 `lobby`, `next`, `say <text>`, `close`. Chat commands (rl:qol.chatcmds): `!map <name> [mode]`, `!next`, `!prev`
 (`!back`), `!pings` (ping, jitter and loss per player), `!resign` (give up the round: your lives are spent;

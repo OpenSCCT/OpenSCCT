@@ -727,7 +727,7 @@ public partial class SPlayerController
         bRespawnWeaponKeyHeld = bUsing > 0;
     }
 
-    /// <summary>Client to server: the next weapon of the team list after the current one (wrapping).</summary>
+    /// <summary>Client to server: the next weapon of the team list after the current one (wrapping) that the host allows.</summary>
     [Uc("SBase.SPlayerController.ServerCycleRespawnWeapon", Sha1 = "3cb2bacb0b5e226bd8f1ff489cc1b26c6d10bead")]
     [PortOf("uc:SBase.SPlayerController:ServerCycleRespawnWeapon", Spec = "spec/game/death-lives-respawn.md#rules")]
     public void ServerCycleRespawnWeapon()
@@ -743,7 +743,14 @@ public partial class SPlayerController
             return;
         }
 
-        RespawnWeapon = team.ClassWeapon[(MercWeaponIndex(RespawnWeapon) + 1) % team.ClassWeapon.Count];
+        int next = MercWeaponIndex(RespawnWeapon);
+        for (int i = 0; i < team.ClassWeapon.Count; i++)
+        {
+            next = (next + 1) % team.ClassWeapon.Count;
+            if (MercPrimarySelection.IsAllowed(team, team.ClassWeapon[next].Path)) break;
+        }
+
+        RespawnWeapon = MercPrimarySelection.Resolve(team.ClassWeapon[next], team);
         ClientSetRespawnWeapon(RespawnWeapon);
     }
 

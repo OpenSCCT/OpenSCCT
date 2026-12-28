@@ -323,7 +323,6 @@ public partial class GearMenu
         _itemPicture.SelfModulate = SideRest;
         _itemName!.Text = GearMenuModel.NameOf(path);
         _itemWords!.Text = StockDescription(path) ?? Item(path)?.ItemDescription ?? string.Empty;
-        _itemWords.Visible = _itemWords.Text.Length > 0;
         bool allowed = path.Length == 0 || m.IsAllowed(path);
         _itemLock!.Visible = !allowed;
         _itemLock.Text = allowed ? string.Empty : Restriction(path);
@@ -441,6 +440,8 @@ public partial class GearMenu
     private void FitFacts()
     {
         int font = _lightSize == PlayRowSize.Compact ? 14 : _lightSize == PlayRowSize.Medium ? 15 : 17;
+        // On a small page the figures of a gun that is off leave no room for its description.
+        _itemWords!.Visible = _itemWords.Text.Length > 0 && !(_lightSize == PlayRowSize.Compact && _itemLock!.Visible && _facts!.HasNode("Damage"));
         foreach (Label label in _facts!.FindChildren("*", nameof(Label), true, false).OfType<Label>()) label.AddThemeFontSizeOverride("font_size", font);
     }
 

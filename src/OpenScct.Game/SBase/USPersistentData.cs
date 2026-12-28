@@ -38,6 +38,9 @@ public partial class USPersistentData
     /// <summary>OpenSCCT: spies cannot use the cloak.</summary>
     public bool CloakDisabled;
 
+    /// <summary>OpenSCCT: the guns mercs cannot use, a bit for each of <see cref="Equipment.MercPrimarySelection.Guns"/>.</summary>
+    public byte MercWeaponsOff;
+
     /// <summary>The engine's creation event: the lobby voice and friend flags, then the gameplay defaults.</summary>
     [Uc("Engine.PersistentData.Init", Sha1 = "6abb4052b6945f6af930b957bbb3e9ed305dae89")]
     [PortOf("uc:Engine.PersistentData:Init", Spec = "spec/equipment/loadouts.md#rules")]
@@ -82,6 +85,7 @@ public partial class USPersistentData
         NonLethalGrabs = false;
         ShockerDisabled = false;
         CloakDisabled = false;
+        MercWeaponsOff = 0;
     }
 
     /// <summary>A settings object as the engine makes it (class defaults, then <see cref="Init"/>).</summary>

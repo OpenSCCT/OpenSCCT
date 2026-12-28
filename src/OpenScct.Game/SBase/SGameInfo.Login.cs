@@ -267,6 +267,7 @@ public partial class SGameInfo
             if (g.Teams[1] is STeamInfo mercs)
             {
                 mercs.bDisallowedInv = pd.b_MERC_GadgetRestriction;
+                if (mercs is STeamDefenseur defenders) defenders.TakeRules(pd);
                 mercs.iNBGadgets = pd.b_MERC_NBGadget;
             }
 

@@ -326,6 +326,10 @@ public sealed class PopupsLightSmoke : SmokeTest
             Take(panel, "SpySlotsLess");
             Take(panel, "SpyCloak");
             Expect(panel.Rules.CloakDisabled, "the cloak did not turn off");
+            Take(panel, "MercGun1");
+            Take(panel, "MercGun3");
+            Take(panel, "MercGun2");
+            Expect(panel.Rules.MercWeaponsOff == 0b101 && Named(panel, "MercGun2") is LightOptionRow { Value: "On", Note.Length: > 0 }, "the last gun turned off or does not say why it stays");
             Expect(panel.Rules.ExtraHackSeconds == start.ExtraHackSeconds + 2 && panel.Rules.SpyGadgetCount == start.SpyGadgetCount - 1, "the numbers did not change");
             Press(tree, Key.Tab);
             Press(tree, Key.Tab);
@@ -339,11 +343,12 @@ public sealed class PopupsLightSmoke : SmokeTest
         Do(() =>
         {
             Expect(Top(tree) is AlternateModePanel panel && panel.IsAncestorOf(tree.Root.GuiGetFocusOwner()!), "Keep editing left the focus on " + Focus(tree));
+            MenuPage.Shot(tree.Root, "popups-last-gun");
             Take(Top(tree)!, "AlternateOk");
         });
         Do(() =>
         {
-            Expect(((HostScreen)Scene()).Model!.Setup.Alternate.ExtraHackSeconds == start.ExtraHackSeconds + 2 && ((HostScreen)Scene()).Model!.Setup.Alternate.CloakDisabled, "Save rules did not");
+            Expect(((HostScreen)Scene()).Model!.Setup.Alternate.ExtraHackSeconds == start.ExtraHackSeconds + 2 && ((HostScreen)Scene()).Model!.Setup.Alternate is { CloakDisabled: true, MercWeaponsOff: 0b101 }, "Save rules did not");
             Expect(Top(tree) is null && Focus(tree) == "AlternateMode", "saving the rules left the focus on " + Focus(tree));
             Take(Scene(), "CustomizeBots");
         });

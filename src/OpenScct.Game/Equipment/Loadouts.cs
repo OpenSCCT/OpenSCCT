@@ -270,6 +270,9 @@ public static class Loadouts
 
         // Clients up to 0.8.172 can ask for a gun that left the game.
         if (RetiredGuns.Find(Class.Path) is not null) Class = Team(Pawn) is { } team ? MercPrimarySelection.Resolve(MercWeapon, team) : MercWeapon;
+        // The host's rule holds whatever the owner asks for.
+        else if (Pawn is not SPawnAttaque && Team(Pawn) is { } side && !MercPrimarySelection.IsAllowed(side, Class.Path))
+            Class = MercPrimarySelection.Resolve(Class, side);
         if (!TakeGrant(Pawn, Class, true))
         {
             return;

@@ -103,6 +103,44 @@ public sealed class HackTimeSessionOptionTests
     }
 
     [Fact]
+    public void The_merc_gun_switches_travel_are_saved_and_count_only_in_alternate_mode()
+    {
+        // With every other added rule set, for the longest line.
+        AlternateRules off = (AlternateRules.Default with { On = true, CloakDisabled = true, ExtraHackSeconds = 30 })
+            .WithKnockoutSeconds(12).WithMercWeapon(0, false).WithMercWeapon(2, false);
+        Assert.Equal((false, true, false), (off.MercWeaponAllowed(0), off.MercWeaponAllowed(1), off.MercWeaponAllowed(2)));
+        string line = new LobbySetup { Alternate = off }.ToOptions();
+        Assert.True(Encoding.UTF8.GetByteCount(line) < 512);
+        Assert.Equal(off, LobbySetup.FromOptions(line).Alternate);
+        Assert.Equal(off, JsonSerializer.Deserialize<AlternateRules>(JsonSerializer.Serialize(off)));
+        Assert.Contains("no merc rifle, no merc shotgun", off.Describe());
+
+        // All on is the default, writes nothing and wins over an older setup.
+        string on = new LobbySetup().ToOptions();
+        Assert.DoesNotContain("SvmGunsOff", on);
+        Assert.Equal(0, LobbySetup.FromOptions(on, new LobbySetup { Alternate = off }).Alternate.MercWeaponsOff);
+
+        var pd = USPersistentData.CreateInitialized();
+        off.ApplyTo(pd, EGameMode.GM_Multi);
+        Assert.Equal(0b101, pd.MercWeaponsOff);
+        (off with { On = false }).ApplyTo(pd, EGameMode.GM_Multi);
+        Assert.Equal(0, pd.MercWeaponsOff);
+    }
+
+    [Fact]
+    public void One_merc_gun_always_stays_on()
+    {
+        AlternateRules last = AlternateRules.Default.WithMercWeapon(0, false).WithMercWeapon(1, false);
+        Assert.True(last.IsLastMercWeapon(2));
+        Assert.Equal(last, last.WithMercWeapon(2, false));
+        // A changed file or setup line with all of them off, or with bits no gun has: the rifle stays.
+        Assert.Equal(0b110, (AlternateRules.Default with { MercWeaponsOff = 0xFF }).MercWeaponsOff);
+        string line = new LobbySetup { Alternate = last }.ToOptions().Replace("SvmGunsOff=3", "SvmGunsOff=7");
+        Assert.Equal(0b110, LobbySetup.FromOptions(line).Alternate.MercWeaponsOff);
+        Assert.Equal(0b110, JsonSerializer.Deserialize<AlternateRules>("""{"MercWeaponsOff":7}""").MercWeaponsOff);
+    }
+
+    [Fact]
     public void Older_rules_keep_the_stock_knock_out_grab_and_Shocker()
     {
         AlternateRules old = AlternateRules.FromOptions("?SvmAlt=11EEFFF4FF4", AlternateRules.Default);

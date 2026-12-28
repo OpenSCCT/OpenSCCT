@@ -23,10 +23,10 @@ public sealed class RetiredWeaponCompatibilityTests
     /// <summary>Two builds join each other only while this value is the same. A deliberate change of the network
     /// layout updates it, and says which releases can no longer join. svm-net/0.8 (a shorter packet header, encrypted connections) shuts out
     /// every release up to 0.8.173. The knock-out, grab and Shocker rules of 0.8.178 shut out every release up to 0.8.177.
-    /// The cloak rule after 0.8.179 shuts out every release up to 0.8.179.</summary>
+    /// The cloak and merc gun rules after 0.8.179 shut out every release up to 0.8.179.</summary>
     [Fact]
     public void TheNetworkLayoutChangesOnlyOnPurpose() =>
-        Assert.Equal(3546974001679962650UL, NetClasses.Create().ComputeProtocolHash());
+        Assert.Equal(1732852754518314555UL, NetClasses.Create().ComputeProtocolHash());
 
     [Fact]
     public void HostedRulesAlwaysSayThatThereAreNoAddedGunsAndNoPistols()

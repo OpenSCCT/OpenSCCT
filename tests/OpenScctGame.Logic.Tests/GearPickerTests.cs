@@ -1,3 +1,4 @@
+using System.Linq;
 using OpenScct.Game.Equipment;
 using OpenScct.Server.Online;
 using OpenScctGame.Options;
@@ -29,6 +30,28 @@ public sealed class GearPickerTests
         Assert.Equal(guns[2], saved.MercWeapon);
         model.Reset();
         Assert.Equal(guns[0], model.ChosenWeapon);
+    }
+
+    [Fact]
+    public void AGunTheHostSwitchedOffCannotBePickedAndTheSavedOneIsKept()
+    {
+        var saved = new LoadoutSettings { MercWeapon = MercPrimarySelection.Shotgun };
+        AlternateRules rules = (AlternateRules.Default with { On = true }).WithMercWeapon(0, false).WithMercWeapon(2, false);
+        var model = GearMenuModel.ForLobby(1, new LobbySetup { Alternate = rules }, saved)!;
+        Assert.Equal(3, model.Weapons.Count); // What is off stays in the list.
+        Assert.Equal([MercPrimarySelection.Uzi], model.Weapons.Where(model.IsAllowed));
+        Assert.Equal(MercPrimarySelection.Uzi, model.ChosenWeapon);
+        model.ChooseWeapon(MercPrimarySelection.Rifle);
+        model.CycleWeapon(1);
+        Assert.Equal(MercPrimarySelection.Uzi, model.ChosenWeapon);
+        model.Choose(0, "SBase.SGadGasMask");
+        model.SaveTo(saved);
+        Assert.Equal(MercPrimarySelection.Shotgun, saved.MercWeapon);
+
+        // Without Alternate Mode the switches do not count.
+        model = GearMenuModel.ForLobby(1, new LobbySetup { Alternate = rules with { On = false } }, saved)!;
+        Assert.Equal(MercPrimarySelection.Shotgun, model.ChosenWeapon);
+        Assert.All(model.Weapons, w => Assert.True(model.IsAllowed(w)));
     }
 
     [Theory]

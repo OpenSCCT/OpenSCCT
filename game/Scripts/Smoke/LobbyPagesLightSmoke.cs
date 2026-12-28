@@ -121,6 +121,8 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
         LobbySetup setup = LobbySetup.ForMap(_map, EGameMode.GM_Multi, _maps.GetMapSettings(_map), 8) with { Bots = BotFill.Fill };
         if (state is "more" or "guest")
             setup = setup with { Mode = EGameMode.GM_DiskHunt, Bots = BotFill.Custom, SpyBots = 3, MercBots = 4, MaxPlayers = 12, Alternate = setup.Alternate with { On = true } };
+        // One gun is off, as a host can have it.
+        if (state == "weapons") setup = setup with { Alternate = (setup.Alternate with { On = true }).WithMercWeapon(2, false) };
         _lobby = new FixtureLobby
         {
             CanControl = !guest,
@@ -421,6 +423,18 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
                     Expect(Card(gear, "Slot1").Title == before && locked.Note.StartsWith("Level ", StringComparison.Ordinal) && Shown(gear, "ItemLock"), "a locked gadget was equipped or does not say why: " + locked.Note);
                 }
                 else _problems.Add("nothing is locked for a new player");
+                gear.QueueFree();
+                // The saved gun is off in this match: another is carried. The saved one cannot be taken.
+                AlternateRules rules = (AlternateRules.Default with { On = true }).WithMercWeapon(0, false);
+                var guns = new GearMenu(GearMenuModel.ForLobby(1, _lobby.Setup with { Alternate = rules }, new LoadoutSettings(), 1)) { OwnKeys = true };
+                room.AddChild(guns);
+                Pressed(guns, "Weapon");
+                string carried = Card(guns, "Weapon").Title;
+                LightGearCard off = Tiles(guns).First();
+                off.GrabFocus();
+                Press(tree, Key.Enter);
+                Pressed(guns, "Option1");
+                Expect(carried == Tiles(guns).ElementAt(1).Title && Card(guns, "Weapon").Title == carried && !off.Open && off.Note == "Off in this match" && Shown(guns, "ItemLock"), "a gun that is off was equipped or does not say why: " + off.Note);
                 return Go(6);
             default:
                 return SmokeResult.Running;

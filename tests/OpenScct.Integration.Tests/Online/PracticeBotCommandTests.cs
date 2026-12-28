@@ -163,6 +163,54 @@ public sealed class PracticeBotCommandTests
         Assert.Equal(0, respawning.bFire | respawning.bUsing | respawning.BT_Up | respawning.BT_Left);
     }
 
+    /// <summary>
+    /// Alternate Mode's gun switches in a running match: the player whose gun is off, a bot made with one that is off, and
+    /// a bot that changes sides or spawns again all carry the one that is on. The console keeps the last gun.
+    /// </summary>
+    [Fact]
+    public void EveryMercCarriesAGunTheHostAllows()
+    {
+        Assert.SkipWhen(WalkerRig.Maps.FindFolder(MapCatalog.TestBox) is null, "TestBox content required.");
+        var settings = OnlineRig.Settings(MapCatalog.TestBox) with
+        {
+            Dedicated = false, HostKey = "k", AutoLaunch = false, MaxPlayers = 8,
+            Bots = OnlineServerBots.Factory(new AiNavCache(string.Empty)),
+            BotLineup = BotLineup.Empty.With(new BotProfile(1, 1) { Weapon = MercPrimarySelection.Shotgun }),
+        };
+        settings = settings with { Setup = settings.Setup with { Practice = true, MaxPlayers = 8, Alternate = AlternateRules.Default with { On = true } } };
+        var clock = new VirtualClock();
+        var network = new SimLinkNetwork(clock, 983, SimLinkProfile.A);
+        using var rig = new OnlineRig(new OnlineServer(network.Bind("server"), settings, 0), clock);
+        OnlineClient host = rig.Add(new OnlineClient(JoinTarget.Custom("Practice", () => network.Bind("Host"), "server"),
+            OnlineRig.ClientSettings("Host", 1) with { HostKey = "k" }, rig.Now));
+        Assert.True(rig.RunUntil(() => host.State == OnlineClientState.Lobby && host.Lobby.Players.Count == 1, 10));
+        rig.Server.Execute("set alternate mercrifle off");
+        rig.Server.Execute("set alternate mercshotgun off");
+        Assert.Contains(rig.Server.Execute("set alternate mercuzi off"), l => l.Contains("one mercenary gun must stay on", StringComparison.Ordinal));
+        Assert.Equal(0b101, rig.Server.Setup.Alternate.MercWeaponsOff);
+        host.Launch();
+        Assert.True(rig.RunUntil(() => host.State == OnlineClientState.Match && host.Session?.LocalPlayer?.Pawn is SBasePawn { MyWeapon: not null }, 20));
+        var own = (SPlayerController)host.Session!.LocalPlayer!;
+        Assert.Equal(0b101, ((STeamDefenseur)own.PlayerReplicationInfo!.Team!).WeaponsOff);
+        Assert.IsType<SWeaponDefense_Uzi>(own.SBPawn!.MyWeapon);
+
+        host.Chat("!addbot merc");
+        host.Chat("!addbot spy");
+        Assert.True(rig.RunUntil(() => rig.Server.RoundBots is OnlineServerBots { Bots.Count: 2 } b && b.Bots.All(x => x.Controller.SBPawn?.MyWeapon is not null), 10));
+        var bots = ((OnlineServerBots)rig.Server.RoundBots!).Bots;
+        AiController merc = bots.Single(b => b.Controller.Pawn is SPAWNDEFENSE), spy = bots.Single(b => b.Controller.Pawn is SPawnAttaque);
+        Assert.IsType<SWeaponDefense_Uzi>(merc.Controller.SBPawn!.MyWeapon);
+        var messages = new List<string>();
+        host.MessageReceived += m => { if (m.IsSystem) messages.Add(m.Text); };
+        host.Chat("!botweapon shotgun");
+        Assert.True(rig.RunUntil(() => messages.Contains("The shotgun is off in this match."), 5));
+        Assert.IsType<SWeaponDefense_Uzi>(merc.Controller.SBPawn!.MyWeapon);
+
+        host.Chat("!botteam spy merc");
+        Assert.True(rig.RunUntil(() => spy.Controller.Pawn is SPAWNDEFENSE && spy.Controller.SBPawn!.MyWeapon is not null, 5));
+        Assert.IsType<SWeaponDefense_Uzi>(spy.Controller.SBPawn!.MyWeapon);
+    }
+
     /// <summary>A moved bot becomes the bot with its new number over there: skill, style and kit, not only the look.</summary>
     [Fact]
     public void AMovedBotPlaysAsTheBotOfItsNewSide()
