@@ -35,6 +35,33 @@ public static class K
     [Provenance(ProvenanceKind.Decoded, "System/Default.ini [IpDrv.TcpNetDriver] MaxClientRate")]
     public const int MaxClientRate = 20000;
 
+    /// <summary>
+    /// Highest rate an Enhanced host sends one client, bytes per second. Twelve players on a full map use about a third
+    /// of it; the rest carries joins and round starts. The rate control finds what the client's link really takes.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition (rl:net.rates): measured about 31 KB/s per client with 12 players on FAC05")]
+    public const int EnhancedMaxClientRate = 100_000;
+
+    /// <summary>Highest upload of a client with the congestion rate control, bytes per second (measured use: about 6 to 7 KB/s).</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition (rl:net.rates): three times the measured upload of one player")]
+    public const int EnhancedClientUploadRate = 20_000;
+
+    /// <summary>Rate a connection starts at before its link is known, bytes per second.</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition (rl:net.rates): fits a 512 kbit/s link")]
+    public const int EnhancedStartRate = 40_000;
+
+    /// <summary>Upload a player's own host gives all of its clients together, bytes per second (5 Mbit/s).</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition (rl:net.rates): room for sixteen players at the measured use on a common home upload")]
+    public const int ListenHostUploadRate = 625_000;
+
+    /// <summary>Part of a client's send budget kept for the map's actors while they have something waiting.</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: pawn snapshots go first and would otherwise take the whole budget of a slow link")]
+    public const float WorldShare = 0.25f;
+
+    /// <summary>Unused rate a per-client budget may save up, microseconds; also the longest pause it is refilled for twice over.</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: about four full packets at the highest rate")]
+    public const long BudgetCarryMicros = 50_000;
+
     /// <summary>Default client net speed on the internet, in bytes per second.</summary>
     [Provenance(ProvenanceKind.Decoded, "System/Default.ini [Engine.Player] ConfiguredInternetSpeed")]
     public const int ConfiguredInternetSpeed = 10000;
@@ -98,6 +125,18 @@ public static class K
     /// <summary>Unacknowledged reliable bunches one channel may have; at RELIABLE_BUFFER - 1 the channel is not ready.</summary>
     [Provenance(ProvenanceKind.Decoded, "spec/native/net-driver.md rule 3, editor 0x1113e920")]
     public const int RELIABLE_BUFFER = 128;
+
+    /// <summary>
+    /// Reliable bunches of one channel that may follow an unacknowledged one before the connection is given up. Calls
+    /// are not held back by RELIABLE_BUFFER: a fight between twelve players sends each of them more than sixty at once,
+    /// so one lost packet used to end the connection.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: below half of MAX_CHSEQUENCE, where the order becomes ambiguous")]
+    public const int ReliableWindow = 448;
+
+    /// <summary>Server: bunches one client may have waiting for earlier ones, over all its channels.</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: under 3 MB a client")]
+    public const int MaxQueuedBunches = 2048;
 
     /// <summary>Statistics period of a connection, microseconds.</summary>
     [Provenance(ProvenanceKind.Estimated, "spec/native/net-driver.md: 1.0 is the UE2 default, read from the connection")]

@@ -60,6 +60,19 @@ public enum SendBudgetMode : byte
     PerClientAdaptive,
 }
 
+/// <summary>What steers an adaptive send rate.</summary>
+public enum RateControlMode : byte
+{
+    /// <summary>The decoded CONF* law: the average acknowledgement lag of a second (spec/native/net-driver.md rule 8).</summary>
+    Decoded,
+
+    /// <summary>
+    /// Enhanced hosts and every client: queues and loss, from <see cref="Net.RateControl"/> (an OpenSCCT addition). On a
+    /// server it needs <see cref="SendBudgetMode.PerClientAdaptive"/>.
+    /// </summary>
+    Congestion,
+}
+
 /// <summary>The update frequency test of the server pass (spec/native/net-replication.md rule 4).</summary>
 public enum NetUpdateGate : byte
 {
@@ -100,7 +113,24 @@ public sealed record NetDriverSettings
     public bool IsLan { get; init; }
 
     /// <summary>Highest net speed the server grants a client, bytes per second.</summary>
-    public int MaxClientRate { get; init; } = K.MaxClientRate;
+    public int MaxClientRate
+    {
+        get => _maxClientRate ?? K.MaxClientRate;
+        init => _maxClientRate = value;
+    }
+
+    private readonly int? _maxClientRate;
+
+    /// <summary>A rate was asked for: a profile keeps it instead of its own default.</summary>
+    internal bool HasMaxClientRate => _maxClientRate is not null;
+
+    /// <summary>
+    /// Server, with <see cref="RateControlMode.Congestion"/>: the most all clients together are sent, bytes per second;
+    /// 0 for no limit. Null, the default, limits only a host someone plays on (<see cref="K.ListenHostUploadRate"/>).
+    /// </summary>
+    public int? MaxUploadRate { get; init; }
+
+    public RateControlMode RateControl { get; init; } = RateControlMode.Decoded;
 
     /// <summary>Net speed a connection starts with, bytes per second (a client asks for its own in Hello).</summary>
     public int DefaultNetSpeed { get; init; } = K.ConfiguredInternetSpeed;
@@ -170,6 +200,9 @@ public interface INetworkNotify
 /// <summary>Counters of what a driver did beyond packets and bytes.</summary>
 public sealed class NetDriverStats
 {
+    /// <summary>Class and name of the last property left out because it is too long for a packet.</summary>
+    public string? LastPropertyTooLong { get; internal set; }
+
     public long ChannelsOpened { get; internal set; }
 
     public long ChannelsClosedIrrelevant { get; internal set; }
@@ -361,6 +394,45 @@ public sealed class NetDriver : IDisposable
     /// <summary>The send budget: bytes sent and not yet paid off at the rate (negative: saved-up rate).</summary>
     public long QueuedBytes { get; private set; }
 
+    /// <summary>Server: bytes per second for all clients together as things are now; 0 without a limit.</summary>
+    public int UploadRate => _upload?.Rate ?? 0;
+
+    private HostUploadBudget? _upload;
+
+    /// <summary>Each client connection has its own budget, shared out between pawns and the map and spent by priority.</summary>
+    internal bool SharesByPriority => IsServer && Settings.Budget == SendBudgetMode.PerClientAdaptive;
+
+    /// <summary>Resends wait for budget like everything else, instead of going out at once however many there are.</summary>
+    internal bool PacesResends => UsesCongestionControl;
+
+    private bool UsesCongestionControl => Settings.RateControl == RateControlMode.Congestion &&
+        (IsServer ? Settings.Budget == SendBudgetMode.PerClientAdaptive
+            : Settings.Budget is SendBudgetMode.SharedAdaptive or SendBudgetMode.PerClientAdaptive);
+
+    /// <summary>
+    /// Server: pawn, sound and effect traffic is being written. It goes before the map's actors and leaves them their
+    /// share (<see cref="K.WorldShare"/>). The host sets it around that part of its send order.
+    /// </summary>
+    public bool WritingPresentation { get; set; }
+
+    internal RateControl? CreateRateControl()
+    {
+        if (!UsesCongestionControl)
+        {
+            return null;
+        }
+
+        bool lan = Settings.IsLan;
+        if (IsServer)
+        {
+            return new RateControl(ServerRow.Min(lan), Settings.MaxClientRate, K.EnhancedStartRate);
+        }
+
+        NetSpeedRow row = Settings.Conf.Client;
+        int max = row == NetSpeedConf.DefaultClient ? K.EnhancedClientUploadRate : row.Max(lan);
+        return new RateControl(row.Min(lan), max, max);
+    }
+
     internal long ConnectionTimeoutMicros { get; }
 
     internal long InitialConnectTimeoutMicros { get; }
@@ -370,6 +442,9 @@ public sealed class NetDriver : IDisposable
     internal long KeepAliveMicros { get; }
 
     internal long RelevantTimeoutMicros { get; }
+
+    /// <summary>How often the limits on this driver's connections acted.</summary>
+    public NetGuardStats Guards { get; } = new();
 
     /// <summary>Server: every connection, open or pending, in creation order.</summary>
     public IReadOnlyList<NetConnection> ClientConnections => _connections;
@@ -694,7 +769,33 @@ public sealed class NetDriver : IDisposable
         // into a send debt of twice the step, and every unreliable call would be dropped until it was paid off.
         FrameMicros = _lastFlush < 0 ? 0 : Math.Max(0, now - _lastFlush);
         _lastFlush = now;
+        for (int i = 0; i < _connections.Count; i++)
+        {
+            NetConnection c = _connections[i];
+            c.BeginFrame();
+            if (c.Rate is { } rate)
+            {
+                long cuts = rate.Cuts;
+                rate.Update(now, c.LastPacketTime, c.Stats);
+                if (rate.Cuts != cuts) Guards.Count(NetGuard.LinkRateCut);
+                if (IsServer) c.SendRate = rate.Rate;
+                else c.CurrentNetSpeed = rate.Rate;
+            }
+
+            if (_upload is null) c.Allowance = c.SendRate;
+        }
+
+        if (IsServer && UsesCongestionControl && (Settings.MaxUploadRate ?? (NetMode == ENetMode.NM_ListenServer ? K.ListenHostUploadRate : 0)) is > 0 and var limit)
+        {
+            _upload ??= new HostUploadBudget(limit);
+            if (_upload.Share(_connections, now)) Guards.Count(NetGuard.LinkUploadCut);
+        }
+
         RefillBudget(FrameMicros);
+        for (int i = 0; i < _connections.Count; i++)
+        {
+            _connections[i].ResendOverdue(now);
+        }
 
         RemoveClosedConnections();
     }
@@ -821,10 +922,21 @@ public sealed class NetDriver : IDisposable
                 break;
 
             case SendBudgetMode.PerClientAdaptive when IsServer:
+                if (_connections.Count > 0 && frameMicros > 2 * K.BudgetCarryMicros) Guards.Count(NetGuard.LinkHitchBurst);
                 for (int i = 0; i < _connections.Count; i++)
                 {
                     NetConnection c = _connections[i];
-                    c.QueuedBytes = Refill(c.QueuedBytes, c.SendRate, frameMicros);
+                    int allowed = Math.Min(c.SendRate, c.Allowance);
+                    c.QueuedBytes = RefillClient(c.QueuedBytes, allowed, frameMicros);
+                    if (c.WorldWaiting)
+                    {
+                        long owed = (long)(allowed * K.WorldShare) * Math.Min(frameMicros, 2 * K.BudgetCarryMicros) / 1_000_000;
+                        c.WorldDebt = Math.Clamp(c.WorldDebt + owed, -MaxPacketBytes, MaxPacketBytes);
+                    }
+                    else
+                    {
+                        c.WorldDebt = 0;
+                    }
                 }
 
                 break;
@@ -833,6 +945,17 @@ public sealed class NetDriver : IDisposable
                 QueuedBytes = Refill(QueuedBytes, ServerConnection?.CurrentNetSpeed ?? Settings.DefaultNetSpeed, frameMicros);
                 break;
         }
+    }
+
+    /// <summary>
+    /// A client's own budget saves up a fixed time instead of a number of frames, and a server that stood still for a
+    /// second does not follow it with a second's worth of packets at once.
+    /// </summary>
+    private static long RefillClient(long queued, int rate, long frameMicros)
+    {
+        long pay = rate * Math.Min(frameMicros, 2 * K.BudgetCarryMicros) / 1_000_000;
+        long carry = Math.Max(rate * K.BudgetCarryMicros / 1_000_000, K.BudgetCarryFrames * pay);
+        return Math.Max(queued - pay, -carry);
     }
 
     private static long Refill(long queued, int rate, long frameMicros)
@@ -848,7 +971,8 @@ public sealed class NetDriver : IDisposable
     {
         SendBudgetMode.SharedAdaptive => QueuedBytes + pendingBytes <= 0,
         SendBudgetMode.PerConnection => connection.QueuedBytes + pendingBytes <= 0,
-        SendBudgetMode.PerClientAdaptive => (IsServer ? connection.QueuedBytes : QueuedBytes) + pendingBytes <= 0,
+        SendBudgetMode.PerClientAdaptive => (IsServer ? connection.QueuedBytes : QueuedBytes) + pendingBytes +
+            (WritingPresentation ? Math.Max(0, connection.WorldDebt) : 0) <= 0,
         _ => true,
     };
 
@@ -881,7 +1005,7 @@ public sealed class NetDriver : IDisposable
             float lag = connection.AvgLag;
             if (Settings.PawnProxies == PawnProxyMode.Snapshots && connection.Stats.HasRtt)
                 lag = Math.Max(0f, lag - connection.Stats.MinimumRttMicros / 1_000_000f);
-            Adapt(ref speed, lag, client, client.StepUp, client.Min(lan), client.Max(lan), now);
+            Adapt(ref speed, lag, client, client.StepUp, client.Min(lan), client.Max(lan), now - connection.NetSpeedResetTime);
             connection.CurrentNetSpeed = speed;
             return;
         }
@@ -895,7 +1019,7 @@ public sealed class NetDriver : IDisposable
             float lag = connection.AvgLag;
             if (Settings.PawnProxies == PawnProxyMode.Snapshots && connection.Stats.HasRtt)
                 lag = Math.Max(0f, lag - connection.Stats.MinimumRttMicros / 1_000_000f);
-            Adapt(ref own, lag, row, row.StepUp, Math.Min(row.Min(lan), max), max, now);
+            Adapt(ref own, lag, row, row.StepUp, Math.Min(row.Min(lan), max), max, now - connection.NetSpeedResetTime);
             connection.SendRate = own;
             return;
         }
@@ -915,14 +1039,14 @@ public sealed class NetDriver : IDisposable
         }
 
         int rate = NetSpeed;
-        Adapt(ref rate, worst, row, row.StepUp / Math.Max(1, count), row.Min(lan), row.Max(lan), now);
+        Adapt(ref rate, worst, row, row.StepUp / Math.Max(1, count), row.Min(lan), row.Max(lan), now - _netSpeedResetTime);
         NetSpeed = rate;
     }
 
-    private void Adapt(ref int speed, float lag, NetSpeedRow row, int step, int min, int max, long now)
+    private void Adapt(ref int speed, float lag, NetSpeedRow row, int step, int min, int max, long sinceReset)
     {
         speed = Math.Clamp(speed, min, max);
-        if (now - _netSpeedResetTime < K.NetSpeedHoldMicros)
+        if (sinceReset < K.NetSpeedHoldMicros)
         {
             speed = max;
             return;
@@ -946,7 +1070,9 @@ public sealed class NetDriver : IDisposable
 
     /// <summary>
     /// PlayerController.resetConnectionPing (rule 9): the adaptive rate goes to its maximum and is held there for
-    /// 2 s; the lag and loss accumulators of <paramref name="connection"/> (every connection when null) are zeroed.
+    /// 2 s; the lag and loss accumulators of <paramref name="connection"/> (every connection when null) are zeroed. The
+    /// driver's shared rate is one for all; a connection with its own rate is reset alone. With
+    /// <see cref="RateControlMode.Congestion"/> the rate stays: a respawn says nothing about the link.
     /// </summary>
     [UcNative("APlayerController::execresetConnectionPing", Exe = 0x10a21f00)]
     public void ResetConnectionPing(NetConnection? connection = null)
@@ -957,7 +1083,7 @@ public sealed class NetDriver : IDisposable
         {
             NetSpeed = Math.Clamp(K.NetSpeedResetRate, ServerRow.Min(lan), ServerRow.Max(lan));
         }
-        else if (ServerConnection is { } server)
+        else if (ServerConnection is { Rate: null } server)
         {
             server.CurrentNetSpeed = Math.Clamp(K.NetSpeedResetRate, Settings.Conf.Client.Min(lan), Settings.Conf.Client.Max(lan));
         }
@@ -968,7 +1094,8 @@ public sealed class NetDriver : IDisposable
             if (connection is null || ReferenceEquals(_connections[i], connection))
             {
                 _connections[i].ResetLagStatistics();
-                if (perClient)
+                _connections[i].NetSpeedResetTime = Time;
+                if (perClient && _connections[i].Rate is null)
                 {
                     _connections[i].SendRate = Settings.MaxClientRate;
                 }
@@ -997,12 +1124,14 @@ public sealed class NetDriver : IDisposable
 
             if (now - connection.LastReceiveTime > (long)(K.ReceiveWindow * 1_000_000f))
             {
+                connection.WorldWaiting = false;
                 continue;
             }
 
             if (!connection.IsNetReady)
             {
                 Stats.PassesSkippedSaturated++;
+                connection.WorldWaiting = true;
                 continue;
             }
 
@@ -1079,6 +1208,12 @@ public sealed class NetDriver : IDisposable
         int rate = GetMaxTickRate();
         long recheck = (long)(K.RelevancyRecheck * 1_000_000f);
         bool complete = true;
+        bool sorted = SharesByPriority && !connection.IsLocal;
+        long debtBefore = connection.WorldDebt;
+        connection.WorldWaiting = false;
+        connection.InWorldPass = true;
+        _candidateCount = 0;
+        FVector facing = sorted ? FacingOf(viewer) : default;
         IReadOnlyList<Actor> actors = level.Actors;
         for (int i = 0; i < actors.Count; i++)
         {
@@ -1143,17 +1278,23 @@ public sealed class NetDriver : IDisposable
 
             if (relevant)
             {
+                long relevantUntil = now + (long)(K.RelevantTimeJitter * _random.FRand() * 1_000_000f);
                 if (channel is null)
                 {
-                    NetClassInfo? info = Classes.Find(actor.GetType());
-                    channel = info is null ? null : OpenActorChannel(connection, actor, info);
+                    if (sorted)
+                    {
+                        AddCandidate(actor, null, relevantUntil, PriorityOf(actor, null, connection, viewer.Source, facing, now));
+                        continue;
+                    }
+
+                    channel = OpenActorChannel(connection, actor);
                     if (channel is null)
                     {
                         continue;
                     }
                 }
 
-                channel.RelevantTime = now + (long)(K.RelevantTimeJitter * _random.FRand() * 1_000_000f);
+                channel.RelevantTime = relevantUntil;
             }
             else if (channel is not null)
             {
@@ -1175,34 +1316,31 @@ public sealed class NetDriver : IDisposable
                 continue;
             }
 
-            if (!connection.IsNetReady)
+            if (sorted)
             {
-                complete = false;
+                AddCandidate(actor, channel, 0, PriorityOf(actor, channel, connection, viewer.Source, facing, now));
+            }
+            else if (!SendInPass(connection, channel, stamp, ref complete))
+            {
                 break;
             }
+        }
 
-            if (channel.IsNetReady)
-            {
-                if (channel.ReplicateActor(stamp) == ActorChannel.ReplicateResult.Deferred)
-                {
-                    complete = false;
-                }
-            }
-            else
-            {
-                complete = false;
-            }
+        if (sorted)
+        {
+            SendCandidates(connection, stamp, now, ref complete);
+        }
 
-            if (connection.State == EConnectionState.USOCK_Closed)
-            {
-                return;
-            }
+        connection.InWorldPass = false;
+        if (connection.State == EConnectionState.USOCK_Closed)
+        {
+            return;
+        }
 
-            if (!connection.IsNetReady)
-            {
-                complete = false;
-                break;
-            }
+        // Nothing written although the budget allowed it: the share is not what holds the rest back.
+        if (connection.WorldWaiting && connection.WorldDebt == debtBefore)
+        {
+            connection.WorldWaiting = false;
         }
 
         if (!complete)
@@ -1215,6 +1353,173 @@ public sealed class NetDriver : IDisposable
         {
             connection.MarkFlushComplete();
         }
+    }
+
+    private struct Candidate
+    {
+        public Actor Actor;
+        public ActorChannel? Channel;
+        public long RelevantUntil;
+    }
+
+    private Candidate[] _candidates = new Candidate[512];
+    private long[] _candidateOrder = new long[512];
+    private int _candidateCount;
+
+    private void AddCandidate(Actor actor, ActorChannel? channel, long relevantUntil, long priority)
+    {
+        if (_candidateCount == _candidates.Length)
+        {
+            Array.Resize(ref _candidates, _candidateCount * 2);
+            Array.Resize(ref _candidateOrder, _candidateCount * 2);
+        }
+
+        _candidates[_candidateCount] = new Candidate { Actor = actor, Channel = channel, RelevantUntil = relevantUntil };
+
+        // Highest priority first, level order among equals: every key differs, so the order is the same everywhere.
+        _candidateOrder[_candidateCount] = (-priority << 20) | (uint)_candidateCount;
+        _candidateCount++;
+    }
+
+    private const long MaxPriority = 1L << 42;
+
+    /// <summary>
+    /// How much an actor's update matters to this viewer now: the class's weight, times how long it has waited, times
+    /// how near and in view it is. Waiting has no limit, so everything gets its turn.
+    /// </summary>
+    private long PriorityOf(Actor actor, ActorChannel? channel, NetConnection connection, FVector source, FVector facing, long now)
+    {
+        long waited;
+        if (channel is { SentInitial: true })
+        {
+            // An actor with nothing to report still gets a look, after those that have.
+            waited = channel.ActorDirty || channel.HasDirtyProperties ? now - channel.DirtySince : (now - channel.LastUpdateTime) / 16;
+        }
+        else
+        {
+            waited = connection.WaitingActors.Count > 0 && connection.WaitingActors.TryGetValue(actor.ActorId, out long since) ? now - since : 0;
+        }
+
+        float weight = Math.Max(0.1f, actor.NetPriority);
+        if (IsNetOwner(actor, connection))
+        {
+            weight *= 4f;
+        }
+        else if (actor is Info or Controller)
+        {
+            weight *= 2f; // Scores, round state: not anywhere in particular.
+        }
+        else
+        {
+            weight *= ViewWeight(actor.Location, source, facing);
+        }
+
+        return Math.Clamp((long)((Math.Max(0, waited) / 1000 + 17) * weight * 16f), 0, MaxPriority);
+    }
+
+    /// <summary>
+    /// What a viewer sees of a place: 4 close by, down to 0.5 far away, and half of that behind its back. Pawn updates
+    /// use it as well.
+    /// </summary>
+    public static float ViewWeight(FVector location, FVector source, FVector facing)
+    {
+        FVector to = location - source;
+        float distance = to.Size();
+        float weight = distance < 500f ? 4f : distance < 1500f ? 2f : distance < K.AlwaysRelevantDistance ? 1f : 0.5f;
+        return distance > 500f && (facing | to) < 0f ? weight * 0.5f : weight;
+    }
+
+    /// <summary>The direction a viewer looks in: his controller's while he looks through his own pawn, else the camera's or watched actor's.</summary>
+    public static FVector FacingOf(in NetViewer viewer)
+    {
+        FRotator rotation = viewer.RealViewer is Controller { Pawn: { } own } && ReferenceEquals(own, viewer.Viewer)
+            ? viewer.RealViewer.Rotation : viewer.Viewer.Rotation;
+        rotation.GetAxes(out FVector facing, out _, out _);
+        return facing;
+    }
+
+    private void SendCandidates(NetConnection connection, long stamp, long now, ref bool complete)
+    {
+        Array.Sort(_candidateOrder, 0, _candidateCount);
+        int n = 0;
+        for (; n < _candidateCount; n++)
+        {
+            ref Candidate candidate = ref _candidates[(int)(_candidateOrder[n] & 0xFFFFF)];
+            ActorChannel? channel = candidate.Channel;
+            if (channel is null)
+            {
+                if (!connection.IsNetReady)
+                {
+                    complete = false;
+                    connection.WorldWaiting = true;
+                    break;
+                }
+
+                channel = OpenActorChannel(connection, candidate.Actor);
+                if (channel is null)
+                {
+                    continue;
+                }
+
+                channel.RelevantTime = candidate.RelevantUntil;
+                connection.WaitingActors.Remove(candidate.Actor.ActorId);
+            }
+
+            if (!SendInPass(connection, channel, stamp, ref complete))
+            {
+                // Budget spent by the last one: the loop below starts with the next.
+                n++;
+                break;
+            }
+        }
+
+        // The actors that have no channel to remember it remember here since when they wait.
+        for (; n < _candidateCount; n++)
+        {
+            ref Candidate candidate = ref _candidates[(int)(_candidateOrder[n] & 0xFFFFF)];
+            if (candidate.Channel is null)
+            {
+                connection.WaitingActors.TryAdd(candidate.Actor.ActorId, now);
+            }
+        }
+
+        // Under a lasting shortage it also collects actors that are gone.
+        if (complete || connection.WaitingActors.Count > 1024)
+        {
+            connection.WaitingActors.Clear();
+        }
+
+        Array.Clear(_candidates, 0, _candidateCount);
+    }
+
+    /// <summary>One actor's update in a pass; false when the pass must end.</summary>
+    private static bool SendInPass(NetConnection connection, ActorChannel channel, long stamp, ref bool complete)
+    {
+        if (!connection.IsNetReady)
+        {
+            complete = false;
+            connection.WorldWaiting = true;
+            return false;
+        }
+
+        if (!channel.IsNetReady || channel.ReplicateActor(stamp) == ActorChannel.ReplicateResult.Deferred)
+        {
+            complete = false;
+        }
+
+        if (connection.State == EConnectionState.USOCK_Closed)
+        {
+            return false;
+        }
+
+        if (!connection.IsNetReady)
+        {
+            complete = false;
+            connection.WorldWaiting = true;
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -1282,6 +1587,9 @@ public sealed class NetDriver : IDisposable
         FVector source = ViewPoint?.Invoke(connection) ?? real.Location;
         return new NetViewer(real, viewer, source);
     }
+
+    private ActorChannel? OpenActorChannel(NetConnection connection, Actor actor) =>
+        Classes.Find(actor.GetType()) is { } info ? OpenActorChannel(connection, actor, info) : null;
 
     private ActorChannel? OpenActorChannel(NetConnection connection, Actor actor, NetClassInfo info)
     {
