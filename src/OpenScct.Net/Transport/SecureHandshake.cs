@@ -210,10 +210,17 @@ internal sealed class SecureHandshake : IDisposable
 
         private readonly void Expand(ReadOnlySpan<byte> secret, Span<byte> both)
         {
+            // HKDF written out as Noise does. The HKDF class refuses the empty secret of the last step where OpenSSL does the work (Linux).
             Span<byte> temp = stackalloc byte[32];
-            HKDF.Extract(HashAlgorithmName.SHA256, secret, _chain, temp);
-            HKDF.Expand(HashAlgorithmName.SHA256, temp, both, []);
+            HMACSHA256.HashData(_chain, secret, temp);
+            Span<byte> block = stackalloc byte[33];
+            block[32] = 1;
+            HMACSHA256.HashData(temp, block[32..], both[..32]);
+            both[..32].CopyTo(block);
+            block[32] = 2;
+            HMACSHA256.HashData(temp, block, both[32..]);
             CryptographicOperations.ZeroMemory(temp);
+            CryptographicOperations.ZeroMemory(block);
         }
 
         /// <summary>Seals under the current key, whose nonce is always 0: each key of the handshake seals one message.</summary>
