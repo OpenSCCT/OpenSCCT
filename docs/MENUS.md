@@ -534,7 +534,7 @@ into the host's settings object (`AlternateRules.ApplyTo`) and from there into e
 team infos, which gate the abilities (goggle modes, grab, elbows, lethal drop, torch, laser, berserk, charge) and the
 gear menu's choices and slots.
 
-Three more OpenSCCT additions, all at the original's behaviour until the host changes them:
+Four more OpenSCCT additions, all at the original's behaviour until the host changes them:
 
 - **Knock-out time** (1 to 30 seconds, default 7): how long a full knock-out keeps either side down. The short falls
   (a charge, a lost counter-grab) keep their own times.
@@ -542,8 +542,10 @@ Three more OpenSCCT additions, all at the original's behaviour until the host ch
   keeps at least 1 health. The pull over a ledge, which always kills, is not possible.
 - **Shocker** (spies, on): off, the pistol can still be drawn and aimed, and its laser works. The trigger only clicks. The
   server refuses the shot too. Sticky cameras and the other launcher gadgets are not affected.
+- **Cloak** (spies, on): off, the cloak does not come on. The server refuses it too. The energy gauge stays for the Shocker,
+  and the Loadout page says that the cloak is off in this match.
 
-They travel as `SvmKo` and two bits of `SvmAlt`. Rules saved by an older version read as the defaults.
+They travel as `SvmKo`, two bits of `SvmAlt` and `SvmCloak=0`. Rules saved by an older version read as the defaults.
 
 **Additional hacking time** adds 0 to 30 seconds (default 0) to every computer, switch panel and modem hack while
 Alternate is on. The map's own time still counts, so a 10 second computer with 5 extra seconds takes 15. Bombs, disks

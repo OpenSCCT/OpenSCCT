@@ -324,6 +324,8 @@ public sealed class PopupsLightSmoke : SmokeTest
             Take(panel, "HackTimeMore");
             Take(panel, "HackTimeMore");
             Take(panel, "SpySlotsLess");
+            Take(panel, "SpyCloak");
+            Expect(panel.Rules.CloakDisabled, "the cloak did not turn off");
             Expect(panel.Rules.ExtraHackSeconds == start.ExtraHackSeconds + 2 && panel.Rules.SpyGadgetCount == start.SpyGadgetCount - 1, "the numbers did not change");
             Press(tree, Key.Tab);
             Press(tree, Key.Tab);
@@ -341,7 +343,7 @@ public sealed class PopupsLightSmoke : SmokeTest
         });
         Do(() =>
         {
-            Expect(((HostScreen)Scene()).Model!.Setup.Alternate.ExtraHackSeconds == start.ExtraHackSeconds + 2, "Save rules did not");
+            Expect(((HostScreen)Scene()).Model!.Setup.Alternate.ExtraHackSeconds == start.ExtraHackSeconds + 2 && ((HostScreen)Scene()).Model!.Setup.Alternate.CloakDisabled, "Save rules did not");
             Expect(Top(tree) is null && Focus(tree) == "AlternateMode", "saving the rules left the focus on " + Focus(tree));
             Take(Scene(), "CustomizeBots");
         });

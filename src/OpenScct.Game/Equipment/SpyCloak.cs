@@ -14,8 +14,11 @@ public static class SpyCloak
     public static bool IsLegacyGadget(string? path) =>
         string.Equals(path, LegacyGadgetClass, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The host switched the cloak off (Alternate Mode).</summary>
+    public static bool DisabledByHost(SBasePawn pawn) => pawn.Controller is SPlayerController { HostRules.CloakDisabled: true };
+
     public static bool CanActivate(SPawnAttaque spy) =>
-        spy.Health > 0 && !spy.bStickyShocking && spy.CurrentRainVolume is null &&
+        !DisabledByHost(spy) && spy.Health > 0 && !spy.bStickyShocking && spy.CurrentRainVolume is null &&
         spy.WeaponLoaded == 0 && !spy.bWeaponTransit && spy.Velocity.Size() <= K.CloakMaxSpeed &&
         spy.EnergyLevel > 0f &&
         (spy.Controller as SPlayerController)?.eventCanActivateCloak() != false;

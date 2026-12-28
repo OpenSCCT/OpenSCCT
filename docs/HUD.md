@@ -465,7 +465,7 @@ Saved cloak loadout slots migrate to an unused standard gadget. **Spy → Bindin
 Cloak** offers Toggle (default; press again to deactivate) or Hold (release to deactivate), shared by all devices.
 Wheel bindings always toggle. Cloak has no input hold threshold or toggle/refire delay;
 any positive energy permits activation, while rain, speed and weapon/state restrictions still apply, as does its
-visual fade. Cloak drains the shared Shocker energy pool continuously at 8/s while switched on, including
+visual fade. A host can switch the cloak off in Alternate Mode (docs/MENUS.md). Cloak drains the shared Shocker energy pool continuously at 8/s while switched on, including
 fade-in and active flicker. Switching it off stops drain immediately and holds the battery steady through
 the remaining fade-out and flicker; it then refills at 7/s up to its maximum. Shocker shots still cost
 15 energy. See [spy energy](../spec/equipment/spy-energy.md#current-openscct-behavior) for the current rules and

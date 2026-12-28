@@ -81,6 +81,28 @@ public sealed class HackTimeSessionOptionTests
     }
 
     [Fact]
+    public void The_cloak_switch_travels_is_saved_and_counts_only_in_alternate_mode()
+    {
+        AlternateRules off = (AlternateRules.Default with { On = true, CloakDisabled = true, ExtraHackSeconds = 30 }).WithKnockoutSeconds(12);
+        string line = new LobbySetup { Alternate = off }.ToOptions();
+        Assert.True(Encoding.UTF8.GetByteCount(line) < 512);
+        Assert.Equal(off, LobbySetup.FromOptions(line).Alternate);
+        Assert.Equal(off, JsonSerializer.Deserialize<AlternateRules>(JsonSerializer.Serialize(off)));
+        Assert.Contains("no spy cloak", off.Describe());
+
+        // On is the default, writes nothing and wins over an older setup.
+        string on = new LobbySetup().ToOptions();
+        Assert.DoesNotContain("SvmCloak", on);
+        Assert.False(LobbySetup.FromOptions(on, new LobbySetup { Alternate = off }).Alternate.CloakDisabled);
+
+        var pd = USPersistentData.CreateInitialized();
+        off.ApplyTo(pd, EGameMode.GM_Multi);
+        Assert.True(pd.CloakDisabled);
+        (off with { On = false }).ApplyTo(pd, EGameMode.GM_Multi);
+        Assert.False(pd.CloakDisabled);
+    }
+
+    [Fact]
     public void Older_rules_keep_the_stock_knock_out_grab_and_Shocker()
     {
         AlternateRules old = AlternateRules.FromOptions("?SvmAlt=11EEFFF4FF4", AlternateRules.Default);

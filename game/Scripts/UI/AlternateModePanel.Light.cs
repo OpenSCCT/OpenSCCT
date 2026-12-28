@@ -114,6 +114,9 @@ public partial class AlternateModePanel
             shocker.Explain("Off: spies can still draw and aim the Shocker, but it does not fire.");
             left.AddChild(lethal);
             left.AddChild(shocker);
+            LightOptionRow cloak = LightRow("SpyCloak", "Cloak", () => !_rules.CloakDisabled, on => _rules with { CloakDisabled = !on });
+            cloak.Explain("Off: spies cannot use the cloak in this match.");
+            left.AddChild(cloak);
         }
 
         for (int g = 0; g < gadgets.Count; g++)

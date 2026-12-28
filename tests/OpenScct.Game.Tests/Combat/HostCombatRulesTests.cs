@@ -1,12 +1,14 @@
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Combat;
+using OpenScct.Game.Equipment;
 using OpenScct.Game.SBase;
 using Xunit;
+using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.Tests.Combat;
 
-/// <summary>Alternate Mode's knock-out time, grabs that never kill and a Shocker that does not fire (docs/MENUS.md).</summary>
+/// <summary>Alternate Mode's knock-out time, grabs that never kill, a Shocker that does not fire and a cloak that stays off (docs/MENUS.md).</summary>
 public sealed class HostCombatRulesTests
 {
     private static (CombatScene Scene, SPlayerController SpyPc, SBasePawn Spy, SPlayerController MercPc, SBasePawn Merc) Pair(USPersistentData pd)
@@ -75,6 +77,33 @@ public sealed class HostCombatRulesTests
         gun.ServerFireWeaponWithLocation(spy.Location, 0, 0, 0);
         Assert.Equal(off, hits.Shots == 0);
         Assert.Same(gun, spy.MyWeapon);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_cloak_comes_on_only_while_the_host_allows_it(bool off)
+    {
+        USPersistentData pd = USPersistentData.CreateInitialized();
+        pd.CloakDisabled = off;
+        (_, _, SBasePawn spy, _, _) = Pair(pd);
+        SpyCloak.SetActive((SPawnAttaque)spy, true);
+        Assert.Equal(off ? 0 : 255, spy.DesiredGlassEffect);
+        // What a changed client would send past its own test.
+        PawnVision.SetDesiredGlassValue(spy, 255);
+        Assert.Equal(off ? 0 : 255, spy.DesiredGlassEffect);
+    }
+
+    [Fact]
+    public void A_suit_that_is_on_goes_off_with_the_rule()
+    {
+        (CombatScene scene, SPlayerController spyPc, SBasePawn spy, _, _) = Pair(USPersistentData.CreateInitialized());
+        SpyCloak.SetActive((SPawnAttaque)spy, true);
+        scene.Run(3f);
+        Assert.Equal(255, spy.DesiredGlassEffect);
+        spyPc.HostRules!.CloakDisabled = true;
+        scene.Run(3f);
+        Assert.Equal((0, 0), ((int)spy.DesiredGlassEffect, (int)spy.GlassEffect));
     }
 
     private sealed class CountingHitZones : IHitZones

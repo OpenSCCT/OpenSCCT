@@ -62,6 +62,10 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition")]
     public byte KnockoutTime { get; init; }
 
+    /// <summary>Spies cannot use the cloak. Set for off, so rules saved before it keep the cloak (every ability bit is taken).</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition")]
+    public bool CloakDisabled { get; init; }
+
     /// <summary><see cref="KnockoutTime"/> with the stock value filled in.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public int KnockoutSeconds => KnockoutTime == 0 ? USPersistentData.DefaultKnockoutSeconds : KnockoutTime;
@@ -225,6 +229,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
         pd.KnockoutSeconds = (byte)r.KnockoutSeconds;
         pd.NonLethalGrabs = r.Has(AlternateAbility.SpyNonLethalGrab);
         pd.ShockerDisabled = r.Has(AlternateAbility.SpyShockerDisabled);
+        pd.CloakDisabled = r.CloakDisabled;
     }
 
     /// <summary>
@@ -269,12 +274,14 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     /// line must stay under the control message's 512 bytes: <c>?SvmAlt=</c> then the original eleven hex digits and a trailing Spy gadget mask. The original fields are the switch (1),
     /// the abilities (4), the spy gadgets (2) and slots (1), the merc gadgets (2) and slots (1).
     /// Extra hack time follows as <c>?SvmHack=</c> seconds, only when it is not 0,
-    /// and the knock-out time as <c>?SvmKo=</c> seconds, only when it is not the stock 7; older versions ignore both.
+    /// and the knock-out time as <c>?SvmKo=</c> seconds, only when it is not the stock 7.
+    /// <c>?SvmCloak=0</c> follows only when the cloak is off. Older versions ignore all three.
     /// </summary>
     public string ToOptions() => string.Create(CultureInfo.InvariantCulture,
         $"?SvmAlt={(On ? 1 : 0):X1}{(int)Abilities:X4}{SpyGadgets:X2}{SpyGadgetCount:X1}{MercGadgets:X2}{MercGadgetCount:X1}{AdditionalSpyGadgets:X1}") +
         (ExtraHackSeconds > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmHack={ExtraHackSeconds}") : string.Empty) +
-        (KnockoutTime > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmKo={KnockoutTime}") : string.Empty);
+        (KnockoutTime > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmKo={KnockoutTime}") : string.Empty) +
+        (CloakDisabled ? "?SvmCloak=0" : string.Empty);
 
     /// <summary>Reads the rules from options (as <see cref="ToOptions"/> writes them); a missing or bad value keeps <paramref name="fallback"/>.</summary>
     public static AlternateRules FromOptions(string options, AlternateRules fallback)
@@ -297,6 +304,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
         {
             AdditionalSpyGadgets = additional,
             ExtraHackSeconds = (byte)Math.Clamp(UcOptions.GetIntOption(options!, "SvmHack", 0), 0, USPersistentData.MaxExtraHackSeconds),
+            CloakDisabled = UcOptions.GetIntOption(options!, "SvmCloak", 1) == 0,
         }.WithKnockoutSeconds(UcOptions.GetIntOption(options!, "SvmKo", USPersistentData.DefaultKnockoutSeconds)).Clamped();
     }
 
@@ -327,6 +335,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
 
         if (Has(AlternateAbility.SpyNonLethalGrab)) off.Add("no lethal spy grabs");
         if (Has(AlternateAbility.SpyShockerDisabled)) off.Add("no spy Shocker shots");
+        if (CloakDisabled) off.Add("no spy cloak");
         if (KnockoutTime > 0) off.Add(string.Create(CultureInfo.InvariantCulture, $"knock-out {KnockoutTime} s"));
 
         if (ExtraHackSeconds > 0)

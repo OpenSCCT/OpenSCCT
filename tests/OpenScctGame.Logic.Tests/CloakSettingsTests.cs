@@ -26,6 +26,17 @@ public sealed class CloakSettingsTests
         Assert.Contains("Svm.MineHackGadget", model.Options);
     }
 
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, false)] // The switch counts only with Alternate Mode on.
+    public void TheLoadoutPageSaysWhenTheHostSwitchedTheCloakOff(bool alternate, bool disabled, bool off)
+    {
+        var setup = new LobbySetup { Alternate = AlternateRules.Default with { On = alternate, CloakDisabled = disabled } };
+        Assert.Equal(off, GearMenuModel.ForLobby(0, setup, new LoadoutSettings())!.CloakOff);
+        Assert.False(GearMenuModel.ForLobby(1, setup, new LoadoutSettings())!.CloakOff);
+    }
+
     [Fact]
     public void OldCloakRestrictionBitDoesNotCountAsAnAvailableGadget()
     {

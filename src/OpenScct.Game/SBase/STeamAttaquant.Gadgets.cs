@@ -19,6 +19,9 @@ public partial class STeamAttaquant
     /// <summary>OpenSCCT: the Shocker can be drawn and aimed but does not fire (Alternate Mode).</summary>
     public bool ShockerDisabled;
 
+    /// <summary>OpenSCCT: spies cannot use the cloak (Alternate Mode).</summary>
+    public bool CloakDisabled;
+
     /// <summary>Takes the host's added rules.</summary>
     public void TakeRules(USPersistentData pd)
     {
@@ -27,6 +30,7 @@ public partial class STeamAttaquant
         KnockoutSeconds = pd.KnockoutSeconds;
         NonLethalGrabs = pd.NonLethalGrabs;
         ShockerDisabled = pd.ShockerDisabled;
+        CloakDisabled = pd.CloakDisabled;
     }
 
     public STeamAttaquant()

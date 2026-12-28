@@ -31,8 +31,8 @@ public sealed partial class SpyAi
     private float CloakSecondsLeft => Pawn is SPawnAttaque spy && spy.GlassEffectEnergyUsePerTick > 0f
         ? spy.EnergyLevel / spy.GlassEffectEnergyUsePerTick : 0f;
 
-    /// <summary>The suit would come on once he is slow enough: his hands are empty, it is dry, and nobody wears EMF.</summary>
-    private bool CloakPossible => Pawn is SPawnAttaque { CurrentRainVolume: null, bStickyShocking: false, WeaponLoaded: 0, bWeaponTransit: false, HandItem: null } &&
+    /// <summary>The suit would come on once he is slow enough: the host allows it, his hands are empty, it is dry, and nobody wears EMF.</summary>
+    private bool CloakPossible => Pc.HostRules is not { CloakDisabled: true } && Pawn is SPawnAttaque { CurrentRainVolume: null, bStickyShocking: false, WeaponLoaded: 0, bWeaponTransit: false, HandItem: null } &&
         Bot.Gadgets.Active == SpyGadgetAct.None && !InMelee && Goal is not (GShock or GDrop) && !WatchedInEmf();
 
     /// <summary>

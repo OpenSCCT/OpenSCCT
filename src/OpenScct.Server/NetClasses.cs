@@ -112,6 +112,7 @@ public static class NetClasses
         spyTeam.Properties.Add(new(nameof(STeamAttaquant.KnockoutSeconds), nameof(STeamAttaquant.KnockoutSeconds), RepLeafKind.Byte));
         spyTeam.Properties.Add(new(nameof(STeamAttaquant.NonLethalGrabs), nameof(STeamAttaquant.NonLethalGrabs), RepLeafKind.Bool));
         spyTeam.Properties.Add(new(nameof(STeamAttaquant.ShockerDisabled), nameof(STeamAttaquant.ShockerDisabled), RepLeafKind.Bool));
+        spyTeam.Properties.Add(new(nameof(STeamAttaquant.CloakDisabled), nameof(STeamAttaquant.CloakDisabled), RepLeafKind.Bool));
         registry.Extend<STeamAttaquant>(spyTeam);
         var hack = new RepExtension();
         hack.Properties.Add(new(nameof(MineHackGadget.HackPercent), nameof(MineHackGadget.HackPercent), RepLeafKind.Byte));

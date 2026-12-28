@@ -35,6 +35,9 @@ public partial class USPersistentData
     /// <summary>OpenSCCT: the Shocker can be drawn and aimed but does not fire.</summary>
     public bool ShockerDisabled;
 
+    /// <summary>OpenSCCT: spies cannot use the cloak.</summary>
+    public bool CloakDisabled;
+
     /// <summary>The engine's creation event: the lobby voice and friend flags, then the gameplay defaults.</summary>
     [Uc("Engine.PersistentData.Init", Sha1 = "6abb4052b6945f6af930b957bbb3e9ed305dae89")]
     [PortOf("uc:Engine.PersistentData:Init", Spec = "spec/equipment/loadouts.md#rules")]
@@ -78,6 +81,7 @@ public partial class USPersistentData
         KnockoutSeconds = DefaultKnockoutSeconds;
         NonLethalGrabs = false;
         ShockerDisabled = false;
+        CloakDisabled = false;
     }
 
     /// <summary>A settings object as the engine makes it (class defaults, then <see cref="Init"/>).</summary>
