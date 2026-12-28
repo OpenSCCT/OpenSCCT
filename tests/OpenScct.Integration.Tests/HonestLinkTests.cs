@@ -66,12 +66,18 @@ public sealed class HonestLinkTests(ITestOutputHelper output)
         long snapshots = match.Server.PawnStates!.SnapshotsSent;
 
         // One player's game hangs for half a second, later the server for a whole one. Nobody is dropped or slowed.
+        // The game's own loops report the ticks of a stall they do not make up for.
         Run(30, without: 2);
+        match.Bots[2].Session.SkipTicks(30);
         Run(5 * 60);
-        AssertUnused(match, NetGuard.LinkDisplayTimeHeld);
+        // Half a second and a slow link's jitter come close to the late input a server still plays: a step or two may go without.
+        NetGuard[] hung = [NetGuard.LinkDisplayTimeHeld, NetGuard.MoveWithoutInput, NetGuard.MoveLateInput];
+        AssertUnused(match, ping >= 250 ? hung : [NetGuard.LinkDisplayTimeHeld]);
+        Assert.InRange(match.Server.Driver.Guards[NetGuard.MoveWithoutInput], 0, 10);
         Run(60, server: false);
+        match.Server.Driver.SkippedTicks += 60;
         Run(5 * 60);
-        AssertUnused(match, NetGuard.LinkDisplayTimeHeld, NetGuard.LinkHitchBurst);
+        AssertUnused(match, ping >= 250 ? [.. hung, NetGuard.LinkHitchBurst] : [NetGuard.LinkDisplayTimeHeld, NetGuard.LinkHitchBurst]);
         Assert.Equal(8, match.Server.Players.Count);
         Assert.True(snapshots > 10_000, $"{snapshots}: the match was not played");
         Assert.All(match.Server.Players, p => Assert.True(p.Connection.IsLocal || p.Connection.SendRate == K.EnhancedMaxClientRate));
