@@ -135,13 +135,16 @@ public sealed class HumanTeammateTests(ITestOutputHelper output)
         person.Controller.SetViewRotation(new FRotator(0, facing ? 16384 : -16384, 0));
         bot.Tick();
         Assert.Equal(facing, world.HumanReport(person.Controller, 1, AiSight.Eye(person.Pawn), enemy.Pawn.Location));
+        // Once told he turns round and may see the enemy himself, so any tick with the report counts.
+        bool told = false;
         for (int i = 0; i < 1.2f * Sim.Hz; i++)
         {
             bot.Tick();
             rig.World.Step();
+            told |= bot.Memory.Contacts.Any(c => ReferenceEquals(c.Pawn, enemy.Pawn) && c.Source == AiContactSource.Told);
         }
 
-        Assert.Equal(facing, bot.Memory.Contacts.Any(c => ReferenceEquals(c.Pawn, enemy.Pawn) && c.Source == AiContactSource.Told));
+        Assert.Equal(facing, told);
         // A mark elsewhere says nothing about him.
         Assert.False(world.HumanReport(person.Controller, 1, AiSight.Eye(person.Pawn), V(0, 100, 0)));
     }
