@@ -57,7 +57,7 @@ public sealed class PoisonNetworkTests
         pawn.fPoisonned_HealthLostPerSecond = 0;
         Tick(60);
         CheckPoisoned(bot.Session);
-        CheckPoisoned(match.Bots[1].Session);
+        CheckPoisoned(match.Bots[1].Session, enemy: true);
 
         using var late = new ClientSession(network.Bind("late"), "server", clock.NowMicroseconds,
             new ClientSettings
@@ -109,11 +109,12 @@ public sealed class PoisonNetworkTests
             Assert.True(pawn.bPoisonned);
         }
 
-        void CheckPoisoned(ClientSession client)
+        void CheckPoisoned(ClientSession client, bool enemy = false)
         {
             var copy = Copy(client, pawn);
             Assert.True(copy.bPoisonned);
-            Assert.Equal(pawn.Health, copy.Health);
+            // An enemy's machine is told that he lives, not how badly he is hurt.
+            Assert.Equal(enemy ? 100 : pawn.Health, copy.Health);
             Assert.Same(Copy(client, source), copy.PoisonnedBy);
             Assert.NotEqual(ENetRole.ROLE_Authority, copy.Role);
             int health = copy.Health;

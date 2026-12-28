@@ -104,7 +104,7 @@ public sealed class HonestLinkTests(ITestOutputHelper output)
             new ServerSettings
             {
                 SpawnWalkers = false, Profile = NetProfile.Enhanced,
-                Net = new NetDriverSettings { UpdateGate = NetUpdateGate.Always, MaxClientRate = 18_000 },
+                Net = new NetDriverSettings { UpdateGate = NetUpdateGate.Always, MaxClientRate = 13_000 },
             }, new ClientSettings { Gameplay = true });
         Level level = rig.Server.World.Level;
         level.SetService(new MovementService());
@@ -116,7 +116,7 @@ public sealed class HonestLinkTests(ITestOutputHelper output)
             slot.Connection.Actor = pc;
         };
         var pawns = new List<SPawnAttaque>();
-        for (int i = 0; i < 16; i++)
+        for (int i = 0; i < 24; i++)
         {
             var pawn = level.Spawn<SPawnAttaque>()!;
             pawn.bAlwaysRelevant = true;
