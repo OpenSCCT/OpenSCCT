@@ -18,6 +18,8 @@ public sealed partial class SpyAi
         NewErrandLife(now);
         if (exposure > 0.1f || now - Bot.HurtAt < AiErrandK.AfterHurtSeconds || Pawn.Physics != EPhysics.PHYS_Walking ||
             Pawn.CarriedFlag is not null || Bot.Gadgets.Active != SpyGadgetAct.None || AtTerminal && !AtErrand || MercsAbout(now)) return 0f;
+        // No detours with the clock against him, nor while the other spy counts on him.
+        if (Errand == AiErrand.None && (Nerve > 0.35f || Plays.IsHelper(Bot, now))) return 0f;
         if (Errand == AiErrand.None && _target is { } target && Goal == GHack && (target.Location - Pawn.Location).SizeSquared() < 700f * 700f) return 0f;
         return ErrandChoice(now);
     }

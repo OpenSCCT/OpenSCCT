@@ -30,7 +30,6 @@ public sealed class ResultsLightSmoke : SmokeTest
     private static readonly string[] States = ["won", "earned", "full", "plain", "deathmatch", "kept", "timeline", "unfinished"];
 
     private readonly List<string> _problems = [];
-    private UiLook _before;
     private int _state, _size, _frames, _stage;
     private bool _watched;
 
@@ -45,8 +44,6 @@ public sealed class ResultsLightSmoke : SmokeTest
         {
             case 0:
                 if (!AccountSettings.Isolated) return SmokeResult.Fail("this check needs isolated settings");
-                _before = UiStyle.Look;
-                UiStyle.Look = UiLook.Light;
                 return Go(1);
             case 1:
                 if (_frames == 1) Open(tree, States[_state], Sizes[_size]);
@@ -202,7 +199,6 @@ public sealed class ResultsLightSmoke : SmokeTest
         if (_frames < SettleFrames * 4) return SmokeResult.Running;
         Press(Round(tree)!, "Watch");
         Expect(_watched, "Watch demo did nothing");
-        UiStyle.Look = _before;
         MenuDashboardService.Get(tree).SetPreview(null);
         return _problems.Count == 0
             ? SmokeResult.Pass($"{States.Length} states at {Sizes.Length} window sizes, choosing a player, the timeline and the keys")

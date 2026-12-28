@@ -142,7 +142,7 @@ public sealed class PlayerSlot
     /// <summary>Free for the code that owns the session (an online session keeps its player record here).</summary>
     public object? Tag { get; set; }
 
-    /// <summary>When the player logged in, and the last loading beat (<see cref="LoadingBeat"/>) of his load, or -1.</summary>
+    /// <summary>When the player logged in, and the last loading beat (<see cref="ITransport.LoadingBeats"/>) of his load, or -1.</summary>
     internal long LoginTime { get; init; }
 
     internal long LastBeat { get; set; } = -1;

@@ -316,6 +316,27 @@ public sealed class OnlineUdpTests
     }
 
     [Fact]
+    public async Task AHostThatHidesItsAddressIsPlayedThroughTheRelayAndNobodyIsToldTheAddress()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using MasterHost master = await MasterHost.StartAsync(MasterTests.LocalOptions(Key), cancellationToken: ct);
+        using var browser = new MasterClient(master.HttpAddress, Key);
+        var clock = new WallClock();
+        (OnlineServer server, _) = Dedicated(master, new MasterLinkSettings { Url = master.HttpAddress, InviteKey = Key, HideAddress = true }, clock: clock);
+        using var rig = new OnlineRig(server, clock);
+        ServerEntry entry = WaitListed(rig, browser, e => e.Reachability == Reachability.RelayOnly);
+        Assert.Equal(string.Empty, entry.Address);
+        Assert.Equal(0, entry.Port);
+        JoinResponse join = await browser.JoinAsync(entry.Id, ct);
+        Assert.Null(join.Direct);
+        Assert.Null(join.PunchToken);
+        Assert.Empty(join.Candidates);
+        OnlineClient player = JoinListed(rig, browser, entry, OnlineRig.ClientSettings("Player", 0), ConnectPath.Auto);
+        Assert.True(rig.RunUntil(() => player.State == OnlineClientState.Lobby, 20), string.Join(" / ", player.ConnectLog) + " " + player.Error);
+        Assert.Equal(ConnectKind.Relay, player.ConnectedVia!.Kind);
+    }
+
+    [Fact]
     public async Task ANatPunchThroughTheIntroducerReachesTheHost()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

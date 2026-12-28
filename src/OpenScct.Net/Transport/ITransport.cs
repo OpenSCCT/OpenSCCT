@@ -64,7 +64,7 @@ public interface ITransport : IDisposable
     {
     }
 
-    /// <summary>How many loading beats (<see cref="LoadingBeat"/>) an endpoint sent so far.</summary>
+    /// <summary>How many loading beats (<see cref="LoadingBeatSender"/>) an endpoint sent so far.</summary>
     int LoadingBeats(EndpointId endpoint) => 0;
 
     /// <summary>

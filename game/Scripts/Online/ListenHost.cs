@@ -162,7 +162,7 @@ public sealed class ListenHost : IDisposable
                 // The lobby's Ban keeps a banned player out for the rest of this hosting (no file: nothing is kept after).
                 Bans = new BanList(null, static () => DateTimeOffset.UtcNow),
                 Master = request.MasterUrl is { Length: > 0 } url
-                    ? new MasterLinkSettings { Url = url, InviteKey = request.InviteKey, Listed = request.Listed }
+                    ? new MasterLinkSettings { Url = url, InviteKey = request.InviteKey, Listed = request.Listed, HideAddress = OnlineSettings.Current.HostHideAddress }
                     : null,
             };
             var server = new OnlineServer(composite, settings, clock.NowMicroseconds, udp);

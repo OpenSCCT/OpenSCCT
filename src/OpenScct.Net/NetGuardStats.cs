@@ -12,8 +12,8 @@ public enum NetGuard
     /// <summary>A connection was refused: too many peers of one address.</summary>
     PeersPerAddress,
 
-    /// <summary>A connection has to wait: too many peers are still logging in.</summary>
-    StrangersWait,
+    /// <summary>A full server dropped one of many peers of an address that never logged in, for a newcomer.</summary>
+    StrangerMadeRoom,
 
     /// <summary>A peer that never logged in was dropped.</summary>
     StrangerDropped,

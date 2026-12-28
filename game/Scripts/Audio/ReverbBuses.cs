@@ -32,16 +32,13 @@ public sealed partial class ReverbBuses : IDisposable
     private readonly List<string> _owned = [];
     private readonly List<AudioEffect> _effects = [];
     private readonly AudioEffect? _effect;
-    private readonly AudioEffectAmplify? _browserGain;
-    private readonly bool _browser;
     private EaxEnvironment? _applied;
     private EaxEnvironment? _selected;
     private bool _decided;
     private bool _disposed;
 
-    public ReverbBuses(MapAudioDoc? map, bool sourceRooms = false, bool browserBackend = false)
+    public ReverbBuses(MapAudioDoc? map, bool sourceRooms = false)
     {
-        _browser = browserBackend || OperatingSystem.IsBrowser();
         Ensure(WorldBus);
         Ensure(FlatBus);
         Ensure(MusicBus);
@@ -50,26 +47,20 @@ public sealed partial class ReverbBuses : IDisposable
         Ensure(MenuSoundBus);
         NativeAvailable = ClassDB.ClassExists(EffectClass) && ClassDB.ClassExists(FilterClass);
         if (map is null) return;
-        if (!NativeAvailable && !_browser)
+        if (!NativeAvailable)
             throw new InvalidOperationException("SCCT EAX audio extension is missing. Run tools/audio/Build-NativeAudio.ps1 before loading map audio.");
         foreach (MapSoundZone zone in map.Zones.Values)
             if (zone.Effect.Count > 0) _environments[zone.Id] = EaxEnvironment.FromParameters(zone.Effect);
         EnvironmentBus = NewBus("SvmReverb" + _id.ToString(CultureInfo.InvariantCulture), "Master");
         AudioServer.SetBusVolumeDb(AudioServer.GetBusIndex(EnvironmentBus),
             AudioServer.GetBusVolumeDb(AudioServer.GetBusIndex(WorldBus)));
-        _effect = _browser ? new AudioEffectReverb { Dry = 0, Wet = 1 } : Create(EffectClass);
+        _effect = Create(EffectClass);
         _effects.Add(_effect);
         AudioServer.AddBusEffect(AudioServer.GetBusIndex(EnvironmentBus), _effect);
-        if (_browser)
-        {
-            _browserGain = new AudioEffectAmplify();
-            _effects.Add(_browserGain);
-            AudioServer.AddBusEffect(AudioServer.GetBusIndex(EnvironmentBus), _browserGain);
-        }
         if (!Configure(EaxEnvironment.DriverDefault))
             throw new InvalidOperationException("Could not initialize EAX driver defaults.");
         _applied = EaxEnvironment.DriverDefault;
-        if (sourceRooms && !_browser) CreateSourceRooms();
+        if (sourceRooms) CreateSourceRooms();
     }
 
     public bool NativeAvailable { get; }
@@ -77,7 +68,7 @@ public sealed partial class ReverbBuses : IDisposable
     public EaxEnvironment? CurrentEnvironment => _applied;
     public int ReverbBusCount => _effect is null ? 0 : 1;
     public int ZoneCount => _environments.Count;
-    public string BackendVersion => _effect is null ? "dry" : _browser ? "Browser Godot reverb (EAX approximation)" : _effect.Call("backend_version").AsString();
+    public string BackendVersion => _effect is null ? "dry" : _effect.Call("backend_version").AsString();
     public string BusForZone(string? zoneId) => EnvironmentBus ?? WorldBus;
 
     public void SetEnvironment(string? zoneId)
@@ -104,20 +95,20 @@ public sealed partial class ReverbBuses : IDisposable
 
     public EaxSourceRoute? CreateSourceRoute(int voice)
     {
-        if (!NativeAvailable && !_browser) return null;
-        if (!_browser && !ClassDB.ClassExists(BinauralClass))
+        if (!NativeAvailable) return null;
+        if (!ClassDB.ClassExists(BinauralClass))
             throw new InvalidOperationException("SCCT headphone audio extension is outdated. Rebuild native audio.");
         string suffix = _id.ToString(CultureInfo.InvariantCulture) + "_" + voice.ToString(CultureInfo.InvariantCulture);
         string dry = NewBus("SvmEaxDry" + suffix, WorldBus);
         string wet = NewBus("SvmEaxSend" + suffix, EnvironmentBus ?? WorldBus);
-        AudioEffect direct = _browser ? new AudioEffectHighShelfFilter { Resonance = 0.5f } : Create(FilterClass);
-        AudioEffect room = _browser ? new AudioEffectHighShelfFilter { Resonance = 0.5f } : Create(FilterClass);
-        AudioEffect? binaural = _browser ? null : Create(BinauralClass);
+        AudioEffect direct = Create(FilterClass);
+        AudioEffect room = Create(FilterClass);
+        AudioEffect binaural = Create(BinauralClass);
         _effects.Add(direct);
         _effects.Add(room);
-        if (binaural is not null) _effects.Add(binaural);
+        _effects.Add(binaural);
         AudioServer.AddBusEffect(AudioServer.GetBusIndex(dry), direct);
-        if (binaural is not null) AudioServer.AddBusEffect(AudioServer.GetBusIndex(dry), binaural);
+        AudioServer.AddBusEffect(AudioServer.GetBusIndex(dry), binaural);
         AudioServer.AddBusEffect(AudioServer.GetBusIndex(wet), room);
         var route = new EaxSourceRoute(dry, wet, direct, room, binaural);
         _routes.Add(route);
@@ -137,23 +128,8 @@ public sealed partial class ReverbBuses : IDisposable
         return result;
     }
 
-    private bool Configure(EaxEnvironment environment)
-    {
-        if (_effect is not AudioEffectReverb reverb)
-            return _effect?.Call("configure_eax", environment.ToEaxArray()).AsBool() == true;
-        // Browser builds cannot load the native Creative-compatible DSP extension. Preserve the routing,
-        // authored room strength, distance sends, HF filtering and tail lifetime with built-in effects.
-        // Freeverb's decay/early-reflection model is an approximation of the EAX environment.
-        float[] values = environment.ToArray();
-        float feedback = MathF.Exp(-6.907755f * 0.03f / Math.Max(0.1f, environment.DecayTime));
-        reverb.RoomSize = Math.Clamp((feedback - 0.7f) / 0.28f, 0, 1);
-        reverb.Damping = Math.Clamp(1 - values[6] * MathF.Sqrt(values[3]), 0, 1);
-        reverb.Spread = Math.Clamp(values[1], 0, 1);
-        reverb.PredelayMsec = Math.Clamp(values[9] * 1000, 20, 500);
-        reverb.PredelayFeedback = Math.Clamp(values[19], 0, 0.8f);
-        if (_browserGain is not null) _browserGain.VolumeDb = Mathf.LinearToDb(Math.Max(0.0001f, values[2] * values[13]));
-        return true;
-    }
+    private bool Configure(EaxEnvironment environment) =>
+        _effect?.Call("configure_eax", environment.ToEaxArray()).AsBool() == true;
 
     private static AudioEffect Create(string name) => ClassDB.Instantiate(name).AsGodotObject() as AudioEffect ??
         throw new InvalidOperationException("Could not create native SCCT audio effect " + name);

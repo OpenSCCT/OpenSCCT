@@ -203,8 +203,8 @@ prediction resets and state gaps. Listen hosts also detect a client's high ping.
 configurable 0–10 seconds after recovery (three seconds by default), with sampling continuing while hidden.
 
 The `telemetry` smoke checks graph geometry and viewport bounds from 320×240 to 4K, all positions and scale
-extremes, opacity, metric toggles, issue visibility/hold/recovery and reconnect behavior. `options` exercises the
-actual selectors and sliders through draft, Apply and Defaults. Settings tests cover older profiles, independent
+extremes, opacity, metric toggles, issue visibility/hold/recovery and reconnect behavior. `options-light` exercises
+every setting. Settings tests cover older profiles, independent
 round trips/deep clones, invalid values and missing groups.
 
 **Merc shock immunity (OpenSCCT addition).** A compact amber crossed-lightning icon, `SHOCK IMMUNE` countdown
@@ -331,7 +331,7 @@ host of a network game) and Quit Session (End session, Cancel, Quit Game). The m
 the player's controls stop and the pointer is freed while the menu is open, and keys are ignored for its first half
 second. `InGameMenuModel` (Godot-free, unit tested) holds the rules, `UI/InGameMenu` draws them in the front end's style
 (the original's GUI pages are not Magma pages) and `Play/PlayMenu` opens it and carries out leaving, the lobby and
-quitting. Smoke test: `play-menu` (real key and mouse events through the play scene).
+quitting. Smoke test: `ingame-light` (real key and mouse events through the play scene).
 
 ## Text chat
 
@@ -617,8 +617,7 @@ HUD. `HudOptions` holds the slice switches.
 
 `Boot` opens the main menu unless a smoke test or `--svm-map` runs. Screens are built in code and switched with
 `FrontEnd`: main menu, options (`FrontEnd.ShowOptions` opens `OptionsMenu`), lobby (`LocalLobby` fills the 2v2 with
-bots), results (`P_EndGame`'s banner, then the scores, Rematch and Main menu). The old `UI/OptionsScreen` is no
-longer opened.
+bots), results (`P_EndGame`'s banner, then the scores, Rematch and Main menu).
 
 ## Smoke test
 

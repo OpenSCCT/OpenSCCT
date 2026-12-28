@@ -71,7 +71,7 @@ duplicate and reorder; everything else is done above it.
   | D | 250 ms | 0 | 5% | 2% | 2% (50 ms) |
 
 - `LiteNetLibTransport`: UDP through LiteNetLib's lightweight manager, unreliable delivery only, a fixed
-  1232-byte MTU and datagrams of at most 1200 bytes. Events are collected on the caller's thread inside
+  1232-byte MTU and datagrams of at most 1176 bytes, encrypted. Events are collected on the caller's thread inside
   `TryReceive`. `Listen(port, max, loopbackOnly)` and `CreateClient(loopbackOnly)`; tests bind to
   127.0.0.1 and ::1 only.
 - `CompositeTransport`: several transports seen as one by a server, for a listen server that takes its
@@ -261,8 +261,7 @@ C keeps 85% within 5 uu, 99.5% within 15 uu and stays under 25 uu.
   them. Neither changes what reaches the game, but the UE2 behaviour should be checked in Ghidra
   (`UNetConnection::ReceivedPacket`) before deciding whether to match it.
 - No partial bunches: every bunch must fit in one packet.
-- No packet encryption or signing: the connection salt stops blind spoofing (see "Packets"), but someone who sees
-  the traffic (on the path) can still forge packets.
+- Encryption is the UDP transport's ([secure-transport.md](../spec/net/secure-transport.md)). The loopback transport has none.
 - Relevancy: always relevant, owned or visible actors (`NetDriver.IsNetRelevantFor`). Still to port: UE2
   `IsNetRelevantFor` (line of sight, distance), priority sorting under the rate limit, `RelevantTimeout`
   before closing a channel, bNetTemporary and torn-off actors.

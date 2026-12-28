@@ -9,7 +9,7 @@ namespace OpenScctGame.UI;
 
 /// <summary>
 /// The Random map window in the "In the light" look (docs/MENUS.md): the playlists at the left and the reel beside them. The
-/// draw is the other look's: the session's own map only comes up when there is no other.
+/// draw only gives the session's own map when there is no other.
 /// </summary>
 public partial class RandomMapDialog
 {

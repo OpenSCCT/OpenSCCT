@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using OpenScctGame.UI;
 
@@ -22,8 +23,9 @@ public sealed class LinuxSetupSmoke : SmokeTest
         }
 
         if (context.Tree.CurrentScene != _screen ||
-            _screen.FindChild("SteamInstructions", true, false) is not Label hint ||
-            !hint.Text.Contains("Steam") || !hint.Text.Contains("Modernisations") ||
+            _screen.FindChild("SteamInstructions", true, false) is not { } steps ||
+            string.Join(" ", steps.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text)) is not { } hint ||
+            !hint.Contains("Steam") || !hint.Contains("Modernisations") ||
             _screen.FindChild("Quit", true, false) is not Button { Disabled: false } ||
             _screen.FindChildren("*", "Button", true, false).Count != 1)
             return SmokeResult.Fail("missing offline Steam setup instructions or unexpected download action");

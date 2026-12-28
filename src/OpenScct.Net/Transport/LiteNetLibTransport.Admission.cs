@@ -19,10 +19,10 @@ public sealed partial class LiteNetLibTransport
     public const int MaxPeersPerAddress = 64;
 
     /// <summary>
-    /// Peers of one address that may wait for their login at once. The next ones are not refused: their games ask
-    /// again every half second, and a login takes about four round trips.
+    /// While a slot is free nobody waits for one. When all are taken, an address with more than this many connections
+    /// that have not logged in loses its oldest to a newcomer from elsewhere.
     /// </summary>
-    public const int MaxStrangersPerAddress = 16;
+    public const int MaxStrangersPerAddress = 8;
 
     /// <summary>
     /// Slots for builds from before the return-path check. They cannot play here (their protocol differs), but they
@@ -57,8 +57,8 @@ public sealed partial class LiteNetLibTransport
     private long _strangerSweepAt;
 
     /// <summary>
-    /// Set by a server that calls <see cref="Admit"/> for every player it lets in: connections it never admits are few
-    /// (<see cref="MaxStrangersPerAddress"/>, three quarters of the slots in all) and are dropped after <see cref="StrangerSeconds"/>.
+    /// Set by a server that calls <see cref="Admit"/> for every player it lets in: connections it never admits make room
+    /// when it is full (<see cref="MaxStrangersPerAddress"/>) and are dropped after <see cref="StrangerSeconds"/>.
     /// </summary>
     public bool RequiresAdmission { get; set; }
 
@@ -160,7 +160,7 @@ public sealed partial class LiteNetLibTransport
             return;
         }
 
-        if (_links.Links.Count + _links.Accepting.Count >= _maxConnections)
+        if (_links.Links.Count + _links.Accepting.Count >= _maxConnections && !MakeRoom(relayed ? null : address))
         {
             _links.Refuse(hello.From, hello.Core, "The server is full.");
             return;
@@ -173,19 +173,12 @@ public sealed partial class LiteNetLibTransport
             return;
         }
 
-        // The waiting ones get no answer: they say hello again every half second, and by then someone has logged in or
-        // been dropped. Relayed players all come from the relay's one address, so no limit per address can apply; the
+        // One that waits gets no answer: it says hello again every half second, and by then someone has logged in or been
+        // dropped. Relayed players all come from the relay's one address, so no limit per address can apply; the
         // master limits them per player's address and per server. They leave a few slots to direct players.
         if (RequiresAdmission && relayed && RelayedStrangers() >= Math.Max(MaxLegacyPeers, _maxConnections - MaxLegacyPeers))
         {
             Guards.Count(NetGuard.RelayStrangersWait);
-            return;
-        }
-
-        if (RequiresAdmission && limited &&
-            (Count(address, strangers: true) >= MaxStrangersPerAddress || Count(null, strangers: true) >= MaxStrangers))
-        {
-            Guards.Count(NetGuard.StrangersWait);
             return;
         }
 
@@ -205,7 +198,47 @@ public sealed partial class LiteNetLibTransport
         }
     }
 
-    private int MaxStrangers => Math.Max(MaxLegacyPeers, _maxConnections * 3 / 4);
+    /// <summary>
+    /// The server is full: drops the oldest direct connection that never logged in of the address that has the most of
+    /// them, when they are too many to be a group of players and the newcomer (null: relayed) is from elsewhere.
+    /// </summary>
+    private bool MakeRoom(IPAddress? newcomer)
+    {
+        if (!RequiresAdmission)
+        {
+            return false;
+        }
+
+        SecureLink? oldest = null;
+        int most = MaxStrangersPerAddress;
+        foreach (SecureLink link in _links.Links)
+        {
+            if (link is { Admitted: false, Counted: { } address } && !address.Equals(newcomer) &&
+                Count(address, strangers: true) is var n && (n > most || (n == most && oldest is not null && link.Id < oldest.Id)))
+            {
+                most = n;
+                oldest = link;
+            }
+        }
+
+        if (oldest is null)
+        {
+            return false;
+        }
+
+        Guards.Count(NetGuard.StrangerMadeRoom);
+        Disconnect(new EndpointId(oldest.Id));
+        return true;
+    }
+
+    /// <summary>A client on one address of this machine, so a test can be two addresses.</summary>
+    internal static LiteNetLibTransport CreateClientOn(IPAddress address)
+    {
+        var transport = new LiteNetLibTransport(DefaultConnectionKey, maxConnections: 1, identity: null, wire: null) { LoopbackOnly = true };
+        transport._manager.Start(address, IPAddress.IPv6Loopback, 0);
+        transport._timer.Change(TickMilliseconds, TickMilliseconds);
+        return transport;
+    }
 
     /// <summary>Direct connections of an address (or of all), only those not let in yet when <paramref name="strangers"/> is set.</summary>
     private int Count(IPAddress? address, bool strangers)

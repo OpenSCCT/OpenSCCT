@@ -104,7 +104,7 @@ public sealed class AiDevices
 
     public bool ClaimedByMate(SInteractObject entry, AiController bot, float now) =>
         _claims.TryGetValue(entry, out (AiController Bot, float Until) claim) && now < claim.Until &&
-        !ReferenceEquals(claim.Bot, bot) && claim.Bot.Team == bot.Team;
+        !ReferenceEquals(claim.Bot, bot) && claim.Bot.Team == bot.Team && !_world.FreeForAll;
 
     /// <summary>The team has pressed <paramref name="button"/>: it is not pressed again, nor undone, for a while.</summary>
     public void Used(SInterrupteur button, int team, float now) => _rest[team & 1][button.Event] = now + AiDeviceK.TeamRestSeconds;
@@ -250,10 +250,12 @@ public sealed class AiDevices
         _ => 0f,
     };
 
-    internal static bool HurtsSpies(SDamageVolume volume)
+    internal static bool HurtsSpies(SDamageVolume volume) => Hurts(volume, spy: true);
+
+    internal static bool Hurts(SDamageVolume volume, bool spy)
     {
         if (volume.DamagedClass.IsNone) return true;
-        for (UcClassInfo? type = SPawnAttaque_1Mesh.UcMeta.Class; type is not null; type = type.Super)
+        for (UcClassInfo? type = spy ? SPawnAttaque_1Mesh.UcMeta.Class : SPAWNDEFENSE.UcMeta.Class; type is not null; type = type.Super)
             if (string.Equals(type.Path, volume.DamagedClass.Path, StringComparison.OrdinalIgnoreCase)) return true;
         return false;
     }
@@ -290,6 +292,7 @@ public sealed class AiDevices
     /// <summary>True when a living pawn of <paramref name="side"/> (0 spies, 1 mercs) other than nobody stands in or right by a hazard.</summary>
     internal bool TeamInHazard(IReadOnlyList<SDamageVolume> hazards, int side)
     {
+        if (_world.FreeForAll) return false;
         foreach (SBasePawn pawn in _world.Level.DynamicActors<SBasePawn>())
         {
             if (pawn.bDeleteMe || pawn.Health <= 0 || (pawn is SPAWNDEFENSE ? 1 : 0) != side) continue;

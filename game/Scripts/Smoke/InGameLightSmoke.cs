@@ -42,7 +42,6 @@ public sealed class InGameLightSmoke : SmokeTest
 
     private readonly List<string> _problems = [];
     private readonly List<InGameMenuAction> _acted = [];
-    private UiLook _before;
     private MapCatalog _maps = null!;
     private Control? _world;
     private InGameMenu? _menu;
@@ -62,8 +61,6 @@ public sealed class InGameLightSmoke : SmokeTest
         {
             case 0:
                 if (!AccountSettings.Isolated) return SmokeResult.Fail("this check needs isolated settings");
-                _before = UiStyle.Look;
-                UiStyle.Look = UiLook.Light;
                 _maps = OnlineService.Get(tree).Catalog.Maps;
                 _map = new[] { "SteeE", "AquaE" }.FirstOrDefault(m => _maps.FindMap(m) is not null) ?? _maps.RotationMaps().First();
                 return Go(1);
@@ -116,7 +113,6 @@ public sealed class InGameLightSmoke : SmokeTest
     private SmokeResult Finish(SceneTree tree)
     {
         Clear();
-        UiStyle.Look = _before;
         MenuDashboardService.Get(tree).SetPreview(null);
         return _problems.Count == 0
             ? SmokeResult.Pass($"{States.Length} states at {Sizes.Length} window sizes, a live resize, the join form, a stopped join and a round with its menu")

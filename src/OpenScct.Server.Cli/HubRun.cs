@@ -157,7 +157,7 @@ internal static class HubRun
         {
             master = new MasterLinkSettings
             {
-                Url = f.Url, InviteKey = f.InviteKey, ServerKey = f.ServerKey, NatPunch = f.NatPunch, Relay = f.Relay,
+                Url = f.Url, InviteKey = f.InviteKey, ServerKey = f.ServerKey, NatPunch = f.NatPunch, HideAddress = f.HideAddress, Relay = f.Relay,
                 Listed = f.Listed && !options.Unlisted, Region = options.Region ?? f.Region ?? string.Empty,
             };
         }

@@ -13,7 +13,7 @@ namespace OpenScctGame.UI;
 
 /// <summary>
 /// Alternate rules in the "In the light" look (docs/MENUS.md): each side's abilities and gadgets as rows that are on or off,
-/// and what holds for both sides under them. Everyone but the host reads them. The rules are the other look's.
+/// and what holds for both sides under them. Everyone but the host reads them.
 /// </summary>
 public partial class AlternateModePanel
 {

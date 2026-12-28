@@ -92,6 +92,9 @@ public sealed class OnlineSettings
     /// <summary>Map the host's game port on the router (rl:net.upnp).</summary>
     public bool HostUpnp { get; set; } = true;
 
+    /// <summary>Hosted games and hubs keep this PC's address from the players: they come through the relay only.</summary>
+    public bool HostHideAddress { get; set; }
+
     public string HostPassword { get; set; } = string.Empty;
 
     /// <summary>Only signed-in players (with the master's ticket) may join the hosted game.</summary>
@@ -162,6 +165,7 @@ public sealed class OnlineSettings
             s.HostBots = file.GetValue("host", "bots", s.HostBots).AsString();
             s.HostListed = file.GetValue("host", "listed", s.HostListed).AsBool();
             s.HostOffline = file.GetValue("host", "offline", s.HostOffline).AsBool();
+            s.HostHideAddress = file.GetValue("host", "hide_address", s.HostHideAddress).AsBool();
             s.HostUpnp = file.GetValue("host", "upnp", s.HostUpnp).AsBool();
             s.HubListed = file.GetValue("hub", "listed", s.HubListed).AsBool();
             s.HostPassword = file.GetValue("host", "password", s.HostPassword).AsString();
@@ -216,6 +220,7 @@ public sealed class OnlineSettings
         file.SetValue("host", "listed", HostListed);
         file.SetValue("host", "offline", HostOffline);
         file.SetValue("host", "upnp", HostUpnp);
+        file.SetValue("host", "hide_address", HostHideAddress);
         file.SetValue("hub", "listed", HubListed);
         file.SetValue("host", "password", HostPassword);
         file.SetValue("host", "require_accounts", HostRequireAccounts);

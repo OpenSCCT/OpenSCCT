@@ -10,8 +10,7 @@ using OpenScctGame.Options;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// Join with IP in the "In the light" look (docs/MENUS.md): one of the ways to join, under the bar's Play. The fields and the
-/// join are those of the other look.
+/// Join with IP in the "In the light" look (docs/MENUS.md): one of the ways to join, under the bar's Play.
 /// </summary>
 public partial class JoinWithIpScreen
 {
@@ -25,13 +24,11 @@ public partial class JoinWithIpScreen
     private MenuDashboardService? _data;
     private IDisposable? _watch;
     private Vector2? _fitted;
-    private bool _light;
 
-    protected override Vector2 ResponsiveReference => _light ? new(1600f, 900f) : base.ResponsiveReference;
+    protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
     private void BuildLight()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         OpenScct.Server.MapCatalog maps = OnlineService.Get(GetTree()).Catalog.Maps;
         _backdrop = new LightBackdrop(MainMenu.BackdropMaps.Select(m => MapImages.Loading(maps, m, merc: false, seed: 0)).FirstOrDefault(p => p is not null));
@@ -165,7 +162,6 @@ public partial class JoinWithIpScreen
     public override void _Process(double delta)
     {
         base._Process(delta);
-        if (!_light) return;
         FitLight();
         _keys!.ShowKeys(_topBar!.PadInUse && SettingsStore.Current.Pad.Enabled);
         if (IsVisibleInTree() && GetViewport().GuiGetFocusOwner() is null) Address!.GrabFocus();
@@ -177,7 +173,7 @@ public partial class JoinWithIpScreen
     /// </summary>
     public override void _Input(InputEvent @event)
     {
-        if (!_light || !IsVisibleInTree() || IsQueuedForDeletion()) return;
+        if (!IsVisibleInTree() || IsQueuedForDeletion()) return;
         int at = _fields.FindIndex(f => f.Field.HasFocus());
         bool down = @event.IsActionPressed("ui_down");
         if (at >= 0 && (down || (at > 0 && @event.IsActionPressed("ui_up"))))

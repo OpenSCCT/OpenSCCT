@@ -28,7 +28,6 @@ public partial class MenuDashboardService : Node
     public MenuDashboardFeed<ChangelogResponse> Changelog => _preview?.Changelog ?? _changelog.View;
     public string Announcement => Status.Value?.Announcement ?? string.Empty;
     public AccountInfo? Account => _preview is { } preview ? preview.Account : _accounts?.Account;
-    public bool AccountStale => _preview is { } preview ? preview.AccountStale : Account is not null && _accounts?.RefreshFailed == true;
     public bool SignedIn => _preview is { } preview ? preview.Account is not null : AccountSettings.Current.SignedIn;
 
     public static MenuDashboardService Get(SceneTree tree)
@@ -125,5 +124,4 @@ public partial class MenuDashboardService : Node
             _owner = null;
         }
     }
-
 }

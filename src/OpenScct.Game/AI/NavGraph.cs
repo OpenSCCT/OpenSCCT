@@ -52,6 +52,15 @@ public enum NavEdgeKind : byte
 
     /// <summary>Climb a pipe, cross a bar and continue onto a zip line without touching floor.</summary>
     PipeToBarToZip = 14,
+
+    /// <summary>
+    /// Stand against a step too high to walk up, jump and hold forward: onto a crate or a low wall, and for spies onto
+    /// a low ledge (LG) by the waist. Added to a loaded graph (<see cref="NavHops"/>), never stored in one.
+    /// </summary>
+    HopUp = 15,
+
+    /// <summary>Ride a lift to another floor (<see cref="NavLifts"/>). Added for a match, never stored.</summary>
+    Lift = 16,
 }
 
 /// <summary>A node: a floor point where the walker fits, standing or only crouched.</summary>
@@ -253,6 +262,9 @@ public sealed class NavGraph
             yield return (_edgeTo[e], _edgeKind[e], _edgeCost[e], _edgeLink[e]);
         }
     }
+
+    /// <summary>The index of the first edge from node <paramref name="n"/>: the edges of <see cref="EdgesOf"/> follow it in order.</summary>
+    internal int FirstEdge(int n) => _edgeStart[n];
 
     /// <summary>Number of links of each kind.</summary>
     public int CountLinks(NavEdgeKind kind)
@@ -457,6 +469,9 @@ public sealed class NavGraph
         }
 
         internal int PenaltyCalls;
+
+        /// <summary>The penalty the search was told for node <paramref name="n"/>.</summary>
+        internal float PenaltyAt(int n) => Penalty is not null && PenaltyStamp![n] == Mark ? Penalties![n] : 0f;
     }
 
     private readonly System.Threading.ThreadLocal<PathSearch> _sync = new(() => new PathSearch());
@@ -560,6 +575,7 @@ public sealed class NavGraph
             if (!open.TryDequeue(out int n, out float priority))
             {
                 search.Running = false;
+                t_expanded += expanded;
                 return true;
             }
 
@@ -567,6 +583,7 @@ public sealed class NavGraph
             {
                 search.Found = true;
                 search.Running = false;
+                t_expanded += expanded;
                 return true;
             }
 
@@ -577,7 +594,6 @@ public sealed class NavGraph
             }
 
             expanded++;
-            Expansions++;
             if (search.AllowPartial && left < search.ClosestLeft)
             {
                 search.Closest = n;
@@ -633,6 +649,7 @@ public sealed class NavGraph
             }
         }
 
+        t_expanded += expanded;
         return false;
     }
 
@@ -672,10 +689,14 @@ public sealed class NavGraph
     public float LastCost { get; private set; }
 
     /// <summary>
-    /// Nodes every search on this graph has expanded so far (paths and cost sweeps): what a search costs, whatever
-    /// the map. <see cref="AiWorld.BudgetSpent"/> meters a tick with it.
+    /// Nodes that searches of this thread have expanded, over all graphs: <see cref="AiWorld.BudgetSpent"/> meters a tick
+    /// with it. A match ticks on one thread, and the matches of a hub share their map's graphs. A count on the graph
+    /// had them spend each other's budget.
     /// </summary>
-    public long Expansions { get; private set; }
+    public static long ExpandedHere => t_expanded;
+
+    [ThreadStatic]
+    private static long t_expanded;
 
     /// <summary>
     /// Costs from <paramref name="from"/> to every node (Dijkstra, plain lengths), up to <paramref name="maxCost"/>;
@@ -767,6 +788,7 @@ public sealed class NavGraph
             if (!open.TryDequeue(out int n, out float c))
             {
                 sweep.Running = false;
+                t_expanded += expanded;
                 return true;
             }
 
@@ -776,7 +798,6 @@ public sealed class NavGraph
             }
 
             expanded++;
-            Expansions++;
             for (int e = _edgeStart[n]; e < _edgeStart[n + 1]; e++)
             {
                 if ((_edgeLink[e] >= 0 && badLinks is not null && badLinks.Contains(_edgeLink[e])) || (badEdges is not null && badEdges.Contains(e)))
@@ -794,6 +815,7 @@ public sealed class NavGraph
             }
         }
 
+        t_expanded += expanded;
         return false;
     }
 

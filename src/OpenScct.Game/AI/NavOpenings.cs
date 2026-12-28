@@ -18,9 +18,12 @@ namespace OpenScct.Game.AI;
 /// <param name="Edge">The edge's index in the graph.</param>
 /// <param name="Boards">What closes the way, all of it to be broken.</param>
 /// <param name="CanBreak">The side has a gun that breaks all of them.</param>
-public sealed record NavOpening(int Link, int Edge, SGamePlayObject[] Boards, bool CanBreak)
+/// <param name="ByEvent">A map event opens it: the object stays and swaps its mesh for a broken one.</param>
+public sealed record NavOpening(int Link, int Edge, SGamePlayObject[] Boards, bool CanBreak, bool ByEvent = false)
 {
-    public bool Closed => Array.Exists(Boards, Blocks);
+    public bool Closed => Array.Exists(Boards, ByEvent ? Intact : Blocks);
+
+    private static bool Intact(SGamePlayObject wall) => Blocks(wall) && wall.StaticMesh != wall.TriggeredMesh;
 
     public static bool Blocks(SGamePlayObject board) => !board.bDeleteMe && (board.bBlockPlayers || board.bBlockActors);
 }
@@ -28,7 +31,8 @@ public sealed record NavOpening(int Link, int Edge, SGamePlayObject[] Boards, bo
 /// <summary>
 /// Finds the ways through a level's breakable objects and adds them to a side's graph in memory (the stored graph is
 /// left as it is, so caches and downloaded packs stay good). Spies hop through a boarded window once their Shocker has
-/// broken the boards; everybody walks through a doorway once its door is shot away, which only mercs can do.
+/// broken the boards; everybody walks through a doorway once its door is shot away, which only mercs can do. A wall
+/// that a map event breaks (Factory's digger) opens for everybody when it falls.
 /// </summary>
 public static class NavOpenings
 {
@@ -78,10 +82,21 @@ public static class NavOpenings
             if (Opens(o) && (BrokenBy(o, spy) || BrokenBy(o, spy: false))) boards.Add(o);
         }
 
-        if (boards.Count == 0 || graph.NodeCount == 0) return graph;
+        if (graph.NodeCount == 0) return graph;
 
-        var see = new WithoutBoards(collision, new HashSet<Actor>(boards));
-        List<NavBuilder.Way> ways = NavBuilder.WaysThrough(graph, see, boards, ges, mask, MaxWalksPerBoard, DetourWorthIt);
+        List<NavBuilder.Way> ways = [];
+        if (boards.Count > 0)
+        {
+            var see = new WithoutBoards(collision, new HashSet<Actor>(boards));
+            ways = NavBuilder.WaysThrough(graph, see, boards, ges, mask, MaxWalksPerBoard, DetourWorthIt);
+        }
+
+        int breakable = ways.Count;
+        if (collision is CollisionWorld shapes)
+        {
+            ways.AddRange(EventWays(graph, level, shapes, boards));
+        }
+
         if (ways.Count == 0) return graph;
 
         var links = new List<NavLink>();
@@ -105,10 +120,39 @@ public static class NavOpenings
         for (int i = 0; i < ways.Count; i++)
         {
             SGamePlayObject[] closing = ways[i].Boards;
-            openings.Add(new NavOpening(edges[i].Link, at[i], closing, Array.TrueForAll(closing, b => BrokenBy(b, spy))));
+            bool byEvent = i >= breakable;
+            openings.Add(new NavOpening(edges[i].Link, at[i], closing, !byEvent && Array.TrueForAll(closing, b => BrokenBy(b, spy)), byEvent));
         }
 
         return wide;
+    }
+
+    /// <summary>The ways through a map's event walls, by the graph they were looked for in: the walls by place, as each match has its own.</summary>
+    private static readonly ConditionalWeakTable<NavGraph, List<(NavBuilder.Way Way, FVector Wall)>> KnownEvents = new();
+
+    private static List<NavBuilder.Way> EventWays(NavGraph graph, Level level, CollisionWorld shapes, List<SGamePlayObject> boards)
+    {
+        var walls = new List<SGamePlayObject>();
+        foreach (SGamePlayObject o in level.AllActors<SGamePlayObject>())
+        {
+            if (NavOpening.Blocks(o) && !o.TriggeredMesh.IsNone && o.StaticMesh != o.TriggeredMesh && !boards.Contains(o)) walls.Add(o);
+        }
+
+        List<(NavBuilder.Way Way, FVector Wall)>? known;
+        lock (KnownEvents) KnownEvents.TryGetValue(graph, out known);
+        if (known is null)
+        {
+            known = NavBuilder.WaysThroughEvents(graph, shapes, walls, DetourWorthIt).ConvertAll(way => (way with { Boards = [] }, way.Boards[0].Location));
+            lock (KnownEvents) KnownEvents.AddOrUpdate(graph, known);
+        }
+
+        var ways = new List<NavBuilder.Way>(known.Count);
+        foreach ((NavBuilder.Way way, FVector place) in known)
+        {
+            if (walls.Find(w => w.Location == place) is { } wall) ways.Add(way with { Boards = [wall] });
+        }
+
+        return ways;
     }
 
     /// <summary>The level's collision as it is once every breakable object is gone.</summary>

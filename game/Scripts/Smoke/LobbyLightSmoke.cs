@@ -30,8 +30,7 @@ public sealed class LobbyLightSmoke : SmokeTest
     private static readonly string[] States = ["guest", "host", "full", "player", "watching"];
 
     private readonly List<string> _problems = [];
-    private UiLook _before;
-    private LobbyLayoutSmoke.FixtureLobby _lobby = null!;
+    private FixtureLobby _lobby = null!;
     private MapCatalog _maps = null!;
     private string _map = string.Empty;
     private int _state, _size, _frames, _stage;
@@ -48,8 +47,6 @@ public sealed class LobbyLightSmoke : SmokeTest
         {
             case 0:
                 if (!AccountSettings.Isolated) return SmokeResult.Fail("this check needs isolated settings");
-                _before = UiStyle.Look;
-                UiStyle.Look = UiLook.Light;
                 _maps = OnlineService.Get(tree).Catalog.Maps;
                 _map = new[] { "AquaE", "Aquarius" }.FirstOrDefault(m => _maps.FindMap(m) is not null) ?? _maps.RotationMaps().First();
                 return Go(1);
@@ -86,7 +83,6 @@ public sealed class LobbyLightSmoke : SmokeTest
 
     private SmokeResult Finish(string? failure = null)
     {
-        UiStyle.Look = _before;
         if (failure is not null) _problems.Add(failure);
         return _problems.Count == 0
             ? SmokeResult.Pass($"{States.Length} states at {Sizes.Length} window sizes, a live resize, keys, sides, chat, moderation and match rules")
@@ -109,7 +105,7 @@ public sealed class LobbyLightSmoke : SmokeTest
         Resize(tree, size);
         int level = RankOf(17);
         bool host = state is "host" or "player";
-        _lobby = new LobbyLayoutSmoke.FixtureLobby
+        _lobby = new FixtureLobby
         {
             CanControl = host,
             Setup = LobbySetup.ForMap(_map, EGameMode.GM_Multi, _maps.GetMapSettings(_map), 8) with { Bots = BotFill.Fill },

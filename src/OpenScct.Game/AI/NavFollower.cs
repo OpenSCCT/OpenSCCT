@@ -48,8 +48,7 @@ public sealed partial class NavFollower
     private readonly bool _spy;
     private readonly List<NavStep> _path = new();
     private readonly List<int> _goalNodes = new();
-    private readonly HashSet<int> _avoid = new();
-    private FVector _goalBefore;
+    private readonly Dictionary<int, float> _avoid = new();
     private bool _hasGoalBefore;
     private int _next;
     private FVector _goal;
@@ -118,16 +117,13 @@ public sealed partial class NavFollower
 
     public int Plans { get; private set; }
 
-    /// <summary>The traversal link running, or -1.</summary>
-    /// <summary>Traversals that failed while the pawn was hit or crowded, and were not blamed on the link (diagnostics).</summary>
-    public int LinksInterrupted { get; private set; }
-
     /// <summary>Told what the follower ran into (a failed link, a stuck walk), for the bot's event log.</summary>
     public Action<string>? Trace { get; set; }
 
     /// <summary>Whether a traversal is unsafe to start now. It is briefly avoided by this follower only.</summary>
     internal Func<NavLink, float, bool>? DeferLink { get; set; }
 
+    /// <summary>The traversal link running, or -1.</summary>
     public int ActiveLink => _phase != TPhase.None && _next < _path.Count ? _path[_next].Link : -1;
 
     /// <summary>The pawn is grabbing, climbing, or crossing a fence, including its root-motion transition.</summary>
@@ -167,13 +163,16 @@ public sealed partial class NavFollower
     /// <summary>
     /// <see cref="SetGoal"/> without the search: the path is searched by <see cref="ContinuePlan"/>, a few nodes a
     /// call, in <paramref name="search"/>, and <see cref="Planning"/> is true until it is found. False when the goal
-    /// has no node to plan to.
+    /// has no node to plan to. With <paramref name="keepPath"/> the old path is walked meanwhile
+    /// (<see cref="CanKeepPath"/>).
     /// </summary>
-    public bool BeginGoal(Pawn pawn, FVector goalFloor, NavGraph.PathSearch search, float stealth = 0f, Func<int, float>? penalty = null)
+    public bool BeginGoal(Pawn pawn, FVector goalFloor, NavGraph.PathSearch search, float stealth = 0f, Func<int, float>? penalty = null,
+        bool keepPath = false)
     {
         ArgumentNullException.ThrowIfNull(search);
         _deferPlans = true;
-        return TakeGoal(pawn, goalFloor, stealth, penalty) || PlanBegin(pawn, search);
+        _goalMoved = true;
+        return TakeGoal(pawn, goalFloor, stealth, penalty) || PlanBegin(pawn, search, keepPath);
     }
 
     /// <summary>
@@ -217,7 +216,7 @@ public sealed partial class NavFollower
     }
 
     /// <summary>A path search begun by <see cref="BeginGoal"/> is under way: there is no path to steer by yet.</summary>
-    public bool Planning => _pending is not null;
+    public bool Planning => _pending is not null && !_keepsPath;
 
     /// <summary>
     /// Expands up to <paramref name="maxExpansions"/> nodes of the search under way. True when it is over: the path
@@ -237,7 +236,16 @@ public sealed partial class NavFollower
         }
 
         _pending = null;
-        PlanEnd(pawn, search);
+        if (!_keepsPath)
+        {
+            PlanEnd(pawn, search);
+        }
+        else if (TakesOver(pawn, search) && PlanEnd(pawn, search))
+        {
+            SkipPassed(pawn);
+        }
+
+        _keepsPath = false;
         return true;
     }
 
@@ -254,20 +262,11 @@ public sealed partial class NavFollower
         ArgumentNullException.ThrowIfNull(pawn);
         _pending = null;
         WantsPlan = false;
+        RememberGoal(goalFloor);
         _goal = goalFloor;
         _hasGoal = true;
         _stealth = stealth;
         _penalty = penalty;
-        // The same goal set again after a failure keeps the places found blocked on the way to it.
-        if (!_hasGoalBefore || Horizontal(_goalBefore - goalFloor) > 48f || MathF.Abs(_goalBefore.Z - goalFloor.Z) > 60f)
-        {
-            _avoid.Clear();
-            _interrupted.Clear();
-        }
-
-        _goalBefore = goalFloor;
-        _hasGoalBefore = true;
-        _replans = 0;
         Arrived = false;
         Failed = false;
         if (pawn.Physics is EPhysics.PHYS_OnLadder or EPhysics.PHYS_OnPipe || OnFence(pawn))
@@ -319,15 +318,20 @@ public sealed partial class NavFollower
         return PlanEnd(pawn, search);
     }
 
-    private bool PlanBegin(Pawn pawn, NavGraph.PathSearch search)
+    private bool PlanBegin(Pawn pawn, NavGraph.PathSearch search, bool keepPath = false)
     {
         _pending = null;
         WantsPlan = false;
-        _path.Clear();
-        _next = 0;
-        _phase = TPhase.None;
-        _progressAt = -1f;
-        _partial = false;
+        _keepsPath = keepPath;
+        if (!keepPath)
+        {
+            _path.Clear();
+            _next = 0;
+            _phase = TPhase.None;
+            _progressAt = -1f;
+            _partial = false;
+        }
+
         NavGraph g = Graph;
         int from = g.NearestNode(pawn.Location, pawn.CollisionHeight);
         int to = GoalNode();
@@ -336,11 +340,11 @@ public sealed partial class NavFollower
             Failed = true;
             return false;
         }
-        Func<int, float>? penalty = _penalty;
+        Func<int, float>? penalty = Weighed(_penalty);
         if (_avoid.Count > 0)
         {
-            Func<int, float>? inner = _penalty;
-            penalty = n => (_avoid.Contains(n) ? 5000f : 0f) + (inner?.Invoke(n) ?? 0f);
+            Func<int, float>? inner = penalty;
+            penalty = n => (Avoided(n) ? 5000f : 0f) + (inner?.Invoke(n) ?? 0f);
         }
 
         if (_world.Now < _shunUntil)
@@ -370,6 +374,24 @@ public sealed partial class NavFollower
     /// </summary>
     public bool BreaksBoards { get; set; }
 
+    /// <summary>The walker has somebody to ride lifts for him (<see cref="LiftAi"/>). Others plan as if there were none.</summary>
+    public bool RidesLifts { get; set; }
+
+    /// <summary>The walker stands at the far end of link <paramref name="link"/>, which somebody else brought it across: the walk goes on.</summary>
+    internal void LinkPassed(Pawn pawn, int link)
+    {
+        Resume();
+        for (int k = _next; k < _path.Count && k <= _next + 1; k++)
+        {
+            if (link < 0 || _path[k].Link != link) continue;
+            _next = k + 1;
+            LinksDone++;
+            return;
+        }
+
+        if (_hasGoal) PlanAgain(pawn);
+    }
+
     private IReadOnlySet<int> BlockedEdges() => With(_world.BadEdges(_spy), BreaksBoards ? null : _world.BoardedEdges(_spy));
 
     private static IReadOnlySet<int> With(IReadOnlySet<int> set, IReadOnlySet<int>? more)
@@ -383,7 +405,7 @@ public sealed partial class NavFollower
 
     private IReadOnlySet<int> BlockedLinks()
     {
-        IReadOnlySet<int> world = With(_world.BadLinks(_spy), BreaksBoards ? null : _world.BoardedLinks(_spy));
+        IReadOnlySet<int> world = With(With(_world.BadLinks(_spy), BreaksBoards ? null : _world.BoardedLinks(_spy)), RidesLifts ? null : _world.LiftLinks(_spy));
         if (_deferredLinks.Count == 0) return world;
 
         float now = _world.Now;
@@ -401,6 +423,8 @@ public sealed partial class NavFollower
         NavGraph g = Graph;
         int from = _pendingFrom;
         int to = _pendingTo;
+        _next = 0;
+        _phase = TPhase.None;
         if (!g.EndPath(search, _path))
         {
             Failed = true;
@@ -408,6 +432,15 @@ public sealed partial class NavFollower
         }
 
         Plans++;
+        SBasePawn? over = _dropOver;
+        _dropOver = null;
+        if (over is not null && _path.Exists(s => s.Kind == NavEdgeKind.Drop && NearMate(s.Point, over)))
+        {
+            // The only way down is still the one he stands under.
+            Failed = true;
+            return false;
+        }
+
         _partial = _path.Count > 0 && _path[^1].Node != to;
 
         // Walk to the start node first when the pawn, off it, cannot go straight to the first waypoint.
@@ -422,6 +455,9 @@ public sealed partial class NavFollower
             NavEdgeKind finalKind = Clear(g.Node(to).Floor, _goal, crouched: false) ? NavEdgeKind.Walk : NavEdgeKind.Crouch;
             _path.Add(new NavStep(to, finalKind, -1, _goal));
         }
+
+        _stepDanger.Clear();
+        foreach (NavStep step in _path) _stepDanger.Add(search.PenaltyAt(step.Node));
         return true;
     }
 
@@ -561,6 +597,12 @@ public sealed partial class NavFollower
             return Wiggle(pawn, now);
         }
 
+        // At the end of the old path before the new one is there.
+        if (_keepsPath && _pending is not null && _next >= _path.Count)
+        {
+            return cmd;
+        }
+
         // Out of path short of the goal: another plan (asked of the owner when it plans over ticks).
         if (_next >= _path.Count && (!PlanAgain(pawn) || WantsPlan))
         {
@@ -650,7 +692,7 @@ public sealed partial class NavFollower
                 if (now - _yieldSince < AiK.DropYieldSeconds)
                 {
                     cmd.Keys.BT_Up = 0;
-                    _progressAt = now;
+                    ResetClock();
                     return cmd;
                 }
 
@@ -658,16 +700,20 @@ public sealed partial class NavFollower
                 // that landing, else the goal is given up. (Before, the wait started again every other tick and the
                 // walker stood at the edge for as long as the mate stayed.)
                 _yieldSince = -1f;
-                NavGraph g = Graph;
-                for (int n = 0; n < g.NodeCount; n++)
+                foreach (float up in YieldHeights)
                 {
-                    if (NearMate(g.Node(n).Floor, below!))
+                    Graph.NodesNear(below!.Location + new FVector(0f, 0f, up), AiK.DropYieldRadius, _avoidScratch);
+                    foreach (int n in _avoidScratch)
                     {
-                        _avoid.Add(n);
+                        if (NearMate(Graph.Node(n).Floor, below))
+                        {
+                            Avoid(n, YieldAvoidSeconds);
+                        }
                     }
                 }
 
-                if (++_replans > 6 || !Plan(pawn) || _path.Exists(s => s.Kind == NavEdgeKind.Drop && NearMate(s.Point, below!)))
+                _dropOver = below;
+                if (TriedEnough(pawn) || !PlanAgain(pawn))
                 {
                     Failed = true;
                 }
@@ -723,7 +769,7 @@ public sealed partial class NavFollower
                 }
 
                 cmd.Keys.FastSpeed = false;
-                _progressAt = now;
+                ResetClock();
                 return cmd;
             }
         }
@@ -737,6 +783,11 @@ public sealed partial class NavFollower
     }
 
     private float _yieldSince = -1f;
+
+    /// <summary>The heights round a mate below that <see cref="NavGraph.NodesNear"/> is asked for (it looks 120 uu up and down), and how long he is planned round (s).</summary>
+    private static readonly float[] YieldHeights = [-200f, 0f, 200f];
+    private const float YieldAvoidSeconds = 10f;
+
     private float _sidestepSince = -1f;
     private SBasePawn? _sidestepFrom;
     private bool _sidestepLeft;
@@ -850,7 +901,7 @@ public sealed partial class NavFollower
             cmd.Keys.BT_Down = 1;
         }
 
-        _progressAt = -1f;
+        ResetClock();
         return cmd;
     }
 
@@ -907,13 +958,14 @@ public sealed partial class NavFollower
     {
         _wiggles++;
         _wiggleUntil = now + 1f;
-        _progressAt = -1f;
+        ResetClock();
     }
 
     private bool CheckProgress(Pawn pawn, float now)
     {
         if (_phase != TPhase.None)
         {
+            _standAt = -1f;
             return true;
         }
 
@@ -922,17 +974,24 @@ public sealed partial class NavFollower
         bool paused = now - _steeredAt > 0.25f || now < _steeredAt;
         _steeredAt = now;
         float remaining = Remaining(pawn.Location);
+        // A goal that moves starts the count of the way left again and again: standing still counts by itself.
+        bool stands = Stands(pawn.Location, now, paused);
         if (_progressAt < 0f || paused || remaining < _bestRemaining - 24f)
         {
             _progressAt = now;
             _bestRemaining = remaining;
-            return true;
+            Forgive(pawn.Location);
+            if (!stands)
+            {
+                return true;
+            }
         }
-
-        if (now - _progressAt <= 2f)
+        else if (now - _progressAt <= 2f && !stands)
         {
             return true;
         }
+
+        _standAt = -1f;
 
         // Stuck where it stuck a little while ago (a closed door, a mover, a wall the graph thinks is open): the edges
         // across the way ahead are left out of the side's plans for a while, so this and later plans go round (a pipe,
@@ -946,7 +1005,7 @@ public sealed partial class NavFollower
         {
             Trace?.Invoke($"stuck again at {at}: the way ahead left out for the side");
             _stuckTime = -1f;
-            if (++_replans > 6 || !PlanAgain(pawn))
+            if (TriedEnough(pawn) || !PlanAgain(pawn))
             {
                 Failed = true;
                 return false;
@@ -959,6 +1018,7 @@ public sealed partial class NavFollower
         // few tries the goal is given up.
         if ((_replans & 1) == 0)
         {
+            _troubleAt = at;
             _replans++;
             Trace?.Invoke($"stuck at {at}: wiggle (try {_replans})");
             StartWiggle(now);
@@ -970,15 +1030,15 @@ public sealed partial class NavFollower
         if (_next < _path.Count)
         {
             // The place ahead and the nodes round it: one node alone is stepped round a cell further on.
-            _avoid.Add(_path[_next].Node);
+            Avoid(_path[_next].Node, AiK.BlockedEdgeSeconds);
             Graph.NodesNear(_path[_next].Point, AiK.StuckAvoidRadius, _avoidScratch);
             foreach (int near in _avoidScratch)
             {
-                _avoid.Add(near);
+                Avoid(near, AiK.BlockedEdgeSeconds);
             }
         }
 
-        if (++_replans > 6 || !PlanAgain(pawn))
+        if (TriedEnough(pawn) || !PlanAgain(pawn))
         {
             Failed = true;
             return false;
@@ -1075,7 +1135,7 @@ public sealed partial class NavFollower
             return false;
         }
 
-        if (++_replans > 6 || !PlanAgain(pawn))
+        if (TriedEnough(pawn) || !PlanAgain(pawn))
         {
             Failed = true;
             return false;
@@ -1136,7 +1196,7 @@ public sealed partial class NavFollower
     /// <summary>The walk goes on after a pause the follower did not steer (a door opened on the way): no stuck count for it.</summary>
     public void Resume()
     {
-        _progressAt = -1f;
+        ResetClock();
         _wiggleUntil = -1f;
     }
 
@@ -1145,6 +1205,19 @@ public sealed partial class NavFollower
     private NavCommand Traverse(SBasePawn pawn, float now, int viewYaw, NavStep step)
     {
         NavLink link = Graph.Links[step.Link];
+        // The ride itself is LiftAi's: it takes the keys at the landing.
+        if (link.Kind == NavEdgeKind.Lift)
+        {
+            var toLanding = new NavCommand { Tolerance = 9000 };
+            if (Horizontal(link.Start - pawn.Location) > 14f)
+            {
+                toLanding.Yaw = YawTo(pawn.Location, link.Start);
+                toLanding.Keys.BT_Up = 1;
+            }
+
+            return toLanding;
+        }
+
         // Recheck on approach: the enemy could have arrived since the route was planned.
         if (_phase is TPhase.None or TPhase.Approach or TPhase.Face && pawn.Physics == EPhysics.PHYS_Walking &&
             Horizontal(pawn.Location - link.Start) < 240f && DeferLink?.Invoke(link, now) == true)
@@ -1189,7 +1262,7 @@ public sealed partial class NavFollower
 
                 // Neither at the start nor at the end of it: plan again from where the pawn really is.
                 _phase = TPhase.None;
-                if (++_replans > 6 || !PlanAgain(pawn))
+                if (TriedEnough(pawn) || !PlanAgain(pawn))
                 {
                     Failed = true;
                 }
@@ -1340,7 +1413,7 @@ public sealed partial class NavFollower
 
                 cmd.Keys.Press(AiCommand.Jump);
                 Enter(TPhase.Air, now);
-                if (link.Kind == NavEdgeKind.BarrierHop) cmd.Keys.BT_Up = 1;
+                if (link.Kind is NavEdgeKind.BarrierHop or NavEdgeKind.HopUp) cmd.Keys.BT_Up = 1;
                 return cmd;
 
             case TPhase.RunUp:
@@ -1367,6 +1440,11 @@ public sealed partial class NavFollower
                     if (now - _phaseAt > 6f) return Fail(pawn, link, step);
                     return cmd;
                 }
+                if (link.Kind == NavEdgeKind.HopUp)
+                {
+                    return HopUp(pawn, now, step, link, cmd);
+                }
+
                 if (pawn.Physics == EPhysics.PHYS_OnPipeH || InState(pawn, "s_GrabPipH"))
                 {
                     Enter(TPhase.Bar, now);
@@ -1579,7 +1657,7 @@ public sealed partial class NavFollower
 
         _phase = TPhase.None;
         LinksDone++;
-        _progressAt = -1f;
+        ResetClock();
         if (Horizontal(pawn.Location - link.End) > 160f)
         {
             // A cable can release beyond its sampled landing. On the correct floor, replan from the actual
@@ -1613,10 +1691,9 @@ public sealed partial class NavFollower
         else
         {
             _interrupted[step.Link] = before + 1;
-            LinksInterrupted++;
             Trace?.Invoke($"link {link.Kind} at {link.Start} interrupted in {failedIn} (line {where}, pawn at {pawn.Location}, hit or crowded): tried again");
         }
-        if (++_replans > 6 || !PlanAgain(pawn))
+        if (TriedEnough(pawn) || !PlanAgain(pawn))
         {
             Failed = true;
         }

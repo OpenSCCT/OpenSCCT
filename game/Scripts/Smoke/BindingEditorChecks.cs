@@ -48,10 +48,9 @@ internal static class BindingEditorChecks
             options.LoadLayout(PlaySide.Spy);
             (bindings.FindChild("BindingSlot_forward_1", true, false) as Button)?.EmitSignal(BaseButton.SignalName.Pressed);
             Key(options, Godot.Key.A);
-            ConfirmationDialog? addConflict = options.GetChildren().OfType<ConfirmationDialog>()
-                .FirstOrDefault(d => !d.IsQueuedForDeletion() && d.Title == "Key already assigned");
+            LightQuestion? addConflict = Conflict(options);
             Expect(addConflict is not null, "alternate A explains its existing movement assignment");
-            addConflict?.EmitSignal(ConfirmationDialog.SignalName.CustomAction, "share");
+            Answer(addConflict, "Share");
             Expect((bindings.FindChild("BindingSlot_forward_0", true, false) as Button)?.Text == "W" &&
                 (bindings.FindChild("BindingSlot_forward_1", true, false) as Button)?.Text == "A",
                 "adding lexically earlier A to the Alternate cell leaves W in the Primary cell");
@@ -62,10 +61,9 @@ internal static class BindingEditorChecks
                 "replacing the Alternate cell preserves W as Primary and F13 as Alternate");
             (bindings.FindChild("BindingMore_forward", true, false) as MenuButton)?.GetPopup().EmitSignal(PopupMenu.SignalName.IdPressed, 10000L);
             Key(options, Godot.Key.B);
-            ConfirmationDialog? extraConflict = options.GetChildren().OfType<ConfirmationDialog>()
-                .FirstOrDefault(d => !d.IsQueuedForDeletion() && d.Title == "Key already assigned");
+            LightQuestion? extraConflict = Conflict(options);
             Expect(extraConflict is not null, "additional B explains its existing assignment");
-            extraConflict?.EmitSignal(ConfirmationDialog.SignalName.CustomAction, "share");
+            Answer(extraConflict, "Share");
             Expect((bindings.FindChild("BindingSlot_forward_0", true, false) as Button)?.Text == "W" &&
                 (bindings.FindChild("BindingSlot_forward_1", true, false) as Button)?.Text == "F13" && draft.Keys(forward).Count() == 3,
                 "adding a third binding leaves both visible cells unchanged");
@@ -194,14 +192,11 @@ internal static class BindingEditorChecks
                 string before = draft.Layout.ToIni();
                 PressKeyButton(options, "W");
                 Key(options, Godot.Key.F16);
-                ConfirmationDialog? dialog = options.GetChildren().OfType<ConfirmationDialog>()
-                    .FirstOrDefault(d => !d.IsQueuedForDeletion() && d.Title == "Key already assigned");
+                LightQuestion? dialog = Conflict(options);
                 Expect(dialog is not null, choice + " opens a key conflict dialog");
-                Expect(dialog?.DialogText.Contains("CustomDestination 12", StringComparison.Ordinal) == true, choice + " describes the complete occupied destination");
+                Expect(Words(dialog).Contains("CustomDestination 12", StringComparison.Ordinal), choice + " describes the complete occupied destination");
                 if (dialog is null) { Key(options, Godot.Key.Escape); continue; }
-                if (choice == "cancel") dialog.EmitSignal(ConfirmationDialog.SignalName.Canceled);
-                else if (choice == "replace") dialog.EmitSignal(ConfirmationDialog.SignalName.Confirmed);
-                else dialog.EmitSignal(ConfirmationDialog.SignalName.CustomAction, choice);
+                Answer(dialog, char.ToUpperInvariant(choice[0]) + choice[1..]);
                 if (choice == "cancel")
                 {
                     Expect(draft.Layout.ToIni() == before, "conflict cancellation leaves every binding unchanged");
@@ -226,8 +221,7 @@ internal static class BindingEditorChecks
         {
             foreach (PopupMenu menu in options.FindChildren("BindingContextMenu", nameof(PopupMenu), true, false).OfType<PopupMenu>()) menu.Hide();
             Key(options, Godot.Key.Escape);
-            foreach (ConfirmationDialog dialog in options.GetChildren().OfType<ConfirmationDialog>().Where(d => !d.IsQueuedForDeletion()).ToArray())
-                dialog.EmitSignal(ConfirmationDialog.SignalName.Canceled);
+            Answer(Conflict(options), "Cancel");
             options.Editing.SplitKeyboard = true;
             foreach ((PlaySide side, KeyLayout layout) in drafts)
             {
@@ -249,6 +243,15 @@ internal static class BindingEditorChecks
         problems.AddRange(ControllerBindingEditorChecks.Run(options));
         return problems;
     }
+
+    /// <summary>The open question about an input that is already in use.</summary>
+    internal static LightQuestion? Conflict(OptionsMenu options) =>
+        options.GetChildren().OfType<LightQuestion>().FirstOrDefault(q => !q.IsQueuedForDeletion());
+
+    internal static void Answer(LightQuestion? question, string name) =>
+        (question?.FindChild(name, true, false) as Button)?.EmitSignal(BaseButton.SignalName.Pressed);
+
+    internal static string Words(LightQuestion? question) => (question?.FindChild("Text", true, false) as Label)?.Text ?? string.Empty;
 
     private static void Key(OptionsMenu options, Godot.Key key, bool pressed = true, bool ctrl = false) =>
         options._Input(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed, CtrlPressed = ctrl });

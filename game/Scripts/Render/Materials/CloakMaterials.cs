@@ -18,13 +18,11 @@ public sealed class CloakMaterials
     {
         _amount = amount;
         foreach (ShaderMaterial material in _cloaked.Values)
-            if (OperatingSystem.IsBrowser()) BrowserInstanceUniforms.SetMaterialParameter(material, GlassParameter, amount);
-            else material.SetShaderParameter(GlassParameter, amount);
+            material.SetShaderParameter(GlassParameter, amount);
     }
 
     public Material Original(Material material)
     {
-        if (OperatingSystem.IsBrowser()) material = BrowserInstanceUniforms.Source(material);
         return _original.GetValueOrDefault(material, material);
     }
 

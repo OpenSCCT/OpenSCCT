@@ -225,7 +225,7 @@ internal static class LightSkin
     /// <summary>The list or picker of a button on a row.</summary>
     public static void PartPopup(Button button) => Popup(button);
 
-    /// <summary>Takes the other look's colours off a label.</summary>
+    /// <summary>Takes the colours off a label that a shared row builder gave it.</summary>
     public static void Words(Label label, Color colour, Font? font = null)
     {
         label.Modulate = Colors.White;

@@ -25,7 +25,7 @@ public partial class HostScreen
 
     private static Kept? _kept;
 
-    private bool _light, _rulesOpen;
+    private bool _rulesOpen;
     private PlayRowSize? _lightSize;
     private Kept? _saved;
     private MapCatalog? _maps;
@@ -45,7 +45,7 @@ public partial class HostScreen
     private Label? _heading, _accessHint, _summary, _hostingNote;
     private LineEdit? _passwordField;
     private LightChoices? _accessChoices;
-    private LightValueRow? _moreRules, _listedRow, _upnpRow, _accountsRow, _recordRow;
+    private LightValueRow? _moreRules, _listedRow, _upnpRow, _hideAddressRow, _accountsRow, _recordRow;
     private LightButton? _reset, _closeRules;
     private MenuDashboardService? _data;
     private IDisposable? _watch;
@@ -57,6 +57,8 @@ public partial class HostScreen
     /// <summary>The map tiles as shown (tests).</summary>
     internal IReadOnlyList<LightMapTile> ShownTiles => _picker!.ShownTiles;
 
+    internal LineEdit MapSearch => _picker!.Search;
+
     internal bool RulesOpen => _rulesOpen;
 
     internal string Summary => _summary?.Text ?? string.Empty;
@@ -66,7 +68,6 @@ public partial class HostScreen
 
     private void BuildLightPage()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         _maps = OnlineService.Get(GetTree()).Catalog.Maps;
         List<(string Id, string Title)> list = Installed(_maps);
@@ -240,9 +241,15 @@ public partial class HostScreen
         _listedRow = Toggle("Listed", () => _isListed = !_isListed);
         _accountsRow = Toggle("RequireAccounts", () => _needsAccount = !_needsAccount);
         _upnpRow = Toggle("Upnp", () => _isUpnp = !_isUpnp);
+        _hideAddressRow = Toggle("HideAddress", () =>
+        {
+            OnlineSettings.Current.HostHideAddress = !OnlineSettings.Current.HostHideAddress;
+            OnlineSettings.Current.Save();
+        });
         hosting.AddChild(_listedRow);
         hosting.AddChild(_accountsRow);
         hosting.AddChild(_upnpRow);
+        hosting.AddChild(_hideAddressRow);
         TextRow(hosting, "Port", "UDP port", _portText, 5, text => _portText = text.Trim());
         TextRow(hosting, "Master", "Session server", _masterUrl, 0, text => _masterUrl = text).PlaceholderText = "Empty for this network only";
         _hostingNote = _rules.Note("ProgressHint");
@@ -321,6 +328,8 @@ public partial class HostScreen
         _listedRow!.Set("Show under Find a session", LightRules.OnOff(_isListed));
         _accountsRow!.Set("Signed-in players only", LightRules.OnOff(_needsAccount));
         _upnpRow!.Set("Open the router port (UPnP)", LightRules.OnOff(_isUpnp));
+        _hideAddressRow!.Set("Hide my IP address (relay only)", LightRules.OnOff(OnlineSettings.Current.HostHideAddress));
+        _hideAddressRow.Visible = online;
         _recordRow.Set(DemoRecordingText.Label, LightRules.OnOff(OnlineSettings.Current.RecordDemos));
         // These three work through the session server or the open port, which an offline session has not.
         _listedRow.Visible = _accountsRow.Visible = online;
@@ -480,7 +489,7 @@ public partial class HostScreen
     /// <summary>Tab and Shift+Tab go from group to group: the arrows walk inside one.</summary>
     public override void _Input(InputEvent @event)
     {
-        if (!_light || @event is not InputEventKey { Pressed: true, Keycode: Key.Tab } key || key.IsCommandOrControlPressed() || key.AltPressed) return;
+        if (@event is not InputEventKey { Pressed: true, Keycode: Key.Tab } key || key.IsCommandOrControlPressed() || key.AltPressed) return;
         // A page over this one has its own order.
         if (GetViewport().GuiGetFocusOwner() is not { } focus || !PageCanvas.IsAncestorOf(focus)) return;
         UiLight.NextGroup(Groups(), focus, key.ShiftPressed).GrabFocus();
@@ -512,12 +521,6 @@ public partial class HostScreen
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!_light)
-        {
-            base._UnhandledKeyInput(@event);
-            return;
-        }
-
         if (!IsVisibleInTree() || IsQueuedForDeletion() || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
         GetViewport().SetInputAsHandled();
         GoBack();

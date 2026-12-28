@@ -144,7 +144,11 @@ public sealed partial class NavBuilder
         return true;
     }
 
-    private void AddBarrierHops(GERecord ge)
+    /// <summary>
+    /// Vaults over a rail (LG) onto floor about as high beyond it. A rail up to <paramref name="highest"/> above the
+    /// floor and a landing up to <paramref name="drop"/> lower are taken when given.
+    /// </summary>
+    private void AddBarrierHops(GERecord ge, float highest = 0f, float drop = 0f)
     {
         FVector along = ge.P1 - ge.P0;
         float length = along.Size2D();
@@ -163,10 +167,10 @@ public sealed partial class NavBuilder
                 if (FloorNear(start, at.Z - 75f, at.Z - 135f) is not { } z) continue;
                 float height = at.Z - z;
                 // CheckBarrier accepts the rail between centre - 5 and centre + 40. The animation moves 200 forward.
-                if (height < _profile.StandingHeight - 5f || height > _profile.StandingHeight + 38f) continue;
+                if (height < _profile.StandingHeight - 5f || height > MathF.Max(highest, _profile.StandingHeight + 38f)) continue;
                 start.Z = z;
                 FVector end = start + forward * 200f;
-                if (FloorNear(end, z + 20f, z - _profile.StepUp) is not { } ez) continue;
+                if (FloorNear(end, z + 20f, z - MathF.Max(drop, _profile.StepUp)) is not { } ez) continue;
                 end.Z = ez;
                 int from = NearestTo(start, 40f), to = NearestTo(end, 40f);
                 if (from < 0 || to < 0 || !_nodes[from].Standing || !_nodes[to].Standing) continue;

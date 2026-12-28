@@ -155,6 +155,9 @@ internal sealed record MasterConfig
 
     public bool NatPunch { get; init; } = true;
 
+    /// <summary>Keep this server's address from the players: they come through the master's relay only.</summary>
+    public bool HideAddress { get; init; }
+
     public bool Relay { get; init; } = true;
 
     /// <summary>The trusted-server key the master's admin gave this server (master admins are admins here, rounds count for stats).</summary>

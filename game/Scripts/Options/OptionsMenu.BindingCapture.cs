@@ -55,7 +55,7 @@ public partial class OptionsMenu
         overlay.AddChild(new ColorRect { Color = new Color(0, 0, 0, .88f), MouseFilter = MouseFilterEnum.Ignore, AnchorRight = 1, AnchorBottom = 1 });
         var center = new CenterContainer { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
         overlay.AddChild(center);
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(MathF.Min(560, FrameWidth - 64), 0) };
+        var panel = new PanelContainer { CustomMinimumSize = new Vector2(MathF.Min(560, Size.X - 64), 0) };
         panel.AddThemeStyleboxOverride("panel", UiStyle.MenuPanelBox()); center.AddChild(panel);
         var content = new VBoxContainer(); content.AddThemeConstantOverride("separation", 10); panel.AddChild(content);
         content.AddChild(new Label { Text = "Bind: " + entry.Label, Modulate = UiStyle.MenuFocus, AutowrapMode = TextServer.AutowrapMode.WordSmart });
@@ -105,7 +105,7 @@ public partial class OptionsMenu
         _bindingCapture = capture;
         PadMenus.ListeningForBinding = true;
         AddChild(overlay);
-        if (_light) LightCapture(overlay, center, panel);
+        LightCapture(overlay, center, panel);
         cancel.GrabFocus();
     }
 
@@ -330,37 +330,7 @@ public partial class OptionsMenu
 
     private void OpenBindingConflict(string title, string existing, Action replace, Action? swap, Action? share, PlaySide side, bool pad, string actionId, string newInput)
     {
-        if (_light)
-        {
-            OpenLightConflict(title, existing, replace, swap, share, side, pad, actionId, newInput);
-            return;
-        }
-
-        _dialogOpen = true;
-        IDisposable suppression = BindingInput.SuspendCapture();
-        var dialog = new ConfirmationDialog { Name = "BindingConflict", Title = title, DialogText = existing + "\n\nReplace reassigns this input." + (share is null ? "" : " Share keeps its current actions.") + (swap is null ? "" : " Swap exchanges the selected binding."), OkButtonText = "Replace", CancelButtonText = "Cancel", Exclusive = true };
-        if (share is not null) dialog.AddButton("Share key", false, "share");
-        if (swap is not null) dialog.AddButton("Swap", false, "swap");
-        bool finished = false;
-        void Finish()
-        {
-            if (finished) return;
-            finished = true;
-            dialog.Exclusive = false;
-            dialog.Hide();
-            _dialogOpen = false;
-            suppression.Dispose();
-            RemoveChild(dialog);
-            dialog.QueueFree();
-            RebuildKeys();
-            if ((pad ? _padBindingEditors : _bindingEditors).TryGetValue(side, out BindingEditor? editor)) RestoreBindingFocus(editor, actionId, newInput);
-        }
-        dialog.Confirmed += () => { replace(); Finish(); };
-        dialog.Canceled += Finish;
-        dialog.CustomAction += which => { if (which == "swap") swap?.Invoke(); else if (which == "share") share?.Invoke(); Finish(); };
-        dialog.TreeExiting += () => { if (!finished) { finished = true; _dialogOpen = false; suppression.Dispose(); } };
-        AddChild(dialog); dialog.PopupCentered(new Vector2I((int)MathF.Min(640, FrameWidth - 48), 230));
-        dialog.GetCancelButton().GrabFocus();
+        OpenLightConflict(title, existing, replace, swap, share, side, pad, actionId, newInput);
     }
 
     private static void RestoreBindingFocus(BindingEditor editor, string entryId, string? input)

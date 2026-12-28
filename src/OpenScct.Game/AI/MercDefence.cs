@@ -35,9 +35,6 @@ public sealed class MercDefence
         _world = world ?? throw new ArgumentNullException(nameof(world));
     }
 
-    /// <summary>Times the sectors were worked out (diagnostics).</summary>
-    public int Refreshes { get; private set; }
-
     /// <summary>An objective a merc can still defend: a terminal not taken, an active bomb site, a disk on the map.</summary>
     public static bool Defensible(AiWorld world, SObjectiveTrigger objective)
     {
@@ -128,7 +125,6 @@ public sealed class MercDefence
     private void Refresh(float now)
     {
         _refreshedAt = now;
-        Refreshes++;
         _lastObjectives.Clear();
         _lastObjectives.AddRange(_objectives);
         _lastDefenders.Clear();

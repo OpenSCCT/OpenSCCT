@@ -88,7 +88,7 @@ internal static class OnlineRun
             Master = config.Master is { Url.Length: > 0 } m
                 ? new MasterLinkSettings
                 {
-                    Url = m.Url, InviteKey = m.InviteKey, Listed = m.Listed, NatPunch = m.NatPunch, Relay = m.Relay, ServerKey = m.ServerKey,
+                    Url = m.Url, InviteKey = m.InviteKey, Listed = m.Listed, NatPunch = m.NatPunch, HideAddress = m.HideAddress, Relay = m.Relay, ServerKey = m.ServerKey,
                     Region = m.Region ?? string.Empty, UploadDemos = config.Demos?.Upload ?? true,
                 }
                 : null,

@@ -339,12 +339,6 @@ public partial class DevConsole : CanvasLayer, IConsoleHost
 
     void IConsoleHost.Quit()
     {
-        if (System.OperatingSystem.IsBrowser())
-        {
-            Close();
-            BrowserPlatform.CurrentPlay?.Session?.Stop();
-            FrontEnd.ShowMainMenu(GetTree());
-        }
-        else GetTree().Quit();
+        GetTree().Quit();
     }
 }

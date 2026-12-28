@@ -123,28 +123,41 @@ public sealed class ConnectionAdmissionTests
     }
 
     [Fact]
-    public void OneAddressCannotFillTheServerWithStrangersButPlayersLetInDoNotCount()
+    public void AFullServerMakesRoomForANewcomerFromAnAddressFullOfStrangersButNotFromPlayers()
     {
-        using LiteNetLibTransport server = LiteNetLibTransport.Listen(0, 40, loopbackOnly: true);
+        const int Slots = LiteNetLibTransport.MaxStrangersPerAddress + 2;
+        using LiteNetLibTransport server = LiteNetLibTransport.Listen(0, Slots, loopbackOnly: true);
         server.RequiresAdmission = true;
         server.LimitLoopback = true;
         var clients = new List<LiteNetLibTransport>();
+        LiteNetLibTransport Client(string address)
+        {
+            clients.Add(LiteNetLibTransport.CreateClientOn(IPAddress.Parse(address)));
+            return clients[^1];
+        }
+
         try
         {
-            for (int i = 0; i < LiteNetLibTransport.MaxStrangersPerAddress; i++)
+            // One address takes every slot at once, none of them held back.
+            for (int i = 0; i < Slots; i++)
             {
-                clients.Add(LiteNetLibTransport.CreateClient(loopbackOnly: true));
-                Assert.True(Reaches(server, clients[i], clients[i].Connect(Address(server))));
+                LiteNetLibTransport c = Client("127.0.0.1");
+                Assert.True(Reaches(server, c, c.Connect(Address(server))));
             }
 
-            var late = LiteNetLibTransport.CreateClient(loopbackOnly: true);
-            clients.Add(late);
+            // Its first peer logs in, so its second is the oldest stranger.
+            server.Admit(new EndpointId(1));
+            LiteNetLibTransport player = Client("127.0.0.2");
+            Assert.True(Reaches(server, player, player.Connect(Address(server))));
+            Assert.Equal(1, server.Guards[NetGuard.StrangerMadeRoom]);
+            Assert.NotNull(server.RemoteAddress(new EndpointId(1)));
+            Assert.Null(server.RemoteAddress(new EndpointId(2)));
+
+            // What is left could be a group of players logging in: they keep their places and the server is full.
+            LiteNetLibTransport late = Client("127.0.0.3");
             EndpointId id = late.Connect(Address(server));
             Assert.False(Reaches(server, late, id, 700));
-
-            // Endpoint ids count up from 1: the first player logs in, and the waiting one gets in without asking anew.
-            server.Admit(new EndpointId(1));
-            Assert.True(Reaches(server, late, id));
+            Assert.Equal("The server is full.", late.EndpointFailure(id));
         }
         finally
         {

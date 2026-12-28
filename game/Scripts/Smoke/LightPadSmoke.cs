@@ -29,7 +29,6 @@ internal sealed class LightPadSmoke : SmokeTest
     /// <summary>By path: a list may build its rows again while it is walked.</summary>
     private readonly HashSet<string> _reached = [];
     private readonly Queue<string> _open = new();
-    private UiLook _before;
     private GameSettings? _settings;
     private int _page, _size, _frames;
     private bool _again;
@@ -46,14 +45,12 @@ internal sealed class LightPadSmoke : SmokeTest
         {
             if (_settings is null)
             {
-                _before = UiStyle.Look;
                 _settings = SettingsStore.Current;
                 var settings = new GameSettings();
                 settings.Pad.Enabled = true;
                 SettingsStore.Reset(settings);
             }
 
-            UiStyle.Look = UiLook.Light;
             if (DisplayServer.GetName() != "headless") DisplayServer.WindowSetSize(Sizes[_size]);
             tree.Root.Size = Sizes[_size];
             MenuDashboardService.Get(tree).SetPreview(MenuLightSmoke.Preview("waiting"));
@@ -141,7 +138,6 @@ internal sealed class LightPadSmoke : SmokeTest
 
     private void Finish(SceneTree tree)
     {
-        UiStyle.Look = _before;
         SettingsStore.Reset(_settings!);
         MenuDashboardService.Get(tree).SetPreview(null);
     }

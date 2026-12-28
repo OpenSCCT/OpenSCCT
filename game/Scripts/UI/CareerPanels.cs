@@ -1,4 +1,3 @@
-using System;
 using Godot;
 
 namespace OpenScctGame.UI;
@@ -19,11 +18,8 @@ internal static class CareerPanels
         frame.AddChild(column);
         var heading = Text(column, "Caption", caption, size: 14);
         heading.Modulate = UiStyle.MenuFocus;
-        if (!UiStyle.IsOriginal)
-        {
-            heading.Uppercase = true;
-            if (UiArt.CaptionFont is { } font) heading.AddThemeFontOverride("font", font);
-        }
+        heading.Uppercase = true;
+        if (UiArt.CaptionFont is { } font) heading.AddThemeFontOverride("font", font);
         return column;
     }
 
@@ -53,19 +49,8 @@ internal static class CareerPanels
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         total.AddThemeFontSizeOverride("font_size", 16);
-        if (!UiStyle.IsOriginal && UiArt.CaptionFont is { } font) total.AddThemeFontOverride("font", font);
+        if (UiArt.CaptionFont is { } font) total.AddThemeFontOverride("font", font);
         row.AddChild(total);
-    }
-
-    public static GridContainer Grid(Container parent, string name, float columnWidth = 300f, int maxColumns = 2)
-    {
-        var grid = new GridContainer { Name = name, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        grid.AddThemeConstantOverride("h_separation", 10);
-        grid.AddThemeConstantOverride("v_separation", 10);
-        // Use the assigned width, not the physical window, so the same cards reflow on a scaled canvas.
-        grid.Resized += () => grid.Columns = Math.Clamp((int)((grid.Size.X + 10f) / (columnWidth + 10f)), 1, maxColumns);
-        parent.AddChild(grid);
-        return grid;
     }
 
     public static void Clear(Node parent)

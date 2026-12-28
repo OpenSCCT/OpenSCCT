@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Godot;
+using OpenScct.Provenance;
 using OpenScctGame.Tutorials;
 
 namespace OpenScctGame.UI;
@@ -51,6 +52,8 @@ public partial class GadgetDetailsScreen
         FocusGadget();
     }
 
+    [PortOf("uc:GUI.Tuto_Gadgets:RefreshList", Spec = "spec/game/tutorials.md#rules")]
+    [PortOf("uc:GUI.Tuto_Gadgets:SwitchTeam", Spec = "spec/game/tutorials.md#rules")]
     private void ShowSide(int team)
     {
         if (_gadgetTiles.Count > 0 && _team != team) _gadget = 0;
@@ -95,6 +98,9 @@ public partial class GadgetDetailsScreen
         }
     }
 
+    [PortOf("uc:GUI.Tuto_Gadgets:ListClick", Spec = "spec/game/tutorials.md#rules")]
+    [PortOf("uc:GUI.Tuto_OneGadget:RefreshAll", Spec = "spec/game/tutorials.md#rules")]
+    [PortOf("uc:GUI.Tuto_OneGadget:NextTutorial", Spec = "spec/game/tutorials.md#rules")]
     private void ShowGadget(int gadget)
     {
         _gadget = gadget;

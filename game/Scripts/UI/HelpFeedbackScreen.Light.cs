@@ -11,13 +11,10 @@ namespace OpenScctGame.UI;
 /// </summary>
 public partial class HelpFeedbackScreen
 {
-    private bool _light;
-
-    protected override Vector2 ResponsiveReference => _light ? new(1600f, 900f) : base.ResponsiveReference;
+    protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
     private void BuildLight()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         MouseFilter = MouseFilterEnum.Stop;
         _actions = Actions ?? new ProjectLinkActions(url => OS.ShellOpen(url) == Error.Ok, DisplayServer.ClipboardSet);
