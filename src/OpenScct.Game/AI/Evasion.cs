@@ -46,11 +46,6 @@ public sealed class SpyEvasion
     private float _freezeLast = -100f;
     private float _freezeBlockedUntil = -100f;
 
-    /// <summary>Ticks that crept or froze (diagnostics).</summary>
-    public int CreepTicks { get; private set; }
-
-    public int FreezeTicks { get; private set; }
-
     /// <summary>Draws made with the long press.</summary>
     public int HoldDraws { get; private set; }
 
@@ -85,7 +80,7 @@ public sealed class SpyEvasion
         foreach (AiContact c in _bot.Memory.Contacts)
         {
             if (c.Pawn is not SPAWNDEFENSE || c.Confidence < sure && !c.Visible ||
-                _bot.Brain is SpyAi spyBrain && spyBrain.ConfirmedShockTimeLeft(c.Pawn, _bot.World.Now) > 0f)
+                _bot.Brain is SpyAi spyBrain && spyBrain.DisabledFor(c.Pawn, _bot.World.Now) > 0f)
             {
                 continue;
             }
@@ -167,14 +162,12 @@ public sealed class SpyEvasion
             plan.Keys.BT_Left = 0;
             plan.Keys.BT_Right = 0;
             Last = SpyEvasionAct.Freeze;
-            FreezeTicks++;
             return;
         }
 
         plan.Keys.FastSpeed = false;
         plan.Crouched = true;
         Last = SpyEvasionAct.Creep;
-        CreepTicks++;
     }
 
     /// <summary>

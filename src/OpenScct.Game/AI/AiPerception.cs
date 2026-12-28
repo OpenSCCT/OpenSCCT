@@ -266,20 +266,12 @@ public static class AiSight
 /// A merc bot in motion vision sees what its own goggle tracker shows a player (spec/equipment/motion-tracking.md):
 /// the tracker (SGoggle.MotionTrackingVision, run by the game's own scan on the bot's controller) locks pawns that
 /// move at 150 uu/s or more within range and in sight, and a lock's bracket is drawn while it lasts, following the
-/// locked pawn, when the pawn is in front of the view. A lock out of view is only the detect sound: something moved
-/// within range, no direction (<see cref="LastBeep"/>). This class reads only tracker brackets; ordinary body sight
+/// locked pawn, when the pawn is in front of the view. A lock out of view is only the detect sound, which gives no
+/// direction. This class reads only tracker brackets; ordinary body sight
 /// through the motion pass is evaluated separately by <see cref="AiSight"/>.
 /// </summary>
 public sealed class AiMotionSense
 {
-    private float _newest = -1f;
-
-    /// <summary>Last time a new lock beeped while its pawn was out of view.</summary>
-    public float LastBeep { get; private set; } = -100f;
-
-    /// <summary>Locks seen so far (diagnostics).</summary>
-    public int Locks { get; private set; }
-
     /// <summary>The tracker of <paramref name="pc"/>'s goggles while it is active, else null.</summary>
     public static SMotionTrackingVision? Tracker(SPlayerController pc)
     {
@@ -326,35 +318,6 @@ public sealed class AiMotionSense
         }
 
         return new AiSighting(true, 1f, (target.Location - eye).Size(), 0f, true);
-    }
-
-    /// <summary>Notes the locks that started since the last call: one out of view is a beep (<see cref="LastBeep"/>).</summary>
-    public void Update(SPlayerController pc, FVector eye, FRotator view, float fovDegrees, float now)
-    {
-        ArgumentNullException.ThrowIfNull(pc);
-        if (Tracker(pc) is not { } tracker)
-        {
-            _newest = -1f;
-            return;
-        }
-
-        float newest = _newest;
-        foreach (FLockedObject l in tracker.LockedObjects)
-        {
-            if (l.StartTime <= _newest || l.Actor is null)
-            {
-                continue;
-            }
-
-            Locks++;
-            newest = SvmMath.Max(newest, l.StartTime);
-            if (l.Actor is not Pawn p || !Shows(tracker, p, eye, view, fovDegrees))
-            {
-                LastBeep = now;
-            }
-        }
-
-        _newest = newest;
     }
 }
 
@@ -696,11 +659,19 @@ public sealed class AiMemory
         {
             // This deliberately bypasses Report's visible-contact guard: the old call silently discarded every
             // partial sighting because Visible had just been set. A coarse location represents an unconfirmed shape.
-            c.Position = new FVector(MathF.Round(pawn.Location.X / 64f) * 64f, MathF.Round(pawn.Location.Y / 64f) * 64f,
+            var shape = new FVector(MathF.Round(pawn.Location.X / 64f) * 64f, MathF.Round(pawn.Location.Y / 64f) * 64f,
                 MathF.Round(pawn.Location.Z / 64f) * 64f);
-            c.Time = now;
-            c.Confidence = 0.3f * c.Spot;
-            c.Source = AiContactSource.Seen;
+            float sure = 0.3f * c.Spot;
+            // A shape says little. It does not undo what a good look or a call said a moment ago: where he could have
+            // got to since, it is him and the old certainty stands. Too far off, it counts only once it is the surer.
+            bool him = CouldBe(c, shape, now);
+            if (him || sure >= c.Confidence)
+            {
+                c.Position = shape;
+                c.Time = now;
+                c.Confidence = him ? SvmMath.Max(c.Confidence, sure) : sure;
+                c.Source = AiContactSource.Seen;
+            }
         }
 
         return c;
@@ -757,23 +728,36 @@ public sealed class AiMemory
     /// <summary>A spy's clone has no health and is there until it is deleted.</summary>
     public static bool IsDead(Pawn pawn) => pawn.bDeleteMe || pawn.Health <= 0 && pawn is not Svm.SpyClone;
 
-    /// <summary>A report from outside sight (a noise, a teammate, an alert), kept when it is fresher or surer.</summary>
+    /// <summary>
+    /// A report from outside sight (a noise, a teammate, an alert). A surer one is taken as it is. A weaker one a second
+    /// or more after the last news moves the contact: where he could have got to meanwhile the old certainty stands,
+    /// elsewhere it is taken for what it is worth, once it is worth at least half of what is remembered.
+    /// </summary>
     public void Report(Pawn pawn, FVector position, float now, float confidence, AiContactSource source)
     {
         AiContact c = For(pawn);
-        if (c.Visible || now <= c.Time)
+        if (c.Visible && c.Confirmed || now <= c.Time)
         {
             return;
         }
 
-        if (confidence >= c.Confidence || now - c.Time > 1f)
+        bool surer = confidence >= c.Confidence;
+        bool him = CouldBe(c, position, now);
+        if (surer || now - c.Time > 1f && (him || confidence >= c.Confidence * 0.5f))
         {
             c.Position = position;
             c.Velocity = default; // A position-only report cannot supply a new direction of travel.
             c.Time = now;
-            c.Confidence = SvmMath.Max(c.Confidence, confidence);
+            c.Confidence = him ? SvmMath.Max(c.Confidence, confidence) : confidence;
             c.Source = source;
         }
+    }
+
+    /// <summary>He could have run from where the contact last was to <paramref name="at"/> since.</summary>
+    private static bool CouldBe(AiContact c, FVector at, float now)
+    {
+        float reach = AiK.RunSpeed * SvmMath.Max(0f, now - c.Time) + AiK.SameContactRange;
+        return (at - c.Position).SizeSquared() < reach * reach;
     }
 
     /// <summary>The surest contact, or null.</summary>

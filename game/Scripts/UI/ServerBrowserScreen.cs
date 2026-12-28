@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Net;
 using System.Threading.Tasks;
 using Godot;
@@ -9,7 +8,6 @@ using OpenScct.Net;
 using OpenScct.Net.Discovery;
 using OpenScct.Server;
 using OpenScct.Server.Online;
-using OpenScctGame.Hud;
 using OpenScctGame.Online;
 
 namespace OpenScctGame.UI;
@@ -91,18 +89,14 @@ public partial class ServerBrowserScreen : MenuPage
     private readonly List<Row> _rows = new();
     private OnlineService? _service;
     private ServerQuery? _query;
+    private readonly List<(Task<IPEndPoint?> Lookup, ServerQuery Query, string Tag)> _lookups = new();
     private double _requery;
     private MasterClient? _master;
     private Task<ServerListResponse>? _list;
     private PendingJoin? _join;
     private string? _joinPassword;
-    private LineEdit? _masterUrl;
-    private LineEdit? _inviteKey;
-    private LineEdit? _address;
     private LineEdit? _password;
-    private OptionButton? _path;
     private Label? _status;
-    private Label? _players;
 
     /// <summary>A listed server's master id to join as soon as the page is up (a Discord Join, docs/DISCORD.md, or a rejoin).</summary>
     public string? DiscordJoinId { get; init; }
@@ -116,8 +110,6 @@ public partial class ServerBrowserScreen : MenuPage
     /// <summary>Website joins require this game's account and must never fall back to a guest connection.</summary>
     public bool RequireSignedInJoin { get; init; }
 
-    public Tree? Table { get; private set; }
-
     public Button? JoinButton { get; private set; }
 
     public Button? RefreshButton { get; private set; }
@@ -130,117 +122,7 @@ public partial class ServerBrowserScreen : MenuPage
     public override void _Ready()
     {
         Name = "ServerBrowser";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
-        {
-            BuildLightPage();
-            return;
-        }
-
-        // The list takes the screen's whole width (less the page margins), so long server and map names fit.
-        BuildFrame("Sessions", GetViewportRect().Size.X - 72f);
-        _service = OnlineService.Get(GetTree());
-        OnlineSettings settings = OnlineSettings.Current;
-        VBoxContainer column = Body;
-
-        var masterRow = new HBoxContainer { Name = "MasterRow" };
-        _masterUrl = new LineEdit { Name = "MasterUrl", Text = settings.MasterUrl, PlaceholderText = "master server (https://...)", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _inviteKey = new LineEdit { Name = "InviteKey", Text = settings.InviteKey, PlaceholderText = "invite key", Secret = true, CustomMinimumSize = new Vector2(220f, 0f) };
-        RefreshButton = UiStyle.MenuButton("Refresh", Refresh, "Refresh");
-        RefreshButton.CustomMinimumSize = new Vector2(140f, 40f);
-        masterRow.AddChild(_masterUrl);
-        masterRow.AddChild(_inviteKey);
-        masterRow.AddChild(RefreshButton);
-        column.AddChild(masterRow);
-
-        // Keep the table inside the page. Its own scrollbar exposes the less frequently used columns on small windows.
-        Table = new Tree { Name = "Servers", Columns = 8, HideRoot = true, ColumnTitlesVisible = true, CustomMinimumSize = new Vector2(0f, 380f), SizeFlagsHorizontal = SizeFlags.ExpandFill, SelectMode = Tree.SelectModeEnum.Row };
-        string[] titles = ["Server", "Map", "Mode", "Players", "Ping", "State", "Reached by", "Joinable"];
-        for (int i = 0; i < titles.Length; i++)
-        {
-            Table.SetColumnTitle(i, titles[i]);
-            // Server and map names share the spare width (map names such as "ENHANCED STEEL SQUAT" are long).
-            Table.SetColumnExpand(i, i is 0 or 1);
-            Table.SetColumnExpandRatio(i, i == 0 ? 3 : 2);
-            Table.SetColumnCustomMinimumWidth(i, i switch
-            {
-                0 => 240,
-                1 => 220,
-                2 => 120,
-                3 => 90,
-                4 => 60,
-                5 => 80,
-                6 => 130,
-                _ => 130,
-            });
-        }
-
-        Table.ItemActivated += Join;
-        Table.ItemSelected += ShowPlayers;
-        column.AddChild(Table);
-
-        // The selected session's players by side (the original's LAN list shows none; the master and the server's
-        // answer carry them).
-        _players = new Label { Name = "Players", Modulate = UiStyle.MenuFocus, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        column.AddChild(_players);
-
-        var joinRow = new HBoxContainer { Name = "JoinRow" };
-        _address = new LineEdit { Name = "Address", Text = settings.LastAddress, PlaceholderText = "address or address:port", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _password = new LineEdit { Name = "Password", PlaceholderText = "password (if any)", Secret = true, CustomMinimumSize = new Vector2(200f, 0f) };
-        _path = new OptionButton { Name = "Path" };
-        foreach (string p in new[] { "Auto", "Direct", "NAT punch", "Relay" })
-        {
-            _path.AddItem(p);
-        }
-
-        _path.Selected = settings.Path switch
-        {
-            ConnectPath.Direct => 1,
-            ConnectPath.Intro => 2,
-            ConnectPath.Relay => 3,
-            _ => 0,
-        };
-        Button joinAddress = UiStyle.MenuButton("Join address", JoinAddress, "JoinAddress");
-        Button save = UiStyle.MenuButton("Save address", SaveAddress, "SaveAddress");
-        joinAddress.CustomMinimumSize = save.CustomMinimumSize = new Vector2(170f, 40f);
-        joinRow.AddChild(_address);
-        joinRow.AddChild(joinAddress);
-        joinRow.AddChild(save);
-        column.AddChild(joinRow);
-
-        var buttons = new HBoxContainer { Name = "Buttons" };
-        buttons.AddChild(new Label { Text = "Connect:" });
-        buttons.AddChild(_path);
-        buttons.AddChild(_password);
-        column.AddChild(buttons);
-        BackButton = PageButton("Back", () => FrontEnd.ShowMainMenu(GetTree()), "Back");
-        JoinButton = PageButton("Join", Join, "Join");
-
-        _status = new Label { Name = "Status", Modulate = UiStyle.MenuFocus, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        column.AddChild(_status);
-        Refresh();
-        if (DiscordJoinId is { Length: > 0 } discordJoin && AskJoinPassword)
-        {
-            // A Discord Join to a server with a password: the password box first, then Join.
-            _passwordJoinId = discordJoin;
-            ShowStatus($"{JoinIdName} has a password. Type it in the password box and press Join.");
-            _password?.GrabFocus();
-        }
-        else if (DiscordJoinId is { Length: > 0 } discordJoin2)
-        {
-            JoinByMasterId(discordJoin2, JoinIdName);
-            _joinPassword = JoinIdPassword;
-        }
-
-        if (_password is not null)
-        {
-            _password.TextSubmitted += _ =>
-            {
-                if (_passwordJoinId is not null)
-                {
-                    Join();
-                }
-            };
-        }
+        BuildLightPage();
     }
 
     /// <summary>A Discord Join to a server with a password: ask for it before joining (docs/DISCORD.md).</summary>
@@ -254,7 +136,7 @@ public partial class ServerBrowserScreen : MenuPage
     {
         if (_master is null)
         {
-            ShowStatus(_light ? $"Cannot join {name}: no session server is set." : "Set a master server to join " + name + ".");
+            ShowStatus($"Cannot join {name}: no session server is set.");
             return;
         }
 
@@ -269,7 +151,7 @@ public partial class ServerBrowserScreen : MenuPage
         _join = new PendingJoin(_master.JoinAsync(serverId), serverId, name, RequireSignedInJoin, null, signedIn);
     }
 
-    private string Asking(string name) => _light ? $"Finding the way to {name}…" : $"Asking the master how to reach {name}...";
+    private string Asking(string name) => $"Finding the way to {name}…";
 
     public override void _ExitTree()
     {
@@ -285,7 +167,6 @@ public partial class ServerBrowserScreen : MenuPage
     {
         SaveSettings();
         // The new look keeps its rows: what does not answer again leaves on its own.
-        if (!_light) _rows.Clear();
         _query?.Dispose();
         _master?.Dispose();
         _master = null;
@@ -313,29 +194,17 @@ public partial class ServerBrowserScreen : MenuPage
                     // Signed in, the master's join answers carry the player's ticket for the server.
                     _master.SessionToken = AccountSettings.Current.Token;
                 }
-
-                if (!_light)
-                {
-                    _list = _master.ListAsync();
-                    ShowStatus("Asking the master server...");
-                }
             }
             catch (ArgumentException e)
             {
                 ShowStatus(e.Message);
             }
         }
-        else if (!_light)
-        {
-            ShowStatus("No master server set: searching the LAN and the saved addresses.");
-        }
+        
 
-        if (_light)
-        {
-            ShowStatus(string.Empty);
-            if (_data is not null && s.MasterUrl.Length > 0) _data.Retry();
-            TakeOnlineList();
-        }
+        ShowStatus(string.Empty);
+        if (_data is not null && s.MasterUrl.Length > 0) _data.Retry();
+        TakeOnlineList();
 
         Redraw();
     }
@@ -343,11 +212,9 @@ public partial class ServerBrowserScreen : MenuPage
     public override void _Process(double delta)
     {
         base._Process(delta);
-        if (_light) ProcessLight(delta);
-        else PreferredBodyWidth = AvailableBodyWidth;
-        if (Table is not null)
-            Table.CustomMinimumSize = new Vector2(0f, Math.Max(220f, GetViewportRect().Size.Y - 390f));
+        ProcessLight(delta);
         bool changed = false;
+        AskLookedUp();
         if (_query is { } query)
         {
             // The pings stay current while the page is open (a first answer is often slow).
@@ -452,10 +319,7 @@ public partial class ServerBrowserScreen : MenuPage
         query.SearchLan(OnlineSettings.Current.LanPort);
         foreach (string saved in OnlineSettings.Current.ServerList)
         {
-            if (TryEndpoint(saved, out IPEndPoint? endpoint))
-            {
-                query.QueryServer(endpoint, "saved:" + saved);
-            }
+            _lookups.Add((LookUp(saved), query, "saved:" + saved));
         }
 
         if (!listed)
@@ -468,6 +332,25 @@ public partial class ServerBrowserScreen : MenuPage
             if (row.Entry is { Reachability: Reachability.Direct } e && IPAddress.TryParse(e.Address, out IPAddress? ip))
             {
                 query.QueryServer(new IPEndPoint(ip, e.Port), row.Key);
+            }
+        }
+    }
+
+    /// <summary>Asks the saved servers whose names have been looked up since the last frame.</summary>
+    private void AskLookedUp()
+    {
+        for (int i = _lookups.Count - 1; i >= 0; i--)
+        {
+            (Task<IPEndPoint?> lookup, ServerQuery query, string tag) = _lookups[i];
+            if (!lookup.IsCompleted)
+            {
+                continue;
+            }
+
+            _lookups.RemoveAt(i);
+            if (ReferenceEquals(query, _query) && lookup.Result is { } endpoint)
+            {
+                query.QueryServer(endpoint, tag);
             }
         }
     }
@@ -510,13 +393,6 @@ public partial class ServerBrowserScreen : MenuPage
                 _query?.QueryServer(new IPEndPoint(ip, e.Port), "master:" + e.Id);
             }
         }
-
-        if (_light) return;
-        string motd = list.Motd is { Length: > 0 } m ? m + "  " : string.Empty;
-        string update = list.LatestVersion is { Length: > 0 } latest && BuildInfo.CompareVersions(BuildInfo.Version, latest) < 0
-            ? $"Version {latest} is available (you have {BuildInfo.Version}). "
-            : string.Empty;
-        ShowStatus(update + motd + $"{list.Servers.Count} server(s) listed.");
     }
 
     private bool MergeAnswers(ServerQuery query)
@@ -585,57 +461,6 @@ public partial class ServerBrowserScreen : MenuPage
     }
 
     /// <summary>The selected session's players under the list: "Spies: ...  Mercenaries: ...  Spectators: ...".</summary>
-    private void ShowPlayers()
-    {
-        if (_players is null)
-        {
-            return;
-        }
-
-        if (Table?.GetSelected() is not { } item || Find(item.GetMetadata(0).AsString()) is not { } row)
-        {
-            _players.Text = string.Empty;
-            return;
-        }
-
-        if (row.PlayerList.Count == 0)
-        {
-            _players.Text = row.Players > 0 ? (row.Name.Length > 0 ? row.Name : row.Key) + ": the player names are not known yet." : string.Empty;
-            return;
-        }
-
-        var spies = new List<string>();
-        var mercs = new List<string>();
-        var spectators = new List<string>();
-        var others = new List<string>();
-        foreach (ServerInfoPlayer p in row.PlayerList)
-        {
-            List<string> side = p.Team switch
-            {
-                0 => spies,
-                1 => mercs,
-                SessionProtocol.SpectatorTeam => spectators,
-                _ => others,
-            };
-            side.Add(p.Name);
-        }
-
-        var parts = new List<string>();
-        void Part(string title, List<string> names)
-        {
-            if (names.Count > 0)
-            {
-                parts.Add(title + ": " + string.Join(", ", names));
-            }
-        }
-
-        Part("Spies", spies);
-        Part("Mercenaries", mercs);
-        Part("Spectators", spectators);
-        Part("Players", others);
-        _players.Text = string.Join("     ", parts);
-    }
-
     private Row Add(string key, string source)
     {
         var row = new Row { Key = key, Source = source };
@@ -688,45 +513,7 @@ public partial class ServerBrowserScreen : MenuPage
 
     private void Redraw()
     {
-        if (_light) ShowLightList();
-        if (Table is null)
-        {
-            return;
-        }
-
-        string? selected = Table.GetSelected()?.GetMetadata(0).AsString();
-        Table.Clear();
-        TreeItem root = Table.CreateItem();
-        foreach (Row row in _rows)
-        {
-            TreeItem item = Table.CreateItem(root);
-            string? problem = Problem(row);
-            item.SetText(0, (row.Password ? "[locked] " : string.Empty) + (row.Dedicated ? "[dedicated] " : string.Empty) + (row.RequireAccounts ? "[signed-in only] " : string.Empty) +
-                (row.Name.Length > 0 ? row.Name : row.Key));
-            item.SetText(1, MapTitles.Of(_service!.Catalog.Maps, row.Map));
-            item.SetText(2, LobbySetup.ModeName((EGameMode)(byte)row.Mode) + (row.Practice ? " (practice)" : string.Empty) + (row.ResponsiveSmoke ? " · responsive smoke" : string.Empty));
-            item.SetTooltipText(2, row.ResponsiveSmoke ? "Experimental responsive smoke: shared volumetric smoke with shot and explosion clearing." : "Original spy smoke.");
-            item.SetText(3, string.Create(CultureInfo.InvariantCulture, $"{row.Players}/{row.MaxPlayers}"));
-            item.SetText(4, row.PingMs >= 0 ? row.PingMs.ToString(CultureInfo.InvariantCulture) : "-");
-            item.SetText(5, SessionProtocol.PhaseName(row.Phase));
-            item.SetText(6, row.Reach.Length > 0 ? row.Source + " " + row.Reach : row.Source);
-            item.SetText(7, problem ?? "Joinable");
-            item.SetMetadata(0, row.Key);
-            if (problem is not null)
-            {
-                for (int c = 0; c < 8; c++)
-                {
-                    item.SetCustomColor(c, UiStyle.MenuDisabled);
-                }
-            }
-
-            if (row.Key == selected)
-            {
-                item.Select(0);
-            }
-        }
-
-        ShowPlayers();
+        ShowLightList();
     }
 
     private void Join()
@@ -741,7 +528,7 @@ public partial class ServerBrowserScreen : MenuPage
             return;
         }
 
-        string? key = _light ? _chosenKey : Table?.GetSelected()?.GetMetadata(0).AsString();
+        string? key = _chosenKey;
         if (key is null || Find(key) is not { } row)
         {
             ShowStatus("Pick a server, or type an address and use Join address.");
@@ -774,7 +561,7 @@ public partial class ServerBrowserScreen : MenuPage
             if (row.MasterId.Length > 0 && signedIn && _master is not null)
             {
                 // A LAN or saved server listed on the master: the master's ticket for it first, then straight there.
-                ShowStatus(_light ? Asking(row.Name) : $"Asking the master for a ticket to {row.Name}...");
+                ShowStatus(Asking(row.Name));
                 _join = new PendingJoin(_master.JoinAsync(row.MasterId), row.MasterId, row.Name, row.RequireAccounts, direct, signedIn);
                 return;
             }
@@ -789,58 +576,26 @@ public partial class ServerBrowserScreen : MenuPage
         }
     }
 
-    private void JoinAddress()
-    {
-        SaveSettings();
-        string address = _address?.Text.Trim() ?? string.Empty;
-        if (address.Length == 0)
-        {
-            ShowStatus("Type the host's address first.");
-            return;
-        }
-
-        _service!.Join(JoinTarget.FromAddress(address), _password?.Text.Length > 0 ? _password.Text : null);
-    }
-
-    private void SaveAddress()
-    {
-        string address = _address?.Text.Trim() ?? string.Empty;
-        if (address.Length > 0 && !OnlineSettings.Current.ServerList.Contains(address))
-        {
-            OnlineSettings.Current.ServerList.Add(address);
-            SaveSettings();
-            Refresh();
-        }
-    }
-
     private void SaveSettings()
     {
         OnlineSettings s = OnlineSettings.Current;
-        s.MasterUrl = _masterUrl?.Text.Trim() ?? s.MasterUrl;
-        s.InviteKey = _inviteKey?.Text.Trim() ?? s.InviteKey;
-        s.LastAddress = _address?.Text.Trim() ?? s.LastAddress;
+        s.MasterUrl = s.MasterUrl;
+        s.InviteKey = s.InviteKey;
+        s.LastAddress = s.LastAddress;
         // The new look has no such fields: it changes the way to connect at once.
-        if (_path is not null) s.ConnectMode = _path.Selected switch
-        {
-            1 => "direct",
-            2 => "intro",
-            3 => "relay",
-            _ => "auto",
-        };
         s.Save();
     }
 
-    private static bool TryEndpoint(string address, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out IPEndPoint? endpoint)
+    /// <summary>The address of a saved server, or null; a name is looked up without holding the frame.</summary>
+    private static async Task<IPEndPoint?> LookUp(string address)
     {
         try
         {
-            endpoint = LiteNetLibTransport.Resolve(JoinTarget.FromAddress(address).Attempts[0].Address);
-            return true;
+            return await LiteNetLibTransport.ResolveAsync(JoinTarget.FromAddress(address).Attempts[0].Address).ConfigureAwait(false);
         }
         catch (Exception e) when (e is FormatException or System.Net.Sockets.SocketException or ArgumentException)
         {
-            endpoint = null;
-            return false;
+            return null;
         }
     }
 
@@ -849,7 +604,7 @@ public partial class ServerBrowserScreen : MenuPage
         if (_status is not null)
         {
             _status.Text = text;
-            if (_light) _status.Visible = text.Length > 0;
+            _status.Visible = text.Length > 0;
         }
     }
 }

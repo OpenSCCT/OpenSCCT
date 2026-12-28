@@ -30,7 +30,7 @@ public sealed class HelpFeedbackSmoke : SmokeTest
     private Control? _page;
     private Button? _entry;
     private HelpFeedbackScreen? _help;
-    private LobbyLayoutSmoke.FixtureLobby? _lobby;
+    private FixtureLobby? _lobby;
     private Node? _currentScene;
     private ProjectLinkActions? _actions;
     private string _opened = "", _copied = "";
@@ -45,36 +45,33 @@ public sealed class HelpFeedbackSmoke : SmokeTest
     public override SmokeResult Step(SmokeContext context)
     {
         if (_size == Sizes.Length) return PlayStep(context);
-        if (_viewport is null) Create(context);
-        // Save fully revealed titles rather than a transient frame of the menu's typing animation.
-        if (_case == 0 && _phase == 1 && context.ElapsedSeconds - _openedAt < 2.1) return SmokeResult.Running;
+        if (_viewport is null)
+        {
+            Create(context);
+            _openedAt = context.ElapsedSeconds;
+        }
+
+        // The menu of a match takes no presses in its first moment and after a page over it has closed.
+        if (_phase is 0 or 4 or 6 && _page is InGameMenu menu)
+        {
+            if (context.ElapsedSeconds - _openedAt < 0.8) return SmokeResult.Running;
+            _entry = menu.HelpButton;
+        }
+
         if (++_frames < 6) return SmokeResult.Running;
         _frames = 0;
+        _openedAt = context.ElapsedSeconds;
         string label = $"{Sizes[_size]} case {_case} phase {_phase}: ";
         string? error = null;
         switch (_phase++)
         {
             case 0:
                 if (_entry is null || !_entry.IsVisibleInTree()) return SmokeResult.Fail(label + "help entry is missing");
-                Rect2 helpRect = _entry.GetGlobalRect();
-                if (Math.Abs(helpRect.Position.Y - 24f) > 1f || Math.Abs(helpRect.End.X - (Sizes[_size].X - 24f)) > 1f ||
-                    Math.Abs(helpRect.Size.X - 220f) > 1f || Math.Abs(helpRect.Size.Y - 36f) > 1f || !_entry.Flat)
-                    return SmokeResult.Fail(label + "help utility differs from the shared top-right placement or styling");
-                if (_page is MenuPage menuPage && (menuPage.PageButtons.Contains(_entry) ||
-                    menuPage.FindChild("Title", true, false) is Control title && title.GetGlobalRect().Intersects(helpRect)))
-                    return SmokeResult.Fail(label + "help is still in the footer or overlaps the title");
+                if (!new Rect2(Vector2.Zero, Sizes[_size]).Encloses(_entry.GetGlobalRect())) return SmokeResult.Fail(label + "help entry is outside the window");
                 if (_case < 4) Shot("entry-" + _case);
-                if (_page is InGameMenu)
-                {
-                    foreach (Button button in _page.GetChildren().OfType<Button>())
-                        if (!new Rect2(Vector2.Zero, Sizes[_size]).Encloses(button.GetRect()) ||
-                            (button != _entry && button.GetRect().Intersects(_entry.GetRect())))
-                            return SmokeResult.Fail(label + "in-game button is outside the viewport or overlaps help");
-                }
                 if (_case == 5) Shot("longest-menu");
                 _entry.GrabFocus();
                 _entry.EmitSignal(Button.SignalName.Pressed);
-                _openedAt = context.ElapsedSeconds;
                 break;
             case 1:
                 _help = _page!.GetNodeOrNull<HelpFeedbackScreen>("HelpFeedback");
@@ -85,7 +82,7 @@ public sealed class HelpFeedbackSmoke : SmokeTest
                     return SmokeResult.Fail(label + "help still offers bug reporting");
                 if (_viewport!.GuiGetFocusOwner() != Find<Button>("SuggestFeature"))
                     return SmokeResult.Fail(label + "help did not focus its first feedback action");
-                if (!Find<ScrollContainer>("BodyScroll").GetGlobalRect().Encloses(Find<Button>("SuggestFeature").GetGlobalRect()))
+                if (!Find<ScrollContainer>("LinksScroll").GetGlobalRect().Encloses(Find<Button>("SuggestFeature").GetGlobalRect()))
                     return SmokeResult.Fail(label + "first feedback action is scrolled out of view");
                 if (_case == 0) Shot("links");
                 _lobby?.AddRemotePlayer();
@@ -200,7 +197,7 @@ public sealed class HelpFeedbackSmoke : SmokeTest
         }
         else if (_case is 1 or 2)
         {
-            _lobby = new LobbyLayoutSmoke.FixtureLobby { CanControl = _case == 1 };
+            _lobby = new FixtureLobby { CanControl = _case == 1 };
             _lobby.SetReady(true);
             var menu = new LobbyRoomScreen { Session = _lobby, HelpActions = _actions };
             _viewport.AddChild(menu); _page = menu; _entry = menu.HelpButton;
@@ -250,7 +247,7 @@ public sealed class HelpFeedbackSmoke : SmokeTest
 
     private SmokeResult PlayStep(SmokeContext context)
     {
-        if (_playPhase == 4)
+        if (_playPhase == 5)
             return ++_playFrames < 6 ? SmokeResult.Running : SmokeResult.Pass("800x600, 720p, 4K: all links and copy failures; keyboard/controller/Back; dynamic lobby focus and drafts; six session roles; actual TestBox session keeps ticking with movement blocked and Escape returns to its open menu");
         if (_play is null)
         {
@@ -265,7 +262,7 @@ public sealed class HelpFeedbackSmoke : SmokeTest
         }
         if (_play.LoadError is { } error) return SmokeResult.Fail("TestBox help integration: " + error);
         if (!_play.IsLoaded || _play.Session?.LocalPawn is null || _play.Menu?.Menu is null) return SmokeResult.Running;
-        if (++_playFrames < (_playPhase == 2 ? 24 : 6)) return SmokeResult.Running;
+        if (++_playFrames < (_playPhase == 3 ? 24 : 6)) return SmokeResult.Running;
         _playFrames = 0;
         var menu = _play.Menu;
         switch (_playPhase++)
@@ -276,9 +273,14 @@ public sealed class HelpFeedbackSmoke : SmokeTest
                 _play.Controls!.Enabled = true;
                 menu.Menu.HelpActions = new ProjectLinkActions(url => { _opened = url; return false; }, _ => { });
                 menu.Open();
-                menu.Menu.HelpButton!.EmitSignal(Button.SignalName.Pressed);
+                _openedAt = context.ElapsedSeconds;
                 break;
             case 1:
+                // The menu takes no presses in its first moment, so a key held in the match chooses nothing.
+                if (context.ElapsedSeconds - _openedAt < 0.8) { _playPhase = 1; break; }
+                menu.Menu.HelpButton!.EmitSignal(Button.SignalName.Pressed);
+                break;
+            case 2:
                 if (menu.Menu.GetNodeOrNull<HelpFeedbackScreen>("HelpFeedback") is not { } help ||
                     help.Context.Session != ReportSession.Offline || help.Context.Map != "TestBox" ||
                     help.FindChild("MatchContinues", true, false) is null || _play.Controls!.Enabled)
@@ -292,7 +294,7 @@ public sealed class HelpFeedbackSmoke : SmokeTest
                 _serverTick = _playSession.Host.World.TickCount;
                 context.Tree.Root.PushInput(new InputEventKey { Keycode = Key.W, Pressed = true });
                 break;
-            case 2:
+            case 3:
                 if (DisplayServer.GetName() != "headless")
                 {
                     var captureHelp = menu.Menu.GetNode<HelpFeedbackScreen>("HelpFeedback");
@@ -314,7 +316,7 @@ public sealed class HelpFeedbackSmoke : SmokeTest
                 context.Tree.Root.PushInput(new InputEventKey { Keycode = Key.Escape, Pressed = true });
                 context.Tree.Root.PushInput(new InputEventKey { Keycode = Key.Escape, Pressed = false });
                 break;
-            case 3:
+            case 4:
                 if (menu.Model.Page != InGameMenuPage.Main || _play.Controls!.Enabled ||
                     !ReferenceEquals(_play.Session, _playSession) || _playSession!.IsStopped ||
                     context.Tree.Root.GuiGetFocusOwner() != menu.Menu.HelpButton)

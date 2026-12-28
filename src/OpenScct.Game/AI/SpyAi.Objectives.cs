@@ -19,6 +19,7 @@ public sealed partial class SpyAi
     private float _objectiveUseAt = -1f;
     private bool _objectiveMenuDown;
     private float _objectiveSearchAt;
+    private float _objectiveRetargetAt;
     private int _objectiveMisses;
     private readonly List<SObjectiveTrigger> _objectiveScanned = new();
     private bool _objectiveStanding;
@@ -73,9 +74,21 @@ public sealed partial class SpyAi
 
     private SObjectiveTrigger? FindOtherObjective(float now)
     {
-        if (_otherObjective is { } current && AvailableObjective(current, now)) return current;
-        _otherObjective = null;
-        if (now < _objectiveSearchAt) return null;
+        SObjectiveTrigger? kept = null;
+        if (_otherObjective is { } current && AvailableObjective(current, now))
+        {
+            // As with a terminal: a merc believed beside it, or one who chased him off, makes the choice open again.
+            bool contested = ReferenceEquals(current, _flushedFrom) && now < _flushedUntil || MercBelievedAt(current.Location, 700f);
+            if (!contested || _objectiveUseAt >= 0f || now < _objectiveRetargetAt) return current;
+            kept = current;
+            _objectiveRetargetAt = now + 2f;
+        }
+        else
+        {
+            _otherObjective = null;
+            if (now < _objectiveSearchAt) return null;
+        }
+
         _objectiveSearchAt = now + 1f;
         var candidates = new List<SObjectiveTrigger>();
         foreach (SObjectiveTrigger candidate in World.Level.AllActors<SObjectiveTrigger>())
@@ -83,6 +96,7 @@ public sealed partial class SpyAi
         // The same objectives as the scan that found none it could reach: asked again less and less often (2, 4,
         // then every 8 s). A map can hold an objective the spies' graph never reaches, and the scan ran every
         // second of the round for it.
+        if (kept is not null && candidates.Count < 2) return kept;
         bool same = candidates.Count == _objectiveScanned.Count;
         for (int i = 0; same && i < candidates.Count; i++) same = ReferenceEquals(candidates[i], _objectiveScanned[i]);
         if (!same)
@@ -98,16 +112,20 @@ public sealed partial class SpyAi
         if (WholeGraphCosts() is not { } costs)
         {
             // The sweep is under way: scanned again on the next look.
-            _objectiveSearchAt = now;
-            return null;
+            _objectiveSearchAt = _objectiveRetargetAt = now;
+            return kept;
         }
 
+        _otherObjective = null;
+        FVector keptFloor = _objectiveFloor;
         float best = float.MaxValue;
         foreach (SObjectiveTrigger candidate in candidates)
         {
             if (!AvailableObjective(candidate, now) || ObjectiveEntry(candidate) is not { } entry) continue;
             // The mate's objective costs extra, as a claimed terminal does, so the two spies split.
-            float claimed = World.Teams[0].IsClaimedByOther(candidate, Bot) ? 4000f * (0.3f + Difficulty.Teamwork) : 0f;
+            float claimed = (World.Teams[0].IsClaimedByOther(candidate, Bot) ? 4000f * (0.3f + Difficulty.Teamwork) : 0f) +
+                DangerAbout(candidate.Location, now) + (ReferenceEquals(candidate, _flushedFrom) && now < _flushedUntil ? SpyAiK.FlushedCost : 0f) -
+                (ReferenceEquals(candidate, kept) ? 400f : 0f);
             bool standing = candidate is SFlag or SFlagDropZone;
             float appeal = Appeal(candidate);
             FVector useFloor = default;
@@ -141,7 +159,12 @@ public sealed partial class SpyAi
                 _objectiveStanding = false;
             }
         }
-        if (_otherObjective is not null)
+        if (_otherObjective is not null && ReferenceEquals(_otherObjective, kept))
+        {
+            // The same again: the walk goes on where it went.
+            _objectiveFloor = keptFloor;
+        }
+        else if (_otherObjective is not null)
         {
             _objectiveMisses = 0;
             _objectiveProgress = Pawn.Location;
@@ -197,9 +220,9 @@ public sealed partial class SpyAi
         {
             // Sneaking as on the way to a terminal; a disk carrier who has just been seen or hit runs for the drop.
             bool hunted = Pawn.CarriedFlag is not null && (now - _exposedAt < 8f || now - Bot.HurtAt < 8f);
+            if (HoldForDiversion(target, now, ref plan)) return;
             bool sneak = !hunted && ShouldSneak(now, _objectiveFloor);
-            if (!MoveTo(_objectiveFloor, now, ref plan, sneak, Difficulty.Stealth,
-                hunted ? DangerPenalty(Difficulty.Stealth) : ByTaste(_objectiveFloor, DangerPenalty(Difficulty.Stealth))))
+            if (!MoveTo(_objectiveFloor, now, ref plan, sneak, Caution, WayCost(Caution, hunted ? null : _objectiveFloor)))
             {
                 if (Follower.Failed) FailOtherObjective(now);
                 return;

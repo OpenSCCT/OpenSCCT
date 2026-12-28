@@ -99,8 +99,15 @@ public sealed class BotEveryGadgetTests
     public void AMercAtHisPostLooksThroughTheCamerasAndFindsASpyThere(AiSkill skill)
     {
         using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(skill), gear: Merc("SBase.SGadCamNetwork"));
-        // The spy stays where he came in, away from the posts; the cameras look at him.
-        FVector spy = s.Spy.Pawn!.Location;
+        // The spy is where no patrol passes, high above the map; only the cameras look at him.
+        FVector spy = s.Spy.Pawn!.Location + new FVector(0f, 0f, 14000f);
+        void HoldUp()
+        {
+            s.Spy.Pawn!.SetLocation(spy);
+            s.Spy.Pawn.Velocity = default;
+        }
+
+        HoldUp();
         FVector mount = default;
         for (int i = 0; i < 16 && mount == default; i++)
         {
@@ -127,6 +134,7 @@ public sealed class BotEveryGadgetTests
         bool viewed = false, seenByCamera = false;
         Assert.True(s.Until(() =>
         {
+            HoldUp();
             viewed |= s.MercBrain.CamerasWatched > 0;
             seenByCamera |= s.MercBrain.CameraView(out _, out _, out _) && s.Merc.Memory.Find(s.Spy.Pawn!) is { Visible: true, Confirmed: true };
             return seenByCamera && BotScene.Walking(s.Merc);

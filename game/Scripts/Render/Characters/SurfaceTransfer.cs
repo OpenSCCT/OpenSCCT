@@ -160,13 +160,7 @@ internal sealed class SurfaceTransfer
             }
         }
         // A single-threaded browser performs the same searches without waiting for worker work.
-        if (OperatingSystem.IsBrowser())
-        {
-            var probe = new Probe(_source.TriangleCount);
-            for (int i = 0; i < texels.Count; i++) Transfer(i, probe);
-        }
-        else
-            Parallel.For(0, texels.Count, () => new Probe(_source.TriangleCount), (i, _, probe) =>
+        Parallel.For(0, texels.Count, () => new Probe(_source.TriangleCount), (i, _, probe) =>
             {
                 Transfer(i, probe);
                 return probe;

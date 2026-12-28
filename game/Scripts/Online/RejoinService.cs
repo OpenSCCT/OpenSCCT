@@ -108,6 +108,9 @@ public partial class RejoinService : Node
     private bool _rejoining;
     private string? _declinedMasterId;
     private OnlineClient? _remembered;
+    private RejoinRetry _retry = new();
+    private ulong _askAgainAt;
+    private Task<IPEndPoint>? _lookup;
     private Task<ServerEntry>? _masterCheck;
     private ServerQuery? _query;
     private ulong _queryUntil;
@@ -165,7 +168,7 @@ public partial class RejoinService : Node
 
     /// <summary>
     /// Follows the visit's state: a round (loading, match, results) is remembered with how to reach its server; the
-    /// lobby forgets it (the round is over). A kick forgets it, and so does a rejoin that failed.
+    /// lobby forgets it (the round is over). A kick forgets it, and so does a rejoin the server refused.
     /// </summary>
     public void Follow(OnlineClient client, OnlineClientState state, string? masterId, string? password)
     {
@@ -198,10 +201,16 @@ public partial class RejoinService : Node
                 _remembered = null;
                 Forget();
                 break;
-            case OnlineClientState.Failed when client.Kicked || _rejoining:
-                GD.Print("SVM_REJOIN " + (client.Kicked ? "kicked: the round is not offered again" : "the rejoin failed: " + client.Error));
+            case OnlineClientState.Failed when client.Kicked || (_rejoining && client.Refused):
+                GD.Print("SVM_REJOIN " + (client.Kicked ? "kicked: the round is not offered again" : "the server refused the rejoin: " + client.Error));
                 _rejoining = false;
                 Forget();
+                break;
+            case OnlineClientState.Failed when _rejoining:
+                // Not reached: the round may still be on, so the menu asks about it again.
+                GD.Print("SVM_REJOIN the rejoin did not get through: " + client.Error);
+                _rejoining = false;
+                _checked = false;
                 break;
         }
     }
@@ -218,7 +227,7 @@ public partial class RejoinService : Node
     /// <summary>The main menu is up: checks the remembered round once per drop (and shows the account's offer).</summary>
     public void Check()
     {
-        if (Offer is not null || _masterCheck is not null || _query is not null)
+        if (Offer is not null || _masterCheck is not null || _query is not null || _lookup is not null)
         {
             return;
         }
@@ -226,20 +235,69 @@ public partial class RejoinService : Node
         if (Record is { } record && !_leftByChoice && !_checked)
         {
             _checked = true;
-            if (!record.Fresh)
+            _retry = new RejoinRetry();
+            if (Ask(record))
             {
+                return;
+            }
+        }
+
+        OnAccountChanged();
+    }
+
+    /// <summary>Asks whether the remembered round is still on; false when there is nobody to ask.</summary>
+    private bool Ask(RejoinRecord record)
+    {
+        _askAgainAt = 0;
+        if (!record.Fresh)
+        {
+            Forget();
+            return false;
+        }
+
+        if (record.MasterId is { } id && AccountService.HasMaster)
+        {
+            GD.Print($"SVM_REJOIN asking the master whether {record.ServerName} is still playing");
+            _masterCheck = AccountService.Call(c => c.ServerAsync(id), withToken: false);
+            return true;
+        }
+
+        if (record.Address is not { } address)
+        {
+            return false;
+        }
+
+        GD.Print($"SVM_REJOIN asking {address} whether its round is still being played");
+        try
+        {
+            _lookup = LiteNetLibTransport.ResolveAsync(address);
+            return true;
+        }
+        catch (Exception e) when (e is FormatException or ArgumentException)
+        {
+            GD.Print("SVM_REJOIN cannot ask the server: " + e.Message);
+            return false;
+        }
+    }
+
+    private void Answered(RejoinAnswer answer, string? name, string? map, string why)
+    {
+        switch (_retry.Decide(answer))
+        {
+            case RejoinStep.Offer:
+                OfferRecord(name ?? string.Empty, map ?? string.Empty);
+                return;
+            case RejoinStep.Forget:
+                GD.Print("SVM_REJOIN the remembered round is over: " + why);
                 Forget();
-            }
-            else if (record.MasterId is { } id && AccountService.HasMaster)
-            {
-                GD.Print($"SVM_REJOIN asking the master whether {record.ServerName} is still playing");
-                _masterCheck = AccountService.Call(c => c.ServerAsync(id), withToken: false);
-                return;
-            }
-            else if (record.Address is { } address && StartQuery(address))
-            {
-                return;
-            }
+                break;
+            case RejoinStep.AskAgain:
+                GD.Print($"SVM_REJOIN no answer yet ({why}); asking again in {_retry.WaitSeconds} s");
+                _askAgainAt = Time.GetTicksMsec() + ((ulong)_retry.WaitSeconds * 1000);
+                break;
+            default:
+                GD.Print("SVM_REJOIN no answer; the round is asked about again when the game next starts");
+                break;
         }
 
         OnAccountChanged();
@@ -293,17 +351,34 @@ public partial class RejoinService : Node
         if (_masterCheck is { IsCompleted: true } check)
         {
             _masterCheck = null;
-            if (check.IsCompletedSuccessfully && InProgress(check.Result.Phase) && check.Result.Kind == ServerKind.Game)
+            if (check.IsCompletedSuccessfully)
             {
-                OfferRecord(check.Result.Name, check.Result.Map);
+                bool playing = InProgress(check.Result.Phase) && check.Result.Kind == ServerKind.Game;
+                Answered(playing ? RejoinAnswer.Playing : RejoinAnswer.Over, check.Result.Name, check.Result.Map, check.Result.Phase.ToString());
             }
             else
             {
-                GD.Print("SVM_REJOIN the remembered round is over: " + (check.IsCompletedSuccessfully
-                    ? check.Result.Phase.ToString()
-                    : AccountService.ErrorOf(check, "the master does not list the server")));
-                Forget();
-                OnAccountChanged();
+                bool gone = check.Exception?.InnerException is MasterException { StatusCode: 404 };
+                Answered(gone ? RejoinAnswer.NotListed : RejoinAnswer.NoAnswer, null, null, AccountService.ErrorOf(check));
+            }
+        }
+
+        // While the player is in another session nobody is asked; the main menu's next check starts over.
+        if (_askAgainAt > 0 && Time.GetTicksMsec() >= _askAgainAt)
+        {
+            _askAgainAt = 0;
+            if (Offer is null && !_leftByChoice && OnlineService.Get(GetTree()).Client is null && Record is { } record)
+            {
+                Ask(record);
+            }
+        }
+
+        if (_lookup is { IsCompleted: true } lookup)
+        {
+            _lookup = null;
+            if (!lookup.IsCompletedSuccessfully || !StartQuery(lookup.Result))
+            {
+                Answered(RejoinAnswer.NoAnswer, null, null, lookup.Exception?.InnerException?.Message ?? "the address could not be asked");
             }
         }
 
@@ -315,16 +390,8 @@ public partial class RejoinService : Node
                 ServerQueryResult? answer = query.Results.Count > 0 ? query.Results[^1] : null;
                 query.Dispose();
                 _query = null;
-                if (answer is not null && InProgress(answer.Info.Phase))
-                {
-                    OfferRecord(answer.Info.Name, answer.Info.Map);
-                }
-                else
-                {
-                    GD.Print("SVM_REJOIN the remembered round is over: " + (answer?.Info.Phase.ToString() ?? "no answer from the server"));
-                    Forget();
-                    OnAccountChanged();
-                }
+                Answered(answer is null ? RejoinAnswer.NoAnswer : InProgress(answer.Info.Phase) ? RejoinAnswer.Playing : RejoinAnswer.Over,
+                    answer?.Info.Name, answer?.Info.Map, answer?.Info.Phase.ToString() ?? "no answer from the server");
             }
         }
     }
@@ -332,20 +399,13 @@ public partial class RejoinService : Node
     /// <summary>A round is being played (the results count as over: a series's next game shows as loading).</summary>
     private static bool InProgress(SessionPhase phase) => phase is SessionPhase.Loading or SessionPhase.Match;
 
-    private bool StartQuery(string address)
+    private bool StartQuery(IPEndPoint endpoint)
     {
         try
         {
-            IPEndPoint? endpoint = LiteNetLibTransport.Resolve(address);
-            if (endpoint is null)
-            {
-                return false;
-            }
-
             _query = new ServerQuery(new StopwatchClock());
             _query.QueryServer(endpoint);
             _queryUntil = Time.GetTicksMsec() + QueryTimeoutMs;
-            GD.Print($"SVM_REJOIN asking {address} whether its round is still being played");
             return true;
         }
         catch (Exception e) when (e is InvalidOperationException or System.Net.Sockets.SocketException or ArgumentException)
@@ -371,7 +431,7 @@ public partial class RejoinService : Node
     /// <summary>The master's account answer names a round the account dropped out of (any PC): offered when nothing else is.</summary>
     private void OnAccountChanged()
     {
-        if (Offer is not null || _masterCheck is not null || _query is not null || _leftByChoice ||
+        if (Offer is not null || _masterCheck is not null || _query is not null || _lookup is not null || _leftByChoice ||
             AccountService.Get(GetTree()).Account?.Rejoin is not { ServerId.Length: > 0 } rejoin ||
             rejoin.ServerId == _declinedMasterId || OnlineService.Get(GetTree()).Client is not null)
         {

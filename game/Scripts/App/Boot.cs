@@ -34,7 +34,7 @@ public partial class Boot : Node
             return;
         }
 
-        if (!app.IsSmokeRun && !System.OperatingSystem.IsBrowser() && UI.LinuxSetupScreen.Needed)
+        if (!app.IsSmokeRun && UI.LinuxSetupScreen.Needed)
         {
             Callable.From(() => UI.FrontEnd.Show(GetTree(), new UI.LinuxSetupScreen())).CallDeferred();
             return;

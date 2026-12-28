@@ -70,6 +70,7 @@ public sealed partial class MercAi
     internal bool GrenadeBlastClear(FVector target)
     {
         if ((target - Pawn.Location).SizeSquared() < 550f * 550f) return false;
+        if (World.FreeForAll) return true;
         foreach (SPAWNDEFENSE mate in World.Level.DynamicActors<SPAWNDEFENSE>())
         {
             if (!ReferenceEquals(mate, Pawn) && !mate.bDeleteMe && mate.Health > 0 &&

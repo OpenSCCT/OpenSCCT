@@ -30,13 +30,13 @@ public partial class DemosScreen
             string saved = Path.Combine(DemoLibrary.SavedFolder, name);
             if (File.Exists(saved))
             {
-                if (keep) ShowStatus((_light ? Spoken(demo.Map) : demo.Map) + " is already saved in your library.");
+                if (keep) ShowStatus((Spoken(demo.Map)) + " is already saved in your library.");
                 else DemoLibrary.Watch(GetTree(), saved);
                 return;
             }
             string path = Path.Combine(DemoLibrary.CacheFolder, name);
             _keepDownload = keep;
-            _downloadMap = _light ? Spoken(demo.Map) : demo.Map;
+            _downloadMap = Spoken(demo.Map);
             Interlocked.Exchange(ref _downloadBytes, 0);
             Interlocked.Exchange(ref _downloadSize, demo.Size);
             ShowStatus("Preparing " + _downloadMap + "…");
@@ -64,8 +64,7 @@ public partial class DemosScreen
             _progress.Value = total > 0 ? Math.Min(100d, received * 100d / total) : 0d;
             _status.Text = received == 0 ? "Preparing " + _downloadMap + "…"
                 : total > 0 && received >= total ? "Verifying " + _downloadMap + "…"
-                : _light ? LightDownload(received, total)
-                : $"Downloading {_downloadMap} · {Bytes(received)}" + (total > 0 ? " / " + Bytes(total) : string.Empty);
+                : LightDownload(received, total);
             return;
         }
         _download = null;

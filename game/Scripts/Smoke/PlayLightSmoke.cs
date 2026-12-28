@@ -41,7 +41,6 @@ public sealed class PlayLightSmoke : SmokeTest
     ];
 
     private readonly List<string> _problems = [];
-    private UiLook _before;
     private string _masterBefore = string.Empty;
     private int _lanBefore, _state, _size, _frames, _stage;
     private ListenHost? _host;
@@ -59,12 +58,10 @@ public sealed class PlayLightSmoke : SmokeTest
         {
             case 0:
                 if (!AccountSettings.Isolated) return SmokeResult.Fail("this check needs isolated settings");
-                _before = UiStyle.Look;
                 _masterBefore = OnlineSettings.Current.MasterUrl;
                 _lanBefore = OnlineSettings.Current.LanPort;
                 // Never the port of a game somebody hosts on this PC.
                 OnlineSettings.Current.LanPort = LanPort;
-                UiStyle.Look = UiLook.Light;
                 return Go(1);
             case 1:
                 if (_frames == 1) Open(tree, States[_state], Sizes[_size]);
@@ -96,7 +93,6 @@ public sealed class PlayLightSmoke : SmokeTest
 
     private SmokeResult Finish(SceneTree tree, string? failure = null)
     {
-        UiStyle.Look = _before;
         OnlineSettings.Current.MasterUrl = _masterBefore;
         OnlineSettings.Current.LanPort = _lanBefore;
         MenuDashboardService.Get(tree).SetPreview(null);

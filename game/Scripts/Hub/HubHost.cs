@@ -31,7 +31,7 @@ public sealed class HubHost : IDisposable
         Server = server;
         Udp = udp;
         HostKey = hostKey;
-        _thread = new Thread(Run) { IsBackground = true, Name = "OpenSCCT hub host" };
+        _thread = new Thread(Run) { IsBackground = true, Name = "OpenSCCT hub host", Priority = ThreadPriority.AboveNormal };
     }
 
     /// <summary>The hub; it belongs to the host thread.</summary>
@@ -62,6 +62,7 @@ public sealed class HubHost : IDisposable
         OpenScct.Server.Online.HostAccount? hostAccount = null, bool loopbackOnly = false)
     {
         ArgumentNullException.ThrowIfNull(maps);
+        HostIdentity.KeepIn(HostIdentity.DefaultPath);
         LiteNetLibTransport udp = LiteNetLibTransport.Listen(port, HubK.DefaultMaxPlayers + 8, loopbackOnly: loopbackOnly);
         try
         {
@@ -115,10 +116,12 @@ public sealed class HubHost : IDisposable
                 Ticked?.Invoke(s);
             });
         }
-        catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException or ArgumentException or System.IO.IOException)
+#pragma warning disable CA1031 // An exception leaving this thread ends the whole game; any failure of a tick stops the hub with a message instead.
+        catch (Exception e)
+#pragma warning restore CA1031
         {
             Failure = e;
-            GD.PushError("The hub host stopped: " + e.Message);
+            GD.PushError("The hub host stopped: " + e);
         }
     }
 

@@ -141,7 +141,7 @@ public partial class WebsiteJoinService : Node
             }
             return;
         }
-        if (!OperatingSystem.IsBrowser() && !ContentPaths.SteamBaseReady)
+        if (!ContentPaths.SteamBaseReady)
         {
             if (!_contentShown)
             {

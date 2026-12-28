@@ -96,7 +96,7 @@ public sealed class PlaySession : IDisposable
         // The bots' navigation is built (or loaded from its cache) before the host starts ticking. The loader's map is
         // what the catalog loads for map.Id, so its manifest finds the stored graphs without a scratch world.
         AiNavCache? nav = null;
-        if (settings.Bots > 0 || settings.Route is not null || settings.UnlimitedGear && !OperatingSystem.IsBrowser())
+        if (settings.Bots > 0 || settings.Route is not null || settings.UnlimitedGear)
         {
             nav = new AiNavCache();
             nav.Prepare(Catalog, map.Id, loadProgress, content: map);
@@ -155,7 +155,7 @@ public sealed class PlaySession : IDisposable
     /// </summary>
     private static void PrepareReplication()
     {
-        if (OperatingSystem.IsBrowser() || System.Threading.Interlocked.Exchange(ref s_replicationPrepared, 1) != 0) return;
+        if (System.Threading.Interlocked.Exchange(ref s_replicationPrepared, 1) != 0) return;
         new System.Threading.Thread(static () => NetClasses.Create().Prepare())
         {
             IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal, Name = "SVM replication accessors",
@@ -454,6 +454,8 @@ public sealed class PlaySession : IDisposable
         long due = (now - _start) * Sim.Hz / 1_000_000;
         if (due - _ticks > maxCatchUpTicks)
         {
+            // A server elsewhere (or on its own thread) ran through the stall. An inline one stood still with the client.
+            if (_listen is not null || _remote) Client.SkipTicks(due - maxCatchUpTicks - _ticks);
             _ticks = due - maxCatchUpTicks;
         }
 
@@ -651,7 +653,7 @@ public sealed class PlaySession : IDisposable
             Nav = nav,
             Maps = Catalog,
             TerminalsBlockPlayers = Settings.TerminalsBlockPlayers ?? true,
-            PrepareWhenEmpty = !OperatingSystem.IsBrowser(),
+            PrepareWhenEmpty = true,
         });
     }
 

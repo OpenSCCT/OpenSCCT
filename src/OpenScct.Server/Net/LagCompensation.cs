@@ -215,6 +215,7 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHist
     /// <summary>Puts every mover where the client of the running call showed it, except those under the shooter.</summary>
     public void Rewind(Actor Shooter)
     {
+        CountCeiling();
         if (_moverFixed < 0) return;
         foreach ((Mover mover, MoverTrack track) in _movers)
         {
@@ -225,6 +226,14 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHist
             mover.Location = location;
             mover.Rotation = rotation;
         }
+    }
+
+    // Once per call, and only for one that traces.
+    private void CountCeiling()
+    {
+        if (!_overCeiling) return;
+        _overCeiling = false;
+        CeilingShots++;
     }
 
     /// <summary>Puts the movers back.</summary>
@@ -291,12 +300,7 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHist
     public bool TryGetPills(SBasePawn Pawn, List<PillShape> Shapes, out FVector Origin)
     {
         Origin = default;
-        if (_overCeiling)
-        {
-            _overCeiling = false;
-            CeilingShots++;
-        }
-
+        CountCeiling();
         return _targetFixed >= 0 && _tracks.TryGetValue(Pawn, out Track? track) && track.Sample(_targetFixed, Shapes, out Origin);
     }
 

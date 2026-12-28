@@ -12,7 +12,6 @@ namespace OpenScctGame.Smoke;
 /// through ultrawide and 4K, both offline and with isolated preview data, then changelog/announcement details,
 /// Create Session, Join with IP and every options tab, and saves
 /// each with <c>SVM_PLAY_SHOTS</c> (windowed runs only; start them with --svm-background so the window stays off-screen).
-/// <c>--svm-ui-look=original</c> previews the original look instead.
 /// </summary>
 public sealed class MenuArtSmoke : SmokeTest
 {
@@ -49,7 +48,6 @@ public sealed class MenuArtSmoke : SmokeTest
         }
 
         bool typed = Time.GetTicksMsec() - _pageStart >= TitleMs;
-        string look = UiStyle.Look.ToString().ToLowerInvariant();
         int mainStages = Sizes.Length * 2;
         if (_stage < mainStages)
         {
@@ -58,13 +56,13 @@ public sealed class MenuArtSmoke : SmokeTest
             if (_frames == 1)
             {
                 Resize(tree, Sizes[size]);
-                MenuDashboardService.Get(tree).SetPreview(populated ? MenuLayoutSmoke.PreviewSnapshot() : null);
+                MenuDashboardService.Get(tree).SetPreview(populated ? FixtureDashboard.PreviewSnapshot() : null);
                 FrontEnd.ShowMainMenu(tree);
             }
 
             if (typed)
             {
-                Save(tree, $"menu-art-{look}-main-{(populated ? "populated" : "offline")}-{Sizes[size].X}x{Sizes[size].Y}");
+                Save(tree, $"menu-art-main-{(populated ? "populated" : "offline")}-{Sizes[size].X}x{Sizes[size].Y}");
                 _stage++;
                 _frames = 0;
             }
@@ -82,7 +80,7 @@ public sealed class MenuArtSmoke : SmokeTest
                 }
                 if (typed)
                 {
-                    Save(tree, $"menu-art-{look}-changelog");
+                    Save(tree, $"menu-art-changelog");
                     Next();
                 }
                 return SmokeResult.Running;
@@ -90,7 +88,7 @@ public sealed class MenuArtSmoke : SmokeTest
                 if (_frames == 1) DashboardDetailsScreen.ShowAnnouncement(tree);
                 if (typed)
                 {
-                    Save(tree, $"menu-art-{look}-announcement");
+                    Save(tree, $"menu-art-announcement");
                     Next();
                 }
                 return SmokeResult.Running;
@@ -104,7 +102,7 @@ public sealed class MenuArtSmoke : SmokeTest
 
                 if (typed)
                 {
-                    Save(tree, $"menu-art-{look}-create-session");
+                    Save(tree, $"menu-art-create-session");
                     Next();
                 }
 
@@ -117,7 +115,7 @@ public sealed class MenuArtSmoke : SmokeTest
 
                 if (typed)
                 {
-                    Save(tree, $"menu-art-{look}-join-ip");
+                    Save(tree, $"menu-art-join-ip");
                     Next();
                 }
 
@@ -140,7 +138,7 @@ public sealed class MenuArtSmoke : SmokeTest
                 }
                 else if (_frames % SettleFrames == 0)
                 {
-                    Save(tree, $"menu-art-{look}-options-{_tab}-{tabs.GetTabTitle(_tab)}");
+                    Save(tree, $"menu-art-options-{_tab}-{tabs.GetTabTitle(_tab)}");
                     if (++_tab >= tabs.GetTabCount())
                     {
                         _options.QueueFree();

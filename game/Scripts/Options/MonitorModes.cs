@@ -68,7 +68,6 @@ public static class MonitorModes
     {
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
         public ushort SpecVersion, DriverVersion, Size, DriverExtra;
-        public uint Fields;
         public int PositionX, PositionY;
         public uint Orientation, FixedOutput;
         public short Color, Duplex, YResolution, TtOption, Collate;

@@ -47,6 +47,9 @@ public sealed record ClientSettings
     /// </summary>
     public Online.PlayerKey? Key { get; init; }
 
+    /// <summary>The master's id of the server being joined, for the answer to its key challenge, or null.</summary>
+    public string? ServerId { get; init; }
+
     /// <summary>
     /// Run the gameplay services on the loaded map (movement, devices, equipment and combat, the device events from
     /// the server) for a server running the SBase game rules, and report the player waiting once its controller
@@ -109,6 +112,7 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
     private readonly bool _ownsTransport;
     private readonly MapCatalog _maps;
     private NetConnection? _connection;
+    private LoadingBeats? _loading;
     private bool _disposed;
 
     /// <summary>
@@ -119,13 +123,14 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
         bool ownsTransport = false)
     {
         ArgumentNullException.ThrowIfNull(transport);
+        ArgumentNullException.ThrowIfNull(serverAddress);
         _transport = transport;
         _ownsTransport = ownsTransport;
         Settings = settings ?? new ClientSettings();
         _maps = Settings.Maps ?? MapCatalog.CreateDefault();
         _readyToPlay = Settings.AutoReportReady;
         World = new World(0, ENetMode.NM_Client);
-        Driver = new NetDriver(transport, Settings.Classes ?? NetClasses.Create(), this, isServer: false, Settings.Net) { World = World };
+        Driver = new NetDriver(transport, Settings.Classes ?? NetClasses.Create(), this, isServer: false, NetProfiles.ApplyClient(Settings.Net)) { World = World };
         var gameHost = new NetGameHost(Driver, Settings.ViewHost);
         World.Level.SetService<IGameHost>(gameHost);
         Movement = NetMovementBridge.Install(World.Level, Driver);
@@ -206,6 +211,29 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
 
     public string? RejectFile { get; private set; }
 
+    /// <summary>Why the server closed the connection, in its own words, or null when it did not say (or did not close it).</summary>
+    public string? ServerCloseReason { get; private set; }
+
+    /// <summary>
+    /// Why the connection ended, for the player: the server's reason, or what this side found. Null while it is open.
+    /// </summary>
+    public string? DescribeClose()
+    {
+        if (ServerCloseReason is { } told)
+        {
+            return "The server closed the connection: " + told + (told[^1] is '.' or '!' or '?' ? string.Empty : ".");
+        }
+
+        return _connection?.CloseReason switch
+        {
+            null => null,
+            { } r when r.StartsWith(NetConnection.TimedOut, StringComparison.Ordinal) => "The connection to the server was lost (no answer).",
+            NetConnection.ClosedByRemote => "The server closed the connection.",
+            { } r when r.StartsWith(NetConnection.BadPacket, StringComparison.Ordinal) => "The game could not read what the server sent, and closed the connection.",
+            { } r => r,
+        };
+    }
+
     /// <summary>The walker this client controls, once replicated.</summary>
     public CubeWalker? LocalWalker { get; private set; }
 
@@ -280,6 +308,17 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
     /// <summary>Raised on this client's thread when a replicated actor channel opens.</summary>
     public event Action<ActorChannel>? ActorChannelOpened;
 
+    /// <summary>
+    /// Ticks the client's loop dropped after a stall: real time went on, this client will not live it. The view time and
+    /// the input clock go on with it, or both would run that far behind the server until they had caught up.
+    /// </summary>
+    public void SkipTicks(long ticks)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ticks);
+        LocalTick += ticks;
+        Driver.SkippedTicks += ticks;
+    }
+
     public void Tick(long nowMicros)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -293,9 +332,11 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
         if (Driver.Timeline.IsValid)
         {
             Presentation.Observe(Driver.NewestServerTick, LocalTick);
+            long held = Presentation.Held;
             RenderTimeFixed = Settings.AdaptiveInterpolation
-                ? Presentation.Advance(LocalTick, Driver.Timeline, PawnProxies == PawnProxyMode.Snapshots ? Math.Max(4, InterpolationDelayTicks) : InterpolationDelayTicks)
+                ? Presentation.Advance(LocalTick, Driver.Timeline, PawnProxies == PawnProxyMode.Snapshots ? Math.Max(4, InterpolationDelayTicks) : InterpolationDelayTicks, Driver.Settings.MaxExtrapolationTicks)
                 : Driver.Timeline.RenderTimeFixed(LocalTick, InterpolationDelayTicks);
+            if (Presentation.Held != held) Driver.Guards.Count(NetGuard.LinkDisplayTimeHeld);
         }
 
         if (PawnInterpolation is { } pawns)
@@ -389,7 +430,14 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
         }
 
         ReportedWaiting = true;
+        EndLoading();
         Driver.ProcessRemoteFunction(pc, "PlayerWaitingToPlayToServer", new NetCallArgs().Bool(0, true));
+    }
+
+    private void EndLoading()
+    {
+        _loading?.Dispose();
+        _loading = null;
     }
 
     private void SendMove()
@@ -435,7 +483,8 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
             case EControlMessage.Challenge:
                 if (State == EClientState.Connecting)
                 {
-                    connection.ControlChannel?.Send(ControlMessage.Proof(Settings.Key?.AnswerChallenge(message.Text ?? string.Empty, connection.Salt)));
+                    connection.ControlChannel?.Send(ControlMessage.Proof(Settings.Key?.AnswerChallenge(message.Text ?? string.Empty, connection.Salt,
+                        Online.KeyAudience.Of(Settings.ServerId, _transport.RemoteAddress(connection.RemoteEndpoint)))));
                 }
 
                 break;
@@ -453,10 +502,22 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
                 if (ReceiveTeamPing(message.Text)) break;
                 if (Online.SessionProtocol.IsSession(message.Text))
                 {
+                    if (Online.SessionProtocol.TryParse(message.Text!, out string command, out List<string> why, 1) &&
+                        command == Online.SessionProtocol.Closing)
+                    {
+                        ServerCloseReason = Online.SessionProtocol.Text(why, 0) is { Length: > 0 } told ? told : null;
+                        break;
+                    }
+
                     SessionLineReceived?.Invoke(message.Text!);
                 }
                 else
                 {
+                    if (_texts.Count >= ServerHost.MaxReceivedTexts)
+                    {
+                        _texts.RemoveAt(0);
+                    }
+
                     _texts.Add(message.Text ?? string.Empty);
                 }
 
@@ -483,6 +544,14 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
         ServerNetRate = message.NetRate is >= 1 and <= Sim.Hz ? message.NetRate : K.NetServerMaxTickRate;
         PawnProxies = message.PawnProxies;
         MapCatalog maps = _maps;
+        EndLoading();
+        if (Settings.Gameplay && !string.Equals(MapName, MapCatalog.Lobby, StringComparison.OrdinalIgnoreCase) &&
+            _transport.LoadingBeatSender(connection.RemoteEndpoint) is { } beat)
+        {
+            // From here to ReportWaiting: this map load, then the play scene's. The lobby has no scene to wait for.
+            _loading = new LoadingBeats(beat);
+        }
+
         LoadPhase?.Invoke("client.welcome");
         bool loaded = maps.TryLoad(World, MapName ?? string.Empty, isClient: true, out MapInfo? map, out string? error);
         LoadPhase?.Invoke("client.map");
@@ -546,6 +615,7 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
 
     void INetworkNotify.NotifyConnectionClosed(NetConnection connection)
     {
+        EndLoading();
         if (State != EClientState.Rejected)
         {
             State = EClientState.Disconnected;
@@ -563,6 +633,7 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
         }
 
         _disposed = true;
+        EndLoading();
         Disconnect();
         Driver.Dispose();
         if (_ownsTransport)

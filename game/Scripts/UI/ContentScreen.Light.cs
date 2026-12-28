@@ -12,7 +12,7 @@ namespace OpenScctGame.UI;
 
 /// <summary>
 /// Maps and content in the "In the light" look (docs/MENUS.md): the groups of maps at the left, the maps, and the chosen one
-/// with what can be done with it. Animation packs are the page's second part. The downloads are those of the other look.
+/// with what can be done with it. Animation packs are the page's second part.
 /// </summary>
 public partial class ContentScreen
 {

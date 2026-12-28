@@ -30,8 +30,9 @@ OpenSCCT adds its own dashboard, accounts, progression, achievements and cosmeti
 | [game/Scripts/Tutorials](../game/Scripts/Tutorials/) | Tutorial progress, text and offline sessions |
 | [Logic tests](../tests/OpenScctGame.Logic.Tests/) | Menu behavior independent of Godot |
 
-`MenuPilot` drives menus with input events for the smoke checks. `MenuPage`, `UiStyle` and `UiArt` provide
-the shared appearance. `MainMenu` and `DashboardColumns` handle the dashboard's responsive layout.
+`MenuPilot` drives menus with input events for the smoke checks. `MenuPage` is the ground of every page, `UiLight` holds
+its colours, fonts and controls, and `LightPageFrame` is the frame of the simpler pages. Every page has one look. The parts
+that are not menu pages (the hub's laptop, the status pages of a match and the HUD editor) use `UiStyle` and `UiArt`.
 
 ## Look
 
@@ -46,26 +47,9 @@ is an estimate and needs visual comparison with the original menus.
 Page titles type out at ten letters a second with a blinking cursor (GUIPage.MyDrawPage); page buttons sit along the
 bottom, B first and A last. Without converted content the pages fall back to plain colours.
 
-That is the original look. OpenSCCT's modern look (`UiLook.Modern`) has the same layout and behaviour, drawn
-by the game at the window's size so it stays sharp at 1080p, 1440p and 4K, with no texture from the original.
-
-| Part | How it is drawn |
-|---|---|
-| page background | a shader (`UiArt.Backdrop`): dark green-black gradient, a 32 px grid with a 128 px grid and small crosses over it, scanlines, a slow sweep down the page, grain and a vignette; sizes follow the window height |
-| panels, buttons, map tiles, edit boxes | `UiBox`, a StyleBox drawn with lines: dark fill, thin border, two cut corners, brighter corner ticks, faint scanlines; hover adds a left accent bar, pressed fills green, focus draws an outline around the control, disabled fades |
-| corner brackets, rules | `UiCorner` (four brackets, in place of MN_cadre03) and `UiRule` (under the title and above the page buttons) |
-| check boxes, radio items, toggles, slider grabbers, the list arrow | SVG written in `UiArt`, rasterised by `DpiTexture` at the scale it is shown |
-| sliders, scroll bars, tabs, lists, popups, tooltips | flat boxes in the same colours (`UiArt.BuildTheme`) |
-| text | Inter (text and titles: weight 500, titles 640, spaced capitals with a faint glow) and JetBrains Mono (panel captions), both under the SIL Open Font License, in `game/branding/fonts/` with their licence files |
-| OpenSCCT wordmark | `UiWordmark`: the mark of `game/branding` (ring, scan gap, centre dot, four ticks; the proportions of `tools/branding/make_branding.py`) drawn with lines, then "OPEN" light and "SCCT" bold |
-
-The look is picked by `--svm-ui-look=original|modern|light`, then `SVM_UI_LOOK`. Players always get
-light: there is no setting for the older looks, which stay only until their code is removed. It is modern in browser builds and in smoke runs, unless they ask for
-another. `UiStyle` holds the switch (`UiStyle.Look`) and the shared colours
-(`MenuText`, `MenuFocus`, `MenuTitle`), which follow the look. In the modern look `MenuTexture` returns OpenSCCT's own
-drawing for the textures pages show as icons (the Lobby Room's speaking icon) and nothing for the rest. The `menu-art` smoke is a preview, not a check: with a window
-(`--svm-background`) and `SVM_PLAY_SHOTS` it saves offline and populated main menus from 800×600 through ultrawide
-and 4K, Create Session, Join with IP and every options tab.
+OpenSCCT does not use that look. Its own pages keep the behaviour and are drawn by the game at the window's size, so they
+stay sharp at 1080p, 1440p and 4K. The `menu-art` smoke is a preview, not a check: with a window (`--svm-background`) and
+`SVM_PLAY_SHOTS` it saves pictures of the pages at several sizes.
 
 ```
 set SVM_AUDIO_MUTE=1 & set SVM_PLAY_SHOTS=C:\...\local\menu-art
@@ -74,7 +58,7 @@ tools\godot\4.7.2-stable\Godot_v4.7.2-stable_mono_win64_console.exe --path game 
 
 ### In the light
 
-`light` is the default look. The main menu (`MainMenu.Light.cs`), the Play page (`ServerBrowserScreen.Light.cs`),
+These pages have the look: the main menu (`MainMenu.Light.cs`), the Play page (`ServerBrowserScreen.Light.cs`),
 Create a session (`HostScreen.Light.cs`), the Lobby Room (`LobbyRoomScreen.Light.cs`), its Match rules
 (`LobbyRoomScreen.LightRules.cs`), the Loadout page (`GearMenu.Light.cs`), the Briefing (`LightBriefing.cs`), the
 Strategic map (`StrategicMapScreen.Light.cs`), the Armoury (`ArmouryScreen.Light.cs`), Career (`StatsScreen.Light.cs`,
@@ -87,8 +71,7 @@ library (`DemosScreen.LightLibrary.cs`), Maps and content (`ContentScreen.Light.
 (`InGameMenu.Light.cs`), the loading and connecting pages (`LightLoading.cs`, `ConnectingScreen.Light.cs`), Join by address
 (`JoinWithIpScreen.Light.cs`), the offline lobby (`LobbyScreen.Light.cs`), the Random
 map window, Alternate rules, Customize bots, Bot profiles and the windows they open (`LightWindow.cs`) and every question
-(`ConfirmBox.Light.cs`) have it.
-It is the default since 0.8.174. Browser builds keep their own menu.
+(`ConfirmBox.Light.cs`), and the hub's page (`HubScreen.cs`). It came with 0.8.174.
 
 One rule carries it: the item with the focus is lit (paper fill, dark ink) and everything else stays in shadow. The
 mouse moves the focus, so one item is lit whichever device is in use. Green and amber only mean spies and mercenaries.
@@ -121,8 +104,7 @@ saves each page.
 These pages carry `LightTopBar`. Q and E, or LB and RB, step between the pages that have the bar. They do nothing while a
 question is open or a text field has the focus.
 
-The Play page is the Sessions page drawn anew. It shares the search and every way to join with it, also for a Discord,
-website or rejoin join. `SessionBoard` holds its rules:
+The Play page searches for sessions and has every way to join, also for a Discord, website or rejoin join. `SessionBoard` holds its rules:
 
 - A session that is listed online, answers on the local network and is saved is one line, by its most direct way.
 - Sessions this install can enter come first, then full ones, then those it cannot enter. Inside these groups somebody
@@ -140,8 +122,7 @@ F saves or forgets a session that has an address. Under 1240×700 logical units 
 The `play-light` smoke checks this from 800×600 to 4K. It also hosts a session with a password on this PC, finds it
 through the search and joins it as a mercenary.
 
-Create a session is the Create Session page drawn anew, with the same rules (`CreateSessionModel`) and the same way to
-host. The maps are pictures with groups, a search and a random pick. Maps that share a name show their code. Beside them
+Create a session keeps its rules in `CreateSessionModel`. The maps are pictures with groups, a search and a random pick. Maps that share a name show their code. Beside them
 are the choices most sessions need. More rules takes the place of the maps and holds the rest: lives, disks, alternate
 rules, voice, bots, hosting and demos. `SessionDraft` holds the page's wording:
 
@@ -149,7 +130,7 @@ rules, voice, bots, hosting and demos. `SessionDraft` holds the page's wording:
   refused for With password. Whether the session is listed is a switch under More rules, and the line below the choice says so.
 - Fill with bots and Leave open are the usual fills. Set teams gives exact numbers and starts with one bot on each side.
 - More rules says how many of its rules differ from the map's. Map defaults takes them back and leaves the places, the
-  minutes and the bots alone. Another map or mode brings its own rules, as on the other page.
+  minutes and the bots alone. Another map or mode brings its own rules.
 
 Moving over a map only lights it. Enter or a click chooses it, and a second one goes on to Create session. Tab steps
 between the groups. What was set stays while the game runs, so leaving the page asks nothing; it is saved when the session
@@ -158,8 +139,7 @@ is created.
 The `create-light` smoke checks this from 800×600 to 4K, including that the arrow keys reach everything. It then creates
 an offline session with a password.
 
-The Lobby Room is the same screen drawn anew: it shares the session, the match rules, the chat and every question with the
-other look. The two sides stand next to each other, with the way to join a side under its players. Your own side has
+In the Lobby Room the two sides stand next to each other, with the way to join a side under its players. Your own side has
 Change loadout and Armoury there instead. `LobbyWords` holds the page's wording:
 
 - The line beside the large button says who the match waits for, or why it cannot start.
@@ -179,14 +159,14 @@ The host changes a draft and Apply changes sends it. Leaving with changes asks f
 draft, both are kept and the page says so. A second press on a map goes on to Apply changes. Everyone else reads the map
 and the rules and can only change their own demo recording, which holds at once without Apply.
 
-Loadout is the Equipment page drawn anew, in the lobby and in the In-Game Menu. The row on top is what the player carries,
+Loadout opens in the lobby and in the In-Game Menu. The row on top is what the player carries,
 with the spy's Cloak, which uses no slot. A slot, or 1 to 4, shows what fits it. Enter equips, and what another slot holds
 changes places with it. A second Enter goes on to Save loadout. Locked equipment can be looked at and names its level.
-The button for the other side moves the player there, as in the other look, so it only shows where that is allowed.
+The button for the other side moves the player there, so it only shows where that is allowed.
 Leaving with changes asks first.
 
 Briefing puts the original's two pages on one: the objective, the words about the mission and the site, and the plan with
-the names of its numbered places. Somebody watching reads the mercenaries' words, as in the other look. Where the words
+the names of its numbered places. Somebody watching reads the mercenaries' words. Where the words
 need more height than the window has, the up and down keys scroll them.
 
 Strategic map has a button for each floor instead of Up and Down. 1 to 9 show a floor too. In a match each button says
@@ -216,7 +196,7 @@ Armoury's slots. One without looks that is named after a gun is listed while the
 Match history has the kinds of match that were played at the left, the matches in the middle and the chosen one at the
 right with its players. The arrow keys and a click show a match. Enter and a double-click open its scoreboard, and so does
 the button beside it. A match with a demo on this PC has Watch demo too. The search covers maps, players and servers. It
-reads the same records as **Demos → Match history** (`DemosScreen.History.cs`), and in this look that tab opens this page.
+reads the same records as **Demos → Match history** (`DemosScreen.History.cs`), and that tab opens this page.
 Its first two tabs open the Demos library.
 
 The `history-light` smoke checks Match history from 800×600 to 4K: many matches, a saved demo, an account's matches without
@@ -275,7 +255,7 @@ page goes into the list in `LightAccessSmoke.Pages`, which both smokes use.
 The `results-light` smoke checks both from 800×600 to 4K: small, full, earning, unfinished and old rounds, a deathmatch, a
 timeline and the keys.
 
-Options builds the same pages as before and draws them anew (`OptionsMenu.Light.cs`, `OptionsMenu.LightPages.cs`). The list
+Options draws its pages in the look (`OptionsMenu.Light.cs`, `OptionsMenu.LightPages.cs`). The list
 at the left holds whatever tabs there are. The chosen role opens its own pages under it. Every setting made with the row
 builders becomes a `LightSetting`: one row with its name and its controls, lit while one of them has the focus. A new
 setting or tab needs nothing more. What the lit setting does is at the right, or under the list in a small window.
@@ -284,8 +264,7 @@ Left from any other row goes back to the pages, and Tab goes through the groups.
 from Enhanced and Reset all. The crosshair, the HUD editor's picture and the brightness pattern are the same drawings.
 A key that is in use asks in the page (`LightQuestion`). Over a round or a lobby, the page under Options gets no keys.
 
-The `options-light` smoke checks every page at the sizes in `LightSizes`. It compares every setting with the other look:
-its kind, choices, range and value. It then uses the keys, the mouse, a new key with its questions, the brightness test, Apply and leaving with unsaved
+The `options-light` smoke checks every page at the sizes in `LightSizes`. It then uses the keys, the mouse, a new key with its questions, the brightness test, Apply and leaving with unsaved
 changes.
 
 The `career-light` smoke checks it from 800×600 to 4K: a full, new, older and signed-out career, every counter, every
@@ -304,8 +283,12 @@ Help and feedback has its links at the left. What a report needs is at the right
 the game in a match and the address of a link that did not open. The three pages share `LightPageFrame`: the ground, the
 heading, the bar, the keys, Tab from group to group and a focus that never gets lost.
 
-The `account-light` smoke checks these pages from 800×600 to 5120×1440 with made-up accounts and asks no server: 25 states,
-the titles, a name change, the question before a prestige, the releases, the links and help in a running match.
+The hub's page lists the hubs that are open, the official ones first and then the nearest. One press on a hub joins it. A
+hub that is full or runs another version says so and refuses with words. Beside the list are the name and the side to arrive
+as, a hub's address to join, and hosting a hub on this PC. Opening it, or a hub that did not answer, leads here with the reason.
+
+The `account-light` smoke checks these pages from 800×600 to 5120×1440 with made-up accounts and hubs and asks no server:
+every state, the titles, joining a full hub, a name change, the question before a prestige, the releases, the links and help in a running match.
 
 The In-Game Menu is one dark column (`LightPauseMenu`) at the left, so the game stays in view. The middle of the screen,
 where the pointer appears, has nothing to press. A question takes the list's place and opens on Keep playing. Coming back
@@ -316,7 +299,7 @@ and actions are those of `InGameMenuModel`.
 The loading page shows the map's picture with its name, the mode, the side and a tip. The map loads in one go in which no
 frame is drawn, so there is no progress bar. The connecting page names the server, each way it tried with how that went and
 the seconds waited. Stop connecting or Escape ends a join. Between maps, and in a round this PC cannot show, Leave the
-session asks first. The other look has no way to stop there. Join by address is reached from the Play page or the main menu.
+session asks first. Join by address is reached from the Play page or the main menu.
 Escape goes back to the one it was opened from.
 
 On windows wider than 2:1 these pages keep to the middle. The loading picture fades out at its sides.
@@ -366,44 +349,20 @@ Quit Game; Escape cancels.
 
 ## Screen sizes and resizing
 
-The main dashboard and its information pages use an opt-in, page-local logical canvas. Its scale is the larger of
-1 and `min(window width / 1280, window height / 720)`: text, controls and spacing grow together on larger displays,
-while small windows retain readable text and scroll. Other menus and gameplay keep their existing rendering scale.
-The canvas enables scale-based oversampling so dynamic fonts and SVG icons rasterize at their displayed size,
-including after a live resize, instead of enlarging cached glyphs and icons from the base layout.
-Rank icons refresh inherited sampling when revealed, since account data can arrive after the canvas was scaled.
-The dashboard keeps Play, account/collection links and Explore in a centered main column, up to 600 logical units
-wide. Profile/community and news/announcements use equal compact side columns, normally 220 units each, so extra
-screen width does not enlarge the information panels. At smaller widths, the main actions sit above the two side
-columns, then above a single stack, according to their actual combined minimum widths. These are content constraints
-in logical units, not physical-screen breakpoints. The footer and build line remain outside the scrolling content.
+Every page is drawn on a canvas of its own. `WindowPicture.PageScale` gives its scale, so text, controls and spacing grow
+together on larger displays while small windows keep readable text and scroll. The canvas enables scale-based oversampling:
+dynamic fonts and SVG icons rasterize at their displayed size, also after a live resize. Rank icons refresh inherited
+sampling when revealed, since account data can arrive after the canvas was scaled.
 
-Menu pages fit their content width to the viewport, with centered reading widths and footer actions on wide screens.
-Narrow windows stack session rule groups, lobby columns, cosmetic lists/details and tutorial panels; long pages
-scroll vertically. Options keeps Apply/Back and the binding explanation visible while the settings and bindings
-scroll. The full-screen map chooser uses the remaining modal height in both picture and list modes, and its grid
-recalculates columns when a window shrinks. The Sessions table keeps its column widths and scrolls internally on
-small screens.
-
-The `menu-layout`, `options`, `lobby-layout` and `front-end-layout` smokes cover 800×600, 1024×768, 1280×720,
-1280×800, 1920×1080, 2560×1440, 3440×1440, 3840×1080 and 3840×2160. The options, lobby and front-end checks also
-resize existing controls back down after 4K. They check control bounds, text, footer visibility and map scrolling;
-windowed runs save images with `SVM_PLAY_SHOTS`. These checks cover the standard fixture states, rather than every
-possible signed-in account, server listing or cosmetic unlock state. The separate `demo-ui` smoke uses isolated
-recording metadata and a temporary demo to check the library and playback controls at 800×600, 1280×720,
-1920×1080 and 3840×2160, then shrinks back to 800×600. It covers filters, compatibility, empty/error states,
-playback actions, timeline seeking and control visibility without touching the player's demo cache or account.
-
-The dashboard cases include signed-out/unavailable states and isolated fixtures with long names, release notes,
-announcements, cached activity and cosmetic progress. `menu-escape` opens the changelog with viewport input and
-checks Back/Escape restores its main-menu focus. The dashboard does not send public/account requests in smoke runs.
+Below 1240×700 logical units a page uses its compact sizes. On a screen wider than 2:1 its content keeps to the middle. The
+smokes named with each page above check 16 window sizes (`LightSizes.All`): control bounds, cut text, focus and scrolling.
+Windowed runs save images with `SVM_PLAY_SHOTS`. They use made-up accounts, sessions, demos and maps, so they touch neither
+the player's files nor a server. The `demo-ui` smoke checks the playback controls with a temporary demo at 800×600,
+1280×720, 1920×1080 and 3840×2160, then shrinks back to 800×600.
 
 ## Dashboard information
 
-What's new previews three release highlights and opens the latest five stable releases in the game. The newest
-entry starts expanded; older entries can be opened individually. External links explicitly say they open a browser.
-Detail pages support mouse-wheel scrolling, Page Up/Down, Home/End and the controller's right stick, so long text
-can be read without moving focus to a button below it.
+What's new shows the latest five stable releases in the game.
 Release notes are plain text, never executable HTML or BBCode. Announcements use the existing admin website's
 announcement field; an empty message hides the card, and long notices open in a scrolling detail page.
 
@@ -413,19 +372,13 @@ progress refresh at most once a minute; release notes use the shared master's te
 while the dashboard or a detail page is open. Failed refreshes retain received information with a stale label;
 missing endpoints on older masters leave the rest of the menu usable. Changing the master discards old responses.
 
-The progress card shows level/XP and the closest reported cumulative achievement that unlocks a cosmetic the player
-does not own. It uses completion fraction and stable catalogue order for ties; unreported progress is not invented.
-The next-unlock action opens that achievement. Guests can still use the play routes and browse achievements.
+Career's Overview shows the three unlocks nearest to their goal (`CareerModel`). Unreported progress is not invented.
 
 ```powershell
-tools/ci/godot-smoke.ps1 -Tests menu-layout,options,lobby-layout,front-end-layout -ExpectedFailures @()
+tools/ci/godot-smoke.ps1 -Tests menu-light,account-light,career-light -ExpectedFailures @()
 ```
 
 ## Help & feedback
-
-On the main menu, lobby, hub and Escape menu, **Help & feedback** is the same compact control in the
-top-right corner, separate from the page body and footer actions. Quit Session stays last in the main stack. Up/down wraps within that stack; Right or Tab
-can reach Help.
 
 Open **Help & feedback** from the main menu, Escape menu, online lobby or hub browser. It opens over
 the current screen and returns to the same screen when closed. A match keeps running while help is open;
@@ -446,30 +399,13 @@ request requires GitHub sign-in. The help menu also works offline.
 
 ## Player stats and match history
 
-Account uses the same compact cards and 1600×900 responsive reference as the career pages. The profile header
-keeps account actions together; rank, XP and prestige emblems sit beside the career snapshot on wide windows and
-stack below 950 logical units of content width. The title picker shows unlocked titles first, with an expandable
-locked-title list. Sign-in, browser-code and name forms retain a narrower reading width. Actions wrap, the footer
-stays visible, and the page supports keyboard/controller scrolling. Appearance-conflict actions also wrap.
-The `front-end-layout` smoke includes isolated account fixtures for sign-in, name changes, loading/legacy data,
-new players, prestige confirmation and master rank; use `SVM_FRONT_END_LAYOUT_PAGES=account*` for a focused run.
-
-Career stats and recorded matches use the compact dashboard cards and a 1600×900 responsive reference. The
-career header shows the player and rank, followed by rounds, wins, win rate and K/D. Seven category buttons open
-grouped counters, with separate cards for weapons and maps. Cards reflow into fewer columns on small windows;
-the footer stays visible. Counters still come from `StatsModel`, including uncapped totals and unavailable `—`
-values on older masters or when a ratio has no denominator.
+Account and Career are described under [In the light](#in-the-light). Their counters come from `StatsModel`, including
+uncapped totals and values that an older master does not report or that have no denominator.
 
 Stats, Achievements and Armoury switch between **Online (account)** and **Offline (this PC)**
 ([offline progress](PLAYER-STATS.md#offline-progress)). They open on the account when signed in, else on this PC, and
 over a lobby on whichever the session uses. The offline Armoury unlocks items on selection and has Unlock all cosmetics;
-offline Stats has Reset offline progress. Both ask first. The `offline-progress` smoke covers them.
-
-Match history presents map, outcome, date, duration and server in readable cards. Match details group the round
-summary, aligned scoreboard and event timeline. Both pages support the mouse wheel, Page Up/Down, Home/End and
-the controller's right stick. The `stats` smoke exercises 50 career layouts and 24 history layouts from 800×600
-through 4K, including empty/legacy data and timeline pagination, using isolated fixtures. Windowed runs save
-screenshots for visual review.
+offline Stats has Reset offline progress. Both ask first.
 
 ## Menu music and sounds
 
@@ -494,12 +430,7 @@ Lobby Room ── Start match (server validates readiness) ──> Loading ─�
 
 ## Create Session
 
-The page uses most of the window: a large map browser on the left and **Game**, **Rules**, and **Hosting** tabs on
-the right. Game holds the session name, mode, player limit, duration, voice, bots and personal recording. Rules groups objectives,
-team/rotation options and extra rules; Hosting holds access, password, discovery and connection settings. Dropdowns
-select modes directly, numeric fields accept typing, and checkboxes include their own labels. Each settings tab
-scrolls independently. Below 1100 logical pixels of available width the map browser and settings stack; Back and
-Create session stay in the fixed footer. A page-local 1600×900 canvas scales the controls together at high resolutions.
+How the page is laid out is under [In the light](#in-the-light). What the page's rows mean follows.
 Create session immediately shows a busy state while preparing appearance and starting the host; repeated clicks
 cannot start another request. A failed start restores the button and explains the error.
 
@@ -519,7 +450,7 @@ Rows, captions and ranges are the page's (spec rules 1 to 9):
 | Random Map | | after the series, the next map is drawn at random (never the same one twice in a row) |
 | Voice in Lobby | on | players talk in the lobby |
 | Auto balance | off | Game_Settings' row (hidden and always on in the original): a joiner asking for the bigger side goes to the smaller one, and nobody may switch to a side that would then be two people ahead |
-| Alternate | off | Alternate Mode; "Configure alternate rules" in Rules opens its page (below) |
+| Alternate | off | Alternate Mode; "Alternate rules" under More rules opens its page (below) |
 | Games in a Row | 1 to 10 | |
 | Game Length (min) | 0 to 20, 0 is "Inf." | |
 | Spy Lives ("Kills to Win" in Merc Deathmatch) | 0 to 10 ("Inf."), kills 1 to 100 | |
@@ -528,15 +459,12 @@ Rows, captions and ranges are the page's (spec rules 1 to 9):
 | Active Disks, Disks to Take | 1 to the map's most | Disk Hunt only; Disks to Take never above Active Disks |
 | Practice | off | Reloaded's practice server: unlimited lives, 1 s respawn, `!heal` `!regen` `!tank` `!kill` `!ammo`, no stats (docs/ONLINE.md, "Practice servers") |
 
-The Maps list (an OpenSCCT addition, `UI/MapPickerView.cs`) shows a landscape picture per map of the selected mode; a click picks it.
-The selected map's full name stays above the browser. Search and map group filters show a result count and an empty
-state with Reset filters when nothing matches; filtering does not change the selected map. The display selector offers
-Picture grid, List view and Thumbnail list. Thumbnail rows show a small landscape preview, the map name and its short
-code; plain list rows also show the short code. The display choice is saved and shared by all map browsers.
-Above the pictures, the map group choice offers All installed maps, Enhanced maps (excluding 3v3 variants), Stock maps
+The maps (an OpenSCCT addition, `UI/LightMapPicker.cs`) show a landscape picture for each map of the selected mode. Searching and
+filtering do not change the selected map.
+The map group choice offers All installed maps, Enhanced maps (excluding 3v3 variants), Stock maps
 (the eleven maps shipped with the original 2005 game), Community maps (everything outside Stock and the Enhanced family)
 and 3v3 optimised maps. Enhanced 3v3 variants remain in All and 3v3 optimised; community 3v3 maps also appear in Community.
-Each has a description tooltip. The search box matches the map's
+The search box matches the map's
 name, its name without the variant word, or its short code (for example `AquaE`, ignoring case). The group choice is kept in the settings
 (`active_map_playlist`, All on a first run); the groups work without the optional shared catalog data.
 
@@ -609,62 +537,36 @@ Alternate is on. The map's own time still counts, so a 10 second computer with 5
 and held switches keep their times. The setting is an OpenSCCT addition: the game files on hand have no such value,
 which makes the range an estimate. The server adds the time and clients show it in the hack percent.
 
-In the lobby's Rules tab, "Configure alternate rules" opens the page while Alternate
+In the lobby's match rules, "Alternate rules" opens the page while Alternate
 is on: editable for the host (Save rules updates the match settings draft), read only for everyone else. The host
 then uses Apply changes in match settings to send the draft to the server.
 
 ## Lobby Room
 
-The lobby follows the original `GUI.Lobby_Create` spatial layout: Spies upper left, Mercenaries upper right,
-with Switch Team, Equipment, Cosmetics, Session Options, Briefing and Strategic map in that order between them. The map
-preview sits below left and chat below right. These landmarks stay in place at 1024, 1280 and 1920 pixels;
-tall rosters can scroll. The map preview and chat expand vertically into the available body space, so larger
-windows show a large map image instead of an 80-pixel strip. Leave, Options and Start/Ready span the bottom, with the preparation status above.
-Offline lobbies use the same team and map positions without online chat, spectators or moderation.
+How the room and its Match rules are laid out is under [In the light](#in-the-light). The rules behind them:
 
-- The overview shows the map preview/title, mode and essential rules, with the objective summary on the map tooltip. Unlimited lives and
-  mode-specific disk/kill targets are named explicitly. Briefing contains the full map-specific instructions.
-- Team cards show occupants and open slots; rows keep speaking, name, local/host markers, readiness and ping.
-  Spectators have a separate list. Join Spies, Join Mercenaries and Spectate honor existing team/ready/mode rules.
-- The preparation footer shows the local role and normalized equipment selection. The central Equipment button opens the
-  existing gear picker with the live match's restrictions. It is disabled for spectators and during countdown.
-- Chat uses an All/Team selector and one Send button; Enter uses the selected channel. Pending text survives
-  session updates. Team chat from spectators is refused without clearing the draft or sending it publicly.
-- The player actions button opens per-player voice volume (0–200%), mute and permitted host moderation.
-  Kick, Ban and Voice Ban/Unban retain confirmation; losing host control dismisses pending moderation.
-- Session Options opens a wide match settings panel with the same map browser and form controls as Create Session.
-  The selected map, searchable landscape cards, playlist filters and list view sit beside **Game** and **Rules** tabs.
-  Game contains mode, duration, voice, player slots, bots and personal recording; Rules groups lives and objectives, teams and rotation, and extra rules.
-  Dropdowns select values directly and numeric fields accept typing. Each settings tab scrolls independently;
-  below 1000 logical pixels of available width the map browser and tabs stack in the scrolling body. A 1600×900
-  canvas scales the panel at high resolutions, and Apply changes and Close/Discard changes remain in its fixed footer.
-  Clicking the lobby map image opens these settings and focuses the embedded map search for hosts. Other players can inspect the
-  host's settings read-only. Player slots controls the combined capacity for humans and bots. Custom teams sets
-  Spy and Mercenary bot counts independently, including zero. The roster preview shows the resulting human/bot
-  split and open places, and explains when requested bots cannot fit. Reducing slots makes bots leave first and
-  never removes connected humans; requested bot counts are retained when capacity grows again.
-  Apply changes sends the draft to the server; Discard changes restores the current server settings. Escape
-  confirms before discarding an edited draft. Map picking and Alternate rules update the draft rather than
-  applying implicitly. Changes received while a host draft is edited are flagged for review.
-- **Customize bots** in the settings panel opens the page of that name (below).
-- Automatically save demos is a personal switch in the lobby and the Game tab, available to hosts and guests alike.
-  It is saved immediately, independently of Apply/Discard, and chooses whether upcoming rounds are saved under
-  Demos on this computer. The lobby reports recording/download status; see [Demos](DEMOS.md) for delivery and playback.
-- The live overview never previews unapplied settings. Applied changes appear as readable activity notices
-  instead of blinking values. Server changes still control readiness invalidation and launch behavior.
-- Start match / Cancel countdown is the host's primary action; clients use Ready / Not ready. Countdown,
-  named unready players, map mismatches, download progress/failure and waiting-for-host messages are shown beside
-  the action. Button availability uses existing session capabilities; the server checks launch requests again.
-  No new requirement for players on both teams is introduced.
-- Briefing stays in the central menu; Strategic map and Cosmetics sit beside the loadout summary. The briefing uses the
-  map's converted side-specific mode/objective/legend text; spectators read the mercenary briefing.
+- Unlimited lives and mode-specific disk/kill targets are named. The Briefing has the full map-specific instructions.
+- Joining a side and watching honor the existing team/ready/mode rules.
+- The loadout opens the gear picker with the live match's restrictions. It is not offered to spectators or during a countdown.
+- The chat speaks to All or to the own side. Pending text survives session updates. Team chat from spectators is refused
+  without clearing the draft or sending it publicly.
+- A player's row opens the voice volume (0-200%), mute and permitted host moderation. Kick, Ban and Voice Ban/Unban retain
+  confirmation; losing host control dismisses pending moderation.
+- Player slots controls the combined capacity for humans and bots. Set teams gives Spy and Mercenary bot counts
+  independently, including zero. Reducing slots makes bots leave first and never removes connected humans; requested bot
+  counts are retained when capacity grows again.
+- Apply changes sends the draft to the server. Leaving with an edited draft asks first. Map picking and Alternate rules update
+  the draft rather than applying implicitly. Changes received while a host draft is edited are flagged for review.
+- Save demos is a personal switch for hosts and guests alike. It is saved immediately and chooses whether upcoming rounds are
+  saved under Demos on this computer; see [Demos](DEMOS.md) for delivery and playback.
+- The room never previews unapplied settings. Applied changes appear as notices in the chat. Server changes still control
+  readiness invalidation and launch behavior.
+- Start match / Cancel start is the host's primary action; clients use Ready / Cancel ready. Countdown, named unready
+  players, map mismatches, download progress/failure and waiting-for-host messages are shown beside it. The server checks
+  launch requests again.
 
-`--svm-smoke=lobby-layout` checks host/client/offline layouts at nine sizes from 800×600 through ultrawide and 4K,
-including a live resize from 4K to 800×600. It covers settings tabs and map browsing, Apply/Discard and remote changes,
-chat routing/draft preservation, voice volume, moderation confirmation, team selection, spectator restrictions,
-countdown captions and map-download status. `SVM_PLAY_SHOTS` saves rendered review images. The two-process
-net-lobby smoke visits the Game and Rules tabs, types a respawn value before applying it, checks client read-only
-controls, and uses the player menu and activity notices.
+The two-process `net-lobby` smoke hosts from Create a session, finds the session in the list, joins with its password,
+changes a rule before applying it, reads the rules as a guest and uses a player's actions. `net-bots` does the same with bots.
 
 Per-player volume and mute (rl:voice.mix) are Reloaded's: its overlay sets a player's volume with the scroll wheel and
 mutes with a click. The rewrite puts the same control in each lobby player menu and shows Reloaded's overlay in the round
@@ -734,14 +636,9 @@ button or F7 again close it); it opens on the player's own floor, and every half
 server: the page asks for them (`UpdateMinimapParams`) and reads the replicated PRI fields. The Lobby Room's Strategic
 Map button (an OpenSCCT addition) shows the selected map's pictures and legend without markers.
 
-| Look | Picture | Markers |
-|---|---|---|
-| original | the map's floor picture in a thin frame | Menu_PC `YouAreHereTexPC` and `ButtonWhite`, turned and tinted with the original's blink colours |
-| modern | the same picture in the `UiBox` thumbnail frame | new: a dot with a view cone, and a ringed dot, in the same colours |
-
 The pictures are map content: the maps step writes them to `ui/strategicmap/floor<n>.png` of each map folder, and the
 ui step exports the two marker textures. Until the content is rebuilt (the `maps` step for every map, and the `ui`
-step) the page shows "No map picture" and, in the original look, draws the modern markers. A map without a strategic
+step) the page shows "No map picture". A map without a strategic
 map (the Cine, Clar, Kraus, Moun, Pana, Sanc, Sche, Shad, Slau, Stro, Term and Vert maps, among others) shows the
 page with "No map picture"; maps without a snapshot camera (the tutorials, PyroD, SkysP, Ziop) show their pictures
 without markers.
@@ -873,9 +770,8 @@ axis updates from advancing several rows. A activates, and B/Back/Start return. 
 action starts unbound in Communication for keyboard/mouse and controller; see [text chat](HUD.md#text-chat).
 
 Options pages scroll vertically and wrap setting labels. Long controller choices have full-text tooltips. The
-Display mode list reads "Borderless fullscreen" for Reloaded's `BorderlessFullscreen` value. `--svm-smoke=options`
-checks draft/apply/discard, shared and separate layouts, independent controller dispatch, and every role subsection
-(including Advanced) at 1024x768, 1280x720 and 1920x1080. `SVM_PLAY_SHOTS` saves rendered review images.
+Display mode list reads "Borderless fullscreen" for Reloaded's `BorderlessFullscreen` value. `--svm-smoke=options-light`
+checks every page, role subsection and setting at 16 window sizes, new keys with their questions, Apply and leaving. `SVM_PLAY_SHOTS` saves rendered review images.
 
 The HUD tab opens with **HUD areas**: the event log (Modern, Classic or Off) and a switch for each optional part of
 the HUD, many of them per role. The FPS and network displays (Never, Always, or Only during issues) are there too. The
@@ -929,8 +825,8 @@ original Video_Settings' own:
 - Post-render quality, Normal or High (`post_quality`, default High as DefaultProfile.ini's GraphPostQual 1). What the
   original's native GRAPHICPOSTQUALITY changes is not decoded; in OpenSCCT, Normal leaves the glow out of the normal view.
 - Brightness configuration (GUI.Mire, `Options/BrightnessTest.cs`): the test pattern on black, three dark squares with
-  a check mark in the left one; the original look shows the converted calibrage picture, the modern look draws it at
-  the picture's levels. Back or Escape closes it.
+  a check mark in the left one; it is drawn at the levels of the original's calibrage
+  picture. Back or Escape closes it.
 - Display mode (`display_mode`): Windowed, Borderless fullscreen (`BorderlessFullscreen`) and Exclusive fullscreen
   (`Fullscreen`; Reloaded's names in the file). Exclusive covers the screen exactly, so the graphics driver can show the game
   without the desktop's compositor; borderless prevents that, so overlays and other windows stay well behaved on top. On
@@ -953,11 +849,9 @@ original Video_Settings' own:
 
 ## Tests
 
-- `bot-profiles` smoke: the Bot profiles page from the main menu and from Customize bots at 800×600, 1280×720 and
-  1920×1080: making, sharing, importing, deleting and using profiles, and the lobby's bot list when someone joins. It
-  uses a clipboard of its own. `BotProfileLibraryTests` and `BotLibraryModelTests` check the code, the file and the rules.
-- `bot-lineup` smoke: the Customize bots page at nine window sizes, from Create Session and from the Lobby Room, with
-  every control reached by the arrow keys. The `net-bots` smoke names a bot and finds the name on the second PC.
+- `popups-light`, `popups-light-bots` and `popups-light-use` smokes: the windows over the menus, also Customize bots and Bot
+  profiles. `BotProfileLibraryTests` and `BotLibraryModelTests` check the code, the file and the rules. The `net-bots` smoke
+  names a bot and finds the name on the second PC.
 
 Unexpected returns to the main menu can be traced through `SVM_MAIN_MENU` (previous scene and calling method).
 `SVM_SESSION_FAILURE` records the online session state and connection-close reason before disposal;
@@ -969,7 +863,7 @@ These are log diagnostics, not player-chat messages.
   session (SimLink).
 - `net-lobby` smoke: two game processes over UDP on localhost, driven only through the menus and keys
   (`game/Scripts/Online/NetLobbySmoke.cs`; steps in its summary). With a window and `SVM_PLAY_SHOTS`, each player saves
-  its window at every step. Checks the player-menu voice slider against received audio volume, and verifies public
+  its window at every step. Checks the voice volume of a player against received audio volume, and verifies public
   admin announcements and private command replies in the shared match transcript across both revenge rounds.
 - `menu-pilot-popup` smoke: mouse events operate root, scrolled and popup sliders. Popup clicks stay within their
   own viewport without scrolling the owning player row; checks 40% volume and drag release. Runs embedded popups

@@ -14,7 +14,7 @@ namespace OpenScctGame.UI;
 /// </summary>
 public partial class LobbyScreen
 {
-    private bool _light, _pad;
+    private bool _pad;
     private PlayRowSize? _lightSize;
     private VBoxContainer? _lightMain, _jobText;
     private HBoxContainer? _sideLine, _job, _bottom;
@@ -30,11 +30,10 @@ public partial class LobbyScreen
     /// <summary>A side's column: its name, who is on it, and the way in.</summary>
     private sealed record LightSideColumn(HudSide Side, VBoxContainer Column, Label Title, Label Count, Label Nobody, LightScroll Scroll, VBoxContainer Rows, LightButton Join);
 
-    protected override Vector2 ResponsiveReference => _light ? new Vector2(1600f, 900f) : base.ResponsiveReference;
+    protected override Vector2 ResponsiveReference => new Vector2(1600f, 900f);
 
     private void BuildLightLobby()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         string map = Session?.Map ?? string.Empty;
         PageCanvas.AddChild(new LightBackdrop(MapImages.Loading(null, map, merc: false, seed: 0)));
@@ -283,7 +282,6 @@ public partial class LobbyScreen
     public override void _Process(double delta)
     {
         base._Process(delta);
-        if (!_light) return;
         FitLightLobby();
         _keys!.ShowKeys(_pad && SettingsStore.Current.Pad.Enabled);
         if (!IsVisibleInTree() || GetChildren().Any(c => c is ConfirmBox && !c.IsQueuedForDeletion())) return;
@@ -298,7 +296,6 @@ public partial class LobbyScreen
     /// <summary>Tab goes from group to group.</summary>
     public override void _Input(InputEvent @event)
     {
-        if (!_light) return;
         _pad = LightTopBar.FromPad(@event, _pad);
         if (@event is not InputEventKey { Pressed: true, Keycode: Key.Tab } key || key.IsCommandOrControlPressed() || key.AltPressed) return;
         if (GetViewport().GuiGetFocusOwner() is not { } focus || !PageCanvas.IsAncestorOf(focus)) return;
@@ -309,12 +306,6 @@ public partial class LobbyScreen
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!_light)
-        {
-            base._UnhandledKeyInput(@event);
-            return;
-        }
-
         if (!IsVisibleInTree() || IsQueuedForDeletion() || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
         GetViewport().SetInputAsHandled();
         AskToLeave();

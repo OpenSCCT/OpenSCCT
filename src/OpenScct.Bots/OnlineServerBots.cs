@@ -55,6 +55,9 @@ public sealed class OnlineServerBots : IOnlineBotRunner
     /// <summary>The bots' log (login failures).</summary>
     public IReadOnlyList<string> Log => _bots.Log;
 
+    /// <summary>The bots as they play.</summary>
+    public IReadOnlyList<AiController> Bots => _bots.Bots;
+
     public bool Stopped { get => _bots.Stopped; set => _bots.Stopped = value; }
 
     public PlayerController? Add(OnlineBot bot)
@@ -70,7 +73,13 @@ public sealed class OnlineServerBots : IOnlineBotRunner
         _roster.RemoveAll(b => b.Id == id);
     }
 
-    public bool ChangeTeam(int id, byte team) => ControllerOf(id) is { } pc && _bots.ChangeTeam(pc, team);
+    public bool ChangeTeam(OnlineBot bot)
+    {
+        ArgumentNullException.ThrowIfNull(bot);
+        if (ControllerOf(bot.Id) is not { } pc || !_bots.ChangeTeam(pc, bot.Team, SpecOf(bot))) return false;
+        _roster[_roster.FindIndex(b => b.Id == bot.Id)] = bot;
+        return true;
+    }
 
     /// <summary>
     /// A factory for <see cref="OnlineServerSettings.Bots"/>; the navigation of each map is planned once and kept

@@ -5,7 +5,7 @@ using Godot;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The "In the light" look (<see cref="UiLook.Light"/>, docs/MENUS.md "In the light"). One rule carries it: the item in
+/// The look of the menus (docs/MENUS.md "In the light"). One rule carries it: the item in
 /// use is lit (paper fill, dark ink) and everything else stays in shadow. Green and amber only ever mean spies and
 /// mercenaries. Corners are square and nothing is framed for decoration.
 /// </summary>

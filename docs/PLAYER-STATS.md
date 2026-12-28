@@ -59,12 +59,12 @@ covered in the [player hub guide](PLAYER-HUB.md).
 names the player's own master, else it counts it offline. The master refuses a personal round without a master name,
 so games from before this change cannot add offline rounds either. That check needs a master deployment.
 `OfflineProgressTests` plays the same rounds through the master's store and the offline record and compares the results.
-`OfflineLookTests` covers which servers take offline looks. The `offline-progress` smoke walks the pages.
+`OfflineLookTests` covers which servers take offline looks. The `career-light` smoke walks the pages.
 
 The master returns career feat totals and base-map wins in `AccountInfo.Career`. Older masters omit it,
 so detailed values remain unavailable while summary stats still work. Adding this field does not reset
 tracking or require a database migration. Deploy compatible master and client versions to show details.
 
 `StatsModelTests` covers ratios, legacy responses and tracked feat keys. `CareerStatsTests` checks stored
-totals through the account API and JSON serialization. The `stats` Godot smoke checks category layouts at
-1280 and 960 pixels; see [Testing](TESTING-PLAY.md) for running smokes.
+totals through the account API and JSON serialization. The `career-light` Godot smoke checks the pages at
+16 window sizes; see [Testing](TESTING-PLAY.md) for running smokes.

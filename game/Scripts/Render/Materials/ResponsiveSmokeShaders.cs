@@ -88,7 +88,7 @@ public static class ResponsiveSmokeShaders
         Projectors.SurfaceProjector.EnsureReceiverGlobals();
         // These lists contain the native renderer's shortcut variants. Browser loads compile only the general
         // variants actually used, on their one runtime thread; queueing the native list defeats that reduction.
-        if (!PrewarmEnabled || OperatingSystem.IsBrowser()) return;
+        if (!PrewarmEnabled) return;
         ShaderList? list = null;
         string path = System.IO.Path.Combine(OS.GetUserDataDir(), "load_shaders", map + ".json");
         try

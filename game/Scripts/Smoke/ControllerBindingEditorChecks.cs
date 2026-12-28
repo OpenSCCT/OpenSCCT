@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using OpenScctGame.Options;
+using OpenScctGame.UI;
 using OpenScctGame.Play.Session;
 
 namespace OpenScctGame.Smoke;
@@ -63,8 +64,7 @@ internal static class ControllerBindingEditorChecks
             options.Editing.Pad.SpyBindingOrder.Clear();
             Reload();
         }
-        ConfirmationDialog? Conflict() => options.GetChildren().OfType<ConfirmationDialog>()
-            .FirstOrDefault(d => !d.IsQueuedForDeletion() && d.Title == "Controller input already assigned");
+        LightQuestion? Conflict() => BindingEditorChecks.Conflict(options);
 
         try
         {
@@ -113,9 +113,9 @@ internal static class ControllerBindingEditorChecks
             Reset();
             string beforeConflict = string.Join("\n", Buttons().OrderBy(p => p.Key).Select(p => p.Key + "=" + p.Value));
             Begin(); Button(JoyButton.B, true); Button(JoyButton.B, false);
-            ConfirmationDialog? canceled = Conflict();
-            Expect(canceled is not null && canceled.DialogText.Contains("Crouch", StringComparison.OrdinalIgnoreCase), "occupied controller input explains the full contextual assignment");
-            canceled?.EmitSignal(ConfirmationDialog.SignalName.Canceled);
+            LightQuestion? canceled = Conflict();
+            Expect(canceled is not null && BindingEditorChecks.Words(canceled).Contains("Crouch", StringComparison.OrdinalIgnoreCase), "occupied controller input explains the full contextual assignment");
+            BindingEditorChecks.Answer(canceled, "Cancel");
             Expect(string.Join("\n", Buttons().OrderBy(p => p.Key).Select(p => p.Key + "=" + p.Value)) == beforeConflict,
                 "conflict cancellation preserves every controller assignment");
 
@@ -174,10 +174,9 @@ internal static class ControllerBindingEditorChecks
                 Reset();
                 Buttons()["A"] = "Action:forward"; Buttons()["X"] = "Action:forward";
                 Reload(); Begin(); Button(JoyButton.Y, true); Button(JoyButton.Y, false);
-                ConfirmationDialog? conflict = Conflict();
+                LightQuestion? conflict = Conflict();
                 Expect(conflict is not null, choice + " opens controller conflict");
-                if (choice == "replace") conflict?.EmitSignal(ConfirmationDialog.SignalName.Confirmed);
-                else conflict?.EmitSignal(ConfirmationDialog.SignalName.CustomAction, "swap");
+                BindingEditorChecks.Answer(conflict, choice == "replace" ? "Replace" : "Swap");
                 Expect(Buttons()["Y"] == "Action:forward" && Buttons()["X"] == "Action:forward", choice + " preserves another alternate");
                 Expect(Buttons()["A"] == (choice == "swap" ? "Action:jump" : ""), choice + " handles only the selected source gesture");
             }
@@ -198,8 +197,7 @@ internal static class ControllerBindingEditorChecks
         {
             foreach (PopupMenu menu in options.FindChildren("BindingContextMenu", nameof(PopupMenu), true, false).OfType<PopupMenu>()) menu.Hide();
             KeyEscape();
-            foreach (ConfirmationDialog dialog in options.GetChildren().OfType<ConfirmationDialog>().Where(d => !d.IsQueuedForDeletion()).ToArray())
-                dialog.EmitSignal(ConfirmationDialog.SignalName.Canceled);
+            BindingEditorChecks.Answer(Conflict(), "Cancel");
             options.Editing.Pad.SpyButtons = spy;
             options.Editing.Pad.MercButtons = merc;
             options.Editing.Pad.SpyBindingOrder = spyOrder;

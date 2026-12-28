@@ -259,6 +259,7 @@ public partial class SPlayerController
             return;
         }
 
+        HitFrom = Momentum.IsZero() ? HitLocation - victim.Location : -Momentum;
         if (instigatedBy?.Controller is SPlayerController shooter && DamageType is SDamageType.SDTBase or
             SDamageType.SDTSnipeShot or SDamageType.SDamage_Jammered)
         {
@@ -1819,6 +1820,9 @@ public partial class SPlayerController
     /// <summary>When a flash last reached this player's eyes (the bots' sight).</summary>
     internal float FlashedAt = -100f;
 
+    /// <summary>The direction the last hit came from, against its push (the bots' sense of it; no place, no length).</summary>
+    internal FVector HitFrom;
+
     internal void ApplyCloneFlash()
     {
         if (Equipment.GadgetNet.ToOwner(this, new CombatCall(new Name("CloneFlash")))) return;
@@ -1997,6 +2001,8 @@ public partial class SPlayerController
     {
         if (IsRemotePlayer)
         {
+            // The owner's adrenaline starts with this call. The server notes it, to check the speed his moves claim.
+            fTimeWhenHit = Level.TimeSeconds;
             CombatNet.ClientCall(this, new CombatCall(CNAME_PlayAnimDmg) { Int1 = PillTag, Vector1 = Momentum });
             return;
         }

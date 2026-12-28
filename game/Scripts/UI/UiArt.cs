@@ -4,7 +4,7 @@ using Godot;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The modern look of the menus (<see cref="UiLook.Modern"/>): our own art, drawn by the game at the window's size so it
+/// Our own art behind <see cref="UiStyle"/>, drawn by the game at the window's size so it
 /// stays sharp from 720p to 4K. Night vision green on near black, thin lines, cut corners and corner ticks
 /// (<see cref="UiBox"/>), a shader background with a fine grid, scanlines, a slow sweep and grain, icons from SVG
 /// written here (<see cref="DpiTexture"/>, rasterised at the needed scale), and two bundled SIL Open Font License fonts
@@ -322,17 +322,6 @@ public static class UiArt
 
     private static Texture2D? ArrowIcon() =>
         Svg(14, 10, $"<path d=\"M1.5 2L7 7.5L12.5 2\" fill=\"none\" stroke=\"{Hex(Accent)}\" stroke-width=\"1.6\"/>");
-
-    private static Texture2D? _speaking;
-
-    /// <summary>Our icon in place of an original menu texture a page shows as an icon, or null: CommunicatorON (speaking).</summary>
-    public static Texture2D? Icon(string name) => name switch
-    {
-        "CommunicatorON" => _speaking ??= Svg(24, 24,
-            $"<path d=\"M3 9H7L12 4.5V19.5L7 15H3Z\" fill=\"{Hex(Accent)}\"/>" +
-            $"<path d=\"M15 8.5Q17 12 15 15.5M17.8 6Q21.2 12 17.8 18\" fill=\"none\" stroke=\"{Hex(Accent)}\" stroke-width=\"1.6\" stroke-linecap=\"round\"/>"),
-        _ => null,
-    };
 
     // ---- theme ----------------------------------------------------------------------------------------------------
 

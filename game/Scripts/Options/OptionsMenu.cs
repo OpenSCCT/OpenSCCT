@@ -23,10 +23,7 @@ public partial class OptionsMenu : Control
     private Label? _note;
     private string? _listening;
     private TabContainer? _tabs;
-    private Control? _frame;
-    private VBoxContainer? _column;
     private readonly List<GridContainer> _settingsGrids = new();
-    private Vector2 _layoutSize = new(-1, -1);
     private double _frameRateLabelHz = double.NaN;
     private double _frameRateLabelAge;
     private bool _previewSelectedMonitor;
@@ -74,7 +71,6 @@ public partial class OptionsMenu : Control
 
     public override void _Process(double delta)
     {
-        UpdateLayout();
         ProcessLight();
         UpdateBindingHeadingGutters();
         TickBindingCapture(delta);
@@ -103,73 +99,13 @@ public partial class OptionsMenu : Control
     private void Build()
     {
         EnsureDrafts();
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
-        {
-            BuildLight();
-            return;
-        }
-
-        Theme = UiStyle.Theme;
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        if (Overlay)
-        {
-            var dim = new ColorRect { Name = "Dim", Color = new Color(0f, 0f, 0f, 0.8f) };
-            dim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-            AddChild(dim);
-        }
-        else
-        {
-            AddChild(UiStyle.Backdrop());
-        }
-
-        AddChild(BuildLabel.Corner());
-
-        VBoxContainer column = Frame();
-        column.AddChild(UiStyle.Title("OPTIONS", HudK.SpyColour));
-        GridContainer player = Grid("Player");
-        bool account = PlayerRow(player);
-        column.AddChild(player);
-        if (account)
-        {
-            column.AddChild(new Label
-            {
-                Name = "AccountNameNote", Text = "Your account name; change it on the Account page.", Modulate = UiStyle.Dim,
-            });
-        }
-
-        _tabs = CreateTabs();
-        column.AddChild(_tabs);
-
-        _note = new Label { Name = "Note", Modulate = UiStyle.Dim, Text = EnhancedImportStartup.TakeResult() ?? _edit.LoadNote, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        column.AddChild(_note);
-        _dirtyLabel = Help("All changes applied");
-        column.AddChild(_dirtyLabel);
-        var buttons = new HBoxContainer { Name = "Buttons", Alignment = BoxContainer.AlignmentMode.Center };
-        foreach (Button b in new[]
-                 {
-                     UiStyle.MenuButton("Apply", () => Save(), "Save"),
-                     UiStyle.MenuButton("Save & Close", SaveAndClose, "SaveAndClose"),
-                     UiStyle.MenuButton("Reset all", ConfirmDefaults, "Defaults"),
-                     UiStyle.MenuButton("Import from Enhanced", PickEnhancedInstall, "ImportEnhanced"),
-                     UiStyle.MenuButton("Back", Back, "Back"),
-                 })
-        {
-            if (OperatingSystem.IsBrowser() && b.Name == "ImportEnhanced") { b.Free(); continue; }
-            b.CustomMinimumSize = new Vector2(160f, 44f);
-            buttons.AddChild(b);
-        }
-
-        column.AddChild(buttons);
-        _footer = buttons;
-        LoadLayout(_bindingSide);
-        _layoutSize = new Vector2(-1, -1);
-        UpdateLayout();
+        BuildLight();
     }
 
     /// <summary>The player's name. True when it is an account's, which changes on the Account page.</summary>
     private bool PlayerRow(GridContainer player)
     {
-        if ((OpenScctGame.Online.AccountSettings.Current.AccountName ?? BrowserPlatform.AccountName) is { } accountName)
+        if (OpenScctGame.Online.AccountSettings.Current.AccountName is { } accountName)
         {
             Row(player, "Player name", "player_name", new LineEdit
             {
@@ -201,88 +137,6 @@ public partial class OptionsMenu : Control
         tabs.AddChild(new HudEditorPanel(() => _edit) { Name = "HUD editor" });
         tabs.AddChild(PadPage());
         return tabs;
-    }
-
-    /// <summary>
-    /// The options' frame: most of the screen (so the pages are not crammed), on a solid panel so a busy screen
-    /// behind (the lobby) does not show through. Returns the column the title, pages and buttons go in.
-    /// </summary>
-    private VBoxContainer Frame()
-    {
-        var frame = new Control
-        {
-            Name = "Frame", AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorBottom = 1f,
-            OffsetTop = 16f, OffsetBottom = -16f,
-        };
-        _frame = frame;
-        AddChild(frame);
-        var fill = new ColorRect { Name = "Fill", Color = UiStyle.Background with { A = 0.96f }, MouseFilter = MouseFilterEnum.Ignore };
-        fill.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        frame.AddChild(fill);
-        var panel = new PanelContainer { Name = "Panel" };
-        panel.AddThemeStyleboxOverride("panel", UiStyle.MenuPanelBox());
-        panel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        frame.AddChild(panel);
-        var margin = new MarginContainer { Name = "Margin" };
-        foreach (string side in new[] { "margin_left", "margin_right" })
-        {
-            margin.AddThemeConstantOverride(side, 12);
-        }
-
-        margin.AddThemeConstantOverride("margin_top", 8);
-        margin.AddThemeConstantOverride("margin_bottom", 16);
-        panel.AddChild(margin);
-        var column = new VBoxContainer { Name = "Column" };
-        _column = column;
-        column.AddThemeConstantOverride("separation", 10);
-        margin.AddChild(column);
-        return column;
-    }
-
-    private HBoxContainer? _footer;
-
-    private float FrameWidth => MathF.Min(1500f, MathF.Max(0f, Size.X - 32f));
-
-    /// <summary>Keep controls readable on narrow windows without spreading settings across an ultrawide screen.</summary>
-    private void UpdateLayout()
-    {
-        if (_frame is null || _layoutSize == Size) return;
-        _layoutSize = Size;
-        float width = FrameWidth;
-        _column?.AddThemeConstantOverride("separation", Size.Y < 720f ? 6 : 10);
-        _frame.OffsetLeft = -width / 2f;
-        _frame.OffsetRight = width / 2f;
-        // Leave room for the panel, nested tabs, scroll bar and the numeric value column.
-        float flexible = MathF.Max(360f, width - 272f);
-        float labelWidth = MathF.Min(300f, flexible * 0.46f);
-        float inputWidth = MathF.Min(320f, flexible * 0.54f);
-        foreach (GridContainer grid in _settingsGrids)
-        {
-            if (!IsInstanceValid(grid) || grid.IsQueuedForDeletion()) continue;
-            int index = 0;
-            foreach (Node node in grid.GetChildren())
-            {
-                if (node is not Control control) continue;
-                int column = index++ % 3;
-                if (column == 2) continue;
-                if (!control.HasMeta("wide_minimum_width"))
-                    control.SetMeta("wide_minimum_width", control.CustomMinimumSize.X);
-                float normal = (float)control.GetMeta("wide_minimum_width");
-                if (normal >= 220f)
-                    control.CustomMinimumSize = new Vector2(MathF.Min(normal, column == 0 ? labelWidth : inputWidth), control.CustomMinimumSize.Y);
-                if (control is Label label) label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            }
-        }
-        // Five buttons of the usual width do not fit an 800 pixel wide picture: there each is as wide as its words.
-        foreach (Button button in _footer?.GetChildren().OfType<Button>() ?? [])
-        {
-            button.CustomMinimumSize = new Vector2(width < 900f ? 0f : 160f, 44f);
-            if (width < 900f) button.AddThemeFontSizeOverride("font_size", 16);
-            else button.RemoveThemeFontSizeOverride("font_size");
-        }
-
-        if (_crosshairTop is not null) _crosshairTop.Vertical = width < 1000f;
-        UpdateBindingEditorLayout();
     }
 
     // ---- pages ---------------------------------------------------------------------------------------------
@@ -493,10 +347,6 @@ public partial class OptionsMenu : Control
     {
         GridContainer g = Grid("Display");
         _sizeLists.Clear();
-        if (OperatingSystem.IsBrowser())
-            Section(g, "Browser window", "Resize your browser to change the game size. Use Full screen above the game to fill your display.");
-        else
-        {
         Section(g, "Screen", "Choose the display, window mode and resolution.");
         Choice(g, "Display mode", "display_mode", ["Windowed", "BorderlessFullscreen", "Fullscreen"], _edit.DisplayMode, v => _edit.DisplayMode = v, DisplayModeLabel);
         _controls["display_mode"].TooltipText = "Borderless fullscreen leaves room for overlays and other windows on top. Exclusive fullscreen gives the game the whole screen, which can lower the delay. Switching may flash black. Both keep the monitor's own resolution and refresh rate and scale the game to it.";
@@ -523,7 +373,7 @@ public partial class OptionsMenu : Control
         SizeChoice(g, "Window size", "resolution", DesktopLabel, () => _edit.Resolution, v => _edit.Resolution = v);
         Choice(g, "Window position (windowed)", "window_position", GameSettings.WindowPositions, _edit.WindowPosition, v => _edit.WindowPosition = v,
             w => w switch { "Default" => "Top left", "Stretched" => "Fill the screen", _ => w });
-        }
+
         Section(g, "Widescreen layout", "Widen the view and adjust how the HUD fits a widescreen display.");
         Check(g, "Wider field of view on widescreen", "widescreen", _edit.Widescreen, v => _edit.Widescreen = v);
         Check(g, "Full ultrawide view (wider than 16:9)", "ultrawide", _edit.Ultrawide, v => _edit.Ultrawide = v);
@@ -569,14 +419,9 @@ public partial class OptionsMenu : Control
     private Control PerformancePage()
     {
         GridContainer g = Grid("Performance");
-        Section(g, "Frame pacing", OperatingSystem.IsBrowser() ? "Choose a frame-rate limit. Your browser controls screen refresh." : "Choose the frame-rate limit and vertical sync. Match refresh rate follows your display; Unlimited removes the cap.");
-        if (!OperatingSystem.IsBrowser()) Check(g, "Vertical sync", "vsync", _edit.VSync, v => _edit.VSync = v);
+        Section(g, "Frame pacing", "Choose the frame-rate limit and vertical sync. Match refresh rate follows your display; Unlimited removes the cap.");
+        Check(g, "Vertical sync", "vsync", _edit.VSync, v => _edit.VSync = v);
         AddFrameRateSlider(g);
-        if (OperatingSystem.IsBrowser())
-        {
-            Section(g, "WebGPU", "The browser preview uses WebGPU. Graphics options are on the Display page.");
-            return CreateSettingsEditor("Performance", g);
-        }
         Section(g, "Renderer", "Automatic uses Fast on integrated graphics and Standard on a graphics card. Fast is in beta: choose Standard if a map looks wrong.");
         Choice(g, "Renderer", "renderer", GameSettings.Renderers, _edit.Renderer, v => _edit.Renderer = v, v => v == "Fast" ? "Fast (beta)" : v);
         _controls["renderer"].TooltipText = "Automatic picks the renderer that suits your graphics hardware. Standard draws maps with the engine's renderer. Fast (beta) draws them the way the original game did and runs much quicker on integrated graphics. Vision modes and responsive smoke still use Standard. A change takes effect on the next map, not the one you are playing.";
@@ -932,7 +777,6 @@ public partial class OptionsMenu : Control
     private void RebuildKeys()
     {
         CancelBindingActions();
-        _layoutSize = new Vector2(-1, -1);
         _keyButtons.Clear();
         foreach (PlaySide side in _bindingEditors.Keys) RebuildBindingEditor(side, false);
         _keys = ModelOf(_bindingSide);

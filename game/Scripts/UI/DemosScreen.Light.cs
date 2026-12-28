@@ -20,7 +20,7 @@ public partial class DemosScreen
 
     private readonly List<(string Key, LightMatchRow Row)> _lightRows = [];
     private readonly List<LightValueRow> _modeRows = [];
-    private bool _light, _lightOldest, _showsNew;
+    private bool _lightOldest, _showsNew;
     private string _lightMode = string.Empty, _chosenKey = string.Empty;
     private int _lightShown = LightPage;
     private LightCareerFrame? _frame;
@@ -38,7 +38,7 @@ public partial class DemosScreen
 
     private void BuildLight()
     {
-        _light = _historySelected = true;
+        _historySelected = true;
         BuildCanvas(responsive: true);
         _frame = new LightCareerFrame(this, PageCanvas, CareerPart.Matches, OpenPart, FocusMatch, ("Enter", "A", "Scoreboard"), ("Tab", string.Empty, "Next group"));
         _frame.Groups = LightGroups;

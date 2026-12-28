@@ -25,15 +25,7 @@ public sealed partial class NavBuilder
     internal static List<Way> WaysThrough(NavGraph graph, ICollisionWorld see, IReadOnlyList<SGamePlayObject> boards,
         IReadOnlyList<GERecord> ges, byte mask, int walksPerBoard, float detour)
     {
-        var b = new NavBuilder(see, graph.Profile, graph.Origin, graph.Origin);
-        for (int n = 0; n < graph.NodeCount; n++)
-        {
-            b._nodes.Add(graph.Node(n));
-            var column = b.ColumnOf(graph.Node(n).Floor);
-            if (!b._columns.TryGetValue(column, out List<int>? list)) b._columns[column] = list = new List<int>(2);
-            list.Add(n);
-        }
-
+        NavBuilder b = Over(graph, see);
         var ways = new List<Way>();
         var path = new List<NavStep>();
         bool Known(int from, int to) => graph.FindPath(from, to, path, maxCost: detour);

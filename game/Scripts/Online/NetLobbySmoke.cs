@@ -25,9 +25,9 @@ namespace OpenScctGame.Online;
 /// (<see cref="MenuPilot"/>, <see cref="KeyPilot"/>: Godot input events), over UDP on localhost.
 /// <para>Player 1: Create a Session; on the Create Session page Voice Chat Open, Game Length 1 minute, Revenge, the
 /// map, a password, UPnP off; Create; in the Lobby Room he sees player 2 join, his "Restrict Mic to Team", his chat
-/// line and hears his voice (a synthetic microphone: a 440 Hz tone), turns him down to 40% with the volume slider and
-/// hears him at 40%; says hello; sees him ready, changes Respawn Length and applies, which un-readies him; launches;
-/// plays both games of the revenge pair (player 2's voice still at 40% in the round, Reloaded's overlay showing it),
+/// line and hears his voice (a synthetic microphone: a 440 Hz tone), turns him down to 50% in his actions and
+/// hears him at 50%; says hello; sees him ready, changes Respawn Length and applies, which un-readies him; launches;
+/// plays both games of the revenge pair (player 2's voice still at 50% in the round, Reloaded's overlay showing it),
 /// presses Next on both results, is back in the Lobby Room, sees player 2 leave, come back by Join with IP and leave
 /// again; waits for player 2's process to pass; leaves.</para>
 /// <para>Player 2: Find a Session; finds the host on the LAN search, picks it, types the password, joins; checks the
@@ -110,44 +110,16 @@ public sealed class NetLobbySmoke : SmokeTest
         });
         yield return new("create session page", 30, _ => s.Tree.CurrentScene is HostScreen { Model: not null });
 
-        // The Create Session controls, reached through the same tabs and inputs as a player.
-        yield return new("voice chat Open", 20, _ =>
-        {
-            var page = (HostScreen)s.Tree.CurrentScene!;
-            return page.Model!.Setup.VoiceMode == EVoiceChatMode.VCM_Open ||
-                s.Pilot.Choose(page.Rows!.Find("VoiceChatChoice") as OptionButton, LobbySetup.VoiceMenuIndex(EVoiceChatMode.VCM_Open), "Voice Chat");
-        });
-        yield return new("map", 30, _ =>
-        {
-            var page = (HostScreen)s.Tree.CurrentScene!;
-            return string.Equals(page.Model!.Setup.Map, NetLobbyScript.MapName(), StringComparison.OrdinalIgnoreCase) ||
-                (s.Pilot.Click(page.Picker!.Tile(NetLobbyScript.MapName()), "Map") && false);
-        });
-        yield return new("game length 1 min", 20, _ =>
-        {
-            var page = (HostScreen)s.Tree.CurrentScene!;
-            return page.Model!.Setup.TimeLimit == 1 ||
-                s.Pilot.TypeNumber(page.Rows!.Find("TimeLimitValue") as SpinBox, 1, "Game Length");
-        });
-        yield return new("rules tab", 10, _ => s.Pilot.SelectTab(((HostScreen)s.Tree.CurrentScene!).SettingsTabs, 1));
-        yield return new("revenge", 10, _ =>
-        {
-            var page = (HostScreen)s.Tree.CurrentScene!;
-            return page.Model!.Setup.Revenge || (s.Pilot.Click(page.Rows!.Find("RevengeCheck"), "Revenge") && false);
-        });
-        yield return new("hosting tab", 10, _ => s.Pilot.SelectTab(((HostScreen)s.Tree.CurrentScene!).SettingsTabs, 2));
-        yield return new("password", 10, _ =>
-        {
-            var page = (HostScreen)s.Tree.CurrentScene!;
-            return page.Model!.Password == Password || (s.Pilot.Type(page.Rows!.Find("PasswordEdit") as LineEdit, Password, "Password") && false);
-        });
-        yield return new("upnp off", 10, _ =>
-        {
-            var page = (HostScreen)s.Tree.CurrentScene!;
-            CheckBox? upnp = s.Pilot.Find<CheckBox>("Upnp");
-            return upnp is { ButtonPressed: false } || (s.Pilot.Click(upnp, "UPnP") && false);
-        });
-        yield return new("game tab", 10, _ => s.Pilot.SelectTab(((HostScreen)s.Tree.CurrentScene!).SettingsTabs, 0));
+        // The controls of Create a session as a player presses them: the map and the side first, then More rules.
+        HostScreen Page() => (HostScreen)s.Tree.CurrentScene!;
+        yield return new("map", 30, _ => s.Press("Map_" + NetLobbyScript.MapName(), string.Equals(Page().Model!.Setup.Map, NetLobbyScript.MapName(), StringComparison.OrdinalIgnoreCase)));
+        yield return new("game length 1 min", 60, _ => s.StepTo("TimeLimit", Page().Model!.Setup.TimeLimit, 1));
+        yield return new("with a password", 10, _ => s.Press("Access_1", s.Pilot.Find<LineEdit>("Password") is { } field && field.IsVisibleInTree()));
+        yield return new("password", 10, _ => s.Typed("Password", Password));
+        yield return new("more rules", 10, _ => s.Press("MoreRules", Page().RulesOpen));
+        yield return new("voice chat Open", 20, _ => s.Press("VoiceChat", Page().Model!.Setup.VoiceMode == EVoiceChatMode.VCM_Open));
+        yield return new("revenge", 10, _ => s.Press("Revenge", Page().Model!.Setup.Revenge));
+        yield return new("upnp off", 10, _ => s.Press("Upnp", s.Pilot.Find<LightValueRow>("Upnp") is { Value: "Off" }));
         yield return new("server name", 10, _ => s.Typed("ServerName", ServerName));
         yield return new("create", 10, _ =>
         {
@@ -179,7 +151,7 @@ public sealed class NetLobbySmoke : SmokeTest
         });
         yield return new("player 2 chats", 60, _ =>
             Room()!.Session!.Messages.Any(m => m.Sender == GuestName && m.Text == "hello from player 2") &&
-            s.Text("Messages").Contains("Guest: hello from player 2", StringComparison.Ordinal));
+            s.Text("Messages").Contains("Guest hello from player 2", StringComparison.Ordinal));
         yield return new("player 2 is heard", 60, _ =>
         {
             Voice()!.ClearHeard();
@@ -200,27 +172,19 @@ public sealed class NetLobbySmoke : SmokeTest
         yield return new("turn player 2 down", 20, _ =>
         {
             s.Shot("lobby-speaking");
-            var playerLine = Room()!.PlayerLine(GuestName);
-            if (playerLine?.GetNodeOrNull<PopupPanel>("PlayerMenu") is { Visible: false })
-            {
-                s.Pilot.Click(playerLine.FindChild("PlayerActions", true, false) as Button, "player actions");
-                return false;
-            }
-            var slider = (HSlider?)playerLine?.FindChild("Volume", recursive: true, owned: false);
             float now = Room()!.Session!.VoiceVolume(GuestName);
-            if (Math.Abs(now - 0.4f) < 0.06f)
+            if (Math.Abs(now - 0.5f) < 0.01f)
             {
-                playerLine?.GetNodeOrNull<PopupPanel>("PlayerMenu")?.Hide();
                 Voice()!.ClearHeard();
                 return true;
             }
 
-            s.Note(string.Create(CultureInfo.InvariantCulture,
-                $"player 2's slider reads {slider?.Value:0}, at {slider?.GetGlobalRect()}, in the tree {slider?.IsVisibleInTree()}, volume {now:0.00}"));
-            s.Pilot.ClickSliderAt(slider, 40, "player 2's volume at 40%");
+            // The player's row opens his actions. The volume is one of them.
+            if (s.Pilot.Find<LightStepper>("Volume") is { } volume && volume.IsVisibleInTree()) s.StepTo("Volume", (int)Math.Round(now * 100f), 50);
+            else s.Pilot.Click(Room()!.PlayerLine(GuestName), "the row of player 2");
             return false;
         });
-        yield return new("hear player 2 at 40%", 30, _ =>
+        yield return new("hear player 2 at 50%", 30, _ =>
         {
             (double rms, long n) = Voice()!.Heard(GuestName);
             if (n < OpenScct.Net.Voice.VoiceK.SampleRate)
@@ -229,29 +193,29 @@ public sealed class NetLobbySmoke : SmokeTest
             }
 
             double ratio = rms / _fullRms;
-            s.Note(string.Create(CultureInfo.InvariantCulture, $"player 2 at the slider's {Room()!.Session!.VoiceVolume(GuestName):0.00}: rms {rms:0.000}, {ratio:0.00} of full"));
-            return s.Expect(ratio is > 0.3 and < 0.5, $"volume ratio {ratio:0.00} (expected about 0.4)");
+            s.Note(string.Create(CultureInfo.InvariantCulture, $"player 2 at {Room()!.Session!.VoiceVolume(GuestName):0.00}: rms {rms:0.000}, {ratio:0.00} of full"));
+            return s.Expect(ratio is > 0.4 and < 0.6, $"volume ratio {ratio:0.00} (expected about 0.5)");
         });
+        yield return new("back to the chat", 10, _ => s.Press("ClosePlayer", s.Pilot.Find<LineEdit>("ChatLine") is { } chat && chat.IsVisibleInTree()));
         yield return new("say hello", 10, _ => s.Typed("ChatLine", "hello from player 1"));
-        yield return new("send", 10, _ => s.Pilot.Click(s.Pilot.Find<Button>("SendChat"), "Send"));
+        yield return new("send", 10, _ => s.Sent("ChatLine"));
         yield return new("player 2 ready", 90, _ => Guest() is { Ready: true });
         yield return new("open match settings", 10, _ =>
         {
             return Room()!.MatchSettingsPanel is { Visible: true } ||
                 (s.Pilot.Click(s.Pilot.Find<Button>("MatchSettings"), "Edit match settings") && false);
         });
-        yield return new("match rules tab", 10, _ => s.Pilot.SelectTab(Room()!.SettingsTabs, 1));
         int? respawnTarget = null;
-        yield return new("change respawn", 10, _ =>
+        yield return new("more match rules", 10, _ => s.Press("MoreRules", s.Pilot.Find<Button>("RespawnMore") is { } more && more.IsVisibleInTree()));
+        yield return new("change respawn", 20, _ =>
         {
             var room = Room()!;
             var parameters = room.Parameters!;
             (int min, int max) = parameters.Range(SessionRow.Respawn);
             respawnTarget ??= parameters.Setup.RespawnSeconds >= max ? min : parameters.Setup.RespawnSeconds + 1;
-            s.Shot("lobby-guest-ready");
-            return s.Pilot.TypeNumber(room.ParameterRows!.Find("RespawnValue") as SpinBox, respawnTarget.Value, "Respawn Length") &&
-                s.Expect(parameters.Setup.RespawnSeconds == respawnTarget.Value && room.Session!.Setup.RespawnSeconds != respawnTarget.Value,
-                    "typed Respawn Length updates the draft before Apply");
+            s.Shot("lobby-guest-ready", once: true);
+            return s.StepTo("Respawn", parameters.Setup.RespawnSeconds, respawnTarget.Value) &&
+                s.Expect(room.Session!.Setup.RespawnSeconds != respawnTarget.Value, "a changed respawn time waits for Apply");
         });
         yield return new("apply", 10, _ => s.Pilot.Click(Room()!.ApplyButton, "Apply"));
         yield return new("the change un-readies player 2", 20, _ => Guest() is { Ready: false });
@@ -323,7 +287,7 @@ public sealed class NetLobbySmoke : SmokeTest
             return true;
         });
         yield return new($"game {game} admin notices in shared chat", 20, _ => VerifyNotifications(script(), game, host: true));
-        yield return new($"game {game} voice at 40%", 40, _ =>
+        yield return new($"game {game} voice at 50%", 40, _ =>
         {
             NetLobbyScript s = script();
             OnlineVoiceChat v = voice()!;
@@ -334,10 +298,10 @@ public sealed class NetLobbySmoke : SmokeTest
             }
 
             double ratio = rms / fullRms();
-            bool overlay = s.LabelShown("Guest - volume 40%");
+            bool overlay = s.LabelShown("Guest - volume 50%");
             s.Note(string.Create(CultureInfo.InvariantCulture, $"game {game}: player 2 heard at {ratio:0.00} of full, overlay {overlay}"));
             v.ClearHeard();
-            return s.Expect(ratio is > 0.3 and < 0.5, $"game {game} volume ratio {ratio:0.00}") && s.Expect(overlay, "the voice overlay shows 'Guest - volume 40%'");
+            return s.Expect(ratio is > 0.4 and < 0.6, $"game {game} volume ratio {ratio:0.00}") && s.Expect(overlay, "the voice overlay shows 'Guest - volume 50%'");
         });
         // Player 1 is a spy in game 1 and a merc in game 2; the mercs win on time.
         yield return NetLobbyScript.EndBanner(script, game, game == 2);
@@ -414,53 +378,45 @@ public sealed class NetLobbyGuestSmoke : SmokeTest
             SettingsStore.Current.PlayerName = NetLobbySmoke.GuestName;
             return !s.OpenMainMenu() && s.Tree.CurrentScene is MainMenu menu && s.Pilot.Click(menu.FindButton, "Find a Session");
         });
-        TreeItem? row = null;
-        yield return new("the host in the LAN list", 60, _ =>
-        {
-            if (s.Tree.CurrentScene is not ServerBrowserScreen { Table: { } table })
-            {
-                return false;
-            }
-
-            row = table.GetRoot()?.GetChildren().FirstOrDefault(i => i.GetText(0).Contains(NetLobbySmoke.ServerName, StringComparison.Ordinal));
-            return row is not null && s.Expect(row.GetText(7) == "Joinable", $"the host's row says '{row.GetText(7)}'") &&
-                s.Expect(row.GetText(0).StartsWith("[locked]", StringComparison.Ordinal), "the row shows the password lock");
-        });
+        // The game adds a tag to a session's name.
+        static bool Named(string? name) => name?.StartsWith(NetLobbySmoke.ServerName, StringComparison.Ordinal) == true;
+        LightPlayRow? Row() => (s.Tree.CurrentScene as ServerBrowserScreen)?.ShownPlayRows.FirstOrDefault(r => Named(r.Session?.Name));
+        yield return new("the host in the LAN list", 60, _ => Row()?.Session is { } found &&
+            s.Expect(found.Password, "the row says that the session has a password"));
         yield return new("pick it", 10, _ =>
         {
-            s.Shot("browser");
-            var browser = (ServerBrowserScreen)s.Tree.CurrentScene!;
-            // The list is drawn again when a server answers: the row found last frame may be gone, so find it again.
-            row = browser.Table!.GetRoot()?.GetChildren().FirstOrDefault(i => i.GetText(0).Contains(NetLobbySmoke.ServerName, StringComparison.Ordinal));
-            return row is not null && s.Pilot.ClickTreeItem(browser.Table!, row, "the host's row");
+            s.Shot("browser", once: true);
+            if (((ServerBrowserScreen)s.Tree.CurrentScene!).Chosen is { } chosen && Named(chosen.Name)) return true;
+            if (Row() is { } row) s.Pilot.Click(row, "the host's row");
+            return false;
         });
         yield return new("password", 10, _ => s.Typed("Password", NetLobbySmoke.Password));
         yield return new("join", 10, _ => s.Pilot.Click(((ServerBrowserScreen)s.Tree.CurrentScene!).JoinButton, "Join"));
         yield return new("lobby room as player 2", 60, _ => Room() is { Session: { IsHost: false } } && Me() is not null);
+        // The button takes no press in the moment after its words change, so it is pressed until it counts.
+        bool ReadyUp()
+        {
+            if (Me() is { Ready: true }) return true;
+            if (Room()?.MainButton is { Text: "Ready" } button) s.Pilot.Click(button, "Ready");
+            return false;
+        }
+
+        // A guest reads each rule's name and value.
+        string Read(string rule) => s.Pilot.Find<Label>(rule + "Is") is { } value && value.IsVisibleInTree() ? value.Text : "nothing";
         yield return new("view match settings", 10, _ => Room()!.MatchSettingsPanel is { Visible: true } ||
             (s.Pilot.Click(s.Pilot.Find<Button>("MatchSettings"), "View match settings") && false));
-        yield return new("match game tab", 10, _ => s.Pilot.SelectTab(Room()!.SettingsTabs, 0));
         yield return new("the host's session parameters", 20, _ =>
         {
             var room = Room()!;
             LobbySetup setup = room.Parameters!.Setup;
-            var timeLimit = room.ParameterRows!.Find("TimeLimitValue") as SpinBox;
-            var voice = room.ParameterRows.Find("VoiceChatChoice") as OptionButton;
             s.Shot("lobby-settings-game", once: true);
             return s.Expect(setup.TimeLimit == 1 && setup.Revenge && setup.GamesInARow == 2 && setup.VoiceMode == EVoiceChatMode.VCM_Open,
                     "Session Parameters show 1 min, Revenge, 2 games, voice Open: " + setup.Describe()) &&
-                s.Expect(voice is { Disabled: true } && voice.IsVisibleInTree() && voice.Text == "Open", "the read-only Voice Chat dropdown reads Open") &&
-                s.Expect(timeLimit is { Editable: false, Value: 1 } && timeLimit.IsVisibleInTree(), "the read-only Game Length field shows 1 minute") &&
+                s.Expect(Read("VoiceChat") == "Open", "the voice chat reads " + Read("VoiceChat")) &&
+                s.Expect(Read("TimeLimit").StartsWith('1'), "the round length reads " + Read("TimeLimit")) &&
+                s.Expect(Read("Revenge") == "On", "revenge reads " + Read("Revenge")) &&
+                s.Expect(s.Pilot.Find<Button>("TimeLimitLess") is not { } less || !less.IsVisibleInTree(), "a guest has buttons for the rules") &&
                 s.Expect(room.ApplyButton is { Visible: false }, "clients cannot apply match settings");
-        });
-        yield return new("match rules tab", 10, _ => s.Pilot.SelectTab(Room()!.SettingsTabs, 1));
-        yield return new("the host's revenge rule", 10, _ =>
-        {
-            var revenge = Room()!.ParameterRows!.Find("RevengeCheck") as CheckBox;
-            if (revenge is null || !s.Pilot.ScrollIntoView(revenge)) return false;
-            s.Shot("lobby-settings-rules", once: true);
-            return s.Expect(revenge is { ButtonPressed: true, Disabled: true } && revenge.IsVisibleInTree(),
-                "the Rules tab shows enabled Revenge read-only");
         });
         yield return new("close match settings", 10, _ => s.Pilot.Click(s.Pilot.Find<Button>("DiscardSettings"), "Close match settings"));
         yield return new("talk", 10, _ =>
@@ -480,24 +436,24 @@ public sealed class NetLobbyGuestSmoke : SmokeTest
 
             return on;
         });
-        yield return new("restrict mic to team", 10, _ => s.Pilot.Click(Room()!.TeamVoiceOnlyBox, "Restrict Mic to Team"));
+        yield return new("restrict mic to team", 10, _ => s.Pilot.Click(s.Pilot.Find<Button>("TeamVoiceOnly"), "Restrict Mic to Team"));
         yield return new("restricted", 20, _ => Me() is { TeamVoiceOnly: true });
         yield return new("hold it a moment", 3, _ => s.StepSeconds > 1.5);
-        yield return new("unrestrict", 10, _ => s.Pilot.Click(Room()!.TeamVoiceOnlyBox, "Restrict Mic to Team"));
+        yield return new("unrestrict", 10, _ => s.Pilot.Click(s.Pilot.Find<Button>("TeamVoiceOnly"), "Restrict Mic to Team"));
         yield return new("unrestricted", 20, _ => Me() is { TeamVoiceOnly: false });
         yield return new("chat", 10, _ => s.Typed("ChatLine", "hello from player 2"));
-        yield return new("say", 10, _ => s.Pilot.Click(s.Pilot.Find<Button>("SendChat"), "Send"));
-        yield return new("my line in the chat box", 20, _ => s.Text("Messages").Contains("Guest: hello from player 2", StringComparison.Ordinal));
-        yield return new("the host's hello", 120, _ => s.Text("Messages").Contains("Host: hello from player 1", StringComparison.Ordinal));
-        yield return new("ready", 10, _ => Room()!.MainButton?.Text == "Ready" && s.Pilot.Click(Room()!.MainButton, "Ready"));
-        yield return new("is ready", 20, _ => Me() is { Ready: true } && Room()!.MainButton?.Text == "Not ready");
+        yield return new("say", 10, _ => s.Sent("ChatLine"));
+        yield return new("my line in the chat box", 20, _ => s.Text("Messages").Contains("Guest hello from player 2", StringComparison.Ordinal));
+        yield return new("the host's hello", 120, _ => s.Text("Messages").Contains("Host hello from player 1", StringComparison.Ordinal));
+        yield return new("ready", 10, _ => ReadyUp());
+        yield return new("is ready", 20, _ => Me() is { Ready: true } && Room()!.MainButton?.Text == "Cancel ready");
         yield return new("un-readied by the host's change", 120, _ => Me() is { Ready: false });
         yield return new("respawn change notice", 10, _ =>
         {
             s.Shot("lobby-settings-changed");
             return s.Expect(s.Text("Messages").Contains("Host changed", StringComparison.Ordinal), "settings changes appear in activity history");
         });
-        yield return new("ready again", 10, _ => Room()!.MainButton?.Text == "Ready" && s.Pilot.Click(Room()!.MainButton, "Ready"));
+        yield return new("ready again", 10, _ => ReadyUp());
 
         // Game 1: a mercenary; the movement key walks him on the server's map.
         yield return NetLobbyScript.NoHudBeforeReady(() => s, 1);
@@ -841,6 +797,27 @@ public sealed class NetLobbyScript
         Pilot.Type(edit, text, name);
         return false;
     }
+
+    /// <summary>Enter in a text field, until the field is empty.</summary>
+    public bool Sent(string name)
+    {
+        if (Pilot.Find<LineEdit>(name) is not { } edit) return false;
+        if (edit.Text.Length == 0) return true;
+        edit.GrabFocus();
+        foreach (bool down in new[] { true, false })
+            edit.GetViewport().PushInput(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = down });
+        return edit.Text.Length == 0;
+    }
+
+    /// <summary>Presses the button <paramref name="name"/> again and again, as a player does, until <paramref name="done"/>.</summary>
+    public bool Press(string name, bool done)
+    {
+        if (!done && Pilot.Find<Button>(name) is { } button) Pilot.Click(button, name);
+        return done;
+    }
+
+    /// <summary>Presses a rule's less or more button until the rule has this value.</summary>
+    public bool StepTo(string rule, int now, int wanted) => Press(rule + (now > wanted ? "Less" : "More"), now == wanted);
 
     /// <summary>A smoke run starts on the boot scene; the game's normal start opens the main menu, so this does.</summary>
     public bool OpenMainMenu()

@@ -41,7 +41,12 @@ public partial class SWeaponDefense
         if (Instigator is not SBasePawn pawn) return;
         if (Role == ENetRole.ROLE_Authority)
         {
-            if (_carriedReloadUntil > 0 && !CanUseOwnedWeapon(pawn)) CancelCarriedReload();
+            if (_carriedReloadUntil > 0 && !CanUseOwnedWeapon(pawn))
+            {
+                CancelCarriedReload();
+                // The owner may believe that it went through.
+                PublishCarriedAmmo();
+            }
             if (_carriedReloadUntil > 0 && XLevel.WorldTimeSeconds >= _carriedReloadUntil)
             {
                 ClipAmmo = System.Math.Min(ClipMaxAmmo, Ammo);

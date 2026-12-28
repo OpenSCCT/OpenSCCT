@@ -371,7 +371,7 @@ public sealed class NetGameHost : IGameHost
     public int GetPing(PlayerController player)
     {
         NetConnection? c = _driver.IsServer ? _driver.OwningConnection(player) : _driver.ServerConnection;
-        return c is { Stats.HasRtt: true } ? (int)(c.Stats.RttMicros / 1000) : 0;
+        return c is { DisplayRttMicros: >= 0 and var rtt } ? (int)(rtt / 1000) : 0;
     }
 
     public NetworkType NetType() => _driver.Settings.IsLan ? NetworkType.NET_LAN : _fallback.NetType();

@@ -37,6 +37,11 @@ public partial class OptionsMenu
         Section(g, "Playback & devices", "Choose your microphone and adjust incoming voice volume and buffering.");
         Choice(g, "Microphone device", "voice_input_device", devices, _edit.VoiceInputDevice.Length == 0 ? SystemDevice : _edit.VoiceInputDevice,
             v => _edit.VoiceInputDevice = v == SystemDevice ? string.Empty : v);
+        // Windows names microphones at any length: the end of a long name gives way and the tooltip has all of it.
+        var device = (OptionButton)_controls["voice_input_device"];
+        device.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        device.TooltipText = device.Text;
+        device.ItemSelected += _ => device.TooltipText = device.Text;
         Check(g, "Enable voice chat", "allow_voice_chat", _edit.VoiceEnabled, v => _edit.VoiceEnabled = v);
         Slider(g, "Other players’ voice volume", "voice_output_volume", 0f, 100f, 1f, _edit.VoiceVolume * 100f, v => _edit.VoiceVolume = v / 100f, "0");
         Slider(g, "Playback buffer (20 ms per step)", "voice_jitter_frames", VoiceK.MinJitterFrames, VoiceK.MaxJitterFrames, 1f, _edit.VoiceJitterFrames,

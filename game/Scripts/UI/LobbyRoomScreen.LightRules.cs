@@ -4,7 +4,6 @@ using System.Linq;
 using Godot;
 using OpenScct.Core;
 using OpenScct.Server;
-using OpenScctGame.Hud;
 
 namespace OpenScctGame.UI;
 
@@ -73,9 +72,6 @@ public partial class LobbyRoomScreen
         BuildRulesSide();
         BuildRulesKeys(page);
 
-        // The other look's rows stay behind this page: the draft asks them for text that is not entered yet.
-        ParameterRows!.Hide();
-        _settingsPanel.AddChild(ParameterRows);
         RefreshLightRules();
 
         LightButton HeadButton(string name, string text, Action pressed)
@@ -222,7 +218,7 @@ public partial class LobbyRoomScreen
     /// <summary>Escape leaves More rules before it leaves the page.</summary>
     private bool CloseMoreRules()
     {
-        if (!_light || !_moreOpen || !_ruleEditor) return false;
+        if (!_moreOpen || !_ruleEditor) return false;
         OpenMoreRules(false);
         return true;
     }

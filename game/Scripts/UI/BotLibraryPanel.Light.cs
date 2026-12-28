@@ -9,7 +9,7 @@ namespace OpenScctGame.UI;
 
 /// <summary>
 /// Bot profiles in the "In the light" look (docs/MENUS.md): the saved bots at the left, the chosen one's settings in the
-/// middle and the bot at the right. It shares its status line and its fields with the other look.
+/// middle and the bot at the right.
 /// </summary>
 public partial class BotLibraryPanel
 {

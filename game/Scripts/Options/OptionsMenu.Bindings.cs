@@ -30,17 +30,12 @@ public partial class OptionsMenu
         public required VBoxContainer Page;
         public required LineEdit Search;
         public required OptionButton Filter;
-        public required VBoxContainer Categories;
-        public required ScrollContainer Sidebar;
-        public required MarginContainer CategoryMargin;
-        public required VSeparator ColumnDivider;
         public required OptionButton CompactCategory;
         public required VBoxContainer Rows;
         public required ScrollContainer Scroll;
         public required Control HeadingTail;
         public required Label Description;
         public required Label Context;
-        public readonly Dictionary<string, Button> CategoryButtons = new();
         public readonly Dictionary<string, Button> RowButtons = new();
         public readonly List<Control> SlotColumns = new();
         public List<BindingEntry> Entries = new();
@@ -81,15 +76,6 @@ public partial class OptionsMenu
         toolbar.AddChild(search); toolbar.AddChild(compact); toolbar.AddChild(filter); toolbar.AddChild(more);
         page.AddChild(toolbar);
         var body = new HBoxContainer { Name = "BindingBody", SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        body.AddThemeConstantOverride("separation", 14);
-        var categories = new VBoxContainer { Name = "BindingCategories", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        categories.AddThemeConstantOverride("separation", 2);
-        var sidebar = new ScrollContainer { Name = "BindingCategoryList", FollowFocus = true, CustomMinimumSize = new Vector2(144, 0), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        var categoryMargin = new MarginContainer { Name = "BindingCategoryMargin" };
-        categoryMargin.AddThemeConstantOverride("margin_top", 6);
-        sidebar.AddChild(categories); categoryMargin.AddChild(sidebar); body.AddChild(categoryMargin);
-        var columnDivider = SettingsColumnDivider("BindingColumnDivider");
-        body.AddChild(columnDivider);
         var table = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
         var heading = new HBoxContainer();
         heading.AddThemeConstantOverride("separation", 8);
@@ -111,7 +97,7 @@ public partial class OptionsMenu
         var description = new Label { Name = "BindingDescription", Text = "Select an action to see its controls.", AutowrapMode = TextServer.AutowrapMode.WordSmart, MaxLinesVisible = 2, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var context = Help(""); context.Name = "BindingContext"; context.MaxLinesVisible = 1; context.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         details.AddChild(description); details.AddChild(context); page.AddChild(details);
-        var editor = new BindingEditor { Side = side, Pad = pad, View = view, Page = page, Search = search, Filter = filter, Categories = categories, Sidebar = sidebar, CategoryMargin = categoryMargin, ColumnDivider = columnDivider, CompactCategory = compact, Rows = rows, Scroll = scroll, HeadingTail = headingTail, Description = description, Context = context };
+        var editor = new BindingEditor { Side = side, Pad = pad, View = view, Page = page, Search = search, Filter = filter, CompactCategory = compact, Rows = rows, Scroll = scroll, HeadingTail = headingTail, Description = description, Context = context };
         editor.SlotColumns.Add(first); editor.SlotColumns.Add(second);
         (pad ? _padBindingEditors : _bindingEditors)[side] = editor;
         if (!pad) _bindingHelp[side] = context;
@@ -119,8 +105,8 @@ public partial class OptionsMenu
         filter.ItemSelected += index => { view.Filter = (int)index; RebuildBindingEditor(side, pad, resetScroll: true); };
         compact.ItemSelected += index => SelectBindingCategory(editor, editor.CategoryNames[(int)index]);
         scroll.GetVScrollBar().ValueChanged += _ => _hoveredBinding = null;
-        page.VisibilityChanged += () => { QueueScrollFocusLinks(rows); QueueScrollFocusLinks(categories); };
-        if (_light) LightBindingPage(editor);
+        page.VisibilityChanged += () => QueueScrollFocusLinks(rows);
+        LightBindingPage(editor);
         return page;
     }
 
@@ -208,19 +194,10 @@ public partial class OptionsMenu
         editor.Entries = BindingEntries(side, pad);
         editor.CategoryNames = new[] { "All" }.Concat(editor.Entries.Select(e => e.Category).Distinct().OrderBy(CategoryOrder)).ToArray();
         if (!editor.CategoryNames.Contains(editor.View.Category)) editor.View.Category = "All";
-        foreach (Node child in editor.Categories.GetChildren()) { editor.Categories.RemoveChild(child); child.QueueFree(); }
-        editor.CategoryButtons.Clear(); editor.CompactCategory.Clear();
-        foreach (string category in editor.CategoryNames)
-        {
-            var button = QuietBindingButton(category, "BindingCategory_" + category, frameSelection: true);
-            button.Pressed += () => SelectBindingCategory(editor, category);
-            editor.Categories.AddChild(button); editor.CategoryButtons[category] = button;
-            editor.CompactCategory.AddItem(category);
-        }
+        editor.CompactCategory.Clear();
+        foreach (string category in editor.CategoryNames) editor.CompactCategory.AddItem(category);
         string activeCategory = editor.View.Search.Length > 0 ? "All" : editor.View.Category;
-        foreach ((string category, Button button) in editor.CategoryButtons) button.ButtonPressed = category == activeCategory;
         editor.CompactCategory.Select(Array.IndexOf(editor.CategoryNames, activeCategory));
-        if (activeCategory == "All") editor.Sidebar.ScrollVertical = 0;
         foreach (Node child in editor.Rows.GetChildren()) { editor.Rows.RemoveChild(child); child.QueueFree(); }
         editor.RowButtons.Clear();
         editor.SlotColumns.RemoveRange(2, editor.SlotColumns.Count - 2);
@@ -294,10 +271,9 @@ public partial class OptionsMenu
         editor.Scroll.SetDeferred(ScrollContainer.PropertyName.ScrollVertical, scroll);
         editor.Building = false;
         UpdateBindingEditorLayout();
-        if (_light) LightBindingRows(editor);
+        LightBindingRows(editor);
         QueueScrollFocusLinks(editor.Rows);
-        QueueScrollFocusLinks(editor.Categories);
-        if (focusName is not null && (focusName.StartsWith("BindingCategory_", StringComparison.Ordinal) || focusName.StartsWith("BindingSlot_", StringComparison.Ordinal) || focusName.StartsWith("BindingAction_", StringComparison.Ordinal)))
+        if (focusName is not null && (focusName.StartsWith("BindingSlot_", StringComparison.Ordinal) || focusName.StartsWith("BindingAction_", StringComparison.Ordinal)))
             Callable.From(() => { if (IsInstanceValid(editor.Page) && editor.Page.FindChild(focusName, true, false) is Control control && control.IsVisibleInTree()) control.GrabFocus(); }).CallDeferred();
     }
 
@@ -345,10 +321,10 @@ public partial class OptionsMenu
         return entry.CustomKey is { } key && draft.CommandOf(key) != baseline.Bindings.GetValueOrDefault(key, "");
     }
 
-    private static Button QuietBindingButton(string text, string name, bool frameSelection = false)
+    private static Button QuietBindingButton(string text, string name)
     {
         var button = new Button { Name = name, Text = text, Flat = true, ClipText = true, Alignment = HorizontalAlignment.Left, CustomMinimumSize = new Vector2(0, 32) };
-        StyleQuietBindingButton(button, frameSelection: frameSelection);
+        StyleQuietBindingButton(button);
         return button;
     }
 
@@ -492,16 +468,10 @@ public partial class OptionsMenu
 
     private void UpdateBindingEditorLayout()
     {
-        bool sidebar = !_light && FrameWidth >= 1000f;
         foreach (BindingEditor editor in _bindingEditors.Values.Concat(_padBindingEditors.Values))
         {
-            editor.Search.PlaceholderText = sidebar ? "Search all actions or keys" : "Search";
-            editor.Sidebar.Visible = sidebar;
-            editor.CategoryMargin.Visible = sidebar;
-            editor.ColumnDivider.Visible = sidebar;
-            editor.CompactCategory.Visible = !sidebar;
-            if (_light) FitLightBindings(editor);
-            else foreach (Control column in editor.SlotColumns) column.CustomMinimumSize = new Vector2(FrameWidth < 900f ? 90 : 108, column is Button ? 32 : 0);
+            editor.Search.PlaceholderText = "Search";
+            FitLightBindings(editor);
         }
     }
 
@@ -512,7 +482,7 @@ public partial class OptionsMenu
             if (!editor.Page.IsVisibleInTree() || editor.Rows.Size.X <= 0f) continue;
             // Rows lose the scrollbar gutter; their headers must reserve the same space to stay centered.
             float gutter = MathF.Max(0f, editor.Scroll.GetGlobalRect().End.X - editor.Rows.GetGlobalRect().End.X);
-            var minimum = new Vector2((_light ? LightMoreWidth : BindingMoreWidth) + gutter, 0f);
+            var minimum = new Vector2((LightMoreWidth) + gutter, 0f);
             if (editor.HeadingTail.CustomMinimumSize != minimum) editor.HeadingTail.CustomMinimumSize = minimum;
         }
     }

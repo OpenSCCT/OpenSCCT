@@ -59,8 +59,8 @@ public partial class HubService : Node
     /// <summary>The loading page never stays longer than this (seconds), whatever the hub sends.</summary>
     private const int CoverMaxSeconds = 30;
 
-    // A hub from the master's list: its id, the ways in still to try, and the master's answer being waited for.
-    private readonly Queue<JoinAttempt> _attempts = new();
+    // A hub from the master's list: its id, whether it runs another version, and the master's answer being waited for.
+    private bool _otherVersion;
     private string? _masterId;
     private string? _masterName;
     private bool _requireAccount;
@@ -299,55 +299,36 @@ public partial class HubService : Node
             GD.Print("SVM_HUB no ticket: " + problem);
         }
 
-        _attempts.Clear();
-        foreach (JoinAttempt a in JoinTarget.FromJoin(join, OnlineSettings.Current.Path).Attempts)
-        {
-            if (a.Kind is ConnectKind.Direct or ConnectKind.Relay)
-            {
-                _attempts.Enqueue(a);
-            }
-        }
+        JoinTarget target = JoinTarget.FromJoin(join, OnlineSettings.Current.Path);
 
         // The pads' matches run on the hub's own machine: at its public address, not the relay's.
         _matchHost = join.Direct is { Length: > 0 } direct ? HostOf(direct) : null;
-        if (!TryNextAttempt())
+        if (target.Attempts.Count == 0 || target.Plan() is not { } plan)
         {
             LastError = $"Hub: the master server knows no way to reach {_masterName}.";
             Leave();
+            return;
         }
-    }
 
-    /// <summary>Connects with the next way in of a listed hub; false when none is left.</summary>
-    private bool TryNextAttempt()
-    {
-        if (!_attempts.TryDequeue(out JoinAttempt? attempt))
+        _otherVersion = target.ProtocolHash != 0 && target.ProtocolHash != Classes.ComputeProtocolHash();
+        foreach (JoinAttempt a in target.Attempts)
         {
-            return false;
+            GD.Print("SVM_HUB trying " + a.Describe());
         }
 
-        if (Client is { } old)
-        {
-            Client = null;
-            _voice?.Detach();
-            old.Session.Disconnect();
-            old.Dispose();
-        }
-
-        GD.Print("SVM_HUB trying " + attempt.Describe());
-        Connect(attempt.Address, _name, _team, _returnPad);
-        Status = $"Connecting to {_masterName} ({attempt.Describe()})...";
-        return true;
+        Connect(_masterName ?? join.Name, _name, _team, _returnPad, plan);
+        Status = $"Connecting to {_masterName}...";
     }
 
     private void ForgetListed()
     {
         _masterId = null;
+        _otherVersion = false;
         _masterName = null;
         _requireAccount = false;
         _matchHost = null;
         _returnPad = null;
         _ticket = null;
-        _attempts.Clear();
     }
 
     /// <summary>
@@ -364,13 +345,14 @@ public partial class HubService : Node
             // Listed in the master's hub list unless the player turned that off (others then join by address).
             OnlineSettings s = OnlineSettings.Current;
             MasterLinkSettings? master = !loopbackOnly && s.HubListed && s.MasterUrl.Length > 0
-                ? new MasterLinkSettings { Url = s.MasterUrl, InviteKey = s.InviteKey.Length > 0 ? s.InviteKey : null }
+                ? new MasterLinkSettings { Url = s.MasterUrl, InviteKey = s.InviteKey.Length > 0 ? s.InviteKey : null, HideAddress = s.HostHideAddress }
                 : null;
             // The host's own player has no ticket for his hub: his looks and rank go by his account, as a listen host's.
             AccountSettings account = AccountSettings.Current;
             HostAccount? hostAccount = account.AccountName is { } claimed && account.AccountId > 0
                 ? OnlineService.HostAccountOf(account.AccountId, claimed, AccountService.Get(GetTree()).Account)
                 : null;
+            OpenScctGame.Online.ClosingHosts.Wait();
             Host = HubHost.Start(port, string.IsNullOrWhiteSpace(name) ? "OpenSCCT Hub" : name.Trim() + "'s hub",
                 new MapCatalog([.. Catalog.Maps.Roots]), Classes, master, hostAccount, loopbackOnly);
         }
@@ -384,7 +366,7 @@ public partial class HubService : Node
         return true;
     }
 
-    private void Connect(string target, string name, int team, string? returnPad = null)
+    private void Connect(string target, string name, int team, string? returnPad = null, ConnectPlan? plan = null)
     {
         _name = name;
         _team = team;
@@ -393,7 +375,7 @@ public partial class HubService : Node
         _ticks = 0;
         _target = target;
         _lookSent = Looks(OpenScctGame.Options.SettingsStore.Current);
-        Client = new HubClient(transport, target, _start, new HubClientSettings
+        Client = new HubClient(transport, plan is null ? target : transport.Open(plan), _start, new HubClientSettings
         {
             PlayerName = name,
             Team = team,
@@ -434,7 +416,6 @@ public partial class HubService : Node
         bool wasIn = _round is not null;
         _pendingJoin = null;
         _matchJoin = null;
-        _attempts.Clear();
         if (_round is { } round)
         {
             _round = null;
@@ -456,7 +437,7 @@ public partial class HubService : Node
         if (Host is { } host)
         {
             Host = null;
-            host.Dispose();
+            OpenScctGame.Online.ClosingHosts.Close(host);
         }
 
         if (!showMenu)
@@ -504,17 +485,12 @@ public partial class HubService : Node
             return;
         }
 
-        if (client.Error is { } failed && !client.Welcomed && client.Session.State != EClientState.Rejected && TryNextAttempt())
-        {
-            GD.Print($"SVM_HUB that way failed ({failed}), trying the next");
-            return;
-        }
-
         if (client.Error is { } error)
         {
             // A hub that never answered: the connection timed out before the welcome (nothing listens there).
-            LastError = client.Welcomed || client.Session.State == EClientState.Rejected
+            LastError = client.Welcomed || client.Session.State == EClientState.Rejected || client.LinkFailure is not null
                 ? "Hub: " + error
+                : _otherVersion ? "Hub: " + ControlMessage.VersionMismatchText
                 : $"No hub answered at {_masterName ?? _target}. Check that a hub is running there (svm-server --hub) and that its UDP port "
                   + "(default " + DefaultPort.ToString(System.Globalization.CultureInfo.InvariantCulture) + ") is open, or press \"Host a hub on this PC\".";
             GD.Print("SVM_HUB " + LastError);
@@ -811,6 +787,7 @@ public partial class HubService : Node
     {
         OpenScctGame.Options.SettingsStore.Saved -= OnSettingsSaved;
         Leave(showMenu: false);
+        OpenScctGame.Online.ClosingHosts.Wait();
         _master?.Dispose();
         _master = null;
     }

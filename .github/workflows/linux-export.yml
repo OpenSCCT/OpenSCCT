@@ -122,7 +122,7 @@ jobs:
       - name: Restore pinned Godot assemblies
         shell: pwsh
         run: |
-          $config = ./tools/browser/Get-TwoDog.ps1 -ManagedOnly
+          $config = ./tools/godot-packages/Get-TwoDog.ps1
           $env:DOTNET_ROOT = Join-Path $PWD 'local/toolchain/dotnet'
           $env:PATH = "$env:DOTNET_ROOT" + [IO.Path]::PathSeparator + $env:PATH
           dotnet restore game/OpenScctGame.slnx --configfile $config

@@ -49,6 +49,8 @@ internal static class Program
             return 0;
         }
 
+        // The server keeps its key, so players and the master know it again after a restart.
+        HostIdentity.KeepIn(HostIdentity.DefaultPath);
         if (options.IsOnline)
         {
             return RunOnline(options);

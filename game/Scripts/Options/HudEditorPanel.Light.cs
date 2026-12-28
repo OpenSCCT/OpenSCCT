@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -9,11 +8,8 @@ namespace OpenScctGame.Options;
 /// <summary>The HUD editor in the "In the light" look (docs/MENUS.md): the same editor and picture with light controls around it.</summary>
 public partial class HudEditorPanel
 {
-    private static bool Light => UiStyle.IsLight && !OperatingSystem.IsBrowser();
-
     private void DressLight()
     {
-        if (!Light) return;
         UiLight.StyleField(_search);
         _search.AccessibilityName = "Find a HUD element";
         _preview.AccessibilityName = "HUD picture";
@@ -58,7 +54,6 @@ public partial class HudEditorPanel
 
     private void DressLightRows()
     {
-        if (!Light) return;
         _elementRows.AddThemeConstantOverride("separation", 2);
         foreach (Button row in _elementButtons.Values)
         {

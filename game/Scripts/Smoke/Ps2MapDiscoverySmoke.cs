@@ -44,12 +44,12 @@ public sealed class Ps2MapDiscoverySmoke : SmokeTest
         _frames = 0;
         if (_stage == 1)
         {
-            if (!_pilot.Type(_host!.Picker!.SearchBox, "stat", "Station search")) return SmokeResult.Running;
+            if (!_pilot.Type(_host!.MapSearch, "stat", "Station search")) return SmokeResult.Running;
             _stage = 2;
         }
         else if (_stage == 2)
         {
-            Button? tile = _host!.Picker!.Tile("GAR09P");
+            Button? tile = Tile("GAR09P");
             if (tile is not { Visible: true }) return SmokeResult.Fail("Story hides installed Station P (GAR09P) from the regular picker");
             if (!_pilot.Click(tile, "Station P")) return SmokeResult.Running;
             _stage = 3;
@@ -59,7 +59,7 @@ public sealed class Ps2MapDiscoverySmoke : SmokeTest
             if (_host!.Model!.Setup.Map != "GAR09P" || _maps!.GetCatalogEntry("GAR09P")!.Mode(_host.Model.Setup.Mode)?.Playable != true)
                 return SmokeResult.Fail("Station click did not choose a compatible mode: " + _host.Model.Setup);
             Save(context, "ps2-station-normal-picker.png");
-            if (!_pilot.Type(_host.Picker!.SearchBox, "", "clear map search")) return SmokeResult.Running;
+            if (!_pilot.Type(_host.MapSearch, "", "clear map search")) return SmokeResult.Running;
             _stage = 4;
         }
         else if (_stage == 4)
@@ -67,7 +67,7 @@ public sealed class Ps2MapDiscoverySmoke : SmokeTest
             if (_map < Versus.Length)
             {
                 string code = Versus[_map];
-                Button? tile = _host!.Picker!.Tile(code);
+                Button? tile = Tile(code);
                 if (tile is not { Visible: true }) return SmokeResult.Fail("installed versus map hidden " + code);
                 if (!_clicked)
                 {
@@ -75,14 +75,14 @@ public sealed class Ps2MapDiscoverySmoke : SmokeTest
                     _clicked = true;
                     return SmokeResult.Running;
                 }
-                if (_host.Model!.Setup.Map != code || _maps!.GetCatalogEntry(code)!.Mode(_host.Model.Setup.Mode)?.Playable != true)
+                if (_host!.Model!.Setup.Map != code || _maps!.GetCatalogEntry(code)!.Mode(_host.Model.Setup.Mode)?.Playable != true)
                     return SmokeResult.Fail("map selection retained an incompatible mode " + code + " " + _host.Model.Setup.Mode);
                 _checked.Add(code + ":" + _host.Model.Setup.Mode);
                 _map++; _clicked = false;
                 return SmokeResult.Running;
             }
             foreach (string code in new[] { "TSP11P", "TME12P" })
-                if (_maps!.GetCatalogEntry(code)?.Kind != MapKind.Training || _host!.Picker!.Tile(code) is not null)
+                if (_maps!.GetCatalogEntry(code)?.Kind != MapKind.Training || Tile(code) is not null)
                     return SmokeResult.Fail("single-team training map offered as versus " + code);
             TutorialMapsScreen.Show(context.Tree, _team);
             _stage = 5;
@@ -108,6 +108,8 @@ public sealed class Ps2MapDiscoverySmoke : SmokeTest
         }
         return SmokeResult.Running;
     }
+    private Button? Tile(string map) => _host!.ShownTiles.FirstOrDefault(t => t.Map.Equals(map, StringComparison.OrdinalIgnoreCase));
+
     private static void Save(SmokeContext context, string name)
     {
         string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");

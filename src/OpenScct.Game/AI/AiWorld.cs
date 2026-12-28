@@ -26,7 +26,12 @@ public sealed partial class AiWorld
     private readonly Dictionary<(Pawn Enemy, (int X, int Y, int Z) Cell), float> _patrolSeen = new();
 
     internal AiPatrolHistory Patrol { get; }
-    private sealed record MercResponse(AiController Primary, AiController? Cover, FVector Approach, float ReassignAt);
+    /// <summary>Who answers an alarm: a bot or a person goes in, a bot covers the way out.</summary>
+    private sealed record MercResponse(AiController? Primary, SBasePawn? Person, AiController? Cover, FVector Approach, float ReassignAt)
+    {
+        public bool Stands => Person is not null || AvailableForAlarm(Primary!);
+    }
+
 
     internal (bool Assigned, bool Cover, FVector Approach) RespondTo(AiController bot, SComputerObjectiveTrigger terminal, float now)
     {
@@ -36,8 +41,10 @@ public sealed partial class AiWorld
         foreach (SComputerObjectiveTrigger t in _terminals)
             if (t.bTriggering && !IsTaken(t) && ++alarms > 1) return (true, false, default);
 
+        // A person who goes for it is the one of the pair who goes in.
+        SBasePawn? person = HumanAnswering(terminal, 1);
         if (!_responses.TryGetValue(terminal, out MercResponse? response) ||
-            now >= response.ReassignAt || !AvailableForAlarm(response.Primary))
+            now >= response.ReassignAt || !ReferenceEquals(person, response.Person) || !response.Stands)
         {
             AiController? primary = null;
             AiController? cover = null;
@@ -63,12 +70,46 @@ public sealed partial class AiWorld
             }
 
             if (primary is null) return (true, false, default);
-            response = new(primary, cover, primary.Pawn!.Location, now + 7f);
+            response = person is not null ? new(null, person, primary, person.Location, now + 7f)
+                : new(primary, null, cover, primary.Pawn!.Location, now + 7f);
             _responses[terminal] = response;
         }
 
         bool covering = ReferenceEquals(response.Cover, bot);
         return (covering || ReferenceEquals(response.Primary, bot), covering, response.Approach);
+    }
+
+    /// <summary>
+    /// A terminal is being hacked and nobody else has it in hand: this merc is one of the pair that answers it, or no
+    /// pair is named yet.
+    /// </summary>
+    internal bool NeededForAlarm(AiController bot, float now)
+    {
+        foreach (SComputerObjectiveTrigger t in _terminals)
+        {
+            if (!t.bTriggering || IsTaken(t)) continue;
+            if (!_responses.TryGetValue(t, out MercResponse? r) || now >= r.ReassignAt || r.Cover is null ||
+                ReferenceEquals(r.Primary, bot) || ReferenceEquals(r.Cover, bot) || !r.Stands) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>A charge is planted and no other merc bot on its feet is clearly nearer to it.</summary>
+    internal bool NeededForBomb(AiController bot)
+    {
+        if (bot.Pawn is not { } pawn) return false;
+        foreach (SBombTargetObjectiveTrigger bomb in Level.AllActors<SBombTargetObjectiveTrigger>())
+        {
+            if (bomb.bDeleteMe || !bomb.bActive || !bomb.bTriggering || IsHumanTarget(bomb, 1)) continue;
+            float mine = (bomb.Location - pawn.Location).Size();
+            bool left = false;
+            foreach (AiController mate in _bots)
+                left |= !ReferenceEquals(mate, bot) && AvailableForAlarm(mate) && (bomb.Location - mate.Pawn!.Location).Size() + AiK.BombNearerMargin < mine;
+            if (!left) return true;
+        }
+
+        return false;
     }
 
     private static bool AvailableForAlarm(AiController bot) =>
@@ -92,11 +133,31 @@ public sealed partial class AiWorld
     internal IReadOnlyList<AiController> Bots => _bots;
     internal void RegisterBot(AiController bot) => _bots.Add(bot);
 
-    public bool HasOrderRecipients(int team) => _bots.Exists(bot => bot.Team == team && bot.Route is null && !bot.Controller.bDeleteMe);
+    /// <summary>The bot that plays <paramref name="controller"/>, or null (a person, or nobody).</summary>
+    internal AiController? BotOf(Controller controller)
+    {
+        foreach (AiController bot in _bots)
+            if (ReferenceEquals(bot.Controller, controller)) return bot;
+        return null;
+    }
+
+    /// <summary>A bot says something to the people of its own side, for the team chat.</summary>
+    public event Action<AiController, string>? Said;
+
+    internal void Say(AiController bot, string line) => Said?.Invoke(bot, line);
+
+    /// <summary>A bot leaves the round: what it held goes back and no other bot counts on it.</summary>
+    public void Forget(AiController bot)
+    {
+        ArgumentNullException.ThrowIfNull(bot);
+        if (_bots.Remove(bot)) bot.Retire();
+    }
+
+    public bool HasOrderRecipients(int team) => !FreeForAll && _bots.Exists(bot => bot.Team == team && bot.Route is null && !bot.Controller.bDeleteMe);
 
     public AiController? IssueOrder(SPlayerController player, int team, AiOrder order, FVector location)
     {
-        if (player.Pawn is not SBasePawn requester || team is < 0 or > 1) return null;
+        if (FreeForAll || player.Pawn is not SBasePawn requester || team is < 0 or > 1) return null;
         var candidates = new List<(AiController Bot, float Cost)>();
         foreach (AiController bot in _bots)
         {
@@ -136,7 +197,11 @@ public sealed partial class AiWorld
         Patrol = level.GetService<AiPatrolHistory>() ?? new AiPatrolHistory();
         Teams = [new AiTeamBoard(0), new AiTeamBoard(1)];
         Defence = new MercDefence(this);
+        Match = new AiMatchState(level);
     }
+
+    /// <summary>The clock, the objectives left and the lives, as the scoreboard shows them to everybody.</summary>
+    public AiMatchState Match { get; }
 
     /// <summary>How the merc bots share out the objectives that are left (MercDefence.cs).</summary>
     public MercDefence Defence { get; }
@@ -156,9 +221,6 @@ public sealed partial class AiWorld
 
     /// <summary>The spies' (0) and mercs' (1) boards.</summary>
     public AiTeamBoard[] Teams { get; }
-
-    /// <summary>HUD messages delivered to bot controllers this tick and before (the bots read and clear their own).</summary>
-    public AiMessages Messages { get; } = new();
 
     public float Now => Level.TimeSeconds;
 
@@ -180,7 +242,7 @@ public sealed partial class AiWorld
         IObjectiveNet inner = world.Level.GetService<IObjectiveNet>() ?? ObjectiveNetLocal.Instance;
         if (inner is not AiObjectiveTap)
         {
-            world.Level.SetService<IObjectiveNet>(new AiObjectiveTap(inner, world.Messages));
+            world.Level.SetService<IObjectiveNet>(new AiObjectiveTap(inner, world));
         }
     }
 
@@ -195,10 +257,13 @@ public sealed partial class AiWorld
         }
 
         _gatheredTick = Level.TickCount;
-        _expansionsAtTick = SpyNav.Expansions + MercNav.Expansions;
-        _workCharged = 0;
-        _bots.RemoveAll(bot => bot.Controller.bDeleteMe);
+        StartBudget();
+        for (int i = _bots.Count - 1; i >= 0; i--)
+            if (_bots[i].Controller.bDeleteMe) Forget(_bots[i]);
+        ReadSides();
+        Match.Refresh();
         FollowOpenings();
+        FollowLiftDoors();
         _smokes.Clear();
         foreach (SSmokeEmitter s in Level.DynamicActors<SSmokeEmitter>())
         {
@@ -246,6 +311,8 @@ public sealed partial class AiWorld
 
         foreach (SComputerObjectiveTrigger terminal in _terminals)
             if (!terminal.bTriggering) _responses.Remove(terminal);
+        GatherTriggers();
+        WatchPeople();
         Noise.Gather(Level);
         foreach (AiTeamBoard team in Teams)
         {
@@ -262,6 +329,16 @@ public sealed partial class AiWorld
 
     private long _expansionsAtTick;
     private long _workCharged;
+    private long _budgetTick = -1;
+
+    /// <summary>A new tick has the whole budget, whether or not <see cref="BeginTick"/> has run yet.</summary>
+    private void StartBudget()
+    {
+        if (_budgetTick == Level.TickCount) return;
+        _budgetTick = Level.TickCount;
+        _expansionsAtTick = NavGraph.ExpandedHere;
+        _workCharged = 0;
+    }
 
     /// <summary>
     /// True once the bots' heavy work of this tick has used the tick's budget (<see cref="AiK.TickWorkBudget"/>):
@@ -271,10 +348,26 @@ public sealed partial class AiWorld
     /// work done, not time, so a match plays the same on any machine; bots tick in a fixed order, so the same bots
     /// wait every time.
     /// </summary>
-    public bool BudgetSpent => SpyNav.Expansions + MercNav.Expansions - _expansionsAtTick + _workCharged >= AiK.TickWorkBudget;
+    public bool BudgetSpent
+    {
+        get
+        {
+            StartBudget();
+            return NavGraph.ExpandedHere - _expansionsAtTick + _workCharged >= AiK.TickWorkBudget;
+        }
+    }
 
     /// <summary>Counts work that is not a graph search against the tick's budget, in graph nodes (<see cref="AiK.TraceWork"/>).</summary>
-    public void ChargeWork(int nodes) => _workCharged += nodes;
+    public void ChargeWork(int nodes)
+    {
+        StartBudget();
+        _workCharged += nodes;
+    }
+
+    private readonly float[]?[] _sweeps = new float[]?[2];
+
+    /// <summary>Room for one cost per node of the side's graph. Everybody uses the same: read it before anybody else can sweep.</summary>
+    internal float[] SweepRoom(bool spy) => _sweeps[spy ? 0 : 1] ??= new float[NavFor(spy).NodeCount];
 
     private readonly Stack<NavGraph.PathSearch>[] _freeSearches = [new(), new()];
     private readonly int[] _searchesOut = new int[2];
@@ -453,6 +546,8 @@ public sealed partial class AiWorld
         int side = spy ? 0 : 1;
         foreach (int e in edges)
         {
+            // Shut for good (a way the side cannot open, a lift's shaft) stays shut for good.
+            if (_badEdges[side].TryGetValue(e, out float until) && float.IsPositiveInfinity(until)) continue;
             _badEdges[side][e] = Now + AiK.BlockedEdgeSeconds;
             if (_badEdgeSets[side].Add(e)) BadRevision++;
         }
@@ -511,6 +606,12 @@ public sealed class AiTeamBoard
     }
 
     public int Team { get; }
+
+    internal AiSpyPlays Plays { get; } = new();
+
+    /// <summary>False where everyone plays for himself: nothing is called and no claim counts.</summary>
+    public bool Shared { get; internal set; } = true;
+
     private readonly Dictionary<SComputerObjectiveTrigger, (AiController Lead, AiController Helper, FVector Screen, float HoldUntil, float Expires)> _smokePlays = new();
 
     internal bool ReserveSmoke(SComputerObjectiveTrigger target, AiController lead, AiController helper, FVector screen, float now)
@@ -545,7 +646,7 @@ public sealed class AiTeamBoard
     }
 
     /// <summary>An enemy position a teammate saw or heard.</summary>
-    public readonly record struct Callout(Pawn Enemy, FVector Position, float Time, float Confidence, object From);
+    public readonly record struct Callout(Pawn Enemy, FVector Position, float Time, object From);
 
     public IReadOnlyList<Callout> Callouts => _callouts;
 
@@ -553,8 +654,9 @@ public sealed class AiTeamBoard
     private static FVector Rough(FVector p) => new(MathF.Round(p.X / AiK.CalloutGrid) * AiK.CalloutGrid,
         MathF.Round(p.Y / AiK.CalloutGrid) * AiK.CalloutGrid, p.Z);
 
-    public void Call(Pawn enemy, FVector position, float time, float confidence, object from)
+    public void Call(Pawn enemy, FVector position, float time, object from)
     {
+        if (!Shared) return;
         for (int i = 0; i < _callouts.Count; i++)
         {
             if (ReferenceEquals(_callouts[i].Enemy, enemy))
@@ -562,14 +664,14 @@ public sealed class AiTeamBoard
                 // A callout is a few words, not a live feed: one per enemy every 1.5 s.
                 if (time - _callouts[i].Time >= AiK.CalloutSeconds || time < _callouts[i].Time)
                 {
-                    _callouts[i] = new Callout(enemy, Rough(position), time, confidence, from);
+                    _callouts[i] = new Callout(enemy, Rough(position), time, from);
                 }
 
                 return;
             }
         }
 
-        _callouts.Add(new Callout(enemy, Rough(position), time, confidence, from));
+        _callouts.Add(new Callout(enemy, Rough(position), time, from));
     }
 
     public void Expire(float now)
@@ -588,6 +690,7 @@ public sealed class AiTeamBoard
     public bool Claim(Actor target, object owner)
     {
         ArgumentNullException.ThrowIfNull(target);
+        if (!Shared) return true;
         if (_claims.TryGetValue(target, out object? holder) && !ReferenceEquals(holder, owner))
         {
             return false;
@@ -597,13 +700,41 @@ public sealed class AiTeamBoard
         return true;
     }
 
+    /// <summary>The objectives the people of this side see to themselves (<see cref="AiWorld.IsHumanTarget"/>).</summary>
+    internal HashSet<Actor> PeopleSeeTo { get; } = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Another bot holds <paramref name="target"/>, or a person of this side is at it.</summary>
     public bool IsClaimedByOther(Actor target, object owner) =>
-        _claims.TryGetValue(target, out object? holder) && !ReferenceEquals(holder, owner);
+        Shared && (PeopleSeeTo.Contains(target) || _claims.TryGetValue(target, out object? holder) && !ReferenceEquals(holder, owner));
+
+    // ---- what was said in the team chat ---------------------------------------------------------------------------
+
+    private readonly List<(Pawn Enemy, string Place, float Time)> _told = new();
+
+    internal bool MayTalk(float now) => _told.Count == 0 || now - _told[^1].Time >= AiK.TalkTeamSeconds || now < _told[^1].Time;
+
+    internal bool IsNews(Pawn enemy, float now)
+    {
+        foreach (var line in _told)
+            if (ReferenceEquals(line.Enemy, enemy) && now - line.Time < AiK.TalkSameEnemySeconds) return false;
+        return true;
+    }
+
+    /// <summary>Notes a line about <paramref name="enemy"/> at <paramref name="place"/>; false when the side has just read that place.</summary>
+    internal bool Tell(Pawn enemy, string place, float now)
+    {
+        _told.RemoveAll(line => now - line.Time >= AiK.TalkSamePlaceSeconds || now < line.Time);
+        foreach (var line in _told)
+            if (line.Place == place) return false;
+        _told.Add((enemy, place, now));
+        return true;
+    }
 
     public void ClaimSearch(FVector at, object owner, float now) => _searchClaims[owner] = (at, now + 2f);
 
     public bool SearchClaimedByOther(FVector at, object owner, float now)
     {
+        if (!Shared) return false;
         foreach (KeyValuePair<object, (FVector At, float Until)> claim in _searchClaims)
         {
             if (!ReferenceEquals(claim.Key, owner) && claim.Value.Until > now &&
@@ -640,52 +771,21 @@ public sealed class AiTeamBoard
     private readonly List<Actor> _released = new();
 }
 
-/// <summary>A HUD message one bot controller received.</summary>
-public readonly record struct AiMessage(PlayerController Receiver, int Switch, Actor? OptionalObject, float Time);
-
-/// <summary>The SGameMessages switches the bots' controllers received, as their HUD would show them.</summary>
-public sealed class AiMessages
-{
-    private readonly List<AiMessage> _messages = new();
-
-    public void Add(AiMessage message)
-    {
-        _messages.Add(message);
-        if (_messages.Count > 256)
-        {
-            _messages.RemoveRange(0, 128);
-        }
-    }
-
-    /// <summary>Moves the messages of <paramref name="receiver"/> into <paramref name="into"/>.</summary>
-    public void Take(PlayerController receiver, List<AiMessage> into)
-    {
-        ArgumentNullException.ThrowIfNull(into);
-        for (int i = 0; i < _messages.Count; i++)
-        {
-            if (ReferenceEquals(_messages[i].Receiver, receiver))
-            {
-                into.Add(_messages[i]);
-                _messages.RemoveAt(i);
-                i--;
-            }
-        }
-    }
-}
-
 /// <summary>
-/// The level's objective net calls with the localized messages to bot controllers noted for them (the HUD a bot would
-/// read). Everything goes on to the real implementation unchanged.
+/// The level's objective net calls, watched for the one HUD message that tells a merc bot something it does not learn
+/// elsewhere: the warning that a switch is being hacked, which names the place. The other messages (terminals, disks,
+/// charges) say what the objective markers show all the time, which the bots read there. Everything goes on to the real
+/// implementation unchanged.
 /// </summary>
 public sealed class AiObjectiveTap : IObjectiveNet
 {
     private readonly IObjectiveNet _inner;
-    private readonly AiMessages _messages;
+    private readonly AiWorld _world;
 
-    public AiObjectiveTap(IObjectiveNet inner, AiMessages messages)
+    public AiObjectiveTap(IObjectiveNet inner, AiWorld world)
     {
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
-        _messages = messages ?? throw new ArgumentNullException(nameof(messages));
+        _world = world ?? throw new ArgumentNullException(nameof(world));
     }
 
     public void AddRemoveObjectiveOnClientHud(SObjective Objective, bool Add) => _inner.AddRemoveObjectiveOnClientHud(Objective, Add);
@@ -704,9 +804,9 @@ public sealed class AiObjectiveTap : IObjectiveNet
 
     public void ReceiveLocalizedMessage(PlayerController Receiver, int Switch, Actor? OptionalObject)
     {
-        if (Receiver is { Player: AiViewport })
+        if (Switch == K.MsgWarnHacking && OptionalObject is not null && _world.BotOf(Receiver) is { } bot)
         {
-            _messages.Add(new AiMessage(Receiver, Switch, OptionalObject, Receiver.Level?.TimeSeconds ?? 0f));
+            bot.HudAlert(OptionalObject.Location);
         }
 
         _inner.ReceiveLocalizedMessage(Receiver, Switch, OptionalObject);

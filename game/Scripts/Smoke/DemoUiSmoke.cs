@@ -8,19 +8,16 @@ using OpenScct.Net.Discovery;
 using OpenScctGame.Online;
 using OpenScctGame.Play.Demo;
 using OpenScctGame.UI;
-using LibraryEntry = OpenScctGame.Play.Demo.DemoEntry;
 using Playback = OpenScctGame.Play.Demo.DemoPlayer;
-using RecentEntry = OpenScct.Net.Discovery.DemoEntry;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>Demo browsing and playback controls with isolated files and metadata, at small through 4K sizes.</summary>
+/// <summary>Playback controls of a demo with an isolated file, at small through 4K sizes.</summary>
 public sealed class DemoUiSmoke : SmokeTest
 {
     public const string TestName = "demo-ui";
     public override string Name => TestName;
 
-    private const int LibraryCases = 10;
     private const int PlaybackCases = 9;
     private const int SettleFrames = 12;
     private static readonly Vector2I[] Sizes =
@@ -28,7 +25,6 @@ public sealed class DemoUiSmoke : SmokeTest
         new(800, 600), new(1280, 720), new(1920, 1080), new(3840, 2160), new(800, 600),
     ];
     private readonly List<string> _problems = [];
-    private DemosScreen? _library;
     private DemoHud? _hud;
     private Playback? _player;
     private string? _demoPath;
@@ -42,21 +38,7 @@ public sealed class DemoUiSmoke : SmokeTest
         try
         {
             if (_playback) return StepPlayback(context);
-            if (_library is null)
-            {
-                PresentLibrary(context);
-                return SmokeResult.Running;
-            }
-            if (++_frames < SettleFrames) return SmokeResult.Running;
-            _frames = 0;
-            CheckLibrary(context);
-            if (++_step < Sizes.Length * LibraryCases)
-            {
-                PresentLibrary(context);
-                return SmokeResult.Running;
-            }
             _playback = true;
-            _step = 0;
             PresentPlayback(context);
             return SmokeResult.Running;
         }
@@ -64,130 +46,6 @@ public sealed class DemoUiSmoke : SmokeTest
         {
             return Finish(SmokeResult.Fail(error.ToString()));
         }
-    }
-
-    private void PresentLibrary(SmokeContext context)
-    {
-        int state = _step % LibraryCases;
-        Resize(context, Sizes[_step / LibraryCases]);
-        if (state is 0 or 8 or 9)
-        {
-            _library = FrontEnd.Show(context.Tree, new DemosScreen
-            {
-                PreviewLocal = state >= 8 ? [] : LocalSamples(),
-                PreviewRecent = state == 9 ? new DemoListResponse() : RecentSamples(),
-            });
-        }
-        LineEdit search = Find<LineEdit>(_library!, "DemoSearch");
-        OptionButton mode = Find<OptionButton>(_library!, "DemoMode");
-        if (_step / LibraryCases == Sizes.Length - 1 && state == 1)
-            _library!.ShowError("The recording could not be opened. Select another demo.");
-        search.Text = state switch { 1 => "specialist", 3 => "nothing matches this query", _ => string.Empty };
-        search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
-        int selection = state is 2 or 5 ? 2 : 0;
-        mode.Select(selection);
-        mode.EmitSignal(OptionButton.SignalName.ItemSelected, (long)selection);
-        Press(_library!, state is 4 or 5 or 9 ? "RecentTab" : "LocalTab");
-        OptionButton storage = Find<OptionButton>(_library!, "DemoStorage");
-        int location = state == 6 ? 2 : state == 7 ? 1 : 0;
-        storage.Select(location);
-        storage.EmitSignal(OptionButton.SignalName.ItemSelected, (long)location);
-    }
-
-    private void CheckLibrary(SmokeContext context)
-    {
-        int state = _step % LibraryCases;
-        string name = $"demos-{Sizes[_step / LibraryCases].X}x{Sizes[_step / LibraryCases].Y}-{state}";
-        CheckLayout(_library!, context, name);
-        Control[] cards = Find<GridContainer>(_library!, "DemoCards").GetChildren().OfType<Control>()
-            .Where(card => card.FindChild("Title", true, false) is Label).ToArray();
-        int expected = state switch { 0 or 4 => 3, 1 or 2 or 5 or 6 => 1, 7 => 2, _ => 0 };
-        Expect(cards.Length == expected, $"{name}: expected {expected} demos, got {cards.Length}");
-        if (state is 0 or 4)
-        {
-            Button[] watch = cards.Select(card => Find<Button>(card, "Watch")).ToArray();
-            Expect(watch.Count(button => button.Disabled) == 1, name + ": incompatible demo should disable only its Watch action");
-            Expect(cards.Any(card => Find<Label>(card, "Title").Text.Contains("Aquarius", StringComparison.Ordinal)),
-                name + ": map title missing");
-        }
-        if (state == 0)
-            Expect(cards.Count(card => card.FindChild("Keep", true, false) is Button) == 1,
-                name + ": only the downloaded demo needs a Keep action");
-        if (state == 1)
-        {
-            Expect(cards.Length == 1 && Find<Label>(cards[0], "Title").Text.Contains("Aquarius", StringComparison.Ordinal),
-                name + ": player-name search did not find the matching recording");
-            if (_step / LibraryCases == Sizes.Length - 1)
-            {
-                Expect(Find<Label>(_library!, "Status").Text == "The recording could not be opened. Select another demo.",
-                    name + ": changing filters must not discard a playback error");
-                Expect(Find<Control>(_library!, "DemoStatusPanel").Visible, name + ": playback error status must remain visible");
-            }
-        }
-        if (state is 2 or 5)
-            Expect(cards.Length == 1 && Find<Label>(cards[0], "Title").Text.Contains("Warehouse", StringComparison.Ordinal),
-                name + ": Disk Hunt filter did not select its recording");
-        if (state == 6)
-            Expect(cards.Length == 1 && cards[0].FindChild("Keep", true, false) is Button,
-                name + ": downloads filter must show the cached recording");
-        if (state == 7)
-            Expect(cards.All(card => card.FindChild("Keep", true, false) is null),
-                name + ": saved filter must exclude cached recordings");
-        if (expected == 0)
-        {
-            Expect(_library!.FindChild("EmptyDemos", true, false) is Control { Visible: true }, name + ": empty-state guidance is missing");
-            Expect(!string.IsNullOrWhiteSpace(Find<Label>(_library!, "EmptyMessage").Text), name + ": empty-state guidance has no text");
-        }
-        foreach (Button button in _library!.PageButtons)
-            Expect(new Rect2(Vector2.Zero, context.Tree.Root.GetVisibleRect().Size).Encloses(button.GetGlobalRect()),
-                name + ": footer action is outside the viewport: " + button.Name);
-        MenuPage.Shot(_library, name);
-        if (_step / LibraryCases == Sizes.Length - 1 && state == 1) _library.ShowError(string.Empty);
-        if (_step == 0)
-        {
-            bool original = OnlineSettings.Current.RecordDemos;
-            CheckBox recording = Find<CheckBox>(_library, "DemoRecording");
-            recording.ButtonPressed = !original;
-            Expect(OnlineSettings.Current.RecordDemos == !original, "library recording preference must update the personal setting");
-            recording.ButtonPressed = original;
-            Expect(OnlineSettings.Current.RecordDemos == original, "recording preference can be switched back");
-        }
-    }
-
-    private static IReadOnlyList<(LibraryEntry Entry, bool Cached)> LocalSamples()
-    {
-        ulong protocol = OpenScct.Server.NetClasses.Create().ComputeProtocolHash();
-        return [(LocalSample("Aquarius training grounds with a deliberately long map title", 0, protocol, "Stealth Specialist"), false),
-            (LocalSample("Warehouse", 4, protocol, "Guard"), true),
-            (LocalSample("Old map", 6, protocol ^ 1, "Veteran"), false)];
-    }
-
-    private static LibraryEntry LocalSample(string map, int mode, ulong protocol, string player)
-    {
-        DemoHeader header = Header(map, mode, protocol);
-        var index = new DemoIndex { FirstTick = 100, LastTick = 100 + 7200 };
-        index.Players.Add(new OpenScct.Net.DemoPlayer(1, player, 0));
-        index.Players.Add(new OpenScct.Net.DemoPlayer(2, "A guard with a deliberately long player name", 1));
-        return new LibraryEntry(Path.Combine(Path.GetTempPath(), map + DemoFile.Extension), header, index, 1234567);
-    }
-
-    private static DemoListResponse RecentSamples()
-    {
-        string protocol = MasterApi.Hex(OpenScct.Server.NetClasses.Create().ComputeProtocolHash());
-        RecentEntry Sample(long id, string map, int mode, string version) => new()
-        {
-            Id = id, Map = map, Mode = mode,
-            ServerName = "Community server with a deliberately long descriptive name",
-            GameVersion = "0.8.0", NetVersion = version, Size = 2345678, DurationSeconds = 125,
-            Time = DateTimeOffset.UtcNow.AddHours(-1), Expires = DateTimeOffset.UtcNow.AddDays(6),
-            Players = [new() { Name = "Stealth Specialist", Team = 0 }, new() { Name = "A guard with a deliberately long player name", Team = 1 }],
-        };
-        return new DemoListResponse
-        {
-            Demos = [Sample(1, "Aquarius training grounds with a deliberately long map title", 0, protocol),
-                Sample(2, "Warehouse", 4, protocol), Sample(3, "Old map", 6, "incompatible")],
-            Total = 3, PageSize = 20,
-        };
     }
 
     private static DemoHeader Header(string map, int mode, ulong protocol) => new()
@@ -215,7 +73,7 @@ public sealed class DemoUiSmoke : SmokeTest
             Find<ConfirmBox>(_hud!, "LeaveDemoConfirmation").Answer(true);
             Expect(context.Tree.CurrentScene is DemosScreen, "confirming exit should return to the demo library");
             return Finish(_problems.Count == 0
-                ? SmokeResult.Pass("50 library and 47 playback states from 800x600 to 4K and back; filters, pause/speed/camera, X-ray toggle, marker seeking, compact controls, mouse/keyboard restore and exit confirmation")
+                ? SmokeResult.Pass("47 playback states from 800x600 to 4K and back; pause/speed/camera, X-ray toggle, marker seeking, compact controls, mouse/keyboard restore and exit confirmation")
                 : SmokeResult.Fail(string.Join("; ", _problems.Take(18))));
         }
         int state = _step % PlaybackCases;

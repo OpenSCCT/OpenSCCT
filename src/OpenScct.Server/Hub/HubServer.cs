@@ -351,6 +351,7 @@ public sealed partial class HubServer : IDisposable
         {
             // Browsers' queries and the master's reachability probes arrive on the game socket, as on a game server.
             _udp.Unconnected = OnUnconnected;
+            _udp.RequiresAdmission = true;
             if (Settings.Master is { Url.Length: > 0 } master)
             {
                 Master = new MasterLink(master with { Kind = ServerKind.Hub, RequireAccounts = Settings.RequireAccounts }, _udp);

@@ -21,8 +21,8 @@ public sealed record AiRoute(IReadOnlyList<AiRouteStop> Stops, Action<string> Re
 /// <summary>
 /// A bot that walks a scripted route instead of playing: the side's own navigation (walks, crouches, drops, ladders,
 /// pipes, ledges, zip lines and the GEs), closed doors opened as the other bots open them (<see cref="DoorAi"/>), no
-/// fighting and no gadgets. It reports as it goes: where it started, each stop reached and when, or where it got
-/// stuck and why. The map editor's route check reads these lines. Lifts are not ridden.
+/// fighting and no gadgets. Lifts are ridden (<see cref="LiftAi"/>). It reports as it goes: where it started, each stop reached and when, or where it got
+/// stuck and why. The map editor's route check reads these lines.
 /// </summary>
 public sealed class RouteAi : AiBrain
 {

@@ -19,7 +19,6 @@ public enum AiOrder : byte
 
 public sealed partial class TeamAi
 {
-    private DoorAi? _orderDoors;
     private FVector? _boostLedge;
     private FVector _orderFloor;
     private FVector _orderPoint;
@@ -82,8 +81,7 @@ public sealed partial class TeamAi
         _boostLedge = boostLedge;
         _orderPoint = point;
         _orderArrived = -1f;
-        _follower = route;
-        _orderDoors = new DoorAi(_bot, route, spy);
+        Follow(route, spy);
         _stuckSince = _readySince = -1f;
         _pressedCoop = _menuDownHeld = _backingOff = false;
         return true;

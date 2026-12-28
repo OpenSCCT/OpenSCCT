@@ -155,6 +155,9 @@ internal sealed record MasterConfig
 
     public bool NatPunch { get; init; } = true;
 
+    /// <summary>Keep this server's address from the players: they come through the master's relay only.</summary>
+    public bool HideAddress { get; init; }
+
     public bool Relay { get; init; } = true;
 
     /// <summary>The trusted-server key the master's admin gave this server (master admins are admins here, rounds count for stats).</summary>
@@ -226,6 +229,25 @@ internal sealed record ServerConfig
     /// original's rates and shared send budget); docs/NETCODE.md, "Send rate and budget: Stock and Enhanced".
     /// </summary>
     public string? NetProfile { get; init; }
+
+    /// <summary>
+    /// Most one player is sent, bytes per second; 0 (the default) takes the network profile's (Enhanced 100000, Stock
+    /// 20000). docs/NETCODE.md, "Rate control".
+    /// </summary>
+    public int MaxClientRate { get; init; }
+
+    /// <summary>Most all players together are sent, bytes per second, for a server on a small upload; 0 (the default): no limit.</summary>
+    public int MaxUploadRate { get; init; }
+
+    /// <summary>The driver settings of <see cref="LanPlay"/> and the two rate limits.</summary>
+    internal OpenScct.Net.NetDriverSettings DriverSettings()
+    {
+        var net = new OpenScct.Net.NetDriverSettings
+        {
+            LanPlay = LanPlay, IsLan = LanPlay, UpdateGate = OpenScct.Net.NetUpdateGate.DecodedGuarded, MaxUploadRate = Math.Max(0, MaxUploadRate),
+        };
+        return MaxClientRate > 0 ? net with { MaxClientRate = Math.Max(MaxClientRate, OpenScct.Net.K.ConfiguredInternetSpeed / 2) } : net;
+    }
 
     /// <summary><see cref="NetProfile"/> parsed; Enhanced when missing or not recognised.</summary>
     [JsonIgnore]

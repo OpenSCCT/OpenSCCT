@@ -61,8 +61,8 @@ public readonly record struct ControlMessage
     /// <summary>Longest text line in UTF-8 bytes; longer lines are cut.</summary>
     public const int MaxTextBytes = 512;
 
-    /// <summary>Longest file digest listing in a Welcome, in UTF-8 bytes.</summary>
-    public const int MaxFilesBytes = 1024;
+    /// <summary>Longest file digest listing in a Welcome, in UTF-8 bytes: with the longest map name it still fits in one packet.</summary>
+    public const int MaxFilesBytes = 960;
 
     public EControlMessage Type { get; init; }
 

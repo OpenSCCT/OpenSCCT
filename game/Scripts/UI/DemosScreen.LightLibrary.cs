@@ -16,7 +16,7 @@ namespace OpenScctGame.UI;
 
 /// <summary>
 /// The Demos library in the "In the light" look (docs/MENUS.md): the kinds of match and the switches at the left, the demos,
-/// and the chosen one with what can be done with it. The files, the downloads and the online list are those of the other look.
+/// and the chosen one with what can be done with it.
 /// </summary>
 public partial class DemosScreen
 {
@@ -52,7 +52,6 @@ public partial class DemosScreen
 
     private void BuildLibrary()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         _library = new LightLibraryFrame(this, PageCanvas, "Demos",
             [("LocalTab", "On this PC", () => SelectDemos(false)), ("RecentTab", "Recent online", () => SelectDemos(true)), ("HistoryTab", "Match history", SelectHistory)],

@@ -61,6 +61,21 @@ public sealed partial class NavBuilder
     private readonly Pawn _ledgeProbe;
     private readonly List<GEHit> _ledgeHits = new();
 
+    /// <summary>A builder over a finished graph's nodes, to look for what can be added to it.</summary>
+    private static NavBuilder Over(NavGraph graph, ICollisionWorld world)
+    {
+        var b = new NavBuilder(world, graph.Profile, graph.Origin, graph.Origin);
+        for (int n = 0; n < graph.NodeCount; n++)
+        {
+            b._nodes.Add(graph.Node(n));
+            var column = b.ColumnOf(graph.Node(n).Floor);
+            if (!b._columns.TryGetValue(column, out List<int>? list)) b._columns[column] = list = new List<int>(2);
+            list.Add(n);
+        }
+
+        return b;
+    }
+
     private NavBuilder(ICollisionWorld world, NavProfile profile, FVector min, FVector max)
     {
         _world = world;
@@ -75,9 +90,6 @@ public sealed partial class NavBuilder
         _nx = Math.Max(1, (int)((max.X - min.X) / profile.Spacing) + 1);
         _ny = Math.Max(1, (int)((max.Y - min.Y) / profile.Spacing) + 1);
     }
-
-    /// <summary>Statistics of the last build (diagnostics).</summary>
-    public sealed record Stats(int Columns, int Nodes, int Edges, int Links);
 
     /// <summary>
     /// Builds the graph of <paramref name="world"/> between <paramref name="min"/> and <paramref name="max"/>, with the
@@ -886,13 +898,13 @@ public sealed partial class NavBuilder
     /// A fence under a FENCE line: from the floor on one side, facing it, over the top to the floor on the other side,
     /// at a few spots along it; both ways. The fence itself must stand under the line (a wall the body runs into).
     /// </summary>
-    private void AddFence(GERecord ge)
+    private void AddFence(GERecord ge, float endMargin = 80f)
     {
         FVector p0 = ge.P0;
         FVector p1 = ge.P1;
         var along = new FVector(p1.X - p0.X, p1.Y - p0.Y, 0f);
         float length = along.Size();
-        float margin = 80f + _profile.Radius;
+        float margin = endMargin + _profile.Radius;
         if (length < 2f * margin || MathF.Abs(p1.Z - p0.Z) > 16f)
         {
             return;
@@ -939,7 +951,7 @@ public sealed partial class NavBuilder
         }
     }
 
-    private void AddZip(GERecord ge)
+    private void AddZip(GERecord ge, float first = 24f, float last = 220f)
     {
         FVector high = ge.P0.Z >= ge.P1.Z ? ge.P0 : ge.P1;
         FVector low = ge.P0.Z >= ge.P1.Z ? ge.P1 : ge.P0;
@@ -956,7 +968,7 @@ public sealed partial class NavBuilder
         // The run-up: a floor under the line near the high end, 250 to 330 uu below it, with 80 uu more of it ahead.
         int start = -1;
         FVector startFloor = default;
-        for (float t = 24f; t <= 220f && start < 0; t += 16f)
+        for (float t = first; t <= last && start < 0; t += 16f)
         {
             FVector q = high + down * t;
             float lineZ = high.Z + slope * t;
@@ -1000,7 +1012,7 @@ public sealed partial class NavBuilder
             return;
         }
 
-        float rideLength = (high - low).Size();
+        float rideLength = (high - low).Size() - first;
         AddLink(new NavLink(NavEdgeKind.ZipLine, start, land, startFloor, FaceYaw(down), _nodes[land].Floor, ge.Index, high.Z - startFloor.Z),
             (rideLength / AiK.ZipSpeed + 3f) * AiK.CrouchSpeed);
     }

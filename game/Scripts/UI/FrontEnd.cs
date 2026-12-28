@@ -11,7 +11,6 @@ namespace OpenScctGame.UI;
 public static class FrontEnd
 {
     public const string MainMenuScene = "res://Scenes/UI/MainMenu.tscn";
-    public const string OptionsScene = "res://Scenes/UI/Options.tscn";
     public const string LobbyScene = "res://Scenes/UI/Lobby.tscn";
     public const string ResultsScene = "res://Scenes/UI/Results.tscn";
 

@@ -43,7 +43,7 @@ public sealed partial class NavBuilder
     {
         int slices = (count + size - 1) / size;
         int threads = Math.Min(Environment.ProcessorCount, MaxThreads);
-        if (OperatingSystem.IsBrowser() || slices < 2 || _world is not CollisionWorld) threads = 1;
+        if (slices < 2 || _world is not CollisionWorld) threads = 1;
 
         // The views are made here: copying reads what a query of this world may rewrite.
         while (_views.Count < threads) _views.Add(_world is CollisionWorld world ? world.FrozenCopy() : _world);

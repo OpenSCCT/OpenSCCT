@@ -21,7 +21,7 @@ public partial class LobbyRoomScreen
 {
     private enum SideView { Chat, Player, Watching }
 
-    private bool _light, _padInUse, _teamChat;
+    private bool _padInUse, _teamChat;
     private PlayRowSize? _lightSize;
     private SideView _view;
     private int _chosenPlayer = -1;
@@ -53,7 +53,6 @@ public partial class LobbyRoomScreen
 
     private void BuildLightRoom()
     {
-        _light = true;
         IOnlineLobbySession session = Session ?? throw new InvalidOperationException("A lobby session is required.");
         _mapCatalog = GetTree().Root.GetNodeOrNull<OnlineService>(OnlineService.NodeName)?.Catalog.Maps;
         BuildCanvas(responsive: true);
@@ -220,7 +219,6 @@ public partial class LobbyRoomScreen
             }
 
             OpenMatchSettings();
-            FocusSettingsMap();
         }, UiLight.Slate);
         _mapImage = new TextureRect
         {
@@ -629,7 +627,8 @@ public partial class LobbyRoomScreen
                 _backgroundFocus[row] = focus;
                 row.FocusMode = FocusModeEnum.None;
             }
-            else if (row.FocusMode != focus) row.FocusMode = focus;
+            else if (row.Leads != leads) row.FocusMode = focus;
+            row.Leads = leads;
             row.MouseDefaultCursorShape = leads ? CursorShape.PointingHand : CursorShape.Arrow;
         }
 
@@ -821,7 +820,6 @@ public partial class LobbyRoomScreen
     /// <summary>Tab and Shift+Tab go from group to group: the arrows walk inside one.</summary>
     public override void _Input(InputEvent @event)
     {
-        if (!_light) return;
         _padInUse = LightTopBar.FromPad(@event, _padInUse);
         if (@event is not InputEventKey { Pressed: true, Keycode: Key.Tab } key || key.IsCommandOrControlPressed() || key.AltPressed) return;
         if (GetViewport().GuiGetFocusOwner() is not { } focus) return;

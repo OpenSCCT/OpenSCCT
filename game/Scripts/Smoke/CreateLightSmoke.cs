@@ -29,7 +29,6 @@ public sealed class CreateLightSmoke : SmokeTest
     private static readonly string[] States = ["maps", "teams", "rules"];
 
     private readonly List<string> _problems = [];
-    private UiLook _before;
     private OnlineSettings _settings = null!;
     private (string Master, int Lan, int Port, string Setup, string Password, bool Offline, bool Listed, bool Upnp, string Name, bool Accounts, int Max, bool Picked) _saved;
     private int _state, _size, _frames, _stage;
@@ -46,12 +45,10 @@ public sealed class CreateLightSmoke : SmokeTest
         {
             case 0:
                 if (!AccountSettings.Isolated) return SmokeResult.Fail("this check needs isolated settings");
-                _before = UiStyle.Look;
                 _settings = OnlineSettings.Current;
                 _saved = (_settings.MasterUrl, _settings.LanPort, _settings.HostPort, _settings.HostSetup, _settings.HostPassword, _settings.HostOffline,
                     _settings.HostListed, _settings.HostUpnp, _settings.HostName, _settings.HostRequireAccounts, _settings.HostMaxPlayers, _settings.HostPlayersChosen);
                 _settings.LanPort = LanPort;
-                UiStyle.Look = UiLook.Light;
                 return Go(1);
             case 1:
                 if (_frames == 1) Open(tree, States[_state], Sizes[_size]);
@@ -82,7 +79,6 @@ public sealed class CreateLightSmoke : SmokeTest
 
     private SmokeResult Finish(SceneTree tree, string? failure = null)
     {
-        UiStyle.Look = _before;
         HostScreen.ForgetDraft();
         (_settings.MasterUrl, _settings.LanPort, _settings.HostPort, _settings.HostSetup, _settings.HostPassword, _settings.HostOffline, _settings.HostListed,
             _settings.HostUpnp, _settings.HostName, _settings.HostRequireAccounts, _settings.HostMaxPlayers, _settings.HostPlayersChosen) = _saved;

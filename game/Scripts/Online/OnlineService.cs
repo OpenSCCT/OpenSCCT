@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using OpenScct.Core;
 using OpenScct.Net;
+using OpenScct.Net.Discovery;
 using OpenScct.Net.Cosmetics;
 using OpenScct.Server;
 using OpenScct.Server.Online;
@@ -76,13 +77,12 @@ public partial class OnlineService : Node
 
     public IClock Clock => _clock;
 
-    public bool RecordDemos => !OperatingSystem.IsBrowser() && OnlineSettings.Current.RecordDemos;
+    public bool RecordDemos => OnlineSettings.Current.RecordDemos;
     public string DemoRecordingStatus => Client?.DemoRecordingStatus ??
         (RecordDemos ? "Your upcoming matches will be saved to Demos on this computer." : "Match recording is off for you.");
 
     public void SetRecordDemos(bool enabled)
     {
-        if (OperatingSystem.IsBrowser()) return;
         OnlineSettings.Current.RecordDemos = enabled;
         OnlineSettings.Current.Save();
         Client?.SetRecordDemos(enabled);
@@ -119,6 +119,7 @@ public partial class OnlineService : Node
     {
         PlayerName = AccountSettings.Current.AccountName ?? SettingsStore.Current.PlayerName,
         InstallId = OnlineSettings.Current.InstallId,
+        KnownHosts = new KnownHosts(KnownHosts.DefaultPath),
         Key = OnlineSettings.Current.Key,
         Password = password,
         HostKey = hostKey,
@@ -150,6 +151,14 @@ public partial class OnlineService : Node
         AccountService.Get(GetTree()).PrepareAppearance(() => JoinPrepared(target, password, ticket, masterId, team));
     }
 
+    /// <summary>How long a round tries to get its connection back before it gives up.</summary>
+    private const float ReconnectSeconds = 60f;
+
+    /// <summary>Asks the master for the way to a listed server again: the tokens of the first join are used up.</summary>
+    private static Func<System.Threading.Tasks.Task<JoinTarget>>? RouteOf(string? masterId) => masterId is { Length: > 0 } id && AccountService.HasMaster
+        ? async () => JoinTarget.FromJoin(await AccountService.Call(c => c.JoinAsync(id)).ConfigureAwait(false), OnlineSettings.Current.Path)
+        : null;
+
     private void JoinPrepared(JoinTarget target, string? password, string? ticket, string? masterId, int team)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -157,25 +166,9 @@ public partial class OnlineService : Node
         LastError = null;
         _visitMasterId = masterId ?? target.MasterId;
         _visitPassword = password;
-        StartVisit(new OnlineClient(target, ClientSettings(password, ticket: ticket) with { PreferredTeam = team }, _clock.NowMicroseconds));
-    }
-
-    /// <summary>The same lobby and travel flow through the site's granted WebSocket gateway.</summary>
-    public void JoinBrowser(string name, string address, string? password, string? ticket, string? playerName)
-    {
-        if (!OperatingSystem.IsBrowser()) return;
-        EndVisit();
-        LastError = null;
-        var target = JoinTarget.Custom(name, () => new WebSocketTransport(), address);
-        StartVisit(new OnlineClient(target, new OnlineClientSettings
+        StartVisit(new OnlineClient(target, ClientSettings(password, ticket: ticket) with
         {
-            PlayerName = playerName ?? SettingsStore.Current.PlayerName,
-            Password = password, Ticket = ticket, Key = PlayerKey.Create(),
-            Maps = Catalog.Maps, Classes = Classes, InstallGameplayServices = false,
-            AutoReportReady = false, FirePrediction = SettingsStore.Current.FirePrediction,
-            SpyLook = SettingsStore.Current.SharedLook(CosmeticSide.Spy).ToHex(),
-            MercLook = SettingsStore.Current.SharedLook(CosmeticSide.Merc).ToHex(),
-            Title = SettingsStore.Current.Title, Voice = false,
+            PreferredTeam = team, ReconnectSeconds = ReconnectSeconds, RefreshTarget = RouteOf(_visitMasterId),
         }, _clock.NowMicroseconds));
     }
 
@@ -206,7 +199,10 @@ public partial class OnlineService : Node
         _hubDemoWaitStarted = -1;
         // Team 255 watches as a spectator; the ticket (a match on the hub's master) brings the account's name.
         int preferred = team == SessionProtocol.SpectatorTeam ? team : team == 1 ? 1 : 0;
-        StartVisit(new OnlineClient(target, ClientSettings(password, ticket: ticket) with { PreferredTeam = preferred }, _clock.NowMicroseconds));
+        StartVisit(new OnlineClient(target, ClientSettings(password, ticket: ticket) with
+        {
+            PreferredTeam = preferred, ReconnectSeconds = ReconnectSeconds, RefreshTarget = RouteOf(target.MasterId),
+        }, _clock.NowMicroseconds));
     }
 
     /// <summary>Ends a hub match's visit and hands back to the hub.</summary>
@@ -271,6 +267,7 @@ public partial class OnlineService : Node
 
         try
         {
+            ClosingHosts.Wait();
             Hosting = ListenHost.Start(request, ServerMaps(), Classes);
         }
         catch (InvalidOperationException e)
@@ -346,7 +343,7 @@ public partial class OnlineService : Node
         if (Hosting is { } host)
         {
             Hosting = null;
-            host.Dispose();
+            ClosingHosts.Close(host);
         }
     }
 
@@ -484,6 +481,7 @@ public partial class OnlineService : Node
                 Leave();
                 break;
             case OnlineClientState.Travelling:
+            case OnlineClientState.Connecting when client.Reconnecting:
                 StopRound();
                 FrontEnd.ShowConnecting(tree, this);
                 break;
@@ -594,5 +592,9 @@ public partial class OnlineService : Node
         }
     }
 
-    public override void _ExitTree() => EndVisit();
+    public override void _ExitTree()
+    {
+        EndVisit();
+        ClosingHosts.Wait();
+    }
 }

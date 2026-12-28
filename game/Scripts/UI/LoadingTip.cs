@@ -25,11 +25,4 @@ public static class LoadingTip
         string tip = team.aTipStrings[Random.Shared.Next(team.aTipStrings.Count)];
         return OpenScctGame.Tutorials.TutorialText.WithKeys(tip, merc ? PlaySide.Merc : PlaySide.Spy);
     }
-
-    /// <summary>The tip's label, under the loading page's words.</summary>
-    public static Label Label(string tip) => new()
-    {
-        Name = "Tip", Text = tip.Length > 0 ? "Tip: " + tip : string.Empty, Modulate = UiStyle.MenuFocus,
-        AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(740f, 0f), HorizontalAlignment = HorizontalAlignment.Center,
-    };
 }

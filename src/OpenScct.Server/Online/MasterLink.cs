@@ -28,6 +28,9 @@ public sealed record MasterLinkSettings
     /// <summary>False keeps the server off the public list (players join by address or server id).</summary>
     public bool Listed { get; init; } = true;
 
+    /// <summary>Keep the server's address from the players: they come through the master's relay only (docs/ONLINE.md).</summary>
+    public bool HideAddress { get; init; }
+
     /// <summary>Register with the introducer for NAT punches.</summary>
     public bool NatPunch { get; init; } = true;
 
@@ -83,15 +86,40 @@ public sealed class MasterLink : IDisposable
     private const long IntroducerMicros = 10_000_000;
     private const long RetryMicros = 15_000_000;
 
+    /// <summary>How often the registration is looked after while the server's own thread is held up.</summary>
+    private const int KeepAliveMilliseconds = 5_000;
+
+    /// <summary>A server whose last tick is this long ago is loading a map (or hangs).</summary>
+    private const long StalledMilliseconds = 4_000;
+
+    /// <summary>A listing lapses 90 s after the last heartbeat.</summary>
+    private const long HeartbeatOverdueMilliseconds = 45_000;
+
+    /// <summary>Real time: the keep-alive runs beside the server, whose clock stands still during a load.</summary>
+#pragma warning disable RS0030
+    private static long Now => Environment.TickCount64;
+#pragma warning restore RS0030
+
     private readonly MasterClient _client;
     private readonly LiteNetLibTransport _udp;
+    private readonly Lock _heartbeat = new();
     private Task<HeartbeatResponse>? _pending;
+    private HeartbeatRequest? _lastRequest;
+    private long _heartbeatSentAt;
+    private long _tickedAt = Now;
+    private readonly Timer _keepAlive;
     private bool _heartbeatRequested;
     private long _nextHeartbeat;
     private long _nextRelayHello;
     private long _nextIntroduction;
     private IPEndPoint? _introducer;
-    private IPEndPoint? _relay;
+    private string? _introducerText;
+    private volatile IPEndPoint? _relay;
+    private string? _relayText;
+    private ulong _relayToken;
+    private Task<IPEndPoint>? _introducerLookup;
+    private Task<IPEndPoint>? _relayLookup;
+    private readonly List<string> _serverIds = [];
     private ulong _hostToken;
     private Reachability _lastReach = (Reachability)(-1);
     private string? _ticketKeyText;
@@ -110,6 +138,7 @@ public sealed class MasterLink : IDisposable
         {
             ServerKey = string.IsNullOrEmpty(settings.ServerKey) ? null : settings.ServerKey,
         };
+        _keepAlive = new Timer(_ => KeepAlive(), null, KeepAliveMilliseconds, KeepAliveMilliseconds);
     }
 
     public MasterLinkSettings Settings { get; }
@@ -327,19 +356,36 @@ public sealed class MasterLink : IDisposable
             Notice?.Invoke(line);
         }
 
-        if (_pending is { IsCompleted: true } done)
+        Volatile.Write(ref _tickedAt, Now);
+        Task<HeartbeatResponse>? done = null;
+        lock (_heartbeat)
         {
-            _pending = null;
+            if (_pending is { IsCompleted: true })
+            {
+                done = _pending;
+                _pending = null;
+            }
+        }
+
+        if (done is not null)
+        {
             Completed(done, nowMicros);
         }
 
-        if (_pending is null && nowMicros >= _nextHeartbeat)
+        if (nowMicros >= _nextHeartbeat)
         {
-            _heartbeatRequested = false;
-            _nextHeartbeat = nowMicros + RetryMicros;
-            _pending = _client.HeartbeatAsync(Request(info()));
+            lock (_heartbeat)
+            {
+                if (_pending is null)
+                {
+                    _heartbeatRequested = false;
+                    _nextHeartbeat = nowMicros + RetryMicros;
+                    Send(Request(info()));
+                }
+            }
         }
 
+        TakeLookups(nowMicros);
         if (_relay is not null && nowMicros >= _nextRelayHello)
         {
             _nextRelayHello = nowMicros + RelayHelloMicros;
@@ -352,6 +398,143 @@ public sealed class MasterLink : IDisposable
             _udp.RequestIntroduction(_introducer, "h:" + RelayFrames.TokenText(_hostToken));
         }
     }
+
+    /// <summary>Sends a heartbeat (under <see cref="_heartbeat"/>).</summary>
+    private void Send(HeartbeatRequest request)
+    {
+        _lastRequest = request with { CommandResults = [] };
+        _heartbeatSentAt = Now;
+        _pending = _client.HeartbeatAsync(request);
+    }
+
+    /// <summary>
+    /// Runs on a timer thread: while the server's own thread loads a map, the relay registration (30 s) and the
+    /// listing (90 s) are kept, or the relay would close the sessions of every relayed player. The answer to a
+    /// heartbeat waits for the next <see cref="Tick"/>.
+    /// </summary>
+    private void KeepAlive()
+    {
+        long now = Now;
+        if (_disposed || now - Volatile.Read(ref _tickedAt) < StalledMilliseconds)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_relay is { } relay && _relayToken != 0)
+            {
+                _udp.SendRelayHello(relay, _relayToken);
+            }
+
+            lock (_heartbeat)
+            {
+                if (_pending is null && _lastRequest is { ServerId: not null } last && now - _heartbeatSentAt > HeartbeatOverdueMilliseconds)
+                {
+                    Send(last);
+                }
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // The server closed while this ran.
+        }
+    }
+
+    /// <summary>
+    /// Follows the introducer and relay of a heartbeat answer. A new host token (the master restarted, or forgot this
+    /// server) registers with the relay again, or no relayed player could join until the server restarts.
+    /// </summary>
+    private void FollowUdp(HeartbeatResponse r, long now)
+    {
+        if (Settings.NatPunch && !Settings.HideAddress && r.Introducer is { Length: > 0 } introducer && introducer != _introducerText)
+        {
+            _introducerText = introducer;
+            _introducerLookup = LookUp(introducer);
+        }
+
+        if (Settings.Relay && r.Relay is { Length: > 0 } relay && _hostToken != 0)
+        {
+            if (relay != _relayText)
+            {
+                _relayText = relay;
+                _relayLookup = LookUp(relay);
+            }
+            else if (_relay is { } attached && _relayToken != _hostToken)
+            {
+                Attach(attached, now);
+            }
+        }
+
+        TakeLookups(now);
+    }
+
+    private void Attach(IPEndPoint relay, long now)
+    {
+        _relayToken = _hostToken;
+        _udp.AttachRelay(relay, _hostToken);
+        _nextRelayHello = now + RelayHelloMicros;
+    }
+
+    /// <summary>Takes the addresses looked up since the last tick; one that failed is looked up again after the next heartbeat.</summary>
+    private void TakeLookups(long now)
+    {
+        if (_introducerLookup is { IsCompleted: true } introducer)
+        {
+            _introducerLookup = null;
+            if (introducer.IsCompletedSuccessfully)
+            {
+                _introducer = introducer.Result;
+                _nextIntroduction = now;
+            }
+            else
+            {
+                _introducerText = null;
+            }
+        }
+
+        if (_relayLookup is { IsCompleted: true } relay)
+        {
+            _relayLookup = null;
+            if (!relay.IsCompletedSuccessfully)
+            {
+                _relayText = null;
+            }
+            else if (_hostToken != 0)
+            {
+                if (_relay is { } old && !old.Equals(relay.Result))
+                {
+                    _udp.DetachRelay(old);
+                }
+
+                _relay = relay.Result;
+                Attach(relay.Result, now);
+            }
+            else
+            {
+                _relayText = null;
+            }
+        }
+    }
+
+    private static Task<IPEndPoint> LookUp(string address)
+    {
+        Task<IPEndPoint> lookup;
+        try
+        {
+            lookup = LiteNetLibTransport.ResolveAsync(address);
+        }
+        catch (Exception e) when (e is FormatException or ArgumentException)
+        {
+            lookup = Task.FromException<IPEndPoint>(e);
+        }
+
+        _ = lookup.ContinueWith(t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        return lookup;
+    }
+
+    /// <summary>The ids this server has had at the master, newest last: a player may have asked the way before it registered again.</summary>
+    public bool WasServerId(string id) => _serverIds.Contains(id);
 
     /// <summary>Asks for a heartbeat at the next tick (the player count or the phase changed).</summary>
     public void HeartbeatSoon()
@@ -375,14 +558,40 @@ public sealed class MasterLink : IDisposable
             ServerId = ServerId,
             HostToken = _hostToken == 0 ? null : RelayFrames.TokenText(_hostToken),
             Name = info.Name, GamePort = _udp.LocalPort, LanAddresses = _udp.LoopbackOnly ? [] : LanAddresses(_udp.LocalPort),
+            HostKey = _udp.Identity?.Fingerprint, Candidates = Candidates(),
             Map = info.Map, Mode = info.Mode,
             Phase = info.Phase, Players = info.Players, MaxPlayers = Math.Max(1, info.MaxPlayers), Password = info.HasPassword,
             Dedicated = info.Dedicated, Protocol = MasterApi.Hex(info.ProtocolHash), Content = MasterApi.Hex(info.ContentHash),
-            Version = info.Version, Listed = Settings.Listed, NatPunch = Settings.NatPunch, Relay = Settings.Relay, PlayerNames = names, PlayerTeams = teams,
+            Version = info.Version, Listed = Settings.Listed, NatPunch = Settings.NatPunch && !Settings.HideAddress, Relay = Settings.Relay, HideAddress = Settings.HideAddress, PlayerNames = names, PlayerTeams = teams,
             RequireAccounts = Settings.RequireAccounts, Practice = info.Practice, ResponsiveSmoke = info.ResponsiveSmoke, AccountIds = AccountIds?.Invoke() ?? [], Kind = Settings.Kind, Region = Settings.Region ?? string.Empty,
             PlayerDetails = PlayerDetails?.Invoke() ?? [], RoundSecondsLeft = RoundSecondsLeft?.Invoke() ?? -1, CommandResults = TakeCommandResults(),
             RejoinAccounts = RejoinAccounts?.Invoke() ?? [],
         };
+    }
+
+    /// <summary>Outside addresses the master does not see by itself: the router's port mapping and this PC's IPv6 addresses.</summary>
+    private List<string> Candidates()
+    {
+        var list = new List<string>();
+        if (_udp.LoopbackOnly || Settings.HideAddress)
+        {
+            return list;
+        }
+
+        if (_udp.MappedAddress is { } mapped)
+        {
+            list.Add(mapped);
+        }
+
+        foreach (string own in LanAddresses(_udp.LocalPort))
+        {
+            if (own.StartsWith("[2", StringComparison.Ordinal) || own.StartsWith("[3", StringComparison.Ordinal))
+            {
+                list.Add(own);
+            }
+        }
+
+        return list;
     }
 
     private List<MasterCommandResult> TakeCommandResults()
@@ -417,6 +626,15 @@ public sealed class MasterLink : IDisposable
         HeartbeatResponse r = task.Result;
         bool first = ServerId is null;
         ServerId = r.ServerId;
+        if (!_serverIds.Contains(r.ServerId))
+        {
+            _serverIds.Add(r.ServerId);
+            if (_serverIds.Count > 8)
+            {
+                _serverIds.RemoveAt(0);
+            }
+        }
+
         if (RelayFrames.TryParseToken(r.HostToken, out ulong token))
         {
             _hostToken = token;
@@ -470,22 +688,7 @@ public sealed class MasterLink : IDisposable
         // Consuming its response must not overwrite their immediate refresh with the periodic deadline.
         _nextHeartbeat = _heartbeatRequested ? now :
             now + (r.Reachability == Reachability.Unknown ? 5 : Math.Clamp(r.HeartbeatSeconds, 5, 300)) * 1_000_000L;
-        if (Settings.NatPunch && r.Introducer is { } introducer && _introducer is null)
-        {
-            _introducer = TryResolve(introducer);
-            _nextIntroduction = now;
-        }
-
-        if (Settings.Relay && r.Relay is { } relay && _relay is null && _hostToken != 0)
-        {
-            _relay = TryResolve(relay);
-            if (_relay is not null)
-            {
-                _udp.AttachRelay(_relay, _hostToken);
-                _nextRelayHello = now + RelayHelloMicros;
-            }
-        }
-
+        FollowUdp(r, now);
         if (first)
         {
             Diagnostic?.Invoke(Settings.Listed
@@ -512,18 +715,6 @@ public sealed class MasterLink : IDisposable
             {
                 Diagnostic?.Invoke(text);
             }
-        }
-    }
-
-    private static IPEndPoint? TryResolve(string address)
-    {
-        try
-        {
-            return LiteNetLibTransport.Resolve(address);
-        }
-        catch (Exception e) when (e is FormatException or SocketException or ArgumentException)
-        {
-            return null;
         }
     }
 
@@ -598,6 +789,7 @@ public sealed class MasterLink : IDisposable
         }
 
         _disposed = true;
+        _keepAlive.Dispose();
         if (_relay is not null)
         {
             _udp.DetachRelay(_relay);

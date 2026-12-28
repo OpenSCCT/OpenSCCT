@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using Godot;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Devices;
@@ -15,17 +14,11 @@ namespace OpenScctGame.UI;
 public partial class GearMenu : MenuPage
 {
     private enum Category { Primary, Gadget }
-    private static readonly Color Ink = new("10171d"), Surface = new("18232b"), Edge = new("30424b"),
-        Accent = new("a5edba"), TextColour = new("edf3f3"), Muted = new("9aaeb6");
     private GearMenuModel? _model;
     private bool _waitingForTeam;
-    private Button? _switchTeam;
-    private readonly List<Action> _refreshSelections = new();
     public Func<GearMenuModel?>? TeamModelSource { get; init; }
     private Category _category;
     private int _slot;
-    private string _inspected = "", _focusAfterBuild = "";
-    private VBoxContainer? _details;
     private static readonly Dictionary<string, Inventory?> Items = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Texture2D?> _icons = new(StringComparer.OrdinalIgnoreCase);
 
@@ -44,269 +37,22 @@ public partial class GearMenu : MenuPage
 
     public override void _Ready()
     {
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
-        {
-            BuildLight();
-            return;
-        }
-
-        BuildFrame("Equipment", 1380f, responsive: true);
-        PageButton("Cancel", () => Closed?.Invoke(), "Cancel");
-        var swap = PageButton(_model?.Spy == true ? "Switch to Merc" : "Switch to Spy",
-            () => { if (CanSwitchTeam) { _waitingForTeam = true; TeamSwapRequested?.Invoke(); } }, "SwitchTeam");
-        _switchTeam = swap;
-        swap.Disabled = !CanSwitchTeam;
-        swap.TooltipText = CanSwitchTeam ? "Change sides and use that team's loadout." : "Teams can be changed in the lobby or practice.";
-        PageButton("Reset loadout", () => { _model?.Reset(); Rebuild(); }, "Reset");
-        PageButton("Apply loadout", () => { if (_model is { } m) Applied?.Invoke(m); }, "OK");
-        Resized += Rebuild;
-        Rebuild();
+        BuildLight();
     }
-
-    private int _framesToTop;
 
     public override void _Input(InputEvent e)
     {
-        if (_light)
-        {
-            LightInput(e);
-            return;
-        }
-
-        if (OwnKeys && IsVisibleInTree() && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
-        {
-            GetViewport().SetInputAsHandled();
-            Closed?.Invoke();
-        }
+        LightInput(e);
     }
 
     public override void _Process(double delta)
     {
         base._Process(delta);
-        if (_light)
-        {
-            ProcessLight();
-            return;
-        }
-
-        if (_waitingForTeam && TeamModelSource?.Invoke() is { } next && next.Spy != _model?.Spy)
-        {
-            _waitingForTeam = false;
-            _model = next;
-            _category = next.Spy ? Category.Gadget : Category.Primary;
-            _slot = 0;
-            _inspected = _focusAfterBuild = "";
-            if (_switchTeam is not null) _switchTeam.Text = next.Spy ? "Switch to Merc" : "Switch to Spy";
-            Rebuild();
-        }
-        // The first tile takes the focus before the page is laid out, which scrolled the page to its end.
-        if (_framesToTop > 0 && --_framesToTop == 0)
-        {
-            for (Node? parent = Body?.GetParent(); parent is not null; parent = parent.GetParent())
-                if (parent is ScrollContainer scroll) { scroll.ScrollVertical = 0; break; }
-        }
-
-        float gap = LayoutSize.X < 1000 ? 12 : 24;
-        float width = Math.Min(220f, (Math.Min(1100f, LayoutSize.X - 48f) - gap * 3f) / 4f);
-        foreach (Button button in PageButtons)
-            button.CustomMinimumSize = new Vector2(width, 44f);
-    }
-
-    private void Rebuild()
-    {
-        if (Body is null) return;
-        foreach (Node child in Body.GetChildren()) { Body.RemoveChild(child); child.QueueFree(); }
-        _details = null;
-        _refreshSelections.Clear();
-        if (_model is not { } m)
-        {
-            Body.AddChild(Text("Join a side to choose your equipment.", 19));
-            return;
-        }
-
-        float width = Math.Min(1380f, AvailableBodyWidth);
-        var heading = new HBoxContainer();
-        Body.AddChild(heading);
-        var title = Text(m.Spy ? "SPY  /  INFILTRATION KIT" : "MERCENARY  /  DEFENCE KIT", 15, Accent);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        heading.AddChild(title);
-        var count = Text($"{m.Slots} GADGET SLOTS", 13, Muted);
-        count.AutowrapMode = TextServer.AutowrapMode.Off;
-        heading.AddChild(count);
-        Body.AddChild(Text("Choose a slot, compare equipment, then apply your loadout.", 14, Muted));
-        Body.AddChild(new HSeparator());
-
-        var main = new HBoxContainer { Name = "LoadoutWorkbench" };
-        main.AddThemeConstantOverride("separation", 18);
-        Body.AddChild(main);
-        var kit = Column(214);
-        main.AddChild(kit);
-        kit.AddChild(Text("YOUR LOADOUT", 13, Muted));
-        string primary = m.Spy ? Loadouts.SpyWeapon.Path ?? "" : m.ChosenWeapon;
-        Slot(kit, "Weapon", "PRIMARY WEAPON", primary, Category.Primary, 0, m.Spy);
-        if (m.Spy) kit.AddChild(Text("Cloak is standard equipment.\nIt uses no gadget slot.", 13, Muted));
-        kit.AddChild(new HSeparator());
-        for (int i = 0; i < 4; i++)
-            Slot(kit, "Slot" + (i + 1), "GADGET " + (i + 1) +
-                (m.Spy && i < 2 && Item(m.Gadgets[i]) is { CanQuickLaunch: true } ? "  /  QUICK USE " + (i + 1) : ""),
-                m.Gadgets[i], Category.Gadget, i, i >= m.Slots);
-
-        var centre = Column(0);
-        centre.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        main.AddChild(centre);
-        string caption = _category == Category.Primary ? "PRIMARY WEAPONS" : "GADGETS  /  SLOT " + (_slot + 1);
-        centre.AddChild(Text(caption, 15, Accent));
-        centre.AddChild(Text(_category == Category.Primary
-            ? "Select a weapon. All three have a laser sight. The FN2000 also has a scope." :
-            "Equipped gadgets swap slots when selected again.", 13, Muted));
-
-        bool wide = width >= 1170;
-        float catalogueWidth = width - 232 - (wide ? 324 : 0);
-        IReadOnlyList<string> options = _category == Category.Primary ? m.Weapons : m.Options;
-        if (options.Any(m.LevelLocked)) centre.AddChild(OfflineEquipment.Box());
-        var grid = new GridContainer { Name = "EquipmentCatalogue", Columns = catalogueWidth >= 650 ? 3 : catalogueWidth >= 390 ? 2 : 1,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        grid.AddThemeConstantOverride("h_separation", 10);
-        grid.AddThemeConstantOverride("v_separation", 10);
-        centre.AddChild(grid);
-        for (int i = 0; i < options.Count; i++) AddOption(grid, options[i], i);
-        if (options.Count == 0) centre.AddChild(Text("No equipment is available for this slot.", 15, Muted));
-
-        _details = Column(0);
-        _details.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        // Keep changing descriptions and statistics out of the catalogue's minimum size.
-        var detailsScroll = new ScrollContainer
-        {
-            CustomMinimumSize = new Vector2(wide ? 274 : 0, 540),
-            HorizontalScrollMode = ScrollContainer.ScrollMode.ShowNever,
-            VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways,
-            SizeFlagsVertical = SizeFlags.ShrinkBegin,
-        };
-        detailsScroll.AddChild(_details);
-        var detailsPanel = Panel(detailsScroll);
-        detailsPanel.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-        detailsPanel.Name = "EquipmentDetails";
-        if (wide) main.AddChild(detailsPanel);
-        else { centre.AddChild(new HSeparator()); centre.AddChild(detailsPanel); }
-        string selected = CurrentSelection();
-        if (_inspected.Length == 0 || !options.Contains(_inspected)) _inspected = selected;
-        ShowDetails(_inspected);
-        Body.AddChild(new HSeparator());
-        Body.AddChild(Text(m.Rule, 13, Muted));
-        string focus = _focusAfterBuild;
-        _focusAfterBuild = "";
-        if (focus.Length == 0) _framesToTop = 4;
-        var target = Body.FindChild(focus.Length > 0 ? focus : "Option1", true, false) as Control;
-        if (target is Button { Disabled: false }) target.CallDeferred(Control.MethodName.GrabFocus);
-    }
-
-    private void Slot(VBoxContainer parent, string nodeName, string caption, string path, Category category, int slot, bool disabled)
-    {
-        bool active = _category == category && (category != Category.Gadget || _slot == slot);
-        var button = new Button { Name = nodeName, Alignment = HorizontalAlignment.Left, CustomMinimumSize = new Vector2(0, 67),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, Disabled = disabled,
-            TooltipText = disabled ? "This slot is unavailable." : GearMenuModel.NameOf(path) };
-        Style(button, active);
-        var box = Column(0);
-        Fill(button, box, 13);
-        box.AddChild(Text(caption, 11, active ? Accent : Muted));
-        var slotName = Text(GearMenuModel.NameOf(path), 16, disabled ? Muted : TextColour);
-        box.AddChild(slotName);
-        _refreshSelections.Add(() =>
-        {
-            string current = category == Category.Primary ? (_model!.Spy ? Loadouts.SpyWeapon.Path ?? "" : _model!.ChosenWeapon) :
-                _model!.Gadgets[slot];
-            slotName.Text = GearMenuModel.NameOf(current);
-            button.TooltipText = disabled ? button.TooltipText : slotName.Text;
-        });
-        button.Pressed += () => { _category = category; _slot = slot; _inspected = CurrentSelection(); _focusAfterBuild = nodeName; Rebuild(); };
-        parent.AddChild(button);
-    }
-
-    private void AddOption(GridContainer grid, string path, int index)
-    {
-        var m = _model!;
-        bool allowed = m.IsAllowed(path);
-        bool selected = string.Equals(path, CurrentSelection(), StringComparison.OrdinalIgnoreCase);
-        var card = new GearTile { Name = "Option" + (index + 1), Disabled = !allowed,
-            CustomMinimumSize = new Vector2(180, _category == Category.Primary ? 167 : 147), SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            TooltipText = allowed ? GearMenuModel.NameOf(path) : Restriction(path) };
-        card.Atlas = Icon(path);
-        card.Modulate = allowed ? Colors.White : new Color(.55f, .55f, .55f);
-        card.HasIcon = card.Atlas is not null;
-        card.Region = card.Atlas is null ? new Rect2() : new Rect2(Vector2.Zero, card.Atlas.GetSize());
-        Style(card, selected);
-        var stack = Column(0);
-        Fill(card, stack, 12);
-        var status = Text("", 10);
-        stack.AddChild(status);
-        void RefreshSelection()
-        {
-            bool chosen = string.Equals(path, CurrentSelection(), StringComparison.OrdinalIgnoreCase);
-            bool held = _category == Category.Primary ? chosen : m.IsEquipped(path);
-            Style(card, chosen);
-            status.Text = chosen ? "SELECTED" : held ? "EQUIPPED" : !allowed ? "LOCKED" :
-                _category == Category.Primary ? "PRIMARY" : "AVAILABLE";
-            status.LabelSettings.FontColor = chosen ? Accent : Muted;
-        }
-        _refreshSelections.Add(RefreshSelection);
-        RefreshSelection();
-        stack.AddChild(Picture(path, _category == Category.Primary ? 76 : 56));
-        stack.AddChild(Text(GearMenuModel.NameOf(path), 17, allowed ? TextColour : Muted));
-        string sub = !allowed && m.RequiredLevel(path) > 0 ? "REQUIRES LEVEL " + m.RequiredLevel(path) :
-            Item(path) is SWeaponDefense gun ? $"{gun.ClipMaxAmmo} RDS  /  {MathF.Round(60f / gun.RateOfFire)} RPM" : Item(path) is { CanQuickLaunch: true } ? "QUICK USE" : "FIELD EQUIPMENT";
-        stack.AddChild(Text(sub, 10, Muted));
-        card.MouseEntered += () => ShowDetails(path);
-        card.FocusEntered += () => ShowDetails(path);
-        card.Pressed += () =>
-        {
-            if (_category == Category.Primary) m.ChooseWeapon(path);
-            else m.Choose(_slot, path);
-            _inspected = path;
-            foreach (var refresh in _refreshSelections) refresh();
-            ShowDetails(path);
-        };
-        grid.AddChild(card);
+        ProcessLight();
     }
 
     private string CurrentSelection() => _model is not { } m ? "" :
         _category == Category.Primary ? m.ChosenWeapon : m.Gadgets[_slot];
-
-    private void ShowDetails(string path)
-    {
-        if (_details is null) return;
-        _inspected = path;
-        foreach (Node child in _details.GetChildren()) { _details.RemoveChild(child); child.QueueFree(); }
-        _details.AddChild(Text("EQUIPMENT INTEL", 11, Muted));
-        _details.AddChild(Picture(path, 125));
-        _details.AddChild(Text(GearMenuModel.NameOf(path), 25));
-        _details.AddChild(new HSeparator());
-        _details.AddChild(Text(StockDescription(path) ?? Item(path)?.ItemDescription ?? "Select equipment to see its details.", 14));
-        bool allowed = _model!.IsAllowed(path);
-        if (!allowed) _details.AddChild(Text(Restriction(path), 13, new Color("efb27d")));
-        if (WeaponInfo(path) is { } weapon)
-        {
-            _details.AddChild(new HSeparator());
-            Stat("DAMAGE", "Head / body");
-            foreach (int metres in new[] { 0, 10, 25, 50 })
-                Stat(metres + " m", DamageAt(weapon, metres));
-            _details.AddChild(Text(weapon is SWeaponDefense_Shotgun
-                ? "Maximum if all 9 pellets hit the same zone. Spread usually reduces damage."
-                : "Against a standing Spy. Limbs deal less damage. Damage falls with distance.", 11, Muted));
-            Stat("MAGAZINE / RESERVE", $"{weapon.ClipMaxAmmo} / {weapon.MaxAmmo - weapon.ClipMaxAmmo}");
-            Stat("RATE OF FIRE", MathF.Round(60f / weapon.RateOfFire) + " RPM");
-            Stat("RELOAD", ViewModelClips.DataOf(weapon.AFirstReloSt).Seconds(1f).ToString("0.00") + " s");
-            if (weapon.bCanSnipe) Stat("THROUGH THE SCOPE", "Head shot kills");
-            Stat("SIGHTS", weapon.bCanSnipe ? "Scope" : "Hip fire");
-        }
-        else if (Item(path) is SGadget gadget)
-        {
-            _details.AddChild(new HSeparator());
-            Stat("USES", UsesOf(gadget, path));
-            if (path == OpenScct.Game.Svm.MineHackGadget.ClassPath) Stat("HACK TIME", "Hold for 3 s");
-            if (_model!.RequiredLevel(path) > 0) Stat("UNLOCK", "Level " + _model.RequiredLevel(path));
-        }
-    }
 
     /// <summary>What a hit to the head and to the body takes at a distance.</summary>
     private static string DamageAt(SWeaponDefense weapon, int metres)
@@ -325,20 +71,7 @@ public partial class GearMenu : MenuPage
     private static string UsesOf(SGadget gadget, string path) => path == OpenScct.Game.Svm.CloneGadget.ClassPath ? "Recharges every 60 s"
         : path == OpenScct.Game.Svm.MineHackGadget.ClassPath ? "2 per life" : gadget.Charge > 0 ? gadget.Charge.ToString() : "Reusable";
 
-    private void Stat(string caption, string value)
-    {
-        var row = new HBoxContainer();
-        var key = Text(caption, 10, Muted); key.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        key.AutowrapMode = TextServer.AutowrapMode.Off;
-        var detail = Text(value, 13); detail.AutowrapMode = TextServer.AutowrapMode.Off;
-        row.AddChild(key); row.AddChild(detail); _details!.AddChild(row);
-    }
-
     private string Restriction(string path) => _model!.Restriction(path);
-
-    private Control Picture(string path, int height) => new TextureRect { Texture = Icon(path), CustomMinimumSize = new Vector2(0, height),
-        SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore,
-        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
 
     private Texture2D? Icon(string path)
     {
@@ -384,43 +117,4 @@ public partial class GearMenu : MenuPage
         }
         return item;
     }
-
-    private static VBoxContainer Column(float minimum) => new() { CustomMinimumSize = new Vector2(minimum, 0) };
-    private static Label Text(string text, int size, Color? colour = null) => new()
-    {
-        Text = text, MouseFilter = MouseFilterEnum.Ignore, AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        LabelSettings = new LabelSettings { Font = UiArt.BodyFont, FontSize = size, FontColor = colour ?? TextColour },
-    };
-    private static PanelContainer Panel(Control child)
-    {
-        var panel = new PanelContainer(); panel.AddThemeStyleboxOverride("panel", Box(Surface, Edge, 16)); panel.AddChild(child); return panel;
-    }
-    private static StyleBoxFlat Box(Color fill, Color border, int margin = 0) => new()
-    {
-        BgColor = fill, BorderColor = border, BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 1,
-        CornerRadiusTopLeft = 5, CornerRadiusTopRight = 5, CornerRadiusBottomLeft = 5, CornerRadiusBottomRight = 5,
-        ContentMarginLeft = margin, ContentMarginRight = margin, ContentMarginTop = margin, ContentMarginBottom = margin,
-    };
-    private static void Style(Button b, bool selected)
-    {
-        b.AddThemeStyleboxOverride("normal", Box(selected ? new Color("213b37") : Ink, selected ? Accent : Edge));
-        b.AddThemeStyleboxOverride("hover", Box(new Color("243940"), Accent));
-        b.AddThemeStyleboxOverride("focus", Box(new Color(0, 0, 0, 0), Accent));
-        b.AddThemeStyleboxOverride("pressed", Box(new Color("294b42"), Accent));
-        b.AddThemeStyleboxOverride("disabled", Box(new Color("131a20"), new Color("26323a")));
-    }
-    private static void Fill(Control parent, Control child, int margin)
-    {
-        parent.AddChild(child); child.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        child.OffsetLeft = child.OffsetTop = margin; child.OffsetRight = child.OffsetBottom = -margin;
-        child.MouseFilter = MouseFilterEnum.Ignore;
-    }
-}
-
-/// <summary>A focusable equipment card whose content and selection frame are provided by GearMenu.</summary>
-public partial class GearTile : Button
-{
-    public Texture2D? Atlas { get; set; }
-    public bool HasIcon { get; set; }
-    public Rect2 Region { get; set; }
 }

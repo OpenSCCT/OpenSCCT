@@ -17,7 +17,7 @@ internal sealed record LightOptions(string Title, IReadOnlyList<LightOption> Ite
 
 /// <summary>
 /// One bot in the "In the light" Customize bots and Bot profiles: a row for each thing that can be set, and beside them the
-/// bot itself. A row's choices open in the bot's place. The rules are <see cref="BotEditModel"/>, as in the other look.
+/// bot itself. A row's choices open in the bot's place. The rules are <see cref="BotEditModel"/>.
 /// </summary>
 public partial class LightBotEditor : HBoxContainer
 {

@@ -7,7 +7,7 @@
       The master's own version (MasterBuildInfo, the status answer's masterVersion, shown in the game under its own
       version). Bump it when the master changes; it is apart from the game's VersionPrefix and a release's -p:Version.
     -->
-    <MasterVersion>1.1.52</MasterVersion>
+    <MasterVersion>1.1.53</MasterVersion>
   </PropertyGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
@@ -22,7 +22,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="OpenScct.Integration.Tests" />
-    <InternalsVisibleTo Include="OpenScct.BrowserLab" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\shared\ProjectLinks.cs" Link="Project\ProjectLinks.cs" />

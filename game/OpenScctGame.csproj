@@ -60,6 +60,6 @@
     <!-- added by the 2dog tool: properties 2dog hosts need that were not already set -->
     <PropertyGroup>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-        <DefaultItemExcludes>$(DefaultItemExcludes);OpenScctGame.web/**</DefaultItemExcludes>
+        <DefaultItemExcludes>$(DefaultItemExcludes)</DefaultItemExcludes>
     </PropertyGroup>
 </Project>
