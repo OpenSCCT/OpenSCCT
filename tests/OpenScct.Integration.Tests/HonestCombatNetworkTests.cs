@@ -93,7 +93,8 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
             else
             {
                 input.FireHeld = _frame % 260 < 220;
-                input.FirePressed = _frame % 260 == 0;
+                // A shotgun fires once a press.
+                input.FirePressed = _frame % (pawn.MyWeapon is SWeaponDefense_Shotgun ? 26 : 260) == 0;
             }
 
             if (pawn is SPAWNDEFENSE { WeaponLoaded: 0 } merc && _frame % 60 == 0 && context.Controller.StateNode is SPlayerController.s_PlayerWalking)
@@ -232,8 +233,10 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
         }
 
         // The game's own loops run at most 5 ticks to catch up and drop the rest.
-        void CatchUp(bool server)
+        void CatchUp(bool server, int stood)
         {
+            if (server) match.Server.Driver.SkippedTicks += stood - 4;
+            else foreach (BotClient b in match.Bots) b.Session.SkipTicks(stood - 4);
             for (int i = 0; i < 4; i++)
             {
                 if (server) match.Server.Tick(clock.NowMicroseconds);
@@ -283,10 +286,10 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
         {
             Tick(900);
             Tick(30, clients: false);   // The players' machines stand still for half a second.
-            CatchUp(server: false);
+            CatchUp(server: false, stood: 30);
             Tick(300);
             Tick(60, server: false);    // The server stands still for a second.
-            CatchUp(server: true);
+            CatchUp(server: true, stood: 60);
             Tick(300);
         }
 
@@ -316,7 +319,7 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
             output.WriteLine($"{bot.Name}: shots {client.ShotCounter} sent, {server.ShotCounter} taken, clip {(client as SWeaponDefense)?.ClipAmmo}/{(server as SWeaponDefense)?.ClipAmmo}");
             Assert.True(server.ShotCounter > 10);
             if (bridge.Guards[NetGuard.CombatShotNumber] == 0) Assert.Equal(client.ShotCounter, server.ShotCounter);
-            if (client.ShotCounter == server.ShotCounter)             Assert.Equal((client as SWeaponDefense)?.ClipAmmo, (server as SWeaponDefense)?.ClipAmmo);
+            if (client.ShotCounter == server.ShotCounter) Assert.Equal((client as SWeaponDefense)?.ClipAmmo, (server as SWeaponDefense)?.ClipAmmo);
         }
 
         foreach (BotClient bot in match.Bots)
@@ -325,10 +328,11 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
         output.WriteLine($"gadgets: spy {spyBrain.Used}, merc {mercBrain.Used}, mines {mercBrain.Mines}");
         output.WriteLine($"guards: {bridge.Guards.Describe()}");
         Assert.True(spyBrain.Used > 20 && mercBrain.Used > 20);
-        foreach (NetGuard guard in Enum.GetValues<NetGuard>())
+        for (NetGuard guard = 0; guard < NetGuard.Count; guard++)
         {
             // A movement reset drops the calls behind it, shots too. The server notices the gap and goes on with the
             // next shot. (Before this check a merc's gun stayed silent for the rest of his life.)
+            if (guard == NetGuard.LinkHitchBurst) continue;   // The server stood still on purpose.
             long most = guard == NetGuard.CombatShotNumber && ping >= 150 ? 12 : 0;
             Assert.True(bridge.Guards[guard] <= most, $"{guard} acted {bridge.Guards[guard]} times");
         }
