@@ -54,13 +54,17 @@ public sealed class MercFinishTests
     [Fact]
     public void ADownedSpyInTheOpenIsShotFromWhereTheMercStands()
     {
-        for (int i = 0; i < 6; i++)
+        int clear = 0;
+        for (int i = 0; i < 10; i++)
         {
             using BotScene s = BotScene.Start();
             Assert.True(s.Pair(420f, 800f, i, maxStep: 40f), $"scene {i}: no pair of places");
             Assert.True(s.KnockOut(s.Spy));
             SBasePawn spy = s.Spy.Pawn!;
             FVector stood = s.Merc.Pawn!.Location;
+            // A lying body can be behind a step that the standing one looked over. Then he has to walk.
+            if (!s.World.LineOpen(AiSight.Eye(s.Merc.Pawn!), AiObservedPose.Capture(spy).Body)) continue;
+            clear++;
             float walked = 0f;
             s.Seen();
             s.Release(s.Merc);
@@ -73,6 +77,8 @@ public sealed class MercFinishTests
             Assert.True(walked < 200f, $"scene {i}: walked {walked:F0} uu, {s.Merc.Status}");
             Assert.True(s.MercBrain.GunFinishes > 0, $"scene {i}: {s.Merc.Status}");
         }
+
+        Assert.True(clear >= 5, $"only {clear} clear shots staged");
     }
 
     /// <summary>A second spy far off who looks elsewhere does not save the one on the floor. One who faces the merc does.</summary>
