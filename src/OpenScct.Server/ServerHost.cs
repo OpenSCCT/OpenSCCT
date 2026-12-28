@@ -397,10 +397,13 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
             _flushAccumulator -= Sim.Hz;
             long flushStarted = TickTimes.Mark();
             if (Driver.Settings.PawnProxies == PawnProxyMode.Snapshots) Driver.ReplicatePriorityOwners();
+            // Pawns, sounds and effects go first and leave the map's actors their share of each client's budget.
+            Driver.WritingPresentation = true;
             ProxySender?.Pass(World.Level);
             World.Level.GetService<PawnSoundReplication>()?.Flush(World.TickCount);
             if (OpenScct.Game.Equipment.ResponsiveSmokeWorld.IsEnabled(World.Level))
                 ResponsiveSmokeReplication.For(Driver).Flush();
+            Driver.WritingPresentation = false;
             Driver.TickFlush(nowMicros, replicate: true);
             Recorder?.CaptureCheckpoint();
             Combat?.Pump();

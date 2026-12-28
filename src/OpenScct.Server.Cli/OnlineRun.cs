@@ -75,7 +75,7 @@ internal static class OnlineRun
             Profile = config.Profile,
             MatchSeed = config.Seed,
             Maps = maps,
-            Net = new NetDriverSettings { LanPlay = config.LanPlay, IsLan = config.LanPlay, UpdateGate = NetUpdateGate.DecodedGuarded },
+            Net = config.DriverSettings(),
             MinPlayersToLaunch = config.MinPlayersToLaunch,
             LaunchCountdownSeconds = config.LaunchCountdownSeconds,
             ResultsSeconds = config.ResultsSeconds,

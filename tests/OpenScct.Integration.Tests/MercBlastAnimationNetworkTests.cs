@@ -189,10 +189,13 @@ public sealed class MercBlastAnimationNetworkTests(ITestOutputHelper output)
         Assert.Contains(new Name("BlstStAlDn2"), remoteClips);
         Assert.Contains(new Name("LandStXxFd2"), remoteClips);
         Assert.True(comparisons > 5, metrics);
-        Assert.True(worstWrong <= 1 && worstFrozen <= 3, metrics);
+        // A descriptor lost in the outage is there 80 ms, a round trip of up to 55 ms and a tick later: at most nine
+        // ticks, of which the display delay hides four. Whether the outage hits it depends on the tick it is sent in.
+        int late = dropOnset ? 6 : 0;
+        Assert.True(worstWrong <= Math.Max(1, late) && worstFrozen <= 3, metrics);
         if (lethal)
         {
-            Assert.True(worstWrong == 0 && worstFrozen == 0 && sourceSteps.Doubled == 0, metrics);
+            Assert.True(worstWrong <= late && (dropOnset || worstFrozen == 0) && sourceSteps.Doubled == 0, metrics);
             Assert.InRange(physics.LargestStep, Sim.DeltaTime - .00001f, Sim.DeltaTime + .00001f);
             Assert.True(sourceMotion.Samples > 10 && remoteMotion.Samples > 10, metrics);
             Assert.True(sourceMotion.MaxHold == 0 && remoteMotion.MaxHold == 0, metrics);

@@ -125,7 +125,7 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
         _maps = Settings.Maps ?? MapCatalog.CreateDefault();
         _readyToPlay = Settings.AutoReportReady;
         World = new World(0, ENetMode.NM_Client);
-        Driver = new NetDriver(transport, Settings.Classes ?? NetClasses.Create(), this, isServer: false, Settings.Net) { World = World };
+        Driver = new NetDriver(transport, Settings.Classes ?? NetClasses.Create(), this, isServer: false, NetProfiles.ApplyClient(Settings.Net)) { World = World };
         var gameHost = new NetGameHost(Driver, Settings.ViewHost);
         World.Level.SetService<IGameHost>(gameHost);
         Movement = NetMovementBridge.Install(World.Level, Driver);
@@ -293,9 +293,11 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
         if (Driver.Timeline.IsValid)
         {
             Presentation.Observe(Driver.NewestServerTick, LocalTick);
+            long held = Presentation.Held;
             RenderTimeFixed = Settings.AdaptiveInterpolation
-                ? Presentation.Advance(LocalTick, Driver.Timeline, PawnProxies == PawnProxyMode.Snapshots ? Math.Max(4, InterpolationDelayTicks) : InterpolationDelayTicks)
+                ? Presentation.Advance(LocalTick, Driver.Timeline, PawnProxies == PawnProxyMode.Snapshots ? Math.Max(4, InterpolationDelayTicks) : InterpolationDelayTicks, Driver.Settings.MaxExtrapolationTicks)
                 : Driver.Timeline.RenderTimeFixed(LocalTick, InterpolationDelayTicks);
+            if (Presentation.Held != held) Driver.Guards.Count(NetGuard.LinkDisplayTimeHeld);
         }
 
         if (PawnInterpolation is { } pawns)

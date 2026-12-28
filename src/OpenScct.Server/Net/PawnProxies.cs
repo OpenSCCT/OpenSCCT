@@ -72,6 +72,46 @@ public sealed class PawnProxySender
     private readonly HashSet<(int Pawn, NetConnection Viewer)> _aimDue = new();
     private long _pass;
     private readonly List<SBasePawn> _pawns = new();
+    private long[] _order = new long[32];
+
+    /// <summary>Snapshot spacing in ticks when a client's budget is short: near or aimed at, in view, out of sight.</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition (spec/net/modern-synchronization.md): 30, 15 and 10 Hz")]
+    internal const int NearInterval = 2, SeenInterval = 4, UnseenInterval = 6;
+
+    /// <summary>
+    /// How often a viewer short of budget is sent a pawn, from where it stands to him. A target near the middle of
+    /// his view stays at the full rate however far away it is: he may be aiming at it. Anything else on his screen
+    /// stays within the four ticks other players are shown behind, so it is drawn between two snapshots, never past one.
+    /// </summary>
+    internal static int TightInterval(FVector pawn, FVector source, FVector facing)
+    {
+        FVector to = pawn - source;
+        float distance = to.Size(), ahead = facing | to;
+        if (distance < 1500f || ahead > 0.98f * distance) return NearInterval;
+        return ahead > 0.35f * distance ? SeenInterval : UnseenInterval;
+    }
+
+    /// <summary>
+    /// Puts this viewer's pawns in the order they are sent: the most overdue for its spacing first, so one the budget
+    /// ran out before comes first next time, and the nearer of two equally overdue. The pass rotation breaks ties.
+    /// </summary>
+    private void OrderPawns(NetConnection viewer, FVector source, FVector facing, PawnStateReplication? states)
+    {
+        int count = _pawns.Count;
+        if (_order.Length < count) Array.Resize(ref _order, count * 2);
+        for (int p = 0; p < count; p++)
+        {
+            SBasePawn pawn = _pawns[p];
+            int interval = viewer.IsTight ? TightInterval(pawn.Location, source, facing) : NearInterval;
+            long age = states is not null && viewer.FindActorChannel(pawn) is { } channel ? states.SnapshotAge(pawn, channel) : 0;
+            long due = Math.Min(age, 600) * 4 / interval;
+            float weight = NetDriver.ViewWeight(pawn.Location, source, facing);
+            long rotated = (p - _pass % count + count) % count;
+            _order[p] = (-(long)(due * weight * 16f) << 24) | (rotated << 12) | (uint)p;
+        }
+
+        Array.Sort(_order, 0, count);
+    }
 
     public PawnProxySender(NetDriver driver)
     {
@@ -132,9 +172,13 @@ public sealed class PawnProxySender
                 continue;
             }
 
+            bool snapshots = _driver.Settings.PawnProxies == PawnProxyMode.Snapshots;
+            NetViewer eyes = snapshots ? _driver.ViewerFor(viewer) : default;
+            FVector facing = snapshots ? NetDriver.FacingOf(eyes) : default;
+            if (snapshots) OrderPawns(viewer, eyes.Source, facing, level.GetService<PawnStateReplication>());
             for (int p = 0; p < _pawns.Count; p++)
             {
-                SBasePawn pawn = _pawns[(p + (int)(_pass % _pawns.Count)) % _pawns.Count];
+                SBasePawn pawn = _pawns[snapshots ? (int)(_order[p] & 0xFFF) : (p + (int)(_pass % _pawns.Count)) % _pawns.Count];
                 if (pawn.bDeleteMe) continue;
                 bool owner = ReferenceEquals(pawn.Controller, pc);
                 if (owner || _driver.Settings.PawnProxies != PawnProxyMode.Snapshots)
@@ -157,8 +201,20 @@ public sealed class PawnProxySender
                 if (_driver.Settings.PawnProxies == PawnProxyMode.Snapshots)
                 {
                     int interval = interest is null || viewer.IsRecorder ? 2
-                        : Math.Max(2, (int)MathF.Ceiling(Sim.Hz * MinInterval * interest.ProxySampleScale(pawn, _driver.ViewerFor(viewer))));
-                    level.GetService<PawnStateReplication>()?.Send(pawn, viewer, interval);
+                        : Math.Max(2, (int)MathF.Ceiling(Sim.Hz * MinInterval * interest.ProxySampleScale(pawn, eyes)));
+                    PawnStateReplication? states = level.GetService<PawnStateReplication>();
+                    if (viewer.IsTight && !viewer.IsRecorder && TightInterval(pawn.Location, eyes.Source, facing) is var spaced && spaced > interval)
+                    {
+                        if (states is not null && viewer.FindActorChannel(pawn) is { } channel && states.SnapshotAge(pawn, channel) is var age &&
+                            age >= interval && age < spaced)
+                        {
+                            _driver.Guards.Count(NetGuard.LinkPawnSpacing);
+                        }
+
+                        interval = spaced;
+                    }
+
+                    states?.Send(pawn, viewer, interval);
                 }
                 else
                     Sample(pawn, viewer, pc, now, interest is null || viewer.IsRecorder ? 1f : interest.ProxySampleScale(pawn, _driver.ViewerFor(viewer)));
