@@ -56,4 +56,29 @@ public interface ITransport : IDisposable
 
     /// <summary>The remote address of an endpoint as text for logs, bans and the admin status ("ip:port"), or null.</summary>
     string? RemoteAddress(EndpointId endpoint) => null;
+
+    /// <summary>
+    /// The player behind an endpoint was let in: it stops counting as a stranger, of which a server holds only a few.
+    /// </summary>
+    void Admit(EndpointId endpoint)
+    {
+    }
+
+    /// <summary>How many loading beats (<see cref="LoadingBeat"/>) an endpoint sent so far.</summary>
+    int LoadingBeats(EndpointId endpoint) => 0;
+
+    /// <summary>
+    /// A function that sends a loading beat to an endpoint and may be called from any thread, or null when the
+    /// transport has none (loopback: the server knows its own process is alive).
+    /// </summary>
+    Action? LoadingBeatSender(EndpointId endpoint) => null;
+
+    /// <summary>
+    /// The round trip to an endpoint in microseconds as the socket's own threads measure it, without the wait for the
+    /// next tick or frame at either end, or -1 when it is not known.
+    /// </summary>
+    long LinkRoundTripMicros(EndpointId endpoint) => -1;
+
+    /// <summary>Why the transport could not reach an endpoint or was refused by it, as a text for the player, or null.</summary>
+    string? EndpointFailure(EndpointId endpoint) => null;
 }
