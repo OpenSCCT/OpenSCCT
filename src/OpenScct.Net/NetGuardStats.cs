@@ -6,7 +6,7 @@ namespace OpenScct.Net;
 /// <summary>A check that can hold back, limit or refuse something a player's machine sent.</summary>
 public enum NetGuard
 {
-    /// <summary>A connection request was answered with a cookie (every connection, once: not a refusal).</summary>
+    /// <summary>A hello was answered with a cookie (every connection, once for each address: not a refusal).</summary>
     CookieAsked,
 
     /// <summary>A connection was refused: too many peers of one address.</summary>
@@ -32,6 +32,24 @@ public enum NetGuard
 
     /// <summary>A map load was still being reported at its hard limit.</summary>
     LoadLimit,
+
+    /// <summary>A handshake message was changed on the way or made up.</summary>
+    HandshakeInvalid,
+
+    /// <summary>A hello had to be sent again: too many were waiting.</summary>
+    HandshakeQueue,
+
+    /// <summary>A server answered whose key is not the one the master named.</summary>
+    WrongHost,
+
+    /// <summary>A packet was not sealed by the other side of its connection.</summary>
+    ForgedPacket,
+
+    /// <summary>A packet came twice, or far too late (networks repeat packets by themselves: not a refusal).</summary>
+    RepeatedPacket,
+
+    /// <summary>A player's packets came from a new address, which was asked first (not a refusal).</summary>
+    AddressChecked,
 
     Count,
 }

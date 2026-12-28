@@ -100,7 +100,8 @@ public sealed class ConnectionAdmissionTests
     {
         var cookies = new ConnectionCookie();
         var client = new IPEndPoint(IPAddress.Parse("192.0.2.1"), 4000);
-        byte[] cookie = cookies.ChallengeFor(client, 100_000)[2..];
+        var cookie = new byte[ConnectionCookie.Bytes];
+        cookies.Write(client, 100_000, cookie);
         Assert.True(cookies.Check(client, cookie, 109_999));
         Assert.True(cookies.Check(client, cookie, 119_999));
         Assert.False(cookies.Check(client, cookie, 120_000));
@@ -181,6 +182,7 @@ public sealed class ConnectionAdmissionTests
         EndpointId id = client.Connect(Address(server));
         Assert.True(Reaches(server, client, id));
         var buffer = new byte[server.MaxDatagramSize];
+        Thread.Sleep(200);
         while (server.TryReceive(buffer, out _, out _))
         {
         }
@@ -268,14 +270,21 @@ public sealed class ConnectionAdmissionTests
     }
 
     [Fact]
-    public void AnOldServerStillTakesThisBuildsRequest()
+    public void AnOldServerIsRecognizedAndNothingIsSentToItReadable()
     {
-        (LiteNetManager server, _) = OldBuild();
+        (LiteNetManager server, EventBasedLiteNetListener events) = OldBuild();
+        int datagrams = 0;
+        events.NetworkReceiveEvent += (_, _, _) => datagrams++;
         try
         {
             using LiteNetLibTransport client = LiteNetLibTransport.CreateClient(loopbackOnly: true);
-            client.Connect("127.0.0.1:" + server.LocalPort);
-            Assert.True(Until(() => { server.PollEvents(); client.Poll(); return server.ConnectedPeersCount == 1; }));
+            EndpointId id = client.Connect("127.0.0.1:" + server.LocalPort);
+            client.Send(id, "?Password=secret"u8);
+            bool other = false;
+            Assert.True(Until(() => { server.PollEvents(); client.Poll(); return client.EndpointFailure(id, out other) is not null; }));
+            Assert.Equal(ControlMessage.VersionMismatchText, client.EndpointFailure(id));
+            Assert.True(other);
+            Assert.Equal(0, datagrams);
         }
         finally
         {

@@ -9,7 +9,7 @@ namespace OpenScct.Net;
 /// <summary>One game datagram per binary WebSocket message. The normal net driver still owns packet reliability.</summary>
 public sealed class WebSocketTransport : ITransport
 {
-    public const int DatagramLimit = 1200;
+    public const int DatagramLimit = LiteNetLibTransport.MaxDatagram;
     private static readonly EndpointId Server = new(1);
     private readonly ClientWebSocket _socket = new();
     private readonly CancellationTokenSource _stop = new();

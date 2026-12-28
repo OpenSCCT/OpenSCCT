@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Threading;
 using System.Threading.Tasks;
 using LiteNetLib;
 using LiteNetLib.Utils;
@@ -16,26 +17,37 @@ public delegate void UnconnectedMessageHandler(IPEndPoint from, ReadOnlySpan<byt
 public readonly record struct NatPunchResult(IPEndPoint Target, string Token, bool External);
 
 /// <summary>
-/// UDP transport on LiteNetLib. Only unreliable delivery is used: LiteNetLib gives us the socket, peer management, MTU
-/// handling and NAT punch-through, and our own packets carry everything else. Events are collected on the caller's
-/// thread by <see cref="TryReceive"/> (or <see cref="Poll"/>).
-/// <para>Three kinds of remote endpoint share one socket: LiteNetLib peers (direct or after a NAT punch), sessions
-/// of a relay this host registered with (<see cref="AttachRelay"/>, frames in <see cref="RelayFrames"/>), and a
-/// relay route of a client (<see cref="RelayAddress"/>). Endpoint ids are never reused while the transport lives, so
-/// a late datagram of a closed connection can never be taken for a new one.</para>
-/// <para>Messages outside connections (server info queries, the master's reachability probes) go to
+/// UDP transport. LiteNetLib gives us the socket and NAT punch-through; connections, encryption and the choice between
+/// several ways to a server are ours (<see cref="SecureLinks"/>, spec/net/secure-transport.md), and only unreliable
+/// delivery exists: our own packets carry everything else. Datagrams are collected on the caller's thread by
+/// <see cref="TryReceive"/> (or <see cref="Poll"/>). Packets are opened, answered and moved to another path on the
+/// socket's own thread, so a connection lives on while the caller loads a map.
+/// <para>A path is an address, a session of a relay this host registered with (<see cref="AttachRelay"/>, frames in
+/// <see cref="RelayFrames"/>) or a client's route through a relay (<see cref="RelayAddress"/>). One endpoint id stands for
+/// a connection whatever its path. Ids are never reused while the transport lives, so a late datagram of a closed
+/// connection can never be taken for a new one.</para>
+/// <para>Messages outside connections (server info queries, the master's reachability probes) stay readable. They go to
 /// <see cref="Unconnected"/>; <see cref="SendUnconnected"/> answers them.</para>
 /// </summary>
-public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListener, INatPunchListener
+public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListener, INatPunchListener, ILinkOwner
 {
     /// <summary>LiteNetLib connection key; peers with another key are refused.</summary>
     public const string DefaultConnectionKey = "SVM";
 
     /// <summary>
-    /// MTU every peer uses. 1232 bytes fits the IPv6 minimum MTU (1280) after IP and UDP headers, so it passes
-    /// nearly every path without fragmentation.
+    /// Largest UDP payload LiteNetLib may use. 1232 bytes fits the IPv6 minimum MTU (1280) after IP and UDP headers, so
+    /// it passes nearly every path without fragmentation.
     /// </summary>
     public const int Mtu = 1232;
+
+    /// <summary>
+    /// Largest datagram a connection carries: sealed it is <see cref="SecureLinks.Overhead"/> bytes longer and stays under
+    /// 1200 bytes, and under <see cref="Mtu"/> inside a relay frame.
+    /// </summary>
+    public const int MaxDatagram = 1176;
+
+    /// <summary>Prefix of the address <see cref="Open"/> gives a connection.</summary>
+    private const string LinkScheme = "link:";
 
     /// <summary>Prefix of a client's relay route address: <c>relay://host:port/token</c>.</summary>
     public const string RelayScheme = "relay://";
@@ -47,65 +59,57 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
         public readonly int Endpoint = endpoint;
     }
 
-    /// <summary>A relay endpoint: a session of a relay this host registered with, or a client's route through a relay.</summary>
-    private sealed class RelayRoute
+    /// <summary>A build from before encryption that reaches this host through the relay: it is only told that its version differs.</summary>
+    private sealed class LegacyRoute
     {
         public required IPEndPoint Relay { get; init; }
 
-        /// <summary>Host side: the relay's session id.</summary>
         public uint Session { get; init; }
 
-        /// <summary>Client side: the client token.</summary>
-        public ulong Token { get; init; }
-
-        public bool IsClient { get; init; }
-
-        public string Address { get; set; } = "relay";
-
-        /// <summary>Host side: when the relay last passed a frame of this session on (NowMilliseconds).</summary>
         public long LastReceived { get; set; }
-
-        /// <summary>Host side: the player was let in (<see cref="Admit"/>), and since when he has been waiting (polled time).</summary>
-        public bool Admitted { get; set; }
-
-        public long Since { get; init; }
-
-        public int Beats { get; set; }
     }
 
-    /// <summary>Real time, for idle relay sessions only (the transport has no clock of its own).</summary>
+    /// <summary>Real time: the socket's threads run on it (the transport has no clock of its own). Microseconds.</summary>
 #pragma warning disable RS0030
-    private static long NowMilliseconds => Environment.TickCount64;
+    private static long NowMicros => System.Diagnostics.Stopwatch.GetTimestamp() / (System.Diagnostics.Stopwatch.Frequency / 1_000_000);
 #pragma warning restore RS0030
 
-    /// <summary>A relay session nothing came from for this long is let go (a live connection times out long before).</summary>
-    private const long SessionIdleMilliseconds = 120_000;
+    /// <summary>How often hellos, probes and the choice of path are looked after.</summary>
+    private const int TickMilliseconds = 50;
 
     private readonly record struct SessionKey(IPEndPoint Relay, uint Session);
 
+    /// <summary>Held around the links, the received datagrams and the relay tables: the socket's thread, a timer and the caller use them.</summary>
+    private readonly object _gate = new();
     private readonly LiteNetManager _manager;
+    private readonly SecureLinks _links;
+    private readonly Dictionary<int, SecureLink> _byId = new();
     private readonly string _key;
     private readonly int _maxConnections;
     private readonly Queue<Received> _received = new(256);
     private readonly Stack<byte[]> _pool = new();
-    private readonly Dictionary<int, RemotePeer> _peers = new();
-    private readonly Dictionary<int, RelayRoute> _routes = new();
-    private readonly Dictionary<SessionKey, int> _hostSessions = new();
-    private readonly Dictionary<IPEndPoint, int> _clientRoutes = new();
+    private readonly Dictionary<int, LegacyPeer> _peers = new();
+    private readonly Dictionary<int, LegacyRoute> _legacyRoutes = new();
+    private readonly Dictionary<SessionKey, int> _legacySessions = new();
+    private readonly Dictionary<SessionKey, string> _relayedFrom = new();
     private readonly Dictionary<IPEndPoint, ulong> _relays = new();
     private readonly List<NatPunchResult> _punches = new();
     private readonly List<int> _gonePeers = new();
-    private readonly List<int> _idleSessions = new();
-    private long _sessionSweepAt;
-    private readonly byte[] _frame = new byte[RelayFrames.MaxFrameBytes];
+    private readonly List<SecureLink> _goneLinks = new();
+    private readonly List<int> _idleRoutes = new();
+    private readonly byte[] _frame = new byte[1 + RelayFrames.MaxFrameBytes];
+    private readonly Timer _timer;
     private int _nextId = 1;
-    private bool _disposed;
+    private volatile bool _disposed;
 
-    private LiteNetLibTransport(string key, int maxConnections)
+    private LiteNetLibTransport(string key, int maxConnections, HostIdentity? identity, ITestWire? wire)
     {
         _key = key;
         _maxConnections = maxConnections;
-        _manager = new LiteNetManager(this)
+        _wire = wire;
+        Identity = identity;
+        _links = new SecureLinks(this, identity, Guards);
+        _manager = new LiteNetManager(this, new SocketLayer(this))
         {
             DisconnectTimeout = (int)(K.ConnectionTimeout * 1000f),
             MtuOverride = Mtu,
@@ -114,10 +118,32 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
             NatPunchEnabled = true,
         };
         _manager.NatPunchModule.Init(this);
+        _timer = new Timer(static state => ((LiteNetLibTransport)state!).OnTimer(), this, Timeout.Infinite, Timeout.Infinite);
     }
 
-    /// <summary>Largest datagram we send: the MTU minus LiteNetLib's unreliable header and a safety margin.</summary>
-    public int MaxDatagramSize => 1200;
+    private void OnTimer()
+    {
+        lock (_gate)
+        {
+            if (!_disposed)
+            {
+                _links.Tick(NowMicros);
+            }
+        }
+    }
+
+    public int MaxDatagramSize => MaxDatagram;
+
+    /// <summary>The key this server proves itself with; null for a client.</summary>
+    public HostIdentity? Identity { get; }
+
+    /// <summary>
+    /// The outside address a router's port mapping gave this host ("ip:port"), or null. Set from any thread; the
+    /// master hands it to players besides the address it sees itself.
+    /// </summary>
+    public string? MappedAddress { get => _mappedAddress; set => _mappedAddress = value; }
+
+    private volatile string? _mappedAddress;
 
     /// <summary>Port the socket is bound to.</summary>
     public int LocalPort => _manager.LocalPort;
@@ -147,9 +173,12 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
     /// ::1 only (tests; no firewall prompt), otherwise every interface.
     /// </summary>
     public static LiteNetLibTransport Listen(int port, int maxConnections, bool loopbackOnly = false,
-        string key = DefaultConnectionKey)
+        string key = DefaultConnectionKey, HostIdentity? identity = null) =>
+        Listen(port, maxConnections, loopbackOnly, key, identity, wire: null);
+
+    internal static LiteNetLibTransport Listen(int port, int maxConnections, bool loopbackOnly, string key, HostIdentity? identity, ITestWire? wire)
     {
-        var transport = new LiteNetLibTransport(key, maxConnections) { LoopbackOnly = loopbackOnly };
+        var transport = new LiteNetLibTransport(key, maxConnections, identity ?? HostIdentity.Process, wire) { LoopbackOnly = loopbackOnly };
         bool started = loopbackOnly
             ? transport._manager.Start(IPAddress.Loopback, IPAddress.IPv6Loopback, port)
             : transport._manager.Start(port);
@@ -159,13 +188,17 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
             throw new InvalidOperationException($"Could not open UDP port {port}. Is it already used?");
         }
 
+        transport._timer.Change(TickMilliseconds, TickMilliseconds);
         return transport;
     }
 
     /// <summary>A client socket on an ephemeral port.</summary>
-    public static LiteNetLibTransport CreateClient(bool loopbackOnly = false, string key = DefaultConnectionKey)
+    public static LiteNetLibTransport CreateClient(bool loopbackOnly = false, string key = DefaultConnectionKey) =>
+        CreateClient(loopbackOnly, key, wire: null);
+
+    internal static LiteNetLibTransport CreateClient(bool loopbackOnly, string key, ITestWire? wire)
     {
-        var transport = new LiteNetLibTransport(key, maxConnections: 1) { LoopbackOnly = loopbackOnly };
+        var transport = new LiteNetLibTransport(key, maxConnections: 1, identity: null, wire) { LoopbackOnly = loopbackOnly };
         bool started = loopbackOnly
             ? transport._manager.Start(IPAddress.Loopback, IPAddress.IPv6Loopback, 0)
             : transport._manager.Start();
@@ -175,6 +208,7 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
             throw new InvalidOperationException("Could not open a UDP socket.");
         }
 
+        transport._timer.Change(TickMilliseconds, TickMilliseconds);
         return transport;
     }
 
@@ -182,62 +216,28 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
     public static string RelayAddress(string relay, ulong clientToken) => RelayScheme + relay + "/" + RelayFrames.TokenText(clientToken);
 
     /// <summary>
-    /// Connects to "host:port" (IPv6 as "[addr]:port"), or opens a route through a relay for
-    /// <c>relay://host:port/token</c> (<see cref="RelayAddress"/>).
+    /// Connects to "host:port" (IPv6 as "[addr]:port"), through a relay for <c>relay://host:port/token</c>
+    /// (<see cref="RelayAddress"/>), or gives the connection <see cref="Open"/> made for its address.
     /// </summary>
     public EndpointId Connect(string address)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (address.StartsWith(RelayScheme, StringComparison.OrdinalIgnoreCase))
+        if (address.StartsWith(LinkScheme, StringComparison.Ordinal) &&
+            int.TryParse(address.AsSpan(LinkScheme.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int id))
         {
-            return ConnectRelay(address);
-        }
-
-        ParseAddress(address, out string host, out int port);
-        int id = _nextId++;
-        var state = new RemotePeer { Admitted = true };
-        if (!IPAddress.TryParse(host, out IPAddress? ip))
-        {
-            // The name is looked up on another thread: a slow or dead DNS server must not hold the game's frame.
-            _peers[id] = state;
-            state.Lookup = ResolveAsync(address);
-            _lookups.Add(id);
             return new EndpointId(id);
         }
 
-        state.Target = new IPEndPoint(ip, port);
-        LiteNetPeer peer = Request(state, []) ?? throw new InvalidOperationException($"Could not connect to '{address}'.");
-        if (peer.Tag is int existing && _peers.ContainsKey(existing))
+        foreach (KeyValuePair<int, ClientConnection> c in _clients)
         {
-            return new EndpointId(existing);
+            if (c.Value.Address == address)
+            {
+                return new EndpointId(c.Key);
+            }
         }
 
-        peer.Tag = id;
-        _peers[id] = state;
-        return new EndpointId(id);
-    }
-
-    private EndpointId ConnectRelay(string address)
-    {
-        string rest = address[RelayScheme.Length..];
-        int slash = rest.LastIndexOf('/');
-        if (slash <= 0 || !RelayFrames.TryParseToken(rest[(slash + 1)..], out ulong token))
-        {
-            throw new FormatException($"Expected relay://host:port/token, got '{address}'.");
-        }
-
-        // A relay is given by its IP address (the master hands it out so); a name is looked up by the caller first.
-        IPEndPoint relay = Resolve(rest[..slash]);
-        if (_clientRoutes.TryGetValue(relay, out int known) && _routes.TryGetValue(known, out RelayRoute? old) && old.Token == token)
-        {
-            return new EndpointId(known);
-        }
-
-        int id = _nextId++;
-        _routes[id] = new RelayRoute { Relay = relay, Token = token, IsClient = true, Address = rest[..slash] };
-        _clientRoutes[relay] = id;
-        ClearRelayError();
-        return new EndpointId(id);
+        bool relay = address.StartsWith(RelayScheme, StringComparison.OrdinalIgnoreCase);
+        return Connect(new ConnectPlan([new ConnectRoute(relay ? RouteKind.Relay : RouteKind.Direct, address)]), address);
     }
 
     public bool Send(EndpointId to, ReadOnlySpan<byte> datagram)
@@ -248,60 +248,69 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
             return false;
         }
 
-        if (_peers.TryGetValue(to.Value, out RemotePeer? remote))
+        bool sent = false;
+        lock (_gate)
         {
-            if (remote.Peer is not { } peer || peer.ConnectionState != ConnectionState.Connected)
+            if (_byId.TryGetValue(to.Value, out SecureLink? link))
             {
-                SendFailures++;
-                return false;
+                sent = _links.Send(link, datagram);
             }
-
-            peer.Send(datagram, DeliveryMethod.Unreliable);
-
-            // LiteNetLib sends queued datagrams on its own update (every 15 ms); waking it sends this one now.
-            _manager.TriggerUpdate();
-            return true;
+            else if (_legacyRoutes.TryGetValue(to.Value, out LegacyRoute? route))
+            {
+                SendRelayFrame(RelayFrames.WriteSessionHeader(_frame.AsSpan(1), RelayFrames.HostData, route.Session), route.Relay.Serialize(), datagram);
+                sent = true;
+            }
         }
 
-        if (_routes.TryGetValue(to.Value, out RelayRoute? route))
+        if (!sent && _peers.TryGetValue(to.Value, out LegacyPeer? old) && old.Peer.ConnectionState == ConnectionState.Connected)
         {
-            int header = route.IsClient
-                ? RelayFrames.WriteTokenHeader(_frame, RelayFrames.ClientData, route.Token)
-                : RelayFrames.WriteSessionHeader(_frame, RelayFrames.HostData, route.Session);
-            datagram.CopyTo(_frame.AsSpan(header));
-            RelayFramesSent++;
-            return _manager.SendUnconnectedMessage(_frame.AsSpan(0, header + datagram.Length), route.Relay);
+            old.Peer.Send(datagram, DeliveryMethod.Unreliable);
+            _manager.TriggerUpdate();
+            sent = true;
         }
 
-        SendFailures++;
-        return false;
+        if (!sent)
+        {
+            SendFailures++;
+        }
+
+        return sent;
     }
 
     public bool TryReceive(Span<byte> buffer, out EndpointId from, out int length)
     {
-        if (_received.Count == 0)
+        if (!TryTake(buffer, out from, out length))
         {
             ForgetGone();
             Poll();
+            return TryTake(buffer, out from, out length);
         }
 
-        while (_received.TryDequeue(out Received datagram))
+        return true;
+    }
+
+    private bool TryTake(Span<byte> buffer, out EndpointId from, out int length)
+    {
+        lock (_gate)
         {
-            bool known = _peers.ContainsKey(datagram.Endpoint) || _routes.ContainsKey(datagram.Endpoint);
-            if (known)
+            while (_received.TryDequeue(out Received datagram))
             {
-                datagram.Data.AsSpan(0, datagram.Length).CopyTo(buffer);
-            }
+                bool known = _byId.ContainsKey(datagram.Endpoint) || _peers.ContainsKey(datagram.Endpoint) || _legacyRoutes.ContainsKey(datagram.Endpoint);
+                if (known)
+                {
+                    datagram.Data.AsSpan(0, datagram.Length).CopyTo(buffer);
+                }
 
-            _pool.Push(datagram.Data);
-            if (!known)
-            {
-                continue;
-            }
+                _pool.Push(datagram.Data);
+                if (!known)
+                {
+                    continue;
+                }
 
-            length = datagram.Length;
-            from = new EndpointId(datagram.Endpoint);
-            return true;
+                length = datagram.Length;
+                from = new EndpointId(datagram.Endpoint);
+                return true;
+            }
         }
 
         from = EndpointId.None;
@@ -321,11 +330,13 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
         FinishLookups();
         _manager.PollEvents();
         _manager.NatPunchModule.PollEvents();
+        TakeHellos();
+        KeepConnecting();
     }
 
     /// <summary>
-    /// Lets go of the endpoints nobody will disconnect: a peer that went away (everything it sent has been handed
-    /// out, the queue is empty) and a relay session gone quiet. Without this an endpoint that never became a connection
+    /// Lets go of the endpoints nobody will disconnect: a connection that ended (everything it sent has been handed
+    /// out, the queue is empty) and an old build that went away. Without this an endpoint that never became a player
     /// (refused during a map change, or it never sent a valid start) would count against the connection limit for good.
     /// </summary>
     private void ForgetGone()
@@ -336,84 +347,152 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
         }
 
         _gonePeers.Clear();
-        DropStrangers();
-        long now = NowMilliseconds;
-        if (_hostSessions.Count == 0 || now < _sessionSweepAt)
+        lock (_gate)
         {
-            return;
+            if (_received.Count > 0)
+            {
+                return;
+            }
+
+            foreach (SecureLink link in _links.Links)
+            {
+                if (link is { Gone: true, IsServer: true })
+                {
+                    _goneLinks.Add(link);
+                }
+            }
+
+            foreach (SecureLink link in _goneLinks)
+            {
+                Drop(link);
+            }
+
+            _goneLinks.Clear();
+            foreach (KeyValuePair<int, LegacyRoute> route in _legacyRoutes)
+            {
+                if (NowMicros - route.Value.LastReceived > SecureLinks.SilenceMicros)
+                {
+                    _idleRoutes.Add(route.Key);
+                }
+            }
+
+            foreach (int id in _idleRoutes)
+            {
+                DropLegacyRoute(id);
+            }
+
+            _idleRoutes.Clear();
         }
 
-        _sessionSweepAt = now + 1000;
-        foreach (int id in _hostSessions.Values)
+        DropStrangers();
+    }
+
+    /// <summary>Ends a link and its relay sessions (under the lock).</summary>
+    private void Drop(SecureLink link)
+    {
+        _links.Disconnect(link);
+        _byId.Remove(link.Id);
+        foreach (NetPath path in link.Paths)
         {
-            if (_routes.TryGetValue(id, out RelayRoute? route) && now - route.LastReceived > SessionIdleMilliseconds)
+            if (path.Key.Kind == PathKind.RelayHost)
             {
-                _idleSessions.Add(id);
+                _relayedFrom.Remove(new SessionKey(path.Key.EndPoint, path.Key.Session));
+                SendRelayFrame(RelayFrames.WriteSessionHeader(_frame.AsSpan(1), RelayFrames.HostClose, path.Key.Session), path.Address, []);
+            }
+            else if (path.Key.Kind == PathKind.RelayClient && path.FirstHello >= 0)
+            {
+                SendRelayFrame(RelayFrames.WriteTokenHeader(_frame.AsSpan(1), RelayFrames.ClientClose, path.Key.Token), path.Address, []);
             }
         }
+    }
 
-        foreach (int id in _idleSessions)
+    private void DropLegacyRoute(int id)
+    {
+        if (_legacyRoutes.Remove(id, out LegacyRoute? route))
         {
-            Disconnect(new EndpointId(id));
+            _legacySessions.Remove(new SessionKey(route.Relay, route.Session));
+            SendRelayFrame(RelayFrames.WriteSessionHeader(_frame.AsSpan(1), RelayFrames.HostClose, route.Session), route.Relay.Serialize(), []);
         }
-
-        _idleSessions.Clear();
     }
 
     public void Disconnect(EndpointId endpoint)
     {
-        if (!endpoint.IsValid)
+        if (!endpoint.IsValid || _disposed)
         {
             return;
         }
 
-        if (_peers.Remove(endpoint.Value, out RemotePeer? remote))
+        lock (_gate)
         {
-            if (remote.Peer is { } peer)
+            _clients.Remove(endpoint.Value);
+            if (_byId.TryGetValue(endpoint.Value, out SecureLink? link))
             {
-                _manager.DisconnectPeer(peer);
+                Drop(link);
+                return;
             }
 
-            return;
+            DropLegacyRoute(endpoint.Value);
         }
 
-        if (_routes.Remove(endpoint.Value, out RelayRoute? route))
+        if (_peers.Remove(endpoint.Value, out LegacyPeer? old))
         {
-            if (route.IsClient)
-            {
-                _clientRoutes.Remove(route.Relay);
-                int n = RelayFrames.WriteTokenHeader(_frame, RelayFrames.ClientClose, route.Token);
-                _manager.SendUnconnectedMessage(_frame.AsSpan(0, n), route.Relay);
-            }
-            else
-            {
-                _hostSessions.Remove(new SessionKey(route.Relay, route.Session));
-                int n = RelayFrames.WriteSessionHeader(_frame, RelayFrames.HostClose, route.Session);
-                _manager.SendUnconnectedMessage(_frame.AsSpan(0, n), route.Relay);
-            }
+            _manager.DisconnectPeer(old.Peer);
         }
     }
 
-    /// <summary>The remote address of an endpoint as text (a relay session gives the address the relay reported), or null.</summary>
+    /// <summary>
+    /// The remote address of an endpoint as text. A relayed one starts with "relay ": the server names the player's
+    /// address as the relay reported it, a client the relay's.
+    /// </summary>
     public string? RemoteAddress(EndpointId endpoint)
     {
-        if (_peers.TryGetValue(endpoint.Value, out RemotePeer? remote))
+        lock (_gate)
         {
-            return remote.Peer is { } peer ? FormatEndPoint(peer) : null;
+            if (_byId.TryGetValue(endpoint.Value, out SecureLink? link))
+            {
+                NetPath? path = link.Active ?? (link.Paths.Count > 0 ? link.Paths[0] : null);
+                return path is null ? null
+                    : !path.IsRelay ? FormatEndPoint(path.Key.EndPoint)
+                    : _relayedFrom.GetValueOrDefault(new SessionKey(path.Key.EndPoint, path.Key.Session)) ?? "relay " + FormatEndPoint(path.Key.EndPoint);
+            }
+
+            if (_legacyRoutes.TryGetValue(endpoint.Value, out LegacyRoute? route))
+            {
+                return _relayedFrom.GetValueOrDefault(new SessionKey(route.Relay, route.Session)) ?? "relay";
+            }
         }
 
-        return _routes.TryGetValue(endpoint.Value, out RelayRoute? route) ? route.Address : null;
+        return _peers.TryGetValue(endpoint.Value, out LegacyPeer? old) ? FormatEndPoint(old.Peer) : null;
     }
 
-    /// <summary>The remote IP address of an endpoint (a LiteNetLib peer only), or null.</summary>
-    public IPAddress? RemoteIp(EndpointId endpoint) => _peers.TryGetValue(endpoint.Value, out RemotePeer? peer) ? peer.Peer?.Address : null;
+    /// <summary>True when the endpoint reaches its remote through a relay now.</summary>
+    public bool IsRelayed(EndpointId endpoint)
+    {
+        lock (_gate)
+        {
+            return _byId.TryGetValue(endpoint.Value, out SecureLink? link) ? link.Active is { IsRelay: true } : _legacyRoutes.ContainsKey(endpoint.Value);
+        }
+    }
 
-    /// <summary>True when the endpoint reaches its remote through a relay.</summary>
-    public bool IsRelayed(EndpointId endpoint) => _routes.ContainsKey(endpoint.Value);
+    /// <summary>The way a connection takes now and its address, or null while it is not made.</summary>
+    public (RouteKind Kind, string Address)? RouteOf(EndpointId endpoint)
+    {
+        lock (_gate)
+        {
+            return _byId.TryGetValue(endpoint.Value, out SecureLink? link) && link is { Established: true, Active: { } path }
+                ? (path.Route, FormatEndPoint(path.Key.EndPoint))
+                : null;
+        }
+    }
 
-    /// <summary>Round trip time LiteNetLib measured for a peer, in milliseconds, or -1.</summary>
-    public int PeerRoundTripMs(EndpointId endpoint) =>
-        _peers.TryGetValue(endpoint.Value, out RemotePeer? remote) && remote.Peer is { } peer ? peer.RoundTripTime : -1;
+    /// <summary>The fingerprint of the server a client's connection reached, or null while it is not made.</summary>
+    public string? HostFingerprint(EndpointId endpoint)
+    {
+        lock (_gate)
+        {
+            return _byId.TryGetValue(endpoint.Value, out SecureLink? link) ? link.Keys?.HostFingerprint : null;
+        }
+    }
 
     /// <summary>Sends a message outside any connection (an answer to a query, a probe).</summary>
     public bool SendUnconnected(IPEndPoint to, ReadOnlySpan<byte> data)
@@ -433,17 +512,26 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
     public void AttachRelay(IPEndPoint relay, ulong hostToken)
     {
         ArgumentNullException.ThrowIfNull(relay);
-        if (!_relays.TryGetValue(relay, out ulong old) || old != hostToken)
+        lock (_gate)
         {
-            _relays[relay] = hostToken;
-            RelayAcknowledged = false;
+            if (!_relays.TryGetValue(relay, out ulong old) || old != hostToken)
+            {
+                _relays[relay] = hostToken;
+                RelayAcknowledged = false;
+            }
         }
 
         SendRelayHello();
     }
 
     /// <summary>Host: stops taking sessions from <paramref name="relay"/> (open sessions stay until their connections end).</summary>
-    public void DetachRelay(IPEndPoint relay) => _relays.Remove(relay);
+    public void DetachRelay(IPEndPoint relay)
+    {
+        lock (_gate)
+        {
+            _relays.Remove(relay);
+        }
+    }
 
     /// <summary>Host: the relays this host registered with.</summary>
     public IEnumerable<IPEndPoint> Relays => _relays.Keys;
@@ -451,7 +539,13 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
     /// <summary>Host: sends the registration hello to every attached relay.</summary>
     public void SendRelayHello()
     {
-        foreach (KeyValuePair<IPEndPoint, ulong> relay in _relays)
+        KeyValuePair<IPEndPoint, ulong>[] relays;
+        lock (_gate)
+        {
+            relays = [.. _relays];
+        }
+
+        foreach (KeyValuePair<IPEndPoint, ulong> relay in relays)
         {
             SendRelayHello(relay.Key, relay.Value);
         }
@@ -512,12 +606,17 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
             return;
         }
 
-        _disposed = true;
-        foreach (int id in new List<int>(_routes.Keys))
+        lock (_gate)
         {
-            Disconnect(new EndpointId(id));
+            foreach (SecureLink link in new List<SecureLink>(_links.Links))
+            {
+                Drop(link);
+            }
+
+            _disposed = true;
         }
 
+        _timer.Dispose();
         _manager.Stop();
     }
 
@@ -593,98 +692,29 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
         _received.Enqueue(new Received(buffer, data.Length, endpoint));
     }
 
-    /// <summary>Slots in use. Requests of builds without the return-path check have their own few (<see cref="MaxLegacyPeers"/>).</summary>
-    private int ConnectionCount => _peers.Count - LegacyPeers(null) + _hostSessions.Count;
-
-    private void ReceivedRelayFrame(IPEndPoint from, ReadOnlySpan<byte> frame)
-    {
-        RelayFramesReceived++;
-        byte type = RelayFrames.TypeOf(frame);
-        if (_clientRoutes.TryGetValue(from, out int clientId))
-        {
-            if (type == RelayFrames.ToClient)
-            {
-                Enqueue(frame[2..], clientId);
-            }
-            else if (type == RelayFrames.Error && RelayFrames.TryReadError(frame, out RelayFrames.ErrorCode code, out string text))
-            {
-                LastRelayError = text;
-                LastRelayErrorCode = code;
-            }
-
-            return;
-        }
-
-        if (!_relays.ContainsKey(from))
-        {
-            return;
-        }
-
-        if (type == RelayFrames.HostHelloAck)
-        {
-            RelayAcknowledged = true;
-            return;
-        }
-
-        if ((type != RelayFrames.HostData && type != RelayFrames.NewSession) || !RelayFrames.TryReadSession(frame, out uint session))
-        {
-            return;
-        }
-
-        var key = new SessionKey(from, session);
-        if (!_hostSessions.TryGetValue(key, out int id))
-        {
-            if (ConnectionCount >= _maxConnections)
-            {
-                return;
-            }
-
-            if (TooManyRelayStrangers())
-            {
-                Guards.Count(NetGuard.RelayStrangersWait);
-                return;
-            }
-
-            id = _nextId++;
-            _hostSessions[key] = id;
-            _routes[id] = new RelayRoute { Relay = from, Session = session, Since = _polledMilliseconds };
-        }
-
-        _routes[id].LastReceived = NowMilliseconds;
-
-        if (type == RelayFrames.NewSession)
-        {
-            _routes[id].Address = "relay " + System.Text.Encoding.UTF8.GetString(frame[RelayFrames.HostHeaderBytes..]);
-            return;
-        }
-
-        ReadOnlySpan<byte> payload = frame[RelayFrames.HostHeaderBytes..];
-        if (LoadingBeat.Is(payload))
-        {
-            _routes[id].Beats++;
-            return;
-        }
-
-        Enqueue(payload, id);
-    }
-
     // ---- LiteNetLib events (raised inside Poll on the caller's thread) ------------------------------------------
 
     void ILiteNetEventListener.OnPeerConnected(LiteNetPeer peer)
     {
-        if (peer.Tag is int id && _peers.TryGetValue(id, out RemotePeer? state))
+        if (peer.Tag is NetPath asked)
         {
-            state.Connected = true;
+            // This build's servers never accept such a request, so an older one runs here.
+            FoundOldBuild(asked);
+            _manager.DisconnectPeer(peer);
         }
     }
 
     void ILiteNetEventListener.OnPeerDisconnected(LiteNetPeer peer, DisconnectInfo disconnectInfo)
     {
-        // The endpoint stays known until the datagrams that arrived before the remote went away (a kick's reason, the
-        // close) have been delivered (ForgetGone), or its connection lets go of it first (Disconnect). Sends fail from now on.
-        if (peer.Tag is int id && !AnsweredChallenge(id, peer, disconnectInfo))
+        // An old build's endpoint stays known until the datagrams that arrived before it went away have been delivered.
+        if (peer.Tag is int id)
         {
             _gonePeers.Add(id);
+        }
+        else if (peer.Tag is NetPath asked && disconnectInfo is { Reason: DisconnectReason.ConnectionRejected, AdditionalData: { AvailableBytes: >= 2 } said } &&
+            said.PeekByte() == ConnectionCookie.Marker)
+        {
+            FoundOldBuild(asked);
         }
     }
 
@@ -696,14 +726,9 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
     {
         if (peer.Tag is int id)
         {
-            ReadOnlySpan<byte> data = reader.GetRemainingBytesSpan();
-            if (!LoadingBeat.Is(data))
+            lock (_gate)
             {
-                Enqueue(data, id);
-            }
-            else if (_peers.TryGetValue(id, out RemotePeer? state))
-            {
-                state.Beats++;
+                Enqueue(reader.GetRemainingBytesSpan(), id);
             }
         }
 
@@ -714,12 +739,9 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
         UnconnectedMessageType messageType)
     {
         ReadOnlySpan<byte> data = reader.GetRemainingBytesSpan();
-        if (RelayFrames.IsRelayFrame(data))
+        if (data.Length > 0)
         {
-            ReceivedRelayFrame(remoteEndPoint, data);
-        }
-        else
-        {
+            // An empty one is what SocketLayer leaves of a packet it took.
             Unconnected?.Invoke(remoteEndPoint, data, messageType == UnconnectedMessageType.Broadcast);
         }
 
@@ -728,10 +750,6 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
 
     void ILiteNetEventListener.OnNetworkLatencyUpdate(LiteNetPeer peer, int latency)
     {
-        if (peer.Tag is int id && _peers.TryGetValue(id, out RemotePeer? state))
-        {
-            state.RoundTripKnown = true;
-        }
     }
 
     void ILiteNetEventListener.OnConnectionRequest(LiteConnectionRequest request) => Requested(request);
@@ -750,6 +768,11 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
 
     void INatPunchListener.OnNatIntroductionSuccess(IPEndPoint targetEndPoint, NatAddressType type, string token)
     {
+        if (PunchedThrough(targetEndPoint, token))
+        {
+            return;
+        }
+
         if (_punches.Count >= 64)
         {
             _punches.RemoveAt(0);
