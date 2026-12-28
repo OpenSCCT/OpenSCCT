@@ -158,7 +158,7 @@ public sealed class LobbyLightSmoke : SmokeTest
     {
         string where = $"{size.X}x{size.Y} {state}: ";
         Expect(Lit(page) == 1, where + $"{Lit(page)} items are lit");
-        foreach (string name in new[] { "Heading", "Subtitle", "Briefing", "StrategicMap", "MatchSettings", "Spies", "Mercs", "JobTitle", "Objective", "PreparationStatus", "Leave", "Main", "Options", "Help" })
+        foreach (string name in new[] { "Heading", "Subtitle", "Briefing", "StrategicMap", "MatchSettings", "Spies", "Mercs", "JobTitle", "Objective", "PreparationStatus", "Leave", "Main", "Options" })
             Expect(Shown(page, name), where + "missing " + name);
         Expect(Shown(page, "RandomMap") == _lobby.CanControl, where + "Random map is wrong");
         Expect(Shown(page, "MatchConfiguration") == _lobby.CanControl, where + "Match Configuration is wrong");

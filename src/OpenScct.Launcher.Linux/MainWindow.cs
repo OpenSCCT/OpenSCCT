@@ -338,6 +338,8 @@ internal sealed partial class MainWindow : Window
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SetFeedback(ex.Message, true); }
         };
+        var notices = Ui.Button("Third-party notices");
+        notices.Click += async (_, _) => await ShowNoticesAsync();
         var title = Ui.Text("Launcher settings", 28);
         title.FontWeight = FontWeight.Bold;
         return Ui.Stack(title,
@@ -345,67 +347,20 @@ internal sealed partial class MainWindow : Window
             Card("Files and saves", _model.Layout.Root, ButtonRow(data, saves)),
             Card("Installation recovery", "Switch to a previous game build, or remove the installed builds and content. Reset keeps player settings, bindings and saves.",
                 ButtonRow(rollback, reset)),
-            ButtonRow(Link("Website", ProjectLinks.Website)));
+            ButtonRow(Link("Website", ProjectLinks.Website), notices));
     }
 
-    private async Task ShowHelpAsync()
+    private async Task ShowNoticesAsync()
     {
-        var context = new ReportContext
+        Assembly assembly = Assembly.GetExecutingAssembly();
+        var notices = new System.Text.StringBuilder();
+        foreach (string name in assembly.GetManifestResourceNames().Where(n => n.StartsWith("OpenScct.Launcher.Licenses.", StringComparison.Ordinal)).Order())
         {
-            Source = ReportSource.Launcher,
-            Version = _model.LauncherVersion?.ToString(),
-            LauncherVersion = _model.LauncherVersion?.ToString(),
-            InstalledGameVersion = _model.Store.Current()?.ToString() ?? "not installed",
-            Platform = System.Runtime.InteropServices.RuntimeInformation.OSDescription,
-        };
-        var detail = new TextBox { Text = ProjectLinks.EnvironmentDetails(context), IsReadOnly = true, AcceptsReturn = true, MinHeight = 110 };
-        var link = new TextBox { IsReadOnly = true, PlaceholderText = "Selected link" };
-        var status = Ui.Text(string.Empty, 12, Ui.Muted);
-        var items = Ui.Stack(Ui.Text("Help and contributions", 22));
-        foreach (var pair in new[]
-        {
-            ("Suggest a feature", ProjectDestination.FeatureRequest),
-            ("Documentation", ProjectDestination.Documentation), ("Existing issues", ProjectDestination.Issues),
-            ("Contributing", ProjectDestination.Contributing), ("Pull requests", ProjectDestination.PullRequests),
-        })
-        {
-            var button = Ui.Button(pair.Item1);
-            button.Click += (_, _) => { link.Text = ProjectLinks.Url(pair.Item2, context); OpenLink(link.Text); };
-            items.Children.Add(button);
+            using Stream stream = assembly.GetManifestResourceStream(name)!;
+            using var reader = new StreamReader(stream);
+            notices.AppendLine(name["OpenScct.Launcher.Licenses.".Length..]).AppendLine().AppendLine(await reader.ReadToEndAsync()).AppendLine();
         }
-        items.Children.Add(link);
-        items.Children.Add(detail);
-        items.Children.Add(status);
-        var licenses = Ui.Button("Third-party notices");
-        items.Children.Add(licenses);
-        var dialog = Ui.Dialog("OpenSCCT help", items, 600, 600);
-        var copy = Ui.Button("Copy details");
-        var close = Ui.Button("Close");
-        Ui.SetButtons(dialog, copy, close);
-        licenses.Click += async (_, _) =>
-        {
-            Assembly assembly = Assembly.GetExecutingAssembly();
-            var notices = new System.Text.StringBuilder();
-            foreach (string name in assembly.GetManifestResourceNames().Where(n => n.StartsWith("OpenScct.Launcher.Licenses.", StringComparison.Ordinal)).Order())
-            {
-                using Stream stream = assembly.GetManifestResourceStream(name)!;
-                using var reader = new StreamReader(stream);
-                notices.AppendLine(name["OpenScct.Launcher.Licenses.".Length..]).AppendLine().AppendLine(await reader.ReadToEndAsync()).AppendLine();
-            }
-            await Ui.ShowTextAsync(dialog, "Third-party notices", notices.ToString());
-        };
-        copy.Click += async (_, _) =>
-        {
-            try
-            {
-                if (dialog.Clipboard is not { } clipboard) throw new InvalidOperationException("No clipboard available.");
-                await clipboard.SetTextAsync(detail.Text);
-                status.Text = "Details copied.";
-            }
-            catch (Exception) { status.Text = "Select and copy the details manually."; }
-        };
-        close.Click += (_, _) => dialog.Close();
-        await dialog.ShowDialog(this);
+        await Ui.ShowTextAsync(this, "Third-party notices", notices.ToString());
     }
 
     private Task ShowMapsAsync() => ShowMapsAsync(null);

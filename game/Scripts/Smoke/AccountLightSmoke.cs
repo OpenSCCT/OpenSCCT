@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using OpenScct.Net.Discovery;
-using OpenScct.Project;
 using OpenScctGame.Online;
 using OpenScctGame.Options;
 using OpenScctGame.Play;
@@ -13,9 +12,9 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>
-/// The "In the light" Account page, What's new, the announcement and Help and feedback from 800×600 to 4K and 5120×1440 in
+/// The "In the light" Account page, What's new and the announcement from 800×600 to 4K and 5120×1440 in
 /// each of their states. Then the keys, the mouse, the titles, the name, the question before a prestige, the releases, the
-/// links and help in a running match. It uses made-up accounts and never asks a server for anything.
+/// links. It uses made-up accounts and never asks a server for anything.
 /// </summary>
 public sealed class AccountLightSmoke : SmokeTest
 {
@@ -26,8 +25,6 @@ public sealed class AccountLightSmoke : SmokeTest
     /// <summary>A page that is only looked at needs fewer frames. There are over 400 of them.</summary>
     private const int LookFrames = 4;
 
-    private static readonly Vector2I[] RoundSizes = [new(800, 600), new(1280, 720), new(1920, 1080), new(3440, 1440)];
-
     /// <summary>The last one is the smallest page there is when the text is half as large again (Options, Accessibility).</summary>
     private static readonly Vector2I[] Sizes = [.. LightSizes.All, new(1152, 648)];
 
@@ -36,18 +33,12 @@ public sealed class AccountLightSmoke : SmokeTest
     private static readonly string[] States =
     [
         "no-master", "signed-out", "refused", "notice", "waiting", "pick-name", "change-name", "loading", "failed", "legacy", "signed-in", "conflict", "prestige",
-        "prestige-confirm", "master", "new", "news", "news-old", "news-loading", "news-none", "announcement", "announcement-none", "help", "help-match", "help-failed",
+        "prestige-confirm", "master", "new", "news", "news-old", "news-loading", "news-none", "announcement", "announcement-none",
     ];
 
     private readonly List<string> _problems = [];
     private readonly List<string> _links = [];
     private string? _title;
-    private string _copied = string.Empty;
-    private bool _browser, _wide;
-    private ulong _openedAt;
-    private PlayRoot? _play;
-    private long _tick;
-    private int _round;
     private int _state, _size, _frames, _stage;
 
     public override string Name => TestName;
@@ -73,7 +64,7 @@ public sealed class AccountLightSmoke : SmokeTest
                 return ++_size < Sizes.Length ? Go(1) : Go(2);
             case 2:
                 // An open page follows the window from ultrawide to 5:4 and back.
-                string[] live = ["signed-in", "signed-out", "news", "help"];
+                string[] live = ["signed-in", "signed-out", "news"];
                 if (_frames == 1) Open(tree, live[_state], Ultrawide);
                 if (_frames == SettleFrames) Resize(tree, Tall);
                 if (_frames == SettleFrames * 2)
@@ -87,12 +78,8 @@ public sealed class AccountLightSmoke : SmokeTest
                 return ++_state < live.Length ? Go(2) : Go(3);
             case 3:
                 return UseAccount(tree);
-            case 4:
-                return UseNews(tree);
-            case 5:
-                return UseHelp(tree);
             default:
-                return UseRound(context);
+                return UseNews(tree);
         }
     }
 
@@ -108,7 +95,7 @@ public sealed class AccountLightSmoke : SmokeTest
         MenuDashboardService.Get(tree).SetPreview(null);
         Expect(SettingsStore.Current.Title == _title, "a preview changed the saved title");
         return _problems.Count == 0
-            ? SmokeResult.Pass($"{States.Length} states at {Sizes.Length} window sizes, resizing, titles, a name change, the prestige question, releases, links, keys, mouse and help in a match")
+            ? SmokeResult.Pass($"{States.Length} states at {Sizes.Length} window sizes, resizing, titles, a name change, the prestige question, releases, links, keys and mouse")
             : SmokeResult.Fail(string.Join("; ", _problems.Distinct().Take(20)));
     }
 
@@ -134,20 +121,6 @@ public sealed class AccountLightSmoke : SmokeTest
             FrontEnd.Show(tree, new DashboardDetailsScreen { PreviewLink = _links.Add });
         else if (state.StartsWith("announcement", StringComparison.Ordinal))
             FrontEnd.Show(tree, new DashboardDetailsScreen { IsAnnouncement = true });
-        else if (state.StartsWith("help", StringComparison.Ordinal))
-        {
-            MainMenu menu = FrontEnd.ShowMainMenu(tree);
-            _browser = state != "help-failed";
-            HelpFeedbackScreen help = HelpFeedbackScreen.Open(menu, menu.HelpButton, new ReportContext
-            {
-                Source = ReportSource.Game, Version = "0.9.0", Platform = "Test OS / x64", Session = ReportSession.OnlineHost, Map = "Aquarius", Mode = "Story", Side = "Spy",
-            }, new ProjectLinkActions(url =>
-            {
-                _links.Add(url);
-                return _browser;
-            }, text => _copied = text), matchContinues: state == "help-match")!;
-            if (state == "help-failed") Press(help, "SuggestFeature");
-        }
         else FrontEnd.Show(tree, Account(state));
     }
 
@@ -166,11 +139,11 @@ public sealed class AccountLightSmoke : SmokeTest
 
     private void CheckPage(SceneTree tree, string state, string where, Vector2I size)
     {
-        Node page = Page(tree);
+        Node page = tree.CurrentScene!;
         bool asks = state == "prestige-confirm";
         Expect(Lit(page) == 1, where + $"{Lit(page)} items are lit");
         Expect(tree.Root.GuiGetFocusOwner() is { } focus && page.IsAncestorOf(focus), where + "nothing on the page has the focus");
-        Expect(Shown(page, "Back") && Shown(page, "TopBar") != state.StartsWith("help", StringComparison.Ordinal), where + "Back or the bar is missing");
+        Expect(Shown(page, "Back") && Shown(page, "TopBar"), where + "Back or the bar is missing");
         _problems.AddRange(LayoutCheck.BoundsProblems(page, size).Concat(LayoutCheck.Problems(page, size.X)).Select(p => where + p));
         var main = (Control)page.FindChild("PageMain", true, false);
         // A container grows past its anchors, so what counts is where it ends.
@@ -204,17 +177,13 @@ public sealed class AccountLightSmoke : SmokeTest
             "news" or "news-old" => ["Releases", "ReleaseNotes", "ReleaseLink", "AllReleases"],
             "news-loading" or "news-none" => ["ReleaseTitle", "AllReleases"],
             "announcement" => ["AnnouncementText", "FeedStatus"],
-            "announcement-none" => ["AnnouncementText"],
-            _ => ["SuggestFeature", "ExistingIssues", "Documentation", "Contribute", "Development", "PullRequests", "NewPullRequest", "SessionDetails", "CopyDetails"],
+            _ => ["AnnouncementText"],
         };
         foreach (string name in needs) Expect(Shown(page, name), where + "missing " + name);
         if (page is AccountScreen { Preview: { Status: { } status } }) Expect(words.Contains(status, StringComparison.Ordinal), where + "the message is lost");
         Expect(asks || !Shown(page, "PrestigeConfirmation"), where + "a question opened by itself");
-        Expect(Shown(page, "MatchContinues") == (state == "help-match"), where + "the running match is named at the wrong time");
-        Expect(state != "help-failed" || Shown(page, "TargetUrl") && Find<LineEdit>(page, "TargetUrl").Text == _links[^1], where + "a link that did not open cannot be copied");
         if (page.FindChild("TitleScroll", true, false) is Control titles) Expect(titles.Size.Y >= 90f, where + $"the titles have {titles.Size.Y:0} high");
         if (page.FindChild("NotesScroll", true, false) is Control { Visible: true } notes && notes.IsVisibleInTree()) Expect(notes.Size.Y >= 150f, where + $"the notes have {notes.Size.Y:0} high");
-        if (page.FindChild("LinksScroll", true, false) is ScrollContainer links) Expect(!links.GetVScrollBar().Visible, where + "the links scroll");
     }
 
     // ---- using them -------------------------------------------------------------------------------------------------
@@ -350,141 +319,7 @@ public sealed class AccountLightSmoke : SmokeTest
         DashboardDetailsScreen.ShowAnnouncement(tree);
         Press(tree, Key.Enter);
         Expect(tree.CurrentScene is MainMenu, "Back did not leave the announcement");
-        return Go(5);
-    }
-
-    private SmokeResult UseHelp(SceneTree tree)
-    {
-        if (_frames == 1) Open(tree, "help", Usual);
-        if (_frames < SettleFrames) return SmokeResult.Running;
-        var menu = (MainMenu)tree.CurrentScene!;
-        if (_frames > SettleFrames)
-        {
-            if (_frames < SettleFrames * 2) return SmokeResult.Running;
-            Expect(menu.GetNodeOrNull("HelpFeedback") is null && tree.Root.GuiGetFocusOwner() == menu.HelpButton, "help gave the focus to " + Focus(tree));
-            Expect(menu.OptionsButton!.FocusMode != Control.FocusModeEnum.None, "the menu behind help stays out of reach");
-            return Go(6);
-        }
-
-        Node help = Page(tree);
-        Expect(help is HelpFeedbackScreen, "help did not open over the menu");
-        Tabs(tree, ["Documentation", "SessionDetails", "CopyDetails", "Back", "SuggestFeature"]);
-        // The arrow keys reach everything they should and never the page behind.
-        for (int i = 0; i < 12; i++)
-        {
-            Press(tree, i % 5 == 4 ? Key.Right : Key.Down);
-            Expect(help.IsAncestorOf(tree.Root.GuiGetFocusOwner()!) && Focus(tree) != "SessionDetails", "the arrow keys went to " + Focus(tree));
-        }
-
-        _links.Clear();
-        foreach ((string name, ProjectDestination to) in new[]
-                 {
-                     ("SuggestFeature", ProjectDestination.FeatureRequest), ("ExistingIssues", ProjectDestination.Issues), ("Documentation", ProjectDestination.Documentation),
-                     ("Contribute", ProjectDestination.Contributing), ("Development", ProjectDestination.Development), ("PullRequests", ProjectDestination.PullRequests),
-                     ("NewPullRequest", ProjectDestination.NewPullRequest),
-                 })
-        {
-            Press(help, name);
-            Expect(_links[^1] == ProjectLinks.Url(to, ((HelpFeedbackScreen)help).Context), name + " went to another page");
-        }
-
-        Press(help, "CopyDetails");
-        Expect(_copied == Find<TextEdit>(help, "SessionDetails").Text && Find<Label>(help, "ActionStatus").Text == "Details copied.", "the details were not copied");
-        Expect(!LightTopBar.Step(1), "E works behind help");
-        Press(tree, Key.Escape);
-        return SmokeResult.Running;
-    }
-
-    /// <summary>Help from the pause menu of a running match on the fixture map, with a picture of the game.</summary>
-    private SmokeResult UseRound(SmokeContext context)
-    {
-        SceneTree tree = context.Tree;
-        if (_play is null)
-        {
-            Resize(tree, RoundSizes[_round]);
-            // Without this a round is drawn at 16:9 at most and stretched over the window, and the page over it as well.
-            _wide = SettingsStore.Current.Ultrawide;
-            SettingsStore.Current.Ultrawide = true;
-            bool window = DisplayServer.GetName() != "headless";
-            _play = PlayRoot.Enter(tree, new PlayConfig
-            {
-                Settings = new PlaySettings { Map = "TestBox", Bots = 0, Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline, MapRoots = [.. context.App.Options.MapRoots] },
-                Render = window, Hud = window, Audio = false, TicksPerFrame = 1,
-            });
-        }
-
-        if (_play.LoadError is { } error) return Fail(tree, "the match did not load: " + error);
-        if (!_play.IsLoaded || _play.Session?.LocalPawn is null || _play.Menu?.Menu is not { } menu)
-        {
-            _frames = 0;
-            return SmokeResult.Running;
-        }
-
-        var help = menu.GetNodeOrNull<HelpFeedbackScreen>("HelpFeedback");
-        if (_frames == SettleFrames)
-        {
-            menu.HelpActions = new ProjectLinkActions(_ => true, _ => { });
-            // The menu takes no press in its first half second.
-            if (_openedAt == 0)
-            {
-                _play.Menu!.Open();
-                _openedAt = Time.GetTicksMsec();
-            }
-
-            if (Time.GetTicksMsec() < _openedAt + 700)
-            {
-                _frames--;
-                return SmokeResult.Running;
-            }
-
-            _openedAt = 0;
-            menu.HelpButton!.EmitSignal(BaseButton.SignalName.Pressed);
-        }
-        else if (_frames == SettleFrames * 2)
-        {
-            if (help is null) return Fail(tree, "help did not open in the match");
-            Expect(Shown(help, "MatchContinues") && help.Context.Map == "TestBox", "help in a match does not know the match");
-            _tick = _play.Session!.Client.LocalTick;
-            if (DisplayServer.GetName() != "headless")
-            {
-                help.ScreenshotFolder = System.IO.Path.Combine(RenderSmokeArgs.RepoRoot, "local", "account-light-captures");
-                Press(help, "CaptureScreenshot");
-            }
-        }
-        else if (_frames == SettleFrames * 4)
-        {
-            if (help is null) return Fail(tree, "help closed by itself in the match");
-            string where = $"{RoundSizes[_round].X}x{RoundSizes[_round].Y} in a match: ";
-            if (DisplayServer.GetName() != "headless")
-            {
-                Expect(help.ScreenshotFile is not null && Shown(help, "ScreenshotPreview") && Shown(help, "ShowScreenshot"), where + "no picture of the game was saved");
-                MenuPage.Shot(tree.Root, $"account-light-round-{RoundSizes[_round].X}x{RoundSizes[_round].Y}");
-            }
-
-            _problems.AddRange(LayoutCheck.BoundsProblems(help, RoundSizes[_round]).Concat(LayoutCheck.Problems(help, RoundSizes[_round].X)).Concat(Cut(help)).Select(p => where + p));
-            Expect(Find<Control>(help, "PageMain").GetGlobalRect().End.Y <= Find<Control>(help, "Keys").GetGlobalRect().Position.Y + 1f, where + "the page ends under the keys");
-            Expect((Vector2I)tree.Root.GetVisibleRect().Size == RoundSizes[_round], where + $"the picture is {tree.Root.GetVisibleRect().Size}");
-            Expect(Lit(help) == 1, where + $"{Lit(help)} items are lit");
-            Expect(_play.Session!.Client.LocalTick > _tick, where + "help stopped the match");
-            Press(tree, Key.Escape);
-        }
-        else if (_frames == SettleFrames * 5)
-        {
-            Expect(help is null && menu.Model.Page == InGameMenuPage.Main && tree.Root.GuiGetFocusOwner() == menu.HelpButton, "Escape in help did not go back to the pause menu");
-            if (++_round < RoundSizes.Length)
-            {
-                Resize(tree, RoundSizes[_round]);
-                _frames = SettleFrames - 1;
-                return SmokeResult.Running;
-            }
-
-            _play.Session!.Stop();
-            _play.QueueFree();
-            SettingsStore.Current.Ultrawide = _wide;
-            return Finish(tree);
-        }
-
-        return SmokeResult.Running;
+        return Finish(tree);
     }
 
     private SmokeResult Fail(SceneTree tree, string problem)
@@ -494,9 +329,6 @@ public sealed class AccountLightSmoke : SmokeTest
     }
 
     // ---- looking ----------------------------------------------------------------------------------------------------
-
-    /// <summary>The page on top: help lies over the menu.</summary>
-    private static Node Page(SceneTree tree) => tree.CurrentScene!.GetNodeOrNull("HelpFeedback") ?? tree.CurrentScene!;
 
     private static ConfirmBox? Question(Node page) => page.GetChildren().OfType<ConfirmBox>().FirstOrDefault(b => !b.IsQueuedForDeletion());
 

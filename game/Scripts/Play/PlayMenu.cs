@@ -146,9 +146,9 @@ public partial class PlayMenu : Node
 
     private void MenuInput(InputEvent @event)
     {
-        if (Model.Page is InGameMenuPage.Options or InGameMenuPage.Help)
+        if (Model.Page == InGameMenuPage.Options)
         {
-            // These child screens own input and return through their Closed callback.
+            // This child screen owns input and returns through its Closed callback.
             return;
         }
 

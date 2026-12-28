@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using OpenScct.Core;
-using OpenScct.Project;
 using OpenScct.Server;
 using OpenScct.Server.Online;
 using OpenScctGame.Controls;
@@ -78,7 +77,7 @@ public sealed class InGameLightSmoke : SmokeTest
                 if (_frames == 1)
                 {
                     Open(tree, live, Ultrawide);
-                    if (live == "menu-full") _menu!.HelpButton!.GrabFocus();
+                    if (live == "menu-full") Row(_menu!, "Options").GrabFocus();
                 }
 
                 if (_frames == SettleFrames) Resize(tree, Square);
@@ -90,7 +89,7 @@ public sealed class InGameLightSmoke : SmokeTest
 
                 if (_frames < SettleFrames * 3) return SmokeResult.Running;
                 CheckPage(tree, live, "made wide again, " + live + ": ", Ultrawide);
-                if (live == "menu-full") Expect(Focus(tree) == "Help", "a new window size moved the focus to " + Focus(tree));
+                if (live == "menu-full") Expect(Focus(tree) == "Options", "a new window size moved the focus to " + Focus(tree));
                 if (++_step < 3) return Go(2);
                 _step = 0;
                 return Go(3);
@@ -185,11 +184,7 @@ public sealed class InGameLightSmoke : SmokeTest
         var menu = new InGameMenu
         {
             Now = () => 2,
-            HelpContext = new ReportContext
-            {
-                Map = _map, Mode = "story",
-                Session = context.Net == InGameMenuNet.None ? ReportSession.Offline : context.IAmServer ? ReportSession.OnlineHost : ReportSession.OnlineClient,
-            },
+            Match = new CurrentMatch(false, _map, "story"),
         };
         menu.Model.Open(context, 0);
         menu.Acted += _acted.Add;
@@ -244,9 +239,9 @@ public sealed class InGameLightSmoke : SmokeTest
         string[] rows = [.. page.FindChildren("*", nameof(Button), true, false).OfType<LightRow>().Where(r => r.IsVisibleInTree()).Select(r => r.Name.ToString())];
         string[]? expected = state switch
         {
-            "menu-full" => ["Back", "ChangeGear", "SwitchTeam", "StrategicMap", "Options", "Help", "Resign", "ReturnToLobby", "QuitSession"],
-            "menu-offline" => ["Back", "ChangeGear", "StrategicMap", "Options", "Help", "QuitSession"],
-            "menu-tutorial" => ["Back", "Options", "Help", "QuitSession"],
+            "menu-full" => ["Back", "ChangeGear", "SwitchTeam", "StrategicMap", "Options", "Resign", "ReturnToLobby", "QuitSession"],
+            "menu-offline" => ["Back", "ChangeGear", "StrategicMap", "Options", "QuitSession"],
+            "menu-tutorial" => ["Back", "Options", "QuitSession"],
             "quit-offline" or "quit-host" or "quit-guest" => ["Cancel", "EndSession", "QuitGame"],
             "lobby" => ["Cancel", "ReturnToLobby"],
             "resign" => ["Cancel", "Resign"],
@@ -470,7 +465,7 @@ public sealed class InGameLightSmoke : SmokeTest
 
         if (_root?.LoadError is { } error) return SmokeResult.Fail("the round did not load: " + error);
         double waited = context.ElapsedSeconds - _stepAt;
-        if (_step == 14)
+        if (_step == 12)
         {
             // The round is gone here.
             if (waited < 0.8) return SmokeResult.Running;
@@ -538,37 +533,27 @@ public sealed class InGameLightSmoke : SmokeTest
                 Expect(menu.Model.Page == InGameMenuPage.Main && Focus(tree) == "Options", "Options came back to " + Focus(tree));
                 break;
             case 7:
-                Row(menu, "Help").GrabFocus();
-                Press(tree, Key.Enter);
-                Expect(menu.GetNodeOrNull("HelpFeedback") is HelpFeedbackScreen, "Help did not open");
-                break;
-            case 8:
-                MenuPage.Shot(tree.Root, "ingame-light-real-help");
-                Press(tree, Key.Escape);
-                break;
-            case 9:
-                Expect(menu.Model.Page == InGameMenuPage.Main && Focus(tree) == "Help", "Help came back to " + Focus(tree));
                 Press(tree, Key.Escape);
                 Expect(!play.IsOpen && root.Controls!.Enabled && !menu.IsVisibleInTree(), "Escape did not give the game back");
                 Press(tree, Key.Escape);
                 break;
-            case 10:
+            case 8:
                 Expect(Focus(tree) == "Back", "the menu opened again on " + Focus(tree));
                 Row(menu, "QuitSession").GrabFocus();
                 Press(tree, Key.Enter);
                 Expect(menu.Model.Page == InGameMenuPage.ConfirmQuit && Focus(tree) == "Cancel", "leaving did not ask");
                 break;
-            case 11:
+            case 9:
                 MenuPage.Shot(tree.Root, "ingame-light-real-quit");
                 Press(tree, Key.Escape);
                 Expect(menu.Model.Page == InGameMenuPage.Main && Focus(tree) == "QuitSession", "Escape in the question came back to " + Focus(tree));
                 Press(tree, Key.Enter);
                 break;
-            case 12:
+            case 10:
                 Expect(menu.Model.Page == InGameMenuPage.ConfirmQuit || menu.Model.Page == InGameMenuPage.Main, "an unexpected page " + menu.Model.Page);
                 if (menu.Model.Page == InGameMenuPage.Main) Press(tree, Key.Enter);
                 break;
-            case 13:
+            case 11:
                 Press(tree, Key.Down);
                 Expect(Focus(tree) == "EndSession", "Down went to " + Focus(tree));
                 Press(tree, Key.Enter);

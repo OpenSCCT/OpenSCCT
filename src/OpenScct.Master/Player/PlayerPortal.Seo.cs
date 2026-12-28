@@ -20,7 +20,7 @@ internal sealed partial class PlayerPortal
     [
         "/", "/download", "/community", "/projects/godot", "/projects/unreal", "/improvements", "/mods", "/progress",
         "/projects/pc/decomp", "/projects/ps2/decomp", "/tools", "/servers", "/leaderboards", "/players", "/matches",
-        "/changelog", "/help", "/legal", "/wiki", "/wiki/game", "/wiki/editor",
+        "/changelog", "/legal", "/wiki", "/wiki/game", "/wiki/editor",
     ];
 
     private void MapSeo(WebApplication app)

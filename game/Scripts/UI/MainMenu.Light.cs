@@ -205,7 +205,6 @@ public partial class MainMenu
         Link("Demos", "Demos", () => FrontEnd.ShowDemos(GetTree()));
         Link("BotProfiles", "Bot profiles", () => BotLibraryPanel.Open(this));
         Link("Content", "Maps and content", () => FrontEnd.ShowContent(GetTree()));
-        HelpButton = Link("HelpFeedbackButton", "Help and feedback", () => HelpFeedbackScreen.Open(this, HelpButton, actions: HelpActions));
         if (MenuFlythrough.HasSwitch)
         {
             _flythroughs = Link("Flythroughs", MenuFlythrough.SwitchText, MenuFlythrough.Switch);

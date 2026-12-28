@@ -37,8 +37,8 @@ internal sealed partial class PlayerPortal
             .Append("<div class=\"wiki-area-grid\">");
         AppendWikiAreaCard(body, "game", "Game wiki", "PLAY OPENSCCT", "Install the game, learn each role, choose your equipment and join or host a session.", "Browse game guides", "/web/assets/mark.svg");
         AppendWikiAreaCard(body, "editor", "Editor wiki", "CREATE MAPS", "Set up the map editor, build a layout, add objectives and lighting, then test and share your map.", "Browse editor guides", "/web/assets/mark-editor.svg");
-        body.Append("</div><section class=\"wiki-help panel\"><h2>Need a hand?</h2><p>Get help with a problem or suggest a documentation correction.</p>")
-            .Append(Link("/help", "Help & feedback →", "text-link")).Append("</section></div>");
+        body.Append("</div><section class=\"wiki-help panel\"><h2>Need a hand?</h2><p>Checks for installation, connection, content and settings problems.</p>")
+            .Append(Link("/wiki/troubleshooting", "Troubleshooting guide →", "text-link")).Append("</section></div>");
         return Show(c, "OpenSCCT wiki", "wiki", body.ToString(),
             description: "Guides to OpenSCCT: installation, spy and mercenary gameplay, gadgets, hosting, controls and map editing.");
     }
@@ -96,9 +96,10 @@ internal sealed partial class PlayerPortal
             foreach (WikiContent.Article article in group) AppendWikiCard(body, article);
             body.Append("</div></section>");
         }
-        body.Append("<section class=\"wiki-help panel\"><h2>Further help</h2><p>Troubleshooting and documentation corrections.</p><div class=\"button-row\">")
+        body.Append("<section class=\"wiki-help panel\"><h2>Further help</h2><p>")
+            .Append(editor ? "Find problems in a map before you share it." : "Checks for installation, connection, content and settings problems.").Append("</p><div class=\"button-row\">")
             .Append(Link(editor ? "/wiki/editor-testing#check" : "/wiki/troubleshooting", editor ? "Map checks →" : "Troubleshooting →", "text-link"))
-            .Append(Link("/help", "Help & feedback →", "text-link")).Append("</div></section></div>");
+            .Append("</div></section></div>");
         return Show(c, editor ? "OpenSCCT Editor wiki" : "OpenSCCT game wiki", "wiki", body.ToString(), editorTheme: editor, description: editor
             ? "OpenSCCT Editor guides to map projects, geometry, objectives, lighting and playtesting for Spies vs. Mercenaries maps."
             : "OpenSCCT guides to installation, spy and mercenary roles, equipment, movement, online sessions and player stats.");

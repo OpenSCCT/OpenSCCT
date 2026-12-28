@@ -20,7 +20,6 @@ and project updates. Sign in with the Discord identity you use in the game to ma
 | Improvements | Browse OpenSCCT features with screenshots and links to their details. |
 | Updates | Read published release notes. |
 | Wiki | Search on-site gameplay, setup, hosting and map-editor guides without signing in. |
-| Help & feedback | Find guides, suggest improvements and contribute changes. |
 | My account | Manage your name, privacy, sign-ins, prestige, unlocked cosmetics and title. |
 
 **Join** opens `openscct://join/<server-id>`. On Windows, run the launcher once to register the handler;
@@ -51,13 +50,10 @@ The old `/progress` address redirects to this page.
 The **Wiki** at `/wiki` opens separate **Game wiki** (`/wiki/game`) and **Editor wiki** (`/wiki/editor`) areas.
 Each area's search and category filters stay within its own guides, run on the server and work without JavaScript.
 Game pages retain the green branding; editor pages use the editor's blue palette, logo and favicon.
-Articles have section navigation, area breadcrumbs and related guides; download, help and feature pages link
+Articles have section navigation, area breadcrumbs and related guides; download and feature pages link
 directly to the relevant article. Existing article URLs and bookmarked category searches still work.
 The map editor is still in early development;
 the guides describe its current workflow without promising a public editor download.
-
-The **Help & feedback** page includes task-based guide links and expandable answers for joining, accounts,
-missing stats and downloads.
 
 **Updates** combines stable public GitHub releases for the game and Editor on one page, newest first.
 Game entries use green branding; Editor entries use blue branding and an Editor changelog title.
@@ -67,12 +63,6 @@ product has newer releases. Search covers both products. Each feed refreshes at 
 and keeps its own last successful results if GitHub is unavailable. Drafts, prereleases and content-storage
 releases are excluded; both full GitHub release archives stay linked. The in-game changelog API continues
 to return game releases.
-
-### Help and contributions
-
-The public `/help` page links to setup guides, GitHub issues and contribution instructions.
-Anyone can read these resources. Submitting a feature suggestion or opening a pull request requires
-signing in to GitHub.
 
 ### Profile privacy
 
@@ -155,7 +145,7 @@ The page does not run tests or read repository files on a request; its content a
 
 Articles and categories live in `src/OpenScct.Master/Web/WikiContent.cs`; each category belongs to the `game` or
 `editor` area. `Player/PlayerPortal.Wiki.cs` renders the area selector, scoped indexes, filters and articles.
-The article's category determines its area navigation and branding. Keep article and section IDs stable so links from Help, Download
+The article's category determines its area navigation and branding. Keep article and section IDs stable so links from Download
 and Improvements remain useful. New gameplay claims should be checked against the owning source and guides;
 editor claims should also be checked against the current `OpenSCCT-Editor` project. Keep player instructions
 self-contained and use related article links rather than sending readers to source documentation.

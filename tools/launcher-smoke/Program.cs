@@ -105,7 +105,7 @@ internal static class Program
             foreach (float scale in new[] { 1f, 1.5f, 2f })
             {
                 using var fixture = new Fixture(new Scenario("ready", true, true, "PLAY"));
-                CaptureDialogs(fixture, scale, output, settingsOnly: true);
+                CaptureDialogs(fixture, scale, output);
             }
             SettingsScopeChecks();
             Inspect(() => Check(_networkAttempts == 0, "Settings captures made no HTTP requests."));
@@ -503,16 +503,10 @@ internal static class Program
         : scenario.Editor && scenario.Name != "editor-busy-game"
         ? scenario.Name == "editor-update" ? "0.2.55" : EditorVersion.ToString()
         : scenario.Name is "fresh" or "game-update" or "game-downloading" or "old-client" ? LatestVersion.ToString() : InstalledVersion.ToString();
-    private static void CaptureDialogs(Fixture fixture, float scale, string output, bool settingsOnly = false)
+    private static void CaptureDialogs(Fixture fixture, float scale, string output)
     {
         Assembly assembly = MainType.Assembly;
         using var http = new HttpClient(new NoNetworkHandler());
-        Type contextType = assembly.GetType("OpenScct.Project.ReportContext", true)!;
-        object context = Activator.CreateInstance(contextType)!;
-        contextType.GetProperty("Source")!.SetValue(context,
-            Enum.Parse(assembly.GetType("OpenScct.Project.ReportSource", true)!, "Launcher"));
-        contextType.GetProperty("LauncherVersion")!.SetValue(context, "0.8.37");
-        contextType.GetProperty("InstalledGameVersion")!.SetValue(context, InstalledVersion.ToString());
         Type paletteType = assembly.GetType("OpenScct.Launcher.App.ThemePalette", true)!;
         object editorPalette = paletteType.GetProperty("Editor")!.GetValue(null)!;
         object unrealPalette = paletteType.GetProperty("Unreal")!.GetValue(null)!;
@@ -522,14 +516,12 @@ internal static class Program
         var dialogs = new (string Type, object?[] Args, Size Minimum, bool Editor, bool Unreal)[]
         {
             ("SettingsForm", [new LauncherSettings(), fixture.Layout, null, "Vulkan", false, 1, null], new Size(460, 360), false, false),
-            ("HelpForm", [context, null, null, null, null], new Size(480, 420), false, false),
             ("SettingsForm", [new LauncherSettings { SelectedProduct = "Editor" }, editorFixture.Layout, editorPalette, "Vulkan", false, 1, null], new Size(460, 360), true, false),
-            ("HelpForm", [context, (Func<string, bool>)(_ => false), (Action<string>)(_ => { }), editorPalette, EditorVersion.ToString()], new Size(480, 420), true, false),
             ("SettingsForm", [unrealSettings, unrealFixture.Layout, unrealPalette, "Vulkan", false, 1, null], new Size(460, 360), false, true),
         };
-        foreach (var dialog in dialogs.Where(d => !settingsOnly || d.Type == "SettingsForm"))
+        foreach (var dialog in dialogs)
         {
-            foreach (bool minimum in dialog.Type == "SettingsForm" ? new[] { false, true } : new[] { true })
+            foreach (bool minimum in new[] { false, true })
             {
                 Type type = assembly.GetType("OpenScct.Launcher.App." + dialog.Type, true)!;
                 using Form form = (Form)Activator.CreateInstance(type, BindingFlags.Public | Hidden, null, dialog.Args, null)!;
@@ -564,24 +556,12 @@ internal static class Program
                             scrolling |= parent is ScrollableControl { AutoScroll: true };
                         if (!scrolling) Check(IsInClient(host, button), label + " fixed action is visible: " + button.Text);
                     }
-                    if (!dialog.Editor && dialog.Type == "HelpForm")
-                    {
-                        Check(!Walk(host).OfType<Button>().Any(c => c.Text.Contains("bug", StringComparison.OrdinalIgnoreCase)), label + " game help omits bug reporting");
-                        Check(Walk(host).OfType<Button>().Any(c => c.Name == "FeatureRequest"), label + " offers feature suggestions");
-                    }
-                    if (dialog.Editor && dialog.Type == "HelpForm")
-                    {
-                        Button report = Walk(host).OfType<Button>().Single(c => c.Name == "EditorBugReport");
-                        typeof(Button).GetMethod("OnClick", Hidden)!.Invoke(report, [EventArgs.Empty]);
-                        Check(Walk(host).OfType<TextBox>().Single(c => c.Name == "SelectedLink").Text.StartsWith("https://github.com/OpenSCCT/OpenSCCT-Editor/issues/new", StringComparison.Ordinal), label + " editor reports route to editor repository");
-                        Check(Walk(host).OfType<TextBox>().Single(c => c.Name == "ReportDetails").Text.Contains("Editor version: " + EditorVersion, StringComparison.Ordinal), label + " report details include editor version");
-                    }
-                    if (dialog.Type == "SettingsForm" && dialog.Unreal) InspectUnrealSettings(host, unrealFixture.Layout, label);
-                    else if (dialog.Type == "SettingsForm") InspectSettings(host, dialog.Editor ? editorFixture.Layout : fixture.Layout, dialog.Editor, label);
+                    if (dialog.Unreal) InspectUnrealSettings(host, unrealFixture.Layout, label);
+                    else InspectSettings(host, dialog.Editor ? editorFixture.Layout : fixture.Layout, dialog.Editor, label);
                 });
                 foreach (Control control in controls) form.Controls.Add(control);
                 host.Hide();
-                if (dialog.Type == "SettingsForm" && dialog.Unreal)
+                if (dialog.Unreal)
                 {
                     Walk(form).OfType<CheckBox>().Single(c => c.Name == "IncludeUnrealPreviewReleases").Checked = true;
                     CheckBox startup = Walk(form).OfType<CheckBox>().Single(c => c.Name == "CheckForUnrealUpdatesOnStart");
@@ -602,7 +582,7 @@ internal static class Program
                             label + " Unreal settings never change the Godot game's renderer or monitor");
                     });
                 }
-                else if (dialog.Type == "SettingsForm")
+                else
                 {
                     CheckBox preview = Walk(form).OfType<CheckBox>().Single(c => c.Name == (dialog.Editor ? "IncludeEditorPreviewReleases" : "IncludePreviewReleases"));
                     CheckBox startup = Walk(form).OfType<CheckBox>().Single(c => c.Name == (dialog.Editor ? "CheckForEditorUpdatesOnStart" : "CheckForUpdatesOnStart"));

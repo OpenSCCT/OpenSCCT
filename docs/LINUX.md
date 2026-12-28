@@ -220,7 +220,7 @@ The package smoke requires `xvfb-run`, `xauth`, `desktop-file-validate` and the 
 network. `--smoke-ui` opens temporary test windows and exits; set `OPENSCCT_LAUNCHER_SMOKE_OUTPUT` to
 save screenshots. These checks do not replace a complete graphical desktop/gameplay test with live releases.
 
-`tools/linux/smoke.sh` checks boot, TestBox and help feedback against the exported executable. It also starts
+`tools/linux/smoke.sh` checks boot and TestBox against the exported executable. It also starts
 `linux-setup` with an empty data directory to check the first-run instructions for building from Steam.
 These tests cover the bundled runtime, simulation and loopback networking and can run offline.
 

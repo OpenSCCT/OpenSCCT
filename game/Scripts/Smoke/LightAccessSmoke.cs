@@ -34,7 +34,6 @@ internal sealed class LightAccessSmoke : SmokeTest
         ("results", t => FrontEnd.ShowResults(t, ResultsLightSmoke.PlainResult()).SkipBanner()),
         ("account", t => FrontEnd.Show(t, AccountLightSmoke.Account("signed-in"))),
         ("news", t => FrontEnd.Show(t, new DashboardDetailsScreen())),
-        ("help", t => FrontEnd.Show(t, new HelpFeedbackScreen())),
         ("options", t => FrontEnd.ShowOptions(t)),
         ("training", t => FrontEnd.Show(t, new TutorialsScreen())),
         ("tips", t => FrontEnd.Show(t, new TipsScreen())),

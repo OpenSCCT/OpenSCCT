@@ -46,7 +46,6 @@ internal sealed partial class MainWindow
             "mods" => "M4,15 L15,4 L20,9 L9,20 L3,21 Z M12,7 L17,12",
             "settings" => "M3,6 L21,6 M3,12 L21,12 M3,18 L21,18 M8,3 L8,9 M16,9 L16,15 M10,15 L10,21",
             "web" => "M2,12 A10,10 0 1 0 22,12 A10,10 0 1 0 2,12 M12,2 C6,7 6,17 12,22 C18,17 18,7 12,2 M2,12 L22,12",
-            "help" => "M2,12 A10,10 0 1 0 22,12 A10,10 0 1 0 2,12 M8.5,9 C8.5,4.5 16.5,4.5 16,9 C16,12 12,12 12,15 M12,17 L12,18",
             "folder" => "M2,5 L9,5 L11,8 L22,8 L22,20 L2,20 Z",
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };

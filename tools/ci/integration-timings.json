@@ -194,7 +194,7 @@
   "Online.DemoCheckpointTests.SeekingFromTheMinuteCheckpointRestoresWorldAndContinuesTheRecording": 20,
   "Online.EditorChangelogTests.CombinedPageOrdersBothProductsAndLinksToEachLatestExpandedUpdate": 3,
   "Online.EditorChangelogTests.EditorFailureKeepsItsLastGoodNotesAndRetriesIndependentlyOfGame": 1,
-  "Online.HelpPageTests.HelpIsPublicAndLinksToFeatureSuggestions": 4,
+  "Online.HelpPageTests.HelpPagesAreGoneAndPublishedScreenshotsStay": 4,
   "Online.HelpPageTests.ReceiptCleanupOnlyExpiresOldRowsInExistingDatabases": 1,
   "Online.HonestPlayersTests.AFullLobbyBehindOneAddressGetsInAtOnce": 100,
   "Online.HonestPlayersTests.ALongStallOfTheServerOrAGameCostsNobodyHisPlace": 66,

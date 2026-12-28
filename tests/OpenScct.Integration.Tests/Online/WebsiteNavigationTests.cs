@@ -274,7 +274,7 @@ public sealed class WebsiteNavigationTests
             var guides = new HashSet<string>(StringComparer.Ordinal);
             var assets = new HashSet<string>(StringComparer.Ordinal);
             foreach (string route in new[] { "/", "/community", "/projects/ps2", "/projects/pc", "/projects/godot", "/projects/unreal",
-                "/progress", "/mods", "/tools", "/legal", "/projects/ps2/decomp", "/projects/pc/decomp", "/help", "/download", "/improvements", "/leaderboards", "/wiki", "/wiki/game", "/wiki/editor" })
+                "/progress", "/mods", "/tools", "/legal", "/projects/ps2/decomp", "/projects/pc/decomp", "/download", "/improvements", "/leaderboards", "/wiki", "/wiki/game", "/wiki/editor" })
             {
                 string html = await http.GetStringAsync(route, ct);
                 Assert.Contains("href=\"/wiki\"", html, StringComparison.Ordinal);
@@ -345,10 +345,6 @@ public sealed class WebsiteNavigationTests
                 Assert.Contains("https://github.com/OpenSCCT/scct-decomp/", page, StringComparison.Ordinal);
             }
             Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync("/projects/unknown", ct)).StatusCode);
-            string help = await http.GetStringAsync("/help", ct);
-            Assert.Contains("<details>", help, StringComparison.Ordinal);
-            Assert.Contains("/wiki/troubleshooting", help, StringComparison.Ordinal);
-            Assert.DoesNotContain("/blob/main/docs/README.md", help, StringComparison.Ordinal);
             string invalid = await http.GetStringAsync("/leaderboards?sort=%3Cscript%3E&page=invalid", ct);
             Assert.Contains("<option value=\"xp\" selected>", invalid, StringComparison.Ordinal);
             Assert.DoesNotContain("<script>", invalid, StringComparison.Ordinal);
