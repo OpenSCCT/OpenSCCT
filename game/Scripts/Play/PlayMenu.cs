@@ -441,7 +441,13 @@ public partial class PlayMenu : Node
     /// <summary>Back to the menus: online the visit ends (a host's server with it); offline the match stops and the main menu opens.</summary>
     private void Leave()
     {
-        SceneTree tree = GetTree();
+        if (GetParent() is { } scene) LeavePlay(scene, Session);
+    }
+
+    /// <summary>Leaves the play scene <paramref name="scene"/>, also when its load failed before it had a menu.</summary>
+    internal static void LeavePlay(Node scene, PlaySession? session)
+    {
+        SceneTree tree = scene.GetTree();
         OpenScctGame.Controls.Pointer.Mode = global::Godot.Input.MouseModeEnum.Visible;
         if (tree.Root.GetNodeOrNull<OnlineService>(OnlineService.NodeName) is { Client: not null } online)
         {
@@ -449,12 +455,11 @@ public partial class PlayMenu : Node
             return;
         }
 
-        Node? scene = GetParent();
-        Session?.Stop();
-        if (scene?.GetNodeOrNull<OpenScctGame.Tutorials.InteractiveLessonCoach>(OpenScctGame.Tutorials.InteractiveLessonCoach.NodeName) is not null)
+        session?.Stop();
+        if (scene.GetNodeOrNull<OpenScctGame.Tutorials.InteractiveLessonCoach>(OpenScctGame.Tutorials.InteractiveLessonCoach.NodeName) is not null)
             TutorialsScreen.Show(tree);
         else FrontEnd.ShowMainMenu(tree);
-        if (scene is not null && GodotObject.IsInstanceValid(scene) && !scene.IsQueuedForDeletion())
+        if (GodotObject.IsInstanceValid(scene) && !scene.IsQueuedForDeletion())
         {
             scene.QueueFree();
         }

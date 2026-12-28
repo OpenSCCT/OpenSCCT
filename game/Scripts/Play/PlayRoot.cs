@@ -297,12 +297,33 @@ public partial class PlayRoot : Node3D
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or SvMapFormatException or IOException or InvalidDataException
             or InvalidOperationException or ArgumentException or UnauthorizedAccessException)
         {
-            LoadError = ex.Message;
-            GD.PushError($"Could not start play on '{Config.Settings.Map}': {ex.Message}");
-            _status.Text = $"Could not start play on '{Config.Settings.Map}': {ex.Message}";
+            FailPlay(ex.Message, $"Could not start play on '{Config.Settings.Map}': {ex.Message}");
         }
 
         LoadSeconds = watch.Elapsed.TotalSeconds;
+    }
+
+    /// <summary>
+    /// Ends play with an error on the screen. The in-game menu may not exist yet and does not open on a stopped
+    /// session, so the pointer goes back and <see cref="_Input"/> takes Escape.
+    /// </summary>
+    private void FailPlay(string error, string status)
+    {
+        LoadError = error;
+        IsLoaded = false;
+        if (Controls is { } controls) controls.Enabled = false;
+        OpenScctGame.Controls.Pointer.Release();
+        if (_status is not null) _status.Text = status.TrimEnd('.') + ". Press Escape to leave.";
+        GD.PushError(status);
+    }
+
+    public override void _Input(InputEvent @event)
+    {
+        if (LoadError is null || Menu is { IsOpen: true } || IsQueuedForDeletion()) return;
+        if (@event is not (InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape } or
+            InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B or JoyButton.Start })) return;
+        GetViewport().SetInputAsHandled();
+        PlayMenu.LeavePlay(this, Session);
     }
 
     private void FinishLoading()
@@ -919,22 +940,17 @@ public partial class PlayRoot : Node3D
 
         if (Config.Demo is null && session.Client.State is OpenScct.Server.EClientState.Disconnected or OpenScct.Server.EClientState.Rejected)
         {
-            LoadError = session.LoginError ?? session.Client.RejectReason ?? session.Client.Connection?.CloseReason ?? "Connection closed";
-            IsLoaded = false;
+            string reason = session.LoginError ?? session.Client.RejectReason ?? session.Client.Connection?.CloseReason ?? "Connection closed";
             session.Stop();
-            if (_status is not null) _status.Text = $"Could not play '{Config.Settings.Map}': {LoadError}. Press Escape to leave.";
-            GD.PushError("Play connection failed: " + LoadError);
+            FailPlay(reason, $"Could not play '{Config.Settings.Map}': {reason}");
             return;
         }
 
         if (Config.Render && SmokeRenderCache.UsesVolume(session.Client.World.Level)
             && ResponsiveSmokeRenderer.UnsupportedReason is { } rendererError)
         {
-            LoadError = rendererError;
-            IsLoaded = false;
             session.Stop();
-            if (_status is not null) _status.Text = rendererError;
-            GD.PushError(rendererError);
+            FailPlay(rendererError, rendererError);
             return;
         }
 
