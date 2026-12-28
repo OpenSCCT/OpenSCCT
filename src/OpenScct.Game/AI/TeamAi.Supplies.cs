@@ -4,6 +4,7 @@ using OpenScct.Core.Engine;
 using OpenScct.Core.Uc;
 using OpenScct.Game.Equipment;
 using OpenScct.Game.SBase;
+using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
@@ -15,6 +16,14 @@ public sealed partial class TeamAi
     private float _giftSelectAt = -10f;
     private float _holdSince = -100f;
     private float _holdRestUntil = -100f;
+
+    private float _heldAgainAt = -100f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: a helper this near is waited for once more")]
+    private const float HoldAgainRange = 220f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: within 20 degrees of a mate's front, inside what the mate search takes")]
+    private const float FacedSlope = 0.36f;
 
     /// <summary>Ticks stood still for a mate on his way to help (diagnostics).</summary>
     public int HeldTicks { get; private set; }
@@ -110,16 +119,24 @@ public sealed partial class TeamAi
     /// </summary>
     private bool HoldForHelper(SBasePawn pawn, float now, ref AiPlan plan)
     {
-        if (now < _holdRestUntil || pawn.Physics != EPhysics.PHYS_Walking || now - _bot.HurtAt < TeamAiK.HoldQuietSeconds || EnemyClose(pawn) ||
+        if (pawn.Physics != EPhysics.PHYS_Walking || now - _bot.HurtAt < TeamAiK.HoldQuietSeconds || EnemyClose(pawn) ||
             _bot.Brain is null or MercAi { Goal: not (MercAi.GGuard or MercAi.GErrand or MercAi.GInvestigate) } or MercAi { ErrandAtWork: true } or
                 SpyAi { AtTerminal: true } or SpyAi { InMelee: true } or SpyAi { Goal: SpyAi.GShock or SpyAi.GEvade or SpyAi.GHide } or RouteAi ||
             _bot.Gadgets.Active != SpyGadgetAct.None ||
             !Pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal) || Helper(pawn) is not { } helper) return false;
+        if (now < _holdRestUntil)
+        {
+            if (now - _heldAgainAt < TeamAiK.HoldRestSeconds || NavFollower.Horizontal(helper.Location - pawn.Location) > HoldAgainRange) return false;
+            // He came late but is here now: worth stopping once more.
+            _heldAgainAt = _holdSince = _holdRestUntil = now;
+        }
+
         if (now - _holdSince > TeamAiK.HoldSeconds + 1f || now < _holdSince) _holdSince = now;
         if (now - _holdSince > TeamAiK.HoldSeconds)
         {
             // He does not get here: on with the round for a while.
             _holdRestUntil = now + TeamAiK.HoldRestSeconds;
+            _holdSince = -100f;
             return false;
         }
 
@@ -130,8 +147,7 @@ public sealed partial class TeamAi
         // slow step the helper's way turns it.
         LookAt(pawn, helper.Location, ref plan);
         int yaw = NavFollower.YawTo(pawn.Location, helper.Location);
-        if (pawn is SPawnAttaque && NavFollower.YawError(pawn.Rotation.Yaw & 0xFFFF, yaw) > TeamAiK.BodyFacingTolerance &&
-            NavFollower.Horizontal(helper.Location - pawn.Location) > TeamAiK.MenuClosest)
+        if (pawn is SPawnAttaque && NavFollower.YawError(pawn.Rotation.Yaw & 0xFFFF, yaw) > TeamAiK.BodyFacingTolerance)
         {
             plan.Tolerance = 2500;
             plan.Keys.BT_Up = 1;
