@@ -62,6 +62,7 @@ public sealed class HubHost : IDisposable
         OpenScct.Server.Online.HostAccount? hostAccount = null, bool loopbackOnly = false)
     {
         ArgumentNullException.ThrowIfNull(maps);
+        HostIdentity.KeepIn(HostIdentity.DefaultPath);
         LiteNetLibTransport udp = LiteNetLibTransport.Listen(port, HubK.DefaultMaxPlayers + 8, loopbackOnly: loopbackOnly);
         try
         {

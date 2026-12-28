@@ -113,7 +113,6 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
     private readonly MapCatalog _maps;
     private NetConnection? _connection;
     private LoadingBeats? _loading;
-    private readonly bool _relayed;
     private bool _disposed;
 
     /// <summary>
@@ -126,7 +125,6 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
         ArgumentNullException.ThrowIfNull(transport);
         ArgumentNullException.ThrowIfNull(serverAddress);
         _transport = transport;
-        _relayed = serverAddress.StartsWith(LiteNetLibTransport.RelayScheme, StringComparison.OrdinalIgnoreCase);
         _ownsTransport = ownsTransport;
         Settings = settings ?? new ClientSettings();
         _maps = Settings.Maps ?? MapCatalog.CreateDefault();
@@ -486,7 +484,7 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
                 if (State == EClientState.Connecting)
                 {
                     connection.ControlChannel?.Send(ControlMessage.Proof(Settings.Key?.AnswerChallenge(message.Text ?? string.Empty, connection.Salt,
-                        Online.KeyAudience.Of(Settings.ServerId, _relayed ? null : _transport.RemoteAddress(connection.RemoteEndpoint)))));
+                        Online.KeyAudience.Of(Settings.ServerId, _transport.RemoteAddress(connection.RemoteEndpoint)))));
                 }
 
                 break;

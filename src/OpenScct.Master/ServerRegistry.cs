@@ -195,6 +195,23 @@ internal sealed class ServerRegistry
     }
 
     /// <summary>
+    /// Whether an address a host names is handed to players: an IPv4 address must be the one the host comes from, so
+    /// nobody can send players' games knocking at someone else's door. An IPv6 address must be a public one.
+    /// </summary>
+    public static bool IsOwnCandidate(string text, IPAddress publicIp)
+    {
+        if (!IPEndPoint.TryParse(text, out IPEndPoint? at) || at.Port == 0)
+        {
+            return false;
+        }
+
+        IPAddress own = publicIp.IsIPv4MappedToIPv6 ? publicIp.MapToIPv4() : publicIp;
+        return at.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+            ? at.Address.Equals(own)
+            : (at.Address.GetAddressBytes()[0] & 0xE0) == 0x20;
+    }
+
+    /// <summary>
     /// Applies a heartbeat from <paramref name="from"/>: a new record (null id) or an update of the record the id and
     /// host token name. Returns null with an error when the id is unknown, the token is wrong or a limit is reached.
     /// </summary>

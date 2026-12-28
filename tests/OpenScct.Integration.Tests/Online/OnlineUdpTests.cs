@@ -330,6 +330,7 @@ public sealed class OnlineUdpTests
         JoinResponse join = await browser.JoinAsync(entry.Id, ct);
         Assert.Null(join.Direct);
         Assert.Null(join.PunchToken);
+        Assert.Empty(join.Candidates);
         OnlineClient player = JoinListed(rig, browser, entry, OnlineRig.ClientSettings("Player", 0), ConnectPath.Auto);
         Assert.True(rig.RunUntil(() => player.State == OnlineClientState.Lobby, 20), string.Join(" / ", player.ConnectLog) + " " + player.Error);
         Assert.Equal(ConnectKind.Relay, player.ConnectedVia!.Kind);
@@ -397,8 +398,9 @@ public sealed class OnlineUdpTests
         static string Kinds(JoinTarget t) => string.Join(",", t.Attempts.Select(a => (a.IsLan ? "lan" : "") + a.Kind));
         Assert.Equal("Direct,Intro,Relay", Kinds(JoinTarget.FromJoin(join with { Reachability = Reachability.Direct })));
         Assert.Equal("Intro,Relay", Kinds(JoinTarget.FromJoin(join with { Reachability = Reachability.NeedsIntro })));
-        Assert.Equal("Relay", Kinds(JoinTarget.FromJoin(join with { Reachability = Reachability.RelayOnly })));
-        Assert.Equal("lanDirect,Direct,Relay", Kinds(JoinTarget.FromJoin(join with { Reachability = Reachability.RelayOnly, SameNetwork = true })));
+        Assert.Equal("Intro,Relay", Kinds(JoinTarget.FromJoin(join with { Reachability = Reachability.RelayOnly })));
+        Assert.Equal("lanDirect,Direct,Intro,Relay", Kinds(JoinTarget.FromJoin(join with { Reachability = Reachability.RelayOnly, SameNetwork = true })));
+        Assert.Equal("Direct,Direct,Intro,Relay", Kinds(JoinTarget.FromJoin(join with { Reachability = Reachability.Direct, Candidates = ["203.0.113.7:40001", "no address"] })));
         Assert.Equal("Relay", Kinds(JoinTarget.FromJoin(join with { Reachability = Reachability.Direct }, ConnectPath.Relay)));
         Assert.Equal("relay://198.51.100.1:28881/00000000000000cd", JoinTarget.FromJoin(join, ConnectPath.Relay).Attempts[0].Address);
         Assert.Equal("example.org:28888", JoinTarget.FromAddress("example.org").Attempts[0].Address);

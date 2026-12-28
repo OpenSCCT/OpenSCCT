@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
 using OpenScct.Net;
 using OpenScct.Net.Discovery;
 
@@ -39,9 +40,9 @@ public sealed record JoinAttempt(ConnectKind Kind, string Address, string? Intro
 }
 
 /// <summary>
-/// Where a client joins and the attempts to get there, in order (docs/ONLINE.md, "Joining"): a typed address or a LAN
-/// answer is one direct attempt; a listed server's join answer gives, by its reachability, the host's own network
-/// address when the player shares its router, the public address, a NAT punch and the relay.
+/// Where a client joins and the ways to get there (docs/ONLINE.md, "Joining"): a typed address or a LAN answer is one
+/// direct way; a listed server's join answer gives, by its reachability, the host's own network address when the player
+/// shares its router, the public addresses, a NAT punch and the relay. All of them are tried at once (<see cref="Plan"/>).
 /// </summary>
 public sealed class JoinTarget
 {
@@ -69,6 +70,44 @@ public sealed class JoinTarget
 
     /// <summary>The master's id for a listed server (from its join answer), or null for a typed address.</summary>
     public string? MasterId { get; init; }
+
+    /// <summary>The server's fingerprint as the master gave it: no other server is accepted. Null: whoever answers.</summary>
+    public string? HostKey { get; init; }
+
+    /// <summary>The direct ways get this much of a start before the relay is asked (none when nothing else is likely to work).</summary>
+    public float RelayDelaySeconds { get; init; }
+
+    /// <summary>Where the address itself answers, a punch would only bother the introducer.</summary>
+    public float PunchDelaySeconds { get; init; }
+
+    /// <summary>All UDP ways as one plan for <see cref="LiteNetLibTransport.Open"/>, or null for a caller's own transport.</summary>
+    public ConnectPlan? Plan()
+    {
+        if (CustomTransport is not null)
+        {
+            return null;
+        }
+
+        var routes = new List<ConnectRoute>();
+        JoinAttempt? punch = null;
+        foreach (JoinAttempt a in Attempts)
+        {
+            if (a.Kind == ConnectKind.Intro)
+            {
+                punch = a;
+                continue;
+            }
+
+            routes.Add(a.Kind == ConnectKind.Relay
+                ? new ConnectRoute(RouteKind.Relay, a.Address, RelayDelaySeconds)
+                : new ConnectRoute(a.IsLan ? RouteKind.Lan : RouteKind.Direct, a.Address));
+        }
+
+        return new ConnectPlan(routes, HostKey, punch?.Introducer, punch?.PunchToken) { PunchDelaySeconds = PunchDelaySeconds };
+    }
+
+    /// <summary>What a direct connection takes on a line of 250 ms, and a lost packet more.</summary>
+    private const float DirectStartSeconds = 0.6f;
 
     /// <summary>A typed "host", "host:port" or "[v6]:port" address (port 28888 when none is given).</summary>
     public static JoinTarget FromAddress(string address)
@@ -107,6 +146,15 @@ public sealed class JoinTarget
             direct.Add(new JoinAttempt(ConnectKind.Direct, d));
         }
 
+        var more = new List<JoinAttempt>();
+        foreach (string candidate in join.Candidates)
+        {
+            if (more.Count < MasterApi.MaxCandidates && candidate != join.Direct && IPEndPoint.TryParse(candidate, out _))
+            {
+                more.Add(new JoinAttempt(ConnectKind.Direct, candidate));
+            }
+        }
+
         JoinAttempt? intro = join.Introducer is { Length: > 0 } i && join.PunchToken is { Length: > 0 } token
             ? new JoinAttempt(ConnectKind.Intro, join.Direct ?? string.Empty, i, token)
             : null;
@@ -127,6 +175,7 @@ public sealed class JoinTarget
         {
             case ConnectPath.Direct:
                 attempts.AddRange(direct);
+                attempts.AddRange(more);
                 break;
             case ConnectPath.Intro:
                 Add(intro);
@@ -143,6 +192,9 @@ public sealed class JoinTarget
                             attempts.AddRange(direct);
                         }
 
+                        // The host's router is a strict one, but the player's may still let the punch in.
+                        attempts.AddRange(more);
+                        Add(intro);
                         Add(relay);
                         break;
                     case Reachability.NeedsIntro:
@@ -151,11 +203,13 @@ public sealed class JoinTarget
                             attempts.AddRange(direct);
                         }
 
+                        attempts.AddRange(more);
                         Add(intro);
                         Add(relay);
                         break;
                     default:
                         attempts.AddRange(direct);
+                        attempts.AddRange(more);
                         Add(intro);
                         Add(relay);
                         break;
@@ -171,6 +225,9 @@ public sealed class JoinTarget
             ProtocolHash = protocol,
             Map = join.Map,
             MasterId = join.ServerId.Length > 0 ? join.ServerId : null,
+            HostKey = HostIdentity.IsFingerprint(join.HostKey) ? join.HostKey : null,
+            PunchDelaySeconds = join.SameNetwork || join.Reachability is not (Reachability.NeedsIntro or Reachability.RelayOnly) ? DirectStartSeconds / 2 : 0f,
+            RelayDelaySeconds = join.Reachability == Reachability.RelayOnly && !join.SameNetwork ? 0f : DirectStartSeconds,
         };
     }
 }

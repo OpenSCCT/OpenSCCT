@@ -331,18 +331,22 @@ and keeps each other player's volume and mute by name.
 
 ## Joining
 
-A client joins through a `JoinTarget`: an address someone typed or the LAN search found (one direct attempt), the
-listen host's loopback, or a listed server's join answer from the master, which gives the attempts in order:
+A client joins through a `JoinTarget`: an address someone typed or the LAN search found (one direct way), the
+listen host's loopback, or a listed server's join answer from the master, which gives several ways:
 
-| Reachability (master's probes) | Attempts |
+| Reachability (master's probes) | Ways |
 |---|---|
-| direct | the host's own addresses when the player shares its public address (3 s each), the public address, a NAT punch, the relay |
+| direct | the host's own addresses when the player shares its public address, the public address, a NAT punch, the relay |
 | needs intro | (own addresses), a NAT punch, the relay |
-| relay only | (own addresses), the relay |
+| relay only | (own addresses), a NAT punch, the relay |
 
-The player can force one path (server browser: Connect Auto, Direct, NAT punch, Relay). An attempt fails on no
-answer (10 s), a failed punch (5 s) or a relay error, and the next one starts; a refusal by the server ends the
-join with its reason. What players read:
+The join answer's `candidates` add the outside port the introducer saw, a router's port mapping and IPv6 addresses. All ways
+are tried at the same time and the first that answers carries the game (an intentional OpenSCCT deviation). The relay is
+asked 0.6 s later than the others, or at once for a relay-only host. A better way takes over later without a break.
+[Encrypted connections and paths](../spec/net/secure-transport.md) has the rules.
+
+The player can force one path (server browser: Connect Auto, Direct, NAT punch, Relay). The ways have 10 s to give a
+connection. A refusal by the server ends the join with its reason. What players read:
 
 | Situation | Message |
 |---|---|
@@ -353,6 +357,7 @@ join with its reason. What players read:
 | password | This server needs a password. / Wrong password. |
 | banned | You are banned from this server: reason |
 | kicked | the admin's reason |
+| another server at the address | Could not reach X (tried direct, NAT punch, relay; Another server answered at this address). |
 | unreachable | Could not reach X (tried direct, NAT punch, relay; no answer). |
 | master down | Could not reach the master server at host: ... |
 | private master | The master server is private and needs an invite key. / The invite key was refused. |
@@ -360,10 +365,10 @@ join with its reason. What players read:
 
 ### Connecting
 
-A UDP server checks a new address before it gives it a slot (`LiteNetLibTransport.Admission.cs`, `ConnectionCookie`;
-an OpenSCCT addition). It answers the first request with a cookie made from the address, the time and a secret, and
-keeps nothing. The game sends the request again with the cookie. A replayed packet with a forged sender never gets
-that far. It costs an honest player one round trip. A lost packet is sent again after half a second.
+Every UDP connection is encrypted ([secure-transport.md](../spec/net/secure-transport.md)). A server checks a new address
+before it gives it a slot (`SecureLinks`, `ConnectionCookie`; an OpenSCCT addition). It answers the first hello with a
+cookie made from the address, the time and a secret. It keeps nothing. The game sends the hello again with the
+cookie. A replayed packet with a forged sender never gets that far. It costs an honest player one round trip.
 
 Limits, all counted in `NetGuardStats`:
 
@@ -373,11 +378,11 @@ Limits, all counted in `NetGuardStats`:
 | peers from one address still logging in | 8, only when every slot is taken | its oldest one makes room for a newcomer from elsewhere. While a slot is free nobody waits |
 | relayed players still logging in | the slots less 4 | the relay's next datagram asks again |
 | a peer that never logs in | 30 s | dropped; the login itself already had 15 s |
-| builds from before the check | 4, 2 for one address | they get in far enough to be told their version differs |
+| builds from before encryption | 4, 2 for one address | they get in far enough to be told their version differs |
 
 Players on this PC are not limited. Relayed players all come from the relay's address, so no limit per address applies
 to them at the server. The master counts them by their own addresses. A full lobby of 24 behind one address on a
-250 ms line with 3 % loss is in after about 4 s (`HonestPlayersTests`).
+250 ms line with 3 % loss is in after about 3 s (`HonestPlayersTests`).
 
 A server that is full or refuses the address says so at once. Names are looked up off the main thread.
 
@@ -398,7 +403,7 @@ HTTP API (`MasterApi`, JSON camelCase, enums as text). With invite keys set, eve
 | `POST /api/v1/servers/heartbeat` | a host's info every 30 s; the first gets an id and a host token, later ones must send both |
 | `GET /api/v1/servers?protocol=&content=&kind=` | the listed servers (filter by build and map content hashes); `kind=hub` lists hubs instead of game servers; the master's trusted servers come first |
 | `GET /api/v1/servers/{id}` | one server, listed or not (join by server id) |
-| `POST /api/v1/servers/{id}/join` | how to reach it: public address, own addresses (same network only), a punch token, a relay token |
+| `POST /api/v1/servers/{id}/join` | how to reach it: public address, own addresses (same network only), a punch token, a relay token, the host's key and its other addresses |
 | `DELETE /api/v1/servers/{id}?hostToken=` | unlist now (listings lapse 90 s after the last heartbeat) |
 | `GET /api/v1/status` | versions, notices, counts (health check); optional `announcement` contains the admin's public website/game-menu announcement |
 | `GET /api/v1/changelog` | cached stable release notes: `entries` (`tag`, `name`, `published`, `notes`, `url`) and `unavailable`; shares the website's release cache, requires no account token, follows normal invite-key rules |
@@ -971,7 +976,8 @@ Main menu, Create a Session (docs/MENUS.md): the match (map, mode, rules, passwo
 revenge, random map, voice in lobby) and the hosting: name, port, the master to list on, listing on or off, UPnP,
 recording demos (each round into the player's demos folder, docs/DEMOS.md). The game
 runs the same `OnlineServer` on its own thread (`ListenHost`), the host's own player over loopback and everyone
-else over UDP. UPnP (Godot's `Upnp`, rl:net.upnp) maps the game port for 24 h and the host log says whether it worked,
+else over UDP. The router is asked for the port with PCP and NAT-PMP first (`PortControl`, 1.75 s at most, off the main
+thread; an OpenSCCT addition). Without an answer UPnP (Godot's `Upnp`, rl:net.upnp) maps the game port for 24 h and the host log says whether it worked,
 naming the port to forward by hand when not. Routine registration, trust confirmation and reachability checks also
 stay in the host/server log; player chat keeps gameplay notices, admin announcements, warnings and update notices.
 With a master set, the host also registers for punches and the relay,
@@ -1225,13 +1231,9 @@ dotnet run --project src/OpenScct.Server.Cli -- --online --master http://127.0.0
   still shows the address.
 - A server learns each player's address, for bans, even through the relay (its `NewSession` frame). Hiding it needs a
   stand-in address from the master that bans can still use.
-- LiteNetLib lets a newer connect request from a connected player's exact address and port replace his connection. The
-  cookie does not cover that, since it happens before the request reaches this code. A forger has to know the port.
-
-- Packets carry a per-connection salt but no encryption or signature (docs/NETCODE-M0.md): someone who can see the
-  traffic can still forge packets.
-- Hosts are not authenticated beyond tokens and invite keys; players prove their own key pair (rl:ac.bans), which a
-  player can make anew, as he can reset his install id. Signed releases (rl:ac.release) are later work.
+- A server someone joins by address is taken with whatever key it shows (trust on first use). Players prove their own key
+  pair (rl:ac.bans), which a player can make anew, as he can reset his install id. Signed releases (rl:ac.release) are later
+  work.
 - The relay forwards LiteNetLib unconnected messages on LiteNetLib's receive threads; localhost tests do not establish its
   VPS throughput or latency. Measure both with real carrier-grade NAT clients.
 - The symmetric NAT test compares two ports of the same master address; a NAT that keeps the port for one

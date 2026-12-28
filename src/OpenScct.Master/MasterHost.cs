@@ -448,6 +448,16 @@ public sealed class MasterHost : IAsyncDisposable
             return "The heartbeat is too large.";
         }
 
+        if (r.HostKey is not null && !HostIdentity.IsFingerprint(r.HostKey))
+        {
+            return "The host key is not a fingerprint.";
+        }
+
+        if (r.Candidates.Count > MasterApi.MaxCandidates || r.Candidates.Any(c => c.Length > 64))
+        {
+            return "The heartbeat names too many addresses.";
+        }
+
         foreach (string lan in r.LanAddresses)
         {
             if (lan.Length > 64)
@@ -568,6 +578,8 @@ public sealed class MasterHost : IAsyncDisposable
                 ServerId = r.Id,
                 Direct = r.Last.HideAddress ? null : LiteNetLibTransport.FormatEndPoint(r.DirectEndpoint),
                 LanAddresses = same ? r.Last.LanAddresses : [],
+                HostKey = r.Last.HostKey,
+                Candidates = Candidates(r, natFresh),
                 SameNetwork = same,
                 Reachability = Registry.Classify(r),
                 Introducer = punch is null ? null : IntroducerAddress,
@@ -578,6 +590,27 @@ public sealed class MasterHost : IAsyncDisposable
                 RequireAccounts = r.Last.RequireAccounts,
             };
         }
+    }
+
+    /// <summary>
+    /// The host's further addresses: the outside port its router gave it, as the introducer saw it (it answers players
+    /// whose own router is too strict for a punch when the host's is a loose one), and the ones it named itself.
+    /// </summary>
+    private static string[] Candidates(ServerRecord r, bool natFresh)
+    {
+        var list = new List<string>();
+        if (r.Last.HideAddress)
+        {
+            return [];
+        }
+
+        if (natFresh && !r.NatExternal!.Equals(r.DirectEndpoint))
+        {
+            list.Add(LiteNetLibTransport.FormatEndPoint(r.NatExternal));
+        }
+
+        list.AddRange(r.Last.Candidates.Where(c => ServerRegistry.IsOwnCandidate(c, r.PublicIp) && !list.Contains(c)));
+        return list.Take(MasterApi.MaxCandidates).ToArray();
     }
 
     public async ValueTask DisposeAsync()

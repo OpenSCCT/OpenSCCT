@@ -1,9 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
-using System.Threading.Tasks;
+using System.Threading;
 using LiteNetLib;
-using LiteNetLib.Utils;
 
 namespace OpenScct.Net;
 
@@ -20,8 +19,8 @@ public sealed partial class LiteNetLibTransport
     public const int MaxPeersPerAddress = 64;
 
     /// <summary>
-    /// While a slot is free nobody waits for one. When all are taken, an address with more than this many peers that
-    /// have not logged in loses its oldest to a newcomer from elsewhere.
+    /// While a slot is free nobody waits for one. When all are taken, an address with more than this many connections
+    /// that have not logged in loses its oldest to a newcomer from elsewhere.
     /// </summary>
     public const int MaxStrangersPerAddress = 8;
 
@@ -39,48 +38,26 @@ public sealed partial class LiteNetLibTransport
     /// <summary>Most of the time between two polls that counts towards <see cref="StrangerSeconds"/>: a map load does not.</summary>
     private const long MaxPollGapMilliseconds = 250;
 
-    /// <summary>Cookies a client takes from one server before it gives up.</summary>
-    private const int MaxChallenges = 5;
+    /// <summary>Key agreements at once. Each takes a few milliseconds of a pool thread; a full lobby arriving together waits a moment for its turn.</summary>
+    private const int MaxHandshakesAtOnce = 8;
 
-    /// <summary>A LiteNetLib peer, or a client's connection on its way to being one.</summary>
-    private sealed class RemotePeer
+    /// <summary>A build from before encryption, connected through LiteNetLib to be told that its version differs.</summary>
+    private sealed class LegacyPeer
     {
-        public LiteNetPeer? Peer { get; set; }
+        public required LiteNetPeer Peer { get; init; }
 
-        /// <summary>Client side: where to connect, once the name was looked up.</summary>
-        public IPEndPoint? Target { get; set; }
-
-        public Task<IPEndPoint>? Lookup { get; set; }
-
-        public int Challenges { get; set; }
-
-        public bool Connected { get; set; }
-
-        /// <summary>Server side: the address as the limits count it.</summary>
-        public IPAddress? Address { get; init; }
-
-        public bool Legacy { get; init; }
-
-        public bool Admitted { get; set; }
+        public required IPAddress Address { get; init; }
 
         public long Since { get; init; }
-
-        public bool RoundTripKnown { get; set; }
-
-        public int Beats { get; set; }
     }
 
-    private readonly ConnectionCookie _cookie = new();
-    private readonly List<int> _lookups = new();
     private readonly List<int> _strangers = new();
-    private readonly Dictionary<int, string> _failures = new();
-    private readonly NetDataWriter _request = new();
     private long _lastPoll = -1;
     private long _polledMilliseconds;
     private long _strangerSweepAt;
 
     /// <summary>
-    /// Set by a server that calls <see cref="Admit"/> for every player it lets in: peers it never admits make room
+    /// Set by a server that calls <see cref="Admit"/> for every player it lets in: connections it never admits make room
     /// when it is full (<see cref="MaxStrangersPerAddress"/>) and are dropped after <see cref="StrangerSeconds"/>.
     /// </summary>
     public bool RequiresAdmission { get; set; }
@@ -97,277 +74,187 @@ public sealed partial class LiteNetLibTransport
     /// <summary>Client: forgets the relay's last error (one that passes, such as a host that is loading a map).</summary>
     public void ClearRelayError()
     {
-        LastRelayError = null;
-        LastRelayErrorCode = 0;
+        lock (_gate)
+        {
+            LastRelayError = null;
+            LastRelayErrorCode = 0;
+        }
     }
 
     public void Admit(EndpointId endpoint)
     {
-        if (_peers.TryGetValue(endpoint.Value, out RemotePeer? peer))
+        lock (_gate)
         {
-            peer.Admitted = true;
-        }
-        else if (_routes.TryGetValue(endpoint.Value, out RelayRoute? route))
-        {
-            route.Admitted = true;
-        }
-    }
-
-    public int LoadingBeats(EndpointId endpoint) =>
-        _peers.TryGetValue(endpoint.Value, out RemotePeer? peer) ? peer.Beats
-        : _routes.TryGetValue(endpoint.Value, out RelayRoute? route) ? route.Beats : 0;
-
-    public Action? LoadingBeatSender(EndpointId endpoint)
-    {
-        if (_peers.TryGetValue(endpoint.Value, out RemotePeer? remote) && remote.Peer is { } peer)
-        {
-            // LiteNetLib's peers may be used from any thread.
-            return () =>
+            if (_byId.TryGetValue(endpoint.Value, out SecureLink? link))
             {
-                if (!_disposed && peer.ConnectionState == ConnectionState.Connected)
-                {
-                    peer.Send(LoadingBeat.Datagram, DeliveryMethod.Unreliable);
-                }
-            };
-        }
-
-        if (_routes.TryGetValue(endpoint.Value, out RelayRoute? route) && route.IsClient)
-        {
-            var frame = new byte[RelayFrames.ClientHeaderBytes + LoadingBeat.Datagram.Length];
-            LoadingBeat.Datagram.CopyTo(frame.AsSpan(RelayFrames.WriteTokenHeader(frame, RelayFrames.ClientData, route.Token)));
-            IPEndPoint relay = route.Relay;
-            return () =>
-            {
-                if (!_disposed)
-                {
-                    _manager.SendUnconnectedMessage(frame, relay);
-                }
-            };
-        }
-
-        return null;
-    }
-
-    public long LinkRoundTripMicros(EndpointId endpoint) =>
-        _peers.TryGetValue(endpoint.Value, out RemotePeer? remote) && remote is { RoundTripKnown: true, Peer: { } peer }
-            ? peer.RoundTripTime * 1000L
-            : -1;
-
-    public string? EndpointFailure(EndpointId endpoint) => _failures.GetValueOrDefault(endpoint.Value);
-
-    // ---- client -------------------------------------------------------------------------------------------------
-
-    /// <summary>Sends a connection request, with the cookie the server asked for if any.</summary>
-    private LiteNetPeer? Request(RemotePeer state, ReadOnlySpan<byte> cookie)
-    {
-        _request.Reset();
-        _request.Put(_key);
-        _request.Put(ConnectionCookie.Marker);
-        _request.Put(ConnectionCookie.Version);
-        _request.Put(cookie);
-        state.Peer = _manager.Connect(state.Target!, _request);
-        return state.Peer;
-    }
-
-    /// <summary>
-    /// A connection this side asked for ended. When the server only wants the cookie back it goes on under the same
-    /// endpoint id (true); a refusal with a text is kept for the player.
-    /// </summary>
-    private bool AnsweredChallenge(int id, LiteNetPeer peer, in DisconnectInfo info)
-    {
-        if (!_peers.TryGetValue(id, out RemotePeer? state) || state.Target is null || !ReferenceEquals(state.Peer, peer))
-        {
-            return false;
-        }
-
-        ReadOnlySpan<byte> data = info.AdditionalData is { } reader ? reader.GetRemainingBytesSpan() : default;
-        if (state.Connected || info.Reason != DisconnectReason.ConnectionRejected || data.Length < 2 || data[0] != ConnectionCookie.Marker)
-        {
-            if (!state.Connected && info.Reason == DisconnectReason.ConnectionRejected)
-            {
-                _failures[id] = "The server refused the connection.";
-            }
-
-            return false;
-        }
-
-        if (data[1] == ConnectionCookie.Challenge && data.Length == 2 + ConnectionCookie.Bytes && state.Challenges < MaxChallenges)
-        {
-            state.Challenges++;
-            if (Request(state, data[2..]) is { } next)
-            {
-                next.Tag = id;
-                return true;
-            }
-        }
-
-        _failures[id] = data[1] == ConnectionCookie.Refused && data.Length > 2
-            ? System.Text.Encoding.UTF8.GetString(data[2..Math.Min(data.Length, 2 + ConnectionCookie.MaxTextBytes)])
-            : "The server refused the connection.";
-        return false;
-    }
-
-    /// <summary>Starts the connections whose host name has been looked up since the last poll.</summary>
-    private void FinishLookups()
-    {
-        for (int i = _lookups.Count - 1; i >= 0; i--)
-        {
-            int id = _lookups[i];
-            if (!_peers.TryGetValue(id, out RemotePeer? state) || state.Lookup is not { } lookup)
-            {
-                _lookups.RemoveAt(i);
-                continue;
-            }
-
-            if (!lookup.IsCompleted)
-            {
-                continue;
-            }
-
-            _lookups.RemoveAt(i);
-            state.Lookup = null;
-            if (lookup.IsCompletedSuccessfully)
-            {
-                state.Target = lookup.Result;
-                if (Request(state, []) is { } peer)
-                {
-                    peer.Tag = id;
-                    continue;
-                }
-            }
-
-            _ = lookup.Exception;
-            _failures[id] = "The server's address could not be found.";
-            _gonePeers.Add(id);
-        }
-    }
-
-    // ---- server -------------------------------------------------------------------------------------------------
-
-    private void Requested(LiteConnectionRequest request)
-    {
-        IPEndPoint from = request.RemoteEndPoint;
-        if (!request.Data.TryGetString(out string? key) || key != _key)
-        {
-            Refuse(request, null);
-            return;
-        }
-
-        ReadOnlySpan<byte> rest = request.Data.GetRemainingBytesSpan();
-        bool legacy = rest.Length < 2 || rest[0] != ConnectionCookie.Marker;
-        bool limited = LimitLoopback || !IPAddress.IsLoopback(from.Address);
-        IPAddress address = ConnectionCookie.AddressKey(from.Address);
-        if (!legacy && !_cookie.Check(from, rest[2..], NowMilliseconds))
-        {
-            Guards.Count(NetGuard.CookieAsked);
-            request.RejectForce(_cookie.ChallengeFor(from, NowMilliseconds));
-            return;
-        }
-
-        if (AcceptFilter?.Invoke(from) == false)
-        {
-            Refuse(request, legacy ? null : "The server refused the connection.");
-            return;
-        }
-
-        if (legacy)
-        {
-            if (LegacyPeers(null) >= MaxLegacyPeers || (limited && LegacyPeers(address) >= MaxLegacyPeersPerAddress))
-            {
-                Guards.Count(NetGuard.LegacyPeers);
-                Refuse(request, null);
+                link.Admitted = true;
                 return;
             }
         }
-        else if (ConnectionCount >= _maxConnections && !MakeRoom(address))
-        {
-            Refuse(request, "The server is full.");
-            return;
-        }
-        else if (limited && Count(address, strangers: false) >= MaxPeersPerAddress)
-        {
-            Guards.Count(NetGuard.PeersPerAddress);
-            Refuse(request, "Too many players are connected from your address.");
-            return;
-        }
 
-        if (request.Accept() is not { } peer)
-        {
-            return;
-        }
-
-        int id = _nextId++;
-        peer.Tag = id;
-        _peers[id] = new RemotePeer { Peer = peer, Address = address, Legacy = legacy, Since = _polledMilliseconds, Connected = true };
+        // A connection without encryption never carries a player.
+        Disconnect(endpoint);
     }
 
-    private void Refuse(LiteConnectionRequest request, string? text)
+    public int LoadingBeats(EndpointId endpoint)
     {
-        request.RejectForce(ConnectionCookie.RefusalText(text ?? string.Empty));
+        lock (_gate)
+        {
+            return _byId.TryGetValue(endpoint.Value, out SecureLink? link) ? link.Beats : 0;
+        }
+    }
+
+    public Action? LoadingBeatSender(EndpointId endpoint)
+    {
+        lock (_gate)
+        {
+            if (!_byId.TryGetValue(endpoint.Value, out SecureLink? link))
+            {
+                return null;
+            }
+
+            return () =>
+            {
+                lock (_gate)
+                {
+                    if (!_disposed && _byId.ContainsKey(link.Id))
+                    {
+                        _links.SendBeat(link);
+                    }
+                }
+            };
+        }
+    }
+
+    public long LinkRoundTripMicros(EndpointId endpoint)
+    {
+        lock (_gate)
+        {
+            return _byId.TryGetValue(endpoint.Value, out SecureLink? link) && link.Active is { } path ? path.RoundTrip : -1;
+        }
+    }
+
+    // ---- encrypted connections ------------------------------------------------------------------------------------
+
+    /// <summary>Decides about the hellos that proved their address since the last poll.</summary>
+    private void TakeHellos()
+    {
+        lock (_gate)
+        {
+            while (_links.Accepting.Count < MaxHandshakesAtOnce && _links.TryTakePending(out PendingHello hello))
+            {
+                Decide(hello);
+            }
+        }
+    }
+
+    private void Decide(in PendingHello hello)
+    {
+        IPEndPoint from = hello.From.EndPoint;
+        bool relayed = hello.From.Kind == PathKind.RelayHost;
+        IPAddress address = ConnectionCookie.AddressKey(from.Address);
+        bool limited = !relayed && (LimitLoopback || !IPAddress.IsLoopback(from.Address));
+        if (!relayed && AcceptFilter?.Invoke(from) == false)
+        {
+            _links.Refuse(hello.From, hello.Core, "The server refused the connection.");
+            return;
+        }
+
+        if (_links.Links.Count + _links.Accepting.Count >= _maxConnections && !MakeRoom(relayed ? null : address))
+        {
+            _links.Refuse(hello.From, hello.Core, "The server is full.");
+            return;
+        }
+
+        if (limited && Count(address, strangers: false) >= MaxPeersPerAddress)
+        {
+            Guards.Count(NetGuard.PeersPerAddress);
+            _links.Refuse(hello.From, hello.Core, "Too many players are connected from your address.");
+            return;
+        }
+
+        // One that waits gets no answer: it says hello again every half second, and by then someone has logged in or been
+        // dropped. Relayed players all come from the relay's one address, so no limit per address can apply; the
+        // master limits them per player's address and per server. They leave a few slots to direct players.
+        if (RequiresAdmission && relayed && RelayedStrangers() >= Math.Max(MaxLegacyPeers, _maxConnections - MaxLegacyPeers))
+        {
+            Guards.Count(NetGuard.RelayStrangersWait);
+            return;
+        }
+
+        SecureLinks.Acceptance acceptance = _links.Begin(hello, _nextId++, relayed ? null : address, _polledMilliseconds);
+        ThreadPool.UnsafeQueueUserWorkItem(static work => work.Owner.Agree(work.Acceptance), (Owner: this, Acceptance: acceptance), preferLocal: false);
+    }
+
+    private void Agree(SecureLinks.Acceptance acceptance)
+    {
+        _links.Agree(acceptance);
+        lock (_gate)
+        {
+            if (!_disposed && _links.Finish(acceptance, NowMicros) is { } link)
+            {
+                _byId[link.Id] = link;
+            }
+        }
     }
 
     /// <summary>
-    /// The server is full: drops the oldest peer that never logged in of the address that has the most of them, when
-    /// they are too many to be a group of players and the newcomer is from elsewhere.
+    /// The server is full: drops the oldest direct connection that never logged in of the address that has the most of
+    /// them, when they are too many to be a group of players and the newcomer (null: relayed) is from elsewhere.
     /// </summary>
-    private bool MakeRoom(IPAddress newcomer)
+    private bool MakeRoom(IPAddress? newcomer)
     {
         if (!RequiresAdmission)
         {
             return false;
         }
 
-        int oldest = 0;
+        SecureLink? oldest = null;
         int most = MaxStrangersPerAddress;
-        foreach (KeyValuePair<int, RemotePeer> p in _peers)
+        foreach (SecureLink link in _links.Links)
         {
-            if (p.Value is { Admitted: false, Legacy: false, Address: { } address } && !address.Equals(newcomer) &&
-                Count(address, strangers: true) is var n && (n > most || (n == most && oldest > 0 && p.Key < oldest)))
+            if (link is { Admitted: false, Counted: { } address } && !address.Equals(newcomer) &&
+                Count(address, strangers: true) is var n && (n > most || (n == most && oldest is not null && link.Id < oldest.Id)))
             {
                 most = n;
-                oldest = p.Key;
+                oldest = link;
             }
         }
 
-        if (oldest == 0)
+        if (oldest is null)
         {
             return false;
         }
 
         Guards.Count(NetGuard.StrangerMadeRoom);
-        Disconnect(new EndpointId(oldest));
+        Disconnect(new EndpointId(oldest.Id));
         return true;
     }
 
     /// <summary>A client on one address of this machine, so a test can be two addresses.</summary>
     internal static LiteNetLibTransport CreateClientOn(IPAddress address)
     {
-        var transport = new LiteNetLibTransport(DefaultConnectionKey, maxConnections: 1) { LoopbackOnly = true };
+        var transport = new LiteNetLibTransport(DefaultConnectionKey, maxConnections: 1, identity: null, wire: null) { LoopbackOnly = true };
         transport._manager.Start(address, IPAddress.IPv6Loopback, 0);
+        transport._timer.Change(TickMilliseconds, TickMilliseconds);
         return transport;
     }
 
-    private int LegacyPeers(IPAddress? address)
-    {
-        int n = 0;
-        foreach (RemotePeer p in _peers.Values)
-        {
-            if (p.Legacy && (address is null || address.Equals(p.Address)))
-            {
-                n++;
-            }
-        }
-
-        return n;
-    }
-
-    /// <summary>Checked peers of an address (or of all), only those not let in yet when <paramref name="strangers"/> is set.</summary>
+    /// <summary>Direct connections of an address (or of all), only those not let in yet when <paramref name="strangers"/> is set.</summary>
     private int Count(IPAddress? address, bool strangers)
     {
         int n = 0;
-        foreach (RemotePeer p in _peers.Values)
+        foreach (SecureLink link in _links.Links)
         {
-            if (!p.Legacy && p.Address is not null && (!strangers || !p.Admitted) && (address is null || address.Equals(p.Address)))
+            if (link.Counted is { } counted && (!strangers || !link.Admitted) && (address is null || address.Equals(counted)))
+            {
+                n++;
+            }
+        }
+
+        foreach (SecureLinks.Acceptance a in _links.Accepting)
+        {
+            if (a.Counted is { } counted && (address is null || address.Equals(counted)))
             {
                 n++;
             }
@@ -376,32 +263,117 @@ public sealed partial class LiteNetLibTransport
         return n;
     }
 
-    /// <summary>
-    /// Relay sessions of players nobody let in yet leave a few slots to direct players. They all come from the relay's
-    /// one address, so no limit per address can apply; the master limits them per player's address and per server.
-    /// </summary>
-    private bool TooManyRelayStrangers()
+    private int RelayedStrangers()
     {
-        if (!RequiresAdmission)
-        {
-            return false;
-        }
-
         int n = 0;
-        foreach (int id in _hostSessions.Values)
+        foreach (SecureLink link in _links.Links)
         {
-            if (!_routes[id].Admitted)
+            if (link is { IsServer: true, Counted: null, Admitted: false })
             {
                 n++;
             }
         }
 
-        return n >= Math.Max(MaxLegacyPeers, _maxConnections - MaxLegacyPeers);
+        return n;
+    }
+
+    // ---- builds from before encryption ---------------------------------------------------------------------------
+
+    /// <summary>
+    /// A LiteNetLib connection request. This build sends one only to learn whether an older build runs at an address.
+    /// An older one gets in far enough for its login to be answered with "different version".
+    /// </summary>
+    private void Requested(LiteConnectionRequest request)
+    {
+        IPEndPoint from = request.RemoteEndPoint;
+        if (!request.Data.TryGetString(out string? key) || key != _key || AcceptFilter?.Invoke(from) == false)
+        {
+            request.RejectForce();
+            return;
+        }
+
+        ReadOnlySpan<byte> rest = request.Data.GetRemainingBytesSpan();
+        if (rest.Length >= 2 && rest[0] == ConnectionCookie.Marker)
+        {
+            if (rest[1] >= ConnectionCookie.Version)
+            {
+                request.RejectForce();
+            }
+            else
+            {
+                request.RejectForce(ConnectionCookie.RefusalText(ControlMessage.VersionMismatchText));
+            }
+
+            return;
+        }
+
+        bool limited = LimitLoopback || !IPAddress.IsLoopback(from.Address);
+        IPAddress address = ConnectionCookie.AddressKey(from.Address);
+        if (LegacyCount >= MaxLegacyPeers || (limited && LegacyPeers(address) >= MaxLegacyPeersPerAddress))
+        {
+            Guards.Count(NetGuard.LegacyPeers);
+            request.RejectForce();
+            return;
+        }
+
+        if (request.Accept() is { } peer)
+        {
+            int id;
+            lock (_gate)
+            {
+                id = _nextId++;
+            }
+
+            peer.Tag = id;
+            _peers[id] = new LegacyPeer { Peer = peer, Address = address, Since = _polledMilliseconds };
+        }
+    }
+
+    private int LegacyCount => _peers.Count + _legacyRoutes.Count;
+
+    private int LegacyPeers(IPAddress address)
+    {
+        int n = 0;
+        foreach (LegacyPeer p in _peers.Values)
+        {
+            if (address.Equals(p.Address))
+            {
+                n++;
+            }
+        }
+
+        return n;
+    }
+
+    /// <summary>A relay's datagram that is not encrypted: an old build's, which starts with the network layer's own first byte.</summary>
+    private void ReceivedLegacyRelayed(IPEndPoint relay, uint session, ReadOnlySpan<byte> payload)
+    {
+        if (payload.Length == 0 || payload[0] != PacketHeader.Magic)
+        {
+            return;
+        }
+
+        var key = new SessionKey(new IPEndPoint(relay.Address, relay.Port), session);
+        if (!_legacySessions.TryGetValue(key, out int id))
+        {
+            if (LegacyCount >= MaxLegacyPeers)
+            {
+                Guards.Count(NetGuard.LegacyPeers);
+                return;
+            }
+
+            id = _nextId++;
+            _legacySessions[key] = id;
+            _legacyRoutes[id] = new LegacyRoute { Relay = key.Relay, Session = session };
+        }
+
+        _legacyRoutes[id].LastReceived = NowMicros;
+        Enqueue(payload, id);
     }
 
     private void CountPolledTime()
     {
-        long now = NowMilliseconds;
+        long now = NowMicros / 1000;
         if (_lastPoll >= 0)
         {
             _polledMilliseconds += Math.Min(now - _lastPoll, MaxPollGapMilliseconds);
@@ -410,7 +382,7 @@ public sealed partial class LiteNetLibTransport
         _lastPoll = now;
     }
 
-    /// <summary>Drops the peers that connected and never became players.</summary>
+    /// <summary>Drops the connections that never became players.</summary>
     private void DropStrangers()
     {
         if (!RequiresAdmission || _polledMilliseconds < _strangerSweepAt)
@@ -420,19 +392,22 @@ public sealed partial class LiteNetLibTransport
 
         _strangerSweepAt = _polledMilliseconds + 500;
         long since = _polledMilliseconds - StrangerMilliseconds;
-        foreach (KeyValuePair<int, RemotePeer> p in _peers)
+        lock (_gate)
         {
-            if (!p.Value.Admitted && p.Value.Since < since)
+            foreach (SecureLink link in _links.Links)
             {
-                _strangers.Add(p.Key);
+                if (link is { IsServer: true, Admitted: false } && link.Since < since)
+                {
+                    _strangers.Add(link.Id);
+                }
             }
         }
 
-        foreach (int id in _hostSessions.Values)
+        foreach (KeyValuePair<int, LegacyPeer> p in _peers)
         {
-            if (_routes[id] is { Admitted: false } route && route.Since < since)
+            if (p.Value.Since < since)
             {
-                _strangers.Add(id);
+                _strangers.Add(p.Key);
             }
         }
 
