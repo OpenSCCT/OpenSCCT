@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Core.Uc;
@@ -140,12 +141,7 @@ public sealed partial class DoorAi
             return false;
         }
 
-        _door = door;
-        _hitAt = hit.Location;
-        var n = new FVector(hit.Normal.X, hit.Normal.Y, 0f);
-        _hitNormal = n.Size() > 0.3f ? n.SafeNormal() : (pawn.Location - hit.Location).SafeNormal();
-        _hitNormal.Z = 0f;
-        _tries = 0;
+        TakeDoor(pawn, door, hit, _crossFrom, _crossTo);
         if (PendingOpening(door))
         {
             Enter(Phase.Wait, now);
@@ -171,6 +167,46 @@ public sealed partial class DoorAi
 
         Enter(Phase.Walk, now);
         return true;
+    }
+
+    /// <summary>
+    /// Opens the door that stands between two floor points for somebody who cannot walk on (<see cref="LiftAi"/>
+    /// before a cabin). False when there is none, or no switch but <paramref name="notWith"/> opens it.
+    /// </summary>
+    internal bool OpenBetween(SBasePawn pawn, FVector from, FVector to, IReadOnlyList<SInterrupteur> notWith, float now)
+    {
+        var lift = new FVector(0f, 0f, pawn.CollisionHeight);
+        if (!_bot.World.Collision.LineCheck(out FCheckResult hit, pawn, to + lift, from + lift, default, MoverFlags) || MoverOf(hit) is not { } door ||
+            _givenUp.TryGetValue(door, out float until) && now < until) return false;
+        TakeDoor(pawn, door, hit, from + lift, to + lift);
+        if (!FindSwitch(pawn, door) || notWith.Contains(_switch!))
+        {
+            Reset();
+            return false;
+        }
+
+        _lastTick = now;
+        Enter(Phase.Walk, now);
+        return true;
+    }
+
+    /// <summary>The mover that stands between two floor points, or null.</summary>
+    internal Mover? Between(SBasePawn pawn, FVector from, FVector to)
+    {
+        var lift = new FVector(0f, 0f, pawn.CollisionHeight);
+        return _bot.World.Collision.LineCheck(out FCheckResult hit, pawn, to + lift, from + lift, default, MoverFlags) ? MoverOf(hit) : null;
+    }
+
+    private void TakeDoor(SBasePawn pawn, Mover door, in FCheckResult hit, FVector from, FVector to)
+    {
+        _door = door;
+        _hitAt = hit.Location;
+        var n = new FVector(hit.Normal.X, hit.Normal.Y, 0f);
+        _hitNormal = n.Size() > 0.3f ? n.SafeNormal() : (pawn.Location - hit.Location).SafeNormal();
+        _hitNormal.Z = 0f;
+        _crossFrom = from;
+        _crossTo = to;
+        _tries = 0;
     }
 
     /// <summary>The first closed mover the route meets within <see cref="LookAhead"/>, at the pawn's waist.</summary>

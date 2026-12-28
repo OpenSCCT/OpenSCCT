@@ -37,6 +37,7 @@ public abstract partial class AiBrain
         Follower = new NavFollower(bot.World, Spy);
         Follower.Trace = text => Bot.Events.Add(Bot.World.Now, text);
         Doors = new DoorAi(bot, Follower, Spy);
+        Lifts = new LiftAi(bot, Follower, Spy);
     }
 
     /// <summary>The name of goal <paramref name="goal"/> for the event log.</summary>
@@ -74,6 +75,9 @@ public abstract partial class AiBrain
 
     /// <summary>Closed doors on the route: opened through their switch, waited for, or planned round.</summary>
     public DoorAi Doors { get; }
+
+    /// <summary>Lifts on the route: called, ridden and left.</summary>
+    public LiftAi Lifts { get; }
 
     /// <summary>The goal chosen last (a brain's own id).</summary>
     public int Goal { get; private set; } = -1;
@@ -208,6 +212,7 @@ public abstract partial class AiBrain
         Follower.Clear();
         ReleaseSearch();
         Doors.Reset();
+        Lifts.Reset();
         Goal = -1;
         _failCount = 0;
         _failNoted = false;
@@ -226,6 +231,12 @@ public abstract partial class AiBrain
     protected bool MoveTo(FVector floor, float now, ref AiPlan plan, bool sneak, float stealth = 0f, Func<int, float>? penalty = null)
     {
         _moveToCalled = true;
+        // In a cabin nothing can be planned: out of it first.
+        if (Lifts.Aboard && Lifts.Steer(now, ref plan))
+        {
+            return true;
+        }
+
         // The search was dropped under us (the route cleared, or planned at once by someone else).
         if (_planSearch is not null && !Follower.Planning)
         {
@@ -299,6 +310,12 @@ public abstract partial class AiBrain
         if (SearchRoute(now) is { } waiting)
         {
             return waiting;
+        }
+
+        // A lift takes them from its landing to the other one.
+        if (Lifts.Steer(now, ref plan))
+        {
+            return true;
         }
 
         // A closed door on the route takes the keys while it is opened or waited for.

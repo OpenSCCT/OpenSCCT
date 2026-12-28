@@ -195,6 +195,27 @@ public static class AiK
 
     public const float FenceMaxHeight = 900f;
 
+    /// <summary>
+    /// How high a floor may lie over a walker who stands against its side, jumps and holds forward (uu). With a ledge
+    /// (LG) on the edge a spy gets higher: the feet catch it up to the first height, the waist or the arms up to the
+    /// last.
+    /// </summary>
+    [Provenance(ProvenanceKind.Measured, "NavHopTests.AStandingJumpGetsOntoWhatThePlannerTakes: spy 120, merc 80, spy with an LG 328")]
+    public const float SpyHopRise = 116f;
+
+    public const float MercHopRise = 78f;
+
+    public const float FeetLedgeRise = 88f;
+
+    public const float LedgeReach = 326f;
+
+    /// <summary>The highest rail a standing spy vaults (CheckBarrier: the rail at most 40 above the pawn's centre).</summary>
+    [Provenance(ProvenanceKind.Measured, "NavHopTests: vaulted at 128, climbed at 136")]
+    public const float BarrierHopRise = 129f;
+
+    /// <summary>How far from the ends of a short fence it is climbed, besides the body's own radius.</summary>
+    public const float FenceEndMargin = 15f;
+
     // ---- bot tuning (not values of the original) -------------------------------------------------------------
 
     /// <summary>Spacing of the navigation grid.</summary>

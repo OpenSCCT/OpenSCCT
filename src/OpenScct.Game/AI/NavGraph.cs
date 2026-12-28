@@ -52,6 +52,15 @@ public enum NavEdgeKind : byte
 
     /// <summary>Climb a pipe, cross a bar and continue onto a zip line without touching floor.</summary>
     PipeToBarToZip = 14,
+
+    /// <summary>
+    /// Stand against a step too high to walk up, jump and hold forward: onto a crate or a low wall, and for spies onto
+    /// a low ledge (LG) by the waist. Added to a loaded graph (<see cref="NavHops"/>), never stored in one.
+    /// </summary>
+    HopUp = 15,
+
+    /// <summary>Ride a lift to another floor (<see cref="NavLifts"/>). Added for a match, never stored.</summary>
+    Lift = 16,
 }
 
 /// <summary>A node: a floor point where the walker fits, standing or only crouched.</summary>
@@ -253,6 +262,9 @@ public sealed class NavGraph
             yield return (_edgeTo[e], _edgeKind[e], _edgeCost[e], _edgeLink[e]);
         }
     }
+
+    /// <summary>The index of the first edge from node <paramref name="n"/>: the edges of <see cref="EdgesOf"/> follow it in order.</summary>
+    internal int FirstEdge(int n) => _edgeStart[n];
 
     /// <summary>Number of links of each kind.</summary>
     public int CountLinks(NavEdgeKind kind)

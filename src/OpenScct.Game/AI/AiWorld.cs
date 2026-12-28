@@ -264,6 +264,7 @@ public sealed partial class AiWorld
         ReadSides();
         Match.Refresh();
         FollowOpenings();
+        FollowLiftDoors();
         _smokes.Clear();
         foreach (SSmokeEmitter s in Level.DynamicActors<SSmokeEmitter>())
         {
@@ -520,6 +521,8 @@ public sealed partial class AiWorld
         int side = spy ? 0 : 1;
         foreach (int e in edges)
         {
+            // Shut for good (a way the side cannot open, a lift's shaft) stays shut for good.
+            if (_badEdges[side].TryGetValue(e, out float until) && float.IsPositiveInfinity(until)) continue;
             _badEdges[side][e] = Now + AiK.BlockedEdgeSeconds;
             if (_badEdgeSets[side].Add(e)) BadRevision++;
         }
