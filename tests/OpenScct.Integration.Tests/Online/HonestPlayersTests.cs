@@ -157,4 +157,37 @@ public sealed class HonestPlayersTests(ITestOutputHelper output)
             NothingWasRefused(rig, udp);
         }
     }
+
+    /// <summary>A round on both sides over an encrypted line, with a game that stalls for half a second and a server that stalls for one.</summary>
+    [Theory]
+    [InlineData(0, 0, 0.0)]
+    [InlineData(66, 0, 0.01)]
+    [InlineData(150, 20, 0.02)]
+    [InlineData(250, 40, 0.03)]
+    public void ARoundOnAPoorLineLosesNothingToTheChecks(int roundTripMs, int jitterMs, double loss)
+    {
+        (OnlineRig rig, LiteNetLibTransport udp, LossyUdpLink link) = Open(roundTripMs, jitterMs, loss);
+        using (link)
+        using (rig)
+        {
+            OnlineClient spy = Join(rig, link, 0), merc = Join(rig, link, 1);
+            Assert.True(rig.RunUntil(() => rig.Clients.All(c => c.State == OnlineClientState.Lobby && c.Lobby.Players.Count == 2), 15));
+            spy.SetReady(true);
+            merc.SetReady(true);
+            Assert.True(rig.RunUntil(() => spy.Lobby.Players.All(p => p.Ready), 10));
+            spy.Launch();
+            Assert.True(rig.RunUntil(() => rig.Clients.All(c => c.State == OnlineClientState.Match), 40), spy.Error ?? merc.Error);
+            rig.RunUntil(() => false, 3);
+            long until = rig.Now + 500_000;
+            rig.ShouldTickClient = c => c != merc || rig.Now > until;
+            rig.RunUntil(() => false, 2);
+            Thread.Sleep(1000);
+            rig.RunUntil(() => false, 3);
+            Assert.All(rig.Clients, c => Assert.Equal(OnlineClientState.Match, c.State));
+            NothingWasRefused(rig, udp);
+            NetStats heard = spy.Session!.Connection!.Stats;
+            output.WriteLine($"{roundTripMs} ms, {loss:P0}: {heard.InPackets} packets in, {heard.InBytes / Math.Max(1, heard.InPackets)} bytes each before encryption, " +
+                $"{heard.OutPackets} out, {heard.OutBytes / Math.Max(1, heard.OutPackets)} bytes each");
+        }
+    }
 }

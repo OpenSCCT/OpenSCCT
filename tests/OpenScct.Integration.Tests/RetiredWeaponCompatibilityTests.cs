@@ -20,11 +20,11 @@ public sealed class RetiredWeaponCompatibilityTests
         public override BotInput Think(BotContext context) => BotInput.Idle;
     }
 
-    /// <summary>0.8.172 and this release join each other only while this value is the same. A deliberate change of the
-    /// network layout updates it, and says which releases can no longer join.</summary>
+    /// <summary>Two releases join each other only while this value is the same. A deliberate change of the network layout
+    /// updates it, and says which releases can no longer join: svm-net/0.8 encrypts connections, so 0.8.174 and older cannot.</summary>
     [Fact]
-    public void TheNetworkLayoutIsStillThatOfRelease08172() =>
-        Assert.Equal(0xE6C45B859F3BD207UL, NetClasses.Create().ComputeProtocolHash());
+    public void TheNetworkLayoutIsStillThatOfSvmNet08() =>
+        Assert.Equal(0x898BF158918EC750UL, NetClasses.Create().ComputeProtocolHash());
 
     [Fact]
     public void HostedRulesAlwaysSayThatThereAreNoAddedGunsAndNoPistols()
