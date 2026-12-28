@@ -370,6 +370,24 @@ public sealed partial class NavFollower
     /// </summary>
     public bool BreaksBoards { get; set; }
 
+    /// <summary>The walker has somebody to ride lifts for him (<see cref="LiftAi"/>). Others plan as if there were none.</summary>
+    public bool RidesLifts { get; set; }
+
+    /// <summary>The walker stands at the far end of link <paramref name="link"/>, which somebody else brought it across: the walk goes on.</summary>
+    internal void LinkPassed(Pawn pawn, int link)
+    {
+        Resume();
+        for (int k = _next; k < _path.Count && k <= _next + 1; k++)
+        {
+            if (link < 0 || _path[k].Link != link) continue;
+            _next = k + 1;
+            LinksDone++;
+            return;
+        }
+
+        if (_hasGoal) PlanAgain(pawn);
+    }
+
     private IReadOnlySet<int> BlockedEdges() => With(_world.BadEdges(_spy), BreaksBoards ? null : _world.BoardedEdges(_spy));
 
     private static IReadOnlySet<int> With(IReadOnlySet<int> set, IReadOnlySet<int>? more)
@@ -383,7 +401,7 @@ public sealed partial class NavFollower
 
     private IReadOnlySet<int> BlockedLinks()
     {
-        IReadOnlySet<int> world = With(_world.BadLinks(_spy), BreaksBoards ? null : _world.BoardedLinks(_spy));
+        IReadOnlySet<int> world = With(With(_world.BadLinks(_spy), BreaksBoards ? null : _world.BoardedLinks(_spy)), RidesLifts ? null : _world.LiftLinks(_spy));
         if (_deferredLinks.Count == 0) return world;
 
         float now = _world.Now;
@@ -1145,6 +1163,19 @@ public sealed partial class NavFollower
     private NavCommand Traverse(SBasePawn pawn, float now, int viewYaw, NavStep step)
     {
         NavLink link = Graph.Links[step.Link];
+        // The ride itself is LiftAi's: it takes the keys at the landing.
+        if (link.Kind == NavEdgeKind.Lift)
+        {
+            var toLanding = new NavCommand { Tolerance = 9000 };
+            if (Horizontal(link.Start - pawn.Location) > 14f)
+            {
+                toLanding.Yaw = YawTo(pawn.Location, link.Start);
+                toLanding.Keys.BT_Up = 1;
+            }
+
+            return toLanding;
+        }
+
         // Recheck on approach: the enemy could have arrived since the route was planned.
         if (_phase is TPhase.None or TPhase.Approach or TPhase.Face && pawn.Physics == EPhysics.PHYS_Walking &&
             Horizontal(pawn.Location - link.Start) < 240f && DeferLink?.Invoke(link, now) == true)

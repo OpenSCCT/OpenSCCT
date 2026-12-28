@@ -67,7 +67,8 @@ or practice is disabled. These commands are unavailable in ordinary matches and 
 | [src/OpenScct.Game/AI/NavBuilder.cs](../src/OpenScct.Game/AI/NavBuilder.cs), `NavGraph.cs`, `NavFollower.cs` | navigation from collision and GEs, A*, following with keys |
 | [src/OpenScct.Game/AI/DoorAi.cs](../src/OpenScct.Game/AI/DoorAi.cs) | closed doors on a route: wait, hack the door's switch, or shut its edges |
 | [src/OpenScct.Game/AI/AiBrain.cs](../src/OpenScct.Game/AI/AiBrain.cs), `SpyAi.cs`, `MercAi.cs` | utility choice and the two sides' goals |
-| [src/OpenScct.Game/AI/RouteAi.cs](../src/OpenScct.Game/AI/RouteAi.cs) | a route bot for test rounds (`--svm-route`): walks stops in order on its side's navigation and reports each one reached or where it got stuck; no fighting, gadgets or lifts |
+| [src/OpenScct.Game/AI/RouteAi.cs](../src/OpenScct.Game/AI/RouteAi.cs) | a route bot for test rounds (`--svm-route`): walks stops in order on its side's navigation and reports each one reached or where it got stuck; no fighting or gadgets |
+| [src/OpenScct.Game/AI/LiftAi.cs](../src/OpenScct.Game/AI/LiftAi.cs), `NavLift.cs`, `NavLifts.cs`, `SwitchPress.cs` | the map's lifts: found when a match starts, added to the graphs as links, called and ridden |
 | [src/OpenScct.Game/AI/Evasion.cs](../src/OpenScct.Game/AI/Evasion.cs), `SpyGadgets.cs` | a spy's play round the motion tracker; its smoke, flash, chaff, heartbeat and sticky cam; `SpyGadgets.Decoys.cs`: its alarm snare, spy bullet, clone and mine hack; `AiController.Marks.cs`: what those tell or make a bot believe |
 | [src/OpenScct.Game/AI/MercDefence.cs](../src/OpenScct.Game/AI/MercDefence.cs), `MercAi.Defence.cs`, `MercAi.Traps.cs` | the mercs' defence: objectives shared out in sectors, the patrol and its posts, mines and trackers, the scope |
 | [src/OpenScct.Game/AI/TeamAi.cs](../src/OpenScct.Game/AI/TeamAi.cs), `TeamAi.Supplies.cs`, `TeamAi.Hoist.cs` | team play: revive, heal and unspy a mate, share gadget charges, stand still for a helper, climb on a mate's boost or hoist, offer a boost |
@@ -358,6 +359,25 @@ more is added. All of them are tested with the builder's rules (`NavBuilder.Hops
 `ObjectiveReachTests` is the permanent check. It writes every objective a side cannot reach, per map and mode, to
 `local/test-results/ai/objective-reach.txt`, and fails when a side reaches none of a mode. `SVM_REACH_MAPS=all` looks at
 every converted map.
+
+#### Lifts
+
+`NavLift.Find` looks for cabins when a match starts: every `SLift`, and every plain `Mover` that a switch toggles between
+two heights 130 uu or more apart and that has a floor a body can stand on. It finds the place in the cabin, up to two
+landings per floor and the switches. `NavLifts` adds a link (`NavEdgeKind.Lift`) for every pair of floors the side can
+call the cabin to and send it from. The stored graphs stay as they are. The cost is the time a rider can expect: half a
+trip of waiting, the doors, the press and the ride, in uu of a run. So a bot takes a lift only where it is quicker or the
+only way. Nobody plans through a shaft: the graph does not know the cabin, and it could come down on him.
+
+`LiftAi` rides. The bot walks to the landing, presses the call switch if the cabin is away and waits clear of the doors.
+Then it steps in, holds the switch up to 2.5 s for a mate who is about to follow, presses it, stands still and steps out.
+It gives the lift up for a minute when the cabin does not come, does not go or stays blocked. A door in front of the
+landing is opened with its own switch. When the side has none the lift is out of use until that door moves: the
+mercs' lifts of Bank and Orphanage open with an event of the round. A bot that a fight drew into a cabin steps out first.
+
+`AiWorld.LiftHeard` tells a bot that a lift nearby runs, and where its riders will step out. No brain uses it yet.
+TSP20 has lift doors and no cabin that moves. The two `SLift`s of VertE have all their floors at one height. Neither can
+be ridden. `LiftAiTests` stages both kinds; `LiftRideTests` rides every lift of twelve real maps.
 
 An automatic ladder grab or a route change halfway along a ladder is recovered before replanning: climb toward the
 goal's height, then plan again from a floor. A missing floor node in midair must not strand the controller on a rung.

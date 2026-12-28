@@ -65,6 +65,9 @@ internal static class ObjectiveReach
         var ges = new List<GERecord>();
         for (int i = 0; i < info.Physics.GEs.Count; i++) ges.Add(info.Physics.GEs[i]);
         NavGraph graph = NavOpenings.Add(nav.Get(info, spy, mask), level, collision, ges, mask, spy, []);
+        var rides = new List<NavLiftRide>();
+        graph = NavLifts.Add(graph, level, collision, spy, rides);
+        var shafts = new HashSet<int>(NavLifts.ShaftEdges(graph, rides.Select(r => r.Lift).Distinct().ToList()));
         var costs = new float[graph.NodeCount];
         Array.Fill(costs, float.PositiveInfinity);
         int starts = 0, lost = 0;
@@ -83,7 +86,7 @@ internal static class ObjectiveReach
             }
 
             if (costs[node] == 0f) continue;
-            float[] more = graph.CostsFrom(node);
+            float[] more = graph.CostsFrom(node, badEdges: shafts);
             for (int n = 0; n < costs.Length; n++) costs[n] = MathF.Min(costs[n], more[n]);
         }
 
