@@ -58,13 +58,17 @@ public sealed class MercFinishTests
         for (int i = 0; i < 10; i++)
         {
             using BotScene s = BotScene.Start();
-            Assert.True(s.Pair(420f, 800f, i, maxStep: 40f), $"scene {i}: no pair of places");
+            // Farther off he does not make out a body in the dark (MercAiK.FallSeenRange).
+            Assert.True(s.Pair(420f, 650f, i, maxStep: 40f), $"scene {i}: no pair of places");
             Assert.True(s.KnockOut(s.Spy));
             SBasePawn spy = s.Spy.Pawn!;
             FVector stood = s.Merc.Pawn!.Location;
-            // A lying body can be behind a step that the standing one looked over. Then he has to walk.
-            if (!s.World.LineOpen(AiSight.Eye(s.Merc.Pawn!), AiObservedPose.Capture(spy).Body)) continue;
-            clear++;
+            // Behind a step, or beside a dropped disk, he has to walk. He is killed all the same.
+            var gun = (SWeaponDefense)s.Merc.Pawn!.MyWeapon!;
+            FVector body = AiObservedPose.Capture(spy).Body;
+            bool open = !s.World.Collision.LineCheck(out OpenScct.Physics.Collision.FCheckResult hit, s.Merc.Pawn, body, gun.GetFireStart(), default,
+                OpenScct.Game.Combat.TraceHitZones.WorldFlags) || (hit.Location - body).Size() < 20f;
+            if (open) clear++;
             float walked = 0f;
             s.Seen();
             s.Release(s.Merc);
@@ -73,7 +77,8 @@ public sealed class MercFinishTests
                 walked = System.MathF.Max(walked, (s.Merc.Pawn!.Location - stood).Size());
                 return spy.Health <= 0 || !spy.bLyingOnGround;
             }, 12f);
-            Assert.True(spy.Health <= 0, $"scene {i}: he got up, {s.Merc.Status}");
+            Assert.True(spy.Health <= 0, $"scene {i}: he got up from {(spy.Location - s.Merc.Pawn!.Location).Size():F0} uu, walked {walked:F0}, {s.Merc.Memory.Find(spy)?.BodyVisible} {s.Merc.Memory.Find(spy)?.Pose}, {s.Merc.Status}");
+            if (!open) continue;
             Assert.True(walked < 200f, $"scene {i}: walked {walked:F0} uu, {s.Merc.Status}");
             Assert.True(s.MercBrain.GunFinishes > 0, $"scene {i}: {s.Merc.Status}");
         }

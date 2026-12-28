@@ -29,6 +29,29 @@ public sealed partial class MercAi
             Pawn.MyWeapon is SWeaponDefense { ClipAmmo: > 0 } && !ShotBlocked(spy.Body) && !TeammateInTheWay(spy.Body);
     }
 
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: he tries one way round a body this long, then the other")]
+    private const float StepRoundSeconds = 1.5f;
+
+    private float _roundSince = -10f, _roundAt = -10f;
+    private bool _roundLeft;
+
+    /// <summary>Sideways round the body in front of him, the other way when that has not opened the line.</summary>
+    private void StepRound(float now, ref AiPlan plan)
+    {
+        if (now - _roundAt > 0.5f) _roundSince = now;
+        else if (now - _roundSince > StepRoundSeconds)
+        {
+            _roundSince = now;
+            _roundLeft = !_roundLeft;
+        }
+
+        _roundAt = now;
+        plan.MoveYaw = null;
+        plan.Keys.BT_Up = plan.Keys.BT_Down = 0;
+        plan.Keys.BT_Left = _roundLeft ? (byte)1 : (byte)0;
+        plan.Keys.BT_Right = _roundLeft ? (byte)0 : (byte)1;
+    }
+
     /// <summary>
     /// Another spy is on his feet in sight. If he is far off and looks elsewhere, the lying one is a sure kill first.
     /// Otherwise the one who can hit back is.
