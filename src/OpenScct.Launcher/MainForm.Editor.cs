@@ -143,7 +143,7 @@ internal sealed partial class MainForm
             Product.Ps2 => ("PlayStation 2  /  2005", "Website"),
             Product.Retail => ("Windows PC  /  2005", "Website"),
             Product.Editor => ("Map authoring", "Editor website"),
-            Product.Unreal => ("Game versions · Unreal Engine · Versus", "Unreal releases"),
+            Product.Unreal => ("Experimental · Unreal Engine · Versus", "Unreal releases"),
             _ => ("Game versions · Godot · Versus", "Website"),
         };
     }

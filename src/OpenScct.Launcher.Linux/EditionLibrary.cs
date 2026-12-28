@@ -23,7 +23,7 @@ internal sealed partial class MainWindow
 {
     private static readonly (string Id, string Title, string Group)[] Editions =
     [
-        ("Game", "OpenSCCT", "Game versions"), ("Unreal", UnrealService.DisplayName, "Game versions"),
+        ("Game", "OpenSCCT", "Game versions"), ("Unreal", UnrealService.DisplayName, "Experimental"),
     ];
 
     private readonly StackPanel _godotPage;
@@ -129,7 +129,7 @@ internal sealed partial class MainWindow
     }
 
     private Control UnrealPage(bool mods) => Ui.Stack(
-        GameHero("Unreal", "Game versions · Unreal Engine", mods ? "Unreal community maps" : UnrealService.DisplayName,
+        GameHero("Unreal", "Experimental · Unreal Engine", mods ? "Unreal community maps" : UnrealService.DisplayName,
             mods ? "Manage maps using the Windows launcher." : "The Unreal modernisation is available for Windows x64.",
             Link("Unreal releases", "https://github.com/OpenSCCT/OpenSCCT-Unreal/releases"),
             Ui.Text("Windows x64", 13, Ui.Muted)),

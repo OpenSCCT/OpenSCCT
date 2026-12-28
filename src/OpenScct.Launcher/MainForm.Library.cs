@@ -49,7 +49,8 @@ internal sealed partial class MainForm
     private static string LibrarySection(Product product) => product switch
     {
         Product.Ps2 or Product.Retail => "Originals",
-        Product.Game or Product.Unreal => "Game versions",
+        Product.Game => "Game versions",
+        Product.Unreal => "Experimental",
         _ => "Tools",
     };
 
@@ -117,7 +118,7 @@ internal sealed partial class MainForm
         for (int index = 0; index < LibraryOrder.Length; index++)
         {
             Product product = LibraryOrder[index];
-            if (product is Product.Game or Product.Editor)
+            if (index == 0 || LibrarySection(product) != LibrarySection(LibraryOrder[index - 1]))
             {
                 var section = Theme.Label(LibrarySection(product), Theme.Heading, Theme.Muted);
                 section.UseMnemonic = false;

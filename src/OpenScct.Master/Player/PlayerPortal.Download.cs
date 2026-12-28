@@ -16,7 +16,7 @@ internal sealed partial class PlayerPortal
               <span class="platform-kind">Native launcher</span>
             </div>
             <h2 id="download-windows">Windows</h2>
-            <p class="platform-summary">Choose OpenSCCT or {{UnrealEdition.Name}} under Game versions.</p>
+            <p class="platform-summary">Choose OpenSCCT under Game versions or {{UnrealEdition.Name}} under Experimental.</p>
             <ul class="platform-features"><li>Steam-built Godot maps and optional downloads</li><li>Unreal client and map editor</li><li>Website Join links</li></ul>
             <p class="platform-requirements">Windows · Intel/AMD 64-bit</p>
             <div class="platform-actions">

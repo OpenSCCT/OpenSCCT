@@ -548,8 +548,8 @@ internal sealed partial class MainWindow : Window
             Width = 1000;
             Height = 650;
             await Task.Delay(160);
-            if (!_sidebar.Children.OfType<TextBlock>().Select(label => label.Text).SequenceEqual(["GAME VERSIONS"]))
-                throw new InvalidOperationException("The edition library did not show the Game versions group.");
+            if (!_sidebar.Children.OfType<TextBlock>().Select(label => label.Text).SequenceEqual(["GAME VERSIONS", "EXPERIMENTAL"]))
+                throw new InvalidOperationException("The edition library did not show the Game versions and Experimental groups.");
             _editionButtons["Unreal"].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             _games.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             RequirePage("Games", "Unreal");

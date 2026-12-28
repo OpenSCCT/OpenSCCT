@@ -167,7 +167,7 @@ internal sealed partial class MainForm
         _main.Text = busy ? (_operationCanCancel ? "Cancel" : "Please wait")
             : unreleased ? "Check again"
             : waiting && !update ? "Waiting for game to close"
-            : installed is null ? "Install Unreal"
+            : installed is null ? "Install"
             : _unrealSetupFailed ? "Retry update"
             : update ? "Update"
             : setupProblem is not null ? "Check for updates"

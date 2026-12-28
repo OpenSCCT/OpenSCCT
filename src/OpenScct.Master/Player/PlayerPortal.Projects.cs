@@ -131,7 +131,7 @@ internal sealed partial class PlayerPortal
                 source = HubSource + "/tree/main/game"; status = "Windows and Linux"; proof = "/changelog#game-latest"; proofLabel = "Godot release notes"; break;
             case "unreal":
                 steps = [("Install Chaos Theory", "Install the Steam version with Versus on your Windows PC."),
-                    ("Set up Unreal", $"In Game versions, choose {UnrealEdition.Name} to install the client. Open its setup window, select your Steam game folder and run the Unreal content converter."),
+                    ("Set up Unreal", $"Under Experimental, choose {UnrealEdition.Name} to install the client. Open its setup window, select your Steam game folder and run the Unreal content converter."),
                     ("Start a match", "Launch the Unreal client with the locally built stock maps. Community map downloads and maps you compile with OpenSCCT Editor are optional.")];
                 scope = "OpenSCCT’s shared simulation drives Spies vs. Mercenaries. Unreal Engine 5 handles lighting, materials, effects and the presentation of your locally converted maps and characters.";
                 source = UnrealSource; status = "Windows x64"; proof = UnrealSource + "/releases"; proofLabel = "Unreal release notes"; break;

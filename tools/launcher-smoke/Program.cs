@@ -142,7 +142,7 @@ internal static class Program
             new("editor-offline", true, true, "Open Editor"),
             new("editor-error", true, true, "Open Editor"),
             new("editor-launcher-restart", true, true, "Open Editor"),
-            new("unreal-absent", true, true, "Install Unreal"),
+            new("unreal-absent", true, true, "Install"),
             new("unreal-prerequisite", false, false, "Build game files"),
             new("unreal-update", true, true, "Update"),
             new("unreal-steam-update", true, true, "Update Steam files"),
@@ -745,7 +745,7 @@ internal static class Program
         Inspect(() =>
         {
             // Without an install the Unreal uninstall is offered but disabled.
-            using var fixture = new Fixture(new Scenario("unreal-absent", true, true, "Install Unreal"));
+            using var fixture = new Fixture(new Scenario("unreal-absent", true, true, "Install"));
             Type settingsType = MainType.Assembly.GetType("OpenScct.Launcher.App.SettingsForm", true)!;
             using Form form = (Form)Activator.CreateInstance(settingsType, BindingFlags.Public | Hidden, null,
                 new object?[] { new LauncherSettings { SelectedProduct = "Unreal" }, fixture.Layout, null, "Vulkan", false, 1, null }, null)!;
@@ -840,7 +840,7 @@ internal static class Program
                 "Clipped artwork redraw matches the full banner pixel for pixel");
             Save(form, output, "library-game-games");
             ComboBox editions = Field<ComboBox>(form, "_compactPicker");
-            Check(editions.Items.Cast<string>().SequenceEqual(new[] { "Game versions  /  OpenSCCT", $"Game versions  /  {UnrealService.DisplayName}", "Tools  /  OpenSCCT Editor" }),
+            Check(editions.Items.Cast<string>().SequenceEqual(new[] { "Game versions  /  OpenSCCT", $"Experimental  /  {UnrealService.DisplayName}", "Tools  /  OpenSCCT Editor" }),
                 "The library groups both game versions and the editor.");
             foreach (string edition in new[] { "Game", "Unreal" })
             {
