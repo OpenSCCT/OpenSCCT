@@ -20,10 +20,10 @@ public sealed partial class LiteNetLibTransport
     public const int MaxPeersPerAddress = 64;
 
     /// <summary>
-    /// Peers of one address that may wait for their login at once. The next ones are not refused: their games ask
-    /// again every half second, and a login takes about four round trips.
+    /// While a slot is free nobody waits for one. When all are taken, an address with more than this many peers that
+    /// have not logged in loses its oldest to a newcomer from elsewhere.
     /// </summary>
-    public const int MaxStrangersPerAddress = 16;
+    public const int MaxStrangersPerAddress = 8;
 
     /// <summary>
     /// Slots for builds from before the return-path check. They cannot play here (their protocol differs), but they
@@ -80,8 +80,8 @@ public sealed partial class LiteNetLibTransport
     private long _strangerSweepAt;
 
     /// <summary>
-    /// Set by a server that calls <see cref="Admit"/> for every player it lets in: peers it never admits are few
-    /// (<see cref="MaxStrangersPerAddress"/>, three quarters of the slots in all) and are dropped after <see cref="StrangerSeconds"/>.
+    /// Set by a server that calls <see cref="Admit"/> for every player it lets in: peers it never admits make room
+    /// when it is full (<see cref="MaxStrangersPerAddress"/>) and are dropped after <see cref="StrangerSeconds"/>.
     /// </summary>
     public bool RequiresAdmission { get; set; }
 
@@ -279,7 +279,7 @@ public sealed partial class LiteNetLibTransport
                 return;
             }
         }
-        else if (ConnectionCount >= _maxConnections)
+        else if (ConnectionCount >= _maxConnections && !MakeRoom(address))
         {
             Refuse(request, "The server is full.");
             return;
@@ -288,14 +288,6 @@ public sealed partial class LiteNetLibTransport
         {
             Guards.Count(NetGuard.PeersPerAddress);
             Refuse(request, "Too many players are connected from your address.");
-            return;
-        }
-        else if (RequiresAdmission && limited &&
-            (Count(address, strangers: true) >= MaxStrangersPerAddress || Count(null, strangers: true) >= MaxStrangers))
-        {
-            // No answer: the client asks again every half second, and by then someone has logged in or been dropped.
-            Guards.Count(NetGuard.StrangersWait);
-            request.RejectForce();
             return;
         }
 
@@ -314,7 +306,46 @@ public sealed partial class LiteNetLibTransport
         request.RejectForce(ConnectionCookie.RefusalText(text ?? string.Empty));
     }
 
-    private int MaxStrangers => Math.Max(MaxLegacyPeers, _maxConnections * 3 / 4);
+    /// <summary>
+    /// The server is full: drops the oldest peer that never logged in of the address that has the most of them, when
+    /// they are too many to be a group of players and the newcomer is from elsewhere.
+    /// </summary>
+    private bool MakeRoom(IPAddress newcomer)
+    {
+        if (!RequiresAdmission)
+        {
+            return false;
+        }
+
+        int oldest = 0;
+        int most = MaxStrangersPerAddress;
+        foreach (KeyValuePair<int, RemotePeer> p in _peers)
+        {
+            if (p.Value is { Admitted: false, Legacy: false, Address: { } address } && !address.Equals(newcomer) &&
+                Count(address, strangers: true) is var n && (n > most || (n == most && oldest > 0 && p.Key < oldest)))
+            {
+                most = n;
+                oldest = p.Key;
+            }
+        }
+
+        if (oldest == 0)
+        {
+            return false;
+        }
+
+        Guards.Count(NetGuard.StrangerMadeRoom);
+        Disconnect(new EndpointId(oldest));
+        return true;
+    }
+
+    /// <summary>A client on one address of this machine, so a test can be two addresses.</summary>
+    internal static LiteNetLibTransport CreateClientOn(IPAddress address)
+    {
+        var transport = new LiteNetLibTransport(DefaultConnectionKey, maxConnections: 1) { LoopbackOnly = true };
+        transport._manager.Start(address, IPAddress.IPv6Loopback, 0);
+        return transport;
+    }
 
     private int LegacyPeers(IPAddress? address)
     {

@@ -324,6 +324,11 @@ internal sealed class ServerRegistry
         double now = Now;
         bool nat = r.Last.NatPunch && r.NatExternal is not null && now - r.NatSeen <= Options.RegistrationSeconds;
         bool relay = r.Last.Relay && r.RelayEndpoint is not null && now - r.RelaySeen <= Options.RegistrationSeconds;
+        if (r.Last.HideAddress)
+        {
+            return relay ? Reachability.RelayOnly : Reachability.Unknown;
+        }
+
         if (r.ProbeOk)
         {
             return Reachability.Direct;

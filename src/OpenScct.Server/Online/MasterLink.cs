@@ -28,6 +28,9 @@ public sealed record MasterLinkSettings
     /// <summary>False keeps the server off the public list (players join by address or server id).</summary>
     public bool Listed { get; init; } = true;
 
+    /// <summary>Keep the server's address from the players: they come through the master's relay only (docs/ONLINE.md).</summary>
+    public bool HideAddress { get; init; }
+
     /// <summary>Register with the introducer for NAT punches.</summary>
     public bool NatPunch { get; init; } = true;
 
@@ -444,7 +447,7 @@ public sealed class MasterLink : IDisposable
     /// </summary>
     private void FollowUdp(HeartbeatResponse r, long now)
     {
-        if (Settings.NatPunch && r.Introducer is { Length: > 0 } introducer && introducer != _introducerText)
+        if (Settings.NatPunch && !Settings.HideAddress && r.Introducer is { Length: > 0 } introducer && introducer != _introducerText)
         {
             _introducerText = introducer;
             _introducerLookup = LookUp(introducer);
@@ -558,7 +561,7 @@ public sealed class MasterLink : IDisposable
             Map = info.Map, Mode = info.Mode,
             Phase = info.Phase, Players = info.Players, MaxPlayers = Math.Max(1, info.MaxPlayers), Password = info.HasPassword,
             Dedicated = info.Dedicated, Protocol = MasterApi.Hex(info.ProtocolHash), Content = MasterApi.Hex(info.ContentHash),
-            Version = info.Version, Listed = Settings.Listed, NatPunch = Settings.NatPunch, Relay = Settings.Relay, PlayerNames = names, PlayerTeams = teams,
+            Version = info.Version, Listed = Settings.Listed, NatPunch = Settings.NatPunch && !Settings.HideAddress, Relay = Settings.Relay, HideAddress = Settings.HideAddress, PlayerNames = names, PlayerTeams = teams,
             RequireAccounts = Settings.RequireAccounts, Practice = info.Practice, ResponsiveSmoke = info.ResponsiveSmoke, AccountIds = AccountIds?.Invoke() ?? [], Kind = Settings.Kind, Region = Settings.Region ?? string.Empty,
             PlayerDetails = PlayerDetails?.Invoke() ?? [], RoundSecondsLeft = RoundSecondsLeft?.Invoke() ?? -1, CommandResults = TakeCommandResults(),
             RejoinAccounts = RejoinAccounts?.Invoke() ?? [],

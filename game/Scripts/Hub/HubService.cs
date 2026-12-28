@@ -364,7 +364,7 @@ public partial class HubService : Node
             // Listed in the master's hub list unless the player turned that off (others then join by address).
             OnlineSettings s = OnlineSettings.Current;
             MasterLinkSettings? master = !loopbackOnly && s.HubListed && s.MasterUrl.Length > 0
-                ? new MasterLinkSettings { Url = s.MasterUrl, InviteKey = s.InviteKey.Length > 0 ? s.InviteKey : null }
+                ? new MasterLinkSettings { Url = s.MasterUrl, InviteKey = s.InviteKey.Length > 0 ? s.InviteKey : null, HideAddress = s.HostHideAddress }
                 : null;
             // The host's own player has no ticket for his hub: his looks and rank go by his account, as a listen host's.
             AccountSettings account = AccountSettings.Current;

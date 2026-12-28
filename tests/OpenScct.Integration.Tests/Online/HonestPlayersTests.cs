@@ -29,6 +29,20 @@ public sealed class HonestPlayersTests(ITestOutputHelper output)
         OnlineServerSettings settings = OnlineRig.Settings(MapCatalog.TestBox) with { AutoLaunch = false, MaxPlayers = Players };
         settings = settings with { Setup = settings.Setup with { MaxPlayers = Players } };
         var rig = new OnlineRig(new OnlineServer(udp, settings, clock.NowMicroseconds, udp), clock);
+
+        // The first login of a test run compiles and loads for seconds, which is not what is measured here.
+        using (var first = new OnlineClient(JoinTarget.FromAddress("127.0.0.1:" + OnlineRig.Port(udp.LocalPort)),
+            OnlineRig.ClientSettings("First", 0) with { Key = PlayerKey.Create(), ConnectTimeoutSeconds = 60 }, rig.Now))
+        {
+            Assert.True(rig.RunUntil(() =>
+            {
+                first.Tick(rig.Now);
+                return first.State == OnlineClientState.Lobby;
+            }, 60), first.Error);
+            first.Leave();
+        }
+
+        Assert.True(rig.RunUntil(() => rig.Server.Players.Count == 0, 20));
         return (rig, udp, new LossyUdpLink(udp.LocalPort, roundTripMs, jitterMs, loss, 11));
     }
 
@@ -37,7 +51,7 @@ public sealed class HonestPlayersTests(ITestOutputHelper output)
 
     private static void NothingWasRefused(OnlineRig rig, LiteNetLibTransport udp)
     {
-        foreach (NetGuard guard in Enum.GetValues<NetGuard>().Where(g => g is not (NetGuard.Count or NetGuard.CookieAsked or NetGuard.StrangersWait)))
+        foreach (NetGuard guard in Enum.GetValues<NetGuard>().Where(g => g is not (NetGuard.Count or NetGuard.CookieAsked)))
         {
             Assert.Equal(0, udp.Guards[guard]);
             Assert.Equal(0, rig.Server.Guards[guard]);
@@ -75,7 +89,7 @@ public sealed class HonestPlayersTests(ITestOutputHelper output)
                 return joined.Count == Players;
             }, 25);
             output.WriteLine($"{roundTripMs} ms, {loss:P0}: {joined.Count} in, last after {joined.Values.DefaultIfEmpty().Max():F2} s, " +
-                $"cookies {udp.Guards[NetGuard.CookieAsked]}, waits {udp.Guards[NetGuard.StrangersWait]}");
+                $"cookies {udp.Guards[NetGuard.CookieAsked] - 1}");
             Assert.True(all, string.Join("; ", rig.Clients.Where(c => c.State != OnlineClientState.Lobby).Select(c => c.State + " " + c.Error)));
             Assert.All(rig.Clients, c => Assert.DoesNotContain(c.ConnectLog, l => l.StartsWith("  ", StringComparison.Ordinal) && l != "  connected"));
             NothingWasRefused(rig, udp);

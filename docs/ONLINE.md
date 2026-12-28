@@ -370,8 +370,7 @@ Limits, all counted in `NetGuardStats`:
 | Limit | Value | What happens |
 |---|---|---|
 | peers from one address | 64 | refused with a text; no server of today has that many slots |
-| peers from one address still logging in | 16 | the game asks again by itself every half second |
-| all peers still logging in | three quarters of the slots | the same |
+| peers from one address still logging in | 8, only when every slot is taken | its oldest one makes room for a newcomer from elsewhere. While a slot is free nobody waits |
 | relayed players still logging in | the slots less 4 | the relay's next datagram asks again |
 | a peer that never logs in | 30 s | dropped; the login itself already had 15 s |
 | builds from before the check | 4, 2 for one address | they get in far enough to be told their version differs |
@@ -871,7 +870,7 @@ The old single-map flags (`--map`, `--game`, `--bots`) still run a bare `ServerH
 | `matchLog` | matches.jsonl | the match log (below), next to the config; `null` or `""` turns it off |
 | `playlist` | none | play a map playlist in turn instead of `rotation` (Standard, Extended, Classic, 3v3, Merc Deathmatch, All; docs/MAPS.md): each installed map of it once, in its order, with the maps' own settings |
 | `playlistMode` | the playlist's | the mode of the playlist's matches (Story, DiskHunt, Deathmatch, MercDeathmatch); a map that does not play it takes its default mode |
-| `master` | none | `{ url, inviteKey, listed, natPunch, relay }` |
+| `master` | none | `{ url, inviteKey, listed, natPunch, relay, hideAddress }` |
 | `demos` | none | `{ upload }`: upload recorded demos to the master's bucket (default true; trusted servers only, see "Demos") |
 | `practice` | false | practice server (see "Practice servers"); the console's `practice on` and `practice off` change it while running |
 
@@ -1219,10 +1218,12 @@ dotnet run --project src/OpenScct.Server.Cli -- --online --master http://127.0.0
 
 ## Limits and validation
 
-- IP addresses are not hidden. The master's list and join answers carry the host's address. A server learns each
-  player's address, for bans, even through the relay (its `NewSession` frame). Picking **Relay** as the way to connect
-  changes the route only. A private mode needs the master to leave the host's addresses out, and to give servers a
-  stand-in for the player's address that bans can still use.
+- The master's list and join answers carry the host's IP address, unless the host chose **Hide my IP address** (Create
+  a session, off by default; `hideAddress` in the dedicated server's `master` section). Then players outside his own
+  network come through the relay only, which adds its round trip. It needs a master from 1.1.53 on. An older one
+  still shows the address.
+- A server learns each player's address, for bans, even through the relay (its `NewSession` frame). Hiding it needs a
+  stand-in address from the master that bans can still use.
 - LiteNetLib lets a newer connect request from a connected player's exact address and port replace his connection. The
   cookie does not cover that, since it happens before the request reaches this code. A forger has to know the port.
 

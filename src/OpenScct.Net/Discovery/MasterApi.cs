@@ -164,6 +164,12 @@ public sealed record HeartbeatRequest
     /// <summary>False keeps the server off the public list (still joinable by its id or address).</summary>
     public bool Listed { get; init; } = true;
 
+    /// <summary>
+    /// The master gives nobody outside the host's own network its address: players come through the relay only. A master
+    /// from before this ignores it.
+    /// </summary>
+    public bool HideAddress { get; init; }
+
     /// <summary>The host registers with the introducer for NAT punches.</summary>
     public bool NatPunch { get; init; } = true;
 

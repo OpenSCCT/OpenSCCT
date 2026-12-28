@@ -45,7 +45,7 @@ public partial class HostScreen
     private Label? _heading, _accessHint, _summary, _hostingNote;
     private LineEdit? _passwordField;
     private LightChoices? _accessChoices;
-    private LightValueRow? _moreRules, _listedRow, _upnpRow, _accountsRow, _recordRow;
+    private LightValueRow? _moreRules, _listedRow, _upnpRow, _hideAddressRow, _accountsRow, _recordRow;
     private LightButton? _reset, _closeRules;
     private MenuDashboardService? _data;
     private IDisposable? _watch;
@@ -240,9 +240,15 @@ public partial class HostScreen
         _listedRow = Toggle("Listed", () => _isListed = !_isListed);
         _accountsRow = Toggle("RequireAccounts", () => _needsAccount = !_needsAccount);
         _upnpRow = Toggle("Upnp", () => _isUpnp = !_isUpnp);
+        _hideAddressRow = Toggle("HideAddress", () =>
+        {
+            OnlineSettings.Current.HostHideAddress = !OnlineSettings.Current.HostHideAddress;
+            OnlineSettings.Current.Save();
+        });
         hosting.AddChild(_listedRow);
         hosting.AddChild(_accountsRow);
         hosting.AddChild(_upnpRow);
+        hosting.AddChild(_hideAddressRow);
         TextRow(hosting, "Port", "UDP port", _portText, 5, text => _portText = text.Trim());
         TextRow(hosting, "Master", "Session server", _masterUrl, 0, text => _masterUrl = text).PlaceholderText = "Empty for this network only";
         _hostingNote = _rules.Note("ProgressHint");
@@ -321,6 +327,8 @@ public partial class HostScreen
         _listedRow!.Set("Show under Find a session", LightRules.OnOff(_isListed));
         _accountsRow!.Set("Signed-in players only", LightRules.OnOff(_needsAccount));
         _upnpRow!.Set("Open the router port (UPnP)", LightRules.OnOff(_isUpnp));
+        _hideAddressRow!.Set("Hide my IP address (relay only)", LightRules.OnOff(OnlineSettings.Current.HostHideAddress));
+        _hideAddressRow.Visible = online;
         _recordRow.Set(DemoRecordingText.Label, LightRules.OnOff(OnlineSettings.Current.RecordDemos));
         // These three work through the session server or the open port, which an offline session has not.
         _listedRow.Visible = _accountsRow.Visible = online;
