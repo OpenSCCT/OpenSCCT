@@ -327,7 +327,8 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
                 output.WriteLine($"  {g.GetUcClass().Path} {g.Charge} server {((SBasePawn)match.ServerController(bot)!.Pawn!).MyGadget?.Charge}");
         output.WriteLine($"gadgets: spy {spyBrain.Used}, merc {mercBrain.Used}, mines {mercBrain.Mines}");
         output.WriteLine($"guards: {bridge.Guards.Describe()}");
-        Assert.True(spyBrain.Used > 20 && mercBrain.Used > 20);
+        // Who pulls a trigger for each shot throws less.
+        Assert.True(spyBrain.Used > 20 && mercBrain.Used > (gun.EndsWith("Shotgun", StringComparison.Ordinal) ? 5 : 20));
         for (NetGuard guard = 0; guard < NetGuard.Count; guard++)
         {
             // A movement reset drops the calls behind it, shots too. The server notices the gap and goes on with the
