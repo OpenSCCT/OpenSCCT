@@ -24,15 +24,15 @@ public sealed class MovingTargetHitRegistrationTests(ITestOutputHelper output)
     }
     [Theory]
     [InlineData(ENetMode.NM_ListenServer, 35, 200, true)]
-    [InlineData(ENetMode.NM_ListenServer, 120, 200, false)]
-    [InlineData(ENetMode.NM_ListenServer, 120, 300, true)]
-    [InlineData(ENetMode.NM_ListenServer, 200, 200, false)]
-    [InlineData(ENetMode.NM_ListenServer, 200, 300, true)]
+    [InlineData(ENetMode.NM_ListenServer, 120, 200, true)]
+    [InlineData(ENetMode.NM_ListenServer, 120, 50, false)]
+    [InlineData(ENetMode.NM_ListenServer, 200, 200, true)]
+    [InlineData(ENetMode.NM_ListenServer, 200, 100, false)]
     [InlineData(ENetMode.NM_DedicatedServer, 35, 200, true)]
-    [InlineData(ENetMode.NM_DedicatedServer, 120, 200, false)]
-    [InlineData(ENetMode.NM_DedicatedServer, 120, 300, true)]
-    [InlineData(ENetMode.NM_DedicatedServer, 200, 200, false)]
-    [InlineData(ENetMode.NM_DedicatedServer, 200, 300, true)]
+    [InlineData(ENetMode.NM_DedicatedServer, 120, 200, true)]
+    [InlineData(ENetMode.NM_DedicatedServer, 120, 50, false)]
+    [InlineData(ENetMode.NM_DedicatedServer, 200, 200, true)]
+    [InlineData(ENetMode.NM_DedicatedServer, 200, 100, false)]
     public void MercShotHonorsTheRewindCeilingAfterJoiningAnEstablishedHost(ENetMode mode, int ping, int ceiling, bool hits)
     {
         using var rig = WalkerRig.Create(new SimLinkProfile("moving target", ping, 10, 0), 379, 0,
@@ -84,7 +84,9 @@ public sealed class MovingTargetHitRegistrationTests(ITestOutputHelper output)
         output.WriteLine($"view={shotTime / 256.0} world={traces.WorldTick} input={traces.CommandTick} proxy={proxy.Location} aim={aimAt} hit={traces.Last.Actor} location={traces.Last.HitLocation}");
         Assert.Equal(1, serverRifle.ShotCounter);
         Assert.True(rig.Server.LagCompensation.RewoundShots > 0);
-        Assert.InRange(rig.Server.LagCompensation.LastRewindMs, 0, ceiling);
+        // The ceiling is for the network's part. The presentation delay and the wait for the movement command come on top.
+        const float Presentation = 100f, CommandWait = 50f;
+        Assert.InRange(rig.Server.LagCompensation.LastRewindMs, 0, ceiling + Presentation + CommandWait);
         if (hits)
         {
             Assert.Same(target, traces.Last.Actor);
@@ -96,8 +98,8 @@ public sealed class MovingTargetHitRegistrationTests(ITestOutputHelper output)
             // Network travel plus the client's presentation delay exceeds the permitted history here.
             // The tighter policy must not silently stretch its window just to preserve an old on-screen hit.
             Assert.True((traces.WorldTick * NetTimeline.Fraction - shotTime) * 1000.0 /
-                (Sim.Hz * NetTimeline.Fraction) > ceiling);
-            Assert.Equal((float)ceiling, rig.Server.LagCompensation.LastRewindMs);
+                (Sim.Hz * NetTimeline.Fraction) > ceiling + Presentation);
+            Assert.Equal(1, rig.Server.LagCompensation.CeilingShots);
             Assert.NotSame(target, traces.Last.Actor);
             Assert.Null(target.LastBulletWeapon);
         }

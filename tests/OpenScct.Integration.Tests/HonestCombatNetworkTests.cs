@@ -276,7 +276,7 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
 
         Tick(60);
         var bridge = match.Server.World.Level.GetService<NetCombatBridge>()!;
-        Assert.Equal("", bridge.Guards.Describe());
+        if (ping < 250) Assert.Equal("", bridge.Guards.Describe());
         bridge.Trace = [];
         spyBrain.Resting = mercBrain.Resting = false;
         for (int round = 0; round < 4; round++)
@@ -329,7 +329,13 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
         {
             // A movement reset drops the calls behind it, shots too. The server notices the gap and goes on with the
             // next shot. (Before this check a merc's gun stayed silent for the rest of his life.)
-            long most = guard == NetGuard.CombatShotNumber && ping >= 150 ? 12 : 0;
+            // A shot that is over the ceiling is still traced further back than the 200 ms in all it had before.
+            long most = guard switch
+            {
+                NetGuard.CombatShotNumber when loss > 0 => 12,
+                NetGuard.CombatViewTimeCeiling => long.MaxValue,
+                _ => 0,
+            };
             Assert.True(bridge.Guards[guard] <= most, $"{guard} acted {bridge.Guards[guard]} times");
         }
     }

@@ -138,14 +138,18 @@ public sealed class OwnerGadgetCallTests
     }
 
     [Fact]
-    public void TwoMinesDoNotShareASpot()
+    public void MinesDoNotPileUpOnOneSpot()
     {
         var g = Rig(new SGadMultiMinesLauncher());
         g.iNbMineMax = 10;
-        Mine(g);
-        _scene.Run(g.RefireRate + 0.1f);
-        Mine(g);
-        Assert.Equal(1, Count<SMines>());
+        for (int i = 0; i < 5; i++)
+        {
+            Mine(g);
+            _scene.Run(g.RefireRate + 0.1f);
+        }
+
+        // The second can be an honest one, placed before the first was on his screen.
+        Assert.Equal(2, Count<SMines>());
     }
 
     [Fact]

@@ -94,7 +94,7 @@ public sealed class LagCompensationEpochTests
     }
 
     [Fact]
-    public void DefaultCeilingAcceptsTwoHundredMillisecondsAndBoundsOlderShots()
+    public void DefaultCeilingAcceptsARoundTripOfTwoHundredMillisecondsAndThePresentationDelay()
     {
         var world = new World(10);
         var pawn = world.Level.Spawn<SPawnAttaque>()!;
@@ -108,9 +108,11 @@ public sealed class LagCompensationEpochTests
         lag.BeginShot(48 * NetTimeline.Fraction);
         Assert.Equal(200f, lag.LastRewindMs);
         lag.EndShot();
+        Assert.Equal(0, lag.CeilingShots);
         lag.BeginShot(30 * NetTimeline.Fraction);
-        Assert.Equal(200f, lag.LastRewindMs);
+        Assert.Equal(300f, lag.LastRewindMs);
         Assert.True(lag.TryGetPills(pawn, new List<PillShape>(), out _));
+        Assert.Equal(1, lag.CeilingShots);
         lag.EndShot();
         lag.Command("450");
         Assert.Equal("lagcomp: on - ceiling 200ms", lag.Command("reset"));

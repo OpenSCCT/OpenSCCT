@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Camera;
@@ -201,6 +202,14 @@ public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
     public void Pump()
     {
         NoteStall();
+        if (_driver.IsServer)
+        {
+            foreach (NetConnection connection in _driver.ClientConnections)
+            {
+                if (_views.TryGetValue(connection, out ViewTimeJudge? judge)) judge.Hear(connection.LastReceiveTime);
+            }
+        }
+
         long now = _driver.Time;
         while (_inbound.Count > 0)
         {
@@ -399,6 +408,13 @@ public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
         long pawnId = senderPawn?.ActorId ?? 0;
         if (!CurrentPossession(pc, call, hadPawn, senderPawn, pawnId)) return;
 
+        // The camera's angle report waits for its turn on the client, so its view time is no sample.
+        long lead = 0, arrived = pc.XLevel.WorldTickCount;
+        if (call.Function != OrientableRotation && pc.XLevel.GetService<NetCombatBridge>() is { } judging)
+        {
+            viewTime = judging.JudgeViewTime(connection, viewTime, arrived * NetTimeline.Fraction, out lead);
+        }
+
         // Native state/action RPCs wait for their input command's reliable fence. Equipment calls share that
         // controller channel, so executing them during packet decode can overtake the state immediately before
         // them (CamNet's wait state, for example). Keep the decoded call and its original possession until that
@@ -410,12 +426,12 @@ public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
             ordered._driver.Classes.Find(pc.GetType())?.Layout.FindFunction(FunctionName) is { } function)
         {
             NetFunctionHandler deliver = (self, _, _, _) =>
-                ReceiveOwnerCall((SPlayerController)self, call, viewTime, hadPawn, senderPawn, pawnId);
+                ReceiveOwnerCall((SPlayerController)self, call, viewTime, lead, arrived, hadPawn, senderPawn, pawnId);
             if (ordered._driver.DeferReceivedFunction?.Invoke(pc, function, ordered._deferredArgs.Clear(), connection, deliver) == true)
                 return;
         }
 
-        ReceiveOwnerCall(pc, call, viewTime, hadPawn, senderPawn, pawnId);
+        ReceiveOwnerCall(pc, call, viewTime, lead, arrived, hadPawn, senderPawn, pawnId);
     }
 
     private static bool CurrentPossession(SPlayerController pc, CombatCall call, bool hadPawn, Pawn? senderPawn, long pawnId)
@@ -434,13 +450,28 @@ public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
         return true;
     }
 
-    private static void ReceiveOwnerCall(SPlayerController pc, CombatCall call, long viewTime, bool hadPawn, Pawn? senderPawn, long pawnId)
+    private readonly ConditionalWeakTable<NetConnection, ViewTimeJudge> _views = new();
+
+    private long JudgeViewTime(NetConnection connection, long viewTime, long now, out long lead)
+    {
+        ViewTimeJudge judge = _views.GetValue(connection, static _ => new ViewTimeJudge());
+        judge.Hear(connection.LastReceiveTime);
+        long ceiling = _driver.World?.Level.GetService<LagCompensation>()?.CeilingFixed ?? 0;
+        long judged = judge.Judge(viewTime, now, _driver.Time, (long)(((IOwnerCallWatch)this).Stall * 1_000_000f), ceiling,
+            connection.Stats, Guards);
+        if (judged != viewTime) Trace?.Add($"view time {viewTime / 256.0} at {now / 256.0} moved to {judged / 256.0}, {Guards[NetGuard.CombatViewTime]} so far, delay {judge.Delay / 256.0}, link {connection.Stats.MinimumRttMicros} {connection.Stats.RttMicros} {connection.Stats.LastRttMicros} {connection.Stats.JitterMicros}");
+        lead = judge.Delay;
+        return judged;
+    }
+
+    private static void ReceiveOwnerCall(SPlayerController pc, CombatCall call, long viewTime, long lead, long arrived, bool hadPawn, Pawn? senderPawn, long pawnId)
     {
         if (!CurrentPossession(pc, call, hadPawn, senderPawn, pawnId)) return;
 
         // The call's traces see the other players where this client saw them (when the server compensates lag).
         LagCompensation? lag = pc.XLevel.GetService<LagCompensation>();
-        lag?.BeginShot(viewTime);
+        long clamped = lag?.CeilingShots ?? 0;
+        lag?.BeginShot(viewTime, lead, pc.XLevel.WorldTickCount - arrived);
         try
         {
             Receive(pc, call, true);
@@ -448,6 +479,11 @@ public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
         finally
         {
             lag?.EndShot();
+            if (lag is not null && lag.CeilingShots != clamped && pc.XLevel.GetService<NetCombatBridge>() is { } bridge)
+            {
+                bridge.Guards.Count(NetGuard.CombatViewTimeCeiling);
+                bridge.Trace?.Add($"view time {viewTime / 256.0} is over the ceiling at {pc.XLevel.WorldTickCount}, arrived at {arrived}");
+            }
         }
     }
 
