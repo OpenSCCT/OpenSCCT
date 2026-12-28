@@ -868,6 +868,13 @@ public sealed partial class NetConnection : INetObjectMap
         }
     }
 
+    /// <summary>
+    /// Whether the other side acknowledged the packet, and so took in its reorder-safe calls (one that came late too).
+    /// False for one still on its way, lost, or sent more than <see cref="SentWindow"/> packets ago.
+    /// </summary>
+    public bool IsAcked(ushort packetSeq) =>
+        _sent[packetSeq & SentMask] is { State: ESent.Acked } sent && sent.Seq == packetSeq;
+
     private void ReceivedAck(ushort packetSeq)
     {
         bool any = false;

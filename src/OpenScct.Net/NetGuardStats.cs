@@ -123,6 +123,18 @@ public enum NetGuard
     /// <summary>A player's packets came from a new address, which was asked first (not a refusal).</summary>
     AddressChecked,
 
+    /// <summary>
+    /// Client: a snapshot was against one that never came. Always 0: what the server takes for a baseline was acknowledged,
+    /// and a client acknowledges a packet only once its snapshots are taken in.
+    /// </summary>
+    SnapshotBaselineMissing,
+
+    /// <summary>A pawn's history was longer than the rings: its viewer started again from a whole snapshot. Counts after a long outage.</summary>
+    SnapshotHistoryResync,
+
+    /// <summary>An enemy went out of sight and his place is no longer sent. Counts in ordinary play.</summary>
+    SnapshotUnseen,
+
     // What an owner claims in a combat or gadget call (spec/combat/damage-pipeline.md, "Owner calls").
     CombatBadNumber,
     CombatSelfDamage,

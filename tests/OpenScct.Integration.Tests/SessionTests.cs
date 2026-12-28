@@ -28,8 +28,8 @@ public sealed class SessionTests
     [InlineData("SvmCombatCall", "combat2")]
     [InlineData("SvmCombatCall", "combat3-authoritative-ammo")]
     [InlineData("SvmCombatCall", "combat4-shot-clock")]
-    [InlineData("SvmPawnSnapshot", "pawn-snapshot-21")]
-    [InlineData("SvmPawnPresentation", "pawn-presentation-6")]
+    [InlineData("SvmPawnSnapshot", "pawn-snapshot-23")]
+    [InlineData("SvmPawnPresentation", "pawn-presentation-7")]
     public void PreviousNetworkContractIsRejectedBeforeJoining(string functionName, string previousSignature)
     {
         var clock = new VirtualClock();

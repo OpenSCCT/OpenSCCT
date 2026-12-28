@@ -231,6 +231,7 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
         // rules (a play session's map loader installs its own).
         ProxySender = new PawnProxySender(Driver);
         PawnStates = new PawnStateReplication(Driver);
+        if (Map.Physics is { } walls) PawnStates.Visibility = new PawnVisibility(Driver, walls.Collision);
         LagCompensation = LagCompensation.Install(World.Level);
         LagCompensation.CeilingMs = Settings.LagCompensationCeilingMs;
         LagCompensation.Enabled = Settings.LagCompensation;
