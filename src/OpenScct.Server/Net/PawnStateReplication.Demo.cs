@@ -60,15 +60,13 @@ public sealed partial class PawnStateReplication
             Frame frame = track.Frames[Slot(tick)];
             if (frame.Tick != tick || frame.Epoch != track.Epoch) continue;
             FOutBunch bunch = channel.BeginFunction(snapshot, reliable: false);
-            WriteFrame(bunch.Writer, frame, bootstrap, wireEpoch, track, pawn);
+            WriteFrame(bunch.Writer, frame, null, true, wireEpoch, track, pawn, WholeView);
             if (channel.SendFunction(bunch) < 0) return false;
         }
 
         Frame last = track.Frames[Slot(track.Newest)];
         FOutBunch body = channel.BeginFunction(channel.Layout.FindFunction(Presentation)!, reliable: true);
-        body.Writer.WriteIntPacked(wireEpoch);
-        body.Writer.WriteIntPacked((uint)last.Tick);
-        WriteBody(body.Writer, last, bootstrap, pawn);
+        WritePresentation(body.Writer, last, null, wireEpoch, pawn, WholeView);
         return channel.SendFunction(body) >= 0;
     }
 }

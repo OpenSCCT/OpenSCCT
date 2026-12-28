@@ -69,6 +69,12 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     public long BudgetDeferrals { get; private set; }
     public long ReliableDeferrals { get; private set; }
     public long HistoryResyncs { get; private set; }
+    /// <summary>Snapshots sent as changes against one the viewer acknowledged.</summary>
+    public long DeltaSnapshotsSent { get; private set; }
+    /// <summary>Client: deltas whose baseline was not here. Always 0 unless the acknowledgement rule is broken.</summary>
+    public long MissingBaselines => _driver.Guards[NetGuard.SnapshotBaselineMissing];
+    /// <summary>Tests and tools: send every snapshot whole.</summary>
+    internal bool FullSnapshots { get; set; }
     /// <summary>Diagnostic notification after the reliable receiver has deduplicated a transition.</summary>
     public event Action<SBasePawn, int, NetworkAnimChannel>? TransitionReceived;
 
@@ -153,9 +159,9 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     public static RepExtension CreateExtension()
     {
         var ext = new RepExtension();
-        ext.Functions.Add(new(Snapshot, false, false, "pawn-snapshot-22", ReceiveSnapshot));
+        ext.Functions.Add(new(Snapshot, false, false, "pawn-snapshot-23", ReceiveSnapshot));
         ext.Functions.Add(new(Animation, true, false, "pawn-animation-5", ReceiveAnimation));
-        ext.Functions.Add(new(Presentation, true, false, "pawn-presentation-7", ReceivePresentation));
+        ext.Functions.Add(new(Presentation, true, false, "pawn-presentation-8", ReceivePresentation));
         ext.Functions.Add(MercShockStream.Extension());
         return ext;
     }
@@ -183,6 +189,9 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         public PawnRootMotion.State Root;
         public readonly NetworkAnimChannel[] Pose = new NetworkAnimChannel[PawnAnimation.ChannelCount];
         public readonly ushort[] Revisions = new ushort[PawnAnimation.ChannelCount];
+        // Server: the channels exactly as every viewer decodes them, worked out once per recorded tick.
+        public uint Active, Shared;
+        public readonly WireChannel[] Wire = new WireChannel[PawnAnimation.ChannelCount];
     }
 
     private sealed class Track
@@ -231,6 +240,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         public EPhysics LastPhysics;
         public byte LastZone;
         public readonly ushort[] Revisions = new ushort[PawnAnimation.ChannelCount];
+        public readonly SnapshotBaselines Baselines = new();
+        public byte View;
     }
 
     private struct Transition
@@ -302,6 +313,13 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
             }
             if (i < _count) Array.Copy(_phases, i, _phases, i + 1, _count - i);
             _phases[i] = phase; _count++;
+        }
+        public bool TryPhase(long tick, out Phase phase)
+        {
+            for (int i = _count - 1; i >= 0 && _phases[i].Tick >= tick; i--)
+                if (_phases[i].Tick == tick) { phase = _phases[i]; return true; }
+            phase = default;
+            return false;
         }
         private bool Resolve(in Phase phase, out NetworkAnimChannel state)
         {
@@ -446,6 +464,7 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
             f.StateChanged = t.Newest < 0 || !SameBody(f, t.Frames[Slot(t.Newest)]);
             f.StateSequence = f.StateChanged ? ++t.StateSequence : t.StateSequence;
             f.Tick = tick; f.Epoch = epoch; t.Newest = tick;
+            PrepareWire(t, f);
         }
         PruneDeleted();
         foreach (var kv in _viewers) if (Gone(kv.Key)) _closed.Add(kv.Key);
@@ -470,10 +489,18 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         {
             viewer.Epoch = t.Epoch; viewer.SentTick = t.Newest - 1; viewer.Checkpoint = -1;
             viewer.WireEpoch++; viewer.SnapshotTick = -1;
-            if (exhausted) HistoryResyncs++;
+            if (exhausted) { HistoryResyncs++; _driver.Guards.Count(NetGuard.SnapshotHistoryResync); }
             viewer.Channel = 0; Array.Clear(viewer.Revisions);
             viewer.Baseline = true; viewer.TransitionSequence = t.TransitionSequence;
             viewer.StateTick = t.Newest - 1; viewer.StateBaseline = true;
+            viewer.Baselines.Clear();
+        }
+        byte view = ViewOf(pawn, connection);
+        if (view != viewer.View)
+        {
+            // What this viewer may know changed (it now watches this pawn, or a side changed): start from a whole one.
+            viewer.View = view; viewer.Baselines.Clear(); viewer.StateBaseline = true;
+            viewer.StateTick = Math.Min(viewer.StateTick, t.Newest - 1);
         }
         // Reserve alternating passes for a pending descriptor. At a low configured rate, a snapshot can otherwise
         // consume every refill forever and leave a newly visible pawn without its first clip.
@@ -488,9 +515,16 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         {
             Frame newest = t.Frames[Slot(t.Newest)];
             FOutBunch snapshot = channel.BeginFunction(channel.Layout!.FindFunction(Snapshot)!, reliableCheckpoint);
-            WriteFrame(snapshot.Writer, newest, connection, viewer.WireEpoch, t, pawn);
-            if (channel.SendFunction(snapshot) >= 0)
+            bool whole = FullSnapshots || connection.IsRecorder || viewer.Baselines.WantsWhole(t.Newest);
+            Frame? baseline = whole ? null : BaselineFor(t, viewer, connection, t.Newest, SnapshotBaselines.MaxAge);
+            WriteFrame(snapshot.Writer, newest, baseline, reliableCheckpoint, viewer.WireEpoch, t, pawn, viewer.View);
+            SnapshotWritten?.Invoke(pawn, connection, t.Newest);
+            int packet = channel.SendFunction(snapshot);
+            if (packet >= 0)
             {
+                // A reliable copy can wait behind a gap after its packet was acknowledged, so it is never a baseline.
+                if (!reliableCheckpoint) viewer.Baselines.Sent((ushort)packet, t.Newest, baseline?.Tick ?? -1);
+                if (baseline is not null) DeltaSnapshotsSent++;
                 viewer.SnapshotTick = t.Newest; SnapshotsSent++;
                 SnapshotPayloadBytes += (snapshot.Writer.NumBits + 7) / 8;
                 viewer.LastPhysics = current.Physics; viewer.LastZone = current.Zone;
@@ -499,6 +533,18 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         }
         SendTransitions(t, viewer, channel, connection, int.MaxValue);
         SendPresentation(t, viewer, channel, connection, pawn);
+    }
+
+    /// <summary>
+    /// An enemy's exact health and what he is about to use stay on the server. Teammates, spectators, recordings and
+    /// whoever watches through this pawn's eyes get everything.
+    /// </summary>
+    private byte ViewOf(SBasePawn pawn, NetConnection connection)
+    {
+        if (connection.IsRecorder || connection.Actor is not SPlayerController { PlayerReplicationInfo: { bOnlySpectator: false } } viewer) return WholeView;
+        if (viewer.PlayerReplicationInfo.Team is not { } mine || pawn.Controller?.PlayerReplicationInfo?.Team is not { } his) return WholeView;
+        if (mine.TeamIndex == his.TeamIndex && !viewer.IsMercDeathMatch) return WholeView;
+        return ReferenceEquals(_driver.ViewActor?.Invoke(connection), pawn) ? WholeView : OpponentView;
     }
 
     private void SendPresentation(Track track, Viewer viewer, ActorChannel channel, NetConnection connection, SBasePawn pawn)
@@ -511,8 +557,9 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
             {
                 if (!connection.IsNetReady || channel.NumOutRec >= 96) return;
                 FOutBunch bunch = channel.BeginFunction(channel.Layout!.FindFunction(Presentation)!, true);
-                bunch.Writer.WriteIntPacked(viewer.WireEpoch); bunch.Writer.WriteIntPacked((uint)tick);
-                WriteBody(bunch.Writer, frame, connection, pawn);
+                Frame? baseline = FullSnapshots || connection.IsRecorder || viewer.StateBaseline ? null
+                    : BaselineFor(track, viewer, connection, tick, SnapshotBaselines.MaxReliableAge);
+                WritePresentation(bunch.Writer, frame, baseline, viewer.WireEpoch, pawn, viewer.View);
                 if (channel.SendFunction(bunch) < 0) return;
                 PresentationRecordsSent++;
                 PresentationPayloadBytes += (bunch.Writer.NumBits + 7) / 8;
@@ -612,6 +659,10 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         f.UsedObject = pawn.UsedObject; f.Interaction = pawn.m_InteractionTarget;
         f.Released = pawn.m_PawnNoMoreGrabbed; f.Terminate = pawn.m_PawnToTerminate;
         f.Root = pawn.NetworkRootMotion.Capture();
+        f.BaseCode = ReferenceCode(f.Base, _driver); f.TargetCode = ReferenceCode(f.Target, _driver);
+        f.AttackerCode = ReferenceCode(f.Attacker, _driver); f.UsedCode = ReferenceCode(f.UsedObject, _driver);
+        f.InteractionCode = ReferenceCode(f.Interaction, _driver); f.ReleasedCode = ReferenceCode(f.Released, _driver);
+        f.TerminateCode = ReferenceCode(f.Terminate, _driver);
     }
 
     private static void ReceiveAnimation(Actor actor, FBitReader r, NetConnection connection)
@@ -632,13 +683,24 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     {
         if (actor is not SBasePawn pawn || connection.Driver.World?.Level.GetService<PawnStateReplication>() is not { } stream) return;
         uint epoch = r.ReadIntPacked(); long tick = r.ReadIntPacked();
+        uint sequence = r.ReadIntPacked();
+        long baselineTick = r.ReadBit() ? tick - (long)r.ReadBits(BaselineAgeBits) : -1;
         Track track = stream.Get(pawn);
         bool accept = epoch >= track.Epoch && (epoch > track.Epoch || tick > track.Newest - History);
         if (epoch > track.Epoch) { track.Reset(epoch); pawn.ResetNetworkHistory(); stream.Resets++; }
-        Frame frame = accept ? track.Frames[Slot(tick)] : stream._discard;
+        Frame? baseline = baselineTick < 0 ? null : track.Frames[Slot(baselineTick)];
+        if (!accept || baseline is not null && (baseline.Tick != baselineTick || baseline.Epoch != epoch))
+        {
+            // Too late to be displayed (the baseline has left the ring), but the key itself did arrive.
+            if (accept && !r.IsError) track.StateSequence = Math.Max(track.StateSequence, sequence);
+            r.Skip(r.BitsLeft);
+            return;
+        }
+        Frame frame = track.Frames[Slot(tick)];
         if (frame.Tick != tick) Array.Clear(frame.Revisions);
-        ReadBody(r, frame, connection, pawn, tick);
-        if (!accept || r.IsError) return;
+        frame.StateSequence = sequence;
+        ReadBody(r, frame, baseline, connection, pawn, tick);
+        if (r.IsError) return;
         frame.Tick = tick; frame.Epoch = epoch;
         if (tick >= track.Newest) track.ShockLocalReset = pawn.NetworkResetId;
         track.StateSequence = Math.Max(track.StateSequence, frame.StateSequence);
@@ -649,14 +711,26 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     private static void ReceiveSnapshot(Actor actor, FBitReader r, NetConnection connection)
     {
         if (actor is not SBasePawn pawn || connection.Driver.World?.Level.GetService<PawnStateReplication>() is not { } stream) return;
-        uint epoch = r.ReadIntPacked(); long tick = r.ReadIntPacked();
         Track t = stream.Get(pawn);
-        // Always consume a stale call: other calls may follow in the same actor bunch.
-        Frame frame = t.Frames[Slot(tick)];
+        ReadSnapshotHeader(r, t, connection, out uint epoch, out long tick, out long baselineTick);
         bool accept = epoch >= t.Epoch && (epoch > t.Epoch || tick > t.Newest);
-        if (!accept) { ReadFrame(r, stream._discard, connection, pawn); return; }
+        if (!accept)
+        {
+            // Always consume a stale call: other calls may follow in the same actor bunch. A delta is always alone.
+            if (baselineTick >= 0) r.Skip(r.BitsLeft);
+            else ReadFrame(r, stream._discard, null, connection, pawn);
+            return;
+        }
         if (epoch > t.Epoch) { t.Reset(epoch); pawn.ResetNetworkHistory(); stream.Resets++; }
-        ReadFrame(r, frame, connection, pawn, t, tick);
+        Frame? baseline = baselineTick < 0 ? null : t.Frames[Slot(baselineTick)];
+        if (baseline is not null && (baseline.Tick != baselineTick || baseline.Epoch != epoch))
+        {
+            // Cannot happen while an acknowledgement means "processed"; the next whole snapshot repairs it.
+            stream._driver.Guards.Count(NetGuard.SnapshotBaselineMissing); r.Skip(r.BitsLeft);
+            return;
+        }
+        Frame frame = t.Frames[Slot(tick)];
+        ReadFrame(r, frame, baseline, connection, pawn, t, tick);
         if (r.IsError) return;
         frame.Tick = tick; frame.Epoch = epoch;
         // Gameplay readers such as the disk-carrier radar use the last server velocity, not the delayed
@@ -669,6 +743,7 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
             t.Channels[i].Push(new Phase { Tick = tick, Revision = frame.Revisions[i], Frame = c.Frame, Rate = c.Rate, Alpha = c.Alpha, Tween = c.TweenWeight, Snapshot = true });
         }
         t.Motion.Recover(tick, MeshAnchorMotion(frame)); t.Newest = tick; stream.SnapshotsReceived++;
+        stream.SnapshotRead?.Invoke(pawn, tick);
     }
 
     public bool Tick(SBasePawn pawn, float deltaTime)
@@ -805,11 +880,11 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         (radius, height, pivot) = NetworkPawnShape.Defaults(pawn, zone);
     }
 
-    private static void WriteReference(FBitWriter writer, Actor? actor, NetDriver driver)
+    private static uint ReferenceCode(Actor? actor, NetDriver driver)
     {
-        if (actor is null || actor.bDeleteMe) { writer.WriteIntPacked(0); return; }
+        if (actor is null || actor.bDeleteMe) return 0;
         int index = actor.bStatic || actor.bNoDelete ? driver.MapBinding.IndexOf(actor) : -1;
-        writer.WriteIntPacked(index >= 0 ? (uint)(index * 2 + 1) : (uint)actor.ActorId * 2u + 2u);
+        return index >= 0 ? (uint)(index * 2 + 1) : (uint)actor.ActorId * 2u + 2u;
     }
 
     private static Actor? ResolveReference(uint code, NetDriver driver)
@@ -828,233 +903,6 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         frame.Interaction = ResolveReference(frame.InteractionCode, driver) as SBasePawn;
         frame.Released = ResolveReference(frame.ReleasedCode, driver) as SBasePawn;
         frame.Terminate = ResolveReference(frame.TerminateCode, driver) as SBasePawn;
-    }
-
-    private static void WriteBody(FBitWriter w, Frame f, NetConnection map, SBasePawn pawn)
-    {
-        w.WriteIntPacked(f.StateSequence);
-        w.WritePackedVector(f.Motion.Location); w.WritePackedVector(f.Motion.Velocity); w.WriteCompressedRotator(f.Motion.Rotation);
-        AimWord(w, f.Motion.Aim, f.Motion.Rotation.Yaw);
-        w.WriteBit(f.Motion.View == f.Motion.Aim);
-        if (f.Motion.View != f.Motion.Aim) AimWord(w, f.Motion.View, f.Motion.Rotation.Yaw);
-        SmallByte(w, (byte)f.Physics, 5); SmallByte(w, f.Zone, 2);
-        DefaultShape(pawn, f.Zone, out float radius, out float height, out FVector prePivot);
-        bool authoredShape = f.Radius != radius || f.Height != height || f.PrePivot != prePivot;
-        w.WriteBit(authoredShape);
-        if (authoredShape)
-        {
-            Half(w, f.Radius); Half(w, f.Height);
-            uint pivot = (f.PrePivot.X != 0 ? 1u : 0u) | (f.PrePivot.Y != 0 ? 2u : 0u) | (f.PrePivot.Z != 0 ? 4u : 0u);
-            w.WriteBits(pivot, 3);
-            if ((pivot & 1) != 0) w.WriteFloat(f.PrePivot.X);
-            if ((pivot & 2) != 0) w.WriteFloat(f.PrePivot.Y);
-            if ((pivot & 4) != 0) w.WriteFloat(f.PrePivot.Z);
-        }
-        w.WriteBit(f.Crouched); w.WriteBit(f.Lying); w.WriteBit(f.Sleeping); w.WriteBit(f.Hidden);
-        w.WriteBit(f.ReadyBoost); w.WriteBit(f.ReadyHoist);
-        w.WriteBit(f.Grabbable); w.WriteBit(f.Terminable); w.WriteBit(f.StickyShocking); w.WriteBit(f.WakeProtected);
-        f.Shock.Write(w);
-        w.WriteBit(f.Health != 100);
-        if (f.Health != 100) w.WriteIntPacked((uint)((f.Health << 1) ^ (f.Health >> 31)));
-        SmallByte(w, f.Weapon, 2); SmallByte(w, f.Ik, 3); SmallByte(w, f.Btw, 4); SmallByte(w, f.Pipe, 3);
-        w.WriteBits(f.MercVision, 2);
-        SmallByte(w, f.Attachments.ActiveSlot, 1);
-        w.WriteBit(f.Attachments.WeaponInHand.HasValue);
-        if (f.Attachments.WeaponInHand is { } inHand) w.WriteBit(inHand);
-        uint references = (f.Base is null ? 0u : 1u) | (f.Target is null ? 0u : 2u) | (f.Attacker is null ? 0u : 4u) |
-            (f.UsedObject is null ? 0u : 8u) | (f.Interaction is null ? 0u : 16u) | (f.Released is null ? 0u : 32u) |
-            (f.Terminate is null ? 0u : 64u);
-        w.WriteBits(references, 7);
-        if ((references & 1) != 0) WriteReference(w, f.Base, map.Driver);
-        if ((references & 2) != 0) WriteReference(w, f.Target, map.Driver);
-        if ((references & 4) != 0) WriteReference(w, f.Attacker, map.Driver);
-        if ((references & 8) != 0) WriteReference(w, f.UsedObject, map.Driver);
-        if ((references & 16) != 0) WriteReference(w, f.Interaction, map.Driver);
-        if ((references & 32) != 0) WriteReference(w, f.Released, map.Driver);
-        if ((references & 64) != 0) WriteReference(w, f.Terminate, map.Driver);
-        SmallByte(w, (byte)f.Root.LockType, 2);
-        if (f.Root.LockType != 0)
-        {
-            Vec(w, f.Root.LockedRoot); Vec(w, f.Root.LastRoot); Scalar(w, f.Root.LastYaw);
-            Signed(w, f.Root.LockYaw); Signed(w, f.Root.Carried); Signed(w, f.Root.Serial);
-        }
-    }
-
-    private static void WriteFrame(FBitWriter w, Frame f, NetConnection map, uint epoch, Track track, SBasePawn pawn)
-    {
-        w.WriteIntPacked(epoch); w.WriteIntPacked((uint)f.Tick);
-        WriteBody(w, f, map, pawn);
-        int recovered = 0;
-        for (int offset = 1; offset <= PhaseRecoveryTicks; offset++)
-        {
-            Frame prior = track.Frames[Slot(f.Tick - offset)];
-            if (prior.Tick != f.Tick - offset || prior.Epoch != f.Epoch) break;
-            recovered++;
-        }
-        w.WriteBits((uint)recovered, 3);
-        uint active = 0;
-        for (int i = 0; i < f.Pose.Length; i++)
-            // The walk and run channels share the locomotion cycle even while one has zero weight. Retain their
-            // phase for crossfades and traversal handoffs; other invisible channels need only their descriptors.
-            if (!f.Pose[i].Sequence.IsNone && (i is 0 or 4 or 5 || f.Pose[i].Alpha > 0f)) active |= 1u << i;
-        for (int offset = 1; offset <= PhaseRecoveryTicks; offset++)
-        {
-            Frame prior = track.Frames[Slot(f.Tick - offset)];
-            if (prior.Tick != f.Tick - offset || prior.Epoch != f.Epoch) continue;
-            for (int i = 0; i < prior.Pose.Length; i++)
-                if (!prior.Pose[i].Sequence.IsNone && prior.Pose[i].Alpha > 0f && prior.Revisions[i] != f.Revisions[i])
-                    active |= 1u << i;
-        }
-        w.WriteIntPacked(active);
-        for (int i = 0; i < f.Pose.Length; i++)
-        {
-            if ((active & (1u << i)) == 0) continue;
-            NetworkAnimChannel c = f.Pose[i];
-            w.WriteIntPacked(f.Revisions[i]);
-            bool sharedCycle = i != 0 && (active & 1) != 0 &&
-                Math.Abs(c.Frame - f.Pose[0].Frame) < 0.00001f &&
-                BitConverter.HalfToUInt16Bits((System.Half)c.Rate) == BitConverter.HalfToUInt16Bits((System.Half)f.Pose[0].Rate);
-            if (i != 0) w.WriteBit(sharedCycle);
-            if (!sharedCycle) { w.WriteQuantizedFloat(c.Frame, -1f, 1f, 16); Half(w, c.Rate); }
-            Unit(w, c.Alpha); Unit(w, c.TweenWeight);
-            WritePhaseRecovery(w, track, f, i);
-        }
-    }
-
-    private static void WritePhaseRecovery(FBitWriter w, Track track, Frame current, int channel)
-    {
-        NetworkAnimChannel c = current.Pose[channel];
-        uint changed = 0;
-        for (int offset = 1; offset <= PhaseRecoveryTicks; offset++)
-        {
-            Frame prior = track.Frames[Slot(current.Tick - offset)];
-            if (prior.Tick != current.Tick - offset || prior.Epoch != current.Epoch) continue;
-            NetworkAnimChannel p = prior.Pose[channel];
-            float rate = c.Rate < 0 ? Math.Max(0.3f, -c.Rate * current.Motion.Velocity.Size()) : c.Rate;
-            float expected = c.Frame - offset * Sim.DeltaTime * (c.Frame < 0 ? c.TweenRate : rate);
-            float error = Math.Abs(expected - p.Frame);
-            if (c.Frame < 0 || p.Frame < 0 || prior.Revisions[channel] != current.Revisions[channel] || error > 0.0005f ||
-                Math.Abs(c.Rate - p.Rate) > 0.0005f ||
-                Math.Abs(c.Alpha - p.Alpha) > 0.0005f || Math.Abs(c.TweenWeight - p.TweenWeight) > 0.0005f)
-                changed |= 1u << (offset - 1);
-        }
-        w.WriteBit(changed != 0);
-        if (changed == 0) return;
-        w.WriteBits(changed, PhaseRecoveryTicks);
-        float nearerFrame = c.Frame;
-        for (int offset = 1; offset <= PhaseRecoveryTicks; offset++)
-        {
-            Frame prior = track.Frames[Slot(current.Tick - offset)];
-            NetworkAnimChannel p = prior.Pose[channel];
-            if ((changed & (1u << (offset - 1))) == 0)
-            { nearerFrame = p.Frame; continue; }
-            bool revised = prior.Revisions[channel] != current.Revisions[channel];
-            w.WriteBit(revised); if (revised) w.WriteUInt16(prior.Revisions[channel]);
-            // Burst input processing often holds several adjacent host ticks at the same phase. Preserve the
-            // samples while encoding that hold, or their common linear step, once rather than four full floats.
-            float rate = c.Rate < 0 ? Math.Max(0.3f, -c.Rate * current.Motion.Velocity.Size()) : c.Rate;
-            float stepped = nearerFrame - Sim.DeltaTime * (nearerFrame < 0 ? c.TweenRate : rate);
-            uint phase = Math.Abs(p.Frame - c.Frame) < 0.00005f ? 0u :
-                Math.Abs(p.Frame - nearerFrame) < 0.00005f ? 1u :
-                c.Frame >= 0 && nearerFrame >= 0 && Math.Abs(p.Frame - stepped) < 0.00005f ? 2u : 3u;
-            w.WriteBits(phase, 2);
-            if (phase == 3) w.WriteQuantizedFloat(p.Frame, -1, 1, 16);
-            nearerFrame = p.Frame;
-            bool rateChanged = Math.Abs(p.Rate - c.Rate) > 0.0005f;
-            w.WriteBit(rateChanged); if (rateChanged) Half(w, p.Rate);
-            bool alphaChanged = Math.Abs(p.Alpha - c.Alpha) > 0.0005f;
-            w.WriteBit(alphaChanged); if (alphaChanged) Unit(w, p.Alpha);
-            bool tweenChanged = Math.Abs(p.TweenWeight - c.TweenWeight) > 0.0005f;
-            w.WriteBit(tweenChanged); if (tweenChanged) Unit(w, p.TweenWeight);
-        }
-    }
-
-    private static void ReadBody(FBitReader r, Frame f, NetConnection map, SBasePawn pawn, long tick)
-    {
-        f.StateSequence = r.ReadIntPacked();
-        f.Motion = new ProxyState { Location = r.ReadPackedVector(), Velocity = r.ReadPackedVector(), Rotation = r.ReadCompressedRotator() };
-        f.Motion.Aim = AimWord(r, f.Motion.Rotation.Yaw);
-        f.Motion.View = r.ReadBit() ? f.Motion.Aim : AimWord(r, f.Motion.Rotation.Yaw);
-        f.Physics = (EPhysics)SmallByte(r, 5); f.Zone = SmallByte(r, 2);
-        if (r.ReadBit())
-        {
-            f.Radius = Half(r); f.Height = Half(r);
-            uint pivot = (uint)r.ReadBits(3);
-            f.PrePivot = new FVector((pivot & 1) != 0 ? r.ReadFloat() : 0f,
-                (pivot & 2) != 0 ? r.ReadFloat() : 0f, (pivot & 4) != 0 ? r.ReadFloat() : 0f);
-        }
-        else DefaultShape(pawn, f.Zone, out f.Radius, out f.Height, out f.PrePivot);
-        f.Crouched = r.ReadBit(); f.Lying = r.ReadBit(); f.Sleeping = r.ReadBit(); f.Hidden = r.ReadBit();
-        f.ReadyBoost = r.ReadBit(); f.ReadyHoist = r.ReadBit();
-        f.Grabbable = r.ReadBit(); f.Terminable = r.ReadBit(); f.StickyShocking = r.ReadBit(); f.WakeProtected = r.ReadBit();
-        f.Shock = MercShockSample.Read(r, tick);
-        uint health = r.ReadBit() ? r.ReadIntPacked() : 200u;
-        f.Health = (int)(health >> 1) ^ -(int)(health & 1);
-        f.Weapon = SmallByte(r, 2); f.Ik = SmallByte(r, 3); f.Btw = SmallByte(r, 4); f.Pipe = SmallByte(r, 3);
-        f.MercVision = (byte)r.ReadBits(2);
-        byte activeSlot = SmallByte(r, 1);
-        f.Attachments = new NetworkPawnAttachments(activeSlot, r.ReadBit() ? r.ReadBit() : null);
-        uint references = (uint)r.ReadBits(7);
-        f.BaseCode = (references & 1) != 0 ? r.ReadIntPacked() : 0;
-        f.TargetCode = (references & 2) != 0 ? r.ReadIntPacked() : 0;
-        f.AttackerCode = (references & 4) != 0 ? r.ReadIntPacked() : 0;
-        f.UsedCode = (references & 8) != 0 ? r.ReadIntPacked() : 0;
-        f.InteractionCode = (references & 16) != 0 ? r.ReadIntPacked() : 0;
-        f.ReleasedCode = (references & 32) != 0 ? r.ReadIntPacked() : 0;
-        f.TerminateCode = (references & 64) != 0 ? r.ReadIntPacked() : 0;
-        ResolveReferences(f, map.Driver);
-        int root = SmallByte(r, 2);
-        f.Root = root == 0 ? default : new PawnRootMotion.State(root, Vec(r), Vec(r), Scalar(r), Signed(r), Signed(r), Signed(r));
-    }
-
-    private static void ReadFrame(FBitReader r, Frame f, NetConnection map, SBasePawn pawn, Track? track = null, long tick = -1)
-    {
-        ReadBody(r, f, map, pawn, tick);
-        int recovered = (int)r.ReadBits(3);
-        if (recovered > PhaseRecoveryTicks) { map.Close("Malformed animation phase history"); return; }
-        uint active = r.ReadIntPacked();
-        if ((active >> PawnAnimation.ChannelCount) != 0) { map.Close("Malformed animation channel mask"); return; }
-        for (int i = 0; i < f.Pose.Length; i++)
-        {
-            if ((active & (1u << i)) == 0) { f.Revisions[i] = 0; f.Pose[i] = default; continue; }
-            uint revisionValue = r.ReadIntPacked();
-            if (revisionValue > ushort.MaxValue) { map.Close("Malformed snapshot animation revision"); return; }
-            f.Revisions[i] = (ushort)revisionValue;
-            bool sharedCycle = i != 0 && r.ReadBit();
-            f.Pose[i] = new NetworkAnimChannel
-            {
-                Frame = sharedCycle ? f.Pose[0].Frame : r.ReadQuantizedFloat(-1f, 1f, 16),
-                Rate = sharedCycle ? f.Pose[0].Rate : Half(r), Alpha = Unit(r), TweenWeight = Unit(r),
-            };
-            uint recovery = r.ReadBit() ? (uint)r.ReadBits(PhaseRecoveryTicks) : 0;
-            float nearerFrame = f.Pose[i].Frame;
-            for (int offset = 1; offset <= PhaseRecoveryTicks; offset++)
-            {
-                NetworkAnimChannel c = f.Pose[i];
-                ushort revision = f.Revisions[i];
-                float speedRate = c.Rate < 0 ? Math.Max(0.3f, -c.Rate * f.Motion.Velocity.Size()) : c.Rate;
-                float frame = c.Frame - offset * Sim.DeltaTime * speedRate;
-                float rate = c.Rate, alpha = c.Alpha, tween = c.TweenWeight;
-                if ((recovery & (1u << (offset - 1))) != 0)
-                {
-                    revision = r.ReadBit() ? r.ReadUInt16() : revision;
-                    frame = r.ReadBits(2) switch
-                    {
-                        0 => c.Frame,
-                        1 => nearerFrame,
-                        2 => nearerFrame - Sim.DeltaTime * speedRate,
-                        _ => r.ReadQuantizedFloat(-1, 1, 16),
-                    };
-                    rate = r.ReadBit() ? Half(r) : rate;
-                    alpha = r.ReadBit() ? Unit(r) : alpha;
-                    tween = r.ReadBit() ? Unit(r) : tween;
-                }
-                else if (offset > recovered) continue;
-                nearerFrame = frame;
-                if (!r.IsError) track?.Channels[i].Push(new Phase { Tick = tick - offset, Revision = revision,
-                    Frame = frame, Rate = rate, Alpha = alpha, Tween = tween, Snapshot = true });
-            }
-        }
     }
 
     private static void Unit(FBitWriter w, float value)

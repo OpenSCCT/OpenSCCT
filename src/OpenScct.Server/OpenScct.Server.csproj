@@ -12,6 +12,9 @@
     <ProjectReference Include="..\OpenScct.Maps\OpenScct.Maps.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="OpenScct.Integration.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" />
   </ItemGroup>
 </Project>

@@ -335,7 +335,7 @@ Snapshots carry a server tick and pawn reset identity, physics, stance, collisio
 root locks, moving base and paired-action references. Reliable ordered descriptors identify clip transitions;
 unreliable phase samples refer to those descriptors. Retransmission never calls `ExecuteAction` on a proxy.
 Cooperative readiness and grab/termination eligibility travel with that state too: another owner's interaction
-search reads the same helper state as its displayed pose. Snapshots include four preceding animation phase ticks
+search reads the same helper state as its displayed pose. Snapshots cover the four preceding animation phase ticks
 to recover the authority's held or burst-stepped phases. Shared locomotion cycles and repeated phases are encoded
 compactly; descriptor scalars retain full precision while common zero/one values and empty queues are omitted.
 Root cursors retain full numeric values with compact common scalars and signed integer encodings. Aim/view yaw
@@ -354,6 +354,31 @@ This includes direct channel changes outside the action dispatcher. Spawn and re
 descriptors, and reliable phase recovery checkpoints run every 500 ms. Snapshot sending is independent of
 descriptor retransmissions. Budget refill precedes acknowledgements and pawn traffic; background actor replication
 spends the remaining budget. The configured per-client bandwidth ceiling remains in force.
+
+#### Snapshot deltas
+
+A snapshot holds only what changed since one the viewer has taken in (`PawnStateReplication.Codec.cs`, an OpenSCCT
+addition). Snapshots still go out at the same interval. An acknowledged packet was the newest in order when it
+arrived. Its snapshots were therefore read, and both sides still hold that tick in their 128-tick rings. The server
+keeps the packet number of each viewer's last 64 snapshots and uses the newest acknowledged one as the baseline. A
+reliable copy can wait behind a gap after its packet was acknowledged and is never a baseline.
+
+The groups are motion, status, shock, references, root and the animation channels. One bit says whether a group
+changed. The location is coded against the baseline moved on by its velocity. Channel phases are coded against the
+phase their rate predicts, and channels of one walk cycle share a leader. Every value decodes to exactly what the
+whole snapshot gives: `SnapshotDeltaTests` encodes both for every snapshot of a bot match and of random states, on
+links up to 250 ms with 3% loss, and compares them.
+
+A snapshot is whole for the first one of an epoch (spawn, teleport, reset, reopened channel), without a baseline
+younger than 63 ticks, every 120 ticks, and always for a demo recorder. A client that lacks the baseline skips the
+snapshot and counts `NetGuard.SnapshotBaselineMissing`, which stays 0. Reliable body keys are deltas too.
+
+#### What an opponent is not told
+
+An intentional OpenSCCT deviation: an enemy's health arrives as 100 while he lives and 0 when he does not, since no
+view shows more. The object he uses arrives only when it is a network camera. His interaction target and his
+readiness for a boost or a hoist do not arrive. Teammates, spectators, recordings and anyone watching through that
+pawn get everything.
 
 Externally authored native actions on an owned pawn use an ordered reliable owner stream with pawn identity,
 movement epoch, source tick and sequence. This delivers the victim half of grabs and the partner half of

@@ -44,6 +44,7 @@ public sealed partial class NetConnection : INetObjectMap
     private struct SentPacket
     {
         public long SendTime;
+        public bool Acked;
     }
 
     private long _periodStart;
@@ -671,8 +672,16 @@ public sealed partial class NetConnection : INetObjectMap
         }
     }
 
+    /// <summary>
+    /// Whether the other side acknowledged the packet (its unreliable bunches were then handled, in order). False for
+    /// one still on its way, lost, or sent more than <see cref="SentWindow"/> packets ago.
+    /// </summary>
+    public bool IsAcked(ushort packetSeq) =>
+        (ushort)(_outSeq - packetSeq) is > 0 and < SentWindow && _sent[packetSeq & SentMask].Acked;
+
     private void ReceivedAck(ushort packetSeq)
     {
+        _sent[packetSeq & SentMask].Acked = true;
         bool any = false;
         for (int i = 0; i < _reliableOut.Count; i++)
         {
@@ -908,7 +917,7 @@ public sealed partial class NetConnection : INetObjectMap
             _driver.Transport.Send(RemoteEndpoint, _packet.Data);
         }
 
-        _sent[_outSeq & SentMask].SendTime = now;
+        _sent[_outSeq & SentMask] = new SentPacket { SendTime = now };
         if (_inFlight == 0)
         {
             _oldestInFlight = _outSeq;

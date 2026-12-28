@@ -46,10 +46,11 @@ public sealed class PawnStateGapTests
             // were delayed. Preserve the rest of the actor bunch and its normal receive path.
             var source = new FBitReader();
             source.SetData(reader.Buffer, reader.AbsolutePosition, reader.BitsLeft);
+            Assert.False(source.ReadBit());
             uint epoch = source.ReadIntPacked(), tick = source.ReadIntPacked(), state = source.ReadIntPacked();
             int oldHeaderBits = source.Position;
             var rewritten = new FBitWriter(4096);
-            rewritten.WriteIntPacked(epoch); rewritten.WriteIntPacked(tick); rewritten.WriteIntPacked(state + 1);
+            rewritten.WriteBit(false); rewritten.WriteIntPacked(epoch); rewritten.WriteIntPacked(tick); rewritten.WriteIntPacked(state + 1);
             int newHeaderBits = rewritten.NumBits;
             while (source.BitsLeft > 0)
             {
@@ -63,6 +64,7 @@ public sealed class PawnStateGapTests
         } };
         using var rig = WalkerRig.Create(null, 511, 1,
             new ServerSettings { SpawnWalkers = false }, new ClientSettings { Gameplay = true, Classes = classes });
+        rig.Server.PawnStates.FullSnapshots = true;
         SBasePawn pawn = AddPawn(rig);
         void Step(int count) { for (int i = 0; i < count; i++) rig.Step(); }
         // Past the first 3.8 s, when the pawn's wake protection bit clears: a real state change inside the outage

@@ -341,6 +341,9 @@ public sealed class NetDriver : IDisposable
     /// <summary>Handlers for received function calls (the default runs the C# port of the function).</summary>
     public NetFunctionHandlers Functions { get; } = new();
 
+    /// <summary>How often each limit acted.</summary>
+    public NetGuardStats Guards { get; } = new();
+
     /// <summary>The IsNetRelevantFor tests.</summary>
     public NetRelevancy Relevancy { get; }
 
