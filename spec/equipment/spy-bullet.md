@@ -90,6 +90,10 @@ rule 8's 1.1, rule 11's switches 14 and 61; the rest are the class defaults abov
 - `OtherTeamCantHearMe` is not ported: the voice port reads `bSpyBulletOn` itself.
 - The original has no projectile in flight: the shot is an instant trace.
 
+### Server checks (intentional OpenSCCT deviation)
+For a remote spy the server checks the charge, the drawn pistol and the refire time. A bullet that claims to start
+more than 120 uu from his pistol or behind a wall starts at the place the server computes.
+
 ## Evidence
 - `local/re-out/uc/SBase/SSpyBulletLauncher.uc`, `SProjMarqueurSpy.uc`, `SBasePawn.uc` (Tick, HitBySpyBullet,
   TellClientToTestAndSetEMFVisible), `SPlayerController.uc` (s_Dead.BeginState).

@@ -318,12 +318,14 @@ reduced. Nobody is kicked for it. The tolerances cover a 250 ms round trip with 
   `m_AttackedBy`), SDTStickyBlast (always 200) and SDTStickyShocker (always the charge damage). The last two credit
   the named spy only when he is alive and within 350 uu. Every other type and every other instigator, pill and refill
   share comes from the server. Damage to another player is accepted only as a checked charge hit.
-- `ServerSetVelocityAndOrientationForBlast`: one flight within 3 s of an explosion or sticky blast the server knows
-  of, at most `BlastSpeedMax`. `ServerSetVelocityForDyingPawn`: once for each dead body, at most 200 uu/s.
+- `ServerSetVelocityAndOrientationForBlast`: one flight for each explosion or sticky blast the server
+  knows of, within 5 s of it and up to four at a time, at most `BlastSpeedMax`. `ServerSetVelocityForDyingPawn`: once for each dead body, at most 200 uu/s.
 - `AskServerToUnGrabPawn` and its free-guy form: a release that hurts the merc needs a merc in `s_GrabbedByPlayer` who
   is held by this spy. `BothDie` needs a dead spy. `GrabbedAvoid` and `GrabSendServerCounterValue` are refused,
   because no owner sends them.
 - `AskServerToElbowAttack`: the attacker is not knocked down, not already striking and has a clear line to the victim.
+- Each refusal adds one to a named counter (`NetGuardStats`, the `Combat...` entries of `NetGuard`). Honest play
+  leaves them at 0, so a counter that rises on a live server points at a modified client or a check that is too tight.
 - Falls and drops: see `drop-attack.md`, Network. Weapons and gadgets: see their own files under `spec/equipment`.
 
 ## Edge cases

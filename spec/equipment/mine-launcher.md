@@ -251,6 +251,13 @@ stateDiagram-v2
 - `CurrentSkin` (proximity light) and the beam length replicate; the beam removal is a reliable server-to-client
   call on the mine.
 
+### Server checks (intentional OpenSCCT deviation)
+The original server spawns whatever `SpawnMine` names. OpenSCCT accepts a remote merc's mine when it is a mine this
+launcher places, he is alive, holds a charge and is below his mine limit. The place must be on a surface within the
+reach of rule "placing" plus 80 uu, in his sight. At most two mines share a spot. The refire time is kept on the
+server's clock with 2 s saved for calls that arrive together. The server takes the charge itself. `ServerDecCharge`
+only settles the owner's own count and never adds a charge.
+
 ## Edge cases
 - The mine counter is checked on the merc's machine with the replicated counter, so a fast second placement can pass
   the limit before the counter arrives.

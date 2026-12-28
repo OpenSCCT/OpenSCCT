@@ -298,6 +298,11 @@ stateDiagram-v2
 - Gas: `SpawnGaz` runs on the server (`ServerStickyCamGas`); the emitter replicates (SimulatedProxy) and its scan
   runs on every machine; the client-side `GoInSmoke` decides the merc's faint (`smoke-grenade.md` Network).
 
+### Server checks (intentional OpenSCCT deviation)
+For a remote spy the server checks that he is alive, has a cam left and has his pistol out, and that the cam sticks to
+a surface in his sight within the launcher's range. Turning and gas calls count only for a camera he uses, has just
+left or fired himself. A call for a camera that is already gone does nothing.
+
 ## Edge cases
 - A side surface exactly parallel to the shot (its normal at 90 degrees to D) fails the "face back" test only by
   equality: `n . D >= 0` flips it, so a probe that hits such a surface moves the cam 5 uu past that face instead of

@@ -70,7 +70,7 @@ OpenSCCT additions, estimated design. The decoded rules remain in move-protocol.
    world clocks, pending completion fences and acknowledgements remain available, and new round possession resets
    the bounded command history. This does not relax validation during an active round.
 6. A teleport clears interpolation and rewind history. A reset cannot be interpolated into an earlier lifetime.
-7. Hit rewind defaults to 300 ms. Invalid or future view times cannot select a historical pose. The recorded
+7. Hit rewind defaults to 200 ms for the network plus up to 100 ms of presentation delay (`lag-compensation.md`). Invalid or future view times cannot select a historical pose. The recorded
    history and the configured ceiling bound valid rewinds.
 8. Simulated links can vary by directed endpoint pair. Burst loss and asymmetric conditions are deterministic,
    use the injected clock and seeded random stream, and preserve the existing symmetric profile semantics.

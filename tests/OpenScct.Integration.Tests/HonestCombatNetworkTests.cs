@@ -232,8 +232,10 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
         }
 
         // The game's own loops run at most 5 ticks to catch up and drop the rest.
-        void CatchUp(bool server)
+        void CatchUp(bool server, int stood)
         {
+            if (server) match.Server.Driver.SkippedTicks += stood - 4;
+            else foreach (BotClient b in match.Bots) b.Session.SkipTicks(stood - 4);
             for (int i = 0; i < 4; i++)
             {
                 if (server) match.Server.Tick(clock.NowMicroseconds);
@@ -283,10 +285,10 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
         {
             Tick(900);
             Tick(30, clients: false);   // The players' machines stand still for half a second.
-            CatchUp(server: false);
+            CatchUp(server: false, stood: 30);
             Tick(300);
             Tick(60, server: false);    // The server stands still for a second.
-            CatchUp(server: true);
+            CatchUp(server: true, stood: 60);
             Tick(300);
         }
 
@@ -320,9 +322,6 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
             if (client.ShotCounter == server.ShotCounter && server.Instigator is SBasePawn { bSleeping: false, bLyingOnGround: false }) Assert.Equal((client as SWeaponDefense)?.ClipAmmo, (server as SWeaponDefense)?.ClipAmmo);
         }
 
-        foreach (BotClient bot in match.Bots)
-            for (SGadget? g = ((SBasePawn)bot.Controller!.Pawn!).MyGadget; g is not null; g = g.MyGadget)
-                output.WriteLine($"  {g.GetUcClass().Path} {g.Charge} server {((SBasePawn)match.ServerController(bot)!.Pawn!).MyGadget?.Charge}");
         output.WriteLine($"gadgets: spy {spyBrain.Used}, merc {mercBrain.Used}, mines {mercBrain.Mines}");
         output.WriteLine($"guards: {bridge.Guards.Describe()}");
         Assert.True(spyBrain.Used > 20 && mercBrain.Used > 20);
@@ -330,6 +329,7 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
         {
             // A movement reset drops the calls behind it, shots too. The server notices the gap and goes on with the
             // next shot. (Before this check a merc's gun stayed silent for the rest of his life.)
+            if (guard == NetGuard.LinkHitchBurst) continue;   // The server stood still on purpose.
             // A shot that is over the ceiling is still traced further back than the 200 ms in all it had before.
             long most = guard switch
             {

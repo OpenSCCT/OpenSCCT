@@ -69,6 +69,10 @@ rest are the class defaults and the script literals above.
   HUD gets its own noise arrows and sounds. Its `Owner` field is not replicated, so only the server's copy can show
   the "off" text, and only for a player on the server's machine.
 
+### Server checks (intentional OpenSCCT deviation)
+For a remote spy the server checks the emitter class, the charge, the drawn pistol, the surface, the range of rule 3
+plus 80 uu, and the line of sight. The refire time runs on the server's clock with 2 s saved.
+
 ## Evidence
 - `local/re-out/uc/SBase/SGadNoiseEmitter.uc`, `local/re-out/uc/SBase/SNoiseEmitter.uc`.
 - Game natives 0x10aa1240 (UseEmitter), 0x10aa1570 (SpawnNoiseEmitter); 0x10aa2dc0 AcceptStickableGPO,
