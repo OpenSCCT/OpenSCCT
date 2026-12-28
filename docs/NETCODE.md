@@ -78,7 +78,7 @@ than one sent late. When the late acknowledgement comes it takes the loss back o
 An unreliable extension can explicitly opt into late delivery only when it validates its own lifetime and
 sequence. Currently only `SvmMoveCommands` does so: epoch, pawn identity and command sequence still govern
 acceptance, ownership checks still apply, and ordinary calls/properties in the same packet remain excluded.
-The opt-in is part of the handshake hash (`move-commands-14:reordered`); previous builds are rejected.
+The opt-in is part of the handshake hash (`move-commands-15:reordered`); previous builds are rejected.
 
 ## Replication model
 
@@ -295,8 +295,48 @@ drains a bounded contiguous run before its world tick; duplicate commands never 
 states send heartbeats. Catch-up has a per-tick work limit and a simulation-time credit limit.
 A two-tick input playout cushion (plus up to four measured jitter ticks) anchors each pawn lifetime to the newest
 input in its first received batch. Normal jitter then preserves one
-input tick per host tick instead of alternating held and burst-stepped authority poses. After an outage, older
-commands still catch up within the existing work and credit bounds.
+input tick per host tick instead of alternating held and burst-stepped authority poses. From there the server follows
+the link (`InputArrivals`, `AdjustInputClock`): it notes how late the newest input of each batch arrives and aims to play
+input two ticks after 95 in 100 of the last 128 batches have come. An input clock that is too late moves a tick
+earlier at intervals of 4 to 120 ticks, the longer the closer it is. One that is too early for the last eight batches
+moves at once. The owner's moves stay as they are, so this corrects nobody. A client loop that drops ticks after a stall
+reports them (`ClientSession.SkipTicks`): its input ticks and its view time go on with real time.
+After an outage, older commands still catch up within the work and credit bounds.
+
+**Late input and new lifetimes** (OpenSCCT deviation). The server plays input that is up to 40 ticks (two thirds of a second) late,
+at most eight commands a pump. When the next input is later than that, the pawn runs one step a tick without
+input: it brakes and falls to the floor instead of standing in the air. The landing itself still comes from the owner. Each of those steps uses up an input tick. A command
+for a used-up tick still runs its control calls and actions when it arrives. Its movement is dropped and the
+acknowledgement moves the owner to the server's place. When the two hold different ledges or pipes afterwards, a new
+lifetime starts. A stall of the host itself widens the 40 ticks by twice its length for a while, since that input is not
+late by the client's doing. A client gets a new lifetime for the asking once a second and four at once after a quiet time. A request past that waits.
+A new lifetime gives no simulation time: credit is earned only by real elapsed ticks (1.01 steps each, so a client clock
+that runs a little fast never runs dry) and holds at most 12 ticks above the late input the server still plays.
+
+**Control calls ride along twice** (`NetConnection.RepeatReliable`). A command waits for the reliable calls before it, so a
+lost call used to hold all input for a round trip. Unacknowledged reliable bunches of the controller's channel of
+up to 64 bytes go out again in each of the next two packets (96 bytes a packet at most) under the same channel
+sequence. The receiver already drops duplicates by it, so the wire format is unchanged.
+
+**What the server takes on the owner's word** (`MoveTrust`, OpenSCCT deviation). A big move may put the server's pawn at the
+reported place because its actions explain a small difference. The original takes any place within 100 uu each time.
+- A big move without actions is an ordinary move. It never places the pawn.
+- What the pawn could cover in the move's own time is free. The rest comes from an allowance of 300 uu that refills with
+  180 uu a second of simulated time. When it is used up, the action runs, the pawn stays and the owner is corrected.
+- A reported velocity is cut to 724 uu/s on the flat. A faster server pawn keeps its own speed, a fall's
+  included. New upward speed comes from an
+  allowance of 2,000 uu/s that refills with 1,000 a second. That is enough for a jump on every landing and less than gravity.
+- The speed flag counts only while the server knows of the charge or the hit, with two seconds of grace. A merc's charge pace
+  also ends by itself after about 2.5 s and needs the pause between two charges to come back. A zip line's
+  reported acceleration is cut to 360 (an honest one reaches 300).
+- ZipP pairs must be a GE of the map or lie on one (`GEPointCheck.TryPair`). Another pair is ignored. A pawn that holds a
+  line more than 400 uu away (1,200 on a map with moving GEs) lets go after six steps and starts a new lifetime.
+- When a reposition starts, its target must lie within 600 uu on the flat and 500 uu in height, 400 more on a mover, with
+  an open way to it (`RepositionCheck`). Otherwise the pawn stays where it is.
+- `ReplicateActionToServer` with a stamp or a velocity that is not a finite number does nothing.
+
+Each of these counts in `NetDriver.Guards` (`NetGuardStats`). None closes a connection. `HonestMovementTests` plays every
+recorded move and a busy player on four links, with hitches, a slow machine and drifting clocks. All counters stay at zero.
 Pre-controls, physics and post-controls share the input's clock; authored presentation events retain the host tick.
 Locomotion and gameplay-sensitive animation channels also follow that input clock. Goggle head motion on channel 18
 advances once per authority world tick, including its blend, skin notifies and completion, so delayed input batches
@@ -305,13 +345,14 @@ Held pawns and inactive grab-release victims use the world clock for the full po
 Commands use compact sequences, control fences, ordinary tick deltas and packed view angles. Recovery rotates
 through the region around the oldest missing input while reserving slots for recent inputs, so distant gaps after
 an outage cannot hold a stop or action behind an entire pending window.
-Simulation credit retains up to the 256-tick input-history window, with at most eight commands applied per pump
+At most eight commands are applied per pump
 and at most one full simulation step across commands sharing an input tick. Idle clients resume full-rate
 recovery when acknowledgements fall behind ordinary transit.
 
-The `move-commands-14` format omits repeated control fences, acceleration, position, view, stance bits, action fields and base
+The `move-commands-15` format omits repeated control fences, acceleration, position, view, stance bits, action fields and base
 references within a batch. Each batch begins with an empty reference; there is no dependency on a previous
-packet, and timestamps, input ticks and sequences remain explicit. Changed vectors use relative packed coordinates
+packet. A command that follows the one before it in the batch by one sequence, one input tick and exactly one step of
+time says so in three bits; any other carries its numbers in full. Changed vectors use relative packed coordinates
 when smaller, retaining the same 1/16 uu precision and original coordinate bounds. This lets active recovery fit the existing
 client bandwidth floor without reducing simulation precision or increasing the budget. The extension signature
 changes the protocol hash: clients using earlier movement formats are rejected during the handshake and must be updated
@@ -336,7 +377,7 @@ the separately replicated lock-on arrives.
 Replay suppresses network calls, damage, animation notifies and simulation presentation events. Historical touch
 callbacks are suppressed; the live contact set is reconciled once at the resulting present position.
 Recorded collision inputs stage other pawn cylinders and moving-base poses during replay, restore live actors
-afterwards, and reproduce rider translation and rotation without advancing another actor's gameplay. They also hold
+afterwards (one look through the level's actors for each replay, not for each move), and reproduce rider translation and rotation without advancing another actor's gameplay. They also hold
 each conveyor's running state and speed as the client saw them. A correction carries the server tick it was sent at;
 a replayed move the server applied at or after a conveyor's last change replays with the replicated state instead, so
 a start, stop or reversal costs one correction ([conveyors](../spec/additions/conveyors.md#network)). A correction
@@ -814,7 +855,7 @@ A player walking on a spinning mover has two more OpenSCCT rules (`ClientMoves.R
   walks its predicted and replayed moves with the acceleration turned back by it; the move is sent unturned. With
   both rules the same 25 s has 2 or 3 corrections on a perfect link, at 60 ms and at 120 ms with 2% loss.
 
-**Positions on a mover are offsets from it** (`MoverFrame`, `move-commands-14`, `move-ack-6`). A command told the
+**Positions on a mover are offsets from it** (`MoverFrame`, since `move-commands-14`, `move-ack-6`). A command told the
 server where the client stood in world coordinates. On a mover that is a position on the client's copy, some ticks
 old: MoonD's monorail car travels 12.7 uu a tick. A jump is an action move, and the server snaps its pawn to the
 reported position when that is within 100 uu (rule 13), so it put a jumper 51 uu behind where they stood in the car

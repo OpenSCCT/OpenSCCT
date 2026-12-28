@@ -38,6 +38,13 @@ OpenSCCT additions, estimated design. The decoded rules remain in move-protocol.
    these effects narrowly: interaction callbacks that also advance owner movement must retain the input clock.
    Anchor a lifetime's input ticks to the host clock with a two-tick playout cushion. Ordinary arrival jitter must
    not turn constant input into alternating zero/two-step authority poses. Outage catch-up remains bounded.
+   Afterwards the server measures how late the newest input of each batch arrives. It plays input two ticks after 95 in
+   100 batches have come, moves an input clock that is too late a tick at a time and one that is too early at once.
+   Input more than 40 ticks late is not waited for: the pawn runs without input, and the movement of the input whose
+   time that took is dropped on arrival. Its controls and actions still run in order.
+   A new lifetime is granted once a second, four at once after a quiet time, and brings no simulation time with it.
+   Reported places, velocities, speed flags, traversal points and reposition targets are bounded by what an honest
+   owner can report (docs/NETCODE.md, "What the server takes on the owner's word").
    Reconciliation restores authoritative movement and replays remaining inputs with presentation and network
    effects suppressed. Reset identities separate possession, respawn and forced reinitialization.
    Routine native mirrored-state acknowledgements do not reset the command sequence. An owner reset identifies

@@ -504,8 +504,11 @@ public sealed partial class SBasePawnMoves
 
     private void StageCollision(SBasePawn pawn, PredictionFrame frame)
     {
-        _liveCollision.Apply();
-        _liveCollision.Capture(pawn);
+        // One look through the level's actors a replay, not one a replayed move: the poses to come back to do not change
+        // while it runs.
+        if (_liveCollision.Captured) _liveCollision.Apply();
+        else _liveCollision.Capture(pawn);
+        _liveCollision.AddMissing(frame.Collision);
         frame.Collision.Apply(ServerTickOf(frame));
         MovementNatives.Driver(pawn)?.Collision.NotifyCollisionChanged();
     }

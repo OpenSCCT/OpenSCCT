@@ -65,6 +65,16 @@ internal sealed class RubberBandRun
     /// <summary>Moves the server ignored during the scenario (physics mismatch, stale stamps).</summary>
     public long MovesIgnored { get; private set; }
 
+    /// <summary>Which of the server's checks on client input acted, with their counts (empty in honest play).</summary>
+    public string Guards { get; private set; } = "";
+
+    public static string GuardsOf(NetGuardStats stats)
+    {
+        var acted = new List<string>();
+        for (NetGuard g = 0; g < NetGuard.Count; g++) if (stats[g] != 0) acted.Add($"{g} {stats[g]}");
+        return string.Join(", ", acted);
+    }
+
     public RubberSample Last => _samples[^1];
 
     /// <summary>The repository root (the folder that holds OpenSCCT.slnx).</summary>
@@ -232,6 +242,7 @@ internal sealed class RubberBandRun
                 run._trace.AppendLine($"f{f}: c={cp.Location} {cp.Physics} {client.GetStateName()} clip={cp.PawnAnim[0].Sequence}@{cp.PawnAnim[0].Frame:F4} root={cp.NetworkRootMotion.Capture()} s={sp.Location} {sp.Physics} {server.GetStateName()} clip={sp.PawnAnim[0].Sequence}@{sp.PawnAnim[0].Frame:F4} stamp={serverMoves.CurrentTimeStamp:F5} ack={clientMoves.CurrentTimeStamp:F5}");
         }
 
+        run.Guards = GuardsOf(session.Host.Driver.Guards);
         run.MovesIgnored = serverMoves.MovesIgnored - ignored;
         return run;
     }

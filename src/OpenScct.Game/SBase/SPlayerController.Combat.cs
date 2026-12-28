@@ -1996,6 +1996,8 @@ public partial class SPlayerController
     {
         if (IsRemotePlayer)
         {
+            // The owner's adrenaline starts with this call. The server notes it, to check the speed his moves claim.
+            fTimeWhenHit = Level.TimeSeconds;
             CombatNet.ClientCall(this, new CombatCall(CNAME_PlayAnimDmg) { Int1 = PillTag, Vector1 = Momentum });
             return;
         }

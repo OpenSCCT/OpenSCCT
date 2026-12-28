@@ -347,6 +347,7 @@ public sealed class NetDriver : IDisposable
     /// Server ticks the host's wall-clock loop dropped after stalls (it does not run them later). The world's tick
     /// count runs this far behind real time, and behind the clients, which kept ticking: per-client input clocks
     /// (<see cref="Moves.SequencedMoveTransport"/>) add it so a stall does not leave every later input held back.
+    /// On a client: the ticks its own loop dropped, which its input ticks count the same way.
     /// </summary>
     public long SkippedTicks { get; set; }
 
@@ -451,7 +452,7 @@ public sealed class NetDriver : IDisposable
 
     internal long RelevantTimeoutMicros { get; }
 
-    /// <summary>How often the limits on this driver's connections acted.</summary>
+    /// <summary>How often the limits on this driver's connections and the server's checks on client input acted.</summary>
     public NetGuardStats Guards { get; } = new();
 
     /// <summary>Server: every connection, open or pending, in creation order.</summary>

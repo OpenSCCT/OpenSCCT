@@ -77,6 +77,11 @@ internal sealed class ReliableBunch
     public int Sends;
     public bool Acked;
     public bool NeedsResend;
+
+    /// <summary>The newest packet that carries an early copy of this bunch (<see cref="NetConnection.RepeatReliable"/>).</summary>
+    public ushort RepeatSeq;
+    public bool HasRepeat;
+    public byte Repeats;
 }
 
 /// <summary>A reliable bunch that arrived ahead of a gap, held until the bunches before it arrive.</summary>

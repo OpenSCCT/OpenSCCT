@@ -13,6 +13,9 @@ internal sealed class PredictionCollisionFrame
     private int _count;
     public bool Complete { get; private set; } = true;
 
+    /// <summary>True from <see cref="Capture"/> to <see cref="Clear"/>.</summary>
+    public bool Captured { get; private set; }
+
     private struct Pose
     {
         public Actor Actor;
@@ -55,7 +58,7 @@ internal sealed class PredictionCollisionFrame
 
     public void Capture(Pawn owner)
     {
-        Clear(); Complete = true;
+        Clear(); Complete = Captured = true;
         var actors = owner.XLevel.Actors;
         for (int i = 0; i < actors.Count; i++)
         {
@@ -77,6 +80,23 @@ internal sealed class PredictionCollisionFrame
     {
         // Release actors that left relevancy; retaining old frame references is limited to the prediction ring.
         for (int i = 0; i < _count; i++) _poses[i] = default;
-        _count = 0;
+        _count = 0; Captured = false;
+    }
+
+    /// <summary>
+    /// Records the actors of <paramref name="other"/> this frame does not hold, as they stand now (a base that is no mover
+    /// is recorded only while it carries the owner).
+    /// </summary>
+    public void AddMissing(PredictionCollisionFrame other)
+    {
+        for (int i = 0; i < other._count; i++)
+        {
+            Actor actor = other._poses[i].Actor;
+            // Both hold the actors in the level's order, so the two lists nearly always line up.
+            if (i < _count && ReferenceEquals(_poses[i].Actor, actor)) continue;
+            bool held = false;
+            for (int k = 0; k < _count && !held; k++) held = ReferenceEquals(_poses[k].Actor, actor);
+            if (!held && !actor.bDeleteMe && _count < Capacity) _poses[_count++] = Pose.Capture(actor);
+        }
     }
 }

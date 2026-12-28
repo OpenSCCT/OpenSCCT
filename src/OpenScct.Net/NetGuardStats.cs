@@ -66,6 +66,42 @@ public enum NetGuard
     /// <summary>Client: displayed time waited for a silent server. Counts in an outage longer than a tenth of a second.</summary>
     LinkDisplayTimeHeld,
 
+    /// <summary>A big move's action ran, its place was not taken.</summary>
+    MovePlace,
+
+    /// <summary>A reported velocity was cut.</summary>
+    MoveVelocity,
+
+    /// <summary>The speed flag was not believed.</summary>
+    MoveSpeedFlag,
+
+    /// <summary>A zip line's pace was cut.</summary>
+    MoveZipPace,
+
+    /// <summary>Traversal points that are no GE of the map.</summary>
+    MoveTraversalPoints,
+
+    /// <summary>A pawn let go of a line too far away to hold.</summary>
+    MoveHold,
+
+    /// <summary>A reposition target out of reach or behind a wall.</summary>
+    MoveRepositionTarget,
+
+    /// <summary>A number that is not finite in an action call.</summary>
+    MoveNotFinite,
+
+    /// <summary>A new lifetime asked for so often that it had to wait.</summary>
+    MoveResynchronizationWait,
+
+    /// <summary>A command waited for simulation time. Counts after an outage of the link as well.</summary>
+    MoveCreditWait,
+
+    /// <summary>A step without input. Counts in an outage longer than half a second.</summary>
+    MoveWithoutInput,
+
+    /// <summary>A command whose time had passed. Counts after an outage longer than half a second.</summary>
+    MoveLateInput,
+
     Count,
 }
 
