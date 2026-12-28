@@ -31,6 +31,9 @@ public sealed class NetStats
 
     public long OutReliableResends { get; internal set; }
 
+    /// <summary>Early copies of small reliable bunches (<see cref="NetConnection.RepeatReliable"/>).</summary>
+    public long OutReliableRepeats { get; internal set; }
+
     /// <summary>True once a round trip sample has arrived.</summary>
     public bool HasRtt { get; private set; }
 

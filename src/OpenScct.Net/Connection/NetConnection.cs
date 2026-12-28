@@ -677,7 +677,7 @@ public sealed partial class NetConnection : INetObjectMap
         for (int i = 0; i < _reliableOut.Count; i++)
         {
             ReliableBunch rec = _reliableOut[i];
-            if (!rec.Acked && rec.PacketSeq == packetSeq)
+            if (!rec.Acked && (rec.PacketSeq == packetSeq || (rec.HasRepeat && rec.RepeatSeq == packetSeq)))
             {
                 rec.Acked = true;
                 any = true;
@@ -723,6 +723,15 @@ public sealed partial class NetConnection : INetObjectMap
         for (int i = 0; i < _reliableOut.Count; i++)
         {
             ReliableBunch rec = _reliableOut[i];
+            if (rec.HasRepeat && !rec.Acked)
+            {
+                // Two packets carry it: only the loss of the last one left asks for a resend.
+                if (rec.PacketSeq == packetSeq) rec.PacketSeq = rec.RepeatSeq;
+                else if (rec.RepeatSeq != packetSeq) continue;
+                rec.HasRepeat = false;
+                continue;
+            }
+
             if (!rec.Acked && !rec.NeedsResend && rec.PacketSeq == packetSeq)
             {
                 rec.NeedsResend = true;
@@ -789,7 +798,8 @@ public sealed partial class NetConnection : INetObjectMap
         rec.bOpen = bunch.bOpen;
         rec.bClose = bunch.bClose;
         rec.Acked = false;
-        rec.NeedsResend = false;
+        rec.NeedsResend = rec.HasRepeat = false;
+        rec.Repeats = 0;
 
         int packetSeq = WriteBunch(rec.bOpen, rec.bClose, true, channel.ChIndex, chSequence, channel.ChType, rec.Data, rec.Bits);
         rec.PacketSeq = (ushort)packetSeq;
@@ -802,6 +812,35 @@ public sealed partial class NetConnection : INetObjectMap
         channel.NumOutRec++;
         return packetSeq;
     }
+
+    /// <summary>
+    /// Puts early copies of <paramref name="channel"/>'s small unacknowledged reliable bunches in the packet being built,
+    /// each in the two packets after its first. The receiver drops the copies it does not need by their sequence. A lost
+    /// packet then costs what waits for such a bunch one packet instead of the round trip a resend takes.
+    /// </summary>
+    internal void RepeatReliable(Channel channel)
+    {
+        int left = RepeatBytesPerPacket * 8;
+        for (int i = 0; i < _reliableOut.Count; i++)
+        {
+            ReliableBunch rec = _reliableOut[i];
+            if (rec.Channel != channel || rec.Acked || rec.NeedsResend || rec.bOpen || rec.bClose || rec.Repeats >= RepeatPackets ||
+                rec.Bits > RepeatBunchBytes * 8 || rec.PacketSeq == _outSeq || (rec.HasRepeat && rec.RepeatSeq == _outSeq))
+            {
+                continue;
+            }
+
+            // In order: a later bunch without the one before it would only wait at the receiver.
+            if (rec.Bits > left) break;
+            left -= rec.Bits;
+            rec.Repeats++;
+            rec.RepeatSeq = (ushort)WriteBunch(false, false, true, channel.ChIndex, rec.ChSequence, channel.ChType, rec.Data, rec.Bits);
+            rec.HasRepeat = true;
+            Stats.OutReliableRepeats++;
+        }
+    }
+
+    private const int RepeatPackets = 2, RepeatBunchBytes = 64, RepeatBytesPerPacket = 96;
 
     private int WriteBunch(bool bOpen, bool bClose, bool reliable, int chIndex, int chSequence, EChannelType chType,
         byte[] payload, int payloadBits)
@@ -1015,6 +1054,7 @@ public sealed partial class NetConnection : INetObjectMap
                 if (rec.NeedsResend && !rec.Acked)
                 {
                     rec.NeedsResend = false;
+                    rec.Repeats = 0;
                     Channel channel = rec.Channel;
                     rec.PacketSeq = (ushort)WriteBunch(rec.bOpen, rec.bClose, true, channel.ChIndex, rec.ChSequence,
                         channel.ChType, rec.Data, rec.Bits);
