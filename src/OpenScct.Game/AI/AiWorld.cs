@@ -516,6 +516,8 @@ public sealed class AiTeamBoard
     }
 
     public int Team { get; }
+
+    internal AiSpyPlays Plays { get; } = new();
     private readonly Dictionary<SComputerObjectiveTrigger, (AiController Lead, AiController Helper, FVector Screen, float HoldUntil, float Expires)> _smokePlays = new();
 
     internal bool ReserveSmoke(SComputerObjectiveTrigger target, AiController lead, AiController helper, FVector screen, float now)

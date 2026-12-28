@@ -43,6 +43,9 @@ public sealed partial class SpyGadgets
 
     public int Snares { get; private set; }
 
+    /// <summary>When this spy last set a snare.</summary>
+    public float SnareSetAt { get; private set; } = -100f;
+
     public int Bullets { get; private set; }
 
     public int Clones { get; private set; }
@@ -65,6 +68,7 @@ public sealed partial class SpyGadgets
         {
             case SpyGadgetAct.Snare:
                 Snares++;
+                SnareSetAt = _bot.World.Now;
                 break;
             case SpyGadgetAct.SpyBullet:
                 Bullets++;
@@ -85,7 +89,7 @@ public sealed partial class SpyGadgets
 
     private bool SetSnare(SBasePawn spy, SpyAi brain, Pawn? merc, float dist, bool facing, float now)
     {
-        if (now < _nextSnare || brain.Wanted is not { } terminal ||
+        if (now < _nextSnare || brain.DecoyFor is not { } terminal ||
             merc is not null && facing && dist < SpyGadgetK.WatchedRange ||
             Slot(spy, out SGadNoiseEmitter? gun) is not (>= 0 and var slot) || !Ready(gun!, now) || _bot.World.BudgetSpent)
         {
@@ -108,7 +112,7 @@ public sealed partial class SpyGadgets
 
         if (guard is null) return false;
         _nextSnare = now + 0.5f;
-        if (!DecoyRoll() || !SnareWall(spy, brain, terminal.Location, guard.Position, out FVector wall)) return false;
+        if (brain.Goal != SpyAi.GDivert && !DecoyRoll() || !SnareWall(spy, brain, terminal.Location, guard.Position, out FVector wall)) return false;
         StartAimed(SpyGadgetAct.Snare, slot, gun!, null, wall, now);
         return true;
     }

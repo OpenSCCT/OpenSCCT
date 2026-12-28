@@ -68,6 +68,8 @@ or practice is disabled. These commands are unavailable in ordinary matches and 
 | [src/OpenScct.Game/AI/DoorAi.cs](../src/OpenScct.Game/AI/DoorAi.cs) | closed doors on a route: wait, hack the door's switch, or shut its edges |
 | [src/OpenScct.Game/AI/AiBrain.cs](../src/OpenScct.Game/AI/AiBrain.cs), `SpyAi.cs`, `MercAi.cs` | utility choice and the two sides' goals |
 | [src/OpenScct.Game/AI/RouteAi.cs](../src/OpenScct.Game/AI/RouteAi.cs) | a route bot for test rounds (`--svm-route`): walks stops in order on its side's navigation and reports each one reached or where it got stuck; no fighting, gadgets or lifts |
+| [src/OpenScct.Game/AI/SpyAi.HackSense.cs](../src/OpenScct.Game/AI/SpyAi.HackSense.cs), `SpyAi.Cloak.cs`, `SpyAi.Hiding.cs`, `SpyAi.Nerve.cs` | a spy's hack against a merc on his way, the camouflage suit, hide spots, the risk he takes |
+| [src/OpenScct.Game/AI/AiSpyPlays.cs](../src/OpenScct.Game/AI/AiSpyPlays.cs), `SpyAi.Plays.cs` | what two spies agree on: a diversion, two hacks at once, a merc out of action |
 | [src/OpenScct.Game/AI/Evasion.cs](../src/OpenScct.Game/AI/Evasion.cs), `SpyGadgets.cs` | a spy's play round the motion tracker; its smoke, flash, chaff, heartbeat and sticky cam; `SpyGadgets.Decoys.cs`: its alarm snare, spy bullet, clone and mine hack; `AiController.Marks.cs`: what those tell or make a bot believe |
 | [src/OpenScct.Game/AI/MercDefence.cs](../src/OpenScct.Game/AI/MercDefence.cs), `MercAi.Defence.cs`, `MercAi.Traps.cs` | the mercs' defence: objectives shared out in sectors, the patrol and its posts, mines and trackers, the scope |
 | [src/OpenScct.Game/AI/TeamAi.cs](../src/OpenScct.Game/AI/TeamAi.cs), `TeamAi.Supplies.cs`, `TeamAi.Hoist.cs` | team play: revive, heal and unspy a mate, share gadget charges, stand still for a helper, climb on a mate's boost or hoist, offer a boost |
@@ -368,11 +370,16 @@ A utility choice every decision period (the difficulty's), with noise and a bonu
 | Spy goal | When | What |
 |---|---|---|
 | Hack | a terminal is left | the cheapest terminal (distance plus known danger, teammates' claims pushed back); sneak there crouched (silent) by a dark route, or run when no merc is about; stand still, hold Use until the menu opens, release; wait while the terminal states hack |
-| Evade | a merc it sees faces it while it is lit, or it was hurt | run to the best spot within 900 uu: out of the merc's line, dark, away (gadgets: see "Spy gadgets") |
+| Evade | a merc it sees faces it while it is lit, it was hurt, or it left a hack in time | run to the best spot within 900 uu (see "Hiding"; gadgets: see "Spy gadgets") |
+| Divert | the other spy waits at a guarded objective | show himself to the guard from 900 to 2100 uu for up to 3 s, then evade (see "Two spies together") |
 | Hide | a merc nearby looks elsewhere and the spy is in the dark | crouch, freeze and watch, up to 5 s at a time |
 | Shock | a merc within 550 uu facing the spy, any merc within 350 uu, one facing it at mid range while it is exposed, or one near the target terminal; the spy has the pistol and 15 energy; gadget use rolls for it | tap the fire-mode key (the evasion's silent long press unless the merc is closing in), wait for the armed stance (Fire is ignored during the draw), aim at the chest after the reaction time, Fire; one more shot on a miss; then the holster; the 4.5 s after a hit favour the hack |
-| Grab | a merc seen in the last 1.5 s, on the spy's floor, turned away, alone (no other merc known within 1200 uu), not shocked in the last 5.5 s, and the spy in the dark or the merc near the target terminal or within 500 uu; melee use rolls for it | creep to a spot behind him (his yaw + 7200), walk the last steps standing, press Use when the controller's grab test passes; in the hold release Use and press it again (neck break), Fire (knock-out) after three tries |
-| Drop | a merc standing still 120 to 650 uu below, on the landing of a drop edge of the spy's graph near the spy, not facing it, without sticky skin; melee use rolls for it | walk to the top of that drop, stand, walk off toward him, steer at him in the air (the drop attack knocks him down); a spy hanging from a ledge right above a merc lets go onto him |
+| Grab | a merc seen in the last 1.5 s, on the spy's floor, turned away, alone (no other merc known within 1200 uu), not shocked in the last 5.5 s, and the spy in the dark or the merc near the target terminal or within 500 uu; decided once for each merc met. A blinded merc within 600 uu may be walked round | creep to a spot behind him (his yaw + 7200), walk the last steps standing, press Use when the controller's grab test passes; in the hold release Use and press it again (neck break), Fire (knock-out) after three tries |
+| Drop | a merc standing still 120 to 650 uu below, on the landing of a drop edge of the spy's graph near the spy, not facing it, without sticky skin; decided once for each merc met | walk to the top of that drop, stand, walk off toward him, steer at him in the air (the drop attack knocks him down); a spy hanging from a ledge right above a merc lets go onto him |
+
+The walk up to a grab or a drop is kept until he turns, is lost or gets away, or until 5 s pass without gaining on him.
+A hit breaks it off, and so does another merc with his eyes on the spy. A merc not seen for 8 s, or watched for 15 s, is
+a new opportunity with a new roll.
 
 A drawn shocker with no shock under way (a goal or team goal took over, a roll with the fire-mode key) is holstered
 with one fire-mode tap at least a second apart; the gadget layer's sequences (heartbeat, aimed throw, cam) own the key
@@ -388,7 +395,9 @@ security target while turning and drawing, correct their aim against the pistol'
 gadget/evasion inputs from interrupting the shot. Alarm-locked terminals
 are excluded. Objective selection includes reachable disk pickups and bomb sites with a carried bomb gadget;
 the normal interaction menu performs pickup/planting. Failed or stalled objectives receive a temporary cooldown
-so another terminal, disk, or bomb site can be attempted. Terminal approach heights come from a support trace
+so another terminal, disk, or bomb site can be attempted. A spy who evades, was hit in the last 3 s, or has 35 health or
+less with mercs about does not stop for a camera or a beam. Short of energy he waits outside the coverage with his hands
+free. He remembers cameras and beams for the whole match, and the mercs' traps for one life. Terminal approach heights come from a support trace
 at the actual interaction point, and off-grid route endpoints require a clear final walking segment.
 
 | Merc goal | When | What |
@@ -411,6 +420,57 @@ A throw is rolled for every 4 s, with the bot's gadget use as the chance. The ch
 and the throw goes before the rifle, for a merc who carries only grenades because the host wanted that: they were
 chosen for the bot, or are the one gadget the match allows the mercs (`MercAi.FragsChosen`). The usual kit of a map with
 one gadget slot is a grenade too and changes nothing.
+
+### Hacking with a merc on his way (`SpyAi.HackSense.cs`)
+
+At each decision a hacking spy compares the time left, which the HUD percent shows, with the time until a merc he knows
+of could stop him. A merc who has him in sight needs 0.8 to 2.6 s by the spy's health. Any other merc needs the way here
+first. A merc last seen from behind gets 2.5 s to turn round.
+
+- The hack ends first: he finishes it, under fire as well.
+- It does not, and the merc has him or arrives within about 1.6 s: he leaves and keeps away for 5 to 8 s while the merc
+  is about. An aggressive spy who was not seen waits near the terminal for the merc's back.
+- What was hacked is kept. A terminal three quarters done draws him back sooner.
+
+A weak spy misjudges the time by up to 60 %.
+
+### The camouflage suit (`SpyAi.Cloak.cs`)
+
+The bot presses the suit's key (`AiInput.bCloak`). The rules are the player's: hands empty, at most 240 uu/s, no rain,
+about 12 s of energy. He puts it on
+
+- in the light when a merc comes within 900 uu with a line to him and does not look at him. He stands still for up to
+  5 s and does that again after 20 s at the earliest;
+- during a hack with a merc within 1600 uu, when the energy lasts until about the end;
+- to walk past a camera with mercs about. `SCamera` does not see a spy in the suit.
+
+He leaves it off with a merc looking at him, or with the glow of EMF goggles in sight. Merc bots do not see a spy in the
+suit either, except in EMF (`AiSight.IsCloaked`).
+
+### Hiding (`SpyAi.Hiding.cs`)
+
+A hide spot is weighed against up to four mercs believed near. It should be out of their lines, dark, away from the
+threat, above him, and have a second way out. While the sweep of the graph runs he takes a few steps out of the line. The
+spot of an earlier evasion is never used again.
+
+### How much a spy risks (`SpyAi.Nerve.cs`)
+
+`Nerve` runs from -1 to 1. It comes from the public clock, the objectives left and his own lives. A side behind on the
+clock makes him bolder and the last life makes him careful, until the last minute. Above 0 he creeps less, hides less,
+skips errands and takes shorter ways. Below 0 he takes longer to come out and keeps further from mercs.
+
+### Two spies together (`AiSpyPlays`, `SpyAi.Plays.cs`)
+
+- **Diversion.** A spy 750 to 2500 uu from an objective with a guard asks the other one to draw the guard. A mate about to
+  hack elsewhere starts that hack, and leaves it early. Any other mate sets an alarm snare or shows himself. The first
+  spy waits out of the light for 4 to 8 s at most.
+- **Two hacks at once.** The first spy at a terminal waits up to 3 to 8 s for a mate who is that near to another one. He
+  does it once for each terminal, and not with a merc within 1100 uu.
+- **A merc out of action.** A merc who was shocked, flashed or knocked down counts for nothing in the spies' plans for
+  that time, and an objective he guarded is worth more. The mate learns of it 0.4 s later.
+
+A person counts as the other spy by what he visibly does: the terminal he stands near, and the one he hacks. The plays
+need Teamwork above 0.3. A helper who dies, is hit or gives up ends the play.
 
 ### Variety (`AiTaste`)
 
@@ -626,8 +686,8 @@ the cam's gas. Charges and refire times are checked; a use counts when the gadge
 
 | Gadget | When | What |
 |---|---|---|
-| Flash-bang | a seen merc faces the spy 200 to 1800 uu away | holstered: quick launch at the feet (it flashes every merc within 2500 uu facing it with an open line); drawn: thrown at him (it pops on touch). He counts as blind for 4 s (`IsBlinded`) |
-| Smoke | the spy was just hurt, or a facing merc is within 1100 uu; the last 450 uu to a terminal with a merc about (once per terminal) | quick launch at the feet (a 300 uu cloud for 10 s that blocks the merc's sight) |
+| Flash-bang | a seen merc 200 to 1800 uu away faces the spy and has noticed him, or is about to | holstered: quick launch at the feet (it flashes every merc within 2500 uu facing it with an open line); drawn: thrown at him (it pops on touch). He counts as blind for 4 s (`BlindFor`), a moment to slip past, hack or grab |
+| Smoke | the spy was just hurt, or a facing merc within 1100 uu has noticed him; the last 450 uu to a terminal with a merc about (once per terminal) | quick launch at the feet (a 300 uu cloud for 10 s that blocks the merc's sight) |
 | Smoke | a seen guard of the target terminal without a gas mask, within 1200 uu | thrown at him: he coughs, faints after 6 s inside |
 | Chaff | a merc within 550 uu closing in | quick launch at the feet: within 300 uu his goggles go back to normal vision and his HUD is jammed while he stays; torches fail for 5 s |
 | Chaff | a guard of the target terminal (believed within 800 uu of it), 300 to 1500 uu away, open line | thrown short of his feet (bursts at the 3 s fuse) |
@@ -636,12 +696,16 @@ the cam's gas. Charges and refire times are checked; a use counts when the gadge
 | Alarm snare | a merc believed within 1500 uu of the objective the spy is after | shot onto a wall at least 550 uu from the objective and 400 uu from the spy, within 1200 uu of the guard, best beside a camera or a beam (it sets off their alarm). Merc bots take its sounds for a spy and go there, until they stand within 400 uu and see what it is |
 | Spy bullet | a merc seen 300 to 2600 uu away who does not face the spy from near, not marked yet | shot at him: he shows on every spy's radar for 90 s |
 | Spy bullet | nobody in sight and a merc believed within 1200 uu of the objective | shot at the wall there, once an objective: its marker shows every merc within 500 uu for 45 s |
-| Clone | the spy was just hurt or a merc faces him within 1800 uu; a guard at the objective | sent running over open floor across that merc's view, away from the spy's own way. Merc bots take a clone for a spy. Shooting it flashes them |
+| Clone | the spy was just hurt or a merc within 1800 uu has noticed him; a guard at the objective | sent running over open floor across that merc's view, away from the spy's own way. Merc bots take a clone for a spy. Shooting it flashes them |
 | Mine hack | a proximity, poison or laser mine he has seen within 600 uu, with a straight walk to it that crosses no beam; no merc near | creep up, look at it and hold Alt-fire for the 3 s. Spies treat the hacked mine as harmless |
 
 A mark on a merc (spy bullet) goes into every spy bot's memory while it lasts, as the radar shows it. A spy marked by a
 trap mine or a laser shows to every merc bot in the same way. A merc bot with a flash-bang or a shot clone in his face sees
 nothing for 3 s. The clone and the mine hack are a player's level rewards. A bot carries them at any level.
+
+A merc has noticed the spy (`SpyAi.NoticedBy`) when he faces him and the spy stands in the light, is within 350 uu or
+glows in EMF. Half light or a merc walking at him count within 1100 uu. Used unseen in the dark, a flash, smoke or clone
+only gives the spy away.
 
 GadgetUse sets how readily each gadget is tried, the aim tolerance of a throw and the pause between uses. No skill is
 kept from a gadget: Easy bots use all of them, less often and less exactly.
@@ -933,7 +997,7 @@ at every decision, and a goal under 1.5 s old is only interrupted by an option b
 weaker bot makes a wrong choice and keeps to it; it no longer turns to and fro.
 
 **Spies.**
-- The terminal in hand is chosen again (at most every 2 s) when the spy was chased off it (30 s), a merc is believed
+- The terminal, disk or bomb site in hand is chosen again (at most every 2 s) when the spy was chased off it (30 s), a merc is believed
   within 700 uu of it, or the mate is hacking it. A given-up terminal is sticky again after 25 s.
 - Claims last through a detour (evade, shock, grab) and cover bombs, disks and drop zones, so the two spies split.
 - Evade remembers a merc that faced the spy for 4 s after the spy turns its back, while he is believed to have a line.

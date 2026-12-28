@@ -57,6 +57,9 @@ public struct AiInput
     public byte bReload;
     public byte bUseBackToWall;
 
+    /// <summary>The camouflage suit's key (a toggle on the press).</summary>
+    public byte bCloak;
+
     /// <summary>The run toggle (the spy's walk and run speed mode).</summary>
     public bool FastSpeed;
 
@@ -109,6 +112,7 @@ public struct AiInput
         pc.bFireMode = bFireMode;
         pc.bReload = bReload;
         pc.bUseBackToWall = bUseBackToWall;
+        pc.bCloak = bCloak;
         pc.bFastSpeed = FastSpeed;
         pc.aTurn = 0f;
         pc.aLookUp = 0f;
