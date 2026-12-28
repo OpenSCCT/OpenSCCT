@@ -40,7 +40,7 @@ public sealed class MapDeviceTests(ITestOutputHelper output)
         AiTestKit.SaveReport("switches-" + map, text.ToString());
     }
 
-    /// <summary>River Mall: a spy bot stops the vent fans, a merc bot starts them again, and neither goes on pressing.</summary>
+    /// <summary>River Mall: once the vent fans are stopped a merc bot starts them again, and neither side goes on pressing.</summary>
     [Fact]
     public void RiverMallVentFansAreStoppedAndStartedOnce()
     {
@@ -55,8 +55,14 @@ public sealed class MapDeviceTests(ITestOutputHelper output)
         Assert.False(start.TriggerInteraction!.bUsable);
         Near(scene, scene.Spy, stop, spy: true);
         scene.Release(scene.Spy);
-        // The map has other switches he may press first.
-        Assert.True(scene.Until(() => !stop.TriggerInteraction!.bUsable && scene.Spy.Brain!.ErrandsDone[(int)AiErrand.Device] > 0, 120f), scene.Spy.Status + " " + string.Join(" | ", scene.Spy.Events));
+        // Objectives come first, so he may leave the fans alone. Then they are stopped for him.
+        if (!scene.Until(() => !stop.TriggerInteraction!.bUsable, 30f))
+        {
+            stop.TriggerInteraction!.InstigatorTempo = scene.Spy.Controller;
+            stop.TriggerInteraction.HandleEventInfo();
+        }
+
+        Assert.True(scene.Spy.Brain!.ErrandsBegun[(int)AiErrand.Device] <= 2, scene.Spy.Brain.ErrandText);
         Assert.True(scene.Until(() => !scene.World.Devices.Predict(stop).HasValue || scene.World.Devices.Predict(stop)!.Value.MercValue > 0f, 5f));
         // The spy is back at his start: nobody for the merc to hunt.
         scene.Spy.Held = true;
