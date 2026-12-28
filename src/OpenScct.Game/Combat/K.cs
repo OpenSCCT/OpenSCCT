@@ -551,4 +551,18 @@ public static class K
 
     [Provenance(ProvenanceKind.Decoded, "ServerSetVelocityAndOrientationForBlast(100 * v), applied as arg * 0.01")]
     public const float BlastVelocityWireScale = 100f;
+
+    // ---- owner calls (spec/combat/damage-pipeline.md, "Owner calls"): OpenSCCT server checks, no original values ---
+
+    [Provenance(ProvenanceKind.Estimated, "How long after a blast the owner's flight may still arrive: a bad round trip and lost packets")]
+    public const float OwnerBlastWindow = 3f;
+
+    [Provenance(ProvenanceKind.Estimated, "Extra distance between two touching bodies: what a running player covers in about 250 ms")]
+    public const float OwnerContactSlack = 120f;
+
+    [Provenance(ProvenanceKind.Estimated, "A limp living body hits one player in a fall; two such falls are farther apart than this")]
+    public const float OwnerFallHitInterval = 2f;
+
+    [Provenance(ProvenanceKind.Estimated, "A zip line drop ends in the landing clip; two drops are farther apart than this")]
+    public const float OwnerDropInterval = 1f;
 }

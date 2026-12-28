@@ -324,7 +324,7 @@ public sealed class NetCombatBridge : ICombatNet
 
     private static void ReceiveFromClient(Actor actor, FBitReader reader, NetConnection connection)
     {
-        CombatCall call = Read(reader, connection);
+        CombatCall call = Read(reader, connection, asSent: true);
         long viewTime = reader.ReadBit() ? (long)reader.ReadUInt64() : -1;
         bool hadPawn = reader.ReadBit();
         Pawn? senderPawn = hadPawn ? connection.ReadObject(reader) as Pawn : null;
@@ -332,6 +332,19 @@ public sealed class NetCombatBridge : ICombatNet
         {
             return;
         }
+
+        // An honest client never sends NaN, infinity or a point outside the world. Zeroing it would still act on it.
+        if (!OwnerCallGuard.IsSane(call))
+        {
+            if (pc.XLevel.GetService<NetCombatBridge>() is { } refusing)
+            {
+                refusing.Dropped++;
+                refusing.Trace?.Add("bad number " + call.Function);
+            }
+
+            return;
+        }
+
         long pawnId = senderPawn?.ActorId ?? 0;
         if (!CurrentPossession(pc, call, hadPawn, senderPawn, pawnId)) return;
 
@@ -467,8 +480,11 @@ public sealed class NetCombatBridge : ICombatNet
         }
     }
 
-    /// <summary>Reads a call written by <see cref="Write"/>.</summary>
-    public static CombatCall Read(FBitReader r, NetConnection map)
+    /// <summary>
+    /// Reads a call written by <see cref="Write"/>. NaN and infinity become 0 unless the caller wants the numbers
+    /// <paramref name="asSent"/> to judge them.
+    /// </summary>
+    public static CombatCall Read(FBitReader r, NetConnection map, bool asSent = false)
     {
         ArgumentNullException.ThrowIfNull(r);
         ArgumentNullException.ThrowIfNull(map);
@@ -477,10 +493,10 @@ public sealed class NetCombatBridge : ICombatNet
         int i1 = ReadInt(r);
         int i2 = ReadInt(r);
         int i3 = ReadInt(r);
-        float f1 = r.ReadBit() ? Finite(r.ReadFloat()) : 0f;
+        float f1 = r.ReadBit() ? ReadNumber(r, asSent) : 0f;
         bool b1 = r.ReadBit();
-        FVector v1 = ReadVector(r);
-        FVector v2 = ReadVector(r);
+        FVector v1 = ReadVector(r, asSent);
+        FVector v2 = ReadVector(r, asSent);
         FRotator rot = r.ReadBit() ? new FRotator(r.ReadInt32(), r.ReadInt32(), r.ReadInt32()) : default;
         Actor? a1 = ReadActor(r, map);
         Actor? a2 = ReadActor(r, map);
@@ -519,11 +535,11 @@ public sealed class NetCombatBridge : ICombatNet
         }
     }
 
-    private static FVector ReadVector(FBitReader r) =>
-        r.ReadBit() ? new FVector(Finite(r.ReadFloat()), Finite(r.ReadFloat()), Finite(r.ReadFloat())) : default;
+    private static FVector ReadVector(FBitReader r, bool asSent) =>
+        r.ReadBit() ? new FVector(ReadNumber(r, asSent), ReadNumber(r, asSent), ReadNumber(r, asSent)) : default;
 
     /// <summary>A number from the other side: NaN and infinity never reach the game's physics.</summary>
-    private static float Finite(float value) => float.IsFinite(value) ? value : 0f;
+    private static float ReadNumber(FBitReader r, bool asSent) => r.ReadFloat() is var value && (asSent || float.IsFinite(value)) ? value : 0f;
 
     /// <summary>A name from the other side; names stay interned, so one longer than any real name is None.</summary>
     private static Name ReadName(FBitReader r) =>

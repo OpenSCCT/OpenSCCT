@@ -49,8 +49,15 @@ public partial class SPlayerController
         Pawn is SBasePawn { Health: > 0, bDeleteMe: false } pawn && !weapon.bDeleteMe &&
         ReferenceEquals(weapon.Instigator, pawn) && ReferenceEquals(pawn.Controller, this);
 
+    // Every call here is a claim by another machine. The checks are in OwnerCallGuard, SPlayerController.OwnerCalls.cs
+    // and the called gadget or weapon (spec/combat/damage-pipeline.md, "Owner calls").
     private void ReceiveFromOwner(in CombatCall c)
     {
+        if (!OwnerCallGuard.IsSane(c))
+        {
+            return;
+        }
+
         Actor? target = c.Target;
         if (target is not null && !OwnsActor(target))
         {
@@ -63,16 +70,14 @@ public partial class SPlayerController
         switch (c.Function.ToString())
         {
             case "PawnTakeDamage":
-                PawnTakeDamage(c.Int1, c.Actor1 as Pawn, c.Vector1, c.Vector2, c.DamageType, c.Int2, c.Int3);
-                break;
-            case "DamagePawn_C2S":
-                DamagePawn_C2S(c.Target as Pawn, c.Int1, c.Actor1 as Pawn, c.Vector1, c.Vector2, c.DamageType, c.Int2, c.Int3);
+            case "DamagePawn_C2S" when ReferenceEquals(target, Pawn):
+                ReceiveOwnerSelfDamage(c);
                 break;
             case "ServerSetVelocityAndOrientationForBlast":
-                ServerSetVelocityAndOrientationForBlast(c.Vector1);
+                ReceiveOwnerBlastFlight(c.Vector1);
                 break;
             case "ServerSetVelocityForDyingPawn":
-                ServerSetVelocityForDyingPawn(c.Vector1);
+                ReceiveOwnerDyingPush(c.Vector1);
                 break;
             case "AskServerToReanimatePawn":
                 AskServerToReanimatePawn(c.Actor1 as SBasePawn);
@@ -86,27 +91,26 @@ public partial class SPlayerController
             case "AskServerToGrabPawnFromLedge" when c.Actor1 is SBasePawn pulled:
                 AskServerToGrabPawnFromLedge(pulled);
                 break;
-            case "AskServerToUnGrabPawn":
+            case "AskServerToUnGrabPawn" when CanReleaseGrab((GrabReleaseMethode_)c.Int1):
                 AskServerToUnGrabPawn((GrabReleaseMethode_)c.Int1);
                 break;
-            case "AskServerToUnGrabPawnAndFreeGuy":
+            case "AskServerToUnGrabPawnAndFreeGuy" when CanReleaseGrab((GrabReleaseMethode_)c.Int1):
                 AskServerToUnGrabPawnAndFreeGuy((GrabReleaseMethode_)c.Int1);
                 break;
-            case "AskServerToElbowAttack" when c.Actor1 is SBasePawn elbowed:
+            case "AskServerToElbowAttack" when c.Actor1 is SBasePawn elbowed && CanElbow(elbowed):
                 AskServerToElbowAttack(elbowed, c.Int1, c.Actor2 as Pawn, c.Vector1, c.Vector2, c.DamageType);
                 break;
             case "AskServerToTerminatePawn" when c.Actor1 is SBasePawn finished:
                 AskServerToTerminatePawn(finished);
                 break;
             case "TellServerForDropAttack" when c.Actor1 is SBasePawn dropped:
-                TellServerForDropAttack(dropped);
+                ReceiveOwnerDrop(dropped);
                 break;
             case "TellServerToFallAttack" when c.Actor1 is SBasePawn fallenOn:
-                TellServerToFallAttack(fallenOn);
+                ReceiveOwnerFallHit(fallenOn);
                 break;
-            case "GrabSendServerCounterValue" when target is SBasePawn pawn:
-                pawn.GrabSendServerCounterValue(c.Int1, (PawnType)c.Int2);
-                break;
+            // GrabSendServerCounterValue is left out on purpose: no part of the game sends it (spy-grab.md rule 28), and
+            // it would let one side pick the winning number.
             case "SetEMFToServer" when target is SBasePawn pawn:
                 PawnVision.SetEMFToServer(pawn);
                 break;

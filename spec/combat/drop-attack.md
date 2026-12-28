@@ -153,7 +153,9 @@ stateDiagram-v2
 - `performDropAttack` requires authority: on a dedicated server the `DropAttack` event must be raised by the server's
   own physics of the attacker (except zip lines, which ask with `TellServerForDropAttack`).
 - `TellServerToFallAttack`, `TellServerForDropAttack`, `DamagePawn_C2S` are reliable owner-to-server RPCs with no
-  distance validation.
+  distance validation. OpenSCCT checks all three on the server, which is an intentional deviation
+  (`damage-pipeline.md`, "Owner calls"): a fall hit needs a limp body over its victim and counts once in a fall, a
+  zip line drop needs a rider at his line who touches his victim.
 - `TellClientToStickyBlast` is a reliable server-to-owner RPC.
 
 ## Edge cases

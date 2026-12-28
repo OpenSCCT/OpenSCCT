@@ -469,7 +469,8 @@ stateDiagram-v2
 ## Network
 - Grab requests are reliable owner-to-server RPCs (`AskServerToGrabPawn`, `AskServerToGrabPawnFromLedge`,
   `AskServerToUnGrabPawn`, `AskServerToUnGrabPawnAndFreeGuy`, `ServerSetVoiceComWhenGrabbing`,
-  `GrabSendServerCounterValue`). The server validates the start (rules 5, 32); releases are not validated.
+  `GrabSendServerCounterValue`). The server validates the start (rules 5, 32); releases are not validated. OpenSCCT
+  validates them (`damage-pipeline.md`, "Owner calls").
 - The release location is computed by the spy's owner; the server only places the merc for the GoToPosToFreeGuy path.
 - `GrabServerReleaseRequest` and `GrabAborted` are reliable server-to-owner RPCs.
 - `m_AttackTarget`, `m_AttackedBy`, `bCanBeGrabbed`, `m_PawnToTerminate` replicate reliably from the server; the
