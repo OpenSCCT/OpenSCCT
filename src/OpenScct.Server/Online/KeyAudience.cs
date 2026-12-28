@@ -35,34 +35,31 @@ public readonly record struct KeyAudience(string ServerId, string Address)
     }
 
     /// <summary>
-    /// True when this can mean the server with the master ids <paramref name="isOurId"/> knows, the public address
-    /// <paramref name="publicAddress"/> (null: not known) and the addresses <paramref name="own"/>, for a player who
-    /// comes from <paramref name="remote"/> ("ip:port"). What cannot be judged counts as true.
+    /// False when this names another server: a master id <paramref name="isOurId"/> does not know, with an address that
+    /// is not ours either (<paramref name="publicAddress"/>, null when not known, and <paramref name="own"/>), for a
+    /// player who comes from <paramref name="remote"/> ("ip:port"). What cannot be judged counts as true. So does a
+    /// typed address without an id: a server behind a VPN, a tunnel or a container is reached by addresses it does not
+    /// know, and its players' keys must count.
     /// </summary>
     public bool Means(Func<string, bool> isOurId, string? publicAddress, IReadOnlyCollection<IPAddress> own, string? remote)
     {
         ArgumentNullException.ThrowIfNull(isOurId);
         ArgumentNullException.ThrowIfNull(own);
-        if (ServerId != None && isOurId(ServerId))
+        if (ServerId == None || isOurId(ServerId))
         {
             return true;
         }
 
+        // An id we do not know: another server's, or ours from before a restart. The address decides.
         if (!IPAddress.TryParse(Address, out IPAddress? dialled))
         {
-            return ServerId == None;
+            return false;
         }
 
-        IPAddress? from = remote is not null && IPEndPoint.TryParse(remote, out IPEndPoint? at) ? at.Address : null;
-        if (IPAddress.IsLoopback(dialled))
+        if (IPAddress.IsLoopback(dialled) || IsPrivate(dialled))
         {
-            return from is null || IPAddress.IsLoopback(from);
-        }
-
-        if (IsPrivate(dialled))
-        {
-            // The same private address exists in many homes: it only means this server to someone on a private network.
-            return Contains(own, dialled) && (from is null || IsPrivate(from) || IPAddress.IsLoopback(from));
+            // The same private address exists in many homes: it can only mean this server to someone on a private network.
+            return remote is null || !IPEndPoint.TryParse(remote, out IPEndPoint? at) || IPAddress.IsLoopback(at.Address) || IsPrivate(at.Address);
         }
 
         return Contains(own, dialled) || !IPAddress.TryParse(publicAddress, out IPAddress? open) || IsPrivate(open) ||

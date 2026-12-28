@@ -388,6 +388,7 @@ internal sealed class ServerRegistry
             IPAddress address = AddressKey(asker);
             if (CountRelays(address) >= Options.MaxRelaySessionsPerAddress && !DropOldestUnusedRelay(null, address))
             {
+                RelayAddressRefusals++;
                 return null;
             }
 
@@ -448,9 +449,18 @@ internal sealed class ServerRegistry
     public bool MayUseRelay(RelaySession session, IPAddress from)
     {
         IPAddress address = AddressKey(from);
-        return (session.Client is { } client && AddressKey(client.Address).Equals(address)) ||
-            CountRelays(address, inUse: true) < Options.MaxRelaySessionsPerAddress;
+        if ((session.Client is { } client && AddressKey(client.Address).Equals(address)) ||
+            CountRelays(address, inUse: true) < Options.MaxRelaySessionsPerAddress)
+        {
+            return true;
+        }
+
+        RelayAddressRefusals++;
+        return false;
     }
+
+    /// <summary>How often the limit per address refused a relay session or a datagram of one.</summary>
+    public long RelayAddressRefusals { get; private set; }
 
     /// <summary>Closes the oldest relay session no client has sent through (of one server, or of any); false when there is none.</summary>
     private bool DropOldestUnusedRelay(string? serverId, IPAddress? asker = null)
@@ -545,7 +555,7 @@ internal sealed class ServerRegistry
             var idle = new List<RelaySession>();
             foreach (RelaySession s in _relayByToken.Values)
             {
-                if (now - s.LastActivity > (s.Client is null ? Math.Min(Options.RelayUnusedSeconds, Options.RelayIdleSeconds) : Options.RelayIdleSeconds))
+                if (now - s.LastActivity > Options.RelayIdleSeconds)
                 {
                     idle.Add(s);
                 }

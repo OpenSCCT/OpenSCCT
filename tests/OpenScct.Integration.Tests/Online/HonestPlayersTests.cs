@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using OpenScct.Core.Engine;
+using OpenScct.Net;
+using OpenScct.Server;
+using OpenScct.Server.Online;
+using Xunit;
+
+namespace OpenScct.Integration.Tests.Online;
+
+/// <summary>
+/// The limits on connecting must not be felt by honest players: a full lobby from one address, on poor lines, over
+/// real sockets and the real login.
+/// </summary>
+public sealed class HonestPlayersTests(ITestOutputHelper output)
+{
+    private const int Players = LobbySetup.MaxMaxPlayers;
+
+    private static (OnlineRig Rig, LiteNetLibTransport Udp, LossyUdpLink Link) Open(int roundTripMs, int jitterMs, double loss)
+    {
+        Assert.SkipWhen(WalkerRig.Maps.FindFolder(MapCatalog.TestBox) is null, "The TestBox fixture is not in this checkout.");
+        var clock = new WallClock();
+
+        // The slots and the loopback rule of a hosted game (ListenHost), except that this PC counts as an address too.
+        LiteNetLibTransport udp = LiteNetLibTransport.Listen(0, LobbySetup.MaxMaxPlayers + 6, loopbackOnly: true);
+        udp.LimitLoopback = true;
+        OnlineServerSettings settings = OnlineRig.Settings(MapCatalog.TestBox) with { AutoLaunch = false, MaxPlayers = Players };
+        settings = settings with { Setup = settings.Setup with { MaxPlayers = Players } };
+        var rig = new OnlineRig(new OnlineServer(udp, settings, clock.NowMicroseconds, udp), clock);
+        return (rig, udp, new LossyUdpLink(udp.LocalPort, roundTripMs, jitterMs, loss, 11));
+    }
+
+    private static OnlineClient Join(OnlineRig rig, LossyUdpLink link, int n) => rig.Add(new OnlineClient(JoinTarget.FromAddress(link.Address),
+        OnlineRig.ClientSettings("P" + n, n % 2) with { Key = PlayerKey.Create() }, rig.Now));
+
+    private static void NothingWasRefused(OnlineRig rig, LiteNetLibTransport udp)
+    {
+        foreach (NetGuard guard in Enum.GetValues<NetGuard>().Where(g => g is not (NetGuard.Count or NetGuard.CookieAsked or NetGuard.StrangersWait)))
+        {
+            Assert.Equal(0, udp.Guards[guard]);
+            Assert.Equal(0, rig.Server.Guards[guard]);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 0, 0.0)]
+    [InlineData(66, 0, 0.01)]
+    [InlineData(150, 20, 0.02)]
+    [InlineData(250, 40, 0.03)]
+    public void AFullLobbyBehindOneAddressGetsInAtOnce(int roundTripMs, int jitterMs, double loss)
+    {
+        (OnlineRig rig, LiteNetLibTransport udp, LossyUdpLink link) = Open(roundTripMs, jitterMs, loss);
+        using (link)
+        using (rig)
+        {
+            long start = rig.Now;
+            for (int i = 0; i < Players; i++)
+            {
+                Join(rig, link, i);
+            }
+
+            var joined = new Dictionary<OnlineClient, double>();
+            bool all = rig.RunUntil(() =>
+            {
+                foreach (OnlineClient c in rig.Clients)
+                {
+                    if (c.State == OnlineClientState.Lobby)
+                    {
+                        joined.TryAdd(c, (rig.Now - start) / 1e6);
+                    }
+                }
+
+                return joined.Count == Players;
+            }, 25);
+            output.WriteLine($"{roundTripMs} ms, {loss:P0}: {joined.Count} in, last after {joined.Values.DefaultIfEmpty().Max():F2} s, " +
+                $"cookies {udp.Guards[NetGuard.CookieAsked]}, waits {udp.Guards[NetGuard.StrangersWait]}");
+            Assert.True(all, string.Join("; ", rig.Clients.Where(c => c.State != OnlineClientState.Lobby).Select(c => c.State + " " + c.Error)));
+            Assert.All(rig.Clients, c => Assert.DoesNotContain(c.ConnectLog, l => l.StartsWith("  ", StringComparison.Ordinal) && l != "  connected"));
+            NothingWasRefused(rig, udp);
+
+            // The keys all counted, over an address (the line's) the server does not know as its own.
+            Assert.Equal(Players, rig.Server.Players.Count(p => p.PublicKey is { Length: > 0 }));
+        }
+    }
+
+    [Fact]
+    public void PlayersWhoseGamesCrashedComeBackWhileTheirOldPlacesAreStillHeld()
+    {
+        (OnlineRig rig, LiteNetLibTransport udp, LossyUdpLink link) = Open(150, 20, 0.02);
+        using (link)
+        using (rig)
+        {
+            var keys = Enumerable.Range(0, Players).Select(_ => PlayerKey.Create()).ToArray();
+            OnlineClient Enter(int n) => rig.Add(new OnlineClient(JoinTarget.FromAddress(link.Address),
+                OnlineRig.ClientSettings("P" + n, n % 2) with { Key = keys[n] }, rig.Now));
+            var first = Enumerable.Range(0, Players - 6).Select(Enter).ToList();
+            Assert.True(rig.RunUntil(() => first.All(c => c.State == OnlineClientState.Lobby), 20));
+
+            // Six games stop dead, without a goodbye, and start again a second later.
+            OnlineClient[] crashed = first.Take(6).ToArray();
+            rig.ShouldTickClient = c => !crashed.Contains(c);
+            rig.RunUntil(() => false, 1);
+            OnlineClient[] back = Enumerable.Range(0, 6).Select(Enter).ToArray();
+            Assert.True(rig.RunUntil(() => back.All(c => c.State == OnlineClientState.Lobby), 15), string.Join("; ", back.Select(c => c.State + " " + c.Error)));
+            NothingWasRefused(rig, udp);
+        }
+    }
+
+    [Fact]
+    public void ALongStallOfTheServerOrAGameCostsNobodyHisPlace()
+    {
+        (OnlineRig rig, LiteNetLibTransport udp, LossyUdpLink link) = Open(66, 0, 0.01);
+        using (link)
+        using (rig)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                Join(rig, link, i);
+            }
+
+            // Both stall in the middle of the logins, and again with everyone in.
+            rig.RunUntil(() => false, 0.1);
+            Thread.Sleep(1000);
+            Assert.True(rig.RunUntil(() => rig.Clients.All(c => c.State == OnlineClientState.Lobby), 15));
+            long until = rig.Now + 500_000;
+            rig.ShouldTickClient = c => c != rig.Clients[0] || rig.Now > until;
+            rig.RunUntil(() => false, 1);
+            Thread.Sleep(1000);
+            rig.RunUntil(() => false, 2);
+            Assert.All(rig.Clients, c => Assert.Equal(OnlineClientState.Lobby, c.State));
+            Assert.Equal(8, rig.Server.Players.Count);
+            NothingWasRefused(rig, udp);
+        }
+    }
+}

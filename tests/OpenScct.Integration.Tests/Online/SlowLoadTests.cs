@@ -99,6 +99,7 @@ public sealed class SlowLoadTests
             rig.ShouldTickClient = c => c != slow;
             rig.AfterServerTick = _ => server.Heard++;
             Assert.True(rig.RunUntil(() => rig.Server.Players.All(p => p.Name != "Slow"), ServerHost.MaxLoadSeconds + 30));
+            Assert.Equal(1, rig.Server.Guards[NetGuard.LoadLimit]);
             Assert.InRange((rig.Now - start) / 1_000_000, ServerHost.MaxLoadSeconds - 15, ServerHost.MaxLoadSeconds + 5);
         }
     }

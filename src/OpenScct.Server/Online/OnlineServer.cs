@@ -241,6 +241,9 @@ public sealed class SessionPlayer
 
     internal int SentPing { get; set; } = -1;
 
+    /// <summary>When the player last gave a wrong admin password, or -1.</summary>
+    internal long WrongPasswordAt { get; set; } = -1;
+
     /// <summary>The lobby's "Restrict Mic to Team" (SPlayerController.ServerSetTeamVoiceOnly), kept across the maps.</summary>
     public bool TeamVoiceOnly { get; internal set; }
 
@@ -661,12 +664,23 @@ public sealed partial class OnlineServer : IDisposable
         }
     }
 
+    /// <summary>How often this session's own checks acted (the transport's: <see cref="LiteNetLibTransport.Guards"/>).</summary>
+    public NetGuardStats Guards { get; } = new();
+
+    private readonly HashSet<KeyAudience> _audiences = new();
     private IReadOnlyCollection<IPAddress> _ownAddresses = [];
     private long _ownAddressesUntil = -1;
 
     /// <summary>The server a player's key answer names is this one, as far as this server can tell.</summary>
     private bool IsMeant(NetConnection connection, KeyAudience audience)
     {
+        // What counted once keeps counting: the visit signs the same at every map change, while this server may learn
+        // its public address in between.
+        if (_audiences.Contains(audience))
+        {
+            return true;
+        }
+
         if (_ownAddressesUntil < _now)
         {
             _ownAddressesUntil = _now + 60 * Second;
@@ -675,8 +689,18 @@ public sealed partial class OnlineServer : IDisposable
 
         bool meant = audience.Means(id => Master?.WasServerId(id) == true, Master?.PublicAddress, _ownAddresses,
             Host.Driver.Transport.RemoteAddress(connection.RemoteEndpoint));
-        if (!meant)
+        if (meant)
         {
+            if (_audiences.Count >= 256)
+            {
+                _audiences.Clear();
+            }
+
+            _audiences.Add(audience);
+        }
+        else
+        {
+            Guards.Count(NetGuard.KeyForOtherServer);
             Log($"a player key answer from {Host.Driver.Transport.RemoteAddress(connection.RemoteEndpoint)} was made for another server ({audience.ServerId}, {audience.Address}): not counted");
         }
 
@@ -1292,6 +1316,10 @@ public sealed partial class OnlineServer : IDisposable
             else
             {
                 missing.Add(p);
+                if (p.Slot is { } reporting && Host.ReportsLoading(reporting))
+                {
+                    Guards.Count(NetGuard.LoadLimit);
+                }
             }
         }
 

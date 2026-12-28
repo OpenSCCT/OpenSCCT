@@ -263,8 +263,9 @@ public sealed partial class OnlineServer
 
                 break;
             case "admin":
-                if (_adminAttempts.WaitSeconds(p.Address, _now) is > 0 and var wait)
+                if (_adminAttempts.WaitSeconds(p.Address, p.WrongPasswordAt, _now) is > 0 and var wait)
                 {
+                    Guards.Count(NetGuard.AdminPasswordWait);
                     SendMessage(p, $"Too many wrong admin passwords. Try again in {wait} s.");
                 }
                 else if (Settings.AdminPassword is { Length: > 0 } password && PasswordAttempts.Same(SessionProtocol.Text(f, 0) + (f.Count > 1 ? " " + f[1] : ""), password))
@@ -277,9 +278,10 @@ public sealed partial class OnlineServer
                 }
                 else
                 {
+                    p.WrongPasswordAt = _now;
                     if (_adminAttempts.Failed(p.Address, _now))
                     {
-                        Log($"{p.Name} ({p.Address}) gave several wrong admin passwords and has to wait");
+                        Log($"{p.Name} ({p.Address}) gave {PasswordAttempts.FreeTries} wrong admin passwords");
                     }
 
                     SendMessage(p, "Wrong admin password.");

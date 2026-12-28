@@ -24,27 +24,56 @@ public sealed class ServerAbuseTests
         OnlineClient c = client = rig.Add(new OnlineClient(JoinTarget.Custom("Test server", () => network.Bind("player"), "server"),
             OnlineRig.ClientSettings("Player", 0), rig.Now));
         Assert.True(rig.RunUntil(() => c.State == OnlineClientState.Lobby && c.Lobby.Players.Count == 1, 10));
+        s_network = network;
+        return rig;
+    }
+
+    [ThreadStatic]
+    private static SimLinkNetwork? s_network;
+
+    private static OnlineRig Lobby(out OnlineClient client, Func<OnlineServerSettings, OnlineServerSettings> edit, out OnlineClient admin)
+    {
+        OnlineRig rig = Lobby(out client, edit);
+        SimLinkNetwork network = s_network!;
+        OnlineClient a = admin = rig.Add(new OnlineClient(JoinTarget.Custom("Test server", () => network.Bind("admin"), "server"),
+            OnlineRig.ClientSettings("Admin", 1), rig.Now));
+        Assert.True(rig.RunUntil(() => a.State == OnlineClientState.Lobby && a.Lobby.Players.Count == 2, 10));
         return rig;
     }
 
     [Fact]
-    public void GuessingTheAdminPasswordHasToWaitEvenWithTheRightOneInTheEnd()
+    public void AGuesserIsSlowedDownButNeverLocksOutTheAdminBesideHim()
     {
-        using OnlineRig rig = Lobby(out OnlineClient client, s => s with { AdminPassword = "sesame" });
-        SessionPlayer player = rig.Server.Players.Single();
-        for (int i = 0; i < 5; i++)
+        // Everyone here comes from the same address, as in a shared house.
+        using OnlineRig rig = Lobby(out OnlineClient guesser, s => s with { AdminPassword = "sesame" }, out OnlineClient admin);
+        for (int i = 0; i < 100; i++)
         {
-            client.Admin("guess" + i);
+            guesser.Admin("guess" + i);
+            rig.Step();
         }
 
-        client.Admin("sesame");
-        rig.RunUntil(() => false, 1);
-        Assert.False(player.IsAdmin);
+        guesser.Admin("sesame");
+        rig.RunUntil(() => false, 0.5);
+        Assert.False(rig.Server.Players.Single(p => p.Name == "Player").IsAdmin);
+        Assert.True(rig.Server.Guards[NetGuard.AdminPasswordWait] > 90);
 
-        // An honest admin who mistyped waits a minute.
-        rig.RunUntil(() => false, 61);
+        admin.Admin("sesame");
+        Assert.True(rig.RunUntil(() => rig.Server.Players.Single(p => p.Name == "Admin").IsAdmin, 1), "the guesser locked the admin out");
+    }
+
+    [Fact]
+    public void AnAdminWhoMistypesOftenWaitsOnlyAMoment()
+    {
+        using OnlineRig rig = Lobby(out OnlineClient client, s => s with { AdminPassword = "sesame" });
+        for (int i = 0; i < 20; i++)
+        {
+            client.Admin("seasme");
+            rig.RunUntil(() => false, 1);
+        }
+
+        rig.RunUntil(() => false, 3);
         client.Admin("sesame");
-        Assert.True(rig.RunUntil(() => player.IsAdmin, 2));
+        Assert.True(rig.RunUntil(() => rig.Server.Players.Single().IsAdmin, 1));
     }
 
     [Fact]
@@ -83,14 +112,17 @@ public sealed class ServerAbuseTests
     [Theory]
     [InlineData("us", "203.0.113.5:7777", "198.51.100.9:5000", true)]
     [InlineData("us", null, "198.51.100.9:5000", true)] // through the relay
+    [InlineData("us", "198.51.100.200:7777", "10.8.0.7:5000", true)] // listed, and reached through a tunnel
     [InlineData(null, "203.0.113.5:7777", "198.51.100.9:5000", true)] // typed address
-    [InlineData(null, "192.168.1.20:7777", "192.168.1.30:5000", true)] // the LAN
-    [InlineData(null, "127.0.0.1:7777", "127.0.0.1:5000", true)]
+    [InlineData(null, "198.51.100.200:7777", "10.8.0.7:5000", true)] // a tunnel's or VPN's address, unknown to the server
+    [InlineData(null, "192.168.1.20:7777", "172.17.0.1:5000", true)] // a server in a container
+    [InlineData("before", "203.0.113.5:7777", "198.51.100.9:5000", true)] // the id from before a restart
+    [InlineData("before", "192.168.1.20:7777", "192.168.1.30:5000", true)]
+    [InlineData("before", "127.0.0.1:7777", "127.0.0.1:5000", true)]
     [InlineData("other", "198.51.100.66:7777", "198.51.100.66:5000", false)] // passed on by another listed server
     [InlineData("other", null, "198.51.100.66:5000", false)]
-    [InlineData(null, "198.51.100.66:7777", "198.51.100.66:5000", false)]
-    [InlineData(null, "192.168.1.20:7777", "198.51.100.66:5000", false)] // the same private address in another home
-    [InlineData(null, "127.0.0.1:7777", "198.51.100.66:5000", false)]
+    [InlineData("other", "192.168.1.20:7777", "198.51.100.66:5000", false)] // the same private address in another home
+    [InlineData("other", "127.0.0.1:7777", "198.51.100.66:5000", false)]
     public void AKeyAnswerCountsOnlyOnTheServerThePlayerDialled(string? serverId, string? dialled, string remote, bool counts)
     {
         PlayerKey key = PlayerKey.Create();

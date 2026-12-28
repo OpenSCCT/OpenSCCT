@@ -77,7 +77,7 @@ public sealed class ConnectionAdmissionTests
                 forger.Send(request, request.Length, target);
             }
 
-            Assert.True(Until(() => { server.Poll(); return server.Challenged >= 5; }));
+            Assert.True(Until(() => { server.Poll(); return server.Guards[NetGuard.CookieAsked] >= 5; }));
             foreach (UdpClient forger in forgers)
             {
                 forger.Client.ReceiveTimeout = 2000;
@@ -255,7 +255,7 @@ public sealed class ConnectionAdmissionTests
                 return n;
             }
 
-            Assert.True(Until(() => Connected() == LiteNetLibTransport.MaxLegacyPeers && server.Refused >= 2));
+            Assert.True(Until(() => Connected() == LiteNetLibTransport.MaxLegacyPeers && server.Guards[NetGuard.LegacyPeers] >= 2));
 
             // They hold no slot of a player: the only one is still free.
             using LiteNetLibTransport client = LiteNetLibTransport.CreateClient(loopbackOnly: true);

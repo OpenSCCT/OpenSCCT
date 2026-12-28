@@ -463,9 +463,11 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
     public bool StillLoading(PlayerSlot player)
     {
         ArgumentNullException.ThrowIfNull(player);
-        long now = Driver.Time;
-        return player.LastBeat >= 0 && now - player.LastBeat < BeatFreshMicros && now - player.LoginTime < MaxLoadSeconds * 1_000_000L;
+        return ReportsLoading(player) && Driver.Time - player.LoginTime < MaxLoadSeconds * 1_000_000L;
     }
+
+    /// <summary>A loading beat came moments ago, however long the load has taken.</summary>
+    internal bool ReportsLoading(PlayerSlot player) => player.LastBeat >= 0 && Driver.Time - player.LastBeat < BeatFreshMicros;
 
     /// <summary>
     /// Runs <see cref="Tick"/> on a fixed 60 Hz schedule from <paramref name="clock"/> until cancelled, calling

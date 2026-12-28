@@ -634,8 +634,14 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
         var key = new SessionKey(from, session);
         if (!_hostSessions.TryGetValue(key, out int id))
         {
-            if (ConnectionCount >= _maxConnections || TooManyRelayStrangers())
+            if (ConnectionCount >= _maxConnections)
             {
+                return;
+            }
+
+            if (TooManyRelayStrangers())
+            {
+                Guards.Count(NetGuard.RelayStrangersWait);
                 return;
             }
 

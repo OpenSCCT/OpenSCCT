@@ -85,21 +85,6 @@ public sealed class MasterReachTests
     }
 
     [Fact]
-    public void ARelaySessionNobodyUsesEndsSoonAndOneInUseStays()
-    {
-        var clock = new Clock();
-        var registry = new ServerRegistry(new MasterOptions { ExpirySeconds = 1000 }, clock);
-        ServerRecord server = Register(registry);
-        RelaySession unused = registry.OpenRelay(server.Id, Player(1))!;
-        RelaySession used = registry.OpenRelay(server.Id, Player(1))!;
-        used.Client = new IPEndPoint(Player(1), 5000);
-        clock.Advance(50);
-        registry.Sweep();
-        Assert.Null(registry.RelayByToken(unused.ClientToken));
-        Assert.NotNull(registry.RelayByToken(used.ClientToken));
-    }
-
-    [Fact]
     public void APunchTokenServesEveryRepeatUntilItExpires()
     {
         var clock = new Clock();

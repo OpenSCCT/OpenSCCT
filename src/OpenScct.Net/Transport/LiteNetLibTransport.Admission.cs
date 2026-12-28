@@ -13,11 +13,17 @@ namespace OpenScct.Net;
 /// </summary>
 public sealed partial class LiteNetLibTransport
 {
-    /// <summary>Players one address may have connected: a LAN party or a dormitory behind one router fits.</summary>
-    public const int MaxPeersPerAddress = 24;
+    /// <summary>
+    /// Peers one address may have connected. More than any server of today takes, so that a full lobby or hub of players
+    /// behind one router fits with the connections they just lost.
+    /// </summary>
+    public const int MaxPeersPerAddress = 64;
 
-    /// <summary>Peers of one address that may wait for their login at once.</summary>
-    public const int MaxStrangersPerAddress = 8;
+    /// <summary>
+    /// Peers of one address that may wait for their login at once. The next ones are not refused: their games ask
+    /// again every half second, and a login takes about four round trips.
+    /// </summary>
+    public const int MaxStrangersPerAddress = 16;
 
     /// <summary>
     /// Slots for builds from before the return-path check. They cannot play here (their protocol differs), but they
@@ -75,17 +81,15 @@ public sealed partial class LiteNetLibTransport
 
     /// <summary>
     /// Set by a server that calls <see cref="Admit"/> for every player it lets in: peers it never admits are few
-    /// (<see cref="MaxStrangersPerAddress"/>, half the slots in all) and are dropped after <see cref="StrangerSeconds"/>.
+    /// (<see cref="MaxStrangersPerAddress"/>, three quarters of the slots in all) and are dropped after <see cref="StrangerSeconds"/>.
     /// </summary>
     public bool RequiresAdmission { get; set; }
 
     /// <summary>Counts this machine's own connections against the limits per address too (tests; players on this PC are not limited).</summary>
     public bool LimitLoopback { get; set; }
 
-    /// <summary>Requests that were answered with a cookie instead of a slot, and requests refused (diagnostics).</summary>
-    public long Challenged { get; private set; }
-
-    public long Refused { get; private set; }
+    /// <summary>How often each of the limits here acted.</summary>
+    public NetGuardStats Guards { get; } = new();
 
     /// <summary>The code of <see cref="LastRelayError"/>, or 0.</summary>
     public RelayFrames.ErrorCode LastRelayErrorCode { get; private set; }
@@ -255,7 +259,7 @@ public sealed partial class LiteNetLibTransport
         IPAddress address = ConnectionCookie.AddressKey(from.Address);
         if (!legacy && !_cookie.Check(from, rest[2..], NowMilliseconds))
         {
-            Challenged++;
+            Guards.Count(NetGuard.CookieAsked);
             request.RejectForce(_cookie.ChallengeFor(from, NowMilliseconds));
             return;
         }
@@ -270,6 +274,7 @@ public sealed partial class LiteNetLibTransport
         {
             if (LegacyPeers(null) >= MaxLegacyPeers || (limited && LegacyPeers(address) >= MaxLegacyPeersPerAddress))
             {
+                Guards.Count(NetGuard.LegacyPeers);
                 Refuse(request, null);
                 return;
             }
@@ -281,6 +286,7 @@ public sealed partial class LiteNetLibTransport
         }
         else if (limited && Count(address, strangers: false) >= MaxPeersPerAddress)
         {
+            Guards.Count(NetGuard.PeersPerAddress);
             Refuse(request, "Too many players are connected from your address.");
             return;
         }
@@ -288,7 +294,7 @@ public sealed partial class LiteNetLibTransport
             (Count(address, strangers: true) >= MaxStrangersPerAddress || Count(null, strangers: true) >= MaxStrangers))
         {
             // No answer: the client asks again every half second, and by then someone has logged in or been dropped.
-            Refused++;
+            Guards.Count(NetGuard.StrangersWait);
             request.RejectForce();
             return;
         }
@@ -305,11 +311,10 @@ public sealed partial class LiteNetLibTransport
 
     private void Refuse(LiteConnectionRequest request, string? text)
     {
-        Refused++;
         request.RejectForce(ConnectionCookie.RefusalText(text ?? string.Empty));
     }
 
-    private int MaxStrangers => Math.Max(MaxLegacyPeers, _maxConnections / 2);
+    private int MaxStrangers => Math.Max(MaxLegacyPeers, _maxConnections * 3 / 4);
 
     private int LegacyPeers(IPAddress? address)
     {
@@ -340,7 +345,10 @@ public sealed partial class LiteNetLibTransport
         return n;
     }
 
-    /// <summary>Relay sessions of players nobody let in yet have their own share, so a flood there leaves direct players alone.</summary>
+    /// <summary>
+    /// Relay sessions of players nobody let in yet leave a few slots to direct players. They all come from the relay's
+    /// one address, so no limit per address can apply; the master limits them per player's address and per server.
+    /// </summary>
     private bool TooManyRelayStrangers()
     {
         if (!RequiresAdmission)
@@ -357,7 +365,7 @@ public sealed partial class LiteNetLibTransport
             }
         }
 
-        return n >= MaxStrangers;
+        return n >= Math.Max(MaxLegacyPeers, _maxConnections - MaxLegacyPeers);
     }
 
     private void CountPolledTime()
@@ -399,6 +407,7 @@ public sealed partial class LiteNetLibTransport
 
         foreach (int id in _strangers)
         {
+            Guards.Count(NetGuard.StrangerDropped);
             Disconnect(new EndpointId(id));
         }
 
