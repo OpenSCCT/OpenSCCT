@@ -196,6 +196,7 @@ public sealed class NetLobbySmoke : SmokeTest
             s.Note(string.Create(CultureInfo.InvariantCulture, $"player 2 at {Room()!.Session!.VoiceVolume(GuestName):0.00}: rms {rms:0.000}, {ratio:0.00} of full"));
             return s.Expect(ratio is > 0.4 and < 0.6, $"volume ratio {ratio:0.00} (expected about 0.5)");
         });
+        yield return new("back to the chat", 10, _ => s.Press("ClosePlayer", s.Pilot.Find<LineEdit>("ChatLine") is { } chat && chat.IsVisibleInTree()));
         yield return new("say hello", 10, _ => s.Typed("ChatLine", "hello from player 1"));
         yield return new("send", 10, _ => s.Sent("ChatLine"));
         yield return new("player 2 ready", 90, _ => Guest() is { Ready: true });
@@ -392,6 +393,14 @@ public sealed class NetLobbyGuestSmoke : SmokeTest
         yield return new("password", 10, _ => s.Typed("Password", NetLobbySmoke.Password));
         yield return new("join", 10, _ => s.Pilot.Click(((ServerBrowserScreen)s.Tree.CurrentScene!).JoinButton, "Join"));
         yield return new("lobby room as player 2", 60, _ => Room() is { Session: { IsHost: false } } && Me() is not null);
+        // The button takes no press in the moment after its words change, so it is pressed until it counts.
+        bool ReadyUp()
+        {
+            if (Me() is { Ready: true }) return true;
+            if (Room()?.MainButton is { Text: "Ready" } button) s.Pilot.Click(button, "Ready");
+            return false;
+        }
+
         // A guest reads each rule's name and value.
         string Read(string rule) => s.Pilot.Find<Label>(rule + "Is") is { } value && value.IsVisibleInTree() ? value.Text : "nothing";
         yield return new("view match settings", 10, _ => Room()!.MatchSettingsPanel is { Visible: true } ||
@@ -436,7 +445,7 @@ public sealed class NetLobbyGuestSmoke : SmokeTest
         yield return new("say", 10, _ => s.Sent("ChatLine"));
         yield return new("my line in the chat box", 20, _ => s.Text("Messages").Contains("Guest hello from player 2", StringComparison.Ordinal));
         yield return new("the host's hello", 120, _ => s.Text("Messages").Contains("Host hello from player 1", StringComparison.Ordinal));
-        yield return new("ready", 10, _ => Room()!.MainButton?.Text == "Ready" && s.Pilot.Click(Room()!.MainButton, "Ready"));
+        yield return new("ready", 10, _ => ReadyUp());
         yield return new("is ready", 20, _ => Me() is { Ready: true } && Room()!.MainButton?.Text == "Cancel ready");
         yield return new("un-readied by the host's change", 120, _ => Me() is { Ready: false });
         yield return new("respawn change notice", 10, _ =>
@@ -444,7 +453,7 @@ public sealed class NetLobbyGuestSmoke : SmokeTest
             s.Shot("lobby-settings-changed");
             return s.Expect(s.Text("Messages").Contains("Host changed", StringComparison.Ordinal), "settings changes appear in activity history");
         });
-        yield return new("ready again", 10, _ => Room()!.MainButton?.Text == "Ready" && s.Pilot.Click(Room()!.MainButton, "Ready"));
+        yield return new("ready again", 10, _ => ReadyUp());
 
         // Game 1: a mercenary; the movement key walks him on the server's map.
         yield return NetLobbyScript.NoHudBeforeReady(() => s, 1);

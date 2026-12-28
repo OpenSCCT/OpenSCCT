@@ -61,4 +61,4 @@ producers. New clients fall back to public scores on servers without detailed-sc
 
 Focused checks cover stat attribution, disclosure boundaries, multiple clients/reconnects, atomic transfer,
 archive replacement/corruption, idempotent awards, retention and legacy demo formats. The `scoreboard` and
-`match-library` Godot smokes exercise input, 24-player layouts and shared details from 800×600 through 4K.
+`history-light` Godot smokes exercise input, 24-player layouts and shared details from 800×600 through 4K.

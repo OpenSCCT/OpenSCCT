@@ -770,9 +770,8 @@ axis updates from advancing several rows. A activates, and B/Back/Start return. 
 action starts unbound in Communication for keyboard/mouse and controller; see [text chat](HUD.md#text-chat).
 
 Options pages scroll vertically and wrap setting labels. Long controller choices have full-text tooltips. The
-Display mode list reads "Borderless fullscreen" for Reloaded's `BorderlessFullscreen` value. `--svm-smoke=options`
-checks draft/apply/discard, shared and separate layouts, independent controller dispatch, and every role subsection
-(including Advanced) at 1024x768, 1280x720 and 1920x1080. `SVM_PLAY_SHOTS` saves rendered review images.
+Display mode list reads "Borderless fullscreen" for Reloaded's `BorderlessFullscreen` value. `--svm-smoke=options-light`
+checks every page, role subsection and setting at 16 window sizes, new keys with their questions, Apply and leaving. `SVM_PLAY_SHOTS` saves rendered review images.
 
 The HUD tab opens with **HUD areas**: the event log (Modern, Classic or Off) and a switch for each optional part of
 the HUD, many of them per role. The FPS and network displays (Never, Always, or Only during issues) are there too. The
