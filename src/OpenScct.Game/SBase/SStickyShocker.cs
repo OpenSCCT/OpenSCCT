@@ -39,7 +39,8 @@ public partial class SStickyShocker
             return;
         }
 
-        if (SpyEnergy.AuthorizeEnergy(spy, EnergyNeeded))
+        // The host can switch the shot off: the pistol then only clicks, as with an empty battery.
+        if (!ShotDisabled && SpyEnergy.AuthorizeEnergy(spy, EnergyNeeded))
         {
             FireWeapon();
             return;

@@ -5,8 +5,8 @@ namespace OpenScctGame.Render;
 
 /// <summary>
 /// The one place that decides how the main window shows the picture: at the window's own size, or drawn at another size
-/// and stretched over the window (or kept in shape, with black bars). Two things ask for the second: the player's
-/// fullscreen resolution, and Reloaded's rule that a round is laid out at 16:9 at most (docs/HUD.md). Godot maps the
+/// and stretched over the window (or kept in shape, with black bars). Three things ask for the second: the player's
+/// fullscreen resolution, the player's aspect ratio, and Reloaded's rule that a round is laid out at 16:9 at most (docs/HUD.md). Godot maps the
 /// mouse through the same scaling, so menus and clicks agree with what is seen.
 /// </summary>
 public static class WindowPicture
@@ -18,6 +18,9 @@ public static class WindowPicture
 
     /// <summary>The fullscreen resolution in force, or null for the screen's own size.</summary>
     public static (int Width, int Height)? Resolution { get; set; }
+
+    /// <summary>The shape the picture is drawn in, width over height, or 0 for the shape of its size.</summary>
+    public static float Aspect { get; set; }
 
     /// <summary>Keep the picture's shape, with black bars, instead of stretching it over the window.</summary>
     public static bool KeepShape { get; set; }
@@ -66,7 +69,7 @@ public static class WindowPicture
 
     private static void FitPicture(Window window, Vector2I size)
     {
-        if (ScreenSizes.PictureFor(size.X, size.Y, Resolution, CapWide) is not { } picture)
+        if (ScreenSizes.PictureFor(size.X, size.Y, Resolution, CapWide, Aspect) is not { } picture)
         {
             if (!s_active) return;
             s_active = false;

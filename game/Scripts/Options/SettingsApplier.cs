@@ -288,6 +288,7 @@ public static class SettingsApplier
         }
 
         Render.WindowPicture.Resolution = chosen;
+        Render.WindowPicture.Aspect = ScreenSizes.AspectOf(s.AspectRatio);
         Render.WindowPicture.KeepShape = s.PictureFit == "Keep";
         if (Engine.GetMainLoop() is SceneTree { Root: { } root })
         {

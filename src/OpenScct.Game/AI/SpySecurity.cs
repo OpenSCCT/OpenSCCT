@@ -244,7 +244,7 @@ public sealed class SpySecurity
         plan.Pitch = aim.Pitch;
         SPlayerController pc = bot.Controller;
         FVector toEmitter = aimPoint - origin;
-        if (!CanSeeDevice(bot, origin, threat) || now - _engageAt > 4f)
+        if (pc.HostRules is { ShockerDisabled: true } || !CanSeeDevice(bot, origin, threat) || now - _engageAt > 4f)
         {
             // No usable shot, or repeated misses: exclude this coverage briefly and let navigation
             // find another route/objective. Never hold the spy facing an unreachable emitter forever.

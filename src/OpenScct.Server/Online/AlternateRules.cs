@@ -29,6 +29,12 @@ public enum AlternateAbility : ushort
     MercBerserk = 1 << 11,
     MercCharge = 1 << 12,
     CinematicCamera = 1 << 13,
+
+    /// <summary>A spy's grab never kills. Set for off, so rules saved before it keep the lethal grab.</summary>
+    SpyNonLethalGrab = 1 << 14,
+
+    /// <summary>The Shocker does not fire. Set for off, so rules saved before it keep the shot.</summary>
+    SpyShockerDisabled = 1 << 15,
 }
 
 /// <summary>
@@ -52,6 +58,21 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: the setting is not in the game files on hand")]
     public byte ExtraHackSeconds { get; init; }
 
+    /// <summary>Seconds a full knock-out lasts, or 0 for the original's 7 (so older saved rules read as stock).</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition")]
+    public byte KnockoutTime { get; init; }
+
+    /// <summary><see cref="KnockoutTime"/> with the stock value filled in.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int KnockoutSeconds => KnockoutTime == 0 ? USPersistentData.DefaultKnockoutSeconds : KnockoutTime;
+
+    /// <summary>These rules with another knock-out time, kept in range.</summary>
+    public AlternateRules WithKnockoutSeconds(int seconds)
+    {
+        int s = Math.Clamp(seconds, USPersistentData.MinKnockoutSeconds, USPersistentData.MaxKnockoutSeconds);
+        return this with { KnockoutTime = (byte)(s == USPersistentData.DefaultKnockoutSeconds ? 0 : s) };
+    }
+
     /// <summary>The abilities InitPersistentData gives: all but Lethal Drop Tech on both sides and the cinematic camera.</summary>
     public const AlternateAbility DefaultAbilities = AlternateAbility.SpyThermalVision | AlternateAbility.SpyNightVision |
         AlternateAbility.SpyGrab | AlternateAbility.SpyElbow | AlternateAbility.MercEmfVision | AlternateAbility.MercMotionTracking |
@@ -59,7 +80,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
         AlternateAbility.MercCharge;
 
     /// <summary>Every ability bit the page has.</summary>
-    public const AlternateAbility AllAbilities = (AlternateAbility)((1 << 14) - 1);
+    public const AlternateAbility AllAbilities = (AlternateAbility)((1 << 16) - 1);
 
     /// <summary>Most gadget slots the page's "Number of gadgets" offers.</summary>
     [Provenance(ProvenanceKind.Decoded, "GUI.AlternateModeSettings NbGadgetSpy / NbGadgetMerc MaxValue 4")]
@@ -142,6 +163,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     public AlternateRules Clamped() => this with
     {
         Abilities = Abilities & AllAbilities,
+        KnockoutTime = WithKnockoutSeconds(KnockoutSeconds).KnockoutTime,
         ExtraHackSeconds = (byte)Math.Min((int)ExtraHackSeconds, USPersistentData.MaxExtraHackSeconds),
         AdditionalSpyGadgets = (byte)(AdditionalSpyGadgets & STeamAttaquant.AllAdditionalGadgets),
         SpyGadgetCount = (byte)Math.Clamp((int)SpyGadgetCount, 0, Math.Min(MaxGadgetCount, AvailableSpyGadgets)),
@@ -200,6 +222,9 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
         pd.b_MERC_GadgetRestriction = r.MercGadgets;
         pd.b_MERC_NBGadget = r.MercGadgetCount;
         pd.ExtraHackSeconds = r.ExtraHackSeconds;
+        pd.KnockoutSeconds = (byte)r.KnockoutSeconds;
+        pd.NonLethalGrabs = r.Has(AlternateAbility.SpyNonLethalGrab);
+        pd.ShockerDisabled = r.Has(AlternateAbility.SpyShockerDisabled);
     }
 
     /// <summary>
@@ -228,7 +253,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
         if (gri.Teams.Length > 0 && gri.Teams[0] is STeamInfo spies)
         {
             spies.bDisallowedInv = pd.b_SPY_GadgetRestriction;
-            if (spies is STeamAttaquant attackers) attackers.AdditionalGadgets = pd.AdditionalSpyGadgets;
+            if (spies is STeamAttaquant attackers) attackers.TakeRules(pd);
             spies.iNBGadgets = pd.b_SPY_NBGadget;
         }
 
@@ -243,11 +268,13 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     /// The rules as one session option (part of <see cref="LobbySetup.ToOptions"/>), kept short because the setup
     /// line must stay under the control message's 512 bytes: <c>?SvmAlt=</c> then the original eleven hex digits and a trailing Spy gadget mask. The original fields are the switch (1),
     /// the abilities (4), the spy gadgets (2) and slots (1), the merc gadgets (2) and slots (1).
-    /// Extra hack time follows as <c>?SvmHack=</c> seconds, only when it is not 0; older versions ignore it.
+    /// Extra hack time follows as <c>?SvmHack=</c> seconds, only when it is not 0,
+    /// and the knock-out time as <c>?SvmKo=</c> seconds, only when it is not the stock 7; older versions ignore both.
     /// </summary>
     public string ToOptions() => string.Create(CultureInfo.InvariantCulture,
         $"?SvmAlt={(On ? 1 : 0):X1}{(int)Abilities:X4}{SpyGadgets:X2}{SpyGadgetCount:X1}{MercGadgets:X2}{MercGadgetCount:X1}{AdditionalSpyGadgets:X1}") +
-        (ExtraHackSeconds > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmHack={ExtraHackSeconds}") : string.Empty);
+        (ExtraHackSeconds > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmHack={ExtraHackSeconds}") : string.Empty) +
+        (KnockoutTime > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmKo={KnockoutTime}") : string.Empty);
 
     /// <summary>Reads the rules from options (as <see cref="ToOptions"/> writes them); a missing or bad value keeps <paramref name="fallback"/>.</summary>
     public static AlternateRules FromOptions(string options, AlternateRules fallback)
@@ -270,7 +297,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
         {
             AdditionalSpyGadgets = additional,
             ExtraHackSeconds = (byte)Math.Clamp(UcOptions.GetIntOption(options!, "SvmHack", 0), 0, USPersistentData.MaxExtraHackSeconds),
-        }.Clamped();
+        }.WithKnockoutSeconds(UcOptions.GetIntOption(options!, "SvmKo", USPersistentData.DefaultKnockoutSeconds)).Clamped();
     }
 
     /// <summary>A short line for the setup's description: what differs from the stock values.</summary>
@@ -297,6 +324,10 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
                 off.Add((Has(a) ? "merc " : "no merc ") + caption);
             }
         }
+
+        if (Has(AlternateAbility.SpyNonLethalGrab)) off.Add("no lethal spy grabs");
+        if (Has(AlternateAbility.SpyShockerDisabled)) off.Add("no spy Shocker shots");
+        if (KnockoutTime > 0) off.Add(string.Create(CultureInfo.InvariantCulture, $"knock-out {KnockoutTime} s"));
 
         if (ExtraHackSeconds > 0)
         {

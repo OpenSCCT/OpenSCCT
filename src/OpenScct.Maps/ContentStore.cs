@@ -395,6 +395,74 @@ public sealed partial class ContentStore
         }
     }
 
+    /// <summary>The installed maps' folders and how much room they take. Maps put there by hand are not counted.</summary>
+    public long InstalledMapBytes(Func<string, bool>? keep = null) =>
+        Installed().Where(c => Clears(c, keep)).Sum(c => FolderBytes(Path.Combine(SvMapRoot, c.Code)));
+
+    /// <summary>
+    /// Removes every installed map, except the codes <paramref name="keep"/> names. Maps put in the folder by hand have
+    /// no entry and stay. A map another program has open stays whole, with its entry. Returns how many went and stayed.
+    /// </summary>
+    public (int Removed, int InUse) ClearMaps(Func<string, bool>? keep = null)
+    {
+        using var lease = LockLibrary();
+        var removed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var aside = new List<string>();
+        int inUse = 0;
+        lock (_gate)
+        {
+            List<InstalledContent> list = ReadInstalled();
+            foreach (InstalledContent entry in list.Where(c => Clears(c, keep)))
+            {
+                string folder = Path.Combine(SvMapRoot, entry.Code);
+                try
+                {
+                    if (Directory.Exists(folder))
+                    {
+                        // Moved first: a folder in use refuses the move as a whole instead of being half deleted.
+                        string gone = Staging("cleared-" + entry.Code);
+                        Directory.Move(folder, gone);
+                        aside.Add(gone);
+                    }
+
+                    removed.Add(entry.Id);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    inUse++;
+                }
+            }
+
+            if (removed.Count > 0)
+            {
+                list.RemoveAll(c => removed.Contains(c.Id));
+                WriteInstalled(list);
+            }
+        }
+
+        foreach (string folder in aside) TryDeleteDirectory(folder);
+        return (removed.Count, inUse);
+    }
+
+    private static bool Clears(InstalledContent entry, Func<string, bool>? keep) =>
+        !entry.IsShared && ContentIndex.IsSafeCode(entry.Code) && keep?.Invoke(entry.Code) != true;
+
+    /// <summary>The bytes of every file under a folder; 0 when there is none.</summary>
+    public static long FolderBytes(string? folder)
+    {
+        if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) return 0;
+        try
+        {
+            return new DirectoryInfo(folder)
+                .EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint })
+                .Sum(f => f.Length);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return 0; // Something is changing the folder right now.
+        }
+    }
+
     private SemaphoreSlim Busy(string key)
     {
         lock (_gate)

@@ -21,13 +21,13 @@ public partial class AlternateModePanel
     private readonly LightStepper[] _lightSlots = new LightStepper[2];
     private readonly List<Label> _lightTitles = [], _lightCaptions = [];
     private LightWindow? _window;
-    private LightStepper? _lightHack;
+    private LightStepper? _lightHack, _lightKnockout;
 
     private void OpenLight()
     {
         _window = new LightWindow("Alternate rules", new Vector2(1420f, 850f));
         AddChild(_window);
-        LightWindow.Write(_window.About, _editable ? "Choose which abilities and gadgets each side can use and how long hacks take."
+        LightWindow.Write(_window.About, _editable ? "Choose which abilities and gadgets each side can use and how long hacks and knock-outs last."
             : "The host chooses which abilities and gadgets each side can use.");
         var all = new VBoxContainer { Name = "Rules", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var scroll = new LightScroll("RulesScroll", all);
@@ -48,10 +48,17 @@ public partial class AlternateModePanel
         cinematic.Explain("Lets living players fly a free camera and hide the HUD, for screenshots and videos.\n"
             + "Their character stands still meanwhile. The camera goes through walls, so it can also show where the other side is.\n"
             + "Keys: Options, under each role's bindings, Toggle cinematic free camera and Toggle HUD visibility.");
+        cinematic.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         shared.AddChild(cinematic);
+        // Under each other: three beside one another leave no room for their words at 800 x 600.
+        var times = new VBoxContainer { Name = "Times", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        shared.AddChild(times);
         _lightHack = Stepper("HackTime", by => _rules with { ExtraHackSeconds = (byte)Math.Clamp(_rules.ExtraHackSeconds + by, 0, USPersistentData.MaxExtraHackSeconds) });
         _lightHack.TooltipText = "Seconds added to every computer, panel and modem hack. 0 keeps the map's own times.";
-        shared.AddChild(_lightHack);
+        times.AddChild(_lightHack);
+        _lightKnockout = Stepper("KnockoutTime", by => _rules.WithKnockoutSeconds(_rules.KnockoutSeconds + by));
+        _lightKnockout.TooltipText = "How long a knocked-out player stays down. The original is 7 s. Short falls, such as after a charge, keep their own times.";
+        times.AddChild(_lightKnockout);
 
         LightButton close = _window.FootButton("AlternateClose", _editable ? "Cancel" : "Close", RequestClose);
         if (_editable) _window.FootButton("AlternateOk", "Save rules", Accept, main: true);
@@ -62,6 +69,7 @@ public partial class AlternateModePanel
             bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
             all.AddThemeConstantOverride("separation", compact ? 6 : 12);
             foreach (HBoxContainer line in new[] { sides, shared }) line.AddThemeConstantOverride("separation", compact ? 14 : 32);
+            times.AddThemeConstantOverride("separation", compact ? 3 : 6);
             foreach (VBoxContainer side in new[] { spies, mercs })
             {
                 side.AddThemeConstantOverride("separation", compact ? 3 : 6);
@@ -73,7 +81,7 @@ public partial class AlternateModePanel
             }
 
             foreach ((LightOptionRow row, _) in _lightRows) row.Fit(compact);
-            foreach (LightStepper stepper in new[] { _lightSlots[0], _lightSlots[1], _lightHack }) stepper.Fit(compact);
+            foreach (LightStepper stepper in new[] { _lightSlots[0], _lightSlots[1], _lightHack, _lightKnockout }) stepper.Fit(compact);
             foreach (Label title in _lightTitles) title.AddThemeFontSizeOverride("font_size", compact ? 18 : medium ? 22 : 26);
             foreach (Label caption in _lightCaptions) caption.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
         };
@@ -98,6 +106,16 @@ public partial class AlternateModePanel
         VBoxContainer left = Part("Abilities"), right = Part("Gadgets");
         foreach ((AlternateAbility ability, string caption) in abilities)
             left.AddChild(LightRow(ability.ToString(), Sentence(caption), () => _rules.Has(ability), on => _rules.With(ability, on)));
+        if (team == 0)
+        {
+            LightOptionRow lethal = Inverted("SpyLethalGrab", "Lethal grabs", AlternateAbility.SpyNonLethalGrab);
+            lethal.Explain("Off: a grab always ends in a knock-out, and a spy cannot pull a mercenary over a ledge.");
+            LightOptionRow shocker = Inverted("SpyShocker", "Shocker", AlternateAbility.SpyShockerDisabled);
+            shocker.Explain("Off: spies can still draw and aim the Shocker, but it does not fire.");
+            left.AddChild(lethal);
+            left.AddChild(shocker);
+        }
+
         for (int g = 0; g < gadgets.Count; g++)
         {
             if (OpenScct.Game.Equipment.SpyCloak.IsLegacyGadget(gadgets[g].Path)) continue;
@@ -111,6 +129,10 @@ public partial class AlternateModePanel
             : _rules with { MercGadgetCount = (byte)Math.Max(0, _rules.MercGadgetCount + by) });
         side.AddChild(_lightSlots[team]);
         return side;
+
+        // Stored as "off" bits, shown as what the spies can do.
+        LightOptionRow Inverted(string name, string caption, AlternateAbility off) =>
+            LightRow(name, caption, () => !_rules.Has(off), on => _rules.With(off, !on));
 
         VBoxContainer Part(string caption)
         {
@@ -156,7 +178,7 @@ public partial class AlternateModePanel
     private void RefreshLight()
     {
         // While the rows are being made.
-        if (_lightHack is null) return;
+        if (_lightHack is null || _lightKnockout is null) return;
         foreach ((LightOptionRow row, Func<bool> on) in _lightRows) row.Set(row.Caption, LightRules.OnOff(on()), quiet: !on());
         for (int team = 0; team < 2; team++)
         {
@@ -167,6 +189,7 @@ public partial class AlternateModePanel
         }
 
         _lightHack.Set("Additional hacking time", string.Create(CultureInfo.InvariantCulture, $"{_rules.ExtraHackSeconds} s"));
+        _lightKnockout.Set("Knock-out time", string.Create(CultureInfo.InvariantCulture, $"{_rules.KnockoutSeconds} s"));
     }
 
     /// <summary>The original's captions have a capital on every word.</summary>

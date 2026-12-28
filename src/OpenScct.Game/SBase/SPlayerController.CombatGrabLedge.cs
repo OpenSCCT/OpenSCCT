@@ -76,7 +76,8 @@ public partial class SPlayerController
             return;
         }
 
-        if (spy.bIsCrouched)
+        // The pull over the edge always kills.
+        if (spy.bIsCrouched || HostRules is { NonLethalGrabs: true })
         {
             ServerSendAnEvent(SentEventType_.SE_GrabFromLedgePb);
             return;

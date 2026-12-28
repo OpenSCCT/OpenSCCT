@@ -612,6 +612,20 @@ public sealed class GameSettings
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition; Reloaded changes the monitor's mode for its resolutions")]
     public string FullscreenResolution { get; set; } = "";
 
+    /// <summary>
+    /// The shape the picture is drawn in, windowed and fullscreen, whatever the resolution is; Auto is the shape of the
+    /// resolution or the window.
+    /// </summary>
+    [JsonPropertyName("aspect_ratio")]
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition; Reloaded takes the shape from the resolution")]
+    public string AspectRatio { get; set; } = "Auto";
+
+    public static readonly string[] AspectRatios = ["Auto", "4:3", "5:4", "16:10", "16:9", "21:9", "32:9"];
+
+    /// <summary>The view opens up past 16:9: the ultrawide setting, or an aspect ratio that asks for it by name.</summary>
+    [JsonIgnore]
+    public bool WiderThan169 => Ultrawide || AspectRatio is "21:9" or "32:9";
+
     /// <summary>What happens to a picture whose shape is not the screen's: Stretch fills the screen, Keep adds black bars.</summary>
     [JsonPropertyName("picture_fit")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition; Stretch is Reloaded's \"(21:9 stretched)\"")]
@@ -1156,6 +1170,7 @@ public sealed class GameSettings
         Monitor = Math.Max(1, Monitor);
         Resolution = ParseResolution(Resolution) is { } r ? FormatResolution(r.Width, r.Height) : "";
         FullscreenResolution = ParseResolution(FullscreenResolution) is { } f ? FormatResolution(f.Width, f.Height) : "";
+        AspectRatio = OneOf(AspectRatios, AspectRatio);
         PictureFit = OneOf(PictureFits, PictureFit);
         MercFovCap = LookSettings.Range(MercFovCap, MinMercFov, MaxMercFov);
         FpsLimit = ClampFps(FpsLimit);

@@ -151,7 +151,8 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:OnLedge.AskToGrabPawn", Spec = "spec/combat/spy-grab.md#ledge-grab-spy-hanging-merc-above")]
         public virtual bool AskToGrabPawn(SPlayerController self)
         {
-            if (self.SBPawn is not { } spy || spy.bStickyShocking || self.GameReplicationInfo is { bAvlb_SPY_Grab: false })
+            if (self.SBPawn is not { } spy || spy.bStickyShocking || self.GameReplicationInfo is { bAvlb_SPY_Grab: false } ||
+                self.HostRules is { NonLethalGrabs: true })
             {
                 return false;
             }

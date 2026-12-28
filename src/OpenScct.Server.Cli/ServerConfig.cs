@@ -84,6 +84,12 @@ internal sealed record AlternateConfig
 
     public int? ExtraHackSeconds { get; init; }
 
+    public int? KnockoutSeconds { get; init; }
+
+    public bool? SpyLethalGrab { get; init; }
+
+    public bool? SpyShocker { get; init; }
+
     /// <summary>The rules these values make, from the stock ones.</summary>
     public AlternateRules ToRules()
     {
@@ -110,6 +116,8 @@ internal sealed record AlternateConfig
         Set(MercBerserk, AlternateAbility.MercBerserk);
         Set(MercCharge, AlternateAbility.MercCharge);
         Set(CinematicCamera, AlternateAbility.CinematicCamera);
+        Set(!SpyLethalGrab, AlternateAbility.SpyNonLethalGrab);
+        Set(!SpyShocker, AlternateAbility.SpyShockerDisabled);
         int spyMask = Mask(SpyGadgets, r.SpyGadgets | (r.AdditionalSpyGadgets << AlternateRules.GadgetOptions),
             OpenScct.Game.SBase.STeamAttaquant.GadgetOptions);
         r = r with
@@ -121,7 +129,7 @@ internal sealed record AlternateConfig
             MercGadgetCount = (byte)Math.Clamp(MercSlots ?? r.MercGadgetCount, 0, AlternateRules.MaxGadgetCount),
             ExtraHackSeconds = (byte)Math.Clamp(ExtraHackSeconds ?? 0, 0, OpenScct.Game.SBase.USPersistentData.MaxExtraHackSeconds),
         };
-        return r.Clamped();
+        return r.WithKnockoutSeconds(KnockoutSeconds ?? r.KnockoutSeconds).Clamped();
     }
 
     private static int Mask(List<int>? gadgets, int fallback, int options)

@@ -11,6 +11,7 @@ public sealed partial class SpyAi
     /// <summary>Boards across a window: the Shocker drawn with a tap, one shock at a time; <see cref="Holster"/> puts it away.</summary>
     protected override void FireAtBoard(FVector aim, bool started, ref AiPlan plan)
     {
+        if (ShockerOff) return; // The way through is given up for another one.
         float now = World.Now;
         if (started)
         {

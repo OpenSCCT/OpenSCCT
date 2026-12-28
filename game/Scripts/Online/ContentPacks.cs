@@ -211,6 +211,34 @@ public static class ContentPacks
         Interlocked.Increment(ref _generation);
     }
 
+    /// <summary>How much room the downloaded maps take that <see cref="ClearMaps"/> would remove.</summary>
+    public static long MapBytes() => Store.InstalledMapBytes(Needed);
+
+    /// <summary>
+    /// Removes every downloaded map. The game's own maps stay when this folder holds the only copy. Throws
+    /// <see cref="InvalidOperationException"/> while a map is downloading.
+    /// </summary>
+    public static (int Removed, int InUse) ClearMaps()
+    {
+        lock (Gate)
+        {
+            foreach (DownloadJob job in Jobs.Values)
+            {
+                if (job.Running) throw new InvalidOperationException("A map is downloading. Try again when it is done.");
+            }
+
+            Jobs.Clear();
+        }
+
+        (int, int) result = Store.ClearMaps(Needed);
+        Interlocked.Increment(ref _generation);
+        return result;
+    }
+
+    /// <summary>True for a map of the game itself (its menus' scenes too) that only the packs folder has.</summary>
+    private static bool Needed(string code) => SteamVersusMaps.Contains(code) &&
+        !(ContentPaths.SvMap is { } own && System.IO.File.Exists(System.IO.Path.Combine(own, code, "manifest.json")));
+
     /// <summary>Downloads an optional map, sharing concurrent jobs for the same map.</summary>
     public static DownloadJob Download(ContentMap map)
     {

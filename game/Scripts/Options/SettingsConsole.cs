@@ -15,7 +15,7 @@ public static class SettingsConsole
 {
     /// <summary>Keys whose change needs the window set again.</summary>
     public static readonly IReadOnlySet<string> DisplayKeys =
-        new HashSet<string>(StringComparer.Ordinal) { "display_mode", "display_monitor", "resolution", "window_position", "fullscreen_resolution", "picture_fit", "resolution_scale", "vsync" };
+        new HashSet<string>(StringComparer.Ordinal) { "display_mode", "display_monitor", "resolution", "window_position", "fullscreen_resolution", "aspect_ratio", "picture_fit", "resolution_scale", "vsync" };
 
     /// <summary>The value of a key as the file holds it, or null when there is no such key.</summary>
     public static string? Get(GameSettings settings, string key)

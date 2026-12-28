@@ -76,12 +76,36 @@ public static class ScreenSizes
     /// <paramref name="chosen"/> is the player's fullscreen resolution; <paramref name="capWide"/> is Reloaded's rule
     /// that a round is laid out at 16:9 at most (<see cref="Hud.HudLayout"/>).
     /// </summary>
-    public static (int Width, int Height)? PictureFor(int windowWidth, int windowHeight, (int Width, int Height)? chosen, bool capWide)
+    /// <param name="aspect">The shape the player asks for whatever the size is, or 0 for the size's own.</param>
+    public static (int Width, int Height)? PictureFor(int windowWidth, int windowHeight, (int Width, int Height)? chosen, bool capWide, float aspect = 0f)
     {
         (int w, int h) = chosen ?? (windowWidth, windowHeight);
         if (w <= 0 || h <= 0) return null;
         bool capped = capWide && w > h * Hud.HudLayout.WidestAspect + 1f;
         if (capped) w = (int)MathF.Round(Hud.HudLayout.LayoutWidth(w, h));
-        return capped || chosen is not null ? (w, h) : null;
+        bool shaped = false;
+        if (aspect > 0f && (w, h) != Shape(w, h, aspect))
+        {
+            (w, h) = Shape(w, h, aspect);
+            shaped = true;
+        }
+
+        return capped || shaped || chosen is not null ? (w, h) : null;
+    }
+
+    /// <summary>The width over the height of a shape's name ("16:10"), or 0 for one that names none ("Auto").</summary>
+    public static float AspectOf(string? name) =>
+        Shapes.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.Ordinal)).Aspect;
+
+    /// <summary>
+    /// The largest picture of a shape that fits a size. A size that already has the shape stays as it is (the screens
+    /// sold as 21:9 differ a little). A picture too small for the menus is drawn larger and scaled down.
+    /// </summary>
+    private static (int Width, int Height) Shape(int width, int height, float aspect)
+    {
+        if (MathF.Abs(((float)width / height / aspect) - 1f) < 0.02f) return (width, height);
+        double w = Math.Min(width, height * (double)aspect), h = w / aspect;
+        double grow = Math.Max(1.0, Math.Max(MinWidth / w, MinHeight / h));
+        return ((int)Math.Round(w * grow), (int)Math.Round(h * grow));
     }
 }

@@ -140,7 +140,7 @@ public sealed class GearMenuModel
         STeamInfo info = team == 0 ? new STeamAttaquant() : new STeamDefenseur();
         info.iNBGadgets = team == 0 ? pd.b_SPY_NBGadget : pd.b_MERC_NBGadget;
         info.bDisallowedInv = team == 0 ? pd.b_SPY_GadgetRestriction : pd.b_MERC_GadgetRestriction;
-        if (info is STeamAttaquant spies) spies.AdditionalGadgets = pd.AdditionalSpyGadgets;
+        if (info is STeamAttaquant spies) spies.TakeRules(pd);
         var options = new List<string>();
         for (int i = 0; i < Loadouts.GadgetOptionCount(info); i++)
         {

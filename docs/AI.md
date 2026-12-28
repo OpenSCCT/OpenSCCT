@@ -319,7 +319,7 @@ it sent the bot back down the ladder it had just climbed). Poles get no links
 
 Graphs are cached per map (name, sim hash, activation mask) and profile: in memory for the process and on disk
 (`%LOCALAPPDATA%/SVM/ai-nav`, or `SVM_AI_NAV_CACHE`; empty disables it), never in the checkout. Cold builds take longer
-than loading cached graphs. Local play prints `SVM_PLAY load seconds=... nav` progress for each side, including whether
+than loading cached graphs. Options > General > Disk space shows their size and clears them. Local play prints `SVM_PLAY load seconds=... nav` progress for each side, including whether
 the graph was built or cached and its node/edge counts, so startup work is visible before the match begins.
 Node light levels (`ApplyLight`) let a route weigh the
 dark: the stealth cost is `cost x (1 + 3 stealth x light)`, plus a danger cost near believed enemies.
@@ -695,6 +695,7 @@ Bots under a host's rules (Alternate Mode):
   when the shot would reach the spy and no team mate. The rifle or the finishing move follows on the stunned spy.
 - A merc with a **back pack** fills a gadget that ran out from it in a quiet moment. As in the original the pack's own
   share needs a full kit (as many gadgets as the team's count).
+- With the Shocker's shot off a spy does not try to shock mercs, boards or devices, and looks for another way.
 - Switched off abilities are not tried: merc charge, spin, elbow, EMF, motion tracking, torch and laser; spy grab, night
   and thermal vision. Without the torch a merc searches the dark in motion tracking. Without night vision a spy uses thermal in
   the dark.

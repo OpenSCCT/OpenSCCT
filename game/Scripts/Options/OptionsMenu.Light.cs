@@ -116,6 +116,7 @@ public partial class OptionsMenu
         Button("Settings of Enhanced", "Import from Enhanced", PickEnhancedInstall, "ImportEnhanced",
             "Takes the settings, profile and key layouts of an Enhanced SCCT Versus install. Choose any folder of that install. Nothing is kept until you apply it.");
         Button("Start again", "Reset all", ConfirmDefaults, "Defaults", "Puts every page and both key layouts back to the first settings. It asks first. Nothing is kept until you apply it.");
+        StorageRows(g);
         return CreateSettingsEditor("General", g);
 
         void Button(string label, string text, Action pressed, string name, string help)

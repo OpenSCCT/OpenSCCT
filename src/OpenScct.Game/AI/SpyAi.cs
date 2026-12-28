@@ -407,7 +407,7 @@ public sealed partial class SpyAi : AiBrain
     private float ShockChoice(float now, float exposure, bool hurt)
     {
         _shockCandidate = null;
-        if (now < _shockCooldownUntil || Bot.Gadgets.Active != SpyGadgetAct.None || Pawn.MyWeapon is not SWeaponAttaque || Pawn is not SPawnAttaque { EnergyLevel: >= SpyAiK.ShotEnergy } ||
+        if (ShockerOff || now < _shockCooldownUntil || Bot.Gadgets.Active != SpyGadgetAct.None || Pawn.MyWeapon is not SWeaponAttaque || Pawn is not SPawnAttaque { EnergyLevel: >= SpyAiK.ShotEnergy } ||
             Pawn.Physics != EPhysics.PHYS_Walking || Pawn.HandItem is not null)
         {
             return 0f;
@@ -562,6 +562,8 @@ public sealed partial class SpyAi : AiBrain
 
         return bestScore;
     }
+
+    private bool ShockerOff => Pc.HostRules is { ShockerDisabled: true };
 
     private bool GameReplicationInfoGrabOff() => Pc.GameReplicationInfo is { bAvlb_SPY_Grab: false };
 

@@ -140,7 +140,7 @@ public partial class SWeaponAttaque
     [PortOf("uc:SBase.SWeaponAttaque:ServerFireWeaponWithLocation", Spec = "spec/equipment/spy-shocker.md#rules")]
     public void ServerFireWeaponWithLocation(FVector Position, int Yaw, int Pitch, int Roll)
     {
-        if (ShockerBlockedByKnockdown) return;
+        if (ShockerBlockedByKnockdown || ShotDisabled) return;
 
         if (Role < ENetRole.ROLE_Authority && OwnerPC is { } client)
         {
@@ -284,6 +284,9 @@ public partial class SWeaponAttaque
 
     protected override float? OwnSoundRadius(AssetRef sound) =>
         !sound.IsNone && sound == SndLaserOn ? LaserActivationSoundRadius : base.OwnSoundRadius(sound);
+
+    /// <summary>The host switched the Shocker's shot off (Alternate Mode); drawing, aiming and the laser still work.</summary>
+    protected bool ShotDisabled => OwnerPC?.HostRules is { ShockerDisabled: true };
 
     protected bool ShockerBlockedByKnockdown => OwnerPC?.IsKnockedDown == true;
 

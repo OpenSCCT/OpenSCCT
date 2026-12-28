@@ -10,6 +10,25 @@ public partial class STeamAttaquant
 
     public byte AdditionalGadgets = AllAdditionalGadgets;
 
+    /// <summary>OpenSCCT: seconds a full knock-out lasts for either side (Alternate Mode), replicated to every client.</summary>
+    public byte KnockoutSeconds = USPersistentData.DefaultKnockoutSeconds;
+
+    /// <summary>OpenSCCT: a spy's grab knocks out and never kills (Alternate Mode).</summary>
+    public bool NonLethalGrabs;
+
+    /// <summary>OpenSCCT: the Shocker can be drawn and aimed but does not fire (Alternate Mode).</summary>
+    public bool ShockerDisabled;
+
+    /// <summary>Takes the host's added rules.</summary>
+    public void TakeRules(USPersistentData pd)
+    {
+        System.ArgumentNullException.ThrowIfNull(pd);
+        AdditionalGadgets = pd.AdditionalSpyGadgets;
+        KnockoutSeconds = pd.KnockoutSeconds;
+        NonLethalGrabs = pd.NonLethalGrabs;
+        ShockerDisabled = pd.ShockerDisabled;
+    }
+
     public STeamAttaquant()
     {
         ClassInventory.Add(new ClassRef(CloneGadget.ClassPath));

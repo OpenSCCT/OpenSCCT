@@ -104,6 +104,10 @@ public partial class SPlayerController
         s_Charge_GoBackward or s_GrabRelease_Counter or s_TerminatedPawn_Released ||
         SBPawn is { bSleeping: true } or { bLyingOnGround: true };
 
+    /// <summary>The spy team's info, which carries the host's added rules (Alternate Mode) to every machine.</summary>
+    internal STeamAttaquant? HostRules =>
+        GameReplicationInfo is { Teams: { Length: > 0 } teams } ? teams[0] as STeamAttaquant : null;
+
     private void ClientKnockoutTimer()
     {
         _serverControlsWakeUp = true;
@@ -458,6 +462,9 @@ public partial class SPlayerController
             }
 
             pc.CombatPorts.ChangeEnumAction(pawn, SBasePawn.SA_REMOVE_COLLISION, true);
+            // Only a full knock-out takes the host's time; the short falls keep theirs.
+            if (pc.fLyingOnGroundDuration == K.DefaultLyingTime && pc.HostRules is { } rules)
+                pc.fLyingOnGroundDuration = SvmMath.Clamp(rules.KnockoutSeconds, USPersistentData.MinKnockoutSeconds, USPersistentData.MaxKnockoutSeconds);
             pc.fLyingOnGroundTime = pc.XLevel.WorldTimeSeconds;
             // Keep the original local timer when connected to a server that does not own recovery.
             if (pc.Role == ENetRole.ROLE_Authority || !pc._serverControlsWakeUp)

@@ -20,6 +20,21 @@ public partial class USPersistentData
     [Provenance(ProvenanceKind.Estimated, "no such setting in the game files on hand; 30 s is about three times a stock terminal (10 to 15 s)")]
     public const int MaxExtraHackSeconds = 30;
 
+    /// <summary>OpenSCCT: seconds a full knock-out lasts. The short falls (a charge, a lost counter-grab) keep their own times.</summary>
+    public byte KnockoutSeconds = DefaultKnockoutSeconds;
+
+    /// <summary>The original's lying time.</summary>
+    public const byte DefaultKnockoutSeconds = (byte)Combat.K.DefaultLyingTime;
+
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: the range a host may choose")]
+    public const int MinKnockoutSeconds = 1, MaxKnockoutSeconds = 30;
+
+    /// <summary>OpenSCCT: a spy's grab knocks out and never kills.</summary>
+    public bool NonLethalGrabs;
+
+    /// <summary>OpenSCCT: the Shocker can be drawn and aimed but does not fire.</summary>
+    public bool ShockerDisabled;
+
     /// <summary>The engine's creation event: the lobby voice and friend flags, then the gameplay defaults.</summary>
     [Uc("Engine.PersistentData.Init", Sha1 = "6abb4052b6945f6af930b957bbb3e9ed305dae89")]
     [PortOf("uc:Engine.PersistentData:Init", Spec = "spec/equipment/loadouts.md#rules")]
@@ -60,6 +75,9 @@ public partial class USPersistentData
         b_MERC_NBGadget = (byte)Equipment.K.GadgetSlots;
         bAvlb_CinematicCamera = false;
         ExtraHackSeconds = 0;
+        KnockoutSeconds = DefaultKnockoutSeconds;
+        NonLethalGrabs = false;
+        ShockerDisabled = false;
     }
 
     /// <summary>A settings object as the engine makes it (class defaults, then <see cref="Init"/>).</summary>

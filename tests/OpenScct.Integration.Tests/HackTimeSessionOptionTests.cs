@@ -64,6 +64,33 @@ public sealed class HackTimeSessionOptionTests
     }
 
     [Fact]
+    public void Knock_out_time_grabs_and_the_Shocker_travel_in_the_setup_line_and_reach_the_match()
+    {
+        AlternateRules rules = (AlternateRules.Default with { On = true, ExtraHackSeconds = 30 }).WithKnockoutSeconds(12)
+            .With(AlternateAbility.SpyNonLethalGrab, true).With(AlternateAbility.SpyShockerDisabled, true);
+        string line = new LobbySetup { Alternate = rules }.ToOptions();
+        Assert.True(Encoding.UTF8.GetByteCount(line) < 512);
+        AlternateRules read = LobbySetup.FromOptions(line).Alternate;
+        Assert.Equal(rules, read);
+
+        var pd = USPersistentData.CreateInitialized();
+        read.ApplyTo(pd, EGameMode.GM_Multi);
+        Assert.Equal((12, true, true), ((int)pd.KnockoutSeconds, pd.NonLethalGrabs, pd.ShockerDisabled));
+        (read with { On = false }).ApplyTo(pd, EGameMode.GM_Multi);
+        Assert.Equal((7, false, false), ((int)pd.KnockoutSeconds, pd.NonLethalGrabs, pd.ShockerDisabled));
+    }
+
+    [Fact]
+    public void Older_rules_keep_the_stock_knock_out_grab_and_Shocker()
+    {
+        AlternateRules old = AlternateRules.FromOptions("?SvmAlt=11EEFFF4FF4", AlternateRules.Default);
+        Assert.Equal(7, old.KnockoutSeconds);
+        Assert.False(old.Has(AlternateAbility.SpyNonLethalGrab) || old.Has(AlternateAbility.SpyShockerDisabled));
+        Assert.DoesNotContain("SvmKo", new LobbySetup().ToOptions());
+        Assert.Equal((1, 30), (AlternateRules.Default.WithKnockoutSeconds(-5).KnockoutSeconds, AlternateRules.Default.WithKnockoutSeconds(99).KnockoutSeconds));
+    }
+
+    [Fact]
     public void Only_alternate_mode_hands_it_to_the_match()
     {
         var pd = USPersistentData.CreateInitialized();

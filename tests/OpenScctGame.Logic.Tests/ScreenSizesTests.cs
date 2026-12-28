@@ -58,6 +58,25 @@ public sealed class ScreenSizesTests
     }
 
     [Theory]
+    [InlineData("Auto", 1920, 1080)]
+    [InlineData("4:3", 1440, 1080)]
+    [InlineData("16:10", 1728, 1080)]
+    [InlineData("21:9", 1920, 810)]
+    public void The_aspect_ratio_is_chosen_apart_from_the_resolution(string name, int width, int height)
+    {
+        float aspect = ScreenSizes.AspectOf(name);
+        Assert.Equal((width, height), ScreenSizes.PictureFor(3840, 2160, (1920, 1080), capWide: false, aspect));
+        Assert.Equal((width, height), ScreenSizes.PictureFor(1920, 1080, null, capWide: false, aspect) ?? (1920, 1080));
+    }
+
+    [Fact]
+    public void A_shape_the_size_already_has_changes_nothing_and_small_pictures_still_hold_the_menus()
+    {
+        Assert.Null(ScreenSizes.PictureFor(3440, 1440, null, capWide: false, ScreenSizes.AspectOf("21:9")));
+        Assert.Equal((2133, 600), ScreenSizes.PictureFor(800, 600, null, capWide: false, ScreenSizes.AspectOf("32:9")));
+    }
+
+    [Theory]
     [InlineData("Windowed")]
     [InlineData("BorderlessFullscreen")]
     [InlineData("Fullscreen")]

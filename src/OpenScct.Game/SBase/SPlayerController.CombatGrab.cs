@@ -590,6 +590,17 @@ public partial class SPlayerController
             return;
         }
 
+        bool nonLethal = merc is { Health: > 0 } && HostRules is { NonLethalGrabs: true };
+        if (nonLethal)
+        {
+            Way = Way switch
+            {
+                GrabReleaseMethode_.Normal or GrabReleaseMethode_.Strangled or GrabReleaseMethode_.Timed => GrabReleaseMethode_.KO,
+                GrabReleaseMethode_.BothDie => GrabReleaseMethode_.GrabbingDamaged,
+                _ => Way,
+            };
+        }
+
         // Intentional parity exception: rescuing a held merc by killing the spy does not damage the merc.
         if (merc is not null && Way is not (GrabReleaseMethode_.GrabbingDamaged or
             GrabReleaseMethode_.Grabbing_Cancelled or GrabReleaseMethode_.GrabbedAvoid or
@@ -602,6 +613,11 @@ public partial class SPlayerController
             }
 
             merc.Health -= SvmMath.Trunc(merc.ClassDefaults.Health * K.GrabReleaseHealthFactor);
+            if (nonLethal)
+            {
+                merc.Health = SvmMath.Max(merc.Health, 1);
+            }
+
             if (merc.Health <= 0)
             {
                 if (Way is GrabReleaseMethode_.GrabbingDamaged or GrabReleaseMethode_.BothDie)
@@ -791,7 +807,13 @@ public partial class SPlayerController
         if (SBPawn is { m_AttackTarget: { } merc } spy)
         {
             var mercPc = merc.Controller as SPlayerController;
+            bool nonLethal = merc.Health > 0 && HostRules is { NonLethalGrabs: true };
             merc.Health -= SvmMath.Trunc(merc.ClassDefaults.Health * K.GrabReleaseHealthFactor);
+            if (nonLethal)
+            {
+                merc.Health = SvmMath.Max(merc.Health, 1);
+            }
+
             if (merc.Health > 0)
             {
                 mercPc?.eventMirrorState(GNAME_s_GrabbedByPlayer_Released_KO);

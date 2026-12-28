@@ -530,6 +530,17 @@ into the host's settings object (`AlternateRules.ApplyTo`) and from there into e
 team infos, which gate the abilities (goggle modes, grab, elbows, lethal drop, torch, laser, berserk, charge) and the
 gear menu's choices and slots.
 
+Three more OpenSCCT additions, all at the original's behaviour until the host changes them:
+
+- **Knock-out time** (1 to 30 seconds, default 7): how long a full knock-out keeps either side down. The short falls
+  (a charge, a lost counter-grab) keep their own times.
+- **Lethal grabs** (spies, on): off, a grab always ends in a knock-out. A neck break or a choke knocks out as well. The merc
+  keeps at least 1 health. The pull over a ledge, which always kills, is not possible.
+- **Shocker** (spies, on): off, the pistol can still be drawn and aimed, and its laser works. The trigger only clicks. The
+  server refuses the shot too. Sticky cameras and the other launcher gadgets are not affected.
+
+They travel as `SvmKo` and two bits of `SvmAlt`. Rules saved by an older version read as the defaults.
+
 **Additional hacking time** adds 0 to 30 seconds (default 0) to every computer, switch panel and modem hack while
 Alternate is on. The map's own time still counts, so a 10 second computer with 5 extra seconds takes 15. Bombs, disks
 and held switches keep their times. The setting is an OpenSCCT addition: the game files on hand have no such value,
@@ -735,7 +746,11 @@ modifier actions remain independent (including Shift's default interaction). Whe
 Focus loss, capture and gameplay overlays release accepted inputs and block held inputs until release. Voice
 shortcuts remain available in ordinary menus but are suppressed while rebinding and while unfocused.
 
-All edits, including keyboard bindings, remain in memory until **Apply** or **Save & Close**. Back confirms
+General shows the disk space that maps and bot navigation take. **Downloaded maps** clears every map installed from the
+content list (not those made from the player's game, nor maps put in the folder by hand). It is off during a match or
+lobby. **Bot navigation** clears the graphs this PC built and the downloaded packs. Both ask first and act at once.
+
+All other edits, including keyboard bindings, remain in memory until **Apply** or **Save & Close**. Back confirms
 before discarding unapplied changes. Section and role resets are staged; reset-all requires confirmation. Display
 changes retain the 15-second rollback question, and Save & Close waits for its answer. Settings remain in
 `user://settings.json`; key files remain `user://svm_keys_spy.ini` and `user://svm_keys_merc.ini` in Engine.Input
@@ -837,11 +852,14 @@ original Video_Settings' own:
   (`ScreenSizes`). The box beside each takes any other size from 800x600 to the monitor's own. Fullscreen resolution is a
   new key: `resolution` never had an effect in fullscreen, so old values there must not start to have one. A size kept from a larger monitor is made smaller
   in proportion.
+- Aspect ratio (`aspect_ratio`, Automatic): 4:3, 5:4, 16:10, 16:9, 21:9 or 32:9, in a window as in fullscreen, whatever the
+  resolution is. The picture is the largest one of that shape that fits the resolution or window size. Automatic takes the
+  shape of that size. 21:9 and 32:9 also open the view as Full ultrawide view does.
 - Picture shape (`picture_fit`): a picture that is not the shape of the screen, such as 1280 x 1024 on an ultrawide monitor, fills the
   screen or keeps its shape between black bars. The menus and the mouse follow the same scaling.
 - Full ultrawide view (`ultrawide`, off): docs/HUD.md, "Widescreen layout".
 - Keep these settings (GUI.Validate_VideoSettings): after Save changes the display mode, monitor, either size, the
-  picture shape or the window position, "Do you want to keep these settings? Original settings will be reset in: 15" counts down; Yes keeps them, No or
+  aspect ratio, the picture shape or the window position, "Do you want to keep these settings? Original settings will be reset in: 15" counts down; Yes keeps them, No or
   the end of the count saves and applies the old ones back. The `display-options` smoke checks this, the display modes, the typed sizes, and
   clicks and mouse movement on a stretched picture.
 

@@ -20,7 +20,7 @@ public sealed partial class DisplayOptionsSmoke : SmokeTest
 {
     public const string TestName = "display-options";
 
-    private sealed record Case(string Label, Vector2I Window, (int, int)? Resolution, bool Keep, Vector2I Picture);
+    private sealed record Case(string Label, Vector2I Window, (int, int)? Resolution, bool Keep, Vector2I Picture, string Aspect = "Auto");
 
     private static readonly Case[] Cases =
     [
@@ -29,6 +29,8 @@ public sealed partial class DisplayOptionsSmoke : SmokeTest
         new("smallest", new(1720, 720), (800, 600), false, new(800, 600)),
         new("21x9", new(1720, 720), null, false, new(1720, 720)),
         new("32x9", new(2560, 720), null, false, new(2560, 720)),
+        new("4x3-chosen-stretched", new(1720, 720), null, false, new(960, 720), "4:3"),
+        new("16x9-chosen-kept", new(1720, 720), (1280, 1024), true, new(1280, 720), "16:9"),
     ];
 
     private readonly List<string> _failures = [];
@@ -67,13 +69,34 @@ public sealed partial class DisplayOptionsSmoke : SmokeTest
             return SmokeResult.Running;
         }
 
-        if (_frames < 10) return SmokeResult.Running;
+        // The disk space rows read the real folders here, and are only looked at: Clear deletes at once.
+        var total = (Label)_menu.FindChild("StorageTotal", true, false);
+        if (_frames == 1)
+        {
+            WindowPicture.Resolution = null;
+            WindowPicture.Aspect = 0f;
+            WindowPicture.Fit(root);
+            _menu.Tabs!.CurrentTab = Enumerable.Range(0, _menu.Tabs.GetTabCount()).First(i => _menu.Tabs.GetTabTitle(i) == "General");
+        }
+
+        if (_frames < 10 || (total.Text == "Checking" && _frames < 900)) return SmokeResult.Running;
+        if (_frames < 1000)
+        {
+            Expect(total.Text.EndsWith('B'), "the disk space shows " + total.Text);
+            ScrollTo((Control)_menu.FindChild("ClearBotNav", true, false));
+            _frames = 1000;
+            return SmokeResult.Running;
+        }
+
+        if (_frames < 1010) return SmokeResult.Running;
+        Shot(root, "disk-space");
         CheckModes();
         CheckTypedSizes();
         CheckRevert();
         SettingsStore.Reset(_original);
         WindowPicture.Resolution = null;
         WindowPicture.KeepShape = false;
+        WindowPicture.Aspect = 0f;
         WindowPicture.Fit(root);
         foreach (string failure in _failures) GD.Print("SVM_DISPLAY fail " + failure);
         return _failures.Count == 0 ? SmokeResult.Pass($"cases={Cases.Length} display modes, typed sizes and revert") : SmokeResult.Fail(string.Join(" | ", _failures));
@@ -90,6 +113,7 @@ public sealed partial class DisplayOptionsSmoke : SmokeTest
         root.Size = c.Window;
         WindowPicture.Resolution = c.Resolution;
         WindowPicture.KeepShape = c.Keep;
+        WindowPicture.Aspect = ScreenSizes.AspectOf(c.Aspect);
         WindowPicture.Fit(root);
         _menu!.Tabs!.CurrentTab = Enumerable.Range(0, _menu.Tabs.GetTabCount()).First(i => _menu.Tabs.GetTabTitle(i) == "Display");
     }
@@ -204,14 +228,15 @@ public sealed partial class DisplayOptionsSmoke : SmokeTest
         GameSettings edit = _menu!.Editing;
         (edit.DisplayMode, edit.WindowPosition, edit.Resolution, edit.Monitor) = ("Windowed", "Default", "", here);
         edit.PictureFit = "Keep";
+        edit.AspectRatio = "4:3";
         edit.FullscreenResolution = "1280x1024";
         _menu.Save();
-        Expect(WindowPicture.KeepShape && WindowPicture.Resolution is null, "applying did not set the shape, or used the fullscreen size in a window");
+        Expect(WindowPicture.KeepShape && WindowPicture.Aspect > 1.3f && WindowPicture.Aspect < 1.4f && WindowPicture.Resolution is null, "applying did not set the shape, or used the fullscreen size in a window");
         var ask = _menu.FindChild("KeepScreen", true, false) as ConfirmBox;
         Expect(ask is not null, "no question to keep the screen settings");
         ask?.Answer(false);
-        Expect(!WindowPicture.KeepShape && SettingsStore.Current is { PictureFit: "Stretch", FullscreenResolution: "" } &&
-            _menu.Editing is { PictureFit: "Stretch", FullscreenResolution: "" }, "No did not put the screen settings back");
+        Expect(!WindowPicture.KeepShape && SettingsStore.Current is { PictureFit: "Stretch", AspectRatio: "Auto", FullscreenResolution: "" } &&
+            _menu.Editing is { PictureFit: "Stretch", AspectRatio: "Auto", FullscreenResolution: "" }, "No did not put the screen settings back");
     }
 
     private CheckBox Box(string name) => _menu!.FindChildren(name, nameof(CheckBox), true, false).OfType<CheckBox>().First(b => b.IsVisibleInTree());

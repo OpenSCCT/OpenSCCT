@@ -367,9 +367,12 @@ public partial class OptionsMenu : Control
             });
         SizeChoice(g, "Fullscreen resolution", "fullscreen_resolution", NativeLabel, () => _edit.FullscreenResolution, v => _edit.FullscreenResolution = v);
         _controls["fullscreen_resolution"].TooltipText = "The size the game is drawn at in fullscreen and borderless fullscreen. Type a size beside the list for one that is not in it.";
+        Choice(g, "Aspect ratio", "aspect_ratio", GameSettings.AspectRatios, _edit.AspectRatio, v => _edit.AspectRatio = v,
+            v => v == "Auto" ? "Automatic (from the resolution)" : v);
+        _controls["aspect_ratio"].TooltipText = "The shape of the picture, whatever the resolution or window size is. 21:9 and 32:9 also show more at the sides in a round. Picture shape below decides whether it is stretched or gets black bars.";
         Choice(g, "Picture shape", "picture_fit", GameSettings.PictureFits, _edit.PictureFit, v => _edit.PictureFit = v,
             v => v == "Keep" ? "Keep shape (black bars)" : "Stretch to fill the screen");
-        _controls["picture_fit"].TooltipText = "What happens when the picture is not the shape of the screen, such as 1280 x 1024 on a wide monitor.";
+        _controls["picture_fit"].TooltipText = "What happens when the picture is not the shape of the screen, such as 4:3 or 1280 x 1024 on a wide monitor.";
         SizeChoice(g, "Window size", "resolution", DesktopLabel, () => _edit.Resolution, v => _edit.Resolution = v);
         Choice(g, "Window position (windowed)", "window_position", GameSettings.WindowPositions, _edit.WindowPosition, v => _edit.WindowPosition = v,
             w => w switch { "Default" => "Top left", "Stretched" => "Fill the screen", _ => w });
@@ -867,6 +870,7 @@ public partial class OptionsMenu : Control
         bool screenChanged = !string.Equals(before.DisplayMode, _edit.DisplayMode, StringComparison.Ordinal) || before.Monitor != _edit.Monitor ||
             !string.Equals(before.Resolution, _edit.Resolution, StringComparison.Ordinal) ||
             !string.Equals(before.FullscreenResolution, _edit.FullscreenResolution, StringComparison.Ordinal) ||
+            !string.Equals(before.AspectRatio, _edit.AspectRatio, StringComparison.Ordinal) ||
             !string.Equals(before.PictureFit, _edit.PictureFit, StringComparison.Ordinal) ||
             !string.Equals(before.WindowPosition, _edit.WindowPosition, StringComparison.Ordinal);
         bool splitChanged = _edit.SplitKeyboard != before.SplitKeyboard;
@@ -975,6 +979,7 @@ public partial class OptionsMenu : Control
         to.Monitor = from.Monitor;
         to.Resolution = from.Resolution;
         to.FullscreenResolution = from.FullscreenResolution;
+        to.AspectRatio = from.AspectRatio;
         to.PictureFit = from.PictureFit;
         to.WindowPosition = from.WindowPosition;
     }
