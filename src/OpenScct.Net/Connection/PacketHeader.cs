@@ -12,7 +12,7 @@ internal struct PacketHeader
     public const byte Magic = 0xA7;
 
     /// <summary>Header size when every optional part is present.</summary>
-    public const int MaxBits = 8 + 32 + 16 + 1 + 16 + 32 + 16 + 32 + 1;
+    public const int MaxBits = 8 + 32 + 16 + 1 + 16 + 32 + 16 + 8 + 32 + 1;
 
     /// <summary>Header size without acks.</summary>
     public const int MinBits = 8 + 32 + 16 + 1 + 32 + 1;
@@ -27,6 +27,12 @@ internal struct PacketHeader
 
     /// <summary>How long packet <see cref="Ack"/> was held before this packet was sent (0.1 ms, saturating).</summary>
     public ushort EchoDelay;
+
+    /// <summary>
+    /// Packets that arrived late and are not acked since they carried something skipped, counted from 0 to 255 and
+    /// round again. The other side sends that data again, yet its rate control knows the link did not lose them.
+    /// </summary>
+    public byte LateCount;
 
     /// <summary>Simulation tick of the sender when the packet was built.</summary>
     public uint Tick;
@@ -48,6 +54,7 @@ internal struct PacketHeader
             w.WriteUInt16(Ack);
             w.WriteUInt32(AckBits);
             w.WriteUInt16(EchoDelay);
+            w.WriteByte(LateCount);
         }
 
         w.WriteUInt32(Tick);
@@ -70,6 +77,7 @@ internal struct PacketHeader
             header.Ack = r.ReadUInt16();
             header.AckBits = r.ReadUInt32();
             header.EchoDelay = r.ReadUInt16();
+            header.LateCount = (byte)r.ReadByte();
         }
 
         header.Tick = r.ReadUInt32();

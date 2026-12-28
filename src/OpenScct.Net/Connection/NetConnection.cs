@@ -100,6 +100,9 @@ public sealed partial class NetConnection : INetObjectMap
     private long _ackLagSpread;
     private bool _hasAckLag;
     private bool _lateDataSkipped;
+    private byte _inLateCount;
+    private byte _outLateSeen;
+    private uint _inLateBits;
 
     private uint _salt;
     private bool _saltKnown;
@@ -543,7 +546,7 @@ public sealed partial class NetConnection : INetObjectMap
                 if (delta < 0 && delta >= -32)
                 {
                     uint bit = 1u << (-delta - 1);
-                    if ((_inAckBits & bit) != 0)
+                    if (((_inAckBits | _inLateBits) & bit) != 0)
                     {
                         return; // A second copy of a packet already dealt with.
                     }
@@ -556,6 +559,11 @@ public sealed partial class NetConnection : INetObjectMap
                         _ackPending = true;
                         Stats.InPacketsLost--;
                         _periodInLost--;
+                    }
+                    else
+                    {
+                        _inLateBits |= bit;
+                        _inLateCount++;
                     }
                 }
                 return;
@@ -574,6 +582,7 @@ public sealed partial class NetConnection : INetObjectMap
             }
 
             _inAckBits = ackBits;
+            _inLateBits = delta < 32 ? _inLateBits << delta : 0u;
         }
         else
         {
@@ -759,6 +768,8 @@ public sealed partial class NetConnection : INetObjectMap
         {
             _hasAckProcessed = true;
             _lastAckProcessed = header.Ack;
+            Rate?.OnArrivedLate((byte)(header.LateCount - _outLateSeen));
+            _outLateSeen = header.LateCount;
             ref SentPacket newest = ref _sent[header.Ack & SentMask];
             if (header.EchoDelay != ushort.MaxValue && newest.State != ESent.None && newest.Seq == header.Ack)
             {
@@ -1132,6 +1143,7 @@ public sealed partial class NetConnection : INetObjectMap
             HasAck = _hasReceived,
             Ack = _inSeq,
             AckBits = _inAckBits,
+            LateCount = _inLateCount,
             EchoDelay = HoldUnits(now - _inReceiveTime),
             Tick = _driver.CurrentTick,
             bFlushComplete = _flushComplete,

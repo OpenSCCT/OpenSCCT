@@ -115,6 +115,9 @@ public sealed class RateControl
         _lostPackets--;
     }
 
+    /// <summary>Packets counted as lost that arrived after all, too late for what they carried.</summary>
+    internal void OnArrivedLate(int packets) => _lostPackets -= packets;
+
     internal void OnRtt(long micros) => _bestRtt = Math.Min(_bestRtt, micros);
 
     /// <summary>The peer is back after <paramref name="silence"/>: what its first acknowledgements say is about the pause.</summary>
@@ -149,11 +152,12 @@ public sealed class RateControl
         {
             _previousDelivery = _delivery;
             _delivery = _acked * 1_000_000 / elapsed;
-            float loss = Math.Clamp(_lostPackets / (float)packets, 0f, 1f);
-            _loss += (loss - _loss) * (packets / (packets + LossMemory));
+            // Below zero when packets counted as lost in the last interval turned up in this one.
+            float loss = Math.Clamp(_lostPackets / (float)packets, -1f, 1f);
+            _loss = Math.Max(0f, _loss + (loss - _loss) * (packets / (packets + LossMemory)));
             if (now - elapsed >= _countFrom)
             {
-                _lostSinceCut += Math.Max(0, _lostPackets);
+                _lostSinceCut += _lostPackets;
                 _packetsSinceCut += packets;
             }
 
@@ -170,8 +174,9 @@ public sealed class RateControl
 
     private void Decide(long now, long queue, NetStats stats)
     {
+        // On a link whose round trips vary by themselves even the best of an interval varies, so it takes more there.
         // One slow interval is a hiccup of the radio or of a frame; a queue is still there in the next one.
-        _queued = queue > QueueDelay ? _queued + 1 : 0;
+        _queued = queue > QueueDelay + stats.JitterMicros ? _queued + 1 : 0;
         if (now < _nextCut)
         {
             return;
@@ -180,7 +185,7 @@ public sealed class RateControl
         if (_cutForLoss)
         {
             // Judge the last cut by the packets sent since, not by the loss that led to it.
-            _loss = _lostSinceCut / (float)Math.Max(1, _packetsSinceCut);
+            _loss = Math.Max(0, _lostSinceCut) / (float)Math.Max(1, _packetsSinceCut);
         }
 
         bool lossy = _loss > _usualLoss + LossLimit;

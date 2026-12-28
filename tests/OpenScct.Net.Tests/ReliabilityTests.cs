@@ -104,8 +104,9 @@ public sealed class ReliabilityTests
         ControlChannel channel = rig.ServerSide(0).ControlChannel!;
         channel.Send(ControlMessage.Welcome(int.MaxValue, new string('m', 500), uint.MaxValue, 60, ulong.MaxValue, new string('f', 5000), PawnProxyMode.Snapshots));
         rig.Clients[0].ToServer.ControlChannel!.Send(ControlMessage.Hello(ulong.MaxValue, ulong.MaxValue, new string('n', 5000), int.MaxValue, ulong.MaxValue));
+        NetConnection server = rig.ServerSide(0);
         rig.Step(10);
-        Assert.Equal(EConnectionState.USOCK_Open, rig.ServerSide(0).State);
+        Assert.True(server.State == EConnectionState.USOCK_Open, server.CloseReason);
         Assert.Equal(EConnectionState.USOCK_Open, rig.Clients[0].ToServer.State);
     }
 
