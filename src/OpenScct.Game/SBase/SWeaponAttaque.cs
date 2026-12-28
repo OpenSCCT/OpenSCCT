@@ -165,15 +165,14 @@ public partial class SWeaponAttaque
             return;
         }
 
+        if (OwnerPC is { IsRemotePlayer: true } && !AcceptOwnerShot(ref Position))
+        {
+            return;
+        }
+
         if (OwnerPC is { } pc)
         {
             SPlayerController.IncStat(pc, static s => s.ShotsFired++);
-        }
-
-        // The pistol is in the spy's hand: a placement far from him (a remote owner's claim) is not taken.
-        if (Instigator is { } holder && !(FVector.Dist(Position, holder.Location) < OpenScct.Game.Combat.K.ShockerMaxPlacementDistance))
-        {
-            Position = holder.Location;
         }
 
         TraceFireWithPos(Position, new FRotator(Pitch, Yaw, Roll), DispersionActuelle, 0f, 0f);
@@ -186,6 +185,51 @@ public partial class SWeaponAttaque
 
         AddMuzzleCount();
     }
+
+    private CallAllowance _clicks;
+    private CallAllowance _energy;
+    private float _drawnAt = float.MinValue;
+
+    /// <summary>
+    /// The server's checks on a remote spy's shot (OpenSCCT; spec/equipment/spy-shocker.md, "Server checks"). The
+    /// pistol is out, or was a moment ago. The battery could have paid for the shot. The shot starts at the hand: a
+    /// claimed place that is not there, or is behind a wall from there, gives way to the server's own.
+    /// </summary>
+    private bool AcceptOwnerShot(ref FVector position)
+    {
+        if (Instigator is not SPawnAttaque spy)
+        {
+            return false;
+        }
+
+        float now = OwnerCallGuard.Now(this);
+        if (spy.WeaponLoaded == 0 && !spy.bWeaponTransit && now - _drawnAt > K.OwnerDrawnGrace)
+        {
+            return false;
+        }
+
+        float perShot = ShotEnergy / (float)spy.EnergyRefillAmount;
+        if (!_clicks.Take(now, K.OwnerClickInterval, K.OwnerClickBurst) ||
+            !_energy.Take(now, perShot, spy.EnergyLevelMax / (float)spy.EnergyRefillAmount + perShot))
+        {
+            return false;
+        }
+
+        FVector hand = CombatServices.Ports(this).BoneCoords(this, SWeaponDefense.FxBone).Origin;
+        if (!(FVector.Dist(position, hand) < K.OwnerMuzzleSlack) ||
+            (TraceHitZones.CollisionOf(this) is { } world && !world.FastTrace(position, hand)))
+        {
+            position = hand;
+        }
+
+        return true;
+    }
+
+    /// <summary>What one shot takes from the spy's battery.</summary>
+    protected virtual int ShotEnergy => 0;
+
+    protected override float? OwnSoundRadius(AssetRef sound) =>
+        !sound.IsNone && sound == SndLaserOn ? LaserActivationSoundRadius : base.OwnSoundRadius(sound);
 
     protected bool ShockerBlockedByKnockdown => OwnerPC?.IsKnockedDown == true;
 
@@ -442,6 +486,10 @@ public partial class SWeaponAttaque
         {
             bool allowed = Controller is SPlayerController pc && CombatStateEvents.CanActivateLaser(pc);
             bLaserOn = bLaserShouldBeOn && allowed;
+            if (Instigator is SBasePawn { WeaponLoaded: not 0 })
+            {
+                _drawnAt = OwnerCallGuard.Now(this);
+            }
         }
 
         TickSWeaponAttaque(DeltaTime);

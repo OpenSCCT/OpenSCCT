@@ -39,7 +39,8 @@ public static class ShotSpread
     {
         uint h = 0x9E3779B9u;
         h = Mix(h ^ (uint)ShotId);
-        h = Mix(h ^ (uint)Aim);
+        // A yaw means the same direction every 65536 units, so it must also give the same numbers.
+        h = Mix(h ^ ((uint)Aim & 0xFFFFu));
         h = Mix(h ^ (uint)Call);
         h = Mix(h ^ Side);
         return (h >> 8) * (1f / 16777216f);

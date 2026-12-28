@@ -4,6 +4,7 @@ using OpenScct.Core.Uc;
 using OpenScct.Game.Combat;
 using OpenScct.Game.Equipment;
 using OpenScct.Provenance;
+using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
@@ -184,6 +185,35 @@ public partial class SWeapon
 
         (Instigator ?? (Actor)this).PlaySound(MySound, Slot, null, false, Radius == 0 ? (float?)null : Radius);
     }
+
+    private CallAllowance _ownerSounds;
+
+    /// <summary>
+    /// The server's side of a remote owner's <see cref="ServerSound"/>: only a sound this weapon makes, at the weapon's
+    /// own radius, so the call cannot play any sound of the game across the map (an OpenSCCT check).
+    /// </summary>
+    public void ReceiveOwnerSound(AssetRef sound, bool alreadyHeardByOwner)
+    {
+        if (OwnSoundRadius(sound) is not { } radius ||
+            !_ownerSounds.Take(OwnerCallGuard.Now(this), K.OwnerSoundInterval, K.OwnerSoundBurst))
+        {
+            return;
+        }
+
+        Actor source = Instigator ?? (Actor)this;
+        if (alreadyHeardByOwner)
+        {
+            source.PlayOwnedSound(sound, ESoundSlot.SLOT_None, null, false, radius);
+        }
+        else
+        {
+            source.PlaySound(sound, ESoundSlot.SLOT_None, null, false, radius);
+        }
+    }
+
+    /// <summary>How far a sound of this weapon that its owner may ask for carries; null for any other sound.</summary>
+    protected virtual float? OwnSoundRadius(AssetRef sound) =>
+        !sound.IsNone && (sound == EmptySound || sound == ReloadSound) ? K.WeaponSoundRadius : null;
 
     /// <summary>Gives the weapon to a pawn: instigator, owner and the pawn's MyWeapon.</summary>
     [Uc("SBase.SWeapon.GiveTo", Sha1 = "e33436553072875953688dc7b456fec2379760b4")]

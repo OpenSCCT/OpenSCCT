@@ -53,6 +53,8 @@ public partial class SStickyShocker
         }
     }
 
+    protected override int ShotEnergy => EnergyNeeded;
+
     /// <summary>The eye point (unused by the shot, which starts at the pistol).</summary>
     [Uc("SBase.SStickyShocker.GetFireStart", Sha1 = "f919ccce476fc2a7cc695b3021a92cb51adc8b3b")]
     [PortOf("uc:SBase.SStickyShocker:GetFireStart", Spec = "spec/equipment/spy-shocker.md#rules")]

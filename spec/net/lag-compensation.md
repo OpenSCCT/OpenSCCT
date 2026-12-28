@@ -46,9 +46,10 @@ it is described here in the project's own terms.
    the world is moved; world geometry, movers and every non-pill test stay live.
 5. **Shot numbers.** The owner's client gives every merc gun and pistol shot the next number. The server accepts a
    number exactly one above the last it received as the shot's seed and stores it as the last; any other number is
-   stored as the last but the shot uses the random stream (a resync, and no way to choose a spread by skipping).
+   refused (no way to choose a spread by skipping). A pistol shot without a number uses the random stream.
 6. **Hashed spread.** A seeded shot's two spread numbers are `hash(number, aim yaw, side tag, call) >> 8` times 2^-24,
-   calls 0 and 1 (2 and 3 for the trace that goes on behind a fake ceiling); the merc side tag is `M` and the pistol's
+   calls 0 and 1 (2 and 3 for the trace that goes on behind a fake ceiling); only the low 16 bits of the yaw count, so
+   whole turns added to it cannot pick another spread; the merc side tag is `M` and the pistol's
    `S`; the aim yaw is the merc gun's accurate rotation yaw or the pistol orientation's yaw. Unseeded shots and every
    other random call use the random stream as before. The hash is a 32-bit multiply-xorshift mix; Reloaded's own mix
    is not reproduced (its inputs are only partly decoded).
@@ -85,6 +86,11 @@ messages; the server decides everything that matters.
 
 - A client controls its view time, so it can ask for any rewind up to the ceiling; that is the cost of the feature
   and why the ceiling exists. It cannot shoot into the future (rewind is never negative).
+- Both ends can compute the next shot's spread, so a modified client can turn its aim to cancel it. Prediction needs
+  the shared numbers. A server secret mixed into the hash would stop this at the cost of the prediction: the shooter
+  would see his impact in one place and the server would hit another. A cheaper middle way is to keep the shared hash
+  for the drawn impact and add a small secret offset to the real trace. Neither is implemented. The gain from
+  cancelling the spread is small beside what an aim bot gains anyway.
 - When the two machines' traces disagree, the shooter sees his predicted impact and the others see the server's.
 - Listen and local play: the host's own player is a client over loopback here, so it predicts and is compensated
   like any other (its view time is a few ticks old).

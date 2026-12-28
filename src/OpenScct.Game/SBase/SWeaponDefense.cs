@@ -328,7 +328,7 @@ public partial class SWeaponDefense
         }
 
         if (!AcceptCarriedShot()) return;
-        BulletInARow = iBulletInARow;
+        BulletInARow = CountedBurst(iBulletInARow);
         if (OwnerPC is { } pc)
         {
             SPlayerController.IncStat(pc, static s => s.ShotsFired++);
@@ -634,8 +634,14 @@ public partial class SWeaponDefense
             return;
         }
 
-        ROFMode = newROFMode;
+        if (newROFMode is SRateOfFireMode.ROF_Single or SRateOfFireMode.ROF_Burst or SRateOfFireMode.ROF_Auto)
+        {
+            ROFMode = newROFMode;
+        }
     }
+
+    protected override float? OwnSoundRadius(AssetRef sound) =>
+        !sound.IsNone && sound == SwitchROFSound ? K.WeaponSoundRadius : base.OwnSoundRadius(sound);
 
     /// <summary>The ROF button (rule 16): Auto and Single to Burst, Burst to Auto, with the sound, skin and server copy.</summary>
     [Uc("SBase.SWeaponDefense.SwitchROF", Sha1 = "63b06ca88f96c5c10ed1ef13fd0c2bf4b74f32af")]

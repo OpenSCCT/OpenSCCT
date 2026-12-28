@@ -2,6 +2,7 @@ using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Combat;
 using OpenScct.Game.Equipment;
+using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
@@ -15,6 +16,8 @@ public partial class SWeaponDefense
     // A reliable batch may recover one second of previously fired shots. The client's rate still has to
     // match the weapon, and its total clock advance may never run arbitrarily ahead of real server time.
     private const float MaximumShotClockLead = 1f;
+    private CallAllowance _shots;
+    private float _burst, _burstAt = float.MinValue;
 
     /// <summary>
     /// The laser bit of the attachments that releases up to 0.8.172 had. Their clients use the laser only when the gun
@@ -114,7 +117,11 @@ public partial class SWeaponDefense
                 stamp - (double)_clientShotOrigin > now - (double)_serverShotOrigin + MaximumShotClockLead)
                 return false;
         }
-        else
+
+        // The owner's clock may fall behind for good, which would let him bank an idle spell and spend it in one tick.
+        // The server's own clock holds him to about a second of saved shots. That is a delayed batch, never a magazine.
+        if (!_shots.Take(now, rate, System.Math.Max(MaximumShotClockLead, rate))) return false;
+        if (!_hasClientShotClock)
         {
             _hasClientShotClock = true;
             _clientShotOrigin = stamp;
@@ -123,5 +130,20 @@ public partial class SWeaponDefense
         _lastClientShotTime = stamp;
         _nextClientShotTime = System.Math.Max(stamp, _nextClientShotTime) + rate;
         return true;
+    }
+
+    /// <summary>
+    /// How far into a burst a remote owner's accepted shot is. The server counts the accepted shots by the same rule as
+    /// NativeTickSWeaponDefense, at that rule's fastest decay. The owner's number stands when it is not lower than the
+    /// count allows, because a higher one only spreads his own shots.
+    /// </summary>
+    private int CountedBurst(int claimed)
+    {
+        if (OwnerPC is not { IsRemotePlayer: true }) return claimed;
+        float at = ActiveClientShotTime ?? XLevel.WorldTimeSeconds;
+        float idle = _burstAt == float.MinValue ? 0f : SvmMath.Max(0f, at - _burstAt - RateOfFire - Sim.DeltaTime);
+        _burst = SvmMath.Max(0f, _burst - idle / K.BulletInARowDecay) + 1f;
+        _burstAt = at;
+        return System.Math.Clamp(claimed, System.Math.Max(0, SvmMath.Trunc(_burst) - 1), K.OwnerBurstMost);
     }
 }

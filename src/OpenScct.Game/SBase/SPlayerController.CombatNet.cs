@@ -118,11 +118,7 @@ public partial class SPlayerController
                 PawnVision.UnSetEMFToServer(pawn);
                 break;
             case "ServerSound" when target is SWeapon weapon:
-                if (c.Bool1)
-                    (weapon.Instigator ?? (Actor)weapon).PlayOwnedSound(new AssetRef(c.Name1.ToString()),
-                        (ESoundSlot)c.Int1, null, false, c.Int2 == 0 ? (float?)null : c.Int2);
-                else
-                    weapon.ServerSound(new AssetRef(c.Name1.ToString()), (ESoundSlot)c.Int1, c.Int2);
+                weapon.ReceiveOwnerSound(new AssetRef(c.Name1.ToString()), c.Bool1);
                 break;
             case "ServerSelectedGadget" when ReferenceEquals(target, Pawn) && target is SBasePawn selectionPawn:
                 PawnInventory.ReceiveSelection(selectionPawn, c.Actor1 as SGadget);
@@ -150,6 +146,8 @@ public partial class SPlayerController
                 pistol.ServerSwitchLaser(c.Bool1);
                 break;
             case "ServerFireWeaponWithLocation" when target is SWeaponAttaque pistol && CanReceiveWeaponShot(pistol):
+                // A skipped number would let the client choose its spread. No number at all takes the random stream.
+                if (c.Int1 != 0 && c.Int1 != pistol.ShotCounter + 1) break;
                 pistol.BeginClientShot(c.Int1, c.Bool1);
                 try { pistol.ServerFireWeaponWithLocation(c.Vector1, c.Rotation.Yaw, c.Rotation.Pitch, c.Rotation.Roll); }
                 finally { pistol.EndClientShot(); }

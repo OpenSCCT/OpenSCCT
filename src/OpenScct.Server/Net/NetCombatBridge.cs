@@ -62,7 +62,7 @@ public sealed class NetCombatBridge : ICombatNet
     public static RepExtension CreateExtension()
     {
         var extension = new RepExtension();
-        extension.Functions.Add(new RepExtensionFunction(FunctionName, Reliable: true, ClientToServer: true, Signature: "combat5-pawn-lifetime",
+        extension.Functions.Add(new RepExtensionFunction(FunctionName, Reliable: true, ClientToServer: true, Signature: "combat6-server-checks",
             ReceiveFromClient));
         extension.Functions.Add(new RepExtensionFunction(FunctionName + "ToClient", Reliable: true, ClientToServer: false,
             Signature: "combat1", ReceiveFromServer));
