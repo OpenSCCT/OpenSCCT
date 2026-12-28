@@ -86,9 +86,8 @@ public static class ResponsiveSmokeShaders
     public static void Prewarm(string map)
     {
         Projectors.SurfaceProjector.EnsureReceiverGlobals();
-        // These lists contain the native renderer's shortcut variants. Browser loads compile only the general
-        // variants actually used, on their one runtime thread; queueing the native list defeats that reduction.
-        if (!PrewarmEnabled) return;
+        // Headless, Godot draws with a stand-in renderer whose shaders are not safe to make on worker threads.
+        if (!PrewarmEnabled || DisplayServer.GetName() == "headless") return;
         ShaderList? list = null;
         string path = System.IO.Path.Combine(OS.GetUserDataDir(), "load_shaders", map + ".json");
         try
