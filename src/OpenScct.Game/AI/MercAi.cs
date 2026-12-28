@@ -1108,7 +1108,7 @@ public sealed partial class MercAi : AiBrain
         }
 
         // Something small beside the body (a dropped disk) stops the bullets and the finishing move: round it.
-        if (NavFollower.Horizontal(at - Pawn.Location) <= MercAiK.FinishWalkUntil && ShotBlocked(pose.Body)) StepRound(now, ref plan);
+        if (NavFollower.Horizontal(at - Pawn.Location) < MercAiK.FinishWalkUntil + 60f && ShotBlocked(pose.Body)) StepRound(now, ref plan);
         Shoot(now, pose.Body, spread, ref plan);
     }
 
