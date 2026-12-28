@@ -16,11 +16,6 @@ public static class InteractiveLessonPlay
     public static void Start(SceneTree tree, string kind)
     {
         if (kind is not ("vision-cancelling" or "spy-grab")) throw new ArgumentOutOfRangeException(nameof(kind));
-        if (OperatingSystem.IsBrowser())
-        {
-            BrowserPlatform.StartRound?.Invoke(kind);
-            return;
-        }
 
         LaunchOptions options = App.From(tree.Root).Options;
         var roots = new List<string>(options.MapRoots);
@@ -29,7 +24,7 @@ public static class InteractiveLessonPlay
         {
             Map = "TestRange", MapRoots = [.. roots], Side = PlaySide.Spy,
             Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline,
-            Bots = kind == "spy-grab" ? 1 : 0, StartAt = BrowserLesson.Start(kind),
+            Bots = kind == "spy-grab" ? 1 : 0, StartAt = InteractiveLesson.Start(kind),
             PlayerName = SettingsStore.Current.PlayerName,
         };
         LoadingScreen.Open(tree, "TestRange", false, EGameMode.GM_Multi, new MapCatalog([.. roots]), () =>

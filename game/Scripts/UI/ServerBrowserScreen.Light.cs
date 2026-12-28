@@ -26,7 +26,7 @@ public partial class ServerBrowserScreen
     private static readonly (string Mode, string Label)[] ConnectModes =
         [("auto", "automatic"), ("direct", "direct only"), ("intro", "NAT punch only"), ("relay", "relay only")];
 
-    private bool _light, _firstRows = true;
+    private bool _firstRows = true;
     private PlayRowSize? _lightSize;
     private LightTopBar? _topBar;
     private PanelContainer? _footer, _details, _detailsPicture;
@@ -57,7 +57,7 @@ public partial class ServerBrowserScreen
     private int _joinTeam = -1;
     private string _detailsShown = string.Empty;
 
-    protected override Vector2 ResponsiveReference => _light ? new(1600f, 900f) : base.ResponsiveReference;
+    protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
     /// <summary>The rows as shown, in order, and the selected session (tests).</summary>
     internal IReadOnlyList<LightPlayRow> ShownPlayRows => [.. _shownItems.Select(s => _playRows[s.Key])];
@@ -80,7 +80,6 @@ public partial class ServerBrowserScreen
 
     private void BuildLightPage()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         _service = OnlineService.Get(GetTree());
         var ground = new ColorRect { Name = "Ground", Color = UiLight.Base, MouseFilter = MouseFilterEnum.Ignore };
@@ -911,7 +910,6 @@ public partial class ServerBrowserScreen
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!_light) base._UnhandledKeyInput(@event);
-        else LightKey(@event);
+        LightKey(@event);
     }
 }

@@ -15,7 +15,6 @@ public partial class DemosScreen
 {
     internal IReadOnlyList<ArchivedScoreboard>? PreviewHistory { get; init; }
     public bool StartWithHistory { get; init; }
-    private Button _historyTab = null!;
     private bool _historySelected;
     private int _historyPage, _cloudPage = -1;
     private bool _cloudMore;
@@ -79,19 +78,7 @@ public partial class DemosScreen
 
     private void SelectHistory()
     {
-        if (LightLook)
-        {
-            FrontEnd.ShowMatchHistory(GetTree());
-            return;
-        }
-
-        _historySelected = true;
-        _advanceHistoryPage = false;
-        _historyPage = 0;
-        ReadHistory();
-        PageCanvas.GetNode<ScrollContainer>("BodyScroll").ScrollVertical = 0;
-        if (_cloudPage < 0) LoadHistoryPage(0);
-        Render();
+        FrontEnd.ShowMatchHistory(GetTree());
     }
 
     private void LoadHistoryPage(int page)
@@ -134,51 +121,6 @@ public partial class DemosScreen
         var filtered = AllHistory().Where(e => Matches(ModeName(e.Record.Scoreboard.Mode), e.Record.Scoreboard.Map,
             MapTitle(e.Record.Scoreboard.Map), e.Record.Scoreboard.Server, string.Join(" ", e.Record.Scoreboard.Rows.Select(r => r.Name))));
         return _order.Selected == 1 ? filtered.OrderBy(e => e.Record.Scoreboard.StartedUtc) : filtered.OrderByDescending(e => e.Record.Scoreboard.StartedUtc);
-    }
-
-    private void RenderHistory()
-    {
-        _localTab.SetPressedNoSignal(false);
-        _recentTab.SetPressedNoSignal(false);
-        _storage.Visible = false;
-        _refreshButton.Disabled = _historyRequest is not null;
-        _refreshButton.Text = _historyRequest is not null ? "Refreshing…" : "Refresh";
-        _collectionHelp.Text = "Scoreboards stay permanently, even without a demo. Local games and your account history are combined.";
-        var entries = HistoryItems().ToArray();
-        const int pageSize = 20;
-        int pages = Math.Max(1, (entries.Length + pageSize - 1) / pageSize);
-        _historyPage = Math.Clamp(_historyPage, 0, pages - 1);
-        _pager.Visible = entries.Length > pageSize || _cloudMore;
-        _previous.Disabled = _historyPage == 0;
-        _next.Disabled = _historyRequest is not null || _historyPage + 1 >= pages && !_cloudMore;
-        _pageNumber.Text = $"Page {_historyPage + 1} of {pages}" + (_cloudMore ? " · more online" : "");
-        _count.Text = $"{entries.Length} scoreboards" + (_historyRequest is not null ? " · Loading account history…" : _historyIdentity.Account == 0 ? " · Sign in to add account history" : "");
-        foreach (var item in entries.Skip(_historyPage * pageSize).Take(pageSize))
-        {
-            var entry = item.Record;
-            var board = entry.Scoreboard;
-            var card = Card(_cards, "HistoryMatch");
-            Text(card, "Map", MapTitle(board.Map), 22);
-            string outcome = board.Partial ? "Incomplete" : board.Winner == 0 ? "Spies win" : board.Winner == 1 ? "Mercenaries win" : "Round stopped";
-            Text(card, "Result", outcome + (board.Practice ? " · Practice" : "") + (entry.LeftEarly ? " · Left early" : ""), 15);
-            Text(card, "Metadata", $"{board.StartedUtc.ToLocalTime():dd MMM yyyy · HH:mm} · {ModeName(board.Mode)} · {Duration(TimeSpan.FromSeconds(Math.Max(0, board.ElapsedSeconds)))}", 14, dim: true);
-            Text(card, "Server", string.IsNullOrWhiteSpace(board.Server) ? "Offline game" : board.Server, 14, dim: true);
-            var actions = Actions(card);
-            var open = ActionButton(actions, "View scoreboard", () => OpenHistory(item), "ViewScoreboard");
-            open.Disabled = _detailsRequest is not null;
-            var demo = FindHistoryDemo(board.RoundId);
-            if (demo is not null)
-            {
-                bool playable = demo.Header.ProtocolHash == _protocol;
-                var watch = ActionButton(actions, "Watch", () => DemoLibrary.Watch(GetTree(), demo.Path), "Watch");
-                watch.Disabled = !playable;
-                Text(card, "Replay", playable ? "Replay saved on this computer" : "Replay requires its original game protocol", 13, dim: true);
-            }
-            else Text(card, "Replay", item.CloudId is null ? "No replay available on this computer" : "Online replay availability shown in match details", 13, dim: true);
-        }
-        if (_historyError is { } error) ShowError(error);
-        if (ScoreboardHistory.LastError is { } archiveError) ShowError(archiveError);
-        if (entries.Length == 0) Empty("Your scoreboards will appear here", "Play a round online or offline. Recording is optional; practice and unfinished games are labelled.");
     }
 
     private Play.Demo.DemoEntry? FindHistoryDemo(string roundId) => string.IsNullOrEmpty(roundId) ? null :
@@ -318,19 +260,5 @@ public partial class DemosScreen
             _reconcileIdentity = HistoryIdentity;
             _reconcileRequest = AccountService.Call(c => c.MatchDetailsByRoundAsync(round, _lifetime.Token));
         }
-    }
-
-    private void PreviousCollectionPage()
-    {
-        if (_historySelected) { _advanceHistoryPage = false; _historyPage = Math.Max(0, _historyPage - 1); Render(); }
-        else LoadRecent(Math.Max(0, (_online?.Page ?? 0) - 1));
-    }
-
-    private void NextCollectionPage()
-    {
-        if (!_historySelected) { LoadRecent((_online?.Page ?? 0) + 1); return; }
-        if ((_historyPage + 1) * 20 < HistoryItems().Count()) _historyPage++;
-        else if (_cloudMore) { _advanceHistoryPage = true; LoadHistoryPage(_cloudPage + 1); }
-        Render();
     }
 }

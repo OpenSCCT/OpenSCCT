@@ -18,7 +18,7 @@ namespace OpenScctGame.UI;
 public partial class AccountScreen
 {
     private readonly List<LightTitleRow> _titleRows = [];
-    private bool _light, _leavingLight;
+    private bool _leavingLight;
     private LightPageFrame? _frame;
     private LightBackdrop? _backdrop;
     private MarginContainer? _lightContent;
@@ -36,7 +36,6 @@ public partial class AccountScreen
 
     private void BuildLight()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         _frame = new LightPageFrame(this, PageCanvas, "Account", new LightTopBar(LightTab.Career + 1, () => { }) { AccountStay = EnterLight }, StepBack,
             ("Page Up / Down", "Right stick", "Scroll"), ("Enter", "A", "Select"), ("Tab", string.Empty, "Next group"));

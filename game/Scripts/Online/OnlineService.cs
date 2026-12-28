@@ -76,13 +76,12 @@ public partial class OnlineService : Node
 
     public IClock Clock => _clock;
 
-    public bool RecordDemos => !OperatingSystem.IsBrowser() && OnlineSettings.Current.RecordDemos;
+    public bool RecordDemos => OnlineSettings.Current.RecordDemos;
     public string DemoRecordingStatus => Client?.DemoRecordingStatus ??
         (RecordDemos ? "Your upcoming matches will be saved to Demos on this computer." : "Match recording is off for you.");
 
     public void SetRecordDemos(bool enabled)
     {
-        if (OperatingSystem.IsBrowser()) return;
         OnlineSettings.Current.RecordDemos = enabled;
         OnlineSettings.Current.Save();
         Client?.SetRecordDemos(enabled);
@@ -168,25 +167,6 @@ public partial class OnlineService : Node
         StartVisit(new OnlineClient(target, ClientSettings(password, ticket: ticket) with
         {
             PreferredTeam = team, ReconnectSeconds = ReconnectSeconds, RefreshTarget = RouteOf(_visitMasterId),
-        }, _clock.NowMicroseconds));
-    }
-
-    /// <summary>The same lobby and travel flow through the site's granted WebSocket gateway.</summary>
-    public void JoinBrowser(string name, string address, string? password, string? ticket, string? playerName)
-    {
-        if (!OperatingSystem.IsBrowser()) return;
-        EndVisit();
-        LastError = null;
-        var target = JoinTarget.Custom(name, () => new WebSocketTransport(), address);
-        StartVisit(new OnlineClient(target, new OnlineClientSettings
-        {
-            PlayerName = playerName ?? SettingsStore.Current.PlayerName,
-            Password = password, Ticket = ticket, Key = PlayerKey.Create(),
-            Maps = Catalog.Maps, Classes = Classes, InstallGameplayServices = false,
-            AutoReportReady = false, FirePrediction = SettingsStore.Current.FirePrediction,
-            SpyLook = SettingsStore.Current.SharedLook(CosmeticSide.Spy).ToHex(),
-            MercLook = SettingsStore.Current.SharedLook(CosmeticSide.Merc).ToHex(),
-            Title = SettingsStore.Current.Title, Voice = false,
         }, _clock.NowMicroseconds));
     }
 

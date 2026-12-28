@@ -199,7 +199,7 @@ jobs:
 
       - name: Restore pinned Godot assemblies
         run: |
-          $config = ./tools/browser/Get-TwoDog.ps1 -ManagedOnly
+          $config = ./tools/godot-packages/Get-TwoDog.ps1
           dotnet restore game/OpenScctGame.slnx --configfile $config
 
       # The editor zip is not cached, only the verified install (Get-Godot.ps1 skips the download then).

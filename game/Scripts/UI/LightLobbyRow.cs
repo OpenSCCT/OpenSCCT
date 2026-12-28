@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Godot;
 
 namespace OpenScctGame.UI;
@@ -16,6 +17,7 @@ public partial class LightLobbyRow : LightButton
     private readonly Label _rank, _name, _talking, _detail, _state;
     private Color _side = UiLight.Text, _sideLit = UiLight.Ink;
     private bool _strong;
+    private string _fullDetail = string.Empty;
 
     public LightLobbyRow() : this("LightLobbyRow", static () => { }, own: false) { }
 
@@ -46,12 +48,14 @@ public partial class LightLobbyRow : LightButton
         _margin.AddChild(line);
         AddChild(_margin);
         Relit = Colour;
+        _detail.Resized += FitDetail;
         Fit(PlayRowSize.Wide, dense: false);
     }
 
     public string PlayerName => _name.Text;
 
-    public string Detail => _detail.Text;
+    /// <summary>What the row says in full. A narrow row shows the first things and how many more there are.</summary>
+    public string Detail => _fullDetail;
 
     public string State => _state.Text;
 
@@ -67,8 +71,13 @@ public partial class LightLobbyRow : LightButton
         ArgumentNullException.ThrowIfNull(text);
         _rank.Text = text.Rank;
         _name.Text = text.Name;
-        _detail.Text = text.Detail;
         _detail.Visible = text.Detail.Length > 0;
+        if (_fullDetail != text.Detail)
+        {
+            _fullDetail = text.Detail;
+            FitDetail();
+        }
+
         _state.Text = text.State;
         _strong = text.Strong;
         TooltipText = text.Detail.Length > 0 ? text.Name + "\n" + text.Detail : text.Name;
@@ -82,6 +91,9 @@ public partial class LightLobbyRow : LightButton
     {
         if (_talking.Visible != talking) _talking.Visible = talking;
     }
+
+    /// <summary>Whether the row leads anywhere. Set only when it changes, so a page over this one can hold the focus back.</summary>
+    public bool? Leads { get; set; }
 
     /// <summary>A lobby without ranks leaves no room for them.</summary>
     public void HideRank() => _rank.Visible = false;
@@ -98,7 +110,19 @@ public partial class LightLobbyRow : LightButton
         _talking.AddThemeFontSizeOverride("font_size", compact ? 13 : 16);
         _detail.AddThemeFontSizeOverride("font_size", compact ? 13 : size == PlayRowSize.Medium ? 15 : 16);
         _state.AddThemeFontSizeOverride("font_size", compact ? 13 : 17);
+        FitDetail();
         Relight();
+    }
+
+    private void FitDetail()
+    {
+        string text = _fullDetail;
+        string[] parts = text.Split(", ");
+        Font font = _detail.GetThemeFont("font");
+        int size = _detail.GetThemeFontSize("font_size");
+        for (int kept = parts.Length - 1; kept > 0 && _detail.Size.X > 1f && font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X > _detail.Size.X; kept--)
+            text = string.Join(", ", parts[..kept]) + " and " + (parts.Length - kept).ToString(CultureInfo.InvariantCulture) + " more";
+        if (_detail.Text != text) _detail.Text = text;
     }
 
     private void Colour(bool lit)

@@ -80,7 +80,7 @@ public sealed partial class MercAi
 
         foreach (SPAWNDEFENSE mate in World.Level.DynamicActors<SPAWNDEFENSE>())
         {
-            if (!ReferenceEquals(mate, Pawn) && !mate.bDeleteMe && taser.Reaches(mate)) return false;
+            if (!World.FreeForAll && !ReferenceEquals(mate, Pawn) && !mate.bDeleteMe && taser.Reaches(mate)) return false;
         }
 
         _taserAt = now;

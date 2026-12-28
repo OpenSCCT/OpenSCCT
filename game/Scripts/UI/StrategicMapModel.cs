@@ -265,9 +265,6 @@ public sealed class StrategicMapModel
     /// <summary>The team-mate markers (a slot is null when that mate is not shown).</summary>
     public IReadOnlyList<StrategicMapMarker?> Mates => _mates;
 
-    /// <summary>The Up and Down buttons show only for a map with more than one floor.</summary>
-    public bool HasFloorButtons => Data.Floors.Count > 1;
-
     /// <summary>The picture of the shown floor, or null (no floors, or not converted).</summary>
     public string? Picture => Data.Picture(FloorIndex);
 
@@ -298,10 +295,6 @@ public sealed class StrategicMapModel
     [PortOf("uc:GUI.StrategicMap:ButtonClick", Spec = "spec/hud/strategic-map.md#rules")]
     public bool Up(StrategicMapPosition? you, IEnumerable<StrategicMapPosition> mates) =>
         FloorIndex < Data.Floors.Count - 1 && Show(FloorIndex + 1, you, mates);
-
-    /// <summary><c>ButtonClick</c> on Down: the floor below, when there is one; true when the floor changed.</summary>
-    public bool Down(StrategicMapPosition? you, IEnumerable<StrategicMapPosition> mates) =>
-        FloorIndex > 0 && Show(FloorIndex - 1, you, mates);
 
     /// <summary>Shows a floor by its number (the light look has a button for each); true when the floor changed.</summary>
     public bool Go(int floor, StrategicMapPosition? you, IEnumerable<StrategicMapPosition> mates) =>

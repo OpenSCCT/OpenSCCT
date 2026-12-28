@@ -15,7 +15,6 @@ namespace OpenScctGame.UI;
 public partial class DashboardDetailsScreen
 {
     private readonly List<LightReleaseRow> _releaseRows = [];
-    private bool _light;
     private LightPageFrame? _frame;
     private VBoxContainer? _releaseList, _notesSide;
     private Label? _releaseTitle, _releaseFacts, _releaseNotes;
@@ -23,14 +22,13 @@ public partial class DashboardDetailsScreen
     private ChangelogEntry[] _releases = [];
     private string _releaseTag = string.Empty;
 
-    protected override Vector2 ResponsiveReference => _light ? new(1600f, 900f) : base.ResponsiveReference;
+    protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
     /// <summary>Isolated runs: where the links go instead of the browser.</summary>
     internal Action<string>? PreviewLink { get; init; }
 
     private void BuildLight()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         _frame = new LightPageFrame(this, PageCanvas, IsAnnouncement ? "Announcement" : "What’s new", new LightTopBar(LightTab.Home, Back), Back,
             IsAnnouncement ? [("Page Up / Down", "Right stick", "Scroll")] : [("Page Up / Down", "Right stick", "Scroll"), ("Enter", "A", "Select"), ("Tab", string.Empty, "Next group")]);

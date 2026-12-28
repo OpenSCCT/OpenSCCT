@@ -20,7 +20,7 @@ public partial class ArmouryScreen
     private readonly List<LightButton> _slotRows = [];
     private readonly List<Label> _viewCaptions = [], _viewWords = [];
     private readonly HashSet<string> _open = new(StringComparer.Ordinal);
-    private bool _light, _padInUse, _settingsOpen;
+    private bool _padInUse, _settingsOpen;
     private PlayRowSize? _lightSize;
     private LightTopBar? _topBar;
     private MenuDashboardService? _data;
@@ -41,7 +41,6 @@ public partial class ArmouryScreen
 
     private void BuildLight()
     {
-        _light = true;
         BuildCanvas(responsive: true);
         var ground = new ColorRect { Name = "Ground", Color = UiLight.Base };
         ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -446,7 +445,6 @@ public partial class ArmouryScreen
 
     public override void _Input(InputEvent @event)
     {
-        if (!_light) return;
         _padInUse = LightTopBar.FromPad(@event, _padInUse);
         if (!IsVisibleInTree() || @event is not InputEventKey { Pressed: true, Keycode: Key.Tab } key || key.IsCommandOrControlPressed() || key.AltPressed) return;
         if (GetViewport().GuiGetFocusOwner() is not { } focus || !_lightMain!.IsAncestorOf(focus) && !_keys!.IsAncestorOf(focus) && _topBar?.IsAncestorOf(focus) != true) return;
@@ -457,12 +455,6 @@ public partial class ArmouryScreen
     /// <summary>Escape leaves the settings before it leaves the page.</summary>
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!_light)
-        {
-            base._UnhandledKeyInput(@event);
-            return;
-        }
-
         if (!IsVisibleInTree() || IsQueuedForDeletion() || @event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;
         GetViewport().SetInputAsHandled();
         if (!_settingsOpen)

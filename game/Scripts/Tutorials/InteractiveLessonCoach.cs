@@ -12,7 +12,7 @@ namespace OpenScctGame.Tutorials;
 public partial class InteractiveLessonCoach : CanvasLayer
 {
     public const string NodeName = "InteractiveLessonCoach";
-    private BrowserLesson? _lesson;
+    private InteractiveLesson? _lesson;
     private PlayRoot? _play;
     private Label? _feedback, _results;
     private VBoxContainer? _actions;
@@ -21,14 +21,14 @@ public partial class InteractiveLessonCoach : CanvasLayer
     private bool _overlayReady;
 
     public string Kind { get; init; } = "vision-cancelling";
-    public BrowserLesson? Lesson => _lesson;
+    public InteractiveLesson? Lesson => _lesson;
 
     public InteractiveLessonCoach() { Name = NodeName; Layer = HudLayer.DefaultLayer + 5; }
 
     public override void _Ready()
     {
         _play = GetParent<PlayRoot>();
-        if (_play.Session is { } session) _lesson = new BrowserLesson(session, Kind);
+        if (_play.Session is { } session) _lesson = new InteractiveLesson(session, Kind);
         var canvas = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = UiStyle.MenuTheme };
         AddChild(canvas);
         canvas.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -116,7 +116,7 @@ public partial class InteractiveLessonCoach : CanvasLayer
         }
         else
         {
-            if (_lesson.Ready && _play.GetNodeOrNull<Node3D>("ReturnPortal") is null) _play.AddChild(new BrowserReturnPortal());
+            if (_lesson.Ready && _play.GetNodeOrNull<Node3D>("ReturnPortal") is null) _play.AddChild(new LessonReturnPortal());
             string baseline = _lesson.BaselineMs is { } ms ? $"Baseline {ms:0} ms" : "First drop: measure a baseline without switching";
             string best = _lesson.BestMs is { } fastest ? $" · Best {fastest:0} ms" : "";
             _results.Text = baseline + best + "\n" + string.Join("\n", _lesson.History.TakeLast(3).Select(a =>

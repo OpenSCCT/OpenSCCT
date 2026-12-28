@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using OpenScct.Provenance;
 using OpenScctGame.Tutorials;
 
 namespace OpenScctGame.UI;
@@ -49,6 +50,8 @@ public partial class TipsScreen
         FocusTip();
     }
 
+    [PortOf("uc:GUI.Tutorials_List:RefreshList", Spec = "spec/game/tutorials.md#rules")]
+    [PortOf("uc:GUI.Tutorials_List:SwitchTeam", Spec = "spec/game/tutorials.md#rules")]
     private void ShowSide(int team)
     {
         if (_tipRows.Count > 0 && _team != team) _tip = 0;
@@ -77,6 +80,9 @@ public partial class TipsScreen
         ShowTip(Math.Min(_tip, Math.Max(0, titles.Count - 1)));
     }
 
+    [PortOf("uc:GUI.Tutorials_List:ListClick", Spec = "spec/game/tutorials.md#rules")]
+    [PortOf("uc:GUI.Tutorials_Tuto:RefreshAll", Spec = "spec/game/tutorials.md#rules")]
+    [PortOf("uc:GUI.Tutorials_Tuto:NextTutorial", Spec = "spec/game/tutorials.md#rules")]
     private void ShowTip(int tip)
     {
         _tip = tip;

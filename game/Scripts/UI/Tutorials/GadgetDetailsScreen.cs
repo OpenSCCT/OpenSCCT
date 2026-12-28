@@ -24,11 +24,7 @@ public partial class GadgetDetailsScreen : MenuPage
     private const float IconSize = 64f;
 
     private static readonly UcClassIndex Classes = new(CorePackage.Info, EnginePackage.Info, SBasePackage.Info);
-    private BoxContainer? _top;
-
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
-    protected override bool CenterBodyVertically => true;
-
     /// <summary>0 spies, 1 mercs.</summary>
     public int Team { get; init; }
 
@@ -46,120 +42,13 @@ public partial class GadgetDetailsScreen : MenuPage
     public override void _Ready()
     {
         Name = "GadgetDetails";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
-        {
-            BuildLight();
-            return;
-        }
-
-        IReadOnlyList<string> titles = Titles(Team);
-        string title = Gadget >= 0 && Gadget < titles.Count
-            ? titles[Gadget]
-            : Team == 0 ? TutorialText.Caption(ListSection, "TitlePageSpy", "Spy Gadgets") : TutorialText.Caption(ListSection, "TitlePageMerc", "Mercenary Gadgets");
-        BuildFrame(title, Gadget < 0 ? 680f : 1000f, responsive: true);
-        Body.AddThemeConstantOverride("separation", 14);
-        if (Gadget < 0)
-        {
-            BuildList(titles);
-        }
-        else
-        {
-            BuildGadget(titles.Count);
-        }
-        Fit();
+        BuildLight();
     }
 
     public override void _Process(double delta)
     {
         base._Process(delta);
-        if (_frame is not null)
-        {
-            ProcessLight();
-            return;
-        }
-
-        Fit();
-    }
-
-    private void Fit()
-    {
-        if (_top is not null) _top.Vertical = Mathf.Min(PreferredBodyWidth, AvailableBodyWidth) < 760f;
-    }
-
-    [PortOf("uc:GUI.Tuto_Gadgets:RefreshList", Spec = "spec/game/tutorials.md#rules")]
-    [PortOf("uc:GUI.Tuto_Gadgets:ListClick", Spec = "spec/game/tutorials.md#rules")]
-    [PortOf("uc:GUI.Tuto_Gadgets:SwitchTeam", Spec = "spec/game/tutorials.md#rules")]
-    private void BuildList(IReadOnlyList<string> titles)
-    {
-        VBoxContainer column = Panel(Body, "List", "Choose a gadget");
-        column.AddThemeConstantOverride("separation", 10);
-        if (Team == 0) column.AddChild(new Label
-        {
-            Text = "Cloak is built into every spy's suit and uses no gadget slot.\nBind Cloak and choose Hold or Toggle in Options → Spy → Bindings.",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        });
-        Button? first = null;
-        for (int i = 0; i < titles.Count; i++)
-        {
-            if (IsCloak(Team, i)) continue;
-            int gadget = i;
-            Button b = UiStyle.MenuButton(titles[i], () => Show(GetTree(), Team, gadget), "Gadget" + i);
-            if (Icon(Team, i) is { } icon)
-            {
-                b.Icon = icon;
-                b.ExpandIcon = true;
-                b.CustomMinimumSize = b.CustomMinimumSize with { Y = 52f };
-            }
-
-            first ??= b;
-            column.AddChild(b);
-        }
-
-        if (titles.Count == 0)
-        {
-            column.AddChild(new Label { Text = "The gadget pages need the converted menu texts (the ui content step).", Modulate = UiStyle.Dim, AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        }
-
-        PageButton("Back", () => TutorialsScreen.Show(GetTree()), "Back");
-        PageButton(TutorialText.Caption(ListSection, "ButtonY", "Switch Team"), () => Show(GetTree(), Team == 0 ? 1 : 0), "SwitchTeam");
-        (first ?? PageButtons[0]).GrabFocus();
-    }
-
-    [PortOf("uc:GUI.Tuto_OneGadget:RefreshAll", Spec = "spec/game/tutorials.md#rules")]
-    [PortOf("uc:GUI.Tuto_OneGadget:NextTutorial", Spec = "spec/game/tutorials.md#rules")]
-    private void BuildGadget(int count)
-    {
-        string side = Team == 0 ? "Spy" : "Merc";
-        var top = _top = new BoxContainer { Name = "Top", Alignment = BoxContainer.AlignmentMode.Center };
-        top.AddThemeConstantOverride("separation", 24);
-        Body.AddChild(top);
-        top.AddChild(new TextureRect
-        {
-            Name = "Picture", CustomMinimumSize = new Vector2(192f, 192f), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, Texture = Icon(Team, Gadget),
-            SizeFlagsHorizontal = SizeFlags.ShrinkCenter, SizeFlagsVertical = SizeFlags.ShrinkCenter,
-        });
-        VBoxContainer legend = Panel(top, "Legend", "Gadget specifications");
-        legend.AddThemeConstantOverride("separation", 10);
-        ((Control)legend.GetParent()).SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        legend.AddChild(new Label
-        {
-            Name = "Text", Text = TutorialText.Lines(TutorialText.Item(GadgetSection, side + "_TutorialLegend", Gadget)),
-            AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = UiStyle.MenuFocus,
-        });
-        VBoxContainer explanation = Panel(Body, "Instructions", "How to use");
-        explanation.AddThemeConstantOverride("separation", 10);
-        explanation.AddChild(new Label
-        {
-            Name = "Explanation", Text = TutorialText.Item(GadgetSection, side + "_TutorialText", Gadget),
-            AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = UiStyle.MenuText,
-        });
-
-        PageButton("Back", () => Show(GetTree(), Team), "Back");
-        int nextGadget = Gadget + 1;
-        if (IsCloak(Team, nextGadget)) nextGadget++;
-        Button next = PageButton(TutorialText.Caption(GadgetSection, "ButtonA", "Next"), () => Show(GetTree(), Team, nextGadget >= count ? 0 : nextGadget), "Next");
-        next.GrabFocus();
+        ProcessLight();
     }
 
     /// <summary>The gadget's tile of the HUD's gadget atlas (TeamInfo.ClassInventory[i] IconU / IconV), or null.</summary>

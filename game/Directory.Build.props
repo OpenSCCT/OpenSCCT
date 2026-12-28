@@ -14,10 +14,8 @@
         <TwoDogAvaloniaVersion>12.1.1</TwoDogAvaloniaVersion>
         <TwoDogMauiVersion>10.0.110</TwoDogMauiVersion>
         <TwoDogWindowsAppSdkVersion>2.4.0</TwoDogWindowsAppSdkVersion>
-        <TwoDogAspNetCoreVersion>10.0.*</TwoDogAspNetCoreVersion>
         <TwoDogQtBridgeVersion>0.4.0-beta</TwoDogQtBridgeVersion>
         <TwoDogPrecision Condition="'$(TwoDogPrecision)' == ''">single</TwoDogPrecision>
         <GodotFloat64 Condition="'$(TwoDogPrecision)' == 'double'">true</GodotFloat64>
-        <TwoDogWebThreads Condition="'$(TwoDogWebThreads)' == ''">false</TwoDogWebThreads>
     </PropertyGroup>
 </Project>

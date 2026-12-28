@@ -335,7 +335,6 @@ public partial class HudEditorPreview : Control
         new(2, HudActivityKind.Join, new(3, "Echo", 0), null, HudActivityCause.None, "JOIN", "Echo joined the match", 0, false),
     ];
     private readonly Dictionary<string, Rect2> _bounds = new();
-    internal IReadOnlyDictionary<string, Rect2> ElementBounds => _bounds;
     internal Rect2 ScreenRect { get; private set; }
     private bool _merc, _dragging;
     private Vector2 _screen, _displaySize;

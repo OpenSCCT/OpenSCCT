@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using OpenScct.Provenance;
 using OpenScct.Server;
 using OpenScctGame.Play.Session;
 
@@ -89,6 +90,7 @@ public partial class VisitMapScreen
         ShowChoice();
     }
 
+    [PortOf("uc:GUI.Visit_Map_Set:InternalOnKeyEvent", Spec = "spec/game/tutorials.md#rules")]
     private void ChooseSide(int team)
     {
         _lastSide = LightSides.Side(team);

@@ -21,15 +21,16 @@ public sealed partial class MercAi
     /// <summary>A mate's frag is noticed this near, with a line to it (it rings on the floor), wherever he looks.</summary>
     private const float FragNoticeRange = 900f;
 
+    /// <summary>A search of the floors round him that found none out of the blast or the smoke is not made again this soon.</summary>
+    private const float NoFloorSeconds = 0.6f;
+
     private readonly List<(FVector At, float Range)> _blasts = new();
     private readonly Dictionary<SProjFrag, float> _fragNoticed = new();
     private readonly List<SProjFrag> _fragGone = new();
     private FVector _blastExit;
     private float _blastExitUntil = -100f;
+    private bool _blastExitClear;
     private bool _fleeing;
-
-    /// <summary>Frags he ran from (diagnostics).</summary>
-    public int BlastsFled { get; private set; }
 
     /// <summary>The live frags he knows of: his own at once, a mate's after his reaction time.</summary>
     private void NoteFrags(float now)
@@ -90,13 +91,14 @@ public sealed partial class MercAi
             return false;
         }
 
-        if (now >= _blastExitUntil || InBlast(_blastExit, 0f))
+        if (now >= _blastExitUntil || _blastExitClear && InBlast(_blastExit, 0f))
         {
-            if (_blastExitUntil < 0f) BlastsFled++;
-            _blastExitUntil = now + 2.5f;
-            // Two seconds of fuse are 700 uu of running. With no floor clear of it in reach, the farthest one.
-            _blastExit = NearFloor(900f, floor => InBlast(floor) ? null : 0f) ??
-                NearFloor(900f, floor => MathF.Max(0f, 1200f - Nearest(floor))) ?? Feet;
+            // Two seconds of fuse are 700 uu of running. With no floor clear of it in reach, the farthest one, looked
+            // for again now and then as the frag rolls on.
+            FVector? clear = NearFloor(900f, floor => InBlast(floor) ? null : 0f);
+            _blastExitClear = clear is not null;
+            _blastExitUntil = now + (_blastExitClear ? 2.5f : NoFloorSeconds);
+            _blastExit = clear ?? NearFloor(900f, floor => MathF.Max(0f, 1200f - Nearest(floor))) ?? Feet;
         }
 
         _fleeing = true;

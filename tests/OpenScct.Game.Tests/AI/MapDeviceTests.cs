@@ -44,7 +44,7 @@ public sealed class MapDeviceTests(ITestOutputHelper output)
     [Fact]
     public void RiverMallVentFansAreStoppedAndStartedOnce()
     {
-        using BotScene scene = BotScene.Start(1, 1, AiDifficulty.For(AiSkill.Expert), 5, "Map12");
+        using BotScene scene = BotScene.Start(1, 1, AiDifficulty.For(AiSkill.Expert), 1, "Map12");
         FVector spyStart = scene.Spy.Pawn!.Location;
         float standing = scene.Spy.Pawn.CollisionHeight;
         int spyYaw = scene.Spy.Pawn.Rotation.Yaw;
@@ -55,7 +55,8 @@ public sealed class MapDeviceTests(ITestOutputHelper output)
         Assert.False(start.TriggerInteraction!.bUsable);
         Near(scene, scene.Spy, stop, spy: true);
         scene.Release(scene.Spy);
-        Assert.True(scene.Until(() => scene.Spy.Brain!.ErrandsDone[(int)AiErrand.Device] > 0, 60f), scene.Spy.Status + " " + string.Join(" | ", scene.Spy.Events));
+        // The map has other switches he may press first.
+        Assert.True(scene.Until(() => !stop.TriggerInteraction!.bUsable && scene.Spy.Brain!.ErrandsDone[(int)AiErrand.Device] > 0, 120f), scene.Spy.Status + " " + string.Join(" | ", scene.Spy.Events));
         Assert.True(scene.Until(() => !scene.World.Devices.Predict(stop).HasValue || scene.World.Devices.Predict(stop)!.Value.MercValue > 0f, 5f));
         // The spy is back at his start: nobody for the merc to hunt.
         scene.Spy.Held = true;

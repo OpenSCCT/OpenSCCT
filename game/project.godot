@@ -13,7 +13,6 @@ config_version=5
 config/name="OpenSCCT"
 config/description="OpenSCCT client"
 run/main_scene="res://Scenes/Boot.tscn"
-run/main_scene.web="res://Scenes/BrowserPrototype.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://branding/icon.svg"
 config/windows_native_icon="res://branding/icon.ico"

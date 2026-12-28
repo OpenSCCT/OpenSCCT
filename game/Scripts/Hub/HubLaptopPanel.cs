@@ -19,7 +19,7 @@ namespace OpenScctGame.Hub;
 /// everyone in Merc Deathmatch). The rows a hub match cannot use are left out: the password (the hub gives each match
 /// its own), games in a row, revenge and random map (a hub match is one game), voice in the lobby (the match's lobby
 /// launches at once). If the pad changes while the laptop is open, the rows follow unless the player has edited them.
-/// The map is picked from a grid of pictures (<see cref="MapPickerView"/>, as Create Session's) or with Choose Map: the
+/// The map is picked from a grid of pictures (<see cref="MapPickerView"/>) or with Choose Map: the
 /// player's maps and every map of OpenSCCT-Content (docs/CONTENT-PACKS.md); for one the player lacks, a Download button
 /// fetches it (the hub fetches its own copy when the setup is applied).
 /// </summary>
@@ -105,7 +105,7 @@ public partial class HubLaptopPanel : Control
             Name = "Scroll", SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
         column.AddChild(scroll);
-        var rows = new SessionRowsView(_model, [.. Rows], showPassword: false) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var rows = new SessionRowsView(_model, [.. Rows]) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scroll.AddChild(rows);
 
         var mapLine = new HBoxContainer { Name = "MapLine" };

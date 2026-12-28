@@ -107,17 +107,6 @@ public sealed class MenuPilot
         return ClickAt(control.GetGlobalTransformWithCanvas() * (control.Size * 0.5f), what, control.GetViewport());
     }
 
-    /// <summary>Selects a tab by clicking its tab bar; true once the requested page is visible.</summary>
-    public bool SelectTab(TabContainer? tabs, int index)
-    {
-        if (tabs is null || !tabs.IsVisibleInTree() || index < 0 || index >= tabs.GetTabCount()) return false;
-        if (tabs.CurrentTab == index) return true;
-        TabBar bar = tabs.GetTabBar();
-        if (!ScrollIntoView(bar)) return false;
-        ClickAt(bar.GetGlobalTransformWithCanvas() * bar.GetTabRect(index).GetCenter(), tabs.GetTabTitle(index) + " tab", bar.GetViewport());
-        return false;
-    }
-
     /// <summary>Opens a dropdown, moves through its options with arrow keys and confirms with Enter.</summary>
     public bool Choose(OptionButton? choice, int index, string what)
     {

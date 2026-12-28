@@ -10,7 +10,7 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Options;
 
 // The settings lists, the bindings and the questions of the "In the light" Options. The controls, their callbacks and what
-// a search or a category shows are those of the other look (OptionsMenu.SettingsBrowser.cs and OptionsMenu.Bindings.cs).
+// a search or a category shows come from OptionsMenu.SettingsBrowser.cs and OptionsMenu.Bindings.cs.
 public partial class OptionsMenu
 {
     private const float LightMoreWidth = 38f;
@@ -161,7 +161,7 @@ public partial class OptionsMenu
         input.AddThemeConstantOverride("separation", under ? 4 : 10);
         foreach (Control control in whole ? cells : cells.Skip(1))
         {
-            // The room a row keeps free in the other look.
+            // The room a row keeps free at its end.
             if (control.GetType() == typeof(Control))
             {
                 control.Free();

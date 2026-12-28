@@ -26,7 +26,6 @@ public sealed class ArmouryLightSmoke : SmokeTest
     private static readonly string[] States = ["spy", "merc", "locked", "weapon", "settings", "offline", "over"];
 
     private readonly List<string> _problems = [];
-    private UiLook _before;
     private int _state, _size, _frames, _stage;
     private Node? _over;
     private bool _closed;
@@ -42,8 +41,6 @@ public sealed class ArmouryLightSmoke : SmokeTest
         {
             case 0:
                 if (!AccountSettings.Isolated) return SmokeResult.Fail("this check needs isolated settings");
-                _before = UiStyle.Look;
-                UiStyle.Look = UiLook.Light;
                 AccountService.Get(tree).Update(Account());
                 return Go(1);
             case 1:
@@ -79,7 +76,6 @@ public sealed class ArmouryLightSmoke : SmokeTest
 
     private SmokeResult Finish(SceneTree tree)
     {
-        UiStyle.Look = _before;
         AccountService.Get(tree).SignOutLocally();
         ProgressSourceBar.Offline = true;
         return _problems.Count == 0

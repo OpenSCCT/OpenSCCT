@@ -36,48 +36,7 @@ public partial class JoinWithIpScreen : MenuPage
     public override void _Ready()
     {
         Name = "JoinWithIp";
-        if (UiStyle.IsLight && !OperatingSystem.IsBrowser())
-        {
-            BuildLight();
-            return;
-        }
-
-        BuildFrame("Join with IP", 560f);
-        OnlineSettings s = OnlineSettings.Current;
-        (string host, int port) = Split(PresetAddress ?? s.LastAddress);
-        VBoxContainer box = Panel(Body, "Fields", null);
-        var grid = new GridContainer { Columns = 2 };
-        grid.AddThemeConstantOverride("h_separation", 16);
-        box.AddChild(grid);
-        grid.AddChild(new Label { Text = "Server Address" });
-        Address = new LineEdit { Name = "Address", Text = host, PlaceholderText = "address or address:port", CustomMinimumSize = new Vector2(300f, 0f) };
-        grid.AddChild(Address);
-        grid.AddChild(new Label { Text = "Server Port" });
-        Port = new LineEdit { Name = "Port", Text = port.ToString(CultureInfo.InvariantCulture), MaxLength = 5, CustomMinimumSize = new Vector2(120f, 0f) };
-        grid.AddChild(Port);
-        grid.AddChild(new Label { Text = "Password" });
-        Password = new LineEdit { Name = "Password", Secret = true, PlaceholderText = "if the server has one", MaxLength = LobbySetup.MaxPasswordLength };
-        grid.AddChild(Password);
-        Address.TextSubmitted += _ => Join();
-        Port.TextSubmitted += _ => Join();
-        _status = new Label { Name = "Status", Modulate = UiStyle.MenuFocus, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        Body.AddChild(_status);
-        PageButton("Cancel", () =>
-        {
-            if (FromSessions) FrontEnd.ShowServerBrowser(GetTree());
-            else FrontEnd.ShowMainMenu(GetTree());
-        }, "Cancel");
-        JoinButton = PageButton("Join", Join, "JoinIp");
-        Password.TextSubmitted += _ => Join();
-        if (PresetAddress is not null)
-        {
-            ShowStatus("Your Discord friend's game has a password. Enter it and press Join.");
-            Password.GrabFocus();
-        }
-        else
-        {
-            Address.GrabFocus();
-        }
+        BuildLight();
     }
 
     /// <summary>"host:port" into its parts (the game's port when there is none).</summary>

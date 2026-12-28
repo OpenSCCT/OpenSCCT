@@ -39,7 +39,6 @@ public sealed class LibraryLightSmoke : SmokeTest
 
     private readonly List<string> _problems = [];
     private readonly TaskCompletionSource<string> _shown = new();
-    private UiLook _before;
     private ContentScreen.LightPreview? _content;
     private TaskCompletionSource<string>? _download;
     private string? _folder;
@@ -70,8 +69,6 @@ public sealed class LibraryLightSmoke : SmokeTest
         {
             case 0:
                 if (!AccountSettings.Isolated) return SmokeResult.Fail("this check needs isolated settings");
-                _before = UiStyle.Look;
-                UiStyle.Look = UiLook.Light;
                 return Go(1);
             case 1:
                 if (_frames == 1) Open(tree, States[_state], LightSizes.All[_size]);
@@ -104,7 +101,6 @@ public sealed class LibraryLightSmoke : SmokeTest
 
     private SmokeResult Finish(SceneTree tree)
     {
-        UiStyle.Look = _before;
         MenuDashboardService.Get(tree).SetPreview(null);
         if (_folder is not null && Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
         return _problems.Count == 0

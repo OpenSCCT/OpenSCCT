@@ -29,8 +29,6 @@ public sealed class MagmaFont
     /// <summary>Transparent pixels round every glyph cell in the pages (0 for the game's edge-to-edge pages).</summary>
     public int Padding { get; private init; }
 
-    public IReadOnlyList<string> PageFiles => _pageFiles;
-
     /// <summary>
     /// The atlas rect to sample for a glyph. With padded pages it is the exact cell. Without padding a filtered
     /// draw would pick up the neighbouring cells, so the rect is inset half a texel on every side (this loses the
