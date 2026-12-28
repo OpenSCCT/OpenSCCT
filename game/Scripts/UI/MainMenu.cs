@@ -1,6 +1,5 @@
 using System;
 using Godot;
-using OpenScct.Project;
 using OpenScct.Net.Cosmetics;
 using OpenScct.Net.Discovery;
 using OpenScctGame.Online;
@@ -22,8 +21,6 @@ public partial class MainMenu : MenuPage
     public Button? FindButton { get; private set; }
     public Button? AccountButton { get; private set; }
     public Button? OptionsButton { get; private set; }
-    public Button? HelpButton { get; private set; }
-    internal ProjectLinkActions? HelpActions { get; init; }
     public Button? QuitButton { get; private set; }
     public Button? RejoinButton { get; private set; }
     public Button? WhatsNewButton { get; private set; }

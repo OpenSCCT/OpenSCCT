@@ -106,6 +106,6 @@ internal sealed partial class PlayerPortal
         Section("Getting started", "<div class=\"grid-three\">" +
             Feature("01", "Playing without an account", "You can play offline and join servers marked Guests welcome from inside the game without an account. Sign in with Discord to reserve a name and save your stats.", "/account", "Set up your account →") +
             Feature("02", "Online games", "The server list shows available games. Some servers require an account or password.", "/servers", "View games →") +
-            Feature("03", "Installation help", "Setup guides, troubleshooting and suggestions.", "/help", "View help →") + "</div>"),
+            Feature("03", "Installation help", "Setup guides and troubleshooting.", "/wiki", "Browse the wiki →") + "</div>"),
         description: "Download OpenSCCT free for Windows, Linux and Steam Deck. The launcher builds Spies vs. Mercenaries from your Steam copy of Splinter Cell: Chaos Theory.");
 }

@@ -496,7 +496,6 @@ public partial class LobbyRoomScreen
         line.AddThemeConstantOverride("separation", 6);
         _footer.AddChild(line);
         _options = Small("Options", "Options", OpenOptions);
-        HelpButton = Small("Help", "Help", () => HelpFeedbackScreen.Open(this, HelpButton, GameReportContext.Capture(GetTree(), Session), HelpActions));
         SpectateButton = Small("Spectate", "Watch", session.Spectate);
         SpectateButton.TooltipText = "Leave your side and watch the match";
         _watchList = Small("WatchList", string.Empty, () => ShowSide(SideView.Watching));
@@ -732,7 +731,7 @@ public partial class LobbyRoomScreen
             foreach (LightButton button in new[] { (LightButton)_mapFetchButton!, (LightButton)LeaveButton!, (LightButton)StartButton! }) Size(button, tall, compact ? 12f : 26f, compact ? 15 : 19);
             Size((LightButton)MainButton!, tall, 10f, compact ? 19 : medium ? 23 : 27);
             MainButton!.CustomMinimumSize = new Vector2(compact ? 170f : medium ? 240f : 316f, tall);
-            foreach (LightButton button in new[] { _options!, (LightButton)HelpButton!, (LightButton)SpectateButton!, _watchList! }) Size(button, 0f, 10f, compact ? 14 : 16);
+            foreach (LightButton button in new[] { _options!, (LightButton)SpectateButton!, _watchList! }) Size(button, 0f, 10f, compact ? 14 : 16);
             FitLightRules(size);
             foreach ((_, _, _, Label text) in _keys) text.AddThemeFontSizeOverride("font_size", compact ? 14 : 16);
             FitRows();

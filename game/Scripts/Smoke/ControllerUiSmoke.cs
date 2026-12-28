@@ -240,7 +240,7 @@ public sealed class ControllerUiSmoke : SmokeTest
         Rect2 bounds = panel.GetGlobalRect();
         Require(panel.IsVisibleInTree() && _viewport!.GetVisibleRect().Encloses(bounds), "controller notice left the window");
         Require(panel.MouseFilter == Control.MouseFilterEnum.Ignore && panel.FocusMode == Control.FocusModeEnum.None, "controller notice intercepted menu input");
-        foreach (Control control in _main!.ShownRows.Concat<Control>([_main.WhatsNewButton!, _main.HelpButton!, _main.QuitButton!]))
+        foreach (Control control in _main!.ShownRows.Concat<Control>([_main.WhatsNewButton!, _main.QuitButton!]))
             Require(!bounds.Intersects(control.GetGlobalRect()), "controller notice covers " + control.Name);
         Require(panel.GetParent<CanvasLayer>().Layer > 10, "controller notice is behind the gameplay HUD");
     }

@@ -52,7 +52,7 @@ internal static class WebHtml
         html.Append("<meta name=\"color-scheme\" content=\"dark\"><title>").Append(H(fullTitle)).Append("</title>")
             .Append($"<link rel=\"icon\" href=\"{H(mark)}\" type=\"image/svg+xml\"><link rel=\"stylesheet\" href=\"{H(AssetUrl("/web/assets/site.css"))}\">")
             .Append($"<script src=\"{H(AssetUrl("/web/assets/site.js"))}\" defer></script>");
-        if (active is "community" or "leaderboards" or "help" or "improvements")
+        if (active is "community" or "leaderboards" or "improvements")
             html.Append($"<link rel=\"stylesheet\" href=\"{H(AssetUrl("/web/assets/community.css"))}\">");
         if (active is "home" or "projects" or "mods" or "progress" or "tools" or "legal" or "search" or "download")
             html.Append($"<link rel=\"stylesheet\" href=\"{H(AssetUrl("/web/assets/projects.css"))}\">");
@@ -65,7 +65,7 @@ internal static class WebHtml
             .Append("<button class=\"menu-toggle button secondary\" type=\"button\" aria-expanded=\"false\" aria-controls=\"primary-navigation\">Menu</button><nav id=\"primary-navigation\" class=\"primary-nav\" aria-label=\"Main navigation\">");
         foreach ((string url, string label, string key) in new[] { ("/", "Projects", "home"), ("/progress", "Progress", "progress"),
             ("/mods", "Mods", "mods"), ("/tools", "Tools", "tools"), ("/community", "Player hub", "community"),
-            ("/wiki", "Wiki", "wiki"), ("/changelog", "Updates", "changelog"), ("/help", "Help", "help") })
+            ("/wiki", "Wiki", "wiki"), ("/changelog", "Updates", "changelog") })
             html.Append("<a href=\"").Append(url).Append('"').Append(active == key ? " aria-current=\"page\"" : "").Append('>').Append(label).Append("</a>");
         html.Append("</nav><div class=\"header-actions\">").Append(active == "home" ? "<a class=\"hub-nav-projects\" href=\"/#editions\">Projects</a><a class=\"hub-nav-progress\" href=\"/progress\">Progress</a><a class=\"home-mods\" href=\"/mods\">Mods</a>" : "").Append(Link("/download", "Download", "button compact header-download"));
         html.Append(name is not null ? "<a href=\"/account\" class=\"account-link\" aria-label=\"" + H("My account: " + name) + "\">" + H(name) + "</a>" : Link("/account", "Sign in", "account-link"));
@@ -75,10 +75,9 @@ internal static class WebHtml
                 .Append("<button class=\"button secondary compact\" type=\"submit\" aria-label=\"Sign out of this browser\">Sign out</button></form>");
         html.Append("</div></div></header><main id=\"main\" class=\"site-main\">");
         if (!string.IsNullOrEmpty(notice)) html.Append("<div role=\"status\" class=\"notice ").Append(bad ? "bad" : "ok").Append("\">").Append(H(notice)).Append("</div>");
-        if (active == "improvements") body += "<p class=\"help-context\">Have an idea or found a problem? " + Link("/help", "Help improve OpenSCCT →", "text-link") + "</p>";
         html.Append(body).Append("</main><footer class=\"site-footer\"><div><span class=\"footer-brand\">").Append(Wordmark).Append("</span><p>")
             .Append(editorTheme ? "Map creation for OpenSCCT." : "Splinter Cell: Chaos Theory community projects.").Append("</p></div>")
-            .Append("<nav aria-label=\"Footer\"><a href=\"/download\">Download</a><a href=\"/wiki\">Wiki</a><a href=\"/improvements\">Improvements</a><a href=\"/changelog\">Updates</a><a href=\"/help\">Help &amp; feedback</a><a href=\"https://github.com/OpenSCCT/OpenSCCT\">Source code</a>")
+            .Append("<nav aria-label=\"Footer\"><a href=\"/download\">Download</a><a href=\"/wiki\">Wiki</a><a href=\"/improvements\">Improvements</a><a href=\"/changelog\">Updates</a><a href=\"https://github.com/OpenSCCT/OpenSCCT\">Source code</a>")
             .Append("<a href=\"/legal\">Legal</a><a href=\"https://github.com/OpenSCCT/OpenSCCT/blob/main/docs/legal/PRIVACY.md\">Privacy</a><a href=\"https://github.com/OpenSCCT/OpenSCCT/blob/main/docs/legal/TERMS.md\">Terms</a></nav>")
             .Append("<small>Community project. Not affiliated with Ubisoft.</small></footer></body></html>");
         return Results.Content(html.ToString(), "text/html; charset=utf-8", Encoding.UTF8, status);

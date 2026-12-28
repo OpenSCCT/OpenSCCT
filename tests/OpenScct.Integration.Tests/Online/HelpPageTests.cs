@@ -31,7 +31,7 @@ public sealed class HelpPageTests
     }
 
     [Fact]
-    public async Task HelpIsPublicAndLinksToFeatureSuggestions()
+    public async Task HelpPagesAreGoneAndPublishedScreenshotsStay()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
         string directory = Path.Combine(Path.GetTempPath(), "openscct-help-" + Guid.NewGuid());
@@ -51,41 +51,17 @@ public sealed class HelpPageTests
             await using MasterHost master = await MasterHost.StartAsync(options, releases, ct);
             using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = new Uri(master.HttpAddress) };
             http.DefaultRequestHeaders.Add("User-Agent", "private-browser-canary");
-            using HttpResponseMessage response = await http.GetAsync("/help?token=private-token-canary&version=%3Cscript%3Ealert(1)%3C%2Fscript%3E&platform=private-platform-canary", ct);
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.False(response.Headers.Contains("Set-Cookie"));
-            Assert.Equal("no-store", response.Headers.CacheControl!.ToString());
-            string html = await response.Content.ReadAsStringAsync(ct);
-            Assert.Contains("<h1>Help &amp; feedback</h1>", html, StringComparison.Ordinal);
-            Assert.Contains("href=\"/help\" aria-current=\"page\"", html, StringComparison.Ordinal);
-            Assert.Contains(MasterBuildInfo.Version, html, StringComparison.Ordinal);
-            Assert.Contains("Suggest a feature", html, StringComparison.Ordinal);
-            Assert.DoesNotContain("/help/report-bug", html, StringComparison.Ordinal);
-            Assert.DoesNotContain("private-", html, StringComparison.Ordinal);
-            Assert.DoesNotContain("alert(1)", html, StringComparison.Ordinal);
-            Assert.DoesNotContain(directory, html, StringComparison.Ordinal);
-            Assert.Equal(0, handler.Requests);
-
-            string suggestion = FindLink(html, "template=feature_request.yml");
-            Assert.DoesNotContain("template=bug_report.yml", html, StringComparison.Ordinal);
-            Assert.Equal("github.com", new Uri(suggestion).Host);
-            Assert.Contains("href=\"/wiki/contributing\"", html, StringComparison.Ordinal);
-            Assert.Contains("href=\"/wiki/editor-getting-started\"", html, StringComparison.Ordinal);
-            Assert.Contains("/compare", html, StringComparison.Ordinal);
-
-            foreach (string route in new[] { "/", "/download", "/changelog", "/improvements" })
+            foreach (string route in new[] { "/", "/download", "/changelog", "/improvements", "/wiki", "/wiki/game", "/wiki/editor", "/wiki/contributing", "/sitemap.xml" })
             {
                 string page = await http.GetStringAsync(route, ct);
-                Assert.Contains("href=\"/help\"", page, StringComparison.Ordinal);
-                Assert.Contains("Help &amp; feedback", page, StringComparison.Ordinal);
+                Assert.DoesNotContain("/help", page, StringComparison.Ordinal);
+                Assert.DoesNotContain("template=feature_request.yml", page, StringComparison.Ordinal);
             }
             await CheckRetiredReportRoutes(http, directory, ct);
             await CheckShowcaseImages(http, ct);
-            var futurePage = Assert.IsType<ContentHttpResult>(WebHtml.Page(new DefaultHttpContext(), "Features", "improvements", "<h1>Features</h1>"));
-            Assert.Contains("Help improve OpenSCCT", futurePage.ResponseContent!, StringComparison.Ordinal);
-            var signedInPage = Assert.IsType<ContentHttpResult>(WebHtml.Page(new DefaultHttpContext(), "Help & feedback", "help",
-                "<h1>Help &amp; feedback</h1>", name: "<Fixture player>", csrf: "fixture-csrf", isAdmin: true));
-            Assert.Contains("href=\"/help\" aria-current=\"page\"", signedInPage.ResponseContent!, StringComparison.Ordinal);
+            var signedInPage = Assert.IsType<ContentHttpResult>(WebHtml.Page(new DefaultHttpContext(), "Wiki", "wiki",
+                "<h1>Wiki</h1>", name: "<Fixture player>", csrf: "fixture-csrf", isAdmin: true));
+            Assert.Contains("href=\"/wiki\" aria-current=\"page\"", signedInPage.ResponseContent!, StringComparison.Ordinal);
             Assert.Contains("&lt;Fixture player&gt;", signedInPage.ResponseContent!, StringComparison.Ordinal);
             Assert.Contains("action=\"/account/logout\"", signedInPage.ResponseContent!, StringComparison.Ordinal);
             Assert.Contains("href=\"/admin\"", signedInPage.ResponseContent!, StringComparison.Ordinal);
@@ -126,13 +102,11 @@ public sealed class HelpPageTests
 
     private static async Task CheckRetiredReportRoutes(HttpClient http, string directory, CancellationToken ct)
     {
-        using HttpResponseMessage oldClient = await http.GetAsync("/help/report-bug?area=game&environment=private-canary&capture=old-id", ct);
-        Assert.Equal(HttpStatusCode.Found, oldClient.StatusCode);
-        Assert.Equal("/help", oldClient.Headers.Location?.OriginalString);
-        Assert.Equal("no-referrer", Assert.Single(oldClient.Headers.GetValues("Referrer-Policy")));
-        Assert.False(oldClient.Headers.Contains("Set-Cookie"));
-        using HttpResponseMessage receipt = await http.GetAsync("/help/report-bug/sent/old-id", ct);
-        Assert.Equal(HttpStatusCode.NotFound, receipt.StatusCode);
+        foreach (string route in new[] { "/help", "/help/report-bug", "/help/report-bug?area=game&capture=old-id", "/help/report-bug/sent/old-id" })
+        {
+            using HttpResponseMessage gone = await http.GetAsync(route, ct);
+            Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+        }
         foreach (string route in new[] { "capture", "review", "edit", "submit" })
         {
             using HttpResponseMessage result = await http.PostAsync("/help/report-bug/" + route, null, ct);
@@ -170,13 +144,5 @@ public sealed class HelpPageTests
             Assert.Equal(file.EndsWith(".webp", StringComparison.Ordinal) ? "image/webp" : "image/png", response.Content.Headers.ContentType?.MediaType);
             Assert.Equal(hash, Convert.ToHexStringLower(SHA256.HashData(await response.Content.ReadAsByteArrayAsync(ct))));
         }
-    }
-
-    private static string FindLink(string html, string marker)
-    {
-        foreach (Match match in Regex.Matches(html, "href=\"([^\"]+)\""))
-            if (match.Groups[1].Value.Contains(marker, StringComparison.Ordinal))
-                return WebUtility.HtmlDecode(match.Groups[1].Value);
-        throw new InvalidOperationException("Missing link: " + marker);
     }
 }

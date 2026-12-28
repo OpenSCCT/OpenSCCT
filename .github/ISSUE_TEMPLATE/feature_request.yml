@@ -15,11 +15,6 @@ body:
         - Shared simulation
         - Editor, content or other tools
   - type: textarea
-    id: environment
-    attributes:
-      label: App context (optional)
-      description: Details supplied by OpenSCCT. Review or edit them before submitting.
-  - type: textarea
     id: problem
     attributes:
       label: What would this improve?

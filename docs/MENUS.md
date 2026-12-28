@@ -14,7 +14,6 @@ For joining and hosting, start with [Online play](ONLINE.md); for microphone set
 | Review progress | [Player stats and match history](#player-stats-and-match-history) |
 | Change bindings | [Role configuration and shared controls](#role-configuration-and-shared-controls) |
 | Change video settings | [Display page](#display-page-the-originals-video-options) |
-| Find help or contribute | [Help & feedback](#help--feedback) |
 | Develop or test menu behavior | [Screen sizes](#screen-sizes-and-resizing), [Tests](#tests) |
 
 Menu behavior follows the [lobby and match creation specification](../spec/game/lobby-and-match-creation.md).
@@ -66,9 +65,8 @@ Strategic map (`StrategicMapScreen.Light.cs`), the Armoury (`ArmouryScreen.Light
 `game/Scripts/UI/Tutorials/`), the results (`ResultsScreen.Light.cs`) with every scoreboard (`LightRoundPage.cs`), the Demos
 library (`DemosScreen.LightLibrary.cs`), Maps and content (`ContentScreen.Light.cs`), the setup page
 (`LinuxSetupScreen.Light.cs`), Account
-(`AccountScreen.Light.cs`), What's new and the announcement (`DashboardDetailsScreen.Light.cs`), Help and feedback
-(`HelpFeedbackScreen.Light.cs`), Options (`OptionsMenu.Light.cs`), the In-Game Menu
-(`InGameMenu.Light.cs`), the loading and connecting pages (`LightLoading.cs`, `ConnectingScreen.Light.cs`), Join by address
+(`AccountScreen.Light.cs`), What's new and the announcement (`DashboardDetailsScreen.Light.cs`), Options
+(`OptionsMenu.Light.cs`), the In-Game Menu (`InGameMenu.Light.cs`), the loading and connecting pages (`LightLoading.cs`, `ConnectingScreen.Light.cs`), Join by address
 (`JoinWithIpScreen.Light.cs`), the offline lobby (`LobbyScreen.Light.cs`), the Random
 map window, Alternate rules, Customize bots, Bot profiles and the windows they open (`LightWindow.cs`) and every question
 (`ConfirmBox.Light.cs`). It came with 0.8.174.
@@ -295,12 +293,11 @@ load offers Try again.
 What's new lists the latest five releases with the chosen one's notes beside them. The arrow keys and a click show a
 release. The announcement has the page to itself. Lines of both stay under about 90 letters on any window.
 
-Help and feedback has its links at the left. What a report needs is at the right: the details to copy, the saved picture of
-the game in a match and the address of a link that did not open. The three pages share `LightPageFrame`: the ground, the
-heading, the bar, the keys, Tab from group to group and a focus that never gets lost.
+These pages share `LightPageFrame`: the ground, the heading, the bar, the keys, Tab from group to group and a focus that
+never gets lost.
 
 The `account-light` smoke checks these pages from 800×600 to 5120×1440 with made-up accounts and asks no server:
-every state, the titles, a name change, the question before a prestige, the releases, the links and help in a running match.
+every state, the titles, a name change, the question before a prestige, the releases and the links.
 
 The In-Game Menu is one dark column (`LightPauseMenu`) at the left, so the game stays in view. The middle of the screen,
 where the pointer appears, has nothing to press. A question takes the list's place and opens on Keep playing. Coming back
@@ -390,24 +387,11 @@ Career's Overview shows the three unlocks nearest to their goal (`CareerModel`).
 tools/ci/godot-smoke.ps1 -Tests menu-light,account-light,career-light -ExpectedFailures @()
 ```
 
-## Help & feedback
-
-Open **Help & feedback** from the main menu, Escape menu or online lobby. It opens over
-the current screen and returns to the same screen when closed. A match keeps running while help is open;
-lobby readiness, chat and settings stay in place. Escape or the controller's Back button closes help and
-restores focus to the control that opened it.
-
-**Suggest a feature** opens the GitHub form. **Copy details** copies the game version, platform and
-available match details. In a map, the copied details include the player's position, facing and movement
-state when help opened. If a browser link fails to open, you can select and copy its address.
+## Screenshots
 
 **Take screenshot** (Print Screen by default, under Interface in the controls) saves a picture of the screen to
 `user://screenshots` in matches and menus. Windows can be set to open its own capture tool with Print Screen;
-choose another key then. During a game the help page can also capture a screenshot, preview it and open its
-location. Screenshots stay on your computer.
-
-The contribution section links to guides and pull requests. Submitting a suggestion or opening a pull
-request requires GitHub sign-in. The help menu also works offline.
+choose another key then. Screenshots stay on your computer.
 
 ## Player stats and match history
 

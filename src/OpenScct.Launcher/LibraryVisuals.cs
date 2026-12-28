@@ -43,12 +43,6 @@ internal static class LibraryVisuals
                 g.DrawEllipse(pen, 8,3,8,18);
                 g.DrawLine(pen, 3,12,21,12);
                 break;
-            case "help":
-                g.DrawEllipse(pen, 3,3,18,18);
-                g.DrawArc(pen, 8,7,7,6,180,275);
-                g.DrawLine(pen, 12,13,12,14);
-                g.DrawLine(pen, 12,17,12.1f,17);
-                break;
         }
         return image;
     }

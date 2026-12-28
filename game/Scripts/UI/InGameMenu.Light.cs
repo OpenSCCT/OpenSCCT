@@ -2,7 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OpenScct.Project;
+using OpenScctGame.Online;
+using OpenScctGame.Play;
 
 namespace OpenScctGame.UI;
 
@@ -38,19 +39,18 @@ public partial class InGameMenu
     /// <summary>Draws the pages this look has its own drawing of. False for the pages that are screens of their own.</summary>
     private bool BuildLight(InGameMenuPage page)
     {
-        ReportSession session = (HelpContext ?? GameReportContext.Capture(GetTree())).Session ?? ReportSession.Offline;
+        CurrentMatch match = Match ?? ReadMatch();
         switch (page)
         {
             case InGameMenuPage.Closed:
                 _lastLine = null;
                 return true;
             case InGameMenuPage.Main:
-                (string heading, string line) = About(session == ReportSession.Replay);
+                (string heading, string line) = About(match);
                 Column(heading, line, [.. Lines()], _lastLine);
-                HelpButton = _column!.Rows.First(r => r.Name == nameof(InGameMenuButton.Help));
                 return true;
             case InGameMenuPage.ConfirmQuit:
-                (string question, string after) = session == ReportSession.Replay ? ("Close the replay?", string.Empty)
+                (string question, string after) = match.Replay ? ("Close the replay?", string.Empty)
                     : Model.Context.Net == InGameMenuNet.None ? ("Leave the match?", "The match ends when you leave.")
                     : Model.Context.IAmServer ? ("End the session?", "It ends for everyone in it.")
                     : ("Leave the session?", "The others go on without you.");
@@ -105,32 +105,36 @@ public partial class InGameMenu
     }
 
     /// <summary>Where the player is. The menu never stops the game, so it says so.</summary>
-    private (string Heading, string Line) About(bool replay)
+    private (string Heading, string Line) About(CurrentMatch match)
     {
-        ReportContext about = HelpContext ?? GameReportContext.Capture(GetTree());
         const string goesOn = "The game goes on behind this menu.";
-        string heading = about.Map is { Length: > 0 } map ? LightRoundPage.MapName(map, null) : "In-game menu";
-        if (replay) return (heading, "A replay");
-        string mode = Model.Context.Tutorial || about.Mode is not { Length: > 0 } key ? string.Empty
+        string heading = match.Map is { Length: > 0 } map ? LightRoundPage.MapName(map, null) : "In-game menu";
+        if (match.Replay) return (heading, "A replay");
+        string mode = Model.Context.Tutorial || match.Mode is not { Length: > 0 } key ? string.Empty
             : OpenScct.Server.Online.LobbySetup.ModeName(LoadingScreen.ModeOf(key)) + ". ";
         return (heading, mode + goesOn);
     }
 
+    private CurrentMatch ReadMatch()
+    {
+        SceneTree tree = GetTree();
+        var play = tree.CurrentScene as PlayRoot;
+        var settings = play?.Session?.Settings;
+        var client = tree.Root.GetNodeOrNull<OnlineService>(OnlineService.NodeName)?.Client;
+        return new CurrentMatch(play?.Config.Demo is not null,
+            CurrentMatch.MapId(settings?.Map ?? client?.CurrentMap ?? client?.Lobby.Setup.Map),
+            settings?.Mode ?? (client is null ? null : OpenScct.Server.Online.LobbySetup.ModeName(client.Lobby.Setup.Mode)));
+    }
+
     private string QuitTitle() => Model.Context.Net == InGameMenuNet.None ? "Leave the match" : Model.Context.IAmServer ? "End the session" : "Leave the session";
 
-    /// <summary>The model's actions in its order. Help stands with the pages and the ways out stand apart.</summary>
+    /// <summary>The model's actions in its order. The ways out stand apart.</summary>
     private IEnumerable<LightPauseChoice> Lines()
     {
-        bool apart = false, helped = false;
+        bool apart = false;
         foreach (InGameMenuEntry entry in Model.Entries)
         {
             bool leaves = entry.Button is InGameMenuButton.Resign or InGameMenuButton.ReturnToLobby or InGameMenuButton.QuitSession;
-            if (leaves && !helped)
-            {
-                helped = true;
-                yield return Line(InGameMenuButton.Help, "Help and feedback", string.Empty);
-            }
-
             (string title, string note) = entry.Button switch
             {
                 InGameMenuButton.Back => ("Back to the game", LightPauseMenu.CloseKey),

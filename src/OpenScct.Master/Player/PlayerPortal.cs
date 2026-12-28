@@ -49,15 +49,8 @@ internal sealed partial class PlayerPortal(MasterOptions options, AccountStore s
         Get(app, "/tools", Tools);
         Get(app, "/progress", ProjectProgress);
         Get(app, "/download", Download);
-        Get(app, "/help", Help);
-        // Installed clients can still open the old form with private session details in its query.
-        Get(app, "/help/report-bug", c =>
-        {
-            c.Response.Headers["Referrer-Policy"] = "no-referrer";
-            c.Response.Headers.CacheControl = "no-store";
-            return Results.Redirect("/help");
-        });
         MapWiki(app);
+        // Public GitHub issues still embed these pictures.
         Get(app, "/help/report-screenshots/{id}.png", PublishedScreenshot);
         Get(app, "/improvements", Improvements);
         app.MapMethods("/changelog", Reads, (Func<HttpContext, Task<IResult>>)Changelog);

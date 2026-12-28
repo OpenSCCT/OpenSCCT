@@ -33,7 +33,7 @@ public sealed class MenuLightSmoke : SmokeTest
     private static readonly string[] Always =
     [
         "Primary", "TabHome", "TabPlay", "Armoury", "StatsPage", "Tutorials", "Account", "Options", "FindGame", "Host",
-        "WhatsNew", "AchievementsPage", "Demos", "Content", "HelpFeedbackButton", "Quit",
+        "WhatsNew", "AchievementsPage", "Demos", "Content", "Quit",
     ];
 
     private readonly List<string> _problems = [];

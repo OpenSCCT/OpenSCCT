@@ -249,7 +249,7 @@ jobs:
           EXPORT: ${{ matrix.suite == 'export' }}
           AUDIO_CACHED: ${{ steps.native-audio.outputs.cache-hit }}
         run: |
-          ./tools/ci/godot-smoke.ps1 -Tests boot,testbox,range-sim,help-feedback,controller-ui,idle-audio-bus,play-failure-exit -ExpectedFailures selftest-fail -TimeoutSeconds 180 -Export:($env:EXPORT -eq 'true') -SkipEditorTests:($env:EXPORT -eq 'true') -SkipNativeAudio:($env:AUDIO_CACHED -eq 'true')
+          ./tools/ci/godot-smoke.ps1 -Tests boot,testbox,range-sim,controller-ui,idle-audio-bus,play-failure-exit -ExpectedFailures selftest-fail -TimeoutSeconds 180 -Export:($env:EXPORT -eq 'true') -SkipEditorTests:($env:EXPORT -eq 'true') -SkipNativeAudio:($env:AUDIO_CACHED -eq 'true')
 
       - name: Record Windows export provenance
         if: matrix.suite == 'export'

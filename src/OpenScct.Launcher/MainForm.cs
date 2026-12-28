@@ -21,7 +21,6 @@ using OpenScct.Launcher.Settings;
 using OpenScct.Launcher.Unreal;
 using OpenScct.Launcher.Update;
 using OpenScct.Launcher.Versioning;
-using OpenScct.Project;
 
 namespace OpenScct.Launcher.App;
 
@@ -689,34 +688,6 @@ internal sealed partial class MainForm : Form
     }
 
     private static int Rgb(Color c) => (c.R << 16) | (c.G << 8) | c.B;
-
-    private void OpenHelp()
-    {
-        string? installedVersion = null;
-        try
-        {
-            installedVersion = _store.Current()?.ToString();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Help remains available when the installation cannot be read.
-        }
-
-        Assembly assembly = Assembly.GetExecutingAssembly();
-        var context = new ReportContext
-        {
-            Source = ReportSource.Launcher,
-            Version = _launcherVersion?.ToString(),
-            LauncherVersion = _launcherVersion?.ToString(),
-            InstalledGameVersion = installedVersion ?? "not installed",
-            Build = assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-                .FirstOrDefault(a => a.Key == "BuildNumber")?.Value,
-            Commit = _launcherVersion?.Build,
-            Platform = System.Runtime.InteropServices.RuntimeInformation.OSDescription,
-        };
-        using var dialog = new HelpForm(context, palette: Palette, editorVersion: _selected == Product.Editor ? _editor.Installed()?.Version.ToString() ?? "not installed" : null);
-        dialog.ShowDialog(this);
-    }
 
     /// <summary>Opens a website or release notes link in the browser (http and https only).</summary>
     private void OpenLink(string? url)

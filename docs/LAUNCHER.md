@@ -69,7 +69,7 @@ during staging; once replacement starts, the helper finishes or recovers before 
 
 You can change tabs during a download: progress and cancellation continue to refer to the operation
 that started it. Website Join links select OpenSCCT Godot and wait for an active operation. Launcher self-updates
-remain available on every tab. Editor Help and release links go to the editor project.
+remain available on every tab. Editor release links go to the editor project.
 
 **Settings** belongs to the selected tab. Each tab has its own startup update check, preview
 preference, folder shortcuts and installation actions. Existing installations initially inherit the old
@@ -192,17 +192,6 @@ before changing it.
 The game draws with Vulkan on Windows. Versions 0.8.99 to 0.8.125 also offered Direct3D 12 in the launcher and in
 **Options > Performance**; that choice is gone. A profile or launcher that still names Direct3D 12 starts the game on
 Vulkan (the game restarts itself once if an older launcher passes the old driver).
-
-## Help and contributions
-
-Choose **Help** for documentation, suggestions, existing issues and contribution guides.
-The same window links to developer setup and pull requests. Help stays available while the launcher
-downloads or prepares files, and opening it preserves the current progress or error message.
-
-**Suggest a feature** and pull requests open on GitHub and require GitHub sign-in.
-**Copy details** copies the launcher version, installed game version, build information and operating
-system. If the browser cannot open, use **Copy link** or select the address and copy it
-yourself. You can also select the version details manually if the clipboard is unavailable.
 
 ## Website Join links
 

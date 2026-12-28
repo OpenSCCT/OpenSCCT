@@ -1,6 +1,5 @@
 using System;
 using Godot;
-using OpenScct.Project;
 using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
@@ -23,10 +22,9 @@ public partial class InGameMenu : Control
     private float _shownInset;
     private object? _shownEntries;
     private OptionsMenu? _options;
-    private HelpFeedbackScreen? _help;
-    internal ProjectLinkActions? HelpActions { get; set; }
-    internal ReportContext? HelpContext { get; init; }
-    public Button? HelpButton { get; private set; }
+
+    /// <summary>The match the menu names, for tests; null reads the running one.</summary>
+    internal CurrentMatch? Match { get; init; }
 
     public InGameMenu()
     {
@@ -92,7 +90,7 @@ public partial class InGameMenu : Control
         LeaveLight();
         foreach (Node child in GetChildren())
         {
-            if (ReferenceEquals(child, _options) || ReferenceEquals(child, _help))
+            if (ReferenceEquals(child, _options))
             {
                 continue;
             }
@@ -106,13 +104,6 @@ public partial class InGameMenu : Control
             RemoveChild(_options);
             _options.QueueFree();
             _options = null;
-        }
-
-        if (page != InGameMenuPage.Help && _help is not null)
-        {
-            RemoveChild(_help);
-            _help.QueueFree();
-            _help = null;
         }
 
         if (BuildLight(page)) return;
@@ -130,21 +121,8 @@ public partial class InGameMenu : Control
                 AddChild(_options);
                 FocusHosted(_options);
                 break;
-            case InGameMenuPage.Help when _help is null:
-                _help = HelpFeedbackScreen.Open(this, context: HelpContext, actions: HelpActions, closed: () =>
-                {
-                    Model.HelpClosed();
-                    Sync();
-                    if (HelpButton is not null) FocusSoon(HelpButton);
-                });
-                break;
         }
     }
-
-    private static void FocusSoon(Control control) => Callable.From(() =>
-    {
-        if (IsInstanceValid(control) && control.IsInsideTree()) control.GrabFocus();
-    }).CallDeferred();
 
     private void GearPage()
     {

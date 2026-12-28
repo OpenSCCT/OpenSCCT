@@ -13,8 +13,7 @@
     <Compile Include="..\..\game\Scripts\App\LaunchOptions.cs" Link="Linked\LaunchOptions.cs" />
     <Compile Include="..\..\game\Scripts\Render\GlassFracture.cs" Link="Render\GlassFracture.cs" />
     <Compile Include="..\..\game\Scripts\Discord\DiscordInvitePipe.cs" Link="Linked\DiscordInvitePipe.cs" />
-    <Compile Include="..\..\shared\ProjectLinks.cs" Link="Shared\ProjectLinks.cs" />
-    <Compile Include="..\..\game\Scripts\UI\GameReportState.cs" Link="Linked\GameReportState.cs" />
+    <Compile Include="..\..\game\Scripts\UI\CurrentMatch.cs" Link="Linked\CurrentMatch.cs" />
     <Compile Include="..\..\game\Scripts\Chat\ChatTranscript.cs" Link="Linked\ChatTranscript.cs" />
     <Compile Include="..\..\game\Scripts\Chat\ChatNotifications.cs" Link="Linked\ChatNotifications.cs" />
     <Compile Include="..\..\game\Scripts\Play\PlayFrameStats.cs" Link="Linked\PlayFrameStats.cs" />
