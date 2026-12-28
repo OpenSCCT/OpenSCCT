@@ -98,8 +98,9 @@ Intentional OpenSCCT deviations from the decoded net speed law (settings.md rule
 8. A host's total upload is shared so that small needs are met first and the rest is split evenly.
 9. A server that stood still sends at most 100 ms worth of budget at once.
 10. On a very slow link (below 16 KB/s with a short budget) frames share packets, at least one every 50 ms.
-11. Lost reliable bunches go again even over budget, one packet's worth a frame. New calls are not held back by the
-    budget, so what they wait behind must not be either.
+11. Lost reliable bunches go again even over budget, one packet's worth a frame. New calls may overspend the
+    budget by a tenth of a second, so what they wait behind must not stand back for it. Beyond that they wait in
+    order at the sender and get at most half of the budget.
 
 ## Acceptance
 

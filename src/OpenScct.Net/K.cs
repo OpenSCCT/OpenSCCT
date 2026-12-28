@@ -127,12 +127,16 @@ public static class K
     public const int RELIABLE_BUFFER = 128;
 
     /// <summary>
-    /// Reliable bunches of one channel that may follow an unacknowledged one before the connection is given up. Calls
+    /// Reliable bunches of one channel that may follow an unacknowledged one; more wait until it is acknowledged. Calls
     /// are not held back by RELIABLE_BUFFER: a fight between twelve players sends each of them more than sixty at once,
     /// so one lost packet used to end the connection.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: below half of MAX_CHSEQUENCE, where the order becomes ambiguous")]
     public const int ReliableWindow = 448;
+
+    /// <summary>Reliable bunches of a connection that may wait to be sent on a full link before it is given up.</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: about 5 MB, half a minute of the busiest fight measured on 128 kbit/s")]
+    public const int MaxHeldBunches = 4096;
 
     /// <summary>Server: bunches one client may have waiting for earlier ones, over all its channels.</summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: under 3 MB a client")]

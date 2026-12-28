@@ -71,10 +71,57 @@ public sealed class ReliabilityTests
             rig.Step(3);
         }
 
-        rig.Step(600);
+        // 48 KB at half of the slower rate.
+        rig.Step(1200);
         Assert.Equal(EConnectionState.USOCK_Open, c.State);
         Assert.Equal(EConnectionState.USOCK_Open, rig.Clients[0].ToServer.State);
         Assert.Equal(sent, rig.Clients[0].Notify.Texts.Count);
+    }
+
+    /// <summary>A long fight on a full link makes more reliable calls than the window holds. They arrive late, all and in order.</summary>
+    [Fact]
+    public void AFloodOfReliableCallsOnASlowLinkArrivesWholeAndInOrder()
+    {
+        var link = new SimLinkProfile("slow", 40, 4, 1f);
+        NetDriverSettings settings = NetProfiles.Apply(new NetDriverSettings(), NetProfile.Enhanced, 60);
+        using var rig = new NetRig(link, 5, 1, server: settings, client: NetProfiles.ApplyClient(new NetDriverSettings()), flushEvery: 1);
+        rig.Network.SetLinkProfile("server", "client0", link with { BytesPerSecond = 16_000, QueueBytes = 64_000 });
+        rig.Step(120);
+        NetConnection c = rig.ServerSide(0);
+        var sent = new List<string>();
+        string filler = new('x', 180);
+        for (int i = 0; i < 1200; i++)
+        {
+            sent.Add($"{i} {filler}");
+            c.ControlChannel!.Send(ControlMessage.TextLine(sent[^1]));
+            if (i % 20 == 19) rig.Step();
+        }
+
+        for (int i = 0; i < 90 * 60 && rig.Clients[0].Notify.Texts.Count < sent.Count; i++) rig.Step();
+        Assert.True(c.State == EConnectionState.USOCK_Open, c.CloseReason);
+        Assert.Equal(sent, rig.Clients[0].Notify.Texts);
+        Assert.True(rig.Server.Guards[NetGuard.LinkReliableHeld] > 0);
+    }
+
+    /// <summary>Closing a destroyed actor's channel can end a hopelessly congested connection. The server and the others play on.</summary>
+    [Fact]
+    public void AConnectionThatEndsWhileActorsAreDestroyedDoesNotTakeTheServerAlong()
+    {
+        NetDriverSettings settings = NetProfiles.Apply(new NetDriverSettings { MaxClientRate = 8000 }, NetProfile.Enhanced, 60);
+        using var rig = new NetRig(SimLinkProfile.A, 5, 2, server: settings, client: NetProfiles.ApplyClient(new NetDriverSettings()), flushEvery: 1);
+        TestMover mover = rig.ServerWorld.Level.Spawn<TestMover>()!;
+        rig.Step(120);
+        NetConnection full = rig.ServerSide(1), other = rig.ServerSide(0);
+        string filler = new('x', 180);
+        while (full.ReliableBunchesInFlight < K.MaxHeldBunches || full.State == EConnectionState.USOCK_Open && rig.Server.Guards[NetGuard.LinkReliableHeld] < K.MaxHeldBunches)
+        {
+            full.ControlChannel!.Send(ControlMessage.TextLine(filler));
+        }
+
+        mover.Destroy();
+        rig.Step(5);
+        Assert.Equal(EConnectionState.USOCK_Closed, full.State);
+        Assert.Equal(EConnectionState.USOCK_Open, other.State);
     }
 
     [Fact]

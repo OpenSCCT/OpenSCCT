@@ -986,6 +986,12 @@ public sealed class NetDriver : IDisposable
         _ => true,
     };
 
+    /// <summary>Bytes sent and not yet paid off in the budget this connection spends.</summary>
+    internal long DebtOf(NetConnection connection) => IsServer ? connection.QueuedBytes : QueuedBytes;
+
+    /// <summary>Bytes per second that budget is refilled with.</summary>
+    internal int RateOf(NetConnection connection) => IsServer ? Math.Min(connection.SendRate, connection.Allowance) : connection.CurrentNetSpeed;
+
     internal void OnBytesSent(NetConnection connection, int bytes)
     {
         if (Settings.Budget == SendBudgetMode.SharedAdaptive ||
@@ -1161,7 +1167,8 @@ public sealed class NetDriver : IDisposable
             {
                 for (int c = state.Channels.Count - 1; c >= 0; c--)
                 {
-                    state.Channels[c].Close();
+                    // A close that cannot be sent ends its connection, which takes its channel off this list.
+                    if (c < state.Channels.Count) state.Channels[c].Close();
                 }
 
                 _stateByActorId.Remove(actor.ActorId);

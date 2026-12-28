@@ -33,8 +33,11 @@ public enum NetGuard
     /// <summary>A map load was still being reported at its hard limit.</summary>
     LoadLimit,
 
-    /// <summary>A connection was closed: <see cref="K.ReliableWindow"/> reliable bunches of one channel in a row unacknowledged.</summary>
+    /// <summary>A connection was closed: <see cref="K.MaxHeldBunches"/> reliable bunches were waiting to be sent.</summary>
     LinkReliableWindow,
+
+    /// <summary>A reliable bunch waited on the sending side. Counts on a full link.</summary>
+    LinkReliableHeld,
 
     /// <summary>A connection was closed: it sent more bunches ahead of a missing one than are kept.</summary>
     LinkReliableQueue,
