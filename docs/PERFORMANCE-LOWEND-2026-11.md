@@ -899,6 +899,11 @@ Open:
 - **Memory at start.** Godot takes about 1.7 GB before any of our code runs, on both graphics adapters (68 MB with
   `--headless`). It is the engine's own shader setup. The export's `shader_baker/enabled` may avoid it. The baker needs a
   rendering device in the exporting editor, which the headless CI export lacks.
+- **Crashes on the first launch (fixed 2026-12-28).** With no shader cache, 21 of 64 starts of the project died with heap
+  corruption (C0000374) while the engine compiled its shaders. The cause was `audio/general/text_to_speech=true`: speech
+  started with the engine leaves the C runtime with the system's locale. The shader threads then change the locale at the
+  same time, and the heap breaks inside `setlocale` (debugger stack, 4 of 4). An empty project crashed the same way with that one setting (7 of 24) and never
+  without it (0 of 24). The setting is off now. Speech starts at the first spoken chat line instead. 40 of 40 cold starts pass.
 - **The first load of a map with no shader cache** takes about a minute on four efficiency cores.
 - One frame of about 48 ms about a second into the first round.
 

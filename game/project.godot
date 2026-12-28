@@ -25,7 +25,9 @@ boot_splash/fullsize=false
 [audio]
 
 driver/enable_input=true
-general/text_to_speech=true
+; Speech starts when it is first used (Chat/ChatSpeech.cs). Started with the engine it changes the C runtime's locale. The
+; shader compiler's threads then swap locales at the same time, which ended up to 4 in 10 first launches in a crash (C0000374).
+general/text_to_speech=false
 
 [autoload]
 
