@@ -124,6 +124,66 @@ public sealed class ReliabilityTests
         Assert.Equal(EConnectionState.USOCK_Open, other.State);
     }
 
+    /// <summary>
+    /// The opening of an actor waits at the sender behind a flood of calls while the actor moves on, stops, and others
+    /// are destroyed and replaced. In the end every client has exactly the server's actors with their last values.
+    /// </summary>
+    [Theory]
+    [InlineData("A", 1)]
+    [InlineData("C", 2)]
+    [InlineData("C", 3)]
+    [InlineData("300", 4)]
+    public void WhatWaitedAtTheSenderDoesNotLeaveOldOrMissingState(string link, int seed)
+    {
+        NetDriverSettings settings = NetProfiles.Apply(new NetDriverSettings { MaxClientRate = 20_000, UpdateGate = NetUpdateGate.Always }, NetProfile.Enhanced, 60);
+        using var rig = new NetRig(SimLinkProfile.Get(link), (ulong)seed, 1, server: settings, client: NetProfiles.ApplyClient(new NetDriverSettings()), flushEvery: 1);
+        rig.Step(180);
+        NetConnection c = rig.ServerSide(0);
+        string filler = new('x', 180);
+        var movers = new List<TestMover>();
+        int openedBehind = 0;
+        for (int round = 0; round < 6; round++)
+        {
+            for (int i = 0; i < 60; i++) c.ControlChannel!.Send(ControlMessage.TextLine(filler));
+            // Closes and openings, both made while the flood waits; the closes free their indexes only when acknowledged.
+            for (int i = 0; i < 3 && movers.Count > 6; i++)
+            {
+                movers[0].Destroy();
+                movers.RemoveAt(0);
+            }
+
+            for (int i = 0; i < 6; i++)
+            {
+                TestMover mover = rig.ServerWorld.Level.Spawn<TestMover>(new FVector(round * 100f, i * 100f, 0f))!;
+                mover.bOnlyDirtyReplication = i % 2 == 0;
+                movers.Add(mover);
+            }
+
+            for (int i = 0; i < 40; i++)
+            {
+                foreach (TestMover m in movers) m.Location += new FVector(1f, 0f, 2f);
+                int channels = c.ActorChannels.Count;
+                rig.Step();
+                if (c.ActorChannels.Count > channels && c.HeldBunches > 0) openedBehind++;
+            }
+        }
+
+        Assert.True(openedBehind > 0, "no opening had to wait");
+        rig.Step(1500);
+        Assert.Equal(0, c.HeldBunches);
+        Assert.Equal(EConnectionState.USOCK_Open, c.State);
+        foreach (TestMover m in movers)
+        {
+            TestMover copy = rig.Clients[0].Copy<TestMover>(m)!;
+            Assert.NotNull(copy);
+            Assert.True((copy.Location - m.Location).Size() < 1f, $"{copy.Location} instead of {m.Location}");
+        }
+
+        int copies = 0;
+        foreach (TestMover copy in rig.Clients[0].World.Level.DynamicActors<TestMover>()) if (!copy.bDeleteMe) copies++;
+        Assert.Equal(movers.Count, copies);
+    }
+
     [Fact]
     public void AcknowledgingAPacketThatWasNeverSentDoesNothing()
     {

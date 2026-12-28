@@ -105,6 +105,12 @@ public sealed partial class ActorChannel : Channel
     /// <summary>Server: the first bunch went out.</summary>
     public bool SentInitial => _sentInitial;
 
+    /// <summary>
+    /// Server: the opening was acknowledged and what went out before that has not been repeated yet. The other side
+    /// dropped it if it overtook the opening, so even an actor without changes needs one more visit.
+    /// </summary>
+    internal bool OwesOpening => OpenAcked && !_spawnAcked;
+
     /// <summary>Server: properties waiting to be sent again (lost, unmapped or overflowed).</summary>
     public bool HasDirtyProperties
     {

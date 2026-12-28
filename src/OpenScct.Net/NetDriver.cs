@@ -1281,7 +1281,7 @@ public sealed class NetDriver : IDisposable
                 continue;
             }
 
-            if (actor.bOnlyDirtyReplication && !culled && channel is { SentInitial: true, ActorDirty: false } && !channel.HasDirtyProperties)
+            if (actor.bOnlyDirtyReplication && !culled && channel is { SentInitial: true, ActorDirty: false, OwesOpening: false } && !channel.HasDirtyProperties)
             {
                 channel.RelevantTime = now;
                 continue;
