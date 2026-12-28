@@ -550,7 +550,8 @@ carries its owner simulation time; this is separate from the displayed-target ti
 used for hit rewind. Fire-rate validation follows cumulative weapon intervals instead of datagram arrival
 spacing, allowing delayed reliable batches without treating ordinary jitter as rapid fire. The shot clock
 may lead elapsed server time by at most one second, and non-finite, repeated or too-fast timestamps are
-rejected. This bounds catch-up rather than permitting an unlimited burst. Internal/local shots retain their
+rejected. An allowance on the server's own clock also refills at the weapon's rate and holds about one second, so
+stamps that fall behind cannot save an idle spell for one burst. This bounds catch-up rather than permitting an unlimited burst. Internal/local shots retain their
 server-clock rate gate. Both peers must use the new combat contract.
 
 The current owner combat contract is `combat5-pawn-lifetime`. All owner combat calls include the possessed

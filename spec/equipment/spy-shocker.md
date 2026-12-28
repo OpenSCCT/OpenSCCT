@@ -286,6 +286,18 @@ The pistol object itself only has the auto state `s_Selected` (held-fire repeat)
 - The shot origin and direction are the client's pistol placement, so the server trusts the client's position and
   rotation. Reloaded 4.0d hooks this path for fire prediction.
 
+### Server checks (intentional OpenSCCT deviation)
+The original server fires whatever the owner asks for. OpenSCCT checks a remote spy's shot first
+(`SWeaponAttaque.AcceptOwnerShot`):
+- the pistol is out or moving on the server, or was less than 0.5 s ago;
+- the server keeps its own battery budget: one full bar, one spare shot and the refill of 7 per second pay 15 for each
+  shot. The 0.5 s of rule 7 is the held trigger's repeat. A press has no rate in the original, so clicks are limited
+  only to 10 per second on average, with up to 0.5 s saved for a delayed batch;
+- the claimed pistol place is used when it is within 60 uu of the place the server computes and nothing is between the
+  two. Otherwise the shot starts at the server's place. The direction is always the owner's;
+- a shot number must follow the last one. Number 0 takes the random stream;
+- `ServerSound` plays only the weapon's own empty, reload, mode and laser sounds, at the weapon's own radius.
+
 ## Edge cases
 - Click spam fires as fast as the player clicks; only energy (6 shots from a full bar) limits it.
 - `DispersionActuelle` is 0 for the spy weapon, so shots are exact.

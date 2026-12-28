@@ -96,6 +96,12 @@ public partial class SPlayerController
                     primary.Ammo = primary.MaxAmmo; primary.ClipAmmo = primary.ClipMaxAmmo; primary.PublishCarriedAmmo();
                 }
             }
+            // His machine asks for the modem's charge in return (SGadget.FullReload).
+            for (SGadget? g = SBPawn?.MyGadget; g is not null; g = g.MyGadget)
+            {
+                if (PawnInventory.IsA(g, GadBombClass)) g.IssueFullReload();
+            }
+
             GameHost.ClientCall(this, new GameCall(CNAME_ReloadAmmoStock));
             return;
         }

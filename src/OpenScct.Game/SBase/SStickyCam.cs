@@ -41,6 +41,9 @@ public partial class SStickyCam
     /// <summary>The class default object (UnrealScript <c>default.X</c>).</summary>
     protected SStickyCam CamDefaults => _camDefaults ??= GetUcClass().Create() as SStickyCam ?? this;
 
+    /// <summary>The gas doses a new cam of the class holds.</summary>
+    internal static int DefaultDoses(ClassRef cam) => (Devices.DeviceClasses.Index.Find(cam)?.Create() as SStickyCam)?.Smoke_NbDoses ?? 0;
+
     /// <summary>The owner pawn's player, or null (a network camera has none).</summary>
     public SPlayerController? OwnerController => (Owner as Pawn)?.Controller as SPlayerController;
 

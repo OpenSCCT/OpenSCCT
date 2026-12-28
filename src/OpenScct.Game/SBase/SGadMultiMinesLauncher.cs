@@ -298,6 +298,29 @@ public partial class SGadMultiMinesLauncher
         CanUse[NbIT - 2] = val ? 1 : 0;
     }
 
+    /// <summary>Which of this launcher's mines the class is; null for anything else (a server check on the owner's call).</summary>
+    internal int? TypeOf(ClassRef mine)
+    {
+        for (int i = 0; i < MineClass.Length; i++)
+        {
+            if (!mine.IsNone && string.Equals(MineClass[i].Path, mine.Path, System.StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>True when the owner has as many of this launcher's mines on the map as he may.</summary>
+    internal bool HasMostMines => OwnerPawn?.Controller is SPlayerController pc &&
+        ((IsPlainLauncher && pc.NbBasicMineInMapIOwn >= iNbMineMax) || (IsPresDetector && pc.NbTrapMineInMapIOwn >= iNbMineMax));
+
+    /// <summary>The opposite wall a mine type needs, tested from the claimed place with a little to spare.</summary>
+    internal bool OppositeWallHolds(int type, FVector loc, FRotator rot) =>
+        type >= fMaxOppositeWallDistance.Length || fMaxOppositeWallDistance[type] <= 0f || GadgetWorld.Collision(this) is null ||
+        GadgetWorld.Line(this, loc + rot.Vector() * (fMaxOppositeWallDistance[type] + K.OwnerReachSlack), loc, WallTraceFlags, out _);
+
     /// <summary>
     /// SpawnMine (client to server, rule 7): turned square to the wall when it almost faces away from it, spawned and
     /// counted for its owner, riding a gameplay object it was put on.

@@ -1782,6 +1782,11 @@ public partial class SPlayerController
 
         if (IsRemotePlayer)
         {
+            if (DamageType == SDamageType.SDamage_Explosion)
+            {
+                AllowBlastFlight();
+            }
+
             CombatNet.ClientCall(this, new CombatCall(CNAME_ClientDamage)
             {
                 Vector1 = Momentum,

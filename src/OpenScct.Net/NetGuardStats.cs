@@ -101,6 +101,7 @@ public enum NetGuard
 
     /// <summary>A command whose time had passed. Counts after an outage longer than half a second.</summary>
     MoveLateInput,
+
     /// <summary>A handshake message was changed on the way or made up.</summary>
     HandshakeInvalid,
 
@@ -119,6 +120,39 @@ public enum NetGuard
     /// <summary>A player's packets came from a new address, which was asked first (not a refusal).</summary>
     AddressChecked,
 
+    // What an owner claims in a combat or gadget call (spec/combat/damage-pipeline.md, "Owner calls").
+    CombatBadNumber,
+    CombatSelfDamage,
+    CombatBlastFlight,
+    CombatDyingPush,
+    CombatFallHit,
+    CombatDrop,
+    CombatGrabRelease,
+    CombatElbow,
+    CombatShotRate,
+    CombatShotBurst,
+    CombatShotNumber,
+    CombatShotHolstered,
+    CombatShotBattery,
+    CombatShotMuzzle,
+    CombatWeaponSound,
+    CombatFireMode,
+    CombatGadgetState,
+    CombatGadgetRate,
+    CombatGadgetCharge,
+    CombatGadgetPlace,
+    CombatGadgetMuzzle,
+    CombatChargeReport,
+    CombatRefill,
+    CombatCloak,
+    CombatCamera,
+    CombatThrow,
+    CombatTorch,
+    CombatModem,
+    CombatGift,
+    CombatViewTime,
+    CombatViewTimeCeiling,
+
     Count,
 }
 
@@ -133,4 +167,19 @@ public sealed class NetGuardStats
     public long this[NetGuard guard] => Interlocked.Read(ref _counts[(int)guard]);
 
     public void Count(NetGuard guard) => Interlocked.Increment(ref _counts[(int)guard]);
+
+    /// <summary>The checks that acted, "name=count" separated by spaces; empty when none did.</summary>
+    public string Describe()
+    {
+        string text = "";
+        for (NetGuard g = 0; g < NetGuard.Count; g++)
+        {
+            if (this[g] != 0)
+            {
+                text += (text.Length == 0 ? "" : " ") + g + "=" + this[g];
+            }
+        }
+
+        return text;
+    }
 }

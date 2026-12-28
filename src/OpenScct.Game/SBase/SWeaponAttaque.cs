@@ -165,15 +165,14 @@ public partial class SWeaponAttaque
             return;
         }
 
+        if (OwnerPC is { IsRemotePlayer: true } && !AcceptOwnerShot(ref Position))
+        {
+            return;
+        }
+
         if (OwnerPC is { } pc)
         {
             SPlayerController.IncStat(pc, static s => s.ShotsFired++);
-        }
-
-        // The pistol is in the spy's hand: a placement far from him (a remote owner's claim) is not taken.
-        if (Instigator is { } holder && !(FVector.Dist(Position, holder.Location) < OpenScct.Game.Combat.K.ShockerMaxPlacementDistance))
-        {
-            Position = holder.Location;
         }
 
         TraceFireWithPos(Position, new FRotator(Pitch, Yaw, Roll), DispersionActuelle, 0f, 0f);
@@ -186,6 +185,105 @@ public partial class SWeaponAttaque
 
         AddMuzzleCount();
     }
+
+    /// <summary>A remote spy's shot arrives. A shot the server refuses takes no number.</summary>
+    internal void ReceiveOwnerShot(int number, bool predicted, FVector position, FRotator view)
+    {
+        int last = ShotCounter;
+        int muzzles = MuzzleCount;
+        BeginClientShot(number, predicted);
+        try
+        {
+            ServerFireWeaponWithLocation(position, view.Yaw, view.Pitch, view.Roll);
+        }
+        finally
+        {
+            EndClientShot();
+        }
+
+        if (MuzzleCount == muzzles)
+        {
+            KeepShotCounter(last);
+        }
+    }
+
+    private float _drawnAt = float.MinValue;
+
+    /// <summary>
+    /// The server's checks on a remote spy's shot (OpenSCCT; spec/equipment/spy-shocker.md, "Server checks"). The
+    /// pistol is out, or was a moment ago. The battery could have paid for the shot. The shot starts near the hand: a
+    /// claimed place that is far from it, or behind a wall, gives way to the server's own.
+    /// </summary>
+    private bool AcceptOwnerShot(ref FVector position)
+    {
+        if (Instigator is not SPawnAttaque spy)
+        {
+            return false;
+        }
+
+        if (!HoldsPistol())
+        {
+            return false;
+        }
+
+        if (!spy.SpendServerBattery(ShotEnergy))
+        {
+            return OwnerCallGuard.Refuse(this, OwnerCheck.ShotBattery);
+        }
+
+        position = CheckedMuzzle(position, OwnerCheck.ShotMuzzle);
+        return true;
+    }
+
+    /// <summary>
+    /// True when the owner may use his pistol: the server has it out, or had it out within the time a call may be under
+    /// way. The two copies can disagree for a while after a fall, a shock or a respawn. The owner is right then when his
+    /// state lets him hold a pistol, and the server takes it out as well, so everyone sees it.
+    /// </summary>
+    internal bool HoldsPistol()
+    {
+        if (Instigator is not SBasePawn pawn)
+        {
+            return false;
+        }
+
+        if (pawn.WeaponLoaded != 0 || pawn.bWeaponTransit || OwnerCallGuard.Now(this) - _drawnAt <= K.OwnerDrawnGrace)
+        {
+            return true;
+        }
+
+        OwnerCallGuard.Refuse(this, OwnerCheck.ShotHolstered);
+        if (OwnerPC is not { } pc ||
+            !(pc.StateNode is SPlayerController.s_PlayerWalking || CombatStateEvents.CanActivateLaser(pc)))
+        {
+            return false;
+        }
+
+        AnimateQuickDrawWeapon();
+        return true;
+    }
+
+    /// <summary>The place a remote owner's shot starts at: his own claim when he can hold the pistol there.</summary>
+    internal FVector CheckedMuzzle(FVector claimed, OwnerCheck check)
+    {
+        FVector hand = CombatServices.Ports(this).BoneCoords(this, SWeaponDefense.FxBone).Origin;
+        float off = FVector.Dist(claimed, hand);
+        if (off < K.OwnerMuzzleSlack && (TraceHitZones.CollisionOf(this) is not { } world ||
+            world.FastTrace(claimed, hand) || (Instigator is SBasePawn pawn && OwnerCallGuard.Sees(pawn, claimed))))
+        {
+            XLevel.GetService<IOwnerCallWatch>()?.Measured(check, off);
+            return claimed;
+        }
+
+        OwnerCallGuard.Refuse(this, check);
+        return hand;
+    }
+
+    /// <summary>What one shot takes from the spy's battery.</summary>
+    protected virtual int ShotEnergy => 0;
+
+    protected override float? OwnSoundRadius(AssetRef sound) =>
+        !sound.IsNone && sound == SndLaserOn ? LaserActivationSoundRadius : base.OwnSoundRadius(sound);
 
     protected bool ShockerBlockedByKnockdown => OwnerPC?.IsKnockedDown == true;
 
@@ -442,6 +540,10 @@ public partial class SWeaponAttaque
         {
             bool allowed = Controller is SPlayerController pc && CombatStateEvents.CanActivateLaser(pc);
             bLaserOn = bLaserShouldBeOn && allowed;
+            if (Instigator is SBasePawn { WeaponLoaded: not 0 })
+            {
+                _drawnAt = OwnerCallGuard.Now(this);
+            }
         }
 
         TickSWeaponAttaque(DeltaTime);

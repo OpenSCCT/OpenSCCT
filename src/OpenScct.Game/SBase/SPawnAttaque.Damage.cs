@@ -37,6 +37,7 @@ public partial class SPawnAttaque
     {
         TickNative(CK.DefaultHealth);
         base.Tick(DeltaTime);
+        TickServerBattery();
     }
 
     /// <summary>
