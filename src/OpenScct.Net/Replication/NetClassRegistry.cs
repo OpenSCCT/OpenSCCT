@@ -256,8 +256,8 @@ public sealed class NetClassRegistry
 /// <summary>Version tag of our wire format, part of the protocol hash.</summary>
 public static class NetProtocol
 {
-    /// <summary>0.7: pawn state frames carry the wake protection bit.</summary>
-    public const string Version = "svm-net/0.7";
+    /// <summary>0.8: the packet header has no send and echo times; the sender keeps them.</summary>
+    public const string Version = "svm-net/0.8";
 }
 
 /// <summary>FNV-1a 64-bit over UTF-16 code units: stable across processes and platforms.</summary>

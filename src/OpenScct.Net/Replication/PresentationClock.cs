@@ -21,6 +21,9 @@ public sealed class PresentationClock
     public int DelayTicks { get; private set; } = 2;
     public long Underflows { get; private set; }
 
+    /// <summary>Ticks in which displayed time waited for a silent server.</summary>
+    public long Held { get; private set; }
+
     public void Observe(long serverTick, long localTick)
     {
         if (serverTick <= _lastServer) return;
@@ -36,7 +39,7 @@ public sealed class PresentationClock
         _lastLocal = localTick;
     }
 
-    public long Advance(long localTick, NetTimeline timeline, int minimumDelayTicks)
+    public long Advance(long localTick, NetTimeline timeline, int minimumDelayTicks, int maxExtrapolationTicks = 6)
     {
         ArgumentNullException.ThrowIfNull(timeline);
         if (!timeline.IsValid) return _time;
@@ -67,7 +70,20 @@ public sealed class PresentationClock
             // The other way (the server stalled or runs slow) displayed time is ahead of the data: nothing new can
             // be shown, so it waits for the server instead of running on at 7/8 speed for seconds.
             long slowest = error < -AheadDistance ? -step : -step / 8;
-            _time = error > ResyncDistance ? desired : _time + step + Math.Clamp(error, slowest, step / 8);
+            long next = error > ResyncDistance ? desired : _time + step + Math.Clamp(error, slowest, step / 8);
+            // While the server is silent nothing is drawn past the extrapolation limit. Time that ran on regardless
+            // would have to stand still afterwards for as long as the silence lasted.
+            if (_lastServer >= 0)
+            {
+                long limit = (_lastServer + maxExtrapolationTicks) * NetTimeline.Fraction;
+                if (next > limit)
+                {
+                    next = limit;
+                    Held++;
+                }
+            }
+
+            _time = Math.Max(_time, next);
         }
 
         _lastAdvance = localTick;

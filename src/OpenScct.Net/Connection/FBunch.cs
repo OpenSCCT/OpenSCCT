@@ -69,6 +69,12 @@ internal sealed class ReliableBunch
     public bool bOpen;
     public bool bClose;
     public ushort PacketSeq;
+
+    /// <summary>The packet of the send before the newest one: its acknowledgement still counts.</summary>
+    public ushort PreviousPacketSeq;
+    public bool HasPreviousPacket;
+    public long SentAt;
+    public int Sends;
     public bool Acked;
     public bool NeedsResend;
 }

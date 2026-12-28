@@ -69,10 +69,12 @@ active. This keeps sustained camera use from starving movement commands behind r
 ### Packet reordering
 
 Recently reordered packets (up to 32 packets behind the newest) may deliver reliable bunches to their
-channel's ordered, duplicate-suppressing queue. They do not update the snapshot timeline, apply stale
-unreliable properties, or receive packet acknowledgements. The last restriction preserves property-loss
-recovery: an acknowledgement still means the whole packet was processed. This prevents a delayed reliable
-control from unnecessarily blocking movement commands fenced behind it until retransmission.
+channel's ordered, duplicate-suppressing queue. They do not update the snapshot timeline or apply stale
+unreliable properties. This prevents a delayed reliable control from unnecessarily blocking movement commands
+fenced behind it until retransmission. A late packet is acknowledged unless it carried something that was skipped
+and must be sent again (properties, unreliable control data). An acknowledgement therefore still means that nothing
+in the packet is missing. The sender calls an overtaken packet lost at once, since a repair sent twice costs less
+than one sent late. When the late acknowledgement comes it takes the loss back out of its statistics.
 An unreliable extension can explicitly opt into late delivery only when it validates its own lifetime and
 sequence. Currently only `SvmMoveCommands` does so: epoch, pawn identity and command sequence still govern
 acceptance, ownership checks still apply, and ordinary calls/properties in the same packet remain excluded.
@@ -163,7 +165,8 @@ expires before its opening arrives; recovery creates at most one copy and leaves
 `NetDriver.TickFlush(replicate: true)` runs spec/native/net-replication.md rules 1 to 8: dirty propagation
 (a replicated value changed since the last pass, or `bNetDirty` set, marks the actor's channels dirty: the
 script writers of `bNetDirty` were not traced), then a pass per connection that has a player, is ready and
-received a packet in the last 1.5 s. Actors go in level list order with no priority sort; a candidate is
+received a packet in the last 1.5 s. Actors go in level list order with no priority sort in the original. With
+`PerClientAdaptive` they go by priority (OpenSCCT addition, "Rate control and shares" below). A candidate is
 always relevant, not owner-only, or owned directly by the viewer; the frequency gate is
 `NetUpdateFrequency >= Rate || NetUpdateFrequency × dt > 1` with `Rate = GetMaxTickRate()` (20 or 35 on a
 Stock dedicated server, the host's own rate on an Enhanced one, 0 on a listen server) and `dt` the time since the connection's last pass. The local Ghidra
@@ -246,25 +249,43 @@ what a home connection or a VPS uplink carries today; the original's 20 Hz was s
 lag among them: one client on a bad link drags every other client down to the row minimum, and the shared rate
 (dedicated row: 8000 to 15000 B/s on the internet) cannot carry several clients at 60 Hz in the first place.
 `PerClientAdaptive` gives each client connection its own budget, refilled at its own rate
-(`NetConnection.SendRate`), so a saturated client stalls only itself. The CONF* law still runs, per connection: once
-per statistics period it steps that connection's rate from that connection's own lag, with the server row's
-thresholds (`LagToTakeAction`, `MaxAllowedLag`) and the full `StepUp`, between the row minimum and
-`MaxClientRate`. `ResetConnectionPing` sets the rate of the connection(s) it resets to `MaxClientRate`, held 2 s as
-in the decoded law. Loopback connections (the listen host's own player) stay outside the budget. A client driver
-with this mode spends its connection's rate exactly as with `SharedAdaptive`; the client's own send rate (moves,
-client CONF* row) is unchanged by either profile.
+(`NetConnection.SendRate`), so a saturated client stalls only itself. Stock steers
+that rate with the CONF* law from the connection's own lag, between the row minimum and `MaxClientRate`.
+`ResetConnectionPing` then sets the rate of the connection it resets to `MaxClientRate`, held 2 s as in the decoded
+law. Other connections keep theirs. Enhanced uses the rate control below. Loopback connections (the listen host's own
+player) stay outside the budget.
 
-**MaxClientRate.** Kept at the decoded 20000 B/s: about 2.8 times the measured 7 KB/s, which leaves room for joins
-(initial bunches of every relevant actor) and busier maps. The rate a client asks for in Hello
-(`ConfiguredInternetSpeed`, 10000) still only feeds the move protocol's correction limit (`CurrentNetSpeed`), as
-decoded; it does not cap the Enhanced send rate. A congested link lowers its own rate through the lag thresholds,
-down to the row minimum (8000 B/s dedicated internet, 7000 listen, 15000 on a LAN), which still carries the
-measured average.
+**MaxClientRate.** Stock keeps the decoded 20000 B/s. Enhanced uses 100000 B/s (`K.EnhancedMaxClientRate`), a ceiling
+that ordinary play stays far below: twelve bots on FAC05 use about 25 KB/s a client, sixteen about 34 KB/s. At
+20000 B/s the map's actors never got a turn with twelve players. `maxClientRate` in `svm-server.json` overrides it.
+The rate a client asks for in Hello (`ConfiguredInternetSpeed`, 10000) still only feeds the move protocol's correction
+limit (`CurrentNetSpeed`), as decoded.
+
+### Rate control and shares
+
+OpenSCCT additions, specified in [spec/net/modern-synchronization.md](../spec/net/modern-synchronization.md),
+"Send rate and shares".
+
+- **Rate control** (`RateControl`, `RateControlMode.Congestion`, Enhanced servers and every client). The rate falls
+  when the round trip stays 40 ms above its lowest of the last ten seconds, or when loss is 10 % above what the link
+  usually loses. It falls to a little below what the link was seen to deliver. It climbs back within seconds. A peer
+  that says nothing for 200 ms is taken for a frozen game, not for a full link.
+- **Shares.** Pawns, sounds and effects are written first and leave a quarter of the budget to the map's actors while
+  those are waiting (`K.WorldShare`). Actors go by update priority, time waiting, distance and view.
+- **Pawns on a short budget** go at 30 Hz when near or near the middle of the view, 15 Hz elsewhere on screen and
+  10 Hz out of sight. The most overdue goes first.
+- **Host upload** (`HostUploadBudget`). A listen host shares 625000 B/s (5 Mbit/s) between its clients. The total follows what
+  is delivered when several clients report a full link together. `maxUploadRate` in `svm-server.json` sets a total
+  for a dedicated server, which has none by default.
+- **Reliable data.** A reliable bunch without an acknowledgement after about one round trip goes again, also when no
+  newer packet reports a loss. Up to 448 bunches of a channel may follow a missing one (`K.ReliableWindow`). At the
+  former 128 one lost packet in a fight of twelve ended honest connections.
+- **Counters.** `NetDriver.Guards` counts how often each limit acted. Play on a link that carries it leaves them at 0.
 
 ### Modern pawn synchronization (both profiles)
 
 The estimated design is specified separately in [spec/net/modern-synchronization.md](../spec/net/modern-synchronization.md). The wire protocol is
-`svm-net/0.7`; the compatibility hash also includes handwritten extension signatures. Mismatched builds are rejected
+`svm-net/0.8`; the compatibility hash also includes handwritten extension signatures. Mismatched builds are rejected
 during Hello, before any actor data is read. Generated declarations remain unchanged.
 
 `SequencedMoveTransport` sends individual fixed-step inputs with explicit input ticks in sequence with redundant older commands. Each
@@ -353,7 +374,7 @@ cannot change their pose ahead of display time.
 This includes direct channel changes outside the action dispatcher. Spawn and relevancy return send current
 descriptors, and reliable phase recovery checkpoints run every 500 ms. Snapshot sending is independent of
 descriptor retransmissions. Budget refill precedes acknowledgements and pawn traffic; background actor replication
-spends the remaining budget. The configured per-client bandwidth ceiling remains in force.
+spends the remaining budget and has a share of its own ("Rate control and shares"). The configured per-client bandwidth ceiling remains in force.
 
 Externally authored native actions on an owned pawn use an ordered reliable owner stream with pawn identity,
 movement epoch, source tick and sequence. This delivers the victim half of grabs and the partner half of
@@ -371,7 +392,8 @@ so actions emitted in those callbacks are not cleared before their relay sees th
 `PresentationClock` varies delay with observed lateness and changes playback speed rather than rewinding displayed
 time. The supported range is two to six simulation ticks (33–100 ms); current 30 Hz pawn snapshots use a four-tick
 minimum, and Stock's 20 Hz preset uses six. Movement and channel phase sample the same displayed server time.
-Extrapolation stops after 100 ms, including animation phase; then the proxy holds safely. A channel whose frame the
+Extrapolation stops after 100 ms, including animation phase; then the proxy holds safely. Displayed time stops there
+as well, so it does not have to stand still after a server stall for as long as the stall lasted. A channel whose frame the
 walk blender sets each tick (rate 0) extrapolates at the pace of its last two samples, as the body does by its velocity. No proxy root physics,
 gameplay notifies, damage or interactions run during presentation. Rewind uses the actual displayed time and is
 cleared by pawn lifetime resets and teleports; the default ceiling is now 200 ms. The rendered client reports its

@@ -77,7 +77,24 @@ public sealed partial class ActorChannel : Channel
     public int PropertyBunchesSent { get; private set; }
 
     /// <summary>Server: the actor changed since this channel's last update (UE2 ActorDirty).</summary>
-    public bool ActorDirty { get; internal set; }
+    public bool ActorDirty
+    {
+        get => _actorDirty;
+        internal set
+        {
+            if (value && !_actorDirty)
+            {
+                DirtySince = Connection.Driver.Time;
+            }
+
+            _actorDirty = value;
+        }
+    }
+
+    private bool _actorDirty;
+
+    /// <summary>Server: since when a change has been waiting, host microseconds (while there is one).</summary>
+    internal long DirtySince { get; private set; }
 
     /// <summary>Server: when relevancy last said yes (with its 0.5 s jitter), host microseconds.</summary>
     public long RelevantTime { get; internal set; }
@@ -304,6 +321,20 @@ public sealed partial class ActorChannel : Channel
             if (w.IsError)
             {
                 w.Rewind(mark);
+                if (count == 0 && !first)
+                {
+                    // Alone in an empty packet and still too long: it can never be sent. Left out until it changes, so
+                    // it does not hold up everything after it.
+                    driver.Guards.Count(NetGuard.LinkPropertyTooLong);
+                    driver.Stats.LastPropertyTooLong = $"{info.Path}.{p.Name}";
+                    Array.Copy(words, p.WordOffset, _recent, p.WordOffset, p.Words);
+                    Array.Copy(objects, p.ObjectOffset, _recentObjects, p.ObjectOffset, p.Objects);
+                    _dirty[i] = false;
+                    if (_placedUnsent is not null) _placedUnsent[i] = false;
+                    continue;
+                }
+
+                if (temporary) driver.Guards.Count(NetGuard.LinkOneShotTooLong);
                 overflow = true;
                 break;
             }
@@ -407,6 +438,11 @@ public sealed partial class ActorChannel : Channel
 
     protected internal override void ReceivedNak(ushort packetSeq)
     {
+        if (!_actorDirty && !HasDirtyProperties)
+        {
+            DirtySince = Connection.Driver.Time;
+        }
+
         for (int p = 0; p < _retirement.Length; p++)
         {
             if (_retirement[p].PacketSeq == packetSeq && !_retirement[p].Reliable)
@@ -418,28 +454,35 @@ public sealed partial class ActorChannel : Channel
 
     // ---- receiving -----------------------------------------------------------------------------------------
 
-    /// <summary>Late datagrams may fill gaps only in explicitly sequenced extension protocols.</summary>
-    internal void ReceivedReorderedFunctions(FInBunch bunch)
+    /// <summary>
+    /// Late datagrams may fill gaps only in explicitly sequenced extension protocols. False when the bunch holds
+    /// properties: they were skipped, and only the sender can repair that. Skipped unreliable calls are simply gone,
+    /// as they would be had the packet been lost.
+    /// </summary>
+    internal bool ReceivedReorderedFunctions(FInBunch bunch)
     {
-        if (Actor is null || Actor.bDeleteMe || Layout is not { } layout) return;
+        if (Actor is null || Actor.bDeleteMe || Layout is not { } layout) return true;
         FBitReader reader = bunch.Reader;
         NetDriver driver = Connection.Driver;
         while (!reader.AtEnd)
         {
             int function = (int)reader.ReadInt((uint)layout.MaxRepIndex) - layout.PropertyCount;
-            if (reader.IsError || function < 0 || function >= layout.Functions.Length) return;
+            if (reader.IsError || function >= layout.Functions.Length) return true;
+            if (function < 0) return false;
             RepFunction call = layout.Functions[function];
             // Stop at any ordinary call/property: its arguments have no reorder-safe contract.
-            if (call.IsReliable || call.Extension is not { AcceptReordered: true }) return;
+            if (call.IsReliable || call.Extension is not { AcceptReordered: true }) return true;
             driver.ReceivingTick = bunch.PacketTick;
             driver.ReceivedFunction(this, call, reader);
             if (reader.IsError)
             {
                 Connection.Close("Malformed reordered function call");
-                return;
+                return true;
             }
-            if (Actor is null || Actor.bDeleteMe || Connection.State == EConnectionState.USOCK_Closed) return;
+            if (Actor is null || Actor.bDeleteMe || Connection.State == EConnectionState.USOCK_Closed) return true;
         }
+
+        return true;
     }
 
     protected internal override void ReceivedBunch(FInBunch bunch)
