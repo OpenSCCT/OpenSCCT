@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using OpenScct.Core;
 using OpenScct.Game.AI;
@@ -33,6 +34,36 @@ public sealed class TeamSupportTests(ITestOutputHelper output)
         output.WriteLine($"after {scene.Now:F1} s: {hurt.Pawn?.Health}/{full}, helper {helper.Status}, hurt {hurt.Status}, held {hurt.TeamPlay.HeldTicks}");
         Assert.True(healed && hurt.Pawn?.Health >= full, $"{hurt.Pawn?.Health}/{full}: {helper.Status} | {hurt.Status}");
         Assert.True(helper.TeamPlay.Done[(int)TeamGoal.Heal] > 0, "somebody else healed him");
+    }
+
+    /// <summary>A spy at a terminal ends his hack first, however hurt the mate beside him is.</summary>
+    [Fact]
+    public void ASpyDoesNotLeaveHisHackForAHurtMate()
+    {
+        using BotScene scene = BotScene.Start(2, 1, AiDifficulty.For(AiSkill.Hard), 10);
+        scene.Release(scene.Spies[0], scene.Spies[1]);
+        static bool AtWork(AiController bot) => bot.Brain is SpyAi { Goal: SpyAi.GHack, AtTerminal: true };
+        Assert.True(scene.Until(() => scene.Spies.Any(AtWork), 90f), scene.Spies[0].Status + " / " + scene.Spies[1].Status);
+        AiController hacker = scene.Spies.First(AtWork);
+        AiController hurt = scene.Spies.First(s => !ReferenceEquals(s, hacker));
+        hurt.Held = true;
+        FVector at = NavFollower.Feet(hacker.Pawn!);
+        var near = new List<int>();
+        scene.World.SpyNav.NodesNear(at, 420f, near);
+        int spot = near.First(n => scene.World.SpyNav.Node(n).Standing && (scene.World.SpyNav.Node(n).Floor - at).Size() > 200f &&
+            MathF.Abs(scene.World.SpyNav.Node(n).Floor.Z - at.Z) < 20f);
+        Assert.True(scene.Put(hurt, scene.World.SpyNav.Node(spot).Floor, 0));
+        hurt.Pawn!.bSpyBulletOn = true;
+        int ticks = 0;
+        while (AtWork(hacker))
+        {
+            Assert.True(hacker.TeamPlay.Goal == TeamGoal.None, hacker.Status);
+            scene.Match.Step();
+            ticks++;
+        }
+
+        output.WriteLine($"{ticks} ticks, {hacker.Status}");
+        Assert.True(ticks > Sim.Hz, $"{ticks} ticks");
     }
 
     [Theory]

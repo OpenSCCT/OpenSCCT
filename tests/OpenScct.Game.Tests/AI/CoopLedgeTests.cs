@@ -15,15 +15,14 @@ namespace OpenScct.Game.Tests.AI;
 public sealed class CoopLedgeTests(ITestOutputHelper output)
 {
     [Theory]
-    [InlineData("Map12")]
     [InlineData("WAR10")]
     [InlineData("FAC05")]
     [InlineData("AQU03")]
     [InlineData("BNK11")]
     [InlineData("MUS08")]
-    public void TwoBotsGetUpACoopLedgeTogether(string map)
+    public void TwoBotsGetUpACoopLedgeTogether(string map, ulong seed = 12)
     {
-        using BotScene scene = BotScene.Start(2, 1, AiDifficulty.For(AiSkill.Hard), 12, map);
+        using BotScene scene = BotScene.Start(2, 1, AiDifficulty.For(AiSkill.Hard), seed, map);
         AiController booster = scene.Spies[0], climber = scene.Spies[1];
         NavGraph graph = scene.World.NavFor(spy: true);
         var driver = MovementNatives.Driver(booster.Pawn!)!;

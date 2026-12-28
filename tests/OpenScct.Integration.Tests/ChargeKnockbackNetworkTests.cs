@@ -4,6 +4,7 @@ using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Combat;
+using OpenScct.Game.Equipment;
 using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Server;
@@ -128,6 +129,62 @@ public sealed class ChargeKnockbackNetworkTests
         Assert.Equal(muzzleCount + 1, serverPistol.MuzzleCount);
     }
 
+    public enum Before
+    {
+        Spawn,
+        KnockDown,
+        Death,
+    }
+
+    [Theory]
+    [InlineData(Before.Spawn, 150)]
+    [InlineData(Before.Spawn, 250)]
+    [InlineData(Before.KnockDown, 150)]
+    [InlineData(Before.KnockDown, 250)]
+    [InlineData(Before.Death, 150)]
+    [InlineData(Before.Death, 250)]
+    public void TheFirstShotTheOwnerCanFireCounts(Before before, int ping)
+    {
+        using var rig = new MatchRig(link: new SimLinkProfile("first shot", ping, 20, 2f, 1f, 1f, 30));
+        if (before == Before.KnockDown)
+        {
+            rig.KnockDownSpy();
+        }
+        else if (before == Before.Death)
+        {
+            SBasePawn body = PawnOf(rig.Authority(Spy));
+            rig.Authority(Spy).PawnTakeDamage(1000, null, body.Location, default, SDamageType.SDTBase);
+            rig.WaitUntil(() => rig.Owner(Spy).Pawn is SBasePawn { Health: > 0 } next && next.ActorId != body.ActorId, 20 * Sim.Hz);
+        }
+
+        rig.WaitForSpyToWalk();
+        SPlayerController owner = rig.Owner(Spy);
+        var local = Assert.IsAssignableFrom<SPawnAttaque>(owner.Pawn);
+        if (before == Before.Death)
+        {
+            // What the kit menu asks for.
+            Loadouts.ServerSpawnWeapon(local, Loadouts.SpyWeapon);
+            rig.WaitUntil(() => local.MyWeapon is not null && PawnOf(rig.Authority(Spy)).MyWeapon is not null, 2 * Sim.Hz);
+        }
+
+        var pistol = Assert.IsType<SStickyShocker>(local.MyWeapon);
+        var serverPistol = Assert.IsType<SStickyShocker>(PawnOf(rig.Authority(Spy)).MyWeapon);
+        int muzzleCount = serverPistol.MuzzleCount;
+
+        // The player draws and shoots on the first tick his own machine lets him.
+        for (int i = 0; i < 5 * Sim.Hz && pistol.ShotCounter == 0; i++)
+        {
+            owner.bFireMode = (byte)(i is > 2 and < 8 ? 1 : 0);
+            rig.Tick(1);
+            pistol.Fire(1f);
+        }
+
+        Assert.Equal(1, pistol.ShotCounter);
+        rig.WaitUntil(() => serverPistol.MuzzleCount > muzzleCount, 2 * Sim.Hz);
+        Assert.Equal(muzzleCount + 1, serverPistol.MuzzleCount);
+        Assert.Equal("", rig.Match.Server.World.Level.GetService<NetCombatBridge>()!.Guards.Describe());
+    }
+
     [Theory]
     [InlineData(NetProfile.Enhanced)]
     [InlineData(NetProfile.Stock)]
@@ -201,9 +258,9 @@ public sealed class ChargeKnockbackNetworkTests
 
         public BotMatch Match { get; }
 
-        public MatchRig(NetProfile profile = NetProfile.Enhanced, MapCatalog? maps = null)
+        public MatchRig(NetProfile profile = NetProfile.Enhanced, MapCatalog? maps = null, SimLinkProfile? link = null)
         {
-            var network = new SimLinkNetwork(_clock, 973, SimLinkProfile.Ping200);
+            var network = new SimLinkNetwork(_clock, 973, link ?? SimLinkProfile.Ping200);
             Match = new BotMatch(new BotMatchSettings
             {
                 Map = MapCatalog.TestBox,
@@ -211,6 +268,7 @@ public sealed class ChargeKnockbackNetworkTests
                 Classes = WalkerRig.Classes,
                 Bots = BotMatchSettings.TwoVersusTwo(i => i == Spy ? _spy : new IdleBrain(), _ => new IdleBrain()),
                 Profile = profile,
+                GameOptions = link is null ? BotMatchSettings.StoryOptions : "?GameMode=5?TimeLimit=0?LivesATT=4?LivesDEF=4?TimesRespawnsATT=1",
             }, network.Bind, "server", 0);
             Tick(900);
         }

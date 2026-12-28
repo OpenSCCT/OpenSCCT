@@ -50,4 +50,38 @@ public sealed class MercBombTests
         bot.Brain!.Think(world.Now + 1f, ref plan);
         Assert.Equal(expected, bot.Brain.Goal);
     }
+
+    /// <summary>Shots at one charge say nothing about the next one at the same site: he shoots that too.</summary>
+    [Fact]
+    public void ANewChargeAtTheSameSiteIsShotAtAgain()
+    {
+        var rig = Rig(Floor(), null, V(0, 0, 0), PawnTeam.Merc);
+        var world = World(rig, V(-640, -640, -100), V(640, 960, 400));
+        rig.Controller.IManager = rig.Level.SpawnActor(new SInteractionManager(), default, default, rig.Controller);
+        OpenScct.Game.Equipment.CombatEquipment.Install(rig.Level);
+        rig.Level.SpawnActor(new SWeaponDefense(), rig.Pawn.Location, default)!.GiveTo(rig.Pawn);
+        var bomb = rig.Level.SpawnActor(new SBombTargetObjectiveTrigger { bStatic = false, bNoDelete = false }, V(0, 700, 90), default)!;
+        bomb.bActive = true;
+        bomb.CaptureTime = 60;
+        var bot = new AiController(world, rig.Controller, AiDifficulty.For(AiSkill.Normal), 0);
+        bot.Tick();
+        var brain = (MercAi)bot.Brain!;
+        for (int shot = 0; shot < AiK.BombShotTries; shot++) brain.NoteBombShot(bomb);
+        bomb.bTriggering = true;
+        Assert.False(brain.CanShootBomb(bomb));
+        bomb.bTriggering = false;
+        Run(0.6f);
+        bomb.bTriggering = true;
+        Assert.True(brain.CanShootBomb(bomb));
+
+        void Run(float seconds)
+        {
+            for (int i = 0; i < seconds * Sim.Hz; i++)
+            {
+                world.BeginTick();
+                bot.Tick();
+                rig.World.Step();
+            }
+        }
+    }
 }

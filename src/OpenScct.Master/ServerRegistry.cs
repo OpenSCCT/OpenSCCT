@@ -39,15 +39,28 @@ internal sealed class ServerRecord
 
     public bool ProbeOk { get; set; }
 
+    /// <summary>
+    /// Where a probe got through: the address players are given. It is not always the public address with the
+    /// server's own port, since a router may forward another outside port.
+    /// </summary>
     public IPEndPoint? ProbeTarget { get; set; }
 
-    /// <summary>The address and port the last probe went to, so a change probes again.</summary>
+    /// <summary>Where the last probe went.</summary>
+    public List<IPEndPoint> ProbeTargets { get; } = [];
+
+    /// <summary>Probes in a row that nothing answered: the next one comes sooner after the first few.</summary>
+    public int ProbeFailures { get; set; }
+
+    /// <summary>The address, port and outside mapping the last probe went to, so a change probes again.</summary>
     public string ProbedFor { get; set; } = string.Empty;
 
     /// <summary>The trusted server entry whose key the last heartbeat carried, or null (not one of ours).</summary>
     public string? TrustedName { get; set; }
 
     public bool Trusted => TrustedName is not null;
+
+    /// <summary>The address a player connects to directly.</summary>
+    public IPEndPoint DirectEndpoint => ProbeOk && ProbeTarget is { } answered ? answered : new IPEndPoint(PublicIp, Last.GamePort);
 
     /// <summary>When the master first heard from the server (registry clock seconds).</summary>
     public double FirstSeen { get; set; }
@@ -62,8 +75,17 @@ internal sealed class ServerRecord
     public double WatchedUntil { get; set; } = double.NegativeInfinity;
 }
 
-/// <summary>A client's punch request, valid for a minute.</summary>
-internal sealed record PunchTicket(string ServerId, double Expires);
+/// <summary>
+/// A client's punch request, valid for a minute. The client repeats it until the punch gets through, since each of the
+/// packets of an introduction can be lost.
+/// </summary>
+internal sealed record PunchTicket(string ServerId, double Expires)
+{
+    /// <summary>How often it may be used: more than a client asks, and no lever for a flood.</summary>
+    public const int MaxUses = 30;
+
+    public int Uses { get; set; }
+}
 
 /// <summary>A relay session between one client and one host.</summary>
 internal sealed class RelaySession
@@ -73,6 +95,9 @@ internal sealed class RelaySession
     public required ulong ClientToken { get; init; }
 
     public required uint SessionId { get; init; }
+
+    /// <summary>Who asked for the session (<see cref="ServerRegistry.AddressKey"/>).</summary>
+    public required IPAddress Asker { get; init; }
 
     public IPEndPoint? Client { get; set; }
 
@@ -167,6 +192,23 @@ internal sealed class ServerRegistry
         Span<byte> bytes = stackalloc byte[6];
         RandomNumberGenerator.Fill(bytes);
         return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// Whether an address a host names is handed to players: an IPv4 address must be the one the host comes from, so
+    /// nobody can send players' games knocking at someone else's door. An IPv6 address must be a public one.
+    /// </summary>
+    public static bool IsOwnCandidate(string text, IPAddress publicIp)
+    {
+        if (!IPEndPoint.TryParse(text, out IPEndPoint? at) || at.Port == 0)
+        {
+            return false;
+        }
+
+        IPAddress own = publicIp.IsIPv4MappedToIPv6 ? publicIp.MapToIPv4() : publicIp;
+        return at.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+            ? at.Address.Equals(own)
+            : (at.Address.GetAddressBytes()[0] & 0xE0) == 0x20;
     }
 
     /// <summary>
@@ -299,6 +341,11 @@ internal sealed class ServerRegistry
         double now = Now;
         bool nat = r.Last.NatPunch && r.NatExternal is not null && now - r.NatSeen <= Options.RegistrationSeconds;
         bool relay = r.Last.Relay && r.RelayEndpoint is not null && now - r.RelaySeen <= Options.RegistrationSeconds;
+        if (r.Last.HideAddress)
+        {
+            return relay ? Reachability.RelayOnly : Reachability.Unknown;
+        }
+
         if (r.ProbeOk)
         {
             return Reachability.Direct;
@@ -332,12 +379,14 @@ internal sealed class ServerRegistry
         }
     }
 
-    public PunchTicket? TakePunch(ulong token)
+    /// <summary>The live ticket of a punch token, for one more try.</summary>
+    public PunchTicket? UsePunch(ulong token)
     {
         lock (_gate)
         {
-            if (_punches.Remove(token, out PunchTicket? ticket) && ticket.Expires >= Now)
+            if (_punches.TryGetValue(token, out PunchTicket? ticket) && ticket.Expires >= Now && ticket.Uses < PunchTicket.MaxUses)
             {
+                ticket.Uses++;
                 return ticket;
             }
 
@@ -345,8 +394,11 @@ internal sealed class ServerRegistry
         }
     }
 
-    /// <summary>A relay session for one client of <paramref name="serverId"/>, or null when the relay is full.</summary>
-    public RelaySession? OpenRelay(string serverId)
+    /// <summary>
+    /// A relay session for one client of <paramref name="serverId"/> asking from <paramref name="asker"/>, or null when
+    /// the relay, the server's share or the address's share is full.
+    /// </summary>
+    public RelaySession? OpenRelay(string serverId, IPAddress asker)
     {
         lock (_gate)
         {
@@ -355,9 +407,16 @@ internal sealed class ServerRegistry
                 return null;
             }
 
+            IPAddress address = AddressKey(asker);
+            if (CountRelays(address) >= Options.MaxRelaySessionsPerAddress && !DropOldestUnusedRelay(null, address))
+            {
+                RelayAddressRefusals++;
+                return null;
+            }
+
             // A full relay makes room by dropping the oldest session nobody has used yet: asking to join costs
             // nothing, so sessions that were only asked for must not keep the players who do connect out.
-            if (_relayByToken.Count >= Options.MaxRelaySessions && !DropOldestUnusedRelay(null))
+            if (_relayByToken.Count >= Options.MaxRelaySessions && !DropOldestUnusedRelay(null, address) && !DropOldestUnusedRelay(null))
             {
                 return null;
             }
@@ -371,7 +430,7 @@ internal sealed class ServerRegistry
                 }
             }
 
-            if (forServer >= Math.Max(4, record.Last.MaxPlayers + 4) && !DropOldestUnusedRelay(serverId))
+            if (forServer >= Math.Max(4, record.Last.MaxPlayers + 4) && !DropOldestUnusedRelay(serverId, address) && !DropOldestUnusedRelay(serverId))
             {
                 return null;
             }
@@ -383,20 +442,55 @@ internal sealed class ServerRegistry
             }
             while (session == 0 || _relayBySession.ContainsKey(session));
 
-            var relay = new RelaySession { ServerId = serverId, ClientToken = NewToken(), SessionId = session, LastActivity = Now };
+            var relay = new RelaySession { ServerId = serverId, ClientToken = NewToken(), SessionId = session, Asker = address, LastActivity = Now };
             _relayByToken[relay.ClientToken] = relay;
             _relayBySession[session] = relay;
             return relay;
         }
     }
 
+    /// <summary>Relay sessions of one address: asked for from it, or in use from it.</summary>
+    private int CountRelays(IPAddress address, bool inUse = false)
+    {
+        int n = 0;
+        foreach (RelaySession s in _relayByToken.Values)
+        {
+            if ((!inUse && s.Asker.Equals(address)) || (s.Client is { } client && AddressKey(client.Address).Equals(address)))
+            {
+                n++;
+            }
+        }
+
+        return n;
+    }
+
+    /// <summary>
+    /// True when a client at <paramref name="from"/> may take a session: tokens asked for from many addresses must not
+    /// all be used from one.
+    /// </summary>
+    public bool MayUseRelay(RelaySession session, IPAddress from)
+    {
+        IPAddress address = AddressKey(from);
+        if ((session.Client is { } client && AddressKey(client.Address).Equals(address)) ||
+            CountRelays(address, inUse: true) < Options.MaxRelaySessionsPerAddress)
+        {
+            return true;
+        }
+
+        RelayAddressRefusals++;
+        return false;
+    }
+
+    /// <summary>How often the limit per address refused a relay session or a datagram of one.</summary>
+    public long RelayAddressRefusals { get; private set; }
+
     /// <summary>Closes the oldest relay session no client has sent through (of one server, or of any); false when there is none.</summary>
-    private bool DropOldestUnusedRelay(string? serverId)
+    private bool DropOldestUnusedRelay(string? serverId, IPAddress? asker = null)
     {
         RelaySession? oldest = null;
         foreach (RelaySession s in _relayByToken.Values)
         {
-            if (s.Client is null && (serverId is null || s.ServerId == serverId) && (oldest is null || s.LastActivity < oldest.LastActivity))
+            if (s.Client is null && (serverId is null || s.ServerId == serverId) && (asker is null || s.Asker.Equals(asker)) && (oldest is null || s.LastActivity < oldest.LastActivity))
             {
                 oldest = s;
             }
@@ -432,6 +526,9 @@ internal sealed class ServerRegistry
         Array.Clear(bytes, 8, 8);
         return new IPAddress(bytes);
     }
+
+    public static bool SameAddress(IPAddress a, IPAddress b) =>
+        (a.IsIPv4MappedToIPv6 ? a.MapToIPv4() : a).Equals(b.IsIPv4MappedToIPv6 ? b.MapToIPv4() : b);
 
     public RelaySession? RelayByToken(ulong token) => _relayByToken.GetValueOrDefault(token);
 

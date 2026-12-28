@@ -51,6 +51,34 @@ public partial class SGadBomb
         spot.ControllerWhoTakesIt = (Owner as Pawn)?.Controller as PlayerController;
     }
 
+    /// <summary>When the server started this spy's plant (SBombTargetInteraction.InitInteract).</summary>
+    internal float PlantStartedAt { get; set; } = float.MaxValue;
+
+    /// <summary>
+    /// A remote spy's finished plant (OpenSCCT check): it began at this spot, the clip has had time to run, he is alive
+    /// beside it. Each start arms one charge.
+    /// </summary>
+    internal void ReceiveOwnerActivate()
+    {
+        if (PawnInventory.IsPs2Modem(this))
+        {
+            // The server looks for the spot itself.
+            ActivateBombTarget();
+            return;
+        }
+
+        if (OwnerPawn is not { Health: > 0 } spy || BombTrigger is not { } spot ||
+            !(OwnerCallGuard.Now(this) - PlantStartedAt > OpenScct.Game.Equipment.K.OwnerPlantTime) ||
+            OwnerCallGuard.Reach(spy, spot.Location) > OpenScct.Game.Equipment.K.OwnerHandReach + spot.CollisionRadius)
+        {
+            OwnerCallGuard.Refuse(this, OwnerCheck.Modem);
+            return;
+        }
+
+        PlantStartedAt = float.MaxValue;
+        ActivateBombTarget();
+    }
+
     /// <summary>
     /// Whether the plant can start (rule 8): the owner must walk and not roll (else "wrong position", 6); the refire
     /// delay must be over and a charge left, a tutorial map needing none (else "no modem left", 0).

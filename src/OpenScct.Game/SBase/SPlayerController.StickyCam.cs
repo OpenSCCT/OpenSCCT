@@ -231,6 +231,11 @@ public partial class SPlayerController
             return;
         }
 
+        if (IsRemotePlayer && !OwnerGadgetCalls.AllowStickyCam(gad, pawn, CamClass, Loc, Rot, ref NbGasCharge, HitActor))
+        {
+            return;
+        }
+
         gad.SpawnCam(CamClass, pawn, Loc, Rot, NbGasCharge, HitActor);
     }
 
@@ -394,6 +399,7 @@ public partial class SPlayerController
     {
         if (GadgetNet.ToOwner(this, new CombatCall(CNAME_ReloadStickyCam) { Int1 = NbStickyGasCharge }))
         {
+            IssueRefill(static g => g is SGadStickyCam);
             return;
         }
 

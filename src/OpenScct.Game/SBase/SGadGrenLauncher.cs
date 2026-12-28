@@ -227,19 +227,50 @@ public partial class SGadGrenLauncher
     }
 
     /// <summary>
-    /// The server end of a ThrowGren sent by the owner's machine: refused inside this gadget's refire time on the
-    /// server's clock (less a little slack for network jitter), so a client cannot throw faster than UseGren allows.
+    /// The server end of a ThrowGren sent by the owner's machine (spec/equipment/grenade-throw.md, "Server checks"): a
+    /// charge that still exists, this gadget's refire time on the server's clock, a force the throw can have, and a
+    /// start at the thrower's hand. A start he cannot reach gives way to the server's own.
     /// </summary>
     public void ServerThrowGren(int Force, FVector Origin, FRotator Rotation, bool bQuickLaunch)
     {
         // The owner's charge update can lag behind another queued click. Spend only charges that still
         // exist on the authority; otherwise rapid throws can spawn extra projectiles and drive Charge negative.
-        if ((Charge < 1 && Charge != K.UnlimitedCharge && !GadgetWorld.CurLevelIsTutorial(this)) ||
-            Level.TimeSeconds - LastUsed < RefireRate - K.RemoteRefireSlack)
+        if (OwnerPawn is not { } pawn || (bQuickLaunch && !CanQuickLaunch))
+        {
+            OwnerCallGuard.Refuse(this, OwnerCheck.GadgetState);
+            return;
+        }
+
+        if (!TakeOwnerUse(needsCharge: Charge != K.UnlimitedCharge))
         {
             return;
         }
 
-        ThrowGren(Force, Origin, Rotation, bQuickLaunch);
+        int least = bQuickLaunch ? K.QuickThrowForce : 0;
+        int most = bQuickLaunch ? K.QuickThrowForceNoClip : ProjectileDefaults is { } thrown ? WeaponRules.ThrowForce(1f, thrown.ProjectileSpeed) : int.MaxValue;
+        int force = System.Math.Clamp(Force, least, System.Math.Max(least, most));
+        if (force != Force)
+        {
+            OwnerCallGuard.Refuse(this, OwnerCheck.GadgetState);
+        }
+
+        // A player pressed against a wall holds the grenade a little inside it. It starts on his side of the wall then.
+        float far = OwnerCallGuard.Reach(pawn, Origin);
+        if (far <= K.OwnerThrowReach && !OwnerCallGuard.Sees(pawn, Origin))
+        {
+            Origin += (OwnerCallGuard.Eye(pawn) - Origin).SafeNormal() * SvmMath.Min(K.OwnerThrowDepth, far);
+        }
+
+        if (far > K.OwnerThrowReach || !OwnerCallGuard.Sees(pawn, Origin))
+        {
+            OwnerCallGuard.Refuse(this, OwnerCheck.GadgetMuzzle);
+            Origin = OwnerCallGuard.Eye(pawn);
+        }
+        else
+        {
+            XLevel.GetService<IOwnerCallWatch>()?.Measured(OwnerCheck.GadgetMuzzle, far);
+        }
+
+        ThrowGren(force, Origin, Rotation, bQuickLaunch);
     }
 }

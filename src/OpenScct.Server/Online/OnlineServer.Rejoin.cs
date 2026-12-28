@@ -19,6 +19,12 @@ internal sealed record DroppedPlayer
     /// <summary>The guest's proven player key; when known, he is matched by it instead of his install id.</summary>
     public string? PublicKey { get; init; }
 
+    /// <summary>The token of the visit he was on: a game that lost its connection comes back with it.</summary>
+    public ulong Token { get; init; }
+
+    /// <summary>His player record of that visit (his account's name, rank and unlocks).</summary>
+    public SessionPlayer? Player { get; init; }
+
     public string Name { get; init; } = string.Empty;
 
     /// <summary>The session side (0 spies, 1 mercs), as the lobby gave it (a revenge game's login swaps it).</summary>
@@ -75,7 +81,7 @@ public sealed partial class OnlineServer
         bool lostLife = waitForRespawn && controller?.Pawn is { Health: > 0, bDeleteMe: false } && pri!.NumLives > 0;
         _dropped.Add(new DroppedPlayer
         {
-            AccountId = p.AccountId, InstallId = p.InstallId, PublicKey = p.PublicKey, Name = p.Name, Team = p.Team, Round = RoundsStarted,
+            Token = p.Token, Player = p, AccountId = p.AccountId, InstallId = p.InstallId, PublicKey = p.PublicKey, Name = p.Name, Team = p.Team, Round = RoundsStarted,
             HasStats = pri is not null, Score = pri?.Score ?? 0f, Kills = pri?.Kills ?? 0,
             Deaths = (pri?.Deaths ?? 0) + (lostLife ? 1 : 0),
             Lives = (pri?.NumLives ?? 0) - (lostLife ? 1 : 0), Objectives = pri?.iNbObjectivesTaken ?? 0,

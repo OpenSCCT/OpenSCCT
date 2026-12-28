@@ -37,6 +37,7 @@ public abstract partial class AiBrain
         Follower = new NavFollower(bot.World, Spy);
         Follower.Trace = text => Bot.Events.Add(Bot.World.Now, text);
         Doors = new DoorAi(bot, Follower, Spy);
+        Lifts = new LiftAi(bot, Follower, Spy);
     }
 
     /// <summary>The name of goal <paramref name="goal"/> for the event log.</summary>
@@ -74,6 +75,9 @@ public abstract partial class AiBrain
 
     /// <summary>Closed doors on the route: opened through their switch, waited for, or planned round.</summary>
     public DoorAi Doors { get; }
+
+    /// <summary>Lifts on the route: called, ridden and left.</summary>
+    public LiftAi Lifts { get; }
 
     /// <summary>The goal chosen last (a brain's own id).</summary>
     public int Goal { get; private set; } = -1;
@@ -208,6 +212,7 @@ public abstract partial class AiBrain
         Follower.Clear();
         ReleaseSearch();
         Doors.Reset();
+        Lifts.Reset();
         Goal = -1;
         _failCount = 0;
         _failNoted = false;
@@ -226,8 +231,14 @@ public abstract partial class AiBrain
     protected bool MoveTo(FVector floor, float now, ref AiPlan plan, bool sneak, float stealth = 0f, Func<int, float>? penalty = null)
     {
         _moveToCalled = true;
+        // In a cabin nothing can be planned: out of it first.
+        if (Lifts.Aboard && Lifts.Steer(now, ref plan))
+        {
+            return true;
+        }
+
         // The search was dropped under us (the route cleared, or planned at once by someone else).
-        if (_planSearch is not null && !Follower.Planning)
+        if (_planSearch is not null && !Follower.Searching)
         {
             ReleaseSearch();
         }
@@ -275,14 +286,11 @@ public abstract partial class AiBrain
 
             _planWaits = 0;
             _planSearch = search;
-            if (this is SpyAi spy)
-            {
-                Func<int, float>? other = penalty;
-                penalty = n => (other?.Invoke(n) ?? 0f) + spy.Security.Penalty(Bot, Follower.Graph.Node(n).Floor);
-            }
-
+            penalty = RoutePenalty(penalty);
             _failNoted = false;
-            if (!(search is null ? Follower.SetGoal(Pawn, floor, stealth, penalty) : Follower.BeginGoal(Pawn, floor, search, stealth, penalty)))
+            // A goal that only moved on: the old path is walked until the new one is there.
+            bool keep = Follower.CanKeepPath(floor) && !Lifts.Busy && !Doors.Busy;
+            if (!(search is null ? Follower.SetGoal(Pawn, floor, stealth, penalty) : Follower.BeginGoal(Pawn, floor, search, stealth, penalty, keep)))
             {
                 ReleaseSearch();
                 _failedAt = now;
@@ -295,10 +303,20 @@ public abstract partial class AiBrain
         {
             _failCount = 0;
         }
+        else
+        {
+            RouteRoundNewDanger(now, penalty);
+        }
 
         if (SearchRoute(now) is { } waiting)
         {
             return waiting;
+        }
+
+        // A lift takes them from its landing to the other one.
+        if (Lifts.Steer(now, ref plan))
+        {
+            return true;
         }
 
         // A closed door on the route takes the keys while it is opened or waited for.
@@ -479,7 +497,7 @@ public abstract partial class AiBrain
     }
 
     /// <summary>A danger cost per node from the contacts of <paramref name="memory"/> (the nodes near believed enemies).</summary>
-    protected Func<int, float>? DangerPenalty(float scale)
+    protected internal Func<int, float>? DangerPenalty(float scale)
     {
         AiLight[]? flares = Spy && World.Light.Flares.Count > 0 ? World.Light.Flares.ToArray() : null;
         if (scale <= 0f || Bot.Memory.Contacts.Count == 0 && flares is null)
@@ -665,6 +683,12 @@ public abstract partial class AiBrain
     /// </summary>
     private bool? SearchRoute(float now)
     {
+        // It wants another one than the one under way.
+        if (Follower.WantsPlan && _planSearch is not null)
+        {
+            ReleaseSearch();
+        }
+
         // The follower wants another plan: searched over ticks as well.
         if (Follower.WantsPlan && _planSearch is null)
         {
@@ -693,14 +717,14 @@ public abstract partial class AiBrain
             bool done;
             do
             {
-                done = !Follower.Planning || Follower.ContinuePlan(Pawn, AiK.PlanChunkNodes);
+                done = !Follower.Searching || Follower.ContinuePlan(Pawn, AiK.PlanChunkNodes);
                 World.ChargeWork(running.TakePenaltyCalls() * AiK.PenaltyWork);
             }
             while (!done && !World.BudgetSpent);
 
             if (!done)
             {
-                return true;
+                return Follower.Planning ? true : null;
             }
 
             ReleaseSearch();

@@ -134,6 +134,16 @@ public sealed class SessionTransport : IDisposable
 
         public string? RemoteAddress(EndpointId endpoint) => _owner._inner.RemoteAddress(endpoint);
 
+        public void Admit(EndpointId endpoint) => _owner._inner.Admit(endpoint);
+
+        public int LoadingBeats(EndpointId endpoint) => _owner._inner.LoadingBeats(endpoint);
+
+        public Action? LoadingBeatSender(EndpointId endpoint) => _owner._inner.LoadingBeatSender(endpoint);
+
+        public long LinkRoundTripMicros(EndpointId endpoint) => _owner._inner.LinkRoundTripMicros(endpoint);
+
+        public string? EndpointFailure(EndpointId endpoint) => _owner._inner.EndpointFailure(endpoint);
+
         /// <summary>Retires the generation; the socket stays with its owner.</summary>
         public void Dispose() => Retire();
     }

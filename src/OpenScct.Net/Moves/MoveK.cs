@@ -119,6 +119,9 @@ public static class MoveK
     [Provenance(ProvenanceKind.Estimated, "Server bound added on the velocity a big move reports (the original takes any): well above a fall's top speed")]
     public const float MaxTrustedSpeed = 4000f;
 
+    [Provenance(ProvenanceKind.Estimated, "Server bound added on a zip line's reported acceleration (the original takes any): the slide asks for 210 + 0.015 x 6000 = 300 at full stick")]
+    public const float MaxZipAcceleration = 360f;
+
     [Provenance(ProvenanceKind.Decoded, "move-protocol.md rule 20: fErrorMax")]
     public const float fErrorMax = 1.73f;
 

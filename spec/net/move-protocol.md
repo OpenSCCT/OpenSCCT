@@ -235,7 +235,8 @@ From `PlayerController`: `CurrentTimeStamp`, `ServerTimeStamp`, `LastUpdateTime`
     addition (record it as such in its spec). The rewrite's check (`GEPointCheck`, docs/NETCODE.md): a point
     that arrives within rounding (half a unit per axis) of a point of one of the map's GEs is replaced by that
     exact point, for `ServerGetZipP`, `ServerGetNewZipP`, `ServerGetZipPAndNormal` and the big move resend's
-    payload; other points are kept as they arrived.
+    payload. A pair that is no GE of the map, nor lies on one, is not used. Reposition targets, velocities and speed flags are
+    bounded as well (docs/NETCODE.md, "What the server takes on the owner's word").
 15. **Mid-frame physics changes.** When the client's pawn starts falling, `MyFalling(LeftTime)` calls
     `MyReplicateMoveWithoutMoving(LeftTime, Pawn.Acceleration)` if `Role < ROLE_Authority` and
     `bActionsSendByServerMove` is false; on landing `MyNotifyLanded(HitNormal, fTimeLeft, LandedOn)`

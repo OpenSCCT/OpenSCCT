@@ -95,6 +95,9 @@ public static class MasterApi
     /// <summary>The largest settings record the master keeps per account.</summary>
     public const int MaxProfileBytes = 64 * 1024;
 
+    /// <summary>Extra outside addresses a host may name (<see cref="HeartbeatRequest.Candidates"/>).</summary>
+    public const int MaxCandidates = 4;
+
     /// <summary>camelCase JSON, enums as text.</summary>
     public static JsonSerializerOptions Json { get; } = CreateJson();
 
@@ -139,6 +142,12 @@ public sealed record HeartbeatRequest
     /// <summary>The host's own addresses (for players behind the same router).</summary>
     public IReadOnlyList<string> LanAddresses { get; init; } = [];
 
+    /// <summary>The fingerprint of the key the host proves itself with (<see cref="HostIdentity"/>), or null from older hosts.</summary>
+    public string? HostKey { get; init; }
+
+    /// <summary>More outside addresses of the host ("ip:port"): a router's port mapping and its IPv6 addresses.</summary>
+    public IReadOnlyList<string> Candidates { get; init; } = [];
+
     public string Map { get; init; } = string.Empty;
 
     public int Mode { get; init; }
@@ -163,6 +172,12 @@ public sealed record HeartbeatRequest
 
     /// <summary>False keeps the server off the public list (still joinable by its id or address).</summary>
     public bool Listed { get; init; } = true;
+
+    /// <summary>
+    /// The master gives nobody outside the host's own network its address: players come through the relay only. A master
+    /// from before this ignores it.
+    /// </summary>
+    public bool HideAddress { get; init; }
 
     /// <summary>The host registers with the introducer for NAT punches.</summary>
     public bool NatPunch { get; init; } = true;
@@ -374,7 +389,7 @@ public sealed record ServerListResponse
 
 /// <summary>
 /// How to join one server: its direct address, a NAT punch token for the introducer, and a relay token, each when the
-/// master offers it; the client tries them in the order the reachability suggests.
+/// master offers it; the client tries them at the same time.
 /// </summary>
 public sealed record JoinResponse
 {
@@ -385,6 +400,12 @@ public sealed record JoinResponse
 
     /// <summary>"ip:port" of the host on its own network (tried first when the asker shares the host's public address).</summary>
     public IReadOnlyList<string> LanAddresses { get; init; } = [];
+
+    /// <summary>The host's fingerprint as it registered, so the player's game accepts no other server; null when the host or the master is older.</summary>
+    public string? HostKey { get; init; }
+
+    /// <summary>More outside addresses of the host, tried beside <see cref="Direct"/>.</summary>
+    public IReadOnlyList<string> Candidates { get; init; } = [];
 
     /// <summary>True when the asker and the host have the same public address (same router).</summary>
     public bool SameNetwork { get; init; }

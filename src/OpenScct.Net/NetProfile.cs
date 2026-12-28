@@ -35,7 +35,8 @@ public static class NetProfiles
 
     /// <summary>
     /// Both profiles use explicit pawn snapshots and independent budgets. The rate preset determines the
-    /// replication passes against which the update frequency gate is evaluated.
+    /// replication passes against which the update frequency gate is evaluated. Enhanced also replaces the decoded
+    /// CONF* law and MaxClientRate with <see cref="RateControl"/> and <see cref="K.EnhancedMaxClientRate"/>.
     /// </summary>
     public static NetDriverSettings Apply(NetDriverSettings net, NetProfile profile, int netRate) =>
         net with
@@ -44,7 +45,12 @@ public static class NetProfiles
             NetServerMaxTickRate = netRate,
             LanServerMaxTickRate = netRate,
             PawnProxies = PawnProxyMode.Snapshots,
+            RateControl = profile == NetProfile.Enhanced ? RateControlMode.Congestion : net.RateControl,
+            MaxClientRate = profile == NetProfile.Enhanced && !net.HasMaxClientRate ? K.EnhancedMaxClientRate : net.MaxClientRate,
         };
+
+    /// <summary>A client's driver settings: its upload is steered by what its link shows, whatever the server's profile.</summary>
+    public static NetDriverSettings ApplyClient(NetDriverSettings net) => net with { RateControl = RateControlMode.Congestion };
 
     /// <summary>Parses <c>stock</c> or <c>enhanced</c> (any case).</summary>
     public static bool TryParse(string? text, out NetProfile profile)

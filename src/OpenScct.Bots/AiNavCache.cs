@@ -61,8 +61,20 @@ public sealed class AiNavCache
         return string.IsNullOrEmpty(local) ? string.Empty : Path.Combine(local, "SVM", "ai-nav");
     }
 
-    /// <summary>The graph of <paramref name="map"/> for a spy (traversal links) or a merc.</summary>
-    public NavGraph Get(MapInfo map, bool spy, byte activationMask) => GetGraph(map, spy, activationMask).Graph;
+    /// <summary>
+    /// The graph of <paramref name="map"/> for a spy (traversal links) or a merc, with the short climbs a stored graph
+    /// lacks (<see cref="NavHops"/>).
+    /// </summary>
+    public NavGraph Get(MapInfo map, bool spy, byte activationMask)
+    {
+        NavGraph graph = GetGraph(map, spy, activationMask).Graph;
+        var ges = new List<GERecord>(map.Physics!.GEs.Count);
+        for (int i = 0; i < map.Physics.GEs.Count; i++) ges.Add(map.Physics.GEs[i]);
+        lock (map.Physics.Collision)
+        {
+            return NavHops.Add(graph, map.Physics.Collision, ges, activationMask);
+        }
+    }
 
     private (NavGraph Graph, bool Built) GetGraph(MapInfo map, bool spy, byte activationMask, Func<MapInfo>? reload = null)
     {

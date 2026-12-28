@@ -35,7 +35,7 @@ public static class GadgetNetReceive
                 cam.SpawnGaz();
                 return true;
             case "AskServerGiveObjectToPawn" when target is SGadget gad:
-                PC.AskServerGiveObjectToPawn(gad, c.Actor1 as SBasePawn, c.Int1);
+                OwnerGadgetCalls.Give(PC, gad, c.Actor1 as SBasePawn);
                 return true;
             case "ServerStickyCamGas":
                 PC.ServerStickyCamGas(c.Int1, c.Int2);
@@ -44,49 +44,54 @@ public static class GadgetNetReceive
                 PC.ServerSpawnStickyCam(target as SGadStickyCam, new ClassRef(c.Name1.ToString()), c.Vector1, c.Rotation, c.Int1, c.Actor1);
                 return true;
             case "ServerUpdateOrientableRotation":
-                PC.ServerUpdateOrientableRotation(c.Actor1 as SOrientableObject, c.Int1, c.Int2);
+                if (OwnsView(PC, c.Actor1)) PC.ServerUpdateOrientableRotation(c.Actor1 as SOrientableObject, c.Int1, c.Int2);
                 return true;
             case "UseCamNetwork":
                 PC.UseCamNetwork(c.Int1, c.Bool1);
                 return true;
             case "CamNetworkSetFovOnServer":
-                PC.CamNetworkSetFovOnServer(c.Actor1 as SStickyCam, c.Float1);
+                if (OwnsView(PC, c.Actor1) && c.Actor1 is SStickyCam zoomed)
+                    PC.CamNetworkSetFovOnServer(zoomed, SvmMath.Clamp(c.Float1, zoomed.fMinFOV, SvmMath.Max(zoomed.fMaxFOV, PC.DefaultFOV)));
                 return true;
             case "CamFire":
-                PC.CamFire(c.Float1, c.Actor1 as SCamNetwork);
+                // No part of the game sends this: the camera's gun is not in the released game.
+                OwnerCallGuard.Refuse(PC, OwnerCheck.Camera);
                 return true;
             case "CamNetworkSwitchVisionModeOnServer" when target is SBasePawn pawn:
-                PawnGadgets.CamNetworkSwitchVisionModeOnServer(pawn, c.Actor1 as SCamNetwork, c.Int1);
+                if (OwnsView(PC, c.Actor1)) PawnGadgets.CamNetworkSwitchVisionModeOnServer(pawn, c.Actor1 as SCamNetwork, c.Int1);
                 return true;
             case "SetGasMaskUseOnServer" when target is SBasePawn pawn:
                 PawnGadgets.SetGasMaskUseOnServer(pawn, c.Bool1);
                 return true;
             case "SetDesiredGlassValue" when target is SBasePawn pawn:
-                PawnVision.SetDesiredGlassValue(pawn, (byte)c.Int1, c.Float1, c.Int2);
+                PawnVision.SetDesiredGlassValue(pawn, (byte)c.Int1, OwnerGadgetCalls.GlassSeconds(c.Float1), c.Int2);
                 return true;
             case "SetPerturbationGlass" when target is SBasePawn pawn:
-                PawnVision.SetPerturbationGlass(pawn, c.Float1, c.Vector1.X, c.Int2);
+                PawnVision.SetPerturbationGlass(pawn, OwnerGadgetCalls.GlassSeconds(c.Float1), c.Vector1.X, c.Int2);
                 return true;
-            case "SetAmbientSoundOnServer" when target is SGadGasMask mask && c.Actor1 is SBasePawn wearer:
+            case "SetAmbientSoundOnServer" when target is SGadGasMask mask && ReferenceEquals(c.Actor1, PC.Pawn) && c.Actor1 is SBasePawn wearer:
                 mask.SetAmbientSoundOnServer(wearer, (byte)c.Int1);
                 return true;
             case "AskServerToRemoveOldestMine" when target is SGadMultiMinesLauncher launcher:
-                launcher.AskServerToRemoveOldestMine(c.Actor1, (byte)c.Int1, c.Bool1);
+                launcher.AskServerToRemoveOldestMine(PC, (byte)c.Int1, c.Bool1);
                 return true;
             case "SpawnMine" when target is SGadMultiMinesLauncher launcher && c.Actor1 is Pawn placer:
-                launcher.SpawnMine(new ClassRef(c.Name1.ToString()), placer, c.Vector1, c.Rotation);
+                OwnerGadgetCalls.SpawnMine(launcher, placer, new ClassRef(c.Name1.ToString()), c.Vector1, c.Rotation);
                 return true;
-            case "SpawnNoiseEmitter" when target is SGadNoiseEmitter snare && c.Actor1 is Pawn shooter &&
-                ReferenceEquals(shooter, snare.OwnerPawn):
-                snare.SpawnNoiseEmitter(new ClassRef(c.Name1.ToString()), shooter, c.Vector1, c.Rotation, c.Actor2);
+            case "SpawnNoiseEmitter" when target is SGadNoiseEmitter snare && c.Actor1 is Pawn shooter:
+                OwnerGadgetCalls.SpawnNoiseEmitter(snare, shooter, new ClassRef(c.Name1.ToString()), c.Vector1, c.Rotation, c.Actor2);
                 return true;
             case "ThrowBullet" when target is SSpyBulletLauncher launcher:
-                launcher.ThrowBullet(c.Vector1, c.Vector2);
+                OwnerGadgetCalls.ThrowBullet(launcher, c.Vector1, c.Vector2);
                 return true;
         }
 
         return false;
     }
+
+    // A camera shot to pieces while the call was under way is null or on its way out: nothing to do.
+    private static bool OwnsView(SPlayerController pc, Actor? camera) => camera is { bDeleteMe: false } &&
+        (OwnerGadgetCalls.Uses(pc.SBPawn, camera) || OwnerCallGuard.Refuse(pc, OwnerCheck.Camera));
 
     /// <summary>A server-to-owner call; <paramref name="PC"/> is the owner's copy of the controller.</summary>
     public static bool FromServer(SPlayerController PC, in CombatCall c)

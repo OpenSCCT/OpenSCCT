@@ -93,6 +93,20 @@ public sealed class CompositeTransport : ITransport
             : null;
     }
 
+    public void Admit(EndpointId endpoint)
+    {
+        if (Resolve(endpoint) is var (transport, inner))
+        {
+            transport.Admit(inner);
+        }
+    }
+
+    public int LoadingBeats(EndpointId endpoint) =>
+        Resolve(endpoint) is var (transport, inner) ? transport.LoadingBeats(inner) : 0;
+
+    public long LinkRoundTripMicros(EndpointId endpoint) =>
+        Resolve(endpoint) is var (transport, inner) ? transport.LinkRoundTripMicros(inner) : -1;
+
     /// <summary>The inner transport an endpoint belongs to, and its id there.</summary>
     public (ITransport Transport, EndpointId Inner)? Resolve(EndpointId endpoint)
     {

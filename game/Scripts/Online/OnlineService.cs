@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using OpenScct.Core;
 using OpenScct.Net;
+using OpenScct.Net.Discovery;
 using OpenScct.Net.Cosmetics;
 using OpenScct.Server;
 using OpenScct.Server.Online;
@@ -118,6 +119,7 @@ public partial class OnlineService : Node
     {
         PlayerName = AccountSettings.Current.AccountName ?? SettingsStore.Current.PlayerName,
         InstallId = OnlineSettings.Current.InstallId,
+        KnownHosts = new KnownHosts(KnownHosts.DefaultPath),
         Key = OnlineSettings.Current.Key,
         Password = password,
         HostKey = hostKey,
@@ -149,6 +151,14 @@ public partial class OnlineService : Node
         AccountService.Get(GetTree()).PrepareAppearance(() => JoinPrepared(target, password, ticket, masterId, team));
     }
 
+    /// <summary>How long a round tries to get its connection back before it gives up.</summary>
+    private const float ReconnectSeconds = 60f;
+
+    /// <summary>Asks the master for the way to a listed server again: the tokens of the first join are used up.</summary>
+    private static Func<System.Threading.Tasks.Task<JoinTarget>>? RouteOf(string? masterId) => masterId is { Length: > 0 } id && AccountService.HasMaster
+        ? async () => JoinTarget.FromJoin(await AccountService.Call(c => c.JoinAsync(id)).ConfigureAwait(false), OnlineSettings.Current.Path)
+        : null;
+
     private void JoinPrepared(JoinTarget target, string? password, string? ticket, string? masterId, int team)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -156,7 +166,10 @@ public partial class OnlineService : Node
         LastError = null;
         _visitMasterId = masterId ?? target.MasterId;
         _visitPassword = password;
-        StartVisit(new OnlineClient(target, ClientSettings(password, ticket: ticket) with { PreferredTeam = team }, _clock.NowMicroseconds));
+        StartVisit(new OnlineClient(target, ClientSettings(password, ticket: ticket) with
+        {
+            PreferredTeam = team, ReconnectSeconds = ReconnectSeconds, RefreshTarget = RouteOf(_visitMasterId),
+        }, _clock.NowMicroseconds));
     }
 
     /// <summary>True while the visit is a hub pad's match (its end goes back to the hub, not to the main menu).</summary>
@@ -186,7 +199,10 @@ public partial class OnlineService : Node
         _hubDemoWaitStarted = -1;
         // Team 255 watches as a spectator; the ticket (a match on the hub's master) brings the account's name.
         int preferred = team == SessionProtocol.SpectatorTeam ? team : team == 1 ? 1 : 0;
-        StartVisit(new OnlineClient(target, ClientSettings(password, ticket: ticket) with { PreferredTeam = preferred }, _clock.NowMicroseconds));
+        StartVisit(new OnlineClient(target, ClientSettings(password, ticket: ticket) with
+        {
+            PreferredTeam = preferred, ReconnectSeconds = ReconnectSeconds, RefreshTarget = RouteOf(target.MasterId),
+        }, _clock.NowMicroseconds));
     }
 
     /// <summary>Ends a hub match's visit and hands back to the hub.</summary>
@@ -251,6 +267,7 @@ public partial class OnlineService : Node
 
         try
         {
+            ClosingHosts.Wait();
             Hosting = ListenHost.Start(request, ServerMaps(), Classes);
         }
         catch (InvalidOperationException e)
@@ -326,7 +343,7 @@ public partial class OnlineService : Node
         if (Hosting is { } host)
         {
             Hosting = null;
-            host.Dispose();
+            ClosingHosts.Close(host);
         }
     }
 
@@ -464,6 +481,7 @@ public partial class OnlineService : Node
                 Leave();
                 break;
             case OnlineClientState.Travelling:
+            case OnlineClientState.Connecting when client.Reconnecting:
                 StopRound();
                 FrontEnd.ShowConnecting(tree, this);
                 break;
@@ -574,5 +592,9 @@ public partial class OnlineService : Node
         }
     }
 
-    public override void _ExitTree() => EndVisit();
+    public override void _ExitTree()
+    {
+        EndVisit();
+        ClosingHosts.Wait();
+    }
 }

@@ -44,8 +44,28 @@ public sealed class PlayerKey
     public static string ChallengeText(string nonce, uint salt) =>
         string.Create(CultureInfo.InvariantCulture, $"OpenSCCT join|{nonce}|{salt:x8}");
 
-    /// <summary>The answer to a server's join challenge: "publickey signature".</summary>
-    public string AnswerChallenge(string nonce, uint salt) => PublicKey + " " + Sign(ChallengeText(nonce, salt));
+    /// <summary>
+    /// How a challenge starts whose answer must also name the server it is for (<see cref="KeyAudience"/>). A game from
+    /// before that signs the whole challenge as it comes, which its server still takes. A game that knows the prefix
+    /// never signs such a challenge without the audience.
+    /// </summary>
+    public const string BoundPrefix = "2:";
+
+    /// <summary>The text signed for a challenge with <see cref="BoundPrefix"/>.</summary>
+    public static string BoundText(string nonce, uint salt, KeyAudience audience) =>
+        string.Create(CultureInfo.InvariantCulture, $"OpenSCCT join 2|{nonce}|{salt:x8}|{audience.ServerId}|{audience.Address}");
+
+    /// <summary>
+    /// The answer to a server's join challenge: "publickey signature", and for a bound challenge the audience after it
+    /// ("serverid address").
+    /// </summary>
+    public string AnswerChallenge(string nonce, uint salt, KeyAudience audience)
+    {
+        ArgumentNullException.ThrowIfNull(nonce);
+        return nonce.StartsWith(BoundPrefix, StringComparison.Ordinal)
+            ? PublicKey + " " + Sign(BoundText(nonce, salt, audience)) + " " + audience.ServerId + " " + audience.Address
+            : PublicKey + " " + Sign(ChallengeText(nonce, salt));
+    }
 
     public string Sign(string message)
     {
@@ -83,25 +103,33 @@ public sealed class PlayerKey
 
     /// <summary>
     /// Checks a join challenge's answer (<see cref="AnswerChallenge"/>): the proven public key, or null with the reason.
-    /// An empty answer is a client without a key: null with an empty reason.
+    /// An empty answer is a client without a key: null with an empty reason. <paramref name="audience"/> is the server
+    /// the player meant, or null from a game that does not say.
     /// </summary>
-    public static string? CheckAnswer(string? answer, string nonce, uint salt, out string problem)
+    public static string? CheckAnswer(string? answer, string nonce, uint salt, out string problem, out KeyAudience? audience)
     {
         problem = string.Empty;
+        audience = null;
         string text = answer?.Trim() ?? string.Empty;
         if (text.Length == 0)
         {
             return null;
         }
 
-        int space = text.IndexOf(' ', StringComparison.Ordinal);
-        if (space <= 0 || !Verify(text[..space], ChallengeText(nonce, salt), text[(space + 1)..]))
+        string[] parts = text.Split(' ');
+        if (parts.Length == 4)
+        {
+            audience = new KeyAudience(parts[2], parts[3]);
+        }
+
+        if (parts.Length is not (2 or 4) ||
+            !Verify(parts[0], audience is { } named ? BoundText(nonce, salt, named) : ChallengeText(nonce, salt), parts[1]))
         {
             problem = "The player key check failed.";
             return null;
         }
 
-        return text[..space];
+        return parts[0];
     }
 
     /// <summary>A short form of a public key for logs and the admin's lists (its first 12 characters).</summary>

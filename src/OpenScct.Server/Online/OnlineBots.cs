@@ -46,7 +46,9 @@ public interface IOnlineBotRunner : IDisposable
     bool Stopped { get; set; }
     PlayerController? Add(OnlineBot bot);
     void Remove(int id);
-    bool ChangeTeam(int id, byte team);
+
+    /// <summary>Moves the bot with this id to <see cref="OnlineBot.Team"/> and gives it the skill, style and kit named here.</summary>
+    bool ChangeTeam(OnlineBot bot);
 }
 
 /// <summary>

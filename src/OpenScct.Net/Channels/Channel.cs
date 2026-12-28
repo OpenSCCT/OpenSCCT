@@ -140,12 +140,6 @@ public abstract class Channel
 
     private void Queue(FInBunch bunch)
     {
-        if (NumInRec >= K.RELIABLE_BUFFER)
-        {
-            Connection.Close("Too many reliable bunches queued");
-            return;
-        }
-
         NetConnection connection = Connection;
         int last = connection.InReliable[ChIndex];
         int delta = NetConnection.ReliableSeqDiff(bunch.ChSequence, last);
@@ -166,6 +160,13 @@ public abstract class Channel
 
             prev = at;
             at = at.Next;
+        }
+
+        if (NumInRec >= K.ReliableWindow || (connection.Driver.IsServer && connection.QueuedBunches >= K.MaxQueuedBunches))
+        {
+            connection.Driver.Guards.Count(NetGuard.LinkReliableQueue);
+            connection.Close("Too many reliable bunches queued");
+            return;
         }
 
         QueuedBunch queued = connection.RentQueued(bunch);

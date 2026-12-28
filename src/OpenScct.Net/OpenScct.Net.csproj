@@ -12,5 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="OpenScct.Net.Tests" />
+    <InternalsVisibleTo Include="OpenScct.Integration.Tests" />
   </ItemGroup>
 </Project>

@@ -32,7 +32,9 @@ Never reorder or reuse these. Saved files, account records and older programs re
 
 ## Older programs
 
-The protocol hash is the same as in 0.8.172, so both versions can join each other.
+The removal itself left the protocol hash of 0.8.172 as it was. The movement format `move-commands-15`
+(docs/NETCODE.md) changed it later. Since then these older programs are refused when they join. The rules below describe
+the releases in between and stay in the code.
 
 - **An older client on a new server** gets an original gun, whatever it asks for. The server always sends
   `?SvmSidearms=0?SvmRifles=0`, because 0.8.172 reads a missing option as on. `SWeaponDefense.AttachmentMask` carries

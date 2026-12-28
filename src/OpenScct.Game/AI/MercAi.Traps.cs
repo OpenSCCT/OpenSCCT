@@ -538,6 +538,50 @@ public sealed partial class MercAi
         return true;
     }
 
+    /// <summary>A team mate on his feet is nearer to <paramref name="place"/>: that one goes.</summary>
+    private bool MateNearerTo(FVector place)
+    {
+        float mine = (place - Pawn.Location).SizeSquared();
+        foreach (SPAWNDEFENSE mate in World.Level.DynamicActors<SPAWNDEFENSE>())
+        {
+            if (!ReferenceEquals(mate, Pawn) && mate is { bDeleteMe: false, Health: > 0, bSleeping: false, bLyingOnGround: false } &&
+                (place - mate.Location).SizeSquared() < mine) return true;
+        }
+
+        return false;
+    }
+
+    private const float MineLookSeconds = 14f;
+
+    private FVector _mineBlown;
+    private float _mineBlownAt = -100f;
+
+    /// <summary>A mine going off is a loud, plain sound: he notes the place when it reaches his ears.</summary>
+    private void HearMines(float now)
+    {
+        foreach (AiNoise noise in World.Noise.Noises)
+        {
+            if (noise.Source is not SMines { bExploding: true } ||
+                AiNoiseBoard.Heard(World, in noise, AiSight.Eye(Pawn), Difficulty) <= 0f) continue;
+            _mineBlown = noise.Location;
+            _mineBlownAt = now;
+        }
+    }
+
+    /// <summary>The place of a mine heard going off, until he has been there and looked round.</summary>
+    private FVector? MineToLookAt(float now)
+    {
+        if (now - _mineBlownAt > MineLookSeconds || Difficulty.Teamwork > .3f && MateNearerTo(_mineBlown)) return null;
+        if (Goal == GInvestigate && _investigateArrived >= 0f && now - _investigateArrived > 3f &&
+            NavFollower.Horizontal(_investigate - _mineBlown) < 100f)
+        {
+            _mineBlownAt = -100f;
+            return null;
+        }
+
+        return _mineBlown;
+    }
+
     private bool ChooseTrap()
     {
         _trapLauncher = null;

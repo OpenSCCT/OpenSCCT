@@ -74,6 +74,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     public long DeltaSnapshotsSent { get; private set; }
     /// <summary>Client: deltas whose baseline was not here. Always 0 unless the acknowledgement rule is broken.</summary>
     public long MissingBaselines => _driver.Guards[NetGuard.SnapshotBaselineMissing];
+    /// <summary>Client: snapshots taken in after a newer one.</summary>
+    public long LateSnapshots { get; private set; }
     /// <summary>Tests and tools: send every snapshot whole.</summary>
     internal bool FullSnapshots { get; set; }
     /// <summary>Server: tells which enemies are behind walls; null sends everybody.</summary>
@@ -162,7 +164,7 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     public static RepExtension CreateExtension()
     {
         var ext = new RepExtension();
-        ext.Functions.Add(new(Snapshot, false, false, "pawn-snapshot-23", ReceiveSnapshot));
+        ext.Functions.Add(new(Snapshot, false, false, "pawn-snapshot-24", ReceiveSnapshot) { AcceptReordered = true });
         ext.Functions.Add(new(Animation, true, false, "pawn-animation-5", ReceiveAnimation));
         ext.Functions.Add(new(Presentation, true, false, "pawn-presentation-8", ReceivePresentation));
         ext.Functions.Add(new(Unseen, true, false, "pawn-unseen-1", ReceiveUnseen));
@@ -484,6 +486,11 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     internal static bool Gone(ActorChannel channel) => channel.Closing || channel.Connection.State == EConnectionState.USOCK_Closed ||
         channel.Released;
 
+    /// <summary>Ticks since this viewer was last sent a snapshot of <paramref name="pawn"/>; long.MaxValue before the first.</summary>
+    public long SnapshotAge(SBasePawn pawn, ActorChannel channel) =>
+        _tracks.TryGetValue(pawn, out Track? t) && _viewers.TryGetValue(channel, out Viewer? viewer) && viewer.SnapshotTick >= 0
+            ? t.Newest - viewer.SnapshotTick : long.MaxValue;
+
     public void Send(SBasePawn pawn, NetConnection connection, int snapshotInterval = 2)
     {
         pawn.bCompressedPosition = true;
@@ -785,7 +792,10 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         if (actor is not SBasePawn pawn || connection.Driver.World?.Level.GetService<PawnStateReplication>() is not { } stream) return;
         Track t = stream.Get(pawn);
         ReadSnapshotHeader(r, t, connection, out uint epoch, out long tick, out long baselineTick);
-        bool accept = epoch >= t.Epoch && (epoch > t.Epoch || tick > t.Newest);
+        // One that was overtaken fills its place in the history. The server may use it as a baseline, since its packet
+        // is acknowledged. Too old for the ring is too old for a baseline as well.
+        Frame frame = t.Frames[Slot(tick)];
+        bool accept = epoch > t.Epoch || epoch == t.Epoch && tick != t.Newest && tick > t.Newest - History && frame.Tick <= tick;
         if (!accept)
         {
             // Always consume a stale call: other calls may follow in the same actor bunch. A delta is always alone.
@@ -797,24 +807,29 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         Frame? baseline = baselineTick < 0 ? null : t.Frames[Slot(baselineTick)];
         if (baseline is not null && (baseline.Tick != baselineTick || baseline.Epoch != epoch))
         {
-            // Cannot happen while an acknowledgement means "processed"; the next whole snapshot repairs it.
-            stream._driver.Guards.Count(NetGuard.SnapshotBaselineMissing); r.Skip(r.BitsLeft);
+            // A baseline already overwritten makes this one too old to matter. One that never came cannot happen while
+            // an acknowledgement means "taken in"; the next whole snapshot repairs it.
+            if (baseline.Epoch != epoch || baseline.Tick < baselineTick) stream._driver.Guards.Count(NetGuard.SnapshotBaselineMissing);
+            r.Skip(r.BitsLeft);
             return;
         }
-        Frame frame = t.Frames[Slot(tick)];
         ReadFrame(r, frame, baseline, connection, pawn, t, tick);
         if (r.IsError) return;
         frame.Tick = tick; frame.Epoch = epoch;
-        // Gameplay readers such as the disk-carrier radar use the last server velocity, not the delayed
-        // presentation velocity. Keep this contract shared with the legacy proxy sample receiver.
-        pawn.ReceivedVelocity = frame.Motion.Velocity;
-        t.ShockLocalReset = pawn.NetworkResetId;
         for (int i = 0; i < frame.Pose.Length; i++)
         {
             NetworkAnimChannel c = frame.Pose[i];
             t.Channels[i].Push(new Phase { Tick = tick, Revision = frame.Revisions[i], Frame = c.Frame, Rate = c.Rate, Alpha = c.Alpha, Tween = c.TweenWeight, Snapshot = true });
         }
-        t.Motion.Recover(tick, MeshAnchorMotion(frame)); t.Newest = tick; stream.SnapshotsReceived++;
+        t.Motion.Recover(tick, MeshAnchorMotion(frame)); stream.SnapshotsReceived++;
+        if (tick > t.Newest)
+        {
+            t.Newest = tick; t.ShockLocalReset = pawn.NetworkResetId;
+            // Gameplay readers such as the disk-carrier radar use the last server velocity, not the delayed
+            // presentation velocity. Keep this contract shared with the legacy proxy sample receiver.
+            pawn.ReceivedVelocity = frame.Motion.Velocity;
+        }
+        else stream.LateSnapshots++;
         stream.SnapshotRead?.Invoke(pawn, tick);
     }
 

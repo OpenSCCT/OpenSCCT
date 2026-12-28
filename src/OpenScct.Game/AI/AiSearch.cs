@@ -16,6 +16,7 @@ public sealed class AiSearch
         public FVector Floor { get; } = floor;
         public float Evidence;
         public bool Visited;
+        public bool Cleared;
     }
 
     private readonly AiWorld _world;
@@ -29,7 +30,9 @@ public sealed class AiSearch
     private float _evidenceTime = -100f;
     private FVector _origin;
     private float _retryAfter;
-    private float _started;
+    private float _looked, _walked;
+    private float _countedAt;
+    private bool _arrived;
     private float _radius;
     private float _nextLook;
     private float _nextChoice;
@@ -48,6 +51,22 @@ public sealed class AiSearch
     public int Plans { get; private set; }
 
     public bool Finished { get; private set; }
+
+    /// <summary>When the last search ended or was given up, and the place it was about.</summary>
+    public float FinishedAt { get; private set; } = -100f;
+
+    public FVector Origin => _origin;
+
+    /// <summary>The floors of the last search he did not get a proper look at (dark, behind something, not reached).</summary>
+    public void Unsearched(List<FVector> into)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+        into.Clear();
+        foreach (Site site in _sites)
+        {
+            if (!site.Cleared) into.Add(site.Floor);
+        }
+    }
 
     /// <summary>An exhausted location is retried only after a pause and a fresh report, or a displaced observation.</summary>
     public bool CanSearch(AiContact contact, float now) => !Finished || !ReferenceEquals(contact, _contact) ||
@@ -73,7 +92,9 @@ public sealed class AiSearch
             _contact = contact;
             _evidenceTime = contact.Time;
             _origin = contact.Position;
-            _started = now;
+            _looked = _walked = 0f;
+            _countedAt = now;
+            _arrived = false;
             _nextLook = now + 0.2f;
             _nextChoice = now;
             _inspectionsAtStart = Inspections;
@@ -87,7 +108,8 @@ public sealed class AiSearch
             return false;
         }
 
-        if (now - _started >= difficulty.SearchSeconds)
+        CountTime(observer, now);
+        if (_looked >= difficulty.SearchSeconds)
         {
             Finish(contact, now);
             return false;
@@ -167,6 +189,36 @@ public sealed class AiSearch
         return true;
     }
 
+    /// <summary>
+    /// The search time runs while he is at the place or stands; the walk there does not count, up to a cap. The time
+    /// something else took him off the search (no call for a while) counts whole.
+    /// </summary>
+    private void CountTime(SBasePawn observer, float now)
+    {
+        float passed = SvmMath.Max(0f, now - _countedAt);
+        _countedAt = now;
+        FVector feet = NavFollower.Feet(observer);
+        _arrived |= (feet - _origin).Size() < ArriveRadius || _goal is { } goal && (feet - goal.Floor).Size() < 100f ||
+            Inspections > _inspectionsAtStart;
+        if (!_arrived && passed < 0.5f && _walked < WalkSeconds && NavFollower.Horizontal(observer.Velocity) > AiK.RunSpeed * 0.25f)
+        {
+            _walked += passed;
+        }
+        else
+        {
+            _looked += passed;
+        }
+    }
+
+    /// <summary>He has arrived this near the last known place, and a walk there is left out of the search time for this long at most.</summary>
+    private const float ArriveRadius = 300f, WalkSeconds = 20f;
+
+    /// <summary>He goes back to other things with the trail gone cold: as good as a search that ended, if he got there.</summary>
+    public void GiveUp(float now)
+    {
+        if (_contact is not null && !Finished && _arrived) FinishedAt = now;
+    }
+
     /// <summary>Move on after a failed route or prolonged visit, without claiming to have seen through darkness.</summary>
     public void SkipGoal()
     {
@@ -179,6 +231,7 @@ public sealed class AiSearch
     private void Finish(AiContact contact, float now)
     {
         Finished = true;
+        FinishedAt = now;
         _evidenceTime = contact.Time;
         _retryAfter = now + 3f;
         // Apply once per search, rather than the old 0.3 multiplier every frame after four seconds.
@@ -217,6 +270,7 @@ public sealed class AiSearch
             if (site.Evidence >= difficulty.SpotSeconds)
             {
                 Visit(site);
+                site.Cleared = true;
                 Inspections++;
             }
         }

@@ -69,8 +69,19 @@ internal sealed class ReliableBunch
     public bool bOpen;
     public bool bClose;
     public ushort PacketSeq;
+
+    /// <summary>The packet of the send before the newest one: its acknowledgement still counts.</summary>
+    public ushort PreviousPacketSeq;
+    public bool HasPreviousPacket;
+    public long SentAt;
+    public int Sends;
     public bool Acked;
     public bool NeedsResend;
+
+    /// <summary>The newest packet that carries an early copy of this bunch (<see cref="NetConnection.RepeatReliable"/>).</summary>
+    public ushort RepeatSeq;
+    public bool HasRepeat;
+    public byte Repeats;
 }
 
 /// <summary>A reliable bunch that arrived ahead of a gap, held until the bunches before it arrive.</summary>

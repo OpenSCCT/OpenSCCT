@@ -55,6 +55,7 @@ public partial class SPlayerController
     {
         if (IsRemotePlayer)
         {
+            AllowBlastFlight();
             CombatNet.ClientCall(this, new CombatCall(SNAME_TellClientToStickyBlast) { Actor1 = Other });
             return;
         }

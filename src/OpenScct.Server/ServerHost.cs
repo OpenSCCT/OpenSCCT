@@ -142,6 +142,13 @@ public sealed class PlayerSlot
     /// <summary>Free for the code that owns the session (an online session keeps its player record here).</summary>
     public object? Tag { get; set; }
 
+    /// <summary>When the player logged in, and the last loading beat (<see cref="ITransport.LoadingBeats"/>) of his load, or -1.</summary>
+    internal long LoginTime { get; init; }
+
+    internal long LastBeat { get; set; } = -1;
+
+    internal int Beats { get; set; }
+
     internal bool SupportsTeamPings { get; set; }
     internal long NextTeamPingTick { get; set; }
 }
@@ -297,6 +304,9 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
     /// <summary>Text lines received from clients, oldest first.</summary>
     public IReadOnlyList<string> ReceivedTexts => _texts;
 
+    /// <summary>Lines kept in <see cref="ReceivedTexts"/>.</summary>
+    public const int MaxReceivedTexts = 256;
+
     /// <summary>Replication flushes so far.</summary>
     public long FlushCount { get; private set; }
 
@@ -349,6 +359,9 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
     /// </summary>
     public bool KeyChallenge { get; set; }
 
+    /// <summary>Whether the server a player's key answer names is this one; null takes every answer.</summary>
+    public Func<NetConnection, Online.KeyAudience, bool>? KeyAudienceCheck { get; set; }
+
     /// <summary>A Hello waiting for the answer to its key challenge (kept in the connection's UserData).</summary>
     private sealed record PendingHello(string Name, string Options, int NetSpeed, string Nonce);
 
@@ -385,11 +398,7 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
         DeviceEvents?.RelayTick(World);
         StartGate?.Tick(PendingClients());
         Scoreboards.Tick(nowMicros);
-        foreach (PlayerSlot player in _players)
-        {
-            if (player.Controller?.PlayerReplicationInfo?.bWaitingPlayer == true)
-                player.Connection.ReceiveTimeoutNotBeforeMicros = 0;
-        }
+        FollowLoads(nowMicros);
         CloseExpiredRejections(nowMicros);
         Recorder?.Scan();
         _flushAccumulator += NetRate;
@@ -398,10 +407,13 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
             _flushAccumulator -= Sim.Hz;
             long flushStarted = TickTimes.Mark();
             if (Driver.Settings.PawnProxies == PawnProxyMode.Snapshots) Driver.ReplicatePriorityOwners();
+            // Pawns, sounds and effects go first and leave the map's actors their share of each client's budget.
+            Driver.WritingPresentation = true;
             ProxySender?.Pass(World.Level);
             World.Level.GetService<PawnSoundReplication>()?.Flush(World.TickCount);
             if (OpenScct.Game.Equipment.ResponsiveSmokeWorld.IsEnabled(World.Level))
                 ResponsiveSmokeReplication.For(Driver).Flush();
+            Driver.WritingPresentation = false;
             Driver.TickFlush(nowMicros, replicate: true);
             Recorder?.CaptureCheckpoint();
             Combat?.Pump();
@@ -411,6 +423,55 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
 
         TickTimes.Add(TickTimes.MillisecondsSince(started), flushMs);
     }
+
+    /// <summary>A player may load for this long while his game keeps saying so.</summary>
+    public const int MaxLoadSeconds = 300;
+
+    /// <summary>A load counts as going on for this long after its last beat (they come once a second, and some get lost).</summary>
+    private const long BeatFreshMicros = 10_000_000;
+
+    /// <summary>
+    /// A player whose map is loading is silent, since the load holds his game's thread. He is given
+    /// <see cref="ServerSettings.SceneLoadTimeoutSeconds"/>, and as much again after each loading beat up to
+    /// <see cref="MaxLoadSeconds"/>. Once he stands in the map the usual limit is back.
+    /// </summary>
+    private void FollowLoads(long now)
+    {
+        foreach (PlayerSlot player in _players)
+        {
+            NetConnection connection = player.Connection;
+            if (player.Controller?.PlayerReplicationInfo?.bWaitingPlayer == true)
+            {
+                connection.ReceiveTimeoutNotBeforeMicros = 0;
+                continue;
+            }
+
+            int beats = Driver.Transport.LoadingBeats(connection.RemoteEndpoint);
+            if (beats == player.Beats)
+            {
+                continue;
+            }
+
+            player.Beats = beats;
+            player.LastBeat = now;
+            if (connection.ReceiveTimeoutNotBeforeMicros > 0)
+            {
+                long limit = player.LoginTime + (MaxLoadSeconds * 1_000_000L);
+                long next = Math.Min(limit, now + (long)(Math.Max(0, Settings.SceneLoadTimeoutSeconds) * 1_000_000));
+                connection.ReceiveTimeoutNotBeforeMicros = Math.Max(connection.ReceiveTimeoutNotBeforeMicros, next);
+            }
+        }
+    }
+
+    /// <summary>True while a player's game says that it is still loading the map, for at most <see cref="MaxLoadSeconds"/>.</summary>
+    public bool StillLoading(PlayerSlot player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        return ReportsLoading(player) && Driver.Time - player.LoginTime < MaxLoadSeconds * 1_000_000L;
+    }
+
+    /// <summary>A loading beat came moments ago, however long the load has taken.</summary>
+    internal bool ReportsLoading(PlayerSlot player) => player.LastBeat >= 0 && Driver.Time - player.LastBeat < BeatFreshMicros;
 
     /// <summary>
     /// Runs <see cref="Tick"/> on a fixed 60 Hz schedule from <paramref name="clock"/> until cancelled, calling
@@ -575,6 +636,12 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
                     }
                     else
                     {
+                        // The newest lines only: a client could otherwise fill the server's memory with them.
+                        if (_texts.Count >= MaxReceivedTexts)
+                        {
+                            _texts.RemoveAt(0);
+                        }
+
                         _texts.Add(message.Text ?? string.Empty);
                     }
                 }
@@ -584,6 +651,17 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
     }
 
     bool INetworkNotify.NotifyAcceptingConnection(EndpointId endpoint) => AcceptingConnections;
+
+    /// <summary>Tells a player why the server lets go of him, so his game can show it.</summary>
+    void INetworkNotify.NotifyConnectionClosing(NetConnection connection, string reason)
+    {
+        if (connection.UserData is PlayerSlot && connection.State == EConnectionState.USOCK_Open)
+        {
+            // What went wrong inside the server is for its own log.
+            string told = reason.StartsWith(NetConnection.BadPacket, StringComparison.Ordinal) ? NetConnection.BadPacket : reason;
+            connection.ControlChannel?.Send(ControlMessage.TextLine(Online.SessionProtocol.Line(Online.SessionProtocol.Closing, told)));
+        }
+    }
 
     void INetworkNotify.NotifyConnectionClosed(NetConnection connection)
     {
@@ -671,7 +749,7 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
 
         if (KeyChallenge && !connection.IsLocal)
         {
-            string nonce = Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+            string nonce = Online.PlayerKey.BoundPrefix + Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
             connection.UserData = new PendingHello(name, loginOptions, hello.NetSpeed, nonce);
             connection.ControlChannel?.Send(ControlMessage.Challenge(nonce));
             return;
@@ -690,11 +768,18 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
 
         connection.UserData = null;
         string options = WithoutOption(pending.Options, "SvmKey");
-        string? key = Online.PlayerKey.CheckAnswer(answer, pending.Nonce, connection.Salt, out string problem);
+        string? key = Online.PlayerKey.CheckAnswer(answer, pending.Nonce, connection.Salt, out string problem, out Online.KeyAudience? audience);
         if (problem.Length > 0)
         {
             Reject(connection, problem, null);
             return;
+        }
+
+        if (key is not null && audience is { } meant && KeyAudienceCheck?.Invoke(connection, meant) == false)
+        {
+            // The answer was made for another server. The key does not count, and the player goes on without one: an
+            // honest player behind an unusual network must not be shut out.
+            key = null;
         }
 
         Login(connection, pending.Name, key is null ? options : options + "?SvmKey=" + key, pending.NetSpeed);
@@ -742,7 +827,9 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
         var slot = new PlayerSlot(_nextPlayerId++, name, connection)
         {
             LoginOptions = loginOptions, Address = Driver.Transport.RemoteAddress(connection.RemoteEndpoint),
+            LoginTime = Driver.Time, Beats = Driver.Transport.LoadingBeats(connection.RemoteEndpoint),
         };
+        Driver.Transport.Admit(connection.RemoteEndpoint);
         connection.UserData = slot;
         _players.Add(slot);
         if (Game is not null)

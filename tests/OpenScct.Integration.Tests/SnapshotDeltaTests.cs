@@ -27,7 +27,11 @@ public sealed class SnapshotDeltaTests
     public static readonly SimLinkProfile Far = new("150j", 150, 20, 2f, 1f, 1f, 30);
     public static readonly SimLinkProfile Worst = new("250j", 250, 40, 3f, 2f, 2f, 50);
 
-    public static SimLinkProfile Link(string name) => name switch { "0" => Clean, "66" => Home, "150" => Far, _ => Worst };
+    /// <summary>A third of the packets are overtaken, most of them by more than one.</summary>
+    public static readonly SimLinkProfile Shuffled = new("shuffled", 120, 60, 3f, 2f, 35f, 80);
+    public static readonly SimLinkProfile ShuffledOnly = new("shuffled-only", 120, 60, 0f, 0f, 35f, 80);
+
+    public static SimLinkProfile Link(string name) => name switch { "shuffled" => Shuffled, "shuffled-only" => ShuffledOnly, "0" => Clean, "66" => Home, "150" => Far, _ => Worst };
 
     /// <summary>Compares each received snapshot with its whole form.</summary>
     private sealed class Twin
@@ -72,6 +76,8 @@ public sealed class SnapshotDeltaTests
     [InlineData("66")]
     [InlineData("150")]
     [InlineData("250")]
+    [InlineData("shuffled")]
+    [InlineData("shuffled-only")]
     public void DeltasDecodeToExactlyTheWholeSnapshotInABotMatch(string link)
     {
         var clock = new VirtualClock();
@@ -85,10 +91,13 @@ public sealed class SnapshotDeltaTests
             ? match.Bots.First(b => b.Name == slot.Name).Session : null;
         var twin = new Twin(match.Server, ClientOf);
         var watched = new HashSet<ClientSession>();
+        float worstLoss = 0f;
         for (int frame = 1; frame <= 60 * Sim.Hz; frame++)
         {
             clock.AdvanceTo(VirtualClock.TickToMicroseconds(frame, Sim.Hz));
             // A client that stalls for half a second and a server that stalls for a whole one.
+            if (frame < 1200)
+                foreach (NetConnection c in match.Server.Driver.ClientConnections) worstLoss = Math.Max(worstLoss, c.Rate?.Loss ?? 0f);
             bool serverStalls = frame is >= 1800 and < 1860;
             if (!serverStalls) match.Server.Tick(clock.NowMicroseconds);
             for (int i = 0; i < match.Bots.Count; i++)
@@ -104,6 +113,11 @@ public sealed class SnapshotDeltaTests
         Assert.True(states.DeltaSnapshotsSent > states.SnapshotsSent * 0.9, $"{states.DeltaSnapshotsSent} of {states.SnapshotsSent}");
         Assert.All(match.Bots, b => Assert.Equal(0, b.Session.PawnStates!.MissingBaselines));
         Assert.True(states.SnapshotPayloadBytes < twin.WholeBytes * 0.6);
+        long late = match.Bots.Sum(b => b.Session.PawnStates!.LateSnapshots);
+        if (link.StartsWith("shuffled", StringComparison.Ordinal)) Assert.True(late > 200, $"only {late} late");
+        // Overtaken packets are no loss: well under the tenth that cuts a send rate. (Holding a third of them back by
+        // 80 ms still looks like a queue to the rate control now and then, with or without snapshots.)
+        if (link == "shuffled-only") Assert.True(worstLoss < 0.07f, $"loss {worstLoss}");
     }
 
     /// <summary>An enemy's exact health never leaves the server; a teammate's does, since the HUD shows it.</summary>
@@ -148,6 +162,8 @@ public sealed class SnapshotDeltaTests
     [InlineData("150", 3UL)]
     [InlineData("250", 4UL)]
     [InlineData("250", 5UL)]
+    [InlineData("shuffled", 6UL)]
+    [InlineData("shuffled", 7UL)]
     public void RandomBodyStatesDecodeToExactlyTheWholeSnapshot(string link, ulong seed)
     {
         using var rig = WalkerRig.Create(Link(link), seed, 1, new ServerSettings { SpawnWalkers = false }, new ClientSettings { Gameplay = true });

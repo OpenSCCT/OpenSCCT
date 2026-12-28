@@ -34,9 +34,6 @@ public sealed partial class MercAi
     /// <summary>Where the post is that he guards or walks to (tests).</summary>
     internal FVector? PostFloor => _post is null ? null : _postFloor;
 
-    /// <summary>The objectives this merc defends (diagnostics).</summary>
-    public IReadOnlyList<SObjectiveTrigger> Sector => _sector;
-
     /// <summary>True when the brain asked for the scope at <paramref name="now"/> (this tick's plan); the controller presses the key.</summary>
     public bool WantsScope(float now) => _scopeWantAt == now;
 
@@ -79,7 +76,7 @@ public sealed partial class MercAi
 
         _setupAt = now;
         _setup = false;
-        if (!CanTrap())
+        if (World.FreeForAll || !CanTrap())
         {
             return false;
         }
@@ -104,7 +101,7 @@ public sealed partial class MercAi
     /// </summary>
     private bool LeftToMate(AiContact contact, float now)
     {
-        if (contact.Visible || Difficulty.Teamwork <= .3f || now - Bot.HurtAt < 3f)
+        if (World.FreeForAll || contact.Visible || Difficulty.Teamwork <= .3f || now - Bot.HurtAt < 3f)
         {
             return false;
         }
@@ -124,20 +121,17 @@ public sealed partial class MercAi
             }
         }
 
-        foreach (SPAWNDEFENSE mate in World.Level.DynamicActors<SPAWNDEFENSE>())
-        {
-            if (!ReferenceEquals(mate, Pawn) && mate is { bDeleteMe: false, Health: > 0, bSleeping: false, bLyingOnGround: false } &&
-                (contact.Position - mate.Location).Size() < mine)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return MateNearerTo(contact.Position);
     }
 
     private void Guard(float now, ref AiPlan plan)
     {
+        if (World.FreeForAll)
+        {
+            Roam(now, ref plan);
+            return;
+        }
+
         RefreshSector(now);
         if (DefendWithTrap(now, ref plan)) return;
         // This objective has its traps and another still lacks them: on to that one now.
@@ -160,7 +154,7 @@ public sealed partial class MercAi
 
         if ((Feet - _postFloor).Size() > 60f)
         {
-            if (!MoveTo(_postFloor, now, ref plan, sneak: false))
+            if (!MoveTo(_postFloor, now, ref plan, sneak: false, penalty: SettingUp(now) ? null : (_patrolWay ??= PatrolCost)))
             {
                 // Another post, but not a full pick every tick while the plan keeps failing.
                 _postUntil = MathF.Min(_postUntil, now + 1f);
@@ -186,7 +180,7 @@ public sealed partial class MercAi
             return;
         }
 
-        WatchApproaches(now, ref plan);
+        WatchLines(now, _post.Location, ref plan);
         OpenCameras(now, ref plan);
     }
 
@@ -236,11 +230,11 @@ public sealed partial class MercAi
     /// At the post the merc looks down the ways in, one after another, with a glance at the objective now and then.
     /// It used to look at the objective or directly away from it at random, which left the side approaches unwatched.
     /// </summary>
-    private void WatchApproaches(float now, ref AiPlan plan)
+    private void WatchLines(float now, FVector focus, ref AiPlan plan)
     {
         if (_watchYaws.Count == 0)
         {
-            LookRound(now, ref plan, _post!.Location);
+            LookRound(now, ref plan, focus);
             return;
         }
 
@@ -249,7 +243,7 @@ public sealed partial class MercAi
             _lookAt = now + (2f + Bot.Random.FRand() * 2f) * Bot.Personality.Tempo;
             if (Bot.Random.FRand() < 0.2f)
             {
-                _lookYaw = NavFollower.YawTo(Pawn.Location, _post!.Location) & 0xFFFF;
+                _lookYaw = NavFollower.YawTo(Pawn.Location, focus) & 0xFFFF;
             }
             else
             {
@@ -274,6 +268,8 @@ public sealed partial class MercAi
         _visited[_post!] = now;
         _lastPost = _post;
         float stay = (_candidates.Count > 1 ? 7f + Bot.Random.FRand() * 8f : 12f + Bot.Random.FRand() * 18f) / Bot.Personality.Aggression;
+        // Ahead on the clock he stays longer, behind he is soon on his way again.
+        stay *= 1f + (0.5f * Holding) - (0.35f * Hunting);
         if (CanTrap() && NeedsTrap(_post!))
         {
             _trapNext = MathF.Min(_trapNext, now);
@@ -337,6 +333,8 @@ public sealed partial class MercAi
             return;
         }
 
+        _patrolLeg++;
+
         World.Teams[1].Release(Bot);
         _post = null;
         _postReached = false;
@@ -372,7 +370,8 @@ public sealed partial class MercAi
             // objective no trap can be put by.
             float score = canTrap && since > 45f && NeedsTrap(t)
                 ? distance * 0.3f - 20000f
-                : distance * 0.25f - MathF.Min(since, 120f) * 40f + Bot.Random.FRand() * 400f -
+                : distance * 0.25f - MathF.Min(since, 120f) * 40f + Bot.Random.FRand() * 400f +
+                    PatrolTaste.Of(((int)t.Location.X * 31) ^ (int)t.Location.Y) * PatrolPostTaste -
                     World.Patrol.Interest(post) * 180f * Bot.Personality.Curiosity;
             if (_candidates.Count > 1 && ReferenceEquals(t, _lastPost))
             {
@@ -408,6 +407,21 @@ public sealed partial class MercAi
         World.Teams[1].Claim(best, Bot);
     }
 
+    private int _patrolLeg;
+    private Func<int, float>? _patrolWay;
+
+    /// <summary>How much of a walk's length the ways he does not like on this leg cost extra, and what he makes of a stop.</summary>
+    private const float PatrolRouteTaste = 0.6f, PatrolPostTaste = 1100f;
+
+    /// <summary>
+    /// What he likes on this leg of his patrol: a merc may live the whole round, so a taste drawn once a life would
+    /// have him walk one loop all the time.
+    /// </summary>
+    private AiTaste PatrolTaste => new(Bot.Taste.Seed ^ ((uint)_patrolLeg * 0x9E3779B1u));
+
+    private float PatrolCost(int node) =>
+        PatrolTaste.RouteCost(Follower.Graph.Node(node).Floor, Follower.Graph.Profile.Spacing, PatrolRouteTaste);
+
     private bool GuardSpot(SObjectiveTrigger objective, out FVector spot)
     {
         if (objective is SComputerObjectiveTrigger terminal) return UseSpot(terminal, out spot, out _);
@@ -437,8 +451,8 @@ public sealed partial class MercAi
             }
 
             // Prefer 150 to 300 uu beside the use spot, with a closer reachable post only in cramped rooms.
-            float s = MathF.Abs(d - 235f / Bot.Personality.Aggression) + (d < 150f ? 300f : 0f) +
-                Bot.Random.FRand() * 60f - World.Patrol.Interest(f) * 65f * Bot.Personality.Curiosity;
+            float s = MathF.Abs(d - 235f * (1f - (0.25f * Holding)) / Bot.Personality.Aggression) + (d < 150f ? 300f : 0f) +
+                Bot.Random.FRand() * 60f + PatrolTaste.OfPlace(f, 130f) * 80f - World.Patrol.Interest(f) * 65f * Bot.Personality.Curiosity;
             // Not back to a spot where something he could not see was in his way.
             if (World.Now < _feltAvoidUntil) s += 5f * MathF.Max(0f, MercAiK.FeltAvoidRadius - NavFollower.Horizontal(f - _feltAvoid));
             if (s < postScore)

@@ -59,6 +59,31 @@ public sealed class BoardedWayTests(ITestOutputHelper output)
         Assert.DoesNotContain(s.World.ClosedWays(false), w => w.Boards.SequenceEqual(door.Boards));
     }
 
+    [Fact]
+    public void TheWallFactorysDiggerBreaksIsAWayOnceItHasFallen()
+    {
+        using BotScene s = BotScene.Start(map: "FAC05");
+        SGamePlayObject? wall = null;
+        foreach (SGamePlayObject o in s.World.Level.AllActors<SGamePlayObject>()) if (o.Tag == new Name("wall_out")) wall = o;
+        Assert.NotNull(wall);
+        FVector inFront = new(-4513f, -6700f, -128f), behind = new(-4513f, -7000f, -128f);
+        foreach (bool spy in new[] { true, false })
+        {
+            NavGraph graph = s.World.NavFor(spy);
+            int[] ways = s.World.ClosedWays(spy).Where(w => w.ByEvent && w.Boards.Contains(wall)).Select(w => w.Edge).ToArray();
+            Assert.NotEmpty(ways);
+            Assert.All(ways, way => Assert.Contains(way, s.World.BadEdges(spy)));
+            Assert.True(float.IsFinite(graph.CostsFrom(graph.NearestNode(inFront))[graph.NearestNode(behind)]));
+        }
+
+        wall.eventTrigger(null, null);
+        s.Step(0.2f);
+        foreach (bool spy in new[] { true, false }) Assert.DoesNotContain(s.World.ClosedWays(spy), w => w.Boards.Contains(wall));
+        var follower = new NavFollower(s.World, false);
+        Assert.True(s.Put(s.Merc, inFront, 0));
+        Assert.True(follower.SetGoal(s.Merc.Pawn!, behind));
+    }
+
     [Theory]
     [InlineData(9ul)]
     [InlineData(10ul)]

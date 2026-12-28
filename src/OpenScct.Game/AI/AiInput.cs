@@ -57,6 +57,9 @@ public struct AiInput
     public byte bReload;
     public byte bUseBackToWall;
 
+    /// <summary>The camouflage suit's key (a toggle on the press).</summary>
+    public byte bCloak;
+
     /// <summary>The run toggle (the spy's walk and run speed mode).</summary>
     public bool FastSpeed;
 
@@ -109,6 +112,7 @@ public struct AiInput
         pc.bFireMode = bFireMode;
         pc.bReload = bReload;
         pc.bUseBackToWall = bUseBackToWall;
+        pc.bCloak = bCloak;
         pc.bFastSpeed = FastSpeed;
         pc.aTurn = 0f;
         pc.aLookUp = 0f;
@@ -208,8 +212,8 @@ public struct AiInput
 public sealed class AiViewport : UViewport, OpenScct.Core.Engine.IHeadlessPlayer
 {
     /// <summary>The kit the host chose for this bot, or null for the usual one.</summary>
-    public BotGear? Gear { get; init; }
+    public BotGear? Gear { get; set; }
 
     /// <summary>The bot's place in its side's deal of gadgets (<c>BotKits</c>), or -1 for the standard kit.</summary>
-    public int KitNumber { get; init; } = -1;
+    public int KitNumber { get; set; } = -1;
 }

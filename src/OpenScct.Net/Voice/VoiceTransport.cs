@@ -146,6 +146,16 @@ public sealed class VoiceTransport : ITransport
 
     public string? RemoteAddress(EndpointId endpoint) => Inner.RemoteAddress(endpoint);
 
+    public void Admit(EndpointId endpoint) => Inner.Admit(endpoint);
+
+    public int LoadingBeats(EndpointId endpoint) => Inner.LoadingBeats(endpoint);
+
+    public Action? LoadingBeatSender(EndpointId endpoint) => Inner.LoadingBeatSender(endpoint);
+
+    public long LinkRoundTripMicros(EndpointId endpoint) => Inner.LinkRoundTripMicros(endpoint);
+
+    public string? EndpointFailure(EndpointId endpoint) => Inner.EndpointFailure(endpoint);
+
     public void Dispose()
     {
         if (_ownsInner)

@@ -231,7 +231,7 @@ public sealed class HubMatchLauncher : IHubMatchLauncher
             _udp = udp;
             Port = udp.LocalPort;
             server.Logged += line => _log.Enqueue(line);
-            _thread = new Thread(Run) { IsBackground = true, Name = "OpenSCCT hub match " + request.Pad.Id };
+            _thread = new Thread(Run) { IsBackground = true, Name = "OpenSCCT hub match " + request.Pad.Id, Priority = ThreadPriority.AboveNormal };
         }
 
         public HubMatchRequest Request { get; }
@@ -264,24 +264,37 @@ public sealed class HubMatchLauncher : IHubMatchLauncher
 
         private void Run()
         {
-            IClock clock = _launcher._clock();
             try
             {
+                IClock clock = _launcher._clock();
                 _server.RunRealtime(clock, _stop.Token, s => Watch(s, clock.NowMicroseconds));
                 if (Status != HubMatchStatus.Failed)
                 {
                     _status = (int)HubMatchStatus.Ended;
                 }
             }
-            catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException or ArgumentException or System.IO.IOException)
+#pragma warning disable CA1031 // An exception leaving this thread ends the hub and every other match with it.
+            catch (Exception e)
             {
-                _failure = "The match stopped: " + e.Message;
-                _status = (int)HubMatchStatus.Failed;
+                Stopped(e);
             }
-            finally
+
+            try
             {
                 _server.Dispose();
             }
+            catch (Exception e)
+            {
+                Stopped(e);
+            }
+#pragma warning restore CA1031
+        }
+
+        private void Stopped(Exception e)
+        {
+            _log.Enqueue("the match stopped: " + e);
+            _failure = "The match stopped: " + e.Message;
+            _status = (int)HubMatchStatus.Failed;
         }
 
         private void Watch(OnlineServer s, long now)

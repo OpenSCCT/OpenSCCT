@@ -448,6 +448,16 @@ public sealed class MasterHost : IAsyncDisposable
             return "The heartbeat is too large.";
         }
 
+        if (r.HostKey is not null && !HostIdentity.IsFingerprint(r.HostKey))
+        {
+            return "The host key is not a fingerprint.";
+        }
+
+        if (r.Candidates.Count > MasterApi.MaxCandidates || r.Candidates.Any(c => c.Length > 64))
+        {
+            return "The heartbeat names too many addresses.";
+        }
+
         foreach (string lan in r.LanAddresses)
         {
             if (lan.Length > 64)
@@ -472,7 +482,7 @@ public sealed class MasterHost : IAsyncDisposable
         HeartbeatRequest h = r.Last;
         return new ServerEntry
         {
-            Id = r.Id, Name = h.Name, Address = r.PublicIp.ToString(), Port = h.GamePort,
+            Id = r.Id, Name = h.Name, Address = h.HideAddress ? string.Empty : r.DirectEndpoint.Address.ToString(), Port = h.HideAddress ? 0 : r.DirectEndpoint.Port,
             LanAddresses = r.PublicIp.Equals(asker) ? h.LanAddresses : [], Map = h.Map, Mode = h.Mode, Phase = h.Phase,
             Players = h.Players, MaxPlayers = h.MaxPlayers, Password = h.Password, Dedicated = h.Dedicated, Protocol = h.Protocol,
             Content = h.Content, Version = h.Version, Reachability = Registry.Classify(r),
@@ -558,16 +568,18 @@ public sealed class MasterHost : IAsyncDisposable
             }
 
             double now = Registry.Now;
-            bool natFresh = r.Last.NatPunch && r.NatExternal is not null && now - r.NatSeen <= Options.RegistrationSeconds;
+            bool natFresh = r.Last.NatPunch && !r.Last.HideAddress && r.NatExternal is not null && now - r.NatSeen <= Options.RegistrationSeconds;
             bool relayFresh = r.Last.Relay && r.RelayEndpoint is not null && now - r.RelaySeen <= Options.RegistrationSeconds;
             string? punch = _introducer is not null && natFresh ? RelayFrames.TokenText(Registry.IssuePunch(r.Id)) : null;
-            RelaySession? session = _relay is not null && relayFresh ? Registry.OpenRelay(r.Id) : null;
+            RelaySession? session = _relay is not null && relayFresh ? Registry.OpenRelay(r.Id, asker) : null;
             bool same = r.PublicIp.Equals(asker);
             return new JoinResponse
             {
                 ServerId = r.Id,
-                Direct = LiteNetLibTransport.FormatEndPoint(new IPEndPoint(r.PublicIp, r.Last.GamePort)),
+                Direct = r.Last.HideAddress ? null : LiteNetLibTransport.FormatEndPoint(r.DirectEndpoint),
                 LanAddresses = same ? r.Last.LanAddresses : [],
+                HostKey = r.Last.HostKey,
+                Candidates = Candidates(r, natFresh),
                 SameNetwork = same,
                 Reachability = Registry.Classify(r),
                 Introducer = punch is null ? null : IntroducerAddress,
@@ -578,6 +590,27 @@ public sealed class MasterHost : IAsyncDisposable
                 RequireAccounts = r.Last.RequireAccounts,
             };
         }
+    }
+
+    /// <summary>
+    /// The host's further addresses: the outside port its router gave it, as the introducer saw it (it answers players
+    /// whose own router is too strict for a punch when the host's is a loose one), and the ones it named itself.
+    /// </summary>
+    private static string[] Candidates(ServerRecord r, bool natFresh)
+    {
+        var list = new List<string>();
+        if (r.Last.HideAddress)
+        {
+            return [];
+        }
+
+        if (natFresh && !r.NatExternal!.Equals(r.DirectEndpoint))
+        {
+            list.Add(LiteNetLibTransport.FormatEndPoint(r.NatExternal));
+        }
+
+        list.AddRange(r.Last.Candidates.Where(c => ServerRegistry.IsOwnCandidate(c, r.PublicIp) && !list.Contains(c)));
+        return list.Take(MasterApi.MaxCandidates).ToArray();
     }
 
     public async ValueTask DisposeAsync()

@@ -113,8 +113,6 @@ public sealed partial class SpyGadgets
 
     public int Flashes { get; private set; }
 
-    public int Chaffs { get; private set; }
-
     public int Scans { get; private set; }
 
     public int CamsPlaced { get; private set; }
@@ -143,18 +141,18 @@ public sealed partial class SpyGadgets
         return false;
     }
 
-    /// <summary>True for a merc this bot flash-banged in the last few seconds (a moment to flee or close in).</summary>
-    public bool IsBlinded(Pawn merc, float now)
+    /// <summary>The seconds a merc this bot flash-banged stays blind (a moment to slip past, hack or close in), or 0.</summary>
+    public float BlindFor(Pawn merc, float now)
     {
         foreach ((Pawn p, float until) in _blinded)
         {
             if (ReferenceEquals(p, merc) && now < until)
             {
-                return true;
+                return until - now;
             }
         }
 
-        return false;
+        return 0f;
     }
 
     public void Reset()
@@ -222,9 +220,11 @@ public sealed partial class SpyGadgets
         bool holstered = spy.WeaponLoaded == 0;
         bool hurt = now - _bot.HurtAt < 1.5f;
         Pawn? merc = NearestSeen(spy, out float dist, out bool facing);
+        // Unseen in the dark a burst at his feet would only tell the merc where to look.
+        bool noticed = merc is not null ? brain.NoticedBy(merc, dist, facing, now) : hurt;
 
-        // A merc facing the spy at close to mid range: flash him.
-        if (merc is not null && facing && dist > SpyGadgetK.FlashMin && dist < SpyGadgetK.FlashMax && !IsBlinded(merc, now) &&
+        // A merc who has the spy, or is about to, at close to mid range: flash him.
+        if (merc is not null && noticed && facing && dist > SpyGadgetK.FlashMin && dist < SpyGadgetK.FlashMax && BlindFor(merc, now) <= 0f &&
             now >= _nextFlash && Roll(use * (hurt ? 0.9f : 0.6f)) && Slot(spy, out SGadFlashBang? flash) is >= 0 and var fs &&
             Ready(flash!, now))
         {
@@ -242,7 +242,7 @@ public sealed partial class SpyGadgets
         }
 
         // Shot at, or a merc facing it close: smoke at the feet to break the line.
-        if ((hurt || (merc is not null && facing && dist < SpyGadgetK.SmokeDefendRange)) && holstered && QuickReady(now) &&
+        if ((hurt || (noticed && facing && dist < SpyGadgetK.SmokeDefendRange)) && holstered && QuickReady(now) &&
             now >= _nextSmoke && !_bot.World.InSmoke(spy.Location) && Roll(use * 0.7f) &&
             Slot(spy, out SGadSmokeGrenade? smoke) is >= 0 and var ss && Ready(smoke!, now))
         {
@@ -258,7 +258,7 @@ public sealed partial class SpyGadgets
             return;
         }
 
-        if (SendClone(spy, brain, merc, dist, facing, hurt, now)) return;
+        if (SendClone(spy, brain, merc, dist, noticed && facing, hurt, now)) return;
         if (!hurt && StartMineHack(spy, brain, merc, dist, facing, now)) return;
         if (!hurt && (SetSnare(spy, brain, merc, dist, facing, now) || MarkMerc(spy, brain, merc, dist, facing, now))) return;
 
@@ -1266,14 +1266,15 @@ public sealed partial class SpyGadgets
                 Smokes++;
                 break;
             case SpyGadgetAct.Chaff:
-                Chaffs++;
                 break;
             case SpyGadgetAct.Flash:
                 Flashes++;
                 if (_target is not null)
                 {
                     _blinded.RemoveAll(b => ReferenceEquals(b.Pawn, _target) || _bot.World.Now >= b.Until);
-                    _blinded.Add((_target, _bot.World.Now + SpyGadgetK.BlindSeconds));
+                    float until = _bot.World.Now + SpyGadgetK.BlindSeconds;
+                    _blinded.Add((_target, until));
+                    _bot.World.Teams[0].Plays.NoteDown(_target, _bot, _bot.World.Now, until);
                 }
 
                 break;
