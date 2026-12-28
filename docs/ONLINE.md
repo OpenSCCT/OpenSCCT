@@ -787,6 +787,7 @@ The old single-map flags (`--map`, `--game`, `--bots`) still run a bare `ServerH
 | `openMapCommands` | true | without admins, every player may change the map and launch; also permits players to use lobby map-code shortcuts even with an admin password |
 | `motd` | none | shown to each player joining |
 | `netRate` / `lanPlay` | 20 / false | replication rate; the original's -lanplay |
+| `maxClientRate` / `maxUploadRate` | 0 / 0 | most bytes per second to one player (0: the profile's, Enhanced 100000) and to all together (0: no limit); docs/NETCODE.md, "Rate control and shares" |
 | `maps` | none | extra SVMap folder (searched before `maps/` next to the executable) |
 | `rotation` | `[{ "map": "AQU03", "mode": "Story" }]` | each `{ map, mode, timeLimit, spyLives, mercLives, respawn, killLimit, disks, disksToWin, revenge, gamesInARow }`; unset values come from the map's own settings |
 | `autoBalance` | false | joiners asking for the bigger side go to the smaller one; no switch that leaves a side two people ahead |

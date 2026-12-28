@@ -18,7 +18,7 @@ original timing.
 |---|---|---|---|
 | `NetServerMaxTickRate` | 20 | Hz | Dedicated server tick cap on the internet. |
 | `LanServerMaxTickRate` | 35 | Hz | Dedicated server tick cap on LAN. |
-| `MaxClientRate` | 20000 | bytes/s | Upper bound of a connection's send budget. |
+| `MaxClientRate` | 20000 | bytes/s | Upper bound of a connection's send budget. OpenSCCT's Enhanced profile uses 100000. |
 | `ConnectionTimeout` | 15.0 | s | Drop a connection after this long without packets. |
 | `InitialConnectTimeout` | 15.0 | s | Same, before the handshake completes. |
 | `AckTimeout` | 1.0 | s | Resend delay for unacknowledged reliable data. |

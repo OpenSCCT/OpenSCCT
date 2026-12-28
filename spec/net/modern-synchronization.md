@@ -9,6 +9,7 @@ OpenSCCT additions, estimated design. The decoded rules remain in move-protocol.
    is not evidence of unchanged movement. Reject stale states before updating the latest authoritative values.
 3. Presentation time is monotonic within a session. Adapt the buffer between two and six simulation ticks from
    observed packet lateness; change playback speed rather than jumping time. Extrapolate at most six ticks.
+   Display time itself never passes the newest server tick by more than that.
 4. Pose records carry a server tick and reset identity. Complete channel records initialize a newly relevant pawn;
    channel changes are ordered and reliable, while phase samples and transforms may supersede older samples.
    A bounded authored-transition journal preserves successive plays and clears within a tick. A completed-tick
@@ -67,6 +68,31 @@ OpenSCCT additions, estimated design. The decoded rules remain in move-protocol.
 8. Simulated links can vary by directed endpoint pair. Burst loss and asymmetric conditions are deterministic,
    use the injected clock and seeded random stream, and preserve the existing symmetric profile semantics.
    The transit pool is reserved before stepping and bounded; exhaustion drops and counts datagrams deterministically.
+
+9. A simulated link may have a rate and a queue in each direction. One end may have a common upload limit. A datagram
+   that finds the queue full is dropped and counted.
+
+## Send rate and shares
+
+Intentional OpenSCCT deviations from the decoded net speed law (settings.md rule 3a). Stock keeps that law.
+
+1. Each connection's rate follows its own link. Two signs lower it: the best round trip of 200 ms stays 40 ms above
+   the lowest of ten seconds twice in a row, or loss averaged over 240 packets is 10 % above the usual loss.
+2. A cut goes to 50 to 85 % of what was delivered. The rate then grows 15 % every 200 ms, or 2 % near the rate that
+   caused trouble in the last five seconds.
+3. Silence of more than 200 ms and the acknowledgements right after it say nothing about the link.
+4. When two cuts change nothing, the sign has another cause. It becomes the new normal and the rate returns.
+5. While map actors wait, a quarter of the budget is theirs. Pawn traffic may use all of it otherwise.
+6. Map actors are sent in order of update priority, time waiting, distance and view. Ties break by a fixed order, so
+   equal input gives equal packets. Waiting raises the order without limit, so nobody waits forever.
+7. A viewer whose budget keeps running out gets pawns at 30, 15 or 10 Hz: near or near the middle of the view, on
+   screen, out of sight. The on-screen spacing stays within the display delay, so those pawns are always drawn
+   between two snapshots and hit registration sees the pose the shooter saw.
+8. A host's total upload is shared so that small needs are met first and the rest is split evenly.
+9. A server that stood still sends at most 100 ms worth of budget at once.
+10. On a very slow link (below 16 KB/s with a short budget) frames share packets, at least one every 50 ms.
+11. Lost reliable bunches go again even over budget, one packet's worth a frame. New calls are not held back by the
+    budget, so what they wait behind must not be either.
 
 ## Acceptance
 

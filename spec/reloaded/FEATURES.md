@@ -247,7 +247,8 @@ difference is probably a Reloaded memory patch and needs its own spec entry.
   `MaxClientRate=20000` and adaptive `CONF*` net-speed limits.
 - **Stock:** Versus is effectively locked to 30 fps for netcode reasons (PCGW).
 - **Rewrite:** n/a by design: fixed 60 Hz sim, network flush at 20 Hz internet / 35 Hz LAN (configurable),
-  render rate independent.
+  render rate independent. Enhanced: 60 Hz, 100000 B/s a client, rate control from queue and loss
+  (docs/NETCODE.md, "Rate control and shares").
 - **Priority:** P0 (architecture).
 - **Open:** which ini values Reloaded rewrites at start. Read `Default.ini` in a sandbox after a launch.
 
