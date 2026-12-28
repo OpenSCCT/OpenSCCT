@@ -17,6 +17,13 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <EnableSourceLink>false</EnableSourceLink>
   </PropertyGroup>
+  <!--
+    Local Debug builds skip the code analyzers to compile faster. Compiler warnings still fail the build. GitHub sets CI,
+    so its builds run the analyzers, as Release builds do everywhere. To run them locally pass -p:RunAnalyzers=true.
+  -->
+  <PropertyGroup Condition="'$(RunAnalyzers)' == '' and '$(Configuration)' == 'Debug' and '$(CI)' != 'true'">
+    <RunAnalyzers>false</RunAnalyzers>
+  </PropertyGroup>
   <Target Name="OpenScctBuildNumber" BeforeTargets="GetAssemblyAttributes;GenerateAssemblyInfo" Condition="'$(OpenScctBuildNumber)' == '' and '$(OpenScctStampCommit)' != 'false'">
     <PropertyGroup>
       <!-- cmd.exe consumes doubled percent signs; POSIX shells pass single ones straight to git. -->

@@ -30,6 +30,9 @@ This builds the simulation, server, launcher and tools. It does not build the Go
 The launcher UI targets Windows. Tests use Microsoft.Testing.Platform; exit code 8 is allowed
 because a test project may have no tests yet.
 
+Local Debug builds skip the code analyzers. GitHub runs them on every push and pull request. To run
+them yourself, add `-p:RunAnalyzers=true --no-incremental` to the build command.
+
 ## Build the Windows client
 
 Run from the repository root:
