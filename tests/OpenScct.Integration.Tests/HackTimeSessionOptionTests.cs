@@ -9,6 +9,19 @@ namespace OpenScct.Integration.Tests;
 
 public sealed class HackTimeSessionOptionTests
 {
+    /// <summary>Clone and Mine Hack are allowed like the other gadgets: by default, in rules older than them and once asked for.</summary>
+    [Fact]
+    public void TheAddedGadgetsAreAllowedUnlessTheHostTurnsThemOff()
+    {
+        AlternateRules rules = AlternateRules.Default with { On = true };
+        Assert.True(rules.GadgetAllowed(0, 8) && rules.GadgetAllowed(0, 9));
+        AlternateRules old = AlternateRules.FromOptions("?SvmAlt=11EEFFF4FF4", AlternateRules.Default);
+        Assert.True(old.On && old.GadgetAllowed(0, 8) && old.GadgetAllowed(0, 9));
+        AlternateRules off = AlternateRules.FromOptions("?SvmAlt=11EEFFF4FF40", AlternateRules.Default);
+        Assert.False(off.GadgetAllowed(0, 8) || off.GadgetAllowed(0, 9));
+        Assert.Equal(old, off.WithAdditionalGadgets());
+    }
+
     private static LobbySetup With(byte seconds, bool on = true) =>
         new() { Alternate = AlternateRules.Default with { On = on, ExtraHackSeconds = seconds } };
 

@@ -398,9 +398,9 @@ public partial class MainMenu
         }
         else
         {
-            _messageTitle!.Text = looking ? "Looking for sessions…" : "Nobody is waiting right now";
+            _messageTitle!.Text = looking ? "Looking for sessions…" : "No online games right now";
             _messageText!.Text = looking ? "Sessions that need players appear here."
-                : "Create a session and it appears here for everyone online. Add bots to play while you wait.";
+                : "Create a session to start one. Bots can fill in until people join.";
             SetShown(_retry!, false);
         }
 

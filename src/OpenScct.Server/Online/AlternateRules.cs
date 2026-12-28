@@ -65,6 +65,9 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     [Provenance(ProvenanceKind.Decoded, "GUI.AlternateModeSettings NbGadgetSpy / NbGadgetMerc MaxValue 4")]
     public const int MaxGadgetCount = 4;
 
+    /// <summary>These rules with Clone and Mine Hack allowed.</summary>
+    public AlternateRules WithAdditionalGadgets() => this with { AdditionalSpyGadgets = STeamAttaquant.AllAdditionalGadgets };
+
     /// <summary>Gadget options of each side on the page.</summary>
     public const int GadgetOptions = 8;
 
@@ -255,7 +258,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
             return fallback;
         }
 
-        byte additional = text.Length == 12 ? (byte)(v & 0xF) : (byte)0;
+        byte additional = text.Length == 12 ? (byte)(v & 0xF) : STeamAttaquant.AllAdditionalGadgets;
         if (text.Length == 12) v >>= 4;
         return new AlternateRules(
             (v >> 40 & 0xF) != 0,

@@ -574,7 +574,7 @@ public partial class ServerBrowserScreen
                 noServer ? MessageAction.None : MessageAction.Retry),
             _ when looking && _filter.Source != SessionSource.Local => ("Looking for sessions…", "They appear here as they answer.", MessageAction.None),
             ({ Source: SessionSource.Local }, _) => ("No session on your local network", "Create one and other PCs on this network can see it here.", MessageAction.Create),
-            _ => ("No sessions are open", "Create one and it appears here for everyone online. Add bots to play while you wait.", MessageAction.Create),
+            _ => ("No online games right now", "Create a session to start one. Bots can fill in until people join.", MessageAction.Create),
         };
         _messageTitle!.Text = title;
         _messageText!.Text = text;

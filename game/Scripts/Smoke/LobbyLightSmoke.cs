@@ -161,6 +161,7 @@ public sealed class LobbyLightSmoke : SmokeTest
         foreach (string name in new[] { "Heading", "Subtitle", "Briefing", "StrategicMap", "MatchSettings", "Spies", "Mercs", "JobTitle", "Objective", "PreparationStatus", "Leave", "Main", "Options", "Help" })
             Expect(Shown(page, name), where + "missing " + name);
         Expect(Shown(page, "RandomMap") == _lobby.CanControl, where + "Random map is wrong");
+        Expect(Shown(page, "MatchConfiguration") == _lobby.CanControl, where + "Match Configuration is wrong");
         Expect(Shown(page, "Equipment") == (state != "watching"), where + "Change loadout is wrong");
         Expect(Shown(page, "ChatLine") == (state != "player") && Shown(page, "Kick") == (state == "player"), where + "the right side shows the wrong page");
         Expect(Shown(page, "StartMatch") == (state == "full") && Shown(page, "MapFetchButton") == (state == "full"), where + "Start match or the download is wrong");
@@ -325,6 +326,10 @@ public sealed class LobbyLightSmoke : SmokeTest
             case SettleFrames + 6:
                 Press(tree, Key.Escape);
                 Expect(Focus(tree) == "Player2", "going back from a player left the focus on " + Focus(tree));
+                Pressed(page, "MatchConfiguration");
+                Expect(Shown(page, "RulesColumn") && Text(page, "RulesHeading") == "Match Configuration" && Focus(tree) == "SpyLivesLess", "Match Configuration did not open from the lobby");
+                Press(tree, Key.Escape);
+                Expect(page.MatchSettingsPanel is { Visible: false } && Focus(tree) == "MatchConfiguration", "Escape from Match Configuration left the focus on " + Focus(tree));
                 Pressed(page, "MatchSettings");
                 Expect(page.MatchSettingsPanel is { Visible: true } && page.MainButton!.FocusMode == Control.FocusModeEnum.None, "Match rules did not open over the page");
                 // Somebody new joins while the rules are open: their row must not take the focus under them.

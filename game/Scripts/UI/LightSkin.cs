@@ -129,7 +129,8 @@ internal static class LightSkin
         return box;
     }
 
-    private static StyleBoxFlat Framed(float margin)
+    /// <summary>The frame of what lies over a page: lists, menus and tooltips.</summary>
+    public static StyleBoxFlat Framed(float margin)
     {
         StyleBoxFlat box = UiLight.Fill(UiLight.Slate, margin, margin);
         box.BorderColor = UiLight.Line;

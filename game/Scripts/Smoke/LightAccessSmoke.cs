@@ -61,7 +61,7 @@ internal sealed class LightAccessSmoke : SmokeTest
         {
             if (DisplayServer.GetName() != "headless") DisplayServer.WindowSetSize(Sizes[_size]);
             tree.Root.Size = Sizes[_size];
-            AccessibilityView.Apply(new AccessibilitySettings { TeamColours = AccessibilitySettings.BlueOrange, TextSize = 150 });
+            AccessibilityView.Apply(new AccessibilitySettings { TeamColours = AccessibilitySettings.Deuteranopia, TextSize = 150 });
             MenuDashboardService.Get(tree).SetPreview(MenuLightSmoke.Preview("waiting"));
             Pages[_page].Open(tree);
         }

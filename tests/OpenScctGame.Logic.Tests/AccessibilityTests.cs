@@ -1,3 +1,5 @@
+using System;
+using System.Globalization;
 using System.Linq;
 using OpenScctGame.Audio;
 using OpenScctGame.Chat;
@@ -44,6 +46,52 @@ public sealed class AccessibilityTests
         a.Toggles = null!;
         a.Clamp();
         Assert.Empty(a.Toggles);
+    }
+
+    [Fact]
+    public void TheOldColourBlindPresetKeepsItsColours()
+    {
+        var a = new AccessibilitySettings { TeamColours = "BlueOrange" };
+        a.Clamp();
+        Assert.Equal(AccessibilitySettings.Deuteranopia, a.TeamColours);
+        Assert.Equal(new TeamPalette("6EBEFF", "FFA032", "3C96FF"), a.Palette);
+    }
+
+    [Fact]
+    public void OnlyTheOriginalLookHasNoPalette()
+    {
+        foreach (string mode in AccessibilitySettings.TeamColourModes)
+            Assert.Equal(mode == AccessibilitySettings.Original, new AccessibilitySettings { TeamColours = mode }.Palette is null);
+        var own = new AccessibilitySettings { TeamColours = AccessibilitySettings.Custom, SpyColour = "010203", MercColour = "040506", TeammateColour = "070809" };
+        Assert.Equal(new TeamPalette("010203", "040506", "070809"), own.Palette);
+    }
+
+    // The matrices of Machado, Oliveira and Fernandes (2009) for a complete deficiency, on linear RGB.
+    [Theory]
+    [InlineData(AccessibilitySettings.Deuteranopia, new[] { .367322, .860646, -.227968, .280085, .672501, .047413, -.011820, .042940, .968881 })]
+    [InlineData(AccessibilitySettings.Protanopia, new[] { .152286, 1.052583, -.204868, .114503, .786281, .099216, -.003882, -.048116, 1.051998 })]
+    [InlineData(AccessibilitySettings.Tritanopia, new[] { 1.255528, -.076749, -.178779, -.078411, .930809, .147602, .004733, .691367, .303900 })]
+    public void EachProfileKeepsTheSidesApartForItsDeficiency(string profile, double[] seen)
+    {
+        TeamPalette p = new AccessibilitySettings { TeamColours = profile }.Palette!.Value;
+        double original = Distance("C8F7B8", "FFB644", seen);
+        Assert.True(Distance(p.Spy, p.Merc, seen) > Math.Max(100, original * 2), $"{profile}: spies and mercenaries look alike");
+        Assert.True(Distance(p.Teammate, p.Merc, seen) > 100, $"{profile}: teammates and mercenaries look alike");
+    }
+
+    /// <summary>How far apart two colours look (CIE76) to somebody with the deficiency.</summary>
+    private static double Distance(string a, string b, double[] seen) =>
+        Math.Sqrt(Lab(a, seen).Zip(Lab(b, seen), (x, y) => (x - y) * (x - y)).Sum());
+
+    private static double[] Lab(string hex, double[] seen)
+    {
+        double[] rgb = [.. Enumerable.Range(0, 3).Select(i => int.Parse(hex.AsSpan(i * 2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture) / 255.0)
+            .Select(c => c <= .04045 ? c / 12.92 : Math.Pow((c + .055) / 1.055, 2.4))];
+        double[] s = [.. Enumerable.Range(0, 3).Select(r => Math.Clamp(seen[r * 3] * rgb[0] + seen[r * 3 + 1] * rgb[1] + seen[r * 3 + 2] * rgb[2], 0, 1))];
+        static double F(double t) => t > .008856 ? Math.Cbrt(t) : 7.787 * t + 16.0 / 116;
+        double x = F((.4124 * s[0] + .3576 * s[1] + .1805 * s[2]) / .9505), y = F(.2126 * s[0] + .7152 * s[1] + .0722 * s[2]),
+            z = F((.0193 * s[0] + .1192 * s[1] + .9505 * s[2]) / 1.089);
+        return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
     }
 
     [Theory]

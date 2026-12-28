@@ -52,7 +52,7 @@ public sealed class AccessibilitySmoke : SmokeTest
                 break;
             case 1:
                 MenuPage.Shot(root, "accessibility-top");
-                Choose("access.team_colours", 2);
+                Choose("access.team_colours", Array.IndexOf(AccessibilitySettings.TeamColourModes, AccessibilitySettings.Custom));
                 break;
             case 2:
                 Open();

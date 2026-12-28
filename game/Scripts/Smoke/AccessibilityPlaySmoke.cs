@@ -14,7 +14,7 @@ namespace OpenScctGame.Smoke;
 
 /// <summary>
 /// <c>--svm-smoke=accessibility-play</c>: in a match, the HUD with the original look and with high contrast, large text,
-/// blue and orange teams and a black flash, and a caption for a sound that plays. <c>--svm-play=NAME</c> picks another map.
+/// tritanopia team colours and a black flash, and a caption for a sound that plays. <c>--svm-play=NAME</c> picks another map.
 /// With a window and <c>SVM_PLAY_SHOTS</c> it saves each view.
 /// </summary>
 public sealed class AccessibilityPlaySmoke : SmokeTest
@@ -69,7 +69,7 @@ public sealed class AccessibilityPlaySmoke : SmokeTest
                 hud.Effects.Reset();
                 AccessibilityView.Apply(new AccessibilitySettings
                 {
-                    HighContrastHud = true, TextSize = 150, TeamColours = AccessibilitySettings.BlueOrange,
+                    HighContrastHud = true, TextSize = 150, TeamColours = AccessibilitySettings.Tritanopia,
                     FlashbangColour = AccessibilitySettings.FlashBlack, Captions = AccessibilitySettings.CaptionsAll, ReduceMotion = true,
                 });
                 _root.Audio?.Sound?.PlaySound(0, "Interface.Objectifs.Alarme", 0, false, _root.Session.LocalPawn.Location, 1f, 5000f, 1f, false);

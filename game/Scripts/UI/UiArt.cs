@@ -513,14 +513,8 @@ public static class UiArt
         theme.SetStylebox("background", "ProgressBar", Flat(new Color(0.02f, 0.04f, 0.03f, 0.95f), 0f, Accent with { A = 0.25f }, 1));
         theme.SetStylebox("fill", "ProgressBar", Flat(Accent with { A = 0.7f }, 0f));
         theme.SetColor("font_color", "ProgressBar", Text);
-        UiBox tip = (UiBox)PanelBox();
-        tip.Notch = 6f;
-        tip.TickLength = 6f;
-        tip.ContentMarginLeft = tip.ContentMarginRight = 8f;
-        tip.ContentMarginTop = tip.ContentMarginBottom = 4f;
-        tip.Fill = new Color(0.015f, 0.03f, 0.02f, 0.96f);
-        theme.SetStylebox("panel", "TooltipPanel", tip);
-        theme.SetColor("font_color", "TooltipLabel", MenuText);
+        theme.SetStylebox("panel", "TooltipPanel", LightSkin.Framed(8f));
+        theme.SetColor("font_color", "TooltipLabel", UiLight.Text);
 
         theme.SetColor("font_color", "Label", Text);
         return theme;

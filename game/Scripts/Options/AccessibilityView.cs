@@ -24,11 +24,11 @@ public static class AccessibilityView
     public static Color Merc => MercOr(HudK.MercColour);
 
     /// <summary>The spies' chosen colour, or <paramref name="original"/> where a screen has its own shade.</summary>
-    public static Color SpyOr(Color original) => Pick(original, s_blueOrangeSpy, Current.SpyColour);
+    public static Color SpyOr(Color original) => Pick(original, Current.Palette?.Spy);
 
-    public static Color MercOr(Color original) => Pick(original, s_blueOrangeMerc, Current.MercColour);
+    public static Color MercOr(Color original) => Pick(original, Current.Palette?.Merc);
 
-    public static Color TeammateOr(Color original) => Pick(original, s_blueOrangeMate, Current.TeammateColour);
+    public static Color TeammateOr(Color original) => Pick(original, Current.Palette?.Teammate);
 
     /// <summary>The share of the camera's shake and sway that is shown.</summary>
     public static float MotionScale => Current.ReduceMotion ? 0.15f : 1f;
@@ -44,10 +44,6 @@ public static class AccessibilityView
         _ => null,
     };
 
-    // Blue and orange differ for the common forms of colour blindness, and in brightness for the others.
-    private static readonly Color s_blueOrangeSpy = new("6EBEFF");
-    private static readonly Color s_blueOrangeMerc = new("FFA032");
-    private static readonly Color s_blueOrangeMate = new("3C96FF");
     private static readonly Color s_darkGrey = new("2E2E2E");
 
     public static void Apply(AccessibilitySettings settings)
@@ -57,10 +53,6 @@ public static class AccessibilityView
         Changed?.Invoke();
     }
 
-    private static Color Pick(Color original, Color preset, string custom) => Current.TeamColours switch
-    {
-        AccessibilitySettings.BlueOrange => preset with { A = original.A },
-        AccessibilitySettings.Custom => new Color(custom) with { A = original.A },
-        _ => original,
-    };
+    private static Color Pick(Color original, string? chosen) =>
+        chosen is null ? original : new Color(chosen) with { A = original.A };
 }

@@ -125,7 +125,7 @@ public sealed class PlayLightSmoke : SmokeTest
         bool list = state is "busy" or "long";
         string title = state switch
         {
-            "quiet" => "No sessions are open",
+            "quiet" => "No online games right now",
             "loading" => "Looking for sessions…",
             "offline" => "Can’t reach the session server",
             "no-server" => "No session server is set",

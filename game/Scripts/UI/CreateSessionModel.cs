@@ -434,7 +434,7 @@ public sealed class CreateSessionModel
     public void SetAlternate(AlternateRules rules) => Set(Setup with { Alternate = rules.Clamped() });
 
     /// <summary>
-    /// The session with every rule under "More rules" (<see cref="SessionDraft.MoreRules"/>) as the map and mode give it.
+    /// The session with every rule under "Match Configuration" (<see cref="SessionDraft.MoreRules"/>) as the map and mode give it.
     /// The players, the bots and the time limit stay as they are.
     /// </summary>
     public LobbySetup MapDefaults()

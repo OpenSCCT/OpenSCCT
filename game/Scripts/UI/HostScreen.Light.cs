@@ -13,7 +13,7 @@ namespace OpenScctGame.UI;
 
 /// <summary>
 /// The Create a session page of the "In the light" look (docs/MENUS.md): the maps as pictures, the choices most sessions
-/// need beside them and every other rule under More rules, which takes the place of the maps. The rules and the way to
+/// need beside them and every other rule under Match Configuration, which takes the place of the maps. The rules and the way to
 /// host are Create Session's own. What was set stays while the game runs, so leaving the page asks nothing.
 /// </summary>
 public partial class HostScreen
@@ -42,6 +42,7 @@ public partial class HostScreen
     private HBoxContainer? _head;
     private BoxContainer? _rulesColumns;
     private MarginContainer? _sideMargin;
+    private PlayRowSize _headingSize = PlayRowSize.Wide;
     private Label? _heading, _accessHint, _summary, _hostingNote;
     private LineEdit? _passwordField;
     private LightChoices? _accessChoices;
@@ -292,12 +293,21 @@ public partial class HostScreen
         }
     }
 
+    /// <summary>The rules' longer heading is smaller in a small window.</summary>
+    private void FitHeading() => UiLight.Style(_heading!, _headingSize switch
+    {
+        PlayRowSize.Compact => _rulesOpen ? 17 : 21,
+        PlayRowSize.Medium => 32,
+        _ => 38,
+    }, UiLight.Text, UiLight.Wide);
+
     private void OpenRules(bool open)
     {
         _rulesOpen = open;
         _picker!.Visible = _picker.Random.Visible = _picker.Search.Visible = !open;
         _rulesView!.Visible = _reset!.Visible = _closeRules!.Visible = open;
-        _heading!.Text = open ? "More rules" : "Create a session";
+        _heading!.Text = open ? "Match Configuration" : "Create a session";
+        FitHeading();
         RefreshLight();
         if (open) _rules![SessionRow.SpyLives].Less.GrabFocus();
         else _moreRules!.GrabFocus();
@@ -338,7 +348,7 @@ public partial class HostScreen
             : AccountSettings.Current.SignedIn ? "Rounds count for your account. Equipment needs its level."
             : "You are signed out, so your rounds are kept on this PC. Equipment needs its level.";
         _picker!.Choose(model.Setup.Map);
-        _moreRules!.Set("More rules", SessionDraft.RulesNote(model));
+        _moreRules!.Set("Match Configuration", SessionDraft.RulesNote(model));
         _moreRules.Mark(_rulesOpen ? LightEdge.Left : LightEdge.None);
         _summary.Text = SessionDraft.Summary(model, _picker.ChosenTitle);
         KeepFocus();
@@ -435,7 +445,8 @@ public partial class HostScreen
             _left!.AddThemeConstantOverride("separation", compact ? 8 : 14);
             _picker!.Fit(compact);
             _rules!.Fit(size, _settings!);
-            UiLight.Style(_heading!, compact ? 21 : size == PlayRowSize.Medium ? 32 : 38, UiLight.Text, UiLight.Wide);
+            _headingSize = size;
+            FitHeading();
             foreach (LightButton button in new[] { _reset!, _closeRules! }) Size(button, compact ? 36f : 48f, compact ? 10f : 20f, compact ? 15 : 17);
             foreach (LineEdit field in _fields)
             {

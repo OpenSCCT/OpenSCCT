@@ -154,7 +154,19 @@ public partial class OptionsMenu
         label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var row = new BoxContainer { Name = "SettingRow", Vertical = whole, MouseFilter = MouseFilterEnum.Pass };
         row.AddThemeConstantOverride("separation", whole ? 6 : 14);
-        row.AddChild(label);
+        if (label.HasMeta("options_summary"))
+        {
+            // What a row does, when its name alone does not say it.
+            var words = new VBoxContainer { Name = "SettingWords", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            words.AddThemeConstantOverride("separation", 0);
+            words.AddChild(label);
+            var summary = new Label { Name = "SettingSummary", Text = label.GetMeta("options_summary").AsString(), AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            summary.AddThemeFontSizeOverride("font_size", 14);
+            words.AddChild(summary);
+            row.AddChild(words);
+        }
+        else row.AddChild(label);
+
         // A size of one's own is typed under the list of sizes.
         bool under = !whole && cells[2] is LineEdit;
         var input = new BoxContainer { Name = "SettingInput", Vertical = under, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.15f, SizeFlagsVertical = SizeFlags.ShrinkCenter };

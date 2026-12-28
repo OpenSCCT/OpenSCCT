@@ -10,7 +10,7 @@ public partial class LobbyRoomScreen
 {
     private PanelContainer? _settingsPanel;
     private Label? _draftStatus;
-    private Button? _rulesButton, _joinSpiesButton, _randomMapButton;
+    private Button? _rulesButton, _configurationButton, _settingsOpener, _joinSpiesButton, _randomMapButton;
     private RandomMapDialog? _randomMapDialog;
     private Label? _settingsDraftNote;
     private Label? _recordingNote;
@@ -52,7 +52,7 @@ public partial class LobbyRoomScreen
                 foreach (var entry in _backgroundFocus)
                     if (IsInstanceValid(entry.Key)) entry.Key.FocusMode = entry.Value;
                 _backgroundFocus.Clear();
-                _rulesButton?.CallDeferred(Control.MethodName.GrabFocus);
+                (_settingsOpener ?? _rulesButton)?.CallDeferred(Control.MethodName.GrabFocus);
             }
         };
         _settingsCanvas = new Control { Name = "SettingsCanvas", MouseFilter = MouseFilterEnum.Ignore,
@@ -62,9 +62,14 @@ public partial class LobbyRoomScreen
         FitSettingsPanel();
     }
 
-    private void OpenMatchSettings()
+    private void OpenMatchSettings() => OpenMatchSettings(configuration: false);
+
+    /// <param name="configuration">Opens the host's Match Configuration instead of the maps.</param>
+    private void OpenMatchSettings(bool configuration)
     {
         if (Session is null || _settingsPanel is null) return;
+        configuration &= Session.CanControl;
+        _settingsOpener = configuration ? _configurationButton : _rulesButton;
         if (!_settingsPanel.Visible)
             foreach (Control control in FindChildren("*", nameof(Control), true, false).OfType<Control>())
                 if (control != _settingsPanel && !_settingsPanel.IsAncestorOf(control) && control.FocusMode != FocusModeEnum.None)
@@ -78,7 +83,7 @@ public partial class LobbyRoomScreen
         FitSettingsPanel();
         UpdateSettingsDraft();
         ApplyButton!.Visible = Session.CanControl;
-        FocusLightRules();
+        FocusLightRules(configuration);
     }
 
     private void UpdateSettingsDraft()
@@ -104,7 +109,7 @@ public partial class LobbyRoomScreen
         _draftConflict = false;
         if (Session is { } s) Parameters?.Load(s.Setup);
         _settingsPanel!.Visible = false;
-        _rulesButton?.GrabFocus();
+        (_settingsOpener ?? _rulesButton)?.GrabFocus();
         Refresh();
     }
 

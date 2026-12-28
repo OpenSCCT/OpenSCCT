@@ -6,7 +6,7 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>Exercises the desktop menu entries, both real lesson scenes, coaching and return navigation.</summary>
+/// <summary>Exercises both real lesson scenes, coaching and return navigation.</summary>
 public sealed class InteractiveLessonsSmoke : SmokeTest
 {
     public const string TestName = "interactive-lessons";
@@ -25,12 +25,11 @@ public sealed class InteractiveLessonsSmoke : SmokeTest
         if (_stage == 1 && context.Tree.CurrentScene is TutorialsScreen screen)
         {
             if (++_frames < 8 || context.ElapsedSeconds < 1.2) return SmokeResult.Running;
-            var vision = screen.FindChild("Lesson_vision-cancelling", true, false) as Button;
-            var grab = screen.FindChild("Lesson_spy-grab", true, false) as Button;
-            if (vision is null || grab is null || vision.Disabled || grab.Disabled)
-                return SmokeResult.Fail("interactive lessons missing or unavailable in the existing Tutorials section");
+            // Training does not offer the drills while they are being repaired, so they are started directly.
+            if (screen.FindChildren("Lesson_*", string.Empty, true, false).Count > 0)
+                return SmokeResult.Fail("Training offers the drills");
             Capture(context, "tutorials-menu");
-            vision.EmitSignal(BaseButton.SignalName.Pressed);
+            InteractiveLessonPlay.Start(context.Tree, "vision-cancelling");
             _stage = 2;
             _frames = 0;
             return SmokeResult.Running;
@@ -63,8 +62,8 @@ public sealed class InteractiveLessonsSmoke : SmokeTest
             var back = root.FindChild("Tutorials", true, false) as Button;
             if (back is null) return SmokeResult.Fail("lesson has no return to Tutorials");
             back.EmitSignal(BaseButton.SignalName.Pressed);
-            if (context.Tree.CurrentScene is not TutorialsScreen tutorials) return SmokeResult.Fail("lesson did not return to Tutorials");
-            (tutorials.FindChild("Lesson_spy-grab", true, false) as Button)!.EmitSignal(BaseButton.SignalName.Pressed);
+            if (context.Tree.CurrentScene is not TutorialsScreen) return SmokeResult.Fail("lesson did not return to Tutorials");
+            InteractiveLessonPlay.Start(context.Tree, "spy-grab");
             _stage = 5;
             _frames = 0;
             return SmokeResult.Running;
@@ -90,7 +89,7 @@ public sealed class InteractiveLessonsSmoke : SmokeTest
         if (_stage == 7 && ++_frames > 8)
         {
             Capture(context, "grab-controls");
-            return SmokeResult.Pass("desktop Tutorials launches shared vision/grab drills, measures recovery, returns with history, and supplies a safe moving target");
+            return SmokeResult.Pass("the shared vision/grab drills launch, measure recovery, return with history and supply a safe moving target");
         }
         return SmokeResult.Running;
     }

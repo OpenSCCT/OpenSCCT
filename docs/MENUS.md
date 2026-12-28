@@ -123,13 +123,13 @@ The `play-light` smoke checks this from 800×600 to 4K. It also hosts a session 
 through the search and joins it as a mercenary.
 
 Create a session keeps its rules in `CreateSessionModel`. The maps are pictures with groups, a search and a random pick. Maps that share a name show their code. Beside them
-are the choices most sessions need. More rules takes the place of the maps and holds the rest: lives, disks, alternate
+are the choices most sessions need. Match Configuration takes the place of the maps and holds the rest: lives, disks, alternate
 rules, voice, bots, hosting and demos. `SessionDraft` holds the page's wording:
 
 - Who can join is Everyone, With password or Offline. A typed password is only used with the last two. An empty one is
-  refused for With password. Whether the session is listed is a switch under More rules, and the line below the choice says so.
+  refused for With password. Whether the session is listed is a switch under Match Configuration, and the line below the choice says so.
 - Fill with bots and Leave open are the usual fills. Set teams gives exact numbers and starts with one bot on each side.
-- More rules says how many of its rules differ from the map's. Map defaults takes them back and leaves the places, the
+- Match Configuration says how many of its rules differ from the map's. Map defaults takes them back and leaves the player slots, the
   minutes and the bots alone. Another map or mode brings its own rules.
 
 Moving over a map only lights it. Enter or a click chooses it, and a second one goes on to Create session. Tab steps
@@ -154,7 +154,8 @@ logical units leave out the map picture.
 The `lobby-light` smoke checks this from 800×600 to 4K with made-up sessions: a guest, a host with bots, 24 players, a
 player's actions and somebody watching. It then plays through the keys, the sides, the chat, the match rules and the start.
 
-Match rules opens over the Lobby Room. It uses the maps (`LightMapPicker`) and the rows (`LightRules`) of Create a session.
+Match rules opens over the Lobby Room. The host also has Match Configuration there, which opens the same page on the rest of the
+rules. Escape then goes straight back to the lobby. It uses the maps (`LightMapPicker`) and the rows (`LightRules`) of Create a session.
 The host changes a draft and Apply changes sends it. Leaving with changes asks first. If the match changes under the
 draft, both are kept and the page says so. A second press on a map goes on to Apply changes. Everyone else reads the map
 and the rules and can only change their own demo recording, which holds at once without Apply.
@@ -205,7 +206,8 @@ a side and none, then the kinds, search, order, more matches, keys, mouse and sc
 Learn has five parts beside its heading: Training, Tips, Gadgets, HUD and keys, and Visit a map. They are the Tutorials
 pages in one place, and the side the player reads about stays the same from part to part.
 
-- Training shows both sides' lessons and the two drills as pictures, with the lit one large beside them. It opens on the
+- Training shows both sides' lessons as pictures, with the lit one large beside them. The two drills (vision cancelling
+  and grabbing) are off the page until they work again. It opens on the
   first lesson that is not done. A lesson whose map is missing says so and leads to Maps and content.
 - Tips and Gadgets show what the focus is on. Enter goes on to the next one. Cloak stands among the spy's gadgets with the
   note that it uses no slot.
@@ -450,7 +452,7 @@ Rows, captions and ranges are the page's (spec rules 1 to 9):
 | Random Map | | after the series, the next map is drawn at random (never the same one twice in a row) |
 | Voice in Lobby | on | players talk in the lobby |
 | Auto balance | off | Game_Settings' row (hidden and always on in the original): a joiner asking for the bigger side goes to the smaller one, and nobody may switch to a side that would then be two people ahead |
-| Alternate | off | Alternate Mode; "Alternate rules" under More rules opens its page (below) |
+| Alternate | off | Alternate Mode; "Alternate rules" under Match Configuration opens its page (below) |
 | Games in a Row | 1 to 10 | |
 | Game Length (min) | 0 to 20, 0 is "Inf." | |
 | Spy Lives ("Kills to Win" in Merc Deathmatch) | 0 to 10 ("Inf."), kills 1 to 100 | |
@@ -523,7 +525,7 @@ Create_Match's "Alternate" box and its page (GUI.AlternateModeSettings). With Al
 | the eight spy gadgets, each allowed or not | the eight merc gadgets, each allowed or not |
 | Number of gadgets 0 to 4 (never more than the gadgets allowed) | Number of gadgets 0 to 4 |
 
-and the Cinematic Camera. Untouched values are the stock ones (every ability but the lethal drops, every gadget,
+and the Cinematic Camera, which lets living players fly a free camera and hide the HUD (docs/HUD.md). Untouched values are the stock ones (every ability but the lethal drops, every gadget,
 four slots, no cinematic camera). With Alternate off a match uses the stock values, except Deathmatch, which gives
 spies the lethal drop, takes the mercs' EMF and motion tracking vision, laser and berserk away and allows one gadget a
 side (flash bang, flare launcher), as Create_Match's Apply does. The values travel in the setup line (`SvmAlt`, plus

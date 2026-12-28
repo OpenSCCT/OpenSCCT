@@ -300,9 +300,9 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
                 Press(tree, Key.Enter);
                 Expect(Focus(tree) == "Apply" && _lobby.Setup.Map == _map, "a second Enter did not go on to Apply changes");
 
-                // More rules, and one Escape for each page. The changes ask first.
+                // Match Configuration, and one Escape for each page. The changes ask first.
                 Pressed(page, "MoreRules");
-                Expect(Shown(page, "RulesColumn") && Focus(tree) == "SpyLivesLess", "More rules did not open");
+                Expect(Shown(page, "RulesColumn") && Focus(tree) == "SpyLivesLess", "Match Configuration did not open");
                 Press(tree, Key.Escape);
                 Expect(Shown(page, "MapSearch") && page.Visible && Focus(tree) == "MoreRules", "Escape did not go back to the maps");
                 Press(tree, Key.Escape);

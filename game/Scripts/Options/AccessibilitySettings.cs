@@ -11,8 +11,19 @@ namespace OpenScctGame.Options;
 /// </summary>
 public sealed class AccessibilitySettings
 {
-    public const string Original = "Original", BlueOrange = "BlueOrange", Custom = "Custom";
-    public static readonly string[] TeamColourModes = [Original, BlueOrange, Custom];
+    public const string Original = "Original", Deuteranopia = "Deuteranopia", Protanopia = "Protanopia",
+        Tritanopia = "Tritanopia", Custom = "Custom";
+    public static readonly string[] TeamColourModes = [Original, Deuteranopia, Protanopia, Tritanopia, Custom];
+
+    /// <summary>The one colour blindness preset up to 0.8.175. Its colours are now those of <see cref="Deuteranopia"/>.</summary>
+    private const string BlueOrange = "BlueOrange";
+
+    private static readonly TeamPalette s_deuteranopia = new("6EBEFF", "FFA032", "3C96FF");
+    // Red looks dark without the red cones, so the mercenaries are yellow.
+    private static readonly TeamPalette s_protanopia = new("5AAAFF", "FFD23C", "3C82FF");
+    // Blue mixes with green and yellow with pink, so the sides differ in red.
+    private static readonly TeamPalette s_tritanopia = new("46DCE6", "FF6E8C", "1EAFC8");
+
     public const string FlashWhite = "White", FlashGrey = "DarkGrey", FlashBlack = "Black";
     public static readonly string[] FlashColours = [FlashWhite, FlashGrey, FlashBlack];
     public const string CaptionsOff = "Off", CaptionsImportant = "Important", CaptionsAll = "All";
@@ -31,6 +42,17 @@ public sealed class AccessibilitySettings
     /// <summary>A teammate marked by motion tracking and the laser's target name.</summary>
     [JsonPropertyName("teammate_colour")]
     public string TeammateColour { get; set; } = "3C96FF";
+
+    /// <summary>The colours that replace the original ones, or null for the original look.</summary>
+    [JsonIgnore]
+    public TeamPalette? Palette => TeamColours switch
+    {
+        Deuteranopia => s_deuteranopia,
+        Protanopia => s_protanopia,
+        Tritanopia => s_tritanopia,
+        Custom => new TeamPalette(SpyColour, MercColour, TeammateColour),
+        _ => null,
+    };
 
     [JsonPropertyName("high_contrast_hud")]
     public bool HighContrastHud { get; set; }
@@ -85,6 +107,7 @@ public sealed class AccessibilitySettings
 
     public void Clamp()
     {
+        if (BlueOrange.Equals(TeamColours, StringComparison.OrdinalIgnoreCase)) TeamColours = Deuteranopia;
         TeamColours = OneOf(TeamColourModes, TeamColours);
         FlashbangColour = OneOf(FlashColours, FlashbangColour);
         Captions = OneOf(CaptionModes, Captions);
@@ -106,6 +129,9 @@ public sealed class AccessibilitySettings
         return text.Length == 6 && text.All(char.IsAsciiHexDigit) ? text : fallback;
     }
 }
+
+/// <summary>Team colours as RRGGBB.</summary>
+public readonly record struct TeamPalette(string Spy, string Merc, string Teammate);
 
 /// <summary>An action that is normally held, with the button or command it holds.</summary>
 public sealed record ToggleAction(string Id, string Label, string Input, bool Spy = true, bool Merc = true);

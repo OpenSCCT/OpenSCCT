@@ -50,7 +50,7 @@ internal sealed class LightRules(CreateSessionModel model)
 
     public void AddPlaces(Container to)
     {
-        _places = Choices(to, "Places", "Empty places", ChoosePlaces);
+        _places = Choices(to, "Places", "Empty player slots", ChoosePlaces);
         foreach (SessionRow row in Numbers) to.AddChild(Stepper(row));
     }
 
@@ -142,7 +142,7 @@ internal sealed class LightRules(CreateSessionModel model)
 
     public static string Caption(CreateSessionModel model, SessionRow row) => row switch
     {
-        SessionRow.MaxPlayers => "Places",
+        SessionRow.MaxPlayers => "Player slots",
         SessionRow.TimeLimit => "Minutes",
         SessionRow.BotsPerSide => model.Setup.Mode == EGameMode.GM_MercDeathMatch ? "Bot pairs" : "Bots on each side",
         SessionRow.SpyLives => model.Setup.Mode == EGameMode.GM_MercDeathMatch ? "Kills to win" : "Spy lives",

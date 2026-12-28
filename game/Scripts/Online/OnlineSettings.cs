@@ -29,6 +29,12 @@ public sealed class OnlineSettings
     /// </summary>
     private const int MasterDefaultsVersion = 1;
 
+    /// <summary>
+    /// Match rules saved below it may have Clone and Mine Hack off without the host's doing, so they are allowed once.
+    /// A host who turns them off afterwards keeps them off.
+    /// </summary>
+    private const int GadgetDefaultsVersion = 1;
+
     private static OnlineSettings? _current;
 
     /// <summary>
@@ -162,6 +168,13 @@ public sealed class OnlineSettings
                 s.HostMaxPlayers != OpenScct.Server.Online.LobbySetup.DefaultMaxPlayers).AsBool();
 
             s.HostSetup = file.GetValue("host", "setup", s.HostSetup).AsString();
+            if (s.HostSetup.Length > 0 && file.GetValue("host", "gadget_defaults", 0).AsInt32() < GadgetDefaultsVersion)
+            {
+                var setup = OpenScct.Server.Online.LobbySetup.FromOptions(s.HostSetup);
+                s.HostSetup = (setup with { Alternate = setup.Alternate.WithAdditionalGadgets() }).ToOptions();
+                upgraded = true;
+            }
+
             s.HostBots = file.GetValue("host", "bots", s.HostBots).AsString();
             s.HostListed = file.GetValue("host", "listed", s.HostListed).AsBool();
             s.HostOffline = file.GetValue("host", "offline", s.HostOffline).AsBool();
@@ -216,6 +229,7 @@ public sealed class OnlineSettings
         file.SetValue("host", "max_players", HostMaxPlayers);
         file.SetValue("host", "players_chosen", HostPlayersChosen);
         file.SetValue("host", "setup", HostSetup);
+        file.SetValue("host", "gadget_defaults", GadgetDefaultsVersion);
         file.SetValue("host", "bots", HostBots);
         file.SetValue("host", "listed", HostListed);
         file.SetValue("host", "offline", HostOffline);

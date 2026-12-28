@@ -357,6 +357,7 @@ public partial class LightOptionRow : LightButton
     private readonly TextureRect _icon;
     private readonly Label _caption, _note, _value;
     private bool _quiet, _compact;
+    private string _explained = string.Empty;
 
     public LightOptionRow() : this("LightOptionRow", static () => { }) { }
 
@@ -415,10 +416,17 @@ public partial class LightOptionRow : LightButton
         _icon.Texture = icon;
         _icon.Visible = icon is not null;
         _quiet = quiet;
-        TooltipText = note.Length > 0 ? caption + "\n" + note : value.Length > 0 ? caption + ": " + value : caption;
+        TooltipText = _explained.Length > 0 ? caption + "\n" + _explained : note.Length > 0 ? caption + "\n" + note : value.Length > 0 ? caption + ": " + value : caption;
         AccessibilityName = caption;
-        AccessibilityDescription = (value + " " + note).Trim();
+        AccessibilityDescription = (value + " " + (_explained.Length > 0 ? _explained : note)).Trim();
         Fit(_compact);
+    }
+
+    /// <summary>What the option does, for the tooltip and a screen reader, when its name does not say it.</summary>
+    public void Explain(string text)
+    {
+        _explained = text;
+        Set(Caption, Value, Note, _quiet, _icon.Texture);
     }
 
     public void Fit(bool compact)

@@ -9,7 +9,7 @@ using OpenScctGame.Tutorials;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The Training part of Learn in the "In the light" look (docs/MENUS.md): both sides' lessons and the practice drills as
+/// The Training part of Learn in the "In the light" look (docs/MENUS.md): both sides' lessons as
 /// pictures, with the lit one large beside them. The Tutorials page and the two lists of training maps all show it.
 /// </summary>
 internal sealed class LightTraining
@@ -28,7 +28,6 @@ internal sealed class LightTraining
     private readonly List<(Lesson Of, LightLearnTile Tile, Texture2D? Picture)> _tiles = [];
     private readonly List<GridContainer> _grids = [];
     private readonly List<VBoxContainer> _sections = [];
-    private readonly BoxContainer _second = new() { Name = "SecondRow" };
     private readonly List<Label> _headings = [], _notes = [];
     private readonly LightLearnTile _first;
     private LightLearnTile _shown;
@@ -40,7 +39,6 @@ internal sealed class LightTraining
         _frame = LightLearn.Frame(page, canvas, LearnPart.Training, () => _shown!.GrabFocus(), ("Enter", "A", "Start"), ("Tab", string.Empty, "Next group"));
         _frame.Groups = () => [(_shown!, [_scroll!])];
         _frame.Add(_body);
-        _second.MouseFilter = Control.MouseFilterEnum.Pass;
         _scroll = new LightScroll("LessonScroll", _list) { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _list.MouseFilter = Control.MouseFilterEnum.Pass;
         _body.AddChild(_scroll);
@@ -51,13 +49,10 @@ internal sealed class LightTraining
         int merc = Enumerable.Range(0, TutorialMaps.Merc.Count).Count(i => progress.GetMapTutorialDone(i, 1));
         Maps(0, "Spy training", $"{spy} of {TutorialMaps.ExamIndex} done, exam {(progress.ExamDone ? "passed" : "not passed")}");
         Maps(1, "Mercenary training", $"{merc} of {TutorialMaps.Merc.Count} done");
-        Drills();
-        // Three lessons and two drills make one row of five where the first section has one.
+        // A row with fewer lessons than the first section keeps its places.
         foreach (GridContainer grid in _grids)
             for (int i = 0; i < 4; i++) grid.AddChild(new Control { Name = "Blank" + i, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
 
-        _list.AddChild(_second);
-        foreach (VBoxContainer section in _sections.Skip(1)) section.Reparent(_second, keepGlobalTransform: false);
         _first = _shown = (team is { } side ? _tiles.First(t => t.Of.Team == side) : _tiles.FirstOrDefault(t => t.Of is { Ready: true, State: "Not done yet" or "Not passed yet" }) is { Tile: not null } next ? next : _tiles[0]).Tile;
         Show(_first);
         Fit(page, canvas.Size);
@@ -90,20 +85,6 @@ internal sealed class LightTraining
             Add(new Lesson(side, kicker, ready ? text : "This map is not installed yet. Select it to open Maps and content.", ready ? state : "Not installed", ready),
                 "Map_" + map, title, MapImages.Loading(catalog, map, side == 1, seed: 0), () => TutorialPlay.PlayTutorial(_page.GetTree(), map, side));
         }
-    }
-
-    private void Drills()
-    {
-        Section("Practice", "Short drills with your own keys");
-        bool ready = TutorialPlay.CanPlay(_page.GetTree(), "TestRange");
-        Drill("vision-cancelling", "Vision cancelling", "SPY_Tuto07",
-            "Drop from a ledge and switch vision as your feet touch the floor. The drill measures how soon you can move again.");
-        Drill("spy-grab", "Mercenary grabbing", "SPY_Tuto09",
-            "Come up behind a mercenary and grab him. The drill shows from where a grab works. The target can stand still or walk.");
-
-        void Drill(string kind, string title, string picture, string text) =>
-            Add(new Lesson(0, "Spy drill", ready ? text : text + " It needs the map TestRange. Select it to open Maps and content.", ready ? string.Empty : "Not installed", ready),
-                "Lesson_" + kind, title, UiStyle.Assets?.Texture("Tutorials_PC", picture), () => InteractiveLessonPlay.Start(_page.GetTree(), kind));
     }
 
     private void Section(string heading, string note)
@@ -168,15 +149,12 @@ internal sealed class LightTraining
         bool row = room.X >= 700f;
         int gap = now == PlayRowSize.Compact ? 6 : 10, columns = row ? 5 : 3;
         float wide = (room.X - 12f - ((columns - 1) * gap)) / columns;
-        _second.Vertical = !row;
-        _second.AddThemeConstantOverride("separation", row ? gap : 8);
         for (int i = 0; i < _grids.Count; i++)
         {
-            int across = !row ? 3 : i == 0 ? 5 : i == 1 ? 3 : 2;
+            int across = columns;
             _grids[i].Columns = across;
             _grids[i].AddThemeConstantOverride("h_separation", gap);
             _grids[i].AddThemeConstantOverride("v_separation", gap);
-            if (i > 0) _sections[i].SizeFlagsStretchRatio = row ? (across * wide) + ((across - 1) * gap) : 1f;
             // Empty places keep the tiles of a short row as wide as the others.
             int have = _tiles.Count(t => t.Tile.GetParent() == _grids[i]);
             foreach (Control blank in _grids[i].GetChildren().OfType<Control>().Where(c => c is not LightLearnTile)) blank.Visible = have++ < across;

@@ -103,6 +103,7 @@ public partial class LobbyRoomScreen
         _strategic = Head("StrategicMap", "Strategic map", OpenStrategicMap);
         _randomMapButton = Head("RandomMap", "Random map", OpenRandomMap);
         _rulesButton = Head("MatchSettings", "Match rules", OpenMatchSettings);
+        _configurationButton = Head("MatchConfiguration", "Match Configuration", () => OpenMatchSettings(configuration: true));
 
         LightButton Head(string name, string text, Action pressed)
         {
@@ -573,7 +574,7 @@ public partial class LobbyRoomScreen
         if (_view == SideView.Player) ShowPlayer(s);
         if (!s.CanModerate && IsInstanceValid(_question)) _question!.Answer(false);
 
-        _randomMapButton!.Visible = control;
+        _randomMapButton!.Visible = _configurationButton!.Visible = control;
         _randomMapButton.Disabled = !CanRollMap(s);
         if (_randomMapButton.Disabled && IsInstanceValid(_randomMapDialog)) _randomMapDialog!.Close();
         ShowJob(s, local?.Side);
@@ -692,6 +693,7 @@ public partial class LobbyRoomScreen
             _subtitle!.AddThemeFontSizeOverride("font_size", compact ? 14 : medium ? 16 : 19);
             _draftStatus!.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
             _strategic!.Text = compact ? "Map" : "Strategic map";
+            _configurationButton!.Text = compact ? "Configure" : "Match Configuration";
             foreach (LightButton button in _headButtons!.GetChildren().OfType<LightButton>()) Size(button, compact ? 34f : medium ? 42f : 52f, compact ? 9f : medium ? 16f : 24f, compact ? 14 : medium ? 17 : 19);
             foreach (LightTeam team in new[] { _spyTeam!, _mercTeam! })
             {

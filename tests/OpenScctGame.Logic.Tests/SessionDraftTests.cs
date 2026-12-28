@@ -48,7 +48,7 @@ public sealed class SessionDraftTests
     public void TheSummaryNamesTheMapTheTimeAndTheBots()
     {
         CreateSessionModel page = Page();
-        Assert.Equal("Story on Aquarius, up to 4 players, 10 minutes. Empty places stay open.", SessionDraft.Summary(page, "Aquarius"));
+        Assert.Equal("Story on Aquarius, up to 4 players, 10 minutes. Empty player slots stay open.", SessionDraft.Summary(page, "Aquarius"));
         page.Load(page.Setup with { TimeLimit = 0, Bots = BotFill.Custom, SpyBots = 1, MercBots = 0 });
         Assert.Equal("Story on Aquarius, up to 4 players, no time limit. 1 spy bot and no mercenary bots.", SessionDraft.Summary(page, "Aquarius"));
         page.SelectMode(EGameMode.GM_MercDeathMatch);

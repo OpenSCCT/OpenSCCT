@@ -174,7 +174,7 @@ public sealed class LearnLightSmoke : SmokeTest
             return SmokeResult.Running;
         }
 
-        int wanted = Pages[_page].Name switch { "training" or "training-merc" => 10, "tips" or "tips-merc" => 9, "gadgets" or "gadgets-merc" => 8, "hud" => 11, "hud-merc" => 14, _ => 20 };
+        int wanted = Pages[_page].Name switch { "training" or "training-merc" => 8, "tips" or "tips-merc" => 9, "gadgets" or "gadgets-merc" => 8, "hud" => 11, "hud-merc" => 14, _ => 20 };
         Expect(items.Length >= wanted, where + $"{items.Length} of {wanted} items");
         do _page++;
         while (Pages[_page].Name.StartsWith("visit", StringComparison.Ordinal) && _page < Pages.Length - 1);
@@ -202,15 +202,9 @@ public sealed class LearnLightSmoke : SmokeTest
         Tabs(tree, "Back", "Tutorials", "LearnTraining", "Map_" + TutorialMaps.Of(0)[2]);
         Press(tree, Key.Down);
         Expect(Focus(tree).StartsWith("Map_TME", StringComparison.Ordinal), "Down did not go to the mercenaries: " + Focus(tree));
-        for (int i = 0; i < 3 && !Focus(tree).StartsWith("Lesson_", StringComparison.Ordinal); i++) Press(tree, Key.Right);
-        Expect(Focus(tree).StartsWith("Lesson_", StringComparison.Ordinal), "Right did not go to the drills: " + Focus(tree));
-        if (!TutorialPlay.CanPlay(tree, "TestRange"))
-        {
-            Press(tree, Key.Enter);
-            Expect(tree.CurrentScene is ContentScreen, "a drill without its map did not lead to the content");
-            Open(tree, 0, Sizes[6]);
-        }
-
+        Press(tree, Key.Up);
+        Expect(Focus(tree).StartsWith("Map_TSP", StringComparison.Ordinal), "Up did not go back to the spies: " + Focus(tree));
+        Expect(page.FindChildren("Lesson_*", string.Empty, true, false).Count == 0, "the drills are still offered");
         Press(tree.CurrentScene!, "LearnTips");
     }
 

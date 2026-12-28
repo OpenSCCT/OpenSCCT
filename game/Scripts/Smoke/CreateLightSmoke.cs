@@ -12,7 +12,7 @@ namespace OpenScctGame.Smoke;
 
 /// <summary>
 /// <c>--svm-smoke=create-light</c>: the Create a session page in the "In the light" look (docs/MENUS.md) with its maps, its
-/// longest settings and More rules, from 800 x 600 to 4K. It checks what fits, that the arrow keys reach everything, Tab,
+/// longest settings and Match Configuration, from 800 x 600 to 4K. It checks what fits, that the arrow keys reach everything, Tab,
 /// the choices, what stays after leaving the page and what is refused. Then it creates a real session with a password on
 /// this PC. With SVM_PLAY_SHOTS and a window it saves every page.
 /// </summary>
@@ -127,7 +127,7 @@ public sealed class CreateLightSmoke : SmokeTest
         Control? focus = tree.Root.GuiGetFocusOwner();
         Expect(Lit(page) == 1, where + $"{Lit(page)} items are lit");
         if (state == "maps") Expect(focus is LightMapTile tile && tile.Map == page.Model!.Setup.Map, where + "the session's map is not the one in use: " + focus?.Name);
-        Expect(page.RulesOpen == (state == "rules"), where + "More rules is in the wrong state");
+        Expect(page.RulesOpen == (state == "rules"), where + "Match Configuration is in the wrong state");
         foreach (string name in new[] { "TabHome", "TabPlay", "Options", "Account", "Mode_0", "Access_0", "Places_0", "MoreRules", "Summary", "Host", "Back" })
             Expect(Shown(page, name), where + "missing " + name);
         Expect(Shown(page, "MapSearch") == (state != "rules") && Shown(page, "MapDefaults") == (state == "rules"), where + "the head has the wrong buttons");
@@ -225,7 +225,7 @@ public sealed class CreateLightSmoke : SmokeTest
         Pressed(page, "Places_0");
         Expect(model.Setup.Bots == BotFill.Fill && !Shown(page, "SpyBots"), "Fill with bots did not");
 
-        // More rules: what differs is counted, and the map's rules come back.
+        // Match Configuration: what differs is counted, and the map's rules come back.
         Pressed(page, "MoreRules");
         Expect(page.RulesOpen && ((LightValueRow)page.FindChild("MoreRules", true, false)).Value == "Map defaults", "a new map's rules are not its defaults");
         Pressed(page, "RespawnMore");
@@ -235,8 +235,8 @@ public sealed class CreateLightSmoke : SmokeTest
         Pressed(page, "MapDefaults");
         Expect(((LightValueRow)page.FindChild("MoreRules", true, false)).Value == "Map defaults" && model.Setup.Bots == BotFill.Fill, "Map defaults did not take the rules back alone");
         Press(tree, Key.Escape);
-        Expect(!page.RulesOpen && tree.CurrentScene == page, "Escape did not close More rules only");
-        Expect(tree.Root.GuiGetFocusOwner()?.Name == "MoreRules", "closing More rules lost the place");
+        Expect(!page.RulesOpen && tree.CurrentScene == page, "Escape did not close Match Configuration only");
+        Expect(tree.Root.GuiGetFocusOwner()?.Name == "MoreRules", "closing Match Configuration lost the place");
 
         // A password that is asked for must be there.
         Pressed(page, "Access_1");

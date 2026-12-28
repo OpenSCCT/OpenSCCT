@@ -16,7 +16,7 @@ public enum SessionAccess { Everyone, Password, Offline }
 /// </summary>
 public static class SessionDraft
 {
-    /// <summary>The rules that sit under "More rules". The page itself shows the others.</summary>
+    /// <summary>The rules that sit under "Match Configuration". The page itself shows the others.</summary>
     public static IReadOnlyList<SessionRow> MoreRules { get; } =
     [
         SessionRow.SpyLives, SessionRow.MercLives, SessionRow.Respawn, SessionRow.ActiveDisks, SessionRow.DisksToTake,
@@ -43,7 +43,7 @@ public static class SessionDraft
         _ => "Listed for everyone under Find a session.",
     };
 
-    /// <summary>How many of the rules under "More rules" differ from the map's.</summary>
+    /// <summary>How many of the rules under "Match Configuration" differ from the map's.</summary>
     public static string RulesNote(CreateSessionModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -65,12 +65,12 @@ public static class SessionDraft
         bool mercsOnly = s.Mode == EGameMode.GM_MercDeathMatch;
         return s.Bots switch
         {
-            BotFill.Fill => "Bots hold the empty places until people arrive.",
+            BotFill.Fill => "Bots hold the empty player slots until people arrive.",
             BotFill.PerSide when mercsOnly => Count(s.BotsPerSide * 2, "mercenary bot") + ".",
             BotFill.PerSide => Count(s.BotsPerSide, "bot") + " on each side.",
             BotFill.Custom when mercsOnly => Count(s.MercBots, "mercenary bot") + ".",
             BotFill.Custom => Count(s.SpyBots, "spy bot") + " and " + Count(s.MercBots, "mercenary bot").Replace("No ", "no ", StringComparison.Ordinal) + ".",
-            _ => "Empty places stay open.",
+            _ => "Empty player slots stay open.",
         };
     }
 

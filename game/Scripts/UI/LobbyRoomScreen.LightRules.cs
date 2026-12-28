@@ -21,7 +21,7 @@ public partial class LobbyRoomScreen
         SessionRow.Revenge, SessionRow.GamesInARow, SessionRow.RandomMap, SessionRow.AutoBalance, SessionRow.VoiceChat, SessionRow.VoiceInLobby,
     ];
 
-    private bool _moreOpen, _ruleEditor;
+    private bool _moreOpen, _moreFromLobby, _ruleEditor;
     private LightRules? _rules;
     private LightMapPicker? _picker;
     private HBoxContainer? _rulesMain, _rulesHead;
@@ -200,25 +200,33 @@ public partial class LobbyRoomScreen
     private void OpenMoreRules(bool open)
     {
         _moreOpen = open;
+        _moreFromLobby = false;
         RefreshLightRules();
         if (open) _rules![SessionRow.SpyLives].Less.GrabFocus();
         else _moreRules!.GrabFocus();
         _picker!.Reveal();
     }
 
-    /// <summary>Opens on the session's map, or on Close for somebody who only reads.</summary>
-    private void FocusLightRules()
+    /// <summary>Opens on the session's map, on Match Configuration, or on Close for somebody who only reads.</summary>
+    private void FocusLightRules(bool configuration)
     {
-        _moreOpen = false;
+        if (configuration)
+        {
+            OpenMoreRules(true);
+            _moreFromLobby = true;
+            return;
+        }
+
+        _moreOpen = _moreFromLobby = false;
         RefreshLightRules();
         ((_ruleEditor ? _picker!.Current : null) ?? (Control)_closeRules!).GrabFocus();
         _picker!.Reveal();
     }
 
-    /// <summary>Escape leaves More rules before it leaves the page.</summary>
+    /// <summary>Escape leaves Match Configuration before it leaves the page, unless the lobby opened it directly.</summary>
     private bool CloseMoreRules()
     {
-        if (!_moreOpen || !_ruleEditor) return false;
+        if (!_moreOpen || _moreFromLobby || !_ruleEditor) return false;
         OpenMoreRules(false);
         return true;
     }
@@ -232,10 +240,10 @@ public partial class LobbyRoomScreen
         _rulesView!.Visible = _mapDefaults!.Visible = _closeMore!.Visible = more;
         _readScroll!.Visible = _rulesGuest!.Visible = !_ruleEditor;
         _rulesSettingsScroll!.Visible = _moreRules!.Visible = _rulesSummary!.Visible = _ruleEditor;
-        _rulesHeading!.Text = more ? "More rules" : "Match rules";
+        _rulesHeading!.Text = more ? "Match Configuration" : "Match rules";
         _rules!.Refresh();
         _picker.Choose(model.Setup.Map);
-        _moreRules.Set("More rules", SessionDraft.RulesNote(model));
+        _moreRules.Set("Match Configuration", SessionDraft.RulesNote(model));
         _moreRules.Mark(more ? LightEdge.Left : LightEdge.None);
         BotsButton!.Visible = _ruleEditor && s.BotLineup is not null;
         string record = LightRules.OnOff(s.RecordDemos);
@@ -243,7 +251,7 @@ public partial class LobbyRoomScreen
         _guestRecord!.Set(DemoRecordingText.Label, record);
         int people = s.Members.Count(p => !p.IsBot && p.Side is not null);
         _rulesSummary.Text = SessionDraft.Summary(model, _picker.ChosenTitle) +
-            (people > model.Setup.MaxPlayers ? " " + people + " people are playing, so there will be " + people + " places." : string.Empty);
+            (people > model.Setup.MaxPlayers ? " " + people + " people are playing, so there will be " + people + " player slots." : string.Empty);
         if (!_ruleEditor) ShowReadRules(model);
         KeepRulesFocus();
     }

@@ -45,6 +45,9 @@ public partial class AlternateModePanel
         all.AddChild(shared);
         LightOptionRow cinematic = LightRow("CinematicCamera", "Cinematic camera", () => _rules.Has(AlternateAbility.CinematicCamera),
             on => _rules.With(AlternateAbility.CinematicCamera, on));
+        cinematic.Explain("Lets living players fly a free camera and hide the HUD, for screenshots and videos.\n"
+            + "Their character stands still meanwhile. The camera goes through walls, so it can also show where the other side is.\n"
+            + "Keys: Options, under each role's bindings, Toggle cinematic free camera and Toggle HUD visibility.");
         shared.AddChild(cinematic);
         _lightHack = Stepper("HackTime", by => _rules with { ExtraHackSeconds = (byte)Math.Clamp(_rules.ExtraHackSeconds + by, 0, USPersistentData.MaxExtraHackSeconds) });
         _lightHack.TooltipText = "Seconds added to every computer, panel and modem hack. 0 keeps the map's own times.";
