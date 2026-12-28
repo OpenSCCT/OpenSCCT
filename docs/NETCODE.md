@@ -971,7 +971,8 @@ error.
 ## Measuring in play
 
 - **Network readout** (`rl:net.stats`, Options > HUD > "Network readout", `show_net`): one line under the frame-rate
-  readout, refreshed every second: ping and jitter (the connection's smoothed RTT), packet loss in and out (only with
+  readout, refreshed every second: ping (the UDP link's own round trip, without the wait for the next tick at either end; through the relay the
+  connection's smoothed RTT, about 20 ms more) and jitter, packet loss in and out (only with
   "Packet loss in the network readout", `show_net_loss`, off by default as in Reloaded), KB/s down and up, position
   corrections applied per second and the server's send rate. A listen host (its own link is loopback) gets a second
   line: how many players have a ping and the best and worst of them (`PRI.Ping`). Source: the client connection's

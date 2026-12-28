@@ -103,7 +103,8 @@ master see (`SessionPhase`):
    (`?Team=`, and in a revenge series `?GamesInARow=` so `Login` swaps the sides of the second game, spec/game/
    round-travel.md rule 10). As the engine's URL parser does, a key given twice keeps its last value
    (`NativeUrl.Rebuild`): the series URL carries GamesInARow twice and the rules must see the lower one. The start gate (`DedicatedStartGate`, on listen hosts too) starts the round once every
-   expected player is in and waiting; after `LoadTimeoutSeconds` (60) it starts with those who came. This client
+   expected player is in and waiting; after `LoadTimeoutSeconds` (60) it starts with those who came. A player whose
+   game still reports its load is waited for (see "Slow loads" under Travel). This client
    loading budget starts once the server has finished preparing the map and its bots, including cold navigation.
 3. **Match.** The game's own rules run the round. A player who joins now watches as a spectator (Login rule 15).
    When the round has a winner, the end screen shows for 10 s (the original opens its end menu 10 s after the
@@ -122,6 +123,25 @@ master see (`SessionPhase`):
 
 Leaving: a player who leaves (or times out) is removed and announced; when nobody is left in a round, the server
 goes back to its lobby.
+
+### Reconnecting
+
+When the connection breaks during a round, the game tries to get back by itself for 60 s (an OpenSCCT addition;
+`OnlineClientSettings.ReconnectSeconds`). The connecting page says "Connection lost. Reconnecting to X" and can be
+stopped. The first try starts at once. Later ones wait 1, 2, 4 and then 8 s. For a listed server the game asks the
+master for the way again, since the old punch and relay tokens may be used up. When the master does not answer
+within 5 s it tries the old ways.
+
+- It only reconnects when the line was lost. A kick or any other reason the server gives ends the visit with that
+  reason. More than four losses with less than a minute between them end it too.
+- The player comes back under his session token, so a signed-in player needs no new ticket. The server treats him as
+  in "Rejoining a round" below: same side, score and lives, one life paid when his pawn was alive. This also holds
+  when the server had not yet noticed the loss.
+- A side whose only player drops out loses the round at once, by the game's own rules. In a 1v1 a lost connection
+  therefore still ends the round.
+- When the 60 s pass, the main menu shows the reason and offers the round as below.
+
+A server that closes a connection first sends `closed <reason>`, and the game shows it. Older clients ignore the line.
 
 ### Rejoining a round
 
@@ -154,7 +174,10 @@ as long as the round is still being played. An OpenSCCT addition; the original's
   password and the map. When the main menu opens it asks the master for that server (`GET /api/v1/servers/{id}`),
   or the server itself for a typed address (a server query), and shows the **Match in progress** panel with
   **Rejoin** and **Not now** while the server is loading or playing a round. Rejoin joins through the server browser
-  (with the ticket) or the address; Not now forgets it. A kick, or a rejoin that failed, forgets it too; leaving
+  (with the ticket) or the address; Not now forgets it. A kick, or a rejoin the server refused, forgets it too.
+  When nobody answers, the game asks again after 2, 4, 8, 16 and then every 30 s, 20 times in all. It keeps the
+  round after that and asks when the game next starts. Only an answer forgets it: no round is on, or the master said
+  three times that it does not list the server (`RejoinRetry`). Leaving
   through the menu keeps it, but the panel only shows the next time the game starts. Without a remembered round the
   panel shows the master's offer for the account. Hosting and hub pad matches are not remembered.
 
@@ -179,6 +202,13 @@ each map's driver a new `SessionTransport` generation:
 3. The server keeps ticking the old map until every old connection closed or `TravelGraceSeconds` (1.5 s) passed,
    retires that generation (it can no longer send), then loads the new map. A client still early is refused until
    the new map is up and simply resends its hello.
+
+**Slow loads** (an OpenSCCT addition). A map load holds the game's thread, so the connection falls silent. A first load
+with no shader cache can take over a minute. From the welcome until the player stands in the map, the game sends an
+8-byte loading beat every second from another thread (`LoadingBeat`, `LoadingBeats`). While beats arrive the server
+keeps the player and the round waits for him, for at most 300 s after his login (`ServerHost.MaxLoadSeconds`). The
+session says who is still loading. A game that sends no beats is dropped after `LoadTimeoutSeconds` as before. A host
+that loads a map keeps its registration with the master and the relay alive from a timer of its own.
 
 Because the quiet time is longer than the grace, no late datagram of an old connection reaches a new one; and each
 connection has its own salt (docs/NETCODE-M0.md "Packets"), so one that did would be dropped.
@@ -328,6 +358,30 @@ join with its reason. What players read:
 | private master | The master server is private and needs an invite key. / The invite key was refused. |
 | host closed | The server is shutting down. |
 
+### Connecting
+
+A UDP server checks a new address before it gives it a slot (`LiteNetLibTransport.Admission.cs`, `ConnectionCookie`;
+an OpenSCCT addition). It answers the first request with a cookie made from the address, the time and a secret, and
+keeps nothing. The game sends the request again with the cookie. A replayed packet with a forged sender never gets
+that far. It costs an honest player one round trip. A lost packet is sent again after half a second.
+
+Limits, all counted in `NetGuardStats`:
+
+| Limit | Value | What happens |
+|---|---|---|
+| peers from one address | 64 | refused with a text; no server of today has that many slots |
+| peers from one address still logging in | 16 | the game asks again by itself every half second |
+| all peers still logging in | three quarters of the slots | the same |
+| relayed players still logging in | the slots less 4 | the relay's next datagram asks again |
+| a peer that never logs in | 30 s | dropped; the login itself already had 15 s |
+| builds from before the check | 4, 2 for one address | they get in far enough to be told their version differs |
+
+Players on this PC are not limited. Relayed players all come from the relay's address, so no limit per address applies
+to them at the server. The master counts them by their own addresses. A full lobby of 24 behind one address on a
+250 ms line with 3 % loss is in after about 4 s (`HonestPlayersTests`).
+
+A server that is full or refuses the address says so at once. Names are looked up off the main thread.
+
 The server browser greys out servers this install cannot join and says why: another build (protocol hash), a
 missing map, a different version of the map (content hash), or full.
 
@@ -362,18 +416,22 @@ HTTP API (`MasterApi`, JSON camelCase, enums as text). With invite keys set, eve
 - **Versions.** `LatestVersion` adds an update notice to the list and to heartbeats; a host older than `MinVersion`
   is refused with an update message (rl:net.version).
 - **Reachability** (`ServerRegistry.Classify`). On a host's first heartbeat (and every 5 minutes, or when its address
-  or port changes) the prober sends `SVMP` from a port the host never sent to, to its public address and game port
-  and to the mapping the introducer saw. An answer means anyone can reach it: **direct**. Otherwise, when the
+  or port changes, or the mapping the introducer saw) the prober sends `SVMP` from a port the host never sent to, to its public address and game port
+  and to the mapping the introducer saw. An answer means anyone can reach it: **direct**. Players are then given the
+  address that answered. A probe without an answer is repeated after 10, 20, 40 s and so on up to the 5 minutes, since
+  a UPnP mapping often comes up just after the first heartbeat. Otherwise, when the
   introducer and the relay saw the host's socket on the same external port (the NAT maps one port for every
   destination) a punch should work: **needs intro**. When they differ (a symmetric NAT, typical of carrier-grade
   NAT) or the host offers no punch: **relay only**.
 - **Introducer.** LiteNetLib's NAT punch module: hosts register `h:<host token>` every 10 s from their game socket;
   a client sends `c:<punch token>` from its join answer; both get each other's internal and external endpoints and
-  punch. Punch tokens are single use and last a minute.
+  punch. A punch token lasts a minute. The client repeats its request every half second until the punch gets through,
+  since any packet of an introduction can get lost (30 uses at most).
 - **Relay.** Frames in `RelayFrames`: hosts say hello with their host token every 5 s from the game socket (which
   also keeps their NAT mapping open); a client sends `C <client token> payload`, the relay forwards `D <session>
   payload` to the host and back. It never reads payloads. Limits: 400 datagrams and 64 KB per second per session and
-  direction, `MaxRelaySessions`, sessions per server, 60 s idle. A game uses about 2 to 5 KB/s per player each way
+  direction, `MaxRelaySessions` (256), `MaxRelaySessionsPerAddress` (96), sessions per server, 60 s idle. When one of
+  them is full, the oldest session nobody has used yet makes room, the asking address's own first. A game uses about 2 to 5 KB/s per player each way
   (docs/NETCODE.md "Bot matches"), so the relay adds that to the VPS traffic for every relayed player.
 - **Abuse limits.** 240 API calls per minute per address, 8 servers per address, 500 servers.
 
@@ -420,6 +478,12 @@ players only" on the Host page: no valid ticket, no entry. The listen host's own
 - admin tickets make the player a server admin (as `!login` does). The master's admins are Discord ids in its
   config (`Admins`).
 - the host reports the full round to `POST /api/v1/results`. Its response includes the match ID for demo uploads.
+
+**Who may say what about a round.** Only a trusted server's report covers other players, and only it can upload demos.
+A player's own report covers his own account. The master checks its form, the sign-in, the round's end and that it
+counts once. It cannot check the numbers, so a modified game can invent a round for its own account. This is accepted
+for now: bot games and player-hosted matches have no other source, and refusing or holding back these reports would
+take away progress honest players earn today. Results of trusted servers are the ones to rely on.
 
 Signed-in clients can also send their own completed scoreboard to `POST /api/v1/results/personal` after a
 bot game or player-hosted match in a session linked to that master. A scoreboard without a master name is an offline
@@ -580,7 +644,17 @@ console's `players` shows its first 12 characters, `ban` bans it, `unban <key>` 
 guest by it, and a session token that comes back on another map with another key is refused. A client without a key
 (bots, tools, the hub) joins without one; a wrong signature is refused. No hardware fingerprints are taken: a player
 can make a new key, as he can reset his install id, so a key ban stops the same install and nobody can play under
-someone else's key. Not done: the master does not see keys (its bans stay by account, Discord id and address).
+someone else's key.
+
+The answer also names the server it is for (`KeyAudience`): the master's id of the server when the player came through
+the master, and the IP address his game dialled. A server that gets an answer naming another listed server does not
+count the key, and the player goes on as one without a key. Without this a server could pass another server's challenge
+to its own players and log in there with their answers. An address alone never rejects a key, because a server behind a
+VPN, a tunnel or a container does not know all its addresses. So the check does not cover players who typed an
+address. The challenge starts with `2:`. A game from before signs it whole, and a server from before sends none
+with that prefix, so old and new builds work together. The master takes no part in it.
+
+Not done: the master does not see keys (its bans stay by account, Discord id and address).
 
 ## Player hub
 
@@ -783,7 +857,7 @@ The old single-map flags (`--map`, `--game`, `--bots`) still run a bare `ServerH
 | `loopbackOnly` | false | bind 127.0.0.1 only (testing) |
 | `maxPlayers` / `maxSpectators` | 24 / 2 | up to 12v12; spectators have separate places |
 | `password` | none | |
-| `adminPassword` | none | in-game admins (`!login <password>`); with one set, only admins change maps |
+| `adminPassword` | none | in-game admins (`!login <password>`); with one set, only admins change maps. After five wrong passwords from an address, each player there waits 3 s after each wrong one of his own. Nobody can lock another player out |
 | `openMapCommands` | true | without admins, every player may change the map and launch; also permits players to use lobby map-code shortcuts even with an admin password |
 | `motd` | none | shown to each player joining |
 | `netRate` / `lanPlay` | 20 / false | replication rate; the original's -lanplay |
@@ -1144,6 +1218,13 @@ dotnet run --project src/OpenScct.Server.Cli -- --online --master http://127.0.0
 ```
 
 ## Limits and validation
+
+- IP addresses are not hidden. The master's list and join answers carry the host's address. A server learns each
+  player's address, for bans, even through the relay (its `NewSession` frame). Picking **Relay** as the way to connect
+  changes the route only. A private mode needs the master to leave the host's addresses out, and to give servers a
+  stand-in for the player's address that bans can still use.
+- LiteNetLib lets a newer connect request from a connected player's exact address and port replace his connection. The
+  cookie does not cover that, since it happens before the request reaches this code. A forger has to know the port.
 
 - Packets carry a per-connection salt but no encryption or signature (docs/NETCODE-M0.md): someone who can see the
   traffic can still forge packets.
