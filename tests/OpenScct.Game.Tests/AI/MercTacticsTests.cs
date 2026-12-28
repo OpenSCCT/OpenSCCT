@@ -25,7 +25,7 @@ public sealed class MercTacticsTests
         spy.Velocity = default;
     }
 
-    /// <summary>A spy holds a mate in front of him: the merc goes round to a clear line and shoots, and the mate is not hit.</summary>
+    /// <summary>A spy holds a mate in front of him: the merc goes round to a clear line and shoots. The mate is not hit.</summary>
     [Fact]
     public void AMateHeldAsAShieldIsRescuedFromTheFlank()
     {
@@ -56,7 +56,7 @@ public sealed class MercTacticsTests
         Assert.True(staged >= 3 && rescued >= staged - 1, string.Join('\n', lines));
     }
 
-    /// <summary>Side-steps keep off an edge: a merc on a narrow walkway does not step down from it, and his legs differ in length.</summary>
+    /// <summary>Side-steps keep off an edge: a merc on a narrow walkway does not step down from it. His legs differ in length.</summary>
     [Fact]
     public void SideStepsStayOnTheFloorAndChangeTheirRhythm()
     {
@@ -176,7 +176,7 @@ public sealed class MercTacticsTests
         Assert.True(brain.ExitPost.Y > 500f, $"he waits at {brain.ExitPost}, not beyond the door the spy runs for");
     }
 
-    /// <summary>After a search with dark corners left he goes away at a run now and then, and comes back to watch them.</summary>
+    /// <summary>After a search with dark corners left he goes away at a run now and then. He comes back to watch them.</summary>
     [Fact]
     public void AfterAnEmptySearchHeMayFeintAndComeBack()
     {
@@ -260,7 +260,7 @@ public sealed class MercTacticsTests
         Assert.True(apart >= 5, $"{apart} different places in {stops.Count} stops");
     }
 
-    /// <summary>His last life: he gives ground sooner, and a bot too green to look at the scoreboard does not.</summary>
+    /// <summary>His last life: he gives ground sooner. A bot too green to look at the scoreboard does not.</summary>
     [Theory]
     [InlineData(AiSkill.Hard, 1, true)]
     [InlineData(AiSkill.Hard, 3, false)]

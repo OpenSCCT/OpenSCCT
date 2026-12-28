@@ -220,7 +220,7 @@ public sealed partial class MercAi : AiBrain
     public int Touches { get; private set; }
 
     public override string Status => string.Create(System.Globalization.CultureInfo.InvariantCulture,
-        $"merc {GoalName(Goal)} post {_post?.TriggerName ?? "-"} sector {_sector.Count} posts {PostsReached} traps {TrapsPlaced} scoped {ScopedShots} bursts {Bursts} charges {Charges} strikes {CloseStrikes} finishes {Terminates} frags {FragsThrown} search {Search.Inspections}/{Search.Plans} path {Follower.NextIndex}/{Follower.Path.Count}");
+        $"merc {GoalName(Goal)} post {_post?.TriggerName ?? "-"} sector {_sector.Count} posts {PostsReached} traps {TrapsPlaced} scoped {ScopedShots} bursts {Bursts} charges {Charges} strikes {CloseStrikes} finishes {Terminates} frags {FragsThrown} cut offs {CutOffs} feints {Feints} cameras shot at {CamShots} early reloads {EarlyReloads} search {Search.Inspections}/{Search.Plans} path {Follower.NextIndex}/{Follower.Path.Count}");
 
     protected override string GoalText(int goal) => GoalName(goal);
 
@@ -577,6 +577,7 @@ public sealed partial class MercAi : AiBrain
         if (from == GInvestigate)
         {
             World.Teams[1].ReleaseSearch(Bot);
+            Search.GiveUp(now);
         }
 
         Follower.Clear();
@@ -933,6 +934,8 @@ public sealed partial class MercAi : AiBrain
         float tracked = _trackSince < 0f ? 0f : now - _trackSince;
         float spread = SvmMath.Lerp(Difficulty.AimErrorDegrees, Difficulty.AimSettledDegrees,
             SvmMath.Clamp(tracked / SvmMath.Max(0.05f, Difficulty.AimSettleSeconds), 0f, 1f));
+        // Side-stepping costs aim: what he holds on to has to be brought back at every change of direction.
+        if (_strafeSide != 0 && now < _strafeUntil && Goal == GEngage) spread *= StrafeSpread;
         if (multiplier > 1f) spread = MathF.Max(8f, spread * multiplier);
         else if (multiplier < 1f) spread *= multiplier;
         if (now - _errorAt > 0.25f * Bot.Personality.Tempo)

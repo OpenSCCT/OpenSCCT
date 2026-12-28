@@ -52,7 +52,7 @@ public sealed class AiSearch
 
     public bool Finished { get; private set; }
 
-    /// <summary>When the last search ended, and the place it was about.</summary>
+    /// <summary>When the last search ended or was given up, and the place it was about.</summary>
     public float FinishedAt { get; private set; } = -100f;
 
     public FVector Origin => _origin;
@@ -212,6 +212,12 @@ public sealed class AiSearch
 
     /// <summary>He has arrived this near the last known place, and a walk there is left out of the search time for this long at most.</summary>
     private const float ArriveRadius = 300f, WalkSeconds = 20f;
+
+    /// <summary>He goes back to other things with the trail gone cold: as good as a search that ended, if he got there.</summary>
+    public void GiveUp(float now)
+    {
+        if (_contact is not null && !Finished && _arrived) FinishedAt = now;
+    }
 
     /// <summary>Move on after a failed route or prolonged visit, without claiming to have seen through darkness.</summary>
     public void SkipGoal()

@@ -21,6 +21,9 @@ public sealed partial class MercAi
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: a lane found is walked to for this long before another look")]
     private const float LaneSeconds = 1.2f;
 
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: the aim error of a merc who side-steps, against one who stands")]
+    private const float StrafeSpread = 1.5f;
+
     private float _strafeUntil = -100f, _strafeCheckAt = -100f;
     private int _strafeSide;
     private FVector _lane;

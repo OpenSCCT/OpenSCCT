@@ -172,7 +172,7 @@ public sealed class MercReactionTests
         Assert.True(stuck.Count == 0, string.Join('\n', stuck));
     }
 
-    /// <summary>His own mine goes off within earshot: something walked into it, so he goes and looks there.</summary>
+    /// <summary>His own mine goes off within earshot: something walked into it. He goes and looks there.</summary>
     [Fact]
     public void AMercLooksWhereAMineWentOff()
     {

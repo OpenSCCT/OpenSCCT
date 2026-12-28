@@ -24,7 +24,7 @@ public sealed partial class MercAi
     private const float CutOffWait = 6f;
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: one roll per spy in this time")]
-    private const float CutOffRollSeconds = 8f;
+    private const float CutOffRollSeconds = 12f;
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: the pause between two feints")]
     private const float FeintAgainSeconds = 45f;
@@ -228,7 +228,7 @@ public sealed partial class MercAi
     {
         if (_feintPhase > 0 && now - _feintAt < 14f) return true;
         _feintPhase = 0;
-        if (!Search.Finished || Search.FinishedAt <= _feintJudged) return false;
+        if (Search.FinishedAt <= _feintJudged) return false;
         _feintJudged = Search.FinishedAt;
         if (now < _feintNext || now - Search.FinishedAt > 1f || (Search.Origin - Feet).Size() > 900f ||
             Bot.Random.FRand() >= (0.08f + (0.14f * (int)Difficulty.Skill)) * SvmMath.Min(1.2f, Bot.Personality.Curiosity)) return false;
