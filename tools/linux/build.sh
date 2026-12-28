@@ -10,9 +10,13 @@ mkdir -p local/linux
 echo 'Building native audio'
 time bash "$repo_root/tools/audio/build-native-audio.sh"
 # The editor loads Debug assemblies during import. The exporter publishes ExportRelease itself.
-# Compile sequentially, avoiding persistent compiler servers on shared build machines.
+# Compile sequentially, avoiding persistent compiler servers on shared build machines. CI has its machine to itself
+# and sets OPENSCCT_BUILD_JOBS.
+jobs=${OPENSCCT_BUILD_JOBS:-1}
+shared=false
+if [[ "$jobs" != 1 ]]; then shared=true; fi
 echo 'Building the editor assemblies'
-time nice -n 10 dotnet build game/OpenScctGame.csproj -c Debug -m:1 -p:UseSharedCompilation=false
+time nice -n 10 dotnet build game/OpenScctGame.csproj -c Debug -m:"$jobs" -p:UseSharedCompilation="$shared"
 echo 'Importing the Godot project'
 time nice -n 10 "$GODOT" --headless --path game --editor --import
 echo 'Exporting the Linux game'
@@ -34,5 +38,8 @@ Path('local/linux/openscct-build.json').write_text(json.dumps({
 PY
 echo 'Bundling the offline Steam content builder'
 python3 tools/release/pack_content_tools.py local/linux/contenttools linux-x64
-echo 'Packaging the Flatpak'
-time "$repo_root/tools/linux/package-flatpak.sh" local/linux
+# CI packages it in its next step, beside the smokes.
+if [[ "${OPENSCCT_SKIP_FLATPAK:-0}" != 1 ]]; then
+    echo 'Packaging the Flatpak'
+    time "$repo_root/tools/linux/package-flatpak.sh" local/linux
+fi

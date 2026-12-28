@@ -98,13 +98,14 @@ jobs:
             sh -c 'eval "$DISTRO_PACKAGES" && bash tools/linux/smoke-launcher.sh local/dist/OpenSCCT.Launcher-linux-x64.tar.gz'
 
   package:
-    needs: launcher
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     env:
       DOTNET_NOLOGO: '1'
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
-      DOTNET_PROCESSOR_COUNT: '2'
+      DOTNET_PROCESSOR_COUNT: '4'
+      OPENSCCT_BUILD_JOBS: '4'
+      OPENSCCT_SKIP_FLATPAK: '1'
     steps:
       - uses: actions/checkout@v7
       - name: Linux export dependencies
@@ -113,10 +114,6 @@ jobs:
           sudo apt-get install -y --no-install-recommends flatpak librsvg2-common curl unzip python3 python3-pip ripgrep git build-essential ninja-build libxcursor1 libxinerama1 libxi6 libxrandr2 libgl1 libasound2 libpulse0
           python3 -m pip install --user 'pip==25.1.1' 'cmake==3.31.6'
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - uses: actions/download-artifact@v7
-        with:
-          name: openscct-linux-launcher
-          path: local/dist
       - name: Install pinned toolchain and templates
         run: tools/linux/bootstrap.sh
       - name: Restore pinned Godot assemblies
@@ -126,14 +123,30 @@ jobs:
           $env:DOTNET_ROOT = Join-Path $PWD 'local/toolchain/dotnet'
           $env:PATH = "$env:DOTNET_ROOT" + [IO.Path]::PathSeparator + $env:PATH
           dotnet restore game/OpenScctGame.slnx --configfile $config
-      - name: Export and package
+      - name: Export
         run: |
           export DOTNET_ROOT="$PWD/local/toolchain/dotnet"
           export PATH="$DOTNET_ROOT:$PATH"
           export GODOT="$PWD/local/toolchain/Godot_v4.7.2-stable_mono_linux_x86_64/Godot_v4.7.2-stable_mono_linux.x86_64"
           tools/linux/build.sh
-      - name: Smoke the exported native runtime
-        run: tools/linux/smoke.sh
+      # Compressing the Flatpak bundle keeps one processor busy for minutes: smoke the game and fetch the runtime meanwhile.
+      - name: Package the Flatpak and smoke the exported native runtime
+        run: |
+          mkdir -p local/verification
+          tools/linux/package-flatpak.sh local/linux > local/verification/package-flatpak.log 2>&1 & bundle=$!
+          (flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo &&
+            flatpak install --user --noninteractive --assumeyes flathub org.freedesktop.Platform//25.08) \
+            > local/verification/flatpak-runtime.log 2>&1 & runtime=$!
+          failed=0
+          tools/linux/smoke.sh || failed=1
+          wait "$runtime" || { cat local/verification/flatpak-runtime.log; failed=1; }
+          wait "$bundle" || { cat local/verification/package-flatpak.log; failed=1; }
+          exit "$failed"
+      # The launcher job runs beside this one and takes about a minute, so its artifact is there by now.
+      - uses: actions/download-artifact@v7
+        with:
+          name: openscct-linux-launcher
+          path: local/dist
       - name: Prepare native game and launcher release assets
         shell: pwsh
         env:
@@ -149,7 +162,6 @@ jobs:
           retention-days: 14
       - name: Install and smoke the Flatpak sandbox
         run: |
-          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak install --user --noninteractive --assumeyes local/dist/OpenSCCT-linux-x86_64.flatpak
           tools/linux/smoke-flatpak.sh
       - uses: actions/upload-artifact@v7

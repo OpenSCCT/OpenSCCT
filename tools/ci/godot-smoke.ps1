@@ -31,6 +31,12 @@
 .PARAMETER Export
     Also export the game and run the tests with the exported exe (downloads the export templates once).
 
+.PARAMETER SkipEditorTests
+    With -Export, runs the tests with the exported exe only (CI runs the editor's in a job of its own).
+
+.PARAMETER SkipNativeAudio
+    Uses the native audio library already in game/addons/scct_audio (CI restores it from its cache).
+
 .PARAMETER JUnitPath
     Where to write the JUnit XML report.
 
@@ -76,6 +82,8 @@ param(
     [switch]$All,
     [string[]]$Exclude = @(),
     [switch]$SkipBuild,
+    [switch]$SkipEditorTests,
+    [switch]$SkipNativeAudio,
     [string]$Exe,
     [string]$LogDir
 )
@@ -325,7 +333,7 @@ $ok = Invoke-Step 'get-godot' {
 
 if ($Windowed) { $env:SVM_AUDIO_MUTE = '1' }
 
-if ($ok -and -not $SkipBuild) {
+if ($ok -and -not $SkipBuild -and -not $SkipNativeAudio) {
     $ok = Invoke-Step 'native-audio' {
         & (Join-Path $repoRoot 'tools/audio/Build-NativeAudio.ps1') -Godot $script:Godot
     }
@@ -347,7 +355,7 @@ if ($ok -and -not $SkipBuild) {
     }
 }
 
-if ($ok) {
+if ($ok -and -not $SkipEditorTests) {
     Invoke-SmokeSet -Suite 'editor' -Exe $script:Godot -PrefixArgs @('--headless', '--path', $gameDir)
 }
 

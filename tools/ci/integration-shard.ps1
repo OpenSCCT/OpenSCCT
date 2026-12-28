@@ -14,11 +14,11 @@ if ($LASTEXITCODE -ne 0) { throw 'Integration test discovery failed.' }
 $methods = @($discovery | ConvertFrom-Json | Group-Object { "$($_.Class).$($_.Method)" })
 if ($methods.Count -lt 4) { throw 'Integration test discovery returned too few methods.' }
 
-# Prefer measured method times. Keep each theory's cases together and include every newly discovered test.
+# Weigh by measured method times, in tenths of a second (the slower system's, from the integration artifacts). Keep each theory's cases together and include every newly discovered test.
 $profile = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'integration-timings.json') -Raw | ConvertFrom-Json -AsHashtable
 $weighted = foreach ($method in $methods) {
     $shortName = $method.Name -replace '^OpenScct\.Integration\.Tests\.', ''
-    @{ Name = $method.Name; Weight = [Math]::Max($method.Count, [int]$profile[$shortName]) }
+    @{ Name = $method.Name; Weight = $(if ($profile.ContainsKey($shortName)) { [int]$profile[$shortName] } else { 10 * $method.Count }) }
 }
 $groups = @(1..4 | ForEach-Object { @{ Methods = [Collections.Generic.List[string]]::new(); Weight = 0 } })
 foreach ($method in ($weighted | Sort-Object -Property @{ Expression = { $_.Weight }; Descending = $true }, @{ Expression = { $_.Name } })) {
