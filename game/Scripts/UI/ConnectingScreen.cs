@@ -98,7 +98,7 @@ public partial class ConnectingScreen : MenuPage
         {
             OnlineClientState.Travelling or OnlineClientState.Loading => "Loading " + MapTitles.Of(client.Maps, map),
             OnlineClientState.Match => "Playing " + MapTitles.Of(client.Maps, map),
-            _ => "Connecting to " + (client.Lobby.ServerName.Length > 0 ? client.Lobby.ServerName : "the server"),
+            _ => (client.Reconnecting ? "Connection lost. Reconnecting to " : "Connecting to ") + (client.Lobby.ServerName.Length > 0 ? client.Lobby.ServerName : "the server"),
         };
         EGameMode mode = client.Lobby.Setup.Mode;
         _mode!.Visible = _modeImage!.Visible = _explain!.Visible = _mapPicture!.Visible = round;

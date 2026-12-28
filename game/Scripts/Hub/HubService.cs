@@ -371,6 +371,7 @@ public partial class HubService : Node
             HostAccount? hostAccount = account.AccountName is { } claimed && account.AccountId > 0
                 ? OnlineService.HostAccountOf(account.AccountId, claimed, AccountService.Get(GetTree()).Account)
                 : null;
+            OpenScctGame.Online.ClosingHosts.Wait();
             Host = HubHost.Start(port, string.IsNullOrWhiteSpace(name) ? "OpenSCCT Hub" : name.Trim() + "'s hub",
                 new MapCatalog([.. Catalog.Maps.Roots]), Classes, master, hostAccount, loopbackOnly);
         }
@@ -456,7 +457,7 @@ public partial class HubService : Node
         if (Host is { } host)
         {
             Host = null;
-            host.Dispose();
+            OpenScctGame.Online.ClosingHosts.Close(host);
         }
 
         if (!showMenu)
@@ -811,6 +812,7 @@ public partial class HubService : Node
     {
         OpenScctGame.Options.SettingsStore.Saved -= OnSettingsSaved;
         Leave(showMenu: false);
+        OpenScctGame.Online.ClosingHosts.Wait();
         _master?.Dispose();
         _master = null;
     }

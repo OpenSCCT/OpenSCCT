@@ -81,7 +81,7 @@ public partial class ConnectingScreen
                 ? new LightLoadingWords { State = "Changing maps" + seconds, Title = "Back to the lobby" }
                 : new LightLoadingWords
                 {
-                    State = "Connecting to",
+                    State = now.Reconnecting ? "Connection lost. Reconnecting to" : "Connecting to",
                     Title = now.Server.Length > 0 ? now.Server : "The server",
                     Steps = LightConnecting.Steps(now.Log, "Waiting for an answer" + seconds),
                 });
@@ -132,6 +132,7 @@ public partial class ConnectingScreen
         return new LightConnecting
         {
             State = client.State,
+            Reconnecting = client.Reconnecting,
             Map = map,
             Maps = client.Maps,
             Round = client.State is OnlineClientState.Loading or OnlineClientState.Match || (client.State == OnlineClientState.Travelling && !MapCatalog.IsMenuMap(map)),
@@ -149,6 +150,8 @@ public partial class ConnectingScreen
 /// <summary>What the connecting page reads of a visit.</summary>
 internal sealed record LightConnecting
 {
+    public bool Reconnecting { get; init; }
+
     public OnlineClientState State { get; init; }
 
     public bool Round { get; init; }

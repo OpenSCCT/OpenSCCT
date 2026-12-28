@@ -157,9 +157,12 @@ public sealed partial class OnlineClient : IDisposable
 
     private const long SteadyMicros = 60 * Second;
 
+    private const long RefreshWaitMicros = 5 * Second;
+
     private JoinTarget _target;
     private Task<JoinTarget>? _refresh;
     private Task<IPEndPoint>? _introducer;
+    private long _refreshAsked;
     private long _reconnectUntil = -1;
     private long _nextReconnect;
     private int _reconnectTries;
@@ -217,6 +220,9 @@ public sealed partial class OnlineClient : IDisposable
     public NetClassRegistry Classes { get; }
 
     public OnlineClientState State { get; private set; } = OnlineClientState.Connecting;
+
+    /// <summary>The visit failed because the server refused the player, not because it could not be reached.</summary>
+    public bool Refused { get; private set; }
 
     /// <summary>
     /// The connection was lost in a round and the visit is trying to get back (its state is
@@ -465,6 +471,7 @@ public sealed partial class OnlineClient : IDisposable
                 reason += " (" + file + ")";
             }
 
+            Refused = true;
             Fail(reason);
             return;
         }
@@ -533,7 +540,8 @@ public sealed partial class OnlineClient : IDisposable
 
         if (_refresh is { } refresh)
         {
-            if (!refresh.IsCompleted)
+            // The ways of the first join may still do while the master takes its time.
+            if (!refresh.IsCompleted && _now - _refreshAsked < RefreshWaitMicros)
             {
                 return;
             }
@@ -545,7 +553,7 @@ public sealed partial class OnlineClient : IDisposable
             }
             else
             {
-                _ = refresh.Exception;
+                _ = refresh.ContinueWith(static t => t.Exception, TaskScheduler.Default);
             }
 
             StartOver();
@@ -556,6 +564,7 @@ public sealed partial class OnlineClient : IDisposable
             if (Settings.RefreshTarget is { } ask)
             {
                 _refresh = ask();
+                _refreshAsked = _now;
                 return;
             }
 

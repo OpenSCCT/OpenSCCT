@@ -93,7 +93,7 @@ public sealed class ListenHost : IDisposable
         _network = network;
         _clock = clock;
         HostKey = hostKey;
-        _thread = new Thread(Run) { IsBackground = true, Name = "OpenSCCT listen host" };
+        _thread = new Thread(Run) { IsBackground = true, Name = "OpenSCCT listen host", Priority = ThreadPriority.AboveNormal };
     }
 
     public HostRequest Request { get; }

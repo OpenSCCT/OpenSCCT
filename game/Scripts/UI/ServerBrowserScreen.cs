@@ -91,6 +91,7 @@ public partial class ServerBrowserScreen : MenuPage
     private readonly List<Row> _rows = new();
     private OnlineService? _service;
     private ServerQuery? _query;
+    private readonly List<(Task<IPEndPoint?> Lookup, ServerQuery Query, string Tag)> _lookups = new();
     private double _requery;
     private MasterClient? _master;
     private Task<ServerListResponse>? _list;
@@ -348,6 +349,7 @@ public partial class ServerBrowserScreen : MenuPage
         if (Table is not null)
             Table.CustomMinimumSize = new Vector2(0f, Math.Max(220f, GetViewportRect().Size.Y - 390f));
         bool changed = false;
+        AskLookedUp();
         if (_query is { } query)
         {
             // The pings stay current while the page is open (a first answer is often slow).
@@ -452,10 +454,7 @@ public partial class ServerBrowserScreen : MenuPage
         query.SearchLan(OnlineSettings.Current.LanPort);
         foreach (string saved in OnlineSettings.Current.ServerList)
         {
-            if (TryEndpoint(saved, out IPEndPoint? endpoint))
-            {
-                query.QueryServer(endpoint, "saved:" + saved);
-            }
+            _lookups.Add((LookUp(saved), query, "saved:" + saved));
         }
 
         if (!listed)
@@ -468,6 +467,25 @@ public partial class ServerBrowserScreen : MenuPage
             if (row.Entry is { Reachability: Reachability.Direct } e && IPAddress.TryParse(e.Address, out IPAddress? ip))
             {
                 query.QueryServer(new IPEndPoint(ip, e.Port), row.Key);
+            }
+        }
+    }
+
+    /// <summary>Asks the saved servers whose names have been looked up since the last frame.</summary>
+    private void AskLookedUp()
+    {
+        for (int i = _lookups.Count - 1; i >= 0; i--)
+        {
+            (Task<IPEndPoint?> lookup, ServerQuery query, string tag) = _lookups[i];
+            if (!lookup.IsCompleted)
+            {
+                continue;
+            }
+
+            _lookups.RemoveAt(i);
+            if (ReferenceEquals(query, _query) && lookup.Result is { } endpoint)
+            {
+                query.QueryServer(endpoint, tag);
             }
         }
     }
@@ -830,17 +848,16 @@ public partial class ServerBrowserScreen : MenuPage
         s.Save();
     }
 
-    private static bool TryEndpoint(string address, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out IPEndPoint? endpoint)
+    /// <summary>The address of a saved server, or null; a name is looked up without holding the frame.</summary>
+    private static async Task<IPEndPoint?> LookUp(string address)
     {
         try
         {
-            endpoint = LiteNetLibTransport.Resolve(JoinTarget.FromAddress(address).Attempts[0].Address);
-            return true;
+            return await LiteNetLibTransport.ResolveAsync(JoinTarget.FromAddress(address).Attempts[0].Address).ConfigureAwait(false);
         }
         catch (Exception e) when (e is FormatException or System.Net.Sockets.SocketException or ArgumentException)
         {
-            endpoint = null;
-            return false;
+            return null;
         }
     }
 

@@ -30,7 +30,7 @@ public sealed class ListenServer : IDisposable
         LoopbackTransport loopback = _network.Bind(HostAddress);
         _transport = remoteTransport is null ? loopback : new CompositeTransport(loopback, remoteTransport);
         Host = new ServerHost(_transport, (settings ?? new ServerSettings()) with { NetMode = ENetMode.NM_ListenServer });
-        _thread = new Thread(Run) { IsBackground = true, Name = "SVM listen server" };
+        _thread = new Thread(Run) { IsBackground = true, Name = "SVM listen server", Priority = ThreadPriority.AboveNormal };
         _thread.Start();
     }
 
