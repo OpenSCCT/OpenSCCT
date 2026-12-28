@@ -249,7 +249,7 @@ what a home connection or a VPS uplink carries today; the original's 20 Hz was s
 lag among them: one client on a bad link drags every other client down to the row minimum, and the shared rate
 (dedicated row: 8000 to 15000 B/s on the internet) cannot carry several clients at 60 Hz in the first place.
 `PerClientAdaptive` gives each client connection its own budget, refilled at its own rate
-(`NetConnection.SendRate`), so a saturated client stalls only itself. Stock steers
+(`NetConnection.SendRate`). A saturated client stalls only itself. Stock steers
 that rate with the CONF* law from the connection's own lag, between the row minimum and `MaxClientRate`.
 `ResetConnectionPing` then sets the rate of the connection it resets to `MaxClientRate`, held 2 s as in the decoded
 law. Other connections keep theirs. Enhanced uses the rate control below. Loopback connections (the listen host's own
@@ -267,7 +267,7 @@ OpenSCCT additions, specified in [spec/net/modern-synchronization.md](../spec/ne
 "Send rate and shares".
 
 - **Rate control** (`RateControl`, `RateControlMode.Congestion`, Enhanced servers and every client). The rate falls
-  when the round trip stays 40 ms above its lowest of the last ten seconds, or when loss is 10 % above what the link
+  when the round trip stays 40 ms above its lowest of the last ten seconds. It also falls when loss is 10 % above what the link
   usually loses. It falls to a little below what the link was seen to deliver. It climbs back within seconds. A peer
   that says nothing for 200 ms is taken for a frozen game, not for a full link.
 - **Shares.** Pawns, sounds and effects are written first and leave a quarter of the budget to the map's actors while
@@ -461,7 +461,7 @@ so actions emitted in those callbacks are not cleared before their relay sees th
 time. The supported range is two to six simulation ticks (33–100 ms); current 30 Hz pawn snapshots use a four-tick
 minimum, and Stock's 20 Hz preset uses six. Movement and channel phase sample the same displayed server time.
 Extrapolation stops after 100 ms, including animation phase; then the proxy holds safely. Displayed time stops there
-as well, so it does not have to stand still after a server stall for as long as the stall lasted. A channel whose frame the
+as well. It does not have to stand still after a server stall for as long as the stall lasted. A channel whose frame the
 walk blender sets each tick (rate 0) extrapolates at the pace of its last two samples, as the body does by its velocity. No proxy root physics,
 gameplay notifies, damage or interactions run during presentation. Rewind uses the actual displayed time and is
 cleared by pawn lifetime resets and teleports; the default ceiling is now 200 ms. The rendered client reports its

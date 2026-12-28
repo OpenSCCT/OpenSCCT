@@ -84,22 +84,22 @@ OpenSCCT additions, estimated design. The decoded rules remain in move-protocol.
 Intentional OpenSCCT deviations from the decoded net speed law (settings.md rule 3a). Stock keeps that law.
 
 1. Each connection's rate follows its own link. Two signs lower it: the best round trip of 200 ms stays 40 ms plus
-   the link's own jitter above the lowest of ten seconds twice in a row, or loss averaged over 240 packets is 10 % above the usual loss.
-2. A cut goes to 50 to 85 % of what was delivered. The rate then grows 15 % every 200 ms, or 2 % near the rate that
+   the link's own jitter above the lowest of ten seconds twice in a row. The same holds when loss averaged over 240 packets is 10 % above the usual loss.
+2. A cut goes to 50 to 85 % of what was delivered. The rate then grows 15 % every 200 ms. It grows 2 % near the rate that
    caused trouble in the last five seconds.
 3. Silence of more than 200 ms and the acknowledgements right after it say nothing about the link.
 4. When two cuts change nothing, the sign has another cause. It becomes the new normal and the rate returns.
 5. While map actors wait, a quarter of the budget is theirs. Pawn traffic may use all of it otherwise.
 6. Map actors are sent in order of update priority, time waiting, distance and view. Ties break by a fixed order, so
-   equal input gives equal packets. Waiting raises the order without limit, so nobody waits forever.
+   equal input gives equal packets. Waiting raises the order without limit. Nobody waits forever.
 7. A viewer whose budget keeps running out gets pawns at 30, 15 or 10 Hz: near or near the middle of the view, on
-   screen, out of sight. The on-screen spacing stays within the display delay, so those pawns are always drawn
+   screen, out of sight. The on-screen spacing stays within the display delay. Those pawns are always drawn
    between two snapshots and hit registration sees the pose the shooter saw.
 8. A host's total upload is shared so that small needs are met first and the rest is split evenly.
 9. A server that stood still sends at most 100 ms worth of budget at once.
 10. On a very slow link (below 16 KB/s with a short budget) frames share packets, at least one every 50 ms.
 11. Lost reliable bunches go again even over budget, one packet's worth a frame. New calls may overspend the
-    budget by a tenth of a second, so what they wait behind must not stand back for it. Beyond that they wait in
+    budget by a tenth of a second. What they wait behind must not stand back for it. Beyond that they wait in
     order at the sender and get at most half of the budget.
 
 ## Acceptance
