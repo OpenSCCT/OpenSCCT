@@ -77,6 +77,45 @@ public sealed class MasterHeartbeatTests
         Assert.Equal(!registrationRefused, link.Registered);
     }
 
+    [Theory]
+    [InlineData("1.1.52")]
+    [InlineData(null)]
+    public async Task AHostThatHidesItsAddressTellsNothingToAMasterThatWouldShowIt(string? version)
+    {
+        using var free = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        free.Start();
+        string url = $"http://127.0.0.1:{((System.Net.IPEndPoint)free.LocalEndpoint).Port}/";
+        free.Stop();
+        using var http = new System.Net.HttpListener();
+        http.Prefixes.Add(url);
+        http.Start();
+        var asked = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        _ = Task.Run(async () =>
+        {
+            while (http.IsListening)
+            {
+                System.Net.HttpListenerContext context;
+                try { context = await http.GetContextAsync(); }
+                catch (Exception e) when (e is System.Net.HttpListenerException or ObjectDisposedException) { return; }
+                asked.Enqueue(context.Request.HttpMethod + " " + context.Request.Url!.AbsolutePath);
+                byte[] body = System.Text.Encoding.UTF8.GetBytes(version is null ? "{}" : $$"""{"masterVersion":"{{version}}"}""");
+                context.Response.ContentType = "application/json";
+                await context.Response.OutputStream.WriteAsync(body);
+                context.Response.Close();
+            }
+        }, TestContext.Current.CancellationToken);
+        using var udp = LiteNetLibTransport.Listen(0, 4, loopbackOnly: true);
+        using var link = new MasterLink(new MasterLinkSettings { Url = url, InviteKey = "key", HideAddress = true }, udp);
+        var notices = new List<string>();
+        link.Notice += notices.Add;
+
+        Assert.True(await TickUntilAsync(link, udp, () => asked.Count > 2));
+
+        Assert.All(asked, request => Assert.Equal("GET " + MasterApi.StatusPath, request));
+        Assert.False(link.Registered);
+        Assert.Contains("Hide my IP address", Assert.Single(notices), StringComparison.Ordinal);
+    }
+
     private static async Task<bool> TickUntilAsync(MasterLink link, LiteNetLibTransport udp, Func<bool> ready)
     {
         var info = new ServerInfo { Name = "Hosting notices", Map = "TestBox", GamePort = udp.LocalPort, MaxPlayers = 4 };

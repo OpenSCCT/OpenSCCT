@@ -1227,8 +1227,8 @@ dotnet run --project src/OpenScct.Server.Cli -- --online --master http://127.0.0
 
 - The master's list and join answers carry the host's IP address, unless the host chose **Hide my IP address** (Create
   a session, off by default; `hideAddress` in the dedicated server's `master` section). Then players outside his own
-  network come through the relay only, which adds its round trip. It needs a master from 1.1.53 on. An older one
-  still shows the address.
+  network come through the relay only, which adds its round trip. It needs a master from 1.1.53 on. With an older one,
+  which would show the address, the session is not registered at all and the host is told why.
 - A server learns each player's address, for bans, even through the relay (its `NewSession` frame). Hiding it needs a
   stand-in address from the master that bans can still use.
 - A server someone joins by address is taken with whatever key it shows (trust on first use). Players prove their own key

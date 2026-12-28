@@ -404,7 +404,28 @@ public sealed class MasterLink : IDisposable
     {
         _lastRequest = request with { CommandResults = [] };
         _heartbeatSentAt = Now;
-        _pending = _client.HeartbeatAsync(request);
+        _pending = Settings.HideAddress && !_hidesAddresses ? HeartbeatIfHidden(request) : _client.HeartbeatAsync(request);
+    }
+
+    /// <summary>The first master that keeps a host's address to itself (<see cref="MasterLinkSettings.HideAddress"/>).</summary>
+    private static readonly Version s_firstHidingMaster = new(1, 1, 53);
+
+    /// <summary>This master said it is new enough to hide this server's address.</summary>
+    private volatile bool _hidesAddresses;
+
+    /// <summary>
+    /// An older master ignores the wish and hands the address to everybody, so nothing is registered with one.
+    /// </summary>
+    private async Task<HeartbeatResponse> HeartbeatIfHidden(HeartbeatRequest request)
+    {
+        MasterStatus status = await _client.StatusAsync().ConfigureAwait(false);
+        if (!Version.TryParse(status.MasterVersion, out Version? version) || version < s_firstHidingMaster)
+        {
+            throw new MasterException("It cannot hide your IP address yet, so this session is not listed. Turn off \"Hide my IP address\" to list it.");
+        }
+
+        _hidesAddresses = true;
+        return await _client.HeartbeatAsync(request).ConfigureAwait(false);
     }
 
     /// <summary>
