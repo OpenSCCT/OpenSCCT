@@ -333,6 +333,10 @@ use spot, hold Use until the menu opens, select the switch with S, let go, and k
 Switch lookup follows active `SMagicEvent` relay groups as well as direct events. Accepted delayed events (including
 a teammate's press) are waited for without another press; actual switch reuse locks are also waited out. Aquarius's
 interior waterproof-door button queues a single toggle after 10 seconds, rather than requiring repeated clicks.
+An `SAlarm` between the switch and the door is followed too. Schermerhorn's two buttons share one that moves the grates only
+when it is raised anew, so `PressesToOpen` counts the presses needed (up to three) and the bot stays at the button for them.
+Sensors that reach a door through a relay count as opening it. A switch past the plane of the door is taken only when the
+walk to it does not go through the door: the corridor behind those grates bends round.
 Both spies and mercs use it. Plain buttons with an obstructed authored use spot can be approached from a reachable
 point inside their interaction volume, without routing through a closed door to get there.
 Clearance is checked across the original blocked passage: Aquarius's lowered key 1 blocks it, and raised key 0 opens it.

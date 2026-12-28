@@ -54,6 +54,7 @@ public sealed partial class DoorAi
     private readonly List<Trigger> _triggers = new();
     private readonly List<SPresenceTrigger> _presenceTriggers = new();
     private readonly List<SMagicEvent> _relays = new();
+    private readonly List<SAlarm> _alarms = new();
     private readonly List<int> _switchNodes = new();
     private bool _gathered;
     private Phase _phase;
@@ -68,6 +69,8 @@ public sealed partial class DoorAi
     private FVector _crossFrom;
     private FVector _crossTo;
     private int _tries;
+    private int _idlePresses;
+    private bool _pressIsIdle;
     private bool _downHeld;
 
     public DoorAi(AiController bot, NavFollower route, bool spy)
@@ -214,6 +217,8 @@ public sealed partial class DoorAi
         _crossFrom = from;
         _crossTo = to;
         _tries = 0;
+        _idlePresses = 0;
+        _pressIsIdle = false;
     }
 
     /// <summary>The first closed mover the route meets within <see cref="LookAhead"/>, at the pawn's waist.</summary>
@@ -286,7 +291,8 @@ public sealed partial class DoorAi
         Gather();
         foreach (Trigger t in _triggers)
         {
-            if (!t.bDeleteMe && door.Tag != Name.None && t.Event == door.Tag)
+            // One that is switched off, spent or meant for somebody else does nothing for this pawn.
+            if (!t.bDeleteMe && t.bCollideActors && t.IsRelevant(pawn) && SensorReachesDoor(t, door))
             {
                 return true;
             }
@@ -296,7 +302,7 @@ public sealed partial class DoorAi
         // the door's edges are marked blocked, while the pawn is still outside the sensor's touch volume.
         foreach (SPresenceTrigger t in _presenceTriggers)
         {
-            if (t.bDeleteMe || !t.bCollideActors || door.Tag == Name.None || t.Event != door.Tag)
+            if (t.bDeleteMe || !t.bCollideActors || !SensorReachesDoor(t, door))
             {
                 continue;
             }
@@ -360,11 +366,17 @@ public sealed partial class DoorAi
         {
             _relays.Add(relay);
         }
+
+        foreach (SAlarm alarm in _bot.World.Level.AllActors<SAlarm>())
+        {
+            _alarms.Add(alarm);
+        }
     }
 
     /// <summary>
-    /// The nearest switch that opens <paramref name="door"/>, usable by the walker's side, with its use spot on the
-    /// walker's side of the door and a route to it.
+    /// The nearest switch that opens <paramref name="door"/>, usable by the walker's side, with a route to its use spot
+    /// that does not go through the door. Those on the walker's side of the door's plane come first. The others count
+    /// too: the corridor behind Schermerhorn's grates bends round, and its button lies past the plane of one of them.
     /// </summary>
     private bool FindSwitch(SBasePawn pawn, Mover door)
     {
@@ -388,16 +400,12 @@ public sealed partial class DoorAi
 
             s.GetUseSpot(pawn, out FVector spot, out _);
             FVector side = spot - _hitAt;
-            if ((side.X * _hitNormal.X) + (side.Y * _hitNormal.Y) <= 0f)
-            {
-                continue;
-            }
-
+            bool beyond = (side.X * _hitNormal.X) + (side.Y * _hitNormal.Y) <= 0f;
             float d = NavFollower.Horizontal(spot - pawn.Location);
             int node = g.NearestNode(new FVector(spot.X, spot.Y, s.Location.Z), 0f);
             if (d < SwitchReach && node >= 0)
             {
-                _options.Add((d, s, new FVector(spot.X, spot.Y, g.Node(node).Floor.Z)));
+                _options.Add((beyond, d, s, new FVector(spot.X, spot.Y, g.Node(node).Floor.Z)));
             }
         }
 
@@ -407,13 +415,13 @@ public sealed partial class DoorAi
         }
 
         // One sweep tells which places can be got to at all: a search for one that cannot goes over the whole map.
-        float[] costs = _walk.CostsAround(pawn, SwitchWalk);
-        _options.Sort((a, b) => a.Away.CompareTo(b.Away));
+        float[] costs = _walk.CostsAround(pawn, SwitchWalk, EdgesThrough(pawn, door));
+        _options.Sort((a, b) => a.Beyond != b.Beyond ? a.Beyond.CompareTo(b.Beyond) : a.Away.CompareTo(b.Away));
         for (int i = 0; i < _options.Count && i < MostSwitches; i++)
         {
-            (_, SInterrupteur s, FVector floor) = _options[i];
+            (bool beyond, _, SInterrupteur s, FVector floor) = _options[i];
             if (!(Reached(costs, floor) && _walk.SetGoal(pawn, floor) && SwitchRouteClear(pawn, floor)) &&
-                !FindButtonApproach(pawn, s, floor, costs, out floor))
+                (beyond || !FindButtonApproach(pawn, s, floor, costs, out floor)))
             {
                 continue;
             }
@@ -430,8 +438,34 @@ public sealed partial class DoorAi
     private const float SwitchWalk = 3000f;
     private const int MostSwitches = 4, MostPlaces = 6;
 
-    private readonly List<(float Away, SInterrupteur Button, FVector Floor)> _options = new();
+    private readonly List<(bool Beyond, float Away, SInterrupteur Button, FVector Floor)> _options = new();
     private readonly List<(float Score, int Node)> _places = new();
+
+    /// <summary>The walk edges that cross the door over its whole width.</summary>
+    private HashSet<int> EdgesThrough(SBasePawn pawn, Mover door)
+    {
+        FVector middle = _hitAt;
+        float half = AiK.DoorBlockHalfWidth;
+        if (_bot.World.Collision is CollisionWorld world)
+        {
+            world.GetActorColliders(door, _doorShapes);
+            foreach (int shape in _doorShapes)
+            {
+                ColliderInfo info = world.GetCollider(shape);
+                FVector size = info.Max - info.Min;
+                if (size.Size2D() * 0.5f <= half) continue;
+                half = size.Size2D() * 0.5f;
+                middle = (info.Min + info.Max) * 0.5f;
+            }
+        }
+
+        FVector along = new FVector(-_hitNormal.Y, _hitNormal.X, 0f) * half;
+        _walk.Graph.EdgesAcross(middle - along, middle + along, _hitAt.Z - pawn.CollisionHeight, 60f, _doorEdges);
+        return new HashSet<int>(_doorEdges);
+    }
+
+    private readonly List<int> _doorShapes = new();
+    private readonly List<int> _doorEdges = new();
 
     private bool Reached(float[] costs, FVector floor)
     {
@@ -574,6 +608,11 @@ public sealed partial class DoorAi
                 else if (t > 0.3f && (!(door.bInterpolating || door.bDelaying) ||
                     t > MathF.Max(4f, door.LongestLegTime + MathF.Max(door.DelayTime, door.DelayTimeLastKey) + 1f)))
                 {
+                    if (!door.bInterpolating && !door.bDelaying && PressAgain(now))
+                    {
+                        return true;
+                    }
+
                     // Finished or stalled against an encroaching pawn: let the route move/recover and inspect again.
                     Done(pawn, now);
                     return false;
@@ -609,7 +648,7 @@ public sealed partial class DoorAi
                 plan.Crouched = null;
                 FaceSwitch(pawn, s, ref plan);
                 if (s.TriggerInteraction is { bUsable: true } cooling &&
-                    cooling.iReusableTime > 0 && now - cooling.iLastUsedTime < cooling.iReusableTime)
+                    (cooling.iReusableTime > 0 && now - cooling.iLastUsedTime < cooling.iReusableTime || Settling(s)))
                 {
                     // A reuse lock hides the menu entry; walking into the wall or spending retries cannot help.
                     _phaseAt = now;
@@ -633,6 +672,7 @@ public sealed partial class DoorAi
                 if (listed && t > 0.3f && NavFollower.Horizontal(pawn.Velocity) < 5f &&
                     NavFollower.YawError(pc.Rotation.Yaw & 0xFFFF, plan.Yaw ?? 0) < 1500)
                 {
+                    _pressIsIdle = PressesToOpen(s, door) > 1;
                     Enter(Phase.Press, now);
                     plan.Keys.bUsing = 1;
                 }
@@ -734,6 +774,11 @@ public sealed partial class DoorAi
 
                 if (t > 1.5f)
                 {
+                    if (PressAgain(now))
+                    {
+                        return true;
+                    }
+
                     // The hack did not open it (cut short, or refused): once more, then the door is shut for us.
                     if (++_tries > 2)
                     {

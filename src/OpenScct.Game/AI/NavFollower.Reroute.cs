@@ -100,11 +100,14 @@ public sealed partial class NavFollower
         }
     }
 
-    /// <summary>What it costs this walker to get to each node within <paramref name="maxCost"/> of the pawn (<see cref="AiWorld.SweepRoom"/>).</summary>
-    internal float[] CostsAround(Pawn pawn, float maxCost)
+    /// <summary>
+    /// What it costs this walker to get to each node within <paramref name="maxCost"/> of the pawn (<see cref="AiWorld.SweepRoom"/>),
+    /// without the edges <paramref name="without"/>.
+    /// </summary>
+    internal float[] CostsAround(Pawn pawn, float maxCost, IReadOnlySet<int>? without = null)
     {
         float[] costs = _world.SweepRoom(_spy);
-        Graph.CostsFrom(Graph.NearestNode(pawn.Location, pawn.CollisionHeight), costs, maxCost, BlockedLinks(), BlockedEdges());
+        Graph.CostsFrom(Graph.NearestNode(pawn.Location, pawn.CollisionHeight), costs, maxCost, BlockedLinks(), With(BlockedEdges(), without));
         return costs;
     }
 
