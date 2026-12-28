@@ -258,6 +258,14 @@ public sealed partial class NetConnection : INetObjectMap
 
     public string? CloseReason { get; private set; }
 
+    /// <summary>
+    /// The round trip to show a player, in microseconds, or -1 before one is known. Unlike <see cref="NetStats.RttMicros"/>
+    /// it leaves out the wait for the next tick at both ends where the transport can measure that
+    /// (<see cref="ITransport.LinkRoundTripMicros"/>). For display only: rates and timeouts use the measured one.
+    /// </summary>
+    public long DisplayRttMicros => _driver.Transport.LinkRoundTripMicros(RemoteEndpoint) is >= 0 and var link ? link
+        : Stats.HasRtt ? Stats.RttMicros : -1;
+
     /// <summary>The control channel (index 0), once opened.</summary>
     public ControlChannel? ControlChannel => Channels[0] as ControlChannel;
 
@@ -981,14 +989,14 @@ public sealed partial class NetConnection : INetObjectMap
         if (_driver.IsServer && !IsLocal && State == EConnectionState.USOCK_Pending && now - ConnectTime > _driver.InitialConnectTimeoutMicros &&
             now >= ReceiveTimeoutNotBeforeMicros)
         {
-            Close("Connection timed out before login");
+            Close(TimedOut + " before login");
             return;
         }
 
         long timeout = State == EConnectionState.USOCK_Open ? _driver.ConnectionTimeoutMicros : _driver.InitialConnectTimeoutMicros;
         if (now - LastReceiveTime > timeout && now >= ReceiveTimeoutNotBeforeMicros)
         {
-            Close("Connection timed out");
+            Close(TimedOut);
             return;
         }
 
@@ -1069,6 +1077,14 @@ public sealed partial class NetConnection : INetObjectMap
     /// <summary>The <see cref="CloseReason"/> of a connection the other side closed.</summary>
     public const string ClosedByRemote = "Closed by the other side";
 
+    /// <summary>How the <see cref="CloseReason"/> of a connection that timed out starts.</summary>
+    public const string TimedOut = "Connection timed out";
+
+    /// <summary>How the <see cref="CloseReason"/> starts when a received packet made this side fail.</summary>
+    public const string BadPacket = "A packet could not be handled";
+
+    private bool _closeAnnounced;
+
     private void CloseInternal(string? reason, bool notifyRemote)
     {
         if (State == EConnectionState.USOCK_Closed)
@@ -1079,6 +1095,17 @@ public sealed partial class NetConnection : INetObjectMap
         CloseReason ??= reason;
         if (notifyRemote && Channels[0] is ControlChannel control && !control.Closing)
         {
+            if (reason is not null && !_closeAnnounced)
+            {
+                // The flag keeps a farewell that finds the reliable buffer full from closing, and announcing, again.
+                _closeAnnounced = true;
+                _driver.Notify.NotifyConnectionClosing(this, reason);
+                if (State == EConnectionState.USOCK_Closed)
+                {
+                    return;
+                }
+            }
+
             control.Close();
             if (State == EConnectionState.USOCK_Closed)
             {

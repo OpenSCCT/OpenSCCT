@@ -82,6 +82,12 @@ public static class SessionProtocol
     /// <summary>Marks a control text line as a session command.</summary>
     public const string Prefix = "#svm ";
 
+    /// <summary>
+    /// The server's last line before it closes a player's connection, with the reason to show him:
+    /// <c>closed &lt;reason&gt;</c> (<see cref="ClientSession.ServerCloseReason"/>). Older clients ignore it.
+    /// </summary>
+    public const string Closing = "closed";
+
     /// <summary>Version of this line set; a client refuses a server with another.</summary>
     public const int Version = 1;
 

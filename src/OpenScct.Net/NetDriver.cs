@@ -161,6 +161,14 @@ public interface INetworkNotify
     {
     }
 
+    /// <summary>
+    /// This side is about to close a connection for <paramref name="reason"/>: the last chance to send the other side
+    /// a control message about it.
+    /// </summary>
+    void NotifyConnectionClosing(NetConnection connection, string reason)
+    {
+    }
+
     /// <summary>A connection closed (either side, or a timeout). It is removed after this call.</summary>
     void NotifyConnectionClosed(NetConnection connection)
     {
@@ -637,13 +645,14 @@ public sealed class NetDriver : IDisposable
                 Notify.NotifyAcceptedConnection(connection);
             }
 
-            if (!IsServer)
+            if (playback is not null)
             {
                 connection.ReceivedRawPacket(buffer, length, now);
                 continue;
             }
 
-            // One peer's packet must not end the server for everyone: whatever it makes fail closes that connection.
+            // One peer's packet must not end the server for everyone, nor a server's packet the game: whatever it
+            // makes fail closes that connection, with the reason for the player and the log.
 #pragma warning disable CA1031
             try
             {
@@ -651,7 +660,7 @@ public sealed class NetDriver : IDisposable
             }
             catch (Exception e)
             {
-                connection.Close($"A packet could not be handled: {e.GetType().Name}: {e.Message}");
+                connection.Close($"{NetConnection.BadPacket}: {e.GetType().Name}: {e.Message}");
             }
 #pragma warning restore CA1031
         }

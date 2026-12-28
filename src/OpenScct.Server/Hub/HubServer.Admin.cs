@@ -45,7 +45,7 @@ public sealed partial class HubServer
     }
 
     /// <summary>A player's round trip in milliseconds.</summary>
-    public static int PingOf(HubPlayer p) => (int)(p.Slot.Connection.Stats.RttMicros / 1000);
+    public static int PingOf(HubPlayer p) => (int)(Math.Max(0, p.Slot.Connection.DisplayRttMicros) / 1000);
 
     /// <summary>The master banned these accounts: their players leave (the hub's own ban list is not touched).</summary>
     private void OnMasterKicks(IReadOnlyList<long> accounts)

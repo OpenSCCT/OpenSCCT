@@ -415,6 +415,7 @@ public sealed partial class OnlineServer : IDisposable
         if (udp is not null)
         {
             udp.Unconnected = OnUnconnected;
+            udp.RequiresAdmission = true;
         }
 
         if (settings.LanPort > 0)
@@ -660,6 +661,28 @@ public sealed partial class OnlineServer : IDisposable
         }
     }
 
+    private IReadOnlyCollection<IPAddress> _ownAddresses = [];
+    private long _ownAddressesUntil = -1;
+
+    /// <summary>The server a player's key answer names is this one, as far as this server can tell.</summary>
+    private bool IsMeant(NetConnection connection, KeyAudience audience)
+    {
+        if (_ownAddressesUntil < _now)
+        {
+            _ownAddressesUntil = _now + 60 * Second;
+            _ownAddresses = KeyAudience.OwnAddresses();
+        }
+
+        bool meant = audience.Means(id => Master?.WasServerId(id) == true, Master?.PublicAddress, _ownAddresses,
+            Host.Driver.Transport.RemoteAddress(connection.RemoteEndpoint));
+        if (!meant)
+        {
+            Log($"a player key answer from {Host.Driver.Transport.RemoteAddress(connection.RemoteEndpoint)} was made for another server ({audience.ServerId}, {audience.Address}): not counted");
+        }
+
+        return meant;
+    }
+
     private void TickPings()
     {
         if (_now < _nextPing)
@@ -670,9 +693,9 @@ public sealed partial class OnlineServer : IDisposable
         _nextPing = _now + 2 * Second;
         foreach (SessionPlayer p in _players)
         {
-            if (p.Slot is { } slot && slot.Connection.Stats.HasRtt)
+            if (p.Slot is { } slot && slot.Connection.DisplayRttMicros is >= 0 and var rtt)
             {
-                p.PingMs = (int)(slot.Connection.Stats.RttMicros / 1000);
+                p.PingMs = (int)(rtt / 1000);
                 if (Math.Abs(p.PingMs - p.SentPing) >= 5)
                 {
                     BroadcastPlayer(p);
@@ -737,6 +760,7 @@ public sealed partial class OnlineServer : IDisposable
 
         host.LoginFilter = FilterLogin;
         host.KeyChallenge = true;
+        host.KeyAudienceCheck = IsMeant;
         host.PlayerJoined += OnPlayerJoined;
         host.PlayerLeft += OnPlayerLeft;
         host.SessionLineReceived += OnSessionLine;
@@ -1207,6 +1231,8 @@ public sealed partial class OnlineServer : IDisposable
 
     // ---- round --------------------------------------------------------------------------------------------------
 
+    private string? _waitingFor;
+
     private void TickLoading()
     {
         if (Host.StartGate is not { } gate)
@@ -1217,6 +1243,7 @@ public sealed partial class OnlineServer : IDisposable
 
         if (gate.Started)
         {
+            _waitingFor = null;
             SetPhase(SessionPhase.Match);
             Announce($"Round {RoundsStarted} started: {Setup.Describe()}.");
             return;
@@ -1245,11 +1272,24 @@ public sealed partial class OnlineServer : IDisposable
             return;
         }
 
-        // Start with those who loaded; the others are dropped from the session.
+        // Start with those who loaded. A player whose game still reports that it loads is waited for (up to
+        // ServerHost.MaxLoadSeconds); the others are dropped from the session.
         var missing = new List<SessionPlayer>();
+        int stillLoading = 0;
+        string loadingNames = string.Empty;
         foreach (SessionPlayer p in _players)
         {
-            if (!p.IsBot && p.Slot?.Controller?.PlayerReplicationInfo?.bWaitingPlayer != true)
+            if (p.IsBot || p.Slot?.Controller?.PlayerReplicationInfo?.bWaitingPlayer == true)
+            {
+                continue;
+            }
+
+            if (p.Slot is { } loading && Host.StillLoading(loading))
+            {
+                stillLoading++;
+                loadingNames += (loadingNames.Length > 0 ? ", " : string.Empty) + p.Name;
+            }
+            else
             {
                 missing.Add(p);
             }
@@ -1277,7 +1317,18 @@ public sealed partial class OnlineServer : IDisposable
         }
 
         int readyPlayers = Host.Game?.GameReplicationInfo?.PRIArray.Count(p => !p.bOnlySpectator && p.bWaitingPlayer) ?? present;
-        gate.PlayersToStart = Math.Min(gate.PlayersToStart, Math.Max(1, readyPlayers));
+        gate.PlayersToStart = Math.Min(gate.PlayersToStart, Math.Max(1, readyPlayers + stillLoading));
+        if (stillLoading > 0)
+        {
+            if (loadingNames != _waitingFor)
+            {
+                _waitingFor = loadingNames;
+                Announce($"Waiting for {loadingNames}, still loading the map.");
+            }
+
+            return;
+        }
+
         _phaseStart = _now;
     }
 
@@ -1686,6 +1737,18 @@ public sealed partial class OnlineServer : IDisposable
         {
             if (player.Slot is { } old)
             {
+                // Back on a new connection before the server missed the old one. In a match his place and score are
+                // those of a player who dropped out: a cut line must not give a fresh set of lives.
+                if (Phase == SessionPhase.Match && _travel is null)
+                {
+                    KeepDropped(player, old.Controller);
+                    if (_dropped.Find(d => d.Token == player.Token) is { } own)
+                    {
+                        _dropped.Remove(own);
+                        player.Rejoin = own;
+                    }
+                }
+
                 player.Slot = null;
                 if (old.Connection.State != EConnectionState.USOCK_Closed)
                 {
@@ -1704,6 +1767,31 @@ public sealed partial class OnlineServer : IDisposable
             // A player who dropped out of the round comes back to his place; a signed-in one (his ticket proves who
             // he is) needs no password, as he may be rejoining from another PC.
             DroppedPlayer? dropped = host ? null : FindDropped(ticket?.AccountId, installId, playerKey);
+
+            // The visit's own token names him too, and then he is the same signed-in player without a new ticket: a
+            // game that reconnects after a cut line may not reach the master.
+            SessionPlayer? same = null;
+            if (!host && Phase != SessionPhase.Lobby && token != 0 && _dropped.Find(d => d.Token == token) is { } byToken &&
+                (ticket is null || ticket.AccountId == byToken.AccountId))
+            {
+                if (byToken.PublicKey is { } hisKey && hisKey != playerKey)
+                {
+                    return LoginDecision.Refuse("The player key check failed.");
+                }
+
+                dropped = byToken;
+                same = ticket is null && byToken.AccountId is not null ? byToken.Player : null;
+                if (same is not null && _players.Exists(p => p.AccountId == same.AccountId))
+                {
+                    return LoginDecision.Refuse("You are already on this server.");
+                }
+
+                if (same is not null && Settings.Bans?.Find(null, null, null, same.AccountId) is { } sameBan)
+                {
+                    return Banned(sameBan);
+                }
+            }
+
             if (Settings.Password is { Length: > 0 } password && UcOptions.ParseOption(options, "Password") != password &&
                 dropped is not { AccountId: not null })
             {
@@ -1728,7 +1816,7 @@ public sealed partial class OnlineServer : IDisposable
                     return LoginDecision.Refuse("You are already on this server.");
                 }
             }
-            else if (RequireAccounts && !host)
+            else if (RequireAccounts && !host && same is null)
             {
                 Log($"refused {SessionProtocol.Clean(name)} from {address}: {ticketProblem}");
                 return LoginDecision.Refuse(Master?.TicketKey is null || Master.ServerId is null
@@ -1755,25 +1843,27 @@ public sealed partial class OnlineServer : IDisposable
             // nobody passes for a signed-in player. Without a master there are no claimed names to keep apart.
             string shown = ticket is not null
                 ? ticket.Name
+                : same is not null
+                ? same.Name
                 : hostAccount is not null
                 ? hostAccount.Name
                 : UniqueName(Settings.Master is not null ? PlayerNames.GuestName(name, installId) : name, person: Phase == SessionPhase.Lobby);
             bool masterAdmin = ticket is { IsAdmin: true } && Master is { Trusted: true } && Settings.Master?.ServerKey is { Length: > 0 };
-            CosmeticUnlocks unlocks = UnlocksOf(ticket, hostAccount);
+            CosmeticUnlocks unlocks = same?.Unlocks ?? UnlocksOf(ticket, hostAccount);
             player = new SessionPlayer(_nextPlayerId++, shown, token == 0 ? NewToken() : token)
             {
                 InstallId = installId.Length > 0 ? installId : null,
                 PublicKey = playerKey.Length > 0 ? playerKey : null,
-                AccountId = ticket?.AccountId ?? hostAccount?.AccountId,
-                Verified = ticket is not null || hostAccount is not null,
+                AccountId = ticket?.AccountId ?? hostAccount?.AccountId ?? same?.AccountId,
+                Verified = ticket is not null || hostAccount is not null || same is not null,
                 Unlocks = unlocks,
                 WeaponProgress = new(dropped?.WeaponKills ?? ticket?.WeaponKills ?? hostAccount?.WeaponKills),
                 SpyLook = OfflineLook(UcOptions.ParseOption(options, "SvmOfflineLookS"), CosmeticSide.Spy)
                     ?? CheckedLook(options, "SvmLookS", CosmeticSide.Spy, unlocks),
                 MercLook = OfflineLook(UcOptions.ParseOption(options, "SvmOfflineLookM"), CosmeticSide.Merc)
                     ?? CheckedLook(options, "SvmLookM", CosmeticSide.Merc, unlocks),
-                Rank = PlayerRanks.Checked(UcOptions.ParseOption(options, "SvmTitle"), ticket, hostAccount),
-                IsAdmin = masterAdmin,
+                Rank = same?.Rank ?? PlayerRanks.Checked(UcOptions.ParseOption(options, "SvmTitle"), ticket, hostAccount),
+                IsAdmin = masterAdmin || (dropped?.Token == token && token != 0 && dropped is { Player.IsAdmin: true }),
                 IsHost = host,
                 Ready = Settings.ReadyOnJoin,
                 Team = spectator ? SessionProtocol.SpectatorTeam

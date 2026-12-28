@@ -655,7 +655,8 @@ public partial class PlayRoot : Node3D
             }
         }
 
-        return new NetReadout(stats.HasRtt, stats.RttMicros, stats.JitterMicros, stats.InBytes, stats.OutBytes,
+        long shownRtt = session.Client.Connection.DisplayRttMicros;
+        return new NetReadout(shownRtt >= 0, Math.Max(0, shownRtt), stats.JitterMicros, stats.InBytes, stats.OutBytes,
             stats.InPackets, stats.InPacketsLost, stats.OutPackets, stats.OutPacketsLost, corrections, session.Client.ServerNetRate,
             host, clients, clients > 0 ? best : 0, worst,
             session.Client.InterpolationDelayMs, session.Client.Presentation.Underflows,

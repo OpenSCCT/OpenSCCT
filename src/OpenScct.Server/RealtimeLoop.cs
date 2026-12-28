@@ -31,6 +31,7 @@ public static class RealtimeLoop
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(tick);
+        using HighResolutionWait wait = HighResolutionWait.Create();
         long start = clock.NowMicroseconds;
         long ticks = 0;
         long skippedRemainder = 0;
@@ -40,15 +41,7 @@ public static class RealtimeLoop
             long due = start + VirtualClock.TickToMicroseconds(ticks + 1, Sim.Hz);
             if (now < due)
             {
-                if (due - now > 2000)
-                {
-                    Thread.Sleep(1);
-                }
-                else
-                {
-                    Thread.Yield();
-                }
-
+                wait.Pause(due - now);
                 continue;
             }
 

@@ -263,8 +263,13 @@ public sealed partial class OnlineServer
 
                 break;
             case "admin":
-                if (Settings.AdminPassword is { Length: > 0 } password && string.Equals(SessionProtocol.Text(f, 0) + (f.Count > 1 ? " " + f[1] : ""), password, StringComparison.Ordinal))
+                if (_adminAttempts.WaitSeconds(p.Address, _now) is > 0 and var wait)
                 {
+                    SendMessage(p, $"Too many wrong admin passwords. Try again in {wait} s.");
+                }
+                else if (Settings.AdminPassword is { Length: > 0 } password && PasswordAttempts.Same(SessionProtocol.Text(f, 0) + (f.Count > 1 ? " " + f[1] : ""), password))
+                {
+                    _adminAttempts.Succeeded(p.Address);
                     p.IsAdmin = true;
                     BroadcastPlayer(p);
                     SendMessage(p, "You are an admin of this server.");
@@ -272,6 +277,11 @@ public sealed partial class OnlineServer
                 }
                 else
                 {
+                    if (_adminAttempts.Failed(p.Address, _now))
+                    {
+                        Log($"{p.Name} ({p.Address}) gave several wrong admin passwords and has to wait");
+                    }
+
                     SendMessage(p, "Wrong admin password.");
                 }
 
@@ -285,6 +295,8 @@ public sealed partial class OnlineServer
                 break;
         }
     }
+
+    private readonly PasswordAttempts _adminAttempts = new();
 
     /// <summary>The host, an admin, or on an open dedicated server anyone, may change the setup.</summary>
     private bool CanControl(SessionPlayer p) =>

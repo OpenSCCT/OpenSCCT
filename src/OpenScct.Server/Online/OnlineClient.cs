@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
+using System.Threading.Tasks;
 using OpenScct.Net;
 using OpenScct.Net.Discovery;
 
@@ -99,6 +100,18 @@ public sealed record OnlineClientSettings
     /// <summary>Seconds a travel may take (the server loading the map included) before the visit fails.</summary>
     public float TravelTimeoutSeconds { get; init; } = 90f;
 
+    /// <summary>
+    /// Seconds the visit tries to get back when the connection is lost in a round (0: never). The server keeps the
+    /// player's place (docs/ONLINE.md, "Reconnecting").
+    /// </summary>
+    public float ReconnectSeconds { get; init; }
+
+    /// <summary>
+    /// Asks for the way to the server again before a reconnect: a listed server's punch and relay tokens are used up.
+    /// Null, or a task that fails, keeps the ways of the first join.
+    /// </summary>
+    public Func<Task<JoinTarget>>? RefreshTarget { get; init; }
+
     /// <summary>Net speed asked for, bytes per second.</summary>
     public int NetSpeed { get; init; } = OpenScct.Net.K.ConfiguredInternetSpeed;
 
@@ -136,7 +149,23 @@ public sealed partial class OnlineClient : IDisposable
     public OpenScct.Game.Equipment.WeaponCareer WeaponProgress { get; private set; } = new();
     private const long Second = 1_000_000;
 
-    private readonly JoinTarget _target;
+    /// <summary>Tries of the connection's ways in one reconnect wait this long in between, the last value from then on.</summary>
+    private static readonly long[] s_reconnectWaits = [0, 1 * Second, 2 * Second, 4 * Second, 8 * Second];
+
+    /// <summary>Reconnects without a stretch of <see cref="SteadyMicros"/> in between: a connection that keeps breaking ends.</summary>
+    private const int MaxReconnects = 4;
+
+    private const long SteadyMicros = 60 * Second;
+
+    private JoinTarget _target;
+    private Task<JoinTarget>? _refresh;
+    private Task<IPEndPoint>? _introducer;
+    private long _reconnectUntil = -1;
+    private long _nextReconnect;
+    private int _reconnectTries;
+    private int _reconnects;
+    private long _joinedAt;
+    private string? _lostReason;
     private readonly ulong _token;
     private readonly List<ResultRow> _rows = new();
     private SessionTransport? _transport;
@@ -150,7 +179,6 @@ public sealed partial class OnlineClient : IDisposable
     private int _attempt = -1;
     private long _attemptStart;
     private long _punchSent;
-    private int _punchRequests;
     private string? _address;
     private string? _expectedMap;
     private long _travelAt = -1;
@@ -189,6 +217,15 @@ public sealed partial class OnlineClient : IDisposable
     public NetClassRegistry Classes { get; }
 
     public OnlineClientState State { get; private set; } = OnlineClientState.Connecting;
+
+    /// <summary>
+    /// The connection was lost in a round and the visit is trying to get back (its state is
+    /// <see cref="OnlineClientState.Connecting"/> meanwhile).
+    /// </summary>
+    public bool Reconnecting => _reconnectUntil >= 0;
+
+    /// <summary>Seconds left of a reconnect, or 0.</summary>
+    public int ReconnectSecondsLeft => Reconnecting ? (int)Math.Max(0, (_reconnectUntil - _now) / Second) : 0;
 
     /// <summary>Why the visit failed, as a player reads it, or null.</summary>
     public string? Error { get; private set; }
@@ -434,16 +471,110 @@ public sealed partial class OnlineClient : IDisposable
 
         if (session.State == EClientState.Disconnected)
         {
+            string? why = session.DescribeClose();
             if (State == OnlineClientState.Connecting)
             {
-                _lastAttemptError = "the connection closed";
+                _lastAttemptError = why?.TrimEnd('.') ?? "the connection closed";
+                _connectLog.Add("  " + _lastAttemptError);
                 NextAttempt();
             }
-            else if (State != OnlineClientState.Travelling)
+            else if (State != OnlineClientState.Travelling && !TryReconnect(session))
             {
-                Fail("The connection to the server was lost.");
+                Fail(why ?? "The connection to the server was lost.");
             }
         }
+    }
+
+    // ---- reconnecting -------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Starts to get back to a round whose connection broke. Not after the server let the player go for a reason of
+    /// its own, except that it had not heard from him.
+    /// </summary>
+    private bool TryReconnect(ClientSession session)
+    {
+        if (Settings.ReconnectSeconds <= 0 || Kicked || State is not (OnlineClientState.Loading or OnlineClientState.Match) ||
+            (session.ServerCloseReason is { } told && !told.StartsWith(NetConnection.TimedOut, StringComparison.Ordinal)))
+        {
+            return false;
+        }
+
+        _reconnects = _now - _joinedAt > SteadyMicros ? 1 : _reconnects + 1;
+        if (_reconnects > MaxReconnects)
+        {
+            return false;
+        }
+
+        _lostReason = session.DescribeClose();
+        _connectLog.Clear();
+        _connectLog.Add("The connection to the server was lost. Reconnecting...");
+        EndSession();
+        CloseTransport();
+        _reconnectUntil = _now + (long)(Settings.ReconnectSeconds * Second);
+        _reconnectTries = 0;
+        _nextReconnect = _now;
+        _attempt = -1;
+        _travelRequest = null;
+        ConnectedVia = null;
+        CurrentMap = null;
+        State = OnlineClientState.Connecting;
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Between two rounds of tries: waits, asks for the way again and starts over.</summary>
+    private void TickReconnect()
+    {
+        if (_now >= _reconnectUntil)
+        {
+            GiveUpReconnecting();
+            return;
+        }
+
+        if (_refresh is { } refresh)
+        {
+            if (!refresh.IsCompleted)
+            {
+                return;
+            }
+
+            _refresh = null;
+            if (refresh.IsCompletedSuccessfully && refresh.Result is { Attempts.Count: > 0 } target)
+            {
+                _target = target;
+            }
+            else
+            {
+                _ = refresh.Exception;
+            }
+
+            StartOver();
+        }
+        else if (_now >= _nextReconnect)
+        {
+            _nextReconnect = long.MaxValue;
+            if (Settings.RefreshTarget is { } ask)
+            {
+                _refresh = ask();
+                return;
+            }
+
+            StartOver();
+        }
+    }
+
+    private void StartOver()
+    {
+        _attempt = -1;
+        _lastAttemptError = null;
+        NextAttempt();
+    }
+
+    private void GiveUpReconnecting()
+    {
+        _reconnectUntil = -1;
+        Fail((_lostReason ?? "The connection to the server was lost.") + " Reconnecting did not work" +
+            (_lastAttemptError is { } last ? " (" + last + ")." : "."));
     }
 
     // ---- connecting ---------------------------------------------------------------------------------------------
@@ -455,6 +586,13 @@ public sealed partial class OnlineClient : IDisposable
         _attempt++;
         if (_attempt >= _target.Attempts.Count)
         {
+            if (Reconnecting)
+            {
+                _reconnectTries++;
+                _nextReconnect = _now + s_reconnectWaits[Math.Min(_reconnectTries, s_reconnectWaits.Length - 1)];
+                return;
+            }
+
             var kinds = new List<string>();
             foreach (JoinAttempt a in _target.Attempts)
             {
@@ -475,8 +613,7 @@ public sealed partial class OnlineClient : IDisposable
             _transport = new SessionTransport(_inner, ownsInner: true);
             if (attempt.Kind == ConnectKind.Intro)
             {
-                _punchRequests = 0;
-                _punchSent = 0;
+                _introducer = null;
                 RequestPunch(attempt);
                 return;
             }
@@ -491,6 +628,8 @@ public sealed partial class OnlineClient : IDisposable
         }
     }
 
+    private const long PunchRepeatMicros = Second / 2;
+
     private void RequestPunch(JoinAttempt attempt)
     {
         if (_inner is not LiteNetLibTransport udp || attempt.Introducer is null || attempt.PunchToken is null)
@@ -498,15 +637,39 @@ public sealed partial class OnlineClient : IDisposable
             return;
         }
 
-        udp.RequestIntroduction(LiteNetLibTransport.Resolve(attempt.Introducer), "c:" + attempt.PunchToken);
         _punchSent = _now;
-        _punchRequests++;
+        _introducer ??= LiteNetLibTransport.ResolveAsync(attempt.Introducer);
+        if (_introducer.IsCompletedSuccessfully)
+        {
+            udp.RequestIntroduction(_introducer.Result, "c:" + attempt.PunchToken);
+        }
+        else if (_introducer.IsFaulted)
+        {
+            // The next repeat looks it up again.
+            _ = _introducer.Exception;
+            _introducer = null;
+        }
     }
 
     private void TickConnecting()
     {
+        if (Reconnecting && (_attempt < 0 || _attempt >= _target.Attempts.Count ||
+            (_now >= _reconnectUntil && Session is not { State: EClientState.Joined })))
+        {
+            TickReconnect();
+            return;
+        }
+
         JoinAttempt attempt = _target.Attempts[_attempt];
         long elapsed = _now - _attemptStart;
+        if (_inner is LiteNetLibTransport refused && Session?.Connection is { } to && refused.EndpointFailure(to.RemoteEndpoint) is { } failure)
+        {
+            _lastAttemptError = failure.TrimEnd('.');
+            _connectLog.Add("  " + failure);
+            NextAttempt();
+            return;
+        }
+
         if (attempt.Kind == ConnectKind.Intro && Session is null)
         {
             var udp = (LiteNetLibTransport)_inner!;
@@ -525,9 +688,9 @@ public sealed partial class OnlineClient : IDisposable
                 _connectLog.Add("  " + _lastAttemptError);
                 NextAttempt();
             }
-            else if (_punchRequests < 3 && _now - _punchSent >= Second)
+            else if (_now - _punchSent >= PunchRepeatMicros)
             {
-                // The introducer pairs on the token once; a repeat covers a lost request.
+                // Any packet of an introduction can get lost, on either side: it is asked for until one gets through.
                 RequestPunch(attempt);
             }
 
@@ -629,6 +792,7 @@ public sealed partial class OnlineClient : IDisposable
         {
             PlayerName = Settings.PlayerName,
             LoginOptions = LoginOptions(),
+            ServerId = _target.MasterId,
             Key = Settings.Key,
             Gameplay = true,
             AutoReportReady = Settings.AutoReportReady,
@@ -751,10 +915,16 @@ public sealed partial class OnlineClient : IDisposable
             return;
         }
 
-        if (_inner is LiteNetLibTransport { LastRelayError: { } relayError })
+        if (_inner is LiteNetLibTransport { LastRelayError: { } relayError } relayed)
         {
-            Fail("The relay dropped the connection: " + relayError);
-            return;
+            if (relayed.LastRelayErrorCode is not (RelayFrames.ErrorCode.HostNotRegistered or RelayFrames.ErrorCode.RateLimited))
+            {
+                Fail("The relay dropped the connection: " + relayError);
+                return;
+            }
+
+            // The server is loading the map too and may be late with its registration: it comes back.
+            relayed.ClearRelayError();
         }
 
         bool lost = Session.State is EClientState.Disconnected or EClientState.Rejected;
@@ -809,6 +979,8 @@ public sealed partial class OnlineClient : IDisposable
                 if (State is OnlineClientState.Connecting or OnlineClientState.Travelling)
                 {
                     CurrentMap = Session?.MapName ?? CurrentMap;
+                    _joinedAt = _now;
+                    _reconnectUntil = -1;
                     State = string.Equals(CurrentMap, MapCatalog.Lobby, StringComparison.OrdinalIgnoreCase) ? OnlineClientState.Lobby : OnlineClientState.Loading;
                     _expectedMap = null;
                 }
@@ -979,6 +1151,8 @@ public sealed partial class OnlineClient : IDisposable
 
     private void Fail(string error)
     {
+        _reconnectUntil = -1;
+        _refresh = null;
         Error = error;
         _connectLog.Add(error);
         DiscardDemoDownload();
