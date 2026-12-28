@@ -34,6 +34,24 @@ public sealed class LauncherSwapAndSettingsTests
     }
 
     [Fact]
+    public void UndoPutsTheOldExeBackAndKeepsTheUpdateStaged()
+    {
+        using var dir = new TempDir();
+        string exe = dir.Combine("OpenSCCT.Launcher.exe");
+        File.WriteAllText(exe, "old");
+        var swap = new LauncherSwap(exe, LauncherPlatform.WindowsX64);
+        File.WriteAllText(swap.NewPath, "new");
+
+        swap.Undo(swap.Swap());
+
+        Assert.Equal("old", File.ReadAllText(exe));
+        Assert.Equal("new", File.ReadAllText(swap.NewPath));
+        Assert.False(File.Exists(swap.OldPath));
+        Assert.Equal(exe, swap.Swap());
+        Assert.Equal("new", File.ReadAllText(exe));
+    }
+
+    [Fact]
     public void CleanupFinishesASwapCutShort()
     {
         using var dir = new TempDir();

@@ -310,11 +310,7 @@ internal sealed class LauncherController : IDisposable
         catch
         {
             // Keep a usable launcher at the original path when the replacement cannot execute.
-            if (File.Exists(_swap.OldPath))
-            {
-                File.Move(target, _swap.NewPath, overwrite: true);
-                File.Move(_swap.OldPath, _swap.ExePath, overwrite: true);
-            }
+            _swap.Undo(target);
             throw;
         }
     }

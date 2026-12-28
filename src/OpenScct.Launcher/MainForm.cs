@@ -936,17 +936,28 @@ internal sealed partial class MainForm : Form
             return;
         }
 
+        string? started = null;
         try
         {
-            string started = _swap.Swap();
+            started = _swap.Swap();
             var start = new ProcessStartInfo(started) { UseShellExecute = false };
             start.ArgumentList.Add(Program.AfterUpdateArg);
             if (_pendingWebJoin is not null) start.ArgumentList.Add(WebJoinRequest.UriPrefix + _pendingWebJoin);
-            Process.Start(start);
+            using Process process = Process.Start(start) ?? throw new IOException("The updated launcher did not start.");
             Close();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
+            try
+            {
+                if (started is not null) _swap.Undo(started);
+            }
+            catch (Exception undo) when (undo is IOException or UnauthorizedAccessException)
+            {
+                SetStatus("The update is in place but did not start. Close the launcher and open it again.", Theme.Error);
+                return;
+            }
+
             SetStatus("Could not replace the launcher: " + ex.Message, Theme.Error);
         }
     }

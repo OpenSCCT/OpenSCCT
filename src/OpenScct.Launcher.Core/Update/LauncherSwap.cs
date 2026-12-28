@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 
 namespace OpenScct.Launcher.Update;
@@ -74,6 +76,7 @@ public sealed class LauncherSwap
 
         try
         {
+            LoadBundledAssemblies();
             File.Move(ExePath, target);
             return target;
         }
@@ -85,7 +88,7 @@ public sealed class LauncherSwap
 
     /// <summary>
     /// Puts the staged exe in place, under <see cref="TargetPath"/>. Returns the path to start; the
-    /// caller starts it and exits.
+    /// caller starts it and exits, or calls <see cref="Undo"/> when it does not start.
     /// </summary>
     public string Swap()
     {
@@ -100,6 +103,7 @@ public sealed class LauncherSwap
             File.Delete(OldPath);
         }
 
+        LoadBundledAssemblies();
         File.Move(ExePath, OldPath);
         try
         {
@@ -112,6 +116,51 @@ public sealed class LauncherSwap
         }
 
         return target;
+    }
+
+    /// <summary>
+    /// Takes back a <see cref="Swap"/> whose new exe (<paramref name="target"/>) did not start: this launcher gets its
+    /// name back and the new exe is staged again, so the player can try once more.
+    /// </summary>
+    public void Undo(string target)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(target);
+        if (!File.Exists(OldPath))
+        {
+            return;
+        }
+
+        File.Move(target, NewPath, overwrite: true);
+        File.Move(OldPath, ExePath);
+    }
+
+    /// <summary>
+    /// Loads every assembly this process can still need. A single-file exe reads them on first use from the path it was
+    /// started from. After a rename that path is another file or none, and each later load fails.
+    /// </summary>
+    private static void LoadBundledAssemblies()
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var waiting = new Queue<Assembly>(AppDomain.CurrentDomain.GetAssemblies());
+        while (waiting.TryDequeue(out Assembly? assembly))
+        {
+            foreach (AssemblyName name in assembly.GetReferencedAssemblies())
+            {
+                if (!seen.Add(name.FullName))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    waiting.Enqueue(Assembly.Load(name));
+                }
+                catch (Exception ex) when (ex is IOException or BadImageFormatException)
+                {
+                    // An optional reference that is not shipped: nothing can use it later either.
+                }
+            }
+        }
     }
 
     /// <summary>
