@@ -159,6 +159,13 @@ public sealed partial class DoorAi
             return false;
         }
 
+        // Looking for its switch takes some searches: next tick when this one is full.
+        if (_bot.World.BudgetSpent)
+        {
+            _nextScan = now;
+            return false;
+        }
+
         if (!FindSwitch(pawn, door))
         {
             Shut(pawn, now);
@@ -370,7 +377,7 @@ public sealed partial class DoorAi
         Gather();
         PawnType type = ObjectiveNatives.PawnTypeOf(_bot.Controller);
         NavGraph g = _walk.Graph;
-        float best = SwitchReach;
+        _options.Clear();
         foreach (SInterrupteur s in _switches)
         {
             if (s.bDeleteMe || s.TriggerInteraction is not { bUsable: true, bInUse: false } entry ||
@@ -388,25 +395,56 @@ public sealed partial class DoorAi
 
             float d = NavFollower.Horizontal(spot - pawn.Location);
             int node = g.NearestNode(new FVector(spot.X, spot.Y, s.Location.Z), 0f);
-            if (d >= best || node < 0)
+            if (d < SwitchReach && node >= 0)
             {
-                continue;
+                _options.Add((d, s, new FVector(spot.X, spot.Y, g.Node(node).Floor.Z)));
             }
-
-            FVector floor = new(spot.X, spot.Y, g.Node(node).Floor.Z);
-            if (!(_walk.SetGoal(pawn, floor) && SwitchRouteClear(pawn, floor)) &&
-                !FindButtonApproach(pawn, s, floor, out floor))
-            {
-                continue;
-            }
-
-            best = d;
-            _switch = s;
-            _spot = floor;
         }
 
-        // The last plan may be to another switch: plan to the one chosen.
-        return _switch is not null && _walk.SetGoal(pawn, _spot);
+        if (_options.Count == 0)
+        {
+            return false;
+        }
+
+        // One sweep tells which places can be got to at all: a search for one that cannot goes over the whole map.
+        float[] costs = _walk.CostsAround(pawn, SwitchWalk);
+        _options.Sort((a, b) => a.Away.CompareTo(b.Away));
+        for (int i = 0; i < _options.Count && i < MostSwitches; i++)
+        {
+            (_, SInterrupteur s, FVector floor) = _options[i];
+            if (!(Reached(costs, floor) && _walk.SetGoal(pawn, floor) && SwitchRouteClear(pawn, floor)) &&
+                !FindButtonApproach(pawn, s, floor, costs, out floor))
+            {
+                continue;
+            }
+
+            _switch = s;
+            _spot = floor;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>The longest walk to a switch (uu), and how many switches and places before one are tried.</summary>
+    private const float SwitchWalk = 3000f;
+    private const int MostSwitches = 4, MostPlaces = 6;
+
+    private readonly List<(float Away, SInterrupteur Button, FVector Floor)> _options = new();
+    private readonly List<(float Score, int Node)> _places = new();
+
+    private bool Reached(float[] costs, FVector floor)
+    {
+        _walk.Graph.NodesNear(floor, 96f, _switchNodes);
+        foreach (int node in _switchNodes)
+        {
+            if (float.IsFinite(costs[node]))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -414,7 +452,7 @@ public sealed partial class DoorAi
     /// interior buttons beside the door frame) are too close to a wall for a merc's body. Use a reachable nearby
     /// floor sample instead; hacks/hold switches still need their exact repositioning spot.
     /// </summary>
-    private bool FindButtonApproach(SBasePawn pawn, SInterrupteur button, FVector authored, out FVector floor)
+    private bool FindButtonApproach(SBasePawn pawn, SInterrupteur button, FVector authored, float[] costs, out FVector floor)
     {
         floor = default;
         if (button.TriggerInteraction is not { bHackable: false, bMaintain: false } entry)
@@ -425,7 +463,7 @@ public sealed partial class DoorAi
         NavGraph graph = _walk.Graph;
         float reach = entry.CollisionRadius + pawn.CollisionRadius - 4f;
         graph.NodesNear(new FVector(entry.Location.X, entry.Location.Y, authored.Z), reach, _switchNodes);
-        float best = float.MaxValue;
+        _places.Clear();
         foreach (int node in _switchNodes)
         {
             FVector candidate = graph.Node(node).Floor;
@@ -433,7 +471,7 @@ public sealed partial class DoorAi
             FVector toPawn = candidate - entry.Location;
             toPawn.Z = 0f;
             float score = (candidate - authored).SizeSquared();
-            if (!graph.Node(node).Standing || score >= best || toPawn.SizeSquared() >= reach * reach ||
+            if (!graph.Node(node).Standing || !float.IsFinite(costs[node]) || toPawn.SizeSquared() >= reach * reach ||
                 side.X * _hitNormal.X + side.Y * _hitNormal.Y <= 0f ||
                 entry.bInteractInFront && (entry.Rotation.Vector() | toPawn) <= 0f)
             {
@@ -443,17 +481,25 @@ public sealed partial class DoorAi
             FVector center = candidate + new FVector(0f, 0f, pawn.CollisionHeight);
             const ETraceFlags flags = ETraceFlags.TRACE_World;
             if (MathF.Abs(center.Z - entry.Location.Z) >= pawn.CollisionHeight + entry.CollisionHeight ||
-                _bot.World.Collision.LineCheck(out _, button, entry.Location, center, default, flags) ||
-                !_walk.SetGoal(pawn, candidate) || !SwitchRouteClear(pawn, candidate))
+                _bot.World.Collision.LineCheck(out _, button, entry.Location, center, default, flags))
             {
                 continue;
             }
 
-            best = score;
-            floor = candidate;
+            _places.Add((score, node));
         }
 
-        return best < float.MaxValue;
+        _places.Sort();
+        for (int i = 0; i < _places.Count && i < MostPlaces; i++)
+        {
+            floor = graph.Node(_places[i].Node).Floor;
+            if (_walk.SetGoal(pawn, floor) && SwitchRouteClear(pawn, floor))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private bool SwitchRouteClear(SBasePawn pawn, FVector floor)

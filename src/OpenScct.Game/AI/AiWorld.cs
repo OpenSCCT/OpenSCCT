@@ -257,8 +257,7 @@ public sealed partial class AiWorld
         }
 
         _gatheredTick = Level.TickCount;
-        _expansionsAtTick = SpyNav.Expansions + MercNav.Expansions;
-        _workCharged = 0;
+        StartBudget();
         for (int i = _bots.Count - 1; i >= 0; i--)
             if (_bots[i].Controller.bDeleteMe) Forget(_bots[i]);
         ReadSides();
@@ -330,6 +329,16 @@ public sealed partial class AiWorld
 
     private long _expansionsAtTick;
     private long _workCharged;
+    private long _budgetTick = -1;
+
+    /// <summary>A new tick has the whole budget, whether or not <see cref="BeginTick"/> has run yet.</summary>
+    private void StartBudget()
+    {
+        if (_budgetTick == Level.TickCount) return;
+        _budgetTick = Level.TickCount;
+        _expansionsAtTick = NavGraph.ExpandedHere;
+        _workCharged = 0;
+    }
 
     /// <summary>
     /// True once the bots' heavy work of this tick has used the tick's budget (<see cref="AiK.TickWorkBudget"/>):
@@ -339,10 +348,26 @@ public sealed partial class AiWorld
     /// work done, not time, so a match plays the same on any machine; bots tick in a fixed order, so the same bots
     /// wait every time.
     /// </summary>
-    public bool BudgetSpent => SpyNav.Expansions + MercNav.Expansions - _expansionsAtTick + _workCharged >= AiK.TickWorkBudget;
+    public bool BudgetSpent
+    {
+        get
+        {
+            StartBudget();
+            return NavGraph.ExpandedHere - _expansionsAtTick + _workCharged >= AiK.TickWorkBudget;
+        }
+    }
 
     /// <summary>Counts work that is not a graph search against the tick's budget, in graph nodes (<see cref="AiK.TraceWork"/>).</summary>
-    public void ChargeWork(int nodes) => _workCharged += nodes;
+    public void ChargeWork(int nodes)
+    {
+        StartBudget();
+        _workCharged += nodes;
+    }
+
+    private readonly float[]?[] _sweeps = new float[]?[2];
+
+    /// <summary>Room for one cost per node of the side's graph. Everybody uses the same: read it before anybody else can sweep.</summary>
+    internal float[] SweepRoom(bool spy) => _sweeps[spy ? 0 : 1] ??= new float[NavFor(spy).NodeCount];
 
     private readonly Stack<NavGraph.PathSearch>[] _freeSearches = [new(), new()];
     private readonly int[] _searchesOut = new int[2];

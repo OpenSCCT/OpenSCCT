@@ -250,10 +250,12 @@ public sealed class AiDevices
         _ => 0f,
     };
 
-    internal static bool HurtsSpies(SDamageVolume volume)
+    internal static bool HurtsSpies(SDamageVolume volume) => Hurts(volume, spy: true);
+
+    internal static bool Hurts(SDamageVolume volume, bool spy)
     {
         if (volume.DamagedClass.IsNone) return true;
-        for (UcClassInfo? type = SPawnAttaque_1Mesh.UcMeta.Class; type is not null; type = type.Super)
+        for (UcClassInfo? type = spy ? SPawnAttaque_1Mesh.UcMeta.Class : SPAWNDEFENSE.UcMeta.Class; type is not null; type = type.Super)
             if (string.Equals(type.Path, volume.DamagedClass.Path, StringComparison.OrdinalIgnoreCase)) return true;
         return false;
     }
