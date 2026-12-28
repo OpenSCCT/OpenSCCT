@@ -522,10 +522,8 @@ internal static class Program
         var dialogs = new (string Type, object?[] Args, Size Minimum, bool Editor, bool Unreal)[]
         {
             ("SettingsForm", [new LauncherSettings(), fixture.Layout, null, "Vulkan", false, 1, null], new Size(460, 360), false, false),
-            ("MapsForm", [http, fixture.Layout.Packs, null, null], new Size(620, 460), false, false),
             ("HelpForm", [context, null, null, null, null], new Size(480, 420), false, false),
             ("SettingsForm", [new LauncherSettings { SelectedProduct = "Editor" }, editorFixture.Layout, editorPalette, "Vulkan", false, 1, null], new Size(460, 360), true, false),
-            ("MapsForm", [http, fixture.Layout.Packs, editorPalette, (Func<bool>)(() => true)], new Size(620, 460), true, false),
             ("HelpForm", [context, (Func<string, bool>)(_ => false), (Action<string>)(_ => { }), editorPalette, EditorVersion.ToString()], new Size(480, 420), true, false),
             ("SettingsForm", [unrealSettings, unrealFixture.Layout, unrealPalette, "Vulkan", false, 1, null], new Size(460, 360), false, true),
         };
@@ -551,14 +549,6 @@ internal static class Program
                 foreach (Control control in controls) host.Controls.Add(control);
                 host.Show();
                 Settle(host);
-                // Match the Maps Load handler's splitter position without invoking base OnLoad, which
-                // queues OnShown (and therefore would start network work on the production dialog).
-                if (dialog.Type == "MapsForm")
-                {
-                    SplitContainer split = Walk(host).OfType<SplitContainer>().Single();
-                    split.SplitterDistance = Math.Max(120, split.Height * 3 / 5);
-                    Settle(host);
-                }
                 Save(host, output, label);
                 Inspect(() =>
                 {
@@ -573,17 +563,6 @@ internal static class Program
                         for (Control? parent = button.Parent; parent is not null && parent != host; parent = parent.Parent)
                             scrolling |= parent is ScrollableControl { AutoScroll: true };
                         if (!scrolling) Check(IsInClient(host, button), label + " fixed action is visible: " + button.Text);
-                    }
-                    if (dialog.Type == "MapsForm")
-                    {
-                        MethodInfo include = type.GetMethod("IncludeMap", BindingFlags.Static | BindingFlags.NonPublic)!;
-                        Check(!(bool)include.Invoke(null, [SteamVersusMaps.DefaultHostMap])! && (bool)include.Invoke(form, ["AquaE"])!,
-                            label + " only additional maps are offered");
-                    }
-                    if (dialog.Editor && dialog.Type == "MapsForm")
-                    {
-                        type.GetMethod("RemoveSelected", Hidden)!.Invoke(form, null);
-                        Check(Walk(host).OfType<Label>().Any(c => c.Text.Contains("Close any running OpenSCCT", StringComparison.Ordinal)), label + " shared-content changes are guarded");
                     }
                     if (!dialog.Editor && dialog.Type == "HelpForm")
                     {
@@ -857,7 +836,7 @@ internal static class Program
                         Check(action.Parent!.ClientRectangle.Contains(action.Bounds), action.Text + " fits its immediate container");
                     bool games = page == "_gamesPage";
                     Check(Field<Control>(form, "_launchCard").Visible == games, edition + " primary action belongs to Games");
-                    if (page == "_modsPage") Check(Field<Control>(form, "_details").Visible, edition + " has mod controls");
+                    if (page == "_modsPage") Check(Field<Control>(form, edition is "Game" or "Editor" ? "_maps" : "_details").Visible, edition + " has mod controls");
                     Save(form, output, "library-" + edition + "-" + page.TrimStart('_'));
                 }
             }
@@ -963,11 +942,10 @@ internal static class Program
         Inspect(() =>
         {
             using var fixture = new Fixture(new Scenario("ready", true, true, "PLAY"));
-            using var http = new HttpClient(new NoNetworkHandler());
-            Type type = MainType.Assembly.GetType("OpenScct.Launcher.App.MapsForm", true)!;
-            using Form form = (Form)Activator.CreateInstance(type, BindingFlags.Public | Hidden, null,
-                new object?[] { http, fixture.Layout.Packs, null, null }, null)!;
+            using Form form = (Form)Activator.CreateInstance(MainType, Hidden, null,
+                new object?[] { fixture.Layout, null, null, fixture.LauncherPath }, null)!;
             _ = form.Handle;
+            Control maps = Field<Control>(form, "_maps");
             var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             CancellationToken operationToken = default;
             Func<CancellationToken, Task> operation = async cancel =>
@@ -976,14 +954,15 @@ internal static class Program
                 await finish.Task;
                 cancel.ThrowIfCancellationRequested();
             };
-            Task work = (Task)type.GetMethod("RunAsync", Hidden)!.Invoke(form, ["Fixture content operation", operation])!;
+            Task work = (Task)maps.GetType().GetMethod("RunAsync", Hidden)!.Invoke(maps, [operation])!;
+            Check(!Field<Button>(form, "_main").Enabled, "The game cannot start while maps are downloading");
             var closing = new FormClosingEventArgs(CloseReason.UserClosing, false);
-            type.GetMethod("OnFormClosing", Hidden)!.Invoke(form, [closing]);
-            Check(closing.Cancel && !form.IsDisposed && !work.IsCompleted, "Maps keeps its modal owner blocked until content cleanup finishes");
-            Check(operationToken.IsCancellationRequested, "Maps asks content operation to cancel before closing");
+            Call(form, "OnFormClosing", closing);
+            Check(closing.Cancel && !form.IsDisposed && !work.IsCompleted, "Launcher waits for map downloads to clean up before closing");
+            Check(operationToken.IsCancellationRequested, "Launcher stops map downloads when it closes");
             finish.SetResult();
             PumpUntil(work);
-            Check(form.IsDisposed, "Maps closes only after content operation settles");
+            Check(form.IsDisposed, "Launcher closes once map downloads have settled");
         });
 
         Inspect(() =>

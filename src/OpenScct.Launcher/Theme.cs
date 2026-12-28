@@ -139,9 +139,8 @@ internal static class Theme
         if (root is GreenProgressBar progress) progress.Palette = palette;
         if (root is LibraryEntry entry) entry.Palette = palette;
         if (root is Wordmark wordmark) wordmark.Palette = palette;
-        if (root is ListView list)
-            foreach (ListViewItem item in list.Items) item.ForeColor = Map(item.ForeColor, palette);
         foreach (Control child in root.Controls) Apply(child, palette);
+        if (root is MapBrowser maps) maps.Palette = palette;
         root.Invalidate();
     }
 

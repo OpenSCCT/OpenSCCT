@@ -93,7 +93,7 @@ internal sealed partial class MainForm
         ApplyProductTheme();
         RefreshReleasePreview();
         RefreshLocal();
-        if (_webJoinReady && SelectedCheckOnStart && !HasChecked(product) && _work is null)
+        if (_webJoinReady && SelectedCheckOnStart && !HasChecked(product) && _work is null && !_maps.Busy)
             _ = RunAsync(CheckSelectedAsync);
     }
 
@@ -391,7 +391,7 @@ internal sealed partial class MainForm
 
     private void OpenEditor()
     {
-        if (_work is not null) return;
+        if (_work is not null || _maps.Busy) return;
         try
         {
             if (_editor.PrerequisiteProblem() is { } problem) throw new InvalidOperationException(problem);

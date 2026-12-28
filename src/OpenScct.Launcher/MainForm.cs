@@ -408,6 +408,13 @@ internal sealed partial class MainForm : Form
             if (_operationCanCancel) _work.Cancel();
             SetStatus(_operationCanCancel ? "Stopping safely before closing…" : "Finishing the current operation before closing…", Theme.Muted);
         }
+        else if (_maps.Busy)
+        {
+            // Close once the stopped download has cleaned up after itself.
+            _closeAfterWork = true;
+            e.Cancel = true;
+            _maps.Stop();
+        }
         else _pendingTimer.Stop();
         base.OnFormClosing(e);
     }
@@ -729,8 +736,8 @@ internal sealed partial class MainForm : Form
         }
     }
 
-    /// <summary>The Maps window offers additional downloads for the selected product.</summary>
-    private void OpenMaps() => ShowMapBrowser();
+    /// <summary>The Maps page offers additional downloads for the selected product.</summary>
+    private void OpenMaps() => SelectPage(LibraryPage.Maps);
 
     // ---- the work ----------------------------------------------------------------------------------------------
 
@@ -1236,6 +1243,11 @@ internal sealed partial class MainForm : Form
     {
         if (_work is not null)
         {
+            return;
+        }
+        if (_maps.Busy)
+        {
+            SetStatus(MapsBusyMessage, Theme.Warning);
             return;
         }
 

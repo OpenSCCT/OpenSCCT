@@ -371,7 +371,7 @@ internal sealed partial class MainForm
 
     private async Task OpenUnrealAsync()
     {
-        if (_work is not null) return;
+        if (_work is not null || _maps.Busy) return;
         FinishUnrealSwitch();
         if (_unreal.VcRuntimeMissing() && _unreal.VcRuntimeInstaller() is { } installer)
         {

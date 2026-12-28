@@ -21,41 +21,54 @@ internal sealed partial class MainForm
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
         if (OwnedForms.FirstOrDefault(f => f.Modal && f.Visible) is { } modal)
         {
-            if (modal is MapsForm maps)
+            _deferredMap = code;
+            if (_mapWaitingFor != modal)
             {
-                maps.ReviewMap(code);
-                maps.Activate();
-            }
-            else
-            {
-                _deferredMap = code;
-                if (_mapWaitingFor != modal)
+                _mapWaitingFor = modal;
+                modal.FormClosed += (_, _) =>
                 {
-                    _mapWaitingFor = modal;
-                    modal.FormClosed += (_, _) =>
-                    {
-                        _mapWaitingFor = null;
-                        if (_deferredMap is not { } pending || IsDisposed || Disposing) return;
-                        _deferredMap = null;
-                        BeginInvoke(() => OpenMapRequest(pending));
-                    };
-                }
+                    _mapWaitingFor = null;
+                    if (_deferredMap is not { } pending || IsDisposed || Disposing) return;
+                    _deferredMap = null;
+                    BeginInvoke(() => OpenMapRequest(pending));
+                };
             }
             return;
         }
-        _page = LibraryPage.Mods;
+        _page = LibraryPage.Maps;
         SelectProduct(_selected is Product.Unreal or Product.Editor ? _selected : Product.Game);
         Activate();
-        ShowMapBrowser(code);
+        _maps.ReviewMap(code);
     }
 
-    private void ShowMapBrowser(string? requestedCode = null)
+    private MapBrowser _maps = null!;
+    private Panel _libraryPane = null!;
+
+    private const string MapsBusyMessage = "Maps are downloading. Wait for them to finish, or stop them on the Mods page.";
+
+    /// <summary>Shows the map browser in place of the edition's page, or hides it again.</summary>
+    private void RefreshMapsPage()
     {
-        if (_work is not null && requestedCode is null) return;
-        using var dialog = new MapsForm(Http, _layout.Packs, Palette,
-            () => _work is not null || EditorUsesSharedContent() || _unreal.IsRunning || _games.Running().Count > 0);
-        if (requestedCode is not null) dialog.ReviewMap(requestedCode);
-        dialog.ShowDialog(this);
+        bool show = _page == LibraryPage.Maps;
+        _maps.Heading = "Maps  /  " + EditionName(_selected);
+        if (_maps.Visible != show || _libraryPane.Visible == show)
+        {
+            _maps.Visible = show;
+            _libraryPane.Visible = !show;
+            if (show) _maps.Open();
+        }
+        if (!_maps.Busy) return;
+        // Installing a map and starting, updating or removing the game would use the same files.
+        foreach (Button button in new[] { _main, _playCurrent, _retailSecondary, _check, _sourcePick, _launcherButton }) button.Enabled = false;
+        _launchDetail.Text = MapsBusyMessage;
+    }
+
+    private void OnMapsBusyChanged()
+    {
+        if (IsDisposed || Disposing) return;
+        if (!_maps.Busy && _closeAfterWork) { Close(); return; }
+        _retailSecondary.Enabled = true;
         RefreshLocal();
+        if (!_maps.Busy && _webJoinReady && _pendingWebJoin is not null) _ = TryWebJoinAsync();
     }
 }

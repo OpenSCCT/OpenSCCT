@@ -10,7 +10,7 @@ namespace OpenScct.Launcher.App;
 
 internal sealed partial class MainForm
 {
-    private enum LibraryPage { Games, Mods, Settings }
+    private enum LibraryPage { Games, Mods, Settings, Maps }
     private LibraryPage _page;
     private bool RetailReady => PrimaryIsVersus ? RetailVersus?.HasVersus == true : RetailCampaign?.CampaignExecutable is not null;
     private bool IsOriginalEdition => _selected is Product.Ps2 or Product.Retail;
@@ -77,7 +77,7 @@ internal sealed partial class MainForm
             {
                 bool selected = button == (_page switch
                 {
-                    LibraryPage.Mods => _modsPage,
+                    LibraryPage.Mods or LibraryPage.Maps => _modsPage,
                     LibraryPage.Settings => _settingsButton,
                     _ => _gamesPage,
                 });
@@ -135,7 +135,7 @@ internal sealed partial class MainForm
             button.Name = product + "Tab";
             button.AccessibleName = EditionName(product);
             button.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            button.Click += (_, _) => SelectProduct(product);
+            button.Click += (_, _) => ChooseProduct(product);
             Theme.AddRow(rail, button);
             _compactPicker.Items.Add(LibrarySection(product) + "  /  " + EditionName(product));
         }
@@ -149,7 +149,7 @@ internal sealed partial class MainForm
         _compactPicker.SelectedIndexChanged += (_, _) =>
         {
             if (_compactPicker.SelectedIndex >= 0 && LibraryOrder[_compactPicker.SelectedIndex] != _selected)
-                SelectProduct(LibraryOrder[_compactPicker.SelectedIndex]);
+                ChooseProduct(LibraryOrder[_compactPicker.SelectedIndex]);
         };
 
         _sourceCard = BuildSourceCard();
@@ -175,12 +175,19 @@ internal sealed partial class MainForm
         content.RowCount++;
         var detailPane = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0), AutoScroll = true };
         detailPane.Controls.Add(content);
+        _libraryPane = detailPane;
+        _maps = new MapBrowser(Http, _layout.Packs,
+            () => _work is not null || EditorUsesSharedContent() || _unreal.IsRunning || _games.Running().Count > 0) { Visible = false };
+        _maps.BusyChanged += (_, _) => OnMapsBusyChanged();
+        var pageArea = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
+        pageArea.Controls.Add(detailPane);
+        pageArea.Controls.Add(_maps);
         var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(0) };
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 310));
         body.ColumnStyles.Add(Theme.Fill());
         body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         body.Controls.Add(rail, 0, 0);
-        body.Controls.Add(detailPane, 1, 0);
+        body.Controls.Add(pageArea, 1, 0);
         var shell = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = new Padding(0) };
         shell.ColumnStyles.Add(Theme.Fill());
         shell.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -214,9 +221,19 @@ internal sealed partial class MainForm
         RefreshLocal();
     }
 
+    /// <summary>Unreal has mod settings of its own; for the game and the Editor, Mods is the map browser.</summary>
+    private static LibraryPage PageFor(LibraryPage page, Product product) =>
+        page == LibraryPage.Mods && product is (Product.Game or Product.Editor) ? LibraryPage.Maps : page;
+
+    private void ChooseProduct(Product product)
+    {
+        _page = PageFor(_page == LibraryPage.Maps ? LibraryPage.Mods : _page, product);
+        SelectProduct(product);
+    }
+
     private void SelectPage(LibraryPage page)
     {
-        _page = page;
+        _page = PageFor(page, _selected);
         _detailsKey = null;
         RefreshLocal();
     }
@@ -247,6 +264,7 @@ internal sealed partial class MainForm
         _compactPicker.SelectedIndex = Array.IndexOf(LibraryOrder, _selected);
         bool games = _page == LibraryPage.Games;
         RefreshLibraryBadges();
+        RefreshMapsPage();
         _editionTitle.Text = _selected is Product.Ps2 or Product.Retail ? "Splinter Cell: Chaos Theory" : EditionName(_selected);
         _banner.Artwork = _artwork[_selected];
         _sourceCard.Visible = games && !_compact;
@@ -264,7 +282,7 @@ internal sealed partial class MainForm
             button.FlatAppearance.MouseDownBackColor = Palette.Border;
         }
         StyleTab(_gamesPage, games);
-        StyleTab(_modsPage, _page == LibraryPage.Mods);
+        StyleTab(_modsPage, _page is LibraryPage.Mods or LibraryPage.Maps);
         StyleTab(_settingsButton, _page == LibraryPage.Settings);
         _launchCard.Visible = games || busy;
         _releasePreview!.Visible = games && !IsOriginalEdition && SelectedRelease != null;
@@ -298,10 +316,9 @@ internal sealed partial class MainForm
             {
                 Product.Ps2 => BuildPs2Mods(),
                 Product.Retail => BuildRetailMods(),
-                Product.Unreal => BuildUnrealMods(),
-                _ => LibraryCard("Additional maps", "The stock maps come with the game files. Download other maps individually.",
-                    ActionButton("Browse maps", OpenMaps)),
+                _ => BuildUnrealMods(),
             },
+            LibraryPage.Maps => null,
             _ => BuildGameDetails(),
         };
         if (contents is not null)

@@ -127,6 +127,7 @@ internal sealed partial class MainForm
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Check edition updates", null, async (_, _) => await RunAsync(CheckSelectedAsync));
         }
+        menu.Items[0].Available = IsOriginalEdition || _selected == Product.Unreal;
         for (int i = 2; i < menu.Items.Count; i++) menu.Items[i].Available = !IsOriginalEdition;
         menu.Show(_moreActions, new Point(0, _moreActions.Height));
     }
@@ -167,7 +168,7 @@ internal sealed partial class MainForm
                 string title = _selected == Product.Editor ? "Map projects" : "Maps and mods";
                 string body = _selected == Product.Editor ? "Create maps with the downloaded game assets and browse additional maps."
                     : "The stock Versus maps download from GitHub. Browse additional maps and choose which ones to install.";
-                Add(title, body, ActionButton("Browse maps", OpenMaps), mods);
+                Add(title, body, _selected == Product.Unreal ? [ActionButton("Browse maps", OpenMaps), mods] : [ActionButton("Browse maps", OpenMaps)]);
                 string description = _selected switch
                 {
                     Product.Editor => "Manage your installed map editor.",

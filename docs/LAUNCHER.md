@@ -168,7 +168,9 @@ started from `unreal\`.
 - **Update** installs a newer game build and any newer downloaded game files, including file-only updates.
   **Play current version** lets you defer updates for that launch.
   Play checks again for updates with a five-second timeout; a failed check still permits installed play.
-- **Maps** downloads additional converted maps, ready to play without conversion.
+- **Mods** opens the map browser: a picture card for every additional map, ready to play without conversion. Search by
+  name or code, or filter by collection, game mode and download state. The round button on a card downloads that map.
+  Downloads queue, so you can keep browsing. The game cannot start or update until they finish.
 - **Website** opens the player hub. **Full changelog** opens its changelog, with built-in release notes if
   the website or browser is unavailable.
 - Downloaded game files and menus are in English.
