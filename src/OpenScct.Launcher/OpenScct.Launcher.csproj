@@ -36,7 +36,7 @@
     <EmbeddedResource Include="branding\operation.jpg" LogicalName="OpenScct.Launcher.operation.jpg" />
     <EmbeddedResource Include="branding\library-*.jpg" LogicalName="OpenScct.Launcher.%(Filename)%(Extension)" />
     <!-- Map pictures by lower-case map code, made from docs/images/website. -->
-    <EmbeddedResource Include="branding\maps\*.jpg" LogicalName="OpenScct.Launcher.maps.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\docs\images\launcher-maps\*.jpg" LogicalName="OpenScct.Launcher.maps.%(Filename)%(Extension)" Link="branding\maps\%(Filename)%(Extension)" />
     <EmbeddedResource Include="branding\editor.ico" LogicalName="OpenScct.Launcher.editor.ico" />
   </ItemGroup>
 

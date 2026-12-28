@@ -87,7 +87,7 @@ internal sealed class MapEntry
 }
 
 /// <summary>
-/// Map pictures: the launcher carries one for each extra map (branding/maps, named by lower-case map code). A newer
+/// Map pictures: the launcher carries one for each extra map (docs/images/launcher-maps, named by lower-case map code). A newer
 /// map uses its own menu picture once it is downloaded.
 /// </summary>
 internal sealed class MapPictures(string svmapRoot) : IDisposable
