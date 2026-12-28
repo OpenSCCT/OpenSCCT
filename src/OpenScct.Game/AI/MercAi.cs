@@ -325,7 +325,7 @@ public sealed partial class MercAi : AiBrain
         if (DownedSpy(now) is { } downed)
         {
             _downed = downed;
-            options[n++] = new AiOption(GFinish, _target is { } up && Standing(up) ? 1.4f : 2.2f);
+            options[n++] = new AiOption(GFinish, _target is not { } up || !Standing(up) ? 2.2f : ShootsDownedFirst(downed, up, now) ? 2.4f : 1.4f);
         }
 
         _alert = HackAlert();
@@ -1064,7 +1064,13 @@ public sealed partial class MercAi : AiBrain
 
         FVector feet = pose.Feet;
         FVector away = new FVector(Pawn.Location.X - at.X, Pawn.Location.Y - at.Y, 0f).SafeNormal();
-        if (NavFollower.Horizontal(at - Pawn.Location) > (seen ? MercAiK.FinishWalkUntil : MercAiK.FinishWalkBlind))
+        // With a clear shot he stands and shoots. The run over there is for a body he cannot hit from here, or one a step away.
+        if (seen && FinishesByGun(pose))
+        {
+            GunFinishes++;
+            Follower.Clear();
+        }
+        else if (NavFollower.Horizontal(at - Pawn.Location) > (seen ? MercAiK.FinishWalkUntil : MercAiK.FinishWalkBlind))
         {
             int node = Follower.Graph.NearestNode(feet + (away * 100f) + new FVector(0f, 0f, 60f), 0f, 300f);
             if (node < 0 || !MoveTo(Follower.Graph.Node(node).Floor, now, ref plan, sneak: false))

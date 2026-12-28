@@ -24,7 +24,8 @@ public sealed class MercFinishTests
         for (int i = 0; i < 8; i++)
         {
             using BotScene s = BotScene.Start(map: map);
-            Assert.True(s.Pair(100f, 600f, i, maxStep: 40f), $"scene {i}: no pair of places");
+            // Half of them a few steps away, where the finishing move is the quicker way.
+            Assert.True(s.Pair(100f, i % 2 == 0 ? 280f : 600f, i, maxStep: 40f), $"scene {i}: no pair of places");
             Assert.True(s.KnockOut(s.Spy));
             SBasePawn spy = s.Spy.Pawn!;
             float down = s.Now;
@@ -47,6 +48,54 @@ public sealed class MercFinishTests
         AiTestKit.SaveReport("merc-finish-" + map, string.Join('\n', lines));
         Assert.True(up == 0, string.Join('\n', lines));
         Assert.True(moves > 0, "the finishing move never went through\n" + string.Join('\n', lines));
+    }
+
+    /// <summary>With a clear shot at the body he stands and shoots: no run across the open to it.</summary>
+    [Fact]
+    public void ADownedSpyInTheOpenIsShotFromWhereTheMercStands()
+    {
+        for (int i = 0; i < 6; i++)
+        {
+            using BotScene s = BotScene.Start();
+            Assert.True(s.Pair(420f, 800f, i, maxStep: 40f), $"scene {i}: no pair of places");
+            Assert.True(s.KnockOut(s.Spy));
+            SBasePawn spy = s.Spy.Pawn!;
+            FVector stood = s.Merc.Pawn!.Location;
+            float walked = 0f;
+            s.Seen();
+            s.Release(s.Merc);
+            s.Until(() =>
+            {
+                walked = System.MathF.Max(walked, (s.Merc.Pawn!.Location - stood).Size());
+                return spy.Health <= 0 || !spy.bLyingOnGround;
+            }, 12f);
+            Assert.True(spy.Health <= 0, $"scene {i}: he got up, {s.Merc.Status}");
+            Assert.True(walked < 200f, $"scene {i}: walked {walked:F0} uu, {s.Merc.Status}");
+            Assert.True(s.MercBrain.GunFinishes > 0, $"scene {i}: {s.Merc.Status}");
+        }
+    }
+
+    /// <summary>A second spy far off who looks elsewhere does not save the one on the floor. One who faces the merc does.</summary>
+    [Theory]
+    [InlineData(false, MercAi.GFinish)]
+    [InlineData(true, MercAi.GEngage)]
+    public void AFarSpyWhoLooksAwayDoesNotSaveTheOneOnTheFloor(bool faces, int expected)
+    {
+        using BotScene s = BotScene.Start(spies: 2);
+        Assert.True(s.Pair(420f, 700f, 2, maxStep: 40f));
+        Assert.True(s.KnockOut(s.Spy));
+        SBasePawn merc = s.Merc.Pawn!, other = s.Spies[1].Pawn!;
+        FVector away = (s.Spy.Pawn!.Location - merc.Location).SafeNormal();
+        FVector at = merc.Location + (away * 1200f);
+        int yaw = NavFollower.YawTo(at, merc.Location) + (faces ? 0 : 32768);
+        s.Seen();
+        s.Merc.Memory.Observe(other, new AiSighting(true, 1f, 1200f, 1f, true), s.Now, 1f, s.Merc.Difficulty);
+        AiContact c = s.Merc.Memory.Find(other)!;
+        c.Position = at;
+        c.Pose = AiObservedPose.Capture(other) with { Position = at, Rotation = new FRotator(0, yaw & 0xFFFF, 0) };
+        var plan = new AiPlan();
+        s.Merc.Brain!.Think(s.Now + 1f, ref plan);
+        Assert.Equal(expected, s.Merc.Brain.Goal);
     }
 
     /// <summary>A bullet straight at the point the merc aims at strikes the lying body, whichever way he lies.</summary>
