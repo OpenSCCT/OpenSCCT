@@ -20,11 +20,12 @@ public sealed class RetiredWeaponCompatibilityTests
         public override BotInput Think(BotContext context) => BotInput.Idle;
     }
 
-    /// <summary>0.8.172 and this release join each other only while this value is the same. A deliberate change of the
-    /// network layout updates it, and says which releases can no longer join.</summary>
+    /// <summary>Two releases join each other only while this value is the same. A deliberate change of the network layout
+    /// updates it, and says which releases can no longer join. <c>move-commands-15</c> (docs/NETCODE.md) ended joining with
+    /// 0.8.172 and every other release before it.</summary>
     [Fact]
-    public void TheNetworkLayoutIsStillThatOfRelease08172() =>
-        Assert.Equal(0xE6C45B859F3BD207UL, NetClasses.Create().ComputeProtocolHash());
+    public void TheNetworkLayoutChangesOnlyOnPurpose() =>
+        Assert.Equal(0x1EAE19AA91316B6UL, NetClasses.Create().ComputeProtocolHash());
 
     [Fact]
     public void HostedRulesAlwaysSayThatThereAreNoAddedGunsAndNoPistols()
