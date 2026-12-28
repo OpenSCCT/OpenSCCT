@@ -76,6 +76,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     public long MissingBaselines => _driver.Guards[NetGuard.SnapshotBaselineMissing];
     /// <summary>Client: snapshots taken in after a newer one.</summary>
     public long LateSnapshots { get; private set; }
+    /// <summary>Client: whether a snapshot of this pawn's present life has arrived.</summary>
+    internal bool HasSnapshot(SBasePawn pawn) => _tracks.TryGetValue(pawn, out Track? t) && t.Newest >= 0;
     /// <summary>Tests and tools: send every snapshot whole.</summary>
     internal bool FullSnapshots { get; set; }
     /// <summary>Server: tells which enemies are behind walls; null sends everybody.</summary>
@@ -226,9 +228,12 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
             for (int i = 0; i < History; i++) Frames[i] = new Frame();
             for (int i = 0; i < Channels.Length; i++) Channels[i] = new ChannelHistory();
         }
+        /// <summary>Client: ticks its copy waited for clips.</summary>
+        public int Waited;
         public void Reset(uint epoch)
         {
-            Epoch = epoch; Newest = UnseenTick = -1; Ready = StateGapActive = false; Motion.Reset();
+            // A body already on screen stays there in its last pose: the stream of a starved viewer starts again often.
+            Epoch = epoch; Newest = UnseenTick = -1; Waited = 0; StateGapActive = false; Motion.Reset();
             foreach (Frame f in Frames) f.Tick = -1;
             foreach (ChannelHistory c in Channels) c.Reset();
             TransitionSequence = 0; StateSequence = 0; Array.Clear(Revisions); Array.Clear(LastPose);
@@ -615,7 +620,7 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
     /// <summary>An unseen enemy's body waits far below the map, where nothing meets, sees or draws it.</summary>
     private static void PutAway(SBasePawn pawn, Track track)
     {
-        pawn.NetworkPoseReady = false;
+        pawn.NetworkPoseReady = track.Ready = false;
         if (pawn.NetworkUnseen) return;
         pawn.NetworkUnseen = true;
         if (track.ElectricFxActive) { pawn.RestoreSkins(); pawn.StickyShockSfx(false); track.ElectricFxActive = false; }
@@ -853,10 +858,12 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         t.StateGapActive = stateGap;
         if (!t.Ready)
         {
-            bool complete = true;
-            Frame baseline = t.Frames[Slot(t.Newest)];
-            for (int i = 0; i < baseline.Revisions.Length; i++) complete &= t.Channels[i].HasDescriptor(baseline.Revisions[i]);
-            t.Ready = complete;
+            // The newest clip of a busy pawn is always still on its way over a slow link, so any earlier pose will do.
+            // After half a second any clip at all will do: a body that lacks one is better than an unseen player.
+            bool any = ++t.Waited > PoseWaitTicks;
+            t.Ready = Described(t, t.Frames[Slot(t.Newest)], any);
+            for (int i = 0; i < History && !t.Ready; i++)
+                t.Ready = t.Frames[i].Tick >= 0 && t.Frames[i].Tick * NetTimeline.Fraction <= RenderTimeFixed && Described(t, t.Frames[i], any);
         }
         pawn.NetworkPoseReady = t.Ready;
         t.Motion.Sample(RenderTimeFixed, 6, out ProxyState motion);
@@ -942,6 +949,24 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         if (!run.IsNone) pawn.RunAnim = run;
         pawn.PawnAnim.Owner = pawn; pawn.OldRotYaw = pawn.Rotation.Yaw;
         ZoneRegions.SetActorZone(pawn);
+    }
+
+    /// <summary>Longest a copy waits, undrawn, for all the clips of one pose, in ticks.</summary>
+    private const int PoseWaitTicks = 30;
+
+    /// <summary>Whether every clip this frame plays has arrived, or with <paramref name="any"/> one that shows. A frame that came without its pose names none.</summary>
+    private static bool Described(Track track, Frame frame, bool any)
+    {
+        bool shows = false, all = true, none = true;
+        for (int i = 0; i < frame.Revisions.Length; i++)
+        {
+            if (frame.Revisions[i] == 0) continue;
+            none = false;
+            // The base channel fills the whole body whatever its alpha says.
+            if (track.Channels[i].HasDescriptor(frame.Revisions[i])) shows |= i == 0 || frame.Pose[i].Alpha > 0f;
+            else all = false;
+        }
+        return !none && (all || (any && shows));
     }
 
     private static Frame DisplayFrame(Track track, long time)

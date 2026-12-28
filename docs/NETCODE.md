@@ -420,8 +420,9 @@ spends the remaining budget and has a share of its own ("Rate control and shares
 #### Snapshot deltas
 
 A snapshot holds only what changed since one the viewer has taken in (`PawnStateReplication.Codec.cs`, an OpenSCCT
-addition). Snapshots still go out at the same interval. An acknowledged packet was the newest in order when it
-arrived. Its snapshots were therefore read, and both sides still hold that tick in their 128-tick rings. The server
+addition). Snapshots still go out at the same interval. The client takes in a snapshot
+that arrives late as well and files it under its own tick, without moving the newest state back. An acknowledged
+packet therefore always means that its snapshots were read. Both sides still hold that tick in their 128-tick rings. The server
 keeps the packet number of each viewer's last 64 snapshots and uses the newest acknowledged one as the baseline. A
 reliable copy can wait behind a gap after its packet was acknowledged and is never a baseline.
 
@@ -435,12 +436,34 @@ A snapshot is whole for the first one of an epoch (spawn, teleport, reset, reope
 younger than 63 ticks, every 120 ticks, and always for a demo recorder. A client that lacks the baseline skips the
 snapshot and counts `NetGuard.SnapshotBaselineMissing`, which stays 0. Reliable body keys are deltas too.
 
+#### When a copy is drawn
+
+A copy is drawn once every clip of one received pose is there. The newest clip of a busy pawn is always still on its
+way over a slow link, which is why an earlier pose counts too. After half a second any visible clip is enough. A copy
+that is already drawn keeps its last pose when the server starts its stream again. `ABusyPawnAppearsOnASlowLink` checks
+this at 250 ms with 3% loss: at 20 KB/s the longest wait is 11 ticks. At 3 KB/s it is about two seconds.
+
 #### What an opponent is not told
 
 An intentional OpenSCCT deviation: an enemy's health arrives as 100 while he lives and 0 when he does not, since no
 view shows more. The object he uses arrives only when it is a network camera. His interaction target and his
 readiness for a boost or a hoist do not arrive. Teammates, spectators, recordings and anyone watching through that
 pawn get everything.
+
+#### Enemies out of sight
+
+`NetDriverSettings.HideUnseenPawns` is an OpenSCCT addition and off by default. With it
+the server stops sending an enemy whom no line of sight reaches (`PawnVisibility`). The client puts his body away far
+below the map until he is sent again. Lines run from everywhere the player can be to everywhere the enemy can be by the
+time a word could arrive, round trip included. Only the level's own solid, drawn walls block a line. Doors, glass,
+meshes, gas and masked surfaces count as clear.
+
+An enemy is always sent within 900 units, for one second after the last clear line, while he fires, grabs, is grabbed
+or carries a disk, and while his laser or torch is on. A player who looks through a camera, uses an object, watches
+someone else or has a vision mode that shows bodies through walls gets everything. `NetGuard.SnapshotUnseen` counts
+how often an enemy was put away. It costs about 950 line checks a tick with eight players.
+
+The sound of an enemy who is put away comes from a rounded place, at most 3 degrees and half a decibel off.
 
 Externally authored native actions on an owned pawn use an ordered reliable owner stream with pawn identity,
 movement epoch, source tick and sequence. This delivers the victim half of grabs and the partner half of

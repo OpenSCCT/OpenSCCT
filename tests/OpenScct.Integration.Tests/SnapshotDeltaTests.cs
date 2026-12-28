@@ -120,6 +120,54 @@ public sealed class SnapshotDeltaTests
         if (link == "shuffled-only") Assert.True(worstLoss < 0.07f, $"loss {worstLoss}");
     }
 
+    /// <summary>
+    /// A pawn that changes clips all the time appears on a slow link too: its newest clip is always still on its way
+    /// there, and a copy that waited for that one stayed invisible.
+    /// </summary>
+    [Theory]
+    [InlineData(3000)]
+    [InlineData(5000)]
+    [InlineData(20000)]
+    public void ABusyPawnAppearsOnASlowLink(int rate)
+    {
+        var clock = new VirtualClock();
+        var network = new SimLinkNetwork(clock, 17, Worst);
+        using var match = new BotMatch(new BotMatchSettings
+        {
+            Map = MapCatalog.TestBox, Seed = 17, Bots = StoryScripts.Bots("mercs"), Maps = WalkerRig.Maps, Classes = WalkerRig.Classes,
+            GameOptions = "?GameMode=5?TimeLimit=10?LivesATT=40?TimesRespawnsATT=3?LivesDEF=30",
+            ServerNet = new NetDriverSettings { UpdateGate = NetUpdateGate.DecodedGuarded, MaxClientRate = rate },
+        }, network.Bind, "server", clock.NowMicroseconds);
+        var clips = new[] { new Name("WaitStNmFd0"), new Name("RunStNmFd0") };
+        var waiting = new Dictionary<(ClientSession, SBasePawn), int>();
+        int joining = 0, longest = 0, seen = 0;
+        for (int frame = 1; frame <= 40 * Sim.Hz; frame++)
+        {
+            clock.AdvanceTo(VirtualClock.TickToMicroseconds(frame, Sim.Hz));
+            foreach (SBasePawn pawn in match.Server.World.Level.DynamicActors<SBasePawn>())
+                if (!pawn.bDeleteMe && frame % 3 == 0) match.Server.PawnStates.Authored(pawn, 14, new NetworkAnimChannel { Sequence = clips[frame / 3 % 2], Alpha = 1f, Rate = 1f });
+            match.Server.Tick(clock.NowMicroseconds);
+            foreach (BotClient bot in match.Bots)
+            {
+                bot.Tick(clock.NowMicroseconds);
+                if (bot.Session.PawnStates is null || bot.Session.Driver.World is not { } world) continue;
+                foreach (SBasePawn copy in world.Level.DynamicActors<SBasePawn>())
+                {
+                    if (copy.bDeleteMe || !bot.Session.PawnStates.HasSnapshot(copy)) continue;
+                    if (copy.NetworkPoseReady) { seen++; waiting.Remove((bot.Session, copy)); continue; }
+                    waiting.TryGetValue((bot.Session, copy), out int waited);
+                    waiting[(bot.Session, copy)] = ++waited;
+                    if (frame - waited < 10 * Sim.Hz) joining = Math.Max(joining, waited); else longest = Math.Max(longest, waited);
+                }
+            }
+        }
+        _output.WriteLine($"only {rate}: longest wait {longest} ticks, {joining} while joining, shown {seen}");
+        Assert.True(seen > 0);
+        // The first seconds also bring the whole map's actors over the same link.
+        Assert.True(joining < 180, $"not shown for {joining} ticks while joining at {rate} B/s");
+        Assert.True(longest < (rate < 20000 ? 180 : 60), $"not shown for {longest} ticks at {rate} B/s");
+    }
+
     /// <summary>An enemy's exact health never leaves the server; a teammate's does, since the HUD shows it.</summary>
     [Fact]
     public void AnOpponentLearnsOnlyThatAnEnemyLives()
