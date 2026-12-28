@@ -25,7 +25,7 @@ OpenSCCT.exe -- --svm-play=SteeE --side=spy --bots=3 --difficulty=normal   # a 2
   written as an unsigned value was thrown 71 degrees up by every shot.
 - **No hidden state.** Sight goes through the bot's own view (rotation, FovAngle), a line of sight, range and the light
   on the target; hearing through the sounds and noises of the level; objectives through what the HUD shows (the merc
-  objective radar, the localized messages). The existence of the other players is public (the scoreboard); their
+  objective radar, and the warning that a door switch is being hacked). The existence of the other players is public (the scoreboard); their
   positions are not read unless perceived.
 - **Godot-free and deterministic.** [src/OpenScct.Game/AI](../src/OpenScct.Game/AI) follows the simulation rules (no Godot, no banned APIs, seeded
   random streams from the match seed and the bot index, ordered collections where order matters).
@@ -47,7 +47,7 @@ Chat supports `!help`, `!help bots` and `!help <bot command>`, including in Visi
 | `botresume` | Resume AI for all bots. |
 | `bothealth <team\|all> <health>` | Set living bots' current health to 1–10000. Resets on respawn. |
 | `botweapon <rifle\|uzi\|shotgun>` | Equip all living **merc bots** with the chosen gun. `rifle` restores their normal weapon. Resets on respawn. |
-| `botteam <from> <to> [number]` | Move bots between sides and respawn them with that role's gear; number defaults to 1. |
+| `botteam <from> <to> [number]` | Move bots between sides; number defaults to 1. Each respawns as a bot of its new side, with that side's kit. Online it also takes the skill and the play style set for that bot of the new side. |
 
 Teams accept `spy`/`spies`/`0` and `merc`/`mercs`/`mercenary`/`mercenaries`/`1`, ignoring case. Counts are 1–24,
 subject to the session's player limit (24 including the player in Visit Map). Merc Deathmatch only accepts mercs.
@@ -60,7 +60,7 @@ or practice is disabled. These commands are unavailable in ordinary matches and 
 |---|---|
 | [src/OpenScct.Game/AI/AiController.cs](../src/OpenScct.Game/AI/AiController.cs) | one bot: perception, memory, the side's brain, turn-rate limited view, stance key |
 | [src/OpenScct.Game/AI/AiInput.cs](../src/OpenScct.Game/AI/AiInput.cs) | a tick of input (bytes, view, aim, two commands) and `AiViewport` |
-| [src/OpenScct.Game/AI/AiWorld.cs](../src/OpenScct.Game/AI/AiWorld.cs) | per level: graphs, light field, noise board, team boards, HUD message tap, smoke and torch lists |
+| [src/OpenScct.Game/AI/AiWorld.cs](../src/OpenScct.Game/AI/AiWorld.cs) | per level: graphs, light field, noise board, team boards, HUD warning tap, smoke and torch lists; `AiWorld.Sides.cs`: Merc Deathmatch; `AiWorld.Humans.cs`: what the people of a side go for; `AiWorld.Places.cs`: words for a place |
 | [src/OpenScct.Game/AI/AiLightField.cs](../src/OpenScct.Game/AI/AiLightField.cs) | the pawn light level by the renderer's rules (`Lighting/ActorLightRules.cs`): zone ambient, four strongest lights, spot shadow lights and torches, trigger light switches |
 | [src/OpenScct.Game/AI/AiPerception.cs](../src/OpenScct.Game/AI/AiPerception.cs) | `AiSight`, `AiNoiseBoard` (MakeNoise hearing and sounds), `AiMemory` |
 | [src/OpenScct.Game/AI/AiSearch.cs](../src/OpenScct.Game/AI/AiSearch.cs) | reachable search locations, observed travel direction, visual inspection and teammate assignments |
@@ -70,7 +70,7 @@ or practice is disabled. These commands are unavailable in ordinary matches and 
 | [src/OpenScct.Game/AI/RouteAi.cs](../src/OpenScct.Game/AI/RouteAi.cs) | a route bot for test rounds (`--svm-route`): walks stops in order on its side's navigation and reports each one reached or where it got stuck; no fighting, gadgets or lifts |
 | [src/OpenScct.Game/AI/Evasion.cs](../src/OpenScct.Game/AI/Evasion.cs), `SpyGadgets.cs` | a spy's play round the motion tracker; its smoke, flash, chaff, heartbeat and sticky cam; `SpyGadgets.Decoys.cs`: its alarm snare, spy bullet, clone and mine hack; `AiController.Marks.cs`: what those tell or make a bot believe |
 | [src/OpenScct.Game/AI/MercDefence.cs](../src/OpenScct.Game/AI/MercDefence.cs), `MercAi.Defence.cs`, `MercAi.Traps.cs` | the mercs' defence: objectives shared out in sectors, the patrol and its posts, mines and trackers, the scope |
-| [src/OpenScct.Game/AI/TeamAi.cs](../src/OpenScct.Game/AI/TeamAi.cs), `TeamAi.Supplies.cs`, `TeamAi.Hoist.cs` | team play: revive, heal and unspy a mate, share gadget charges, stand still for a helper, climb on a mate's boost or hoist, offer a boost |
+| [src/OpenScct.Game/AI/TeamAi.cs](../src/OpenScct.Game/AI/TeamAi.cs), `TeamAi.Will.cs`, `TeamAi.Supplies.cs`, `TeamAi.Hoist.cs`, `AiController.Talk.cs` | team play: whether to help at all, revive, heal and unspy a mate, share gadget charges, stand still for a helper, climb on a mate's boost or hoist, offer a boost, tell people what was seen |
 | [src/OpenScct.Game/AI/AiDevices.cs](../src/OpenScct.Game/AI/AiDevices.cs) | what the map's switches and computers do, read from their wiring; the ammo crates and health stations |
 | [src/OpenScct.Game/AI/AiBrain.Errands.cs](../src/OpenScct.Game/AI/AiBrain.Errands.cs), `MercAi.Errands.cs`, `SpyAi.Errands.cs` | errands: a switch, an ammo crate, a health station, moving a mine |
 | [src/OpenScct.Game/AI/AiDifficulty.cs](../src/OpenScct.Game/AI/AiDifficulty.cs), `AiK.cs` | presets and constants (decoded ones carry their provenance) |
@@ -171,10 +171,14 @@ is the only judge of how lit a spy is, so the bots read the screen's rules.
 ### Memory and team
 
 `AiMemory` keeps one contact per enemy: position, time, velocity, confidence (halving every `MemoryHalfLife` seconds
-without news) and the spotting meter. Confirmed sightings are called out on the team board; teammates take them with
-the teamwork knob's weight and delay. Mercs see terminals being hacked as the HUD's objective radar shows them (the
-trigger's replicated `bTriggering`); localized messages to bot controllers are tapped from the objective net calls
-(`AiObjectiveTap`).
+without news) and the spotting meter. Confirmed sightings are called out on the team board. Teammates hear them later
+and trust them less the lower their teamwork is. Mercs see terminals being hacked as the HUD's objective radar shows
+them (the trigger's replicated `bTriggering`). The other messages of the HUD repeat what those markers show. One does
+not: the warning that a door switch is being hacked. `AiObjectiveTap` hands that one to the bots.
+
+News only adds to what a bot knows. A shape made out faintly, or a weak noise, does not wipe out a sure sighting of the
+same enemy. It does not inherit that certainty for a new place either: a report far from the known spot counts with its
+own confidence.
 
 Direct confirmed sight also stores an immutable `AiObservedPose`: position, velocity, facing, stance and visible
 combat state. Remembered grabs, drops, evasion, gadget aim and finishing approaches use these observations rather
@@ -276,23 +280,24 @@ and visual inspections. These are bounded heuristic beliefs; learned policies an
   MAXSTEPHEIGHT, with support under the centre as well as the footprint. Immediate neighbours are connected first;
   longer edges are omitted only when a standing walk chain through the exact intermediate columns already reaches
   the target. Crouched chains still allow a faster standing shortcut. A shifted node is also reached by a sidestep
-  at either end of the edge when the straight sweep grazes a jamb. Navigation cache version 17 rebuilds older graphs.
+  at either end of the edge when the straight sweep grazes a jamb. `NavGraph.FormatVersion` (18) rebuilds older graphs.
 - **Drops**: one way, up to three cells out, cleared all the way down; spies to 700 uu (a few points of damage past
   Fell_MinHeightForDmg 600), mercs to 400 (their damage starts at 450); deeper than the damage height costs extra.
   The landing floor must go on for two cells past the landing node in the direction of the drop: a narrow shelf over
   a deeper drop catches a walker by the arms or lets it fall on past, so it is no landing.
 - **Traversal links**: ladders (LADDER) for both sides, up from the grab spot 35 uu out on the climber's side to the
   floor beyond the top, and down from the floor 72 uu back from the top. For spies also: ledges (LG) whose lip is 215
-  to 320 uu above a floor with a wall under it, one link every 96 uu along the lip; vertical pipes (PIPE) from 100 uu
+  to 320 uu above a floor with a wall under it, one link every 35 uu along the lip; vertical pipes (PIPE) from 100 uu
   out on the climber's side to the floor 60 to 120 uu beyond the top; zip lines (ZL) from a run-up 250 to 330 uu under
   the line near its high end to the floor under the low end; horizontal pipes (HOH) 190 to 360 uu above a floor, from
   80 uu in from one end (walked into along the bar, then a jump straight up), hand over hand to the far end and a
-  drop; fences (FENCE) from the floor on one side, up, over the top and down to the floor on the other, at up to four
-  spots along the fence. Only GEs active under the level's activation mask at the start take part. No running jump is planned whose run-up
+  drop; fences (FENCE) from the floor on one side, up, over the top and down to the floor on the other, one
+  link every 96 uu along the fence. Only GEs active under the level's activation mask at the start take part. No running jump is planned whose run-up
 or flight passes within a body's reach of a ladder: the pawn takes hold of it (a jump across a hatch with a ladder in
 it sent the bot back down the ladder it had just climbed). Poles get no links
-  (no pole states, and no converted map has a POLE GE). Wall jumps, splits, back-to-wall gaps and barrier hops are not
-  planned: they come from geometry, not GEs. Pipe-to-bar and bar-to-zip chains are not planned either.
+  (no pole states, and no converted map has a POLE GE). Short jumps between floors, a spy's hop over a low rail, and the
+  chains pipe to bar, bar to zip line and pipe to bar to zip line are links too (`NavBuilder.Jumps.cs`,
+  `NavBuilder.Chains.cs`). Wall jumps, splits and back-to-wall gaps are not planned: they come from geometry, not GEs.
 
 Graphs are cached per map (name, sim hash, activation mask) and profile: in memory for the process and on disk
 (`%LOCALAPPDATA%/SVM/ai-nav`, or `SVM_AI_NAV_CACHE`; empty disables it), never in the checkout. Cold builds take longer
@@ -371,7 +376,7 @@ A utility choice every decision period (the difficulty's), with noise and a bonu
 | Evade | a merc it sees faces it while it is lit, or it was hurt | run to the best spot within 900 uu: out of the merc's line, dark, away (gadgets: see "Spy gadgets") |
 | Hide | a merc nearby looks elsewhere and the spy is in the dark | crouch, freeze and watch, up to 5 s at a time |
 | Shock | a merc within 550 uu facing the spy, any merc within 350 uu, one facing it at mid range while it is exposed, or one near the target terminal; the spy has the pistol and 15 energy; gadget use rolls for it | tap the fire-mode key (the evasion's silent long press unless the merc is closing in), wait for the armed stance (Fire is ignored during the draw), aim at the chest after the reaction time, Fire; one more shot on a miss; then the holster; the 4.5 s after a hit favour the hack |
-| Grab | a merc seen in the last 1.5 s, on the spy's floor, turned away, alone (no other merc known within 1200 uu), not shocked in the last 5.5 s, and the spy in the dark or the merc near the target terminal or within 500 uu; melee use rolls for it | creep to a spot behind him (his yaw + 7200), walk the last steps standing, press Use when the controller's grab test passes; in the hold release Use and press it again (neck break), Fire (knock-out) after three tries |
+| Grab | a merc seen in the last 1.5 s, on the spy's floor, turned away, alone (no other merc known within 1200 uu), not shocked in the last 5.5 s, and the spy in the dark or the merc near the target terminal or within 500 uu; melee use rolls for it | creep to a spot behind him (his yaw + 1200), walk the last steps standing, press Use when the controller's grab test passes; in the hold release Use and press it again (neck break), Fire (knock-out) after three tries |
 | Drop | a merc standing still 120 to 650 uu below, on the landing of a drop edge of the spy's graph near the spy, not facing it, without sticky skin; melee use rolls for it | walk to the top of that drop, stand, walk off toward him, steer at him in the air (the drop attack knocks him down); a spy hanging from a ledge right above a merc lets go onto him |
 
 A drawn shocker with no shock under way (a goal or team goal took over, a roll with the fire-mode key) is holstered
@@ -395,7 +400,7 @@ at the actual interaction point, and off-grid route endpoints require a clear fi
 |---|---|---|
 | Defuse | an active planted bomb, unless a confirmed spy is within immediate melee range | stop pursuing distant spies, approach the bomb and select its normal removal interaction |
 | Finish | a spy it saw go down (lying, in sight or seen lying in the last 7 s; also one he had in sight within 2 s of the fall and within 700 uu, where the floor is too dark to make the body out: he goes there with the torch) | run to him, face him, press Use when the game's finishing search would take him (FindPawnToReanimateOrTerminate: 250 uu, in front, feet within 10 uu, clear box to the spot 110 uu behind him), then Use again in the hold to kill at once; shoot him low (0.8 of his height under his centre, the middle of the lying trunk) until then. A press that has him walking again with the spy still down was refused: that spy is shot instead |
-| Engage | a confirmed spy in sight, within 2500 uu (4500 uu with a scope to raise) | after the reaction time aim at the chest (leading by the lead factor) with an error that shrinks from the first-shot to the settled spread while tracking; fire short bursts, not through a teammate; side-step at range (hard and expert); reload on an empty clip. A spy 1300 uu or farther is taken through the scope (see "The scope") |
+| Engage | a confirmed spy in sight, within 2500 uu (4500 uu with a scope to raise) | after the reaction time aim at the chest (leading by the lead factor) with an error that shrinks from the first-shot to the settled spread while tracking; fire short bursts, not through a teammate; side-step at range (Normal and better); reload on an empty clip. A spy 1300 uu or farther is taken through the scope (see "The scope") |
 | Respond | the objective radar reports an active hack | one Merc approaches the use spot. With enough teamwork a second watches a different angle. If multiple terminals go hot, Mercs prioritize the nearest alarm |
 | Frag | a recent visual or teammate report, or a hack alert that is distant, on a different floor, or behind cover | fire from the normal rifle launcher. For a hack alert, sample arcs near the terminal use spot and predict the bounce and blast through openings. A viable blast must reach the use spot with the Merc team clear |
 | Investigate | a visible shape, noise, callout, lost spy, or hurt by something unseen | inspect visible shapes without attacking; search reachable locations around lost contacts, retaining checked places and dividing areas with teammates |
@@ -447,10 +452,11 @@ The mercs divide the objectives that are left, as a team of players does. `MercD
 defensible objectives (terminals not taken, active bomb sites, disks on the map) into as many groups as there are merc
 bots, objectives that lie together in one group, and gives each bot the group nearest to it: its sector.
 
-- A human merc keeps the objective he stays within 1500 uu of; the bots share out the others. When humans hold every
+- A human merc keeps the objective he stays within 1500 uu of; the bots share out the others (see also "Playing with
+  people"). When humans hold every
   objective the bots back them up everywhere.
 - With more bots than groups (one objective left, two mercs) the extra bots roam over all the open objectives, and
-  avoid the post a team mate holds (the teamwork knob).
+  avoid the post a team mate holds, the more so the higher their teamwork.
 - The sectors are worked out again when an objective is taken or a merc dies or respawns, and every 10 s for where the
   humans stand. A bot keeps the sector it has unless another is less than half as far.
 - Only public facts are read: the objectives the HUD lists and the positions of team mates.
@@ -584,7 +590,7 @@ they stop the line more than 60 uu short of the aim point; a fake ceiling is pas
 it, and an object bullets break is not cover. An engaging merc whose line to the chest is blocked aims at the head when
 that line is open. With both blocked it holds its fire, keeps watching the spy and walks to the nearest reachable
 standing spot within 1200 uu of him from which a bullet reaches (looked for every 1.5 s among up to 64 nodes); with
-none it stays and watches. Bursts, scoped shots and the blind shots into smoke all pass the same check. A spy calls
+none it walks at him, which opens the line round any cover. Bursts, scoped shots and the blind shots into smoke all pass the same check. A spy calls
 its shock off when the line to the merc is blocked.
 
 At point blank (under 110 uu), when the spy's body blocks the muzzle (the game's CheckIfCanFire), the strike is always
@@ -632,7 +638,7 @@ the cam's gas. Charges and refire times are checked; a use counts when the gadge
 | Chaff | a merc within 550 uu closing in | quick launch at the feet: within 300 uu his goggles go back to normal vision and his HUD is jammed while he stays; torches fail for 5 s |
 | Chaff | a guard of the target terminal (believed within 800 uu of it), 300 to 1500 uu away, open line | thrown short of his feet (bursts at the 3 s fuse) |
 | Heartbeat | on the way to a terminal (400 to 3500 uu out), or when no merc is known; no merc in sight | select the sensor, draw, sweep the view +-60 degrees toward the terminal (all round when nothing is known) for 1.6 to 2.4 s while walking on, holster. Each merc the radar shows (2200 uu, 30 degree half cone, through walls) goes into memory at confidence 0.8 (`AiContactSource.Sensed`), blurred by 3 % of its distance |
-| Sticky cam | a guard standing still near the target terminal | a wall is searched (33 lines round the guard) where the cam's gas point lands within 90 uu of him: the cam faces the spy after the entry and the gas goes 192 uu along its view. Shoot it, watch through it (the bot's sight then comes from the cam), press Use when a merc is within 168 uu of the gas point with an open line, leave with Alt-fire 1.5 s later, when hurt, when a merc is believed within 600 uu of the spy's body, or after 7.5 to 15 s |
+| Sticky cam | a guard standing still near the target terminal | a wall is searched (33 lines round the guard) where the cam's gas point lands within 90 uu of him: the cam faces the spy after the entry and the gas goes 192 uu along its view. Shoot it, watch through it (the bot's sight then comes from the cam), press Use when a merc is within 168 uu of the gas point with an open line, leave with Alt-fire right after the gas, when hurt, when a merc is believed within 600 uu of the spy's body, or after 1.6 s (0.55 s when nobody was seen there lately) |
 | Alarm snare | a merc believed within 1500 uu of the objective the spy is after | shot onto a wall at least 550 uu from the objective and 400 uu from the spy, within 1200 uu of the guard, best beside a camera or a beam (it sets off their alarm). Merc bots take its sounds for a spy and go there, until they stand within 400 uu and see what it is |
 | Spy bullet | a merc seen 300 to 2600 uu away who does not face the spy from near, not marked yet | shot at him: he shows on every spy's radar for 90 s |
 | Spy bullet | nobody in sight and a merc believed within 1200 uu of the objective | shot at the wall there, once an objective: its marker shows every merc within 500 uu for 45 s |
@@ -679,22 +685,40 @@ inside. A team leaves a switch it used alone for a minute.
 ### Helping team mates (`TeamAi.cs`)
 
 Before the side's brain, every tick, the bot looks at its team mates (any player of its side, human or bot) and may
-take a team goal instead; while one runs the brain waits, and it plans afresh after. The goals and their order of
-worth (weighted by the teamwork knob, nearer mates first, none while a confirmed enemy is within 1500 uu, except a
-revive; such an enemy also calls off a help already on the way, and a mate who lost health in the last 6 s is in a
-fight and is not walked up to for a heal or unspy):
+take a team goal instead; while one runs the brain waits, and it plans afresh after. The goals in their order of
+worth follow. None is taken while a confirmed enemy is within 1500 uu, except a revive. Such an enemy also calls off a
+help already on the way. A mate who lost health in the last 6 s is in a fight and is not walked up to for a heal or
+unspy.
 
 | Goal | When | What, through the keys |
 |---|---|---|
-| Revive | a mate lies knocked out (`bLyingOnGround`, `bSleeping`) within 2500 uu | walk to 110 uu of him, look at him, press Use (the revive search of the walking states) |
+| Revive | a mate lies knocked out (`bLyingOnGround`, `bSleeping`) within the bot's help range | walk to 110 uu of him, look at him, press Use (the revive search of the walking states) |
 | Unspy | a mate carries a spy mark | stand in front of him, facing him (the menu's mate search wants both: 200 uu, 0.75 both ways), press Use, move the selection with S to Unspy Mate, release Use |
-| Heal | a mate is under 80 % of his class health | the same with Heal Mate |
+| Heal | a mate is under the share of his class health the bot cares about | the same with Heal Mate |
 |  | (Unspy and Heal only for a mate on his feet: walking, not hanging, climbing or falling) | |
 | Refill | a mate's back pack holds a charge for a gadget the bot has used up | the same with Refill |
 | Give | the bot has two or more charges of a grenade or mine launcher that a mate carries empty | select it, then the same with Give: one charge changes hands |
 | Climb on a boost | a spy mate crouches ready to boost (`bReadyForShortLadder`) | walk in front of him, press the co-op key (T) when the mate search answers 1 (the HUD's "climb on him"), let the moves run, then the second part below |
 | Climb on a hoist | a spy mate hangs ready to hoist | stand under him, facing the wall, press T when the search answers 3 |
 | Offer a boost | a human spy mate stands still for 1 s within 260 uu of a boost spot, looking up at its ledge | walk to a spot of that ledge beside him, press T (the helper walks onto it and crouches); stand down after 20 s ready with nobody climbing |
+
+**Whether he helps** (`TeamAi.Will.cs`). Teamwork is the difficulty's knob times the personality's, about 0.1 for an
+Easy bot and 1 for an Expert one. The Support style has a third more. It sets four things:
+
+- how far he goes: 2500 uu times 0.4 (none) to 1.15 (a Support bot at Expert);
+- how badly hurt a mate must be: under 50 % (none) to 85 % of his health;
+- how long the need stands before he leaves what he does: up to 2.2 s;
+- what the help is worth to him. That is weighed against his own business: a fight or an alarm counts most, a patrol or
+  a walk to a terminal little.
+
+Some work no wound can wait for (`WorkFirst`). A merc needed at a hacked terminal or an armed bomb goes there first
+(`AiWorld.NeededForAlarm`, `NeededForBomb`), except that he picks up a mate lying within 300 uu. A spy who hacks, has a
+merc in his hands or draws his shocker finishes that.
+
+**The way there.** The walk opens doors as the bot's own walks do (`DoorAi`). A spy keeps away from believed mercs, mines
+and sensors, and crouches where it is dark with a merc about. When the mate himself stands in the way in a corner, the
+bot takes a few steps back so that both can turn. A bot who dies or leaves forgets his team goal and what he knew of his
+mates' health.
 
 Refill and Give wait for a quiet moment within 1200 uu and a minute between two times. The original has no way to hand
 over rifle ammo: mercs fill their guns at the crates.
@@ -738,7 +762,8 @@ and the mate are nearly still, the bot is within 175 uu and both facings are abo
 Watch, Check and Co-op Boost pings can assign one available teammate. The host checks the ping and finds a reachable
 position before replying privately in team chat. Watch holds an angle, Check approaches and sweeps the area, and
 Co-op Boost uses the normal boost move under a valid ledge near the ping. Bots can decline or abandon
-an order under pressure. Pings identify places and never create enemy contacts.
+an order under pressure. A ping names a place. It tells the bots of an enemy only when the person who sent it can see
+one there (see "Playing with people").
 
 A Spy with smoke can cover a teammate approaching a terminal when there is recent evidence of a nearby guard.
 The hacker waits briefly at the terminal for the screen when safe. Mercs split an active hack response between
@@ -748,6 +773,43 @@ sightings feed patrol history. It fades across rounds and is kept per map varian
 Mercs prioritize explosive mines at active objectives and the narrow routes leading to them. They look for a new
 placement after a short cooldown, spread mines across distinct sites, and use normal gadget charges, placement
 rules and loadout restrictions. Presence detectors are a fallback when an explosive mine launcher is unavailable.
+
+### Playing with people
+
+Bots treat a person on their side as one of the team.
+
+**What he goes for** (`AiWorld.Humans.cs`). Four times a second the world looks at each living person: where he is and
+where he walks, as his team's radar shows it. An objective within 2500 uu counts as his once he has closed in on it at
+more than 100 uu/s, or stayed within 500 uu of it, for 1.5 s. Within 250 uu it counts at once. The belief ends 4 s after
+the last sign, when he dies or when the objective is done. A merc who only stands near an alarm or an armed bomb may not
+have noticed it. He must walk towards it within 900 uu, or be beside it. `HumanIntent(team)` and `IsHumanTarget(actor, team)` give
+the answer.
+
+- `AiTeamBoard.IsClaimedByOther` is true for his objective, so a spy bot prefers another one. A spy bot already on its
+  way there chooses again unless it is within 600 uu.
+- At an alarm he goes in and the nearest merc bot covers another angle. With several alarms the bots prefer one he does
+  not go for. An armed bomb he goes for is left to him.
+
+**His marks.** A ping within 250 uu of an enemy he can see reaches the bots as a team mate's callout. The server checks
+his view, the light and the line, as it does for a bot. A ping on a hidden enemy tells the bots nothing. Neither does it
+tell the person anything.
+
+**What they say** (`AiController.Talk.cs`). Bots write short lines in the team chat: "Spy near Vault chamber.", "Noise at
+Gold reserve." Only an enemy the bot itself sees for sure, or a noise it heard itself, is told. A noise does not name who
+made it. A clone passes for a spy. The lines go to the people who play on that side, never to the other side or to
+spectators (`ChatRelay.SayToTeam`). A side writes one line in 6 s at most, a bot one in 8 to 20 s by its teamwork, about
+one enemy once in 10 s and about one place once in 20 s. With no person on the side nothing is written.
+
+**Place names** (`AiWorld.Places.cs`). The map's name for the volume or zone comes first, where it is written for
+players. Most maps have only working names or "unspecified". The nearest objective serves then: "at", "near", "above" or
+"below" it, or "about 40 m from" it.
+
+### Merc Deathmatch
+
+`AiWorld.FreeForAll` is true in this mode. Every other merc is an enemy. Nobody has a mate, so there are no callouts, team
+goals, claims or shared defence. With nothing to guard a merc bot roams (`MercAi.Roam.cs`): it walks from one end of the
+map to another, looks round at each stop and follows what it sees and hears. It never presses Use on a downed rival,
+because Use would revive him. It shoots him.
 
 ### Goggles, torch and the host's ability switches
 
@@ -798,7 +860,8 @@ them through what they already had:
 - `ServerBotSpec.Difficulty` is the bot's own skill, and `ServerBotSpec.Style` replaces the style the match would have
   picked. The random draws are the same with and without a chosen style, so the other bots play as before.
 - `ServerBotSpec.Gear` (`BotGear`) goes to the bot's `AiViewport`, where `Loadouts` reads it in place of the usual kit
-  and then applies the round's restrictions. A bot on the other side from its gear spawns with the usual kit.
+  and then applies the round's restrictions. A bot on the other side from its gear spawns with the usual kit. A bot moved
+  with `botteam` takes over the choices made for that bot of its new side.
 - The AI has a use for every gadget, at every skill.
 
 Saved bot profiles (docs/MENUS.md, "Bot profiles") hold these same choices and nothing more. The finer traits of
@@ -872,7 +935,7 @@ of bots. Constants are in `AiK`.
   such trace is charged.
 - **Hide and wander spots** (`AiBrain.ReachableAround`): picked among nodes the spy can walk to, not by radius alone.
 
-Not metered: the walk to a door's switch (`DoorAi`), the team goals' routes and ping orders (`TeamAi`), the route
+Not metered: the walk to a door's switch (`DoorAi`), the routes of ping orders (`TeamAi`), the route
 test bot (`RouteAi`), and a path search made at once when all four of a side's searches are in use.
 
 ## Deviations and open issues
@@ -942,10 +1005,10 @@ weaker bot makes a wrong choice and keeps to it; it no longer turns to and fro.
 - The sleep cam (`SpyGadgets.SleepCam`): a sticky cam with gas is tried on any merc seen, or believed there within
   3 s (heard, sensed, called out), 200 to 2600 uu away, not running and not facing the spy from within 1100 uu. One
   roll per merc per 5 s, chance 0.35 + 0.6 x gadget skill. Lining it up takes up to 0.9 s, the gas is pressed after
-  the reaction time (times 0.5 to 1.5) and the view is left 0.4 to 1.5 s later, all shorter with skill. With no merc
-  within 500 uu of the gas point the view is left after 2.5 to 5 s.
+  the reaction time (times 0.5 to 1.5, shorter with skill) and the view is left at once. A merc who does not come into
+  reach is waited for 1.6 s. With no merc within 500 uu of the gas point the view is left after 0.55 s.
 - A downed mate is not walked to while an enemy is believed within 800 uu of him.
-- With no merc about a spy runs, and crouches only within 1500 uu of its objective (stealth 0.5 and up). A disk
+- With no merc about a spy runs, and crouches only within 650 uu of its objective (stealth 0.5 and up). A disk
   carrier seen or hit in the last 8 s runs. Hit from beyond 550 uu, a spy evades instead of drawing the shocker.
 - A freeze in the dark lasts 6 s at most; standing still for a gadget, a door or a freeze is not being stuck.
 
