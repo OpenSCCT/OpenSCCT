@@ -226,6 +226,7 @@ public partial class PlayRoot : Node3D
         // The front end's entry may have started the timer already (before its loading picture). A play scene still
         // current is the last round: a load it never finished is not this one.
         if (!LoadTimer.Running || tree.CurrentScene is PlayRoot) LoadTimer.Begin("play " + config.Settings.Map);
+        OpenScctGame.UI.MenuFlythrough.Release();
         if (config.Render) OpenScctGame.Render.Materials.ResponsiveSmokeShaders.Prewarm(config.Settings.Map);
         LoadTimer.Mark("play.enter");
         // The load below blocks the frames the menu music's fade needs.

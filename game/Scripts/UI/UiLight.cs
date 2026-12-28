@@ -351,6 +351,8 @@ public partial class LightRow : LightButton
     {
         if (_title.Text != title) _title.Text = title;
         if (_note.Text != note) _note.Text = note;
+        // Alone on a large row, the title stands in the middle.
+        _note.Visible = !_large || note.Length > 0;
         AccessibilityName = title;
         AccessibilityDescription = note;
     }

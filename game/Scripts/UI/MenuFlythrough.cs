@@ -30,6 +30,7 @@ public partial class MenuFlythrough : Control
     private static string[]? _maps;
     private static int _next, _scale;
     private static bool _tooSlow;
+    private static MenuFlythrough? _current;
 
     private readonly TextureRect _picture;
     private MenuFlythroughMap? _map;
@@ -56,8 +57,8 @@ public partial class MenuFlythrough : Control
         AddChild(_picture);
     }
 
-    /// <summary>The one smoke run that tests the flythroughs, in a window nobody looks at.</summary>
-    internal static bool InSmoke { get; set; }
+    /// <summary>A smoke run that shows the flythroughs, in a window nobody looks at: its own test, or any with SVM_MENU_MAP set.</summary>
+    internal static bool InSmoke { get; set; } = System.Environment.GetEnvironmentVariable("SVM_MENU_MAP") is { Length: > 0 };
 
     /// <summary>This PC has a map with flights and this run may show it (never a smoke run, whose pictures must not change).</summary>
     public static bool Available => (!SettingsStore.Isolated || InSmoke) && DisplayServer.GetName() != "headless" && Maps.Length > 0;
@@ -100,7 +101,21 @@ public partial class MenuFlythrough : Control
         return found;
     }
 
-    public override void _ExitTree() => Unload();
+    /// <summary>Frees the menu's map now. A round calls it before it builds its own, while the menu may still be there.</summary>
+    public static void Release()
+    {
+        if (_current is not { } flythrough) return;
+        flythrough.Unload();
+        flythrough.SetProcess(false);
+    }
+
+    public override void _EnterTree() => _current = this;
+
+    public override void _ExitTree()
+    {
+        Unload();
+        if (_current == this) _current = null;
+    }
 
     public override void _Process(double delta)
     {

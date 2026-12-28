@@ -142,8 +142,9 @@ public partial class App : Node
             // A normal game must activate on click; mouse capture alone cannot override WS_EX_NOACTIVATE.
             GetWindow().Unfocusable = false;
             if (GetWindow().Mode == Window.ModeEnum.Minimized) GetWindow().Mode = Window.ModeEnum.Windowed;
-            TaskbarIdentity.Apply(GetWindow());
         }
+
+        if (DisplayServer.GetName() != "headless") TaskbarIdentity.Apply(GetWindow());
 
         // Input sent by a mirror tool (OpenSCCT-DevTools), to drive the original game and this one side by side.
         if (OpenScctGame.Controls.InputMirror.Wanted(OS.GetCmdlineUserArgs()) is { } mirrorPort)

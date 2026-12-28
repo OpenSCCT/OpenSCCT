@@ -104,7 +104,7 @@ holds the camera moves, `MenuFlythroughMap.cs` builds and draws the map, `MenuFl
   picture (`MapBuilder.BuildInSteps`), about 3 ms a frame, with files and geometry on worker threads. It fades in when every
   shader and pipeline of its flights is ready. That takes 2 to 4 seconds on a fast PC.
 - One map a visit, in a random order. Its flights repeat with a short dip to dark between them. Coming back to the menu shows
-  the next map. Leaving the menu frees it, so a match never shares the graphics memory with it.
+  the next map. A round frees it before building its own (`MenuFlythrough.Release`), so a match never shares the graphics memory with it.
 - The map is always drawn by Godot's renderer, whatever Renderer is set to. No match runs and nothing makes a sound.
 - It is drawn at the window's size, at most 2560×1440 pixels. If frames take over 20 ms and 20% longer than before the map,
   for two windows of two seconds, the size drops to 75% and then 50%. After that they stop until the next start.

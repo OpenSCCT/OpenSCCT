@@ -177,8 +177,9 @@ internal sealed class MenuFlythroughMap : IDisposable
         _disposed = true;
         _steps.Dispose();
         _spots?.Dispose();
-        if (_view is not null) _view.Dispose();
-        else if (_map is not null) _map.Root.QueueFree();
+        // At once, not at the end of the frame: a round may build its map in this one.
+        if (_view is not null) _view.Viewport.Free();
+        else if (_map is not null) _map.Root.Free();
         _view = null;
         _map = null;
         _spots = null;

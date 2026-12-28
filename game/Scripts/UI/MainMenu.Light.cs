@@ -321,7 +321,7 @@ public partial class MainMenu
         }
 
         RejoinButton = _action == LightAction.Rejoin ? _primary : null;
-        _bots!.Set("Play against bots", _startingBots ? "Setting up…" : "No connection needed");
+        _bots!.Set("Play against bots", _startingBots ? "Setting up…" : string.Empty);
         _find!.Set("Find a session", offline ? "On your local network" : looking ? "Looking…" : waiting.Count > 0
             ? string.Create(CultureInfo.InvariantCulture, $"{open:N0} to join") : open > 0
             ? string.Create(CultureInfo.InvariantCulture, $"{open:N0} open, nobody in yet") : "None open");
