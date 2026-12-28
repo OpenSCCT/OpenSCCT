@@ -98,12 +98,14 @@ public sealed class HubClient : IDisposable
     private readonly Dictionary<string, (string Text, double At)> _lastSaid = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _chatMuted = new(StringComparer.OrdinalIgnoreCase);
     private readonly bool _ownsSession;
+    private readonly ITransport? _transport;
     private bool _disposed;
 
     public HubClient(ITransport transport, string serverAddress, long nowMicros, HubClientSettings? settings = null, bool ownsTransport = false)
     {
         ArgumentNullException.ThrowIfNull(transport);
         Settings = settings ?? new HubClientSettings();
+        _transport = transport;
         Voice = Settings.Voice ? new VoiceTransport(transport, ownsInner: ownsTransport) : null;
         Session = new ClientSession((ITransport?)Voice ?? transport, serverAddress, nowMicros, new ClientSettings
         {
@@ -215,7 +217,10 @@ public sealed class HubClient : IDisposable
 
     /// <summary>Refused or dropped: the reason, else null.</summary>
     public string? Error => Session.State == EClientState.Rejected ? Session.RejectReason ?? "Refused" :
-        Session.State == EClientState.Disconnected ? "The connection to the hub closed." : null;
+        Session.State == EClientState.Disconnected ? "The connection to the hub closed." : LinkFailure;
+
+    /// <summary>Why no connection to the hub's address can be made (another version runs there, or another server), else null.</summary>
+    public string? LinkFailure => Welcomed || !ServerEndpoint.IsValid ? null : _transport?.EndpointFailure(ServerEndpoint);
 
     public void Tick(long nowMicros)
     {

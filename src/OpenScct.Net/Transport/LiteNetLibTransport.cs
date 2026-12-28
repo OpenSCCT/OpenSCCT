@@ -222,18 +222,23 @@ public sealed partial class LiteNetLibTransport : ITransport, ILiteNetEventListe
     public EndpointId Connect(string address)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (address.StartsWith(LinkScheme, StringComparison.Ordinal) &&
-            int.TryParse(address.AsSpan(LinkScheme.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int id))
-        {
-            return new EndpointId(id);
-        }
-
         foreach (KeyValuePair<int, ClientConnection> c in _clients)
         {
             if (c.Value.Address == address)
             {
-                return new EndpointId(c.Key);
+                if (!c.Value.Link.Gone)
+                {
+                    return new EndpointId(c.Key);
+                }
+
+                Disconnect(new EndpointId(c.Key));
+                break;
             }
+        }
+
+        if (_plans.TryGetValue(address, out ConnectPlan? plan))
+        {
+            return Connect(plan, address);
         }
 
         bool relay = address.StartsWith(RelayScheme, StringComparison.OrdinalIgnoreCase);

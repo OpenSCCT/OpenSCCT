@@ -119,6 +119,7 @@ public partial class OnlineService : Node
     {
         PlayerName = AccountSettings.Current.AccountName ?? SettingsStore.Current.PlayerName,
         InstallId = OnlineSettings.Current.InstallId,
+        KnownHosts = new KnownHosts(KnownHosts.DefaultPath),
         Key = OnlineSettings.Current.Key,
         Password = password,
         HostKey = hostKey,

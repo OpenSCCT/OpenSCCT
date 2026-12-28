@@ -36,7 +36,7 @@ public sealed partial class LiteNetLibTransport
     {
         public required SecureLink Link { get; init; }
 
-        public string? Address { get; init; }
+        public required string Address { get; init; }
 
         public required ConnectPlan Plan { get; init; }
 
@@ -55,20 +55,24 @@ public sealed partial class LiteNetLibTransport
     }
 
     private readonly Dictionary<int, ClientConnection> _clients = new();
+    private readonly Dictionary<string, ConnectPlan> _plans = new();
     private readonly NetDataWriter _request = new();
 
     /// <summary>
     /// Starts a connection over every way of <paramref name="plan"/> and returns its address for <see cref="Connect(string)"/>,
-    /// which always gives the same connection for it.
+    /// which gives this connection for it, or a new one over the same ways once it has ended.
     /// </summary>
     public string Open(ConnectPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return LinkScheme + Connect(plan, address: null).Value.ToString(CultureInfo.InvariantCulture);
+        string address = LinkScheme + (_plans.Count + 1).ToString(CultureInfo.InvariantCulture);
+        Connect(plan, address);
+        _plans[address] = plan;
+        return address;
     }
 
-    private EndpointId Connect(ConnectPlan plan, string? address)
+    private EndpointId Connect(ConnectPlan plan, string address)
     {
         // What is wrong with an address shows at once, before anything is sent.
         var lookups = new List<(ConnectRoute, Task<IPEndPoint>)>();

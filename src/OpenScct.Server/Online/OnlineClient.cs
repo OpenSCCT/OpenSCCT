@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Net;
 using System.Threading.Tasks;
 using OpenScct.Net;
 using OpenScct.Net.Discovery;
@@ -11,7 +10,7 @@ namespace OpenScct.Server.Online;
 /// <summary>Where a client's visit is.</summary>
 public enum OnlineClientState
 {
-    /// <summary>Trying the join attempts.</summary>
+    /// <summary>Trying the ways to the server.</summary>
     Connecting,
 
     Lobby,
@@ -85,11 +84,14 @@ public sealed record OnlineClientSettings
     /// <summary>Bind the client socket to loopback only (tests).</summary>
     public bool LoopbackOnly { get; init; }
 
-    /// <summary>Seconds one attempt waits for the server's welcome.</summary>
+    /// <summary>Seconds the ways to the server may take to give a connection, and then the server to welcome the player.</summary>
     public float ConnectTimeoutSeconds { get; init; } = 10f;
 
-    /// <summary>Seconds a NAT punch may take.</summary>
-    public float PunchTimeoutSeconds { get; init; } = 5f;
+    /// <summary>The keys of servers visited by address, or null to keep none.</summary>
+    public KnownHosts? KnownHosts { get; init; }
+
+    /// <summary>Makes the client's socket (tests: one on a simulated network); null for a plain one.</summary>
+    public Func<LiteNetLibTransport>? SocketFactory { get; init; }
 
     /// <summary>
     /// Seconds between the travel line and the next connection: longer than the server's travel grace (1.5 s), so
@@ -138,7 +140,7 @@ public sealed record OnlineClientSettings
 }
 
 /// <summary>
-/// A player's online visit to a server (docs/ONLINE.md): joins through the attempts of a <see cref="JoinTarget"/>,
+/// A player's online visit to a server (docs/ONLINE.md): joins over the ways of a <see cref="JoinTarget"/>,
 /// holds the lobby as the server describes it (<see cref="Lobby"/>), follows each travel by reconnecting on the same
 /// socket after the quiet time, runs each map's <see cref="ClientSession"/>, keeps the results, and turns failures
 /// into lines a player can read (<see cref="Error"/>). Godot-free: the game's front end, the bots and the tests drive
@@ -161,7 +163,6 @@ public sealed partial class OnlineClient : IDisposable
 
     private JoinTarget _target;
     private Task<JoinTarget>? _refresh;
-    private Task<IPEndPoint>? _introducer;
     private long _refreshAsked;
     private long _reconnectUntil = -1;
     private long _nextReconnect;
@@ -181,8 +182,12 @@ public sealed partial class OnlineClient : IDisposable
     private ITransport? _inner;
     private int _attempt = -1;
     private long _attemptStart;
-    private long _punchSent;
     private string? _address;
+
+    /// <summary>The attempt's UDP connection stands (encrypted, the server's key checked).</summary>
+    private bool _linked;
+
+    private bool _joinLogged;
     private string? _expectedMap;
     private long _travelAt = -1;
     private long _travelStarted;
@@ -254,7 +259,7 @@ public sealed partial class OnlineClient : IDisposable
     public OpenScct.Net.Scoreboards.RoundScoreboard? LastScoreboard { get; private set; }
     public int LastScoreboardLocalParticipantId { get; private set; } = -1;
 
-    /// <summary>The attempt that reached the server (its kind tells whether the relay carries the game).</summary>
+    /// <summary>The way that carries the game now (its kind tells whether the relay does). It can change while playing.</summary>
     public JoinAttempt? ConnectedVia { get; private set; }
 
     /// <summary>
@@ -419,6 +424,7 @@ public sealed partial class OnlineClient : IDisposable
                 return;
         }
 
+        FollowRoute();
         if (Session is { } session)
         {
             bool external = SessionTickedElsewhere && !string.Equals(CurrentMap, MapCatalog.Lobby, StringComparison.OrdinalIgnoreCase);
@@ -481,9 +487,7 @@ public sealed partial class OnlineClient : IDisposable
             string? why = session.DescribeClose();
             if (State == OnlineClientState.Connecting)
             {
-                _lastAttemptError = why?.TrimEnd('.') ?? "the connection closed";
-                _connectLog.Add("  " + _lastAttemptError);
-                NextAttempt();
+                AttemptFailed(why?.TrimEnd('.') ?? "the connection closed");
             }
             else if (State != OnlineClientState.Travelling && !TryReconnect(session))
             {
@@ -522,6 +526,7 @@ public sealed partial class OnlineClient : IDisposable
         _nextReconnect = _now;
         _attempt = -1;
         _travelRequest = null;
+        _joinLogged = false;
         ConnectedVia = null;
         CurrentMap = null;
         State = OnlineClientState.Connecting;
@@ -588,12 +593,16 @@ public sealed partial class OnlineClient : IDisposable
 
     // ---- connecting ---------------------------------------------------------------------------------------------
 
+    /// <summary>
+    /// Starts the join: over UDP every way of the target at once (<see cref="JoinTarget.Plan"/>), so there is one try;
+    /// a caller's own transport is one try as well.
+    /// </summary>
     private void NextAttempt()
     {
         EndSession();
         CloseTransport();
         _attempt++;
-        if (_attempt >= _target.Attempts.Count)
+        if (_attempt > 0)
         {
             if (Reconnecting)
             {
@@ -605,7 +614,11 @@ public sealed partial class OnlineClient : IDisposable
             var kinds = new List<string>();
             foreach (JoinAttempt a in _target.Attempts)
             {
-                kinds.Add(a.Kind == ConnectKind.Intro ? "NAT punch" : a.Kind.ToString().ToLowerInvariant());
+                string kind = a.Kind == ConnectKind.Intro ? "NAT punch" : a.Kind.ToString().ToLowerInvariant();
+                if (!kinds.Contains(kind))
+                {
+                    kinds.Add(kind);
+                }
             }
 
             string tried = string.Join(", ", kinds);
@@ -613,124 +626,155 @@ public sealed partial class OnlineClient : IDisposable
             return;
         }
 
-        JoinAttempt attempt = _target.Attempts[_attempt];
         _attemptStart = _now;
-        _connectLog.Add("Trying " + attempt.Describe() + "...");
+        _linked = false;
+        foreach (JoinAttempt a in _target.Attempts)
+        {
+            _connectLog.Add("Trying " + a.Describe() + "...");
+        }
+
         try
         {
-            _inner = attempt.Kind == ConnectKind.Custom ? _target.CustomTransport!() : LiteNetLibTransport.CreateClient(Settings.LoopbackOnly);
-            _transport = new SessionTransport(_inner, ownsInner: true);
-            if (attempt.Kind == ConnectKind.Intro)
+            string address = _target.Attempts[0].Address;
+            if (_target.Plan() is { } plan)
             {
-                _introducer = null;
-                RequestPunch(attempt);
-                return;
+                LiteNetLibTransport udp = Settings.SocketFactory?.Invoke() ?? LiteNetLibTransport.CreateClient(Settings.LoopbackOnly);
+                _inner = udp;
+                address = udp.Open(plan);
+            }
+            else
+            {
+                _inner = _target.CustomTransport!();
             }
 
-            StartSession(attempt.Address, map: null);
+            _transport = new SessionTransport(_inner, ownsInner: true);
+            StartSession(address, map: null);
         }
         catch (Exception e) when (e is FormatException or InvalidOperationException or System.Net.Sockets.SocketException or ArgumentException)
         {
-            _lastAttemptError = e.Message;
-            _connectLog.Add("  " + e.Message);
-            NextAttempt();
+            AttemptFailed(e.Message);
         }
     }
 
-    private const long PunchRepeatMicros = Second / 2;
-
-    private void RequestPunch(JoinAttempt attempt)
+    private void AttemptFailed(string why)
     {
-        if (_inner is not LiteNetLibTransport udp || attempt.Introducer is null || attempt.PunchToken is null)
-        {
-            return;
-        }
-
-        _punchSent = _now;
-        _introducer ??= LiteNetLibTransport.ResolveAsync(attempt.Introducer);
-        if (_introducer.IsCompletedSuccessfully)
-        {
-            udp.RequestIntroduction(_introducer.Result, "c:" + attempt.PunchToken);
-        }
-        else if (_introducer.IsFaulted)
-        {
-            // The next repeat looks it up again.
-            _ = _introducer.Exception;
-            _introducer = null;
-        }
+        _lastAttemptError = why.TrimEnd('.');
+        _connectLog.Add("  " + why);
+        NextAttempt();
     }
+
+    /// <summary>An older server behind the relay cannot say that its version differs, but the master knows it.</summary>
+    private bool IsAnotherVersion => _target.ProtocolHash != 0 && _target.ProtocolHash != Classes.ComputeProtocolHash();
+
+    /// <summary>How long a listed server of another version may take to say so itself.</summary>
+    private const long OtherVersionMicros = 3 * Second;
 
     private void TickConnecting()
     {
-        if (Reconnecting && (_attempt < 0 || _attempt >= _target.Attempts.Count ||
-            (_now >= _reconnectUntil && Session is not { State: EClientState.Joined })))
+        if (Reconnecting && (_attempt != 0 || (_now >= _reconnectUntil && Session is not { State: EClientState.Joined })))
         {
             TickReconnect();
             return;
         }
 
-        JoinAttempt attempt = _target.Attempts[_attempt];
         long elapsed = _now - _attemptStart;
-        if (_inner is LiteNetLibTransport refused && Session?.Connection is { } to && refused.EndpointFailure(to.RemoteEndpoint) is { } failure)
+        var udp = _inner as LiteNetLibTransport;
+        EndpointId server = ServerEndpoint;
+        if (udp is not null && !_linked)
         {
-            _lastAttemptError = failure.TrimEnd('.');
-            _connectLog.Add("  " + failure);
-            NextAttempt();
-            return;
-        }
-
-        if (attempt.Kind == ConnectKind.Intro && Session is null)
-        {
-            var udp = (LiteNetLibTransport)_inner!;
-            udp.Poll();
-            if (udp.TryTakePunch("c:" + attempt.PunchToken, out NatPunchResult punch))
+            if (udp.EndpointFailure(server, out bool otherVersion) is { } failure)
             {
-                _connectLog.Add("  punched through to " + LiteNetLibTransport.FormatEndPoint(punch.Target));
-                StartSession(LiteNetLibTransport.FormatEndPoint(punch.Target), map: null);
-                _attemptStart = _now;
+                if (otherVersion)
+                {
+                    Refused = true;
+                    Fail(failure);
+                    return;
+                }
+
+                AttemptFailed(failure);
                 return;
             }
 
-            if (elapsed >= (long)(Settings.PunchTimeoutSeconds * Second))
+            if (udp.RouteOf(server) is { } route)
             {
-                _lastAttemptError = "the NAT punch did not get through";
-                _connectLog.Add("  " + _lastAttemptError);
-                NextAttempt();
-            }
-            else if (_now - _punchSent >= PunchRepeatMicros)
-            {
-                // Any packet of an introduction can get lost, on either side: it is asked for until one gets through.
-                RequestPunch(attempt);
-            }
+                // From here the server is known to be there: the login gets its full time.
+                _linked = true;
+                _attemptStart = _now;
+                elapsed = 0;
+                ConnectedVia = AttemptOf(route);
+                if (route.Kind == RouteKind.Punch)
+                {
+                    _connectLog.Add("punched through to " + route.Address);
+                }
 
-            return;
+                NoteHost(udp.HostFingerprint(server));
+            }
+            else if (elapsed >= OtherVersionMicros && IsAnotherVersion)
+            {
+                Refused = true;
+                Fail(ControlMessage.VersionMismatchText);
+                return;
+            }
         }
 
         if (Session is { State: EClientState.Joined })
         {
-            if (ConnectedVia is null)
+            if (!_joinLogged)
             {
-                ConnectedVia = attempt;
+                _joinLogged = true;
+                ConnectedVia ??= _target.Attempts[0];
                 _connectLog.Add("  connected");
             }
 
             return;
         }
 
-        if (_inner is LiteNetLibTransport { LastRelayError: { } relayError })
+        if (elapsed >= (long)(Settings.ConnectTimeoutSeconds * Second))
         {
-            _lastAttemptError = relayError;
-            _connectLog.Add("  " + relayError);
-            NextAttempt();
-            return;
+            AttemptFailed(udp?.LastRelayError ?? "no answer");
+        }
+    }
+
+    /// <summary>The way of the target a connection runs over (an address the server answered from by itself counts as direct).</summary>
+    private JoinAttempt AttemptOf((RouteKind Kind, string Address) route)
+    {
+        ConnectKind kind = route.Kind switch { RouteKind.Relay => ConnectKind.Relay, RouteKind.Punch => ConnectKind.Intro, _ => ConnectKind.Direct };
+        JoinAttempt? found = null;
+        foreach (JoinAttempt a in _target.Attempts)
+        {
+            if (a.Kind == kind && (found is null || a.Address == route.Address))
+            {
+                found = a;
+            }
         }
 
-        float timeout = attempt.IsLan ? Math.Min(3f, Settings.ConnectTimeoutSeconds) : Settings.ConnectTimeoutSeconds;
-        if (elapsed >= (long)(timeout * Second))
+        return kind == ConnectKind.Intro && found is not null ? found with { Address = route.Address }
+            : found ?? new JoinAttempt(kind, route.Address);
+    }
+
+    /// <summary>The way in use moved, from the relay to a direct one or between two addresses.</summary>
+    private void FollowRoute()
+    {
+        if (_linked && _inner is LiteNetLibTransport udp && udp.RouteOf(ServerEndpoint) is { } route && ConnectedVia is { } via)
         {
-            _lastAttemptError = "no answer";
-            _connectLog.Add("  no answer");
-            NextAttempt();
+            JoinAttempt now = AttemptOf(route);
+            if (now != via)
+            {
+                ConnectedVia = now;
+                _connectLog.Add("moved to " + now.Describe());
+            }
+        }
+    }
+
+    /// <summary>
+    /// A server nobody vouched for (a typed address) is taken as it is and remembered. When its key changed since the last visit
+    /// the log says so and nothing else happens: most often it was installed anew.
+    /// </summary>
+    private void NoteHost(string? fingerprint)
+    {
+        if (_target.HostKey is null && fingerprint is not null && Settings.KnownHosts is { } known && !known.Remember(_target.Name, fingerprint))
+        {
+            _connectLog.Add("this server has another key than on your last visit");
         }
     }
 

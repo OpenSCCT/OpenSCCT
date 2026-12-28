@@ -555,6 +555,7 @@ public sealed class MasterLink : IDisposable
             ServerId = ServerId,
             HostToken = _hostToken == 0 ? null : RelayFrames.TokenText(_hostToken),
             Name = info.Name, GamePort = _udp.LocalPort, LanAddresses = _udp.LoopbackOnly ? [] : LanAddresses(_udp.LocalPort),
+            HostKey = _udp.Identity?.Fingerprint, Candidates = Candidates(),
             Map = info.Map, Mode = info.Mode,
             Phase = info.Phase, Players = info.Players, MaxPlayers = Math.Max(1, info.MaxPlayers), Password = info.HasPassword,
             Dedicated = info.Dedicated, Protocol = MasterApi.Hex(info.ProtocolHash), Content = MasterApi.Hex(info.ContentHash),
@@ -563,6 +564,31 @@ public sealed class MasterLink : IDisposable
             PlayerDetails = PlayerDetails?.Invoke() ?? [], RoundSecondsLeft = RoundSecondsLeft?.Invoke() ?? -1, CommandResults = TakeCommandResults(),
             RejoinAccounts = RejoinAccounts?.Invoke() ?? [],
         };
+    }
+
+    /// <summary>Outside addresses the master does not see by itself: the router's port mapping and this PC's IPv6 addresses.</summary>
+    private List<string> Candidates()
+    {
+        var list = new List<string>();
+        if (_udp.LoopbackOnly)
+        {
+            return list;
+        }
+
+        if (_udp.MappedAddress is { } mapped)
+        {
+            list.Add(mapped);
+        }
+
+        foreach (string own in LanAddresses(_udp.LocalPort))
+        {
+            if (own.StartsWith("[2", StringComparison.Ordinal) || own.StartsWith("[3", StringComparison.Ordinal))
+            {
+                list.Add(own);
+            }
+        }
+
+        return list;
     }
 
     private List<MasterCommandResult> TakeCommandResults()

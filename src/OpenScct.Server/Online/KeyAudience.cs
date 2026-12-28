@@ -16,7 +16,7 @@ public readonly record struct KeyAudience(string ServerId, string Address)
 {
     public const string None = "-";
 
-    /// <summary>The audience of a connection to <paramref name="dialled"/> ("ip:port"; a relay route has no address of the server).</summary>
+    /// <summary>The audience of a connection to <paramref name="dialled"/> ("ip:port"; a relay route, "relay ip:port", has no address of the server).</summary>
     public static KeyAudience Of(string? serverId, string? dialled) => new(
         serverId is { Length: > 0 and <= 32 } id && IsWord(id) ? id : None,
         dialled is not null && IPEndPoint.TryParse(dialled, out IPEndPoint? at) ? at.Address.ToString() : None);

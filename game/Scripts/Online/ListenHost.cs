@@ -58,7 +58,7 @@ public sealed record HostRequest
 /// <summary>
 /// A listen server from the game (docs/ONLINE.md, "Hosting from the game"): the dedicated server's online session on
 /// its own thread, taking the host's own player over loopback and everyone else over UDP (and through the master's
-/// introducer and relay when it is listed), the router's port mapped with UPnP. The host's player joins like any
+/// introducer and relay when it is listed), the router's port mapped with PCP, NAT-PMP or UPnP. The host's player joins like any
 /// other through <see cref="LocalTarget"/> with <see cref="HostKey"/>, which makes it the lobby's host.
 /// </summary>
 public sealed class ListenHost : IDisposable
@@ -120,6 +120,8 @@ public sealed class ListenHost : IDisposable
     public static ListenHost Start(HostRequest request, MapCatalog maps, NetClassRegistry classes)
     {
         ArgumentNullException.ThrowIfNull(request);
+        HostIdentity.KeepIn(HostIdentity.DefaultPath);
+
         // Reserve peers for a lobby enlarged through Session Options after hosting starts.
         LiteNetLibTransport udp = LiteNetLibTransport.Listen(request.Port,
             Math.Max(request.MaxPlayers, LobbySetup.MaxMaxPlayers) + 6, request.LoopbackOnly);
@@ -170,7 +172,11 @@ public sealed class ListenHost : IDisposable
             if (request.Upnp && !request.LoopbackOnly)
             {
                 host._upnp.MapAsync(udp.LocalPort).ContinueWith(
-                    t => host._diagnostics.Enqueue(t.IsCompletedSuccessfully ? t.Result : "UPnP: the port mapping failed."),
+                    t =>
+                    {
+                        udp.MappedAddress = host._upnp.Mapped;
+                        host._diagnostics.Enqueue(t.IsCompletedSuccessfully ? t.Result : "UPnP: the port mapping failed.");
+                    },
                     System.Threading.Tasks.TaskScheduler.Default);
             }
 

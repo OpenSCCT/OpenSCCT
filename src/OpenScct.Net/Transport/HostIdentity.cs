@@ -45,6 +45,10 @@ public sealed class HostIdentity
         }
     }
 
+    /// <summary>Where the game and the server program keep the key: one per user of the PC.</summary>
+    public static string DefaultPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenSCCT", "host-key.pem");
+
     /// <summary>Names the file of this process's key. Call before the first server socket opens.</summary>
     public static void KeepIn(string path)
     {
