@@ -1,5 +1,7 @@
+using System;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
+using OpenScct.Game.Movement;
 using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
@@ -71,5 +73,32 @@ public sealed partial class NavFollower
             if (now - _phaseAt > 2f) return Fail(pawn, link, step);
         }
         return cmd;
+    }
+
+    /// <summary>
+    /// In the air of a hop onto a step (<see cref="NavEdgeKind.HopUp"/>): forward stays held, so the body slides over
+    /// the edge or the ledge's own climb takes it. Missed, it is tried twice more from the start.
+    /// </summary>
+    private NavCommand HopUp(SBasePawn pawn, float now, NavStep step, NavLink link, NavCommand cmd)
+    {
+        cmd.Yaw = link.Yaw;
+        cmd.Keys.BT_Up = 1;
+        cmd.Keys.FastSpeed = true;
+        float t = now - _phaseAt;
+        if (pawn.Controller is SPlayerController pc && pc.IsInState(MovementStateNames.OnLedge))
+        {
+            Enter(TPhase.Hang, now);
+            return cmd;
+        }
+
+        if (pawn.Physics == EPhysics.PHYS_Walking && t > 0.3f)
+        {
+            if (MathF.Abs(Feet(pawn).Z - link.End.Z) <= Graph.Profile.StepUp + 6f) return Done(pawn, link, step);
+            if (++_tries > 2) return Fail(pawn, link, step);
+            Enter(TPhase.Approach, now);
+            return new NavCommand { Tolerance = 9000, Busy = true };
+        }
+
+        return t > 5f ? Fail(pawn, link, step) : cmd;
     }
 }

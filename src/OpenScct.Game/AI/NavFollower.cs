@@ -1340,7 +1340,7 @@ public sealed partial class NavFollower
 
                 cmd.Keys.Press(AiCommand.Jump);
                 Enter(TPhase.Air, now);
-                if (link.Kind == NavEdgeKind.BarrierHop) cmd.Keys.BT_Up = 1;
+                if (link.Kind is NavEdgeKind.BarrierHop or NavEdgeKind.HopUp) cmd.Keys.BT_Up = 1;
                 return cmd;
 
             case TPhase.RunUp:
@@ -1367,6 +1367,11 @@ public sealed partial class NavFollower
                     if (now - _phaseAt > 6f) return Fail(pawn, link, step);
                     return cmd;
                 }
+                if (link.Kind == NavEdgeKind.HopUp)
+                {
+                    return HopUp(pawn, now, step, link, cmd);
+                }
+
                 if (pawn.Physics == EPhysics.PHYS_OnPipeH || InState(pawn, "s_GrabPipH"))
                 {
                     Enter(TPhase.Bar, now);

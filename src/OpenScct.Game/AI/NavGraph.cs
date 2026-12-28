@@ -52,6 +52,12 @@ public enum NavEdgeKind : byte
 
     /// <summary>Climb a pipe, cross a bar and continue onto a zip line without touching floor.</summary>
     PipeToBarToZip = 14,
+
+    /// <summary>
+    /// Stand against a step too high to walk up, jump and hold forward: onto a crate or a low wall, and for spies onto
+    /// a low ledge (LG) by the waist. Added to a loaded graph (<see cref="NavHops"/>), never stored in one.
+    /// </summary>
+    HopUp = 15,
 }
 
 /// <summary>A node: a floor point where the walker fits, standing or only crouched.</summary>
