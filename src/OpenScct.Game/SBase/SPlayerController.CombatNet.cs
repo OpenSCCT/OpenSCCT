@@ -55,6 +55,7 @@ public partial class SPlayerController
     {
         if (!OwnerCallGuard.IsSane(c))
         {
+            OwnerCallGuard.Refuse(this, OwnerCheck.BadNumber);
             return;
         }
 
@@ -127,14 +128,18 @@ public partial class SPlayerController
                 DestroyGPO(c.Actor1 as SBasicGamePlayObject, c.Int1, c.DamageType);
                 break;
             case "ReloadCarriedPrimary" when target is SWeaponDefense primary:
-                primary.RequestCarriedReload();
+                primary.ReceiveOwnerReload(c.Int1);
                 break;
             case "ServerSetAccurateRotation" when target is SWeaponDefense rifle:
                 rifle.ServerSetAccurateRotation(c.Rotation.Yaw, c.Rotation.Pitch, c.Rotation.Roll);
                 break;
             case "ServerFireWeapon" when target is SWeapon weapon && CanReceiveWeaponShot(weapon):
                 // The shot's number and whether its impacts were predicted (spec/net/lag-compensation.md).
-                if (c.Int2 <= 0 || c.Int2 != weapon.ShotCounter + 1) break;
+                if (c.Int2 <= weapon.ShotCounter)
+                {
+                    OwnerCallGuard.Refuse(this, OwnerCheck.ShotNumber);
+                    break;
+                }
                 weapon.BeginClientShot(c.Int2, c.Bool1, c.Float1);
                 try { weapon.ServerFireWeapon(c.Int1); }
                 finally { weapon.EndClientShot(); }
@@ -146,11 +151,7 @@ public partial class SPlayerController
                 pistol.ServerSwitchLaser(c.Bool1);
                 break;
             case "ServerFireWeaponWithLocation" when target is SWeaponAttaque pistol && CanReceiveWeaponShot(pistol):
-                // A skipped number would let the client choose its spread. No number at all takes the random stream.
-                if (c.Int1 != 0 && c.Int1 != pistol.ShotCounter + 1) break;
-                pistol.BeginClientShot(c.Int1, c.Bool1);
-                try { pistol.ServerFireWeaponWithLocation(c.Vector1, c.Rotation.Yaw, c.Rotation.Pitch, c.Rotation.Roll); }
-                finally { pistol.EndClientShot(); }
+                pistol.ReceiveOwnerShot(c.Int1, c.Bool1, c.Vector1, c.Rotation);
                 break;
             case "TorcheON" when target is SGadTorche torch:
                 torch.TorcheON();
@@ -159,7 +160,7 @@ public partial class SPlayerController
                 torch.TorcheOFF();
                 break;
             case "Malfunction" when target is SGadTorche torch:
-                torch.Malfunction(c.Float1);
+                torch.ReceiveOwnerMalfunction(c.Float1);
                 break;
             case "TorcheON" when target is SGadTorcheLaser laser:
                 laser.TorcheON();
@@ -171,22 +172,22 @@ public partial class SPlayerController
                 laser.ThrowSpyBullet(c.Actor1 as SBasePawn);
                 break;
             case "FullReload" when target is SGadget gadget:
-                gadget.FullReload();
+                gadget.ReceiveOwnerFullReload();
                 break;
             case "ServerDecCharge" when target is SGadget gadget:
-                gadget.ServerDecCharge(SvmMath.Max(c.Int1, 1));
+                gadget.ReceiveOwnerDecCharge();
                 break;
             case "ServerAddCharge" when target is SGadget gadget:
-                gadget.ServerAddCharge(c.Int1);
+                gadget.ReceiveOwnerAddCharge(c.Int1);
                 break;
             case "ActivateBombTarget" when target is SGadBomb bomb:
-                bomb.ActivateBombTarget();
+                bomb.ReceiveOwnerActivate();
                 break;
             case "ThrowGren" when target is SGadGrenLauncher launcher:
                 launcher.ServerThrowGren(c.Int1, c.Vector1, c.Rotation, c.Bool1);
                 break;
             case "UseBulletSet" when target is SGadTazerLauncher taser:
-                taser.UseBulletSet();
+                if (taser.TakeOwnerUse(needsCharge: false)) taser.UseBulletSet();
                 break;
             case "ServerSpawnInventory" when target is SBasePawn pawn:
                 Loadouts.ServerSpawnInventory(pawn, new ClassRef(c.Name1.ToString()));
@@ -203,7 +204,14 @@ public partial class SPlayerController
                 break;
             case "Throw" when target is SGamePlayObject thrown:
                 // SGamePlayObject.Throw (reliable owner to server): the hand item released by ThrowObject.
-                thrown.eventThrow(this, c.Vector1);
+                // Only the thing in his hand, no harder than a full charge throws it.
+                if (!ReferenceEquals(SBPawn?.HandItem, thrown) || SBPawn is not { Health: > 0 })
+                {
+                    OwnerCallGuard.Refuse(this, OwnerCheck.Throw);
+                    break;
+                }
+
+                thrown.eventThrow(this, Capped(c.Vector1, OpenScct.Game.Equipment.K.OwnerThrowFastest));
                 break;
             case "ReplicateSpecialsChatOnServer":
                 ReplicateSpecialsChatOnServer(c.Int1 != 0 ? (byte)1 : (byte)0);

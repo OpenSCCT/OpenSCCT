@@ -67,18 +67,23 @@ public partial class SWeapon
     /// <summary>The server, during one client shot: the player whose client already drew the shot's impacts, or null.</summary>
     protected PlayerController? PredictedBy { get; private set; }
 
+    private int _unseeded;
+
     /// <summary>The owner's client: the number of a new shot.</summary>
     protected int NextShotId() => ++ShotCounter;
 
     /// <summary>
-    /// The server, before a client's shot runs: a shot whose number follows the last one seeds the spread with it (a
-    /// number out of order falls back to the random stream, so a client cannot pick its spread); a predicted shot's
-    /// impacts are not sent back to its player.
+    /// The server, before a client's shot runs: a shot whose number follows the last one seeds the spread with it. A
+    /// skipped number means that shots were lost on the way, or that the client wants to pick its spread: the server
+    /// takes the count over, and this and the next shots use the random stream. A predicted shot's impacts are not sent
+    /// back to its player.
     /// </summary>
     public void BeginClientShot(int ShotId, bool Predicted, float? TimeStamp = null)
     {
-        ActiveShotId = ShotId != 0 && ShotId == ShotCounter + 1 ? ShotId : 0;
-        if (ShotId != 0)
+        CatchUpShots(ShotId - 1);
+        ActiveShotId = _unseeded == 0 && ShotId == ShotCounter + 1 ? ShotId : 0;
+        _unseeded = System.Math.Max(0, _unseeded - 1);
+        if (ShotId > ShotCounter)
         {
             ShotCounter = ShotId;
         }
@@ -86,6 +91,22 @@ public partial class SWeapon
         PredictedBy = Predicted ? OwnerPC : null;
         ActiveClientShotTime = TimeStamp;
     }
+
+    /// <summary>The server: the owner has fired this many shots, and some of them never arrived.</summary>
+    protected void CatchUpShots(int fired)
+    {
+        if (fired <= ShotCounter)
+        {
+            return;
+        }
+
+        OwnerCallGuard.Refuse(this, OwnerCheck.ShotNumber);
+        ShotCounter = fired;
+        _unseeded = K.OwnerUnseededShots;
+    }
+
+    /// <summary>The server: the last shot's number again, after a shot that did not count.</summary>
+    protected void KeepShotCounter(int number) => ShotCounter = number;
 
     /// <summary>The server, after the shot: back to the random stream.</summary>
     public void EndClientShot()
@@ -194,8 +215,13 @@ public partial class SWeapon
     /// </summary>
     public void ReceiveOwnerSound(AssetRef sound, bool alreadyHeardByOwner)
     {
-        if (OwnSoundRadius(sound) is not { } radius ||
-            !_ownerSounds.Take(OwnerCallGuard.Now(this), K.OwnerSoundInterval, K.OwnerSoundBurst))
+        if (OwnSoundRadius(sound) is not { } radius)
+        {
+            OwnerCallGuard.Refuse(this, OwnerCheck.WeaponSound);
+            return;
+        }
+
+        if (!OwnerCallGuard.Take(ref _ownerSounds, this, K.OwnerSoundInterval, K.OwnerSoundBurst, OwnerCheck.WeaponSound))
         {
             return;
         }

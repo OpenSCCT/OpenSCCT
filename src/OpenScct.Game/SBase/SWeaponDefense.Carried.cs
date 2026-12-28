@@ -69,11 +69,21 @@ public partial class SWeaponDefense
     /// <summary>How long the server lets a reload take.</summary>
     protected virtual float AuthoritativeReloadSeconds() => ViewModelClips.DataOf(AFirstReloSt).Seconds(1f);
 
+    /// <summary>
+    /// A remote owner's reload. It carries his shot count: shots can get lost on the way (a movement reset drops the
+    /// calls behind it), and with an old count here he would go on taking them off his new magazine.
+    /// </summary>
+    public void ReceiveOwnerReload(int shots)
+    {
+        CatchUpShots(shots);
+        RequestCarriedReload();
+    }
+
     public void RequestCarriedReload()
     {
         if (Instigator is not SBasePawn pawn) return;
         if (Role < ENetRole.ROLE_Authority && OwnerPC is { } pc)
-            CombatServices.Net(this).ServerCall(pc, new CombatCall(new Name("ReloadCarriedPrimary")) { Target = this });
+            CombatServices.Net(this).ServerCall(pc, new CombatCall(new Name("ReloadCarriedPrimary")) { Target = this, Int1 = ShotCounter });
         else if (CanUseOwnedWeapon(pawn) && _carriedReloadUntil <= 0 && ClipAmmo < ClipMaxAmmo && Ammo > ClipAmmo)
         {
             // The world's clock, as the test in TickCarriedAmmo: inside a movement command Level.TimeSeconds is the
@@ -101,7 +111,7 @@ public partial class SWeaponDefense
 
     private bool AcceptShotClock()
     {
-        float now = XLevel.WorldTimeSeconds;
+        float now = OwnerCallGuard.Now(this);
         float rate = System.Math.Max(Sim.DeltaTime, RateOfFire);
         float tolerance = Sim.DeltaTime * 2;
         if (ActiveClientShotTime is not { } stamp)
@@ -115,12 +125,14 @@ public partial class SWeaponDefense
         {
             if (stamp <= _lastClientShotTime || stamp + tolerance < _nextClientShotTime ||
                 stamp - (double)_clientShotOrigin > now - (double)_serverShotOrigin + MaximumShotClockLead)
-                return false;
+                return OwnerCallGuard.Refuse(this, OwnerCheck.ShotRate);
         }
 
         // The owner's clock may fall behind for good, which would let him bank an idle spell and spend it in one tick.
         // The server's own clock holds him to about a second of saved shots. That is a delayed batch, never a magazine.
-        if (!_shots.Take(now, rate, System.Math.Max(MaximumShotClockLead, rate))) return false;
+        // The refill is a little faster than the gun, so an honest steady fire always saves up for the next delay.
+        if (!OwnerCallGuard.Take(ref _shots, this, rate * K.OwnerShotRefill,
+                System.Math.Max(K.OwnerShotBurst, rate + K.OwnerRefireSlack), OwnerCheck.ShotRate)) return false;
         if (!_hasClientShotClock)
         {
             _hasClientShotClock = true;
@@ -144,6 +156,8 @@ public partial class SWeaponDefense
         float idle = _burstAt == float.MinValue ? 0f : SvmMath.Max(0f, at - _burstAt - RateOfFire - Sim.DeltaTime);
         _burst = SvmMath.Max(0f, _burst - idle / K.BulletInARowDecay) + 1f;
         _burstAt = at;
-        return System.Math.Clamp(claimed, System.Math.Max(0, SvmMath.Trunc(_burst) - 1), K.OwnerBurstMost);
+        int counted = System.Math.Clamp(claimed, System.Math.Max(0, SvmMath.Trunc(_burst) - 1), K.OwnerBurstMost);
+        if (counted != claimed) OwnerCallGuard.Refuse(this, OwnerCheck.ShotBurst);
+        return counted;
     }
 }

@@ -56,7 +56,7 @@ public sealed class OwnerShotTests
         scene.Run(6f);
         for (int i = 0; i < 24; i++)
             Rifle(pc, gun, 2 + i, 10.2f + i * gun.RateOfFire);
-        Assert.InRange(clip - gun.ClipAmmo, 2, 1 + (int)(1f / gun.RateOfFire) + 1);
+        Assert.InRange(clip - gun.ClipAmmo, 2, 8);
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class OwnerShotTests
         var (scene, pc, pawn, gun, hits) = Rig(true, new SStickyShocker());
         for (int i = 0; i < 40; i++)
             Pistol(pc, gun, i + 1, pawn.Location);
-        Assert.InRange(hits.Shots.Count, 1, 6);
+        Assert.InRange(hits.Shots.Count, 6, 9);
 
         hits.Shots.Clear();
         for (int i = 0; i < 100; i++)
@@ -136,8 +136,8 @@ public sealed class OwnerShotTests
             Pistol(pc, gun, 41 + i, pawn.Location);
         }
 
-        // 10 s of refill is worth 4 shots on top of what the full battery still held.
-        Assert.InRange(hits.Shots.Count, 5, 9);
+        // 10 s of refill is worth 4 shots, 6 at the rate of the server's copy.
+        Assert.InRange(hits.Shots.Count, 4, 7);
     }
 
     [Fact]
@@ -162,10 +162,18 @@ public sealed class OwnerShotTests
         pawn.bWeaponTransit = false;
         Pistol(pc, gun, 1, pawn.Location);
         Assert.Single(hits.Shots); // The shot crossed the holstering.
-        scene.Run(1f);
+        scene.Run(1.5f);
+        pc.GotoState(new Name("s_ZipLine"));
         Pistol(pc, gun, 2, pawn.Location);
         Assert.Single(hits.Shots);
-        Assert.Equal(2, gun.ShotCounter); // The numbers of both ends stay together.
+        Assert.Equal(1, gun.ShotCounter); // A refused shot takes no number.
+
+        // Once he may hold it again, the server takes the pistol out with the shot and catches up with his count.
+        pc.GotoState(new Name("s_PlayerWalking"));
+        Pistol(pc, gun, 3, pawn.Location);
+        Assert.Equal(2, hits.Shots.Count);
+        Assert.NotEqual(0, pawn.WeaponLoaded);
+        Assert.Equal(3, gun.ShotCounter);
     }
 
     [Fact]
@@ -194,12 +202,29 @@ public sealed class OwnerShotTests
     }
 
     [Fact]
-    public void ASkippedShotNumberIsNotFired()
+    public void AfterASkippedNumberTheNextShotsHaveNoChosenSpread()
     {
-        var (_, pc, pawn, gun, hits) = Rig(true, new SStickyShocker());
-        Pistol(pc, gun, 900, pawn.Location);
-        Assert.Empty(hits.Shots);
-        Assert.Equal(0, gun.ShotCounter);
+        // The same numbers give the same rays. After a skip the random stream takes over, though every shot counts.
+        List<FVector> Ends(params int[] numbers)
+        {
+            var (scene, pc, _, gun, hits) = Rig(false, new SWeaponDefense());
+            gun.MinDispersion = gun.MaxDispersion = 400f;
+            foreach (int n in numbers)
+            {
+                pc.ReceiveCombatCall(new CombatCall(new Name("ServerFireWeapon")) { Target = gun, Int2 = n, Float1 = scene.World.Level.WorldTimeSeconds }, true);
+                scene.Run(gun.RateOfFire + 0.02f);
+            }
+
+            Assert.Equal(numbers.Length, hits.Shots.Count);
+            Assert.Equal(numbers[^1], gun.ShotCounter);
+            return hits.Shots.ConvertAll(s => s.End);
+        }
+
+        List<FVector> honest = Ends(1, 2, 3, 4);
+        List<FVector> skipped = Ends(1, 3, 4);
+        Assert.Equal(honest[0], skipped[0]);
+        Assert.NotEqual(honest[2], skipped[1]);
+        Assert.NotEqual(honest[3], skipped[2]);
     }
 
     [Fact]

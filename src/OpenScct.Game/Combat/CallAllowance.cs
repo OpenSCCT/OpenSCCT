@@ -15,6 +15,9 @@ public struct CallAllowance
     private float _at;
     private bool _started;
 
+    /// <summary>Seconds saved after the last action.</summary>
+    public readonly float Saved => _saved;
+
     /// <summary>Takes one action of <paramref name="interval"/> seconds, or refuses it and takes nothing.</summary>
     public bool Take(float now, float interval, float ceiling)
     {

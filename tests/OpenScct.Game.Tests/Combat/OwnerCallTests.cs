@@ -107,6 +107,25 @@ public sealed class OwnerCallTests
     }
 
     [Fact]
+    public void EachOfTwoQuickBlastsGetsItsFlight()
+    {
+        Pair p = Apart();
+        var up = new CombatCall { Vector1 = new FVector(0f, 0f, 800f * 5f) };
+        for (int i = 0; i < 2; i++)
+        {
+            p.SpyPc.ClientDamage(new FVector(0f, 0f, 100f), SDamageType.SDamage_Explosion, p.Spy.Location, p.Merc);
+            p.Scene.Run(0.1f);
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            p.Spy.Velocity = default;
+            Send(p.SpyPc, "ServerSetVelocityAndOrientationForBlast", up);
+            Assert.Equal(i < 2, p.Spy.Velocity.Z > 0f);
+        }
+    }
+
+    [Fact]
     public void TheDyingPushIsForADeadBodyOnceAndCapped()
     {
         Pair p = Apart();
@@ -214,6 +233,8 @@ public sealed class OwnerCallTests
         var p = new Pair(new FVector(0f, 0f, 100f), new FVector(70f, 0f, 100f));
         p.MercPc.GotoState(new Name("s_PlayerWalkingSt2H"));
         p.SpyPc.GotoState(new Name(from));
+        Assert.Equal(new Name(from), p.SpyPc.GetStateName());
+        p.Scene.Run(1.5f);
         Send(p.SpyPc, "AskServerToElbowAttack", new CombatCall { Actor1 = p.Merc });
         Assert.Equal(new Name(after), p.SpyPc.GetStateName());
     }

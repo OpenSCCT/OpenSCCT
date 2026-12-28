@@ -552,7 +552,7 @@ public static class K
     // ---- owner calls (spec/combat/damage-pipeline.md, "Owner calls"): OpenSCCT server checks, no original values ---
 
     [Provenance(ProvenanceKind.Estimated, "How long after a blast the owner's flight may still arrive: a bad round trip and lost packets")]
-    public const float OwnerBlastWindow = 3f;
+    public const float OwnerBlastWindow = 5f;
 
     [Provenance(ProvenanceKind.Estimated, "Extra distance between two touching bodies: what a running player covers in about 250 ms")]
     public const float OwnerContactSlack = 120f;
@@ -562,4 +562,10 @@ public static class K
 
     [Provenance(ProvenanceKind.Estimated, "A zip line drop ends in the landing clip; two drops are farther apart than this")]
     public const float OwnerDropInterval = 1f;
+
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: a corner or ledge the two machines place a moving player on different sides of")]
+    public const float OwnerSideStep = 80f;
+
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: how long a strike sent before a knock-down may be under way")]
+    public const float OwnerDownGrace = 1f;
 }

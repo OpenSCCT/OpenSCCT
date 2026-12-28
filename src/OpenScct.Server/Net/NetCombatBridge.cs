@@ -28,7 +28,7 @@ namespace OpenScct.Server;
 /// </para>
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "One reliable net-layer function per call; the original sends each combat function on its own actor")]
-public sealed class NetCombatBridge : ICombatNet
+public sealed class NetCombatBridge : ICombatNet, IOwnerCallWatch
 {
     /// <summary>The hand-written SPlayerController function that carries the calls.</summary>
     public const string FunctionName = "SvmCombatCall";
@@ -55,6 +55,54 @@ public sealed class NetCombatBridge : ICombatNet
     /// <summary>Calls that found no channel to their player (dropped).</summary>
     public long Dropped { get; private set; }
 
+    /// <summary>How often each server check on an owner's call acted. Honest play leaves every count at 0.</summary>
+    public NetGuardStats Guards { get; } = new();
+
+    // How near accepted calls came to each check's limit.
+    private readonly float[] _nearest = new float[Enum.GetValues<OwnerCheck>().Length];
+
+    /// <summary>The largest value an accepted call had for a check (see the check for its meaning).</summary>
+    public float Nearest(OwnerCheck check) => _nearest[(int)check];
+
+    float IOwnerCallWatch.Now => _driver.Time / 1_000_000f;
+
+    // The driver's time moves on with the clock when the machine stands still, while the world drops the ticks it
+    // missed. Everything the clients sent meanwhile is handled before the next Pump.
+    private const long StallFloor = 50_000;
+    private const long StallKept = 2_000_000;
+    private long _pumpedAt = -1;
+    private long _stall;
+    private long _stallAt;
+
+    float IOwnerCallWatch.Stall
+    {
+        get
+        {
+            long gap = _pumpedAt < 0 ? 0 : _driver.Time - _pumpedAt;
+            long kept = _driver.Time - _stallAt < StallKept ? _stall : 0;
+            return Math.Max(gap > StallFloor ? gap : 0, kept) / 1_000_000f;
+        }
+    }
+
+    void IOwnerCallWatch.Refused(OwnerCheck check)
+    {
+        Guards.Count(NetGuard.CombatBadNumber + (int)check);
+        Trace?.Add("refused " + check);
+    }
+
+    void IOwnerCallWatch.Measured(OwnerCheck check, float value) => _nearest[(int)check] = Math.Max(_nearest[(int)check], value);
+
+    private void NoteStall()
+    {
+        long gap = _pumpedAt < 0 ? 0 : _driver.Time - _pumpedAt;
+        _pumpedAt = _driver.Time;
+        if (gap > StallFloor && (gap >= _stall || _driver.Time - _stallAt >= StallKept))
+        {
+            _stall = gap;
+            _stallAt = _driver.Time;
+        }
+    }
+
     /// <summary>When set, every call sent and received is listed here (diagnostics).</summary>
     public List<string>? Trace { get; set; }
 
@@ -62,7 +110,7 @@ public sealed class NetCombatBridge : ICombatNet
     public static RepExtension CreateExtension()
     {
         var extension = new RepExtension();
-        extension.Functions.Add(new RepExtensionFunction(FunctionName, Reliable: true, ClientToServer: true, Signature: "combat6-server-checks",
+        extension.Functions.Add(new RepExtensionFunction(FunctionName, Reliable: true, ClientToServer: true, Signature: "combat5-pawn-lifetime",
             ReceiveFromClient));
         extension.Functions.Add(new RepExtensionFunction(FunctionName + "ToClient", Reliable: true, ClientToServer: false,
             Signature: "combat1", ReceiveFromServer));
@@ -76,6 +124,7 @@ public sealed class NetCombatBridge : ICombatNet
         var bridge = new NetCombatBridge(driver);
         level.SetService<ICombatNet>(bridge);
         level.SetService(bridge);
+        level.SetService<IOwnerCallWatch>(bridge);
         return bridge;
     }
 
@@ -151,6 +200,7 @@ public sealed class NetCombatBridge : ICombatNet
     /// </summary>
     public void Pump()
     {
+        NoteStall();
         long now = _driver.Time;
         while (_inbound.Count > 0)
         {
@@ -339,6 +389,7 @@ public sealed class NetCombatBridge : ICombatNet
             if (pc.XLevel.GetService<NetCombatBridge>() is { } refusing)
             {
                 refusing.Dropped++;
+                refusing.Guards.Count(NetGuard.CombatBadNumber);
                 refusing.Trace?.Add("bad number " + call.Function);
             }
 
@@ -418,7 +469,7 @@ public sealed class NetCombatBridge : ICombatNet
         }
 
         bridge.Received++;
-        bridge.Trace?.Add("recv " + call.Function + " target " + call.Target?.GetType().Name);
+        bridge.Trace?.Add($"recv {call.Function} target {call.Target?.GetType().Name} {call.Int1} {call.Int2} at {call.Vector1}");
         bridge.Deliver(pc, call, fromOwner);
     }
 

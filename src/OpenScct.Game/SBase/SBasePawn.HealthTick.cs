@@ -22,6 +22,7 @@ public partial class SBasePawn
         NativeTickHealth(DeltaTime);
         SpyBulletExpiry();
         MirrorGadgetCharges();
+        RecordRecentPlace();
     }
 
     /// <summary>

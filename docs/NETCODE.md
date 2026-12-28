@@ -491,7 +491,7 @@ rejected. An allowance on the server's own clock also refills at the weapon's ra
 stamps that fall behind cannot save an idle spell for one burst. This bounds catch-up rather than permitting an unlimited burst. Internal/local shots retain their
 server-clock rate gate. Both peers must use the new combat contract.
 
-The current owner combat contract is `combat6-server-checks`. All owner combat calls include the possessed
+The current owner combat contract is `combat5-pawn-lifetime`. All owner combat calls include the possessed
 pawn's identity captured when queued. The server discards requests from an earlier possession, including
 targetless self-damage and dying-velocity calls, before dispatch or lag compensation. A missing/deleted
 reference cannot stand in for an unpossessed sender. Pending outgoing calls also expire on possession change.

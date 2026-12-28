@@ -11,7 +11,7 @@ namespace OpenScct.Game.SBase;
 // OpenSCCT deviation: spec/combat/damage-pipeline.md, "Owner calls"). The original applies these calls as they come.
 public partial class SPlayerController
 {
-    private float _blastFlightUntil = float.MinValue;
+    private PendingBlasts _blasts;
     private SBasePawn? _dyingPushTaken;
     private SBasePawn? _corpseFallHit;
     private CallAllowance _fallHits;
@@ -24,8 +24,14 @@ public partial class SPlayerController
     /// </summary>
     private void ReceiveOwnerSelfDamage(in CombatCall c)
     {
-        if (SBPawn is not { Health: > 0, bDeleteMe: false } pawn || c.Int1 <= 0)
+        if (SBPawn is not { Health: > 0, bDeleteMe: false } pawn)
         {
+            return;
+        }
+
+        if (c.Int1 <= 0)
+        {
+            OwnerCallGuard.Refuse(this, OwnerCheck.SelfDamage);
             return;
         }
 
@@ -55,6 +61,7 @@ public partial class SPlayerController
                 by = TouchedSpy(pawn, c.Actor1);
                 break;
             default:
+                OwnerCallGuard.Refuse(this, OwnerCheck.SelfDamage);
                 return;
         }
 
@@ -65,20 +72,20 @@ public partial class SPlayerController
     // only his side, his life and his distance are tested.
     private static Pawn TouchedSpy(SBasePawn pawn, Actor? claimed) =>
         claimed is SPawnAttaque { Health: > 0, bDeleteMe: false } spy && !ReferenceEquals(spy, pawn) &&
-        OwnerCallGuard.Within(pawn, spy.Location, K.ElbowServerReach) ? spy : pawn;
+        OwnerCallGuard.Met(pawn, spy, K.ElbowServerReach, -K.ElbowServerReach, K.ElbowServerReach) ? spy : pawn;
 
     /// <summary>The owner is about to report one blast flight.</summary>
-    private void AllowBlastFlight() => _blastFlightUntil = OwnerCallGuard.Now(this) + K.OwnerBlastWindow;
+    private void AllowBlastFlight() => _blasts.Add(OwnerCallGuard.Now(this) + K.OwnerBlastWindow);
 
     /// <summary>The owner's blast flight: one for each blast the server knows of, no faster than a blast throws.</summary>
     private void ReceiveOwnerBlastFlight(FVector V)
     {
-        if (OwnerCallGuard.Now(this) > _blastFlightUntil)
+        if (!_blasts.Take(OwnerCallGuard.Now(this)))
         {
+            OwnerCallGuard.Refuse(this, OwnerCheck.BlastFlight);
             return;
         }
 
-        _blastFlightUntil = float.MinValue;
         ServerSetVelocityAndOrientationForBlast(Capped(V, BlastSpeedMax * K.BlastVelocityWireScale));
     }
 
@@ -87,6 +94,7 @@ public partial class SPlayerController
     {
         if (SBPawn is not { Health: <= 0, bDeleteMe: false } pawn || ReferenceEquals(_dyingPushTaken, pawn))
         {
+            OwnerCallGuard.Refuse(this, OwnerCheck.DyingPush);
             return;
         }
 
@@ -108,6 +116,7 @@ public partial class SPlayerController
     {
         if (SBPawn is not { bDeleteMe: false } me || !IsOnTopOf(me, other))
         {
+            OwnerCallGuard.Refuse(this, OwnerCheck.FallHit);
             return;
         }
 
@@ -115,14 +124,19 @@ public partial class SPlayerController
         {
             if (ReferenceEquals(_corpseFallHit, me))
             {
+                OwnerCallGuard.Refuse(this, OwnerCheck.FallHit);
                 return;
             }
 
             _corpseFallHit = me;
         }
         else if (!(StateNode is PlayerFallingKO && ReferenceEquals(_chargeLandingPawn, me)) &&
-            !(StateNode is s_FallAfterGrabbedFromLedge && me.m_AttackedBy is SPawnAttaque) ||
-            !_fallHits.Take(OwnerCallGuard.Now(this), K.OwnerFallHitInterval, K.OwnerFallHitInterval))
+            !(StateNode is s_FallAfterGrabbedFromLedge && me.m_AttackedBy is SPawnAttaque))
+        {
+            OwnerCallGuard.Refuse(this, OwnerCheck.FallHit);
+            return;
+        }
+        else if (!OwnerCallGuard.Take(ref _fallHits, this, K.OwnerFallHitInterval, K.OwnerFallHitInterval, OwnerCheck.FallHit))
         {
             return;
         }
@@ -134,8 +148,13 @@ public partial class SPlayerController
     private void ReceiveOwnerDrop(SBasePawn victim)
     {
         if (SBPawn is not { Health: > 0, bDeleteMe: false } me || StateNode is not (s_ZipLine or s_DropAttack_Landing) ||
-            !IsTouching(me, victim, out _) || !IsAtZipLine(me) ||
-            !_dropHits.Take(OwnerCallGuard.Now(this), K.OwnerDropInterval, K.OwnerDropInterval))
+            !IsTouching(me, victim) || !IsAtZipLine(me))
+        {
+            OwnerCallGuard.Refuse(this, OwnerCheck.Drop);
+            return;
+        }
+
+        if (!OwnerCallGuard.Take(ref _dropHits, this, K.OwnerDropInterval, K.OwnerDropInterval, OwnerCheck.Drop))
         {
             return;
         }
@@ -153,32 +172,45 @@ public partial class SPlayerController
             return false;
         }
 
-        float along = SvmMath.Clamp(((me.Location - me.ZipP1) | line) / length, 0f, 1f);
-        return OwnerCallGuard.Within(me, me.ZipP1 + line * along, me.CollisionHeight * 2f + K.OwnerContactSlack);
+        for (int i = 0; i < me.RecentPlaceCount; i++)
+        {
+            FVector place = me.RecentPlace(i);
+            float along = SvmMath.Clamp(((place - me.ZipP1) | line) / length, 0f, 1f);
+            if (FVector.Dist(place, me.ZipP1 + line * along) < me.CollisionHeight * 2f + K.OwnerContactSlack)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
-    /// <summary>True when the attacker's feet are about at the other's head, with room for the lag between the two.</summary>
-    private static bool IsOnTopOf(SBasePawn me, SBasePawn other) =>
-        IsTouching(me, other, out float rise) &&
-        rise - me.CollisionHeight - other.CollisionHeight * K.LedgeFallHeadShare > -K.OwnerContactSlack;
+    /// <summary>True when the attacker's feet were about at the other's head, with room for the lag between the two.</summary>
+    private static bool IsOnTopOf(SBasePawn me, SBasePawn other) => IsOther(me, other) && OwnerCallGuard.Met(me, other,
+        me.CollisionRadius + other.CollisionRadius + K.OwnerContactSlack,
+        me.CollisionHeight + other.CollisionHeight * K.LedgeFallHeadShare - K.OwnerContactSlack,
+        me.CollisionHeight + other.CollisionHeight + K.OwnerContactSlack);
 
-    /// <summary>True when the two bodies meet, give or take what one of them moves during the lag.</summary>
-    private static bool IsTouching(SBasePawn me, SBasePawn other, out float rise)
+    /// <summary>True when the two bodies met, give or take what one of them moves during the lag.</summary>
+    private static bool IsTouching(SBasePawn me, SBasePawn other)
     {
-        FVector d = me.Location - other.Location;
-        rise = d.Z;
-        d.Z = 0f;
-        return !ReferenceEquals(me, other) && other is { Health: > 0, bDeleteMe: false } && ReferenceEquals(me.XLevel, other.XLevel) &&
-            SvmMath.Abs(rise) < me.CollisionHeight + other.CollisionHeight + K.OwnerContactSlack &&
-            d.Size() < me.CollisionRadius + other.CollisionRadius + K.OwnerContactSlack;
+        float tall = me.CollisionHeight + other.CollisionHeight + K.OwnerContactSlack;
+        return IsOther(me, other) &&
+            OwnerCallGuard.Met(me, other, me.CollisionRadius + other.CollisionRadius + K.OwnerContactSlack, -tall, tall);
     }
+
+    private static bool IsOther(SBasePawn me, SBasePawn other) => !ReferenceEquals(me, other) &&
+        other is { Health: > 0, bDeleteMe: false } && ReferenceEquals(me.XLevel, other.XLevel);
 
     /// <summary>
     /// True when a remote spy may end his grab this way. A release that hurts the merc needs a merc he really holds:
     /// during the approach nothing is held yet, and after a release the merc's state has moved on. Only the server
     /// itself ends a grab because the merc got away.
     /// </summary>
-    private bool CanReleaseGrab(GrabReleaseMethode_ way)
+    private bool CanReleaseGrab(GrabReleaseMethode_ way) =>
+        IsReleasePossible(way) || OwnerCallGuard.Refuse(this, OwnerCheck.GrabRelease);
+
+    private bool IsReleasePossible(GrabReleaseMethode_ way)
     {
         if (SBPawn is not SPawnAttaque { bDeleteMe: false } spy)
         {
@@ -198,8 +230,28 @@ public partial class SPlayerController
         };
     }
 
-    /// <summary>A remote owner's elbow: he stands, is not already striking, and nothing is between him and his victim.</summary>
-    private bool CanElbow(SBasePawn victim) =>
-        SBPawn is { } me && !ReferenceEquals(me, victim) && !IsKnockedDown && StateNode is not s_ElbowShooting &&
-        (TraceHitZones.CollisionOf(this) is not { } world || world.FastTrace(victim.Location, me.Location));
+    /// <summary>
+    /// A remote owner's elbow: he is not already striking and has not been on the ground for long, and nothing stood
+    /// between him and any place his victim was at in the last second.
+    /// </summary>
+    private bool CanElbow(SBasePawn victim)
+    {
+        if (SBPawn is not { } me || ReferenceEquals(me, victim))
+        {
+            return false;
+        }
+
+        if (!me.HasBeenDownFor(K.OwnerDownGrace) && StateNode is not s_ElbowShooting)
+        {
+            for (int i = 0; i < victim.RecentPlaceCount; i++)
+            {
+                if (OwnerCallGuard.Sees(me, victim.RecentPlace(i)))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return OwnerCallGuard.Refuse(this, OwnerCheck.Elbow);
+    }
 }

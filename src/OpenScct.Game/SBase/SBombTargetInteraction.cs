@@ -85,6 +85,7 @@ public partial class SBombTargetInteraction
             if (FindBomb(Instigator) is { } bomb)
             {
                 bomb.BombTrigger = Owner as SBombTargetObjectiveTrigger;
+                bomb.PlantStartedAt = Combat.OwnerCallGuard.Now(this);
                 Instigator.ServerPlaceBomb();
             }
             else if (Instigator.IsInState(K.s_MenuInteraction) && ObjectiveNatives.IsAlive(Instigator))

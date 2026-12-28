@@ -638,6 +638,10 @@ public partial class SWeaponDefense
         {
             ROFMode = newROFMode;
         }
+        else
+        {
+            OwnerCallGuard.Refuse(this, OwnerCheck.FireMode);
+        }
     }
 
     protected override float? OwnSoundRadius(AssetRef sound) =>

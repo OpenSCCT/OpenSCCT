@@ -186,14 +186,33 @@ public partial class SWeaponAttaque
         AddMuzzleCount();
     }
 
-    private CallAllowance _clicks;
-    private CallAllowance _energy;
+    /// <summary>A remote spy's shot arrives. A shot the server refuses takes no number.</summary>
+    internal void ReceiveOwnerShot(int number, bool predicted, FVector position, FRotator view)
+    {
+        int last = ShotCounter;
+        int muzzles = MuzzleCount;
+        BeginClientShot(number, predicted);
+        try
+        {
+            ServerFireWeaponWithLocation(position, view.Yaw, view.Pitch, view.Roll);
+        }
+        finally
+        {
+            EndClientShot();
+        }
+
+        if (MuzzleCount == muzzles)
+        {
+            KeepShotCounter(last);
+        }
+    }
+
     private float _drawnAt = float.MinValue;
 
     /// <summary>
     /// The server's checks on a remote spy's shot (OpenSCCT; spec/equipment/spy-shocker.md, "Server checks"). The
-    /// pistol is out, or was a moment ago. The battery could have paid for the shot. The shot starts at the hand: a
-    /// claimed place that is not there, or is behind a wall from there, gives way to the server's own.
+    /// pistol is out, or was a moment ago. The battery could have paid for the shot. The shot starts near the hand: a
+    /// claimed place that is far from it, or behind a wall, gives way to the server's own.
     /// </summary>
     private bool AcceptOwnerShot(ref FVector position)
     {
@@ -202,27 +221,62 @@ public partial class SWeaponAttaque
             return false;
         }
 
-        float now = OwnerCallGuard.Now(this);
-        if (spy.WeaponLoaded == 0 && !spy.bWeaponTransit && now - _drawnAt > K.OwnerDrawnGrace)
+        if (!HoldsPistol())
         {
             return false;
         }
 
-        float perShot = ShotEnergy / (float)spy.EnergyRefillAmount;
-        if (!_clicks.Take(now, K.OwnerClickInterval, K.OwnerClickBurst) ||
-            !_energy.Take(now, perShot, spy.EnergyLevelMax / (float)spy.EnergyRefillAmount + perShot))
+        if (!spy.SpendServerBattery(ShotEnergy))
         {
-            return false;
+            return OwnerCallGuard.Refuse(this, OwnerCheck.ShotBattery);
         }
 
-        FVector hand = CombatServices.Ports(this).BoneCoords(this, SWeaponDefense.FxBone).Origin;
-        if (!(FVector.Dist(position, hand) < K.OwnerMuzzleSlack) ||
-            (TraceHitZones.CollisionOf(this) is { } world && !world.FastTrace(position, hand)))
-        {
-            position = hand;
-        }
-
+        position = CheckedMuzzle(position, OwnerCheck.ShotMuzzle);
         return true;
+    }
+
+    /// <summary>
+    /// True when the owner may use his pistol: the server has it out, or had it out within the time a call may be under
+    /// way. The two copies can disagree for a while after a fall, a shock or a respawn. The owner is right then when his
+    /// state lets him hold a pistol, and the server takes it out as well, so everyone sees it.
+    /// </summary>
+    internal bool HoldsPistol()
+    {
+        if (Instigator is not SBasePawn pawn)
+        {
+            return false;
+        }
+
+        if (pawn.WeaponLoaded != 0 || pawn.bWeaponTransit || OwnerCallGuard.Now(this) - _drawnAt <= K.OwnerDrawnGrace)
+        {
+            return true;
+        }
+
+        OwnerCallGuard.Refuse(this, OwnerCheck.ShotHolstered);
+        if (OwnerPC is not { } pc ||
+            !(pc.StateNode is SPlayerController.s_PlayerWalking || CombatStateEvents.CanActivateLaser(pc)))
+        {
+            return false;
+        }
+
+        AnimateQuickDrawWeapon();
+        return true;
+    }
+
+    /// <summary>The place a remote owner's shot starts at: his own claim when he can hold the pistol there.</summary>
+    internal FVector CheckedMuzzle(FVector claimed, OwnerCheck check)
+    {
+        FVector hand = CombatServices.Ports(this).BoneCoords(this, SWeaponDefense.FxBone).Origin;
+        float off = FVector.Dist(claimed, hand);
+        if (off < K.OwnerMuzzleSlack && (TraceHitZones.CollisionOf(this) is not { } world ||
+            world.FastTrace(claimed, hand) || (Instigator is SBasePawn pawn && OwnerCallGuard.Sees(pawn, claimed))))
+        {
+            XLevel.GetService<IOwnerCallWatch>()?.Measured(check, off);
+            return claimed;
+        }
+
+        OwnerCallGuard.Refuse(this, check);
+        return hand;
     }
 
     /// <summary>What one shot takes from the spy's battery.</summary>

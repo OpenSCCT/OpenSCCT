@@ -129,6 +129,22 @@ public partial class SGadTorche
         SetTimer(Time, false);
     }
 
+    /// <summary>
+    /// A remote owner's flicker report. It can make a flicker longer, never shorter: the server's own chaff or shock
+    /// must run out first (an OpenSCCT check).
+    /// </summary>
+    internal void ReceiveOwnerMalfunction(float Time)
+    {
+        float left = IsInState(s_Malfunction.Instance.Name) ? TimerRate - TimerCounter : 0f;
+        if (Time <= 0f || Time < left)
+        {
+            OwnerCallGuard.Refuse(this, OwnerCheck.Torch);
+            return;
+        }
+
+        Malfunction(Time);
+    }
+
     /// <summary>The script tick runs the native placement every tick on every machine (rule 7).</summary>
     [Uc("SBase.SGadTorche.Tick", Sha1 = "2444ae6ce3111652a6d94b746a914a22a57ae2bd")]
     [PortOf("uc:SBase.SGadTorche:Tick", Spec = "spec/equipment/merc-flashlight.md#rules")]
