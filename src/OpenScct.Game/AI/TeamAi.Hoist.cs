@@ -223,7 +223,7 @@ public sealed partial class TeamAi
     private void BeginAwaitHoist(SBasePawn mate, float now)
     {
         OrderRequester = null;
-        _orderDoors = null;
+        _doors?.Reset();
         _boostLedge = null;
         _follower?.Clear();
         _boosted = null;

@@ -24,7 +24,7 @@ public sealed partial class TeamAi
     /// </summary>
     private bool SupplyTime(float now)
     {
-        if (_bot.Difficulty.Teamwork < TeamAiK.SupplyTeamwork || now - _bot.HurtAt < TeamAiK.SupplyQuietSeconds) return false;
+        if (_bot.Teamwork < TeamAiK.SupplyTeamwork || now - _bot.HurtAt < TeamAiK.SupplyQuietSeconds) return false;
         if (Goal is not (TeamGoal.Refill or TeamGoal.Give) &&
             _doneGoal is TeamGoal.Refill or TeamGoal.Give && now - _doneAt < TeamAiK.SupplyRestSeconds) return false;
         foreach (AiContact c in _bot.Memory.Contacts)
@@ -131,7 +131,7 @@ public sealed partial class TeamAi
         LookAt(pawn, helper.Location, ref plan);
         int yaw = NavFollower.YawTo(pawn.Location, helper.Location);
         if (pawn is SPawnAttaque && NavFollower.YawError(pawn.Rotation.Yaw & 0xFFFF, yaw) > TeamAiK.BodyFacingTolerance &&
-            NavFollower.Horizontal(helper.Location - pawn.Location) > TeamAiK.MenuBackOff)
+            NavFollower.Horizontal(helper.Location - pawn.Location) > TeamAiK.MenuClosest)
         {
             plan.Tolerance = 2500;
             plan.Keys.BT_Up = 1;

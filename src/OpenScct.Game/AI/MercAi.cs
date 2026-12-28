@@ -396,7 +396,7 @@ public sealed partial class MercAi : AiBrain
         foreach (AiContact c in Bot.Memory.Contacts)
         {
             if (!c.BodyVisible && now - c.LastConfirmedAt < MercAiK.FallSeenSeconds && c.Pose is { Alive: true, Downed: false } &&
-                c.Pawn is SPawnAttaque { bLyingOnGround: true, Health: > 0, GlassEffect: 0 } fell &&
+                c.Pawn is SBasePawn { bLyingOnGround: true, Health: > 0 } fell and not SPawnAttaque { GlassEffect: not 0 } &&
                 (fell.Location - Pawn.Location).Size() < MercAiK.FallSeenRange &&
                 World.LineOpen(AiSight.Eye(Pawn), fell.Location) && !World.SmokeBetween(AiSight.Eye(Pawn), fell.Location))
             {
@@ -408,7 +408,7 @@ public sealed partial class MercAi : AiBrain
                 return fell;
             }
 
-            if (c.BodyVisible && c.Pose is { Alive: true, Downed: true } pose && c.Pawn is SPawnAttaque spy &&
+            if (c.BodyVisible && c.Pose is { Alive: true, Downed: true } pose && c.Pawn is SBasePawn spy &&
                 (pose.Position - Pawn.Location).Size() < bestD)
             {
                 bestD = (pose.Position - Pawn.Location).Size();
@@ -425,7 +425,7 @@ public sealed partial class MercAi : AiBrain
         // A body made out for a moment and lost in the dark stays where it lay.
         foreach (AiContact c in Bot.Memory.Contacts)
         {
-            if (_downed is null && !c.Visible && c.Pose is { Alive: true, Downed: true } && c.Pawn is SPawnAttaque spy && c.Confidence > 0f &&
+            if (_downed is null && !c.Visible && c.Pose is { Alive: true, Downed: true } && c.Pawn is SBasePawn spy && c.Confidence > 0f &&
                 now - c.PoseTime < MercAiK.FallSeenSeconds && (c.Position - Pawn.Location).Size() < MercAiK.FallSeenRange)
             {
                 _downedSeenAt = c.PoseTime;
@@ -443,6 +443,7 @@ public sealed partial class MercAi : AiBrain
     /// <summary>A terminal being hacked, as the merc HUD's objective radar shows it (the trigger's replicated state).</summary>
     private SComputerObjectiveTrigger? HackAlert()
     {
+        if (World.FreeForAll) return null;
         SComputerObjectiveTrigger? best = null;
         float bestD = float.MaxValue;
         foreach (SComputerObjectiveTrigger t in World.Terminals)
@@ -467,6 +468,8 @@ public sealed partial class MercAi : AiBrain
                     if (mate < float.MaxValue) d -= mate;
                 }
 
+                // A person of the team is on his way to that one.
+                if (World.IsHumanTarget(t, 1)) d += 3000f;
                 if (d < bestD)
                 {
                     bestD = d;
@@ -732,7 +735,7 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
-        if (c.BodyVisible && c.Pose is { Downed: true } && c.Pawn is SPawnAttaque down)
+        if (c.BodyVisible && c.Pose is { Downed: true } && c.Pawn is SBasePawn down)
         {
             // He went down in front of the merc (an elbow, a charge, a spin): finish him.
             _downed = down;
@@ -1029,7 +1032,8 @@ public sealed partial class MercAi : AiBrain
     /// </summary>
     private bool TerminateReady(AiObservedPose spy)
     {
-        if (Pawn is not SPAWNDEFENSE me || !spy.Finishable || !spy.Alive || me.Physics != EPhysics.PHYS_Walking ||
+        // Use on a sleeping rival in a deathmatch would revive him: he is shot.
+        if (World.FreeForAll || Pawn is not SPAWNDEFENSE me || !spy.Finishable || !spy.Alive || me.Physics != EPhysics.PHYS_Walking ||
             !Pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal) ||
             (Pc.IManager?.HasUsableInteractions() ?? false) || me.bStickyShocking)
         {
@@ -1255,6 +1259,7 @@ public sealed partial class MercAi : AiBrain
     /// <summary>A living team mate within <paramref name="clearance"/> of the segment, or of its end (the charge's path and its victim).</summary>
     private bool MateNearLine(FVector from, FVector to, float clearance)
     {
+        if (World.FreeForAll) return false;
         FVector d = to - from;
         float len2 = d.SizeSquared();
         foreach (SPAWNDEFENSE mate in World.Level.DynamicActors<SPAWNDEFENSE>())
@@ -1277,6 +1282,7 @@ public sealed partial class MercAi : AiBrain
     /// <summary>A living team mate within the spin's clearance.</summary>
     private bool MateNear(SPAWNDEFENSE merc)
     {
+        if (World.FreeForAll) return false;
         foreach (SPAWNDEFENSE mate in World.Level.DynamicActors<SPAWNDEFENSE>())
         {
             if (!ReferenceEquals(mate, merc) && mate.Health > 0 && (mate.Location - merc.Location).Size() < AiK.MercSpinClearance)
@@ -1290,6 +1296,7 @@ public sealed partial class MercAi : AiBrain
 
     private bool TeammateInTheWay(FVector target)
     {
+        if (World.FreeForAll) return false;
         FVector eye = AiSight.Eye(Pawn);
         FVector d = target - eye;
         float len2 = d.SizeSquared();
@@ -1637,7 +1644,7 @@ public sealed partial class MercAi : AiBrain
             AiSight.InView(c.Position - eye, Pc.Rotation, Pc.FovAngle) && World.LineOpen(eye, c.Position) && !World.SmokeBetween(eye, c.Position);
     }
 
-    private bool EmfAllowed => Difficulty.UsesGadgets && Pc.GameReplicationInfo is not { bAvlb_MERC_EMFVision: false };
+    private bool EmfAllowed => !World.FreeForAll && Difficulty.UsesGadgets && Pc.GameReplicationInfo is not { bAvlb_MERC_EMFVision: false };
 
     private float _emfUntil = -100f, _emfNext;
 

@@ -134,10 +134,18 @@ public sealed partial class OnlineServer
         public bool ChangeTeam(PlayerController controller, byte team)
         {
             var row = server._players.Find(p => p.IsBot && ReferenceEquals(server._bots?.ControllerOf(p.Id), controller));
-            if (row is null || !server._bots!.ChangeTeam(row.Id, team)) return false;
-            row.Team = SidesSwapped(server.Host) ? (byte)(1 - team) : team;
+            if (row is null) return false;
+            // He becomes the bot with the free number over there: its skill, style, kit and look, under his own name.
+            (byte oldTeam, int oldNumber) = (row.Team, row.BotNumber);
             row.BotNumber = 0;
+            row.Team = SidesSwapped(server.Host) ? (byte)(1 - team) : team;
             row.BotNumber = server.FreeBotNumber(row.Team);
+            if (!server._bots!.ChangeTeam(server.BotFor(row, server.Host) with { Team = team }))
+            {
+                (row.Team, row.BotNumber) = (oldTeam, oldNumber);
+                return false;
+            }
+
             if (controller.PlayerReplicationInfo is { } pri)
             {
                 CosmeticLook look = server.BotLineup[team, row.BotNumber].Look;

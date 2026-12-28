@@ -15,6 +15,7 @@ public sealed partial class MercAi
 
     private SBombTargetObjectiveTrigger? ArmedBomb()
     {
+        if (World.FreeForAll) return null;
         SBombTargetObjectiveTrigger? best = null;
         float distance = float.MaxValue;
         NavGraph graph = Follower.Graph;
@@ -72,6 +73,7 @@ public sealed partial class MercAi
     private bool BombIsMine(SBombTargetObjectiveTrigger bomb)
     {
         if (Difficulty.Teamwork <= .3f || CanShootBomb(bomb)) return true;
+        if (World.IsHumanTarget(bomb, 1)) return false;
         float mine = (bomb.Location - Pawn.Location).Size();
         foreach (AiController mate in World.Bots)
         {

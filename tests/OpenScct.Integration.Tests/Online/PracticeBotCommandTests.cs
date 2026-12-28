@@ -5,6 +5,7 @@ using OpenScct.Bots;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.AI;
+using OpenScct.Game.Equipment;
 using OpenScct.Game.SBase;
 using OpenScct.Game.Svm;
 using OpenScct.Net;
@@ -160,5 +161,56 @@ public sealed class PracticeBotCommandTests
         rig.RunUntil(() => false, 1);
         Assert.InRange((respawning.Pawn.Location - respawnPosition).Size(), 0, 0.1f);
         Assert.Equal(0, respawning.bFire | respawning.bUsing | respawning.BT_Up | respawning.BT_Left);
+    }
+
+    /// <summary>A moved bot becomes the bot with its new number over there: skill, style and kit, not only the look.</summary>
+    [Fact]
+    public void AMovedBotPlaysAsTheBotOfItsNewSide()
+    {
+        Assert.SkipWhen(WalkerRig.Maps.FindFolder(MapCatalog.TestBox) is null, "TestBox content required.");
+        var settings = OnlineRig.Settings(MapCatalog.TestBox) with
+        {
+            Dedicated = false, HostKey = "k", AutoLaunch = false, MaxPlayers = 8,
+            Bots = OnlineServerBots.Factory(new AiNavCache(string.Empty)),
+        };
+        settings = settings with { Setup = settings.Setup with { Practice = true, MaxPlayers = 8, BotSkill = AiSkill.Normal } };
+        var clock = new VirtualClock();
+        var network = new SimLinkNetwork(clock, 982, SimLinkProfile.A);
+        using var rig = new OnlineRig(new OnlineServer(network.Bind("server"), settings, 0), clock);
+        OnlineClient host = rig.Add(new OnlineClient(JoinTarget.Custom("Practice", () => network.Bind("Host"), "server"),
+            OnlineRig.ClientSettings("Host", 0) with { HostKey = "k" }, rig.Now));
+        Assert.True(rig.RunUntil(() => host.State == OnlineClientState.Lobby && host.Lobby.Players.Count == 1, 10));
+        const string mask = "SBase.SGadGasMask", smoke = "SBase.SGadSmokeGrenade";
+        host.SetBotLineup(BotLineup.Empty
+            .With(new BotProfile(0, 1) { Skill = AiSkill.Easy, Style = AiStyle.Patient, GadgetText = smoke })
+            .With(new BotProfile(1, 1) { Skill = AiSkill.Expert, Style = AiStyle.Aggressive, Weapon = MercPrimarySelection.Shotgun, GadgetText = mask }));
+        Assert.True(rig.RunUntil(() => rig.Server.BotLineup.Customized.Count == 2, 5));
+        host.Launch();
+        Assert.True(rig.RunUntil(() => host.State == OnlineClientState.Match && host.Session?.LocalPlayer?.Pawn is not null, 20));
+        host.Chat("!addbot spy");
+        Assert.True(rig.RunUntil(() => rig.Server.RoundBots is OnlineServerBots { Bots.Count: 1 }, 10));
+        AiController bot = ((OnlineServerBots)rig.Server.RoundBots!).Bots[0];
+        string name = bot.Controller.PlayerReplicationInfo!.PlayerName;
+        Assert.Equal((AiSkill.Easy, AiStyle.Patient), (bot.Difficulty.Skill, bot.Personality.Style));
+        Assert.True(Carries(bot, smoke));
+
+        host.Chat("!botteam spy merc");
+        Assert.True(rig.RunUntil(() => bot.Controller.Pawn is SPAWNDEFENSE, 5));
+        Assert.Equal((AiSkill.Expert, AiStyle.Aggressive), (bot.Difficulty.Skill, bot.Personality.Style));
+        Assert.IsType<SWeaponDefense_Shotgun>(bot.Controller.SBPawn!.MyWeapon);
+        Assert.True(Carries(bot, mask));
+        Assert.Equal(name, bot.Controller.PlayerReplicationInfo!.PlayerName);
+
+        host.Chat("!botteam merc spy");
+        Assert.True(rig.RunUntil(() => bot.Controller.Pawn is SPawnAttaque, 5));
+        Assert.Equal((AiSkill.Easy, AiStyle.Patient), (bot.Difficulty.Skill, bot.Personality.Style));
+        Assert.True(Carries(bot, smoke));
+
+        static bool Carries(AiController bot, string gadget)
+        {
+            for (SGadget? g = bot.Controller.SBPawn!.MyGadget; g is not null; g = g.MyGadget)
+                if (("SBase." + g.GetType().Name) == gadget) return true;
+            return false;
+        }
     }
 }

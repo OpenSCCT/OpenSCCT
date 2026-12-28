@@ -72,6 +72,24 @@ public static class TeamAiK
     /// <summary>A downed mate is not walked to while an enemy is believed within this of him (uu).</summary>
     public const float ReviveDangerRange = 800f;
 
+    /// <summary>A mate lying this near is picked up even while an alarm calls (uu).</summary>
+    public const float BesideRange = 300f;
+
+    /// <summary>A bot without any teamwork takes this long to leave its business for a mate (s).</summary>
+    public const float HelpDelaySeconds = 2.2f;
+
+    /// <summary>A mate who walks is planned to again this often (s).</summary>
+    public const float ReplanSeconds = 0.4f;
+
+    /// <summary>Stopped by the mate's own body for this long the bot backs off him, for this long at most (s).</summary>
+    public const float PressOnSeconds = 1f, StepBackSeconds = 1.2f;
+
+    /// <summary>With no room to back off he steps at the mate slowly, up to this near him (uu).</summary>
+    public const float CloseStep = 100f;
+
+    /// <summary>A merc believed this near makes a spy go low in the dark (uu).</summary>
+    public const float SneakRange = 1400f;
+
     /// <summary>How far the bot goes to climb on a ready mate.</summary>
     public const float ClimbRange = 1500f;
 
@@ -222,8 +240,15 @@ public sealed partial class TeamAi
             return false;
         }
 
+        if (_bot.World.FreeForAll)
+        {
+            // Everyone on this side is a rival: nobody is helped or waited for.
+            if (Goal != TeamGoal.None) CallOff();
+            return false;
+        }
+
         if (_follower is null || !ReferenceEquals(_follower.Graph, _bot.World.NavFor(pawn is SPawnAttaque)))
-            _follower = new NavFollower(_bot.World, pawn is SPawnAttaque);
+            _follower = Follow(new NavFollower(_bot.World, pawn is SPawnAttaque), pawn is SPawnAttaque);
         if (pawn.Physics is EPhysics.PHYS_OnPipe or EPhysics.PHYS_OnLadder)
         {
             // Finish the climb with the follower that planned it. A new team goal can wait for the landing.
@@ -291,6 +316,12 @@ public sealed partial class TeamAi
 
     private void Choose(SBasePawn pawn, float now)
     {
+        bool busy = WorkFirst(pawn, now);
+        if (busy && Goal != TeamGoal.None && !AtTheBody(pawn))
+        {
+            CallOff();
+        }
+
         if (now - _gaveUpAt < TeamAiK.GoalCooldown * 3f)
         {
             return;
@@ -303,23 +334,22 @@ public sealed partial class TeamAi
         // is already inside (the menu, a co-op move) is finished first (the decision is not made while committed).
         if (danger && Goal is not (TeamGoal.None or TeamGoal.Revive))
         {
-            Goal = TeamGoal.None;
-            _target = null;
-            _follower?.Clear();
+            CallOff();
         }
 
         // A revive under way is called off the same way when a merc turns up at the body.
         if (Goal == TeamGoal.Revive && _target is { } reviving && (reviving.Location - pawn.Location).Size() >= 150f &&
             EnemyBelievedNear(reviving.Location, TeamAiK.ReviveDangerRange))
         {
-            Goal = TeamGoal.None;
-            _target = null;
-            _follower?.Clear();
+            CallOff();
         }
 
         TeamGoal best = TeamGoal.None;
         SBasePawn? bestTarget = null;
         float bestScore = 0f;
+        float range = HelpRange, healBelow = HealBelow;
+        // Going for the goal he has is not weighed against his own business again.
+        float work = Goal == TeamGoal.None ? Work(pawn) : 0f;
         foreach (SBasePawn mate in _bot.World.Level.DynamicActors<SBasePawn>())
         {
             if (mate.bDeleteMe || ReferenceEquals(mate, pawn) || mate.SPawnType != pawn.SPawnType || mate.Health <= 0)
@@ -328,11 +358,12 @@ public sealed partial class TeamAi
             }
 
             float d = (mate.Location - pawn.Location).Size();
+            if (busy && (spy || d >= TeamAiK.BesideRange)) continue;
             // A downed mate with a merc believed beside him is bait: the revive waits until the merc has moved off
             // (he is looked for again every decision), unless the bot is already at the body.
-            Consider(TeamGoal.Revive, mate, mate.bLyingOnGround && mate.bSleeping && d < TeamAiK.HelpRange &&
+            Consider(TeamGoal.Revive, mate, mate.bLyingOnGround && mate.bSleeping && d < range &&
                 (d < 150f || !EnemyBelievedNear(mate.Location, TeamAiK.ReviveDangerRange)), 1.2f, d);
-            if (danger)
+            if (danger || busy)
             {
                 continue;
             }
@@ -347,8 +378,8 @@ public sealed partial class TeamAi
             // or falling is left until he walks again (a bot sent after a hanging mate hung beside him).
             int full = SHealMateInteraction.DefaultHealth(mate);
             bool onFeet = mate.Physics == EPhysics.PHYS_Walking && !mate.bLyingOnGround;
-            Consider(TeamGoal.Unspy, mate, mate.bSpyBulletOn && onFeet && d < TeamAiK.HelpRange, 0.75f, d);
-            Consider(TeamGoal.Heal, mate, mate.Health < full * TeamAiK.HealBelow && onFeet && d < TeamAiK.HelpRange,
+            Consider(TeamGoal.Unspy, mate, mate.bSpyBulletOn && onFeet && d < range, 0.75f, d);
+            Consider(TeamGoal.Heal, mate, mate.Health < full * healBelow && onFeet && d < range,
                 0.6f + (0.4f * (1f - (mate.Health / (float)Math.Max(1, full)))), d);
             ConsiderSupplies(mate, onFeet, d);
             if (spy && pawn.Physics == EPhysics.PHYS_Walking)
@@ -360,6 +391,11 @@ public sealed partial class TeamAi
         }
 
         if (best == Goal && ReferenceEquals(bestTarget, _target))
+        {
+            return;
+        }
+
+        if (!Noticed(best, bestTarget, now))
         {
             return;
         }
@@ -392,9 +428,11 @@ public sealed partial class TeamAi
                 return;
             }
 
-            // Teamwork weighs the will to help; nearer mates first.
-            float s = score * (0.5f + 0.5f * _bot.Difficulty.Teamwork) * (1f - (0.25f * SvmMath.Min(1f, d / TeamAiK.HelpRange)));
-            if (s > bestScore)
+            // Teamwork weighs the will to help against his own business; nearer mates first. A mate who holds a boost
+            // for him or waits for one has asked: that is answered.
+            float s = Will(score, d);
+            bool asked = goal is TeamGoal.ClimbBoost or TeamGoal.ClimbHoist or TeamGoal.OfferBoost;
+            if (s > bestScore && (asked || s > work))
             {
                 best = goal;
                 bestTarget = mate;
@@ -402,6 +440,10 @@ public sealed partial class TeamAi
             }
         }
     }
+
+    /// <summary>He stands at the mate he came to revive: that is finished whatever else happens.</summary>
+    private bool AtTheBody(SBasePawn pawn) => Goal == TeamGoal.Revive && _target is { } mate &&
+        (mate.Location - pawn.Location).SizeSquared() < TeamAiK.BesideRange * TeamAiK.BesideRange;
 
     /// <summary>An enemy the bot believes (confidence over 0.5) within <paramref name="range"/> of <paramref name="at"/>.</summary>
     private bool EnemyBelievedNear(FVector at, float range)
@@ -505,7 +547,7 @@ public sealed partial class TeamAi
         _stuckSince = -1f;
         _readySince = -1f;
         OrderRequester = null;
-        _orderDoors = null;
+        _doors?.Reset();
         _boostLedge = null;
         _boosted = null;
         _doneGoal = Goal;
@@ -514,6 +556,30 @@ public sealed partial class TeamAi
         Goal = TeamGoal.None;
         _target = null;
         _pressedCoop = false;
+        _follower?.Clear();
+    }
+
+    /// <summary>A new life, or none: nothing of the last one's team play is carried on.</summary>
+    internal void Reset()
+    {
+        Goal = TeamGoal.None;
+        _target = null;
+        OrderRequester = null;
+        _doors?.Reset();
+        _needGoal = TeamGoal.None;
+        _needFor = null;
+        _boostLedge = null;
+        _boosted = null;
+        _doneTarget = null;
+        _offerFor = null;
+        _doneGoal = TeamGoal.None;
+        _doneAt = _failedPlanAt = _lastUse = -10f;
+        _gaveUpAt = _holdSince = _holdRestUntil = _stepBackUntil = _noRoomUntil = -100f;
+        _pressedOnSince = _heldUpSince = -1f;
+        _offerWatch = _stuckSince = _readySince = _pressSince = -1f;
+        _pressedCoop = _menuDownHeld = _backingOff = _gave = _thrown = _hoisted = false;
+        _nextDecision = 0f;
+        _mateHealth.Clear();
         _follower?.Clear();
     }
 
@@ -621,6 +687,13 @@ public sealed partial class TeamAi
             return false;
         }
 
+        // The menu that is open now may be the switch of a door on the way: the door has the keys until it is open.
+        if (_doors is { Busy: true } && _follower is { HasGoal: true, Failed: false } way)
+        {
+            MoveTo(pawn, way.Goal, now, ref plan);
+            return true;
+        }
+
         bool wanted = slot switch
         {
             0 => PackHoldsMine(pawn, mate),
@@ -724,6 +797,8 @@ public sealed partial class TeamAi
         float d = NavFollower.Horizontal(fromMate);
         if (along < TeamAiK.MenuStandOff * 0.5f || across > TeamAiK.MenuLaneWidth)
         {
+            if (StepBackFrom(pawn, mate, d, now, ref plan)) return true;
+
             // No route to the staging point (the graph can miss a narrow way a body still fits through): straight at
             // the mate while the line is open, which brings the staging point into an open line too.
             if (!MoveTo(pawn, Floor(staging, mate), now, ref plan) && WalkStraight(pawn, Floor(mate.Location, mate), ref plan))
@@ -765,6 +840,19 @@ public sealed partial class TeamAi
             {
                 return true;
             }
+        }
+
+        if (_backingOff && NoRoomBehind(pawn, now))
+        {
+            // His back is to a wall: a slow step at the mate turns the body as well.
+            _backingOff = false;
+        }
+
+        if (bodyAway && now < _noRoomUntil)
+        {
+            plan.Keys.BT_Up = d > TeamAiK.CloseStep ? (byte)1 : (byte)0;
+            plan.Keys.FastSpeed = false;
+            return true;
         }
 
         if (_backingOff)
@@ -999,6 +1087,14 @@ public sealed partial class TeamAi
     {
         NavFollower f = _follower!;
         bool moved = !f.HasGoal || NavFollower.Horizontal(f.Goal - floor) > 48f || MathF.Abs(f.Goal.Z - floor.Z) > 60f;
+        // A mate on the move is followed along the last route for a moment, not planned to anew every tick.
+        // A door that is being opened is opened first.
+        if (moved && f is { HasGoal: true, Failed: false, Arrived: false } && (_doors is { Busy: true } ||
+            now - _plannedAt is >= 0f and < TeamAiK.ReplanSeconds && (f.Goal - floor).SizeSquared() < 300f * 300f))
+        {
+            moved = false;
+        }
+
         if (moved || f.Failed)
         {
             if (!moved && now - _failedPlanAt < 1.5f)
@@ -1006,16 +1102,26 @@ public sealed partial class TeamAi
                 return WalkStraight(pawn, floor, ref plan);
             }
 
-            if (!f.SetGoal(pawn, floor))
+            // The tick's budget is spent: the plan waits, a few ticks at most.
+            if (_bot.World.BudgetSpent && _planWaits < AiK.PlanWaitTicks)
+            {
+                _planWaits++;
+                return true;
+            }
+
+            _planWaits = 0;
+            _plannedAt = now;
+            bool spy = pawn is SPawnAttaque;
+            if (!f.SetGoal(pawn, floor, spy ? _bot.Difficulty.Stealth : 0f, spy ? Danger() : null))
             {
                 _failedPlanAt = now;
                 return WalkStraight(pawn, floor, ref plan);
             }
         }
 
-        if (_orderDoors?.Steer(now, ref plan) == true) return true;
+        if (_doors?.Steer(now, ref plan) == true) return true;
 
-        NavCommand c = f.Steer(pawn, now, Pc.Rotation.Yaw & 0xFFFF, sneak: false);
+        NavCommand c = f.Steer(pawn, now, Pc.Rotation.Yaw & 0xFFFF, Sneaks(pawn, now));
         plan.Keys = c.Keys;
         plan.Yaw = c.Yaw ?? plan.Yaw;
         plan.Tolerance = c.Tolerance;
