@@ -990,12 +990,14 @@ public sealed partial class NetConnection : INetObjectMap
     /// <summary>Reliable bunches not sent yet, in the order they were made.</summary>
     private readonly Queue<ReliableBunch> _held = new();
 
+    internal int HeldBunches => _held.Count;
+
     /// <summary>The budget is spent for longer than a tenth of a second and by more than two packets.</summary>
     private bool DeepInDebt => !IsLocal && _recorder is null && _driver.PacesResends &&
         _driver.DebtOf(this) + ((_body.NumBits + 7) >> 3) > Math.Max(2 * _driver.MaxPacketBytes, _driver.RateOf(this) / 10);
 
     /// <summary>The next bunch of this channel is close enough behind its oldest unacknowledged one for the other side to keep.</summary>
-    private bool WindowOpen(Channel channel) => channel.NumOutRec <= 1 ||
+    private bool WindowOpen(Channel channel) =>
         ReliableSeqDiff((OutReliable[channel.ChIndex] + 1) & (K.MAX_CHSEQUENCE - 1), OldestUnacked(channel)) < K.ReliableWindow;
 
     private long _heldCredit;
@@ -1046,7 +1048,8 @@ public sealed partial class NetConnection : INetObjectMap
     {
         for (int i = 0; i < _reliableOut.Count; i++)
         {
-            if (ReferenceEquals(_reliableOut[i].Channel, channel)) return _reliableOut[i].ChSequence;
+            // By index: a reused one carries the numbering of the channel before it on.
+            if (_reliableOut[i].Channel.ChIndex == channel.ChIndex) return _reliableOut[i].ChSequence;
         }
 
         return OutReliable[channel.ChIndex];
