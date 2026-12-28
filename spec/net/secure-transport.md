@@ -16,7 +16,7 @@ Code: `src/OpenScct.Net/Transport` (`SecureHandshake`, `PacketCipher`, `SecureLi
 | sits between a player and a listed host | cannot: the master names the host's key and the game takes no other |
 | sits between a player and an address the player typed, or a LAN game | can, on the first visit. The game notes the key and its connect log says when it changed |
 | records traffic and steals the host's key later | cannot read the recording: every connection has new keys |
-| sends hellos with forged addresses | gets an answer about a tenth as long as his packet, and no memory or arithmetic is spent |
+| sends hellos with forged addresses | gets an answer about a ninth as long as his packet, and no memory or arithmetic is spent |
 | sits on the way and drops packets | can stop the game. No protocol prevents that |
 
 The master is trusted to name the right key. Its HTTPS protects the answer. Server info queries, LAN search, the master's
@@ -72,6 +72,9 @@ mapping, IPv6 addresses, a punched address and the relay. The client says hello 
 first answer wins. Direct paths have 0.6 s of a start before the relay, or none when the master knows that the host is
 only reachable through the relay.
 
+A master from before the keys and further addresses works as well (`OldMasterTests`, with `SVM_OLD_MASTER` naming that
+release's `svm-master.dll`). Players then take the key that comes.
+
 Then the client probes the other paths: four times a second for ten seconds, once a second for two minutes while the relay
 is in use, every 15 s after that. It moves
 
@@ -84,7 +87,7 @@ that address first. It sends the game there only after the answer. Until then th
 
 ## Other versions
 
-The first five bits of every kind are a value LiteNetLib does not use, so older builds ignore these packets.
+The low five bits of every kind are a value LiteNetLib does not use, so older builds ignore these packets.
 
 - An old game asks a new server with LiteNetLib's request. It is told that its version differs, or it gets in far
   enough for its login to be answered that way. Four such connections at most, two for one address.

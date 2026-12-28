@@ -21,7 +21,7 @@ public sealed class RetiredWeaponCompatibilityTests
     }
 
     /// <summary>Two builds join each other only while this value is the same. A deliberate change of the network
-    /// layout updates it, and says which releases can no longer join. svm-net/0.8 (a shorter packet header) shuts out
+    /// layout updates it, and says which releases can no longer join. svm-net/0.8 (a shorter packet header, encrypted connections) shuts out
     /// every release up to 0.8.173.</summary>
     [Fact]
     public void TheNetworkLayoutChangesOnlyOnPurpose() =>

@@ -57,6 +57,9 @@ internal sealed class NatBox : ITestWire, IDisposable
     /// <summary>The port of the transport behind the router.</summary>
     public int InsidePort { get; set; }
 
+    /// <summary>The line is down: nothing gets in or out.</summary>
+    public bool Cut { get; set; }
+
     /// <summary>The router forgets its ports and gives new ones, as after a restart or a change of network.</summary>
     public void Rebind()
     {
@@ -154,7 +157,7 @@ internal sealed class NatBox : ITestWire, IDisposable
 
     private void Post(UdpClient by, IPEndPoint to, byte[] data)
     {
-        if (_random.NextDouble() >= _loss)
+        if (!Cut && _random.NextDouble() >= _loss)
         {
             _queue.Enqueue((by, to, data), (Environment.TickCount64 + _delayMs, _order++));
         }
