@@ -360,6 +360,17 @@ more is added. All of them are tested with the builder's rules (`NavBuilder.Hops
 `local/test-results/ai/objective-reach.txt`, and fails when a side reaches none of a mode. `SVM_REACH_MAPS=all` looks at
 every converted map.
 
+#### Changing the route on the way
+
+- `AiWorld.WayCost` adds the state of the map to every plan: 3000 uu per node in a running hazard, about 1 s for a shut
+  door that opens by itself, about 5 s for one with a switch.
+- Every 0.5 s a walker compares the next 40 steps with what they cost when they were planned (`AiBrain.Danger.cs`). When
+  500 uu have been added for 1.5 s, another route is searched. A route is kept for 3 s at least.
+- The old path is walked until the new one is found. The same holds for a goal that moved less than 600 uu.
+- Standing in one place for 3 s counts as stuck even when the goal keeps moving. Places avoided are forgotten after 60 s.
+  Earlier troubles no longer count once the walker is 300 uu further. After 6 plans in a row, or 20 for one goal, he gives up.
+- A door's switch is looked for with one sweep of 3000 uu and a few searches. It waits a tick when the budget is spent.
+
 #### Lifts
 
 `NavLift.Find` looks for cabins when a match starts: every `SLift`, and every plain `Mover` that a switch toggles between
@@ -933,9 +944,9 @@ test bot (`RouteAi`), and a path search made at once when all four of a side's s
   it; a server bot draws none, so the bot changes to the view after the flight time. The bot turns the cam
   through the mouse input within the cam's limits.
 - **Map changes at run time**: the graphs use the GE activation mask at the start and the static geometry; doors are
-  planned as open and handled on the way (`DoorAi`); other map events that open routes are not followed.
-- **Hazards on a route**: the bots know what a fan or gas switch does, but their routes do not avoid a hazard that is
-  on. A spy bot can walk into running vent fans.
+  planned as open at a price and handled on the way (`DoorAi`). A door that stands open when the match starts has no price
+  when it shuts later.
+- **Hazards on a route**: a running fan or gas volume is walked round. Where there is no other way a bot still walks in.
 - **Spawn floors**: on MIS02 the merc bots can wedge on the sloped floor of their base for a whole round (seen on some
   seeds with the errands switched off too).
 - **Sticky cams** are not picked up again by spy bots.

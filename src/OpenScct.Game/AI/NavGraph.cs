@@ -469,6 +469,9 @@ public sealed class NavGraph
         }
 
         internal int PenaltyCalls;
+
+        /// <summary>The penalty the search was told for node <paramref name="n"/>.</summary>
+        internal float PenaltyAt(int n) => Penalty is not null && PenaltyStamp![n] == Mark ? Penalties![n] : 0f;
     }
 
     private readonly System.Threading.ThreadLocal<PathSearch> _sync = new(() => new PathSearch());
@@ -572,6 +575,7 @@ public sealed class NavGraph
             if (!open.TryDequeue(out int n, out float priority))
             {
                 search.Running = false;
+                t_expanded += expanded;
                 return true;
             }
 
@@ -579,6 +583,7 @@ public sealed class NavGraph
             {
                 search.Found = true;
                 search.Running = false;
+                t_expanded += expanded;
                 return true;
             }
 
@@ -589,7 +594,6 @@ public sealed class NavGraph
             }
 
             expanded++;
-            Expansions++;
             if (search.AllowPartial && left < search.ClosestLeft)
             {
                 search.Closest = n;
@@ -645,6 +649,7 @@ public sealed class NavGraph
             }
         }
 
+        t_expanded += expanded;
         return false;
     }
 
@@ -684,10 +689,14 @@ public sealed class NavGraph
     public float LastCost { get; private set; }
 
     /// <summary>
-    /// Nodes every search on this graph has expanded so far (paths and cost sweeps): what a search costs, whatever
-    /// the map. <see cref="AiWorld.BudgetSpent"/> meters a tick with it.
+    /// Nodes that searches of this thread have expanded, over all graphs: <see cref="AiWorld.BudgetSpent"/> meters a tick
+    /// with it. A match ticks on one thread, and the matches of a hub share their map's graphs. A count on the graph
+    /// had them spend each other's budget.
     /// </summary>
-    public long Expansions { get; private set; }
+    public static long ExpandedHere => t_expanded;
+
+    [ThreadStatic]
+    private static long t_expanded;
 
     /// <summary>
     /// Costs from <paramref name="from"/> to every node (Dijkstra, plain lengths), up to <paramref name="maxCost"/>;
@@ -779,6 +788,7 @@ public sealed class NavGraph
             if (!open.TryDequeue(out int n, out float c))
             {
                 sweep.Running = false;
+                t_expanded += expanded;
                 return true;
             }
 
@@ -788,7 +798,6 @@ public sealed class NavGraph
             }
 
             expanded++;
-            Expansions++;
             for (int e = _edgeStart[n]; e < _edgeStart[n + 1]; e++)
             {
                 if ((_edgeLink[e] >= 0 && badLinks is not null && badLinks.Contains(_edgeLink[e])) || (badEdges is not null && badEdges.Contains(e)))
@@ -806,6 +815,7 @@ public sealed class NavGraph
             }
         }
 
+        t_expanded += expanded;
         return false;
     }
 
