@@ -356,8 +356,8 @@ public sealed partial class NetConnection : INetObjectMap
     /// <summary>Sent packets not yet acknowledged or given up.</summary>
     public int PacketsInFlight => _inFlight;
 
-    /// <summary>Reliable bunches not yet acknowledged, over every channel.</summary>
-    public int ReliableBunchesInFlight => _reliableOut.Count;
+    /// <summary>Reliable bunches not yet acknowledged, over every channel, those waiting to be sent included.</summary>
+    public int ReliableBunchesInFlight => _reliableOut.Count + _held.Count;
 
     /// <summary>Wrapped difference of two packet sequence numbers.</summary>
     public static int SeqDiff(ushort a, ushort b) => (short)(ushort)(a - b);
@@ -959,24 +959,72 @@ public sealed partial class NetConnection : INetObjectMap
                 bunch.Writer.Buffer, bunch.Writer.NumBits);
         }
 
-        int chSequence = (OutReliable[channel.ChIndex] + 1) & (K.MAX_CHSEQUENCE - 1);
-        if (channel.NumOutRec > 0 && ReliableSeqDiff(chSequence, OldestUnacked(channel)) >= K.ReliableWindow)
-        {
-            _driver.Guards.Count(NetGuard.LinkReliableWindow);
-            Close("Outgoing reliable buffer overflow");
-            return -1;
-        }
-
-        OutReliable[channel.ChIndex] = chSequence;
-
         ReliableBunch rec = _reliablePool.Count > 0 ? _reliablePool.Pop() : new ReliableBunch((_maxPayloadBits + 7) >> 3);
         int bytes = bunch.Writer.NumBytes;
         bunch.Writer.Buffer.AsSpan(0, bytes).CopyTo(rec.Data);
         rec.Bits = bunch.Writer.NumBits;
         rec.Channel = channel;
-        rec.ChSequence = chSequence;
         rec.bOpen = bunch.bOpen;
         rec.bClose = bunch.bClose;
+        channel.NumOutRec++;
+
+        // Calls are sent whether or not there is budget. When a fight makes hundreds of them at once on a link that is
+        // full already, the rest wait here in order instead of in the router's queue. The end of the connection does not wait.
+        if (!(rec.bClose && channel.ChIndex == 0) && (_held.Count > 0 || DeepInDebt || !WindowOpen(channel)))
+        {
+            if (_held.Count >= K.MaxHeldBunches)
+            {
+                _driver.Guards.Count(NetGuard.LinkReliableWindow);
+                Close("Outgoing reliable buffer overflow");
+                return -1;
+            }
+
+            _driver.Guards.Count(NetGuard.LinkReliableHeld);
+            _held.Enqueue(rec);
+            return _outSeq;
+        }
+
+        return SendReliable(rec);
+    }
+
+    /// <summary>Reliable bunches not sent yet, in the order they were made.</summary>
+    private readonly Queue<ReliableBunch> _held = new();
+
+    /// <summary>The budget is spent for longer than a tenth of a second and by more than two packets.</summary>
+    private bool DeepInDebt => !IsLocal && _recorder is null && _driver.PacesResends &&
+        _driver.DebtOf(this) + ((_body.NumBits + 7) >> 3) > Math.Max(2 * _driver.MaxPacketBytes, _driver.RateOf(this) / 10);
+
+    /// <summary>The next bunch of this channel is close enough behind its oldest unacknowledged one for the other side to keep.</summary>
+    private bool WindowOpen(Channel channel) => channel.NumOutRec <= 1 ||
+        ReliableSeqDiff((OutReliable[channel.ChIndex] + 1) & (K.MAX_CHSEQUENCE - 1), OldestUnacked(channel)) < K.ReliableWindow;
+
+    private long _heldCredit;
+
+    /// <summary>What waits gets at most half of the budget, so other players keep moving while it drains.</summary>
+    private void SendHeld()
+    {
+        if (_held.Count == 0)
+        {
+            _heldCredit = 0;
+            return;
+        }
+
+        _heldCredit = Math.Min(_heldCredit + _driver.RateOf(this) * _driver.FrameMicros / 2_000_000, _driver.MaxPacketBytes);
+        while (_heldCredit > 0 && _held.Count > 0 && State != EConnectionState.USOCK_Closed && IsNetReady &&
+               WindowOpen(_held.Peek().Channel))
+        {
+            ReliableBunch rec = _held.Dequeue();
+            _heldCredit -= (rec.Bits + 7) >> 3;
+            SendReliable(rec);
+        }
+    }
+
+    private int SendReliable(ReliableBunch rec)
+    {
+        Channel channel = rec.Channel;
+        int chSequence = (OutReliable[channel.ChIndex] + 1) & (K.MAX_CHSEQUENCE - 1);
+        OutReliable[channel.ChIndex] = chSequence;
+        rec.ChSequence = chSequence;
         rec.Acked = false;
         rec.NeedsResend = false;
         rec.HasPreviousPacket = false;
@@ -991,7 +1039,6 @@ public sealed partial class NetConnection : INetObjectMap
             Array.Resize(ref _ackedScratch, _reliableOut.Count * 2);
         }
 
-        channel.NumOutRec++;
         return packetSeq;
     }
 
@@ -1231,6 +1278,12 @@ public sealed partial class NetConnection : INetObjectMap
         }
 
         SkipResolved();
+        ResendReliable(now, resend);
+        SendHeld();
+    }
+
+    private void ResendReliable(long now, long resend)
+    {
         if (_reliableOut.Count == 0)
         {
             return;

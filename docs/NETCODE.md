@@ -279,7 +279,9 @@ OpenSCCT additions, specified in [spec/net/modern-synchronization.md](../spec/ne
   for a dedicated server, which has none by default.
 - **Reliable data.** A reliable bunch without an acknowledgement after about one round trip goes again, also when no
   newer packet reports a loss. Up to 448 bunches of a channel may follow a missing one (`K.ReliableWindow`). At the
-  former 128 one lost packet in a fight of twelve ended honest connections.
+  former 128 one lost packet in a fight of twelve ended honest connections. When the budget is overspent by more than
+  a tenth of a second, new reliable bunches wait in order on the sending side (at most 4096, `K.MaxHeldBunches`)
+  instead of filling the router's queue.
 - **Counters.** `NetDriver.Guards` counts how often each limit acted. Play on a link that carries it leaves them at 0.
 
 ### Modern pawn synchronization (both profiles)

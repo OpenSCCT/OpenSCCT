@@ -124,8 +124,8 @@ and the payload length in bits.
 - Reliable bunches are numbered per channel index; the counters live on the connection, so a reopened
   index carries on numbering and a stale copy can never reopen a closed channel. They are kept until acked,
   resent when their packet is lost or its ack is overdue, and delivered in order: bunches ahead of a gap wait
-  inside the channel. A connection closes when `K.ReliableWindow` (448) bunches of one channel follow an
-  unacknowledged one.
+  inside the channel. At most `K.ReliableWindow` (448) bunches of one channel follow an unacknowledged
+  one. More wait at the sender. A connection closes when 4096 wait.
 - Unreliable bunches are handled as they arrive. Data for a channel that is not open is ignored, like UE2.
 - The first reliable bunch to arrive opens the channel, even when the open bunch itself is still on its way.
 - A channel closes with a reliable close bunch; its index is freed when the close is acked. New channels
