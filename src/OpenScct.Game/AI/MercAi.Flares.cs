@@ -48,6 +48,8 @@ public sealed partial class MercAi
             int slot = GadgetSlot<SGadFlareLauncher>(out SGadFlareLauncher? launcher);
             if (slot < 0 || launcher is not { Charge: not 0 } || now - launcher.LastUsed < launcher.RefireRate || !GrenadeWeaponReady() ||
                 !DarkPlace(now, out FVector spot) || !FlareAim(spot, launcher, out _)) return false;
+            // Only a place he can throw at counts for the pause between two looks from a post.
+            if (Goal == GGuard) _flareGuardNext = now + FlareGuardSeconds * Bot.Personality.Tempo;
             if (Bot.Random.FRand() >= MathF.Max(FlareLeastChance, Bot.Utility))
             {
                 _flareNext = now + FlarePassSeconds;
@@ -148,7 +150,6 @@ public sealed partial class MercAi
             if (!flying.bDeleteMe) return false;
         }
 
-        if (Goal == GGuard) _flareGuardNext = now + FlareGuardSeconds * Bot.Personality.Tempo;
         return true;
     }
 

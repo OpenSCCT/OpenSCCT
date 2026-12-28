@@ -24,15 +24,13 @@ public sealed partial class MercAi
     private readonly List<FVector> _smokeRim = new();
     private float _inSmokeSince = -1f;
     private FVector _smokeExit;
-    private float _smokeExitUntil = -100f;
+    private float _smokeExitUntil = -100f, _smokeSearchNext = -100f;
     private FVector _watchCloud, _watchSpot;
     private float _watchPickedAt = -100f, _rimAt = -100f;
     private int _rim;
 
-    /// <summary>Times he left a cloud, and clouds he took a watching place at (diagnostics).</summary>
-    public int SmokeExits { get; private set; }
-
-    public int SmokeWatches { get; private set; }
+    /// <summary>Searches of the floors round him (tests: a search costs up to 500 nodes).</summary>
+    internal int FloorSearches { get; private set; }
 
     /// <summary>
     /// The floor nearest on foot for which <paramref name="score"/> gives a number, lowest walk plus score first; null
@@ -41,6 +39,7 @@ public sealed partial class MercAi
     /// </summary>
     private FVector? NearFloor(float reach, Func<FVector, float?> score)
     {
+        FloorSearches++;
         NavGraph graph = Follower.Graph;
         int start = graph.NearestNode(Pawn.Location, Pawn.CollisionHeight);
         if (start < 0) return null;
@@ -110,18 +109,17 @@ public sealed partial class MercAi
         }
         else
         {
-            if (_inSmokeSince < 0f)
-            {
-                _inSmokeSince = now;
-                SmokeExits++;
-            }
+            if (_inSmokeSince < 0f) _inSmokeSince = now;
 
             // With the mask on, or for a couple of breaths, he may go for what is inside.
             if (now - _inSmokeSince < Bot.ReactionTime || SmokeWorthEntering && (Pawn.bGasMask || now - _inSmokeSince < 2.5f)) return false;
         }
 
-        if (now >= _smokeExitUntil || World.InSmoke(_smokeExit + new FVector(0f, 0f, 90f), 20f))
+        bool noExit = now >= _smokeExitUntil;
+        if (noExit && now < _smokeSearchNext) return false;
+        if (noExit || now >= _smokeSearchNext && World.InSmoke(_smokeExit + new FVector(0f, 0f, 90f), 20f))
         {
+            _smokeSearchNext = now + NoFloorSeconds;
             AiContact? near = _target ?? _investigating;
             FVector? out_ = NearFloor(1400f, floor => World.InSmoke(floor + new FVector(0f, 0f, 90f), SmokeEdge) ? null
                 : near is not null && (floor - near.Position).Size() < 350f ? 400f : 0f);
@@ -170,7 +168,6 @@ public sealed partial class MercAi
             _watchPickedAt = now;
             _rimAt = -100f;
             PickWatchSpot(c.Position);
-            SmokeWatches++;
         }
 
         if ((Feet - _watchSpot).Size() > 60f)

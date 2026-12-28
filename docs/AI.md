@@ -408,16 +408,20 @@ at the actual interaction point, and off-grid route endpoints require a clear fi
 | Merc goal | When | What |
 |---|---|---|
 | Defuse | an active planted bomb, unless a confirmed spy is within immediate melee range | stop pursuing distant spies, approach the bomb and select its normal removal interaction |
-| Finish | a spy it saw go down (lying, in sight or seen lying in the last 7 s; also one he had in sight within 2 s of the fall and within 700 uu, where the floor is too dark to make the body out: he goes there with the torch) | run to him, face him, press Use when the game's finishing search would take him (FindPawnToReanimateOrTerminate: 250 uu, in front, feet within 10 uu, clear box to the spot 110 uu behind him), then Use again in the hold to kill at once; shoot him low (0.8 of his height under his centre, the middle of the lying trunk) until then. A press that has him walking again with the spy still down was refused: that spy is shot instead |
-| Engage | a confirmed spy in sight, within 2500 uu (4500 uu with a scope to raise) | after the reaction time aim at the chest (leading by the lead factor) with an error that shrinks from the first-shot to the settled spread while tracking; fire short bursts, not through a teammate; side-step at range (Normal and better); reload on an empty clip. A spy 1300 uu or farther is taken through the scope (see "The scope") |
+| Finish | a spy it saw go down (lying, in sight or seen lying in the last 7 s; also one he had in sight within 2 s of the fall and within 700 uu, with the fall inside his view, where the floor is too dark to make the body out: he goes there with the torch). A spy on his feet in sight comes first | run to him, face him, press Use when the game's finishing search would take him (FindPawnToReanimateOrTerminate: 250 uu, in front, feet within 10 uu, clear box to the spot 110 uu behind him), then Use again in the hold to kill at once; shoot him low (0.8 of his height under his centre, the middle of the lying trunk) until then. A press that has him walking again with the spy still down was refused: that spy is shot instead |
+| Engage | a confirmed spy in sight, within 2500 uu (4500 uu with a scope to raise) | after the reaction time aim at the chest (leading by the lead factor) with an error that shrinks from the first-shot to the settled spread while tracking; fire short bursts, not through a teammate (with one in the line he steps to where it is clear); side-step at range; reload on an empty clip. A spy 1300 uu or farther is taken through the scope (see "The scope") |
 | Respond | the objective radar reports an active hack | one Merc approaches the use spot. With enough teamwork a second watches a different angle. If multiple terminals go hot, Mercs prioritize the nearest alarm |
 | Frag | a recent visual or teammate report, or a hack alert that is distant, on a different floor, or behind cover | fire from the normal rifle launcher. For a hack alert, sample arcs near the terminal use spot and predict the bounce and blast through openings. A viable blast must reach the use spot with the Merc team clear |
 | Investigate | a visible shape, noise, callout, lost spy, or hurt by something unseen | inspect visible shapes without attacking; search reachable locations around lost contacts, retaining checked places and dividing areas with teammates |
+| Cut off | a mate is after a spy this merc does not see | go to the way out the spy is likely to take and wait there (see "Merc traps") |
+| Feint | a search ended with nobody found and dark places left, now and then | walk off, come back crouched and watch them (see "Merc traps") |
+| Watch bomb | a charge a mate deals with, within 2600 uu | stand off it on the other side and watch the ways to it |
 | Guard | otherwise | defend its sector: mine each objective of it, then patrol between them, stopping at a reachable standing post beside each (see "Defending the objectives") |
 
 Mercs light the torch in the dark (on below light 0.15, off above 0.35) while responding, investigating or engaging
 (and while guarding, by gadget use) and use motion tracking while investigating a noise in the dark (something moved
-there) or on some dark posts; a terminal alert gets the torch, since a hacker stands still. Grenade opportunities
+there) or on some dark posts; a terminal alert gets the torch, since a hacker stands still. A fight switches motion tracking
+off, except for a spy only the tracker shows beyond the torch's reach. Grenade opportunities
 use a recent visual position or teammate callout, with a ten-second cooldown between accepted throws. The bot
 waits for the selected gadget and rifle to be ready, and counts a throw only when a charge is consumed.
 
@@ -488,6 +492,8 @@ equally good:
 - **Routes**: a long walk to an objective costs up to 0.9 of its length extra through the parts of the map the spy does
   not like in this life. Danger, light and security devices weigh on top. A disk carrier on the run takes the short way.
   The last 500 uu are never bent.
+- **Patrols**: a merc may live the whole round. His taste changes with each leg of the patrol. It costs up to 0.6 of a
+  walk extra through the parts he does not like, and weighs the next stop and the spot beside it. Not while he owes mines.
 - **Mines**: a wall may score up to 420 worse than the best wall (1.1 per uu of distance) and still be taken.
 
 `BotVarietyTests` measures it over many seeds. It runs only when `SVM_AI_VARIETY` names the maps. Twenty rounds of
@@ -626,14 +632,15 @@ Bots under a host's rules (Alternate Mode):
 
 Mercs and their own frags (`MercAi.Blast.cs`): a merc knows his own live frag at once and a mate's within 900 uu with a
 line to it after 0.6 of his reaction time. When its blast (500 uu plus 60) would reach him he runs to the nearest floor
-out of its reach or fully behind something, by open floor only since a door costs more time than the 2 s fuse. Routes
+out of its reach or fully behind something, by open floor only since a door costs more time than the 2 s fuse. With no such floor, in a blast or in smoke, he looks
+again after 0.6 s. Routes
 and side-steps stop at the edge of a blast. He does not throw where a mate stands within 550 uu, or comes that near in the
 next 2.8 s by his present walk or, for a bot, by his planned route.
 
 Mercs equip their carried mask after noticing nearby smoke, visible spy cameras/gas, or an audible nearby spy
 camera. Reaction takes 1.5 times the difficulty's reaction time (easy 1.35 s, normal 0.675 s, hard 0.42 s,
 expert 0.27 s). They retain the mask while the hazard remains and remove it after two safe seconds to conserve
-its normal air supply. Silent unseen cameras and friendly network cameras do not trigger this response.
+its normal air supply. The goggles, torch and laser keys go through while the mask is worn. Silent unseen cameras and friendly network cameras do not trigger this response.
 
 At close quarters an engaging merc presses the Use key as a player does (spec/combat/melee-elbow-charge-berserk.md
 rule 1), only when the controller's rules would take it: with a spy 140 to 550 uu ahead, lined up within 12 degrees,
@@ -657,6 +664,30 @@ At point blank (under 110 uu), when the spy's body blocks the muzzle (the game's
 taken; without one the merc steps back to shoot. A charge is not started with a team mate within 120 uu of its line or
 of the spy. A merc whose walk is stopped against a spy's body (a player sees his walk blocked) stops and looks at the
 spot for 2 s; a spy who keeps still beside a still merc gives no cue.
+
+### Merc traps and habits (`MercAi.Hunt.cs`, `MercAi.Footwork.cs`, `MercAi.Habits.cs`)
+
+- **Heading a spy off.** A merc who does not see the spy, 500 to 3200 uu from his last known place, with a mate at least
+  200 uu nearer who is in a fight or a search (or a player within 1200 uu), may cut him off. The floors are walked from
+  the last known place out to 1150 uu. The floors where a way crosses 700 uu are the ways out. The best one has the
+  most floor behind it, lies the way the spy was heading and not towards the mate, and can be reached in time. He
+  stands beyond it with a line to it for about 6 s. One roll per spy per 12 s: teamwork x (0.25 + 0.2 per skill step).
+- **The feint.** After a search that found nobody or was given up, with floors left that he could not see into, he runs off 600 uu or
+  more, waits 0.8 to 2.2 s, comes back crouched (which makes no sound) to a floor that sees those places and watches them
+  for 7 s. Chance 0.08 (easy) to 0.5 (expert) x curiosity, at most once in 45 s. Any contact ends it.
+- **A mate in the line of fire.** He looks for a step of 90 to 240 uu to a side with a clear line, floor and room.
+  With none he walks to the nearest floor within 900 uu that has one. This also takes him round a spy who holds a mate as a shield.
+- **A fresh clip.** After 3 quiet seconds on guard, a clip under 0.3 (easy) to 0.75 (expert) of its size is changed.
+- **Spy cameras.** A sticky camera in view within 1300 uu is shot with single shots, four at most. Whether he notices it is rolled
+  once a camera: 0.3 (easy) to 0.9 (expert).
+
+### Mercs and the state of the match (`MercAi.Match.cs`)
+
+`World.Match.Urgency(1)` (the clock and the objectives left) is weighed by skill: nothing for easy, all of it for expert.
+Ahead on the clock a merc guards more, stands nearer to the objective, stays longer at a post and leaves a spy he only
+heard of alone when that spy is 1500 to 3000 uu from every objective of his sector. Behind he moves on sooner and
+prefers a search. With one life left on the scoreboard a merc from Normal up backs away from 420 uu instead of 300, starts
+no charge and does not go off alone to head a spy off.
 
 ### Spies and the motion tracker (`SpyEvasion`, Evasion.cs)
 
@@ -1079,17 +1110,23 @@ weaker bot makes a wrong choice and keeps to it; it no longer turns to and fro.
 **Mercs.**
 - A planted charge is defused by any damage: a merc with a bullet line to it shoots it, through the scope beyond
   `ScopeEnterRange`, single shots after the reaction time with the aim inside the charge's width (`ShootBomb`). Six
-  shots without effect and it walks there. Only the merc with a line, or the nearest by 300 uu, goes; a spy on his
+  shots without effect at one charge and it walks there; the next charge starts the count again. Only the merc with a line, or the nearest by 300 uu, goes; a spy on his
   feet with a clear shot within 800 uu is fought first.
 - A presence detector that caught a spy puts him in memory at the detector (confidence 0.6). A mate's gunfire in
   earshot (a played sound of radius 1500 or more) or a mate going down is looked into (0.9) by a merc with no contact.
+- A mine of the team heard going off is looked into by the nearest merc with no contact.
+- Hit by somebody he neither saw nor heard, a merc turns to where the push of the hit came from
+  (`SPlayerController.HitFrom`: a direction, no place) and looks there for 2.5 s before he looks round.
+- The seconds of a search (`SearchSeconds`) run from the arrival at the place. The walk there is left out, up to 20 s.
 - The disk at home and, once a spy carries it, its drop zones are objectives to defend.
 - A shape not made out after 1.5 s is walked up to. A hack still running 2 s after the first responder reached his
   vantage is walked onto. With several alarms each merc takes the one it is relatively nearest to.
 - At a post the merc looks down the three longest open lines (600 uu or more, 45 degrees apart) in turn, with a
   glance at the objective one time in five; no overwatch with a spy believed within `ScopeSafeRange`.
 - In a fight it walks in when its spread misses a body at that range (beyond 450 uu), backs away from a spy coming
-  on within 300 uu, and Normal side-steps too (every 1.4 s; Hard and Expert every 0.8 s). Aim lead is 0.14 s x LeadFactor.
+  on within 300 uu. Normal side-steps too. A side-step lasts 0.45 to 1.25 s for Hard and Expert, 0.9 to 2 s for Normal,
+  with a repeat or a stand now and then. It is taken only where his body has room and floor (`Strafe`). It makes his aim
+  error 1.5 times as large. Aim lead is 0.14 s x LeadFactor.
 - Motion tracking is used on the way to a noise only; the torch goes by the light at the feet or at the place
   searched (within 1200 uu), whichever is darker.
 - A frag at a contact is rolled once per 4 s, before the arc is traced; the banked objective frag is open to every skill.

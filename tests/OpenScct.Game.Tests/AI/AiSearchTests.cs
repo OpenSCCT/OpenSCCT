@@ -120,4 +120,45 @@ public sealed class AiSearchTests
         contact.Time = 25f;
         Assert.True(search.CanSearch(contact, 25f));
     }
+
+    /// <summary>The seconds of a search are for looking: the walk to the place does not use them up.</summary>
+    [Fact]
+    public void TheSearchClockStandsWhileHeWalksThere()
+    {
+        var (rig, world, contact) = Scene(0f);
+        var search = new AiSearch(world, new object(), 1);
+        rig.Pawn.Location = V(-4320f, 0f, 89f);
+        float now = 10f;
+        // Eleven seconds of walking, more than the ten of the search.
+        for (int i = 0; i < 110; i++, now += 0.1f)
+        {
+            rig.Pawn.Velocity = V(385f, 0f, 0f);
+            rig.Pawn.Location += V(38.5f, 0f, 0f);
+            Assert.True(search.Next(contact, rig.Pawn, rig.Controller, Normal, now, out _), $"over after {now - 10f:F1} s of walking");
+        }
+
+        rig.Pawn.Location = V(320f, 0f, 89f);
+        rig.Pawn.Velocity = default;
+        float arrived = now;
+        while (!search.Finished && now < arrived + 20f)
+        {
+            search.Next(contact, rig.Pawn, rig.Controller, Normal, now, out _);
+            now += 0.1f;
+        }
+
+        Assert.InRange(now - arrived, 8.5f, 10.5f);
+    }
+
+    /// <summary>A walk that never gets there does not hold the search open.</summary>
+    [Fact]
+    public void AWalkThatNeverArrivesEndsTheSearch()
+    {
+        var (rig, world, contact) = Scene(0f);
+        var search = new AiSearch(world, new object(), 1);
+        rig.Pawn.Location = V(-4000f, 0f, 89f);
+        rig.Pawn.Velocity = V(385f, 0f, 0f);
+        float now = 10f;
+        for (; !search.Finished && now < 100f; now += 0.1f) search.Next(contact, rig.Pawn, rig.Controller, Normal, now, out _);
+        Assert.InRange(now, 25f, 45f);
+    }
 }

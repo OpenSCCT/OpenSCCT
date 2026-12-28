@@ -58,7 +58,9 @@ public sealed class MercGasProtection
         }
         if (mask is null || want && mask.MaskDuration <= 0f) return;
         // Do not let a frag or trap selection unload a mask while gas is nearby.
-        bool laserSwitch = plan.Keys.Command1 == AiCommand.GadLaserSwitch || plan.Keys.Command2 == AiCommand.GadLaserSwitch;
+        // The goggles, the torch and the laser do not touch it: their keys go through, after the mask's own.
+        (AiCommand first, int firstArg) = (plan.Keys.Command1, plan.Keys.Arg1);
+        (AiCommand second, int secondArg) = (plan.Keys.Command2, plan.Keys.Arg2);
         plan.Keys.Command1 = plan.Keys.Command2 = AiCommand.None;
         plan.Keys.bAltFire = 0;
         if (plan.Keys.bFire != 0) plan.Keys.Press(AiCommand.Fire);
@@ -68,6 +70,10 @@ public sealed class MercGasProtection
             plan.Keys.Press(AiCommand.AltFire);
             _retryAt = now + .5f;
         }
-        else if (laserSwitch) plan.Keys.Press(AiCommand.GadLaserSwitch);
+
+        if (KeepsMask(first)) plan.Keys.Press(first, firstArg);
+        if (KeepsMask(second)) plan.Keys.Press(second, secondArg);
     }
+
+    private static bool KeepsMask(AiCommand key) => key is AiCommand.SwitchHeadset or AiCommand.GadTorcheSwitch or AiCommand.GadLaserSwitch;
 }
