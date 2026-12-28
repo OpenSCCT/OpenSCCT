@@ -12,6 +12,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
+using OpenScct.Launcher.Unreal;
 using OpenScct.Launcher.Ps2;
 using OpenScct.Launcher.Retail;
 using OpenScct.Project;
@@ -22,7 +23,7 @@ internal sealed partial class MainWindow
 {
     private static readonly (string Id, string Title, string Group)[] Editions =
     [
-        ("Game", "OpenSCCT", "Game versions"), ("Unreal", "OpenSCCT Unreal 5.8.4", "Game versions"),
+        ("Game", "OpenSCCT", "Game versions"), ("Unreal", UnrealService.DisplayName, "Game versions"),
     ];
 
     private readonly StackPanel _godotPage;
@@ -128,7 +129,7 @@ internal sealed partial class MainWindow
     }
 
     private Control UnrealPage(bool mods) => Ui.Stack(
-        GameHero("Unreal", "Game versions · Unreal Engine", mods ? "Unreal community maps" : "OpenSCCT Unreal 5.8.4",
+        GameHero("Unreal", "Game versions · Unreal Engine", mods ? "Unreal community maps" : UnrealService.DisplayName,
             mods ? "Manage maps using the Windows launcher." : "The Unreal modernisation is available for Windows x64.",
             Link("Unreal releases", "https://github.com/OpenSCCT/OpenSCCT-Unreal/releases"),
             Ui.Text("Windows x64", 13, Ui.Muted)),

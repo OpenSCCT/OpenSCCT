@@ -321,7 +321,7 @@ public sealed class WebsiteNavigationTests
                 Assert.Contains("id=\"" + edition + "\"", mods, StringComparison.Ordinal);
             }
             Assert.Contains("id=\"game-versions\"", home, StringComparison.Ordinal);
-            Assert.Contains("OpenSCCT Unreal 5.8.4", home, StringComparison.Ordinal);
+            Assert.Contains("OpenSCCT Unreal ", home, StringComparison.Ordinal);
             Assert.DoesNotContain("id=\"originals\"", home, StringComparison.Ordinal);
             string godot = await http.GetStringAsync("/projects/godot", ct);
             Assert.Contains("11 match maps", godot, StringComparison.Ordinal);

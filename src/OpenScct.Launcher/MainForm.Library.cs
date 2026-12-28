@@ -41,7 +41,7 @@ internal sealed partial class MainForm
     {
         Product.Ps2 => "PlayStation 2",
         Product.Retail => "PC / Steam",
-        Product.Unreal => "OpenSCCT Unreal 5.8.4",
+        Product.Unreal => UnrealService.DisplayName,
         Product.Editor => "OpenSCCT Editor",
         _ => "OpenSCCT",
     };

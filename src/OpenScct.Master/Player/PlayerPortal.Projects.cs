@@ -1,3 +1,4 @@
+using OpenScct.Project;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -28,7 +29,7 @@ internal sealed partial class PlayerPortal
         new("ps2", "Reconstruction", "PlayStation 2", "PS2 original", "Retail / disc", "Run the console release from your own disc image and follow the reconstruction of its executables.", "Your PS2 ISO"),
         new("pc", "Reconstruction", "Windows", "PC / Steam", "Retail / PC", "Play your installed copy of Chaos Theory. Keep the original game and choose community additions for Versus.", "Your PC installation"),
         new("godot", "Game versions", "Godot 4", "OpenSCCT", "Windows / Linux", "Play Spies vs. Mercenaries in Godot with bots, replays and community maps. Build the original Versus maps from your Steam installation.", "Your Steam installation"),
-        new("unreal", "Game versions", "Unreal Engine 5", "OpenSCCT Unreal 5.8.4", "Windows x64", "Play Spies vs. Mercenaries with Unreal lighting, materials and effects, using OpenSCCT’s shared simulation.", "Your Steam installation"),
+        new("unreal", "Game versions", "Unreal Engine 5", UnrealEdition.Name, "Windows x64", "Play Spies vs. Mercenaries with Unreal lighting, materials and effects, using OpenSCCT’s shared simulation.", "Your Steam installation"),
     ];
 
     private async Task<IResult> ProjectHome(HttpContext c)
@@ -50,7 +51,7 @@ internal sealed partial class PlayerPortal
               <div class="hero-inner"><div class="project-hero-copy">
                 <a class="hero-release" href="/changelog#game-latest"><span class="release-dot"></span>{H(releaseLabel)}<span class="release-date">{H(releaseDate)}</span><span aria-hidden="true">↗</span></a>
                 <h1 id="project-title">Chaos Theory <span>reconstructed.</span></h1>
-                <p class="hero-summary">Play Spies vs. Mercenaries in OpenSCCT or OpenSCCT Unreal 5.8.4. Follow the work to rebuild the original code, byte for byte.</p>
+                <p class="hero-summary">Play Spies vs. Mercenaries in OpenSCCT or {UnrealEdition.Name}. Follow the work to rebuild the original code, byte for byte.</p>
                 <div class="hub-actions"><a class="hub-primary" href="/download">{HubIcon("download")} Download the launcher</a><a class="hub-secondary" href="/progress">{HubIcon("progress")} See progress</a></div>
                 <p class="hero-requirement">Build game content from your installed Steam copy of Chaos Theory. <a href="/legal">How it works</a></p>
               </div>
@@ -130,7 +131,7 @@ internal sealed partial class PlayerPortal
                 source = HubSource + "/tree/main/game"; status = "Windows and Linux"; proof = "/changelog#game-latest"; proofLabel = "Godot release notes"; break;
             case "unreal":
                 steps = [("Install Chaos Theory", "Install the Steam version with Versus on your Windows PC."),
-                    ("Set up Unreal", "In Game versions, choose OpenSCCT Unreal 5.8.4 to install the client. Open its setup window, select your Steam game folder and run the Unreal content converter."),
+                    ("Set up Unreal", $"In Game versions, choose {UnrealEdition.Name} to install the client. Open its setup window, select your Steam game folder and run the Unreal content converter."),
                     ("Start a match", "Launch the Unreal client with the locally built stock maps. Community map downloads and maps you compile with OpenSCCT Editor are optional.")];
                 scope = "OpenSCCT’s shared simulation drives Spies vs. Mercenaries. Unreal Engine 5 handles lighting, materials, effects and the presentation of your locally converted maps and characters.";
                 source = UnrealSource; status = "Windows x64"; proof = UnrealSource + "/releases"; proofLabel = "Unreal release notes"; break;
@@ -151,7 +152,7 @@ internal sealed partial class PlayerPortal
             .Append(Link(proof, proofLabel + " →")).Append(Link("/progress#" + edition.Id, "Progress report")).Append(Link(source, "Project source")).Append("</div></div>");
         {
             string shot = edition.Id == "unreal" ? "showcase-unreal-aquarius.webp" : "showcase-bots.webp";
-            string caption = edition.Id == "unreal" ? "Aquarius in OpenSCCT Unreal 5.8.4, built from an installed Steam copy." : "A co-op boost in OpenSCCT’s night vision.";
+            string caption = edition.Id == "unreal" ? $"Aquarius in {UnrealEdition.Name}, built from an installed Steam copy." : "A co-op boost in OpenSCCT’s night vision.";
             body.Append($"<figure class='edition-shot'><img src='{H(AssetUrl("/web/assets/" + shot))}' width='1200' height='675' loading='lazy' alt='{H(caption)}'><figcaption>{H(caption)}</figcaption></figure>");
         }
         body.Append("</section>");
@@ -285,7 +286,7 @@ internal sealed partial class PlayerPortal
             .Append("<p>These are separate from the work above. They are new versions of Spies vs. Mercenaries with their own code.</p>")
             .Append(GuideSection("godot", "Godot 4", "OpenSCCT", "Has the most features. Runs on Windows, with experimental Linux support.",
                 Link("/projects/godot", "About this version") + Link("/changelog#game-latest", "What’s new") + Link("/improvements", "Features")))
-            .Append(GuideSection("unreal", "Unreal Engine 5", "OpenSCCT Unreal 5.8.4", "Has new lighting, materials and effects. Runs on Windows.",
+            .Append(GuideSection("unreal", "Unreal Engine 5", UnrealEdition.Name, "Has new lighting, materials and effects. Runs on Windows.",
                 Link("/projects/unreal", "About this version") + Link(UnrealSource + "/releases", "What’s new") + Link(UnrealSource + "/issues", "Known problems")))
             .Append("</section></div>");
         return Show(c, "Splinter Cell Chaos Theory decompilation progress", "progress", body.ToString(),

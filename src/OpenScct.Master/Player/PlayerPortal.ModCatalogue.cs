@@ -1,3 +1,4 @@
+using OpenScct.Project;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -56,7 +57,7 @@ internal sealed partial class PlayerPortal
         var body = new StringBuilder("<div class=\"project-site mod-library\">");
         body.Append(ProjectHeading("Community", "Mods", "Find optional Versus mods for the PC original and community maps for the Game versions."))
             .Append("<div class=\"mod-controls\"><nav class=\"mod-filters\" aria-label=\"Filter by edition\">");
-        (string Id, string Name)[] filters = [("", "All editions"), ("pc", "Retail map archive"), ("godot", "OpenSCCT"), ("unreal", "OpenSCCT Unreal 5.8.4")];
+        (string Id, string Name)[] filters = [("", "All editions"), ("pc", "Retail map archive"), ("godot", "OpenSCCT"), ("unreal", UnrealEdition.Name)];
         foreach (var filter in filters)
         {
             string url = "/mods?edition=" + U(filter.Id) + (query.Length > 0 ? "&q=" + U(query) : "");

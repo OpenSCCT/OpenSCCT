@@ -1,3 +1,4 @@
+using OpenScct.Project;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -30,7 +31,7 @@ internal static class WikiContent
     [
         new("getting-started", "start", "Installation and first session", "Installing the launcher and joining an online lobby.", "install launcher windows download setup join discord account",
         [
-            new("install", "Install and launch", "<ol><li><a href=\"/download\">Download the launcher</a> for Windows or Linux. On Linux, run the <a href=\"/wiki/linux#launcher\">desktop installer</a> to register website Join links.</li><li>In Games, open <a href=\"/#game-versions\">Game versions</a> and choose OpenSCCT or OpenSCCT Unreal 5.8.4.</li><li>For <a href=\"/projects/godot\">OpenSCCT</a>, install Chaos Theory in Steam and select that installation in the launcher. Setup downloads the client and builds the base content on your computer.</li><li>Choose Play when the build finishes. Open Maps for optional maps.</li></ol>"),
+            new("install", "Install and launch", $"<ol><li><a href=\"/download\">Download the launcher</a> for Windows or Linux. On Linux, run the <a href=\"/wiki/linux#launcher\">desktop installer</a> to register website Join links.</li><li>In Games, open <a href=\"/#game-versions\">Game versions</a> and choose OpenSCCT or {UnrealEdition.Name}.</li><li>For <a href=\"/projects/godot\">OpenSCCT</a>, install Chaos Theory in Steam and select that installation in the launcher. Setup downloads the client and builds the base content on your computer.</li><li>Choose Play when the build finishes. Open Maps for optional maps.</li></ol>"),
             new("learn", "Tutorials and role controls", "<p>Open <strong>Tutorials</strong> in the game. Spy and Mercenary Tutorial Maps teach each role; <strong>Visit a Map</strong> lets you explore alone. Check your role's bindings in <strong>Options → Spy</strong> or <strong>Options → Mercenary</strong>.</p><p>Spies use a third-person view and mobility to complete objectives. Mercenaries defend in first person. The roles have different equipment, views and objectives.</p>"),
             new("join", "Join a match", "<ol><li>Choose <strong>Find a Session</strong>, or open the website's <a href=\"/servers\">Servers</a> page.</li><li>Join a compatible session. Enter its password or sign in if required.</li><li>Choose a side, finish any missing-map download and mark yourself ready.</li></ol><p>Discord sign-in connects your player account to your progress. Website sign-in and game sign-in are separate; signing in here does not sign in the running game. Guest access depends on the server.</p>"),
         ], ["spy", "mercenary", "practice", "linux"]),

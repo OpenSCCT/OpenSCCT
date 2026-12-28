@@ -1,3 +1,4 @@
+using OpenScct.Project;
 using Microsoft.AspNetCore.Http;
 using static OpenScct.Master.Web.WebHtml;
 
@@ -7,7 +8,7 @@ internal sealed partial class PlayerPortal
 {
     private IResult Download(HttpContext c) => Show(c, "Download OpenSCCT for Windows and Linux", "download",
         PageHeader("DOWNLOAD OPENSCCT", "Download OpenSCCT", "Get the launcher for your platform. OpenSCCT builds its content from your installed Steam copy of Chaos Theory.") +
-        """
+        $$"""
         <div class="download-platforms">
           <section class="panel platform-card" aria-labelledby="download-windows">
             <div class="platform-heading">
@@ -15,7 +16,7 @@ internal sealed partial class PlayerPortal
               <span class="platform-kind">Native launcher</span>
             </div>
             <h2 id="download-windows">Windows</h2>
-            <p class="platform-summary">Choose OpenSCCT or OpenSCCT Unreal 5.8.4 under Game versions.</p>
+            <p class="platform-summary">Choose OpenSCCT or {{UnrealEdition.Name}} under Game versions.</p>
             <ul class="platform-features"><li>Steam-built Godot maps and optional downloads</li><li>Unreal client and map editor</li><li>Website Join links</li></ul>
             <p class="platform-requirements">Windows · Intel/AMD 64-bit</p>
             <div class="platform-actions">
@@ -66,7 +67,7 @@ internal sealed partial class PlayerPortal
             <summary>Install on Windows</summary>
             <ol class="download-steps">
               <li><strong>Open the launcher</strong><p>Save OpenSCCT.Launcher.exe in a writable folder, and run it.</p></li>
-              <li><strong>Install OpenSCCT</strong><p>Under Game versions, choose OpenSCCT to build maps and game assets from your Steam installation, or choose OpenSCCT Unreal 5.8.4 to install its client and use the local Steam content build.</p></li>
+              <li><strong>Install OpenSCCT</strong><p>Under Game versions, choose OpenSCCT to build maps and game assets from your Steam installation, or choose {{UnrealEdition.Name}} to install its client and use the local Steam content build.</p></li>
               <li><strong>Launch the game</strong><p>Choose Play after setup. Each edition starts its own game or runtime.</p></li>
             </ol>
             <a class="text-link" href="/wiki/getting-started">Installation guide →</a>

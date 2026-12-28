@@ -23,7 +23,7 @@ using OpenScct.Launcher.Versioning;
 namespace OpenScct.Launcher.Unreal;
 
 /// <summary>
-/// Installs, updates and starts the Unreal Engine build of OpenSCCT ("OpenSCCT Unreal 5.8.4"), published as GitHub releases
+/// Installs, updates and starts the Unreal Engine build of OpenSCCT ("OpenSCCT Unreal"), published as GitHub releases
 /// tagged v&lt;version&gt;. It has its own install root (<see cref="LauncherLayout.Unreal"/>), laid out like the game's:
 /// install.json, versions\&lt;v&gt;\, downloads\ and cache\. Updates go through the game's <see cref="UpdateService"/>
 /// and <see cref="DeltaInstaller"/> (changed files and binary patches from the shared <see cref="StoreTag"/> release,
@@ -43,11 +43,14 @@ public sealed class UnrealService
     /// <summary>The product name the release's launcher.json must carry.</summary>
     public const string Product = "OpenSCCT Unreal";
 
+    /// <summary>The edition's name in the launcher, with its engine version.</summary>
+    public const string DisplayName = OpenScct.Project.UnrealEdition.Name;
+
     /// <summary>Shown when the repository has no compatible release (or does not exist yet).</summary>
-    public const string NoReleaseMessage = "No OpenSCCT Unreal 5.8.4 release is available yet.";
+    public const string NoReleaseMessage = $"No {UnrealService.DisplayName} release is available yet.";
 
     /// <summary>Raised (as <see cref="UpdateRejectedException"/>) for a release this launcher cannot install.</summary>
-    public const string NeedsNewerLauncherMessage = "This OpenSCCT Unreal 5.8.4 version needs a newer launcher.";
+    public const string NeedsNewerLauncherMessage = $"This {UnrealService.DisplayName} version needs a newer launcher.";
 
     private const int LauncherProtocol = 1;
     private const int MaxMetadataBytes = 64 * 1024;
@@ -193,7 +196,7 @@ public sealed class UnrealService
 
     public ProcessStartInfo SetupInfo(string? steamFolder, bool rebuild = false)
     {
-        var installed = Installed() ?? throw new InvalidOperationException("Install OpenSCCT Unreal 5.8.4 first.");
+        var installed = Installed() ?? throw new InvalidOperationException($"Install {UnrealService.DisplayName} first.");
         if (SetupProblem(installed) is { } problem) throw new InvalidOperationException(problem);
         var info = new ProcessStartInfo(RuntimeHost(installed)) { UseShellExecute = false, WorkingDirectory = installed.Folder };
         info.ArgumentList.Add(SetupAssembly(installed));
@@ -224,10 +227,10 @@ public sealed class UnrealService
     public static string? SetupProblem(UnrealInstallation installed)
     {
         if (!SupportsSteamContent(installed.Version))
-            return $"Update OpenSCCT Unreal 5.8.4 to {MinimumSteamVersion} or later to set up your Steam game files directly.";
+            return $"Update {UnrealService.DisplayName} to {MinimumSteamVersion} or later to set up your Steam game files directly.";
         if (!File.Exists(RuntimeHost(installed)) || !File.Exists(SetupAssembly(installed)) ||
             UnrealSteamInstall.ReadRecipe(Path.Combine(installed.Folder, "contenttools")) is null)
-            return $"The standalone converter is missing or damaged. Repair or reinstall OpenSCCT Unreal 5.8.4 {installed.Version}.";
+            return $"The standalone converter is missing or damaged. Repair or reinstall {UnrealService.DisplayName} {installed.Version}.";
         return null;
     }
 
@@ -292,7 +295,7 @@ public sealed class UnrealService
         ArgumentNullException.ThrowIfNull(release);
         if (!_layout.Platform.Equals(LauncherPlatform.WindowsX64))
         {
-            throw new InvalidOperationException("OpenSCCT Unreal 5.8.4 runs on Windows only.");
+            throw new InvalidOperationException($"{UnrealService.DisplayName} runs on Windows only.");
         }
 
         cancel.ThrowIfCancellationRequested();
@@ -308,7 +311,7 @@ public sealed class UnrealService
             repair = true;
         }
 
-        progress?.Report(new UnrealProgress("Checking OpenSCCT Unreal 5.8.4 " + release.Version));
+        progress?.Report(new UnrealProgress($"Checking {UnrealService.DisplayName} " + release.Version));
         await CheckHandshakeAsync(release, cancel).ConfigureAwait(false);
         if (repair)
         {
@@ -319,13 +322,13 @@ public sealed class UnrealService
         _updates.PhaseChanged = phase => progress?.Report(phase switch
         {
             UpdatePhase.CheckingFiles => new UnrealProgress("Checking installed files"),
-            UpdatePhase.Downloading => new UnrealProgress("Downloading OpenSCCT Unreal 5.8.4"),
-            UpdatePhase.Installing => new UnrealProgress("Installing OpenSCCT Unreal 5.8.4"),
-            _ => new UnrealProgress("Installing OpenSCCT Unreal 5.8.4", CanCancel: false),
+            UpdatePhase.Downloading => new UnrealProgress($"Downloading {UnrealService.DisplayName}"),
+            UpdatePhase.Installing => new UnrealProgress($"Installing {UnrealService.DisplayName}"),
+            _ => new UnrealProgress($"Installing {UnrealService.DisplayName}", CanCancel: false),
         });
         var bytes = progress is null ? null : new SyncProgress<DownloadProgress>(d => progress.Report(d.Total > 0 && d.Received >= d.Total
-            ? new UnrealProgress("Installing OpenSCCT Unreal 5.8.4", d.Received, d.Total)
-            : new UnrealProgress("Downloading OpenSCCT Unreal 5.8.4", d.Received, d.Total, d.BytesPerSecond)));
+            ? new UnrealProgress($"Installing {UnrealService.DisplayName}", d.Received, d.Total)
+            : new UnrealProgress($"Downloading {UnrealService.DisplayName}", d.Received, d.Total, d.BytesPerSecond)));
         InstallOutcome outcome;
         try
         {
@@ -343,8 +346,8 @@ public sealed class UnrealService
             _ => UnrealInstallOutcome.AlreadyCurrent,
         };
         progress?.Report(new UnrealProgress(result == UnrealInstallOutcome.WaitingForGameToClose
-            ? "OpenSCCT Unreal 5.8.4 installed; it switches when the game closes"
-            : "OpenSCCT Unreal 5.8.4 installed", CanCancel: false));
+            ? $"{UnrealService.DisplayName} installed; it switches when the game closes"
+            : $"{UnrealService.DisplayName} installed", CanCancel: false));
         long? downloaded = present ? null : _updates.LastDelta?.Downloaded ?? _updates.LastZip;
         long? build = present ? null : _updates.LastDelta?.BuildSize;
         return new UnrealInstallResult(result, release.Version, downloaded, build);
@@ -358,7 +361,7 @@ public sealed class UnrealService
     {
         if (IsRunning)
         {
-            throw new InvalidOperationException($"OpenSCCT Unreal 5.8.4 {version} is damaged. Close OpenSCCT Unreal 5.8.4 so it can be repaired.");
+            throw new InvalidOperationException($"{UnrealService.DisplayName} {version} is damaged. Close {UnrealService.DisplayName} so it can be repaired.");
         }
 
         try
@@ -367,7 +370,7 @@ public sealed class UnrealService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new IOException($"OpenSCCT Unreal 5.8.4 {version} is damaged and its folder could not be moved for repair: {ex.Message}", ex);
+            throw new IOException($"{UnrealService.DisplayName} {version} is damaged and its folder could not be moved for repair: {ex.Message}", ex);
         }
     }
 
@@ -403,7 +406,7 @@ public sealed class UnrealService
 
     private async Task<string> SmallAssetAsync(ReleaseAsset asset, CancellationToken cancel)
     {
-        const string tooLarge = "The OpenSCCT Unreal 5.8.4 release information is too large to be read.";
+        const string tooLarge = $"The {UnrealService.DisplayName} release information is too large to be read.";
         using HttpRequestMessage request = _github.CreateAssetRequest(asset);
         using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
@@ -440,17 +443,17 @@ public sealed class UnrealService
     /// </summary>
     public ProcessStartInfo StartInfo()
     {
-        UnrealInstallation installed = Installed() ?? throw new InvalidOperationException("Install OpenSCCT Unreal 5.8.4 first.");
+        UnrealInstallation installed = Installed() ?? throw new InvalidOperationException($"Install {UnrealService.DisplayName} first.");
         if (Pending is not null)
         {
             if (IsRunning)
             {
-                throw new InvalidOperationException("An OpenSCCT Unreal 5.8.4 update is waiting for the game to close. Close OpenSCCT Unreal 5.8.4, then start it again.");
+                throw new InvalidOperationException($"An {UnrealService.DisplayName} update is waiting for the game to close. Close {UnrealService.DisplayName}, then start it again.");
             }
 
             if (FinishPendingSwitch())
             {
-                installed = Installed() ?? throw new InvalidOperationException("Install OpenSCCT Unreal 5.8.4 first.");
+                installed = Installed() ?? throw new InvalidOperationException($"Install {UnrealService.DisplayName} first.");
             }
         }
 
@@ -487,7 +490,7 @@ public sealed class UnrealService
         if (folder.Contains('"', StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
-                "OpenSCCT Unreal 5.8.4 cannot read a game files folder whose path has a double quote (\") in it: " + folder);
+                $"{UnrealService.DisplayName} cannot read a game files folder whose path has a double quote (\") in it: " + folder);
         }
 
         if (folder.EndsWith('\\'))
@@ -611,12 +614,12 @@ public sealed class UnrealService
     {
         if (IsRunning)
         {
-            throw new InvalidOperationException("Close OpenSCCT Unreal 5.8.4 before uninstalling it.");
+            throw new InvalidOperationException($"Close {UnrealService.DisplayName} before uninstalling it.");
         }
 
         cancel.ThrowIfCancellationRequested();
         var failures = new List<string>();
-        progress?.Report(new UnrealProgress("Uninstalling OpenSCCT Unreal 5.8.4", CanCancel: false));
+        progress?.Report(new UnrealProgress($"Uninstalling {UnrealService.DisplayName}", CanCancel: false));
         await Task.Run(() => Delete(_layout.Unreal, failures), CancellationToken.None).ConfigureAwait(false);
         if (removeMapPacks)
         {
@@ -624,7 +627,7 @@ public sealed class UnrealService
             await Task.Run(() => Delete(_layout.UnrealPacks, failures), CancellationToken.None).ConfigureAwait(false);
         }
 
-        progress?.Report(new UnrealProgress("OpenSCCT Unreal 5.8.4 uninstalled", CanCancel: false));
+        progress?.Report(new UnrealProgress($"{UnrealService.DisplayName} uninstalled", CanCancel: false));
         return new UnrealUninstallResult(failures);
     }
 

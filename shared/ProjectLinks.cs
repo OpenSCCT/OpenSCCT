@@ -5,6 +5,13 @@ using System.Text;
 
 namespace OpenScct.Project;
 
+/// <summary>The Unreal Engine edition as players see it. An engine upgrade changes only the version here.</summary>
+internal static class UnrealEdition
+{
+    public const string EngineVersion = "5.9";
+    public const string Name = "OpenSCCT Unreal " + EngineVersion;
+}
+
 internal enum ProjectDestination
 {
     FeatureRequest, Issues, Documentation, Contributing, Development, PullRequests, NewPullRequest, Help,
