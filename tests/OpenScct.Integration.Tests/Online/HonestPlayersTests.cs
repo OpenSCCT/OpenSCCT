@@ -32,22 +32,31 @@ public sealed class HonestPlayersTests(ITestOutputHelper output)
 
         // The first login of a test run compiles and loads for seconds, which is not what is measured here.
         using (var first = new OnlineClient(JoinTarget.FromAddress("127.0.0.1:" + OnlineRig.Port(udp.LocalPort)),
-            OnlineRig.ClientSettings("First", 0) with { Key = PlayerKey.Create(), ConnectTimeoutSeconds = 60 }, rig.Now))
+            OnlineRig.ClientSettings("First", 0) with { Key = PlayerKey.Create(), ConnectTimeoutSeconds = Patience }, rig.Now))
         {
             Assert.True(rig.RunUntil(() =>
             {
                 first.Tick(rig.Now);
                 return first.State == OnlineClientState.Lobby;
-            }, 60), first.Error);
+            }, Patience), first.Error);
             first.Leave();
         }
 
-        Assert.True(rig.RunUntil(() => rig.Server.Players.Count == 0, 20));
+        Assert.True(rig.RunUntil(() => rig.Server.Players.Count == 0, Patience));
         return (rig, udp, new LossyUdpLink(udp.LocalPort, roundTripMs, jitterMs, loss, 11));
     }
 
     private static OnlineClient Join(OnlineRig rig, LossyUdpLink link, int n) => rig.Add(new OnlineClient(JoinTarget.FromAddress(link.Address),
-        OnlineRig.ClientSettings("P" + n, n % 2) with { Key = PlayerKey.Create() }, rig.Now));
+        Settings(n, PlayerKey.Create()), rig.Now));
+
+    /// <summary>
+    /// The whole lobby runs on one test thread, which a busy build machine can slow to a crawl. So the clients' own patience
+    /// is long here, and the times that matter are written to the output.
+    /// </summary>
+    private static OnlineClientSettings Settings(int n, PlayerKey key) =>
+        OnlineRig.ClientSettings("P" + n, n % 2) with { Key = key, ConnectTimeoutSeconds = Patience };
+
+    private const int Patience = 120;
 
     private static void NothingWasRefused(OnlineRig rig, LiteNetLibTransport udp)
     {
@@ -87,7 +96,7 @@ public sealed class HonestPlayersTests(ITestOutputHelper output)
                 }
 
                 return joined.Count == Players;
-            }, 25);
+            }, Patience);
             output.WriteLine($"{roundTripMs} ms, {loss:P0}: {joined.Count} in, last after {joined.Values.DefaultIfEmpty().Max():F2} s, " +
                 $"cookies {udp.Guards[NetGuard.CookieAsked] - 1}");
             Assert.True(all, string.Join("; ", rig.Clients.Where(c => c.State != OnlineClientState.Lobby).Select(c => c.State + " " + c.Error)));
@@ -108,16 +117,16 @@ public sealed class HonestPlayersTests(ITestOutputHelper output)
         {
             var keys = Enumerable.Range(0, Players).Select(_ => PlayerKey.Create()).ToArray();
             OnlineClient Enter(int n) => rig.Add(new OnlineClient(JoinTarget.FromAddress(link.Address),
-                OnlineRig.ClientSettings("P" + n, n % 2) with { Key = keys[n] }, rig.Now));
+                Settings(n, keys[n]), rig.Now));
             var first = Enumerable.Range(0, Players - 6).Select(Enter).ToList();
-            Assert.True(rig.RunUntil(() => first.All(c => c.State == OnlineClientState.Lobby), 20));
+            Assert.True(rig.RunUntil(() => first.All(c => c.State == OnlineClientState.Lobby), Patience));
 
             // Six games stop dead, without a goodbye, and start again a second later.
             OnlineClient[] crashed = first.Take(6).ToArray();
             rig.ShouldTickClient = c => !crashed.Contains(c);
             rig.RunUntil(() => false, 1);
             OnlineClient[] back = Enumerable.Range(0, 6).Select(Enter).ToArray();
-            Assert.True(rig.RunUntil(() => back.All(c => c.State == OnlineClientState.Lobby), 15), string.Join("; ", back.Select(c => c.State + " " + c.Error)));
+            Assert.True(rig.RunUntil(() => back.All(c => c.State == OnlineClientState.Lobby), Patience), string.Join("; ", back.Select(c => c.State + " " + c.Error)));
             NothingWasRefused(rig, udp);
         }
     }
@@ -137,7 +146,7 @@ public sealed class HonestPlayersTests(ITestOutputHelper output)
             // Both stall in the middle of the logins, and again with everyone in.
             rig.RunUntil(() => false, 0.1);
             Thread.Sleep(1000);
-            Assert.True(rig.RunUntil(() => rig.Clients.All(c => c.State == OnlineClientState.Lobby), 15));
+            Assert.True(rig.RunUntil(() => rig.Clients.All(c => c.State == OnlineClientState.Lobby), Patience));
             long until = rig.Now + 500_000;
             rig.ShouldTickClient = c => c != rig.Clients[0] || rig.Now > until;
             rig.RunUntil(() => false, 1);

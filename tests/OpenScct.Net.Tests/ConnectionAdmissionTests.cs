@@ -194,10 +194,6 @@ public sealed class ConnectionAdmissionTests
         EndpointId id = client.Connect(Address(server));
         Assert.True(Reaches(server, client, id));
         var buffer = new byte[server.MaxDatagramSize];
-        while (server.TryReceive(buffer, out _, out _))
-        {
-        }
-
         Action send = client.LoadingBeatSender(id)!;
         var loader = new Thread(() => send());
         loader.Start();
@@ -205,7 +201,8 @@ public sealed class ConnectionAdmissionTests
         int handedOn = 0;
         Assert.True(Until(() =>
         {
-            handedOn += server.TryReceive(buffer, out _, out _) ? 1 : 0;
+            // Datagrams of Reaches may still be on their way: only a beat among the game's data is wrong.
+            handedOn += server.TryReceive(buffer, out _, out int length) && LoadingBeat.Is(buffer.AsSpan(0, length)) ? 1 : 0;
             return server.LoadingBeats(new EndpointId(1)) == 1;
         }));
         Assert.Equal(0, handedOn);

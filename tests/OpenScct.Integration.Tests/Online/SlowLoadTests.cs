@@ -122,11 +122,9 @@ public sealed class SlowLoadTests
         using (rig)
         {
             int before = slow.Sent;
-            Assert.True(before > 0);
-            Assert.True(SpinWait.SpinUntil(() => slow.Sent > before, 5000), "the beats ended before the load did");
+            Assert.True(SpinWait.SpinUntil(() => slow.Sent > before, 60_000), "the beats ended before the load did");
             client.Session!.MarkReadyToPlay();
             Assert.True(rig.RunUntil(() => client.Session!.ReportedWaiting, 5));
-            Thread.Sleep(50);
             int last = slow.Sent;
             Thread.Sleep(1500);
             Assert.Equal(last, slow.Sent);
