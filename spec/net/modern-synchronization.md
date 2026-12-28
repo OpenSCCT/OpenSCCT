@@ -76,8 +76,8 @@ OpenSCCT additions, estimated design. The decoded rules remain in move-protocol.
 
 Intentional OpenSCCT deviations from the decoded net speed law (settings.md rule 3a). Stock keeps that law.
 
-1. Each connection's rate follows its own link. Two signs lower it: the best round trip of 200 ms stays 40 ms above
-   the lowest of ten seconds twice in a row, or loss averaged over 240 packets is 10 % above the usual loss.
+1. Each connection's rate follows its own link. Two signs lower it: the best round trip of 200 ms stays 40 ms plus
+   the link's own jitter above the lowest of ten seconds twice in a row, or loss averaged over 240 packets is 10 % above the usual loss.
 2. A cut goes to 50 to 85 % of what was delivered. The rate then grows 15 % every 200 ms, or 2 % near the rate that
    caused trouble in the last five seconds.
 3. Silence of more than 200 ms and the acknowledgements right after it say nothing about the link.
