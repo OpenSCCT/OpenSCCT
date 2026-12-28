@@ -93,8 +93,7 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
             else
             {
                 input.FireHeld = _frame % 260 < 220;
-                // A shotgun fires once a press.
-                input.FirePressed = _frame % (pawn.MyWeapon is SWeaponDefense_Shotgun ? 26 : 260) == 0;
+                input.FirePressed = _frame % 260 == 0;
             }
 
             if (pawn is SPAWNDEFENSE { WeaponLoaded: 0 } merc && _frame % 60 == 0 && context.Controller.StateNode is SPlayerController.s_PlayerWalking)
