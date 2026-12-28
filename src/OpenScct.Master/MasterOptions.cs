@@ -83,6 +83,15 @@ public sealed class MasterOptions
     /// <summary>Most relay sessions at once.</summary>
     public int MaxRelaySessions { get; set; } = 256;
 
+    /// <summary>
+    /// Most relay sessions the players behind one address may hold (IPv6: one /64), so that one address cannot take the
+    /// whole relay. A LAN party behind one router fits.
+    /// </summary>
+    public int MaxRelaySessionsPerAddress { get; set; } = 24;
+
+    /// <summary>Seconds a relay session may wait for its player's first datagram.</summary>
+    public int RelayUnusedSeconds { get; set; } = 45;
+
     /// <summary>Seconds without traffic after which a relay session ends.</summary>
     public int RelayIdleSeconds { get; set; } = 60;
 

@@ -472,7 +472,7 @@ public sealed class MasterHost : IAsyncDisposable
         HeartbeatRequest h = r.Last;
         return new ServerEntry
         {
-            Id = r.Id, Name = h.Name, Address = r.PublicIp.ToString(), Port = h.GamePort,
+            Id = r.Id, Name = h.Name, Address = r.DirectEndpoint.Address.ToString(), Port = r.DirectEndpoint.Port,
             LanAddresses = r.PublicIp.Equals(asker) ? h.LanAddresses : [], Map = h.Map, Mode = h.Mode, Phase = h.Phase,
             Players = h.Players, MaxPlayers = h.MaxPlayers, Password = h.Password, Dedicated = h.Dedicated, Protocol = h.Protocol,
             Content = h.Content, Version = h.Version, Reachability = Registry.Classify(r),
@@ -561,12 +561,12 @@ public sealed class MasterHost : IAsyncDisposable
             bool natFresh = r.Last.NatPunch && r.NatExternal is not null && now - r.NatSeen <= Options.RegistrationSeconds;
             bool relayFresh = r.Last.Relay && r.RelayEndpoint is not null && now - r.RelaySeen <= Options.RegistrationSeconds;
             string? punch = _introducer is not null && natFresh ? RelayFrames.TokenText(Registry.IssuePunch(r.Id)) : null;
-            RelaySession? session = _relay is not null && relayFresh ? Registry.OpenRelay(r.Id) : null;
+            RelaySession? session = _relay is not null && relayFresh ? Registry.OpenRelay(r.Id, asker) : null;
             bool same = r.PublicIp.Equals(asker);
             return new JoinResponse
             {
                 ServerId = r.Id,
-                Direct = LiteNetLibTransport.FormatEndPoint(new IPEndPoint(r.PublicIp, r.Last.GamePort)),
+                Direct = LiteNetLibTransport.FormatEndPoint(r.DirectEndpoint),
                 LanAddresses = same ? r.Last.LanAddresses : [],
                 SameNetwork = same,
                 Reachability = Registry.Classify(r),

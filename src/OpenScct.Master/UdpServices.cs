@@ -135,7 +135,7 @@ internal sealed class Introducer : UdpService, INatPunchListener
         IPEndPoint? hostExternal = null;
         lock (Registry.Gate)
         {
-            if (Registry.TakePunch(punch) is { } ticket && Registry.Find(ticket.ServerId) is { NatExternal: not null } record &&
+            if (Registry.UsePunch(punch) is { } ticket && Registry.Find(ticket.ServerId) is { NatExternal: not null } record &&
                 Registry.Now - record.NatSeen <= Registry.Options.RegistrationSeconds)
             {
                 hostInternal = record.NatInternal ?? record.NatExternal;
@@ -246,6 +246,12 @@ internal sealed class Relay : UdpService
 
         if (!from.Equals(session.Client))
         {
+            if (!Registry.MayUseRelay(session, from.Address))
+            {
+                Refuse(from, payload.Length, RelayFrames.ErrorCode.RateLimited, "Too many players use the relay from your address.");
+                return;
+            }
+
             // The first datagram binds the client; a later one from elsewhere moves it (a NAT rebinding).
             session.Client = from;
             session.AnnouncedToHost = false;
@@ -340,23 +346,41 @@ internal sealed class Prober : UdpService
 
     public long ProbesSent { get; private set; }
 
-    /// <summary>Probes <paramref name="record"/> when it never was, its address changed, or the last probe is old.</summary>
+    /// <summary>Seconds until a host whose probe failed is probed again; doubled for each failure up to <see cref="MasterOptions.ReprobeSeconds"/>.</summary>
+    private const int FirstRetrySeconds = 10;
+
+    /// <summary>
+    /// Probes <paramref name="record"/> when it never was, its address or outside mapping changed, or the last probe is
+    /// old. A failed probe is repeated soon: a router's port forwarding (UPnP) often comes up just after the first.
+    /// </summary>
     public void MaybeProbe(ServerRecord record)
     {
         var targets = new List<IPEndPoint>();
         lock (Registry.Gate)
         {
             double now = Registry.Now;
-            string probedFor = record.PublicIp + ":" + record.Last.GamePort;
-            if (record.ProbePending || (record.ProbedFor == probedFor && now - record.ProbedAt < Registry.Options.ReprobeSeconds))
+            string probedFor = record.PublicIp + ":" + record.Last.GamePort + "|" + record.NatExternal;
+            int wait = record.ProbeOk ? Registry.Options.ReprobeSeconds
+                : (int)Math.Min(Registry.Options.ReprobeSeconds, FirstRetrySeconds * Math.Pow(2, Math.Clamp(record.ProbeFailures - 1, 0, 10)));
+            if (record.ProbePending || (record.ProbedFor == probedFor && now - record.ProbedAt < wait))
             {
                 return;
             }
 
+            if (record.ProbedFor != probedFor)
+            {
+                record.ProbeFailures = 0;
+                if (record.ProbeTarget is { } old && !old.Equals(new IPEndPoint(record.PublicIp, record.Last.GamePort)) && !old.Equals(record.NatExternal))
+                {
+                    record.ProbeOk = false;
+                }
+            }
+
+            // An earlier answer stands until this probe has gone unanswered, so a listed server does not lose its
+            // direct address for the length of every probe.
             record.ProbedFor = probedFor;
             record.ProbedAt = now;
             record.ProbePending = true;
-            record.ProbeOk = false;
             if (record.Last.GamePort is > 0 and <= 65535)
             {
                 targets.Add(new IPEndPoint(record.PublicIp, record.Last.GamePort));
@@ -367,6 +391,8 @@ internal sealed class Prober : UdpService
                 targets.Add(external);
             }
 
+            record.ProbeTargets.Clear();
+            record.ProbeTargets.AddRange(targets);
             ulong nonce = ServerRegistry.NewToken();
             _pending[nonce] = (record.Id, now + Registry.Options.ProbeTimeoutSeconds);
             int n = DiscoveryPackets.WriteHeader(_buffer, DiscoveryPackets.Probe, nonce);
@@ -393,6 +419,8 @@ internal sealed class Prober : UdpService
                     if (Registry.Find(p.Value.ServerId) is { } record)
                     {
                         record.ProbePending = false;
+                        record.ProbeOk = false;
+                        record.ProbeFailures++;
                     }
                 }
             }
@@ -417,7 +445,8 @@ internal sealed class Prober : UdpService
             {
                 record.ProbePending = false;
                 record.ProbeOk = true;
-                record.ProbeTarget = from;
+                record.ProbeFailures = 0;
+                record.ProbeTarget = record.ProbeTargets.Find(t => t.Port == from.Port && ServerRegistry.SameAddress(t.Address, from.Address));
             }
         }
     }
