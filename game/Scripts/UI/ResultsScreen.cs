@@ -6,9 +6,9 @@ using System.Threading.Tasks;
 using Godot;
 using OpenScct.Net.Cosmetics;
 using OpenScct.Net.Discovery;
+using OpenScctGame.Hud;
 using OpenScctGame.Online;
 using OpenScctGame.Options;
-using OpenScctGame.Hud;
 using OpenScctGame.Hud.Magma;
 
 namespace OpenScctGame.UI;
@@ -46,8 +46,6 @@ public partial class ResultsScreen : Control
 
     /// <summary>Online: who the next round waits for.</summary>
     public Label? Waiting { get; private set; }
-
-    public GridContainer? Table { get; private set; }
 
     public Label? Headline { get; private set; }
 

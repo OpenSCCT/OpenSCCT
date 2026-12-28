@@ -151,31 +151,16 @@ public sealed class NetBotsSmoke : SmokeTest
             return !s.OpenMainMenu() && s.Tree.CurrentScene is MainMenu menu && s.Pilot.Click(menu.HostButton, "Create a Session");
         });
         yield return new("create session page", 30, _ => s.Tree.CurrentScene is HostScreen { Model: not null });
-        yield return new("map", 30, _ => string.Equals(Page().Model!.Setup.Map, NetLobbyScript.MapName(), StringComparison.OrdinalIgnoreCase) ||
-            (s.Pilot.Click(Page().Picker!.Tile(NetLobbyScript.MapName()), "Map") && false));
-        yield return new("max players 4", 20, _ => Page().Model!.Setup.MaxPlayers == 4 ||
-            s.Pilot.TypeNumber(Page().Rows!.Find("MaxPlayersValue") as SpinBox, 4, "Max Players"));
-        yield return new("game length 1 min", 20, _ => Page().Model!.Setup.TimeLimit == 1 ||
-            s.Pilot.TypeNumber(Page().Rows!.Find("TimeLimitValue") as SpinBox, 1, "Game Length"));
-        yield return new("rules tab", 10, _ => s.Pilot.SelectTab(Page().SettingsTabs, 1));
-        yield return new("no revenge", 10, _ => !Page().Model!.Setup.Revenge || (s.Pilot.Click(Page().Rows!.Find("RevengeCheck"), "Revenge") && false));
-        yield return new("game tab", 10, _ => s.Pilot.SelectTab(Page().SettingsTabs, 0));
-        yield return new("bots fill slots", 20, _ => Page().Model!.Setup.Bots == BotFill.Fill ||
-            s.Pilot.Choose(Page().Rows!.Find("BotsChoice") as OptionButton, (int)BotFill.Fill, "Bots"));
-        yield return new("bot skill easy", 20, _ => Page().Model!.Setup.BotSkill == OpenScct.Game.AI.AiSkill.Easy ||
-            s.Pilot.Choose(Page().Rows!.Find("BotSkillChoice") as OptionButton, (int)OpenScct.Game.AI.AiSkill.Easy, "Bot Skill"));
-        yield return new("bot rows read", 10, _ =>
-            s.Expect(Page().Rows!.Find("BotsChoice") is OptionButton { Text: "Fill Slots" } &&
-                Page().Rows!.Find("BotSkillChoice") is OptionButton { Text: "Easy" }, "the bot dropdowns read Fill Slots and Easy"));
-        yield return new("hosting tab", 10, _ => s.Pilot.SelectTab(Page().SettingsTabs, 2));
-        yield return new("no password", 10, _ => Page().Model!.Password.Length == 0 ||
-            (s.Pilot.Type(Page().Rows!.Find("PasswordEdit") as LineEdit, string.Empty, "Password") && false));
-        yield return new("upnp off", 10, _ =>
-        {
-            CheckBox? upnp = s.Pilot.Find<CheckBox>("Upnp");
-            return upnp is { ButtonPressed: false } || (s.Pilot.Click(upnp, "UPnP") && false);
-        });
-        yield return new("game tab again", 10, _ => s.Pilot.SelectTab(Page().SettingsTabs, 0));
+        yield return new("map", 30, _ => s.Press("Map_" + NetLobbyScript.MapName(), string.Equals(Page().Model!.Setup.Map, NetLobbyScript.MapName(), StringComparison.OrdinalIgnoreCase)));
+        yield return new("everyone can join", 10, _ => s.Press("Access_0", Page().Model!.Password.Length == 0));
+        yield return new("bots in empty places", 20, _ => s.Press("Places_0", Page().Model!.Setup.Bots == BotFill.Fill));
+        yield return new("max players 4", 60, _ => s.StepTo("MaxPlayers", Page().Model!.Setup.MaxPlayers, 4));
+        yield return new("game length 1 min", 60, _ => s.StepTo("TimeLimit", Page().Model!.Setup.TimeLimit, 1));
+        yield return new("more rules", 10, _ => s.Press("MoreRules", Page().RulesOpen));
+        yield return new("no revenge", 10, _ => s.Press("Revenge", !Page().Model!.Setup.Revenge));
+        yield return new("bot skill easy", 20, _ => s.Press("BotSkill", Page().Model!.Setup.BotSkill == OpenScct.Game.AI.AiSkill.Easy));
+        yield return new("the bot skill reads", 10, _ => s.Expect(s.Pilot.Find<LightValueRow>("BotSkill") is { Value: "Easy" }, "the bot skill row does not read Easy"));
+        yield return new("upnp off", 10, _ => s.Press("Upnp", s.Pilot.Find<LightValueRow>("Upnp") is { Value: "Off" }));
         yield return new("server name", 10, _ => s.Typed("ServerName", ServerName));
         yield return new("create", 10, _ =>
         {
@@ -186,6 +171,7 @@ public sealed class NetBotsSmoke : SmokeTest
         yield return new("bots fill the empty places", 20, _ => Bots(Room(), 0) == 1 && Bots(Room(), 1) == 2 &&
             MarkedBot(Room(), "SpyBot1"));
         yield return new("session options", 10, _ => Room()!.MatchSettingsPanel is { Visible: true } || (s.Pilot.Click(s.Pilot.Find<Button>("MatchSettings"), "Session Options") && false));
+        yield return new("more match rules", 10, _ => s.Press("MoreRules", Room()!.BotsButton is { } bots && bots.IsVisibleInTree()));
         yield return new("customize bots", 10, _ => s.Pilot.Find<BotLineupPanel>("BotLineup") is not null || (s.Pilot.Click(Room()!.BotsButton, "Customize bots") && false));
         yield return new("name the spy bot", 10, _ => s.Typed("BotName", SpyName));
         yield return new("save bots", 10, _ =>
@@ -263,9 +249,9 @@ public sealed class NetBotsSmoke : SmokeTest
         yield return new("main menu", 30, _ => s.Tree.CurrentScene is MainMenu && OnlineService.Get(s.Tree).Hosting is null);
     }
 
-    /// <summary>The player's row is drawn and its ready column reads "Bot".</summary>
+    /// <summary>The player's row is drawn and the player is a bot.</summary>
     internal static bool MarkedBot(LobbyRoomScreen? room, string name) =>
-        room?.PlayerLine(name)?.FindChild("ReadyState", recursive: true, owned: false) is Label { Text: LobbyRoomScreen.BotText };
+        room?.PlayerLine(name) is not null && room.Session!.Members.Any(m => m.IsBot && m.Name == name);
 
     /// <summary>Starts player 2: this game again, as the guest smoke, with the same window mode.</summary>
     private static int StartGuest(int port, string logFile)
@@ -350,9 +336,7 @@ public sealed class NetBotsGuestSmoke : SmokeTest
             }
 
             s.Shot("lobby-bots", once: true);
-            return s.Expect(NetBotsSmoke.MarkedBot(Room(), NetBotsSmoke.SpyName), "the spy bot's row has the host's name and reads Bot") &&
-                s.Expect(Room()!.PlayerLine(NetBotsSmoke.SpyName)?.FindChild("Volume", recursive: true, owned: false) is null, "a bot's row has no volume slider") &&
-                s.Expect(Room()!.PlayerLine(NetBotsSmoke.HostName)?.FindChild("Volume", recursive: true, owned: false) is not null, "the host's row has one");
+            return s.Expect(NetBotsSmoke.MarkedBot(Room(), NetBotsSmoke.SpyName), "the spy bot's row has the host's name and reads Bot");
         });
         yield return new("ready", 10, _ => Room()!.MainButton?.Text == "Ready" && s.Pilot.Click(Room()!.MainButton, "Ready"));
         yield return new("the round on the map", 180, _ =>

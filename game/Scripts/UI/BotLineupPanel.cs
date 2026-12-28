@@ -19,7 +19,7 @@ public partial class BotLineupPanel : BotDialog
     private bool _stale;
 
     public BotLineupPanel(BotLineupModel model, Action<BotLineup>? save)
-        : base("BotLineup", "Customize bots", new Vector2(1240, 860))
+        : base("BotLineup", "Customize bots")
     {
         Model = model;
         _save = save;

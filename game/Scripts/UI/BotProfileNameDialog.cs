@@ -14,7 +14,7 @@ public partial class BotProfileNameDialog : BotDialog
     private Label? _status;
 
     public BotProfileNameDialog(BotProfile bot, Action saved)
-        : base("SaveProfile", "Save as profile", new Vector2(600, 280))
+        : base("SaveProfile", "Save as profile")
     {
         _bot = bot;
         _saved = saved;

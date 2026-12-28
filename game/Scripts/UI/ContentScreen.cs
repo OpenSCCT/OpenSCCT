@@ -18,24 +18,11 @@ namespace OpenScctGame.UI;
 public partial class ContentScreen : MenuPage
 {
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
-
-    private VBoxContainer? _maps;
-    private Label? _status;
     private LineEdit? _search;
-    private CheckBox? _downloadedOnly;
     private ContentIndex? _shownIndex;
     private string? _shownError;
     private int _generation = -1;
     private int _catalogGeneration = ContentPacks.Generation;
-    private readonly List<RowView> _views = [];
-
-    public static Button MenuButton(Node from) =>
-        UiStyle.MenuButton("Maps & Content", () => FrontEnd.ShowContent(from.GetTree()), "Content");
-
-    /// <summary>One row's live parts: what it was built with, and the bits a running download updates.</summary>
-    private sealed record RowView(string Key, string? BuiltWith, Label Status, UiProgress Bar, BoxContainer Row);
-
-    private bool CompactRows => Math.Min(PreferredBodyWidth, AvailableBodyWidth) < 900f;
 
     private enum MapState
     {
@@ -79,56 +66,6 @@ public partial class ContentScreen : MenuPage
     private static string? JobState(ContentPacks.DownloadJob? job) =>
         job is null ? null : job.Running ? "running" : job.Done ? "done" : "error:" + job.Error;
 
-    private void Fill()
-    {
-        if (_maps is null)
-        {
-            return;
-        }
-
-        _shownIndex = ContentPacks.Index;
-        _shownError = ContentPacks.IndexError;
-        _generation = ContentPacks.Generation;
-        _views.Clear();
-        Clear(_maps);
-        ShowWhere();
-
-        ContentStore store = ContentPacks.Store;
-        IReadOnlyList<InstalledContent> installed = store.Installed();
-        FillCategories(_shownIndex);
-        FillMaps(store, installed);
-
-        if (_shownIndex is null)
-        {
-            ShowStatus(_shownError is { } e
-                ? "Could not read the content list (" + e + "). Maps already on this computer are listed; press Refresh to try again."
-                : "Loading the content list...");
-        }
-        else if (_status?.Text.Length == 0)
-        {
-            int count = _shownIndex.PlayableMaps().Count(m => ContentPacks.CanDownloadMap(m.Code));
-            int have = installed.Count(c => !c.IsShared && ContentPacks.CanDownloadMap(c.Code));
-            ShowStatus($"{count} downloadable maps, {have} downloaded." + (_shownIndex.Problem is { } p ? " " + p : string.Empty));
-        }
-    }
-
-    private static void Clear(Node parent)
-    {
-        foreach (Node child in parent.GetChildren())
-        {
-            parent.RemoveChild(child);
-            child.QueueFree();
-        }
-    }
-
-    private void ShowWhere()
-    {
-    }
-
-    private void FillCategories(ContentIndex? index)
-    {
-    }
-
     /// <summary>The list's maps with what is downloaded of them, then downloads the list no longer has.</summary>
     private static List<(ContentMap? Map, InstalledContent? Pack)> Catalogue(ContentIndex? index, IReadOnlyList<InstalledContent> installed)
     {
@@ -147,40 +84,6 @@ public partial class ContentScreen : MenuPage
         // Downloaded maps the list no longer has (or before it has loaded), so they can still be removed.
         rows.AddRange(packs.Values.OrderBy(p => p.Code, StringComparer.OrdinalIgnoreCase).Select(p => ((ContentMap?)null, (InstalledContent?)p)));
         return rows;
-    }
-
-    private void FillMaps(ContentStore store, IReadOnlyList<InstalledContent> installed)
-    {
-        List<(ContentMap? Map, InstalledContent? Pack)> rows = Catalogue(_shownIndex, installed);
-        string query = _search?.Text.Trim() ?? string.Empty;
-        string category = string.Empty;
-        bool onlyHere = _downloadedOnly?.ButtonPressed == true;
-        int shown = 0;
-        foreach ((ContentMap? map, InstalledContent? pack) in rows)
-        {
-            string code = map?.Code ?? pack!.Code;
-            string title = map?.DisplayTitle ?? pack!.Code;
-            string cat = CategoryOf(map, pack);
-            MapState state = StateOf(store, map, pack);
-            if ((query.Length > 0 && !title.Contains(query, StringComparison.OrdinalIgnoreCase) && !code.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
-                (category.Length > 0 && !string.Equals(cat, category, StringComparison.Ordinal)) ||
-                (onlyHere && state is MapState.Available))
-            {
-                continue;
-            }
-
-            _maps!.AddChild(MapRow(code, title, cat, map, pack, state));
-            shown++;
-        }
-
-        if (shown == 0)
-        {
-            _maps!.AddChild(new Label
-            {
-                Text = rows.Count == 0 ? "No maps yet." : "No maps match.",
-                Modulate = UiStyle.Dim,
-            });
-        }
     }
 
     private static string CategoryOf(ContentMap? map, InstalledContent? pack) =>
@@ -204,183 +107,5 @@ public partial class ContentScreen : MenuPage
         return InGameFiles(map.Code) ? MapState.InGame : MapState.Available;
     }
 
-    private Control MapRow(string code, string title, string category, ContentMap? map, InstalledContent? pack, MapState state)
-    {
-        var column = new VBoxContainer { Name = "Map" };
-        column.AddThemeConstantOverride("separation", 2);
-        var row = new BoxContainer { Vertical = CompactRows };
-        row.AddThemeConstantOverride("separation", 12);
-        column.AddChild(row);
-        var summary = new VBoxContainer { Name = "Summary", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var details = new HBoxContainer { Name = "Details", SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        details.AddThemeConstantOverride("separation", 12);
-        row.AddChild(summary);
-        row.AddChild(details);
-
-        var tooltip = new List<string> { $"Map code {code}" };
-        if (map is not null)
-        {
-            if (map.Version.Length > 0)
-            {
-                tooltip.Add("Version " + map.Version);
-            }
-
-            if (map.Modes.Count > 0)
-            {
-                tooltip.Add("Modes: " + string.Join(", ", map.Modes));
-            }
-        }
-
-        if (pack is not null)
-        {
-            tooltip.Add("Downloaded " + pack.InstalledAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
-        }
-
-        summary.AddChild(new Label
-        {
-            Name = "MapTitle", Text = title, SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart, TooltipText = string.Join("\n", tooltip),
-            MouseFilter = MouseFilterEnum.Pass,
-        });
-        details.AddChild(new Label { Text = category, CustomMinimumSize = new Vector2(110f, 0f), Modulate = UiStyle.Dim, AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        details.AddChild(new Label
-        {
-            Text = map is null ? string.Empty : Mb(map.DownloadSize()), CustomMinimumSize = new Vector2(80f, 0f),
-            HorizontalAlignment = HorizontalAlignment.Right, Modulate = UiStyle.Dim,
-        });
-
-        ContentPacks.DownloadJob? job = ContentPacks.Job(code);
-        var status = new Label
-        {
-            Text = StatusText(state, map, pack), SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Modulate = state switch
-            {
-                MapState.Downloaded => UiStyle.MenuFocus,
-                MapState.UpdateAvailable => Colors.Orange,
-                MapState.Available => UiStyle.Text,
-                _ => UiStyle.Dim,
-            },
-        };
-        if (job is { Running: false, Error: { } error })
-        {
-            status.Text = error == "stopped" ? "Stopped" : "Failed: " + error;
-            status.TooltipText = error;
-            status.MouseFilter = MouseFilterEnum.Pass;
-            status.Modulate = Colors.Orange;
-        }
-
-        summary.AddChild(status);
-
-        var buttons = new HBoxContainer { CustomMinimumSize = new Vector2(190f, 0f), Alignment = BoxContainer.AlignmentMode.End };
-        buttons.AddThemeConstantOverride("separation", 6);
-        details.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        details.AddChild(buttons);
-        if (job is { Running: true } running)
-        {
-            buttons.AddChild(SmallButton("Stop", running.Cancel));
-        }
-        else
-        {
-            if (map is not null && !ContentPacks.NeedsNativeLauncher(map) && (state is MapState.Available or MapState.UpdateAvailable ||
-                OperatingSystem.IsBrowser() && (state == MapState.InGame || job?.Error is not null)))
-            {
-                buttons.AddChild(SmallButton(job?.Error is not null ? "Retry" : state == MapState.UpdateAvailable ? "Update" :
-                    state == MapState.InGame ? "Reinstall" : ContentPacks.InstallAction(map), () =>
-                {
-                    ContentPacks.Download(map);
-                    ShowStatus($"Downloading {title}...");
-                    Fill();
-                }));
-            }
-
-            if (pack is not null)
-            {
-                buttons.AddChild(SmallButton("Remove", () => AskRemove(code, title)));
-            }
-        }
-
-        var bar = new UiProgress { Name = "Progress", Visible = job is { Running: true }, Value = (float)(job?.Fraction ?? 0) };
-        column.AddChild(bar);
-        _views.Add(new RowView(code, JobState(job), status, bar, row));
-        return RowFrame(column);
-    }
-
-    private static string StatusText(MapState state, ContentMap? map, InstalledContent? pack) => state switch
-    {
-        MapState.Downloaded => "Downloaded" + Version(pack!.Version),
-        MapState.UpdateAvailable => "Update available" + Version(map!.Version),
-        MapState.InGame => "In your converted game files",
-        MapState.Unlisted => "Downloaded (no longer listed)",
-        _ => map is not null && ContentPacks.NeedsNativeLauncher(map) ? "Build from Steam in the native launcher" : "Not downloaded",
-    };
-
-    // ---- actions ---------------------------------------------------------------------------------------------------
-
-    private void AskRemove(string code, string title)
-    {
-        ConfirmBox.Open(this, new ConfirmBox
-        {
-            Name = "ConfirmRemove",
-            Question = $"Remove {title} from this computer?",
-            NoCaption = "Cancel",
-            YesCaption = "Remove",
-            Yes = () =>
-            {
-                try
-                {
-                    ContentPacks.Remove(code);
-                    ShowStatus($"Removed {title}.");
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    ShowStatus($"Could not remove {title}: {e.Message}");
-                }
-
-                Fill();
-            },
-        });
-    }
-
-    private void OpenFolder()
-    {
-        try
-        {
-            Directory.CreateDirectory(ContentPaths.PacksFolder);
-            OS.ShellOpen(ContentPaths.PacksFolder);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            ShowStatus("Could not open the folder: " + e.Message);
-        }
-    }
-
-    private static Control RowFrame(VBoxContainer column)
-    {
-        var frame = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var style = (StyleBox)UiStyle.ThumbBox().Duplicate();
-        style.ContentMarginLeft = style.ContentMarginRight = 12f;
-        style.ContentMarginTop = style.ContentMarginBottom = 10f;
-        frame.AddThemeStyleboxOverride("panel", style);
-        frame.AddChild(column);
-        foreach (Node node in column.FindChildren("*", nameof(Label), true, false))
-            if (node is Label label) label.AddThemeFontSizeOverride("font_size", label.Name.ToString() == "MapTitle" ? 16 : 14);
-        return frame;
-    }
-
-    private static Button SmallButton(string text, Action pressed)
-    {
-        var b = new Button { Text = text, Name = text, CustomMinimumSize = new Vector2(88f, 34f) };
-        b.AddThemeFontSizeOverride("font_size", 14);
-        b.Pressed += pressed;
-        return b;
-    }
-
-    private static string Version(string version) => version.Length > 0 ? " (" + version + ")" : string.Empty;
-
     private static string Mb(long bytes) => string.Create(CultureInfo.InvariantCulture, $"{bytes / 1048576.0:0.0} MB");
-
-    private void ShowStatus(string text)
-    {
-    }
 }

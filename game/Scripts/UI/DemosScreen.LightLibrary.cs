@@ -16,7 +16,7 @@ namespace OpenScctGame.UI;
 
 /// <summary>
 /// The Demos library in the "In the light" look (docs/MENUS.md): the kinds of match and the switches at the left, the demos,
-/// and the chosen one with what can be done with it. The files, the downloads and the online list are those of the other look.
+/// and the chosen one with what can be done with it.
 /// </summary>
 public partial class DemosScreen
 {

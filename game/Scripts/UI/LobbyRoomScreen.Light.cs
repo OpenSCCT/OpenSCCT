@@ -219,7 +219,6 @@ public partial class LobbyRoomScreen
             }
 
             OpenMatchSettings();
-            FocusSettingsMap();
         }, UiLight.Slate);
         _mapImage = new TextureRect
         {
@@ -628,7 +627,8 @@ public partial class LobbyRoomScreen
                 _backgroundFocus[row] = focus;
                 row.FocusMode = FocusModeEnum.None;
             }
-            else if (row.FocusMode != focus) row.FocusMode = focus;
+            else if (row.Leads != leads) row.FocusMode = focus;
+            row.Leads = leads;
             row.MouseDefaultCursorShape = leads ? CursorShape.PointingHand : CursorShape.Arrow;
         }
 

@@ -4,7 +4,7 @@ using Godot;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The modern look's frame (<see cref="UiLook.Modern"/>): a box drawn with lines instead of a texture, so it stays sharp
+/// The frame of <see cref="UiArt"/>: a box drawn with lines instead of a texture, so it stays sharp
 /// at any size. A dark fill, a thin border with two cut corners (top left and bottom right), brighter corner ticks on
 /// the square corners, optional faint scanlines inside and an optional accent bar on the left. With
 /// <see cref="Expand"/> it draws around the control (the focus outline).

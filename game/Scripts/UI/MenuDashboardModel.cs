@@ -23,7 +23,6 @@ public sealed record MenuDashboardSnapshot
     public MenuDashboardFeed<ServerListResponse> Hubs { get; init; } = new(Unavailable: true);
     public MenuDashboardFeed<ChangelogResponse> Changelog { get; init; } = new(Unavailable: true);
     public AccountInfo? Account { get; init; }
-    public bool AccountStale { get; init; }
 }
 
 public sealed record MenuUnlock(string AchievementId, string Title, string RewardName, int Current, int Target)

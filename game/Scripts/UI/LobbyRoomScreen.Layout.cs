@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OpenScctGame.Hud;
 using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
@@ -33,11 +32,8 @@ public partial class LobbyRoomScreen
         Parameters = new CreateSessionModel(session.Maps, session.MapSettings, session.Setup, Stated,
             playersChosen: session.Setup.MaxPlayers != CreateSessionModel.FollowedPlayers(Stated(session.Setup.Map)));
         _modelSetup = session.Setup;
-        var rows = new List<SessionRow>(CreateSessionModel.Rows); rows.Remove(SessionRow.Password);
-        ParameterRows = new SessionRowsView(Parameters, rows, showPassword: false, form: true) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         if (_mapCatalog is not null) Parameters.MapFilter = MapPickerView.FilterFor(_mapCatalog, SettingsStore.Current.ActiveMapPlaylist);
-        Parameters.Changed += ShowMapPicture; Parameters.Changed += ShowAlternateButton; Parameters.Changed += UpdateSettingsDraft;
-        ParameterRows.PendingEditsChanged += UpdateSettingsDraft;
+        Parameters.Changed += ShowAlternateButton; Parameters.Changed += UpdateSettingsDraft;
         BuildSettingsPanel();
     }
 
@@ -89,7 +85,7 @@ public partial class LobbyRoomScreen
     {
         if (Session is not { } session || Parameters is null) return;
         RefreshSettingsSummary();
-        bool dirty = session.CanControl && (Parameters.Setup != session.Setup || ParameterRows!.HasPendingEdits);
+        bool dirty = session.CanControl && Parameters.Setup != session.Setup;
         if (_draftStatus is not null)
         {
             _draftStatus.Visible = dirty;
@@ -148,8 +144,6 @@ public partial class LobbyRoomScreen
         return equipment;
     }
 
-    private static string Counted(int count, string what) => count + " " + what + (count == 1 ? string.Empty : "s");
-
     public override void _UnhandledKeyInput(InputEvent e)
     {
         if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
@@ -166,7 +160,7 @@ public partial class LobbyRoomScreen
 
     private void RequestCloseSettings()
     {
-        if (Session is { CanControl: true } s && (Parameters!.Setup != s.Setup || ParameterRows!.HasPendingEdits))
+        if (Session is { CanControl: true } s && Parameters!.Setup != s.Setup)
             ConfirmBox.Open(this, new ConfirmBox { Name = "DiscardMatchSettings", Question = "Discard unapplied match settings?", YesCaption = "Discard", NoCaption = "Keep editing", Yes = DiscardSettings });
         else DiscardSettings();
     }

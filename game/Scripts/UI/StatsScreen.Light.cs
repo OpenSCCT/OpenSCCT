@@ -118,7 +118,7 @@ public partial class StatsScreen
 
         _levelBar = new LightBar("LevelBar", UiLight.Paper);
         _profileText.AddChild(_levelBar);
-        // The other look's status line: what a failed question or refresh says.
+        // The status line: what a failed question or refresh says.
         _status = _levelNext = UiLight.Label("Status", string.Empty, 18, UiLight.Note);
         _levelNext.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _profileText.AddChild(_levelNext);

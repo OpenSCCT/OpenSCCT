@@ -43,6 +43,7 @@ internal sealed class LightAccessSmoke : SmokeTest
         ("visit", t => FrontEnd.Show(t, new VisitMapScreen())),
         ("demos", t => FrontEnd.ShowDemos(t)),
         ("maps", t => FrontEnd.ShowContent(t)),
+        ("hub", t => FrontEnd.Show(t, AccountLightSmoke.Hub(9))),
         ("address", t => FrontEnd.Show(t, new JoinWithIpScreen())),
         ("loading", t => FrontEnd.Show(t, new LoadingScreen { Map = "AQU03", Merc = true })),
     ];

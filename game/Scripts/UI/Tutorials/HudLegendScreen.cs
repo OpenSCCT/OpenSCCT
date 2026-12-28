@@ -30,7 +30,6 @@ public enum HudLegendPage
 /// </summary>
 public partial class HudLegendScreen : MenuPage
 {
-    protected override bool CenterBodyVertically => true;
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
     /// <summary>A label of a picture page: its caption key, fallback, alignment and place (fractions of the 640 x 480 page).</summary>
@@ -139,8 +138,6 @@ public partial class LegendPicture : Control
 
     private readonly System.Collections.Generic.List<(Label Label, Rect2 Place)> _spots = [];
     private bool _layoutPending;
-
-    public Texture2D? Texture { get; init; }
 
     public LegendPicture()
     {

@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using Godot;
 using OpenScctGame.Hud;
@@ -11,8 +10,6 @@ public partial class LobbyRoomScreen
     private Control? _settingsCanvas;
     private Label? _settingsRecordingNote;
     private BotLineupPanel? _bots;
-
-    public TabContainer? SettingsTabs { get; private set; }
 
     public Button? BotsButton { get; private set; }
 
@@ -45,9 +42,5 @@ public partial class LobbyRoomScreen
     private void FitSettingsPanel()
     {
         FitLightRulesCanvas();
-    }
-
-    private void FocusSettingsMap()
-    {
     }
 }

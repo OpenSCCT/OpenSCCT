@@ -1,4 +1,3 @@
-using System;
 using Godot;
 using OpenScct.Game.GameFlow;
 using OpenScct.Provenance;
@@ -12,14 +11,7 @@ namespace OpenScctGame.UI;
 /// </summary>
 public partial class TutorialsScreen : MenuPage
 {
-    public const string Section = "Tutorials_Page";
-
-    protected override bool CenterBodyVertically => true;
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
-
-    /// <summary>The main menu's Tutorials button (Menu_Multi's Tutorials).</summary>
-    public static Button MenuButton(Node from) =>
-        UiStyle.MenuButton(TutorialText.Caption(Section, "TitlePage", "Tutorials"), () => Show(from.GetTree()), "Tutorials");
 
     public static TutorialsScreen Show(SceneTree tree) => FrontEnd.Show(tree, new TutorialsScreen());
 

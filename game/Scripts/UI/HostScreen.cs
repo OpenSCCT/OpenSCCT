@@ -1,5 +1,4 @@
 using SteamVersusMaps = OpenScct.Maps.SteamVersusMaps;
-using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Godot;
@@ -31,15 +30,8 @@ public partial class HostScreen : MenuPage
 
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
-    public TabContainer? SettingsTabs { get; private set; }
-
     /// <summary>The page's rules (tests and the menu pilot read and drive it).</summary>
     public CreateSessionModel? Model { get; private set; }
-
-    public SessionRowsView? Rows { get; private set; }
-
-    /// <summary>The map list with pictures.</summary>
-    public MapPickerView? Picker { get; private set; }
 
     /// <summary>Create (the page's A button).</summary>
     public Button? HostButton { get; private set; }
@@ -51,21 +43,7 @@ public partial class HostScreen : MenuPage
 
     public override void _ExitTree()
     {
-        if (Model is not null)
-        {
-            Model.Changed -= RefreshSummary;
-        }
-
         LeaveLight();
-    }
-
-    private void RefreshSummary()
-    {
-        if (AlternateButton is not null && Model is not null)
-        {
-            AlternateButton.Disabled = !Model.Setup.Alternate.On;
-        }
-        if (Model is null) return;
     }
 
     /// <summary>Opens Customize bots over the page. Saved bots are kept at once: they are the host's, not this session's.</summary>
@@ -112,27 +90,6 @@ public partial class HostScreen : MenuPage
 
     private HostDraft Draft() => LightDraft();
 
-    private static Label Note(string text)
-    {
-        var note = new Label { Text = text, Modulate = UiStyle.Dim, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        note.AddThemeFontSizeOverride("font_size", 14);
-        return note;
-    }
-
-    private static void Heading(Container parent, string text)
-    {
-        var heading = new Label { Text = text, Modulate = UiStyle.MenuFocus, CustomMinimumSize = new Vector2(0, 30) };
-        heading.AddThemeFontSizeOverride("font_size", 16);
-        parent.AddChild(heading);
-    }
-
-    private static CheckBox Toggle(Container parent, string text, string name, bool value)
-    {
-        var toggle = new CheckBox { Name = name, Text = text, ButtonPressed = value, CustomMinimumSize = new Vector2(0, 36) };
-        parent.AddChild(toggle);
-        return toggle;
-    }
-
     /// <summary>Keeps the map list's playlist for the next time (settings key <c>active_map_playlist</c>).</summary>
     internal static void RememberPlaylist(string name)
     {
@@ -168,10 +125,6 @@ public partial class HostScreen : MenuPage
         ProcessLight();
     }
 
-    private void FitHostLayout()
-    {
-    }
-
     private async void Host()
     {
         if (_creating) return;
@@ -182,7 +135,6 @@ public partial class HostScreen : MenuPage
         HostButton.Text = "Creating session…";
         _status!.Text = "Preparing your session…";
         _status.Show();
-        FitHostLayout();
         OnlineSettings s = OnlineSettings.Current;
         LobbySetup setup = Model!.Setup;
         s.HostName = draft.Name.Trim();

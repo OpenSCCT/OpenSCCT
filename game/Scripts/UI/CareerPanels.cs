@@ -1,4 +1,3 @@
-using System;
 using Godot;
 
 namespace OpenScctGame.UI;
@@ -52,17 +51,6 @@ internal static class CareerPanels
         total.AddThemeFontSizeOverride("font_size", 16);
         if (UiArt.CaptionFont is { } font) total.AddThemeFontOverride("font", font);
         row.AddChild(total);
-    }
-
-    public static GridContainer Grid(Container parent, string name, float columnWidth = 300f, int maxColumns = 2)
-    {
-        var grid = new GridContainer { Name = name, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        grid.AddThemeConstantOverride("h_separation", 10);
-        grid.AddThemeConstantOverride("v_separation", 10);
-        // Use the assigned width, not the physical window, so the same cards reflow on a scaled canvas.
-        grid.Resized += () => grid.Columns = Math.Clamp((int)((grid.Size.X + 10f) / (columnWidth + 10f)), 1, maxColumns);
-        parent.AddChild(grid);
-        return grid;
     }
 
     public static void Clear(Node parent)

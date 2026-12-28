@@ -23,10 +23,7 @@ public partial class OptionsMenu : Control
     private Label? _note;
     private string? _listening;
     private TabContainer? _tabs;
-    private Control? _frame;
-    private VBoxContainer? _column;
     private readonly List<GridContainer> _settingsGrids = new();
-    private Vector2 _layoutSize = new(-1, -1);
     private double _frameRateLabelHz = double.NaN;
     private double _frameRateLabelAge;
     private bool _previewSelectedMonitor;
@@ -74,7 +71,6 @@ public partial class OptionsMenu : Control
 
     public override void _Process(double delta)
     {
-        UpdateLayout();
         ProcessLight();
         UpdateBindingHeadingGutters();
         TickBindingCapture(delta);
@@ -141,78 +137,6 @@ public partial class OptionsMenu : Control
         tabs.AddChild(new HudEditorPanel(() => _edit) { Name = "HUD editor" });
         tabs.AddChild(PadPage());
         return tabs;
-    }
-
-    /// <summary>
-    /// The options' frame: most of the screen (so the pages are not crammed), on a solid panel so a busy screen
-    /// behind (the lobby) does not show through. Returns the column the title, pages and buttons go in.
-    /// </summary>
-    private VBoxContainer Frame()
-    {
-        var frame = new Control
-        {
-            Name = "Frame", AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorBottom = 1f,
-            OffsetTop = 16f, OffsetBottom = -16f,
-        };
-        _frame = frame;
-        AddChild(frame);
-        var fill = new ColorRect { Name = "Fill", Color = UiStyle.Background with { A = 0.96f }, MouseFilter = MouseFilterEnum.Ignore };
-        fill.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        frame.AddChild(fill);
-        var panel = new PanelContainer { Name = "Panel" };
-        panel.AddThemeStyleboxOverride("panel", UiStyle.MenuPanelBox());
-        panel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        frame.AddChild(panel);
-        var margin = new MarginContainer { Name = "Margin" };
-        foreach (string side in new[] { "margin_left", "margin_right" })
-        {
-            margin.AddThemeConstantOverride(side, 12);
-        }
-
-        margin.AddThemeConstantOverride("margin_top", 8);
-        margin.AddThemeConstantOverride("margin_bottom", 16);
-        panel.AddChild(margin);
-        var column = new VBoxContainer { Name = "Column" };
-        _column = column;
-        column.AddThemeConstantOverride("separation", 10);
-        margin.AddChild(column);
-        return column;
-    }
-
-    private float FrameWidth => MathF.Min(1500f, MathF.Max(0f, Size.X - 32f));
-
-    /// <summary>Keep controls readable on narrow windows without spreading settings across an ultrawide screen.</summary>
-    private void UpdateLayout()
-    {
-        if (_frame is null || _layoutSize == Size) return;
-        _layoutSize = Size;
-        float width = FrameWidth;
-        _column?.AddThemeConstantOverride("separation", Size.Y < 720f ? 6 : 10);
-        _frame.OffsetLeft = -width / 2f;
-        _frame.OffsetRight = width / 2f;
-        // Leave room for the panel, nested tabs, scroll bar and the numeric value column.
-        float flexible = MathF.Max(360f, width - 272f);
-        float labelWidth = MathF.Min(300f, flexible * 0.46f);
-        float inputWidth = MathF.Min(320f, flexible * 0.54f);
-        foreach (GridContainer grid in _settingsGrids)
-        {
-            if (!IsInstanceValid(grid) || grid.IsQueuedForDeletion()) continue;
-            int index = 0;
-            foreach (Node node in grid.GetChildren())
-            {
-                if (node is not Control control) continue;
-                int column = index++ % 3;
-                if (column == 2) continue;
-                if (!control.HasMeta("wide_minimum_width"))
-                    control.SetMeta("wide_minimum_width", control.CustomMinimumSize.X);
-                float normal = (float)control.GetMeta("wide_minimum_width");
-                if (normal >= 220f)
-                    control.CustomMinimumSize = new Vector2(MathF.Min(normal, column == 0 ? labelWidth : inputWidth), control.CustomMinimumSize.Y);
-                if (control is Label label) label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            }
-        }
-        if (_crosshairTop is not null) _crosshairTop.Vertical = width < 1000f;
-        UpdateBindingEditorLayout();
     }
 
     // ---- pages ---------------------------------------------------------------------------------------------
@@ -853,7 +777,6 @@ public partial class OptionsMenu : Control
     private void RebuildKeys()
     {
         CancelBindingActions();
-        _layoutSize = new Vector2(-1, -1);
         _keyButtons.Clear();
         foreach (PlaySide side in _bindingEditors.Keys) RebuildBindingEditor(side, false);
         _keys = ModelOf(_bindingSide);

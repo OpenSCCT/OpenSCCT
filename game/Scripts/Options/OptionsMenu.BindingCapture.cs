@@ -55,7 +55,7 @@ public partial class OptionsMenu
         overlay.AddChild(new ColorRect { Color = new Color(0, 0, 0, .88f), MouseFilter = MouseFilterEnum.Ignore, AnchorRight = 1, AnchorBottom = 1 });
         var center = new CenterContainer { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
         overlay.AddChild(center);
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(MathF.Min(560, FrameWidth - 64), 0) };
+        var panel = new PanelContainer { CustomMinimumSize = new Vector2(MathF.Min(560, Size.X - 64), 0) };
         panel.AddThemeStyleboxOverride("panel", UiStyle.MenuPanelBox()); center.AddChild(panel);
         var content = new VBoxContainer(); content.AddThemeConstantOverride("separation", 10); panel.AddChild(content);
         content.AddChild(new Label { Text = "Bind: " + entry.Label, Modulate = UiStyle.MenuFocus, AutowrapMode = TextServer.AutowrapMode.WordSmart });

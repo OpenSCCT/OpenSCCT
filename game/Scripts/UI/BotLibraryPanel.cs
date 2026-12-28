@@ -16,16 +16,14 @@ public partial class BotLibraryPanel : BotDialog
 {
     private readonly Dictionary<string, Button> _rows = new(StringComparer.Ordinal);
     private readonly System.Random _random = new();
-    private BoxContainer? _columns;
     private Control? _editorCard;
     private Label? _status, _titleProblem;
     private LineEdit? _title;
-    private BotEditorView? _editor;
     private Button? _use, _share;
     private bool _showing;
 
     public BotLibraryPanel(BotLibraryModel model)
-        : base("BotLibrary", "Bot profiles", new Vector2(1240, 860)) => Model = model;
+        : base("BotLibrary", "Bot profiles") => Model = model;
 
     public BotLibraryModel Model { get; }
 
@@ -65,14 +63,6 @@ public partial class BotLibraryPanel : BotDialog
     {
         _title!.Text = Model.Selected?.Title ?? string.Empty;
         Tell(_titleProblem, null);
-    }
-
-    private void Select(string title)
-    {
-        Tell(_status, null);
-        Model.Select(title);
-        _rows[title].SetPressedNoSignal(true);
-        if (_columns!.Vertical) BotDialogList.GoTo(_columns, _editor!);
     }
 
     /// <summary>A new profile is named first: its name field takes the focus with the text selected.</summary>

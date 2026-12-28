@@ -92,12 +92,6 @@ public partial class AlternateModePanel : Control
         }
     }
 
-    private CheckBox Check(string caption, string name) => new()
-    {
-        Name = name, Text = caption, Disabled = !_editable, FocusMode = _editable ? FocusModeEnum.All : FocusModeEnum.None,
-        CustomMinimumSize = new Vector2(0, 32),
-    };
-
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (@event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) return;

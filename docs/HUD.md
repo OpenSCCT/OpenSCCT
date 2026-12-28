@@ -617,8 +617,7 @@ HUD. `HudOptions` holds the slice switches.
 
 `Boot` opens the main menu unless a smoke test or `--svm-map` runs. Screens are built in code and switched with
 `FrontEnd`: main menu, options (`FrontEnd.ShowOptions` opens `OptionsMenu`), lobby (`LocalLobby` fills the 2v2 with
-bots), results (`P_EndGame`'s banner, then the scores, Rematch and Main menu). The old `UI/OptionsScreen` is no
-longer opened.
+bots), results (`P_EndGame`'s banner, then the scores, Rematch and Main menu).
 
 ## Smoke test
 

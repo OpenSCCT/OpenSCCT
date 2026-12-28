@@ -8,7 +8,7 @@ namespace OpenScctGame.Options;
 
 /// <summary>
 /// Options in the "In the light" look (docs/MENUS.md): the pages at the left, the settings of the chosen one in the middle
-/// and what the lit setting does at the right. The pages, their controls and the draft are those of the other look.
+/// and what the lit setting does at the right.
 /// </summary>
 public partial class OptionsMenu
 {
@@ -106,7 +106,7 @@ public partial class OptionsMenu
         ShowLightPage();
     }
 
-    /// <summary>What belongs to all settings together. The other look has it around its pages.</summary>
+    /// <summary>What belongs to all settings together.</summary>
     private Control LightGeneralPage()
     {
         GridContainer g = Grid("General");

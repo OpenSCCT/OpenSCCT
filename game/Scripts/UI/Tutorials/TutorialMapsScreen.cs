@@ -1,6 +1,4 @@
-using System.Collections.Generic;
 using System;
-using System.Linq;
 using Godot;
 using OpenScct.Game.GameFlow;
 using OpenScct.Provenance;
@@ -19,7 +17,6 @@ public partial class TutorialMapsScreen : MenuPage
 {
     public const string Section = "Tuto_MapsList";
 
-    protected override bool CenterBodyVertically => true;
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
     /// <summary>The page's caption control for each map of a side (Tuto_MapsList.RefreshPage: the merc page hides rows 2 and 5).</summary>

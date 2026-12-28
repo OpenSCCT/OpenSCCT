@@ -23,7 +23,6 @@ public sealed class OptionsLightSmoke : SmokeTest
     private readonly List<string> _problems = [];
     private readonly List<(int Tab, int Section, string Name)> _pages = [];
     private Dictionary<string, string> _settings = [];
-    private HashSet<string> _buttons = [];
     private OptionsMenu? _menu;
     private int _page, _size, _frames, _stage;
 
@@ -199,7 +198,8 @@ public sealed class OptionsLightSmoke : SmokeTest
             else if (label.AutowrapMode != TextServer.AutowrapMode.Off && label.GetVisibleLineCount() < label.GetLineCount()) yield return $"'{label.Text}' shows {label.GetVisibleLineCount()} of {label.GetLineCount()} lines";
         }
 
-        foreach (Button button in page.FindChildren("*", nameof(Button), true, false).OfType<Button>().Where(b => b.IsVisibleInTree() && b.Text.Length > 0 && b is not ColorPickerButton))
+        // The names of this PC's microphones have any length. Theirs is the one list that may shorten them.
+        foreach (Button button in page.FindChildren("*", nameof(Button), true, false).OfType<Button>().Where(b => b.IsVisibleInTree() && b.Text.Length > 0 && b is not ColorPickerButton && b.Name != "voice_input_device"))
         {
             float room = button.Size.X - button.GetThemeStylebox("normal").GetMinimumSize().X - (button is OptionButton ? 14f : 0f);
             float needs = button.GetThemeFont("font").GetStringSize(button.Text, HorizontalAlignment.Left, -1f, button.GetThemeFontSize("font_size")).X;

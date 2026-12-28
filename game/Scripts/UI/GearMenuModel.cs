@@ -215,20 +215,6 @@ public sealed class GearMenuModel
     /// <summary>The team's options in order (the gadget grid).</summary>
     public IReadOnlyList<string> Options => _options.Where(path => !SpyCloak.IsLegacyGadget(path)).OrderBy(RequiredLevel).ToArray();
 
-    /// <summary>Whether a slot holds <paramref name="option"/> (the grid's "Equipped").</summary>
-    public bool IsEquipped(string option)
-    {
-        for (int i = 0; i < Slots; i++)
-        {
-            if (option.Length > 0 && Same(Gadgets[i], option))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     /// <summary>
     /// <c>Edit_Gadgets.ButtonClick</c>: slot <paramref name="slot"/> takes <paramref name="option"/>; a slot that
     /// held it takes the slot's old gadget (the two swap). Options the host bans cannot be picked.

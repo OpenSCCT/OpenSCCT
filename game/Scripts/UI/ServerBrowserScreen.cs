@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Net;
 using System.Threading.Tasks;
 using Godot;
@@ -9,7 +8,6 @@ using OpenScct.Net;
 using OpenScct.Net.Discovery;
 using OpenScct.Server;
 using OpenScct.Server.Online;
-using OpenScctGame.Hud;
 using OpenScctGame.Online;
 
 namespace OpenScctGame.UI;
@@ -110,8 +108,6 @@ public partial class ServerBrowserScreen : MenuPage
 
     /// <summary>Website joins require this game's account and must never fall back to a guest connection.</summary>
     public bool RequireSignedInJoin { get; init; }
-
-    public Tree? Table { get; private set; }
 
     public Button? JoinButton { get; private set; }
 
@@ -216,8 +212,6 @@ public partial class ServerBrowserScreen : MenuPage
     {
         base._Process(delta);
         ProcessLight(delta);
-        if (Table is not null)
-            Table.CustomMinimumSize = new Vector2(0f, Math.Max(220f, GetViewportRect().Size.Y - 390f));
         bool changed = false;
         if (_query is { } query)
         {
@@ -449,10 +443,6 @@ public partial class ServerBrowserScreen : MenuPage
     }
 
     /// <summary>The selected session's players under the list: "Spies: ...  Mercenaries: ...  Spectators: ...".</summary>
-    private void ShowPlayers()
-    {
-    }
-
     private Row Add(string key, string source)
     {
         var row = new Row { Key = key, Source = source };
@@ -506,44 +496,6 @@ public partial class ServerBrowserScreen : MenuPage
     private void Redraw()
     {
         ShowLightList();
-        if (Table is null)
-        {
-            return;
-        }
-
-        string? selected = Table.GetSelected()?.GetMetadata(0).AsString();
-        Table.Clear();
-        TreeItem root = Table.CreateItem();
-        foreach (Row row in _rows)
-        {
-            TreeItem item = Table.CreateItem(root);
-            string? problem = Problem(row);
-            item.SetText(0, (row.Password ? "[locked] " : string.Empty) + (row.Dedicated ? "[dedicated] " : string.Empty) + (row.RequireAccounts ? "[signed-in only] " : string.Empty) +
-                (row.Name.Length > 0 ? row.Name : row.Key));
-            item.SetText(1, MapTitles.Of(_service!.Catalog.Maps, row.Map));
-            item.SetText(2, LobbySetup.ModeName((EGameMode)(byte)row.Mode) + (row.Practice ? " (practice)" : string.Empty) + (row.ResponsiveSmoke ? " · responsive smoke" : string.Empty));
-            item.SetTooltipText(2, row.ResponsiveSmoke ? "Experimental responsive smoke: shared volumetric smoke with shot and explosion clearing." : "Original spy smoke.");
-            item.SetText(3, string.Create(CultureInfo.InvariantCulture, $"{row.Players}/{row.MaxPlayers}"));
-            item.SetText(4, row.PingMs >= 0 ? row.PingMs.ToString(CultureInfo.InvariantCulture) : "-");
-            item.SetText(5, SessionProtocol.PhaseName(row.Phase));
-            item.SetText(6, row.Reach.Length > 0 ? row.Source + " " + row.Reach : row.Source);
-            item.SetText(7, problem ?? "Joinable");
-            item.SetMetadata(0, row.Key);
-            if (problem is not null)
-            {
-                for (int c = 0; c < 8; c++)
-                {
-                    item.SetCustomColor(c, UiStyle.MenuDisabled);
-                }
-            }
-
-            if (row.Key == selected)
-            {
-                item.Select(0);
-            }
-        }
-
-        ShowPlayers();
     }
 
     private void Join()
@@ -603,30 +555,6 @@ public partial class ServerBrowserScreen : MenuPage
             }
 
             _service!.Join(direct, _joinPassword, team: _joinTeam);
-        }
-    }
-
-    private void JoinAddress()
-    {
-        SaveSettings();
-        string address = string.Empty;
-        if (address.Length == 0)
-        {
-            ShowStatus("Type the host's address first.");
-            return;
-        }
-
-        _service!.Join(JoinTarget.FromAddress(address), _password?.Text.Length > 0 ? _password.Text : null);
-    }
-
-    private void SaveAddress()
-    {
-        string address = string.Empty;
-        if (address.Length > 0 && !OnlineSettings.Current.ServerList.Contains(address))
-        {
-            OnlineSettings.Current.ServerList.Add(address);
-            SaveSettings();
-            Refresh();
         }
     }
 

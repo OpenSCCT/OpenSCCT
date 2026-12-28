@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using OpenScct.Net.Cosmetics;
@@ -59,7 +58,6 @@ public partial class AccountScreen : MenuPage
     private Label? _titleSummary;
 
     /// <summary>The Prestige button was pressed once: the next press confirms.</summary>
-    private bool _prestigeArmed;
 
     /// <summary>True while the name picker is a change of an already claimed name (Cancel goes back).</summary>
     private bool _changingName;
@@ -158,7 +156,6 @@ public partial class AccountScreen : MenuPage
         if (_prestige is { IsCompleted: true } prestige)
         {
             _prestige = null;
-            _prestigeArmed = false;
             if (prestige.IsCompletedSuccessfully)
             {
                 _service!.Update(prestige.Result);
@@ -328,38 +325,12 @@ public partial class AccountScreen : MenuPage
         ShowStatus(id is null ? "No title shown." : $"Title set: {text}. Players see it from your next join.");
     }
 
-    private void Prestige()
-    {
-        if (_prestige is not null)
-        {
-            return;
-        }
-
-        if (!_prestigeArmed)
-        {
-            _prestigeArmed = true;
-            ShowView(View.SignedIn);
-            return;
-        }
-
-        SendPrestige();
-    }
-
     /// <summary>Asks the master for the prestige. Both looks only come here after the player confirmed it.</summary>
     private void SendPrestige()
     {
         if (Preview is not null || _prestige is not null) return;
         _prestige = AccountService.Call(c => c.PrestigeAsync());
         ShowStatus("Asking the master server...");
-    }
-
-    private static HFlowContainer Actions(Container parent, string name)
-    {
-        var actions = new HFlowContainer { Name = name };
-        actions.AddThemeConstantOverride("h_separation", 8);
-        actions.AddThemeConstantOverride("v_separation", 8);
-        parent.AddChild(actions);
-        return actions;
     }
 
     private void ShowStatus(string text)

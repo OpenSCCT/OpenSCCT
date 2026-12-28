@@ -24,10 +24,9 @@ public partial class DemosScreen : MenuPage
     private readonly List<(LocalDemo Entry, bool Cached)> _local = new();
     private readonly List<Button> _downloadButtons = new();
     private readonly CancellationTokenSource _lifetime = new();
-    private GridContainer _cards = null!;
     private Label _status = null!;
     private LineEdit _search = null!;
-    private OptionButton _mode = null!, _storage = null!, _order = null!;
+    private OptionButton _mode = null!, _order = null!;
     private ProgressBar _progress = null!;
     private Control _statusPanel = null!;
     private DemoListResponse? _online;
@@ -39,9 +38,6 @@ public partial class DemosScreen : MenuPage
 
     private bool Previewing => AccountSettings.Isolated && (PreviewLocal is not null || PreviewRecent is not null || PreviewHistory is not null);
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
-
-    public static Button MenuButton(Node from) =>
-        UiStyle.MenuButton("Demos", () => FrontEnd.ShowDemos(from.GetTree()), "Demos");
 
     public override void _Ready()
     {
@@ -73,15 +69,6 @@ public partial class DemosScreen : MenuPage
         }
         ProcessDownload();
         ProcessHistory();
-    }
-
-    private void ResetFilters()
-    {
-        _search.Text = string.Empty;
-        _mode.Select(0);
-        _storage.Select(0);
-        _order.Select(0);
-        Render();
     }
 
     private void Refresh()
@@ -191,70 +178,6 @@ public partial class DemosScreen : MenuPage
     public void ShowError(string text)
     {
         ShowStatus(text);
-    }
-
-    private void Empty(string title, string message, string? action = null, Action? pressed = null, bool reset = false)
-    {
-        var card = Card(_cards, "EmptyDemos");
-        Text(card, "EmptyTitle", title, 20);
-        Text(card, "EmptyMessage", message, 15, dim: true);
-        if (reset) ActionButton(Actions(card), "Reset filters", ResetFilters, "ResetEmptyFilters");
-        else if (action is not null && pressed is not null) ActionButton(Actions(card), action, pressed, "EmptyAction");
-    }
-
-    private static VBoxContainer Card(Container parent, string name)
-    {
-        var panel = new PanelContainer { Name = name, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var style = (StyleBox)UiStyle.MenuPanelBox().Duplicate();
-        style.ContentMarginLeft = style.ContentMarginRight = 14f;
-        style.ContentMarginTop = style.ContentMarginBottom = 12f;
-        panel.AddThemeStyleboxOverride("panel", style);
-        parent.AddChild(panel);
-        var column = new VBoxContainer { Name = "Column", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        column.AddThemeConstantOverride("separation", 6);
-        panel.AddChild(column);
-        return column;
-    }
-
-    private static Label Text(Container parent, string name, string text, int size, bool dim = false)
-    {
-        var label = new Label { Name = name, Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, Modulate = dim ? UiStyle.Dim : UiStyle.Text, MouseFilter = MouseFilterEnum.Ignore };
-        label.AddThemeFontSizeOverride("font_size", size);
-        parent.AddChild(label);
-        return label;
-    }
-
-    private static HFlowContainer Actions(Container parent)
-    {
-        var flow = new HFlowContainer { Name = "Actions" };
-        flow.AddThemeConstantOverride("h_separation", 8);
-        parent.AddChild(flow);
-        return flow;
-    }
-
-    private static Button ActionButton(Container parent, string text, Action action, string name)
-    {
-        Button button = UiStyle.MenuButton(text, action, name);
-        button.CustomMinimumSize = new Vector2(0, 36);
-        button.AddThemeFontSizeOverride("font_size", 15);
-        parent.AddChild(button);
-        return button;
-    }
-
-    private OptionButton Choice(Container parent, string name, string tooltip, string[] choices)
-    {
-        var option = new OptionButton { Name = name, TooltipText = tooltip, CustomMinimumSize = new Vector2(166, 36) };
-        option.AddThemeFontSizeOverride("font_size", 14);
-        foreach (string choice in choices) option.AddItem(choice);
-        option.ItemSelected += _ => Render();
-        parent.AddChild(option);
-        return option;
-    }
-
-    private static void Clear(Node parent)
-    {
-        foreach (Node child in parent.GetChildren()) { parent.RemoveChild(child); child.QueueFree(); }
     }
 
     private static string LocalMode(LocalDemo entry) => Play.Demo.DemoPlayer.ModeKey(entry.Header.GameOptions) switch

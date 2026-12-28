@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
@@ -27,7 +25,6 @@ public partial class ArmouryScreen : MenuPage
     private AccountService? _service;
     private Task<AccountInfo>? _refresh;
     private CosmeticSide _side = CosmeticSide.Spy;
-    private CosmeticSlot _view = CosmeticSlot.Body;
 
     /// <summary>
     /// Set when the page is opened over the hub or the lobby instead of as a menu screen: Back and Escape call it, and the
@@ -85,10 +82,6 @@ public partial class ArmouryScreen : MenuPage
         GetViewport().SetInputAsHandled();
     }
 
-    /// <summary>The menu's button for this page.</summary>
-    public static Button MenuButton(Node from) =>
-        UiStyle.MenuButton("Armoury", () => FrontEnd.ShowArmoury(from.GetTree()), "Armoury");
-
     /// <summary>The list and the kit panel fill the window's height between the side switch and the page buttons.</summary>
     private void FitHeight()
     {
@@ -106,7 +99,6 @@ public partial class ArmouryScreen : MenuPage
         {
             OfflineProgressStore.Current.Wear(side, look);
             OfflineProgressStore.Save();
-            _view = slot;
             ShowAndRefocus(side);
             return;
         }
@@ -123,7 +115,6 @@ public partial class ArmouryScreen : MenuPage
         }
 
         SettingsStore.Save(settings);
-        _view = slot;
         ShowAndRefocus(side);
     }
 
@@ -155,10 +146,4 @@ public partial class ArmouryScreen : MenuPage
     private static CosmeticLook Look(CosmeticSide side) =>
         ProgressSourceBar.Offline ? OfflineProgressStore.OwnLook(side) :
         CosmeticLook.FromIds(side, side == CosmeticSide.Spy ? SettingsStore.Current.CosmeticsSpy : SettingsStore.Current.CosmeticsMerc);
-
-    private static Label Note(string text) => new()
-    {
-        Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        Modulate = UiStyle.MenuFocus,
-    };
 }

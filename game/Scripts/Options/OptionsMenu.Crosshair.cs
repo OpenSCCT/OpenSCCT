@@ -12,13 +12,10 @@ namespace OpenScctGame.Options;
 public partial class OptionsMenu
 {
     private Label? _crosshairCodeNote;
-    private BoxContainer? _crosshairTop;
 
     private Control CrosshairPage()
     {
         CrosshairSettings c = _edit.Crosshair;
-        // The browser owns scrolling; the preview docks beside it only when there is room for both.
-        _crosshairTop = null;
         var page = new HBoxContainer { Name = "Crosshair", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
         page.AddThemeConstantOverride("separation", 14);
         var share = new VBoxContainer { Name = "Share", SizeFlagsHorizontal = SizeFlags.ExpandFill };

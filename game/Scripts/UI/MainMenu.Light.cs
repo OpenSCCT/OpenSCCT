@@ -565,7 +565,7 @@ public partial class MainMenu
         if (_quitKey!.Text != quit) _quitKey.Text = quit;
     }
 
-    /// <summary>Escape asks to quit, as the page's Quit does in the other looks.</summary>
+    /// <summary>Escape asks to quit, as the Quit button does.</summary>
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (!IsVisibleInTree() || IsQueuedForDeletion() ||

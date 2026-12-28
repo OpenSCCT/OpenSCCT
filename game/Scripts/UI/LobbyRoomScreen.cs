@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Godot;
 using OpenScct.Project;
@@ -22,14 +21,11 @@ namespace OpenScctGame.UI;
 /// </summary>
 public partial class LobbyRoomScreen : MenuPage
 {
-    /// <summary>What a server bot's row reads in the ready column.</summary>
-    public const string BotText = "Bot";
     private readonly LobbyRoomModel _room = new();
     private Button? _mapFetchButton;
     private Label? _microphone;
     private RichTextLabel? _messages;
     private LineEdit? _chat;
-    private Control? _confirm;
     private int _confirmKick = -1;
     private ConfirmAction _confirmAction;
     private int _shownMessages = -1;
@@ -56,38 +52,10 @@ public partial class LobbyRoomScreen : MenuPage
         VoiceUnban,
     }
 
-    private sealed class PlayerRow
-    {
-        /// <summary>The whole row (its background and, inside, the columns).</summary>
-        public required PanelContainer Line { get; init; }
-
-        public required Label Name { get; init; }
-
-        /// <summary>The dim line under the name: mic to team, voice banned, the map check's note.</summary>
-        public required Label Note { get; init; }
-
-        public required RankBadge Rank { get; init; }
-
-        public required Label Ready { get; init; }
-
-        public required Label Ping { get; init; }
-
-        public HSlider? Volume { get; init; }
-
-        public CheckBox? Mute { get; init; }
-
-        public string PlayerName { get; set; } = string.Empty;
-    }
-
     public IOnlineLobbySession? Session { get; set; }
 
     /// <summary>The Session Parameters rows' rules (the host edits through them).</summary>
     public CreateSessionModel? Parameters { get; private set; }
-
-    public SessionRowsView? ParameterRows { get; private set; }
-
-    /// <summary>The selected map's picture in Session Parameters.</summary>
-    public MapThumb? MapPicture { get; private set; }
 
     /// <summary>Launch / Cancel (host) or Ready / Not Ready (client).</summary>
     public Button? MainButton { get; private set; }
@@ -104,8 +72,6 @@ public partial class LobbyRoomScreen : MenuPage
     public Button? SpectateButton { get; private set; }
 
     public Button? ApplyButton { get; private set; }
-
-    public CheckBox? TeamVoiceOnlyBox { get; private set; }
 
     /// <summary>"Alternate": the Alternate Mode page, shown while the setup (or the host's edit) has it on.</summary>
     public Button? AlternateButton { get; private set; }
@@ -249,22 +215,9 @@ public partial class LobbyRoomScreen : MenuPage
 
         if (Parameters is not null)
         {
-            Parameters.Changed -= ShowMapPicture;
             Parameters.Changed -= ShowAlternateButton;
             Parameters.Changed -= UpdateSettingsDraft;
         }
-        if (ParameterRows is not null) ParameterRows.PendingEditsChanged -= UpdateSettingsDraft;
-    }
-
-    private void ShowMapPicture()
-    {
-        if (MapPicture is null || Parameters is null)
-        {
-            return;
-        }
-
-        string map = Session?.Setup.Map ?? Parameters.Setup.Map;
-        MapPicture.SetMap(MapImages.Preview(_mapCatalog, map), _mapCatalog is { } maps ? MapTitles.Of(maps, map) : map);
     }
 
     private void PressMapFetch()
@@ -316,7 +269,6 @@ public partial class LobbyRoomScreen : MenuPage
     {
         if (Session is { CanControl: true } s && Parameters is not null)
         {
-            ParameterRows!.CommitEdits();
             int humans = s.Members.Count(player => !player.IsBot && player.Side is not null);
             var setup = Parameters.Setup with { MaxPlayers = Math.Max(Parameters.Setup.MaxPlayers, humans) };
             // Mirror the server's no-eviction clamp so the accepted capacity does not look like an uncommitted draft.
@@ -499,11 +451,9 @@ public partial class LobbyRoomScreen : MenuPage
             _modelSetup = s.Setup;
         }
 
-        ParameterRows!.Editable = control;
         // Losing control must show live settings even when the server's setup has not changed.
         if (!control && Parameters!.Setup != s.Setup) Parameters.Load(s.Setup);
         ApplyButton!.Visible = control;
-        if (!control && _confirm is { Visible: true }) ConfirmKick(false);
 
         ShowAlternateButton();
         if (!control && IsInstanceValid(_alternate))

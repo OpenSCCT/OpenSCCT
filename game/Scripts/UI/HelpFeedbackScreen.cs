@@ -96,14 +96,6 @@ public partial class HelpFeedbackScreen : MenuPage
         }
     }
 
-    private Label Text(string name, string text, bool warning = false)
-    {
-        var label = new Label { Name = name, Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, Modulate = warning ? UiStyle.MenuFocus : UiStyle.Text };
-        Body.AddChild(label);
-        return label;
-    }
-
     private void OpenLink(ProjectDestination destination)
     {
         if (_closed) return;

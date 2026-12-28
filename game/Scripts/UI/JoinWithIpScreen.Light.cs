@@ -10,8 +10,7 @@ using OpenScctGame.Options;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// Join with IP in the "In the light" look (docs/MENUS.md): one of the ways to join, under the bar's Play. The fields and the
-/// join are those of the other look.
+/// Join with IP in the "In the light" look (docs/MENUS.md): one of the ways to join, under the bar's Play.
 /// </summary>
 public partial class JoinWithIpScreen
 {

@@ -57,6 +57,8 @@ public partial class HostScreen
     /// <summary>The map tiles as shown (tests).</summary>
     internal IReadOnlyList<LightMapTile> ShownTiles => _picker!.ShownTiles;
 
+    internal LineEdit MapSearch => _picker!.Search;
+
     internal bool RulesOpen => _rulesOpen;
 
     internal string Summary => _summary?.Text ?? string.Empty;

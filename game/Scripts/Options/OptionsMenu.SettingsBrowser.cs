@@ -10,28 +10,6 @@ public partial class OptionsMenu
 {
     private readonly Dictionary<string, (int Category, string Search)> _settingsBrowsing = new();
 
-    private static VSeparator SettingsColumnDivider(string name)
-    {
-        var divider = new VSeparator { Name = name, MouseFilter = MouseFilterEnum.Ignore };
-        divider.AddThemeStyleboxOverride("separator", new StyleBoxLine { Color = UiStyle.MenuFocus with { A = .3f }, Thickness = 1, Vertical = true });
-        return divider;
-    }
-
-    private static MarginContainer SettingsSectionHeading(string name, string title, bool first)
-    {
-        var section = new MarginContainer { Name = name, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        section.AddThemeConstantOverride("margin_top", first ? 2 : 8);
-        section.AddThemeConstantOverride("margin_bottom", 4);
-        var heading = new HBoxContainer();
-        heading.AddThemeConstantOverride("separation", 10);
-        heading.AddChild(new Label { Text = title, Modulate = UiStyle.MenuFocus });
-        var rule = new HSeparator { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
-        rule.AddThemeStyleboxOverride("separator", new StyleBoxLine { Color = UiStyle.MenuFocus with { A = .3f }, Thickness = 1 });
-        heading.AddChild(rule);
-        section.AddChild(heading);
-        return section;
-    }
-
     /// <summary>Add an entire custom editor as one searchable entry in the current category.</summary>
     private static void SettingsPanel(GridContainer grid, string key, string label, string description, Control content)
     {

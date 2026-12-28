@@ -17,7 +17,7 @@ public partial class BotShareDialog : BotDialog
     private Button? _copy, _file;
 
     public BotShareDialog(BotProfileLibrary library, string? first)
-        : base("ShareProfiles", "Share profiles", new Vector2(760, 620))
+        : base("ShareProfiles", "Share profiles")
     {
         _library = library;
         _first = first;
@@ -78,7 +78,7 @@ public partial class BotImportDialog : BotDialog
     private Button? _ok;
 
     public BotImportDialog(Action<BotProfileCodeResult> add)
-        : base("ImportProfiles", "Import profiles", new Vector2(760, 520)) => _add = add;
+        : base("ImportProfiles", "Import profiles") => _add = add;
 
     private void Take(string text)
     {
