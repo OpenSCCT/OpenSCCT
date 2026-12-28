@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using OpenScct.Core;
 using OpenScct.Net;
+using OpenScct.Net.Discovery;
 using OpenScct.Net.Cosmetics;
 using OpenScct.Server;
 using OpenScct.Server.Online;
