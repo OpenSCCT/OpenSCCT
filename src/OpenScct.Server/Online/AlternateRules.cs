@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Numerics;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
+using OpenScct.Game.Equipment;
 using OpenScct.Game.SBase;
 using OpenScct.Provenance;
 using EquipmentK = OpenScct.Game.Equipment.K;
@@ -65,6 +66,19 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     /// <summary>Spies cannot use the cloak. Set for off, so rules saved before it keep the cloak (every ability bit is taken).</summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition")]
     public bool CloakDisabled { get; init; }
+
+    private readonly byte _mercWeaponsOff;
+
+    /// <summary>
+    /// The guns mercs cannot use, a bit for each of <see cref="MercPrimarySelection.Guns"/>. Set for off, so rules saved
+    /// before it keep every gun. One always stays: with all of them off the rifle is on.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition")]
+    public byte MercWeaponsOff
+    {
+        get => _mercWeaponsOff;
+        init => _mercWeaponsOff = MercPrimarySelection.KeepOne(value);
+    }
 
     /// <summary><see cref="KnockoutTime"/> with the stock value filled in.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -160,6 +174,21 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
         return team == 0 ? this with { SpyGadgets = mask } : this with { MercGadgets = mask };
     }
 
+    /// <summary>What the console and the descriptions call <see cref="MercPrimarySelection.Guns"/>, as <c>botweapon</c> does.</summary>
+    public static IReadOnlyList<string> MercWeaponKeys { get; } = ["rifle", "uzi", "shotgun"];
+
+    /// <summary>Whether mercs can use a gun (<see cref="MercPrimarySelection.Guns"/>).</summary>
+    public bool MercWeaponAllowed(int gun) => ((MercWeaponsOff >> gun) & 1) == 0;
+
+    /// <summary>It is the only gun left, which cannot be switched off.</summary>
+    public bool IsLastMercWeapon(int gun) => MercWeaponAllowed(gun) &&
+        BitOperations.PopCount(MercWeaponsOff) == MercPrimarySelection.Guns.Count - 1;
+
+    /// <summary>A merc gun on or off. The last one stays on.</summary>
+    public AlternateRules WithMercWeapon(int gun, bool allowed) =>
+        gun < 0 || gun >= MercPrimarySelection.Guns.Count || (!allowed && IsLastMercWeapon(gun)) ? this
+            : this with { MercWeaponsOff = (byte)(allowed ? MercWeaponsOff & ~(1 << gun) : MercWeaponsOff | (1 << gun)) };
+
     /// <summary>
     /// The values within the page's ranges: "Number of gadgets" is 0 to 4 and, when four or fewer gadgets are allowed,
     /// at most that many (AlternateModeSettings.SpyGadgetChange, MercGadgetChange).
@@ -230,6 +259,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
         pd.NonLethalGrabs = r.Has(AlternateAbility.SpyNonLethalGrab);
         pd.ShockerDisabled = r.Has(AlternateAbility.SpyShockerDisabled);
         pd.CloakDisabled = r.CloakDisabled;
+        pd.MercWeaponsOff = r.MercWeaponsOff;
     }
 
     /// <summary>
@@ -265,6 +295,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
         if (gri.Teams.Length > 1 && gri.Teams[1] is STeamInfo mercs)
         {
             mercs.bDisallowedInv = pd.b_MERC_GadgetRestriction;
+            if (mercs is STeamDefenseur defenders) defenders.TakeRules(pd);
             mercs.iNBGadgets = pd.b_MERC_NBGadget;
         }
     }
@@ -275,13 +306,15 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     /// the abilities (4), the spy gadgets (2) and slots (1), the merc gadgets (2) and slots (1).
     /// Extra hack time follows as <c>?SvmHack=</c> seconds, only when it is not 0,
     /// and the knock-out time as <c>?SvmKo=</c> seconds, only when it is not the stock 7.
-    /// <c>?SvmCloak=0</c> follows only when the cloak is off. Older versions ignore all three.
+    /// <c>?SvmCloak=0</c> follows only when the cloak is off.
+    /// <c>?SvmGunsOff=</c> is the mask of <see cref="MercWeaponsOff"/>, only when a gun is off. Older versions ignore all four.
     /// </summary>
     public string ToOptions() => string.Create(CultureInfo.InvariantCulture,
         $"?SvmAlt={(On ? 1 : 0):X1}{(int)Abilities:X4}{SpyGadgets:X2}{SpyGadgetCount:X1}{MercGadgets:X2}{MercGadgetCount:X1}{AdditionalSpyGadgets:X1}") +
         (ExtraHackSeconds > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmHack={ExtraHackSeconds}") : string.Empty) +
         (KnockoutTime > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmKo={KnockoutTime}") : string.Empty) +
-        (CloakDisabled ? "?SvmCloak=0" : string.Empty);
+        (CloakDisabled ? "?SvmCloak=0" : string.Empty) +
+        (MercWeaponsOff > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmGunsOff={MercWeaponsOff}") : string.Empty);
 
     /// <summary>Reads the rules from options (as <see cref="ToOptions"/> writes them); a missing or bad value keeps <paramref name="fallback"/>.</summary>
     public static AlternateRules FromOptions(string options, AlternateRules fallback)
@@ -305,6 +338,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
             AdditionalSpyGadgets = additional,
             ExtraHackSeconds = (byte)Math.Clamp(UcOptions.GetIntOption(options!, "SvmHack", 0), 0, USPersistentData.MaxExtraHackSeconds),
             CloakDisabled = UcOptions.GetIntOption(options!, "SvmCloak", 1) == 0,
+            MercWeaponsOff = (byte)(UcOptions.GetIntOption(options!, "SvmGunsOff", 0) & 0xFF),
         }.WithKnockoutSeconds(UcOptions.GetIntOption(options!, "SvmKo", USPersistentData.DefaultKnockoutSeconds)).Clamped();
     }
 
@@ -336,6 +370,8 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
         if (Has(AlternateAbility.SpyNonLethalGrab)) off.Add("no lethal spy grabs");
         if (Has(AlternateAbility.SpyShockerDisabled)) off.Add("no spy Shocker shots");
         if (CloakDisabled) off.Add("no spy cloak");
+        for (int g = 0; g < MercWeaponKeys.Count; g++)
+            if (!MercWeaponAllowed(g)) off.Add("no merc " + MercWeaponKeys[g]);
         if (KnockoutTime > 0) off.Add(string.Create(CultureInfo.InvariantCulture, $"knock-out {KnockoutTime} s"));
 
         if (ExtraHackSeconds > 0)

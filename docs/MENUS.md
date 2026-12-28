@@ -534,7 +534,7 @@ into the host's settings object (`AlternateRules.ApplyTo`) and from there into e
 team infos, which gate the abilities (goggle modes, grab, elbows, lethal drop, torch, laser, berserk, charge) and the
 gear menu's choices and slots.
 
-Four more OpenSCCT additions, all at the original's behaviour until the host changes them:
+Five more OpenSCCT additions, all at the original's behaviour until the host changes them:
 
 - **Knock-out time** (1 to 30 seconds, default 7): how long a full knock-out keeps either side down. The short falls
   (a charge, a lost counter-grab) keep their own times.
@@ -544,8 +544,14 @@ Four more OpenSCCT additions, all at the original's behaviour until the host cha
   server refuses the shot too. Sticky cameras and the other launcher gadgets are not affected.
 - **Cloak** (spies, on): off, the cloak does not come on. The server refuses it too. The energy gauge stays for the Shocker,
   and the Loadout page says that the cloak is off in this match.
+- **Guns** (mercenaries, all on): one switch for each of the three main guns. The Loadout page shows a gun that is off as
+  "Off in this match" and does not take it. A merc whose saved gun is off carries the FN2000, or the first gun that is on
+  when the FN2000 is off too. The saved choice stays for other matches. The server gives the same replacement whatever a
+  client asks for. Bots, respawns and side changes follow the rule, as does the respawn gun of Merc Deathmatch. One gun must
+  stay on: the page and the console refuse to switch off the last one. A setup with all of them off keeps the FN2000.
 
-They travel as `SvmKo`, two bits of `SvmAlt` and `SvmCloak=0`. Rules saved by an older version read as the defaults.
+They travel as `SvmKo`, two bits of `SvmAlt`, `SvmCloak=0` and `SvmGunsOff` (1 FN2000, 2 submachine gun, 4 shotgun, added up).
+Rules saved by an older version read as the defaults.
 
 **Additional hacking time** adds 0 to 30 seconds (default 0) to every computer, switch panel and modem hack while
 Alternate is on. The map's own time still counts, so a 10 second computer with 5 extra seconds takes 15. Bombs, disks

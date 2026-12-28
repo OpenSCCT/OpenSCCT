@@ -92,6 +92,12 @@ internal sealed record AlternateConfig
 
     public bool? SpyCloak { get; init; }
 
+    public bool? MercRifle { get; init; }
+
+    public bool? MercUzi { get; init; }
+
+    public bool? MercShotgun { get; init; }
+
     /// <summary>The rules these values make, from the stock ones.</summary>
     public AlternateRules ToRules()
     {
@@ -130,6 +136,8 @@ internal sealed record AlternateConfig
             SpyGadgetCount = (byte)Math.Clamp(SpySlots ?? r.SpyGadgetCount, 0, AlternateRules.MaxGadgetCount),
             MercGadgetCount = (byte)Math.Clamp(MercSlots ?? r.MercGadgetCount, 0, AlternateRules.MaxGadgetCount),
             CloakDisabled = SpyCloak == false,
+            // In the order of MercPrimarySelection.Guns. With all three off the rifle stays.
+            MercWeaponsOff = (byte)((MercRifle == false ? 1 : 0) | (MercUzi == false ? 2 : 0) | (MercShotgun == false ? 4 : 0)),
             ExtraHackSeconds = (byte)Math.Clamp(ExtraHackSeconds ?? 0, 0, OpenScct.Game.SBase.USPersistentData.MaxExtraHackSeconds),
         };
         return r.WithKnockoutSeconds(KnockoutSeconds ?? r.KnockoutSeconds).Clamped();

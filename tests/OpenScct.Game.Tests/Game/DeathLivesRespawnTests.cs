@@ -470,6 +470,30 @@ public class DeathLivesRespawnTests
     }
 
     [Fact]
+    public void The_respawn_weapon_skips_the_guns_the_host_switched_off()
+    {
+        (GameWorld _, SPlayerController[] p) = Match("?GameMode=7?LivesDEF=5", "?Name=A");
+        SPlayerController a = p[0];
+        var team = (STeamDefenseur)a.PlayerReplicationInfo!.Team!;
+        ClassRef rifle = new("SBase.SWeaponDefense"), uzi = new("SBase.SWeaponDefense_Uzi"), shotgun = new("SBase.SWeaponDefense_Shotgun");
+        team.WeaponsOff = 0b010;
+        a.GotoState("s_Dead");
+        foreach (ClassRef next in new[] { rifle, shotgun, rifle })
+        {
+            a.ServerCycleRespawnWeapon();
+            Assert.Equal(next, a.RespawnWeapon);
+        }
+
+        Assert.Equal(rifle, a.SpawnWeaponFor(uzi));
+        // The only one left, and a choice made before.
+        team.WeaponsOff = 0b011;
+        a.ServerCycleRespawnWeapon();
+        Assert.Equal(shotgun, a.RespawnWeapon);
+        a.RespawnWeapon = uzi;
+        Assert.Equal(shotgun, a.SpawnWeaponFor(uzi));
+    }
+
+    [Fact]
     public void SpawnWeaponFor_keeps_the_request_outside_merc_deathmatch_and_remembers_the_choice_inside()
     {
         (GameWorld _, SPlayerController[] story) = Match(Story, "?Name=M?Team=1");

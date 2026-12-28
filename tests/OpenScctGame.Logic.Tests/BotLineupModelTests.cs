@@ -91,6 +91,22 @@ public sealed class BotLineupModelTests
         Assert.Empty(model.Replaced(model.Bot));
     }
 
+    [Fact]
+    public void A_bot_keeps_a_gun_that_is_off_and_random_bots_do_not_get_one()
+    {
+        LobbySetup setup = Setup with { Alternate = (AlternateRules.Default with { On = true }).WithMercWeapon(0, false).WithMercWeapon(2, false) };
+        var model = new BotLineupModel(BotLineup.Empty.With(new BotProfile(1, 1) { Weapon = MercPrimarySelection.Shotgun }), setup, 1, 0);
+        model.Select((1, 1));
+        Assert.Equal(MercPrimarySelection.Uzi, model.Gear(model.Bot).ChosenWeapon);
+        Assert.Contains("is off in this session", Assert.Single(model.Replaced(model.Bot)));
+        Assert.Equal(MercPrimarySelection.Shotgun, model.Bot.Weapon);
+        for (int seed = 0; seed < 20; seed++)
+        {
+            model.RandomizeAll(new Random(seed));
+            Assert.All(model.Slots.Where(s => s.Team == 1), s => Assert.Equal(MercPrimarySelection.Uzi, model.Lineup[s.Team, s.Number].Weapon));
+        }
+    }
+
     private static int GadgetIndex(string path) =>
         new OpenScct.Game.SBase.STeamDefenseur().ClassInventory.Select(c => c.Path).ToList().FindIndex(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
 
