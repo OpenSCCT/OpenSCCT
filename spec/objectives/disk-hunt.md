@@ -78,6 +78,9 @@ Disk life cycle (server):
 6. `Desactivate` (native, decoded): `bHidden = true`; with a pickup interaction `bPickable = false` and
    `PickupInteraction.bCanPickup = false`; then the objective trigger `Desactivate` (`missions.md` rule 20,
    `objective-trigger.md`).
+   OpenSCCT differences: disks pass through each other, so several dropped from one point do not hold each other up
+   in the air. Going home also ends the flight of a disk that is still falling. A thrown disk starts its `ResetTime`
+   at the throw, so one that never comes to rest goes home as well.
 7. Taking a disk: a spy uses "Pick Up" (the interaction is spies only and needs `bCanPickup`); the generic pickup
    walk runs (`s_Pickup_GoTo`, `interaction-system.md` rule 22), then `s_Pickup.BeginState` on the spy's own
    machine asks the server `SetHandItemFromInteraction(entry)`. Server, disk branch (after the common tests: the

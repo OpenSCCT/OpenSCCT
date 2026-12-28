@@ -656,6 +656,9 @@ public partial class SGamePlayObject
         {
             FVector start = pawn.Location;
             Objectives.ObjectiveNatives.DetachFromBone(this);
+            // The overlap test must not refuse the move: the object would fly from where it was picked up. s_Flying
+            // turns world collision on again.
+            bCollideWorld = false;
             SetLocation(start);
             PickupInteraction?.SetLocation(start);
             PickupInteraction?.SetBase(this);
@@ -680,19 +683,43 @@ public partial class SGamePlayObject
     }
 
     /// <summary>
-    /// Native bounce: the object stops where it hit and the StoppedMoving event follows (bounce damping is open
-    /// question 2). The BounceSound plays as the original's does when the hit would bounce the object on.
+    /// Native bounce: half the mirrored velocity and three quarters of the spin are kept. The object settles on a
+    /// floor (never on a pawn) once that is below 60 uu/s, or on anything without bBounce, and StoppedMoving follows.
+    /// Settling on a mover rides it, so a lift that leaves does not strand the object in the air.
     /// </summary>
     [UcNative("ASGamePlayObject::execNativeHitWall", Exe = 0x10a90870)]
     [PortOf("nat:SBase.SGamePlayObject.NativeHitWall", Spec = "spec/devices/gameplay-object.md#pushable-and-pickable-props")]
-    [Provenance(ProvenanceKind.Estimated, "Bounce rules not decoded (gameplay-object.md open question 2): stop at the first hit")]
+    [Provenance(ProvenanceKind.Decoded, "NativeHitWall game 0x10a90870: V = 0.5 (V - 2 (V.N) N), rotation rates x 0.75, settle rule")]
+    [Provenance(ProvenanceKind.Estimated, "Not ported: impact damage, tipping of tall objects, the random spin and PHYS_Rotating at rest (PHYS_None here). Riding a mover is ours")]
     public void NativeHitWall(FVector HitNormal, Actor? Wall)
     {
         PlayBounceSound(HitNormal, Wall);
+        Velocity = Bounced(HitNormal);
+        RotationRate.Pitch = SvmMath.Trunc(RotationRate.Pitch * BounceSpinKeep);
+        RotationRate.Yaw = SvmMath.Trunc(RotationRate.Yaw * BounceSpinKeep);
+        RotationRate.Roll = SvmMath.Trunc(RotationRate.Roll * BounceSpinKeep);
+        if (Wall is Pawn || (bBounce && !Settles(Velocity.Size(), HitNormal)))
+        {
+            return;
+        }
+
         Velocity = FVector.Zero;
         SetPhysics(EPhysics.PHYS_None);
+        if (Wall is Mover)
+        {
+            SetBase(Wall);
+        }
+
         eventStoppedMoving();
     }
+
+    private FVector Bounced(FVector HitNormal) => (Velocity - (HitNormal * (2f * (Velocity | HitNormal)))) * BounceKeep;
+
+    private static bool Settles(float speed, FVector HitNormal) => speed < BounceSettleSpeed && HitNormal.Z > BounceFloorNormalZ;
+
+    /// <summary>The share of its spin a bounce keeps.</summary>
+    [Provenance(ProvenanceKind.Decoded, "NativeHitWall (natives2-damage.md rule 2): rotation rates x 0.75")]
+    private const float BounceSpinKeep = 0.75f;
 
     /// <summary>The share of the mirrored velocity a bounce keeps.</summary>
     [Provenance(ProvenanceKind.Decoded, "NativeHitWall game 0x10a90a08: (V - 2 (V.N) N) x 0.5")]
@@ -726,10 +753,8 @@ public partial class SGamePlayObject
             return;
         }
 
-        FVector bounce = (Velocity - (HitNormal * (2f * (Velocity | HitNormal)))) * BounceKeep;
-        float speed = bounce.Size();
-        bool settles = speed < BounceSettleSpeed && HitNormal.Z > BounceFloorNormalZ;
-        if ((Wall is Pawn || !settles) && speed > BounceSoundSpeed)
+        float speed = Bounced(HitNormal).Size();
+        if ((Wall is Pawn || !Settles(speed, HitNormal)) && speed > BounceSoundSpeed)
         {
             PlaySound(BounceSound, ESoundSlot.SLOT_None, 1f, false, BounceSoundRadius);
         }

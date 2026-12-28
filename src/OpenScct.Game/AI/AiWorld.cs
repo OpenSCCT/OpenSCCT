@@ -11,7 +11,7 @@ namespace OpenScct.Game.AI;
 /// <summary>What the bots of one level share: the map's navigation, light and noise, the objectives and the teams' boards.</summary>
 public sealed partial class AiWorld
 {
-    private const ETraceFlags SightFlags = ETraceFlags.TRACE_World | ETraceFlags.TRACE_StopAtFirstHit;
+    internal const ETraceFlags SightFlags = ETraceFlags.TRACE_World | ETraceFlags.TRACE_StopAtFirstHit;
 
     private readonly List<SSmokeEmitter> _smokes = new();
     private readonly List<SPAWNDEFENSE> _torches = new();

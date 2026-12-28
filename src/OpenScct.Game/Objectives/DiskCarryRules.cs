@@ -224,6 +224,17 @@ public static class DiskCarryRules
             ObjectiveNatives.AttachToBone(pawn, flag, K.BoneHand);
             flag.RelativeLocation = K.HandOffset;
             flag.RelativeRotation = K.HandRotationDrop;
+            SFlagDropZone? nearest = null;
+            foreach (Actor? zone in flag.DropZone)
+            {
+                if (zone is SFlagDropZone it && (nearest is null ||
+                    (it.Location - pawn.Location).SizeSquared() < (nearest.Location - pawn.Location).SizeSquared()))
+                {
+                    nearest = it;
+                }
+            }
+
+            nearest?.CloseAfterDrop();
         }
     }
 
@@ -245,6 +256,12 @@ public static class DiskCarryRules
             flag.eventThrow(pc, FVector.Zero);
             flag.eventTakeObjective();
             pawn.CarriedFlag = null;
+            if (flag.bHidden)
+            {
+                // Delivered and out of play, it left s_Flying before it could come to rest.
+                flag.Velocity = FVector.Zero;
+                flag.SetPhysics(EPhysics.PHYS_None);
+            }
         }
     }
 

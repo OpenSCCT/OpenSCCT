@@ -109,6 +109,12 @@ public static class AiK
     [Provenance(ProvenanceKind.Decoded, "SBasePawn defaults CrouchHeight 50, CollisionHeight 87.5, CollisionRadius 35; SPAWNDEFENSE CrouchHeight 68")]
     public const float SpyCrouchHeight = 50f;
 
+    /// <summary>The furthest down (about 8 degrees) a bot looks at a place on its own floor with nobody in sight.</summary>
+    public const int PlacePitchMin = -1456;
+
+    /// <summary>A place this far (uu) below his feet is on another floor; nearer than the second he stands over it.</summary>
+    public const float PlaceBelow = 60f, PlaceUnderfoot = 120f;
+
     [Provenance(ProvenanceKind.Decoded, "SPAWNDEFENSE defaults CrouchHeight 68")]
     public const float MercCrouchHeight = 68f;
 

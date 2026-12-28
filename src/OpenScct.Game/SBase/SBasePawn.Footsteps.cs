@@ -148,6 +148,11 @@ public partial class SBasePawn
     [Provenance(ProvenanceKind.Estimated, "GetBoneRotation of the foot bone replaced by a downward rotation under the pawn's yaw")]
     private const int FootPrintPitchDown = -16384;
 
+    /// <summary>Where and when his feet last shook dust out of a thin ceiling: merc bots look for it.</summary>
+    public FVector CeilingDustAt { get; internal set; }
+
+    public float CeilingDustTime { get; internal set; } = -100f;
+
     /// <summary>
     /// The footprint of one step: a line from the foot bone 100 uu down; the floor's surface type goes to the sound
     /// system (SetSwitch, the next footstep's switch sound), sand, water, snow and fake ceilings make their effects,
@@ -207,6 +212,8 @@ public partial class SBasePawn
                 if (Velocity.Size() > CeilingDustMinSpeed)
                 {
                     XLevel.SpawnActor(new SDustEmitter(), at, Rotation, this);
+                    CeilingDustAt = at;
+                    CeilingDustTime = Level.TimeSeconds;
                 }
 
                 break;

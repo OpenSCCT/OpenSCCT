@@ -171,6 +171,21 @@ is the only judge of how lit a spy is, so the bots read the screen's rules.
 - A heard noise gives a blurred position (the farther and fainter, the vaguer) and a confidence up to 0.85; noises of
   the bot's own side are ignored.
 
+### Signs (`AiController.Signs.cs`)
+
+Two things show a merc that a spy is there without showing the spy. Both go through his own view: the field of view,
+an open line and no smoke between.
+
+- **Dust from a thin ceiling.** A spy who runs over a fake ceiling shakes dust out of it with each step. A merc who has
+  the puff in view within 1800 uu notices it by skill (25% of the puffs on Easy, 90% on Expert). He looks up at it,
+  takes the place for the spy's and follows the next puffs. He may shoot through the tile there as he does after a
+  noise. EMF and thermal vision do not show the dust.
+- **The shocker's laser.** The merc sees the red dot up to 1500 uu away, or the laser on himself when the spy's side
+  is in his view. After his reaction time he looks at the dot. After 0.7 s more he looks along the laser for the spy.
+  Where the spy stands is a guess, up to 15% of the distance off on each axis.
+
+A sign never confirms a contact. It is reported as `AiContactSource.Sign`, so the merc goes to look.
+
 ### Memory and team
 
 `AiMemory` keeps one contact per enemy: position, time, velocity, confidence (halving every `MemoryHalfLife` seconds
@@ -566,6 +581,11 @@ equally good:
 | Objectives taken, all rounds | 4 | 14 | 1 | 2 |
 
 A hosted lobby draws a random match seed. A dedicated server uses the seed of its configuration.
+
+With nobody in sight a merc keeps his eyes up (`LookAtPlace`): a place to search on his own floor is looked at no more
+than 8 degrees down. A lower floor, a downed body, a mine and a spy he walked into are looked at directly. At arm's
+length he strikes only when the elbow's own box test reaches the spy, and otherwise steps back while firing. Before
+this he struck the air over a spy beside a wall for as long as the spy stayed there, his view on the floor.
 
 ### Defending the objectives (`MercDefence`, `MercAi.Defence.cs`)
 

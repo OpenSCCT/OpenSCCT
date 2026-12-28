@@ -84,6 +84,15 @@ public partial class SFlagDropZone
     [PortOf("uc:SBase.SFlagDropZone:Close", Spec = "spec/objectives/disk-flag.md#rules")]
     public void Close() => SetTimer(K.LidCloseDelay, false);
 
+    /// <summary>The drop clip starts: the lid waits for the hand instead of the key press.</summary>
+    [Provenance(ProvenanceKind.Estimated, "Ours, see LidCloseAfterDrop")]
+    public void CloseAfterDrop()
+    {
+        // A long walk to the case has let it close already.
+        Open();
+        SetTimer(K.LidCloseAfterDrop, false);
+    }
+
     [Uc("SBase.SFlagDropZone.Timer", Sha1 = "57b6220f155c17f9ea8d6fdbef311a848b0b8550")]
     [PortOf("uc:SBase.SFlagDropZone:Timer", Spec = "spec/objectives/disk-flag.md#rules")]
     protected override void Timer()

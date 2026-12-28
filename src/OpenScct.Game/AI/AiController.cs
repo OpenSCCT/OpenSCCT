@@ -562,6 +562,7 @@ public sealed partial class AiController
             }
 
             Memory.EndLook(now);
+            if (pawn is SPAWNDEFENSE && !blind && !network) SeeSigns(eye, Controller.Rotation, mode, now);
             ReadMarks(now);
         }
 

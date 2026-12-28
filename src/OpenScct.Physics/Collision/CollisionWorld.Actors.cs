@@ -121,7 +121,7 @@ public sealed partial class CollisionWorld
 
         bool otherBlocksSource = source.bIsAPawn ? otherBlockPlayers : otherBlockActors;
         bool sourceBlocksOther = other.bIsAPawn ? source.bBlockPlayers : source.bBlockActors;
-        return otherBlocksSource && sourceBlocksOther;
+        return otherBlocksSource && sourceBlocksOther && !source.PassesThrough(other);
     }
 
     /// <summary>

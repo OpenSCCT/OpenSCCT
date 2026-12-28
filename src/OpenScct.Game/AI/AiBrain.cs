@@ -376,6 +376,18 @@ public abstract partial class AiBrain
         plan.Tolerance = 65536;
     }
 
+    /// <summary>
+    /// Turns the view to a place where nobody is in sight (a spot to search, a way out to watch). Close by he keeps his
+    /// eyes up instead of on the floor before his feet: the picture's lower half still shows it. A place on a lower
+    /// floor is looked down at as before, until he is right over it.
+    /// </summary>
+    protected void LookAtPlace(FVector point, ref AiPlan plan)
+    {
+        LookAt(point, ref plan);
+        bool below = point.Z < Feet.Z - AiK.PlaceBelow && NavFollower.Horizontal(point - Pawn.Location) > AiK.PlaceUnderfoot;
+        if (!below && plan.Pitch is { } pitch) plan.Pitch = Math.Max((int)(short)pitch, AiK.PlacePitchMin);
+    }
+
     /// <summary>The yaw error (degrees) between the view and the direction to <paramref name="point"/>.</summary>
     protected float AimErrorTo(FVector point)
     {

@@ -215,7 +215,7 @@ public sealed partial class MercAi
         }
 
         FVector watch = _exit + new FVector(0f, 0f, 60f);
-        if (_cutArrived || World.LineOpen(AiSight.Eye(Pawn), watch)) LookAt(watch, ref plan);
+        if (_cutArrived || World.LineOpen(AiSight.Eye(Pawn), watch)) LookAtPlace(watch, ref plan);
     }
 
     // ---- the feint -------------------------------------------------------------------------------------------
@@ -291,7 +291,7 @@ public sealed partial class MercAi
                     _watchIndex++;
                 }
 
-                LookAt(_unsearched[_watchIndex % _unsearched.Count] + new FVector(0f, 0f, AiK.SpyCrouchHeight), ref plan);
+                LookAtPlace(_unsearched[_watchIndex % _unsearched.Count] + new FVector(0f, 0f, AiK.SpyCrouchHeight), ref plan);
                 return;
         }
 

@@ -433,4 +433,7 @@ public abstract partial class Actor
 
         return false;
     }
+
+    /// <summary>True when this actor's moves ignore <paramref name="Other"/> although both block (dropped disks among themselves).</summary>
+    public virtual bool PassesThrough(Actor Other) => false;
 }

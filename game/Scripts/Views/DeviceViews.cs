@@ -631,6 +631,38 @@ public sealed class MeshFollower
     private Mesh? _skinnedMesh;
     private int[] _skinSections = [];
 
+    /// <summary>The frame (0 to 1) of the drop clip in which the hand has laid the hard drive in the case.</summary>
+    [Provenance(ProvenanceKind.Estimated, "ExtrStAlEd0 looked at frame by frame (briefcase smoke): the hand rests in the case from 0.75 to 0.88 and comes out after")]
+    private const float DropReleaseFrame = 0.85f;
+
+    private static readonly Name DropClip = new("ExtrStAlEd0");
+    private Transform3D? _leftInCase;
+    private bool _handPlaced;
+
+    /// <summary>
+    /// True once the carrier's drop clip has laid the Story hard drive in the case. The simulation keeps it on the hand
+    /// until the clip ends (damage before that cancels the delivery), so the hand used to come out with it again.
+    /// </summary>
+    private bool LeftInCase(SBasePawn carrier)
+    {
+        if (Actor is not SFlag || Actor.AttachmentBone != DropHand)
+        {
+            _leftInCase = null;
+            _handPlaced = false;
+            return false;
+        }
+
+        if (_leftInCase is null && _handPlaced && carrier.PawnAnim.GetSequence(0) == DropClip &&
+            carrier.PawnAnim.GetAnimFrame(0) >= DropReleaseFrame)
+        {
+            _leftInCase = Entry.Node.GlobalTransform;
+        }
+
+        return _leftInCase is not null;
+    }
+
+    private static readonly Name DropHand = new("B L Hand");
+
     [Provenance(ProvenanceKind.Estimated, "Movers drawn between the last two ticks (linear location, shortest-way rotation)")]
     [Provenance(ProvenanceKind.Decoded, "SPlayerController.s_Pickup.EndState: SFlag attaches to B L Thigh with RelativeLocation (10,0,-10), RelativeRotation (0,0,32768); spec/objectives/disk-flag.md rule 14")]
     internal void Draw(float alpha, PawnViews? pawns = null)
@@ -669,6 +701,14 @@ public sealed class MeshFollower
         node.Layers = attached && carrier is { ShadowOnly: true }
             ? (_layers0 & ~RenderLayers.World) | RenderLayers.ShadowOnly
             : _layers0;
+        if (attached && shown && LeftInCase((SBasePawn)Actor.Base!))
+        {
+            // Where the hand let go of it, until the delivery hides it under the closing lid.
+            node.GlobalTransform = _leftInCase!.Value;
+            Moved = true;
+            return;
+        }
+
         if (attached && boneDrawn && shown)
         {
             // The simulation has no posed skeleton. Use this frame's drawn bone with the original relative
@@ -678,6 +718,7 @@ public sealed class MeshFollower
             Basis basis = boneBasis * UeSpace.RotationToGodot(Actor.RelativeRotation) * Basis.FromScale(UeSpace.DirectionToGodot(scale));
             Vector3 origin = bone.Origin + boneBasis * UeSpace.ToGodot(Actor.RelativeLocation) - basis * UeSpace.ToGodot(Actor.PrePivot);
             node.GlobalTransform = new Transform3D(basis, origin);
+            _handPlaced = true;
             Moved = true;
             return;
         }

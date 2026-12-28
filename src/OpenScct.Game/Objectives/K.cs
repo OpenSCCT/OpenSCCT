@@ -106,6 +106,13 @@ public static class K
     [Provenance(ProvenanceKind.Decoded, "SFlagDropZone.Close: SetTimer(1.5)")]
     public const float LidCloseDelay = 1.5f;
 
+    /// <summary>
+    /// Seconds from the start of the drop clip (1.55 s) to the lid closing: his hand is on its way out then. The
+    /// original counts 1.5 s from the key press, so a longer walk to the case shut the lid on the hand.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "Ours: timed on the ExtrStAlEd0 clip (briefcase smoke)")]
+    public const float LidCloseAfterDrop = 1.3f;
+
     [Provenance(ProvenanceKind.Decoded, "SFlagDropZone.PostBeginPlay: lid at Location + (0, 0, 10) - 10 X")]
     public const float LidOffsetUp = 10f;
 

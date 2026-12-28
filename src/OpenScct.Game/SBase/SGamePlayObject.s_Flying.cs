@@ -24,6 +24,11 @@ public partial class SGamePlayObject
         public override void BeginState(Actor self)
         {
             var gpo = (SGamePlayObject)self;
+            if (gpo.Base is Mover)
+            {
+                gpo.SetBase(null);
+            }
+
             gpo.bCollideWorld = true;
             gpo.bBounce = true;
             gpo.bFixedRotationDir = true;

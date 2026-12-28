@@ -217,7 +217,7 @@ public sealed partial class MercAi
     {
         place = default;
         if (c.Pose is { Alive: true } pose && now - c.PoseTime <= ThroughK.SeenSeconds) place = pose.Body;
-        else if (!(Goal == GGuard && SettingUp(now)) && c.Source is AiContactSource.Heard or AiContactSource.Told &&
+        else if (!(Goal == GGuard && SettingUp(now)) && c.Source is AiContactSource.Heard or AiContactSource.Told or AiContactSource.Sign &&
                  now - c.Time <= ThroughK.HeardSeconds && c.Confidence >= ThroughK.HeardConfidence) place = c.Position;
         else return false;
         return (place - Pawn.Location).SizeSquared() < ThroughK.Range * ThroughK.Range;

@@ -56,14 +56,55 @@ public partial class SDisk
             return;
         }
 
+        PlaceHome();
+        if (PickupInteraction is { } pickup)
+        {
+            pickup.bCanPickup = true;
+        }
+    }
+
+    /// <summary>
+    /// The disk at rest on its home spot with its "Pick Up" entry on it. It may still be falling or riding a lift:
+    /// without the stop it would drop away from home again.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "The stop, and the entry following a merc's touch, are ours: the original places a disk that has come to rest")]
+    private void PlaceHome()
+    {
+        if (GetStateName() == nameof(s_Flying))
+        {
+            GotoState(Name.None);
+            SetOwner(null);
+        }
+
+        Velocity = FVector.Zero;
+        SetPhysics(EPhysics.PHYS_None);
+        if (Base is Mover)
+        {
+            SetBase(null);
+        }
+
         SetCollision(false, false, false);
         bCollideWorld = false;
         SetLocation(InitialLocation);
         ObjectiveNatives.SetRotation(this, InitialRotation);
         DesiredRotation = InitialRotation;
-        SetCollision(true, false, false);
         bCollideWorld = true;
+        SetCollision(true, false, false);
+        if (PickupInteraction is { } entry)
+        {
+            entry.SetBase(null);
+            entry.SetLocation(Location);
+            ObjectiveNatives.SetRotation(entry, Rotation);
+            entry.SetBase(this);
+        }
     }
+
+    /// <summary>
+    /// Disks never block each other: a dying carrier lets all of his go at one point, and each one stuck on the next
+    /// in mid-air.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "Ours: how the original's disks leave the shared point is not decoded")]
+    public override bool PassesThrough(Actor Other) => Other is SDisk;
 
     /// <summary>The carrier lets the disk go (rule 12): it flies, is back in play and visible, and counts again.</summary>
     [Uc("SBase.SDisk.Throw", Sha1 = "5dac2c08f946d7ea3cdf141e294ade9f1975a847")]
@@ -73,6 +114,8 @@ public partial class SDisk
         base.Throw(Thrower, ThrowVelocity);
         bActive = true;
         bHidden = false;
+        // StoppedMoving starts this again. One that never comes to rest (out of the world, wedged) still goes home.
+        SetTimer(ResetTime, false);
         if (Objective is SMission mission)
         {
             mission.TotalObjectivesLeft++;
@@ -115,21 +158,8 @@ public partial class SDisk
             }
         }
 
-        SetCollision(false, false, false);
-        bCollideWorld = false;
-        SetLocation(InitialLocation);
-        ObjectiveNatives.SetRotation(this, InitialRotation);
-        DesiredRotation = InitialRotation;
-        bCollideWorld = true;
+        PlaceHome();
         bHidden = false;
-        SetCollision(true, false, false);
-        if (PickupInteraction is { } entry)
-        {
-            entry.SetBase(null);
-            entry.SetLocation(Location);
-            ObjectiveNatives.SetRotation(entry, Rotation);
-            entry.SetBase(this);
-        }
     }
 
     /// <summary>Out of play (rule 6): hidden, not takeable from the menu, then the objective trigger version.</summary>

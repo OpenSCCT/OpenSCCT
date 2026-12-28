@@ -503,6 +503,9 @@ public enum AiContactSource : byte
 
     /// <summary>A mark on the spy's radar from its heartbeat sensor (SpyGadgets.cs).</summary>
     Sensed,
+
+    /// <summary>A sign of him on a merc's screen: dust from the ceiling, his pistol's laser (AiController.Signs.cs).</summary>
+    Sign,
 }
 
 /// <summary>A visual snapshot. Remembered targets never supply their live pose after leaving sight.</summary>

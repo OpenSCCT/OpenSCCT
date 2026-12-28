@@ -190,7 +190,7 @@ public sealed partial class MercAi
             _rim = _smokeRim.Count == 0 ? -1 : Bot.Random.Rand(_smokeRim.Count + 1) - 1;
         }
 
-        LookAt(_rim >= 0 && _rim < _smokeRim.Count ? _smokeRim[_rim] : c.Position, ref plan);
+        LookAtPlace(_rim >= 0 && _rim < _smokeRim.Count ? _smokeRim[_rim] : c.Position, ref plan);
     }
 
     /// <summary>A near floor out of the smoke, not too close to it, that sees as much of its edge as may be.</summary>

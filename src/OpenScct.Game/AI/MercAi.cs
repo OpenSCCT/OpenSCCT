@@ -712,6 +712,11 @@ public sealed partial class MercAi : AiBrain
             plan.MoveYaw = null;
             LookAt(_feltSpot, ref plan);
         }
+        else if (!OpeningWay && Goal is not (GEngage or GFinish or GFrag or GDefuse) && now - Bot.SignAt < SignK.LookSeconds)
+        {
+            // Dust from the ceiling or a laser: his eyes go there and stay on it while he walks on.
+            LookAt(Bot.SignPosition, ref plan);
+        }
 
         Reload(ref plan);
         TacticalReload(now, ref plan);
@@ -751,7 +756,7 @@ public sealed partial class MercAi : AiBrain
         {
             MoveTo(spot, now, ref plan, sneak: false);
             if (OpeningWay) return;
-            LookAt(watch, ref plan);
+            LookAtPlace(watch, ref plan);
             return;
         }
 
@@ -760,7 +765,7 @@ public sealed partial class MercAi : AiBrain
         if (OpeningWay) return;
         if (World.LineOpen(AiSight.Eye(Pawn), watch))
         {
-            LookAt(watch, ref plan);
+            LookAtPlace(watch, ref plan);
         }
     }
 
@@ -926,6 +931,13 @@ public sealed partial class MercAi : AiBrain
         {
             _burstStart = -1f;
             return;
+        }
+
+        // No strike to be had at arm's length: a step back while firing, instead of aiming down at the spy's head.
+        if (pointBlank)
+        {
+            plan.Keys.BT_Down = 1;
+            plan.Keys.BT_Up = 0;
         }
 
         Shoot(now, aimPoint, spread, ref plan, reaches: true);
@@ -1264,7 +1276,7 @@ public sealed partial class MercAi : AiBrain
             World.LineOpen(AiSight.Eye(merc), spy.Location) && !MateNearLine(merc.Location, spy.Location, MercAiK.ChargeMateClearance) &&
             ChargeRoom(merc, spy);
         bool strike = !charge && dist < AiK.MercElbowReach && (to.SafeNormal() | merc.Rotation.Vector()) > K.ElbowMercCone + 0.1f &&
-            !spy.bStickyShocking && now - spy.iLastWakeTime > K.ElbowWakeProtection && StrikeAllowed(now, merc, gri) && !MateNear(merc);
+            !spy.bStickyShocking && now - spy.iLastWakeTime > K.ElbowWakeProtection && StrikeAllowed(now, merc, spy, gri) && !MateNear(merc);
         if (!charge && !strike)
         {
             return false;
@@ -1329,8 +1341,16 @@ public sealed partial class MercAi : AiBrain
             (since > Pc.iSecondBetweenTwoChargesWithoutEnnemy || since > Pc.iSecondBetweenTwoChargesWithEnnemy);
     }
 
+    /// <summary>
+    /// The elbow's own hit test (melee-elbow-charge-berserk.md rule 5): a body-wide box to the spy. A wall or a crate
+    /// beside him stops it with the spy in plain sight, and the merc struck the air over him again and again.
+    /// </summary>
+    private bool ElbowReaches(SPAWNDEFENSE merc, SBasePawn spy) =>
+        !World.Collision.LineCheck(out FCheckResult hit, merc, spy.Location, merc.Location, Combat.K.ElbowBox, ETraceFlags.TRACE_AllColliding) ||
+        ReferenceEquals(hit.Actor, spy);
+
     /// <summary>The spin's weapon test, else the elbow's (rules 1 and 4): either answers the Use key without a whiff.</summary>
-    private bool StrikeAllowed(float now, SPAWNDEFENSE merc, GameReplicationInfo? gri)
+    private bool StrikeAllowed(float now, SPAWNDEFENSE merc, SBasePawn spy, GameReplicationInfo? gri)
     {
         if (merc.MyWeapon is not { } rifle)
         {
@@ -1341,7 +1361,8 @@ public sealed partial class MercAi : AiBrain
             now - Pc.fLastChargingTime > Pc.fSecondBetweenChargeAndBerserk && !rifle.IsInState(NameReloading) &&
             !rifle.IsInState(NameFullReloading) && !rifle.IsInState(NameElbowShocking) && !rifle.IsInState(NameReanimation) &&
             !rifle.IsInState(NameFireGrenade);
-        bool elbow = (gri is null || gri.bAvlb_MERC_Elbow) && !rifle.IsInState(NameReloading) && !rifle.IsInState(NameFiring);
+        bool elbow = (gri is null || gri.bAvlb_MERC_Elbow) && !rifle.IsInState(NameReloading) && !rifle.IsInState(NameFiring) &&
+            ElbowReaches(merc, spy);
         return spin || elbow;
     }
 
@@ -1484,7 +1505,7 @@ public sealed partial class MercAi : AiBrain
                 }
             }
 
-            LookAt(point, ref plan);
+            LookAtPlace(point, ref plan);
             if (_investigateArrived >= 0f && now - _investigateArrived > 1f)
             {
                 LookRound(now, ref plan, point);
@@ -1517,7 +1538,7 @@ public sealed partial class MercAi : AiBrain
             // Look where the noise was while closing in, once there is a line to it.
             if (World.LineOpen(AiSight.Eye(Pawn), _investigate + new FVector(0f, 0f, 40f)) && (Pawn.Location - _investigate).Size() < 900f)
             {
-                LookAt(_investigate, ref plan);
+                LookAtPlace(_investigate, ref plan);
             }
 
             return;
