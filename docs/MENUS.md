@@ -97,6 +97,20 @@ button does, the button ignores presses for 0.4 seconds, so nobody starts someth
 Play against bots hosts on this PC only: not listed, no open port, no account. It uses the rules the player last hosted
 with and fills the empty places with bots. It opens the Lobby Room and leaves the saved host settings alone.
 
+### Map flythroughs
+
+Slow camera flights through the eleven original maps play behind the main menu (`MenuFlythrough.cs`). They are clips the
+game rendered itself (`--svm-mapshot`, one picture per frame), because loading a map draws no frame until it is done. The
+clips are `game/branding/flythroughs/<map>.ogv`: 1280×720, 30 frames a second, no sound, under 5 MB each. A release has them
+in `flythroughs/` beside the exe and not in the `.pck`, so they download once.
+
+- Nothing is opened until the menu has been on screen for 1.5 seconds. The first clip fades in over the still picture.
+- The order is random. Coming back to the menu shows the next map.
+- They pause while another window has the focus.
+- If frames take over 20 ms and 20% longer than before the clip, for two windows of two seconds, they stop until the next start.
+- "Flythroughs on" in the bottom bar, or Map flythroughs behind the main menu in Options, Display, switches them. Reduce
+  motion turns them off too. Smoke runs never show them.
+
 Windows under 1240×700 logical units get smaller type and no map pictures. The `menu-light` smoke checks every state
 from 800×600 to 4K, the keys, a list change during a press and the bot match. With a window and `SVM_PLAY_SHOTS` it
 saves each page.

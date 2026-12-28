@@ -35,7 +35,7 @@ public partial class MainMenu
     private Label? _heading, _messageTitle, _messageText, _sessionsTitle, _version, _selectKey, _quitKey;
     private Control? _sessionsHeader, _selectHint;
     private LightRow? _primary, _bots, _find, _host, _address, _training, _notNow;
-    private LightButton? _retry, _notice;
+    private LightButton? _retry, _notice, _flythroughs;
     private readonly List<LightSessionRow> _sessionRows = [];
     private readonly List<LightButton> _footerLinks = [];
     private readonly Dictionary<string, int> _pings = new(StringComparer.Ordinal);
@@ -61,7 +61,7 @@ public partial class MainMenu
         MapCatalog maps = service.Catalog.Maps;
         _installedMaps = maps.ListMaps().Count(m => maps.GetCatalogEntry(m.Id)?.Kind is not (MapKind.Menu or MapKind.Training));
         _botMap = BotSetup(maps).Map;
-        _backdrop = new LightBackdrop(LightBackdrop.MenuPicture);
+        _backdrop = new LightBackdrop(LightBackdrop.MenuPicture, moving: true);
         PageCanvas.AddChild(_backdrop);
         // This page's own tab only marks where the player is.
         _topBar = new LightTopBar(LightTab.Home, () => _primary?.GrabFocus());
@@ -208,6 +208,12 @@ public partial class MainMenu
         Link("BotProfiles", "Bot profiles", () => BotLibraryPanel.Open(this));
         Link("Content", "Maps and content", () => FrontEnd.ShowContent(GetTree()));
         HelpButton = Link("HelpFeedbackButton", "Help and feedback", () => HelpFeedbackScreen.Open(this, HelpButton, actions: HelpActions));
+        if (MenuFlythrough.HasSwitch)
+        {
+            _flythroughs = Link("Flythroughs", MenuFlythrough.SwitchText, MenuFlythrough.Switch);
+            _flythroughs.TooltipText = "Turns the moving map background on or off. It is also in Options, under Display.";
+        }
+
         line.AddChild(new Control { Name = "Gap", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         var hint = new HBoxContainer { Name = "SelectHint", MouseFilter = MouseFilterEnum.Ignore };
         hint.AddThemeConstantOverride("separation", 9);
@@ -266,6 +272,8 @@ public partial class MainMenu
             UiLight.Style(_messageText!, compact ? 16 : 19, UiLight.Text);
             _version!.Visible = !compact;
             _selectHint!.Visible = !compact;
+            // A small window has no room for it in the bar: Options has the same switch.
+            if (_flythroughs is not null) _flythroughs.Visible = !compact;
             if (_footerLinks.Find(l => l.Name == "BotProfiles") is { } bots) bots.Text = compact ? "Bots" : "Bot profiles";
             foreach (LightButton link in _footerLinks)
             {
@@ -549,6 +557,7 @@ public partial class MainMenu
         string select = _topBar!.KeyName("Enter", "A"), quit = _topBar.KeyName("Esc", "B");
         if (_selectKey!.Text != select) _selectKey.Text = select;
         if (_quitKey!.Text != quit) _quitKey.Text = quit;
+        if (_flythroughs is not null && _flythroughs.Text != MenuFlythrough.SwitchText) _flythroughs.Text = MenuFlythrough.SwitchText;
     }
 
     /// <summary>Escape asks to quit, as the Quit button does.</summary>

@@ -462,7 +462,9 @@ public partial class LightBackdrop : Control
 
     public LightBackdrop() : this(null) { }
 
-    public LightBackdrop(Texture2D? picture)
+    /// <param name="picture">The still picture.</param>
+    /// <param name="moving">Map flythroughs play over the picture once the page is up (<see cref="MenuFlythrough"/>).</param>
+    public LightBackdrop(Texture2D? picture, bool moving = false)
     {
         Name = "LightBackdrop";
         MouseFilter = MouseFilterEnum.Ignore;
@@ -482,6 +484,7 @@ public partial class LightBackdrop : Control
             Material = _sharp ? null : new ShaderMaterial { Shader = _soft },
         };
         AddChild(_image);
+        if (moving && MenuFlythrough.Create() is { } flythrough) AddChild(flythrough);
         _shade = new Control { Name = "Shade", MouseFilter = MouseFilterEnum.Ignore };
         _shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _shade.Draw += DrawShade;

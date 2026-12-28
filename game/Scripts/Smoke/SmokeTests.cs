@@ -32,7 +32,7 @@ public static class SmokeTests
             OptionsLightSmoke.TestName,
             PlayShockerSmoke.TestName, ArmouryLightSmoke.TestName, AccountLightSmoke.TestName, CareerLightSmoke.TestName, HistoryLightSmoke.TestName, ResultsLightSmoke.TestName, LobbyPagesLightSmoke.TestName, LobbyLightSmoke.TestName, PlayMotionSmoke.TestName, PlayMercSmoke.TestName, SmoothSmoke.TestName,
             MapShotsSmoke.TestName, CreateLightSmoke.TestName, SpyLaserColoursSmoke.TestName, SpyLightColoursSmoke.TestName, PlayReticleSmoke.TestName, PlayTorchSmoke.TestName, MercJumpPoseSmoke.TestName, AnimBonesSmoke.TestName, TraversalMirrorSmoke.TestName, MantleHeadSmoke.TestName, CharacterAnimationAuditSmoke.TestName, NetworkOverlaySmoke.TestName, TelemetrySmoke.TestName, PlayHitchSmoke.TestName, PlayLasersSmoke.TestName,
-            FrameRateSmoke.TestName, GoggleGlowSmoke.TestName, MenuArtSmoke.TestName, MenuLightSmoke.TestName, MenuTextSmoke.TestName, LightAccessSmoke.TestName, LightPadSmoke.TestName, PlayLightSmoke.TestName, GameplayFxWarmupSmoke.TestName, PlayHurtSmoke.TestName, MercImmunityHudSmoke.TestName, MercStatusVisualSmoke.TestName, SpyBackLightSmoke.TestName];
+            FrameRateSmoke.TestName, GoggleGlowSmoke.TestName, MenuArtSmoke.TestName, MenuFlythroughSmoke.TestName, MenuLightSmoke.TestName, MenuTextSmoke.TestName, LightAccessSmoke.TestName, LightPadSmoke.TestName, PlayLightSmoke.TestName, GameplayFxWarmupSmoke.TestName, PlayHurtSmoke.TestName, MercImmunityHudSmoke.TestName, MercStatusVisualSmoke.TestName, SpyBackLightSmoke.TestName];
 
     public static SmokeTest? Create(string name) => name switch
     {
@@ -159,6 +159,7 @@ public static class SmokeTests
         LinuxSetupSmoke.TestName => new LinuxSetupSmoke(),
         BootSmoke.TestName => new BootSmoke(),
         MenuArtSmoke.TestName => new MenuArtSmoke(),
+        MenuFlythroughSmoke.TestName => new MenuFlythroughSmoke(),
         MenuLightSmoke.TestName => new MenuLightSmoke(),
         MenuTextSmoke.TestName => new MenuTextSmoke(),
         LightAccessSmoke.TestName => new LightAccessSmoke(),

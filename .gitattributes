@@ -10,3 +10,5 @@
 *.bin binary
 *.r8 binary
 *.osdiff binary
+# The clips behind the main menu.
+*.ogv binary

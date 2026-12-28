@@ -377,6 +377,10 @@ public partial class OptionsMenu : Control
         Choice(g, "Window position (windowed)", "window_position", GameSettings.WindowPositions, _edit.WindowPosition, v => _edit.WindowPosition = v,
             w => w switch { "Default" => "Top left", "Stretched" => "Fill the screen", _ => w });
 
+        Section(g, "Main menu", "");
+        Check(g, "Map flythroughs behind the main menu", "menu_flythroughs", _edit.MenuFlythroughs, v => _edit.MenuFlythroughs = v);
+        _controls["menu_flythroughs"].TooltipText = "Shows slow camera flights through the original maps. They start after the menu is up and stop by themselves if they slow it down. Off, or Reduce motion under Accessibility, keeps the still picture.";
+
         Section(g, "Widescreen layout", "Widen the view and adjust how the HUD fits a widescreen display.");
         Check(g, "Wider field of view on widescreen", "widescreen", _edit.Widescreen, v => _edit.Widescreen = v);
         Check(g, "Full ultrawide view (wider than 16:9)", "ultrawide", _edit.Ultrawide, v => _edit.Ultrawide = v);

@@ -739,6 +739,11 @@ public sealed class GameSettings
     [JsonPropertyName("high_quality_vision")]
     public bool HighQualityVision { get; set; }
 
+    /// <summary>Slow camera flights through the original maps play behind the main menu (UI/MenuFlythrough); off keeps the still picture.</summary>
+    [JsonPropertyName("menu_flythroughs")]
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition; the original's menu has no moving background")]
+    public bool MenuFlythroughs { get; set; } = true;
+
     /// <summary>
     /// The original Video Options' "Post-Render Quality" (SPlayerProfile.GraphPostQual: 0 Normal, 1 High, default 1).
     /// What the native GRAPHICPOSTQUALITY command changes is not decoded; the rewrite's Normal leaves the glow out of
