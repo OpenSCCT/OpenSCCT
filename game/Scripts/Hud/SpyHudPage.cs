@@ -1,4 +1,5 @@
 using Godot;
+using OpenScct.Provenance;
 using OpenScctGame.Hud.Magma;
 
 namespace OpenScctGame.Hud;
@@ -119,12 +120,39 @@ public sealed class SpyHudPage : HudPage
 
     protected override void DrawCanvas(Vector2 screen, HudSnapshot s)
     {
-        if (s.Gadget is not { MineHackPercent: > 0 } gadget) return;
-
         const MagmaAnchor anchor = MagmaAnchor.Center;
+        if (s.RemoteHack is { } hack)
+        {
+            DrawRemoteHack(hack, anchor);
+        }
+
+        if (s.Gadget is not { MineHackPercent: > 0 } gadget) return;
         ExtraText("MineHack/Label", "Hacking mine", new Rect4(260f, 271f, 380f, 286f), anchor,
             MagmaAlign.Center, HudK.SpyColour);
         ProgressBar("MineHack", new Vector2(276f, 289f), 88f, gadget.MineHackPercent / 100f, anchor, HudK.SpyColour);
+    }
+
+    /// <summary>
+    /// The key that starts the hack, or its progress, with three signal bars: the nearer, the more, and the faster.
+    /// </summary>
+    [Provenance(ProvenanceKind.Decoded, "Double Agent shows \"Hack\" (HUD_text HUD_INTERACTION_HACK), a progress strip and one signal bar for each zone")]
+    [Provenance(ProvenanceKind.Estimated, "Double Agent draws strip and bars on the unit in the spy's hand. Here they stand on the HUD")]
+    private void DrawRemoteHack(HudRemoteHack hack, MagmaAnchor anchor)
+    {
+        string use = Options.KeyName is { } name ? name("bUsing") ?? "" : Assets.KeyDisplayName("Shift");
+        string text = !hack.Running ? (use.Length > 0 ? use + ": Hack" : "Hack") :
+            hack.Percent >= 0 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Hacking {hack.Percent}%") : "Hacking";
+        ExtraText("RemoteHack/Label", text, new Rect4(240f, 301f, 400f, 316f), anchor, MagmaAlign.Center, HudK.SpyColour);
+        for (int i = 0; i < 3; i++)
+        {
+            bool lit = i < 3 - hack.Zone;
+            ProgressBar("RemoteHack/Signal" + i, new Vector2(302f + i * 13f, 320f), 10f, lit ? 1f : 0f, anchor, HudK.SpyColour);
+        }
+
+        if (hack is { Running: true, Percent: >= 0 })
+        {
+            ProgressBar("RemoteHack", new Vector2(276f, 328f), 88f, hack.Percent / 100f, anchor, HudK.SpyColour);
+        }
     }
 
     protected override void DrawExtras(HudSnapshot s)

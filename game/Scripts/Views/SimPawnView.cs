@@ -62,6 +62,8 @@ public partial class SimPawnView : Node3D
     private int _yaw;
     private Vector2 _prevAim, _aim;
     private (float Blend, float Phase, float Stride) _prevCrawl, _crawl;
+    private (float Blend, float Typing, float Pitch) _prevHack, _hack;
+    private HackingUnitView? _hackingUnit;
     private Dictionary<Name, BoneDirection> _prevDirections = new();
     private Dictionary<Name, BoneDirection> _directions = new();
     private bool _placed;
@@ -368,6 +370,10 @@ public partial class SimPawnView : Node3D
         _aim = new Vector2(pawn.PawnAnim.Aim.FullYaw, pawn.PawnAnim.Aim.FullPitch);
         _prevCrawl = _placed ? _crawl : (pawn.CrawlBlend, pawn.CrawlPhase, pawn.CrawlStride);
         _crawl = (pawn.CrawlBlend, pawn.CrawlPhase, pawn.CrawlStride);
+        var hack = pawn is SPawnAttaque hacker ? (hacker.RemoteHackBlend, hacker.RemoteHackTyping, RemoteHackPose.PitchOf(hacker)) : default;
+        // While the arms go up from nothing there is no earlier aim to come from.
+        _prevHack = !_placed ? hack : _hack.Blend > 0f ? _hack : (_hack.Blend, _hack.Typing, hack.Item3);
+        _hack = hack;
         (_prevDirections, _directions) = (_directions, _prevDirections);
         _directions.Clear();
         foreach (BoneDirection direction in pawn.PawnAnim.Directions.All)
@@ -421,7 +427,9 @@ public partial class SimPawnView : Node3D
         SetAim(pawn, yaw, alpha);
         SetDirections(pawn, alpha);
         SetCrawl(pawn, location + prePivot + new FVector(0f, 0f, _feetLift), yaw, alpha);
+        SetRemoteHack(pawn, location + prePivot + new FVector(0f, 0f, _feetLift), yaw, alpha);
         Pose(pawn, alpha);
+        DrawHackingUnit();
         _attachments?.Draw(pawn, dt);
         _goggleGlow?.Draw(pawn);
         DrawSkins(pawn);
@@ -511,6 +519,35 @@ public partial class SimPawnView : Node3D
 
         float turn = _crawl.Phase - _prevCrawl.Phase;
         turn -= MathF.Round(turn);
+        _applier!.Crawl = (BodyFrame(pawn, origin, yaw), blend,
+            _prevCrawl.Phase + turn * alpha, _prevCrawl.Stride + (_crawl.Stride - _prevCrawl.Stride) * alpha);
+    }
+
+    /// <summary>The hacking arms of this draw (<see cref="RemoteHackPose"/>), between the last two ticks.</summary>
+    private void SetRemoteHack(SBasePawn pawn, FVector origin, int yaw, float alpha)
+    {
+        float blend = Mathf.Lerp(_prevHack.Blend, _hack.Blend, alpha);
+        // The typing starts over after its last press.
+        float typing = _hack.Typing >= _prevHack.Typing ? Mathf.Lerp(_prevHack.Typing, _hack.Typing, alpha) : _hack.Typing;
+        _applier!.RemoteHack = blend <= 0f ? null : (BodyFrame(pawn, origin, yaw), blend, typing, Mathf.Lerp(_prevHack.Pitch, _hack.Pitch, alpha));
+    }
+
+    /// <summary>The unit on the right forearm, while it is up.</summary>
+    private void DrawHackingUnit()
+    {
+        if (_applier!.RemoteHack is not { Blend: > 0.35f } hack)
+        {
+            _hackingUnit?.SetShown(false);
+            return;
+        }
+
+        _hackingUnit ??= HackingUnitView.AddTo(_model!.Skeleton);
+        _hackingUnit.Draw(hack.Frame, hack.Typing);
+    }
+
+    /// <summary>The floor point under the pawn and its axes, in the skeleton's space. <paramref name="origin"/> is the mesh's.</summary>
+    private CrawlFrame BodyFrame(SBasePawn pawn, FVector origin, int yaw)
+    {
         Transform3D toSkeleton = _model!.Skeleton.GlobalTransform.AffineInverse();
         Vector3 feet = toSkeleton * UeSpace.ToGodot(origin - new FVector(0f, 0f, pawn.MeshAboveFeet));
         new FRotator(0, yaw, 0).GetAxes(out FVector x, out FVector y, out FVector z);
@@ -520,8 +557,7 @@ public partial class SimPawnView : Node3D
             return new System.Numerics.Vector3(g.X, g.Y, g.Z);
         }
 
-        _applier!.Crawl = (new CrawlFrame(new System.Numerics.Vector3(feet.X, feet.Y, feet.Z), Axis(x), Axis(y), Axis(z)), blend,
-            _prevCrawl.Phase + turn * alpha, _prevCrawl.Stride + (_crawl.Stride - _prevCrawl.Stride) * alpha);
+        return new CrawlFrame(new System.Numerics.Vector3(feet.X, feet.Y, feet.Z), Axis(x), Axis(y), Axis(z));
     }
 
     /// <summary>

@@ -199,6 +199,7 @@ public sealed class HudSimReader : IHudSource
             s.EnergyLevel = spy.EnergyLevel;
             s.EnergyLevelMax = spy.EnergyLevelMax;
             s.CloakEngaged = SpyCloak.IsEngaged(spy);
+            s.RemoteHack = ReadRemoteHack(pc, spy);
         }
 
         s.LaserOn = pawn is SPAWNDEFENSE { TorcheLaser: { bInUse: true } };
@@ -229,6 +230,25 @@ public sealed class HudSimReader : IHudSource
                 MineHackPercent: (gadget as MineHackGadget)?.HeldHackPercent ?? 0,
                 RechargeRemaining: (gadget as CloneGadget)?.RechargeRemaining ?? 0f);
         }
+    }
+
+    private static HudRemoteHack? ReadRemoteHack(SPlayerController pc, SPawnAttaque spy)
+    {
+        if (!RemoteHacking.On(pc))
+        {
+            return null;
+        }
+
+        bool running = spy.RemoteHackSeen is not null;
+        if ((spy.RemoteHackSeen ?? RemoteHacking.FindTarget(pc)) is not { } target)
+        {
+            return null;
+        }
+
+        float speed = RemoteHacking.SpeedTo(spy, target);
+        int zone = RemoteHacking.Speeds.IndexOf(speed);
+        return new HudRemoteHack(running, zone < 0 ? RemoteHacking.Zones.Length - 1 : zone,
+            target is SComputerObjectiveTrigger terminal ? HudK.CapturePercent(terminal) : -1);
     }
 
     /// <summary>The merc page's effects (spec/hud/screen-effects.md rules 9 to 16).</summary>

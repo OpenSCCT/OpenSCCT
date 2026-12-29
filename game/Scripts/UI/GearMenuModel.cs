@@ -79,10 +79,14 @@ public sealed class GearMenuModel
 
     public string ChosenWeapon { get; private set; }
 
-    public string Rule => (!Spy ? "" : CloakOff ? "Cloak is off in this match. " : "Cloak is standard spy equipment and uses no gadget slot. ") + (RuleText ?? MatchRule);
+    public string Rule => (!Spy ? "" : CloakOff ? "Cloak is off in this match. " : "Cloak is standard spy equipment and uses no gadget slot. ") +
+        (Spy && RemoteHacking ? "Remote hacking is on: aim at a computer from up to 12 metres and press Use. " : "") + (RuleText ?? MatchRule);
 
     /// <summary>The host switched the spies' cloak off (Alternate Mode).</summary>
     public bool CloakOff { get; init; }
+
+    /// <summary>Spies hack from a distance in this match.</summary>
+    public bool RemoteHacking { get; init; }
 
     /// <summary>The line about when new gear goes on, when it is not the match's (the lobby's).</summary>
     public string? RuleText { get; init; }
@@ -123,6 +127,7 @@ public sealed class GearMenuModel
             Portrait = team.MaterialOfMesh.Count > 0 ? team.MaterialOfMesh[0].Path ?? "" : "",
             RuleText = OpenScct.Game.Modes.PracticeRules.IsOn(pc) ? PracticeRule : null,
             CloakOff = team is STeamAttaquant { CloakDisabled: true },
+            RemoteHacking = team is STeamAttaquant { RemoteHacking: true },
         };
     }
 
@@ -167,6 +172,7 @@ public sealed class GearMenuModel
         {
             Portrait = info.MaterialOfMesh.Count > 0 ? info.MaterialOfMesh[0].Path ?? "" : "",
             CloakOff = info is STeamAttaquant { CloakDisabled: true },
+            RemoteHacking = info is STeamAttaquant { RemoteHacking: true },
             RuleText = LobbyRule,
         };
     }

@@ -20,6 +20,8 @@ public partial class SPlayerController
     private const float RemoteHackTurnRate = 90000f;
 
     private Actor? _remoteAsked;
+    private bool _remoteCamera;
+    private ECamMode _remoteCameraMode;
     private float _remoteAskedUntil, _remoteStopUntil;
 
     /// <summary>The hack this machine shows for its own player: the server's, with a request or a stop on its way counted in.</summary>
@@ -88,6 +90,12 @@ public partial class SPlayerController
     {
         if (pawn is not SPawnAttaque { RemoteHackSeen: { } target })
         {
+            if (_remoteCamera)
+            {
+                _remoteCamera = false;
+                MovementCamera(pawn.bIsCrouched ? ECamMode.ECM_WalkingCr : ECamMode.ECM_Walking);
+            }
+
             return false;
         }
 
@@ -110,6 +118,15 @@ public partial class SPlayerController
         bToggleUsing = 0;
         bToggleBTW = 0;
         ProcessCrouch();
+        ECamMode camera = pawn.bIsCrouched ? ECamMode.ECM_SecondPersonCr : ECamMode.ECM_SecondPerson;
+        if (!_remoteCamera || _remoteCameraMode != camera)
+        {
+            // Over the shoulder, as with a weapon.
+            _remoteCamera = true;
+            _remoteCameraMode = camera;
+            MovementCamera(camera);
+        }
+
         ClampStick();
         MarioStickScale(pawn);
         GroundPitch = 0;

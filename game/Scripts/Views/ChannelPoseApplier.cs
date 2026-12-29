@@ -251,6 +251,9 @@ public sealed class ChannelPoseApplier
     /// <summary>A crawling spy's body in skeleton space, laid over the pose last (<see cref="CrawlPose"/>), or null.</summary>
     public (CrawlFrame Frame, float Blend, float Phase, float Stride)? Crawl { get; set; }
 
+    /// <summary>The arms of a spy who hacks from a distance, laid over the pose after it (<see cref="RemoteHackPose"/>), or null.</summary>
+    public (CrawlFrame Frame, float Blend, float Typing, float Pitch)? RemoteHack { get; set; }
+
     private readonly struct CrawlBones(ChannelPoseApplier pose) : ICrawlSkeleton
     {
         public bool TryPosition(string bone, out System.Numerics.Vector3 position)
@@ -359,6 +362,11 @@ public sealed class ChannelPoseApplier
         {
             var body = new CrawlBones(this);
             CrawlPose.Apply(ref body, crawl.Frame, crawl.Blend, crawl.Phase, crawl.Stride);
+        }
+        if (RemoteHack is { } hack)
+        {
+            var body = new CrawlBones(this);
+            RemoteHackPose.Apply(ref body, hack.Frame, hack.Blend, hack.Typing, hack.Pitch);
         }
 
         for (int b = 0; b < _count; b++)

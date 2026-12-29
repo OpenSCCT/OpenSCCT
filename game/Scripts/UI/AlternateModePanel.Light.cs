@@ -121,6 +121,9 @@ public partial class AlternateModePanel
             LightOptionRow cloak = LightRow("SpyCloak", "Cloak", () => !_rules.CloakDisabled, on => _rules with { CloakDisabled = !on });
             cloak.Explain("Off: spies cannot use the cloak in this match.");
             left.AddChild(cloak);
+            LightOptionRow remote = LightRow("RemoteHacking", "Remote hacking", () => _rules.RemoteHacking, on => _rules with { RemoteHacking = on });
+            remote.Explain("On: spies hack from a distance, as in Double Agent. They aim at a computer within 12 metres and press Use. Closer is faster.");
+            left.AddChild(remote);
         }
 
         for (int g = 0; g < gadgets.Count; g++)

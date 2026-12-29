@@ -212,6 +212,12 @@ public sealed class RollPillPose : IPillPose
             CrawlPose.Apply(ref body, new CrawlFrame(ToVector(Pawn.Feet), ToVector(px), ToVector(py), ToVector(pz)),
                 Pawn.CrawlBlend, Pawn.CrawlPhase, Pawn.CrawlStride);
         }
+        if (Pawn is SPawnAttaque { RemoteHackBlend: > 0f } hacker)
+        {
+            var body = new CrawlBones(content, bones);
+            RemoteHackPose.Apply(ref body, new CrawlFrame(ToVector(Pawn.Feet), ToVector(px), ToVector(py), ToVector(pz)),
+                hacker.RemoteHackBlend, hacker.RemoteHackTyping, RemoteHackPose.PitchOf(hacker));
+        }
 
         Span<FVector> points = stackalloc FVector[Points.Length];
         for (int i = 0; i < Points.Length; i++)

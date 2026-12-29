@@ -152,6 +152,7 @@ public static class PawnMovementAnimation
         AimWeapon(pawn);
         ArmAim.Control(pawn, dt);
         CrawlPose.Advance(pawn, dt);
+        RemoteHackPose.Advance(pawn, dt);
     }
 
     /// <summary>

@@ -782,6 +782,7 @@ public sealed partial class SpyAi : AiBrain
 
     protected override void LeaveGoal(int from, int to, float now)
     {
+        if (from == GHack) DropUnit();
         if (from == GHack && _hack is not HackPhase.Hacking)
         {
             _hack = HackPhase.Walk;
@@ -1186,6 +1187,7 @@ public sealed partial class SpyAi : AiBrain
         {
             case HackPhase.Walk:
             {
+                DropUnit();
                 SComputerObjectiveTrigger? t = NextTerminal(now);
                 if (t is null)
                 {
@@ -1220,6 +1222,15 @@ public sealed partial class SpyAi : AiBrain
                 }
 
                 if (HoldForDiversion(t, now, ref plan)) return;
+                if (RemotePlace(t, now))
+                {
+                    Follower.Clear();
+                    EnterHack(HackPhase.Settle, now);
+                    _useYaw = (t.Location - Pawn.Location).Rotation().Yaw & 0xFFFF;
+                    AimUnit(ref plan);
+                    return;
+                }
+
                 bool sneak = ShouldSneak(now, floor);
                 if (!MoveTo(floor, now, ref plan, sneak, Caution, WayCost(Caution, floor)))
                 {
@@ -1265,6 +1276,8 @@ public sealed partial class SpyAi : AiBrain
             case HackPhase.Settle:
                 plan.Yaw = _useYaw;
                 plan.Crouched = null;
+                if (_target is not null && Objectives.RemoteHacking.On(Pc)) _useYaw = (_target.Location - Pawn.Location).Rotation().Yaw & 0xFFFF;
+                AimUnit(ref plan);
                 if (_target is { } coverTarget && now - _hackAt < 4.5f && now - Bot.HurtAt > 1.5f &&
                     World.Teams[0].AwaitSmoke(coverTarget, Bot, now)) return;
                 if (HoldForDouble(now, ref plan))
@@ -1293,6 +1306,14 @@ public sealed partial class SpyAi : AiBrain
 
             case HackPhase.PressUse:
                 plan.Yaw = _useYaw;
+                AimUnit(ref plan);
+                if (HackingRemotely)
+                {
+                    // The unit is up. The key is let go.
+                    EnterHack(HackPhase.Asked, now);
+                    return;
+                }
+
                 if (Pc.IsInState(NAME_s_MenuInteraction) || now - _hackAt > 1f)
                 {
                     EnterHack(HackPhase.Asked, now);
@@ -1304,6 +1325,7 @@ public sealed partial class SpyAi : AiBrain
 
             case HackPhase.Asked:
                 plan.Yaw = _useYaw;
+                AimUnit(ref plan);
                 if (_target is null || World.IsTaken(_target))
                 {
                     EnterHack(HackPhase.Walk, now);
@@ -1336,6 +1358,7 @@ public sealed partial class SpyAi : AiBrain
                 // The terminal states own the pawn while they walk it to the spot and hack: no input.
                 plan.Yaw = null;
                 plan.Crouched = null;
+                AimUnit(ref plan);
                 if (_target is null)
                 {
                     EnterHack(HackPhase.Walk, now);
@@ -1390,7 +1413,7 @@ public sealed partial class SpyAi : AiBrain
         EnterHack(HackPhase.Walk, now);
     }
 
-    private bool InTerminalStates() => Pc.GetStateName().ToString().StartsWith("s_Computer", StringComparison.Ordinal);
+    private bool InTerminalStates() => HackingRemotely || Pc.GetStateName().ToString().StartsWith("s_Computer", StringComparison.Ordinal);
 
     private void Hide(ref AiPlan plan)
     {

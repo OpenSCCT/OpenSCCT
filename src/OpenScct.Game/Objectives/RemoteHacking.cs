@@ -118,11 +118,22 @@ public static class RemoteHacking
     [Provenance(ProvenanceKind.Estimated, "stands in for the game's camera, which the server does not run for a remote player")]
     public static FVector CameraPoint(Pawn spy, FRotator view)
     {
-        FVector eye = Eye(spy);
-        FVector back = view.Vector() * -CameraBack;
-        return GadgetWorld.Line(spy, eye + back, eye, GadgetWorld.SightFlags & ~Physics.Collision.ETraceFlags.TRACE_StopAtFirstHit, out var hit)
-            ? eye + back * MathF.Max(0f, hit.Time - 0.06f) : eye + back;
+        return PulledIn(spy, Eye(spy), view.Vector() * -CameraBack);
     }
+
+    /// <summary>Where the camera looks from while the unit is up: over the right shoulder.</summary>
+    [Provenance(ProvenanceKind.Decoded, "Double Agent ShadowStrikeSettings.ini, ECM_SecondPerson: 27 to the right, 30 back, crouched 10 back and 20 up. The game's camera modes of that name have the same numbers")]
+    public static FVector ShoulderPoint(Pawn spy, FRotator view)
+    {
+        view.GetAxes(out FVector x, out FVector y, out _);
+        FVector eye = Eye(spy);
+        FVector off = y * 27f + (spy.bIsCrouched ? x * -10f + new FVector(0f, 0f, 20f) : x * -30f);
+        return PulledIn(spy, eye, off);
+    }
+
+    private static FVector PulledIn(Pawn spy, FVector eye, FVector off) =>
+        GadgetWorld.Line(spy, eye + off, eye, GadgetWorld.SightFlags & ~Physics.Collision.ETraceFlags.TRACE_StopAtFirstHit, out var hit)
+            ? eye + off * MathF.Max(0f, hit.Time - 0.06f) : eye + off;
 
     private static FVector Eye(Pawn spy) => spy.Location + new FVector(0f, 0f, spy.BaseEyeHeight);
 
@@ -134,7 +145,7 @@ public static class RemoteHacking
     public static bool Sees(Pawn spy, FRotator view, Actor target)
     {
         FVector at = PointOf(target);
-        FVector camera = CameraPoint(spy, view), eye = Eye(spy);
+        FVector camera = ShoulderPoint(spy, view), eye = Eye(spy);
         var up = new FVector(0f, 0f, SightHeight);
         return Open(spy, camera, at, target) || Open(spy, eye, at, target) || Open(spy, camera, at + up, target) || Open(spy, camera, at - up, target);
     }
@@ -148,7 +159,14 @@ public static class RemoteHacking
     /// it is behind the view.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "a 90 degree wide 16:9 view; Double Agent asks the drawn screen")]
-    public static float AimOff(FVector camera, FRotator view, FVector at)
+    public static float AimOff(Pawn spy, FRotator view, Actor target)
+    {
+        // From behind, or from the eyes of a spy who plays in first person.
+        FVector at = PointOf(target);
+        return MathF.Min(AimOff(CameraPoint(spy, view), view, at), AimOff(Eye(spy), view, at));
+    }
+
+    private static float AimOff(FVector camera, FRotator view, FVector at)
     {
         view.GetAxes(out FVector x, out FVector y, out FVector z);
         FVector to = at - camera;
@@ -168,7 +186,6 @@ public static class RemoteHacking
             return null;
         }
 
-        FVector camera = CameraPoint(spy, pc.Rotation);
         Actor? best = null;
         float bestOff = 1f;
         foreach (SBasicGamePlayObject target in pc.XLevel.AllActors<SBasicGamePlayObject>())
@@ -178,7 +195,7 @@ public static class RemoteHacking
                 continue;
             }
 
-            float off = AimOff(camera, pc.Rotation, PointOf(target));
+            float off = AimOff(spy, pc.Rotation, target);
             if (off <= bestOff && CanHack(target, pc) && !(target is SInterrupteur { TriggerInteraction: { } entry } && entry.CanUse(pc)) &&
                 Sees(spy, pc.Rotation, target))
             {
@@ -194,7 +211,7 @@ public static class RemoteHacking
     public static bool Start(SPlayerController pc, Actor? target)
     {
         if (pc.Role != ENetRole.ROLE_Authority || !On(pc) || !CanHoldUnit(pc) || pc.Pawn is not SPawnAttaque spy || !CanHack(target, pc) ||
-            SpeedTo(spy, target!) <= 0f || !(AimOff(CameraPoint(spy, pc.Rotation), pc.Rotation, PointOf(target!)) <= ServerAimSlack) ||
+            SpeedTo(spy, target!) <= 0f || !(AimOff(spy, pc.Rotation, target!) <= ServerAimSlack) ||
             !Sees(spy, pc.Rotation, target!))
         {
             return false;

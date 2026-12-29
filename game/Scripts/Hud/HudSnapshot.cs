@@ -17,6 +17,12 @@ public enum HudSide
 public sealed record HudGadget(string Name, int Charge, string MagmaIconName, int IconU, int IconV, bool Unavailable = false,
     byte MineHackPercent = 0, float RechargeRemaining = 0f);
 
+/// <summary>
+/// Hacking from a distance (docs/REMOTE-HACKING.md): what Use would hack, or the hack that runs. Zone 0 is the fastest.
+/// Percent is -1 for a panel, whose countdown has a box of its own.
+/// </summary>
+public readonly record struct HudRemoteHack(bool Running, int Zone, int Percent);
+
 /// <summary>A countdown box (Hacking or Objective): whole seconds shown as 0:ss.</summary>
 public readonly record struct HudCountdown(int Seconds);
 
@@ -347,6 +353,8 @@ public sealed class HudSnapshot
 
     public HudGadget? Gadget { get; set; }
 
+    public HudRemoteHack? RemoteHack { get; set; }
+
     // Vision
     /// <summary>PlayerController.RendMap (34 night, 36 thermal, 37 motion, 38 EMF...).</summary>
     public int VisionMode { get; set; }
@@ -493,6 +501,7 @@ public sealed class HudSnapshot
         EnergyLevel = 0f;
         EnergyLevelMax = 0;
         CloakEngaged = false;
+        RemoteHack = null;
         FastSpeed = true;
         HasWeapon = false;
         ActiveWeaponName = "";

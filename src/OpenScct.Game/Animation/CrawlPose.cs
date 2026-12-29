@@ -179,7 +179,7 @@ public static class CrawlPose
     /// Turns <paramref name="bone"/> so that the way to <paramref name="child"/> becomes <paramref name="want"/>, and, with
     /// a second pair of bones, so that the way between those lies toward <paramref name="across"/> as far as it can.
     /// </summary>
-    private static Quaternion Align<T>(ref T s, string bone, string child, string? from, string? to, Vector3 want, Vector3 across, float blend)
+    internal static Quaternion Align<T>(ref T s, string bone, string child, string? from, string? to, Vector3 want, Vector3 across, float blend)
         where T : ICrawlSkeleton
     {
         if (!s.TryPosition(bone, out Vector3 at) || !s.TryPosition(child, out Vector3 end) || (end - at).LengthSquared() < 1e-10f)
