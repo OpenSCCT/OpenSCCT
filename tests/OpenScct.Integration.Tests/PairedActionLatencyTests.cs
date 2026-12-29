@@ -16,10 +16,8 @@ public sealed class PairedActionLatencyTests
 {
     private static string RequireCharacterContent()
     {
-        string? folder = WalkerRig.Maps.FindFolder("SteeE");
-        Assert.SkipWhen(folder is null, "SteeE has not been converted into .content/svmap.");
-        string? chars = PlayMapLoader.FindCharsDir(folder!);
-        Assert.SkipWhen(chars is null, "The converted character clips are not in .content/shared/chars.");
+        string? chars = CrawlSpaceNetworkTests.Characters();
+        Assert.SkipWhen(chars is null, "The converted character clips are not installed.");
         return chars!;
     }
 
@@ -210,6 +208,7 @@ public sealed class PairedActionLatencyTests
     private sealed class IdleBrain : BotBrain
     {
         public bool Stand;
+        public bool Drag;
         private bool _pressed;
         public override BotInput Think(BotContext context)
         {
@@ -218,7 +217,7 @@ public sealed class PairedActionLatencyTests
                 _pressed = true;
                 return new BotInput { bCrouch = 1 };
             }
-            return BotInput.Idle;
+            return Drag ? new BotInput { BT_Up = 1 } : BotInput.Idle;
         }
     }
 
@@ -372,6 +371,39 @@ public sealed class PairedActionLatencyTests
             Assert.False(shownSpy.PawnAnim[0].Sequence.IsNone);
             Assert.False(shownMerc.PawnAnim[0].Sequence.IsNone);
         }
+        // The spy drags the merc. On every screen the held body walks, in step with the spy's.
+        // The spy sees himself ahead of the server and the merc as the server showed him, so there the step may trail.
+        var pairs = new System.Collections.Generic.List<(string Who, SBasePawn Spy, SBasePawn Merc)>
+        {
+            ("server", sourceSpy, sourceMerc),
+        };
+        foreach (BotClient viewer in match.Bots)
+        {
+            pairs.Add((viewer == spy ? "spy" : viewer == merc ? "merc" : "bystander",
+                Assert.IsAssignableFrom<SBasePawn>(viewer.Session.Driver.FindActorByNetGuid((uint)sourceSpy.ActorId)),
+                Assert.IsAssignableFrom<SBasePawn>(viewer.Session.Driver.FindActorByNetGuid((uint)sourceMerc.ActorId))));
+        }
+        var brain = Assert.IsType<IdleBrain>(spy.Brain);
+        brain.Drag = true;
+        for (int i = 0; i < 180; i++) Tick();
+        var steps = new int[pairs.Count];
+        var last = new float[pairs.Count];
+        for (int i = 0; i < 120; i++)
+        {
+            Tick();
+            for (int k = 0; k < pairs.Count; k++)
+            {
+                PawnAnimChannel held = pairs[k].Merc.PawnAnim[6], lead = pairs[k].Spy.PawnAnim[5];
+                Assert.Equal(new Name("GrbdStAlFd0"), held.Sequence);
+                float apart = System.MathF.Abs(held.Frame - lead.Frame);
+                Assert.True(System.MathF.Min(apart, 1f - apart) < (pairs[k].Who == "spy" ? 0.5f : 0.05f), $"{pairs[k].Who}: the held body's step is at {held.Frame:F3}, the spy's at {lead.Frame:F3}");
+                if (held.Frame != last[k]) steps[k]++;
+                last[k] = held.Frame;
+            }
+        }
+        for (int k = 0; k < pairs.Count; k++) Assert.True(steps[k] > 90, $"{pairs[k].Who}: the held body moved in {steps[k]} of 120 ticks");
+        brain.Drag = false;
+        for (int i = 0; i < 60; i++) Tick();
         int health = sourceMerc.Health;
         Assert.True(spyOwner.CheckForRoomToFreeGrabbedGuy(GrabReleaseMethode_.KO));
         bool sawSleeping = false;

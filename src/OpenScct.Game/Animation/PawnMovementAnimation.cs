@@ -906,12 +906,13 @@ public static class PawnMovementAnimation
         a.SetChannelRateScale(5, pawn.Velocity.Size() / pawn.fBlendCoeffWalkAnim);
     }
 
-    /// <summary>The grabbed merc following the spy (A6.7).</summary>
+    /// <summary>The grabbed merc following the spy (A6.7): his step and wait frames are the grabber's, so both bodies move together.</summary>
     [UcNative("ASBasePawn::FollowParentBlend", Editor = 0x112004b0)]
-    [Provenance(ProvenanceKind.Decoded, "0x112004b0: forward or backward weight, side weight on 9 or 8, frames from channel 5")]
+    [Provenance(ProvenanceKind.Decoded, "0x112004b0: forward or backward weight, side weight on 9 or 8; the frames of 5, 6 and 0 are read from the mesh instance of m_AttackedBy (this+0x630), the pawn's own without one")]
     private static void FollowParentBlend(SBasePawn pawn, PawnAnimation a, float dt)
     {
-        float c5 = a.GetAnimFrame(5);
+        PawnAnimation lead = pawn.m_AttackedBy?.PawnAnim ?? a;
+        float c5 = lead.GetAnimFrame(5);
         if (pawn.ForwardAnim != a.GetSequence(5))
         {
             a.ZeroMovementAlpha(1, 15, AnimationK.AtOnce);
@@ -967,7 +968,7 @@ public static class PawnMovementAnimation
             a.SetChannelRateScale(8, 1f);
             a.SetAnimFrame(5, c5, unitFlag: false);
             a.SetAnimFrame(6, c5, unitFlag: false);
-            a.SetAnimFrame(0, a.GetAnimFrame(0), unitFlag: false);
+            a.SetAnimFrame(0, lead.GetAnimFrame(0), unitFlag: false);
             return;
         }
 

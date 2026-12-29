@@ -203,7 +203,8 @@ Run in the pawn's post-tick (bPhysicsAnimUpdate). V = Velocity - Base.Velocity. 
 7. Follow-parent blend (0x112004b0, the grabbed merc): ForwardAnim onto 5 and 6 (a change first zeroes 1 to 14 at
    once), RightAnim onto 8 and LeftAnim onto 9 when RightAnim changed. Moving (and channel 0 not playing the catch clip
    GrbdStAlBg0): forward weight on 5 (6 when backward), the side weight 1 / (\|f / s\| + 1) on 9 (left) or 8 (right) with 2
-   to 0, rate scale 1, frames of 5 and 6 = c5, channel 0's frame rewritten unchanged. Still: 1, 2, 3, 5, 6, 9, 8 step
+   to 0, rate scale 1, frames of 5 and 6 = c5, channel 0's frame = c0. c5 and c0 are the frames of the GRABBER's channels 5
+   and 0 (the mesh instance of m_AttackedBy, 0x630; the pawn's own without one), so the held body steps with the spy. Still: 1, 2, 3, 5, 6, 9, 8 step
    to 0.
 8. Climb step (0x11200140, pipe and ladder holds with bBeginSpecial12Anim): 2-3, 7-13, 4 to 0 at once; rate scale 1 on
    5; ForwardAnim onto 5 and 6. Velocity.Z 0: 5 and 6 to 0 at once, rate scale 0 on 5, fOldFrame -1, bIsStopped and
