@@ -125,6 +125,12 @@ public sealed record NetDriverSettings
     internal bool HasMaxClientRate => _maxClientRate is not null;
 
     /// <summary>
+    /// Server, with <see cref="RateControlMode.Congestion"/>: the rate a client may reach during a
+    /// <see cref="NetConnection.BulkTransfer"/>, bytes per second; 0 keeps it to <see cref="MaxClientRate"/>.
+    /// </summary>
+    public int BulkClientRate { get; init; }
+
+    /// <summary>
     /// Server, with <see cref="RateControlMode.Congestion"/>: the most all clients together are sent, bytes per second;
     /// 0 for no limit. Null, the default, limits only a host someone plays on (<see cref="K.ListenHostUploadRate"/>).
     /// </summary>

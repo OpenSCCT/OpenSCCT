@@ -47,6 +47,9 @@ public static class NetProfiles
             PawnProxies = PawnProxyMode.Snapshots,
             RateControl = profile == NetProfile.Enhanced ? RateControlMode.Congestion : net.RateControl,
             MaxClientRate = profile == NetProfile.Enhanced && !net.HasMaxClientRate ? K.EnhancedMaxClientRate : net.MaxClientRate,
+
+            // A rate the server's owner set is his limit for everything.
+            BulkClientRate = profile == NetProfile.Enhanced && !net.HasMaxClientRate ? K.EnhancedBulkClientRate : net.BulkClientRate,
         };
 
     /// <summary>A client's driver settings: its upload is steered by what its link shows, whatever the server's profile.</summary>

@@ -246,6 +246,25 @@ public sealed partial class NetConnection : INetObjectMap
     /// <summary>The congestion control that steers the send rate, with <see cref="RateControlMode.Congestion"/>; else null.</summary>
     public RateControl? Rate { get; }
 
+    /// <summary>
+    /// Server: a file is on its way to this client while nobody plays, so its rate may climb past
+    /// <see cref="NetDriverSettings.MaxClientRate"/> to <see cref="NetDriverSettings.BulkClientRate"/>.
+    /// </summary>
+    public bool BulkTransfer
+    {
+        get => _bulkTransfer;
+        set
+        {
+            if (_bulkTransfer == value) return;
+            _bulkTransfer = value;
+            NetDriverSettings settings = _driver.Settings;
+            if (_driver.IsServer && settings.BulkClientRate > settings.MaxClientRate)
+                Rate?.SetMaximum(value ? settings.BulkClientRate : settings.MaxClientRate);
+        }
+    }
+
+    private bool _bulkTransfer;
+
     /// <summary>Server: what the host's upload budget leaves of <see cref="SendRate"/> for this client, bytes per second.</summary>
     public int Allowance { get; internal set; }
 
@@ -1015,7 +1034,8 @@ public sealed partial class NetConnection : INetObjectMap
     /// <summary>Reliable bunches not sent yet, in the order they were made.</summary>
     private readonly Queue<ReliableBunch> _held = new();
 
-    internal int HeldBunches => _held.Count;
+    /// <summary>Reliable bunches waiting for the link. They drain slowly, so a file must not be fed into them.</summary>
+    public int HeldBunches => _held.Count;
 
     /// <summary>The budget is spent for longer than a tenth of a second and by more than two packets.</summary>
     private bool DeepInDebt => !IsLocal && _recorder is null && _driver.PacesResends &&

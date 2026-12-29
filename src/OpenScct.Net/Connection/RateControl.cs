@@ -78,7 +78,14 @@ public sealed class RateControl
 
     public int Minimum { get; }
 
-    public int Maximum { get; }
+    public int Maximum { get; private set; }
+
+    /// <summary>Moves the ceiling. The rate climbs to a higher one as the link allows and drops to a lower one at once.</summary>
+    internal void SetMaximum(int maximum)
+    {
+        Maximum = Math.Max(Minimum, maximum);
+        Rate = Math.Min(Rate, Maximum);
+    }
 
     /// <summary>Bytes per second, UDP and IP headers included.</summary>
     public int Rate { get; private set; }

@@ -28,8 +28,14 @@ delivers a copy to each player who opted in. Stay connected until the lobby repo
 under **Demos → On this computer**. This is a full match replay, rather than a recording limited to the local
 player's visible actors. A server without this extension is explicitly reported as unsupported.
 
-Transfers pause during active play or loading, resume across the session's map changes, and use bounded reliable
-chunks in the lobby/results screen. The client checks SHA-256 and the completed demo header/index before moving
+The host's own player copies the finished file from his own server, so it is saved at once, also in an offline
+session. Only the host's proven connection is told the path, and a client takes a path only from the server it hosts.
+
+Everyone else downloads it. Transfers pause during active play or loading, resume across the session's map changes,
+and use bounded reliable chunks in the lobby/results screen. A client that acknowledges once a tick (the last field of
+`demorecord`) gets a stream of up to 256 chunks under way, sent from what the rest of the session leaves of its
+budget. Its rate may climb to `K.EnhancedBulkClientRate` (300 KB/s, about 170 KB/s of file) while the transfer runs,
+unless the server's owner set `maxClientRate`. Older clients keep the eight chunks they always had. The client checks SHA-256 and the completed demo header/index before moving
 its temporary download into the demo library. Downloads are limited to 64 MB; the server retains at most two
 pending recordings per player. Leaving/disconnecting before completion cancels an incomplete download.
 

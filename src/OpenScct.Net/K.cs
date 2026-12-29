@@ -42,6 +42,14 @@ public static class K
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition (rl:net.rates): measured about 31 KB/s per client with 12 players on FAC05")]
     public const int EnhancedMaxClientRate = 100_000;
 
+    /// <summary>
+    /// Highest rate while a demo goes to a client in the lobby or on the results page
+    /// (<see cref="NetConnection.BulkTransfer"/>), bytes per second. Nobody is playing then, and the rate control still
+    /// keeps to what the link takes.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: a 10 MB demo of a twelve-player match in about a minute")]
+    public const int EnhancedBulkClientRate = 300_000;
+
     /// <summary>Highest upload of a client with the congestion rate control, bytes per second (measured use: about 6 to 7 KB/s).</summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition (rl:net.rates): three times the measured upload of one player")]
     public const int EnhancedClientUploadRate = 20_000;

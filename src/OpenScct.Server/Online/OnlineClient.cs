@@ -433,6 +433,7 @@ public sealed partial class OnlineClient : IDisposable
                 session.Tick(nowMicros);
             }
 
+            AcknowledgeDemoPieces();
             ApplyRequests();
             if (Session is { } still)
             {

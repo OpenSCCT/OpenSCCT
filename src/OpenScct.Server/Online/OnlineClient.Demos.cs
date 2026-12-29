@@ -31,6 +31,9 @@ public sealed partial class OnlineClient
         public bool IncludesTraining { get; init; }
         public string Acknowledge => Training ? "demotrainingack" : "demoack";
         public int Progress { get; set; } = -1;
+
+        /// <summary>Pieces came in since the last acknowledgement.</summary>
+        public bool OwesAcknowledgement { get; set; }
         public void Dispose() => File.Dispose();
     }
 
@@ -50,8 +53,19 @@ public sealed partial class OnlineClient
         _recordDemos = enabled;
         _demoStatus = null;
         if (!enabled) { PendingDemoSave = false; _pendingTrainingId = null; DiscardDemoDownload(); }
-        if (_demoCapability) SendLine(SessionProtocol.Line("demorecord", enabled, _trainingCapability ? 2 : 1));
+        if (_demoCapability) SendDemoRequest();
         Changed?.Invoke();
+    }
+
+    /// <summary>The last field says that this client acknowledges once a tick (<see cref="AcknowledgeDemoPieces"/>); older servers ignore it.</summary>
+    private void SendDemoRequest() => SendLine(SessionProtocol.Line("demorecord", _recordDemos, _trainingCapability ? 2 : 1, 1));
+
+    /// <summary>One acknowledgement for all pieces of a tick: one each would fill a player's upload.</summary>
+    private void AcknowledgeDemoPieces()
+    {
+        if (_demoDownload is not { OwesAcknowledgement: true } download) return;
+        download.OwesAcknowledgement = false;
+        SendLine(SessionProtocol.Line(download.Acknowledge, download.Id, download.File.Position));
     }
 
     private bool HandleDemoLine(string line)
@@ -66,7 +80,7 @@ public sealed partial class OnlineClient
                     _demoCapability = SessionProtocol.Int(fields, 0) == 1;
                     _trainingCapability = Settings.EnableTrainingData && _demoCapability && SessionProtocol.Int(fields, 1) >= 2;
                     _demoStatus = null;
-                    if (_demoCapability) SendLine(SessionProtocol.Line("demorecord", _recordDemos, _trainingCapability ? 2 : 1));
+                    if (_demoCapability) SendDemoRequest();
                     Changed?.Invoke();
                     break;
                 case "demostatus":
@@ -127,6 +141,17 @@ public sealed partial class OnlineClient
                     }
                     PendingDemoSave = true;
                     if (training) _pendingTrainingId = id;
+
+                    // The path is the last field and may hold spaces. Only the server this game hosts itself may name a file here.
+                    int pathField = training ? 3 : 4;
+                    if (Settings.HostKey is { Length: > 0 } && _demoDownload!.File.Position == 0 &&
+                        SessionProtocol.TryParse(line, out _, out var offer, pathField + 1) && offer.Count > pathField &&
+                        CopyLocalDemo(offer[pathField], _demoDownload))
+                    {
+                        CompleteDemoDownload();
+                        break;
+                    }
+
                     SendLine(SessionProtocol.Line(acknowledge, id, _demoDownload!.File.Position));
                     ReportDemoProgress();
                     break;
@@ -136,7 +161,7 @@ public sealed partial class OnlineClient
                         (command == "demotrainingdata") != download.Training || !long.TryParse(SessionProtocol.Text(fields, 1), out long offset)) break;
                     if (offset < download.File.Position)
                     {
-                        SendLine(SessionProtocol.Line(download.Acknowledge, download.Id, download.File.Position));
+                        download.OwesAcknowledgement = true;
                         break;
                     }
                     byte[] bytes = Convert.FromBase64String(SessionProtocol.Text(fields, 2));
@@ -146,7 +171,7 @@ public sealed partial class OnlineClient
                     if (download.File.Position == download.Length) CompleteDemoDownload();
                     else
                     {
-                        SendLine(SessionProtocol.Line(download.Acknowledge, download.Id, download.File.Position));
+                        download.OwesAcknowledgement = true;
                         ReportDemoProgress();
                     }
                     break;
@@ -165,6 +190,27 @@ public sealed partial class OnlineClient
             Changed?.Invoke();
         }
         return true;
+    }
+
+    /// <summary>
+    /// Copies the hosted server's finished recording. False leaves the download empty, to be sent as to any other player.
+    /// The copy is checked like a download.
+    /// </summary>
+    private static bool CopyLocalDemo(string path, DemoDownload download)
+    {
+        try
+        {
+            using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (source.Length == download.Length)
+            {
+                source.CopyTo(download.File);
+                if (download.File.Position == download.Length) return true;
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+
+        download.File.SetLength(0);
+        return false;
     }
 
     private static bool IsHex(string value)

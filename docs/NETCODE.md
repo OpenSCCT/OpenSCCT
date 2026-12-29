@@ -257,6 +257,8 @@ player) stay outside the budget.
 **MaxClientRate.** Stock keeps the decoded 20000 B/s. Enhanced uses 100000 B/s (`K.EnhancedMaxClientRate`), a ceiling
 that ordinary play stays far below: twelve bots on FAC05 use about 25 KB/s a client, sixteen about 34 KB/s. At
 20000 B/s the map's actors never got a turn with twelve players. `maxClientRate` in `svm-server.json` overrides it.
+While a demo goes to a client in the lobby or on the results page the ceiling is 300000 B/s
+(`K.EnhancedBulkClientRate`; docs/DEMOS.md), unless `maxClientRate` is set.
 The rate a client asks for in Hello (`ConfiguredInternetSpeed`, 10000) still only feeds the move protocol's correction
 limit (`CurrentNetSpeed`), as decoded.
 

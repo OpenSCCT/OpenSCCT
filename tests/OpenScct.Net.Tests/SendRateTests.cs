@@ -36,6 +36,21 @@ public sealed class SendRateTests
 
     private const int CallBytes = 100;
 
+    [Fact]
+    public void AFileMayPassTheUsualRateUnlessTheOwnerSetOne()
+    {
+        NetDriverSettings usual = NetProfiles.Apply(new NetDriverSettings(), NetProfile.Enhanced, 60);
+        Assert.Equal(K.EnhancedBulkClientRate, usual.BulkClientRate);
+        Assert.Equal(usual, NetProfiles.Apply(usual, NetProfile.Enhanced, 60));
+        Assert.Equal(0, NetProfiles.Apply(new NetDriverSettings { MaxClientRate = 50_000 }, NetProfile.Enhanced, 60).BulkClientRate);
+
+        var rate = new RateControl(10_000, 100_000, 100_000);
+        rate.SetMaximum(300_000);
+        Assert.Equal((300_000, 100_000), (rate.Maximum, rate.Rate)); // It climbs from where it was.
+        rate.SetMaximum(50_000);
+        Assert.Equal((50_000, 50_000), (rate.Maximum, rate.Rate));
+    }
+
     private static NetClassRegistry Registry()
     {
         NetClassRegistry registry = NetRig.CreateRegistry();

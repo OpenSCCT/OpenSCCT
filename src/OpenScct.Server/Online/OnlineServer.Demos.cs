@@ -13,6 +13,17 @@ public sealed partial class OnlineServer
     private readonly HashSet<int> _demoSubscribers = new();
     private readonly HashSet<int> _trainingDemoSubscribers = new();
     private readonly HashSet<int> _roundDemoRecipients = new();
+
+    /// <summary>Players whose client acknowledges once a tick, so many pieces may be under way. Older clients answer every piece.</summary>
+    private readonly HashSet<int> _demoStreamers = new();
+
+    private const int DemoPieceBytes = 300;
+
+    /// <summary>What every client gets whatever else its link carries: four pieces a tick, eight under way.</summary>
+    private const int DemoTrickleBytes = 8 * DemoPieceBytes;
+
+    /// <summary>Under way to a client that can take a stream; well inside <see cref="K.ReliableWindow"/>, which lobby lines share.</summary>
+    private const int DemoStreamBytes = 256 * DemoPieceBytes;
     private readonly Dictionary<int, Queue<PersonalDemoDelivery>> _personalDemos = new();
     private readonly Dictionary<int, DemoSend> _demoSends = new();
     private readonly HashSet<string> _temporaryDemos = new(StringComparer.OrdinalIgnoreCase);
@@ -55,6 +66,8 @@ public sealed partial class OnlineServer
         if (command == "demorecord")
         {
             bool enabled = SessionProtocol.Int(fields, 0) == 1;
+            if (SessionProtocol.Int(fields, 2) == 1) _demoStreamers.Add(player.Id);
+            else _demoStreamers.Remove(player.Id);
             if (enabled)
             {
                 _demoSubscribers.Add(player.Id);
@@ -175,20 +188,33 @@ public sealed partial class OnlineServer
 
     private void OfferPersonalDemo(SessionPlayer player, DemoSend transfer)
     {
-        if (transfer.Training)
-            Send(player, SessionProtocol.Line("demotrainingoffer", transfer.Demo.Id, transfer.Source.Length, transfer.Source.Hash));
-        else
-            Send(player, SessionProtocol.Line("demooffer", transfer.Demo.Id, transfer.Source.Length, transfer.Source.Hash, transfer.Delivery.IncludeTraining));
+        var fields = new List<object> { transfer.Demo.Id, transfer.Source.Length, transfer.Source.Hash };
+        if (!transfer.Training) fields.Add(transfer.Delivery.IncludeTraining);
+        string command = transfer.Training ? "demotrainingoffer" : "demooffer";
+        string line = SessionProtocol.Line(command, [.. fields]);
+
+        // The host's own player runs in this process: he copies the file instead of having it sent to him.
+        if (player.IsHost)
+        {
+            string local = SessionProtocol.Line(command, [.. fields, Path.GetFullPath(transfer.Source.Path)]);
+            if (System.Text.Encoding.UTF8.GetByteCount(local) <= ControlMessage.MaxTextBytes) line = local;
+        }
+
+        Send(player, line);
     }
 
     private void TickPersonalDemos()
     {
         // Do not compete with replication during play or map loading. A reconnect resumes from the client's offset.
-        if (_travel is not null || Phase is not (SessionPhase.Lobby or SessionPhase.Results)) return;
+        bool open = _travel is null && Phase is SessionPhase.Lobby or SessionPhase.Results;
         foreach (SessionPlayer player in _players)
         {
-            if (player.Slot?.Connection is not { bJoined: true } ||
-                !_personalDemos.TryGetValue(player.Id, out var queue) || queue.Count == 0) continue;
+            if (player.Slot?.Connection is not { } connection) continue;
+            Queue<PersonalDemoDelivery>? queue = null;
+            bool sending = open && connection.bJoined && _personalDemos.TryGetValue(player.Id, out queue) && queue.Count > 0;
+            bool streams = sending && _demoStreamers.Contains(player.Id);
+            connection.BulkTransfer = streams;
+            if (!sending || queue is null) continue;
             try
             {
                 if (!_demoSends.TryGetValue(player.Id, out var transfer))
@@ -207,9 +233,16 @@ public sealed partial class OnlineServer
                 }
                 if (transfer.Acknowledged < 0) continue;
                 transfer.File ??= File.OpenRead(transfer.Source.Path);
-                for (int chunk = 0; chunk < 4 && transfer.Sent < transfer.Source.Length && transfer.Sent - transfer.Acknowledged < 2400; chunk++)
+                for (int chunk = 0; transfer.Sent < transfer.Source.Length; chunk++)
                 {
-                    byte[] bytes = new byte[(int)Math.Min(300, transfer.Source.Length - transfer.Sent)];
+                    // Pieces behind held bunches would keep that queue, and the lobby's own lines in it, from ever draining.
+                    if (streams && connection.HeldBunches > 0) break;
+
+                    // Past the trickle a stream takes only what the rest of the session leaves of the link's budget.
+                    long underWay = transfer.Sent - transfer.Acknowledged;
+                    if (!(chunk < 4 && underWay < DemoTrickleBytes) &&
+                        !(streams && underWay < DemoStreamBytes && connection.IsNetReady)) break;
+                    byte[] bytes = new byte[(int)Math.Min(DemoPieceBytes, transfer.Source.Length - transfer.Sent)];
                     transfer.File.Position = transfer.Sent;
                     transfer.File.ReadExactly(bytes);
                     Send(player, SessionProtocol.Line(transfer.Training ? "demotrainingdata" : "demodata", transfer.Demo.Id, transfer.Sent, Convert.ToBase64String(bytes)));
@@ -241,6 +274,7 @@ public sealed partial class OnlineServer
     {
         _demoSubscribers.Remove(playerId);
         _trainingDemoSubscribers.Remove(playerId);
+        _demoStreamers.Remove(playerId);
         _roundDemoRecipients.Remove(playerId);
         if (_demoSends.Remove(playerId, out var transfer)) transfer.Dispose();
         _personalDemos.Remove(playerId);
