@@ -103,6 +103,34 @@ public sealed class HackTimeSessionOptionTests
     }
 
     [Fact]
+    public void Remote_hacking_travels_is_saved_and_counts_only_in_alternate_mode()
+    {
+        // With every other added rule set, for the longest line.
+        AlternateRules on = (AlternateRules.Default with { On = true, CloakDisabled = true, ExtraHackSeconds = 30, RemoteHacking = true })
+            .WithKnockoutSeconds(12).WithMercWeapon(0, false).WithMercWeapon(2, false);
+        string line = new LobbySetup { Alternate = on }.ToOptions();
+        Assert.True(Encoding.UTF8.GetByteCount(line) < 512, $"{line.Length}: {line}");
+        Assert.Equal(on, LobbySetup.FromOptions(line).Alternate);
+        Assert.Equal(on, JsonSerializer.Deserialize<AlternateRules>(JsonSerializer.Serialize(on)));
+        Assert.Contains("remote hacking", on.Describe());
+
+        // Off is the default and writes nothing. A line or a file from before the rule reads as off.
+        string old = new LobbySetup { Alternate = on with { RemoteHacking = false } }.ToOptions();
+        Assert.EndsWith("?SvmCloak=0?SvmGunsOff=5", old);
+        string only = (AlternateRules.Default with { On = true, RemoteHacking = true }).ToOptions();
+        Assert.EndsWith("?SvmCloak=3", only);
+        Assert.Equal((false, true), (AlternateRules.FromOptions(only, default).CloakDisabled, AlternateRules.FromOptions(only, default).RemoteHacking));
+        Assert.False(LobbySetup.FromOptions(old, new LobbySetup { Alternate = on }).Alternate.RemoteHacking);
+        Assert.False(JsonSerializer.Deserialize<AlternateRules>("{\"On\":true}").RemoteHacking);
+
+        var pd = USPersistentData.CreateInitialized();
+        on.ApplyTo(pd, EGameMode.GM_Multi);
+        Assert.True(pd.RemoteHacking);
+        (on with { On = false }).ApplyTo(pd, EGameMode.GM_Multi);
+        Assert.False(pd.RemoteHacking);
+    }
+
+    [Fact]
     public void The_merc_gun_switches_travel_are_saved_and_count_only_in_alternate_mode()
     {
         // With every other added rule set, for the longest line.

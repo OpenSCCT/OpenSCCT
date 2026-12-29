@@ -77,8 +77,6 @@ public partial class SComputerObjectiveTrigger
             eventTriggering(false);
             // The other console's own rule may forget the run. From a distance it always counts.
             CaptureTime = kept;
-            // The started second is kept as well, and shown.
-            DeltaCaptureTime = _remoteRest;
         }
 
         _remoteRun = false;
@@ -110,6 +108,7 @@ public partial class SComputerObjectiveTrigger
     {
         float run = _remoteRun ? DeltaCaptureTime : Level.TimeSeconds - fHackStartTime;
         _remoteRest = _remoteRun ? run - SvmMath.Trunc(run) : 0f;
+        _remoteRun = false;
         return run;
     }
 
@@ -117,5 +116,6 @@ public partial class SComputerObjectiveTrigger
     {
         _remoteRun = false;
         _remoteRest = 0f;
+        DeltaCaptureTime = 0f;
     }
 }

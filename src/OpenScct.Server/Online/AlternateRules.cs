@@ -311,16 +311,15 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     /// the abilities (4), the spy gadgets (2) and slots (1), the merc gadgets (2) and slots (1).
     /// Extra hack time follows as <c>?SvmHack=</c> seconds, only when it is not 0,
     /// and the knock-out time as <c>?SvmKo=</c> seconds, only when it is not the stock 7.
-    /// <c>?SvmCloak=0</c> follows only when the cloak is off.
-    /// <c>?SvmRemote=1</c> follows only when spies hack from a distance.
-    /// <c>?SvmGunsOff=</c> is the mask of <see cref="MercWeaponsOff"/>, only when a gun is off. Older versions ignore all five.
+    /// <c>?SvmCloak=</c> is 1 for the cloak plus 2 for hacking from a distance. It follows only when that is not 1. The two
+    /// share a key because the longest line has no room for another. Versions before the second read 2 and 3 as "cloak on".
+    /// <c>?SvmGunsOff=</c> is the mask of <see cref="MercWeaponsOff"/>, only when a gun is off. Older versions ignore all four.
     /// </summary>
     public string ToOptions() => string.Create(CultureInfo.InvariantCulture,
         $"?SvmAlt={(On ? 1 : 0):X1}{(int)Abilities:X4}{SpyGadgets:X2}{SpyGadgetCount:X1}{MercGadgets:X2}{MercGadgetCount:X1}{AdditionalSpyGadgets:X1}") +
         (ExtraHackSeconds > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmHack={ExtraHackSeconds}") : string.Empty) +
         (KnockoutTime > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmKo={KnockoutTime}") : string.Empty) +
-        (CloakDisabled ? "?SvmCloak=0" : string.Empty) +
-        (RemoteHacking ? "?SvmRemote=1" : string.Empty) +
+        (CloakDisabled || RemoteHacking ? string.Create(CultureInfo.InvariantCulture, $"?SvmCloak={(CloakDisabled ? 0 : 1) + (RemoteHacking ? 2 : 0)}") : string.Empty) +
         (MercWeaponsOff > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmGunsOff={MercWeaponsOff}") : string.Empty);
 
     /// <summary>Reads the rules from options (as <see cref="ToOptions"/> writes them); a missing or bad value keeps <paramref name="fallback"/>.</summary>
@@ -344,8 +343,8 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
         {
             AdditionalSpyGadgets = additional,
             ExtraHackSeconds = (byte)Math.Clamp(UcOptions.GetIntOption(options!, "SvmHack", 0), 0, USPersistentData.MaxExtraHackSeconds),
-            CloakDisabled = UcOptions.GetIntOption(options!, "SvmCloak", 1) == 0,
-            RemoteHacking = UcOptions.GetIntOption(options!, "SvmRemote", 0) == 1,
+            CloakDisabled = (UcOptions.GetIntOption(options!, "SvmCloak", 1) & 1) == 0,
+            RemoteHacking = (UcOptions.GetIntOption(options!, "SvmCloak", 1) & 2) != 0,
             MercWeaponsOff = (byte)(UcOptions.GetIntOption(options!, "SvmGunsOff", 0) & 0xFF),
         }.WithKnockoutSeconds(UcOptions.GetIntOption(options!, "SvmKo", USPersistentData.DefaultKnockoutSeconds)).Clamped();
     }

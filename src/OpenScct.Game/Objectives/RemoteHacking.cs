@@ -196,7 +196,7 @@ public static class RemoteHacking
             }
 
             float off = AimOff(spy, pc.Rotation, target);
-            if (off <= bestOff && CanHack(target, pc) && !(target is SInterrupteur { TriggerInteraction: { } entry } && entry.CanUse(pc)) &&
+            if (off <= bestOff && CanHack(target, pc) && !(target is SInterrupteur { TriggerInteraction: { } entry } && entry.Touching.Contains(spy) && entry.CanUse(pc)) &&
                 Sees(spy, pc.Rotation, target))
             {
                 best = target;
@@ -225,7 +225,7 @@ public static class RemoteHacking
         Stop(spy, true);
         float now = spy.Level.TimeSeconds;
         spy.RemoteHackTarget = target;
-        spy.RemoteHack = new RemoteHackRun { Raised = now + RaiseSeconds, Seen = now, NextSight = now + SightEvery, Steady = now };
+        spy.RemoteHack = new RemoteHackRun { Raised = now + RaiseSeconds, Seen = now, NextSight = now + SightEvery, Steady = now, Health = spy.Health };
         return true;
     }
 
@@ -268,7 +268,8 @@ public static class RemoteHacking
         float now = spy.Level.TimeSeconds;
         RemoteHackRun run = spy.RemoteHack;
         float speed = SpeedTo(spy, target);
-        if (spy.Controller is not SPlayerController pc || !On(pc) || !CanHoldUnit(pc) || speed <= 0f)
+        // A hit ends the hack at a computer in the game too (terminal-hack.md rule 27).
+        if (spy.Controller is not SPlayerController pc || !On(pc) || !CanHoldUnit(pc) || speed <= 0f || WasHit(spy, run))
         {
             Stop(spy, true);
             return;
@@ -337,6 +338,9 @@ public static class RemoteHacking
         }
     }
 
+    [Provenance(ProvenanceKind.Estimated, "Chaos Theory's rule. Double Agent's SpyWalkHacking state has no damage handler of its own, and none was found elsewhere")]
+    private static bool WasHit(SPawnAttaque spy, in RemoteHackRun run) => spy.Health < run.Health;
+
     /// <summary>A panel's seconds from the nearest zone.</summary>
     public static float PanelSeconds(SInterrupteur panel) => SwitchHackRules.HackSeconds(panel) * PanelDistanceFactor;
 
@@ -364,6 +368,9 @@ public struct RemoteHackRun
     public float Seen, Steady;
 
     public float NextSight;
+
+    /// <summary>The spy's health when the unit went up.</summary>
+    public int Health;
 
     /// <summary>The unit is up and works on the target.</summary>
     public bool Working;

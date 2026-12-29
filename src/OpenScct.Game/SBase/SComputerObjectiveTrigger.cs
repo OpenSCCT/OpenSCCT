@@ -161,7 +161,8 @@ public partial class SComputerObjectiveTrigger
         }
 
         base.Triggering(Status);
-        DeltaCaptureTime = 0f;
+        // A hack from a distance keeps its started second (0 for one by hand).
+        DeltaCaptureTime = Status ? 0f : _remoteRest;
         if (Status)
         {
             fHackStartTime = Level.TimeSeconds;
