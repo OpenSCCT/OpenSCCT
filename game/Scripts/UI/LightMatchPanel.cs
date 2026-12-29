@@ -79,7 +79,7 @@ public partial class LightMatchPanel : PanelContainer
 
     public LightButton Watch { get; }
 
-    public void Show(CareerMatch match, ArchivedScoreboard entry, string map, string mode, string lasted, Texture2D? picture, string note, bool watch, bool busy)
+    public void Show(CareerMatch match, ArchivedScoreboard entry, string map, string mode, string lasted, Texture2D? picture, string note, string? demo, bool busy)
     {
         ArgumentNullException.ThrowIfNull(match);
         ArgumentNullException.ThrowIfNull(entry);
@@ -99,8 +99,9 @@ public partial class LightMatchPanel : PanelContainer
         _facts[3].Text = _facts[3].TooltipText = string.IsNullOrWhiteSpace(board.Server) ? "Offline game" : board.Server;
         _note.Text = note;
         // A focused button must not go away under the focus.
-        if (!watch && Watch.HasFocus()) Scoreboard.GrabFocus();
-        Watch.Visible = watch;
+        if (demo is null && Watch.HasFocus()) Scoreboard.GrabFocus();
+        Watch.Visible = demo is not null;
+        Watch.Text = demo ?? string.Empty;
         Scoreboard.Text = busy ? "Loading…" : "Scoreboard";
         ShowTeams();
     }

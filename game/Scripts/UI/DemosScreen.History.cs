@@ -157,16 +157,16 @@ public partial class DemosScreen
             replay = local.Header.ProtocolHash == _protocol ? "Replay saved on this computer" : "Replay requires its original game protocol";
             if (local.Header.ProtocolHash == _protocol) watch = () => DemoLibrary.Watch(GetTree(), local.Path);
         }
-        else if (details?.Demo is { } demo && demo.Expires > DateTimeOffset.UtcNow)
+        else if ((details?.Demo ?? RoundDemo(entry.Scoreboard.RoundId)) is { } demo && demo.Expires > DateTimeOffset.UtcNow)
         {
-            bool playable = string.Equals(demo.NetVersion, MasterApi.Hex(_protocol), StringComparison.OrdinalIgnoreCase);
+            bool playable = Playable(demo);
             replay = playable ? "Replay available online until " + demo.Expires.ToLocalTime().ToString("dd MMM HH:mm") : "Replay requires its original game protocol";
             if (playable) watch = () =>
             {
                 var current = HistoryIdentity;
                 if (current.Account == identity.Account &&
                     ScoreboardArchive.NormaliseMaster(current.Master) == ScoreboardArchive.NormaliseMaster(identity.Master))
-                    StartDownload(demo, keep: false);
+                    StartDownload(demo with { Map = entry.Scoreboard.Map }, keep: false);
             };
         }
         _historyDialogEntry = entry;
@@ -208,10 +208,12 @@ public partial class DemosScreen
                 _historyDialogEntry = null;
             }
             _historyError = null; _detailFallback = null; _advanceHistoryPage = false;
+            _roundDemos.Clear();
             _historyPage = 0; _cloudPage = -1; _cloudMore = false; _cloudHistory.Clear(); _reconcile.Clear();
             ReadHistory();
             if (_historySelected) { LoadHistoryPage(0); Render(); }
         }
+        ProcessRoundDemo();
         if (_historyRequest is { IsCompleted: true } request)
         {
             _historyRequest = null;

@@ -74,6 +74,7 @@ public partial class DemosScreen : MenuPage
     private void Refresh()
     {
         ReadLocal();
+        _roundDemos.Clear();
         if (_historySelected) { ReadHistory(); LoadHistoryPage(0); Render(); return; }
         if (_recentSelected) LoadRecent(_online?.Page ?? 0);
         else Render();

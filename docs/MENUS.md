@@ -219,7 +219,7 @@ the button beside it. A match with a demo on this PC has Watch demo too. The sea
 reads the same records as **Demos → Match history** (`DemosScreen.History.cs`), and that tab opens this page.
 Its first two tabs open the Demos library.
 
-The `history-light` smoke checks Match history from 800×600 to 4K: many matches, a saved demo, an account's matches without
+The `history-light` smoke checks Match history from 800×600 to 4K: many matches, a saved demo, a demo online, an account's matches without
 a side and none, then the kinds, search, order, more matches, keys, mouse and scoreboard.
 
 Learn has five parts beside its heading: Training, Tips, Gadgets, HUD and keys, and Visit a map. They are the Tutorials

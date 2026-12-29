@@ -17,6 +17,12 @@ public sealed partial class OnlineServer
     /// <summary>Players whose client acknowledges once a tick, so many pieces may be under way. Older clients answer every piece.</summary>
     private readonly HashSet<int> _demoStreamers = new();
 
+    /// <summary>Players whose client fetches demos from the master (<see cref="OnlineClientSettings.FetchesDemosOnline"/>).</summary>
+    private readonly HashSet<int> _demoFetchers = new();
+
+    /// <summary>Demos on their way to the master, and the players who will fetch them there.</summary>
+    private readonly List<DemoUpload> _demoUploads = new();
+
     private const int DemoPieceBytes = 300;
 
     /// <summary>What every client gets whatever else its link carries: four pieces a tick, eight under way.</summary>
@@ -30,6 +36,7 @@ public sealed partial class OnlineServer
     private readonly string _personalDemoFolder = Path.Combine(Path.GetTempPath(), "OpenSCCT", "demos", Guid.NewGuid().ToString("N"));
 
     private sealed record PersonalDemoFile(string Path, long Length, string Hash);
+    private sealed record DemoUpload(string Path, PersonalDemo? Demo, System.Threading.Tasks.Task<bool> Task, HashSet<int> Players);
     private sealed record PersonalDemo(string Id, PersonalDemoFile Replay, PersonalDemoFile? Training);
     private sealed class PersonalDemoDelivery(PersonalDemo demo, bool includeTraining)
     {
@@ -68,6 +75,8 @@ public sealed partial class OnlineServer
             bool enabled = SessionProtocol.Int(fields, 0) == 1;
             if (SessionProtocol.Int(fields, 2) == 1) _demoStreamers.Add(player.Id);
             else _demoStreamers.Remove(player.Id);
+            if (SessionProtocol.Int(fields, 3) == 1) _demoFetchers.Add(player.Id);
+            else _demoFetchers.Remove(player.Id);
             if (enabled)
             {
                 _demoSubscribers.Add(player.Id);
@@ -132,8 +141,22 @@ public sealed partial class OnlineServer
         _roundDemoRecipients.Clear();
     }
 
-    private void QueuePersonalDemo(string path)
+    /// <summary>
+    /// A hosted round someone else played in goes online through the host's game. Practice rounds do not, nor do rounds
+    /// whose guests are only bots: nobody would look for them.
+    /// </summary>
+    private System.Threading.Tasks.Task<bool>? UploadHostedDemo(string path) =>
+        Settings.UploadHostedDemo is { } upload && Settings.Master is not null && !_practiceRound &&
+        _players.Any(player => player is { IsBot: false, IsHost: false }) ? upload(path) : null;
+
+    /// <summary>
+    /// The demo waits for the players who asked for one. Those who can fetch it from the master get nothing sent while
+    /// <paramref name="upload"/> goes well. The master vouches for the account, so theirs is the same master.
+    /// </summary>
+    private void QueuePersonalDemo(string path, System.Threading.Tasks.Task<bool>? upload)
     {
+        DemoUpload? online = null;
+        if (upload is not null) _demoUploads.Add(online = new DemoUpload(path, null, upload, new HashSet<int>()));
         if (_roundDemoRecipients.Count == 0) { CleanTemporaryDemos(); return; }
         long length = new FileInfo(path).Length;
         if (length > OnlineClient.MaxPersonalDemoBytes)
@@ -146,20 +169,53 @@ public sealed partial class OnlineServer
         }
         string roundId = Host.Recorder?.Writer.Header.RoundId ?? string.Empty;
         var demo = new PersonalDemo(roundId.Length > 0 ? roundId : Guid.NewGuid().ToString("N"), DescribeDemoFile(path), DescribeTrainingFile(path));
+        if (online is not null) _demoUploads[^1] = online = online with { Demo = demo };
         foreach (int id in _roundDemoRecipients)
         {
             if (!_demoSubscribers.Contains(id)) continue;
-            if (!_personalDemos.TryGetValue(id, out var queue)) _personalDemos[id] = queue = new Queue<PersonalDemoDelivery>();
-            // Bound disk retention for a client that never accepts its offers.
-            if (queue.Count >= 2)
+            bool training = demo.Training is not null && _trainingDemoSubscribers.Contains(id);
+            if (online is not null && !training && _demoFetchers.Contains(id) &&
+                _players.Find(player => player.Id == id) is { IsHost: false, AccountId: not null } fetcher)
             {
-                if (_demoSends.Remove(id, out var previous)) previous.Dispose();
-                queue.Dequeue();
+                online.Players.Add(id);
+                Send(fetcher, SessionProtocol.Line("demostatus", "uploading"));
+                continue;
             }
-            queue.Enqueue(new PersonalDemoDelivery(demo, demo.Training is not null && _trainingDemoSubscribers.Contains(id)));
+            Deliver(id, demo, training);
         }
         _roundDemoRecipients.Clear();
         CleanTemporaryDemos();
+    }
+
+    private void Deliver(int id, PersonalDemo demo, bool training)
+    {
+        if (!_personalDemos.TryGetValue(id, out var queue)) _personalDemos[id] = queue = new Queue<PersonalDemoDelivery>();
+        // Bound disk retention for a client that never accepts its offers.
+        if (queue.Count >= 2)
+        {
+            if (_demoSends.Remove(id, out var previous)) previous.Dispose();
+            queue.Dequeue();
+        }
+        queue.Enqueue(new PersonalDemoDelivery(demo, training));
+    }
+
+    /// <summary>Tells the players of a finished upload; after a failed one this server sends the demo itself.</summary>
+    private void TickDemoUploads()
+    {
+        for (int i = _demoUploads.Count - 1; i >= 0; i--)
+        {
+            DemoUpload upload = _demoUploads[i];
+            if (!upload.Task.IsCompleted) continue;
+            _demoUploads.RemoveAt(i);
+            bool online = upload.Task.IsCompletedSuccessfully && upload.Task.Result;
+            foreach (SessionPlayer player in _players)
+            {
+                if (!upload.Players.Contains(player.Id) || !_demoSubscribers.Contains(player.Id)) continue;
+                if (!online) Deliver(player.Id, upload.Demo!, training: false);
+                Send(player, SessionProtocol.Line("demostatus", online ? "online" : "pending"));
+            }
+            CleanTemporaryDemos();
+        }
     }
 
     private static PersonalDemoFile DescribeDemoFile(string path)
@@ -205,6 +261,8 @@ public sealed partial class OnlineServer
 
     private void TickPersonalDemos()
     {
+        TickDemoUploads();
+
         // Do not compete with replication during play or map loading. A reconnect resumes from the client's offset.
         bool open = _travel is null && Phase is SessionPhase.Lobby or SessionPhase.Results;
         foreach (SessionPlayer player in _players)
@@ -275,6 +333,7 @@ public sealed partial class OnlineServer
         _demoSubscribers.Remove(playerId);
         _trainingDemoSubscribers.Remove(playerId);
         _demoStreamers.Remove(playerId);
+        _demoFetchers.Remove(playerId);
         _roundDemoRecipients.Remove(playerId);
         if (_demoSends.Remove(playerId, out var transfer)) transfer.Dispose();
         _personalDemos.Remove(playerId);
@@ -286,6 +345,7 @@ public sealed partial class OnlineServer
         foreach (string path in _temporaryDemos.ToArray())
         {
             if (Host.Recorder is { IsFinished: false } active && active.Writer.Path == path ||
+                _demoUploads.Exists(upload => upload.Path == path) ||
                 _personalDemos.Values.Any(queue => queue.Any(delivery => delivery.Demo.Replay.Path == path))) continue;
             try { File.Delete(path); File.Delete(TrainingDataFile.PathForDemo(path)); _temporaryDemos.Remove(path); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
@@ -297,6 +357,7 @@ public sealed partial class OnlineServer
         foreach (DemoSend transfer in _demoSends.Values) transfer.Dispose();
         _demoSends.Clear();
         _personalDemos.Clear();
+        _demoUploads.Clear();
         CleanTemporaryDemos();
         try { if (Directory.Exists(_personalDemoFolder)) Directory.Delete(_personalDemoFolder); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }

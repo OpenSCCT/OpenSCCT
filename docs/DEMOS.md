@@ -23,15 +23,26 @@ player chooses independently; a guest can request a demo even when the host has 
 Session and the Demos library offer the same preference. It takes effect immediately for upcoming rounds and does not require Apply
 changes. The preference is saved as `demos/record_matches`, migrating the older `host/record_demos` value.
 
-An updated server records one full spectator stream when at least one player requests it. After the round, it
-delivers a copy to each player who opted in. Stay connected until the lobby reports **Demo saved**, then find it
-under **Demos → On this computer**. This is a full match replay, rather than a recording limited to the local
-player's visible actors. A server without this extension is explicitly reported as unsupported.
+An updated server records one full spectator stream when at least one player requests it. This is a full match
+replay, rather than a recording limited to the local player's visible actors. A server without this extension is
+explicitly reported as unsupported.
+
+**Signed-in guests** get the demo from **Match history**. When a round someone else played in ends, the host's game
+uploads the demo to the master in the background ([Demos on the master](ONLINE.md#demos)). Nobody has to wait or stay
+connected. Match history looks for the chosen match's demo and offers **Download** for 7 days. The download is
+kept under **Demos → On this computer**. Every signed-in player of the round can fetch it, also one who had not turned
+the saving on, as long as somebody in the match had. Official servers upload their demos too.
+
+- The host must be signed in to the master and host with it set. Practice rounds and rounds with only bots stay offline.
+- The host's game copies the demo to `user://demo-uploads` first and sends at most 256 KB/s. The upload outlasts the
+  session. What the end of the game cut short is sent at its next start, up to two days later.
+- When the upload fails, the server sends the demo to the players itself, as below.
 
 The host's own player copies the finished file from his own server, so it is saved at once, also in an offline
 session. Only the host's proven connection is told the path, and a client takes a path only from the server it hosts.
 
-Everyone else downloads it. Transfers pause during active play or loading, resume across the session's map changes,
+The server sends the demo itself to guests without an account, to older clients, and when the host cannot upload. They
+stay connected until the lobby reports **Demo saved**. Transfers pause during active play or loading, resume across the session's map changes,
 and use bounded reliable chunks in the lobby/results screen. A client that acknowledges once a tick (the last field of
 `demorecord`) gets a stream of up to 256 chunks under way, sent from what the rest of the session leaves of its
 budget. Its rate may climb to `K.EnhancedBulkClientRate` (300 KB/s, about 170 KB/s of file) while the transfer runs,

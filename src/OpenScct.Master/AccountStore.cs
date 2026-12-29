@@ -50,7 +50,7 @@ internal enum NameClaim
 /// </summary>
 internal sealed partial class AccountStore : IDisposable
 {
-    public const int SchemaVersion = 13;
+    public const int SchemaVersion = 14;
 
     /// <summary>Seconds between renames.</summary>
     public const long RenameCooldown = 30 * 86400;
@@ -168,6 +168,7 @@ internal sealed partial class AccountStore : IDisposable
             MigrateVersion5();
             MigrateVersion6();
             MigrateScoreboards();
+            MigrateRoundDemos();
             MigratePlayerPortal();
             MigrateAppearance();
             MigrateAdminFeatures();

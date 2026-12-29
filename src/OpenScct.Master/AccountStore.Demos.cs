@@ -137,7 +137,9 @@ internal sealed partial class AccountStore
         {
             long now = Now;
             return Exec("UPDATE demos SET state = $expired WHERE state != $expired AND (expires <= $now OR (state = $pending AND created < $stale));",
-                ("$expired", DemoState.Expired), ("$pending", DemoState.Pending), ("$now", now), ("$stale", now - DemoPendingSeconds));
+                ("$expired", DemoState.Expired), ("$pending", DemoState.Pending), ("$now", now), ("$stale", now - DemoPendingSeconds)) +
+                Exec("DELETE FROM round_demos WHERE expires <= $now OR (state = $pending AND created < $stale);",
+                    ("$pending", DemoState.Pending), ("$now", now), ("$stale", now - DemoPendingSeconds));
         }
     }
 }

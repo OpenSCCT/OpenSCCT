@@ -42,6 +42,9 @@ public sealed record OnlineClientSettings
     /// <summary>Opt-in download of training companions; off unless SVM_ENABLE_TRAINING_DATA=1.</summary>
     public bool EnableTrainingData { get; init; } = TrainingDataFeature.EnabledByEnvironment;
     public string? DemoFolder { get; init; }
+
+    /// <summary>This player can fetch demos from the master in Match history, so the server need not send them.</summary>
+    public bool FetchesDemosOnline { get; init; }
     public string PlayerName { get; init; } = "Player";
 
     /// <summary>The install's id (bans and returning players); empty sends none.</summary>

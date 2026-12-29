@@ -239,10 +239,10 @@ public partial class DemosScreen
         RoundScoreboard board = item.Record.Scoreboard;
         DemoEntry? demo = FindHistoryDemo(board.RoundId);
         bool playable = demo?.Header.ProtocolHash == _protocol;
-        string note = demo is not null ? playable ? "The demo is saved on this PC." : "Its demo needs the game version it was recorded with."
-            : item.CloudId is not null && _historyIdentity.Account > 0 ? "Scoreboard also looks for a demo online." : "No demo of this match on this PC.";
+        string note = demo is null ? OnlineDemoNote(board) : playable ? "The demo is saved on this PC." : "Its demo needs the game version it was recorded with.";
+        bool download = demo is null && RoundDemo(board.RoundId) is { } online && Playable(online);
         _matchPanel.Show(CareerModel.Match(item.Record), item.Record, Spoken(board.Map), ModeName(board.Mode), Duration(TimeSpan.FromSeconds(Math.Max(0, board.ElapsedSeconds))),
-            MapImages.Preview(_maps, board.Map), note, watch: playable, busy: _detailsRequest is not null);
+            MapImages.Preview(_maps, board.Map), note, demo: playable ? "Watch demo" : !download ? null : _download is null ? "Download" : "Loading…", busy: _detailsRequest is not null);
     }
 
     private void OpenChosen()
@@ -252,7 +252,9 @@ public partial class DemosScreen
 
     private void WatchChosen()
     {
-        if (Chosen() is { } item && FindHistoryDemo(item.Record.Scoreboard.RoundId) is { } demo && demo.Header.ProtocolHash == _protocol) DemoLibrary.Watch(GetTree(), demo.Path);
+        if (Chosen() is not { } item) return;
+        if (FindHistoryDemo(item.Record.Scoreboard.RoundId) is not { } demo) DownloadChosen(item.Record.Scoreboard);
+        else if (demo.Header.ProtocolHash == _protocol) DemoLibrary.Watch(GetTree(), demo.Path);
     }
 
     // ---- layout and keys --------------------------------------------------------------------------------------------

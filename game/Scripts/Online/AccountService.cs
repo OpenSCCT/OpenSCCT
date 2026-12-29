@@ -148,6 +148,7 @@ public partial class AccountService : Node
             // Load an unsent revision baseline before network requests, including when starting offline.
             ConfigureAppearance(new AccountInfo { Id = account.AccountId, AppearanceSync = true });
             _refresh = Call(c => c.AccountAsync());
+            HostedDemoUploads.Resume();
         }
     }
 

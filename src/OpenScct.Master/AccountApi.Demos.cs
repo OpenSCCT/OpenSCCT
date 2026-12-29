@@ -25,6 +25,7 @@ internal sealed partial class AccountApi
         app.MapPost(MasterApi.DemosPath + "/{id:long}/done", (HttpContext context, long id) => DemoDone(context, id));
         app.MapGet(MasterApi.DemosPath, (HttpContext context) => WithAccount(context, _ => DemoList(context)));
         app.MapPost(MasterApi.DemosPath + "/{id:long}/download", (HttpContext context, long id) => WithAccount(context, a => DemoDownload(a, id)));
+        MapRoundDemos(app);
     }
 
     private static void MapDemosDisabled(WebApplication app)
@@ -34,6 +35,10 @@ internal sealed partial class AccountApi
         app.MapPost(MasterApi.DemosPath + "/{id:long}/done", (long id) => Off());
         app.MapGet(MasterApi.DemosPath, Off);
         app.MapPost(MasterApi.DemosPath + "/{id:long}/download", (long id) => Off());
+        app.MapPost(MasterApi.RoundDemosPath, Off);
+        app.MapGet(MasterApi.RoundDemosPath + "/{roundId}", (string roundId) => Off());
+        app.MapPost(MasterApi.RoundDemosPath + "/{roundId}/done", (string roundId) => Off());
+        app.MapPost(MasterApi.RoundDemosPath + "/{roundId}/download", (string roundId) => Off());
     }
 
     /// <summary>
@@ -74,20 +79,9 @@ internal sealed partial class AccountApi
             return refusal!;
         }
 
-        if (request.Size <= 0 || request.Size > _demos.Options.MaxBytes)
+        if (RefuseFile(request, _demos, out string sha) is { } refused)
         {
-            return Error(StatusCodes.Status413PayloadTooLarge, $"A demo may be up to {_demos.Options.MaxBytes / (1024 * 1024)} MB.");
-        }
-
-        string sha = (request.Sha256 ?? string.Empty).Trim().ToLowerInvariant();
-        if (sha.Length != 64 || !sha.All(Uri.IsHexDigit))
-        {
-            return Error(StatusCodes.Status400BadRequest, "Sha256 must be 64 hex digits.");
-        }
-
-        if ((request.GameVersion?.Length ?? 0) > 64 || (request.NetVersion?.Length ?? 0) > 64 || (request.ContentHash?.Length ?? 0) > 64)
-        {
-            return Error(StatusCodes.Status400BadRequest, "The versions are too long.");
+            return refused;
         }
 
         if (_store.DemoOfMatch(match.Id) is { State: DemoState.Ready })
@@ -103,6 +97,24 @@ internal sealed partial class AccountApi
         {
             DemoId = row.Id, UploadUrl = url, ContentType = DemoStorage.ContentType, UrlExpires = expires,
         }, MasterApi.Json);
+    }
+
+    /// <summary>What is wrong with the file an upload describes, or null and its checksum.</summary>
+    private static IResult? RefuseFile(DemoUploadRequest request, DemoStorage demos, out string sha)
+    {
+        sha = (request.Sha256 ?? string.Empty).Trim().ToLowerInvariant();
+        if (request.Size <= 0 || request.Size > demos.Options.MaxBytes)
+        {
+            return Error(StatusCodes.Status413PayloadTooLarge, $"A demo may be up to {demos.Options.MaxBytes / (1024 * 1024)} MB.");
+        }
+
+        if (sha.Length != 64 || !sha.All(Uri.IsHexDigit))
+        {
+            return Error(StatusCodes.Status400BadRequest, "Sha256 must be 64 hex digits.");
+        }
+
+        return (request.GameVersion?.Length ?? 0) > 64 || (request.NetVersion?.Length ?? 0) > 64 || (request.ContentHash?.Length ?? 0) > 64
+            ? Error(StatusCodes.Status400BadRequest, "The versions are too long.") : null;
     }
 
     private IResult DemoDone(HttpContext context, long id)
@@ -172,7 +184,7 @@ internal sealed partial class AccountApi
             return Error(StatusCodes.Status404NotFound, "That demo is no longer kept.");
         }
 
-        if (!TakeDownload(account.Id))
+        if (!TakeLink(_downloads, account.Id, DownloadsPerHour))
         {
             return Error(StatusCodes.Status429TooManyRequests, $"You can download {DownloadsPerHour} demos an hour; try again later.");
         }
@@ -181,24 +193,24 @@ internal sealed partial class AccountApi
         return Results.Json(new DemoDownloadResponse { Url = url, UrlExpires = expires, Size = demo.Size, Sha256 = demo.Sha256 }, MasterApi.Json);
     }
 
-    /// <summary>Counts a download link against the account's hourly allowance; false when it is used up.</summary>
-    private bool TakeDownload(long accountId)
+    /// <summary>Counts a link against the account's hourly allowance in <paramref name="links"/>; false when it is used up.</summary>
+    private bool TakeLink(Dictionary<long, Queue<long>> links, long accountId, int perHour)
     {
         long now = Now;
-        lock (_downloads)
+        lock (links)
         {
-            if (!_downloads.TryGetValue(accountId, out Queue<long>? times))
+            if (!links.TryGetValue(accountId, out Queue<long>? times))
             {
-                if (_downloads.Count > 10_000)
+                if (links.Count > 10_000)
                 {
-                    foreach (long idle in _downloads.Where(d => d.Value.Count == 0 || d.Value.Last() <= now - 3600).Select(d => d.Key).ToList())
+                    foreach (long idle in links.Where(d => d.Value.Count == 0 || d.Value.Last() <= now - 3600).Select(d => d.Key).ToList())
                     {
-                        _downloads.Remove(idle);
+                        links.Remove(idle);
                     }
                 }
 
                 times = new Queue<long>();
-                _downloads[accountId] = times;
+                links[accountId] = times;
             }
 
             while (times.Count > 0 && times.Peek() <= now - 3600)
@@ -206,7 +218,7 @@ internal sealed partial class AccountApi
                 times.Dequeue();
             }
 
-            if (times.Count >= DownloadsPerHour)
+            if (times.Count >= perHour)
             {
                 return false;
             }

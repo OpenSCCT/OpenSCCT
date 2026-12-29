@@ -156,6 +156,7 @@ public sealed class ListenHost : IDisposable
                 LanLoopbackOnly = request.LoopbackOnly,
                 RequireAccounts = request.RequireAccounts,
                 DemoFolder = request.DemoFolder,
+                UploadHostedDemo = HostedDemoUploads.ForSession(request),
                 HostAccount = request.HostAccount,
                 HostInstallId = request.HostInstallId,
 

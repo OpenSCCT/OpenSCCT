@@ -779,7 +779,8 @@ See [deployment and rollback](PLAYER-HUB.md#deploying-and-rolling-back).
 ## Demos
 
 The master keeps round demos (the recorded network stream of a round, about 1 to 3 MB) in a private **S3 bucket**
-for 7 days. Trusted servers upload them; any player signed in with Discord can list and download them. The master
+for 7 days. Trusted servers upload them; any player signed in with Discord can list and download them. Players' games upload the
+demos of rounds they hosted. Those are in no list: a player finds them by the round's id, in Match history. The master
 only **signs short-lived links** (`DemoStorage`, AWSSDK.S3 `GetPreSignedURL`, signed locally): the files go straight
 between S3 and the servers or players, never through the VPS, and neither servers nor players hold AWS keys. Demos
 are off while `Demos.Bucket` is empty (or sign-in is not set up).
@@ -824,14 +825,30 @@ are off while `Demos.Bucket` is empty (or sign-in is not set up).
 | `POST /api/v1/demos/{id}/done` | trusted server | the upload finished; the demo is listed from now on |
 | `GET /api/v1/demos?page=` | signed-in player (`Authorization: Bearer`) | ready, unexpired demos newest first, 25 a page: map, mode, server name, time, duration, winner, players (from `match_rows`), size, sha256, versions, expiry |
 | `POST /api/v1/demos/{id}/download` | signed-in player | `{ url, urlExpires, size, sha256 }`: a GET link valid 5 minutes; 30 links per account per hour |
+| `POST /api/v1/demos/rounds` | signed-in player | the demo of a round hosted from the game: the same body with `roundId` in place of `matchId`, the same answer; 30 an hour per account. 409 when the round has its demo |
+| `POST /api/v1/demos/rounds/{roundId}/done` | the account that uploaded | the upload finished |
+| `GET /api/v1/demos/rounds/{roundId}` | signed-in player | `{ demo }`: the round's demo, hosted or official, or null |
+| `POST /api/v1/demos/rounds/{roundId}/download` | signed-in player | as above, for a hosted round (`matchId` 0) |
 
-Client calls: `MasterClient.RequestDemoUploadAsync`, `DemoDoneAsync`, `DemosAsync`, `DemoDownloadAsync`.
+The master cannot check that an account hosted the round it uploads for. Only the round's players know its id, and the
+first finished upload stays.
+
+Client calls: `RequestRoundDemoUploadAsync`, `RoundDemoDoneAsync`, `RoundDemoAsync`, `RoundDemoDownloadAsync` and
+`MasterClient.RequestDemoUploadAsync`, `DemoDoneAsync`, `DemosAsync`, `DemoDownloadAsync`.
 
 **On the server.** When a trusted server's round ends, `OnlineServer` reports the results and keeps the answer's
 `matchId`. The demo recorder hands its finished file to `OnlineServer.SubmitDemo(path, DemoMeta)`;
 `MasterLink.UploadDemo` then hashes the file, asks for the link, PUTs the file with `HttpClient` off the server's
 thread (three tries ten seconds apart, like results) and confirms with `done`. The outcome shows in the server log.
 `demos.upload: false` in `svm-server.json` turns uploads off.
+
+**On a player's host.** `OnlineServerSettings.UploadHostedDemo` hands the finished file to the game
+(`HostedDemoUploads`), which sends it with `DemoUploads.SendRoundAsync`. Players whose client says it fetches demos
+online (the fourth field of `demorecord`) and whose account the master vouched for are told `demostatus uploading` and
+then `online`. The others get the file over the session ([Demos](DEMOS.md#saving-your-own-matches)).
+
+**Data (schema v14).** `round_demos`: round id, uploading account, object key and the same fields as `demos`. Rows go
+when they expire. An older master cannot open schema 14: rolling back restores the database backup.
 
 **Data (schema v6).** `demos`: id, match, object key (`demos/{yyyy-MM-dd}/{matchId}-{random}.scctdemo`), size,
 sha256, duration, game, net and content versions, state (`pending`, `ready`, `expired`), created, expires. Once a

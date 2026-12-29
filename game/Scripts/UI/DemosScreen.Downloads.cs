@@ -26,7 +26,7 @@ public partial class DemosScreen
         try
         {
             string safeMap = string.Concat(demo.Map.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
-            string name = $"{demo.Id}-{safeMap}{OpenScct.Net.DemoFile.Extension}";
+            string name = $"{(demo.MatchId > 0 ? demo.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) : demo.RoundId)}-{safeMap}{OpenScct.Net.DemoFile.Extension}";
             string saved = Path.Combine(DemoLibrary.SavedFolder, name);
             if (File.Exists(saved))
             {
@@ -99,6 +99,7 @@ public partial class DemosScreen
     private void UpdateDownloadButtons()
     {
         if (_library is not null) ShowDemo();
+        else if (_matchPanel is not null) ShowChosen();
         foreach (Button button in _downloadButtons)
             button.Disabled = _download is not null || !button.GetMeta("compatible").AsBool();
     }
@@ -112,7 +113,8 @@ public partial class DemosScreen
         if (File.Exists(path) && (demo.Size <= 0 || new FileInfo(path).Length == demo.Size) &&
             string.Equals(await HashOf(path, token).ConfigureAwait(false), demo.Sha256, StringComparison.OrdinalIgnoreCase))
             return path;
-        DemoDownloadResponse link = await client.DemoDownloadAsync(demo.Id, token).ConfigureAwait(false);
+        DemoDownloadResponse link = await (demo.MatchId > 0 ? client.DemoDownloadAsync(demo.Id, token)
+            : client.RoundDemoDownloadAsync(demo.RoundId ?? string.Empty, token)).ConfigureAwait(false);
         long expectedSize = link.Size > 0 ? link.Size : demo.Size;
         Interlocked.Exchange(ref _downloadSize, expectedSize);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

@@ -133,6 +133,7 @@ public partial class OnlineService : Node
         FirePrediction = SettingsStore.Current.FirePrediction,
         RecordDemos = OnlineSettings.Current.RecordDemos,
         DemoFolder = OpenScctGame.Play.Demo.DemoLibrary.SavedFolder,
+        FetchesDemosOnline = AccountService.HasMaster && AccountSettings.Current.SignedIn,
     };
 
     /// <summary>

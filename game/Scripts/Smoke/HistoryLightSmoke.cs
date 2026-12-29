@@ -26,7 +26,7 @@ public sealed class HistoryLightSmoke : SmokeTest
     private static readonly Vector2I[] Sizes =
     LightSizes.All;
 
-    private static readonly string[] States = ["list", "demo", "account", "empty"];
+    private static readonly string[] States = ["list", "demo", "online", "account", "empty"];
 
     private static readonly string[] Maps = ["SteeE", "AquaE", "ClubD", "MuseE"];
 
@@ -90,6 +90,10 @@ public sealed class HistoryLightSmoke : SmokeTest
             StartWithHistory = true,
             PreviewHistory = state is "empty" or "account" ? [] : matches,
             PreviewLocal = state == "demo" ? [(Demo(matches[0].Scoreboard), false)] : [],
+            PreviewRoundDemo = state != "online" ? null : round => new OpenScct.Net.Discovery.DemoEntry
+            {
+                RoundId = round, Size = 1, NetVersion = MasterApi.Hex(NetClasses.Create().ComputeProtocolHash()), Expires = DateTimeOffset.UtcNow.AddDays(7),
+            },
             PreviewCloud = state != "account" ? null :
             [
                 .. Enumerable.Range(1, 3).Select(i => new MatchHistoryEntry { Id = i, RoundId = Guid.NewGuid().ToString("N"), Map = Maps[i], Mode = i, Server = "Lantern room", Winner = i % 2, Ended = DateTimeOffset.UtcNow.AddDays(-i), DurationSeconds = 700 }),
@@ -110,7 +114,9 @@ public sealed class HistoryLightSmoke : SmokeTest
         _problems.AddRange(Cut(page).Select(p => where + p));
         Expect(Rows(page).Length == state switch { "empty" => 0, "account" => 3, _ => 20 }, where + $"{Rows(page).Length} matches");
         Expect(Shown(page, "MatchPanel") == (state != "empty"), where + "the details show at the wrong time");
-        Expect(Shown(page, "WatchDemo") == (state == "demo"), where + "Watch demo shows at the wrong time");
+        Expect(Shown(page, "WatchDemo") == (state is "demo" or "online"), where + "the demo's button shows at the wrong time");
+        if (state is "demo" or "online")
+            Expect(((Button)page.FindChild("WatchDemo", true, false)).Text == (state == "demo" ? "Watch demo" : "Download"), where + "the demo's button says the wrong thing");
         switch (state)
         {
             case "list":

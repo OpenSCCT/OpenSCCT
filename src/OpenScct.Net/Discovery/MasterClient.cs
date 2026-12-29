@@ -212,6 +212,26 @@ public sealed class MasterClient : IDisposable
     public Task<DemoDownloadResponse> DemoDownloadAsync(long demoId, CancellationToken cancellationToken = default) =>
         SendAsync<DemoDownloadResponse>(HttpMethod.Post, MasterApi.DemoDownloadPath(demoId), new { }, cancellationToken);
 
+    /// <summary>Asks for the upload link of a round this player hosted (signed in).</summary>
+    public Task<DemoUploadResponse> RequestRoundDemoUploadAsync(DemoUploadRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync<DemoUploadResponse>(HttpMethod.Post, MasterApi.RoundDemosPath, request, cancellationToken);
+
+    /// <summary>The upload of a hosted round's demo is finished.</summary>
+    public async Task RoundDemoDoneAsync(string roundId, CancellationToken cancellationToken = default)
+    {
+        using HttpRequestMessage message = Request(HttpMethod.Post, MasterApi.RoundDemoDonePath(roundId), new { });
+        using HttpResponseMessage response = await Send(message, cancellationToken).ConfigureAwait(false);
+        await EnsureOk(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The demo of a round this player was in, or null when the master has none (signed in).</summary>
+    public async Task<DemoEntry?> RoundDemoAsync(string roundId, CancellationToken cancellationToken = default) =>
+        (await SendAsync<RoundDemoResponse>(HttpMethod.Get, MasterApi.RoundDemoPath(roundId), null, cancellationToken).ConfigureAwait(false)).Demo;
+
+    /// <summary>A download link for a player-hosted round's demo (signed in).</summary>
+    public Task<DemoDownloadResponse> RoundDemoDownloadAsync(string roundId, CancellationToken cancellationToken = default) =>
+        SendAsync<DemoDownloadResponse>(HttpMethod.Post, MasterApi.RoundDemoDownloadPath(roundId), new { }, cancellationToken);
+
     /// <summary>
     /// The listed servers. <paramref name="protocol"/> keeps only servers of that build; <paramref name="content"/>
     /// keeps only servers whose map has one of these content hashes (null keeps every map). <paramref name="kind"/>

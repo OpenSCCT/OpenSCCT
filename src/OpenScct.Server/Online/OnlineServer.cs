@@ -167,6 +167,13 @@ public sealed record OnlineServerSettings
     /// </summary>
     public string? DemoFolder { get; init; }
 
+    /// <summary>
+    /// Puts the finished demo at this path online for the players of a hosted round (docs/ONLINE.md, "Demos"); the task
+    /// ends true once they can fetch it. Called on the host's thread. The file goes when this server closes, so copy
+    /// it first if the upload may outlast that. Null: this server sends every player the demo itself. Trusted servers upload through the master link instead.
+    /// </summary>
+    public Func<string, System.Threading.Tasks.Task<bool>>? UploadHostedDemo { get; init; }
+
     /// <summary>Opt-in training capture and delivery; off unless SVM_ENABLE_TRAINING_DATA=1.</summary>
     public bool EnableTrainingData { get; init; } = TrainingDataFeature.EnabledByEnvironment;
 
@@ -887,20 +894,21 @@ public sealed partial class OnlineServer : IDisposable
             double seconds = Math.Max(1.0, index.DurationTicks / (double)Sim.Hz);
             Log($"demo {recorder.Writer.Path}: {bytes / 1024} KB, {seconds:0} s ({bytes / 1024.0 / seconds:0.0} KB/s, {index.RawBytes / 1024.0 / seconds:0.0} KB/s raw)");
 
-            // A finished round's demo goes to the master's bucket (trusted servers with uploads on).
-            if (results is not null && Settings.DemoFolder is { Length: > 0 } && SubmitDemo(recorder.Writer.Path, new DemoMeta
-                {
-                    DurationSeconds = (int)seconds,
-                    GameVersion = recorder.Writer.Header.GameVersion,
-                    NetProtocol = recorder.Writer.Header.ProtocolHash,
-                    ContentHash = recorder.Writer.Header.ContentHash,
-                }))
+            // A finished round's demo goes to the master's bucket, where its players find it in their Match history.
+            Task<bool>? upload = results is null ? null : UploadDemo(recorder.Writer.Path, new DemoMeta
+            {
+                DurationSeconds = (int)seconds,
+                GameVersion = recorder.Writer.Header.GameVersion,
+                NetProtocol = recorder.Writer.Header.ProtocolHash,
+                ContentHash = recorder.Writer.Header.ContentHash,
+            }) ?? UploadHostedDemo(recorder.Writer.Path);
+            if (upload is not null)
             {
                 Log($"uploading demo {recorder.Writer.Path}");
             }
 
             DemoRecorded?.Invoke(recorder.Writer.Path, results);
-            QueuePersonalDemo(recorder.Writer.Path);
+            QueuePersonalDemo(recorder.Writer.Path, upload);
         }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
         {
@@ -1423,22 +1431,15 @@ public sealed partial class OnlineServer : IDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(meta);
-        if (Master is not { Trusted: true } link || Settings.Master is not { UploadDemos: true } || _roundMatchId is not { } matchId)
-        {
-            return false;
-        }
-
-        _ = UploadWhenReported(link, matchId, path, meta);
-        return true;
+        return UploadDemo(path, meta) is not null;
     }
 
-    private static async Task UploadWhenReported(MasterLink link, Task<long?> reported, string path, DemoMeta meta)
-    {
-        if (await reported.ConfigureAwait(false) is { } matchId)
-        {
-            await link.UploadDemo(matchId, path, meta).ConfigureAwait(false);
-        }
-    }
+    private Task<bool>? UploadDemo(string path, DemoMeta meta) =>
+        Master is { Trusted: true } link && Settings.Master is { UploadDemos: true } && _roundMatchId is { } matchId
+            ? UploadWhenReported(link, matchId, path, meta) : null;
+
+    private static async Task<bool> UploadWhenReported(MasterLink link, Task<long?> reported, string path, DemoMeta meta) =>
+        await reported.ConfigureAwait(false) is { } matchId && await link.UploadDemo(matchId, path, meta).ConfigureAwait(false);
 
     /// <summary>The master's id of the round that just ended, once its results are taken (null: not reported).</summary>
     private Task<long?>? _roundMatchId;

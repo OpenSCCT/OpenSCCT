@@ -57,7 +57,7 @@ internal static class GameAdditions
         [
             // Committed docs/DEMOS.md, Saving your own matches; OnlineServer.Demos.
             new("recording", "Match recording", "Each player can choose whether to save upcoming matches.",
-                ["The server records the full match and sends a copy to players who requested it.", "Guests can request a recording without enabling recording for everyone.", "Stay connected until the game reports that the recording is saved."],
+                ["The server records the full match when a player asks for it.", "Guests can request a recording without enabling recording for everyone.", "Signed-in players download it from Match history for 7 days, whoever hosted."],
                 "/wiki/demos", "Recording guide"),
 
             // Committed docs/DEMOS.md, Watching; DemosScreen and DemoLibrary.

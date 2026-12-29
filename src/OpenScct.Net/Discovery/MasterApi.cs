@@ -82,6 +82,21 @@ public static class MasterApi
     /// <summary>A signed-in player asks for a demo's download link.</summary>
     public static string DemoDownloadPath(long demoId) => DemosPath + "/" + demoId.ToString(CultureInfo.InvariantCulture) + "/download";
 
+    /// <summary>
+    /// Demos of player-hosted rounds, by the round's own id: the host's game POSTs a <see cref="DemoUploadRequest"/> here
+    /// for its upload link. Only who has played the round knows its id.
+    /// </summary>
+    public const string RoundDemosPath = DemosPath + "/rounds";
+
+    /// <summary>GET: the demo of a round, player-hosted or official (<see cref="RoundDemoResponse"/>).</summary>
+    public static string RoundDemoPath(string roundId) => RoundDemosPath + "/" + Uri.EscapeDataString(roundId);
+
+    /// <summary>POST: the host's upload is finished.</summary>
+    public static string RoundDemoDonePath(string roundId) => RoundDemoPath(roundId) + "/done";
+
+    /// <summary>POST: a download link for a player-hosted round's demo.</summary>
+    public static string RoundDemoDownloadPath(string roundId) => RoundDemoPath(roundId) + "/download";
+
     /// <summary>Demos per page of <see cref="DemosPath"/>.</summary>
     public const int DemoPageSize = 25;
 
@@ -816,11 +831,14 @@ public sealed record ResultsResponse
     public long? MatchId { get; init; }
 }
 
-/// <summary>A trusted server asks to upload the demo of a round it reported.</summary>
+/// <summary>A trusted server asks to upload the demo of a round it reported, or a player's game that of a round it hosted.</summary>
 public sealed record DemoUploadRequest
 {
-    /// <summary>The round, as the answer to its results gave it.</summary>
+    /// <summary>The round, as the answer to its results gave it (trusted servers).</summary>
     public long MatchId { get; init; }
+
+    /// <summary>The round's own id (<see cref="MasterApi.RoundDemosPath"/>).</summary>
+    public string? RoundId { get; init; }
 
     /// <summary>The file's length in bytes; the upload link only takes exactly this many.</summary>
     public long Size { get; init; }
@@ -873,6 +891,7 @@ public sealed record DemoEntry
 
     public long Id { get; init; }
 
+    /// <summary>The stored match; 0 for a player-hosted round, which is asked for by <see cref="RoundId"/>.</summary>
     public long MatchId { get; init; }
 
     public string Map { get; init; } = string.Empty;
@@ -933,3 +952,6 @@ public sealed record DemoDownloadResponse
 
     public string Sha256 { get; init; } = string.Empty;
 }
+
+/// <summary>The demo of one round, or null when the master has none.</summary>
+public sealed record RoundDemoResponse(DemoEntry? Demo);

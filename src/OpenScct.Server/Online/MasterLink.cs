@@ -127,9 +127,6 @@ public sealed class MasterLink : IDisposable
     private readonly ConcurrentQueue<string> _taskNotices = new();
     private bool _disposed;
 
-    /// <summary>PUTs demo files to the signed S3 links (no master headers; long timeout for big files on slow links).</summary>
-    private static readonly HttpClient s_upload = new() { Timeout = TimeSpan.FromMinutes(10) };
-
     public MasterLink(MasterLinkSettings settings, LiteNetLibTransport udp)
     {
         Settings = settings ?? throw new ArgumentNullException(nameof(settings));
@@ -304,18 +301,7 @@ public sealed class MasterLink : IDisposable
             try
             {
                 DemoUploadResponse link = await _client.RequestDemoUploadAsync(request).ConfigureAwait(false);
-                await using (FileStream file = File.OpenRead(filePath))
-                {
-                    using var content = new StreamContent(file);
-                    content.Headers.ContentType = new MediaTypeHeaderValue(link.ContentType);
-                    content.Headers.ContentLength = size;
-                    using HttpResponseMessage put = await s_upload.PutAsync(new Uri(link.UploadUrl), content).ConfigureAwait(false);
-                    if (!put.IsSuccessStatusCode)
-                    {
-                        throw new HttpRequestException($"the bucket answered {(int)put.StatusCode}", null, put.StatusCode);
-                    }
-                }
-
+                await DemoUploads.PutAsync(link, filePath, size, 0, CancellationToken.None).ConfigureAwait(false);
                 await _client.DemoDoneAsync(link.DemoId).ConfigureAwait(false);
                 _taskNotices.Enqueue($"Master server: the demo of round {matchId} was uploaded ({size / 1024} KB).");
                 return true;

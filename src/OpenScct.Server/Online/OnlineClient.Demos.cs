@@ -57,8 +57,11 @@ public sealed partial class OnlineClient
         Changed?.Invoke();
     }
 
-    /// <summary>The last field says that this client acknowledges once a tick (<see cref="AcknowledgeDemoPieces"/>); older servers ignore it.</summary>
-    private void SendDemoRequest() => SendLine(SessionProtocol.Line("demorecord", _recordDemos, _trainingCapability ? 2 : 1, 1));
+    /// <summary>
+    /// The last two fields say that this client acknowledges once a tick (<see cref="AcknowledgeDemoPieces"/>) and that it
+    /// can fetch the demo from the master; older servers ignore them.
+    /// </summary>
+    private void SendDemoRequest() => SendLine(SessionProtocol.Line("demorecord", _recordDemos, _trainingCapability ? 2 : 1, 1, Settings.FetchesDemosOnline));
 
     /// <summary>One acknowledgement for all pieces of a tick: one each would fill a player's upload.</summary>
     private void AcknowledgeDemoPieces()
@@ -86,7 +89,7 @@ public sealed partial class OnlineClient
                 case "demostatus":
                     string status = SessionProtocol.Text(fields, 0);
                     if (status is "recording" or "pending") PendingDemoSave = _recordDemos;
-                    else if (status is "failed" or "training-failed" or "too-large" or "off" or "next")
+                    else if (status is "failed" or "training-failed" or "too-large" or "off" or "next" or "uploading" or "online")
                     {
                         PendingDemoSave = false;
                         _pendingTrainingId = null;
@@ -94,11 +97,13 @@ public sealed partial class OnlineClient
                     }
                     _demoStatus = status switch
                     {
-                        "recording" => "This match is being recorded. Your demo will download when the round ends.",
+                        "recording" => "This match is being recorded. You get the demo when the round ends.",
                         "pending" => "Your match demo is ready to download. Stay connected until it finishes.",
                         "failed" => "The server could not record this match. Gameplay can continue.",
                         "training-failed" => "Demo saved, but its training data could not be downloaded.",
                         "too-large" => "This demo is too large to download in the lobby (64 MB limit).",
+                        "uploading" => "Your match demo is going online. You can leave: it will be in Match history shortly.",
+                        "online" => "Your match demo is online. Download it from Match history within 7 days.",
                         "next" => "Recording is enabled for your next match.",
                         _ => null,
                     };

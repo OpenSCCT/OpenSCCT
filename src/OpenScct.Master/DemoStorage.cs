@@ -37,9 +37,12 @@ internal sealed class DemoStorage : IDisposable
     public DemoOptions Options { get; }
 
     /// <summary>A new object key: <c>demos/{yyyy-MM-dd}/{matchId}-{random}.scctdemo</c>.</summary>
-    public string NewKey(long matchId) =>
+    public string NewKey(long matchId) => NewKey(matchId.ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>A new object key for a player-hosted round: <c>demos/{yyyy-MM-dd}/{roundId}-{random}.scctdemo</c>.</summary>
+    public string NewKey(string round) =>
         string.Create(CultureInfo.InvariantCulture,
-            $"demos/{_time.GetUtcNow():yyyy-MM-dd}/{matchId}-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8))}.scctdemo");
+            $"demos/{_time.GetUtcNow():yyyy-MM-dd}/{round}-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8))}.scctdemo");
 
     /// <summary>A PUT link for <paramref name="key"/> with the length signed in (S3 refuses any other size).</summary>
     public (string Url, DateTimeOffset Expires) UploadUrl(string key, long size)
