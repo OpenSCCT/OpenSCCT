@@ -155,7 +155,7 @@ public sealed class HackPanelSweepTests(ITestOutputHelper output)
             bool h = w.LineCheck(out OpenScct.Physics.Collision.FCheckResult r, p, to, p.Location, new FVector(35, 35, 87.5f), (OpenScct.Physics.Collision.ETraceFlags)0x2df);
             dbg += $" DBG phys {p.Physics} loc {p.Location} rot {p.Rotation.Yaw} van {p.vVandammePos} wall {p.vWallJumpDir} speed {p.fPhysReposLinearSpeed} last {p.fLastRootMotionTimeCalled} now {p.Level.TimeSeconds} add {p.bUseAdditionnalPhysicsForRepos} hit {h} {(h ? r.Actor?.GetType().Name + " " + r.Actor?.Tag + " " + r.Actor?.Location + " t" + r.Time + " n" + r.Normal : "")} role {p.Role} base {p.Base?.GetType().Name}";
         }
-        if (!hack) run.Place(Home(run), 0);     // a mercenary at the door keeps it open
+        run.Place(Home(run), 0);        // a mercenary at the door keeps it open, and anybody can stand in its way
         run.Ticks(9 * Sim.Hz);          // longer than any door's own time
         List<Mover> doors = Doors(run, panel.Event);
         bool follow = doors.All(d => Open(d) == hack), twins = Panels(run).Where(p => p.Event == panel.Event).All(p => p.Hacked == hack);
