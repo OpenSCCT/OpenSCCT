@@ -31,7 +31,7 @@ public static class SmokeTests
             PopupsLightSmoke.TestName, PopupsLightSmoke.BotsTestName, PopupsLightSmoke.UseTestName,
             OptionsLightSmoke.TestName,
             PlayShockerSmoke.TestName, ArmouryLightSmoke.TestName, AccountLightSmoke.TestName, CareerLightSmoke.TestName, HistoryLightSmoke.TestName, ResultsLightSmoke.TestName, LobbyPagesLightSmoke.TestName, LobbyLightSmoke.TestName, PlayMotionSmoke.TestName, PlayMercSmoke.TestName, SmoothSmoke.TestName,
-            MapShotsSmoke.TestName, CreateLightSmoke.TestName, SpyLaserColoursSmoke.TestName, SpyLightColoursSmoke.TestName, PlayReticleSmoke.TestName, PlayTorchSmoke.TestName, MercJumpPoseSmoke.TestName, AnimBonesSmoke.TestName, TraversalMirrorSmoke.TestName, MantleHeadSmoke.TestName, CharacterAnimationAuditSmoke.TestName, NetworkOverlaySmoke.TestName, TelemetrySmoke.TestName, PlayHitchSmoke.TestName, PlayLasersSmoke.TestName,
+            MapShotsSmoke.TestName, MapPicturesSmoke.TestName, CreateLightSmoke.TestName, SpyLaserColoursSmoke.TestName, SpyLightColoursSmoke.TestName, PlayReticleSmoke.TestName, PlayTorchSmoke.TestName, MercJumpPoseSmoke.TestName, AnimBonesSmoke.TestName, TraversalMirrorSmoke.TestName, MantleHeadSmoke.TestName, CharacterAnimationAuditSmoke.TestName, NetworkOverlaySmoke.TestName, TelemetrySmoke.TestName, PlayHitchSmoke.TestName, PlayLasersSmoke.TestName,
             FrameRateSmoke.TestName, GoggleGlowSmoke.TestName, MenuArtSmoke.TestName, MenuFlythroughSmoke.TestName, MenuLightSmoke.TestName, MenuTextSmoke.TestName, LightAccessSmoke.TestName, LightPadSmoke.TestName, PlayLightSmoke.TestName, GameplayFxWarmupSmoke.TestName, PlayHurtSmoke.TestName, MercImmunityHudSmoke.TestName, MercStatusVisualSmoke.TestName, SpyBackLightSmoke.TestName];
 
     public static SmokeTest? Create(string name) => name switch
@@ -252,6 +252,7 @@ public static class SmokeTests
         PlayMotionSmoke.TestName => new PlayMotionSmoke(),
         SmoothSmoke.TestName => new SmoothSmoke(),
         MapShotsSmoke.TestName => new MapShotsSmoke(),
+        MapPicturesSmoke.TestName => new MapPicturesSmoke(),
         PlayReticleSmoke.TestName => new PlayReticleSmoke(),
         PlayTorchSmoke.TestName => new PlayTorchSmoke(),
         MercJumpPoseSmoke.TestName => new MercJumpPoseSmoke(),

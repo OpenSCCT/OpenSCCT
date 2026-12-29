@@ -26,6 +26,8 @@ MAPS = {
     "SCDA_DWG": ("06", "shp", "Dawn Waves"),
     "SCDA_USSG8": ("07", "shp02", "USS Wisdom"),
     "SCDA_SLHG7": ("08", "ind04", "Slaughterhouse"),
+    "SCDA_KIN01": ("_Common", "KIN01", "Kinshasa"),
+    "SCDA_NSA01": ("_Common", "NSA01", "Secret Base"),
 }
 DRAW_STATIC_MESH = 8
 

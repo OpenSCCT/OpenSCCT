@@ -32,7 +32,7 @@ SKIP_DRAW = ("Ghost",)                          # hints for the original's train
 GLASS_HALF = (62.0, 53.33)                      # the client's SVitre pane, half width and half height at scale 1
 LONGEST_EDGE, SHORTEST_EDGE, STEP_SEEN, PASSES = 256.0, 36.0, 0.035, 3
 PANEL_DEPTH, PANEL_STAND = 8.0, 55.0            # a panel's thickness, and how far from its wall a spy stands to hack it
-FILL = 0.16                                     # light where no lamp reaches, as a share of a lit surface's. Chosen by eye
+FILL = 0.05                                     # light where no lamp reaches, as a share of a lit surface's. Chosen by eye
 
 
 def xyz(v) -> dict:
@@ -76,6 +76,12 @@ def _faces_out(pos: np.ndarray, nrm: np.ndarray, tris: np.ndarray) -> np.ndarray
     a, b, c = pos[tris[:, 0]], pos[tris[:, 1]], pos[tris[:, 2]]
     g = np.cross(b - a, c - a)
     return tris if np.einsum("ij,ij->", g, nrm[tris].sum(1)) >= 0 else tris[:, [0, 2, 1]]
+
+
+def polygon_normal(poly: np.ndarray) -> np.ndarray:
+    """Of the whole outline: its first three corners often lie on one line, where a neighbour's corner was added."""
+    r = np.asarray(poly, np.float64) - poly[0]
+    return np.cross(r[1:-1], r[2:]).sum(0)
 
 
 class Builder:
@@ -165,13 +171,15 @@ class Builder:
             groups.setdefault((s.material, n.zone_front), []).append((n, s, poly))
         for (material, zone), polys in sorted(groups.items()):
             path = self.install._ref(self.src.package, material)
+            if (path or "").startswith("PC_Menus."):    # the editor's own brush, left far outside behind the sky
+                continue
             look = self.materials.look(path)
             if look.hidden:
                 continue
             pos, nrm, uv, tris, k = [], [], [], [], 0
             for n, s, poly in polys:
                 normal = np.array(n.plane[:3])
-                g = np.cross(poly[1] - poly[0], poly[2] - poly[0])
+                g = polygon_normal(poly)
                 d = poly - w.points[s.base]
                 u = d @ w.vectors[s.texture_u] / look.size[0] * look.uv[0]
                 v = d @ w.vectors[s.texture_v] / look.size[1] * look.uv[1]
@@ -311,7 +319,7 @@ class Builder:
         self.baked = (pos, nrm, uv, part, tris, colour)
         self.report["light"] = {"lights": len(lights), "corners": int(len(pos)), "added": int(len(pos) - offs[-1]),
                                 "adapted": round(self.tone.adapted, 3), "exposure": round(self.tone.exposure, 3),
-                                "highest exposure": round(0.72 / float(self.tone.zones.min()), 3),
+                                "highest exposure": round(L.DIM * 0.72 / float(self.tone.zones.min()), 3),
                                 "unlit share": round(dark, 3)}
 
     @staticmethod
@@ -517,7 +525,7 @@ class Builder:
             s = w.surfs[n.surf]
             if len(poly) < 3 or s.poly_flags & (PF_NOT_SOLID | PF_PORTAL):
                 continue
-            g = np.cross(poly[1] - poly[0], poly[2] - poly[0])
+            g = polygon_normal(poly)
             flip = g @ np.array(n.plane[:3]) < 0
             look = self.materials.look(self.install._ref(self.src.package, s.material))
             m = material(look, tuple(x for x, f in (("semisolid", PF_SEMISOLID), ("invisible", PF_INVISIBLE | PF_BACKDROP))

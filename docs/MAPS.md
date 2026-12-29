@@ -178,6 +178,7 @@ later spawns use the map's starts, and a blocked spot falls back to a start
 | `--probe=Map:x,y,z[:merc[:cells[:colliders]]]` | draws the bots' walk graph around a point, the floors and fit tests of the columns there, the colliders near it |
 | `--place=Map:x,y,z:yaw:keys:seconds[:merc]` | puts the local player at a point as a respawn does (server move and client reinit) and holds keys (`BT_Up+bCrouch`), printing the client and server state four times a second |
 | `--svm-smoke=map-shots` | the game ([game/Scripts/Smoke/MapShotsSmoke.cs](../game/Scripts/Smoke/MapShotsSmoke.cs)): each map as the launcher plays it (spy, Play Level rules, host thread, HUD), four quarter turns of the view with the mouse, then the goggle key (night vision) and four more; with a window and `SVM_PLAY_SHOTS` it saves `<map>-<n>.png` and `<map>-nv<n>.png`; `SVM_MAPSHOTS_MAPS` limits the maps (default: every host and training map; a TME tutorial as a merc) |
+| `--svm-smoke=map-pictures` | the game ([game/Scripts/Smoke/MapPicturesSmoke.cs](../game/Scripts/Smoke/MapPicturesSmoke.cs)): draws maps from the views listed in the file `SVM_PICTURES` names, without a player or a HUD, and saves them in the folder of `SVM_PLAY_SHOTS`. It needs a window |
 
 A sweep of one map is the offline play session (`PlaySession`, inline host, loopback) with three server bots next to
 a local spy whose keys walk forward and turn away from walls (the input bytes the bound keys give, at the speed the

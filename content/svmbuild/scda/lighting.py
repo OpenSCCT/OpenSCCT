@@ -14,8 +14,8 @@ Their formulas come from the program (light set-up 0x10a55520, evaluation 0x10a5
   clamp(5.545 log2(L + 5) - 12.4, 0.6, 20) and L the brightness the eye has adapted to.
 
 The eye adapts to what is on screen. Baked light has to settle on something, so L is the mean over the lit surfaces of
-the corner's zone, and at least the mean over the whole map, which keeps dim rooms dim. This is an estimate, and the only
-one here.
+the corner's zone, and at least the mean over the whole map, which keeps dim rooms dim. That is an estimate. It showed
+the maps two to four times as bright as Chaos Theory's, so DIM lowers the exposure and PEAK keeps lit surfaces below white.
 """
 
 from __future__ import annotations
@@ -36,6 +36,8 @@ CONE = 2 * math.pi / 1020
 WHITE = 4.32
 BIAS = 3.0
 BRIGHT = 1.8                                # a texture's bright texels, against its mean
+DIM = 0.4                                   # exposure against the original's, so that shadows are as deep as in Chaos Theory
+PEAK = 0.8                                  # the brightest a lit surface is shown: the game's glow adds the rest
 GRIDS = (4, 16, 64, 256)                    # cells across a light's picture, for large to small triangles
 PAIRS = 1_000_000
 
@@ -50,10 +52,10 @@ class Tone:
         """zones: what the eye adapts to in each zone that is brighter than the map as a whole."""
         self.adapted = float(max(adapted, 0.01))
         self.exposure = float(self._exposure(self.adapted))
-        self.k = 0.72 / self.exposure
+        self.k = DIM * 0.72 / self.exposure
         self.zones = np.full(256, self.k)
         for z, v in (zones or {}).items():
-            self.zones[z] = 0.72 / self._exposure(max(v, self.adapted))
+            self.zones[z] = DIM * 0.72 / self._exposure(max(v, self.adapted))
 
     @staticmethod
     def _exposure(adapted: float) -> float:
@@ -69,7 +71,7 @@ class Tone:
         The original tone maps every texel, which spares the bright ones. One factor has to serve them all, so it is
         the one for a texel brighter than the mean: strong light then bleaches a texture no more than it did."""
         a = np.minimum(np.asarray(albedo, np.float32)[..., None] * BRIGHT, 1.0)
-        return np.minimum(self(light * a, self.zones[zone][..., None]) / a, 2.0)
+        return np.minimum(PEAK * self(light * a, self.zones[zone][..., None]) / a, 2.0)
 
 
 @dataclass

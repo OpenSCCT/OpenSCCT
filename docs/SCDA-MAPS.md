@@ -2,7 +2,7 @@
 
 [Documentation](README.md)
 
-`svmbuild.scda` converts the eight versus maps of *Splinter Cell: Double Agent* from an installed copy into svmap packs.
+`svmbuild.scda` converts the ten versus maps of *Splinter Cell: Double Agent* from an installed copy into svmap packs.
 It only reads the installation. The packs contain game data. They stay on the computer that made them and never go into
 this repository.
 
@@ -29,10 +29,13 @@ drawn, lit, made solid and placed. ffmpeg is optional: with it the terminals' sc
 | SCDA_DWG | `06\shp_VS.sds` | Dawn Waves |
 | SCDA_USSG8 | `07\shp02_VS.sds` | USS Wisdom |
 | SCDA_SLHG7 | `08\ind04_VS.sds` | Slaughterhouse |
+| SCDA_KIN01 | `_Common\KIN01_VS.sds` | Kinshasa |
+| SCDA_NSA01 | `_Common\NSA01_VS.sds` | Secret Base |
 
 The *Enhanced SCDA Online 2.2* build carries the same eight places under these names. Its files have the same sizes and
-differ in 16 to 144 bytes each. The converter reads the Steam files. Enhanced also has a ninth file, `KIN01_VS.sds`. It is
-not in the Steam copy and is not converted.
+differ in 16 to 144 bytes each. The converter reads the Steam files. Kinshasa
+and Secret Base are not in the Steam release. The *SCDA Community Edition* build carries both with their models and
+textures, so name its folder with `--install` for those two. Enhanced has a different `KIN01_VS.sds`, which is not used.
 
 ## What comes from the game
 
@@ -53,7 +56,8 @@ not in the Steam copy and is not converted.
 - **Starts, sliding doors, breakable windows and the mercenaries' ammunition**, apart from USS Wisdom (below).
 - **Terminals.** Each map has four. They keep their places and become the terminals of Story mode, named after the map's
   own areas.
-- **Texts and pictures.** Area names, briefings and the loading picture are read from the installation.
+- **Texts and pictures.** Area names and briefings are read from the installation. The original's loading pictures are dimmed
+  under two text panels, so `pictures/` holds one of each map taken in the game (`--svm-smoke=map-pictures`).
 
 ## What is chosen here
 
@@ -82,6 +86,9 @@ not in the Steam copy and is not converted.
   surfaces and never less than the mean of the map, which keeps dim rooms dim.
 - **Softer highlights.** The original tone maps every texel. A corner colour is one factor for a whole texture, so it is
   chosen for the texture's brighter texels. Otherwise floors under lamps turn white.
+- **Darker than the formulas say.** Measured over 360 views of each map, the first conversions averaged 63 to 104 of 255
+  with 1 to 10 % of the picture in shadow. Five of Chaos Theory's own maps average 19 to 35 with 54 to 72 %. `DIM` and
+  `PEAK` in `lighting.py` and `FILL` in `build.py` were set by that. Blackwing now averages 28 with 54 % (2026-12-29).
 - **A faint fill light** where no lamp reaches. The original leaves such places entirely black, some terminals included.
 - **The strategic map** is drawn from the floors people can reach.
 

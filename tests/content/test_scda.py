@@ -5,7 +5,7 @@ import pytest
 
 from svmbuild.scda import lighting as L
 from svmbuild.scda import objectives
-from svmbuild.scda.build import Builder, _flags, _outward
+from svmbuild.scda.build import Builder, _flags, _outward, polygon_normal
 from svmbuild.scda.places import Columns, crawl_spaces, CROUCH, panel_spots, stands, USE_HEIGHT
 from svmbuild.scda.source import Install
 from svmbuild.svmap import derive_mission_tree
@@ -67,6 +67,18 @@ def _box(d, lo, hi):
     d.tris += [(int(a) + v, int(b) + v, int(e) + v, c, 0) for a, b, e in t]
     d.colliders.append(C.Collider(kind=0, flags=63, vert_start=v, vert_count=8, tri_start=len(d.tris) - 12, tri_count=12,
                                   aabb_min=tuple(lo), aabb_max=tuple(hi)))
+
+
+def test_strong_light_leaves_a_surface_below_white():
+    t, zone = L.Tone(6.0), np.zeros(1, int)
+    for albedo in (0.15, 0.5, 0.85):
+        assert t.factor(np.full((1, 3), 1e4), np.array([albedo]), zone)[0, 0] * albedo <= L.PEAK
+
+
+def test_a_polygon_that_starts_with_three_corners_on_a_line_still_has_a_side():
+    wall = np.array([[0.0, 0, 0], [50, 0, 0], [100, 0, 0], [100, 80, 0], [0, 80, 0]])
+    assert np.allclose(np.cross(wall[1] - wall[0], wall[2] - wall[0]), 0)
+    assert polygon_normal(wall)[2] > 0 > polygon_normal(wall[::-1])[2]
 
 
 def test_a_low_hole_in_a_wall_is_found_as_a_crawlspace():
