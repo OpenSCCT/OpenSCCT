@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using OpenScct.Content;
 using OpenScct.Core;
+using OpenScct.Maps;
 using OpenScct.Server;
 using OpenScct.Server.Online;
 using OpenScctGame.Hud;
@@ -36,7 +38,7 @@ public sealed class PopupsLightSmoke : SmokeTest
     private static readonly Vector2I[] s_pictured =
         [new(800, 600), new(1280, 720), new(1280, 1024), new(1920, 1080), new(2560, 1080), new(3440, 1440), new(5120, 1440)];
 
-    private static readonly string[] s_windows = ["random", "drawn", "alternate", "alternate-read", "offline", "ready"];
+    private static readonly string[] s_windows = ["random", "drawn", "alternate", "alternate-read", "offline", "ready", "navigation"];
     private static readonly string[] s_bots = ["lineup", "traits", "traits-merc", "gadgets", "weapon", "look", "question", "library", "empty", "import", "share", "name"];
 
     private readonly List<string> _problems = [];
@@ -168,7 +170,7 @@ public sealed class PopupsLightSmoke : SmokeTest
             case "library" or "empty" or "import" or "share":
                 FrontEnd.ShowMainMenu(tree);
                 break;
-            case "offline" or "ready":
+            case "offline" or "ready" or "navigation":
                 _offline = new LocalLobby(new PlayRequest { Map = _map, PlayerName = "Kestrel", Bots = 3 });
                 FrontEnd.ShowLobby(tree, _offline);
                 break;
@@ -226,6 +228,12 @@ public sealed class PopupsLightSmoke : SmokeTest
                 break;
             case "ready":
                 Take(scene, "Main");
+                break;
+            case "navigation":
+                string folder = _maps.FindFolder(_map)!;
+                SvMapManifest manifest = SvMapManifest.Load(System.IO.Path.Combine(folder, SvMapHash.ManifestFile));
+                BotNavigationPrompt.Open(scene, folder, manifest, MapTitles.Of(_maps, _map),
+                    new ContentBotNavigation(manifest.SimHash, 1, 1, new ContentDownload("https://example.invalid/routes.zip", 9_437_184, new string('0', 64))), static () => { }, static () => true);
                 break;
             default:
                 if (!Shown(scene, "CustomizeBots")) Take(scene, "MoreRules");

@@ -7,21 +7,30 @@ using OpenScct.Content;
 using OpenScct.Game.AI;
 using OpenScct.Maps;
 using OpenScct.Server;
+using OpenScctGame.UI;
 
 namespace OpenScctGame.Online;
 
 /// <summary>Offers the map's prebuilt navigation before a local host starts a game with bots.</summary>
-internal sealed partial class BotNavigationPrompt : ConfirmationDialog
+internal sealed partial class BotNavigationPrompt : BotDialog
 {
     private const string PromptName = "BotNavigationPrompt";
     private string _folder = null!;
     private SvMapManifest _map = null!;
+    private string _title = string.Empty;
     private Action _launch = null!;
     private Func<bool> _stillValid = null!;
     private ContentBotNavigation? _navigation;
     private ContentPacks.DownloadJob? _job;
     private ulong _lookupDeadline;
     private bool _finished;
+    private Label _text = null!;
+    private LightBar _bar = null!;
+    private LightButton _download = null!, _local = null!;
+
+    private BotNavigationPrompt() : base(PromptName, "Bot navigation") { }
+
+    protected override Vector2 LightSize => new(760f, 0f);
 
     public static bool Offer(Node parent, MapCatalog maps, string map, Action launch, Func<bool> stillValid)
     {
@@ -46,29 +55,37 @@ internal sealed partial class BotNavigationPrompt : ConfirmationDialog
             return false;
         }
 
-        var prompt = new BotNavigationPrompt
-        {
-            Name = PromptName, _folder = folder, _map = manifest, _launch = launch, _stillValid = stillValid, _navigation = nav,
-        };
-        parent.AddChild(prompt);
-        prompt.PopupCentered();
+        Open(parent, folder, manifest, MapTitles.Of(maps, map), nav, launch, stillValid);
         return true;
     }
 
-    public override void _Ready()
+    internal static BotNavigationPrompt Open(Node parent, string folder, SvMapManifest map, string title, ContentBotNavigation? navigation, Action launch, Func<bool> stillValid)
     {
-        Title = "Bot navigation";
-        OkButtonText = "Download and play";
-        CancelButtonText = "Cancel";
-        DialogHideOnOk = false;
-        MinSize = new Vector2I(480, 155);
-        AddButton("Build locally", true, "local");
-        Confirmed += Download;
-        Canceled += () => Finish(launch: false);
-        CustomAction += action => { if (action == "local") Finish(launch: true); };
+        var prompt = new BotNavigationPrompt
+        {
+            _folder = folder, _map = map, _title = title, _launch = launch, _stillValid = stillValid, _navigation = navigation,
+        };
+        parent.AddChild(prompt);
+        return prompt;
+    }
+
+    protected override void BuildLight(LightWindow window)
+    {
+        _text = LightWindow.Words("Offer", UiLight.Text, 20);
+        window.Body.AddChild(_text);
+        _bar = new LightBar("Progress", UiLight.Paper) { Visible = false };
+        window.Body.AddChild(_bar);
+        window.FootButton("BotNavigationCancel", "Cancel", RequestClose);
+        _local = window.FootButton("BotNavigationLocal", "Build on this PC", () => Finish(launch: true));
+        _download = window.FootButton("BotNavigationDownload", "Download and play", Download, main: true);
+        window.Home = () => _download.Disabled ? _local : _download;
         _lookupDeadline = Time.GetTicksMsec() + 3000;
         UpdateOffer();
+        window.Refit();
+        window.Home()?.GrabFocus();
     }
+
+    protected override void RequestClose() => Finish(launch: false);
 
     public override void _Process(double delta)
     {
@@ -85,13 +102,18 @@ internal sealed partial class BotNavigationPrompt : ConfirmationDialog
         }
         else if (_job is { Error: { } error })
         {
-            DialogText = $"The bot navigation download failed. {error}\nTry again or build it locally.";
-            OkButtonText = "Try again";
-            GetOkButton().Disabled = false;
+            if (!_download.Disabled) return;
+            _bar.Visible = false;
+            LightWindow.Write(_text, $"The download failed. {error}\nTry again, or build the routes on this PC.");
+            _download.Text = "Try again";
+            Enable(true);
+            _download.GrabFocus();
         }
         else if (_job is { } job)
         {
-            DialogText = job.Describe();
+            _bar.Visible = true;
+            _bar.Value = (float)job.Fraction;
+            LightWindow.Write(_text, job.Describe());
         }
         else if (_navigation is null)
         {
@@ -115,22 +137,32 @@ internal sealed partial class BotNavigationPrompt : ConfirmationDialog
 
     public override void _ExitTree()
     {
+        base._ExitTree();
         if (_job is { Running: true } job) job.Cancel();
     }
 
     private void UpdateOffer()
     {
-        GetOkButton().Disabled = _navigation is null;
-        DialogText = _navigation is { } nav
+        bool focused = _local.HasFocus();
+        Enable(_navigation is not null);
+        LightWindow.Write(_text, _navigation is { } nav
             ? string.Create(CultureInfo.InvariantCulture,
-                $"Download prebuilt bot routes for {_map.Map} ({nav.Download.Size / 1048576.0:0.0} MiB)?\nBuilding them on this PC can take a few minutes.")
-            : "Checking for prebuilt bot navigation…";
+                $"Download ready-made bot routes for {_title} ({nav.Download.Size / 1048576.0:0.0} MB)?\nBuilding them on this PC can take a few minutes.")
+            : $"Looking for ready-made bot routes for {_title}…");
+        if (focused && _navigation is not null) _download.GrabFocus();
+    }
+
+    private void Enable(bool on)
+    {
+        _download.Disabled = !on;
+        _download.FocusMode = on ? FocusModeEnum.All : FocusModeEnum.None;
     }
 
     private void Download()
     {
         if (_navigation is not { } nav || _job is { Running: true } || _finished) return;
-        GetOkButton().Disabled = true;
+        Enable(false);
+        _local.GrabFocus();
         _job = ContentPacks.DownloadBotNavigation(_map.Map, nav);
     }
 
@@ -139,8 +171,7 @@ internal sealed partial class BotNavigationPrompt : ConfirmationDialog
         if (_finished) return;
         _finished = true;
         if (_job is { Running: true } job) job.Cancel();
-        Hide();
-        QueueFree();
+        Close();
         if (launch && _stillValid()) _launch();
     }
 }
