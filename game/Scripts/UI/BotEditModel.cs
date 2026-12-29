@@ -73,9 +73,41 @@ public abstract class BotEditModel
         if (bot.Name.Length > 0) parts.Add(UsualName(bot));
         if (bot.Skill is { } skill) parts.Add(OnlineBotRoster.SkillNames[(int)skill]);
         if (bot.Style is { } style) parts.Add(StyleNames[(int)style + 1]);
+        if (!bot.Traits.IsEmpty) parts.Add("own traits");
         if (bot.Gear is not null) parts.Add("own kit");
         if (!bot.Look.IsDefault) parts.Add("cosmetics");
         return parts.Count == 0 ? "Default" : string.Join(", ", parts);
+    }
+
+    // ---- skill, style and traits ------------------------------------------------------------------------------------
+
+    /// <summary>Where the trait's slider stands: as the host set it, else where the bot's skill and style put it.</summary>
+    public int TraitOf(BotProfile bot, AiTrait trait)
+    {
+        ArgumentNullException.ThrowIfNull(bot);
+        return bot.Traits.Value(trait, bot.Team, bot.Skill ?? Rules.BotSkill, bot.Style);
+    }
+
+    /// <summary>Sets a trait, or lets it follow the skill and the style again (null).</summary>
+    public void SetTrait(AiTrait trait, int? value) => Set(Bot with { Traits = Bot.Traits.With(trait, value) });
+
+    public void ResetTraits() => Set(Bot with { Traits = AiTraits.None });
+
+    /// <summary>A skill fills the sliders that belong to it. The others stay as they are.</summary>
+    public void ChooseSkill(AiSkill? skill) => Set(Bot with { Skill = skill, Traits = Without(AiTraits.FollowsSkill) });
+
+    /// <summary>A play style fills the sliders that belong to it.</summary>
+    public void ChooseStyle(AiStyle? style) => Set(Bot with { Style = style, Traits = Without(t => AiTraits.FollowsStyle(t, Bot.Team)) });
+
+    private AiTraits Without(Predicate<AiTrait> filled)
+    {
+        AiTraits kept = Bot.Traits;
+        for (int i = 0; i < AiTraits.Count; i++)
+        {
+            if (filled((AiTrait)i)) kept = kept.With((AiTrait)i, null);
+        }
+
+        return kept;
     }
 
     /// <summary>The gear picker for a bot under this session's rules, holding its kit (the usual one when it has none).</summary>

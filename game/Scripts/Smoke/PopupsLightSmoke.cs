@@ -37,7 +37,7 @@ public sealed class PopupsLightSmoke : SmokeTest
         [new(800, 600), new(1280, 720), new(1280, 1024), new(1920, 1080), new(2560, 1080), new(3440, 1440), new(5120, 1440)];
 
     private static readonly string[] s_windows = ["random", "drawn", "alternate", "alternate-read", "offline", "ready"];
-    private static readonly string[] s_bots = ["lineup", "gadgets", "weapon", "look", "question", "library", "empty", "import", "share", "name"];
+    private static readonly string[] s_bots = ["lineup", "traits", "traits-merc", "gadgets", "weapon", "look", "question", "library", "empty", "import", "share", "name"];
 
     private readonly List<string> _problems = [];
     private readonly List<Action> _steps = [];
@@ -231,7 +231,14 @@ public sealed class PopupsLightSmoke : SmokeTest
                 if (!Shown(scene, "CustomizeBots")) Take(scene, "MoreRules");
                 Take(scene, "CustomizeBots");
                 Control panel = Top(tree)!;
-                if (state is "weapon" or "gadgets" or "name") Take(panel, "Bot1_1");
+                if (state is "weapon" or "gadgets" or "name" or "traits-merc") Take(panel, "Bot1_1");
+                if (state is "traits" or "traits-merc") Take(panel, "BotTraits");
+                if (state == "traits-merc")
+                {
+                    ((HSlider)Named(panel, "TraitAggression")).Value = 80;
+                    Named(panel, "TraitBlindFire").GrabFocus();
+                }
+
                 if (state == "weapon") Take(panel, "BotWeapon");
                 if (state == "gadgets")
                 {
@@ -385,6 +392,24 @@ public sealed class PopupsLightSmoke : SmokeTest
             Take(Lineup(), "BotSkill");
             Take(Lineup(), "Choice4");
             Expect(Lineup().Model.Bot.Skill == OpenScct.Game.AI.AiSkill.Expert && ((LightOptionRow)Named(Lineup(), "BotSkill")).Value == OnlineBotRoster.SkillNames[3], "the skill did not change");
+            Take(Lineup(), "BotTraits");
+            var aim = (HSlider)Named(Lineup(), "TraitAim");
+            Expect(aim.HasFocus() && aim.Value == 100 && Lineup().Model.Bot.Traits.IsEmpty, "the traits do not start on the first one, where the skill puts it: " + Focus(tree));
+            Expect(!Shown(Lineup(), "TraitBlindFire") && Shown(Lineup(), "TraitStealth"), "a spy does not have its own traits");
+            Press(tree, Key.Left);
+            Press(tree, Key.Left);
+            Expect(Lineup().Model.Bot.Traits[OpenScct.Game.AI.AiTrait.Aim] == 90 && ((LightOptionRow)Named(Lineup(), "BotTraits")).Value == "1 set by hand", "Left did not lower the aim");
+            Press(tree, Key.Down);
+            Expect(Focus(tree) == "TraitReaction", "Down did not go to the next trait: " + Focus(tree));
+            Press(tree, Key.Right);
+            Press(tree, Key.Left);
+            Press(tree, Key.Up);
+            Press(tree, Key.Enter);
+            Expect(Lineup().Model.Bot.Traits[OpenScct.Game.AI.AiTrait.Aim] is null && aim.Value == 100 && aim.HasFocus(), "Enter did not put the aim back");
+            Take(Lineup(), "ResetTraits");
+            Expect(Lineup().Model.Bot.Traits.IsEmpty && Lineup().IsAncestorOf(tree.Root.GuiGetFocusOwner()!), "Reset did not put the traits back: " + Focus(tree));
+            Press(tree, Key.Escape);
+            Expect(Focus(tree) == "BotTraits" && Question(tree) is null, "Escape did not close only the traits: " + Focus(tree));
             Expect(!Shown(Lineup(), "BotGadget1"), "varied gadgets show a kit");
             Take(Lineup(), "VariedGadgets");
             Take(Lineup(), "BotGadget2");
@@ -647,7 +672,7 @@ public sealed class PopupsLightSmoke : SmokeTest
 
     private static int Lit(Node page) => page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>()
         .Count(b => b.IsVisibleInTree() && b.GetThemeStylebox("normal") is StyleBoxFlat box && box.BgColor == UiLight.Paper)
-        + page.FindChildren("*", nameof(LineEdit), true, false).OfType<LineEdit>().Count(f => f.IsVisibleInTree() && f.HasFocus());
+        + page.FindChildren("*", nameof(Control), true, false).OfType<Control>().Count(f => f is LineEdit or Slider && f.IsVisibleInTree() && f.HasFocus());
 
     /// <summary>A row of a list may shorten what somebody named themselves, and the note under it. The tooltip has it all.</summary>
     private static bool Told(Label label)

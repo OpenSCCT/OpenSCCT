@@ -165,4 +165,41 @@ public sealed class BotLineupModelTests
         Assert.Equal(AiSkill.Expert, model.Bot.Skill);
         Assert.Single(model.Lineup.Customized);
     }
+
+    [Fact]
+    public void Sliders_start_at_the_skill_and_the_style_and_a_new_one_fills_them_again()
+    {
+        var model = new BotLineupModel(BotLineup.Empty, Setup with { BotSkill = AiSkill.Hard }, 1, 0);
+        model.Select((1, 1));
+        Assert.Equal((75, 50), (model.TraitOf(model.Bot, AiTrait.Aim), model.TraitOf(model.Bot, AiTrait.Aggression)));
+        model.ChooseStyle(AiStyle.Aggressive);
+        Assert.InRange(model.TraitOf(model.Bot, AiTrait.Aggression), 60, 100);
+
+        model.SetTrait(AiTrait.Aim, 10);
+        model.SetTrait(AiTrait.Aggression, 0);
+        model.SetTrait(AiTrait.Traps, 100);
+        Assert.Equal((10, 0, 100), (model.TraitOf(model.Bot, AiTrait.Aim), model.TraitOf(model.Bot, AiTrait.Aggression), model.TraitOf(model.Bot, AiTrait.Traps)));
+        Assert.Contains("own traits", BotEditModel.Describe(model.Bot));
+        Assert.Equal(model.Lineup, BotLineup.FromText(model.Lineup.ToText()));
+
+        model.ChooseSkill(AiSkill.Expert);
+        Assert.Equal((100, 0, 100), (model.TraitOf(model.Bot, AiTrait.Aim), model.TraitOf(model.Bot, AiTrait.Aggression), model.TraitOf(model.Bot, AiTrait.Traps)));
+        model.ChooseStyle(AiStyle.Patient);
+        Assert.InRange(model.TraitOf(model.Bot, AiTrait.Aggression), 5, 40);
+        model.ResetTraits();
+        Assert.True(model.Bot.Traits.IsEmpty);
+        Assert.Equal((AiSkill.Expert, AiStyle.Patient), (model.Bot.Skill, model.Bot.Style));
+    }
+
+    [Fact]
+    public void Every_trait_has_a_slider_and_one_plain_line()
+    {
+        Assert.Equal(Enum.GetValues<AiTrait>().Order(), BotTraitRow.All.Select(r => r.Trait).Order());
+        for (int team = 0; team < 2; team++)
+            foreach (BotTraitRow row in BotTraitRow.All)
+            {
+                Assert.Equal(AiTraits.Applies(row.Trait, team), row.Note(team).Length > 0);
+                Assert.InRange(row.Note(team).Length, 0, 75);
+            }
+    }
 }

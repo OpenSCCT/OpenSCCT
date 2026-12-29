@@ -39,7 +39,7 @@ public partial class LightBotEditor : HBoxContainer
     private readonly VBoxContainer _kit, _look;
     private readonly Label _kitTitle, _botName, _botSide, _botNote, _replaced, _kitNote, _choiceTitle;
     private readonly LightButton _closeChoices;
-    private (LightOptionRow Row, Func<LightOptions> Make, object? Of)? _open;
+    private (LightOptionRow Row, Func<LightOptions>? Make, object? Of)? _open;
     private LightOptions? _shownChoices;
     private object? _namedBot;
     private CosmeticSlot _shown = CosmeticSlot.Body;
@@ -64,11 +64,13 @@ public partial class LightBotEditor : HBoxContainer
         _rows.AddChild(FieldRow(nameLabel, _name));
         _skill = Row("BotSkill", () => new LightOptions("Skill",
             [new LightOption("Session skill", "As the session sets it for every bot."), .. OnlineBotRoster.SkillNames.Select(n => new LightOption(n))],
-            _model.Bot.Skill is { } skill ? (int)skill + 1 : 0, i => _model.Set(_model.Bot with { Skill = i == 0 ? null : (AiSkill)(i - 1) })));
+            _model.Bot.Skill is { } skill ? (int)skill + 1 : 0, i => _model.ChooseSkill(i == 0 ? null : (AiSkill)(i - 1))));
         _style = Row("BotStyle", () => new LightOptions("Play style", [.. BotEditModel.StyleNames.Select((n, i) => new LightOption(n, BotEditModel.StyleNotes[i]))],
-            _model.Bot.Style is { } style ? (int)style + 1 : 0, i => _model.Set(_model.Bot with { Style = i == 0 ? null : (AiStyle)(i - 1) })));
+            _model.Bot.Style is { } style ? (int)style + 1 : 0, i => _model.ChooseStyle(i == 0 ? null : (AiStyle)(i - 1))));
         _rows.AddChild(_skill);
         _rows.AddChild(_style);
+        _traits = new LightOptionRow("BotTraits", ShowTraits, longValue: true);
+        _rows.AddChild(_traits);
         _kitTitle = Section("Equipment");
         _kit = Group("Kit");
         _weapon = Row("BotWeapon", Weapons);
@@ -107,11 +109,20 @@ public partial class LightBotEditor : HBoxContainer
         side.AddChild(_choiceHead);
         _choiceTitle = UiLight.Trimmed(UiLight.Label("ChoiceTitle", string.Empty, 22, UiLight.Text, UiLight.Bold));
         _choiceHead.AddChild(_choiceTitle);
+        _resetTraits = new LightButton("ResetTraits", _model.ResetTraits, UiLight.Line) { Text = "Reset", Visible = false };
+        _resetTraits.TooltipText = "Every trait follows the skill and the play style again.";
+        _choiceHead.AddChild(_resetTraits);
         _closeChoices = new LightButton("CloseChoices", () => CloseChoices(), UiLight.Line) { Text = "Close" };
         _choiceHead.AddChild(_closeChoices);
         _choices = new VBoxContainer { Name = "Choices", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _choiceScroll = new LightScroll("ChoiceScroll", _choices) { Visible = false };
         side.AddChild(_choiceScroll);
+        _traitNote = LightWindow.Words("TraitNote", UiLight.Note);
+        side.AddChild(_traitNote);
+        _traitList = new VBoxContainer { Name = "TraitList", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _traitScroll = new LightScroll("TraitScroll", _traitList) { Visible = false };
+        side.AddChild(_traitScroll);
+        BuildTraits();
 
         VBoxContainer Group(string name)
         {
@@ -152,7 +163,7 @@ public partial class LightBotEditor : HBoxContainer
     {
         if (!IsVisibleInTree()) yield break;
         yield return (_open?.Row ?? LightWindow.Entry(_rows) ?? _skill, [_rowScroll]);
-        if (_open is not null) yield return (Chosen() ?? _closeChoices, [_side]);
+        if (_open is not null) yield return (TraitsShown ? FirstTrait() : Chosen() ?? _closeChoices, [_side]);
         if (LightWindow.Entry(Actions) is { } action) yield return (action, [Actions]);
     }
 
@@ -206,6 +217,7 @@ public partial class LightBotEditor : HBoxContainer
         _namedBot = _model.EditKey;
         _skill.Set("Skill", bot.Skill is { } skill ? OnlineBotRoster.SkillNames[(int)skill] : "Session skill");
         _style.Set("Play style", BotEditModel.StyleNames[bot.Style is { } style ? (int)style + 1 : 0]);
+        ShowTraitRow(bot);
         ShowKit(bot);
         ShowLook(bot);
         _botName.Text = _botName.TooltipText = Heading.Length > 0 ? Heading : BotEditModel.NameOf(bot);
@@ -217,7 +229,7 @@ public partial class LightBotEditor : HBoxContainer
         if (_open is { } open)
         {
             if (!Equals(open.Of, _model.EditKey) || !open.Row.Visible) CloseChoices();
-            else FillChoices(open.Make());
+            else if (open.Make is { } make) FillChoices(make());
         }
 
         // The rows scroll and the actions stand still, so the keys need to know what follows the last row.
@@ -356,6 +368,7 @@ public partial class LightBotEditor : HBoxContainer
         LightOptions options = make();
         _open = (row, make, _model.EditKey);
         row.Mark(LightEdge.Left);
+        HideTraits();
         _words.Visible = false;
         _choiceHead.Visible = _choiceScroll.Visible = true;
         // The model stays where the choices change how it looks. Everything else takes its room.
@@ -410,6 +423,7 @@ public partial class LightBotEditor : HBoxContainer
         bool inside = GetViewport().GuiGetFocusOwner() is { } focus && _side.IsAncestorOf(focus);
         _open = null;
         _shownChoices = null;
+        HideTraits();
         open.Row.Mark(LightEdge.None);
         _choiceHead.Visible = _choiceScroll.Visible = false;
         _stage.Visible = _words.Visible = true;
@@ -433,6 +447,7 @@ public partial class LightBotEditor : HBoxContainer
         _words.AddThemeConstantOverride("separation", compact ? 3 : 6);
         _sideMargin.GetChild<VBoxContainer>(0).AddThemeConstantOverride("separation", compact ? 6 : 10);
         foreach (LightOptionRow row in new[] { _skill, _style, _weapon, _varied }.Concat(_gadgets).Concat(_looks).Concat(_choiceRows).Concat(Top.GetChildren().OfType<LightOptionRow>())) row.Fit(compact);
+        FitTraits(compact, medium);
         foreach (Label caption in _captions)
         {
             caption.AddThemeFontSizeOverride("font_size", compact ? 15 : 18);
@@ -467,6 +482,7 @@ public partial class LightBotEditor : HBoxContainer
         // The list needs a few frames to find its sizes before it can show the chosen one.
         if (_reveal < 0 || ++_reveal < 3) return;
         _reveal = -1;
-        if (_open is not null && _choiceRows.FirstOrDefault(r => r.HasFocus()) is { } row) _choiceScroll.EnsureControlVisible(row);
+        if (TraitsShown) RevealTrait();
+        else if (_open is not null && _choiceRows.FirstOrDefault(r => r.HasFocus()) is { } row) _choiceScroll.EnsureControlVisible(row);
     }
 }

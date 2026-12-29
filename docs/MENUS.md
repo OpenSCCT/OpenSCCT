@@ -619,13 +619,24 @@ cosmetics and a picture of the bot wearing them.
   is the exception and saves the profile at once.
 - Below a width that fits both columns the bot stands under the list, and choosing a bot goes to it.
 
+### Traits
+
+The **Traits** row opens a slider for each trait in the bot's place (`LightBotEditor.Traits.cs`), in three groups: skill,
+personality and play style. A side sees only the traits that do something for it: 17 for a mercenary and 15 for a spy. The
+line over the sliders says what the lit one does. The names and lines are in `BotTraitRow`, the effects in docs/AI.md, "Traits".
+
+- A slider nobody moved shows "Preset" and stands where the bot's skill and play style put it.
+- Choosing a skill or a play style fills the sliders that belong to it again. The others stay as they were set.
+- Left and Right move a slider by 5. Enter or A puts it back to its preset. **Reset** does that for all of them. Escape or B
+  goes back to the bot.
+
 The page uses the names, gadgets and weapons of the Equipment page and the cosmetics of the Armoury. The rules behind
 it: docs/ONLINE.md, "Customized bots".
 
 ## Bot profiles
 
 `BotLibraryPanel`, from **Bot profiles** on the main menu and in Customize bots. A profile is a named bot of one side:
-its name in a match, skill, play style, weapon, gadgets and cosmetics. It belongs to no slot and no session. A player
+its name in a match, skill, play style, traits, weapon, gadgets and cosmetics. It belongs to no slot and no session. A player
 starts with four examples (Shadow, Runner, Trapper and Breacher), which are ordinary profiles to change or delete.
 
 - New spy, New mercenary, Duplicate, Randomize and Delete work on the list, which holds up to 200 profiles. Delete asks

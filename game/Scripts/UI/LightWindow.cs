@@ -340,7 +340,7 @@ public partial class LightWindow : Control
 
         if (focus is LineEdit || PadFocusPanes.PaneOf(focus) is not { } pane) return false;
         float from = focus.GetGlobalRect().GetCenter().Y, to = from + (pane.GetGlobalRect().Size.Y * 0.9f * by);
-        pane.FindChildren("*", nameof(Button), true, false).OfType<Button>().Where(b => b.IsVisibleInTree() && b.FocusMode == FocusModeEnum.All)
+        pane.FindChildren("*", nameof(Control), true, false).OfType<Control>().Where(b => b is Button or Slider && b.IsVisibleInTree() && b.FocusMode == FocusModeEnum.All)
             .OrderBy(b => Math.Abs(b.GetGlobalRect().GetCenter().Y - to)).ThenBy(b => Math.Abs(b.GetGlobalRect().Position.X - focus.GetGlobalRect().Position.X)).FirstOrDefault()?.GrabFocus();
         return true;
     }
