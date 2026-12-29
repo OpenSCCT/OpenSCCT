@@ -1161,10 +1161,10 @@ The average is close. Single maps are not:
 | MuseD | 34.5 % | 75 % |
 | MissE | 26.9 % | 75 % |
 
-On the maps at the top the spies lose their lives all over the map on long ways to the objectives. On those at the bottom
-an objective is near a way in.
+On the four maps at the top the spies use up nearly all their lives in every round and rarely get to a terminal. The places
+where they die are spread over the map, and no single cause was found.
 
-Eight rounds on one map say little, and 128 on all maps vary by about 4 points. Bots with human opponents have not been
+Each map had 56 rounds, all three difficulties together. Bots with human opponents have not been
 measured.
 
 ## Historical matches (before the vision and search improvements)
