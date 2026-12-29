@@ -18,7 +18,8 @@ namespace OpenScctGame.Smoke;
 /// <c>&lt;map&gt;-nv&lt;n&gt;.png</c>. Each
 /// map prints one <c>SVM_MAPSHOTS</c> line: load time, render warnings (missing textures, meshes, materials not drawn)
 /// and per view the share of black and of magenta pixels. <c>SVM_MAPSHOTS_MAPS</c> limits the maps (comma list, or
-/// story / deathmatch). Fails only when a map does not load or the spy never appears.
+/// story / deathmatch), <c>SVM_MAPSHOTS_SIDE=merc</c> plays the other side, <c>SVM_MAPSHOTS_BOTS=3</c>
+/// a match with bots. Fails only when a map does not load or the spy never appears.
 /// </summary>
 public sealed class MapShotsSmoke : SmokeTest
 {
@@ -191,7 +192,7 @@ public sealed class MapShotsSmoke : SmokeTest
             {
                 Map = map,
                 // A merc tutorial (TME) is played as a merc, as the tutorials menu does.
-                Side = map.StartsWith("TME", StringComparison.OrdinalIgnoreCase) ? PlaySide.Merc : PlaySide.Spy,
+                Side = map.StartsWith("TME", StringComparison.OrdinalIgnoreCase) || System.Environment.GetEnvironmentVariable("SVM_MAPSHOTS_SIDE") == "merc" ? PlaySide.Merc : PlaySide.Spy,
                 // The mode the host menu preselects on the map (Story when it plays).
                 Mode = MapCatalog.ModeKey(MapCatalog.CreateDefault().GetCatalogEntry(map)?.DefaultMode ?? OpenScct.Core.EGameMode.GM_Multi),
                 Rules = PlayRules.PlayLevel,
@@ -203,6 +204,9 @@ public sealed class MapShotsSmoke : SmokeTest
             TicksPerFrame = 0,
             Pilot = null,
         };
+        // With bots it is a match by the map's own rules: timer, teammates on the radar.
+        if (int.TryParse(System.Environment.GetEnvironmentVariable("SVM_MAPSHOTS_BOTS"), out int bots))
+            config = config with { Settings = config.Settings with { Rules = PlayRules.MapSettings, Bots = bots } };
         PlayRoot root = PlayRoot.Create(config);
         context.Tree.Root.AddChild(root);
         return root;

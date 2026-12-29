@@ -699,8 +699,6 @@ on Alternate Mode and its "Cinematic Camera" switch (offline they always work). 
   objective props).
 - Reloaded's second FOV path (CL = 0 in 0x100a7080: another runtime factor and 4/3) is used by a few draw paths not
   identified yet.
-- The merc's HUD in the original also shows Enhanced Reality markers (terminals with their distances, seen in the
-  sandbox captures); `HudMarkers` draws them for the spy only.
 - Map-specific HUD (per-map tutorial chains, set pieces, map-placed devices) is not covered in this wave.
 - To check against captures of the original: the console text height, the canvas colour doubling, the lock panel's
   colour, the list row pitch, and the overlays (sticky cam, camera network, binoculars, gas mask) at 16:9: they need

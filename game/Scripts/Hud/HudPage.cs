@@ -21,7 +21,7 @@ public sealed class HudOptions
     public bool SliceExtras { get; set; } = true;
 
     /// <summary>
-    /// Shows the spy's objective markers even when HUD.EnhancedRealityLevel is 0. The level comes from the player's
+    /// Shows the objective markers even when HUD.EnhancedRealityLevel is 0. The level comes from the player's
     /// profile in the original; until profiles are ported the slice turns the markers on here.
     /// </summary>
     public bool EnhancedReality { get; set; } = true;

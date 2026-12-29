@@ -171,7 +171,7 @@ The orange world-space device diamond is drawn for mercs as well as spies. Origi
 (`0x10af8060`, reached by native 1443) calls the same malfunction drawer (`0x10afb090`) as `HudAtt`,
 without gating it on `EnhancedRealityLevel`. OpenSCCT previously limited that drawer to spies,
 leaving a merc with radar blips but no world diamond. `HudMarkers` now follows the merc call path;
-spy ER visibility remains controlled by its toggle. The remote controller marker add/remove path is
+ER visibility remains controlled by its toggle, for both sides. The remote controller marker add/remove path is
 covered for lasers, cameras and volumetric sensors at 200 ms RTT by `PassiveSecurityNetworkTests`.
 `HudSmoke` checks the merc diamond, its independence from ER and its removal.
 

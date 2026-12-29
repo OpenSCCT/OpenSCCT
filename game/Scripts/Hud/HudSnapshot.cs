@@ -52,7 +52,7 @@ public enum HudErRole
     HuntDisk,
 }
 
-/// <summary>An Enhanced Reality marker as the spy's HUD shows it.</summary>
+/// <summary>An Enhanced Reality marker as the HUD shows it.</summary>
 public sealed record HudObjective(
     string Name,
     HudObjectiveKind Kind,
@@ -369,7 +369,7 @@ public sealed class HudSnapshot
 
     public List<HudObjective> Objectives { get; } = new();
 
-    /// <summary>HUD.EnhancedRealityLevel != 0: the spy's objective markers are drawn.</summary>
+    /// <summary>HUD.EnhancedRealityLevel != 0: the objective markers are drawn.</summary>
     public bool EnhancedReality { get; set; }
 
     /// <summary>SHud.ObjectiveHackingSpy ("Under hacking") and ObjectiveSecuredSpy ("Access denied").</summary>

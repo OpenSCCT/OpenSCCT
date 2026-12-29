@@ -9,10 +9,11 @@ using OpenScctGame.Hud.Magma;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// The spy's Enhanced Reality objective markers, drawn on the SHud canvas over the page (Bridge HUD notes, "Enhanced
+/// The Enhanced Reality objective markers of both sides, drawn on the SHud canvas over the page (Bridge HUD notes, "Enhanced
 /// Reality objective markers"): an icon per objective trigger at its projected location, coloured by state, with
 /// brackets, a height arrow, and labels for the distance or the capture percent and "Under hacking" / "Access
-/// denied". Markers fade while the spy moves. Needs a projector from the play view (world point to screen pixels).
+/// denied". Markers fade while the player moves. The mercenaries' HUD draws them through the same routine (HudDef, game
+/// 0x10af8060, calls 0x10af8c00 at level 1). Theirs keep a marker under attack at full strength. Needs a projector from the play view (world point to screen pixels).
 /// </summary>
 public sealed class HudMarkers
 {
@@ -128,20 +129,29 @@ public sealed class HudMarkers
         // scale H / 480, without it the 640 wide canvas is kept and they grow with the width.
         float pageS = HudLayout.ErScale(screen.X, screen.Y, Widescreen, WidescreenHud, ErSmall);
         bool moving = s.PawnSpeed > 0f;
-        // HudDef (game 0x10af8060) calls the same GPO drawer (0x10afb090) as HudAtt,
-        // unconditionally: the merc's alarm diamond does not depend on the spy's ER switch.
+        // HudAtt draws the alarm diamonds under the markers and only with Enhanced Reality on. HudDef (game 0x10af8060)
+        // draws them over the markers and always: "Display intrusions" is what a merc keeps with it off.
         if (s.Side == HudSide.Merc)
         {
+            if (s.EnhancedReality) DrawObjectives(s, screen, pageS, moving);
             DrawGpos(s, screen, pageS, moving);
-            return;
         }
-        if (!s.EnhancedReality) return;
-        DrawGpos(s, screen, pageS, moving);
+        else if (s.EnhancedReality)
+        {
+            DrawGpos(s, screen, pageS, moving);
+            DrawObjectives(s, screen, pageS, moving);
+        }
+    }
+
+    [Provenance(ProvenanceKind.Decoded, "game 0x10af8c00: SPawnType 1 gives a triggering marker its whole visibility as alpha and its hacking label no fade")]
+    private void DrawObjectives(HudSnapshot s, Vector2 screen, float pageS, bool moving)
+    {
+        bool merc = s.Side == HudSide.Merc;
         List<(float D, HudObjective O, Vector2 P)> labelled = _labelled;
         labelled.Clear();
         foreach (HudObjective o in s.Objectives)
         {
-            if (o.Taken || Projector(o.Location) is not { } p || p.X <= 0f || p.Y <= 0f || p.X >= screen.X || p.Y >= screen.Y)
+            if (o.Taken || Projector!(o.Location) is not { } p || p.X <= 0f || p.Y <= 0f || p.X >= screen.X || p.Y >= screen.Y)
             {
                 continue;
             }
@@ -153,7 +163,7 @@ public sealed class HudMarkers
 
             float d = (o.Location - s.PawnLocation).Size();
             float scale = Math.Clamp((3000f - d) * 0.0006f, 0.8f, 1.5f) * pageS;
-            float alpha = Falloff(d) / 255f * (moving ? 0.7f : 1f);
+            float alpha = merc && o.Triggering ? 1f : Falloff(d) / 255f * (moving ? 0.7f : 1f);
             // Disk Hunt disks and free drop zones are drawn at full spread (ERDrawObjectives passes 1 there).
             bool full = o.Triggering || o.Role is HudErRole.HuntDisk or HudErRole.DropZone;
             float spread = full ? 1f : _fade;
@@ -164,7 +174,7 @@ public sealed class HudMarkers
             {
                 Color c = o.Role == HudErRole.DropZone ? (o.Alert ? Hacked : GpoColour)
                     : o.Triggering ? Hacked : o.Locked ? Locked : Idle;
-                float hacking = o.Triggering && o.Role != HudErRole.DropZone ? HackAlpha : 1f;
+                float hacking = !merc && o.Triggering && o.Role != HudErRole.DropZone ? HackAlpha : 1f;
                 Quad(Part(path, "/icon"), p, new Vector2(30f, 30f) * scale, new Rect2(tile + Vector2.One, 30f, 30f), c with { A = alpha * spread * hacking });
             }
 
@@ -206,7 +216,7 @@ public sealed class HudMarkers
             labelled.Add((d, o, p));
             if (o.Triggering && o.Kind != HudObjectiveKind.Disk && o.Role is HudErRole.Trigger or HudErRole.Objective)
             {
-                Label(Part(path, "/state"), s.HackingText, p + new Vector2(0f, 20f * pageS), pageS, alpha * _fade);
+                Label(Part(path, "/state"), s.HackingText, p + new Vector2(0f, 20f * pageS), pageS, merc ? alpha : alpha * _fade);
             }
         }
 

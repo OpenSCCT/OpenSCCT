@@ -459,8 +459,10 @@ public sealed class HudSimReader : IHudSource
             }
 
             int percent = t is SComputerObjectiveTrigger c ? HudK.CapturePercent(c) : -1;
+            // Mercs learn that a bomb is set at the objective, not at which of its spots: all of them show it.
+            bool triggering = t.bTriggering || merc && kind == HudObjectiveKind.Bomb && anyTriggering;
             string name = t.TriggerName.Length > 0 ? t.TriggerName : objective.ObjectiveName;
-            s.Objectives.Add(new HudObjective(name, kind, t.Location, t.bTriggering, t.bLocked, objective.ObjectiveTaken, percent));
+            s.Objectives.Add(new HudObjective(name, kind, t.Location, triggering, t.bLocked, objective.ObjectiveTaken, percent));
         }
 
         if (objective.ERObjectiveTargetVisibility(region) != 0)

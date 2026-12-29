@@ -57,7 +57,7 @@ SShaker shake events limited to one zone, SAlarmZoneInfo (alarm zones), and the 
 
 ### ER visibility zones
 
-8. Spy Enhanced Reality (ASHud::ERDrawObjectives, game 0x10af8c00, objective pass at 0x10af92be): every frame each
+8. Enhanced Reality of both sides (ASHud::ERDrawObjectives, game 0x10af8c00, objective pass at 0x10af92be): every frame each
    objective's marker gets a target alpha of 255, or 0 when the objective is taken, the viewer's zone is one of the
    objective's `TriggersERVisibilityZones`, the viewer's zone number equals one of its triggers' zone numbers, or
    equals the objective's own. Each trigger's marker target is 255 when (the objective's target is 0 or the viewer

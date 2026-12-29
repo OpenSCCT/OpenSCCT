@@ -609,7 +609,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         ExpectText(list, "ChronoAlarm/Chrono_Alarm", "0:25");
         ExpectText(list, "Gadget/NomGadget", s.Gadget.ItemName);
         ExpectText(list, "Gadget/NbGadget", "3");
-        ExpectContains(list, "SystemMessage/messageSystem", "Laboratory : Neutralization in progress");
+        ExpectContains(list, "SystemMessage/messageSystem", HudMessages.GetString(K.MsgNeutralizationInProgress, s.Terminal));
         Expect(list.TextOf("SystemMessage/messageSystem")?.StartsWith('\n') == true, "stack text starts with the driver's line break");
         ExpectContains(list, "GameMessage/messageGame", s.Objective.Description);
         // Combat activity is immediate and independent of the mission queue.
@@ -914,7 +914,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         ExpectText(list, "Objectif/Story/Objectif", "3");
         ExpectText(list, "ChronoObjectif/Chrono_Objectif", "0:07");
         ExpectText(list, "ReticuleMessage/messageReticule", "Reloading");
-        ExpectContains(list, "SystemMessage/messageSystem", "Hacking in progress...");
+        ExpectContains(list, "SystemMessage/messageSystem", HudMessages.GetString(K.MsgHackingInProgress, null));
         ExpectTop(list, "Vie/jaugeinterne", 230f + 137f - 1.00f * 133f);
         Expect(snap.FireMode == (int)SRateOfFireMode.ROF_Burst && snap.VisionMode == 37, $"merc fire mode {snap.FireMode} vision {snap.VisionMode}");
         Expect(layer.Merc.Radar?.Alarms == 1, $"merc radar alarms {layer.Merc.Radar?.Alarms}");
@@ -934,16 +934,19 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         layer.Options.StretchHud = false;
         Run(1);
         Expect(layer.Merc.DrawList.Find("Ammo/TextAmmoStock")?.Anchor == MagmaAnchor.Left, "widescreen on anchors again");
-        Expect(layer.Markers.DrawList.Items.Count == 0, "no objective markers for mercs");
+        Expect(layer.Markers.DrawList.Find("ER/Trigger/Laboratory/icon") is not null, "mercs see the objectives they defend");
         var alarmLocation = new FVector(1000f, 120f, 40f);
         s.MercPc.AddGPOOnHud(alarmLocation);
         Run(1);
         Expect(layer.Markers.DrawList.Find("GPO/1/icon") is { } alarmMarker && alarmMarker.Colors[0].R > alarmMarker.Colors[0].B,
             "merc sees the orange alarm diamond");
-        Expect(!layer.Markers.DrawList.Any("ER/"), "merc alarm does not enable spy objective markers");
         s.MercHud.EnhancedRealityLevel = 0;
         Run(1);
         Expect(layer.Markers.DrawList.Find("GPO/1/icon") is not null, "merc alarm diamond is independent of Enhanced Reality");
+        layer.Options.EnhancedReality = false;
+        Run(1);
+        Expect(!layer.Markers.DrawList.Any("ER/") && layer.Markers.DrawList.Find("GPO/1/icon") is not null, "display intrusions only");
+        layer.Options.EnhancedReality = true;
         s.MercPc.RemoveGPOFromHud(alarmLocation);
         s.MercHud.EnhancedRealityLevel = 1;
         Run(1);
