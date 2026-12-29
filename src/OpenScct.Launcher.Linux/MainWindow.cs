@@ -426,10 +426,10 @@ internal sealed partial class MainWindow : Window
             foreach (ContentMap map in maps)
             {
                 installed.Remove(map.Code);
-                if (query.Length > 0 && !(map.DisplayTitle + " " + map.Category + " " + map.Code).Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+                if (query.Length > 0 && !(map.DisplayTitle + " " + ContentIndex.ListedCategory(map.Category) + " " + map.Code).Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
                 string state = _model.Packs.Has(map) ? "Installed" : _model.Packs.InstalledMap(map.Code) is null ? LauncherController.Size(map.DownloadSize()) : "Update available";
                 if (map.SteamRecipe is not null && !_model.Packs.Has(map)) state += " (build from Steam)";
-                AddRow(map.Code, map.DisplayTitle + "  ·  " + map.Category + "  ·  " + state);
+                AddRow(map.Code, map.DisplayTitle + "  ·  " + ContentIndex.ListedCategory(map.Category) + "  ·  " + state);
             }
             foreach (InstalledContent pack in installed.Values)
                 if (query.Length == 0 || pack.Code.Contains(query, StringComparison.OrdinalIgnoreCase)) AddRow(pack.Code, pack.Code + "  ·  Downloaded (not listed)");

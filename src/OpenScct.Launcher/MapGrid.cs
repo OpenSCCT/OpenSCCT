@@ -68,7 +68,7 @@ internal sealed class MapEntry
     }
 
     /// <summary>The group a player knows a map by. The catalogue files every extra PC map under "stock".</summary>
-    private static string CollectionOf(string category, string title, string code) => category switch
+    private static string CollectionOf(string category, string title, string code) => ContentIndex.ListedCategory(category) switch
     {
         "stock" when title.StartsWith("Enhanced ", StringComparison.Ordinal) || title.EndsWith(" 3v3", StringComparison.Ordinal) => "Enhanced",
         "stock" when title.StartsWith("Phoenix's ", StringComparison.Ordinal) => "Phoenix",
@@ -78,7 +78,6 @@ internal sealed class MapEntry
         "enhanced" => "Enhanced",
         "community" => "Community",
         "recovered" => "Recovered",
-        "original" => "New maps",
         "ports" when code.StartsWith("SCDA_", StringComparison.OrdinalIgnoreCase) => "Double Agent",
         "ports" when code.EndsWith('P') => "PlayStation 2",
         "ports" => "Other ports",

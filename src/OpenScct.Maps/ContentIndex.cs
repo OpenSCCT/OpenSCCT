@@ -180,6 +180,9 @@ public sealed record ContentIndex
         _ => 6,
     };
 
+    /// <summary>The group a map is listed in. The index keeps new maps made for this game apart; players find them under community.</summary>
+    public static string ListedCategory(string category) => category == "original" ? "community" : category;
+
     /// <summary>The maps a player can pick (one per code, with modes: not the front end's Entry and Lobby).</summary>
     public IEnumerable<ContentMap> PlayableMaps()
     {

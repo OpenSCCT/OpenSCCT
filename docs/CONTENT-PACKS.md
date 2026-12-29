@@ -59,6 +59,7 @@ The historical `index.json` on the `main` branch is available at
   `hashes` are the values the maps' `requires` name (each manifest's `requires[].sha256`).
 - `maps`:
   - `id` is `<category>/<code>`, where category is one of: `stock`, `original`, `community`, `enhanced`, `recovered`, `ports`.
+    The game and the launcher list `original` maps under Community.
   - `code` is the map's package name. It is also the svmap folder name and the name the game's catalog uses.
   - `contentHash` is `MapCatalog.ContentHashOf`: the first 16 hex characters of the manifest's sim hash. This is what lobbies compare, so a client can tell whether its copy matches without downloading.
   - `full` is everything the game needs to play the map. `sim` is `manifest.json` and `sim/` only, which is what a dedicated server needs.
