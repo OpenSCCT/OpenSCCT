@@ -19,7 +19,7 @@ namespace OpenScct.Game.Tests.AI;
 public sealed class ObjectiveReachTests
 {
     /// <summary>Maps whose spies could not leave their spawn, and one of each other family.</summary>
-    private static readonly string[] Usual = ["DTK09", "OrphS", "ShadD", "SancD", "TermD", "BNK11", "WAR10", "GAR01"];
+    private static readonly string[] Usual = ["DTK09", "OrphS", "ShadD", "SancD", "TermD", "BNK11", "WAR10", "GAR01", "TSP21"];
 
     [Fact]
     public void NoSideIsSealedInItsSpawn()
@@ -35,9 +35,13 @@ public sealed class ObjectiveReachTests
         Assert.SkipWhen(maps.Length == 0, "No converted maps (SVM_CONTENT names them).");
         var report = new StringBuilder();
         var sealedIn = new List<string>();
+        // Every map stands alone: they are read side by side and reported in order.
+        var rows = new System.Collections.Concurrent.ConcurrentDictionary<string, List<ObjectiveReach.Row>>();
+        System.Threading.Tasks.Parallel.ForEach(maps, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 3, 1, 10) },
+            map => rows[map] = ObjectiveReach.Of(BotScene.Maps, BotScene.Nav, map));
         foreach (string map in maps)
         {
-            foreach (var group in ObjectiveReach.Of(BotScene.Maps, BotScene.Nav, map).GroupBy(r => (r.Spy, r.Mode)))
+            foreach (var group in rows[map].GroupBy(r => (r.Spy, r.Mode)))
             {
                 ObjectiveReach.Row[] missed = group.Where(r => !r.Reached).ToArray();
                 string line = string.Create(CultureInfo.InvariantCulture,
@@ -45,11 +49,12 @@ public sealed class ObjectiveReachTests
                 report.AppendLine(line);
                 foreach (ObjectiveReach.Row row in missed) report.Append("    ").AppendLine(row.ToString());
                 // An objective in no mission is not in play. Some maps keep a pair of them outside the walls.
-                if (missed.Length == group.Count() && group.Key.Mode != ObjectiveReach.NoMission) sealedIn.Add(line);
+                // The spies' room of the mercenaries' training map opens to mercenaries only.
+                if (missed.Length == group.Count() && group.Key.Mode != ObjectiveReach.NoMission && !(map == "TME32" && group.Key.Spy)) sealedIn.Add(line);
             }
         }
 
-        AiTestKit.SaveReport("objective-reach", report.ToString());
+        AiTestKit.SaveReport("objective-reach" + Environment.GetEnvironmentVariable("SVM_REACH_NAME"), report.ToString());
         Assert.True(sealedIn.Count == 0, string.Join("\n", sealedIn));
     }
 

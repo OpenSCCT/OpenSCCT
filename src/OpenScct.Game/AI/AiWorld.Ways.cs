@@ -62,18 +62,49 @@ public sealed partial class AiWorld
         return costs.Count > 0;
     }
 
+    private DoorEvents? _doorEvents;
+    private readonly SensorDoors?[] _sensorDoors = new SensorDoors?[2];
+    private readonly HashSet<int>[] _withDoors = [new(), new()];
+    private readonly int[] _withDoorsRevision = [-1, -1];
+    private readonly float[] _doorsReadAt = [-1f, -1f];
+
+    /// <summary>What switches, sensors and relays do to the level's doors.</summary>
+    public DoorEvents DoorEvents => _doorEvents ??= new DoorEvents(Level);
+
+    /// <summary>The doors with a touch sensor as the side can use them, or null without the map's collision.</summary>
+    public SensorDoors? SensorDoors(bool spy) => Collision is not CollisionWorld world ? null :
+        _sensorDoors[spy ? 0 : 1] ??= new SensorDoors(NavFor(spy), Level, DoorEvents, world, spy);
+
+    /// <summary><paramref name="shut"/> and the ways into sensor doors that do not open to the side from there.</summary>
+    private IReadOnlySet<int> WithSensorDoors(int side, HashSet<int> shut)
+    {
+        if (SensorDoors(side == 0) is not { Doors.Count: > 0 } doors) return shut;
+        if (_doorsReadAt[side] != Now)
+        {
+            _doorsReadAt[side] = Now;
+            if (doors.Refresh(Now)) BadRevision++;
+        }
+
+        if (doors.ShutEdges.Count == 0) return shut;
+        HashSet<int> both = _withDoors[side];
+        if (_withDoorsRevision[side] == BadRevision && both.Count > 0) return both;
+        _withDoorsRevision[side] = BadRevision;
+        both.Clear();
+        foreach (int edge in shut) both.Add(edge);
+        foreach (int edge in doors.ShutEdges) both.Add(edge);
+        return both;
+    }
+
     private WayCostSource[] FindWaySources(bool spy)
     {
         if (Collision is not CollisionWorld world) return [];
         var volumes = new List<SDamageVolume>();
         var doors = new List<Mover>();
-        var openers = new HashSet<Name>();
         foreach (Actor actor in Level.AllActors<Actor>())
         {
             if (actor.bDeleteMe) continue;
             if (actor is SDamageVolume { HitPoints: > 0 } volume && AiDevices.Hurts(volume, spy)) volumes.Add(volume);
             else if (actor is Mover mover && mover is not (SLift or SLiftDoor) && mover.KeyCount > 1 && !IsCabin(mover)) doors.Add(mover);
-            else if (actor is Trigger or SPresenceTrigger { bUntrigger: false } && actor.Event != Name.None) openers.Add(actor.Event);
         }
 
         var sources = new List<WayCostSource>();
@@ -83,7 +114,7 @@ public sealed partial class AiWorld
         // A door that stands open when the match starts is not looked for: where it shuts is not known from its shape.
         foreach (Mover door in doors)
         {
-            bool opens = door.GetStateName().ToString() is "BumpOpenTimed" or "StandOpenTimed" or "BumpButton" || openers.Contains(door.Tag);
+            bool opens = AI.SensorDoors.OpensToABump(door) || SensorDoors(spy)?.Of(door) is { Opens: true };
             Add(door, door.CurrentKey, new FVector(16f, 16f, 40f), (opens ? SelfOpeningDoorCost : SwitchedDoorCost) / NodesPerDoor);
         }
 

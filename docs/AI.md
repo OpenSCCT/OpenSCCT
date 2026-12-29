@@ -325,8 +325,7 @@ Node light levels (`ApplyLight`) let a route weigh the
 dark: the stealth cost is `cost x (1 + 3 stealth x light)`, plus a danger cost near believed enemies.
 
 Doors are planned as open. `DoorAi` (from `AiBrain.MoveTo`) looks about 220 uu along the route for a closed mover. It
-waits for one that is opening and leaves bump-opened or trigger-opened doors to the walk. This includes
-`SPresenceTrigger` sensors, such as Warehouse's merc spawn exits, when the sensor accepts the bot's pawn class.
+waits for one that is opening and leaves bump-opened or trigger-opened doors to the walk.
 A door opened by a switch the
 bot's side can use, on its side of the door (a hack panel such as Cinema's), it opens as a player would: walk to the
 use spot, hold Use until the menu opens, select the switch with S, let go, and keep off the keys through the hack.
@@ -335,7 +334,7 @@ a teammate's press) are waited for without another press; actual switch reuse lo
 interior waterproof-door button queues a single toggle after 10 seconds, rather than requiring repeated clicks.
 An `SAlarm` between the switch and the door is followed too. Schermerhorn's two buttons share one that moves the grates only
 when it is raised anew, so `PressesToOpen` counts the presses needed (up to three) and the bot stays at the button for them.
-Sensors that reach a door through a relay count as opening it. A switch past the plane of the door is taken only when the
+A switch past the plane of the door is taken only when the
 walk to it does not go through the door: the corridor behind those grates bends round.
 Both spies and mercs use it. Plain buttons with an obstructed authored use spot can be approached from a reachable
 point inside their interaction volume, without routing through a closed door to get there.
@@ -343,6 +342,22 @@ Clearance is checked across the original blocked passage: Aquarius's lowered key
 A door nobody on the side can open, or one whose hack failed twice, is shut. A walker that sticks twice within 128 uu and
 20 s does the same: the walk edges across a line in front of it (160 uu each way along a door's face, 64 otherwise)
 are left out of the side's plans for 60 s, so later plans, even for a new goal, go another way.
+
+#### Doors with a sensor
+
+`SensorDoors` reads every door that an `SPresenceTrigger` or a `Trigger` opens, directly or through relays, once per
+side. It takes the class the sensor notices, the reach of its cylinder and the two faces of the door. A face opens to a
+side when a body of that side can stand in one of its sensors before that face.
+
+- Many doors open one way. Aquarius's five service doors have the mercenaries' sensor on the door and the spies'
+  110 uu out on one side. A spy gets out through them and not in.
+- The edges into a shut face are left out of the side's plans, the ones from an opening face are not. Such a door costs
+  about 1 s in a plan.
+- A sensor beside the way is stepped into first (`DoorAi`, `Phase.Sensor`).
+- **A door that somebody else opened** is a way for as long as it stands open. A bot knows the map, so it needs no line
+  of sight. What counts is whether its run gets there before the door shuts (`TimeLeft`), as far as 6 s away. The route
+  is then looked for again. A door that stays open, or has stood open for 10 s, is open to everybody's plans.
+- Without a whole way the bot walks to the reachable place nearest to its goal, and goes on when a door opens.
 
 #### Ways that break open
 

@@ -392,7 +392,32 @@ public sealed partial class NavFollower
         if (_hasGoal) PlanAgain(pawn);
     }
 
-    private IReadOnlySet<int> BlockedEdges() => With(_world.BadEdges(_spy), BreaksBoards ? null : _world.BoardedEdges(_spy));
+    private IReadOnlySet<int> BlockedEdges()
+    {
+        IReadOnlySet<int> shut = With(_world.BadEdges(_spy), BreaksBoards ? null : _world.BoardedEdges(_spy));
+        if (_openWays.Count == 0) return shut;
+        var left = new HashSet<int>(shut);
+        left.ExceptWith(_openWays);
+        return left;
+    }
+
+    private readonly HashSet<int> _openWays = new();
+
+    /// <summary>No whole way to the goal was known: the path leads to a place near it.</summary>
+    public bool Partial => _partial;
+
+    /// <summary>A way has opened before the walker that its route did not count on.</summary>
+    public bool NewWay { get; internal set; }
+
+    /// <summary>The ways through doors that stand open now and that this walker reaches in time, though they do not open for him (<see cref="DoorAi"/>).</summary>
+    internal void TakeOpen(IReadOnlyList<int> ways)
+    {
+        if (_openWays.SetEquals(ways)) return;
+        foreach (int way in ways) NewWay |= !_openWays.Contains(way);
+        _openWays.Clear();
+        _openWays.UnionWith(ways);
+        NewWay &= _openWays.Count > 0;
+    }
 
     private static IReadOnlySet<int> With(IReadOnlySet<int> set, IReadOnlySet<int>? more)
     {

@@ -43,6 +43,7 @@ public sealed partial class DoorAi
         Press,
         Menu,
         Hack,
+        Sensor,
     }
 
     private readonly AiController _bot;
@@ -50,13 +51,7 @@ public sealed partial class DoorAi
     private readonly NavFollower _walk;
     private readonly bool _spy;
     private readonly Dictionary<Mover, float> _givenUp = new(ReferenceEqualityComparer.Instance);
-    private readonly List<SInterrupteur> _switches = new();
-    private readonly List<Trigger> _triggers = new();
-    private readonly List<SPresenceTrigger> _presenceTriggers = new();
-    private readonly List<SMagicEvent> _relays = new();
-    private readonly List<SAlarm> _alarms = new();
     private readonly List<int> _switchNodes = new();
-    private bool _gathered;
     private Phase _phase;
     private float _phaseAt;
     private float _nextScan;
@@ -72,6 +67,8 @@ public sealed partial class DoorAi
     private int _idlePresses;
     private bool _pressIsIdle;
     private bool _downHeld;
+    private bool _leftRoute;
+    private float _sensorAt = -1f;
 
     public DoorAi(AiController bot, NavFollower route, bool spy)
     {
@@ -125,6 +122,7 @@ public sealed partial class DoorAi
             }
 
             _nextScan = now + ScanPeriod;
+            SeeOpenDoors(pawn);
             if (!Look(pawn, now))
             {
                 return false;
@@ -157,9 +155,13 @@ public sealed partial class DoorAi
             return false;
         }
 
-        if (OpensByWalking(door, pawn))
+        switch (Sensor(door, pawn, _hitNormal, _crossFrom, out _spot))
         {
-            return false;
+            case Opening.OnTheWay:
+                return false;
+            case Opening.Aside when _walk.SetGoal(pawn, _spot):
+                Enter(Phase.Sensor, now);
+                return true;
         }
 
         // Looking for its switch takes some searches: next tick when this one is full.
@@ -216,6 +218,7 @@ public sealed partial class DoorAi
         _hitNormal.Z = 0f;
         _crossFrom = from;
         _crossTo = to;
+        _leftRoute = false;
         _tries = 0;
         _idlePresses = 0;
         _pressIsIdle = false;
@@ -277,103 +280,6 @@ public sealed partial class DoorAi
     }
 
     /// <summary>
-    /// A mover that opens when a pawn walks into it or stands on it (its state), or that a touch trigger of the level
-    /// fires (Event = its Tag): the walk opens it.
-    /// </summary>
-    private bool OpensByWalking(Mover door, SBasePawn pawn)
-    {
-        string state = door.GetStateName().ToString();
-        if (state is "BumpOpenTimed" or "StandOpenTimed" or "BumpButton")
-        {
-            return true;
-        }
-
-        Gather();
-        foreach (Trigger t in _triggers)
-        {
-            // One that is switched off, spent or meant for somebody else does nothing for this pawn.
-            if (!t.bDeleteMe && t.bCollideActors && t.IsRelevant(pawn) && SensorReachesDoor(t, door))
-            {
-                return true;
-            }
-        }
-
-        // SCCT's merc-only spawn sensors inherit Actor, not Engine.Trigger. They must be recognised before
-        // the door's edges are marked blocked, while the pawn is still outside the sensor's touch volume.
-        foreach (SPresenceTrigger t in _presenceTriggers)
-        {
-            if (t.bDeleteMe || !t.bCollideActors || !SensorReachesDoor(t, door))
-            {
-                continue;
-            }
-
-            if (MatchesClass(pawn, t.DetectedClass))
-            {
-                if (!t.bUntrigger)
-                {
-                    return true;
-                }
-            }
-            else if (t.bDetectGrab && pawn is SPawnAttaque spy &&
-                     spy.Controller?.GetStateName() == new Name("s_GrabbingPlayer") &&
-                     MatchesClass(spy.m_AttackTarget, t.DetectedClass))
-            {
-                // Match SPresenceTrigger.Touch: a grabbed permitted pawn triggers even an untrigger sensor.
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static bool MatchesClass(Actor? actor, ClassRef detected)
-    {
-        for (UcClassInfo? type = actor?.GetUcClass(); type is not null; type = type.Super)
-        {
-            if (string.Equals(type.Path, detected.Path, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private void Gather()
-    {
-        if (_gathered)
-        {
-            return;
-        }
-
-        _gathered = true;
-        foreach (SInterrupteur s in _bot.World.Level.AllActors<SInterrupteur>())
-        {
-            _switches.Add(s);
-        }
-
-        foreach (Trigger t in _bot.World.Level.AllActors<Trigger>())
-        {
-            _triggers.Add(t);
-        }
-
-        foreach (SPresenceTrigger t in _bot.World.Level.AllActors<SPresenceTrigger>())
-        {
-            _presenceTriggers.Add(t);
-        }
-
-        foreach (SMagicEvent relay in _bot.World.Level.AllActors<SMagicEvent>())
-        {
-            _relays.Add(relay);
-        }
-
-        foreach (SAlarm alarm in _bot.World.Level.AllActors<SAlarm>())
-        {
-            _alarms.Add(alarm);
-        }
-    }
-
-    /// <summary>
     /// The nearest switch that opens <paramref name="door"/>, usable by the walker's side, with a route to its use spot
     /// that does not go through the door. Those on the walker's side of the door's plane come first. The others count
     /// too: the corridor behind Schermerhorn's grates bends round, and its button lies past the plane of one of them.
@@ -386,14 +292,13 @@ public sealed partial class DoorAi
             return false;
         }
 
-        Gather();
         PawnType type = ObjectiveNatives.PawnTypeOf(_bot.Controller);
         NavGraph g = _walk.Graph;
         _options.Clear();
-        foreach (SInterrupteur s in _switches)
+        foreach (SInterrupteur s in Events.Switches)
         {
             if (s.bDeleteMe || s.TriggerInteraction is not { bUsable: true, bInUse: false } entry ||
-                !ObjectiveNatives.UsableByAllows(entry.UsableBy, type) || !SwitchReachesDoor(s, door))
+                !ObjectiveNatives.UsableByAllows(entry.UsableBy, type) || !Events.SwitchReachesDoor(s, door))
             {
                 continue;
             }
@@ -549,7 +454,7 @@ public sealed partial class DoorAi
         {
             FVector to = step.Point + new FVector(0f, 0f, pawn.CollisionHeight);
             if (_bot.World.Collision.LineCheck(out FCheckResult hit, pawn, to, from, default, MoverFlags) &&
-                MoverOf(hit) is { } mover && !OpensByWalking(mover, pawn))
+                MoverOf(hit) is { } mover && Sensor(mover, pawn, hit.Normal, from, out _) != Opening.OnTheWay)
             {
                 // Navigation assumes doors are open. An approach that leaves the sealed room to reach its
                 // own escape button is not usable, even if the button itself lies on our side of the door.
@@ -588,7 +493,7 @@ public sealed partial class DoorAi
         }
 
         // A teammate may already have pressed a delayed button. Do not queue another toggle behind theirs.
-        if (_phase is Phase.Walk or Phase.Face && PendingOpening(door))
+        if (_phase is Phase.Walk or Phase.Face or Phase.Sensor && PendingOpening(door))
         {
             Enter(Phase.Wait, now);
         }
@@ -600,7 +505,7 @@ public sealed partial class DoorAi
                 // Opening: stand until it is out of the way.
                 plan.Keys = default;
                 plan.Crouched = null;
-                if (PendingDoorEvent(door))
+                if (Events.Pending(door))
                 {
                     // Start the motion timeout after the delayed event fires, however long its delay is.
                     _phaseAt = now;
@@ -619,6 +524,29 @@ public sealed partial class DoorAi
                 }
 
                 return true;
+
+            case Phase.Sensor:
+            {
+                // Its sensor lies beside the way: a step into it, and the door opens or it never will.
+                NavCommand c = _walk.Steer(pawn, now, pc.Rotation.Yaw & 0xFFFF, sneak: false);
+                plan.Keys = c.Keys;
+                plan.Yaw = c.Yaw ?? plan.Yaw;
+                plan.Tolerance = c.Tolerance;
+                plan.Crouched = c.Crouched ?? plan.Crouched;
+                if (_walk.Arrived)
+                {
+                    plan.Keys = default;
+                    _sensorAt = _sensorAt < 0f ? now : _sensorAt;
+                }
+
+                if (_walk.Failed || t > 8f || _sensorAt >= 0f && now - _sensorAt > 1f)
+                {
+                    GiveUp(pawn, now);
+                    return false;
+                }
+
+                return true;
+            }
 
             case Phase.Walk:
             {
@@ -672,7 +600,7 @@ public sealed partial class DoorAi
                 if (listed && t > 0.3f && NavFollower.Horizontal(pawn.Velocity) < 5f &&
                     NavFollower.YawError(pc.Rotation.Yaw & 0xFFFF, plan.Yaw ?? 0) < 1500)
                 {
-                    _pressIsIdle = PressesToOpen(s, door) > 1;
+                    _pressIsIdle = Events.PressesToOpen(s, door) > 1;
                     Enter(Phase.Press, now);
                     plan.Keys.bUsing = 1;
                 }
@@ -831,6 +759,12 @@ public sealed partial class DoorAi
 
     private void Enter(Phase phase, float now)
     {
+        if (phase == Phase.Sensor)
+        {
+            _leftRoute = true;
+            _sensorAt = -1f;
+        }
+
         _phase = phase;
         _phaseAt = now;
     }
@@ -838,7 +772,8 @@ public sealed partial class DoorAi
     /// <summary>The door is open (or out of the way): the route goes on from here (planned again after a walk to a switch).</summary>
     private void Done(SBasePawn pawn, float now)
     {
-        bool walked = _switch is not null;
+        bool walked = _switch is not null || _leftRoute;
+        _leftRoute = false;
         _phase = Phase.None;
         _switch = null;
         _walk.Clear();
@@ -869,8 +804,12 @@ public sealed partial class DoorAi
     /// <summary>Leaves the edges across the door out of the side's plans and plans the route again.</summary>
     private void Shut(SBasePawn pawn, float now)
     {
+        // A door that opens to nobody of the side from here is out of the plans already, from here only: a mate behind
+        // it may well come out through it.
+        bool known = _door is { } door && _bot.World.SensorDoors(_spy)?.Of(door) is { Switched: false } sensed &&
+            sensed.Toward(_hitNormal) is { Opens: false };
         // The trace ran at the waist: the floor is a pawn's half height under the hit.
-        _route.BlockAcross(_hitAt.Z - pawn.CollisionHeight, _hitAt, _hitNormal, AiK.DoorBlockHalfWidth);
+        if (!known) _route.BlockAcross(_hitAt.Z - pawn.CollisionHeight, _hitAt, _hitNormal, AiK.DoorBlockHalfWidth);
         _route.Replan(pawn);
         _nextScan = now + ScanPeriod;
     }

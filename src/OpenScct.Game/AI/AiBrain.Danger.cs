@@ -28,7 +28,9 @@ public abstract partial class AiBrain
     private void RouteRoundNewDanger(float now, Func<int, float>? penalty)
     {
         if (_nextDangerLook > now + RerouteRestSeconds) _nextDangerLook = 0f;
-        if (now < _nextDangerLook || _planSearch is not null || Lifts.Busy || Doors.Busy || World.BudgetSpent || !Follower.CanKeepPath(Follower.Goal)) return;
+        if (_planSearch is not null || Lifts.Busy || Doors.Busy || World.BudgetSpent) return;
+        if (Follower.NewWay && TakeNewWay(now, penalty)) return;
+        if (now < _nextDangerLook || !Follower.CanKeepPath(Follower.Goal)) return;
         _nextDangerLook = now + DangerLookSeconds;
         Func<int, float>? weighed = RoutePenalty(penalty);
         if (Follower.NewDanger(weighed) < RerouteAt)
@@ -50,6 +52,32 @@ public abstract partial class AiBrain
         _planSearch = search;
         Reroutes++;
         Bot.Events.Add(now, "danger on the way: another route is looked for");
+    }
+
+    /// <summary>A door that does not open for him stands open near by: the route is searched again with it.</summary>
+    private bool TakeNewWay(float now, Func<int, float>? penalty)
+    {
+        if (!Follower.CanKeepPath(Follower.Goal))
+        {
+            // No whole way was known: the walk so far led to a place near the goal. Nothing is lost by a new plan.
+            if (!Follower.Partial || Follower.WantsPlan) return false;
+            Follower.NewWay = false;
+            Follower.Replan(Pawn);
+            return true;
+        }
+
+        if (World.RentSearch(Spy) is not { } search) return false;
+        Follower.NewWay = false;
+        if (!Follower.BeginReroute(Pawn, search, RoutePenalty(penalty)))
+        {
+            World.ReturnSearch(Spy, search);
+            return false;
+        }
+
+        _planSearch = search;
+        Reroutes++;
+        Bot.Events.Add(now, "a door stands open: the route is looked for again");
+        return true;
     }
 
     /// <summary>What the brain knows against a node beyond the caller's own reasons.</summary>

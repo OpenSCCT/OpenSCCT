@@ -557,7 +557,7 @@ public sealed partial class AiWorld
     public IReadOnlySet<int> BadEdges(bool spy)
     {
         int side = spy ? 0 : 1;
-        return Expire(_badEdgeSets[side], _badEdges[side]);
+        return WithSensorDoors(side, Expire(_badEdgeSets[side], _badEdges[side]));
     }
 
     /// <summary>

@@ -285,7 +285,11 @@ public sealed class DoorAiTests
         // others must mark the crossing blocked instead of assuming a sensor of the wrong class will open it.
         if (permitted)
         {
-            Assert.Empty(world.BadEdges(team == PawnTeam.Spy));
+            // The sensor lies before this side of the door only: the way back in from the other side stays shut.
+            SensorDoors.Door known = world.SensorDoors(team == PawnTeam.Spy)!.Of(door)!;
+            Assert.True(known.Toward(V(0f, -1f, 0f))!.Opens);
+            Assert.False(known.Toward(V(0f, 1f, 0f))!.Opens);
+            Assert.DoesNotContain(known.Toward(V(0f, -1f, 0f))!.Ways, world.BadEdges(team == PawnTeam.Spy).Contains);
             Assert.False(brain.Follower.Failed);
         }
         else

@@ -32,7 +32,7 @@ internal static class ObjectiveReach
             $"{Map} {(Spy ? "spy" : "merc")} {Mode} {Objective.GetType().Name} ({Objective.Location.X:0},{Objective.Location.Y:0},{Objective.Location.Z:0})");
     }
 
-    public sealed record Side(NavGraph Graph, float[] Costs, int Starts, int LostStarts);
+    public sealed record Side(NavGraph Graph, float[] Costs, int Starts, int LostStarts, SensorDoors Doors);
 
     /// <summary>The rows of <paramref name="map"/> for both sides, every mode an objective is in (<see cref="NoMission"/> for none).</summary>
     public static List<Row> Of(MapCatalog maps, AiNavCache nav, string map)
@@ -68,6 +68,10 @@ internal static class ObjectiveReach
         var rides = new List<NavLiftRide>();
         graph = NavLifts.Add(graph, level, collision, spy, rides);
         var shafts = new HashSet<int>(NavLifts.ShaftEdges(graph, rides.Select(r => r.Lift).Distinct().ToList()));
+        var doors = new SensorDoors(graph, level, new DoorEvents(level), collision, spy);
+        doors.Refresh(0f);
+        // A way through a door that never opens to the side is no way (SVM_REACH_DOORS=0 counts it for a comparison).
+        if (Environment.GetEnvironmentVariable("SVM_REACH_DOORS") != "0") shafts.UnionWith(doors.ShutEdges);
         var costs = new float[graph.NodeCount];
         Array.Fill(costs, float.PositiveInfinity);
         int starts = 0, lost = 0;
@@ -90,7 +94,7 @@ internal static class ObjectiveReach
             for (int n = 0; n < costs.Length; n++) costs[n] = MathF.Min(costs[n], more[n]);
         }
 
-        return starts == 0 ? null : new Side(graph, costs, starts, lost);
+        return starts == 0 ? null : new Side(graph, costs, starts, lost, doors);
     }
 
     /// <summary>The nodes from which the side can do what it does at the objective.</summary>
