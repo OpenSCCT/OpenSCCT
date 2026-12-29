@@ -464,10 +464,10 @@ A utility choice every decision period (the difficulty's), with noise and a bonu
 | Spy goal | When | What |
 |---|---|---|
 | Hack | a terminal is left | the cheapest terminal (distance plus known danger, teammates' claims pushed back); sneak there crouched (silent) by a dark route, or run when no merc is about; stand still, hold Use until the menu opens, release; wait while the terminal states hack |
-| Evade | a merc it sees faces it while it is lit, it was hurt, or it left a hack in time | run to the best spot within 900 uu (see "Hiding"; gadgets: see "Spy gadgets") |
+| Evade | a merc it sees faces it while it is lit, it was hurt, it is hunted (see "Hunted"), a frag lies near, or it left a hack in time | run to the best spot within 900 uu (see "Hiding"; gadgets: see "Spy gadgets") |
 | Divert | the other spy waits at a guarded objective | show himself to the guard from 900 to 2100 uu for up to 3 s, then evade (see "Two spies together") |
 | Hide | a merc nearby looks elsewhere and the spy is in the dark | crouch, freeze and watch, up to 5 s at a time |
-| Shock | a merc within 550 uu facing the spy, any merc within 350 uu, one facing it at mid range while it is exposed, or one near the target terminal; the spy has the pistol and 15 energy; gadget use rolls for it | tap the fire-mode key (the evasion's silent long press unless the merc is closing in), wait for the armed stance (Fire is ignored during the draw), aim at the chest after the reaction time, Fire; one more shot on a miss; then the holster; the 4.5 s after a hit favour the hack |
+| Shock | a merc within 550 uu facing the spy, any merc within 350 uu, one facing it at mid range while it is exposed, or one near the target terminal; the spy has the pistol and 15 energy; gadget use rolls for it | tap the fire-mode key (the evasion's silent long press unless the merc is closing in), wait for the armed stance (Fire is ignored during the draw), aim at the chest after the reaction time, Fire; one more shot on a miss; then the holster; the 4.5 s after a hit favour the hack. A hit from a merc beyond 550 uu breaks the shock off |
 | Grab | a merc seen in the last 1.5 s, on the spy's floor, turned away, alone (no other merc known within 1200 uu), not shocked in the last 5.5 s, and the spy in the dark or the merc near the target terminal or within 500 uu; decided once for each merc met. A blinded merc within 600 uu may be walked round | creep to a spot behind him (his yaw + 1200), walk the last steps standing, press Use when the controller's grab test passes; in the hold release Use and press it again (neck break), Fire (knock-out) after three tries |
 | Drop | a merc standing still 120 to 650 uu below, on the landing of a drop edge of the spy's graph near the spy, not facing it, without sticky skin; decided once for each merc met | walk to the top of that drop, stand, walk off toward him, steer at him in the air (the drop attack knocks him down); a spy hanging from a ledge right above a merc lets go onto him |
 
@@ -550,6 +550,25 @@ suit either, except in EMF (`AiSight.IsCloaked`).
 A hide spot is weighed against up to four mercs believed near. It should be out of their lines, dark, away from the
 threat, above him, and have a second way out. While the sweep of the graph runs he takes a few steps out of the line. The
 spot of an earlier evasion is never used again.
+
+### Hunted (`SpyAi.Hiding.cs`, `SpyAi.Blast.cs`)
+
+A merc who hit the spy is after him for up to 8 s more, one who only noticed him for up to 4 s, both times the spy's
+stealth. It does not matter whether the spy still sees that merc. It ends early when the merc is out of action. The spy
+goes only by what he felt and saw. Where the merc is comes from his memory, as before.
+
+- He does not go back to a terminal or an objective in that time. A spy with a flag runs on with it.
+- He does not creep, freeze or crouch. He runs, and he moves while he turns.
+- The way to walk to cover counts more than the dark. Places past the merc cost more. Cover has to be 45 uu wide on both
+  sides, and he walks the last step to it.
+- He keeps to a chosen spot while it is still cover. In a merc's line, or with him within 600 uu and coming on, he goes
+  to another one at once.
+- Held up for 0.7 s, he tries another way.
+- He starts no sticky cam, sensor sweep, snare or mine hack, and he breaks off one under way. Smoke, flash and chaff are
+  launched on the run.
+
+He also runs from a live frag within 900 uu with a line to it, after his reaction time. He goes where its blast does not
+reach. A careless spy misses some frags: all spies heed at least 35 %, Expert all of them.
 
 ### How much a spy risks (`SpyAi.Nerve.cs`)
 
@@ -792,7 +811,7 @@ After the spy brain plans a tick, the evasion adjusts it from what the bot knows
 merc's vision mode, which a player cannot see): a merc within the tracker's reach (2600 uu plus the spy's radius, plus
 a margin by stealth) with an open line makes a walk a crouched creep at the slow speed (88.5 uu/s, under the 150
 threshold; standing slow is 169 and is locked); on Hard and Expert a merc in sight that faces the spy within about
-1760 (Hard) or 2000 uu (Expert) makes it keep still, and a draw of the gun is held past 0.5 s (no laser). A hurt spy runs. Easy
+1760 (Hard) or 2000 uu (Expert) makes it keep still, and a draw of the gun is held past 0.5 s (no laser). A hurt or hunted spy runs. Easy
 does not evade. The creep is kept for the dark: when the light on the spy, as a remembered merc would see it, is
 above 0.25 (the level the hide choice calls dark; a map without light data reads 0.6 everywhere), the merc sees the
 spy whatever its speed and the bot walks on at full speed (with creeping everywhere, Normal spies crossed TestBox at

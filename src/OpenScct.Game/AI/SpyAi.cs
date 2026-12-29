@@ -40,6 +40,8 @@ public sealed partial class SpyAi : AiBrain
     public const int GObjective = 7;
 
     private static readonly Name NAME_s_MenuInteraction = new("s_MenuInteraction");
+    private static readonly Name NAME_s_PlayerWalkingWeapon_T_CrToSt = new("s_PlayerWalkingWeapon_T_CrToSt");
+    private static readonly Name NAME_s_PlayerWalkingWeapon_T_StToCr = new("s_PlayerWalkingWeapon_T_StToCr");
     private static readonly Name NAME_s_PlayerWalkingMario_T_0HTo2H = new("s_PlayerWalkingMario_T_0HTo2H");
     private static readonly Name NAME_s_PlayerWalkingMario_T_2HToOH = new("s_PlayerWalkingMario_T_2HToOH");
     private static readonly Name NAME_s_GrabbingPlayer = new("s_GrabbingPlayer");
@@ -233,6 +235,12 @@ public sealed partial class SpyAi : AiBrain
         _doubleSince = -1f;
         _chances.Clear();
         ForgetHideSpot();
+        _huntedUntil = -100f;
+        _hunter = null;
+        _frag = null;
+        _fromFrag = false;
+        _blockedUntil = -100f;
+        _straightTo = null;
         _flushedFrom = null;
         _exposedBy = null;
         _hack = HackPhase.Walk;
@@ -254,6 +262,14 @@ public sealed partial class SpyAi : AiBrain
         WeighMatch();
         bool hurt = now - Bot.HurtAt < 1.5f;
         if (Goal == GObjective && InOtherObjectiveState()) return GObjective;
+        // A frag at his feet comes before everything else he could be doing with his hands free.
+        _fromFrag = !InGrabStates() && RunsFromFrag(now);
+        if (_fromFrag)
+        {
+            _huntedUntil = SvmMath.Max(_huntedUntil, now + (SpyAiK.HuntSeenSeconds * Difficulty.Stealth));
+            return GEvade;
+        }
+
         if (Goal == GHack && _hack == HackPhase.Hacking && _target is { } hacked)
         {
             if (GoOnHacking(hacked, now, hurt)) return GHack;
@@ -261,8 +277,9 @@ public sealed partial class SpyAi : AiBrain
             return GEvade;
         }
 
-        // A shock, a grab or a drop under way is finished (each has its own time limit).
-        if (Goal == GShock && _shockPhase != ShockPhase.None && now - _shockStart < SpyAiK.ShockGiveUpSeconds)
+        // A shock, a grab or a drop under way is finished (each has its own time limit). A shock is broken off when he is
+        // hit from beyond its sure range: a duel at a distance is lost.
+        if (Goal == GShock && _shockPhase != ShockPhase.None && now - _shockStart < SpyAiK.ShockGiveUpSeconds && !ShotOutOfShock())
         {
             return GShock;
         }
@@ -288,6 +305,7 @@ public sealed partial class SpyAi : AiBrain
         float exposure = Exposure(now, out Pawn? threat, out float threatDistance, out bool threatFacing);
         _threat = threat;
         _exposure = exposure;
+        NoteHunt(now, threat, threatDistance, threatFacing, exposure);
         float myLight = World.LightOn(Pawn, threat is null ? AiSight.Eye(Pawn) + Pawn.Rotation.Vector() * 300f : AiSight.Eye(threat));
         AskForDiversion(now);
         HelpHuman(now);
@@ -328,6 +346,11 @@ public sealed partial class SpyAi : AiBrain
         if (exposure > 0.25f || hurt)
         {
             options[n++] = new AiOption(GEvade, 0.4f + exposure + (hurt ? 0.8f : 0f) + (0.15f * Care));
+        }
+        else if (HuntedAt(now) && Pawn.CarriedFlag is null)
+        {
+            // Out of the merc's line is not away from him: he comes to look. A flag is carried on, at a run.
+            options[n++] = new AiOption(GEvade, SpyAiK.HuntedEvade);
         }
 
         // Melee: a grab from behind, or a drop onto a merc's head. Each opportunity is decided once.
@@ -888,6 +911,8 @@ public sealed partial class SpyAi : AiBrain
         // A gadget sequence (heartbeat sweep, aimed throw, cam) owns the fire-mode key and the drawn gun.
         if (Pawn.WeaponLoaded is not (1 or 2 or 7) || Pawn.bWeaponTransit || (Goal == GShock && _shockPhase != ShockPhase.None) ||
             Bot.Gadgets.Active != SpyGadgetAct.None || BreakingBoards ||
+            // The key is lost while he stands up or crouches with the gun out.
+            Pc.IsInState(NAME_s_PlayerWalkingWeapon_T_CrToSt) || Pc.IsInState(NAME_s_PlayerWalkingWeapon_T_StToCr) ||
             Pc.IsInState(NAME_s_PlayerWalkingMario_T_0HTo2H) || Pc.IsInState(NAME_s_PlayerWalkingMario_T_2HToOH) ||
             now - _holsterTapAt < SpyAiK.HolsterRetrySeconds)
         {
@@ -966,7 +991,7 @@ public sealed partial class SpyAi : AiBrain
     }
 
     private bool ShouldSneak(float now, FVector? objective = null) =>
-        _exposure <= 0.25f && now - Bot.HurtAt >= 2f && World.LightAround(Feet) < EvasionK.LitLevel &&
+        _exposure <= 0.25f && now - Bot.HurtAt >= 2f && !HuntedAt(now) && World.LightAround(Feet) < EvasionK.LitLevel &&
         (MercsAbout(now) || Difficulty.Stealth >= 0.5f && Nerve < 0.6f && objective is { } goal &&
             (goal - Feet).SizeSquared() < SpyAiK.SneakApproach * SpyAiK.SneakApproach);
 
@@ -2015,6 +2040,48 @@ public static class SpyAiK
 
     /// <summary>A hide spot he stands on is weighed again after this long (s).</summary>
     public const float HideStaySeconds = 2.5f;
+
+    /// <summary>The next look for a place when this one is in a merc's line (s).</summary>
+    public const float HideLookSeconds = 0.3f;
+
+    /// <summary>How long after the last hit a fully stealthy spy still counts as hunted (s, times the stealth).</summary>
+    public const float HuntSeconds = 8f;
+
+    /// <summary>The same after the last look of a merc who had noticed him.</summary>
+    public const float HuntSeenSeconds = 4f;
+
+    /// <summary>The score of keeping away while hunted, out of the merc's line: above any objective without a window.</summary>
+    public const float HuntedEvade = 1f;
+
+    /// <summary>A merc believed this near while hunted: the spot he ran to is left for a farther one (uu).</summary>
+    public const float HuntedCloseRange = 1000f;
+
+    /// <summary>What a spot this near to where he stands costs then: it is where the merc looks first.</summary>
+    public const float HuntedSamePlace = 300f;
+
+    /// <summary>A merc this near and coming on flushes him out of his spot (uu).</summary>
+    public const float HuntedPressRange = 600f;
+
+    /// <summary>A frag is noticed this near, with a line to it (uu): it rings on the floor, wherever he looks.</summary>
+    public const float FragNoticeRange = 900f;
+
+    /// <summary>The share of the frags even the least careful spy runs from.</summary>
+    public const float FragHeed = 0.35f;
+
+    /// <summary>How long a frag may still roll on at its present speed (s).</summary>
+    public const float FragLead = 0.35f;
+
+    /// <summary>Added to the blast radius when judging a floor (uu).</summary>
+    public const float FragMargin = 60f;
+
+    /// <summary>Half the width that has to be covered beside a hide spot, so that he need not stand to the inch (uu).</summary>
+    public const float CoverWidth = 45f;
+
+    /// <summary>Running for cover and not getting on for this long (s): something is in the way there.</summary>
+    public const float HuntedStuckSeconds = 0.7f;
+
+    /// <summary>The walk to cover under fire that weighs as much as a whole step of light (uu).</summary>
+    public const float HuntedWalk = 450f;
 
     public const float HideAbove = 40f;
 

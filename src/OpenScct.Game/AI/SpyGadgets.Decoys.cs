@@ -297,6 +297,8 @@ public sealed partial class SpyGadgets
         for (int i = 0; i < 16; i++)
         {
             FVector way = new FRotator(0, i * 4096, 0).Vector();
+            // On the run his own way is taken, which left the clone running straight at the merc.
+            if (MathF.Abs(way | toWatcher) > SpyGadgetK.CloneAcross) continue;
             float open = 0f;
             for (int step = 1; step <= 4 && _bot.World.LineOpen(from, from + way * (step * 250f)); step++) open = step * 250f;
             if (open < SpyGadgetK.CloneRun || !_bot.World.LineOpen(watcher, from + way * SpyGadgetK.CloneRun)) continue;

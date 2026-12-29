@@ -154,6 +154,18 @@ public sealed partial class NavFollower
 
     private void Avoid(int node, float seconds) => _avoid[node] = MathF.Max(_avoid.GetValueOrDefault(node), _world.Now + seconds);
 
+    /// <summary>
+    /// Something is in the way right ahead (a spy running for his life does not wait for the stuck clock): the next place
+    /// on the path and the nodes round it are left out of this bot's plans for a while.
+    /// </summary>
+    internal void AvoidAhead()
+    {
+        if (_next >= _path.Count) return;
+        Avoid(_path[_next].Node, AiK.BlockedEdgeSeconds);
+        Graph.NodesNear(_path[_next].Point, AiK.StuckAvoidRadius, _avoidScratch);
+        foreach (int near in _avoidScratch) Avoid(near, AiK.BlockedEdgeSeconds);
+    }
+
     private bool Avoided(int node) => _avoid.TryGetValue(node, out float until) && _world.Now < until;
 
     /// <summary>The time from here on does not count as stuck.</summary>

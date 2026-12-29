@@ -130,7 +130,7 @@ public sealed class SpyEvasion
         }
 
         // Hurt just now: running beats creeping.
-        if (_bot.World.Now - _bot.HurtAt < 2f)
+        if (_bot.World.Now - _bot.HurtAt < 2f || _bot.Brain is SpyAi { Hunted: true })
         {
             return;
         }

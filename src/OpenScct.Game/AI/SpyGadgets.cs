@@ -259,6 +259,9 @@ public sealed partial class SpyGadgets
         }
 
         if (SendClone(spy, brain, merc, dist, noticed && facing, hurt, now)) return;
+
+        // Everything below takes a second or more on the spot with both hands: not with a merc after him.
+        if (brain.Hunted || noticed && facing) return;
         if (!hurt && StartMineHack(spy, brain, merc, dist, facing, now)) return;
         if (!hurt && (SetSnare(spy, brain, merc, dist, facing, now) || MarkMerc(spy, brain, merc, dist, facing, now))) return;
 
@@ -653,6 +656,15 @@ public sealed partial class SpyGadgets
             return;
         }
 
+        // Hit, or a merc after him, in the middle of a sensor sweep, a cam or an aimed throw: dropped, he runs. The brain
+        // holsters the gun on the way.
+        if (_step is Step.Select or Step.Draw or Step.Aim or Step.Scan or Step.CamWait or Step.Hack &&
+            (brain.HitSince(_actAt, now) || brain.Hunted && _act != SpyGadgetAct.Flash))
+        {
+            Finish(now, 3f);
+            return;
+        }
+
         if (now - _actAt > Timeout() && _step != Step.CamLeave)
         {
             if (inCam)
@@ -811,7 +823,9 @@ public sealed partial class SpyGadgets
     /// <summary>The quick launch (GadgetQuickChoice, holstered): stand still until the grenade leaves the hand.</summary>
     private void Quick(SBasePawn spy, float now, ref AiPlan plan)
     {
-        StandStill(ref plan);
+        // The launch needs no stand: on the run the grenade drops behind him, between him and the merc.
+        bool run = _act != SpyGadgetAct.Clone && _bot.Brain is SpyAi { Hunted: true, Goal: SpyAi.GEvade } && plan.Keys.Moving;
+        if (!run) StandStill(ref plan);
         if (_act == SpyGadgetAct.Clone)
         {
             // It runs the way the spy looks.
@@ -822,7 +836,7 @@ public sealed partial class SpyGadgets
                 now - _stepAt < SpyGadgetK.CloneTurnSeconds) return;
             if (!_pressed) _stepAt = now;
         }
-        else if (_target is not null && _bot.Memory.Find(_target) is { } contact)
+        else if (!run && _target is not null && _bot.Memory.Find(_target) is { } contact)
         {
             LookAt(contact.Position, ref plan);
         }
@@ -1608,6 +1622,9 @@ public static class SpyGadgetK
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: open floor a clone needs")]
     public const float CloneRun = 500f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: about 25 degrees off the line to the merc at least")]
+    public const float CloneAcross = 0.9f;
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: the clone goes within about 8 degrees of the way picked")]
     public const int CloneAim = 1500;
