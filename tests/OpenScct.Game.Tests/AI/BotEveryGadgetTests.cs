@@ -149,7 +149,8 @@ public sealed class BotEveryGadgetTests
     public void ASpyInAMercsSightsSendsHisCloneAcrossHisView(AiSkill skill)
     {
         using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(skill), spyGear: SpyKit("Svm.CloneGadget"));
-        Assert.True(s.Pair(700f, 1300f, 3), "no open line on the map");
+        // He sends it from about three starts in four, whichever way he means to go.
+        Assert.True(s.Pair(700f, 1300f, 15), "no open line on the map");
         AiController spy = s.Spy;
         SeenBySpy(s);
         s.Release(spy);

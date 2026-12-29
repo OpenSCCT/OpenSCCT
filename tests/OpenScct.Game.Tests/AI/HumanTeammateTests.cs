@@ -45,6 +45,7 @@ public sealed class HumanTeammateTests(ITestOutputHelper output)
         var bot = new AiController(world, rig.Controller, Calm, 0);
         bot.Tick();
         Assert.Null(world.HumanIntent(0));
+        FVector start = rig.Pawn.Location;
         // Nobody can tell yet: he stands there.
         for (int i = 0; i < Sim.Hz; i++) { bot.World.BeginTick(); rig.World.Step(); }
         Assert.Null(world.HumanIntent(0));
@@ -55,6 +56,8 @@ public sealed class HumanTeammateTests(ITestOutputHelper output)
             rig.World.Step();
         }
 
+        // Nobody steered the bot meanwhile and he ran on. Back to his start: beside a terminal he would keep it.
+        Assert.True(rig.Pawn.SetLocation(start));
         Assert.Same(near, world.HumanIntent(0));
         Assert.True(world.IsHumanTarget(near, 0));
         Assert.False(world.IsHumanTarget(near, 1));

@@ -81,9 +81,10 @@ public sealed class MercCloakTests
         {
             float error = 0f, seconds = 0f, lead = 0f;
             int shots = 0, aims = 0;
-            for (int i = 0; i < 6; i++)
+            // Every round has its own chances: one seed for all of them is one throw of the dice.
+            for (int i = 0; i < 12; i++)
             {
-                using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(skill), rules: g => g.bAvlb_MERC_EMFVision = false);
+                using BotScene s = BotScene.Start(seed: (ulong)(9 + i), difficulty: AiDifficulty.For(skill), rules: g => g.bAvlb_MERC_EMFVision = false);
                 Assert.True(s.Pair(500f, 900f, 3 + i));
                 SBasePawn merc = s.Merc.Pawn!, spy = s.Spy.Pawn!;
                 spy.Health = 100000;

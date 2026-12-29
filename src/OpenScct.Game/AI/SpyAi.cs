@@ -1088,6 +1088,8 @@ public sealed partial class SpyAi : AiBrain
     {
         _terminalPending = false;
         if (World.Terminals.Count == 0) return null;
+        // Asked for twice in a tick (what to do, then where to walk): the new choice holds for both.
+        if (now == _rechosenAt && _rechosen is not null) return _rechosen;
         SComputerObjectiveTrigger? kept = null;
         if (_target is { bActive: true } current && !World.IsTaken(current) && !current.bLocked &&
             !(_givenUp.TryGetValue(current, out float gaveUp) && now - gaveUp < 25f))
@@ -1164,6 +1166,12 @@ public sealed partial class SpyAi : AiBrain
         }
 
         _terminalFound = best is not null;
+        if (kept is not null)
+        {
+            _rechosen = best;
+            _rechosenAt = now;
+        }
+
         return best;
     }
 
@@ -1186,6 +1194,8 @@ public sealed partial class SpyAi : AiBrain
     private Actor? _flushedFrom;
     private float _flushedUntil = -100f;
     private float _retargetAt = -100f;
+    private SComputerObjectiveTrigger? _rechosen;
+    private float _rechosenAt = -100f;
 
     /// <summary>A merc the spy believes (confidence over 0.5) within <paramref name="range"/> of <paramref name="at"/>.</summary>
     private bool MercBelievedAt(FVector at, float range)

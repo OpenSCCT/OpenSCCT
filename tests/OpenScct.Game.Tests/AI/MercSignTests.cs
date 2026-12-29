@@ -47,7 +47,8 @@ public sealed class MercSignTests
     [Fact]
     public void A_merc_looks_up_at_dust_from_the_ceiling_and_follows_it()
     {
-        using BotScene scene = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert));
+        // Without EMF: he looks into the place with it, and it draws no dust.
+        using BotScene scene = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert), rules: g => g.bAvlb_MERC_EMFVision = false);
         SBasePawn merc = null!;
         SPawnAttaque spy = null!;
         FVector ahead = default, side = default, from = default;

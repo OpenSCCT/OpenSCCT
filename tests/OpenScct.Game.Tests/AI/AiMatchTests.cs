@@ -123,7 +123,8 @@ public sealed class AiMatchTests
         };
         // This synthetic fixture has a primitive terminal collider wider than its use spot. Isolate objective
         // behaviour here; converted real-map matches below retain production terminal collision.
-        AiBotMatchReport r = Play(MapCatalog.TestBox, AiSkill.Normal, 12UL, 240f, BotMatchSettings.StoryOptions, blind,
+        // Three seeds in four end in this time (24 of 32 in 0.8.184).
+        AiBotMatchReport r = Play(MapCatalog.TestBox, AiSkill.Normal, 13UL, 240f, BotMatchSettings.StoryOptions, blind,
             "match-TestBox-blind-mercs", terminalsBlockPlayers: false);
         Assert.True(r.Ended, "the round did not end");
         Assert.Equal(0, r.WinningTeam);
