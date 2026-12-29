@@ -342,9 +342,10 @@ def stands(m: Columns) -> List[str]:
         away = pts - at
         far = np.hypot(away[:, 0], away[:, 1])
         side = (away[:, 0] * np.cos(yaw) + away[:, 1] * np.sin(yaw)) / np.maximum(far, 1e-6)
-        near = np.nonzero(ok & (far > 48) & (far < 176) & (away[:, 2] > -190) & (away[:, 2] < 40))[0]
+        same = ok & (away[:, 2] + m.free > 0)       # no ceiling between: not the sewer below Kinshasa's Showers
+        near = np.nonzero(same & (far > 48) & (far < 176) & (away[:, 2] > -190) & (away[:, 2] < 40))[0]
         if not len(near):
-            near = np.nonzero(ok & (far > 48) & (far < 240) & (away[:, 2] > -400) & (away[:, 2] < 0))[0]
+            near = np.nonzero(same & (far > 48) & (far < 240) & (away[:, 2] > -400) & (away[:, 2] < 0))[0]
         if not len(near):
             missing.append(p["TriggerName"])
             continue
