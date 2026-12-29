@@ -231,6 +231,8 @@ public sealed partial class SpyAi : AiBrain
         _target = null;
         _leftTerminal = null;
         _awayUntil = _cloakUntil = _cloakCameraUntil = -100f;
+        _sideGoal = null;
+        _side = SideStage.Off;
         _doubleTried = null;
         _doubleSince = -1f;
         _chances.Clear();
@@ -1256,6 +1258,7 @@ public sealed partial class SpyAi : AiBrain
                 }
 
                 bool sneak = ShouldSneak(now, floor);
+                SideRoute(floor, hurry: false, now);
                 if (!MoveTo(floor, now, ref plan, sneak, Caution, WayCost(Caution, floor)))
                 {
                     // No way from here: wiggle free a couple of times before the terminal is given up.
@@ -2237,6 +2240,13 @@ public static class SpyAiK
 
     /// <summary>The most a step costs extra on ground the spy does not like, as a part of the step.</summary>
     public const float RouteTaste = 0.9f;
+
+    /// <summary>
+    /// What a step along the direct way costs extra, in steps, for a spy who goes round: another way is taken up to about
+    /// that much longer. The chance of it for the least and the most stealthy, the shortest way it is worth it on, and
+    /// the stretches at both ends that stay as they are (uu).
+    /// </summary>
+    public const float SideRouteCost = 1.6f, SideRouteLeast = 0.5f, SideRouteMost = 0.85f, SideRouteMin = 1800f, SideRouteStart = 400f, SideRouteEnd = 700f;
 
     /// <summary>Within this of the goal a route is not bent by taste (uu).</summary>
     public const float PlainApproach = 500f;

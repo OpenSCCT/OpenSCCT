@@ -60,7 +60,10 @@ public partial class SPlayerController
         if (GadgetWorld.Collision(this) is { } world)
         {
             var extent = new FVector(pawn.CollisionRadius, pawn.CollisionRadius, System.Math.Max(0f, pawn.CollisionHeight - 2f));
-            var flags = GadgetWorld.SightFlags & ~OpenScct.Physics.Collision.ETraceFlags.TRACE_StopAtFirstHit;
+            // The sight trace alone passes objects that are not level geometry, such as a planted charge. Only what
+            // blocks the pawn counts: he stands inside the charge's use area.
+            var flags = (GadgetWorld.SightFlags | OpenScct.Physics.Collision.ETraceFlags.TRACE_Others | OpenScct.Physics.Collision.ETraceFlags.TRACE_Blocking) &
+                ~OpenScct.Physics.Collision.ETraceFlags.TRACE_StopAtFirstHit;
             if (!world.LineCheck(out var hit, pawn, gpo.Location, pawn.Location, extent, flags) ||
                 !ReferenceEquals(hit.Actor, gpo) || !(FVector.Dist(hit.Location, pawn.Location) <= 12f)) return;
             offset = hit.Location - pawn.Location;

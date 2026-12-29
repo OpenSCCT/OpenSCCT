@@ -45,6 +45,25 @@ public sealed class AiTasteTests
         Assert.Equal(8, first.Concat(other).Distinct().Count());
     }
 
+    /// <summary>On a long way to an objective most spies leave the direct one, and they still get there.</summary>
+    [Theory]
+    [InlineData("MuseE")]
+    public void SpiesGoRoundAndStillArrive(string map)
+    {
+        int round = 0, working = 0;
+        for (ulong seed = 9; seed < 12; seed++)
+        {
+            using BotScene s = BotScene.Start(spies: 2, mercs: 1, map: map, seed: seed);
+            foreach (AiController spy in s.Spies) spy.Held = false;
+            var brains = s.Spies.Select(b => (SpyAi)b.Brain!).ToList();
+            if (s.Until(() => brains.Any(b => b.AtTerminal), 60f)) working++;
+            round += brains.Sum(b => b.SideRoutes);
+        }
+
+        Assert.True(round >= 2, $"{round} ways went round in three rounds.");
+        Assert.True(working >= 2, $"A spy got to a terminal in {working} of three rounds.");
+    }
+
     private static FVector? Mine(BotScene s)
     {
         foreach (SBase.SMines mine in s.World.Level.DynamicActors<SBase.SMines>()) return mine.Location;

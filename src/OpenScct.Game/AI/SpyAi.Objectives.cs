@@ -246,6 +246,7 @@ public sealed partial class SpyAi
             bool hunted = Pawn.CarriedFlag is not null && (now - _exposedAt < 8f || now - Bot.HurtAt < 8f);
             if (HoldForDiversion(target, now, ref plan)) return;
             bool sneak = !hunted && ShouldSneak(now, _objectiveFloor);
+            SideRoute(_objectiveFloor, hunted || Pawn.CarriedFlag is not null, now);
             if (!MoveTo(_objectiveFloor, now, ref plan, sneak, Caution, WayCost(Caution, hunted ? null : _objectiveFloor)))
             {
                 if (Follower.Failed) FailOtherObjective(now);

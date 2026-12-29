@@ -569,7 +569,7 @@ a beam (`given up`).
 
 | Merc goal | When | What |
 |---|---|---|
-| Defuse | an active planted bomb, unless a confirmed spy is within immediate melee range | stop pursuing distant spies, approach the bomb and select its normal removal interaction |
+| Defuse | an active planted bomb, unless a spy in sight comes first (see "A planted bomb") | go for it and shoot it from the first place that has a line of fire, run into it with an empty rifle, or remove it by hand |
 | Finish | a spy it saw go down (lying, in sight or seen lying in the last 7 s; also one he had in sight within 2 s of the fall and within 700 uu, with the fall inside his view, where the floor is too dark to make the body out: he goes there with the torch). A spy on his feet in sight comes first, unless he is over 900 uu off and looks elsewhere while the lying one is a clear shot | with a clear shot from 320 uu out to 500 uu (Easy) or 1100 uu (Expert), stand and shoot him where he lies. Otherwise run to him, face him, press Use when the game's finishing search would take him (FindPawnToReanimateOrTerminate: 250 uu, in front, feet within 10 uu, clear box to the spot 110 uu behind him), then Use again in the hold to kill at once; shoot him low (0.8 of his height under his centre, the middle of the lying trunk) until then. A press that has him walking again with the spy still down was refused: that spy is shot instead |
 | Engage | a confirmed spy in sight, within 2500 uu (4500 uu with a scope to raise) | after the reaction time aim at the chest (leading by the lead factor) with an error that shrinks from the first-shot to the settled spread while tracking; fire short bursts, not through a teammate (with one in the line he steps to where it is clear); side-step at range; reload on an empty clip. A spy 1300 uu or farther is taken through the scope (see "The scope") |
 | Respond | the objective radar reports an active hack | one Merc approaches the use spot. With enough teamwork a second watches a different angle. If multiple terminals go hot, Mercs prioritize the nearest alarm |
@@ -687,6 +687,11 @@ equally good:
 - **Routes**: a long walk to an objective costs up to 0.9 of its length extra through the parts of the map the spy does
   not like in this life. Danger, light and security devices weigh on top. A disk carrier on the run takes the short way.
   The last 500 uu are never bent.
+- **Side routes** (`SpyAi.SideRoute.cs`): on a way of 1800 uu or more to an objective a spy plans the direct way first.
+  With a chance of 0.5 to 0.85 by his stealth its middle then costs 1.6 steps extra a step and he plans again, so he
+  goes round by another way where the map has one. The first 400 and the last 700 uu stay as they are. Not when hunted,
+  in a hurry or with a disk. Normal, 16 maps, 112 rounds each: spies won 37 % without, 33 % with it, 29 % at 2.5 steps.
+  Crouching for a merc believed within 800 uu behind a wall was tried on top and dropped: 21 %.
 - **Patrols**: a merc may live the whole round. His taste changes with each leg of the patrol. It costs up to 0.6 of a
   walk extra through the parts he does not like, and weighs the next stop and the spot beside it. Not while he owes mines.
 - **Mines**: a wall may score up to 420 worse than the best wall (1.1 per uu of distance) and still be taken.
@@ -1463,10 +1468,25 @@ weaker bot makes a wrong choice and keeps to it; it no longer turns to and fro.
 - A freeze in the dark lasts 6 s at most; standing still for a gadget, a door or a freeze is not being stuck.
 
 **Mercs.**
-- A planted charge is defused by any damage: a merc with a bullet line to it shoots it, through the scope beyond
-  `ScopeEnterRange`, single shots after the reaction time with the aim inside the charge's width (`ShootBomb`). Six
-  shots without effect at one charge and it walks there; the next charge starts the count again. Only the merc with a line, or the nearest by 300 uu, goes; a spy on his
-  feet with a clear shot within 800 uu is fought first.
+- **A planted bomb** is defused by any damage, so a merc shoots it like a player does (`MercAi.Bombs.cs`):
+  - He takes the alarm in first: 4.5 s (Easy), 3.5, 2.5 or 1.8 s (Expert) times his tempo, half of it for one he looks at.
+  - He goes to the nearest place with a line of fire, or to the spot it is removed at when that is about as near
+    (`BombStand`: 700 uu round the bomb first, then 1500, a few traces a decision). He shoots from the first place on the
+    way that has a line, up to 700, 1000, 1400 or 1900 uu by skill. The line is the bullet's own trace to the bomb.
+  - Single shots after the reaction time, through the scope beyond `ScopeEnterRange` unless under 3 s are left. Six
+    without effect and he tries from somewhere else or removes it by hand.
+  - With no round in the rifle, or under 2 s on the fuse, he charges into it from 450 uu (`ChargeBomb`). A charge into a
+    bomb defuses it for players too. The elbow does not reach it.
+  - A spy in sight against the time left over the way there (`ImmediateBombThreat`): with more than 8 s to spare one
+    within 800 uu with a clear shot is fought first and one lying near by is finished. With less only one within 400 uu
+    counts, and under 2.5 s nobody. One he can shoot at once goes before any spy beyond 400 uu. A spy who gets out of
+    sight is not chased.
+  - The merc with a line, or the nearest by 300 uu, goes. One who is fighting does not count as nearer. With under 9 s
+    left everybody who may still make it goes.
+- **No gadgets on walls with a spy about** (`SpyAbout`): one in sight within 2000 uu, one believed within 1000 uu
+  (confidence 0.25), or a hit in the last 5 s. Mines and detectors wait, and one on its way to a wall is put off.
+- With nobody in sight his eyes stay level: a place on his own floor is looked at no more than 3 degrees down, and one
+  on a lower floor only while he has a line to it (`LookAtPlace`).
 - A presence detector that caught a spy puts him in memory at the detector (confidence 0.6). A mate's gunfire in
   earshot (a played sound of radius 1500 or more) or a mate going down is looked into (0.9) by a merc with no contact.
 - A mine of the team heard going off is looked into by the nearest merc with no contact.

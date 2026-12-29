@@ -253,6 +253,7 @@ public sealed partial class MercAi : AiBrain
         _investigating = null;
         _respondTo = null;
         _bombShotAt = null;
+        _standFor = _bombAimFor = _bombLineFor = null;
         _bombWatched = null;
         _runner = null;
         _feintPhase = 0;
@@ -280,6 +281,8 @@ public sealed partial class MercAi : AiBrain
         _bomb = ArmedBomb();
         // The shots counted at a charge are for that charge: the next one planted there starts afresh.
         if (_bombShotAt is not { bDeleteMe: false, bActive: true, bTriggering: true }) _bombShotAt = null;
+        if (_standFor is not { bDeleteMe: false, bActive: true, bTriggering: true }) _standFor = null;
+        if (_bombAimFor is not { bDeleteMe: false, bActive: true, bTriggering: true }) _bombAimFor = null;
         if (_bomb is not null && !ImmediateBombThreat() && BombIsMine(_bomb)) return GDefuse;
         if (Goal == GFrag && _fragPhase is > 0 and < 4 && now - _fragPhaseAt < 2.5f)
         {

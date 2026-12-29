@@ -150,8 +150,10 @@ public sealed partial class SpyAi
 
         float cost = _wayDanger?.Invoke(node) ?? 0f;
         if (_wayTasteTo is not { } goal) return cost;
+        if (_side == SideStage.Direct) return cost;
         // The last stretch is the straight one: what is used there is used from the front. In a hurry taste counts less.
         FVector floor = Follower.Graph.Node(node).Floor;
+        if (OnDirectWay(floor)) cost += Follower.Graph.Profile.Spacing * SpyAiK.SideRouteCost;
         return (floor - goal).SizeSquared() < SpyAiK.PlainApproach * SpyAiK.PlainApproach ? cost
             : cost + Bot.Taste.RouteCost(floor, Follower.Graph.Profile.Spacing, SpyAiK.RouteTaste * (1f - (0.8f * Rush)));
     }

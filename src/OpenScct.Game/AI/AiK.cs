@@ -117,8 +117,8 @@ public static class AiK
     [Provenance(ProvenanceKind.Decoded, "SBasePawn defaults CrouchHeight 50, CollisionHeight 87.5, CollisionRadius 35; SPAWNDEFENSE CrouchHeight 68")]
     public const float SpyCrouchHeight = 50f;
 
-    /// <summary>The furthest down (about 8 degrees) a bot looks at a place on its own floor with nobody in sight.</summary>
-    public const int PlacePitchMin = -1456;
+    /// <summary>The furthest down (about 3 degrees) a bot looks at a place on its own floor with nobody in sight.</summary>
+    public const int PlacePitchMin = -546;
 
     /// <summary>A place this far (uu) below his feet is on another floor; nearer than the second he stands over it.</summary>
     public const float PlaceBelow = 60f, PlaceUnderfoot = 120f;
@@ -287,6 +287,43 @@ public static class AiK
 
     /// <summary>Shots at a charge before the merc walks to it instead.</summary>
     public const int BombShotTries = 6;
+
+    /// <summary>
+    /// He plants nothing with a spy in sight within the first range (uu), or one he believes in this firmly within the
+    /// second.
+    /// </summary>
+    public const float PlantSightRange = 2000f, PlantDoubt = 0.25f, PlantDoubtRange = 1000f;
+
+    /// <summary>How far round a charge a merc looks for a place to shoot it from (the near ring first), the lines he traces a decision and the places he tries a ring.</summary>
+    public const float BombStandNear = 700f, BombStandRange = 1500f;
+    public const int BombStandTraces = 40, BombStandSample = 160;
+
+    /// <summary>Way a place to shoot from must save over the spot the charge is removed at.</summary>
+    public const float BombStandGain = 100f;
+
+    /// <summary>What a shot at a charge and its removal by hand take, once he is there.</summary>
+    public const float BombShotSeconds = 1.5f;
+    public const float BombRemoveSeconds = 2f;
+
+    /// <summary>
+    /// Fuse seconds left over the way to the charge: under the first a spy in sight counts only when he is close, under
+    /// the second not at all.
+    /// </summary>
+    public const float BombShortSpare = 8f;
+    public const float BombNoSpare = 2.5f;
+
+    /// <summary>A spy this near can stop a merc who hurries to a charge.</summary>
+    public const float BombCloseThreat = 400f;
+
+    /// <summary>With this left on the fuse every merc who may still make it goes for the charge.</summary>
+    public const float BombAllHands = 9f;
+
+    /// <summary>With less than this left he shoots at a far charge without raising the scope first.</summary>
+    public const float BombScopeSeconds = 3f;
+
+    /// <summary>How far he charges at a bomb, and the fuse under which he does so with a loaded rifle.</summary>
+    public const float BombChargeReach = 450f;
+    public const float BombChargeSeconds = 2f;
 
     /// <summary>Half the size of a planted charge as a target (uu).</summary>
     public const float BombHalfSize = 9f;

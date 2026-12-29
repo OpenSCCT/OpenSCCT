@@ -51,6 +51,42 @@ public sealed class MercTrapTests
         Assert.Equal(1, tracker ? rig.Controller.NbTrapMineInMapIOwn : rig.Controller.NbBasicMineInMapIOwn);
     }
 
+    /// <summary>With a spy believed close by no gadget goes on a wall. With a vague hunch, or him far off, it does.</summary>
+    [Theory]
+    [InlineData(500f, 0.5f, false, 3)]
+    [InlineData(500f, 0.5f, true, 3)]
+    [InlineData(500f, 0.1f, false, 2)]
+    public void AMercPlantsNothingWithASpyAbout(float away, float confidence, bool tracker, int left)
+    {
+        var geometry = Floor();
+        geometry.AddBox(V(45, -1000, 0), V(85, 1000, 300));
+        var rig = Rig(geometry, null, V(0, 0, 0), PawnTeam.Merc, yaw: 0);
+        OpenScct.Game.Equipment.PawnGadgets.RegisterNotifies(rig.Level);
+        var world = World(rig, V(-400, -640, -100), V(0, 640, 400));
+        rig.Level.SpawnActor(new SComputerObjectiveTrigger { bStatic = false, bNoDelete = false,
+            bCollideActors = false, bBlockPlayers = false }, V(-150, 150, 90), default);
+        SGadMultiMinesLauncher launcher = tracker ? new SGadMultiPresDetectorLauncher() : new SGadMultiMinesLauncher();
+        rig.Level.SpawnActor(launcher, rig.Pawn.Location, default);
+        launcher.GiveTo(rig.Pawn);
+        launcher.Charge = 3;
+        var bot = new AiController(world, rig.Controller, AiDifficulty.For(AiSkill.Normal), 0);
+        bot.Tick();
+        var spy = rig.Level.SpawnActor(new SPawnAttaque(), V(-away, 0, -3000), default)!;
+        for (int i = 0; i < 4 * Sim.Hz; i++)
+        {
+            bot.Memory.Clear();
+            bot.Memory.Report(spy, V(-away, 0, 90), world.Now, confidence, AiContactSource.Heard);
+            Assert.Equal(left == 3, ((MercAi)bot.Brain!).SpyAbout(world.Now));
+            bot.Tick();
+            rig.World.Step();
+        }
+
+        Assert.Equal(left, launcher.Charge);
+        bot.Memory.Clear();
+        bot.Memory.Report(spy, V(-3000, 0, 90), world.Now, 0.5f, AiContactSource.Heard);
+        Assert.False(((MercAi)bot.Brain!).SpyAbout(world.Now));
+    }
+
     /// <summary>One who is told to leave mines alone places none.</summary>
     [Fact]
     public void AMercWithoutLikingForMinesPlacesNone()

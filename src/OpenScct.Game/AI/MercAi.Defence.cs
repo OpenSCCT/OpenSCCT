@@ -58,6 +58,24 @@ public sealed partial class MercAi
         _sector.AddRange(World.Defence.Sector(Pawn, now));
     }
 
+    /// <summary>
+    /// A spy he sees, made out or not, or has good reason to think close by: no time for gadgets that need his hands and
+    /// his eyes on a wall. The setup and a mine or a detector on its way to a wall wait until that is cleared up.
+    /// </summary>
+    internal bool SpyAbout(float now)
+    {
+        if (now - Bot.HurtAt < 5f) return true;
+        foreach (AiContact c in Bot.Memory.Contacts)
+        {
+            if (c.Pose is { Alive: false }) continue;
+            float d2 = (c.Position - Pawn.Location).SizeSquared();
+            if (c.Visible ? d2 < AiK.PlantSightRange * AiK.PlantSightRange
+                : c.Confidence >= AiK.PlantDoubt && d2 < AiK.PlantDoubtRange * AiK.PlantDoubtRange) return true;
+        }
+
+        return false;
+    }
+
     private float _setupAt = -100f;
     private bool _setup;
 
@@ -69,6 +87,7 @@ public sealed partial class MercAi
     /// </summary>
     private bool SettingUp(float now)
     {
+        if (SpyAbout(now)) return false;
         if (now - _setupAt < 1f && now >= _setupAt)
         {
             return _setup;

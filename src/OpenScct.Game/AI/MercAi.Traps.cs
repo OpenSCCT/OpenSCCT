@@ -101,6 +101,14 @@ public sealed partial class MercAi
         if (Pawn.bSleeping || Pawn.bLyingOnGround || Pawn.bStickyShocking || Pawn.bGasMask ||
             Pawn.Physics != EPhysics.PHYS_Walking ||
             !Pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal)) return false;
+        // The wall is as good as before: he comes back to it when the spy is dealt with.
+        if (_trapVerifyUntil <= 0f && SpyAbout(now))
+        {
+            _trapApproach = false;
+            _trapStage = TrapStage.Idle;
+            return false;
+        }
+
         if (_trapApproach && (now > _trapUntil || _trapLauncher is null || _trapLauncher.bDeleteMe || _trapLauncher.Charge <= 0))
         {
             // Out of time at this wall: another one next time.

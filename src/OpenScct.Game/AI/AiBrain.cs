@@ -230,6 +230,9 @@ public abstract partial class AiBrain
     /// <summary>True while the walk under way should stand and wait here, the view in <paramref name="plan"/>.</summary>
     protected virtual bool WaitOnWay(ref AiPlan plan) => false;
 
+    /// <summary>What the ways cost has changed: the next <see cref="MoveTo"/> plans again, walking the old way meanwhile.</summary>
+    private protected bool _replanRoute;
+
     /// <summary>
     /// Walks toward <paramref name="floor"/>: plans when the goal moved more than 48 uu or the last plan is done, then
     /// steers. False when the goal cannot be reached.
@@ -249,7 +252,7 @@ public abstract partial class AiBrain
             ReleaseSearch();
         }
 
-        bool moved = !Follower.HasGoal || NavFollower.Horizontal(Follower.Goal - floor) > 48f || MathF.Abs(Follower.Goal.Z - floor.Z) > 60f;
+        bool moved = _replanRoute || !Follower.HasGoal || NavFollower.Horizontal(Follower.Goal - floor) > 48f || MathF.Abs(Follower.Goal.Z - floor.Z) > 60f;
         if (moved || (Follower.Failed && !Follower.Planning))
         {
             // A goal that failed is not planned again every tick, and one that keeps failing is tried less and
@@ -291,6 +294,7 @@ public abstract partial class AiBrain
             }
 
             _planWaits = 0;
+            _replanRoute = false;
             _planSearch = search;
             penalty = RoutePenalty(penalty);
             _failNoted = false;
@@ -385,12 +389,13 @@ public abstract partial class AiBrain
     /// <summary>
     /// Turns the view to a place where nobody is in sight (a spot to search, a way out to watch). Close by he keeps his
     /// eyes up instead of on the floor before his feet: the picture's lower half still shows it. A place on a lower
-    /// floor is looked down at as before, until he is right over it.
+    /// floor is looked down at while he has a line to it, until he is right over it.
     /// </summary>
     protected void LookAtPlace(FVector point, ref AiPlan plan)
     {
         LookAt(point, ref plan);
-        bool below = point.Z < Feet.Z - AiK.PlaceBelow && NavFollower.Horizontal(point - Pawn.Location) > AiK.PlaceUnderfoot;
+        bool below = point.Z < Feet.Z - AiK.PlaceBelow && NavFollower.Horizontal(point - Pawn.Location) > AiK.PlaceUnderfoot &&
+            World.LineOpen(AiSight.Eye(Pawn), point);
         if (!below && plan.Pitch is { } pitch) plan.Pitch = Math.Max((int)(short)pitch, AiK.PlacePitchMin);
     }
 
