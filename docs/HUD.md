@@ -70,7 +70,9 @@ Godot canvas items. The draw list is what the smoke test checks, so headless run
   by where its contents sit. `StretchAll` maps x over the full width: the binocular pages use it (the game stretches
   them, texts included).
 - **Text.** HandelGothic (Bios Three when asked), top-aligned; tracking after each glyph; heights rounded to whole
-  pixels so the bitmap glyphs keep a steady scale; lines 1.45 heights apart. A text with the AUTOSIZED flag (only
+  pixels so the bitmap glyphs keep a steady scale; lines 1.45 heights apart. The stored letters are 15 pixels high.
+  `MagmaFont` makes copies of each page at 2, 4 and 8 times the size with clean edges when it loads, and a text is drawn
+  from the smallest copy that is not smaller than the text on the screen. A text with the AUTOSIZED flag (only
   the timer, A_Chrono/Chrono) takes the width of its text from its rect's left edge, so its centre alignment does
   not apply: the spy page places the timer at x 568 with a 135 unit box, and centred in it the text would cross the
   page's right edge; from the left edge it sits under the objective counter (estimated: Magma's AUTOSIZED is not
@@ -253,7 +255,7 @@ kills, joins and match notices go to the page's game message queue with their or
 can wait behind a mission notice there. Sleeps by gas have no original text and stay silent. Off still plays the
 messages' sounds. Rows saved in `hud_layout` are the HUD editor's own Visible boxes, so a change on either page shows
 on the other. Hidden pings only hide the marks: the player can still place his own for the team. The
-interaction prompt covers the page's Speak or Hack line and the list of actions (`P_InterATT`). Every usable thing adds
+interaction prompt covers the page's Speak or Hack line and the list of actions (`P_InterATT` for a spy, the orange `P_InterDEF` for a merc). Every usable thing adds
 Exit to its own action, which makes that list the prompt for a single terminal too. When hidden, the list shows only
 while Use is held. Hidden chat still opens for typing. `HudAreas`
 holds the rules. `--svm-smoke=hud-areas` plays them through the options screen in a match. `--svm-smoke=hud-prompts` stands at a
@@ -389,7 +391,7 @@ Commands (`UI/ConsoleCommands`, Godot-free; settings through `Options/SettingsCo
 | `login <password>` | the server's admin login (`!login`) |
 | `cmd <command>` | a server console command (docs/ONLINE.md), for the host and admins |
 | `practice on`, `practice off` | the server's practice mode (host and admins; `practice` alone says what it does) |
-| `resign`, `pings`, `practice`, `heal`, `regen`, `tank`, `kill`, `ammo`, `rmap_next`, `rmap_prev`, `map <name> [mode]` | sent as the chat command (`!resign`, `!next`, `!prev`...) |
+| `unstuck` (or `kms`), `resign`, `pings`, `practice`, `heal`, `regen`, `tank`, `kill`, `ammo`, `rmap_next`, `rmap_prev`, `map <name> [mode]` | sent as the chat command (`!resign`, `!next`, `!prev`...) |
 | `say <text>` | a chat line |
 | `quit` | closes the game |
 

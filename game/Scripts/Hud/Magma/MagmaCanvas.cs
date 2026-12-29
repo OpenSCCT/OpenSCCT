@@ -247,7 +247,7 @@ public partial class MagmaCanvas : Node2D
             return;
         }
 
-        font.LoadPages(file => Assets!.LoadTexture(file));
+        font.LoadPages();
         foreach (TextLine line in CachedLayout(font, item))
         {
             float x = item.Align switch
@@ -328,19 +328,25 @@ public partial class MagmaCanvas : Node2D
         return lines;
     }
 
-    private static void DrawRun(CanvasItem target, MagmaFont font, string text, Vector2 topLeft, MagmaDrawItem item, Color color)
+    /// <summary>The nearest place that falls on a whole screen pixel, where a letter's straight edges stay sharp.</summary>
+    private static float OnPixel(float at, float origin, float scale) =>
+        scale > 0f ? (MathF.Round((at * scale) + origin) - origin) / scale : at;
+
+    private void DrawRun(CanvasItem target, MagmaFont font, string text, Vector2 topLeft, MagmaDrawItem item, Color color)
     {
         float k = item.HeightPx / font.Size;
         float kx = k * item.XScale;
-        float baseline = topLeft.Y + item.HeightPx;
+        float baseline = OnPixel(topLeft.Y + item.HeightPx, Position.Y, _drawnScale.Y);
         float x = topLeft.X;
+        float onScreen = Math.Max(k * _drawnScale.Y, kx * _drawnScale.X);
         foreach (char c in text)
         {
-            if (font.TryGlyph(c, out MagmaGlyph g) && g.W > 0 && g.Page >= 0 && g.Page < font.Pages.Length &&
-                font.Pages[g.Page] is { } page)
+            if (font.TryGlyph(c, out MagmaGlyph g) && g.W > 0 && font.TryPage(g.Page, onScreen, out Texture2D page, out int size))
             {
-                var dest = new Rect2(x + g.XOff * kx, baseline - g.Base * k, g.W * kx, g.H * k);
-                target.DrawTextureRectRegion(page, dest, font.SourceRect(g), color);
+                float rim = size > 1 ? font.Rim : 0f, left = OnPixel(x + g.XOff * kx, Position.X, _drawnScale.X);
+                var dest = new Rect2(left - rim * kx, baseline - (g.Base + rim) * k, (g.W + rim + rim) * kx, (g.H + rim + rim) * k);
+                Rect2 cell = font.SourceRect(g).Grow(rim);
+                target.DrawTextureRectRegion(page, dest, new Rect2(cell.Position * size, cell.Size * size), color);
             }
 
             x += font.AdvanceOf(c) * kx + item.TrackingPx;

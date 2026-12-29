@@ -5,17 +5,19 @@ using OpenScctGame.Hud.Magma;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// P_InterATT, the interaction list shared by spy and merc HUD pages (Bridge spy page notes, section 6): created when
+/// P_InterATT and P_InterDEF, the interaction lists of the spy and the merc in their team's colour and place: created when
 /// two or more menu entries are usable, so its opening animation starts again each time; the rows are the usable
 /// entries' descriptions; while Use is held the selected row gets the arrow and the highlight.
 /// </summary>
 public sealed class InteractionPage
 {
-    public const string PageName = "P_InterATT";
+    public const string SpyPageName = "P_InterATT";
+    public const string MercPageName = "P_InterDEF";
     public const string ListWidget = "ListChoix";
 
     private readonly HudAssets _assets;
     private MagmaNode? _root;
+    private HudSide _side;
 
     public InteractionPage(HudAssets assets)
     {
@@ -45,10 +47,12 @@ public sealed class InteractionPage
             return;
         }
 
-        if (_root is null)
+        if (_root is null || _side != s.Side)
         {
+            _root = null;
+            _side = s.Side;
             MagmaPackage package = _assets.Hud;
-            if (!package.Pages.TryGetValue(PageName, out int area))
+            if (!package.Pages.TryGetValue(_side == HudSide.Merc ? MercPageName : SpyPageName, out int area))
             {
                 return;
             }

@@ -38,8 +38,41 @@ public sealed class MagmaFont
         ? new Rect2(g.X, g.Y, g.W, g.H)
         : new Rect2(g.X + 0.5f, g.Y + 0.5f, Math.Max(0f, g.W - 1f), Math.Max(0f, g.H - 1f));
 
-    /// <summary>Loaded page textures, filled by the canvas on first draw (null headless or when missing).</summary>
-    public Texture2D?[] Pages { get; private set; } = [];
+    /// <summary>How many times the stored size each copy of a page has. The first is the page as stored.</summary>
+    private static readonly int[] Sizes = [1, 2, 4, 8];
+
+    /// <summary>The copies of every page in the order of <see cref="Sizes"/>, made on first draw (empty headless or when missing).</summary>
+    private Texture2D[][] _pages = [];
+
+    /// <summary>Font pixels taken in round a glyph's cell, for the soft rim of its outermost strokes.</summary>
+    public float Rim => Padding > 0 ? 0.5f : 0f;
+
+    /// <summary>
+    /// The page to draw a glyph from at <paramref name="scale"/> screen pixels to a font pixel, and that page's size.
+    /// The copy is at least as large as the glyph on the screen and less than twice as large, so a linear filter
+    /// neither blurs nor skips anything. Letters near their stored size come from the page as stored.
+    /// </summary>
+    public bool TryPage(int page, float scale, out Texture2D texture, out int size)
+    {
+        texture = null!;
+        size = 1;
+        if (page < 0 || page >= _pages.Length || _pages[page].Length == 0) return false;
+        int i = CopyFor(scale, _pages[page].Length);
+        texture = _pages[page][i];
+        size = Sizes[i];
+        return true;
+    }
+
+    /// <summary>Up to this enlargement the page as stored is the clearest: its strokes still fill whole pixels.</summary>
+    private const float StoredUpTo = 1.3f;
+
+    internal static int CopyFor(float scale, int copies)
+    {
+        if (scale <= StoredUpTo) return 0;
+        int i = 0;
+        while (i + 1 < copies && Sizes[i] < scale - 0.01f) i++;
+        return i;
+    }
 
     public static MagmaFont Load(string path)
     {
@@ -70,7 +103,6 @@ public sealed class MagmaFont
                 g.GetProperty("xoff").GetInt32(), g.GetProperty("base").GetInt32(), g.GetProperty("adv").GetInt32());
         }
 
-        font.Pages = new Texture2D?[font._pageFiles.Count];
         return font;
     }
 
@@ -92,12 +124,51 @@ public sealed class MagmaFont
         return w;
     }
 
-    /// <summary>Loads the page textures (skipped when a page file is missing).</summary>
-    public void LoadPages(Func<string, Texture2D?> loader)
+    /// <summary>Makes the page textures once. A page whose file is missing stays empty.</summary>
+    public void LoadPages()
     {
-        for (int i = 0; i < _pageFiles.Count; i++)
+        if (_pages.Length == _pageFiles.Count) return;
+        _pages = new Texture2D[_pageFiles.Count][];
+        for (int i = 0; i < _pageFiles.Count; i++) _pages[i] = LoadPage(_pageFiles[i]);
+    }
+
+    /// <summary>
+    /// A page as stored and its larger copies. The game's letters are 15 pixels high, so a plain stretch blurs them on
+    /// any screen of today. A smooth enlargement keeps the outline where half coverage was, and <see cref="Harden"/>
+    /// makes it a clean edge again.
+    /// </summary>
+    private static Texture2D[] LoadPage(string file)
+    {
+        if (!File.Exists(file)) return [];
+        using Image? stored = Image.LoadFromFile(file);
+        if (stored is null || stored.IsEmpty()) return [];
+        var copies = new Texture2D[Sizes.Length];
+        copies[0] = ImageTexture.CreateFromImage(stored);
+        int w = stored.GetWidth(), h = stored.GetHeight(), largest = Sizes[^1];
+        using Image image = (Image)stored.Duplicate();
+        image.Convert(Image.Format.La8);
+        image.Resize(w * largest, h * largest, Image.Interpolation.Cubic);
+        byte[] data = image.GetData();
+        Harden(data);
+        image.SetData(w * largest, h * largest, false, Image.Format.La8, data);
+        for (int i = Sizes.Length - 1; i > 0; i--)
         {
-            Pages[i] ??= loader(_pageFiles[i]);
+            if (i < Sizes.Length - 1) image.Resize(w * Sizes[i], h * Sizes[i], Image.Interpolation.Bilinear);
+            copies[i] = ImageTexture.CreateFromImage(image);
+        }
+
+        return copies;
+    }
+
+    /// <summary>Grey and coverage pairs of an enlarged page: white letters whose edge is two texels wide round half coverage.</summary>
+    internal static void Harden(Span<byte> pairs)
+    {
+        Span<byte> steep = stackalloc byte[256];
+        for (int i = 0; i < 256; i++) steep[i] = (byte)Math.Clamp(((i - 127.5f) * 4f) + 127.5f, 0f, 255f);
+        for (int i = 0; i + 1 < pairs.Length; i += 2)
+        {
+            pairs[i] = 255;
+            pairs[i + 1] = steep[pairs[i + 1]];
         }
     }
 }

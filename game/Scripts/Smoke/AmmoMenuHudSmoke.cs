@@ -53,8 +53,10 @@ public sealed class AmmoMenuHudSmoke : SmokeTest
             if (snapshot.Side != HudSide.Merc || !snapshot.ShowInteractions)
                 return SmokeResult.Fail($"crate menu hidden: state={pc.GetStateName()} rows={snapshot.Interactions.Count}");
             var page = new InteractionPage(assets);
+            page.Update(new HudSnapshot { Valid = true, ShowInteractions = true, Side = HudSide.Spy }, 1f / 60f);
             for (int i = 0; i < 30; i++) page.Update(snapshot, 1f / 60f);
             page.Draw(new Vector2(1280, 720));
+            if (page.Root?.Area.Name != InteractionPage.MercPageName) return SmokeResult.Fail($"the merc's menu is {page.Root?.Area.Name}");
             for (int i = 0; i < snapshot.Interactions.Count; i++)
                 if (page.DrawList.Find($"ListChoix#{i}/Choice")?.Text != snapshot.Interactions[i])
                     return SmokeResult.Fail("replicated interaction missing from drawn menu");

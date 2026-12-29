@@ -53,6 +53,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
     private Action<HudSnapshot>? _extra;
     private ResultsScreen? _results;
     private readonly string? _captureDir = CaptureDir();
+    private bool _mercList;
 
     public const string SpectatorTestName = "hud-spectator";
     public const string TeammateNamesTestName = "hud-teammate-names";
@@ -125,7 +126,17 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
                 CheckMerc();
                 return Running();
             case 4:
-                Capture(context, "merc");
+                if (!_mercList)
+                {
+                    Capture(context, "merc");
+                    CheckInteractionList();
+                    _mercList = true;
+                    _phase--;
+                    _wait = Settle;
+                    return Running();
+                }
+
+                Capture(context, "merc-list");
                 CheckMercEffects();
                 return Running();
             case 5:
@@ -198,7 +209,8 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         }
     }
 
-    private SmokeResult Running() => _failures.Count > 0 ? SmokeResult.Fail(string.Join("; ", _failures.Take(14))) : SmokeResult.Running;
+    /// <summary>A failed check ends the run, unless pictures of the later screens are wanted too.</summary>
+    private SmokeResult Running() => _failures.Count > 0 && _captureDir is null ? SmokeResult.Fail(string.Join("; ", _failures.Take(14))) : SmokeResult.Running;
 
     private SmokeResult Setup(SmokeContext context)
     {
