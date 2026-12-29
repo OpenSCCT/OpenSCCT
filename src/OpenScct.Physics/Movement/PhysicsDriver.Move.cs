@@ -325,6 +325,15 @@ public sealed partial class PhysicsDriver
             : Collision.LineCheck(out _, Pawn, To, From, extent, flags);
     }
 
+    /// <summary>The same for a box of its own size, with the direction the surface it meets faces.</summary>
+    public bool BodyBlocked(Pawn Pawn, FVector From, FVector To, FVector Extent, out FVector Normal)
+    {
+        System.ArgumentNullException.ThrowIfNull(Pawn);
+        bool hit = Collision.LineCheck(out FCheckResult at, Pawn, To, From, Extent, MoveTraceFlags(Pawn));
+        Normal = hit ? at.Normal : default;
+        return hit;
+    }
+
     /// <summary>
     /// Changes an actor's location without collision checks beyond the blocking test (UnrealScript SetLocation): fails,
     /// leaving it where it was, when its box would overlap something that blocks it at the new spot.

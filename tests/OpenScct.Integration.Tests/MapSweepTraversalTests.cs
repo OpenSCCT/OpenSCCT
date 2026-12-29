@@ -84,6 +84,8 @@ internal sealed class PlacedPlayer : IDisposable
             Rules = PlayRules.PlayLevel,
             HostMode = PlayHostMode.Inline,
             SimLink = link,
+            // Converted maps that are being tried out, before the ones the game installed.
+            MapRoots = Environment.GetEnvironmentVariable("SVM_CONTENT") is { Length: > 0 } content ? [System.IO.Path.Combine(content, "svmap")] : [],
         }, _clock);
         for (int i = 0; i < 1200 && (Session.LocalPawn is null || Session.ServerController?.Pawn is null ||
             Session.LocalController!.IsInState("WaitingForPawn")); i++)

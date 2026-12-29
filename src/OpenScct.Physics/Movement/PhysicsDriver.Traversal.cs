@@ -1024,6 +1024,7 @@ public sealed partial class PhysicsDriver
     [PortOf("eng:ASBasePawn::physOnVerticalPlane", Spec = "spec/native/physics-traversal.md#physonverticalplanedt-8-fence")]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-traversal.md physOnVerticalPlane rules 1 to 3; ANSWERS-physics 22")]
     [Provenance(ProvenanceKind.Decoded, "ANSWERS-moveset.md 6: the face snap is taken from the target, the top test reads the best GE only and runs wherever the pawn has a controller")]
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: climbing past a wall in front of the fence, because our bodies are upright cylinders and the original's are rounded")]
     public void physOnVerticalPlane(Pawn Pawn, float dt)
     {
         NotNull(Pawn);
@@ -1062,6 +1063,13 @@ public sealed partial class PhysicsDriver
 
             FVector delta = s + p.Acceleration * dt;
             MoveActor(p, delta, (-n).Rotation(), out FCheckResult hit);
+            if (!p.bDeleteMe && hit.bHit && s != default && (hit.Normal | n) > K.Traversal.FenceWallFacing)
+            {
+                // A wall under the fence that sticks out in front of it holds the pawn off the face. The original's
+                // rounded body slides up its edge. This upright one climbs along it until it is over the wall.
+                MoveActor(p, p.Acceleration * dt * (1f - hit.Time), (-n).Rotation(), out hit);
+            }
+
             if (!p.bDeleteMe && hit.bHit && hit.Normal.Z > K.Traversal.FenceLandZ)
             {
                 (p.Controller as IPhysicsEvents)?.eventMyNotifyLanded(hit.Normal, (1f - hit.Time) * dt, hit.Actor);

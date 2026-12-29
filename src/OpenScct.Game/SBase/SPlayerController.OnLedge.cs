@@ -1,4 +1,5 @@
 using OpenScct.Core;
+using OpenScct.Game.AI;
 using OpenScct.Core.Engine;
 using OpenScct.Core.Uc;
 using OpenScct.Game.Movement;
@@ -53,7 +54,20 @@ public partial class SPlayerController
             pawn.Rotation.GetAxes(out _, out FVector y, out _);
             if ((self.iMove & cMoveForward) != 0 || self.bPressedJump)
             {
-                switch (self.TestTopLedge(self.bPressedJump))
+                int top = self.TestTopLedge(self.bPressedJump);
+                if (top == 0 && self.Player is not AiViewport && Crawling.FitsAboveLedge(pawn, out float up))
+                {
+                    pawn.ChangeEnumAction(SBasePawn.SA_TOPLEDGECROUCH);
+                    pawn.vMoveAfterRM.Z += up - SBasePawn.C_LEDGE_UPCR_Z;
+                    self.bPressedJump = false;
+                    self.bCrouchWithRoll = false;
+                    self.bUsing = 0;
+                    self.eventChangeState(MovementStateNames.TopLedgeCrouch);
+                    pawn.SetCrawling(true);
+                    return;
+                }
+
+                switch (top)
                 {
                     case 4:
                         self.bCrouchWithRoll = false;

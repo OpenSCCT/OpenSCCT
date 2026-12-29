@@ -523,6 +523,9 @@ public static partial class K
         /// <summary>Fence: hits steeper than this (Normal.Z above) land.</summary>
         public const float FenceLandZ = 0.707f;
 
+        /// <summary>Fence: a hit whose normal points this much along the fence's own is a wall in front of the fence.</summary>
+        public const float FenceWallFacing = 0.7f;
+
         /// <summary>Fence: the pawn is held R + this off the face.</summary>
         public const float FenceGap = 2f;
 

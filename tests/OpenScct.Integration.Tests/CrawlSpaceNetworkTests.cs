@@ -156,7 +156,7 @@ public sealed class CrawlSpaceNetworkTests : IDisposable
     }
 
     /// <summary>The player's converted characters: SVM_CONTENT, or a checkout's own.</summary>
-    private static string? Characters() =>
+    internal static string? Characters() =>
         Environment.GetEnvironmentVariable(ContentPaths.EnvironmentVariable) is { } root && Directory.Exists(Path.Combine(root, "shared", "chars", "SPerso"))
             ? Path.Combine(root, "shared", "chars")
             : MapCatalog.CreateDefault().FindCharacterContent();

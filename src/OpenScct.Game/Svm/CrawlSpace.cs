@@ -24,6 +24,11 @@ public sealed partial class CrawlSpace : Actor
     /// <summary>uu from the floor to the ceiling.</summary>
     public float Height = 80f;
 
+    /// <summary>
+    /// The map lets spies crawl into every low opening, as Double Agent does. An actor that says so marks no space of its own.
+    /// </summary>
+    public bool bAnywhere;
+
     private FVector _axis = new(1f, 0f, 0f);
 
     protected override void SetDefaults()
@@ -46,7 +51,11 @@ public sealed partial class CrawlSpace : Actor
     {
         base.PostBeginPlay();
         _axis = new FRotator(0, Rotation.Yaw, 0).Vector();
-        if (Valid)
+        if (bAnywhere)
+        {
+            CrawlField.Install(XLevel).Anywhere = true;
+        }
+        else if (Valid)
         {
             CrawlField.Install(XLevel).Add(this);
         }
@@ -94,6 +103,9 @@ public sealed class CrawlField
     private readonly List<CrawlSpace> _spaces = [];
 
     public IReadOnlyList<CrawlSpace> Spaces => _spaces;
+
+    /// <summary>Spies crawl into every low opening of this map, marked or not (<see cref="CrawlSpace.bAnywhere"/>).</summary>
+    public bool Anywhere { get; set; }
 
     public static CrawlField Install(Level level)
     {

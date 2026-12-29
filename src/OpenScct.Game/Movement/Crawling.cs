@@ -1,6 +1,7 @@
 using System;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
+using OpenScct.Game.AI;
 using OpenScct.Game.SBase;
 using OpenScct.Game.Svm;
 using OpenScct.Provenance;
@@ -12,7 +13,7 @@ namespace OpenScct.Game.Movement;
 /// the move and the pawn, and run inside the move (<see cref="Step"/>). So the server, the owner's prediction and the
 /// replay of a correction all come to the same body without a message of their own.
 /// </summary>
-public static class Crawling
+public static partial class Crawling
 {
     [Provenance(ProvenanceKind.Decoded, "Double Agent versus Engine.u, LevelInfo: the SpyHyperCrouch capsule's radius 38 (76 high)")]
     public const float HalfHeight = 38f;
@@ -81,7 +82,7 @@ public static class Crawling
         {
             TryEnter(pc, pawn, field, ref accel, deltaTime);
         }
-        else if (!field.Contains(pawn.Feet) && FitsCrouched(pawn))
+        else if (!field.Contains(pawn.Feet) && FitsCrouched(pawn) && !GoesOnUnder(pawn, field, accel))
         {
             pawn.SetCrawling(false);
             return;
@@ -89,6 +90,11 @@ public static class Crawling
 
         if (pawn.IsCrawling && pawn.Physics == EPhysics.PHYS_Walking)
         {
+            if (field.Anywhere)
+            {
+                OntoSill(pawn, accel);
+            }
+
             float most = FullRequest(pawn);
             if (accel.SizeSquared() > most * most)
             {
@@ -172,6 +178,11 @@ public static class Crawling
             }
 
             return;
+        }
+
+        if (field.Anywhere && pc.Player is not AiViewport)
+        {
+            TryEnterAnywhere(pawn, push, ref accel, deltaTime);
         }
     }
 

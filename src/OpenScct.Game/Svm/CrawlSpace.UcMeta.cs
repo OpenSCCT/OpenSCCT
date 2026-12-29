@@ -25,6 +25,7 @@ public sealed partial class CrawlSpace
                 Prop("Length"),
                 Prop("Width"),
                 Prop("Height"),
+                new("bAnywhere", "bool", UcPropertyKind.Bool, Edit, 1, Category, 0, 0, -1, handWritten: true),
             ],
             [],
             [],

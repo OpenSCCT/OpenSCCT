@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using OpenScct.Content.Collision;
+using OpenScct.Content;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.AI;
@@ -237,5 +238,89 @@ public sealed class CrawlSpaceTests
             var trace = new List<string>();
             Assert.True(Follow(rig, follower, goal, 25f, trace) && follower.LinksDone == 1, $"corner {corner}\n" + string.Join("\n", trace));
         }
+    }
+
+    private static void Anywhere(PawnRig rig) =>
+        rig.Level.SpawnActor(new CrawlSpace { bAnywhere = true, bNoDelete = false }, default, default);
+
+    /// <summary>On a map that lets spies crawl anywhere, an opening nobody marked works at every size the body fits.</summary>
+    [Theory]
+    [InlineData(80f, 0f, 128f)]
+    [InlineData(90f, 0f, 200f)]
+    [InlineData(100f, 0f, 128f)]
+    [InlineData(79f, 5f, 74f)]
+    [InlineData(84f, 70f, 128f)]
+    [InlineData(80f, -45f, 74f)]
+    public void AnUnmarkedOpeningIsFoundWhereTheMapAllowsIt(float height, float x, float width)
+    {
+        PawnRig rig = Scene(actor: false, height: height, x: x, width: width);
+        Anywhere(rig);
+        Assert.True(rig.SetCrouched(true));
+        int changes = 0;
+        bool was = false;
+        Run(rig, 6f, Push(), () =>
+        {
+            if (rig.Pawn.IsCrawling != was) changes++;
+            was = rig.Pawn.IsCrawling;
+        });
+        Assert.True(rig.Pawn.Location.Y > Half + 35f && !rig.Pawn.IsCrawling && rig.Pawn.bIsCrouched,
+            $"at {rig.Pawn.Location}, half height {rig.Pawn.CollisionHeight}");
+        Assert.Equal(2, changes);
+    }
+
+    /// <summary>A thin wall, a sill to crawl over, and a push that comes in at an angle.</summary>
+    [Theory]
+    [InlineData(8f, 0f, 80f, 16384)]
+    [InlineData(8f, 20f, 100f, 16384)]
+    [InlineData(100f, 30f, 112f, 16384)]
+    [InlineData(100f, 6f, 90f, 13000)]
+    public void AnUnmarkedOpeningMayHaveASillOrAThinWall(float half, float sill, float top, int yaw)
+    {
+        CollisionDataBuilder level = Floor(1200f);
+        level.AddBox(V(-1200f, -half, 0f), V(-70f, half, 400f));
+        level.AddBox(V(70f, -half, 0f), V(1200f, half, 400f));
+        level.AddBox(V(-70f, -half, top), V(70f, half, 400f));
+        level.AddBox(V(-70f, -half, -10f), V(70f, half, sill));
+        PawnRig rig = Rig(level, null, V(0f, -half - 60f, 0f));
+        Anywhere(rig);
+        Assert.True(rig.SetCrouched(true));
+        Run(rig, 6f, Push(yaw));
+        Assert.True(rig.Pawn.Location.Y > half + 35f && !rig.Pawn.IsCrawling, $"at {rig.Pawn.Location}, half height {rig.Pawn.CollisionHeight}");
+    }
+
+    [Theory]
+    [InlineData(74f, 128f, true)]
+    [InlineData(90f, 60f, true)]
+    [InlineData(80f, 128f, false)]
+    public void AnUnmarkedOpeningTooSmallOrMetStandingStaysShut(float height, float width, bool crouch)
+    {
+        PawnRig rig = Scene(actor: false, height: height, width: width);
+        Anywhere(rig);
+        if (crouch) Assert.True(rig.SetCrouched(true));
+        Run(rig, 3f, Push(), () => Assert.False(rig.Pawn.IsCrawling));
+        Assert.True(rig.Pawn.Location.Y < -Half);
+    }
+
+    /// <summary>He hangs from a vent with no room for a crouch. Pushing forward takes him in on hands and knees.</summary>
+    [Theory]
+    [InlineData(80f, true, true)]
+    [InlineData(92f, true, true)]
+    [InlineData(80f, false, false)]
+    [InlineData(70f, true, false)]
+    public void HeClimbsFromALedgeIntoALowVent(float room, bool anywhere, bool inside)
+    {
+        CollisionDataBuilder level = Floor(1200f);
+        level.AddBox(V(-300f, 100f, 0f), V(300f, 700f, 250f));
+        level.AddBox(V(-300f, 100f, 250f + room), V(300f, 700f, 900f));
+        PawnRig rig = Rig(level, Doc(Ge(0, GEKind.LG, V(-300f, 100f, 250f), V(300f, 100f, 250f))), V(0f, 60f, 0f));
+        if (anywhere) Anywhere(rig);
+        rig.Step(new PlayerInputFrame { Jump = true });
+        for (int i = 0; i < 2 * Sim.Hz && rig.Controller.GetStateName() != MovementStateNames.OnLedge; i++) rig.Step(default);
+        Assert.Equal(MovementStateNames.OnLedge, rig.Controller.GetStateName());
+        Run(rig, 0.3f, default);
+        Run(rig, 6f, Push());
+        bool isIn = rig.Pawn.Location.Y > 160f && rig.Pawn.Feet.Z > 245f;
+        Assert.True(isIn == inside && rig.Pawn.IsCrawling == inside,
+            $"at {rig.Pawn.Location} half height {rig.Pawn.CollisionHeight} in {rig.Controller.GetStateName()}");
     }
 }

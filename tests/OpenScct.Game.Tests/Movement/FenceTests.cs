@@ -43,6 +43,28 @@ public sealed class FenceTests
         Assert.Equal(EPhysics.PHYS_OnVerticalPlane, rig.Pawn.Physics);
     }
 
+    /// <summary>
+    /// Wire on a low wall that sticks out in front of it: the spy hangs with his feet a little below the wall's top. The
+    /// wall keeps him from the wire, not from climbing.
+    /// </summary>
+    [Fact]
+    public void AWallUnderTheWireDoesNotStopTheClimb()
+    {
+        CollisionDataBuilder b = Floor();
+        ushort mat = b.AddMaterial(0, CollisionMaterialFlags.Climbable);
+        b.AddBox(V(-500f, 92f, 0f), V(500f, 108f, 96f));
+        b.AddBox(V(-500f, 100f, 97f), V(500f, 102f, 415f), mat);
+        PawnRig rig = GeRig(PawnTeam.Spy, b, Doc(Ge(0, GEKind.FENCE, V(-500f, 100f, 416f), V(500f, 100f, 416f))), V(0f, -100f, 0f));
+        // Hanging as the jump leaves him: against the wall's face, 14 uu of the body under its top.
+        rig.Place(V(0f, 92f - rig.Pawn.CollisionRadius - 0.5f, 82f + rig.Pawn.CollisionHeight), new FRotator(0, 16384, 0), default, false);
+        rig.Pawn.SetPhysics(EPhysics.PHYS_OnVerticalPlane);
+        rig.Controller.eventChangeState(MovementStateNames.OnFence);
+        float z = rig.Pawn.Location.Z;
+        for (int i = 0; i < 60; i++) rig.Step(Up);
+        Assert.Equal(EPhysics.PHYS_OnVerticalPlane, rig.Pawn.Physics);
+        Assert.True(rig.Pawn.Location.Z > z + 40f, $"climbed {rig.Pawn.Location.Z - z}");
+    }
+
     [Fact]
     public void AFaceWithoutTheClimbableFlagIsNotGrabbed()
     {
