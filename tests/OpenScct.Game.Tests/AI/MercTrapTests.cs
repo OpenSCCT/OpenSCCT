@@ -43,6 +43,48 @@ public sealed class MercTrapTests
             rig.World.Step();
         }
         Assert.True(launcher.Charge == 2, $"state {rig.Controller.GetStateName()} anim {rig.Pawn.PawnAnim[SBasePawn.INTERACTCHANNEL].Sequence} charge {launcher.Charge}");
+        // Across the lane a beam, in the open what works all round.
+        (int proximity, int laser, int poison, int beam, int detector) = ((MercAi)bot.Brain!).TrapKinds;
+        Assert.Equal(!tracker && !oppositeWall ? 1 : 0, proximity);
+        Assert.Equal(!tracker && oppositeWall ? 1 : 0, laser + poison);
+        Assert.Equal((tracker && oppositeWall ? 1 : 0, tracker && !oppositeWall ? 1 : 0), (beam, detector));
         Assert.Equal(1, tracker ? rig.Controller.NbTrapMineInMapIOwn : rig.Controller.NbBasicMineInMapIOwn);
+    }
+
+    /// <summary>One who is told to leave mines alone places none.</summary>
+    [Fact]
+    public void AMercWithoutLikingForMinesPlacesNone()
+    {
+        var geometry = Floor();
+        geometry.AddBox(V(45, -1000, 0), V(85, 1000, 300));
+        var rig = Rig(geometry, null, V(0, 0, 0), PawnTeam.Merc, yaw: 0);
+        OpenScct.Game.Equipment.PawnGadgets.RegisterNotifies(rig.Level);
+        var world = World(rig, V(-400, -640, -100), V(0, 640, 400));
+        rig.Level.SpawnActor(new SComputerObjectiveTrigger { bStatic = false, bNoDelete = false,
+            bCollideActors = false, bBlockPlayers = false }, V(-150, 150, 90), default);
+        var launcher = new SGadMultiMinesLauncher();
+        rig.Level.SpawnActor(launcher, rig.Pawn.Location, default);
+        launcher.GiveTo(rig.Pawn);
+        launcher.Charge = 3;
+        var bot = new AiController(world, rig.Controller, AiDifficulty.For(AiSkill.Normal).With(AiTraits.None.With(AiTrait.Traps, 0)), 0);
+        for (int i = 0; i < 4 * Sim.Hz; i++)
+        {
+            bot.Tick();
+            rig.World.Step();
+        }
+
+        Assert.Equal(3, launcher.Charge);
+    }
+
+    /// <summary>The game's maps have places where spies come down among the mercs, and a merc can stand at each.</summary>
+    [Theory]
+    [InlineData("FAC05")]
+    [InlineData("BNK11")]
+    public void MapsHaveWaysIn(string map)
+    {
+        using BotScene s = BotScene.Start(map: map);
+        Assert.NotEmpty(s.World.WaysIn);
+        Assert.All(s.World.WaysIn, way => Assert.True(s.World.MercNav.NearestNode(way, 0f) >= 0));
+        Assert.True(s.World.WayInNear(s.World.WaysIn[0], 1f));
     }
 }
