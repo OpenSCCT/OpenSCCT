@@ -107,7 +107,7 @@ public partial class SPlayerController
             switch (pawn.SelectedGadget)
             {
                 case SGadGrenLauncher grenade when grenade.CanQuickLaunch &&
-                    (grenade.Charge > 0 || GadgetWorld.CurLevelIsTutorial(pawn)) && (!pawn.bIsCrouched || pawn.CanUnCrouch()):
+                    (grenade.Charge > 0 || GadgetWorld.CurLevelIsTutorial(pawn)):
                     self.bUnCrouchAndUnDraw = 1;
                     self.bQuickGadgetQuery = true;
                     pawn.ChangeEnumAction(SBasePawn.SA_SHL_P_STOP, true);

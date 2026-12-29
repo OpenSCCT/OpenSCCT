@@ -447,7 +447,7 @@ public partial class SPlayerController
     [Provenance(ProvenanceKind.Decoded, "PlayerTick fire mode hold time 0.5 s")]
     private const float FireModeHoldTime = 0.5f;
 
-    /// <summary>The spy's request to stand up and holster (input-and-rotation.md rule 9).</summary>
+    /// <summary>The spy's request to stand up and holster (input-and-rotation.md rule 9), and the quick throw that waits for it.</summary>
     private void UnCrouchAndUnDraw(SBasePawn pawn)
     {
         if (pawn is SPAWNDEFENSE)
@@ -466,7 +466,16 @@ public partial class SPlayerController
             return;
         }
 
-        if (pawn.bIsCrouched)
+        if (pawn.bIsCrouched && pawn.WeaponLoaded == 0 && bQuickGadgetQuery)
+        {
+            // OpenSCCT: the original stands up for a quick throw. Here he stays down, and throws once he is settled there.
+            if (StateNode is s_PlayerWalkingCr0H)
+            {
+                bUnCrouchAndUnDraw = 0;
+                MovementService.HooksOf(this).LaunchQuickGadget(this);
+            }
+        }
+        else if (pawn.bIsCrouched)
         {
             bCrouchWithRoll = false;
         }

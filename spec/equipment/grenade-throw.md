@@ -206,6 +206,11 @@ stateDiagram-v2
 - `ThrowGren` is replaced by Reloaded.Core.dll in the live game (rva 0x23c80): Reloaded simulates grenades on the
   server and fixes the "grenade at the merc's feet" desync when the host runs at a higher frame rate.
 
+### Quick launch from a crouch (intentional OpenSCCT deviation)
+The original stands a crouched spy up before the quick launch, and refuses it where he cannot stand (rules 5 and 6).
+OpenSCCT plays the throw's upper-body clip over the crouch: he stays down and may throw under a low ceiling. While he is
+still going down, the throw waits until he is settled. A crawling spy cannot throw.
+
 ### Server checks (intentional OpenSCCT deviation)
 For a remote thrower the server clamps the force to the weakest and hardest throw the gadget allows. The grenade must
 start within 200 uu of a place where he stood in the last second. A start inside a wall moves back towards his eye.

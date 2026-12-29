@@ -148,6 +148,8 @@ public sealed class QuickChoiceTests
                 seen.Add(s);
             }
 
+            // A crouched spy stays down for the whole throw.
+            Assert.Equal(crouched, rig.Pawn.bIsCrouched);
             thrown = Count<SProjSmoke>(rig) > 0;
         }
 

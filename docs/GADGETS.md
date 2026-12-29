@@ -33,7 +33,7 @@ slots comes from the team (`STeamInfo.iNBGadgets`), which login copies from the 
 | 1 to 4 (`SelectGadget n`) | the slot's gadget, loaded | `SPlayerController.SelectGadget`, `PawnInventory.SelectSlot` |
 | wheel | next / previous with the default mouse setting, else run / walk | `WheelUp`, `WheelDown` |
 | Alt-fire | grenades: hold to charge, release to throw; any other gadget: `Use(1)` when the muzzle is clear | `SPlayerController.AltFire` |
-| `GadgetQuickChoice 0/1` (spy, holstered) | stand up if crouched, then throw the slot's grenade at the feet; 2 s between quick throws, none in the first 2 s of play | `MarioGadgetQuickChoice`, `EquipmentMovementHooks.LaunchQuickGadget`, `RealGadgetQuickLaunch` |
+| `GadgetQuickChoice 0/1` (spy, holstered) | throw the slot's grenade at the feet, standing or crouched (the original stands him up first; OpenSCCT lets him stay down, also under a low ceiling, but not while he crawls); 2 s between quick throws, none in the first 2 s of play | `MarioGadgetQuickChoice`, `EquipmentMovementHooks.LaunchQuickGadget`, `RealGadgetQuickLaunch` |
 
 Refills: the ammo crate refills the rifle (and a Sabotage bomb), never gadgets ([spec/equipment/ammo-stock.md](../spec/equipment/ammo-stock.md)). A spy
 who picks up another spy's sticky cam gets one charge back (`ReloadStickyCam`); removing a mine from the mine menu

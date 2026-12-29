@@ -664,7 +664,7 @@ public partial class SPlayerController
 
     /// <summary>
     /// The unarmed walking states' quick gadget (grenade-throw.md rule 5): a grenade with charges asks the walking
-    /// state to stand and holster before the quick throw; the cloak toggles.
+    /// state for the quick throw; the cloak toggles. OpenSCCT: a crouched spy throws crouched, also under a low ceiling.
     /// </summary>
     [Uc("SBase.SPlayerController.s_PlayerWalkingMario.GadgetQuickChoice", Sha1 = "f646de2e2ab9c9bb7d531ba40c00ba60a3960ba9")]
     [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.GadgetQuickChoice", Spec = "spec/equipment/grenade-throw.md#rules")]
@@ -706,7 +706,7 @@ public partial class SPlayerController
         switch (spy.SelectedGadget)
         {
             case SGadGrenLauncher grenade when grenade.CanQuickLaunch && (grenade.Charge > 0 || grenade.Charge == K.UnlimitedCharge) &&
-                (!spy.bIsCrouched || spy.CanUnCrouch()):
+                !spy.IsCrawling:
                 bUnCrouchAndUnDraw = 1;
                 bQuickGadgetQuery = true;
                 break;
