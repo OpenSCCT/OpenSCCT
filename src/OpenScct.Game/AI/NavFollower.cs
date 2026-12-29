@@ -414,6 +414,15 @@ public sealed partial class NavFollower
 
     private readonly HashSet<int> _openWays = new();
 
+    /// <summary>When each of those ways was last among them.</summary>
+    private readonly Dictionary<int, float> _waySeen = new();
+
+    /// <summary>
+    /// A way must have been gone this long (s) to be news again. A door that people keep opening comes and goes with the
+    /// walker's distance to it: he turned back for it, turned round again, and climbed one ladder for half a minute.
+    /// </summary>
+    private const float WayNewsSeconds = 20f;
+
     /// <summary>No whole way to the goal was known: the path leads to a place near it.</summary>
     public bool Partial => _partial;
 
@@ -423,8 +432,14 @@ public sealed partial class NavFollower
     /// <summary>The ways through doors that stand open now and that this walker reaches in time, though they do not open for him (<see cref="DoorAi"/>).</summary>
     internal void TakeOpen(IReadOnlyList<int> ways)
     {
+        float now = _world.Now;
+        foreach (int way in ways)
+        {
+            NewWay |= !_waySeen.TryGetValue(way, out float seen) || now - seen > WayNewsSeconds || now < seen;
+            _waySeen[way] = now;
+        }
+
         if (_openWays.SetEquals(ways)) return;
-        foreach (int way in ways) NewWay |= !_openWays.Contains(way);
         _openWays.Clear();
         _openWays.UnionWith(ways);
         NewWay &= _openWays.Count > 0;

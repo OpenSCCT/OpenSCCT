@@ -107,9 +107,21 @@ public sealed partial class SpySecurity
         }
     }
 
-    /// <summary>A chaff that falls from his hand <paramref name="along"/> uu farther on locks the device.</summary>
-    private static bool InReach(Pawn pawn, FVector direction, float along, SBasicGamePlayObject device) =>
-        (NavFollower.Feet(pawn) + direction * along - device.Location).SizeSquared() < ChaffReach * ChaffReach;
+    /// <summary>Emitters this near to each other (uu) guard the same way: one chaff has to lock them all.</summary>
+    private const float SameWay = 100f;
+
+    /// <summary>A chaff that falls from his hand <paramref name="along"/> uu farther on locks the device, and the beams beside it.</summary>
+    private bool InReach(Pawn pawn, FVector direction, float along, SBasicGamePlayObject device) =>
+        LocksAll(NavFollower.Feet(pawn) + (direction * along), device, _known);
+
+    internal static bool LocksAll(FVector burst, SBasicGamePlayObject device, IReadOnlyList<SBasicGamePlayObject> known)
+    {
+        if ((burst - device.Location).SizeSquared() >= ChaffReach * ChaffReach) return false;
+        foreach (SBasicGamePlayObject other in known)
+            if (other is SLaserTrigger && !ReferenceEquals(other, device) && (other.Location - device.Location).SizeSquared() < SameWay * SameWay &&
+                Active(other) && (burst - other.Location).SizeSquared() >= ChaffReach * ChaffReach) return false;
+        return true;
+    }
 
     /// <summary>
     /// The quick chaff for a device whose coverage begins <paramref name="ahead"/> uu on: dropped now, or a little nearer
@@ -119,7 +131,9 @@ public sealed partial class SpySecurity
     {
         if (device is not (SLaserTrigger or SVolumetricSensor or SMineLaser) || !bot.Gadgets.QuickChaffReady(now, out int charges)) return Chaffed.No;
         float speed = pawn.Velocity.Size();
-        bool here = InReach(pawn, direction, MathF.Min(speed * 0.4f, MathF.Max(0f, ahead - 40f)), device);
+        // He runs on while it leaves his hand only when it bursts before he gets there. Otherwise he stands.
+        bool runs = ahead >= speed * QuickBurstSeconds;
+        bool here = InReach(pawn, direction, runs ? speed * 0.4f : 0f, device);
         if (!here && (ahead <= 60f || !InReach(pawn, direction, ahead - 60f, device))) return Chaffed.No;
         if (!needed)
         {
@@ -133,7 +147,7 @@ public sealed partial class SpySecurity
         }
 
         if (!here) return Chaffed.Nearer;
-        bot.Gadgets.DropChaff(device, ahead >= speed * QuickBurstSeconds, now);
+        bot.Gadgets.DropChaff(device, runs, now);
         return Chaffed.Thrown;
     }
 

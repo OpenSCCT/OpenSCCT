@@ -379,6 +379,8 @@ side when a body of that side can stand in one of its sensors before that face.
 - **A door that somebody else opened** is a way for as long as it stands open. A bot knows the map, so it needs no line
   of sight. What counts is whether its run gets there before the door shuts (`TimeLeft`), as far as 6 s away. The route
   is then looked for again. A door that stays open, or has stood open for 10 s, is open to everybody's plans.
+  Such a door is news once. It is not looked at again until it has been out of the question for 20 s: a spy on OrphE's
+  ladder at (-1216, 1433) had the door within reach at the top and not at the bottom, and turned round at both ends.
 - A door is asked for from the side the bot stands on. A keypad on one face leaves the way from the other face shut.
 - With a mate at the door's switch the bot waits for him instead of pressing as well (`Phase.Queue`).
 - A jump through a door is shut together with the door.
@@ -552,7 +554,9 @@ for 10 s. A spy with chaff in his kit uses it in two ways:
 
 - **Dropped at the feet** (the quick launch) when the coverage is up to 180 to 400 uu ahead and the burst would reach the
   emitter from here or from a few steps on. He runs on if the beam is far enough away for the burst to come first. Otherwise
-  he stands until it has. He always takes it when the pistol is the wrong tool: a merc could see him aim, the energy is
+  he stands until it has, and the burst is counted from where he stands. Emitters within 100 uu of each other have to be
+  in reach together: OrphE has two one above the other, and a burst that took only one let the other lock the flags. He
+  always takes it when the pistol is the wrong tool: a merc could see him aim, the energy is
   short, there is no shot, two emitters stand together, or it is a laser mine. In all other cases he takes it by a roll of
   0.6 times his gadget skill, and keeps the last charge. Running from a merc he drops one on the run.
 - **Fired from the gun** at the first beam 450 to 1500 uu along his route, with no merc who could see him. The fuse burns
@@ -1298,8 +1302,32 @@ rounds each) they were locked 2.3 instead of 3.9 times, with 22 wins instead of 
 predate the grenades that follow a Shocker hit. Chaff only for the spies who happened to be dealt it hardly changed the locks
 (1.0 a round), which is why every spy brings it to those maps.
 
+Why OrphE and PolaE stay hard for the spies:
+
+- **OrphE** has three stages in a row: any bomb, then any terminal, then a flag carried to a drop zone far outside. Without
+  mercs the bots always win, but take about 300 s (74 s on MounE, 119 s on PolaE). With Hard mercs half the rounds never
+  reached the last stage, and the spies' lives were mostly gone by then.
+- **PolaE** has a moon (`Light13074`, level 0.36) that lights the whole map, indoors too. No place is dark: a Hard merc
+  first sees a spy from 1546 uu, against 722 to 859 uu on KrauE, MounE and OrphE.
+
+Two faults of the bots cost time there and are fixed: turning back for a door that comes and goes (see "Doors with a
+sensor") and a chaff that takes only one of two beams (see "Chaff against beams"). On OrphE without mercs the last stage
+fell from 167 to 140 s and the flags were locked for 3 s of it instead of 19. Fresh seeds, Normal, the ten maps with beams,
+160 rounds each:
+
+| | Before | Door fix | Both |
+|---|---:|---:|---:|
+| Spies win | 56 | 56 | 73 |
+| Alarms that locked objectives, a round | 3.6 | 3.9 | 3.1 |
+| Chaffs that missed their beam, all rounds | 86 | 102 | 50 |
+
+The wins are at the edge of chance. On Hard, 48 rounds a map, the two fixes together with the moonlight change below won
+5 rounds on OrphE and 12 on PolaE, against 5 and 10 before.
+
 Tried and dropped: spies who keep away from where a mate has just died (15 of 104 wins with it, 15 of 104 without), and
-spies who creep within earshot of a merc they believe near (fewer objectives).
+spies who creep within earshot of a merc they believe near (fewer objectives). Spies who stick to one kind of target on
+PolaE (5 of 24 against 4 of 24). A moon that counts a third for how well a spy shows: no clear gain on PolaE (12 of 48
+against 10 of 48), and ShadD, which has a weaker moon of that kind, went from 5 of 8 to 1 of 8.
 
 Each map had 56 rounds, all three difficulties together. Bots with human opponents have not been
 measured.
