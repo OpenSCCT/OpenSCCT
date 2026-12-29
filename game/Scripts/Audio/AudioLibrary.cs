@@ -117,10 +117,18 @@ public sealed class AudioLibrary
                            $"sounds are silent (python -m svmbuild audio-map --maps {System.IO.Path.GetFileName(mapFolder)})");
         }
 
+        foreach (string step in SilentSteps) lib._sounds.Remove(step);
         lib.ReadAnimationPack(System.Environment.GetEnvironmentVariable("SVM_ANIMATION_PACK"));
         lib.ReadAnimationPack(mapFolder);
         return lib;
     }
+
+    /// <summary>
+    /// Crouched and walking steps make no sound. The versus game's own Sound_Persos.uax has neither of them, and players
+    /// and bots rely on it. The packages of a Steam copy do have them, so a library made from those must not bring them in.
+    /// </summary>
+    private static readonly string[] SilentSteps =
+        ["Sound_Persos.FootSteps.SW_FootCrouch", "Sound_Persos.FootSteps.SW_FootWalk"];
 
     private void ReadAnimationPack(string? folder)
     {

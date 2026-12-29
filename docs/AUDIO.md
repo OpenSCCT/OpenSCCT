@@ -283,8 +283,9 @@ back, 11 to 15 starts a run, each one after a rule-15 loss; a bare count of 20 f
 ## Findings
 
 - `SBase.u` imports `Sound_Persos.FootSteps.SW_FootCrouch` and `SW_FootWalk`, which `Sound_Persos.uax` does not
-  have: the original plays nothing for crouched and walking steps (only `SW_FootRun` exists). The rewrite keeps the
-  calls; the library has no such sounds, so they are silent too.
+  have: the original plays nothing for crouched and walking steps (only `SW_FootRun` exists). The packages of a Steam
+  copy do have both. A library made from them once made crouched steps audible. The rewrite keeps the calls and
+  `AudioLibrary.Load` leaves the two sounds out, whatever the library was made from.
 - Random lists often leave part of the 10,000 roll empty (Ra_Chien 70 %, RA_matos_Run_Def has `Remove` entries):
   those triggers play nothing, as in the original.
 - More sounds the ports call that no package of the reference install has, so silent in the original too:

@@ -94,6 +94,11 @@ public sealed class AudioSmoke : SmokeTest
             return SmokeResult.Fail("the map's audio.json has no zones");
         }
 
+        if ((_library.Find("Sound_Persos.FootSteps.SW_FootCrouch") ?? _library.Find("Sound_Persos.FootSteps.SW_FootWalk")) is { } heard)
+        {
+            return SmokeResult.Fail($"{heard.Path} can be heard: crouched and walking steps are silent");
+        }
+
         if (AudioPlaybackChecks.Verify(context.Tree.Root, _library) is { } playbackProblem)
             return SmokeResult.Fail(playbackProblem);
 
