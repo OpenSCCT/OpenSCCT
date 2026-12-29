@@ -59,6 +59,57 @@ public sealed class NavRerouteTests
     }
 
     [Fact]
+    public void ASpyDoesNotPushAtAWallForSeconds()
+    {
+        PawnRig rig = Rig(WithMover(-150f, 150f), null, V(0f, -200f, 0f));
+        Mover door = Bind(rig);
+        AiWorld world = World(rig, Min, Max);
+        var follower = new NavFollower(world, spy: true);
+        Assert.True(follower.SetGoal(rig.Pawn, V(0f, 250f, 0f)));
+        // He takes it for open and runs at it.
+        door.KeyNum = door.PrevKeyNum = 1;
+        rig.Step(default);
+        Assert.True(follower.SetGoal(rig.Pawn, V(0f, 250f, 0f)));
+        Assert.DoesNotContain(follower.Path, s => MathF.Abs(s.Point.X) > 150f);
+        float still = 0f, longest = 0f;
+        for (int i = 0; i < 3 * Sim.Hz; i++)
+        {
+            Drive(rig, follower, world);
+            still = rig.Pawn.Velocity.Size() < 20f ? still + (1f / Sim.Hz) : 0f;
+            longest = MathF.Max(longest, still);
+        }
+
+        Assert.True(longest < 1.2f, $"He stood {longest:F1} s at the wall.");
+    }
+
+    [Fact]
+    public void ASpyWhoFallsOffHisWayPlansFromTheFloorHeIsOn()
+    {
+        CollisionDataBuilder level = Floor();
+        level.AddBoxHullCollider(ColliderKind.Brush, "Block", CollisionDataBuilder.WorldFlags, V(-300f, -300f, 0f), V(0f, 300f, 200f));
+        PawnRig rig = Rig(level, null, V(-150f, -250f, 200f));
+        AiWorld world = World(rig, Min, Max);
+        var follower = new NavFollower(world, spy: true);
+        FVector goal = V(300f, 250f, 0f);
+        Assert.True(follower.SetGoal(rig.Pawn, goal));
+        Assert.True(follower.Path[1].Point.Z > 150f, "The way does not start on the block.");
+        for (int i = 0; i < 6; i++) Drive(rig, follower, world);
+        Assert.True(rig.Pawn.SetLocation(V(80f, -250f, rig.Pawn.CollisionHeight + 3f)));
+        for (int i = 0; i < 30; i++) Drive(rig, follower, world);
+        Assert.True(follower.Path[Math.Min(follower.NextIndex, follower.Path.Count - 1)].Point.Z < 60f, "He still heads for the top of the block.");
+    }
+
+    private static void Drive(PawnRig rig, NavFollower follower, AiWorld world)
+    {
+        NavCommand c = follower.Steer(rig.Pawn, world.Now, rig.Controller.Rotation.Yaw & 0xFFFF, sneak: false);
+        rig.Step(new PlayerInputFrame
+        {
+            BT_Up = c.Keys.BT_Up, BT_Left = c.Keys.BT_Left, BT_Right = c.Keys.BT_Right, FastSpeed = c.Keys.FastSpeed,
+            View = c.Yaw is { } yaw ? new FRotator(0, yaw, 0) : null,
+        });
+    }
+
+    [Fact]
     public void AShutDoorCostsMoreThanAShortWayRound()
     {
         PawnRig rig = Rig(WithMover(-150f, 150f), null, V(0f, -200f, 0f), PawnTeam.Merc);

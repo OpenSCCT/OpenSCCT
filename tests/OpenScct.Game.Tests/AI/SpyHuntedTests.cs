@@ -35,6 +35,24 @@ public sealed class SpyHuntedTests
     }
 
     [Fact]
+    public void ASpyRunsFromAMercWhoNoticedHimFromBehind()
+    {
+        using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert) with { GadgetUse = 0f, MeleeUse = 0f }, seed: 7);
+        Assert.True(s.Pair(700f, 1200f, 7), "No place for the two.");
+        SBasePawn spy = s.Spy.Pawn!;
+        // His back to the merc, who stands still and makes no sound.
+        Assert.True(s.Put(s.Spy, spy.Location - new FVector(0f, 0f, spy.CollisionHeight), NavFollower.YawTo(s.Merc.Pawn!.Location, spy.Location)));
+        s.Step(0.3f);
+        Assert.False(((SpyAi)s.Spy.Brain!).Hunted);
+        s.Release(s.Spy);
+        Assert.True(s.Until(() =>
+        {
+            s.Seen();
+            return ((SpyAi)s.Spy.Brain!).Hunted && NavFollower.Horizontal(spy.Velocity) > 200f;
+        }, 2f), "He did not run.");
+    }
+
+    [Fact]
     public void ASpyRunsOutOfTheBlastOfAFrag()
     {
         using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(AiSkill.Expert) with { GadgetUse = 0f, MeleeUse = 0f }, seed: 5);

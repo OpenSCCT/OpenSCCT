@@ -92,7 +92,7 @@ public sealed partial class SpyAi
                 _hasHideSpot = true;
                 there = AtHideSpot;
             }
-            else if ((!_hasHideSpot || there && open) && StepAway(threatEye) is { } step)
+            else if ((!_hasHideSpot || there && open) && (StepAway(threatEye) ?? (hunted ? Farther(threatEye) : null)) is { } step)
             {
                 // The sweep that says where he can walk is under way: a few steps out of the line meanwhile.
                 _hideSpot = step;
@@ -144,6 +144,31 @@ public sealed partial class SpyAi
         (_threat is not null ? Bot.Memory.Find(_threat) : Bot.Memory.Best()) is { } on && now - on.Time < 1f &&
         (on.Velocity | (Pawn.Location - on.Position).SafeNormal()) > SpyGadgetK.ClosingSpeed;
 
+    /// <summary>No cover and no straight way out of here: with a merc after him he still does not stand and wait, he runs on.</summary>
+    private FVector? Farther(FVector threatEye)
+    {
+        List<int> nodes = NodesAround(Pawn.Location, SpyAiK.HideRange);
+        FVector? best = null;
+        float bestScore = float.MaxValue;
+        FVector toThreat = (threatEye - Pawn.Location).SafeNormal();
+        bool blocked = World.Now < _blockedUntil;
+        int stride = Math.Max(1, nodes.Count / 32);
+        for (int i = 0; i < nodes.Count; i += stride)
+        {
+            FVector floor = Follower.Graph.Node(nodes[i]).Floor, way = floor - Feet;
+            if (way.SizeSquared() < 150f * 150f) continue;
+            FVector to = way.SafeNormal();
+            float score = -(floor - threatEye).Size() / 400f + SvmMath.Max(0f, to | toThreat) * 2f +
+                (blocked && (to | _blockedWay) > 0.5f ? 1.5f : 0f);
+            if (score < bestScore && World.LineOpen(threatEye, floor + new FVector(0f, 0f, 60f))) score += 2f;
+            if (score >= bestScore) continue;
+            bestScore = score;
+            best = floor;
+        }
+
+        return best;
+    }
+
     private bool _fromFrag;
     private FVector _progressFrom;
     private float _progressFromAt = -100f;
@@ -176,7 +201,7 @@ public sealed partial class SpyAi
     /// <summary>Against something on the run to cover: another place, not that way.</summary>
     private void WatchProgress(float now, bool moving)
     {
-        if (!moving || Pawn.Physics != EPhysics.PHYS_Walking || now - _progressFromAt > 2f || now < _progressFromAt ||
+        if (!moving || !NavFollower.OnHisFeet(Pawn) || now - _progressFromAt > 2f || now < _progressFromAt ||
             NavFollower.Horizontal(Pawn.Location - _progressFrom) > 40f)
         {
             _progressFrom = Pawn.Location;
@@ -223,6 +248,51 @@ public sealed partial class SpyAi
         if (threat is not null) _hunter = threat;
         else if (!HuntedAt(now)) _hunter = Bot.Memory.Best()?.Pawn;
         _huntedUntil = SvmMath.Max(until, _huntedUntil > now + (2f * SpyAiK.HuntSeconds) ? until : _huntedUntil);
+    }
+
+    private Pawn? _eyesOf;
+    private float _eyesFrom;
+
+    /// <summary>
+    /// He senses it when a merc has had him in view for a moment, also one behind him: without that he sat on in a corner, or
+    /// in his suit, while the merc took aim. From then on that merc is after him. It is the one thing about a merc he
+    /// knows without seeing or hearing it (docs/AI.md, "When a merc is after him").
+    /// </summary>
+    private void FeelEyes(float now)
+    {
+        if (Difficulty.Stealth < EvasionK.MinStealth) return;
+        Pawn? by = null;
+        float near = float.MaxValue;
+        foreach (SPAWNDEFENSE merc in World.Level.DynamicActors<SPAWNDEFENSE>())
+        {
+            if (merc.bDeleteMe || merc.Health <= 0 || DisabledFor(merc, now) > 0.5f) continue;
+            float d = (merc.Location - Pawn.Location).Size();
+            if (d < near && HasNoticed(merc, d)) (by, near) = (merc, d);
+        }
+
+        if (by is null || !ReferenceEquals(by, _eyesOf))
+        {
+            _eyesOf = by;
+            _eyesFrom = now;
+            return;
+        }
+
+        if (now - _eyesFrom < Bot.ReactionTime + ((1f - Difficulty.Stealth) * SpyAiK.EyesFeltLate)) return;
+        Bot.Memory.Report(by, by.Location, now, 0.6f, AiContactSource.Told);
+        _threat ??= by;
+        _hunter = by;
+        _huntedUntil = SvmMath.Max(_huntedUntil, now + (SpyAiK.HuntSeenSeconds * Difficulty.Stealth));
+    }
+
+    /// <summary>A bot has made him out. A person's screen cannot be read: his view rests on a spy who can be seen.</summary>
+    private bool HasNoticed(SPAWNDEFENSE merc, float distance)
+    {
+        if (merc.Controller is not { } mind) return false;
+        if (World.BotOf(mind) is { } bot) return bot.Memory.Find(Pawn) is { Visible: true, Confirmed: true };
+        FVector eye = AiSight.Eye(merc);
+        FVector to = AiSight.BodyCenter(Pawn) - eye;
+        return distance < SpyAiK.EyesRange && (to.SafeNormal() | mind.Rotation.Vector()) > SpyAiK.EyesCos && !Cloaked &&
+            World.LineOpen(eye, AiSight.BodyCenter(Pawn)) && (distance < SpyAiK.TouchNotice || World.LightOn(Pawn, eye) > EvasionK.LitLevel);
     }
 
     /// <summary>Hit since the shock began, by a merc beyond the range at which it is sure.</summary>

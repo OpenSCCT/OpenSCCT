@@ -710,6 +710,12 @@ public sealed partial class NavFollower
             return cmd;
         }
 
+        // He fell off the way: the next place is on another floor, and walking at it only ends at a wall below it.
+        if (OffTheFloor(pawn, now) && (!PlanAgain(pawn) || WantsPlan))
+        {
+            return cmd;
+        }
+
         // Stuck handling may ask for another plan as well: nothing to steer by until the owner has made it.
         if (!CheckProgress(pawn, now) || WantsPlan)
         {
@@ -857,7 +863,23 @@ public sealed partial class NavFollower
                 _sidestepSince = now;
                 _sidestepFrom = blocker;
                 _sidestepLeft = side > 0f;
+                _sidestepTurned = false;
+                _sidestepHalt = -1f;
             }
+
+            // A wall on that side: the other one, and after that the usual way out of a standstill.
+            if (_spy && pawn.Velocity.SizeSquared2D() < HaltSpeed * HaltSpeed)
+            {
+                if (_sidestepHalt < 0f) _sidestepHalt = now;
+                else if (now - _sidestepHalt > SidestepHaltSeconds)
+                {
+                    _sidestepHalt = -1f;
+                    if (_sidestepTurned) _sidestepSince = now - AiK.PawnSidestepSeconds;
+                    _sidestepTurned = true;
+                    _sidestepLeft = !_sidestepLeft;
+                }
+            }
+            else _sidestepHalt = -1f;
 
             if (now - _sidestepSince < AiK.PawnSidestepSeconds)
             {
@@ -892,7 +914,8 @@ public sealed partial class NavFollower
 
     private float _sidestepSince = -1f;
     private SBasePawn? _sidestepFrom;
-    private bool _sidestepLeft;
+    private bool _sidestepLeft, _sidestepTurned;
+    private float _sidestepHalt = -1f;
 
     /// <summary>
     /// True when a living pawn's cylinder is ahead of <paramref name="pawn"/> on the line to <paramref name="target"/>,
@@ -1080,7 +1103,7 @@ public sealed partial class NavFollower
         _steeredAt = now;
         float remaining = Remaining(pawn.Location);
         // A goal that moves starts the count of the way left again and again: standing still counts by itself.
-        bool stands = Stands(pawn.Location, now, paused);
+        bool stands = Stands(pawn.Location, now, paused) | Halted(pawn, now, paused);
         if (_progressAt < 0f || paused || remaining < _bestRemaining - 24f)
         {
             _progressAt = now;
@@ -1097,6 +1120,7 @@ public sealed partial class NavFollower
         }
 
         _standAt = -1f;
+        _haltSince = -1f;
 
         if (GiveWay(pawn, now))
         {
@@ -1339,6 +1363,19 @@ public sealed partial class NavFollower
             PlanAgain(pawn);
             return new NavCommand { Tolerance = 9000 };
         }
+        // He missed the hop or fell off on the way: pushing at the wall below it gets him nowhere.
+        if (_spy && OnHisFeet(pawn) && MathF.Abs(Feet(pawn).Z - link.Start.Z) > OtherFloor &&
+            MathF.Abs(Feet(pawn).Z - link.End.Z) > OtherFloor)
+        {
+            Trace?.Invoke($"off the {link.Kind} at {pawn.Location}: plans again from this floor");
+            _phase = TPhase.None;
+            if (TriedEnough(pawn) || !PlanAgain(pawn))
+            {
+                Fail();
+            }
+
+            return new NavCommand { Tolerance = 9000 };
+        }
         if (link.Kind == NavEdgeKind.Crawl) return TraverseCrawl(pawn, now, step, link);
         if (link.Kind == NavEdgeKind.Jump) return TraverseJump(pawn, now, viewYaw, step, link);
         var cmd = new NavCommand { Busy = true, Crouched = false, Tolerance = 9000 };
@@ -1424,7 +1461,7 @@ public sealed partial class NavFollower
                     cmd.Tolerance = d > 120f ? 6000 : 2500;
                     cmd.Keys.BT_Up = (byte)(d > 40f || Speed(pawn) < 120f ? 1 : 0);
                     cmd.Keys.FastSpeed = d > 100f;
-                    if (now - _phaseAt > 8f)
+                    if (now - _phaseAt > 8f || Halted(pawn, now, paused: false))
                     {
                         return Fail(pawn, link, step);
                     }

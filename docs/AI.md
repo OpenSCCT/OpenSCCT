@@ -436,7 +436,9 @@ every converted map.
 - Every 0.5 s a walker compares the next 40 steps with what they cost when they were planned (`AiBrain.Danger.cs`). When
   500 uu have been added for 1.5 s, another route is searched. A route is kept for 3 s at least.
 - The old path is walked until the new one is found. The same holds for a goal that moved less than 600 uu.
-- Standing in one place for 3 s counts as stuck even when the goal keeps moving. Places avoided are forgotten after 60 s.
+- Standing in one place for 3 s counts as stuck even when the goal keeps moving. For a spy who runs and does not move at
+  all it is 0.7 s, also on the way to the foot of a climb. A spy who ends up on another floor than his way (a missed hop,
+  a fall, a blow) plans again at once. A side step round a teammate that meets a wall goes to the other side. Places avoided are forgotten after 60 s.
   Earlier troubles no longer count once the walker is 300 uu further. After 6 plans in a row, or 20 for one goal, he gives up.
 - A door's switch is looked for with one sweep of 3000 uu and a few searches. It waits a tick when the budget is spent.
 
@@ -634,8 +636,12 @@ up to the threat, or through its view, costs more.
 ### Hunted (`SpyAi.Hiding.cs`, `SpyAi.Blast.cs`)
 
 A merc who hit the spy is after him for up to 8 s more, one who only noticed him for up to 4 s, both times the spy's
-stealth. It does not matter whether the spy still sees that merc. It ends early when the merc is out of action. The spy
-goes only by what he felt and saw. Where the merc is comes from his memory, as before.
+stealth. It does not matter whether the spy still sees that merc. It ends early when the merc is out of action.
+
+He also senses a merc who has had him in view for a moment, even one behind him (`FeelEyes`). It takes his reaction time,
+and up to 1.5 s more with little stealth. A bot merc counts once he has made the spy out. A person counts when his view
+rests on a spy who is lit, or near, and not cloaked. This is the one thing about a merc a spy knows without seeing or
+hearing it. It tells him where that merc is at that moment.
 
 - He does not go back to a terminal or an objective in that time. A spy with a flag runs on with it.
 - He does not creep, freeze or crouch. He runs, and he moves while he turns. Every spy on a walk does that.
@@ -645,7 +651,8 @@ goes only by what he felt and saw. Where the merc is comes from his memory, as b
   sides, and he walks the last step to it.
 - He keeps to a chosen spot while it is still cover. In a merc's line, or with him within 600 uu and coming on, he goes
   to another one at once.
-- Held up for 0.7 s, he tries another way.
+- Held up for 0.7 s, he tries another way. Time on the ground after a blow does not count.
+- With no cover and no straight way out he runs on, away from the merc, and does not wait where he is.
 - He starts no sticky cam, sensor sweep, snare or mine hack, and he breaks off one under way. Smoke, flash and chaff are
   launched on the run.
 

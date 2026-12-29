@@ -209,6 +209,50 @@ public sealed partial class NavFollower
     {
         _progressAt = -1f;
         _standAt = -1f;
+        _haltSince = -1f;
+    }
+
+    /// <summary>
+    /// A spy who runs for this long and does not move at all has something in front of him (s): longer than a change of
+    /// stance roots him, and well short of the usual count.
+    /// </summary>
+    private const float HaltSeconds = 0.7f, HaltSpeed = 20f;
+
+    /// <summary>A side step round a teammate that does not get on for this long goes the other way (s).</summary>
+    private const float SidestepHaltSeconds = 0.35f;
+
+    /// <summary>The way ahead this far above or below his feet is on another floor (uu), and the least time between two plans for it (s).</summary>
+    private const float OtherFloor = 90f, OtherFloorSeconds = 1f;
+
+    private static readonly Name NameWalking = new("s_PlayerWalking");
+    private float _haltSince = -1f, _otherFloorAt = -100f;
+
+    /// <summary>On his feet, so the keys move him: not knocked down, not in the middle of a hit, a grab or a menu.</summary>
+    internal static bool OnHisFeet(Pawn pawn) => pawn.Physics == EPhysics.PHYS_Walking &&
+        pawn is SBasePawn { bLyingOnGround: false, Controller: SPlayerController pc } && pc.IsInState(NameWalking);
+
+    private bool Halted(Pawn pawn, float now, bool paused)
+    {
+        bool pushes = _spy && !paused && pawn.Velocity.SizeSquared2D() < HaltSpeed * HaltSpeed && OnHisFeet(pawn) &&
+            pawn.Controller is SPlayerController pc && (pc.BT_Up != 0 || pc.BT_Down != 0 || pc.BT_Left != 0 || pc.BT_Right != 0);
+        if (!pushes || now < _haltSince) _haltSince = -1f;
+        else if (_haltSince < 0f) _haltSince = now;
+        return pushes && now - _haltSince > HaltSeconds;
+    }
+
+    /// <summary>A spy who walks on another floor than the next step of his way starts from (he slipped, was hit, or dropped short).</summary>
+    private bool OffTheFloor(Pawn pawn, float now)
+    {
+        if (!_spy || _phase != TPhase.None || _next >= _path.Count || !OnHisFeet(pawn) ||
+            now >= _otherFloorAt && now - _otherFloorAt < OtherFloorSeconds) return false;
+        float feet = Feet(pawn).Z;
+        NavStep step = _path[_next];
+        bool walks = step.Link < 0 && step.Kind is NavEdgeKind.Walk or NavEdgeKind.Crouch;
+        if (!walks && _next == 0 || MathF.Abs(step.Point.Z - feet) < OtherFloor ||
+            !walks && MathF.Abs(_path[_next - 1].Point.Z - feet) < OtherFloor) return false;
+        _otherFloorAt = now;
+        Trace?.Invoke($"off the way at {pawn.Location}: plans again from this floor");
+        return true;
     }
 
     /// <summary>The walker has stood in one place while it was steered, for longer than any stop of a walk takes.</summary>

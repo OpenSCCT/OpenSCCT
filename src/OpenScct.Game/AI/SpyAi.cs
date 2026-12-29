@@ -313,6 +313,7 @@ public sealed partial class SpyAi : AiBrain
         _threat = threat;
         _exposure = exposure;
         NoteHunt(now, threat, threatDistance, threatFacing, exposure);
+        FeelEyes(now);
         float myLight = World.LightOn(Pawn, threat is null ? AiSight.Eye(Pawn) + Pawn.Rotation.Vector() * 300f : AiSight.Eye(threat));
         AskForDiversion(now);
         HelpHuman(now);
@@ -2119,6 +2120,12 @@ public static class SpyAiK
 
     /// <summary>The same after the last look of a merc who had noticed him.</summary>
     public const float HuntSeenSeconds = 4f;
+
+    /// <summary>A spy without any stealth would feel a merc's eyes this much later than his reaction time (s).</summary>
+    public const float EyesFeltLate = 1.5f;
+
+    /// <summary>A person playing merc has him in view: this near (uu), and within about seven degrees of the middle of the screen.</summary>
+    public const float EyesRange = 2000f, EyesCos = 0.9925f;
 
     /// <summary>The score of keeping away while hunted, out of the merc's line: above any objective without a window.</summary>
     public const float HuntedEvade = 1f;
