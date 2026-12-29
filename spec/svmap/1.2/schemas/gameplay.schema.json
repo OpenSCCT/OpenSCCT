@@ -121,8 +121,52 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "class": {
+                "const": "Svm.CrawlSpace"
+              }
+            },
+            "required": [
+              "class"
+            ]
+          },
+          "then": {
+            "properties": {
+              "props": {
+                "$ref": "#/$defs/crawlSpaceProps"
+              }
+            }
+          }
         }
       ]
+    },
+    "crawlSpaceProps": {
+      "description": "Svm.CrawlSpace's own properties (docs/CRAWLSPACES.md); every other property is typed as for any actor. The actor's location is the middle of the space's floor.",
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/props"
+        }
+      ],
+      "properties": {
+        "Length": {
+          "description": "uu along the actor's forward axis, from mouth to mouth. Default 256.",
+          "type": "number",
+          "minimum": 32
+        },
+        "Width": {
+          "description": "uu across. Default 128.",
+          "type": "number",
+          "minimum": 70
+        },
+        "Height": {
+          "description": "uu from the floor to the ceiling. Default 80.",
+          "type": "number",
+          "minimum": 76
+        }
+      }
     },
     "conveyorProps": {
       "description": "Svm.Conveyor's own properties (conveyors.md); every other property is typed as for any actor. Only what differs from the class defaults is written.",

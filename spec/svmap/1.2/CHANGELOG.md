@@ -27,6 +27,8 @@ with the game's timing. A host serves 1.2 maps only on a build that reads 1.2 (t
 - New optional `render/outfits.json` (`svm.outfits/1`): per team the body and head slot textures, a replacement
   model (the map's glb under `render/chars/<Map>/` or a stock mesh) with its goggle placement, and the cosmetics
   policy (outfits.md).
+- New actor class `Svm.CrawlSpace`: a low space spies can crawl through (docs/CRAWLSPACES.md). A reader without it
+  keeps the actor as unported and the space stays closed.
 - New native actor class `Svm.Conveyor`: path conveyors that carry pawns and dropped objects, with their built look
   in `sim/collision.bin` and `render/world.glb`; `sim/classes.json` need not list the class (conveyors.md).
 - `sim/classes.json`: classes the map package defines itself are decoded from the package and marked
