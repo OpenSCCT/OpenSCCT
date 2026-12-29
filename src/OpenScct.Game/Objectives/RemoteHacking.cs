@@ -321,7 +321,7 @@ public static class RemoteHacking
         spy.RemoteHack = run;
         if (target is SComputerObjectiveTrigger terminal)
         {
-            terminal.AdvanceRemoteHack(spy, dt * speed);
+            terminal.AdvanceRemoteHack(spy, dt * speed * terminal.RemoteRate);
         }
         else if (target is SInterrupteur { TriggerInteraction: { } entry } panel)
         {

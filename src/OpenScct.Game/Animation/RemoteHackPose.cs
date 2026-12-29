@@ -20,6 +20,10 @@ public static class RemoteHackPose
     [Provenance(ProvenanceKind.Measured, "AimUpStSpFd2 frame 1 raises the right arm about this far")]
     private const float PitchLimit = 1.05f;
 
+    /// <summary>The part of the way up or down to the target that the head turns. The eyes do the rest.</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT's choice: far enough to look at the target without folding the neck")]
+    private const float HeadShare = 0.6f;
+
     /// <summary>One press of a finger (s): the six frames of a Palm_* clip at 30 a second.</summary>
     [Provenance(ProvenanceKind.Measured, "Palm_Index_P and its siblings: 6 frames at 30 a second")]
     private const float PressSeconds = 0.2f;
@@ -87,7 +91,11 @@ public static class RemoteHackPose
         blend = blend * blend * (3f - 2f * blend);
         // The chest is upright and square to the target. It leans a little with the aim, and the arms do the rest.
         float lean = pitch * 0.2f;
-        CrawlPose.Align(ref s, "B Spine2", "B Neck", "B L UpperArm", "B R UpperArm", Raised(f, 0.02f, 0f, 1f, lean), f.Dir(0f, 1f, 0f), blend);
+        Quaternion total = CrawlPose.Align(ref s, "B Spine2", "B Neck", "B L UpperArm", "B R UpperArm", Raised(f, 0.02f, 0f, 1f, lean), f.Dir(0f, 1f, 0f), blend);
+        total = CrawlPose.Align(ref s, "B Neck", "B Head", null, null, Raised(f, 0.25f, 0f, 1f, lean), default, blend) * total;
+        // A crouched chest straightens by a lot. The head keeps the level look of the clip and turns to the target.
+        var nod = Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(f.Forward, f.Up)), pitch * HeadShare * blend);
+        s.Turn("B Head", Quaternion.Normalize(nod * Quaternion.Conjugate(total)));
         ApplyArms(ref s, f, blend, typing, pitch * 0.8f);
     }
 

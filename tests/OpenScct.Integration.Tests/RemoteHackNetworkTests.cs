@@ -117,7 +117,9 @@ public sealed class RemoteHackNetworkTests
         Assert.True(late.State == EClientState.Joined, late.RejectReason);
         Assert.True(Copy(late).RemoteHackTarget is SComputerObjectiveTrigger, $"server {body.RemoteHackTarget}, {terminal.GetHackPercent()}%");
 
-        for (int i = 0; i < 900 && terminal.Objective is { ObjectiveTaken: false }; i++) Tick(1);
+        // However short the map's own time is, a hack from afar takes 25 s in the nearest zone.
+        Stand(300f);
+        for (int i = 0; i < 1800 && terminal.Objective is { ObjectiveTaken: false }; i++) Tick(1);
         Assert.True(terminal.Objective is { ObjectiveTaken: true }, $"{terminal.GetHackPercent()}%");
         Tick(120);
         Assert.Null(pawn.RemoteHackTarget);

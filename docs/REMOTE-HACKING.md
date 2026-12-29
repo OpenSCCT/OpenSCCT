@@ -38,8 +38,9 @@ providing you see it."
 
 ### What differs from Double Agent
 
-- **Time.** Double Agent needs 25 s for 100 % in the nearest zone (`Mission.fPercentPerSecHack` 4.0). OpenSCCT keeps the
-  computer's own time from the map, plus the host's additional hacking time. That time counts in the nearest zone.
+- **Time.** Double Agent needs 25 s for 100 % in the nearest zone (`Mission.fPercentPerSecHack` 4.0). So does OpenSCCT,
+  unless the map gives the computer a longer time by hand, which then counts. The host's additional hacking time comes on
+  top.
 - **Where progress is kept.** In Double Agent it belongs to the spy, who can go on at any terminal and has to bring the
   files home. Here it belongs to the computer, as in Chaos Theory.
 - **Under a horizontal pipe.** Double Agent allows hacking there. OpenSCCT does not yet.

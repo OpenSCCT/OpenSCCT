@@ -14,6 +14,20 @@ public partial class SComputerObjectiveTrigger
     private bool _remoteRun;
     private float _remoteRest;
 
+    /// <summary>The least a whole hack takes from the nearest zone (s), however short the map's own time by hand is.</summary>
+    [Provenance(ProvenanceKind.Decoded, "Double Agent Mission.fPercentPerSecHack 4.0: 25 s for 100 %")]
+    public const int RemoteSeconds = 25;
+
+    /// <summary>Seconds of the terminal's own time that one second of work in the nearest zone is worth.</summary>
+    public float RemoteRate
+    {
+        get
+        {
+            int extra = SGameInfo.ExtraHackSeconds(Level);
+            return DominationCaptureTime / (float)(SvmMath.Max(DominationCaptureTime - extra, RemoteSeconds) + extra);
+        }
+    }
+
     /// <summary>One or more spies hack this terminal from a distance.</summary>
     public bool RemotelyHacked => _remoteHackers.Count > 0;
 

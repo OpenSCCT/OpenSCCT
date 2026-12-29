@@ -35,7 +35,7 @@ public sealed class RemoteHackTests
     }
 
     /// <summary>A spy at the origin who faces a terminal <paramref name="distance"/> uu ahead, with a wall at y 200 to 220 beside the way.</summary>
-    private static Scene Make(float distance, bool on = true, int seconds = 10)
+    private static Scene Make(float distance, bool on = true, int seconds = SComputerObjectiveTrigger.RemoteSeconds)
     {
         var level = AiTestKit.Floor();
         level.AddBox(new FVector(-100, 200, 0), new FVector(1500, 220, 400));
@@ -82,17 +82,18 @@ public sealed class RemoteHackTests
     }
 
     [Theory]
-    [InlineData(300f, 4f)]
-    [InlineData(600f, 8f)]
-    [InlineData(1100f, 16f)]
-    public void Use_hacks_from_afar_and_nearer_is_faster(float distance, float seconds)
+    [InlineData(300f, 10, 25f)] // a map's short time by hand is not a short time from afar
+    [InlineData(300f, 40, 40f)]
+    [InlineData(600f, 10, 50f)]
+    [InlineData(1100f, 25, 100f)]
+    public void Use_hacks_from_afar_and_nearer_is_faster(float distance, int byHand, float seconds)
     {
-        Scene s = Make(distance, seconds: 4);
+        Scene s = Make(distance, seconds: byHand);
         Assert.Same(s.Terminal, RemoteHacking.FindTarget(s.Pc));
         s.Rig.Step(new PlayerInputFrame { bUsing = 1 });
         Assert.Same(s.Terminal, s.Spy.RemoteHackTarget);
         Assert.False(s.Terminal.bTriggering); // the unit goes up first
-        float took = s.Until(() => s.Objective.ObjectiveTaken, 20f);
+        float took = s.Until(() => s.Objective.ObjectiveTaken, 120f);
         Assert.InRange(took, seconds + RemoteHacking.RaiseSeconds - 0.1f, seconds + RemoteHacking.RaiseSeconds + 0.2f);
         Assert.Null(s.Spy.RemoteHackTarget);
         Assert.False(s.Terminal.bTriggering);
@@ -138,7 +139,7 @@ public sealed class RemoteHackTests
         Scene s = Make(300f);
         Assert.True(s.Pc.TryRemoteHack());
         Assert.True(s.Until(() => s.Terminal.bTriggering, 2f) >= 0f);
-        s.Until(() => false, 3.5f);
+        s.Until(() => false, 8.75f);
         Assert.InRange(s.Terminal.GetHackPercent(), 33, 37);
         PlayerInputFrame input = default;
         switch (how)
@@ -193,18 +194,18 @@ public sealed class RemoteHackTests
     [Fact]
     public void A_hack_goes_on_where_it_stopped()
     {
-        Scene s = Make(300f, seconds: 6);
+        Scene s = Make(300f);
         for (int round = 0; round < 3; round++)
         {
             Assert.True(s.Pc.AskRemoteHack(s.Terminal));
             s.Until(() => s.Terminal.bTriggering, 2f);
-            s.Until(() => false, 1.5f);
+            s.Until(() => false, 6.25f);
             Assert.True(s.Pc.AskRemoteHack(null));
             Assert.InRange(s.Terminal.GetHackPercent(), 25 * (round + 1) - 3, 25 * (round + 1) + 3);
         }
 
         Assert.True(s.Pc.AskRemoteHack(s.Terminal));
-        Assert.InRange(s.Until(() => s.Objective.ObjectiveTaken, 4f), 1.9f, 2.4f);
+        Assert.InRange(s.Until(() => s.Objective.ObjectiveTaken, 10f), 6.3f, 7.2f);
     }
 
     [Fact]
@@ -244,7 +245,7 @@ public sealed class RemoteHackTests
         s.Rig.Level.Info.LocalPlayerController = null;
         var bot = new AiController(world, s.Pc, AiDifficulty.For(AiSkill.Normal) with { DecisionNoise = 0f, GadgetUse = 0f }, 0);
         float from = 0f;
-        for (int i = 0; i < 40 * Sim.Hz && !s.Objective.ObjectiveTaken; i++)
+        for (int i = 0; i < 90 * Sim.Hz && !s.Objective.ObjectiveTaken; i++)
         {
             bot.Tick();
             s.Rig.World.Step();
