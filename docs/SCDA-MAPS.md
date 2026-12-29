@@ -17,14 +17,14 @@ drawn, lit, made solid and placed. ffmpeg is optional: with it the terminals' sc
 
 | Map | Files | Name |
 |---|---|---|
-| BLKG1 | `01\ind01_VS.sds` | Blackwing |
-| MOTG4 | `02\ind02_VS.sds` | Motorway 90 |
-| TERG5 | `03\ind03_VS.sds` | Terminus |
-| REDG6 | `04\frq01_VS.sds` | Red Diamond |
-| BOSG2 | `05\frq02_VS.sds` | Boss House |
-| DWG | `06\shp_VS.sds` | Dawn Waves |
-| USSG8 | `07\shp02_VS.sds` | USS Wisdom |
-| SLHG7 | `08\ind04_VS.sds` | Slaughterhouse |
+| SCDA_BLKG1 | `01\ind01_VS.sds` | Blackwing |
+| SCDA_MOTG4 | `02\ind02_VS.sds` | Motorway 90 |
+| SCDA_TERG5 | `03\ind03_VS.sds` | Terminus |
+| SCDA_REDG6 | `04\frq01_VS.sds` | Red Diamond |
+| SCDA_BOSG2 | `05\frq02_VS.sds` | Boss House |
+| SCDA_DWG | `06\shp_VS.sds` | Dawn Waves |
+| SCDA_USSG8 | `07\shp02_VS.sds` | USS Wisdom |
+| SCDA_SLHG7 | `08\ind04_VS.sds` | Slaughterhouse |
 
 The *Enhanced SCDA Online 2.2* build carries the same eight places under these names. Its files have the same sizes and
 differ in 16 to 144 bytes each. The converter reads the Steam files. Enhanced also has a ninth file, `KIN01_VS.sds`. It is
@@ -46,6 +46,9 @@ not in the Steam copy and is not converted.
 
 ## What is chosen here
 
+- **Each terminal's trigger moves to where it can be used.** Double Agent hacks from afar, so a terminal may hang on a wall
+  or stand on a machine. The spy here stands 64 units before the trigger, which is 76 above his floor, as in Chaos
+  Theory's own maps. `places.stands` puts the trigger so that he has room there. The model does not move.
 - **Three of the four terminals win.** Double Agent has spies carry a file from a terminal back to their insertion point.
   Story mode has nothing like it, so the drop zone is left out. A terminal takes ten seconds at the terminal itself. The
   original hacks from a distance.
@@ -67,7 +70,7 @@ Disks, crawlspaces and storeys are in `content/svmbuild/scda/recipes/<MAP>.json`
 To find them again after a change to the collision, convert the maps and run:
 
 ```powershell
-python -m svmbuild.scda.places ..\local\content\svmap DWG
+python -m svmbuild.scda.places ..\local\content\svmap SCDA_DWG
 ```
 
 Convert the map once more afterwards. The finder leaves these keys as they are, because people write them:
@@ -92,13 +95,13 @@ Convert the map once more afterwards. The finder leaves these keys as they are, 
 `local\content\svmap` and the shared content beside them:
 
 ```powershell
-$env:SVM_CONTENT = "$PWD\local\content"; $env:SVM_REACH_MAPS = "DWG"
+$env:SVM_CONTENT = "$PWD\local\content"; $env:SVM_REACH_MAPS = "SCDA_DWG"
 dotnet test tests/OpenScct.Game.Tests --filter "FullyQualifiedName~NoSideIsSealedInItsSpawn"
 ```
 
 It writes which objectives each side's bots reach to `local/test-results/ai/objective-reach.txt`. On 2026-12-29 both
 sides reached all four terminals and all twelve disks of every map.
 
-**Open: bots do not play these maps properly yet.** The reach test only checks that a route exists. In one Hard match of
-240 seconds each on DWG and USSG8 (`BotMatchProbeTests`) the spies hacked nothing, no side met the other, and several
-climbs and jumps on the way failed. The cause is not known. The other six maps have had no match.
+Bots play them too. In three Hard rounds of two against two on each map (2026-12-29, 24 rounds) the spies hacked 37
+terminals and won 5 rounds. In 3 rounds they hacked none. They still get stuck now and then at their insertion points on
+Motorway 90, Terminus and Slaughterhouse, and lose time there.

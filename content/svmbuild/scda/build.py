@@ -701,7 +701,7 @@ class Builder:
         c, half, pictures = draw_floors(Columns(gameplay["actors"], collision, traversal["ges"]), levels)
         high = max(levels) + 100000.0                   # far away, so that height hardly moves a marker
         gameplay["levelInfo"]["props"].update({
-            "MapFloors": [{"FloorZ": z - 48.0, "FloorMapTexture": {"$asset": f"SCDA_{self.name}.Minimap.Floor{i}"}}
+            "MapFloors": [{"FloorZ": z - 48.0, "FloorMapTexture": {"$asset": f"{self.name}.Minimap.Floor{i}"}}
                           for i, z in enumerate(levels)],
             "SnapshotCamera": {"FOV": 2 * math.degrees(math.atan(half / (high - levels[0]))), "Position":
                                xyz((c[0], c[1], high)), "TargetDistance": high, "RotationRow0": xyz((0, 1, 0)),
@@ -732,6 +732,8 @@ class Builder:
         said("collision made")
         traversal = self.traversal()
         files = map_files(self.src)
+        from .places import Columns, stands  # noqa: PLC0415
+        self.report["terminals without a place to stand"] = stands(Columns(gameplay["actors"], collision, traversal["ges"]))
         if recipe.get("floors"):
             files.update(self._floors(gameplay, collision, traversal, recipe["floors"]))
         catalog = {k: files.pop(k) for k in list(files) if k.startswith("catalog/")}    # outside the manifest

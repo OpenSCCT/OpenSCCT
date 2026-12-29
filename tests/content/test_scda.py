@@ -5,7 +5,7 @@ import pytest
 
 from svmbuild.scda import lighting as L
 from svmbuild.scda.build import Builder, _outward
-from svmbuild.scda.places import Columns, crawl_spaces, CROUCH
+from svmbuild.scda.places import Columns, crawl_spaces, CROUCH, stands, USE_HEIGHT
 from svmbuild.writers import collision as C
 
 
@@ -79,6 +79,22 @@ def test_a_low_hole_in_a_wall_is_found_as_a_crawlspace():
     s = found[0]
     assert s["yaw"] == 0 and s["height"] == 80 and abs(s["at"][0]) <= 12 and abs(s["at"][1]) <= 20
     assert 64 <= s["length"] <= 96 and 80 <= s["width"] <= 128
+
+
+def test_a_terminal_in_a_machine_moves_to_where_its_user_can_stand():
+    """Its spot lies in a box 200 units wide, 64 units before the trigger there is no room."""
+    d = C.CollisionData(materials=[C.Material(0, 0, C.NONE)])
+    _box(d, (-1000, -1000, -32), (1000, 1000, 0))
+    _box(d, (-100, -100, 0), (100, 100, 200))
+    start = {"class": "Engine.PlayerStart", "props": {"Location": {"X": 600.0, "Y": 0.0, "Z": 80.0}, "TeamNumber": 0}}
+    t = {"class": "SBase.SComputerObjectiveTrigger", "props": {
+        "TriggerName": "Desk", "Location": {"X": 70.0, "Y": 0.0, "Z": 4.0}, "Rotation": {"Pitch": 0, "Yaw": 0, "Roll": 0}}}
+    m = Columns([start, t], C.write_collision(d), [])
+    assert stands(m) == []
+    at = t["props"]["Location"]
+    assert at["X"] + 64 > 135 and abs(at["Y"]) < 17 and at["Z"] == pytest.approx(USE_HEIGHT, abs=3)
+    t["props"]["Location"]["Z"] = 900.0
+    assert stands(m) == ["Desk"]
 
 
 def test_a_door_opens_by_its_own_measure():

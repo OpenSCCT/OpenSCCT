@@ -34,7 +34,7 @@ def add_objectives(src: MapSource, recipe: dict, add: Callable) -> list:
         yaw = a.rotation[1]
         add(f"SComputerObjectiveTrigger{i}", "SBase.SComputerObjectiveTrigger", a.export, Location=_f(a.location),
             Rotation={"Pitch": 0, "Yaw": yaw, "Roll": 0}, DominationCaptureTime=CAPTURE_TIME, TriggerName=name,
-            CollisionRadius=60.0, CollisionHeight=60.0, bCollideActors=True, Tag="SComputerObjectiveTrigger")
+            Tag="SComputerObjectiveTrigger")
         add(f"SObjective{i}", "SBase.SObjective", Location=_f(a.location),
             Triggers=[{"$actor": f"SComputerObjectiveTrigger{i}"}], ObjectiveName=name, Description=f"Terminal: {name}",
             DescriptionDEF=f"Terminal: {name}", Tag="SObjective")
@@ -59,5 +59,3 @@ def add_objectives(src: MapSource, recipe: dict, add: Callable) -> list:
             MinimumObjectives=1, GameMode=4, bChained=False, ObjectiveName="", Description="Pick up the data disks.",
             DescriptionDEF="Protect the data disks.", Tag="SMission")
     return record
-
-

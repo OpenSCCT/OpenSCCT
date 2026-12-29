@@ -312,6 +312,43 @@ def draw_floors(m: Columns, levels: List[float], size: int = 512):
     return centre, half, out
 
 
+# From Chaos Theory's own maps: how far before a terminal's trigger its user stands, and how high the trigger is over
+# that floor.
+USE_DISTANCE, USE_HEIGHT = 64.0, 76.0
+
+
+def stands(m: Columns) -> List[str]:
+    """Moves every terminal's trigger to where somebody can use it, and returns the names of those without a place.
+
+    Double Agent hacks from afar, so its terminals may hang on a wall or stand on a machine. Here the user stands right
+    before one, with room for his body. The nearest floor on the side the terminal faces wins."""
+    ok = m.room(STAND - 30, 2)
+    pts = np.stack([m.lo[0] + (m.x + .5) * CELL, m.lo[1] + (m.y + .5) * CELL, m.z], 1)
+    walk = m.graph(ok, 300.0) + m.ladders(ok) + m.climbs(ok)
+    starts = m.starts(0, ok) + m.starts(1, ok)
+    ok &= np.isfinite(dijkstra(walk, indices=starts, min_only=True)) if starts else False
+    missing = []
+    for a in m.actors:
+        if not a["class"].endswith(".SComputerObjectiveTrigger"):
+            continue
+        p = a["props"]
+        at = np.array([p["Location"][k] for k in "XYZ"])
+        yaw = p["Rotation"]["Yaw"] * np.pi / 32768
+        away = pts - at
+        far = np.hypot(away[:, 0], away[:, 1])
+        side = (away[:, 0] * np.cos(yaw) + away[:, 1] * np.sin(yaw)) / np.maximum(far, 1e-6)
+        near = np.nonzero(ok & (far > 48) & (far < 176) & (away[:, 2] > -190) & (away[:, 2] < 40))[0]
+        if not len(near):
+            missing.append(p["TriggerName"])
+            continue
+        i = near[np.argmin(far[near] + 90 * (1 - side[near]) + 0.1 * np.abs(away[near, 2]))]
+        out = away[i, :2] / far[i]
+        x, y = pts[i, :2] - out * USE_DISTANCE
+        p["Location"] = {"X": round(float(x), 2), "Y": round(float(y), 2), "Z": float(m.z[i]) + USE_HEIGHT}
+        p["Rotation"]["Yaw"] = int(round(np.arctan2(out[1], out[0]) * 32768 / np.pi)) & 0xFFFF
+    return missing
+
+
 def find(folder: Path, avoid: List[List[float]] = ()) -> dict:
     m = Columns.of(folder)
     walk = m.room(STAND - 30, 2)

@@ -18,14 +18,14 @@ from .scripts import scda_classes
 
 # Our map name: (folder, file stem, title). The retail names are the files'; ours are those of the earlier ports.
 MAPS = {
-    "BLKG1": ("01", "ind01", "Blackwing"),
-    "MOTG4": ("02", "ind02", "Motorway 90"),
-    "TERG5": ("03", "ind03", "Terminus"),
-    "REDG6": ("04", "frq01", "Red Diamond"),
-    "BOSG2": ("05", "frq02", "Boss House"),
-    "DWG": ("06", "shp", "Dawn Waves"),
-    "USSG8": ("07", "shp02", "USS Wisdom"),
-    "SLHG7": ("08", "ind04", "Slaughterhouse"),
+    "SCDA_BLKG1": ("01", "ind01", "Blackwing"),
+    "SCDA_MOTG4": ("02", "ind02", "Motorway 90"),
+    "SCDA_TERG5": ("03", "ind03", "Terminus"),
+    "SCDA_REDG6": ("04", "frq01", "Red Diamond"),
+    "SCDA_BOSG2": ("05", "frq02", "Boss House"),
+    "SCDA_DWG": ("06", "shp", "Dawn Waves"),
+    "SCDA_USSG8": ("07", "shp02", "USS Wisdom"),
+    "SCDA_SLHG7": ("08", "ind04", "Slaughterhouse"),
 }
 DRAW_STATIC_MESH = 8
 
