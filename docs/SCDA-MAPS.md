@@ -54,7 +54,8 @@ not in the Steam copy and is not converted.
   Story mode has nothing like it, so the drop zone is left out. A terminal takes ten seconds at the terminal itself. The
   original hacks from a distance.
 - **Disk Hunt.** Double Agent has no disks. Each map gets twelve, on floors a mercenary can walk to, as far apart as
-  possible and away from the spawns.
+  possible and away from the spawns. They hang on the mission itself, as in Chaos Theory's maps: the game
+  counts and activates only those. Bots took five of them in one Hard round on Dawn Waves (2026-12-29).
 - **Crawlspaces.** Double Agent marks none: its spies crawl into any low opening. The converter's place finder looks for
   straight passages between 76 and 103 units high that save a detour, and writes them as `Svm.CrawlSpace`. A pack with
   crawlspaces has format 1.2.

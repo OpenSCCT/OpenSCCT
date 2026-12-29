@@ -52,10 +52,8 @@ def add_objectives(src: MapSource, recipe: dict, add: Callable) -> list:
         zone = int(src.world.zone_of([[p[0], p[1], p[2]]])[0])
         record.append({"kind": "disk", "name": area(src, zone, names), "from": "chosen", "at": list(p)})
     if disks:
-        add("SObjectiveDisks", "SBase.SObjective", Location=_f(disks[0]), ObjectiveName="Data disks", Tag="SObjective",
-            Triggers=[{"$actor": f"SDisk{i}"} for i in range(len(disks))], Description="Pick up the data disks.",
-            DescriptionDEF="Protect the data disks.")
-        add("SMissionDisks", "SBase.SMission", Location=_f(disks[0]), Objectives=[{"$actor": "SObjectiveDisks"}],
-            MinimumObjectives=1, GameMode=4, bChained=False, ObjectiveName="", Description="Pick up the data disks.",
-            DescriptionDEF="Protect the data disks.", Tag="SMission")
+        # The disks hang on the mission itself, as in Chaos Theory's maps. Only those does the game count and put in play.
+        add("SMissionDisks", "SBase.SMission", Location=_f(disks[0]), MinimumObjectives=min(10, len(disks)), GameMode=4,
+            Triggers=[{"$actor": f"SDisk{i}"} for i in range(len(disks))], bChained=False, ObjectiveName="Disk Hunt",
+            Description="Pick up the data disks.", DescriptionDEF="Protect the data disks.", Tag="SMission")
     return record

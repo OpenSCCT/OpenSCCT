@@ -4,8 +4,10 @@ import numpy as np
 import pytest
 
 from svmbuild.scda import lighting as L
+from svmbuild.scda import objectives
 from svmbuild.scda.build import Builder, _outward
 from svmbuild.scda.places import Columns, crawl_spaces, CROUCH, stands, USE_HEIGHT
+from svmbuild.svmap import derive_mission_tree
 from svmbuild.writers import collision as C
 
 
@@ -95,6 +97,27 @@ def test_a_terminal_in_a_machine_moves_to_where_its_user_can_stand():
     assert at["X"] + 64 > 135 and abs(at["Y"]) < 17 and at["Z"] == pytest.approx(USE_HEIGHT, abs=3)
     t["props"]["Location"]["Z"] = 900.0
     assert stands(m) == ["Desk"]
+
+
+def test_disks_hang_on_the_mission_itself(monkeypatch):
+    """The game counts and activates a Disk Hunt mission's own triggers, never those of an objective below it."""
+    class World:
+        def zone_of(self, _):
+            return [0]
+
+    class Source:
+        world, zones, title = World(), [], "Test"
+
+        def of(self, _):
+            return []
+
+    monkeypatch.setattr(objectives, "zone_names", lambda src: [])
+    out = []
+    objectives.add_objectives(Source(), {"disks": [[0, 0, 8], [500, 0, 8]]},
+                              lambda i, c, export=None, **props: out.append({"id": i, "class": c, "props": props}))
+    level = {"id": "LevelInfo0", "class": "Engine.LevelInfo"}
+    mission, = derive_mission_tree({"formatVersion": "1.1.0", "levelInfo": level, "actors": out})
+    assert mission["gameMode"] == 4 and mission["triggers"] == ["SDisk0", "SDisk1"] and not mission["objectives"]
 
 
 def test_a_door_opens_by_its_own_measure():
