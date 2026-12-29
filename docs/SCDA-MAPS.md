@@ -95,4 +95,9 @@ $env:SVM_CONTENT = "$PWD\local\content"; $env:SVM_REACH_MAPS = "DWG"
 dotnet test tests/OpenScct.Game.Tests --filter "FullyQualifiedName~NoSideIsSealedInItsSpawn"
 ```
 
-It writes which objectives each side's bots reach to `local/test-results/ai/objective-reach.txt`.
+It writes which objectives each side's bots reach to `local/test-results/ai/objective-reach.txt`. On 2026-12-29 both
+sides reached all four terminals and all twelve disks of every map.
+
+**Open: bots do not play these maps properly yet.** The reach test only checks that a route exists. In one Hard match of
+240 seconds each on DWG and USSG8 (`BotMatchProbeTests`) the spies hacked nothing, no side met the other, and several
+climbs and jumps on the way failed. The cause is not known. The other six maps have had no match.
