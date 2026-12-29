@@ -37,6 +37,12 @@ public abstract class PlaySmoke : SmokeTest
 
     protected virtual string Map => "SteeE";
 
+    /// <summary>The map of a run whose map the command line may name.</summary>
+    protected virtual string MapFor(SmokeContext context) => Map;
+
+    /// <summary>Where the player starts instead of a player start, or null.</summary>
+    protected virtual (FVector Location, FRotator Rotation)? StartAtFor(SmokeContext context) => null;
+
     /// <summary>Server bots next to the player (0: none).</summary>
     protected virtual int Bots => 0;
 
@@ -68,7 +74,8 @@ public abstract class PlaySmoke : SmokeTest
             {
                 Settings = new PlaySettings
                 {
-                    Map = Map,
+                    Map = MapFor(context),
+                    StartAt = StartAtFor(context),
                     Side = PlaySide.Spy,
                     Mode = Mode,
                     HostMode = PlayHostMode.Inline,

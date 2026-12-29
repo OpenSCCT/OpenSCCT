@@ -111,6 +111,7 @@ public static class SmokeTests
         NetworkOverlaySmoke.TestName => new NetworkOverlaySmoke(),
         TelemetrySmoke.TestName => new TelemetrySmoke(),
         HudTimersNetworkSmoke.TestName => new HudTimersNetworkSmoke(),
+        PlayCrawlSmoke.TestName => new PlayCrawlSmoke(),
         PlayDoorTimerSmoke.TestName => new PlayDoorTimerSmoke(),
         PlayDoorTimerSmoke.DelayedName => new PlayDoorTimerSmoke(delayed: true),
         PlayDoorTimerSmoke.RetryName => new PlayDoorTimerSmoke(delayed: true, retry: true),
