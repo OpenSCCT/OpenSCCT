@@ -245,6 +245,8 @@ public sealed partial class NavFollower
         }
         else if (TakesOver(pawn, search) && PlanEnd(pawn, search))
         {
+            // The way left is counted anew: against a nearer goal's last yards the longer way looks like no progress.
+            _progressAt = -1f;
             SkipPassed(pawn);
         }
 
@@ -743,6 +745,7 @@ public sealed partial class NavFollower
         cmd.Keys.FastSpeed = true;
         bool crawl = step.Kind == NavEdgeKind.Crouch || (_next + 1 < _path.Count && _path[_next + 1].Kind == NavEdgeKind.Crouch &&
             Horizontal(target - at) < 80f);
+        crawl = crawl || step.Kind == NavEdgeKind.Walk && Ducks(pawn, target, now);
         cmd.Crouched = crawl ? true : (sneak && _spy ? true : (bool?)null);
         if (!_spy && !crawl)
         {

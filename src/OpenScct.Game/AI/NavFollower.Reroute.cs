@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
+using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
@@ -167,6 +168,41 @@ public sealed partial class NavFollower
     }
 
     private bool Avoided(int node) => _avoid.TryGetValue(node, out float until) && _world.Now < until;
+
+    /// <summary>How long a walker keeps low after a beam stopped it (s), and how far ahead it looks for the beam (uu).</summary>
+    private const float DuckSeconds = 1f, DuckReach = 24f;
+
+    private float _duckUntil = -100f;
+
+    /// <summary>
+    /// Something at head height stops the walker on a walk: he goes on crouched when that clears it. On a slope a body
+    /// rests on its higher edge, so at the foot of a flight of stairs it can meet a beam the graph takes for high enough.
+    /// </summary>
+    private bool Ducks(SBasePawn pawn, FVector target, float now)
+    {
+        if (now < _duckUntil && now > _duckUntil - 2f * DuckSeconds) return true;
+        if (pawn.bIsCrouched || pawn.Physics != EPhysics.PHYS_Walking || pawn.Velocity.SizeSquared2D() > 30f * 30f) return false;
+        FVector feet = Feet(pawn), way = target - feet;
+        way.Z = 0f;
+        if (way.SizeSquared2D() < 1f || !HeadBlocked(feet, way.SafeNormal() * DuckReach)) return false;
+        _duckUntil = now + DuckSeconds;
+        return true;
+    }
+
+    /// <summary>A standing body is stopped on its way by <paramref name="step"/> and a crouched one is not.</summary>
+    private bool HeadBlocked(FVector feet, FVector step)
+    {
+        NavProfile p = Graph.Profile;
+        return Hits(p.StandingHeight) && !Hits(p.CrouchHeight);
+
+        bool Hits(float height)
+        {
+            // A step up is no obstacle to either, so the body is looked at from there up.
+            var body = new FVector(p.Radius, p.Radius, height - p.StepUp * 0.5f);
+            FVector from = feet + new FVector(0f, 0f, height + p.StepUp * 0.5f);
+            return _world.Collision.LineCheck(out _, NavBuilder.CollisionProbe, from + step, from, body, WorldFlags);
+        }
+    }
 
     /// <summary>The time from here on does not count as stuck.</summary>
     private void ResetClock()

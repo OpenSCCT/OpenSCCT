@@ -361,6 +361,9 @@ public sealed partial class MercAi
         {
             if (!GuardSpot(t, out FVector spot) || !GuardPost(spot, costs, out FVector post))
             {
+                // No place to stand by it: it counts as tried. Else its missing traps cut every stop elsewhere short
+                // and the merc runs up and down the one post he has.
+                _visited[t] = now;
                 continue;
             }
 
