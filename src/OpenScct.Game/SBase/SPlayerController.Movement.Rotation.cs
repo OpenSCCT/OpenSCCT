@@ -103,10 +103,11 @@ public partial class SPlayerController
         else
         {
             float s = bInvertHorizontalAxisCamSpy ? -1f : 1f;
+            int before = v.Pitch;
             v.Pitch += MovementMath.Int(r * sens * k * DeltaTime * fLookUpValue);
             v.Yaw += MovementMath.Int(r * sens * k * DeltaTime * s * fTurnValue);
             v = v.Normalize();
-            v.Pitch = SvmMath.Clamp(v.Pitch, MovementK.PitchMin, MovementK.PitchMax);
+            v.Pitch = Crawling.ViewPitch(SBPawn, before, v.Pitch, DeltaTime);
         }
 
         v.Roll = 0;

@@ -27,20 +27,32 @@ public readonly record struct CrawlFrame(Vector3 Feet, Vector3 Forward, Vector3 
 
 /// <summary>
 /// The crawling body on hands and knees. The game has no clip of it, and OpenSCCT ships none of Double Agent's. So the
-/// crouched clips play on, and this lays the spy's own skeleton down after them: trunk level, knees and hands on the
-/// floor, opposite arm and leg moving together with the distance crawled. The drawn body and the server's hit zones
-/// both use it.
+/// crouched clips play on, and this lays the spy's own skeleton down after them: hips no higher than the chest, knees
+/// apart and drawn up to the sides, palms and toes on the floor, opposite arm and leg moving together with the distance
+/// crawled. The drawn body and the server's hit zones both use it.
 /// </summary>
-[Provenance(ProvenanceKind.Estimated, "OpenSCCT's own pose, fitted under 76 uu with the bone lengths of the spy's skeleton")]
+[Provenance(ProvenanceKind.Estimated, "OpenSCCT's own pose, fitted under 76 uu with the bone lengths of the spy's skeleton. Its heights and reaches follow what was measured on Double Agent's crawl (docs/CRAWLSPACES.md)")]
 public static class CrawlPose
 {
     /// <summary>How long getting down or up takes (s).</summary>
     private const float BlendSeconds = 0.3f;
 
-    /// <summary>uu crawled for one cycle of both legs.</summary>
-    private const float Cycle = 78f;
+    /// <summary>uu crawled for one cycle of both legs: what a planted palm travels back, over the part of the cycle it is planted.</summary>
+    private const float Cycle = 2f * PalmSwing / Planted;
 
-    private const float HipHeight = 48f, HipBack = 30f, Swing = 0.42f, PalmHeight = 6f;
+    /// <summary>The part of a cycle a hand or knee stays on the floor.</summary>
+    private const float Planted = 0.56f;
+
+    /// <summary>How far the arm of a pair is ahead of the opposite leg, in cycles.</summary>
+    private const float ArmLead = 0.12f;
+
+    private const float HipHeight = 37f, HipBack = 30f, HipBob = 1.5f;
+    private const float KneeAhead = 6f, KneeSwing = 21f, KneeHeight = 7f, KneeLift = 12f, KneeOut = 28f;
+    private const float AnkleHeight = 15f, AnkleOut = 13f;
+    private const float PalmAhead = 7f, PalmSwing = 25f, PalmHeight = 5f, PalmLift = 8f, PalmOut = 17f;
+
+    /// <summary>What is left of the stride's reach in a spy who lies still, so that he does not square up his limbs.</summary>
+    private const float RestReach = 0.5f;
 
     /// <summary>One tick of the pawn's pose: called with the animation of every machine that has the pawn.</summary>
     public static void Advance(SBasePawn pawn, float dt)
@@ -72,56 +84,96 @@ public static class CrawlPose
         }
 
         blend = blend * blend * (3f - 2f * blend);
-        float wave = SvmMath.Sin(phase * MathF.Tau), lift = SvmMath.Cos(phase * MathF.Tau);
-        s.Move((f.Feet + f.Up * HipHeight - f.Forward * HipBack - hip) * blend);
+        Limb legL = Step(phase, stride), legR = Step(phase + 0.5f, stride);
+        Limb armL = Step(phase + 0.5f + ArmLead, stride), armR = Step(phase + ArmLead, stride);
+        float bob = HipBob * stride * SvmMath.Cos(phase * 2f * MathF.Tau);
+        s.Move((f.Feet + f.Up * (HipHeight + bob) - f.Forward * HipBack - hip) * blend);
 
-        Vector3 trunk = f.Dir(1f, 0.05f * wave * stride, -0.04f);
-        Quaternion total = Align(ref s, "B Pelvis", "B Spine", "B L Thigh", "B R Thigh", trunk, f.Right, blend);
-        total = Align(ref s, "B Spine1", "B Spine2", "B L UpperArm", "B R UpperArm", trunk, f.Right, blend) * total;
-        total = Align(ref s, "B Spine2", "B Neck", "B L UpperArm", "B R UpperArm", trunk, f.Right, blend) * total;
-        total = Align(ref s, "B Neck", "B Head", null, null, f.Dir(1f, 0f, 0.35f), default, blend) * total;
+        // The hips turn with the knees and the shoulders with the hands. The seat is tucked in, so that the back rises from
+        // it to the chest and falls to the neck.
+        Vector3 hips = f.Dir((legR.Reach - legL.Reach) * 0.1f, 1f, (legL.Lift - legR.Lift) * 0.06f);
+        Vector3 shoulders = f.Dir((armR.Reach - armL.Reach) * 0.12f, 1f, (armR.Lift - armL.Lift) * 0.08f);
+        Quaternion total = Align(ref s, "B Pelvis", "B Spine", "B L Thigh", "B R Thigh", f.Dir(1f, 0f, 0.5f), hips, blend);
+        total = Align(ref s, "B Spine", "B Spine1", "B L UpperArm", "B R UpperArm", f.Dir(1f, 0f, 0.25f), shoulders, blend) * total;
+        total = Align(ref s, "B Spine1", "B Spine2", "B L UpperArm", "B R UpperArm", f.Dir(1f, 0f, 0.05f), shoulders, blend) * total;
+        total = Align(ref s, "B Spine2", "B Neck", "B L UpperArm", "B R UpperArm", f.Dir(1f, 0f, -0.12f), shoulders, blend) * total;
+        total = Align(ref s, "B Neck", "B Head", null, null, f.Dir(1f, 0f, 0.4f), default, blend) * total;
         // The head keeps the look it has in the crouched clip.
         s.Turn("B Head", Quaternion.Normalize(Quaternion.Conjugate(total)));
 
-        Side(ref s, f, blend, wave * stride, lift * stride, -1f, "B L Thigh", "B L Calf", "B L Foot", "B L Toe0", "B L UpperArm",
+        Side(ref s, f, blend, legL, armL, -1f, "B L Thigh", "B L Calf", "B L Foot", "B L Toe0", "B L UpperArm",
             "B L ForeArm", "B L Hand", "B L Finger1", "B L Finger2", "B L Finger3");
-        Side(ref s, f, blend, -wave * stride, -lift * stride, 1f, "B R Thigh", "B R Calf", "B R Foot", "B R Toe0", "B R UpperArm",
+        Side(ref s, f, blend, legR, armR, 1f, "B R Thigh", "B R Calf", "B R Foot", "B R Toe0", "B R UpperArm",
             "B R ForeArm", "B R Hand", "B R Finger1", "B R Finger2", "B R Finger3");
     }
 
-    private static void Side<T>(ref T s, in CrawlFrame f, float blend, float leg, float lift, float side, string thigh, string calf,
+    /// <summary>Where a hand or knee is in its stride: 1 in front, -1 behind, and how far it is lifted (0 to 1).</summary>
+    private readonly record struct Limb(float Reach, float Lift);
+
+    /// <summary>Planted, it goes back as steadily as the floor. Lifted, it swings to the front again.</summary>
+    private static Limb Step(float phase, float stride)
+    {
+        phase -= MathF.Floor(phase);
+        float reach = RestReach + (1f - RestReach) * stride;
+        if (phase < Planted)
+        {
+            return new Limb((1f - 2f * phase / Planted) * reach, 0f);
+        }
+
+        float swing = (phase - Planted) / (1f - Planted) * MathF.PI;
+        return new Limb(-SvmMath.Cos(swing) * reach, SvmMath.Sin(swing) * stride);
+    }
+
+    private static void Side<T>(ref T s, in CrawlFrame f, float blend, Limb leg, Limb arm, float side, string thigh, string calf,
         string foot, string toe, string upper, string fore, string hand, string index, string middle, string ring)
         where T : ICrawlSkeleton
     {
-        float up = MathF.Max(0f, lift);
-        float a = leg * Swing;
-        Vector3 back = f.Dir(-1f, 0.05f * side, 0.1f + 0.12f * up);
-        Align(ref s, thigh, calf, calf, foot, f.Dir(SvmMath.Sin(a) + 0.06f * up, 0.22f * side, -SvmMath.Cos(a)), back, blend);
-        Align(ref s, calf, foot, null, null, back, default, blend);
-        Align(ref s, foot, toe, null, null, f.Dir(-1f, 0f, -0.05f), default, blend);
+        float unit = f.Up.Length();
+        if (s.TryPosition(thigh, out Vector3 joint) && s.TryPosition(calf, out Vector3 knee) && s.TryPosition(foot, out Vector3 ankle))
+        {
+            // The knee goes as far to the side as the thigh's length leaves over.
+            float length = (knee - joint).Length() / unit, shin = (ankle - knee).Length() / unit;
+            float ahead = KneeAhead + leg.Reach * KneeSwing;
+            float drop = KneeHeight + leg.Lift * KneeLift - Along(f, joint, f.Up);
+            float outward = Math.Clamp(MathF.Sqrt(MathF.Max(0f, length * length - ahead * ahead - drop * drop)), 3f, KneeOut);
+            Vector3 way = f.Dir(ahead, outward * side, drop);
+            Vector3 at = joint + way * (length * unit);
+            // The shin runs back and in, to a foot that stands on its toes.
+            float rise = Math.Clamp((AnkleHeight + leg.Lift * 3f - Along(f, at, f.Up)) / shin, -0.3f, 0.6f);
+            float inward = Math.Clamp((AnkleOut * side - Along(f, at, f.Right)) / shin, -0.6f, 0.6f);
+            Vector3 back = f.Dir(-MathF.Sqrt(1f - rise * rise - inward * inward), inward, rise);
+            Align(ref s, thigh, calf, calf, foot, way, back, blend);
+            Align(ref s, calf, foot, null, null, back, default, blend);
+            Align(ref s, foot, toe, null, null, f.Dir(-0.7f - leg.Lift * 0.3f, 0f, -0.7f), default, blend);
+        }
 
-        // The arm of a side goes the other way than its leg. It lifts a little on the way forward.
         if (!s.TryPosition(upper, out Vector3 shoulder) || !s.TryPosition(fore, out Vector3 elbow) || !s.TryPosition(hand, out Vector3 wrist))
         {
             return;
         }
 
-        float over = Vector3.Dot(shoulder - f.Feet, f.Up) / f.Up.LengthSquared();
-        Vector3 palm = shoulder + f.Forward * (6f - leg * 17f) + f.Up * (PalmHeight + MathF.Max(0f, -lift) * 6f - over);
-        float l1 = (elbow - shoulder).Length(), l2 = (wrist - elbow).Length();
-        Vector3 way = palm - shoulder;
-        float d = Math.Clamp(way.Length(), MathF.Abs(l1 - l2) + 1e-4f, (l1 + l2) * 0.995f);
-        way = Vector3.Normalize(way);
-        // The elbow points back and a little out.
-        Vector3 bend = f.Dir(-1f, 0.5f * side, 0f);
-        bend = Vector3.Normalize(bend - way * Vector3.Dot(bend, way));
-        float down = (l1 * l1 - l2 * l2 + d * d) / (2f * d);
-        Vector3 joint = way * down + bend * MathF.Sqrt(MathF.Max(0f, l1 * l1 - down * down));
-        Vector3 lower = Vector3.Normalize(way * d - joint);
-        Align(ref s, upper, fore, fore, hand, Vector3.Normalize(joint), lower, blend);
+        float l1 = (elbow - shoulder).Length() / unit, l2 = (wrist - elbow).Length() / unit;
+        float down = PalmHeight + arm.Lift * PalmLift - Along(f, shoulder, f.Up);
+        float forward = PalmAhead + arm.Reach * PalmSwing, across = PalmOut * side - Along(f, shoulder, f.Right);
+        // A palm stays on the floor. Where the arm is too short it lands nearer.
+        float flat = MathF.Sqrt(forward * forward + across * across), most = (l1 + l2) * 0.985f;
+        float near = MathF.Min(1f, MathF.Sqrt(MathF.Max(0f, most * most - down * down)) / MathF.Max(flat, 0.01f));
+        var reach = new Vector3(forward * near, across * near, down);
+        float d = Math.Clamp(reach.Length(), MathF.Abs(l1 - l2) + 0.01f, most);
+        Vector3 aim = f.Dir(reach.X, reach.Y, reach.Z);
+        // The elbow points back and out.
+        Vector3 bend = f.Dir(-1f, 0.8f * side, 0.2f);
+        bend = Vector3.Normalize(bend - aim * Vector3.Dot(bend, aim));
+        float near1 = (l1 * l1 - l2 * l2 + d * d) / (2f * d);
+        Vector3 bent = aim * near1 + bend * MathF.Sqrt(MathF.Max(0f, l1 * l1 - near1 * near1));
+        Vector3 lower = Vector3.Normalize(aim * d - bent);
+        Align(ref s, upper, fore, fore, hand, Vector3.Normalize(bent), lower, blend);
         Align(ref s, fore, hand, null, null, lower, default, blend);
-        Align(ref s, hand, middle, index, ring, f.Dir(1f, 0.1f * side, -0.08f), f.Right * side, blend);
+        Align(ref s, hand, middle, index, ring, f.Dir(1f, 0.1f * side, -0.08f - arm.Lift * 0.3f), f.Right * side, blend);
     }
+
+    /// <summary>How far a point lies from the floor point along one of the frame's axes, in uu.</summary>
+    private static float Along(in CrawlFrame f, Vector3 point, Vector3 axis) => Vector3.Dot(point - f.Feet, axis) / axis.LengthSquared();
 
     /// <summary>
     /// Turns <paramref name="bone"/> so that the way to <paramref name="child"/> becomes <paramref name="want"/>, and, with

@@ -2,6 +2,7 @@ using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Core.Uc;
 using OpenScct.Game.Camera;
+using OpenScct.Game.Movement;
 using OpenScct.Physics.Collision;
 using OpenScct.Physics.Movement;
 using OpenScct.Provenance;
@@ -27,6 +28,12 @@ public partial class SPlayerCam
     private float _prevPawnCollisionHeight;
     private bool _prevPawnCrouched;
     private bool _prevPawnCrawling;
+
+    /// <summary>The pawn has just crawled out and the camera still backs away from him slowly.</summary>
+    private bool _leavingCrawl;
+
+    [Provenance(ProvenanceKind.Decoded, "Double Agent versus camera settings, [ECM_HCOut]: distance 125, interSpeed 100")]
+    private const float CrawlOutDistance = 125f, CrawlOutSpeed = 100f;
     private SBasePawn? _previousFollowPawn;
     private bool _hasPrevPawn;
     private bool _followingViewUsed;
@@ -49,7 +56,7 @@ public partial class SPlayerCam
     /// <summary>The camera behind a crawling spy (docs/CRAWLSPACES.md): the crouched one, nearer.</summary>
     private static readonly FECamParam CrawlParam = MakeCrawlParam();
 
-    [Provenance(ProvenanceKind.Decoded, "Double Agent versus camera settings, [ECM_HyperCrouch]: distance 70. The rest is the crouched walk's")]
+    [Provenance(ProvenanceKind.Decoded, "Double Agent versus camera settings, [ECM_HyperCrouch]: distance 70, pitch -4500 to 3000, no pitch curve, target height 500 a second. The rest is the crouched walk's")]
     private static FECamParam MakeCrawlParam()
     {
         FECamParam p = CamParamTable.Get(ECamMode.ECM_WalkingCr);
@@ -58,6 +65,10 @@ public partial class SPlayerCam
             p.Distance[v] = 70f;
         }
 
+        p.minPitch = Crawling.ViewPitchMin;
+        p.maxPitch = Crawling.ViewPitchMax;
+        p.usePitchCurve = 0;
+        p.targetZSpeed = 500f;
         return p;
     }
 
@@ -534,15 +545,21 @@ public partial class SPlayerCam
         target.Z = m_prevTargetZ;
 
         // 8. Ideal distance.
-        float dist0 = p.Distance[0];
+        float dist0 = p.Distance[0], interSpeed = p.interSpeed;
+        _leavingCrawl = !Pawn.IsCrawling && m_prevIdealDistance < CrawlOutDistance && (_leavingCrawl || (_hasPrevPawn && _prevPawnCrawling));
+        if (_leavingCrawl)
+        {
+            interSpeed = CrawlOutSpeed;
+        }
+
         float pawnMove = pawnDisplacement | forward;
         float idealGap = dist0 - m_prevIdealDistance;
-        if (SvmMath.Abs(idealGap) > p.interSpeed * dt)
+        if (SvmMath.Abs(idealGap) > interSpeed * dt)
         {
             // Shrinks at interSpeed; grows only as the pawn moves away along the view, at most interSpeed.
             m_prevIdealDistance = idealGap < 0f
-                ? m_prevIdealDistance - p.interSpeed * dt
-                : m_prevIdealDistance + SvmMath.Min(SvmMath.Max(pawnMove, 0f), p.interSpeed * dt);
+                ? m_prevIdealDistance - interSpeed * dt
+                : m_prevIdealDistance + SvmMath.Min(SvmMath.Max(pawnMove, 0f), interSpeed * dt);
         }
         else
         {

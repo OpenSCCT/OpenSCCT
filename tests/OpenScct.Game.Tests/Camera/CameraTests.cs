@@ -247,6 +247,30 @@ public sealed class CameraTests
     private static bool IsCollisionBox(SPlayerCam cam, FVector extent) =>
         extent == new FVector(cam.m_collisionRadius, cam.m_collisionRadius, cam.m_collisionHeight);
 
+    /// <summary>Double Agent's crawl camera: 70 uu behind, then backing away at 100 uu a second until 125.</summary>
+    [Fact]
+    public void TheCameraLeavesACrawlSlowly()
+    {
+        (PawnRig rig, SPlayerCam cam) = Camera(PawnTeam.Spy);
+        RecordSweeps(cam);
+        Assert.True(rig.SetCrouched(true));
+        cam.SetMode(ECamMode.ECM_WalkingCr);
+        rig.Pawn.SetCrawling(true);
+        for (int i = 0; i < 200; i++) Solve(rig, cam);
+        Assert.Equal(70f, cam.m_prevIdealDistance, 0.01f);
+        rig.Pawn.SetCrawling(false);
+        float dt = rig.Level.Info.m_dT, last = 70f;
+        for (int i = 0; i < 400; i++)
+        {
+            rig.Pawn.Location += rig.Controller.Rotation.Vector() * (300f * dt);
+            Solve(rig, cam);
+            Assert.True(cam.m_prevIdealDistance - last <= (last < 125f ? 100f : 300f) * dt + 0.01f, $"{last} to {cam.m_prevIdealDistance}");
+            last = cam.m_prevIdealDistance;
+        }
+
+        Assert.Equal(250f, last, 0.5f);
+    }
+
     [Fact]
     public void TheTargetSweepDoesNotStopAtPawns()
     {

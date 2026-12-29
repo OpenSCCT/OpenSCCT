@@ -135,7 +135,7 @@ public sealed class PlayCrawlSmoke : PlaySmoke
         if (_side is null)
         {
             _side = new SubViewport { Size = new Vector2I(1280, 720), RenderTargetUpdateMode = SubViewport.UpdateMode.Always, DebugDraw = Viewport.DebugDrawEnum.NormalBuffer };
-            _camera = new Camera3D { Fov = 60f, Near = 0.02f };
+            _camera = new Camera3D { Fov = 45f, Near = 1.8f };
             _side.AddChild(_camera);
             root.AddChild(_side);
             _side.World3D = root.GetViewport().World3D;
@@ -143,9 +143,9 @@ public sealed class PlayCrawlSmoke : PlaySmoke
         }
 
         FVector forward = new FRotator(0, pawn.Rotation.Yaw, 0).Vector();
-        // Ahead of him and to one side, inside the space.
-        FVector eye = pawn.Feet + forward * 130f + new FVector(-forward.Y, forward.X, 0f) * 50f + new FVector(0f, 0f, 45f);
-        _camera!.LookAtFromPosition(UeSpace.ToGodot(eye), UeSpace.ToGodot(pawn.Feet + new FVector(0f, 0f, 25f)), Vector3.Up);
+        // Square to him, from outside the space: the near plane cuts its wall away.
+        FVector eye = pawn.Feet + new FVector(-forward.Y, forward.X, 0f) * 230f + new FVector(0f, 0f, 35f);
+        _camera!.LookAtFromPosition(UeSpace.ToGodot(eye), UeSpace.ToGodot(pawn.Feet + new FVector(0f, 0f, 35f)), Vector3.Up);
     }
 
     private void SaveSide()

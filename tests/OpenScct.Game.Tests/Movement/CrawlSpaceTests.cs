@@ -4,6 +4,7 @@ using OpenScct.Content.Collision;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.AI;
+using OpenScct.Game.Equipment;
 using OpenScct.Game.Movement;
 using OpenScct.Game.SBase;
 using OpenScct.Game.Svm;
@@ -45,6 +46,52 @@ public sealed class CrawlSpaceTests
             rig.Step(input);
             each?.Invoke();
         }
+    }
+
+    /// <summary>Under a ceiling too low to stand up he throws from the crouch. On hands and knees he does not.</summary>
+    [Theory]
+    [InlineData(110f, true)]
+    [InlineData(80f, false)]
+    public void AQuickThrowNeedsNoRoomToStand(float height, bool thrown)
+    {
+        PawnRig rig = Scene(height: height, actor: height < 100f);
+        CombatEquipment.Install(rig.Level);
+        Loadouts.UpdateInventory(rig.Pawn, EGameMode.GM_Neutralization);
+        Assert.True(rig.SetCrouched(true));
+        for (int i = 0; i < 10 * Sim.Hz && MathF.Abs(rig.Pawn.Location.Y) > 20f; i++) rig.Step(Push());
+        Run(rig, 3f, new PlayerInputFrame { View = new FRotator(0, 16384, 0) });
+        Assert.Equal(!thrown, rig.Pawn.IsCrawling);
+        Assert.False(rig.Pawn.CanUnCrouch());
+        bool seen = false;
+        rig.Controller.eventGadgetQuickChoice(0);
+        Run(rig, 3f, new PlayerInputFrame { View = new FRotator(0, 16384, 0) }, () =>
+        {
+            Assert.True(rig.Pawn.bIsCrouched);
+            foreach (SProjSmoke smoke in rig.Level.AllActors<SProjSmoke>()) seen = true;
+        });
+        Assert.Equal(thrown, seen);
+        Assert.False(rig.Controller.bQuickGadgetQuery);
+    }
+
+    /// <summary>The crawl's view limits: a steeper view eases into them, and the usual ones come back with the crouch.</summary>
+    [Fact]
+    public void TheViewStaysLowWhileHeCrawls()
+    {
+        PawnRig rig = Scene();
+        Assert.True(rig.SetCrouched(true));
+        Assert.Equal(-9000, Crawling.ViewPitch(rig.Pawn, -8000, -9000, 0.01f));
+        rig.Pawn.SetCrawling(true);
+        int pitch = -9000, largest = 0;
+        for (int i = 0; i < 100; i++)
+        {
+            int next = Crawling.ViewPitch(rig.Pawn, pitch, pitch, 0.01f);
+            largest = Math.Max(largest, Math.Abs(next - pitch));
+            pitch = next;
+        }
+
+        Assert.Equal(Crawling.ViewPitchMin, pitch);
+        Assert.InRange(largest, 1, 200);
+        Assert.Equal(Crawling.ViewPitchMax, Crawling.ViewPitch(rig.Pawn, 2900, 4000, 0.01f));
     }
 
     [Theory]

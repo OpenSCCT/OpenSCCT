@@ -38,6 +38,28 @@ public static class Crawling
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT: how fast a spy at an opening is moved in line with it, in uu a second")]
     public const float LineUpSpeed = 120f;
 
+    [Provenance(ProvenanceKind.Decoded, "Double Agent versus camera settings, [ECM_HyperCrouch]: minPitch and maxPitch")]
+    public const int ViewPitchMin = -4500, ViewPitchMax = 3000;
+
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: how fast a view outside those limits is brought inside when he goes down, in rotator units a second")]
+    public const float ViewPitchSpeed = 16000f;
+
+    /// <summary>
+    /// The spy's unarmed view pitch after this frame's input: the usual limits, or the narrow ones of the crawl, into which
+    /// a steeper view is brought without a jump.
+    /// </summary>
+    public static int ViewPitch(SBasePawn? pawn, int before, int wanted, float dt)
+    {
+        wanted = SvmMath.Clamp(wanted, MovementK.PitchMin, MovementK.PitchMax);
+        if (pawn is not { IsCrawling: true })
+        {
+            return wanted;
+        }
+
+        int ease = MovementMath.Int(ViewPitchSpeed * dt);
+        return SvmMath.Clamp(wanted, SvmMath.Min(ViewPitchMin, before + ease), SvmMath.Max(ViewPitchMax, before - ease));
+    }
+
     /// <summary>The highest sill or drop at a mouth.</summary>
     public const float StepHeight = Physics.K.MAXSTEPHEIGHT;
 

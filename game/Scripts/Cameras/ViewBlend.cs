@@ -339,7 +339,7 @@ public sealed class LookAhead
 
         float s = pc.bInvertHorizontalAxisCamSpy ? -1f : 1f;
         int p = FRotator.NormalizeAxis(c0.Pitch + MovementMath.Int(r * sens * k * dt * lookUp));
-        p = Math.Clamp(p, MovementK.PitchMin, MovementK.PitchMax);
+        p = Crawling.ViewPitch(pc.SBPawn, c0.Pitch, p, dt);
         return new FRotator(p - c0.Pitch, MovementMath.Int(r * sens * k * dt * s * turn), 0);
     }
 }

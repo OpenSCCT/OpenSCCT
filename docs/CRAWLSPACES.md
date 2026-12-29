@@ -66,8 +66,8 @@ Only values that differ from the defaults need to be written. A map with the act
 | Speed | 110 uu a second | ours: the original takes it from its animations |
 | Leaving | by himself into a crouch, outside every box and as soon as the crouched body fits | decoded, apart from the box |
 | Jump, roll, weapon, gadget, use, grab, back to wall | none while crawling | decoded |
-| Camera | 70 uu behind | decoded. The original also limits the pitch (-4500 to 3000), which is not done here |
-| Pose | hands and knees, laid over the crouched animations. The hit zones follow it | ours |
+| Camera | 70 uu behind, pitch -4500 to 3000, not drawn nearer when it looks up. After he is out it backs away to 125 uu at 100 uu a second at most | decoded. How fast a steeper view is brought inside the limits is ours |
+| Pose | hands and knees, laid over the crouched animations. The hit zones follow it | ours, fitted to measurements of the original's (below) |
 
 Double Agent places nothing in the map: every low opening can be crawled into. OpenSCCT asks for the actor, because
 its maps were built for spies who cannot crawl and some low gaps would open ways their authors closed.
@@ -112,5 +112,19 @@ a different move (`Prone`), which is not used here.
 | Body: capsule 60 half length, 38 radius | `Engine.u` defaults of `LevelInfo` (file offset `0x29448`) |
 | Camera: distance 70, pitch -4500 to 3000 | `ShadowStrikeSettings.ini`, `[ECM_HyperCrouch]` |
 
-The numbers of the crawl's own speed were not recovered. No asset of *Double Agent* is used: the pose is built from
-the crouched animations the game already has.
+## The pose
+
+No asset of *Double Agent* is used: the pose is built from the crouched animations the game already has. Its proportions
+follow what was measured on the original's three clips (`HypCr_Nt`, `HypCr_FdSlow` and `HypCr_FdFast` in `SC4_PERSO.ukx`).
+
+| Measured, in uu above the floor or ahead of the pawn's middle | Original | Here |
+|---|---|---|
+| Hips above the floor | 34 to 43 | 37 |
+| Chest above the floor | 39 to 44 | level with the hips or above |
+| Knees above the floor, planted and swinging | 0 to 15, up to 39 | 7, up to 19 |
+| Ankles above the floor | 12 to 19, on the toes | 15, on the toes |
+| Palms ahead of the shoulder, front and back | about 38 and -25 | 32 and -18, nearer where the arm is too short |
+| One cycle | 32 frames slow, 23 frames fast, at 30 a second | 89 uu of way |
+
+Opposite hand and knee go together and the hand leads. The planted palms move back at about 95 uu a second in the slow
+clip and 160 in the fast one, which is the original's crawl speed. OpenSCCT's 110 lies between the two.
