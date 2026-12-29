@@ -38,6 +38,7 @@ public partial class MagmaCanvas : Node2D
     private readonly List<BackBufferCopy> _copies = new();
     private ShaderMaterial? _dodge;
     private HudAssets? _drawnAssets;
+    private Vector2 _drawnScale = Vector2.One;
     private readonly Dictionary<TextLayoutKey, TextLine[]> _textLayouts = new();
     private readonly Queue<TextLayoutKey> _textLayoutOrder = new();
     private const int MaxTextLayouts = 256;
@@ -62,6 +63,9 @@ public partial class MagmaCanvas : Node2D
         ArgumentNullException.ThrowIfNull(items);
         ItemCount = items.Count;
         RegionalCopyCount = 0;
+        // Native fonts are drawn from glyphs made for the canvas's scale, so another scale needs them again.
+        bool scaleChanged = _drawnScale != Scale;
+        _drawnScale = Scale;
         bool assetsChanged = !ReferenceEquals(_drawnAssets, Assets);
         if (assetsChanged)
         {
@@ -106,7 +110,7 @@ public partial class MagmaCanvas : Node2D
                 if (copy.CopyMode != mode) copy.CopyMode = mode;
                 if (bounded && copy.Rect != bounds) copy.Rect = bounds;
             }
-            if (changed || assetsChanged)
+            if (changed || assetsChanged || scaleChanged)
             {
                 b.QueueRedraw();
                 RedrawCount++;
@@ -228,10 +232,12 @@ public partial class MagmaCanvas : Node2D
                 MagmaAlign.Right => item.Rect.End.X - width,
                 _ => item.Rect.Position.X,
             };
+            // Glyphs shrink badly, so a scaled canvas (the HUD editor's picture) asks for ones of its own size.
+            float oversampling = _drawnScale == Vector2.One ? 0f : _drawnScale.Y * target.GetViewport().GetOversampling();
             Vector2 baseline = new(x, item.Rect.Position.Y + native.GetAscent(size));
             if (item.Shadow.A > 0f)
-                target.DrawString(native, baseline + item.ShadowOffsetPx, item.Text, HorizontalAlignment.Left, -1f, size, item.Shadow);
-            target.DrawString(native, baseline, item.Text, HorizontalAlignment.Left, -1f, size, item.Color);
+                target.DrawString(native, baseline + item.ShadowOffsetPx, item.Text, HorizontalAlignment.Left, -1f, size, item.Shadow, oversampling: oversampling);
+            target.DrawString(native, baseline, item.Text, HorizontalAlignment.Left, -1f, size, item.Color, oversampling: oversampling);
             return;
         }
 

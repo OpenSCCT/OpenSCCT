@@ -681,7 +681,7 @@ cancellation (experimental) sit under Microphone Volume (docs/VOICE.md "Micropho
 
 ## Accessibility page
 
-`OptionsMenu.Accessibility.cs` builds the page: team colours, high contrast, text size (50 to 150%), flashing, motion, captions, mono,
+`OptionsMenu.Accessibility.cs` builds the page: team colours, high contrast, text size (50 to 150%), flashing, motion, captions and their arrows, mono,
 spoken chat, one-handed layouts and press-instead-of-hold. The rules are in
 [Accessibility](../spec/additions/accessibility.md). `AccessibilityRuntime` fits the menus to the window and names controls
 for a screen reader. A new control needs a label before it, a tooltip or an `AccessibilityName`.

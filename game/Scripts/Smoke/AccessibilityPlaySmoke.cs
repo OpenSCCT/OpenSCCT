@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScctGame.Audio;
 using OpenScctGame.Hud;
@@ -14,7 +15,7 @@ namespace OpenScctGame.Smoke;
 
 /// <summary>
 /// <c>--svm-smoke=accessibility-play</c>: in a match, the HUD with the original look and with high contrast, large text,
-/// tritanopia team colours and a black flash, and a caption for a sound that plays. <c>--svm-play=NAME</c> picks another map.
+/// tritanopia team colours and a black flash, and captions with arrows for sounds that play around the player. <c>--svm-play=NAME</c> picks another map.
 /// With a window and <c>SVM_PLAY_SHOTS</c> it saves each view.
 /// </summary>
 public sealed class AccessibilityPlaySmoke : SmokeTest
@@ -73,10 +74,26 @@ public sealed class AccessibilityPlaySmoke : SmokeTest
                     FlashbangColour = AccessibilitySettings.FlashBlack, Captions = AccessibilitySettings.CaptionsAll, ReduceMotion = true,
                 });
                 _root.Audio?.Sound?.PlaySound(0, "Interface.Objectifs.Alarme", 0, false, _root.Session.LocalPawn.Location, 1f, 5000f, 1f, false);
+                // One to the right, one behind and above.
+                if (_root.Audio?.Sound is { } sound)
+                {
+                    FVector ear = sound.ListenerLocation;
+                    new FRotator(0, sound.ListenerRotation.Yaw, 0).GetAxes(out FVector ahead, out FVector right, out _);
+                    sound.PlaySound(0, "Armes_impacts.Armes.RA_GunDef_1shot", 0, true, ear + right * 400f, 1f, 5000f, 1f);
+                    sound.PlaySound(0, "Armes_impacts.Impacts.RA_Break_Window", 0, true, ear - ahead * 300f + new FVector(0, 0, 500), 1f, 5000f, 1f);
+                }
+
                 break;
             case 2:
                 Expect(hud.Accessibility.Changed > 0, side + ": the HUD filter has work");
                 if (_root.Audio?.Sound is not null) Expect(hud.Captions.Feed.Count > 0, side + ": the alarm that played has a caption");
+                if (_root.Audio?.Sound is not null)
+                {
+                    // The spy starts beside walls, so these reach them through an opening on the same level.
+                    Expect(hud.Items.Count(i => i.Path == "Captions/Arrow") >= 4, side + ": the shot and the glass have an arrow");
+                    if (s_sides[_side] == PlaySide.Merc) Expect(hud.Items.Any(i => i.Path == "Captions/Level"), side + ": the glass above has a mark");
+                }
+
                 MenuPage.Shot(hud, side + "-changed");
                 Flash();
                 break;

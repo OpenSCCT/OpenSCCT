@@ -246,7 +246,9 @@ remain silent.
 ### Captions and mono
 
 `SoundSystem.Heard` reports each sound once, when it first gets loud enough to be heard. `SoundCaptions` turns its path
-into words for the HUD. Mono is a stereo effect at the end of the master bus, there only while the setting is on. The
+into words for the HUD. A sound with a place also carries a `HeardPlace`. The sound system moves it to the voice's
+`RenderLocation` while the voice plays at `CaptionFeed.HeardGain` or louder. `SoundDirection` turns the place into an
+arrow for the current listener. Mono is a stereo effect at the end of the master bus, there only while the setting is on. The
 rules are in [Accessibility](../spec/additions/accessibility.md).
 
 ### Smoke test

@@ -18,11 +18,25 @@ public sealed class HudEditorSettingsTests
     [InlineData("Fps")]
     [InlineData("Network")]
     [InlineData("Vision")]
+    [InlineData("Captions")]
     public void AddedGroupsPersistIndependently(string id)
     {
         var s = new GameSettings(); s.HudLayout.Element(false, id).Scale = 1.5f;
         s.HudLayout.Element(true, id).Visible = false;
         var loaded = s.Clone(); Assert.Equal(1.5f, loaded.HudLayout.Spy[id].Scale); Assert.False(loaded.HudLayout.Merc[id].Visible);
+    }
+    [Fact] public void LayoutsSavedBeforeCaptionsKeepTheirPlaceAndCaptionsStartAtTheirOwn()
+    {
+        var s = GameSettings.FromJson("{\"hud_layout\":{\"Spy\":{\"Vie\":{\"X\":0.2}},\"Merc\":{}}}");
+        Assert.Equal(.2f, s.HudLayout.Spy["Vie"].X);
+        Assert.False(s.HudLayout.Spy.ContainsKey("Captions"));
+        Assert.True(s.Accessibility.CaptionArrows);
+        s.HudLayout.Element(false, "Captions").Y = -.5f;
+        s.Accessibility.CaptionArrows = false;
+        var loaded = s.Clone();
+        Assert.Equal(-.5f, loaded.HudLayout.Spy["Captions"].Y);
+        Assert.False(loaded.HudLayout.Merc.ContainsKey("Captions"));
+        Assert.False(loaded.Accessibility.CaptionArrows);
     }
     [Fact] public void LegacyScoreboardPlacementIsIgnored()
     {

@@ -42,6 +42,7 @@
     <Compile Include="..\..\game\Scripts\Options\HudAreas.cs" Link="Linked\HudAreas.cs" />
     <Compile Include="..\..\game\Scripts\Options\AccessibilitySettings.cs" Link="Linked\AccessibilitySettings.cs" />
     <Compile Include="..\..\game\Scripts\Audio\SoundCaptions.cs" Link="Linked\SoundCaptions.cs" />
+    <Compile Include="..\..\game\Scripts\Audio\SoundDirection.cs" Link="Linked\SoundDirection.cs" />
     <Compile Include="..\..\game\Scripts\Chat\ChatWords.cs" Link="Linked\ChatWords.cs" />
     <Compile Include="..\..\game\Scripts\Input\OneHandedLayouts.cs" Link="Linked\OneHandedLayouts.cs" />
     <Compile Include="..\..\game\Scripts\Options\GameSettings.cs" Link="Linked\GameSettings.cs" />

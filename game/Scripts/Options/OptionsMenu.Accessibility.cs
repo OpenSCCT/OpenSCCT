@@ -57,14 +57,21 @@ public partial class OptionsMenu
         Describe("access.reduce_motion", "Less camera shake and walking sway, and no moving menu backgrounds. Weapon recoil stays the same.");
 
         Section(g, "Sound and speech");
-        Choice(g, "Sound captions", "access.captions", AccessibilitySettings.CaptionModes, now.Captions, v => _edit.Accessibility.Captions = v,
+        Choice(g, "Sound captions", "access.captions", AccessibilitySettings.CaptionModes, now.Captions, v =>
+            {
+                // Captions that the HUD editor hides would seem not to work.
+                if (_edit.Accessibility.Captions == AccessibilitySettings.CaptionsOff) HudAreas.Show(_edit, "Captions", HudAreas.Both);
+                _edit.Accessibility.Captions = v;
+            },
             v => v switch
             {
                 AccessibilitySettings.CaptionsImportant => "Important sounds",
                 AccessibilitySettings.CaptionsAll => "All sounds",
                 _ => "Off",
             });
-        Describe("access.captions", "Names the sounds you can hear, never where they came from. All sounds adds footsteps and equipment.");
+        Describe("access.captions", "Names the sounds you can hear. All sounds adds footsteps and equipment. Move the captions or change their size in the HUD editor.");
+        Check(g, "Caption arrows", "access.caption_arrows", now.CaptionArrows, v => _edit.Accessibility.CaptionArrows = v);
+        Describe("access.caption_arrows", "An arrow beside each caption points to where you hear the sound. Up is straight ahead of you. A double mark on the right means above or below you. Needs sound captions.");
         Check(g, "Mono audio", "access.mono", now.MonoAudio, v => _edit.Accessibility.MonoAudio = v);
         Describe("access.mono", "Plays the same sound in both ears. You can no longer hear which side a sound comes from.");
         Check(g, "Read chat aloud", "access.speak_chat", now.SpeakChat, v => _edit.Accessibility.SpeakChat = v);

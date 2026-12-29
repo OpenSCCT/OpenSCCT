@@ -480,6 +480,7 @@ public partial class HudLayer : CanvasLayer
             EndGame = null;
         }
 
+        var editorLayout = Options.Layout.For(Snapshot.Side == HudSide.Merc);
         MagmaDrawItem? disabledFeed = null;
         _overlayList.Clear();
         if (_white is { } overlayWhite)
@@ -502,7 +503,7 @@ public partial class HudLayer : CanvasLayer
                     new Rect2(0, (screen.Y - height) / 2, screen.X, height), height, MagmaAlign.Center, Colors.White));
             }
 
-            Captions.Draw(_overlayList, screen, overlayWhite);
+            Captions.Draw(_overlayList, screen, overlayWhite, editorLayout.GetValueOrDefault("Captions"));
             foreach (IHudOverlay o in _overlays)
             {
                 o.Draw(_overlayList, screen, overlayWhite);
@@ -510,7 +511,6 @@ public partial class HudLayer : CanvasLayer
         }
 
         // Build the performance readouts first so the activity lane can reserve their actual bounds.
-        var editorLayout = Options.Layout.For(Snapshot.Side == HudSide.Merc);
         Fps.Add(dt);
         Fps.Draw(screen, ShowFps, editorLayout.GetValueOrDefault("Fps"));
         Net.FpsBounds = Fps.Bounds;

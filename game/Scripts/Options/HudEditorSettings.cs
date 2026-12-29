@@ -49,7 +49,7 @@ public sealed class HudEditorSettings
     }
     public static readonly Dictionary<string, string> Elements = new()
     {
-        ["Chat"] = "Chat", ["Activity"] = "Event feed",
+        ["Chat"] = "Chat", ["Activity"] = "Event feed", ["Captions"] = "Sound captions",
         ["Vie"] = "Health", ["Energie"] = "Energy", ["Radar"] = "Radar", ["Location"] = "Zone name",
         ["Fps"] = "FPS", ["Network"] = "Network",
         ["Chrono"] = "Match timer", ["Objectif"] = "Objective counter", ["Gadget"] = "Gadget",

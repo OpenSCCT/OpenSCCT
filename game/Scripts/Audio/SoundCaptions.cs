@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenScctGame.Options;
 
 namespace OpenScctGame.Audio;
@@ -8,13 +9,16 @@ namespace OpenScctGame.Audio;
 public sealed record SoundCaption(string Text, bool Important, bool Movement = false);
 
 /// <summary>
-/// The words for the game's sounds (spec/additions/accessibility.md). A caption says what was heard and nothing about
-/// where it came from or who made it.
+/// The words for the game's sounds (spec/additions/accessibility.md). A caption says what was heard and never who made
+/// it. <see cref="SoundDirection"/> says where it came from.
 /// </summary>
 public static class SoundCaptions
 {
     // The first match by the sound's name counts, so longer names stand before their beginnings.
     private static readonly (string Start, SoundCaption Caption)[] s_table = Build();
+
+    /// <summary>Every caption's words, once each.</summary>
+    public static IEnumerable<string> Words => s_table.Select(row => row.Caption.Text).Distinct();
 
     public static SoundCaption? Of(string path)
     {
@@ -138,7 +142,10 @@ public static class SoundCaptions
     }
 }
 
-/// <summary>The captions on screen: the newest last, a repeated one kept rather than added again.</summary>
+/// <summary>
+/// The captions on screen: the newest last, a repeated one kept rather than added again. A repeated one points to its
+/// newest sound with a place. One without a place, such as the player's own shot, leaves the earlier place its time.
+/// </summary>
 public sealed class CaptionFeed
 {
     public const int Lines = 4;
@@ -147,7 +154,9 @@ public sealed class CaptionFeed
     /// <summary>A sound this quiet in the mix is not heard, so it is not told either.</summary>
     public const float HeardGain = 0.05f;
 
-    private readonly List<(string Text, double Until)> _lines = [];
+    private readonly record struct Line(string Text, double Until, HeardPlace? Place, double PlaceUntil);
+
+    private readonly List<Line> _lines = [];
 
     public int Count => _lines.Count;
 
@@ -155,6 +164,9 @@ public sealed class CaptionFeed
 
     /// <summary>How visible a line is, fading over its last half second.</summary>
     public float Opacity(int index, double now) => (float)Math.Clamp((_lines[index].Until - now) / 0.5d, 0d, 1d);
+
+    /// <summary>Where a line's sound was heard, or null when it has no place.</summary>
+    public HeardPlace? Place(int index, double now) => _lines[index].PlaceUntil > now ? _lines[index].Place : null;
 
     /// <summary>Whether a sound gets a caption: by the chosen level, and never the player's own movement.</summary>
     public static SoundCaption? For(string path, string? leaf, bool own, string mode)
@@ -165,19 +177,20 @@ public sealed class CaptionFeed
         return caption.Important || mode == AccessibilitySettings.CaptionsAll ? caption : null;
     }
 
-    public void Add(SoundCaption caption, double now)
+    public void Add(SoundCaption caption, double now, HeardPlace? place = null)
     {
         ArgumentNullException.ThrowIfNull(caption);
         Expire(now);
         int at = _lines.FindIndex(l => l.Text == caption.Text);
+        var line = new Line(caption.Text, now + Seconds, place, now + Seconds);
         if (at >= 0)
         {
-            _lines[at] = (caption.Text, now + Seconds);
+            _lines[at] = place is null ? line with { Place = _lines[at].Place, PlaceUntil = _lines[at].PlaceUntil } : line;
             return;
         }
 
         if (_lines.Count == Lines) _lines.RemoveAt(0);
-        _lines.Add((caption.Text, now + Seconds));
+        _lines.Add(line);
     }
 
     public void Expire(double now) => _lines.RemoveAll(l => l.Until <= now || l.Until > now + Seconds + 1d);

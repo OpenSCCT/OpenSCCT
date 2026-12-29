@@ -586,7 +586,8 @@ player page for the check, so every key help line of a page shows at once.
 ## Accessibility
 
 `HudAccessibilityFilter` changes the finished draw list just before the canvas gets it: backings, text size and the flash
-colour. Pages draw as if it were not there. `HudCaptions` draws the sound captions. The rules are in
+colour. Pages draw as if it were not there. `HudCaptions` draws the sound captions with their arrows. Its place
+is the `Captions` group of the HUD editor. The rules are in
 [Accessibility](../spec/additions/accessibility.md).
 
 ## Extension points
@@ -735,7 +736,7 @@ Back follows the existing discard flow. Old settings retain the stock HUD.
 
 Editable groups include health, energy, radar, match and objective timers, gadget,
 ammo, interaction/co-op prompts, movement/posture, throw charge, page messages,
-chat, the event feed, the zone name above the radar,
+chat, the event feed, sound captions, the zone name above the radar,
 FPS and network readouts. FPS/network positions are edited here for each role;
 the HUD tab retains their display modes, metrics, graphs and appearance settings.
 Previously saved telemetry positions remain the baseline for existing profiles.
@@ -750,4 +751,6 @@ frozen so the radar and selection outlines remain steady while editing.
 Gameplay radar placement uses its fixed artwork frame, so rotating rings do not
 change the editor's scale pivot or screen-edge clamp. An edited event feed uses a
 fixed top anchor; automatic prompt/telemetry avoidance only applies to stock placement.
+Sound captions show a sample in the editor even while they are off. Their outline has room for four of the widest
+captions, so an edited place stays still whatever is heard.
 The preview is sample gameplay rather than the current match.

@@ -56,6 +56,9 @@ public interface IAudioWorld
         return false;
     }
 
+    /// <summary>Whether the pawn <paramref name="holderId"/> holds or wears the actor, such as its weapon.</summary>
+    bool Carries(int holderId, int actorId) => false;
+
     /// <summary>Every actor whose AmbientSound plays now, for a listener at <paramref name="listener"/>.</summary>
     void CollectAmbient(List<AmbientSource> into, FVector listener);
 
@@ -226,6 +229,16 @@ public sealed class LevelAudioWorld(Level level, ICollisionWorld? collision, Fun
     }
 
     public int ZoneIndexAt(FVector location) => collision?.GetZoneIndex(location) ?? 0;
+
+    /// <summary>A thrown grenade keeps its owner, so what is out of the pawn's reach is not carried.</summary>
+    private const float CarryReach = 150f;
+
+    public bool Carries(int holderId, int actorId)
+    {
+        if (holderId == 0 || Level.FindActor(holderId) is not { } holder || Level.FindActor(actorId) is not { } actor) return false;
+        bool held = ReferenceEquals(actor.Owner, holder) || ReferenceEquals(actor.Base, holder) || ReferenceEquals(actor.Owner?.Owner, holder);
+        return held && FVector.DistSquared(actor.Location, holder.Location) < CarryReach * CarryReach;
+    }
 
     public byte SoundOcclusionOf(int actorId) => Level.FindActor(actorId) is { } a ? (byte)a.SoundOcclusion : (byte)0;
 

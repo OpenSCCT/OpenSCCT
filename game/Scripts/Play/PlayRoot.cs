@@ -579,6 +579,7 @@ public partial class PlayRoot : Node3D
             {
                 Hud.Net.Source = ReadNet;
                 if (Audio?.Sound is { } heard) heard.Heard += Hud.Captions.Heard;
+                Hud.Captions.Listener = CaptionListener;
                 if (Hud.GadgetViews is { } gadgets && Audio is { } audio)
                 {
                     // The heart sensor's heartbeat and scan ping (spec/equipment/gadget-hud.md rules 24 and 27).
@@ -692,6 +693,17 @@ public partial class PlayRoot : Node3D
         }
 
         return view;
+    }
+
+    /// <summary>Where the player hears from, for the caption arrows, with the height of the pawn the camera follows.</summary>
+    private OpenScctGame.Audio.Listener? CaptionListener()
+    {
+        if (ListenerView() is not { } view) return null;
+        const float follows = 600f;
+        SPlayerController? pc = Session?.LocalController;
+        OpenScct.Core.Engine.Pawn? pawn = pc?.ViewTarget as OpenScct.Core.Engine.Pawn ?? pc?.Pawn;
+        bool near = pawn is not null && FVector.DistSquared(pawn.Location, view.Location) < follows * follows;
+        return new OpenScctGame.Audio.Listener(view.Location, view.Rotation, near ? pawn!.Location.Z : view.Location.Z);
     }
 
     private void PostLateHudEvents(OpenScct.Server.ClientSession client)

@@ -307,6 +307,8 @@ public partial class HudEditorPanel : VBoxContainer
         for (int i = 0; i < _elements.ItemCount; i++) _elements.GetPopup().SetItemChecked(i, _selection.Contains(_elements.GetItemMetadata(i).AsString()));
         foreach ((string id, Button button) in _elementButtons) button.SetPressedNoSignal(_selection.Contains(id));
         string name = HudEditorSettings.Elements.GetValueOrDefault(_selected, _selected);
+        // The sample shows here even with captions off, so say why a match shows none.
+        if (_selected == HudCaptions.Element && _settings().Accessibility.Captions == AccessibilitySettings.CaptionsOff) name += " (off in Accessibility)";
         _elementTitle.Text = _selection.Count switch { 0 => "No elements selected", 1 => name, _ => $"{_selection.Count} elements selected\nPrimary: {name}" };
         _elements.Text = _selection.Count switch { 0 => "Select an element", 1 => name, _ => $"{name} (+{_selection.Count - 1})" };
         _elementTitle.TooltipText = string.Join(", ", _selection.Select(id => HudEditorSettings.Elements[id]));
@@ -328,6 +330,9 @@ public partial class HudEditorPreview : Control
     private readonly HudFps _fps = new();
     private readonly HudNet _net = new();
     private readonly HudLocation _location = new();
+    private readonly HudCaptions _captions = new();
+    private readonly MagmaDrawList _captionList = new();
+    private WhiteRegion? _white;
     private ChatPanel? _chat;
     private static readonly HudActivityEntry[] SampleEvents =
     [
@@ -350,6 +355,7 @@ public partial class HudEditorPreview : Control
         _canvas = new MagmaCanvas { Assets = _assets }; AddChild(_canvas);
         if (_assets is not null)
         {
+            _white = WhiteRegion.Find(_assets);
             _feed.Configure(_assets); _fps.Configure(_assets); _net.Configure(_assets);
             for (int i = 0; i < 120; i++) _fps.Add(1f / 144f);
             NetReadout sample = new(true, 47000, 3000, 10000, 5000, 60, 0, 60, 0, 0, 60,
@@ -428,6 +434,12 @@ public partial class HudEditorPreview : Control
         raw["Activity"] = _feed.Bounds;
         raw["Fps"] = _fps.EditorBounds;
         raw["Network"] = _net.EditorBounds;
+        _captionList.Clear();
+        if (_white is { } white)
+        {
+            _captions.DrawSample(_captionList, _screen, white, layout.GetValueOrDefault(HudCaptions.Element), _settings().Accessibility.CaptionArrows);
+            raw[HudCaptions.Element] = _captions.Bounds(_screen);
+        }
         if (_chat is not null)
         {
             _chat.PreviewScreen = _screen;
@@ -454,6 +466,7 @@ public partial class HudEditorPreview : Control
         _page.DrawList.Items.AddRange(_feed.DrawList.Items);
         _page.DrawList.Items.AddRange(_fps.DrawList.Items);
         _page.DrawList.Items.AddRange(_net.DrawList.Items);
+        _page.DrawList.Items.AddRange(_captionList.Items);
         _canvas?.Submit(_page.DrawList.Items);
     }
     internal static void PreparePage(HudPage page, HudSnapshot sample)

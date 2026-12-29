@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using OpenScct.Core;
 using OpenScctGame.Audio;
 using OpenScctGame.Controls;
 using OpenScctGame.Hud;
@@ -80,9 +81,17 @@ public sealed class AccessibilitySmoke : SmokeTest
                 Open();
                 Expect(Find("access.toggle_use") is BaseButton { ButtonPressed: true }, "the right hand layout turns the interact toggle on");
                 Expect(!SettingsStore.Current.Accessibility.Toggled("use"), "nothing is saved before Apply");
-                CheckTextSize(root);
+                Open("HUD editor");
+                Button? row = _menu.FindChildren("*", nameof(Button), true, false).OfType<Button>().FirstOrDefault(b => b.Text == HudEditorSettings.Elements[HudCaptions.Element]);
+                Expect(row is not null, "the HUD editor lists the captions");
+                row?.EmitSignal(BaseButton.SignalName.Pressed);
                 break;
             case 7:
+                MenuPage.Shot(root, "accessibility-hud-editor");
+                Open();
+                CheckTextSize(root);
+                break;
+            case 8:
                 MenuPage.Shot(root, "accessibility-large-text");
                 SettingsStore.Reset();
                 return _failures.Count == 0
@@ -93,11 +102,11 @@ public sealed class AccessibilitySmoke : SmokeTest
         return SmokeResult.Running;
     }
 
-    private void Open()
+    private void Open(string name = "Accessibility")
     {
         TabContainer tabs = _menu!.Tabs!;
-        int page = Enumerable.Range(0, tabs.GetTabCount()).FirstOrDefault(i => tabs.GetTabTitle(i) == "Accessibility", -1);
-        Expect(page >= 0, "an Accessibility tab");
+        int page = Enumerable.Range(0, tabs.GetTabCount()).FirstOrDefault(i => tabs.GetTabTitle(i) == name, -1);
+        Expect(page >= 0, "a tab " + name);
         if (page >= 0) tabs.CurrentTab = page;
     }
 
@@ -121,7 +130,7 @@ public sealed class AccessibilitySmoke : SmokeTest
         string[] keys =
         [
             "access.team_colours", "access.high_contrast", "access.text_size", "access.flash_colour", "access.reduce_flashing",
-            "access.reduce_motion", "access.captions", "access.mono", "access.speak_chat", "access.speak_volume", "access.toggle_use",
+            "access.reduce_motion", "access.captions", "access.caption_arrows", "access.mono", "access.speak_chat", "access.speak_volume", "access.toggle_use",
         ];
         foreach (string key in keys)
         {
@@ -153,11 +162,37 @@ public sealed class AccessibilitySmoke : SmokeTest
     private void CheckCaptions()
     {
         var captions = new HudCaptions { Clock = () => 10d };
-        captions.Heard("Interface.Objectifs.Alarme", null, false);
+        var alarm = new HeardSound("Interface.Objectifs.Alarme", null, false);
+        captions.Heard(alarm);
         Expect(captions.Feed.Count == 0, "no captions unless they are on");
         AccessibilityView.Apply(new AccessibilitySettings { Captions = AccessibilitySettings.CaptionsImportant });
-        captions.Heard("Interface.Objectifs.Alarme", null, false);
+        captions.Heard(alarm);
         Expect(captions.Feed.Count == 1, "an alarm has a caption");
+
+        // A sound with a place gets an arrow, its words stay where they were, and the HUD editor's layout moves it all.
+        var screen = new Vector2(1280, 720);
+        var white = new WhiteRegion("", "", Vector2.Zero);
+        var list = new MagmaDrawList();
+        MagmaDrawItem Words() => list.Items.First(i => i.Kind == MagmaWidgetKind.Text);
+        captions.Listener = () => new Listener(FVector.Zero, FRotator.Zero, 0f);
+        captions.Draw(list, screen, white);
+        Vector2 stock = Words().Rect.Position;
+        Expect(!list.Items.Any(i => i.Path == "Captions/Arrow"), "a sound without a place has no arrow");
+        captions.Heard(alarm with { Place = new HeardPlace(new FVector(0, 1000, 500)) });
+        list.Clear();
+        captions.Draw(list, screen, white);
+        Expect(list.Items.Any(i => i.Path == "Captions/Arrow") && list.Items.Any(i => i.Path == "Captions/Level"), "a sound to the right and above has both marks");
+        Expect(list.Items.First(i => i.Path == "Captions/Arrow").Points[0].X > list.Items.First(i => i.Path == "Captions/Arrow").Points[2].X, "the arrow points right");
+        Expect(Words().Rect.Position == stock, "an arrow does not move the words");
+        list.Clear();
+        captions.Draw(list, screen, white, new HudElementSettings { X = 0.1f, Y = -0.2f });
+        Expect(Words().Rect.Position.DistanceTo(stock + new Vector2(128, -144)) < 1f, "the HUD editor moves the captions");
+        list.Clear();
+        captions.Draw(list, screen, white, new HudElementSettings { Visible = false });
+        Expect(list.Items.Count == 0, "the HUD editor hides the captions");
+        AccessibilityView.Apply(new AccessibilitySettings { Captions = AccessibilitySettings.CaptionsImportant, CaptionArrows = false });
+        captions.Draw(list, screen, white);
+        Expect(list.Items.Count == 2, "no arrow with the option off");
         AccessibilityView.Apply(SettingsStore.Current.Accessibility);
     }
 

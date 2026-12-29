@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using OpenScct.Core;
 using OpenScctGame.Audio;
 using OpenScctGame.Chat;
 using OpenScctGame.Controls;
@@ -171,6 +172,58 @@ public sealed class AccessibilityTests
         Assert.Equal("Sound 5", feed[feed.Count - 1]);
         feed.Expire(4 + CaptionFeed.Seconds);
         Assert.Equal(0, feed.Count);
+    }
+
+    // The view looks along +Y, so +X is to the left.
+    [Theory]
+    [InlineData(0, 1000, 0, 0, 0)]
+    [InlineData(-1000, 0, 0, 90, 0)]
+    [InlineData(0, -1000, 0, 180, 0)]
+    [InlineData(1000, 0, 0, -90, 0)]
+    [InlineData(-1000, 1000, 0, 45, 0)]
+    [InlineData(-1000, 0, 400, 90, 1)]
+    [InlineData(1000, 0, -400, -90, -1)]
+    [InlineData(0, 1000, 100, 0, 0)]
+    [InlineData(0, 9000, 400, 0, 0)]
+    public void ArrowsPointToTheSound(float x, float y, float z, float degrees, int level)
+    {
+        // A pitched view and whole turns change nothing.
+        foreach (FRotator view in new[] { new FRotator(0, 16384, 0), new FRotator(-12000, 16384 - 65536, 0), new FRotator(9000, 16384 + 3 * 65536, 0) })
+        {
+            var listener = new Listener(new FVector(50, 60, 170), view, 70f);
+            SoundDirection? direction = SoundDirection.Of(listener, new FVector(50 + x, 60 + y, 70 + z));
+            Assert.Equal(level, direction?.Level);
+            float turn = Assert.NotNull(direction?.Turn);
+            Assert.True(Math.Abs(Math.IEEERemainder(turn * 180f / Math.PI - degrees, 360d)) < 0.1d, $"{turn}");
+        }
+    }
+
+    [Fact]
+    public void SoundsOverheadHaveNoSideAndOnesAtThePlayerNoDirection()
+    {
+        var listener = new Listener(FVector.Zero, FRotator.Zero, 0f);
+        Assert.Equal(new SoundDirection(null, 1), SoundDirection.Of(listener, new FVector(60, 0, 500)));
+        Assert.Equal(new SoundDirection(null, -1), SoundDirection.Of(listener, new FVector(0, 0, -500)));
+        Assert.Null(SoundDirection.Of(listener, new FVector(20, 20, 60)));
+    }
+
+    [Fact]
+    public void ARepeatedCaptionPointsToItsNewestPlace()
+    {
+        var feed = new CaptionFeed();
+        var shot = new SoundCaption("Gunfire", true);
+        HeardPlace first = new(new FVector(1, 0, 0)), second = new(new FVector(2, 0, 0));
+        feed.Add(shot, 0);
+        Assert.Null(feed.Place(0, 0));
+        feed.Add(shot, 0, first);
+        feed.Add(shot, 1, second);
+        Assert.Same(second, feed.Place(0, 1));
+
+        // The player's own shots have no place. They leave the other one's its time and no more.
+        feed.Add(shot, 3);
+        Assert.Same(second, feed.Place(0, 3));
+        Assert.Null(feed.Place(0, 1 + CaptionFeed.Seconds));
+        Assert.Equal(1, feed.Count);
     }
 
     [Fact]

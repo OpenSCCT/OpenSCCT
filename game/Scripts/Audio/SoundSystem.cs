@@ -104,10 +104,9 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
     public int LocalPawnId { get; set; }
 
     /// <summary>
-    /// Raised once for each sound when it first gets loud enough to be heard: the call's path, the played sound's own
-    /// path and whether the local player's pawn made it (captions).
+    /// Raised once for each sound when it first gets loud enough to be heard (captions).
     /// </summary>
-    public event Action<string, string?, bool>? Heard;
+    public event Action<HeardSound>? Heard;
 
     /// <summary>The viewport controller; native local-pawn voices belong to it for actor-wide stops.</summary>
     public int LocalControllerId { get; set; }
@@ -901,12 +900,29 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
             if (!v.Virtual && !v.AmbientEligible && v.AmbientGain < 0.001f) { Virtualize(v); return; }
         }
         if (!_demoSeeking && !v.Virtual) ApplyVoice(v, dt, worldBus);
-        if (v.Unheard && !v.Virtual && Math.Max(v.AppliedGain, v.AppliedRoomGain) >= CaptionFeed.HeardGain)
+        if (!v.Virtual && (v.Unheard || v.Heard is not null) && Math.Max(v.AppliedGain, v.AppliedRoomGain) >= CaptionFeed.HeardGain)
         {
+            if (v.Heard is { } place)
+            {
+                if (v.Positional) place.Location = v.RenderLocation;
+            }
+            else if (Heard is { } heard)
+            {
+                v.Heard = HasPlace(v) ? new HeardPlace(v.RenderLocation) : null;
+                heard(new HeardSound(v.CallPath, v.Leaf?.Path, v.ActorId != 0 && v.ActorId == LocalPawnId, v.Heard));
+            }
+
             v.Unheard = false;
-            Heard?.Invoke(v.CallPath, v.Leaf?.Path, v.ActorId != 0 && v.ActorId == LocalPawnId);
         }
     }
+
+    /// <summary>
+    /// Whether the player can tell where a sound comes from: not a 2D sound, and not one of the pawn in view or of what
+    /// it carries.
+    /// </summary>
+    private bool HasPlace(Voice v) =>
+        v.Positional && !v.FollowListener && (v.ActorId == 0 || v.ActorId != LocalPawnId && v.ActorId != ViewActorId &&
+            v.ActorId != LocalControllerId && World?.Carries(LocalPawnId, v.ActorId) != true && World?.Carries(ViewActorId, v.ActorId) != true);
 
     private void ApplyVoice(Voice v, float dt, string worldBus)
     {
@@ -1515,6 +1531,9 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
 
         /// <summary>Not yet loud enough to be heard since it started.</summary>
         public bool Unheard;
+
+        /// <summary>Where it is heard from since it was first heard, when it has a place.</summary>
+        public HeardPlace? Heard;
         public float AppliedPitch;
 
         /// <summary>The bone of the actor's mesh the source follows (None: the actor's location).</summary>
@@ -1568,6 +1587,7 @@ public sealed partial class SoundSystem : Node3D, ISimEventSink
         {
             Active = true;
             Unheard = true;
+            Heard = null;
             AppliedGain = AppliedRoomGain = 0f;
             CallPath = callPath;
             ActorId = actorId;

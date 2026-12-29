@@ -77,6 +77,10 @@ public sealed class AccessibilitySettings
     [JsonPropertyName("captions")]
     public string Captions { get; set; } = CaptionsOff;
 
+    /// <summary>An arrow beside each caption toward its sound.</summary>
+    [JsonPropertyName("caption_arrows")]
+    public bool CaptionArrows { get; set; } = true;
+
     [JsonPropertyName("mono_audio")]
     public bool MonoAudio { get; set; }
 
