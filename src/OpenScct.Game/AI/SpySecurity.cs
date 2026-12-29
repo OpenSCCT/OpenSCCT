@@ -4,6 +4,7 @@ using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Combat;
 using OpenScct.Game.SBase;
+using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
@@ -17,6 +18,7 @@ public sealed class SpySecurity
     private SBasePawn? _pawn;
     private SBasicGamePlayObject? _engaging;
     private float _engageAt;
+    private float _engagedAt;
     private readonly Dictionary<SBasicGamePlayObject, float> _avoidUntil = new();
     public bool Engaging => _engaging is not null;
 
@@ -71,6 +73,9 @@ public sealed class SpySecurity
 
     /// <summary>Route cost of a node a laser mine's beam crosses: only taken when there is no other way.</summary>
     public const float LaserMineCost = 4000f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: what a step (uu) through the view of a camera costs that could not be put out")]
+    private const float WatchedCost = 400f;
 
     /// <summary>
     /// A trap the mercs place against spies: a laser mine of theirs, a poison mine, a proximity mine, a presence
@@ -150,10 +155,9 @@ public sealed class SpySecurity
             {
                 if (_avoidUntil.TryGetValue(device, out float until) && bot.World.Now < until)
                 {
-                    // A trigger raises an alarm; it does not physically block the doorway. Allow an
-                    // unavoidable crossing after a failed disable, while strongly preferring a detour.
-                    if (device is not SLaserTrigger) return float.PositiveInfinity;
-                    cost += LaserMineCost;
+                    // It raises an alarm and blocks no doorway: after a failed disable a detour is much
+                    // preferred, and a spy who stands in the camera's view still has a way out of it.
+                    cost += device is SLaserTrigger ? LaserMineCost : WatchedCost;
                 }
                 // A laser mine kills: another way round unless there is none. A proximity mine or a tracker is
                 // crept through (MustCreep), which costs time.
@@ -184,6 +188,14 @@ public sealed class SpySecurity
 
     /// <summary>The spy has better things to do than to shoot at the device he was at.</summary>
     public void Disengage() => _engaging = null;
+
+    /// <summary>A merc is believed near: standing about with a pistol in hand costs more than an alarm.</summary>
+    private static bool MercNear(AiController bot)
+    {
+        foreach (AiContact c in bot.Memory.Contacts)
+            if (c.Confidence > 0.35f && (c.Position - bot.Pawn!.Location).SizeSquared() < 1400f * 1400f) return true;
+        return false;
+    }
 
     public bool Steer(AiController bot, float now, ref AiPlan plan)
     {
@@ -219,7 +231,7 @@ public sealed class SpySecurity
         {
             if (threat is SCamera && bot.Brain is SpyAi brain && brain.CloakPastCamera(now, ref plan)) return false;
             _engaging = threat;
-            _engageAt = now;
+            _engageAt = _engagedAt = now;
         }
         // Stop before entering coverage; draw, aim and fire through the same state/input gates as a human.
         Handling = true;
@@ -244,7 +256,8 @@ public sealed class SpySecurity
         plan.Pitch = aim.Pitch;
         SPlayerController pc = bot.Controller;
         FVector toEmitter = aimPoint - origin;
-        if (pc.HostRules is { ShockerDisabled: true } || !CanSeeDevice(bot, origin, threat) || now - _engageAt > 4f)
+        if (pc.HostRules is { ShockerDisabled: true } || !CanSeeDevice(bot, origin, threat) || now - _engageAt > 4f || now - _engagedAt > 8f ||
+            MercNear(bot))
         {
             // No usable shot, or repeated misses: exclude this coverage briefly and let navigation
             // find another route/objective. Never hold the spy facing an unreachable emitter forever.

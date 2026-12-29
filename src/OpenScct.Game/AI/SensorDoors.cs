@@ -10,10 +10,13 @@ using OpenScct.Physics.Collision;
 namespace OpenScct.Game.AI;
 
 /// <summary>
-/// The doors a touch sensor opens, as one side of the match can use them. Many open for one team only, or for a team
-/// from one side only: Aquarius's service doors have the mercs' sensor on the door itself and the spies' sensor 110 uu
-/// out on one side, so a spy never gets in from the other. Read from the sensors themselves: which class each notices,
-/// where its cylinder lies and which door its event reaches.
+/// The doors and hatches of a level, as one side of the match can use them. Many of those with a touch sensor open for
+/// one team only, or for a team from one side only: Aquarius's service doors have the mercs' sensor on the door itself
+/// and the spies' sensor 110 uu out on one side, so a spy never gets in from the other. Read from the sensors
+/// themselves: which class each notices, where its cylinder lies and which door its event reaches. A door that a switch
+/// opens is a way from where that switch can be got to. Club House's glass roof opens from a panel inside the house, so
+/// it is no way in for a spy on the roof until somebody has used it. A door that nothing opens for this side is a wall
+/// while it is shut.
 /// </summary>
 public sealed class SensorDoors
 {
@@ -52,13 +55,19 @@ public sealed class SensorDoors
         /// <summary>The sensors that open the door to this side of the match and can be stepped into before this face.</summary>
         public List<Actor> Sensors { get; } = new();
 
+        /// <summary>A switch that opens the door to this side of the match can be got to from before this face.</summary>
+        public bool Button { get; internal set; }
+
         /// <summary>The floor nearest to the door where a body is in one of <see cref="Sensors"/>.</summary>
         public FVector Spot { get; internal set; }
 
         public bool Opens => Sensors.Count > 0;
+
+        /// <summary>This side of the match gets the door open from here, by walking on or with a switch.</summary>
+        public bool Usable => Opens || Button;
     }
 
-    /// <summary>A door with a sensor of anybody's.</summary>
+    /// <summary>A door or a hatch that is shut when the match starts.</summary>
     public sealed class Door(Mover mover, int shutKey, bool switched)
     {
         public Mover Mover { get; } = mover;
@@ -67,6 +76,9 @@ public sealed class SensorDoors
         public bool Switched { get; } = switched;
 
         public List<Face> Faces { get; } = new();
+
+        /// <summary>The jumps of the graph that pass through the door.</summary>
+        internal readonly List<int> Jumps = new();
 
         internal bool Counted;
         internal float OpenSince = -1f;
@@ -96,7 +108,7 @@ public sealed class SensorDoors
             float most = 0.3f;
             foreach (Face face in Faces)
             {
-                float along = (face.Normal.X * normal.X) + (face.Normal.Y * normal.Y);
+                float along = face.Normal | normal;
                 if (along <= most) continue;
                 most = along;
                 best = face;
@@ -113,8 +125,11 @@ public sealed class SensorDoors
     private readonly Dictionary<Mover, Door> _byMover = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<int> _shut = new();
 
-    /// <summary>Reads the level's sensor doors, which have to stand as they do when nobody is near.</summary>
-    public SensorDoors(NavGraph graph, Level level, DoorEvents events, CollisionWorld world, bool spy)
+    /// <summary>
+    /// Reads the level's doors, which have to stand as they do when nobody is near. <paramref name="cabin"/> names the
+    /// movers that somebody rides on.
+    /// </summary>
+    public SensorDoors(NavGraph graph, Level level, DoorEvents events, CollisionWorld world, bool spy, Func<Mover, bool>? cabin = null)
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(level);
@@ -125,20 +140,19 @@ public sealed class SensorDoors
         var mine = new List<Actor>();
         foreach (Actor actor in level.AllActors<Actor>())
         {
-            if (actor is not Mover { bDeleteMe: false } mover || mover is SLift or SLiftDoor || OpensToABump(mover)) continue;
-            bool any = false;
+            if (actor is not Mover { bDeleteMe: false } mover || mover is SLift or SLiftDoor || OpensToABump(mover) || cabin?.Invoke(mover) == true) continue;
             mine.Clear();
             foreach (Actor sensor in events.Sensors)
             {
                 if (sensor.Event == Name.None || !events.SensorReachesDoor(sensor, mover)) continue;
-                any = true;
                 if (DoorEvents.Notices(sensor, walker)) mine.Add(sensor);
             }
 
-            if (!any) continue;
-            var door = new Door(mover, mover.CurrentKey, Switch(events, mover, type));
+            var buttons = Switches(events, mover, type);
+            var door = new Door(mover, mover.CurrentKey, buttons.Count > 0);
             FindFaces(graph, world, door, mine);
             if (door.Faces.Count == 0) continue;
+            if (buttons.Count > 0) FindButtons(graph, door, buttons);
             _doors.Add(door);
             _byMover[mover] = door;
         }
@@ -170,10 +184,16 @@ public sealed class SensorDoors
             bool shut = !door.Mover.bDeleteMe && (door.OpenSince < 0f || !door.Stays && now - door.OpenSince < StaysOpenSeconds);
             if (shut == door.Counted) continue;
             door.Counted = shut;
-            if (door.Switched) continue;
+            changed |= door.Jumps.Count > 0;
+            foreach (int edge in door.Jumps)
+            {
+                if (shut) _shut.Add(edge);
+                else _shut.Remove(edge);
+            }
+
             foreach (Face face in door.Faces)
             {
-                if (face.Opens || face.Edges.Count == 0) continue;
+                if (face.Usable || face.Edges.Count == 0) continue;
                 changed = true;
                 foreach (int edge in face.Edges)
                 {
@@ -195,16 +215,42 @@ public sealed class SensorDoors
         return away.SizeSquared2D() < reach * reach && MathF.Abs(away.Z) < sensor.CollisionHeight + height - 2f;
     }
 
-    private static bool Switch(DoorEvents events, Mover door, PawnType type)
+    private static List<SInterrupteur> Switches(DoorEvents events, Mover door, PawnType type)
     {
+        var found = new List<SInterrupteur>();
         foreach (SInterrupteur button in events.Switches)
         {
             if (!button.bDeleteMe && button.TriggerInteraction is { } entry && ObjectiveNatives.UsableByAllows(entry.UsableBy, type) &&
-                events.SwitchReachesDoor(button, door)) return true;
+                events.SwitchReachesDoor(button, door)) found.Add(button);
         }
 
-        return false;
+        return found;
     }
+
+    /// <summary>The faces from before which a switch of the door can be got to without going through the door.</summary>
+    private static void FindButtons(NavGraph graph, Door door, List<SInterrupteur> buttons)
+    {
+        var through = new HashSet<int>();
+        foreach (Face face in door.Faces) through.UnionWith(face.Edges);
+        var near = new List<int>();
+        foreach (Face face in door.Faces)
+        {
+            if (face.Before.Count == 0) continue;
+            float[] costs = graph.CostsFrom(face.Before[0], DoorAi.SwitchWalk, badEdges: through);
+            foreach (SInterrupteur button in buttons)
+            {
+                if (NavFollower.Horizontal(button.Location - graph.Node(face.Before[0]).Floor) > DoorAi.SwitchReach) continue;
+                // A switch hangs at the height of a hand or of the eyes.
+                graph.NodesNear(button.Location - new FVector(0f, 0f, SwitchHeight), SwitchArm, near);
+                if (!near.Exists(n => float.IsFinite(costs[n]))) continue;
+                face.Button = true;
+                break;
+            }
+        }
+    }
+
+    /// <summary>A floor this near to a switch (uu) counts as before it.</summary>
+    private const float SwitchArm = 160f, SwitchHeight = 80f;
 
     private static void FindFaces(NavGraph graph, CollisionWorld world, Door door, List<Actor> sensors)
     {
@@ -233,16 +279,27 @@ public sealed class SensorDoors
                 if (!seen.Add(n)) continue;
                 FVector from = graph.Node(n).Floor + look;
                 int edge = graph.FirstEdge(n) - 1;
-                foreach ((int to, _, _, int link) in graph.EdgesOf(n))
+                foreach ((int to, NavEdgeKind kind, _, int link) in graph.EdgesOf(n))
                 {
                     edge++;
-                    if (link >= 0 || !world.LineCheck(out FCheckResult hit, null, graph.Node(to).Floor + look, from, default, ETraceFlags.TRACE_Movers) ||
-                        !ReferenceEquals(hit.Actor, door.Mover) || hit.Normal.Size2D() < 0.3f || hit.Time <= 0f) continue;
-                    FVector normal = new FVector(hit.Normal.X, hit.Normal.Y, 0f).SafeNormal();
+                    FVector end = graph.Node(to).Floor + look;
+                    if (link >= 0 && kind != NavEdgeKind.Jump || Misses(from, end, min, max) ||
+                        !world.LineCheck(out FCheckResult hit, null, end, from, default, ETraceFlags.TRACE_Movers) ||
+                        !ReferenceEquals(hit.Actor, door.Mover) || hit.Time <= 0f) continue;
+                    // A hatch is met from above or below.
+                    FVector normal = hit.Normal.Size2D() < 0.3f ? new FVector(0f, 0f, MathF.Sign(hit.Normal.Z))
+                        : new FVector(hit.Normal.X, hit.Normal.Y, 0f).SafeNormal();
                     // A node can lie in the door itself. The step out of it leads away from the door: no way in.
                     if (((graph.Node(to).Floor - graph.Node(n).Floor) | normal) >= 0f) continue;
                     Face? face = door.Toward(normal);
                     if (face is null) door.Faces.Add(face = new Face { Normal = normal, Middle = middle });
+                    if (link >= 0)
+                    {
+                        // Over the threshold strip of a wide door, at a run: no way in while it is shut, whoever can open it.
+                        door.Jumps.Add(edge);
+                        continue;
+                    }
+
                     face.Edges.Add(edge);
                     if (!face.Before.Contains(n)) face.Before.Add(n);
                     into.Add(edge);
@@ -252,6 +309,11 @@ public sealed class SensorDoors
 
         foreach (Face face in door.Faces) FindSensors(graph, world, face, middle, shapes, into, sensors);
     }
+
+    /// <summary>The line between two points passes the box on one side.</summary>
+    private static bool Misses(FVector a, FVector b, FVector min, FVector max) =>
+        MathF.Max(a.X, b.X) < min.X || MathF.Min(a.X, b.X) > max.X || MathF.Max(a.Y, b.Y) < min.Y || MathF.Min(a.Y, b.Y) > max.Y ||
+        MathF.Max(a.Z, b.Z) < min.Z || MathF.Min(a.Z, b.Z) > max.Z;
 
     /// <summary>Walks back from the door over the floor before the face to every sensor that a body there steps into.</summary>
     private static void FindSensors(NavGraph graph, CollisionWorld world, Face face, FVector middle, List<int> shapes, HashSet<int> into,

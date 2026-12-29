@@ -29,7 +29,8 @@ public sealed class AiPerceptionTests
             Assert.True(p[i].SightRange > p[i - 1].SightRange);
             Assert.True(p[i].LightThreshold < p[i - 1].LightThreshold);
             Assert.True(p[i].SpotSeconds < p[i - 1].SpotSeconds);
-            Assert.True(p[i].HearingScale > p[i - 1].HearingScale);
+            Assert.True(p[i].HearingScale >= p[i - 1].HearingScale);
+            Assert.True(p[i].SoundThreshold < p[i - 1].SoundThreshold);
             Assert.True(p[i].DecisionNoise < p[i - 1].DecisionNoise);
             Assert.True(p[i].GadgetUse > p[i - 1].GadgetUse);
             Assert.True(p[i].Teamwork > p[i - 1].Teamwork);

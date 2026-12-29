@@ -193,6 +193,16 @@ public sealed partial class SpyGadgets
             return;
         }
 
+        // The cam was given up (a new goal, a hit) with its picture still on: out of it before anything else.
+        if (GadgetStates.InStickyCamView(_bot.Controller))
+        {
+            _gadget = null;
+            _act = SpyGadgetAct.StickyCam;
+            Enter(Step.CamLeave, now);
+            CamLeave(now, ref plan);
+            return;
+        }
+
         if (now < _nextCheck)
         {
             return;
@@ -641,6 +651,13 @@ public sealed partial class SpyGadgets
 
     private void Continue(SBasePawn spy, SpyAi brain, float now, ref AiPlan plan)
     {
+        if (spy.Health > 0 && _step == Step.CamLeave)
+        {
+            Scrub(ref plan);
+            CamLeave(now, ref plan);
+            return;
+        }
+
         if (spy.Health <= 0 || _gadget is null || _gadget.bDeleteMe)
         {
             Finish(now, 1f);
@@ -1592,6 +1609,9 @@ public static class SpyGadgetK
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: a merc seen this long ago is still aimed for; the shot goes once he is in sight")]
     public const float BulletFreshSeconds = 2f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: a merc who walks up from nearer than this is with the spy before the aimed shot is done")]
+    public const float BulletWalkUpRange = 1200f;
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: from nearer the spy sees for himself")]
     public const float MarkerMin = 600f;

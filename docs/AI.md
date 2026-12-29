@@ -168,6 +168,10 @@ is the only judge of how lit a spy is, so the bots read the screen's rules.
   for 0, full volume within the radius and `R / (R + 0.5 (d - R))` beyond, halved through walls; heard above the
   difficulty's threshold. The crouched and walking footsteps resolve to no sound in the original and are not heard;
   running steps, gear, landings, gunfire, doors and gadgets are.
+- No sound counts louder than 1, as in the game. The faintest sound that is still heard has a loudness of 0.18 on Normal,
+  0.15 on Hard and 0.13 on Expert. Until 2026-12-29 it was 0.12, 0.08 and 0.05, and mercs heard a running spy through
+  half the map.
+- Reports of an enemy at least 0.4 s apart tell which way he walks (`AiContact.Drift`).
 - A heard noise gives a blurred position (the farther and fainter, the vaguer) and a confidence up to 0.85; noises of
   the bot's own side are ignored.
 
@@ -357,6 +361,9 @@ side when a body of that side can stand in one of its sensors before that face.
 - **A door that somebody else opened** is a way for as long as it stands open. A bot knows the map, so it needs no line
   of sight. What counts is whether its run gets there before the door shuts (`TimeLeft`), as far as 6 s away. The route
   is then looked for again. A door that stays open, or has stood open for 10 s, is open to everybody's plans.
+- A door is asked for from the side the bot stands on. A keypad on one face leaves the way from the other face shut.
+- With a mate at the door's switch the bot waits for him instead of pressing as well (`Phase.Queue`).
+- A jump through a door is shut together with the door.
 - Without a whole way the bot walks to the reachable place nearest to its goal, and goes on when a door opens.
 
 #### Ways that break open
@@ -393,7 +400,8 @@ more is added. All of them are tested with the builder's rules (`NavBuilder.Hops
   forward held. That takes a spy 116 uu up and a merc 78. With an LG on the edge a spy gets up to 326: by the feet to 88,
   by the waist or the arms above. An edge hardly wider than the body, such as the mouth of Bank's vault duct, is climbed
   at its middle.
-- **Vaults** over rails with a floor behind them that lies lower, as far as the planned drop.
+- **Vaults** over rails with a floor behind them that lies lower, as far as the planned drop. Each one passes the room
+  test of the game's own `CheckBarrier` (`NavBuilder.Vaults`). Vaults of stored graphs that fail it are left out.
 - **Fences** shorter than 230 uu, which the builder's end margin left out. Deftech's gate has two of 220 uu.
 - **Zip lines** taken where they pass over a roof or a walkway, when the upper end itself is out of reach.
 
@@ -411,6 +419,13 @@ every converted map.
 - Standing in one place for 3 s counts as stuck even when the goal keeps moving. Places avoided are forgotten after 60 s.
   Earlier troubles no longer count once the walker is 300 uu further. After 6 plans in a row, or 20 for one goal, he gives up.
 - A door's switch is looked for with one sweep of 3000 uu and a few searches. It waits a tick when the budget is spent.
+
+#### Giving way (`NavFollower.GiveWay.cs`)
+
+- Two bots of a side stuck against each other: the one with room behind him steps back, up to 330 uu for 3.5 s. With
+  room behind both it is the later one in the level's list.
+- Held at one place of a fence he goes the other way for 4 s. On a bar that leads nowhere he lets go over a floor within
+  a safe drop.
 
 #### Lifts
 
@@ -530,6 +545,7 @@ first. A merc last seen from behind gets 2.5 s to turn round.
   is about. An aggressive spy who was not seen waits near the terminal for the merc's back.
 - What was hacked is kept. A terminal three quarters done draws him back sooner.
 
+A stealthy spy leaves up to 1.8 s earlier than that: getting out of sight takes time as well.
 A weak spy misjudges the time by up to 60 %.
 
 ### The camouflage suit (`SpyAi.Cloak.cs`)
@@ -542,6 +558,7 @@ about 12 s of energy. He puts it on
 - during a hack with a merc within 1600 uu, when the energy lasts until about the end;
 - to walk past a camera with mercs about. `SCamera` does not see a spy in the suit.
 
+He does not wait in it for a merc who walks right at him, and a shock he has decided on ends the wait.
 He leaves it off with a merc looking at him, or with the glow of EMF goggles in sight. Merc bots do not see a spy in the
 suit either, except in EMF (`AiSight.IsCloaked`).
 
@@ -549,7 +566,12 @@ suit either, except in EMF (`AiSight.IsCloaked`).
 
 A hide spot is weighed against up to four mercs believed near. It should be out of their lines, dark, away from the
 threat, above him, and have a second way out. While the sweep of the graph runs he takes a few steps out of the line. The
-spot of an earlier evasion is never used again.
+spot of an earlier evasion is never used again. A place that no merc can walk to is worth more. A way there that leads
+up to the threat, or through its view, costs more.
+
+- A merc within 800 uu who walks at him makes him leave before he is there.
+- Under 65 health with nobody after him he sits still until he has 95, as long as a minute is left on the clock after
+  that. Health only comes back to a spy who stands still.
 
 ### Hunted (`SpyAi.Hiding.cs`, `SpyAi.Blast.cs`)
 
@@ -558,7 +580,9 @@ stealth. It does not matter whether the spy still sees that merc. It ends early 
 goes only by what he felt and saw. Where the merc is comes from his memory, as before.
 
 - He does not go back to a terminal or an objective in that time. A spy with a flag runs on with it.
-- He does not creep, freeze or crouch. He runs, and he moves while he turns.
+- He does not creep, freeze or crouch. He runs, and he moves while he turns. Every spy on a walk does that.
+- After 0.4 s behind the first cover he goes on, until the merc is 1800 uu away.
+- He helps no team mate and stops for none.
 - The way to walk to cover counts more than the dark. Places past the merc cost more. Cover has to be 45 uu wide on both
   sides, and he walks the last step to it.
 - He keeps to a chosen spot while it is still cover. In a merc's line, or with him within 600 uu and coming on, he goes
@@ -822,7 +846,7 @@ spy whatever its speed and the bot walks on at full speed (with creeping everywh
 A bot whose host chose no gadgets gets a mix of those the match allows. The deal comes from the match seed, so another
 match gives other kits and a bot keeps its own through its lives.
 
-- A spy gets one gadget to get away with (smoke, flash-bang or chaff). Two or three spies get different ones.
+- Every spy gets smoke to get away with, or a flash-bang or chaff where the host has taken smoke out.
 - A merc gets his mines, which the defence is built on. With one gadget slot, mercs take turns at frags and mines.
 - The other slots are dealt from the shuffled rest, each bot taking the cards after its team mate's. Two spies with four
   slots carry every other spy gadget between them.
@@ -882,6 +906,9 @@ turn to the thing, hold Use, move the selection with S, let go. Three presses th
 for a minute. A thing the bot was called away from is left
 alone for 20 s. A mate's errand to the same thing is respected. Trackers are never taken up, because the game gives no
 charge back for them. Neither is any mine while the launcher is full.
+
+**Walls** (`SpyAi.Walls.cs`). Where a wall or a grate that a switch moves stands between a spy and an objective nobody can
+reach, the way to the switch is an errand of its own. The spy looks for one every 3 s. A hop on the way does not end it.
 
 **Map devices** (`AiDevices`). No map is known by name. A press is followed along the level's own events (the switch,
 its relays with their delays, the tagged actors) and compared with the present state of what it reaches. Hazards,
@@ -1092,6 +1119,53 @@ have no field for them.
 - Tests: `dotnet test --project tests/OpenScct.Game.Tests/OpenScct.Game.Tests.csproj -- --filter-namespace OpenScct.Game.Tests.AI`;
   SteeE's normal match runs when SteeE is converted, every difficulty with `SVM_AI_MATCHES=1`. Reports go to
   `local/test-results/ai/`.
+
+## Win rate against that of people
+
+`BotWinRateTests` plays full 2v2 Story rounds of bots and writes one line for each. The mark is the share of rounds that
+people win as spies on 16 maps (sc-panel.com, read on 2026-12-28), 34.9 % on average.
+
+```powershell
+$env:SVM_WINRATE = "SteeE,MuseD"; $env:SVM_WINRATE_SEEDS = "5-12"; $env:SVM_WINRATE_SKILL = "Hard"
+$env:SVM_WINRATE_OUT = "local\winrate.txt"
+```
+
+Measured on 2026-12-29 on seeds that no tuning had used, over the last two builds, which differ only in the spare gadgets:
+
+| Difficulty | Rounds | Spies win |
+|---|---:|---:|
+| Normal | 256 | 38.7 % |
+| Hard | 256 | 32.0 % |
+| Expert | 384 | 27.1 % |
+| All | 896 | 31.8 % |
+| People | | 34.9 % |
+
+The average is close. Single maps are not:
+
+| Map | People | Bots |
+|---|---:|---:|
+| KrauE | 41.9 % | 2 % |
+| MounE | 43.9 % | 7 % |
+| OrphE | 39.3 % | 4 % |
+| PolaE | 28.6 % | 7 % |
+| SkysD | 34.7 % | 18 % |
+| ClubE | 29.1 % | 14 % |
+| VertE | 57.7 % | 45 % |
+| SancE | 31.1 % | 21 % |
+| ShadD | 27.9 % | 21 % |
+| FactE | 31.6 % | 30 % |
+| AquaE | 29.2 % | 32 % |
+| RiveD | 28.1 % | 36 % |
+| SteeE | 32.2 % | 45 % |
+| CineE | 41.6 % | 77 % |
+| MuseD | 34.5 % | 75 % |
+| MissE | 26.9 % | 75 % |
+
+On the maps at the top the spies lose their lives all over the map on long ways to the objectives. On those at the bottom
+an objective is near a way in.
+
+Eight rounds on one map say little, and 128 on all maps vary by about 4 points. Bots with human opponents have not been
+measured.
 
 ## Historical matches (before the vision and search improvements)
 

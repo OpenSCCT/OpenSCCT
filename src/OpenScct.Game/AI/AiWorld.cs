@@ -325,6 +325,26 @@ public sealed partial class AiWorld
     /// <summary>The spies' alarm snares on the walls now.</summary>
     public IReadOnlyList<SNoiseEmitter> Snares => _snares;
 
+    private byte[]? _beyondMercs;
+    private readonly List<int> _mercNear = new();
+
+    /// <summary>
+    /// No merc can walk up to this node of the spies' graph: a duct, a ledge, a pipe, a roof. Map knowledge, the same
+    /// for the whole match.
+    /// </summary>
+    public bool BeyondMercs(int spyNode)
+    {
+        _beyondMercs ??= new byte[SpyNav.NodeCount];
+        ref byte known = ref _beyondMercs[spyNode];
+        if (known == 0)
+        {
+            MercNav.NodesNear(SpyNav.Node(spyNode).Floor, AiK.MercArmsReach, _mercNear);
+            known = _mercNear.Count == 0 ? (byte)2 : (byte)1;
+        }
+
+        return known == 2;
+    }
+
     public NavGraph NavFor(bool spy) => spy ? SpyNav : MercNav;
 
     private long _expansionsAtTick;
@@ -406,6 +426,26 @@ public sealed partial class AiWorld
 
     /// <summary>True when the line from <paramref name="a"/> to <paramref name="b"/> hits no level geometry or mover.</summary>
     public bool LineOpen(FVector a, FVector b) => !Collision.LineCheck(out _, null, b, a, default, SightFlags);
+
+    /// <summary>True when something solid is under <paramref name="at"/> within <paramref name="depth"/>.</summary>
+    public bool FloorWithin(FVector at, float depth) => Collision.LineCheck(out _, NavBuilder.CollisionProbe,
+        at - new FVector(0f, 0f, depth), at, default, FloorFlags) || !LineOpen(at, at - new FVector(0f, 0f, depth));
+
+    /// <summary>What a body stands on. Some floors stop no look.</summary>
+    private const ETraceFlags FloorFlags = ETraceFlags.TRACE_Blocking | ETraceFlags.TRACE_Level | ETraceFlags.TRACE_LevelGeometry |
+        ETraceFlags.TRACE_Volumes | ETraceFlags.TRACE_Others;
+
+    /// <summary>True when the floor goes on, a step up or down at most, for <paramref name="length"/> in a straight line.</summary>
+    public bool FloorAlong(FVector feet, int yaw, float length)
+    {
+        FVector way = new FRotator(0, yaw, 0).Vector();
+        for (float d = 60f; d <= length; d += 60f)
+        {
+            if (!FloorWithin(feet + way * d + new FVector(0f, 0f, 60f), 220f)) return false;
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// True when nothing of the level, doors as they stand now included, is between two neighbouring floors: a box
@@ -553,10 +593,38 @@ public sealed partial class AiWorld
         }
     }
 
+    private readonly Dictionary<Mover, List<int>>[] _shutWith = [new(ReferenceEqualityComparer.Instance), new(ReferenceEqualityComparer.Instance)];
+    private readonly List<Mover> _opened = new();
+
+    /// <summary>The edges across this place were shut because of <paramref name="door"/>: they come back when it opens.</summary>
+    internal void ShutWith(bool spy, Mover door, float floorZ, FVector center, FVector normal)
+    {
+        FVector along = new FVector(-normal.Y, normal.X, 0f) * AiK.DoorBlockHalfWidth;
+        var edges = new List<int>();
+        NavFor(spy).EdgesAcross(center - along, center + along, floorZ, 60f, edges, new FVector(normal.X, normal.Y, 0f));
+        _shutWith[spy ? 0 : 1][door] = edges;
+    }
+
+    private void ReopenWithDoors(int side)
+    {
+        if (_shutWith[side].Count == 0 || SensorDoors(side == 0) is not { } doors) return;
+        _opened.Clear();
+        foreach ((Mover door, List<int> edges) in _shutWith[side])
+        {
+            if (doors.Of(door) is not { IsShut: false }) continue;
+            _opened.Add(door);
+            foreach (int e in edges)
+                if (_badEdges[side].TryGetValue(e, out float until) && !float.IsPositiveInfinity(until)) _badEdges[side][e] = Now - 1f;
+        }
+
+        foreach (Mover door in _opened) _shutWith[side].Remove(door);
+    }
+
     /// <summary>The edges of the side's graph that are left out now.</summary>
     public IReadOnlySet<int> BadEdges(bool spy)
     {
         int side = spy ? 0 : 1;
+        ReopenWithDoors(side);
         return WithSensorDoors(side, Expire(_badEdgeSets[side], _badEdges[side]));
     }
 

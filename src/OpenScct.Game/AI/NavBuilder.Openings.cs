@@ -35,7 +35,7 @@ public sealed partial class NavBuilder
             {
                 if (ge.Kind != GEKind.LG || !ge.IsActive(mask) || ge.Platform == GEPlatform.PS2Only || !NearBoard(ge, boards)) continue;
                 b._found = new List<(NavLink Link, float Cost)>();
-                b.AddBarrierHops(ge);
+                b.AddBarrierHops(ge, AiK.BarrierHopRise, graph.Profile.SafeDrop);
                 foreach ((NavLink link, float cost) in b._found)
                 {
                     SGamePlayObject[] closing = b.Between(link.Start, link.Start + (link.End - link.Start), link.Start.Z + link.Height + 4f, boards);

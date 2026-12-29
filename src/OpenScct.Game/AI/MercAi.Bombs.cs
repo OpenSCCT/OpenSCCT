@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
+using OpenScct.Game.Objectives;
 using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
@@ -40,7 +41,7 @@ public sealed partial class MercAi
                 FVector center = floor + new FVector(0, 0, Pawn.CollisionHeight);
                 if (NavFollower.Horizontal(center - entry.Location) > entry.CollisionRadius + Pawn.CollisionRadius - 8f ||
                     MathF.Abs(center.Z - entry.Location.Z) > entry.CollisionHeight + Pawn.CollisionHeight - 4f ||
-                    !World.LineOpen(center, entry.Location)) continue;
+                    !InteractionReach.From(entry, Pawn, center, Pawn.CollisionRadius, Pawn.CollisionHeight)) continue;
                 best = bomb;
                 distance = costs[node];
                 _bombFloor = floor;

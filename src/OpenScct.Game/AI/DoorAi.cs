@@ -30,7 +30,7 @@ public sealed partial class DoorAi
     private const float ScanPeriod = 0.25f;
 
     /// <summary>Farthest switch (uu, straight) taken for a door.</summary>
-    private const float SwitchReach = 1500f;
+    internal const float SwitchReach = 1500f;
 
     private static readonly Name NAME_s_MenuInteraction = new("s_MenuInteraction");
 
@@ -44,6 +44,9 @@ public sealed partial class DoorAi
         Menu,
         Hack,
         Sensor,
+
+        /// <summary>A mate is at its switch: wait for him.</summary>
+        Queue,
     }
 
     private readonly AiController _bot;
@@ -149,6 +152,12 @@ public sealed partial class DoorAi
             return true;
         }
 
+        if (MateOpens(pawn, door))
+        {
+            Enter(Phase.Queue, now);
+            return true;
+        }
+
         if (_givenUp.TryGetValue(door, out float until) && now < until)
         {
             Shut(pawn, now);
@@ -216,6 +225,8 @@ public sealed partial class DoorAi
         var n = new FVector(hit.Normal.X, hit.Normal.Y, 0f);
         _hitNormal = n.Size() > 0.3f ? n.SafeNormal() : (pawn.Location - hit.Location).SafeNormal();
         _hitNormal.Z = 0f;
+        // The face he comes to, whichever way the surface that was hit is turned.
+        if (((to - from) | _hitNormal) > 0f) _hitNormal = -_hitNormal;
         _crossFrom = from;
         _crossTo = to;
         _leftRoute = false;
@@ -340,7 +351,7 @@ public sealed partial class DoorAi
     }
 
     /// <summary>The longest walk to a switch (uu), and how many switches and places before one are tried.</summary>
-    private const float SwitchWalk = 3000f;
+    internal const float SwitchWalk = 3000f;
     private const int MostSwitches = 4, MostPlaces = 6;
 
     private readonly List<(bool Beyond, float Away, SInterrupteur Button, FVector Floor)> _options = new();
@@ -418,9 +429,8 @@ public sealed partial class DoorAi
             }
 
             FVector center = candidate + new FVector(0f, 0f, pawn.CollisionHeight);
-            const ETraceFlags flags = ETraceFlags.TRACE_World;
             if (MathF.Abs(center.Z - entry.Location.Z) >= pawn.CollisionHeight + entry.CollisionHeight ||
-                _bot.World.Collision.LineCheck(out _, button, entry.Location, center, default, flags))
+                !InteractionReach.From(entry, pawn, center, pawn.CollisionRadius, pawn.CollisionHeight))
             {
                 continue;
             }
@@ -493,7 +503,7 @@ public sealed partial class DoorAi
         }
 
         // A teammate may already have pressed a delayed button. Do not queue another toggle behind theirs.
-        if (_phase is Phase.Walk or Phase.Face or Phase.Sensor && PendingOpening(door))
+        if (_phase is Phase.Walk or Phase.Face or Phase.Sensor or Phase.Queue && PendingOpening(door))
         {
             Enter(Phase.Wait, now);
         }
@@ -501,6 +511,15 @@ public sealed partial class DoorAi
         float t = now - _phaseAt;
         switch (_phase)
         {
+            case Phase.Queue:
+                plan.Keys = default;
+                plan.Crouched = null;
+                if (t < QueueSeconds && MateOpens(pawn, door)) return true;
+                // He is done with it and it is still shut, or he never got it open: looked at again from the start.
+                Reset();
+                _nextScan = now;
+                return false;
+
             case Phase.Wait:
                 // Opening: stand until it is out of the way.
                 plan.Keys = default;
@@ -806,10 +825,12 @@ public sealed partial class DoorAi
     {
         // A door that opens to nobody of the side from here is out of the plans already, from here only: a mate behind
         // it may well come out through it.
-        bool known = _door is { } door && _bot.World.SensorDoors(_spy)?.Of(door) is { Switched: false } sensed &&
-            sensed.Toward(_hitNormal) is { Opens: false };
+        bool known = _door is { } door && _bot.World.SensorDoors(_spy)?.Of(door)?.Toward(_hitNormal) is { Usable: false };
+        // From here only: a mate at the keypad on the other side comes through.
         // The trace ran at the waist: the floor is a pawn's half height under the hit.
-        if (!known) _route.BlockAcross(_hitAt.Z - pawn.CollisionHeight, _hitAt, _hitNormal, AiK.DoorBlockHalfWidth);
+        _route.Trace?.Invoke($"{_door?.Tag} shut at {_hitAt} ({_phase})");
+        if (!known && _route.BlockAcross(_hitAt.Z - pawn.CollisionHeight, _hitAt, _hitNormal, AiK.DoorBlockHalfWidth, oneWay: true) > 0 && _door is { } shut)
+            _bot.World.ShutWith(_spy, shut, _hitAt.Z - pawn.CollisionHeight, _hitAt, _hitNormal);
         _route.Replan(pawn);
         _nextScan = now + ScanPeriod;
     }

@@ -72,7 +72,7 @@ public static class CrawlPose
         }
 
         blend = blend * blend * (3f - 2f * blend);
-        float wave = MathF.Sin(phase * MathF.Tau), lift = MathF.Cos(phase * MathF.Tau);
+        float wave = SvmMath.Sin(phase * MathF.Tau), lift = SvmMath.Cos(phase * MathF.Tau);
         s.Move((f.Feet + f.Up * HipHeight - f.Forward * HipBack - hip) * blend);
 
         Vector3 trunk = f.Dir(1f, 0.05f * wave * stride, -0.04f);
@@ -96,7 +96,7 @@ public static class CrawlPose
         float up = MathF.Max(0f, lift);
         float a = leg * Swing;
         Vector3 back = f.Dir(-1f, 0.05f * side, 0.1f + 0.12f * up);
-        Align(ref s, thigh, calf, calf, foot, f.Dir(MathF.Sin(a) + 0.06f * up, 0.22f * side, -MathF.Cos(a)), back, blend);
+        Align(ref s, thigh, calf, calf, foot, f.Dir(SvmMath.Sin(a) + 0.06f * up, 0.22f * side, -SvmMath.Cos(a)), back, blend);
         Align(ref s, calf, foot, null, null, back, default, blend);
         Align(ref s, foot, toe, null, null, f.Dir(-1f, 0f, -0.05f), default, blend);
 

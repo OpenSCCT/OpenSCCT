@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
+using OpenScct.Physics.Collision;
 using OpenScct.Game.Movement;
 using OpenScct.Game.SBase;
 
@@ -379,7 +380,7 @@ public sealed partial class AiController
         bool canClimb = !_attemptedLedgeExit && Controller.TestTopLedge(false) != 0;
         _attemptedLedgeExit = true;
         plan = new AiPlan { Tolerance = 65536 };
-        if (canClimb) plan.Keys.BT_Up = 1;
+        if (canClimb || now - _stillOnLedgeSince < 8f && !World.FloorWithin(pawn.Location, AiK.SpyMaxDrop + pawn.CollisionHeight)) plan.Keys.BT_Up = 1;
         else plan.Keys.BT_Down = 1;
     }
 
@@ -514,6 +515,13 @@ public sealed partial class AiController
         }
     }
 
+    /// <summary>Where the third-person camera of a spy who looks along <paramref name="view"/> is: behind him, before a wall there.</summary>
+    private FVector SpyCamera(FVector eye, FRotator view)
+    {
+        FVector at = eye - view.Vector() * AiK.SpyCameraDistance;
+        return World.Collision.LineCheck(out FCheckResult hit, null, at, eye, new FVector(8f, 8f, 8f), AiWorld.SightFlags) ? eye + (at - eye) * SvmMath.Max(0f, hit.Time - 0.04f) : at;
+    }
+
     private void Perceive(SBasePawn pawn, float now, float dt)
     {
         FVector eye = AiSight.Eye(pawn);
@@ -527,9 +535,11 @@ public sealed partial class AiController
             // Through a sticky cam the screen shows the cam's picture: the spy sees from the cam, not its eye.
             FVector sightEye = eye;
             FRotator sightView = Controller.Rotation;
+            // A spy's screen shows the picture of the camera behind him: past corners, and what is beside him.
+            FVector behind = pawn is SPawnAttaque ? SpyCamera(eye, sightView) : eye;
             if (pawn is SPawnAttaque && Gadgets.CamView(out FVector camEye, out FRotator camView))
             {
-                sightEye = camEye;
+                sightEye = behind = camEye;
                 sightView = camView;
             }
 
@@ -548,6 +558,11 @@ public sealed partial class AiController
             foreach (Pawn enemy in Enemies)
             {
                 AiSighting s = blind ? default : AiSight.Look(World, sightEye, sightView, Controller.FovAngle, mode, enemy, Difficulty, zoom);
+                if (!s.Visible && pawn is SPawnAttaque && (behind - sightEye).SizeSquared() > 400f)
+                {
+                    s = AiSight.Look(World, behind, sightView, Controller.FovAngle, mode, enemy, Difficulty, zoom);
+                }
+
                 bool bodyVisible = s.Visible;
                 if (mode == AiVisionMode.Motion && !network && !blind)
                 {
@@ -631,6 +646,9 @@ public sealed partial class AiController
 
     // ---- view and stance -------------------------------------------------------------------------------------
 
+    /// <summary>The tolerance of a plain walk along the route (<see cref="NavCommand.Tolerance"/>).</summary>
+    private const int WalkTolerance = 9000;
+
     private AiInput Turn(AiPlan plan, float dt)
     {
         AiInput input = plan.Keys;
@@ -669,7 +687,11 @@ public sealed partial class AiController
         var newView = new FRotator(pitch, yaw, 0);
         input.View = newView;
         input.Aim = newView;
-        if (plan.MoveYaw is { } move && input.BT_Up != 0)
+        // A spy who has to turn far goes off at once with the keys that point the way, as a player does: standing while
+        // the view comes round costs him the step that takes him out of a merc's sight.
+        int? off = plan.Yaw is { } way && plan.Tolerance == WalkTolerance && _pawn is SPawnAttaque { Physics: EPhysics.PHYS_Walking, IsCrawling: false } &&
+            NavFollower.YawError(yaw, way) > WalkTolerance ? way : null;
+        if ((plan.MoveYaw ?? off) is { } move && input.BT_Up != 0)
         {
             // Eight-way keys for the move direction measured from the view.
             int rel = ((move - yaw + 32768) & 0xFFFF) - 32768;

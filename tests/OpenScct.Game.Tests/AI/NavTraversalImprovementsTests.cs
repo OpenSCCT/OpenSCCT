@@ -116,6 +116,18 @@ public sealed class NavTraversalImprovementsTests
         Assert.True(follower.LinksDone > 0);
     }
 
+    /// <summary>The game turns a vault down when something stands in the room behind the rail: so does the planner.</summary>
+    [Fact]
+    public void ARailWithNoRoomBehindItIsNoVault()
+    {
+        CollisionDataBuilder level = Floor();
+        level.AddBox(V(-600f, 100f, 0f), V(600f, 120f, 110f));
+        level.AddBox(V(-600f, 190f, 120f), V(600f, 210f, 300f));
+        TraversalDoc ges = Doc(Ge(0, GEKind.LG, V(-600f, 100f, 110f), V(600f, 100f, 110f)));
+        PawnRig rig = Rig(level, ges, V(0f, -160f, 0f));
+        Assert.Equal(0, World(rig, V(-300f, -350f, -100f), V(300f, 600f, 400f), ges).SpyNav.CountLinks(NavEdgeKind.BarrierHop));
+    }
+
     [Fact]
     public void AWalkablePlatformWithAParapetOnlyAdmitsPullUpsThroughTheOpening()
     {

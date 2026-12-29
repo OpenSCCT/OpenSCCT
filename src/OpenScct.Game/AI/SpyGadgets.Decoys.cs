@@ -174,6 +174,7 @@ public sealed partial class SpyGadgets
             if (c.Source != AiContactSource.Seen || now - c.LastConfirmedAt > SpyGadgetK.BulletFreshSeconds ||
                 c.Pawn is not SPAWNDEFENSE { bSpyBulletOn: false }) continue;
             float d = (c.Position - spy.Location).Size();
+            if (ComesNear(c.Pawn, spy, d)) return false;
             if (d > SpyGadgetK.BulletMin && d < bestD && _bot.World.LineOpen(AiSight.Eye(spy), c.Position))
             {
                 bestD = d;
@@ -201,6 +202,9 @@ public sealed partial class SpyGadgets
         StartAimed(SpyGadgetAct.SpyBullet, slot, gun!, null, hit.Location, now);
         return true;
     }
+
+    /// <summary>He walks up to the spy and is here before the shot is made: no moment to stand and aim.</summary>
+    private static bool ComesNear(Pawn merc, SBasePawn spy, float dist) => dist < SpyGadgetK.BulletWalkUpRange && Closing(merc, spy);
 
     /// <summary>The view that puts the launcher's shot on a point: the drawn gun follows part of the view's pitch.</summary>
     private FRotator ShotView(SBasePawn spy, FVector point)
@@ -234,6 +238,11 @@ public sealed partial class SpyGadgets
 
             seen = contact.BodyVisible;
             _aimPoint = contact.Position;
+            if (_act == SpyGadgetAct.SpyBullet && seen && ComesNear(contact.Pawn, spy, (contact.Position - spy.Location).Size()))
+            {
+                Enter(Step.Holster, now);
+                return;
+            }
         }
 
         FRotator aim = ShotView(spy, _aimPoint);

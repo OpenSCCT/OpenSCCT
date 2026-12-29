@@ -15,7 +15,7 @@ namespace OpenScct.Game.Tests.Equipment;
 public sealed class BotKitTests
 {
     private const string Mines = "SBase.SGadMultiMinesLauncher";
-    private static readonly string[] s_escapes = ["SBase.SGadSmokeGrenade", "SBase.SGadFlashBang", "SBase.SGadChaffeGrenade"];
+    private const string Smoke = "SBase.SGadSmokeGrenade";
 
     private static STeamInfo Side(bool spy) => spy ? new STeamAttaquant { bDisallowedInv = 0xff } : new STeamDefenseur { bDisallowedInv = 0xff };
 
@@ -37,11 +37,12 @@ public sealed class BotKitTests
             foreach (string[] kit in new[] { one, two })
             {
                 Assert.Equal(4, kit.Distinct().Count());
-                Assert.Single(kit, g => spy ? s_escapes.Contains(g) : g == Mines);
+                // Every spy has smoke to get away in, and every merc has mines. The rest differs between mates.
+                Assert.Contains(spy ? Smoke : Mines, kit);
                 seen.UnionWith(kit);
             }
 
-            Assert.Equal(spy ? [] : [Mines], one.Intersect(two));
+            Assert.Equal([spy ? Smoke : Mines], one.Intersect(two));
             kits.Add(string.Join('+', one.Order()));
         }
 
@@ -63,6 +64,12 @@ public sealed class BotKitTests
         Assert.Equal([Mines], Kit(mercs, false, 3, 5));
         Assert.Empty(Kit(mercs, false, 0, 5, slots: 0));
 
+        STeamInfo spies = Side(spy: true);
+        int smoke = spies.ClassInventory.ToList().FindIndex(c => c.Path == Smoke);
+        spies.bDisallowedInv = (byte)(0xff & ~(1 << smoke));
+        for (ulong seed = 1; seed <= 20; seed++)
+            Assert.Contains(Kit(spies, true, 0, seed), g => g is "SBase.SGadFlashBang" or "SBase.SGadChaffeGrenade");
+
         STeamInfo all = Side(spy: false);
         Assert.Equal([Mines, "SBase.SGadFragGrenade"], new[] { Kit(all, false, 0, 5, 1), Kit(all, false, 1, 5, 1) }.Select(k => Assert.Single(k)).OrderDescending());
     }
@@ -80,7 +87,7 @@ public sealed class BotKitTests
             Assert.Equal(dealt.Order(), spies[i].Intersect(dealt).Order());
         }
 
-        Assert.DoesNotContain(spies[0].Intersect(spies[1]), g => g != "SBase.SGadBomb");
+        Assert.DoesNotContain(spies[0].Intersect(spies[1]), g => g is not ("SBase.SGadBomb" or Smoke));
         Assert.All(chosen.Gadgets!, g => Assert.Contains(g, Carried(s.Merc.Pawn!)));
         Assert.DoesNotContain(Mines, Carried(s.Merc.Pawn!));
     }

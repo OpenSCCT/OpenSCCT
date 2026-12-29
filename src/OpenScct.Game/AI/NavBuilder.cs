@@ -951,7 +951,7 @@ public sealed partial class NavBuilder
         }
     }
 
-    private void AddZip(GERecord ge, float first = 24f, float last = 220f)
+    private bool AddZip(GERecord ge, float first = 24f, float last = 220f, IReadOnlyList<GERecord>? ledges = null, byte mask = 0)
     {
         FVector high = ge.P0.Z >= ge.P1.Z ? ge.P0 : ge.P1;
         FVector low = ge.P0.Z >= ge.P1.Z ? ge.P1 : ge.P0;
@@ -959,7 +959,7 @@ public sealed partial class NavBuilder
         float flat = down.Size();
         if (flat < 200f)
         {
-            return;
+            return false;
         }
 
         down *= 1f / flat;
@@ -987,7 +987,7 @@ public sealed partial class NavBuilder
 
         if (start < 0)
         {
-            return;
+            return false;
         }
 
         // The landing: the floor under the line some 60 uu before the low end, no deeper than a planned drop.
@@ -1007,14 +1007,46 @@ public sealed partial class NavBuilder
             }
         }
 
+        if (land < 0 && ledges is not null)
+        {
+            land = LedgeLanding(low, down, ledges, mask);
+        }
+
         if (land < 0)
         {
-            return;
+            return false;
         }
 
         float rideLength = (high - low).Size() - first;
         AddLink(new NavLink(NavEdgeKind.ZipLine, start, land, startFloor, FaceYaw(down), _nodes[land].Floor, ge.Index, high.Z - startFloor.Z),
             (rideLength / AiK.ZipSpeed + 3f) * AiK.CrouchSpeed);
+        return true;
+    }
+
+    /// <summary>
+    /// A line that ends at a wall: the rider is let go there, catches the ledge under the line's end (a window sill, a
+    /// roof edge) and climbs in. The floor behind that ledge, or -1.
+    /// </summary>
+    private int LedgeLanding(FVector low, FVector down, IReadOnlyList<GERecord> ledges, byte mask)
+    {
+        ReadOnlySpan<float> inside = [40f, 64f, 90f, 120f];
+        foreach (GERecord ge in ledges)
+        {
+            if (ge.Kind != GEKind.LG || !Active(ge, mask)) continue;
+            FVector along = ge.P1 - ge.P0;
+            float t = Math.Clamp(((low - ge.P0) | along) / MathF.Max(1f, along.SizeSquared()), 0f, 1f);
+            FVector lip = ge.P0 + along * t;
+            if ((lip - low).Size2D() > 45f || lip.Z > low.Z - 40f || lip.Z < low.Z - 300f) continue;
+            foreach (float back in inside)
+            {
+                FVector q = lip + down * back;
+                if (FloorNear(q, lip.Z + 12f, lip.Z - 220f) is not { } z) continue;
+                int node = NearestTo(new FVector(q.X, q.Y, z), 48f);
+                if (node >= 0 && _nodes[node].Standing) return node;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>Takes the links instead of the graph while ways through breakable objects are looked for.</summary>

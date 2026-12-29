@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using OpenScct.Content;
 using OpenScct.Core;
+using OpenScct.Physics;
+using OpenScct.Physics.Collision;
 
 namespace OpenScct.Game.AI;
 
@@ -179,9 +181,48 @@ public sealed partial class NavBuilder
                     Body(_profile.StandingHeight), WorldFlags)) continue;
                 // No solid wall above the rail, no thick platform in place of a vaultable barrier.
                 if (!Sweep(start, end, at.Z + 4f, _profile.StandingHeight) || !Fits(end, _profile.StandingHeight)) continue;
+                if (!Vaults(start, forward, at.Z)) continue;
                 AddLink(new NavLink(NavEdgeKind.BarrierHop, from, to, start, FaceYaw(forward),
                     _nodes[to].Floor, ge.Index, height), 4f * AiK.CrouchSpeed);
             }
         }
+    }
+
+    /// <summary>
+    /// The room a vault needs behind the rail, as SPlayerController.CheckBarrier asks for it: the same box, along the
+    /// same way. Without it the jump goes straight up, onto the rail or back down before it.
+    /// </summary>
+    private bool Vaults(FVector start, FVector forward, float rail)
+    {
+        // He runs up to the rail from the start: a body and the gap the game keeps to a wall before it.
+        float reach = 45f - _profile.Radius - K.GE.WallGap;
+        FVector from = start + forward * reach;
+        // Stopped sooner: this is the far edge of a wall, and the near one is what his hands take.
+        FVector body = start + new FVector(0f, 0f, Lift(_profile.StandingHeight));
+        if (_world.LineCheck(out FCheckResult wall, CollisionProbe, body + forward * reach, body, Body(_profile.StandingHeight), WorldFlags) &&
+            wall.Time * reach < reach - 6f) return false;
+        return VaultsFrom(from, forward, rail);
+    }
+
+    /// <summary><see cref="Vaults"/> for a body that stands at the rail already.</summary>
+    private bool VaultsFrom(FVector from, FVector forward, float rail)
+    {
+        from.Z = rail + K.GE.BarrierAbove;
+        FVector beyond = from + forward * K.GE.BarrierBeyond + new FVector(-forward.Y, forward.X, 0f) * K.GE.BarrierAside;
+        var box = new FVector(35f, 35f, K.GE.BarrierBoxZ);
+        return !_world.LineCheck(out _, CollisionProbe, beyond, from, box, WorldFlags) &&
+            !_world.LineCheck(out _, CollisionProbe, beyond - new FVector(0f, 0f, K.GE.BarrierDown), beyond, box, WorldFlags);
+    }
+
+    /// <summary>The graph without the vaults the game does not let him make: stored graphs have some.</summary>
+    internal static NavGraph WithoutShutVaults(NavGraph graph, ICollisionWorld world)
+    {
+        NavBuilder? b = null;
+        return graph.Without(link =>
+        {
+            if (link.Kind != NavEdgeKind.BarrierHop) return false;
+            b ??= new NavBuilder(world, graph.Profile, graph.Origin, graph.Origin);
+            return !b.Vaults(link.Start, new FRotator(0, link.Yaw, 0).Vector(), link.Start.Z + link.Height);
+        });
     }
 }

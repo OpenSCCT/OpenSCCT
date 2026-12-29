@@ -10,14 +10,18 @@ namespace OpenScct.Game.Equipment;
 /// <summary>
 /// The gadgets of a bot whose host chose none (an OpenSCCT addition, docs/AI.md "Varied kits"). Each match deals the
 /// gadgets its rules allow among the bots of a side, so team mates carry different ones. Every bot keeps the thing its
-/// side depends on: a spy one gadget to get away with, a merc his mines.
+/// side depends on: a spy his smoke to get away in, a merc his mines.
 /// </summary>
 public static class BotKits
 {
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: the random stream purpose of the deal, apart from the bots' own streams")]
     private const int DealPurpose = 81;
 
-    private static readonly string[] s_escapes = ["SBase.SGadSmokeGrenade", "SBase.SGadFlashBang", "SBase.SGadChaffeGrenade"];
+    private const string Smoke = "SBase.SGadSmokeGrenade";
+
+    // Smoke saves a spy more often than anything else he can throw. These stand in where the rules forbid it.
+    private static readonly string[] s_smoke = [Smoke];
+    private static readonly string[] s_escapes = ["SBase.SGadFlashBang", "SBase.SGadChaffeGrenade"];
     private static readonly string[] s_traps = ["SBase.SGadMultiMinesLauncher"];
 
     // With one slot a side of nothing but mine layers would be dull.
@@ -31,13 +35,15 @@ public static class BotKits
     {
         ArgumentNullException.ThrowIfNull(team);
         ArgumentOutOfRangeException.ThrowIfNegative(number);
-        string[] needed = spy ? s_escapes : slots == 1 ? s_onlyOne : s_traps;
         List<ClassRef> core = [], deck = [];
+        bool smoke = false;
+        for (int o = 0; o < Loadouts.GadgetOptionCount(team); o++) smoke |= Loadouts.IsAllowed(team, o) && Is(team.ClassInventory[o], Smoke);
+        string[] needed = spy ? smoke ? s_smoke : s_escapes : slots == 1 ? s_onlyOne : s_traps;
         for (int o = 0; o < Loadouts.GadgetOptionCount(team); o++)
         {
             if (!Loadouts.IsAllowed(team, o)) continue;
             ClassRef gadget = team.ClassInventory[o];
-            bool isCore = Array.Exists(needed, n => string.Equals(n, gadget.Path, StringComparison.OrdinalIgnoreCase));
+            bool isCore = Array.Exists(needed, n => Is(gadget, n));
             (isCore ? core : deck).Add(gadget);
         }
 
@@ -57,6 +63,8 @@ public static class BotKits
 
         return kit.ToArray();
     }
+
+    private static bool Is(ClassRef gadget, string path) => string.Equals(path, gadget.Path, StringComparison.OrdinalIgnoreCase);
 
     private static void Shuffle(List<ClassRef> cards, SimRandom random)
     {

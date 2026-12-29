@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenScct.Game.SBase;
 
 namespace OpenScct.Game.AI;
 
@@ -66,5 +67,42 @@ public sealed partial class AiWorld
             ways.RemoveAll(way => !way.Closed);
             CloseWays(side);
         }
+    }
+
+    private readonly Dictionary<int, HashSet<SGamePlayObject>> _wallsBefore = new();
+
+    /// <summary>
+    /// The walls still standing that a map event breaks and that the spies' way from node <paramref name="from"/> to
+    /// <paramref name="to"/> leads through, on the way it takes when they are down. Looked for once for each goal, as
+    /// the map stays the same.
+    /// </summary>
+    public IReadOnlySet<SGamePlayObject> WallsBefore(int from, int to)
+    {
+        if (_wallsBefore.TryGetValue(to, out HashSet<SGamePlayObject>? known)) return known;
+        var walls = new HashSet<SGamePlayObject>(ReferenceEqualityComparer.Instance);
+        NavGraph graph = NavFor(true);
+        var shut = new HashSet<int>(BadEdges(true));
+        foreach (NavOpening way in _openings[0])
+            if (way.ByEvent) shut.Remove(way.Edge);
+        var path = new List<NavStep>();
+        ChargeWork(graph.NodeCount);
+        if (from >= 0 && graph.FindPath(from, to, path, badLinks: BadLinks(true), badEdges: shut))
+        {
+            int at = from;
+            foreach (NavStep step in path)
+            {
+                foreach (NavOpening way in _openings[0])
+                {
+                    if (way.ByEvent && way.Closed && way.Edge >= graph.FirstEdge(at) && way.Edge < graph.FirstEdge(at + 1) &&
+                        graph.EdgeEnd(way.Edge) == step.Node) walls.UnionWith(way.Boards);
+                }
+
+                at = step.Node;
+            }
+
+            _wallsBefore[to] = walls;
+        }
+
+        return walls;
     }
 }

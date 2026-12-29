@@ -60,7 +60,7 @@ public sealed record AiDifficulty
     public float HearingScale { get; init; } = 1f;
 
     /// <summary>Lowest heard sound gain (volume after distance) that alerts the bot.</summary>
-    public float SoundThreshold { get; init; } = 0.12f;
+    public float SoundThreshold { get; init; } = 0.18f;
 
     /// <summary>Seconds a remembered contact keeps half its confidence.</summary>
     public float MemoryHalfLife { get; init; } = 6f;
@@ -112,14 +112,14 @@ public sealed record AiDifficulty
         {
             Skill = AiSkill.Hard, ReactionTime = 0.28f, AimErrorDegrees = 4f, AimSettledDegrees = 0.8f, AimSettleSeconds = 0.8f,
             TurnRateDegrees = 540f, LeadFactor = 0.8f, SightRange = 3500f, LightThreshold = 0.12f, FocusHalfAngle = 40f,
-            PeripheralFactor = 0.65f, SpotSeconds = 0.4f, HearingScale = 1.2f, SoundThreshold = 0.08f, MemoryHalfLife = 10f,
+            PeripheralFactor = 0.65f, SpotSeconds = 0.4f, HearingScale = 1f, SoundThreshold = 0.15f, MemoryHalfLife = 10f,
             DecisionPeriod = 0.2f, DecisionNoise = 0.08f, SearchSeconds = 14f, GadgetUse = 0.85f, Teamwork = 0.8f, Stealth = 0.85f, MeleeUse = 0.7f,
         },
         AiSkill.Expert => new AiDifficulty
         {
             Skill = AiSkill.Expert, ReactionTime = 0.18f, AimErrorDegrees = 2.5f, AimSettledDegrees = 0.4f, AimSettleSeconds = 0.5f,
             TurnRateDegrees = 720f, LeadFactor = 1f, SightRange = 4000f, LightThreshold = 0.08f, FocusHalfAngle = 45f,
-            PeripheralFactor = 0.8f, SpotSeconds = 0.25f, HearingScale = 1.4f, SoundThreshold = 0.05f, MemoryHalfLife = 15f,
+            PeripheralFactor = 0.8f, SpotSeconds = 0.25f, HearingScale = 1.1f, SoundThreshold = 0.13f, MemoryHalfLife = 15f,
             DecisionPeriod = 0.15f, DecisionNoise = 0.03f, SearchSeconds = 18f, GadgetUse = 1f, Teamwork = 1f, Stealth = 1f, MeleeUse = 0.9f,
         },
         _ => throw new ArgumentOutOfRangeException(nameof(skill), skill, "Unknown skill."),

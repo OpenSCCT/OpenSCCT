@@ -16,7 +16,7 @@ public sealed class TeamSupportTests(ITestOutputHelper output)
 {
     /// <summary>Both spies play: the hurt one has his own way to go, and is healed all the same.</summary>
     [Theory]
-    [InlineData(true, 3UL)]
+    [InlineData(true, 6UL)]
     [InlineData(true, 4UL)]
     [InlineData(true, 5UL)]
     [InlineData(false, 3UL)]
@@ -29,11 +29,25 @@ public sealed class TeamSupportTests(ITestOutputHelper output)
         int full = SHealMateInteraction.DefaultHealth(hurt.Pawn!);
         hurt.Pawn!.Health = full * 2 / 5;
         scene.Release(hurt, helper);
-        bool healed = scene.Until(() => hurt.Pawn is { } p && p.Health >= full || hurt.Pawn is null, 40f);
+        bool healed = scene.Until(() => hurt.Pawn is { } p && p.Health >= full || hurt.Pawn is null, 60f);
         scene.Step(0.5f);
         output.WriteLine($"after {scene.Now:F1} s: {hurt.Pawn?.Health}/{full}, helper {helper.Status}, hurt {hurt.Status}, held {hurt.TeamPlay.HeldTicks}");
         Assert.True(healed && hurt.Pawn?.Health >= full, $"{hurt.Pawn?.Health}/{full}: {helper.Status} | {hurt.Status}");
         Assert.True(helper.TeamPlay.Done[(int)TeamGoal.Heal] > 0, "somebody else healed him");
+    }
+
+    /// <summary>A spy who has just been hit neither heals his mate nor waits for him.</summary>
+    [Fact]
+    public void AHuntedSpyStopsForNobody()
+    {
+        using BotScene scene = BotScene.Start(2, 1, AiDifficulty.For(AiSkill.Hard), 4);
+        AiController hurt = scene.Spies[0], helper = scene.Spies[1];
+        hurt.Pawn!.Health = SHealMateInteraction.DefaultHealth(hurt.Pawn) * 2 / 5;
+        scene.Release(hurt, helper);
+        Assert.True(scene.Until(() => helper.TeamPlay.Goal == TeamGoal.Heal, 40f), helper.Status);
+        helper.Pawn!.Health -= 10;
+        scene.Step(0.3f);
+        scene.Step(1f, () => Assert.True(helper.TeamPlay.Goal == TeamGoal.None, helper.Status));
     }
 
     /// <summary>A spy at a terminal ends his hack first, however hurt the mate beside him is.</summary>

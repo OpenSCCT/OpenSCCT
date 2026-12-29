@@ -59,6 +59,9 @@ public sealed partial class NavFollower
     private float _progressAt = -1f;
     private float _steeredAt = -100f;
     private int _ladderWay;
+    private float _ladderHeldAt = -1f;
+    private float _ladderHeldZ;
+    private int _ladderTurns;
     private float _pipeDescentAt = -1f;
     private float _pipeDescentZ;
     private int _calmHealth = int.MaxValue;
@@ -282,6 +285,12 @@ public sealed partial class NavFollower
         return false;
     }
 
+    private void Fail([System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+    {
+        Failed = true;
+        Trace?.Invoke($"no way on to {_goal} (line {line})");
+    }
+
     public void Clear()
     {
         _pending = null;
@@ -337,7 +346,7 @@ public sealed partial class NavFollower
         int to = GoalNode();
         if (to < 0)
         {
-            Failed = true;
+            Fail();
             return false;
         }
         Func<int, float>? penalty = Weighed(_penalty);
@@ -358,7 +367,7 @@ public sealed partial class NavFollower
         if (!g.BeginPath(search, from, to, _stealth, penalty, BlockedLinks(), float.MaxValue, BlockedEdges(), allowPartial: true,
                 BeltCost(g)))
         {
-            Failed = true;
+            Fail();
             return false;
         }
 
@@ -452,7 +461,7 @@ public sealed partial class NavFollower
         _phase = TPhase.None;
         if (!g.EndPath(search, _path))
         {
-            Failed = true;
+            Fail();
             return false;
         }
 
@@ -462,7 +471,7 @@ public sealed partial class NavFollower
         if (over is not null && _path.Exists(s => s.Kind == NavEdgeKind.Drop && NearMate(s.Point, over)))
         {
             // The only way down is still the one he stands under.
-            Failed = true;
+            Fail();
             return false;
         }
 
@@ -532,7 +541,7 @@ public sealed partial class NavFollower
             // Climb toward the goal; after crossing, the pawn faces back toward the fence, so descend instead.
             FVector forward = pawn.Rotation.Vector();
             FVector toward = _goal - pawn.Location;
-            bool across = toward.X * forward.X + toward.Y * forward.Y < 0f;
+            bool across = (toward.X * forward.X + toward.Y * forward.Y < 0f) != HeldOnFence(pawn.Location, now);
             cmd.Keys.BT_Up = (byte)(across ? 0 : 1);
             cmd.Keys.BT_Down = (byte)(across ? 1 : 0);
             cmd.Keys.FastSpeed = true;
@@ -572,6 +581,26 @@ public sealed partial class NavFollower
                 _ladderWay = _hasGoal && !Failed && _goal.Z > feet.Z + 80f ? 1 : -1;
             }
 
+            // Held at the same rung (no room to climb out, a floor in the way): the other way, then let go.
+            if (_ladderHeldAt < 0f || now < _ladderHeldAt || MathF.Abs(at.Z - _ladderHeldZ) > 24f)
+            {
+                _ladderHeldAt = now;
+                _ladderHeldZ = at.Z;
+            }
+            else if (now - _ladderHeldAt > 2f)
+            {
+                _ladderHeldAt = now;
+                if (++_ladderTurns >= 2)
+                {
+                    _ladderTurns = 0;
+                    cmd.Tolerance = 65536;
+                    cmd.Keys.bCrouch = 1;
+                    return cmd;
+                }
+
+                _ladderWay = -_ladderWay;
+            }
+
             cmd.Crouched = null;
             cmd.Tolerance = 65536;
             cmd.Keys.FastSpeed = true;
@@ -592,10 +621,28 @@ public sealed partial class NavFollower
             return Hanging(pawn, now);
         }
         _hangSince = -1f;
+        if (LeaveBar(pawn, now, out NavCommand off))
+        {
+            return off;
+        }
 
         if (!_hasGoal || Failed)
         {
             return cmd;
+        }
+
+        // His hands caught a zip line the route does not take, and it carries him off: the route starts anew where it ends.
+        if (_phase == TPhase.None && pawn.Physics == EPhysics.PHYS_Linear)
+        {
+            _offRoute = true;
+            ResetClock();
+            return cmd;
+        }
+
+        if (_offRoute && pawn.Physics == EPhysics.PHYS_Walking)
+        {
+            _offRoute = false;
+            if (_phase == TPhase.None && (!PlanAgain(pawn) || WantsPlan)) return cmd;
         }
 
         if (_phase == TPhase.None)
@@ -607,12 +654,14 @@ public sealed partial class NavFollower
         // missing connection. At its endpoint report failure so the brain can choose another objective/route.
         if (_partial && _path.Count > 0 && Horizontal(_path[^1].Point - at) < 20f && MathF.Abs(_path[^1].Point.Z - feet.Z) < 80f)
         {
-            Failed = true;
+            Fail();
             return cmd;
         }
         if (pawn.Physics != EPhysics.PHYS_OnLadder)
         {
             _ladderWay = 0;
+            _ladderHeldAt = -1f;
+            _ladderTurns = 0;
         }
 
         if (_phase == TPhase.None && Horizontal(_goal - at) < 20f && MathF.Abs(_goal.Z - feet.Z) < 80f)
@@ -622,6 +671,11 @@ public sealed partial class NavFollower
         }
 
         Arrived = false;
+        if (now < _giveWayUntil && _phase == TPhase.None)
+        {
+            return StepBack(pawn);
+        }
+
         if (now < _wiggleUntil)
         {
             return Wiggle(pawn, now);
@@ -745,7 +799,7 @@ public sealed partial class NavFollower
                 _dropOver = below;
                 if (TriedEnough(pawn) || !PlanAgain(pawn))
                 {
-                    Failed = true;
+                    Fail();
                 }
 
                 return new NavCommand { Tolerance = 9000 };
@@ -901,6 +955,7 @@ public sealed partial class NavFollower
         Horizontal(point - mate.Location) < AiK.DropYieldRadius && MathF.Abs(point.Z - mate.Location.Z) < 300f;
 
     private float _hangSince = -1f;
+    private bool _offRoute;
     private float _wiggleUntil = -1f;
     private int _wiggles;
 
@@ -918,7 +973,9 @@ public sealed partial class NavFollower
 
         float lip = pawn.Location.Z + AiK.LedgeHangDrop;
         FVector target = _next < _path.Count ? _path[_next].Point : _goal;
-        bool climb = _hasGoal && !Failed && target.Z > lip - 60f && now - _hangSince < 2.5f;
+        bool climb = _hasGoal && !Failed && target.Z > lip - 60f && now - _hangSince < 2.5f ||
+            now - _hangSince < 8f && !(CurrentKind == NavEdgeKind.Drop && target.Z < pawn.Location.Z) && !_world.FloorWithin(pawn.Location, Graph.Profile.MaxDrop + pawn.CollisionHeight);
+        _offRoute |= climb;
         if (climb)
         {
             cmd.Keys.BT_Up = 1;
@@ -1023,6 +1080,11 @@ public sealed partial class NavFollower
 
         _standAt = -1f;
 
+        if (GiveWay(pawn, now))
+        {
+            return false;
+        }
+
         // Stuck where it stuck a little while ago (a closed door, a mover, a wall the graph thinks is open): the edges
         // across the way ahead are left out of the side's plans for a while, so this and later plans go round (a pipe,
         // another door) even after the goal is set again.
@@ -1037,7 +1099,7 @@ public sealed partial class NavFollower
             _stuckTime = -1f;
             if (TriedEnough(pawn) || !PlanAgain(pawn))
             {
-                Failed = true;
+                Fail();
                 return false;
             }
 
@@ -1070,7 +1132,7 @@ public sealed partial class NavFollower
 
         if (TriedEnough(pawn) || !PlanAgain(pawn))
         {
-            Failed = true;
+            Fail();
             return false;
         }
 
@@ -1132,9 +1194,10 @@ public sealed partial class NavFollower
     /// <summary>
     /// Leaves out of the side's plans (for <see cref="AiK.BlockedEdgeSeconds"/>) the edges that cross the line through
     /// <paramref name="center"/> along a face whose normal is <paramref name="normal"/>, <paramref name="halfWidth"/>
-    /// each way, near the floor height <paramref name="floorZ"/>. Returns the count of edges left out.
+    /// each way, near the floor height <paramref name="floorZ"/>. Returns the count of edges left out. With
+    /// <paramref name="oneWay"/> the way through from behind that face stays open.
     /// </summary>
-    public int BlockAcross(float floorZ, FVector center, FVector normal, float halfWidth)
+    public int BlockAcross(float floorZ, FVector center, FVector normal, float halfWidth, bool oneWay = false)
     {
         var along = new FVector(-normal.Y, normal.X, 0f);
         float size = along.Size();
@@ -1144,7 +1207,7 @@ public sealed partial class NavFollower
         }
 
         along *= halfWidth / size;
-        Graph.EdgesAcross(center - along, center + along, floorZ, 60f, _across);
+        Graph.EdgesAcross(center - along, center + along, floorZ, 60f, _across, oneWay ? new FVector(normal.X, normal.Y, 0f) : default);
         if (_across.Count > 0)
         {
             _world.MarkBadEdges(_spy, _across);
@@ -1167,7 +1230,8 @@ public sealed partial class NavFollower
 
         if (TriedEnough(pawn) || !PlanAgain(pawn))
         {
-            Failed = true;
+            Trace?.Invoke($"replan refused, tries {_replans}");
+            Fail();
             return false;
         }
 
@@ -1180,7 +1244,7 @@ public sealed partial class NavFollower
         ArgumentNullException.ThrowIfNull(pawn);
         if (!Plan(pawn))
         {
-            Failed = true;
+            Fail();
             return false;
         }
 
@@ -1295,7 +1359,7 @@ public sealed partial class NavFollower
                 _phase = TPhase.None;
                 if (TriedEnough(pawn) || !PlanAgain(pawn))
                 {
-                    Failed = true;
+                    Fail();
                 }
 
                 return new NavCommand { Tolerance = 9000 };
@@ -1333,7 +1397,9 @@ public sealed partial class NavFollower
                     return cmd;
                 }
 
-                if (d > 12f)
+                // Something keeps him a step short of the spot (a rail, a post): from here, then.
+                bool near = d < 26f && now - _phaseAt > 0.8f && Speed(pawn) < 8f && YawError(viewYaw, YawTo(at, spot)) < 2500;
+                if (d > 12f && !near)
                 {
                     // Close in slowly and only when facing the spot, so a running pawn does not overshoot it.
                     cmd.Yaw = YawTo(at, spot);
@@ -1379,6 +1445,7 @@ public sealed partial class NavFollower
 
             case TPhase.Press:
                 cmd.Yaw = link.Yaw;
+                if (CarriedUp(pawn, link)) return Done(pawn, link, step);
                 cmd.Keys.BT_Up = 1;
                 cmd.Keys.FastSpeed = true;
                 if (link.Kind is NavEdgeKind.PipeClimb or NavEdgeKind.LadderUp or NavEdgeKind.LadderDown or NavEdgeKind.FenceClimb or
@@ -1432,6 +1499,7 @@ public sealed partial class NavFollower
 
             case TPhase.Settle:
                 cmd.Yaw = link.Yaw;
+                if (CarriedUp(pawn, link)) return Done(pawn, link, step);
                 if (now - _phaseAt < 0.25f || !Still(pawn))
                 {
                     if (now - _phaseAt > 2f)
@@ -1448,11 +1516,12 @@ public sealed partial class NavFollower
                 return cmd;
 
             case TPhase.RunUp:
+                // The line sinks ahead of him: the jump carries him on under it, where the hands reach it.
                 cmd.Yaw = link.Yaw;
-                if (now - _phaseAt < 0.2f)
+                cmd.Keys.BT_Up = 1;
+                cmd.Keys.FastSpeed = true;
+                if (now - _phaseAt < 0.2f || Speed(pawn) < 150f && now - _phaseAt < 0.5f)
                 {
-                    cmd.Keys.BT_Up = 1;
-                    cmd.Keys.FastSpeed = true;
                     return cmd;
                 }
 
@@ -1493,6 +1562,12 @@ public sealed partial class NavFollower
                 {
                     Enter(TPhase.Ride, now);
                     return cmd;
+                }
+
+                if (link.Kind == NavEdgeKind.ZipLine)
+                {
+                    cmd.Keys.BT_Up = 1;
+                    cmd.Keys.FastSpeed = true;
                 }
 
                 if (now - _phaseAt > 0.4f && pawn.Physics == EPhysics.PHYS_Walking)
@@ -1726,7 +1801,7 @@ public sealed partial class NavFollower
         }
         if (TriedEnough(pawn) || !PlanAgain(pawn))
         {
-            Failed = true;
+            Fail();
         }
 
         return last ?? new NavCommand { Tolerance = 9000 };

@@ -322,7 +322,7 @@ public sealed class AiMotionSense
 }
 
 /// <summary>One noise a bot may hear this tick.</summary>
-public readonly record struct AiNoise(FVector Location, float Radius, float Volume, Actor? Source, Pawn? Instigator, bool FromMakeNoise, float Time);
+public readonly record struct AiNoise(FVector Location, float Radius, float Volume, Actor? Source, Pawn? Instigator, bool FromMakeNoise, float Time, Name What = default);
 
 /// <summary>
 /// The noises of the level, gathered once a tick for every bot: MakeNoise calls through the decoded
@@ -436,7 +436,7 @@ public sealed class AiNoiseBoard : INoiseHearing
             Actor? source = e.ActorId != 0 ? level.FindActor(e.ActorId) : null;
             Pawn? instigator = source as Pawn ?? source?.Instigator;
             float radius = e.Radius > 0f ? e.Radius : AiK.SoundDefaultRadius;
-            _noises.Add(new AiNoise(e.Location, radius, e.Volume, source, instigator, false, now));
+            _noises.Add(new AiNoise(e.Location, radius, e.Volume, source, instigator, false, now, e.What));
         }
 
         // Forget the slots of pawns that are gone.
@@ -470,9 +470,11 @@ public sealed class AiNoiseBoard : INoiseHearing
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(difficulty);
         float d = (noise.Location - listener).Size();
+        // A source never plays louder than 1, whatever the call asked for (audio.md rule 10).
+        float volume = SvmMath.Min(1f, noise.Volume);
         // Out of earshot even with an open line: no trace needed (every bot hears every noise every tick).
         if (noise.FromMakeNoise ? d >= noise.Radius * difficulty.HearingScale
-            : noise.Volume * (d <= noise.Radius ? 1f : noise.Radius / (noise.Radius + AiK.SoundRolloff * (d - noise.Radius))) *
+            : volume * (d <= noise.Radius ? 1f : noise.Radius / (noise.Radius + AiK.SoundRolloff * (d - noise.Radius))) *
               difficulty.HearingScale < difficulty.SoundThreshold)
         {
             return 0f;
@@ -487,7 +489,7 @@ public sealed class AiNoiseBoard : INoiseHearing
 
         float r = noise.Radius;
         float gain = d <= r ? 1f : r / (r + AiK.SoundRolloff * (d - r));
-        float heard = noise.Volume * gain * difficulty.HearingScale * (open ? 1f : 0.5f);
+        float heard = volume * gain * difficulty.HearingScale * (open ? 1f : 0.5f);
         return heard >= difficulty.SoundThreshold ? heard : 0f;
     }
 }
@@ -570,6 +572,32 @@ public sealed class AiContact
 
     public float LastConfirmedAt { get; internal set; } = -100f;
 
+    /// <summary>Which way he went between reports of him at least 0.4 s apart, uu a second (steps coming nearer). Zero in sight.</summary>
+    public FVector Drift { get; private set; }
+
+    private FVector _driftFrom;
+    private float _driftFromAt = -100f;
+
+    /// <summary>Seen, or somewhere he cannot have come from the last place: nothing is known of his way yet.</summary>
+    internal void NoDrift(FVector at, float now)
+    {
+        Drift = default;
+        _driftFrom = at;
+        _driftFromAt = now;
+    }
+
+    /// <summary>
+    /// One more report of him. A walk makes several noises within one step: only places some time apart tell the way.
+    /// </summary>
+    internal void Drifts(FVector to, float now)
+    {
+        float between = now - _driftFromAt;
+        if (between is >= 0f and < 0.4f) return;
+        FVector way = between is > 0f and < 2.5f ? (to - _driftFrom) * (1f / between) : default;
+        NoDrift(to, now);
+        Drift = way;
+    }
+
     public FVector BelievedEye => Position + new FVector(0f, 0f, Pose?.EyeHeight ?? AiK.EyeHeightStanding);
 
     public bool BodyVisible => Visible && Pose is not null && PoseTime >= LastVisibleAt;
@@ -650,6 +678,7 @@ public sealed class AiMemory
             c.Position = pawn.Location;
             c.Time = now;
             c.LastConfirmedAt = now;
+            c.NoDrift(pawn.Location, now);
             c.Confidence = 1f;
             c.Source = AiContactSource.Seen;
             if (bodyVisible)
@@ -748,6 +777,8 @@ public sealed class AiMemory
         bool him = CouldBe(c, position, now);
         if (surer || now - c.Time > 1f && (him || confidence >= c.Confidence * 0.5f))
         {
+            if (him) c.Drifts(position, now);
+            else c.NoDrift(position, now);
             c.Position = position;
             c.Velocity = default; // A position-only report cannot supply a new direction of travel.
             c.Time = now;

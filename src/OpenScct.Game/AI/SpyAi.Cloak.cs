@@ -61,6 +61,18 @@ public sealed partial class SpyAi
                 _cloakUntil = now + SpyAiK.CloakLinger;
                 _cloakStill = still;
             }
+            else if (_cloakStill && StandingIsOver(now))
+            {
+                _cloakUntil = now;
+                _cloakStill = false;
+            }
+        }
+
+        // A shock he has decided on is fired, not waited out.
+        if (Goal == GShock && _shockPhase != ShockPhase.None)
+        {
+            _cloakUntil = now;
+            _cloakStill = false;
         }
 
         if (!_cloakStill || now >= _cloakUntil || AtTerminal || InMelee || !(Cloaked ? CloakSecondsLeft > 0.3f : CloakPossible)) return false;
@@ -112,6 +124,9 @@ public sealed partial class SpyAi
                 if (d > SpyAiK.TouchNotice && World.LightOn(Pawn, c.BelievedEye) < SpyAiK.DimLight) continue;
             }
 
+            // The suit is for a merc who goes by. One who is after him, or whose way leads to where he stands, finds him.
+            if (!hacking && (HuntedAt(now) || Goal == GEvade && !AtHideSpot || WalksInto(c, d, now))) continue;
+
             // He waits for a merc to go by, once. One who stays gets walked round.
             if (!hacking && now - _cloakWaitFrom > SpyAiK.CloakWaitSeconds && now - _cloakWaitFrom < SpyAiK.CloakAgainSeconds && now >= _cloakWaitFrom) continue;
 
@@ -125,6 +140,33 @@ public sealed partial class SpyAi
         }
 
         return false;
+    }
+
+    /// <summary>Standing still in the suit is no use any more: somebody is after him or walks right into him.</summary>
+    private bool StandingIsOver(float now)
+    {
+        if (HuntedAt(now) || now - Bot.HurtAt < 2f) return true;
+        foreach (AiContact c in Bot.Memory.Contacts)
+        {
+            if (c.Pawn is SPAWNDEFENSE merc && c.Confidence >= 0.4f && DisabledFor(merc, now) <= 1f &&
+                WalksInto(c, (c.Position - Pawn.Location).Size(), now)) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>The merc seen or heard a moment ago is near, and going on as he does he comes within reach of the spy.</summary>
+    private bool WalksInto(AiContact c, float distance, float now)
+    {
+        if (distance > SpyAiK.CloakBumpRange || now - c.Time > 1.5f) return false;
+        FVector way = c.Velocity + c.Drift;
+        way.Z = 0f;
+        if (way.Size() < SpyGadgetK.ClosingSpeed) return false;
+        way = way.SafeNormal();
+        FVector to = Pawn.Location - c.Position;
+        to.Z = 0f;
+        float ahead = to | way;
+        return ahead > 0f && (to - (way * ahead)).Size() < SpyAiK.CloakBumpWidth;
     }
 
     /// <summary>One roll for each occasion: a practised spy thinks of the suit nearly every time.</summary>

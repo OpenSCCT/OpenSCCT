@@ -247,6 +247,15 @@ public sealed partial class TeamAi
             return false;
         }
 
+        // A spy with a merc after him has no hand free for anyone, and stands still for nobody.
+        if (_bot.Brain is SpyAi fleeing && (fleeing.Hunted || now - _bot.HurtAt < TeamAiK.HoldQuietSeconds) && !Committed(pawn) &&
+            pawn.Physics is not (EPhysics.PHYS_OnPipe or EPhysics.PHYS_OnLadder))
+        {
+            if (OrderRequester is not null) CancelOrder(now);
+            if (Goal != TeamGoal.None) CallOff();
+            return false;
+        }
+
         if (_follower is null || !ReferenceEquals(_follower.Graph, _bot.World.NavFor(pawn is SPawnAttaque)))
             _follower = Follow(new NavFollower(_bot.World, pawn is SPawnAttaque), pawn is SPawnAttaque);
         if (pawn.Physics is EPhysics.PHYS_OnPipe or EPhysics.PHYS_OnLadder)

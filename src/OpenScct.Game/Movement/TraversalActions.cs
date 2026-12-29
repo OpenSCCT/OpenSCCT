@@ -115,7 +115,9 @@ public static class TraversalActions
             }
 
             case SBasePawn.SA_BARRIER_ABOVE_LEDGE_CR:
-                RootMotion(pawn, LockTranslation, default, 0);
+                // The clip's own root carries the spy up. A server without the converted clips places him at its end.
+                RootMotion(pawn, LockTranslation, HasRoot(pawn, "LedgCrNwUp0") ? default :
+                    new FVector(SBasePawn.C_BARRIER_ABOVE_LEDGE_CR_X, SBasePawn.C_BARRIER_ABOVE_LEDGE_CR_Y, SBasePawn.C_BARRIER_ABOVE_LEDGE_CR_Z), 0);
                 Once(pawn, "LedgCrNwUp0", 0.1f);
                 break;
 
@@ -434,6 +436,9 @@ public static class TraversalActions
 
     private static void Loop(SBasePawn pawn, string clip, float tween, bool mirror = false) =>
         pawn.PawnAnim.Play(0, PawnActions.Clip(pawn, ClipName(clip)), 1f, tween, loop: true, mirror);
+
+    private static bool HasRoot(SBasePawn pawn, string clip) =>
+        PawnActions.Clip(pawn, ClipName(clip)) is { } c && (c.Root is not null || c.RootTrack is not null);
 
     /// <summary>Clip names as interned names (looked up once per name).</summary>
     private static Name ClipName(string clip) => new(clip);

@@ -18,7 +18,14 @@ public abstract partial class AiBrain
     /// <summary>Seconds at one way before the bot leaves it for another route.</summary>
     private const float BoardGiveUpSeconds = 9f;
 
+    /// <summary>Shots from one place that open nothing for this long meet a post beside the board: the bot goes on for so far before it fires again.</summary>
+    private const float BoardShotSeconds = 3f, BoardStepOn = 70f;
+
+    /// <summary>The view turns no farther up or down than this (sine of about 60 degrees).</summary>
+    private const float BoardSteepest = 0.87f;
+
     private NavOpening? _breaking;
+    private FVector? _boardMissedFrom;
     private float _breakingAt;
     private float _breakingTick = -10f;
 
@@ -48,6 +55,7 @@ public abstract partial class AiBrain
         if (_breaking is { } done && !done.Closed)
         {
             _breaking = null;
+            _boardMissedFrom = null;
             WaysOpened++;
             Follower.Resume();
         }
@@ -76,9 +84,11 @@ public abstract partial class AiBrain
             return false;
         }
 
+        if (now - _breakingAt > BoardShotSeconds) _boardMissedFrom = Pawn.Location;
+        bool stepOn = _boardMissedFrom is { } from && (from - Pawn.Location).SizeSquared() < BoardStepOn * BoardStepOn;
         foreach (SGamePlayObject board in way.Boards)
         {
-            if (!NavOpening.Blocks(board) || !SeesBoard(board, out FVector aim)) continue;
+            if (stepOn || !NavOpening.Blocks(board) || !SeesBoard(board, out FVector aim)) continue;
             plan.Keys = default;
             plan.Crouched = false;
             LookAt(aim, ref plan);
@@ -118,6 +128,8 @@ public abstract partial class AiBrain
     private bool Crosses(NavOpening way, FVector a, FVector b)
     {
         FVector lift = new(0f, 0f, Pawn.CollisionHeight);
+        // Over the edge of a floor he is stopped at the height he walks at.
+        b.Z = MathF.Max(a.Z, b.Z);
         return World.Collision.LineCheck(out FCheckResult hit, Pawn, b + lift, a + lift, new FVector(20f, 20f, Pawn.CollisionHeight * 0.7f),
                 ETraceFlags.TRACE_Blocking | ETraceFlags.TRACE_Others) &&
             hit.Actor is SGamePlayObject board && Array.IndexOf(way.Boards, board) >= 0;
@@ -135,6 +147,7 @@ public abstract partial class AiBrain
             foreach (float up in heights)
             {
                 aim = board.Location + across * off + new FVector(0f, 0f, up);
+                if (MathF.Abs((aim - eye).SafeNormal().Z) > BoardSteepest) continue;
                 if (World.Collision.LineCheck(out FCheckResult hit, Pawn, aim + (aim - eye).SafeNormal() * 40f, eye, default,
                         Combat.TraceHitZones.WorldFlags) &&
                     ReferenceEquals(hit.Actor, board) && (hit.Location - eye).Size() < BoardRange)

@@ -40,6 +40,64 @@ public sealed partial class SpyAi
         }
     }
 
+    private int _roundLook;
+    private float _roundLookAt = -1f;
+    private int _backYaw;
+    private float _backUntil = -1f;
+    private float _nextBack = -1f;
+
+    /// <summary>
+    /// The camera turns freely while the hands are at a terminal or he sits in his hiding place: he swings it round,
+    /// first to the last place a merc was seen or heard, then along the ways in. On a walk he looks behind now and then.
+    /// </summary>
+    private void WatchSurroundings(float now, ref AiPlan plan)
+    {
+        if (Difficulty.Stealth < 0.3f || now < _attentionUntil || Bot.Gadgets.Active != SpyGadgetAct.None || InMelee) return;
+        bool atScreen = Goal == GHack && Pc.IsInState(NAME_s_Computer_Use);
+        bool waits = !plan.Keys.Moving && Pawn.Physics == EPhysics.PHYS_Walking && Goal is GEvade or GHide;
+        if (atScreen || waits)
+        {
+            if (waits && Bot.Memory.Best() is { Visible: true }) return;
+            float dwell = 0.45f + 0.5f * (1f - Difficulty.Stealth);
+            if (now - _roundLookAt > dwell || now < _roundLookAt)
+            {
+                _roundLookAt = now;
+                FVector eye = AiSight.Eye(Pawn);
+                for (int i = 0; i < 4; i++)
+                {
+                    _roundLook = (_roundLook + 1) & 3;
+                    if (World.LineOpen(eye, eye + new FRotator(0, _roundLook * 16384 + 8192, 0).Vector() * 300f)) break;
+                }
+            }
+
+            plan.Yaw = (_roundLook * 16384 + 8192) & 0xFFFF;
+            plan.Pitch = 0;
+            plan.Tolerance = 65536;
+            return;
+        }
+
+        if (Goal is not (GHack or GObjective or GEvade) || AtTerminal || OpeningWay || Pawn.Physics != EPhysics.PHYS_Walking || Follower.ActiveLink >= 0 ||
+            Follower.CurrentKind is not (null or NavEdgeKind.Walk) || !CanGlance(plan.Keys) || plan.Yaw is not int ahead || plan.MoveYaw is not null)
+        {
+            _backUntil = -1f;
+            return;
+        }
+
+        if (now >= _nextBack && now >= _backUntil && plan.Keys.BT_Up != 0 && StraightAhead() > 260f && World.FloorAlong(Feet, ahead, 420f))
+        {
+            _backUntil = now + 0.5f;
+            _nextBack = now + Bot.Random.RandRange(2.5f, 4.5f) / Difficulty.Stealth;
+        }
+
+        if (now >= _backUntil) return;
+        _backYaw = (ahead + 32768) & 0xFFFF;
+        plan.MoveYaw = ahead;
+        plan.Yaw = _backYaw;
+        plan.Tolerance = 65536;
+    }
+
+    private static readonly Name NAME_s_Computer_Use = new("s_Computer_Use");
+
     private static bool CanGlance(AiInput keys) => (keys.bRoll | keys.bUsing | keys.bFire | keys.bAltFire | keys.bFireMode | keys.bUseBackToWall) == 0 &&
         keys.Command1 == AiCommand.None && keys.Command2 == AiCommand.None && (keys.BT_Up != 0 || !keys.Moving);
 

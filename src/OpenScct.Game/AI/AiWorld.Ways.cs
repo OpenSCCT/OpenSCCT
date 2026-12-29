@@ -73,7 +73,7 @@ public sealed partial class AiWorld
 
     /// <summary>The doors with a touch sensor as the side can use them, or null without the map's collision.</summary>
     public SensorDoors? SensorDoors(bool spy) => Collision is not CollisionWorld world ? null :
-        _sensorDoors[spy ? 0 : 1] ??= new SensorDoors(NavFor(spy), Level, DoorEvents, world, spy);
+        _sensorDoors[spy ? 0 : 1] ??= new SensorDoors(NavFor(spy), Level, DoorEvents, world, spy, IsCabin);
 
     /// <summary><paramref name="shut"/> and the ways into sensor doors that do not open to the side from there.</summary>
     private IReadOnlySet<int> WithSensorDoors(int side, HashSet<int> shut)

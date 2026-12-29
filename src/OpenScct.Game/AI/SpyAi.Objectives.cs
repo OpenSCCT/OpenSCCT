@@ -4,6 +4,7 @@ using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Core.Uc;
 using OpenScct.Game.Equipment;
+using OpenScct.Game.Objectives;
 using OpenScct.Game.SBase;
 using OpenScct.Physics.Collision;
 
@@ -23,6 +24,7 @@ public sealed partial class SpyAi
     private int _objectiveMisses;
     private readonly List<SObjectiveTrigger> _objectiveScanned = new();
     private bool _objectiveStanding;
+    private readonly List<int> _lowNodes = new();
 
     public SObjectiveTrigger? OtherObjectiveTarget => _otherObjective;
 
@@ -69,7 +71,8 @@ public sealed partial class SpyAi
         return entry.IsOnFrontSide(center) &&
             NavFollower.Horizontal(center - entry.Location) < entry.CollisionRadius + Pawn.CollisionRadius - 4f &&
             MathF.Abs(center.Z - entry.Location.Z) < entry.CollisionHeight + AiK.StandingHeight - 4f &&
-            Follower.Clear(floor, floor, crouched: false) && World.LineOpen(center, entry.Location);
+            Follower.Clear(floor, floor, crouched: false) &&
+            InteractionReach.From(entry, Pawn, center, Pawn.CollisionRadius, AiK.StandingHeight);
     }
 
     private SObjectiveTrigger? FindOtherObjective(float now)
@@ -135,6 +138,14 @@ public sealed partial class SpyAi
             var nodes = new List<int>();
             graph.NodesNear(standing ? useFloor : entry.Location,
                 standing ? graph.Profile.Spacing * 5f : Math.Max(100f, entry.CollisionRadius + Pawn.CollisionRadius), nodes);
+            if (!standing)
+            {
+                // A bomb spot hangs at chest height: the floor before it can be out of the first look's reach.
+                graph.NodesNear(entry.Location - new FVector(0f, 0f, 150f), Math.Max(100f, entry.CollisionRadius + Pawn.CollisionRadius), _lowNodes);
+                foreach (int node in _lowNodes)
+                    if (!nodes.Contains(node)) nodes.Add(node);
+            }
+
             foreach (int node in nodes)
             {
                 if (!float.IsFinite(costs[node]) || (costs[node] * appeal) + claimed >= best) continue;
@@ -152,7 +163,8 @@ public sealed partial class SpyAi
                 FVector center = floor + new FVector(0, 0, AiK.SpyCrouchHeight);
                 if (NavFollower.Horizontal(center - entry.Location) > entry.CollisionRadius + Pawn.CollisionRadius - 32f ||
                     MathF.Abs(center.Z - entry.Location.Z) > entry.CollisionHeight + AiK.SpyCrouchHeight - 4f ||
-                    !World.LineOpen(center, entry.Location)) continue;
+                    entry.bInteractInFront && !WellInFront(entry, center) ||
+                    !InteractionReach.From(entry, Pawn, center, Pawn.CollisionRadius, AiK.SpyCrouchHeight)) continue;
                 best = (costs[node] * appeal) + claimed;
                 _otherObjective = candidate;
                 _objectiveFloor = floor;
@@ -177,6 +189,14 @@ public sealed partial class SpyAi
         }
 
         return _otherObjective;
+    }
+
+    /// <summary>In front of the entry by enough that a step short of the spot or past it is still in front.</summary>
+    private static bool WellInFront(SInteractObject entry, FVector at)
+    {
+        FVector to = at - entry.Location, front = entry.Rotation.Vector();
+        to.Z = front.Z = 0f;
+        return (to | front.SafeNormal()) > 24f;
     }
 
     private bool InOtherObjectiveState()
@@ -236,6 +256,7 @@ public sealed partial class SpyAi
         if (Pawn.WeaponLoaded != 0 || Pawn.bWeaponTransit) return; // The shared holster step puts the gun away.
         if (now - _objectiveUseAt > 5f)
         {
+            Bot.Events.Add(now, $"{target.GetType().Name} did not answer: listed {Pc.IManager?.HasUsableInteractions()}, can use {entry.CanUse(Pc)}, touched {entry.Touching.Contains(Pawn)}, front {entry.bInteractInFront} {(Pawn.Location - entry.Location) | entry.Rotation.Vector():F0} chosen {(_objectiveFloor - entry.Location) | entry.Rotation.Vector():F0}, at {entry.Location}, usable {entry.bUsable} {entry.UsableBy}, crouched {Pawn.bIsCrouched}");
             FailOtherObjective(now);
             return;
         }

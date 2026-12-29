@@ -75,6 +75,23 @@ public sealed class AiMemoryRegressionTests
         Assert.Equal(V(100f, 0f, 0f), c.Position);
     }
 
+    /// <summary>Several noises of one step do not hide that he is coming.</summary>
+    [Fact]
+    public void StepsHeardCloseTogetherStillTellWhichWayHeWalks()
+    {
+        var rig = Rig(Floor(), null, V(0f, 0f, 0f));
+        var memory = new AiMemory();
+        for (int i = 0; i < 60; i++)
+        {
+            float t = 10f + (i / 20f);
+            memory.Report(rig.Pawn, V(1000f - (200f * i / 20f), 0f, 0f), t, 0.5f, AiContactSource.Heard);
+        }
+
+        FVector drift = Assert.Single(memory.Contacts).Drift;
+        Assert.InRange(drift.X, -230f, -170f);
+        Assert.InRange(drift.Y, -1f, 1f);
+    }
+
     [Fact]
     public void PartialSightSuppliesAnInspectionPointBeforeIdentification()
     {

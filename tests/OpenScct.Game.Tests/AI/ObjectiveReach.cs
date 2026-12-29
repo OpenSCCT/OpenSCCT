@@ -69,7 +69,7 @@ internal static class ObjectiveReach
         graph = NavLifts.Add(graph, level, collision, spy, rides);
         graph = NavCrawls.Add(graph, level, collision, spy, []);
         var shafts = new HashSet<int>(NavLifts.ShaftEdges(graph, rides.Select(r => r.Lift).Distinct().ToList()));
-        var doors = new SensorDoors(graph, level, new DoorEvents(level), collision, spy);
+        var doors = new SensorDoors(graph, level, new DoorEvents(level), collision, spy, m => rides.Exists(r => ReferenceEquals(r.Lift.Cabin, m)));
         doors.Refresh(0f);
         // A way through a door that never opens to the side is no way (SVM_REACH_DOORS=0 counts it for a comparison).
         if (Environment.GetEnvironmentVariable("SVM_REACH_DOORS") != "0") shafts.UnionWith(doors.ShutEdges);

@@ -47,7 +47,7 @@ public sealed class SensorDoorTests
             foreach (bool spy in new[] { true, false })
                 foreach (SensorDoors.Door door in Read(map, spy).Doors)
                     report.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                        $"{map} {(spy ? "spy" : "merc")} {door.Mover.Tag} at {door.Mover.Location} switch={door.Switched} faces={string.Join(" ", door.Faces.Select(f => $"({f.Normal.X:0.0},{f.Normal.Y:0.0}):{(f.Opens ? "opens" : "shut")}:{f.Ways.Count}"))}"));
+                        $"{map} {(spy ? "spy" : "merc")} {door.Mover.Tag} at {door.Mover.Location} switch={door.Switched} faces={string.Join(" ", door.Faces.Select(f => $"({f.Normal.X:0.0},{f.Normal.Y:0.0},{f.Normal.Z:0}):{(f.Opens ? "opens" : f.Button ? "button" : "shut")}:{f.Ways.Count}"))}"));
         AiTestKit.SaveReport("sensor-doors" + Environment.GetEnvironmentVariable("SVM_REACH_NAME"), report.ToString());
     }
 

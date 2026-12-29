@@ -10,7 +10,8 @@ namespace OpenScct.Game.AI;
 /// Adds the short climbs the stored graphs lack to a side's graph in memory (the stored graph is left as it is, so
 /// caches and downloaded packs stay good): hops onto steps and low ledges, vaults over rails with a lower floor behind
 /// them, and climbs over fences too short for the builder's margin. Only climbs that open a part of the map are
-/// added. On some maps the spies' way out of their spawn is one of these.
+/// added. On some maps the spies' way out of their spawn is one of these. Vaults that the game's own test turns down
+/// are taken out.
 /// </summary>
 public static class NavHops
 {
@@ -29,19 +30,20 @@ public static class NavHops
             if (Widened.TryGetValue(graph, out NavGraph? known)) return known;
         }
 
-        List<(NavLink Link, float Cost)> hops = NavBuilder.ShortClimbs(graph, collision, ges, mask);
-        NavGraph wide = graph;
+        NavGraph sound = NavBuilder.WithoutShutVaults(graph, collision);
+        List<(NavLink Link, float Cost)> hops = NavBuilder.ShortClimbs(sound, collision, ges, mask);
+        NavGraph wide = sound;
         if (hops.Count > 0)
         {
             var links = new List<NavLink>(hops.Count);
             var edges = new List<(int From, int To, NavEdgeKind Kind, float Cost, int Link)>(hops.Count);
             foreach ((NavLink link, float cost) in hops)
             {
-                edges.Add((link.From, link.To, link.Kind, cost, graph.Links.Count + links.Count));
+                edges.Add((link.From, link.To, link.Kind, cost, sound.Links.Count + links.Count));
                 links.Add(link);
             }
 
-            wide = graph.With(edges, links, out _);
+            wide = sound.With(edges, links, out _);
         }
 
         lock (Widened)

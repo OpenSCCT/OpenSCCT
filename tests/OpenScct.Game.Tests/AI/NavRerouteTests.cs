@@ -67,6 +67,8 @@ public sealed class NavRerouteTests
         Assert.True(follower.SetGoal(rig.Pawn, V(0f, 250f, 0f)));
         Assert.Contains(follower.Path, s => MathF.Abs(s.Point.X) > 150f);
         door.KeyNum = door.PrevKeyNum = 1;
+        // Nothing shuts it again: a way once it has been seen open.
+        rig.Step(default);
         Assert.True(follower.SetGoal(rig.Pawn, V(0f, 250f, 0f)));
         Assert.DoesNotContain(follower.Path, s => MathF.Abs(s.Point.X) > 150f);
     }

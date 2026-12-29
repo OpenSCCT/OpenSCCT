@@ -91,9 +91,17 @@ public static class AiK
 
     // ---- movement facts the planner uses -------------------------------------------------------------------
 
+    /// <summary>A place with no floor for mercs this near is out of their reach.</summary>
+    [Provenance(ProvenanceKind.Estimated, "AI tuning: a merc's reach round the place he can stand")]
+    public const float MercArmsReach = 150f;
+
     /// <summary>Spy and merc fall damage starts (Fell_MinHeightForDmg).</summary>
     [Provenance(ProvenanceKind.Decoded, "SPawnAttaque defaults Fell_MinHeightForDmg 600")]
     public const float SpyFallDamageHeight = 600f;
+
+    /// <summary>The spy's camera hangs this far behind him (camera.md, the Walking mode).</summary>
+    [Provenance(ProvenanceKind.Decoded, "camera.md mode table: Distance 250")]
+    public const float SpyCameraDistance = 250f;
 
     [Provenance(ProvenanceKind.Decoded, "SPAWNDEFENSE defaults Fell_MinHeightForDmg 450")]
     public const float MercFallDamageHeight = 450f;

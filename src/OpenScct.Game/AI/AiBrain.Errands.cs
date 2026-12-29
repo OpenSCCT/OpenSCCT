@@ -74,6 +74,9 @@ public static class AiErrandK
     /// <summary>The walk, then each step of the press, gives up after this long (s).</summary>
     public const float WalkSeconds = 40f, FaceSeconds = 3.5f, PressSeconds = 1f, MenuSeconds = 4f, UseSeconds = 15f, ResultSeconds = 1.5f;
 
+    /// <summary>The speed (uu/s) a long walk is given time for: a spy sneaks and waits on the way.</summary>
+    public const float SlowWalk = 120f;
+
     /// <summary>An errand the bot has not set out on by then is forgotten (s).</summary>
     public const float UnchosenSeconds = 3f;
 
@@ -98,6 +101,7 @@ public abstract partial class AiBrain
     private ErrandPhase _errandPhase;
     private float _errandPhaseAt;
     private int _errandTries;
+    private float _errandWalkSeconds = AiErrandK.WalkSeconds;
     private bool _errandDownHeld;
     private int _errandBefore;
     private float _errandScore;
@@ -262,7 +266,7 @@ public abstract partial class AiBrain
         return best is null ? 0f : Begin(kind, best, null, bestFloor, score, now);
     }
 
-    private protected float Begin(AiErrand kind, SInteractObject entry, SInterrupteur? button, FVector floor, float score, float now)
+    private protected float Begin(AiErrand kind, SInteractObject entry, SInterrupteur? button, FVector floor, float score, float now, float walk = 0f)
     {
         Errand = kind;
         _errandEntry = entry;
@@ -271,7 +275,8 @@ public abstract partial class AiBrain
         _errandScore = score;
         _errandTries = 0;
         EnterErrand(ErrandPhase.Walk, now);
-        World.Devices.Claim(entry, Bot, now + AiErrandK.WalkSeconds);
+        _errandWalkSeconds = MathF.Max(AiErrandK.WalkSeconds, walk / AiErrandK.SlowWalk + 10f);
+        World.Devices.Claim(entry, Bot, now + _errandWalkSeconds);
         return score;
     }
 
@@ -301,6 +306,9 @@ public abstract partial class AiBrain
         if (best is null) return 0f;
         return Begin(AiErrand.Device, best.TriggerInteraction!, best, bestFloor, 0.95f, now);
     }
+
+    /// <summary>Asked on the walk to a switch: the press still does what the bot goes there for.</summary>
+    private protected virtual bool StillWorthPressing(SInterrupteur button) => WorthPressing(button);
 
     /// <summary>The press helps the bot's side, and nobody of it stands in what it would switch on.</summary>
     private bool WorthPressing(SInterrupteur button)
@@ -396,11 +404,11 @@ public abstract partial class AiBrain
         switch (_errandPhase)
         {
             case ErrandPhase.Walk:
-                if (entry.bDeleteMe || !entry.bUsable || t > AiErrandK.WalkSeconds ||
-                    Errand == AiErrand.Device && _errandSwitch is { } button && !WorthPressing(button))
+                if (entry.bDeleteMe || !entry.bUsable || t > _errandWalkSeconds ||
+                    Errand == AiErrand.Device && _errandSwitch is { } button && !StillWorthPressing(button))
                 {
                     // Gone, used by somebody else, or no longer needed.
-                    EndErrand(false, now, failed: t > AiErrandK.WalkSeconds);
+                    EndErrand(false, now, failed: t > _errandWalkSeconds);
                     return;
                 }
 

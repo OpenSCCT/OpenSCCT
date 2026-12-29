@@ -40,7 +40,7 @@ public sealed partial class SpyAi
         float left = HackSecondsLeft(terminal);
         float danger = SecondsToStop(now, hurt, out _hackThreat, out bool aware) * _hackJudgement;
         if (left <= danger) return true;
-        if (!aware && danger > (SpyAiK.LeaveHackSeconds * (1f - (0.4f * Nerve))) + (Plays.Bluffs(Bot) ? 1.5f : 0f)) return true;
+        if (!aware && danger > ((SpyAiK.LeaveHackSeconds + (SpyAiK.LeaveHackEarlier * Difficulty.Stealth)) * (1f - (0.4f * Nerve))) + (Plays.Bluffs(Bot) ? 1.5f : 0f)) return true;
 
         HacksLeft++;
         _leftTerminal = terminal;

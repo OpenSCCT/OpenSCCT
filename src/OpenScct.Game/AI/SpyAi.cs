@@ -347,11 +347,14 @@ public sealed partial class SpyAi : AiBrain
         {
             options[n++] = new AiOption(GEvade, 0.4f + exposure + (hurt ? 0.8f : 0f) + (0.15f * Care));
         }
-        else if (HuntedAt(now) && Pawn.CarriedFlag is null)
+        else if ((HuntedAt(now) || !AtTerminal && MercComing(now)) && Pawn.CarriedFlag is null)
         {
             // Out of the merc's line is not away from him: he comes to look. A flag is carried on, at a run.
             options[n++] = new AiOption(GEvade, SpyAiK.HuntedEvade);
         }
+
+        Resting = WantsRest(now) && Difficulty.Stealth > 0.3f;
+        if (Resting) options[n++] = new AiOption(GEvade, SpyAiK.RestScore);
 
         // Melee: a grab from behind, or a drop onto a merc's head. Each opportunity is decided once.
         MeetChances(now);
@@ -895,6 +898,7 @@ public sealed partial class SpyAi : AiBrain
         Roll(now, ref plan);
         Holster(now, ref plan);
         AttendToContacts(now, ref plan);
+        WatchSurroundings(now, ref plan);
     }
 
     /// <summary>Running from a merc, just hit, or in no state to be seen again with a merc about.</summary>
@@ -983,6 +987,8 @@ public sealed partial class SpyAi : AiBrain
             Follower.Clear();
         }
 
+        // Nothing chosen: he walks off the spot, not to the middle of the map.
+        if (_wander.IsZero()) return;
         if (!MoveTo(_wander, now, ref plan, sneak: ShouldSneak(now)) && now - _lastFailAt > 1.2f)
         {
             _lastFailAt = now;
@@ -1869,6 +1875,7 @@ public sealed partial class SpyAi : AiBrain
         }
 
         _rollLookAt = now;
+        if (!World.FloorAlong(Feet, Pawn.Rotation.Yaw, SpyAiK.RollFloor) || !World.FloorAlong(Feet, yaw, SpyAiK.RollFloor)) return;
         if (StraightAhead() < (urgent ? SpyAiK.RollDodgeClear : SpyAiK.RollRunClear) ||
             Bot.Random.FRand() > (urgent ? 0.65f + 0.35f * Difficulty.Stealth : 0.4f + 0.35f * Difficulty.Stealth))
         {
@@ -2000,6 +2007,9 @@ public static class SpyAiK
     /// <summary>A merc about to arrive sooner than this ends a hack that is not nearly done (s).</summary>
     public const float LeaveHackSeconds = 1.6f;
 
+    /// <summary>What a stealthy spy adds to it: what is hacked is kept, and the way out of sight takes time as well (s).</summary>
+    public const float LeaveHackEarlier = 1.8f;
+
     /// <summary>A merc with his back to the spy is given this long to turn round (s).</summary>
     public const float TurnSeconds = 2.5f;
 
@@ -2044,6 +2054,9 @@ public static class SpyAiK
     /// <summary>The next look for a place when this one is in a merc's line (s).</summary>
     public const float HideLookSeconds = 0.3f;
 
+    /// <summary>How often a spy looks for a switch that brings a wall down (s), and how much going there is worth.</summary>
+    public const float WallLookSeconds = 3f, WallScore = 0.95f;
+
     /// <summary>How long after the last hit a fully stealthy spy still counts as hunted (s, times the stealth).</summary>
     public const float HuntSeconds = 8f;
 
@@ -2084,6 +2097,43 @@ public static class SpyAiK
     public const float HuntedWalk = 450f;
 
     public const float HideAbove = 40f;
+    [Provenance(ProvenanceKind.Estimated, "AI tuning: how far a spy looks for a hiding place (uu)")]
+    public const float HideRange = 900f;
+
+    /// <summary>With a merc after him a spy looks further for a place (uu).</summary>
+    public const float HuntedHideRange = 1500f;
+
+    /// <summary>A merc covers this much of the straight way while the spy walks one unit of his.</summary>
+    public const float MercFirst = 1.2f;
+
+    /// <summary>The way to a hiding place is followed back over this many nodes at most.</summary>
+    public const int WayBackSteps = 60;
+
+    /// <summary>Cost of a way to a hiding place that leads right up to the threat.</summary>
+    public const float TowardThreat = 3f;
+
+    /// <summary>Cost of every third node of that way in the threat's view.</summary>
+    public const float SeenOnTheWay = 0.12f;
+
+    /// <summary>A merc walking at the spy from this near makes him leave (uu, at full stealth).</summary>
+    public const float ComingRange = 800f;
+
+    /// <summary>In the suit: how near a merc on his way to the spy may come (uu), and how far beside him counts as past him (uu).</summary>
+    public const float CloakBumpRange = 650f, CloakBumpWidth = 130f;
+    [Provenance(ProvenanceKind.Estimated, "AI tuning: what a hiding place no merc can walk to is worth")]
+    public const float SafeSpot = 0.9f;
+    [Provenance(ProvenanceKind.Estimated, "AI tuning: how long a hunted spy stays behind the first cover")]
+    public const float HuntedBreath = 0.4f;
+    [Provenance(ProvenanceKind.Estimated, "AI tuning: a hunted spy goes on until the merc is this far off (uu)")]
+    public const float HuntedLeaveRange = 1800f;
+    [Provenance(ProvenanceKind.Estimated, "AI tuning: a spy with less health than this rests")]
+    public const int RestHealth = 65;
+    [Provenance(ProvenanceKind.Estimated, "AI tuning: and until he has this much")]
+    public const int RestedHealth = 95;
+    [Provenance(ProvenanceKind.Estimated, "AI tuning: rest beats an objective nobody has cleared, not a chance")]
+    public const float RestScore = 0.95f;
+    [Provenance(ProvenanceKind.Estimated, "AI tuning: seconds that must be left on the clock after a rest")]
+    public const float RestLeavesSeconds = 60f;
 
     public const float DeadEndCost = 0.5f;
 
@@ -2297,4 +2347,8 @@ public static class SpyAiK
 
     [Provenance(ProvenanceKind.Estimated, "roll.md: 350 uu clearance, 603 uu/s for about 1 s")]
     public const float RollRunClear = 650f;
+
+    /// <summary>The floor a roll needs under its line, past where the route turns off: nothing stops the dive at an edge.</summary>
+    [Provenance(ProvenanceKind.Estimated, "AI tuning: the dive's length and the slide after it")]
+    public const float RollFloor = 850f;
 }

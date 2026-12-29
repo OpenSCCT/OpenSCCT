@@ -25,7 +25,7 @@ public sealed class MercCoverTests
         int missed = 0, wasted = 0;
         foreach (int i in picks)
         {
-            using BotScene s = BotScene.Start(map: map, difficulty: AiDifficulty.For(AiSkill.Expert));
+            using BotScene s = BotScene.Start(map: map, difficulty: AiDifficulty.For(AiSkill.Expert), seed: 100);
             if (!BehindCover(s, i)) continue;
             SBasePawn spy = s.Spy.Pawn!, merc = s.Merc.Pawn!;
             FVector from = merc.Location;

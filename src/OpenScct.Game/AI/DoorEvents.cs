@@ -15,6 +15,7 @@ public sealed class DoorEvents
     private readonly List<Actor> _sensors = new();
     private readonly List<SMagicEvent> _relays = new();
     private readonly List<SAlarm> _alarms = new();
+    private readonly List<SAnimatedMesh> _props = new();
 
     public DoorEvents(Level level)
     {
@@ -24,6 +25,7 @@ public sealed class DoorEvents
             else if (a is SPresenceTrigger or Trigger) _sensors.Add(a);
             else if (a is SMagicEvent relay) _relays.Add(relay);
             else if (a is SAlarm alarm) _alarms.Add(alarm);
+            else if (a is SAnimatedMesh prop) _props.Add(prop);
         }
     }
 
@@ -178,6 +180,34 @@ public sealed class DoorEvents
                         return true;
                     }
                 }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether event <paramref name="name"/> comes to things tagged <paramref name="tag"/> in the end, through relays and
+    /// props that fire their own event as they move (Factory's digger). Says nothing of a relay's present state.
+    /// </summary>
+    public bool Reaches(Name name, Name tag)
+    {
+        if (tag == Name.None) return false;
+        var seen = new HashSet<Name>();
+        var open = new Stack<Name>();
+        open.Push(name);
+        while (open.Count > 0)
+        {
+            Name at = open.Pop();
+            if (at == tag) return true;
+            if (at == Name.None || !seen.Add(at)) continue;
+            foreach (SAnimatedMesh prop in _props)
+                if (!prop.bDeleteMe && prop.Tag == at) open.Push(prop.Event);
+            foreach (SMagicEvent relay in _relays)
+            {
+                if (relay.bDeleteMe || relay.Tag != at) continue;
+                foreach (FEventGroup group in relay.Groups)
+                    foreach (FSuperEvent entry in group.EventGroup) open.Push(entry.Event);
             }
         }
 

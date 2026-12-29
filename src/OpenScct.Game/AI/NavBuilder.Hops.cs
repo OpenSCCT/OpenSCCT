@@ -56,7 +56,41 @@ public sealed partial class NavBuilder
             }
         }
 
-        return parts.Worthwhile(all, WorthwhileNodes, HopSpread);
+        List<(NavLink Link, float Cost)> kept = parts.Worthwhile(all, WorthwhileNodes, HopSpread);
+        if (graph.Profile.Traversal)
+        {
+            AddLongRides(graph, b, ges, mask, kept);
+        }
+
+        return kept;
+    }
+
+    /// <summary>
+    /// The zip lines the graph has no ride on, taken where they first pass over a floor and left at the ledge they end
+    /// at. A long ride is worth having even where a walk leads to the same place: it goes past the whole map.
+    /// </summary>
+    private static void AddLongRides(NavGraph graph, NavBuilder b, IReadOnlyList<GERecord> ges, byte mask, List<(NavLink Link, float Cost)> kept)
+    {
+        var ridden = new HashSet<int>();
+        foreach (NavLink link in graph.Links)
+        {
+            if (link.Kind == NavEdgeKind.ZipLine) ridden.Add(link.GE);
+        }
+
+        foreach ((NavLink link, _) in kept)
+        {
+            if (link.Kind == NavEdgeKind.ZipLine) ridden.Add(link.GE);
+        }
+
+        b._found = kept;
+        foreach (GERecord ge in ges)
+        {
+            if (ge.Kind != GEKind.ZL || !Active(ge, mask) || ge.Platform == GEPlatform.PS2Only || ridden.Contains(ge.Index)) continue;
+            float length = (ge.P1 - ge.P0).Size2D();
+            for (float t = 24f; t < length - 400f && !b.AddZip(ge, t, t + 184f, ges, mask); t += 200f)
+            {
+            }
+        }
     }
 
     /// <summary>
@@ -142,7 +176,7 @@ public sealed partial class NavBuilder
         float over = crouchedTop && !Sweep(high, top, top.Z, h) ? _profile.CrouchHeight : h;
         // A spy does not land on a thin rail of this height: the same jump vaults it (AddBarrierHops).
         if (_profile.Traversal && ge >= 0 && rise > h - 5f && rise < AiK.BarrierHopRise + 2f &&
-            FloorNear(top + forward * 90f, top.Z + 20f, top.Z - 85f) is null) return;
+            FloorNear(top + forward * 90f, top.Z + 20f, top.Z - 85f) is null && VaultsFrom(foot, forward, top.Z)) return;
         // The pull by the waist starts with the body lower than the top: only the head must be free above it.
         var head = new FVector(0f, 0f, Lift(over));
         if (_world.LineCheck(out _, CollisionProbe, high + head, up + head, Body(over), AnyHit) || !Sweep(high, top, top.Z, over)) return;

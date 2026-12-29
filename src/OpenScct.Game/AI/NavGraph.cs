@@ -219,6 +219,35 @@ public sealed class NavGraph
         return new NavGraph(this, start, to, kind, cost, link, all);
     }
 
+    /// <summary>This graph without the edges of the links that <paramref name="drop"/> names. The links keep their numbers.</summary>
+    internal NavGraph Without(Predicate<NavLink> drop)
+    {
+        var gone = new bool[_links.Length];
+        bool any = false;
+        for (int i = 0; i < gone.Length; i++) any |= gone[i] = drop(_links[i]);
+        if (!any) return this;
+        var start = new int[_edgeStart.Length];
+        var to = new List<int>(_edgeTo.Length);
+        var kind = new List<NavEdgeKind>(_edgeTo.Length);
+        var cost = new List<float>(_edgeTo.Length);
+        var link = new List<int>(_edgeTo.Length);
+        for (int n = 0; n < _nodes.Length; n++)
+        {
+            start[n] = to.Count;
+            for (int e = _edgeStart[n]; e < _edgeStart[n + 1]; e++)
+            {
+                if (_edgeLink[e] >= 0 && gone[_edgeLink[e]]) continue;
+                to.Add(_edgeTo[e]);
+                kind.Add(_edgeKind[e]);
+                cost.Add(_edgeCost[e]);
+                link.Add(_edgeLink[e]);
+            }
+        }
+
+        start[_nodes.Length] = to.Count;
+        return new NavGraph(this, start, [.. to], [.. kind], [.. cost], [.. link], _links);
+    }
+
     private NavGraph(NavGraph nodes, int[] edgeStart, int[] edgeTo, NavEdgeKind[] edgeKind, float[] edgeCost, int[] edgeLink, NavLink[] links)
     {
         Profile = nodes.Profile;
@@ -268,6 +297,9 @@ public sealed class NavGraph
 
     /// <summary>The index of the first edge from node <paramref name="n"/>: the edges of <see cref="EdgesOf"/> follow it in order.</summary>
     internal int FirstEdge(int n) => _edgeStart[n];
+
+    /// <summary>The node edge <paramref name="e"/> leads to.</summary>
+    internal int EdgeEnd(int e) => _edgeTo[e];
 
     /// <summary>Number of links of each kind.</summary>
     public int CountLinks(NavEdgeKind kind)
@@ -823,11 +855,33 @@ public sealed class NavGraph
     }
 
     /// <summary>
+    /// The neighbour of <paramref name="node"/> that is nearest by <paramref name="costs"/> (a finished sweep), or -1
+    /// when none is nearer than the node itself: one step back along the way to it, as long as that way goes both ways.
+    /// </summary>
+    public int StepBack(ReadOnlySpan<float> costs, int node)
+    {
+        int best = -1;
+        float least = costs[node];
+        for (int e = _edgeStart[node]; e < _edgeStart[node + 1]; e++)
+        {
+            int m = _edgeTo[e];
+            if (costs[m] < least)
+            {
+                least = costs[m];
+                best = m;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
     /// The walk, crouch and drop edges (by index, both ways) whose line crosses the line <paramref name="a"/> to
     /// <paramref name="b"/> seen from above, with an end within <paramref name="zRange"/> of <paramref name="floorZ"/>.
-    /// Links are left out (they fail on their own). Fills <paramref name="into"/> (cleared first, sorted).
+    /// Links are left out (they fail on their own). Fills <paramref name="into"/> (cleared first, sorted). With
+    /// <paramref name="from"/> only those that start on the side it points to.
     /// </summary>
-    public void EdgesAcross(FVector a, FVector b, float floorZ, float zRange, List<int> into)
+    public void EdgesAcross(FVector a, FVector b, float floorZ, float zRange, List<int> into, FVector from = default)
     {
         ArgumentNullException.ThrowIfNull(into);
         into.Clear();
@@ -838,6 +892,11 @@ public sealed class NavGraph
         foreach (int n in near)
         {
             FVector p = _nodes[n].Floor;
+            if (((p - mid) | from) < 0f)
+            {
+                continue;
+            }
+
             for (int e = _edgeStart[n]; e < _edgeStart[n + 1]; e++)
             {
                 if (_edgeLink[e] >= 0)

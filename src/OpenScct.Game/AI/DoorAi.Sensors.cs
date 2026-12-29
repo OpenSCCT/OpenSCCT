@@ -75,12 +75,12 @@ public sealed partial class DoorAi
         float[]? costs = null;
         foreach (SensorDoors.Door door in doors.Doors)
         {
-            if (door.Switched || door.IsShut) continue;
+            if (door.IsShut) continue;
             float reach = MathF.Min(LongestRun, door.TimeLeft(now)) * speed;
             if (reach <= 0f) continue;
             foreach (SensorDoors.Face face in door.Faces)
             {
-                if (face.Opens || NavFollower.Horizontal(pawn.Location - face.Middle) > reach) continue;
+                if (face.Usable || NavFollower.Horizontal(pawn.Location - face.Middle) > reach) continue;
                 costs ??= _walk.CostsAround(pawn, LongestRun * speed);
                 foreach (int floor in face.Floors)
                 {
