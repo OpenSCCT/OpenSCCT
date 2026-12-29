@@ -140,18 +140,18 @@ public sealed class SpyHudPage : HudPage
     private void DrawRemoteHack(HudRemoteHack hack, MagmaAnchor anchor)
     {
         string use = Options.KeyName is { } name ? name("bUsing") ?? "" : Assets.KeyDisplayName("Shift");
-        string text = !hack.Running ? (use.Length > 0 ? use + ": Hack" : "Hack") :
+        string text = !hack.Running ? (use.Length > 0 ? use + " - Hack" : "Hack") :
             hack.Percent >= 0 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Hacking {hack.Percent}%") : "Hacking";
-        ExtraText("RemoteHack/Label", text, new Rect4(240f, 301f, 400f, 316f), anchor, MagmaAlign.Center, HudK.SpyColour);
+        ExtraText("RemoteHack/Label", text, new Rect4(240f, 386f, 400f, 401f), anchor, MagmaAlign.Center, HudK.SpyColour);
         for (int i = 0; i < 3; i++)
         {
             bool lit = i < 3 - hack.Zone;
-            ProgressBar("RemoteHack/Signal" + i, new Vector2(302f + i * 13f, 320f), 10f, lit ? 1f : 0f, anchor, HudK.SpyColour);
+            ProgressBar("RemoteHack/Signal" + i, new Vector2(302f + i * 13f, 406f), 10f, lit ? 1f : 0f, anchor, HudK.SpyColour);
         }
 
         if (hack is { Running: true, Percent: >= 0 })
         {
-            ProgressBar("RemoteHack", new Vector2(276f, 328f), 88f, hack.Percent / 100f, anchor, HudK.SpyColour);
+            ProgressBar("RemoteHack", new Vector2(276f, 414f), 88f, hack.Percent / 100f, anchor, HudK.SpyColour);
         }
     }
 

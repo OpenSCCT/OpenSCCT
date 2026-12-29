@@ -86,9 +86,15 @@ public static class RemoteHackPose
 
         blend = blend * blend * (3f - 2f * blend);
         // The chest is upright and square to the target. It leans a little with the aim, and the arms do the rest.
-        float lean = pitch * 0.2f, arms = pitch * 0.8f;
+        float lean = pitch * 0.2f;
         CrawlPose.Align(ref s, "B Spine2", "B Neck", "B L UpperArm", "B R UpperArm", Raised(f, 0.02f, 0f, 1f, lean), f.Dir(0f, 1f, 0f), blend);
+        ApplyArms(ref s, f, blend, typing, pitch * 0.8f);
+    }
 
+    /// <summary>Only the arms, from wherever the shoulders are (the first-person view has no chest).</summary>
+    public static void ApplyArms<T>(ref T s, in CrawlFrame f, float blend, float typing, float arms)
+        where T : ICrawlSkeleton
+    {
         CrawlPose.Align(ref s, "B R UpperArm", "B R ForeArm", null, null, Raised(f, 18.2f, 15.8f, -1f, arms), default, blend);
         CrawlPose.Align(ref s, "B R ForeArm", "B R Hand", null, null, Raised(f, 7.1f, -23f, 5.9f, arms), default, blend);
         CrawlPose.Align(ref s, "B R Hand", "B R Finger2", "B R Finger3", "B R Finger1", Raised(f, 0.7f, -9.2f, 4.7f, arms),

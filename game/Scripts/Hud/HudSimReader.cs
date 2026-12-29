@@ -302,6 +302,12 @@ public sealed class HudSimReader : IHudSource
     }
 
     /// <summary>
+    /// A computer hacked from a distance has no known end: its speed changes with every step of the spy. Its percent is shown.
+    /// </summary>
+    private static bool HackedRemotely(SHud hud, SObjective objective) => hud.Owner is SPlayerController pc && RemoteHacking.On(pc) &&
+        System.Linq.Enumerable.Any(objective.Triggers, t => t is SComputerObjectiveTrigger { bTriggering: true });
+
+    /// <summary>
     /// The first hacking panel and first two objective deadlines. Use the fractional match clock and round the
     /// remaining duration up once, so positive time never displays zero and exact seconds gain no extra second.
     /// </summary>
@@ -313,7 +319,8 @@ public sealed class HudSimReader : IHudSource
             {
                 s.HackCountdown = new HudCountdown(HudK.RemainingSeconds(t.MinTriggerTime - elapsed));
             }
-            else if (a is SObjective { bDeleteMe: false } o && o.MinTriggerTime != 0f && s.ObjectiveCountdowns.Count < 2)
+            else if (a is SObjective { bDeleteMe: false } o && o.MinTriggerTime != 0f && s.ObjectiveCountdowns.Count < 2 &&
+                !HackedRemotely(hud, o))
             {
                 s.ObjectiveCountdowns.Add(new HudCountdown(HudK.RemainingSeconds(o.MinTriggerTime - elapsed)));
             }

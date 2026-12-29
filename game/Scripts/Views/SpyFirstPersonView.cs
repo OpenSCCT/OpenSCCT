@@ -43,6 +43,7 @@ public sealed partial class SpyFirstPersonView : Node3D
     private Name _sampledClip;
     private float _sampledPhase;
     private bool _preloaded;
+    private SpyFirstPersonHack? _hack;
     private int _laserBone;
     private int _muzzleBone;
     private int _stockBone;
@@ -171,7 +172,10 @@ public sealed partial class SpyFirstPersonView : Node3D
         _weapon = pawn.MyWeapon is SWeaponAttaque { bDeleteMe: false } pistol ? pistol
             : pawn.WeaponDummy is { bDeleteMe: false } dummy ? dummy : null;
         bool wasShown = Shown;
-        Visible = pawn.WeaponLoaded != 0 && !HideForAction(pc, pawn);
+        bool hacking = pawn.WeaponLoaded == 0 && pawn.RemoteHackBlend > 0f;
+        Visible = (pawn.WeaponLoaded != 0 || hacking) && !HideForAction(pc, pawn);
+        model.Root.Visible = !hacking;
+        if (!hacking || !Shown) _hack?.Hide();
         if (!Shown) return;
 
         if (!wasShown || !ReferenceEquals(_pawn, pawn) || (eye - _eye).SizeSquared() > 22500f)
@@ -179,6 +183,15 @@ public sealed partial class SpyFirstPersonView : Node3D
         _pawn = pawn;
         _eye = eye;
         GlobalTransform = UeSpace.TransformToGodot(eye, look);
+        if (hacking)
+        {
+            arms.Root.Transform = _armsRest;
+            _hack ??= new SpyFirstPersonHack(arms);
+            float up = pawn.RemoteHackBlend + (pawn.RemoteHackSeen is not null ? 1f : -1f) * alpha * Sim.DeltaTime / OpenScct.Game.Objectives.RemoteHacking.RaiseSeconds;
+            _hack.Draw(GlobalTransform, Mathf.Clamp(up, 0f, 1f), pawn.RemoteHackTyping, 0f);
+            DrawLooks(arms, model, pawn, dt);
+            return;
+        }
 
         bool drawing = pawn.WeaponLoaded is 3 or 4;
         float amount = drawing ? DrawAmount(pawn, _weapon?.ViewAnim, alpha) : 1f;

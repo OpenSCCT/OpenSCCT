@@ -77,6 +77,8 @@ public partial class SComputerObjectiveTrigger
             eventTriggering(false);
             // The other console's own rule may forget the run. From a distance it always counts.
             CaptureTime = kept;
+            // The started second is kept as well, and shown.
+            DeltaCaptureTime = _remoteRest;
         }
 
         _remoteRun = false;

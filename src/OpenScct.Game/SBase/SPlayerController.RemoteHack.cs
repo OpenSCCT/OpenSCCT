@@ -21,7 +21,6 @@ public partial class SPlayerController
 
     private Actor? _remoteAsked;
     private bool _remoteCamera;
-    private ECamMode _remoteCameraMode;
     private float _remoteAskedUntil, _remoteStopUntil;
 
     /// <summary>The hack this machine shows for its own player: the server's, with a request or a stop on its way counted in.</summary>
@@ -119,11 +118,10 @@ public partial class SPlayerController
         bToggleBTW = 0;
         ProcessCrouch();
         ECamMode camera = pawn.bIsCrouched ? ECamMode.ECM_SecondPersonCr : ECamMode.ECM_SecondPerson;
-        if (!_remoteCamera || _remoteCameraMode != camera)
+        if (!_remoteCamera || MovementCamMode != camera)
         {
             // Over the shoulder, as with a weapon.
             _remoteCamera = true;
-            _remoteCameraMode = camera;
             MovementCamera(camera);
         }
 

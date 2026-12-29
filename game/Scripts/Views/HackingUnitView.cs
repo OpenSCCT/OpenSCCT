@@ -1,6 +1,7 @@
 using Godot;
 using OpenScct.Game.Animation;
 using OpenScct.Provenance;
+using OpenScctGame.Render;
 
 namespace OpenScctGame.Views;
 
@@ -18,7 +19,27 @@ public sealed partial class HackingUnitView : Node3D
     private StandardMaterial3D _screen = null!;
     private int _fore, _hand;
 
-    public static HackingUnitView AddTo(Skeleton3D skeleton)
+    private const string FirstPersonShader = """
+        shader_type spatial;
+        render_mode unshaded, fog_disabled, shadows_disabled;
+        uniform vec4 colour : source_color;
+        void vertex() {
+            // In front of the world, as the arms are.
+            POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+            POSITION.z = mix(0.99 * POSITION.w, POSITION.w, POSITION.z / POSITION.w);
+        }
+        void fragment() { ALBEDO = colour.rgb * (0.75 + 0.25 * NORMAL.y); }
+        """;
+
+    private static ShaderMaterial FirstPersonMaterial(Color colour)
+    {
+        var material = new ShaderMaterial { Shader = new Shader { Code = FirstPersonShader } };
+        material.SetShaderParameter("colour", colour);
+        return material;
+    }
+
+    /// <summary>In first person the unit is drawn over the world and only there.</summary>
+    public static HackingUnitView AddTo(Skeleton3D skeleton, bool firstPerson = false)
     {
         var view = new HackingUnitView
         {
@@ -28,19 +49,35 @@ public sealed partial class HackingUnitView : Node3D
             _hand = skeleton.FindBone("B R Hand"),
             _screen = new StandardMaterial3D
             {
-                AlbedoColor = s_lit * 0.4f,
+                AlbedoColor = s_lit * 0.12f,
                 EmissionEnabled = true,
                 Emission = s_lit,
-                EmissionEnergyMultiplier = 1.2f,
+                EmissionEnergyMultiplier = 0.45f,
             },
         };
-        var body = new StandardMaterial3D { AlbedoColor = new Color(0.05f, 0.055f, 0.06f), Metallic = 0.4f, Roughness = 0.55f };
+        Material screen = firstPerson ? FirstPersonMaterial(s_lit * 0.55f) : view._screen;
+        Material body = firstPerson ? FirstPersonMaterial(new Color(0.03f, 0.033f, 0.037f)) : new StandardMaterial3D { AlbedoColor = new Color(0.05f, 0.055f, 0.06f), Metallic = 0.4f, Roughness = 0.55f };
         // In uu: toward the elbow, up, toward the spy.
         view.Part(new Vector3(15f, 9f, 2.4f), Vector3.Zero, body);
-        view.Part(new Vector3(11f, 6.4f, 0.3f), new Vector3(0.8f, 0.3f, 1.3f), view._screen);
+        view.Part(new Vector3(11f, 6.4f, 0.3f), new Vector3(0.8f, 0.3f, 1.3f), screen);
+        for (int i = 0; i < 3; i++)
+        {
+            // The signal bars, dark on the lit screen.
+            float tall = 1.4f + i * 1.3f;
+            view.Part(new Vector3(1.6f, tall, 0.2f), new Vector3(2.6f - i * 2.2f, -1.9f + tall * 0.5f, 1.45f), body);
+        }
+
         view.Part(new Vector3(9f, 2.5f, 5f), new Vector3(0f, -4.6f, 0f), body);
         view.Part(new Vector3(1.1f, 7f, 1.1f), new Vector3(-6.4f, 7f, -0.4f), body);
-        view.Part(new Vector3(1.4f, 1f, 1.4f), new Vector3(-6.4f, 10.6f, -0.4f), view._screen);
+        view.Part(new Vector3(1.4f, 1f, 1.4f), new Vector3(-6.4f, 10.6f, -0.4f), screen);
+        if (firstPerson)
+        {
+            foreach (Node part in view.GetChildren())
+            {
+                ((MeshInstance3D)part).Layers = RenderLayers.FirstPerson;
+            }
+        }
+
         skeleton.AddChild(view);
         return view;
     }
@@ -72,7 +109,7 @@ public sealed partial class HackingUnitView : Node3D
 
         Transform = new Transform3D(new Basis(up.Cross(toSpy) * unit, up * unit, toSpy * unit), wrist - along * (8f * unit) + up * (8.5f * unit));
         // It flickers with the presses.
-        _screen.EmissionEnergyMultiplier = 1.1f + 0.35f * Mathf.Sin(typing * 31f);
+        _screen.EmissionEnergyMultiplier = 0.45f + 0.05f * Mathf.Sin(typing * 31f);
         Visible = true;
     }
 }
