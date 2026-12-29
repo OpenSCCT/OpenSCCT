@@ -40,14 +40,16 @@ public static class CrawlPose
     /// <summary>uu crawled for one cycle of both legs.</summary>
     private const float Cycle = 78f;
 
-    private const float HipHeight = 48f, HipBack = 30f, Swing = 0.42f;
+    private const float HipHeight = 48f, HipBack = 30f, Swing = 0.42f, PalmHeight = 6f;
 
     /// <summary>One tick of the pawn's pose: called with the animation of every machine that has the pawn.</summary>
     public static void Advance(SBasePawn pawn, float dt)
     {
         ArgumentNullException.ThrowIfNull(pawn);
         bool down = pawn.IsCrawling && pawn.Health > 0 && !pawn.bLyingOnGround;
-        if ((!down && pawn.CrawlBlend == 0f) || dt <= 0f || pawn.XLevel.World.IsReplaying)
+        // Another player's pawn is shown from samples, which counts as a replay. A real one replays its owner's moves.
+        bool again = pawn.XLevel.World.IsReplaying && pawn.Role != ENetRole.ROLE_SimulatedProxy;
+        if ((!down && pawn.CrawlBlend == 0f) || dt <= 0f || again)
         {
             return;
         }
@@ -93,17 +95,31 @@ public static class CrawlPose
     {
         float up = MathF.Max(0f, lift);
         float a = leg * Swing;
-        Vector3 back = f.Dir(-1f, 0.05f * side, 0.02f + 0.12f * up);
+        Vector3 back = f.Dir(-1f, 0.05f * side, 0.1f + 0.12f * up);
         Align(ref s, thigh, calf, calf, foot, f.Dir(MathF.Sin(a) + 0.06f * up, 0.22f * side, -MathF.Cos(a)), back, blend);
         Align(ref s, calf, foot, null, null, back, default, blend);
-        Align(ref s, foot, toe, null, null, f.Dir(-1f, 0f, -0.25f), default, blend);
+        Align(ref s, foot, toe, null, null, f.Dir(-1f, 0f, -0.05f), default, blend);
 
         // The arm of a side goes the other way than its leg. It lifts a little on the way forward.
-        float reach = -leg * 0.45f, high = MathF.Max(0f, -lift) * 0.12f;
-        Vector3 elbow = f.Dir(-0.3f + reach, 0.28f * side, -0.9f + high);
-        Vector3 wrist = f.Dir(0.36f + reach, -0.1f * side, -0.92f + high);
-        Align(ref s, upper, fore, fore, hand, elbow, wrist, blend);
-        Align(ref s, fore, hand, null, null, wrist, default, blend);
+        if (!s.TryPosition(upper, out Vector3 shoulder) || !s.TryPosition(fore, out Vector3 elbow) || !s.TryPosition(hand, out Vector3 wrist))
+        {
+            return;
+        }
+
+        float over = Vector3.Dot(shoulder - f.Feet, f.Up) / f.Up.LengthSquared();
+        Vector3 palm = shoulder + f.Forward * (6f - leg * 17f) + f.Up * (PalmHeight + MathF.Max(0f, -lift) * 6f - over);
+        float l1 = (elbow - shoulder).Length(), l2 = (wrist - elbow).Length();
+        Vector3 way = palm - shoulder;
+        float d = Math.Clamp(way.Length(), MathF.Abs(l1 - l2) + 1e-4f, (l1 + l2) * 0.995f);
+        way = Vector3.Normalize(way);
+        // The elbow points back and a little out.
+        Vector3 bend = f.Dir(-1f, 0.5f * side, 0f);
+        bend = Vector3.Normalize(bend - way * Vector3.Dot(bend, way));
+        float down = (l1 * l1 - l2 * l2 + d * d) / (2f * d);
+        Vector3 joint = way * down + bend * MathF.Sqrt(MathF.Max(0f, l1 * l1 - down * down));
+        Vector3 lower = Vector3.Normalize(way * d - joint);
+        Align(ref s, upper, fore, fore, hand, Vector3.Normalize(joint), lower, blend);
+        Align(ref s, fore, hand, null, null, lower, default, blend);
         Align(ref s, hand, middle, index, ring, f.Dir(1f, 0.1f * side, -0.08f), f.Right * side, blend);
     }
 
