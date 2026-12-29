@@ -9,8 +9,11 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.AI;
 
-/// <summary>Visible map security: route around its coverage, or stop and shoot its emitter with the normal shocker.</summary>
-public sealed class SpySecurity
+/// <summary>
+/// Visible map security: route around its coverage, stop and shoot its emitter with the normal shocker, or lock it with
+/// chaff (SpySecurity.Chaff.cs).
+/// </summary>
+public sealed partial class SpySecurity
 {
     private readonly List<SBasicGamePlayObject> _known = new();
     private float _observeAt;
@@ -31,12 +34,16 @@ public sealed class SpySecurity
     public void Observe(AiController bot, float now)
     {
         Handling = false;
+        CheckChaff(bot, now);
         if (!ReferenceEquals(_pawn, bot.Pawn))
         {
             // Cameras and beams are part of the map: known for the rest of the match. The mercs' traps are not.
             _known.RemoveAll(d => d is not (SCamera or SLaserTrigger or SVolumetricSensor));
             LearnGuards(bot);
             _avoidUntil.Clear();
+            _quick.Clear();
+            _plannedAt.Clear();
+            _burstBy = -10f;
             _engaging = null;
             _pawn = bot.Pawn;
             _observeAt = 0f;
@@ -76,6 +83,7 @@ public sealed class SpySecurity
 
     private static readonly Name NameActive = new("s_Active");
     private static readonly Name NamePatrol = new("s_Patrol");
+    private static readonly Name NameLocked = new("s_LockedByChaff");
 
     /// <summary>A mine or tracker is seen from this far (uu).</summary>
     public const float MineSightRange = 900f;
@@ -110,7 +118,7 @@ public sealed class SpySecurity
         SVolumetricSensor sensor => sensor.IsInState(NameActive),
         SPresDetector detector => !detector.bExploding && !detector.bChaffed,
         // A hacked mine only goes off for mercs.
-        SMines mine => !mine.bExploding && !mine.IsHacked,
+        SMines mine => !mine.bExploding && !mine.IsHacked && !mine.IsInState(NameLocked),
         _ => false,
     };
 
@@ -351,9 +359,9 @@ public sealed class SpySecurity
         foreach (SBasicGamePlayObject device in _known)
         {
             if (threat is not null) break;
-            // Mines are walked round or crept past, not shot at.
-            if (device is SMines) continue;
-            if (_avoidUntil.TryGetValue(device, out float until) && now < until) continue;
+            // Mines are walked round or crept past, not shot at. Only a laser mine across the way is worth a chaff.
+            if (device is SMines and not SMineLaser || Doomed(device, now)) continue;
+            bool avoided = device is SMineLaser || _avoidUntil.TryGetValue(device, out float until) && now < until;
             int steps = plan.Keys.Moving ? (int)(StopsBefore(device, pawn) / 30f) : 0;
             // From where he cannot see the emitter he walks on, no longer at a run: it may come into view before the
             // coverage begins.
@@ -363,6 +371,9 @@ public sealed class SpySecurity
                 FVector center = pawn.Location + direction * (step * 30f);
                 if (!Reaches(bot, device, center, pawn.CollisionRadius + 12f, pawn.CollisionHeight) ||
                     device is SCamera && (pawn.DesiredGlassEffect == SCamera.CloakedGlass || !bot.World.LineOpen(device.Location, center))) continue;
+                Chaffed chaffed = QuickChaff(bot, pawn, device, direction, step * 30f, avoided, now);
+                if (chaffed == Chaffed.Thrown) return true;
+                if (avoided || chaffed == Chaffed.Nearer) break;
                 if (blind && step > 2)
                 {
                     if (Guards(bot, device)) plan.Keys.FastSpeed = false;
@@ -377,7 +388,8 @@ public sealed class SpySecurity
         if (threat is null)
         {
             _engaging = null;
-            return false;
+            WaitForChaff(bot, now, ref plan);
+            return PlanChaff(bot, pawn, now, plan);
         }
         FVector eye = AiSight.Eye(pawn);
         if (!ReferenceEquals(_engaging, threat))
@@ -433,6 +445,9 @@ public sealed class SpySecurity
         {
             // No usable shot, repeated misses, or a merc about before the pistol is out: exclude this coverage briefly and let navigation
             // find another route/objective. Never hold the spy facing an unreachable emitter forever.
+            string why = pc.HostRules is { ShockerDisabled: true } ? "no shocker" : !reachable ? "no line to it" :
+                now - _engagedAt > 8f || now - _engageAt > 4f ? "took too long" : "a merc could see him";
+            bot.Events.Add(now, $"{threat.GetType().Name} given up: {why}");
             _avoidUntil[threat] = now + (Guards(bot, threat) ? GuardRetrySeconds : 15f);
             _engaging = null;
             bot.Brain?.Follower.Clear();

@@ -543,7 +543,25 @@ at the actual interaction point, and off-grid route endpoints require a clear fi
 - turns away from a terminal that gets locked before the hack began.
 
 A higher route cost for these beams was tried and made things worse: the detours led past the mercs. Some emitters stay out of
-reach, such as the pair behind a door leaf on PolaE. There the alarm is still raised.
+the pistol's reach, such as the pair behind a door leaf on PolaE. Chaff takes those out. Without any left the alarm is
+still raised.
+
+**Chaff against beams** (`SpySecurity.Chaff.cs`, `SpyGadgets.Chaff.cs`). A burst locks every beam, motion sensor and laser
+mine whose emitter is within 300 uu, needs no line to it and costs no energy. Beams and sensors stay locked for 30 s, mines
+for 10 s. A spy with chaff in his kit uses it in two ways:
+
+- **Dropped at the feet** (the quick launch) when the coverage is up to 180 to 400 uu ahead and the burst would reach the
+  emitter from here or from a few steps on. He runs on if the beam is far enough away for the burst to come first. Otherwise
+  he stands until it has. He always takes it when the pistol is the wrong tool: a merc could see him aim, the energy is
+  short, there is no shot, two emitters stand together, or it is a laser mine. In all other cases he takes it by a roll of
+  0.6 times his gadget skill, and keeps the last charge. Running from a merc he drops one on the run.
+- **Fired from the gun** at the first beam 450 to 1500 uu along his route, with no merc who could see him. The fuse burns
+  3 s, so it has burst when he gets there. If not, he waits 90 uu before the beam. The flight and its bounces are worked out
+  beforehand, and he fires only if the grenade comes to rest within 275 uu of the emitter. The chance is 0.4 times his
+  gadget skill where a dropped one would do, 0.9 where the emitter is out of its reach.
+
+Each throw is in the bot's record (`chaff dropped`, `chaff fired`, `chaff missed`), and so is the reason a spy gives up on
+a beam (`given up`).
 
 | Merc goal | When | What |
 |---|---|---|
@@ -907,6 +925,8 @@ A bot whose host chose no gadgets gets a mix of those the match allows. The deal
 match gives other kits and a bot keeps its own through its lives.
 
 - Every spy gets smoke to get away with, or a flash-bang or chaff where the host has taken smoke out.
+- On a map whose beams or motion sensors lock terminals (KrauE, OrphE, FactE and others) every spy with three slots or more also
+  gets chaff (`BotKits.BeamsLockTerminals`).
 - A merc gets his mines, which the defence is built on. With one gadget slot, mercs take turns at frags and mines.
 - The other slots are dealt from the shuffled rest, each bot taking the cards after its team mate's. Two spies with four
   slots carry every other spy gadget between them.
@@ -927,6 +947,7 @@ the cam's gas. Charges and refire times are checked; a use counts when the gadge
 | Smoke | the spy was just hurt, or a facing merc within 1100 uu has noticed him; the last 450 uu to a terminal with a merc about (once per terminal) | quick launch at the feet (a 300 uu cloud for 10 s that blocks the merc's sight) |
 | Smoke | a seen guard of the target terminal without a gas mask, within 1200 uu | thrown at him: he coughs, faints after 6 s inside |
 | Chaff | a merc within 550 uu closing in | quick launch at the feet: within 300 uu his goggles go back to normal vision and his HUD is jammed while he stays; torches fail for 5 s |
+| Chaff | a beam, a motion sensor or a laser mine on the way | dropped at the feet when close, fired from the gun when farther along the route (see "Chaff against beams") |
 | Chaff | a guard of the target terminal (believed within 800 uu of it), 300 to 1500 uu away, open line | thrown short of his feet (bursts at the 3 s fuse) |
 | Stun combo (`SpyGadgets.Combo.cs`) | his Shocker has just frozen a merc and no other merc has him; by chance (0.25 + 0.55 x gadget skill); not when his objective is within 1100 uu and free of other mercs (he goes in instead) | up to two grenades of different kinds with the gun still out, before the freeze ends: smoke, then a flash-bang (if the merc faces him) or chaff. No smoke on a merc within 900 uu of the objective: the cloud would lie on the spy's own way |
 | Heartbeat | on the way to a terminal (400 to 3500 uu out), or when no merc is known; no merc in sight | select the sensor, draw, sweep the view +-60 degrees toward the terminal (all round when nothing is known) for 1.6 to 2.4 s while walking on, holster. Each merc the radar shows (2200 uu, 30 degree half cone, through walls) goes into memory at confidence 0.8 (`AiContactSource.Sensed`), blurred by 3 % of its distance |
@@ -1265,6 +1286,12 @@ The table is from before that fix. Old against new on the same seeds, which the 
 
 On the four maps the spies now take 1.4 objectives a round instead of 0.9. OrphE and PolaE are still hardly ever won. The
 difference over all 16 maps is within chance.
+
+Chaff against beams came after that table. Old against new on the same fresh seeds: on the four maps (Hard, 96 rounds each)
+the terminals were locked 0.6 instead of 1.1 times a round, with 19 wins instead of 17. On the other twelve maps (Normal, 48
+rounds each) they were locked 2.3 instead of 3.9 times, with 22 wins instead of 20. The wins are within chance. The runs
+predate the grenades that follow a Shocker hit. Chaff only for the spies who happened to be dealt it hardly changed the locks
+(1.0 a round), which is why every spy brings it to those maps.
 
 Tried and dropped: spies who keep away from where a mate has just died (15 of 104 wins with it, 15 of 104 without), and
 spies who creep within earshot of a merc they believe near (fewer objectives).

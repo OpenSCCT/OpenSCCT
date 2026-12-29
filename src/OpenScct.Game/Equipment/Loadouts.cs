@@ -92,7 +92,8 @@ public static class Loadouts
             else if (bot && ((PlayerController)Pawn.Controller!).Player is AI.AiViewport { KitNumber: >= 0 } dealt &&
                 Team(Pawn) is { ClassInventory.Count: > 0 } side && Pawn.XLevel is { } level)
             {
-                fixedEquipment = BotKits.Deal(side, spy, dealt.KitNumber, PawnInventory.TeamSlots(Pawn), level.World.MatchSeed);
+                fixedEquipment = BotKits.Deal(side, spy, dealt.KitNumber, PawnInventory.TeamSlots(Pawn), level.World.MatchSeed,
+                    spy && BotKits.BeamsLockTerminals(level));
             }
             if (bot && Team(Pawn) is { } botTeam)
             {

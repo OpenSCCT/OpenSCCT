@@ -52,6 +52,23 @@ public sealed class BotKitTests
         Assert.True(kits.Count > 5, $"only {kits.Count} kits in 40 matches");
     }
 
+    /// <summary>Where beams lock the terminals every spy has chaff. The rest still differs between mates.</summary>
+    [Fact]
+    public void Spies_bring_chaff_where_beams_lock_the_terminals()
+    {
+        const string chaff = "SBase.SGadChaffeGrenade";
+        STeamInfo team = Side(spy: true);
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            string[][] kits = Enumerable.Range(0, 2).Select(n => BotKits.Deal(team, true, n, 4, seed, beams: true).Select(c => c.Path!).ToArray()).ToArray();
+            Assert.All(kits, kit => Assert.Equal(4, kit.Distinct().Count()));
+            Assert.Equal(new[] { chaff, Smoke }, kits[0].Intersect(kits[1]).Order());
+        }
+
+        team.bDisallowedInv = (byte)(0xff & ~(1 << team.ClassInventory.ToList().FindIndex(c => c.Path == chaff)));
+        Assert.DoesNotContain(chaff, BotKits.Deal(team, true, 0, 4, 5, beams: true).Select(c => c.Path!));
+    }
+
     [Fact]
     public void A_deal_keeps_to_the_rules_and_the_slots()
     {

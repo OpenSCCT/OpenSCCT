@@ -35,7 +35,7 @@ public enum SpyGadgetAct : byte
 /// when the Shocker is out.</item>
 /// <item><b>Chaff</b>: thrown at a merc guarding the target terminal, or quick-launched at the feet when a merc closes
 /// in: within 300 uu of the burst his goggles go back to normal vision and his HUD is jammed for as long as he stays,
-/// and his torch fails for 5 s.</item>
+/// and his torch fails for 5 s. Against beams, sensors and laser mines: see SpyGadgets.Chaff.cs.</item>
 /// <item><b>Heartbeat</b>: on the way to a terminal, or when the bot does not know where the mercs are, the sensor is
 /// selected and the Shocker drawn for a short sweep; what the radar shows (every merc within 2200 uu in a 60 degree
 /// cone of the view, through walls) goes into the memory.</item>
@@ -615,6 +615,8 @@ public sealed partial class SpyGadgets
         _drew = false;
         _pressed = false;
         _retried = false;
+        _device = null;
+        _onTheRun = false;
         _lastUsedBefore = gadget.LastUsed;
     }
 
@@ -846,7 +848,7 @@ public sealed partial class SpyGadgets
     private void Quick(SBasePawn spy, float now, ref AiPlan plan)
     {
         // The launch needs no stand: on the run the grenade drops behind him, between him and the merc.
-        bool run = _act != SpyGadgetAct.Clone && _bot.Brain is SpyAi { Hunted: true, Goal: SpyAi.GEvade } && plan.Keys.Moving;
+        bool run = _onTheRun || _act != SpyGadgetAct.Clone && _bot.Brain is SpyAi { Hunted: true, Goal: SpyAi.GEvade } && plan.Keys.Moving;
         if (!run) StandStill(ref plan);
         if (_act == SpyGadgetAct.Clone)
         {
@@ -970,7 +972,18 @@ public sealed partial class SpyGadgets
             }
         }
 
-        FRotator aim = _straight ? _aimRot : ThrowAim(spy);
+        if (_device is not null && !_pressed)
+        {
+            // The stance has changed since the shot was planned.
+            _pressed = true;
+            if (!SpySecurity.Active(_device) || !AimChaff(spy, _device, _aimPoint, out _aimRot, out _landing))
+            {
+                Enter(Step.Holster, now);
+                return;
+            }
+        }
+
+        FRotator aim = _straight || _device is not null ? _aimRot : ThrowAim(spy);
         plan.Yaw = aim.Yaw & 0xFFFF;
         plan.Pitch = aim.Pitch;
         plan.Tolerance = 65536;
@@ -1309,6 +1322,7 @@ public sealed partial class SpyGadgets
                 Smokes++;
                 break;
             case SpyGadgetAct.Chaff:
+                CountChaff();
                 break;
             case SpyGadgetAct.Flash:
                 Flashes++;
@@ -1500,6 +1514,12 @@ public static class SpyGadgetK
 
     [Provenance(ProvenanceKind.Decoded, "grenade-throw.md rule 4a: a grenade's vertical speed falls by 750 uu/s per second")]
     public const float GrenadeGravity = 750f;
+
+    [Provenance(ProvenanceKind.Decoded, "chaff-grenade.md: the fuse of an aimed chaff, 3 s")]
+    public const float ChaffFuse = 3f;
+
+    [Provenance(ProvenanceKind.Decoded, "chaff-grenade.md: SProjChaffe.WallReboundFactor 0.2")]
+    public const float ChaffRebound = 0.2f;
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: about how long a flashed merc is blind (the after-image fades from 1 to 0 over 8 s)")]
     public const float BlindSeconds = 4f;

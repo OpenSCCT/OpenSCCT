@@ -893,10 +893,18 @@ public sealed partial class SpyAi : AiBrain
                 break;
         }
 
-        if (!InMelee && !AtTerminal && Goal != GShock && Bot.Gadgets.Active == SpyGadgetAct.None)
+        if (!InMelee && !AtTerminal && Goal != GShock)
         {
             // Nobody stops to shoot at a camera with a merc after him: an alarm is the smaller evil.
-            if (Fleeing(now)) Security.Disengage();
+            if (Bot.Gadgets.Active != SpyGadgetAct.None)
+            {
+                if (!Fleeing(now)) Security.WaitForChaff(Bot, now, ref plan);
+            }
+            else if (Fleeing(now))
+            {
+                Security.Disengage();
+                Security.ClearTheWay(Bot, now, ref plan);
+            }
             else if (Security.Steer(Bot, now, ref plan)) return;
         }
 
