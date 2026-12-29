@@ -1,0 +1,3 @@
+# The Double Agent converter (svmbuild.scda, docs/SCDA-MAPS.md) on top of requirements.txt. Kept apart, because the
+# released content tools carry everything in requirements.txt.
+scipy==1.15.3

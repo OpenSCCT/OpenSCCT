@@ -8,6 +8,7 @@ this repository.
 
 ```powershell
 cd content
+python -m pip install -r requirements.txt -r requirements-scda.txt
 python -m svmbuild.scda --install "<Double Agent>\SCDA-Online" --out ..\local\content\svmap
 ```
 
