@@ -217,8 +217,12 @@ public partial class ContentScreen
         FilterMaps();
     }
 
-    private static string GroupName(string category) =>
-        category.Length == 0 ? "Other" : char.ToUpperInvariant(category[0]) + category[1..];
+    private static string GroupName(string category) => category switch
+    {
+        "" => "Other",
+        MapFamilies.DoubleAgent => "SCDA",
+        _ => char.ToUpperInvariant(category[0]) + category[1..],
+    };
 
     private void FilterMaps()
     {

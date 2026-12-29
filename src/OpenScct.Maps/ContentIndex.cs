@@ -168,7 +168,7 @@ public sealed record ContentIndex
         return best;
     }
 
-    /// <summary>Which category's copy of a code wins: stock, original, enhanced, recovered, ports, then community.</summary>
+    /// <summary>Which category's copy of a code wins: stock, original, enhanced, recovered, ports, then community. Map lists show their groups in this order too.</summary>
     public static int CategoryRank(string category) => category switch
     {
         "stock" => 0,
@@ -176,12 +176,28 @@ public sealed record ContentIndex
         "enhanced" => 2,
         "recovered" => 3,
         "ports" => 4,
-        "community" => 5,
-        _ => 6,
+        MapFamilies.DoubleAgent => 5,
+        "community" => 6,
+        _ => 7,
     };
 
     /// <summary>The group a map is listed in. The index keeps new maps made for this game apart; players find them under community.</summary>
     public static string ListedCategory(string category) => category == "original" ? "community" : category;
+
+    /// <summary>
+    /// The group a map is listed in, told from its code and title as well. The index files the enhanced maps and their
+    /// 3v3 versions under stock, and the Double Agent maps under ports.
+    /// </summary>
+    public static string ListedCategory(string category, string code, string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        return category switch
+        {
+            "stock" when MapFamilies.IsEnhanced(code, title) || title.EndsWith(" 3v3", StringComparison.OrdinalIgnoreCase) => "enhanced",
+            "ports" when MapFamilies.IsDoubleAgent(code) => MapFamilies.DoubleAgent,
+            _ => ListedCategory(category),
+        };
+    }
 
     /// <summary>The maps a player can pick (one per code, with modes: not the front end's Entry and Lobby).</summary>
     public IEnumerable<ContentMap> PlayableMaps()

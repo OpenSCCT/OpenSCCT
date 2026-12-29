@@ -101,14 +101,14 @@ public partial class HostScreen : MenuPage
         }
     }
 
-    /// <summary>The last session's values when its map is still installed, else the first map's defaults. The player
+    /// <summary>The last session's values (<see cref="SessionDraft.StartFrom"/>) when its map is still installed, else the first map's defaults. The player
     /// slots are the host's last pick, else what the map gets (<see cref="CreateSessionModel.FollowedPlayers"/>).</summary>
     internal static LobbySetup StartSetup(OnlineSettings s, MapCatalog maps, List<(string Id, string Title)> list)
     {
         int Players(string map) => s.HostPlayersChosen ? s.HostMaxPlayers : CreateSessionModel.FollowedPlayers(maps.GetCatalogEntry(map)?.StatedPlayers);
         if (s.HostSetup.Length > 0)
         {
-            LobbySetup last = LobbySetup.FromOptions(s.HostSetup);
+            LobbySetup last = SessionDraft.StartFrom(LobbySetup.FromOptions(s.HostSetup));
             if (maps.FindMap(last.Map) is not null)
             {
                 return last with { MaxPlayers = Players(last.Map) };

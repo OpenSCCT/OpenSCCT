@@ -28,6 +28,16 @@ public sealed class SessionDraftTests
     }
 
     [Fact]
+    public void ANewSessionStartsWithPracticeAndTheAlternateRulesOff()
+    {
+        LobbySetup last = Page().Setup with { TimeLimit = 7, Practice = true, Alternate = AlternateRules.Default with { On = true, ExtraHackSeconds = 12 } };
+        LobbySetup next = SessionDraft.StartFrom(LobbySetup.FromOptions(last.ToOptions()));
+        Assert.False(next.Practice);
+        Assert.False(next.Alternate.On);
+        Assert.Equal((7, 12), (next.TimeLimit, next.Alternate.ExtraHackSeconds));
+    }
+
+    [Fact]
     public void ATypedPasswordIsNotUsedWhileEveryoneMayJoin()
     {
         Assert.Equal("", SessionDraft.PasswordFor(SessionAccess.Everyone, "x"));

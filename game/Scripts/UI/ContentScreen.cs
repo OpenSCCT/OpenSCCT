@@ -73,7 +73,7 @@ public partial class ContentScreen : MenuPage
         var rows = new List<(ContentMap? Map, InstalledContent? Pack)>();
         if (index is not null)
         {
-            foreach (ContentMap m in index.PlayableMaps().Where(m => ContentPacks.CanDownloadMap(m.Code)).OrderBy(m => ContentIndex.CategoryRank(ContentIndex.ListedCategory(m.Category)))
+            foreach (ContentMap m in index.PlayableMaps().Where(m => ContentPacks.CanDownloadMap(m.Code)).OrderBy(m => ContentIndex.CategoryRank(CategoryOf(m, null)))
                 .ThenBy(m => m.DisplayTitle, StringComparer.OrdinalIgnoreCase))
             {
                 rows.Add((m, packs.GetValueOrDefault(m.Code)));
@@ -87,7 +87,8 @@ public partial class ContentScreen : MenuPage
     }
 
     private static string CategoryOf(ContentMap? map, InstalledContent? pack) =>
-        ContentIndex.ListedCategory(map?.Category ?? (pack!.Id.Split('/') is [var first, _] ? first : string.Empty));
+        ContentIndex.ListedCategory(map?.Category ?? (pack!.Id.Split('/') is [var first, _] ? first : string.Empty), map?.Code ?? pack!.Code,
+            map?.DisplayTitle ?? string.Empty);
 
     private static bool InGameFiles(string code) =>
         ContentPaths.SvMap is { } svmap && File.Exists(Path.Combine(svmap, code, "manifest.json"));

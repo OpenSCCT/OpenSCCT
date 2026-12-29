@@ -10,6 +10,7 @@ public sealed partial class MapCatalog
 {
     public const string EnhancedMapsFilter = "Enhanced maps";
     public const string StockMapsFilter = "Stock maps";
+    public const string DoubleAgentMapsFilter = "SCDA maps";
     public const string CommunityMapsFilter = "Community maps";
     public const string ThreeVsThreeMapsFilter = "3v3 optimised maps";
 
@@ -21,7 +22,7 @@ public sealed partial class MapCatalog
 
     /// <summary>
     /// The map browser's groups, available even without the optional Reloaded playlists. Enhanced excludes 3v3
-    /// variants; Community excludes stock maps and the enhanced family, including its 3v3 variants. Maps stay in host order.
+    /// variants; Community excludes stock maps, the Double Agent maps and the enhanced family, including its 3v3 variants. Maps stay in host order.
     /// </summary>
     public IReadOnlyList<MapPlaylist> GetMapFilters()
     {
@@ -38,23 +39,15 @@ public sealed partial class MapCatalog
             Group(AllMapsPlaylist, "Every installed map.", _ => true),
             Group(EnhancedMapsFilter, "Enhanced versions of maps, excluding 3v3 variants.", map => IsEnhancedMap(map) && !IsThreeVsThreeMap(map)),
             Group(StockMapsFilter, "The eleven versus maps shipped with the original 2005 game.", IsStock),
-            Group(CommunityMapsFilter, "Maps outside the Stock and Enhanced families, including community 3v3 maps.", map => !IsStock(map) && !IsEnhancedMap(map)),
+            Group(DoubleAgentMapsFilter, "The versus maps of Splinter Cell: Double Agent.", map => MapFamilies.IsDoubleAgent(map.Id)),
+            Group(CommunityMapsFilter, "Maps outside the Stock, Enhanced and SCDA families, including community 3v3 maps.",
+                map => !IsStock(map) && !IsEnhancedMap(map) && !MapFamilies.IsDoubleAgent(map.Id)),
             Group(ThreeVsThreeMapsFilter, "Maps made for three spies versus three mercenaries.", IsThreeVsThreeMap),
         ];
     }
 
     private static bool IsEnhancedMap(MapCatalogEntry map) =>
-        !SteamVersusMaps.IsHostMap(map.Id) && !ReloadedClassicIds.Contains(map.Id) && (HasEnhancedPrefix(map.Name) || map.SettingsName is { } settings && HasEnhancedPrefix(settings));
-
-    private static bool HasEnhancedPrefix(string name)
-    {
-        string trimmed = name.TrimStart();
-        return StartsWithWord(trimmed, "Enhanced") || StartsWithWord(trimmed, "Enh");
-    }
-
-    private static bool StartsWithWord(string name, string word) =>
-        name.StartsWith(word, StringComparison.OrdinalIgnoreCase) &&
-        (name.Length == word.Length || !char.IsLetterOrDigit(name[word.Length]));
+        !SteamVersusMaps.IsHostMap(map.Id) && !ReloadedClassicIds.Contains(map.Id) && (MapFamilies.IsEnhanced(map.Id, map.Name) || MapFamilies.IsEnhanced(map.Id, map.SettingsName));
 
     // A map's own identity counts too: a 3v3 tag, or exactly six recommended players (a map made for 8 or 24 is not a
     // 3v3 map).

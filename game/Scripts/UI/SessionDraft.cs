@@ -30,6 +30,16 @@ public static class SessionDraft
         return offline ? SessionAccess.Offline : password.Length > 0 ? SessionAccess.Password : SessionAccess.Everyone;
     }
 
+    /// <summary>
+    /// The last session's setup as a new one starts from it. Practice and the alternate rules are chosen for one session
+    /// and start off. What was set under the alternate rules is there when they are switched on again.
+    /// </summary>
+    public static LobbySetup StartFrom(LobbySetup last)
+    {
+        ArgumentNullException.ThrowIfNull(last);
+        return last with { Practice = false, Alternate = last.Alternate with { On = false } };
+    }
+
     /// <summary>The password the session gets: a typed one is not used while everyone may join.</summary>
     public static string PasswordFor(SessionAccess access, string typed) => access == SessionAccess.Everyone ? string.Empty : typed;
 

@@ -161,7 +161,7 @@ public sealed class MapCatalogEntryTests : IDisposable
 
         IReadOnlyList<MapPlaylist> filters = catalog.GetMapFilters();
         Assert.Equal([MapCatalog.AllMapsPlaylist, MapCatalog.EnhancedMapsFilter, MapCatalog.StockMapsFilter,
-            MapCatalog.CommunityMapsFilter, MapCatalog.ThreeVsThreeMapsFilter], filters.Select(p => p.Name));
+            MapCatalog.DoubleAgentMapsFilter, MapCatalog.CommunityMapsFilter, MapCatalog.ThreeVsThreeMapsFilter], filters.Select(p => p.Name));
         MapPlaylist Group(string name) => filters.Single(p => p.Name == name);
 
         Assert.Equal(catalog.GetHostMaps().Select(e => e.Id), Group(MapCatalog.AllMapsPlaylist).Maps);
@@ -239,13 +239,16 @@ public sealed class MapCatalogEntryTests : IDisposable
         WriteMap(svmap, "TSP20", "Tutorial", null, converted: true);
         WriteMap(svmap, "Entry", "Entry", null, converted: true);
         WriteMap(svmap, "OwnMap", "Own", null, converted: false);
+        WriteMap(svmap, "OffsE", "Oilrig2", null, converted: true);
+        WriteMap(svmap, "SCDA_DWG", "Dawn Waves", null, converted: true);
         var catalog = new MapCatalog(svmap);
 
         IReadOnlyList<MapPlaylist> filters = catalog.GetMapFilters();
         MapPlaylist Group(string name) => filters.Single(p => p.Name == name);
-        Assert.Equal(5, filters.Count);
+        Assert.Equal(6, filters.Count);
+        Assert.Equal(["SCDA_DWG"], Group(MapCatalog.DoubleAgentMapsFilter).Maps);
         Assert.Equal(["aquad"], Group(MapCatalog.StockMapsFilter).Maps);
-        Assert.Equal(["MounS", "AquaE"], Group(MapCatalog.EnhancedMapsFilter).Maps);
+        Assert.Equal(["AquaE", "MounS", "OffsE"], Group(MapCatalog.EnhancedMapsFilter).Maps.Order(StringComparer.OrdinalIgnoreCase));
         Assert.Equal(["Custom3v3", "Unknown", "MuseT"], Group(MapCatalog.CommunityMapsFilter).Maps);
         Assert.Equal(["Custom3v3", "ClubT", "MuseT"], Group(MapCatalog.ThreeVsThreeMapsFilter).Maps);
         Assert.Empty(Group(MapCatalog.EnhancedMapsFilter).Maps.Intersect(Group(MapCatalog.ThreeVsThreeMapsFilter).Maps,
@@ -258,6 +261,22 @@ public sealed class MapCatalogEntryTests : IDisposable
         catalog.Refresh();
         Assert.Contains("NewMap", catalog.GetMapFilters().Single(p => p.Name == MapCatalog.CommunityMapsFilter).Maps);
     }
+
+    [Theory]
+    [InlineData("stock", "AquaE", "Enhanced Aquarius", "enhanced")]
+    [InlineData("stock", "CineS", "Enhanced Cinema Sabotage", "enhanced")]
+    [InlineData("stock", "MounS", "Enh Mount Hospital Sabo", "enhanced")]
+    [InlineData("stock", "MuseT", "Museum 3v3", "enhanced")]
+    [InlineData("stock", "SteeE", "", "enhanced")]
+    [InlineData("stock", "AQU03", "Aquarius", "stock")]
+    [InlineData("stock", "ClubS", "Shadow House", "stock")]
+    [InlineData("enhanced", "OffsE", "Oilrig2", "enhanced")]
+    [InlineData("ports", "SCDA_BLKG1", "Blackwing", "scda")]
+    [InlineData("ports", "MUS04P", "Museum P", "ports")]
+    [InlineData("original", "ShipD", "Shipment", "community")]
+    [InlineData("community", "museumvsclubhouse", "Club House Vs Museum", "community")]
+    public void The_download_list_groups_maps_by_family(string category, string code, string title, string group) =>
+        Assert.Equal(group, ContentIndex.ListedCategory(category, code, title));
 
     /// <summary>The converted maps: every one is in the catalog, every host map has a picture and at least one playable mode.</summary>
     [Fact]
