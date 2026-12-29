@@ -213,6 +213,10 @@ may take the same values from `render/fx.json` rain.
 As in 1.0, plus (optional) `activationMask` at the top (the LevelInfo value), and per GE `flags` (the original flag
 word; `0x2` is the editor's selection bit) and `activeAtStart` (mask 0, or a bit shared with `activationMask`).
 
+1.2 adds the optional `climber`. `"round"` says that the map was laid out for a climber with a round body, as Double
+Agent's are. On a pipe or a ladder only the middle of the body then has to be clear. At a pipe's top a spy can also
+cross to a level ledge that ends up to 40 above or below his hands. Without it Chaos Theory's own rules apply.
+
 ## `render/world.glb`
 
 glTF 2.0 binary in render space. Scene roots: `World` (the BSP meshes; children carry

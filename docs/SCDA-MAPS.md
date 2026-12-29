@@ -12,6 +12,9 @@ python -m pip install -r requirements.txt -r requirements-scda.txt
 python -m svmbuild.scda --install "<Double Agent>\SCDA-Online" --out ..\local\content\svmap
 ```
 
+`--lit <folder of earlier packs>` keeps the light and drawn files of those packs and writes only the rest, for a change that
+does not touch what is drawn.
+
 Name maps at the end to convert only those. A map takes one to three minutes with ten processes (`--jobs`). `--no-light`
 leaves everything evenly lit and takes seconds. Beside each pack lies `<MAP>.report.json` with the counts of what was
 drawn, lit, made solid and placed. ffmpeg is optional: with it the terminals' screens show a picture of their film.
@@ -39,7 +42,14 @@ not in the Steam copy and is not converted.
   the light there is. The converter evaluates each of them with the program's own formulas, with the pictures that spots
   project and with their shadows. It bakes the sum into vertex colours and adds corners where light changes inside a
   triangle. `lighting.py` lists the formulas and their addresses.
-- **Climbing.** Ledges, pipes, ladders, zip lines and the rest, one for one.
+- **What passes a surface.** A material's physics material (`.bpm`) says which bodies it stops. Drawn stairs let pawns
+  through to an undrawn ramp. Cables stop bullets only. Some surfaces stop one side only. The pack cannot say that, so
+  they stop both.
+- **Climbing.** Ledges, pipes, ladders, zip lines and the rest, one for one. The packs also say `"climber": "round"`
+  (see "Pipes and ladders").
+- **Doors.** A door opens by itself for mercenaries only. A spy walks into a zone the map has for spies, or hacks a panel
+  beside the door. It then stays open until a mercenary uses a panel of that door
+  ([hack-panels.md](../spec/svmap/1.2/hack-panels.md)). Panels and doors that hear each other's messages form one circuit.
 - **Starts, sliding doors, breakable windows and the mercenaries' ammunition**, apart from USS Wisdom (below).
 - **Terminals.** Each map has four. They keep their places and become the terminals of Story mode, named after the map's
   own areas.
@@ -50,6 +60,11 @@ not in the Steam copy and is not converted.
 - **Each terminal's trigger moves to where it can be used.** Double Agent hacks from afar, so a terminal may hang on a wall
   or stand on a machine. The spy here stands 64 units before the trigger, which is 76 above his floor, as in Chaos
   Theory's own maps. `places.stands` puts the trigger so that he has room there. The model does not move.
+- **A panel's use spot moves out of the wall.** The game walks a spy to an exact spot before a panel. A few panels hang so
+  close to a corner that this spot lies partly in the wall, and the spy would never arrive. `places.panel_spots` shifts it
+  sideways. The report lists panels without any floor before them. Those hang outside, over a drop, and their door has
+  another panel inside.
+- **A repair takes no time.** Bots do not repair panels.
 - **Three of the four terminals win.** Double Agent has spies carry a file from a terminal back to their insertion point.
   Story mode has nothing like it, so the drop zone is left out. A terminal takes ten seconds at the terminal itself. The
   original hacks from a distance.
@@ -85,10 +100,35 @@ Convert the map once more afterwards. The finder leaves these keys as they are, 
 | `avoid` | where a reach test found that somebody cannot get to a disk: x, y, z and optionally a radius |
 | `exact` | actors that collide with their triangles, because their simple shape lacks a floor |
 
+## Pipes and ladders
+
+Chaos Theory's spy climbs as a box 70 units wide. Double Agent's is round. Its pipe movement (online game, `0x10c11d50`)
+pushes him aside when he meets an edge, takes him up, and brings him back to the pipe. Double Agent's pipes therefore have
+collars, brackets and lips that would stop a box. On these maps only the middle of his body has to be clear. That middle is
+2 units wide, which is a choice made here.
+
+Double Agent also ends a pipe up to 40 units above or below the ledge it leads to. Chaos Theory wants both level within 2.
+The original's rule is at `0x10c14378` to `0x10c14f22`: the ledge is level within 1.2, at most 40 from the hands in
+height, passes the pipe or ends within 10 of it, and lies 6 to 10 or 14 to 18 from the pipe's line. The way across (45
+aside, then the hang) is this game's own. Up crosses to such a ledge, and so do left and right.
+
+`ClimbSweepTests` climbs every pipe and ladder with the forward key held, and `HackPanelSweepTests` uses every door sensor
+and panel with both sides:
+
+```powershell
+$env:SVM_CONTENT = "$PWD\local\content"; $env:SVM_AUDIO_MUTE = "1"; $env:SVM_REACH_MAPS = "SCDA_BLKG1"
+dotnet test tests/OpenScct.Integration.Tests --filter "FullyQualifiedName~ClimbSweepTests|FullyQualifiedName~HackPanelSweepTests"
+```
+
+The reports are in `local/test-results/climb` and `local/test-results/panels`.
+
 ## What is missing
 
 - Sounds and music of the maps. The packs name none.
-- Hacked doors, lights that switch, the generator, drones, laser grids and cameras. Doors open to everybody.
+- Light switches. The light is baked, so a switch would do nothing, and none is placed.
+- The central panel that hacks all others (ECC), circuit breakers, the generator, drones, laser grids, cameras and
+  movement alarms.
+- Room below some ledges. About one ledge in twenty has a wall too close under it for the hanging body.
 - Environment and normal maps, moving textures, films (one picture is used), particle effects, animated meshes and
   advertising boards. Lights that flicker or only shine during an alarm keep their first state.
 - Shadows of the characters' own lights on the world: the baked light does not change when something moves.
