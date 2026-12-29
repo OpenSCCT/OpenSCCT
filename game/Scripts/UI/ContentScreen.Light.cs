@@ -220,6 +220,8 @@ public partial class ContentScreen
     private static string GroupName(string category) => category switch
     {
         "" => "Other",
+        "stock" => MapFamilies.ChaosTheoryName,
+        "enhanced" => MapFamilies.EnhancedName,
         MapFamilies.DoubleAgent => "SCDA",
         _ => char.ToUpperInvariant(category[0]) + category[1..],
     };
@@ -579,7 +581,7 @@ public partial class ContentScreen
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
         foreach (HBoxContainer body in new[] { _mapBody!, _packBody! }) body.AddThemeConstantOverride("separation", compact ? 10 : 28);
         var nav = (VBoxContainer)_groupScroll!.GetParent();
-        nav.CustomMinimumSize = new Vector2(compact ? 172f : medium ? 200f : 226f, 0f);
+        nav.CustomMinimumSize = new Vector2(compact ? 234f : 282f, 0f); // Room for "Chaos Theory - Enhanced" and a count of two digits.
         foreach (VBoxContainer list in new[] { nav, _groupList! }) list.AddThemeConstantOverride("separation", compact ? 2 : 4);
         foreach (LightValueRow row in _groupRows.Append(_hereRow!)) row.Fit(compact);
         foreach (LightButton button in new[] { _foldersRow!, _refreshRow!, _emptyMaps! }) LightCareerFrame.FitButton(button, compact);

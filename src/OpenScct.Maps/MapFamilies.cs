@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace OpenScct.Maps;
 
@@ -7,6 +8,22 @@ public static class MapFamilies
 {
     /// <summary>The Double Agent maps' group, as <see cref="ContentIndex.ListedCategory(string, string, string)"/> gives it.</summary>
     public const string DoubleAgent = "scda";
+
+    /// <summary>The names of the two Chaos Theory groups in every map list of the game.</summary>
+    public const string ChaosTheoryName = "Chaos Theory", EnhancedName = "Chaos Theory - Enhanced";
+
+    // Reloaded uses different package names for its copies of the launch maps.
+    private static readonly HashSet<string> ReloadedLaunchMaps = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "AquaD", "BankD", "ClubD", "DeftD", "FactD", "MissD", "MuseD", "OrphD", "RiveD", "StatD", "WareD",
+    };
+
+    /// <summary>One of the eleven versus maps shipped with Chaos Theory, as the Steam game's file or as Reloaded's copy.</summary>
+    public static bool IsChaosTheory(string code)
+    {
+        ArgumentNullException.ThrowIfNull(code);
+        return SteamVersusMaps.IsHostMap(code) || ReloadedLaunchMaps.Contains(code);
+    }
 
     /// <summary>A map from Splinter Cell: Double Agent (<c>SCDA_BLKG1</c>).</summary>
     public static bool IsDoubleAgent(string code)

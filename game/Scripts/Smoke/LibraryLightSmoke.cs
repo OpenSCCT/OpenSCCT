@@ -680,7 +680,7 @@ public sealed class LibraryLightSmoke : SmokeTest
 
     private static string Code(int i) => i < Maps.Length ? "Smoke_" + Maps[i] : $"Harbour_{i:00}";
 
-    private static string Group(int i) => i < 8 ? "enhanced" : i < 14 ? "recovered" : "community";
+    private static string Group(int i) => i < 20 ? "enhanced" : i < 24 ? "recovered" : "community";
 
     private static InstalledContent Installed(ContentMap map) => new() { Id = map.Id, Code = map.Code, Version = map.Version, InstalledAt = DateTimeOffset.UtcNow.AddDays(-3) };
 

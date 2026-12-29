@@ -330,8 +330,9 @@ demo. Enter or a double-click watches it. A demo of another game version says wh
 Deleting asks first. An empty list says why it is empty and offers the next step.
 
 Maps and content uses the same layout (`LightLibrary.cs`). Its parts are Maps and Animation packs. The
-groups come from `ContentIndex.ListedCategory`: the enhanced maps and their 3v3 versions are under Enhanced, and the Double Agent maps
-under SCDA. `MapFamilies` holds the rule, which Create a session uses too. Enter downloads the map or its
+groups come from `ContentIndex.ListedCategory`: the eleven launch maps are under Chaos Theory, the enhanced maps and
+their 3v3 versions under Chaos Theory - Enhanced, and the Double Agent maps under SCDA. The other maps of the PC game's
+updates and map packs are under Community. `MapFamilies` holds the rule, which Create a session uses too. Enter downloads the map or its
 update. A running download shows its progress in the list and beside it, where Stop replaces Download. Removing a map asks
 first. Folders shows where maps are kept. The setup page shows its three steps and one Quit button.
 
@@ -466,8 +467,8 @@ Rows, captions and ranges are the page's (spec rules 1 to 9):
 
 The maps (an OpenSCCT addition, `UI/LightMapPicker.cs`) show a landscape picture for each map of the selected mode. Searching and
 filtering do not change the selected map.
-The map group choice offers All installed maps, Enhanced maps (excluding 3v3 variants), Stock maps
-(the eleven maps shipped with the original 2005 game), SCDA maps (Double Agent), Community maps (everything outside Stock, SCDA and the Enhanced family)
+The map group choice offers All installed maps, Chaos Theory (the eleven maps shipped with the original 2005 game),
+Chaos Theory - Enhanced (excluding 3v3 variants), SCDA (Double Agent), Community maps (everything outside those families)
 and 3v3 optimised maps. Enhanced 3v3 variants remain in All and 3v3 optimised; community 3v3 maps also appear in Community.
 The search box matches the map's
 name, its name without the variant word, or its short code (for example `AquaE`, ignoring case). The group choice is kept in the settings

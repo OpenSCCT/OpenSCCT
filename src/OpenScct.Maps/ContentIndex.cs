@@ -185,8 +185,9 @@ public sealed record ContentIndex
     public static string ListedCategory(string category) => category == "original" ? "community" : category;
 
     /// <summary>
-    /// The group a map is listed in, told from its code and title as well. The index files the enhanced maps and their
-    /// 3v3 versions under stock, and the Double Agent maps under ports.
+    /// The group a map is listed in, told from its code and title as well. The index files every map of the PC game's
+    /// updates and map packs under stock: only the launch maps stay there, the enhanced maps and their 3v3 versions have a
+    /// group of their own, and players find the rest under community. It files the Double Agent maps under ports.
     /// </summary>
     public static string ListedCategory(string category, string code, string title)
     {
@@ -194,6 +195,7 @@ public sealed record ContentIndex
         return category switch
         {
             "stock" when MapFamilies.IsEnhanced(code, title) || title.EndsWith(" 3v3", StringComparison.OrdinalIgnoreCase) => "enhanced",
+            "stock" when !MapFamilies.IsChaosTheory(code) => "community",
             "ports" when MapFamilies.IsDoubleAgent(code) => MapFamilies.DoubleAgent,
             _ => ListedCategory(category),
         };

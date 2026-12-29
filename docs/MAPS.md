@@ -56,8 +56,8 @@ time limit, lives, respawn, disks; null without one).
 order), `Missing` (codes the playlist names that are not installed, such as `StatP`).
 
 The map browser uses `GetMapFilters()` independently of Reloaded's optional playlists. It always offers
-**All installed maps**, **Enhanced maps**, **Stock maps**, **SCDA maps**, **Community maps** and **3v3 optimised maps**.
-Stock is the eleven launch maps: `AquaD`, `BankD`, `ClubD`, `DeftD`, `FactD`, `MissD`, `MuseD`, `OrphD`,
+**All installed maps**, **Chaos Theory**, **Chaos Theory - Enhanced**, **SCDA**, **Community maps** and **3v3 optimised maps**.
+Chaos Theory is the eleven launch maps, as the Steam game's files and as Reloaded's copies: `AquaD`, `BankD`, `ClubD`, `DeftD`, `FactD`, `MissD`, `MuseD`, `OrphD`,
 `RiveD`, `StatD`, `WareD`. Later downloads such as Polar Base and Steel Squat are outside that group.
 The launch roster is recorded in [Official Xbox Magazine, March 2005, p. 52](https://datassette.s3.us-west-004.backblazeb2.com/revistas/official_us_xbox_magazine_web_version_2005-03.pdf).
 Enhanced takes codes that end in a capital E after a small letter (`AquaE`, `OffsE`) and names with the `Enhanced` or `Enh`

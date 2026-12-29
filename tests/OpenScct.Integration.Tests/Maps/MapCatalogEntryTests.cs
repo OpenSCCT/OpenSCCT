@@ -160,7 +160,7 @@ public sealed class MapCatalogEntryTests : IDisposable
         File.WriteAllText(file, File.ReadAllText(file).Replace("\"maps\": [\"ClubT\"]", "\"maps\": [\"ClubT\", \"PlaylistOnly\", \"MetadataOnly\"]"), NoBom);
 
         IReadOnlyList<MapPlaylist> filters = catalog.GetMapFilters();
-        Assert.Equal([MapCatalog.AllMapsPlaylist, MapCatalog.EnhancedMapsFilter, MapCatalog.StockMapsFilter,
+        Assert.Equal([MapCatalog.AllMapsPlaylist, MapCatalog.StockMapsFilter, MapCatalog.EnhancedMapsFilter,
             MapCatalog.DoubleAgentMapsFilter, MapCatalog.CommunityMapsFilter, MapCatalog.ThreeVsThreeMapsFilter], filters.Select(p => p.Name));
         MapPlaylist Group(string name) => filters.Single(p => p.Name == name);
 
@@ -218,7 +218,8 @@ public sealed class MapCatalogEntryTests : IDisposable
             WriteMap(svmap, id, id.EndsWith('E') ? "Enhanced " + id : id, null, converted: true);
         IReadOnlyList<MapPlaylist> filters = new MapCatalog(svmap).GetMapFilters();
         var stock = filters.Single(p => p.Name == MapCatalog.StockMapsFilter);
-        Assert.Equal(versus.Order(StringComparer.OrdinalIgnoreCase), stock.Maps.Order(StringComparer.OrdinalIgnoreCase));
+        // Reloaded's copy of a launch map is a launch map too.
+        Assert.Equal(versus.Append("AquaD").Order(StringComparer.OrdinalIgnoreCase), stock.Maps.Order(StringComparer.OrdinalIgnoreCase));
         var playable = filters.Single(p => p.Name == MapCatalog.AllMapsPlaylist);
         Assert.Contains("AquaD", playable.Maps);
         Assert.Contains("SteeE", playable.Maps);
@@ -269,7 +270,9 @@ public sealed class MapCatalogEntryTests : IDisposable
     [InlineData("stock", "MuseT", "Museum 3v3", "enhanced")]
     [InlineData("stock", "SteeE", "", "enhanced")]
     [InlineData("stock", "AQU03", "Aquarius", "stock")]
-    [InlineData("stock", "ClubS", "Shadow House", "stock")]
+    [InlineData("stock", "ClubS", "Shadow House", "community")]
+    [InlineData("stock", "AquaD", "Aquarius", "stock")]
+    [InlineData("stock", "PolaD", "Polar Base", "community")]
     [InlineData("enhanced", "OffsE", "Oilrig2", "enhanced")]
     [InlineData("ports", "SCDA_BLKG1", "Blackwing", "scda")]
     [InlineData("ports", "MUS04P", "Museum P", "ports")]

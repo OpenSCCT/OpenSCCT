@@ -8,17 +8,11 @@ namespace OpenScct.Server;
 
 public sealed partial class MapCatalog
 {
-    public const string EnhancedMapsFilter = "Enhanced maps";
-    public const string StockMapsFilter = "Stock maps";
-    public const string DoubleAgentMapsFilter = "SCDA maps";
+    public const string EnhancedMapsFilter = MapFamilies.EnhancedName;
+    public const string StockMapsFilter = MapFamilies.ChaosTheoryName;
+    public const string DoubleAgentMapsFilter = "SCDA";
     public const string CommunityMapsFilter = "Community maps";
     public const string ThreeVsThreeMapsFilter = "3v3 optimised maps";
-
-    // Reloaded uses different package names for its copies of the launch maps.
-    private static readonly HashSet<string> ReloadedClassicIds = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "AquaD", "BankD", "ClubD", "DeftD", "FactD", "MissD", "MuseD", "OrphD", "RiveD", "StatD", "WareD",
-    };
 
     /// <summary>
     /// The map browser's groups, available even without the optional Reloaded playlists. Enhanced excludes 3v3
@@ -27,27 +21,24 @@ public sealed partial class MapCatalog
     public IReadOnlyList<MapPlaylist> GetMapFilters()
     {
         IReadOnlyList<MapCatalogEntry> host = GetHostMaps();
-        bool hasSteamRoster = host.Any(map => SteamVersusMaps.IsHostMap(map.Id));
-        bool IsStock(MapCatalogEntry map) => hasSteamRoster
-            ? SteamVersusMaps.IsHostMap(map.Id)
-            : ReloadedClassicIds.Contains(map.Id);
+        bool IsStock(MapCatalogEntry map) => MapFamilies.IsChaosTheory(map.Id);
         MapPlaylist Group(string name, string description, Func<MapCatalogEntry, bool> include) =>
             new(name, description, EGameMode.GM_Multi, host.Where(include).Select(map => map.Id).ToArray(), []);
 
         return
         [
             Group(AllMapsPlaylist, "Every installed map.", _ => true),
-            Group(EnhancedMapsFilter, "Enhanced versions of maps, excluding 3v3 variants.", map => IsEnhancedMap(map) && !IsThreeVsThreeMap(map)),
             Group(StockMapsFilter, "The eleven versus maps shipped with the original 2005 game.", IsStock),
+            Group(EnhancedMapsFilter, "Enhanced versions of maps, excluding 3v3 variants.", map => IsEnhancedMap(map) && !IsThreeVsThreeMap(map)),
             Group(DoubleAgentMapsFilter, "The versus maps of Splinter Cell: Double Agent.", map => MapFamilies.IsDoubleAgent(map.Id)),
-            Group(CommunityMapsFilter, "Maps outside the Stock, Enhanced and SCDA families, including community 3v3 maps.",
+            Group(CommunityMapsFilter, "Maps outside the Chaos Theory and SCDA groups, including community 3v3 maps.",
                 map => !IsStock(map) && !IsEnhancedMap(map) && !MapFamilies.IsDoubleAgent(map.Id)),
             Group(ThreeVsThreeMapsFilter, "Maps made for three spies versus three mercenaries.", IsThreeVsThreeMap),
         ];
     }
 
     private static bool IsEnhancedMap(MapCatalogEntry map) =>
-        !SteamVersusMaps.IsHostMap(map.Id) && !ReloadedClassicIds.Contains(map.Id) && (MapFamilies.IsEnhanced(map.Id, map.Name) || MapFamilies.IsEnhanced(map.Id, map.SettingsName));
+        !MapFamilies.IsChaosTheory(map.Id) && (MapFamilies.IsEnhanced(map.Id, map.Name) || MapFamilies.IsEnhanced(map.Id, map.SettingsName));
 
     // A map's own identity counts too: a 3v3 tag, or exactly six recommended players (a map made for 8 or 24 is not a
     // 3v3 map).
