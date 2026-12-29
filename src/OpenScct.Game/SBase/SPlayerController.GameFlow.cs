@@ -442,6 +442,24 @@ public partial class SPlayerController
         }
     }
 
+    /// <summary>
+    /// The way out for a player who is stuck (<c>kms</c>, <c>unstuck</c>): the pawn dies by its own hand, which costs one
+    /// life, and comes back at a start as after any death. False where there is nobody to free: before the start, for
+    /// spectators and the dead, and at the end. Blasted to the floor he waits, as for <see cref="ServerResign"/>.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the original has only Resign, which spends every life")]
+    public bool ServerUnstuck()
+    {
+        if (!(GameReplicationInfo?.bMatchHasBegun ?? false) || PlayerReplicationInfo is not { bOnlySpectator: false } ||
+            IsInState(NAME_GameEnded) || IsInState(NAME_s_BlastFloor) || Pawn is not { Health: > 0 } pawn)
+        {
+            return false;
+        }
+
+        PawnTakeDamage(pawn.Health + K.ResignExtraDamage, pawn, pawn.Location, default, SDamageType.Suicided);
+        return true;
+    }
+
     [Uc("SBase.SPlayerController.Resign", Sha1 = "59f64cee992cf6bb6ea83a8081e8772ecaea0b7b")]
     [PortOf("uc:SBase.SPlayerController:Resign", Spec = "spec/game/death-lives-respawn.md#rules")]
     public void Resign() => ServerResign();

@@ -406,6 +406,37 @@ public class DeathLivesRespawnTests
         Assert.Same(spy.Pawn, hit.By);
     }
 
+    /// <summary>Stuck in the scenery: one death of his own and no more, in every mode and with any number of lives.</summary>
+    [Theory]
+    [InlineData(3)]
+    [InlineData(1)]
+    public void Getting_unstuck_kills_the_pawn_and_keeps_the_other_lives(int lives)
+    {
+        (_, SPlayerController[] p) = Match(Story, "?Name=S?Team=0", "?Name=M?Team=1");
+        SPlayerController spy = p[0];
+        spy.PlayerReplicationInfo!.NumLives = lives;
+        spy.Pawn!.Health = 80;
+        Assert.True(spy.ServerUnstuck());
+        Assert.False(spy.PlayerReplicationInfo!.bResigned);
+        Assert.InRange(spy.PlayerReplicationInfo!.NumLives, lives - 1, lives);
+        Assert.True(spy.Pawn is not { Health: > 0 });
+    }
+
+    [Fact]
+    public void Getting_unstuck_is_refused_before_the_start_for_spectators_and_the_dead()
+    {
+        (GameWorld w, SPlayerController[] p) = Match(Story, "?Name=S?Team=0", "?Name=M?Team=1");
+        SPlayerController spy = p[0];
+        w.Gri.bMatchHasBegun = false;
+        Assert.False(spy.ServerUnstuck());
+        w.Gri.bMatchHasBegun = true;
+        spy.PlayerReplicationInfo!.bOnlySpectator = true;
+        Assert.False(spy.ServerUnstuck());
+        spy.PlayerReplicationInfo!.bOnlySpectator = false;
+        spy.UnPossess();
+        Assert.False(spy.ServerUnstuck());
+    }
+
     [Fact]
     public void Resigning_while_dead_drops_the_lives_and_runs_the_end_check()
     {

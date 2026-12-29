@@ -883,7 +883,7 @@ public sealed partial class OnlineServer
 
     /// <summary>
     /// Chat commands (FEATURES rl:qol.chatcmds): <c>!map</c>, <c>!next</c>, <c>!prev</c> (<c>!back</c>), <c>!pings</c>,
-    /// <c>!resign</c>, <c>!login</c>, <c>!help</c>, for the host and admins <c>!voiceban</c> and <c>!unvoiceban</c>, and on
+    /// <c>!resign</c>, <c>!unstuck</c> (or <c>!kms</c>), <c>!login</c>, <c>!help</c>, for the host and admins <c>!voiceban</c> and <c>!unvoiceban</c>, and on
     /// a practice server <c>!heal</c>, <c>!regen</c>, <c>!tank</c>, <c>!kill</c> (rl:net.practice). Map commands are open
     /// to everyone on a dedicated server without an admin password, to the host and admins otherwise; the others act on
     /// the sender only. In dedicated lobbies, both <c>!map &lt;map code&gt; [mode]</c> and <c>!&lt;map code&gt;</c> select
@@ -916,7 +916,7 @@ public sealed partial class OnlineServer
                 }
                 SendMessage(p, "!help [bots|bot command] - Show commands or bot usage.");
                 SendMessage(p, "Maps: !map <name> [mode], !next, !prev" + (Settings.Dedicated ? ", !<map code> (lobby)" : string.Empty));
-                SendMessage(p, "Players: !pings, !resign | Server: !lagcomp [on|off|reset|<ms>], !login <password>");
+                SendMessage(p, "Players: !unstuck (or !kms; costs a life), !resign, !pings | Server: !lagcomp [on|off|reset|<ms>], !login <password>");
                 if (CanModerate(p)) SendMessage(p, "Moderation: !voiceban <name>, !unvoiceban <name>");
                 if (Setup.Practice) SendMessage(p, "Practice: " + PracticeHelp);
                 return true;
@@ -947,6 +947,13 @@ public sealed partial class OnlineServer
                 }
 
                 resigning.ServerResign();
+                return true;
+            case "unstuck" or "kms":
+                if (Phase != SessionPhase.Match || slot.Controller is not SPlayerController stuck || !stuck.ServerUnstuck())
+                {
+                    SendMessage(p, "You are not alive in a round.");
+                }
+
                 return true;
             case "voiceban" or "unvoiceban":
                 if (!CanModerate(p))

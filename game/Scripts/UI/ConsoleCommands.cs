@@ -46,7 +46,7 @@ public interface IConsoleHost
 /// <summary>
 /// The developer console's commands (spec/reloaded/FEATURES.md rl:qol.console): <c>set</c>, <c>get</c> and
 /// <c>current</c> on the settings file, a settings key typed alone (<c>max_fps</c>, <c>max_fps 144</c>),
-/// the server shortcuts Reloaded has (<c>resign</c>, <c>pings</c>,
+/// the server shortcuts Reloaded has (<c>resign</c>, <c>pings</c>, OpenSCCT's <c>unstuck</c>,
 /// <c>practice</c>, <c>rmap_next</c>, <c>rmap_prev</c>, <c>map</c>, sent as the matching chat command), the admin's
 /// <c>login</c> and <c>cmd</c>, and <c>quit</c>. No Godot here.
 /// </summary>
@@ -56,7 +56,7 @@ public sealed class ConsoleCommands(IConsoleHost host)
         "help [command|bots] - Show commands or detailed help.\n" +
         "Settings: set <key> <value> | get <key> | current | <key> [value]\n" +
         "Server: login <password> | cmd <server command> | say <text>\n" +
-        "Match: resign | pings | map <name> [mode] | rmap_next | rmap_prev\n" +
+        "Match: unstuck (or kms) | resign | pings | map <name> [mode] | rmap_next | rmap_prev\n" +
         "Practice: practice [on|off] | heal | regen | tank | kill | ammo | grabarea [on|off] | infinite [on|off|toggle]\n" +
         "Bots (practice / Visit Map): addbot | kickbot | placebot | botstop | botresume\n" +
         "Bot settings: bothealth | botweapon (mercs only) | botteam. Type help bots for usage.\n" +
@@ -157,7 +157,7 @@ public sealed class ConsoleCommands(IConsoleHost host)
                     output.Add("sent to the server");
                 }
                 break;
-            case "resign" or "pings" or "practice" or "heal" or "regen" or "tank" or "kill" or "ammo":
+            case "resign" or "unstuck" or "kms" or "pings" or "practice" or "heal" or "regen" or "tank" or "kill" or "ammo":
                 output.Add(Server(() => _host.Chat("!" + verb), true, string.Empty));
                 break;
             case "rmap_next" or "rmap_prev":
@@ -197,6 +197,7 @@ public sealed class ConsoleCommands(IConsoleHost host)
             "cmd" => "cmd <server command> - Run a host/admin command. Use cmd help for the server's list.",
             "say" => "say <text> - Send a chat message to the server.",
             "resign" => "resign - Give up the current round by spending your remaining lives.",
+            "unstuck" or "kms" => "unstuck, or kms - Stuck? Die and come back at a start. Costs one life and works in every game.",
             "pings" => "pings - Show players' ping, jitter and packet loss.",
             "map" => "map <name> [mode] - Select a map and optional game mode; requires session-control permission.",
             "rmap_next" => "rmap_next - Select the next map; requires session-control permission.",

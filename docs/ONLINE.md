@@ -908,7 +908,7 @@ Console (standard input, and `cmd <command>` from in-game admins): `status`, `pl
 `spygadget1` to `spygadget8`, `mercgadget1` to `mercgadget8` on or off; `spyslots`, `mercslots` 0 to 4; `hacktime` 0 to 30 extra seconds; `knockouttime` 1 to 30 seconds; `spylethalgrab`, `spyshocker`, `spycloak`, `remotehacking`, `mercrifle`, `mercuzi`, `mercshotgun` on or off; the last merc gun stays on),
 `practice [on|off]`, `lagcomp [on|off|reset|<ms>]` (also `set lagcomp ...`; see "Lag compensation" below), `launch`,
 `lobby`, `next`, `say <text>`, `close`. Chat commands (rl:qol.chatcmds): `!map <name> [mode]`, `!next`, `!prev`
-(`!back`), `!pings` (ping, jitter and loss per player), `!resign` (give up the round: your lives are spent;
+(`!back`), `!pings` (ping, jitter and loss per player), `!unstuck` or `!kms` (for a player who is stuck: the pawn dies, which costs one life), `!resign` (give up the round: your lives are spent;
 `SPlayerController.ServerResign`), `!lagcomp` (everyone: the setting; the host and admins, or everyone on an open
 dedicated server: `!lagcomp on|off|reset|<ms>`), `!login <password>`, `!help`, and for the host
 and admins `!voiceban <id|name>` and `!unvoiceban <id|name>`, and on a practice server `!heal`, `!regen`, `!tank`,
