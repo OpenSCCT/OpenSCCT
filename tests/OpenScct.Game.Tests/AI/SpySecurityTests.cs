@@ -1,3 +1,4 @@
+using System.Linq;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.AI;
@@ -52,6 +53,81 @@ public sealed class SpySecurityTests
         }
         Assert.False(SpySecurity.Active(device), $"device {device.GetStateName()} pawn {rig.Controller.GetStateName()} weapon {rig.Pawn.WeaponLoaded} shots {pistol.MuzzleCount} energy {((SPawnAttaque)rig.Pawn).EnergyLevel} aim {rig.Controller.Rotation}");
         Assert.True(pistol.MuzzleCount > 0);
+    }
+
+    /// <summary>
+    /// A door frame covers the middle of the emitter. What sticks out of it on the side of the beam is shot at instead.
+    /// </summary>
+    [Fact]
+    public void SpyShootsTheVisiblePartOfAnEmitterInADoorFrame()
+    {
+        var level = Floor();
+        level.AddBox(V(-300, -40, 0), V(-85, -20, 300));
+        var rig = Rig(level, null, V(0, -160, 0));
+        var world = World(rig, V(-320, -320, -100), V(320, 320, 400));
+        var pistol = rig.Level.SpawnActor(new SStickyShocker(), rig.Pawn.Location, default)!;
+        pistol.Instigator = rig.Pawn;
+        pistol.SetOwner(rig.Pawn);
+        pistol.GiveTo(rig.Pawn);
+        var bot = new AiController(world, rig.Controller, AiDifficulty.For(AiSkill.Normal) with { GadgetUse = 0 }, 0);
+        bot.Tick();
+        var laser = rig.Level.SpawnActor(new SLaserTrigger { bStatic = false, bNoDelete = false, SpawnPerCent = 100 }, V(-100, 0, 100), default)!;
+        laser.GotoState(new Name("s_Active"));
+        laser.LaserEndLocation = V(200, 0, 100);
+        Assert.False(world.LineOpen(AiSight.Eye(rig.Pawn), laser.Location));
+        var security = new SpySecurity();
+        for (int i = 0; i < 6 * Sim.Hz && SpySecurity.Active(laser); i++)
+        {
+            security.Observe(bot, world.Now);
+            var plan = new AiPlan { Yaw = 16384, Keys = new AiInput { BT_Up = 1 } };
+            security.Steer(bot, world.Now, ref plan);
+            if (plan.Yaw is { } yaw) plan.Keys.View = plan.Keys.Aim = new FRotator(plan.Pitch ?? 0, yaw, 0);
+            plan.Keys.ApplyTo(rig.Controller);
+            rig.World.Step();
+        }
+
+        Assert.False(SpySecurity.Active(laser), $"device {laser.GetStateName()} shots {pistol.MuzzleCount} at {rig.Pawn.Location}");
+    }
+
+    /// <summary>A beam that locks a terminal is part of the map. One that only rings is found by looking.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SpyKnowsTheBeamsThatLockTerminals(bool locks)
+    {
+        var rig = Rig(Floor(), null, V(0, 160, 0));
+        var world = World(rig, V(-320, -320, -100), V(320, 320, 400));
+        var laser = rig.Level.SpawnActor(new SLaserTrigger { bStatic = false, bNoDelete = false, SpawnPerCent = 100 }, V(-100, 0, 40), default)!;
+        laser.Event = new Name("vault");
+        var alarm = rig.Level.SpawnActor(new SAlarm { bStatic = false, bNoDelete = false }, V(0, 0, 200), default)!;
+        alarm.Tag = laser.Event;
+        if (locks) alarm.ObjectiveTriggersToLock.Add(null);
+        var bot = new AiController(world, rig.Controller, AiDifficulty.For(AiSkill.Hard), 0);
+        bot.Tick();
+        // It is behind him.
+        var security = new SpySecurity();
+        security.Observe(bot, world.Now);
+        Assert.Equal(locks, security.Known.Contains(laser));
+    }
+
+    /// <summary>A motion sensor in plain sight matters only when its alarm locks something.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SpyMindsOnlyTheSensorsThatLockTerminals(bool locks)
+    {
+        var rig = Rig(Floor(), null, V(0, -160, 0));
+        var world = World(rig, V(-320, -320, -100), V(320, 320, 400));
+        var sensor = rig.Level.SpawnActor(new SVolumetricSensor { bStatic = false, bNoDelete = false }, V(0, 100, 100), default)!;
+        sensor.Event = new Name("hall");
+        var alarm = rig.Level.SpawnActor(new SAlarm { bStatic = false, bNoDelete = false }, V(0, 0, 200), default)!;
+        alarm.Tag = sensor.Event;
+        if (locks) alarm.ObjectiveTriggersToLock.Add(null);
+        var bot = new AiController(world, rig.Controller, AiDifficulty.For(AiSkill.Hard), 0);
+        bot.Tick();
+        var security = new SpySecurity();
+        security.Observe(bot, world.Now);
+        Assert.Equal(locks, security.Known.Contains(sensor));
     }
 
     [Fact]

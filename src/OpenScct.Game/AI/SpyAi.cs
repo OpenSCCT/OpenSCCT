@@ -1183,6 +1183,13 @@ public sealed partial class SpyAi : AiBrain
 
     private void Hack(float now, ref AiPlan plan)
     {
+        // An alarm has locked the terminal before the hack began: there is nothing to stand in front of it for.
+        if (_hack is not (HackPhase.Walk or HackPhase.Hacking) && _target is { } locked && (locked.bLocked || !locked.bActive))
+        {
+            EnterHack(HackPhase.Walk, now);
+            Follower.Clear();
+        }
+
         switch (_hack)
         {
             case HackPhase.Walk:
@@ -1404,6 +1411,7 @@ public sealed partial class SpyAi : AiBrain
     {
         if (_target is not null)
         {
+            NoteFailure(Follower.Failed ? "no way" : _hack == HackPhase.Walk ? "stuck" : "no answer");
             _givenUp[_target] = now;
         }
 

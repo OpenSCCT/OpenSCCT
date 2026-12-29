@@ -527,6 +527,24 @@ less with mercs about does not stop for a camera or a beam. Short of energy he w
 free. He remembers cameras and beams for the whole match, and the mercs' traps for one life. Terminal approach heights come from a support trace
 at the actual interaction point, and off-grid route endpoints require a clear final walking segment.
 
+**Beams and the terminals behind them.** On KrauE, MounE, OrphE and PolaE a broken beam or a motion sensor raises an alarm
+(`SAlarm.ObjectiveTriggersToLock`) that locks the terminals of its sector for about 30 s and calls the mercs. So a spy:
+
+- knows those beams and sensors from the start of the match, as he knows the terminals (stealth 0.3 and up;
+  one that is not there in every match he has to see first). All other beams and cameras he learns by sight. A motion sensor
+  whose alarm locks nothing is ignored: minding those cost the spies most of their wins on CineE;
+- gives up on a beam because of a merc only if that merc could see him now and the pistol is not out yet. A merc behind a wall
+  is no reason to walk into the beam;
+- aims at the edge of the emitter on the side of its beam when a door frame covers its middle. Where even that cannot be
+  hit he takes up to 240 uu to a place with a shot, outside every coverage;
+- stops farther away, up to 400 uu, from a beam that comes from high up, since the pistol does not aim straight up. He
+  does not run up to a beam whose emitter is not in sight yet;
+- tries such a beam again after 5 s, any other after 15 s;
+- turns away from a terminal that gets locked before the hack began.
+
+A higher route cost for these beams was tried and made things worse: the detours led past the mercs. Some emitters stay out of
+reach, such as the pair behind a door leaf on PolaE. There the alarm is still raised.
+
 | Merc goal | When | What |
 |---|---|---|
 | Defuse | an active planted bomb, unless a confirmed spy is within immediate melee range | stop pursuing distant spies, approach the bomb and select its normal removal interaction |
@@ -1232,8 +1250,23 @@ The average is close. Single maps are not:
 | MuseD | 34.5 % | 75 % |
 | MissE | 26.9 % | 75 % |
 
-On the four maps at the top the spies use up nearly all their lives in every round and rarely get to a terminal. The places
-where they die are spread over the map, and no single cause was found.
+On the four maps at the top the spies used up nearly all their lives in every round and rarely got to a terminal. One cause
+was found later that day: broken beams locked the terminals 3 to 5 times a round (see "Beams and the terminals behind them").
+The table is from before that fix. Old against new on the same seeds, which the tuning had not used:
+
+| Rounds | Before | After |
+|---|---:|---:|
+| Hard: KrauE | 1 of 16 | 6 of 16 |
+| Hard: MounE | 1 of 16 | 7 of 16 |
+| Hard: OrphE | 1 of 16 | 1 of 16 |
+| Hard: PolaE | 2 of 16 | 0 of 16 |
+| Normal: all 16 maps | 31 of 80 | 37 of 80 |
+
+On the four maps the spies now take 1.4 objectives a round instead of 0.9. OrphE and PolaE are still hardly ever won. The
+difference over all 16 maps is within chance.
+
+Tried and dropped: spies who keep away from where a mate has just died (15 of 104 wins with it, 15 of 104 without), and
+spies who creep within earshot of a merc they believe near (fewer objectives).
 
 Each map had 56 rounds, all three difficulties together. Bots with human opponents have not been
 measured.
@@ -1408,3 +1441,12 @@ earliest. A heard position is off by at least 6% of its distance.
 **Event log** (`AiEventLog`, `AiController.Events`): the last 64 events of a bot: goal changes with every option's
 score, links failed or interrupted with the phase and place, stuck walks. `SVM_AI_LOG=1` prints the new ones with an
 inline host's 10 s bot status.
+
+**Goal endings** (`AiGoalLog`, `AiBrain.Endings`): how each goal of a bot ended over the match. It was done, it failed, it was
+left for something else, or the bot died on it. Each ending is counted with how far the goal had come and why, for example "hack
+left on the way: hit x7 52s". The event log carries the reason on every goal change, and the report of a bot match lists the
+totals. Nothing a bot decides reads it. A build with it played the same rounds (23 of 23, same seeds) as one without.
+
+**Finding out what stops the bots on a map.** `SVM_WINRATE_LOG=1` adds each round's report and a line for every life of a spy:
+where he was noticed and hit, by whom, and how he ended (`AiLifeTrace`). `SVM_WINRATE_TRACE=1` adds every decision with
+its time and place.

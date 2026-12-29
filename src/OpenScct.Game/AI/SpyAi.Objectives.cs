@@ -209,6 +209,7 @@ public sealed partial class SpyAi
     private void FailOtherObjective(float now)
     {
         if (_otherObjective is { } objective) _objectiveFailed[objective] = now;
+        NoteFailure(Follower.Failed ? "no way" : _objectiveUseAt < 0f ? "stuck" : "no answer");
         _otherObjective = null;
         _objectiveUseAt = -1f;
         Follower.Clear();
@@ -218,11 +219,14 @@ public sealed partial class SpyAi
     {
         if (InOtherObjectiveState())
         {
+            if (!_objectiveInUse) _objectivesUsed++;
+            _objectiveInUse = true;
             plan.Keys = default;
             plan.Yaw = null;
             plan.Crouched = null;
             return;
         }
+        _objectiveInUse = false;
         SObjectiveTrigger? target = FindOtherObjective(now);
         if (target is null || ObjectiveEntry(target) is not { } entry) return;
         World.Teams[0].Claim(target, Bot);

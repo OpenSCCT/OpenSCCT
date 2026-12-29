@@ -115,10 +115,12 @@ public abstract partial class AiBrain
             int choice = Choose(now);
             if (choice != Goal)
             {
-                Bot.Events.Add(now, $"goal {GoalText(Goal)} -> {GoalText(choice)}" + (_pickCount > 0 ? $" ({PickText()})" : " (forced)"));
+                string ended = EndGoalLog(choice, now) is { } ending ? $" [{AiGoalLog.Describe(ending)}]" : string.Empty;
+                Bot.Events.Add(now, $"goal {GoalText(Goal)} -> {GoalText(choice)}" + (_pickCount > 0 ? $" ({PickText()})" : " (forced)") + ended);
                 LeaveGoal(Goal, choice, now);
                 Goal = choice;
                 GoalSince = now;
+                BeginGoalLog(choice);
                 if (choice >= 0 && choice < GoalCounts.Length)
                 {
                     GoalCounts[choice]++;
@@ -212,6 +214,7 @@ public abstract partial class AiBrain
 
     public virtual void Reset()
     {
+        EndGoalLog(-1, World.Now);
         Follower.Clear();
         ReleaseSearch();
         Doors.Reset();
