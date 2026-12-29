@@ -67,6 +67,7 @@ internal static class ObjectiveReach
         NavGraph graph = NavOpenings.Add(nav.Get(info, spy, mask), level, collision, ges, mask, spy, []);
         var rides = new List<NavLiftRide>();
         graph = NavLifts.Add(graph, level, collision, spy, rides);
+        graph = NavCrawls.Add(graph, level, collision, spy, []);
         var shafts = new HashSet<int>(NavLifts.ShaftEdges(graph, rides.Select(r => r.Lift).Distinct().ToList()));
         var doors = new SensorDoors(graph, level, new DoorEvents(level), collision, spy);
         doors.Refresh(0f);

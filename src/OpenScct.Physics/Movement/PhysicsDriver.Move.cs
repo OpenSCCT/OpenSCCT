@@ -312,6 +312,20 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
+    /// A body of the pawn's radius and <paramref name="HalfHeight"/> meets something that blocks the pawn between
+    /// <paramref name="From"/> and <paramref name="To"/>, or where it stands when the two are the same (crawlspaces).
+    /// </summary>
+    public bool BodyBlocked(Pawn Pawn, FVector From, FVector To, float HalfHeight)
+    {
+        System.ArgumentNullException.ThrowIfNull(Pawn);
+        var extent = new FVector(Pawn.CollisionRadius, Pawn.CollisionRadius, HalfHeight);
+        ETraceFlags flags = MoveTraceFlags(Pawn);
+        return From == To
+            ? Collision.PointCheck(out _, Pawn, From, extent, flags)
+            : Collision.LineCheck(out _, Pawn, To, From, extent, flags);
+    }
+
+    /// <summary>
     /// Changes an actor's location without collision checks beyond the blocking test (UnrealScript SetLocation): fails,
     /// leaving it where it was, when its box would overlap something that blocks it at the new spot.
     /// </summary>

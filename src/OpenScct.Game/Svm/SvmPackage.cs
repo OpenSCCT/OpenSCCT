@@ -15,5 +15,5 @@ public static class SvmPackage
         CompactSMG.ClassInfo, PumpShotgun.ClassInfo, BoltRifle.ClassInfo, DesignatedMarksman.ClassInfo,
         CompactSMGDummy.ClassInfo, PumpShotgunDummy.ClassInfo, BoltRifleDummy.ClassInfo, DesignatedMarksmanDummy.ClassInfo]);
 
-    public static readonly UcPackageInfo Info = new("Svm", [Conveyor.UcMeta.Class]);
+    public static readonly UcPackageInfo Info = new("Svm", [Conveyor.UcMeta.Class, CrawlSpace.UcMeta.Class]);
 }

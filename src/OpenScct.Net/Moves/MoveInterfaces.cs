@@ -66,7 +66,7 @@ public interface IMovePawn
     /// <summary>Health above zero.</summary>
     bool IsAlive { get; }
 
-    /// <summary>The collision configuration (0 standing, 1 crouched, 2 zip, 3 pipe).</summary>
+    /// <summary>The collision configuration (0 standing, 1 crouched, 2 zip, 3 pipe), plus 4 for a crouched pawn that crawls.</summary>
     byte ZoneConfig { get; }
 
     /// <summary>The height offset between two zone configurations (<c>ZCDecal[from × 4 + to]</c>).</summary>

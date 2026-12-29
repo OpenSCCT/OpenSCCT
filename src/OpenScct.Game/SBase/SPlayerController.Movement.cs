@@ -110,6 +110,11 @@ public partial class SPlayerController
 
     public void eventMyProcessMove(float DeltaTime, FVector newAccel)
     {
+        if (SBPawn is { } crawler)
+        {
+            Crawling.Step(this, crawler, ref newAccel, DeltaTime);
+        }
+
         if (StateNode is IMyProcessMove s)
         {
             s.MyProcessMove(this, DeltaTime, newAccel);

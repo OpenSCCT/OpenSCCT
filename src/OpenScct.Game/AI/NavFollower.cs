@@ -520,6 +520,11 @@ public sealed partial class NavFollower
     public NavCommand Steer(SBasePawn pawn, float now, int viewYaw, bool sneak)
     {
         ArgumentNullException.ThrowIfNull(pawn);
+        if (Crawls(pawn, now, out NavCommand crawling))
+        {
+            return crawling;
+        }
+
         var cmd = new NavCommand { Tolerance = 9000 };
         if (_phase == TPhase.None && OnFence(pawn))
         {
@@ -1252,6 +1257,7 @@ public sealed partial class NavFollower
             PlanAgain(pawn);
             return new NavCommand { Tolerance = 9000 };
         }
+        if (link.Kind == NavEdgeKind.Crawl) return TraverseCrawl(pawn, now, step, link);
         if (link.Kind == NavEdgeKind.Jump) return TraverseJump(pawn, now, viewYaw, step, link);
         var cmd = new NavCommand { Busy = true, Crouched = false, Tolerance = 9000 };
         FVector at = pawn.Location;

@@ -67,6 +67,12 @@ public partial class SPlayerController
                 return;
             }
 
+            if (pawn.IsCrawling)
+            {
+                self.CrawlMove(pawn, DeltaTime);
+                return;
+            }
+
             self.ProcessCrouch();
             self.ClampStick();
             self.MarioStickScale(pawn);

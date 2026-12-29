@@ -538,12 +538,16 @@ public sealed partial class SBasePawnMoves
         _replayExpectedPhysics = frame.Physics;
         _replayReference = frame.Position; _replayAction = frame.Action;
         _replayBase = frame.Base; _replayBasePosition = frame.BasePosition; _replayBaseRotation = frame.BaseRotation;
+        bool crawl = (zone & CrawlZoneBit) != 0;
+        zone &= CrawlZoneBit - 1;
         pawn.ZoneConfigForClient = zone;
         if (pawn.ZoneConfig != zone)
         {
+            pawn.SetCrawling(false);
             ProxyAnimation.ApplyZoneConfig(pawn);
             if (zone <= 1) pawn.bIsCrouched = zone == 1;
         }
+        pawn.SetCrawling(crawl);
         if (physics != pawn.Physics) MovementNatives.SetPhysics(pawn, physics);
         MovementNatives.FarMoveActor(pawn, location);
         pawn.SetBase(@base, bNotifyActor: false);

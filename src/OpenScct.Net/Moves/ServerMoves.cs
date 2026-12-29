@@ -486,9 +486,9 @@ public sealed class ServerMoves
         }
 
         // 11.10 the client's zone configuration.
-        if (clientZone != Pawn.ZoneConfig)
+        if (clientZone != (Pawn.ZoneConfig & 3))
         {
-            ClientLoc.Z += Pawn.ZCDecal(Pawn.ZoneConfig, clientZone);
+            ClientLoc.Z += Pawn.ZCDecal(Pawn.ZoneConfig & 3, clientZone);
         }
 
         DecideCorrection(pcRot, TimeStamp, ClientLoc, clientPhysics, clientZone, now);
@@ -592,7 +592,7 @@ public sealed class ServerMoves
         FVector location = Pawn.Location;
         if (pcRot)
         {
-            location.Z -= Pawn.ZCDecal(Pawn.ZoneConfig, clientZone);
+            location.Z -= Pawn.ZCDecal(Pawn.ZoneConfig & 3, clientZone);
         }
 
         if (Pawn.Velocity.IsZero())

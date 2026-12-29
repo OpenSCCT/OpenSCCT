@@ -38,7 +38,7 @@ public partial class SPlayerController
         public override void PlayerTick(PlayerController self, float DeltaTime)
         {
             var pc = (SPlayerController)self;
-            if (pc.bForceFireMode && pc.SBPawn is { } pawn && pc.CeilingAbove(pawn))
+            if (pc.bForceFireMode && pc.SBPawn is { } pawn && (pawn.IsCrawling || pc.CeilingAbove(pawn)))
             {
                 pc.bFireMode = 0;
                 pc.bForceFireMode = false;
@@ -53,14 +53,25 @@ public partial class SPlayerController
 
         [Uc("SBase.SPlayerController.s_PlayerWalkingCr0H.CanShortLadderHelp", Sha1 = "a40381ccfdf342092554b33966344721f68fd6c2")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingCr0H.CanShortLadderHelp", Spec = "spec/movement/walking.md#permission-predicates")]
-        public virtual bool CanShortLadderHelp(SPlayerController self) => true;
+        public virtual bool CanShortLadderHelp(SPlayerController self) => !Crawls(self);
 
         [Uc("SBase.SPlayerController.s_PlayerWalkingCr0H.CanUseCam", Sha1 = "a40381ccfdf342092554b33966344721f68fd6c2")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingCr0H.CanUseCam", Spec = "spec/movement/walking.md#permission-predicates")]
-        public virtual bool CanUseCam(SPlayerController self) => true;
+        public virtual bool CanUseCam(SPlayerController self) => !Crawls(self);
 
         [Uc("SBase.SPlayerController.s_PlayerWalkingCr0H.CanSwitchGoggleManually", Sha1 = "a40381ccfdf342092554b33966344721f68fd6c2")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingCr0H.CanSwitchGoggleManually", Spec = "spec/movement/walking.md#permission-predicates")]
         public virtual bool CanSwitchGoggleManually(SPlayerController self) => true;
+
+        // OpenSCCT: a crawling spy has no hand free (docs/CRAWLSPACES.md).
+        private static bool Crawls(SPlayerController self) => self.SBPawn is { IsCrawling: true };
+
+        public override bool CanInteract(SPlayerController self) => !Crawls(self) && base.CanInteract(self);
+
+        public override bool CanIUseBinocular(SPlayerController self) => !Crawls(self) && base.CanIUseBinocular(self);
+
+        public override bool CanUncrouchAndUndraw(SPlayerController self) => !Crawls(self) && base.CanUncrouchAndUndraw(self);
+
+        public override bool CanElbowShock(SPlayerController self) => !Crawls(self) && base.CanElbowShock(self);
     }
 }

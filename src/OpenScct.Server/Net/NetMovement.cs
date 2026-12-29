@@ -111,7 +111,10 @@ public sealed partial class SBasePawnMoves : IMovePawn, IMovePrediction, IMoveCo
 
     public bool IsAlive => P is { Health: > 0 };
 
-    public byte ZoneConfig => P?.ZoneConfig ?? 0;
+    /// <summary>The bit of the move protocol's zone configuration that says a crouched pawn has the crawling body (docs/CRAWLSPACES.md).</summary>
+    private const byte CrawlZoneBit = 4;
+
+    public byte ZoneConfig => P is { } p ? (byte)(p.ZoneConfig | (p.IsCrawling ? CrawlZoneBit : 0)) : (byte)0;
 
     public float ZCDecal(int from, int to)
     {

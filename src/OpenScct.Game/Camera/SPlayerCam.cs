@@ -26,6 +26,7 @@ public partial class SPlayerCam
     private FVector _prevPawnLocation;
     private float _prevPawnCollisionHeight;
     private bool _prevPawnCrouched;
+    private bool _prevPawnCrawling;
     private SBasePawn? _previousFollowPawn;
     private bool _hasPrevPawn;
     private bool _followingViewUsed;
@@ -41,7 +42,24 @@ public partial class SPlayerCam
     internal SPlayerCam ClassDefaults => _classDefaults ??= GetUcClass().Create() as SPlayerCam ?? this;
 
     /// <summary>The mode parameters the camera solves with (m_camParam[m_camMode]).</summary>
-    public FECamParam CurrentParam => m_camParam[(int)m_camMode < CameraK.ModeCount ? (int)m_camMode : 0];
+    public FECamParam CurrentParam => m_sam is { IsCrawling: true }
+        ? CrawlParam
+        : m_camParam[(int)m_camMode < CameraK.ModeCount ? (int)m_camMode : 0];
+
+    /// <summary>The camera behind a crawling spy (docs/CRAWLSPACES.md): the crouched one, nearer.</summary>
+    private static readonly FECamParam CrawlParam = MakeCrawlParam();
+
+    [Provenance(ProvenanceKind.Decoded, "Double Agent versus camera settings, [ECM_HyperCrouch]: distance 70. The rest is the crouched walk's")]
+    private static FECamParam MakeCrawlParam()
+    {
+        FECamParam p = CamParamTable.Get(ECamMode.ECM_WalkingCr);
+        for (int v = 0; v < 4; v++)
+        {
+            p.Distance[v] = 70f;
+        }
+
+        return p;
+    }
 
     // ---- state dispatch -----------------------------------------------------------------------------------
 
@@ -422,7 +440,7 @@ public partial class SPlayerCam
         // _prevPawnLocation is updated after each solve: repeated views in one frame consume this only once.
         FVector pawnDisplacement = _hasPrevPawn ? Pawn.Location - _prevPawnLocation : default;
         FVector followDisplacement = pawnDisplacement;
-        if (_hasPrevPawn && Pawn.bIsCrouched != _prevPawnCrouched)
+        if (_hasPrevPawn && (Pawn.bIsCrouched != _prevPawnCrouched || Pawn.IsCrawling != _prevPawnCrawling))
         {
             // Crouching/standing recentres the cylinder while its feet stay put. That is a stance change
             // for the height ease, not world travel that should speed it up (especially at either end of
@@ -607,6 +625,7 @@ public partial class SPlayerCam
         _prevPawnLocation = Pawn.Location;
         _prevPawnCollisionHeight = Pawn.CollisionHeight;
         _prevPawnCrouched = Pawn.bIsCrouched;
+        _prevPawnCrawling = Pawn.IsCrawling;
         _previousFollowPawn = Pawn;
         _hasPrevPawn = true;
         _followingViewUsed = true;

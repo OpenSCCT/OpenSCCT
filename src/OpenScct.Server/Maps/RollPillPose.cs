@@ -206,6 +206,13 @@ public sealed class RollPillPose : IPillPose
                 RotateSubtree(content, bones, bone, correction);
             }
         }
+        if (Pawn.CrawlBlend > 0f)
+        {
+            var body = new CrawlBones(content, bones);
+            CrawlPose.Apply(ref body, new CrawlFrame(ToVector(Pawn.Feet), ToVector(px), ToVector(py), ToVector(pz)),
+                Pawn.CrawlBlend, Pawn.CrawlPhase, Pawn.CrawlStride);
+        }
+
         Span<FVector> points = stackalloc FVector[Points.Length];
         for (int i = 0; i < Points.Length; i++)
         {
@@ -220,6 +227,23 @@ public sealed class RollPillPose : IPillPose
             (int a, int b) = Endpoints[i];
             PillTable.Row row = PillTable.Rows[i];
             Shapes.Add(new PillShape(row.Pill, points[a], points[b], row.Radius, PillTable.Priority, row.IsSphere));
+        }
+    }
+
+    private readonly struct CrawlBones(RollPoseContent content, Dictionary<string, Matrix4x4> bones) : ICrawlSkeleton
+    {
+        public bool TryPosition(string bone, out Vector3 position)
+        {
+            bool known = bones.TryGetValue(bone, out Matrix4x4 at);
+            position = at.Translation;
+            return known;
+        }
+
+        public void Turn(string bone, Quaternion rotation) => RotateSubtree(content, bones, bone, Matrix4x4.CreateFromQuaternion(rotation));
+
+        public void Move(Vector3 offset)
+        {
+            foreach (string bone in content.NamedBones) bones[bone] *= Matrix4x4.CreateTranslation(offset);
         }
     }
 

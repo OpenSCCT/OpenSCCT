@@ -61,6 +61,7 @@ public partial class SimPawnView : Node3D
     private int _prevYaw;
     private int _yaw;
     private Vector2 _prevAim, _aim;
+    private (float Blend, float Phase, float Stride) _prevCrawl, _crawl;
     private Dictionary<Name, BoneDirection> _prevDirections = new();
     private Dictionary<Name, BoneDirection> _directions = new();
     private bool _placed;
@@ -365,6 +366,8 @@ public partial class SimPawnView : Node3D
         _yaw = pawn.Rotation.Yaw;
         _prevAim = _placed ? _aim : new Vector2(pawn.PawnAnim.Aim.FullYaw, pawn.PawnAnim.Aim.FullPitch);
         _aim = new Vector2(pawn.PawnAnim.Aim.FullYaw, pawn.PawnAnim.Aim.FullPitch);
+        _prevCrawl = _placed ? _crawl : (pawn.CrawlBlend, pawn.CrawlPhase, pawn.CrawlStride);
+        _crawl = (pawn.CrawlBlend, pawn.CrawlPhase, pawn.CrawlStride);
         (_prevDirections, _directions) = (_directions, _prevDirections);
         _directions.Clear();
         foreach (BoneDirection direction in pawn.PawnAnim.Directions.All)
@@ -417,6 +420,7 @@ public partial class SimPawnView : Node3D
         _drawYaw = yaw;
         SetAim(pawn, yaw, alpha);
         SetDirections(pawn, alpha);
+        SetCrawl(pawn, location + prePivot + new FVector(0f, 0f, _feetLift), yaw, alpha);
         Pose(pawn, alpha);
         _attachments?.Draw(pawn, dt);
         _goggleGlow?.Draw(pawn);
@@ -494,6 +498,31 @@ public partial class SimPawnView : Node3D
     }
 
     private int? _aimBone;
+
+    /// <summary>The crawl of this draw (<see cref="CrawlPose"/>), between the last two ticks. <paramref name="origin"/> is the mesh's.</summary>
+    private void SetCrawl(SBasePawn pawn, FVector origin, int yaw, float alpha)
+    {
+        float blend = _prevCrawl.Blend + (_crawl.Blend - _prevCrawl.Blend) * alpha;
+        if (blend <= 0f)
+        {
+            _applier!.Crawl = null;
+            return;
+        }
+
+        float turn = _crawl.Phase - _prevCrawl.Phase;
+        turn -= MathF.Round(turn);
+        Transform3D toSkeleton = _model!.Skeleton.GlobalTransform.AffineInverse();
+        Vector3 feet = toSkeleton * UeSpace.ToGodot(origin - new FVector(0f, 0f, pawn.MeshAboveFeet));
+        new FRotator(0, yaw, 0).GetAxes(out FVector x, out FVector y, out FVector z);
+        System.Numerics.Vector3 Axis(FVector a)
+        {
+            Vector3 g = toSkeleton.Basis * UeSpace.DirectionToGodot(a) / UeSpace.UnitsPerMetre;
+            return new System.Numerics.Vector3(g.X, g.Y, g.Z);
+        }
+
+        _applier!.Crawl = (new CrawlFrame(new System.Numerics.Vector3(feet.X, feet.Y, feet.Z), Axis(x), Axis(y), Axis(z)), blend,
+            _prevCrawl.Phase + turn * alpha, _prevCrawl.Stride + (_crawl.Stride - _prevCrawl.Stride) * alpha);
+    }
 
     /// <summary>
     /// The bone direction controllers the simulation holds (TurnHead's arm aim, aim-ik.md rule 5): each world rotation

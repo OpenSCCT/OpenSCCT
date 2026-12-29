@@ -334,6 +334,11 @@ public sealed partial class AiController
         }
 
         RecoverFromIdleHang(pawn, now, ref plan);
+        if (pawn.IsCrawling && Brain!.Follower.Crawls(pawn, now, out NavCommand crawl))
+        {
+            plan = new AiPlan { Tolerance = crawl.Tolerance, Keys = crawl.Keys, Yaw = crawl.Yaw, Crouched = true };
+        }
+
         AiInput input = Turn(plan, dt);
         Stance(pawn, ref input, plan.Crouched, now);
         Apply(input);

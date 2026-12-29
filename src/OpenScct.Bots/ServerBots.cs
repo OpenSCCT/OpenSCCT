@@ -174,9 +174,12 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         List<NavLiftRide> spyRides = [], mercRides = [];
         spyNav = NavLifts.Add(spyNav, Host.World.Level, physics.Collision, spy: true, spyRides);
         mercNav = NavLifts.Add(mercNav, Host.World.Level, physics.Collision, spy: false, mercRides);
+        List<NavCrawlWay> crawls = [];
+        spyNav = NavCrawls.Add(spyNav, Host.World.Level, physics.Collision, spy: true, crawls);
         World = new AiWorld(Host.World.Level, physics.Collision, spyNav, mercNav, light);
         World.SetLifts(spy: true, spyRides);
         World.SetLifts(spy: false, mercRides);
+        World.SetCrawls(crawls);
         World.SetOpenings(spy: true, spyWays);
         World.SetOpenings(spy: false, mercWays);
         World.EmfView = maps.GetEmfView(Host.Map.Name);

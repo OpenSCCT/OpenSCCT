@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using OpenScct.Game.Animation;
 using OpenScct.Provenance;
 using OpenScctGame.Render.Characters;
 
@@ -247,6 +248,50 @@ public sealed class ChannelPoseApplier
         }
     }
 
+    /// <summary>A crawling spy's body in skeleton space, laid over the pose last (<see cref="CrawlPose"/>), or null.</summary>
+    public (CrawlFrame Frame, float Blend, float Phase, float Stride)? Crawl { get; set; }
+
+    private readonly struct CrawlBones(ChannelPoseApplier pose) : ICrawlSkeleton
+    {
+        public bool TryPosition(string bone, out System.Numerics.Vector3 position)
+        {
+            int b = pose.FindBone(bone);
+            Vector3 at = b < 0 ? default : pose._pos[b];
+            for (int p = b < 0 ? -1 : pose._parent[b]; p >= 0; p = pose._parent[p])
+            {
+                at = pose._pos[p] + pose._rot[p].Normalized() * (pose._scale[p] * at);
+            }
+
+            position = new System.Numerics.Vector3(at.X, at.Y, at.Z);
+            return b >= 0;
+        }
+
+        public void Turn(string bone, System.Numerics.Quaternion rotation)
+        {
+            int b = pose.FindBone(bone);
+            if (b < 0)
+            {
+                return;
+            }
+
+            Quaternion parent = Quaternion.Identity;
+            for (int p = pose._parent[b]; p >= 0; p = pose._parent[p])
+            {
+                parent = pose._rot[p].Normalized() * parent;
+            }
+
+            parent = parent.Normalized();
+            var turn = new Quaternion(rotation.X, rotation.Y, rotation.Z, rotation.W);
+            pose._rot[b] = (parent.Inverse() * turn * parent * pose._rot[b].Normalized()).Normalized();
+        }
+
+        public void Move(System.Numerics.Vector3 offset)
+        {
+            // The root bone's parent space is the skeleton's own.
+            pose._pos[pose.RootBone] += new Vector3(offset.X, offset.Y, offset.Z);
+        }
+    }
+
     /// <summary>The index of a bone by name, or -1.</summary>
     public int FindBone(string name) => _bones.TryGetValue(name, out int b) ? b : -1;
 
@@ -310,6 +355,11 @@ public sealed class ChannelPoseApplier
 
         TurnAimBone();
         TurnDirectedBones();
+        if (Crawl is { } crawl)
+        {
+            var body = new CrawlBones(this);
+            CrawlPose.Apply(ref body, crawl.Frame, crawl.Blend, crawl.Phase, crawl.Stride);
+        }
 
         for (int b = 0; b < _count; b++)
         {

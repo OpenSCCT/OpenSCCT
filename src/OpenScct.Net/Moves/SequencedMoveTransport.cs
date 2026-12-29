@@ -707,7 +707,7 @@ public sealed class SequencedMoveTransport : IMoveTransport
         // The pawn went on without input since that command: where it is now says nothing about the command. The next input
         // that is played or dropped carries the correction.
         bool correction = _applied != 0 && !_movedWithoutInput && ((_pawn.Location - reported).SizeSquared() >= MoveK.CorrectionErrorSquared ||
-            _pawn.Physics != MovePacking.DiversPhysics(_reportedDivers) || _pawn.ZoneConfig != MovePacking.DiversZone(_reportedDivers) ||
+            _pawn.Physics != MovePacking.DiversPhysics(_reportedDivers) || (_pawn.ZoneConfig & 3) != MovePacking.DiversZone(_reportedDivers) ||
             !ReferenceEquals(_pawn.Base, _reportedBase));
         b.Writer.WriteBit(correction);
         if (correction)

@@ -209,6 +209,7 @@ public partial class SBasePawn
             return false;
         }
 
+        SetCrawling(false);
         SBasePawn d = Defaults;
         float decal = ZCDecal[ZoneConfig * 4];
         float heightAdjust = d.CollisionHeight - CollisionHeight;
@@ -243,6 +244,7 @@ public partial class SBasePawn
             return;
         }
 
+        SetCrawling(false);
         SBasePawn d = Defaults;
         float decal = ZCDecal[ZoneConfig * 4];
         PrePivot = d.PrePivot;

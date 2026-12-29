@@ -61,6 +61,9 @@ public enum NavEdgeKind : byte
 
     /// <summary>Ride a lift to another floor (<see cref="NavLifts"/>). Added for a match, never stored.</summary>
     Lift = 16,
+
+    /// <summary>Crawl through the map's crawlspaces (<see cref="NavCrawls"/>, spies). Added for a match, never stored.</summary>
+    Crawl = 17,
 }
 
 /// <summary>A node: a floor point where the walker fits, standing or only crouched.</summary>

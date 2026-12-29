@@ -151,6 +151,7 @@ public static class PawnMovementAnimation
         pawn.IK_Type_LastTick = pawn.IK_Type;
         AimWeapon(pawn);
         ArmAim.Control(pawn, dt);
+        CrawlPose.Advance(pawn, dt);
     }
 
     /// <summary>
