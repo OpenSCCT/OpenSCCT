@@ -165,6 +165,10 @@
           "description": "uu from the floor to the ceiling. Default 80.",
           "type": "number",
           "minimum": 76
+        },
+        "bAnywhere": {
+          "description": "Spies crawl into every low opening of the map. The actor then marks no space of its own.",
+          "type": "boolean"
         }
       }
     },

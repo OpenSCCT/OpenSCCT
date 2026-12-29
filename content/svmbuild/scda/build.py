@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import math
+import re
 import shutil
 import time
 from collections import Counter
@@ -20,6 +21,7 @@ from ..hashing import sha256_file
 from ..writers import collision as C
 from ..writers.glb import pack_glb, ue_dirs_to_gltf, ue_points_to_gltf, ue_tris_to_gltf
 from . import lighting as L
+from .formats import body_shape
 from .materials import Look, Materials
 from .source import Actor, Install, MapSource, rotation_matrix
 
@@ -27,7 +29,11 @@ GENERATOR = "svmbuild.scda"
 GENERATOR_VERSION = 2
 SOLID = ("collideActors", "blockActors", "blockPlayers", "blockZeroExtent", "blockNonZeroExtent", "blockCamera")
 PF_INVISIBLE, PF_NOT_SOLID, PF_SEMISOLID, PF_BACKDROP, PF_PORTAL, PF_TWO_SIDED = 0x1, 0x8, 0x20, 0x80, 0x4000000, 0x100
-NO_SIMPLE_SHAPE, COLLISION_CONVEX, COLLISION_SOUP, VISUAL_CONVEX, VISUAL_SOUP, FORCED_VISUAL = range(6)
+PLANT = re.compile(r"plant|(?<![sn])tree|arbre|bush|buis|palm|ivy|lierre|liane|feuil|leaves|grass|herbe|flowers|hedge"
+                   r"|ban+an|bnan|pleureur|branch", re.I)
+LEAVES = re.compile(r"plante?\d", re.I)
+SURFACE_FLAGS = (("bClimbable", "climbable"), ("bNoSplitJump", "noSplitJump"), ("bNoStickyCam", "noStickyCam"))
+EVERYTHING = frozenset(("pawns", "bullets", "camera", "traces"))
 SKIP_DRAW = ("Ghost",)                          # hints for the original's training mode
 GLASS_HALF = (62.0, 53.33)                      # the client's SVitre pane, half width and half height at scale 1
 LONGEST_EDGE, SHORTEST_EDGE, STEP_SEEN, PASSES = 256.0, 36.0, 0.035, 3
@@ -94,6 +100,7 @@ class Builder:
         self.pieces: List[Piece] = []
         self.report: Dict[str, object] = {}
         self.exact: set = set()
+        self.headroom: list = []
         self.doors = {a.id: a for a in self.src.of("Door", "DoorSlave")}
 
     # -- geometry ------------------------------------------------------------------------------
@@ -492,6 +499,7 @@ class Builder:
         known = {a["id"] for a in gameplay["actors"]}
 
         def material(look: Look, flags=()) -> int:
+            flags = tuple(flags) + self._holds(look.source)
             k = (look.surface, flags, look.source)
             if k not in mats:
                 mats[k] = len(d.materials)
@@ -533,7 +541,7 @@ class Builder:
             for i in range(1, len(poly) - 1):
                 tris.append((k, k + i + 1, k + i) if flip else (k, k + i, k + i + 1))
                 mat.append(m)
-            pts.append(poly)
+            pts.append(lift_rims(poly, self.headroom))
             k += len(poly)
         lo, hi = np.concatenate(pts).min(0), np.concatenate(pts).max(0)
         add("worldBsp", np.concatenate(pts), np.array(tris), mat, None, which="worldBsp")
@@ -555,37 +563,30 @@ class Builder:
             if a.cls == "BreakableWindow":
                 self._pane(a, mesh, add, material)
                 continue
-            # 0, "no mesh collision", only says that there is no simpler shape: containers, stairs and floors have it.
-            how = mesh.props.get("m_eCollisionType", VISUAL_SOUP)   # the one value the files never store
             if not self._blocks(a):
                 count["passable"] += 1
                 continue
-            if how in (COLLISION_CONVEX, COLLISION_SOUP) and len(mesh.hull_tris) and a.id not in self.exact:
-                v, t, out = mesh.hull_verts, mesh.hull_tris, mesh.hull_planes[:, :3]
-                which = "simple"
-            else:
-                v, t, which = mesh.positions, mesh.pp_tris, "perPoly"
-                out = mesh.normals[t[:, :3]].sum(1) if len(t) else None
-            if not len(t):
-                continue
-            tri = t[:, :3]
-            g = np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]])
-            turned = np.einsum("ij,ij->", g, out) < 0
-            if turned != (np.prod(a.scale) < 0):
-                tri = tri[:, [0, 2, 1]]
             skins = a.skins
             names = [skins[i] if i < len(skins) and skins[i] else p for i, p in enumerate(mesh.materials)] or [None]
-            m = [material(self.materials.look(names[min(int(i), len(names) - 1)])) for i in t[:, 3]]
-            groups = [self.install.lets_through(names[min(int(i), len(names) - 1)]) for i in t[:, 3]]
-            v = a.apply(v)
-            for g in sorted(set(groups), key=sorted):
-                here = [i for i, x in enumerate(groups) if x == g]
-                flags = _flags(g)
-                if not flags:
-                    count["passable parts"] += 1
-                    continue
-                add("meshHull" if which == "simple" else "meshPoly", v, tri[here], [m[i] for i in here], a.id,
-                    which=which, flags=flags)
+            names += [b.material for b in mesh.bodies]      # the bodies' own materials, behind the mesh's
+            for which, v, t, out in _shapes(mesh, a.id in self.exact):
+                tri = t[:, :3]
+                g = np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]])
+                turned = np.einsum("ij,ij->", g, out) < 0
+                if turned != (np.prod(a.scale) < 0):
+                    tri = tri[:, [0, 2, 1]]
+                m = [material(self.materials.look(names[min(int(i), len(names) - 1)])) for i in t[:, 3]]
+                through = [self._through(a.mesh, x) for x in names]
+                groups = [through[min(int(i), len(names) - 1)] for i in t[:, 3]]
+                v = lift_rims(a.apply(v), self.headroom)
+                for g in sorted(set(groups), key=sorted):
+                    here = [i for i, x in enumerate(groups) if x == g]
+                    flags = _flags(g)
+                    if not flags:
+                        count["passable parts"] += 1
+                        continue
+                    add("meshHull" if which == "simple" else "meshPoly", v, tri[here], [m[i] for i in here], a.id,
+                        which=which, flags=flags)
 
         for a in gameplay["actors"]:
             p = a["props"]
@@ -604,6 +605,20 @@ class Builder:
         d.material_ext = [C.MaterialExt() for _ in d.materials]
         d.cylinder_ext = [C.CylinderExt() for _ in d.cylinders]
         return C.write_collision(d)
+
+    def _holds(self, material: Optional[str]) -> tuple:
+        """What the original says of a surface: spies climb it, or it takes no split jump or wall camera."""
+        try:
+            props = self.install.props(material)[1] if material else {}
+        except (KeyError, ValueError):
+            props = {}
+        return tuple(flag for name, flag in SURFACE_FLAGS if props.get(name))
+
+    def _through(self, mesh: str, material: Optional[str]) -> frozenset:
+        """What passes a part of a mesh: what its material says, and everything where the part is foliage."""
+        if material and "climbable" not in self._holds(material) and is_foliage(mesh, material, bool(self.install.props(material)[1].get("AlphaTest"))):
+            return EVERYTHING
+        return self.install.lets_through(material)
 
     @staticmethod
     def _blocks(a: Actor) -> bool:
@@ -667,6 +682,7 @@ class Builder:
                 add(a.id, "SBase.SAmmoStock", a.export, Location=xyz(a.location), Rotation=pyr(a.rotation),
                     fInteractionRadius=90.0, fInteractionHeight=60.0, Tag="SAmmoStock")
         self.report["objectives"] = add_objectives(self.src, recipe, add)
+        add("CrawlAnywhere", "Svm.CrawlSpace", bAnywhere=True)      # its spies crawl into every low opening
         for i, s in enumerate(recipe.get("crawl", [])):
             add(f"CrawlSpace{i}", "Svm.CrawlSpace", Location=xyz(s["at"]), Rotation=pyr((0, s["yaw"], 0)),
                 Length=float(s["length"]), Width=float(s["width"]), Height=float(s["height"]))
@@ -780,6 +796,7 @@ class Builder:
         t = time.time()
         said = lambda what: self.log(f"{self.name}: {what} ({time.time() - t:.0f} s)")  # noqa: E731
         self.exact = set(recipe.get("exact", []))       # meshes whose simple shape is not good enough here
+        self.headroom = recipe.get("headroom", [])      # ceiling rims a head catches on
         self.version = "1.2.0"
         self.gather()
         said(f"{len(self.instances)} pieces placed")
@@ -792,6 +809,9 @@ class Builder:
             drawn = Path(lit, "render")
             render = {f.relative_to(drawn).as_posix(): f.read_bytes() for f in sorted(drawn.rglob("*")) if f.is_file()}
             said(f"{len(render)} drawn files kept from {lit}")
+        from .fittings import furnish  # noqa: PLC0415
+        self.report["fittings"] = furnish(self.name, self.src, self.install, self.materials, render,
+                                          lambda w, mesh: self._pane_box(w, mesh)[0])
         gameplay = self.gameplay(recipe)
         collision = self.collision(gameplay)
         said("collision made")
@@ -829,6 +849,56 @@ DEFAULT_SETTINGS = {
 def messages(links) -> List[str]:
     """The names of the messages an actor sends (outX) or hears (inX)."""
     return [str(x.get("MsgName") if isinstance(x, dict) else x) for x in links or ()]
+
+
+def is_foliage(mesh: str, material: str, cut_out: bool) -> bool:
+    """Leaves, fronds, ivy, grass and hedges: nothing stops at them, while trunks, pots and soil stay solid.
+
+    The Red District marks its plants so in their physics materials. The other maps use the same palms, ivy and banana
+    plants with the default material, which stops everything. Leaves are cut-out materials (``cut_out``) on a plant; a
+    few plants have theirs modelled, in materials with the number of the plant in their names.
+    """
+    material = material.rsplit(".", 1)[-1]
+    return bool(cut_out and PLANT.search(mesh.rsplit(".", 1)[-1] + " " + material) or LEAVES.search(material))
+
+
+def _shapes(mesh, drawn_only: bool = False):
+    """What bodies and shots meet of a mesh: (set, corners, triangles, outward directions) for each shape it has.
+
+    The simple shape adds to the drawn triangles, it does not stand in for them. The steps of a stair let bodies pass
+    and an undrawn ramp in the simple shape carries them, while the landing beside the steps exists as a drawn floor
+    only. The simple shape of a walkway can be nothing but its railings. m_eCollisionType does not say which of the two
+    a mesh needs: stairs with a ramp are stored with 0, with 2 and without a value. Most meshes have boxes, capsules
+    and balls as well. The ramps of the Red District's stairs are boxes and nothing else.
+    """
+    if len(mesh.pp_tris):
+        yield "perPoly", mesh.positions, mesh.pp_tris, mesh.normals[mesh.pp_tris[:, :3]].sum(1)
+    if len(mesh.hull_tris) and not (drawn_only and len(mesh.pp_tris)):
+        yield "simple", mesh.hull_verts, mesh.hull_tris, mesh.hull_planes[:, :3]
+    if mesh.bodies and not (drawn_only and len(mesh.pp_tris)):
+        corners, tris, at = [], [], 0
+        for i, b in enumerate(mesh.bodies):
+            p, t = body_shape(b)
+            t = _outward(p, t)
+            corners.append(p)
+            tris.append(np.column_stack([t + at, np.full(len(t), max(1, len(mesh.materials)) + i)]))
+            at += len(p)
+        p, t = np.concatenate(corners), np.concatenate(tris)
+        yield "simple", p, t, np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+
+
+def lift_rims(poly: np.ndarray, rooms) -> np.ndarray:
+    """The polygon with its corners in a recipe's `headroom` boxes moved by the box's `by`.
+
+    The original's bodies are capsules. Their round heads slide past the rim of a ceiling over a stair. Ours are upright
+    cylinders and catch on it.
+    """
+    out = np.array(poly, dtype=float)
+    for r in rooms:
+        lo, hi = np.array(r["from"], float), np.array(r["to"], float)
+        inside = np.all((np.asarray(poly) >= np.minimum(lo, hi) - 1) & (np.asarray(poly) <= np.maximum(lo, hi) + 1), axis=1)
+        out[inside] += np.array(r["by"], float)
+    return out
 
 
 def _flags(through) -> tuple:

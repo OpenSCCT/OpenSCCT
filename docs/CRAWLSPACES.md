@@ -4,6 +4,10 @@ OpenSCCT addition. `Svm.CrawlSpace` is a map actor that marks a low space a spy 
 versus mode has this move and calls it HyperCrouch. A map without the actor plays exactly as before: the actor is the
 only thing that lets a pawn crawl.
 
+One actor with `"bAnywhere": true` lets spies crawl into every low opening of the map, as in *Double Agent*. It needs no
+place and no size. The openings are found from the walls while a spy pushes against one. Bots plan only through marked
+spaces, so mark the ones they should use as well.
+
 ## Map data
 
 One actor in `sim/gameplay.json` for each straight piece of crawlspace. It has no mesh and no collision of its own.

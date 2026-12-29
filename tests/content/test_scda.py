@@ -7,7 +7,9 @@ import pytest
 
 from svmbuild.scda import lighting as L
 from svmbuild.scda import objectives
-from svmbuild.scda.build import Builder, _flags, _outward, polygon_normal
+from svmbuild.scda.fittings import rope, ROPE_RADIUS
+from svmbuild.scda.formats import Body, body_shape
+from svmbuild.scda.build import Builder, _flags, _outward, _shapes, EVERYTHING, is_foliage, lift_rims, polygon_normal
 from svmbuild.scda.materials import Materials
 from svmbuild.scda.places import Columns, crawl_spaces, CROUCH, panel_spots, stands, USE_HEIGHT
 from svmbuild.scda.source import Install
@@ -247,3 +249,91 @@ def test_a_door_opens_for_mercenaries_and_for_who_hacks_its_panels():
     zone = [p for k, (_, p) in out.items() if "Zone1" in k]
     assert len(zone) == 2 and all(p["DetectedClass"] == {"$class": "SBase.SPawnAttaque"} and p["Event"] == tag for p in zone)
     assert b.report["doors"]["mercenaries only"] == ["Door2"]
+
+
+def test_a_simple_shape_adds_to_the_drawn_floor():
+    # A stair landing is drawn and nothing else; the undrawn ramp beside it is the simple shape and nothing else.
+    drawn = dict(positions=np.zeros((3, 3)), normals=np.tile([0.0, 0, 1], (3, 1)), pp_tris=np.array([[0, 1, 2, 0]]))
+    ramp = dict(hull_verts=np.zeros((3, 3)), hull_tris=np.array([[0, 1, 2, 0]]), hull_planes=np.array([[0.0, 0, 1, 0]]))
+    nothing = dict(positions=np.zeros((0, 3)), normals=np.zeros((0, 3)), pp_tris=np.zeros((0, 4), int),
+                   hull_verts=np.zeros((0, 3)), hull_tris=np.zeros((0, 4), int), hull_planes=np.zeros((0, 4)), bodies=[],
+                   materials=["steps"])
+    names = lambda exact=False, **parts: [x[0] for x in _shapes(SimpleNamespace(**(nothing | parts)), exact)]  # noqa: E731
+    assert names(**drawn, **ramp) == ["perPoly", "simple"]
+    assert names(**drawn) == ["perPoly"]
+    assert names(**ramp) == ["simple"]
+    assert names(exact=True, **drawn, **ramp) == ["perPoly"]
+    assert names(exact=True, **ramp) == ["simple"]
+
+
+def test_a_mesh_can_carry_boxes_capsules_and_balls():
+    # The ramp of the Red District's hall stairs: a flat box, turned to lie on the steps. It is drawn nowhere.
+    ramp = Body("box", (-157.21, 479.89, 208.59, 22.32, 40.59, 164.35, -0.7071, 0.0, 0.7071, 0.0094), -55)
+    pole = Body("capsule", (0, 0, 0, 0, 0, 0, 1, 100, 8), -1)
+    ball = Body("ball", (1, 2, 3, 20), -2)
+    for b, size in ((ramp, None), (pole, (16, 116, 16)), (ball, (40, 40, 40))):
+        p, t = body_shape(b)
+        t = _outward(p, t)
+        used = np.unique(t)
+        if size:
+            assert np.allclose(np.ptp(p[used], 0), size, atol=0.5)
+        volume = np.einsum("ij,ij->i", p[t[:, 0]], np.cross(p[t[:, 1]], p[t[:, 2]])).sum() / 6
+        assert volume > 0
+        edges = {(int(x[i]), int(x[(i + 1) % 3])) for x in t for i in range(3)}
+        ends = {tuple(np.round(p[a], 3)) + tuple(np.round(p[b], 3)) for a, b in edges}
+        assert all(e[3:] + e[:3] in ends for e in ends if e[3:] != e[:3])       # closed
+    mesh = SimpleNamespace(positions=np.zeros((0, 3)), normals=np.zeros((0, 3)), pp_tris=np.zeros((0, 4), int),
+                           hull_verts=np.zeros((0, 3)), hull_tris=np.zeros((0, 4), int), hull_planes=np.zeros((0, 4)),
+                           bodies=[ramp, pole], materials=["wood"])
+    (_, _, tris, _), = _shapes(mesh)
+    assert set(tris[:, 3]) == {1, 2}        # their own materials stand behind the mesh's
+
+
+@pytest.mark.parametrize("mesh, material, cut_out, foliage", [
+    ("FRQ02_STM.Vegetation.FRQ02_Bnannie", "FRQ02_TXT.v.FRQ02_FeuilleBananie", True, True),
+    ("FRQ02_STM.Vegetation.FRQ02_Bnannie", "FRQ02_TXT.v.FRQ02_TroncBananie", False, False),
+    ("FRQ02_STM.Vegetation.FRQ02_Palm01", "FRQ02_TXT.v.FRQ02_Palm01_BM", True, True),
+    ("FRQ02_STM.Vegetation.FRQ02_VerandaPlant04", "FRQ02_TXT.v.FRQ02_Plant06_BM", False, True),
+    ("KIN01_STM.Trees.KIN01_Hedge01", "KIN01_TXT.v.Mat_KIN01_Bush", True, True),
+    ("IND08_STM.Interior.plante01_IND04", "IND08_TXT.v.Mat_IND04_PotFleur", False, False),
+    ("IND03_MixSTM.a.IND03_Plant_B", "IND03_TXT.v.Mat_IND03_Terre", False, False),
+    ("FRQ02_STM.OutSide.FRQ02_FlowerBed01", "FRQ02_TXT.v.FRQ02_Grass01_BM", False, False),
+    ("FRQ02_STM.Light.FRQ02_LampStreet01", "FRQ02_TXT.v.FRQ02_Gate01_BM", True, False),
+    ("BLW_Anne_STM.Detention_N.DET_Fac_grillageEntree", "BLW_TXT.v.Mat_BLW_barreaux_MM", True, False),
+])
+def test_leaves_stop_nothing_and_trunks_do(mesh, material, cut_out, foliage):
+    assert is_foliage(mesh, material, cut_out) is foliage
+    assert _flags(EVERYTHING) == ()
+
+
+def test_climbing_surfaces_keep_their_mark_and_stay_solid():
+    b = Builder.__new__(Builder)
+    marks = {"T.Fence": {"bClimbable": True}, "T.Lierre_climb": {"bClimbable": 1, "AlphaTest": True},
+             "T.Lierre": {"AlphaTest": True}, "T.Warp": {"bNoStickyCam": True}}
+    b.install = SimpleNamespace(props=lambda p: ("", marks.get(p, {})), lets_through=lambda p: frozenset())
+    assert b._holds("T.Fence") == ("climbable",)
+    assert b._holds("T.Warp") == ("noStickyCam",)
+    assert b._holds(None) == ()
+    ivy = "FRQ02_STM.Vegetation.FRQ02_Lierre"
+    assert b._through(ivy, "T.Lierre") == EVERYTHING
+    assert b._through(ivy, "T.Lierre_climb") == frozenset()
+
+
+def test_a_ceiling_rim_moves_and_the_rest_stays():
+    poly = np.array([(0, 0, 100), (200, 0, 100), (200, 50, 100), (0, 50, 100)], float)
+    out = lift_rims(poly, [{"from": [200, 0, 100], "to": [200, 50, 100], "by": [-20, 0, 15]}])
+    assert out.tolist() == [[0, 0, 100], [180, 0, 115], [180, 50, 115], [0, 50, 100]]
+    assert lift_rims(poly, []).tolist() == poly.tolist()
+
+
+@pytest.mark.parametrize("end", [(300.0, 40.0, -80.0), (0.0, 0.0, 250.0)])
+def test_a_rope_runs_between_its_ends_and_faces_outwards(end):
+    a, b = np.array([10.0, 20.0, 30.0]), np.array([10.0, 20.0, 30.0]) + end
+    pos, nrm, uv, tris = rope(a, b)
+    along = (b - a) / np.linalg.norm(b - a)
+    off = pos - a - ((pos - a) @ along)[:, None] * along
+    assert np.allclose(np.linalg.norm(off, axis=1), ROPE_RADIUS)
+    assert np.allclose(sorted({round(float(v), 3) for v in (pos - a) @ along}), [0, np.linalg.norm(b - a)], atol=1e-3)
+    face = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
+    assert (np.einsum("ij,ij->i", face, off[tris].mean(1)) > 0).all()
+    assert len(uv) == len(nrm) == len(pos)

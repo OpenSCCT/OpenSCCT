@@ -39,8 +39,18 @@ textures, so name its folder with `--install` for those two. Enhanced has a diff
 
 ## What comes from the game
 
-- **Geometry, materials and collision.** Collision follows each mesh's own setting: its simple shape where it has one,
-  else its triangles. A collision type of 0 only says that there is no simple shape.
+- **Geometry, materials and collision.** A mesh blocks with its drawn triangles and with its simple shape, each part
+  filtered by its material. The simple shape is an addition: the steps of a stair let bodies pass and an undrawn ramp
+  carries them, while the landing is a drawn floor only. `m_eCollisionType` does not tell which of the two is needed.
+  A simple shape is made of convex bodies, boxes, capsules and balls (`body_shape` in `formats.py`). Many floors, stairs
+  and cabins consist of boxes alone.
+- **Plants.** Leaves, fronds, ivy, grass and hedges stop nothing. Trunks, pots and soil are solid. The Red District marks
+  its plants so itself; the other maps use the same plants without the mark (`is_foliage` in `build.py`). A plant whose
+  material the original marks as climbable stays solid.
+- **Fences.** A surface the original marks as climbable keeps the mark. A spy jumps on it, climbs over the top and lets go
+  on the far side.
+- **Windows and ropes.** The original draws the panes of its breakable windows and the ropes of its zip lines by itself.
+  `fittings.py` adds both to the drawn files, also when the light is kept from an earlier build (`--lit`).
 - **Lighting.** The files hold no baked light, and the ambient colour of every zone is black. The placed lights are all
   the light there is. The converter evaluates each of them with the program's own formulas, with the pictures that spots
   project and with their shadows. It bakes the sum into vertex colours and adds corners where light changes inside a
@@ -76,7 +86,8 @@ textures, so name its folder with `--install` for those two. Enhanced has a diff
 - **Disk Hunt.** Double Agent has no disks. Each map gets twelve, on floors a mercenary can walk to, as far apart as
   possible and away from the spawns. They hang on the mission itself, as in Chaos Theory's maps: the game
   counts and activates only those. Bots took five of them in one Hard round on Dawn Waves (2026-12-29).
-- **Crawlspaces.** Double Agent marks none: its spies crawl into any low opening. The converter's place finder looks for
+- **Crawlspaces.** Double Agent marks none: its spies crawl into any low opening. Each pack says so with `bAnywhere`
+  ([CRAWLSPACES.md](CRAWLSPACES.md)). Bots need marked ones, so the converter's place finder also looks for
   straight passages between 76 and 103 units high that save a detour, and writes them as `Svm.CrawlSpace`. A pack with
   crawlspaces has format 1.2. A wall across the way out rules a passage out. `MapCrawlSpaceTests` (with `SVM_REACH_MAPS`
   naming the maps) sends the crawling body through every one, both ways. Passages it finds shut are taken out of the
@@ -107,6 +118,7 @@ Convert the map once more afterwards. The finder leaves these keys as they are, 
 | `mercenaries`, `ammunition` | places that replace the original's: x, y, z, yaw |
 | `avoid` | where a reach test found that somebody cannot get to a disk: x, y, z and optionally a radius |
 | `exact` | actors that collide with their triangles, because their simple shape lacks a floor |
+| `headroom` | ceiling rims over a stair whose corners between `from` and `to` move by `by` in the collision. The original's bodies are capsules whose round heads slide past a rim. Ours are cylinders and catch on it |
 
 ## Pipes and ladders
 
@@ -129,6 +141,12 @@ dotnet test tests/OpenScct.Integration.Tests --filter "FullyQualifiedName~ClimbS
 ```
 
 The reports are in `local/test-results/climb` and `local/test-results/panels`.
+
+Three more checks run only when asked, with `SVM_CONTENT` set as above. Each names its switches in its own comment:
+
+- `StairWalkTests` walks both sides up and down the stairs of a map.
+- `PlaceWalkTests` walks a player along any points and says what stopped them. Use it for a report from a player.
+- `BotRouteProbeTests` plays matches and lists the places where bots get stuck.
 
 ## What is missing
 

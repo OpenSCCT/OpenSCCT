@@ -236,6 +236,18 @@ class Section:
 
 
 @dataclass
+class Body:
+    """A box, capsule or ball of a mesh's collision, in the mesh's space."""
+    kind: str
+    numbers: Tuple[float, ...]                          # capsule: centre, turn, length, radius; box: centre, half size, turn; ball: centre, radius
+    material_ref: int
+    material: Optional[str] = None                      # set by the caller
+
+
+BODIES = (("capsule", 9), ("box", 10), ("ball", 4))     # in the order a mesh lists them, with their numbers
+
+
+@dataclass
 class Mesh:
     name: str
     props: Dict[str, Any]
@@ -250,12 +262,68 @@ class Mesh:
     hull_planes: np.ndarray
     hull_tris: np.ndarray                               # (n, 4) corner indices into hull_verts, material
     materials: List[Optional[str]] = field(default_factory=list)   # set by the caller: material path per section
+    bodies: List["Body"] = field(default_factory=list)  # boxes, capsules and balls that collide with it
 
 
 def _u16(r) -> np.ndarray:
     v = _array(r, 1, np.uint16)[:, 0]
     r.i32()
     return v
+
+
+def _bodies(r, export) -> List[Body]:
+    """The boxes, capsules and balls of a mesh, behind the tree of its simple shape."""
+    for _ in range(r.compact()):                        # tree of the simple shape
+        for _ in range(4):
+            r.compact()
+        r.raw(4)
+    end = r.i32() - export.offset                       # a list with the place where it ends in front of it
+    if not r.tell() <= end <= export.size:
+        raise ScdaFormatError(f"{export.name}: the collision bodies are not where they should be")
+    r.seek(end)
+    _u16(r)
+    out = []
+    for kind, n in BODIES:
+        for _ in range(r.compact()):
+            out.append(Body(kind, struct.unpack(f"<{n}f", r.raw(4 * n)), r.compact()))
+            r.i32()
+    turns = [b.numbers[3:7] if b.kind == "capsule" else b.numbers[6:] for b in out if b.kind != "ball"]
+    if any(abs(sum(x * x for x in q) - 1) > 0.02 for q in turns):
+        raise ScdaFormatError(f"{export.name}: a collision body has no proper turn")
+    return out
+
+
+def body_shape(b: Body) -> Tuple[np.ndarray, np.ndarray]:
+    """Corners and triangles of a collision body, wound outward or inward throughout."""
+    n = b.numbers
+    if b.kind == "box":
+        p = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]) * np.array(n[3:6])
+        q = np.array([(0, 1, 3), (0, 3, 2), (4, 7, 5), (4, 6, 7), (0, 5, 1), (0, 4, 5), (2, 3, 7), (2, 7, 6),
+                      (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)])
+        return p @ _turn(n[6:]).T + np.array(n[:3]), q
+    half, radius, turn = (n[7] / 2, n[8], _turn(n[3:7])) if b.kind == "capsule" else (0.0, n[3], np.eye(3))
+    sides = 8 if radius < 12 else 12
+    rings = [(-half - radius, 0.0), (-half - radius * 0.7071, radius * 0.7071), (-half, radius)]
+    rings += ([(half, radius)] if half else []) + [(half + radius * 0.7071, radius * 0.7071), (half + radius, 0.0)]
+    a = np.arange(sides) * 2 * np.pi / sides
+    p = np.array([[rad * np.cos(t), y, rad * np.sin(t)] for y, rad in rings for t in a])    # a capsule lies along Y
+    q = []
+    for k in range(len(rings) - 1):
+        for i in range(sides):
+            j = (i + 1) % sides
+            c = (k * sides + i, k * sides + j, k * sides + sides + i, k * sides + sides + j)
+            if rings[k][1]:
+                q.append((c[0], c[1], c[3] if rings[k + 1][1] else c[2]))
+            if rings[k + 1][1]:
+                q.append((c[0], c[3], c[2]))
+    return p @ turn.T + np.array(n[:3]), np.array(q)
+
+
+def _turn(q) -> np.ndarray:
+    x, y, z, w = q
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                     [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
 
 
 def read_mesh(pkg, export) -> Mesh:
@@ -293,8 +361,9 @@ def read_mesh(pkg, export) -> Mesh:
     r.i32()
     hp = _array(r, 4, np.float32)
     ht = _array(r, 4, np.uint16).astype(np.int64)
-    # The hull tree, the editor's triangle lists and two integers follow. Nothing here needs them.
+    bodies = _bodies(r, export)                         # the editor's triangle lists follow; nothing here needs them
     if (len(pp) and pp[:, :3].max() >= len(v)) or (len(ht) and ht[:, :3].max() >= len(hv)) or len(hp) != len(ht):
         raise ScdaFormatError(f"{export.name}: collision triangles outside their vertices")
     return Mesh(export.name, props, sections, v[:, :3].copy(), v[:, 3:6].copy(),
-                colors if len(colors) == len(v) else None, uvs, indices, pp, hv[:, :3].copy(), hp, ht)
+                colors if len(colors) == len(v) else None, uvs, indices, pp, hv[:, :3].copy(), hp, ht,
+                bodies=bodies)

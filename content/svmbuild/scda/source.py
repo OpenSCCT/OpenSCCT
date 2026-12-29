@@ -193,6 +193,8 @@ class Install:
                     mesh = F.read_mesh(*hit)
                     pkg = hit[0]
                     mesh.materials = [self._ref(pkg, m.get("Material", 0)) for m in mesh.props.get("Materials", [])]
+                    for b in mesh.bodies:
+                        b.material = self._ref(pkg, b.material_ref)
                 except (ValueError, IndexError, F.ScdaFormatError):
                     mesh = None
             self._meshes[key] = mesh
