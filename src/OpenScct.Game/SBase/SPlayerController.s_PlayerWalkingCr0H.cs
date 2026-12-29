@@ -72,6 +72,9 @@ public partial class SPlayerController
 
         public override bool CanUncrouchAndUndraw(SPlayerController self) => !Crawls(self) && base.CanUncrouchAndUndraw(self);
 
+        // No room to be thrown: a blast kills him where he lies.
+        public override bool CanBeBlasted(SPlayerController self, FVector Momentum) => !Crawls(self) && base.CanBeBlasted(self, Momentum);
+
         public override bool CanElbowShock(SPlayerController self) => !Crawls(self) && base.CanElbowShock(self);
     }
 }

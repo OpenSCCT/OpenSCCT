@@ -126,6 +126,28 @@ public sealed class CrawlSpaceTests
         Assert.True(rig.Pawn.Location.Y > Half + 35f && !rig.Pawn.IsCrawling, $"at {rig.Pawn.Location} in {rig.Controller.GetStateName()}");
     }
 
+    [Theory]
+    [InlineData(SDamageType.SDamage_Charged)]
+    [InlineData(SDamageType.SDamage_Explosion)]
+    public void ADeathInsideLeavesTheBodyInside(SDamageType type)
+    {
+        PawnRig rig = Scene();
+        rig.SetCrouched(true);
+        for (int i = 0; i < 600 && rig.Pawn.Location.Y < 0f; i++) rig.Step(Push());
+        rig.Controller.fSpawnProtectionEnd = 0f;
+        SGamePlayObject blast = rig.Level.SpawnActor(new SGamePlayObject
+        {
+            bNoDelete = false, bDamageable = true, HitPoints = 1, bCanDamageActor = true,
+            DamageActorRange = 500, DamageActorPoints = 600, DamageActorType = type,
+        }, rig.Pawn.Location - V(0f, 60f, 0f), default)!;
+        blast.eventTakeDamage(1, null, blast.Location, default, SDamageType.SDTBase);
+        Assert.True(rig.Pawn.Health <= 0, $"{rig.Pawn.Health} in {rig.Controller.GetStateName()} {rig.Pawn.Physics} at {rig.Pawn.Location} half height {rig.Pawn.CollisionHeight} blast {blast.bAlreadyDestroyed}");
+        float highest = 0f;
+        Run(rig, 6f, default, () => highest = MathF.Max(highest, rig.Pawn.Location.Z + rig.Pawn.CollisionHeight));
+        Assert.True(highest <= 80.5f && MathF.Abs(rig.Pawn.Location.Y) < Half,
+            $"top {highest}, at {rig.Pawn.Location} half height {rig.Pawn.CollisionHeight} in {rig.Controller.GetStateName()} {rig.Pawn.Physics}");
+    }
+
     [Fact]
     public void ABotRoutesAndCrawlsThrough()
     {

@@ -42,13 +42,14 @@ Only values that differ from the defaults need to be written. A map with the act
 - **Width: 72 or more** for a space along a map axis. The body is a 70 uu wide box that never turns, so a space at 45
   degrees needs about 102.
 - **The mouths are the box's two end faces.** Put them level with the wall the opening is in, or up to 16 uu outside
-  it. A box that ends deeper than that inside the wall is not found from outside.
+  it. A box that ends more than about 14 uu inside the wall is not found from outside.
+- **A spy beside the opening** is slid in line with it at 120 uu a second while he pushes against the wall.
 - **Outside each mouth** a crouched spy needs floor within a step (35 uu) of the crawlspace's floor and room to
   stand there: 70 by 70 uu, 100 high.
 - **Corners and long ducts** take one actor per straight piece. The boxes must touch or overlap. The spy crawls until
   he is outside all of them.
 - **Slopes** are not described. A step of up to 35 uu inside is climbed when the ceiling leaves room above it.
-- A length below 32, a width below 70 or a height below 76 is ignored with a warning in the log.
+- A length below 32, a width below 70 or a height below 76 is ignored. The editor reports it.
 
 ## Play
 
@@ -65,7 +66,8 @@ Only values that differ from the defaults need to be written. A map with the act
 | Speed | 110 uu a second | ours: the original takes it from its animations |
 | Leaving | by himself into a crouch, outside every box and as soon as the crouched body fits | decoded, apart from the box |
 | Jump, roll, weapon, gadget, use, grab, back to wall | none while crawling | decoded |
-| Camera | 70 uu behind | decoded |
+| Camera | 70 uu behind | decoded. The original also limits the pitch (-4500 to 3000), which is not done here |
+| Pose | hands and knees, laid over the crouched animations. The hit zones follow it | ours |
 
 Double Agent places nothing in the map: every low opening can be crawled into. OpenSCCT asks for the actor, because
 its maps were built for spies who cannot crawl and some low gaps would open ways their authors closed.
@@ -75,7 +77,7 @@ While he crawls:
 - He cannot stand up or crouch higher. The crouch key keeps its meaning for when he is out.
 - Bullets, sticky cameras, gas, flashes and explosions reach him as they reach anybody, by collision.
 - A stun, a shock or gas takes effect where he lies. He keeps the low body and crawls on afterwards.
-- A death inside leaves the body inside.
+- A death inside leaves the body inside. An explosion does not throw him.
 - He cannot be grabbed and cannot grab.
 - Mercenaries never enter. They can shoot and throw into the mouths.
 
