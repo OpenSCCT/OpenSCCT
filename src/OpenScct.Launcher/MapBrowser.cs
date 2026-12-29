@@ -56,6 +56,7 @@ internal sealed class MapBrowser : TableLayoutPanel
 
     private readonly CancellationTokenSource _closing = new();
     private readonly List<ContentMap> _queue = [];
+    private bool _removing;
     private List<MapEntry> _all = [];
     private ContentIndex? _index;
     private ContentMap? _current;
@@ -187,7 +188,7 @@ internal sealed class MapBrowser : TableLayoutPanel
             else Enqueue([entry]);
         };
         _download.Click += (_, _) => Enqueue(_grid.Selected);
-        _remove.Click += (_, _) => RemoveSelected();
+        _remove.Click += async (_, _) => await RemoveSelectedAsync();
         _updateAll.Click += (_, _) => Enqueue(_all.Where(e => e.State == MapState.UpdateAvailable));
         _refresh.Click += async (_, _) => await LoadIndexAsync();
         _stop.Click += (_, _) => Stop();
@@ -250,7 +251,7 @@ internal sealed class MapBrowser : TableLayoutPanel
         foreach (ContentMap map in _index?.PlayableMaps().Where(m => IncludeMap(m.Code)) ?? [])
         {
             packs.Remove(map.Code, out InstalledContent? pack);
-            all.Add(new MapEntry(map, pack, pack is null ? MapState.Available : _store.Has(map) ? MapState.Downloaded : MapState.UpdateAvailable));
+            all.Add(new MapEntry(map, pack, pack is null ? MapState.Available : _store.Has(map, pack) ? MapState.Downloaded : MapState.UpdateAvailable));
         }
         // Downloaded packs the catalogue no longer lists (or before it has loaded), so they can still be removed.
         all.AddRange(packs.Values.Select(p => new MapEntry(null, p, MapState.Unlisted)));
@@ -472,7 +473,7 @@ internal sealed class MapBrowser : TableLayoutPanel
 
     private void Enqueue(IEnumerable<MapEntry> entries)
     {
-        if (_work is { IsCancellationRequested: true } || (!Busy && !CanChangeContent())) return;
+        if (_removing || _work is { IsCancellationRequested: true } || (!Busy && !CanChangeContent())) return;
         List<ContentMap> maps = entries.Where(e => e.CanDownload).Select(e => e.Map!).ToList();
         if (maps.Count == 0) return;
         _queue.AddRange(maps);
@@ -494,24 +495,40 @@ internal sealed class MapBrowser : TableLayoutPanel
     private async Task DownloadQueueAsync()
     {
         int done = 0;
-        string last = string.Empty;
+        string last = string.Empty, ready = string.Empty;
+        var failed = new List<(string Title, string Reason)>();
         await RunAsync(async cancel =>
         {
             while (_queue.Count > 0)
             {
                 cancel.ThrowIfCancellationRequested();
-                EnsureContentFree();
+                await EnsureContentFreeAsync();
+                if (_queue.Count == 0) break;
                 ContentMap map = _queue[0];
                 _queue.RemoveAt(0);
                 _current = map;
                 _currentFraction = 0;
                 last = MapEntry.CleanTitle(map.DisplayTitle);
                 Rescan();
-                await _store.InstallMapAsync(map, ContentKind.Full, Progress(map, last), cancel);
-                done++;
+                Progress<PackProgress> progress = Progress(map, last);
+                try
+                {
+                    // Reading, hashing and moving files stay off the window's thread.
+                    await Task.Run(() => _store.InstallMapAsync(map, ContentKind.Full, progress, cancel), cancel);
+                    done++;
+                    ready = last;
+                }
+                catch (Exception ex) when (IsContentError(ex) && !Offline(ex))
+                {
+                    // This map only: the others still come.
+                    failed.Add((last, ex.Message));
+                }
                 _current = null;
             }
-            SetStatus((done == 1 ? last + " is" : $"{done} maps are") + " downloaded and ready to play.", Theme.Accent);
+            string good = done == 0 ? string.Empty : (done == 1 ? ready + " is" : $"{done} maps are") + " downloaded and ready to play. ";
+            if (failed.Count == 0) SetStatus(good.TrimEnd(), Theme.Accent);
+            else SetStatus(good + (failed.Count == 1 ? failed[0].Title : string.Join(", ", failed.Select(f => f.Title))) +
+                " could not be downloaded. " + string.Join(" ", failed.Select(f => f.Reason).Distinct()), Theme.Error);
         });
     }
 
@@ -525,7 +542,7 @@ internal sealed class MapBrowser : TableLayoutPanel
             if (IsDisposed || !ReferenceEquals(_current, map) || _work is not { IsCancellationRequested: false }) return;
             _currentFraction = _progress.Fraction = p.Total > 0 ? (double)p.Received / p.Total : 1;
             MarkActivity();
-            _grid.Invalidate();
+            _grid.InvalidateEntry(map.Code);
             string waiting = _queue.Count > 0 ? $"  ·  {_queue.Count} waiting" : string.Empty;
             SetStatus((p.Extracting ? $"Installing {title}" : $"Downloading {title}: {Mb(p.Received)} of {Mb(p.Total)}") + waiting, Theme.Muted);
         });
@@ -566,28 +583,39 @@ internal sealed class MapBrowser : TableLayoutPanel
     }
 
     private static bool IsContentError(Exception ex) => ex is HttpRequestException or IOException or UnauthorizedAccessException
-        or InvalidDataException or System.Text.Json.JsonException;
+        or InvalidDataException or InvalidOperationException or System.Text.Json.JsonException;
 
-    private void RemoveSelected()
+    /// <summary>No server was reached, so the next map would fail the same way.</summary>
+    private static bool Offline(Exception ex) => (ex as HttpRequestException ?? ex.InnerException as HttpRequestException) is { StatusCode: null };
+
+    private async Task RemoveSelectedAsync()
     {
-        if (Busy || !CanChangeContent()) return;
+        if (Busy || _removing || !CanChangeContent()) return;
         List<MapEntry> entries = _grid.Selected.Where(e => e.Pack is not null).ToList();
         if (entries.Count == 0) return;
         string what = entries.Count == 1 ? entries[0].Title : $"{entries.Count} maps";
         if (MessageBox.Show(FindForm(), $"Delete {what} from this PC?", "Remove maps", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
+        _removing = true;
+        SetStatus($"Removing {what}…", Theme.Muted);
         try
         {
-            foreach (MapEntry entry in entries)
+            await EnsureContentFreeAsync();
+            await Task.Run(() =>
             {
-                EnsureContentFree();
-                _store.RemoveMap(entry.Pack!.Code);
-            }
+                foreach (MapEntry entry in entries) _store.RemoveMap(entry.Pack!.Code);
+            });
+            if (IsDisposed) return;
             SetStatus($"Removed {what}.", Theme.Accent);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
+            if (IsDisposed) return;
             SetStatus("Could not remove: " + ex.Message, Theme.Error);
+        }
+        finally
+        {
+            _removing = false;
         }
         Rescan();
     }
@@ -606,7 +634,7 @@ internal sealed class MapBrowser : TableLayoutPanel
 
     private void SetStatus(string text, Color color)
     {
-        _status.Text = text;
+        if (_status.Text != text) _status.Text = text;
         _status.ForeColor = Theme.Map(color, _palette);
     }
 
@@ -619,9 +647,10 @@ internal sealed class MapBrowser : TableLayoutPanel
         return false;
     }
 
-    private void EnsureContentFree()
+    /// <summary>Looks at the running programs, which takes a moment, without holding up the window.</summary>
+    private async Task EnsureContentFreeAsync()
     {
-        if (_sharedContentInUse?.Invoke() == true) throw new IOException(ContentBusyMessage);
+        if (_sharedContentInUse is { } inUse && await Task.Run(inUse)) throw new IOException(ContentBusyMessage);
     }
 
     internal static string Mb(long bytes) => (bytes / (1024.0 * 1024.0)).ToString(bytes < 10 * 1024 * 1024 ? "0.0" : "0", CultureInfo.CurrentCulture) + " MB";

@@ -115,6 +115,8 @@ public sealed partial class EditorService
 
     internal static bool RunningIn(string folder, Func<int, string, bool>? ignore = null)
     {
+        // Reading the path of every process takes about a tenth of a second, and nothing runs in a folder that is not there.
+        if (!Directory.Exists(folder)) return false;
         string root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         foreach (Process process in Process.GetProcesses())
         {

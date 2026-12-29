@@ -5,6 +5,7 @@
     <RootNamespace>OpenScct.Maps</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="OpenScct.Launcher.Tests" />
     <EmbeddedResource Include="../../shared/SteamVersusMaps.txt" LogicalName="SteamVersusMaps.txt" />
   </ItemGroup>
 </Project>

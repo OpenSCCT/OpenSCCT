@@ -360,11 +360,21 @@ internal sealed class LauncherController : IDisposable
     public async Task DownloadMapsAsync(IEnumerable<ContentMap> maps, CancellationToken cancel)
     {
         if (GameRunning) throw new InvalidOperationException("Close OpenSCCT before changing its downloaded maps.");
+        var failed = new List<string>();
         foreach (ContentMap map in maps)
         {
             if (SteamVersusMaps.Contains(map.Code)) throw new InvalidOperationException($"{map.Code} comes with the game files. Download them again in Settings.");
-            await Packs.InstallMapAsync(map, ContentKind.Full, PackReporter(map.DisplayTitle), cancel);
+            try
+            {
+                await Packs.InstallMapAsync(map, ContentKind.Full, PackReporter(map.DisplayTitle), cancel);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException)
+            {
+                // This map only: the others still come.
+                failed.Add($"{map.DisplayTitle}: {ex.Message}");
+            }
         }
+        if (failed.Count > 0) throw new IOException("Not every map could be installed. " + string.Join(" ", failed));
         Report("Selected maps installed.");
     }
 

@@ -323,6 +323,12 @@ internal sealed class MapGrid : Control
         SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Repaints one map's card (a download's progress).</summary>
+    public void InvalidateEntry(string code)
+    {
+        if (IndexOf(code) is >= 0 and var index) Invalidate(Rectangle.Inflate(CardBounds(index), 2, 2));
+    }
+
     /// <summary>Selects one map and scrolls to it; null clears the selection. False when the map is not shown.</summary>
     public bool Select(string? code)
     {

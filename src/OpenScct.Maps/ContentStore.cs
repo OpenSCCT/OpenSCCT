@@ -122,7 +122,23 @@ public sealed partial class ContentStore
     public bool Has(ContentMap map, ContentKind kind = ContentKind.Full)
     {
         ArgumentNullException.ThrowIfNull(map);
-        if (InstalledMap(map.Code) is not { } c || c.Kind != ContentKind.Full && kind == ContentKind.Full) return false;
+        return InstalledMap(map.Code) is { } c && IsCurrent(c, map, kind);
+    }
+
+    /// <summary>
+    /// <see cref="Has"/> for an entry already read from <see cref="Installed"/>: a list of maps is compared without
+    /// reading the file once a map.
+    /// </summary>
+    public bool Has(ContentMap map, InstalledContent entry)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        ArgumentNullException.ThrowIfNull(entry);
+        return IsCurrent(entry, map, ContentKind.Full) && File.Exists(Path.Combine(SvMapRoot, entry.Code, "manifest.json"));
+    }
+
+    private static bool IsCurrent(InstalledContent c, ContentMap map, ContentKind kind)
+    {
+        if (c.Kind != ContentKind.Full && kind == ContentKind.Full) return false;
         if (string.Equals(c.Sha256, map.FullInstallHash, StringComparison.OrdinalIgnoreCase)) return true;
         // Gameplay compatibility does not imply current visuals/audio: a full pack can change without changing
         // the multiplayer ContentHash. Only a simulation-only request may reuse that compatible older install.
@@ -210,6 +226,7 @@ public sealed partial class ContentStore
                 return already;
             }
 
+            CleanLeftovers();
             CheckLocalMap(map.Code);
             string stage = Staging("map-" + map.Code);
             try
@@ -318,11 +335,11 @@ public sealed partial class ContentStore
         if (Directory.Exists(to))
         {
             aside = Staging("old-shared-" + Path.GetFileName(to));
-            Directory.Move(to, aside);
+            MoveInUse(to, aside, "The shared game files are");
         }
         try
         {
-            Directory.Move(from, to);
+            MoveInUse(from, to, "The new shared game files are");
         }
         catch
         {
@@ -377,7 +394,10 @@ public sealed partial class ContentStore
         Installed().Any(c => c.IsShared && string.Equals(c.Code, pack.Id, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(c.Sha256, pack.Download.Sha256, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Removes an installed map (its folder and its entry).</summary>
+    /// <summary>
+    /// Removes an installed map (its folder and its entry). A map with a file open somewhere stays whole, with its
+    /// entry, and an <see cref="IOException"/> says so.
+    /// </summary>
     public void RemoveMap(string code)
     {
         if (!ContentIndex.IsSafeCode(code))
@@ -385,14 +405,35 @@ public sealed partial class ContentStore
             return;
         }
 
-        using var lease = LockLibrary();
-        TryDeleteDirectory(Path.Combine(SvMapRoot, code));
-        lock (_gate)
+        string? gone = null;
+        using (LockLibrary())
         {
-            List<InstalledContent> list = ReadInstalled();
-            list.RemoveAll(c => !c.IsShared && string.Equals(c.Code, code, StringComparison.OrdinalIgnoreCase));
-            WriteInstalled(list);
+            string folder = Path.Combine(SvMapRoot, code);
+            if (Directory.Exists(folder))
+            {
+                // Moved first: a folder in use refuses the move as a whole instead of being half deleted, which left a
+                // folder without an entry that no later download could replace.
+                gone = Staging("removed-" + code);
+                MoveInUse(folder, gone, $"The map {code} is");
+            }
+
+            try
+            {
+                lock (_gate)
+                {
+                    List<InstalledContent> list = ReadInstalled(strict: true);
+                    list.RemoveAll(c => !c.IsShared && string.Equals(c.Code, code, StringComparison.OrdinalIgnoreCase));
+                    WriteInstalled(list);
+                }
+            }
+            catch
+            {
+                if (gone is not null) Directory.Move(gone, folder);
+                throw;
+            }
         }
+
+        if (gone is not null) TryDeleteDirectory(gone);
     }
 
     /// <summary>The installed maps' folders and how much room they take. Maps put there by hand are not counted.</summary>
@@ -411,7 +452,7 @@ public sealed partial class ContentStore
         int inUse = 0;
         lock (_gate)
         {
-            List<InstalledContent> list = ReadInstalled();
+            List<InstalledContent> list = ReadInstalled(strict: true);
             foreach (InstalledContent entry in list.Where(c => Clears(c, keep)))
             {
                 string folder = Path.Combine(SvMapRoot, entry.Code);
@@ -474,58 +515,6 @@ public sealed partial class ContentStore
             }
 
             return s;
-        }
-    }
-
-    /// <summary>Downloads an archive to downloads/, checking its size as it comes and its SHA-256 at the end.</summary>
-    private async Task<string> DownloadAsync(ContentDownload download, IProgress<PackProgress>? progress, CancellationToken cancel)
-    {
-        string dir = Path.Combine(Root, "downloads");
-        Directory.CreateDirectory(dir);
-        string target = Path.Combine(dir, download.Sha256 + "-" + Guid.NewGuid().ToString("N")[..8] + ".zip");
-        try
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, download.Url);
-            request.Headers.UserAgent.ParseAdd("OpenSCCT");
-            using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            await using Stream input = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
-            using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            await using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 256 * 1024, useAsync: true))
-            {
-                byte[] buffer = new byte[256 * 1024];
-                long length = 0;
-                int read;
-                while ((read = await input.ReadAsync(buffer, cancel).ConfigureAwait(false)) != 0)
-                {
-                    length += read;
-                    if (length > download.Size)
-                    {
-                        throw new InvalidDataException("The download is larger than the map list says.");
-                    }
-
-                    sha.AppendData(buffer, 0, read);
-                    await output.WriteAsync(buffer.AsMemory(0, read), cancel).ConfigureAwait(false);
-                    progress?.Report(new PackProgress(length, download.Size, false));
-                }
-
-                if (length != download.Size)
-                {
-                    throw new InvalidDataException("The download did not complete.");
-                }
-            }
-
-            if (!string.Equals(Convert.ToHexStringLower(sha.GetHashAndReset()), download.Sha256, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidDataException("The download does not match the map list (damaged download).");
-            }
-
-            return target;
-        }
-        catch
-        {
-            TryDelete(target);
-            throw;
         }
     }
 
@@ -623,13 +612,89 @@ public sealed partial class ContentStore
     private FileStream LockLibrary()
     {
         Directory.CreateDirectory(Root);
-        return new FileStream(Path.Combine(Root, ".install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        string file = Path.Combine(Root, ".install.lock");
+        return Patiently(() => new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None),
+            "Another OpenSCCT program is changing the maps right now. Try again in a moment.");
     }
+
+    /// <summary>The waits between tries at a file something else has open (a virus scanner lets go within moments).</summary>
+    private static readonly int[] BusyFileWaits = [50, 100, 200, 400, 750];
+
+    /// <summary>Runs <paramref name="work"/>, again after a moment while a file is in use, then fails with <paramref name="problem"/>.</summary>
+    private static T Patiently<T>(Func<T> work, string problem)
+    {
+        for (int i = 0; ; i++)
+        {
+            try
+            {
+                return work();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                if (i >= BusyFileWaits.Length) throw new IOException(problem, e);
+                Thread.Sleep(BusyFileWaits[i]);
+            }
+        }
+    }
+
+    /// <summary>Moves a folder that something may have open. <paramref name="what"/> starts the message: "The map X is".</summary>
+    private static void MoveInUse(string from, string to, string what) => Patiently(() =>
+    {
+        Directory.Move(from, to);
+        return true;
+    }, what + " in use by another program, so nothing was changed. Close the game, the Editor and any folder window or program that has the files open, then try again.");
 
     private void CheckLocalMap(string code)
     {
-        if (Directory.Exists(Path.Combine(SvMapRoot, code)) && InstalledMap(code) is null)
+        string folder = Path.Combine(SvMapRoot, code);
+        if (Directory.Exists(folder) && InstalledMap(code) is null && IsWhole(folder))
             throw new InvalidOperationException($"A local map already uses {code}. Move or rename your copy before installing a community version.");
+    }
+
+    /// <summary>
+    /// The folder has its manifest and every file it lists. One that does not is what an interrupted delete left of a
+    /// map: no program can play it, and a new download takes its place (it is kept under replaced/, in case it was
+    /// somebody's own unfinished map after all).
+    /// </summary>
+    private static bool IsWhole(string folder)
+    {
+        string manifest = Path.Combine(folder, "manifest.json");
+        if (!File.Exists(manifest)) return false;
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(manifest));
+            return !doc.RootElement.TryGetProperty("files", out JsonElement files) || files.ValueKind != JsonValueKind.Object ||
+                files.EnumerateObject().All(f => File.Exists(Path.Combine(folder, f.Name)));
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return true; // Not ours to judge: it stays.
+        }
+    }
+
+    /// <summary>
+    /// Deletes what earlier runs could not: replaced and removed maps that were still open, and downloads nobody came
+    /// back for. Another program's install may be using fresh ones, so only what is older than a day goes.
+    /// </summary>
+    private void CleanLeftovers()
+    {
+        DateTime old = DateTime.UtcNow.AddDays(-1);
+        try
+        {
+            // A map just moved aside keeps its old dates: the lock says that nobody is between two moves.
+            using var lease = LockLibrary();
+            string staging = Path.Combine(Root, ".staging"), downloads = Path.Combine(Root, "downloads");
+            if (Directory.Exists(staging))
+                foreach (string dir in Directory.EnumerateDirectories(staging).ToList())
+                    if (Directory.GetCreationTimeUtc(dir) < old && Directory.GetLastWriteTimeUtc(dir) < old) TryDeleteDirectory(dir);
+            if (Directory.Exists(downloads))
+                foreach (string file in Directory.EnumerateFiles(downloads).ToList())
+                    if (File.GetLastWriteTimeUtc(file) < old.AddDays(-6)) TryDelete(file);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Left for the next cleanup.
+        }
     }
 
     private void PublishMap(string from, InstalledContent entry)
@@ -639,14 +704,17 @@ public sealed partial class ContentStore
         string to = Path.Combine(SvMapRoot, entry.Code);
         Directory.CreateDirectory(SvMapRoot);
         string? aside = null;
+        bool unlisted = false;
         if (Directory.Exists(to))
         {
-            aside = Staging("old-" + entry.Code);
-            Directory.Move(to, aside);
+            unlisted = InstalledMap(entry.Code) is null;
+            aside = unlisted ? Path.Combine(Root, "replaced", entry.Code + "-" + Guid.NewGuid().ToString("N")[..8]) : Staging("old-" + entry.Code);
+            Directory.CreateDirectory(Path.GetDirectoryName(aside)!);
+            MoveInUse(to, aside, $"The map {entry.Code} is");
         }
         try
         {
-            Directory.Move(from, to);
+            MoveInUse(from, to, $"The new copy of {entry.Code} is");
             try { Record(entry); }
             catch { Directory.Move(to, from); throw; }
         }
@@ -655,14 +723,14 @@ public sealed partial class ContentStore
             if (aside is not null) Directory.Move(aside, to);
             throw;
         }
-        if (aside is not null) TryDeleteDirectory(aside);
+        if (aside is not null && !unlisted) TryDeleteDirectory(aside);
     }
 
     private void Record(InstalledContent entry)
     {
         lock (_gate)
         {
-            List<InstalledContent> list = ReadInstalled();
+            List<InstalledContent> list = ReadInstalled(strict: true);
             list.RemoveAll(c => string.Equals(c.Id, entry.Id, StringComparison.OrdinalIgnoreCase) ||
                 (!c.IsShared && !entry.IsShared && string.Equals(c.Code, entry.Code, StringComparison.OrdinalIgnoreCase)));
             list.Add(entry);
@@ -670,7 +738,11 @@ public sealed partial class ContentStore
         }
     }
 
-    private List<InstalledContent> ReadInstalled()
+    /// <summary>
+    /// The entries. A file that cannot be read now counts as none, except for a change (<paramref name="strict"/>):
+    /// writing that back would forget every map.
+    /// </summary>
+    private List<InstalledContent> ReadInstalled(bool strict = false)
     {
         string file = Path.Combine(Root, InstalledFile);
         if (!File.Exists(file))
@@ -680,9 +752,11 @@ public sealed partial class ContentStore
 
         try
         {
-            return JsonSerializer.Deserialize<List<InstalledContent>>(File.ReadAllText(file), Json) ?? [];
+            string text = strict ? Patiently(() => File.ReadAllText(file), "The list of downloaded maps is in use by another program. Try again in a moment.")
+                : File.ReadAllText(file);
+            return JsonSerializer.Deserialize<List<InstalledContent>>(text, Json) ?? [];
         }
-        catch (Exception e) when (e is JsonException or IOException)
+        catch (Exception e) when (e is JsonException || !strict && e is (IOException or UnauthorizedAccessException))
         {
             return [];
         }
@@ -693,8 +767,13 @@ public sealed partial class ContentStore
         Directory.CreateDirectory(Root);
         string file = Path.Combine(Root, InstalledFile);
         string temp = file + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(list.OrderBy(c => c.Id, StringComparer.OrdinalIgnoreCase).ToList(), Json));
-        File.Move(temp, file, overwrite: true);
+        string text = JsonSerializer.Serialize(list.OrderBy(c => c.Id, StringComparer.OrdinalIgnoreCase).ToList(), Json);
+        Patiently(() =>
+        {
+            File.WriteAllText(temp, text);
+            File.Move(temp, file, overwrite: true);
+            return true;
+        }, "The list of downloaded maps could not be saved, because another program has it open. Try again in a moment.");
     }
 
     private static void TryDelete(string path)

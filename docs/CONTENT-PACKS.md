@@ -123,6 +123,12 @@ its multiplayer compatibility hash.
 | Game (launcher install) | `%LOCALAPPDATA%\OpenSCCT\packs` | `svmap/<code>/`, `shared/`, `installed.json`, `downloads/` |
 | Dedicated server | `<server>/packs` (or `--content-packs <dir>`) | the same |
 
+A map is replaced or removed by moving its folder first. A folder in use refuses that as a whole after about 1.5 s of
+tries, and the message says so: nothing is changed. A folder without an entry that lacks its manifest or a listed file is
+what an older version left of a map: a new download takes its place and the old folder goes to `replaced/`. A whole map
+without an entry is a player's own and is never touched. A download that breaks off is tried again up to four times and
+goes on where it stopped (`downloads/<sha256>.partial`), also after a restart. Parts nobody came back for go after a week.
+
 `installed.json` lists each installed pack: id, code, version, archive sha256, kind (`full` or `sim`) and when it was
 installed.
 
