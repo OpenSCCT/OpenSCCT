@@ -1,13 +1,17 @@
 """Double Agent converter: the parts that work without the game's files."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
 from svmbuild.scda import lighting as L
 from svmbuild.scda import objectives
 from svmbuild.scda.build import Builder, _flags, _outward, polygon_normal
+from svmbuild.scda.materials import Materials
 from svmbuild.scda.places import Columns, crawl_spaces, CROUCH, panel_spots, stands, USE_HEIGHT
 from svmbuild.scda.source import Install
+from svmbuild.sources.typedprops import Ref
 from svmbuild.svmap import derive_mission_tree
 from svmbuild.writers import collision as C
 
@@ -79,6 +83,17 @@ def test_a_polygon_that_starts_with_three_corners_on_a_line_still_has_a_side():
     wall = np.array([[0.0, 0, 0], [50, 0, 0], [100, 0, 0], [100, 80, 0], [0, 80, 0]])
     assert np.allclose(np.cross(wall[1] - wall[0], wall[2] - wall[0]), 0)
     assert polygon_normal(wall)[2] > 0 > polygon_normal(wall[::-1])[2]
+
+
+def test_a_decal_paints_in_its_own_colour_strength_and_scale(monkeypatch):
+    m = Materials.__new__(Materials)
+    asked = []
+    monkeypatch.setattr(m, "look", lambda path, decal: asked.append((path, decal)))
+    m.install = SimpleNamespace(props=lambda path: ("UVTransformScale2D", {"UScale": 2.0, "UOffset": 0.5}))
+    m.decal({"DiffuseAndMask": SimpleNamespace(path="A.B"), "DiffuseColor": {"R": 1, "G": 2, "B": 3}, "AlphaMultiplier": 180,
+             "TexCoordsTransformations": [Ref(0, "A.C", False, "A")]})
+    m.decal({"DiffuseAndMask": SimpleNamespace(path="A.B")})
+    assert asked == [("A.B", (1, 2, 3, 180, 0.5, 1.0, 0.5, 0.0)), ("A.B", (255, 255, 255, 255, 1.0, 1.0, 0.0, 0.0))]
 
 
 def test_a_low_hole_in_a_wall_is_found_as_a_crawlspace():

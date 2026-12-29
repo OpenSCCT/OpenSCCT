@@ -122,8 +122,7 @@ class Builder:
                 inst.mover = {"open": self._door_travel(a)}
             decal = None
             if a.cls == "SpecialDecalActor":
-                t = a.get("DiffuseAndMask")
-                decal = getattr(t, "path", None)
+                decal = self.materials.decal(a)
                 if not decal:
                     count["decal without picture"] += 1
                     continue
@@ -136,20 +135,21 @@ class Builder:
             number = len(self.instances)
             for i, s in enumerate(mesh.sections):
                 path = skins[i] if i < len(skins) and skins[i] else mesh.materials[i] if i < len(mesh.materials) else None
-                look = self.materials.look(decal, (decal, True)) if decal else self.materials.look(path)
+                look = decal or self.materials.look(path)
                 if look.hidden or not s.num_faces:
                     continue
                 tri = mesh.indices[s.first_index:s.first_index + 3 * s.num_faces].reshape(-1, 3)
                 used, inv = np.unique(tri, return_inverse=True)
                 tri = inv.reshape(-1, 3)
                 p, n = pos[used], nrm[used]
-                uv = mesh.uvs[min(look.uv_set, len(mesh.uvs) - 1)][used] * np.array(look.uv) if mesh.uvs else \
+                uv = mesh.uvs[min(look.uv_set, len(mesh.uvs) - 1)][used] * np.array(look.uv) + look.shift if mesh.uvs else \
                     np.zeros((len(used), 2))
                 if decal:
                     p = p + n * 0.6
                 inst.pieces.append(len(self.pieces))
                 self.pieces.append(Piece(number, look, p, n, uv, _faces_out(p, n, tri), zone[used],
-                                         not (look.unlit or a.sub("msDisplay", "bUnlit"))))
+                                         # Decals say bUnlit, but paint the surface below, which is lit.
+                                         not look.unlit and bool(decal or not a.sub("msDisplay", "bUnlit"))))
             if inst.pieces:
                 self.instances.append(inst)
                 count[a.cls] += 1

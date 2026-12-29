@@ -39,6 +39,7 @@ class Look:
     additive: bool = False
     two_sided: bool = False
     unlit: bool = False
+    shift: Tuple[float, float] = (0.0, 0.0)     # of the picture, after its scale
     glow: Optional[str] = None
     glow_mask: Optional[str] = None
     surface: int = 0
@@ -148,7 +149,8 @@ class Materials:
         return ((s.path or None) if isinstance(s, Ref) else None), 0
 
     def _coordinates(self, p: Dict[str, Any], index: int) -> Tuple[int, Tuple[float, float]]:
-        """(source, static scale) of a texture coordinate slot."""
+        """(source, static scale) of a texture coordinate slot. A transform's scale is the size of the picture, so the
+        coordinates are divided by it: USS Wisdom's level signs pick one quarter of their sheet with a scale of 2."""
         slots = p.get("Texture2DCoordinates") or []
         if index >= len(slots):
             return 0, (1.0, 1.0)
@@ -157,8 +159,8 @@ class Materials:
         for t in s.get("Transformations") or []:
             cls, q = self.install.props(t.path if isinstance(t, Ref) else None)
             if "Scale2D" in cls:
-                u *= float(q.get("UScale", 1.0) if not isinstance(q.get("UScale"), dict) else 1.0)
-                v *= float(q.get("VScale", 1.0) if not isinstance(q.get("VScale"), dict) else 1.0)
+                u /= float(q.get("UScale", 1.0) if not isinstance(q.get("UScale"), dict) else 1.0)
+                v /= float(q.get("VScale", 1.0) if not isinstance(q.get("VScale"), dict) else 1.0)
         return int(s.get("Source", 0)), (u, v)
 
     def _fit(self, img: Optional[np.ndarray], shape) -> Optional[np.ndarray]:
@@ -167,15 +169,32 @@ class Materials:
         im = Image.fromarray((img * 255 + 0.5).astype(np.uint8), "RGBA").resize((shape[1], shape[0]), Image.BILINEAR)
         return np.asarray(im, np.float32) / 255.0
 
-    def look(self, path: Optional[str], decal: Optional[Tuple[Optional[str], bool]] = None) -> Look:
-        key = (path or "None") + ("|decal" if decal else "")
+    def decal(self, a) -> Optional[Look]:
+        """What a SpecialDecalActor paints: its picture in its own colour, strength and scale."""
+        path = getattr(a.get("DiffuseAndMask"), "path", None)
+        if not path:
+            return None
+        c = a.get("DiffuseColor") or {}
+        tint = tuple(int(c.get(k, 255)) for k in "RGB") + (int(a.get("AlphaMultiplier", 255)),)
+        scale, shift = np.ones(2), np.zeros(2)
+        for t in a.get("TexCoordsTransformations") or []:
+            cls, q = self.install.props(t.path if isinstance(t, Ref) else None)
+            if "Scale2D" in cls:
+                still = lambda n, d: d if isinstance(q.get(n), dict) else float(q.get(n, d))  # noqa: E731,B023
+                by = np.array([still("UScale", 1.0), still("VScale", 1.0)])
+                scale, shift = scale / by, shift / by + [still("UOffset", 0.0), still("VOffset", 0.0)]
+        return self.look(path, tint + tuple(scale.tolist()) + tuple(shift.tolist()))
+
+    def look(self, path: Optional[str], decal: Optional[tuple] = None) -> Look:
+        """decal: red, green, blue and strength of 255, then the picture's scale and shift."""
+        key = (path or "None") + ("|decal" + repr(decal) if decal else "")
         hit = self.looks.get(key.lower())
         if hit is None:
             hit = self.looks[key.lower()] = self._build(path or "None", decal)
         return hit
 
     def _build(self, path: str, decal) -> Look:
-        k = Look(path + ("__decal" if decal else ""), path)
+        k = Look(path + ("__decal_" + "_".join(f"{x:g}" for x in decal) if decal else ""), path)
         cls, p = self.install.props(path)
         if decal:
             cls, p = "Texture", {}
@@ -256,6 +275,9 @@ class Materials:
             k.masked = bool(p.get("bMasked"))
             k.translucent = bool(decal) or (bool(p.get("bAlphaTexture")) and not k.masked)
             img = img.copy()
+            if decal:
+                img *= np.array(decal[:4], np.float32) / 255
+                k.uv, k.shift = decal[4:6], decal[6:8]
         if not (k.masked or k.translucent):
             img[..., 3] = 1                             # the alpha of an opaque texture is its shine mask
         a = img[..., 3]
