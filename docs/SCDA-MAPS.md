@@ -57,7 +57,7 @@ textures, so name its folder with `--install` for those two. Enhanced has a diff
 - **Terminals.** Each map has four. They keep their places and become the terminals of Story mode, named after the map's
   own areas.
 - **Texts and pictures.** Area names and briefings are read from the installation. The original's loading pictures are dimmed
-  under two text panels, so `pictures/` holds one of each map taken in the game (`--svm-smoke=map-pictures`).
+  under two text panels, so `docs/images/scda-maps` holds one of each map taken in the game (`--svm-smoke=map-pictures`).
 
 ## What is chosen here
 

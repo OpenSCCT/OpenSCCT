@@ -72,7 +72,7 @@ public static class RemoteHackPose
         }
 
         FVector to = RemoteHacking.PointOf(target) - spy.Location - new FVector(0f, 0f, spy.BaseEyeHeight);
-        return Math.Clamp(MathF.Atan2(to.Z, MathF.Max(1f, to.Size2D())), -PitchLimit, PitchLimit);
+        return Math.Clamp(SvmMath.Atan2(to.Z, MathF.Max(1f, to.Size2D())), -PitchLimit, PitchLimit);
     }
 
     /// <summary>Lays the arms over the pose. <paramref name="blend"/> 0 leaves it as it is.</summary>
@@ -137,7 +137,7 @@ public static class RemoteHackPose
     /// <summary>A direction in the frame, tilted up by <paramref name="pitch"/>.</summary>
     private static Vector3 Raised(in CrawlFrame f, float forward, float right, float up, float pitch)
     {
-        float c = MathF.Cos(pitch), n = MathF.Sin(pitch);
+        float c = SvmMath.Cos(pitch), n = SvmMath.Sin(pitch);
         return f.Dir(forward * c - up * n, right, forward * n + up * c);
     }
 }

@@ -15,7 +15,7 @@ from .source import Install, MapSource
 SPAWNS = {"HUD_MSGSPY_ZONE_SPAWN": "Spy insertion point", "HUD_MSGMERC_ZONE_SPAWN": "Mercenary headquarters"}
 BRIEFING = {"ind01": "IND01", "ind02": "IND02", "ind03": "IND03", "ind04": "IND04", "frq01": "FRQ01", "frq02": "FRQ02",
             "shp": "SHP01", "shp02": "SHP02"}
-PICTURES = Path(__file__).parent / "pictures"
+PICTURES = Path(__file__).parents[3] / "docs" / "images" / "scda-maps"
 
 # Kinshasa's own room names. The copies of the game that carry the map do not all carry their text file (DLC_text).
 DLC = {"DLC_HUD_INTERACTION_IN_GAME_04": "Showers", "DLC_HUD_INTERACTION_IN_GAME_05": "Morgue",
