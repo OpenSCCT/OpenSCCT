@@ -246,6 +246,7 @@ public sealed partial class SpyAi : AiBrain
         _hack = HackPhase.Walk;
         _shockPhase = ShockPhase.None;
         _shockTarget = null;
+        ForgetMateHelp();
         _grabTarget = null;
         _dropTarget = null;
         _rollTicks = 0;
@@ -293,6 +294,10 @@ public sealed partial class SpyAi : AiBrain
         {
             return GDrop;
         }
+
+        // The other spy is at an objective, or shot at: the merc in sight is held up with a shock, even in the middle of
+        // creeping up on him.
+        if (!hurt && ShockForMate(now)) return GShock;
 
         // So is the walk up to a grab or a drop: Grab and Drop end it when the merc turns, is lost or gets away. Only a
         // hit, or another merc with his eyes on the spy, breaks it off.
@@ -433,8 +438,7 @@ public sealed partial class SpyAi : AiBrain
     private float ShockChoice(float now, float exposure, bool hurt)
     {
         _shockCandidate = null;
-        if (ShockerOff || now < _shockCooldownUntil || Bot.Gadgets.Active != SpyGadgetAct.None || Pawn.MyWeapon is not SWeaponAttaque || Pawn is not SPawnAttaque { EnergyLevel: >= SpyAiK.ShotEnergy } ||
-            Pawn.Physics != EPhysics.PHYS_Walking || Pawn.HandItem is not null)
+        if (!CanShock(now))
         {
             return 0f;
         }
@@ -495,6 +499,11 @@ public sealed partial class SpyAi : AiBrain
 
         return _shockCandidate is null ? 0f : ((0.45f + Difficulty.GadgetUse * 0.5f + best) * Bot.Personality.Aggression) + HuntLean;
     }
+
+    /// <summary>The spy has his gun, the energy for a shot and his hands free.</summary>
+    private bool CanShock(float now) =>
+        !ShockerOff && now >= _shockCooldownUntil && Bot.Gadgets.Active == SpyGadgetAct.None && Pawn.MyWeapon is SWeaponAttaque &&
+        Pawn is SPawnAttaque { EnergyLevel: >= SpyAiK.ShotEnergy, Physics: EPhysics.PHYS_Walking, HandItem: null };
 
     /// <summary>A merc the shocker can stun: alive, on its feet, not shocked now nor by this spy in the last seconds.</summary>
     private bool Shockable(SBasePawn m, float now) =>

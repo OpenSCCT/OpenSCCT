@@ -661,6 +661,11 @@ skips errands and takes shorter ways. Below 0 he takes longer to come out and ke
   spy waits out of the light for 4 to 8 s at most.
 - **Two hacks at once.** The first spy at a terminal waits up to 3 to 8 s for a mate who is that near to another one. He
   does it once for each terminal, and not with a merc within 1100 uu.
+- **Holding a merc up** (`SpyAi.Cover.cs`). A spy with a merc in sight within 1300 uu shocks him when the other spy hacks,
+  plants a bomb, takes or carries a disk, or while a planted charge burns. He also does it to a merc who is shooting at the
+  other spy. It breaks into the creep up for a grab, unless the back is within 350 uu. The chance is 0.35, up to 1 with full
+  teamwork, rolled once per merc every 8 s. He does not do it with his own objective within 1100 uu, with a disk in hand,
+  when just hit, or in another merc's eyes.
 - **A merc out of action.** A merc who was shocked, flashed or knocked down counts for nothing in the spies' plans for
   that time, and an objective he guarded is worth more. The mate learns of it 0.4 s later.
 

@@ -190,6 +190,14 @@ public sealed partial class AiWorld
     private bool WorthDoing(SObjectiveTrigger t, SBasePawn pawn) =>
         MercDefence.Defensible(this, t) && (pawn is SPAWNDEFENSE || t is not SBombTargetObjectiveTrigger { bTriggering: true });
 
+    /// <summary>A hack or a charge the alarm tells everybody of is under way.</summary>
+    internal bool ObjectiveUnderAttack()
+    {
+        foreach (SObjectiveTrigger t in _triggers)
+            if (!t.bDeleteMe && t.bTriggering && Alarming(t) && MercDefence.Defensible(this, t)) return true;
+        return false;
+    }
+
     private void GatherTriggers()
     {
         // A map's objectives are placed ones: found once, looked for once a second on a map without any.
