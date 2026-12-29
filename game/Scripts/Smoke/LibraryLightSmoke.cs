@@ -729,6 +729,7 @@ public sealed class LibraryLightSmoke : SmokeTest
         {
             foreach (Label label in page.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(l => l.IsVisibleInTree()))
             {
+                if (label.Text.Length > 0 && label.GetVisibleLineCount() == 0) yield return $"'{label.Text}' has no room to show";
                 if (label.MaxLinesVisible > 0 && label.GetLineCount() > label.MaxLinesVisible) yield return $"'{label.Text}' needs {label.GetLineCount()} lines";
                 if (label.AutowrapMode != TextServer.AutowrapMode.Off || label.TextOverrunBehavior == TextServer.OverrunBehavior.NoTrimming) continue;
                 float wide = label.GetThemeFont("font").GetStringSize(label.Text, HorizontalAlignment.Left, -1f, label.GetThemeFontSize("font_size")).X;

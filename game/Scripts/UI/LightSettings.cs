@@ -196,11 +196,15 @@ public partial class LightValueRow : LightButton
         AccessibilityDescription = value;
     }
 
-    public void Fit(bool compact)
+    /// <param name="twoLines">Gives a caption too long for a compact row a second line.</param>
+    public void Fit(bool compact, bool twoLines = false)
     {
-        CustomMinimumSize = new Vector2(0f, compact ? 36f : 46f);
+        CustomMinimumSize = new Vector2(0f, twoLines ? 54f : compact ? 36f : 46f);
         _margin.AddThemeConstantOverride("margin_left", compact ? 10 : 14);
         _margin.AddThemeConstantOverride("margin_right", compact ? 10 : 14);
+        _caption.AutowrapMode = twoLines ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
+        _caption.MaxLinesVisible = twoLines ? 2 : -1;
+        _caption.ClipText = !twoLines; // A label that wraps and clips asks for no height and shows nothing.
         _caption.AddThemeFontSizeOverride("font_size", compact ? 15 : 18);
         _value.AddThemeFontSizeOverride("font_size", compact ? 15 : 18);
         Relight();

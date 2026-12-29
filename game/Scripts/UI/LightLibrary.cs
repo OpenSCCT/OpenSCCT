@@ -358,7 +358,7 @@ public partial class LightDetailPanel : PanelContainer
     private readonly MarginContainer _margin = new() { Name = "Margin" };
     private readonly VBoxContainer _inside = new() { Name = "Inside" }, _text = new() { Name = "Text", SizeFlagsHorizontal = SizeFlags.ExpandFill }, _buttons = new() { Name = "Buttons" };
     private readonly LightScroll _scroll;
-    private readonly Label _title, _state, _note, _noPicture;
+    private readonly Label _title, _state, _note;
     private readonly LightBar _bar = new("PanelProgress", UiLight.Paper) { Visible = false };
     private readonly List<(HBoxContainer Line, Label Caption, Label Value)> _facts = [];
     private readonly HBoxContainer _teams = new() { Name = "Teams", Visible = false };
@@ -367,7 +367,6 @@ public partial class LightDetailPanel : PanelContainer
     private (string Name, int Team)[] _players = [];
     private PlayRowSize? _size;
     private int _names;
-    private bool _pictured;
 
     public LightDetailPanel() : this("DetailPanel") { }
 
@@ -389,11 +388,6 @@ public partial class LightDetailPanel : PanelContainer
             MouseFilter = MouseFilterEnum.Ignore,
         };
         _stage.AddChild(_picture);
-        _noPicture = UiLight.Label("NoPicture", string.Empty, 16, UiLight.Dim);
-        _noPicture.HorizontalAlignment = HorizontalAlignment.Center;
-        _noPicture.VerticalAlignment = VerticalAlignment.Center;
-        _noPicture.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _stage.AddChild(_noPicture);
         column.AddChild(_margin);
         _margin.AddChild(_inside);
         _scroll = new LightScroll("TextScroll", _text);
@@ -451,14 +445,12 @@ public partial class LightDetailPanel : PanelContainer
         return button;
     }
 
-    /// <param name="noPicture">Said in the picture's place where there is none. Null leaves the place out.</param>
+    /// <param name="picture">Null leaves its place out.</param>
     /// <param name="facts">Empty values are left out.</param>
-    public void Show(string title, string state, Texture2D? picture, string? noPicture, IReadOnlyList<(string Caption, string Value)> facts, string note)
+    public void Show(string title, string state, Texture2D? picture, IReadOnlyList<(string Caption, string Value)> facts, string note)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        _pictured = picture is not null || noPicture is not null;
         _picture.Texture = picture;
-        _noPicture.Text = picture is null ? noPicture ?? string.Empty : string.Empty;
         _title.Text = _title.TooltipText = title;
         _state.Text = state;
         _state.Visible = state.Length > 0;
@@ -518,15 +510,9 @@ public partial class LightDetailPanel : PanelContainer
         if (!IsVisibleInTree()) return;
         float around = _margin.GetThemeConstant("margin_top") + _margin.GetThemeConstant("margin_bottom") + _inside.GetThemeConstant("separation") + _buttons.GetCombinedMinimumSize().Y;
         float room = Math.Max(0f, Size.Y - around), words = MathF.Ceiling(_text.GetCombinedMinimumSize().Y);
-        bool picture = _pictured && room - words >= LeastPicture;
+        bool picture = _picture.Texture is not null && room - words >= LeastPicture;
         if (_stage.Visible != picture) _stage.Visible = picture;
-        // A place without a picture stays small. A real one takes all the room that is left.
-        bool empty = _picture.Texture is null;
-        var place = new Vector2(0f, empty && picture ? Math.Min(room - words, 150f) : 0f);
-        if (_stage.CustomMinimumSize != place) _stage.CustomMinimumSize = place;
-        SizeFlags stage = empty ? SizeFlags.Fill : SizeFlags.ExpandFill;
-        if (_stage.SizeFlagsVertical != stage) _stage.SizeFlagsVertical = stage;
-        SizeFlags fill = picture && !empty ? SizeFlags.Fill : SizeFlags.ExpandFill;
+        SizeFlags fill = picture ? SizeFlags.Fill : SizeFlags.ExpandFill;
         if (_margin.SizeFlagsVertical != fill) _margin.SizeFlagsVertical = fill;
         var least = new Vector2(0f, Math.Min(words, room));
         if (_scroll.CustomMinimumSize != least) _scroll.CustomMinimumSize = least;
@@ -597,7 +583,7 @@ public partial class LightDetailPanel : PanelContainer
         _teams.AddThemeConstantOverride("separation", medium ? 18 : 30);
         _title.AddThemeFontSizeOverride("font_size", compact ? 18 : medium ? 24 : 28);
         _state.AddThemeFontSizeOverride("font_size", compact ? 14 : medium ? 16 : 18);
-        foreach (Label label in new[] { _note, _noPicture }) label.AddThemeFontSizeOverride("font_size", compact ? 13 : medium ? 15 : 16);
+        _note.AddThemeFontSizeOverride("font_size", compact ? 13 : medium ? 15 : 16);
         foreach ((_, Label caption, Label value) in _facts)
         {
             foreach (Label label in new[] { caption, value })

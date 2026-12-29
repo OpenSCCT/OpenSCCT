@@ -349,7 +349,7 @@ public partial class DemosScreen
         if (demo.Online is not null) notes.Add(demo.Playable ? "Watch downloads it first. Keep saves a copy without opening it." : "Keep saves a copy.");
         else if (board is null) notes.Add("It has no scoreboard.");
         _demoPanel.Show(Spoken(demo.Map), (demo.Online is { } online ? Left(online) : demo.Cached ? "Download" : "Saved on this PC") + ", " + Bytes(demo.Bytes),
-            MapImages.Wide(_maps, demo.Map), "There is no picture of this map",
+            MapImages.Wide(_maps, demo.Map),
             [
                 ("Mode", demo.Mode + ", " + Duration(demo.Length)), ("Played", demo.When.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture)),
                 ("Server", string.IsNullOrWhiteSpace(demo.Server) ? "Local recording" : demo.Server), ("File", demo.Local?.FileName ?? string.Empty),

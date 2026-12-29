@@ -271,7 +271,6 @@ public partial class ContentScreen
             });
             _groupRows.Add(row);
             _groupList!.AddChild(row);
-            if (_light!.Size is { } size) row.Fit(size == PlayRowSize.Compact);
         }
 
         for (int i = 0; i < _groupRows.Count; i++)
@@ -280,9 +279,14 @@ public partial class ContentScreen
             if (i >= groups.Length) continue;
             _groupRows[i].SetMeta("group", groups[i].Name);
             _groupRows[i].Set(groups[i].Name.Length == 0 ? "All" : groups[i].Name, groups[i].Count.ToString("N0", CultureInfo.InvariantCulture));
+            if (_light!.Size is { } size) FitGroup(_groupRows[i], size == PlayRowSize.Compact);
             _groupRows[i].Mark(groups[i].Name == _group ? LightEdge.Left : LightEdge.None);
         }
     }
+
+    // The compact column has no room for the longest name on one line.
+    private static void FitGroup(LightValueRow row, bool compact) =>
+        row.Fit(compact, compact && row.GetMeta("group", string.Empty).AsString() == MapFamilies.EnhancedName);
 
     private void ShowRow(LightEntry entry, LightLibraryRow row)
     {
@@ -327,7 +331,7 @@ public partial class ContentScreen
         _mapPanel!.Visible = _folders || entry is not null;
         if (_folders)
         {
-            _mapPanel.Show("Folders", string.Empty, null, null, [], $"Extra maps are kept beside the maps that came with your game files.\n\nExtra maps:\n{Slashes(ContentPaths.PacksFolder)}\n\nGame files:\n{Slashes(ContentPaths.Root)}");
+            _mapPanel.Show("Folders", string.Empty, null, [], $"Extra maps are kept beside the maps that came with your game files.\n\nExtra maps:\n{Slashes(ContentPaths.PacksFolder)}\n\nGame files:\n{Slashes(ContentPaths.Root)}");
             _mapPanel.Progress(string.Empty, null);
         }
         else if (entry is not null)
@@ -344,8 +348,9 @@ public partial class ContentScreen
                 _ when entry.Map!.SteamRecipe is not null => "It is built from your own Steam copy of the game.",
                 _ => "Download it to host it, join it or explore it.",
             };
+            // The picture comes with the map.
             Texture2D? picture = Pictured(entry) ? MapImages.Wide(null, entry.Code) : null;
-            _mapPanel.Show(entry.Title, string.Empty, picture, Pictured(entry) ? "There is no picture of this map" : "The picture comes with the map",
+            _mapPanel.Show(entry.Title, string.Empty, picture,
             [
                 ("Group", entry.Category), ("Modes", string.Join(", ", (entry.Map?.Modes ?? []).Select(SpokenMode))), ("Size", entry.Map is { } map ? Mb(map.DownloadSize()) : string.Empty),
                 ("Version", entry.Map?.Version is { Length: > 0 } version ? version : entry.Pack?.Version ?? string.Empty), ("Code", entry.Code),
@@ -520,7 +525,7 @@ public partial class ContentScreen
         foreach (LightLibraryRow row in _packRows) row.Mark(row.Key == _chosenPack ? LightEdge.Left : LightEdge.None);
         LightLibraryRow? chosen = _packRows.FirstOrDefault(r => r.Key == _chosenPack);
         bool used = _chosenPack == AnimationsInUse;
-        _packPanel!.Show(chosen?.Title ?? string.Empty, used ? "In use for new sessions" : "Not in use", null, null, [],
+        _packPanel!.Show(chosen?.Title ?? string.Empty, used ? "In use for new sessions" : "Not in use", null, [],
             "The host and every player need the same pack. Animations that belong to a map are used before those of the pack.");
         _packPanel.Offer(() => _usePack!.Visible = !used, chosen);
         ShowEnter();
@@ -581,9 +586,10 @@ public partial class ContentScreen
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
         foreach (HBoxContainer body in new[] { _mapBody!, _packBody! }) body.AddThemeConstantOverride("separation", compact ? 10 : 28);
         var nav = (VBoxContainer)_groupScroll!.GetParent();
-        nav.CustomMinimumSize = new Vector2(compact ? 234f : 282f, 0f); // Room for "Chaos Theory - Enhanced" and a count of two digits.
+        nav.CustomMinimumSize = new Vector2(compact ? 172f : 282f, 0f); // Room for "Chaos Theory - Enhanced" and a count of two digits.
         foreach (VBoxContainer list in new[] { nav, _groupList! }) list.AddThemeConstantOverride("separation", compact ? 2 : 4);
-        foreach (LightValueRow row in _groupRows.Append(_hereRow!)) row.Fit(compact);
+        foreach (LightValueRow row in _groupRows) FitGroup(row, compact);
+        _hereRow!.Fit(compact);
         foreach (LightButton button in new[] { _foldersRow!, _refreshRow!, _emptyMaps! }) LightCareerFrame.FitButton(button, compact);
         foreach (VBoxContainer side in new[] { _mapSide!, _packSide! }) side.AddThemeConstantOverride("separation", compact ? 6 : 12);
         foreach (VBoxContainer list in new[] { _mapList!, _packList! }) list.AddThemeConstantOverride("separation", compact ? 4 : 6);

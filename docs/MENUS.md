@@ -336,8 +336,8 @@ updates and map packs are under Community. `MapFamilies` holds the rule, which C
 update. A running download shows its progress in the list and beside it, where Stop replaces Download. Removing a map asks
 first. Folders shows where maps are kept. The setup page shows its three steps and one Quit button.
 
-The details beside a list give their picture up before
-their text, then the text scrolls. The buttons always stay in view.
+The details beside a list have no picture box when there is no picture, as for a map that is not downloaded. They give
+their picture up before their text, then the text scrolls. The buttons always stay in view.
 
 The `library-light` smoke checks these three pages in 23 states at 16 window sizes from 800×600 to 5120×1440. It uses made-up demos and
 maps, so it contacts no server and changes no map. It only deletes recordings that it wrote itself.
