@@ -9,7 +9,7 @@ from svmbuild.scda import lighting as L
 from svmbuild.scda import objectives
 from svmbuild.scda.fittings import rope, ROPE_RADIUS
 from svmbuild.scda.formats import Body, body_shape
-from svmbuild.scda.build import Builder, _flags, _outward, _shapes, EVERYTHING, is_foliage, lift_rims, polygon_normal
+from svmbuild.scda.build import Builder, _flags, _outward, _shapes, EVERYTHING, in_openings, is_foliage, lift_rims, polygon_normal
 from svmbuild.scda.materials import Materials
 from svmbuild.scda.places import Columns, crawl_spaces, CROUCH, panel_spots, stands, USE_HEIGHT
 from svmbuild.scda.source import Install
@@ -266,12 +266,27 @@ def test_a_simple_shape_adds_to_the_drawn_floor():
     assert names(exact=True, **ramp) == ["simple"]
 
 
+def test_the_length_of_a_capsule_includes_its_round_ends():
+    # A barrel of the ship, 127 high as drawn. None of the ten maps' capsules is shorter than its two ends together.
+    barrel = Body("capsule", (-4.69, 40.48, 61.36, -0.5434, -0.4524, 0.4506, 0.545, 143.17, 41.25), -162)
+    p, _ = body_shape(barrel)
+    assert abs(p[:, 2].min() + 10.2) < 1 and abs(p[:, 2].max() - 132.9) < 1
+
+
+def test_drawn_bars_leave_a_window_of_the_simple_shape_open():
+    corners = np.array([[0, 0, 0], [0, 10, 0], [0, 0, 10], [0, 90, 0], [0, 99, 0], [0, 90, 10]], float)
+    tris = np.array([[0, 1, 2], [3, 4, 5]])
+    hole = [{"from": [-5, -5, -5], "to": [5, 20, 20]}]
+    assert in_openings(corners, tris, hole).tolist() == [True, False]
+    assert in_openings(corners, tris, []).tolist() == [False, False]
+
+
 def test_a_mesh_can_carry_boxes_capsules_and_balls():
     # The ramp of the Red District's hall stairs: a flat box, turned to lie on the steps. It is drawn nowhere.
     ramp = Body("box", (-157.21, 479.89, 208.59, 22.32, 40.59, 164.35, -0.7071, 0.0, 0.7071, 0.0094), -55)
     pole = Body("capsule", (0, 0, 0, 0, 0, 0, 1, 100, 8), -1)
     ball = Body("ball", (1, 2, 3, 20), -2)
-    for b, size in ((ramp, None), (pole, (16, 116, 16)), (ball, (40, 40, 40))):
+    for b, size in ((ramp, None), (pole, (16, 100, 16)), (ball, (40, 40, 40))):
         p, t = body_shape(b)
         t = _outward(p, t)
         used = np.unique(t)

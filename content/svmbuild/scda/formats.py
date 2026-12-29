@@ -239,7 +239,7 @@ class Section:
 class Body:
     """A box, capsule or ball of a mesh's collision, in the mesh's space."""
     kind: str
-    numbers: Tuple[float, ...]                          # capsule: centre, turn, length, radius; box: centre, half size, turn; ball: centre, radius
+    numbers: Tuple[float, ...]                          # capsule: centre, turn, length with its ends, radius; box: centre, half size, turn; ball: centre, radius
     material_ref: int
     material: Optional[str] = None                      # set by the caller
 
@@ -301,7 +301,10 @@ def body_shape(b: Body) -> Tuple[np.ndarray, np.ndarray]:
         q = np.array([(0, 1, 3), (0, 3, 2), (4, 7, 5), (4, 6, 7), (0, 5, 1), (0, 4, 5), (2, 3, 7), (2, 7, 6),
                       (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)])
         return p @ _turn(n[6:]).T + np.array(n[:3]), q
-    half, radius, turn = (n[7] / 2, n[8], _turn(n[3:7])) if b.kind == "capsule" else (0.0, n[3], np.eye(3))
+    if b.kind == "capsule":                             # its length includes the round ends
+        half, radius, turn = max(0.0, n[7] / 2 - n[8]), n[8], _turn(n[3:7])
+    else:
+        half, radius, turn = 0.0, n[3], np.eye(3)
     sides = 8 if radius < 12 else 12
     rings = [(-half - radius, 0.0), (-half - radius * 0.7071, radius * 0.7071), (-half, radius)]
     rings += ([(half, radius)] if half else []) + [(half + radius * 0.7071, radius * 0.7071), (half + radius, 0.0)]

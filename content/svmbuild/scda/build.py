@@ -101,6 +101,7 @@ class Builder:
         self.report: Dict[str, object] = {}
         self.exact: set = set()
         self.headroom: list = []
+        self.openings: list = []
         self.doors = {a.id: a for a in self.src.of("Door", "DoorSlave")}
 
     # -- geometry ------------------------------------------------------------------------------
@@ -570,6 +571,7 @@ class Builder:
             names = [skins[i] if i < len(skins) and skins[i] else p for i, p in enumerate(mesh.materials)] or [None]
             names += [b.material for b in mesh.bodies]      # the bodies' own materials, behind the mesh's
             for which, v, t, out in _shapes(mesh, a.id in self.exact):
+                hull = v is mesh.hull_verts
                 tri = t[:, :3]
                 g = np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]])
                 turned = np.einsum("ij,ij->", g, out) < 0
@@ -578,7 +580,10 @@ class Builder:
                 m = [material(self.materials.look(names[min(int(i), len(names) - 1)])) for i in t[:, 3]]
                 through = [self._through(a.mesh, x) for x in names]
                 groups = [through[min(int(i), len(names) - 1)] for i in t[:, 3]]
-                v = lift_rims(a.apply(v), self.headroom)
+                v = a.apply(v)
+                if not hull:                            # only the wall's own hull counts in an opening
+                    groups = [g | {"pawns"} if o else g for g, o in zip(groups, in_openings(v, tri, self.openings))]
+                v = lift_rims(v, self.headroom)
                 for g in sorted(set(groups), key=sorted):
                     here = [i for i, x in enumerate(groups) if x == g]
                     flags = _flags(g)
@@ -797,6 +802,7 @@ class Builder:
         said = lambda what: self.log(f"{self.name}: {what} ({time.time() - t:.0f} s)")  # noqa: E731
         self.exact = set(recipe.get("exact", []))       # meshes whose simple shape is not good enough here
         self.headroom = recipe.get("headroom", [])      # ceiling rims a head catches on
+        self.openings = recipe.get("openings", [])      # windows with drawn bars or glass across the way through
         self.version = "1.2.0"
         self.gather()
         said(f"{len(self.instances)} pieces placed")
@@ -898,6 +904,21 @@ def lift_rims(poly: np.ndarray, rooms) -> np.ndarray:
         lo, hi = np.array(r["from"], float), np.array(r["to"], float)
         inside = np.all((np.asarray(poly) >= np.minimum(lo, hi) - 1) & (np.asarray(poly) <= np.maximum(lo, hi) + 1), axis=1)
         out[inside] += np.array(r["by"], float)
+    return out
+
+
+def in_openings(corners: np.ndarray, tris: np.ndarray, openings) -> np.ndarray:
+    """Which triangles reach into a recipe's `openings` boxes.
+
+    The hull of a wall has a hole where people climb through a broken window. The drawn wall still has bars and pieces of
+    glass there, and thin capsules lie along the bars. Their materials are those of the whole wall, so nothing in the
+    data tells them apart.
+    """
+    out = np.zeros(len(tris), bool)
+    p = np.asarray(corners)[np.asarray(tris)[:, :3]] if len(tris) else np.zeros((0, 3, 3))
+    for r in openings:
+        lo, hi = np.array(r["from"], float), np.array(r["to"], float)
+        out |= np.all((p.min(1) < np.maximum(lo, hi)) & (p.max(1) > np.minimum(lo, hi)), axis=1)
     return out
 
 

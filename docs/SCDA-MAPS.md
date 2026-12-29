@@ -117,8 +117,9 @@ Convert the map once more afterwards. The finder leaves these keys as they are, 
 |---|---|
 | `mercenaries`, `ammunition` | places that replace the original's: x, y, z, yaw |
 | `avoid` | where a reach test found that somebody cannot get to a disk: x, y, z and optionally a radius |
-| `exact` | actors that collide with their triangles, because their simple shape lacks a floor |
+| `exact` | actors that collide with their triangles, because their simple shape lacks a floor or shuts a ledge the drawn shape leaves free |
 | `headroom` | ceiling rims over a stair whose corners between `from` and `to` move by `by` in the collision. The original's bodies are capsules whose round heads slide past a rim. Ours are cylinders and catch on it |
+| `openings` | windows people climb through although bars or pieces of glass are drawn across them: boxes with `from` and `to`. Bodies pass the drawn triangles and the capsules that reach into a box. The hull of the wall has the hole already |
 
 ## Pipes and ladders
 
