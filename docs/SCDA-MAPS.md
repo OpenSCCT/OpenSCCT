@@ -152,7 +152,7 @@ dotnet test tests/OpenScct.Game.Tests --filter "FullyQualifiedName~NoSideIsSeale
 ```
 
 It writes which objectives each side's bots reach to `local/test-results/ai/objective-reach.txt`. On 2026-12-29 both
-sides reached all four terminals of every map, apart from the Hangar on 23rd Precinct, which mercenaries do not walk to.
+sides reached all four terminals of every map, apart from the Hangar on Terminus, which mercenaries do not walk to.
 
 Bots play them too. In three Hard rounds of two against two on each map (2026-12-29, 24 rounds) the spies hacked 37
 terminals and won 5 rounds. In 3 rounds they hacked none. They still get stuck now and then at their insertion points on
