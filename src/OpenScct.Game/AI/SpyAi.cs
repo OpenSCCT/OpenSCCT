@@ -667,7 +667,7 @@ public sealed partial class SpyAi : AiBrain
     private float HuntLean => 0.25f * Traits.Lean(AiTrait.Hunting);
 
     /// <summary>Another merc than <paramref name="target"/> has the spy in his eyes.</summary>
-    private bool CaughtByAnother(Pawn target) =>
+    internal bool CaughtByAnother(Pawn target) =>
         Exposure(World.Now, out Pawn? threat, out _, out bool facing) > 0.35f && facing && !ReferenceEquals(threat, target);
 
     /// <summary>
@@ -1572,6 +1572,7 @@ public sealed partial class SpyAi : AiBrain
                     ShockHits++;
                     NoteShock(target, now);
                     EndShock(now, SpyAiK.ShockCooldown);
+                    Bot.Gadgets.StartCombo(target, now);
                     return;
                 }
 
@@ -2282,6 +2283,9 @@ public static class SpyAiK
     /// <summary>The window after a shock in which the hack scores higher (the merc is frozen, then shaken).</summary>
     [Provenance(ProvenanceKind.Decoded, "spy-shocker-owner-notes.md: freeze 3.5 s, electric 4.5 s")]
     public const float StunHackWindow = 4.5f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: about the run that fits in a merc's freeze (uu)")]
+    public const float StunDashRange = 1100f;
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: the key seen released between two holster taps")]
     public const float HolsterRetrySeconds = 1f;

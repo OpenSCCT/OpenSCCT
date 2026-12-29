@@ -65,6 +65,28 @@ public sealed partial class SpyAi
         return open;
     }
 
+    /// <summary>
+    /// The objective he is after is within a short run and nobody who can act guards it: with a merc just frozen he goes in
+    /// rather than spend the time on him.
+    /// </summary>
+    internal bool ObjectiveOpen(float now) => ObjectiveWithin(Pawn.Location, SpyAiK.StunDashRange) &&
+        !GuardedByAnother((_target ?? (Actor?)_otherObjective)!, now);
+
+    /// <summary>The objective he is after lies within <paramref name="range"/> of <paramref name="at"/>.</summary>
+    internal bool ObjectiveWithin(FVector at, float range) =>
+        (_target ?? (Actor?)_otherObjective) is { } objective && (objective.Location - at).SizeSquared() < range * range;
+
+    private bool GuardedByAnother(Actor objective, float now)
+    {
+        foreach (AiContact c in Bot.Memory.Contacts)
+        {
+            if (c.Confidence > 0.35f && (c.Position - objective.Location).SizeSquared() < SpyAiK.WindowRange * SpyAiK.WindowRange &&
+                DisabledFor(c.Pawn, now) <= 0.5f) return true;
+        }
+
+        return false;
+    }
+
     /// <summary>What the mercs believed about <paramref name="at"/> add to the way there. One out of action adds nothing.</summary>
     private float DangerAbout(FVector at, float now)
     {

@@ -42,6 +42,7 @@ public enum SpyGadgetAct : byte
 /// <item><b>Sticky cam</b>: shot onto a wall near a guard so that the gas point (192 uu in front of the cam, which
 /// faces the spy after the entry) is where he stands; the bot watches through the cam (its sight then comes from the
 /// cam, see <see cref="CamView"/>) and releases the gas when a merc comes within reach, then leaves the view.</item>
+/// <item><b>Stun combo</b>: grenades at a merc the Shocker has just frozen, see SpyGadgets.Combo.cs.</item>
 /// <item><b>Alarm snare, spy bullet, clone, mine hack</b>: see SpyGadgets.Decoys.cs.</item>
 /// </list>
 /// Everything goes through the keys: GadgetQuickChoice (holstered), SelectGadget, the fire-mode key to draw and
@@ -162,6 +163,7 @@ public sealed partial class SpyGadgets
         _step = Step.Idle;
         _gadget = null;
         _target = null;
+        _comboTarget = null;
         _drew = false;
         _usingHeld = false;
         _gassedAt = -1f;
@@ -667,16 +669,18 @@ public sealed partial class SpyGadgets
         bool inCam = GadgetStates.InStickyCamView(_bot.Controller);
 
         // The shocker, a melee move or a hack takes over (not while the cam view is on: it is left first).
-        if (!inCam && _step is not Step.CamLeave and not Step.Holster && (brain.Goal == SpyAi.GShock || brain.AtTerminal || brain.InMelee))
+        // A combo begins in the shock itself and goes on from it.
+        if (!inCam && _step is not Step.CamLeave and not Step.Holster &&
+            (brain.Goal == SpyAi.GShock && _comboTarget is null || brain.AtTerminal || brain.InMelee))
         {
             Finish(now, 1f);
             return;
         }
 
-        // Hit, or a merc after him, in the middle of a sensor sweep, a cam or an aimed throw: dropped, he runs. The brain
+        // Hit, or a merc after him (not the one he has just frozen), in the middle of a sensor sweep, a cam or an aimed throw: dropped, he runs. The brain
         // holsters the gun on the way.
         if (_step is Step.Select or Step.Draw or Step.Aim or Step.Scan or Step.CamWait or Step.Hack &&
-            (brain.HitSince(_actAt, now) || brain.Hunted && _act != SpyGadgetAct.Flash))
+            (brain.HitSince(_actAt, now) || brain.Hunted && _act != SpyGadgetAct.Flash && _comboTarget is null))
         {
             Finish(now, 3f);
             return;
@@ -715,7 +719,7 @@ public sealed partial class SpyGadgets
                 Aim(spy, now, ref plan);
                 break;
             case Step.Release:
-                Release(now, ref plan);
+                Release(spy, brain, now, ref plan);
                 break;
             case Step.Scan:
                 Scan(spy, now, ref plan);
@@ -801,6 +805,7 @@ public sealed partial class SpyGadgets
         _step = Step.Idle;
         _gadget = null;
         _target = null;
+        _comboTarget = null;
         _drew = false;
         _usingHeld = false;
     }
@@ -881,6 +886,7 @@ public sealed partial class SpyGadgets
     /// <summary>SelectGadget on the slot until it is the selected one.</summary>
     private void Select(SBasePawn spy, float now, ref AiPlan plan)
     {
+        if (ComboWaits(now, ref plan)) return;
         if (ReferenceEquals(spy.SelectedGadget, _gadget))
         {
             if (_act == SpyGadgetAct.MineHack)
@@ -1004,7 +1010,7 @@ public sealed partial class SpyGadgets
     }
 
     /// <summary>The key let go (a tap under 0.25 s throws at full strength); a cam goes on the press.</summary>
-    private void Release(float now, ref AiPlan plan)
+    private void Release(SBasePawn spy, SpyAi brain, float now, ref AiPlan plan)
     {
         StandStill(ref plan);
         plan.Yaw = null;
@@ -1013,6 +1019,12 @@ public sealed partial class SpyGadgets
         {
             Count();
             if (_supportTerminal is not null) _supportThrown = true;
+            if (_comboTarget is { } stunned)
+            {
+                ComboThrown(spy, brain, stunned, now);
+                return;
+            }
+
             if (_act == SpyGadgetAct.StickyCam)
             {
                 Enter(Step.CamWait, now);
@@ -1512,6 +1524,21 @@ public static class SpyGadgetK
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: a radar mark is surer than a noise, less than a sighting")]
     public const float SensorConfidence = 0.8f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: chance that grenades follow a shock that hit, plus ComboSkillChance times the gadget skill")]
+    public const float ComboBaseChance = 0.25f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: see ComboBaseChance")]
+    public const float ComboSkillChance = 0.55f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: most grenades thrown at one frozen merc")]
+    public const int ComboGrenades = 2;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: no combo smoke on a merc this near the objective, the cloud would lie on the spy's own way")]
+    public const float ComboSmokeClear = 900f;
+
+    [Provenance(ProvenanceKind.Estimated, "Bot play choice: share of the reaction time before each grenade of a combo (he meant to throw it)")]
+    public const float ComboReaction = 0.5f;
 
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: how far the cam's gas point may land from the guard's spot (the gas reaches 128 uu)")]
     public const float CamFit = 90f;
