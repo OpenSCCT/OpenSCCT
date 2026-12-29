@@ -60,6 +60,7 @@ not in the Steam copy and is not converted.
   surfaces and never less than the mean of the map, which keeps dim rooms dim.
 - **Softer highlights.** The original tone maps every texel. A corner colour is one factor for a whole texture, so it is
   chosen for the texture's brighter texels. Otherwise floors under lamps turn white.
+- **A faint fill light** where no lamp reaches. The original leaves such places entirely black, some terminals included.
 - **The strategic map** is drawn from the floors people can reach.
 
 Disks, crawlspaces and storeys are in `content/svmbuild/scda/recipes/<MAP>.json`, together with anything written by hand.

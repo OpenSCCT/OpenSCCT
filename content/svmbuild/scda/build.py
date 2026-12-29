@@ -31,6 +31,7 @@ NO_SIMPLE_SHAPE, COLLISION_CONVEX, COLLISION_SOUP, VISUAL_CONVEX, VISUAL_SOUP, F
 SKIP_DRAW = ("Ghost",)                          # hints for the original's training mode
 GLASS_HALF = (62.0, 53.33)                      # the client's SVitre pane, half width and half height at scale 1
 LONGEST_EDGE, SHORTEST_EDGE, STEP_SEEN, PASSES = 256.0, 36.0, 0.035, 3
+FILL = 0.16                                     # light where no lamp reaches, as a share of a lit surface's. Chosen by eye
 
 
 def xyz(v) -> dict:
@@ -304,6 +305,8 @@ class Builder:
         baker.close()
         colour = np.where(on[:, None], self.tone.factor(light, albedo[part], zone) * 0.5, 0.5)
         dark = float((colour[on].max(1) < 0.02).mean()) if on.any() else 0
+        # A little light where none falls: nobody can play a room that is drawn as nothing. It fades out as light comes in.
+        colour[on] += FILL * np.clip(0.5 - colour[on].max(1, keepdims=True), 0, None) if real else 0
         self.baked = (pos, nrm, uv, part, tris, colour)
         self.report["light"] = {"lights": len(lights), "corners": int(len(pos)), "added": int(len(pos) - offs[-1]),
                                 "adapted": round(self.tone.adapted, 3), "exposure": round(self.tone.exposure, 3),
@@ -457,7 +460,7 @@ class Builder:
             m = float(a.get("DistanceFogColorMultiplier", 10.0))
             rgb = self.tone(np.array([c["R"], c["G"], c["B"]], np.float64) / 255 * m)
             zones.append({
-                "ambient": [0, 0, 0, 255], "class": a.cls, "clear_to_fog": False, "fog": bool(a.get("bDistanceFog")),
+                "ambient": [int(FILL * 128)] * 3 + [255], "class": a.cls, "clear_to_fog": False, "fog": bool(a.get("bDistanceFog")),
                 "fog_blend_time": float(a.get("DistanceFogBlendTime", 1.0)),
                 "fog_color": [int(v * 255 + 0.5) for v in rgb] + [0], "fog_end": float(a.get("DistanceFogEnd", 8000.0)),
                 "fog_start": float(a.get("DistanceFogStart", 3000.0)), "hidden": True, "kind": "zone",
