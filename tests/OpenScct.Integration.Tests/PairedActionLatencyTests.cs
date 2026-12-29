@@ -97,7 +97,9 @@ public sealed class PairedActionLatencyTests
                 Assert.Equal(expected.Sequence, shown.PawnAnim[0].Sequence);
                 float tolerance = System.MathF.Max(System.MathF.Abs(a.Rate), System.MathF.Abs(b.Rate)) * Sim.DeltaTime + 0.001f;
                 Assert.InRange(System.MathF.Abs(shown.PawnAnim[0].Frame - expected.Frame), 0, tolerance);
-                Assert.Equal(health[shownTick], shown.Health);
+                // Opponents are told alive or dead only, so that nobody reads a player's health off the network.
+                bool mate = SGameInfo.TeamIndexOf(viewer.Controller!) == SGameInfo.TeamIndexOf(authority);
+                Assert.Equal(mate ? health[shownTick] : health[shownTick] > 0 ? 100 : 0, shown.Health);
                 Assert.Equal(hidden[shownTick], shown.bHidden);
                 Assert.Equal(attachments[shownTick], NetworkPawnAttachments.For(shown));
                 comparedClips.Add(expected.Sequence); compared++;
