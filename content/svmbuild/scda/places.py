@@ -325,7 +325,8 @@ def stands(m: Columns) -> List[str]:
     """Moves every terminal's trigger to where somebody can use it, and returns the names of those without a place.
 
     Double Agent hacks from afar, so its terminals may hang on a wall or stand on a machine. Here the user stands right
-    before one, with room for his body. The nearest floor on the side the terminal faces wins."""
+    before one, with room for his body. The nearest floor on the side the terminal faces wins. A terminal on top of a machine
+    has none (Secret Base's Assembly room, 327 above the hall), so it is used from the foot of that machine."""
     ok = m.room(STAND - 30, 2)
     pts = np.stack([m.lo[0] + (m.x + .5) * CELL, m.lo[1] + (m.y + .5) * CELL, m.z], 1)
     walk = m.graph(ok, 300.0) + m.ladders(ok) + m.climbs(ok)
@@ -342,6 +343,8 @@ def stands(m: Columns) -> List[str]:
         far = np.hypot(away[:, 0], away[:, 1])
         side = (away[:, 0] * np.cos(yaw) + away[:, 1] * np.sin(yaw)) / np.maximum(far, 1e-6)
         near = np.nonzero(ok & (far > 48) & (far < 176) & (away[:, 2] > -190) & (away[:, 2] < 40))[0]
+        if not len(near):
+            near = np.nonzero(ok & (far > 48) & (far < 240) & (away[:, 2] > -400) & (away[:, 2] < 0))[0]
         if not len(near):
             missing.append(p["TriggerName"])
             continue

@@ -63,7 +63,8 @@ textures, so name its folder with `--install` for those two. Enhanced has a diff
 
 - **Each terminal's trigger moves to where it can be used.** Double Agent hacks from afar, so a terminal may hang on a wall
   or stand on a machine. The spy here stands 64 units before the trigger, which is 76 above his floor, as in Chaos
-  Theory's own maps. `places.stands` puts the trigger so that he has room there. The model does not move.
+  Theory's own maps. `places.stands` puts the trigger so that he has room there. A terminal on top of a machine
+  is used from the foot of that machine (Secret Base, Assembly room). The model does not move.
 - **A panel's use spot moves out of the wall.** The game walks a spy to an exact spot before a panel. A few panels hang so
   close to a corner that this spot lies partly in the wall, and the spy would never arrive. `places.panel_spots` shifts it
   sideways. The report lists panels without any floor before them. Those hang outside, over a drop, and their door has
