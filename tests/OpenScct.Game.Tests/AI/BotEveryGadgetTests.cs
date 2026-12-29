@@ -234,6 +234,8 @@ public sealed class BotEveryGadgetTests
         SNoiseEmitter snare = s.World.Level.SpawnActor(new SNoiseEmitter(), at, (s.Merc.Pawn!.Location - at).Rotation() with { Pitch = 0 })!;
         snare.LifeSpan = 60f;
         snare.Owner = s.Spy.Controller;
+        // His mines are up: until they are he does not follow a noise.
+        foreach (SGadMultiMinesLauncher launcher in s.World.Level.AllActors<SGadMultiMinesLauncher>()) launcher.Charge = 0;
         s.Release(s.Merc);
         bool heard = false;
         Assert.True(s.Until(() =>

@@ -1492,6 +1492,8 @@ weaker bot makes a wrong choice and keeps to it; it no longer turns to and fro.
     left everybody who may still make it goes.
 - **No gadgets on walls with a spy about** (`SpyAbout`): one in sight within 2000 uu, one believed within 1000 uu
   (confidence 0.25), or a hit in the last 5 s. Mines and detectors wait, and one on its way to a wall is put off.
+  Only a spy in sight or a hit takes him off the round of his objectives. When a belief did too, Hard spies won 31 %
+  against 35 % on the same 160 matches.
 - With nobody in sight his eyes stay level: a place on his own floor is looked at no more than 3 degrees down, and one
   on a lower floor only while he has a line to it (`LookAtPlace`).
 - A presence detector that caught a spy puts him in memory at the detector (confidence 0.6). A mate's gunfire in

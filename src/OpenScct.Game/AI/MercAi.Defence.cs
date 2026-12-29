@@ -60,9 +60,10 @@ public sealed partial class MercAi
 
     /// <summary>
     /// A spy he sees, made out or not, or has good reason to think close by: no time for gadgets that need his hands and
-    /// his eyes on a wall. The setup and a mine or a detector on its way to a wall wait until that is cleared up.
+    /// his eyes on a wall. A mine or a detector on its way to a wall waits until that is cleared up. Only one he sees, or a
+    /// hit (<paramref name="sure"/>), takes him off the setup itself: a hunch does not send him away from his objectives.
     /// </summary>
-    internal bool SpyAbout(float now)
+    internal bool SpyAbout(float now, bool sure = false)
     {
         if (now - Bot.HurtAt < 5f) return true;
         foreach (AiContact c in Bot.Memory.Contacts)
@@ -70,7 +71,7 @@ public sealed partial class MercAi
             if (c.Pose is { Alive: false }) continue;
             float d2 = (c.Position - Pawn.Location).SizeSquared();
             if (c.Visible ? d2 < AiK.PlantSightRange * AiK.PlantSightRange
-                : c.Confidence >= AiK.PlantDoubt && d2 < AiK.PlantDoubtRange * AiK.PlantDoubtRange) return true;
+                : !sure && c.Confidence >= AiK.PlantDoubt && d2 < AiK.PlantDoubtRange * AiK.PlantDoubtRange) return true;
         }
 
         return false;
@@ -87,7 +88,7 @@ public sealed partial class MercAi
     /// </summary>
     private bool SettingUp(float now)
     {
-        if (SpyAbout(now)) return false;
+        if (SpyAbout(now, sure: true)) return false;
         if (now - _setupAt < 1f && now >= _setupAt)
         {
             return _setup;
