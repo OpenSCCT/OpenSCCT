@@ -341,7 +341,9 @@ public sealed partial class PhysicsDriver
             if (hands < K.GE.LedgeEndMargin || hands > length - K.GE.LedgeEndMargin) continue;
             FVector hang = ge.P0 + along * hands + back * arms.X;
             hang.Z = ge.P0.Z - arms.Z;
-            if (!Clear(Pawn, hang, hang + new FVector(0f, 0f, K.Traversal.RoundPipeLedgeRoom), K.LedgeClearanceExtent) ||
+            // An overlap test: a sweep that starts inside a wall does not see it. The room is what a touching body keeps.
+            var hanging = K.LedgeClearanceExtent - new FVector(1f, 1f, 1f) * K.Traversal.RoundPipeLedgeRoom;
+            if (Collision.OverlapMoveShape(out _, Pawn, hang, hanging, K.Flags.Clearance) ||
                 !Clear(Pawn, Pawn.Location, hang, ClimbingBody(K.LedgeClearanceExtent))) continue;
 
             nearest = dz;
