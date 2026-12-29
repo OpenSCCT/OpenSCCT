@@ -58,7 +58,9 @@ not in the Steam copy and is not converted.
   counts and activates only those. Bots took five of them in one Hard round on Dawn Waves (2026-12-29).
 - **Crawlspaces.** Double Agent marks none: its spies crawl into any low opening. The converter's place finder looks for
   straight passages between 76 and 103 units high that save a detour, and writes them as `Svm.CrawlSpace`. A pack with
-  crawlspaces has format 1.2.
+  crawlspaces has format 1.2. A wall across the way out rules a passage out. `MapCrawlSpaceTests` (with `SVM_REACH_MAPS`
+  naming the maps) sends the crawling body through every one, both ways. Passages it finds shut are taken out of the
+  recipe by hand, so run it again after the place finder.
 - **USS Wisdom's mercenaries** start on the deck, with their ammunition. The original starts them in a cabin above it and
   has them jump down 512 units. That hurts a mercenary here, and bots do not do it.
 - **One exposure for each zone.** The original adapts to what is on screen. Baked light uses the mean of the zone's lit

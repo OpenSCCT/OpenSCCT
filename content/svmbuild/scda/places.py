@@ -206,7 +206,7 @@ def crawl_spaces(m: Columns, play: np.ndarray) -> List[dict]:
             i = m.at(m.x + dy * s, m.y + dx * s, m.z, 12)
             ok &= (i >= 0) & (m.free[i] >= CRAWL - 1)
             low |= (i >= 0) & (m.free[i] < CROUCH - 1)
-        lane = ok & low
+        lane, wide = ok & low, ok                       # `wide`: the crawling body fits
         ahead = m.at(m.x + dx, m.y + dy, m.z, 12)
         back = m.at(m.x - dx, m.y - dy, m.z, 12)
         first = np.nonzero(lane & ~((back >= 0) & lane[back]))[0]
@@ -222,6 +222,8 @@ def crawl_spaces(m: Columns, play: np.ndarray) -> List[dict]:
                     j = int(m.at([m.x[i] + dx * sign * k], [m.y[i] + dy * sign * k], [m.z[i]])[0])
                     if j >= 0 and crouch[j]:
                         ends.append(j)
+                        break
+                    if j < 0 or not wide[j]:            # a wall across the way out
                         break
             if len(ends) == 2 and play[ends[0]] and play[ends[1]]:
                 found.append((run, ends, 0 if dx else 16384))
