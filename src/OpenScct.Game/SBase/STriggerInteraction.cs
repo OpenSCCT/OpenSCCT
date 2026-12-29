@@ -1,6 +1,7 @@
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Objectives;
+using OpenScct.Game.Svm;
 using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
@@ -46,7 +47,7 @@ public partial class STriggerInteraction
             {
                 ObjectiveNatives.MirrorState(this, K.WaitingBeforeActivation);
             }
-            else if (sw is { iHackingTime: not 0 } && ObjectiveNatives.IsAlive(Instigator))
+            else if (sw is { iHackingTime: not 0 } and not HackPanel { Hacked: true } && ObjectiveNatives.IsAlive(Instigator))
             {
                 ObjectiveNatives.MirrorState(Instigator, K.s_Hack_GoTo);
                 return;
@@ -142,6 +143,12 @@ public partial class STriggerInteraction
         }
 
         Pawn? instigator = InstigatorTempo?.Pawn;
+        if (gpo is HackPanel panel)
+        {
+            panel.Used(instigator);
+            return;
+        }
+
         switch (gpo.TriggerMethode)
         {
             case TriggerType.TriggerControl:

@@ -632,13 +632,14 @@ internal sealed class Scene
     /// is bound.
     /// </summary>
     public static Scene Create(CollisionData data, Func<Level, Dictionary<string, Actor>>? bound = null, ulong seed = 1,
-        IReadOnlyList<GERecord>? ges = null)
+        IReadOnlyList<GERecord>? ges = null, bool roundClimber = false)
     {
         var world = new World(seed);
         Dictionary<string, Actor> owners = bound?.Invoke(world.Level) ?? new Dictionary<string, Actor>();
         CollisionWorld collision = CollisionWorld.Build(data);
         collision.BindLevel(world.Level, id => owners.TryGetValue(id, out Actor? a) ? a : null);
-        return new Scene(world, collision, new GEIndex(ges ?? []));
+        var doc = new TraversalDoc("1.2.0", "Test", ges ?? []) { RoundClimber = roundClimber };
+        return new Scene(world, collision, new GEIndex(doc));
     }
 
     /// <summary>Spawns a pawn, by default with a <see cref="TestController"/> (none with <paramref name="noController"/>).</summary>

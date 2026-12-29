@@ -24,13 +24,14 @@ from .materials import Look, Materials
 from .source import Actor, Install, MapSource, rotation_matrix
 
 GENERATOR = "svmbuild.scda"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 SOLID = ("collideActors", "blockActors", "blockPlayers", "blockZeroExtent", "blockNonZeroExtent", "blockCamera")
 PF_INVISIBLE, PF_NOT_SOLID, PF_SEMISOLID, PF_BACKDROP, PF_PORTAL, PF_TWO_SIDED = 0x1, 0x8, 0x20, 0x80, 0x4000000, 0x100
 NO_SIMPLE_SHAPE, COLLISION_CONVEX, COLLISION_SOUP, VISUAL_CONVEX, VISUAL_SOUP, FORCED_VISUAL = range(6)
 SKIP_DRAW = ("Ghost",)                          # hints for the original's training mode
 GLASS_HALF = (62.0, 53.33)                      # the client's SVitre pane, half width and half height at scale 1
 LONGEST_EDGE, SHORTEST_EDGE, STEP_SEEN, PASSES = 256.0, 36.0, 0.035, 3
+PANEL_DEPTH, PANEL_STAND = 8.0, 55.0            # a panel's thickness, and how far from its wall a spy stands to hack it
 FILL = 0.16                                     # light where no lamp reaches, as a share of a lit surface's. Chosen by eye
 
 
@@ -567,7 +568,16 @@ class Builder:
             skins = a.skins
             names = [skins[i] if i < len(skins) and skins[i] else p for i, p in enumerate(mesh.materials)] or [None]
             m = [material(self.materials.look(names[min(int(i), len(names) - 1)])) for i in t[:, 3]]
-            add("meshHull" if which == "simple" else "meshPoly", a.apply(v), tri, m, a.id, which=which)
+            groups = [self.install.lets_through(names[min(int(i), len(names) - 1)]) for i in t[:, 3]]
+            v = a.apply(v)
+            for g in sorted(set(groups), key=sorted):
+                here = [i for i, x in enumerate(groups) if x == g]
+                flags = _flags(g)
+                if not flags:
+                    count["passable parts"] += 1
+                    continue
+                add("meshHull" if which == "simple" else "meshPoly", v, tri[here], [m[i] for i in here], a.id,
+                    which=which, flags=flags)
 
         for a in gameplay["actors"]:
             p = a["props"]
@@ -638,21 +648,7 @@ class Builder:
         for i, (x, y, z, yaw) in enumerate(recipe.get("ammunition", [])):
             add(f"SAmmoStock{i}", "SBase.SAmmoStock", Location=xyz((x, y, z)), Rotation=pyr((0, yaw, 0)),
                 fInteractionRadius=90.0, fInteractionHeight=60.0, Tag="SAmmoStock")
-        done = set()
-        for a in self.src.of("Door"):
-            partner = self.src.actor(a.get("doubleDoor"))
-            tag = "Door_" + a.id
-            leaves = [x for x in (a, partner) if x is not None]
-            for x in leaves:
-                done.add(x.id)
-                self._mover(add, x, tag)
-            c = np.mean([self._door_centre(x) for x in leaves], 0)
-            add("SPresenceTrigger_" + a.id, "SBase.SPresenceTrigger", Location=xyz(c), CollisionRadius=130.0,
-                CollisionHeight=90.0, bCollideActors=True, Event=tag, Tag="SPresenceTrigger")
-        for a in self.src.of("DoorSlave"):
-            if a.id not in done:                        # its master is not named: join the nearest door
-                near = min(self.src.of("Door"), key=lambda x: math.dist(x.location, a.location), default=None)
-                self._mover(add, a, "Door_" + near.id if near else "Door_" + a.id)
+        self._doors(add)
         for a in self.src.of("BreakableWindow"):
             mesh = self.install.mesh(a.mesh)
             c, yaw, w, h = self._pane_box(a, mesh)
@@ -676,6 +672,60 @@ class Builder:
         self.report["actors"] = dict(Counter(x["class"].rsplit(".", 1)[-1] for x in out))
         return svmap.with_derived(doc)
 
+    def _doors(self, add) -> None:
+        """Doors and what opens them. As in Double Agent a door opens by itself for mercenaries only. A spy opens it from
+        a zone the map has for spies, or hacks one of its panels: it then stays open until a mercenary repairs it."""
+        doors, panels, zones = self.src.of("Door"), self.src.of("HackingPanel"), self.src.of("PawnZDD")
+        heard = lambda a: set(messages(a.get("inHack")))  # noqa: E731
+        said = {p.id: set(messages(p.get("outHacked"))) for p in panels}
+        # Panels and doors that hear each other are one circuit, with one state.
+        circuit = {a.id: "Door_" + a.id for a in (*doors, *panels)}
+        for a in (*doors, *panels):
+            for p in panels:
+                if said[p.id] & heard(a) and circuit[a.id] != circuit[p.id]:
+                    keep, gone = sorted((circuit[a.id], circuit[p.id]))
+                    circuit = {k: keep if v == gone else v for k, v in circuit.items()}
+        slaves: Dict[str, List[Actor]] = {a.id: [] for a in doors}
+        partner = {a.id: self.src.actor(a.get("doubleDoor")) for a in doors}
+        masters = {x.id: ident for ident, x in partner.items() if x is not None}
+        for a in self.src.of("DoorSlave"):                  # one no door names joins the nearest door
+            master = masters.get(a.id) or min(doors, key=lambda x: math.dist(x.location, a.location)).id
+            slaves[master].append(a)
+        spies = 0
+        for a in doors:
+            tag, leaves = circuit[a.id], [a, *slaves[a.id]]
+            for x in leaves:
+                self._mover(add, x, tag)
+            c = np.mean([self._door_centre(x) for x in (a, partner[a.id]) if x is not None], 0)
+            self._sensor(add, "SPresenceTrigger_" + a.id, "SBase.SPAWNDEFENSE", c, 130.0, 90.0, tag)
+            for z in zones:
+                if int(z.get("TeamIndex") or 0) == 0 and set(messages(z.get("outEntered"))) & heard(a):
+                    x, y, h = ((z.get("DistancesXYZ") or {}).get(k, 0.0) for k in "XYZ")
+                    r, along = min(x, y), max(x, y) - min(x, y)
+                    for i, d in enumerate((-along, along) if along else (0.0,)):
+                        at = np.asarray(z.location, float) + (d if x >= y else 0.0, 0.0 if x >= y else d, 0.0)
+                        self._sensor(add, f"SPresenceTrigger_{a.id}_{z.id}_{i}", "SBase.SPawnAttaque", at, r, h, tag)
+                    spies += 1
+        live = {circuit[a.id] for a in doors}
+        for p in panels:
+            if circuit[p.id] not in live:
+                continue                                    # it works no door of this map
+            front = p.apply(np.array([[PANEL_DEPTH, 0.0, 0.0]]))[0]
+            d = front - np.asarray(p.location, float)
+            add(p.id, "Svm.HackPanel", p.export, Location=xyz(front), Event=circuit[p.id], Tag="HackPanel",
+                Rotation=pyr((0, int(round(math.atan2(d[1], d[0]) * 32768 / math.pi)), 0)),
+                iHackingTime=int(p.get("hackingDuration") or 10), fInteractionRadius=60.0, fInteractionHeight=90.0,
+                UseRelativeLocation=xyz((PANEL_STAND - PANEL_DEPTH, 0.0, 0.0)))
+        self.report["doors"] = {
+            "doors": len(doors), "panels": len(panels), "zones for spies": spies,
+            "mercenaries only": sorted(a.id for a in doors if circuit[a.id] not in {circuit[p.id] for p in panels}
+                                       and not any(set(messages(z.get("outEntered"))) & heard(a) for z in zones))}
+
+    @staticmethod
+    def _sensor(add, ident: str, who: str, at, radius: float, height: float, tag: str) -> None:
+        add(ident, "SBase.SPresenceTrigger", Location=xyz(at), CollisionRadius=float(radius), CollisionHeight=float(height),
+            DetectedClass={"$class": who}, bCollideActors=True, Event=tag, Tag="SPresenceTrigger")
+
     def _door_centre(self, a: Actor) -> np.ndarray:
         p = self.install.mesh(a.mesh).positions
         return a.apply(((p.min(0) + p.max(0)) / 2)[None])[0]
@@ -693,7 +743,8 @@ class Builder:
                 "platform": 0, "flags": 0, "activeAtStart": True, "src": {"kind": "level", "index": g.index}}
                for g in self.src.level.ges]
         self.report["traversal"] = dict(Counter(g["kind"] for g in ges))
-        return {"formatVersion": self.version, "map": self.name, "activationMask": 0, "ges": ges}
+        return {"formatVersion": self.version, "map": self.name, "activationMask": 0,
+                "climber": "round", "ges": ges}
 
     def _floors(self, gameplay: dict, collision: bytes, traversal: dict, levels: list) -> Dict[str, bytes]:
         """The strategic map: a picture of each storey and the camera the client places its markers with."""
@@ -715,25 +766,33 @@ class Builder:
 
     # -- everything ----------------------------------------------------------------------------
 
-    def build(self, out: Path, recipe: dict, light: bool = True) -> dict:
+    def build(self, out: Path, recipe: dict, light: bool = True, lit: Optional[Path] = None) -> dict:
+        """With `lit`, the light and drawn files come unchanged from that earlier pack of the same map."""
         from .texts import map_files  # noqa: PLC0415
         t = time.time()
         said = lambda what: self.log(f"{self.name}: {what} ({time.time() - t:.0f} s)")  # noqa: E731
         self.exact = set(recipe.get("exact", []))       # meshes whose simple shape is not good enough here
-        self.version = "1.2.0" if recipe.get("crawl") else "1.1.0"
+        self.version = "1.2.0"
         self.gather()
         said(f"{len(self.instances)} pieces placed")
-        self.light(light)
-        said(f"light {self.report['light']}")
-        render = self.render()
-        said("render files made")
+        if lit is None:
+            self.light(light)
+            said(f"light {self.report['light']}")
+            render = self.render()
+            said("render files made")
+        else:
+            drawn = Path(lit, "render")
+            render = {f.relative_to(drawn).as_posix(): f.read_bytes() for f in sorted(drawn.rglob("*")) if f.is_file()}
+            said(f"{len(render)} drawn files kept from {lit}")
         gameplay = self.gameplay(recipe)
         collision = self.collision(gameplay)
         said("collision made")
         traversal = self.traversal()
         files = map_files(self.src)
-        from .places import Columns, stands  # noqa: PLC0415
-        self.report["terminals without a place to stand"] = stands(Columns(gameplay["actors"], collision, traversal["ges"]))
+        from .places import Columns, panel_spots, stands  # noqa: PLC0415
+        floors = Columns(gameplay["actors"], collision, traversal["ges"])
+        self.report["terminals without a place to stand"] = stands(floors)
+        self.report["panels without a place to stand"] = panel_spots(floors, collision)
         if recipe.get("floors"):
             files.update(self._floors(gameplay, collision, traversal, recipe["floors"]))
         catalog = {k: files.pop(k) for k in list(files) if k.startswith("catalog/")}    # outside the manifest
@@ -757,6 +816,21 @@ DEFAULT_SETTINGS = {
     "Deathmatch": {"GameModeId": 6, "TimeLimit": 10, "SpiesLives": 10, "SentriesLives": 10, "RespawnTime": 5,
                    "ScoreLimit": 10},
 }
+
+
+def messages(links) -> List[str]:
+    """The names of the messages an actor sends (outX) or hears (inX)."""
+    return [str(x.get("MsgName") if isinstance(x, dict) else x) for x in links or ()]
+
+
+def _flags(through) -> tuple:
+    """Collider flags of a surface that lets these through (Install.lets_through); none when nothing touches it."""
+    drop = {"pawns": {"blockPlayers"}, "camera": {"blockCamera"}, "bullets": set(),
+            "traces": {"blockZeroExtent", "blockActors", "blockCamera"}}
+    if {"pawns", "traces"} <= set(through):
+        return ()
+    gone = set().union(*(drop[x] for x in through))
+    return tuple(x for x in SOLID if x not in gone) + (("bulletGoesThrough",) if "bullets" in through else ())
 
 
 def _outward(p: np.ndarray, tris: np.ndarray) -> np.ndarray:

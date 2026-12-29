@@ -155,6 +155,7 @@ public static class NetClasses
         registry.Register<CubeWalker>(CubeWalkerNet.CreateExtension());
         registry.Register<AnimationController>(AnimationController.Replication());
         registry.Register<Conveyor>(ConveyorExtension());
+        registry.Register<HackPanel>();
         registry.Register<Ps2Modem>();
         var ps2Effect = new RepExtension();
         ps2Effect.Properties.Add(new(nameof(Ps2ModemEffect.SmokeTexture), nameof(Ps2ModemEffect.SmokeTexture), RepLeafKind.Asset));

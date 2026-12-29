@@ -26,6 +26,10 @@
     "activationMask": {
       "description": "LevelInfo.GEActivationMask at round start (the same value as gameplay.json levelInfo). Optional.",
       "$ref": "common.schema.json#/$defs/byte"
+    },
+    "climber": {
+      "description": "\"round\": an edge stops a pawn on a pipe or a ladder only when the middle of its body meets it, as in Double Agent. Optional; without it the whole body collides, as in Chaos Theory.",
+      "const": "round"
     }
   },
   "$defs": {

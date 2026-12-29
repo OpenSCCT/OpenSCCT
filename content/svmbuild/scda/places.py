@@ -28,6 +28,7 @@ STEP = 35.0
 CRAWL, CROUCH, STAND = 80.0, 103.0, 176.0
 DETOUR = 700.0
 LONGEST = 1600.0
+BODY_HALF_HEIGHT, BODY_ROOM = 87.5, 36.0      # a standing body: 35 to each side, and a little air
 DISKS = 12
 RECIPES = Path(__file__).parent / "recipes"
 
@@ -44,7 +45,8 @@ class Columns:
         self.lo, self.hi = p.min(0) - 1200, p.max(0) + 1200
         v = np.array(d.verts, np.float64)
         t = np.array(d.tris, np.int64)
-        skip = np.array([C.KINDS[c.kind] in ("mover", "glass") for c in d.colliders])
+        pawns = 1 << C.COLLIDER_FLAGS.index("blockPlayers")
+        skip = np.array([C.KINDS[c.kind] in ("mover", "glass") or not c.flags & pawns for c in d.colliders])
         t = t[~skip[t[:, 3]]]
         a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
         near = ((np.maximum(np.maximum(a, b), c) > self.lo) & (np.minimum(np.minimum(a, b), c) < self.hi)).all(1)
@@ -349,6 +351,68 @@ def stands(m: Columns) -> List[str]:
         p["Location"] = {"X": round(float(x), 2), "Y": round(float(y), 2), "Z": float(m.z[i]) + USE_HEIGHT}
         p["Rotation"]["Yaw"] = int(round(np.arctan2(out[1], out[0]) * 32768 / np.pi)) & 0xFFFF
     return missing
+
+
+def _overlap(tri: np.ndarray, centre: np.ndarray, half: np.ndarray) -> np.ndarray:
+    """Which triangles reach into a box with sides along the axes."""
+    t = tri - centre
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    out = ((t.min(1) < half) & (t.max(1) > -half)).all(1) & (np.abs((n * t[:, 0]).sum(1)) < np.abs(n) @ half)
+    for i in range(3):
+        for axis in np.eye(3):
+            a = np.cross(t[:, (i + 1) % 3] - t[:, i], axis)
+            d, r = np.einsum("ijk,ik->ij", t, a), np.abs(a) @ half
+            out &= ~((d.min(1) >= r) & (r > 1e-6)) & ~((d.max(1) <= -r) & (r > 1e-6))
+    return out
+
+
+def _heights(tri: np.ndarray, at: np.ndarray) -> np.ndarray:
+    """The heights of the walkable surfaces right above and below a place."""
+    a, e, f = tri[:, 0], tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
+    n = np.cross(e, f)
+    flat = np.abs(n[:, 2]) > 0.7 * np.maximum(np.linalg.norm(n, axis=1), 1e-9)
+    a, e, f, n = a[flat], e[flat], f[flat], n[flat]
+    d = at[:2] - a[:, :2]
+    u = (d[:, 0] * f[:, 1] - d[:, 1] * f[:, 0]) / n[:, 2]
+    w = (e[:, 0] * d[:, 1] - e[:, 1] * d[:, 0]) / n[:, 2]
+    on = (u >= -1e-6) & (w >= -1e-6) & (u + w <= 1 + 1e-6)
+    return (a[:, 2] + u * e[:, 2] + w * f[:, 2])[on]
+
+
+def panel_spots(m: Columns, collision: bytes) -> List[str]:
+    """Gives every door panel a use spot with room for the user's body, and returns the names of those without one.
+
+    The game walks him to that very spot and waits until he is there. In Double Agent's maps some panels hang so close to
+    a corner that the spot straight before them lies partly in the wall."""
+    d = C.read_collision(collision)
+    v, t = np.array(d.verts, np.float64), np.array(d.tris, np.int64)
+    pawns = 1 << C.COLLIDER_FLAGS.index("blockPlayers")
+    solid = np.array([C.KINDS[c.kind] not in ("mover", "glass") and bool(c.flags & pawns) for c in d.colliders])
+    tri = v[t[solid[t[:, 3]], :3]]
+    lo, hi = tri.min(1), tri.max(1)
+    without = []
+    for a in m.actors:
+        if a["class"] != "Svm.HackPanel":
+            continue
+        p = a["props"]
+        at, yaw = np.array([p["Location"][k] for k in "XYZ"]), p["Rotation"]["Yaw"] * np.pi / 32768
+        front, side = np.array([np.cos(yaw), np.sin(yaw), 0.0]), np.array([-np.sin(yaw), np.cos(yaw), 0.0])
+        near = tri[((lo < at + 220) & (hi > at - 220)).all(1)]
+        ahead = p["UseRelativeLocation"]["X"]
+        for x, y in sorted(((ahead + i, j) for i in range(0, 13, 2) for j in range(-30, 31, 2)),
+                           key=lambda s: (abs(s[1]) + s[0], s)):
+            spot = at + front * x + side * y
+            under = _heights(near, spot)
+            under = under[(under < at[2]) & (under > at[2] - 190)]
+            if not len(under):
+                continue
+            top, foot = under.max() + 2 * BODY_HALF_HEIGHT, under.max() + STEP      # he steps over what is lower
+            if not _overlap(near, np.r_[spot[:2], (top + foot) / 2], np.array([BODY_ROOM, BODY_ROOM, (top - foot) / 2])).any():
+                p["UseRelativeLocation"] = {"X": float(x), "Y": float(y), "Z": 0.0}
+                break
+        else:
+            without.append(a["id"])
+    return without
 
 
 def find(folder: Path, avoid: List[List[float]] = ()) -> dict:

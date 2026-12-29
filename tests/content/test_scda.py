@@ -5,8 +5,9 @@ import pytest
 
 from svmbuild.scda import lighting as L
 from svmbuild.scda import objectives
-from svmbuild.scda.build import Builder, _outward
-from svmbuild.scda.places import Columns, crawl_spaces, CROUCH, stands, USE_HEIGHT
+from svmbuild.scda.build import Builder, _flags, _outward
+from svmbuild.scda.places import Columns, crawl_spaces, CROUCH, panel_spots, stands, USE_HEIGHT
+from svmbuild.scda.source import Install
 from svmbuild.svmap import derive_mission_tree
 from svmbuild.writers import collision as C
 
@@ -127,3 +128,95 @@ def test_a_door_opens_by_its_own_measure():
         def get(self, name, default=None):
             return 1.28
     assert Builder._door_travel(None, Door()) == pytest.approx([0, 128, 0], abs=1e-6)
+
+
+def _panel(x, y, z, yaw=0):
+    return {"class": "Svm.HackPanel", "id": "Panel", "props": {
+        "Location": {"X": x, "Y": y, "Z": z}, "Rotation": {"Pitch": 0, "Yaw": yaw, "Roll": 0},
+        "UseRelativeLocation": {"X": 47.0, "Y": 0.0, "Z": 0.0}}}
+
+
+def test_a_panel_in_a_corner_is_used_from_beside_the_wall():
+    """The game walks a spy to the very spot and waits for him, so none of it may lie in a wall."""
+    d = C.CollisionData(materials=[C.Material(0, 0, C.NONE)])
+    _box(d, (-1000, -1000, -32), (1000, 1000, 0))
+    _box(d, (-32, -1000, 0), (0, 1000, 400))            # the panel's wall
+    _box(d, (0, 26, 0), (300, 60, 400))                 # another, 26 beside the panel
+    start = {"class": "Engine.PlayerStart", "props": {"Location": {"X": 600.0, "Y": 0.0, "Z": 80.0}, "TeamNumber": 0}}
+    p = _panel(8.0, 0.0, 120.0)
+    raw = C.write_collision(d)
+    assert panel_spots(Columns([start, p], raw, []), raw) == []
+    use = p["props"]["UseRelativeLocation"]
+    assert use["X"] == 47.0 and use["Y"] == -10.0
+    free = _panel(8.0, -400.0, 120.0)
+    assert panel_spots(Columns([start, free], raw, []), raw) == []
+    assert free["props"]["UseRelativeLocation"] == {"X": 47.0, "Y": 0.0, "Z": 0.0}
+    high = _panel(8.0, 0.0, 900.0)
+    assert panel_spots(Columns([start, high], raw, []), raw) == ["Panel"]
+
+
+class Ref:
+    def __init__(self, path):
+        self.path = path
+
+
+def _install(stops):
+    x = Install.__new__(Install)
+    x._through = {}
+    table = {"Wall": ("Shader", {"MyPhysicsMaterial": Ref("Physics")}), "Physics": ("PhysicsMaterial", stops)}
+    x.props = lambda path: table.get(path, ("", {}))
+    return x
+
+
+def test_physics_materials_say_what_passes():
+    pawns = {"CollideGroups_BlockWhat": {"bBlockSpyAvatar": False, "bBlockMercAvatar": False}}
+    assert _install(pawns).lets_through("Wall") == {"pawns"}
+    one_side = {"CollideGroups_BlockWhat": {"bBlockSpyAvatar": False}}
+    assert _install(one_side).lets_through("Wall") == frozenset()
+    assert _install({}).lets_through("Wall") == frozenset()
+    assert _install(pawns).lets_through(None) == frozenset()
+    assert "blockPlayers" not in _flags({"pawns"}) and "blockZeroExtent" in _flags({"pawns"})
+    assert "bulletGoesThrough" in _flags({"bullets"}) and "blockPlayers" in _flags({"bullets"})
+    assert _flags({"pawns", "traces"}) == ()
+
+
+class Thing:
+    rotation = (0, 0, 0)
+
+    def __init__(self, ident, at=(0.0, 0.0, 0.0), **props):
+        self.id, self.export, self.mesh, self.location, self._p = ident, 0, None, at, props
+
+    def get(self, name, default=None):
+        return self._p.get(name, default)
+
+    def apply(self, p):
+        return np.asarray(p, float) + np.asarray(self.location)
+
+
+def test_a_door_opens_for_mercenaries_and_for_who_hacks_its_panels():
+    hears = [{"MsgName": "Hacked1"}]
+    things = {"Door": [Thing("Door1", inHack=hears), Thing("Door2", (900.0, 0, 0))],
+              "HackingPanel": [Thing("Panel1", outHacked=hears, hackingDuration=5), Thing("Panel2", outHacked=hears),
+                               Thing("Panel3", outHacked=[{"MsgName": "Lights"}])],
+              "PawnZDD": [Thing("Zone1", TeamIndex=0, outEntered=hears, DistancesXYZ={"X": 128.0, "Y": 64.0, "Z": 100.0})]}
+
+    class Source:
+        def of(self, kind):
+            return things.get(kind, [])
+
+        def actor(self, _):
+            return None
+
+    b = Builder.__new__(Builder)
+    b.src, b.report, b.name = Source(), {}, "T"
+    b._door_centre = lambda a: np.asarray(a.location, float)
+    out = {}
+    b._doors(lambda i, c, export=None, **p: out.__setitem__(i, (c, p)))
+    assert {k for k, (c, _) in out.items() if c == "Svm.HackPanel"} == {"Panel1", "Panel2"}
+    tag = out["Door1"][1]["Tag"]
+    assert out["Panel1"][1]["Event"] == out["Panel2"][1]["Event"] == tag != out["Door2"][1]["Tag"]
+    assert out["Panel1"][1]["iHackingTime"] == 5
+    assert out["SPresenceTrigger_Door1"][1]["DetectedClass"] == {"$class": "SBase.SPAWNDEFENSE"}
+    zone = [p for k, (_, p) in out.items() if "Zone1" in k]
+    assert len(zone) == 2 and all(p["DetectedClass"] == {"$class": "SBase.SPawnAttaque"} and p["Event"] == tag for p in zone)
+    assert b.report["doors"]["mercenaries only"] == ["Door2"]

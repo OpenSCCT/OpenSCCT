@@ -164,7 +164,8 @@ public partial class SPlayerController
         }
 
         FVector l = pawn.Location;
-        return BoxClear(pawn, l, l + new FVector(0f, 0f, MovementK.LadderRungSpacing), MovementK.StandingBox);
+        FVector body = MovementNatives.Driver(pawn)?.ClimbingBody(MovementK.StandingBox) ?? MovementK.StandingBox;
+        return BoxClear(pawn, l, l + new FVector(0f, 0f, MovementK.LadderRungSpacing), body);
     }
 
     /// <summary>

@@ -29,6 +29,10 @@ with the game's timing. A host serves 1.2 maps only on a build that reads 1.2 (t
   policy (outfits.md).
 - New actor class `Svm.CrawlSpace`: a low space spies can crawl through (docs/CRAWLSPACES.md). A reader without it
   keeps the actor as unported and the space stays closed.
+- New actor class `Svm.HackPanel` (hack-panels.md): spies hack a door open, mercenaries repair it. A reader without it
+  keeps the actor as unported.
+- `sim/traversal.json`: optional `climber`. `"round"` means an edge stops a pawn on a pipe or a ladder only when the
+  middle of its body meets it. A reader without it stops at such edges.
 - New native actor class `Svm.Conveyor`: path conveyors that carry pawns and dropped objects, with their built look
   in `sim/collision.bin` and `render/world.glb`; `sim/classes.json` need not list the class (conveyors.md).
 - `sim/classes.json`: classes the map package defines itself are decoded from the package and marked

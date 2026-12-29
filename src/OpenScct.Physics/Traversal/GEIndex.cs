@@ -57,7 +57,11 @@ public sealed class GEIndex
     public GEIndex(TraversalDoc doc)
         : this((doc ?? throw new ArgumentNullException(nameof(doc))).Ges)
     {
+        RoundClimber = doc.RoundClimber;
     }
+
+    /// <summary>OpenSCCT: the map wants a climber with a round body (<see cref="TraversalDoc.RoundClimber"/>).</summary>
+    public bool RoundClimber { get; }
 
     public int Count => _ges.Length;
 

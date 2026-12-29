@@ -21,6 +21,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True, type=Path, help="folder that gets one folder per map")
     ap.add_argument("--jobs", type=int, default=10)
     ap.add_argument("--no-light", action="store_true", help="leave everything evenly lit: quick, for looking at places")
+    ap.add_argument("--lit", type=Path, help="folder of earlier packs whose light and drawn files are kept. Only for changes "
+                    "that leave what is drawn alone")
     a = ap.parse_args(argv)
     bad = [m for m in a.maps if m not in MAPS]
     if bad:
@@ -29,7 +31,7 @@ def main(argv=None) -> int:
     for name in a.maps or MAPS:
         f = RECIPES / f"{name}.json"
         recipe = json.loads(f.read_text("utf-8")) if f.is_file() else {}
-        report = Builder(install, name, a.jobs).build(a.out / name, recipe, not a.no_light)
+        report = Builder(install, name, a.jobs).build(a.out / name, recipe, not a.no_light, a.lit and a.lit / name)
         # The catalogue folder is not part of the manifest, here as in every other pack.
         problems = [p for p in validation.validate_svmap(a.out / name) if not str(p).startswith("catalog/")]
         report["problems"] = [str(p) for p in problems]

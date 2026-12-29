@@ -428,6 +428,26 @@ public static partial class K
 
         public const float PipeTopLedgeDz = 2f;
 
+        /// <summary>
+        /// Pipe to ledge on maps for a round climber: the ledge is level within this, within
+        /// <see cref="RoundPipeLedgeDz"/> of the hands and no further than <see cref="RoundPipeLedgeEnd"/> past an end
+        /// (Double Agent's online game, 0x10c14382, 0x10c143b0 and 0x10c14502).
+        /// </summary>
+        public const float RoundPipeLedgeLevel = 1.2f;
+
+        public const float RoundPipeLedgeDz = 40f;
+
+        public const float RoundPipeLedgeEnd = 10f;
+
+        /// <summary>OpenSCCT's own: how far ledges are searched, how square he faces one, this game's step aside, and the room above the hang.</summary>
+        public const float RoundPipeLedgeReach = 60f;
+
+        public const float RoundPipeLedgeFacing = 0.7f;
+
+        public const float RoundPipeLedgeAside = 45f;
+
+        public const float RoundPipeLedgeRoom = 2f;
+
         /// <summary>TestTopPipe segments: right, up (standing / crouched), right again, forward (standing / crouched).</summary>
         public const float TopPipeRight = 30f;
 

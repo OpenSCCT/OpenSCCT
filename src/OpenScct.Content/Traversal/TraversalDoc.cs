@@ -141,6 +141,12 @@ public sealed class TraversalDoc
 
     public IReadOnlyList<GERecord> Ges { get; }
 
+    /// <summary>
+    /// OpenSCCT: the map's pipes and ladders were laid out for a climber with a round body, which slides past collars
+    /// and edges that stand into his way (<c>"climber": "round"</c>). Chaos Theory's own maps do not say it.
+    /// </summary>
+    public bool RoundClimber { get; init; }
+
     public GERecord? Find(string id) => _byId.GetValueOrDefault(id);
 
     /// <summary>Number of GEs of each kind active under <paramref name="activationMask"/>.</summary>
@@ -228,7 +234,9 @@ public sealed class TraversalDoc
             ges.Add(new GERecord(i, id, kind, points, mask, platform, ReadSource(j, j.ObjectMember(ge, "src", at), $"{at}/src"), attachedTo));
         }
 
-        return new TraversalDoc(version, map, ges);
+        string? climber = j.OptionalString(root, "climber", "");
+        if (climber is not (null or "round")) throw j.Error("/climber", $"unknown climber '{climber}'");
+        return new TraversalDoc(version, map, ges) { RoundClimber = climber is not null };
     }
 
     private static GESource ReadSource(JsonRead j, SvJsonObject src, string at)
@@ -249,6 +257,7 @@ public sealed class TraversalDoc
         var root = new SvJsonObject();
         root.Add("formatVersion", SvJsonNode.String(FormatVersion));
         root.Add("map", SvJsonNode.String(Map));
+        if (RoundClimber) root.Add("climber", SvJsonNode.String("round"));
         var ges = new SvJsonArray();
         foreach (GERecord ge in Ges)
         {

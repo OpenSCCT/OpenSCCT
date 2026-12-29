@@ -11,6 +11,8 @@ map. 1.2 adds:
   outfits (`render/outfits.json`, [outfits.md](outfits.md));
 - OpenSCCT's native conveyor actor, `Svm.Conveyor` ([conveyors.md](conveyors.md));
 - OpenSCCT's crawlspace actor, `Svm.CrawlSpace` ([crawlspaces](../../../docs/CRAWLSPACES.md));
+- OpenSCCT's door panel for converted Double Agent maps, `Svm.HackPanel` ([hack-panels.md](hack-panels.md));
+- a round climber on pipes and ladders (`climber` in `sim/traversal.json`, below);
 - each mover's own time per leg and easing per key (`sim/movers.json`, [movers.md](movers.md)).
 
 A 1.1 reader cannot play every 1.2 map as authored: a server that does not read `sim/match.json` plays every actor at
@@ -56,7 +58,8 @@ and glide. Hosts serve 1.2 maps on builds that read 1.2. Facts a server needs st
 The dedicated server loads only `sim/` and `manifest.json`. The client loads all of it. `fixtures/testbox/` is a
 complete synthetic 1.0 example. A map declares `formatVersion` `1.2.x` in `manifest.json`, `sim/gameplay.json` and
 `sim/traversal.json` when it uses something new in 1.2 (`ui/identity.json`, `ui/text/`, `sim/match.json`,
-`sim/movers.json`, `render/outfits.json`, a `Svm.Conveyor` or a `Svm.CrawlSpace` actor); other maps stay 1.1. Converted maps are 1.1
+`sim/movers.json`, `render/outfits.json`, a `Svm.Conveyor`, a `Svm.CrawlSpace` or a `Svm.HackPanel`
+actor, or `climber`); other maps stay 1.1. Converted maps are 1.1
 unless the original carries one of the RE+ families that convert to 1.2 data; maps made in the map editor are 1.2
 when they use one of these.
 
@@ -70,6 +73,7 @@ when they use one of these.
 | [outfits.md](outfits.md) | `render/outfits.json`: slots, models, goggles, cosmetics policy, how RE+ `SCharacterOutfits` converts |
 | [movers.md](movers.md) | `sim/movers.json`: each mover's time per leg and easing per key |
 | [conveyors.md](conveyors.md) | `Svm.Conveyor` actors: props, class table, collision and `world.glb` instances |
+| [hack-panels.md](hack-panels.md) | `Svm.HackPanel` actors: panels that open a door for spies |
 | [schemas/](schemas/) | JSON Schemas 2020-12 of `manifest.json`, `sim/gameplay.json` (with the props of `Svm.Conveyor` and `Svm.CrawlSpace`), `sim/traversal.json`, `sim/match.json`, `sim/movers.json`, `render/outfits.json`, `ui/identity.json`, `ui/text/<lang>.json` and shared definitions |
 | [CHANGELOG.md](CHANGELOG.md) | format history |
 

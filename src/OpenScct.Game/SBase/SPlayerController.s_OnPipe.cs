@@ -79,6 +79,11 @@ public partial class SPlayerController
                     pawn.m_geoNormal = n;
                     pawn.SendZipPAndNormalToServer();
                 }
+                else if (self.LeavePipeForLedge(!toLeft))
+                {
+                    self.SendMove(DeltaTime, default);
+                    return;
+                }
             }
 
             self.iOldMove = move;
@@ -158,25 +163,8 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_OnPipe.Ledge", Spec = "spec/movement/pipe-vertical.md#s_onpipe-climbing")]
         public virtual void Ledge(SPlayerController self)
         {
-            if (self.SBPawn is not { } pawn)
-            {
-                return;
-            }
-
-            if (self.bCanTakeLedgeFromPipe(true))
-            {
-                pawn.ChangeEnumAction(SBasePawn.SA_TR_PIPELEDGE_R);
-            }
-            else if (self.bCanTakeLedgeFromPipe(false))
-            {
-                pawn.ChangeEnumAction(SBasePawn.SA_TR_PIPELEDGE_L);
-            }
-            else
-            {
-                return;
-            }
-
-            self.eventChangeState(MovementStateNames.s_TrPipe2Ledge);
+            if (self.bCanTakeLedgeFromPipe(true)) self.CrossToLedge(true);
+            else if (self.bCanTakeLedgeFromPipe(false)) self.CrossToLedge(false);
         }
 
         [Uc("SBase.SPlayerController.s_OnPipe.CanUseCam", Sha1 = "a40381ccfdf342092554b33966344721f68fd6c2")]

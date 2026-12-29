@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, FrozenSet, List, Optional, Tuple
 
 import numpy as np
 
@@ -122,10 +122,11 @@ class Install:
         self.classes = scda_classes(str(self.online))
         self._files: Dict[str, Path] = {}
         for f in sorted((self.online / "Packages").rglob("*")):
-            if f.suffix.lower() in (".usx", ".utx", ".uvt", ".ukx"):
+            if f.suffix.lower() in (".usx", ".utx", ".uvt", ".ukx", ".bpm"):
                 self._files.setdefault(f.stem.lower(), f)
         self._packages: Dict[str, Any] = {}
         self._exports: Dict[str, Dict[str, Any]] = {}
+        self._through: Dict[str, FrozenSet[str]] = {}
         self._meshes: Dict[str, Optional[F.Mesh]] = {}
 
     def load(self, path: Path):
@@ -157,6 +158,28 @@ class Install:
             return "", {}
         d = self.classes.decode(*hit)
         return d["class"].rsplit(".", 1)[-1], d["props"]
+
+    def lets_through(self, path: Optional[str]) -> FrozenSet[str]:
+        """What passes a surface with this material: of "pawns", "bullets", "camera" and "traces" (everything thinner).
+
+        A material names a physics material, whose CollideGroups_BlockWhat lists what stops at it. Stairs are drawn
+        steps that no pawn touches and an undrawn ramp that only pawns touch; lamps and cables stop bullets only.
+        """
+        key = (path or "").lower()
+        if key not in self._through:
+            _cls, p = self.props(path)
+            named = next((v.path for k, v in p.items() if k.lower() == "myphysicsmaterial" and hasattr(v, "path")), None)
+            stops = self.props(named)[1].get("CollideGroups_BlockWhat")
+            on = lambda *names: any(stops.get("bBlock" + n, True) for n in names)  # noqa: E731
+            out = set()
+            if isinstance(stops, dict):
+                if not on("SpyAvatar", "MercAvatar"):   # one side only: the pack cannot say that, it stops both
+                    out.add("pawns")
+                out |= {k for k, n in (("bullets", "Bullet"), ("camera", "Camera")) if not on(n)}
+                if not on("Laser", "Camera", "Bullet", "Hack", "PhysObj", "SmallPhysObj", "EMP"):
+                    out.add("traces")
+            self._through[key] = frozenset(out)
+        return self._through[key]
 
     def mesh(self, path: str) -> Optional[F.Mesh]:
         key = path.lower()

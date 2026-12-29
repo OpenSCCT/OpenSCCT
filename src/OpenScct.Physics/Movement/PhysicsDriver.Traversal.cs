@@ -2,6 +2,7 @@ using OpenScct.Content;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Physics.Collision;
+using OpenScct.Physics.Traversal;
 using OpenScct.Provenance;
 
 namespace OpenScct.Physics.Movement;
@@ -211,6 +212,11 @@ public sealed partial class PhysicsDriver
                     {
                         pc.eventTopPipeCrouch(sb.bIsLeftPart);
                     }
+                    else if (GEs.RoundClimber)
+                    {
+                        // The state picks the side; see LedgeBesidePipe.
+                        pc.eventLedge();
+                    }
                     else
                     {
                         // The ledge is measured from Q, the pipe arms zone point at the start of the call, and only
@@ -240,7 +246,7 @@ public sealed partial class PhysicsDriver
         }
 
         // 7. Move.
-        MoveActor(p, delta, p.Rotation, out FCheckResult hit);
+        ClimbMove(p, delta, p.Rotation, out FCheckResult hit);
         if (!p.bDeleteMe && hit.bHit && hit.Normal.Z > 0f)
         {
             (p.Controller as IPhysicsEvents)?.eventNotifyHitWall(hit.Normal, hit.Actor);
@@ -250,6 +256,100 @@ public sealed partial class PhysicsDriver
         {
             p.Velocity = (p.Location - start) * (1f / dt);
         }
+    }
+
+    /// <summary>
+    /// The vertical move of a climb. On maps for a round climber (<see cref="GEIndex.RoundClimber"/>) an edge that
+    /// only catches the rim of the body does not stop it: when the middle of the body passes, the body does.
+    /// OpenSCCT: Double Agent's climber (online game 0x10c11d50) moves up with collision and, on a hit, pushes a round
+    /// body off along the hit's normal and goes on. The square body of this game cannot be pushed off a flat
+    /// underside, so it keeps its line and only its middle collides.
+    /// </summary>
+    private void ClimbMove(Pawn p, FVector delta, FRotator rotation, out FCheckResult hit)
+    {
+        FVector from = p.Location;
+        MoveActor(p, delta, rotation, out hit);
+        if (!GEs.RoundClimber || !hit.bHit || p.bDeleteMe || !p.bCollideWorld || hit.Actor is Pawn) return;
+        FVector rest = delta - (p.Location - from);
+        if (!Clear(p, p.Location, p.Location + rest, ClimbingBody(new FVector(p.CollisionRadius, p.CollisionRadius, p.CollisionHeight)))) return;
+        p.bCollideWorld = false;
+        MoveActor(p, rest, rotation, out hit);
+        p.bCollideWorld = true;
+    }
+
+    /// <summary>
+    /// Half the width of a round climber's middle. The original's body slides off whatever its axis clears, so this
+    /// stands for the axis. It is no value of the original.
+    /// </summary>
+    private const float ClimberMiddle = 1f;
+
+    /// <summary>The part of a <paramref name="standing"/> body that has to find room on a pipe or a ladder of this map.</summary>
+    public FVector ClimbingBody(FVector standing) =>
+        GEs.RoundClimber ? new FVector(ClimberMiddle, ClimberMiddle, standing.Z) : standing;
+
+    /// <summary>
+    /// The ledge that a climber on a vertical pipe can cross to on that side, on maps for a round climber
+    /// (<see cref="GEIndex.RoundClimber"/>). Double Agent's maps end a pipe up to 40 above or below its ledge; this
+    /// game's own test wants both level. Which ledge counts is read from the original (online game 0x10c14378 to
+    /// 0x10c14f22): it is level within 1.2, within 40 of the hands, passes the pipe or ends within 10 of it, and
+    /// lies 6 to 10 or 14 to 18 from the pipe's line. OpenSCCT: the way across is this game's own (45 aside, then
+    /// the hang), and the hanging body needs room at its end only. A ledge at his shoulder (<paramref name="turn"/>)
+    /// is taken with the ordinary grab, from where he is.
+    /// </summary>
+    public bool LedgeBesidePipe(Pawn Pawn, bool onRight, out GERecord? ledge, out bool turn)
+    {
+        NotNull(Pawn);
+        ledge = null;
+        turn = false;
+        if (!GEs.RoundClimber || Pawn is not ISBasePawnPhysics sb) return false;
+
+        new FRotator(0, Pawn.Rotation.Yaw, 0).GetAxes(out _, out FVector right, out _);
+        FVector pipe = ProjectOnLine(ArmsZonePoint(Pawn, sb.m_PipeArmsZone), sb.ZipP1, sb.ZipP2);
+        FVector arms = sb.m_LedgeGrabArmsZone;
+        float nearest = K.Traversal.RoundPipeLedgeDz;
+        foreach (GEHit found in SearchGEs(Pawn, pipe, K.Traversal.RoundPipeLedgeReach))
+        {
+            GERecord ge = found.GE;
+            float dz = SvmMath.Abs(ge.P0.Z - pipe.Z);
+            if (ge.Kind != GEKind.LG || SvmMath.Abs(ge.P0.Z - ge.P1.Z) > K.Traversal.RoundPipeLedgeLevel || dz > nearest) continue;
+
+            var along = new FVector(ge.P1.X - ge.P0.X, ge.P1.Y - ge.P0.Y, 0f);
+            float length = along.Size();
+            if (length < 1f) continue;
+            along = along * (1f / length);
+            var from = new FVector(pipe.X - ge.P0.X, pipe.Y - ge.P0.Y, 0f);
+            float at = from | along;
+            float away = (from - along * at).Size();
+            var body = new FVector(Pawn.Location.X - ge.P0.X, Pawn.Location.Y - ge.P0.Y, 0f);
+            FVector back = (body - along * (body | along)).SafeNormal();        // the ledge's side he is on
+            float toRight = along | right;
+            bool shoulder = SvmMath.Abs(toRight) < K.Traversal.RoundPipeLedgeFacing;
+            if (at < -K.Traversal.RoundPipeLedgeEnd || at > length + K.Traversal.RoundPipeLedgeEnd ||
+                !(away is > 6f and < 10f or > 14f and < 18f)) continue;
+
+            float hands;
+            if (shoulder)
+            {
+                if ((back | right) < 0f != onRight) continue;
+                hands = at + (along | (Pawn.Location - pipe));
+            }
+            else
+            {
+                hands = at + (toRight > 0f == onRight ? K.Traversal.RoundPipeLedgeAside : -K.Traversal.RoundPipeLedgeAside);
+            }
+
+            if (hands < K.GE.LedgeEndMargin || hands > length - K.GE.LedgeEndMargin) continue;
+            FVector hang = ge.P0 + along * hands + back * arms.X;
+            hang.Z = ge.P0.Z - arms.Z;
+            if (!Clear(Pawn, hang, hang + new FVector(0f, 0f, K.Traversal.RoundPipeLedgeRoom), K.LedgeClearanceExtent) ||
+                !Clear(Pawn, Pawn.Location, hang, ClimbingBody(K.LedgeClearanceExtent))) continue;
+
+            nearest = dz;
+            ledge = ge;
+            turn = shoulder;
+        }
+
+        return ledge is not null;
     }
 
     /// <summary>
@@ -648,7 +748,7 @@ public sealed partial class PhysicsDriver
                 }
             }
 
-            MoveActor(p, delta, p.Rotation, out FCheckResult hit);
+            ClimbMove(p, delta, p.Rotation, out FCheckResult hit);
             if (!p.bDeleteMe && hit.bHit)
             {
                 (p.Controller as IPhysicsEvents)?.eventNotifyHitWall(hit.Normal, hit.Actor);
@@ -1073,7 +1173,7 @@ public sealed partial class PhysicsDriver
         }
 
         int newYaw = FixedTurn(p.Rotation.Yaw, face, K.RootMotion.TurnRate);
-        MoveActor(p, hold, new FRotator(0, newYaw, 0), out FCheckResult holdHit);
+        ClimbMove(p, hold, new FRotator(0, newYaw, 0), out FCheckResult holdHit);
         if (p.bDeleteMe)
         {
             return;
@@ -1164,8 +1264,10 @@ public sealed partial class PhysicsDriver
             }
         }
 
-        // 7. Still on a ledge.
-        if (IsControllingSide(p.Controller) && pc is not null)
+        // 7. Still on a ledge. OpenSCCT: on a round climber's map the way from a pipe to the hang may be longer than
+        // the arms' search, so this waits until he hangs there.
+        bool onTheWay = GEs.RoundClimber && !(arrived && SameYaw(p.Rotation.Yaw, face));
+        if (IsControllingSide(p.Controller) && pc is not null && !onTheWay)
         {
             sb.m_CurrentArmsZone = sb.m_LedgeGrabArmsZone;
             sb.m_CurrentArmsRadius = sb.m_LedgeGrabArmsRadius;

@@ -102,6 +102,14 @@ public partial class SPlayerController
             return false;
         }
 
+        if (driver.GEs.RoundClimber)
+        {
+            if (!driver.LedgeBesidePipe(pawn, bOnRight, out GERecord? beside, out bLedgeAtShoulder)) return false;
+            pawn.NewZipP1 = beside!.P0;
+            pawn.NewZipP2 = beside.P1;
+            return true;
+        }
+
         float s = bOnRight ? -1f : 1f;
         var zone = new FVector(MovementK.PipeLedgeZoneX, MovementK.PipeLedgeZoneY * s, MovementK.PipeLedgeZoneZ);
         driver.FindArmsGE(pawn, zone, MovementK.PipeLedgeZoneRadius, out GERecord? best, out GERecord? second);
@@ -131,6 +139,27 @@ public partial class SPlayerController
         pawn.NewZipP2 = g.P1;
         return true;
     }
+
+    /// <summary>
+    /// OpenSCCT, on Double Agent's maps: Left or Right at rest crosses to a ledge at hand height. Their pipes often
+    /// run on past a ledge, and the top is then no way off.
+    /// </summary>
+    private bool LeavePipeForLedge(bool onRight)
+    {
+        if (MovementNatives.Driver(this) is not { GEs.RoundClimber: true } || !bCanTakeLedgeFromPipe(onRight)) return false;
+        CrossToLedge(onRight);
+        return true;
+    }
+
+    /// <summary>The clip and the state for the ledge that <see cref="bCanTakeLedgeFromPipe"/> found.</summary>
+    private void CrossToLedge(bool onRight)
+    {
+        SBPawn!.ChangeEnumAction(bLedgeAtShoulder ? SBasePawn.SA_LEDGE_GRAB : onRight ? SBasePawn.SA_TR_PIPELEDGE_R : SBasePawn.SA_TR_PIPELEDGE_L);
+        eventChangeState(MovementStateNames.s_TrPipe2Ledge);
+    }
+
+    /// <summary>OpenSCCT: the ledge found last lies at his shoulder, so he turns to it (<see cref="PhysicsDriver.LedgeBesidePipe"/>).</summary>
+    private bool bLedgeAtShoulder;
 
     /// <summary>
     /// A second ledge 90 to 102 above or below the current one, lined up with it within 10, and wide enough for the
