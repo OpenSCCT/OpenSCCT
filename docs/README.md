@@ -41,7 +41,7 @@ These guides describe implementation details. Player setup instructions are abov
 
 | Area | Guides |
 |---|---|
-| Simulation | [Physics](PHYSICS.md), [gadgets](GADGETS.md), [AI](AI.md) |
+| Simulation | [Physics](PHYSICS.md), [gadgets](GADGETS.md), [remote hacking](REMOTE-HACKING.md), [AI](AI.md) |
 | Presentation | [Rendering](RENDERING.md), [animation](ANIMATION.md), [effects](EFFECTS.md), [audio](AUDIO.md), [fitted skins](FITTED-SKINS.md) |
 | Interface | [Menus](MENUS.md), [HUD](HUD.md), [player stats](PLAYER-STATS.md) |
 | Networking | [Netcode](NETCODE.md), [parity notes](NETCODE-PARITY.md), [network lab](NETWORK-LAB.md), [two-PC testing](NETWORK-TEST.md) |

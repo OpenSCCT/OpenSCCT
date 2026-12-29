@@ -219,6 +219,13 @@ time. To verify a cold launch, set `SVM_AI_NAV_CACHE` to a new empty directory; 
 processes do not duplicate the same cold build. Navigation format 12 invalidates graphs containing the older phantom
 floor layers and redundant long walk edges.
 
+## The play-remote-hack smoke
+
+`--svm-smoke=play-remote-hack` ([game/Scripts/Smoke/PlayRemoteHackSmoke.cs](../game/Scripts/Smoke/PlayRemoteHackSmoke.cs)): the
+spy hacks a computer on SteeE from a distance with Alternate Mode's remote hacking on ([REMOTE-HACKING.md](REMOTE-HACKING.md)).
+The spy stands, steps aside, crouches, changes to first person, stops and starts again. The hack must go on through all of it and
+the progress must stay after the stop. With a window and `SVM_PLAY_SHOTS` it saves the window and views from the side.
+
 ## The play-reticle smoke
 
 `--svm-smoke=play-reticle` ([game/Scripts/Smoke/PlayReticleSmoke.cs](../game/Scripts/Smoke/PlayReticleSmoke.cs)): the merc's reticle against his shots and his

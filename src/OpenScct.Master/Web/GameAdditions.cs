@@ -26,7 +26,7 @@ internal static class GameAdditions
 
             // docs/MENUS.md, Create Session and Alternate Mode; LobbySetup.MaxMaxPlayers.
             new("match-settings", "Match settings", "Sessions support up to 24 players, including bots, with separate spectator places.",
-                ["Set time limits, lives, respawn times and team balance.", "Use side-swapping rounds, match series and random map changes.", "Alternate rules let the host choose allowed abilities, gadgets and gadget slots."],
+                ["Set time limits, lives, respawn times and team balance.", "Use side-swapping rounds, match series and random map changes.", "Alternate rules let the host choose allowed abilities, gadgets and gadget slots.", "Remote hacking, an alternate rule, lets spies hack from a distance."],
                 "/wiki/hosting", "Hosting and match settings"),
 
             // docs/MENUS.md, Tutorials; committed docs/ONLINE.md, Practice servers.

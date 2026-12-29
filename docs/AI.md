@@ -798,6 +798,9 @@ Bots under a host's rules (Alternate Mode):
   share needs a full kit (as many gadgets as the team's count).
 - With the Shocker's shot off a spy does not try to shock mercs, boards or devices, and looks for another way.
 - A bot whose gun is off carries the one a player would get (`MercPrimarySelection.Resolve`).
+- With [remote hacking](REMOTE-HACKING.md) on a spy bot stops on the way to a terminal as soon as it can hack from there
+  (`SpyAi.RemoteHack.cs`): within 380 uu in the dark, within 220 uu in the light, or within 680 uu in the dark while it
+  believes a merc to be near the terminal. It hacks crouched. Mercs react as to any hack.
 - With the cloak off a spy never presses its key. He hides, waits or shoots cameras instead.
 - Switched off abilities are not tried: merc charge, spin, elbow, EMF, motion tracking, torch and laser; spy grab, night
   and thermal vision. Without the torch a merc searches the dark in motion tracking. Without night vision a spy uses thermal in
