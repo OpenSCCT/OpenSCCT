@@ -77,6 +77,8 @@ or practice is disabled. These commands are unavailable in ordinary matches and 
 | [src/OpenScct.Game/AI/AiDevices.cs](../src/OpenScct.Game/AI/AiDevices.cs) | what the map's switches and computers do, read from their wiring; the ammo crates and health stations |
 | [src/OpenScct.Game/AI/AiBrain.Errands.cs](../src/OpenScct.Game/AI/AiBrain.Errands.cs), `MercAi.Errands.cs`, `SpyAi.Errands.cs` | errands: a switch, an ammo crate, a health station, moving a mine |
 | [src/OpenScct.Game/AI/AiDifficulty.cs](../src/OpenScct.Game/AI/AiDifficulty.cs), `AiK.cs` | presets and constants (decoded ones carry their provenance) |
+| [src/OpenScct.Game/AI/AiTraits.cs](../src/OpenScct.Game/AI/AiTraits.cs) | what a host sets for one bot, its text form and its effect on the presets |
+| [src/OpenScct.Game/AI/MercAi.Blind.cs](../src/OpenScct.Game/AI/MercAi.Blind.cs), `MercAi.Through.cs`, `AiWorld.WaysIn.cs` | fire at a spy who is suddenly gone, fire through cover, the ways in that mercs mine |
 | [src/OpenScct.Bots/ServerBots.cs](../src/OpenScct.Bots/ServerBots.cs) | adds bots to a `ServerHost` (login, per-tick drive) |
 | [src/OpenScct.Game/AI/AiEmfView.cs](../src/OpenScct.Game/AI/AiEmfView.cs), `MercAi.Through.cs`, `SpyAi.Emf.cs`, [MapEmfView.cs](../src/OpenScct.Server/Maps/MapEmfView.cs) | what EMF shows through, the look and the burst through cover, the spy's answer |
 | [src/OpenScct.Bots/AiNavCache.cs](../src/OpenScct.Bots/AiNavCache.cs), [MapAiLight.cs](../src/OpenScct.Server/Maps/MapAiLight.cs) | graphs per map content hash with a disk cache; lights from `render/lighting.json` |
@@ -258,6 +260,22 @@ now. One roll per contact holds for 4 s:
 He waits for his reaction time, has the aim error of a target just acquired and stands while he fires. A merc still
 setting up his mines does this for a spy he saw, not for a noise. A spy he sees in EMF through cover that bullets pass is
 an ordinary target; when the cover stops them he walks to a clear spot as for any other.
+
+**When the spy is suddenly gone** (`MercAi.Blind.cs`). A spy cloaks or switches off what showed them in EMF. The merc
+had them in his sights up to 0.35 s ago. He does not let go of the trigger in that instant. He works from the place and the
+speed he last saw, never from where the spy is:
+
+- *Vanished in plain view.* He fires at that place and along the way the spy was going. He expects the
+  spy to slow down and to stop at walls. How far he follows that way, how close his shots stay and how long he goes on all come from his
+  LeadFactor, so from his aim. The best follow it fully, start 1.2 degrees off and fire for about 2.4 s. The worst stay near
+  the last place, start 9 degrees off, spread by 9 degrees more a second and stop after about 0.8 s.
+- *Lost through cover that bullets pass* (thin ceilings, grilles). One roll decides whether he goes on wildly: 35, 50, 65 or
+  80 % by skill, a little more for an aggressive one. Wild fire lasts 0.6 to 1.6 s. Its spread grows by 7 degrees a second.
+- *Otherwise* his finger comes off the trigger after 0.7 to 1.1 of his reaction time (0.12 to 0.6 s).
+
+A spy whose way led behind a corner has not vanished. That is the second or third case. A noise or a call that comes in
+meanwhile moves his aim there. He stops for smoke, a team mate in the line, something that must not be shot at, an empty
+magazine and any spy he does see. The EMF sweep and the search follow as before.
 
 **Spies.** A spy who sees a merc with the EMF glow facing him within 2000 uu, nothing solid between, turns his goggles off
 (`WatchedInEmf`).
@@ -701,7 +719,28 @@ it selects the launcher and presses Alt-fire through the normal placement states
 ends. A wall the launcher refuses, one too steep to look at, or one it could not get into reach of within 2.5 s is
 left alone for a minute and another is tried 3 s later. After the Alt-fire the bot waits up to 4 s for the charge to
 be used before it plans the next trap. Placement respects charges, ownership limits and the 220 uu spacing between
-traps; mines are placed before trackers. Waking or being revived restores the merc's armed state as well as its rifle.
+traps. Waking or being revived restores the merc's armed state as well as its rifle.
+
+**Which trap.** `TypeFor` looks at the wall the bot chose. A lane is a place with a fixed wall opposite, 90 to 640 uu
+away. The trap is at most 100 uu above the floor there.
+
+| Launcher | Kind | Where a merc bot puts it |
+|---|---|---|
+| Mines | proximity mine | in the open, high on a wall, and where two beams guard the place already |
+| Mines | laser mine | across a lane. It also catches a spy who creeps, whom a proximity mine lets pass |
+| Mines | poison mine | across a lane, in turn with the laser mine |
+| Presence detectors | tracker beam | across a lane |
+| Presence detectors | presence detector | in the open and high on a wall |
+
+Where the launcher refuses the kind (`CanUse`), the bot takes one it allows. Mines go to the objectives first and trackers
+where they have none left. Once the objectives in reach have their traps the rest goes to **the ways in** (`AiWorld.WaysIn`),
+trackers first: the end of a ladder, pipe, zip line or crawlspace, and the mouth of a duct, within 1300 uu of an objective
+of the bot's sector. Ways where the team has seen spies count more. One trap within 350 uu is enough for each.
+
+A placed device reports to its team as it does for people. A tripped tracker beam or a presence detector gives every merc
+the spy's place (`ReadMarks`, `MercAlerts`). An exploding mine, and the hiss of a poison mine that went off, bring the bots
+that can hear it to the place. They already used the camera network, the tazer, frag, flash and smoke grenades, the flare,
+the backpack and the gas mask.
 
 **The crouch key.** The key flips the controller's crouch latch and the walking state turns the latch into the
 stance. The bot presses it when the latch differs from the stance it wants, not when the body does: pressing again
@@ -1090,22 +1129,51 @@ and its timing, aiming and burst habits. A profile persists through respawns. He
 retry intervals vary independently for each Spy. The layered design is inspired by the shipped Counter-Strike 2 bot profiles, which combine
 aggression, teamwork, reaction and attack timing, and equipment preferences with difficulty.
 
+## Traits
+
+A host can set 18 traits of a bot, 0 to 100 each (`AiTraits`, docs/MENUS.md, "Traits"). One that is not set follows the bot's
+skill and play style. A bot without any plays by those alone. No trait gives a bot knowledge it could not have.
+
+Skill traits run through the presets of the table above: Easy at 25, Normal at 50, Hard at 75 and Expert at 100, in between in
+proportion. For the others 50 is the usual play. "Factor" goes from a half at 0 to double at 100.
+
+| Trait | Spies | Mercs |
+|---|---|---|
+| Aim | aim error, settling and lead of throws and shots | the same, and how well he fires at a spy who vanished |
+| Reaction | reaction time, turning speed, how often it thinks | the same |
+| Awareness | sight range and angle, light it needs, hearing, memory | the same |
+| Aggression | taking on a merc | chasing, pressing, shorter stays, wild fire |
+| Patience | how long it hides and keeps away | time at a post, length of a search |
+| Caution | how much it risks (`Nerve`) | distance in a fight, chasing less, no charge from 80 up |
+| Nerve under fire | goes on hacking when hit, or breaks off | aim within 1.5 s of a hit: up to twice the error, or 0.7 of it |
+| Teamwork | plays with team mates | the same, answering calls |
+| Curiosity | looking round, errands | the same, and going after noises |
+| Objective focus | hacks and objectives first, fewer errands | answers alarms, does not chase far from the objectives |
+| Hunting | chances at mercs, shocks and grabs | going after a lost spy, chase distance, cutting off |
+| Roam or hold | | length of a stay, going back to the same post |
+| Stealth | how much it keeps to the dark | |
+| Gadget use | how often | how often |
+| Vision modes | light at which it uses night vision, none at 0 | EMF sweeps, motion detection on guard, light on the torch, none at 0 |
+| Close combat | grabs and strikes | elbow and charge |
+| Mines | | traps wanted at an objective, time between them, none at 0 |
+| Blind fire | | shooting through cover and at a spy who is gone, none at 0 |
+
 ## Customized bots
 
-A host can choose a bot's skill, play style, weapon and gadgets (docs/ONLINE.md, "Customized bots"). The bots receive
+A host can choose a bot's skill, play style, traits, weapon and gadgets (docs/ONLINE.md, "Customized bots"). The bots receive
 them through what they already had:
 
 - `ServerBotSpec.Difficulty` is the bot's own skill, and `ServerBotSpec.Style` replaces the style the match would have
   picked. The random draws are the same with and without a chosen style, so the other bots play as before.
+- The traits travel inside the difficulty (`AiDifficulty.With`). `AiController` puts them in the place of the style's weights.
 - `ServerBotSpec.Gear` (`BotGear`) goes to the bot's `AiViewport`, where `Loadouts` reads it in place of the usual kit
   and then applies the round's restrictions. A bot on the other side from its gear spawns with the usual kit. A bot moved
   with `botteam` takes over the choices made for that bot of its new side.
 - The AI has a use for every gadget, at every skill.
 
-Saved bot profiles (docs/MENUS.md, "Bot profiles") hold these same choices and nothing more. The finer traits of
-`AiPersonality` (aggression, teamwork, tempo and others) and `AiTaste` are drawn from the match seed around the play
-style, so that two bots with one profile still play differently. They are not settings: servers and players on 0.8.172
-have no field for them.
+Saved bot profiles (docs/MENUS.md, "Bot profiles") hold these same choices and nothing more. What no trait sets
+(`AiPersonality`'s tempo and aim height, `AiTaste`) is still drawn from the match seed around the play style. Two bots with
+one profile therefore play differently.
 
 ## Using it
 

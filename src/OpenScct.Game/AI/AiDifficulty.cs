@@ -97,6 +97,12 @@ public sealed record AiDifficulty
     /// </summary>
     public float MeleeUse { get; init; } = 0.45f;
 
+    /// <summary>What the host set for this bot beside its skill. The knobs above already hold their part of it (<see cref="With"/>).</summary>
+    public AiTraits Traits { get; init; }
+
+    /// <summary>These knobs with a bot's own traits in place of the skill's.</summary>
+    public AiDifficulty With(AiTraits traits) => traits.IsEmpty && Traits.IsEmpty ? this : traits.Apply(this);
+
     /// <summary>The preset of <paramref name="skill"/>.</summary>
     public static AiDifficulty For(AiSkill skill) => skill switch
     {

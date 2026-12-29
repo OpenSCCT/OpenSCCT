@@ -47,7 +47,7 @@ public sealed class OnlineServerBots : IOnlineBotRunner
         }
     }
 
-    private static ServerBotSpec SpecOf(OnlineBot bot) => new(bot.Name, bot.Team, AiDifficulty.For(bot.Skill))
+    private static ServerBotSpec SpecOf(OnlineBot bot) => new(bot.Name, bot.Team, AiDifficulty.For(bot.Skill).With(bot.Traits))
     {
         ExtraOptions = bot.LoginOptions, Style = bot.Style, Gear = bot.Gear,
     };

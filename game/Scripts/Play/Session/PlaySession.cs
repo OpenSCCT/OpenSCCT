@@ -667,7 +667,7 @@ public sealed class PlaySession : IDisposable
         {
             OpenScct.Server.Online.BotProfile own = Settings.BotLineup[(byte)bot.Team, ++count[bot.Team]];
             bots.Add(new ServerBotSpec(own.Name.Length > 0 && names.Add(own.Name) ? own.Name : bot.Name, bot.Team,
-                own.Skill is { } skill ? AiDifficulty.For(skill) : bot.Difficulty)
+                (own.Skill is { } skill ? AiDifficulty.For(skill) : bot.Difficulty).With(own.Traits))
             {
                 ExtraOptions = own.Look.IsDefault ? string.Empty : "?SvmLook=" + own.Look.ToHex(),
                 Style = own.Style, Gear = own.Gear,

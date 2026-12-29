@@ -46,7 +46,7 @@ public sealed partial class SpyAi
         _leftTerminal = terminal;
         _leftAt = now;
         _hack = HackPhase.Walk;
-        _awayUntil = now + (aware ? SpyAiK.AwayHuntedSeconds : SpyAiK.AwaySeconds);
+        _awayUntil = now + (aware ? SpyAiK.AwayHuntedSeconds : SpyAiK.AwaySeconds) * Traits.Factor(AiTrait.Patience);
         // He does not know where the spy is: wait for his back near the terminal instead of running far.
         _ambush = !aware && Pawn.Health > SpyAiK.AmbushHealth && Bot.Random.FRand() < Difficulty.MeleeUse * Bot.Personality.Aggression;
         ForgetHideSpot();
@@ -61,6 +61,8 @@ public sealed partial class SpyAi
     {
         float health = SvmMath.Clamp(Pawn.Health / 100f, 0f, 1f);
         float kill = (SpyAiK.KillSeconds + (SpyAiK.KillHealthSeconds * health)) * (World.Match.LastObjective ? 1.25f : 1f);
+        // One who keeps his head under fire trusts himself to finish.
+        if (hurt) kill *= 1f + (.6f * Traits.Lean(AiTrait.Composure));
         who = null;
         // Hit by someone he does not see.
         aware = hurt;

@@ -63,6 +63,12 @@ public sealed class BotLineupTests
             $"{Smoke}+{Smoke}+{Mines}+SBase.SGadCloak+Svm.Nothing+{Flash},%3FName%3Dx%0A")!;
         Assert.Equal(new BotProfile(0, 1) { Name = "Namex", GadgetText = Smoke + "+" + Flash }, bad);
 
+        // Traits: out of range, unknown and of the other side. Without any the text is what older versions know.
+        BotProfile traits = BotProfile.Parse(bad.ToText() + ",affz10q20,later")!;
+        Assert.Equal(bad with { Traits = AiTraits.None.With(AiTrait.Aim, 100) }, traits);
+        Assert.Equal(8, bad.ToText().Split(',').Length);
+        Assert.Equal(traits, BotProfile.Parse(traits.ToText()));
+
         // The longest line there can be fits the control message.
         BotProfile longest = new BotProfile(1, 24)
         {
@@ -70,6 +76,7 @@ public sealed class BotLineupTests
             Look = new CosmeticLook(-1, -1), Weapon = BotProfile.WeaponOptions.MaxBy(w => w.Length)!,
             GadgetText = string.Join('+', BotProfile.GadgetOptions(1).OrderByDescending(g => g.Length).Take(BotProfile.GadgetSlots)),
         };
+        longest = longest with { Traits = Enum.GetValues<AiTrait>().Aggregate(AiTraits.None, (t, trait) => t.With(trait, 100)) };
         string line = SessionProtocol.Line("botcfg", longest.ToText());
         Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(line), 1, ControlMessage.MaxTextBytes);
         Assert.Equal(BotProfile.GadgetSlots, longest.Checked().Gadgets.Count);
@@ -148,7 +155,7 @@ public sealed class BotLineupTests
         settings = settings with
         {
             Setup = settings.Setup with { Revenge = true, BotSkill = AiSkill.Easy, Bots = BotFill.Custom, SpyBots = 1, MercBots = 1 },
-            BotLineup = BotLineup.Empty.With(Spy).With(Merc),
+            BotLineup = BotLineup.Empty.With(Spy with { Traits = AiTraits.None.With(AiTrait.Stealth, 10) }).With(Merc),
         };
         using var rig = new OnlineRig(new OnlineServer(network.Bind("server"), settings, clock.NowMicroseconds), clock);
         OnlineClient client = rig.Add(new OnlineClient(JoinTarget.Custom("Bots", () => network.Bind("client"), "server"),
@@ -168,6 +175,8 @@ public sealed class BotLineupTests
             .GetValue(AiWorld.Of(rig.Server.Host.World.Level))!;
         AiController scout = ai.Single(b => ReferenceEquals(b.Controller, shadow)), support = ai.Single(b => ReferenceEquals(b.Controller, red));
         Assert.Equal((AiSkill.Expert, AiStyle.Scout), (scout.Difficulty.Skill, scout.Personality.Style));
+        Assert.Equal((10, AiTraits.None), (scout.Traits[AiTrait.Stealth], support.Traits));
+        Assert.True(scout.Difficulty.Stealth < AiDifficulty.For(AiSkill.Easy).Stealth);
         Assert.Equal((AiSkill.Easy, AiStyle.Support), (support.Difficulty.Skill, support.Personality.Style));
 
         // The second game swaps the sides. Each keeps its name and takes the kit and look made for the side it plays.
@@ -178,7 +187,7 @@ public sealed class BotLineupTests
         shadow = Bot(rig, "Shadow");
         Assert.Equal([Mask, Mines], GadgetsOf(shadow));
         Assert.Equal(MercSuit.Packed, shadow.PlayerReplicationInfo!.SvmLook);
-        Assert.Equal(BotLineup.Empty.With(Spy).With(Merc), rig.Server.BotLineup);
+        Assert.Equal(BotLineup.Empty.With(Spy with { Traits = AiTraits.None.With(AiTrait.Stealth, 10) }).With(Merc), rig.Server.BotLineup);
     }
 
     [Fact]

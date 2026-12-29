@@ -283,7 +283,7 @@ Skill** Easy, Normal, Hard or Expert (docs/AI.md, "Difficulty"). The dedicated s
 
 #### Customized bots
 
-The host can set each bot's name, skill, play style, cosmetics, weapon (mercenaries) and gadgets (docs/MENUS.md,
+The host can set each bot's name, skill, play style, traits, cosmetics, weapon (mercenaries) and gadgets (docs/MENUS.md,
 "Customize bots"). A bot is known by its side and its number there, so SpyBot2's choices belong to the second spy bot.
 Anything left alone stays as it was: the usual name, the session's Bot Skill, a style the match picks, the retail look
 and a varied kit (docs/AI.md, "Varied kits"). This works the same offline, in a hosted lobby and on a dedicated server whose admin opens the page.
@@ -298,12 +298,15 @@ and a varied kit (docs/AI.md, "Varied kits"). This works the same offline, in a 
   player who enters gets an empty `botcfg` first, which says that this server takes them. An older server sends none,
   so the page's button stays hidden there. An older client ignores the lines. It still sees the names and cosmetics,
   because both reach it as any player's do.
+- **Traits** are the ninth and last field of a bot's line: a letter and two hex digits for each trait that is set
+  (`AiTraits.ToText`). A bot without any has the eight fields it always had. Older servers and clients read those eight and
+  pass over the ninth. The bot then plays by its skill and style. No protocol number changed.
 - **Checked by the server** (`BotProfile.Checked`), whatever the sender's page allowed. A name has at most 20 letters,
   digits, spaces and `_ - . '`. A name that a person in the session has gets a number behind it, and a bot gives its
   name up when a person with that name joins. Unknown skills, styles, weapons, gadgets and cosmetics, and those of the
-  other side, go back to the default. The round's rules come last: Alternate Mode's gadget lists and slot counts, the
+  other side, go back to the default. A trait is brought into 0 to 100. One for the other side is dropped. The round's rules come last: Alternate Mode's gadget lists and slot counts, the
   weapons the session allows and the merc deathmatch rules apply when the bot spawns, as they do for the usual kit.
-- **In a revenge pair's second game** the sides are swapped. The bot keeps its name, skill and style. It takes the
+- **In a revenge pair's second game** the sides are swapped. The bot keeps its name, skill, style and traits. It takes the
   cosmetics and kit of the bot with its number on the side it now plays.
 - Bots may wear any cosmetic in the catalogue. They have no account, and nothing they wear unlocks anything.
 

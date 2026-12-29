@@ -141,17 +141,17 @@ public sealed class BotProfileLibraryTests : IDisposable
     {
         const string gadget = "SBase.SGadFragGrenade";
         BotProfileCodeResult result = BotProfileCode.Decode(Forge(string.Join('\n',
-            $"Tomorrow|1,1,9,8,ff00000000000000000000000000ffff,Svm.RailGun,{gadget}+Svm.Portal,Nova,extra",
+            $"Tomorrow|1,1,9,8,ff00000000000000000000000000ffff,Svm.RailGun,{gadget}+Svm.Portal,Nova,a40z99,extra",
             "Plain|0,3,2,-,0,,,Vesper",
             "Broken|7,1,-,-,0,,,X",
             $"../../evil.exe|1,1,-,-,0,C:/evil.dll,{gadget},..")));
         Assert.Null(result.Problem);
         Assert.Equal(3, result.Profiles.Count);
-        Assert.Equal(new BotProfile(1, 1) { Name = "Nova", GadgetText = gadget }, result.Profiles[0].Bot);
+        Assert.Equal(new BotProfile(1, 1) { Name = "Nova", GadgetText = gadget, Traits = AiTraits.None.With(AiTrait.Aim, 64) }, result.Profiles[0].Bot);
         Assert.Equal(new BotProfile(0, 1) { Name = "Vesper", Skill = AiSkill.Hard }, result.Profiles[1].Bot);
         Assert.Equal("....evil.exe", result.Profiles[2].Title);
         Assert.Equal(string.Empty, result.Profiles[2].Bot.Weapon);
-        Assert.Equal("Tomorrow: this version does not know its skill, play style, cosmetics, weapon, gadgets and newer settings. The usual ones are used.", result.Notes[0]);
+        Assert.Equal("Tomorrow: this version does not know its skill, play style, cosmetics, weapon, gadgets, traits and newer settings. The usual ones are used.", result.Notes[0]);
         Assert.Equal(3, result.Notes.Count);
         Assert.DoesNotContain(result.Notes, n => n.Contains("RailGun", StringComparison.Ordinal) || n.Contains("dll", StringComparison.Ordinal));
         Assert.Equal("One profile could not be read.", result.Notes[^1]);

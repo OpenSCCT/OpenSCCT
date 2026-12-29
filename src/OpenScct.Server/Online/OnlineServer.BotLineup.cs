@@ -38,14 +38,14 @@ public sealed partial class OnlineServer
 
     /// <summary>
     /// The bot as this round's map logs it in. In a revenge pair's second game it plays the other side: it keeps its
-    /// name, skill and style, and takes the look and kit of the bot with its number on that side.
+    /// name, skill, style and traits, and takes the look and kit of the bot with its number on that side.
     /// </summary>
     private OnlineBot BotFor(SessionPlayer p, ServerHost host)
     {
         BotProfile own = BotLineup[p.Team, p.BotNumber];
         BotProfile worn = SidesSwapped(host) ? BotLineup[(byte)(1 - p.Team), p.BotNumber] : own;
         string options = SeriesOptions(host.Game) + (worn.Look.IsDefault ? string.Empty : "?SvmLook=" + worn.Look.ToHex());
-        return new OnlineBot(p.Id, p.Name, p.Team, own.Skill ?? Setup.BotSkill, options) { Style = own.Style, Gear = worn.Gear };
+        return new OnlineBot(p.Id, p.Name, p.Team, own.Skill ?? Setup.BotSkill, options) { Style = own.Style, Traits = own.Traits, Gear = worn.Gear };
     }
 
     /// <summary>The round on <paramref name="host"/> is a revenge pair's second game (SGameInfo.Login swaps the sides).</summary>

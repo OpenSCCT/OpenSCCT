@@ -256,6 +256,8 @@ public sealed partial class MercAi : AiBrain
         _bombWatched = null;
         _runner = null;
         _feintPhase = 0;
+        DropBlindFire();
+        _aimedAt = null;
         _stickySeen = _stickyLeft = null;
         _quietSince = -1f;
         DropErrand();
@@ -289,7 +291,7 @@ public sealed partial class MercAi : AiBrain
         Span<AiOption> options = stackalloc AiOption[10];
         int n = 0;
         // Mines first: until the sector has its traps, only a spy in sight, a hack or a hit takes the merc off them.
-        options[n++] = new AiOption(GGuard, SettingUp(now) ? 1.2f : 0.4f + .2f * (1f - Bot.Personality.Aggression) + .12f * Holding);
+        options[n++] = new AiOption(GGuard, SettingUp(now) ? 1.2f : 0.4f + .2f * (1f - Bot.Personality.Aggression) + .12f * Holding + .15f * Traits.Lean(AiTrait.Holding));
         _target = null;
         _investigating = null;
         AiContact? lost = null;
@@ -333,7 +335,7 @@ public sealed partial class MercAi : AiBrain
         if (_alert is not null)
         {
             (bool assigned, _responseCover, _responseApproach) = World.RespondTo(Bot, _alert, now);
-            if (assigned) options[n++] = new AiOption(GRespond, _responseCover ? 1.35f : 1.55f);
+            if (assigned) options[n++] = new AiOption(GRespond, (_responseCover ? 1.35f : 1.55f) + .3f * Traits.Lean(AiTrait.Objective));
         }
 
         // A mate is on him: to the way out he is likely to take, instead of the two of them behind him.
@@ -400,7 +402,7 @@ public sealed partial class MercAi : AiBrain
         {
             _investigating = lost;
             options[n++] = new AiOption(GInvestigate, (lost.Visible ? 0.95f : 0.55f) + 0.6f * lost.Confidence +
-                (now - Bot.HurtAt < 3f ? 0.5f : 0f) + (Vanished(lost, now) ? 0.6f : 0f) + .3f * (Bot.Personality.Aggression - 1f) + .2f * Hunting);
+                (now - Bot.HurtAt < 3f ? 0.5f : 0f) + (Vanished(lost, now) ? 0.6f : 0f) + .3f * (Bot.Personality.Aggression - 1f) + .2f * Hunting + ChaseLean(lost));
             if (Goal != GInvestigate || NavFollower.Horizontal(_investigate - lost.Position) > 200f)
             {
                 _investigate = lost.Position;
@@ -645,6 +647,13 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
+        if (BlindFire(now, ref plan))
+        {
+            Reload(ref plan);
+            Lights(now, ref plan);
+            return;
+        }
+
         if (ThroughCover(now, ref plan))
         {
             Reload(ref plan);
@@ -838,6 +847,7 @@ public sealed partial class MercAi : AiBrain
             _trackSince = now;
         }
 
+        KeepsAim(c, now);
         FVector aimPoint = c.Position - new FVector(0f, 0f, c.Pose is { Downed: true } p ? p.CollisionHeight * MercAiK.LyingAimDrop : Bot.Personality.AimHeight);
         // Seen is not shootable: glass and grates show a spy and stop the bullet, and a shoulder past a crate shows him
         // with the rest behind it. The chest is tried first, then what else is in the open; with all of it covered, or
@@ -886,7 +896,7 @@ public sealed partial class MercAi : AiBrain
         {
             plan.Keys.BT_Up = 1;
         }
-        else if (range < (LastLife ? LastLifeBackOff : AiK.EngageBackOff) && range > MercAiK.PointBlank && c.BodyVisible && (c.Velocity | (Pawn.Location - c.Position)) > 0f)
+        else if (range < (LastLife ? LastLifeBackOff : AiK.EngageBackOff) * (1f + (.4f * Traits.Lean(AiTrait.Caution))) && range > MercAiK.PointBlank && c.BodyVisible && (c.Velocity | (Pawn.Location - c.Position)) > 0f)
         {
             plan.Keys.BT_Down = 1;
         }
@@ -951,6 +961,7 @@ public sealed partial class MercAi : AiBrain
             SvmMath.Clamp(tracked / SvmMath.Max(0.05f, Difficulty.AimSettleSeconds), 0f, 1f));
         // Side-stepping costs aim: what he holds on to has to be brought back at every change of direction.
         if (_strafeSide != 0 && now < _strafeUntil && Goal == GEngage) spread *= StrafeSpread;
+        if (now - Bot.HurtAt < ComposureSeconds) spread *= UnderFireSpread;
         if (multiplier > 1f) spread = MathF.Max(8f, spread * multiplier);
         else if (multiplier < 1f) spread *= multiplier;
         if (now - _errorAt > 0.25f * Bot.Personality.Tempo)
@@ -1271,7 +1282,7 @@ public sealed partial class MercAi : AiBrain
         float dist = to.Size();
         GameReplicationInfo? gri = Pc.GameReplicationInfo;
         // A charge into the open is no risk for a last life.
-        bool charge = !LastLife && dist > AiK.MercChargeMin && dist < AiK.MercChargeReach && ChargeAllowed(now, merc, gri) &&
+        bool charge = !LastLife && Traits.Lean(AiTrait.Caution) < NoChargeCaution && dist > AiK.MercChargeMin && dist < AiK.MercChargeReach && ChargeAllowed(now, merc, gri) &&
             AimErrorTo(spy.Location) < AiK.MercChargeAimDegrees && World.LineOpen(merc.Location, spy.Location) &&
             World.LineOpen(AiSight.Eye(merc), spy.Location) && !MateNearLine(merc.Location, spy.Location, MercAiK.ChargeMateClearance) &&
             ChargeRoom(merc, spy);
@@ -1711,9 +1722,9 @@ public sealed partial class MercAi : AiBrain
             // tracking halves what the eye makes out and shows nothing of a spy who sits still.
             bool onTheWay = Goal == GInvestigate && _investigateArrived < 0f && _investigating is not { Visible: true };
             // With the torch forbidden it is all he has in the dark.
-            bool wantMotion = MotionAllowed && !fighting && (onTheWay || (Goal == GGuard && _guardMotion) || !TorchAllowed && searching &&
+            bool wantMotion = MotionAllowed && LikesVision && !fighting && (onTheWay || (Goal == GGuard && _guardMotion) || !TorchAllowed && searching &&
                 _investigating is not { Visible: true }) &&
-                World.LightAround(Feet) < 0.2f;
+                World.LightAround(Feet) < 0.2f * Traits.Factor(AiTrait.Vision);
             if (wantMotion != (mode == SGoggle.REN_MotionTrackingVision) && plan.Keys.Command2 == AiCommand.None)
             {
                 plan.Keys.Press(AiCommand.SwitchHeadset, 1);
@@ -1787,7 +1798,7 @@ public sealed partial class MercAi : AiBrain
             return true;
         }
 
-        if (now < _emfNext || Goal != GInvestigate || !EmfAllowed || plan.Keys.Command2 != AiCommand.None ||
+        if (now < _emfNext || !LikesVision || Goal != GInvestigate || !EmfAllowed || plan.Keys.Command2 != AiCommand.None ||
             _investigating is not { Visible: false } lost)
         {
             return false;
@@ -1797,8 +1808,8 @@ public sealed partial class MercAi : AiBrain
         if (!Vanished(lost, now) && _investigateArrived < 0f && !EmfWouldShow(lost, now)) return false;
         plan.Keys.Press(AiCommand.SwitchHeadset, 2);
         _visionAt = now;
-        _emfUntil = now + MercAiK.EmfSweepSeconds;
-        _emfNext = _emfUntil + Bot.Random.RandRange(5f, 10f);
+        _emfUntil = now + MercAiK.EmfSweepSeconds * (1f + (.5f * Traits.Lean(AiTrait.Vision)));
+        _emfNext = _emfUntil + Bot.Random.RandRange(5f, 10f) / Traits.Factor(AiTrait.Vision);
         EmfSweeps++;
         return true;
     }

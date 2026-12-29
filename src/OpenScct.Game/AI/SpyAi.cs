@@ -317,11 +317,11 @@ public sealed partial class SpyAi : AiBrain
         {
             // The guard is out of action (shocked, blinded, down): the moment to hack. A hack by the other spy draws them off.
             bool window = now - _shockedAt < SpyAiK.StunHackWindow || _target is { } wanted && WindowAt(wanted, now);
-            options[n++] = new AiOption(GHack, KeepsAway(now) ? 0.2f : 0.6f + (window ? 0.6f : MateHacks() ? 0.15f : 0f));
+            options[n++] = new AiOption(GHack, KeepsAway(now) ? 0.2f : 0.6f + (window ? 0.6f : MateHacks() ? 0.15f : 0f) + ObjectiveLean);
         }
 
         if (FindOtherObjective(now) is { } other)
-            options[n++] = new AiOption(GObjective, (hasTerminal ? .65f : .8f) + (WindowAt(other, now) ? 0.5f : 0f));
+            options[n++] = new AiOption(GObjective, (hasTerminal ? .65f : .8f) + (WindowAt(other, now) ? 0.5f : 0f) + ObjectiveLean);
 
         // Back from a hack left in time: out of sight until the merc has looked and gone, or shows his back.
         if (KeepsAway(now)) options[n++] = new AiOption(GEvade, 0.62f);
@@ -345,7 +345,7 @@ public sealed partial class SpyAi : AiBrain
 
         if (exposure > 0.25f || hurt)
         {
-            options[n++] = new AiOption(GEvade, 0.4f + exposure + (hurt ? 0.8f : 0f) + (0.15f * Care));
+            options[n++] = new AiOption(GEvade, 0.4f + exposure + (hurt ? 0.8f - (0.4f * Traits.Lean(AiTrait.Composure)) : 0f) + (0.15f * Care));
         }
         else if ((HuntedAt(now) || !AtTerminal && MercComing(now)) && Pawn.CarriedFlag is null)
         {
@@ -375,7 +375,7 @@ public sealed partial class SpyAi : AiBrain
 
         // Freeze in the dark while a merc goes by, a few seconds at a time (then the plan goes on round it).
         if (threat is not null && !threatFacing && threatDistance < 1100f && myLight < 0.25f &&
-            (Goal == GHide ? now - GoalSince < 5f + (3f * Care) : now > _hideCooldownUntil))
+            (Goal == GHide ? now - GoalSince < (5f + (3f * Care)) * Traits.Factor(AiTrait.Patience) : now > _hideCooldownUntil))
         {
             options[n++] = new AiOption(GHide, 0.75f - (0.5f * Rush));
         }
@@ -493,7 +493,7 @@ public sealed partial class SpyAi : AiBrain
             }
         }
 
-        return _shockCandidate is null ? 0f : (0.45f + Difficulty.GadgetUse * 0.5f + best) * Bot.Personality.Aggression;
+        return _shockCandidate is null ? 0f : ((0.45f + Difficulty.GadgetUse * 0.5f + best) * Bot.Personality.Aggression) + HuntLean;
     }
 
     /// <summary>A merc the shocker can stun: alive, on its feet, not shocked now nor by this spy in the last seconds.</summary>
@@ -577,7 +577,7 @@ public sealed partial class SpyAi : AiBrain
                 continue;
             }
 
-            float score = 0.7f + Difficulty.MeleeUse * 0.5f - (0.3f * Care) + (blind ? 0.3f : 0f) + (guarding ? 0.3f : 0f) + (inTheWay ? 0.2f : 0f) - d / 4000f;
+            float score = 0.7f + Difficulty.MeleeUse * 0.5f - (0.3f * Care) + (blind ? 0.3f : 0f) + (guarding ? 0.3f : 0f) + (inTheWay ? 0.2f : 0f) - d / 4000f + HuntLean;
             if (inReach) score += 0.4f;
             if (score > bestScore)
             {
@@ -658,8 +658,13 @@ public sealed partial class SpyAi : AiBrain
             }
         }
 
-        return _dropCandidate is null ? 0f : _dropFound = 0.8f + Difficulty.MeleeUse * 0.5f - bestCost / 3000f - (0.3f * Care);
+        return _dropCandidate is null ? 0f : _dropFound = 0.8f + Difficulty.MeleeUse * 0.5f - bestCost / 3000f - (0.3f * Care) + HuntLean;
     }
+
+    /// <summary>What the host's traits add to going for the objectives, and to going for the mercs.</summary>
+    private float ObjectiveLean => 0.25f * Traits.Lean(AiTrait.Objective);
+
+    private float HuntLean => 0.25f * Traits.Lean(AiTrait.Hunting);
 
     /// <summary>Another merc than <paramref name="target"/> has the spy in his eyes.</summary>
     private bool CaughtByAnother(Pawn target) =>
@@ -686,7 +691,7 @@ public sealed partial class SpyAi : AiBrain
             while (at >= 0 && !ReferenceEquals(_chances[at].Merc, c.Pawn)) at--;
             if (at < 0)
             {
-                _chances.Add((c.Pawn, _nextChance < SpyAiK.ChanceUse * Difficulty.MeleeUse * Bot.Personality.Aggression, now, now));
+                _chances.Add((c.Pawn, _nextChance < SpyAiK.ChanceUse * Difficulty.MeleeUse * Bot.Personality.Aggression * Traits.Factor(AiTrait.Hunting), now, now));
                 _nextChance = Bot.Random.FRand();
             }
             else _chances[at] = _chances[at] with { Seen = now };
@@ -1955,9 +1960,9 @@ public sealed partial class SpyAi : AiBrain
         bool thermal = Pc.GameReplicationInfo is not { bAvlb_SPY_ThermalVision: false };
         bool night = Pc.GameReplicationInfo is not { bAvlb_SPY_NightVision: false };
         int want = smoke && thermal ? SGoggle.REN_ThermalVision
-            : light < 0.12f && !smoke ? night ? SGoggle.REN_NightVision : thermal ? SGoggle.REN_ThermalVision : SGoggle.REN_DynLight
+            : light < 0.12f * Traits.Factor(AiTrait.Vision) && !smoke ? night ? SGoggle.REN_NightVision : thermal ? SGoggle.REN_ThermalVision : SGoggle.REN_DynLight
             : SGoggle.REN_DynLight;
-        if (want != SGoggle.REN_DynLight && WatchedInEmf()) want = SGoggle.REN_DynLight;
+        if (want != SGoggle.REN_DynLight && (Traits[AiTrait.Vision] == 0 || WatchedInEmf())) want = SGoggle.REN_DynLight;
         if (want == mode)
         {
             return;

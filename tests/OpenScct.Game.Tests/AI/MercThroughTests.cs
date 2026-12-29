@@ -159,6 +159,72 @@ public sealed class MercThroughTests
         Assert.True(s.MercBrain.EmfSweeps > 0 && seen, $"sweeps {s.MercBrain.EmfSweeps}, seen {seen}, {s.Merc.Status}");
     }
 
+    /// <summary>
+    /// A merc fires at a spy he has in EMF through something bullets pass, and then EMF shows nothing any more. He does
+    /// not stop in that instant: he goes on wildly, or takes a moment to stop. The spy is moved away at once, so nothing
+    /// the merc does can come from where the spy is. (The sightings are the test's own: few such places let EMF through.)
+    /// </summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(0)]
+    public void AMercWhoLosesASpyInEmfDoesNotStopAtOnce(int blindFire)
+    {
+        var lines = new List<string>();
+        var tried = new List<string>();
+        int wild = 0, late = 0;
+        for (int i = 0; i < 6; i++)
+        {
+            AiDifficulty difficulty = AiDifficulty.For(AiSkill.Expert).With(AiTraits.None.With(AiTrait.BlindFire, blindFire));
+            using BotScene s = BotScene.Start(map: i % 2 == 0 ? "FAC05" : "RiveD", difficulty: difficulty);
+            if (!Stage(s, i, 300f, 1100f, (a, b) => Reaches(s, a, b), () => Reaches(s, AiSight.Eye(s.Merc.Pawn!), s.Spy.Pawn!.Location)))
+            {
+                tried.Add($"{i}: no place");
+                continue;
+            }
+
+            SBasePawn spy = s.Spy.Pawn!;
+            spy.Health = 100000;
+            NoMines(s);
+            s.Seen();
+            s.Release(s.Merc);
+            bool firing = false;
+            for (int n = 0; n < 4 * Sim.Hz && !firing; n++)
+            {
+                s.Seen();
+                s.Merc.Memory.Find(spy)!.VisibleSince = s.Now - 1f; // His own looks, which find nothing, do not start it anew.
+                s.Step(Sim.DeltaTime * 1.01f);
+                firing = s.MercBrain.BlindPoint is null && s.Merc.Controller.bFire != 0 && Hidden(s) && s.MercBrain.Goal == MercAi.GEngage;
+            }
+
+            if (!firing)
+            {
+                tried.Add($"{i}: no fight, sweeps {s.MercBrain.EmfSweeps}, bursts {s.MercBrain.Bursts}, {s.Merc.Status}");
+                continue;
+            }
+
+            FVector place = spy.Location;
+            float lost = s.Now, last = s.Now;
+            int before = s.MercBrain.WildRuns + s.MercBrain.LateStops, wildBefore = s.MercBrain.WildRuns, lateBefore = s.MercBrain.LateStops;
+            spy.SetLocation(place + new FVector(0f, 0f, 4000f));
+            spy.Physics = EPhysics.PHYS_None;
+            s.Step(3f, () =>
+            {
+                if (s.MercBrain.BlindPoint is not { } at) return;
+                Assert.True((at - place).Size() < 400f, $"he aims {(at - place).Size():F0} from where he saw him");
+                if (s.Merc.Controller.bFire != 0) last = s.Now;
+            });
+            wild += s.MercBrain.WildRuns - wildBefore;
+            late += s.MercBrain.LateStops - lateBefore;
+            lines.Add($"{i}: {s.MercBrain.WildRuns} wild, {s.MercBrain.LateStops} late, {s.MercBrain.VanishRuns} vanished, fired {last - lost:F2} s on");
+            Assert.True(s.MercBrain.WildRuns + s.MercBrain.LateStops > before, lines[^1]);
+            Assert.True(last > lost + 0.05f, lines[^1]);
+        }
+
+        AiTestKit.SaveReport("merc-emf-lost-" + blindFire, string.Join('\n', lines));
+        Assert.SkipWhen(lines.Count == 0, "no fight through cover came about: " + string.Join('\n', tried));
+        Assert.True(blindFire == 0 ? wild == 0 && late > 0 : wild > 0, string.Join('\n', lines));
+    }
+
     /// <summary>With EMF switched off by the rules no merc puts it on, whatever he is behind.</summary>
     [Fact]
     public void ARuleWithoutEmfHolds()

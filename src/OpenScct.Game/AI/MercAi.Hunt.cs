@@ -68,7 +68,7 @@ public sealed partial class MercAi
             {
                 _cutRolledFor = c.Pawn;
                 _cutRollUntil = now + CutOffRollSeconds;
-                _cutRollOk = Bot.Random.FRand() < Difficulty.Teamwork * (0.25f + (0.2f * (int)Difficulty.Skill));
+                _cutRollOk = Bot.Random.FRand() < Difficulty.Teamwork * (0.25f + (0.2f * (int)Difficulty.Skill)) * Traits.Factor(AiTrait.Hunting);
             }
 
             if (!_cutRollOk || World.BudgetSpent || WholeGraphCosts() is not { } costs) continue;

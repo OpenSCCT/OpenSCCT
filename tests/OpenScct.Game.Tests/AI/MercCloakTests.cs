@@ -70,6 +70,63 @@ public sealed class MercCloakTests
         Assert.All(s.Mercs, m => Assert.Equal(0, ((MercAi)m.Brain!).Bursts));
     }
 
+    /// <summary>
+    /// A spy cloaks in the middle of a fight. The merc fires on at the place, and along the way the spy was going: close
+    /// with the best aim, loosely with the worst. The spy is moved away at once: nothing comes from where he is.
+    /// </summary>
+    [Fact]
+    public void AMercFiresAtThePlaceASpyVanishedFrom()
+    {
+        (float Error, float Seconds, int Shots, float Lead) Play(AiSkill skill)
+        {
+            float error = 0f, seconds = 0f, lead = 0f;
+            int shots = 0, aims = 0;
+            for (int i = 0; i < 6; i++)
+            {
+                using BotScene s = BotScene.Start(difficulty: AiDifficulty.For(skill), rules: g => g.bAvlb_MERC_EMFVision = false);
+                Assert.True(s.Pair(500f, 900f, 3 + i));
+                SBasePawn merc = s.Merc.Pawn!, spy = s.Spy.Pawn!;
+                spy.Health = 100000;
+                s.Release(s.Merc);
+                if (!s.Until(() => s.Merc.Controller.bFire != 0 && s.Merc.Memory.Find(spy) is { Visible: true }, 8f)) continue;
+                AiContact c = s.Merc.Memory.Find(spy)!;
+                // As if he had seen him run across.
+                FVector side = new FVector(0f, 0f, 1f) ^ (spy.Location - merc.Location).SafeNormal();
+                SpyCloak.SetActive((SPawnAttaque)spy, true);
+                FVector place = c.Position;
+                spy.SetLocation(spy.Location + new FVector(0f, 0f, 4000f));
+                spy.Physics = EPhysics.PHYS_None;
+                c.Velocity = side * 200f;
+                float start = s.Now, last = start;
+                s.Step(4f, () =>
+                {
+                    KeepCharged(s);
+                    if (s.MercBrain.BlindPoint is not { } at) return;
+                    lead = System.MathF.Max(lead, (at - place) | side);
+                    Assert.True((at - place).Size() < 260f, $"he knows more than he saw: {at - place}, spy {spy.Location - place}, {s.Now - start:F2} s, seen {c.Visible} {c.Source}");
+                    if (merc.Controller is not SPlayerController { bFire: not 0 } pc) return;
+                    last = s.Now;
+                    FVector aim = pc.Rotation.Vector(), want = (at - AiSight.Eye(merc)).SafeNormal();
+                    error += System.MathF.Acos(SvmMath.Clamp(aim | want, -1f, 1f)) * 57.3f;
+                    aims++;
+                });
+                shots += s.MercBrain.VanishRuns;
+                seconds += last - start;
+            }
+
+            return (aims == 0 ? 0f : error / aims, seconds, shots, lead);
+        }
+
+        var easy = Play(AiSkill.Easy);
+        var expert = Play(AiSkill.Expert);
+        string told = $"easy {easy}, expert {expert}";
+        AiTestKit.SaveReport("merc-cloak-fire", told);
+        Assert.True(easy.Shots > 0 && expert.Shots > 0, told);
+        Assert.True(easy.Seconds > 0f && expert.Seconds > easy.Seconds, told);
+        Assert.True(easy.Error > expert.Error * 1.5f, told);
+        Assert.True(expert.Lead > easy.Lead && expert.Lead > 30f, told);
+    }
+
     /// <summary>With EMF allowed a merc who loses a spy in plain view looks through it, and finds the suit.</summary>
     [Theory]
     [InlineData(AiSkill.Easy)]

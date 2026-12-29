@@ -183,7 +183,7 @@ public abstract partial class AiBrain
         if (_errandRolled) return Look(now);
         if (now < _errandLookAt) return 0f;
         _errandLookAt = now + (AiErrandK.LookSeconds * Bot.Personality.Tempo * (0.75f + (0.5f * ErrandRandom.FRand())));
-        if (ErrandRandom.FRand() > Bot.Utility) return 0f;
+        if (ErrandRandom.FRand() > Bot.Utility * Traits.Factor(AiTrait.Curiosity) * (1f - (0.7f * MathF.Max(0f, Traits.Lean(AiTrait.Objective))))) return 0f;
         _errandRolled = true;
         return Look(now);
     }

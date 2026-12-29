@@ -107,6 +107,21 @@ public static class ThroughShot
         return o.HitPoints <= ThroughK.BreakableHitPoints && !Blows(o) && NavOpenings.Opens(o) && NavOpenings.BrokenBy(o, spy: false);
     }
 
+    /// <summary>A shot from <paramref name="from"/> towards <paramref name="target"/> would hit something that is never shot at on a guess.</summary>
+    public static bool Harms(AiWorld world, Actor shooter, FVector from, FVector target, List<FCheckResult> hits)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(hits);
+        world.ChargeWork(AiK.TraceWork);
+        world.Collision.MultiLineCheck(hits, shooter, target, from, default, Combat.TraceHitZones.WorldFlags);
+        foreach (FCheckResult hit in hits)
+        {
+            if (Forbidden(hit.Actor)) return true;
+        }
+
+        return false;
+    }
+
     /// <summary>Never shot at on a guess: what blows up, and the objectives' own devices.</summary>
     public static bool Forbidden(Actor? actor) => actor is SObjectiveTrigger || actor is SGamePlayObject o && Blows(o);
 
@@ -186,7 +201,7 @@ public sealed partial class MercAi
             {
                 // Only a real chance is rolled for.
                 _throughRollUntil = now + ThroughK.RollSeconds;
-                _throughLeft = Bot.Random.FRand() < ThroughK.Willingness(Difficulty.Skill) ? ThroughK.Bursts(Difficulty.Skill) : 0;
+                _throughLeft = Bot.Random.FRand() < BlindWill ? ThroughK.Bursts(Difficulty.Skill) : 0;
                 if (_throughLeft == 0) return false;
             }
 

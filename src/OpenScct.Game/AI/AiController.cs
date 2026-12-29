@@ -55,11 +55,12 @@ public sealed partial class AiController
     {
         World = world ?? throw new ArgumentNullException(nameof(world));
         Controller = controller ?? throw new ArgumentNullException(nameof(controller));
-        Difficulty = difficulty ?? throw new ArgumentNullException(nameof(difficulty));
+        _difficulty = difficulty ?? throw new ArgumentNullException(nameof(difficulty));
         Index = index;
         Random = world.Level.World.CreateRandom(1000 + index, 77);
         int styleOffset = world.Level.World.CreateRandom(1000, 79).Rand(4);
-        Personality = AiPersonality.Create(style ?? (AiStyle)((styleOffset + index) % 4), world.Level.World.CreateRandom(1000 + index, 78));
+        _born = AiPersonality.Create(style ?? (AiStyle)((styleOffset + index) % 4), world.Level.World.CreateRandom(1000 + index, 78));
+        Personality = difficulty.Traits.Apply(_born);
         _tastes = world.Level.World.CreateRandom(1000 + index, 80);
         TeamPlay = new TeamAi(this);
         Evasion = new SpyEvasion(this);
@@ -72,7 +73,21 @@ public sealed partial class AiController
 
     public SPlayerController Controller { get; }
 
-    public AiDifficulty Difficulty { get; set; }
+    private AiDifficulty _difficulty;
+
+    /// <summary>The knobs the bot plays with, its own traits among them.</summary>
+    public AiDifficulty Difficulty
+    {
+        get => _difficulty;
+        set
+        {
+            _difficulty = value ?? throw new ArgumentNullException(nameof(value));
+            Personality = value.Traits.Apply(_born);
+        }
+    }
+
+    /// <summary>What the host set for this bot beside its skill and style.</summary>
+    public AiTraits Traits => _difficulty.Traits;
 
     /// <summary>A scripted route the bot walks instead of playing (<see cref="RouteAi"/>), or null.</summary>
     public AiRoute? Route { get; init; }
@@ -86,13 +101,17 @@ public sealed partial class AiController
     /// <summary>What the bot likes in this life (<see cref="AiTaste"/>); drawn anew with each pawn.</summary>
     public AiTaste Taste { get; private set; }
 
+    /// <summary>The style's leanings, with the bot's own traits in their place where the host set them.</summary>
     public AiPersonality Personality { get; private set; }
+
+    private AiPersonality _born;
 
     /// <summary>Another style from now on, with the traits this bot would have had with it from the start.</summary>
     public void PlayAs(AiStyle style)
     {
-        if (style != Personality.Style)
-            Personality = AiPersonality.Create(style, World.Level.World.CreateRandom(1000 + Index, 78));
+        if (style == _born.Style) return;
+        _born = AiPersonality.Create(style, World.Level.World.CreateRandom(1000 + Index, 78));
+        Personality = Traits.Apply(_born);
     }
 
     public float DecisionPeriod => Difficulty.DecisionPeriod * Personality.Tempo;

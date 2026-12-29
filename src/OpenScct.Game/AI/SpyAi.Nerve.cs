@@ -24,6 +24,7 @@ public sealed partial class SpyAi
     {
         AiMatchState match = World.Match;
         Nerve = NerveOf(match.Urgency(0), match.LastObjective, AiMatchState.LivesOf(Pc), match.SecondsLeft, Difficulty.Stealth);
+        Nerve = SvmMath.Clamp(Nerve - (.6f * Traits.Lean(AiTrait.Caution)), -1f, 1f);
     }
 
     /// <summary>The risk from the public numbers alone. <paramref name="lives"/> is 0 in a match without a limit.</summary>

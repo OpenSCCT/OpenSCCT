@@ -33,6 +33,9 @@ public sealed record OnlineBot(int Id, string Name, byte Team, AiSkill Skill, st
     /// <summary>The host's choice of play style, or null for the match's own pick.</summary>
     public AiStyle? Style { get; init; }
 
+    /// <summary>The traits the host set. The others follow the skill and the style.</summary>
+    public AiTraits Traits { get; init; }
+
     /// <summary>The host's choice of kit, or null for the usual one.</summary>
     public BotGear? Gear { get; init; }
 }
@@ -47,7 +50,7 @@ public interface IOnlineBotRunner : IDisposable
     PlayerController? Add(OnlineBot bot);
     void Remove(int id);
 
-    /// <summary>Moves the bot with this id to <see cref="OnlineBot.Team"/> and gives it the skill, style and kit named here.</summary>
+    /// <summary>Moves the bot with this id to <see cref="OnlineBot.Team"/> and gives it the skill, style, traits and kit named here.</summary>
     bool ChangeTeam(OnlineBot bot);
 }
 

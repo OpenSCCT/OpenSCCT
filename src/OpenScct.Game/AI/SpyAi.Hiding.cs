@@ -215,7 +215,7 @@ public sealed partial class SpyAi
     private void NoteHunt(float now, Pawn? threat, float distance, bool facing, float exposure)
     {
         // The better the spy, the longer he keeps it in mind. With the clock running out nobody waits.
-        float scale = Difficulty.Stealth * (1f - (0.6f * Rush));
+        float scale = Difficulty.Stealth * (1f - (0.6f * Rush)) * SvmMath.Min(1.9f, Traits.Factor(AiTrait.Patience));
         float until = -100f;
         if (now - Bot.HurtAt < 1.5f) until = Bot.HurtAt + (SpyAiK.HuntSeconds * scale);
         else if (exposure > 0.25f && threat is not null && NoticedBy(threat, distance, facing, now)) until = now + (SpyAiK.HuntSeenSeconds * scale);

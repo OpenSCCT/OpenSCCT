@@ -267,7 +267,7 @@ public sealed partial class MercAi
         PostsReached++;
         _visited[_post!] = now;
         _lastPost = _post;
-        float stay = (_candidates.Count > 1 ? 7f + Bot.Random.FRand() * 8f : 12f + Bot.Random.FRand() * 18f) / Bot.Personality.Aggression;
+        float stay = (_candidates.Count > 1 ? 7f + Bot.Random.FRand() * 8f : 12f + Bot.Random.FRand() * 18f) * Bot.Personality.Patience * Traits.Factor(AiTrait.Holding);
         // Ahead on the clock he stays longer, behind he is soon on his way again.
         stay *= 1f + (0.5f * Holding) - (0.35f * Hunting);
         if (CanTrap() && NeedsTrap(_post!))
@@ -375,7 +375,8 @@ public sealed partial class MercAi
                     World.Patrol.Interest(post) * 180f * Bot.Personality.Curiosity;
             if (_candidates.Count > 1 && ReferenceEquals(t, _lastPost))
             {
-                score += 6000f;
+                // One who likes to hold a place goes back to it, or stays.
+                score += 6000f * (1f - MathF.Max(0f, Traits.Lean(AiTrait.Holding)));
             }
 
             if (World.Teams[1].IsClaimedByOther(t, Bot))
@@ -403,7 +404,7 @@ public sealed partial class MercAi
         // The walk there; the stop is timed from the arrival (ArrivePost).
         _postUntil = now + 30f + (bestPost - Pawn.Location).Size() / 80f;
         _guardTorch = Bot.Random.FRand() < Difficulty.GadgetUse;
-        _guardMotion = !_guardTorch && Bot.Random.FRand() < Difficulty.GadgetUse;
+        _guardMotion = !_guardTorch && Bot.Random.FRand() < Difficulty.GadgetUse * Traits.Factor(AiTrait.Vision);
         World.Teams[1].Claim(best, Bot);
     }
 

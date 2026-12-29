@@ -13,8 +13,8 @@ namespace OpenScct.Server.Online;
 
 /// <summary>
 /// What the host chose for one bot, by its side (0 spies, 1 mercs) and its number on that side from 1. Every value may
-/// be left out: the bot then has its usual name, the session's skill, a style of the game's choosing, the retail look
-/// and the usual kit. <see cref="Checked"/> makes anything that came from a client or a file safe to use.
+/// be left out: the bot then has its usual name, the session's skill, a style of the game's choosing, traits that follow
+/// both, the retail look and the usual kit. <see cref="Checked"/> makes anything that came from a client or a file safe to use.
 /// </summary>
 public sealed record BotProfile(byte Team, int Number)
 {
@@ -39,6 +39,9 @@ public sealed record BotProfile(byte Team, int Number)
 
     /// <summary>The play style, or null to leave it to the match.</summary>
     public AiStyle? Style { get; init; }
+
+    /// <summary>The traits set by hand. The others follow the skill and the style.</summary>
+    public AiTraits Traits { get; init; }
 
     public CosmeticLook Look { get; init; }
 
@@ -109,18 +112,22 @@ public sealed record BotProfile(byte Team, int Number)
             Name = CleanName(Name),
             Skill = Skill is { } skill && Enum.IsDefined(skill) ? skill : null,
             Style = Style is { } style && Enum.IsDefined(style) ? style : null,
+            Traits = Traits.For(Team),
             Look = Look.Validate(Side, CosmeticUnlocks.All),
             Weapon = weapon,
             GadgetText = string.Join('+', gadgets),
         };
     }
 
-    /// <summary>One word (no spaces), for the lobby line and the settings file.</summary>
+    /// <summary>
+    /// One word (no spaces), for the lobby line and the settings file. The traits come last and only where there are any:
+    /// versions before them read the first eight fields and pass over the rest.
+    /// </summary>
     public string ToText() => string.Join(',',
         Team.ToString(CultureInfo.InvariantCulture), Number.ToString(CultureInfo.InvariantCulture),
         Skill is { } skill ? ((int)skill).ToString(CultureInfo.InvariantCulture) : "-",
         Style is { } style ? ((int)style).ToString(CultureInfo.InvariantCulture) : "-",
-        Look.ToHex(), Weapon, GadgetText, Uri.EscapeDataString(Name));
+        Look.ToHex(), Weapon, GadgetText, Uri.EscapeDataString(Name)) + (Traits.IsEmpty ? string.Empty : "," + Traits.ToText());
 
     /// <summary>Reads and checks a profile; null when <paramref name="text"/> names no bot.</summary>
     public static BotProfile? Parse(string? text)
@@ -139,6 +146,7 @@ public sealed record BotProfile(byte Team, int Number)
             Weapon = f[5],
             GadgetText = f[6],
             Name = Uri.UnescapeDataString(f[7]),
+            Traits = f.Length > 8 ? AiTraits.Parse(f[8]) : default,
         }.Checked();
 
         static int? Number(string field) =>

@@ -122,7 +122,8 @@ public static class BotProfileCode
         if (fields[4] != bot.Look.ToHex()) unknown.Add("cosmetics");
         if (fields[5].Length > 0 && bot.Weapon.Length == 0) unknown.Add("weapon");
         if (fields[6].Length > 0 && fields[6].Split('+').Length > bot.Gadgets.Count) unknown.Add("gadgets");
-        if (fields.Length > 8) unknown.Add("newer settings");
+        if (fields.Length > 8 && fields[8] != bot.Traits.ToText()) unknown.Add("traits");
+        if (fields.Length > 9) unknown.Add("newer settings");
         return unknown;
     }
 

@@ -65,6 +65,9 @@ public abstract partial class AiBrain
 
     protected AiDifficulty Difficulty => Bot.Difficulty;
 
+    /// <summary>What the host set for this bot (docs/AI.md, "Traits").</summary>
+    protected AiTraits Traits => Bot.Traits;
+
     protected SPlayerController Pc => Bot.Controller;
 
     protected SBasePawn Pawn => Bot.Pawn!;
