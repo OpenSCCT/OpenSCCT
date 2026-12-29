@@ -7,7 +7,7 @@ the way of hacking changes. A hacked computer counts as it always did in *Chaos 
 ## How to use it
 
 - Aim at a computer within 12 metres that you can see. The HUD shows the Use key and "Hack".
-- Press Use. The spy raises the unit, which takes 0.6 s, and the hack starts.
+- Press Use. The spy raises the unit, which takes 0.6 s. Then the hack starts.
 - Nearer is faster. The three signal bars show the zone.
 - You can walk slowly, crouch and look around. Keep the computer in sight.
 - Press Use again to stop. What was hacked stays hacked.
@@ -21,7 +21,7 @@ The same keys work on a controller, since the option uses the ordinary Use actio
 |---|---|---|
 | Range and speed | up to 400 uu full speed, up to 700 uu half, up to 1200 uu a quarter | `GameReplicationInfo.iDistanceToHack` 400, 700, 1200 and `fMultForHack` 1.0, 0.5, 0.25. The zone test at `0x10dee750` takes the 3D distance from the pawn to the target |
 | Sight | needed: from the camera or the eyes, to the target or 60 uu above or below it | `0x10def3e0` |
-| Sight lost | forgiven for 1 s, then the hack stops | `PipoGun.fLatenceTime` 1.0, used in `0x10defa90` |
+| Sight lost | forgiven for 1 s. After that the hack stops | `PipoGun.fLatenceTime` 1.0, used in `0x10defa90` |
 | Aim | the target must be in the middle half of the screen to start. After that the view is free | `PipoGun.fSquareOfDetection` 0.5, tested by `0x10def170` only until `bTargetVerified` |
 | Moving | walking, crouching, standing up and turning are fine. Top speed is 250 uu/s. The body faces the target | `execSpyWalkHacking_PawnMove` `0x10bbb050`, `PawnSpy.MaxSpeedWithWeapon` 250, turning to `HackedActor` at `0x10c227b0` |
 | Jumping, falling, putting the unit away | stop it | `0x10bbb9a6` (to `SpyInTheAir`), `0x10bbb860` (to `SpyWalking`) |
@@ -54,9 +54,9 @@ Marked `[Provenance(ProvenanceKind.Estimated, ...)]` in the code:
 - A second press of Use lowers the unit. Double Agent puts it away with the weapon key.
 - Among several targets the one nearest to the middle of the screen is taken. Double Agent's choice (`0x10deeeb0`) is not
   decoded.
-- The server does not run a remote player's camera. It works out the camera's place from the pawn and the view, and it
+- The server does not run a remote player's camera. It works out the camera's place from the pawn and the view. It
   accepts an aim 2.2 times as wide as the client's.
-- The unit's model, its place on the arm, and the first-person view of it. Double Agent has no first-person spy.
+- The unit's model, its place on the arm and the whole first-person view of it.
 - The order in which the fingers press. Double Agent draws it at random.
 
 ## In code
@@ -77,8 +77,9 @@ range, sight, aim and the spy's state itself. `SPawnAttaque.RemoteHackTarget` ho
 everyone, so late joiners and spectators see the pose. The owner's own arms go up at once and come down when the server
 does not agree.
 
-The rule and the target are two new replicated properties, so the protocol hash changed
-([NETCODE.md](NETCODE.md)). An older client is told to update when it joins.
+The rule and the target are two new replicated properties. They change the protocol hash
+([NETCODE.md](NETCODE.md)). An older client is told to update when it joins. Demos recorded
+before the change ask for the game version that recorded them.
 
 ## The animation
 
