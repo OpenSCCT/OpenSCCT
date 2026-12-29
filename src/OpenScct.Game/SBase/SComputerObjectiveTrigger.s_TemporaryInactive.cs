@@ -24,6 +24,7 @@ public partial class SComputerObjectiveTrigger
         public override void BeginState(Actor self)
         {
             var t = (SComputerObjectiveTrigger)self;
+            t.DropRemoteHackers();
             if (t.bTriggering)
             {
                 t.Triggering(false);
@@ -78,6 +79,7 @@ public partial class SComputerObjectiveTrigger
         {
             var t = (SComputerObjectiveTrigger)self;
             t.ApplyHostHackTime();
+            t.EndRemoteRun();
             t.CaptureTime = t.DominationCaptureTime;
             t.eventTriggering(false);
             t.bEMFIsOn = true;

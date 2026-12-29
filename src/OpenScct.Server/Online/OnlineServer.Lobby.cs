@@ -846,6 +846,7 @@ public sealed partial class OnlineServer
             "spylethalgrab" when isBool => s with { Alternate = a.With(AlternateAbility.SpyNonLethalGrab, !on) },
             "spyshocker" when isBool => s with { Alternate = a.With(AlternateAbility.SpyShockerDisabled, !on) },
             "spycloak" when isBool => s with { Alternate = a with { CloakDisabled = !on } },
+            "remotehacking" when isBool => s with { Alternate = a with { RemoteHacking = on } },
             "knockouttime" when isInt => s with { Alternate = a.WithKnockoutSeconds(n) },
             "hacktime" when isInt => s with { Alternate = a with { ExtraHackSeconds = (byte)Math.Clamp(n, 0, OpenScct.Game.SBase.USPersistentData.MaxExtraHackSeconds) } },
             _ => null,

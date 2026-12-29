@@ -67,6 +67,10 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition")]
     public bool CloakDisabled { get; init; }
 
+    /// <summary>Spies hack from a distance as in Double Agent (docs/REMOTE-HACKING.md). Rules saved before it read as off.</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition")]
+    public bool RemoteHacking { get; init; }
+
     private readonly byte _mercWeaponsOff;
 
     /// <summary>
@@ -259,6 +263,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
         pd.NonLethalGrabs = r.Has(AlternateAbility.SpyNonLethalGrab);
         pd.ShockerDisabled = r.Has(AlternateAbility.SpyShockerDisabled);
         pd.CloakDisabled = r.CloakDisabled;
+        pd.RemoteHacking = r.RemoteHacking;
         pd.MercWeaponsOff = r.MercWeaponsOff;
     }
 
@@ -307,13 +312,15 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
     /// Extra hack time follows as <c>?SvmHack=</c> seconds, only when it is not 0,
     /// and the knock-out time as <c>?SvmKo=</c> seconds, only when it is not the stock 7.
     /// <c>?SvmCloak=0</c> follows only when the cloak is off.
-    /// <c>?SvmGunsOff=</c> is the mask of <see cref="MercWeaponsOff"/>, only when a gun is off. Older versions ignore all four.
+    /// <c>?SvmRemote=1</c> follows only when spies hack from a distance.
+    /// <c>?SvmGunsOff=</c> is the mask of <see cref="MercWeaponsOff"/>, only when a gun is off. Older versions ignore all five.
     /// </summary>
     public string ToOptions() => string.Create(CultureInfo.InvariantCulture,
         $"?SvmAlt={(On ? 1 : 0):X1}{(int)Abilities:X4}{SpyGadgets:X2}{SpyGadgetCount:X1}{MercGadgets:X2}{MercGadgetCount:X1}{AdditionalSpyGadgets:X1}") +
         (ExtraHackSeconds > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmHack={ExtraHackSeconds}") : string.Empty) +
         (KnockoutTime > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmKo={KnockoutTime}") : string.Empty) +
         (CloakDisabled ? "?SvmCloak=0" : string.Empty) +
+        (RemoteHacking ? "?SvmRemote=1" : string.Empty) +
         (MercWeaponsOff > 0 ? string.Create(CultureInfo.InvariantCulture, $"?SvmGunsOff={MercWeaponsOff}") : string.Empty);
 
     /// <summary>Reads the rules from options (as <see cref="ToOptions"/> writes them); a missing or bad value keeps <paramref name="fallback"/>.</summary>
@@ -338,6 +345,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
             AdditionalSpyGadgets = additional,
             ExtraHackSeconds = (byte)Math.Clamp(UcOptions.GetIntOption(options!, "SvmHack", 0), 0, USPersistentData.MaxExtraHackSeconds),
             CloakDisabled = UcOptions.GetIntOption(options!, "SvmCloak", 1) == 0,
+            RemoteHacking = UcOptions.GetIntOption(options!, "SvmRemote", 0) == 1,
             MercWeaponsOff = (byte)(UcOptions.GetIntOption(options!, "SvmGunsOff", 0) & 0xFF),
         }.WithKnockoutSeconds(UcOptions.GetIntOption(options!, "SvmKo", USPersistentData.DefaultKnockoutSeconds)).Clamped();
     }
@@ -370,6 +378,7 @@ public readonly record struct AlternateRules(bool On, AlternateAbility Abilities
         if (Has(AlternateAbility.SpyNonLethalGrab)) off.Add("no lethal spy grabs");
         if (Has(AlternateAbility.SpyShockerDisabled)) off.Add("no spy Shocker shots");
         if (CloakDisabled) off.Add("no spy cloak");
+        if (RemoteHacking) off.Add("remote hacking");
         for (int g = 0; g < MercWeaponKeys.Count; g++)
             if (!MercWeaponAllowed(g)) off.Add("no merc " + MercWeaponKeys[g]);
         if (KnockoutTime > 0) off.Add(string.Create(CultureInfo.InvariantCulture, $"knock-out {KnockoutTime} s"));

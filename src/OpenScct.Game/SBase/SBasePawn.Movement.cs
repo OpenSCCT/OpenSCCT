@@ -51,6 +51,11 @@ public partial class SBasePawn
 
         // The tick starts with the rain check (SBasePawn.Rain.cs).
         TickRain(DeltaSeconds);
+        if (Role == ENetRole.ROLE_Authority && this is SPawnAttaque hacker)
+        {
+            Objectives.RemoteHacking.Tick(hacker, DeltaSeconds);
+        }
+
         var commandService = XLevel.GetService<OpenScct.Game.Animation.INetworkPawnCommands>();
         if (Role == ENetRole.ROLE_AutonomousProxy) commandService?.BeforeOwnerAnimation(this);
         bool commands = commandService?.DrivesPawn(this) == true;

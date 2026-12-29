@@ -195,6 +195,9 @@ public partial class SPlayerController
             case "ServerSpawnWeapon" when target is SBasePawn pawn:
                 Loadouts.ServerSpawnWeapon(pawn, new ClassRef(c.Name1.ToString()));
                 break;
+            case "ServerRemoteHack":
+                ServerRemoteHack(c.Actor1);
+                break;
             case "ServerChangeGear":
                 ServerChangeGear();
                 break;

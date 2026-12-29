@@ -38,6 +38,9 @@ public partial class USPersistentData
     /// <summary>OpenSCCT: spies cannot use the cloak.</summary>
     public bool CloakDisabled;
 
+    /// <summary>OpenSCCT: spies hack from a distance as in Double Agent.</summary>
+    public bool RemoteHacking;
+
     /// <summary>OpenSCCT: the guns mercs cannot use, a bit for each of <see cref="Equipment.MercPrimarySelection.Guns"/>.</summary>
     public byte MercWeaponsOff;
 
@@ -85,6 +88,7 @@ public partial class USPersistentData
         NonLethalGrabs = false;
         ShockerDisabled = false;
         CloakDisabled = false;
+        RemoteHacking = false;
         MercWeaponsOff = 0;
     }
 

@@ -22,6 +22,9 @@ public partial class STeamAttaquant
     /// <summary>OpenSCCT: spies cannot use the cloak (Alternate Mode).</summary>
     public bool CloakDisabled;
 
+    /// <summary>OpenSCCT: spies hack from a distance as in Double Agent (Alternate Mode, <see cref="Objectives.RemoteHacking"/>).</summary>
+    public bool RemoteHacking;
+
     /// <summary>Takes the host's added rules.</summary>
     public void TakeRules(USPersistentData pd)
     {
@@ -31,6 +34,7 @@ public partial class STeamAttaquant
         NonLethalGrabs = pd.NonLethalGrabs;
         ShockerDisabled = pd.ShockerDisabled;
         CloakDisabled = pd.CloakDisabled;
+        RemoteHacking = pd.RemoteHacking;
     }
 
     public STeamAttaquant()

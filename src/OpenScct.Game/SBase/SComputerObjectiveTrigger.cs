@@ -77,7 +77,9 @@ public partial class SComputerObjectiveTrigger
     [PortOf("uc:SBase.SComputerObjectiveTrigger:Reset", Spec = "spec/objectives/terminal-hack.md#rules")]
     public override void Reset()
     {
+        DropRemoteHackers();
         base.Reset();
+        EndRemoteRun();
         ApplyHostHackTime();
         if (bPS2Objective)
         {
@@ -151,7 +153,7 @@ public partial class SComputerObjectiveTrigger
         if (bTriggering && !Status)
         {
             int before = CaptureTime;
-            CaptureTime = SvmMath.Max(CaptureTime - SvmMath.Trunc(Level.TimeSeconds - fHackStartTime), K.MinKeptCaptureTime);
+            CaptureTime = SvmMath.Max(CaptureTime - SvmMath.Trunc(RunSeconds()), K.MinKeptCaptureTime);
             if (ControllerWhoTakesIt is SPlayerController { PlayerReplicationInfo.Stats: { } stats })
             {
                 stats.Spy_ObjectiveTimeCaptured += before - CaptureTime;
@@ -222,7 +224,7 @@ public partial class SComputerObjectiveTrigger
     public override void Desactivate()
     {
         // The native raises the MirrorState event on the controller; only an SPlayerController has that function.
-        if (ControllerWhoTakesIt is SPlayerController taker)
+        if (!DropRemoteHackers() && ControllerWhoTakesIt is SPlayerController taker)
         {
             ObjectiveNatives.MirrorState(taker, K.s_PlayerWalkingSt0H);
         }
@@ -275,6 +277,13 @@ public partial class SComputerObjectiveTrigger
     // While hacking, the living taker is sent back to walking and the trigger forgets him.
     internal void KickTaker()
     {
+        // A spy at a distance walks already.
+        if (DropRemoteHackers())
+        {
+            ControllerWhoTakesIt = null;
+            return;
+        }
+
         if (bTriggering && ControllerWhoTakesIt is SPlayerController taker && ObjectiveNatives.IsAlive(taker))
         {
             ObjectiveNatives.MirrorState(taker, K.s_PlayerWalkingSt0H);
@@ -324,7 +333,8 @@ public partial class SComputerObjectiveTrigger
         if (Role == ENetRole.ROLE_Authority)
         {
             // The native reads Objective without a guard; a terminal without an objective keeps counting here.
-            if (bTriggering && bActive && !bLocked && Objective is not { ObjectiveTaken: true })
+            // A hack from a distance has its own speed (SComputerObjectiveTrigger.Remote.cs).
+            if (bTriggering && bActive && !bLocked && !_remoteRun && Objective is not { ObjectiveTaken: true })
             {
                 DeltaCaptureTime += DeltaSeconds;
             }

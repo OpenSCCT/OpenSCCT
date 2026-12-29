@@ -80,6 +80,8 @@ public static class NetClasses
                 RepExtension equipment = MercWeaponNet.PawnExtension();
                 pawn.Properties.AddRange(equipment.Properties);
                 pawn.Functions.AddRange(equipment.Functions);
+                if (typeof(SPawnAttaque).IsAssignableFrom(type))
+                    pawn.Properties.Add(new(nameof(SPawnAttaque.RemoteHackTarget), nameof(SPawnAttaque.RemoteHackTarget), RepLeafKind.Object));
                 registry.Extend(type, pawn);
             }
             if (typeof(RetiredRifle).IsAssignableFrom(type))
@@ -113,6 +115,7 @@ public static class NetClasses
         spyTeam.Properties.Add(new(nameof(STeamAttaquant.NonLethalGrabs), nameof(STeamAttaquant.NonLethalGrabs), RepLeafKind.Bool));
         spyTeam.Properties.Add(new(nameof(STeamAttaquant.ShockerDisabled), nameof(STeamAttaquant.ShockerDisabled), RepLeafKind.Bool));
         spyTeam.Properties.Add(new(nameof(STeamAttaquant.CloakDisabled), nameof(STeamAttaquant.CloakDisabled), RepLeafKind.Bool));
+        spyTeam.Properties.Add(new(nameof(STeamAttaquant.RemoteHacking), nameof(STeamAttaquant.RemoteHacking), RepLeafKind.Bool));
         registry.Extend<STeamAttaquant>(spyTeam);
         var mercTeam = new RepExtension();
         mercTeam.Properties.Add(new(nameof(STeamDefenseur.WeaponsOff), nameof(STeamDefenseur.WeaponsOff), RepLeafKind.Byte));

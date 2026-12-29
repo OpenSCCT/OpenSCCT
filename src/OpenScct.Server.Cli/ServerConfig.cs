@@ -92,6 +92,9 @@ internal sealed record AlternateConfig
 
     public bool? SpyCloak { get; init; }
 
+    /// <summary>Spies hack from a distance as in Double Agent (docs/REMOTE-HACKING.md).</summary>
+    public bool? RemoteHacking { get; init; }
+
     public bool? MercRifle { get; init; }
 
     public bool? MercUzi { get; init; }
@@ -136,6 +139,7 @@ internal sealed record AlternateConfig
             SpyGadgetCount = (byte)Math.Clamp(SpySlots ?? r.SpyGadgetCount, 0, AlternateRules.MaxGadgetCount),
             MercGadgetCount = (byte)Math.Clamp(MercSlots ?? r.MercGadgetCount, 0, AlternateRules.MaxGadgetCount),
             CloakDisabled = SpyCloak == false,
+            RemoteHacking = RemoteHacking == true,
             // In the order of MercPrimarySelection.Guns. With all three off the rifle stays.
             MercWeaponsOff = (byte)((MercRifle == false ? 1 : 0) | (MercUzi == false ? 2 : 0) | (MercShotgun == false ? 4 : 0)),
             ExtraHackSeconds = (byte)Math.Clamp(ExtraHackSeconds ?? 0, 0, OpenScct.Game.SBase.USPersistentData.MaxExtraHackSeconds),

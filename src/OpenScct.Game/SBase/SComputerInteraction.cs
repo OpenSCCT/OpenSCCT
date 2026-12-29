@@ -57,10 +57,10 @@ public partial class SComputerInteraction
         }
     }
 
-    /// <summary>The base conditions plus an active, unlocked terminal.</summary>
+    /// <summary>The base conditions plus an active, unlocked terminal. With remote hacking on, terminals have no "Use" (<see cref="RemoteHacking"/>).</summary>
     [UcNative("ASComputerInteraction::execCanUse", Exe = 0x10AB96F0, Editor = 0x111BE210)]
     [PortOf("nat:SBase.SComputerInteraction.CanUse", Spec = "spec/objectives/terminal-hack.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "Expected: base conditions, terminal bActive and not bLocked (spec open question 2)")]
     public override bool CanUse(SPlayerController? TheController) =>
-        ObjectiveTrigger is { bActive: true, bLocked: false } && base.CanUse(TheController);
+        ObjectiveTrigger is { bActive: true, bLocked: false } && !RemoteHacking.On(TheController) && base.CanUse(TheController);
 }
