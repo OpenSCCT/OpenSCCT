@@ -36,6 +36,10 @@ public partial class SPickupInteraction
     protected override void NativeTick(float deltaSeconds)
     {
         base.NativeTick(deltaSeconds);
+        // A client's entry keeps the place it was first sent with (net-replists.md rule 5 is not ported), but a disk's
+        // own location arrives. The menu and the walk to the disk need the entry where the disk is.
+        if (Role != ENetRole.ROLE_Authority && Owner is SDisk { bDeleteMe: false, Base: null } disk && Location != disk.Location)
+            SetLocation(disk.Location);
         // A dynamic flag's channel can be acknowledged after this entry's
         // initial bunch. Apply the source cylinder when its Owner resolves.
         if (Owner is SFlag { bPS2Objective: true } && (CollisionRadius != K.Ps2PickupCylinder || CollisionHeight != K.Ps2PickupCylinder))

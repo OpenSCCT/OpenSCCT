@@ -37,6 +37,30 @@ public static class K
     [Provenance(ProvenanceKind.Decoded, "ASMission::execActivateDisks (game 0x10AC01A0): ten group slots")]
     public const int MaxDiskGroups = 10;
 
+    [Provenance(ProvenanceKind.Estimated, "Ours: how far above a disk's home a floor it is sunk in is looked for")]
+    public const float SunkDiskReach = 24f;
+
+    [Provenance(ProvenanceKind.Estimated, "Ours: about the height of the disk lying down; one sunk less deep still shows")]
+    public const float SunkDiskDepth = 2.2f;
+
+    [Provenance(ProvenanceKind.Estimated, "Ours: the Double Agent maps place their disks 8 above the floor")]
+    public const float SunkDiskOwnFloor = 12f;
+
+    [Provenance(ProvenanceKind.Estimated, "Ours: with the half unit a trace stops short of the floor, a lifted disk lies just on it")]
+    public const float SunkDiskClearance = 0.7f;
+
+    [Provenance(ProvenanceKind.Estimated, "Ours: the slope a pawn can stand on")]
+    public const float SunkDiskFloorNormalZ = 0.7f;
+
+    [Provenance(ProvenanceKind.Estimated, "Ours: how often a flying disk is checked for being wedged")]
+    public const float WedgedDiskSeconds = 1f;
+
+    [Provenance(ProvenanceKind.Estimated, "Ours: a disk that moved less in that time is not flying any more")]
+    public const float WedgedDiskTravel = 24f;
+
+    [Provenance(ProvenanceKind.Estimated, "Ours: how far below a wedged disk its floor is looked for")]
+    public const float WedgedDiskDrop = 512f;
+
     // ---- bomb spots -----------------------------------------------------------------------------------------
 
     [Provenance(ProvenanceKind.Decoded, "SBombTargetObjectiveTrigger.Triggering: message 27 (under attack)")]
@@ -73,6 +97,18 @@ public static class K
 
     [Provenance(ProvenanceKind.Decoded, "SPlayerController.s_Pickup_GoTo.TopSynchro: standing low pickup below 30 uu")]
     public const float PickupLowStanding = 30f;
+
+    [Provenance(ProvenanceKind.Estimated, "Ours: an honest walk is under 130 uu at 180 uu/s and a half turn")]
+    public const float PickupWalkSeconds = 2f;
+
+    [Provenance(ProvenanceKind.Estimated, "Ours: farther than a pawn that touches the entry can be; the object went elsewhere")]
+    public const float PickupWalkReach = 160f;
+
+    [Provenance(ProvenanceKind.Estimated, "Ours: a movement key still held from before the walk does not cancel it at once")]
+    public const float PickupHeldInputSeconds = 0.8f;
+
+    [Provenance(ProvenanceKind.Estimated, "Ours: longer than any pickup animation")]
+    public const float PickupAnimationSeconds = 5f;
 
     // ---- menu defaults (GUI.Create_Match) -------------------------------------------------------------------
 

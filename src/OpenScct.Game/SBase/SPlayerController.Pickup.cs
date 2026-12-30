@@ -95,13 +95,54 @@ public partial class SPlayerController
             return;
         }
         FVector off = entry.vRelativePositionForInteraction;
-        Facing = entry.Location - pawn.Location;
+        FVector at = PickupPoint(entry);
+        Facing = at - pawn.Location;
         Facing.Z = 0f;
         Facing.Rotation().GetAxes(out FVector x, out FVector y, out FVector z);
-        Spot = entry.Location + x * off.X + y * off.Y + z * off.Z;
+        Spot = at + x * off.X + y * off.Y + z * off.Z;
         Spot.Z = pawn.Location.Z;
-        float back = entry.Location.Z < pawn.Location.Z - MK.PickupLowEntry ? pawn.CollisionRadius : pawn.CollisionRadius * 2f;
+        float back = at.Z < pawn.Location.Z - MK.PickupLowEntry ? pawn.CollisionRadius : pawn.CollisionRadius * 2f;
         Spot -= x * back;
+    }
+
+    /// <summary>
+    /// Where the object behind a pickup entry is. On a client the entry of a dropped disk can still be at the disk's old
+    /// home, and the walk went there.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "Ours: the original's entry follows its disk on clients too")]
+    private static FVector PickupPoint(SInteractObject entry) => entry.Owner is SDisk { bDeleteMe: false } disk ? disk.Location : entry.Location;
+
+    /// <summary>Seconds the current pickup state has run on the input machine.</summary>
+    private float _pickupSeconds;
+
+    /// <summary>The stick was at rest since the pickup walk began, so a movement now is a new wish.</summary>
+    private bool _pickupStickRested;
+
+    private void BeginPickupClock()
+    {
+        _pickupSeconds = 0f;
+        _pickupStickRested = false;
+    }
+
+    /// <summary>The player wants to walk away: a new movement, or one held longer than the walk to the object takes.</summary>
+    private bool PickupCancelled()
+    {
+        bool moving = SvmMath.Abs(aForward) > MovementK.CoopCancelStick || SvmMath.Abs(aStrafe) > MovementK.CoopCancelStick;
+        _pickupStickRested |= !moving;
+        return moving && (_pickupStickRested || _pickupSeconds > MK.PickupHeldInputSeconds);
+    }
+
+    /// <summary>The object is still there to walk to: near, takeable and held by nobody.</summary>
+    private bool PickupStillThere() =>
+        SBPawn is { } pawn && IManager?.GetCurrentInteraction() is { bDeleteMe: false } entry &&
+        entry is not SPickupInteraction { bCanPickup: false } &&
+        (PickupPoint(entry) - pawn.Location).Size2D() <= MK.PickupWalkReach;
+
+    /// <summary>Out of the walk to an object where the player stands, back to walking (the input machine).</summary>
+    private void CancelPickupWalk()
+    {
+        SBPawn?.ChangeEnumAction(SBasePawn.SA_EXIT_REPOS);
+        eventChangeState(SBPawn is { bIsCrouched: true } ? K.s_PlayerWalkingCr0H : K.s_PlayerWalkingSt0H);
     }
 
     private bool Ps2PickupSelected => IManager?.GetCurrentInteraction()?.Owner is SFlag { bPS2Objective: true };
@@ -126,8 +167,16 @@ public partial class SPlayerController
         public override void BeginState(Actor self)
         {
             var pc = (SPlayerController)self;
+            pc.BeginPickupClock();
             if (pc.IAmOnClient() && pc.SBPawn is { } pawn)
             {
+                if (!pc.Ps2PickupSelected && !pc.PickupStillThere())
+                {
+                    // Someone else was faster, or it went home while the server's answer was under way.
+                    pc.CancelPickupWalk();
+                    return;
+                }
+
                 if (pawn.Physics != EPhysics.PHYS_Repositionnal)
                 {
                     pawn.ChangeEnumAction(SBasePawn.SA_REPOS);
@@ -179,7 +228,31 @@ public partial class SPlayerController
 
         [Uc("SBase.SPlayerController.s_Pickup_GoTo.PlayerMove", Sha1 = "cda313c629ee0d1fc36e29188d6582c4f8808730")]
         [PortOf("uc:SBase.SPlayerController:s_Pickup_GoTo.PlayerMove", Spec = "spec/objectives/interaction-system.md#rules")]
-        public void PlayerMove(SPlayerController self, float DeltaTime) => self.PickupStillMove(DeltaTime, false);
+        public void PlayerMove(SPlayerController self, float DeltaTime)
+        {
+            if (self.IAmOnClient())
+            {
+                self._pickupSeconds += DeltaTime;
+                if (self.PickupCancelled() || (!self.Ps2PickupSelected && !self.PickupStillThere()))
+                {
+                    self.CancelPickupWalk();
+                }
+                else if (self._pickupSeconds > MK.PickupWalkSeconds)
+                {
+                    // Held up on the way: the pickup from here when the hand reaches it, else back to walking.
+                    if (self.Ps2PickupSelected)
+                    {
+                        self.CancelPickupWalk();
+                    }
+                    else
+                    {
+                        StopWalk(self);
+                    }
+                }
+            }
+
+            self.PickupStillMove(DeltaTime, false);
+        }
 
         /// <summary>
         /// At the spot (or stopped): with a clear line to the entry, the pickup with the low or forward action for the
@@ -202,7 +275,13 @@ public partial class SPlayerController
                 return;
             }
 
-            FVector target = self.IManager?.GetCurrentInteraction()?.Location ?? pawn.Location;
+            if (!self.PickupStillThere())
+            {
+                self.CancelPickupWalk();
+                return;
+            }
+
+            FVector target = PickupPoint(self.IManager!.GetCurrentInteraction()!);
             if (!InteractionReach.LineReaches(self, target, pawn.Location))
             {
                 self.eventChangeState(K.s_PlayerWalkingSt0H);
@@ -255,6 +334,7 @@ public partial class SPlayerController
         public override void BeginState(Actor self)
         {
             var pc = (SPlayerController)self;
+            pc.BeginPickupClock();
             if (pc.Ps2PickupSelected && pc.IAmOnClient() && pc.SBPawn is { } pawn && pc.IManager?.GetCurrentInteraction() is { } entry)
             {
                 // Semantic PC animation names, not PS2's different action ordinals.
@@ -299,7 +379,16 @@ public partial class SPlayerController
 
         [Uc("SBase.SPlayerController.s_Pickup.PlayerMove", Sha1 = "db0f937b665261c680d92de08aee560b5b1a1df8")]
         [PortOf("uc:SBase.SPlayerController:s_Pickup.PlayerMove", Spec = "spec/objectives/disk-flag.md#rules")]
-        public void PlayerMove(SPlayerController self, float DeltaTime) => self.PickupStillMove(DeltaTime, true);
+        public void PlayerMove(SPlayerController self, float DeltaTime)
+        {
+            // The clip's end leaves the state. Should another action have replaced the clip, its end never comes.
+            if (self.IAmOnClient() && (self._pickupSeconds += DeltaTime) > MK.PickupAnimationSeconds)
+            {
+                self.BackToUnarmedWalk();
+            }
+
+            self.PickupStillMove(DeltaTime, true);
+        }
 
         public void Fire(SPlayerController self, float F)
         {
@@ -327,8 +416,16 @@ public partial class SPlayerController
         public override void BeginState(Actor self)
         {
             var pc = (SPlayerController)self;
+            pc.BeginPickupClock();
             if (pc.IAmOnClient() && pc.SBPawn is { } pawn)
             {
+                if (pc.IManager?.GetCurrentInteraction() is null)
+                {
+                    // The entry went while the server's answer was under way: there is no spot to walk to.
+                    pc.CancelPickupWalk();
+                    return;
+                }
+
                 if (pawn.Physics != EPhysics.PHYS_Repositionnal)
                 {
                     pawn.ChangeEnumAction(SBasePawn.SA_REPOS);
@@ -366,7 +463,15 @@ public partial class SPlayerController
 
         [Uc("SBase.SPlayerController.s_FlagAndDropZone_GoTo.PlayerMove", Sha1 = "d114b5fc111bd343ac612d85ad5b9cb28b0a7705")]
         [PortOf("uc:SBase.SPlayerController:s_FlagAndDropZone_GoTo.PlayerMove", Spec = "spec/objectives/disk-flag.md#rules")]
-        public void PlayerMove(SPlayerController self, float DeltaTime) => self.PickupStillMove(DeltaTime, false);
+        public void PlayerMove(SPlayerController self, float DeltaTime)
+        {
+            if (self.IAmOnClient() && (self._pickupSeconds += DeltaTime) > MK.PickupWalkSeconds)
+            {
+                self.CancelPickupWalk();
+            }
+
+            self.PickupStillMove(DeltaTime, false);
+        }
 
         /// <summary>At the spot: the disk pickup for a pickup entry, the drop otherwise.</summary>
         [Uc("SBase.SPlayerController.s_FlagAndDropZone_GoTo.TopSynchro", Sha1 = "19d8027a0c3c321887d60fcb084ddc3af4aca626")]
