@@ -18,10 +18,11 @@ public sealed class LaserCosmeticsTests
     public void EveryColourLooksAsBrightAsTheRetailRedAndNeverAddsLessLight(int r, int g, int b, float power)
     {
         float wanted = LaserColour.Brightness(r / 255f, g / 255f, b / 255f, power);
-        foreach (CosmeticItem item in Lasers)
+        CosmeticItem[] own = [.. new uint[] { 0, 0x0000FF, 0x000101, 0x7F0000, 0x20FF00, 0x8060FF, 0xFFFF00 }.Select(rgb => OwnColour.In(CosmeticCatalog.Find("spy.laser.own")!, rgb))];
+        foreach (CosmeticItem item in Lasers.Concat(own))
         {
             (float nr, float ng, float nb) = LaserColour.Recolour(r / 255f, g / 255f, b / 255f, item.Rgb, power);
-            Assert.InRange(LaserColour.Brightness(nr, ng, nb, power) - wanted, -0.1f, 20f);
+            Assert.InRange(LaserColour.Brightness(nr, ng, nb, power) - wanted, -0.1f, item.Own ? 25f : 20f); // A pure blue needs the most to give as much light.
             Assert.True(LaserColour.Luminance(nr, ng, nb, power) >= LaserColour.Luminance(r / 255f, g / 255f, b / 255f, power), item.Id);
             Assert.All(new[] { nr, ng, nb }, v => Assert.InRange(v, 0, 1));
 
@@ -46,7 +47,7 @@ public sealed class LaserCosmeticsTests
         }
 
         // Bits of 0.8.172 end below the lasers: they are stored in accounts and tickets.
-        Assert.Equal(CosmeticCatalog.All.Count - Lasers.Length - 1, Lasers.Min(i => i.Bit));
+        Assert.Equal(CosmeticCatalog.All.Count(i => !i.Own) - Lasers.Length - 1, Lasers.Min(i => i.Bit));
         Assert.Equal("merc.famas.golden", CosmeticCatalog.ByBit(Lasers.Min(i => i.Bit) - 1)!.Id);
         Assert.InRange(Lasers.Max(i => i.Bit), 0, CosmeticCatalog.MaxBit);
     }

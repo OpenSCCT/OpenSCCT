@@ -11,7 +11,9 @@ public sealed class FittedSkinsSmoke : SmokeTest
 {
     public const string TestName = "fitted-skins";
     public override string Name => TestName;
-    private readonly CosmeticItem[] _items = CosmeticCatalog.All.Where(i => i.Kind is not (CosmeticKind.Hue or CosmeticKind.WhiteLight or CosmeticKind.Laser) && !CosmeticCatalog.IsRetired(i.Slot)).ToArray();
+    private readonly CosmeticItem[] _items = CosmeticCatalog.All.Where(i => i.Kind is not (CosmeticKind.Hue or CosmeticKind.WhiteLight or CosmeticKind.Laser) && !CosmeticCatalog.IsRetired(i.Slot))
+        // The player's own colour: a strong one, a pale one and the darkest there is.
+        .SelectMany(i => i.Own ? new uint[] { 0x20C040, 0xFF70C0, 0 }.Select(rgb => OwnColour.In(i, rgb)) : [i]).ToArray();
     private CanvasLayer? _layer;
     private readonly CosmeticPreview[] _views = new CosmeticPreview[6];
     private readonly Label[] _labels = new Label[6];

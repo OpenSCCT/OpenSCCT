@@ -576,6 +576,10 @@ public sealed class GameSettings
     [JsonPropertyName("cosmetics_balaclava")]
     public string? CosmeticsBalaclava { get; set; }
 
+    /// <summary>The colour last picked for each "Own colour" cosmetic (its id, then RRGGBB), kept while another finish is worn.</summary>
+    [JsonPropertyName("own_colours")]
+    public Dictionary<string, string> OwnColours { get; set; } = [];
+
     /// <summary>Draw every other player in the retail look (their cosmetics are not shown on this machine).</summary>
     [JsonPropertyName("cosmetics_hide_others")]
     public bool CosmeticsHideOthers { get; set; }

@@ -54,9 +54,17 @@ public partial class LightItemPanel : PanelContainer
         _count = UiLight.Label("ItemCount", string.Empty, 18, UiLight.Text, UiLight.Semi);
         state.AddChild(_state);
         state.AddChild(_count);
+        Colour = new ColorPickerButton { Name = "OwnColour", EditAlpha = false, Visible = false, TooltipText = "Pick a colour", AccessibilityName = "Pick a colour" };
+        LightSkin.PartPopup(Colour);
+        ColorPicker field = Colour.GetPicker();
+        (field.ColorModesVisible, field.PresetsVisible, field.EditIntensity) = (false, false, false);
+        _text.AddChild(Colour);
     }
 
     public CosmeticPreview Preview { get; }
+
+    /// <summary>Picks the colour of an own-colour finish. Hidden for every other one.</summary>
+    public ColorPickerButton Colour { get; }
 
     /// <summary>Names may take two lines, which are always kept free: the model does not move from one name to the next.</summary>
     public bool LongNames
@@ -98,6 +106,7 @@ public partial class LightItemPanel : PanelContainer
         CustomMinimumSize = new Vector2(compact ? 252f : medium ? 380f : 500f, 0f);
         foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _margin.AddThemeConstantOverride(side, compact ? 12 : medium ? 16 : 26);
         _text.AddThemeConstantOverride("separation", compact ? 5 : 10);
+        Colour.CustomMinimumSize = new Vector2(0f, compact ? 30f : 44f);
         int name = compact ? 19 : medium ? 24 : 30;
         _name.AddThemeFontSizeOverride("font_size", name);
         int words = compact ? 14 : medium ? 16 : 19;

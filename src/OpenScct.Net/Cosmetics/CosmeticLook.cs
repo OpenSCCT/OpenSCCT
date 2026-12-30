@@ -14,8 +14,16 @@ public readonly record struct CosmeticLook(long Packed, long Extra = 0)
     public static CosmeticLook Default => new(0);
 
     public bool IsDefault => Packed == 0 && Extra == 0;
-    public CosmeticItem? this[CosmeticSlot slot] =>
-        CosmeticCatalog.ByLookCode(slot, (byte)((CosmeticCatalog.LookByte(slot) < 8 ? Packed : Extra) >> (8 * (CosmeticCatalog.LookByte(slot) % 8))));
+    public CosmeticItem? this[CosmeticSlot slot]
+    {
+        get
+        {
+            CosmeticItem? item = CosmeticCatalog.ByLookCode(slot, (byte)((CosmeticCatalog.LookByte(slot) < 8 ? Packed : Extra) >> (8 * (CosmeticCatalog.LookByte(slot) % 8))));
+            return item is null ? null : item.Own ? OwnColour.Read(Bytes, item) : CosmeticCatalog.IsRetired(slot) && OwnColour.Used(Bytes) ? null : item;
+        }
+    }
+
+    private UInt128 Bytes => ((UInt128)(ulong)Extra << 64) | (ulong)Packed;
 
     /// <summary>The finish of a gun, by its class or the mesh of its third-person part.</summary>
     public CosmeticItem? WeaponItem(string? classPath) =>
@@ -23,12 +31,13 @@ public readonly record struct CosmeticLook(long Packed, long Extra = 0)
 
     public CosmeticLook With(CosmeticSlot slot, CosmeticItem? item)
     {
-        int at = CosmeticCatalog.LookByte(slot), shift = 8 * (at % 8);
+        int at = CosmeticCatalog.LookByte(slot), shift = 8 * at;
         if (at >= 16) throw new ArgumentOutOfRangeException(nameof(slot));
-        long value = CosmeticCatalog.LookCode(slot, item);
-        return at < 8
-            ? new CosmeticLook((Packed & ~(0xFFL << shift)) | (value << shift), Extra)
-            : new CosmeticLook(Packed, (Extra & ~(0xFFL << shift)) | (value << shift));
+        byte code = CosmeticCatalog.LookCode(slot, item);
+        UInt128 look = OwnColour.Write(Bytes, slot, code == 0 ? null : item);
+        // A retired gun's finish is never drawn. The own colours have its byte.
+        if (!CosmeticCatalog.IsRetired(slot) || !OwnColour.Used(look)) look = (look & ~((UInt128)0xFF << shift)) | ((UInt128)code << shift);
+        return new CosmeticLook((long)(ulong)look, (long)(ulong)(look >> 64));
     }
 
     /// <summary>The look from item ids (unknown ids, and items of another side or slot, are left out).</summary>
@@ -63,7 +72,7 @@ public readonly record struct CosmeticLook(long Packed, long Extra = 0)
         return clean;
     }
 
-    public string ToHex() => (((UInt128)(ulong)Extra << 64) | (ulong)Packed).ToString("x", CultureInfo.InvariantCulture);
+    public string ToHex() => Bytes.ToString("x", CultureInfo.InvariantCulture);
 
     public static CosmeticLook ParseHex(string? text) =>
         UInt128.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out UInt128 packed)

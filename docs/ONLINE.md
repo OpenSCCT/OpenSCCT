@@ -582,7 +582,7 @@ suit or armour, a light colour, the spy pistol, its laser, or one of the merc's 
 - a camo texture, which the content builder paints over the player's own retail texture (`content/svmbuild/cosmetics.py`,
   in the chars step), upscaled to 2048 for suits and armour and 1024 for guns (map camos 1024), with a flat 256 px
   picture per pattern in `chars/thumbs/` for the menus;
-- a tint, a colour drawn at the retail suit's mean brightness (`SVM_TINT_REF`), the suit's detail kept in proportion;
+- a tint, a suit in one solid colour ([FITTED-SKINS.md](FITTED-SKINS.md));
 - a light hue, which turns the goggle lenses, helmet lamp and the normal goggle beam to a new hue at the same
   brightness. The merc's motion and EMF beams keep their colours, and the torch stays white.
 - the white goggle light: no hue, at the luminance of the retail green. Night vision weighs colours in its own way, so
@@ -590,6 +590,15 @@ suit or armour, a light colour, the spy pistol, its laser, or one of the merc's 
 - a laser colour for the spy pistol's beam and dot. Seven colours come from existing spy achievements, so a player who
   has one gets the colour at once: amber (Ghost Protocol), green (Lights Out), cyan (Static Field), blue (Shockwave),
   violet (Untouchable), magenta (Triple Threat), white (Whiteout). How they are drawn: [EFFECTS.md](EFFECTS.md).
+
+- an own colour for a suit, a goggle or helmet light, or the pistol laser (`OwnColour`). Level 55 at prestige 10
+  unlocks all five at once (`Progression.RankRewards`). A choice is saved as the item's id with the colour behind it,
+  `spy.body.own#33FF20`. A packed look has the three colours in bytes 6 to 14, which belonged to the guns that are gone,
+  three bytes each for suit, light and laser. A light is drawn as bright as the original in every colour and vision mode,
+  with white mixed in where a colour alone cannot be. The laser has the original's brightness too. A suit's strongest
+  channel is at least 88 of 255. Both the sender and the reader apply these limits. The suit colour is multiplied over the
+  "Urban grey" finish, so it needs no texture of its own. Older games and servers do not know the look codes and show the
+  original look. A master server has to know the items before anyone can wear them online.
 
 The white light has look code 255, because its bit no longer fits the byte. 0.8.172 knows no light with that code and
 draws the retail green.

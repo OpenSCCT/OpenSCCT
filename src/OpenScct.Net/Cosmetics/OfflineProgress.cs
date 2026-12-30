@@ -261,6 +261,7 @@ public sealed class OfflineProgress
             }
         }
 
+        ids.AddRange(Progression.RankRewards(Rank));
         return ids.Distinct(StringComparer.Ordinal).ToList();
     }
 
@@ -270,12 +271,12 @@ public sealed class OfflineProgress
 
     public bool Unlock(string item)
     {
-        if (CosmeticCatalog.Find(item) is not { Free: false } || Unlocked().Contains(item, StringComparer.Ordinal))
+        if (CosmeticCatalog.Find(item) is not { Free: false } known || Unlocked().Contains(known.BaseId, StringComparer.Ordinal))
         {
             return false;
         }
 
-        FreeUnlocks.Add(item);
+        FreeUnlocks.Add(known.BaseId);
         return true;
     }
 

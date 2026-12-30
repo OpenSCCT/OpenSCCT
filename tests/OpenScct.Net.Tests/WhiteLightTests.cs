@@ -10,14 +10,14 @@ public sealed class WhiteLightTests
     public void WhiteTakesALookCodeOlderGamesReadAsRetail()
     {
         CosmeticItem white = CosmeticCatalog.Find("spy.light.white")!;
-        Assert.Equal(CosmeticCatalog.All.Count - 1, white.Bit);
+        Assert.Equal(CosmeticCatalog.All.Count(i => !i.Own) - 1, white.Bit);
         CosmeticLook look = CosmeticLook.Default.With(CosmeticSlot.Light, white);
         Assert.Equal(0xFFL << 8, look.Packed);
         Assert.Same(white, CosmeticLook.ParseHex(look.ToHex())[CosmeticSlot.Light]);
 
         // 0.8.172 numbers a light by its bit + 1. None of its lights has this code.
         Assert.NotEqual(CosmeticSlot.Light, CosmeticCatalog.ByBit(254)!.Slot);
-        Assert.All(CosmeticCatalog.All.Where(i => i.Slot <= CosmeticSlot.Unsuppressed && i != white), i =>
+        Assert.All(CosmeticCatalog.All.Where(i => i.Slot <= CosmeticSlot.Unsuppressed && i != white && !i.Own), i =>
             Assert.Equal(i.Bit + 1, (int)(byte)(((int)i.Slot < 8 ? CosmeticLook.Default.With(i.Slot, i).Packed
                 : CosmeticLook.Default.With(i.Slot, i).Extra) >> (8 * ((int)i.Slot % 8)))));
         Assert.True(look.Validate(CosmeticSide.Spy, CosmeticUnlocks.None).IsDefault);

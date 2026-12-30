@@ -18,7 +18,7 @@ public sealed class OfflineLookTests
     [InlineData(true)]
     public void Only_a_server_without_a_master_takes_offline_cosmetics(bool linked)
     {
-        CosmeticLook first = CosmeticLook.Default.With(CosmeticSlot.Body, Suits[0]).With(CosmeticSlot.Laser, CosmeticCatalog.Find("spy.laser.green")), second = CosmeticLook.Default.With(CosmeticSlot.Body, Suits[1]);
+        CosmeticLook first = CosmeticLook.Default.With(CosmeticSlot.Body, Suits[0]).With(CosmeticSlot.Laser, CosmeticCatalog.Find("spy.laser.green")), second = CosmeticLook.Default.With(CosmeticSlot.Body, Suits[1]).With(CosmeticSlot.Light, CosmeticCatalog.Find("spy.light.own#FF80C0"));
         CosmeticLook gun = CosmeticLook.Default.With(CosmeticSlot.GunAr, CosmeticCatalog.For(CosmeticSide.Merc, CosmeticSlot.GunAr).First());
         CosmeticLook free = CosmeticLook.Default.With(CosmeticSlot.Headwear, CosmeticCatalog.Balaclavas[1]);
         var clock = new VirtualClock();

@@ -20,7 +20,7 @@ public partial class ArmouryScreen
     private readonly List<LightButton> _slotRows = [];
     private readonly List<Label> _viewCaptions = [], _viewWords = [];
     private readonly HashSet<string> _open = new(StringComparer.Ordinal);
-    private bool _padInUse, _settingsOpen;
+    private bool _padInUse, _settingsOpen, _colourPicked;
     private PlayRowSize? _lightSize;
     private LightTopBar? _topBar;
     private MenuDashboardService? _data;
@@ -77,6 +77,8 @@ public partial class ArmouryScreen
         _panel = new LightItemPanel();
         _lightMain.AddChild(_panel);
         _preview = _panel.Preview;
+        _panel.Colour.ColorChanged += TryColour;
+        _panel.Colour.PopupClosed += KeepColour;
         _keys = new LightKeys(LeaveLight, ("Drag", string.Empty, "Turn the model"), ("Enter", "A", "Select"), ("Tab", string.Empty, "Next group"));
         PageCanvas.AddChild(_keys);
         if (AccountService.HasMaster && AccountSettings.Current.SignedIn) _refresh = AccountService.Call(c => c.AccountAsync());
@@ -233,15 +235,16 @@ public partial class ArmouryScreen
         _tiles.Clear();
         Add(null);
         foreach (CosmeticItem item in CosmeticCatalog.For(_side, _slot)) Add(item);
+        if (OwnColour.ItemOf(_side, _slot) is { } own) Add(Picked(own));
         _tried = Look(_side)[_slot];
 
         void Add(CosmeticItem? item)
         {
-            var tile = new LightCosmeticTile("Item" + (item?.Id ?? _slot + ".retail").Replace('.', '_'), item?.Name ?? CosmeticCatalog.UsualName(_slot, "Retail"), () => Press(item)) { Item = item, WholePicture = _slot == CosmeticSlot.Headwear };
+            var tile = new LightCosmeticTile("Item" + (item?.BaseId ?? _slot + ".retail").Replace('.', '_'), item?.Name ?? CosmeticCatalog.UsualName(_slot, "Retail"), () => Press(Picked(item))) { Item = item, WholePicture = _slot == CosmeticSlot.Headwear };
             if (item is null && _slot == CosmeticSlot.Headwear) tile.Picture = CosmeticThumbs.Face(null, 128);
             tile.FocusEntered += () =>
             {
-                _tried = item;
+                _tried = Picked(item);
                 RefreshLightItem();
             };
             _tiles.Add((item, tile));
@@ -257,7 +260,44 @@ public partial class ArmouryScreen
         else if (ProgressSourceBar.Offline) UnlockOffline(_side, _slot, item!);
     }
 
-    private bool IsOpen(CosmeticItem? item) => item is null || item.Free || _open.Contains(item.Id);
+    private bool IsOpen(CosmeticItem? item) => item is null || item.Free || _open.Contains(item.BaseId);
+
+    private static bool Same(CosmeticItem? a, CosmeticItem? b) => a?.BaseId == b?.BaseId;
+
+    // ---- the player's own colour ------------------------------------------------------------------------------------
+
+    /// <summary>An own-colour item in the colour last picked for it. Other items as they are.</summary>
+    private static CosmeticItem? Picked(CosmeticItem? item)
+    {
+        if (item is not { Own: true }) return item;
+        if (Look(item.Side)[item.Slot] is { Own: true } worn) return worn;
+        return CosmeticCatalog.Find(item.BaseId + "#" + SettingsStore.Current.OwnColours.GetValueOrDefault(item.BaseId)) ?? OwnColour.In(item, FirstOwnColour);
+    }
+
+    /// <summary>What an own colour is until the player picks one.</summary>
+    private const uint FirstOwnColour = 0x33CCFF;
+
+    /// <summary>Tries a colour on while the player looks for one. Nothing is saved or worn yet.</summary>
+    private void TryColour(Color colour)
+    {
+        if (_tried is not { Own: true } item) return;
+        _tried = OwnColour.In(item, colour.ToRgba32() >> 8);
+        if (_tiles.FirstOrDefault(t => Same(t.Item, item)).Tile is { } tile) tile.Picture = CosmeticThumbs.For(_tried, 128);
+        _colourPicked = true;
+        _preview!.ShowLook(_side, Look(_side).With(_slot, _tried), _slot);
+    }
+
+    /// <summary>Keeps the colour, and wears it when it is unlocked.</summary>
+    private void KeepColour()
+    {
+        if (!_colourPicked || _tried is not { Own: true } item) return;
+        _colourPicked = false;
+        GameSettings settings = SettingsStore.Current;
+        settings.OwnColours[item.BaseId] = item.Rgb.ToString("X6", CultureInfo.InvariantCulture);
+        SettingsStore.Save(settings);
+        if (IsOpen(item)) Choose(_side, _slot, item);
+        else RefreshLightItem();
+    }
 
     private void FocusTile()
     {
@@ -268,7 +308,7 @@ public partial class ArmouryScreen
     private LightCosmeticTile CurrentTile()
     {
         CosmeticItem? worn = Look(_side)[_slot];
-        return _tiles.FirstOrDefault(t => ReferenceEquals(t.Item, worn)).Tile ?? _tiles[0].Tile;
+        return _tiles.FirstOrDefault(t => Same(t.Item, worn)).Tile ?? _tiles[0].Tile;
     }
 
     private void RefreshLight()
@@ -300,7 +340,7 @@ public partial class ArmouryScreen
         CosmeticItem? worn = Look(_side)[_slot];
         foreach ((CosmeticItem? item, LightCosmeticTile tile) in _tiles)
         {
-            bool open = IsOpen(item), on = ReferenceEquals(item, worn);
+            bool open = IsOpen(item), on = Same(item, worn);
             AchievementInfo? from = open ? null : From(item);
             tile.Set(on ? "Equipped" : open ? "Unlocked" : from is { Target: > 1 } ? Count(from) : "Locked", open);
             tile.Mark(on ? LightEdge.Bottom : LightEdge.None);
@@ -323,7 +363,7 @@ public partial class ArmouryScreen
             ? "What you unlock and wear on this PC only counts in offline sessions. It never unlocks anything online."
             : "What your account unlocked and wears on servers that use it.";
         _unlockEverything!.Visible = offline;
-        _unlockEverything.Disabled = new[] { CosmeticSide.Spy, CosmeticSide.Merc }.All(side => LightSlots(side).All(slot => CosmeticCatalog.For(side, slot).All(IsOpen)));
+        _unlockEverything.Disabled = new[] { CosmeticSide.Spy, CosmeticSide.Merc }.All(side => LightSlots(side).All(slot => CosmeticCatalog.For(side, slot).All(IsOpen) && IsOpen(OwnColour.ItemOf(side, slot))));
         _showOthers!.Set("Show other players’ cosmetics", SettingsStore.Current.CosmeticsHideOthers ? "Off" : "On");
         _showMine!.Set("Show my cosmetics to others", SettingsStore.Current.CosmeticsHideMine ? "Off" : "On");
         bool synced = !offline && AccountSettings.Current.SignedIn && _service is { AppearanceManaged: true };
@@ -333,7 +373,7 @@ public partial class ArmouryScreen
         RefreshLightItem();
     }
 
-    private AchievementInfo? From(CosmeticItem? item) => item is null ? null : _shownAccount?.Achievements.FirstOrDefault(a => a.Rewards.Contains(item.Id));
+    private AchievementInfo? From(CosmeticItem? item) => item is null ? null : _shownAccount?.Achievements.FirstOrDefault(a => a.Rewards.Contains(item.BaseId));
 
     private static string Count(AchievementInfo from) => string.Create(CultureInfo.InvariantCulture, $"{from.Current:N0} of {from.Target:N0}");
 
@@ -342,10 +382,11 @@ public partial class ArmouryScreen
     {
         CosmeticItem? item = _tried;
         _preview!.ShowLook(_side, Look(_side).With(_slot, item), _slot);
-        bool open = IsOpen(item), worn = ReferenceEquals(Look(_side)[_slot], item);
+        bool open = IsOpen(item), worn = Same(Look(_side)[_slot], item);
         AchievementInfo? from = From(item);
         // The list of a signed-out player, or of an older server, does not name every finish. The game's own does.
         string how = item is { Free: true } ? "Free for everyone."
+            : item is { Own: true } ? (open ? "Any colour you like." : Progression.RankRewardWords) + (_slot == CosmeticSlot.Body ? string.Empty : " It is as bright as the original in every colour.")
             : from is not null ? from.Title + ": " + from.Description
             : item is not null && Achievements.All.FirstOrDefault(a => a.Rewards.Contains(item.Id)) is { } known ? known.Title + ": " + known.Description
             : "Unlocked as your account advances.";
@@ -353,6 +394,9 @@ public partial class ArmouryScreen
         _panel!.Set(item?.Name ?? CosmeticCatalog.UsualName(_slot, "Retail"), item is null ? "The original look." : how,
             worn ? "Equipped" : open ? "Select to equip" : ProgressSourceBar.Offline ? "Select to unlock here" : "Locked",
             count ? Count(from!) : string.Empty, count ? (float)from!.Current / from.Target : 0f);
+        _colourPicked = false;
+        _panel.Colour.Visible = item is { Own: true };
+        if (item is { Own: true }) _panel.Colour.Color = Color.Color8((byte)(item.Rgb >> 16), (byte)(item.Rgb >> 8), (byte)item.Rgb);
     }
 
     private void OnLightData()

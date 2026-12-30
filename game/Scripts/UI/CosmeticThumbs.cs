@@ -19,6 +19,8 @@ public static class CosmeticThumbs
     public static Texture2D? For(CosmeticItem item, int size = 40)
     {
         ArgumentNullException.ThrowIfNull(item);
+        // Not kept: there are as many as colours.
+        if (item.Own) return ImageTexture.CreateFromImage(item.Kind == CosmeticKind.Laser ? LaserDot(item, size) : Swatch(new Color(item.Colour.R, item.Colour.G, item.Colour.B), size));
         if (s_cache.TryGetValue((item.Id, size), out Texture2D? cached))
         {
             return cached;

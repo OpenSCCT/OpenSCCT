@@ -76,7 +76,7 @@ internal sealed partial class AccountStore
                 var slots = new HashSet<CosmeticSlot>();
                 foreach (string id in ids)
                 {
-                    if (string.IsNullOrEmpty(id) || id.Length > 96 || CosmeticCatalog.Find(id) is not { } item || item.Side != side || !unlocked.Contains(id))
+                    if (string.IsNullOrEmpty(id) || id.Length > 96 || CosmeticCatalog.Find(id) is not { } item || item.Side != side || !unlocked.Contains(item.BaseId))
                     {
                         return "One of the selected cosmetics is unavailable or not unlocked for this side.";
                     }

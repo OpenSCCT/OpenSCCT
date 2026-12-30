@@ -92,9 +92,9 @@ uniform bool vision_see_through = false;
 #elif defined(VISION_SEE_THROUGH)
 #error "The see-through pass draws only in thermal and EMF: it has no normal vision variant."
 #endif
-// OpenSCCT's own cosmetics (actors only): a colour tint (rgb, a = strength; keeps each texel's brightness) and a hue
-// turn of the self-illumination (x radians, y 1 on; keeps brightness; y 2: white instead), for goggle lenses and lamps; z does
-// the same to the diffuse (the goggle beams, whose colour is their texture). Read only under SVM_COSMETIC.
+// OpenSCCT's own cosmetics (actors only): a colour multiplied over a painted finish (rgb, a = strength; the player's own
+// suit colour over the neutral one) and a hue turn of the self-illumination (x radians, y 1 on; keeps brightness; y 2: white
+// instead; y 3 to 4: the player's own colour, 4 all white), for goggle lenses and lamps; z does the same to the diffuse (the goggle beams, whose colour is their texture). Read only under SVM_COSMETIC.
 instance uniform vec4 svm_tint = vec4(1.0, 1.0, 1.0, 0.0);
 // w reserves foreground depth for the local weapon. Packed here because actor lighting uses all 16 instance slots.
 instance uniform vec4 svm_glow_hue = vec4(0.0);
@@ -125,9 +125,23 @@ vec3 svm_hue_turn(vec3 c, float angle) {
 	return c * co + cross(k, c) * sin(angle) + k * dot(k, c) * (1.0 - co);
 }
 
-// A light's cosmetic colour: the hue turned (mode 1), or white as bright as the retail colour (mode 2). Night vision (34) sums
+// A light's cosmetic colour: the hue turned (mode 1), white as bright as the retail colour (mode 2), or the player's own
+// colour (3 plus how pale it is), also as bright as the retail one, so that nobody has a light that is hard to see. Night vision (34) sums
 // the display values by its own weights (svm_display_post), so white follows those while it is on.
 vec3 svm_glow_colour(vec3 c, float angle, float mode) {
+	if (mode > 2.5) {
+		vec3 weights = svm_vision == 34 ? vec3(0.3, 0.59, 0.11) : vec3(0.2126, 0.7152, 0.0722);
+		float power = svm_vision == 34 ? 1.0 : 2.2;
+		float wanted = dot(pow(max(c, vec3(0.0)), vec3(power)), weights);
+		vec3 own = mix(clamp(svm_hue_turn(c, angle), 0.0, 1.0), vec3(pow(wanted, 1.0 / power)), min(mode - 3.0, 1.0));
+		own = pow(own, vec3(power));
+		// As strong as it takes. A colour that cannot be that bright turns paler until it is.
+		own *= wanted / max(dot(own, weights), 0.000001);
+		own /= max(1.0, max(own.r, max(own.g, own.b)));
+		float light = dot(own, weights);
+		own += (vec3(1.0) - own) * clamp((wanted - light) / max(1.0 - light, 0.000001), 0.0, 1.0);
+		return pow(own, vec3(1.0 / power));
+	}
 	if (mode > 1.5) {
 		if (svm_vision == 34) {
 			return vec3(dot(c, vec3(0.3, 0.59, 0.11)));
@@ -144,16 +158,10 @@ vec3 svm_glow_colour(vec3 c, float angle, float mode) {
 uniform float svm_sheen = 0.0;
 uniform vec3 svm_sheen_tint = vec3(1.0, 0.8, 0.36);
 uniform float svm_sheen_mirror = 0.0;
-// OpenSCCT's own: set on cosmetic camo materials (SkeletalModel.Cosmetic); like a body tint (svm_tint) it puts each
-// texel through svm_cosmetic_level before the light.
+// OpenSCCT's own: set on cosmetic camo materials (SkeletalModel.Cosmetic); it puts each texel through svm_cosmetic_level before the light.
 uniform bool svm_camo = false;
 // Fitted coverage also gates finish lighting: unpainted rubber/gear must not become gold mirrors.
 uniform sampler2D svm_finish_mask : hint_default_white, filter_linear_mipmap, repeat_enable;
-
-// The retail suits' mean texel luminance (SPersoTextures Shadw_agent 0.112, Shadw_agent_2 0.119, DEF_01_A_Body 0.143):
-// a body tint draws a texel of this brightness in the tint's own colour, brighter and darker texels in proportion, so a
-// pale tint makes a pale suit (it used to keep each texel's brightness, which left every tint as dark as the retail suit).
-const float SVM_TINT_REF = 0.125;
 
 // OpenSCCT's own: the brightness of a cosmetic texel (camo or tint) brought into the range the original's textures are
 // painted for. The original lights a texture by up to 2x (min(2, light term)), so its suits keep their texels low (mean
@@ -1208,14 +1216,14 @@ void fragment() {
 	t.a = op_lum != 0 ? dot(op.rgb, vec3(0.299, 0.587, 0.114)) : op.a;
 #endif
 #ifdef SVM_COSMETIC
-	if (svm_tint.a > 0.0) {
-		const vec3 luma = vec3(0.3, 0.59, 0.11);
-		vec3 recolour = svm_tint.rgb * (dot(t.rgb, luma) / SVM_TINT_REF);
-		t.rgb = mix(t.rgb, clamp(recolour, 0.0, 1.0), svm_tint.a);
+	// x: the panels with a finish; y: every painted part, boots and gloves too (PawnCosmetics.MarkPainted).
+	vec2 finish_mask = svm_camo ? texture(svm_finish_mask, uv).rg : vec2(0.0);
+	float finish_coverage = finish_mask.x;
+	if (svm_camo && svm_tint.a > 0.0) {
+		t.rgb = mix(t.rgb, clamp(t.rgb * svm_tint.rgb, 0.0, 1.0), svm_tint.a * finish_mask.y);
 	}
-	// Camos and tints only: the polished camos (svm_sheen) keep their own finish.
-	float finish_coverage = svm_camo ? texture(svm_finish_mask, uv).r : 1.0;
-	if ((svm_camo || svm_tint.a > 0.0) && svm_sheen <= 0.0) {
+	// The polished camos (svm_sheen) keep their own finish.
+	if (svm_camo && svm_sheen <= 0.0) {
 		t.rgb = mix(t.rgb, svm_cosmetic_level(t.rgb), finish_coverage);
 	}
 	if (svm_glow_hue.z > 0.0) {

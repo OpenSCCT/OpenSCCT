@@ -27,7 +27,8 @@ is a port: there is no `[PortOf]` and no provenance tag. The numbers are origina
 5. **Prestige.** At level 55 and below prestige 10 the player may prestige from the Account page
    (`POST /api/v1/account/prestige`): prestige + 1, XP 0 (level 1). Level-based equipment and finishes relock until
    their required levels are reached again. Achievements, mastery rewards, admin cosmetic grants, stats and titles stay.
-   At prestige 10 level 55 the account has the master prestige emblem; there is no prestige 11.
+   At prestige 10 level 55 the account has the master prestige emblem; there is no prestige 11. That rank also unlocks
+   "Own colour" for suits, lights and the pistol laser (docs/ONLINE.md). Nothing else gives it, apart from an admin.
 6. **Titles** (`TitleCatalog`, ids permanent, bits append only):
    - one per prestige 1 to 10 (Operative ... Legend), and Splinter Cell for the master prestige;
    - level milestones 10, 25, 40 and 55 (Recruit, Regular, Veteran, Elite), from the best level ever reached; a

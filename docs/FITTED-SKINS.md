@@ -2,7 +2,8 @@
 
 The content builder fits cosmetic artwork to character and weapon geometry while
 preserving functional materials. Cosmetic names, account IDs, unlocks and palettes
-remain stable. Solid suit colors use `tint_<RGB>` textures.
+remain stable. Solid suit colors use `tint_<RGB>` textures. A color of the
+player's own is multiplied over `tint_9aa0a8` in the world shader, on every painted part (`PawnCosmetics.MarkPainted`).
 
 [Preview and apply finishes](#build-and-review-without-touching-active-content) · [Content pipeline](../content/README.md)
 

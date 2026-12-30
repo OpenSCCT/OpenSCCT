@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenScct.Core.Engine;
 using OpenScct.Net.Discovery;
 
@@ -141,6 +142,17 @@ public static class Progression
             : 0;
         return new RoundXp(score, ProgressionK.FinishXp, win, objectives);
     }
+
+    /// <summary>What <see cref="RankRewards"/> asks for, in the player's words.</summary>
+    public static string RankRewardWords { get; } = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+        $"Reach level {ProgressionK.MaxLevel} at prestige {ProgressionK.MaxPrestige}.");
+
+    /// <summary>
+    /// The cosmetics a rank gives: every "Own colour" item at the master prestige. That rank is the end of the road, so they
+    /// are never lost again.
+    /// </summary>
+    public static IEnumerable<string> RankRewards(PlayerRank rank) =>
+        rank.IsMaster ? CosmeticCatalog.All.Where(i => i.Own).Select(i => i.Id) : [];
 
     /// <summary>The XP an achievement is worth.</summary>
     public static int XpOf(Achievement achievement)

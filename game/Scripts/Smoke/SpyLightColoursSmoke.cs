@@ -28,7 +28,8 @@ public sealed class SpyLightColoursSmoke : SmokeTest
     private static readonly (string Name, string? Key)[] s_visions = [("normal", null), ("night", "IK_F1"), ("thermal", "IK_F2")];
 
     private readonly CosmeticItem?[] _items = [null, CosmeticCatalog.Find("spy.light.white"),
-        .. CosmeticCatalog.For(CosmeticSide.Spy, CosmeticSlot.Light).Where(i => i.Kind == CosmeticKind.Hue)];
+        .. CosmeticCatalog.For(CosmeticSide.Spy, CosmeticSlot.Light).Where(i => i.Kind == CosmeticKind.Hue),
+        CosmeticCatalog.Find("spy.light.own#FF80C0"), CosmeticCatalog.Find("spy.light.own#8000FF"), CosmeticCatalog.Find("spy.light.own#0000FF")];
     private readonly string[] _renderers = ["Standard", "Fast"];
     private readonly List<string> _measured = [];
     private PlayRoot? _root;
@@ -98,7 +99,7 @@ public sealed class SpyLightColoursSmoke : SmokeTest
         if (_frames == 0) Use(context, _renderers[_renderer]);
         // A vision mode fades in over game time, which a fast machine draws in many frames.
         if (++_frames < (_item == 0 ? 60 : 14) || Ticks < 3 * Sim.Hz) return SmokeResult.Running;
-        string name = $"{_renderers[_renderer]} {_items[_item]?.Name ?? "Retail"} {s_visions[_vision].Name}";
+        string name = $"{_renderers[_renderer]} {(_items[_item] is { Own: true } o ? "Own " + o.Id[^6..] : _items[_item]?.Name ?? "Retail")} {s_visions[_vision].Name}";
         if (_vision > 0 && pc.RendMap is (0 or 5)) return Finish(context, SmokeResult.Fail(name + ": the vision mode did not come on"));
         if (_root!.Pawns?.ViewOf(pawn)?.GoggleGlow is not { Shown: true } glow) return Finish(context, SmokeResult.Fail(name + ": the goggle glow is not drawn"));
         if (DisplayServer.GetName() != "headless")
@@ -117,6 +118,9 @@ public sealed class SpyLightColoursSmoke : SmokeTest
         {
             double retail = _lights[0], white = _lights[1];
             if (retail <= 0 || Math.Abs((white / retail) - 1) > 0.05) return Finish(context, SmokeResult.Fail($"{name}: White is not as bright as the retail light: {string.Join(" | ", _measured)}"));
+            // Thermal and night noise moves a picture by a few hundredths.
+            for (int i = 0; i < _items.Length; i++)
+                if (_items[i] is { Own: true } own && Math.Abs((_lights[i] / retail) - 1) > 0.08) return Finish(context, SmokeResult.Fail($"{name}: {own.Id} is not as bright as the retail light: {string.Join(" | ", _measured)}"));
         }
 
         _lights.Clear();
@@ -153,7 +157,9 @@ public sealed class SpyLightColoursSmoke : SmokeTest
     private static void Wear(Pawn pawn, CosmeticItem? item)
     {
         if (pawn.PlayerReplicationInfo is not { } pri) return;
-        (pri.SvmLookLow, pri.SvmLookHigh) = CosmeticLook.Default.With(CosmeticSlot.Light, item).Split();
+        CosmeticLook look = CosmeticLook.Default.With(CosmeticSlot.Light, item);
+        (pri.SvmLookLow, pri.SvmLookHigh) = look.Split();
+        (pri.SvmLookExtraLow, pri.SvmLookExtraHigh) = ((int)look.Extra, (int)(look.Extra >> 32));
     }
 
     private static void Use(SmokeContext context, string renderer)

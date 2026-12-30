@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Godot;
 using OpenScct.Content;
 using OpenScct.Core.Engine;
@@ -10,8 +11,11 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.Render.Characters;
 
-/// <summary>A light's new colour: its hue turned by <paramref name="Radians"/>, or <paramref name="White"/> at the same luminance.</summary>
-public readonly record struct LightTurn(float Radians, bool White = false);
+/// <summary>
+/// A light's new colour: its hue turned by <paramref name="Radians"/>, or <paramref name="White"/> at the same luminance.
+/// The player's own colour has a <paramref name="Pale"/> (0 full colour, 1 white) and keeps the luminance too.
+/// </summary>
+public readonly record struct LightTurn(float Radians, bool White = false, float? Pale = null);
 
 /// <summary>
 /// OpenSCCT's own cosmetics on the drawn models: a pawn's look (replicated on its PlayerReplicationInfo) turned into
@@ -107,7 +111,7 @@ public static class PawnCosmetics
         }
 
         float from = side == CosmeticSide.Spy ? SpyRetailHue : MercRetailHue;
-        return new LightTurn(Mathf.DegToRad(light.Hue - from));
+        return new LightTurn(Mathf.DegToRad(light.Hue - from), Pale: light.Own ? 1f - OwnColour.Hsv(light.Rgb).Saturation : null);
     }
 
     /// <summary>How the balaclava is cut (<see cref="BalaclavaPaint"/>), or null for the retail one.</summary>
@@ -142,6 +146,44 @@ public static class PawnCosmetics
         SkeletalModel.SetTint(mesh, rgb, strength);
     }
 
+    // The player's own colour goes over the neutral finish that is built anyway, so a new colour needs no new texture.
+    internal const string OwnSuit = "own";
+    internal static readonly string OwnSuitFinish = "tint_" + OwnColour.SuitBase.ToString("x6");
+
+    // Crimson: the ready-made finish furthest from the neutral one in green.
+    internal const string OwnSuitOther = "tint_c85050";
+
+    /// <summary>
+    /// Writes into a finish mask's green channel where a suit is painted at all. The mask itself leaves out the boots,
+    /// gloves and hood, which are painted too: they are where two finishes of the same suit differ.
+    /// </summary>
+    internal static void MarkPainted(Image mask, string finishPath, string otherPath)
+    {
+        mask.Convert(Image.Format.Rgb8);
+        if (!File.Exists(finishPath) || !File.Exists(otherPath)) return;
+        using Image finish = Image.LoadFromFile(finishPath), other = Image.LoadFromFile(otherPath);
+        // A quarter of the texels is plenty for a mask.
+        int width = Math.Max(1, finish.GetWidth() / 2), height = Math.Max(1, finish.GetHeight() / 2);
+        foreach (Image image in new[] { mask, finish, other })
+        {
+            image.Convert(Image.Format.Rgb8);
+            image.Resize(width, height, Image.Interpolation.Bilinear);
+        }
+
+        byte[] painted = mask.GetData(), a = finish.GetData(), b = other.GetData();
+        for (int i = 1; i < painted.Length; i += 3)
+        {
+            // How much of its green the other finish takes away: about 0.6 where it is painted, nothing elsewhere.
+            float differs = 1f - ((b[i] + 1f) / (a[i] + 1f));
+            painted[i] = Math.Max(painted[i], (byte)(255f * Math.Clamp((differs - 0.05f) / 0.3f, 0f, 1f)));
+        }
+
+        mask.SetData(width, height, false, Image.Format.Rgb8, painted);
+    }
+
+    private static readonly (float R, float G, float B) s_suitBase =
+        (((OwnColour.SuitBase >> 16) & 0xFF) / 255f, ((OwnColour.SuitBase >> 8) & 0xFF) / 255f, (OwnColour.SuitBase & 0xFF) / 255f);
+
     /// <summary>An item's camo pattern and tint (null and no tint for retail).</summary>
     private static (string? Pattern, Vector3 Rgb, float Strength) Dress(CosmeticItem? item)
     {
@@ -149,6 +191,10 @@ public static class PawnCosmetics
         {
             case CosmeticKind.Texture:
                 return (item.Pattern, Vector3.One, 0f);
+            case CosmeticKind.Tint when item.Own:
+                (float r, float g, float b) = item.Colour;
+                (float br, float bg, float bb) = s_suitBase;
+                return (OwnSuit, new Vector3(r / br, g / bg, b / bb), 1f);
             case CosmeticKind.Tint:
                 // Same saved item/bit, now a fitted panel finish. A global tint
                 // also recoloured lenses, gloves and equipment on the body atlas.

@@ -709,6 +709,8 @@ internal sealed partial class AccountStore : IDisposable
             if (progress.Rank.Level >= pistol.Level + 5) ids.Add($"merc.{pistol.Id}.night_ops");
             if (progress.Rank.Level >= pistol.Level + 10) ids.Add($"merc.{pistol.Id}.cryo");
         }
+
+        ids.AddRange(Progression.RankRewards(progress.Rank));
         return ids.Distinct(StringComparer.Ordinal).ToList();
     }
 

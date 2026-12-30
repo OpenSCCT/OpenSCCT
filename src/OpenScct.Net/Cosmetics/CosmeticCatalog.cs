@@ -75,6 +75,12 @@ public sealed record CosmeticItem(
     /// <summary>Open to everyone from the start, so no ticket, account or record names it.</summary>
     public bool Free => Bit < 0;
 
+    /// <summary>The player picks the colour (<see cref="OwnColour"/>). The id then has the colour behind it.</summary>
+    public bool Own { get; init; }
+
+    /// <summary>The id without a colour of the player's own: what is unlocked and granted.</summary>
+    public string BaseId => Own ? OwnColour.WithoutColour(Id) : Id;
+
     /// <summary>The tint as 0..1 floats.</summary>
     public (float R, float G, float B) Colour => (((Rgb >> 16) & 0xFF) / 255f, ((Rgb >> 8) & 0xFF) / 255f, (Rgb & 0xFF) / 255f);
 
@@ -194,7 +200,7 @@ public static class CosmeticCatalog
         return Maps.FirstOrDefault(m => string.Equals(m.Code, prefix, StringComparison.OrdinalIgnoreCase)).Code;
     }
 
-    public static CosmeticItem? Find(string? id) => id is not null && s_byId.TryGetValue(id, out CosmeticItem? item) ? item : null;
+    public static CosmeticItem? Find(string? id) => id is null ? null : s_byId.TryGetValue(id, out CosmeticItem? item) ? item : OwnColour.Parse(id);
 
     public static CosmeticItem? ByBit(int bit) => bit >= 0 && bit < s_byBit.Length ? s_byBit[bit] : null;
 
@@ -220,8 +226,9 @@ public static class CosmeticCatalog
     /// <summary>How many of the item ids are items a player can still wear.</summary>
     public static int ShownCount(IEnumerable<string> ids) => ids.Count(id => Find(id) is { } item && !IsRetired(item.Slot));
 
+    /// <summary>The ready-made items of a slot. The player's own colour is apart: <see cref="OwnColour.ItemOf"/>.</summary>
     public static IEnumerable<CosmeticItem> For(CosmeticSide side, CosmeticSlot slot) =>
-        (slot == CosmeticSlot.Headwear ? Balaclavas : All).Where(i => i.Side == side && i.Slot == slot);
+        (slot == CosmeticSlot.Headwear ? Balaclavas : All).Where(i => !i.Own && i.Side == side && i.Slot == slot);
 
     public static string SlotName(CosmeticSlot slot, CosmeticSide side) => slot switch
     {
@@ -330,7 +337,7 @@ public static class CosmeticCatalog
         var items = new List<CosmeticItem>();
         int bit = 0;
         void Add(string id, string name, CosmeticSide side, CosmeticSlot slot, CosmeticKind kind, uint rgb = 0xFFFFFF, string pattern = "",
-            float hue = 0f) => items.Add(new CosmeticItem(id, bit++, name, side, slot, kind, rgb, pattern, hue));
+            float hue = 0f, bool own = false) => items.Add(new CosmeticItem(id, bit++, name, side, slot, kind, rgb, pattern, hue) { Own = own });
 
         foreach (CosmeticSide side in new[] { CosmeticSide.Spy, CosmeticSide.Merc })
         {
@@ -453,6 +460,13 @@ public static class CosmeticCatalog
         }
 
         Add("spy.light.white", "White", CosmeticSide.Spy, CosmeticSlot.Light, CosmeticKind.WhiteLight);
+
+        // Any colour the player likes, for level 55 at the last prestige.
+        Add("spy.body.own", "Own colour", CosmeticSide.Spy, CosmeticSlot.Body, CosmeticKind.Tint, own: true);
+        Add("spy.light.own", "Own colour", CosmeticSide.Spy, CosmeticSlot.Light, CosmeticKind.Hue, own: true);
+        Add("spy.laser.own", "Own colour", CosmeticSide.Spy, CosmeticSlot.Laser, CosmeticKind.Laser, own: true);
+        Add("merc.body.own", "Own colour", CosmeticSide.Merc, CosmeticSlot.Body, CosmeticKind.Tint, own: true);
+        Add("merc.light.own", "Own colour", CosmeticSide.Merc, CosmeticSlot.Light, CosmeticKind.Hue, own: true);
 
         s_weaponSlots.Add("SBase.SWeaponDefense", CosmeticSlot.GunAr);
         s_weaponSlots.Add("SWeaponFirst.M160", CosmeticSlot.GunAr);

@@ -268,18 +268,37 @@ public sealed class ArmouryLightSmoke : SmokeTest
             ArmouryScreen page = Page(tree);
             Expect(OfflineProgressStore.Current.Unlocked().Count >= CosmeticCatalog.All.Count - 100, "not everything was unlocked");
             Expect(page.FindChild("UnlockAll", true, false) is Button { Disabled: true }, "Unlock all is still offered");
+            OwnColours(page);
+            Press(page, "Side_0");
+            Press(page, "SlotTab" + CosmeticSlot.Body);
+            Tile(page, "spy.body.own").GrabFocus();
+            return SmokeResult.Running;
+        }
+
+        if (_frames == SettleFrames * 4 && _over is null)
+        {
+            MenuPage.Shot(tree.Root, "armoury-light-own-colour");
+            Picker(Page(tree)).GetPopup().PopupCentered();
+        }
+
+        if (_frames == SettleFrames * 5 && _over is null)
+        {
+            ArmouryScreen page = Page(tree);
+            MenuPage.Shot(tree.Root, "armoury-light-own-colour-picker");
+            Picker(page).GetPopup().Hide();
+            Press(page, "ArmourySettings");
             Expect(tree.Root.GuiGetFocusOwner() is { } focus && page.IsAncestorOf(focus) && focus.IsVisibleInTree(), "the question took the focus with it");
             Press(tree, Key.Escape);
             Press(tree, Key.Escape);
             return SmokeResult.Running;
         }
 
-        if (_frames < SettleFrames * 4) return SmokeResult.Running;
+        if (_frames < SettleFrames * 6) return SmokeResult.Running;
         if (_over is null)
         {
             Expect(tree.CurrentScene is MainMenu, "Escape did not go back to the main menu");
             Open(tree, "over", Sizes[4]);
-            _frames = SettleFrames * 3;
+            _frames = SettleFrames * 5;
             return SmokeResult.Running;
         }
 
@@ -290,6 +309,39 @@ public sealed class ArmouryLightSmoke : SmokeTest
         Expect(_closed && tree.CurrentScene is MainMenu, "Escape did not close the page over another one");
         return Finish(tree);
     }
+
+    /// <summary>A picked colour is tried on, worn once the picker closes and still there after another finish.</summary>
+    private void OwnColours(ArmouryScreen page)
+    {
+        foreach ((int side, CosmeticSlot slot, uint picked, uint worn) in new[]
+        {
+            (0, CosmeticSlot.Body, 0x33CC66u, 0x33CC66u), (0, CosmeticSlot.Light, 0x800040u, 0xFF0080u), (0, CosmeticSlot.Laser, 0u, 0xFFFFFFu),
+            (1, CosmeticSlot.Body, 0xD040E0u, 0xD040E0u), (1, CosmeticSlot.Light, 0x40E0D0u, 0x49FFEDu),
+        })
+        {
+            Press(page, "Side_" + side);
+            Press(page, "SlotTab" + slot);
+            var of = (CosmeticSide)side;
+            CosmeticItem own = OwnColour.ItemOf(of, slot)!;
+            Tile(page, own.Id).GrabFocus();
+            ColorPickerButton picker = Picker(page);
+            Expect(picker.IsVisibleInTree(), own.Id + " has no colour to pick");
+            CosmeticItem? before = OfflineProgressStore.OwnLook(of)[slot];
+            picker.EmitSignal(ColorPickerButton.SignalName.ColorChanged, Color.Color8((byte)(picked >> 16), (byte)(picked >> 8), (byte)picked));
+            Expect(OfflineProgressStore.OwnLook(of)[slot] == before, own.Id + " was worn before the picker closed");
+            picker.EmitSignal(ColorPickerButton.SignalName.PopupClosed);
+            Expect(OfflineProgressStore.OwnLook(of)[slot] is { Own: true } now && now.Rgb == worn, $"{own.Id} is {OfflineProgressStore.OwnLook(of)[slot]?.Id}");
+            Press(page, "Item" + slot + "_retail");
+            Expect(OfflineProgressStore.OwnLook(of)[slot] is null, own.Id + " did not come off");
+            Press(page, "Item" + own.Id.Replace('.', '_'));
+            Expect(OfflineProgressStore.OwnLook(of)[slot]?.Rgb == worn, own.Id + " forgot its colour");
+        }
+
+        CosmeticLook spy = OfflineProgressStore.OwnLook(CosmeticSide.Spy);
+        Expect(spy[CosmeticSlot.Body]?.Rgb == 0x33CC66 && spy[CosmeticSlot.Light]?.Rgb == 0xFF0080, "one own colour changed another");
+    }
+
+    private static ColorPickerButton Picker(ArmouryScreen page) => (ColorPickerButton)page.FindChild("OwnColour", true, false);
 
     /// <summary>An account with a few suits and one achievement part of the way.</summary>
     private static AccountInfo Account() => new()

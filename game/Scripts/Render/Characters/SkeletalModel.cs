@@ -339,7 +339,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
             made = null;
             if (Materials.TryGetValue(own, out MaterialEntry? e) && e.Texture is { } texture)
             {
-                string uri = "textures/cosmetic_" + pattern + "_" + Path.GetFileName(texture);
+                bool ownColour = pattern == PawnCosmetics.OwnSuit;
+                string uri = "textures/cosmetic_" + (ownColour ? PawnCosmetics.OwnSuitFinish : pattern) + "_" + Path.GetFileName(texture);
                 if (File.Exists(Path.Combine(Folder, uri)))
                 {
                     made = Compiler.Build(new MaterialEntry
@@ -358,6 +359,12 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
                         if (File.Exists(maskPath))
                         {
                             using Image mask = Image.LoadFromFile(maskPath);
+                            if (ownColour)
+                            {
+                                string other = "textures/cosmetic_" + PawnCosmetics.OwnSuitOther + "_" + Path.GetFileName(texture);
+                                PawnCosmetics.MarkPainted(mask, Path.Combine(Folder, uri), Path.Combine(Folder, other));
+                            }
+
                             mask.GenerateMipmaps();
                             shiny.SetShaderParameter("svm_finish_mask", ImageTexture.CreateFromImage(mask));
                         }
@@ -1158,9 +1165,8 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     }
 
     /// <summary>
-    /// A colour tint over every mesh: a texel of the retail suits' mean brightness takes <paramref name="rgb"/>,
-    /// brighter and darker texels in proportion (the world shader's SVM_TINT_REF), brought into the retail range
-    /// (svm_cosmetic_level); <paramref name="strength"/> 0 is none.
+    /// Multiplies <paramref name="rgb"/> over the finish on every mesh, on its painted parts only (svm_finish_mask):
+    /// lenses, skin and gear keep their colours. <paramref name="strength"/> 0 is none.
     /// </summary>
     public void SetTint(Vector3 rgb, float strength)
     {
@@ -1183,7 +1189,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     /// </summary>
     public void SetGlowHue(LightTurn? turn, bool diffuse = false)
     {
-        float mode = turn is { White: true } ? 2f : 1f; // svm_glow_colour
+        float mode = turn is { White: true } ? 2f : turn?.Pale is { } pale ? 3f + pale : 1f; // svm_glow_colour
         Vector4 value = turn is { } t ? new Vector4(t.Radians, mode, diffuse ? mode : 0f, 0f) : Vector4.Zero;
         foreach (MeshInstance3D mesh in _meshes)
         {

@@ -161,9 +161,13 @@ internal sealed partial class PlayerPortal
                 fields.Append("<div class=\"appearance-slot\"><div class=\"appearance-swatch\" aria-hidden=\"true\">").Append(Swatch(selected)).Append("</div><label>").Append(H(SlotName(side, slot)))
                     .Append("<select name=\"").Append(prefix).Append('.').Append(slot).Append("\"><option value=\"\"").Append(selected is null ? " selected" : "").Append(">Standard</option>");
                 foreach (CosmeticItem item in CosmeticCatalog.All.Where(i => i.Side == side && i.Slot == slot).OrderBy(i => i.Name, StringComparer.Ordinal))
-                    fields.Append("<option value=\"").Append(H(item.Id)).Append('"').Append(item.Id == selected?.Id ? " selected" : "").Append(entitled.Contains(item.Id) ? "" : " disabled")
+                    fields.Append("<option value=\"").Append(H(item.Id)).Append('"').Append(item.Id == selected?.BaseId ? " selected" : "").Append(entitled.Contains(item.Id) ? "" : " disabled")
                         .Append('>').Append(H(item.Name)).Append(entitled.Contains(item.Id) ? "" : " · Locked").Append("</option>");
-                fields.Append("</select></label></div>");
+                fields.Append("</select></label>");
+                if (OwnColour.ItemOf(side, slot) is { } own && entitled.Contains(own.Id))
+                    fields.Append("<label>Own colour<input type=\"color\" name=\"").Append(prefix).Append('.').Append(slot).Append(".colour\" value=\"#")
+                        .Append((selected is { Own: true } ? selected.Rgb : own.Rgb).ToString("x6", CultureInfo.InvariantCulture)).Append("\"></label>");
+                fields.Append("</div>");
             }
             fields.Append("</div></section>");
         }
@@ -187,7 +191,8 @@ internal sealed partial class PlayerPortal
         // The form has no fields for the retired pistols. Saving keeps what was chosen for them before.
         AccountAppearance saved = _store.Appearance(viewer.Account.Id);
         IReadOnlyList<string> Selected(CosmeticSide side, string prefix) => CosmeticCatalog.AccountSlotsOf(side)
-            .Select(slot => Field(form, prefix + "." + slot, 128)).Where(id => id.Length > 0)
+            .Select(slot => Field(form, prefix + "." + slot, 128) is var id && CosmeticCatalog.Find(id) is { Own: true } own
+                ? CosmeticCatalog.Find(own.BaseId + Field(form, prefix + "." + slot + ".colour", 8))?.Id ?? own.Id : id).Where(id => id.Length > 0)
             .Concat((side == CosmeticSide.Spy ? saved.Spy : saved.Merc).Where(id => CosmeticCatalog.Find(id) is { } item && CosmeticCatalog.IsRetired(item.Slot)))
             .ToArray();
         var request = new AppearanceUpdateRequest
@@ -215,9 +220,9 @@ internal sealed partial class PlayerPortal
     private static string Swatch(CosmeticItem? item)
     {
         if (item is null) return "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><rect x=\"4\" y=\"4\" width=\"24\" height=\"24\" rx=\"5\" fill=\"#52625b\"/><path d=\"M9 23L23 9\" stroke=\"#839188\" stroke-width=\"2\"/></svg>";
-        if (item.Kind is CosmeticKind.WhiteLight or CosmeticKind.Laser)
+        if (item.Kind is CosmeticKind.WhiteLight or CosmeticKind.Laser || item is { Own: true, Kind: CosmeticKind.Hue })
             return "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><circle cx=\"16\" cy=\"16\" r=\"11\" fill=\"#" + item.Rgb.ToString("X6", CultureInfo.InvariantCulture) + "\"/></svg>";
-        if (item.Kind == CosmeticKind.Hue)
+        if (item.Kind == CosmeticKind.Hue && !item.Own)
             return "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><circle cx=\"16\" cy=\"16\" r=\"11\" fill=\"hsl(" + item.Hue.ToString("0", CultureInfo.InvariantCulture) + " 70% 65%)\"/></svg>";
         if (item.Kind == CosmeticKind.Texture && CosmeticCatalog.Patterns.FirstOrDefault(p => p.Id == item.Pattern) is { } pattern)
         {
