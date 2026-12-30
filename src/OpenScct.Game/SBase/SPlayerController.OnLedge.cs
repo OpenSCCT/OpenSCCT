@@ -55,10 +55,9 @@ public partial class SPlayerController
             if ((self.iMove & cMoveForward) != 0 || self.bPressedJump)
             {
                 int top = self.TestTopLedge(self.bPressedJump);
-                if (top == 0 && self.Player is not AiViewport && Crawling.FitsAboveLedge(pawn, out float up))
+                if (top == 0 && self.Player is not AiViewport && Crawling.FitsAboveLedge(pawn, out _))
                 {
                     pawn.ChangeEnumAction(SBasePawn.SA_TOPLEDGECROUCH);
-                    pawn.vMoveAfterRM.Z += up - SBasePawn.C_LEDGE_UPCR_Z;
                     self.bPressedJump = false;
                     self.bCrouchWithRoll = false;
                     self.bUsing = 0;

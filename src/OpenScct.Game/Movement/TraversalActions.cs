@@ -84,7 +84,7 @@ public static class TraversalActions
             case SBasePawn.SA_TOPLEDGECROUCH:
                 pawn.bBeginSpecial12Anim = false;
                 pawn.Acceleration = default;
-                RootMotion(pawn, LockTranslationYaw, new FVector(SBasePawn.C_LEDGE_UPCR_X, 0f, SBasePawn.C_LEDGE_UPCR_Z), 0);
+                RootMotion(pawn, LockTranslationYaw, new FVector(SBasePawn.C_LEDGE_UPCR_X, 0f, SBasePawn.C_LEDGE_UPCR_Z + Crawling.PullUpLift(pawn)), 0);
                 Once(pawn, "LedgCrAlUp0", 0.15f);
                 break;
             case SBasePawn.SA_CHANGELEDGE_IR:

@@ -5,7 +5,9 @@ versus mode has this move and calls it HyperCrouch. A map without the actor play
 only thing that lets a pawn crawl.
 
 One actor with `"bAnywhere": true` lets spies crawl into every low opening of the map, as in *Double Agent*. It needs no
-place and no size. The openings are found from the walls while a spy pushes against one. Bots plan only through marked
+place and no size. The openings are found from the walls while a spy pushes against one. Stairs, kerbs and slopes are no
+openings: where the crouched body goes on after a normal step up (34 uu), it walks. A spy who hangs from a ledge also
+climbs into a low vent behind it, over a frame that stands up to 6 uu above the ledge. Bots plan only through marked
 spaces, so mark the ones they should use as well.
 
 ## Map data

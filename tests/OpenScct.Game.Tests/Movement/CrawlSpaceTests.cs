@@ -323,4 +323,55 @@ public sealed class CrawlSpaceTests
         Assert.True(isIn == inside && rig.Pawn.IsCrawling == inside,
             $"at {rig.Pawn.Location} half height {rig.Pawn.CollisionHeight} in {rig.Controller.GetStateName()}");
     }
+
+    /// <summary>
+    /// The crouched body walks up a flight of stairs: each step is lower than a normal step up, so none of them is an
+    /// opening. The low passage at the top still is.
+    /// </summary>
+    [Theory]
+    [InlineData(16f, 32f)]
+    [InlineData(24f, 24f)]
+    [InlineData(30f, 40f)]
+    public void ACrouchedSpyWalksUpStairsAndCrawlsOnlyInTheLowPassage(float rise, float run)
+    {
+        const int Steps = 8;
+        float top = Steps * rise, landing = Steps * run;
+        CollisionDataBuilder level = Floor(1200f);
+        for (int i = 0; i < Steps; i++) level.AddBox(V(-200f, i * run, 0f), V(200f, 1200f, (i + 1) * rise));
+        level.AddBox(V(-200f, landing + 200f, top + 80f), V(200f, landing + 400f, top + 400f));
+        PawnRig rig = Rig(level, null, V(0f, -100f, 0f));
+        Anywhere(rig);
+        Assert.True(rig.SetCrouched(true));
+        int onStairs = 0, inPassage = 0;
+        Run(rig, 6f, Push(), () =>
+        {
+            if (!rig.Pawn.IsCrawling) return;
+            if (rig.Pawn.Location.Y < landing + 60f) onStairs++;
+            else inPassage++;
+        });
+        Assert.True(onStairs == 0 && inPassage > 0 && rig.Pawn.Location.Y > landing + 400f && rig.Pawn.Feet.Z > top - 5f,
+            $"crawled {onStairs} ticks on the stairs and {inPassage} in the passage, ends at {rig.Pawn.Location}");
+    }
+
+    /// <summary>The frame of a wall vent stands a little over the ledge he hangs from. He is lifted over it, not over a real step.</summary>
+    [Theory]
+    [InlineData(2f, true)]
+    [InlineData(4f, true)]
+    [InlineData(20f, false)]
+    public void TheFrameOfAVentDoesNotKeepHimOut(float lip, bool inside)
+    {
+        CollisionDataBuilder level = Floor(1200f);
+        level.AddBox(V(-300f, 100f, 0f), V(300f, 700f, 250f));
+        level.AddBox(V(-300f, 102f, 250f), V(300f, 108f, 250f + lip));
+        level.AddBox(V(-300f, 100f, 342f), V(300f, 700f, 900f));
+        PawnRig rig = Rig(level, Doc(Ge(0, GEKind.LG, V(-300f, 100f, 250f), V(300f, 100f, 250f))), V(0f, 60f, 0f));
+        Anywhere(rig);
+        rig.Step(new PlayerInputFrame { Jump = true });
+        for (int i = 0; i < 2 * Sim.Hz && rig.Controller.GetStateName() != MovementStateNames.OnLedge; i++) rig.Step(default);
+        Assert.Equal(MovementStateNames.OnLedge, rig.Controller.GetStateName());
+        Run(rig, 0.3f, default);
+        Run(rig, 6f, Push());
+        Assert.True((rig.Pawn.Location.Y > 160f && rig.Pawn.Feet.Z > 245f) == inside,
+            $"at {rig.Pawn.Location} in {rig.Controller.GetStateName()}");
+    }
 }

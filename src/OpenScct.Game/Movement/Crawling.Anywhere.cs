@@ -3,6 +3,7 @@ using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.SBase;
 using OpenScct.Game.Svm;
+using OpenScct.Physics.Movement;
 using OpenScct.Provenance;
 
 namespace OpenScct.Game.Movement;
@@ -71,7 +72,8 @@ public static partial class Crawling
     {
         axis = push;
         var body = new FVector(pawn.CollisionRadius, pawn.CollisionRadius, pawn.CrouchHeight - 1f);
-        if (MovementNatives.Driver(pawn) is not { } driver || !driver.BodyBlocked(pawn, at, at + push * Reach, body, out FVector normal))
+        if (MovementNatives.Driver(pawn) is not { } driver || !driver.BodyBlocked(pawn, at, at + push * Reach, body, out FVector normal) ||
+            StepsOnto(driver, pawn, push, at, body))
         {
             return false;
         }
@@ -83,6 +85,18 @@ public static partial class Crawling
         }
 
         return (axis | push) > Aligned;
+    }
+
+    /// <summary>
+    /// What stops the crouched body at <paramref name="at"/> is a stair, a kerb or a slope: it goes on after the walk's
+    /// step up. Under something low the step up meets the wall above the opening.
+    /// </summary>
+    private static bool StepsOnto(PhysicsDriver driver, SBasePawn pawn, FVector push, FVector at, FVector body)
+    {
+        float met = driver.BodyWay(pawn, at, at + push * Reach, body) * Reach;
+        var up = new FVector(0f, 0f, StepHeight);
+        FVector high = at + up * driver.BodyWay(pawn, at, at + up, body);
+        return driver.BodyWay(pawn, high, high + push * (met + SillReach), body) >= 1f;
     }
 
     private static FVector Across(FVector axis) => new(-axis.Y, axis.X, 0f);
@@ -171,16 +185,34 @@ public static partial class Crawling
         FVector low = pawn.Feet + new FVector(0f, 0f, HalfHeight);
         for (; up >= SBasePawn.C_LEDGE_UPCR_Z - LedgeSlack; up -= LiftStep)
         {
-            FVector top = low + new FVector(0f, 0f, up);
-            if (!Blocked(pawn, low, top, HalfHeight) && !Blocked(pawn, top, top + ahead, HalfHeight))
-            {
-                return true;
-            }
+            if (Fits(up)) return true;
+        }
+
+        for (up = SBasePawn.C_LEDGE_UPCR_Z + LiftStep; up <= SBasePawn.C_LEDGE_UPCR_Z + LedgeLip; up += LiftStep)
+        {
+            if (Fits(up)) return true;
         }
 
         return false;
+
+        bool Fits(float rise)
+        {
+            FVector top = low + new FVector(0f, 0f, rise);
+            return !Blocked(pawn, low, top, HalfHeight) && !Blocked(pawn, top, top + ahead, HalfHeight);
+        }
     }
+
+    /// <summary>
+    /// How much higher or lower than usual a crouched pull-up ends here, for a vent that <see cref="FitsAboveLedge"/> finds.
+    /// The action asks for it, so the server ends the move where the player's own game does.
+    /// </summary>
+    public static float PullUpLift(SBasePawn pawn) =>
+        pawn.XLevel.GetService<CrawlField>() is { Anywhere: true } && MovementNatives.Driver(pawn)?.TestTopLedge(pawn, true) == 0 &&
+        FitsAboveLedge(pawn, out float up) ? up - SBasePawn.C_LEDGE_UPCR_Z : 0f;
 
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT: a pull-up ends this far above the ledge's floor, which a low vent has no room for")]
     private const float LedgeSlack = 12f;
+
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the frames of the wall vents stand 2 uu over their ledges. The original's round body slides over that")]
+    private const float LedgeLip = 6f;
 }

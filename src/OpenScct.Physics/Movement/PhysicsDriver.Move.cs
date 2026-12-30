@@ -334,6 +334,13 @@ public sealed partial class PhysicsDriver
         return hit;
     }
 
+    /// <summary>How much of the way to <paramref name="To"/> a box of its own size gets, 0 to 1.</summary>
+    public float BodyWay(Pawn Pawn, FVector From, FVector To, FVector Extent)
+    {
+        System.ArgumentNullException.ThrowIfNull(Pawn);
+        return Collision.LineCheck(out FCheckResult at, Pawn, To, From, Extent, MoveTraceFlags(Pawn)) ? at.Time : 1f;
+    }
+
     /// <summary>
     /// Changes an actor's location without collision checks beyond the blocking test (UnrealScript SetLocation): fails,
     /// leaving it where it was, when its box would overlap something that blocks it at the new spot.
