@@ -39,6 +39,16 @@ The active beep uses the retail `Armes_impacts.Armes.ProxMine_ACTI_1` asset, ide
 
 The hidden placement target remains relevant to clients and replicates its source cylinder separately from collision, so local gadget validation uses the same bounds as the authority. The gadget carries the map profile with its initial inventory properties, even if its target channels arrive later. Placing uses the modem's surface check instead of the PC weapon's muzzle-clearance check.
 
+## Bots
+
+Bots play these objectives by the same rules as people.
+
+- **Planting** (`SpyAi.Ps2.cs`, `AiWorld.Ps2.cs`). The floors round each target are tried with the game's own placement checks until up to twelve places to stand are known. The spy goes to the cheapest one, stands up, selects the modem, looks at the wall and presses alternate fire. He leaves a target alone while a modem runs on it. With his one modem used up he fetches another at an ammo crate that serves spies. The crates of the shared classes serve mercenaries only.
+- **Answering a modem** (`MercAi.Bombs.cs`). Mercenaries treat it as any planted bomb, at the place of the modem itself. They shoot it from the first place with a line of fire or take it off the wall. They do not charge at it, because it does not stop them.
+- **Delivering.** The carrier walks into the drop volume. A vial that lies about is taken up by walking over it.
+- **A stolen vial** (`MercAi.Vial.cs`). The mercenary nearest to the drop zone holds it. The others go to the first place on the likely way from the console to the zone that they can reach before the carrier, come back along that way and search at its start. They know the theft, the place it was taken from and where they or a mate last saw the carrier. Where he is now they do not know. The nearest one sends a dropped vial home.
+- **Neutralization** is a hack like any other. A console that only shows the state of a vial or a target is never hacked or guarded for itself.
+
 ## Verification
 
 Objective tests cover the opt-in rules and existing PC behavior. Integration tests use the actual host/client actor factory, replication, and destruction paths. The `ps2-objectives` game smoke loads `DTK02P`, checks the recovered console clips and liquid shader, changes the server's alarm state, and renders the replicated modem and destruction effect. It saves screenshots when `SVM_PLAY_SHOTS` is set.

@@ -26,7 +26,7 @@ public sealed partial class SpyAi
         }
 
         // No detours with the clock against him, nor while the other spy counts on him.
-        if (Errand == AiErrand.None && (Nerve > 0.35f || Plays.IsHelper(Bot, now))) return 0f;
+        if (Errand == AiErrand.None && (Nerve > 0.35f && !NeedsCharge || Plays.IsHelper(Bot, now))) return 0f;
         if (Errand == AiErrand.None && _target is { } target && Goal == GHack && (target.Location - Pawn.Location).SizeSquared() < 700f * 700f) return 0f;
         return ErrandChoice(now);
     }

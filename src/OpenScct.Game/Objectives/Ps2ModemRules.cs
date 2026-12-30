@@ -27,9 +27,6 @@ public static class Ps2ModemRules
 {
     public readonly record struct Placement(SBombTargetObjectiveTrigger Target, FVector Location, FRotator Rotation);
 
-    /// <summary>How far the placement check looks for a wall (uu). A spy this far outside a target can still reach it.</summary>
-    private const float Reach = 100f;
-
     public static bool Probe(SGadBomb gadget, out Placement placement)
     {
         int reason = Check(gadget, out placement, out SBombTargetObjectiveTrigger? target);
@@ -100,10 +97,7 @@ public static class Ps2ModemRules
         // The original uses the owner's view axes. OpenSCCT keeps the camera
         // pitch on the controller, whereas the upright pawn keeps its body yaw.
         FRotator view = pawn.Controller?.Rotation ?? pawn.Rotation;
-        view.GetAxes(out FVector x, out _, out FVector z);
-        FVector start = pawn.Location + z * (pawn.EyeHeight * .5f);
-        if (!GadgetWorld.Line(pawn, start + x * Reach, start, ETraceFlags.TRACE_AllColliding, out FCheckResult hit) ||
-            !GadgetWorld.IsWorldGeometry(hit.Actor)) return 1;
+        if (!Surface(pawn, pawn.Location, pawn.EyeHeight, view, out FCheckResult hit)) return 1;
 
         foreach (SBombTargetObjectiveTrigger target in gadget.XLevel.AllActors<SBombTargetObjectiveTrigger>())
         {
@@ -114,14 +108,35 @@ public static class Ps2ModemRules
             if (target.Objective is { ObjectiveTaken: true }) return 5;
             foreach (Ps2Modem modem in gadget.XLevel.AllActors<Ps2Modem>())
                 if (!modem.bDeleteMe && ReferenceEquals(modem.Target, target)) return 4;
-            if (target.Ps2Computer is not { bDeleteMe: false } console ||
-                (GadgetWorld.Line(pawn, console.Location, hit.Location, (ETraceFlags)0x496, out FCheckResult sight) &&
-                 !ReferenceEquals(sight.Actor, console))) return 3;
+            if (!ConsoleVisible(pawn, target, hit.Location)) return 3;
             placement = new Placement(target, hit.Location, hit.Normal.Rotation());
             return -1;
         }
         return 2;
     }
+
+    /// <summary>The length of the placement trace (uu). A spy this far outside a target can still reach it.</summary>
+    internal const float Reach = 100f;
+
+    /// <summary>The start of the placement trace of a pawn at <paramref name="at"/>.</summary>
+    internal static FVector TraceStart(FVector at, float eyeHeight, FRotator view)
+    {
+        view.GetAxes(out _, out _, out FVector z);
+        return at + z * (eyeHeight * .5f);
+    }
+
+    /// <summary>The world surface a modem goes on, seen along <paramref name="view"/> by a pawn that stands at <paramref name="at"/>.</summary>
+    internal static bool Surface(SBasePawn pawn, FVector at, float eyeHeight, FRotator view, out FCheckResult hit)
+    {
+        FVector start = TraceStart(at, eyeHeight, view);
+        return GadgetWorld.Line(pawn, start + view.Vector() * Reach, start, ETraceFlags.TRACE_AllColliding, out hit) &&
+            GadgetWorld.IsWorldGeometry(hit.Actor);
+    }
+
+    /// <summary>The target's console has an open line to a modem at <paramref name="at"/>.</summary>
+    internal static bool ConsoleVisible(SBasePawn pawn, SBombTargetObjectiveTrigger target, FVector at) =>
+        target.Ps2Computer is { bDeleteMe: false } console &&
+        (!GadgetWorld.Line(pawn, console.Location, at, (ETraceFlags)0x496, out FCheckResult sight) || ReferenceEquals(sight.Actor, console));
 
     public static bool TryPlace(SGadBomb gadget)
     {

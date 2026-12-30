@@ -18,6 +18,10 @@ public sealed partial class MercAi
     /// <summary><see cref="_bombFloor"/> is a place to shoot the charge from, not the spot it is removed at.</summary>
     private bool _bombStand;
 
+    /// <summary>Where the charge is. A modem hangs on a wall somewhere round its target, and he aims at its front.</summary>
+    private FVector At(SBombTargetObjectiveTrigger bomb) =>
+        World.ChargeOn(bomb) is Ps2Modem modem ? modem.Location + (modem.Rotation.Vector() * 4f) : bomb.Location;
+
     /// <summary>The route cost to <see cref="_bombFloor"/>.</summary>
     private float _bombWay;
 
@@ -34,7 +38,7 @@ public sealed partial class MercAi
         // Planted bombs announce their location to defenders, just as the objective HUD does.
         foreach (SBombTargetObjectiveTrigger bomb in World.Level.AllActors<SBombTargetObjectiveTrigger>())
         {
-            if (bomb.bDeleteMe || !bomb.bActive || !bomb.bTriggering || bomb.InteractionObj is not { } entry || !TakenIn(bomb)) continue;
+            if (bomb.bDeleteMe || !bomb.bActive || !bomb.bTriggering || World.ChargeOn(bomb).InteractionObj is not { } entry || !TakenIn(bomb)) continue;
             if (WholeGraphCosts() is not { } costs)
             {
                 // The sweep is under way: the charge it already went for stays, a new one is taken up when it ends,
@@ -75,11 +79,11 @@ public sealed partial class MercAi
     /// </summary>
     private bool TakenIn(SBombTargetObjectiveTrigger bomb)
     {
-        if (bomb.TimerRate <= 0f || ReferenceEquals(bomb, _bomb)) return true;
+        if (World.ChargeOn(bomb).TimerRate <= 0f || ReferenceEquals(bomb, _bomb)) return true;
         float need = BombTakenIn[(int)Difficulty.Skill] * Bot.Personality.Tempo;
-        if ((bomb.Location - Pawn.Location).SizeSquared() < 900f * 900f &&
-            AiSight.InView(bomb.Location - AiSight.Eye(Pawn), Pc.Rotation, Pc.FovAngle)) need *= 0.5f;
-        return bomb.TimerCounter >= need;
+        if ((At(bomb) - Pawn.Location).SizeSquared() < 900f * 900f &&
+            AiSight.InView(At(bomb) - AiSight.Eye(Pawn), Pc.Rotation, Pc.FovAngle)) need *= 0.5f;
+        return World.ChargeOn(bomb).TimerCounter >= need;
     }
 
     /// <summary>The nearest floor the charge can be removed from by hand.</summary>
@@ -128,8 +132,8 @@ public sealed partial class MercAi
                 List<int> found = [];
                 for (int level = -1; level <= 1; level++)
                 {
-                    foreach (int node in NodesAround(bomb.Location + new FVector(0f, 0f, (level * 240f) - 60f), ring == 0 ? AiK.BombStandNear : AiK.BombStandRange))
-                        if (float.IsFinite(costs[node]) && graph.Node(node).Standing && (graph.Node(node).Floor - bomb.Location).SizeSquared() is > 200f * 200f and var far &&
+                    foreach (int node in NodesAround(At(bomb) + new FVector(0f, 0f, (level * 240f) - 60f), ring == 0 ? AiK.BombStandNear : AiK.BombStandRange))
+                        if (float.IsFinite(costs[node]) && graph.Node(node).Standing && (graph.Node(node).Floor - At(bomb)).SizeSquared() is > 200f * 200f and var far &&
                             (ring == 0 || far > AiK.BombStandNear * AiK.BombStandNear)) found.Add(node);
                 }
 
@@ -147,7 +151,7 @@ public sealed partial class MercAi
         {
             World.ChargeWork(AiK.TraceWork);
             int node = _standNodes[_standLooked++];
-            if (float.IsFinite(costs[node]) && (graph.Node(node).Floor - bomb.Location).SizeSquared() < reach * reach && HitsBomb(bomb, graph.Node(node).Floor + eye, out _)) _standNode = node;
+            if (float.IsFinite(costs[node]) && (graph.Node(node).Floor - At(bomb)).SizeSquared() < reach * reach && HitsBomb(bomb, graph.Node(node).Floor + eye, out _)) _standNode = node;
         }
 
         floor = _standNode >= 0 ? graph.Node(_standNode).Floor : default;
@@ -158,13 +162,13 @@ public sealed partial class MercAi
     /// <summary>A bullet from <paramref name="from"/> hits the charge: the bullet's own trace, at the middle and beside it.</summary>
     private bool HitsBomb(SBombTargetObjectiveTrigger bomb, FVector from, out FVector aim)
     {
-        FVector to = bomb.Location - from;
+        FVector to = At(bomb) - from;
         FVector ahead = to.SafeNormal();
         var side = new FVector(-ahead.Y, ahead.X, 0f);
         for (int i = 0; i < 5; i++)
         {
-            bool OnBomb(FCheckResult hit) => hit.Actor is SProjMarqueurSpy && (hit.Location - bomb.Location).SizeSquared() < 60f * 60f; // A spy's marker on it: the first shot takes that off.
-            aim = bomb.Location + (i switch
+            bool OnBomb(FCheckResult hit) => hit.Actor is SProjMarqueurSpy && (hit.Location - At(bomb)).SizeSquared() < 60f * 60f; // A spy's marker on it: the first shot takes that off.
+            aim = At(bomb) + (i switch
             {
                 0 => default,
                 1 => new FVector(0f, 0f, AiK.BombHalfSize),
@@ -173,23 +177,23 @@ public sealed partial class MercAi
                 _ => side * -AiK.BombHalfSize,
             });
             FVector end = aim + ((aim - from).SafeNormal() * 40f);
-            if (!World.Collision.LineCheck(out FCheckResult hit, Pawn, end, from, default, Combat.TraceHitZones.WorldFlags) || !(ReferenceEquals(hit.Actor, bomb) || OnBomb(hit)))
+            if (!World.Collision.LineCheck(out FCheckResult hit, Pawn, end, from, default, Combat.TraceHitZones.WorldFlags) || !(ReferenceEquals(hit.Actor, World.ChargeOn(bomb)) || OnBomb(hit)))
             {
                 // A wall far short of it stops every one of them.
-                if (hit.Actor is not null && (hit.Location - bomb.Location).SizeSquared() > 100f * 100f) return false;
+                if (hit.Actor is not null && (hit.Location - At(bomb)).SizeSquared() > 100f * 100f) return false;
                 continue;
             }
 
             return true;
         }
 
-        aim = bomb.Location;
+        aim = At(bomb);
         return false;
     }
 
     /// <summary>Seconds until the charge goes off.</summary>
-    private static float FuseLeft(SBombTargetObjectiveTrigger bomb) =>
-        bomb.TimerRate > 0f ? bomb.TimerRate - bomb.TimerCounter : float.MaxValue;
+    private float FuseLeft(SBombTargetObjectiveTrigger bomb) =>
+        World.ChargeOn(bomb) is { TimerRate: > 0f } charge ? charge.TimerRate - charge.TimerCounter : float.MaxValue;
 
     /// <summary>What the fuse leaves him over the walk and the shot (or the removal).</summary>
     private float BombSpare(SBombTargetObjectiveTrigger bomb) =>
@@ -233,14 +237,14 @@ public sealed partial class MercAi
     private bool BombIsMine(SBombTargetObjectiveTrigger bomb)
     {
         if (Bot.PlaysAlone(World.Now) || CanShootBomb(bomb)) return true;
-        float mine = (bomb.Location - Pawn.Location).Size(), left = FuseLeft(bomb);
+        float mine = (At(bomb) - Pawn.Location).Size(), left = FuseLeft(bomb);
         if (left < AiK.BombAllHands && mine < AiK.RunSpeed * left) return true;
         if (World.IsHumanTarget(bomb, 1)) return false;
         foreach (AiController mate in World.Bots)
         {
             if (ReferenceEquals(mate, Bot) || mate.Team != 1 || mate.Brain is MercAi { Goal: GEngage or GFinish } ||
                 mate.Pawn is not SPAWNDEFENSE { Health: > 0, bDeleteMe: false, bSleeping: false, bLyingOnGround: false } other) continue;
-            if ((bomb.Location - other.Location).Size() + AiK.BombNearerMargin < mine) return false;
+            if ((At(bomb) - other.Location).Size() + AiK.BombNearerMargin < mine) return false;
         }
 
         return true;
@@ -267,7 +271,7 @@ public sealed partial class MercAi
             Pawn.Physics != EPhysics.PHYS_Walking) return false;
         if (ReferenceEquals(bomb, _bombShotAt) && _bombShots >= AiK.BombShotTries && (Pawn.Location - _bombShotFrom).SizeSquared() < 200f * 200f) return false;
         FVector from = Pawn.MyWeapon is SWeapon gun ? gun.GetFireStart() : AiSight.Eye(Pawn);
-        float d = (bomb.Location - from).Size();
+        float d = (At(bomb) - from).Size();
         if (d <= 120f || d >= MathF.Min(EngageRange, BombShotRange[(int)Difficulty.Skill])) return false;
         float now = World.Now;
         if (!ReferenceEquals(bomb, _bombLineFor) || now < _bombLineAt || now - _bombLineAt > 0.25f || (from - _bombLineFrom).SizeSquared() > 8f * 8f)
@@ -291,7 +295,7 @@ public sealed partial class MercAi
     /// A charge a mate deals with: this merc, when he is near enough, covers the place from the other side.
     /// </summary>
     private bool WatchesBomb(SBombTargetObjectiveTrigger bomb) =>
-        !Bot.PlaysAlone(World.Now) && (bomb.Location - Pawn.Location).Size() < 2600f && !BombIsMine(bomb);
+        !Bot.PlaysAlone(World.Now) && (At(bomb) - Pawn.Location).Size() < 2600f && !BombIsMine(bomb);
 
     /// <summary>
     /// The spies come back to guard their charge: he stands off it where he sees it, on the side the mate does not come
@@ -302,8 +306,8 @@ public sealed partial class MercAi
         if (_bomb is not { } bomb) return;
         if (!ReferenceEquals(bomb, _bombWatched))
         {
-            _responseApproach = NearestMate(bomb.Location);
-            if (Vantage(_bombStand ? bomb.Location - new FVector(0f, 0f, 40f) : _bombFloor, cover: true) is not { } post) return;
+            _responseApproach = NearestMate(At(bomb));
+            if (Vantage(_bombStand ? At(bomb) - new FVector(0f, 0f, 40f) : _bombFloor, cover: true) is not { } post) return;
             _bombWatched = bomb;
             _bombWatch = post;
             _bombWatching = false;
@@ -320,7 +324,7 @@ public sealed partial class MercAi
             FindWatchLines();
         }
 
-        WatchLines(now, bomb.Location, ref plan);
+        WatchLines(now, At(bomb), ref plan);
     }
 
     /// <summary>Counts a shot at the charge that is planted at <paramref name="bomb"/> now.</summary>
@@ -353,7 +357,7 @@ public sealed partial class MercAi
             return;
         }
 
-        float d = (bomb.Location - AiSight.Eye(Pawn)).Size();
+        float d = (At(bomb) - AiSight.Eye(Pawn)).Size();
         bool scope = CanSnipe && d > AiK.ScopeEnterRange && now - Bot.HurtAt > 2f && FuseLeft(bomb) > AiK.BombScopeSeconds;
         if (scope) _scopeWantAt = now;
         if (scope && !Scoped) return;
@@ -369,16 +373,17 @@ public sealed partial class MercAi
     /// </summary>
     private bool ChargeBomb(SBombTargetObjectiveTrigger bomb, float now, ref AiPlan plan)
     {
-        if (Difficulty.MeleeUse <= 0f || Pawn is not SPAWNDEFENSE { bIsCrouched: false } merc || merc.Physics != EPhysics.PHYS_Walking ||
+        // A modem does not stop a merc who runs into it.
+        if (bomb.bPS2Objective || Difficulty.MeleeUse <= 0f || Pawn is not SPAWNDEFENSE { bIsCrouched: false } merc || merc.Physics != EPhysics.PHYS_Walking ||
             !Pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal)) return false;
-        FVector to = bomb.Location - merc.Location;
+        FVector to = At(bomb) - merc.Location;
         float d = NavFollower.Horizontal(to);
         bool shoots = merc.MyWeapon is SWeaponDefense { ClipAmmo: > 0 } && CanShootBomb(bomb);
         if (shoots || merc.MyWeapon is SWeaponDefense { ClipAmmo: > 0 } && FuseLeft(bomb) > AiK.BombChargeSeconds ||
             d < merc.CollisionRadius + 20f || d > AiK.BombChargeReach || MathF.Abs(to.Z) > merc.CollisionHeight ||
             !ChargeAllowed(now, merc, Pc.GameReplicationInfo) || !HitsBomb(bomb, AiSight.Eye(merc), out _)) return false;
-        LookAt(bomb.Location, ref plan);
-        if (NavFollower.YawError(Pc.Rotation.Yaw & 0xFFFF, NavFollower.YawTo(merc.Location, bomb.Location) & 0xFFFF) > 900 || now - _useAt < 0.25f) return true;
+        LookAt(At(bomb), ref plan);
+        if (NavFollower.YawError(Pc.Rotation.Yaw & 0xFFFF, NavFollower.YawTo(merc.Location, At(bomb)) & 0xFFFF) > 900 || now - _useAt < 0.25f) return true;
         Follower.Clear();
         _useAt = now;
         plan.Keys = default;
@@ -392,7 +397,7 @@ public sealed partial class MercAi
     private void Defuse(float now, ref AiPlan plan)
     {
         if (_bomb is not { bActive: true, bTriggering: true, bDeleteMe: false } bomb ||
-            bomb.InteractionObj is not { } entry) return;
+            World.ChargeOn(bomb).InteractionObj is not { } entry) return;
         if (Pc.IsInState(new Name("s_MenuInteraction")))
         {
             if (ReferenceEquals(Pc.IManager?.GetCurrentInteraction(), entry))
@@ -425,7 +430,7 @@ public sealed partial class MercAi
             MoveTo(_bombFloor, now, ref plan, sneak: false);
             return;
         }
-        LookAt(bomb.Location, ref plan);
+        LookAt(At(bomb), ref plan);
         bool listed = false;
         if (Pc.IManager is { } manager)
             foreach (SInteractObject? item in manager.Interactions)
@@ -433,10 +438,10 @@ public sealed partial class MercAi
         if (!listed || !entry.CanUse(Pc))
         {
             // Close the remaining gap at walking speed without abandoning the urgent objective.
-            if (AimErrorTo(bomb.Location) < 15f) plan.Keys.BT_Up = 1;
+            if (AimErrorTo(At(bomb)) < 15f) plan.Keys.BT_Up = 1;
             return;
         }
-        if (AimErrorTo(bomb.Location) < 15f && now - _bombPressAt > .3f)
+        if (AimErrorTo(At(bomb)) < 15f && now - _bombPressAt > .3f)
         {
             plan.Keys.bUsing = 1;
             _bombPressAt = now;

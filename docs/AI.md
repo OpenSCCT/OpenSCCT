@@ -609,6 +609,7 @@ a beam (`given up`).
 | Respond | the objective radar reports an active hack | one Merc approaches the use spot. With enough teamwork a second watches a different angle. If multiple terminals go hot, Mercs prioritize the nearest alarm. When the hack stops he carries on and searches there (see "A hack that stops") |
 | Frag | a recent visual or teammate report, or a hack alert that is distant, on a different floor, or behind cover | fire from the normal rifle launcher. For a hack alert, sample arcs near the terminal use spot and predict the bounce and blast through openings. A viable blast must reach the use spot with the Merc team clear |
 | Answer alarm | an alarm of the map marks a device, or a door switch is being hacked | run there, search round it, then look at the terminals the alarm locks (see "Alarms") |
+| Go for vial | a PS2 vial was stolen or lies about | one merc holds the drop zone and the others cut the carrier off, or the nearest walks over the vial (see docs/PS2-OBJECTIVES.md, "Bots") |
 | Investigate | a visible shape, noise, callout, lost spy, or hurt by something unseen | inspect visible shapes without attacking; search reachable locations around lost contacts, retaining checked places and dividing areas with teammates |
 | Cut off | a mate is after a spy this merc does not see | go to the way out the spy is likely to take and wait there (see "Merc traps") |
 | Feint | a search ended with nobody found and dark places left, now and then | walk off, come back crouched and watch them (see "Merc traps") |

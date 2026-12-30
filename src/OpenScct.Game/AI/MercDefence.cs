@@ -42,6 +42,7 @@ public sealed class MercDefence
         ArgumentNullException.ThrowIfNull(objective);
         return !objective.bDeleteMe && !objective.complete && objective.Objective?.ObjectiveTaken != true &&
             (objective is SComputerObjectiveTrigger terminal ? !world.IsTaken(terminal) :
+                objective is SFlagDropZone { bPS2Objective: true } volume ? AiWorld.AwaitsVial(world, volume) :
                 objective.bActive && (objective is SBombTargetObjectiveTrigger || objective is SDisk { bHidden: false, bPickable: true } ||
                     objective is SFlag flag && !Carried(world, flag) || objective is SFlagDropZone && Carried(world, null)));
     }

@@ -56,6 +56,9 @@ public partial class SComputerObjectiveTrigger
     private int Ps2TotalCaptureTime => DominationCaptureTime + ((Level.Game as SGameInfo)?.MatchInfo?.Handicap ?? 0);
     private bool Ps2Neutralization => (Level.Game as SGameInfo)?.MatchInfo?.GameMode == EGameMode.GM_Neutralization;
 
+    /// <summary>This console only shows the state of a vial or a modem target. Nobody hacks it.</summary>
+    public bool Ps2IsProxy => _ps2Proxy || Ps2NetProxy;
+
     public void Ps2UseAsProxy()
     {
         if (!bPS2Objective) return;

@@ -42,12 +42,19 @@ public sealed partial class SpyAi
         // An extraction case is triggering while it waits for its disk. Only the carrier can use it,
         // and carrying a disk takes precedence over fetching another device or planting a bomb.
         if (Pawn.CarriedFlag is { } carried)
+        {
+            // CheckDropZone delivers a PS2 vial. Asking it is not for him.
+            if (carried.bPS2Objective) return objective is SFlagDropZone volume && ObjectiveHud.IsPs2DeliveryDestination(volume, Pawn);
             return objective is SFlagDropZone zone && carried.CheckDropZone(zone) && zone.InteractionObj is { bUsable: true };
+        }
+
         if (!objective.bActive || objective.bTriggering) return false;
         return objective switch
         {
             SDisk disk => !disk.bHidden && disk.bPickable && disk.PickupInteraction is { bCanPickup: true },
+            SFlag { bPS2Objective: true } vial when AiWorld.VialLies(vial) => true,
             SFlag flag => !flag.bHidden && flag.bPickable && flag.FlagCarrier is null && flag.PickupInteraction is { bCanPickup: true },
+            SBombTargetObjectiveTrigger { bPS2Objective: true } target => ModemWanted(target),
             SBombTargetObjectiveTrigger bomb => bomb.InteractionObj is { bUsable: true } &&
                 PawnInventory.FindGadgetType(Pawn, new ClassRef("SBase.SGadBomb")) is SGadBomb { Charge: > 0 },
             _ => false,
@@ -121,16 +128,30 @@ public sealed partial class SpyAi
 
         _otherObjective = null;
         FVector keptFloor = _objectiveFloor;
+        AiWorld.ModemPlace keptPlace = _modemPlace;
+        _ps2Pending = false;
         float best = float.MaxValue;
         foreach (SObjectiveTrigger candidate in candidates)
         {
-            if (!AvailableObjective(candidate, now) || ObjectiveEntry(candidate) is not { } entry) continue;
+            if (!AvailableObjective(candidate, now)) continue;
             // The mate's objective costs extra, as a claimed terminal does, so the two spies split.
             float claimed = (World.Teams[0].IsClaimedByOther(candidate, Bot) ? 4000f * (0.3f + Difficulty.Teamwork) : 0f) +
                 DangerAbout(candidate.Location, now) + (ReferenceEquals(candidate, _flushedFrom) && now < _flushedUntil ? SpyAiK.FlushedCost : 0f) -
                 (ReferenceEquals(candidate, kept) ? 400f : 0f);
             bool standing = candidate is SFlag or SFlagDropZone;
             float appeal = Appeal(candidate);
+            if (WithoutEntry(candidate))
+            {
+                if (!Ps2Spot(candidate, costs, out FVector spot, out float walk, out AiWorld.ModemPlace place) || (walk * appeal) + claimed >= best) continue;
+                best = (walk * appeal) + claimed;
+                _otherObjective = candidate;
+                _objectiveFloor = spot;
+                _objectiveStanding = false;
+                _modemPlace = place;
+                continue;
+            }
+
+            if (ObjectiveEntry(candidate) is not { } entry) continue;
             FVector useFloor = default;
             if (standing && !FlagUseFloor(entry, out useFloor)) continue;
             // Use a reachable floor inside the real interaction cylinder. A nearest-node snap can choose
@@ -175,6 +196,7 @@ public sealed partial class SpyAi
         {
             // The same again: the walk goes on where it went.
             _objectiveFloor = keptFloor;
+            _modemPlace = keptPlace;
         }
         else if (_otherObjective is not null)
         {
@@ -182,6 +204,11 @@ public sealed partial class SpyAi
             _objectiveProgress = Pawn.Location;
             _objectiveProgressAt = now;
             _objectiveUseAt = -1f;
+        }
+        else if (_ps2Pending)
+        {
+            // The walls round a modem target are still being looked at: asked again next tick.
+            _objectiveSearchAt = now;
         }
         else
         {
@@ -228,7 +255,9 @@ public sealed partial class SpyAi
         }
         _objectiveInUse = false;
         SObjectiveTrigger? target = FindOtherObjective(now);
-        if (target is null || ObjectiveEntry(target) is not { } entry) return;
+        if (target is null) return;
+        SInteractObject? used = WithoutEntry(target) ? null : ObjectiveEntry(target);
+        if (used is null && !WithoutEntry(target)) return;
         World.Teams[0].Claim(target, Bot);
         if ((Pawn.Location - _objectiveProgress).SizeSquared() > 120f * 120f)
         {
@@ -255,6 +284,12 @@ public sealed partial class SpyAi
             if (!Follower.Arrived) return;
             _objectiveUseAt = now;
         }
+        if (used is not { } entry)
+        {
+            WorkPs2Objective(target, now, ref plan);
+            return;
+        }
+
         plan.Keys = default;
         plan.Crouched = _objectiveStanding ? false : null;
         LookAt(entry.Location, ref plan);

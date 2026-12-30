@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
+using OpenScct.Game.Equipment;
 using OpenScct.Game.Objectives;
 using OpenScct.Game.SBase;
 using OpenScct.Physics.Collision;
@@ -232,8 +233,19 @@ public abstract partial class AiBrain
                 : Nearest(AiErrand.Ammo, MathF.Min(AiErrandK.CrateCost, spare), DowntimeK.TopUpScore, now);
         }
 
+        if (NeedsCharge && World.Devices.AmmoCrates.Count > 0)
+        {
+            _errandCandidates.Clear();
+            foreach (SAmmoStock stock in World.Devices.AmmoCrates)
+                if (!stock.bDeleteMe && !stock.bHidden && stock.InteractionObj is { } entry) _errandCandidates.Add(entry);
+            return Nearest(AiErrand.Ammo, AiErrandK.CrateCost, 0.9f, now);
+        }
+
         return 0f;
     }
+
+    /// <summary>He has nothing left to plant and something to plant it at.</summary>
+    private protected virtual bool NeedsCharge => false;
 
     private readonly List<SInteractObject> _errandCandidates = new();
 
@@ -241,7 +253,8 @@ public abstract partial class AiBrain
     private float AmmoShare() => Pawn.MyWeapon is SWeaponDefense { bDeleteMe: false, MaxAmmo: > 0 } gun
         ? (gun.Ammo + gun.ClipAmmo) / (float)(gun.MaxAmmo + gun.ClipMaxAmmo) : 1f;
 
-    private int Rounds() => Pawn.MyWeapon is SWeaponDefense gun ? gun.Ammo + gun.ClipAmmo : 0;
+    private int Rounds() => Pawn.MyWeapon is SWeaponDefense gun ? gun.Ammo + gun.ClipAmmo :
+        PawnInventory.FindGadgetType(Pawn, new OpenScct.Core.Uc.ClassRef("SBase.SGadBomb"))?.Charge ?? 0;
 
     private protected bool ErrandOpen(SInteractObject entry, float now) =>
         !entry.bDeleteMe && entry.bUsable && !entry.bInUse && !(_errandFailed.TryGetValue(entry, out float until) && now < until) &&

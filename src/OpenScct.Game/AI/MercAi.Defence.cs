@@ -453,6 +453,15 @@ public sealed partial class MercAi
     private bool GuardSpot(SObjectiveTrigger objective, out FVector spot)
     {
         if (objective is SComputerObjectiveTrigger terminal) return UseSpot(terminal, out spot, out _);
+        if (objective is SFlagDropZone { bPS2Objective: true } volume)
+        {
+            int floor = AiWorld.ZoneNode(Follower.Graph, volume);
+            spot = floor < 0 ? default : Follower.Graph.Node(floor).Floor;
+            return floor >= 0;
+        }
+
+        // The middle of a modem target is a point in the air. Its console stands on the floor.
+        if (objective is SBombTargetObjectiveTrigger { bPS2Objective: true, Ps2Computer: { bDeleteMe: false } console } && UseSpot(console, out spot, out _)) return true;
         FVector location = objective is SDisk disk && disk.PickupInteraction is { } pickup ? pickup.Location :
             objective.InteractionObj?.Location ?? objective.Location;
         int node = Follower.Graph.NearestNode(location, 0f, 150f);

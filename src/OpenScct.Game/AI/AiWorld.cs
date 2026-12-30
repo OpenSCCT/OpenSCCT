@@ -102,10 +102,11 @@ public sealed partial class AiWorld
         foreach (SBombTargetObjectiveTrigger bomb in Level.AllActors<SBombTargetObjectiveTrigger>())
         {
             if (bomb.bDeleteMe || !bomb.bActive || !bomb.bTriggering || IsHumanTarget(bomb, 1)) continue;
-            float mine = (bomb.Location - pawn.Location).Size();
+            FVector at = ChargeOn(bomb).Location;
+            float mine = (at - pawn.Location).Size();
             bool left = false;
             foreach (AiController mate in _bots)
-                left |= !ReferenceEquals(mate, bot) && AvailableForAlarm(mate) && (bomb.Location - mate.Pawn!.Location).Size() + AiK.BombNearerMargin < mine;
+                left |= !ReferenceEquals(mate, bot) && AvailableForAlarm(mate) && (at - mate.Pawn!.Location).Size() + AiK.BombNearerMargin < mine;
             if (!left) return true;
         }
 
@@ -316,6 +317,7 @@ public sealed partial class AiWorld
             if (!terminal.bTriggering && _responses.TryGetValue(terminal, out MercResponse? answered) && Now >= answered.ReassignAt)
                 _responses.Remove(terminal);
         GatherTriggers();
+        WatchPs2();
         WatchPeople();
         Noise.Gather(Level);
         foreach (AiTeamBoard team in Teams)
@@ -539,11 +541,15 @@ public sealed partial class AiWorld
 
     // ---- objectives -------------------------------------------------------------------------------------------
 
-    /// <summary>True when the terminal is taken (hacked screen, or its objective taken).</summary>
+    /// <summary>
+    /// True when the terminal is taken (hacked screen, or its objective taken), or was never one to take: the console of a
+    /// PS2 vial or modem target.
+    /// </summary>
     public bool IsTaken(SComputerObjectiveTrigger terminal)
     {
         ArgumentNullException.ThrowIfNull(terminal);
-        if (terminal.bDeleteMe || terminal.SkinState == SComputerObjectiveTrigger.SKIN_Hacked)
+        if (terminal.bDeleteMe || terminal.SkinState == SComputerObjectiveTrigger.SKIN_Hacked ||
+            terminal is { bPS2Objective: true, Ps2IsProxy: true, bActive: false, bTriggering: false })
         {
             return true;
         }

@@ -105,6 +105,7 @@ public static class MercAiK
 /// motion tracking on, look round.</item>
 /// <item><b>Answer alarm</b>: a beam, a camera or a sensor went off: run to the marked device, search round it, then the
 /// terminals the alarm locks.</item>
+/// <item><b>Go for vial</b>: a PS2 vial was stolen or lies about: cut the carrier off, or walk over it.</item>
 /// <item><b>Guard</b>: the objectives left are shared out among the mercs (MercDefence); each mines its own, then
 /// patrols between them, stopping at a post beside each, with the scope along a long sight line now and then.</item>
 /// </list>
@@ -242,6 +243,7 @@ public sealed partial class MercAi : AiBrain
         GFeint => "feint",
         GBombWatch => "watch bomb",
         GAlarm => "answer alarm",
+        GVial => "go for vial",
         _ => "guard",
     };
 
@@ -260,6 +262,7 @@ public sealed partial class MercAi : AiBrain
         _respondTo = null;
         DropLeftHack();
         DropCameraSpot();
+        DropVial();
         _bombShotAt = null;
         _standFor = _bombAimFor = _bombLineFor = null;
         _bombWatched = null;
@@ -302,7 +305,7 @@ public sealed partial class MercAi : AiBrain
 
         if (ErrandHolds(now)) return GErrand;
 
-        Span<AiOption> options = stackalloc AiOption[15];
+        Span<AiOption> options = stackalloc AiOption[16];
         int n = 0;
         // Mines first: until the sector has its traps, only a spy in sight, a hack or a hit takes the merc off them.
         options[n++] = new AiOption(GGuard, SettingUp(now) ? 1.2f : 0.4f + .2f * (1f - Bot.Personality.Aggression) + .12f * Holding + .15f * Traits.Lean(AiTrait.Holding));
@@ -366,6 +369,7 @@ public sealed partial class MercAi : AiBrain
             DropLeftHack();
         }
 
+        if (_target is null && !hacked && _bomb is null && VialOption(now) is > 0f and var vial) options[n++] = new AiOption(GVial, vial);
         if (_leftHack is not null) options[n++] = new AiOption(GRespond, LeftHackScore(now));
 
         // A mate is on him: to the way out he is likely to take, instead of the two of them behind him.
@@ -620,6 +624,7 @@ public sealed partial class MercAi : AiBrain
         if (to == GErrand) SetOutOnErrand(now);
         if (from == GAlarm) World.Teams[1].ReleaseSearch(Bot);
         if (from == GRespond) DropLeftHack();
+        if (from == GVial) EndVialSearch();
         if (from == GInvestigate)
         {
             World.Teams[1].ReleaseSearch(Bot);
@@ -746,6 +751,9 @@ public sealed partial class MercAi : AiBrain
                 break;
             case GAlarm:
                 AnswerAlarm(now, ref plan);
+                break;
+            case GVial:
+                HuntVial(now, ref plan);
                 break;
             case GErrand:
                 RunErrand(now, ref plan, sneak: false);

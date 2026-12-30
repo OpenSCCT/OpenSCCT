@@ -19,6 +19,9 @@ public enum AiCommand : byte
     /// <summary>SelectGadget(Arg): gadget slot 0 to 3.</summary>
     SelectGadget,
 
+    /// <summary>The next gadget after the selected one, as the wheel does it: the only way to a fifth one.</summary>
+    NextGadget,
+
     /// <summary>SwitchHeadset(Arg): 1 and 2 the team's vision modes, 3 cycles.</summary>
     SwitchHeadset,
 
@@ -184,6 +187,11 @@ public struct AiInput
                 break;
             case AiCommand.SelectGadget:
                 pc.SelectGadget(arg);
+                break;
+            case AiCommand.NextGadget:
+                if (pc.SBPawn is not { } pawn) break;
+                Equipment.PawnInventory.NextGadget(pawn);
+                pawn.SelectedGadget?.Load();
                 break;
             case AiCommand.SwitchHeadset:
                 pc.eventSwitchHeadset(arg);
