@@ -2,6 +2,8 @@ using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.SBase;
 using OpenScct.Game.Tests.Game;
+using OpenScct.Physics.Collision;
+using OpenScct.Physics.Movement;
 using Xunit;
 using OK = OpenScct.Game.Objectives.K;
 
@@ -68,5 +70,55 @@ public class FlagCarryTests
         w.Run(15.5f);
         Assert.Equal(new FVector(0f, 1500f, 0f), flag.Location);
         Assert.True(flag.bPickable);
+    }
+
+    private static void AssertHomeAndTakeable(SFlag flag, SPlayerController by)
+    {
+        Assert.False(flag.bDeleteMe);
+        Assert.Equal(new FVector(0f, 1500f, 0f), flag.Location);
+        Assert.Equal(EPhysics.PHYS_None, flag.Physics);
+        Assert.Null(flag.Base);
+        Assert.Null(flag.Owner);
+        Assert.Null(flag.FlagCarrier);
+        Assert.False(flag.FlagTaken);
+        Assert.False(flag.bHidden);
+        Assert.Equal(flag.Location, flag.PickupInteraction!.Location);
+        by.SetHandItemFromInteraction(flag.PickupInteraction);
+        Assert.Same(by.Pawn, flag.FlagCarrier);
+    }
+
+    [Fact]
+    public void A_carrier_who_falls_out_of_the_world_sends_the_disk_home()
+    {
+        (GameWorld w, SFlag flag, SObjective objective, SPlayerController spy) = Story();
+        spy.SetHandItemFromInteraction(flag.PickupInteraction);
+        var pawn = (SBasePawn)spy.Pawn!;
+        pawn.SetLocation(new FVector(600f, 1500f, -9000f));
+        spy.GotoState(new Name("s_PlayerFalling_OutOfWorld"));
+        spy.GotoState(new Name("s_Dead"));
+        Assert.Null(pawn.CarriedFlag);
+        Assert.False(objective.ObjectiveTaken);
+        Assert.Equal(2, w.Host.Messages(OK.MsgDataDropped).Count);
+        AssertHomeAndTakeable(flag, spy);
+    }
+
+    [Theory]
+    [InlineData(-3000f)]
+    [InlineData(0f)]
+    public void A_disk_dropped_into_a_pit_goes_home_at_once(float deathHeight)
+    {
+        (GameWorld w, SFlag flag, _, SPlayerController spy) = Story();
+        // Only a floor far away: the disk falls below everything.
+        var floor = new CollisionDataBuilder();
+        floor.AddBox(new FVector(-9000f, -9000f, -64f), new FVector(-8000f, -8000f, 0f));
+        w.Level.PhysicsDriver = new PhysicsDriver(CollisionWorld.Build(floor.Build()));
+        w.Level.Info.fDeathPawnHeight = deathHeight;
+        spy.SetHandItemFromInteraction(flag.PickupInteraction);
+        spy.Pawn!.SetPhysics(EPhysics.PHYS_None);
+        spy.Pawn.SetLocation(new FVector(600f, 1500f, 0f));
+        spy.DiscardFlag();
+        Assert.Equal(EPhysics.PHYS_Falling, flag.Physics);
+        w.Run(8f);
+        AssertHomeAndTakeable(flag, spy);
     }
 }

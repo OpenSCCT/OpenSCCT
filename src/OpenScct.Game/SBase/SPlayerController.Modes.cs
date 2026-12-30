@@ -63,11 +63,17 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>A carrier who falls out of the world: his disks go home. Dropped later, they would lie at his start spot.</summary>
+    /// <summary>A carrier who falls out of the world: his disks and his Story disk go home. Dropped later, they would lie at his start spot.</summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: the original drops them at the start spot (s_PlayerFalling_OutOfWorld.EndState, then s_Dead)")]
     internal void SendDisksHome()
     {
-        if (Role != ENetRole.ROLE_Authority || SBPawn is not { Disks.Count: > 0 } pawn)
+        if (Role != ENetRole.ROLE_Authority || SBPawn is not { } pawn)
+        {
+            return;
+        }
+
+        pawn.CarriedFlag?.SendHome();
+        if (pawn.Disks.Count == 0)
         {
             return;
         }

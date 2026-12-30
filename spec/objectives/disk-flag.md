@@ -245,6 +245,11 @@ self-illumination texture/mask and a two-frame animation at 2 fps, while `gpo_ha
 self-illumination texture/mask. The gameplay render pack and material compiler retain these channels. This glow
 does not require overriding a map's disk `LightBrightness` (SteeE sets it to zero).
 
+## OpenSCCT differences
+
+- The disk of a carrier who falls out of the world goes home. The original drops it at his start spot.
+- A dropped disk that falls below the kill height or the bottom of the world goes home at once instead of being destroyed.
+
 ## Edge cases
 
 - A disk at home can only be taken through the menu (with the pickup animation); a dropped disk can only be taken by touch (the menu is closed because `bCanPickup` stays false), instantly and without animation.

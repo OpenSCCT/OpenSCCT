@@ -190,6 +190,45 @@ public partial class SFlag
         }
     }
 
+    /// <summary>
+    /// Straight home from a carrier or from flight: he fell out of the world with it, or it fell where nobody can fetch
+    /// it. The reset alone leaves a flying one falling and its last carrier as owner, and then nobody could take it.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "Ours: the original destroys it below the world and drops a fallen carrier's at his start spot")]
+    public void SendHome()
+    {
+        if (FlagCarrier is not null)
+        {
+            LeaveCarrier();
+        }
+
+        SetTimer(0f, false);
+        Velocity = FVector.Zero;
+        SetPhysics(EPhysics.PHYS_None);
+        SetOwner(null);
+        eventReset();
+    }
+
+    /// <summary>The bottom of the world destroys whatever falls there. The round needs the disk.</summary>
+    [Provenance(ProvenanceKind.Estimated, "Ours: see SendHome")]
+    public override void FellBelowWorld()
+    {
+        if (Role == ENetRole.ROLE_Authority)
+        {
+            SendHome();
+        }
+    }
+
+    /// <summary>Server: a flying disk below the map's kill height goes home.</summary>
+    private void WatchFlight()
+    {
+        if (!bDeleteMe && Role == ENetRole.ROLE_Authority && Physics == EPhysics.PHYS_Falling &&
+            Level.fDeathPawnHeight != 0f && Location.Z < Level.fDeathPawnHeight)
+        {
+            SendHome();
+        }
+    }
+
     // ---- carry ------------------------------------------------------------------------------------------------
 
     /// <summary>

@@ -28,6 +28,7 @@ public partial class SFlag
     protected override void NativeTick(float deltaSeconds)
     {
         base.NativeTick(deltaSeconds);
+        WatchFlight();
         // The PS2 opt-in and asset can arrive after the global PC factory has
         // captured its rack as InitialStaticMesh. Source SFlag never swaps its vial.
         Ps2BindSourceMesh();
