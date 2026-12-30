@@ -404,11 +404,19 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
                 textures.Add(key, ImageTexture.CreateFromImage(painted));
                 made = Compiler.Build(new MaterialEntry
                 {
-                    // The name keeps the face's heat and EMF skins.
+                    // The name keeps the face's heat and EMF skins. The EMF one shows no holes, so it stays as it is.
                     Name = e.Name + "+" + cut, Source = e.Source, Texture = key, NormalTexture = e.NormalTexture, Masked = e.Masked, Translucent = e.Translucent,
                     TwoSided = e.TwoSided, Unlit = e.Unlit, SelfIllum = e.SelfIllum, SelfIllumMask = e.SelfIllumMask, SpecMask = e.SpecMask,
                     EnvColor = e.EnvColor, EnvTexture = e.EnvTexture, EnvWorld = e.EnvWorld, UvAnim = e.UvAnim, ListBlend = e.ListBlend,
                 }, LightSource.Actor);
+                // The heat skin has the three retail holes in it: painted over with the same cut. Its mode stays.
+                if (made is ShaderMaterial seen && Compiler.VisionOf(e)?.HeatTexture is { } heat && Compiler.Pack?.Textures.GetImage(heat) is { } warm &&
+                    warm.GetWidth() == warm.GetHeight() && warm.GetWidth() >= 32)
+                {
+                    using Image cool = PawnCosmetics.PaintHeat(warm, cut);
+                    cool.GenerateMipmaps();
+                    seen.SetShaderParameter("tex_heat", ImageTexture.CreateFromImage(cool));
+                }
             }
 
             Swaps[(own, key)] = made;

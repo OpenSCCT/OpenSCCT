@@ -31,6 +31,18 @@ public sealed class BalaclavaPaintTests
     }
 
     [Fact]
+    public void TheHeatSkinIsCoolWhereTheClothCoversIt()
+    {
+        (byte[] full, int wide) = BalaclavaPaint.PaintHeat(Face(), Size, BalaclavaPaint.Full);
+        (byte[] closed, _) = BalaclavaPaint.PaintHeat(Face(), Size, BalaclavaPaint.Closed);
+        // The openings keep the skin's own warmth. Covered parts have the cloth's, with no hem or knit in it.
+        Assert.All(new[] { LeftEye, RightEye }, at => Assert.True(Red(full, wide, at) > 190 && Red(closed, wide, at) > 190));
+        Assert.True(Red(full, wide, Nose) > 150);
+        Assert.InRange(Red(closed, wide, Nose), 20, 30);
+        Assert.All(new[] { full, closed }, heat => Assert.InRange(Red(heat, wide, Mouth), 20, 30));
+    }
+
+    [Fact]
     public void NothingOffTheFaceChanges()
     {
         byte[] own = Face();

@@ -19,8 +19,8 @@ namespace OpenScctGame.Smoke;
 
 /// <summary>
 /// A merc's balaclavas on a pawn as another player's game draws him: from his replicated look, over the plain armour, a finish
-/// and the skeleton, which has a face of its own. Each cut must change the face alone, the usual one must be the retail
-/// material, and nothing may show in heat and EMF vision. With a window it also takes pictures from the front, from the
+/// and the skeleton, which has a face of its own. Each cut must change the face alone. The usual one must be the retail
+/// material. In heat vision the covered parts must be as cool as the cloth: each cut has a heat skin of its own. With a window it also takes pictures from the front, from the
 /// side and at 3 metres (SVM_PLAY_SHOTS).
 /// </summary>
 public sealed class MercHeadwearSmoke : SmokeTest
@@ -33,7 +33,7 @@ public sealed class MercHeadwearSmoke : SmokeTest
     [
         new("front", 0f), new("quarter", 40f), new("side", 90f), new("far", 15f, Far: true), new("desert", 25f, Armour: "merc.body.desert"),
         new("skeleton", 25f, Armour: "merc.body.skeleton"), new("night", 0f, Mode: RenderK.RendMapNight), new("heat", 0f, Mode: RenderK.RendMapThermal),
-        new("emf", 0f, Mode: RenderK.RendMapEmf),
+        new("emf", 0f, Mode: RenderK.RendMapEmf), new("motion", 0f, Mode: RenderK.RendMapMotion),
     ];
 
     private static readonly CosmeticItem?[] s_cuts = [null, .. CosmeticCatalog.Balaclavas];
@@ -159,9 +159,12 @@ public sealed class MercHeadwearSmoke : SmokeTest
 
         Material?[] usual = _usual[view.Name];
         int[] changed = [.. Enumerable.Range(0, drawn.Length).Where(i => drawn[i] != usual[i])];
+        if (view.Mode == RenderK.RendMapThermal && changed.Any(i => Heat(drawn[i]) is not { } heat || heat == Heat(usual[i]))) return "the heat skin still shows the usual holes";
         if (view.Mode is RenderK.RendMapThermal or RenderK.RendMapEmf) return changed.Length == 0 || changed.All(i => Painted(drawn[i])) ? null : "another surface changed";
         return changed.Length == 0 ? "the face did not change" : changed.All(i => Painted(drawn[i])) ? null : "another surface changed";
     }
+
+    private static Rid? Heat(Material? material) => (material as ShaderMaterial)?.GetShaderParameter("tex_heat").As<Texture2D>()?.GetRid();
 
     private static bool Painted(Material? material) =>
         material?.ResourceName is { } name && CosmeticCatalog.Balaclavas.Any(b => name == PawnCosmetics.MercFace + "+" + b.Pattern);

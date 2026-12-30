@@ -37,7 +37,15 @@ public static class BalaclavaPaint
     /// The face <paramref name="rgba"/> (8-bit RGBA, <paramref name="size"/> square) with the balaclava
     /// <paramref name="cut"/>, and the width of the result.
     /// </summary>
-    public static (byte[] Rgba, int Size) Paint(ReadOnlySpan<byte> rgba, int size, string cut)
+    public static (byte[] Rgba, int Size) Paint(ReadOnlySpan<byte> rgba, int size, string cut) => Paint(rgba, size, cut, heat: false);
+
+    /// <summary>
+    /// The face's heat skin with the same balaclava: what the cloth covers takes the warmth of the cloth round it. The
+    /// openings keep the warmth of the skin. The retail picture shows its three holes, whatever is worn over them.
+    /// </summary>
+    public static (byte[] Rgba, int Size) PaintHeat(ReadOnlySpan<byte> rgba, int size, string cut) => Paint(rgba, size, cut, heat: true);
+
+    private static (byte[] Rgba, int Size) Paint(ReadOnlySpan<byte> rgba, int size, string cut, bool heat)
     {
         if (size < 32 || rgba.Length != size * size * 4) throw new ArgumentException("The face is not a square RGBA picture.", nameof(rgba));
         var source = new Texels(size);
@@ -60,7 +68,12 @@ public static class BalaclavaPaint
                 int at = ((y * wide) + x) * 4;
                 Rgb colour = source.Sample(u, v);
                 float face = Step(0f, 0.02f, Math.Min(Math.Min(u - FaceLeft, FaceRight - u), Math.Min(v - FaceTop, FaceBottom - v)));
-                if (face > 0f) colour = Rgb.Mix(colour, Face(cloth.Sample(u, v), skin.Sample(u, v), u, v, wide, cut), face);
+                if (face > 0f)
+                {
+                    Rgb covered = cloth.Sample(u, v), open = skin.Sample(u, v);
+                    colour = Rgb.Mix(colour, heat ? Rgb.Mix(open, covered, Covered(u, v, cut)) : Face(covered, open, u, v, wide, cut), face);
+                }
+
                 result[at] = Byte(colour.R);
                 result[at + 1] = Byte(colour.G);
                 result[at + 2] = Byte(colour.B);
@@ -74,7 +87,7 @@ public static class BalaclavaPaint
     private static Rgb Face(Rgb cloth, Rgb skin, float u, float v, int wide, string cut)
     {
         // How far a point lies outside the opening, in UVs, and whether the edge there is the upper one.
-        float outside = cut == Closed ? Math.Min(Hole(s_left, u, v), Hole(s_right, u, v)) : Slot(u, v);
+        float outside = Outside(u, v, cut);
         float upper = Step(0.02f, -0.02f, v - 0.528f);
 
         // The knit: ribs that follow the face from brow to chin, each a row of stitches.
@@ -95,8 +108,14 @@ public static class BalaclavaPaint
         // The cloth stands off the skin and keeps the light from it, most of all under the brow.
         float depth = -outside;
         float shade = 1f - ((0.30f + (0.35f * upper)) * MathF.Exp(-Math.Max(depth, 0f) / 0.012f));
-        return Rgb.Mix(skin * shade, fabric, Step(-0.0025f, 0.0025f, outside));
+        return Rgb.Mix(skin * shade, fabric, Covered(u, v, cut));
     }
+
+    /// <summary>How far a point lies outside the openings of the cut, in UVs (negative inside one).</summary>
+    private static float Outside(float u, float v, string cut) => cut == Closed ? Math.Min(Hole(s_left, u, v), Hole(s_right, u, v)) : Slot(u, v);
+
+    /// <summary>1 where the cloth covers the face, 0 in an opening, soft across the edge.</summary>
+    private static float Covered(float u, float v, string cut) => Step(-0.0025f, 0.0025f, Outside(u, v, cut));
 
     private static float Fold(float u, float v, float side)
     {

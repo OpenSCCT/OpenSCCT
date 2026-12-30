@@ -118,13 +118,18 @@ public static class PawnCosmetics
     public static string? Cut(CosmeticItem? headwear) => headwear is { Kind: CosmeticKind.Headwear } ? headwear.Pattern : null;
 
     /// <summary>The face with another balaclava on it.</summary>
-    public static Image Paint(Image face, string cut)
+    public static Image Paint(Image face, string cut) => Paint(face, cut, heat: false);
+
+    /// <summary>The face's heat skin with another balaclava on it.</summary>
+    public static Image PaintHeat(Image heat, string cut) => Paint(heat, cut, heat: true);
+
+    private static Image Paint(Image face, string cut, bool heat)
     {
         ArgumentNullException.ThrowIfNull(face);
         using var own = (Image)face.Duplicate();
         own.ClearMipmaps();
         own.Convert(Image.Format.Rgba8);
-        (byte[] rgba, int size) = BalaclavaPaint.Paint(own.GetData(), own.GetWidth(), cut);
+        (byte[] rgba, int size) = heat ? BalaclavaPaint.PaintHeat(own.GetData(), own.GetWidth(), cut) : BalaclavaPaint.Paint(own.GetData(), own.GetWidth(), cut);
         return Image.CreateFromData(size, size, false, Image.Format.Rgba8, rgba);
     }
 

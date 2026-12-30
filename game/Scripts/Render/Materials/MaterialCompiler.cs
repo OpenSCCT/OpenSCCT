@@ -696,18 +696,23 @@ public sealed partial class MaterialCompiler
         return Pack.MipLevels(texture) is not int levels || levels > 1;
     }
 
+    // A cosmetic camo is named "<skin>+<pattern>": it keeps the heat and EMF textures of the skin it repaints.
+    private static string? BaseName(MaterialEntry entry) =>
+        entry.Name is { } full && full.IndexOf('+') is var split and > 0 ? full[..split] : entry.Name;
+
+    /// <summary>The pack's heat and EMF textures for a material, or null when it has none.</summary>
+    internal VisionTextures? VisionOf(MaterialEntry entry) => VisionLookup switch
+    {
+        VisionLookup.SkinBase => Pack?.VisionOfModifierName(entry.Source) ?? Pack?.VisionOfSkin(BaseName(entry)),
+        VisionLookup.ModifierName => Pack?.VisionOfModifierName(entry.Name),
+        _ => Pack?.VisionOf(entry.Source),
+    };
+
     /// <summary>The heat and EMF textures of <paramref name="entry"/>'s vision modifiers, or its own masks.</summary>
     private void ApplyVision(ShaderMaterial material, MaterialEntry entry)
     {
-        string? baseName = entry.Name is { } full && full.IndexOf('+') is var split and > 0 ? full[..split] : entry.Name;
-        VisionTextures? vision = VisionLookup switch
-        {
-            // A cosmetic camo is named "<skin>+<pattern>": it keeps the heat and EMF textures of the skin it repaints.
-            VisionLookup.SkinBase => Pack?.VisionOfModifierName(entry.Source)
-                ?? Pack?.VisionOfSkin(baseName),
-            VisionLookup.ModifierName => Pack?.VisionOfModifierName(entry.Name),
-            _ => Pack?.VisionOf(entry.Source),
-        };
+        string? baseName = BaseName(entry);
+        VisionTextures? vision = VisionOf(entry);
         if (vision is null && baseName is { } name && OwnVision?.Invoke(name) is { } masks)
         {
             ApplyVision(material, masks);
