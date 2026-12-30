@@ -69,9 +69,9 @@ public partial class SPlayerController
             fLastBerserkTime = now;
             eventChangeState(WNAME_s_Berserk360);
         }
-        else
+        else if (!FindPawnToElbowShotAndGoForIt(true))
         {
-            FindPawnToElbowShotAndGoForIt(true);
+            TrySelectPs2Modem();
         }
 
         return false;

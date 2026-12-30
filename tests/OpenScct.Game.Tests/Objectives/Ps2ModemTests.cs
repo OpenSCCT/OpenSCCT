@@ -4,6 +4,7 @@ using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Core.Uc;
 using OpenScct.Game.Equipment;
+using OpenScct.Game.Objectives;
 using OpenScct.Game.SBase;
 using OpenScct.Physics.Collision;
 using Xunit;
@@ -84,6 +85,39 @@ public sealed class Ps2ModemTests
         s.World.Run(1.1f);
         Assert.True(s.Objective.ObjectiveTaken);
         Assert.True(modem.bDeleteMe);
+    }
+
+    [Fact]
+    public void Near_a_target_the_spy_is_told_to_select_then_to_place_the_modem()
+    {
+        Scene s = Make();
+        var spy = (SPawnAttaque)s.Spy.Pawn!;
+        spy.SelectedGadget = null;
+        s.Gadget.WhyCantUse = 7;
+        Assert.Equal(Ps2ModemStep.Select, s.Spy.NextModemStep());
+        Assert.True(s.Spy.TrySelectPs2Modem());
+        Assert.Same(s.Gadget, spy.SelectedGadget);
+        Assert.False(s.Spy.TrySelectPs2Modem()); // the key is free again
+        Assert.Equal(Ps2ModemStep.Place, s.Spy.NextModemStep());
+        s.Spy.Rotation = new FRotator(0, 32768, 0);
+        Assert.Equal(Ps2ModemStep.FaceWall, s.Spy.NextModemStep());
+        Assert.Equal(7, s.Gadget.WhyCantUse); // asking changes nothing
+        s.Spy.Rotation = default;
+
+        FVector at = spy.Location;
+        spy.Location = at - new FVector(1000f, 0f, 0f);
+        Assert.Equal(Ps2ModemStep.None, s.Spy.NextModemStep());
+        spy.Location = at;
+        s.Target.eventLock();
+        Assert.Equal(Ps2ModemStep.None, s.Spy.NextModemStep());
+        s.Target.eventUnLock();
+        int health = spy.Health;
+        spy.Health = 0;
+        Assert.Equal(Ps2ModemStep.None, s.Spy.NextModemStep());
+        spy.Health = health;
+        Plant(s);
+        s.Gadget.Charge = 1;
+        Assert.Equal(Ps2ModemStep.None, s.Spy.NextModemStep());
     }
 
     [Fact]

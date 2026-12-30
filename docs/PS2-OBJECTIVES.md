@@ -26,6 +26,13 @@ The retained `nd133_1mesh` asset contains the original PS2-authored skeleton and
 
 On PS2 maps, the spy selects the Modem gadget and places it against nearby world geometry inside an active bomb target. Placement checks the source range, target cylinder, lock state, console visibility, refire delay, and existing modem. One charge is available; refilling restores that charge.
 
+The modem has no slot key. It is reached by cycling (5 and 6 or the mouse wheel by default). OpenSCCT adds two things for a living spy near an active target that has no modem yet:
+
+- **A line on the HUD.** It names the key or controller button that selects the modem. Once the modem is selected, it names the button that places it. When there is no usable wall in front, it says to face a wall close to the target.
+- **The Use key selects the modem.** Every other use of the key comes first: a grab, a pipe, a hack, the interaction menu, a wake-up or an elbow. The selection goes to the server like any other (`ServerSelectedGadget`). Placement stays on the gadget button.
+
+Only Sabotage and Story give a spy the modem (`Loadouts.IsBombMode`). Neutralization and Extraction do not. The PS2 ports often come as one map for each mode: Mount Hospital is `MHO05P` for Neutralization, `MHO05EP` for Extraction and `MHO05SP` for Sabotage.
+
 The placed modem uses the recovered PS2 mesh, has one hit point, and starts the target's capture timer. Mercenaries can shoot it or remove it. Interrupted capture retains elapsed whole seconds. Destruction uses the recovered three-emitter smoke/flash preset and map-local textures.
 
 The active beep uses the retail `Armes_impacts.Armes.ProxMine_ACTI_1` asset, identified through the same source mine class/default reference. This is a documented compatibility audio alias; exact PS2 PCM identity is not asserted for that beep.

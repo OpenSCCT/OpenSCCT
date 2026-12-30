@@ -200,6 +200,7 @@ public sealed class HudSimReader : IHudSource
             s.EnergyLevelMax = spy.EnergyLevelMax;
             s.CloakEngaged = SpyCloak.IsEngaged(spy);
             s.RemoteHack = ReadRemoteHack(pc, spy);
+            s.Modem = pc.NextModemStep();
         }
 
         s.LaserOn = pawn is SPAWNDEFENSE { TorcheLaser: { bInUse: true } };

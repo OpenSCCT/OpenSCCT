@@ -354,6 +354,34 @@ public static class PawnInventory
         }
     }
 
+    /// <summary>
+    /// Selects one carried gadget at once (OpenSCCT: the PS2 modem has no slot key). It goes to the server as every other
+    /// selection does. False when it is selected already or may not be now.
+    /// </summary>
+    internal static bool SelectCarried(SBasePawn Pawn, SGadget gadget)
+    {
+        if (Pawn.Health <= 0 || ReferenceEquals(Pawn.SelectedGadget, gadget) || !IsSelectable(gadget) || SelectionRefused(Pawn, true)) return false;
+        int slot = 0;
+        SGadget? g = Pawn.MyGadget;
+        for (; g is not null && !ReferenceEquals(g, gadget); g = g.MyGadget)
+        {
+            if (IsSelectable(g)) slot++;
+        }
+
+        if (g is null) return false;
+        Pawn.SelectedGadget?.Unload();
+        Pawn.SelectedGadget = gadget;
+        SendSelection(Pawn);
+        gadget.Load();
+        if (Pawn.Controller is PlayerController { myHUD: { } hud })
+        {
+            hud.bGadgetJustSelected = true;
+            hud.LastSwitchGadget = slot;
+        }
+
+        return true;
+    }
+
     private static void SendSelection(SBasePawn pawn)
     {
         if (pawn.Role < ENetRole.ROLE_Authority && pawn.Controller is PlayerController pc &&

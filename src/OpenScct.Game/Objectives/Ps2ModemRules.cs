@@ -1,3 +1,4 @@
+using System;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Equipment;
@@ -6,44 +7,120 @@ using OpenScct.Physics.Collision;
 
 namespace OpenScct.Game.Objectives;
 
+/// <summary>What a spy near a bomb target can do next with the modem (OpenSCCT's HUD line and Use key).</summary>
+public enum Ps2ModemStep : byte
+{
+    None,
+
+    /// <summary>The modem is carried and not selected.</summary>
+    Select,
+
+    /// <summary>The wall in front is right: the gadget button places it.</summary>
+    Place,
+
+    /// <summary>It is selected. There is no wall of the target in front.</summary>
+    FaceWall,
+}
+
 /// <summary>The original surface placement checks (PS2 natives 1315/1316, 0x43FAA0/0x43FE90).</summary>
 public static class Ps2ModemRules
 {
     public readonly record struct Placement(SBombTargetObjectiveTrigger Target, FVector Location, FRotator Rotation);
 
+    /// <summary>How far the placement check looks for a wall (uu). A spy this far outside a target can still reach it.</summary>
+    private const float Reach = 100f;
+
     public static bool Probe(SGadBomb gadget, out Placement placement)
     {
+        int reason = Check(gadget, out placement, out SBombTargetObjectiveTrigger? target);
+        if (target is not null) gadget.BombTrigger = target;
+        if (reason < 0) return true;
+        gadget.WhyCantUse = reason;
+        return false;
+    }
+
+    /// <summary>The modem the pawn carries, or null.</summary>
+    public static SGadBomb? Carried(SBasePawn pawn)
+    {
+        for (SGadget? g = pawn.MyGadget; g is not null; g = g.MyGadget)
+            if (g is SGadBomb { bDeleteMe: false } modem) return PawnInventory.IsPs2Modem(modem) ? modem : null;
+        return null;
+    }
+
+    /// <summary>
+    /// The next step for a living spy with a charged modem at a target that can take one. Changes nothing, so the HUD
+    /// may ask in every frame.
+    /// </summary>
+    public static Ps2ModemStep NextStep(SPawnAttaque spy)
+    {
+        if (spy is not { Health: > 0, bDeleteMe: false } || Carried(spy) is not { Charge: >= 1 } modem || !IsNearOpenTarget(spy))
+            return Ps2ModemStep.None;
+        if (!ReferenceEquals(spy.SelectedGadget, modem)) return Ps2ModemStep.Select;
+        return Check(modem, out _, out _) switch
+        {
+            < 0 => Ps2ModemStep.Place,
+            1 or 2 or 3 => Ps2ModemStep.FaceWall,
+            // Another target's wall, a roll, or the pause after the last one: nothing to say.
+            _ => Ps2ModemStep.None,
+        };
+    }
+
+    private static bool IsNearOpenTarget(SBasePawn pawn)
+    {
+        foreach (SBombTargetObjectiveTrigger target in pawn.XLevel.AllActors<SBombTargetObjectiveTrigger>())
+        {
+            if (!target.bPS2Objective || target.bDeleteMe || !target.bActive || target.bLocked || target.Objective is { ObjectiveTaken: true }) continue;
+            FVector d = pawn.Location - target.Location;
+            float across = target.Ps2TargetRadius + Reach;
+            if (d.X * d.X + d.Y * d.Y < across * across && MathF.Abs(d.Z) < target.Ps2TargetHeight + Reach && !HasModem(target)) return true;
+        }
+
+        return false;
+    }
+
+    // A client's copy of a modem does not name its target: it is known by where it hangs.
+    private static bool HasModem(SBombTargetObjectiveTrigger target)
+    {
+        foreach (Ps2Modem modem in target.XLevel.AllActors<Ps2Modem>())
+            if (!modem.bDeleteMe && (ReferenceEquals(modem.Target, target) || modem.Target is null && target.Ps2Contains(modem.Location))) return true;
+        return false;
+    }
+
+    /// <summary>-1 when the modem can be placed, else why not (SGadget.WhyCantUse), with the target the wall belongs to.</summary>
+    private static int Check(SGadBomb gadget, out Placement placement, out SBombTargetObjectiveTrigger? at)
+    {
         placement = default;
+        at = null;
         if (gadget.OwnerPawn is not { Health: > 0 } pawn || pawn.Physics != EPhysics.PHYS_Walking ||
             pawn.sAction is >= SBasePawn.SA_ROLLING and <= SBasePawn.SA_ROLL_LAND)
-            return Fail(gadget, 6);
+            return 6;
         if (gadget.Charge < 1 || gadget.Level.TimeSeconds - gadget.LastUsed < gadget.RefireRate)
-            return Fail(gadget, 0);
+            return 0;
 
         // The original uses the owner's view axes. OpenSCCT keeps the camera
         // pitch on the controller, whereas the upright pawn keeps its body yaw.
         FRotator view = pawn.Controller?.Rotation ?? pawn.Rotation;
         view.GetAxes(out FVector x, out _, out FVector z);
         FVector start = pawn.Location + z * (pawn.EyeHeight * .5f);
-        if (!GadgetWorld.Line(pawn, start + x * 100f, start, ETraceFlags.TRACE_AllColliding, out FCheckResult hit) ||
-            !GadgetWorld.IsWorldGeometry(hit.Actor)) return Fail(gadget, 1);
+        if (!GadgetWorld.Line(pawn, start + x * Reach, start, ETraceFlags.TRACE_AllColliding, out FCheckResult hit) ||
+            !GadgetWorld.IsWorldGeometry(hit.Actor)) return 1;
 
         foreach (SBombTargetObjectiveTrigger target in gadget.XLevel.AllActors<SBombTargetObjectiveTrigger>())
         {
             if (!target.bPS2Objective || !target.Ps2Contains(hit.Location) ||
                 (!target.bActive && target.Objective is not { ObjectiveTaken: true })) continue;
-            gadget.BombTrigger = target;
-            if (target.bLocked) return Fail(gadget, 4);
-            if (target.Objective is { ObjectiveTaken: true }) return Fail(gadget, 5);
+            at = target;
+            if (target.bLocked) return 4;
+            if (target.Objective is { ObjectiveTaken: true }) return 5;
             foreach (Ps2Modem modem in gadget.XLevel.AllActors<Ps2Modem>())
-                if (!modem.bDeleteMe && ReferenceEquals(modem.Target, target)) return Fail(gadget, 4);
+                if (!modem.bDeleteMe && ReferenceEquals(modem.Target, target)) return 4;
             if (target.Ps2Computer is not { bDeleteMe: false } console ||
                 (GadgetWorld.Line(pawn, console.Location, hit.Location, (ETraceFlags)0x496, out FCheckResult sight) &&
-                 !ReferenceEquals(sight.Actor, console))) return Fail(gadget, 3);
+                 !ReferenceEquals(sight.Actor, console))) return 3;
             placement = new Placement(target, hit.Location, hit.Normal.Rotation());
-            return true;
+            return -1;
         }
-        return Fail(gadget, 2);
+        return 2;
     }
 
     public static bool TryPlace(SGadBomb gadget)
@@ -62,6 +139,4 @@ public static class Ps2ModemRules
         gadget.Charge--;
         return true;
     }
-
-    private static bool Fail(SGadBomb gadget, int reason) { gadget.WhyCantUse = reason; return false; }
 }

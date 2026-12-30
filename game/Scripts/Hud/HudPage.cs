@@ -44,6 +44,9 @@ public sealed class HudOptions
     /// <summary>The name of the key a command is bound to in the player's layout (for the key tokens of page texts), or null.</summary>
     public Func<string, string?>? KeyName { get; set; }
 
+    /// <summary>The name of the controller button for a command while a controller is in use, or null.</summary>
+    public Func<string, string?>? PadName { get; set; }
+
     /// <summary>The active input layout, including changes made during the round.</summary>
     public Func<InputBindings?>? CurrentBindings { get; set; }
 }

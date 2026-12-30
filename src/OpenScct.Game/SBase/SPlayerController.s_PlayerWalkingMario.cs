@@ -126,7 +126,8 @@ public partial class SPlayerController
                 if (!pawn.bIsRolling)
                 {
                     _ = hooks.UseSearch(self, 0, bCantRollCuzColl) || hooks.UseSearch(self, 1, bCantRollCuzColl) ||
-                        hooks.UseSearch(self, 2, bCantRollCuzColl) || self.TryRemoteHack() || InteractionMenuRules.DoInteraction(self, self.eventCanInteract());
+                        hooks.UseSearch(self, 2, bCantRollCuzColl) || self.TryRemoteHack() || InteractionMenuRules.DoInteraction(self, self.eventCanInteract()) ||
+                        self.TrySelectPs2Modem();
                 }
             }
             else if (self.bToggleBTW == 1)

@@ -355,6 +355,9 @@ public sealed class HudSnapshot
 
     public HudRemoteHack? RemoteHack { get; set; }
 
+    /// <summary>What to do next with the modem at a PS2 bomb target.</summary>
+    public OpenScct.Game.Objectives.Ps2ModemStep Modem { get; set; }
+
     // Vision
     /// <summary>PlayerController.RendMap (34 night, 36 thermal, 37 motion, 38 EMF...).</summary>
     public int VisionMode { get; set; }
@@ -502,6 +505,7 @@ public sealed class HudSnapshot
         EnergyLevelMax = 0;
         CloakEngaged = false;
         RemoteHack = null;
+        Modem = default;
         FastSpeed = true;
         HasWeapon = false;
         ActiveWeaponName = "";

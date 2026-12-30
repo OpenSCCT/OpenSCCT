@@ -53,6 +53,7 @@ public static class PlayHud
         }
 
         hud.Options.KeyName = command => HudCommands.KeyOf(input?.Bindings, command) is { } key ? hud.Assets?.KeyDisplayName(key) ?? key : null;
+        hud.Options.PadName = command => OpenScctGame.Options.GamepadInput.NameOf(command, merc: hud.Snapshot.Side == HudSide.Merc);
         hud.MapName = () => session.Client.Map?.Name ?? session.Settings.Map;
         hud.Options.CurrentBindings = () => input?.Bindings;
 

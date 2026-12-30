@@ -105,6 +105,44 @@ public partial class GamepadInput : Node
     /// <summary>True while a controller drives a player (this frame or the last): the menus leave its buttons alone.</summary>
     public static bool Driving => s_drivenFrame != ulong.MaxValue && Engine.GetProcessFrames() - s_drivenFrame <= 1;
 
+    /// <summary>True after the last input came from a controller. A mouse or a key ends it.</summary>
+    public static bool InUse { get; private set; }
+
+    public override void _Input(InputEvent @event) => InUse = OpenScctGame.UI.LightTopBar.FromPad(@event, InUse);
+
+    /// <summary>
+    /// The controller button bound to a layout command ("bUsing", "AltFire") on the side, or null while the keyboard
+    /// is in use or no button does it.
+    /// </summary>
+    public static string? NameOf(string command, bool merc) =>
+        InUse && SettingsStore.Current is { Pad: { Enabled: true, Binds: true } } settings ? NameOf(settings, command, merc) : null;
+
+    internal static string? NameOf(GameSettings settings, string command, bool merc)
+    {
+        string[] actions = command switch
+        {
+            "bUsing" => ["Action:use", "bUsing"],
+            "AltFire" => [merc ? PadSettings.MercGadgetAction : PadSettings.SpyGadgetAction, "Action:altfire", "bAltFire", "AltFire"],
+            _ => ["Action:" + command, command],
+        };
+        Dictionary<string, string> buttons = settings.Pad.ButtonsOf(merc);
+        LookSettings look = settings.LookOf(merc, pad: true);
+        foreach (string action in actions)
+        {
+            foreach (string control in PadSettings.Controls)
+            {
+                if (buttons.TryGetValue(control, out string? bound) && bound == action)
+                {
+                    // The names the bindings page shows.
+                    return string.Join(" + ", control.Split('+').Select(part => part.EndsWith(":Hold", StringComparison.Ordinal)
+                        ? "Hold " + look.PhysicalControl(part[..^5]) : look.PhysicalControl(part))).Replace("Dpad", "D-pad ", StringComparison.Ordinal);
+                }
+            }
+        }
+
+        return null;
+    }
+
     public override void _Process(double delta)
     {
         int previousDevice = Device;

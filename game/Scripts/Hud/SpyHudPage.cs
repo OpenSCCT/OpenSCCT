@@ -1,4 +1,5 @@
 using Godot;
+using OpenScct.Game.Objectives;
 using OpenScct.Provenance;
 using OpenScctGame.Hud.Magma;
 
@@ -126,6 +127,8 @@ public sealed class SpyHudPage : HudPage
             DrawRemoteHack(hack, anchor);
         }
 
+        DrawModem(s.Modem, anchor);
+
         if (s.Gadget is not { MineHackPercent: > 0 } gadget) return;
         ExtraText("MineHack/Label", "Hacking mine", new Rect4(260f, 271f, 380f, 286f), anchor,
             MagmaAlign.Center, HudK.SpyColour);
@@ -152,6 +155,26 @@ public sealed class SpyHudPage : HudPage
         if (hack is { Running: true, Percent: >= 0 })
         {
             ProgressBar("RemoteHack", new Vector2(276f, 414f), 88f, hack.Percent / 100f, anchor, HudK.SpyColour);
+        }
+    }
+
+    /// <summary>At a PS2 bomb target: how to select the modem, how to place it, or where to stand for it.</summary>
+    private void DrawModem(Ps2ModemStep step, MagmaAnchor anchor)
+    {
+        string text = step switch
+        {
+            Ps2ModemStep.Select => Bound("bUsing", "Shift") + "Select modem",
+            Ps2ModemStep.Place => Bound("AltFire", "RightMouse") + "Place modem",
+            Ps2ModemStep.FaceWall => "Face a wall close to the target",
+            _ => "",
+        };
+        // Above the line of the hack from a distance.
+        ExtraText("Modem/Label", text, new Rect4(160f, 368f, 480f, 383f), anchor, MagmaAlign.Center, HudK.SpyColour);
+
+        string Bound(string command, string stockKey)
+        {
+            string key = Options.PadName?.Invoke(command) ?? (Options.KeyName is { } name ? name(command) ?? "" : Assets.KeyDisplayName(stockKey));
+            return key.Length > 0 ? key + " - " : "";
         }
     }
 
