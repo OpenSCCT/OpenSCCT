@@ -142,7 +142,7 @@ public sealed partial class MercAi
         MoveTo(_smokeExit, now, ref plan, sneak: false, penalty: KeepToNear);
         if (OpeningWay) return true;
         if ((_target ?? _investigating) is { } seen &&
-            MercSmokeTactics.LastSeenShot(World, AiSight.Eye(Pawn), seen, now, out FVector remembered))
+            SmokeShot(seen, now, out FVector remembered))
         {
             float spread = Spread(now, 3f);
             Aim(remembered, ref plan);
@@ -176,7 +176,7 @@ public sealed partial class MercAi
             if (OpeningWay) return;
         }
 
-        if (MercSmokeTactics.LastSeenShot(World, eye, c, now, out FVector remembered))
+        if (SmokeShot(c, now, out FVector remembered))
         {
             float spread = Spread(now, 3f);
             Aim(remembered, ref plan);

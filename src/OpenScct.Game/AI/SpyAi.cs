@@ -674,9 +674,9 @@ public sealed partial class SpyAi : AiBrain
     }
 
     /// <summary>What the host's traits add to going for the objectives, and to going for the mercs.</summary>
-    private float ObjectiveLean => 0.25f * Traits.Lean(AiTrait.Objective);
+    internal float ObjectiveLean => 0.25f * Traits.Lean(AiTrait.Objective);
 
-    private float HuntLean => 0.25f * Traits.Lean(AiTrait.Hunting);
+    internal float HuntLean => 0.25f * Traits.Lean(AiTrait.Hunting);
 
     /// <summary>Another merc than <paramref name="target"/> has the spy in his eyes.</summary>
     internal bool CaughtByAnother(Pawn target) =>

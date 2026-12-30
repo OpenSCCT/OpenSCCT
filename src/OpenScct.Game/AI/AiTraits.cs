@@ -207,9 +207,15 @@ public readonly record struct AiTraits
         if (this[AiTrait.Gadgets] is { } gadgets) d = d with { GadgetUse = Between(gadgets, AiK.MinGadgetUse, k => k.GadgetUse) };
         if (this[AiTrait.Stealth] is { } stealth) d = d with { Stealth = Between(stealth, 0.05f, k => k.Stealth) };
         if (this[AiTrait.CloseCombat] is { } close) d = d with { MeleeUse = Between(close, 0f, k => k.MeleeUse) };
+        // The leanings weigh the choices by 0.1 to 0.35. An Easy bot's own noise of 0.35 would hide what the host asked for.
+        if (LeansChoices) d = d with { DecisionNoise = MathF.Min(d.DecisionNoise, AiK.SetDecisionNoise) };
         if (this[AiTrait.Patience] is not null) d = d with { SearchSeconds = d.SearchSeconds * Factor(AiTrait.Patience) };
         return d;
     }
+
+    /// <summary>A trait that leans the bot's choices one way or the other is set, off the middle.</summary>
+    private bool LeansChoices => Lean(AiTrait.Aggression) != 0f || Lean(AiTrait.Caution) != 0f || Lean(AiTrait.Curiosity) != 0f ||
+        Lean(AiTrait.Objective) != 0f || Lean(AiTrait.Hunting) != 0f || Lean(AiTrait.Holding) != 0f || Lean(AiTrait.Composure) != 0f;
 
     /// <summary>The leanings of <paramref name="p"/> with the traits set here in place of the style's.</summary>
     internal AiPersonality Apply(AiPersonality p)

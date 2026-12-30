@@ -307,7 +307,7 @@ public sealed partial class MercAi : AiBrain
         {
             bool smoke = World.SmokeBetween(AiSight.Eye(Pawn), c.Position);
             if (((c.Visible && c.Confirmed && !smoke) ||
-                MercSmokeTactics.LastSeenShot(World, AiSight.Eye(Pawn), c, now, out _, Difficulty.UsesGadgets ? 7f : 2.5f)) &&
+                SmokeShot(c, now, out _, Difficulty.UsesGadgets ? 7f : 2.5f)) &&
                 (c.Position - Pawn.Location).Size() < EngageRange)
             {
                 // The nearest, one on his feet before one on the floor.
@@ -920,6 +920,10 @@ public sealed partial class MercAi : AiBrain
         {
             plan.Keys.BT_Up = 1;
         }
+        else if (Presses(c, range, ref plan))
+        {
+            // His nature decides the distance.
+        }
         else if (range < (LastLife ? LastLifeBackOff : AiK.EngageBackOff) * (1f + (.4f * Traits.Lean(AiTrait.Caution))) && range > MercAiK.PointBlank && c.BodyVisible && (c.Velocity | (Pawn.Location - c.Position)) > 0f)
         {
             plan.Keys.BT_Down = 1;
@@ -1043,14 +1047,14 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
-        if (now - _burstStart < AiK.BurstSeconds * Bot.Personality.Burst)
+        if (now - _burstStart < AiK.BurstSeconds * Bot.Personality.Burst * FightBurst)
         {
             plan.Keys.bFire = 1;
             return;
         }
 
         _burstStart = -1f;
-        _pauseUntil = now + AiK.BurstPause * Bot.Personality.Tempo * (Difficulty.Skill >= AiSkill.Hard ? 0.7f : 1.2f);
+        _pauseUntil = now + AiK.BurstPause * Bot.Personality.Tempo * FightPause * (Difficulty.Skill >= AiSkill.Hard ? 0.7f : 1.2f);
     }
 
     /// <summary>
@@ -1320,7 +1324,7 @@ public sealed partial class MercAi : AiBrain
         if (now >= _meleeRollAt)
         {
             _meleeRollAt = now + AiK.MeleeRollSeconds;
-            _meleeWanted = Bot.Random.FRand() < Difficulty.MeleeUse;
+            _meleeWanted = Bot.Random.FRand() < Difficulty.MeleeUse * FightMelee;
         }
 
         // Use needs a fresh press (the edge of BT_UseJusteAppuye): released for a moment between two. A strike whose
@@ -1722,7 +1726,7 @@ public sealed partial class MercAi : AiBrain
         }
 
         bool smokeShot = _target is { } target &&
-            MercSmokeTactics.LastSeenShot(World, AiSight.Eye(Pawn), target, now, out _, 7f);
+            SmokeShot(target, now, out _, 7f);
         if (Pawn is SPAWNDEFENSE { TorcheLaser: { } laser } && now - _torchAt > .5f)
         {
             bool wantLaser = smokeShot && LaserAllowed;

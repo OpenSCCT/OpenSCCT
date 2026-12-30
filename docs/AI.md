@@ -1262,26 +1262,30 @@ skill and play style. A bot without any plays by those alone. No trait gives a b
 Skill traits run through the presets of the table above: Easy at 25, Normal at 50, Hard at 75 and Expert at 100, in between in
 proportion. For the others 50 is the usual play. "Factor" goes from a half at 0 to double at 100.
 
+A leaning off the middle (aggression, caution, nerve, curiosity, objectives, hunting, roam or hold) also limits the noise in
+the bot's choices to 0.08. The leanings weigh those choices by 0.1 to 0.35. An Easy bot's own noise of 0.35 would hide them.
+`AiTraitEffectTests` compares 0 with 100 for every trait and side.
+
 | Trait | Spies | Mercs |
 |---|---|---|
 | Aim | aim error, settling and lead of throws and shots | the same, and how well he fires at a spy who vanished |
 | Reaction | reaction time, turning speed, how often it thinks | the same |
 | Awareness | sight range and angle, light it needs, hearing, memory | the same |
-| Aggression | taking on a merc | chasing, pressing, shorter stays, wild fire |
+| Aggression | taking on a merc | chasing, shorter stays, wild fire. In a fight: closing in to 320 uu while firing, longer bursts, shorter pauses, more strikes and charges |
 | Patience | how long it hides and keeps away | time at a post, length of a search |
-| Caution | how much it risks (`Nerve`) | distance in a fight, chasing less, no charge from 80 up |
+| Caution | how much it risks (`Nerve`) | distance in a fight (gives ground below 900 uu at 100), longer pauses, fewer strikes, chasing less, no charge from 80 up |
 | Nerve under fire | goes on hacking when hit, or breaks off | aim within 1.5 s of a hit: up to twice the error, or 0.7 of it |
-| Teamwork | plays with team mates | the same, answering calls |
-| Curiosity | looking round, errands | the same, and going after noises |
-| Objective focus | hacks and objectives first, fewer errands | answers alarms, does not chase far from the objectives |
+| Teamwork | plays with team mates | the same, answering calls. Below 50 he goes his own way now and then, up to always at 25: he answers every alarm himself |
+| Curiosity | looking behind on a walk (4 times as often at 100, a quarter at 0), errands | errands, going after noises |
+| Objective focus | hacks and objectives first, fewer errands | sets off for an alarm in 0.2 s at 100 and 3.2 s at 0 after his reaction time, for a hack up to 4 s later below 50, does not chase far from the objectives |
 | Hunting | chances at mercs, shocks and grabs | going after a lost spy, chase distance, cutting off |
-| Roam or hold | | length of a stay, going back to the same post |
+| Roam or hold | | length of a stay (a quarter at 0, double at 100), going back to the same post |
 | Stealth | how much it keeps to the dark | |
-| Gadget use | how often | how often |
-| Vision modes | light at which it uses night vision, none at 0 | EMF sweeps, motion detection on guard, light on the torch, none at 0 |
+| Gadget use | how often | how often. A flare at a dark place: 2 % at 0, 60 % at 50, always at 100 |
+| Vision modes | light at which it uses night vision, none at 0 | EMF sweeps, motion detection on guard (12 % of the posts for an Expert, 48 % at 100), light on the torch, none at 0 |
 | Close combat | grabs and strikes | elbow and charge |
-| Mines | | traps wanted at an objective, time between them, none at 0 |
-| Blind fire | | shooting through cover and at a spy who is gone, none at 0 |
+| Mines | | traps wanted at an objective (one more or one less at the more objectives the farther from 50), time between them, none at 0 |
+| Blind fire | | shooting through cover, into smoke and at a spy who is gone, none at 0 |
 
 ## Customized bots
 

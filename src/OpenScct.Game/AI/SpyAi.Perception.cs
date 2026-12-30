@@ -52,7 +52,7 @@ public sealed partial class SpyAi
     /// </summary>
     private void WatchSurroundings(float now, ref AiPlan plan)
     {
-        if (Difficulty.Stealth < 0.3f || now < _attentionUntil || Bot.Gadgets.Active != SpyGadgetAct.None || InMelee) return;
+        if (Difficulty.Stealth < 0.3f && Traits.Lean(AiTrait.Curiosity) <= 0f || now < _attentionUntil || Bot.Gadgets.Active != SpyGadgetAct.None || InMelee) return;
         bool atScreen = Goal == GHack && Pc.IsInState(NAME_s_Computer_Use);
         bool waits = !plan.Keys.Moving && Pawn.Physics == EPhysics.PHYS_Walking && Goal is GEvade or GHide;
         if (atScreen || waits)
@@ -86,7 +86,7 @@ public sealed partial class SpyAi
         if (now >= _nextBack && now >= _backUntil && plan.Keys.BT_Up != 0 && StraightAhead() > 260f && World.FloorAlong(Feet, ahead, 420f))
         {
             _backUntil = now + 0.5f;
-            _nextBack = now + Bot.Random.RandRange(2.5f, 4.5f) / Difficulty.Stealth;
+            _nextBack = now + (Bot.Random.RandRange(2.5f, 4.5f) * LookBackFactor);
         }
 
         if (now >= _backUntil) return;
@@ -94,6 +94,19 @@ public sealed partial class SpyAi
         plan.MoveYaw = ahead;
         plan.Yaw = _backYaw;
         plan.Tolerance = 65536;
+    }
+
+    /// <summary>
+    /// The time between two looks behind, against the usual: a stealthy spy looks more often, and a curious one far more
+    /// often than one who minds nothing.
+    /// </summary>
+    internal float LookBackFactor
+    {
+        get
+        {
+            float curious = Traits.Factor(AiTrait.Curiosity);
+            return 1f / (SvmMath.Max(.3f, Difficulty.Stealth) * curious * curious);
+        }
     }
 
     private static readonly Name NAME_s_Computer_Use = new("s_Computer_Use");

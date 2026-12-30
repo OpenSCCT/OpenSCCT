@@ -89,6 +89,22 @@ public sealed partial class MercAi
     /// <summary>How readily he shoots at what he does not see: the skill's, or what the host set.</summary>
     private float BlindWill => Traits[AiTrait.BlindFire] is { } set ? AiTraits.Between(set, 0f, d => ThroughK.Willingness(d.Skill)) : ThroughK.Willingness(Difficulty.Skill);
 
+    /// <summary>
+    /// A shot at the body last seen where smoke has come up since, within <paramref name="maxAge"/> s: shorter the less he
+    /// likes to fire blind, and none at 0.
+    /// </summary>
+    private bool SmokeShot(AiContact c, float now, out FVector point, float maxAge = 2.5f)
+    {
+        point = default;
+        if (Traits[AiTrait.BlindFire] is { } set)
+        {
+            if (set == 0) return false;
+            maxAge *= SvmMath.Lerp(.25f, 1.25f, set / 100f);
+        }
+
+        return MercSmokeTactics.LastSeenShot(World, AiSight.Eye(Pawn), c, now, out point, maxAge);
+    }
+
     private int BlindValue => Traits[AiTrait.BlindFire] ?? 25 * ((int)Difficulty.Skill + 1);
 
     /// <summary>How well he reads a target's way, 0 to 1: the best mercs follow it, the worst fire where he was.</summary>
@@ -188,9 +204,16 @@ public sealed partial class MercAi
         _errorYaw = _errorPitch = 0f;
         float brave = 1f + (.25f * Traits.Lean(AiTrait.Aggression));
         int will = BlindValue;
+        if (will == 0)
+        {
+            // He takes his finger off at once.
+            _blindFor = null;
+            return false;
+        }
+
         // Where he has got to by now if he only kept on. Behind a corner or a crate he is not gone, he is out of sight.
         FVector by = c.Position + new FVector(c.Velocity.X, c.Velocity.Y, 0f) * BlindK.CoverSeconds;
-        if (will > 0 && World.LineOpen(eye, c.Position) && World.LineOpen(eye, by) && World.LineOpen(c.Position, by) &&
+        if (World.LineOpen(eye, c.Position) && World.LineOpen(eye, by) && World.LineOpen(c.Position, by) &&
             AiSight.InView(c.Position - eye, Pc.Rotation, Pc.FovAngle))
         {
             // The place is in plain view, and nobody is there.

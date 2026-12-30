@@ -312,13 +312,29 @@ public sealed partial class MercAi
 
     /// <summary>
     /// Fewer traps near the objective than wanted: two each while the bot's sector is one or two objectives, one each
-    /// over a wider sector, so the charges go round. One who likes traps wants one more, one who does not makes do with one.
+    /// over a wider sector, so the charges go round. The more a merc likes traps the more objectives get one more, and the
+    /// less he likes them the more get one less.
     /// </summary>
     private bool NeedsTrap(SObjectiveTrigger objective)
     {
+        return TrapsNear(objective.Location) < TrapsWanted(objective);
+    }
+
+    internal int TrapsWanted(SObjectiveTrigger objective)
+    {
         float likes = Traits.Lean(AiTrait.Traps);
-        int wanted = (_sector.Count <= 2 ? 2 : 1) + (likes > .3f ? 1 : 0);
-        return TrapsNear(objective.Location) < (likes < -.3f ? 1 : wanted);
+        // The same objective keeps its number for the whole life of the pawn.
+        float share = PatrolHash(objective);
+        return (_sector.Count <= 2 ? 2 : 1) + (likes > share ? 1 : likes < -share ? -1 : 0);
+    }
+
+    /// <summary>0 to 1, a number of this bot and the place alone.</summary>
+    private float PatrolHash(SObjectiveTrigger objective)
+    {
+        uint h = ((uint)(int)objective.Location.X * 73856093u) ^ ((uint)(int)objective.Location.Y * 19349663u) ^ ((uint)(int)objective.Location.Z * 83492791u) ^
+            ((uint)Bot.Index * 2654435761u);
+        h = (h ^ (h >> 15)) * 2246822519u;
+        return .1f + (.89f * (((h ^ (h >> 13)) & 0xFFFF) / 65535f));
     }
 
     private bool PlacesTraps => Difficulty.GadgetUse > 0f && Traits[AiTrait.Traps] != 0;

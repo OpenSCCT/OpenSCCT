@@ -25,6 +25,15 @@ public sealed partial class MercAi
     [Provenance(ProvenanceKind.Estimated, "Bot play choice: the least chance of a throw at a dark place he is searching")]
     private const float FlareLeastChance = 0.6f;
 
+    /// <summary>
+    /// The chance that he throws at a dark place he could throw at: never below <see cref="FlareLeastChance"/> by skill
+    /// alone. Gadget use set by hand runs from hardly ever over the usual to always.
+    /// </summary>
+    internal float FlareChance => Traits[AiTrait.Gadgets] is { } set
+        ? set < AiTraits.Middle ? SvmMath.Lerp(.02f, FlareLeastChance, set / (float)AiTraits.Middle)
+            : SvmMath.Lerp(FlareLeastChance, 1f, (set - AiTraits.Middle) / (float)AiTraits.Middle)
+        : MathF.Max(FlareLeastChance, Bot.Utility);
+
     private int _flarePhase;
     private float _flarePhaseAt = -100f, _flareNext = -100f, _flareGuardNext = -100f;
     private FVector _flareSpot;
@@ -50,7 +59,7 @@ public sealed partial class MercAi
                 !DarkPlace(now, out FVector spot) || !FlareAim(spot, launcher, out _)) return false;
             // Only a place he can throw at counts for the pause between two looks from a post.
             if (Goal == GGuard) _flareGuardNext = now + FlareGuardSeconds * Bot.Personality.Tempo;
-            if (Bot.Random.FRand() >= MathF.Max(FlareLeastChance, Bot.Utility))
+            if (Bot.Random.FRand() >= FlareChance)
             {
                 _flareNext = now + FlarePassSeconds;
                 return false;

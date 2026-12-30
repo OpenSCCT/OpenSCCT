@@ -11,7 +11,10 @@ namespace OpenScct.Game.AI;
 public sealed partial class MercAi
 {
     /// <summary>The chance of a roll for a frag at a contact: the gadget use, or more where grenades are what the host asked for.</summary>
-    internal float FragChance => FragsChosen && Difficulty.GadgetUse > 0f ? MathF.Max(Bot.Utility, AiK.FragOnlyChance) : Bot.Utility;
+    internal float FragChance => FragsChosen && Difficulty.GadgetUse > 0f ? MathF.Max(Bot.Utility, AiK.FragOnlyChance * FragWish) : Bot.Utility;
+
+    /// <summary>Gadget use set low by hand counts for grenades chosen for him as well.</summary>
+    private float FragWish => Traits[AiTrait.Gadgets] is { } set ? SvmMath.Min(1f, set / (float)AiTraits.Middle) : 1f;
 
     /// <summary>
     /// Frags are his only gadget because the host wanted that: chosen for this bot, or the one gadget the match allows

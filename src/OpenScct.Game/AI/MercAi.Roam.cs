@@ -31,7 +31,7 @@ public sealed partial class MercAi
         {
             PostsReached++;
             _roamTo = null;
-            _roamLookUntil = now + (1f + Bot.Random.FRand() * 1.5f) * Bot.Personality.Tempo * Traits.Factor(AiTrait.Holding);
+            _roamLookUntil = now + (1f + Bot.Random.FRand() * 1.5f) * Bot.Personality.Tempo * HoldFactor;
             _lookAt = now;
             return;
         }
@@ -73,7 +73,6 @@ public sealed partial class MercAi
         _roamGiveUpAt = now + 20f + walk / 100f;
         _roamed.Add(to);
         if (_roamed.Count > RoamMemory) _roamed.RemoveAt(0);
-        _guardTorch = Bot.Random.FRand() < Difficulty.GadgetUse;
-        _guardMotion = !_guardTorch && Bot.Random.FRand() < Difficulty.GadgetUse * Traits.Factor(AiTrait.Vision);
+        RollGuardLight();
     }
 }
