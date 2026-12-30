@@ -48,7 +48,9 @@ textures, so name its folder with `--install` for those two. Enhanced has a diff
   its plants so itself; the other maps use the same plants without the mark (`is_foliage` in `build.py`). A plant whose
   material the original marks as climbable stays solid.
 - **Fences.** A surface the original marks as climbable keeps the mark. A spy jumps on it, climbs over the top and lets go
-  on the far side.
+  on the far side. Many fences have a ledge along the top and no `FENCE` edge. There he takes the ledge and climbs on
+  from it, if there is room behind. On these maps he also reaches up to 16 uu further over a `FENCE` edge, because the
+  fences are up to 10 uu deep. Maps without `"climber": "round"` keep the original's rule for both.
 - **Windows and ropes.** The original draws the panes of its breakable windows and the ropes of its zip lines by itself.
   `fittings.py` adds both to the drawn files, also when the light is kept from an earlier build (`--lit`).
 - **Lighting.** The files hold no baked light, and the ambient colour of every zone is black. The placed lights are all

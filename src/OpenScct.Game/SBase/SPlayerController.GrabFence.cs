@@ -1,6 +1,7 @@
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Core.Uc;
+using OpenScct.Game.AI;
 using OpenScct.Game.Movement;
 using OpenScct.Provenance;
 
@@ -65,7 +66,7 @@ public partial class SPlayerController
     }
 
     [Uc("SBase.SPlayerController.OnFence")]
-    public class OnFence : UcActorState, IPlayerMove, IFenceTop, IMyNotifyLanded, ICanUseCam, ICanBeDropAttacked
+    public class OnFence : UcActorState, IPlayerMove, IFenceTop, ILedge, IMyNotifyLanded, ICanUseCam, ICanBeDropAttacked
     {
         public static readonly OnFence Instance = new(UcMeta.OnFence, null);
 
@@ -106,6 +107,19 @@ public partial class SPlayerController
                 pawn.ChangeEnumAction(SBasePawn.SA_TOPFENCE);
                 self.eventChangeState(MovementStateNames.OnTopFence);
             }
+        }
+
+        /// <summary>OpenSCCT: a ledge runs along the fence's top (Double Agent's maps): he hangs from it and climbs on from there.</summary>
+        public virtual void Ledge(SPlayerController self)
+        {
+            if (!self.IAmOnClient() || self.Player is AiViewport || self.SBPawn is not SPawnAttaque pawn)
+            {
+                return;
+            }
+
+            pawn.ChangeEnumAction(SBasePawn.SA_LEDGE_GRAB);
+            pawn.SendZipPToServer();
+            self.eventChangeState(MovementStateNames.GrabLedge);
         }
 
         /// <summary>Forward and Back climb at 120, Left and Right move along the fence, diagonals no faster; crouch lets go.</summary>

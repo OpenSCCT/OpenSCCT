@@ -118,4 +118,56 @@ public sealed class FenceTests
         Assert.True(StepUntil(rig, Crouch, MovementStateNames.s_PlayerWalkingSt0H, 300, seen, NoInput), Seen(seen));
         Assert.Contains(MovementStateNames.s_PlayerJump, seen);
     }
+
+    /// <summary>
+    /// Double Agent's fences have a ledge along the top and no FENCE edge. The spy goes over by the ledge where there is
+    /// room, stays on the wire where something stands behind it, and the original's maps keep their own rule.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    public void ALedgeAlongTheTopLeadsOver(bool round, bool wall, bool over)
+    {
+        CollisionDataBuilder b = Floor();
+        ushort mat = b.AddMaterial(0, CollisionMaterialFlags.Climbable);
+        b.AddBox(V(-500f, 100f, 0f), V(500f, 102f, 400f), mat);
+        if (wall) b.AddBox(V(-500f, 110f, 0f), V(500f, 300f, 900f));
+        else b.AddBox(V(-500f, 102f, 0f), V(500f, 500f, 300f));
+        TraversalDoc ges = Climber(round, Ge(0, GEKind.LG, V(-500f, 100f, 400f), V(500f, 100f, 400f)),
+            Ge(1, GEKind.LG, V(500f, 102f, 400f), V(-500f, 102f, 400f)));
+        PawnRig rig = GeRig(PawnTeam.Spy, b, ges, V(0f, -100f, 0f));
+        var seen = new List<Name>();
+        Assert.True(StepUntil(rig, Up, MovementStateNames.OnFence, 200, seen), Seen(seen));
+        for (int i = 0; i < 900 && rig.Pawn.Location.Y < 140f; i++)
+        {
+            rig.Step(Up);
+            if (seen.Count == 0 || seen[^1] != rig.Controller.GetStateName()) seen.Add(rig.Controller.GetStateName());
+        }
+
+        Assert.True(rig.Pawn.Location.Y > 102f == over, $"{Seen(seen)} at {rig.Pawn.Location}");
+        Assert.Equal(over, seen.Contains(MovementStateNames.OnLedge));
+        if (!over) Assert.Equal(MovementStateNames.OnFence, rig.Controller.GetStateName());
+    }
+
+    /// <summary>A FENCE edge on a fence 10 deep: the round climber reaches far enough over. The original's distance is kept elsewhere.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void ADeeperFenceIsCrossedOnMapsForARoundClimber(bool round, bool over)
+    {
+        CollisionDataBuilder b = Floor();
+        ushort mat = b.AddMaterial(0, CollisionMaterialFlags.Climbable);
+        b.AddBox(V(-500f, 100f, 0f), V(500f, 111f, FenceTop), mat);
+        PawnRig rig = GeRig(PawnTeam.Spy, b, Climber(round, Ge(0, GEKind.FENCE, V(-500f, 105f, FenceTop), V(500f, 105f, FenceTop))),
+            V(0f, -100f, 0f));
+        var seen = new List<Name>();
+        Assert.True(StepUntil(rig, Up, MovementStateNames.OnFence, 200, seen), Seen(seen));
+        Assert.True(StepUntil(rig, Up, MovementStateNames.OnTopFence, 400, seen) == over, Seen(seen));
+        if (!over) return;
+        Assert.True(StepUntil(rig, NoInput, MovementStateNames.OnFence, 400, seen), Seen(seen));
+        Assert.True(rig.Pawn.Location.Y > 111f, $"y {rig.Pawn.Location.Y}");
+    }
+
+    private static TraversalDoc Climber(bool round, params GERecord[] ges) => new("1.0", "test", ges) { RoundClimber = round };
 }

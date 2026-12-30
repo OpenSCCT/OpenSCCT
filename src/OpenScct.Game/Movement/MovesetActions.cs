@@ -391,7 +391,7 @@ public static class MovesetActions
                 return true;
             case SBasePawn.SA_TOPFENCE:
                 pawn.Acceleration = default;
-                RootMotion(pawn, L3, null, new FVector(SBasePawn.C_TOPFENCE_X, SBasePawn.C_TOPFENCE_Y, SBasePawn.C_TOPFENCE_Z), 32768);
+                RootMotion(pawn, L3, null, new FVector(MovementNatives.Driver(pawn)?.FenceCrossing(pawn) ?? SBasePawn.C_TOPFENCE_X, SBasePawn.C_TOPFENCE_Y, SBasePawn.C_TOPFENCE_Z), 32768);
                 Once(pawn, 0, "FencStAlCo0", T01, 1.5f);
                 return true;
 

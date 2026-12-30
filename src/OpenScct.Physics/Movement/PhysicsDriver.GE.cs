@@ -530,7 +530,7 @@ public sealed partial class PhysicsDriver
 
         // Hang.
         float hangLow = ReloadedLedgeTest && pc.bInWallJumpSalto ? K.GE.LedgeWindowLowSalto : K.GE.LedgeWindowLow;
-        if (!LedgeHangAllowed(p, sb, ge, c, n, hangLow, out FVector from, out FVector hang))
+        if (!LedgeHangAllowed(p, sb, ge, c, n, hangLow, K.GE.LedgeWindowHigh, out FVector from, out FVector hang))
         {
             return;
         }
@@ -542,8 +542,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>The hang rules of the ledge test before the clearance traces; gives the trace start and the hang spot.</summary>
-    private static bool LedgeHangAllowed(Pawn p, ISBasePawnPhysics sb, GERecord ge, FVector c, FVector n, float windowLow, out FVector from,
-        out FVector hang)
+    private static bool LedgeHangAllowed(Pawn p, ISBasePawnPhysics sb, GERecord ge, FVector c, FVector n, float windowLow, float windowHigh,
+        out FVector from, out FVector hang)
     {
         FVector loc = p.Location;
         FVector nh = new FVector(n.X, n.Y, 0f).SafeNormal();
@@ -554,7 +554,7 @@ public sealed partial class PhysicsDriver
         float hx = hang.X - loc.X;
         float hy = hang.Y - loc.Y;
         return endDist >= K.GE.LedgeEndMargin && p.Velocity.Z > K.GE.LedgeMinVelocityZ && refZ > hang.Z + windowLow &&
-               refZ < hang.Z + K.GE.LedgeWindowHigh && hx * hx + hy * hy < K.GE.LedgeDistSq;
+               refZ < hang.Z + windowHigh && hx * hx + hy * hy < K.GE.LedgeDistSq;
     }
 
     /// <summary>A clearance box trace (flags 0x2df) that hits nothing.</summary>
@@ -691,12 +691,7 @@ public sealed partial class PhysicsDriver
             return false;
         }
 
-        FVector box = K.GE.FenceTopBox;
-        FVector a = p.Location;
-        FVector b = a + new FVector(0f, 0f, K.GE.FenceTopUp);
-        FVector cc = b - n * K.GE.FenceTopOver;
-        FVector d = cc - new FVector(0f, 0f, K.GE.FenceTopDown);
-        if (!Clear(p, a, b, box) || !Clear(p, b, cc, box) || !Clear(p, cc, d, box))
+        if (FenceOver(p, n) == 0f)
         {
             return false;
         }
@@ -705,6 +700,72 @@ public sealed partial class PhysicsDriver
         pc.eventFenceTop(c + n * zone.X - new FVector(0f, 0f, zone.Z), Mask4((-n).Rotation()));
         return true;
     }
+
+    /// <summary>
+    /// How far over the fence top there is room for him: <see cref="K.GE.FenceTopOver"/>, or 0 when there is none. On maps
+    /// for a round climber (<see cref="GEIndex.RoundClimber"/>) up to <see cref="FenceDepth"/> more. OpenSCCT: Double
+    /// Agent's fences are up to 10 deep and its body is round. The box of this game would come down on the fence itself.
+    /// </summary>
+    private float FenceOver(Pawn p, FVector n)
+    {
+        FVector box = K.GE.FenceTopBox;
+        FVector a = p.Location;
+        FVector b = a + new FVector(0f, 0f, K.GE.FenceTopUp);
+        if (!Clear(p, a, b, box)) return 0f;
+        float most = K.GE.FenceTopOver + (GEs.RoundClimber ? FenceDepth : 0f);
+        for (float over = K.GE.FenceTopOver; over <= most; over += FenceDepthStep)
+        {
+            FVector cc = b - n * over;
+            if (!Clear(p, b, cc, box)) return 0f;
+            if (Clear(p, cc, cc - new FVector(0f, 0f, K.GE.FenceTopDown), box)) return over;
+        }
+
+        return 0f;
+    }
+
+    /// <summary>How far the move over a fence top takes him: the original's distance unless the fence is deeper (<see cref="FenceOver"/>).</summary>
+    public float FenceCrossing(Pawn Pawn)
+    {
+        NotNull(Pawn);
+        return GEs.RoundClimber && FenceOver(Pawn, -YawForward(Pawn.Rotation)) is > 0f and var over ? over : K.GE.FenceTopOver;
+    }
+
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the deepest fence of the converted Double Agent maps is 10 deep, and the far hold reaches 18 further than the original's")]
+    private const float FenceDepth = 16f, FenceDepthStep = 4f;
+
+    /// <summary>
+    /// The ledge along the top of the fence he climbs, on maps for a round climber (<see cref="GEIndex.RoundClimber"/>).
+    /// OpenSCCT: Double Agent gives most fences a ledge there and no FENCE edge. He takes it only where he can climb on
+    /// from it, and never near a FENCE edge, which has its own way over.
+    /// </summary>
+    private GERecord? LedgeOnFence(Pawn p, ISBasePawnPhysics sb)
+    {
+        FVector fwd = YawForward(p.Rotation);
+        FVector zone = sb.m_LedgeGrabArmsZone;
+        FVector hands = p.Location + fwd * zone.X + new FVector(0f, 0f, zone.Z);
+        GERecord? ledge = null;
+        float nearest = FenceLedgeReach;
+        foreach (GEHit found in SearchGEs(p, hands, FenceLedgeReach))
+        {
+            if (found.GE.Kind == GEKind.FENCE) return null;
+            if (found.GE.Kind != GEKind.LG || found.Distance >= nearest) continue;
+            FVector c = GEClosestPoint(found.GE, hands, out FVector dir);
+            FVector n = LedgeNormal(dir, fwd);
+            if ((fwd | n) >= K.GE.GrabFacing ||
+                !LedgeHangAllowed(p, sb, found.GE, c, n, K.GE.LedgeWindowLow, FenceLedgeAbove, out FVector from, out FVector hang) ||
+                !Clear(p, from, hang, K.LedgeClearanceExtent) ||
+                !CanExitLedge(Collision, p, hang, -n, found.GE, GEs, p.Level.GEActivationMask, _fenceHits, sb.m_LedgeGrabArmsRadius, K.Flags.Clearance)) continue;
+            ledge = found.GE;
+            nearest = found.Distance;
+        }
+
+        return ledge;
+    }
+
+    private readonly List<GEHit> _fenceHits = [];
+
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the climb ends 73 under the top of the wire, which is 44 above the hang from a ledge there")]
+    private const float FenceLedgeAbove = 48f, FenceLedgeReach = 52f;
 
     /// <summary>A rotator with every component masked to a multiple of 4.</summary>
     private static FRotator Mask4(FRotator r) => new(r.Pitch & ~3, r.Yaw & ~3, r.Roll & ~3);

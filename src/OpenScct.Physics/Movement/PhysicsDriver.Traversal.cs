@@ -1049,6 +1049,16 @@ public sealed partial class PhysicsDriver
                 return;
             }
         }
+        else if (GEs.RoundClimber && p.Acceleration.Z > 0f && pc is not null && IsControllingSide(p.Controller) && LedgeOnFence(p, sb) is { } ledge)
+        {
+            sb.ZipP1 = ledge.P0;
+            sb.ZipP2 = ledge.P1;
+            pc.eventLedge();
+            if (p.bDeleteMe || p.Physics != EPhysics.PHYS_OnVerticalPlane)
+            {
+                return;
+            }
+        }
 
         if (CheckFence(p, out FVector n, out _, target, out FVector face) == 1)
         {
