@@ -8,7 +8,7 @@ namespace OpenScct.Game.AI;
 
 // What a bot asks of its side, and the little it says about itself: help, healing, a refill, a boost, what it goes for,
 // that it comes, thanks (docs/AI.md, "What they ask for"). It asks only for what it knows itself. The words go to the
-// people of its side. The other bots answer without them.
+// people of its side, and to an enemy person who has tapped the bot. The other bots answer without them.
 public sealed partial class AiController
 {
     /// <summary>The words' own random numbers: the other choices of a seeded match keep theirs.</summary>
@@ -78,6 +78,24 @@ public sealed partial class AiController
             if (Words.FRand() < 0.35f + (0.5f * MathF.Min(1f, Teamwork))) Ask(AiRequest.Going, going!, going!.Location, going, null);
             else World.Teams[team].Requests.Add(this, AiRequest.Going, going!, now, said: false);
         }
+
+        if (!World.HumanListens(team)) SayGoingToTap(pawn, now);
+    }
+
+    private SObjectiveTrigger? _tapGoing;
+    private float _tapGoingNext = -100f;
+
+    /// <summary>
+    /// "Going for it" with only an enemy to read it. The side's list of requests does not hear of it: an entry there would
+    /// hold back what the bots ask of each other.
+    /// </summary>
+    private void SayGoingToTap(SBasePawn pawn, float now)
+    {
+        if (now < _tapGoingNext || TeamPlay.Goal != TeamGoal.None || !World.Teams[Team & 1].Requests.Quiet(now, AiK.TalkTeamSeconds) ||
+            !World.IsTapped(this) || GoesFor(pawn) is not { } going || ReferenceEquals(going, _tapGoing)) return;
+        _tapGoing = going;
+        _tapGoingNext = now + AiRequestK.Rest(AiRequest.Going);
+        if (Words.FRand() < 0.35f + (0.5f * MathF.Min(1f, Teamwork))) Write(Wording(AiRequest.Going, pawn, going.Location, going));
     }
 
     // ---- needs --------------------------------------------------------------------------------------------------------
@@ -206,20 +224,35 @@ public sealed partial class AiController
         bool heard = World.HumanListens(team);
         // The words of a climb that is under way come at once or never.
         bool move = kind is AiRequest.Boost or AiRequest.Hoist or AiRequest.Lift;
-        if (heard && !move && !board.Quiet(now, kind is AiRequest.Thanks ? AiRequestK.AnswerLineSeconds : AiRequestK.Urgent(kind) ? AiRequestK.UrgentLineSeconds : AiK.TalkTeamSeconds)) return false;
+        bool quiet = move || board.Quiet(now, kind is AiRequest.Thanks ? AiRequestK.AnswerLineSeconds : AiRequestK.Urgent(kind) ? AiRequestK.UrgentLineSeconds : AiK.TalkTeamSeconds);
+        if (heard && !quiet) return false;
         AiRequestBoard.Entry entry = board.Add(this, kind, about, now, heard);
         Requested[(int)kind]++;
         if (World.HelperFor(this, pawn, kind, about, now) is { } helper) entry.TakeBy(helper, now);
-        if (!heard) return true;
+        if (!heard)
+        {
+            // Only words for the enemy who tapped him, and no mark. A line that has to wait is dropped, so the bots ask each
+            // other at the same moments with him and without him.
+            if (!quiet || !World.IsTapped(this)) return true;
+            entry.Overheard = true;
+            Write(Wording(kind, pawn, at, objective));
+            return true;
+        }
+
+        Write(Wording(kind, pawn, at, objective));
+        if (mark is { } sign) World.Mark(this, sign, at);
+        return true;
+    }
+
+    private string Wording(AiRequest kind, SBasePawn pawn, FVector at, SObjectiveTrigger? objective)
+    {
         // Where he is he names as he sees it on his own screen, by the zone he stands in.
         string? place = World.PlaceName(at, kind == AiRequest.Boost ? null : pawn);
         bool spy = pawn is SPawnAttaque;
         string[] lines = kind == AiRequest.Going && objective is not null
             ? AiLines.ForGoing(objective, spy, pawn.CarriedFlag is not null)
             : kind == AiRequest.Fire && EnemyInSight() ? AiLines.ForFight(spy) : AiLines.For(kind, spy, objective is not null);
-        Write(AiLines.Fill(Pick(lines), place, objective is null ? null : World.ObjectiveName(objective)));
-        if (mark is { } sign) World.Mark(this, sign, at);
-        return true;
+        return AiLines.Fill(Pick(lines), place, objective is null ? null : World.ObjectiveName(objective));
     }
 
     private void Write(string line)
@@ -266,10 +299,10 @@ public sealed partial class AiController
         }
 
         foreach (AiRequestBoard.Entry e in board.Entries)
-            if (ReferenceEquals(e.Helper, this) && e.Said && !e.Answered && now - e.HelperSince >= AiRequestK.AnswerSeconds) open = e;
+            if (ReferenceEquals(e.Helper, this) && (e.Said || e.Overheard) && !e.Answered && now - e.HelperSince >= AiRequestK.AnswerSeconds) open = e;
         if (open is null) return;
         open.Answered = true;
-        if (now - open.HelperSince > AiRequestK.AnswerLateSeconds || !World.HumanListens(Team & 1) || !board.Quiet(now, AiRequestK.AnswerLineSeconds) ||
+        if (now - open.HelperSince > AiRequestK.AnswerLateSeconds || !World.HumanListens(Team & 1) && !World.IsTapped(this) || !board.Quiet(now, AiRequestK.AnswerLineSeconds) ||
             !board.MayAsk(this, AiRequest.Answer, board, now)) return;
         board.Add(this, AiRequest.Answer, board, now, said: true);
         Requested[(int)AiRequest.Answer]++;

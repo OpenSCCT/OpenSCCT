@@ -16,7 +16,8 @@ public static class ChatSpeech
     {
         ArgumentNullException.ThrowIfNull(entry);
         if (entry.Channel == ChatChannel.System || localId != 0 && entry.SenderId == localId) return;
-        Speak(ChatWords.Of(entry.SenderName, entry.Text, entry.Channel == ChatChannel.Team));
+        Speak(entry.Channel == ChatChannel.Hacked ? ChatWords.OfHacked(entry.SenderName, entry.Text)
+            : ChatWords.Of(entry.SenderName, entry.Text, entry.Channel == ChatChannel.Team));
     }
 
     public static void Speak(string words)

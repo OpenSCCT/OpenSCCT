@@ -7,10 +7,11 @@ namespace OpenScctGame.Chat;
 /// <summary>Maps authoritative server notices and player chat onto the shared transcript.</summary>
 public static class ChatNotifications
 {
-    public static void ReceiveChat(ChatTranscript transcript, ChatLine line, double now)
+    /// <param name="ownTeam">The local player's team. <see cref="ChatK.NoTeam"/> when he has none or it is not known.</param>
+    public static void ReceiveChat(ChatTranscript transcript, ChatLine line, double now, int ownTeam = ChatK.NoTeam)
     {
         bool server = line.SenderId == 0 && line.SenderTeam == ChatK.NoTeam;
-        transcript.Add(server ? ChatChannel.System : line.Scope == EChatScope.TeamSay ? ChatChannel.Team : ChatChannel.All,
+        transcript.Add(server ? ChatChannel.System : line.IsHackedFor(ownTeam) ? ChatChannel.Hacked : line.Scope == EChatScope.TeamSay ? ChatChannel.Team : ChatChannel.All,
             line.Text, line.SenderName, line.SenderId, line.SenderTeam, now);
     }
 

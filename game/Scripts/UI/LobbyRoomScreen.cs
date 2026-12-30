@@ -35,7 +35,7 @@ public partial class LobbyRoomScreen : MenuPage
         if (_shownMessages < 0 || !Options.AccessibilityView.Current.SpeakChat) return;
         string? own = session.Players.FirstOrDefault(p => p.IsLocal)?.Name;
         foreach (LobbyMessage m in messages.Skip(_shownMessages))
-            if (m.Sender is { } sender && sender != own) Chat.ChatSpeech.Speak(Chat.ChatWords.Of(sender, m.Text, m.TeamOnly));
+            if (m.Sender is { } sender && sender != own) Chat.ChatSpeech.Speak(m.Hacked ? Chat.ChatWords.OfHacked(sender, m.Text) : Chat.ChatWords.Of(sender, m.Text, m.TeamOnly));
     }
     private double _countdownEnd;
     private float _lastCountdown;

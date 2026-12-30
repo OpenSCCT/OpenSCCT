@@ -144,6 +144,9 @@ The rewrite's transport (docs/VOICE.md) sends every frame to the server, which f
   Each relay read revalidates the target, so a missed client clear cannot retain access after scope exit, movement,
   an obstructed view, death or a voice-mode change. The client's once-per-second trace renews an unchanged target.
 
+Text of bots (not in the original, docs/AI.md "Playing with people"): a bot's team chat line also goes to each enemy player
+who could hear the bot through rule 12 or 13, without the Hack Comm key. Player chat is never overheard.
+
 ## States
 
 None of its own: the rules read the controller states listed under Inputs.

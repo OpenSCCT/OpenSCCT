@@ -261,6 +261,7 @@ public sealed class ModernChatSmoke : SmokeTest
         _chat.Transcript.Add(ChatChannel.System, "Ghost joined the match.", "", 0, -1, _now);
         _chat.Transcript.Add(ChatChannel.All, "Good luck, have fun!", "Shadownet", 2, 1, _now);
         _chat.Transcript.Add(ChatChannel.Team, "I'll cover the entrance while you reach the terminal. Watch the hallway on your left.", "Ghost", 1, 0, _now);
+        _chat.Transcript.Add(ChatChannel.Hacked, "Noise near Vault chamber.", variant == 1 ? "SpyBot1" : "MercBot1", 5, variant == 1 ? 0 : 1, _now);
         _chat.Transcript.Add(ChatChannel.All, "[b]This is literal text[/b] — no formatting from players.", "[color=red]Sam[/color]", 3, 0, _now);
     }
 

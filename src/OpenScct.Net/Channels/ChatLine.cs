@@ -18,6 +18,12 @@ public readonly record struct ChatLine(EChatScope Scope, int SenderId, string Se
 {
     /// <summary>The line the original HUD shows for it (HUD.Message: <c>PlayerName $ ": " $ Msg</c>).</summary>
     public string Display => SenderName.Length > 0 ? SenderName + ": " + Text : Text;
+
+    /// <summary>
+    /// A team line of the other team, which the server sends only to a player who has tapped its writer (ChatRelay.SayToTeam).
+    /// <paramref name="readerTeam"/> is the receiving player's team. Without a team (<see cref="ChatK.NoTeam"/>) nothing counts as hacked.
+    /// </summary>
+    public bool IsHackedFor(int readerTeam) => Scope == EChatScope.TeamSay && SenderTeam <= 1 && readerTeam is 0 or 1 && SenderTeam != readerTeam;
 }
 
 /// <summary>Chat limits.</summary>

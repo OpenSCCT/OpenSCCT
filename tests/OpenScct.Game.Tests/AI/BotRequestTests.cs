@@ -118,6 +118,44 @@ public sealed class BotRequestTests(ITestOutputHelper output)
         Assert.Empty(s.Marks);
     }
 
+    [Theory]
+    [InlineData(PawnTeam.Spy)]
+    [InlineData(PawnTeam.Merc)]
+    public void ATappedBotWritesForTheEnemyWhoListens(PawnTeam team)
+    {
+        int listener = team == PawnTeam.Merc ? 0 : 1;
+        Scene alone = Hurt(tapped: false), s = Hurt(tapped: true);
+        Assert.Empty(alone.Lines);
+        Assert.Equal(1, s.Asked(AiRequest.Fire));
+        Assert.NotEmpty(s.Lines);
+        // The enemy reads the words and gets no mark. The bot asks its side for the same things either way.
+        Assert.Empty(s.Marks);
+        Assert.Equal(alone.Bot.Requested, s.Bot.Requested);
+
+        // His own side's tag, a listener on the ground and the Team voice mode each close the channel.
+        s.Rig.Pawn.iTeamSpying = 1 - listener;
+        Assert.False(s.Person.Controller.ReadsHackedComms(s.Rig.Controller));
+        s.Rig.Pawn.iTeamSpying = listener;
+        KnockOut(s.Person.Pawn);
+        Assert.False(s.Person.Controller.ReadsHackedComms(s.Rig.Controller));
+        s.Person.Pawn.bLyingOnGround = false;
+        Assert.True(s.Person.Controller.ReadsHackedComms(s.Rig.Controller));
+        s.Person.Controller.GameReplicationInfo = s.Rig.Level.SpawnActor(new GameReplicationInfo { VoiceChatMode = EVoiceChatMode.VCM_Team }, default, default)!;
+        Assert.False(s.Person.Controller.ReadsHackedComms(s.Rig.Controller));
+
+        Scene Hurt(bool tapped)
+        {
+            // The only person plays on the other side. The bot's mate has no player.
+            Scene scene = Start(team, V(0, 0, 0), V(0, -800, 0), sameSide: false);
+            scene.Rig.AddMate(team, V(300, -800, 0), 0);
+            if (tapped) scene.Rig.Pawn.HitBySpyBullet(listener);
+            Assert.Equal(tapped, scene.Person.Controller.ReadsHackedComms(scene.Rig.Controller));
+            scene.Run(10f, () => scene.Rig.Pawn.Health = 30);
+            Show(scene);
+            return scene;
+        }
+    }
+
     [Fact]
     public void ABotWithoutTeamworkAsksForNothing()
     {

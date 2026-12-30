@@ -66,6 +66,18 @@ public sealed partial class AiWorld
         return false;
     }
 
+    /// <summary>
+    /// A person of the other side has tapped <paramref name="bot"/> and reads its words. A bot learns nothing from it: it
+    /// only writes down what it would tell a team mate.
+    /// </summary>
+    internal bool IsTapped(AiController bot)
+    {
+        if (FreeForAll) return false;
+        foreach (Person p in _people)
+            if (p.Listens && p.Team != (bot.Team & 1) && !p.Controller.bDeleteMe && p.Controller.ReadsHackedComms(bot.Controller)) return true;
+        return false;
+    }
+
     private SBasePawn? HumanAnswering(SObjectiveTrigger objective, int team)
     {
         foreach (Person p in _people)

@@ -141,7 +141,7 @@ public sealed partial class AiWorld
         return null;
     }
 
-    /// <summary>A bot says something to the people of its own side, for the team chat.</summary>
+    /// <summary>A bot says something to the people of its own side, for the team chat. Who has tapped it reads it too.</summary>
     public event Action<AiController, string>? Said;
 
     internal void Say(AiController bot, string line) => Said?.Invoke(bot, line);

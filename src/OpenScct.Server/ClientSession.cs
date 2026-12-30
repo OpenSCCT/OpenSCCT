@@ -172,6 +172,9 @@ public sealed partial class ClientSession : INetworkNotify, IDisposable
     /// <summary>The local player's controller (the autonomous player controller the server sent), or null.</summary>
     public PlayerController? LocalPlayer => _connection?.Actor as PlayerController;
 
+    /// <summary>The local player's team, or <see cref="ChatK.NoTeam"/>.</summary>
+    public int LocalTeam => LocalPlayer?.PlayerReplicationInfo?.Team?.TeamIndex ?? ChatK.NoTeam;
+
     /// <summary>True once the player reported waiting to the server (<c>PlayerWaitingToPlayToServer(true)</c>).</summary>
     public bool ReportedWaiting { get; private set; }
 

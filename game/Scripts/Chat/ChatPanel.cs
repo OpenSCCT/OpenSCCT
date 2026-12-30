@@ -12,6 +12,9 @@ namespace OpenScctGame.Chat;
 public partial class ChatPanel : Control
 {
     public const int PassiveLines = 4;
+
+    /// <summary>Stands before a line the player read by tapping the enemy.</summary>
+    public const string HackedTag = "HACKED COMMS";
     private ChatTranscript _transcript = new();
     private readonly PanelContainer _expandedPanel = new() { Name = "Conversation", Visible = false };
     private readonly Panel _passivePanel = new() { Name = "Recent", ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
@@ -74,7 +77,7 @@ public partial class ChatPanel : Control
         get => _channel;
         set
         {
-            _channel = value == ChatChannel.System ? ChatChannel.All : value;
+            _channel = value == ChatChannel.Team ? ChatChannel.Team : ChatChannel.All;
             UpdateChannel();
         }
     }
@@ -384,8 +387,9 @@ public partial class ChatPanel : Control
     private static void WriteRow(RichTextLabel row, ChatEntry entry)
     {
         row.Clear();
-        row.PushColor(ChannelColour(entry.Channel));
-        row.AddText("[" + entry.Channel.ToString().ToUpperInvariant() + "] ");
+        bool hacked = entry.Channel == ChatChannel.Hacked;
+        row.PushColor(hacked ? AccessibilityView.Team(entry.SenderTeam, UiArt.Text) : ChannelColour(entry.Channel));
+        row.AddText("[" + (hacked ? HackedTag : entry.Channel.ToString().ToUpperInvariant()) + "] ");
         row.Pop();
         if (entry.SenderName.Length > 0 && entry.Channel != ChatChannel.System)
         {

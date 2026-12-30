@@ -43,7 +43,7 @@ public interface ILobbySession
 }
 
 /// <summary>A line of the lobby's message box: chat with its sender, or a system line.</summary>
-public sealed record LobbyMessage(string Text, string? Sender, HudSide? Side, bool TeamOnly);
+public sealed record LobbyMessage(string Text, string? Sender, HudSide? Side, bool TeamOnly, bool Hacked = false);
 
 /// <summary>A player as an online lobby lists it: the base line, its id, ping, host mark and whether it has the map.</summary>
 public sealed record OnlineLobbyPlayer(int Id, string Name, HudSide? Side, bool Ready, bool IsLocal, bool IsHost, int PingMs, string MapNote,

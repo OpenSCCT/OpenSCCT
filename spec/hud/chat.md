@@ -50,6 +50,9 @@ historical evidence; the following intentional OpenSCCT additions supersede them
   send an immediate `Server: ...` system copy; the client replaces that authoritative echo in place with the
   complete notice. Independent repeated announcements remain separate entries.
 
+- A tapped enemy bot's team line shows with the label Hacked comms in the enemy team's colour. It is an ordinary team
+  line on the wire, sent to the listeners only (spec/game/voice-chat.md, "Server relay").
+
 Player-chat scopes, wire messages, recipient restrictions, rate limits and sanitization are unchanged. Focused checks:
 `ChatTranscriptTests`, `ChatNotificationsTests`, the `modern-chat` Godot smoke, and chat protocol/relay tests.
 

@@ -132,10 +132,11 @@ public sealed class HudReceiver
         Received++;
         if (ModernChat is { } chat)
         {
-            ChatNotifications.ReceiveChat(chat.Transcript, line, chat.Clock());
+            ChatNotifications.ReceiveChat(chat.Transcript, line, chat.Clock(), _client?.LocalTeam ?? ChatK.NoTeam);
             return;
         }
         float now = (_client?.World.Level.Info.LocalPlayerController as SPlayerController)?.Level.TimeSeconds ?? _client?.World.TimeSeconds ?? 0f;
-        _hud.Console.Message(line.SenderName, line.Text, line.Scope == EChatScope.TeamSay ? "TeamSay" : "Say", now);
+        string sender = line.IsHackedFor(_client?.LocalTeam ?? ChatK.NoTeam) ? $"[{ChatPanel.HackedTag}] {line.SenderName}" : line.SenderName;
+        _hud.Console.Message(sender, line.Text, line.Scope == EChatScope.TeamSay ? "TeamSay" : "Say", now);
     }
 }

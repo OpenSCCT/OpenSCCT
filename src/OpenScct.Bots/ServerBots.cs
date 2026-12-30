@@ -341,7 +341,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
     private void OnSaid(AiController bot, string line)
     {
         if (bot.Controller.PlayerReplicationInfo is { } pri)
-            Host.Chat.SayToTeam(pri.PlayerID, pri.PlayerName, (byte)(bot.Team & 1), line);
+            Host.Chat.SayToTeam(pri.PlayerID, pri.PlayerName, (byte)(bot.Team & 1), line, bot.Controller);
     }
 
     private void OnMarked(AiController bot, AiMark mark, FVector at)

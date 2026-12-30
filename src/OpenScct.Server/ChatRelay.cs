@@ -104,8 +104,11 @@ public sealed class ChatRelay
     /// <summary>
     /// A bot's line to the people who play on its team (an OpenSCCT addition). The bots limit themselves, so it takes
     /// nothing from what the players may write in a second. Spectators do not get it: they could pass it on.
+    /// An enemy who has tapped the <paramref name="speaker"/> at this moment reads it as well
+    /// (<see cref="SPlayerController.ReadsHackedComms"/>). His client tells it by the sender's team: no other team line
+    /// ever reaches the other side, so the message needs no mark of its own and older clients still read it.
     /// </summary>
-    public void SayToTeam(int senderId, string name, byte team, string text)
+    public void SayToTeam(int senderId, string name, byte team, string text, SPlayerController? speaker = null)
     {
         string line = Clean(text);
         if (line.Length == 0) return;
@@ -113,7 +116,8 @@ public sealed class ChatRelay
         ControlMessage message = ControlMessage.Chat(chat);
         foreach (PlayerSlot p in _players())
         {
-            if (p.Controller?.PlayerReplicationInfo is { bOnlySpectator: false, Team: TeamInfo side } && side.TeamIndex == team &&
+            if (p.Controller?.PlayerReplicationInfo is { bOnlySpectator: false, Team: TeamInfo side } &&
+                (side.TeamIndex == team || speaker is not null && p.Controller is SPlayerController reader && reader.ReadsHackedComms(speaker)) &&
                 p.Connection.ReliableBunchesInFlight < TeamPingWire.MaxInFlight)
                 p.Connection.ControlChannel?.Send(message);
         }

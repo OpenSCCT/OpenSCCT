@@ -33,6 +33,20 @@ public sealed class ChatNotificationsTests
         Assert.Equal("[admin] Player", entry.SenderName);
     }
 
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    [InlineData(ChatK.NoTeam, false)]
+    public void ATeamLineOfTheOtherTeamIsHackedComms(int ownTeam, bool hacked)
+    {
+        var transcript = new ChatTranscript();
+        ChatNotifications.ReceiveChat(transcript, new ChatLine(EChatScope.TeamSay, 5, "MercBot1", 1, "Spy near Vault chamber."), 10, ownTeam);
+        ChatNotifications.ReceiveChat(transcript, new ChatLine(EChatScope.Say, 5, "Sam", 1, "hello"), 10, ownTeam);
+        Assert.Equal(hacked ? ChatChannel.Hacked : ChatChannel.Team, transcript.Entries[0].Channel);
+        Assert.Equal(ChatChannel.All, transcript.Entries[1].Channel);
+        Assert.Equal("MercBot1 on hacked comms: help", ChatWords.OfHacked("MercBot1", "help"));
+    }
+
     [Fact]
     public void NoticeCanExceedPlayerComposerLimitWithoutLosingLiteralMarkup()
     {

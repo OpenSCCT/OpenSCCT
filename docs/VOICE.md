@@ -129,6 +129,9 @@ as in the original. The `ToggleAutoHack` binding (action "Toggle auto-hack") swi
 Comm key (`IK_Double+H=ToggleAutoHack`), and it can be rebound to any key, button, combination or controller control.
 Grab talk and downed chat still need the key held.
 
+Bots have no voice. What a tapped enemy bot writes to its side appears in the chat as "[HACKED COMMS]" with no key held
+(docs/AI.md, "Playing with people").
+
 Double taps are a binding input of their own: `Double+<key>` (shown as "2x H") fires on the second press of the key
 within 300 ms (`BindingInputState.DoubleTapMsec`), after the key's ordinary binding, which still runs on every press.
 The capture dialog's "Double tap" box makes one for any gameplay action; interface, chat and Enhanced Reality

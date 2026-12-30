@@ -361,7 +361,10 @@ original's rules (spectators may not chat unless dead and the voice mode allows 
 characters a second, team lines to the sender's team) and sends each recipient a chat message with the sender's id,
 name and team. The display preserves that metadata for channel labels and team-coloured names and renders user
 text literally. No optimistic local echoes are
-added. Spec: [spec/hud/chat.md](../spec/hud/chat.md); UI smoke: `modern-chat` (captures via `SVM_PLAY_SHOTS`).
+added. A line of a tapped enemy bot (docs/AI.md, "Playing with people") carries the tag `[HACKED COMMS]` in the enemy
+team's colour. The server sends it to the listeners only, as a team line of the other team. The client knows it by that.
+"Read chat aloud" reads it like other chat when it is on.
+Spec: [spec/hud/chat.md](../spec/hud/chat.md); UI smoke: `modern-chat` (captures via `SVM_PLAY_SHOTS`).
 
 Admin announcements, moderation notices and command replies also appear as System entries. `OnlineService`
 forwards the session's separate system-message stream and buffers notices received while the match loads;

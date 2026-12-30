@@ -1206,9 +1206,18 @@ tell the person anything.
 
 **What they say** (`AiController.Talk.cs`). Bots write short lines in the team chat: "Spy near Vault chamber.", "Noise at
 Gold reserve." Only an enemy the bot itself sees for sure, or a noise it heard itself, is told. A noise does not name who
-made it. A clone passes for a spy. The lines go to the people who play on that side, never to the other side or to
-spectators (`ChatRelay.SayToTeam`). A side writes one line in 6 s at most, a bot one in 8 to 20 s by its teamwork, about
-one enemy once in 10 s and about one place once in 20 s. With no person on the side nothing is written.
+made it. A clone passes for a spy. The lines go to the people who play on that side and to an enemy who has tapped the
+bot that writes, never to anybody else (`ChatRelay.SayToTeam`). A side writes one line in 6 s at most, a bot one in 8 to 20 s by its teamwork, about
+one enemy once in 10 s and about one place once in 20 s. With no person on the side nothing is written, unless the bot's
+comms are tapped.
+
+**When an enemy listens in** (`SPlayerController.ReadsHackedComms`, `AiWorld.IsTapped`). A person reads what a bot of the
+other side writes while his side has tagged that bot with a spy bullet or the merc laser (90 s), or while his scope or
+binoculars rest on it. Both must be on their feet and he must hold nobody. In the Team voice mode nothing can be tapped. These are the
+rules of hacked comms for voice (spec/game/voice-chat.md rules 11 to 13) with one difference: the Hack Comm key need not be
+held. A side of bots alone starts to write for him, but only the tapped bot does and only while a mate of it is alive. It
+says what it would tell a person on its side, at the same pace. Marks are not shown to him. The bots do not know that he
+listens. What they ask of each other, and when, stays as it is without him. The words draw on random numbers of their own.
 
 **What they ask for** (`AiController.Requests.cs`, `AiRequests.cs`). A bot knows its own state, its HUD and what it sees
 and believes. It asks from that only.
@@ -1229,7 +1238,8 @@ One bot asks for the same thing again after 20 s (down, grabbed) to 60 s, up to 
 Nobody of the side brings the same matter up within 12 to 60 s. The small talk of one bot is 8 s apart and shares the
 side's 6 s with the sightings. Cries for help wait 2 s after another line. A bot with no teamwork asks for nothing.
 
-The words are team chat and the marks are team pings (`ServerHost.SendBotPing`), sent to the people of that side only.
+The words are team chat and the marks are team pings (`ServerHost.SendBotPing`), sent to the people of that side. An enemy
+who has tapped the bot reads the words as well.
 The player's own switches for the chat area and for team pings hide them. With no person on the side nothing is written
 or marked. The bots answer each other all the same.
 

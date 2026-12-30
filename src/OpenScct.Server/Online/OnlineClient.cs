@@ -1200,7 +1200,8 @@ public sealed partial class OnlineClient : IDisposable
     }
 
     private void OnChat(ChatLine line) =>
-        AddMessage(new SessionMessage(line.Text, line.SenderName.Length > 0 ? line.SenderName : "Server", line.SenderTeam, line.Scope == EChatScope.TeamSay));
+        AddMessage(new SessionMessage(line.Text, line.SenderName.Length > 0 ? line.SenderName : "Server", line.SenderTeam, line.Scope == EChatScope.TeamSay,
+            line.IsHackedFor(Session?.LocalTeam ?? ChatK.NoTeam)));
 
     private void AddMessage(SessionMessage message)
     {

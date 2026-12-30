@@ -659,7 +659,7 @@ public partial class LobbyRoomScreen
 
             Color colour = m.Side switch { HudSide.Spy => UiLight.Spy, HudSide.Merc => UiLight.Merc, _ => UiLight.Text };
             lines.Append("[color=#").Append(colour.ToHtml(false)).Append(']').Append(Escape(m.Sender)).Append("[/color] ");
-            if (m.TeamOnly) lines.Append(Dim("(side only)")).Append(' ');
+            if (m.TeamOnly) lines.Append(Dim(m.Hacked ? "(hacked comms)" : "(side only)")).Append(' ');
             lines.AppendLine(Escape(m.Text));
         }
 

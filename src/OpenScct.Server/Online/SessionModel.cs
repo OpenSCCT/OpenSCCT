@@ -80,8 +80,8 @@ public sealed record MatchResults
     };
 }
 
-/// <summary>A line for the lobby's message box: chat (with its sender) or a system message.</summary>
-public sealed record SessionMessage(string Text, string? Sender = null, byte Team = 255, bool TeamOnly = false)
+/// <summary>A line for the lobby's message box: chat (with its sender) or a system message. Hacked: a tapped enemy bot wrote it to its side.</summary>
+public sealed record SessionMessage(string Text, string? Sender = null, byte Team = 255, bool TeamOnly = false, bool Hacked = false)
 {
     public bool IsSystem => Sender is null;
 }

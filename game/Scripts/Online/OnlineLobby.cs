@@ -114,7 +114,7 @@ public sealed class OnlineLobby : IOnlineLobbySession
                     1 => HudSide.Merc,
                     _ => null,
                 };
-                list.Add(new LobbyMessage(m.Text, m.Sender, side, m.TeamOnly));
+                list.Add(new LobbyMessage(m.Text, m.Sender, side, m.TeamOnly, m.Hacked));
             }
 
             return list;

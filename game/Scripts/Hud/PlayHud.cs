@@ -42,7 +42,7 @@ public static class PlayHud
         if (hud is null)
         {
             // The native composer works even when converted Magma assets are unavailable.
-            void Received(ChatLine line) => ChatNotifications.ReceiveChat(chat.Transcript, line, chat.Clock());
+            void Received(ChatLine line) => ChatNotifications.ReceiveChat(chat.Transcript, line, chat.Clock(), session.Client.LocalTeam);
             session.Client.ChatReceived += Received;
             chat.TreeExiting += () => session.Client.ChatReceived -= Received;
             scene.AddChild(chat);

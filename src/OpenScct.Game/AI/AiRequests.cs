@@ -179,6 +179,9 @@ internal sealed class AiRequestBoard
         /// <summary>It was written in the team chat, so a word in answer makes sense.</summary>
         public bool Said { get; } = said;
 
+        /// <summary>Nobody of the side read it, but an enemy who had tapped the bot did. An answer makes sense to him too.</summary>
+        public bool Overheard { get; set; }
+
         /// <summary>The bot that comes.</summary>
         public AiController? Helper { get; private set; }
 
