@@ -175,6 +175,7 @@ public sealed partial class OnlineClient : IDisposable
     private string? _lostReason;
     private readonly ulong _token;
     private readonly List<ResultRow> _rows = new();
+    private readonly SessionPlanLines _planLines = new();
     private SessionTransport? _transport;
 
     /// <summary>The looks last sent with <see cref="SetLook"/>, or null for the settings' own.</summary>
@@ -359,6 +360,21 @@ public sealed partial class OnlineClient : IDisposable
         foreach (BotProfile bot in lineup.ChangesFrom(current))
         {
             SendLine(SessionProtocol.Line("botcfg", bot.ToText()));
+        }
+    }
+
+    /// <summary>The host, in the lobby: "Keep my rules" and the map playlist. A server without them is told nothing.</summary>
+    public void SetPlan(SessionPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (Lobby.Plan is not { } current || plan == current)
+        {
+            return;
+        }
+
+        foreach (string line in plan.ToLines(-1))
+        {
+            SendLine(line);
         }
     }
 
@@ -1027,6 +1043,7 @@ public sealed partial class OnlineClient : IDisposable
 
                 Lobby.ClearPlayers();
                 Lobby.BotLineup = null;
+                Lobby.Plan = null;
                 WeaponProgress = new();
                 Lobby.LocalId = SessionProtocol.Int(f, 1, -1);
                 Lobby.Dedicated = SessionProtocol.Int(f, 2) != 0;
@@ -1064,6 +1081,15 @@ public sealed partial class OnlineClient : IDisposable
                 if (BotProfile.Parse(SessionProtocol.Text(f, 0)) is { } bot)
                 {
                     Lobby.BotLineup = Lobby.BotLineup.With(bot);
+                }
+
+                break;
+
+            case "plan":
+                if (_planLines.Add(f) is { } plan)
+                {
+                    Lobby.Plan = plan;
+                    Lobby.PlaylistAt = SessionProtocol.Int(f, 0, -1);
                 }
 
                 break;

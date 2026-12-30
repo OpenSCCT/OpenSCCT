@@ -158,6 +158,12 @@ public sealed record OnlineServerSettings
     /// <summary>The host's customized bots at the start of the session; the lobby can change them.</summary>
     public BotLineup BotLineup { get; init; } = BotLineup.Empty;
 
+    /// <summary>A listen server's "Keep my rules" and map playlist at the start; the host changes them in the lobby.</summary>
+    public SessionPlan Plan { get; init; } = SessionPlan.Default;
+
+    /// <summary>The host's rules for the modes other than the first setup's.</summary>
+    public KeptRules KeptRules { get; init; } = KeptRules.None;
+
     /// <summary>Prepares bot navigation asynchronously while players remain connected to the lobby.</summary>
     public OnlineBotPreparation? PrepareBots { get; init; }
 
@@ -411,6 +417,8 @@ public sealed partial class OnlineServer : IDisposable
         {
             throw new InvalidOperationException($"Unknown map '{Setup.Map}'.");
         }
+
+        StartPlan();
 
         if (udp is not null)
         {
@@ -1586,17 +1594,21 @@ public sealed partial class OnlineServer : IDisposable
 
         // The series is over: everyone goes back to the lobby with the session's options (Ending_Menu.Timer), where
         // the host launches again for a rematch. A dedicated server moves on with its rotation; Random Map draws the
-        // next map (spec/game/lobby-and-match-creation.md rules 19 and 20).
+        // next map (spec/game/lobby-and-match-creation.md rules 19 and 20) and a host's playlist goes on.
         if (Settings.Dedicated && Settings.Rotation.Count > 0)
         {
             _rotationIndex = (_rotationIndex + 1) % Settings.Rotation.Count;
             ApplySetup(KeepPractice(Settings.Rotation[_rotationIndex]), announce: true);
         }
 
-        if (Setup.RandomMap && RandomMap() is { } next)
+        if (FollowsPlaylist)
+        {
+            StepPlaylist(1);
+        }
+        else if (Setup.RandomMap && RandomMap() is { } next)
         {
             LobbySetup fresh = LobbySetup.ForMap(next, Setup.Mode, Maps.GetMapSettings(next), Setup.MaxPlayers);
-            ApplySetup(Setup with
+            ApplySetup(!Settings.Dedicated ? SetupOn(next, Setup.Mode) : Setup with
             {
                 Map = next, Disks = fresh.Disks, DisksToWin = fresh.DisksToWin, DisksMax = fresh.DisksMax,
                 ScoreLimit = Setup.Mode == EGameMode.GM_DiskHunt ? fresh.ScoreLimit : Setup.ScoreLimit,

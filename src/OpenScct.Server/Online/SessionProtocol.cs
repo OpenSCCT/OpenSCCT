@@ -59,6 +59,7 @@ public enum SessionPlayerFlags
 ///   hello &lt;version&gt; &lt;yourId&gt; &lt;dedicated&gt; &lt;maxPlayers&gt; &lt;server name&gt;
 ///   setup &lt;contentHex&gt; &lt;options&gt;           the match the lobby sets up (LobbySetup.ToOptions)
 ///   player &lt;id&gt; &lt;team&gt; &lt;flags&gt; &lt;ping&gt; &lt;mapState&gt; &lt;name&gt;
+///   plan &lt;place in the playlist|-1&gt; &lt;part&gt; &lt;parts&gt; &lt;text&gt;   a listen host's SessionPlan, in parts (older clients ignore it)
 ///   gone &lt;id&gt;
 ///   phase &lt;phase&gt; &lt;countdown tenths&gt;
 ///   msg &lt;text&gt;                                a system line for the lobby chat box
@@ -73,7 +74,7 @@ public enum SessionPlayerFlags
 /// client -> server
 ///   team &lt;0|1|255&gt;    ready &lt;0|1&gt;    setup &lt;options&gt;    launch    lobby    teamvoice &lt;0|1&gt;
 ///   mapcheck &lt;map&gt; &lt;mapState&gt;    kick &lt;id&gt;    ban &lt;id&gt;    voiceban &lt;id&gt; &lt;0|1&gt;    admin &lt;password&gt;
-///   cmd &lt;console command&gt;
+///   cmd &lt;console command&gt;    plan -1 &lt;part&gt; &lt;parts&gt; &lt;text&gt;
 ///   demorecord &lt;0|1&gt; &lt;1|2&gt; [1] [0|1]   acknowledges once a tick, so the server may stream; fetches demos from the master
 ///   demoack &lt;id&gt; &lt;nextOffset|-1&gt;
 /// </code>

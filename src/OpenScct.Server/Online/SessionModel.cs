@@ -107,6 +107,15 @@ public sealed class LobbyState
     /// <summary>The host's customized bots, or null on a server from before them.</summary>
     public BotLineup? BotLineup { get; internal set; }
 
+    /// <summary>The host's "Keep my rules" and map playlist. Null on a dedicated server and on a host from before them.</summary>
+    public SessionPlan? Plan { get; internal set; }
+
+    /// <summary>The place in the playlist of the match that is set up, or -1 before the first.</summary>
+    public int PlaylistAt { get; internal set; } = -1;
+
+    /// <summary>What the playlist has after this match, or null at its end or without one. The host may have to skip it.</summary>
+    public PlaylistEntry? NextInPlaylist => Plan is { Playlist: { On: true } list } && list.Step(PlaylistAt, 1) is >= 0 and int next ? list.Entries[next] : null;
+
     /// <summary>The server's content hash of the setup's map.</summary>
     public ulong SetupContentHash { get; internal set; }
 

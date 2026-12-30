@@ -117,11 +117,25 @@ master see (`SessionPhase`):
      (Ending_Menu.Timer), each on the side he chose there (the revenge game's swap is only for that game), where the
      host launches again for a rematch; a dedicated server takes the next match of
      its rotation. With Random Map the next map is drawn from the installed maps that have the mode, never the one
-     just played, each once before the pool refills (Ending_Menu.ChooseRandomMap).
+     just played, each once before the pool refills (Ending_Menu.ChooseRandomMap). A listen host's map playlist goes on
+     to its next entry instead ([Rotation](#rotation)).
    The host (or an admin) may send everyone back to the lobby at any time.
 
 Leaving: a player who leaves (or times out) is removed and announced; when nobody is left in a round, the server
 goes back to its lobby.
+
+### Rotation
+
+A dedicated server follows `rotation` or `playlist` from its config. A listen host has a `SessionPlan`: the Keep my rules
+switch and a map playlist (docs/MENUS.md, "Keep my rules and the map playlist"). After a series, and on `!next`,
+`StepPlaylist` sets up the next entry. Entries whose map or mode the host does not have are passed over, and the
+lobby is told which. A map of the list that the host picks by hand makes the list go on from there. Guests who lack the next
+map get it as with any other change of map.
+
+The plan travels apart from the setup, whose line has no room for it: `plan <place|-1> <part> <parts> <text>`, up to 400
+characters of text in each line. The host's client sends the same lines. The server takes them only in the lobby and only
+from someone who may change the setup. Clients up to 0.8.185 pass over the lines and see each new map as a changed setup.
+A dedicated server sends none. No protocol number changed.
 
 ### Reconnecting
 

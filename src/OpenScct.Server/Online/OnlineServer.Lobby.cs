@@ -49,6 +49,7 @@ public sealed partial class OnlineServer
         Send(p, SessionProtocol.Line("sidearms", Settings.Master is null ? 1 : 0));
         SendSetup(p);
         SendBotLineup(p);
+        SendPlan(p);
         if (_loadingPicture is { } picture)
         {
             // A player joining after the travel shows the same loading picture as the others. Older clients ignore it.
@@ -211,6 +212,9 @@ public sealed partial class OnlineServer
                 break;
             case "botcfg" when CanControl(p) && Phase == SessionPhase.Lobby:
                 ChangeBot(SessionProtocol.Text(f, 0));
+                break;
+            case "plan" when CanControl(p) && Phase == SessionPhase.Lobby && SessionProtocol.TryParse(line, out _, out List<string> plan):
+                ChangePlan(plan);
                 break;
             case "launch" when CanLaunch(p):
                 if (Phase == SessionPhase.Lobby)
@@ -438,6 +442,7 @@ public sealed partial class OnlineServer
 
         UpdateBots();
         BroadcastPhase();
+        FollowSetup();
         if (announce)
         {
             Announce("Next: " + Setup.Describe() + ".");
@@ -684,9 +689,17 @@ public sealed partial class OnlineServer
             case "restart":
                 output.Add("no round to restart (use launch)");
                 break;
-            case "next" when Settings.Rotation.Count > 0:
-                _rotationIndex = (_rotationIndex + 1) % Settings.Rotation.Count;
-                ApplySetup(KeepPractice(Settings.Rotation[_rotationIndex]), announce: true);
+            case "next" when FollowsPlaylist || Settings.Rotation.Count > 0:
+                if (FollowsPlaylist)
+                {
+                    StepPlaylist(1);
+                }
+                else
+                {
+                    _rotationIndex = (_rotationIndex + 1) % Settings.Rotation.Count;
+                    ApplySetup(KeepPractice(Settings.Rotation[_rotationIndex]), announce: true);
+                }
+
                 if (Phase != SessionPhase.Lobby)
                 {
                     BackToLobby(null);
@@ -1051,14 +1064,7 @@ public sealed partial class OnlineServer
             return true;
         }
 
-        LobbySetup fresh = LobbySetup.ForMap(map.Id, mode, Maps.GetMapSettings(map.Id), Setup.MaxPlayers) with
-        {
-            VoiceMode = Setup.VoiceMode, VoiceInLobby = Setup.VoiceInLobby, RandomMap = Setup.RandomMap, Revenge = Setup.Revenge,
-            AutoBalance = Setup.AutoBalance, Alternate = Setup.Alternate, Practice = Setup.Practice, ResponsiveSmoke = Setup.ResponsiveSmoke,
-            Bots = Setup.Bots, BotsPerSide = Setup.BotsPerSide, SpyBots = Setup.SpyBots, MercBots = Setup.MercBots, BotSkill = Setup.BotSkill,
-            GamesInARow = Setup.Revenge ? LobbySetup.RevengeGames : Setup.GamesInARow,
-        };
-        ApplySetup(fresh, announce: false);
+        ApplySetup(SetupOn(map.Id, mode), announce: false);
         Announce($"{player.Name} selected {Setup.Describe()}.");
         return true;
     }
@@ -1068,10 +1074,14 @@ public sealed partial class OnlineServer
 
     private static float Loss(SessionPlayer p) => p.Slot is { } s ? Math.Max(s.Connection.InLoss, s.Connection.OutLoss) * 100f : 0f;
 
-    /// <summary>The next or previous map of the rotation, or of every installed map when there is no rotation.</summary>
+    /// <summary>The next or previous map of the host's playlist or the rotation, or of every installed map when there is neither.</summary>
     private void StepMap(int step)
     {
-        if (Settings.Rotation.Count > 0)
+        if (FollowsPlaylist)
+        {
+            StepPlaylist(step);
+        }
+        else if (Settings.Rotation.Count > 0)
         {
             _rotationIndex = ((_rotationIndex + step) % Settings.Rotation.Count + Settings.Rotation.Count) % Settings.Rotation.Count;
             ApplySetup(KeepPractice(Settings.Rotation[_rotationIndex]), announce: true);
@@ -1090,7 +1100,8 @@ public sealed partial class OnlineServer
             }
 
             string map = maps[((at + step) % maps.Count + maps.Count) % maps.Count];
-            ApplySetup(KeepPractice(LobbySetup.ForMap(map, Setup.Mode, Maps.GetMapSettings(map), Setup.MaxPlayers) with { AutoBalance = Setup.AutoBalance, Alternate = Setup.Alternate, ResponsiveSmoke = Setup.ResponsiveSmoke }), announce: true);
+            ApplySetup(!Settings.Dedicated ? SetupOn(map, Setup.Mode)
+                : KeepPractice(LobbySetup.ForMap(map, Setup.Mode, Maps.GetMapSettings(map), Setup.MaxPlayers) with { AutoBalance = Setup.AutoBalance, Alternate = Setup.Alternate, ResponsiveSmoke = Setup.ResponsiveSmoke }), announce: true);
         }
 
         if (Phase != SessionPhase.Lobby)
