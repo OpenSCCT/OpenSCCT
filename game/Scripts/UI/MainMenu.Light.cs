@@ -529,12 +529,14 @@ public partial class MainMenu
         if (!IsInstanceValid(this) || !IsInsideTree() || tree.CurrentScene != this) return;
         OnlineService service = OnlineService.Get(tree);
         LobbySetup setup = BotSetup(service.Catalog.Maps);
+        SessionPlan plan = SessionPlan.Parse(OnlineSettings.Current.HostPlan) ?? SessionPlan.Default;
         bool hosted = service.Host(new HostRequest
         {
             Name = "Match against bots",
             Setup = setup,
             BotLineup = BotLineup.FromText(OnlineSettings.Current.HostBots),
-            Plan = SessionPlan.Parse(OnlineSettings.Current.HostPlan) ?? SessionPlan.Default,
+            // A quick match is one map. The playlist waits in the lobby's rules.
+            Plan = plan with { Playlist = plan.Playlist.Turned(false) },
             KeptRules = KeptRules.FromText(OnlineSettings.Current.HostKeptRules),
             MaxPlayers = setup.MaxPlayers,
             Port = 0,
