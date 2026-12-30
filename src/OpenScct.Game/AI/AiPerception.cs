@@ -19,7 +19,11 @@ public enum AiVisionMode : byte
 }
 
 /// <summary>What one look at a target found.</summary>
-public readonly record struct AiSighting(bool Visible, float Strength, float Distance, float Light, bool InFocus);
+public readonly record struct AiSighting(bool Visible, float Strength, float Distance, float Light, bool InFocus)
+{
+    /// <summary>Only the shimmer of a camo suit (<see cref="AiShimmer"/>): a place, no body.</summary>
+    public bool Shimmer { get; init; }
+}
 
 /// <summary>
 /// Sight as a player has it: a target is seen only through the observer's own view (the controller's rotation and
@@ -92,9 +96,10 @@ public static class AiSight
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(difficulty);
-        // Of a merc's views only EMF shows a camo suit that is up, in any light. (The tracker's
-        // brackets, a touch and a noise are read elsewhere.) Night vision, which no merc has, draws the body whole.
-        if (mode is not (AiVisionMode.Emf or AiVisionMode.Night) && IsCloaked(target))
+        // A camo suit that is up shows whole in EMF, in any light, and in night vision, which no merc has. The normal view
+        // has the shimmer of it. The motion pass draws nothing of him.
+        bool cloaked = mode is not (AiVisionMode.Emf or AiVisionMode.Night) && IsCloaked(target);
+        if (cloaked && mode != AiVisionMode.Normal)
         {
             return default;
         }
@@ -108,6 +113,11 @@ public static class AiSight
         FVector center = BodyCenter(target);
         FVector to = center - eye;
         float distance = to.Size();
+        if (cloaked && distance >= AiShimmer.Range)
+        {
+            return default;
+        }
+
         if (distance < 1f)
         {
             return new AiSighting(true, 1f, distance, 1f, true);
@@ -169,6 +179,15 @@ public static class AiSight
         }
 
         float exposure = open / (float)samples;
+        if (cloaked)
+        {
+            float seenBy = AiShimmer.Light(world, target, eye);
+            // The scope enlarges the picture, not the shift, and nobody notices it out of the corner of his eye.
+            float centre = angle > difficulty.FocusHalfAngle ? 0f : SvmMath.Lerp(1f, AiShimmer.EdgeShare, angle / difficulty.FocusHalfAngle);
+            float shimmer = AiShimmer.Strength(distance, BotSpeed(target), seenBy, difficulty.LightThreshold) * centre * exposure;
+            return shimmer < AiShimmer.Least ? default : new AiSighting(true, shimmer, distance, seenBy, true) { Shimmer = true };
+        }
+
         float light = 0f;
         float strength;
         switch (mode)
@@ -558,6 +577,9 @@ public sealed class AiContact
     /// <summary>Seen this tick.</summary>
     public bool Visible;
 
+    /// <summary>Seen this tick, and only as the shimmer of a camo suit.</summary>
+    public bool Shimmers { get; internal set; }
+
     /// <summary>When the enemy was first seen in the current run of sightings (for the reaction time).</summary>
     public float VisibleSince = -1f;
 
@@ -651,16 +673,28 @@ public sealed class AiMemory
         AiContact c = For(pawn);
         if (!sight.Visible)
         {
-            c.Visible = false;
+            c.Visible = c.Shimmers = false;
             return c;
         }
 
         // A brief occlusion or looking down at a knocked-down target must not restart identification from zero.
         bool recognized = now - c.LastConfirmedAt < 1.5f && c.Confidence > 0.2f;
-        c.Spot = SvmMath.Min(1.5f, c.Spot + sight.Strength * seconds / SvmMath.Max(0.05f, difficulty.SpotSeconds));
-        if (recognized)
+        c.Shimmers = sight.Shimmer;
+        if (sight.Shimmer)
         {
-            c.Spot = SvmMath.Max(1f, c.Spot);
+            // Something odd there. How sure he can be of it has a limit, and what he knew before fades to that.
+            float level = SvmMath.Min(1.3f, sight.Strength / AiShimmer.Sure);
+            c.Spot = c.Spot < level ? SvmMath.Min(level, c.Spot + (sight.Strength * seconds / SvmMath.Max(0.05f, difficulty.SpotSeconds)))
+                : SvmMath.Max(level, c.Spot - (seconds / SvmMath.Max(0.1f, difficulty.SpotSeconds * 2f)));
+            bodyVisible = false;
+        }
+        else
+        {
+            c.Spot = SvmMath.Min(1.5f, c.Spot + sight.Strength * seconds / SvmMath.Max(0.05f, difficulty.SpotSeconds));
+            if (recognized)
+            {
+                c.Spot = SvmMath.Max(1f, c.Spot);
+            }
         }
 
         if (c.VisibleSince < 0f || now - c.LastVisibleAt > 0.5f)
@@ -716,7 +750,7 @@ public sealed class AiMemory
         {
             if (c.LastVisibleAt < now)
             {
-                c.Visible = false;
+                c.Visible = c.Shimmers = false;
             }
         }
     }

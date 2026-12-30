@@ -291,7 +291,7 @@ public sealed partial class SpyAi
         if (World.BotOf(mind) is { } bot) return bot.Memory.Find(Pawn) is { Visible: true, Confirmed: true };
         FVector eye = AiSight.Eye(merc);
         FVector to = AiSight.BodyCenter(Pawn) - eye;
-        return distance < SpyAiK.EyesRange && (to.SafeNormal() | mind.Rotation.Vector()) > SpyAiK.EyesCos && !Cloaked &&
+        return distance < SpyAiK.EyesRange && (to.SafeNormal() | mind.Rotation.Vector()) > SpyAiK.EyesCos && !SuitHidesFrom(eye) &&
             World.LineOpen(eye, AiSight.BodyCenter(Pawn)) && (distance < SpyAiK.TouchNotice || World.LightOn(Pawn, eye) > EvasionK.LitLevel);
     }
 

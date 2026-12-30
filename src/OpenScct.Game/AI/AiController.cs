@@ -606,7 +606,7 @@ public sealed partial class AiController
                     s = AiSight.Look(World, behind, sightView, Controller.FovAngle, mode, enemy, Difficulty, zoom);
                 }
 
-                bool bodyVisible = s.Visible;
+                bool bodyVisible = s.Visible && !s.Shimmer;
                 if (mode == AiVisionMode.Motion && !network && !blind)
                 {
                     AiSighting tracked = Motion.Look(Controller, eye, Controller.Rotation, Controller.FovAngle, enemy);

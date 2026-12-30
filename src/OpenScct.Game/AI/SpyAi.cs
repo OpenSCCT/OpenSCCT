@@ -767,9 +767,9 @@ public sealed partial class SpyAi : AiBrain
         float best = 0f;
         foreach (AiContact c in Bot.Memory.Contacts)
         {
-            // A merc frozen by a shock (its sparks show), blinded or down cannot shoot. One without EMF does not see the suit.
+            // A merc frozen by a shock (its sparks show), blinded or down cannot shoot. One without EMF hardly sees a suit that keeps still.
             if (!c.Visible || !c.Confirmed || c.Pawn is SBasePawn { bStickyShocking: true } || DisabledFor(c.Pawn, now) > 0.5f ||
-                Cloaked && !WatchedInEmf())
+                SuitHidesFrom(c.BelievedEye) && !WatchedInEmf())
             {
                 continue;
             }

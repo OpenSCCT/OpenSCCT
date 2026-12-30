@@ -110,7 +110,7 @@ public sealed partial class SpyAi
         if (now - Bot.HurtAt < 1.5f) return true;
         if (!facing || DisabledFor(merc, now) > 0f) return false;
         if (WatchedInEmf()) return true;
-        if (Cloaked) return false;
+        if (SuitHidesFrom(AiSight.Eye(merc))) return false;
         if (distance < SpyAiK.TouchNotice) return true;
         float light = World.LightOn(Pawn, AiSight.Eye(merc));
         if (light > EvasionK.LitLevel) return true;

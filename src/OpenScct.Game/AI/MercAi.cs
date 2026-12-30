@@ -263,6 +263,7 @@ public sealed partial class MercAi : AiBrain
         _runner = null;
         _feintPhase = 0;
         DropBlindFire();
+        DropProbe();
         _aimedAt = null;
         _stickySeen = _stickyLeft = null;
         _quietSince = -1f;
@@ -318,7 +319,7 @@ public sealed partial class MercAi : AiBrain
                 }
             }
             else if ((c.Confidence > 0.2f || c.Visible && c.Spot > 0f) && (c.Visible || Search.CanSearch(c, now)) &&
-                !LeftToMate(c, now) && !TooFarToChase(c, now) &&
+                !Shrugged(c, now) && !LeftToMate(c, now) && !TooFarToChase(c, now) &&
                 (lost is null || c.Visible && !lost.Visible || c.Visible == lost.Visible && c.Confidence > lost.Confidence))
             {
                 lost = c;
@@ -426,8 +427,9 @@ public sealed partial class MercAi : AiBrain
 
         // One roll per contact per 4 s (rolled at every decision, an Easy merc threw nearly as often as an Expert),
         // and before the arc is traced.
-        // A spy gone from open view may be cloaked: the goggles come before a grenade at an empty floor.
-        AiContact? fragAt = _target ?? (lost is not null && EmfAllowed && Vanished(lost, now) ? null : lost);
+        // A spy gone from open view may be cloaked: the goggles come before a grenade at an empty floor, unless he is
+        // somewhere the merc cannot simply go and feel for him.
+        AiContact? fragAt = _target ?? (lost is not null && EmfAllowed && Vanished(lost, now) && InReach(lost.Position) ? null : lost);
         if (fragAt is not null && (!ReferenceEquals(fragAt, _fragRolledFor) || now >= _fragRollUntil))
         {
             _fragRolledFor = fragAt;
@@ -668,7 +670,8 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
-        if (BlindFire(now, ref plan))
+        NoteSeen(now);
+        if (BlindFire(now, ref plan) || Probe(now, ref plan))
         {
             Reload(ref plan);
             Lights(now, ref plan);
@@ -951,7 +954,7 @@ public sealed partial class MercAi : AiBrain
             return;
         }
 
-        if (reacted && c.BodyVisible && c.Pawn is SBasePawn spy && Melee(now, spy, muzzleBlocked, ref plan))
+        if (reacted && (c.BodyVisible || c.Shimmers) && c.Pawn is SBasePawn spy && Melee(now, spy, muzzleBlocked, ref plan))
         {
             _burstStart = -1f;
             return;
@@ -990,6 +993,7 @@ public sealed partial class MercAi : AiBrain
         // Side-stepping costs aim: what he holds on to has to be brought back at every change of direction.
         if (_strafeSide != 0 && now < _strafeUntil && Goal == GEngage) spread *= StrafeSpread;
         if (now - Bot.HurtAt < ComposureSeconds) spread *= UnderFireSpread;
+        if (Goal == GEngage && _target is { Shimmers: true }) spread *= ProbeK.ShimmerSpread;
         if (multiplier > 1f) spread = MathF.Max(8f, spread * multiplier);
         else if (multiplier < 1f) spread *= multiplier;
         if (now - _errorAt > 0.25f * Bot.Personality.Tempo)
@@ -1261,6 +1265,7 @@ public sealed partial class MercAi : AiBrain
 
             _feltAt = now;
             _feltSpot = spy.Location;
+            if (Bot.Memory.Find(spy) is not { Visible: true, Confirmed: true }) Suspect(Bot.Memory.For(spy), spy.Location, now, felt: true);
             Bot.Memory.Report(spy, spy.Location, now, 0.9f, AiContactSource.Heard);
             return;
         }
@@ -1356,11 +1361,13 @@ public sealed partial class MercAi : AiBrain
     /// Room for the charging merc's body up to the spy's: he sees over a crate or past its corner and still runs into it.
     /// The sight line does not show props at all.
     /// </summary>
-    private bool ChargeRoom(SPAWNDEFENSE merc, SBasePawn spy)
+    private bool ChargeRoom(SPAWNDEFENSE merc, SBasePawn spy) => ChargeRoom(merc, spy.Location, spy.CollisionRadius);
+
+    private bool ChargeRoom(SPAWNDEFENSE merc, FVector place, float radius)
     {
         World.ChargeWork(AiK.SweptTraceWork);
-        FVector to = spy.Location - merc.Location;
-        float run = NavFollower.Horizontal(to) - merc.CollisionRadius - spy.CollisionRadius;
+        FVector to = place - merc.Location;
+        float run = NavFollower.Horizontal(to) - merc.CollisionRadius - radius;
         if (run <= 0f) return true;
         // Raised over what he steps up, at his full width: brushing a corner turns the charge past the spy.
         float raise = MercAiK.ChargeStep * 0.5f;
@@ -1396,14 +1403,17 @@ public sealed partial class MercAi : AiBrain
             return false;
         }
 
-        bool spin = (gri is null || gri.bAvlb_MERC_Berserk) && now - Pc.fLastBerserkTime > Pc.fSecondBetweenTwoBerserks &&
+        return SpinReady(now, merc, rifle, gri) || ElbowReady(rifle, gri) && ElbowReaches(merc, spy);
+    }
+
+    private bool SpinReady(float now, SPAWNDEFENSE merc, SWeapon rifle, GameReplicationInfo? gri) =>
+        (gri is null || gri.bAvlb_MERC_Berserk) && now - Pc.fLastBerserkTime > Pc.fSecondBetweenTwoBerserks &&
             now - Pc.fLastChargingTime > Pc.fSecondBetweenChargeAndBerserk && !rifle.IsInState(NameReloading) &&
             !rifle.IsInState(NameFullReloading) && !rifle.IsInState(NameElbowShocking) && !rifle.IsInState(NameReanimation) &&
             !rifle.IsInState(NameFireGrenade);
-        bool elbow = (gri is null || gri.bAvlb_MERC_Elbow) && !rifle.IsInState(NameReloading) && !rifle.IsInState(NameFiring) &&
-            ElbowReaches(merc, spy);
-        return spin || elbow;
-    }
+
+    private bool ElbowReady(SWeapon rifle, GameReplicationInfo? gri) =>
+        (gri is null || gri.bAvlb_MERC_Elbow) && !rifle.IsInState(NameReloading) && !rifle.IsInState(NameFiring);
 
     /// <summary>A living team mate within <paramref name="clearance"/> of the segment, or of its end (the charge's path and its victim).</summary>
     private bool MateNearLine(FVector from, FVector to, float clearance)
@@ -1504,6 +1514,13 @@ public sealed partial class MercAi : AiBrain
                 Follower.Graph.NearestNode(shape.Position, 0f, 300f) is >= 0 and var shapeNode)
             {
                 MoveTo(Follower.Graph.Node(shapeNode).Floor, now, ref plan, sneak: false);
+            }
+
+            if (shape.Shimmers && now - _shapeSince > ProbeK.StareSeconds)
+            {
+                _shrugAt = shape.Position;
+                _shrugUntil = now + ProbeK.ShrugSeconds;
+                shape.Confidence = MathF.Min(shape.Confidence, 0.15f);
             }
 
             LookAt(shape.Position, ref plan);
@@ -1729,7 +1746,7 @@ public sealed partial class MercAi : AiBrain
             SmokeShot(target, now, out _, 7f);
         if (Pawn is SPAWNDEFENSE { TorcheLaser: { } laser } && now - _torchAt > .5f)
         {
-            bool wantLaser = smokeShot && LaserAllowed;
+            bool wantLaser = (smokeShot || ProbesWithLaser(now)) && LaserAllowed;
             if (wantLaser) _laserWantedAt = now;
             if (wantLaser ? !laser.bInUse : laser.bInUse && now - _laserWantedAt > MercAiK.LaserKeepSeconds)
             {
@@ -1836,13 +1853,13 @@ public sealed partial class MercAi : AiBrain
         }
 
         if (now < _emfNext || !LikesVision || Goal != GInvestigate || !EmfAllowed || plan.Keys.Command2 != AiCommand.None ||
-            _investigating is not { Visible: false } lost)
+            _investigating is not { } lost || lost.Visible && !lost.Shimmers)
         {
             return false;
         }
 
         _emfAtSpot = false;
-        if (!Vanished(lost, now) && _investigateArrived < 0f && !EmfWouldShow(lost, now)) return false;
+        if (!lost.Shimmers && !Vanished(lost, now) && _investigateArrived < 0f && !EmfWouldShow(lost, now)) return false;
         plan.Keys.Press(AiCommand.SwitchHeadset, 2);
         _visionAt = now;
         _emfUntil = now + MercAiK.EmfSweepSeconds * (1f + (.5f * Traits.Lean(AiTrait.Vision)));

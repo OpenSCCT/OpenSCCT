@@ -80,7 +80,7 @@ public sealed partial class SpyAi
             if (now - c.Time > SpyAiK.ComingSeconds || turned && d > SpyAiK.ShootRange) continue;
             bool line = World.LineOpen(c.BelievedEye, AiSight.BodyCenter(Pawn));
             bool sees = c.Visible && c.Confirmed && line && d < SpyAiK.SeenHackingRange && Faces(c.Pawn, Pawn.Location, 0.6f) &&
-                (!Cloaked || WatchedInEmf()) && out_ <= 0f && (hurt || d < SpyAiK.TouchNotice || World.LightOn(Pawn, AiSight.Eye(c.Pawn)) > SpyAiK.DimLight);
+                (!SuitHidesFrom(c.BelievedEye) || WatchedInEmf()) && out_ <= 0f && (hurt || d < SpyAiK.TouchNotice || World.LightOn(Pawn, AiSight.Eye(c.Pawn)) > SpyAiK.DimLight);
             float t;
             if (sees)
             {

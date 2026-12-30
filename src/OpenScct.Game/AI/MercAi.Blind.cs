@@ -118,6 +118,25 @@ public sealed partial class MercAi
         if (_burstStart >= 0f || Pc.bFire != 0) _firedAt = now;
     }
 
+    /// <summary>
+    /// A spy he has made out, whatever he is doing: one who vanishes in front of his eyes is shot at, not only one he
+    /// was in a fight with.
+    /// </summary>
+    private void NoteSeen(float now)
+    {
+        if (_blind != BlindPhase.None || Goal == GEngage && _aimedAt is { Visible: true }) return;
+        AiContact? best = null;
+        foreach (AiContact c in Bot.Memory.Contacts)
+        {
+            if (!c.BodyVisible || !c.Confirmed || c.Pose is { Alive: false } or { Downed: true }) continue;
+            if (best is null || (c.Position - Pawn.Location).SizeSquared() < (best.Position - Pawn.Location).SizeSquared()) best = c;
+        }
+
+        if (best is null) return;
+        _aimedAt = best;
+        _aimedSeenAt = now;
+    }
+
     private void DropBlindFire()
     {
         _blind = BlindPhase.None;
@@ -133,7 +152,7 @@ public sealed partial class MercAi
     private bool BlindFire(float now, ref AiPlan plan)
     {
         if (_blind == BlindPhase.None && !BeginBlindFire(now)) return false;
-        if (_blindFor is not { Visible: false } c || now >= _blindUntil || Goal is GFrag or GFinish or GDefuse || _target is { Visible: true } ||
+        if (_blindFor is not { } c || c.Visible && c.Confirmed || now >= _blindUntil || Goal is GFrag or GFinish or GDefuse || _target is { Visible: true, Confirmed: true } ||
             OpeningWay || Pawn.Physics != EPhysics.PHYS_Walking || Pawn.MyWeapon is not SWeaponDefense { ClipAmmo: > 0 } gun)
         {
             EndBlindFire();
@@ -181,6 +200,7 @@ public sealed partial class MercAi
         plan.Keys = default;
         plan.MoveYaw = null;
         Aim(place, ref plan);
+        if (_blind == BlindPhase.Vanished && GoesAtPlace(place, now, ref plan)) return true;
         if (_blind != BlindPhase.Stopping && (place - Pawn.Location).Size() < BlindK.BackOff) plan.Keys.BT_Down = 1;
         // He had to make him out before he could shoot at him: a spy gone sooner is shot at that much later.
         if (c.VisibleSince >= 0f && now - c.VisibleSince < Bot.ReactionTime) return true;
@@ -190,7 +210,7 @@ public sealed partial class MercAi
 
     private bool BeginBlindFire(float now)
     {
-        if (_aimedAt is not { Visible: false } c) return false;
+        if (_aimedAt is not { } c || c.Visible && c.Confirmed) return false;
         _aimedAt = null;
         FVector eye = AiSight.Eye(Pawn);
         if (now - _aimedSeenAt > BlindK.JustLostSeconds || AiMemory.IsDead(c.Pawn) || c.Pose is { Alive: false } or { Downed: true } ||
@@ -219,6 +239,9 @@ public sealed partial class MercAi
             // The place is in plain view, and nobody is there.
             _blind = BlindPhase.Vanished;
             VanishRuns++;
+            _goesAtPlace = !LastLife && Difficulty.MeleeUse > 0f && Traits.Lean(AiTrait.Caution) < NoChargeCaution &&
+                ProbeRandom.FRand() < Difficulty.MeleeUse * FightMelee;
+            Suspect(c, c.Position, now);
             _blindUntil = now + (SvmMath.Lerp(BlindK.VanishLeast, BlindK.VanishMost, Steadiness) * Bot.Random.RandRange(.8f, 1.2f) * brave *
                 (Traits[AiTrait.BlindFire] is null ? 1f : SvmMath.Lerp(.5f, 1.3f, will / 100f))) +
                 SvmMath.Max(0f, Bot.ReactionTime - (now - c.VisibleSince));

@@ -62,7 +62,7 @@ or practice is disabled. These commands are unavailable in ordinary matches and 
 | [src/OpenScct.Game/AI/AiInput.cs](../src/OpenScct.Game/AI/AiInput.cs) | a tick of input (bytes, view, aim, two commands) and `AiViewport` |
 | [src/OpenScct.Game/AI/AiWorld.cs](../src/OpenScct.Game/AI/AiWorld.cs) | per level: graphs, light field, noise board, team boards, HUD warning tap, smoke and torch lists; `AiWorld.Sides.cs`: Merc Deathmatch; `AiWorld.Humans.cs`: what the people of a side go for; `AiWorld.Places.cs`: words for a place |
 | [src/OpenScct.Game/AI/AiLightField.cs](../src/OpenScct.Game/AI/AiLightField.cs) | the pawn light level by the renderer's rules (`Lighting/ActorLightRules.cs`): zone ambient, four strongest lights, spot shadow lights and torches, trigger light switches |
-| [src/OpenScct.Game/AI/AiPerception.cs](../src/OpenScct.Game/AI/AiPerception.cs) | `AiSight`, `AiNoiseBoard` (MakeNoise hearing and sounds), `AiMemory` |
+| [src/OpenScct.Game/AI/AiPerception.cs](../src/OpenScct.Game/AI/AiPerception.cs), `AiShimmer.cs` | `AiSight`, what shows of a camo suit, `AiNoiseBoard` (MakeNoise hearing and sounds), `AiMemory` |
 | [src/OpenScct.Game/AI/AiSearch.cs](../src/OpenScct.Game/AI/AiSearch.cs) | reachable search locations, observed travel direction, visual inspection and teammate assignments |
 | [src/OpenScct.Game/AI/NavBuilder.cs](../src/OpenScct.Game/AI/NavBuilder.cs), `NavGraph.cs`, `NavFollower.cs` | navigation from collision and GEs, A*, following with keys |
 | [src/OpenScct.Game/AI/DoorAi.cs](../src/OpenScct.Game/AI/DoorAi.cs) | closed doors on a route: wait, hack the door's switch, or shut its edges |
@@ -114,13 +114,26 @@ network test players for the netcode checks (docs/NETCODE.md, "Bot matches").
 | Motion (37) | the normal scene is still drawn under the blurred colour pass: ordinary body sight at 0.65 strength, plus the bot's own tracker brackets at full strength (`AiMotionSense`, spec/equipment/motion-tracking.md). A stationary or prone body can therefore be seen without a lock. Fully cloaked spy bodies are hidden, matching the renderer. A lock out of view is only a beep |
 | EMF (38) | a spy only with its electronics on (`PawnVision.IsSpyEmfVisible`: weapon out, goggles on, binoculars, spy bullet, cloak, phosphorus); mercs always. Nobody past 2000 uu: the EMF pass fades into its fog from 1500 uu |
 
-A spy whose camo suit is up (`AiSight.IsCloaked`) shows to a merc in EMF only, in any light (night
+A spy whose camo suit is up (`AiSight.IsCloaked`) shows whole to a merc in EMF only, in any light (night
 vision, which mercs do not have, draws the body whole as the renderer does); a suit fading in
-or out hides him in proportion (`GlassEffect`). A touch, a noise and a tracker bracket taken before he cloaked still
+or out hides him in proportion (`GlassEffect`). The motion pass has nothing of him. The normal view has a shimmer
+(`AiShimmer`, below). A touch, a noise and a tracker bracket taken before he cloaked still
 count, as they do for a player. No other knowledge path gives him away: a hidden spy is not called out, and a merc has
 only the last place he saw him at. Below an eighth of the light his distance asks for a spy is part of the dark, and a
 spy who sits still in poor light takes twice as long to make out. Each look feeds a spotting meter
 that fills in `SpotSeconds / strength`; at 1 the contact is confirmed and its position known exactly.
+
+**The shimmer of a camo suit** (`AiShimmer`, estimated). The renderer bends the picture behind the suit by up to 10 of 640
+pixels close by, less with distance and not at all from 1500 uu. A merc makes something of it within 1100 uu. Its strength
+is `0.38 x (1 - d / 1100) x speed x light x view`:
+
+- speed: all of it from 170 uu/s. A spy who stands still keeps 18 %, up to 45 % at arm's length;
+- light: on him or on what is 150 uu behind him, whichever is stronger. In the dark there is nothing to bend;
+- view: all of it in the middle, a quarter at the edge of what he pays attention to, nothing outside.
+
+Below 0.05 it is no sight at all. It fills the spotting meter as any weak sight does, so with the bot's skill, but only up
+to `strength / 0.12`. Below 0.12 it stays something odd: he turns to it, goes nearer, stares for 5 s and then lets that
+place be for 20 s. A shimmer where he has just bumped into something is a spy. He aims 1.5 times worse at one.
 
 ### Light (`AiLightField`)
 
@@ -228,6 +241,19 @@ bumps into him there again within 8 s he takes the way for blocked: he drops the
 for 20 s and his next post is away from it. Before this, a merc whose post was where a cloaked spy sat pushed against
 him until his time at the post was over, up to half a minute.
 
+**Feeling for a spy who may be there** (`MercAi.Probe.cs`). For 7 s after a bump, a shimmer, a noise in plain view
+within 450 uu with nobody there, or a spy who vanished, the merc may try the place: a spin or an elbow within 125 uu, else
+one short burst. There are three chances at most, 1.6 to 4 s apart, and each is a roll:
+
+| | Chance |
+|---|---|
+| Swing | 0.6 x MeleeUse, more or less by Aggression, and 0.35 more after a bump. None at Close combat 0 |
+| Burst | 0.4 x the will to fire blind, more or less by Aggression. None at Blind fire 0 |
+
+He may also run the laser over it, by his gadget sense. The swing lands up to 70 uu beside the place, or 15 uu after a
+bump or at a shimmer. All of it goes to the place he felt, heard or saw, never to where the spy is. Moves the host has
+switched off are left out.
+
 ### Seeing and shooting through cover
 
 `AiEmfView.cs`, `MercAi.Through.cs`, `SpyAi.Emf.cs`; the map's part is read by `MapEmfView.cs` in OpenScct.Server.
@@ -270,7 +296,10 @@ speed he last saw, never from where the spy is:
 - *Vanished in plain view.* He fires at that place and along the way the spy was going. He expects the
   spy to slow down and to stop at walls. How far he follows that way, how close his shots stay and how long he goes on all come from his
   LeadFactor, so from his aim. The best follow it fully, start 1.2 degrees off and fire for about 2.4 s. The worst stay near
-  the last place, start 9 degrees off, spread by 9 degrees more a second and stop after about 0.8 s.
+  the last place, start 9 degrees off, spread by 9 degrees more a second and stop after about 0.8 s. This holds for any
+  spy he had made out, not only one he was already fighting. Close by and on the same floor he may run the place down or
+  strike there instead, by MeleeUse and Aggression. He does not with much Caution or on his last life. At a spy on
+  another level, or farther off than a charge reaches, the grenade does not wait for the EMF look.
 - *Lost through cover that bullets pass* (thin ceilings, grilles). One roll decides whether he goes on wildly: 35, 50, 65 or
   80 % by skill, a little more for an aggressive one. Wild fire lasts 0.6 to 1.6 s. Its spread grows by 7 degrees a second.
 - *Otherwise* his finger comes off the trigger after 0.7 to 1.1 of his reaction time (0.12 to 0.6 s).
@@ -644,8 +673,9 @@ about 12 s of energy. He puts it on
 - to walk past a camera with mercs about. `SCamera` does not see a spy in the suit.
 
 He does not wait in it for a merc who walks right at him, and a shock he has decided on ends the wait.
-He leaves it off with a merc looking at him, or with the glow of EMF goggles in sight. Merc bots do not see a spy in the
-suit either, except in EMF (`AiSight.IsCloaked`).
+He leaves it off with a merc looking at him, or with the glow of EMF goggles in sight. He knows that the suit shimmers
+and reckons by the rule the mercs see by (`SuitHidesFrom`, `AiShimmer`): still, far off or in the dark it hides him. On
+the move near a merc he takes himself for seen.
 
 ### Hiding (`SpyAi.Hiding.cs`)
 

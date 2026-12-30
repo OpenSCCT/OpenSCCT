@@ -29,7 +29,6 @@ public sealed partial class MercAi
     private SComputerObjectiveTrigger? _hackHeard;
 
     /// <summary>Alarms he set out to, and those he searched to the end (diagnostics).</summary>
-    public int AlarmsAnswered { get; private set; }
 
     public int AlarmsSearched { get; private set; }
 

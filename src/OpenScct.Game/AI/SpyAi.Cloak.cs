@@ -28,6 +28,13 @@ public sealed partial class SpyAi
     /// <summary>The suit is on, or coming up.</summary>
     internal bool Cloaked => Pawn is SPawnAttaque { DesiredGlassEffect: CK.FullGlass };
 
+    /// <summary>
+    /// The suit is on and hides him from somebody at <paramref name="eye"/> without EMF: still, or far enough off, or in the
+    /// dark. On the move near a merc the air shimmers (<see cref="AiShimmer"/>, the rule the mercs see by).
+    /// </summary>
+    internal bool SuitHidesFrom(FVector eye) => Cloaked && AiShimmer.Strength((AiSight.BodyCenter(Pawn) - eye).Size(),
+        NavFollower.Horizontal(Pawn.Velocity), AiShimmer.Light(World, Pawn, eye), 0f) < AiShimmer.Sure;
+
     private float CloakSecondsLeft => Pawn is SPawnAttaque spy && spy.GlassEffectEnergyUsePerTick > 0f
         ? spy.EnergyLevel / spy.GlassEffectEnergyUsePerTick : 0f;
 
@@ -134,6 +141,7 @@ public sealed partial class SpyAi
             if (!Cloaked && !hacking && d < SpyAiK.CloakSeenRange && now - c.PoseTime < SpyAiK.GrabMemorySeconds && c.Pose is { } pose &&
                 ((Pawn.Location - pose.Position).SafeNormal() | pose.Rotation.Vector()) > 0.75f) continue;
             if (!Cloaked && !CloakRoll(now)) return false;
+            // In the suit he stands still: on the move this near it only shimmers.
             still = !hacking;
             if (still && (now - _cloakWaitFrom >= SpyAiK.CloakAgainSeconds || now < _cloakWaitFrom)) _cloakWaitFrom = now;
             return true;
