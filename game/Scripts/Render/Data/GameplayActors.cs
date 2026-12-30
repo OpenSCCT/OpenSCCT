@@ -102,7 +102,11 @@ public sealed class GameplayActors
     private JsonDocument? _gameplay;
     private JsonDocument? _classes;
 
-    private const string DiskClass = "SBase.SDisk";
+    /// <summary>
+    /// The placed classes that show their class default's mesh on a map without a class table. Terminals stay out: the
+    /// Double Agent maps draw their own, and the default laptop would stand inside it.
+    /// </summary>
+    private static readonly HashSet<string> SharedMeshClasses = new(StringComparer.Ordinal) { "SBase.SDisk", "SBase.SAmmoStock" };
 
     public IReadOnlyList<GameplayActor> Actors => _actors;
 
@@ -132,14 +136,14 @@ public sealed class GameplayActors
             }
         }
 
-        // The Double Agent maps carry no class table, so their disks had no mesh and only the HUD marker showed.
-        JsonElement? SharedDiskDefaults(string cls) =>
-            cls == DiskClass && OpenScctGame.Play.Session.SharedContent.FindRoot(mapFolder) is { } shared ? SharedClasses.Load(shared).DefaultsOf(cls) : null;
+        // The Double Agent maps carry no class table, so their disks and ammo crates had no mesh.
+        JsonElement? SharedMeshDefaults(string cls) =>
+            classTable is null && SharedMeshClasses.Contains(cls) && OpenScctGame.Play.Session.SharedContent.FindRoot(mapFolder) is { } shared ? SharedClasses.Load(shared).DefaultsOf(cls) : null;
 
         JsonElement? DefaultsOf(string cls) =>
             classTable is { } t && t.TryGetProperty(cls, out JsonElement entry) && entry.TryGetProperty("defaults", out JsonElement d)
                 ? d
-                : SharedDiskDefaults(cls);
+                : SharedMeshDefaults(cls);
 
         JsonElement root = actors._gameplay.RootElement;
         if (root.TryGetProperty("actors", out JsonElement list))
