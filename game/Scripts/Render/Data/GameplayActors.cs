@@ -102,6 +102,8 @@ public sealed class GameplayActors
     private JsonDocument? _gameplay;
     private JsonDocument? _classes;
 
+    private const string DiskClass = "SBase.SDisk";
+
     public IReadOnlyList<GameplayActor> Actors => _actors;
 
     /// <summary>LevelInfo's stored properties (sim/gameplay.json levelInfo), over its class defaults.</summary>
@@ -130,8 +132,14 @@ public sealed class GameplayActors
             }
         }
 
+        // The Double Agent maps carry no class table, so their disks had no mesh and only the HUD marker showed.
+        JsonElement? SharedDiskDefaults(string cls) =>
+            cls == DiskClass && OpenScctGame.Play.Session.SharedContent.FindRoot(mapFolder) is { } shared ? SharedClasses.Load(shared).DefaultsOf(cls) : null;
+
         JsonElement? DefaultsOf(string cls) =>
-            classTable is { } t && t.TryGetProperty(cls, out JsonElement entry) && entry.TryGetProperty("defaults", out JsonElement d) ? d : null;
+            classTable is { } t && t.TryGetProperty(cls, out JsonElement entry) && entry.TryGetProperty("defaults", out JsonElement d)
+                ? d
+                : SharedDiskDefaults(cls);
 
         JsonElement root = actors._gameplay.RootElement;
         if (root.TryGetProperty("actors", out JsonElement list))
