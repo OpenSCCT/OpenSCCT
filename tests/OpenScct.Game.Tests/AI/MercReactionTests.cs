@@ -265,6 +265,46 @@ public sealed class MercReactionTests
         }
     }
 
+    /// <summary>The camera network takes his eyes off the room: not on open floor, but with a mate near or with walls round him.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void TheCamerasAreNotOpenedOnOpenFloor(bool mate, bool niche)
+    {
+        var level = Floor();
+        if (niche)
+        {
+            // Three walls, open to his side.
+            level.AddBox(V(-160, 740, 0), V(160, 760, 300));
+            level.AddBox(V(-180, 440, 0), V(-160, 760, 300));
+            level.AddBox(V(160, 440, 0), V(180, 760, 300));
+        }
+
+        PawnRig rig = Rig(level, null, V(0, 0, 0), PawnTeam.Merc);
+        if (mate) rig.AddMate(PawnTeam.Merc, V(300, 0, 0), 0);
+        AiWorld world = World(rig, V(-800, -800, -100), V(800, 1000, 400));
+        var bot = new AiController(world, rig.Controller, DeafAndBlind, 0);
+        world.BeginTick();
+        bot.Tick();
+        var brain = (MercAi)bot.Brain!;
+        bool here = false;
+        for (int i = 0; i < 2 * Sim.Hz && !here && brain.CameraSpot is null; i++)
+        {
+            world.BeginTick();
+            here = brain.CameraPlace(world.Now);
+            rig.World.Step();
+        }
+
+        Assert.Equal(mate, here);
+        Assert.Equal(niche, brain.CameraSpot is not null);
+        if (brain.CameraSpot is not { } spot) return;
+        Assert.InRange(spot.X, -160f, 160f);
+        Assert.InRange(spot.Y, 440f, 740f);
+        rig.Place(spot + V(0, 0, 89.5f), default, default, crouched: false);
+        Assert.True(brain.CameraPlace(world.Now));
+    }
+
     /// <summary>No floor out of the smoke within reach: he does not search the floors for one again at every tick.</summary>
     [Fact]
     public void WithNoWayOutOfTheSmokeHeSearchesNowAndThenOnly()

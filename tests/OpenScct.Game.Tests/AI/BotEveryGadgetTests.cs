@@ -131,14 +131,21 @@ public sealed class BotEveryGadgetTests
 
         s.World.Light = new AiLightField([], new Dictionary<int, AiRgb> { [0] = new(1f, 1f, 1f) }, _ => 0);
         s.Release(s.Merc);
-        bool viewed = false, seenByCamera = false;
+        bool viewed = false, seenByCamera = false, sheltered = false;
         Assert.True(s.Until(() =>
         {
             HoldUp();
-            viewed |= s.MercBrain.CamerasWatched > 0;
+            if (!viewed && s.MercBrain.CamerasWatched > 0)
+            {
+                SBasePawn merc = s.Merc.Pawn!;
+                viewed = true;
+                sheltered = s.World.Sheltered(s.World.MercNav.NearestNode(merc.Location, merc.CollisionHeight));
+            }
+
             seenByCamera |= s.MercBrain.CameraView(out _, out _, out _) && s.Merc.Memory.Find(s.Spy.Pawn!) is { Visible: true, Confirmed: true };
             return seenByCamera && BotScene.Walking(s.Merc);
         }, 150f), $"viewed {viewed} seen {seenByCamera} state {s.Merc.Controller.GetStateName()} {s.Merc.Status}\n{Log(s.Merc)}");
+        Assert.True(sheltered, "he opened the cameras in the open");
     }
 
     // ---- the clone -----------------------------------------------------------------------------------------------

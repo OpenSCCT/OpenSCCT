@@ -259,6 +259,7 @@ public sealed partial class MercAi : AiBrain
         _investigating = null;
         _respondTo = null;
         DropLeftHack();
+        DropCameraSpot();
         _bombShotAt = null;
         _standFor = _bombAimFor = _bombLineFor = null;
         _bombWatched = null;
@@ -611,6 +612,7 @@ public sealed partial class MercAi : AiBrain
             _postUntil = 0f;
             _postReached = false;
             _watchYaw = -1;
+            DropCameraSpot();
         }
 
         if (from == GFeint) _feintPhase = 0;

@@ -930,7 +930,10 @@ Bots under a host's rules (Alternate Mode):
   colour, radius and shadow line. It shows a spy to every merc. Spies route round its light and do not hide in it.
 - A merc with the **camera network** (`MercAi.Cameras.cs`) looks through the map's cameras in quiet moments at his post.
   He sees from the camera then. A spy he finds there goes into his memory and to his team mates. A camera that was shot
-  out shows nothing.
+  out shows nothing. His body stands blind meanwhile (`MercAi.CameraSpot.cs`, `AiWorld.Shelter.cs`). He opens the view only
+  with a mate on his feet within 700 uu and in line, or with walls round him: at most 5 of 16 directions open past
+  600 uu, and at most 3 past 1400 uu. From an open post he walks to such a place within 700 uu first. With none near he
+  leaves the cameras alone for 35 s.
 
 Mercs and their own frags (`MercAi.Blast.cs`): a merc knows his own live frag at once and a mate's within 900 uu with a
 line to it after 0.6 of his reaction time. When its blast (500 uu plus 60) would reach him he runs to the nearest floor

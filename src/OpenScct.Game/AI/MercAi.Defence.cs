@@ -173,6 +173,7 @@ public sealed partial class MercAi
             return;
         }
 
+        if (GoToCameraSpot(now, ref plan)) return;
         if ((Feet - _postFloor).Size() > 60f)
         {
             if (!MoveTo(_postFloor, now, ref plan, sneak: false, penalty: SettingUp(now) ? null : (_patrolWay ??= PatrolCost)))
@@ -355,6 +356,7 @@ public sealed partial class MercAi
         }
 
         _patrolLeg++;
+        DropCameraSpot();
 
         World.Teams[1].Release(Bot);
         _post = null;

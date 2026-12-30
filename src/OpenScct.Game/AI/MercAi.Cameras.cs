@@ -84,6 +84,7 @@ public sealed partial class MercAi
             return false;
         }
 
+        if (!CameraPlace(now)) return false;
         if (NavFollower.Horizontal(Pawn.Velocity) > 5f || now - _camAskedAt < 1f) return false;
         _camAskedAt = now;
         _cam = _camFirst = null;
@@ -106,6 +107,7 @@ public sealed partial class MercAi
         plan.Crouched = null;
         plan.Yaw = null;
         plan.Pitch = null;
+        DropCameraSpot();
         _camNext = now + CamPauseSeconds * Bot.Personality.Tempo;
         if (Pawn.UsedObject is not SCamNetwork cam) return true;
         if (!ReferenceEquals(cam, _cam))
