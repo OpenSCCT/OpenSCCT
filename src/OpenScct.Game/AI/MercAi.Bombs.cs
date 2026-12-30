@@ -232,7 +232,7 @@ public sealed partial class MercAi
     /// </summary>
     private bool BombIsMine(SBombTargetObjectiveTrigger bomb)
     {
-        if (Difficulty.Teamwork <= .3f || CanShootBomb(bomb)) return true;
+        if (Bot.PlaysAlone(World.Now) || CanShootBomb(bomb)) return true;
         float mine = (bomb.Location - Pawn.Location).Size(), left = FuseLeft(bomb);
         if (left < AiK.BombAllHands && mine < AiK.RunSpeed * left) return true;
         if (World.IsHumanTarget(bomb, 1)) return false;
@@ -291,7 +291,7 @@ public sealed partial class MercAi
     /// A charge a mate deals with: this merc, when he is near enough, covers the place from the other side.
     /// </summary>
     private bool WatchesBomb(SBombTargetObjectiveTrigger bomb) =>
-        Difficulty.Teamwork > .3f && (bomb.Location - Pawn.Location).Size() < 2600f && !BombIsMine(bomb);
+        !Bot.PlaysAlone(World.Now) && (bomb.Location - Pawn.Location).Size() < 2600f && !BombIsMine(bomb);
 
     /// <summary>
     /// The spies come back to guard their charge: he stands off it where he sees it, on the side the mate does not come

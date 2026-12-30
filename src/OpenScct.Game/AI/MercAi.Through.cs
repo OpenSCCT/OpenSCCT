@@ -160,7 +160,7 @@ public sealed partial class MercAi
     /// </summary>
     private bool ThroughCover(float now, ref AiPlan plan)
     {
-        if (Goal is not (GInvestigate or GRespond or GGuard) || OpeningWay || Pawn.Physics != EPhysics.PHYS_Walking) return false;
+        if (Goal is not (GInvestigate or GRespond or GGuard or GAlarm) || OpeningWay || Pawn.Physics != EPhysics.PHYS_Walking) return false;
         if (_investigating is { Visible: false } c && ShootThrough(c, now, ref plan)) return true;
         if (_emfAtSpot && now < _emfUntil && Goal == GInvestigate && _investigating is { Visible: false })
         {

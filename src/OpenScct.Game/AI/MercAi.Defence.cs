@@ -121,7 +121,7 @@ public sealed partial class MercAi
     /// </summary>
     private bool LeftToMate(AiContact contact, float now)
     {
-        if (World.FreeForAll || contact.Visible || Difficulty.Teamwork <= .3f || now - Bot.HurtAt < 3f)
+        if (World.FreeForAll || contact.Visible || Bot.PlaysAlone(now) || now - Bot.HurtAt < 3f)
         {
             return false;
         }

@@ -633,7 +633,7 @@ public sealed partial class MercAi
     /// <summary>The place of a mine heard going off, until he has been there and looked round.</summary>
     private FVector? MineToLookAt(float now)
     {
-        if (now - _mineBlownAt > MineLookSeconds || Difficulty.Teamwork > .3f && MateNearerTo(_mineBlown)) return null;
+        if (now - _mineBlownAt > MineLookSeconds || !Bot.PlaysAlone(now) && MateNearerTo(_mineBlown)) return null;
         if (Goal == GInvestigate && _investigateArrived >= 0f && now - _investigateArrived > 3f &&
             NavFollower.Horizontal(_investigate - _mineBlown) < 100f)
         {

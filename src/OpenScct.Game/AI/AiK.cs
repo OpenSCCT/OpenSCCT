@@ -334,6 +334,12 @@ public static class AiK
     /// <summary>A called position is rounded to this (uu).</summary>
     public const float CalloutGrid = 128f;
 
+    /// <summary>
+    /// The will to help (<see cref="AiDifficulty.Teamwork"/>) up to which a merc bot plays for itself (Easy's), and from
+    /// which it always shares the work out (Normal's). In between it goes its own way now and then, this long a time (s).
+    /// </summary>
+    public const float Loner = 0.1f, TeamPlayer = 0.5f, AloneSeconds = 20f;
+
     /// <summary>A callout reaches a team mate no sooner than this (s), whatever the teamwork.</summary>
     public const float CalloutDelay = 0.4f;
 

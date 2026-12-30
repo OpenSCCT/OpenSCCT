@@ -59,7 +59,7 @@ public sealed partial class MercAi
     {
         if (Goal == GCutOff && _runner is { Visible: false } held && now < _cutUntil && (held.Position - _runnerWas).Size() < ExitNear) return held;
         _runner = null;
-        if (World.FreeForAll || Difficulty.Teamwork <= .3f || LastLife) return null;
+        if (World.FreeForAll || Bot.PlaysAlone(now) || LastLife) return null;
         foreach (AiContact c in Bot.Memory.Contacts)
         {
             float away = (c.Position - Pawn.Location).Size();
@@ -99,7 +99,7 @@ public sealed partial class MercAi
                 if (ReferenceEquals(other.Pawn, mate)) brain = other.Brain as MercAi;
             }
 
-            if (brain is null ? his < 1200f : brain.Goal is GEngage or GInvestigate) return true;
+            if (brain is null ? his < 1200f : brain.Goal is GEngage or GInvestigate or GAlarm) return true;
         }
 
         return false;

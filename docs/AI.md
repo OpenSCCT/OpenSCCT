@@ -198,8 +198,9 @@ A sign never confirms a contact. It is reported as `AiContactSource.Sign`, so th
 `AiMemory` keeps one contact per enemy: position, time, velocity, confidence (halving every `MemoryHalfLife` seconds
 without news) and the spotting meter. Confirmed sightings are called out on the team board. Teammates hear them later
 and trust them less the lower their teamwork is. Mercs see terminals being hacked as the HUD's objective radar shows
-them (the trigger's replicated `bTriggering`). The other messages of the HUD repeat what those markers show. One does
-not: the warning that a door switch is being hacked. `AiObjectiveTap` hands that one to the bots.
+them (the trigger's replicated `bTriggering`). The other messages of the HUD repeat what those markers show. Two do
+not: the warning that a door switch is being hacked, which `AiObjectiveTap` hands to the bots, and the map's alarms
+(see "Alarms").
 
 News only adds to what a bot knows. A shape made out faintly, or a weak noise, does not wipe out a sure sighting of the
 same enemy. It does not inherit that certainty for a new place either: a report far from the known spot counts with its
@@ -577,6 +578,7 @@ a beam (`given up`).
 | Engage | a confirmed spy in sight, within 2500 uu (4500 uu with a scope to raise) | after the reaction time aim at the chest (leading by the lead factor) with an error that shrinks from the first-shot to the settled spread while tracking; fire short bursts, not through a teammate (with one in the line he steps to where it is clear); side-step at range; reload on an empty clip. A spy 1300 uu or farther is taken through the scope (see "The scope") |
 | Respond | the objective radar reports an active hack | one Merc approaches the use spot. With enough teamwork a second watches a different angle. If multiple terminals go hot, Mercs prioritize the nearest alarm |
 | Frag | a recent visual or teammate report, or a hack alert that is distant, on a different floor, or behind cover | fire from the normal rifle launcher. For a hack alert, sample arcs near the terminal use spot and predict the bounce and blast through openings. A viable blast must reach the use spot with the Merc team clear |
+| Answer alarm | an alarm of the map marks a device, or a door switch is being hacked | run there, search round it, then look at the terminals the alarm locks (see "Alarms") |
 | Investigate | a visible shape, noise, callout, lost spy, or hurt by something unseen | inspect visible shapes without attacking; search reachable locations around lost contacts, retaining checked places and dividing areas with teammates |
 | Cut off | a mate is after a spy this merc does not see | go to the way out the spy is likely to take and wait there (see "Merc traps") |
 | Feint | a search ended with nobody found and dark places left, now and then | walk off, come back crouched and watch them (see "Merc traps") |
@@ -594,6 +596,28 @@ A throw is rolled for every 4 s, with the bot's gadget use as the chance. The ch
 and the throw goes before the rifle, for a merc who carries only grenades because the host wanted that: they were
 chosen for the bot, or are the one gadget the match allows the mercs (`MercAi.FragsChosen`). The usual kit of a map with
 one gadget slot is a grenade too and changes nothing.
+
+### Alarms (`AiWorld.Alarms.cs`, `MercAi.Alarms.cs`)
+
+A broken laser beam, a camera or a sensor raises an `SAlarm`. Every merc's HUD then shows its line and marks the device
+that set it off. Merc bots get exactly that, from the replicated state the HUD reads: `bAlarmOn`, the countdown that
+starts again with each further call, and `TriggerActor` where its priority puts a mark on the HUD. An alarm without a
+mark sends them to the first terminal it locks. One with neither names no place and sends nobody. A noise emitter that
+fools a sensor fools the bots as well. The warning that a door switch is being hacked is answered the same way.
+
+- **Who goes.** The nearest free merc, by distance and aggression. A second one goes along where a third stays behind. He
+  takes the locked terminals first. One merc of two always holds. A person of the team within 900 uu of the place sees to
+  it alone. A merc who plays for himself (see "Traits", Teamwork) goes whoever else does.
+- **How.** After his reaction time and 0.8 s more, at a run. The objective trait makes that 0.2 to 3.2 s. He searches round
+  the device as for a lost spy, then looks at up to two of the locked terminals. He does not turn back for a noise.
+- **What outranks it.** A spy in sight, a bomb and a running hack that is his. The alarm outranks mines, errands and the
+  patrol.
+- **Again and again.** A search that found nobody makes the team leave calls from within 700 uu of that place alone for
+  20 s. The time grows by 20 s with each empty search, up to 80 s, and only one merc goes. A spy found there or two quiet
+  minutes end that.
+
+A tracker that has just caught a spy also takes a merc off his mines and errands. A search there for nothing keeps him
+from the next call of that tracker for 25 s.
 
 ### Hacking with a merc on his way (`SpyAi.HackSense.cs`)
 

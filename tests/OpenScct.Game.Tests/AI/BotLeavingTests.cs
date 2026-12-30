@@ -57,9 +57,10 @@ public sealed class BotLeavingTests
         SInterrupteur button = rig.Level.SpawnActor(new SInterrupteur { bStatic = false, bNoDelete = false }, V(500, 0, 80), default)!;
         IObjectiveNet net = rig.Level.GetService<IObjectiveNet>()!;
         net.ReceiveLocalizedMessage(rig.Controller, K.MsgHackingInProgress, null);
-        Assert.True(bot.MateAlertAt < 0f);
+        Assert.True(bot.HudAlertAt < 0f);
         net.ReceiveLocalizedMessage(rig.Controller, K.MsgWarnHacking, button);
-        Assert.Equal(world.Now, bot.MateAlertAt);
-        Assert.Equal(button.Location, bot.MateAlertPosition);
+        Assert.Equal(world.Now, bot.HudAlertAt);
+        Assert.Equal(button.Location, bot.HudAlertPosition);
+        Assert.True(bot.MateAlertAt < 0f);
     }
 }

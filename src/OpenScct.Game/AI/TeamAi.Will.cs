@@ -31,7 +31,7 @@ public sealed partial class TeamAi
     private float Work(SBasePawn pawn) => _bot.Brain switch
     {
         MercAi { Goal: MercAi.GEngage or MercAi.GFinish or MercAi.GFrag or MercAi.GDefuse or MercAi.GRespond } => 1f,
-        MercAi { Goal: MercAi.GInvestigate } => 0.5f,
+        MercAi { Goal: MercAi.GInvestigate or MercAi.GAlarm } => 0.5f,
         MercAi { Goal: MercAi.GErrand } => 0.3f,
         MercAi => 0.2f,
         SpyAi { Goal: SpyAi.GEvade or SpyAi.GHide or SpyAi.GGrab or SpyAi.GDrop } => 0.8f,

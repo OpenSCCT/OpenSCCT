@@ -100,6 +100,8 @@ public static class MercAiK
 /// <item><b>Frag</b>: a spy it just lost behind cover, 400 to 1600 uu away: throw a frag grenade at the spot.</item>
 /// <item><b>Investigate</b>: a noise, a teammate's callout or a lost spy: go to the place, torch on in the dark,
 /// motion tracking on, look round.</item>
+/// <item><b>Answer alarm</b>: a beam, a camera or a sensor went off: run to the marked device, search round it, then the
+/// terminals the alarm locks.</item>
 /// <item><b>Guard</b>: the objectives left are shared out among the mercs (MercDefence); each mines its own, then
 /// patrols between them, stopping at a post beside each, with the scope along a long sight line now and then.</item>
 /// </list>
@@ -236,6 +238,7 @@ public sealed partial class MercAi : AiBrain
         GCutOff => "cut off",
         GFeint => "feint",
         GBombWatch => "watch bomb",
+        GAlarm => "answer alarm",
         _ => "guard",
     };
 
@@ -255,6 +258,8 @@ public sealed partial class MercAi : AiBrain
         _bombShotAt = null;
         _standFor = _bombAimFor = _bombLineFor = null;
         _bombWatched = null;
+        _call = null;
+        _alarmTrail = null;
         _runner = null;
         _feintPhase = 0;
         DropBlindFire();
@@ -291,7 +296,7 @@ public sealed partial class MercAi : AiBrain
 
         if (ErrandHolds(now)) return GErrand;
 
-        Span<AiOption> options = stackalloc AiOption[10];
+        Span<AiOption> options = stackalloc AiOption[14];
         int n = 0;
         // Mines first: until the sector has its traps, only a spy in sight, a hack or a hit takes the merc off them.
         options[n++] = new AiOption(GGuard, SettingUp(now) ? 1.2f : 0.4f + .2f * (1f - Bot.Personality.Aggression) + .12f * Holding + .15f * Traits.Lean(AiTrait.Holding));
@@ -323,6 +328,7 @@ public sealed partial class MercAi : AiBrain
         if (_target is not null)
         {
             options[n++] = new AiOption(GEngage, 2f);
+            AlarmFound();
         }
 
         // A spy it saw go down: finish him (the finishing move, or the rifle) before he gets up. One on his feet in sight
@@ -335,11 +341,15 @@ public sealed partial class MercAi : AiBrain
 
         _alert = HackAlert();
         if (_alert is null) _respondTo = null; // A new hack at the same terminal is answered from a vantage again.
-        if (_alert is not null)
+        if (HeedsHack(now) && _alert is not null)
         {
             (bool assigned, _responseCover, _responseApproach) = World.RespondTo(Bot, _alert, now);
             if (assigned) options[n++] = new AiOption(GRespond, (_responseCover ? 1.35f : 1.55f) + .3f * Traits.Lean(AiTrait.Objective));
         }
+
+        // An alarm of the map, unless he has something surer to do. It takes him off mines and errands.
+        bool hacked = n > 1 && options[n - 1].Id == GRespond;
+        if (_target is null && !hacked && _bomb is null && AlarmOption(now) is > 0f and var answer) options[n++] = new AiOption(GAlarm, answer);
 
         // A mate is on him: to the way out he is likely to take, instead of the two of them behind him.
         if (_target is null && CutOff(now) is { } runner)
@@ -404,8 +414,9 @@ public sealed partial class MercAi : AiBrain
         if (lost is not null)
         {
             _investigating = lost;
-            options[n++] = new AiOption(GInvestigate, (lost.Visible ? 0.95f : 0.55f) + 0.6f * lost.Confidence +
-                (now - Bot.HurtAt < 3f ? 0.5f : 0f) + (Vanished(lost, now) ? 0.6f : 0f) + .3f * (Bot.Personality.Aggression - 1f) + .2f * Hunting + ChaseLean(lost));
+            float score = (lost.Visible ? 0.95f : 0.55f) + 0.6f * lost.Confidence +
+                (now - Bot.HurtAt < 3f ? 0.5f : 0f) + (Vanished(lost, now) ? 0.6f : 0f) + .3f * (Bot.Personality.Aggression - 1f) + .2f * Hunting + ChaseLean(lost);
+            options[n++] = new AiOption(GInvestigate, MathF.Max(score, TrackerScore(lost, now)));
             if (Goal != GInvestigate || NavFollower.Horizontal(_investigate - lost.Position) > 200f)
             {
                 _investigate = lost.Position;
@@ -450,6 +461,12 @@ public sealed partial class MercAi : AiBrain
 
     /// <summary>A hit or a mine going off takes a guard away even as he starts on his mines (the bonus for a new goal and all).</summary>
     private float OffThePost(float score) => Goal == GGuard ? 1.9f : score;
+
+    /// <summary>A tracker that has just caught a spy is an alarm: mines and errands wait. Not again right after a search there for nothing.</summary>
+    private float TrackerScore(AiContact lost, float now) =>
+        lost.Source is AiContactSource.Alert or AiContactSource.Sensed && !lost.Visible && now - lost.Time < AlarmK.TrackerFresh &&
+        !(now - Search.FinishedAt < AlarmK.TrackerQuiet && (Search.Origin - lost.Position).Size() < 400f)
+            ? (Goal is GGuard or GErrand ? 1.9f : 1.3f) + (.2f * Traits.Lean(AiTrait.Objective)) : 0f;
 
     /// <summary>In sight now and, as far as the merc can tell, on his feet.</summary>
     private static bool Standing(AiContact c) => c.Visible && c.Confirmed && c.Pose is not { Downed: true } and not { Alive: false };
@@ -523,7 +540,7 @@ public sealed partial class MercAi : AiBrain
                 // With several alarms each merc takes the one it is nearest to compared with its mates, so two
                 // hacks at once split the team instead of drawing both to the same terminal.
                 float d = (t.Location - Pawn.Location).Size();
-                if (Difficulty.Teamwork > .3f)
+                if (!Bot.PlaysAlone(World.Now))
                 {
                     float mate = float.MaxValue;
                     foreach (AiController other in World.Bots)
@@ -582,6 +599,7 @@ public sealed partial class MercAi : AiBrain
         if (from == GFeint) _feintPhase = 0;
         if (from == GErrand) LeaveErrand(now);
         if (to == GErrand) SetOutOnErrand(now);
+        if (from == GAlarm) World.Teams[1].ReleaseSearch(Bot);
         if (from == GInvestigate)
         {
             World.Teams[1].ReleaseSearch(Bot);
@@ -704,6 +722,9 @@ public sealed partial class MercAi : AiBrain
                 break;
             case GBombWatch:
                 WatchBomb(now, ref plan);
+                break;
+            case GAlarm:
+                AnswerAlarm(now, ref plan);
                 break;
             case GErrand:
                 RunErrand(now, ref plan, sneak: false);
@@ -1489,46 +1510,7 @@ public sealed partial class MercAi : AiBrain
 
         if (_investigating is { } contact)
         {
-            if (!Search.Next(contact, Pawn, Pc, Difficulty, now, out FVector searchFloor))
-            {
-                Follower.Clear();
-                return;
-            }
-
-            if ((_searchFloor - searchFloor).SizeSquared() > 40f * 40f || !Follower.HasGoal)
-            {
-                _searchFloor = searchFloor;
-                _investigateArrived = -1f;
-            }
-
-            FVector point = searchFloor + new FVector(0f, 0f, AiK.SpyCrouchHeight);
-            if (_investigateArrived < 0f)
-            {
-                if (!MoveTo(searchFloor, now, ref plan, sneak: false))
-                {
-                    Search.SkipGoal();
-                    return;
-                }
-
-                // Door handling owns the view as well as Use; watching the search spot prevents facing its button.
-                if (OpeningWay) return;
-
-                if (Follower.Arrived || (Feet - searchFloor).Size() < 80f)
-                {
-                    _investigateArrived = now;
-                }
-            }
-
-            LookAtPlace(point, ref plan);
-            if (_investigateArrived >= 0f && now - _investigateArrived > 1f)
-            {
-                LookRound(now, ref plan, point);
-                if (now - _investigateArrived > 2f)
-                {
-                    Search.SkipGoal();
-                }
-            }
-
+            SearchRound(Search, contact, now, ref plan);
             return;
         }
 
@@ -1559,6 +1541,52 @@ public sealed partial class MercAi : AiBrain
         }
 
         LookRound(now, ref plan, _investigate);
+    }
+
+    /// <summary>One tick of a search round <paramref name="contact"/>; false when there is nothing left to look at.</summary>
+    private bool SearchRound(AiSearch search, AiContact contact, float now, ref AiPlan plan)
+    {
+        if (!search.Next(contact, Pawn, Pc, Difficulty, now, out FVector searchFloor))
+        {
+            Follower.Clear();
+            return !search.Finished;
+        }
+
+        if ((_searchFloor - searchFloor).SizeSquared() > 40f * 40f || !Follower.HasGoal)
+        {
+            _searchFloor = searchFloor;
+            _investigateArrived = -1f;
+        }
+
+        FVector point = searchFloor + new FVector(0f, 0f, AiK.SpyCrouchHeight);
+        if (_investigateArrived < 0f)
+        {
+            if (!MoveTo(searchFloor, now, ref plan, sneak: false))
+            {
+                search.SkipGoal();
+                return true;
+            }
+
+            // Door handling owns the view as well as Use; watching the search spot prevents facing its button.
+            if (OpeningWay) return true;
+
+            if (Follower.Arrived || (Feet - searchFloor).Size() < 80f)
+            {
+                _investigateArrived = now;
+            }
+        }
+
+        LookAtPlace(point, ref plan);
+        if (_investigateArrived >= 0f && now - _investigateArrived > 1f)
+        {
+            LookRound(now, ref plan, point);
+            if (now - _investigateArrived > 2f)
+            {
+                search.SkipGoal();
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Looks round a point of interest: a new direction every 1.5 to 3 s, biased toward <paramref name="focus"/>.</summary>
@@ -1712,7 +1740,7 @@ public sealed partial class MercAi : AiBrain
         if (smokeShot || _trapApproach) return;
         if (Refill(now, ref plan)) return;
 
-        bool searching = Goal is GInvestigate or GRespond or GFinish;
+        bool searching = Goal is GInvestigate or GRespond or GFinish or GAlarm;
         if (EmfSweep(now, mode, ref plan)) return;
         // A fight is no place for motion tracking, except for a spy whose body only the tracker shows, out of the torch's reach.
         bool fighting = Goal == GEngage;
@@ -1723,7 +1751,8 @@ public sealed partial class MercAi : AiBrain
             // for a terminal alert, since a hacker stands still and motion tracking does not show it.
             // On the way to a noise only: once there (or with a shape in view) the search is by torch, since motion
             // tracking halves what the eye makes out and shows nothing of a spy who sits still.
-            bool onTheWay = Goal == GInvestigate && _investigateArrived < 0f && _investigating is not { Visible: true };
+            bool onTheWay = Goal == GInvestigate && _investigateArrived < 0f && _investigating is not { Visible: true } ||
+                Goal == GAlarm && _alarmStage == AlarmStage.Run;
             // With the torch forbidden it is all he has in the dark.
             bool wantMotion = MotionAllowed && LikesVision && !fighting && (onTheWay || (Goal == GGuard && _guardMotion) || !TorchAllowed && searching &&
                 _investigating is not { Visible: true }) &&
@@ -1747,6 +1776,7 @@ public sealed partial class MercAi : AiBrain
         float light = World.LightAround(Feet);
         FVector focus = Goal == GInvestigate ? (_investigating is not null ? _searchFloor : _investigate)
             : Goal == GRespond && _alert is not null ? _alert.Location
+            : Goal == GAlarm ? _alarmStage == AlarmStage.Search ? _searchFloor : _alarmFloor
             : Goal == GFinish && _downed is not null && Bot.Memory.Find(_downed) is { } body ? body.Position : Feet;
         if ((focus - Feet).SizeSquared() is > 1f and < AiK.TorchReach * AiK.TorchReach)
         {

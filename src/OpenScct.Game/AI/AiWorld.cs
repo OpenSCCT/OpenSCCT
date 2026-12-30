@@ -35,7 +35,7 @@ public sealed partial class AiWorld
 
     internal (bool Assigned, bool Cover, FVector Approach) RespondTo(AiController bot, SComputerObjectiveTrigger terminal, float now)
     {
-        if (bot.Difficulty.Teamwork <= .3f) return (true, false, default);
+        if (bot.PlaysAlone(now)) return (true, false, default);
         // Simultaneous alerts split the team by objective. One alarm gets a responder and an exit guard.
         int alarms = 0;
         foreach (SComputerObjectiveTrigger t in _terminals)
@@ -52,7 +52,7 @@ public sealed partial class AiWorld
             float second = float.MaxValue;
             foreach (AiController mate in _bots)
             {
-                if (!AvailableForAlarm(mate) || mate.Difficulty.Teamwork <= .3f) continue;
+                if (!AvailableForAlarm(mate) || mate.PlaysAlone(now)) continue;
                 FVector delta = mate.Pawn!.Location - terminal.Location;
                 float score = (NavFollower.Horizontal(delta) + 2f * MathF.Abs(delta.Z)) / mate.Personality.Aggression;
                 if (score < first)
@@ -264,6 +264,7 @@ public sealed partial class AiWorld
         Match.Refresh();
         FollowOpenings();
         FollowLiftDoors();
+        HearAlarms();
         _smokes.Clear();
         foreach (SSmokeEmitter s in Level.DynamicActors<SSmokeEmitter>())
         {
@@ -878,6 +879,7 @@ public sealed class AiObjectiveTap : IObjectiveNet
         if (Switch == K.MsgWarnHacking && OptionalObject is not null && _world.BotOf(Receiver) is { } bot)
         {
             bot.HudAlert(OptionalObject.Location);
+            _world.RaiseAlarm(OptionalObject, OptionalObject.Location);
         }
 
         _inner.ReceiveLocalizedMessage(Receiver, Switch, OptionalObject);

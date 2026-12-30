@@ -144,18 +144,42 @@ public sealed partial class AiController
     public float HurtAt { get; private set; } = -100f;
 
     /// <summary>
-    /// When something last called for a look (mercs), and where: a team mate fired within earshot or went down, or the
-    /// HUD named a switch that is being hacked (<see cref="AiObjectiveTap"/>).
+    /// When something last called for a look (mercs), and where: a team mate fired within earshot or went down.
     /// </summary>
     public float MateAlertAt { get; private set; } = -100f;
 
     public FVector MateAlertPosition { get; private set; }
 
-    /// <summary>The HUD told this merc that something is going on at <paramref name="at"/>.</summary>
+    /// <summary>
+    /// When the HUD last named a switch that is being hacked to this merc, and where (<see cref="AiObjectiveTap"/>). The
+    /// team answers it as an alarm (<see cref="AiWorld.RaiseAlarm"/>).
+    /// </summary>
+    public float HudAlertAt { get; private set; } = -100f;
+
+    public FVector HudAlertPosition { get; private set; }
+
     internal void HudAlert(FVector at)
     {
-        MateAlertAt = World.Now;
-        MateAlertPosition = at;
+        HudAlertAt = World.Now;
+        HudAlertPosition = at;
+    }
+
+    private SimRandom? _aloneRandom;
+    private float _aloneUntil = -100f, _aloneDraw;
+
+    /// <summary>
+    /// He goes his own way for a while instead of sharing the work out: always with the least will to help (Easy), never
+    /// from Normal up, and in between the more often the less of it he has.
+    /// </summary>
+    internal bool PlaysAlone(float now)
+    {
+        if (now >= _aloneUntil || now < _aloneUntil - AiK.AloneSeconds)
+        {
+            _aloneUntil = now + AiK.AloneSeconds;
+            _aloneDraw = (_aloneRandom ??= World.Level.World.CreateRandom(1000 + Index, 82)).FRand();
+        }
+
+        return _aloneDraw * (AiK.TeamPlayer - AiK.Loner) >= Difficulty.Teamwork - AiK.Loner;
     }
 
     private float _mercAlertsAt = -100f;
@@ -595,7 +619,7 @@ public sealed partial class AiController
                 if (c.Visible && c.Confirmed)
                 {
                     World.Teams[Team & 1].Call(enemy, c.Position, now, this);
-                    if (pawn is SPAWNDEFENSE && enemy is SPawnAttaque && bodyVisible && Difficulty.Teamwork > .3f)
+                    if (pawn is SPAWNDEFENSE && enemy is SPawnAttaque && bodyVisible && !PlaysAlone(now))
                         World.ObserveApproach(enemy, c.Position, now);
                 }
             }

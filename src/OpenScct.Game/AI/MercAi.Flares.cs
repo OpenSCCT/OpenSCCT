@@ -42,7 +42,7 @@ public sealed partial class MercAi
     {
         if (_flarePhase == 0)
         {
-            if (now < _flareNext || Goal is not (GGuard or GRespond or GInvestigate) || _target is not null || _trapApproach || OpeningWay ||
+            if (now < _flareNext || Goal is not (GGuard or GRespond or GInvestigate or GAlarm) || _target is not null || _trapApproach || OpeningWay ||
                 !Difficulty.UsesGadgets || Pc.bBinocularVision || now - Bot.HurtAt < 1.5f) return false;
             _flareNext = now + FlareLookSeconds;
             int slot = GadgetSlot<SGadFlareLauncher>(out SGadFlareLauncher? launcher);
@@ -64,7 +64,7 @@ public sealed partial class MercAi
             if (!ReferenceEquals(Pawn.SelectedGadget, launcher)) plan.Keys.Press(AiCommand.SelectGadget, slot);
         }
 
-        if (_flarePhase == 1 && (_target is not null || Goal is not (GGuard or GRespond or GInvestigate) || now - _flarePhaseAt > 2f ||
+        if (_flarePhase == 1 && (_target is not null || Goal is not (GGuard or GRespond or GInvestigate or GAlarm) || now - _flarePhaseAt > 2f ||
             !FlareAim(_flareSpot, _flareLauncher!, out _flareAim)))
         {
             _flarePhase = 0;
@@ -124,6 +124,9 @@ public sealed partial class MercAi
         {
             case GRespond:
                 if (_alert is null || !UseSpot(_alert, out spot, out _)) return false;
+                break;
+            case GAlarm:
+                spot = _alarmStage == AlarmStage.Search ? _searchFloor : _alarmFloor;
                 break;
             case GInvestigate:
                 // A shape in view is being looked at already: light on it makes out who it is.
