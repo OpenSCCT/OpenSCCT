@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using OpenScct.Server.Online;
+using OpenScctGame.Online;
 using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
@@ -31,7 +33,9 @@ public partial class LobbyRoomScreen
         // The session's slots keep following the map while they are what following gave.
         Parameters = new CreateSessionModel(session.Maps, session.MapSettings, session.Setup, Stated,
             playersChosen: session.Setup.MaxPlayers != CreateSessionModel.FollowedPlayers(Stated(session.Setup.Map)));
+        Parameters.LoadPlan(session.Plan ?? NoPlan, session.IsHost ? KeptRules.FromText(OnlineSettings.Current.HostKeptRules) : null);
         _modelSetup = session.Setup;
+        _modelPlan = session.Plan;
         if (_mapCatalog is not null) Parameters.MapFilter = MapPlaylists.FilterFor(_mapCatalog, SettingsStore.Current.ActiveMapPlaylist);
         Parameters.Changed += ShowAlternateButton; Parameters.Changed += UpdateSettingsDraft;
         BuildSettingsPanel();
@@ -90,7 +94,7 @@ public partial class LobbyRoomScreen
     {
         if (Session is not { } session || Parameters is null) return;
         RefreshSettingsSummary();
-        bool dirty = session.CanControl && Parameters.Setup != session.Setup;
+        bool dirty = HasDraft(session);
         if (_draftStatus is not null)
         {
             _draftStatus.Visible = dirty;
@@ -107,7 +111,13 @@ public partial class LobbyRoomScreen
     private void DiscardSettings()
     {
         _draftConflict = false;
-        if (Session is { } s) Parameters?.Load(s.Setup);
+        _presetBots = null;
+        if (Session is { } s && Parameters is { } model)
+        {
+            model.LoadPlan(s.Plan ?? NoPlan);
+            model.Load(s.Setup);
+        }
+
         _settingsPanel!.Visible = false;
         (_settingsOpener ?? _rulesButton)?.GrabFocus();
         Refresh();
@@ -165,7 +175,7 @@ public partial class LobbyRoomScreen
 
     private void RequestCloseSettings()
     {
-        if (Session is { CanControl: true } s && Parameters!.Setup != s.Setup)
+        if (Session is { } s && HasDraft(s))
             ConfirmBox.Open(this, new ConfirmBox { Name = "DiscardMatchSettings", Question = "Discard unapplied match settings?", YesCaption = "Discard", NoCaption = "Keep editing", Yes = DiscardSettings });
         else DiscardSettings();
     }

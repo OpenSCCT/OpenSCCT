@@ -21,7 +21,7 @@ public partial class HostScreen
     private const int LowestPort = 1024;
 
     /// <summary>What was set and not hosted yet, while the game runs.</summary>
-    private sealed record Kept(LobbySetup Setup, bool PlayersChosen, string Password, SessionAccess Access, HostDraft Hosting);
+    private sealed record Kept(LobbySetup Setup, SessionPlan Plan, KeptRules KeptRules, bool PlayersChosen, string Password, SessionAccess Access, HostDraft Hosting);
 
     private static Kept? _kept;
 
@@ -29,6 +29,7 @@ public partial class HostScreen
     private PlayRowSize? _lightSize;
     private Kept? _saved;
     private MapCatalog? _maps;
+    private List<(string Id, string Title)> _installed = [];
     private string _hostName = string.Empty, _masterUrl = string.Empty, _portText = string.Empty, _typedPassword = string.Empty;
     private bool _isListed, _isUpnp, _needsAccount;
     private SessionAccess _access;
@@ -46,7 +47,7 @@ public partial class HostScreen
     private Label? _heading, _accessHint, _summary, _hostingNote;
     private LineEdit? _passwordField;
     private LightChoices? _accessChoices;
-    private LightValueRow? _moreRules, _listedRow, _upnpRow, _hideAddressRow, _accountsRow, _recordRow;
+    private LightValueRow? _moreRules, _presets, _listedRow, _upnpRow, _hideAddressRow, _accountsRow, _recordRow;
     private LightButton? _reset, _closeRules;
     private MenuDashboardService? _data;
     private IDisposable? _watch;
@@ -71,13 +72,14 @@ public partial class HostScreen
     {
         BuildCanvas(responsive: true);
         _maps = OnlineService.Get(GetTree()).Catalog.Maps;
-        List<(string Id, string Title)> list = Installed(_maps);
+        List<(string Id, string Title)> list = _installed = Installed(_maps);
         OnlineSettings s = OnlineSettings.Current;
-        _saved = new Kept(StartSetup(s, _maps, list), s.HostPlayersChosen, s.HostPassword, SessionDraft.AccessOf(s.HostOffline, s.HostPassword),
+        _saved = new Kept(StartSetup(s, _maps, list), SessionPlan.Parse(s.HostPlan) ?? SessionPlan.Default, KeptRules.FromText(s.HostKeptRules), s.HostPlayersChosen, s.HostPassword, SessionDraft.AccessOf(s.HostOffline, s.HostPassword),
             new HostDraft(s.HostOffline, s.HostName.Length > 0 ? s.HostName : SettingsStore.Current.PlayerName + "’s game", s.HostPort, s.MasterUrl,
                 s.HostListed, s.HostUpnp, s.HostRequireAccounts, s.RecordDemos));
         Kept start = _kept is { } kept && _maps.FindMap(kept.Setup.Map) is not null ? kept : _saved;
         Model = new CreateSessionModel(list, _maps.GetMapSettings, start.Setup, map => _maps.GetCatalogEntry(map)?.StatedPlayers, start.PlayersChosen);
+        Model.LoadPlan(start.Plan, start.KeptRules);
         _access = start.Access;
         _typedPassword = start.Password;
         _hostName = start.Hosting.Name;
@@ -85,7 +87,9 @@ public partial class HostScreen
         _masterUrl = start.Hosting.Master;
         (_isListed, _isUpnp, _needsAccount) = (start.Hosting.Listed, start.Hosting.Upnp, start.Hosting.RequireAccounts);
         // The model may correct a saved rule. That is not a change of the player's.
-        _saved = _saved with { Setup = new CreateSessionModel(list, _maps.GetMapSettings, _saved.Setup, null, playersChosen: true).Setup };
+        var corrected = new CreateSessionModel(list, _maps.GetMapSettings, _saved.Setup, null, playersChosen: true);
+        corrected.LoadPlan(_saved.Plan, _saved.KeptRules);
+        _saved = _saved with { Setup = corrected.Setup, KeptRules = corrected.KeptRules };
 
         var ground = new ColorRect { Name = "Ground", Color = UiLight.Base, MouseFilter = MouseFilterEnum.Ignore };
         ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -122,7 +126,7 @@ public partial class HostScreen
         _watch = null;
         if (Model is null || _saved is null) return;
         // A session that is being created is in the settings already.
-        var now = new Kept(Model.Setup, Model.PlayersChosen, _typedPassword, _access, LightDraft());
+        var now = new Kept(Model.Setup, Model.Plan, Model.KeptRules, Model.PlayersChosen, _typedPassword, _access, LightDraft());
         _kept = _creating || now == _saved ? null : now;
     }
 
@@ -196,6 +200,8 @@ public partial class HostScreen
         _moreRules = new LightValueRow("MoreRules", () => OpenRules(!_rulesOpen));
         _sideColumn.AddChild(Rule());
         _sideColumn.AddChild(_moreRules);
+        _presets = LightRules.Open("SessionPresets", "Session presets", OpenPresets);
+        _sideColumn.AddChild(_presets);
         _sideColumn.AddChild(Rule());
         _summary = UiLight.Label("Summary", string.Empty, 17, UiLight.Note);
         _status = UiLight.Label("Status", string.Empty, 17, UiLight.Text);
@@ -227,7 +233,7 @@ public partial class HostScreen
         _left!.AddChild(_rulesView);
         _rulesColumns = new BoxContainer { Name = "Columns", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _rulesView.AddChild(new LightScroll("RulesScroll", _rulesColumns));
-        _rulesColumns.AddChild(_rules!.RoundColumn(OpenAlternate));
+        _rulesColumns.AddChild(_rules!.RoundColumn(OpenAlternate, OpenPlaylist));
         AlternateButton = _rules.Alternate;
         VBoxContainer hosting = LightRules.Column("HostingColumn");
         _rulesColumns.AddChild(hosting);
@@ -457,12 +463,12 @@ public partial class HostScreen
             bool medium = size == PlayRowSize.Medium;
             foreach (Label caption in _captions) caption.AddThemeFontSizeOverride("font_size", compact ? 15 : 18);
             _accessChoices!.Fit(compact || medium);
-            foreach (LightValueRow row in _rulesColumns!.FindChildren("*", nameof(Button), true, false).OfType<LightValueRow>().Append(_moreRules!)) row.Fit(compact || (medium && row == _moreRules));
+            foreach (LightValueRow row in _rulesColumns!.FindChildren("*", nameof(Button), true, false).OfType<LightValueRow>().Append(_moreRules!).Append(_presets!)) row.Fit(compact || (medium && (row == _moreRules || row == _presets)));
             _side!.CustomMinimumSize = new Vector2(compact ? 312f : size == PlayRowSize.Medium ? 400f : 500f, 0f);
-            int margin = compact ? 12 : medium ? 18 : 28, low = compact ? 10 : medium ? 12 : 22;
+            int margin = compact ? 12 : medium ? 18 : 28, low = compact ? 10 : medium ? 12 : 16;
             foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) _sideMargin!.AddThemeConstantOverride(side, side is "margin_top" or "margin_bottom" ? low : margin);
-            _sideColumn!.AddThemeConstantOverride("separation", compact ? 5 : medium ? 6 : 10);
-            _settings!.AddThemeConstantOverride("separation", compact ? 4 : medium ? 3 : 7);
+            _sideColumn!.AddThemeConstantOverride("separation", compact ? 5 : medium ? 6 : 7);
+            _settings!.AddThemeConstantOverride("separation", compact ? 4 : medium ? 3 : 6);
             foreach (Label text in new[] { _summary!, _status! })
             {
                 text.AddThemeFontSizeOverride("font_size", compact ? 14 : medium ? 15 : 17);
@@ -526,7 +532,7 @@ public partial class HostScreen
         yield return (_accessChoices!.Current!, [_accessChoices, _passwordField!]);
         yield return (_rules.Places.Current!, [_rules.Places]);
         yield return (_rules[SessionRow.MaxPlayers].Less, [.. LightRules.Numbers.Select(r => _rules[r])]);
-        yield return (_moreRules!, [_moreRules!]);
+        yield return (_moreRules!, [_moreRules!, _presets!]);
         yield return (HostButton!, [HostButton!]);
     }
 

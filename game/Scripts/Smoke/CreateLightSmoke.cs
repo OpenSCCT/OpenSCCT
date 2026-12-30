@@ -30,7 +30,7 @@ public sealed class CreateLightSmoke : SmokeTest
 
     private readonly List<string> _problems = [];
     private OnlineSettings _settings = null!;
-    private (string Master, int Lan, int Port, string Setup, string Password, bool Offline, bool Listed, bool Upnp, string Name, bool Accounts, int Max, bool Picked) _saved;
+    private (string Master, int Lan, int Port, string Setup, string Password, bool Offline, bool Listed, bool Upnp, string Name, bool Accounts, int Max, bool Picked, string Plan, string Kept) _saved;
     private int _state, _size, _frames, _stage;
     private ulong _since;
 
@@ -47,7 +47,8 @@ public sealed class CreateLightSmoke : SmokeTest
                 if (!AccountSettings.Isolated) return SmokeResult.Fail("this check needs isolated settings");
                 _settings = OnlineSettings.Current;
                 _saved = (_settings.MasterUrl, _settings.LanPort, _settings.HostPort, _settings.HostSetup, _settings.HostPassword, _settings.HostOffline,
-                    _settings.HostListed, _settings.HostUpnp, _settings.HostName, _settings.HostRequireAccounts, _settings.HostMaxPlayers, _settings.HostPlayersChosen);
+                    _settings.HostListed, _settings.HostUpnp, _settings.HostName, _settings.HostRequireAccounts, _settings.HostMaxPlayers, _settings.HostPlayersChosen,
+                    _settings.HostPlan, _settings.HostKeptRules);
                 _settings.LanPort = LanPort;
                 return Go(1);
             case 1:
@@ -81,7 +82,7 @@ public sealed class CreateLightSmoke : SmokeTest
     {
         HostScreen.ForgetDraft();
         (_settings.MasterUrl, _settings.LanPort, _settings.HostPort, _settings.HostSetup, _settings.HostPassword, _settings.HostOffline, _settings.HostListed,
-            _settings.HostUpnp, _settings.HostName, _settings.HostRequireAccounts, _settings.HostMaxPlayers, _settings.HostPlayersChosen) = _saved;
+            _settings.HostUpnp, _settings.HostName, _settings.HostRequireAccounts, _settings.HostMaxPlayers, _settings.HostPlayersChosen, _settings.HostPlan, _settings.HostKeptRules) = _saved;
         _settings.Save();
         MenuDashboardService.Get(tree).SetPreview(null);
         if (failure is not null) _problems.Add(failure);
@@ -94,7 +95,7 @@ public sealed class CreateLightSmoke : SmokeTest
     {
         HostScreen.ForgetDraft();
         _settings.MasterUrl = "http://127.0.0.1:9";
-        _settings.HostSetup = _settings.HostPassword = string.Empty;
+        _settings.HostSetup = _settings.HostPassword = _settings.HostPlan = _settings.HostKeptRules = string.Empty;
         _settings.HostName = "Lantern room";
         _settings.HostOffline = _settings.HostRequireAccounts = _settings.HostPlayersChosen = false;
         _settings.HostListed = _settings.HostUpnp = true;
@@ -227,7 +228,8 @@ public sealed class CreateLightSmoke : SmokeTest
 
         // Match Configuration: what differs is counted, and the map's rules come back.
         Pressed(page, "MoreRules");
-        Expect(page.RulesOpen && ((LightValueRow)page.FindChild("MoreRules", true, false)).Value == "Map defaults", "a new map's rules are not its defaults");
+        Pressed(page, "MapDefaults");
+        Expect(page.RulesOpen && ((LightValueRow)page.FindChild("MoreRules", true, false)).Value == "Map defaults", "Map defaults did not take the map's rules");
         Pressed(page, "RespawnMore");
         Pressed(page, "Revenge");
         Expect(((LightValueRow)page.FindChild("MoreRules", true, false)).Value == "2 changed", "two changes read " + ((LightValueRow)page.FindChild("MoreRules", true, false)).Value);
@@ -306,17 +308,19 @@ public sealed class CreateLightSmoke : SmokeTest
             if (_frames != SettleFrames) return SmokeResult.Running;
             page.Model!.SetNumber(SessionRow.MaxPlayers, 6);
             page.Model.SetNumber(SessionRow.TimeLimit, 7);
+            page.Model.SetPlaylist(new HostPlaylist(true, false, page.ShownTiles.Take(2).Select(t => new PlaylistEntry(t.Map, page.Model.Setup.Mode))));
             Type((LineEdit)page.FindChild("Password", true, false), Password);
             page.HostButton!.GrabFocus();
             Press(tree, Key.Enter);
             return SmokeResult.Running;
         }
 
-        if (tree.CurrentScene is not LobbyRoomScreen { Session: { } lobby } || !lobby.Members.Any(m => m.IsLocal)) return SmokeResult.Running;
+        if (tree.CurrentScene is not LobbyRoomScreen { Session: { } lobby } || !lobby.Members.Any(m => m.IsLocal) || lobby.Plan is null) return SmokeResult.Running;
         Expect(lobby.IsHost, "the created session is not this player's own");
         Expect(_settings.HostPassword == Password && _settings is { HostOffline: true, HostMaxPlayers: 6 }, "the settings were not kept for next time");
         LobbySetup kept = LobbySetup.FromOptions(_settings.HostSetup);
         Expect(kept.TimeLimit == 7, string.Create(CultureInfo.InvariantCulture, $"the session has {kept.TimeLimit} minutes"));
+        Expect(lobby.Plan is { KeepRules: true, Playlist: { On: true, Entries.Count: 2 } } plan && plan.ToText() == _settings.HostPlan, "the playlist did not come into the session");
         service.Leave();
         return Finish(tree);
     }

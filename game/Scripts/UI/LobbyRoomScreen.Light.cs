@@ -451,7 +451,7 @@ public partial class LobbyRoomScreen
         }
     }
 
-    private void AskLeave() => ConfirmLeave(() => Session?.Leave(), Session is { CanControl: true } s && Parameters!.Setup != s.Setup);
+    private void AskLeave() => ConfirmLeave(() => Session?.Leave(), Session is { } s && HasDraft(s));
 
     private void ShowStatus(IOnlineLobbySession s)
     {

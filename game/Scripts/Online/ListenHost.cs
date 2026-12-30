@@ -21,6 +21,11 @@ public sealed record HostRequest
     /// <summary>The host's customized bots.</summary>
     public BotLineup BotLineup { get; init; } = BotLineup.Empty;
 
+    /// <summary>"Keep my rules" and the map playlist.</summary>
+    public SessionPlan Plan { get; init; } = SessionPlan.Default;
+
+    public KeptRules KeptRules { get; init; } = KeptRules.None;
+
     public int Port { get; init; } = BuildInfo.DefaultGamePort;
 
     public int MaxPlayers { get; init; } = LobbySetup.DefaultMaxPlayers;
@@ -143,6 +148,8 @@ public sealed class ListenHost : IDisposable
                 Password = string.IsNullOrEmpty(request.Password) ? null : request.Password,
                 Setup = request.Setup,
                 BotLineup = request.BotLineup,
+                Plan = request.Plan,
+                KeptRules = request.KeptRules,
                 Maps = maps,
                 MapSource = MapDownloads.SourceOf,
                 Classes = classes,

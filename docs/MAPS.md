@@ -55,6 +55,9 @@ time limit, lives, respawn, disks; null without one).
 `MapPlaylist`: `Name`, `Description`, `Mode` (the mode the playlist is for), `Maps` (installed map codes, in host
 order), `Missing` (codes the playlist names that are not installed, such as `StatP`).
 
+A host's map playlist (`HostPlaylist`, docs/MENUS.md, "Keep my rules and the map playlist") is the player's own ordered list,
+each map with its mode. `MapPlaylists.ReadyMade` offers these playlists and the map groups below to fill it.
+
 The map browser uses `GetMapFilters()` independently of Reloaded's optional playlists. It always offers
 **All installed maps**, **Chaos Theory**, **Chaos Theory - Enhanced**, **SCDA**, **Community maps** and **3v3 optimised maps**.
 Chaos Theory is the eleven launch maps, as the Steam game's files and as Reloaded's copies: `AquaD`, `BankD`, `ClubD`, `DeftD`, `FactD`, `MissD`, `MuseD`, `OrphD`,

@@ -68,6 +68,14 @@ public interface IOnlineLobbySession : ILobbySession
     /// <summary>The host or an admin, in the lobby: new customized bots, for everyone at once.</summary>
     void SetBotLineup(OpenScct.Server.Online.BotLineup lineup) { }
 
+    /// <summary>The host's "Keep my rules" and map playlist, or null on a dedicated server and on a host from before them.</summary>
+    OpenScct.Server.Online.SessionPlan? Plan => null;
+
+    /// <summary>What the playlist has after this match, or null.</summary>
+    OpenScct.Server.Online.PlaylistEntry? NextInPlaylist => null;
+
+    void SetPlan(OpenScct.Server.Online.SessionPlan plan) { }
+
     bool SidearmsUnrestricted => false;
     string ServerName { get; }
 

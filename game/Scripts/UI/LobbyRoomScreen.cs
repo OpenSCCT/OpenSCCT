@@ -40,6 +40,10 @@ public partial class LobbyRoomScreen : MenuPage
     private double _countdownEnd;
     private float _lastCountdown;
     private LobbySetup? _modelSetup;
+    private SessionPlan? _modelPlan;
+
+    /// <summary>On a server without a plan every map brings its own rules, as that server does it.</summary>
+    private static SessionPlan NoPlan { get; } = new(false, HostPlaylist.Empty);
     private OpenScct.Server.MapCatalog? _mapCatalog;
 
     /// <summary>What the Yes of the confirmation does.</summary>
@@ -270,7 +274,11 @@ public partial class LobbyRoomScreen : MenuPage
             var setup = Parameters.Setup with { MaxPlayers = Math.Max(Parameters.Setup.MaxPlayers, humans) };
             // Mirror the server's no-eviction clamp so the accepted capacity does not look like an uncommitted draft.
             if (setup != Parameters.Setup) Parameters.Load(setup);
+            // The plan first: it says who chooses the next map, and the setup's map finds its place in the playlist.
+            if (s.Plan is not null) s.SetPlan(Parameters.Plan);
             s.ApplySetup(setup);
+            if (_presetBots is { } bots) s.SetBotLineup(bots);
+            _presetBots = null;
             if (_settingsPanel is not null) _settingsPanel.Visible = false;
         }
     }
@@ -436,6 +444,13 @@ public partial class LobbyRoomScreen : MenuPage
             string notice = LobbyPresentation.ChangeNotice(previous, s.Setup, MapTitle(s.Setup.Map));
             if (notice.Length > 0) _activity.Add(notice);
         }
+        if (_modelPlan != s.Plan)
+        {
+            if (s.Plan is { Playlist.On: true } plan && _modelPlan?.Playlist.On != true) _activity.Add(SessionPresetWords.Playlist(plan.Playlist) + " started.");
+            if (!control || _modelPlan is null || Parameters!.Plan == _modelPlan) Parameters!.LoadPlan(s.Plan ?? NoPlan);
+            _modelPlan = s.Plan;
+        }
+
         if (_modelSetup != s.Setup)
         {
             _draftConflict = control && Parameters!.Setup != _modelSetup && Parameters.Setup != s.Setup;

@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using OpenScct.Core;
 using OpenScct.Server;
+using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
@@ -34,10 +35,11 @@ public partial class LobbyRoomScreen
     private Label? _rulesHeading, _rulesSummary, _rulesMapName;
     private TextureRect? _rulesPicture;
     private string? _rulesPictureMap;
-    private LightValueRow? _moreRules, _hostRecord, _guestRecord, _readAlternate;
+    private LightValueRow? _moreRules, _presets, _hostRecord, _guestRecord, _readAlternate;
     private LightButton? _mapDefaults, _closeMore, _closeRules;
     private Control? _lastRulesFocus;
     private readonly Dictionary<SessionRow, (Label Caption, Label Value)> _readLines = [];
+    private (Label Caption, Label Value) _nextMap;
 
     /// <summary>The map tiles of Match rules as shown (tests).</summary>
     internal IReadOnlyList<LightMapTile> RuleTiles => _picker?.ShownTiles ?? [];
@@ -88,7 +90,7 @@ public partial class LobbyRoomScreen
         _rulesLeft!.AddChild(_rulesView);
         _rulesColumns = new BoxContainer { Name = "RulesColumns", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _rulesView.AddChild(new LightScroll("RulesScroll", _rulesColumns));
-        _rulesColumns.AddChild(_rules!.RoundColumn(OpenAlternate));
+        _rulesColumns.AddChild(_rules!.RoundColumn(OpenAlternate, OpenPlaylist));
         AlternateButton = _rules.Alternate;
         VBoxContainer other = LightRules.Column("OtherColumn");
         _rulesColumns.AddChild(other);
@@ -117,6 +119,12 @@ public partial class LobbyRoomScreen
             _readGrid.AddChild(value);
         }
 
+        _nextMap = (UiLight.Trimmed(UiLight.Label("NextMapName", "Next map", 18, UiLight.Note)), UiLight.Label("NextMapIs", string.Empty, 18, UiLight.Text, UiLight.Semi));
+        (_nextMap.Value.AutowrapMode, _nextMap.Value.SizeFlagsHorizontal) = (TextServer.AutowrapMode.WordSmart, SizeFlags.ExpandFill);
+        _nextMap.Caption.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        _readGrid.AddChild(_nextMap.Caption);
+        _readGrid.AddChild(_nextMap.Value);
+
         _readScroll = new LightScroll("ReadScroll", _readGrid);
         _rulesLeft!.AddChild(_readScroll);
     }
@@ -138,6 +146,8 @@ public partial class LobbyRoomScreen
         _rules.AddPlaces(_rulesSettings);
         _moreRules = new LightValueRow("MoreRules", () => OpenMoreRules(!_moreOpen));
         _rulesSideColumn.AddChild(_moreRules);
+        _presets = LightRules.Open("SessionPresets", "Session presets", OpenPresets);
+        _rulesSideColumn.AddChild(_presets);
 
         _rulesGuest = new VBoxContainer { Name = "GuestSide", SizeFlagsVertical = SizeFlags.ExpandFill };
         _rulesGuest.AddThemeConstantOverride("separation", 8);
@@ -239,9 +249,10 @@ public partial class LobbyRoomScreen
         _picker!.Visible = _picker.Random.Visible = _picker.Search.Visible = maps;
         _rulesView!.Visible = _mapDefaults!.Visible = _closeMore!.Visible = more;
         _readScroll!.Visible = _rulesGuest!.Visible = !_ruleEditor;
-        _rulesSettingsScroll!.Visible = _moreRules!.Visible = _rulesSummary!.Visible = _ruleEditor;
+        _rulesSettingsScroll!.Visible = _moreRules!.Visible = _presets!.Visible = _rulesSummary!.Visible = _ruleEditor;
         _rulesHeading!.Text = more ? "Match Configuration" : "Match rules";
-        _rules!.Refresh();
+        _rules!.HasPlan = s.Plan is not null;
+        _rules.Refresh();
         _picker.Choose(model.Setup.Map);
         _moreRules.Set("Match Configuration", SessionDraft.RulesNote(model));
         _moreRules.Mark(more ? LightEdge.Left : LightEdge.None);
@@ -265,6 +276,9 @@ public partial class LobbyRoomScreen
             value.Text = row == SessionRow.Mode ? CreateSessionModel.ModeName(model.Setup.Mode) : LightRules.Value(model, row);
         }
 
+        PlaylistEntry? next = Session!.NextInPlaylist;
+        _nextMap.Caption.Visible = _nextMap.Value.Visible = next is not null;
+        if (next is not null) _nextMap.Value.Text = MenuSessions.Spoken(MapTitle(next.Map)) + (next.Mode == model.Setup.Mode ? string.Empty : ", " + LobbySetup.ModeName(next.Mode));
         _readAlternate!.Visible = model.Setup.Alternate.On;
         _rulesMapName!.Text = _picker!.ChosenTitle;
         if (_rulesPictureMap == model.Setup.Map) return;
@@ -275,7 +289,7 @@ public partial class LobbyRoomScreen
     /// <summary>A change can hide the item in use, and a page that closes over this one leaves nothing in use.</summary>
     private void KeepRulesFocus()
     {
-        if (_settingsPanel is not { Visible: true } || !IsInsideTree() || GetChildren().Any(c => c is ConfirmBox or AlternateModePanel or BotLineupPanel && !c.IsQueuedForDeletion())) return;
+        if (_settingsPanel is not { Visible: true } || !IsInsideTree() || GetChildren().Any(c => c is ConfirmBox or AlternateModePanel or BotDialog && !c.IsQueuedForDeletion())) return;
         if (GetViewport().GuiGetFocusOwner() is { } focus && focus.IsVisibleInTree())
         {
             if (_settingsPanel.IsAncestorOf(focus)) _lastRulesFocus = focus;
@@ -317,7 +331,7 @@ public partial class LobbyRoomScreen
         yield return (_rules!.Modes.Current!, [_rules.Modes]);
         yield return (_rules.Places.Current!, [_rules.Places]);
         yield return (_rules[SessionRow.MaxPlayers].Less, [.. LightRules.Numbers.Select(r => _rules[r])]);
-        yield return (_moreRules!, [_moreRules!]);
+        yield return (_moreRules!, [_moreRules!, _presets!]);
         yield return (ApplyButton is { Disabled: false } ? ApplyButton : _closeRules!, [ApplyButton!, _closeRules!]);
     }
 
@@ -355,13 +369,13 @@ public partial class LobbyRoomScreen
         _rulesColumns!.Vertical = compact;
         _rulesColumns.AddThemeConstantOverride("separation", compact ? 10 : 28);
         foreach (LightValueRow row in new[] { _hostRecord!, _guestRecord!, _readAlternate!, (LightValueRow)BotsButton! }) row.Fit(compact);
-        _moreRules!.Fit(compact || medium);
+        foreach (LightValueRow row in new[] { _moreRules!, _presets! }) row.Fit(compact || medium);
         // One column of rules in a narrow window has to be low to fit.
         bool narrow = LayoutSize.X < 1000f;
         _readGrid!.Columns = narrow ? 2 : 4;
         _readGrid.AddThemeConstantOverride("h_separation", compact ? 14 : 28);
         _readGrid.AddThemeConstantOverride("v_separation", narrow ? -1 : compact ? 5 : medium ? 10 : 16);
-        foreach ((Label caption, Label value) in _readLines.Values)
+        foreach ((Label caption, Label value) in _readLines.Values.Append(_nextMap))
             foreach (Label label in new[] { caption, value }) label.AddThemeFontSizeOverride("font_size", narrow ? 14 : compact ? 15 : medium ? 17 : 19);
         _rulesPicture!.CustomMinimumSize = new Vector2(0f, compact ? 130f : medium ? 190f : 240f);
         _rulesMapName!.AddThemeFontSizeOverride("font_size", compact ? 18 : 24);

@@ -259,7 +259,8 @@ The offline lobby is the Lobby Room without what needs other people: both sides,
 which is Ready and then Start match.
 
 The `popups-light` smoke checks the random map, the alternate rules and the offline lobby in every window size.
-`popups-light-bots` does so for the bot windows. `popups-light-use` works through all of them with keys and mouse: what they
+`popups-light-bots` does so for the bot windows, and `popups-light-presets` for Session presets and Map playlist, which it then
+uses on Create a session and in the lobby. `popups-light-use` works through all of them with keys and mouse: what they
 change, their questions, the clipboard, and where the focus goes.
 
 On a screen wider than 2:1 the content of every light page keeps to the middle (`UiLight.Edge`), so a row's name and its
@@ -445,8 +446,8 @@ Rows, captions and ranges are the page's (spec rules 1 to 9):
 
 | Row | Range | Notes |
 |---|---|---|
-| Choose Map | the installed maps of the map list's playlist | changing it reloads the rules from the map's settings for the mode |
-| Game Mode | the map's modes, then Merc Deathmatch | changing it reloads the rules |
+| Choose Map | the installed maps of the map list's playlist | the host's rules stay, or the map's own load ([Keep my rules](#keep-my-rules-and-the-map-playlist)) |
+| Game Mode | the map's modes, then Merc Deathmatch | as for a new map |
 | Password | 16 of `a-z A-Z 0-9 . _ -` | |
 | Voice Chat | Modern, Classic, Team, Open | the hint under it: "Team always - hackable coms", "Living team - hackable coms", "Team always - no com hacking", "Everyone hears everyone" |
 | Player slots | 2 to 24 (24) | total human players and bots, supporting 12v12; spectators have their own places |
@@ -454,7 +455,9 @@ Rows, captions and ranges are the page's (spec rules 1 to 9):
 | Spy bots / Mercenary bots | 0 to 24 | Custom teams only; total player slots still apply; 0 means no bots on that team; Spy bots is hidden in Merc Deathmatch |
 | Customize bots | | opens the page of the same name ([below](#customize-bots)) |
 | Revenge | | two games, sides swapped for the second; hides Games in a Row |
-| Random Map | | after the series, the next map is drawn at random (never the same one twice in a row) |
+| Random Map | | after the series, the next map is drawn at random (never the same one twice in a row). It turns the map playlist off |
+| Keep my rules on a new map | on | [below](#keep-my-rules-and-the-map-playlist) |
+| Map playlist | off | [below](#keep-my-rules-and-the-map-playlist) |
 | Voice in Lobby | on | players talk in the lobby |
 | Auto balance | off | Game_Settings' row (hidden and always on in the original): a joiner asking for the bigger side goes to the smaller one, and nobody may switch to a side that would then be two people ahead |
 | Alternate | off | Alternate Mode; "Alternate rules" under Match Configuration opens its page (below) |
@@ -570,6 +573,25 @@ In the lobby's match rules, "Alternate rules" opens the page while Alternate
 is on: editable for the host (Save rules updates the match settings draft), read only for everyone else. The host
 then uses Apply changes in match settings to send the draft to the server.
 
+### Keep my rules and the map playlist
+
+Two OpenSCCT additions under "Between matches", on Create a session and in the lobby's Match rules. A dedicated server has
+its own rotation, so its lobby does not show them. Nor does the lobby of a host on 0.8.185 or older.
+
+**Keep my rules on a new map** starts on. Another map or mode, a random map and the playlist then keep every rule the host
+sees: game length, lives, respawn, games in a row, bots, voice and the rest (`KeptRules`). What the map cannot do is held to
+its limits. The kill limit and the disks belong to their mode and come back with it. A disk count that a small map cuts
+comes back on a larger one. Merc Deathmatch has no sides, so its lives and respawn are its own. Off, every map brings its own
+game length, lives, respawn, disks and kill limit, as before. **Map defaults** takes the map's rules either way.
+
+**Map playlist** (`PlaylistPanel`) is an ordered list of up to 100 maps, each with its mode. Maps are added one by one or
+from the ready-made playlists and map groups (docs/MAPS.md), moved, shuffled and removed. Nothing changes before Save
+playlist. Switching the list on sets up its first installed map. After a match or a series the session goes on to the next
+entry (docs/ONLINE.md, "Rotation"). A map that is not installed is marked and passed over. At the end the list starts over
+or turns off. The playlist and Random Map turn each other off. A guest's Match rules name the next map.
+
+Both are kept in `user://online.cfg` (`[host] plan`, `[host] kept_rules`).
+
 ## Lobby Room
 
 How the room and its Match rules are laid out is under [In the light](#in-the-light). The rules behind them:
@@ -684,6 +706,26 @@ Profiles are saved in `user://bot-profiles.json` (`BotProfileStore`, `BotProfile
 of the account and are never sent to a server. A bot set from one is sent like any other customized bot. A write
 replaces the file whole. A damaged file is moved aside as `bot-profiles.unreadable-<time>.json`. One with things this
 version lacks is copied there first. Smoke runs keep the profiles in memory.
+
+## Session presets
+
+`SessionPresetsPanel`, from **Session presets** on Create a session and in the lobby's Match rules. A preset is a named
+setup: map and mode, every rule, the alternate rules, the bots with their customized lineup, Keep my rules and the map
+playlist. It has no place for the password, the port, the addresses, the session's name or the account. A player starts
+with Standard, Practice and Few gadgets. They are for any map and mode, and can be changed or deleted.
+
+- **Load preset** changes to the preset's map unless "Change to its map" is off or the map is not installed. The present map
+  then stays, with the preset's mode if the map has it. "Use its customized bots" can be turned off as well. In the lobby a
+  loaded preset is a draft until Apply changes.
+- **Save this setup** and **Rename** ask for a name. No two presets share one. Saving under a taken name asks before it
+  replaces that preset. **Delete** and **Replace with this setup** ask too. All of them are kept at once. The most is 100.
+- **Share** and **Import** work as for bot profiles, with codes that start with `SCCTRECIPE1-` and `.scctrecipe` files
+  (`SessionPresetCode`). The limits are the same: 256 KB of code and 1 MB unpacked. Every value is brought into the range of
+  its row, and a map's name is only looked up among the installed maps. Settings and lines from later versions are left out
+  with a note. An import never changes a preset the player has.
+
+Presets are saved in `user://session-presets.json` on this PC only (`SessionPresetStore`, `SessionPresetFile`), with the same
+care for damaged files as the bot profiles.
 
 ## Strategic map
 
@@ -919,6 +961,8 @@ original Video_Settings' own:
 - `popups-light`, `popups-light-bots` and `popups-light-use` smokes: the windows over the menus, also Customize bots and Bot
   profiles. `BotProfileLibraryTests` and `BotLibraryModelTests` check the code, the file and the rules. The `net-bots` smoke
   names a bot and finds the name on the second PC.
+- `popups-light-presets` smoke, `SessionPresetTests`, `SessionPlanModelTests` and `HostPlaylistSessionTests`: Session presets, Keep
+  my rules and the map playlist, with a session that plays on to the next map.
 
 Unexpected returns to the main menu can be traced through `SVM_MAIN_MENU` (previous scene and calling method).
 `SVM_SESSION_FAILURE` records the online session state and connection-close reason before disposal;

@@ -61,6 +61,26 @@ public partial class HostScreen : MenuPage
         }
     }
 
+    private void OpenPlaylist()
+    {
+        if (Model is { } model) AddChild(new PlaylistPanel(model.Plan.Playlist, _maps!, _installed, model.ModesOf, model.Setup.Mode, model.SetPlaylist));
+    }
+
+    private void OpenPresets()
+    {
+        if (Model is not { } model) return;
+        AddChild(new SessionPresetsPanel(new SessionPresetTarget(
+            title => new SessionPreset(title, model.Setup, model.Plan, BotLineup.FromText(OnlineSettings.Current.HostBots), model.PlayersChosen),
+            (preset, useMap, useBots) =>
+            {
+                model.Use(preset, useMap);
+                if (!useBots) return;
+                OnlineSettings.Current.HostBots = preset.Bots.ToText();
+                OnlineSettings.Current.Save();
+            },
+            map => MenuSessions.Spoken(MapTitles.Of(_maps!, map)), model.IsInstalled)));
+    }
+
     private void OpenAlternate()
     {
         if (Model is { } model)
@@ -149,6 +169,8 @@ public partial class HostScreen : MenuPage
         s.HostRequireAccounts = draft.RequireAccounts;
         s.RecordDemos = draft.Record;
         s.HostSetup = setup.ToOptions();
+        s.HostPlan = Model.Plan.ToText();
+        s.HostKeptRules = Model.KeptRules.ToText();
         s.Save();
 
         OnlineService service = OnlineService.Get(GetTree());
@@ -157,6 +179,8 @@ public partial class HostScreen : MenuPage
             Name = s.HostName.Length > 0 ? s.HostName : "OpenSCCT game",
             Setup = setup,
             BotLineup = BotLineup.FromText(s.HostBots),
+            Plan = Model.Plan,
+            KeptRules = Model.KeptRules,
             Port = s.HostPort,
             MaxPlayers = setup.MaxPlayers,
             Password = Model.Password.Length > 0 ? Model.Password : null,

@@ -18,7 +18,8 @@ internal sealed class LightRules(CreateSessionModel model)
     private readonly Dictionary<SessionRow, LightValueRow> _switches = [];
     private readonly List<Label> _captions = [], _sections = [], _notes = [];
     private LightChoices? _modes, _places;
-    private Label? _voiceNote;
+    private Label? _voiceNote, _playlistNote;
+    private LightValueRow? _keepRules, _playlist;
 
     /// <summary>The rows most sessions need, under the choices.</summary>
     public static IReadOnlyList<SessionRow> Numbers { get; } =
@@ -29,6 +30,9 @@ internal sealed class LightRules(CreateSessionModel model)
     public LightChoices Places => _places!;
 
     public LightValueRow? Alternate { get; private set; }
+
+    /// <summary>The session can keep the host's rules and play a playlist. A dedicated server has its own way from map to map.</summary>
+    public bool HasPlan { get; set; } = true;
 
     public LightStepper this[SessionRow row] => _steppers[row];
 
@@ -98,7 +102,7 @@ internal sealed class LightRules(CreateSessionModel model)
     }
 
     /// <summary>The rounds, what comes between matches and the voice chat.</summary>
-    public VBoxContainer RoundColumn(Action openAlternate)
+    public VBoxContainer RoundColumn(Action openAlternate, Action openPlaylist)
     {
         VBoxContainer rules = Column("RulesColumn");
         Section(rules, "Round");
@@ -109,9 +113,19 @@ internal sealed class LightRules(CreateSessionModel model)
         Alternate = Open("AlternateMode", "Set alternate rules", openAlternate);
         rules.AddChild(Alternate);
         Section(rules, "Between matches");
+        _keepRules = new LightValueRow("KeepRules", () => model.SetKeepRules(!model.Plan.KeepRules))
+        {
+            TooltipText = "On: another map or mode keeps the rules you set.\nOff: every map brings its own rules.",
+        };
+        rules.AddChild(_keepRules);
         rules.AddChild(Switch(SessionRow.Revenge));
         rules.AddChild(Stepper(SessionRow.GamesInARow));
         rules.AddChild(Switch(SessionRow.RandomMap));
+        _playlist = new LightValueRow("MapPlaylist", openPlaylist);
+        rules.AddChild(_playlist);
+        _playlistNote = Note("PlaylistNote");
+        _playlistNote.Text = "The playlist chooses the next map. Random map next turns it off.";
+        rules.AddChild(_playlistNote);
         rules.AddChild(Switch(SessionRow.AutoBalance));
         Section(rules, "Voice");
         rules.AddChild(Switch(SessionRow.VoiceChat));
@@ -186,6 +200,11 @@ internal sealed class LightRules(CreateSessionModel model)
 
         if (Alternate is not null) Alternate.Visible = model.Setup.Alternate.On;
         if (_voiceNote is not null) _voiceNote.Text = model.VoiceHint;
+        if (_keepRules is null) return;
+        _keepRules.Visible = _playlist!.Visible = HasPlan;
+        _keepRules.Set("Keep my rules on a new map", OnOff(model.Plan.KeepRules));
+        _playlist.Set("Map playlist", SessionPresetWords.PlaylistValue(model.Plan.Playlist));
+        _playlistNote!.Visible = HasPlan && model.Plan.Playlist.On;
     }
 
     /// <summary>Sizes for the window. The rows in <paramref name="settings"/>, beside the maps, are lower than the others.</summary>
@@ -204,6 +223,6 @@ internal sealed class LightRules(CreateSessionModel model)
         _places?.Fit(low);
         foreach (LightStepper stepper in _steppers.Values) stepper.Fit(compact || (low && stepper.GetParent() == settings));
         foreach (LightValueRow row in _switches.Values) row.Fit(compact);
-        Alternate?.Fit(compact);
+        foreach (LightValueRow? row in new[] { Alternate, _keepRules, _playlist }) row?.Fit(compact);
     }
 }

@@ -20,7 +20,7 @@ namespace OpenScctGame.Smoke;
 /// empty states. Then the keys and the mouse: what each window does, that the page behind takes nothing, and that the focus
 /// comes back.
 /// </summary>
-public sealed class PopupsLightSmoke : SmokeTest
+public sealed partial class PopupsLightSmoke : SmokeTest
 {
     public const string TestName = "popups-light";
 
@@ -59,7 +59,7 @@ public sealed class PopupsLightSmoke : SmokeTest
 
     public override string Name => _name;
 
-    private string[] States => _name == BotsTestName ? s_bots : s_windows;
+    private string[] States => _name switch { BotsTestName => s_bots, PresetsTestName => s_presets, _ => s_windows };
 
     public override SmokeResult Step(SmokeContext context)
     {
@@ -72,6 +72,8 @@ public sealed class PopupsLightSmoke : SmokeTest
                 if (!AccountSettings.Isolated || !SettingsStore.Isolated) return SmokeResult.Fail("this check needs isolated settings");
                 _hostBots = OnlineSettings.Current.HostBots;
                 _library = BotProfileStore.Current;
+                _hostPlan = OnlineSettings.Current.HostPlan;
+                _presets = SessionPresetStore.Current;
                 (_copy, _paste) = (BotShareDialog.Copy, BotShareDialog.Paste);
                 BotShareDialog.Copy = text => _clipboard = text;
                 BotShareDialog.Paste = () => _clipboard;
@@ -82,7 +84,8 @@ public sealed class PopupsLightSmoke : SmokeTest
                 if (_frames == 1) Open(tree, States[_state], Sizes[_size]);
                 if (_frames == 4) Enter(tree, States[_state]);
                 if (_frames < SettleFrames + 2) return SmokeResult.Running;
-                CheckPage(tree, States[_state], $"{Sizes[_size].X}x{Sizes[_size].Y} {States[_state]}: ", Sizes[_size]);
+                // The room's own page may cut a long line: lobby-pages-light checks it.
+                if (States[_state] is not ("rules-lobby" or "rules-guest")) CheckPage(tree, States[_state], $"{Sizes[_size].X}x{Sizes[_size].Y} {States[_state]}: ", Sizes[_size]);
                 if (s_pictured.Contains(Sizes[_size])) MenuPage.Shot(tree.Root, $"popups-{States[_state]}-{Sizes[_size].X}x{Sizes[_size].Y}");
                 if (++_state < States.Length) return Go(1);
                 _state = 0;
@@ -93,7 +96,8 @@ public sealed class PopupsLightSmoke : SmokeTest
             default:
                 if (_frames < 4) return SmokeResult.Running;
                 _frames = 0;
-                if (_steps.Count == 0) Plan(tree);
+                if (_steps.Count == 0 && _name == PresetsTestName) PlanPresets(tree);
+                else if (_steps.Count == 0) Plan(tree);
                 try
                 {
                     _steps[_step]();
@@ -119,16 +123,22 @@ public sealed class PopupsLightSmoke : SmokeTest
     {
         (BotShareDialog.Copy, BotShareDialog.Paste) = (_copy!, _paste!);
         BotProfileStore.Save(_library);
+        SessionPresetStore.Save(_presets);
+        HostScreen.ForgetDraft();
+        OnlineSettings.Current.HostPlan = _hostPlan;
         OnlineSettings.Current.HostBots = _hostBots;
         OnlineSettings.Current.Save();
         return _problems.Count == 0
-            ? SmokeResult.Pass(_name == UseTestName ? $"{_steps.Count} steps with keys and mouse" : $"{States.Length} pages at {Sizes.Length} window sizes and a live resize")
+            ? SmokeResult.Pass(_name == UseTestName ? $"{_steps.Count} steps with keys and mouse" : $"{States.Length} pages at {Sizes.Length} window sizes and a live resize" + (_steps.Count > 0 ? $", {_steps.Count} steps with keys" : ""))
             : SmokeResult.Fail(string.Join("; ", _problems.Distinct().Take(24)));
     }
 
     private SmokeResult LiveResize(SceneTree tree)
     {
-        string[] states = _name == BotsTestName ? ["gadgets", "library"] : ["alternate", "drawn", "offline"];
+        string[] states = _name switch
+        {
+            BotsTestName => ["gadgets", "library"], PresetsTestName => ["presets", "playlist"], _ => ["alternate", "drawn", "offline"],
+        };
         Vector2I wide = new(3440, 1440), narrow = new(1280, 1024);
         string state = states[_state];
         if (_frames == 1) Open(tree, state, wide);
@@ -142,7 +152,8 @@ public sealed class PopupsLightSmoke : SmokeTest
 
         if (_frames < 40) return SmokeResult.Running;
         CheckPage(tree, state, $"made larger again, {state}: ", wide);
-        return ++_state < states.Length ? Go(2) : Finish();
+        if (++_state < states.Length) return Go(2);
+        return _name == PresetsTestName ? Go(3) : Finish();
     }
 
     // ---- opening ----------------------------------------------------------------------------------------------------
@@ -160,6 +171,12 @@ public sealed class PopupsLightSmoke : SmokeTest
         Resize(tree, size);
         MenuDashboardService.Get(tree).SetPreview(MenuLightSmoke.Preview("waiting"));
         _clipboard = string.Empty;
+        if (_name == PresetsTestName)
+        {
+            OpenPresets(tree, state);
+            return;
+        }
+
         BotProfileStore.Save(state == "empty" ? BotProfileLibrary.Empty : BotProfileLibrary.From(s_profiles));
         OnlineSettings.Current.HostBots = BotLineup.Empty.With(new BotProfile(1, 1) { Name = "Harrowgate the Third" }).With(new BotProfile(0, 1) { Name = "Quill" }).ToText();
         switch (state)
@@ -199,6 +216,12 @@ public sealed class PopupsLightSmoke : SmokeTest
     private void Enter(SceneTree tree, string state)
     {
         Control scene = (Control)tree.CurrentScene!;
+        if (_name == PresetsTestName)
+        {
+            EnterPresets(tree, scene, state);
+            return;
+        }
+
         switch (state)
         {
             case "random" or "drawn":
@@ -276,7 +299,7 @@ public sealed class PopupsLightSmoke : SmokeTest
     private void CheckPage(SceneTree tree, string state, string where, Vector2I size)
     {
         var scene = (Control)tree.CurrentScene!;
-        Control? page = state is "offline" or "ready" ? scene : Top(tree);
+        Control? page = state is "offline" or "ready" || state.StartsWith("rules", StringComparison.Ordinal) ? scene : Top(tree);
         if (page is null)
         {
             _problems.Add(where + "the window is not open");

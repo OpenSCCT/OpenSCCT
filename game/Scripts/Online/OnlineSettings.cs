@@ -70,6 +70,12 @@ public sealed class OnlineSettings
     /// <summary>The host's customized bots (<c>BotLineup</c> text), for every session and offline round.</summary>
     public string HostBots { get; set; } = string.Empty;
 
+    /// <summary>"Keep my rules" and the host's map playlist (<c>SessionPlan</c> text). Empty is the default: the rules are kept.</summary>
+    public string HostPlan { get; set; } = string.Empty;
+
+    /// <summary>The host's rules of the modes <see cref="HostSetup"/> is not in (<c>KeptRules</c> text).</summary>
+    public string HostKeptRules { get; set; } = string.Empty;
+
     /// <summary>
     /// The LAN discovery port a host answers on and the browser searches (28889). <c>SVM_LAN_PORT</c> moves it, so a test
     /// on this machine never meets a game someone else hosts.
@@ -173,6 +179,8 @@ public sealed class OnlineSettings
             }
 
             s.HostBots = file.GetValue("host", "bots", s.HostBots).AsString();
+            s.HostPlan = file.GetValue("host", "plan", s.HostPlan).AsString();
+            s.HostKeptRules = file.GetValue("host", "kept_rules", s.HostKeptRules).AsString();
             s.HostListed = file.GetValue("host", "listed", s.HostListed).AsBool();
             s.HostOffline = file.GetValue("host", "offline", s.HostOffline).AsBool();
             s.HostHideAddress = file.GetValue("host", "hide_address", s.HostHideAddress).AsBool();
@@ -227,6 +235,8 @@ public sealed class OnlineSettings
         file.SetValue("host", "setup", HostSetup);
         file.SetValue("host", "gadget_defaults", GadgetDefaultsVersion);
         file.SetValue("host", "bots", HostBots);
+        file.SetValue("host", "plan", HostPlan);
+        file.SetValue("host", "kept_rules", HostKeptRules);
         file.SetValue("host", "listed", HostListed);
         file.SetValue("host", "offline", HostOffline);
         file.SetValue("host", "upnp", HostUpnp);

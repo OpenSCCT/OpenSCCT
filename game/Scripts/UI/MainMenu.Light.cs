@@ -534,6 +534,8 @@ public partial class MainMenu
             Name = "Match against bots",
             Setup = setup,
             BotLineup = BotLineup.FromText(OnlineSettings.Current.HostBots),
+            Plan = SessionPlan.Parse(OnlineSettings.Current.HostPlan) ?? SessionPlan.Default,
+            KeptRules = KeptRules.FromText(OnlineSettings.Current.HostKeptRules),
             MaxPlayers = setup.MaxPlayers,
             Port = 0,
             LanPort = 0,

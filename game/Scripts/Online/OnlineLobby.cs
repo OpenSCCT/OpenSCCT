@@ -188,6 +188,21 @@ public sealed class OnlineLobby : IOnlineLobbySession
         }
     }
 
+    public SessionPlan? Plan => State.Plan;
+
+    public PlaylistEntry? NextInPlaylist => State.NextInPlaylist;
+
+    public void SetPlan(SessionPlan plan)
+    {
+        _client.SetPlan(plan);
+        if (_service.Hosting is not null)
+        {
+            // The host's own way from map to map: the next session starts with it too.
+            OnlineSettings.Current.HostPlan = plan.ToText();
+            OnlineSettings.Current.Save();
+        }
+    }
+
     public LobbySetup DefaultsFor(string map, EGameMode mode) =>
         LobbySetup.ForMap(map, mode, _client.Maps.GetMapSettings(map), State.Setup.MaxPlayers) with
         {

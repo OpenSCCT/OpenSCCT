@@ -79,6 +79,8 @@
     <Compile Include="..\..\game\Scripts\UI\InGameMenuModel.cs" Link="Linked\InGameMenuModel.cs" />
     <!-- The Create Session page and the Lobby Room's rules (docs/MENUS.md). -->
     <Compile Include="..\..\game\Scripts\UI\CreateSessionModel.cs" Link="Linked\CreateSessionModel.cs" />
+    <Compile Include="..\..\game\Scripts\UI\PlaylistEditModel.cs" Link="Linked\PlaylistEditModel.cs" />
+    <Compile Include="..\..\game\Scripts\UI\SessionPresetWords.cs" Link="Linked\SessionPresetWords.cs" />
     <Compile Include="..\..\game\Scripts\UI\BotLineupModel.cs" Link="Linked\BotLineupModel.cs" />
     <Compile Include="..\..\game\Scripts\UI\BotTraitRow.cs" Link="Linked\BotTraitRow.cs" />
     <Compile Include="..\..\game\Scripts\UI\BotEditModel.cs" Link="Linked\BotEditModel.cs" />

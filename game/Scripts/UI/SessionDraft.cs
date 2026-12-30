@@ -70,7 +70,7 @@ public static class SessionDraft
         return string.Create(CultureInfo.InvariantCulture, $"{LobbySetup.ModeName(s.Mode)} on {map}, up to {s.MaxPlayers} players, {time}. {Bots(s)}");
     }
 
-    private static string Bots(LobbySetup s)
+    internal static string Bots(LobbySetup s)
     {
         bool mercsOnly = s.Mode == EGameMode.GM_MercDeathMatch;
         return s.Bots switch

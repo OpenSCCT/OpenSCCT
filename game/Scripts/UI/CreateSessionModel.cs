@@ -87,6 +87,7 @@ public sealed class CreateSessionModel
             MaxPlayers = start.MaxPlayers is >= LobbySetup.MinMaxPlayers and <= LobbySetup.MaxMaxPlayers ? start.MaxPlayers : LobbySetup.DefaultMaxPlayers,
         };
         _gamesBeforeRevenge = Setup.Revenge ? 1 : Setup.GamesInARow;
+        KeptRules = KeptRules.Remember(Setup);
         if (_settings(Setup.Map) is not null && IndexOf(Modes, Setup.Mode) < 0)
         {
             Reload(Setup.Map, Modes[0]);
@@ -103,6 +104,12 @@ public sealed class CreateSessionModel
 
     /// <summary>The page's values.</summary>
     public LobbySetup Setup { get; private set; }
+
+    /// <summary>"Keep my rules" and the map playlist. A page that has the switch loads the host's own with <see cref="LoadPlan"/>.</summary>
+    public SessionPlan Plan { get; private set; } = new(false, HostPlaylist.Empty);
+
+    /// <summary>The rules of the modes the setup is not in, and disks this map has no room for.</summary>
+    public KeptRules KeptRules { get; private set; } = KeptRules.None;
 
     /// <summary>
     /// The maps the Choose Map arrows step through (the map list's playlist, rl:qol.lobbymaps); null, or a filter no
@@ -125,31 +132,31 @@ public sealed class CreateSessionModel
     /// Extraction, Sabotage or Neutralization entry (no stock map has one; a custom map may) is listed too, which the
     /// original's box never does (docs/MODES.md).
     /// </summary>
-    public IReadOnlyList<EGameMode> Modes
+    public IReadOnlyList<EGameMode> Modes => ModesOf(Setup.Map);
+
+    /// <summary><see cref="Modes"/> for any map.</summary>
+    public IReadOnlyList<EGameMode> ModesOf(string map)
     {
-        get
+        var modes = new List<EGameMode>();
+        if (_settings(map) is { } s)
         {
-            var modes = new List<EGameMode>();
-            if (_settings(Setup.Map) is { } s)
+            foreach (FGameModeInfo entry in s.Modes)
             {
-                foreach (FGameModeInfo entry in s.Modes)
+                if (entry.GameModeId is EGameMode.GM_Multi or EGameMode.GM_DiskHunt or EGameMode.GM_DeathMatch or EGameMode.GM_Extraction
+                        or EGameMode.GM_Sabotage or EGameMode.GM_Neutralization && !modes.Contains(entry.GameModeId))
                 {
-                    if (entry.GameModeId is EGameMode.GM_Multi or EGameMode.GM_DiskHunt or EGameMode.GM_DeathMatch or EGameMode.GM_Extraction
-                            or EGameMode.GM_Sabotage or EGameMode.GM_Neutralization && !modes.Contains(entry.GameModeId))
-                    {
-                        modes.Add(entry.GameModeId);
-                    }
+                    modes.Add(entry.GameModeId);
                 }
             }
-
-            if (modes.Count == 0)
-            {
-                modes.Add(EGameMode.GM_Multi);
-            }
-
-            modes.Add(EGameMode.GM_MercDeathMatch);
-            return modes;
         }
+
+        if (modes.Count == 0)
+        {
+            modes.Add(EGameMode.GM_Multi);
+        }
+
+        modes.Add(EGameMode.GM_MercDeathMatch);
+        return modes;
     }
 
     /// <summary>The page's caption of a row (GUI.int [Create_Match]).</summary>
@@ -413,6 +420,8 @@ public sealed class CreateSessionModel
                 Set(Setup with { Revenge = on, GamesInARow = on ? LobbySetup.RevengeGames : Math.Max(1, _gamesBeforeRevenge) });
                 break;
             case SessionRow.RandomMap:
+                // The two would both choose the next map.
+                if (on) Plan = Plan with { Playlist = Plan.Playlist.Turned(false) };
                 Set(Setup with { RandomMap = on });
                 break;
             case SessionRow.VoiceInLobby:
@@ -463,18 +472,23 @@ public sealed class CreateSessionModel
         Set(MapDefaults());
     }
 
-    /// <summary>Another map: the rules reload from its settings for the mode (or its first mode when it lacks this one).</summary>
+    /// <summary>
+    /// Another map, in the same mode or its first one when it lacks that. With "Keep my rules" the rules stay as far as the
+    /// map allows, else they reload from its settings.
+    /// </summary>
     public void SelectMap(string map)
     {
         ArgumentException.ThrowIfNullOrEmpty(map);
-        LobbySetup s = Setup with { Map = map };
-        Setup = s;
-        IReadOnlyList<EGameMode> modes = Modes;
-        EGameMode mode = IndexOf(modes, s.Mode) >= 0 ? s.Mode : modes[0];
-        Reload(map, mode);
+        Reload(map, ModeOn(map, Setup.Mode));
     }
 
-    /// <summary>Another mode: the rules reload from the map's settings for it (Merc Deathmatch reads the Deathmatch entry).</summary>
+    private EGameMode ModeOn(string map, EGameMode wanted)
+    {
+        IReadOnlyList<EGameMode> modes = ModesOf(map);
+        return IndexOf(modes, wanted) >= 0 ? wanted : modes[0];
+    }
+
+    /// <summary>Another mode: its rules as they were kept, else from the map's settings for it (Merc Deathmatch reads the Deathmatch entry).</summary>
     public void SelectMode(EGameMode mode) => Reload(Setup.Map, mode);
 
     /// <summary>Sets the password, keeping only the allowed characters, at most 16 (Create_Match.InitComponent).</summary>
@@ -505,22 +519,88 @@ public sealed class CreateSessionModel
         Set(setup);
     }
 
+    /// <summary>Takes the host's switch, playlist and kept rules (the settings', or the session's in the lobby).</summary>
+    public void LoadPlan(SessionPlan plan, KeptRules? kept = null)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        Plan = plan;
+        if (kept is not null) KeptRules = kept.Remember(Setup);
+        Set(Setup with { RandomMap = Setup.RandomMap && !plan.Playlist.On });
+    }
+
+    public void SetKeepRules(bool keep)
+    {
+        Plan = Plan with { KeepRules = keep };
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The host's playlist. Switching it on turns Random Map off and sets up its first map this PC can play. A change to a
+    /// list that is on keeps the present map as long as the list has it.
+    /// </summary>
+    public void SetPlaylist(HostPlaylist playlist)
+    {
+        ArgumentNullException.ThrowIfNull(playlist);
+        bool starts = playlist.On && (!Plan.Playlist.On || playlist.IndexOf(Setup.Map, Setup.Mode) < 0);
+        Plan = Plan with { Playlist = playlist };
+        if (starts && playlist.Step(-1, 1, CanPlay) is >= 0 and int first)
+        {
+            Setup = Setup with { RandomMap = false };
+            Reload(_maps[MapIndex(playlist.Entries[first].Map)].Id, playlist.Entries[first].Mode);
+            return;
+        }
+
+        Set(Setup with { RandomMap = Setup.RandomMap && !playlist.On });
+    }
+
+    /// <summary>Whether the map is installed and has the entry's mode.</summary>
+    public bool CanPlay(PlaylistEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return IsInstalled(entry.Map) && IndexOf(ModesOf(entry.Map), entry.Mode) >= 0;
+    }
+
+    public bool IsInstalled(string map) => MapIndex(map) >= 0;
+
+    /// <summary>
+    /// Takes a preset's setup. Its map and mode are used when <paramref name="useMap"/> says so and the map is installed.
+    /// Otherwise the map stays, with the preset's mode if it has that. The rules are clamped to the map.
+    /// </summary>
+    public void Use(SessionPreset preset, bool useMap)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        LobbySetup from = preset.Setup;
+        int at = useMap && preset.HasMap ? MapIndex(from.Map) : -1;
+        string map = at >= 0 ? _maps[at].Id : Setup.Map;
+        EGameMode mode = preset.HasMap && IndexOf(ModesOf(map), from.Mode) >= 0 ? from.Mode : ModeOn(map, Setup.Mode);
+        PlayersChosen |= preset.PlayersChosen;
+        int players = preset.PlayersChosen ? from.MaxPlayers : PlayersChosen ? Setup.MaxPlayers : FollowedPlayers(_statedPlayers?.Invoke(map));
+        Plan = preset.Plan;
+        KeptRules = KeptRules.None.Remember(from);
+        _gamesBeforeRevenge = from.Revenge ? 1 : from.GamesInARow;
+        Set(KeptRules.On(from, map, mode, _settings(map), players));
+    }
+
+    private int MapIndex(string map)
+    {
+        for (int i = 0; i < _maps.Count; i++)
+        {
+            if (string.Equals(_maps[i].Id, map, StringComparison.OrdinalIgnoreCase)) return i;
+        }
+
+        return -1;
+    }
+
     private void Reload(string map, EGameMode mode)
     {
         int players = PlayersChosen ? Setup.MaxPlayers : FollowedPlayers(_statedPlayers?.Invoke(map));
-        LobbySetup fresh = LobbySetup.ForMap(map, mode, _settings(map), players);
-        Set(fresh with
-        {
-            VoiceMode = Setup.VoiceMode, VoiceInLobby = Setup.VoiceInLobby, RandomMap = Setup.RandomMap, Revenge = Setup.Revenge,
-            AutoBalance = Setup.AutoBalance, Alternate = Setup.Alternate, Practice = Setup.Practice, ResponsiveSmoke = Setup.ResponsiveSmoke,
-            Bots = Setup.Bots, BotsPerSide = Setup.BotsPerSide, SpyBots = Setup.SpyBots, MercBots = Setup.MercBots, BotSkill = Setup.BotSkill,
-            GamesInARow = Setup.Revenge ? LobbySetup.RevengeGames : Setup.GamesInARow, MaxPlayers = players,
-        });
+        Set(Plan.KeepRules ? KeptRules.On(Setup, map, mode, _settings(map), players) : KeptRules.MapRules(Setup, map, mode, _settings(map), players));
     }
 
     private void Set(LobbySetup next)
     {
         Setup = next.Clamped() with { MaxPlayers = Math.Clamp(next.MaxPlayers, LobbySetup.MinMaxPlayers, LobbySetup.MaxMaxPlayers) };
+        KeptRules = KeptRules.Remember(Setup);
         Changed?.Invoke();
     }
 

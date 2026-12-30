@@ -24,6 +24,9 @@ internal sealed class FixtureLobby : IOnlineLobbySession
     public bool Dedicated { get; set; }
     public BotLineup? BotLineup { get; set; } = OpenScct.Server.Online.BotLineup.Empty;
     public void SetBotLineup(BotLineup lineup) => BotLineup = lineup;
+    public SessionPlan? Plan { get; set; } = SessionPlan.Default;
+    public PlaylistEntry? NextInPlaylist { get; set; }
+    public void SetPlan(SessionPlan plan) => Plan = plan;
     public bool IsHost => CanControl && !Dedicated;
     public bool CanLaunch => CanControl || (Dedicated && _members[0].Side is not null);
     public LobbySetup Setup { get; set; } = new() { Map = "TestBox", TimeLimit = 10, SpyLives = 3, MercLives = 3,
