@@ -206,8 +206,10 @@ public sealed partial class SpotShadowLight : IDisposable
     private bool _staticDirty = true;
     private long _staticScheduledStamp;
     private bool _tileByRd;
-    // The last look at the light's casters found one that moves (the tile is then written every frame, or every other).
+    // The last look at the light's casters found one that moves. The tile is then written every frame, or every other
+    // frame when none of them can be noticed (NoticedMover).
     private bool _lastMoving;
+    private bool _lastNoticed;
     private List<Rect2I>? _rdWritten;
     private (bool Live, FVector Location, FRotator Rotation, float Scale, float Visibility, int Zone, float Soft, bool Tent)? _lastPush;
 
@@ -468,11 +470,27 @@ public sealed partial class SpotShadowLight : IDisposable
     /// <summary>SVM_SHADOW_RIGID=0 redraws a light's shadow pass whenever anything but the static world is in its frustum, as before.</summary>
     private static bool TrackRigid { get; } = System.Environment.GetEnvironmentVariable("SVM_SHADOW_RIGID") != "0";
 
-    /// <summary>SVM_SHADOW_HALF=0 writes a tile with a moving caster every frame at any frame rate (a measurement switch).</summary>
+    /// <summary>SVM_SHADOW_HALF=0 writes a tile with a moving caster every frame, whatever moves (a measurement switch).</summary>
     private static bool HalfRate { get; } = System.Environment.GetEnvironmentVariable("SVM_SHADOW_HALF") != "0";
+
+    /// <summary>A moving caster nearer to the eye than this (metres) has its shadow written every frame.</summary>
+    private const float NoticedDistance = 15f;
+
+    // Where the player's camera is in this frame, or null when there is none (every mover then counts as near).
+    private static Vector3? s_eye;
+
+    /// <summary>
+    /// True when a shadow that is a frame late could be seen: the caster is a character or anything else with a
+    /// skeleton, or it is near the eye. What is left is cloth and props far away.
+    /// </summary>
+    private static bool NoticedMover(MeshInstance3D caster) =>
+        caster.Skin is not null || s_eye is not { } eye
+        || caster.GlobalTransform.Origin.DistanceSquaredTo(eye) < NoticedDistance * NoticedDistance;
 
     private static void RefreshShadowPasses()
     {
+        s_eye = Engine.GetMainLoop() is SceneTree { Root: { } root } && root.GetCamera3D() is { } viewer && viewer.IsInsideTree()
+            ? viewer.GlobalPosition : null;
         foreach (SpotShadowLight? light in s_slots)
         {
             light?.RefreshShadowPass();
@@ -522,13 +540,14 @@ public sealed partial class SpotShadowLight : IDisposable
 
         // Our own pass draws the casters over the cached static tile, once that tile was written (a frame after the
         // static pass was scheduled) and when it can draw every caster in the frustum as Godot would.
-        // A tile kept live by a moving caster (a character, a cloth) is written every other frame while the game draws
-        // a hundred frames a second or more, half the tiles in each frame: its shadow is then still drawn fifty times a
-        // second or more, a frame behind its caster at most. A spared frame does not look for the light's casters.
+        // A tile kept live only by cloth and props far from the eye is written every other frame, half of those tiles in
+        // each frame. A character's shadow and everything near the eye is written every frame: a shadow a frame behind
+        // the body that casts it can be seen. The frame rate has no say, so a tile never changes its pace with it. A
+        // spared frame does not look for the light's casters.
         bool rdTile = draw && Rd.RdShadowPass.Enabled && !Rd.RdShadowPass.Failed && _combine && s_staticAtlas.IsValid
             && _staticCapture is { } cache && cache.Stamp != _staticScheduledStamp;
-        if (rdTile && _lastMoving && HalfRate && _tileByRd && _rdWritten is not null && _stillFrames > 0
-            && Engine.GetFramesPerSecond() >= 100.0 && ((Engine.GetProcessFrames() + (ulong)_slot) & 1) == 1)
+        if (rdTile && _lastMoving && !_lastNoticed && HalfRate && _tileByRd && _rdWritten is not null && _stillFrames > 0
+            && ((Engine.GetProcessFrames() + (ulong)_slot) & 1) == 1)
         {
             _asked = null;
             draw = false;
@@ -538,6 +557,7 @@ public sealed partial class SpotShadowLight : IDisposable
         if (rdTile)
         {
             object job = Rd.RdShadowPass.Begin(TileOrigin(_slot), _size, _camera);
+            _lastNoticed = false;
             long[]? found = StaticCasters(camera, out int found_count, out ulong found_rigid, job, out bool moving);
             _lastMoving = found is not null && moving;
             if (found is not null)
@@ -720,6 +740,7 @@ public sealed partial class SpotShadowLight : IDisposable
                     }
 
                     moving |= moves;
+                    _lastNoticed |= moves && NoticedMover(caster);
                     if (!tracked) continue;
                 }
 

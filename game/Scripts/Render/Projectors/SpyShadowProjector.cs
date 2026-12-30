@@ -28,6 +28,11 @@ internal sealed partial class SpyShadowProjector : Node3D
     private SkeletalModel? _model;
     private Aabb? _receiverBounds;
     private bool _logged;
+    // One mesh for good, given new triangles as the spy moves: a new mesh each time would be read back from the graphics
+    // card by the own frame (Rd/RdObjects), a stopped frame at each half metre of the way.
+    private readonly ArrayMesh _receiverMesh = new() { ResourceName = "SpyShadowReceivers" };
+    // The mask's axes in the last drawn frame, or null when that frame had no shadow.
+    private (Vector3 U, Vector3 V)? _maskAxes;
     internal Texture2D Mask => _capture.GetTexture();
     internal ShaderMaterial ReceiverMaterial => _material;
 
@@ -47,6 +52,9 @@ internal sealed partial class SpyShadowProjector : Node3D
             "#define SVM_PROJECTOR_DECAL\n#define SVM_PAWN_SHADOW_DECAL\n#define BLEND_MODULATE\n" +
             "#include \"res://Shaders/svm_world.gdshaderinc\"\n", "own spy shadow receiver"), RenderPriority = -126 };
         _material.SetShaderParameter("shadow_mask", _capture.GetTexture());
+        // Its place changes every frame. Without the mark the own frame reads the values again only when their turn comes
+        // among all materials: the shadow then stood still for many frames and jumped after the spy.
+        _material.SetMeta(MovingProjectorReceivers.LiveParameterMeta, true);
         _decal = new MeshInstance3D { Name = "SpyShadowReceivers", MaterialOverride = _material,
             Layers = RenderLayers.Effects, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
         AddChild(_decal);
@@ -86,8 +94,13 @@ internal sealed partial class SpyShadowProjector : Node3D
         Vector3 right = _camera.GlobalBasis.X, down = -_camera.GlobalBasis.Y;
         _material.SetShaderParameter(s_origin, origin);
         _material.SetShaderParameter(s_forward, -up);
-        _material.SetShaderParameter(s_u, right / (2f * half));
-        _material.SetShaderParameter(s_v, down / (2f * half));
+        // The own frame draws before Godot draws the silhouette of this frame, so its mask is the last frame's. It is laid
+        // out with the axes it was drawn with, around the spy's place now: the shadow stays under the feet.
+        (Vector3 U, Vector3 V) axes = (right / (2f * half), down / (2f * half));
+        (Vector3 U, Vector3 V) drawn = Rd.RdWorldRenderer.OwnFrame && _maskAxes is { } last ? last : axes;
+        _maskAxes = axes;
+        _material.SetShaderParameter(s_u, drawn.U);
+        _material.SetShaderParameter(s_v, drawn.V);
         _material.SetShaderParameter(s_darkness, darkness / 255f);
         _material.SetShaderParameter(s_range, Range);
         _material.SetShaderParameter(s_cull, CullDistance);
@@ -129,6 +142,7 @@ internal sealed partial class SpyShadowProjector : Node3D
 
     public void HideShadow()
     {
+        _maskAxes = null;
         _decal.Visible = false;
         _capture.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
     }
@@ -315,8 +329,17 @@ internal sealed partial class SpyShadowProjector : Node3D
 
         if (positions.Count == 0) { _decal.Mesh = null; return; }
         using var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = positions.ToArray();
-        var result = new ArrayMesh(); result.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        _decal.Mesh = result;
+        Vector3[] corners = positions.ToArray();
+        arrays[(int)Mesh.ArrayType.Vertex] = corners;
+        _receiverMesh.ClearSurfaces();
+        _receiverMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        if (Rd.RdWorldRenderer.OwnFrame)
+        {
+            var order = new int[corners.Length];
+            for (int i = 0; i < order.Length; i++) order[i] = i;
+            Rd.RdObjects.SetDynamic(_receiverMesh, corners, [], [], order);
+        }
+
+        _decal.Mesh = _receiverMesh;
     }
 }

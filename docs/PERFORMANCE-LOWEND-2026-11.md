@@ -653,6 +653,10 @@ SteeE spawn: 5.95 ms, 168 FPS (1% low 86) to 5.39 ms, 186 FPS (1% low 135).
   `SVM_SHADOW_HALF=0` turns it off). Four spot lights hold the player's character in AquaE's spawn room, so four
   tiles were redrawn every frame; half of them are now, in turn, and each shadow is still drawn fifty times a second
   or more, a frame behind its caster at most. Under 100 FPS nothing changes. 0.53 to 0.31 ms.
+  Changed on 2026-12-30: players saw the lag. A tile with a character in it, or with anything that moves within 15 m of
+  the eye, is written every frame again at any frame rate. Only tiles kept live by cloth and props farther away are
+  written every other frame. The rate no longer depends on the frame rate. A room whose lights hold a character loses the
+  saving, about 0.2 ms by the figures above.
 - **World batches of zones the camera cannot see are left out** (`Rd/RdZoneVisibility`, `SVM_RD_WORLD_ZONES=0` turns it
   off). The walk goes from the camera's zone through the world model's zone portals (`fogPortals` of the lighting
   file: every portal of the map), narrowing the part of the screen left at each one, as the original walks its zones.
