@@ -28,6 +28,8 @@ public partial class BotLineupPanel
             (Note is null ? string.Empty : " " + Note));
         window.HeadButton("BotProfiles", "Bot profiles", OpenProfiles);
         window.HeadButton("RandomizeAll", "Randomize all", () => Model.RandomizeAll(_random));
+        _light = new LightBotEditor(Model, "Name");
+        _light.UnlockAction(window.HeadButton);
         window.HeadButton("ResetAll", "Reset all", Model.ResetAll).TooltipText = "Also resets the bots you set up for larger sessions.";
         window.FootButton("BotsCancel", "Cancel", RequestClose);
         window.FootButton("BotsSave", "Save bots", Save, main: true);
@@ -37,7 +39,6 @@ public partial class BotLineupPanel
         _lightList = new VBoxContainer { Name = "List", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _lightScroll = new LightScroll("ListScroll", _lightList);
         columns.AddChild(_lightScroll);
-        _light = new LightBotEditor(Model, "Name");
         columns.AddChild(_light);
         _profileRow = _light.Row("BotProfile", Profiles);
         _profileRow.TooltipText = "Sets this bot from one of your saved profiles.";

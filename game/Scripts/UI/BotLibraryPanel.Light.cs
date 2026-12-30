@@ -59,6 +59,7 @@ public partial class BotLibraryPanel
         _use = _light.Action("UseProfile", "Use", Use);
         _light.Action("DuplicateProfile", "Duplicate", Duplicate);
         _light.Action("RandomizeProfile", "Randomize", () => Model.Randomize(_random));
+        _light.UnlockAction(_light.Action);
         _light.Action("DeleteProfile", "Delete", AskDelete);
 
         window.Groups = () => Model.Selected is null ? [] : [(LightRow() ?? _lightRows[0], [_lightScroll]), .. _light.Groups()];

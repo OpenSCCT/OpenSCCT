@@ -616,12 +616,32 @@ cosmetics and a picture of the bot wearing them.
 - A weapon or gadget this session's rules leave out stays the bot's choice. The page names what the bot carries instead.
 - **Varied gadgets** leaves the gadgets to the match, which gives each bot of a side a different mix (docs/AI.md, "Varied
   kits"). Untick it to choose them one by one. Randomize and Reset work on one bot or on all.
+- Every setting has a padlock for Randomize ([Randomize and locks](#randomize-and-locks)).
 - **Profile** sets the selected bot from a saved profile of its side. It shows a profile's name as long as the bot is
   exactly like it. **Save as profile** keeps the bot in the library. **Bot profiles** opens the library, where
   **Use for** gives the selected profile to the bot.
 - Nothing is kept before Save bots. Cancel, Escape and the controller's B ask before discarding changes. Save as profile
   is the exception and saves the profile at once.
 - Below a width that fits both columns the bot stands under the list, and choosing a bot goes to it.
+
+### Randomize and locks
+
+Randomize draws a name nobody has, a play style, traits, a weapon, gadgets and a look. A closed padlock beside a setting
+keeps it as it is (`BotLocks`, `LightBotEditor.Locks.cs`). It works the same for Randomize all and in Bot profiles.
+
+- The skill starts locked. The finish of the weapon has one padlock, whichever weapon the bot carries.
+- The padlock of the Traits row locks all traits. Each trait has its own too. The one of the row is half closed while
+  only some are locked. A locked trait that nobody moved stays on its preset.
+- Right goes from a row to its padlock. L, or X on a controller, locks what is lit. The sliders need that, because Left
+  and Right move them. In the traits the padlocks stand under the one beside Reset, and Left goes from each to its slider.
+- **Unlock all** opens every padlock.
+- The locks are the player's, not the bot's. They hold for every bot, in both windows, and are kept on this PC in
+  `user://bot-editor.cfg`. A profile, its code and the server never have them.
+
+Randomize draws each trait round its preset for the bot's skill and play style (`BotTraitDraw`), most within 15 points
+and a skill trait closer. Only a preset reaches the ends of the scale. Aggression, hunting and blind fire rise together
+while caution and patience fall. Curiosity rises while holding and mines fall. Two traits that contradict each other,
+such as aggression and caution, are never both high or both low.
 
 ### Traits
 

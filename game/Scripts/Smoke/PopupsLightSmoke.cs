@@ -417,6 +417,40 @@ public sealed class PopupsLightSmoke : SmokeTest
             Press(tree, Key.Up);
             Press(tree, Key.Enter);
             Expect(Lineup().Model.Bot.Traits[OpenScct.Game.AI.AiTrait.Aim] is null && aim.Value == 100 && aim.HasFocus(), "Enter did not put the aim back");
+            // L locks what is lit. The padlocks stand under the one in the heading.
+            BotLocks locks = Lineup().Model.Locks;
+            BotLockButton Lock(string name) => (BotLockButton)Named(Lineup(), name);
+            Expect(locks[BotLock.Skill] && Lock("LockSkill").Held == true && Lock("LockTraits").Held == false, "the skill alone does not start locked");
+            Press(tree, Key.L);
+            Expect(locks[OpenScct.Game.AI.AiTrait.Aim] && Lock("LockTraitAim").Held == true && Lock("LockTraits").Held is null && aim.HasFocus(), "L did not lock the aim");
+            Lock("LockAllTraits").GrabFocus();
+            Press(tree, Key.Down);
+            Press(tree, Key.Down);
+            Expect(Focus(tree) == "LockTraitReaction", "Down did not go from padlock to padlock: " + Focus(tree));
+            Press(tree, Key.Enter);
+            Expect(locks[OpenScct.Game.AI.AiTrait.Reaction], "Enter did not lock the reaction");
+            Press(tree, Key.Left);
+            Expect(Focus(tree) == "TraitReaction", "Left did not go from the padlock to its trait: " + Focus(tree));
+            Take(Lineup(), "LockAllTraits");
+            Expect(Lock("LockTraits").Held == true && Lock("LockTraitStealth").Held == true, "the heading did not lock every trait");
+            Named(Lineup(), "BotStyle").GrabFocus();
+            Press(tree, Key.Right);
+            Expect(Focus(tree) == "LockStyle", "Right did not go to the padlock: " + Focus(tree));
+            using (var pad = new InputEventJoypadButton { ButtonIndex = JoyButton.X, Pressed = true })
+            {
+                Press(tree, Key.Left);
+                tree.Root.PushInput(pad);
+            }
+
+            Expect(locks[BotLock.Style] && Focus(tree) == "BotStyle", "X on a controller did not lock the play style: " + Focus(tree));
+            BotProfile held = Lineup().Model.Bot;
+            Take(Lineup(), "RandomizeBot");
+            Expect(Lineup().Model.Bot is var drawn && drawn.Skill == held.Skill && drawn.Style == held.Style && drawn.Traits.Equals(held.Traits) && drawn.Name != held.Name, "Randomize changed what is locked, or nothing");
+            Take(Lineup(), "UnlockBot");
+            Expect(!locks.Any && Lock("LockSkill").Held == false && Focus(tree) == "RandomizeAll", "Unlock all left a lock, or the focus went to " + Focus(tree));
+            Take(Lineup(), "ResetBot");
+            Lineup().Model.ChooseSkill(OpenScct.Game.AI.AiSkill.Expert);
+            aim.Value = 90;
             Take(Lineup(), "ResetTraits");
             Expect(Lineup().Model.Bot.Traits.IsEmpty && Lineup().IsAncestorOf(tree.Root.GuiGetFocusOwner()!), "Reset did not put the traits back: " + Focus(tree));
             Press(tree, Key.Escape);

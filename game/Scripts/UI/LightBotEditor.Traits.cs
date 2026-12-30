@@ -76,6 +76,7 @@ public partial class LightBotEditor
                 TellTrait();
             };
             _sliders.Add(row);
+            LockTrait(row, words);
         }
     }
 
@@ -86,7 +87,7 @@ public partial class LightBotEditor
         _shownChoices = null;
         _traits.Mark(LightEdge.Left);
         _words.Visible = _choiceScroll.Visible = _stage.Visible = false;
-        _choiceHead.Visible = _traitScroll.Visible = _resetTraits.Visible = _traitNote.Visible = true;
+        _choiceHead.Visible = _traitScroll.Visible = _resetTraits.Visible = _allTraits!.Visible = _traitNote.Visible = true;
         _sideMargin.SizeFlagsVertical = SizeFlags.ExpandFill;
         _choiceTitle.Text = "Traits";
         FillTraits();
@@ -103,7 +104,7 @@ public partial class LightBotEditor
         else _traitScroll.EnsureControlVisible(lit.Setting.Panel);
     }
 
-    private void HideTraits() => _traitScroll.Visible = _resetTraits.Visible = _traitNote.Visible = false;
+    private void HideTraits() => _traitScroll.Visible = _resetTraits.Visible = _allTraits!.Visible = _traitNote.Visible = false;
 
     private Control FirstTrait() => (_litTrait is { } lit && lit.Setting.Panel.Visible ? lit : _sliders.First(s => s.Setting.Panel.Visible)).Slider;
 
@@ -134,6 +135,7 @@ public partial class LightBotEditor
             above = row.Slider;
         }
 
+        LinkTraitLocks();
         _showing = showing;
         bool none = bot.Traits.IsEmpty;
         if (none && _resetTraits.HasFocus()) FirstTrait().GrabFocus();

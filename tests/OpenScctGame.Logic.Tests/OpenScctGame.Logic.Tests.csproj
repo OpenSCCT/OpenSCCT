@@ -82,6 +82,8 @@
     <Compile Include="..\..\game\Scripts\UI\BotLineupModel.cs" Link="Linked\BotLineupModel.cs" />
     <Compile Include="..\..\game\Scripts\UI\BotTraitRow.cs" Link="Linked\BotTraitRow.cs" />
     <Compile Include="..\..\game\Scripts\UI\BotEditModel.cs" Link="Linked\BotEditModel.cs" />
+    <Compile Include="..\..\game\Scripts\UI\BotLocks.cs" Link="Linked\BotLocks.cs" />
+    <Compile Include="..\..\game\Scripts\UI\BotTraitDraw.cs" Link="Linked\BotTraitDraw.cs" />
     <Compile Include="..\..\game\Scripts\Render\Characters\BalaclavaPaint.cs" Link="Linked\BalaclavaPaint.cs" />
     <Compile Include="..\..\game\Scripts\UI\BotLibraryModel.cs" Link="Linked\BotLibraryModel.cs" />
     <Compile Include="..\..\game\Scripts\UI\LobbyPresentation.cs" Link="Linked\LobbyPresentation.cs" />

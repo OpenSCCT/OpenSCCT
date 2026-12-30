@@ -39,10 +39,16 @@ public abstract class BotEditModel
         "Quartz", "Ripple", "Slate", "Thistle", "Ursa", "Violet", "Wren", "Yarrow", "Basalt", "Cedar", "Dynamo", "Echo",
     ];
 
+    // What Randomize gives when the skill is not locked: mostly the middle ones.
+    private static readonly AiSkill[] s_skills = [AiSkill.Easy, AiSkill.Normal, AiSkill.Normal, AiSkill.Hard, AiSkill.Hard, AiSkill.Expert];
+
     /// <summary>The rules the kit is chosen under.</summary>
     public abstract LobbySetup Rules { get; }
 
     public abstract BotProfile Bot { get; }
+
+    /// <summary>What Randomize leaves alone. The page puts the player's own here (<c>BotLockStore</c>).</summary>
+    public BotLocks Locks { get; set; } = new();
 
     /// <summary>What a choice the rules leave out is marked with.</summary>
     public abstract string OffMark { get; }
@@ -135,9 +141,14 @@ public abstract class BotEditModel
     public void ChooseWeapon(string weapon) => Set(Bot with { Weapon = weapon });
 
     /// <summary>The finishes that show on this bot: its clothes and light, and the gun it carries.</summary>
-    public IReadOnlyList<CosmeticSlot> LookSlots => Bot.Team == 0
-        ? CosmeticCatalog.SlotsOf(CosmeticSide.Spy)
-        : CosmeticCatalog.WeaponSlot(Gear(Bot).ChosenWeapon) is { } gun ? [CosmeticSlot.Body, CosmeticSlot.Headwear, CosmeticSlot.Light, gun] : [CosmeticSlot.Body, CosmeticSlot.Headwear, CosmeticSlot.Light];
+    public IReadOnlyList<CosmeticSlot> LookSlots => LookSlotsOf(Bot);
+
+    private IReadOnlyList<CosmeticSlot> LookSlotsOf(BotProfile bot)
+    {
+        if (bot.Team == 0) return CosmeticCatalog.SlotsOf(CosmeticSide.Spy);
+        CosmeticSlot[] worn = [CosmeticSlot.Body, CosmeticSlot.Headwear, CosmeticSlot.Light];
+        return CosmeticCatalog.WeaponSlot(Gear(bot).ChosenWeapon) is { } gun ? [.. worn, gun] : worn;
+    }
 
     public void Wear(CosmeticSlot slot, CosmeticItem? item) => Set(Bot with { Look = Bot.Look.With(slot, item) });
 
@@ -164,33 +175,51 @@ public abstract class BotEditModel
         return lines;
     }
 
-    /// <summary>A new name, the skill left alone, and a random style, look and kit within the rules.</summary>
+    /// <summary>
+    /// <paramref name="before"/> with everything that is not locked drawn anew: a name nobody has, a style, traits that suit
+    /// it, a kit within the rules and a look. The skill starts locked.
+    /// </summary>
     protected BotProfile RandomBot(BotProfile before, IEnumerable<string> takenNames, Random random)
     {
         ArgumentNullException.ThrowIfNull(random);
         ArgumentNullException.ThrowIfNull(before);
-        var taken = takenNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        string[] names = s_names.Where(n => !taken.Contains(n)).ToArray();
-        GearMenuModel gear = Gear(new BotProfile(before.Team, before.Number));
+        BotProfile bot = before;
+        if (!Locks[BotLock.Name])
+        {
+            var taken = takenNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            string[] names = s_names.Where(n => !taken.Contains(n)).ToArray();
+            if (names.Length > 0) bot = bot with { Name = names[random.Next(names.Length)] };
+        }
 
-        string[] allowed = gear.Options.Where(gear.IsAllowed).ToArray();
-        random.Shuffle(allowed);
-        string[] kit = allowed.Take(gear.Slots).ToArray();
-        string[] weapons = gear.Weapons.Where(gear.IsAllowed).ToArray();
-        var bot = new BotProfile(before.Team, before.Number)
+        if (!Locks[BotLock.Skill]) bot = bot with { Skill = s_skills[random.Next(s_skills.Length)] };
+        if (!Locks[BotLock.Style]) bot = bot with { Style = (AiStyle)random.Next(StyleNames.Count - 1) };
+        bot = bot with { Traits = BotTraitDraw.Draw(bot.Traits, bot.Team, bot.Skill ?? Rules.BotSkill, bot.Style, t => Locks[t], random) };
+
+        GearMenuModel gear = Gear(new BotProfile(before.Team, before.Number));
+        if (!Locks[BotLock.Gadgets])
         {
-            Name = names.Length > 0 ? names[random.Next(names.Length)] : before.Name,
-            Skill = before.Skill,
-            Style = (AiStyle)random.Next(StyleNames.Count - 1),
-            GadgetText = string.Join('+', kit),
-            Weapon = weapons.Length > 0 ? weapons[random.Next(weapons.Length)] : string.Empty,
-        };
-        CosmeticSlot[] worn = before.Team == 0 ? [.. CosmeticCatalog.SlotsOf(CosmeticSide.Spy)]
-            : CosmeticCatalog.WeaponSlot(bot.Weapon) is { } gun ? [CosmeticSlot.Body, CosmeticSlot.Light, gun] : [CosmeticSlot.Body, CosmeticSlot.Light];
-        CosmeticLook look = CosmeticLook.Default;
-        foreach (CosmeticSlot part in worn)
+            string[] allowed = gear.Options.Where(gear.IsAllowed).ToArray();
+            random.Shuffle(allowed);
+            bot = bot with { GadgetText = string.Join('+', allowed.Take(gear.Slots)) };
+        }
+
+        if (!Locks[BotLock.Weapon])
         {
-            CosmeticItem[] items = CosmeticCatalog.For(bot.Side, part).ToArray();
+            string[] weapons = gear.Weapons.Where(gear.IsAllowed).ToArray();
+            bot = bot with { Weapon = weapons.Length > 0 ? weapons[random.Next(weapons.Length)] : string.Empty };
+        }
+
+        CosmeticLook look = bot.Look;
+        foreach (CosmeticSlot part in CosmeticCatalog.SlotsOf(bot.Side))
+        {
+            if (!Locks[part]) look = look.With(part, null);
+        }
+
+        foreach (CosmeticSlot part in LookSlotsOf(bot).Where(part => !Locks[part]))
+        {
+            CosmeticItem?[] items = [.. CosmeticCatalog.For(bot.Side, part)];
+            // The usual balaclava is as good a choice as the others.
+            if (part == CosmeticSlot.Headwear) items = [null, .. items];
             if (items.Length > 0) look = look.With(part, items[random.Next(items.Length)]);
         }
 

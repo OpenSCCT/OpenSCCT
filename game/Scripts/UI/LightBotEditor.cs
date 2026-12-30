@@ -51,6 +51,7 @@ public partial class LightBotEditor : HBoxContainer
     public LightBotEditor(BotEditModel model, string nameLabel)
     {
         _model = model;
+        _model.Locks = BotLockStore.Current;
         Name = "BotEditor";
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _middle = new VBoxContainer { Name = "Middle", SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -61,22 +62,23 @@ public partial class LightBotEditor : HBoxContainer
         Top = Group("Top");
         _name = Field("BotName", BotProfile.MaxNameLength, text => { if (!_showing) _model.Set(_model.Bot with { Name = text }); });
         _name.FocusExited += () => _name.Text = _model.Bot.Name; // Shows the name as it will be used.
-        _rows.AddChild(FieldRow(nameLabel, _name));
+        _rows.AddChild(Locked(FieldRow(nameLabel, _name), "LockName", "the name", () => _model.Locks[BotLock.Name], () => _model.Locks.Toggle(BotLock.Name)));
+        _locks[0] = _locks[0] with { Row = _name };
         _skill = Row("BotSkill", () => new LightOptions("Skill",
             [new LightOption("Session skill", "As the session sets it for every bot."), .. OnlineBotRoster.SkillNames.Select(n => new LightOption(n))],
             _model.Bot.Skill is { } skill ? (int)skill + 1 : 0, i => _model.ChooseSkill(i == 0 ? null : (AiSkill)(i - 1))));
         _style = Row("BotStyle", () => new LightOptions("Play style", [.. BotEditModel.StyleNames.Select((n, i) => new LightOption(n, BotEditModel.StyleNotes[i]))],
             _model.Bot.Style is { } style ? (int)style + 1 : 0, i => _model.ChooseStyle(i == 0 ? null : (AiStyle)(i - 1))));
-        _rows.AddChild(_skill);
-        _rows.AddChild(_style);
+        _rows.AddChild(Locked(_skill, "the skill", BotLock.Skill));
+        _rows.AddChild(Locked(_style, "the play style", BotLock.Style));
         _traits = new LightOptionRow("BotTraits", ShowTraits, longValue: true);
-        _rows.AddChild(_traits);
+        _rows.AddChild(Locked(_traits, "LockTraits", "the traits", () => _model.Locks.Traits(_model.Bot.Team), () => _model.Locks.ToggleTraits(_model.Bot.Team)));
         _kitTitle = Section("Equipment");
         _kit = Group("Kit");
         _weapon = Row("BotWeapon", Weapons);
-        _kit.AddChild(_weapon);
+        _kit.AddChild(Locked(_weapon, "the weapon", BotLock.Weapon));
         _varied = new LightOptionRow("VariedGadgets", ToggleVaried);
-        _kit.AddChild(_varied);
+        _kit.AddChild(Locked(_varied, "the gadgets", BotLock.Gadgets));
         Section("Appearance");
         _look = Group("LookRows");
         Actions = new HFlowContainer { Name = "BotActions" };
@@ -109,6 +111,8 @@ public partial class LightBotEditor : HBoxContainer
         side.AddChild(_choiceHead);
         _choiceTitle = UiLight.Trimmed(UiLight.Label("ChoiceTitle", string.Empty, 22, UiLight.Text, UiLight.Bold));
         _choiceHead.AddChild(_choiceTitle);
+        _allTraits = new BotLockButton("LockAllTraits", "the traits", () => _model.Locks.ToggleTraits(_model.Bot.Team)) { Visible = false };
+        _choiceHead.AddChild(_allTraits);
         _resetTraits = new LightButton("ResetTraits", _model.ResetTraits, UiLight.Line) { Text = "Reset", Visible = false };
         _resetTraits.TooltipText = "Every trait follows the skill and the play style again.";
         _choiceHead.AddChild(_resetTraits);
@@ -157,12 +161,14 @@ public partial class LightBotEditor : HBoxContainer
     internal bool IsChoosing => _open is not null;
 
     /// <summary>The first row that is no text field, which would start typing.</summary>
-    public void FocusFirst() => (LightWindow.Entry(_rows) ?? _skill).GrabFocus();
+    public void FocusFirst() => FirstRow().GrabFocus();
+
+    private Control FirstRow() => LightWindow.Entry(Top) ?? _skill;
 
     public IEnumerable<(Control Entry, Control[] Parts)> Groups()
     {
         if (!IsVisibleInTree()) yield break;
-        yield return (_open?.Row ?? LightWindow.Entry(_rows) ?? _skill, [_rowScroll]);
+        yield return (_open?.Row ?? FirstRow(), [_rowScroll]);
         if (_open is not null) yield return (TraitsShown ? FirstTrait() : Chosen() ?? _closeChoices, [_side]);
         if (LightWindow.Entry(Actions) is { } action) yield return (action, [Actions]);
     }
@@ -220,6 +226,7 @@ public partial class LightBotEditor : HBoxContainer
         ShowTraitRow(bot);
         ShowKit(bot);
         ShowLook(bot);
+        ShowLocks();
         _botName.Text = _botName.TooltipText = Heading.Length > 0 ? Heading : BotEditModel.NameOf(bot);
         _botSide.Text = bot.Team == 0 ? "Spy" : "Mercenary";
         _botSide.AddThemeColorOverride("font_color", bot.Team == 0 ? UiLight.Spy : UiLight.Merc);
@@ -237,6 +244,9 @@ public partial class LightBotEditor : HBoxContainer
         if (_looks.LastOrDefault(r => r.Visible) is { } last)
         {
             foreach (LightButton action in actions.Reverse()) LightWindow.Link(last, action);
+            BotLockButton padlock = _locks.First(l => l.Row == last).Button;
+            foreach (Padlock other in _locks) other.Button.FocusNeighborBottom = new NodePath();
+            if (actions.Length > 0) padlock.FocusNeighborBottom = padlock.GetPathTo(actions[0]);
             for (int i = 0; i + 1 < actions.Length; i++)
             {
                 actions[i].FocusNeighborRight = actions[i].GetPathTo(actions[i + 1]);
@@ -250,7 +260,7 @@ public partial class LightBotEditor : HBoxContainer
     private void ShowKit(BotProfile bot)
     {
         GearMenuModel gear = _model.Gear(bot);
-        _weapon.Visible = bot.Team == 1;
+        Show(_weapon, bot.Team == 1);
         if (_weapon.Visible)
         {
             bool off = bot.Weapon.Length > 0 && !gear.IsAllowed(bot.Weapon);
@@ -258,7 +268,7 @@ public partial class LightBotEditor : HBoxContainer
         }
 
         bool varied = bot.Gadgets.Count == 0;
-        _varied.Visible = gear.Slots > 0;
+        Show(_varied, gear.Slots > 0);
         _varied.Set("Varied gadgets", LightRules.OnOff(varied));
         while (_gadgets.Count < gear.Slots)
         {
@@ -266,12 +276,12 @@ public partial class LightBotEditor : HBoxContainer
             LightOptionRow row = Row("BotGadget" + (slot + 1), () => Gadgets(slot));
             row.Fit(_compact);
             _gadgets.Add(row);
-            _kit.AddChild(row);
+            _kit.AddChild(Locked(row, "LockGadget" + (slot + 1), "the gadgets", () => _model.Locks[BotLock.Gadgets], () => _model.Locks.Toggle(BotLock.Gadgets)));
         }
 
         for (int i = 0; i < _gadgets.Count; i++)
         {
-            _gadgets[i].Visible = i < gear.Slots && !varied;
+            Show(_gadgets[i], i < gear.Slots && !varied);
             if (i < gear.Slots) _gadgets[i].Set("Gadget " + (i + 1), GearMenuModel.NameOf(gear.Gadgets[i]));
         }
 
@@ -329,12 +339,12 @@ public partial class LightBotEditor : HBoxContainer
             };
             row.Fit(_compact);
             _looks.Add(row);
-            _look.AddChild(row);
+            _look.AddChild(LockedLook(row, at));
         }
 
         for (int i = 0; i < _looks.Count; i++)
         {
-            _looks[i].Visible = i < slots.Count;
+            Show(_looks[i], i < slots.Count);
             if (i < slots.Count) _looks[i].Set(CosmeticCatalog.SlotName(slots[i], bot.Side), bot.Look[slots[i]]?.Name ?? CosmeticCatalog.UsualName(slots[i], "Standard"));
         }
 
@@ -448,6 +458,7 @@ public partial class LightBotEditor : HBoxContainer
         _sideMargin.GetChild<VBoxContainer>(0).AddThemeConstantOverride("separation", compact ? 6 : 10);
         foreach (LightOptionRow row in new[] { _skill, _style, _weapon, _varied }.Concat(_gadgets).Concat(_looks).Concat(_choiceRows).Concat(Top.GetChildren().OfType<LightOptionRow>())) row.Fit(compact);
         FitTraits(compact, medium);
+        FitLocks(compact);
         foreach (Label caption in _captions)
         {
             caption.AddThemeFontSizeOverride("font_size", compact ? 15 : 18);
