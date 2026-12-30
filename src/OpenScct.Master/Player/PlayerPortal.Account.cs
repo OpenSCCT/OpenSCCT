@@ -155,7 +155,7 @@ internal sealed partial class PlayerPortal
             CosmeticLook look = CosmeticLook.FromIds(side, selectedIds);
             string prefix = side == CosmeticSide.Spy ? "spy" : "merc";
             fields.Append("<section class=\"panel\"><p class=\"side-label\">").Append(side == CosmeticSide.Spy ? "SPY" : "MERCENARY").Append("</p><div class=\"appearance-slots\">");
-            foreach (CosmeticSlot slot in CosmeticCatalog.ShownSlotsOf(side))
+            foreach (CosmeticSlot slot in CosmeticCatalog.AccountSlotsOf(side))
             {
                 CosmeticItem? selected = look[slot];
                 fields.Append("<div class=\"appearance-slot\"><div class=\"appearance-swatch\" aria-hidden=\"true\">").Append(Swatch(selected)).Append("</div><label>").Append(H(SlotName(side, slot)))
@@ -186,7 +186,7 @@ internal sealed partial class PlayerPortal
             return Appearance(c, viewer, "This appearance form has expired. Review your selection and try again.", true);
         // The form has no fields for the retired pistols. Saving keeps what was chosen for them before.
         AccountAppearance saved = _store.Appearance(viewer.Account.Id);
-        IReadOnlyList<string> Selected(CosmeticSide side, string prefix) => CosmeticCatalog.ShownSlotsOf(side)
+        IReadOnlyList<string> Selected(CosmeticSide side, string prefix) => CosmeticCatalog.AccountSlotsOf(side)
             .Select(slot => Field(form, prefix + "." + slot, 128)).Where(id => id.Length > 0)
             .Concat((side == CosmeticSide.Spy ? saved.Spy : saved.Merc).Where(id => CosmeticCatalog.Find(id) is { } item && CosmeticCatalog.IsRetired(item.Slot)))
             .ToArray();

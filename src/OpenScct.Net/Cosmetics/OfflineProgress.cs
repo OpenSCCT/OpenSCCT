@@ -270,7 +270,7 @@ public sealed class OfflineProgress
 
     public bool Unlock(string item)
     {
-        if (CosmeticCatalog.Find(item) is null || Unlocked().Contains(item, StringComparer.Ordinal))
+        if (CosmeticCatalog.Find(item) is not { Free: false } || Unlocked().Contains(item, StringComparer.Ordinal))
         {
             return false;
         }

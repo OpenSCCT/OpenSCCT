@@ -7,7 +7,7 @@ namespace OpenScct.Net.Cosmetics;
 
 /// <summary>
 /// What a player wears on one side: one item per slot, packed as a byte per <see cref="CosmeticSlot"/> holding the
-/// item's stable look code (0 is the retail look). Sent at join as <c>?SvmLook=</c> (hex) and replicated to every client.
+/// item's stable look code (0 is the retail look); a merc's balaclava stands in the pistol's byte. Sent at join as <c>?SvmLook=</c> (hex) and replicated to every client.
 /// </summary>
 public readonly record struct CosmeticLook(long Packed, long Extra = 0)
 {
@@ -15,7 +15,7 @@ public readonly record struct CosmeticLook(long Packed, long Extra = 0)
 
     public bool IsDefault => Packed == 0 && Extra == 0;
     public CosmeticItem? this[CosmeticSlot slot] =>
-        CosmeticCatalog.ByLookCode(slot, (byte)(((int)slot < 8 ? Packed : Extra) >> (8 * ((int)slot % 8))));
+        CosmeticCatalog.ByLookCode(slot, (byte)((CosmeticCatalog.LookByte(slot) < 8 ? Packed : Extra) >> (8 * (CosmeticCatalog.LookByte(slot) % 8))));
 
     /// <summary>The finish of a gun, by its class or the mesh of its third-person part.</summary>
     public CosmeticItem? WeaponItem(string? classPath) =>
@@ -23,10 +23,10 @@ public readonly record struct CosmeticLook(long Packed, long Extra = 0)
 
     public CosmeticLook With(CosmeticSlot slot, CosmeticItem? item)
     {
-        int shift = 8 * ((int)slot % 8);
-        if ((int)slot >= 16) throw new ArgumentOutOfRangeException(nameof(slot));
+        int at = CosmeticCatalog.LookByte(slot), shift = 8 * (at % 8);
+        if (at >= 16) throw new ArgumentOutOfRangeException(nameof(slot));
         long value = CosmeticCatalog.LookCode(slot, item);
-        return (int)slot < 8
+        return at < 8
             ? new CosmeticLook((Packed & ~(0xFFL << shift)) | (value << shift), Extra)
             : new CosmeticLook(Packed, (Extra & ~(0xFFL << shift)) | (value << shift));
     }
@@ -95,7 +95,7 @@ public sealed class CosmeticUnlocks
         var u = new CosmeticUnlocks();
         foreach (string id in ids)
         {
-            if (CosmeticCatalog.Find(id) is { } item)
+            if (CosmeticCatalog.Find(id) is { Free: false } item)
             {
                 u._bits[item.Bit / 8] |= (byte)(1 << (item.Bit % 8));
             }
@@ -104,7 +104,7 @@ public sealed class CosmeticUnlocks
         return u;
     }
 
-    public bool Has(CosmeticItem item) => item.Bit / 8 < _bits.Length && (_bits[item.Bit / 8] & (1 << (item.Bit % 8))) != 0;
+    public bool Has(CosmeticItem item) => item.Free || item.Bit / 8 < _bits.Length && (_bits[item.Bit / 8] & (1 << (item.Bit % 8))) != 0;
 
     /// <summary>The bytes up to the last set one (what the ticket stores).</summary>
     public byte[] ToBytes()

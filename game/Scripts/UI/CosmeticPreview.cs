@@ -122,12 +122,14 @@ public partial class CosmeticPreview : Control
             _model.SetGlowHue(null);
         }
 
+        _model.SetHeadwear(PawnCosmetics.Cut(item));
+
         // The goggle beam as the game draws it, on the character views: in the item's colour for a light.
-        bool character = item is { Slot: CosmeticSlot.Body or CosmeticSlot.Light };
+        bool character = item is { Slot: CosmeticSlot.Body or CosmeticSlot.Light or CosmeticSlot.Headwear };
         SetGlow(character, item?.Side == CosmeticSide.Merc, item is { Slot: CosmeticSlot.Light } ? PawnCosmetics.HueTurn(item, item.Side) : null);
         ShowLaser(item is { Slot: CosmeticSlot.Laser }, item);
 
-        bool head = item is { Slot: CosmeticSlot.Light };
+        bool head = item is { Slot: CosmeticSlot.Light or CosmeticSlot.Headwear };
         if (head != _headShot)
         {
             _headShot = head;
@@ -171,13 +173,14 @@ public partial class CosmeticPreview : Control
         }
 
         _flat.Visible = false;
-        bool character = view is CosmeticSlot.Body or CosmeticSlot.Light;
+        bool character = view is CosmeticSlot.Body or CosmeticSlot.Light or CosmeticSlot.Headwear;
         PawnCosmetics.ApplyItem(_model, character ? look[CosmeticSlot.Body] : look[view == CosmeticSlot.Laser ? CosmeticSlot.Pistol : view]);
+        _model.SetHeadwear(character ? PawnCosmetics.Cut(look[CosmeticSlot.Headwear]) : null);
         LightTurn? hue = character ? PawnCosmetics.HueTurn(look[CosmeticSlot.Light], side) : null;
         _model.SetGlowHue(hue);
         SetGlow(character, side == CosmeticSide.Merc, hue);
         ShowLaser(view == CosmeticSlot.Laser, look[CosmeticSlot.Laser]);
-        bool head = view == CosmeticSlot.Light;
+        bool head = view is CosmeticSlot.Light or CosmeticSlot.Headwear;
         if (head != _headShot)
         {
             _headShot = head;

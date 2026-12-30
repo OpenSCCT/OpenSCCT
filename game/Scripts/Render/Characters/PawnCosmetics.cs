@@ -29,6 +29,9 @@ public static class PawnCosmetics
     /// <summary>The retail merc torch and lamp orange's hue, degrees (RenderK.TorchHue 21 of 255).</summary>
     public const float MercRetailHue = 21f * 360f / 255f;
 
+    /// <summary>The merc's face with its balaclava, as the mesh names the material.</summary>
+    public const string MercFace = "SPersoTextures.DEF_01_A_Face";
+
     /// <summary>The outfits of the map being drawn (set when a map is built; none between maps).</summary>
     public static MapOutfits Outfits { get; set; } = MapOutfits.None;
 
@@ -53,6 +56,8 @@ public static class PawnCosmetics
                 : OfflineProgressStore.InOfflineSession ? OfflineProgressStore.OwnLook(SideOf(pawn)) : settings.OwnLook(SideOf(pawn))
             : settings.CosmeticsHideOthers ? CosmeticLook.Default : new CosmeticLook(pri.SvmLook, pri.SvmLookExtra);
         TeamOutfit? outfit = Outfits.For(spy: pawn is not SPAWNDEFENSE);
+        // A map's own head hides the balaclava, as its own body does the armour's finish.
+        if (outfit is { Cosmetics: OutfitCosmetics.Map } && (outfit.Head is not null || outfit.Model is not null)) look = look.With(CosmeticSlot.Headwear, null);
         return outfit?.Cosmetics switch
         {
             OutfitCosmetics.Map when outfit.Body is not null || outfit.Model is not null => look.With(CosmeticSlot.Body, null),
@@ -103,6 +108,20 @@ public static class PawnCosmetics
 
         float from = side == CosmeticSide.Spy ? SpyRetailHue : MercRetailHue;
         return new LightTurn(Mathf.DegToRad(light.Hue - from));
+    }
+
+    /// <summary>How the balaclava is cut (<see cref="BalaclavaPaint"/>), or null for the retail one.</summary>
+    public static string? Cut(CosmeticItem? headwear) => headwear is { Kind: CosmeticKind.Headwear } ? headwear.Pattern : null;
+
+    /// <summary>The face with another balaclava on it.</summary>
+    public static Image Paint(Image face, string cut)
+    {
+        ArgumentNullException.ThrowIfNull(face);
+        using var own = (Image)face.Duplicate();
+        own.ClearMipmaps();
+        own.Convert(Image.Format.Rgba8);
+        (byte[] rgba, int size) = BalaclavaPaint.Paint(own.GetData(), own.GetWidth(), cut);
+        return Image.CreateFromData(size, size, false, Image.Format.Rgba8, rgba);
     }
 
     /// <summary>Draws a body or gun item (camo or tint) on a model; null puts the retail look back.</summary>

@@ -20,6 +20,7 @@ public sealed class OfflineLookTests
     {
         CosmeticLook first = CosmeticLook.Default.With(CosmeticSlot.Body, Suits[0]).With(CosmeticSlot.Laser, CosmeticCatalog.Find("spy.laser.green")), second = CosmeticLook.Default.With(CosmeticSlot.Body, Suits[1]);
         CosmeticLook gun = CosmeticLook.Default.With(CosmeticSlot.GunAr, CosmeticCatalog.For(CosmeticSide.Merc, CosmeticSlot.GunAr).First());
+        CosmeticLook free = CosmeticLook.Default.With(CosmeticSlot.Headwear, CosmeticCatalog.Balaclavas[1]);
         var clock = new VirtualClock();
         var network = new SimLinkNetwork(clock, 7, SimLinkProfile.A);
         OnlineServerSettings settings = OnlineRig.Settings(MapCatalog.TestBox) with
@@ -33,13 +34,13 @@ public sealed class OfflineLookTests
         OnlineClient client = rig.Add(new OnlineClient(JoinTarget.Custom("Test", () => network.Bind("client"), "server"),
             OnlineRig.ClientSettings("Player", 1) with
             {
-                SpyLook = second.ToHex(), OfflineSpyLook = first.ToHex(), OfflineMercLook = gun.ToHex(),
+                SpyLook = second.ToHex(), MercLook = free.With(CosmeticSlot.GunAr, gun[CosmeticSlot.GunAr]).ToHex(), OfflineSpyLook = first.ToHex(), OfflineMercLook = gun.ToHex(),
             }, rig.Now));
         Assert.True(rig.RunUntil(() => client.State == OnlineClientState.Lobby, 10));
         SessionPlayer player = Assert.Single(server.Players);
         Assert.Equal(!linked, client.Lobby.SidearmsUnrestricted);
         Assert.Equal(linked ? CosmeticLook.Default : first, player.SpyLook);
-        Assert.Equal(linked ? CosmeticLook.Default : gun, player.MercLook);
+        Assert.Equal(linked ? free : gun, player.MercLook); // No ticket, so nothing but what is free.
 
         // Changed in the Armoury over the lobby. A spy item sent for the merc side is not worn on it.
         client.SetLook(first.ToHex(), "0", second.ToHex(), second.ToHex());

@@ -384,6 +384,30 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
             return made;
         }
 
+        /// <summary>The merc's face (<paramref name="own"/>) with another balaclava painted on, or null when this model has no such face.</summary>
+        public Material? Headwear(string own, string cut)
+        {
+            string key = "balaclava:" + cut;
+            if (Swaps.TryGetValue((own, key), out Material? made)) return made;
+            if (own == PawnCosmetics.MercFace && Textures is { } textures && Materials.TryGetValue(own, out MaterialEntry? e) && e.Texture is { } uri &&
+                textures.GetImage(uri) is { } face && face.GetWidth() == face.GetHeight() && face.GetWidth() >= 32)
+            {
+                using Image painted = PawnCosmetics.Paint(face, cut);
+                painted.GenerateMipmaps();
+                textures.Add(key, ImageTexture.CreateFromImage(painted));
+                made = Compiler.Build(new MaterialEntry
+                {
+                    // The name keeps the face's heat and EMF skins.
+                    Name = e.Name + "+" + cut, Source = e.Source, Texture = key, NormalTexture = e.NormalTexture, Masked = e.Masked, Translucent = e.Translucent,
+                    TwoSided = e.TwoSided, Unlit = e.Unlit, SelfIllum = e.SelfIllum, SelfIllumMask = e.SelfIllumMask, SpecMask = e.SpecMask,
+                    EnvColor = e.EnvColor, EnvTexture = e.EnvTexture, EnvWorld = e.EnvWorld, UvAnim = e.UvAnim, ListBlend = e.ListBlend,
+                }, LightSource.Actor);
+            }
+
+            Swaps[(own, key)] = made;
+            return made;
+        }
+
         /// <summary>The meshes made by <see cref="Split"/>, by source mesh and material.</summary>
         private Dictionary<(Mesh, string), MeshSplit?> Splits { get; } = new();
 
@@ -1060,6 +1084,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
     private readonly Dictionary<(MeshInstance3D, int), Material> _cosmetic = [];
     private readonly HashSet<(MeshInstance3D, int)> _skinned = [];
     private readonly Dictionary<MeshInstance3D, string?> _cosmeticPatterns = [];
+    private string? _headwear;
 
     private Material? Base(MeshInstance3D mesh, int surface, Material? own) =>
         _cosmetic.TryGetValue((mesh, surface), out Material? camo) ? camo : own;
@@ -1076,6 +1101,17 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         }
     }
 
+    /// <summary>
+    /// Paints another balaclava (<see cref="BalaclavaPaint"/>; null for the model's own) on the merc's face. It goes over the
+    /// armour's finish, and skins go over it.
+    /// </summary>
+    public void SetHeadwear(string? cut)
+    {
+        if (_template is null || _headwear == cut) return;
+        _headwear = cut;
+        foreach (MeshInstance3D mesh in _meshes) Redress(mesh);
+    }
+
     /// <summary><see cref="SetCosmetic(string?)"/> on one mesh of the model only (a part made by <see cref="SplitPart"/>, or the rest).</summary>
     public void SetCosmetic(MeshInstance3D only, string? pattern)
     {
@@ -1085,6 +1121,12 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
         }
 
         _cosmeticPatterns[only] = pattern;
+        Redress(only);
+    }
+
+    private void Redress(MeshInstance3D only)
+    {
+        string? pattern = _cosmeticPatterns.GetValueOrDefault(only);
         IReadOnlyList<string> slots = Slots;
         var slotted = new HashSet<string>();
         foreach (int slot in _slotSkins.Keys)
@@ -1103,7 +1145,7 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
             }
 
             _cosmetic.Remove((mesh, surface));
-            if (pattern is not null && _template.Cosmetic(name, pattern) is { } camo)
+            if (((_headwear is null ? null : _template!.Headwear(name, _headwear)) ?? (pattern is null ? null : _template!.Cosmetic(name, pattern))) is { } camo)
             {
                 _cosmetic[(mesh, surface)] = camo;
             }

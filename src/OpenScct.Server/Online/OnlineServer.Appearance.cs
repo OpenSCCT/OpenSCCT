@@ -17,7 +17,8 @@ public sealed partial class OnlineServer
             player.AppearanceRevision = update.Appearance.Revision;
             player.Rank = update.Rank;
             player.SpyLook = CosmeticLook.FromIds(CosmeticSide.Spy, update.Appearance.Spy).Validate(CosmeticSide.Spy, player.Unlocks);
-            player.MercLook = CosmeticLook.FromIds(CosmeticSide.Merc, update.Appearance.Merc).Validate(CosmeticSide.Merc, player.Unlocks);
+            player.MercLook = CosmeticLook.FromIds(CosmeticSide.Merc, update.Appearance.Merc).Validate(CosmeticSide.Merc, player.Unlocks)
+                .With(CosmeticSlot.Headwear, player.MercLook[CosmeticSlot.Headwear]); // The account's look does not hold it.
             if (player.Slot?.Controller?.PlayerReplicationInfo is { } pri)
             {
                 pri.SvmRank = player.Rank;

@@ -31,6 +31,9 @@ public enum CosmeticSlot : byte
     Galil = 13,
     Famas = 14,
     Laser = 15,
+
+    /// <summary>A merc's balaclava. It has no byte of its own: it stands in the pistol's, which a merc look never uses.</summary>
+    Headwear = 16,
 }
 
 public enum CosmeticKind : byte
@@ -49,11 +52,14 @@ public enum CosmeticKind : byte
 
     /// <summary>A colour for the spy pistol's laser, drawn to be seen as well as the retail red (<see cref="LaserColour"/>).</summary>
     Laser,
+
+    /// <summary>A balaclava the game paints on the retail face (<see cref="CosmeticItem.Pattern"/> names its cut).</summary>
+    Headwear,
 }
 
 /// <summary>
 /// One cosmetic. <see cref="Id"/> and <see cref="Bit"/> are stored (accounts, tickets, saved looks) and never change
-/// or get reused; new items take new bits.
+/// or get reused; new items take new bits. A free item has no bit (-1): everyone may wear it.
 /// </summary>
 public sealed record CosmeticItem(
     string Id,
@@ -66,6 +72,9 @@ public sealed record CosmeticItem(
     string Pattern = "",
     float Hue = 0f)
 {
+    /// <summary>Open to everyone from the start, so no ticket, account or record names it.</summary>
+    public bool Free => Bit < 0;
+
     /// <summary>The tint as 0..1 floats.</summary>
     public (float R, float G, float B) Colour => (((Rgb >> 16) & 0xFF) / 255f, ((Rgb >> 8) & 0xFF) / 255f, (Rgb & 0xFF) / 255f);
 
@@ -128,7 +137,18 @@ public static class CosmeticCatalog
     /// <summary>The camo patterns: the CoD-style ladder, OpenSCCT's originals and one per base map.</summary>
     public static IReadOnlyList<CamoPattern> Patterns { get; }
 
+    /// <summary>Every cosmetic that has to be unlocked.</summary>
     public static IReadOnlyList<CosmeticItem> All { get; }
+
+    /// <summary>
+    /// The balaclavas a merc can wear instead of the retail one with three holes. They are free. Their places here are
+    /// their look codes, so new ones go at the end.
+    /// </summary>
+    public static IReadOnlyList<CosmeticItem> Balaclavas { get; } =
+    [
+        new("merc.head.full", -1, "Full balaclava", CosmeticSide.Merc, CosmeticSlot.Headwear, CosmeticKind.Headwear, Pattern: "full"),
+        new("merc.head.closed", -1, "Closed mouth", CosmeticSide.Merc, CosmeticSlot.Headwear, CosmeticKind.Headwear, Pattern: "closed"),
+    ];
 
     private static readonly Dictionary<string, CosmeticItem> s_byId;
     private static readonly CosmeticItem?[] s_byBit;
@@ -141,10 +161,26 @@ public static class CosmeticCatalog
         classPath != null && s_weaponSlots.TryGetValue(classPath, out var slot) ? slot : null;
 
     internal static CosmeticItem? ByLookCode(CosmeticSlot slot, byte code) =>
-        (int)slot < s_bySlotCode.Length ? s_bySlotCode[(int)slot]?[code] : null;
+        slot == CosmeticSlot.Headwear ? code > 0 && code <= Balaclavas.Count ? Balaclavas[code - 1] : null
+        : (int)slot < s_bySlotCode.Length ? s_bySlotCode[(int)slot]?[code] : null;
 
-    internal static byte LookCode(CosmeticSlot slot, CosmeticItem? item) =>
-        item != null && item.Slot == slot ? s_lookCodes[item.Bit] : (byte)0;
+    internal static byte LookCode(CosmeticSlot slot, CosmeticItem? item)
+    {
+        if (item is null || item.Slot != slot) return 0;
+        if (!item.Free) return s_lookCodes[item.Bit];
+        for (int i = 0; i < Balaclavas.Count; i++)
+        {
+            if (ReferenceEquals(Balaclavas[i], item)) return (byte)(i + 1);
+        }
+
+        return 0;
+    }
+
+    /// <summary>
+    /// The byte of the packed look a slot stands in. The balaclava's codes are ones the pistol never gives (they belong to
+    /// the first spy suits), so versions before it find no item there and draw the retail face.
+    /// </summary>
+    internal static int LookByte(CosmeticSlot slot) => slot == CosmeticSlot.Headwear ? (int)CosmeticSlot.Pistol : (int)slot;
 
     /// <summary>The base map code of a map ("SteeE" to "Stee"), or null when it has none.</summary>
     public static string? BaseMap(string? map)
@@ -167,7 +203,7 @@ public static class CosmeticCatalog
     /// <summary>The slots a side's look uses.</summary>
     public static IReadOnlyList<CosmeticSlot> SlotsOf(CosmeticSide side) => side == CosmeticSide.Spy
         ? [CosmeticSlot.Body, CosmeticSlot.Light, CosmeticSlot.Pistol, CosmeticSlot.Laser]
-        : [CosmeticSlot.Body, CosmeticSlot.Light, CosmeticSlot.GunAr, CosmeticSlot.GunSmg, CosmeticSlot.GunShotgun, CosmeticSlot.M4A1S, CosmeticSlot.AK47, CosmeticSlot.Galil, CosmeticSlot.Famas, CosmeticSlot.Unsuppressed, CosmeticSlot.Automatic, CosmeticSlot.Suppressed, CosmeticSlot.Magnum44, CosmeticSlot.DesertEagle];
+        : [CosmeticSlot.Body, CosmeticSlot.Headwear, CosmeticSlot.Light, CosmeticSlot.GunAr, CosmeticSlot.GunSmg, CosmeticSlot.GunShotgun, CosmeticSlot.M4A1S, CosmeticSlot.AK47, CosmeticSlot.Galil, CosmeticSlot.Famas, CosmeticSlot.Unsuppressed, CosmeticSlot.Automatic, CosmeticSlot.Suppressed, CosmeticSlot.Magnum44, CosmeticSlot.DesertEagle];
 
     /// <summary>
     /// A slot of the carried pistols or the added guns, which left the game after 0.8.172. Its items, bits and saved
@@ -178,15 +214,20 @@ public static class CosmeticCatalog
     /// <summary>The slots a player can still dress: <see cref="SlotsOf"/> without the retired ones.</summary>
     public static IEnumerable<CosmeticSlot> ShownSlotsOf(CosmeticSide side) => SlotsOf(side).Where(slot => !IsRetired(slot));
 
+    /// <summary>The slots an account keeps a choice for. Free items are not part of it: the player's settings hold them.</summary>
+    public static IEnumerable<CosmeticSlot> AccountSlotsOf(CosmeticSide side) => ShownSlotsOf(side).Where(slot => slot != CosmeticSlot.Headwear);
+
     /// <summary>How many of the item ids are items a player can still wear.</summary>
     public static int ShownCount(IEnumerable<string> ids) => ids.Count(id => Find(id) is { } item && !IsRetired(item.Slot));
 
-    public static IEnumerable<CosmeticItem> For(CosmeticSide side, CosmeticSlot slot) => All.Where(i => i.Side == side && i.Slot == slot);
+    public static IEnumerable<CosmeticItem> For(CosmeticSide side, CosmeticSlot slot) =>
+        (slot == CosmeticSlot.Headwear ? Balaclavas : All).Where(i => i.Side == side && i.Slot == slot);
 
     public static string SlotName(CosmeticSlot slot, CosmeticSide side) => slot switch
     {
         CosmeticSlot.Body => side == CosmeticSide.Spy ? "Suit" : "Armour",
         CosmeticSlot.Light => side == CosmeticSide.Spy ? "Goggle light" : "Torch and lamp",
+        CosmeticSlot.Headwear => "Balaclava",
         CosmeticSlot.Pistol => "Pistol",
         CosmeticSlot.Laser => "Pistol laser",
         CosmeticSlot.GunAr => "Assault rifle",
@@ -201,6 +242,9 @@ public static class CosmeticCatalog
             RetiredGuns.All[slot - CosmeticSlot.M4A1S].Name,
         _ => slot.ToString(),
     };
+
+    /// <summary>What a slot shows without an item.</summary>
+    public static string UsualName(CosmeticSlot slot, string usual) => slot == CosmeticSlot.Headwear ? "Three holes" : usual;
 
     /// <summary>What an item is for a player: "Woodland: merc assault rifle", "Blue: spy goggle light".</summary>
     public static string Describe(CosmeticItem item) =>
@@ -423,7 +467,7 @@ public static class CosmeticCatalog
         }
 
         All = items;
-        s_byId = items.ToDictionary(i => i.Id, StringComparer.Ordinal);
+        s_byId = items.Concat(Balaclavas).ToDictionary(i => i.Id, StringComparer.Ordinal);
         s_byBit = new CosmeticItem?[bit];
         s_lookCodes = new byte[bit];
         var slotCounts = new int[s_bySlotCode.Length];

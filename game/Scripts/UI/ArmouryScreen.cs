@@ -102,7 +102,7 @@ public partial class ArmouryScreen : MenuPage
             return;
         }
 
-        string[] ids = CosmeticCatalog.SlotsOf(side).Select(s => look[s]?.Id).Where(id => id is not null).Select(id => id!).ToArray();
+        string[] ids = CosmeticCatalog.SlotsOf(side).Select(s => look[s]).OfType<CosmeticItem>().Where(i => !i.Free).Select(i => i.Id).ToArray();
         GameSettings settings = SettingsStore.Current;
         if (side == CosmeticSide.Spy)
         {
@@ -111,6 +111,7 @@ public partial class ArmouryScreen : MenuPage
         else
         {
             settings.CosmeticsMerc = ids;
+            settings.CosmeticsBalaclava = look[CosmeticSlot.Headwear]?.Id;
         }
 
         SettingsStore.Save(settings);
@@ -143,6 +144,5 @@ public partial class ArmouryScreen : MenuPage
     });
 
     private static CosmeticLook Look(CosmeticSide side) =>
-        ProgressSourceBar.Offline ? OfflineProgressStore.OwnLook(side) :
-        CosmeticLook.FromIds(side, side == CosmeticSide.Spy ? SettingsStore.Current.CosmeticsSpy : SettingsStore.Current.CosmeticsMerc);
+        ProgressSourceBar.Offline ? OfflineProgressStore.OwnLook(side) : SettingsStore.Current.OwnLook(side);
 }

@@ -200,7 +200,8 @@ three sizes and reads each to its end. It also shows the floors with players on 
 
 The Armoury has what can be dressed at the left, its finishes in the middle and the lit one tried on at the right. Only
 looking at a finish changes nothing: Enter or a click wears it. A locked one says how it is unlocked and how far that is.
-On Offline (this PC) the same press unlocks it. Settings holds Online or Offline, Unlock all cosmetics, who sees cosmetics,
+On Offline (this PC) the same press unlocks it. A mercenary's balaclava is free for everyone
+(docs/FITTED-SKINS.md, "Balaclavas"). Settings holds Online or Offline, Unlock all cosmetics, who sees cosmetics,
 and which look to keep when the account has another one. Opened from the lobby it has no bar and Back returns there.
 
 The `armoury-light` smoke checks it from 800×600 to 4K, every finish of every slot at three sizes, the keys, wearing and

@@ -137,7 +137,7 @@ public abstract class BotEditModel
     /// <summary>The finishes that show on this bot: its clothes and light, and the gun it carries.</summary>
     public IReadOnlyList<CosmeticSlot> LookSlots => Bot.Team == 0
         ? CosmeticCatalog.SlotsOf(CosmeticSide.Spy)
-        : CosmeticCatalog.WeaponSlot(Gear(Bot).ChosenWeapon) is { } gun ? [CosmeticSlot.Body, CosmeticSlot.Light, gun] : [CosmeticSlot.Body, CosmeticSlot.Light];
+        : CosmeticCatalog.WeaponSlot(Gear(Bot).ChosenWeapon) is { } gun ? [CosmeticSlot.Body, CosmeticSlot.Headwear, CosmeticSlot.Light, gun] : [CosmeticSlot.Body, CosmeticSlot.Headwear, CosmeticSlot.Light];
 
     public void Wear(CosmeticSlot slot, CosmeticItem? item) => Set(Bot with { Look = Bot.Look.With(slot, item) });
 

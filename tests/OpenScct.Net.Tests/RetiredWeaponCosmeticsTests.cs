@@ -62,9 +62,9 @@ public sealed class RetiredWeaponCosmeticsTests
     {
         Assert.Contains(CosmeticSlot.Pistol, CosmeticCatalog.ShownSlotsOf(CosmeticSide.Spy));
         Assert.Equal(CosmeticCatalog.SlotsOf(CosmeticSide.Spy), CosmeticCatalog.ShownSlotsOf(CosmeticSide.Spy));
-        Assert.Equal([CosmeticSlot.Body, CosmeticSlot.Light, CosmeticSlot.GunAr, CosmeticSlot.GunSmg, CosmeticSlot.GunShotgun],
+        Assert.Equal([CosmeticSlot.Body, CosmeticSlot.Headwear, CosmeticSlot.Light, CosmeticSlot.GunAr, CosmeticSlot.GunSmg, CosmeticSlot.GunShotgun],
             CosmeticCatalog.ShownSlotsOf(CosmeticSide.Merc));
-        Assert.Equal(14, CosmeticCatalog.SlotsOf(CosmeticSide.Merc).Count);
+        Assert.Equal(15, CosmeticCatalog.SlotsOf(CosmeticSide.Merc).Count);
         Assert.Equal(1, CosmeticCatalog.ShownCount(["merc.magnum44.golden", "merc.ak47.golden", "spy.pistol.woodland", "nothing"]));
 
         Assert.Equal(30 + (6 * RetiredGuns.All.Count()), Achievements.All.Count(a => a.Retired));

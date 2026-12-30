@@ -203,6 +203,7 @@ public partial class SimPawnView : Node3D
 
         _lookDrawn = look;
         PawnCosmetics.ApplyItem(_model, look[OpenScct.Net.Cosmetics.CosmeticSlot.Body]);
+        _model.SetHeadwear(PawnCosmetics.Cut(look[OpenScct.Net.Cosmetics.CosmeticSlot.Headwear]));
         _model.SetGlowHue(PawnCosmetics.HueTurn(look[OpenScct.Net.Cosmetics.CosmeticSlot.Light], PawnCosmetics.SideOf(pawn)));
     }
 

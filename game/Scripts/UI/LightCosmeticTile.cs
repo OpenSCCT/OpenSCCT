@@ -51,6 +51,13 @@ public partial class LightCosmeticTile : LightButton
     /// <summary>What the tile's picture shows, or null for none.</summary>
     public CosmeticItem? Item { get; init; }
 
+    /// <summary>All of the picture shows, with bars beside it. A finish fills the tile instead.</summary>
+    public bool WholePicture
+    {
+        get => _picture.StretchMode == TextureRect.StretchModeEnum.KeepAspectCentered;
+        init => _picture.StretchMode = value ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered;
+    }
+
     /// <summary>A long title goes on to a second line. The picture gives up the room.</summary>
     public bool TwoLines
     {

@@ -90,7 +90,8 @@ public static class OfflineProgressStore
             Report(problem);
             // First start with a separate offline record: the archive holds the rounds played offline until now. The
             // archive and the settings are only read, so they stay as the original copy.
-            int counted = fresh.ImportHistory(ScoreboardHistory.Store.ReadAll(), SettingsStore.Current.CosmeticsSpy, SettingsStore.Current.CosmeticsMerc);
+            int counted = fresh.ImportHistory(ScoreboardHistory.Store.ReadAll(), SettingsStore.Current.CosmeticsSpy,
+                SettingsStore.Current.CosmeticsBalaclava is { } worn ? [.. SettingsStore.Current.CosmeticsMerc, worn] : SettingsStore.Current.CosmeticsMerc);
             StoreFile.Save(fresh);
             GD.Print($"SVM_PROGRESS offline progress created from {counted} earlier round(s).");
         }

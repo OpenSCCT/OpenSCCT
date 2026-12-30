@@ -45,6 +45,26 @@ Each colour texture has a `.mask.png` companion. The world shader uses this mask
 cosmetic brightness and sheen, so a golden receiver does not make its rubber grip
 reflect gold. Old packs without masks retain the previous shader behaviour.
 
+## Balaclavas
+
+The retail mercenary wears a balaclava with a hole for each eye and one for the mouth. It is painted on his face texture,
+`SPersoTextures.DEF_01_A_Face`. The Armoury and the bot editor also offer two of OpenSCCT's own: **Full balaclava**, with one
+opening from temple to temple, and **Closed mouth**, with the two eye holes. The usual one stays the default and draws the
+retail texture untouched.
+
+`BalaclavaPaint` paints them in memory from the player's own content, so no picture is built or shipped. It fills the
+holes from the cloth round them, carries the skin on across the nose, and adds a knit, folds, a hem and its shadow.
+`SkeletalModel.SetHeadwear` puts the picture on the face alone. It lies over an armour finish, also over the skeleton's skull.
+A map's own head or model hides it. Heat and EMF vision keep the retail pictures.
+
+They are free (`CosmeticItem.Free`): they have no unlock bit, no achievement names them, and every server lets them through
+without a ticket. In the packed look they stand in the byte of the spy's pistol, which a mercenary's look never used. Their numbers
+belong to no pistol finish, so versions up to 0.8.185 draw the usual balaclava and keep the rest of the look. The choice
+is saved as `cosmetics_balaclava` in the settings and not in the account's look, because a master server turns a look
+with an item it does not know down as a whole.
+
+The `merc-headwear` smoke draws each on a pawn over armour finishes and in every vision mode.
+
 ## Build and review without touching active content
 
 From the repository root:

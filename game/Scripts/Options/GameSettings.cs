@@ -569,6 +569,13 @@ public sealed class GameSettings
     [JsonPropertyName("cosmetics_merc")]
     public string[] CosmeticsMerc { get; set; } = [];
 
+    /// <summary>
+    /// The chosen balaclava (catalogue id), or null for the retail one. Kept apart from <see cref="CosmeticsMerc"/>, which
+    /// goes to the account: a master from before it turns the whole look down over an id it does not know.
+    /// </summary>
+    [JsonPropertyName("cosmetics_balaclava")]
+    public string? CosmeticsBalaclava { get; set; }
+
     /// <summary>Draw every other player in the retail look (their cosmetics are not shown on this machine).</summary>
     [JsonPropertyName("cosmetics_hide_others")]
     public bool CosmeticsHideOthers { get; set; }
@@ -583,7 +590,7 @@ public sealed class GameSettings
 
     /// <summary>The look chosen in the Armoury for a side.</summary>
     public CosmeticLook OwnLook(CosmeticSide side) =>
-        CosmeticLook.FromIds(side, side == CosmeticSide.Spy ? CosmeticsSpy : CosmeticsMerc);
+        CosmeticLook.FromIds(side, side == CosmeticSide.Spy ? CosmeticsSpy : CosmeticsBalaclava is { } worn ? [.. CosmeticsMerc, worn] : CosmeticsMerc);
 
     /// <summary>The title shown under the name (OpenScct.Net.Cosmetics.TitleCatalog id), or null for none.</summary>
     [JsonPropertyName("title")]

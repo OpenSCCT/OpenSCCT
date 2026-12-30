@@ -175,7 +175,10 @@ public sealed class ArmouryLightSmoke : SmokeTest
         if (step != 29) return SmokeResult.Running;
         string where = $"{size.X}x{size.Y} {rows[at].Text}: ";
         LightCosmeticTile[] tiles = Tiles(page);
-        Expect(tiles.Length > 5, where + "has no finishes");
+        bool free = CosmeticCatalog.For(CosmeticSide.Merc, CosmeticSlot.Headwear).Any(i => i.Name == tiles[^1].Title);
+        Expect(tiles.Length > (free ? 1 : 5), where + "has no finishes");
+        if (free) MenuPage.Shot(tree.Root, $"armoury-light-balaclava-{size.X}x{size.Y}");
+        if (free) Expect(tiles.All(t => t.Picture is not null && t.Note is "Equipped" or "Unlocked"), where + "is not open to everyone");
         foreach (LightCosmeticTile tile in tiles)
         {
             Expect(tile.Picture is not null || tile.Name.ToString().EndsWith("_retail", StringComparison.Ordinal), where + tile.Title + " has no picture");

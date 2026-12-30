@@ -237,7 +237,8 @@ public partial class ArmouryScreen
 
         void Add(CosmeticItem? item)
         {
-            var tile = new LightCosmeticTile("Item" + (item?.Id ?? _slot + ".retail").Replace('.', '_'), item?.Name ?? "Retail", () => Press(item)) { Item = item };
+            var tile = new LightCosmeticTile("Item" + (item?.Id ?? _slot + ".retail").Replace('.', '_'), item?.Name ?? CosmeticCatalog.UsualName(_slot, "Retail"), () => Press(item)) { Item = item, WholePicture = _slot == CosmeticSlot.Headwear };
+            if (item is null && _slot == CosmeticSlot.Headwear) tile.Picture = CosmeticThumbs.Face(null, 128);
             tile.FocusEntered += () =>
             {
                 _tried = item;
@@ -256,7 +257,7 @@ public partial class ArmouryScreen
         else if (ProgressSourceBar.Offline) UnlockOffline(_side, _slot, item!);
     }
 
-    private bool IsOpen(CosmeticItem? item) => item is null || _open.Contains(item.Id);
+    private bool IsOpen(CosmeticItem? item) => item is null || item.Free || _open.Contains(item.Id);
 
     private void FocusTile()
     {
@@ -312,6 +313,7 @@ public partial class ArmouryScreen
                 ? "Not worn in this session, which uses your account. Choose Online in Settings to dress for it."
                 : "Worn in offline sessions on this PC. A locked finish opens here without its challenge."
             : conflict ? "Your account has another look saved. Choose which one to keep in Settings."
+            : _slot == CosmeticSlot.Headwear ? "Free for everyone, with or without an account."
             : _shownAccount is not null ? "Worn on servers that use your account."
             : AccountService.HasMaster ? "Sign in and earn achievements to unlock these. You can try everything on." : "No official server is set up to unlock these. You can try everything on.";
         _finishNote!.Text = $"{_tiles.Count(t => IsOpen(t.Item))} of {_tiles.Count} unlocked. " + where;
@@ -343,11 +345,12 @@ public partial class ArmouryScreen
         bool open = IsOpen(item), worn = ReferenceEquals(Look(_side)[_slot], item);
         AchievementInfo? from = From(item);
         // The list of a signed-out player, or of an older server, does not name every finish. The game's own does.
-        string how = from is not null ? from.Title + ": " + from.Description
+        string how = item is { Free: true } ? "Free for everyone."
+            : from is not null ? from.Title + ": " + from.Description
             : item is not null && Achievements.All.FirstOrDefault(a => a.Rewards.Contains(item.Id)) is { } known ? known.Title + ": " + known.Description
             : "Unlocked as your account advances.";
         bool count = !open && from is { Target: > 1 };
-        _panel!.Set(item?.Name ?? "Retail", item is null ? "The original look." : how,
+        _panel!.Set(item?.Name ?? CosmeticCatalog.UsualName(_slot, "Retail"), item is null ? "The original look." : how,
             worn ? "Equipped" : open ? "Select to equip" : ProgressSourceBar.Offline ? "Select to unlock here" : "Locked",
             count ? Count(from!) : string.Empty, count ? (float)from!.Current / from.Target : 0f);
     }

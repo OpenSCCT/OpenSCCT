@@ -35,6 +35,8 @@ public static class CosmeticThumbs
                 image = Image.LoadFromFile(path);
                 image?.Resize(size, size, Image.Interpolation.Bilinear);
                 break;
+            case CosmeticKind.Headwear:
+                return s_cache[(item.Id, size)] = Face(item.Pattern, size);
             case CosmeticKind.Tint:
                 (float r, float g, float b) = item.Colour;
                 image = Swatch(new Color(r, g, b), size);
@@ -53,6 +55,20 @@ public static class CosmeticThumbs
         Texture2D? texture = image is null ? null : ImageTexture.CreateFromImage(image);
         s_cache[(item.Id, size)] = texture;
         return texture;
+    }
+
+    /// <summary>The merc's face in a balaclava (<see cref="BalaclavaPaint"/>; null for the retail one), or null without the built content.</summary>
+    public static Texture2D? Face(string? cut, int size)
+    {
+        string path = Path.Combine(SkeletalModel.DefaultSharedRoot(), "chars", "SPerso", "textures", PawnCosmetics.MercFace.Replace('.', '_') + ".png");
+        if (!File.Exists(path)) return null;
+        using Image own = Image.LoadFromFile(path);
+        using Image face = cut is null ? (Image)own.Duplicate() : PawnCosmetics.Paint(own, cut);
+        int wide = face.GetWidth();
+        // The face lies in the middle of the picture.
+        Image part = face.GetRegion(new Rect2I((int)(wide * 0.385f), (int)(wide * 0.38f), (int)(wide * 0.52f), (int)(wide * 0.52f)));
+        part.Resize(size, size, Image.Interpolation.Lanczos);
+        return ImageTexture.CreateFromImage(part);
     }
 
     /// <summary>The laser's dot on black: a white core in a glow of the item's colour.</summary>

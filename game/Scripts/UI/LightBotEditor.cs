@@ -335,7 +335,7 @@ public partial class LightBotEditor : HBoxContainer
         for (int i = 0; i < _looks.Count; i++)
         {
             _looks[i].Visible = i < slots.Count;
-            if (i < slots.Count) _looks[i].Set(CosmeticCatalog.SlotName(slots[i], bot.Side), bot.Look[slots[i]]?.Name ?? "Standard");
+            if (i < slots.Count) _looks[i].Set(CosmeticCatalog.SlotName(slots[i], bot.Side), bot.Look[slots[i]]?.Name ?? CosmeticCatalog.UsualName(slots[i], "Standard"));
         }
 
         Preview(_shown);
@@ -346,7 +346,7 @@ public partial class LightBotEditor : HBoxContainer
         BotProfile bot = _model.Bot;
         CosmeticSlot slot = _model.LookSlots[Math.Min(at, _model.LookSlots.Count - 1)];
         CosmeticItem[] items = [.. CosmeticCatalog.For(bot.Side, slot)];
-        return new LightOptions(CosmeticCatalog.SlotName(slot, bot.Side), [new LightOption("Standard"), .. items.Select(i => new LightOption(i.Name, Icon: CosmeticThumbs.For(i, 28)))],
+        return new LightOptions(CosmeticCatalog.SlotName(slot, bot.Side), [new LightOption(CosmeticCatalog.UsualName(slot, "Standard"), Icon: slot == CosmeticSlot.Headwear ? CosmeticThumbs.Face(null, 28) : null), .. items.Select(i => new LightOption(i.Name, Icon: CosmeticThumbs.For(i, 28)))],
             Array.IndexOf(items, bot.Look[slot]) + 1, i => _model.Wear(slot, Item(i)), i => _preview.ShowLook(bot.Side, bot.Look.With(slot, Item(i)), slot));
 
         CosmeticItem? Item(int i) => i == 0 ? null : items[i - 1];
