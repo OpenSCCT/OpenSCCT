@@ -132,6 +132,26 @@ public sealed class DiskPickupReplicationTests
     }
 
     [Fact]
+    public void Moving_away_cancels_the_walk()
+    {
+        using var s = new Scene("100");
+        s.Use();
+        s.Step(2);
+        Assert.True(s.Owner.IsInState("s_Pickup_GoTo"));
+        for (int i = 0; i < 6 && !Walking(s.Owner); i++)
+        {
+            s.Owner.BT_Up = 1; // the forward key
+            s.Step(1);
+        }
+
+        Assert.True(Walking(s.Owner), $"owner in {s.Owner.GetStateName()}");
+        Assert.NotEqual(EPhysics.PHYS_Repositionnal, s.Owner.SBPawn!.Physics);
+        s.Step(60);
+        Assert.Empty(s.Server.SBPawn!.Disks);
+        Assert.True(Walking(s.Server), $"server in {s.Server.GetStateName()}");
+    }
+
+    [Fact]
     public void Someone_else_taking_the_disk_ends_the_walk()
     {
         using var s = new Scene("100");
