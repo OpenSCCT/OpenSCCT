@@ -252,6 +252,52 @@ public sealed class BotRequestTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void HeAsksThePersonWhoCarriesHisSparesForARefill()
+    {
+        Scene s = Start(PawnTeam.Merc, V(0, 0, 0), V(0, 400, 0));
+        var frag = s.Rig.Level.SpawnActor(new SGadFragGrenade { Charge = 0 }, default, default)!;
+        s.Rig.Pawn.MyGadget = frag;
+        s.Run(10f);
+        Assert.Equal(0, s.Asked(AiRequest.Refill));
+        s.Person.Pawn.aBackPackOwner_A = s.Rig.Pawn;
+        s.Person.Pawn.aNbChargesGad_Mate_A0 = 1;
+        s.Run(30f);
+        Show(s);
+        Assert.Equal(1, s.Asked(AiRequest.Refill));
+        Assert.Single(s.Lines);
+    }
+
+    /// <summary>A spy holds one merc bot. The other goes to look and says so once.</summary>
+    [Fact]
+    public void AGrabbedMercCallsAndTheFreeOneAnswers()
+    {
+        PawnRig rig = Rig(Floor(5000f), null, V(0, 0, 0), PawnTeam.Merc);
+        RigMate free = rig.AddMate(PawnTeam.Merc, V(800, 0, 0), 0), person = rig.AddMate(PawnTeam.Merc, V(0, -4000, 0), 0);
+        AiWorld world = World(rig, V(-900, -900, -100), V(900, 900, 400));
+        foreach (SPlayerController pc in (SPlayerController[])[rig.Controller, free.Controller, person.Controller]) GiveTeam(rig, pc, 1);
+        AiController[] bots = [new(world, rig.Controller, Calm, 0), new(world, free.Controller, Calm, 1)];
+        var lines = new List<(AiController Bot, string Text)>();
+        world.Said += (bot, line) => lines.Add((bot, line));
+        Think(1f, held: false);
+        Think(4f, held: true);
+        output.WriteLine(string.Join("\n", lines.Select(l => $"{l.Bot.Index} {l.Text}")) + "\n" + rig.Controller.GetStateName() + " " + bots[1].Status);
+        Assert.Equal(1, bots[0].Requested[(int)AiRequest.Grabbed]);
+        Assert.Equal(1, bots[1].Requested[(int)AiRequest.Answer]);
+        Assert.Equal([bots[0], bots[1]], lines.Select(l => l.Bot));
+
+        void Think(float seconds, bool held)
+        {
+            for (int i = 0; i < seconds * Sim.Hz; i++)
+            {
+                // Nobody really holds him, so the state would end by itself.
+                if (held && !rig.Controller.IsInState(new Name("s_GrabbedByPlayer"))) rig.Controller.GotoState(new Name("s_GrabbedByPlayer"));
+                foreach (AiController bot in bots) { bot.Tick(); AiInput.Idle.ApplyTo(bot.Controller); }
+                rig.World.Step();
+            }
+        }
+    }
+
+    [Fact]
     public void ALineWithoutAPlaceLeavesNoGap()
     {
         Assert.Equal("I'm down near Vault chamber. Get me up!", AiLines.Fill("I'm down {0}. Get me up!", "near Vault chamber", null));
