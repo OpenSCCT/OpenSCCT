@@ -89,14 +89,17 @@ public static partial class Crawling
 
     /// <summary>
     /// What stops the crouched body at <paramref name="at"/> is a stair, a kerb or a slope: it goes on after the walk's
-    /// step up. Under something low the step up meets the wall above the opening.
+    /// step up and stands on it. Under something low the step up meets the wall above the opening, and a leaning wall is
+    /// too steep to stand on.
     /// </summary>
     private static bool StepsOnto(PhysicsDriver driver, SBasePawn pawn, FVector push, FVector at, FVector body)
     {
         float met = driver.BodyWay(pawn, at, at + push * Reach, body) * Reach;
         var up = new FVector(0f, 0f, StepHeight);
         FVector high = at + up * driver.BodyWay(pawn, at, at + up, body);
-        return driver.BodyWay(pawn, high, high + push * (met + SillReach), body) >= 1f;
+        FVector over = high + push * (met + SillReach);
+        return driver.BodyWay(pawn, high, over, body) >= 1f &&
+            (!driver.BodyBlocked(pawn, over, over - (high - at), body, out FVector ground) || ground.Z >= Physics.K.MINFLOORZ);
     }
 
     private static FVector Across(FVector axis) => new(-axis.Y, axis.X, 0f);
