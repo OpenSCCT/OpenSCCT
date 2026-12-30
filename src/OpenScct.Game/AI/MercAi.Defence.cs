@@ -153,7 +153,8 @@ public sealed partial class MercAi
         }
 
         RefreshSector(now);
-        if (DefendWithTrap(now, ref plan)) return;
+        if (ReturnDisk(now, ref plan) || DefendWithTrap(now, ref plan)) return;
+        HoldForReturn(now);
         // This objective has its traps and another still lacks them: on to that one now.
         if (_post is not null && _postReached && SettingUp(now) && !NeedsTrap(_post))
         {
@@ -406,6 +407,8 @@ public sealed partial class MercAi
             {
                 score += 5000f * Difficulty.Teamwork;
             }
+
+            if (World.QuietSeconds > 0f) score += distance * DowntimeK.PostWalk;
 
             if (score < bestScore)
             {

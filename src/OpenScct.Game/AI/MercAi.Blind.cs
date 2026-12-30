@@ -224,16 +224,10 @@ public sealed partial class MercAi
         _errorYaw = _errorPitch = 0f;
         float brave = 1f + (.25f * Traits.Lean(AiTrait.Aggression));
         int will = BlindValue;
-        if (will == 0)
-        {
-            // He takes his finger off at once.
-            _blindFor = null;
-            return false;
-        }
-
         // Where he has got to by now if he only kept on. Behind a corner or a crate he is not gone, he is out of sight.
         FVector by = c.Position + new FVector(c.Velocity.X, c.Velocity.Y, 0f) * BlindK.CoverSeconds;
-        if (World.LineOpen(eye, c.Position) && World.LineOpen(eye, by) && World.LineOpen(c.Position, by) &&
+        // At Blind fire 0 he only takes his finger off, and a person needs a moment for that.
+        if (will > 0 && World.LineOpen(eye, c.Position) && World.LineOpen(eye, by) && World.LineOpen(c.Position, by) &&
             AiSight.InView(c.Position - eye, Pc.Rotation, Pc.FovAngle))
         {
             // The place is in plain view, and nobody is there.

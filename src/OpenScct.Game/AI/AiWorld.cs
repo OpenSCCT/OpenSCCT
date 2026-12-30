@@ -261,6 +261,7 @@ public sealed partial class AiWorld
         for (int i = _bots.Count - 1; i >= 0; i--)
             if (_bots[i].Controller.bDeleteMe) Forget(_bots[i]);
         ReadSides();
+        CountSides();
         Match.Refresh();
         FollowOpenings();
         FollowLiftDoors();

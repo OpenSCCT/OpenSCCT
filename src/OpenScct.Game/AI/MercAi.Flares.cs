@@ -59,7 +59,7 @@ public sealed partial class MercAi
                 !DarkPlace(now, out FVector spot) || !FlareAim(spot, launcher, out _)) return false;
             // Only a place he can throw at counts for the pause between two looks from a post.
             if (Goal == GGuard) _flareGuardNext = now + FlareGuardSeconds * Bot.Personality.Tempo;
-            if (Bot.Random.FRand() >= FlareChance)
+            if (Bot.Random.FRand() >= FlareChance * GadgetShare)
             {
                 _flareNext = now + FlarePassSeconds;
                 return false;

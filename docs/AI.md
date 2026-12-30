@@ -77,6 +77,7 @@ or practice is disabled. These commands are unavailable in ordinary matches and 
 | [src/OpenScct.Game/AI/AiRequests.cs](../src/OpenScct.Game/AI/AiRequests.cs), `AiController.Requests.cs`, `TeamAi.Asking.cs`, `AiWorld.Requests.cs`, `SpyAi.Requests.cs` | what a bot asks its side for, the lines, the rests between them, who answers, and the wait at a ledge for two |
 | [src/OpenScct.Game/AI/AiDevices.cs](../src/OpenScct.Game/AI/AiDevices.cs) | what the map's switches and computers do, read from their wiring; the ammo crates and health stations |
 | [src/OpenScct.Game/AI/AiBrain.Errands.cs](../src/OpenScct.Game/AI/AiBrain.Errands.cs), `MercAi.Errands.cs`, `SpyAi.Errands.cs` | errands: a switch, an ammo crate, a health station, moving a mine |
+| [src/OpenScct.Game/AI/AiWorld.Downtime.cs](../src/OpenScct.Game/AI/AiWorld.Downtime.cs), `MercAi.Downtime.cs` | who is up, how long every spy is still away, and what the mercs do meanwhile |
 | [src/OpenScct.Game/AI/AiDifficulty.cs](../src/OpenScct.Game/AI/AiDifficulty.cs), `AiK.cs` | presets and constants (decoded ones carry their provenance) |
 | [src/OpenScct.Game/AI/AiTraits.cs](../src/OpenScct.Game/AI/AiTraits.cs) | what a host sets for one bot, its text form and its effect on the presets |
 | [src/OpenScct.Game/AI/MercAi.Blind.cs](../src/OpenScct.Game/AI/MercAi.Blind.cs), `MercAi.Through.cs`, `AiWorld.WaysIn.cs` | fire at a spy who is suddenly gone, fire through cover, the ways in that mercs mine |
@@ -1064,6 +1065,18 @@ turn to the thing, hold Use, move the selection with S, let go. Three presses th
 for a minute. A thing the bot was called away from is left
 alone for 20 s. A mate's errand to the same thing is respected. Trackers are never taken up, because the game gives no
 charge back for them. Neither is any mine while the launcher is full.
+
+**Every spy is down** (`AiWorld.Downtime.cs`, `MercAi.Downtime.cs`). The kill feed tells the mercs, and the match rules
+tell how long a respawn takes. Until the first spy is due back a merc uses the time. A bomb, a hack and an alarm go first,
+and so does a disk that lies about: the nearest merc walks over it, which sends it back. After that
+
+- what he needs badly comes before his mines, and no hit holds him up;
+- he also fills up under 85 % health and 75 % of his rounds, when the way there fits in the time left;
+- by 0.8 x his gadget sense he moves a mine that guards nothing any more;
+- a post near him counts for more. From 8 s before the first spy is back until 6 s after it he stays where he is posted.
+
+With fewer spies alive than mercs he throws frags and flares less often, by spies / mercs and at least 0.35 of the usual. A
+merc whose host gave him nothing but frags does not hold back.
 
 **Walls** (`SpyAi.Walls.cs`). Where a wall or a grate that a switch moves stands between a spy and an objective nobody can
 reach, the way to the switch is an errand of its own. The spy looks for one every 3 s. A hop on the way does not end it.

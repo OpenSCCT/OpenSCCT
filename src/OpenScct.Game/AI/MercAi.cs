@@ -434,7 +434,7 @@ public sealed partial class MercAi : AiBrain
         {
             _fragRolledFor = fragAt;
             _fragRollUntil = now + AiK.FragRollSeconds;
-            _fragRollOk = Bot.Random.FRand() < FragChance;
+            _fragRollOk = Bot.Random.FRand() < FragChance * (FragsChosen ? 1f : GadgetShare);
         }
 
         if (fragAt is not null && _fragRollOk && GrenadeOpportunity(fragAt, now, out FVector grenadeTarget))

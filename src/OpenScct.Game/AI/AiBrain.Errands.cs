@@ -141,6 +141,8 @@ public abstract partial class AiBrain
     /// <summary>The errand is chosen: its walk starts now.</summary>
     private protected void SetOutOnErrand(float now) => _errandPhaseAt = now;
 
+    private protected void LookForErrandsNow(float now) => (_errandLookAt, _errandNeedAt) = (now, now);
+
     private protected void PutOffErrands(float until) => _errandLookAt = MathF.Max(_errandLookAt, until);
 
     /// <summary>Something better came up on the way.</summary>
@@ -204,23 +206,30 @@ public abstract partial class AiBrain
     /// <summary>Ammo and health. Null while the sweep of the graph it reads is under way.</summary>
     private float? Need(float now)
     {
+        // A merc with every spy down has the time to fill up before he has to.
+        float quiet = Spy ? 0f : World.QuietSeconds;
+        float spare = (quiet + DowntimeK.SlackSeconds) * DowntimeK.Pace;
         float health = Pawn.Health / (float)Math.Max(1, SHealMateInteraction.DefaultHealth(Pawn));
-        if (health < AiErrandK.HealthLow && World.Devices.HealthStations.Count > 0)
+        if (health < (quiet > 0f ? DowntimeK.HealthTopUp : AiErrandK.HealthLow) && World.Devices.HealthStations.Count > 0)
         {
             _errandCandidates.Clear();
             foreach (SInfirmary station in World.Devices.HealthStations)
                 if (!station.bDeleteMe && !station.bHidden && station.InteractionObj is { } entry &&
                     !(station.LastUseTime > 0f && now < station.LastUseTime + station.ReUseTime)) _errandCandidates.Add(entry);
-            float? found = Nearest(AiErrand.Health, AiErrandK.StationCost, health < AiErrandK.HealthUrgent ? 1.3f : 0.9f, now);
+            float? found = health < AiErrandK.HealthLow
+                ? Nearest(AiErrand.Health, AiErrandK.StationCost, quiet > 0f ? DowntimeK.NeedScore : health < AiErrandK.HealthUrgent ? 1.3f : 0.9f, now)
+                : Nearest(AiErrand.Health, MathF.Min(AiErrandK.StationCost, spare), DowntimeK.TopUpScore, now);
             if (found is not 0f) return found;
         }
 
-        if (!Spy && World.Devices.AmmoCrates.Count > 0 && AmmoShare() is var ammo && ammo < AiErrandK.AmmoLow)
+        if (!Spy && World.Devices.AmmoCrates.Count > 0 && AmmoShare() is var ammo && ammo < (quiet > 0f ? DowntimeK.AmmoTopUp : AiErrandK.AmmoLow))
         {
             _errandCandidates.Clear();
             foreach (SAmmoStock stock in World.Devices.AmmoCrates)
                 if (!stock.bDeleteMe && !stock.bHidden && stock.InteractionObj is { } entry) _errandCandidates.Add(entry);
-            return Nearest(AiErrand.Ammo, AiErrandK.CrateCost, ammo < AiErrandK.AmmoUrgent ? 1.5f : 0.9f, now);
+            return ammo < AiErrandK.AmmoLow
+                ? Nearest(AiErrand.Ammo, AiErrandK.CrateCost, quiet > 0f || ammo < AiErrandK.AmmoUrgent ? DowntimeK.NeedScore : 0.9f, now)
+                : Nearest(AiErrand.Ammo, MathF.Min(AiErrandK.CrateCost, spare), DowntimeK.TopUpScore, now);
         }
 
         return 0f;

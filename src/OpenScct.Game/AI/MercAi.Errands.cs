@@ -50,7 +50,8 @@ public sealed partial class MercAi
             MinesMoved++;
         }
 
-        if (contact || _alert is not null || now - Bot.HurtAt < AiErrandK.AfterHurtSeconds || _trapApproach || _trapVerifyUntil > 0f ||
+        NoteQuiet(now);
+        if (contact || _alert is not null || !_quiet && now - Bot.HurtAt < AiErrandK.AfterHurtSeconds || _quiet && LooseDisk() is not null || _trapApproach || _trapVerifyUntil > 0f ||
             Pawn.Physics != EPhysics.PHYS_Walking || Pawn.bGasMask) return 0f;
         // His mines come first; ammo and health do not wait for them.
         if (SettingUp(now)) PutOffErrands(now + 2f);
