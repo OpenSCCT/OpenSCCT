@@ -68,12 +68,28 @@ public sealed partial class TeamAi
             return false;
         }
 
-        Goal = order switch
+        StartOrder(requester, order switch
         {
             AiOrder.Watch => TeamGoal.Watch,
             AiOrder.Check => TeamGoal.Check,
             _ => TeamGoal.OfferBoost,
-        };
+        }, route, spy, floor, boostLedge, point, now);
+        return true;
+    }
+
+    /// <summary>To the place under a ledge where <paramref name="requester"/> waits for a boost.</summary>
+    internal bool TryBoostAt(SBasePawn requester, AiWorld.BoostPlace place, float now)
+    {
+        var route = new NavFollower(_bot.World, spy: true);
+        FVector floor = _bot.World.SpyNav.Node(place.Floor).Floor;
+        if (_bot.Pawn is not SPawnAttaque pawn || !ExactRoute(route, pawn, floor)) return false;
+        StartOrder(requester, TeamGoal.OfferBoost, route, spy: true, floor, place.Ledge, place.Ledge, now);
+        return true;
+    }
+
+    private void StartOrder(SBasePawn requester, TeamGoal goal, NavFollower route, bool spy, FVector floor, FVector? boostLedge, FVector point, float now)
+    {
+        Goal = goal;
         OrderRequester = requester;
         _target = requester;
         _since = now;
@@ -84,7 +100,6 @@ public sealed partial class TeamAi
         Follow(route, spy);
         _stuckSince = _readySince = -1f;
         _pressedCoop = _menuDownHeld = _backingOff = false;
-        return true;
     }
 
     internal void CancelOrder(float now)

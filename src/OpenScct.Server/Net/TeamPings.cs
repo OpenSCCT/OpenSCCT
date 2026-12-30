@@ -60,6 +60,20 @@ public sealed partial class ServerHost
         if (AiWorld.Of(World.Level) is { } ai && TeamPingPlacement.TryGetSource(player, out _, out FVector eye))
             ai.HumanReport(player, team, eye, location);
         AcknowledgeBotOrder(connection, player, team, kind, location);
+        RelayTeamPing(message, team);
+        return true;
+    }
+
+    /// <summary>A server bot marks a place for its own side, as a player's ping does. The people of the other side never get it.</summary>
+    public void SendBotPing(int playerId, byte team, TeamPingKind kind, FVector location)
+    {
+        if (TeamPingGame is not { bGameEnded: false, GameReplicationInfo.bMatchHasBegun: true } || playerId <= 0 ||
+            !TeamPingPlacement.IsAllowed(kind, team) || !TeamPingWire.IsFinite(location)) return;
+        RelayTeamPing(ControlMessage.TextLine(TeamPingWire.Event(new TeamPingMark(playerId, team, kind, location, World.TickCount))), team);
+    }
+
+    private void RelayTeamPing(ControlMessage message, byte team)
+    {
         foreach (PlayerSlot recipient in _players)
         {
             if (recipient.SupportsTeamPings && recipient.Connection is
@@ -67,8 +81,6 @@ public sealed partial class ServerHost
                   Actor: SPlayerController teammate } && TeamPingPlacement.TryGetTeam(teammate, out byte recipientTeam) && recipientTeam == team)
                 recipient.Connection.ControlChannel?.Send(message);
         }
-
-        return true;
     }
 
     private void AcknowledgeBotOrder(NetConnection connection, SPlayerController player, byte team, TeamPingKind kind, FVector location)

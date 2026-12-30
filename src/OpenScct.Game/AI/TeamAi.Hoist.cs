@@ -101,7 +101,11 @@ public sealed partial class TeamAi
                 return true;
 
             case HoistPhase.Asked:
-                if (offering && pawn.bReadyForHoistClimb) EnterHoist(HoistPhase.Ready, now);
+                if (offering && pawn.bReadyForHoistClimb)
+                {
+                    EnterHoist(HoistPhase.Ready, now);
+                    if (_target is { } below && _bot.World.IsPerson(below)) _bot.Request(AiRequest.Hoist, below, null, null);
+                }
                 else if (now - _hoistAt > TeamHoistK.AskSeconds) return PullUp(now);
                 return true;
 

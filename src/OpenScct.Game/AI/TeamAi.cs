@@ -46,6 +46,9 @@ public enum TeamGoal : byte
 
     /// <summary>The bot boosted a mate: stand ready under him for the hoist he may offer.</summary>
     AwaitHoist,
+
+    /// <summary>Under a ledge that takes two: wait there for a mate, and take the move with him.</summary>
+    AskBoost,
 }
 
 /// <summary>Tuning of the bots' team play (choices of the bots, not game values; docs/AI.md).</summary>
@@ -220,7 +223,7 @@ public sealed partial class TeamAi
     public SBasePawn? Target => _target;
 
     /// <summary>Goals finished (diagnostics), by goal.</summary>
-    public int[] Done { get; } = new int[(int)TeamGoal.AwaitHoist + 1];
+    public int[] Done { get; } = new int[(int)TeamGoal.AskBoost + 1];
 
     public string Status => Goal == TeamGoal.None
         ? "team none"
@@ -269,17 +272,19 @@ public sealed partial class TeamAi
         if (OrderRequester is null && now >= _nextDecision && !Committed(pawn))
         {
             _nextDecision = now + _bot.DecisionPeriod;
+            bool waited = Goal == TeamGoal.AskBoost;
             Choose(pawn, now);
+            if (waited && Goal != TeamGoal.AskBoost && _askPlace is { } place) Rest(place, now);
         }
 
-        if (Goal == TeamGoal.None)
+        if (Goal == TeamGoal.None && !LookForBoost(pawn, now))
         {
             return HoldForHelper(pawn, now, ref plan);
         }
 
         // No way to the mate (no route and no open line) for a while, or too long on it: given up for a while.
         bool stuck = _stuckSince >= 0f && now - _stuckSince > TeamAiK.NoRouteSeconds;
-        if ((stuck || now - _since > TeamAiK.GoalTimeout) && !Committed(pawn))
+        if ((stuck || now - _since > TeamAiK.GoalTimeout && Goal != TeamGoal.AskBoost) && !Committed(pawn))
         {
             _stuckSince = -1f;
             Finish(now, gaveUp: true);
@@ -299,6 +304,7 @@ public sealed partial class TeamAi
             TeamGoal.OfferHoist => OfferHoist(pawn, now, ref plan),
             TeamGoal.AwaitHoist => AwaitHoist(pawn, now, ref plan),
             TeamGoal.Watch or TeamGoal.Check => ActOnPing(pawn, now, ref plan),
+            TeamGoal.AskBoost => AskBoost(pawn, now, ref plan),
             _ => false,
         };
 
@@ -358,7 +364,7 @@ public sealed partial class TeamAi
         float bestScore = 0f;
         float range = HelpRange, healBelow = HealBelow;
         // Going for the goal he has is not weighed against his own business again.
-        float work = Goal == TeamGoal.None ? Work(pawn) : 0f;
+        float work = Goal is TeamGoal.None or TeamGoal.AskBoost ? Work(pawn) : 0f;
         foreach (SBasePawn mate in _bot.World.Level.DynamicActors<SBasePawn>())
         {
             if (mate.bDeleteMe || ReferenceEquals(mate, pawn) || mate.SPawnType != pawn.SPawnType || mate.Health <= 0)
@@ -368,9 +374,11 @@ public sealed partial class TeamAi
 
             float d = (mate.Location - pawn.Location).Size();
             if (busy && (spy || d >= TeamAiK.BesideRange)) continue;
+            bool called = CalledFor(mate, now);
+            float reach = called ? AskedRange : range;
             // A downed mate with a merc believed beside him is bait: the revive waits until the merc has moved off
             // (he is looked for again every decision), unless the bot is already at the body.
-            Consider(TeamGoal.Revive, mate, mate.bLyingOnGround && mate.bSleeping && d < range &&
+            Consider(TeamGoal.Revive, mate, mate.bLyingOnGround && mate.bSleeping && d < reach &&
                 (d < 150f || !EnemyBelievedNear(mate.Location, TeamAiK.ReviveDangerRange)), 1.2f, d);
             if (danger || busy)
             {
@@ -388,7 +396,7 @@ public sealed partial class TeamAi
             int full = SHealMateInteraction.DefaultHealth(mate);
             bool onFeet = mate.Physics == EPhysics.PHYS_Walking && !mate.bLyingOnGround;
             Consider(TeamGoal.Unspy, mate, mate.bSpyBulletOn && onFeet && d < range, 0.75f, d);
-            Consider(TeamGoal.Heal, mate, mate.Health < full * healBelow && onFeet && d < range,
+            Consider(TeamGoal.Heal, mate, mate.Health < full * healBelow && onFeet && d < reach && (called || !HealedByOther(mate, now)),
                 0.6f + (0.4f * (1f - (mate.Health / (float)Math.Max(1, full)))), d);
             ConsiderSupplies(mate, onFeet, d);
             if (spy && pawn.Physics == EPhysics.PHYS_Walking)
@@ -441,6 +449,7 @@ public sealed partial class TeamAi
             // for him or waits for one has asked: that is answered.
             float s = Will(score, d);
             bool asked = goal is TeamGoal.ClimbBoost or TeamGoal.ClimbHoist or TeamGoal.OfferBoost;
+            if (CalledFor(mate, now)) s *= CalledWorth;
             if (s > bestScore && (asked || s > work))
             {
                 best = goal;
@@ -546,6 +555,7 @@ public sealed partial class TeamAi
         if (Goal != TeamGoal.None && !gaveUp)
         {
             Done[(int)Goal]++;
+            ThankPartner();
         }
 
         if (gaveUp)
@@ -559,6 +569,7 @@ public sealed partial class TeamAi
         _doors?.Reset();
         _boostLedge = null;
         _boosted = null;
+        _askPlace = null;
         _doneGoal = Goal;
         _doneTarget = _target;
         _doneAt = now;
@@ -574,6 +585,7 @@ public sealed partial class TeamAi
         Goal = TeamGoal.None;
         _target = null;
         OrderRequester = null;
+        ForgetRequests();
         _doors?.Reset();
         _needGoal = TeamGoal.None;
         _needFor = null;

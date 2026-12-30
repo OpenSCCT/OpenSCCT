@@ -155,6 +155,48 @@ public sealed class TeamPingNetworkTests
         Assert.Equal("#svm team-ping 1 offer", Assert.Single(legacyTexts, line => line.StartsWith("#svm team-ping ", StringComparison.Ordinal)));
     }
 
+    /// <summary>What a server bot marks reaches the clients of its own side as any team mate's ping, and nobody else.</summary>
+    [Fact]
+    public void ABotsMarkReachesItsOwnSideOnly()
+    {
+        var clock = new VirtualClock();
+        var network = new SimLinkNetwork(clock, 1108, SimLinkProfile.A);
+        using var match = new BotMatch(new BotMatchSettings
+        {
+            Map = MapCatalog.TestBox, Maps = WalkerRig.Maps, Classes = WalkerRig.Classes,
+            Bots = BotMatchSettings.TwoVersusTwo(_ => new IdleBrain(), _ => new IdleBrain()),
+        }, network.Bind, "server", 0);
+        List<TeamPingMark>[] seen = match.Bots.Select(bot => Observe(bot.Session)).ToArray();
+        long tick = 0;
+        void Step(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                clock.AdvanceTo(VirtualClock.TickToMicroseconds(++tick, Sim.Hz));
+                match.Step(clock.NowMicroseconds);
+            }
+        }
+
+        Step(900);
+        Assert.All(match.Bots, bot => Assert.True(bot.Session.SupportsTeamPings));
+        var at = new FVector(100f, 200f, 300f);
+        match.Server.SendBotPing(77, 0, TeamPingKind.CoopBoost, at);
+        match.Server.SendBotPing(78, 1, TeamPingKind.CoopBoost, at); // Mercs have no such move.
+        match.Server.SendBotPing(78, 1, TeamPingKind.Generic, at);
+        match.Server.SendBotPing(0, 1, TeamPingKind.Generic, at);
+        Step(25);
+        for (int i = 0; i < 4; i++)
+        {
+            TeamPingMark mark = Assert.Single(seen[i]);
+            Assert.Equal(i < 2 ? (77, 0, TeamPingKind.CoopBoost, at) : (78, 1, TeamPingKind.Generic, at), (mark.SenderId, mark.Team, mark.Kind, mark.Location));
+        }
+
+        match.Server.Game!.bGameEnded = true;
+        match.Server.SendBotPing(77, 0, TeamPingKind.Generic, at);
+        Step(25);
+        Assert.Single(seen[0]);
+    }
+
     [Fact]
     public void NewClientJoinsALegacyServerWithoutNegotiatingTeamPings()
     {

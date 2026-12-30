@@ -74,6 +74,7 @@ or practice is disabled. These commands are unavailable in ordinary matches and 
 | [src/OpenScct.Game/AI/Evasion.cs](../src/OpenScct.Game/AI/Evasion.cs), `SpyGadgets.cs` | a spy's play round the motion tracker; its smoke, flash, chaff, heartbeat and sticky cam; `SpyGadgets.Decoys.cs`: its alarm snare, spy bullet, clone and mine hack; `AiController.Marks.cs`: what those tell or make a bot believe |
 | [src/OpenScct.Game/AI/MercDefence.cs](../src/OpenScct.Game/AI/MercDefence.cs), `MercAi.Defence.cs`, `MercAi.Traps.cs` | the mercs' defence: objectives shared out in sectors, the patrol and its posts, mines and trackers, the scope |
 | [src/OpenScct.Game/AI/TeamAi.cs](../src/OpenScct.Game/AI/TeamAi.cs), `TeamAi.Will.cs`, `TeamAi.Supplies.cs`, `TeamAi.Hoist.cs`, `AiController.Talk.cs` | team play: whether to help at all, revive, heal and unspy a mate, share gadget charges, stand still for a helper, climb on a mate's boost or hoist, offer a boost, tell people what was seen |
+| [src/OpenScct.Game/AI/AiRequests.cs](../src/OpenScct.Game/AI/AiRequests.cs), `AiController.Requests.cs`, `TeamAi.Asking.cs`, `AiWorld.Requests.cs`, `SpyAi.Requests.cs` | what a bot asks its side for, the lines, the rests between them, who answers, and the wait at a ledge for two |
 | [src/OpenScct.Game/AI/AiDevices.cs](../src/OpenScct.Game/AI/AiDevices.cs) | what the map's switches and computers do, read from their wiring; the ammo crates and health stations |
 | [src/OpenScct.Game/AI/AiBrain.Errands.cs](../src/OpenScct.Game/AI/AiBrain.Errands.cs), `MercAi.Errands.cs`, `SpyAi.Errands.cs` | errands: a switch, an ammo crate, a health station, moving a mine |
 | [src/OpenScct.Game/AI/AiDifficulty.cs](../src/OpenScct.Game/AI/AiDifficulty.cs), `AiK.cs` | presets and constants (decoded ones carry their provenance) |
@@ -1081,7 +1082,8 @@ the climber hanging from the ledge. The partner on the ground gets up over him.
 - *The bot gave the boost*: it stands up and waits under the hanging partner for up to 8 s. When he bends his legs up it
   climbs over him with T, then walks clear of the edge so that he can follow. When he goes on up or drops, it leaves.
 
-Bots do this with players and with each other. A bot offers the first boost to a player only (or on a Co-op Boost ping).
+Bots do this with players and with each other. A bot offers the first boost to a player, on a Co-op Boost ping, or to a
+bot that waits at a ledge for one ("What they ask for").
 
 The menu approach: the bot walks to a point 190 uu out along the line the mate faces (shorter when that line is
 blocked), then straight at him so its body turns with the walk, stops 125 uu short (closer, a walk into him starts
@@ -1140,6 +1142,41 @@ Gold reserve." Only an enemy the bot itself sees for sure, or a noise it heard i
 made it. A clone passes for a spy. The lines go to the people who play on that side, never to the other side or to
 spectators (`ChatRelay.SayToTeam`). A side writes one line in 6 s at most, a bot one in 8 to 20 s by its teamwork, about
 one enemy once in 10 s and about one place once in 20 s. With no person on the side nothing is written.
+
+**What they ask for** (`AiController.Requests.cs`, `AiRequests.cs`). A bot knows its own state, its HUD and what it sees
+and believes. It asks from that only.
+
+| Request | When | Mark |
+|---|---|---|
+| Down, grabbed | he lies knocked out, or a spy holds him. In the classic voice mode the downed say nothing | where he is |
+| Under fire | hit in the last 1.5 s with half his health or less | where he is |
+| Objective | a merc sees an alarm he is over 3500 uu from, or too busy for, and no mate is on it | the objective |
+| Guarded | a spy believes a merc at the objective he wants, for 4 s | the objective |
+| Healing | under 55 % health, 4 s without a hit, no health station within 1500 uu, a mate with a heal left within 5000 uu, nobody on his way | where he is, when no person is near and in view |
+| Refill | a person's back pack holds what he has run out of | the same |
+| Boost | he stands under a ledge that takes two | the ledge (Co-op Boost) |
+| Climb over me, climb on | he hangs ready for the person below, or crouches ready for him | none |
+| Going for it | he has set out for an objective over 900 uu away that no person goes for. Not every time | none |
+
+One bot asks for the same thing again after 20 s (down, grabbed) to 60 s, up to 2.5 times that with little teamwork.
+Nobody of the side brings the same matter up within 12 to 60 s. The small talk of one bot is 8 s apart and shares the
+side's 6 s with the sightings. Cries for help wait 2 s after another line. A bot with no teamwork asks for nothing.
+
+The words are team chat and the marks are team pings (`ServerHost.SendBotPing`), sent to the people of that side only.
+The player's own switches for the chat area and for team pings hide them. With no person on the side nothing is written
+or marked. The bots answer each other all the same.
+
+*Answers.* The nearest willing bot with nothing better to do goes to a downed or hurt mate, half as far again as unasked.
+The others leave that heal to it. A free merc within 2500 uu looks where a mate is under fire or held. A spy draws the
+guard off as in "plays". The one who comes says so once ("On my way."). A person who heals, revives, boosts or refills a
+bot is thanked two times in three, at most once in 45 s.
+
+*A ledge for two* (`TeamAi.Asking.cs`). With a person on his feet within 5000 uu, a spy looks every 3 s for a ledge at
+boost height within 3000 uu of path. It must open the way to an objective or save him 30 % of it. In a side of bots only
+he looks when he has nothing else to go for. He walks under it, lets the game's own search confirm the move, steps back
+and asks. Then he waits 14 to 24 s, facing the ledge. A mate who crouches ready is climbed on. A person who stands by
+him for 1.5 s without crouching is boosted instead. A willing bot is sent at once when no person is about, else after 6 s
+with none near. With nobody coming he goes on alone. That ledge then rests for 90 s. A merc in sight or a hit ends the wait.
 
 **Place names** (`AiWorld.Places.cs`). The map's name for the volume or zone comes first, where it is written for
 players. Most maps have only working names or "unspecified". The nearest objective serves then: "at", "near", "above" or

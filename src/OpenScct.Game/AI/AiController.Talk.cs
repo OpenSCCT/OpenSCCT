@@ -5,7 +5,8 @@ using OpenScct.Game.SBase;
 namespace OpenScct.Game.AI;
 
 // A bot tells the people on its side what it sees and hears, in the team chat, as a player would (docs/AI.md, "Playing
-// with people"). Only its own eyes and ears count: nothing it was told, and nothing another bot found.
+// with people"). Only its own eyes and ears count: nothing it was told, and nothing another bot found. What it asks for is
+// in AiController.Requests.cs.
 public sealed partial class AiController
 {
     private float _talkLookAt = -100f;
@@ -15,9 +16,11 @@ public sealed partial class AiController
     {
         if (now - _talkLookAt < AiK.TalkLookSeconds && now >= _talkLookAt) return;
         _talkLookAt = now;
+        SeeToRequests(pawn, now);
         int team = Team & 1;
         AiTeamBoard board = World.Teams[team];
-        if (now < _talkNext || World.FreeForAll || Route is not null || !World.HumanListens(team) || !board.MayTalk(now)) return;
+        if (now < _talkNext || World.FreeForAll || Route is not null || !World.HumanListens(team) || !board.MayTalk(now) ||
+            !board.Requests.Quiet(now, AiK.TalkTeamSeconds)) return;
 
         AiContact? tell = null;
         foreach (AiContact c in Memory.Contacts)
@@ -36,6 +39,8 @@ public sealed partial class AiController
         // What he heard he cannot name. A clone passes for a spy.
         string line = (eyes ? tell.Pawn is SPAWNDEFENSE ? "Merc " : "Spy " : "Noise ") + place + ".";
         _talkNext = now + AiK.TalkGapSeconds + AiK.TalkShyness * SvmMath.Max(0f, 1f - Teamwork);
-        if (board.Tell(tell.Pawn, place, now)) World.Say(this, line);
+        if (!board.Tell(tell.Pawn, place, now)) return;
+        board.Requests.NoteLine(now);
+        World.Say(this, line);
     }
 }

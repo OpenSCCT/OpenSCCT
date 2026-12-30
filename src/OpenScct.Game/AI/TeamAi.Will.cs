@@ -61,7 +61,7 @@ public sealed partial class TeamAi
         }
 
         // Someone who waits for him (a boost, a hoist) has asked already.
-        return goal is TeamGoal.ClimbBoost or TeamGoal.ClimbHoist or TeamGoal.OfferBoost || now - _needSince >= HelpDelay;
+        return goal is TeamGoal.ClimbBoost or TeamGoal.ClimbHoist or TeamGoal.OfferBoost || mate is not null && CalledFor(mate, now) || now - _needSince >= HelpDelay;
     }
 
     /// <summary>Drops the goal under way without counting it as given up.</summary>

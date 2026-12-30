@@ -677,6 +677,9 @@ public sealed class AiTeamBoard
 
     internal AiSpyPlays Plays { get; } = new();
 
+    /// <summary>What the bots of this side have asked for lately.</summary>
+    internal AiRequestBoard Requests { get; } = new();
+
     /// <summary>False where everyone plays for himself: nothing is called and no claim counts.</summary>
     public bool Shared { get; internal set; } = true;
 

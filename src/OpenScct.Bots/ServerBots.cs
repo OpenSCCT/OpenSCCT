@@ -185,6 +185,7 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
         World.EmfView = maps.GetEmfView(Host.Map.Name);
         AiWorld.Install(World);
         World.Said += OnSaid;
+        World.Marked += OnMarked;
         for (int i = 0; i < Settings.Bots.Count; i++)
         {
             ServerBotSpec spec = Settings.Bots[i];
@@ -341,6 +342,12 @@ public sealed class ServerBots : IDisposable, IPracticeBotControl
     {
         if (bot.Controller.PlayerReplicationInfo is { } pri)
             Host.Chat.SayToTeam(pri.PlayerID, pri.PlayerName, (byte)(bot.Team & 1), line);
+    }
+
+    private void OnMarked(AiController bot, AiMark mark, FVector at)
+    {
+        if (bot.Controller.PlayerReplicationInfo is { } pri)
+            Host.SendBotPing(pri.PlayerID, (byte)(bot.Team & 1), mark == AiMark.Boost ? TeamPingKind.CoopBoost : TeamPingKind.Generic, at);
     }
 
     private void OnBeforeWorldTick(ServerHost host)

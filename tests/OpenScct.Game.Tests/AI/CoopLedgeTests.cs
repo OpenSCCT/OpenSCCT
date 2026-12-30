@@ -77,4 +77,57 @@ public sealed class CoopLedgeTests(ITestOutputHelper output)
             scene.Step(3f);
         }
     }
+
+    /// <summary>One spy asks for a boost at a ledge it knows, the other hears it, comes and boosts it. With no person there nothing is written.</summary>
+    [Theory]
+    [InlineData("WAR10")]
+    [InlineData("FAC05")]
+    [InlineData("AQU03")]
+    [InlineData("MUS08")]
+    public void ABotThatAsksForABoostGetsOneFromTheOther(string map)
+    {
+        using BotScene scene = BotScene.Start(2, 1, AiDifficulty.For(AiSkill.Expert), 12, map);
+        AiController climber = scene.Spies[0], mate = scene.Spies[1];
+        NavGraph graph = scene.World.SpyNav;
+        int written = 0, asked = 0, tried = 0, up = 0;
+        scene.World.Said += (_, _) => written++;
+        var report = new System.Text.StringBuilder();
+        var places = scene.World.BoostPlaces(climber.Pawn!);
+        for (int i = 0; i < places.Count && tried < 6 && up < 2; i += System.Math.Max(1, places.Count / 12))
+        {
+            AiWorld.BoostPlace place = places[i];
+            FVector floor = graph.Node(place.Floor).Floor;
+            var near = new List<int>();
+            graph.NodesNear(floor, 600f, near);
+            int[] spots = [.. near.Where(n => graph.Node(n).Standing && NavFollower.Horizontal(graph.Node(n).Floor - floor) > 250f &&
+                System.MathF.Abs(graph.Node(n).Floor.Z - floor.Z) < 10f)];
+            if (spots.Length < 2 || !scene.Put(climber, graph.Node(spots[0]).Floor, 0) || !scene.Put(mate, graph.Node(spots[^1]).Floor, 0)) continue;
+            scene.Step(0.3f);
+            tried++;
+            scene.Release(climber, mate);
+            climber.TeamPlay.BeginAsk(place, null, scene.Now);
+            asked += scene.Until(() => climber.TeamPlay.BoostWantedAt is not null || climber.TeamPlay.Goal != TeamGoal.AskBoost, 12f) &&
+                climber.TeamPlay.BoostWantedAt is not null ? 1 : 0;
+            string last = "";
+            bool boosted = scene.Until(() =>
+            {
+                string s = $"  {climber.TeamPlay.Goal} {climber.Controller.GetStateName()} | {mate.TeamPlay.Goal} {mate.Controller.GetStateName()}";
+                if (s != last) report.AppendLine($"  {scene.Now:F1}{s} {climber.Pawn?.Location} {mate.Pawn?.Location}");
+                last = s;
+                return climber.Controller.IsInState(MovementStateNames.s_ShortLadder_S_Jump);
+            }, 25f);
+            up += boosted ? 1 : 0;
+            report.AppendLine($"{places.Count} {place.Ledge}: asked {asked}, boosted {boosted}, {climber.TeamPlay.Status} | {mate.TeamPlay.Status}");
+            climber.Held = mate.Held = true;
+            scene.Step(3f);
+            climber.TeamPlay.Reset();
+            mate.TeamPlay.Reset();
+        }
+
+        output.WriteLine(report.ToString());
+        AiTestKit.SaveReport("ask-boost-" + map, report.ToString());
+        Assert.Equal(0, written);
+        Assert.SkipWhen(tried == 0, "no such ledge with room round it");
+        Assert.True(up > 0, report.ToString());
+    }
 }

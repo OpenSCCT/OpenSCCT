@@ -26,6 +26,8 @@ internal sealed class AiSpyPlays
     /// <summary>The objective the mercs are drawn away from, or null with no diversion under way.</summary>
     public Actor? Objective => _objective;
 
+    public AiController? Helper => _helper;
+
     /// <summary>Where the guard was believed to be when the diversion was asked for.</summary>
     public FVector Guard => _guard;
 
