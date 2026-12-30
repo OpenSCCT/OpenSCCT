@@ -479,7 +479,7 @@ public sealed partial class PhysicsDriver : IActorPhysics
         }
         else if (below && actor.Physics is EPhysics.PHYS_Falling or EPhysics.PHYS_Projectile)
         {
-            actor.Destroy();
+            actor.FellBelowWorld();
         }
     }
 

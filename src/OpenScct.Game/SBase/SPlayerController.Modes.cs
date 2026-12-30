@@ -48,10 +48,34 @@ public partial class SPlayerController
             ObjectiveMessages.Broadcast(this, pawn.SPawnType == PawnType.SPAWNDEFENSE ? MK.MsgDisksDroppedMerc : MK.MsgDisksDroppedSpy);
         }
 
-        for (int i = 0; i < pawn.Disks.Count; i++)
+        // A copy: a disk that touches a merc as it leaves is home, and off the list, at once.
+        SDisk?[] disks = pawn.Disks.ToArray();
+        for (int i = 0; i < disks.Length; i++)
         {
             float speed = i * MK.DiskDropVelocityStep;
-            pawn.Disks[i]?.eventThrow(this, new FVector(speed, speed, speed));
+            disks[i]?.eventThrow(this, new FVector(speed, speed, speed));
+        }
+
+        pawn.Disks.Clear();
+        if (PlayerReplicationInfo is { } pri)
+        {
+            pri.iNbObjectivesTaken = 0;
+        }
+    }
+
+    /// <summary>A carrier who falls out of the world: his disks go home. Dropped later, they would lie at his start spot.</summary>
+    [Provenance(ProvenanceKind.Estimated, "Ours: the original drops them at the start spot (s_PlayerFalling_OutOfWorld.EndState, then s_Dead)")]
+    internal void SendDisksHome()
+    {
+        if (Role != ENetRole.ROLE_Authority || SBPawn is not { Disks.Count: > 0 } pawn)
+        {
+            return;
+        }
+
+        ObjectiveMessages.Broadcast(this, pawn.SPawnType == PawnType.SPAWNDEFENSE ? MK.MsgDisksDroppedMerc : MK.MsgDisksDroppedSpy);
+        foreach (SDisk? disk in pawn.Disks.ToArray())
+        {
+            disk?.SendHome();
         }
 
         pawn.Disks.Clear();
@@ -101,8 +125,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// A controller that goes away (a player who disconnects) drops his flag on the server first, so the disk does not
-    /// leave with him (disk-flag.md rule 16). The pawn must still exist, so the server destroys the controller before
+    /// A controller that goes away (a player who disconnects) drops his flag and his Disk Hunt disks on the server first,
+    /// so they do not leave with him (disk-flag.md rule 16, disk-hunt.md rule 11). The pawn must still exist, so the server destroys the controller before
     /// the pawn.
     /// </summary>
     [Uc("SBase.SPlayerController.Destroyed", Sha1 = "5de7db05a9439460ffcc6eb895c0764956873def")]
@@ -112,6 +136,7 @@ public partial class SPlayerController
         if (Role == ENetRole.ROLE_Authority)
         {
             DiscardFlag();
+            DropDisks();
         }
 
         base.Destroyed();

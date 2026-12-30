@@ -164,6 +164,15 @@ public partial class SBasePawn
     {
         Equipment.PawnVision.DestroyGoggleBeam(this);
         Equipment.PawnInventory.DeleteAllInventory(this);
+        if (Role == ENetRole.ROLE_Authority)
+        {
+            // Every way out of play lets go of the disks first. None may leave the round with a pawn all the same.
+            foreach (SDisk? disk in Disks.ToArray())
+            {
+                disk?.SendHome();
+            }
+        }
+
         base.Destroyed();
     }
 }

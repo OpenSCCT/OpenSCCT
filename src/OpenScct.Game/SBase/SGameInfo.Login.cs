@@ -388,6 +388,16 @@ public partial class SGameInfo
             return false;
         }
 
+        // His pawn goes without dying: the disks and the drive he carries stay in the round.
+        if (Other is SPlayerController carrier)
+        {
+            carrier.DropDisks();
+            if (carrier.Role == ENetRole.ROLE_Authority)
+            {
+                carrier.DiscardFlag();
+            }
+        }
+
         Other.StartSpot = null;
         Other.PlayerReplicationInfo?.Team?.RemoveFromTeam(Other);
         newTeam.AddToTeam(Other);

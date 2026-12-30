@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
+using OpenScct.Game.Movement;
 using OpenScct.Game.Objectives;
 using OpenScct.Provenance;
 
@@ -64,16 +65,35 @@ public partial class SDisk
     }
 
     /// <summary>
-    /// The disk at rest on its home spot with its "Pick Up" entry on it. It may still be falling or riding a lift:
-    /// without the stop it would drop away from home again.
+    /// The disk at rest on its home spot with its "Pick Up" entry on it. It may still be falling, riding a lift or on a
+    /// carrier: without the stop it would drop away from home again, and with an owner left the server would refuse it
+    /// to every spy.
     /// </summary>
-    [Provenance(ProvenanceKind.Estimated, "The stop, and the entry following a merc's touch, are ours: the original places a disk that has come to rest")]
+    [Provenance(ProvenanceKind.Estimated, "The stop, the cleared owner and the entry following a merc's touch are ours: the original places a disk that has come to rest")]
     private void PlaceHome()
     {
         if (GetStateName() == nameof(s_Flying))
         {
             GotoState(Name.None);
-            SetOwner(null);
+        }
+
+        if (Owner is Controller { Pawn: SBasePawn carrier } holder && carrier.Disks.Remove(this))
+        {
+            if (ReferenceEquals(carrier.HandItem, this))
+            {
+                carrier.HandItem = null;
+            }
+
+            if (holder.PlayerReplicationInfo is { } pri)
+            {
+                pri.iNbObjectivesTaken = carrier.Disks.Count;
+            }
+        }
+
+        SetOwner(null);
+        if (Base is Pawn)
+        {
+            ObjectiveNatives.DetachFromBone(this);
         }
 
         Velocity = FVector.Zero;
@@ -100,6 +120,104 @@ public partial class SDisk
     }
 
     /// <summary>
+    /// Straight home and back in play, from wherever the disk is: a carrier fell out of the world with it, or it was
+    /// thrown below the kill height, where nobody can fetch it.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "Ours: the original drops the disks of a carrier who fell out of the world at his start spot")]
+    public void SendHome()
+    {
+        eventReset();
+        (Objective as SMission)?.UpdateObjectivesLeft();
+    }
+
+    /// <summary>The bottom of the world destroys whatever falls there. The round needs every disk.</summary>
+    [Provenance(ProvenanceKind.Estimated, "Ours: see SendHome")]
+    public override void FellBelowWorld()
+    {
+        if (Role == ENetRole.ROLE_Authority)
+        {
+            SendHome();
+        }
+    }
+
+    private FVector _flightCheckedAt;
+    private float _flightCheckIn;
+
+    /// <summary>
+    /// Server, while the disk flies. Below the map's kill height it goes home. One that hardly moves any more is wedged
+    /// against furniture, a wall or a stair: it hung in the air and could not be taken, since only a disk at rest can.
+    /// It lies down on the floor below it, or goes home when there is none.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "Ours: the original's disks fly by a collision that never wedges them this way")]
+    private void WatchFlight(float DeltaSeconds)
+    {
+        if (Level.fDeathPawnHeight != 0f && Location.Z < Level.fDeathPawnHeight)
+        {
+            SendHome();
+            return;
+        }
+
+        _flightCheckIn -= DeltaSeconds;
+        if (_flightCheckIn > 0f)
+        {
+            return;
+        }
+
+        bool wedged = (Location - _flightCheckedAt).Size() < Modes.K.WedgedDiskTravel;
+        _flightCheckIn = Modes.K.WedgedDiskSeconds;
+        _flightCheckedAt = Location;
+        if (!wedged)
+        {
+            return;
+        }
+
+        FVector below = Location - new FVector(0f, 0f, Modes.K.WedgedDiskDrop);
+        if (MovementNatives.Trace(this, out FVector floor, out FVector normal, below, Location, false) is null ||
+            normal.Z < Modes.K.SunkDiskFloorNormalZ)
+        {
+            SendHome();
+            return;
+        }
+
+        Velocity = FVector.Zero;
+        SetPhysics(EPhysics.PHYS_None);
+        bCollideWorld = false;
+        SetLocation(floor + new FVector(0f, 0f, CollisionHeight));
+        bCollideWorld = true;
+        eventStoppedMoving();
+    }
+
+    /// <summary>
+    /// A home the map put below the floor is lifted onto it when the map has loaded, on the server and on every client
+    /// alike: only its HUD marker showed. A disk that shows at all stays where the map has it.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "Ours: SancD, SancE, ScheU and StroD place five disks inside the floor")]
+    public void LiftOntoFloor()
+    {
+        FVector above = Location + new FVector(0f, 0f, Modes.K.SunkDiskReach);
+        if (MovementNatives.Trace(this, out FVector floor, out FVector normal, Location, above, false) is null ||
+            normal.Z < Modes.K.SunkDiskFloorNormalZ || floor.Z - Location.Z < Modes.K.SunkDiskDepth)
+        {
+            return;
+        }
+
+        // A disk on a floor of its own lies under a shelf or a step, not inside the floor.
+        FVector below = Location - new FVector(0f, 0f, Modes.K.SunkDiskOwnFloor);
+        if (MovementNatives.Trace(this, out _, out FVector own, below, Location, false) is not null &&
+            own.Z >= Modes.K.SunkDiskFloorNormalZ)
+        {
+            return;
+        }
+
+        InitialLocation = new FVector(Location.X, Location.Y, floor.Z + Modes.K.SunkDiskClearance);
+        Location = InitialLocation;
+        if (PickupInteraction is { } entry)
+        {
+            entry.Location = InitialLocation;
+        }
+    }
+
+    /// <summary>
     /// Disks never block each other: a dying carrier lets all of his go at one point, and each one stuck on the next
     /// in mid-air.
     /// </summary>
@@ -112,6 +230,8 @@ public partial class SDisk
     protected internal override void Throw(Controller? Thrower, FVector ThrowVelocity)
     {
         base.Throw(Thrower, ThrowVelocity);
+        _flightCheckedAt = Location;
+        _flightCheckIn = Modes.K.WedgedDiskSeconds;
         bActive = true;
         bHidden = false;
         // StoppedMoving starts this again. One that never comes to rest (out of the world, wedged) still goes home.
@@ -190,6 +310,11 @@ public partial class SDisk
         base.NativeTick(DeltaSeconds);
         if (bDeleteMe || Role == ENetRole.ROLE_Authority)
         {
+            if (!bDeleteMe && Physics == EPhysics.PHYS_Falling && GetStateName() == nameof(s_Flying))
+            {
+                WatchFlight(DeltaSeconds);
+            }
+
             return;
         }
 

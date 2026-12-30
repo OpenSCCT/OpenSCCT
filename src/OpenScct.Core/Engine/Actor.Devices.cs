@@ -436,4 +436,7 @@ public abstract partial class Actor
 
     /// <summary>True when this actor's moves ignore <paramref name="Other"/> although both block (dropped disks among themselves).</summary>
     public virtual bool PassesThrough(Actor Other) => false;
+
+    /// <summary>A flying actor that is no pawn fell below the world: it is gone, unless its class knows better.</summary>
+    public virtual void FellBelowWorld() => Destroy();
 }

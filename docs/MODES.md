@@ -117,7 +117,8 @@ cases 226 to 229, 244, 245, 322 and 323 in `Movement/InteractionActions.cs`.
 **Disk Hunt:** `SMission.ActivateDisks` puts the active count in play one group at a time; a spy takes a disk
 from the Use menu (it leaves play and counts as taken); the mission completes, and the spies win, once
 `active count - disks still in play >= disks to take`; a dying carrier throws all his disks back into play; mercs
-walking over a dropped disk send it home; a dropped disk goes home on its own after 20 s. The mission a match starts owns its
+walking over a dropped disk send it home; a dropped disk goes home on its own after 20 s. Disks never leave the round:
+a carrier who disconnects or changes team drops them, and one who falls out of the world sends them home. The mission a match starts owns its
 disks even when another mode's mission lists them too (ZiopD, ZiopS), and the HUD counter uses the number of disks
 really in play.
 
@@ -156,7 +157,7 @@ in Merc Deathmatch, where he plays as a merc once ready ([Spectating](../spec/ga
 
 ## Tests and smokes
 
-- `tests/OpenScct.Game.Tests/Modes/`: Disk Hunt (`DiskHuntTests`), bomb spots (`BombTargetTests`), per-mode rules, late
+- `tests/OpenScct.Game.Tests/Modes/`: Disk Hunt (`DiskHuntTests`, `DiskRecoveryTests`), bomb spots (`BombTargetTests`), per-mode rules, late
   joiners and series (`ModeRulesTests`), the Story disk's carrier (`FlagCarryTests`), all with SteeE's own mode
   settings (`ModeTestKit.cs`). `BombTargetTests.The_blast_hits_pawns_within_the_damage_range_only` covers the blast
   on pawns. Extraction, Sabotage and Neutralization select their own mission on

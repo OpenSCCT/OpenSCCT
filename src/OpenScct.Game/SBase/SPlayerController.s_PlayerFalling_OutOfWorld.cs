@@ -53,6 +53,7 @@ public partial class SPlayerController
                     : pawn.Location.Z - MovementK.OutOfWorldNoHitDrop;
             }
 
+            pc.SendDisksHome();
             if (pc.Role == ENetRole.ROLE_Authority && pawn.Health > 0)
             {
                 pc.Level.Game?.Killed(pc, pc, pawn, SDamageType.SFell);

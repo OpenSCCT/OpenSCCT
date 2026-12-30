@@ -171,6 +171,17 @@ stateDiagram-v2
 - Clients see a disk through its replicated `Base`, `bHidden`, `bTriggering`, location and rotation; the HUD reads
   `GRI.NumDisks`, `GRI.NumDisksToWin`, the mission's `TotalObjectivesLeft` and `PRI.iNbObjectivesTaken`.
 
+## OpenSCCT differences
+
+- A carrier who falls out of the world sends his disks home. The original drops them at his start spot. A disk that
+  falls below the kill height or the bottom of the world goes home at once instead of being destroyed.
+- Going home always clears the disk's owner. A disk reset in flight kept it and the server refused that disk to everyone.
+- A flying disk that hardly moves for a second is wedged. It is laid on the floor below it, or goes home without one.
+- A carrier who disconnects or changes team drops his disks. A pawn destroyed with disks still on it sends them home.
+- On a client the "Pick Up" entry follows its disk. The walk to a disk ends when the player moves, when the disk is gone
+  or after 2 s. The pickup pose ends after 5 s at the latest.
+- When a map has loaded, a disk whose home lies inside the floor is lifted onto it (SancD, SancE, ScheU, StroD).
+
 ## Edge cases
 
 - `NumDisksToWin = 0` (Play Level, or a host without settings): the spies must hold every disk put in play, and

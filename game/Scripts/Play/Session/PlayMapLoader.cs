@@ -117,6 +117,10 @@ public sealed class PlayMapLoader
             {
                 starts.Add(new MapStart(start.Location, start.Rotation, start.TeamNumber));
             }
+            else if (actor is SDisk disk)
+            {
+                disk.LiftOntoFloor();
+            }
         }
 
         if (starts.Count == 0)
