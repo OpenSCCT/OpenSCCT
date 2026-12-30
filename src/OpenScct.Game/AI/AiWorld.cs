@@ -311,8 +311,10 @@ public sealed partial class AiWorld
             }
         }
 
+        // Who answered a hack that stopped answers it again when it goes on a moment later.
         foreach (SComputerObjectiveTrigger terminal in _terminals)
-            if (!terminal.bTriggering) _responses.Remove(terminal);
+            if (!terminal.bTriggering && _responses.TryGetValue(terminal, out MercResponse? answered) && Now >= answered.ReassignAt)
+                _responses.Remove(terminal);
         GatherTriggers();
         WatchPeople();
         Noise.Gather(Level);

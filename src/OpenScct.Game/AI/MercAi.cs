@@ -17,6 +17,9 @@ public static class MercAiK
     /// <summary>Hit by somebody unseen he keeps looking to where it came from this long before he looks round.</summary>
     public const float HurtLookSeconds = 2.5f;
 
+    /// <summary>A hack that stopped while he was on his way: the longest walk that is left, the search there, and the watch of the one on the way out.</summary>
+    public const float LeftHackWalkSeconds = 20f, LeftHackSearchSeconds = 18f, LeftHackCoverSeconds = 7f;
+
     /// <summary>A downed spy is finished from this far (path start distance, uu).</summary>
     public const float FinishRange = 1500f;
 
@@ -255,6 +258,7 @@ public sealed partial class MercAi : AiBrain
         _downed = null;
         _investigating = null;
         _respondTo = null;
+        DropLeftHack();
         _bombShotAt = null;
         _standFor = _bombAimFor = _bombLineFor = null;
         _bombWatched = null;
@@ -297,7 +301,7 @@ public sealed partial class MercAi : AiBrain
 
         if (ErrandHolds(now)) return GErrand;
 
-        Span<AiOption> options = stackalloc AiOption[14];
+        Span<AiOption> options = stackalloc AiOption[15];
         int n = 0;
         // Mines first: until the sector has its traps, only a spy in sight, a hack or a hit takes the merc off them.
         options[n++] = new AiOption(GGuard, SettingUp(now) ? 1.2f : 0.4f + .2f * (1f - Bot.Personality.Aggression) + .12f * Holding + .15f * Traits.Lean(AiTrait.Holding));
@@ -340,17 +344,28 @@ public sealed partial class MercAi : AiBrain
             options[n++] = new AiOption(GFinish, _target is not { } up || !Standing(up) ? 2.2f : ShootsDownedFirst(downed, up, now) ? 2.4f : 1.4f);
         }
 
+        SComputerObjectiveTrigger? before = _alert;
         _alert = HackAlert();
-        if (_alert is null) _respondTo = null; // A new hack at the same terminal is answered from a vantage again.
+        FollowRadar(before, now);
+        bool hacked = false;
         if (HeedsHack(now) && _alert is not null)
         {
             (bool assigned, _responseCover, _responseApproach) = World.RespondTo(Bot, _alert, now);
-            if (assigned) options[n++] = new AiOption(GRespond, (_responseCover ? 1.35f : 1.55f) + .3f * Traits.Lean(AiTrait.Objective));
+            if (assigned)
+            {
+                options[n++] = new AiOption(GRespond, (_responseCover ? 1.35f : 1.55f) + .3f * Traits.Lean(AiTrait.Objective));
+                hacked = true;
+            }
         }
 
         // An alarm of the map, unless he has something surer to do. It takes him off mines and errands.
-        bool hacked = n > 1 && options[n - 1].Id == GRespond;
-        if (_target is null && !hacked && _bomb is null && AlarmOption(now) is > 0f and var answer) options[n++] = new AiOption(GAlarm, answer);
+        if (_target is null && !hacked && _bomb is null && AlarmOption(now) is > 0f and var answer)
+        {
+            options[n++] = new AiOption(GAlarm, answer);
+            DropLeftHack();
+        }
+
+        if (_leftHack is not null) options[n++] = new AiOption(GRespond, LeftHackScore(now));
 
         // A mate is on him: to the way out he is likely to take, instead of the two of them behind him.
         if (_target is null && CutOff(now) is { } runner)
@@ -602,6 +617,7 @@ public sealed partial class MercAi : AiBrain
         if (from == GErrand) LeaveErrand(now);
         if (to == GErrand) SetOutOnErrand(now);
         if (from == GAlarm) World.Teams[1].ReleaseSearch(Bot);
+        if (from == GRespond) DropLeftHack();
         if (from == GInvestigate)
         {
             World.Teams[1].ReleaseSearch(Bot);
@@ -765,12 +781,18 @@ public sealed partial class MercAi : AiBrain
     /// </summary>
     private void Respond(float now, ref AiPlan plan)
     {
-        if (_alert is null || !UseSpot(_alert, out FVector spot, out _))
+        if (Answered is not { } terminal || !UseSpot(terminal, out FVector spot, out _))
         {
             return;
         }
 
-        if (!ReferenceEquals(_alert, _respondTo) || _responseCover != _respondingAsCover)
+        if (_leftHackSearchAt >= 0f && FollowsLeftHack)
+        {
+            SearchLeftHack(spot, now, ref plan);
+            return;
+        }
+
+        if (!ReferenceEquals(terminal, _respondTo) || _responseCover != _respondingAsCover)
         {
             // The vantage is chosen when the sweep it reads has ended (a few ticks).
             if (Vantage(spot, _responseCover) is not { } vantage)
@@ -778,7 +800,7 @@ public sealed partial class MercAi : AiBrain
                 return;
             }
 
-            _respondTo = _alert;
+            _respondTo = terminal;
             _respondingAsCover = _responseCover;
             _respondSpot = vantage;
             _respondArrivedAt = -1f;
@@ -786,6 +808,12 @@ public sealed partial class MercAi : AiBrain
         }
 
         FVector watch = spot + new FVector(0f, 0f, 40f);
+        if (FollowsLeftHack && (_respondArrivedAt >= 0f || Follower.Failed))
+        {
+            SearchLeftHack(spot, now, ref plan);
+            return;
+        }
+
         // The alarm still on a couple of seconds after the first merc reached his vantage, and no spy in sight (he
         // hacks in the dark): onto the use spot, where bumping into him finds him.
         if (!_responseCover && _respondArrivedAt >= 0f && now - _respondArrivedAt > AiK.RespondCloseSeconds)
@@ -1796,7 +1824,7 @@ public sealed partial class MercAi : AiBrain
         // lights the dark room it searches.
         float light = World.LightAround(Feet);
         FVector focus = Goal == GInvestigate ? (_investigating is not null ? _searchFloor : _investigate)
-            : Goal == GRespond && _alert is not null ? _alert.Location
+            : Goal == GRespond && Answered is { } terminal ? _leftHackSearchAt >= 0f && !_respondingAsCover ? _searchFloor : terminal.Location
             : Goal == GAlarm ? _alarmStage == AlarmStage.Search ? _searchFloor : _alarmFloor
             : Goal == GFinish && _downed is not null && Bot.Memory.Find(_downed) is { } body ? body.Position : Feet;
         if ((focus - Feet).SizeSquared() is > 1f and < AiK.TorchReach * AiK.TorchReach)

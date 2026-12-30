@@ -132,7 +132,7 @@ public sealed partial class MercAi
         switch (Goal)
         {
             case GRespond:
-                if (_alert is null || !UseSpot(_alert, out spot, out _)) return false;
+                if (Answered is not { } terminal || !UseSpot(terminal, out spot, out _)) return false;
                 break;
             case GAlarm:
                 spot = _alarmStage == AlarmStage.Search ? _searchFloor : _alarmFloor;

@@ -266,7 +266,8 @@ public sealed partial class AiWorld
     }
 
     private static bool FreeForMapAlarm(AiController? bot) => bot is not null && AvailableForAlarm(bot) &&
-        bot.Brain is not MercAi { Goal: MercAi.GEngage or MercAi.GFinish or MercAi.GDefuse or MercAi.GRespond or MercAi.GBombWatch };
+        bot.Brain is not MercAi { Goal: MercAi.GEngage or MercAi.GFinish or MercAi.GDefuse or MercAi.GBombWatch } &&
+        bot.Brain is not MercAi { Goal: MercAi.GRespond, FollowsLeftHack: false };
 
     private bool PersonSeesTo(FVector place)
     {

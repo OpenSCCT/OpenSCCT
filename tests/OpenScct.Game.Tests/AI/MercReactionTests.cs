@@ -228,6 +228,43 @@ public sealed class MercReactionTests
         }
     }
 
+    /// <summary>The hack stops while he is still far off: he goes on, searches round the terminal and only then goes back to his post.</summary>
+    [Fact]
+    public void AMercOnHisWayToAHackCarriesOnWhenItStops()
+    {
+        PawnRig rig = Rig(Floor(), null, V(0, -2100, 0), PawnTeam.Merc);
+        AiWorld world = World(rig, V(-500, -2300, -100), V(500, 700, 400));
+        SComputerObjectiveTrigger terminal = rig.Level.SpawnActor(new SComputerObjectiveTrigger
+        {
+            bStatic = false, bNoDelete = false, bCollideActors = false, bBlockPlayers = false, UseRelativeLocation = default, bActive = true,
+        }, V(0, 0, 80), default)!;
+        var bot = new AiController(world, rig.Controller, DeafAndBlind, 0);
+        var brain = (MercAi?)null;
+        float nearest = float.MaxValue;
+        Run(1.5f, true);
+        Assert.True(nearest > 1200f, "he was there before the hack stopped");
+        Run(4f, false);
+        Assert.Equal(MercAi.GRespond, brain!.Goal);
+        for (int i = 0; i < 40 && brain.LeftHacksSearched == 0; i++) Run(1f, false);
+        Assert.Equal(1, brain.LeftHacksSearched);
+        Assert.True(nearest < 450f, $"he came no nearer than {nearest}");
+        Run(1f, false);
+        Assert.NotEqual(MercAi.GRespond, brain.Goal);
+
+        void Run(float seconds, bool alarm)
+        {
+            for (int i = 0; i < seconds * Sim.Hz; i++)
+            {
+                terminal.bTriggering = alarm;
+                world.BeginTick();
+                bot.Tick();
+                rig.World.Step();
+                brain = (MercAi?)bot.Brain;
+                nearest = MathF.Min(nearest, NavFollower.Horizontal(rig.Pawn.Location - terminal.Location));
+            }
+        }
+    }
+
     /// <summary>No floor out of the smoke within reach: he does not search the floors for one again at every tick.</summary>
     [Fact]
     public void WithNoWayOutOfTheSmokeHeSearchesNowAndThenOnly()

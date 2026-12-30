@@ -606,7 +606,7 @@ a beam (`given up`).
 | Defuse | an active planted bomb, unless a spy in sight comes first (see "A planted bomb") | go for it and shoot it from the first place that has a line of fire, run into it with an empty rifle, or remove it by hand |
 | Finish | a spy it saw go down (lying, in sight or seen lying in the last 7 s; also one he had in sight within 2 s of the fall and within 700 uu, with the fall inside his view, where the floor is too dark to make the body out: he goes there with the torch). A spy on his feet in sight comes first, unless he is over 900 uu off and looks elsewhere while the lying one is a clear shot | with a clear shot from 320 uu out to 500 uu (Easy) or 1100 uu (Expert), stand and shoot him where he lies. Otherwise run to him, face him, press Use when the game's finishing search would take him (FindPawnToReanimateOrTerminate: 250 uu, in front, feet within 10 uu, clear box to the spot 110 uu behind him), then Use again in the hold to kill at once; shoot him low (0.8 of his height under his centre, the middle of the lying trunk) until then. A press that has him walking again with the spy still down was refused: that spy is shot instead |
 | Engage | a confirmed spy in sight, within 2500 uu (4500 uu with a scope to raise) | after the reaction time aim at the chest (leading by the lead factor) with an error that shrinks from the first-shot to the settled spread while tracking; fire short bursts, not through a teammate (with one in the line he steps to where it is clear); side-step at range; reload on an empty clip. A spy 1300 uu or farther is taken through the scope (see "The scope") |
-| Respond | the objective radar reports an active hack | one Merc approaches the use spot. With enough teamwork a second watches a different angle. If multiple terminals go hot, Mercs prioritize the nearest alarm |
+| Respond | the objective radar reports an active hack | one Merc approaches the use spot. With enough teamwork a second watches a different angle. If multiple terminals go hot, Mercs prioritize the nearest alarm. When the hack stops he carries on and searches there (see "A hack that stops") |
 | Frag | a recent visual or teammate report, or a hack alert that is distant, on a different floor, or behind cover | fire from the normal rifle launcher. For a hack alert, sample arcs near the terminal use spot and predict the bounce and blast through openings. A viable blast must reach the use spot with the Merc team clear |
 | Answer alarm | an alarm of the map marks a device, or a door switch is being hacked | run there, search round it, then look at the terminals the alarm locks (see "Alarms") |
 | Investigate | a visible shape, noise, callout, lost spy, or hurt by something unseen | inspect visible shapes without attacking; search reachable locations around lost contacts, retaining checked places and dividing areas with teammates |
@@ -648,6 +648,13 @@ fools a sensor fools the bots as well. The warning that a door switch is being h
 
 A tracker that has just caught a spy also takes a merc off his mines and errands. A search there for nothing keeps him
 from the next call of that tracker for 25 s.
+
+### A hack that stops (`MercAi.HackTrail.cs`)
+
+A merc on his way to a hacked terminal carries on when the hack stops. A spy stood there a moment ago. He has 20 s for
+the rest of the walk. Then he searches round the terminal for up to 18 s. The one who covers the way out keeps to his
+place for 7 s. A spy in sight, a hit, a bomb, another hack or an alarm of the map ends it. So does the terminal being
+taken. When the hack goes on he answers it as a new one, from a vantage, with the same mate as before.
 
 ### Hacking with a merc on his way (`SpyAi.HackSense.cs`)
 

@@ -64,5 +64,5 @@ public sealed partial class SpyAi
 public sealed partial class MercAi
 {
     /// <summary>The attacked objective he is on his way to, or null.</summary>
-    internal SObjectiveTrigger? AnswersTo => Goal switch { GRespond => _alert, GDefuse => _bomb, _ => null };
+    internal SObjectiveTrigger? AnswersTo => Goal switch { GRespond => Answered, GDefuse => _bomb, _ => null };
 }
