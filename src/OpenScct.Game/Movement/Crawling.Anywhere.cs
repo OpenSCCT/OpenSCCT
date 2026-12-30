@@ -206,12 +206,14 @@ public static partial class Crawling
     }
 
     /// <summary>
-    /// How much higher or lower than usual a crouched pull-up ends here, for a vent that <see cref="FitsAboveLedge"/> finds.
+    /// How much higher or lower than usual a crouched pull-up ends here: over the frame of a window, or for a vent that
+    /// <see cref="FitsAboveLedge"/> finds.
     /// The action asks for it, so the server ends the move where the player's own game does.
     /// </summary>
     public static float PullUpLift(SBasePawn pawn) =>
-        pawn.XLevel.GetService<CrawlField>() is { Anywhere: true } && MovementNatives.Driver(pawn)?.TestTopLedge(pawn, true) == 0 &&
-        FitsAboveLedge(pawn, out float up) ? up - SBasePawn.C_LEDGE_UPCR_Z : 0f;
+        MovementNatives.Driver(pawn) is not { } driver ? 0f :
+        driver.CrouchPullUp(pawn, out float lift) ? lift :
+        pawn.XLevel.GetService<CrawlField>() is { Anywhere: true } && FitsAboveLedge(pawn, out float up) ? up - SBasePawn.C_LEDGE_UPCR_Z : 0f;
 
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT: a pull-up ends this far above the ledge's floor, which a low vent has no room for")]
     private const float LedgeSlack = 12f;

@@ -62,6 +62,12 @@ public sealed partial class CollisionWorld
 
         /// <summary>An overlap test of the shape the sweeps move (world cylinder on static meshes), not PointCheck's.</summary>
         public bool MoveShape;
+
+        /// <summary>A yes or no sweep of a round body (<see cref="RoundBody"/>): radius E.X, half height E.Z.</summary>
+        public bool Round;
+
+        /// <summary>The round body does not move: everything it stands in counts.</summary>
+        public bool RoundStill;
         public bool WorldOnly;
         public ETraceFlags Flags;
         public Actor? Source;
@@ -154,6 +160,25 @@ public sealed partial class CollisionWorld
     [PortOf("nat:Engine.Actor.FastTrace", Spec = "docs/PHYSICS.md#queries")]
     public bool FastTrace(FVector End, FVector Start) =>
         !Trace(out _, null, null, -1, End, Start, default, ETraceFlags.TRACE_World | ETraceFlags.TRACE_StopAtFirstHit, bruteForce: false);
+
+    /// <summary>
+    /// True when a round body (an upright capsule) of that radius and half height can move from
+    /// <paramref name="from"/> to <paramref name="to"/>. OpenSCCT: Double Agent tests room this way (online game
+    /// 0x109f06c0). Actors are still tested as the cylinders they are.
+    /// </summary>
+    public bool RoundClear(Actor? source, FVector from, FVector to, float radius, float halfHeight, ETraceFlags flags, out FCheckResult hit)
+    {
+        hit = FCheckResult.NoHit(to);
+        FVector d = to - from;
+        Query q = NewQuery(from, d.IsZero() ? new FVector(0f, 0f, K.BoxContactSkin) : d, new FVector(radius, radius, SvmMath.Max(radius, halfHeight)),
+            flags | ETraceFlags.TRACE_StopAtFirstHit, source, null, -1);
+        q.Round = true;
+        q.RoundStill = d.IsZero();
+        RunSweep(ref q, bruteForce: false);
+        if (!q.HasHit) return true;
+        hit = MakeResult(ref q, 0f, from);
+        return false;
+    }
 
     // ---- internal entry points ----------------------------------------------------------------------------
 
@@ -364,6 +389,8 @@ public sealed partial class CollisionWorld
 
         Query world = NewQuery(q.S, q.D, q.E, q.Flags, q.Source, q.Ignore, q.OnlyCollider);
         world.WorldOnly = true;
+        world.Round = q.Round;
+        world.RoundStill = q.RoundStill;
         world.StopAtFirst = false;
         RunSweepPass(ref world, bruteForce);
         if (world.HasHit && q.StopAtFirst)
@@ -376,6 +403,8 @@ public sealed partial class CollisionWorld
         bool collect = q.Collect;
         Query actors = NewQuery(q.S, q.D * scale, q.E, q.Flags & ~ETraceFlags.TRACE_Level, q.Source, q.Ignore, q.OnlyCollider);
         actors.Collect = collect;
+        actors.Round = q.Round;
+        actors.RoundStill = q.RoundStill;
         if (scale > 0f) RunSweepPass(ref actors, bruteForce);
         if (collect)
         {
@@ -611,6 +640,16 @@ public sealed partial class CollisionWorld
     private void TestTri(PrimitiveSet set, int i, ref Query q)
     {
         ref TriPrim t = ref set.Tris[i];
+        if (q.Round)
+        {
+            if (!t.Degenerate && ColliderPasses(t.Collider, ref q) && RoundBody.Meets([t.V0, t.V1, t.V2], q.S, q.D, q.E.X, q.E.Z, solid: q.RoundStill))
+            {
+                Consider(ref q, 0f, Key(t.Collider, t.Item), t.N, false, t.Collider, t.Item, t.Material, null);
+            }
+
+            return;
+        }
+
         if (t.Degenerate || (q.Zero && !q.VisibleSurface && t.Collider == _bspCollider) ||
             !ColliderPasses(t.Collider, ref q) || (q.VisibleSurface && IsInvisibleSurface(t.Material)))
         {
@@ -655,6 +694,17 @@ public sealed partial class CollisionWorld
         ref HullPrim h = ref set.Hulls[i];
         if (!ColliderPasses(h.Collider, ref q) || (q.VisibleSurface && IsInvisibleSurface(h.Material)))
         {
+            return;
+        }
+
+        // A hull with too many planes has no corners and is tested as before.
+        if (q.Round && set.WorldCorners(i) is { Length: > 0 } corners)
+        {
+            if (RoundBody.Meets(corners, q.S, q.D, q.E.X, q.E.Z, solid: true))
+            {
+                Consider(ref q, 0f, Key(h.Collider, h.Item), default, false, h.Collider, h.Item, h.Material, null);
+            }
+
             return;
         }
 

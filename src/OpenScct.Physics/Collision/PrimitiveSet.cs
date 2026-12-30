@@ -68,6 +68,29 @@ internal sealed class PrimitiveSet
         Max = Max,
     };
 
+    private FVector[]?[]? _worldCorners;
+
+    /// <summary>
+    /// The corners of hull <paramref name="hull"/> in the world. Hulls that never move keep them after the first call.
+    /// The worlds that share a set may fill the same entry at once; each writes the same corners.
+    /// </summary>
+    public ReadOnlySpan<FVector> WorldCorners(int hull)
+    {
+        ref HullPrim h = ref Hulls[hull];
+        FVector[]?[]? kept = null;
+        if (LocalHulls is null)
+        {
+            kept = _worldCorners ??= new FVector[]?[Hulls.Length];
+            if (kept[hull] is { } known) return known;
+        }
+
+        var corners = new List<FVector>();
+        HullCorners.Compute(Planes.AsSpan(h.PlaneStart, h.PlaneCount), corners);
+        FVector[] found = corners.ToArray();
+        if (kept is not null) kept[hull] = found;
+        return found;
+    }
+
     /// <summary>Rewrites the world data from the local source and refits the BVHs (dynamic sets only).</summary>
     public void ApplyTransform(in ColliderTransform xf)
     {

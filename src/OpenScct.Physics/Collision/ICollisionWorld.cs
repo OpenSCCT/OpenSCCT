@@ -31,6 +31,10 @@ public interface ICollisionWorld
     bool OverlapMoveShape(out FCheckResult hit, Actor? source, FVector location, FVector extent, ETraceFlags flags) =>
         PointCheck(out hit, source, location, extent, flags);
 
+    /// <summary>True when a round body (an upright capsule) can move from <paramref name="from"/> to <paramref name="to"/>.</summary>
+    bool RoundClear(Actor? source, FVector from, FVector to, float radius, float halfHeight, ETraceFlags flags, out FCheckResult hit) =>
+        !LineCheck(out hit, source, to, from, new FVector(radius, radius, halfHeight), flags);
+
     /// <summary>True when a zero-extent line from <paramref name="Start"/> to <paramref name="End"/> hits no world geometry (UnrealScript FastTrace).</summary>
     bool FastTrace(FVector End, FVector Start);
 

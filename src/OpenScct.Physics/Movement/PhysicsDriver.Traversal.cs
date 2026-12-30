@@ -343,7 +343,9 @@ public sealed partial class PhysicsDriver
             hang.Z = ge.P0.Z - arms.Z;
             // An overlap test: a sweep that starts inside a wall does not see it. The room is what a touching body keeps.
             var hanging = K.LedgeClearanceExtent - new FVector(1f, 1f, 1f) * K.Traversal.RoundPipeLedgeRoom;
-            if (Collision.OverlapMoveShape(out _, Pawn, hang, hanging, K.Flags.Clearance) ||
+            // Where the box catches on a lip, the round body may still hang (see HasRoom).
+            if (Collision.OverlapMoveShape(out _, Pawn, hang, hanging, K.Flags.Clearance) &&
+                !Collision.RoundClear(Pawn, hang, hang, hanging.X, hanging.Z, K.Flags.Clearance, out _) ||
                 !Clear(Pawn, Pawn.Location, hang, ClimbingBody(K.LedgeClearanceExtent))) continue;
 
             nearest = dz;

@@ -124,6 +124,37 @@ Convert the map once more afterwards. The finder leaves these keys as they are, 
 | `headroom` | ceiling rims over a stair whose corners between `from` and `to` move by `by` in the collision. The original's bodies are capsules whose round heads slide past a rim. Ours are cylinders and catch on it |
 | `openings` | windows people climb through although bars or pieces of glass are drawn across them: boxes with `from` and `to`. Bodies pass the drawn triangles and the capsules that reach into a box. The hull of the wall has the hole already |
 
+## Windows and vents
+
+Double Agent asks "is there room for a spy up there?" with a capsule, a body whose two ends are round. Its room test
+(online game, `0x10bdfca0`) runs every sweep through the capsule sweep at `0x109f06c0`. Chaos Theory asks with a box 70
+wide and with a cylinder whose ends are flat. The corners and the flat ends catch on window frames, on the rims of round
+vents and on sloped roofs, so a spy hung in front of an open hole and could not get in.
+
+On these maps (`"climber": "round"`) the game asks twice. The box goes first, so everything it allows stays as it was.
+Where it finds no way, a capsule of the same size asks again (`RoundBody`, `ICollisionWorld.RoundClear`). It only
+answers for a crouched spy: pulling himself up, vaulting, climbing over a barrier, hanging and crossing from a pipe to a
+ledge.
+
+Climbing straight off a pipe's top keeps the box. The move ends where the pipe says, not where the roof is. With the round
+body a spy sank into the roof of Blackwing's cabin and fell into the shut room below.
+
+After a change here, check two things. The bots' rounds show whether spies get stuck somewhere, which no test of single
+ledges does. A spy placed where each newly opened ledge leads must find a way on from there.
+
+These are choices made here, not the original's:
+
+- He rises along the wall with a radius of 30 instead of 35, because frames stick out over their ledges.
+- He may end up to 8 higher than usual, in steps of 2, to pass the lip of a frame. The action then lifts him that much.
+- A sill of about 92 can be climbed with a jump on the spot. He passes the hold's height too fast both on the way up and
+  on the way down, so he catches it when he lands and still pushes forward.
+
+- A crouched spy tries a lower step where a whole one (34) meets something. Vents have a lip about 2 high at the mouth and
+  a low top, so a whole step put his back against the frame. He could climb into such a vent and not crawl out.
+
+An opening that is shut on one of these maps is therefore a fault of the game first. A box in `openings` is the last
+resort, for things drawn across a hole that the original's bodies pass.
+
 ## Pipes and ladders
 
 Chaos Theory's spy climbs as a box 70 units wide. Double Agent's is round. Its pipe movement (online game, `0x10c11d50`)
@@ -158,7 +189,7 @@ Three more checks run only when asked, with `SVM_CONTENT` set as above. Each nam
 - Light switches. The light is baked, so a switch would do nothing, and none is placed.
 - The central panel that hacks all others (ECC), circuit breakers, the generator, drones, laser grids, cameras and
   movement alarms.
-- Room below some ledges. About one ledge in twenty has a wall too close under it for the hanging body.
+- Room below some ledges, where a wall stands too close under them even for the round body.
 - Environment and normal maps, moving textures, films (one picture is used), particle effects, animated meshes and
   advertising boards. Lights that flicker or only shine during an alarm keep their first state.
 - Shadows of the characters' own lights on the world: the baked light does not change when something moves.

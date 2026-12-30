@@ -564,6 +564,7 @@ public sealed partial class PhysicsDriver
         FVector up = gravDir * K.MAXSTEPHEIGHT;
         if (SvmMath.Abs(hit.Normal.Z) < K.StepUpWallZ || hit.Normal.Z >= K.MINFLOORZ)
         {
+            up *= LowStep(p, up, delta);
             MoveActor(p, -up, p.Rotation, out _);
             if (delta.SizeSquared() < K.Walk.TinyMoveSq)
             {
@@ -649,6 +650,28 @@ public sealed partial class PhysicsDriver
         {
             MoveActor(p, up, p.Rotation, out _);
         }
+    }
+
+    /// <summary>
+    /// The part of the step <paramref name="up"/> (down, as gravity) that gets a pawn on. OpenSCCT: the vents of Double
+    /// Agent's maps have a lip about 2 high at the mouth and a low top. A whole step puts a crouched spy's back against
+    /// the frame there, and he could crawl in but not out. Where the whole step ends at something, a lower one is tried.
+    /// </summary>
+    private float LowStep(Pawn p, FVector up, FVector delta)
+    {
+        if (!GEs.RoundClimber || !p.bIsCrouched || delta.SizeSquared() < K.Walk.TinyMoveSq) return 1f;
+
+        bool Meets(FVector from, FVector move, out FCheckResult hit) => TraceMoveIgnoringBases(p, from, move, false, false, null, out hit);
+        FVector top = p.Location - up * (Meets(p.Location, -up, out FCheckResult roof) ? roof.Time : 1f);
+        if (!Meets(top, delta, out _)) return 1f;
+        for (float part = K.Walk.LowStepLeast; part < 1f; part *= 2f)
+        {
+            FVector rise = -up * part;
+            if (Meets(p.Location, rise, out _)) break;
+            if (!Meets(p.Location + rise, delta, out _)) return part;
+        }
+
+        return 1f;
     }
 
     /// <summary>

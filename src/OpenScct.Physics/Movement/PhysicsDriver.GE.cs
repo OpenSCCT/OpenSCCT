@@ -475,6 +475,9 @@ public sealed partial class PhysicsDriver
         FVector localV = LocalVelocity(p);
         FVector box = K.LedgeClearanceExtent;
         bool facing = (fwd | n) < K.GE.GrabFacing;
+        bool waist = false;
+        FVector waistFrom = default;
+        float waistRaise = 0f;
         if (p.Physics == EPhysics.PHYS_Walking)
         {
             if (ReloadedLedgeTest)
@@ -506,7 +509,14 @@ public sealed partial class PhysicsDriver
         float wy = hp.Y - loc.Y;
         float waistLow = ReloadedLedgeTest ? K.GE.WaistWindowLowReloaded : K.GE.WaistWindowLow;
         float waistHigh = ReloadedLedgeTest ? K.GE.WaistWindowHighReloaded : K.GE.WaistWindowHigh;
-        if (facing && p.Velocity.Z > K.GE.WaistMinVelocityZ && p.Velocity.Z < K.GE.WaistMaxVelocityZ && lz > hp.Z + waistLow &&
+        bool slow = p.Velocity.Z > K.GE.WaistMinVelocityZ && p.Velocity.Z < K.GE.WaistMaxVelocityZ;
+        if (!slow && LandsBeforeALedge(p, fwd, hp.Z))
+        {
+            slow = true;
+            waistHigh = K.GE.RoundLandingHigh;
+        }
+
+        if (facing && slow && lz > hp.Z + waistLow &&
             lz < hp.Z + waistHigh && localV.X > K.GE.MinForwardSpeed && wx * wx + wy * wy < K.GE.WaistDistSq && !pc.bTestBackFeetGrab)
         {
             var l = new FVector(loc.X, loc.Y, lz);
@@ -518,27 +528,59 @@ public sealed partial class PhysicsDriver
                 return;
             }
 
-            var crouchBox = new FVector(box.X, box.Y, p.CrouchHeight);
-            var crouchStart = new FVector(l.X, l.Y, l.Z - (h - p.CrouchHeight));
-            FVector crouchUp = crouchStart + new FVector(0f, 0f, floorRaise + K.GE.WaistUpCrouched);
-            if (Clear(p, crouchStart, crouchUp, crouchBox) && Clear(p, crouchUp, crouchUp - n * K.GE.WaistOverCrouched, crouchBox))
+            if (WaistClearCrouched(p, l, floorRaise, n, round: false))
             {
                 pc.eventWaistLedge(false);
                 return;
             }
+
+            (waist, waistFrom, waistRaise) = (true, l, floorRaise);
         }
 
         // Hang.
         float hangLow = ReloadedLedgeTest && pc.bInWallJumpSalto ? K.GE.LedgeWindowLowSalto : K.GE.LedgeWindowLow;
-        if (!LedgeHangAllowed(p, sb, ge, c, n, hangLow, K.GE.LedgeWindowHigh, out FVector from, out FVector hang))
+        bool hangs = LedgeHangAllowed(p, sb, ge, c, n, hangLow, K.GE.LedgeWindowHigh, out FVector from, out FVector hang);
+        if (hangs && Clear(p, from, hang, box) && Clear(p, hang, hang + new FVector(0f, 0f, K.LedgeClearanceRaise), box))
+        {
+            pc.eventLedge();
+            return;
+        }
+
+        if (!GEs.RoundClimber)
         {
             return;
         }
 
-        if (Clear(p, from, hang, box) && Clear(p, hang, hang + new FVector(0f, 0f, K.LedgeClearanceRaise), box))
+        // The box finds neither: the round body, first over the ledge and then below it.
+        if (waist && WaistClearCrouched(p, waistFrom, waistRaise, n, round: true))
+        {
+            pc.eventWaistLedge(false);
+        }
+        else if (hangs && Clear(p, from, hang, box, round: true) && Clear(p, hang, hang + new FVector(0f, 0f, K.LedgeClearanceRaise), box, round: true))
         {
             pc.eventLedge();
         }
+    }
+
+    /// <summary>
+    /// OpenSCCT, maps for a round climber: he comes down from a jump on the spot and still pushes forward, with the
+    /// floor holding him above the waist hold at <paramref name="holdZ"/>. He passes the hold's height too fast both
+    /// ways, so a sill of about 92 could never be climbed.
+    /// </summary>
+    private bool LandsBeforeALedge(Pawn p, FVector fwd, float holdZ) =>
+        GEs.RoundClimber && p.Velocity.Z <= K.GE.WaistMinVelocityZ && p.Velocity.Z > K.GE.RoundLandingMinVelocityZ &&
+        (p.Acceleration | fwd) > 0f && WaistLedgeHoldTarget(p, new FVector(p.Location.X, p.Location.Y, holdZ)).Z > holdZ + K.GE.RoundLandingFloor;
+
+    /// <summary>The waist ledge's room for a crouched body: up from <paramref name="from"/> (standing) and over the ledge.</summary>
+    private bool WaistClearCrouched(Pawn p, FVector from, float raise, FVector n, bool round)
+    {
+        FVector box = K.LedgeClearanceExtent;
+        var crouchBox = new FVector(box.X, box.Y, p.CrouchHeight);
+        var start = new FVector(from.X, from.Y, from.Z - (p.CollisionHeight - p.CrouchHeight));
+        FVector up = start + new FVector(0f, 0f, raise + K.GE.WaistUpCrouched);
+        // A frame that sticks out over its ledge stands beside the way up, not in it.
+        bool rises = round ? Collision.RoundClear(p, start, up, K.GE.RoundUpRadius, p.CrouchHeight, K.Flags.Clearance, out _) : Clear(p, start, up, crouchBox);
+        return rises && Clear(p, up, up - n * K.GE.WaistOverCrouched, crouchBox, round: round);
     }
 
     /// <summary>The hang rules of the ledge test before the clearance traces; gives the trace start and the hang spot.</summary>
@@ -558,8 +600,19 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>A clearance box trace (flags 0x2df) that hits nothing.</summary>
-    private bool Clear(Pawn p, FVector from, FVector to, FVector extent, ETraceFlags flags = K.Flags.Clearance) =>
-        !Collision.LineCheck(out _, p, to, from, extent, flags);
+    private bool Clear(Pawn p, FVector from, FVector to, FVector extent, ETraceFlags flags = K.Flags.Clearance, bool round = false) =>
+        HasRoom(Collision, p, from, to, extent, flags, round);
+
+    /// <summary>
+    /// A clearance trace that hits nothing. With <paramref name="round"/> a body with round ends may pass where the
+    /// box's edges and corners do not. OpenSCCT: Double Agent makes its room tests with a capsule (online game
+    /// 0x10bdfca0, its sweep 0x109f06c0; SpyCrouchPill in the defaults of LevelInfo: radius 35). Its windows and vents
+    /// are cut for that body. Maps for a round climber (<see cref="GEIndex.RoundClimber"/>) try it, crouched, where a
+    /// whole test with boxes finds no way: what the boxes allow stays as it is.
+    /// </summary>
+    private static bool HasRoom(ICollisionWorld world, Pawn p, FVector from, FVector to, FVector extent, ETraceFlags flags, bool round) =>
+        !world.LineCheck(out _, p, to, from, extent, flags) ||
+        round && extent.X == extent.Y && extent.Z > extent.X && world.RoundClear(p, from, to, extent.X, extent.Z, flags, out _);
 
     /// <summary>The HOH arm test: while falling, between the ends, rising slowly, under the bar: HandOverHand.</summary>
     [UcNative("ASPlayerController::CheckHOHArms", Exe = 0x10aa8f90, Editor = 0x111ed7a0)]
@@ -1004,13 +1057,19 @@ public sealed partial class PhysicsDriver
         Pawn p = Pawn;
         p.Rotation.GetAxes(out FVector fwd, out FVector right, out _);
         FVector loc = p.Location;
-        int result = PullUpClearance(Collision, p, loc, fwd, bCrouchOnly, K.Flags.Clearance);
-        if (bCrouchOnly) return result;
-
         ISBasePawnPhysics? sb = p as ISBasePawnPhysics;
+        int result = TestTopLedge(p, sb, loc, fwd, right, bCrouchOnly, round: false);
+        return result == 0 && GEs.RoundClimber ? TestTopLedge(p, sb, loc, fwd, right, bCrouchOnly, round: true) : result;
+    }
+
+    private int TestTopLedge(Pawn p, ISBasePawnPhysics? sb, FVector loc, FVector fwd, FVector right, bool crouchOnly, bool round)
+    {
+        int result = PullUpClearance(Collision, p, loc, fwd, crouchOnly, K.Flags.Clearance, round);
+        if (crouchOnly) return result;
+
         if (result != 0)
         {
-            return VaultClear(p, sb, loc, fwd, K.Flags.Clearance, dropAlongForward: false) ? 3 : result;
+            return VaultClear(p, sb, loc, fwd, K.Flags.Clearance, dropAlongForward: false, round) ? 3 : result;
         }
 
         if (sb is null || !FindArmsGE(p, K.GE.TopBarrierZone, sb.m_CurrentArmsRadius, out GERecord? best, out GERecord? second))
@@ -1018,36 +1077,81 @@ public sealed partial class PhysicsDriver
             return 0;
         }
 
-        return BarrierAboveClear(p, loc, fwd, right, sb.ZipP1, sb.ZipP2, best, second, K.Flags.Clearance) ? 4 : 0;
+        return BarrierAboveClear(Collision, p, loc, fwd, right, sb.ZipP1, sb.ZipP2, best, second, K.Flags.Clearance, round) ? 4 : 0;
     }
 
-    private static int PullUpClearance(ICollisionWorld world, Pawn p, FVector hang, FVector forward, bool crouchOnly, ETraceFlags flags)
+    private static int PullUpClearance(ICollisionWorld world, Pawn p, FVector hang, FVector forward, bool crouchOnly, ETraceFlags flags, bool round)
     {
         FVector box = K.LedgeClearanceExtent;
-        if (!crouchOnly)
+        if (!crouchOnly && !round)
         {
             FVector up = hang + new FVector(0f, 0f, K.GE.TopStandUp);
-            if (!world.LineCheck(out _, p, up, hang, box, flags) &&
-                !world.LineCheck(out _, p, up + forward * K.GE.TopStandForward, up, box, flags)) return 1;
+            if (HasRoom(world, p, hang, up, box, flags, round: false) &&
+                HasRoom(world, p, up, up + forward * K.GE.TopStandForward, box, flags, round: false)) return 1;
+        }
+
+        if (round)
+        {
+            return RoundPullUp(world, p, hang, forward, flags, out _) ? 2 : 0;
         }
 
         var start = new FVector(hang.X, hang.Y, hang.Z - (p.CollisionHeight - p.CrouchHeight));
         FVector crouchUp = start + new FVector(0f, 0f, K.GE.TopCrouchUp);
         var crouchBox = new FVector(box.X, box.Y, p.CrouchHeight);
-        return !world.LineCheck(out _, p, crouchUp, start, crouchBox, flags) &&
-               !world.LineCheck(out _, p, crouchUp + forward * K.GE.TopCrouchForward, crouchUp, crouchBox, flags) ? 2 : 0;
+        return HasRoom(world, p, start, crouchUp, crouchBox, flags, round: false) &&
+               HasRoom(world, p, crouchUp, crouchUp + forward * K.GE.TopCrouchForward, crouchBox, flags, round: false) ? 2 : 0;
+    }
+
+    /// <summary>
+    /// The crouched pull-up of a round body. <paramref name="lift"/> is how much higher than usual it has to end: window
+    /// frames stand a few units over their ledges.
+    /// </summary>
+    private static bool RoundPullUp(ICollisionWorld world, Pawn p, FVector hang, FVector forward, ETraceFlags flags, out float lift)
+    {
+        float radius = K.LedgeClearanceExtent.X;
+        var start = new FVector(hang.X, hang.Y, hang.Z - (p.CollisionHeight - p.CrouchHeight));
+        for (lift = 0f; lift <= K.GE.RoundLipMax; lift += K.GE.RoundLipStep)
+        {
+            FVector up = start + new FVector(0f, 0f, K.GE.TopCrouchUp + lift);
+            if (!world.RoundClear(p, start, up, K.GE.RoundUpRadius, p.CrouchHeight, flags, out _))
+            {
+                break;
+            }
+
+            if (world.RoundClear(p, up, up + forward * K.GE.TopCrouchForward, radius, p.CrouchHeight, flags, out _))
+            {
+                return true;
+            }
+        }
+
+        lift = 0f;
+        return false;
+    }
+
+    /// <summary>
+    /// True when a crouched pull-up from this hang has room, with how much higher than usual it ends
+    /// (<see cref="RoundPullUp"/>). The action asks for it on the player's own game and on the server.
+    /// </summary>
+    public bool CrouchPullUp(Pawn Pawn, out float Lift)
+    {
+        NotNull(Pawn);
+        Lift = 0f;
+        Pawn.Rotation.GetAxes(out FVector fwd, out _, out _);
+        return PullUpClearance(Collision, Pawn, Pawn.Location, fwd, true, K.Flags.Clearance, round: false) != 0 ||
+            GEs.RoundClimber && RoundPullUp(Collision, Pawn, Pawn.Location, fwd, K.Flags.Clearance, out Lift);
     }
 
     /// <summary>Tests possible exits from a hypothetical hang against the same pull-up and upper-barrier clearances as TestTopLedge.</summary>
     public static bool CanExitLedge(ICollisionWorld world, Pawn probe, FVector hang, FVector forward, GERecord ledge,
         GEIndex ges, byte activationMask, List<GEHit> hits, float armsRadius, ETraceFlags flags)
     {
-        if (PullUpClearance(world, probe, hang, forward, false, flags) != 0) return true;
+        if (PullUpClearance(world, probe, hang, forward, false, flags, round: false) != 0 ||
+            ges.RoundClimber && PullUpClearance(world, probe, hang, forward, false, flags, round: true) != 0) return true;
         FVector zone = hang + forward * K.GE.TopBarrierZone.X + new FVector(0f, 0f, K.GE.TopBarrierZone.Z);
         SearchGEs(ges, zone, armsRadius, activationMask, hits);
         if (!SelectArmsGE(hits, 0, out GERecord? best, out GERecord? second)) return false;
         var right = new FVector(-forward.Y, forward.X, 0f);
-        return BarrierAboveClear(world, probe, hang, forward, right, ledge.P0, ledge.P1, best, second, flags);
+        return BarrierAboveClear(world, probe, hang, forward, right, ledge.P0, ledge.P1, best, second, flags, ges.RoundClimber);
     }
 
     /// <summary>
@@ -1055,7 +1159,7 @@ public sealed partial class PhysicsDriver
     /// forward, then down to L.Z + 78; both clear.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "natives2-traversal.md rule 9: the rise is m_LedgeGrabArmsZone.Z + 45 (117 + 45 by default)")]
-    private bool VaultClear(Pawn p, ISBasePawnPhysics? sb, FVector loc, FVector fwd, ETraceFlags flags, bool dropAlongForward)
+    private bool VaultClear(Pawn p, ISBasePawnPhysics? sb, FVector loc, FVector fwd, ETraceFlags flags, bool dropAlongForward, bool round = false)
     {
         FVector box = K.LedgeClearanceExtent;
         var vaultBox = new FVector(box.X, box.Y, K.GE.TopVaultBoxZ);
@@ -1065,7 +1169,7 @@ public sealed partial class PhysicsDriver
         // CheckIfBarrier measures the drop from the forward point (its Z moves with a pitched rotation).
         float dropBase = dropAlongForward ? loc.Z + fwd.Z * K.GE.TopVaultForward : loc.Z;
         var drop = new FVector(over.X, over.Y, dropBase + K.GE.TopVaultDrop);
-        return Clear(p, high, over, vaultBox, flags) && Clear(p, over, drop, vaultBox, flags);
+        return Clear(p, high, over, vaultBox, flags, round) && Clear(p, over, drop, vaultBox, flags, round);
     }
 
     /// <summary>
@@ -1076,10 +1180,10 @@ public sealed partial class PhysicsDriver
     /// </summary>
     private bool BarrierAboveClear(Pawn p, FVector loc, FVector fwd, FVector right, FVector ledgeA, FVector ledgeB,
         GERecord? best, GERecord? second, ETraceFlags flags) =>
-        BarrierAboveClear(Collision, p, loc, fwd, right, ledgeA, ledgeB, best, second, flags);
+        BarrierAboveClear(Collision, p, loc, fwd, right, ledgeA, ledgeB, best, second, flags, round: false);
 
     private static bool BarrierAboveClear(ICollisionWorld world, Pawn p, FVector loc, FVector fwd, FVector right, FVector ledgeA, FVector ledgeB,
-        GERecord? best, GERecord? second, ETraceFlags flags)
+        GERecord? best, GERecord? second, ETraceFlags flags, bool round)
     {
         GERecord? upper = best is { Kind: GEKind.LG } ? best : second is { Kind: GEKind.LG } ? second : null;
         if (upper is null)
@@ -1104,8 +1208,8 @@ public sealed partial class PhysicsDriver
         var aTop = new FVector(a.X, a.Y, a.Z + (h - p.CrouchHeight));
         FVector c = aTop + fwd * K.GE.TopBarrierForward;
         var d = new FVector(c.X, c.Y, loc.Z + K.GE.TopBarrierTop);
-        return !world.LineCheck(out _, p, a, loc, standBox, flags) && !world.LineCheck(out _, p, b, a, standBox, flags) &&
-               !world.LineCheck(out _, p, c, aTop, crouchBox, flags) && !world.LineCheck(out _, p, d, c, crouchBox, flags);
+        return HasRoom(world, p, loc, a, standBox, flags, round) && HasRoom(world, p, a, b, standBox, flags, round) &&
+               HasRoom(world, p, aTop, c, crouchBox, flags, round) && HasRoom(world, p, c, d, crouchBox, flags, round);
     }
 
     /// <summary>True when <paramref name="p"/> projects strictly inside the segment a-b: 0 &lt; (p - a) . (b - a) &lt; |b - a|^2.</summary>

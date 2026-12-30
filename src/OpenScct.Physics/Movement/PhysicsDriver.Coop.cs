@@ -376,7 +376,9 @@ public sealed partial class PhysicsDriver
         var crouchBox = new FVector(box.X, box.Y, p.CrouchHeight);
         var start = new FVector(Loc.X, Loc.Y, Loc.Z - (defH - p.CrouchHeight));
         FVector up = start + new FVector(0f, 0f, K.GE.TopCrouchUp);
-        if (Clear(p, start, up, crouchBox, flags) && Clear(p, up, up + fwd * K.GE.TopCrouchForward, crouchBox, flags))
+        bool Over(bool round) => Clear(p, start, up, crouchBox, flags, round) &&
+            Clear(p, up, up + fwd * K.GE.TopCrouchForward, crouchBox, flags, round);
+        if (Over(round: false) || GEs.RoundClimber && Over(round: true))
         {
             return VaultClear(p, sb, Loc, fwd, flags, dropAlongForward: true) ? 3 : 2;
         }

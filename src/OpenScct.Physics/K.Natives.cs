@@ -200,6 +200,10 @@ public static partial class K
         /// <summary>stepUp takes another step when Time |Delta|^2 is above this.</summary>
         public const float SecondStepMinSq = 144f;
 
+        /// <summary>The least part of a step that is tried under a low top, then twice as much, and so on.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT: 2 of 34; the lips of the Double Agent vents are about 2 high")]
+        public const float LowStepLeast = 2f / 34f;
+
         /// <summary>Pushable decorations need Normal . Dir below this.</summary>
         public const float PushDot = -0.9f;
 
@@ -749,6 +753,27 @@ public static partial class K
         public const float TopStandForward = 57.8f;
 
         public const float TopCrouchUp = 206.1f;
+
+        /// <summary>The round body's radius on the way up from a hang. Sills and frames stick out some units past his chest.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the climb itself moves without collision; 30 clears the lips of the Double Agent windows")]
+        public const float RoundUpRadius = 30f;
+
+        /// <summary>The waist ledge caught on landing (OpenSCCT): falling speed, how high over the hold, how far the floor holds him over it.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT: a jump on the spot lands at 460 to 510")]
+        public const float RoundLandingMinVelocityZ = -540f;
+
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT: one step of a landing longer than WaistWindowHigh")]
+        public const float RoundLandingHigh = 32f;
+
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT: lower sills are caught on the way up")]
+        public const float RoundLandingFloor = 13f;
+
+        /// <summary>How much higher than usual the round body may end a pull-up, and in which steps it looks.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the frames of the Double Agent windows stand up to 6 over their ledges")]
+        public const float RoundLipMax = 8f;
+
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT: see RoundLipMax")]
+        public const float RoundLipStep = 2f;
 
         public const float TopCrouchForward = 75.7f;
 
