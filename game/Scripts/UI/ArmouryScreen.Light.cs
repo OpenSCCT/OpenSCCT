@@ -518,6 +518,7 @@ public partial class ArmouryScreen
     {
         if (_settingsOpen) yield return (_source!.Current!, [_settingsScroll!]);
         else yield return (CurrentTile(), [_finishes!]);
+        if (_panel!.Colour.IsVisibleInTree()) yield return (_panel.Colour, [_panel.Colour]);
         yield return (_sides!.Current!, [_sides]);
         yield return (_slotRows.FirstOrDefault(r => r.Name == "SlotTab" + _slot) ?? _slotRows[0], [_slotList!]);
         yield return (_settingsRow!, _achievements is null ? [_settingsRow!] : [_settingsRow!, _achievements]);

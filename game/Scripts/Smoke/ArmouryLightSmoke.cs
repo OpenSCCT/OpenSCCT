@@ -277,6 +277,8 @@ public sealed class ArmouryLightSmoke : SmokeTest
 
         if (_frames == SettleFrames * 4 && _over is null)
         {
+            Press(tree, Key.Tab);
+            Expect(tree.Root.GuiGetFocusOwner() == Picker(Page(tree)), "Tab does not reach the colour button");
             MenuPage.Shot(tree.Root, "armoury-light-own-colour");
             Picker(Page(tree)).GetPopup().PopupCentered();
         }
