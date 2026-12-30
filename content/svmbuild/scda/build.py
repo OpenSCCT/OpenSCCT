@@ -32,6 +32,7 @@ PF_INVISIBLE, PF_NOT_SOLID, PF_SEMISOLID, PF_BACKDROP, PF_PORTAL, PF_TWO_SIDED =
 PLANT = re.compile(r"plant|(?<![sn])tree|arbre|bush|buis|palm|ivy|lierre|liane|feuil|leaves|grass|herbe|flowers|hedge"
                    r"|ban+an|bnan|pleureur|branch", re.I)
 LEAVES = re.compile(r"plante?\d", re.I)
+CREEPER = re.compile(r"_Bivy", re.I)               # ivy on a wall whose stems are modelled, in a wood material
 SURFACE_FLAGS = (("bClimbable", "climbable"), ("bNoSplitJump", "noSplitJump"), ("bNoStickyCam", "noStickyCam"))
 EVERYTHING = frozenset(("pawns", "bullets", "camera", "traces"))
 SKIP_DRAW = ("Ghost",)                          # hints for the original's training mode
@@ -862,9 +863,12 @@ def is_foliage(mesh: str, material: str, cut_out: bool) -> bool:
 
     The Red District marks its plants so in their physics materials. The other maps use the same palms, ivy and banana
     plants with the default material, which stops everything. Leaves are cut-out materials (``cut_out``) on a plant; a
-    few plants have theirs modelled, in materials with the number of the plant in their names.
+    few plants have theirs modelled, in materials with the number of the plant in their names. The Red District's ivy has
+    thin stems of wood on the wall, in front of windows people climb through. They are no trunks and stop nothing.
     """
     material = material.rsplit(".", 1)[-1]
+    if CREEPER.search(mesh.rsplit(".", 1)[-1]):
+        return True
     return bool(cut_out and PLANT.search(mesh.rsplit(".", 1)[-1] + " " + material) or LEAVES.search(material))
 
 

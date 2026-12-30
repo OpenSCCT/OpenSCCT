@@ -314,6 +314,8 @@ def test_a_mesh_can_carry_boxes_capsules_and_balls():
     ("IND03_MixSTM.a.IND03_Plant_B", "IND03_TXT.v.Mat_IND03_Terre", False, False),
     ("FRQ02_STM.OutSide.FRQ02_FlowerBed01", "FRQ02_TXT.v.FRQ02_Grass01_BM", False, False),
     ("FRQ02_STM.Light.FRQ02_LampStreet01", "FRQ02_TXT.v.FRQ02_Gate01_BM", True, False),
+    ("FRQ01_STM.Facade.frq01_EXT_desg_Bivy13", "FRQ_TXT.Vegetation.Mat_frq01_plywood00_D", False, True),
+    ("FRQ01_STM.Bar.frq01_bar_claustra02", "FRQ_TXT.Vegetation.Mat_frq01_plywood00_D", False, False),
     ("BLW_Anne_STM.Detention_N.DET_Fac_grillageEntree", "BLW_TXT.v.Mat_BLW_barreaux_MM", True, False),
 ])
 def test_leaves_stop_nothing_and_trunks_do(mesh, material, cut_out, foliage):

@@ -44,7 +44,8 @@ textures, so name its folder with `--install` for those two. Enhanced has a diff
   carries them, while the landing is a drawn floor only. `m_eCollisionType` does not tell which of the two is needed.
   A simple shape is made of convex bodies, boxes, capsules and balls (`body_shape` in `formats.py`). Many floors, stairs
   and cabins consist of boxes alone.
-- **Plants.** Leaves, fronds, ivy, grass and hedges stop nothing. Trunks, pots and soil are solid. The Red District marks
+- **Plants.** Leaves, fronds, ivy, grass and hedges stop nothing. Trunks, pots and soil are solid. The modelled stems of the
+  Red District's wall ivy stop nothing either, because they hang in front of windows spies climb through. The Red District marks
   its plants so itself; the other maps use the same plants without the mark (`is_foliage` in `build.py`). A plant whose
   material the original marks as climbable stays solid.
 - **Fences.** A surface the original marks as climbable keeps the mark. A spy jumps on it, climbs over the top and lets go
