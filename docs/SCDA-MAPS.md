@@ -155,6 +155,10 @@ These are choices made here, not the original's:
 An opening that is shut on one of these maps is therefore a fault of the game first. A box in `openings` is the last
 resort, for things drawn across a hole that the original's bodies pass.
 
+A breakable pane is a wall until something breaks it. The packs store a pane the way it stands in the map. The engine must
+not turn it by its actor's yaw as well (`CollisionWorld.FacingOf`). It did so until 2027-01-01: 205 panes on eight maps
+then let people through and blocked the way a quarter turn off, across their window.
+
 ## Pipes and ladders
 
 Chaos Theory's spy climbs as a box 70 units wide. Double Agent's is round. Its pipe movement (online game, `0x10c11d50`)
@@ -165,17 +169,45 @@ collars, brackets and lips that would stop a box. On these maps only the middle 
 Double Agent also ends a pipe up to 40 units above or below the ledge it leads to. Chaos Theory wants both level within 2.
 The original's rule is at `0x10c14378` to `0x10c14f22`: the ledge is level within 1.2, at most 40 from the hands in
 height, passes the pipe or ends within 10 of it, and lies 6 to 10 or 14 to 18 from the pipe's line. The way across (45
-aside, then the hang) is this game's own. Up crosses to such a ledge, and so do left and right.
+aside, then the hang) is this game's own. Up crosses to such a ledge, and so do left and right. A ledge that a pipe passes
+on the way is taken with left or right while the climber is at rest beside it.
 
-`ClimbSweepTests` climbs every pipe and ladder with the forward key held, and `HackPanelSweepTests` uses every door sensor
-and panel with both sides:
+More rules for these maps only:
+
+- **Any side.** A pole is taken from every side, not only from the one the map names. It may start 27 above the floor.
+- **Round the pole.** Left and right take the climber round it, as in the original (`0x10c139ac` to `0x10c13ab3`). The
+  speed is a choice made here. He stops where a wall comes too near.
+- **The way off.** At the top, or under something that stops him, Up takes him round to the nearest side with a ledge, a
+  floor, a bar or a cable. The original leaves this to left and right.
+- **Cables and bars.** One that passes within 8 of the pipe, goes on for more than 70 and leads away behind him is the way
+  on (`0x10c13d83` to `0x10c14373` for cables, `0x10c156fc` to `0x10c16b2a` for bars). A cable that comes down to the
+  foot of a pipe cannot be climbed from there. The original does not take it either.
+- **Along a ledge.** A round body of 20 passes the posts, pipes and frames that stand out of a wall. Ledges that meet
+  within 20 count as joined: straight on, round corners and round bends such as the bow of a ship. These numbers are
+  choices made here.
+
+Some poles are dead ends in the original too: nothing within its reach leads on from their top. Panes of glass stop a
+climber on a ledge until they are broken.
+
+### Door panels
+
+Each side of a door has its own panel, and the one the player stands at is the one he hacks. He walks to the spot in front
+of it first. When something blocks that walk he works from where he is, as long as he can reach the panel.
+
+### The sweeps
+
+| Test | What it does | Report in `local/test-results` |
+|---|---|---|
+| `ClimbSweepTests` | climbs every pipe and ladder with Up held and looks for a way on, also at the ledges it passes; takes every pole from eight sides | `climb` |
+| `LedgeSweepTests` | moves along every ledge both ways and names the places where he stops with nothing in the way | `ledges` |
+| `HackPanelSweepTests` | uses every door sensor and panel with both sides, then each panel alone from many spots and angles | `panels` |
 
 ```powershell
 $env:SVM_CONTENT = "$PWD\local\content"; $env:SVM_AUDIO_MUTE = "1"; $env:SVM_REACH_MAPS = "SCDA_BLKG1"
 dotnet test tests/OpenScct.Integration.Tests --filter "FullyQualifiedName~ClimbSweepTests|FullyQualifiedName~HackPanelSweepTests"
 ```
 
-The reports are in `local/test-results/climb` and `local/test-results/panels`.
+`SVM_CLIMB`, `SVM_LEDGE` and `SVM_PANEL` name single ones. A large map takes 5 to 15 minutes in the ledge sweep.
 
 Three more checks run only when asked, with `SVM_CONTENT` set as above. Each names its switches in its own comment:
 
