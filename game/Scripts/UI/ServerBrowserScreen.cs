@@ -13,11 +13,8 @@ using OpenScctGame.Online;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The server browser (rl:net.master, rl:net.serverlist): the master's list, the LAN search and the saved addresses in
-/// one table with ping, players, phase and how each server is reached, greyed out with the reason when this install
-/// cannot join it (another build, a missing or different map, full). Join takes the selected server, or a typed
-/// address, with the connect path and password chosen below. The page is the original's Sessions list
-/// (LAN_Seek_Games_List: Ping, Server, Map, Mode, Players) with the rewrite's columns added (docs/MENUS.md).
+/// The server browser (rl:net.master, rl:net.serverlist; docs/MENUS.md): the master's list, the LAN search and saved
+/// addresses in one table. Greys out servers this install cannot join, with the reason.
 /// </summary>
 public partial class ServerBrowserScreen : MenuPage
 {
@@ -53,37 +50,34 @@ public partial class ServerBrowserScreen : MenuPage
 
         public ServerEntry? Entry { get; set; }
 
-        /// <summary>Only signed-in players may join (the master's list, or the server's own answer).</summary>
+        /// <summary>Whether only signed-in players may join.</summary>
         public bool RequireAccounts { get; set; }
 
-        /// <summary>A practice server (rl:net.practice).</summary>
+        /// <summary>Whether it is a practice server (rl:net.practice).</summary>
         public bool Practice { get; set; }
 
         public bool ResponsiveSmoke { get; set; }
 
-        /// <summary>The server's id on its master (from its own answer), for a ticket; empty when not listed.</summary>
+        /// <summary>The server's id on its master, needed for a ticket. Empty when not listed.</summary>
         public string MasterId { get; set; } = string.Empty;
 
         public IPEndPoint? Endpoint { get; set; }
 
-        /// <summary>The server's answer last taken into the row (each new answer is a new result).</summary>
+        /// <summary>The last answer applied to the row. Every new answer is a new object.</summary>
         public ServerQueryResult? Seen { get; set; }
 
-        /// <summary>The players and their sides (the server's own answer, else the master's list).</summary>
+        /// <summary>The players and their sides, from the server's own answer or else the master's list.</summary>
         public IReadOnlyList<ServerInfoPlayer> PlayerList { get; set; } = [];
 
-        /// <summary>When the server last answered itself (milliseconds of the engine's clock), or 0.</summary>
+        /// <summary>When the server last answered, in milliseconds of the engine's clock. 0 for never.</summary>
         public ulong SeenAt { get; set; }
     }
 
-    /// <summary>
-    /// A join waiting for the master's answer: <see cref="Direct"/> is the address to join with the ticket (a LAN or
-    /// saved server that is listed on the master), or null to join the way the answer says (a server of the list).
-    /// </summary>
+    /// <summary>A join waiting for the master. <see cref="Direct"/> is a LAN or saved server's address.</summary>
     private sealed record PendingJoin(Task<JoinResponse> Answer, string ServerId, string ServerName, bool RequireAccounts, JoinTarget? Direct,
         bool SignedIn);
 
-    /// <summary>What a server for signed-in players says to a guest.</summary>
+    /// <summary>Shown to a guest who selects a server for signed-in players.</summary>
     private const string SignInToJoin = "Sign in to join this server (Account page).";
 
     private readonly List<Row> _rows = new();
@@ -98,16 +92,16 @@ public partial class ServerBrowserScreen : MenuPage
     private LineEdit? _password;
     private Label? _status;
 
-    /// <summary>A listed server's master id to join as soon as the page is up (a Discord Join, docs/DISCORD.md, or a rejoin).</summary>
+    /// <summary>The master id of a server to join when the page opens: a Discord Join or a rejoin.</summary>
     public string? DiscordJoinId { get; init; }
 
-    /// <summary>What the status line calls the server of <see cref="DiscordJoinId"/>.</summary>
+    /// <summary>The name of the server of <see cref="DiscordJoinId"/> in the status line.</summary>
     public string JoinIdName { get; init; } = "your Discord friend's game";
 
-    /// <summary>The password to join the server of <see cref="DiscordJoinId"/> with (a rejoin keeps the one it had), or null.</summary>
+    /// <summary>The password for <see cref="DiscordJoinId"/>, or null. A rejoin reuses the old one.</summary>
     public string? JoinIdPassword { get; init; }
 
-    /// <summary>Website joins require this game's account and must never fall back to a guest connection.</summary>
+    /// <summary>Set for a join from the website, which must never continue as a guest.</summary>
     public bool RequireSignedInJoin { get; init; }
 
     public Button? JoinButton { get; private set; }
@@ -116,7 +110,6 @@ public partial class ServerBrowserScreen : MenuPage
 
     public Button? BackButton { get; private set; }
 
-    /// <summary>Rows shown (servers found so far).</summary>
     public int Count => _rows.Count;
 
     public override void _Ready()
@@ -125,13 +118,13 @@ public partial class ServerBrowserScreen : MenuPage
         BuildLightPage();
     }
 
-    /// <summary>A Discord Join to a server with a password: ask for it before joining (docs/DISCORD.md).</summary>
+    /// <summary>Asks for a password before a Discord Join (docs/DISCORD.md).</summary>
     public bool AskJoinPassword { get; init; }
 
     /// <summary>The master id of the Discord Join waiting for its password, or null.</summary>
     private string? _passwordJoinId;
 
-    /// <summary>Asks the master how to reach a listed server by its id and joins it (no password).</summary>
+    /// <summary>Joins a listed server without a password by its master id.</summary>
     private void JoinByMasterId(string serverId, string name)
     {
         if (_master is null)
@@ -162,11 +155,11 @@ public partial class ServerBrowserScreen : MenuPage
         _master = null;
     }
 
-    /// <summary>A new search: the master's list (when set), the LAN and the saved addresses.</summary>
+    /// <summary>Starts a new search: the master's list (when set), the LAN and the saved addresses.</summary>
     public void Refresh()
     {
         SaveSettings();
-        // The new look keeps its rows: what does not answer again leaves on its own.
+        // The "In the light" look keeps its rows. Those that do not answer again time out.
         _query?.Dispose();
         _master?.Dispose();
         _master = null;
@@ -191,7 +184,7 @@ public partial class ServerBrowserScreen : MenuPage
                 _master = new MasterClient(s.MasterUrl, s.InviteKey.Length > 0 ? s.InviteKey : null);
                 if (AccountSettings.Current.SignedIn)
                 {
-                    // Signed in, the master's join answers carry the player's ticket for the server.
+                    // When signed in, the master's join answers include the player's ticket.
                     _master.SessionToken = AccountSettings.Current.Token;
                 }
             }
@@ -217,7 +210,7 @@ public partial class ServerBrowserScreen : MenuPage
         AskLookedUp();
         if (_query is { } query)
         {
-            // The pings stay current while the page is open (a first answer is often slow).
+            // Keep the pings current. A first answer is often slow.
             _requery += delta;
             if (_requery >= ServerQuery.RequerySeconds)
             {
@@ -260,7 +253,7 @@ public partial class ServerBrowserScreen : MenuPage
         }
     }
 
-    /// <summary>Takes the master's join answer; true when the join started.</summary>
+    /// <summary>Applies the master's join answer. True when the join started.</summary>
     private bool Answered(PendingJoin join)
     {
         Task<JoinResponse> answer = join.Answer;
@@ -268,7 +261,7 @@ public partial class ServerBrowserScreen : MenuPage
         {
             if (join.SignedIn && answer.Exception?.InnerException is MasterException { StatusCode: 401 } && _master is not null)
             {
-                // The master no longer knows the sign-in: sign out here and ask again as a guest.
+                // The master no longer knows the sign-in. Sign out here and ask again as a guest.
                 AccountService.Get(GetTree()).SignOutLocally();
                 _master.SessionToken = null;
                 if (join.RequireAccounts)
@@ -285,7 +278,7 @@ public partial class ServerBrowserScreen : MenuPage
             string error = answer.Exception?.InnerException?.Message ?? "The master server did not answer.";
             if (join.Direct is { } direct && !join.RequireAccounts)
             {
-                // Only the ticket was asked for: join without it.
+                // Only the ticket was asked for. Join without it.
                 GD.Print("SVM_BROWSER no ticket for " + join.ServerName + ": " + error);
                 _service!.Join(direct, _joinPassword, team: _joinTeam);
                 return true;
@@ -311,9 +304,7 @@ public partial class ServerBrowserScreen : MenuPage
         return true;
     }
 
-    /// <summary>
-    /// Asks the LAN, the saved addresses and (with <paramref name="listed"/>) the master's direct servers for their info.
-    /// </summary>
+    /// <summary>Queries the LAN, saved addresses and, if <paramref name="listed"/>, direct servers.</summary>
     private void QueryAll(ServerQuery query, bool listed)
     {
         query.SearchLan(OnlineSettings.Current.LanPort);
@@ -336,7 +327,7 @@ public partial class ServerBrowserScreen : MenuPage
         }
     }
 
-    /// <summary>Asks the saved servers whose names have been looked up since the last frame.</summary>
+    /// <summary>Queries the saved servers whose names were looked up since the last frame.</summary>
     private void AskLookedUp()
     {
         for (int i = _lookups.Count - 1; i >= 0; i--)
@@ -402,7 +393,7 @@ public partial class ServerBrowserScreen : MenuPage
         {
             if (r.Info.IsHub)
             {
-                // A saved address that is a hub of an older version: this game cannot join it.
+                // A saved address of an older version's hub. This game cannot join it.
                 continue;
             }
 
@@ -445,10 +436,10 @@ public partial class ServerBrowserScreen : MenuPage
 
     private Row? Find(string key) => _rows.Find(r => r.Key == key);
 
-    /// <summary>A player whose side the master did not say.</summary>
+    /// <summary>Marks a player whose side the master did not send.</summary>
     private const byte NoSide = 254;
 
-    /// <summary>The master's names with their sides (a host that sends no sides: every name without one).</summary>
+    /// <summary>The master's player names with their sides, or without when the host sends none.</summary>
     private static List<ServerInfoPlayer> PlayersOf(ServerEntry e)
     {
         var list = new List<ServerInfoPlayer>();
@@ -460,7 +451,6 @@ public partial class ServerBrowserScreen : MenuPage
         return list;
     }
 
-    /// <summary>The selected session's players under the list: "Spies: ...  Mercenaries: ...  Spectators: ...".</summary>
     private Row Add(string key, string source)
     {
         var row = new Row { Key = key, Source = source };
@@ -474,7 +464,7 @@ public partial class ServerBrowserScreen : MenuPage
         return JoinProblem(_service!, row.Protocol, row.Map, row.Content, row.RequireAccounts, row.Players, row.MaxPlayers);
     }
 
-    /// <summary>Why this install cannot join a session with these facts, or null (the main menu asks the same).</summary>
+    /// <summary>Why this install cannot join a session with these facts, or null. The main menu uses it too.</summary>
     internal static string? JoinProblem(OnlineService service, ulong protocol, string mapId, ulong content, bool requireAccounts,
         int players, int maxPlayers) => BlockOf(service, protocol, mapId, content, requireAccounts, players, maxPlayers) switch
         {
@@ -521,7 +511,7 @@ public partial class ServerBrowserScreen : MenuPage
         SaveSettings();
         if (_passwordJoinId is { } waiting && _join is null)
         {
-            // The Discord Join waiting for its password: join that server with what was typed.
+            // A Discord Join is waiting for its password: join with what was typed.
             _passwordJoinId = null;
             JoinByMasterId(waiting, JoinIdName);
             _joinPassword = _password?.Text.Length > 0 ? _password.Text : null;
@@ -560,7 +550,7 @@ public partial class ServerBrowserScreen : MenuPage
             JoinTarget direct = JoinTarget.FromAddress(LiteNetLibTransport.FormatEndPoint(endpoint));
             if (row.MasterId.Length > 0 && signedIn && _master is not null)
             {
-                // A LAN or saved server listed on the master: the master's ticket for it first, then straight there.
+                // Listed on the master. Get its ticket before connecting directly.
                 ShowStatus(Asking(row.Name));
                 _join = new PendingJoin(_master.JoinAsync(row.MasterId), row.MasterId, row.Name, row.RequireAccounts, direct, signedIn);
                 return;
@@ -582,11 +572,11 @@ public partial class ServerBrowserScreen : MenuPage
         s.MasterUrl = s.MasterUrl;
         s.InviteKey = s.InviteKey;
         s.LastAddress = s.LastAddress;
-        // The new look has no such fields: it changes the way to connect at once.
+        // The "In the light" look has no such fields. It saves the connection choice at once.
         s.Save();
     }
 
-    /// <summary>The address of a saved server, or null; a name is looked up without holding the frame.</summary>
+    /// <summary>The address of a saved server, or null. The name lookup does not block the frame.</summary>
     private static async Task<IPEndPoint?> LookUp(string address)
     {
         try

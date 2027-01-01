@@ -6,10 +6,7 @@ using OpenScct.Net.Cosmetics;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The padlocks of the bot editor: one beside each row and each trait. What is locked stays as it is when the bot is
-/// randomized. L, or X on a controller, locks what is lit without going to its padlock.
-/// </summary>
+/// <summary>The bot editor's padlocks. Randomize leaves locked rows alone. L or the pad's X toggles one.</summary>
 public partial class LightBotEditor
 {
     private sealed record Padlock(Control Row, BotLockButton Button, Func<bool?> Held);
@@ -18,13 +15,13 @@ public partial class LightBotEditor
     private BotLockButton? _allTraits;
     private LightButton? _unlockAll;
 
-    /// <summary>The button that opens every lock, put where <paramref name="add"/> puts a button of that name, text and press.</summary>
+    /// <summary>Adds the button that opens every lock, through <paramref name="add"/> (name, text, press).</summary>
     public void UnlockAction(Func<string, string, Action, LightButton> add)
     {
         ArgumentNullException.ThrowIfNull(add);
         _unlockAll = add("UnlockBot", "Unlock all", () =>
         {
-            // It is of no use now, so the button beside it takes the focus.
+            // The button is about to be disabled. The one beside it takes the focus.
             LightButton[] beside = [.. _unlockAll!.GetParent().GetChildren().OfType<LightButton>().Where(b => b.Visible && !b.Disabled)];
             beside[Math.Max(0, Array.IndexOf(beside, _unlockAll) - 1)].GrabFocus();
             _model.Locks.Clear();
@@ -58,7 +55,7 @@ public partial class LightBotEditor
     private HBoxContainer Locked(LightOptionRow row, string what, BotLock which) =>
         Locked(row, "Lock" + which, what, () => _model.Locks[which], () => _model.Locks.Toggle(which));
 
-    /// <summary>The finish that stands in a look row now. Its padlock follows it.</summary>
+    /// <summary>Adds a padlock to a look row. It follows the finish the row shows.</summary>
     private HBoxContainer LockedLook(LightOptionRow row, int at)
     {
         BotLock Which() => BotLocks.Of(at < _model.LookSlots.Count ? _model.LookSlots[at] : CosmeticSlot.Body);
@@ -78,7 +75,7 @@ public partial class LightBotEditor
         _traitLocks.Add(new Padlock(row.Slider, padlock, () => _model.Locks[row.Trait.Trait]));
     }
 
-    /// <summary>Shows or hides a row together with its padlock.</summary>
+    /// <summary>Shows or hides a row with its padlock.</summary>
     private void Show(LightOptionRow row, bool shown)
     {
         row.Visible = shown;
@@ -92,7 +89,7 @@ public partial class LightBotEditor
         if (_unlockAll is not null) _unlockAll.Disabled = !_model.Locks.Any;
     }
 
-    /// <summary>Left and Right move a slider, so the padlocks of the traits stand under the one in the heading, each with its slider at the left.</summary>
+    /// <summary>Links the trait padlocks vertically, because Left and Right move the sliders.</summary>
     private void LinkTraitLocks()
     {
         Control above = _allTraits!;
@@ -108,7 +105,7 @@ public partial class LightBotEditor
     private void FitLocks(bool compact)
     {
         foreach (Padlock padlock in _locks.Concat(_traitLocks)) padlock.Button.Fit(compact);
-        // A trait's row keeps its height.
+        // The padlock must not make a trait's row taller.
         foreach (Padlock padlock in _traitLocks) padlock.Button.CustomMinimumSize = new Vector2(compact ? 26f : 32f, compact ? 20f : 24f);
         _allTraits!.Fit(compact);
     }

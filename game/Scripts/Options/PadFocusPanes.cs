@@ -5,15 +5,10 @@ using Godot;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// Controller moves between the columns of a menu page. A column is a scroll list (the category list and the rows
-/// beside it on the options pages). Moving into a column lands on the entry used there last, else its selected
-/// entry, else the one nearest in height; <see cref="PadMenus"/> calls this for the shoulder buttons and for left
-/// or right past a list's edge.
-/// </summary>
+/// <summary>Moves the focus between a page's columns: to the last used, selected or nearest entry.</summary>
 internal static class PadFocusPanes
 {
-    /// <summary>The last focused control of each column (instance ids, so freed rows drop out by themselves).</summary>
+    /// <summary>Each column's last focused control. Instance ids, because rows can be freed.</summary>
     private static readonly Dictionary<ulong, ulong> s_last = new();
 
     public static ScrollContainer? PaneOf(Node node)
@@ -33,10 +28,7 @@ internal static class PadFocusPanes
         s_last[pane.GetInstanceId()] = control.GetInstanceId();
     }
 
-    /// <summary>
-    /// Left or right from <paramref name="from"/> would leave its column or go nowhere. Controls that use the
-    /// arrows themselves (sliders, text fields, tab bars, lists) never leave this way; the shoulder buttons do.
-    /// </summary>
+    /// <summary>Whether left or right leaves the column. Never from controls that use the arrows themselves.</summary>
     public static bool LeavesPane(Control from, bool left)
     {
         if (from is Slider or SpinBox or LineEdit or TextEdit or TabBar or Tree or ItemList || from.HasMeta(UI.LightSkin.StepsMeta) || PaneOf(from) is not { } pane)
@@ -48,7 +40,7 @@ internal static class PadFocusPanes
         return next is null || next == from || PaneOf(next) != pane;
     }
 
-    /// <summary>Focuses the nearest column to the left (-1) or right (1) of the one <paramref name="from"/> is in.</summary>
+    /// <summary>Focuses the nearest column left (-1) or right (1) of <paramref name="from"/>'s.</summary>
     public static bool Step(Control from, int direction)
     {
         if (PaneOf(from) is not { } pane) return false;
@@ -70,7 +62,7 @@ internal static class PadFocusPanes
         return true;
     }
 
-    /// <summary>The other columns of the same page: those under the nearest ancestor that has any.</summary>
+    /// <summary>The other columns of the page, under the nearest ancestor that has any.</summary>
     private static List<ScrollContainer> Neighbours(ScrollContainer pane)
     {
         var found = new List<ScrollContainer>();
@@ -96,7 +88,7 @@ internal static class PadFocusPanes
         }
 
         Control[] all = pane.FindChildren("*", nameof(Control), true, false).OfType<Control>().Where(Usable).ToArray();
-        // A list's selected entry (the active category, the selected action); check boxes are settings, not a selection.
+        // A list's selected entry. Check boxes are settings, not selections.
         if (all.FirstOrDefault(c => c is Button { ToggleMode: true, ButtonPressed: true } and not CheckBox and not CheckButton) is { } selected)
         {
             return selected;

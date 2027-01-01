@@ -9,7 +9,7 @@ public partial class OptionsMenu
 {
     private readonly List<Action> _hudAreaRows = new();
 
-    /// <summary>One switch per part of the HUD, first on the HUD page.</summary>
+    /// <summary>One switch per part of the HUD.</summary>
     private void HudAreaControls(GridContainer grid)
     {
         _hudAreaRows.Clear();
@@ -49,7 +49,7 @@ public partial class OptionsMenu
         _hudAreaRows.Add(() => picker.Select(Array.IndexOf(items, get())));
     }
 
-    /// <summary>The HUD editor edits the same visibility on its own tab: read it again when the page is shown.</summary>
+    /// <summary>Reads the switches again when the page shows, because the HUD editor changes them too.</summary>
     private Control FollowHudEditor(Control page)
     {
         page.VisibilityChanged += () =>

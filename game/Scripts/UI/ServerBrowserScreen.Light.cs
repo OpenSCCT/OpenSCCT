@@ -13,14 +13,10 @@ using OpenScctGame.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Play page of the "In the light" look (docs/MENUS.md): the same search and the same ways to join as the Sessions
-/// page, drawn as a list with filters and the selected session beside it. The online list comes from
-/// <see cref="MenuDashboardService"/>, which asks again while the page is open.
-/// </summary>
+/// <summary>The Play page (docs/MENUS.md). <see cref="MenuDashboardService"/> keeps the online list fresh.</summary>
 public partial class ServerBrowserScreen
 {
-    /// <summary>A session that answered directly is dropped when it has been silent this long.</summary>
+    /// <summary>A directly answering session is dropped after this much silence.</summary>
     private const ulong SilentMs = 12_000;
 
     private static readonly (string Mode, string Label)[] ConnectModes =
@@ -59,17 +55,17 @@ public partial class ServerBrowserScreen
 
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
-    /// <summary>The rows as shown, in order, and the selected session (tests).</summary>
+    /// <summary>The shown rows in order, for tests.</summary>
     internal IReadOnlyList<LightPlayRow> ShownPlayRows => [.. _shownItems.Select(s => _playRows[s.Key])];
 
     internal SessionItem? Chosen => _chosen;
 
     internal LightButton? JoinLight => _joinLight;
 
-    /// <summary>Joins the selected session on one side (tests).</summary>
+    /// <summary>Joins the selected session on one side, for tests.</summary>
     internal void JoinSide(int team) => JoinChosen(team);
 
-    /// <summary>Isolated runs: a ping for a listed session, which no server answers there.</summary>
+    /// <summary>For isolated runs: sets a listed session's ping, because no server answers.</summary>
     internal void SetPing(string id, int pingMs)
     {
         if (!AccountSettings.Isolated) throw new InvalidOperationException("Session previews require isolated settings.");
@@ -166,7 +162,7 @@ public partial class ServerBrowserScreen
             _header.AddChild(label);
         }
 
-        // Keeps the headings over their columns beside the rows' own margin and the scroll bar.
+        // Aligns the headings with their columns, past the rows' margin and the scroll bar.
         _headerEnd = new Control { Name = "End", MouseFilter = MouseFilterEnum.Ignore };
         _header.AddChild(_headerEnd);
 
@@ -403,7 +399,7 @@ public partial class ServerBrowserScreen
         }
     }
 
-    /// <summary>The picture takes what the facts and the buttons leave, and goes when that is too little.</summary>
+    /// <summary>Gives the picture the space the facts and buttons leave. Hides it when that is too little.</summary>
     private void FitPicture()
     {
         if (_detailsPicture is null || _main is null) return;
@@ -423,7 +419,7 @@ public partial class ServerBrowserScreen
         ShowLightList();
     }
 
-    /// <summary>Takes a new answer of the session server. Its sessions that are gone leave the list.</summary>
+    /// <summary>Applies a new online list. Sessions that are gone leave the page.</summary>
     private void TakeOnlineList()
     {
         ServerListResponse? list = _data!.Games.Unavailable ? null : _data.Games.Value;
@@ -467,7 +463,7 @@ public partial class ServerBrowserScreen
         _chosen = _shownItems.FirstOrDefault(s => s.Key == _chosenKey) ??
             (before is null ? null : _shownItems.FirstOrDefault(s => SessionBoard.Same(s, before))) ??
             (_shownItems.Count > 0 ? _shownItems[0] : null);
-        // A session that was asked for by its id may still be on its way into the list.
+        // A session requested by id may not be in the list yet.
         if (_chosen is not null && (_chosen.Key == _chosenKey || DiscordJoinId is null || before is not null)) Choose(_chosen.Key);
 
         bool rowHadFocus = _playRows.Values.Any(r => r.HasFocus());
@@ -507,7 +503,7 @@ public partial class ServerBrowserScreen
         else if (rowHadFocus && !_playRows.Values.Any(r => r.HasFocus())) FocusList();
         else if (_firstRows)
         {
-            // The page opens on the first session, unless the player went somewhere else while it was looking.
+            // Select the first session, unless the player moved elsewhere during the search.
             _firstRows = false;
             if (_filterButtons["All"].HasFocus()) FocusList();
         }
@@ -532,7 +528,7 @@ public partial class ServerBrowserScreen
         }
     }
 
-    /// <summary>Right goes from a session to its large button and Left goes back to the session.</summary>
+    /// <summary>Links Right from a session to its large button and Left back to the session.</summary>
     private void LinkRows()
     {
         LightPlayRow? chosen = _chosen is null ? null : _playRows.GetValueOrDefault(_chosen.Key);
@@ -715,7 +711,7 @@ public partial class ServerBrowserScreen
         }
     }
 
-    /// <summary>Who is on each side, and the free places while the sides are known.</summary>
+    /// <summary>Shows who is on each side and the free places when the sides are known.</summary>
     private void ShowTeams(SessionItem s)
     {
         string signature = string.Join('|', s.People.Select(p => p.Name + "/" + p.Team)) + $"|{s.Key}|{s.Players}|{s.MaxPlayers}";
@@ -736,7 +732,7 @@ public partial class ServerBrowserScreen
         }
         else if (spies.Length + mercs.Length > 0)
         {
-            // Bots are listed on a side but not counted, so the free places are not known.
+            // Bots are listed on a side but not counted. The free places are unknown.
             Team("Spies", UiLight.Spy, spies, 0);
             Team("Mercenaries", UiLight.Merc, mercs, 0);
         }
@@ -826,7 +822,7 @@ public partial class ServerBrowserScreen
         if (_chosen is not { Address.Length: > 0 } s) return;
         List<string> list = OnlineSettings.Current.ServerList;
         const string prefix = "saved:";
-        // A saved name ("host.example:28888") answers from an address: its row's key keeps the name.
+        // A saved name ("host.example:28888") answers from an address. The row's key keeps the name.
         string text = s.Key.StartsWith(prefix, StringComparison.Ordinal) ? s.Key[prefix.Length..] : s.Address;
         if (list.Remove(text))
         {
@@ -868,7 +864,7 @@ public partial class ServerBrowserScreen
         if (!Mathf.IsEqualApprox(_headerEnd!.CustomMinimumSize.X, end)) _headerEnd.CustomMinimumSize = new Vector2(end, 0f);
         foreach ((Label cap, string keyboard, string pad) in _keyCaps)
         {
-            // Save and Refresh have no controller button of their own: their captions stay reachable with the stick.
+            // Save and Refresh have no controller button. Keep their captions so the stick can reach them.
             string text = _topBar!.KeyName(keyboard, pad);
             bool shown = text.Length > 0 && (cap.Name != "SaveAddressKey" || _saveKey!.Visible);
             if (cap.Visible != shown) cap.Visible = shown;
@@ -886,7 +882,7 @@ public partial class ServerBrowserScreen
     {
         if (!IsVisibleInTree() || IsQueuedForDeletion() || @event is not InputEventKey { Pressed: true, Echo: false } key ||
             key.IsCommandOrControlPressed() || key.AltPressed) return false;
-        // Letters belong to a text field while it has the focus.
+        // A focused text field takes letters.
         if (key.Keycode != Key.Escape && GetViewport().GuiGetFocusOwner() is LineEdit) return false;
         switch (key.Keycode)
         {

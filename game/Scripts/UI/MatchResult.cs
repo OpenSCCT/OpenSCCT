@@ -20,7 +20,7 @@ public enum MatchEndReason
 }
 
 /// <summary>One line of the results table.</summary>
-/// <param name="Rank">The player's rank (OpenScct.Net.Cosmetics.PlayerRank packed; 0 offline, for guests and bots).</param>
+/// <param name="Rank">The packed OpenScct.Net.Cosmetics.PlayerRank. 0 offline and for guests and bots.</param>
 public sealed record MatchResultRow(string Name, HudSide Side, int Score, int Kills, int Deaths, int Objectives, bool IsLocal, int Rank = 0);
 
 /// <summary>What the results screen shows after a match.</summary>
@@ -30,7 +30,6 @@ public sealed class MatchResult
     public int LocalParticipantId { get; init; } = -1;
     public string Map { get; init; } = "";
 
-    /// <summary>The winning side, or null for no winner.</summary>
     public HudSide? Winner { get; init; }
 
     public MatchEndReason Reason { get; init; }
@@ -49,13 +48,10 @@ public sealed class MatchResult
 
     public bool LocalWon => Winner is { } w && w == LocalSide;
 
-    /// <summary>The round's game mode (Merc Deathmatch names its winner by kills), or null when not known.</summary>
+    /// <summary>The round's game mode, or null when not known.</summary>
     public OpenScct.Core.EGameMode? Mode { get; init; }
 
-    /// <summary>
-    /// Reloaded's Merc Deathmatch result line (rl:qol.scoreboard): "{name} wins with {n} kills", "Draw at {n} kills"
-    /// when two or more share the most kills, "No kills scored" when nobody scored. Null in the other modes.
-    /// </summary>
+    /// <summary>Reloaded's Merc Deathmatch result line (rl:qol.scoreboard). Null in the other modes.</summary>
     public string? DeathmatchLine()
     {
         if (Mode != OpenScct.Core.EGameMode.GM_MercDeathMatch)

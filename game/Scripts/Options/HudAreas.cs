@@ -2,11 +2,7 @@ using System;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// The on and off switches of the HUD's areas (Options, HUD, "HUD areas"). An area with a place in the HUD editor is
-/// switched by the editor's own per-role visibility, so both pages always agree; the helpers here read and write it as
-/// one choice.
-/// </summary>
+/// <summary>The HUD's on and off switches. They share the HUD editor's visibility per role.</summary>
 public static class HudAreas
 {
     public const string Modern = "Modern", Classic = "Classic", Off = "Off";
@@ -22,10 +18,10 @@ public static class HudAreas
 
     public static (bool Spy, bool Merc) Roled(string role) => (role is Both or SpyOnly, role is Both or MercOnly);
 
-    /// <summary>Which roles see the HUD editor's <paramref name="element"/>.</summary>
+    /// <summary>The roles that see the HUD editor's <paramref name="element"/>.</summary>
     public static string Shown(GameSettings s, string element) => Role(Visible(s, false, element), Visible(s, true, element));
 
-    /// <summary>Shows <paramref name="element"/> to the roles; its place, size and opacity stay as edited.</summary>
+    /// <summary>Shows <paramref name="element"/> to the roles. Its place, size and opacity stay.</summary>
     public static void Show(GameSettings s, string element, string role)
     {
         (bool spy, bool merc) = Roled(role);
@@ -33,7 +29,7 @@ public static class HudAreas
         Set(s, true, element, merc);
     }
 
-    /// <summary>The location name: its own older switch and the editor's visibility together.</summary>
+    /// <summary>The location name, which needs both its own switch and the editor's visibility.</summary>
     public static string LocationShown(GameSettings s)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -47,7 +43,7 @@ public static class HudAreas
         Show(s, "Location", role);
     }
 
-    /// <summary>Off is the modern feed hidden for both roles, which is what hiding it in the HUD editor always meant.</summary>
+    /// <summary>Off means the modern feed is hidden for both roles, as in the HUD editor.</summary>
     public static string EventLog(GameSettings s)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -69,7 +65,7 @@ public static class HudAreas
 
     private static void Set(GameSettings s, bool merc, string element, bool visible)
     {
-        // An untouched area stays out of the layout, which keeps the stock drawing.
+        // Leave an untouched area out of the layout, which keeps the stock drawing.
         if (Visible(s, merc, element) != visible) s.HudLayout.Element(merc, element).Visible = visible;
     }
 }

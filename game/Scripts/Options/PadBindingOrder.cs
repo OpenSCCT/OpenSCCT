@@ -4,10 +4,7 @@ using System.Linq;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// Stable per-action display order independent of the gesture dictionary's physical ordering. The metadata
-/// changes only after an explicit edit; reading an older profile never dirties the options draft.
-/// </summary>
+/// <summary>The display order of an action's inputs. Only an edit changes it, never loading an old profile.</summary>
 public static class PadBindingOrder
 {
     public static IReadOnlyList<string> Order(PadSettings settings, bool merc, string entryId, IEnumerable<string> available)

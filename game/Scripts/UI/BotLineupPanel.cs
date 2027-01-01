@@ -8,9 +8,8 @@ using OpenScctGame.Options;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The Customize bots page (an OpenSCCT addition, docs/MENUS.md) over Create Session or the Lobby Room: the session's
-/// bots in a list, and the selected one's profile, name, skill, style, kit and cosmetics beside it. Nothing changes until
-/// Save bots. The owner calls <see cref="BotLineupModel.Update"/> when the session's bots change meanwhile.
+/// The Customize bots page (docs/MENUS.md). Nothing changes until Save bots. The owner calls
+/// <see cref="BotLineupModel.Update"/> when the session's bots change while it is open.
 /// </summary>
 public partial class BotLineupPanel : BotDialog
 {
@@ -27,7 +26,7 @@ public partial class BotLineupPanel : BotDialog
 
     public BotLineupModel Model { get; }
 
-    /// <summary>A line about whose bots these are, under the page's own.</summary>
+    /// <summary>An extra line under the page's own, about whose bots these are.</summary>
     public string? Note { get; init; }
 
     public override void _Process(double delta)
@@ -44,7 +43,7 @@ public partial class BotLineupPanel : BotDialog
 
     private void Refresh()
     {
-        // New rows would take the focus from a page that is open over this one.
+        // New rows would take the focus from a page over this one.
         _stale = Covered;
         if (_stale) return;
         RefreshLight();

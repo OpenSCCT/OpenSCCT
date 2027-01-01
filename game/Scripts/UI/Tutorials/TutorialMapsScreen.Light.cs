@@ -8,7 +8,7 @@ using OpenScctGame.Tutorials;
 
 namespace OpenScctGame.UI;
 
-/// <summary>The Training part of Learn, opened on one side, in the "In the light" look (docs/MENUS.md).</summary>
+/// <summary>The Training part of Learn in the "In the light" look (docs/MENUS.md), opened on one side.</summary>
 public partial class TutorialMapsScreen
 {
     private LightTraining? _training;
@@ -41,7 +41,7 @@ public partial class TutorialMapsScreen
     internal static bool IsDone(int team, int index) => team == 0 && index == TutorialMaps.ExamIndex
         ? TutorialProfile.Current.ExamDone : TutorialProfile.Current.GetMapTutorialDone(index, team);
 
-    /// <summary>A side's downloaded training maps, which are not among the original's.</summary>
+    /// <summary>A side's downloaded training maps, which the original does not have.</summary>
     internal static IEnumerable<MapCatalogEntry> Added(int team) => MapImages.Default.GetCatalog().Where(e => e.Kind == MapKind.Training &&
         e.Id.StartsWith(team == 0 ? "TSP" : "TME", StringComparison.OrdinalIgnoreCase) && !TutorialMaps.Of(team).Contains(e.Id, StringComparer.OrdinalIgnoreCase));
 }

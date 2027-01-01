@@ -4,18 +4,18 @@ using OpenScct.Game.AI;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The traits Randomize gives a bot (docs/MENUS.md, "Randomize and locks"). Each is drawn round where the bot's skill and play
-/// style put it. Two leanings, bold or careful and roaming or staying, move the traits that belong together. Godot-free.
+/// Draws random traits for a bot (docs/MENUS.md, "Randomize and locks"), centred on its skill and play style. Two
+/// leanings, bold or careful and roaming or staying, move related traits together. No Godot types.
 /// </summary>
 internal static class BotTraitDraw
 {
-    // How far a trait usually lies from its preset. A skill stays close to what the bot's skill gives.
+    // How far a trait usually is from its preset. Skill traits stay close to the bot's skill.
     private const float SkillSpread = 7f, PlaySpread = 15f;
 
-    // Only a preset reaches the ends of the scale by itself.
+    // Random values stay in this range. Only a preset goes beyond it.
     private const int Lowest = 10, Highest = 90;
 
-    // Two traits that contradict each other are never both high or both low: their sum stays in here.
+    // The sum of two opposed traits stays in this range so they are never both high or both low.
     private const int LeastSum = 60, MostSum = 140;
 
     private static readonly (AiTrait A, AiTrait B)[] s_opposites =
@@ -23,7 +23,7 @@ internal static class BotTraitDraw
         (AiTrait.Aggression, AiTrait.Caution), (AiTrait.Aggression, AiTrait.Patience), (AiTrait.Curiosity, AiTrait.Holding), (AiTrait.Hunting, AiTrait.Holding),
     ];
 
-    /// <summary>The traits of <paramref name="team"/> that are not <paramref name="held"/> drawn anew. The held ones stay as they were set, or not set.</summary>
+    /// <summary>Redraws the traits of <paramref name="team"/> that are not <paramref name="held"/>.</summary>
     public static AiTraits Draw(AiTraits before, int team, AiSkill skill, AiStyle? style, Predicate<AiTrait> held, Random random)
     {
         float bold = Normal(random), roaming = Normal(random);
@@ -57,7 +57,7 @@ internal static class BotTraitDraw
             int first = drawn.Value(a, team, skill, style), second = drawn.Value(b, team, skill, style);
             int over = Math.Max(0, first + second - MostSum), under = Math.Max(0, LeastSum - first - second);
             if (over == 0 && under == 0) continue;
-            // The second gives way, unless it is held.
+            // The second changes, unless it is held.
             if (!held(b)) drawn = drawn.With(b, second - over + under);
             else if (!held(a)) drawn = drawn.With(a, first - over + under);
         }
@@ -65,7 +65,7 @@ internal static class BotTraitDraw
         return drawn;
     }
 
-    /// <summary>In fives, as the sliders step. What falls over an end comes back from it, so the ends do not fill up.</summary>
+    /// <summary>Rounds to fives, like the sliders. Mirrors a value past an end so the ends do not fill up.</summary>
     private static int Within(float value, int least, int most)
     {
         if (value > most) value = most - (value - most);

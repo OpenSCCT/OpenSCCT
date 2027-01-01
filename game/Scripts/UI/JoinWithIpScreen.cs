@@ -7,11 +7,7 @@ using OpenScctGame.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// Join with IP (the original's JoinWithIp page: "Server Address", "Server Port"; docs/MENUS.md). The port starts at
-/// this game's port, 28888 (the original's was 8888); an address may carry its own port ("host:port"). The address is
-/// kept for next time; the password, when the server needs one, is asked for here too.
-/// </summary>
+/// <summary>Join with IP (the original's JoinWithIp). The port defaults to 28888, the original's to 8888.</summary>
 public partial class JoinWithIpScreen : MenuPage
 {
     private Label? _status;
@@ -24,13 +20,10 @@ public partial class JoinWithIpScreen : MenuPage
 
     public Button? JoinButton { get; private set; }
 
-    /// <summary>
-    /// An address to fill in instead of the last one, with the password box focused: a Discord Join to a friend's
-    /// server that has a password (docs/DISCORD.md).
-    /// </summary>
+    /// <summary>An address to fill in instead of the last one, for a Discord Join (docs/DISCORD.md).</summary>
     public string? PresetAddress { get; init; }
 
-    /// <summary>Opened from the Play page: Cancel goes back there.</summary>
+    /// <summary>Opened from the Play page so Cancel goes back there.</summary>
     public bool FromSessions { get; init; }
 
     public override void _Ready()
@@ -39,7 +32,7 @@ public partial class JoinWithIpScreen : MenuPage
         BuildLight();
     }
 
-    /// <summary>"host:port" into its parts (the game's port when there is none).</summary>
+    /// <summary>Splits "host:port". Without a port it is the game's own.</summary>
     public static (string Host, int Port) Split(string? address)
     {
         string text = (address ?? string.Empty).Trim();
@@ -61,7 +54,7 @@ public partial class JoinWithIpScreen : MenuPage
             return;
         }
 
-        // A port in the address wins; otherwise the Server Port field's.
+        // A port in the address overrides the Server Port field.
         (string h, int p) = Split(host);
         bool ownPort = h.Length != host.Length;
         if (!ownPort && int.TryParse(Port?.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int typed))

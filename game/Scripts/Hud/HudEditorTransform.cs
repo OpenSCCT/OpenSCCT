@@ -37,7 +37,7 @@ public static class HudEditorTransform
     {
         Vector2 size = rect.Size * e.Scale;
         Vector2 position = rect.Position + new Vector2(e.X, e.Y) * screen;
-        // Preserve exact stock placement, but keep edited elements recoverable at smaller resolutions.
+        // Keep the stock place exactly. Edited elements must stay on smaller screens.
         if (e.X != 0 || e.Y != 0 || e.Scale != 1)
             position = position.Clamp(Vector2.Zero, (screen - size).Max(Vector2.Zero));
         return new Rect2(position, size);
@@ -48,7 +48,7 @@ public static class HudEditorTransform
     {
         if (layout.Count == 0) return;
         var bounds = Bounds(items);
-        // Animated geometry must not redefine an element's scale pivot or edge clamp every frame.
+        // Animated parts must not move an element's centre or edge every frame.
         if (layoutBounds is not null)
             foreach (var entry in layoutBounds) bounds[entry.Key] = entry.Value;
         for (int i = items.Count - 1; i >= 0; i--)
@@ -64,14 +64,14 @@ public static class HudEditorTransform
             for (int p = 0; p < item.Points.Length; p++) item.Points[p] = Move(item.Points[p]);
             for (int c = 0; c < item.Colors.Length; c++)
             {
-                // Additive Magma blends ignore alpha; scale their light contribution instead.
+                // Additive blends ignore alpha. Scale their light.
                 var color = item.Colors[c];
                 item.Colors[c] = item.Blend == MagmaBlend.Normal || item.Blend == MagmaBlend.Burn2X || item.Blend == MagmaBlend.Burn4X
                     ? Fade(color, e.Opacity) : new Color(color.R * e.Opacity, color.G * e.Opacity, color.B * e.Opacity, color.A);
             }
         }
     }
-    /// <summary>Applies an element around a stable authored origin, without content-dependent clamping.</summary>
+    /// <summary>Moves an element to a fixed origin, whatever its content.</summary>
     public static void Apply(List<MagmaDrawItem> items, string element, HudElementSettings settings,
         Vector2 sourceOrigin, Vector2 targetOrigin)
     {

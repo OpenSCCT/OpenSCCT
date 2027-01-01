@@ -7,7 +7,7 @@ using OpenScctGame.Audio;
 
 namespace OpenScctGame.UI;
 
-/// <summary>A host-only map draw. The reel reveals the result, and Use map commits it through the lobby.</summary>
+/// <summary>The host's random map draw. Use map applies the result through the lobby.</summary>
 public partial class RandomMapDialog : Control
 {
     private const int StartIndex = 4, WinnerIndex = 30;
@@ -53,7 +53,7 @@ public partial class RandomMapDialog : Control
         OpenLight();
     }
 
-    /// <summary>Runs the reel from its first card to the drawn one. Both looks start it here and nowhere else.</summary>
+    /// <summary>Runs the reel from its first card to the drawn one. Both looks must start it here.</summary>
     /// <param name="advance">Brings a card to the middle.</param>
     private void StartReel(Action<float> advance, Action reveal)
     {

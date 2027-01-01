@@ -8,14 +8,11 @@ using OpenScctGame.Tutorials;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Training part of Learn in the "In the light" look (docs/MENUS.md): both sides' lessons as
-/// pictures, with the lit one large beside them. The Tutorials page and the two lists of training maps all show it.
-/// </summary>
+/// <summary>The Training part of Learn, "In the light": both sides' lessons.</summary>
 internal sealed class LightTraining
 {
-    /// <param name="Text">What happens on a press.</param>
-    /// <param name="State">"Done", "Not done yet", or empty for what is not counted.</param>
+    /// <param name="Text">What a press does.</param>
+    /// <param name="State">"Done", "Not done yet", or empty for a lesson that is not counted.</param>
     private sealed record Lesson(int Team, string Kicker, string Text, string State, bool Ready);
 
     private readonly MenuPage _page;
@@ -32,7 +29,7 @@ internal sealed class LightTraining
     private readonly LightLearnTile _first;
     private LightLearnTile _shown;
 
-    /// <param name="team">The side whose lessons open first, or null for the first lesson that is not done.</param>
+    /// <param name="team">The side to open on, or null for the first lesson that is not done.</param>
     public LightTraining(MenuPage page, Control canvas, int? team)
     {
         _page = page;
@@ -49,7 +46,7 @@ internal sealed class LightTraining
         int merc = Enumerable.Range(0, TutorialMaps.Merc.Count).Count(i => progress.GetMapTutorialDone(i, 1));
         Maps(0, "Spy training", $"{spy} of {TutorialMaps.ExamIndex} done, exam {(progress.ExamDone ? "passed" : "not passed")}");
         Maps(1, "Mercenary training", $"{merc} of {TutorialMaps.Merc.Count} done");
-        // A row with fewer lessons than the first section keeps its places.
+        // Keep the places of a row with fewer lessons than the first section.
         foreach (GridContainer grid in _grids)
             for (int i = 0; i < 4; i++) grid.AddChild(new Control { Name = "Blank" + i, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
 
@@ -155,14 +152,14 @@ internal sealed class LightTraining
             _grids[i].Columns = across;
             _grids[i].AddThemeConstantOverride("h_separation", gap);
             _grids[i].AddThemeConstantOverride("v_separation", gap);
-            // Empty places keep the tiles of a short row as wide as the others.
+            // Empty cells keep a short row's tiles as wide as the others.
             int have = _tiles.Count(t => t.Tile.GetParent() == _grids[i]);
             foreach (Control blank in _grids[i].GetChildren().OfType<Control>().Where(c => c is not LightLearnTile)) blank.Visible = have++ < across;
         }
 
         int lines = row && wide < 170f ? 3 : 2;
         foreach ((_, LightLearnTile tile, _) in _tiles) tile.Fit(now, 0f, lines);
-        // The pictures are 4:3. They give up an edge where that shows both rows at once or fills the height.
+        // The pictures are 4:3. Crop them where that shows both rows at once or fills the height.
         float fits = ((room.Y - 14f) / 2f) - _tiles[0].Tile.WordsHeight - _headings[0].GetCombinedMinimumSize().Y - 12f;
         float picture = MathF.Floor(Math.Clamp(row ? fits : 0f, wide * 0.5625f, wide * 0.9f));
         foreach ((_, LightLearnTile tile, _) in _tiles) tile.Fit(now, picture, lines);

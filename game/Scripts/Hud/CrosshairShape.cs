@@ -5,26 +5,24 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>One solid quad of the custom crosshair, in screen pixels (clockwise from the top left).</summary>
+/// <summary>A solid quad of the custom crosshair in screen pixels, clockwise from the top left.</summary>
 public readonly record struct CrosshairQuad(Vector2 A, Vector2 B, Vector2 C, Vector2 D, Color Colour);
 
 /// <summary>
-/// The custom crosshair's geometry (<see cref="CrosshairSettings"/>, CS2's styles): the quads to draw around a centre,
-/// outlines first. Sizes are pixels at the settings' screen height, scaled to the real one and snapped to whole pixels
-/// so thin lines stay sharp. The HUD and the options preview both draw from it.
+/// The custom crosshair's shape (<see cref="CrosshairSettings"/>) as quads, outlines first. Sizes are scaled from the
+/// settings' screen height and snapped to whole pixels, which keeps thin lines sharp.
 /// </summary>
 public static class CrosshairShape
 {
     private const int CircleSegments = 40;
 
-    /// <summary>The colour the original reticle turns for 0.4 s after a hit.</summary>
+    /// <summary>The original reticle's colour for 0.4 s after a hit.</summary>
     public static readonly Color HitColour = new(1f, 0f, 0f, 1f);
 
-    /// <param name="c">The settings.</param>
-    /// <param name="centre">The crosshair's centre in screen pixels.</param>
-    /// <param name="screenHeight">The screen's height in pixels.</param>
+    /// <param name="centre">The centre in screen pixels.</param>
+    /// <param name="screenHeight">In pixels.</param>
     /// <param name="spreadPx">How far the weapon's spread opens a dynamic style, in screen pixels.</param>
-    /// <param name="hit">Draw in the hit colour (when the settings keep the hit flash).</param>
+    /// <param name="hit">Uses the hit colour, if the settings keep the hit flash.</param>
     public static List<CrosshairQuad> Build(CrosshairSettings c, Vector2 centre, float screenHeight, float spreadPx, bool hit)
     {
         ArgumentNullException.ThrowIfNull(c);
@@ -37,7 +35,7 @@ public static class CrosshairShape
         float spread = c.Style switch
         {
             0 or 1 or 2 or 7 => Math.Clamp(spreadPx, 0f, c.DynamicSpreadLimit * k),
-            // Shot feedback: a short kick of the static cross on each shot, not the whole spread.
+            // A short kick on each shot, not the whole spread.
             5 => Math.Clamp(spreadPx, 0f, 4f * k),
             _ => 0f,
         };

@@ -59,7 +59,7 @@ public partial class OptionsMenu
         Section(g, "Sound and speech");
         Choice(g, "Sound captions", "access.captions", AccessibilitySettings.CaptionModes, now.Captions, v =>
             {
-                // Captions that the HUD editor hides would seem not to work.
+                // Captions hidden in the HUD editor would seem broken.
                 if (_edit.Accessibility.Captions == AccessibilitySettings.CaptionsOff) HudAreas.Show(_edit, "Captions", HudAreas.Both);
                 _edit.Accessibility.Captions = v;
             },

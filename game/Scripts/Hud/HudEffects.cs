@@ -9,10 +9,9 @@ using OpenScct.Provenance;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// The HUD's own effect state, fed by the simulation's presentation notifications for the local player
-/// (<see cref="CombatFx"/>, raised where the original called the SHud natives): the screen-effect slots
-/// (<see cref="HudSfx"/>), the damage feedback of ClientDamageHudEffect, the merc's flash white-out, foam and
-/// shutdown, the throw charge and the goggle messages (spec/hud/screen-effects.md). It keeps presentation state only.
+/// The HUD's effect state (spec/hud/screen-effects.md), fed by the simulation's <see cref="CombatFx"/> notifications
+/// for the local player: screen effects (<see cref="HudSfx"/>), damage feedback, the merc's flash, foam and shutdown,
+/// the throw charge and the goggle messages.
 /// </summary>
 public sealed class HudEffects
 {
@@ -40,34 +39,31 @@ public sealed class HudEffects
 
     public HudSfx Sfx { get; } = new();
 
-    /// <summary>
-    /// Raised for each notification of the local player as <see cref="Update"/> applies it (the controller, the event,
-    /// the HUD time): other presentation of the player's own events (the controller's rumble) listens here.
-    /// </summary>
+    /// <summary>Raised for each notification that <see cref="Update"/> applies. The rumble listens to it.</summary>
     public event Action<SPlayerController, SimEvent, float>? Applied;
 
-    /// <summary>The last throw charge the simulation reported (SHud.SetBallisticValue).</summary>
+    /// <summary>The last throw charge (SHud.SetBallisticValue).</summary>
     public float Ballistic { get; private set; }
 
-    /// <summary>Damage perturbation the HUD runs itself (merc page), as an end time; 0 when none.</summary>
+    /// <summary>When the merc page's own damage perturbation ends, or 0.</summary>
     public float PerturbedUntil { get; private set; }
 
-    /// <summary>Time of the last flash-bang white-out on the merc page, or -1.</summary>
+    /// <summary>The time of the merc page's last flashbang, or -1.</summary>
     public float FlashTime0 { get; private set; } = -1f;
 
-    /// <summary>Time of the last merc HUD shutdown, or -1.</summary>
+    /// <summary>The time of the last merc HUD shutdown, or -1.</summary>
     public float ShutDownTime { get; private set; } = -1f;
 
-    /// <summary>Counts of shutdowns seen (the page driver starts one on each change).</summary>
+    /// <summary>Counts shutdowns. The page starts one on each change.</summary>
     public int ShutDowns { get; private set; }
 
-    /// <summary>Counts of flashes seen (the page driver restarts the white-out on each change).</summary>
+    /// <summary>Counts flashes. The page restarts the white-out on each change.</summary>
     public int Flashes { get; private set; }
 
-    /// <summary>Counts of after-image captures asked for (bCaptureRemanence; the view captures a frame on each change).</summary>
+    /// <summary>Counts after-image requests (bCaptureRemanence). The view captures a frame on each change.</summary>
     public int RemanenceCaptures { get; private set; }
 
-    // The foam (SHud.DrawProjection, rule 15): kept here because the simulation does not run it.
+    // The foam (SHud.DrawProjection, rule 15). The simulation does not run it.
     public bool Projection { get; private set; }
 
     public bool NeigeDisp { get; private set; }
@@ -83,7 +79,7 @@ public sealed class HudEffects
     private int _timeBeginClean;
     private float _shutDownEndsAt = -1f;
 
-    /// <summary>Queues an event raised by the simulation (any thread; drained by <see cref="Update"/>).</summary>
+    /// <summary>Queues a simulation event from any thread for <see cref="Update"/>.</summary>
     public void Post(in SimEvent e)
     {
         if (e.Kind != SimEventKind.Notify)
@@ -100,10 +96,7 @@ public sealed class HudEffects
         }
     }
 
-    /// <summary>
-    /// Applies the queued notifications that concern the local player <paramref name="pc"/>, then runs the per-draw
-    /// counters (foam, SFX slots) for the time <paramref name="now"/>. Messages go to <paramref name="pc"/>'s SHud.
-    /// </summary>
+    /// <summary>Applies the queued notifications of <paramref name="pc"/> and runs the per-draw counters.</summary>
     public void Update(SPlayerController? pc, float now)
     {
         SimEvent[] events;
@@ -160,22 +153,21 @@ public sealed class HudEffects
                 _shutDownEndsAt = MathF.Truncate(now) + MercHudPage.ShutDownSeconds;
                 if (pc.myHUD is SHud hud)
                 {
-                    // SHud.HudShutDown: AddHudNumberMessageToStack(7, 3), "System malfunction".
+                    // SHud.HudShutDown: number message 7 for 3 s, "System malfunction".
                     HudMessages.AddHudNumberMessageToStack(hud, 7, 3, 0);
                 }
 
                 break;
             case "OverlayFade":
             {
-                // AddVisualSfx(TextureColor or TextureColorSleep, start, end, time, Linear): the notification names the
-                // type in its parameter when it has one; a fade to black without one is the knock-out screen.
+                // AddVisualSfx(type, start, end, time, Linear). Without a type, a fade to black is the knock-out
+                // screen.
                 float start = e.Location.X, end = e.Location.Y, time = e.Location.Z;
                 SFXType type = e.Slot is > 0 and <= (int)SFXType.SFXT_TextureColorSleep
                     ? (SFXType)e.Slot
                     : end > start ? SFXType.SFXT_TextureColorSleep : SFXType.SFXT_TextureColor;
                 SFXAttenuation evolution = time > 0f ? SFXAttenuation.SFXA_Linear : SFXAttenuation.SFXA_Constant;
-                // Wake-up replaces the held knockout overlay. Allocating another slot leaves the original
-                // dontKill sleep slot opaque forever, even after the pawn has stood up and can move again.
+                // Waking up replaces the knock-out slot. A second slot would leave the first one opaque forever.
                 if ((type == SFXType.SFXT_TextureColorSleep || e.Slot == 0 && end <= start) &&
                     Sfx.Find(SFXType.SFXT_TextureColorSleep) is >= 0 and var sleepSlot)
                     Sfx.SfxForceSlot(sleepSlot);
@@ -187,12 +179,12 @@ public sealed class HudEffects
                 Sfx.AddVisualSfx(SFXType.SFXT_CrossEye, e.Location.X, e.Location.Y, e.Location.Z, SFXAttenuation.SFXA_Linear, now);
                 break;
             case "SmokeBlur":
-                // GoInSmoke: SfxForceSlot(0) then AddVisualSfx(SFXT_Smoke, blur, 0, time, Linear).
+                // GoInSmoke: SfxForceSlot(0), then AddVisualSfx(SFXT_Smoke, blur, 0, time, Linear).
                 Sfx.SfxForceSlot(0);
                 Sfx.AddVisualSfx(SFXType.SFXT_Smoke, e.Location.X, 0f, e.Location.Y, SFXAttenuation.SFXA_Linear, now);
                 break;
             case "SetHudPerturbationLength" when merc:
-                // 0x10a92880: started or not, the end becomes now + L (a shorter call shortens it).
+                // 0x10a92880: the end is always now + L. A shorter call shortens it.
                 PerturbedUntil = now + e.Location.X;
                 break;
             case "GoggleMessage":
@@ -202,8 +194,8 @@ public sealed class HudEffects
     }
 
     /// <summary>
-    /// The end of a merc HUD shutdown (rule 12): 12 whole seconds after it started the page clears bShutDown and calls
-    /// <c>SHud.StopHudShutDown</c>, which adds "Rebooting ..." (HUD number message 8) for 3 s.
+    /// Ends a merc HUD shutdown after 12 whole seconds (rule 12): clears bShutDown and shows "Rebooting ..." (number
+    /// message 8) for 3 s.
     /// </summary>
     [Uc("SBase.SHud.StopHudShutDown", Sha1 = "31bedf577adc87bf49a88b511abed2a61338b765")]
     [PortOf("uc:SBase.SHud:StopHudShutDown", Spec = "spec/hud/screen-effects.md#rules")]
@@ -222,7 +214,7 @@ public sealed class HudEffects
         }
     }
 
-    /// <summary>The HUD part of SPlayerController.ClientDamageHudEffect (spec/hud/screen-effects.md rule 7).</summary>
+    /// <summary>The HUD's part of ClientDamageHudEffect (spec/hud/screen-effects.md rule 7).</summary>
     [UcNative("ASPlayerController::execClientDamageHudEffect", Exe = 0x10ab0ae0)]
     [PortOf("nat:SBase.SPlayerController.ClientDamageHudEffect", Spec = "spec/hud/screen-effects.md#rules")]
     public void ClientDamageHudEffect(SPlayerController pc, int damageType, float now, bool cloneFlash = false)
@@ -232,13 +224,13 @@ public sealed class HudEffects
         switch (damageType)
         {
             case DamageFlash:
-                // 0x10ab0990: the goggle's CurrentMode, not RendMap (they differ while the goggle clip plays).
+                // 0x10ab0990 reads the goggle's CurrentMode. RendMap differs while the goggle clip plays.
                 if (!cloneFlash && (pc.Goggle?.CurrentMode ?? pc.RendMap) is 36 or 37 or 38)
                 {
                     return;
                 }
 
-                // The whistle (Snd_FlashBangSiffle) plays in the simulation's half of the native.
+                // The simulation plays the whistle (Snd_FlashBangSiffle).
                 RemanenceCaptures++;
                 Sfx.AddVisualSfx(SFXType.SFXT_FlashEffect, 1f, 0f, FlashTime, SFXAttenuation.SFXA_Linear, now);
                 if (merc)
@@ -249,8 +241,8 @@ public sealed class HudEffects
 
                 return;
             case DamageExtinguisher:
-                // 0x10ab0a9a: the goggle switch-off runs in the simulation (SPlayerController.ClientDamageHudEffect);
-                // the HUD's part is SetHudProjection(1, 5, 10), which does nothing for spies.
+                // 0x10ab0a9a: the simulation turns the goggles off. The HUD only adds SetHudProjection(1, 5, 10), for
+                // mercs.
                 if (merc)
                 {
                     SetHudProjection(FoamProjection.Splash, FoamProjection.Stay, FoamProjection.Clean, now);
@@ -266,8 +258,7 @@ public sealed class HudEffects
             return;
         }
 
-        // The merc's 1.5 s perturbation is the simulation's SetHudPerturbationLength (its notification reaches the
-        // page through the SetHudPerturbationLength case above); only the spy's red wash is drawn here.
+        // Only the spy's red wash. The merc's 1.5 s perturbation arrives through SetHudPerturbationLength.
         if (pc.Pawn is SPawnAttaque)
         {
             Sfx.AddVisualSfx(SFXType.SFXT_TextureColorRed, DamageRedStart, 0f, DamageRedTime, SFXAttenuation.SFXA_Linear, now);
@@ -294,7 +285,7 @@ public sealed class HudEffects
         }
     }
 
-    /// <summary>SHud.DrawProjection's counters (rule 15), once per HUD draw on a merc that is not dead.</summary>
+    /// <summary>SHud.DrawProjection's counters (rule 15), once per draw on a living merc.</summary>
     [UcNative("ASHud::execDrawProjection", Exe = 0x10a92bd0, Editor = 0x111bf480)]
     [PortOf("nat:SBase.SHud.DrawProjection", Spec = "spec/hud/screen-effects.md#rules")]
     private void DrawProjection(int rendMap, float now)
@@ -306,7 +297,7 @@ public sealed class HudEffects
                 return;
             }
 
-            // TimeBeginProj stays 0, so every draw adds a step.
+            // TimeBeginProj stays 0. Every draw adds a step.
             _apparition++;
             if (_apparition >= _timeToSplash * 10)
             {
@@ -338,7 +329,7 @@ public sealed class HudEffects
         }
     }
 
-    /// <summary>SGoggle's mode messages on the auxiliary stack: 1 MTOn, 2 MTOff, 3 EMFOn, 4 EMFOff.</summary>
+    /// <summary>SGoggle's mode messages: 1 MTOn, 2 MTOff, 3 EMFOn, 4 EMFOff.</summary>
     private static void GoggleMessage(SPlayerController pc, int which, float time)
     {
         if (pc.myHUD is not SHud hud || pc.Goggle is not SGoggle goggle)
@@ -357,7 +348,7 @@ public sealed class HudEffects
         HudMessages.AddMessageToAuxiliaryStack(hud, text, Math.Max(1, (int)time), 0);
     }
 
-    /// <summary>Forgets every effect (a new local player).</summary>
+    /// <summary>Clears every effect, for a new local player.</summary>
     public void Reset()
     {
         lock (_gate)
@@ -374,10 +365,7 @@ public sealed class HudEffects
     }
 }
 
-/// <summary>
-/// Hands the simulation's presentation events to the HUD without taking the world's event sink from its owner:
-/// the tap wraps whatever sink was installed and passes every event on to it.
-/// </summary>
+/// <summary>Passes simulation events to the HUD and on to the sink that was installed before.</summary>
 public sealed class HudEventTap : ISimEventSink
 {
     private readonly HudEffects _effects;
@@ -401,9 +389,8 @@ public sealed class HudEventTap : ISimEventSink
     }
 
     /// <summary>
-    /// Hands <paramref name="effects"/> the events <paramref name="world"/> raised since its last tick: a call that
-    /// arrived from the server before the step (a ClientDamage's HUD effect on a client) raises them outside any tick,
-    /// and the step drops them before the sink sees them. Call it once before each step of a client world.
+    /// Passes on the events that arrived between ticks, such as a ClientDamage from the server. The next step drops
+    /// them before the sink sees them. Call it before each step of a client world.
     /// </summary>
     public static void TakeLate(World world, HudEffects effects)
     {
@@ -415,7 +402,7 @@ public sealed class HudEventTap : ISimEventSink
         }
     }
 
-    /// <summary>Makes sure <paramref name="world"/>'s events reach <paramref name="effects"/> (re-wraps a replaced sink).</summary>
+    /// <summary>Installs the tap on <paramref name="world"/>, again if the sink was replaced.</summary>
     public static void Ensure(World world, HudEffects effects)
     {
         ArgumentNullException.ThrowIfNull(world);

@@ -3,7 +3,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>A thin progress bar for the menus: a dim track and a filled part in the accent colour.</summary>
+/// <summary>A thin progress bar for the menus.</summary>
 public partial class UiProgress : Control
 {
     private float _value;
@@ -25,7 +25,6 @@ public partial class UiProgress : Control
         }
     }
 
-    /// <summary>The filled part's colour.</summary>
     public Color Fill { get; set; } = UiArt.Accent;
 
     public override void _Draw()

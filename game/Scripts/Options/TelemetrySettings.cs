@@ -3,18 +3,18 @@ using System.Text.Json.Serialization;
 
 namespace OpenScctGame.Options;
 
-/// <summary>Independent placement, appearance and history for a performance readout.</summary>
+/// <summary>The place, look and history of a performance readout.</summary>
 public abstract class TelemetrySettings
 {
-    /// <summary>The existing show_fps/show_net switch enables the readout; this controls when it appears.</summary>
+    /// <summary>When the readout appears, once show_fps or show_net is on.</summary>
     [JsonPropertyName("display_mode")]
     public string DisplayMode { get; set; } = "Always";
 
-    /// <summary>Percent of available horizontal travel: 0 left, 100 right.</summary>
+    /// <summary>Horizontal place in percent: 0 left, 100 right.</summary>
     [JsonPropertyName("position_x")]
     public float PositionX { get; set; } = 100f;
 
-    /// <summary>Percent of available vertical travel: 0 top, 100 bottom.</summary>
+    /// <summary>Vertical place in percent: 0 top, 100 bottom.</summary>
     [JsonPropertyName("position_y")]
     public float PositionY { get; set; }
 

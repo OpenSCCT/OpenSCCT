@@ -8,9 +8,8 @@ using OpenScctGame.Play;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The In-Game Menu in the "In the light" look (docs/MENUS.md): the same pages, actions and rules of
-/// <see cref="InGameMenuModel"/> in one column (<see cref="LightPauseMenu"/>). A question takes the place of the list and
-/// opens on the answer that changes nothing.
+/// The In-Game Menu, "In the light" (docs/MENUS.md). A confirmation replaces the list and focuses the answer that
+/// changes nothing.
 /// </summary>
 public partial class InGameMenu
 {
@@ -19,7 +18,7 @@ public partial class InGameMenu
     private object? _columnEntries;
     private string? _lastLine;
 
-    /// <summary>A new window size alone keeps the column, so the focus stays where it is.</summary>
+    /// <summary>Keeps the column and so the focus when only the window size changed.</summary>
     private bool KeepLight(InGameMenuPage page)
     {
         if (_column is not { } column || !IsInstanceValid(column) || column.GetParent() != this ||
@@ -28,7 +27,7 @@ public partial class InGameMenu
         return true;
     }
 
-    /// <summary>Remembers the line in use before the page changes: coming back returns to it.</summary>
+    /// <summary>Remembers the focused line, to return to it later.</summary>
     private void LeaveLight()
     {
         if (_column is not { } column || !IsInstanceValid(column)) return;
@@ -36,7 +35,7 @@ public partial class InGameMenu
         _column = null;
     }
 
-    /// <summary>Draws the pages this look has its own drawing of. False for the pages that are screens of their own.</summary>
+    /// <summary>Draws the pages this look has its own version of. False for the others.</summary>
     private bool BuildLight(InGameMenuPage page)
     {
         CurrentMatch match = Match ?? ReadMatch();
@@ -91,20 +90,20 @@ public partial class InGameMenu
         });
     }
 
-    /// <summary>A hosted page that takes no focus itself gets it, so keys and the controller work there at once.</summary>
+    /// <summary>Focuses a hosted page that does not take the focus itself.</summary>
     private static void FocusHosted(Control page)
     {
         Callable.From(() =>
         {
             if (!IsInstanceValid(page) || !page.IsVisibleInTree() || page.GetViewport().GuiGetFocusOwner() is not null) return;
-            // Not a text field: Escape would only end the typing there.
+            // Skip text fields: Escape there would only end typing.
             Control? first = page.FindNextValidFocus();
             for (int i = 0; i < 8 && first is LineEdit; i++) first = first.FindNextValidFocus();
             if (first is not null && page.IsAncestorOf(first)) first.GrabFocus();
         }).CallDeferred();
     }
 
-    /// <summary>Where the player is. The menu never stops the game, so it says so.</summary>
+    /// <summary>The heading and line about the match. The line says that the match keeps running.</summary>
     private (string Heading, string Line) About(CurrentMatch match)
     {
         const string goesOn = "The game goes on behind this menu.";
@@ -128,7 +127,7 @@ public partial class InGameMenu
 
     private string QuitTitle() => Model.Context.Net == InGameMenuNet.None ? "Leave the match" : Model.Context.IAmServer ? "End the session" : "Leave the session";
 
-    /// <summary>The model's actions in its order. The ways out stand apart.</summary>
+    /// <summary>The model's actions in order, with the ways out set apart.</summary>
     private IEnumerable<LightPauseChoice> Lines()
     {
         bool apart = false;

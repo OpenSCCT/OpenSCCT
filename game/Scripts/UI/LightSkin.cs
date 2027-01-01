@@ -3,13 +3,10 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The "In the light" clothes for ordinary controls (docs/MENUS.md). Options keeps its lists, sliders and boxes with
-/// everything they do and only changes how they are drawn.
-/// </summary>
+/// <summary>The "In the light" style for ordinary controls (docs/MENUS.md).</summary>
 internal static class LightSkin
 {
-    /// <summary>On a list that Left and Right step through: the controller must not leave the column there.</summary>
+    /// <summary>Marks a list that Left and Right step through so the controller stays in it.</summary>
     public const string StepsMeta = "light_steps";
 
     private const int WordSize = 17, CompactWordSize = 15;
@@ -17,7 +14,7 @@ internal static class LightSkin
 
     private static readonly Theme?[] Themes = new Theme?[4];
 
-    /// <summary>The theme of a page, or of what lies on the lit row.</summary>
+    /// <summary>The theme of a page, or of controls on the lit row.</summary>
     public static Theme Theme(bool compact, bool lit = false) => Themes[(compact ? 1 : 0) + (lit ? 2 : 0)] ??= Build(compact ? CompactWordSize : WordSize, lit);
 
     private static Theme Build(int size, bool lit)
@@ -129,7 +126,7 @@ internal static class LightSkin
         return box;
     }
 
-    /// <summary>The frame of what lies over a page: lists, menus and tooltips.</summary>
+    /// <summary>The frame of lists, menus and tooltips over a page.</summary>
     public static StyleBoxFlat Framed(float margin)
     {
         StyleBoxFlat box = UiLight.Fill(UiLight.Slate, margin, margin);
@@ -138,7 +135,7 @@ internal static class LightSkin
         return box;
     }
 
-    /// <summary>A list, menu or plain button that is an item of its own: lit while it has the focus, which the mouse moves.</summary>
+    /// <summary>Styles a list, menu or button that stands alone: lit while focused or hovered.</summary>
     public static void Item(Button button, Color rest, float padding = 10f)
     {
         button.Flat = false;
@@ -168,7 +165,7 @@ internal static class LightSkin
         Popup(button);
     }
 
-    /// <summary>A button on a row. On the lit row the one in use is dark and the others are outlined.</summary>
+    /// <summary>Styles a button on a row. On the lit row the focused one is dark and the others are outlined.</summary>
     public static void Part(Button button, bool lit)
     {
         StyleBoxFlat box = !lit || button.HasFocus() ? UiLight.Fill(UiLight.Ink, 10f, 4f) : Outline(UiLight.Ink);
@@ -184,13 +181,13 @@ internal static class LightSkin
         button.AddThemeColorOverride("font_disabled_color", words with { A = 0.45f });
     }
 
-    /// <summary>Real movement of the mouse over a control, without a button held.</summary>
+    /// <summary>Runs <paramref name="moved"/> on real mouse movement without a button held.</summary>
     public static void OnMoved(Control control, Action moved) => control.GuiInput += input =>
     {
         if (input is InputEventMouseMotion { ButtonMask: 0, Relative: var by } && by != Vector2.Zero) moved();
     };
 
-    /// <summary>Left and Right choose the entry before or after.</summary>
+    /// <summary>Lets Left and Right choose the previous or next entry.</summary>
     public static void Steps(OptionButton list)
     {
         list.SetMeta(StepsMeta, true);
@@ -206,7 +203,7 @@ internal static class LightSkin
         };
     }
 
-    /// <summary>A list opened from a page that is drawn larger is as large as the page.</summary>
+    /// <summary>Scales a list with the page that opens it.</summary>
     private static void Popup(Button button)
     {
         Window? popup = button switch { OptionButton o => o.GetPopup(), MenuButton m => m.GetPopup(), ColorPickerButton c => c.GetPopup(), _ => null };
@@ -218,15 +215,15 @@ internal static class LightSkin
             if (popup.ContentScaleFactor != scale) popup.ContentScaleFactor = scale;
         }
 
-        // Before it opens: the list measures itself first.
+        // Before it opens, because the list measures itself first.
         button.FocusEntered += Fit;
         button.ButtonDown += Fit;
     }
 
-    /// <summary>The list or picker of a button on a row.</summary>
+    /// <summary>Styles the list or picker of a button on a row.</summary>
     public static void PartPopup(Button button) => Popup(button);
 
-    /// <summary>Takes the colours off a label that a shared row builder gave it.</summary>
+    /// <summary>Replaces the colours a shared row builder gave a label.</summary>
     public static void Words(Label label, Color colour, Font? font = null)
     {
         label.Modulate = Colors.White;

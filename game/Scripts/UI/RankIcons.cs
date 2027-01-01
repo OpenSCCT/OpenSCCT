@@ -8,12 +8,7 @@ using OpenScct.Net.Cosmetics;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The rank pictures (spec/additions/progression.md), drawn from SVG here so they are sharp at any size and need no
-/// built content: a level insignia per five levels (its shape and colour by tier, one to five chevrons inside), an
-/// emblem per prestige (a star with more points and a richer colour each prestige, round the trifocal goggles) and the
-/// master prestige emblem. Cached per picture and size.
-/// </summary>
+/// <summary>The rank pictures (spec/additions/progression.md), drawn from SVG. Cached per picture and size.</summary>
 public static class RankIcons
 {
     private static readonly string[] s_tierColours =
@@ -28,7 +23,7 @@ public static class RankIcons
 
     private static readonly Dictionary<(int Kind, int Index, int Size), Texture2D?> s_cache = [];
 
-    /// <summary>The picture of a rank: its prestige emblem once prestiged (the master one at the very end), else its level insignia.</summary>
+    /// <summary>A rank's picture: the prestige emblem after a prestige, else the level insignia.</summary>
     public static Texture2D? For(PlayerRank rank, int size) =>
         rank.IsNone ? null : rank.IsMaster ? Master(size) : rank.Prestige > 0 ? Prestige(rank.Prestige, size) : Level(rank.Level, size);
 
@@ -38,7 +33,7 @@ public static class RankIcons
 
     public static Texture2D? Master(int size) => Cached(2, 0, size, _ => MasterSvg());
 
-    /// <summary>The colour of a rank's emblem (for its text beside it).</summary>
+    /// <summary>The colour of a rank's emblem, for the text beside it.</summary>
     public static Color ColourOf(PlayerRank rank) => new(rank.IsMaster ? s_prestigeColours[ProgressionK.MaxPrestige]
         : rank.Prestige > 0 ? s_prestigeColours[rank.Prestige]
         : s_tierColours[Math.Clamp((rank.Level - 1) / 5, 0, s_tierColours.Length - 1)]);
@@ -118,7 +113,7 @@ public static class RankIcons
         return body.ToString();
     }
 
-    /// <summary>The trifocal goggles at the heart of every prestige emblem.</summary>
+    /// <summary>The trifocal goggles in every prestige emblem.</summary>
     private static string Goggles(string ring) =>
         $"<path d=\"M17 34 Q32 22 47 34\" fill=\"none\" stroke=\"{ring}\" stroke-width=\"2\" opacity=\"0.7\"/>" +
         string.Concat(new[] { (24.0, 33.0), (32.0, 27.5), (40.0, 33.0) }.Select(p =>
@@ -138,7 +133,7 @@ public static class RankIcons
         }
 
         body.Append(Goggles(colour));
-        // Small pips under the goggles count the prestige within its five (1-5, 6-10).
+        // Pips under the goggles count the prestige within its five (1-5, 6-10).
         int pips = (prestige - 1) % 5 + 1;
         for (int i = 0; i < pips; i++)
         {
@@ -186,7 +181,7 @@ public static class RankIcons
     }
 }
 
-/// <summary>A rank as the menus show it: the emblem, the level ("P3 · 42") and, when asked, the title under it.</summary>
+/// <summary>A rank in the menus: the emblem, the level ("P3 · 42") and optionally the title under it.</summary>
 public sealed partial class RankBadge : HBoxContainer
 {
     private readonly TextureRect _icon;
@@ -213,8 +208,8 @@ public sealed partial class RankBadge : HBoxContainer
         _icon.VisibilityChanged += () =>
         {
             if (!_icon.IsVisibleInTree()) return;
-            // Godot skips hidden items when updating sampling for a parent's scale. Refresh the inherited
-            // sampling when account data reveals this badge, so its SVG is drawn at the current pixel size.
+            // Godot skips hidden items when it updates sampling for a parent's scale. Set it again when the badge
+            // appears so its SVG is drawn at the current pixel size.
             _icon.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
             _icon.OversamplingWithScale = OversamplingWithScaleEnum.ParentNode;
         };
@@ -234,7 +229,7 @@ public sealed partial class RankBadge : HBoxContainer
         text.AddChild(_title);
     }
 
-    /// <summary>Shows a rank (hidden for none), with its title under the level when <paramref name="withTitle"/>.</summary>
+    /// <summary>Shows a rank, or nothing for none. <paramref name="withTitle"/> adds the title.</summary>
     public RankBadge Show(PlayerRank rank, bool withTitle = false, string? titleOverride = null)
     {
         Visible = !rank.IsNone;
@@ -253,10 +248,7 @@ public sealed partial class RankBadge : HBoxContainer
         return this;
     }
 
-    /// <summary>
-    /// The signed-in account's rank as the master last told this game, with the chosen title when the account has it;
-    /// none when signed out or the master has no levels.
-    /// </summary>
+    /// <summary>The signed-in account's last known rank and title. None when signed out or without levels.</summary>
     public static PlayerRank OfAccount(OpenScct.Net.Discovery.AccountInfo? info)
     {
         if (info?.Progress is not { } p)

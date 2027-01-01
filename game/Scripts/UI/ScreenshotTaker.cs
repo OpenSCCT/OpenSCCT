@@ -7,10 +7,7 @@ using OpenScctGame.Controls;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The "Take screenshot" key (Print Screen by default), in play and in menus. The picture is what is on the screen; the
-/// line that says it was saved is never in one.
-/// </summary>
+/// <summary>The "Take screenshot" key. Its "saved" notice never appears in a picture.</summary>
 public sealed partial class ScreenshotTaker : CanvasLayer
 {
     private const double NoticeSeconds = 2.5;
@@ -20,7 +17,7 @@ public sealed partial class ScreenshotTaker : CanvasLayer
 
     public static string DefaultFolder => ProjectSettings.GlobalizePath("user://screenshots");
 
-    /// <summary>Where the key saves, for tests; null is <see cref="DefaultFolder"/>.</summary>
+    /// <summary>The save folder, for tests. Null is <see cref="DefaultFolder"/>.</summary>
     internal string? Folder { get; set; }
 
     internal string? LastFile { get; private set; }
@@ -38,14 +35,14 @@ public sealed partial class ScreenshotTaker : CanvasLayer
         AddChild(_notice);
         _notice.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
         _notice.OffsetTop = 24f;
-        // Before the first round nothing has loaded the player's keys. Deferred: the settings come after this node.
+        // Before the first round nothing has loaded the keys. Deferred: the settings load after this node.
         Callable.From(Voice.VoiceInput.EnsureActions).CallDeferred();
         InputBindings.Rebound += OnRebound;
     }
 
     public override void _ExitTree() => InputBindings.Rebound -= OnRebound;
 
-    /// <summary>A running round or visit reloads its own side's keys; in the menus nobody else does.</summary>
+    /// <summary>Loads the changed keys in the menus. A running round or visit reloads its own.</summary>
     private void OnRebound(Play.Session.PlaySide side)
     {
         if (side != Play.Session.PlaySide.Spy || GetTree().CurrentScene is Play.PlayRoot) return;
@@ -61,7 +58,7 @@ public sealed partial class ScreenshotTaker : CanvasLayer
     {
         if (@event is not InputEventKey key || BindingInput.Current is not { CaptureSuspended: false } input ||
             input.Resolve(@event).Key is not { } pressed || !input.Layout.Resolve(pressed).Any(IsScreenshot)) return;
-        // A letter chosen for this is still a letter while the player types.
+        // A letter bound to this key must still type in a text field.
         if (key.Unicode != 0 && GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit) return;
         Take();
     }
@@ -82,7 +79,7 @@ public sealed partial class ScreenshotTaker : CanvasLayer
             string? file = null;
             if (GetTree().Root.GetTexture().GetImage() is { } image)
             {
-                // Compressing a large picture takes several frames' time: not on the game's thread.
+                // Off the main thread, because compressing a large picture takes several frames.
                 file = await Task.Run(() => { using (image) return Save(image, folder); });
             }
             if (!IsInstanceValid(this) || !IsInsideTree()) return;
@@ -98,7 +95,7 @@ public sealed partial class ScreenshotTaker : CanvasLayer
         }
     }
 
-    /// <summary>Writes the picture under a new name; null when that failed.</summary>
+    /// <summary>Saves the picture under a new name. Returns null on failure.</summary>
     internal static string? Save(Image image, string folder)
     {
         try

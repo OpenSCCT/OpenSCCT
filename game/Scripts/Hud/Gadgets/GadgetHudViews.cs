@@ -3,12 +3,8 @@ using System;
 namespace OpenScctGame.Hud.Gadgets;
 
 /// <summary>
-/// The gadget views of the HUD (spec/equipment/gadget-hud.md, docs/GADGETS.md): the sticky cam and camera network
-/// pages that replace the player page, the sticky cam and mine menus, the gas mask overlay and the heart sensor cone.
-/// The spy and merc binocular pages are the HUD's own (HudBinocularPages). A HUD gets them with
-/// <code>
-/// GadgetHudViews views = GadgetHudViews.Attach(hud);
-/// </code>
+/// The gadget views (spec/equipment/gadget-hud.md, docs/GADGETS.md): sticky cam and camera network pages, gadget menus,
+/// gas mask and heart sensor. Binoculars are in HudBinocularPages. Add them with <see cref="Attach"/>.
 /// </summary>
 public sealed class GadgetHudViews
 {
@@ -30,7 +26,7 @@ public sealed class GadgetHudViews
 
     public HeartSensorDriver Heart { get; } = new();
 
-    /// <summary>Adds the views to <paramref name="hud"/> (pages the UI content lacks are left out).</summary>
+    /// <summary>Adds the views to <paramref name="hud"/>, except pages the UI content lacks.</summary>
     public static GadgetHudViews Attach(HudLayer hud)
     {
         ArgumentNullException.ThrowIfNull(hud);

@@ -25,12 +25,12 @@ public partial class LobbyRoomScreen
 
     private string MapTitle(string map) => _mapCatalog is { } maps ? MapTitles.Of(maps, map) : map;
 
-    /// <summary>The setup's rules and the match settings panel that shows them.</summary>
+    /// <summary>Builds the setup's rules and the match settings panel.</summary>
     private void BuildParameters(IOnlineLobbySession session)
     {
         int? Stated(string map) => _mapCatalog?.GetCatalogEntry(map)?.StatedPlayers;
 
-        // The session's slots keep following the map while they are what following gave.
+        // The slots follow the map while they equal what the map recommends.
         Parameters = new CreateSessionModel(session.Maps, session.MapSettings, session.Setup, Stated,
             playersChosen: session.Setup.MaxPlayers != CreateSessionModel.FollowedPlayers(Stated(session.Setup.Map)));
         Parameters.LoadPlan(session.Plan ?? NoPlan, session.IsHost ? KeptRules.FromText(OnlineSettings.Current.HostKeptRules) : null);
@@ -141,7 +141,7 @@ public partial class LobbyRoomScreen
         AddChild(_randomMapDialog);
     }
 
-    /// <summary>A side's equipment as this session allows it: by the player's level, unless the session unlocks everything.</summary>
+    /// <summary>A side's equipment in this session: by the player's level unless everything is unlocked.</summary>
     private GearMenuModel? EquipmentModel(IOnlineLobbySession session, int team) => GearMenuModel.ForLobby(team, session.Setup,
         SettingsStore.Current.Loadout, OpenScctGame.Online.AccountService.Get(GetTree()).Account?.Progress?.Level ?? 1, session.SidearmsUnrestricted);
 

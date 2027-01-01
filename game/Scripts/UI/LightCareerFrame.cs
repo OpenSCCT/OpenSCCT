@@ -7,10 +7,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// What the career's pages in the "In the light" look share: the bar, the heading with its parts, the keys and the focus.
-/// The pages under Learn (<see cref="LightLearn"/>) have the same frame.
-/// </summary>
+/// <summary>The frame of the "In the light" Career and Learn pages: bar, heading, keys and focus.</summary>
 internal sealed class LightCareerFrame
 {
     private readonly MenuPage _page;
@@ -28,7 +25,7 @@ internal sealed class LightCareerFrame
         : this(page, canvas, LightTab.Career, "Career", new LightCareerHead(part, open), () => open(CareerPart.Overview), enter, keys) { }
 
     /// <param name="place">Comes before the name of the page's main part.</param>
-    /// <param name="stay">What a press on the bar's own tab does.</param>
+    /// <param name="stay">What a press on the bar's current tab does.</param>
     public LightCareerFrame(MenuPage page, Control canvas, LightTab tab, string place, LightCareerHead head, Action stay, Action enter, (string Keyboard, string Pad, string Text)[] keys)
     {
         _page = page;
@@ -63,10 +60,10 @@ internal sealed class LightCareerFrame
         _main.AddChild(body);
     }
 
-    /// <summary>The page's own groups for Tab go between the heading and the keys.</summary>
+    /// <summary>The page's own Tab groups, between the heading and the keys.</summary>
     public Func<IEnumerable<(Control Entry, Control[] Parts)>> Groups { get; set; } = static () => [];
 
-    /// <summary>Fits the frame to the window. True when the page has to fit its own parts too.</summary>
+    /// <summary>Fits the frame to the window. True when the page must fit its own parts too.</summary>
     public bool Fit(Vector2 layout)
     {
         PlayRowSize size = LightSheet.SizeOf(layout);
@@ -98,7 +95,7 @@ internal sealed class LightCareerFrame
         else _enter();
     }
 
-    /// <summary>Tab goes from group to group.</summary>
+    /// <summary>Tab moves between groups.</summary>
     public void Input(InputEvent input)
     {
         _pad = LightTopBar.FromPad(input, _pad);
@@ -128,7 +125,7 @@ internal sealed class LightCareerFrame
 
     private void OnData() => _bar.Show(_data);
 
-    /// <summary>A row that says which progress is shown. A press shows the other.</summary>
+    /// <summary>A row that shows whose progress this is and switches it when pressed.</summary>
     public static LightValueRow ProgressRow(Action changed)
     {
         LightValueRow? row = null;

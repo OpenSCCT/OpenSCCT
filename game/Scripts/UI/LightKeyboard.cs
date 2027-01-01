@@ -6,10 +6,7 @@ using OpenScctGame.Controls;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// A keyboard and a mouse, drawn. Keys with a job are lighter than the others and the shown ones have the paper line. Keys
-/// have the names the key layouts use.
-/// </summary>
+/// <summary>A drawn keyboard and mouse that points out keys. Keys have the names the key layouts use.</summary>
 public partial class LightKeyboard : Control
 {
     private const float Across = 22.4f, Down = 6.5f;
@@ -26,12 +23,11 @@ public partial class LightKeyboard : Control
         Resized += QueueRedraw;
     }
 
-    /// <summary>The keys the shown action has (tests).</summary>
     internal IReadOnlyCollection<string> Shown => _shown;
 
     public static bool Has(string key) => Keys.Any(k => string.Equals(k.Key, key, StringComparison.OrdinalIgnoreCase));
 
-    /// <param name="used">Every key with a job.</param>
+    /// <param name="used">Every bound key. Drawn lighter.</param>
     /// <param name="shown">The keys to point out.</param>
     public void Show(IEnumerable<string> used, IEnumerable<string> shown)
     {
@@ -40,7 +36,7 @@ public partial class LightKeyboard : Control
         QueueRedraw();
     }
 
-    /// <summary>The keys an input needs: "Ctrl+H" has two.</summary>
+    /// <summary>The keys of an input: "Ctrl+H" has two.</summary>
     public static IEnumerable<string> Parts(string input)
     {
         if (!BindingKey.TryParse(input, out BindingKey key)) return [input];
@@ -87,7 +83,7 @@ public partial class LightKeyboard : Control
             ("", "", 1.3f), ("Up", "Up", 1f)]);
         Row(0f, 5.4f, ("Ctrl", "Ctrl", 1.5f), ("", "", 1f), ("Alt", "Alt", 1.5f), ("Space", "Space", 7f), ("Alt", "Alt", 1.5f), ("", "", 1f), ("Ctrl", "Ctrl", 1.5f),
             ("", "", 0.3f), ("Left", "Lt", 1f), ("Down", "Dn", 1f), ("Right", "Rt", 1f));
-        // The mouse: two buttons with the wheel between them, the side buttons on the body.
+        // The mouse: two buttons with the wheel between them and the side buttons.
         keys.Add(("LeftMouse", "Left", new Rect2(19.1f, 1.4f, 1.15f, 2f)));
         keys.Add(("MouseWheelUp", "+", new Rect2(20.25f, 1.4f, 0.8f, 0.6f)));
         keys.Add(("MiddleMouse", "Mid", new Rect2(20.25f, 2f, 0.8f, 0.8f)));

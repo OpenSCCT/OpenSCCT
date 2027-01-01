@@ -9,10 +9,9 @@ using OpenScctGame.Hud.Magma;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// The binocular pages of the HUD page manager (spec/hud/binoculars.md rule 1): while the spy is in s_Binoculars_Att
-/// P_BinocularsATT replaces P_HudATT, while the merc's scope is raised in s_Binoculars_Def
-/// P_BinocularsDEF replaces P_HudDEF. Reloading returns to the ordinary HUD. The native manager makes a new page
-/// object each time, so a page starts afresh when its view is entered.
+/// Picks the binocular page (spec/hud/binoculars.md rule 1): P_BinocularsATT in s_Binoculars_Att, P_BinocularsDEF while
+/// the merc's scope is raised in s_Binoculars_Def. Reloading shows the normal HUD. A page starts afresh on every entry,
+/// like the original's.
 /// </summary>
 public sealed class HudBinocularPages : IHudPageOverride
 {
@@ -55,9 +54,8 @@ public sealed class HudBinocularPages : IHudPageOverride
     }
 
     /// <summary>
-    /// The merc's aim point (SHud s_H_Binoculars_Def.PostRender, rule 11): the point 1000 uu out along
-    /// MyDesiredRotation projected to the 640 x 480 canvas, clamped to the middle half of the width and the middle
-    /// 60 percent of the height.
+    /// The merc's aim point (SHud s_H_Binoculars_Def.PostRender, rule 11): 1000 uu along MyDesiredRotation on the 640 x
+    /// 480 canvas, clamped to the middle half of its width and 60 percent of its height.
     /// </summary>
     [Uc("SBase.SHud.s_H_Binoculars_Def.PostRender", Sha1 = "d36ad5cbc38bdc5bc05f36519bc719ef99ed0bb7")]
     [PortOf("uc:SBase.SHud:s_H_Binoculars_Def.PostRender", Spec = "spec/hud/binoculars.md#rules")]
@@ -79,10 +77,8 @@ public sealed class HudBinocularPages : IHudPageOverride
 }
 
 /// <summary>
-/// The merc's scope aim point (the point <see cref="HudK.BinocularAimDistance"/> out along MyDesiredRotation from the
-/// eye, as <see cref="HudSimReader"/> reads it) sampled after every client tick and drawn between the last two samples
-/// by the frame's interpolation alpha, so the sights move with the drawn camera instead of stepping at the 60 Hz tick
-/// against it. A jump longer than <see cref="CutDistance"/> (a respawn) is drawn at once.
+/// Smooths the scope's aim point between client ticks so the sights move with the camera and not in 60 Hz steps. A jump
+/// beyond <see cref="CutDistance"/> (a respawn) is not smoothed.
 /// </summary>
 public sealed class HudBinocularAim
 {
@@ -92,7 +88,7 @@ public sealed class HudBinocularAim
     private FVector _current;
     private int _samples;
 
-    /// <summary>After each client tick: the aim point of <paramref name="pc"/>'s pawn, or none without a pawn.</summary>
+    /// <summary>Call after each client tick. Stores the pawn's aim point, or none without a pawn.</summary>
     public void OnTick(OpenScct.Game.SBase.SPlayerController? pc)
     {
         if (pc?.Pawn is not { } pawn)
@@ -107,7 +103,7 @@ public sealed class HudBinocularAim
         _samples++;
     }
 
-    /// <summary>The aim point <paramref name="alpha"/> of the way from the previous tick's to the last one's, or null before a sample.</summary>
+    /// <summary>The aim point <paramref name="alpha"/> of the way between the last two ticks, or null.</summary>
     public FVector? At(float alpha)
     {
         if (_samples == 0)
@@ -125,7 +121,7 @@ public sealed class HudBinocularAim
     }
 }
 
-/// <summary>The parts both binocular page objects share: the fresh start, the zoom label, the speak box, key names.</summary>
+/// <summary>What both binocular pages share: reset, zoom label, speak box and key names.</summary>
 public abstract class BinocularsPage : HudPage
 {
     private readonly string _zoomArea;
@@ -140,20 +136,16 @@ public abstract class BinocularsPage : HudPage
         _shownAreas = shownAreas;
         _hiddenWidgets = hiddenWidgets;
 
-        // The spy binocular artwork fills the screen. The merc scope overrides this for circular widescreen optics.
+        // The spy's artwork fills the screen. The merc's scope overrides this.
         Renderer.StretchAll = true;
     }
 
-    /// <summary>The zoom step the labels show: trunc(fBinocularVisionFOV x 0.1), 1 at the page's creation.</summary>
+    /// <summary>The zoom step of the labels: trunc(fBinocularVisionFOV x 0.1), 1 at first.</summary>
     public int ZoomIndex { get; private set; } = 1;
 
     public MagmaNode? Zoom => Area(_zoomArea);
 
-    /// <summary>
-    /// The page object's creation (rule 2): every area at frame 0, the frame, sound and zoom areas shown and played,
-    /// the console-only texts and the unused key help hidden, the zoom label "x2" with the step recorded as 1, the
-    /// invitation icon hidden, and the key names written.
-    /// </summary>
+    /// <summary>Resets the page as on creation (rule 2): starting areas play, all else hides.</summary>
     public virtual void Enter()
     {
         foreach (MagmaNode child in Root.Children)
@@ -190,7 +182,7 @@ public abstract class BinocularsPage : HudPage
         WriteBindings();
     }
 
-    /// <summary>The zoom label of a step: 1 is "x6" (FOV 10), 2 is "x4" (FOV 20), anything else "x2" (FOV 30).</summary>
+    /// <summary>A step's zoom label: 1 is "x6" (FOV 10), 2 "x4" (FOV 20), others "x2" (FOV 30).</summary>
     [Provenance(ProvenanceKind.Decoded, "P_BinocularsATT init 0x10b35190 / P_BinocularsDEF init 0x10b33d70: strings x6, x4, x2")]
     public static string ZoomLabel(int index) => index switch
     {
@@ -202,7 +194,7 @@ public abstract class BinocularsPage : HudPage
     /// <summary>The zoom step of a field of view.</summary>
     public static int ZoomIndexOf(float fov) => (int)(fov * 0.1f);
 
-    /// <summary>Rule 3: on a change of step the label changes; the page reacts through <see cref="OnZoom"/>.</summary>
+    /// <summary>Changes the zoom label and calls <see cref="OnZoom"/> on a new step (rule 3).</summary>
     protected void DriveZoom(HudSnapshot s)
     {
         int index = ZoomIndexOf(s.Binoculars.Fov);
@@ -218,10 +210,7 @@ public abstract class BinocularsPage : HudPage
 
     protected abstract void OnZoom(int index, int previous);
 
-    /// <summary>
-    /// The speak box (rule 7): while the controller has a voice chat target the box shows "Hack"; when it was hidden
-    /// it is shown, rewound and played. Without a target a shown box hides.
-    /// </summary>
+    /// <summary>Shows "Hack" while the controller has a voice chat target (rule 7).</summary>
     protected void DriveSpeak(HudSnapshot s, string textWidget)
     {
         MagmaNode? speak = Area("Speak");
@@ -244,7 +233,7 @@ public abstract class BinocularsPage : HudPage
         }
     }
 
-    /// <summary>The name of the key bound to <paramref name="command"/>: the layout's, or the stock one without a layout.</summary>
+    /// <summary>The name of the key bound to <paramref name="command"/>, or the stock key without a layout.</summary>
     protected string KeyName(string command, string stockKey)
     {
         if (Options.KeyName is { } name)
@@ -255,14 +244,14 @@ public abstract class BinocularsPage : HudPage
         return Assets.KeyDisplayName(stockKey);
     }
 
-    /// <summary>"Zoom In / Zoom Out:" takes the wheel keys as "%s / %s" (rule 6).</summary>
+    /// <summary>The wheel keys as "%s / %s" for "Zoom In / Zoom Out:" (rule 6).</summary>
     protected string ZoomKeys() =>
         string.Create(CultureInfo.InvariantCulture, $"{KeyName("WheelUp", "MouseWheelUp")} / {KeyName("WheelDown", "MouseWheelDown")}");
 
-    /// <summary>Writes the key help texts (the page's bindings function, run at creation and when the keys change).</summary>
+    /// <summary>Writes the key help, on creation and when the keys change.</summary>
     protected abstract void WriteBindings();
 
-    /// <summary>The home rect of a widget of <paramref name="node"/> (its first key).</summary>
+    /// <summary>A widget's original rect (its first key).</summary>
     protected static Rect4 Home(MagmaNode node, string widget)
     {
         int i = node.Area.WidgetIndex(widget);
@@ -271,15 +260,14 @@ public abstract class BinocularsPage : HudPage
 }
 
 /// <summary>
-/// P_BinocularsATT, the spy's binocular view (spec/hud/binoculars.md rules 2 to 7): the goggle frame, the sound
-/// meter, the zoom scale with its label and marker, the key help, the Hack prompt, and on the canvas the objective
-/// markers of <see cref="HudBinocularMarkers"/>.
+/// P_BinocularsATT, the spy's binoculars (spec/hud/binoculars.md rules 2 to 7), with the objective markers of
+/// <see cref="HudBinocularMarkers"/> on top.
 /// </summary>
 public sealed class SpyBinocularsPage : BinocularsPage
 {
     public const string PageName = "P_BinocularsATT";
 
-    /// <summary>How far the zoom marker moves from its home for x6 (right) and x2 (left).</summary>
+    /// <summary>How far the zoom marker moves for x6 (right) and x2 (left).</summary>
     [Provenance(ProvenanceKind.Decoded, "P_BinocularsATT init 0x10b35190: zoomInside x + 0x23 and x - 0x23")]
     public const float ZoomMarkerStep = 35f;
 
@@ -296,7 +284,7 @@ public sealed class SpyBinocularsPage : BinocularsPage
     /// <summary>The objective markers drawn over the page.</summary>
     public HudBinocularMarkers Markers { get; } = new();
 
-    /// <summary>World point to screen pixels, for the markers.</summary>
+    /// <summary>Projects a world point to screen pixels for the markers.</summary>
     public Func<FVector, Vector2?>? Projector { get; set; }
 
     protected override void Drive(HudSnapshot s, float dt)
@@ -337,7 +325,7 @@ public sealed class SpyBinocularsPage : BinocularsPage
         SetText(zoom, "PCtextZoomAtt3Binding", KeyName("bSpecialsChat", "H"));
     }
 
-    /// <summary><c>SHud s_H_Binoculars_Att.PostRender</c>: the binocular markers while Enhanced Reality is on (rule 12).</summary>
+    /// <summary>Draws the markers while Enhanced Reality is on (rule 12).</summary>
     [Uc("SBase.SHud.s_H_Binoculars_Att.PostRender", Sha1 = "ec4f239b9d4ed6ce15b4e2d91daaddcc4c4eb1b2")]
     [PortOf("uc:SBase.SHud:s_H_Binoculars_Att.PostRender", Spec = "spec/hud/binoculars.md#rules")]
     protected override void DrawCanvas(Vector2 screen, HudSnapshot s)
@@ -349,16 +337,12 @@ public sealed class SpyBinocularsPage : BinocularsPage
     }
 }
 
-/// <summary>
-/// P_BinocularsDEF, the merc's rifle scope (spec/hud/binoculars.md rules 2, 3 and 8 to 11): the scope rings that
-/// close or open on a zoom step, the sights and axes at the aim point, the breath gauge, the range finder, the zoom
-/// label, the key help, the reticle message and the alert box.
-/// </summary>
+/// <summary>P_BinocularsDEF, the merc's rifle scope (spec/hud/binoculars.md rules 2, 3 and 8 to 11).</summary>
 public sealed class MercBinocularsPage : BinocularsPage
 {
     public const string PageName = "P_BinocularsDEF";
 
-    /// <summary>The frame's zoom-in animation (frames 10 to 19) and zoom-out animation (20 to 29).</summary>
+    /// <summary>The frame's zoom-in (10 to 19) and zoom-out (20 to 29) animations.</summary>
     [Provenance(ProvenanceKind.Decoded, "P_BinocularsDEF update 0x10b342c0: SetTime(frame x 10) zooming in, x 20 zooming out, then Play")]
     public const int ZoomInFrame = 10;
 
@@ -384,14 +368,13 @@ public sealed class MercBinocularsPage : BinocularsPage
         : base(assets, PageName, options, "ZoomDef", ["frame", "ZoomDef", "Reload", "Speak"],
             ["IconZoomUp", "IconZoomDown", "textZoomDef1", "textZoomDef2", "textZoomDef3", "PCtextZoomDef4", "PCtextZoomDef4Binding"])
     {
-        // Keep the centred 4:3 optics and text at height-based scale. The renderer extends border quads
-        // (the tint and axes) to the viewport edges; the explicit legacy StretchHud option still applies.
+        // Keep the optics and text at 4:3. The renderer extends the tint and axes to the screen edges.
         Renderer.StretchAll = false;
     }
 
     public override HudSide Side => HudSide.Merc;
 
-    /// <summary>The frame of the breath gauge last set.</summary>
+    /// <summary>The breath gauge's last frame.</summary>
     public int BreathFrame { get; private set; }
 
     public override void Enter()
@@ -453,7 +436,7 @@ public sealed class MercBinocularsPage : BinocularsPage
         }
     }
 
-    /// <summary>Rule 9: "%02i.%02i" of the whole distance units and the uu left over.</summary>
+    /// <summary>Rule 9: "%02i.%02i" of the whole distance units and the remaining uu.</summary>
     [Provenance(ProvenanceKind.Decoded, "P_BinocularsDEF update 0x10b342c0: a = trunc(d x fDistanceUnit), b = trunc(d - a / fDistanceUnit)")]
     public static string DistanceText(float d, float unit)
     {
@@ -483,10 +466,7 @@ public sealed class MercBinocularsPage : BinocularsPage
         SetText(zoom, "PCtextZoomDef4Binding", KeyName("bSpecialsChat", "H"));
     }
 
-    /// <summary>
-    /// The reticle message (rule 10): shown while SHud.ReticuleMessage lasts, moved by the aim point's offset from
-    /// the page centre.
-    /// </summary>
+    /// <summary>The reticle message (rule 10), which moves with the aim point.</summary>
     private void DriveReticleMessage(HudSnapshot s, Vector2 spot)
     {
         if (Area("Reload") is not { } reload)
@@ -507,7 +487,7 @@ public sealed class MercBinocularsPage : BinocularsPage
         SetText(reload, "messageReticule", s.ReticleMessage);
     }
 
-    /// <summary>The alert box as on the merc page (spec/hud/merc-reticle.md rule 13; its trigger here is inferred).</summary>
+    /// <summary>The alert box (spec/hud/merc-reticle.md rule 13). Its trigger is inferred.</summary>
     private void DriveAlert(bool alert)
     {
         MagmaNode? box = Area("Alert");
@@ -525,10 +505,9 @@ public sealed class MercBinocularsPage : BinocularsPage
 }
 
 /// <summary>
-/// The spy's objective markers inside the binoculars (<c>SHud.DrawObjectivesBinocularsAtt</c>, spec/hud/binoculars.md
-/// rules 12 to 17), drawn on the 640 x 480 SHud canvas stretched over the screen: the trigger nearest the reticle
-/// gets the lock panel with its name, distance and lock hint; the others an icon with pulsing brackets; triggers off
-/// the screen an arrow on its edge.
+/// The objective markers in the spy's binoculars (<c>SHud.DrawObjectivesBinocularsAtt</c>, spec/hud/binoculars.md rules
+/// 12 to 17). The trigger nearest the reticle gets the lock panel, others an icon with brackets. Triggers off the
+/// screen get an arrow at its edge.
 /// </summary>
 public sealed class HudBinocularMarkers
 {
@@ -540,7 +519,7 @@ public sealed class HudBinocularMarkers
     [Provenance(ProvenanceKind.Decoded, "SHud s_H_Binoculars_Att.PostRender: DrawObjectivesBinocularsAtt(C, ClipX * 0.46, ClipY * 0.45)")]
     public static readonly Vector2 Target = new(MagmaRenderer.PageWidth * 0.46f, MagmaRenderer.PageHeight * 0.45f);
 
-    /// <summary>Margins: half the arrow texture plus 52 and 51 canvas units (Att_Arrow is 32 x 32).</summary>
+    /// <summary>Margins: half the arrow (Att_Arrow is 32 x 32) plus 52 and 51 canvas units.</summary>
     [Provenance(ProvenanceKind.Decoded, "DrawObjectivesBinocularsAtt 0x10a90f70: USize * 0.5 + 52, VSize * 0.5 + 51")]
     public static readonly Vector2 Margin = new(16f + 52f, 16f + 51f);
 
@@ -550,7 +529,7 @@ public sealed class HudBinocularMarkers
     [Provenance(ProvenanceKind.Decoded, "DrawObjectivesBinocularsAtt 0x10a90f70: panel tile (0, 64, 128, 64) at (sx - 73, sy - 43), 300 x 60")]
     public static readonly Rect2 PanelTile = new(0f, 64f, 128f, 64f);
 
-    /// <summary>Canvas text height of C.TinyFont (not decoded; the ER labels' height).</summary>
+    /// <summary>The text height of C.TinyFont. Not decoded, taken from the Enhanced Reality labels.</summary>
     [Provenance(ProvenanceKind.Estimated, "C.TinyFont height not decoded; the Enhanced Reality labels use 13 canvas units")]
     public const float TextHeight = 13f;
 
@@ -562,23 +541,23 @@ public sealed class HudBinocularMarkers
 
     public static readonly Color Idle = HudK.CanvasColour(100, 123, 92);
 
-    /// <summary>The canvas colour the panel and the brackets draw with: 128 grey, doubled.</summary>
+    /// <summary>The colour of the panel and brackets: 128 grey, doubled.</summary>
     [Provenance(ProvenanceKind.Estimated, "DrawObjectivesBinocularsAtt: the brackets set 128 grey; the panel keeps the colour left by the previous draw")]
     public static readonly Color Grey = HudK.CanvasColour(128, 128, 128);
 
-    /// <summary>World point to screen pixels; null behind the camera.</summary>
+    /// <summary>Projects a world point to screen pixels. Null behind the camera.</summary>
     public Func<FVector, Vector2?>? Projector { get; set; }
 
-    /// <summary>The name of the Use key, for the hint's <c>\USE</c> token (the game expands it to the key name).</summary>
+    /// <summary>The Use key's name, for <c>\USE</c> in the hint.</summary>
     public string UseKey { get; set; } = "";
 
-    /// <summary>The key token of the lock hints.</summary>
+    /// <summary>The key token in the lock hints.</summary>
     [Provenance(ProvenanceKind.Decoded, "SBase.int SHud BinocularsAttLock / BinocularAttLocked: \\USE")]
     public const string UseToken = @"\USE";
 
     public MagmaDrawList DrawList { get; } = new();
 
-    /// <summary>The name the lock panel showed in the last draw (the trigger Use would lock), or null.</summary>
+    /// <summary>The name in the lock panel, which Use would lock, or null.</summary>
     public string? Candidate { get; private set; }
 
     [UcNative("ASHud::execDrawObjectivesBinocularsAtt", Exe = 0x10a90f70)]
@@ -608,7 +587,7 @@ public sealed class HudBinocularMarkers
             Color colour = t.Triggering ? Triggering : t.Locked ? Locked : Idle;
             if (Projector(t.Location) is not { } px)
             {
-                // Behind the view: the original pushes the arrow to the opposite edge; the projector gives no point.
+                // The original shows an arrow at the opposite edge. Here the projector gives no point.
                 continue;
             }
 
@@ -649,7 +628,7 @@ public sealed class HudBinocularMarkers
         }
     }
 
-    /// <summary>The panel's second line: "%.0f %s / %i %%" with a capture percent, else "%.0f %s" (disks and drop zones).</summary>
+    /// <summary>The panel's second line: "%.0f %s / %i %%", or "%.0f %s" for disks and drop zones.</summary>
     [Provenance(ProvenanceKind.Decoded, "DrawObjectivesBinocularsAtt 0x10a90f70: \"%.0f %s / %i %%\" and \"%.0f %s\"")]
     public static string LockDistance(HudBinocularTarget t, float d, float scale, string unit)
     {
@@ -676,7 +655,7 @@ public sealed class HudBinocularMarkers
         });
     }
 
-    /// <summary>The arrow (it points down in its texture) turned by <paramref name="angle"/> about its centre.</summary>
+    /// <summary>The arrow, which points down in its texture, turned by <paramref name="angle"/>.</summary>
     private void Arrow(string path, Vector2 centre, float angle, Vector2 k, Color colour)
     {
         float c = MathF.Cos(angle), s = MathF.Sin(angle);
@@ -705,7 +684,7 @@ public sealed class HudBinocularMarkers
             MagmaAlign.Left, colour, new Color(0f, 0f, 0f, 0f)));
     }
 
-    /// <summary>The marker list as text, for tests.</summary>
+    /// <summary>The marker list for tests.</summary>
     public IEnumerable<string> Paths()
     {
         foreach (MagmaDrawItem i in DrawList.Items)

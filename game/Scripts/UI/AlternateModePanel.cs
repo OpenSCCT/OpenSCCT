@@ -11,10 +11,7 @@ namespace OpenScctGame.UI;
 
 /// <summary>
 /// Enhanced 4.0's Alternate Mode page (GUI.AlternateModeSettings; spec/game/lobby-and-match-creation.md "Alternate
-/// Mode"; docs/MENUS.md): the spies' abilities, their gadget options and "Number of gadgets" on the left, the mercs'
-/// on the right, and the cinematic camera. The host edits it (from Create Session, or the lobby's "Alternate" button)
-/// and OK hands the values back; for everyone else it is read only. "Number of gadgets" is 0 to 4, and no more than
-/// the gadgets left allowed when four or fewer are.
+/// Mode"). Only the host can change it. "Number of gadgets" never exceeds the gadgets still allowed.
 /// </summary>
 public partial class AlternateModePanel : Control
 {
@@ -29,7 +26,7 @@ public partial class AlternateModePanel : Control
     private Control? _previousFocus;
 
     /// <param name="rules">The values the page opens with.</param>
-    /// <param name="editable">The host may change them (OK then gives them back through <paramref name="ok"/>).</param>
+    /// <param name="editable">Whether they can be changed. OK then passes them to <paramref name="ok"/>.</param>
     public AlternateModePanel(AlternateRules rules, bool editable, Action<AlternateRules>? ok)
     {
         _rules = rules;
@@ -62,7 +59,7 @@ public partial class AlternateModePanel : Control
         if (IsInstanceValid(_previousFocus) && _previousFocus!.IsVisibleInTree()) _previousFocus.GrabFocus();
     }
 
-    /// <summary>Shows other values (a client's page follows the host's setup).</summary>
+    /// <summary>Shows other values. A client's page follows the host's setup.</summary>
     public void ShowRules(AlternateRules rules)
     {
         _rules = rules;

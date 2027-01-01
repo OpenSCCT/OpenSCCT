@@ -8,10 +8,7 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The map playlist (docs/MENUS.md): the maps in their order at the left, the chosen one's mode and place at the right. It
-/// opens over Create a session and over the lobby's Match rules. Nothing changes until Save playlist.
-/// </summary>
+/// <summary>The map playlist (docs/MENUS.md). Nothing changes until Save playlist.</summary>
 public sealed partial class PlaylistPanel : BotDialog
 {
     private readonly PlaylistEditModel _model;
@@ -39,7 +36,7 @@ public sealed partial class PlaylistPanel : BotDialog
         (_maps, _installed, _mode, _saved) = (maps, installed, mode, saved);
     }
 
-    /// <summary>The list as it is edited (tests).</summary>
+    /// <summary>The edited list, for tests.</summary>
     internal PlaylistEditModel Model => _model;
 
     protected override Vector2 LightSize => new(1180f, 740f);
@@ -175,7 +172,7 @@ public sealed partial class PlaylistPanel : BotDialog
         if (listed) _rows[_model.Selected].GrabFocus();
     }
 
-    /// <summary>The first press chooses a map, the second goes on to its mode.</summary>
+    /// <summary>The first press chooses a map. Pressing it again goes to its mode.</summary>
     private void Press(int at)
     {
         if (at == _model.Selected) _modes!.Current?.GrabFocus();
@@ -197,7 +194,7 @@ public sealed partial class PlaylistPanel : BotDialog
     }
 }
 
-/// <summary>Adds maps to the playlist: the ready-made playlists first, then every installed map. It stays open for more.</summary>
+/// <summary>Adds maps to the playlist: ready-made ones first, every installed map after them.</summary>
 public sealed partial class PlaylistAddDialog(PlaylistEditModel model, MapCatalog maps, IReadOnlyList<(string Id, string Title)> installed, EGameMode mode) : BotDialog("AddToPlaylist", "Add maps")
 {
     protected override Vector2 LightSize => new(860f, 700f);

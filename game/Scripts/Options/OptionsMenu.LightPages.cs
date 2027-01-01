@@ -9,8 +9,8 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Options;
 
-// The settings lists, the bindings and the questions of the "In the light" Options. The controls, their callbacks and what
-// a search or a category shows come from OptionsMenu.SettingsBrowser.cs and OptionsMenu.Bindings.cs.
+// Builds the "In the light" rows. Controls and callbacks come from OptionsMenu.SettingsBrowser.cs and
+// OptionsMenu.Bindings.cs.
 public partial class OptionsMenu
 {
     private const float LightMoreWidth = 38f;
@@ -18,7 +18,7 @@ public partial class OptionsMenu
     [GeneratedRegex(", (and|or|so|but|then|yet) ")]
     private static partial Regex CommaAndWord();
 
-    /// <summary>A setting's words with this look's names for the pages.</summary>
+    /// <summary>A setting's text with this look's page names.</summary>
     private static string LightWords(string text)
     {
         foreach ((string from, string to) in new[]
@@ -64,7 +64,7 @@ public partial class OptionsMenu
         {
             Page = root, Toolbar = toolbar, Search = search, Body = new BoxContainer { Name = "SettingsBody", SizeFlagsVertical = SizeFlags.ExpandFill },
             List = new LightScroll("SettingsList", rows) { SizeFlagsHorizontal = SizeFlags.ExpandFill },
-            // The crosshair is always in sight while it is changed.
+            // The crosshair stays visible while it is edited.
             Help = new LightHelp { Picture = identity == "Crosshair" ? new CrosshairPreview(() => _edit.Crosshair) { Name = "Preview" } : null },
         };
         _lightPages[root] = page;
@@ -156,7 +156,7 @@ public partial class OptionsMenu
         row.AddThemeConstantOverride("separation", whole ? 6 : 14);
         if (label.HasMeta("options_summary"))
         {
-            // What a row does, when its name alone does not say it.
+            // A row's help, when its name is not enough.
             var words = new VBoxContainer { Name = "SettingWords", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
             words.AddThemeConstantOverride("separation", 0);
             words.AddChild(label);
@@ -167,13 +167,13 @@ public partial class OptionsMenu
         }
         else row.AddChild(label);
 
-        // A size of one's own is typed under the list of sizes.
+        // A custom size is typed under the list of sizes.
         bool under = !whole && cells[2] is LineEdit;
         var input = new BoxContainer { Name = "SettingInput", Vertical = under, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.15f, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         input.AddThemeConstantOverride("separation", under ? 4 : 10);
         foreach (Control control in whole ? cells : cells.Skip(1))
         {
-            // The room a row keeps free at its end.
+            // A spacer, which this layout does not need.
             if (control.GetType() == typeof(Control))
             {
                 control.Free();
@@ -191,7 +191,7 @@ public partial class OptionsMenu
             }
 
             if (control is Button button and not CheckBox and not ColorPickerButton) button.ClipText = main;
-            // The words are beside the settings already.
+            // The help beside the settings already says this.
             if (main) control.TooltipText = "";
             input.AddChild(control);
         }
@@ -298,7 +298,7 @@ public partial class OptionsMenu
                 part.TooltipText = slot ? "Right-click for actions. Delete clears the input under the pointer." : "";
                 if (part is not OptionButton and not MenuButton)
                 {
-                    // A long action or a combination of buttons takes a second line.
+                    // A long action or combination wraps to a second line.
                     part.ClipText = false;
                     part.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                     part.AddThemeConstantOverride("line_spacing", -4);
@@ -325,7 +325,7 @@ public partial class OptionsMenu
         float tall = compact ? 32f : wide ? 46f : 38f, behaviour = compact ? 92f : wide ? 128f : 100f, slot = compact ? 98f : wide ? 150f : 112f;
         foreach (HBoxContainer row in editor.Rows.GetChildren().OfType<HBoxContainer>())
         {
-            // The action, how it acts, its two keys and the menu for more.
+            // The action, its mode, its two keys and the menu.
             Control[] parts = [.. row.GetChildren().OfType<Control>()];
             for (int i = 0; i < parts.Length; i++)
                 parts[i].CustomMinimumSize = new Vector2(i == 0 ? 0f : i == 1 ? behaviour : i == parts.Length - 1 ? LightMoreWidth : slot, tall);

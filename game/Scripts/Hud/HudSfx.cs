@@ -8,10 +8,8 @@ using OpenScctGame.Hud.Magma;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// The HUD's eight screen-effect slots (spec/hud/screen-effects.md rules 1 to 8): colour washes over the view (black,
-/// red, grey, the knock-out screen) and the two render factors the slots drive (cross-eye blur, flash after-image).
-/// This is the HUD side of SHud.AddVisualSfx, SfxForceSlot and ProcessSFX; the simulation's notifications feed it
-/// (<see cref="HudEffects"/>). It never writes simulation state.
+/// The HUD's eight screen-effect slots (SHud.AddVisualSfx, SfxForceSlot and ProcessSFX; spec/hud/screen-effects.md
+/// rules 1 to 8): colour washes, cross-eye blur and the flash after-image. Fed by <see cref="HudEffects"/>.
 /// </summary>
 public sealed class HudSfx
 {
@@ -23,11 +21,11 @@ public sealed class HudSfx
     [Provenance(ProvenanceKind.Decoded, "AddVisualSfx helper game 0x10a92690: StartValue -10000 keeps the current value")]
     public const float KeepCurrent = -10000f;
 
-    /// <summary>Type 4's colour (90, 0, 0) through the canvas (<see cref="HudK.CanvasColour"/>).</summary>
+    /// <summary>Type 4's colour (90, 0, 0), doubled by the canvas (<see cref="HudK.CanvasColour"/>).</summary>
     [Provenance(ProvenanceKind.Decoded, "ProcessSFX game 0x10a91e90: type 4 draws 0x5a0000 (90, 0, 0)")]
     public static readonly Color Red = HudK.CanvasColour(90, 0, 0);
 
-    /// <summary>Type 5's colour (128, 128, 128) through the canvas: white.</summary>
+    /// <summary>Type 5's colour (128, 128, 128), doubled by the canvas: white.</summary>
     [Provenance(ProvenanceKind.Decoded, "ProcessSFX game 0x10a91e90: type 5 draws 0x808080")]
     public static readonly Color Grey = HudK.CanvasColour(128, 128, 128);
 
@@ -41,13 +39,13 @@ public sealed class HudSfx
     private readonly bool[] _kill = new bool[Slots];
     private int _forcedSlot = -1;
 
-    /// <summary>PlayerController.CrossEyedFactor as the slots set it (the render's double vision, 0..1).</summary>
+    /// <summary>PlayerController.CrossEyedFactor: double vision, 0..1.</summary>
     public float CrossEyedFactor { get; private set; }
 
-    /// <summary>PlayerController.RemanenceBlendFactor as the slots set it (the flash-bang after-image, 0..1).</summary>
+    /// <summary>PlayerController.RemanenceBlendFactor: the flash after-image, 0..1.</summary>
     public float RemanenceBlendFactor { get; private set; }
 
-    /// <summary>A knock-out slot is running (the HUD hides while it is dark).</summary>
+    /// <summary>Whether a knock-out slot is running.</summary>
     public bool Sleeping => Find(SFXType.SFXT_TextureColorSleep) >= 0;
 
     public SFXType TypeOf(int slot) => _type[slot];
@@ -57,12 +55,12 @@ public sealed class HudSfx
     /// <summary>The first slot of <paramref name="type"/>, or -1.</summary>
     public int Find(SFXType type) => Array.IndexOf(_type, type);
 
-    /// <summary>SHud.SfxForceSlot: the next effect goes to slot <paramref name="slot"/>.</summary>
+    /// <summary>SHud.SfxForceSlot: the next effect uses this slot.</summary>
     [UcNative("ASHud::execSfxForceSlot", Exe = 0x10a92640, Editor = 0x111be6f0)]
     [PortOf("nat:SBase.SHud.SfxForceSlot", Spec = "spec/hud/screen-effects.md#rules")]
     public void SfxForceSlot(int slot) => _forcedSlot = slot;
 
-    /// <summary>SHud.AddVisualSfx (rules 1 to 4); false when no slot was free.</summary>
+    /// <summary>SHud.AddVisualSfx (rules 1 to 4). False when no slot was free.</summary>
     [UcNative("ASHud::execAddVisualSfx", Exe = 0x10a92940, Editor = 0x111bea90)]
     [PortOf("nat:SBase.SHud.AddVisualSfx", Spec = "spec/hud/screen-effects.md#rules")]
     public bool AddVisualSfx(SFXType type, float startValue, float endValue, float duration, SFXAttenuation evolution, float now,
@@ -113,10 +111,7 @@ public sealed class HudSfx
         return true;
     }
 
-    /// <summary>
-    /// SHud.ProcessSFX (rules 5 and 6) without drawing: updates every slot's value and the render factors for the
-    /// time <paramref name="now"/>, and ends finished slots.
-    /// </summary>
+    /// <summary>SHud.ProcessSFX without drawing (rules 5 and 6): updates the slots and ends finished ones.</summary>
     [UcNative("ASHud::execProcessSFX", Exe = 0x10a91e90, Editor = 0x111c48d0)]
     [PortOf("nat:SBase.SHud.ProcessSFX", Spec = "spec/hud/screen-effects.md#rules")]
     public void Process(float now)
@@ -173,7 +168,7 @@ public sealed class HudSfx
         }
     }
 
-    /// <summary>Ends every knock-out slot at once (the pawn died or the match ended, rule 8).</summary>
+    /// <summary>Ends every knock-out (the pawn died or the match ended, rule 8).</summary>
     public void EndSleep()
     {
         for (int i = 0; i < Slots; i++)
@@ -186,7 +181,7 @@ public sealed class HudSfx
         }
     }
 
-    /// <summary>Clears every slot (a new HUD).</summary>
+    /// <summary>Clears every slot.</summary>
     public void Reset()
     {
         Array.Clear(_type);
@@ -196,10 +191,7 @@ public sealed class HudSfx
         RemanenceBlendFactor = 0f;
     }
 
-    /// <summary>
-    /// The washes of the running slots as full-screen quads (texture <paramref name="white"/>, a white region of the
-    /// HUD atlas), and the knock-out text at full black. Slot order, as ProcessSFX draws.
-    /// </summary>
+    /// <summary>Draws the running slots in order as full-screen quads and the knock-out text at full black.</summary>
     public void Draw(MagmaDrawList into, Vector2 screen, WhiteRegion white, string sleepingText, int sleepSeconds)
     {
         ArgumentNullException.ThrowIfNull(into);
@@ -239,10 +231,9 @@ public sealed class HudSfx
     }
 }
 
-/// <summary>A white region of a HUD atlas, for solid quads (washes, panels).</summary>
+/// <summary>A white spot of a HUD atlas, for solid quads.</summary>
 public readonly record struct WhiteRegion(string Package, string Texture, Vector2 Uv)
 {
-    /// <summary>A solid quad from <paramref name="topLeft"/> of <paramref name="size"/> pixels.</summary>
     public MagmaDrawItem Quad(string path, Vector2 topLeft, Vector2 size, Color colour) => new()
     {
         Path = path,
@@ -254,7 +245,7 @@ public readonly record struct WhiteRegion(string Package, string Texture, Vector
         Colors = [colour, colour, colour, colour],
     };
 
-    /// <summary>The centre of the HUD package's <c>Blanc_opak</c> material (solid white), or null when it is missing.</summary>
+    /// <summary>The centre of the HUD package's <c>Blanc_opak</c> material, or null when it is missing.</summary>
     public static WhiteRegion? Find(HudAssets assets)
     {
         ArgumentNullException.ThrowIfNull(assets);

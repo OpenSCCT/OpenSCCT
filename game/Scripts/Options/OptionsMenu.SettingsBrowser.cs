@@ -10,7 +10,7 @@ public partial class OptionsMenu
 {
     private readonly Dictionary<string, (int Category, string Search)> _settingsBrowsing = new();
 
-    /// <summary>Add an entire custom editor as one searchable entry in the current category.</summary>
+    /// <summary>Adds a whole custom editor as one searchable entry.</summary>
     private static void SettingsPanel(GridContainer grid, string key, string label, string description, Control content)
     {
         content.SetMeta("options_panel", true);
@@ -20,7 +20,7 @@ public partial class OptionsMenu
         grid.AddChild(content);
     }
 
-    /// <summary>Give existing controls a common browser while retaining their draft callbacks and live state.</summary>
+    /// <summary>Puts existing controls into a searchable browser. Their callbacks and state stay.</summary>
     private Control CreateSettingsEditor(string name, GridContainer source, string? stateKey = null, Control? toolbarAction = null)
     {
         string identity = stateKey ?? name;

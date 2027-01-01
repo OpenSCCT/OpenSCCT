@@ -5,23 +5,20 @@ using System.Text.Json.Serialization;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// The Accessibility page's settings (spec/additions/accessibility.md). They change what this player sees and hears,
-/// or how a held key works. None of them reaches the simulation or another player.
-/// </summary>
+/// <summary>The Accessibility settings (spec/additions/accessibility.md). The simulation never sees them.</summary>
 public sealed class AccessibilitySettings
 {
     public const string Original = "Original", Deuteranopia = "Deuteranopia", Protanopia = "Protanopia",
         Tritanopia = "Tritanopia", Custom = "Custom";
     public static readonly string[] TeamColourModes = [Original, Deuteranopia, Protanopia, Tritanopia, Custom];
 
-    /// <summary>The one colour blindness preset up to 0.8.175. Its colours are now those of <see cref="Deuteranopia"/>.</summary>
+    /// <summary>The only colour blindness preset up to 0.8.175. Loads as <see cref="Deuteranopia"/>.</summary>
     private const string BlueOrange = "BlueOrange";
 
     private static readonly TeamPalette s_deuteranopia = new("6EBEFF", "FFA032", "3C96FF");
-    // Red looks dark without the red cones, so the mercenaries are yellow.
+    // Red looks dark without the red cones. Mercenaries are yellow.
     private static readonly TeamPalette s_protanopia = new("5AAAFF", "FFD23C", "3C82FF");
-    // Blue mixes with green and yellow with pink, so the sides differ in red.
+    // Blue mixes with green and yellow with pink. The sides differ in red.
     private static readonly TeamPalette s_tritanopia = new("46DCE6", "FF6E8C", "1EAFC8");
 
     public const string FlashWhite = "White", FlashGrey = "DarkGrey", FlashBlack = "Black";
@@ -39,7 +36,7 @@ public sealed class AccessibilitySettings
     [JsonPropertyName("merc_colour")]
     public string MercColour { get; set; } = "FFA032";
 
-    /// <summary>A teammate marked by motion tracking and the laser's target name.</summary>
+    /// <summary>A teammate marked by motion tracking and on the laser's target name.</summary>
     [JsonPropertyName("teammate_colour")]
     public string TeammateColour { get; set; } = "3C96FF";
 
@@ -57,14 +54,14 @@ public sealed class AccessibilitySettings
     [JsonPropertyName("high_contrast_hud")]
     public bool HighContrastHud { get; set; }
 
-    /// <summary>The smallest and largest text size, in percent of the normal one.</summary>
+    /// <summary>The range of the text size, in percent.</summary>
     public const int MinTextSize = 50, MaxTextSize = 150;
 
-    /// <summary>Percent. HUD, chat and activity text use it as it is, menus as far as they still fit the window.</summary>
+    /// <summary>In percent. Menus grow only as far as they fit the window.</summary>
     [JsonPropertyName("text_size")]
     public int TextSize { get; set; } = 100;
 
-    /// <summary>The colour a flashbang fills the screen with. The time and strength never change.</summary>
+    /// <summary>The colour a flashbang fills the screen with. Its time and strength never change.</summary>
     [JsonPropertyName("flashbang_colour")]
     public string FlashbangColour { get; set; } = FlashWhite;
 
@@ -77,7 +74,7 @@ public sealed class AccessibilitySettings
     [JsonPropertyName("captions")]
     public string Captions { get; set; } = CaptionsOff;
 
-    /// <summary>An arrow beside each caption toward its sound.</summary>
+    /// <summary>An arrow beside each caption that points to its sound.</summary>
     [JsonPropertyName("caption_arrows")]
     public bool CaptionArrows { get; set; } = true;
 
@@ -94,13 +91,11 @@ public sealed class AccessibilitySettings
     [JsonPropertyName("speak_chat_speed")]
     public int SpeakChatSpeed { get; set; } = 100;
 
-    /// <summary>The held actions (<see cref="ToggleActions"/> ids) that a press switches on and the next press off.</summary>
+    /// <summary>The held actions (<see cref="ToggleActions"/> ids) that a press toggles.</summary>
     [JsonPropertyName("toggle_actions")]
     public List<string> Toggles { get; set; } = [];
 
-    /// <summary>
-    /// What a flashbang shows: the chosen colour. Reduced flashing turns the default white into dark grey.
-    /// </summary>
+    /// <summary>What a flashbang shows. Reduced flashing turns the default white into dark grey.</summary>
     [JsonIgnore]
     public string ShownFlash => FlashbangColour == FlashWhite && ReduceFlashing ? FlashGrey : FlashbangColour;
 
@@ -140,12 +135,12 @@ public sealed class AccessibilitySettings
 /// <summary>Team colours as RRGGBB.</summary>
 public readonly record struct TeamPalette(string Spy, string Merc, string Teammate);
 
-/// <summary>An action that is normally held, with the button or command it holds.</summary>
+/// <summary>An action that is normally held, with its button or command.</summary>
 public sealed record ToggleAction(string Id, string Label, string Input, bool Spy = true, bool Merc = true);
 
 public static class ToggleActions
 {
-    /// <summary>Walk, scope, first person and cloak have their own hold or toggle choice with the key bindings.</summary>
+    /// <summary>Walk, scope, first person and cloak have their own toggle setting with the key bindings.</summary>
     public static readonly IReadOnlyList<ToggleAction> All =
     [
         new("forward", "Move forward", "BT_Up"),
@@ -169,9 +164,7 @@ public static class ToggleActions
     }
 }
 
-/// <summary>
-/// The held actions that are switched on by a press. A second press switches one off, whatever key it comes from.
-/// </summary>
+/// <summary>Held actions that a press switches on. A second press from any key switches them off.</summary>
 public sealed class ToggleLatch
 {
     private readonly HashSet<string> _on = new(StringComparer.OrdinalIgnoreCase);
@@ -188,13 +181,13 @@ public sealed class ToggleLatch
         return true;
     }
 
-    /// <summary>True when it was on.</summary>
+    /// <summary>Switches an action off. True when it was on.</summary>
     public bool Release(string input) => _on.Remove(input);
 
     public void Clear() => _on.Clear();
 }
 
-/// <summary>A polled key that can be read as held or as a toggle.</summary>
+/// <summary>A polled key, read as held or as a toggle.</summary>
 public struct ToggledKey
 {
     private bool _was;

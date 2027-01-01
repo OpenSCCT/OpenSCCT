@@ -5,31 +5,23 @@ using Godot;
 namespace OpenScctGame.Options;
 
 /// <summary>
-/// Steam Input's keyboard and mouse layouts (the Steam Deck's desktop layout, used whenever the game is not started
-/// from Steam with a gamepad layout) send a key, a click or mouse movement together with the controller's own
-/// input: B also presses Escape, the triggers also click, the right stick also moves the mouse. The game reads the
-/// controller itself, so in play every such copy is a second, wrong command.
-/// <para>
-/// This spots the copies (the same controller control arriving with the same key or mouse button
-/// <see cref="PairsNeeded"/> times running, each within <see cref="PairMs"/>) and from then on drops keyboard and
-/// mouse presses and mouse movement while a controller drives the player and was used in the last
-/// <see cref="RecentMs"/>. Releases, text fields, the menus and the input the game sends itself are never dropped.
-/// </para>
-/// The node is the gate: it stays the last child of the root so its <see cref="_Input"/> runs before every other
-/// node's and a dropped event reaches nothing.
+/// Drops the keys, clicks and mouse movement that Steam Input's desktop layouts send with controller input. A layout
+/// counts as copying after the same pair came <see cref="PairsNeeded"/> times in a row within <see cref="PairMs"/>.
+/// Copies are then dropped for <see cref="RecentMs"/> after controller input in play, never releases, text fields or
+/// menus. Must stay the root's last child: its <see cref="_Input"/> then runs first.
 /// </summary>
 public partial class PadMirror : Node
 {
-    /// <summary>How close a controller press and a key or click must be to count as one press sent twice.</summary>
+    /// <summary>A controller press and a key or click this close together are one press sent twice.</summary>
     public const ulong PairMs = 60;
 
-    /// <summary>How many times running the same control must come with the same key before the copies are dropped.</summary>
+    /// <summary>How many copies in a row are needed before they are dropped.</summary>
     public const int PairsNeeded = 3;
 
-    /// <summary>How long after the last controller input the keyboard and mouse stay ignored in play.</summary>
+    /// <summary>How long the keyboard and mouse stay ignored in play after controller input.</summary>
     public const ulong RecentMs = 3000;
 
-    /// <summary>Set on every screened event: true when it is a copy to drop.</summary>
+    /// <summary>Set on every checked event. True for a copy.</summary>
     private const string Meta = "_svm_pad_mirror";
 
     private sealed class Pairing
@@ -49,10 +41,10 @@ public partial class PadMirror : Node
     private static ulong s_padAt;
     private static bool s_padSeen;
 
-    /// <summary>Steam is sending keyboard and mouse input with the controller (found in this run).</summary>
+    /// <summary>Whether Steam's copies were found in this run.</summary>
     public static bool Active { get; private set; }
 
-    /// <summary>Raised once, when the copies are first found.</summary>
+    /// <summary>Raised once, when the copies are found.</summary>
     public static event Action? Detected;
 
     public PadMirror()
@@ -61,7 +53,7 @@ public partial class PadMirror : Node
         ProcessMode = ProcessModeEnum.Always;
     }
 
-    /// <summary>The menus saw doubled presses themselves. Smoke runs never switch the filter on.</summary>
+    /// <summary>Called when the menus saw the copies. Smoke runs never turn the filter on.</summary>
     public static void Declare()
     {
         if (Active || SettingsStore.Isolated) return;
@@ -70,13 +62,10 @@ public partial class PadMirror : Node
         Detected?.Invoke();
     }
 
-    /// <summary>Input the game sends itself (a controller button's key, a menu step) is never a copy.</summary>
+    /// <summary>Marks input the game sends itself, which is never a copy.</summary>
     public static void MarkSynthetic(InputEvent input) => input.SetMeta(Meta, false);
 
-    /// <summary>
-    /// True when <paramref name="input"/> is a copy to drop. The first call for an event decides and records the
-    /// answer on it, so every later reader (and Godot's localized copies of mouse events) gets the same one.
-    /// </summary>
+    /// <summary>Whether an input is a copy to drop. Stored on the event for later readers.</summary>
     public static bool Screen(InputEvent input)
     {
         if (input.HasMeta(Meta)) return input.GetMeta(Meta).AsBool();
@@ -131,16 +120,16 @@ public partial class PadMirror : Node
         Active && s_padSeen && now - s_padAt <= RecentMs && SettingsStore.Current.Pad.Enabled &&
         GamepadInput.GameplayActive && !Typing();
 
-    /// <summary>A text field has the keys: the on-screen keyboard types into it.</summary>
+    /// <summary>Whether a text field has the keys: the on-screen keyboard types into it.</summary>
     private static bool Typing() =>
         (Engine.GetMainLoop() as SceneTree)?.Root.GuiGetFocusOwner() is LineEdit or TextEdit;
 
     private static void PadPress(string control, ulong now)
     {
         if (!s_pairs.TryGetValue(control, out Pairing? pairing)) s_pairs[control] = pairing = new Pairing();
-        // One controller shown as two devices sends each press twice: the second is the same press.
+        // One controller shown as two devices sends each press twice.
         else if (now - pairing.At <= PairMs) return;
-        // The last press of this control came alone, so its key is not a copy of it.
+        // The last press of this control came without a key. Start counting again.
         else if (!pairing.Paired) pairing.Count = 0;
         pairing.At = now;
         pairing.Paired = false;

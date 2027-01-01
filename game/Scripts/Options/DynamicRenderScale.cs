@@ -3,24 +3,19 @@ using Godot;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// The automatic render scale (auto_scale_fps): lowers the 3D resolution a step at a time while the frame rate is
-/// under the target, and raises it again when there is room, between 50% and the Render scale setting. Both renderers
-/// read the root viewport's scale; Fast resamples its frame in the pass that shows it, so a lower scale costs it
-/// nothing extra. Added under the root window at start.
-/// </summary>
+/// <summary>The automatic render scale (auto_scale_fps): from 50% up to the Render scale setting.</summary>
 public partial class DynamicRenderScale : Node
 {
     public const string NodeName = "DynamicRenderScale";
 
     public const float MinScale = 0.5f;
     private const float Step = 0.05f;
-    // The frame rate is read over windows this long; the frames just after a change (targets made again) are left out.
+    // The frame rate is measured over windows. The frames right after a change do not count.
     private const double WindowSeconds = 0.5, SettleSeconds = 0.25;
-    // Under this share of the target the scale goes down; a raise is kept only while the rate stays over it.
+    // Below this share of the target the scale drops. A raise must stay above it.
     private const double Low = 0.94;
     private const double FirstRaiseWait = 4.0, LongestRaiseWait = 60.0;
-    // A step down that gains less than this is not the GPU's doing: the scale goes back and holds for a while.
+    // A drop that gains less than this did not help: the GPU is not the limit. Undo it and wait.
     private const double LeastGain = 1.02, FloorSeconds = 15.0;
 
     private float _scale = 1f, _floor = MinScale;
@@ -34,13 +29,12 @@ public partial class DynamicRenderScale : Node
         ProcessMode = ProcessModeEnum.Always;
     }
 
-    /// <summary>The settings the target is taken from (the current ones when null).</summary>
+    /// <summary>The settings with the target. Null takes the current ones.</summary>
     public GameSettings? Settings { get; set; }
 
-    /// <summary>The scale in use.</summary>
     public float Scale => _scale;
 
-    /// <summary>Adds the node under <paramref name="parent"/> (deferred, so it works while the tree is being set up).</summary>
+    /// <summary>Adds the node under <paramref name="parent"/>, deferred because the tree may still be set up.</summary>
     public static DynamicRenderScale Attach(Node parent)
     {
         ArgumentNullException.ThrowIfNull(parent);
@@ -54,10 +48,7 @@ public partial class DynamicRenderScale : Node
         return node;
     }
 
-    /// <summary>
-    /// The frame rate the scale can be asked to hold: the target, but no more than the frame cap or, with V-Sync on,
-    /// the screen's refresh rate (the game cannot draw faster than either).
-    /// </summary>
+    /// <summary>The frame rate that can be reached: the target, limited by the frame cap and V-Sync.</summary>
     public static double Reachable(int target, int frameCap, bool vsync, double refreshHz)
     {
         double rate = target;
@@ -73,7 +64,7 @@ public partial class DynamicRenderScale : Node
         float highest = Math.Clamp(s.RenderScale, MinScale, 1f);
         if (s.AutoScaleFps <= 0)
         {
-            // Off: the setting's own scale once, then the viewport is left alone (SettingsApplier and the tools set it).
+            // Off: set the normal scale once. Then leave the viewport to SettingsApplier and the tools.
             if (_active)
             {
                 _active = false;
@@ -135,7 +126,7 @@ public partial class DynamicRenderScale : Node
             _sinceGood = 0;
             if (_raised)
             {
-                // The raise just tried did not hold: back down, and wait longer before the next try.
+                // The raise did not hold. Go back and wait longer before the next try.
                 _raised = false;
                 _raiseWait = Math.Min(LongestRaiseWait, _raiseWait * 2.0);
                 Set(_scale - Step, highest);
@@ -145,7 +136,7 @@ public partial class DynamicRenderScale : Node
 
             if (_dropped && rate < _rateBeforeDrop * LeastGain)
             {
-                // The last step down bought nothing: the processor or the cap holds the rate, not the resolution.
+                // The drop gained nothing: the processor or the cap limits the rate.
                 _dropped = false;
                 _floor = Math.Min(highest, _scale + Step);
                 _floorLeft = FloorSeconds;
@@ -157,7 +148,7 @@ public partial class DynamicRenderScale : Node
             {
                 _rateBeforeDrop = rate;
                 _dropped = true;
-                // Far under the target: two steps at once.
+                // Two steps when far under the target.
                 Set(_scale - (rate < target * 0.8 ? 2f * Step : Step), highest);
             }
 
@@ -167,14 +158,13 @@ public partial class DynamicRenderScale : Node
         _dropped = false;
         if (_raised)
         {
-            // The raise held.
             _raised = false;
             _raiseWait = FirstRaiseWait;
         }
 
         if (_scale >= highest - 0.001f) return;
         _sinceGood += WindowSeconds;
-        // With room to spare by the pixel count (an uncapped rate well over the target) the raise needs no wait.
+        // If the rate would still be high enough after the raise, do not wait.
         float next = Math.Min(highest, _scale + Step);
         bool room = rate * (_scale * _scale) / (next * next) >= target * 1.03;
         if (!room && _sinceGood < _raiseWait) return;

@@ -10,15 +10,13 @@ using OpenScctGame.Options;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The Account page: signing in with Discord through our master (the master gives a short code and a page; the game
-/// opens the page in the browser and asks every 2 s until the sign-in is done, expired or refused), picking the
-/// account's name, and the signed-in account: name, rank (level, XP, prestige, title; spec/additions/progression.md),
-/// stats and Sign out (achievements have their own page). A signed-in player's settings
-/// and key layouts follow the account (<see cref="AccountService"/>). Without a master there are no accounts.
+/// The Account page: Discord sign-in, name, rank (spec/additions/progression.md) and stats. Sign-in happens in the
+/// browser while the game polls the master every 2 s. Settings and key layouts follow the account
+/// (<see cref="AccountService"/>).
 /// </summary>
 public partial class AccountScreen : MenuPage
 {
-    /// <summary>Optional context for an account sign-in requested from elsewhere in the game.</summary>
+    /// <summary>Why another page asked the player to sign in, if one did.</summary>
     public string? Notice { get; init; }
 
     private const ulong PollIntervalMs = 2000;
@@ -32,7 +30,7 @@ public partial class AccountScreen : MenuPage
         SignedIn,
     }
 
-    // Isolated visual fixtures use the same builders without starting sign-in or changing saved settings.
+    // Lets visual tests build each view without signing in or changing saved settings.
     internal sealed record PreviewState(View View, AccountInfo? Account = null, LinkStartResponse? Link = null,
         bool ChangingName = false, bool PrestigeArmed = false, string? Status = null);
 
@@ -177,7 +175,7 @@ public partial class AccountScreen : MenuPage
 
         if (_signOut is { IsCompleted: true })
         {
-            // Best effort: whatever the master said, this PC forgets the sign-in.
+            // Forget the sign-in even if the master did not answer.
             _signOut = null;
             _service!.SignOutLocally();
             ShowView(View.SignedOut);
@@ -232,7 +230,7 @@ public partial class AccountScreen : MenuPage
     {
         if (!poll.IsCompletedSuccessfully)
         {
-            // A missed answer is not the end: ask again in 2 s, and say so.
+            // Show a missed answer and ask again in 2 s.
             ShowStatus(AccountService.ErrorOf(poll));
             return;
         }
@@ -325,7 +323,7 @@ public partial class AccountScreen : MenuPage
         ShowStatus(id is null ? "No title shown." : $"Title set: {text}. Players see it from your next join.");
     }
 
-    /// <summary>Asks the master for the prestige. Both looks only come here after the player confirmed it.</summary>
+    /// <summary>Asks the master for the prestige. Callers must have confirmed it with the player.</summary>
     private void SendPrestige()
     {
         if (Preview is not null || _prestige is not null) return;

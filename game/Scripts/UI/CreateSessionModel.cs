@@ -39,10 +39,9 @@ public enum SessionRow
     /// <summary>Bots on each side with Per Side.</summary>
     BotsPerSide,
 
-    /// <summary>How well the bots play.</summary>
     BotSkill,
 
-    /// <summary>Practice server (Reloaded, rl:net.practice): unlimited lives, quick respawns, practice commands, no stats.</summary>
+    /// <summary>Practice server (Reloaded, rl:net.practice).</summary>
     Practice,
     ResponsiveSmoke,
     SpyBots,
@@ -50,12 +49,9 @@ public enum SessionRow
 }
 
 /// <summary>
-/// The rules of Enhanced 4.0's Create Session page (Create_Match, LAN page) without Godot, so they are tested alone
-/// (spec/game/lobby-and-match-creation.md rules 1 to 9): the rows, their captions and ranges, which show in which
-/// mode, what a change of map or mode reloads, Revenge's two games, Merc Deathmatch's "Kills to Win", the disk clamps,
-/// the voice hint and the password's characters. Three rows are ours, not the original's (which has no bots in a
-/// network session): Bots (Off, Per Side, Fill Slots), Bots per Side and Bot Skill. A fourth, Practice, is Reloaded's practice server mode. The same rows make the lobby's Session Parameters, editable for the
-/// host and read only for the others. Values are a <see cref="LobbySetup"/> (what the session protocol carries).
+/// The rules of Enhanced 4.0's Create Session page (Create_Match; spec/game/lobby-and-match-creation.md rules 1 to 9),
+/// also used by the lobby's Session Parameters. The bot rows are ours. Practice is Reloaded's practice server mode. No
+/// Godot types.
 /// </summary>
 public sealed class CreateSessionModel
 {
@@ -67,12 +63,11 @@ public sealed class CreateSessionModel
     private readonly Func<string, int?>? _statedPlayers;
     private int _gamesBeforeRevenge = 1;
 
-    /// <param name="maps">The installed maps (id and title), in the order the page lists them.</param>
-    /// <param name="settings">A map's SMapSettings (its modes and their values), or null when it has none.</param>
-    /// <param name="start">The values the page opens with (the last session's, or a map's defaults).</param>
-    /// <param name="statedPlayers">The lobby size a map says it plays best at, or null when it says none.</param>
-    /// <param name="playersChosen">Whether the host picked the player slots of <paramref name="start"/>. Until the host
-    /// picks them, they follow the map: whenever it changes they become <see cref="FollowedPlayers"/> of the new map.</param>
+    /// <param name="maps">The installed maps (id and title), in the page's order.</param>
+    /// <param name="settings">A map's SMapSettings, or null.</param>
+    /// <param name="start">The values the page opens with.</param>
+    /// <param name="statedPlayers">The lobby size a map recommends, or null.</param>
+    /// <param name="playersChosen">Whether the host picked the player slots. Until then they follow the map.</param>
     public CreateSessionModel(IReadOnlyList<(string Id, string Title)> maps, Func<string, USMapSettings?> settings, LobbySetup start,
         Func<string, int?>? statedPlayers = null, bool playersChosen = true)
     {
@@ -94,27 +89,23 @@ public sealed class CreateSessionModel
         }
     }
 
-    /// <summary>The player slots a map gets while the host has not picked them: the count it states (within the page's
+    /// <summary>The player slots until the host picks them: the count the map recommends, else the default.</summary>
     /// range), else the page's default.</summary>
     public static int FollowedPlayers(int? stated) =>
         stated is { } players ? Math.Clamp(players, LobbySetup.MinMaxPlayers, LobbySetup.MaxMaxPlayers) : LobbySetup.DefaultMaxPlayers;
 
-    /// <summary>True once the host picked the player slots; until then they follow the map.</summary>
+    /// <summary>Whether the host picked the player slots. Until then they follow the map.</summary>
     public bool PlayersChosen { get; private set; }
 
-    /// <summary>The page's values.</summary>
     public LobbySetup Setup { get; private set; }
 
-    /// <summary>"Keep my rules" and the map playlist. A page that has the switch loads the host's own with <see cref="LoadPlan"/>.</summary>
+    /// <summary>"Keep my rules" and the map playlist. <see cref="LoadPlan"/> loads the host's own.</summary>
     public SessionPlan Plan { get; private set; } = new(false, HostPlaylist.Empty);
 
-    /// <summary>The rules of the modes the setup is not in, and disks this map has no room for.</summary>
+    /// <summary>The rules set for other modes and disks this map has no room for.</summary>
     public KeptRules KeptRules { get; private set; } = KeptRules.None;
 
-    /// <summary>
-    /// The maps the Choose Map arrows step through (the map list's playlist, rl:qol.lobbymaps); null, or a filter no
-    /// map passes, steps through every map.
-    /// </summary>
+    /// <summary>The maps the Choose Map arrows step through (rl:qol.lobbymaps). Null means every map.</summary>
     public Func<string, bool>? MapFilter { get; set; }
 
     /// <summary>The session password (at most 16 of the allowed characters).</summary>
@@ -127,11 +118,7 @@ public sealed class CreateSessionModel
     public static IReadOnlyList<SessionRow> Rows { get; } = Array.FindAll(Enum.GetValues<SessionRow>(),
         row => row is not SessionRow.ResponsiveSmoke);
 
-    /// <summary>
-    /// The modes the current map offers, as the page lists them: the map's own entries, then Merc Deathmatch. An
-    /// Extraction, Sabotage or Neutralization entry (no stock map has one; a custom map may) is listed too, which the
-    /// original's box never does (docs/MODES.md).
-    /// </summary>
+    /// <summary>The current map's modes and Merc Deathmatch. Includes custom maps' PC modes (docs/MODES.md).</summary>
     public IReadOnlyList<EGameMode> Modes => ModesOf(Setup.Map);
 
     /// <summary><see cref="Modes"/> for any map.</summary>
@@ -189,7 +176,7 @@ public sealed class CreateSessionModel
         _ => row.ToString(),
     };
 
-    /// <summary>Whether a row shows: the disk rows in Disk Hunt only, Games in a Row not with Revenge (rules 4 and 5).</summary>
+    /// <summary>Whether a row shows: disks only in Disk Hunt, Games in a Row not with Revenge (rules 4, 5).</summary>
     public bool Visible(SessionRow row) => row switch
     {
         SessionRow.ActiveDisks or SessionRow.DisksToTake => Setup.Mode == EGameMode.GM_DiskHunt,
@@ -202,7 +189,6 @@ public sealed class CreateSessionModel
         _ => true,
     };
 
-    /// <summary>Whether a row is a check box.</summary>
     public static bool IsCheck(SessionRow row) =>
         row is SessionRow.Revenge or SessionRow.RandomMap or SessionRow.VoiceInLobby or SessionRow.AutoBalance or SessionRow.Alternate
             or SessionRow.Practice;
@@ -223,7 +209,6 @@ public sealed class CreateSessionModel
         _ => (0, 0),
     };
 
-    /// <summary>A number row's value.</summary>
     public int Number(SessionRow row) => row switch
     {
         SessionRow.MaxPlayers => Setup.MaxPlayers,
@@ -243,7 +228,6 @@ public sealed class CreateSessionModel
         _ => 0,
     };
 
-    /// <summary>A check row's value.</summary>
     public bool Checked(SessionRow row) => row switch
     {
         SessionRow.Revenge => Setup.Revenge,
@@ -256,7 +240,7 @@ public sealed class CreateSessionModel
         _ => false,
     };
 
-    /// <summary>What a row shows: names for lists, "Inf." for an unlimited time or lives, "Yes"/"No" for checks.</summary>
+    /// <summary>A row's text, with "Inf." for unlimited time or lives and "Yes"/"No" for checks.</summary>
     public string Text(SessionRow row)
     {
         switch (row)
@@ -299,10 +283,7 @@ public sealed class CreateSessionModel
     /// <summary>The hint under Voice Chat (GUI.int [Create_Match] VoiceChatModeHints).</summary>
     public string VoiceHint => LobbySetup.VoiceModeHints[LobbySetup.VoiceMenuIndex(Setup.VoiceMode)];
 
-    /// <summary>
-    /// Steps a row by <paramref name="delta"/> (the arrows): the next map or mode (each reloads the rules from the map,
-    /// rule 1), the next voice mode, a number within its range, or a check box flipped.
-    /// </summary>
+    /// <summary>Steps a row or flips a check box. Another map or mode reloads the rules (rule 1).</summary>
     public void Step(SessionRow row, int delta)
     {
         switch (row)
@@ -326,7 +307,7 @@ public sealed class CreateSessionModel
                     }
                 }
 
-                // From a map outside the list, the arrows go to the list's first (or last) map.
+                // From a map outside the list, step to the first or last one.
                 int at = maps.FindIndex(m => string.Equals(m, Setup.Map, StringComparison.OrdinalIgnoreCase));
                 SelectMap(maps[at < 0 ? (delta > 0 ? 0 : maps.Count - 1) : Wrap(at + delta, maps.Count)]);
                 return;
@@ -361,7 +342,7 @@ public sealed class CreateSessionModel
         }
     }
 
-    /// <summary>Sets a number row, clamped to its range, with the disk rule (Disks to Take never above Active Disks).</summary>
+    /// <summary>Sets a number row, clamped to its range. Disks to Take never exceeds Active Disks.</summary>
     public void SetNumber(SessionRow row, int value)
     {
         (int min, int max) = Range(row);
@@ -411,7 +392,7 @@ public sealed class CreateSessionModel
         Set(s);
     }
 
-    /// <summary>Sets a check row; Revenge forces two games in a row and restores the last count when cleared (rule 5).</summary>
+    /// <summary>Sets a check row. Revenge forces two games in a row until it is cleared (rule 5).</summary>
     public void SetChecked(SessionRow row, bool on)
     {
         switch (row)
@@ -420,7 +401,7 @@ public sealed class CreateSessionModel
                 Set(Setup with { Revenge = on, GamesInARow = on ? LobbySetup.RevengeGames : Math.Max(1, _gamesBeforeRevenge) });
                 break;
             case SessionRow.RandomMap:
-                // The two would both choose the next map.
+                // Random Map and the playlist both choose the next map.
                 if (on) Plan = Plan with { Playlist = Plan.Playlist.Turned(false) };
                 Set(Setup with { RandomMap = on });
                 break;
@@ -439,13 +420,10 @@ public sealed class CreateSessionModel
         }
     }
 
-    /// <summary>The Alternate Mode page's values (abilities, gadgets and slots), clamped to the page's ranges.</summary>
+    /// <summary>The Alternate Mode page's values, clamped to its ranges.</summary>
     public void SetAlternate(AlternateRules rules) => Set(Setup with { Alternate = rules.Clamped() });
 
-    /// <summary>
-    /// The session with every rule under "Match Configuration" (<see cref="SessionDraft.MoreRules"/>) as the map and mode give it.
-    /// The players, the bots and the time limit stay as they are.
-    /// </summary>
+    /// <summary>The setup with <see cref="SessionDraft.MoreRules"/> reset to the map and mode.</summary>
     public LobbySetup MapDefaults()
     {
         LobbySetup map = LobbySetup.ForMap(Setup.Map, Setup.Mode, _settings(Setup.Map), Setup.MaxPlayers);
@@ -458,24 +436,21 @@ public sealed class CreateSessionModel
         };
     }
 
-    /// <summary>Whether a rule stands as the map and mode give it.</summary>
+    /// <summary>Whether a rule has the value the map and mode give it.</summary>
     public bool IsMapDefault(SessionRow row)
     {
         var map = new CreateSessionModel(_maps, _settings, MapDefaults());
         return IsCheck(row) ? map.Checked(row) == Checked(row) : map.Number(row) == Number(row);
     }
 
-    /// <summary>Takes the map's rules back (<see cref="MapDefaults"/>).</summary>
+    /// <summary>Resets the rules to the map's (<see cref="MapDefaults"/>).</summary>
     public void ResetToMap()
     {
         _gamesBeforeRevenge = 1;
         Set(MapDefaults());
     }
 
-    /// <summary>
-    /// Another map, in the same mode or its first one when it lacks that. With "Keep my rules" the rules stay as far as the
-    /// map allows, else they reload from its settings.
-    /// </summary>
+    /// <summary>Selects a map. Keeps the mode if the map has it. Keeps the rules with "Keep my rules".</summary>
     public void SelectMap(string map)
     {
         ArgumentException.ThrowIfNullOrEmpty(map);
@@ -488,10 +463,10 @@ public sealed class CreateSessionModel
         return IndexOf(modes, wanted) >= 0 ? wanted : modes[0];
     }
 
-    /// <summary>Another mode: its rules as they were kept, else from the map's settings for it (Merc Deathmatch reads the Deathmatch entry).</summary>
+    /// <summary>Selects a mode with its kept rules, else the map's. Merc Deathmatch uses Deathmatch's.</summary>
     public void SelectMode(EGameMode mode) => Reload(Setup.Map, mode);
 
-    /// <summary>Sets the password, keeping only the allowed characters, at most 16 (Create_Match.InitComponent).</summary>
+    /// <summary>Sets the password: allowed characters only, at most 16 (Create_Match.InitComponent).</summary>
     public void SetPassword(string? text)
     {
         Password = FilterPassword(text);
@@ -512,14 +487,14 @@ public sealed class CreateSessionModel
         return sb.ToString();
     }
 
-    /// <summary>Takes values from elsewhere (the session's current setup), keeping the page's ranges.</summary>
+    /// <summary>Loads other values, such as the session's current setup, clamped to the page's ranges.</summary>
     public void Load(LobbySetup setup)
     {
         ArgumentNullException.ThrowIfNull(setup);
         Set(setup);
     }
 
-    /// <summary>Takes the host's switch, playlist and kept rules (the settings', or the session's in the lobby).</summary>
+    /// <summary>Loads the host's switch, playlist and kept rules from the settings or the session.</summary>
     public void LoadPlan(SessionPlan plan, KeptRules? kept = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
@@ -535,8 +510,8 @@ public sealed class CreateSessionModel
     }
 
     /// <summary>
-    /// The host's playlist. Switching it on turns Random Map off and sets up its first map this PC can play. A change to a
-    /// list that is on keeps the present map as long as the list has it.
+    /// Sets the host's playlist. Switching it on turns Random Map off and selects its first map this PC can play.
+    /// Editing a list that is on keeps the current map while the list has it.
     /// </summary>
     public void SetPlaylist(HostPlaylist playlist)
     {
@@ -562,10 +537,7 @@ public sealed class CreateSessionModel
 
     public bool IsInstalled(string map) => MapIndex(map) >= 0;
 
-    /// <summary>
-    /// Takes a preset's setup. Its map and mode are used when <paramref name="useMap"/> says so and the map is installed.
-    /// Otherwise the map stays, with the preset's mode if it has that. The rules are clamped to the map.
-    /// </summary>
+    /// <summary>Applies a preset, with its map if wanted and installed. The rules are clamped to the map.</summary>
     public void Use(SessionPreset preset, bool useMap)
     {
         ArgumentNullException.ThrowIfNull(preset);

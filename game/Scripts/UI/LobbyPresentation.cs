@@ -6,7 +6,7 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Presentation only: the server remains responsible for accepting launch and ready requests.</summary>
+/// <summary>Lobby texts and states for display. The server accepts or refuses launch and ready requests.</summary>
 public static class LobbyPresentation
 {
     public static string MainAction(bool host, bool ready, bool countdown) =>
@@ -38,7 +38,7 @@ public static class LobbyPresentation
             (setup.Practice ? " · Practice enabled" : "");
     }
 
-    /// <summary>Preview the same human-priority roster that the server will use when this draft is applied.</summary>
+    /// <summary>The roster the server will make from this draft, with people before bots.</summary>
     public static string PlayerSlots(LobbySetup setup, int humanSpies, int humanMercs)
     {
         humanSpies = Math.Max(0, humanSpies);

@@ -6,7 +6,7 @@ namespace OpenScctGame.Options;
 
 public partial class OptionsMenu
 {
-    /// <summary>Arrow navigation follows rows even when the next row lies outside a scroll viewport.</summary>
+    /// <summary>Links the rows for the arrow keys, also to rows outside the visible part of the list.</summary>
     internal static void QueueScrollFocusLinks(Control rows)
     {
         Callable.From(() =>

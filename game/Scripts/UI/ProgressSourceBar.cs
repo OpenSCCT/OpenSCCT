@@ -5,17 +5,14 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The switch between the account's progress and the progress kept on this PC, on the Armoury, Player stats and
-/// Achievements pages. The choice is kept while the game runs, so the three pages agree.
-/// </summary>
+/// <summary>Switches three pages between the account's progress and this PC's. They share the choice.</summary>
 public partial class ProgressSourceBar : HFlowContainer
 {
     private static bool? _chosen;
 
     private readonly Action _changed;
 
-    /// <summary>The page shows the progress kept on this PC. A signed-out player has no other.</summary>
+    /// <summary>Whether the pages show this PC's progress. Always true when signed out.</summary>
     public static bool Offline
     {
         get => _chosen ?? !AccountSettings.Current.SignedIn;
@@ -33,11 +30,11 @@ public partial class ProgressSourceBar : HFlowContainer
         Add("Offline (this PC)", "SourceOffline", offline: true, group);
     }
 
-    /// <summary>The session being played or waited in belongs to an account, bots or not: nothing chosen for offline play is worn in it.</summary>
+    /// <summary>Whether the current session belongs to an account. Offline looks are not worn in it.</summary>
     public static bool InOnlineSession(SceneTree tree) =>
         tree.Root.GetNodeOrNull<OnlineService>(OnlineService.NodeName)?.Client is not null && !OfflineProgressStore.InOfflineSession;
 
-    /// <summary>Opens on the progress the session being played or waited in uses, or keeps the choice outside one.</summary>
+    /// <summary>Switches to the current session's progress. Outside one it keeps the choice.</summary>
     public static void FollowSession(SceneTree tree)
     {
         if (tree.Root.GetNodeOrNull<OnlineService>(OnlineService.NodeName)?.Client is not null)

@@ -6,10 +6,7 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The bot's traits: a slider each, in the bot's place like the choices of a row. A slider nobody moved stands where the
-/// skill and the play style put it. What the lit one does is written over the list.
-/// </summary>
+/// <summary>The trait sliders. One nobody moved shows the value from the skill and play style.</summary>
 public partial class LightBotEditor
 {
     private sealed record TraitSlider(BotTraitRow Trait, LightSetting Setting, NotchedSlider Slider, Label Value);
@@ -23,7 +20,6 @@ public partial class LightBotEditor
     private readonly LightScroll _traitScroll;
     private TraitSlider? _litTrait;
 
-    /// <summary>The sliders are shown.</summary>
     private bool TraitsShown => _open is { Make: null };
 
     private void BuildTraits()
@@ -96,7 +92,7 @@ public partial class LightBotEditor
         _reveal = 0;
     }
 
-    /// <summary>The whole row of the lit trait comes into view, not only its slider. Over the first one its heading does too.</summary>
+    /// <summary>Scrolls the whole row of the focused trait into view, with its heading for the first one.</summary>
     private void RevealTrait()
     {
         if (!TraitsShown || _litTrait is not { } lit) return;
@@ -155,7 +151,7 @@ public partial class LightBotEditor
         _traits.Fit(compact);
         _traitList.AddThemeConstantOverride("separation", compact ? 3 : 5);
         _traitNote.AddThemeFontSizeOverride("font_size", compact ? 13 : medium ? 15 : 17);
-        // It keeps its height, so that the list does not move from one trait to the next.
+        // A fixed height so the list does not move between traits.
         _traitNote.CustomMinimumSize = new Vector2(0f, compact ? 54f : medium ? 66f : 72f);
         LightWindow.Sized(_resetTraits, compact ? 30f : 38f, compact ? 9f : 14f, compact ? 14 : 16);
         foreach (Label head in _traitGroups) head.AddThemeFontSizeOverride("font_size", compact ? 15 : 18);

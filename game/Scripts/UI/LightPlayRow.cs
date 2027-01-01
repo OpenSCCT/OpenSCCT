@@ -8,10 +8,10 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>How much of a session the Play page's list has room for.</summary>
+/// <summary>How many of a session's details the Play page's list has room for.</summary>
 public enum PlayRowSize { Compact, Medium, Wide }
 
-/// <summary>The columns of the Play page's list. The rows and the header share them.</summary>
+/// <summary>The column widths of the Play page's list, shared by the rows and the header.</summary>
 public static class PlayColumns
 {
     public static float Mode(PlayRowSize size) => size switch { PlayRowSize.Wide => 140f, PlayRowSize.Medium => 120f, _ => 0f };
@@ -24,8 +24,8 @@ public static class PlayColumns
 }
 
 /// <summary>
-/// A session in the Play page's list. Moving to it with keys or a controller shows its details and Enter joins it. With
-/// the mouse a click shows the details and a double-click joins: a pointer on its way to the details crosses other rows.
+/// A session in the Play page's list. Keys show its details and Enter joins. With the mouse a click shows them and a
+/// double-click joins, because the pointer crosses other rows on its way.
 /// </summary>
 public partial class LightPlayRow : LightButton
 {
@@ -61,7 +61,7 @@ public partial class LightPlayRow : LightButton
         text.AddThemeConstantOverride("separation", -2);
         _map = UiLight.Trimmed(UiLight.Label("SessionMap", string.Empty, 21, UiLight.Text));
         _host = UiLight.Trimmed(UiLight.Label("SessionHost", string.Empty, 16, UiLight.Dim));
-        // Room between a name that is cut and the next column.
+        // A gap between a cut name and the next column.
         foreach (Label label in new[] { _map, _host }) label.AddThemeStyleboxOverride("normal", new StyleBoxEmpty { ContentMarginRight = 12f });
         text.AddChild(_map);
         text.AddChild(_host);
@@ -78,13 +78,12 @@ public partial class LightPlayRow : LightButton
         Fit(PlayRowSize.Wide);
     }
 
-    /// <summary>The row reached from the press handler, which the base constructor takes before the row exists.</summary>
+    /// <summary>Lets the press handler reach the row, which does not exist yet when the handler is passed.</summary>
     private sealed class Holder
     {
         public LightPlayRow? Row { get; set; }
     }
 
-    /// <summary>The session's key in the list.</summary>
     public string Key => _session?.Key ?? string.Empty;
 
     public SessionItem? Session => _session;
@@ -101,7 +100,7 @@ public partial class LightPlayRow : LightButton
         _mode.Text = mode;
         string status = StatusOf(session);
         _status.Text = status;
-        // The small list has no column for the mode and the state: they follow the name, with what needs attention first.
+        // The small list has no mode and state columns. They follow the name, the most important first.
         string note = session.Password ? "Password, " : string.Empty;
         _host.Text = _size == PlayRowSize.Compact ? note + (status is "In lobby" or "Password" ? mode : status) + ", " + name : name;
         _ping.Text = session.PingMs >= 0 ? string.Create(CultureInfo.InvariantCulture, $"{session.PingMs} ms") : "–";
@@ -116,7 +115,7 @@ public partial class LightPlayRow : LightButton
         Relight();
     }
 
-    /// <summary>One or two words on what is going on in a session, or what stands in the way.</summary>
+    /// <summary>A session's state in one or two words, or why it cannot be joined.</summary>
     public static string StatusOf(SessionItem session)
     {
         ArgumentNullException.ThrowIfNull(session);

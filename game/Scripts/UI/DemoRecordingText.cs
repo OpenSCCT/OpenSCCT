@@ -1,6 +1,6 @@
 namespace OpenScctGame.UI;
 
-/// <summary>Shared player-facing wording for the personal demo-saving preference.</summary>
+/// <summary>The shared texts of the demo saving setting.</summary>
 internal static class DemoRecordingText
 {
     internal const string Label = "Automatically save demos";

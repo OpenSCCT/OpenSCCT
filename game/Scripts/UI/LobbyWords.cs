@@ -7,17 +7,16 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Where the lobby stands, as the line beside Ready tells it.</summary>
+/// <summary>The lobby's state for the line beside Ready.</summary>
 public sealed record LobbyStanding
 {
-    /// <summary>The local player is in the lobby.</summary>
     public bool Present { get; init; } = true;
 
     public bool Watching { get; init; }
 
     public bool Ready { get; init; }
 
-    /// <summary>The local player's button starts the match.</summary>
+    /// <summary>Whether the local player's button starts the match.</summary>
     public bool CanLaunch { get; init; }
 
     public bool PreparingBots { get; init; }
@@ -26,23 +25,20 @@ public sealed record LobbyStanding
 
     public int Seconds { get; init; }
 
-    /// <summary>Somebody, a bot too, is on a side.</summary>
+    /// <summary>Whether anyone, a bot included, is on a side.</summary>
     public bool AnyoneOnASide { get; init; } = true;
 
-    /// <summary>Everybody else who is on a side and not ready.</summary>
+    /// <summary>The other players on a side who are not ready.</summary>
     public IReadOnlyList<string> Waiting { get; init; } = [];
 
-    /// <summary>Others who cannot play the map: the name, and whether they have another version of it.</summary>
+    /// <summary>Other players who cannot play the map and whether they have another version of it.</summary>
     public IReadOnlyList<(string Name, bool OtherVersion)> MapProblems { get; init; } = [];
 
-    /// <summary>What is said about this player's own missing map.</summary>
+    /// <summary>The line about this player's own missing map.</summary>
     public string? Download { get; init; }
 }
 
-/// <summary>
-/// The words of the "In the light" Lobby Room, without Godot so they are tested alone. The server decides who may start
-/// and when.
-/// </summary>
+/// <summary>The texts of the "In the light" Lobby Room. No Godot types so they can be tested.</summary>
 public static class LobbyWords
 {
     private const int NamesInFull = 3;
@@ -58,7 +54,7 @@ public static class LobbyWords
         return string.Create(CultureInfo.InvariantCulture, $"{LobbySetup.ModeName(s.Mode)}, {time}, up to {s.MaxPlayers} players. {where}.");
     }
 
-    /// <summary>Who is on a side.</summary>
+    /// <summary>How many people and bots are on a side.</summary>
     public static string Count(int people, int bots)
     {
         string players = People(people, "player"), machines = People(bots, "bot");
@@ -67,7 +63,7 @@ public static class LobbyWords
         static string People(int n, string what) => string.Create(CultureInfo.InvariantCulture, $"{n} {what}{(n == 1 ? "" : "s")}");
     }
 
-    /// <summary>What an empty side says.</summary>
+    /// <summary>The text of an empty side.</summary>
     public static string Nobody(LobbySetup s, bool spies)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -85,7 +81,6 @@ public static class LobbyWords
         return string.Join(", ", names.Take(shown)) + " and " + last;
     }
 
-    /// <summary>What the lobby waits for.</summary>
     public static string Status(LobbyStanding at)
     {
         ArgumentNullException.ThrowIfNull(at);
@@ -110,14 +105,14 @@ public static class LobbyWords
         return at.CanLaunch ? "Everyone is ready. Start when you like." : "Everyone is ready. The host starts the match.";
     }
 
-    /// <summary>The large button. The host is never asked to be ready.</summary>
+    /// <summary>The large button's caption. The host never has to be ready.</summary>
     public static string MainAction(bool host, bool ready, bool launching) =>
         host ? launching ? "Cancel start" : "Start match" : ready ? "Cancel ready" : "Ready";
 
-    /// <summary>The voice volumes a step goes through, in percent.</summary>
+    /// <summary>The steps of the voice volume, in percent.</summary>
     private static readonly int[] Volumes = [0, 25, 50, 75, 100, 150, 200];
 
-    /// <summary>The next voice volume up or down from the one in use, 0 to 2.</summary>
+    /// <summary>The next voice volume step up or down, 0 to 2.</summary>
     public static float StepVolume(float volume, int by)
     {
         int now = (int)MathF.Round(volume * 100f);

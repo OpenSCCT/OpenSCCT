@@ -2,7 +2,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Shared lobby layout primitives for online and offline screens.</summary>
+/// <summary>Layout helpers shared by the online and offline lobby.</summary>
 public static class LobbyPanels
 {
     public static VBoxContainer Card(Container parent, string name, string title)

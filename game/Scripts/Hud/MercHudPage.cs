@@ -7,13 +7,7 @@ using OpenScctGame.Hud.Magma;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>
-/// P_HudDEF, the merc's page (docs/HUD.md): health gauge, radar with the alarm blips of hacked terminals, objectives
-/// count, countdown, alarm and alert boxes, gadget box, ammunition, posture icon, time limit, message areas, the
-/// reticle with its sound arrows and message, the throw charge, the connected players, and the screen effects:
-/// perturbation, shutdown, sticky shock, droplets, foam and the flash-bang white-out (spec/hud/screen-effects.md,
-/// spec/hud/merc-reticle.md).
-/// </summary>
+/// <summary>P_HudDEF, the merc's page (docs/HUD.md, spec/hud/screen-effects.md, spec/hud/merc-reticle.md).</summary>
 public sealed class MercHudPage : HudPage
 {
     public const string PageName = "P_HudDEF";
@@ -73,7 +67,7 @@ public sealed class MercHudPage : HudPage
             _radar = new HudRadar(radar, merc: true);
         }
 
-        // The merc init hides the three weapon reticles; the driver shows the one of the weapon class.
+        // Hide all weapon reticles. The driver shows the right one.
         foreach (MagmaNode r in Area("Reticule/Reticule")?.Children ?? [])
         {
             r.SetVisible(false);
@@ -84,10 +78,9 @@ public sealed class MercHudPage : HudPage
 
     public HudRadar? Radar => _radar;
 
-    /// <summary>A HUD shutdown or its reboot runs (the reticle is frozen).</summary>
+    /// <summary>Whether a HUD shutdown or reboot runs, which freezes the reticle.</summary>
     public bool ShuttingDown => _shutLatch;
 
-    /// <summary>The page is perturbed.</summary>
     public bool Perturbed => _perturbed;
 
     protected override void Drive(HudSnapshot s, float dt)
@@ -104,11 +97,10 @@ public sealed class MercHudPage : HudPage
         SetShown(Area("Ballistic"), s.Ballistic > 0f, restart: false);
         _radar?.Update(s);
 
-        // The merc update's effect handlers (spec/hud/screen-effects.md rule 9).
+        // The effect handlers (spec/hud/screen-effects.md rule 9).
         SetShown(Area("Perturb_Global"), true, restart: false);
         bool shut = DriveShutDown(s);
-        // Radar disruption uses per-pixel noise masks, which the Magma renderer does not yet reproduce.
-        // Suppress its information during shutdown instead of leaving a fully readable radar underneath.
+        // The original breaks the radar up with noise masks, which are not reproduced. Hide it instead.
         if (Area("Radar") is { } radar) radar.StateTint = shut ? Colors.Transparent : null;
         if (!shut && !DriveFoam(s))
         {
@@ -142,7 +134,7 @@ public sealed class MercHudPage : HudPage
         }
     }
 
-    /// <summary>Perturbation (rule 11): frame 60 and play on the rising edge, frame 0 stopped on the falling edge.</summary>
+    /// <summary>Perturbation (rule 11): plays from frame 60 when it starts, stops at frame 0 when it ends.</summary>
     private void DrivePerturbation(HudSnapshot s)
     {
         if (s.Merc.Perturbed && !_perturbed)
@@ -157,7 +149,7 @@ public sealed class MercHudPage : HudPage
         }
     }
 
-    /// <summary>Shutdown (rule 12): frame 10 for 12 s, then the stopped areas reboot from frame 40 for 2 s.</summary>
+    /// <summary>Shutdown (rule 12): frame 10 for 12 s, followed by a reboot from frame 40 for 2 s.</summary>
     private bool DriveShutDown(HudSnapshot s)
     {
         float now = s.TimeSeconds;
@@ -199,8 +191,7 @@ public sealed class MercHudPage : HudPage
         {
             _shutLatch = false;
             _rebooting = false;
-            // Some areas (notably Radar) loop their perturbation keys instead of stopping between
-            // frames 10 and 40. Finish the reboot with every area back on its normal idle keys.
+            // Some areas, such as the radar, loop instead of stopping. Put all back to idle after the reboot.
             AllAreas(0, false);
             _perturbed = false;
             return false;
@@ -209,7 +200,7 @@ public sealed class MercHudPage : HudPage
         return true;
     }
 
-    /// <summary>Foam (rule 15): shown while projected, held at 12 during the stay, cleaned from 13. True while active.</summary>
+    /// <summary>Foam (rule 15): held at frame 12, cleaned from 13. True while active.</summary>
     private bool DriveFoam(HudSnapshot s)
     {
         MagmaNode? tampon = Area("Mousse");
@@ -254,7 +245,7 @@ public sealed class MercHudPage : HudPage
         return false;
     }
 
-    /// <summary>Droplets (rule 16): loop while wet; leaving the water plays the outro from frame 50, then hides.</summary>
+    /// <summary>Droplets (rule 16): loop while wet. Then play the end from frame 50.</summary>
     private void DriveDroplets(HudSnapshot s, float dt)
     {
         MagmaNode? tampon = Area("gouttes");
@@ -274,8 +265,7 @@ public sealed class MercHudPage : HudPage
         }
         else if (a.Playing && a.Frame < DropletOutro)
         {
-            // The frame-45 action jumps straight back to 0 inside Tick, before the next Drive can see it.
-            // Catch the crossing before advancing the clock so a dry pawn can reach the outro instead.
+            // The action at frame 45 jumps to 0 inside Tick. Catch it first so a dry pawn reaches the end part.
             if (a.Visible && a.FrameF + dt * a.Area.FrameRate >= DropletOutroFrom)
             {
                 a.SetFrame(DropletOutro);
@@ -289,7 +279,7 @@ public sealed class MercHudPage : HudPage
         }
     }
 
-    /// <summary>Sticky shock (rule 13): the head shot area or the body shot area from frame 60 while shocked.</summary>
+    /// <summary>Sticky shock (rule 13): the head or body area from frame 60 while shocked.</summary>
     private void DriveStickyShock(HudSnapshot s)
     {
         MagmaNode? head = Area("A_StickyShock");
@@ -310,7 +300,7 @@ public sealed class MercHudPage : HudPage
         }
     }
 
-    /// <summary>Posture icon (merc-reticle.md rule 12): crossfade to crouched from 10, to standing from 0.</summary>
+    /// <summary>Posture icon (merc-reticle.md rule 12): fades to crouched from 10, to standing from 0.</summary>
     private void DrivePosture(HudSnapshot s)
     {
         MagmaNode? tampon = Area("Pos_Merc");
@@ -336,7 +326,7 @@ public sealed class MercHudPage : HudPage
         }
     }
 
-    /// <summary>Flash-bang white-out (rule 14): from frame 0 on each flash, hidden once it has stopped.</summary>
+    /// <summary>Flashbang white-out (rule 14): plays from frame 0 on each flash.</summary>
     private void DriveFlash(HudSnapshot s)
     {
         MagmaNode? tampon = Area("Flash");
@@ -359,7 +349,7 @@ public sealed class MercHudPage : HudPage
         }
     }
 
-    /// <summary>Alert box (merc-reticle.md rule 13): plays from frame 0 when a countdown starts, hides when none runs.</summary>
+    /// <summary>Alert box (merc-reticle.md rule 13): plays when a countdown starts, hides when none runs.</summary>
     private void DriveAlert(bool alert)
     {
         MagmaNode? box = Area("AlertMessage");
@@ -377,7 +367,7 @@ public sealed class MercHudPage : HudPage
 
     // ---- ammunition and reticle ------------------------------------------------------------------------------
 
-    /// <summary>Ammo: "ClipAmmo/Ammo" while the merc has his weapon and the ammo display is on.</summary>
+    /// <summary>Ammo: "ClipAmmo/Ammo", while the weapon and the ammo display are on.</summary>
     private void DriveAmmo(HudSnapshot s)
     {
         MagmaNode? ammo = Area("Ammo");
@@ -390,9 +380,8 @@ public sealed class MercHudPage : HudPage
     }
 
     /// <summary>
-    /// The reticle (spec/hud/merc-reticle.md rules 1 to 6 and 11): the weapon class's reticle while the weapon is
-    /// out, the laser off and bNoReticule clear, on its spread frame, red for 0.4 s after a hit, centred on the aim
-    /// point; the sound arrows; the reticle message.
+    /// The reticle (spec/hud/merc-reticle.md rules 1 to 6 and 11). Shows while the weapon is out, the laser off and
+    /// bNoReticule clear. Red for 0.4 s after a hit. Also the sound arrows and the reticle message.
     /// </summary>
     private void DriveReticle(HudSnapshot s)
     {
@@ -424,8 +413,7 @@ public sealed class MercHudPage : HudPage
             DriveArrowsHidden(reticule);
         }
 
-        // A swap can leave the parent visible throughout. Always clear the previous weapon's
-        // reticle, including when switching to a custom crosshair, after showing the parent.
+        // A weapon change can keep the parent visible. Always hide the old reticle.
         foreach (MagmaNode r in inner?.Children ?? [])
         {
             r.SetVisible(ReferenceEquals(r, area) && !custom);
@@ -445,15 +433,13 @@ public sealed class MercHudPage : HudPage
 
         DriveArrows(reticule, s);
 
-        // Rule 3 as Reloaded patches it (rl:fix.crosshair_shift): the page instance sits at a fixed spot, centred, or
-        // Reloaded's classic_crosshair spot; it no longer follows SpotReticule, so an aim kick does not move it sideways.
+        // Rule 3 with Reloaded's patch (rl:fix.crosshair_shift): a fixed spot that an aim kick does not move.
         reticule.PositionOverride = ReticlePosition(Options.ClassicCrosshair, ReticleDotCentre(reticule, area));
     }
 
     /// <summary>
-    /// Where the reticle's page instance goes (page units): place the loaded artwork's centre dot at the page
-    /// centre, with Reloaded's optional classic offset. Older content packs can have different inner origins.
-    /// Without a dot, fall back to the calibrated development artwork's position.
+    /// The reticle's place in page units: its centre dot at the page centre, plus Reloaded's classic offset. Without a
+    /// dot it uses the calibrated place.
     /// </summary>
     [PortOf("rl:fix.crosshair_shift", Spec = "spec/hud/merc-reticle.md#rules")]
     [PortOf("rl:qol.crosshair", Spec = "spec/hud/merc-reticle.md#rules")]
@@ -461,7 +447,7 @@ public sealed class MercHudPage : HudPage
         (dotCentre is { } dot ? HudK.ReticleCentre - dot : HudK.ReticleCentredSpot + HudK.ReticleDrawCalibration) +
         (classic ? HudK.ReticleClassicSpot - HudK.ReticleCentredSpot : Vector2.Zero);
 
-    /// <summary>The selected weapon's dot in the outer reticle instance's coordinates, including every inner origin.</summary>
+    /// <summary>The centre of the weapon's dot, in the units of <paramref name="reticule"/>.</summary>
     private static Vector2? ReticleDotCentre(MagmaNode reticule, MagmaNode? area)
     {
         if (area is null)
@@ -478,7 +464,7 @@ public sealed class MercHudPage : HudPage
                 continue;
             }
 
-            // Match MagmaRenderer.DrawImage's inclusive image bounds, including the final page unit.
+            // Includes the last page unit, like MagmaRenderer.DrawImage.
             Vector2 centre = new((dot.Rect.L + dot.Rect.R + 1f) * 0.5f, (dot.Rect.T + dot.Rect.B + 1f) * 0.5f);
             MagmaNode node = area;
             while (!ReferenceEquals(node, reticule))
@@ -499,10 +485,7 @@ public sealed class MercHudPage : HudPage
         return null;
     }
 
-    /// <summary>
-    /// How far the weapon reticle's lines have moved out from frame 0 at its current frame, in page units: the
-    /// original's own spread, so a dynamic custom crosshair opens as much as the original reticle would.
-    /// </summary>
+    /// <summary>How far the reticle's lines are open now, in page units. The custom crosshair opens as much.</summary>
     private static float SpreadUnits(MagmaNode area)
     {
         float most = 0f;
@@ -520,10 +503,7 @@ public sealed class MercHudPage : HudPage
         return most;
     }
 
-    /// <summary>
-    /// The custom crosshair (<see cref="HudOptions.Crosshair"/>), over the page where the reticle's centre dot is,
-    /// or on the aim point with follow recoil on; red after a hit like the original.
-    /// </summary>
+    /// <summary>Draws the custom crosshair at the reticle's centre, or at the aim point with follow recoil.</summary>
     protected override void DrawCanvas(Vector2 screen, HudSnapshot s)
     {
         OpenScctGame.Options.CrosshairSettings c = Options.Crosshair;
@@ -558,10 +538,7 @@ public sealed class MercHudPage : HudPage
         }
     }
 
-    /// <summary>
-    /// The aim point in page units: SHud.SpotReticule (640 x 480 canvas units, stretched over the screen) brought to
-    /// the reticle's centre anchoring, or the page centre while it is not set.
-    /// </summary>
+    /// <summary>The aim point (SHud.SpotReticule) in page units, or the page centre without one.</summary>
     private Vector2 AimPoint(HudSnapshot s)
     {
         if (s.SpotReticule is not { } spot || Renderer.S <= 0f)
@@ -571,7 +548,7 @@ public sealed class MercHudPage : HudPage
 
         if (Renderer.StretchAll)
         {
-            // A stretched page is the canvas itself.
+            // A stretched page has the canvas's units.
             return spot;
         }
 
@@ -592,7 +569,7 @@ public sealed class MercHudPage : HudPage
         }
     }
 
-    /// <summary>The sound arrows (rule 6): each shows while trunc(now) is below its arrow time.</summary>
+    /// <summary>The sound arrows (rule 6): shown while trunc(now) is below their time.</summary>
     private static void DriveArrows(MagmaNode reticule, HudSnapshot s)
     {
         float t = MathF.Truncate(s.TimeSeconds);
@@ -622,7 +599,7 @@ public sealed class MercHudPage : HudPage
         }
     }
 
-    /// <summary>The reticle message (rule 11): the text while it lasts, following the aim point.</summary>
+    /// <summary>The reticle message (rule 11), which follows the aim point.</summary>
     private void DriveReticleMessage(HudSnapshot s)
     {
         MagmaNode? message = Area("ReticuleMessage");
@@ -648,7 +625,7 @@ public sealed class MercHudPage : HudPage
     {
         if (ShuttingDown) return;
 
-        // Under the ammunition count (94, 343, 76 x 20) and above the gadget box (49, 374), left anchored like them.
+        // Below the ammunition count (94, 343, 76 x 20), above the gadget box (49, 374).
         if (s.HasWeapon && !s.AmmoOff)
         {
             ExtraText("Extras/FireMode", s.FireModeName, new Rect4(94f, 361f, 170f, 373f), MagmaAnchor.Left, MagmaAlign.Center,

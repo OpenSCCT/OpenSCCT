@@ -4,7 +4,7 @@ using OpenScct.Server;
 
 namespace OpenScctGame.UI;
 
-/// <summary>The setup page in the "In the light" look (docs/MENUS.md): the three steps in their order, and Quit.</summary>
+/// <summary>The setup page in the "In the light" look (docs/MENUS.md).</summary>
 public partial class LinuxSetupScreen
 {
     private static readonly string[] Steps =
@@ -14,7 +14,7 @@ public partial class LinuxSetupScreen
         "Reopen Godot when the build finishes.",
     ];
 
-    /// <summary>Isolated runs: what is wrong with a chosen content folder.</summary>
+    /// <summary>For isolated runs: what is wrong with a chosen content folder.</summary>
     internal string? PreviewProblem { get; init; }
 
     private void BuildLight()
@@ -66,7 +66,7 @@ public partial class LinuxSetupScreen
             return label;
         }
 
-        // As large as the menus on a big screen.
+        // Scale with the menus on a big screen.
         void Fit()
         {
             float scale = Math.Max(1f, Math.Min(Size.X / 1280f, Size.Y / 720f));
@@ -79,7 +79,7 @@ public partial class LinuxSetupScreen
             canvas.Size = Size / scale;
             bool compact = canvas.Size.X < 1000f;
             float edge = compact ? 28f : 96f, width = Math.Min(720f, canvas.Size.X - (2f * edge));
-            // On a wider screen than 16:9 the text comes in from the side as well, until it is in the middle.
+            // On a screen wider than 16:9 the text moves in from the side, at most to the middle.
             column.OffsetLeft = Math.Min((canvas.Size.X - width) * 0.5f, edge + Math.Max(0f, canvas.Size.X - 1280f));
             column.OffsetRight = column.OffsetLeft + width;
             column.AddThemeConstantOverride("separation", compact ? 16 : 22);

@@ -22,17 +22,14 @@ public enum HudLegendPage
 }
 
 /// <summary>
-/// View HUD (GUI.View_Hud_Spy, View_Hud_Sentry) and the keyboard pictures (View_KeyboardConfigOne, Two): the page's
-/// picture (Tutorials_PC SPY_ / SENTRY_Tutorial2_User_Interface, clavier) with the page's labels laid over it at their
-/// places in the 640 x 480 page, each on a dark box (GUILabelPad). The A button switches to the other page of the pair
-/// (Merc HUD / Spy HUD, 2nd Config / 1st Config). The keyboard pages are not reachable in the original's menus; here
-/// a Keyboard / HUD button on the bar switches between the pairs.
+/// View HUD (GUI.View_Hud_Spy, View_Hud_Sentry) and the keyboard pictures (View_KeyboardConfigOne, Two), which the
+/// original's menus never reach. The A button switches within a pair, a button on the bar between them.
 /// </summary>
 public partial class HudLegendScreen : MenuPage
 {
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
-    /// <summary>A label of a picture page: its caption key, fallback, alignment and place (fractions of the 640 x 480 page).</summary>
+    /// <summary>A picture page's label: caption key, fallback, alignment and place (fractions of the page).</summary>
     private readonly record struct Spot(string Control, string Fallback, HorizontalAlignment Align, float Top, float Left, float Width);
 
     [Provenance(ProvenanceKind.Decoded, "GUILabelPad defaults: TXTA_Center, BackColor (0, 0, 0, 100); the pages' WinHeight 55")]
@@ -124,10 +121,7 @@ public partial class HudLegendScreen : MenuPage
     }
 }
 
-/// <summary>
-/// A picture page's picture fitted in 4:3 (the 640 x 480 page it filled) with labels placed on it by page fractions,
-/// each on a translucent black box.
-/// </summary>
+/// <summary>A 4:3 picture with labels placed by fractions of the original's 640 x 480 page.</summary>
 public partial class LegendPicture : Control
 {
     public const float PageWidth = 640f;
@@ -145,7 +139,7 @@ public partial class LegendPicture : Control
         Resized += () =>
         {
             Layout();
-            // Label text shaping and its minimum-height changes finish after the resize notification.
+            // The labels finish their text layout after the resize notification.
             _layoutPending = true;
         };
     }
@@ -170,7 +164,7 @@ public partial class LegendPicture : Control
         int font = Math.Max(9, (int)(page.Size.Y / PageHeight * 11f));
         foreach ((Label label, Rect2 place) in _spots)
         {
-            // Drop the old font's minimum width before fitting a previously large label to a smaller window.
+            // Clear the old font's minimum width before fitting a large label to a smaller window.
             label.LabelSettings.FontSize = font;
             label.UpdateMinimumSize();
             label.Position = page.Position + (place.Position * page.Size);

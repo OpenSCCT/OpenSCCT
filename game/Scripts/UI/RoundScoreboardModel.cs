@@ -7,7 +7,7 @@ using OpenScct.Net.Scoreboards;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Shared, deterministic labels and unavailable/pending semantics for every scoreboard surface.</summary>
+/// <summary>Labels and "unavailable" texts shared by every scoreboard.</summary>
 public static class RoundScoreboardModel
 {
     public sealed record Column(string Label, string Description, Func<RoundScoreboard, ScoreboardPlayer, string> Read, bool Connection = false);
@@ -32,8 +32,8 @@ public static class RoundScoreboardModel
 
     private static string LiveTiming(RoundScoreboard board, double snapshotAge)
     {
-        // Public rows arrive each second; combat totals follow the server's separate refresh deadline.
-        // Preserve the original cadence when connected to a server without deadline metadata.
+        // Rows arrive every second, combat totals at the server's own deadline. A server that sends no deadline uses
+        // the old 30 s cadence.
         double remaining = (board.NextCombatUpdateSeconds is { } deadline ? deadline - board.ElapsedSeconds
             : board.AsOfSeconds is null ? Math.Max(1, 30 - board.ElapsedSeconds) : 1)
             - Math.Max(0, snapshotAge);
@@ -50,7 +50,7 @@ public static class RoundScoreboardModel
     public static int FirstTeam(RoundScoreboard board, int local) => board.Rows.FirstOrDefault(p => p.ParticipantId == local)?.Team == 1 ? 1 : 0;
     public static IReadOnlyList<ScoreboardPlayer> Team(RoundScoreboard board, int team) => board.Rows.Where(p => p.Team == team)
         .OrderBy(p => p.LeftEarly).ThenBy(p => p.ParticipantId).ToArray();
-    /// <summary>The passive board has room for the maximum active roster; departed rows fill spare slots.</summary>
+    /// <summary>The live board's rows. Players who left fill the spare slots.</summary>
     public static IReadOnlyList<ScoreboardPlayer> LiveRows(RoundScoreboard board) => board.Rows.Where(p => p.Team is 0 or 1)
         .OrderBy(p => p.LeftEarly).ThenBy(p => p.ParticipantId).Take(24).ToArray();
 

@@ -9,7 +9,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Readable in-game release notes and announcements, using the dashboard's cached data.</summary>
+/// <summary>Release notes and announcements, from the dashboard's cached data.</summary>
 public partial class DashboardDetailsScreen : MenuPage
 {
     private const string ReleasesUrl = "https://github.com/OpenSCCT/OpenSCCT/releases";

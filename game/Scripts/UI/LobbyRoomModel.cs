@@ -4,12 +4,7 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The rules of the original's Lobby Room page (Lobby_Create, GUIChatBox) without Godot
-/// (spec/game/lobby-and-match-creation.md rules 11 to 18): the page button's caption for the host and for a client,
-/// which session values changed since the client last saw them and how long they blink, the chat box's one-second
-/// spam delay, and the captions of the lists.
-/// </summary>
+/// <summary>The Lobby Room's rules (spec/game/lobby-and-match-creation.md rules 11 to 18). No Godot types.</summary>
 public sealed class LobbyRoomModel
 {
     /// <summary>How long changed values blink (Lobby_Create.Tick: three seconds).</summary>
@@ -18,7 +13,7 @@ public sealed class LobbyRoomModel
     /// <summary>Blinks per second of a changed value (Lobby_Create.Tick: TimeSeconds * 3).</summary>
     public const double BlinkRate = 3.0;
 
-    /// <summary>The chat box's spam delay (GUIChatBox: a line within a second of the last is not sent).</summary>
+    /// <summary>The chat box's spam delay. A line within a second of the last is not sent (GUIChatBox).</summary>
     public const double ChatSpamSeconds = 1.0;
 
     /// <summary>GUI.int [Lobby_Create] ChatBox.txtAntiSpam.</summary>
@@ -37,13 +32,13 @@ public sealed class LobbyRoomModel
     private LobbySetup? _shown;
     private double _lastChat = double.NegativeInfinity;
 
-    /// <summary>The caption of the page's main button: the host launches (or cancels a countdown), a client is ready or not.</summary>
+    /// <summary>The main button's caption: launch or cancel for the host, ready or not for a client.</summary>
     public static string MainButton(bool host, bool ready, bool countingDown) =>
         LobbyPresentation.MainAction(host, ready, countingDown);
 
     public static bool CanToggleReady(bool ready, bool mapMatches) => ready || mapMatches;
 
-    /// <summary>The rows whose values differ between two setups (what a client sees blink after the host changed them).</summary>
+    /// <summary>The rows whose values differ between two setups.</summary>
     public static IReadOnlyList<SessionRow> Differences(LobbySetup before, LobbySetup after)
     {
         ArgumentNullException.ThrowIfNull(before);
@@ -82,10 +77,7 @@ public sealed class LobbyRoomModel
         return rows;
     }
 
-    /// <summary>
-    /// The session's setup as the page shows it now: the first one is taken as is; each later change marks its rows
-    /// to blink from <paramref name="now"/>. Returns the rows that changed.
-    /// </summary>
+    /// <summary>Takes the session's setup and returns the changed rows, which now start to blink.</summary>
     public IReadOnlyList<SessionRow> Show(LobbySetup setup, double now)
     {
         ArgumentNullException.ThrowIfNull(setup);
@@ -105,16 +97,12 @@ public sealed class LobbyRoomModel
         return changed;
     }
 
-    /// <summary>Whether a row is blinking at <paramref name="now"/>.</summary>
     public bool Blinking(SessionRow row, double now) => _changedAt.TryGetValue(row, out double at) && now - at < BlinkSeconds;
 
-    /// <summary>Whether a row is drawn at <paramref name="now"/>: always, or every other third of a second while blinking.</summary>
+    /// <summary>Whether a row is drawn now. A blinking one is hidden every other third of a second.</summary>
     public bool Lit(SessionRow row, double now) => !Blinking(row, now) || ((int)(now * BlinkRate) & 1) == 0;
 
-    /// <summary>
-    /// The chat box: true when a line may be sent at <paramref name="now"/> (and counts it), false within the spam delay
-    /// of the last one (the box then shows <see cref="SpamText"/>).
-    /// </summary>
+    /// <summary>Whether a chat line may be sent now, which counts it. False within the spam delay.</summary>
     public bool TrySendChat(double now)
     {
         if (now - _lastChat < ChatSpamSeconds)

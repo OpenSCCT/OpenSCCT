@@ -11,16 +11,12 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Create a session page of the "In the light" look (docs/MENUS.md): the maps as pictures, the choices most sessions
-/// need beside them and every other rule under Match Configuration, which takes the place of the maps. The rules and the way to
-/// host are Create Session's own. What was set stays while the game runs, so leaving the page asks nothing.
-/// </summary>
+/// <summary>Create a session, "In the light" (docs/MENUS.md). What was set stays while the game runs.</summary>
 public partial class HostScreen
 {
     private const int LowestPort = 1024;
 
-    /// <summary>What was set and not hosted yet, while the game runs.</summary>
+    /// <summary>Settings that are not hosted yet, kept while the game runs.</summary>
     private sealed record Kept(LobbySetup Setup, SessionPlan Plan, KeptRules KeptRules, bool PlayersChosen, string Password, SessionAccess Access, HostDraft Hosting);
 
     private static Kept? _kept;
@@ -56,7 +52,6 @@ public partial class HostScreen
     private readonly List<(Label Cap, string Keyboard, string Pad, Label? Text)> _keys = [];
     private LightButton? _back;
 
-    /// <summary>The map tiles as shown (tests).</summary>
     internal IReadOnlyList<LightMapTile> ShownTiles => _picker!.ShownTiles;
 
     internal LineEdit MapSearch => _picker!.Search;
@@ -65,7 +60,7 @@ public partial class HostScreen
 
     internal string Summary => _summary?.Text ?? string.Empty;
 
-    /// <summary>Forgets what was set and not hosted (tests).</summary>
+    /// <summary>Clears the kept settings, for tests.</summary>
     internal static void ForgetDraft() => _kept = null;
 
     private void BuildLightPage()
@@ -86,7 +81,7 @@ public partial class HostScreen
         _portText = start.Hosting.Port.ToString(CultureInfo.InvariantCulture);
         _masterUrl = start.Hosting.Master;
         (_isListed, _isUpnp, _needsAccount) = (start.Hosting.Listed, start.Hosting.Upnp, start.Hosting.RequireAccounts);
-        // The model may correct a saved rule. That is not a change of the player's.
+        // The model may correct a saved rule. That does not count as the player's change.
         var corrected = new CreateSessionModel(list, _maps.GetMapSettings, _saved.Setup, null, playersChosen: true);
         corrected.LoadPlan(_saved.Plan, _saved.KeptRules);
         _saved = _saved with { Setup = corrected.Setup, KeptRules = corrected.KeptRules };
@@ -125,7 +120,7 @@ public partial class HostScreen
         _watch?.Dispose();
         _watch = null;
         if (Model is null || _saved is null) return;
-        // A session that is being created is in the settings already.
+        // A session being created is already in the settings.
         var now = new Kept(Model.Setup, Model.Plan, Model.KeptRules, Model.PlayersChosen, _typedPassword, _access, LightDraft());
         _kept = _creating || now == _saved ? null : now;
     }
@@ -262,7 +257,7 @@ public partial class HostScreen
         _hostingNote = _rules.Note("ProgressHint");
         hosting.AddChild(_hostingNote);
         _rules.Section(hosting, "On this PC");
-        // Options has the same switch, so it is kept at once.
+        // Saved at once, because Options has the same switch.
         _recordRow = Toggle("RecordDemos", () =>
         {
             OnlineSettings.Current.RecordDemos = !OnlineSettings.Current.RecordDemos;
@@ -299,7 +294,7 @@ public partial class HostScreen
         }
     }
 
-    /// <summary>The rules' longer heading is smaller in a small window.</summary>
+    /// <summary>Fits the heading. The longer one of the rules is smaller in a small window.</summary>
     private void FitHeading() => UiLight.Style(_heading!, _headingSize switch
     {
         PlayRowSize.Compact => _rulesOpen ? 17 : 21,
@@ -347,7 +342,7 @@ public partial class HostScreen
         _hideAddressRow!.Set("Hide my IP address (relay only)", LightRules.OnOff(OnlineSettings.Current.HostHideAddress));
         _hideAddressRow.Visible = online;
         _recordRow.Set(DemoRecordingText.Label, LightRules.OnOff(OnlineSettings.Current.RecordDemos));
-        // These three work through the session server or the open port, which an offline session has not.
+        // These need the session server or the open port, which an offline session does not have.
         _listedRow.Visible = _accountsRow.Visible = online;
         _upnpRow.Visible = _access != SessionAccess.Offline;
         _hostingNote!.Text = !online ? "All equipment is unlocked for everyone in the session. Rounds and XP are kept on this PC, not on your account."
@@ -360,7 +355,7 @@ public partial class HostScreen
         KeepFocus();
     }
 
-    /// <summary>A change can hide the item in use. The nearest place that is always there takes over.</summary>
+    /// <summary>Moves the focus to the nearest item that is always shown when the focused one was hidden.</summary>
     private void KeepFocus()
     {
         if (!IsInsideTree() || GetViewport().GuiGetFocusOwner() is not null || _lightSize is null) return;
@@ -503,7 +498,7 @@ public partial class HostScreen
         _picker!.Process();
     }
 
-    /// <summary>Tab and Shift+Tab go from group to group: the arrows walk inside one.</summary>
+    /// <summary>Tab and Shift+Tab move between groups. The arrows move inside one.</summary>
     public override void _Input(InputEvent @event)
     {
         if (@event is not InputEventKey { Pressed: true, Keycode: Key.Tab } key || key.IsCommandOrControlPressed() || key.AltPressed) return;

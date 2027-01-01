@@ -12,10 +12,10 @@ namespace OpenScctGame.UI;
 // The chosen match's demo on the master, whoever hosted it (docs/DEMOS.md, "Saving your own matches").
 public partial class DemosScreen
 {
-    /// <summary>The master keeps demos 7 days; a little more allows for a match's length and an upload sent late.</summary>
+    /// <summary>The master keeps demos 7 days. The rest allows for a match's length and a late upload.</summary>
     private static readonly TimeSpan OnlineDemoAge = TimeSpan.FromDays(9);
 
-    /// <summary>A match this fresh may still be uploading: its missing demo is asked for again.</summary>
+    /// <summary>A match this recent may still be uploading. A missing demo is asked for again.</summary>
     private static readonly TimeSpan UploadTime = TimeSpan.FromMinutes(20);
     private const ulong AskAgainMs = 15_000;
 
@@ -24,20 +24,20 @@ public partial class DemosScreen
     private string _roundDemoAsked = string.Empty;
     private (string Master, long Account, string Token) _roundDemoIdentity;
 
-    /// <summary>Isolated runs: the demo the master has of a round.</summary>
+    /// <summary>For isolated runs: the demo the master has of a round.</summary>
     internal Func<string, OnlineDemo?>? PreviewRoundDemo { get; init; }
 
     private OnlineDemo? RoundDemo(string roundId) => _roundDemos.TryGetValue(roundId, out var found) &&
         found.Demo is { } demo && demo.Expires > DateTimeOffset.UtcNow ? demo : null;
 
-    /// <summary>The master may have this match's demo: the player is signed in and the match is recent.</summary>
+    /// <summary>Whether the master may have this match's demo: signed in and the match is recent.</summary>
     private bool MayBeOnline(RoundScoreboard board) => !board.Practice && Guid.TryParse(board.RoundId, out _) &&
         DateTimeOffset.UtcNow - board.StartedUtc < OnlineDemoAge &&
         (PreviewRoundDemo is not null || (_historyIdentity.Account > 0 && !Previewing && !AccountSettings.Isolated && AccountService.HasMaster));
 
     private bool Playable(OnlineDemo demo) => string.Equals(demo.NetVersion, MasterApi.Hex(_protocol), StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Asks for the chosen match's demo, one match at a time, so running down the list asks for few.</summary>
+    /// <summary>Asks for the chosen match's demo, one at a time. Scrolling then sends few requests.</summary>
     private void ProcessRoundDemo()
     {
         if (_roundDemoRequest is { IsCompleted: true } done)
@@ -63,7 +63,7 @@ public partial class DemosScreen
             : AccountService.Call(c => c.RoundDemoAsync(round, _lifetime.Token));
     }
 
-    /// <summary>What the panel says about a match whose demo is not on this PC.</summary>
+    /// <summary>The panel's note for a match whose demo is not on this PC.</summary>
     private string OnlineDemoNote(RoundScoreboard board)
     {
         if (!MayBeOnline(board)) return _historyIdentity.Account == 0 ? "No demo of this match on this PC. Sign in to look for it online." : "No demo of this match on this PC.";

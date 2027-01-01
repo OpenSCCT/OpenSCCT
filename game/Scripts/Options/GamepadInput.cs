@@ -10,18 +10,13 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Options;
 
 /// <summary>
-/// Controller play (rl:input.pad): the controller in use (the last one that sent input, else the first connected)
-/// drives the local player through independent actions (or a saved legacy key layout). The left stick (radial deadzone, optional eight-way snap) is
-/// the analog move (<see cref="LocalInput.PadForward"/>: full circle, a part push walks slower) and also holds the keys
-/// bound to BT_Up/Down/Left/Right past <see cref="MovePress"/>; the right stick adds look counts (deadzone, radial response curve, vertical
-/// scale, the side's pad look multiplier). PadBindingState resolves the side's buttons, held actions and combinations
-/// (<see cref="PadSettings.SpyButtons"/>, <see cref="PadSettings.MercButtons"/>). Legacy assignments still send their
-/// keyboard/mouse events; new actions and local menu commands work without any keyboard binding. The spy runs above the
-/// walk threshold. Defaults are Reloaded's (deadzones 0.25 and 0.15, vertical 0.75, walk threshold 0.95).
+/// Plays the local player with a controller (rl:input.pad): the last one that sent input, else the first. The left
+/// stick moves (<see cref="LocalInput.PadForward"/>) and holds the direction keys past <see cref="MovePress"/>. The
+/// right stick adds look counts. PadBindingState resolves the buttons.
 /// </summary>
 public partial class GamepadInput : Node
 {
-    /// <summary>The Godot buttons of the pad controls (the triggers are axes).</summary>
+    /// <summary>The Godot buttons of the pad controls. Triggers are axes.</summary>
     public static readonly IReadOnlyDictionary<string, JoyButton> Buttons = new Dictionary<string, JoyButton>(StringComparer.Ordinal)
     {
         ["A"] = JoyButton.A,
@@ -44,13 +39,13 @@ public partial class GamepadInput : Node
         ["P4"] = JoyButton.Paddle4,
     };
 
-    /// <summary>How far a trigger goes down before it counts as pressed.</summary>
+    /// <summary>How far a trigger must go down to count as pressed.</summary>
     public const float TriggerPress = 7680f / 32767f;
 
-    /// <summary>How far the left stick leans before a direction key goes down.</summary>
+    /// <summary>How far the left stick must lean to press a direction key.</summary>
     public const float MovePress = 0.38f;
 
-    /// <summary>The key each held control (a pad control or a stick direction) pressed, so the release lifts that key.</summary>
+    /// <summary>The key each held control pressed so its release lifts the same key.</summary>
     private readonly Dictionary<string, string> _held = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string?> _keyOf = new(StringComparer.OrdinalIgnoreCase);
     private InputBindings? _keysFor;
@@ -64,7 +59,7 @@ public partial class GamepadInput : Node
     private GameSettings? _settingsFor;
     private bool _wasFlying;
 
-    /// <summary>The longest the look stick is ignored after the ping wheel closes while it has not recentred.</summary>
+    /// <summary>The longest the look stick is ignored after the ping wheel closes without recentring.</summary>
     public const double WheelRecentreSeconds = 0.5;
     private bool _wheelWas;
     private double _lookHold;
@@ -73,7 +68,7 @@ public partial class GamepadInput : Node
     private static readonly HashSet<GamepadInput> s_instances = new();
     private bool _suppressButtonsUntilRelease;
 
-    // Event dispatch can precede the first process frame. Query the actual owner, not last frame's marker.
+    // Events can come before the first frame. Ask the owner and not last frame's marker.
     public static bool GameplayActive => s_instances.Any(pad => pad.Settings.Pad.Enabled &&
         pad.PlayInput is { Enabled: true });
 
@@ -102,18 +97,15 @@ public partial class GamepadInput : Node
     /// <summary>The pad in use, or -1.</summary>
     public int Device { get; private set; } = -1;
 
-    /// <summary>True while a controller drives a player (this frame or the last): the menus leave its buttons alone.</summary>
+    /// <summary>Whether a controller drives a player in this frame or the last. The menus then ignore it.</summary>
     public static bool Driving => s_drivenFrame != ulong.MaxValue && Engine.GetProcessFrames() - s_drivenFrame <= 1;
 
-    /// <summary>True after the last input came from a controller. A mouse or a key ends it.</summary>
+    /// <summary>Whether the last input came from a controller and not a mouse or key.</summary>
     public static bool InUse { get; private set; }
 
     public override void _Input(InputEvent @event) => InUse = OpenScctGame.UI.LightTopBar.FromPad(@event, InUse);
 
-    /// <summary>
-    /// The controller button bound to a layout command ("bUsing", "AltFire") on the side, or null while the keyboard
-    /// is in use or no button does it.
-    /// </summary>
+    /// <summary>The button for a layout command ("bUsing", "AltFire"), or null on the keyboard or if unbound.</summary>
     public static string? NameOf(string command, bool merc) =>
         InUse && SettingsStore.Current is { Pad: { Enabled: true, Binds: true } } settings ? NameOf(settings, command, merc) : null;
 
@@ -199,9 +191,8 @@ public partial class GamepadInput : Node
                 move = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * move.Length();
             }
 
-            // The direction keys still go down past MovePress (the menus and every reader of the key bytes see them),
-            // but the move itself is the analog stick: any direction, and a part push walks slower unless slow walk is
-            // off, when only the direction counts.
+            // The direction keys are still pressed, because the menus and others read them. The move itself is the
+            // analog stick. With slow walk off only its direction counts.
             bool direct = pad.LayoutVersionOf(merc) > 0;
             Hold(input, "MoveUp", direct ? "Action:forward" : "BT_Up", move.Y < -MovePress);
             Hold(input, "MoveDown", direct ? "Action:back" : "BT_Down", move.Y > MovePress);
@@ -231,8 +222,7 @@ public partial class GamepadInput : Node
         Vector2 look = pad.Aim || wheelOpen ? Stick(JoyAxis.RightX, JoyAxis.RightY, pad.DeadzoneRight) : Vector2.Zero;
         if (wheelOpen) input.TeamPing.StickDirection(look.X, look.Y);
 
-        // The stick that chose on the ping wheel is still pushed over when the wheel closes: it turns the view
-        // again only once it is back in the middle (or after WheelRecentreSeconds, for a stick held on purpose).
+        // After the ping wheel closes, its stick is still pushed. Ignore it until it is centred or the time is up.
         if (_wheelWas && !wheelOpen) _lookHold = WheelRecentreSeconds;
         _wheelWas = wheelOpen;
         if (_lookHold > 0)
@@ -267,7 +257,7 @@ public partial class GamepadInput : Node
         }
     }
 
-    /// <summary>Logical buttons after stick/bumper swaps. Shared by polling and the controller smoke.</summary>
+    /// <summary>Presses the buttons after the stick and bumper swaps. Also used by the controller smoke.</summary>
     internal void UpdateButtons(PlayInput input, bool merc, IReadOnlySet<string> down, double delta)
     {
         SPlayerController? pc = Session?.LocalController ?? input.Controller?.Invoke();
@@ -310,11 +300,7 @@ public partial class GamepadInput : Node
         _clutchTwo.Clear();
     }
 
-    /// <summary>
-    /// The controller groups' look multipliers for the view the player is in (free or gun look, scope or binoculars,
-    /// camera views, the vertical scales: rl:input.sens), divided by the mouse's: the session's mouse look scales every
-    /// count by the mouse groups, so the stick's counts end up with the controller groups' multipliers alone.
-    /// </summary>
+    /// <summary>The pad's look multipliers (rl:input.sens) over the mouse's, which apply to all counts.</summary>
     private (float Horizontal, float Vertical) PadMultipliers(PlaySession session)
     {
         if (session.LocalController is not { } pc)
@@ -334,25 +320,21 @@ public partial class GamepadInput : Node
     }
 
     /// <summary>
-    /// The look stick's rate at full deflection with a multiplier of 1, in mouse counts a second. Reloaded's pad code
-    /// writes <c>aMouseX = frame seconds x 62 x stick x multiplier x clutch x 0.5</c> after the frame is presented, and
-    /// the next frame's UInput::ReadInput scales it by 2 / DeltaTime like every input float, so the engine sees
-    /// <c>aMouseX = 62 x stick x multiplier x clutch</c> at any frame rate. A mouse count gives
-    /// <c>0.1 x multiplier / 10 x 2 / DeltaTime</c> (<see cref="MouseLook"/>), so the stick is worth
-    /// 62 / (0.1 / 10 x 2) = 3100 counts a second: 9300 rotation units (51.1 degrees) a second per unit of multiplier.
+    /// The look stick's rate at full deflection and multiplier 1, in mouse counts a second. Reloaded writes <c>aMouseX
+    /// = frame seconds x 62 x stick x multiplier x clutch x 0.5</c>. UInput::ReadInput then scales it by 2 / DeltaTime.
+    /// The engine sees <c>62 x stick x multiplier x clutch</c> at any frame rate. A mouse count gives <c>0.1 x
+    /// multiplier / 10 x 2 / DeltaTime</c> (<see cref="MouseLook"/>). The stick is worth 62 / (0.1 / 10 x 2) = 3100
+    /// counts, or 9300 rotation units (51.1 degrees) a second.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x100b2840 (Enhanced 4.0 Beta 3): frame ms (0x1036e2bc, written at 0x100a6aae) x 62 / 1000 x 0.5 into PlayerController+0x4d4/+0x4d8 (aMouseX, aMouseY); called from the Present hook (0x100b63e0), before the next frame's ReadInput x 2 / DeltaTime (game 0x109fe9a0)")]
     public const float StickCountsPerSecond = 62f / (MouseLook.AxisEventScale / MouseLook.MultiplierDivisor * MouseLook.ReadInputScale);
 
-    /// <summary>The look multiplier Reloaded's pad code uses in a camera view (sticky camera, camera network), before the side's cam setting.</summary>
+    /// <summary>Reloaded's stick multiplier in a camera view, before the side's cam setting.</summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x100b2840: 3.2 in place of the look multiplier while the camera-view flag 0x1036abbc is set; 0x10019b20 then scales by the pad's cam setting x 10 with fSensibiliteSouris 0.4")]
     public const float CameraStickMultiplier = 3.2f;
 
     /// <summary>
-    /// What the shaped stick is multiplied by besides the side's look multiplier: the look multiplier is divided by
-    /// the curve's inner scale (so the knee turns at 1x and the rim at 2x, 2.5x or 3x); in a camera view the
-    /// multiplier is <see cref="CameraStickMultiplier"/>, divided by the scale for the merc only (the spy's camera
-    /// views keep the raw curve: its rim turns at 1x and its knee at the scale).
+    /// The stick's extra multiplier, divided by the inner scale: 1x at the knee, 2x to 3x at the rim.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x100b2840: spy free or gun look / table[curve].scale, camera view 3.2 with no division; merc (look or 3.2) / table[curve].scale")]
     public static float CurveGain(string curve, bool cameraView, bool merc)
@@ -373,14 +355,10 @@ public partial class GamepadInput : Node
     private bool _lbWas;
     private bool _rbWas;
 
-    /// <summary>The triggers and shoulder buttons the free camera takes while it flies.</summary>
+    /// <summary>The controls the free camera takes while it flies.</summary>
     private static bool IsFreeCamControl(string control) => control is "LT" or "RT" or "LB" or "RB";
 
-    /// <summary>
-    /// The cinematic free camera's pad controls (Enhanced 4.0, spec/hud/cinematic-camera.md rule 8): while it flies the
-    /// triggers fly it up (right) and down (left) and the shoulder buttons step its speed (right faster, left slower,
-    /// one step per press). The left stick moves it and the right stick turns it as they always do. True while it flies.
-    /// </summary>
+    /// <summary>The free camera's controls (spec/hud/cinematic-camera.md rule 8). True while it flies.</summary>
     private bool FreeCamera()
     {
         if (Session is not { LocalController: { FreeCameraFlying: not 0 } } session)
@@ -412,7 +390,7 @@ public partial class GamepadInput : Node
         return true;
     }
 
-    /// <summary>A pad control is down: a button, or a trigger past <see cref="TriggerPress"/>.</summary>
+    /// <summary>Whether a control is down. Triggers count past <paramref name="threshold"/>.</summary>
     public static bool IsDown(int device, string control, float threshold = TriggerPress) => control switch
     {
         "LT" => Godot.Input.GetJoyAxis(device, JoyAxis.TriggerLeft) > threshold,
@@ -420,14 +398,14 @@ public partial class GamepadInput : Node
         _ => Buttons.TryGetValue(control, out JoyButton b) && Godot.Input.IsJoyButtonPressed(device, b),
     };
 
-    /// <summary>A stick with a radial deadzone, rescaled so the edge of the deadzone is 0.</summary>
+    /// <summary>A stick with a radial deadzone.</summary>
     public Vector2 Stick(JoyAxis x, JoyAxis y, float deadzone)
     {
         var v = new Vector2(Godot.Input.GetJoyAxis(Device, x), Godot.Input.GetJoyAxis(Device, y));
         return Radial(v, deadzone);
     }
 
-    /// <summary>The radial deadzone with rescale (inputs inside the deadzone are 0, the rim stays 1).</summary>
+    /// <summary>Removes a radial deadzone: 0 inside it, rising to 1 at the rim.</summary>
     public static Vector2 Radial(Vector2 v, float deadzone)
     {
         float len = v.Length();
@@ -441,13 +419,10 @@ public partial class GamepadInput : Node
     }
 
     /// <summary>
-    /// Reloaded's response curves of the look stick (rl:input.curves), as its pad code shapes them: the curve acts on
-    /// the stick's length (after the deadzone), never on each axis, so a diagonal push turns as fast as a straight one
-    /// and the direction of the push is kept. Each curve is a knee and an inner scale (Linear 1 and 1; Soft 0.75 and
-    /// 0.5; Medium 0.75 and 0.4; Aggressive 0.75 and 1/3): up to the knee the length rises in a straight line to the
-    /// scale, past it by the square of the way to the rim up to 1. With the look multiplier divided by the scale
-    /// (<see cref="CurveGain"/>) the inner 75 % is linear and reaches 1x at the knee, and the outer 25 % eases (no
-    /// jump in speed at the knee) up to 2x, 2.5x or 3x at the rim. A sensitivity clutch multiplies the result.
+    /// Reloaded's response curves (rl:input.curves). A curve shapes the stick's length after the deadzone, not each
+    /// axis. The direction stays. Knee and inner scale: Linear 1 and 1, Soft 0.75 and 0.5, Medium 0.75 and 0.4,
+    /// Aggressive 0.75 and 1/3. The length rises linearly to the scale at the knee, then by a square up to 1 at the
+    /// rim. <see cref="CurveGain"/> makes that 1x at the knee and 2x, 2.5x or 3x at the rim.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x100b2840 (Enhanced 4.0 Beta 3): radial deadzone with rescale, table 0x103411b0 {knee, scale} = {1, 1}, {0.75, 0.5}, {0.75, 0.4}, {0.75, 0.3333}; a > knee: ((a - knee) / (1 - knee))^2 x (1 - scale) + scale, else scale / knee x a; times direction, look multiplier / scale, clutch")]
     public static Vector2 Shape(Vector2 stick, string curve)
@@ -483,13 +458,13 @@ public partial class GamepadInput : Node
         _ => (1f, 1f),
     };
 
-    /// <summary>Sends a key or mouse button (IK name) as a real Godot event, as the keyboard or mouse would.</summary>
+    /// <summary>Sends a key or mouse button (IK name) as a Godot event.</summary>
     public static void Send(Viewport? viewport, string ik, bool down)
     {
         switch (GodotKeys.ToEvent(ik))
         {
             case InputEventKey key:
-                // Some handlers read Keycode, others PhysicalKeycode (the play input).
+                // Some handlers read Keycode, others PhysicalKeycode.
                 key.Keycode = key.PhysicalKeycode;
                 key.Pressed = down;
                 BindingInput.Inject(key);
@@ -505,13 +480,10 @@ public partial class GamepadInput : Node
         }
     }
 
-    /// <summary>A text field has the keys (the chat line): the pad must not type into it.</summary>
+    /// <summary>Whether a text field has the keys. The pad must not type.</summary>
     private bool Typing() => GetViewport()?.GuiGetFocusOwner() is LineEdit or TextEdit;
 
-    /// <summary>
-    /// The spy's automatic run: above the walk threshold the spy runs, below it walks (ChangeSpeed toggles
-    /// SPlayerController.bFastSpeed). Mercs have no speed toggle.
-    /// </summary>
+    /// <summary>Run above the walk threshold, walk below (bFastSpeed). Mercs have no speed toggle.</summary>
     private void RunThreshold(PlayInput input, bool merc, float deflection, float threshold)
     {
         if (merc || (input.Bindings?.Layout.Bindings.Values.Any(c => c.Contains("Walk", StringComparison.OrdinalIgnoreCase)) ?? false) || Session?.LocalController is not { } pc || deflection <= 0f)
@@ -530,7 +502,7 @@ public partial class GamepadInput : Node
         _wasFast = fast;
     }
 
-    /// <summary>Holds or releases the key the layout binds to <paramref name="action"/> for one control.</summary>
+    /// <summary>Holds or releases the key bound to <paramref name="action"/> for one control.</summary>
     private void Hold(PlayInput input, string control, string action, bool down)
     {
         if (down && action is "Action:players" or "Action:scoreboard_hold")
@@ -591,10 +563,7 @@ public partial class GamepadInput : Node
         else Send(IsInsideTree() ? GetViewport() : null, key, pressed);
     }
 
-    /// <summary>
-    /// The play input reads keys only while the pointer is captured (the mouse's first click takes it): pad play
-    /// takes it the same way.
-    /// </summary>
+    /// <summary>Captures the pointer, like a first mouse click: the play input reads keys only then.</summary>
     private static void Capture(PlayInput input)
     {
         if (input.RequireCapture && input.CapturePointer && !input.IsCaptured && DisplayServer.GetName() != "headless")
@@ -603,10 +572,7 @@ public partial class GamepadInput : Node
         }
     }
 
-    /// <summary>
-    /// The key that runs <paramref name="action"/> in the layout: the first key bound to that command or button, the
-    /// key itself for a <see cref="PadSettings.KeyPrefix"/> binding, Escape for the menu when no key runs ShowMenu.
-    /// </summary>
+    /// <summary>The key an action names or is bound to, or Escape when no key runs ShowMenu.</summary>
     private string? KeyFor(PlayInput input, string action)
     {
         if (action.Length == 0)
@@ -654,7 +620,7 @@ public partial class GamepadInput : Node
         return found;
     }
 
-    /// <summary>Lets go of the analog stick this node set.</summary>
+    /// <summary>Releases the analog stick this node set.</summary>
     private void ClearStick()
     {
         PlayInput?.SetPadWalk(null);

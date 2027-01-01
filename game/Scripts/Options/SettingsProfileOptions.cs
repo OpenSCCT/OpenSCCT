@@ -2,11 +2,7 @@ using OpenScct.Game.Devices;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// The profile choices the script reads in play (<see cref="IProfileOptions"/>: objective sounds, the mouse wheel),
-/// read live from the saved settings (<see cref="SettingsStore.Current"/>), so a change in the options applies at once;
-/// and the in-game help, which is on only for a Visit a Map play (<see cref="Tutorials.TutorialProfile.DisplayHelpInGame"/>).
-/// </summary>
+/// <summary>The profile options the script reads in play (<see cref="IProfileOptions"/>), always current.</summary>
 public sealed class SettingsProfileOptions : IProfileOptions
 {
     public bool ObjectiveSounds => SettingsStore.Current.ObjectiveSounds;

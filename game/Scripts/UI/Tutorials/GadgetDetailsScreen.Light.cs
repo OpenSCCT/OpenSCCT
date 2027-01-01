@@ -8,10 +8,7 @@ using OpenScctGame.Tutorials;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Gadgets part of Learn in the "In the light" look (docs/MENUS.md): a side's gadgets as large pictures, the one the
-/// focus is on with its explanation and its figures beside them.
-/// </summary>
+/// <summary>The Gadgets part of Learn in the "In the light" look (docs/MENUS.md).</summary>
 public partial class GadgetDetailsScreen
 {
     private const int LightColumns = 4;
@@ -26,7 +23,7 @@ public partial class GadgetDetailsScreen
     private LightLearnPanel? _panel;
     private int _team, _gadget;
 
-    /// <summary>Shows the page as it is without the game's menu texts (tests).</summary>
+    /// <summary>Shows the page without the game's menu texts, for tests.</summary>
     internal bool PreviewEmpty { get; init; }
 
     private void BuildLight()
@@ -70,7 +67,7 @@ public partial class GadgetDetailsScreen
         for (int i = 0; i < titles.Count; i++)
         {
             int at = i;
-            // The suit that was a gadget once is the Cloak every spy has. It keeps its place here.
+            // This suit is no longer a gadget but the Cloak every spy has. It keeps its place here.
             string title = IsCloak(team, i) ? "Cloak" : LightLearn.Sentence(titles[i]);
             var tile = new LightLearnTile("Gadget" + i, title, new LightFigure("Picture", string.Empty) { Aspect = 1f, Picture = Icon(team, i), Tint = LightLearn.SideColour(team) },
                 static () => { }) { SizeFlagsVertical = SizeFlags.ExpandFill, Note = IsCloak(team, i) ? "Uses no slot" : Facts(i).FirstOrDefault().Value ?? string.Empty };
@@ -81,13 +78,13 @@ public partial class GadgetDetailsScreen
             if (_frame!.Size is { } size) FitTile(tile, size);
         }
 
-        // Without a gadget the words take the page.
+        // Without gadgets the text takes the page.
         _left!.SizeFlagsHorizontal = titles.Count > 0 ? SizeFlags.ExpandFill : SizeFlags.Fill;
         _panel!.SizeFlagsHorizontal = titles.Count > 0 ? SizeFlags.Fill : SizeFlags.ExpandFill;
         ShowGadget(Math.Min(_gadget, Math.Max(0, titles.Count - 1)));
     }
 
-    /// <summary>The legend's lines, "Range : 3 m (radius)", as names and values.</summary>
+    /// <summary>Splits the legend's lines, such as "Range : 3 m (radius)", into names and values.</summary>
     private IEnumerable<(string Name, string Value)> Facts(int gadget)
     {
         foreach (string line in TutorialText.Item(GadgetSection, (_team == 0 ? "Spy" : "Merc") + "_TutorialLegend", gadget).Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))

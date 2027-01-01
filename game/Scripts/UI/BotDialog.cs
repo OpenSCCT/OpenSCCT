@@ -3,10 +3,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// A framed page over the current one, as Customize bots and Bot profiles use it: the page behind is dimmed and takes no
-/// focus, Escape (the controller's B) closes, and the focus goes back where it was.
-/// </summary>
+/// <summary>A framed page over a dimmed one. Closing it returns the focus to where it was.</summary>
 public abstract partial class BotDialog : Control
 {
     private readonly string _title;
@@ -18,7 +15,7 @@ public abstract partial class BotDialog : Control
         _title = title;
     }
 
-    /// <summary>Another page or a question is open over this one.</summary>
+    /// <summary>Whether another page or a question is open over this one.</summary>
     protected bool Covered => GetChildren().Any(c => c is BotDialog or ConfirmBox && !c.IsQueuedForDeletion());
 
     public override void _Ready()
@@ -31,7 +28,7 @@ public abstract partial class BotDialog : Control
     /// <summary>What Escape and Cancel do: a page with unsaved changes asks first.</summary>
     protected virtual void RequestClose() => Close();
 
-    /// <summary>Closes the page. The one behind takes the focus again at once, so it can open another in the same frame.</summary>
+    /// <summary>Closes the page and focuses the one behind at once so it can open another in the same frame.</summary>
     protected void Close()
     {
         ReturnFocus();

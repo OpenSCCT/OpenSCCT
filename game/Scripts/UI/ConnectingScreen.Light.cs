@@ -8,10 +8,7 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// Joining a server and changing maps in the "In the light" look (docs/MENUS.md): what is happening, how long it has
-/// taken and a way to stop. Going to a round shows that round's picture.
-/// </summary>
+/// <summary>The joining and map change page in the "In the light" look (docs/MENUS.md).</summary>
 public partial class ConnectingScreen
 {
     private LightLoading? _view;
@@ -20,7 +17,7 @@ public partial class ConnectingScreen
     private ulong _stateAt;
     private object? _timed;
 
-    /// <summary>What the page shows instead of the visit's own state (tests).</summary>
+    /// <summary>Replaces the visit's own state in tests.</summary>
     internal Func<LightConnecting>? Preview { get; init; }
 
     protected override Vector2 ResponsiveReference => _view is null ? base.ResponsiveReference : new(1600f, 900f);
@@ -31,7 +28,7 @@ public partial class ConnectingScreen
         BuildCanvas(responsive: true);
         PageCanvas.AddChild(_view);
         _stop = _view.Button("Leave", "Stop connecting", PressStop);
-        // A second click on what opened this page does not stop it at once.
+        // A double-click on what opened this page must not stop it.
         _stop.Target("before");
         _stop.Target("page");
         RefreshLight();
@@ -41,7 +38,7 @@ public partial class ConnectingScreen
     private void RefreshLight()
     {
         if (_view is null || _stop is null || (Preview?.Invoke() ?? Read()) is not { } now) return;
-        // The time runs from the last thing that happened.
+        // Time since the last thing that happened.
         (OnlineClientState, int, int) happening = (now.State, now.Log.Count, now.Log.Count > 0 ? now.Log[^1].GetHashCode(StringComparison.Ordinal) : 0);
         if (!happening.Equals(_timed))
         {
@@ -86,7 +83,7 @@ public partial class ConnectingScreen
                     Steps = LightConnecting.Steps(now.Log, "Waiting for an answer" + seconds),
                 });
 
-        // The load is about to hold every frame: a button that cannot answer is not shown.
+        // The load is about to block every frame. The button could not respond.
         bool canStop = !(now.Round && now.State == OnlineClientState.Loading && now.CanShow);
         if (_stop.Visible != canStop) _stop.Visible = canStop;
         string stop = now.State == OnlineClientState.Connecting ? "Stop connecting" : "Leave the session";
@@ -96,7 +93,7 @@ public partial class ConnectingScreen
         if (canStop && GetViewport().GuiGetFocusOwner() is null) _stop.GrabFocus();
     }
 
-    /// <summary>Joining stops at once. A session the player is in asks first.</summary>
+    /// <summary>Stops joining at once. Leaving a session the player is in asks first.</summary>
     private void PressStop()
     {
         if (_stop?.Text == "Stop connecting") Leave();
@@ -109,7 +106,7 @@ public partial class ConnectingScreen
         else Service?.Leave();
     }
 
-    /// <summary>Runs instead of leaving the visit (tests).</summary>
+    /// <summary>Runs instead of leaving the visit, in tests.</summary>
     internal Action? Stopped { get; init; }
 
     public override void _UnhandledKeyInput(InputEvent @event)
@@ -147,7 +144,7 @@ public partial class ConnectingScreen
     }
 }
 
-/// <summary>What the connecting page reads of a visit.</summary>
+/// <summary>What the connecting page shows of a visit.</summary>
 internal sealed record LightConnecting
 {
     public bool Reconnecting { get; init; }
@@ -162,7 +159,7 @@ internal sealed record LightConnecting
 
     public bool Merc { get; init; }
 
-    /// <summary>The server's pick among the map's pictures.</summary>
+    /// <summary>Which of the map's pictures the server picked.</summary>
     public int? Seed { get; init; }
 
     public string Mode { get; init; } = string.Empty;
@@ -175,7 +172,7 @@ internal sealed record LightConnecting
 
     public bool CanShow { get; init; } = true;
 
-    /// <summary>The visit's log as steps: "Trying relay x..." starts one, an indented line says how it went.</summary>
+    /// <summary>The visit's log as steps. "Trying relay x..." starts one. An indented line is its outcome.</summary>
     public static IReadOnlyList<(string Step, string Outcome)> Steps(IReadOnlyList<string> log, string waiting)
     {
         ArgumentNullException.ThrowIfNull(log);

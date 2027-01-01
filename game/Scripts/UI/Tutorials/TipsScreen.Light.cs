@@ -7,10 +7,7 @@ using OpenScctGame.Tutorials;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Tips part of Learn in the "In the light" look (docs/MENUS.md): a side's tips at the left, the one the focus is on
-/// as a large picture with its words.
-/// </summary>
+/// <summary>The Tips part of Learn in the "In the light" look (docs/MENUS.md).</summary>
 public partial class TipsScreen
 {
     private readonly List<LightValueRow> _tipRows = [];
@@ -24,7 +21,7 @@ public partial class TipsScreen
     private int _team, _tip;
     private bool _under;
 
-    /// <summary>Shows the page as it is without the game's menu texts (tests).</summary>
+    /// <summary>Shows the page without the game's menu texts, for tests.</summary>
     internal bool PreviewEmpty { get; init; }
 
     private void BuildLight()
@@ -98,7 +95,7 @@ public partial class TipsScreen
         _figure!.Picture = UiStyle.Assets?.Texture("Tutorials_PC", $"{key}_Tuto{tip + 1:00}");
         string title = _tipRows[tip].AccessibilityName, legend = LightLearn.Sentence(TutorialText.Item(TipSection, key + "_TutoLegend", tip));
         string text = LightLearn.Tidy(TutorialText.WithKeys(TutorialText.Item(TipSection, key + "_TutoExpli", tip), LightSides.Side(_team)));
-        // The original repeats the title as the picture's caption.
+        // The original repeats the title as the picture's caption. Leave that out.
         _panel!.Set($"{side} tip {tip + 1} of {_tipRows.Count}", LightLearn.SideColour(_team), title,
             legend.Length == 0 || string.Equals(legend, title, StringComparison.OrdinalIgnoreCase) ? text : legend + "\n" + text);
     }

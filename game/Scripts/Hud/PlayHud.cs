@@ -10,13 +10,8 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// Joins the HUD to a play scene: the server's HUD calls and the chat lines through the client session, the chat
-/// line (F5 / F6), the HUD's commands (F10 connected players, F8 mission status, F9 Enhanced Reality), the mission
-/// status page, and the player's settings (mouse look, frame caps, audio, controller, F12 options):
-/// <code>
-/// PlayHud.Attach(this, session, playInput, hud);   // after HudLayer.Attach
-/// </code>
-/// Works without the original HUD content: settings and the native chat panel still apply.
+/// Connects the HUD to a play scene: server calls, chat, HUD commands, the mission status page and the player's
+/// settings. Call it after HudLayer.Attach. Settings and chat also work without the original HUD content.
 /// </summary>
 public static class PlayHud
 {
@@ -41,7 +36,7 @@ public static class PlayHud
         scene.AddChild(statusLayer);
         if (hud is null)
         {
-            // The native composer works even when converted Magma assets are unavailable.
+            // The chat works without the converted HUD content.
             void Received(ChatLine line) => ChatNotifications.ReceiveChat(chat.Transcript, line, chat.Clock(), session.Client.LocalTeam);
             session.Client.ChatReceived += Received;
             chat.TreeExiting += () => session.Client.ChatReceived -= Received;

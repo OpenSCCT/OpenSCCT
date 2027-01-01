@@ -7,7 +7,6 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>A responsive briefing dashboard with direct play routes and live, optional information.</summary>
 public partial class MainMenu : MenuPage
 {
     private Label? _status;
@@ -15,7 +14,7 @@ public partial class MainMenu : MenuPage
     private IDisposable? _watch;
     private RejoinService? _rejoin;
 
-    /// <summary>Restore information-card focus after returning from its details.</summary>
+    /// <summary>The information card to focus after returning from its details.</summary>
     public string? InitialFocus { get; init; }
     public Button? HostButton { get; private set; }
     public Button? FindButton { get; private set; }

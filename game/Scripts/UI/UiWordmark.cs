@@ -3,11 +3,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The OpenSCCT wordmark of the modern look: the mark of game/branding (a ring with a scan gap, a centre dot and four
-/// aiming ticks, as tools/branding/make_branding.py draws it) followed by "OPEN" light and "SCCT" bold, drawn with
-/// lines and the bundled font so it stays sharp at any size.
-/// </summary>
+/// <summary>The OpenSCCT wordmark of game/branding (tools/branding/make_branding.py), drawn with lines.</summary>
 public partial class UiWordmark : Control
 {
     private const string Light = "OPEN";
@@ -19,7 +15,7 @@ public partial class UiWordmark : Control
         SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
     }
 
-    /// <summary>The height of the mark and the letters' size, in pixels.</summary>
+    /// <summary>The height of the mark and the letters, in pixels.</summary>
     public float MarkSize { get; set; } = 56f;
 
     public override Vector2 _GetMinimumSize()
@@ -51,10 +47,7 @@ public partial class UiWordmark : Control
         }
     }
 
-    /// <summary>
-    /// Draws the mark centred on <paramref name="centre"/> in a square of <paramref name="size"/> (the proportions of
-    /// make_branding.py's draw_mark).
-    /// </summary>
+    /// <summary>Draws the mark with the proportions of make_branding.py's draw_mark.</summary>
     public static void DrawMark(CanvasItem canvas, Vector2 centre, float size, Color ring, Color ticks)
     {
         ArgumentNullException.ThrowIfNull(canvas);

@@ -2,7 +2,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Learn opens on its Training part in the "In the light" look (docs/MENUS.md).</summary>
+/// <summary>Learn in the "In the light" look (docs/MENUS.md). It opens on the Training part.</summary>
 public partial class TutorialsScreen
 {
     private LightTraining? _training;

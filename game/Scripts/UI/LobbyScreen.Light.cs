@@ -8,10 +8,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The offline lobby in the "In the light" look (docs/MENUS.md): the Lobby Room with what an offline match has. Both sides,
-/// the map with the player's job on it, and one line that says what is left to do beside the large button.
-/// </summary>
+/// <summary>The offline lobby in the "In the light" look (docs/MENUS.md).</summary>
 public partial class LobbyScreen
 {
     private bool _pad;
@@ -27,7 +24,6 @@ public partial class LobbyScreen
     private string? _jobOf;
     private readonly List<LightSideColumn> _columns = [];
 
-    /// <summary>A side's column: its name, who is on it, and the way in.</summary>
     private sealed record LightSideColumn(HudSide Side, VBoxContainer Column, Label Title, Label Count, Label Nobody, LightScroll Scroll, VBoxContainer Rows, LightButton Join);
 
     protected override Vector2 ResponsiveReference => new Vector2(1600f, 900f);
@@ -37,7 +33,7 @@ public partial class LobbyScreen
         BuildCanvas(responsive: true);
         string map = Session?.Map ?? string.Empty;
         PageCanvas.AddChild(new LightBackdrop(MapImages.Loading(null, map, merc: false, seed: 0)));
-        // The panels need an even ground from edge to edge.
+        // An even background for the panels.
         var shade = new ColorRect { Name = "Shade", Color = UiLight.Ink with { A = 0.6f }, MouseFilter = MouseFilterEnum.Ignore };
         shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         PageCanvas.AddChild(shade);
@@ -136,7 +132,7 @@ public partial class LobbyScreen
         var button = new LightButton(joinName, () =>
         {
             Session?.SetSide(side);
-            // The button is gone now: the other side has it.
+            // The pressed button is hidden now.
             _go!.GrabFocus();
         }, UiLight.Ink with { A = 0.7f }) { Text = join };
         column.AddChild(button);
@@ -145,7 +141,7 @@ public partial class LobbyScreen
 
     private LobbyPlayer? LocalPlayer => Session?.Players.FirstOrDefault(p => p.IsLocal);
 
-    /// <summary>Ready first, then the start. Somebody who does not host takes the ready back with it.</summary>
+    /// <summary>Sets ready and starts. For a guest it also takes the ready back.</summary>
     private void PressGo()
     {
         if (Session is not { } s || LocalPlayer is not { } me) return;
@@ -173,7 +169,7 @@ public partial class LobbyScreen
 
             foreach (LobbyPlayer p in players)
             {
-                // There is nothing to open behind a player here.
+                // Player rows do nothing here.
                 var row = new LightLobbyRow("Player" + column.Rows.GetChildCount(), static () => { }, p.IsLocal) { FocusMode = FocusModeEnum.None, MouseFilter = MouseFilterEnum.Ignore };
                 row.HideRank();
                 row.Wear(p.Side == HudSide.Merc);
@@ -205,7 +201,7 @@ public partial class LobbyScreen
         FitPlayers();
     }
 
-    /// <summary>The map's words for the player's side.</summary>
+    /// <summary>Shows the map's text for the player's side.</summary>
     private void ShowJob(string map, HudSide side)
     {
         string of = map + side;
@@ -258,7 +254,7 @@ public partial class LobbyScreen
             FitPlayers();
         }
 
-        // The widest screens keep it all in the middle.
+        // Keep the content in the middle of a very wide screen.
         float margin = UiLight.Edge(size == PlayRowSize.Compact, LayoutSize);
         if (_lightMain!.OffsetLeft != margin)
         {
@@ -266,11 +262,11 @@ public partial class LobbyScreen
             _lightMain.OffsetRight = -margin;
         }
 
-        // Lines stay short enough to read.
+        // Limit the line length.
         float words = Math.Min(860f, _lightMain.Size.X - _mapImage!.CustomMinimumSize.X - (size == PlayRowSize.Compact ? 28f : 56f));
         if (_jobWords!.CustomMinimumSize.X != words) _jobWords.CustomMinimumSize = new Vector2(words, 0f);
 
-        // As tall as the rows while there is room, so the button stands right under the last one.
+        // Only as tall as its rows. The button is right under the last one.
         foreach (LightSideColumn column in _columns)
         {
             float others = column.Column.GetChildren().OfType<Control>().Where(c => c.Visible && c != column.Scroll).Sum(c => c.GetCombinedMinimumSize().Y + 6f);
@@ -293,7 +289,7 @@ public partial class LobbyScreen
         else _go!.GrabFocus();
     }
 
-    /// <summary>Tab goes from group to group.</summary>
+    /// <summary>Tab moves between groups.</summary>
     public override void _Input(InputEvent @event)
     {
         _pad = LightTopBar.FromPad(@event, _pad);

@@ -5,10 +5,7 @@ using OpenScctGame.Tutorials;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// Tutorials (GUI.Tutorials_Page; spec/game/tutorials.md, docs/MENUS.md "Tutorials"): View HUD, Tips, Gadget Details,
-/// Spy Tutorial Maps, Mercenary Tutorial Maps and Visit a Map, with a line of the player's progress (ours).
-/// </summary>
+/// <summary>Tutorials (GUI.Tutorials_Page; spec/game/tutorials.md). The progress line is ours.</summary>
 public partial class TutorialsScreen : MenuPage
 {
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
@@ -19,7 +16,7 @@ public partial class TutorialsScreen : MenuPage
     public override void _Ready()
     {
         Name = "Tutorials";
-        // Menu_Multi.InitComponent turns the in-game help off; the menus here open from it, so it is off again.
+        // Menu_Multi.InitComponent turns the in-game help off. The menus here open from it. Turn it off again.
         TutorialProfile.DisplayHelpInGame = false;
         BuildLight();
     }

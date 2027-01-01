@@ -7,10 +7,9 @@ using OpenScct.Net.Cosmetics;
 
 namespace OpenScctGame.UI;
 
-/// <summary>The parts of the career, side by side over each of its pages.</summary>
 public enum CareerPart { Overview, Achievements, Matches, Stats }
 
-/// <summary>The heading of a career page and the way to the others.</summary>
+/// <summary>The heading of a career page, with buttons to the other parts.</summary>
 public partial class LightCareerHead : HBoxContainer
 {
     private readonly Label _heading;
@@ -22,7 +21,7 @@ public partial class LightCareerHead : HBoxContainer
         [nameof(CareerPart.Overview), nameof(CareerPart.Achievements), nameof(CareerPart.Matches), nameof(CareerPart.Stats)],
         ["Overview", "Achievements", "Match history", "All stats"], (int)current, at => open((CareerPart)at)) { }
 
-    /// <summary>The heading of any place with parts. Its name comes before the names of its buttons.</summary>
+    /// <summary>A heading for any page with parts. <paramref name="place"/> prefixes the button names.</summary>
     public LightCareerHead(string place, IReadOnlyList<string> parts, IReadOnlyList<string> texts, int current, Action<int> open)
     {
         ArgumentNullException.ThrowIfNull(parts);
@@ -84,7 +83,7 @@ public partial class LightBar : ColorRect
 
     public float Value { get => _fill.AnchorRight; set => _fill.AnchorRight = Math.Clamp(value, 0f, 1f); }
 
-    /// <summary>On a lit row the empty part needs a tone of its own.</summary>
+    /// <summary>Changes the empty part's colour on a lit row.</summary>
     public void Lit(bool lit)
     {
         Color = lit ? UiLight.Dim : UiLight.Ink;
@@ -92,7 +91,7 @@ public partial class LightBar : ColorRect
     }
 }
 
-/// <summary>An achievement on its way, on the Career page. A press opens it.</summary>
+/// <summary>An achievement in progress on the Career page. Pressing it opens it.</summary>
 public partial class LightUnlockRow : LightButton
 {
     private readonly MarginContainer _margin = new() { Name = "Margin", MouseFilter = MouseFilterEnum.Ignore };
@@ -171,13 +170,13 @@ public partial class LightUnlockRow : LightButton
         _bar.CustomMinimumSize = new Vector2(0f, compact ? 5f : 8f);
         foreach (Label label in new[] { _title, _count }) label.AddThemeFontSizeOverride("font_size", compact ? 15 : medium ? 17 : 20);
         foreach (Label label in new[] { _what, _reward }) label.AddThemeFontSizeOverride("font_size", compact ? 13 : medium ? 14 : 16);
-        // The small row has room for what to do. What it gives is in the picture.
+        // The small row only has room for the task. The picture shows the reward.
         _reward.Visible = !compact;
         Relight();
     }
 }
 
-/// <summary>A played match on the Career page. A press opens its scoreboard.</summary>
+/// <summary>A played match on the Career page. Pressing it opens its scoreboard.</summary>
 public partial class LightMatchRow : LightButton
 {
     private readonly TextureRect _picture;
@@ -189,7 +188,7 @@ public partial class LightMatchRow : LightButton
 
     public LightMatchRow() : this("LightMatchRow", null!, string.Empty, string.Empty, null, static () => { }) { }
 
-    /// <param name="tall">The mode stands under the map and the day under the outcome: for a list beside other things.</param>
+    /// <param name="tall">Puts the mode under the map and the day under the outcome, for a narrow list.</param>
     public LightMatchRow(string name, CareerMatch match, string map, string mode, Texture2D? picture, Action pressed, bool tall = false) : this(name, match, map, mode, picture, pressed, tall, new Holder()) { }
 
     private LightMatchRow(string name, CareerMatch match, string map, string mode, Texture2D? picture, Action pressed, bool tall, Holder holder)
@@ -256,16 +255,13 @@ public partial class LightMatchRow : LightButton
         }
     }
 
-    /// <summary>The row reached from the press handler, which the base constructor takes before the row exists.</summary>
+    /// <summary>Lets the press handler reach the row, which does not exist yet when the handler is passed.</summary>
     private sealed class Holder
     {
         public LightMatchRow? Row { get; set; }
     }
 
-    /// <summary>
-    /// For a list with details beside it: keys and a click choose the row, Enter and a double-click open it. A pointer that
-    /// only crosses the row changes nothing.
-    /// </summary>
+    /// <summary>Keys and a click choose a row, Enter and a double-click open it. Hovering does nothing.</summary>
     public Action? Chosen { get; init; }
 
     protected override void Hovered()
@@ -323,7 +319,7 @@ public partial class LightMatchRow : LightButton
     }
 }
 
-/// <summary>Named numbers under a heading. A side's card has that side's colour.</summary>
+/// <summary>Named numbers under a heading, in the side's colour for a side.</summary>
 public partial class LightStatCard : PanelContainer
 {
     private readonly VBoxContainer _column = new() { Name = "Column" };
@@ -347,7 +343,7 @@ public partial class LightStatCard : PanelContainer
         _column.AddChild(_title);
     }
 
-    /// <summary>The large number under the heading, with its words and an optional bar.</summary>
+    /// <summary>Sets the large number under the heading, its text and an optional bar.</summary>
     public void Score(string number, string words, float? share, Color colour)
     {
         if (_score is null)
@@ -404,7 +400,7 @@ public partial class LightStatCard : PanelContainer
         }
     }
 
-    /// <summary>A low window has room for the first rows only.</summary>
+    /// <summary>The number of rows shown. A low window only fits the first ones.</summary>
     public int Most
     {
         get => _most;
@@ -425,7 +421,7 @@ public partial class LightStatCard : PanelContainer
         _after?.AddThemeFontSizeOverride("font_size", compact ? 14 : medium ? 16 : 19);
         if (_big is not null && _after is not null)
         {
-            // Both stand on one line although their letters differ in size.
+            // Align the baselines of two font sizes.
             float drop = _big.GetThemeFont("font").GetDescent(_big.GetThemeFontSize("font_size")) - _after.GetThemeFont("font").GetDescent(_after.GetThemeFontSize("font_size"));
             _after.AddThemeStyleboxOverride("normal", new StyleBoxEmpty { ContentMarginBottom = Math.Max(0f, drop) });
         }

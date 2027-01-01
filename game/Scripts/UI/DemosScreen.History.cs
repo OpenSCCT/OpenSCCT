@@ -46,7 +46,7 @@ public partial class DemosScreen
         }
 
         _history.AddRange(ScoreboardHistory.Read());
-        // A copied v3 recording carries a trustworthy round ID and final board without requiring playback.
+        // A v3 recording carries its round ID and final board. A copied one needs no playback.
         foreach (var (demo, _) in _local)
         {
             if (demo.Index.Scoreboard is not { } board) continue;
@@ -128,7 +128,7 @@ public partial class DemosScreen
 
     private void OpenHistory(HistoryItem item)
     {
-        // Input can arrive between an account change and this page's next process callback.
+        // Input can arrive after an account change and before the next _Process.
         if (_historyIdentity != HistoryIdentity) { ProcessHistory(); return; }
         if (!ScoreboardArchive.VisibleTo(item.Record, _historyIdentity.Master, _historyIdentity.Account)) return;
         if (_detailsRequest is not null) return;

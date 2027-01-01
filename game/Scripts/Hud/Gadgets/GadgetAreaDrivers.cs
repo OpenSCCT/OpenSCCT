@@ -10,16 +10,15 @@ using OpenScctGame.Hud.Magma;
 
 namespace OpenScctGame.Hud.Gadgets;
 
-/// <summary>A sound a gadget HUD view asks for (the native page code plays it on the local machine).</summary>
+/// <summary>A sound a gadget view asks for, played on the local machine.</summary>
 public readonly record struct GadgetHudSound(Actor Source, AssetRef Sound);
 
 /// <summary>
-/// The menus of the gadgets (spec/equipment/gadget-hud.md rules 14 to 17): the menu area is shown and restarted
-/// while the menu is up; each line takes its text and colour and the arrow sits beside the selected line.
+/// The gadget menus (spec/equipment/gadget-hud.md rules 14 to 17). Restarts the area when the menu opens, fills the
+/// lines and puts the arrow beside the selected one.
 /// </summary>
 public abstract class GadgetMenuDriver : IHudAreaDriver
 {
-    /// <summary>Selected line colour.</summary>
     public static readonly Color SelectedColour = new(1f, 1f, 1f, 1f);
 
     /// <summary>Unselected line colour (200,200,200).</summary>
@@ -50,7 +49,7 @@ public abstract class GadgetMenuDriver : IHudAreaDriver
 
     protected abstract GadgetMenu? Build(SPlayerController? pc);
 
-    /// <summary>The area holding the lines below the page instance (the instance itself, or an inner instance).</summary>
+    /// <summary>The node that holds the lines: the page instance or one inside it.</summary>
     protected virtual MagmaNode? Lines(MagmaNode area) => area;
 
     public void Drive(HudPage page, HudSnapshot s, float dt)
@@ -104,7 +103,7 @@ public abstract class GadgetMenuDriver : IHudAreaDriver
         }
     }
 
-    /// <summary>The arrow keeps its horizontal place and takes the selected line's top.</summary>
+    /// <summary>Moves the arrow to the selected line's height.</summary>
     private static void MoveArrow(MagmaNode lines, string widget)
     {
         int arrow = lines.Area.WidgetIndex("PC_button");
@@ -120,7 +119,7 @@ public abstract class GadgetMenuDriver : IHudAreaDriver
     }
 }
 
-/// <summary>The sticky cam menu, StickyCamInteraction on P_HudATT (rules 14 and 15).</summary>
+/// <summary>The sticky cam menu on P_HudATT (rules 14 and 15).</summary>
 public sealed class StickyCamMenuDriver : GadgetMenuDriver
 {
     public StickyCamMenuDriver()
@@ -133,7 +132,7 @@ public sealed class StickyCamMenuDriver : GadgetMenuDriver
     protected override GadgetMenu? Build(SPlayerController? pc) => GadgetHudRules.StickyCamMenu(pc);
 }
 
-/// <summary>The mine menu, MineInteraction on P_HudDEF (rules 16 and 17).</summary>
+/// <summary>The mine menu on P_HudDEF (rules 16 and 17).</summary>
 public sealed class MineMenuDriver : GadgetMenuDriver
 {
     public MineMenuDriver()
@@ -149,8 +148,8 @@ public sealed class MineMenuDriver : GadgetMenuDriver
 }
 
 /// <summary>
-/// The gas mask overlay, MaskGas on P_HudDEF (rules 18 to 21): the mask frame and air gauge while the mask is the
-/// selected gadget, the breathing loops while the air flows.
+/// The gas mask, MaskGas on P_HudDEF (rules 18 to 21): the frame and air gauge while it is selected, the breathing
+/// loops while air flows.
 /// </summary>
 public sealed class GasMaskDriver : IHudAreaDriver
 {
@@ -161,7 +160,7 @@ public sealed class GasMaskDriver : IHudAreaDriver
 
     public IReadOnlyCollection<string> Areas { get; } = ["MaskGas"];
 
-    /// <summary>The overlay's inputs last frame.</summary>
+    /// <summary>Last frame's inputs.</summary>
     public GasMaskView View => _view;
 
     public void Read(SPlayerController? pc, HudSnapshot s) => _view = GadgetHudRules.GasMask(pc);
@@ -227,8 +226,8 @@ public sealed class GasMaskDriver : IHudAreaDriver
 }
 
 /// <summary>
-/// The heart sensor cone in the spy radar (rules 22 to 28), and the merc blips the sensor marks: Radar/Heart while
-/// scanning, Radar/Heart1 while something is in the cone; a loop that changes over carries on from the other's frame.
+/// The heart sensor in the spy's radar (rules 22 to 28) and the mercs it marks. Radar/Heart scans. Radar/Heart1 shows
+/// while something is in the cone. When they change over, one continues at the other's frame.
 /// </summary>
 public sealed class HeartSensorDriver : IHudAreaDriver
 {
@@ -243,16 +242,16 @@ public sealed class HeartSensorDriver : IHudAreaDriver
 
     public HudSide? Side => HudSide.Spy;
 
-    /// <summary>The cone areas sit inside the radar, which the spy page drives; nothing top-level is owned.</summary>
+    /// <summary>None: the cones are inside the radar, which the spy page drives.</summary>
     public IReadOnlyCollection<string> Areas { get; } = [];
 
     /// <summary>The cone shown last frame.</summary>
     public HeartCone Cone => _cone;
 
-    /// <summary>Asked for when a sound is due (the detected heartbeat, the scan ping).</summary>
+    /// <summary>Plays the detected heartbeat and the scan ping.</summary>
     public Action<GadgetHudSound>? PlaySound { get; set; }
 
-    /// <summary>Scan pings and heartbeats asked for so far.</summary>
+    /// <summary>How many scan pings were played.</summary>
     public int CheckSounds { get; private set; }
 
     public int DetectedSounds { get; private set; }
@@ -274,9 +273,8 @@ public sealed class HeartSensorDriver : IHudAreaDriver
             return;
         }
 
-        // Native radar 0x10b2d410 runs before the cone page and uses its previous detection latch. Keep the
-        // simulation's marks between rendered frames: consuming them here would flicker above the 60 Hz tick.
-        // The spy-bullet tag already adds its own blips.
+        // The native radar 0x10b2d410 runs first and uses the previous detection. Keep the simulation's marks between
+        // frames, or they flicker above 60 Hz. Spy-bulleted mercs already have a blip.
         foreach (SBasePawn q in pc.XLevel.AllActors<SBasePawn>())
         {
             if (!ReferenceEquals(q, own) && q.SPawnType != 0 && q.bDetectedByHBS && !(q.bSpyBulletOn && q.iTeamSpying == 0f))
@@ -298,21 +296,18 @@ public sealed class HeartSensorDriver : IHudAreaDriver
         }
 
         _detectedLastFrame = _cone == HeartCone.Detected;
-        // Original runtime captures show both independent cone clocks advancing while invisible. Their phase
-        // is read again when drawing/reselecting, so freezing the hidden cone changes the resumed wave and ping.
+        // In the original both cones keep their clocks running while hidden. Stopping one changes the wave and ping
+        // when it shows again.
         idle.TickWhenHidden = true;
         hit.TickWhenHidden = true;
-        // A_Heart1 contains an unpositioned spot at (0, 0). Detected enemies are
-        // already placed by HudRadar; this embedded marker must not draw as well.
+        // An unplaced spot at (0, 0). HudRadar already draws the detected enemies.
         hit.Widget("spot").Hidden = true;
 
-        // The radar hides both cones every frame before this driver runs; showing without a restart keeps the
-        // clocks, and which one was up last frame is remembered here.
+        // The radar hides both cones before this runs. Show them without a restart to keep their clocks.
         switch (_cone)
         {
             case HeartCone.Hidden:
-                // Deselection stops Heart only if it was the visible cone. A hidden Heart keeps its phase
-                // when switching away directly from detection, just like the independent Heart1 clock.
+                // Only a visible Heart stops when the gadget is deselected. A hidden one keeps running, like Heart1.
                 if (ReferenceEquals(_shown, idle))
                 {
                     idle.Playing = false;
@@ -328,8 +323,8 @@ public sealed class HeartSensorDriver : IHudAreaDriver
                 idle.SetFrame(0);
                 idle.Playing = false;
                 _shown = idle;
-                // State 0 resets both clocks and the wrap latch. Holstering resets only Heart; the native
-                // keeps Heart1's frame and the latch so the next drawn scan resumes from the detected loop.
+                // A drawn gun resets both clocks and the wrap check. Holstering resets only Heart. The next scan
+                // continues Heart1's loop.
                 if (_sensor?.OwnerPawn is { WeaponLoaded: not 0 })
                 {
                     hit.SetFrame(0);
@@ -363,13 +358,12 @@ public sealed class HeartSensorDriver : IHudAreaDriver
         _lastFrame = frame;
     }
 
-    /// <summary>Shows <paramref name="to"/> playing; when it was not up last frame it starts at <paramref name="other"/>'s frame.</summary>
+    /// <summary>Shows a cone. If it was not up last frame it starts at the other one's frame.</summary>
     private void ShowPlaying(MagmaNode to, MagmaNode other)
     {
         if (!ReferenceEquals(_shown, to) || !to.Playing)
         {
-            // The native copies GetFrame to SetFrame, and retains the previous frame for its wrap check.
-            // Resetting that latch here loses the scan ping when detection changes on the loop's wrap.
+            // Do not reset the wrap check here: a change at the loop's wrap would lose the scan ping.
             to.SetFrame(HeartFrame(other));
         }
 
@@ -379,7 +373,7 @@ public sealed class HeartSensorDriver : IHudAreaDriver
         _shown = to;
     }
 
-    // Native GetFrame 0x10ba48a0 rounds halfway up. MagmaNode.Frame instead floors for keyframe action traversal.
+    // The native GetFrame 0x10ba48a0 rounds halfway up. MagmaNode.Frame floors, for the keyframe actions.
     private static int HeartFrame(MagmaNode node) => (int)MathF.Floor(node.FrameF + .5f);
 
     private void Play(AssetRef? sound)

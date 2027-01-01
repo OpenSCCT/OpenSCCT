@@ -14,10 +14,7 @@ using OnlineDemo = OpenScct.Net.Discovery.DemoEntry;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Demos library in the "In the light" look (docs/MENUS.md): the kinds of match and the switches at the left, the demos,
-/// and the chosen one with what can be done with it.
-/// </summary>
+/// <summary>The Demos library in the "In the light" look (docs/MENUS.md).</summary>
 public partial class DemosScreen
 {
     private static readonly string[] StorageNames = ["All", "Saved", "Downloads"];
@@ -34,14 +31,14 @@ public partial class DemosScreen
     private Action _emptyPress = static () => { };
     private LightDetailPanel? _demoPanel;
 
-    /// <summary>One demo of either list.</summary>
+    /// <summary>A demo from either list.</summary>
     private sealed record LibraryDemo(string Key, string Map, string Mode, DateTimeOffset When, TimeSpan Length, string Server,
         (string Name, int Team)[] Players, long Bytes, bool Playable, string Version, bool Cached, LocalDemo? Local, OnlineDemo? Online);
 
-    /// <summary>Why the online list has something to show or not.</summary>
+    /// <summary>Whether the online list is available and why not.</summary>
     internal enum RecentState { Ready, NoServer, SignedOut, Loading, Failed }
 
-    /// <summary>Isolated runs: how the online list is doing, why the folder cannot be read, the other pages, and a download that touches nothing.</summary>
+    /// <summary>For isolated runs: the online list's state, the folder's error, pages and a fake download.</summary>
     internal RecentState? PreviewRecentState { get; init; }
 
     internal string? PreviewLocalError { get; init; }
@@ -184,7 +181,7 @@ public partial class DemosScreen
             d.GameVersion, false, null, d));
     }
 
-    /// <summary>The spelling the online list has, so both lists count the same kinds.</summary>
+    /// <summary>The online list's spelling of a mode so both lists count the same kinds.</summary>
     private static string KnownMode(string mode) =>
         Enumerable.Range(0, 8).Select(ModeName).FirstOrDefault(m => string.Equals(m, mode, StringComparison.OrdinalIgnoreCase)) ?? mode;
 
@@ -260,7 +257,7 @@ public partial class DemosScreen
 
         _matchList!.MoveChild(_lightMore!, -1);
         _lightMore!.Visible = items.Length > _lightShown;
-        // After a deletion the next demo takes its place.
+        // After a deletion, select the next demo.
         if (!_demoRows.Any(r => r.Key == _chosenKey)) _chosenKey = _chosenKey.Length == 0 || _demoRows.Count == 0 ? _demoRows.FirstOrDefault().Key ?? string.Empty
             : _demoRows[Math.Min(_chosenAt, _demoRows.Count - 1)].Key;
         _matchScroll!.Visible = _demoRows.Count > 0;

@@ -16,10 +16,7 @@ using OpenScctGame.Play;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Career page in the "In the light" look (docs/MENUS.md): the level, both sides' records, the nearest unlocks and the
-/// last matches, or every counter. It shares the account, the offline progress and their questions with Player stats.
-/// </summary>
+/// <summary>The Career page (docs/MENUS.md). Shares its progress with Player stats.</summary>
 public partial class StatsScreen
 {
     private const int ShownUnlocks = 3, ShownMatches = 4;
@@ -58,10 +55,10 @@ public partial class StatsScreen
     private IReadOnlyList<ArchivedScoreboard> _archive = [];
     private IReadOnlyList<MatchHistoryEntry> _history = [];
 
-    /// <summary>The page opens on every counter instead of the overview.</summary>
+    /// <summary>Opens the page on all counters instead of the overview.</summary>
     internal bool AllStats { get; set; }
 
-    /// <summary>Isolated runs: the matches of this PC.</summary>
+    /// <summary>For isolated runs: this PC's matches.</summary>
     internal IReadOnlyList<ArchivedScoreboard>? PreviewMatches { get; init; }
 
     private void BuildLight()
@@ -118,7 +115,7 @@ public partial class StatsScreen
 
         _levelBar = new LightBar("LevelBar", UiLight.Paper);
         _profileText.AddChild(_levelBar);
-        // The status line: what a failed question or refresh says.
+        // Shows request errors.
         _status = _levelNext = UiLight.Label("Status", string.Empty, 18, UiLight.Note);
         _levelNext.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _profileText.AddChild(_levelNext);
@@ -245,7 +242,7 @@ public partial class StatsScreen
         Rebuild();
     }
 
-    /// <summary>Signs in, or asks for the career again: the only two things that help when there is none.</summary>
+    /// <summary>Signs in, or requests the career again when that failed.</summary>
     private void OnCareerAction()
     {
         if (AccountSettings.Current.SignedIn) Refresh();
@@ -262,7 +259,7 @@ public partial class StatsScreen
             return;
         }
 
-        // Named here, so that the store finds its folder on the main thread.
+        // Touch the store here so that it finds its folder on the main thread.
         _ = ScoreboardHistory.Store;
         _archiveRead ??= Task.Run(ScoreboardHistory.Read);
         if (!ProgressSourceBar.Offline && AccountSettings.Current.SignedIn && AccountService.HasMaster) _historyRead ??= AccountService.Call(c => c.MatchHistoryAsync(0));
@@ -281,7 +278,7 @@ public partial class StatsScreen
         if (_historyRead is { IsCompleted: true } history)
         {
             _historyRead = null;
-            // Without an answer the matches of this PC still show.
+            // Without an answer this PC's matches still show.
             if (history.IsCompletedSuccessfully) _history = history.Result.Matches;
             changed = true;
         }
@@ -323,7 +320,7 @@ public partial class StatsScreen
         if (focus >= 0) (focus < _matchRows.Count ? _matchRows[focus] : (Control)_frame!.Head.Current).GrabFocus();
     }
 
-    /// <summary>A match this PC has no scoreboard of opens the history, which fetches it.</summary>
+    /// <summary>Opens a match. Without a scoreboard on this PC it opens the history, which downloads it.</summary>
     private void OpenMatch(CareerMatch match)
     {
         if (match.Record is { } record && record.Scoreboard.Rows.Count > 0)
@@ -373,7 +370,7 @@ public partial class StatsScreen
 
         void ShowSide(LightStatCard card, int wins, RoleRoundStats? rounds, (string Key, string Label)[] rows, Color colour)
         {
-            // Rounds for each side are only counted since a later version. Older wins have no total to go with them.
+            // Rounds per side are only counted since a later version. Older wins have no matching total.
             bool whole = rounds is { Matches: > 0 } && rounds.Wins == wins;
             card.Score(StatsModel.Number(wins), whole ? "won of " + StatsModel.Number(rounds!.Matches) : "won", whole ? (float)wins / rounds!.Matches : null, colour);
             card.Rows(rows.Select(r => (r.Label, account.Career is { } career ? StatsModel.Number(career.Feats.GetValueOrDefault(r.Key)) : "—")));
@@ -426,7 +423,7 @@ public partial class StatsScreen
         PlaceCards();
     }
 
-    /// <summary>Each card goes under the shortest column, so that short ones leave no holes.</summary>
+    /// <summary>Adds each card to the shortest column, which avoids gaps.</summary>
     private void PlaceCards()
     {
         if (_cardColumns is null || _frame?.Size is not { } size) return;
@@ -473,7 +470,7 @@ public partial class StatsScreen
 
     private float _placedWidth;
 
-    /// <summary>A low window has room for three matches beside the unlocks. The small rows all fit.</summary>
+    /// <summary>Limits the matches beside the unlocks to three in a low window. The small rows all fit.</summary>
     private void ShowRoom()
     {
         for (int i = 0; i < _matchRows.Count; i++) _matchRows[i].Visible = i < 3 || !_low || _frame!.Size == PlayRowSize.Compact;

@@ -2,7 +2,7 @@ using System.IO;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Prerequisites for the desktop setup screen, independent of the Godot UI.</summary>
+/// <summary>The setup screen's list of what is needed. No Godot types.</summary>
 public static class LinuxSetupContent
 {
     public static bool SharedReady(string? shared) => shared is not null &&

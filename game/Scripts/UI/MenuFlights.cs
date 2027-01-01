@@ -3,24 +3,21 @@ using OpenScct.Core;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// One slow camera move through a map (uu and degrees): straight from <see cref="From"/> to <see cref="To"/> while the view
-/// turns by <see cref="Turn"/>. Only the part between <see cref="Start"/> and <see cref="End"/> (0 to 1) is flown.
-/// </summary>
+/// <summary>A slow, straight camera move through a map, from <see cref="Start"/> to <see cref="End"/>.</summary>
 internal readonly record struct MenuFlight(FVector From, FVector To, float Yaw, float Turn, float Pitch, float Start, float End)
 {
     public const float Fov = 84f;
 
-    /// <summary>The whole move, 8 m, takes this long.</summary>
+    /// <summary>Seconds for the whole move of 8 m.</summary>
     private const float FullSeconds = 14f;
 
     public float Seconds => (End - Start) * FullSeconds;
 
-    /// <summary>The camera at <paramref name="along"/> (0 to 1) of the part that is flown.</summary>
+    /// <summary>The camera at <paramref name="along"/> (0 to 1) of the flown part.</summary>
     public (FVector Location, FRotator Rotation) At(float along)
     {
         float t = Start + ((End - Start) * along);
-        // The turn starts and ends gently.
+        // Ease the turn in and out.
         float eased = (t * t * (3f - (2f * t)) * 0.5f) + (t * 0.5f);
         return (From + ((To - From) * t), new FRotator(Units(Pitch), Units(Yaw + (Turn * eased)), 0));
     }
@@ -28,10 +25,7 @@ internal readonly record struct MenuFlight(FVector From, FVector To, float Yaw, 
     private static int Units(float degrees) => (int)System.MathF.Round(degrees / 180f * 32768f);
 }
 
-/// <summary>
-/// The flights behind the main menu, by map: moves that keep clear of every wall and have a deep view, chosen from
-/// pictures. Another map only needs its rows here.
-/// </summary>
+/// <summary>The flights behind the main menu, by map. They were chosen from pictures to keep clear of walls.</summary>
 internal static class MenuFlights
 {
     public static readonly IReadOnlyDictionary<string, MenuFlight[]> ByMap = new Dictionary<string, MenuFlight[]>

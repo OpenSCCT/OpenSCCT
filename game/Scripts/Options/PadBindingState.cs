@@ -3,17 +3,16 @@ using System.Collections.Generic;
 
 namespace OpenScctGame.Options;
 
-/// <summary>A logical controller binding changed state; a tap emits its press and release together.</summary>
+/// <summary>A binding that changed. A tap sends its press and release together.</summary>
 public readonly record struct PadBindingEvent(string Control, string Action, bool Pressed);
 
 /// <summary>
-/// Resolves controller buttons, modifier combinations (LS+Y) and held actions (B:Hold) without Godot.
-/// Call Reset when changing the bindings in place, role, device or input mode. Returned event lists are valid
-/// until the next call; callers deliver releases before applying the new presses.
+/// Resolves buttons, combinations (LS+Y) and held actions (B:Hold). Call Reset when bindings, role, device or input
+/// mode change. Returned lists are valid until the next call. Deliver releases before presses. No Godot types.
 /// </summary>
 public sealed class PadBindingState
 {
-    /// <summary>Reloaded 4.0d's held-input threshold: tick difference compared with 0xc8 ms at 0x100b5bd1.</summary>
+    /// <summary>Reloaded 4.0d's hold threshold: a tick difference compared with 0xc8 ms at 0x100b5bd1.</summary>
     public const double HoldSeconds = 0.2;
 
     private readonly record struct Binding(string Control, string Action);
@@ -61,8 +60,8 @@ public sealed class PadBindingState
             if (!_presses.ContainsKey(control)) _presses.Add(control, new Press());
         }
 
-        // A combination owns its face button until that button is physically released. Releasing only the
-        // modifier must not turn the still-held face button into Jump/Use or start another combination.
+        // A combination keeps its face button until that is released. Otherwise letting go of the modifier first would
+        // trigger Jump or Use.
         _remove.Clear();
         foreach ((string button, Chord chord) in _activeChords)
         {
@@ -71,12 +70,11 @@ public sealed class PadBindingState
         }
         foreach (string button in _remove) _activeChords.Remove(button);
 
-        // The sorted order gives LS selection priority over LB launch if both are held on the same press.
+        // In this order LS selection wins over LB launch when both are held.
         foreach (Chord chord in _chords)
         {
             if (!Down(chord.Modifier) || !Down(chord.Button)) continue;
-            // A losing modifier is still being used as a modifier; do not perform its deferred standalone
-            // action later merely because a higher-priority combination won this face-button press.
+            // The losing modifier still acts as one. Its own action must not run later.
             _presses[chord.Modifier].Consumed = true;
             if (_activeChords.ContainsKey(chord.Button)) continue;
             Press button = _presses[chord.Button];
@@ -104,7 +102,7 @@ public sealed class PadBindingState
             }
         }
 
-        // A player can clear B's tap binding while keeping B:Hold bound.
+        // B:Hold can stay bound without a tap action on B.
         foreach ((string control, Binding held) in _holds)
         {
             if (!_presses.TryGetValue(control, out Press? press)) continue;
@@ -142,7 +140,7 @@ public sealed class PadBindingState
         return _events;
     }
 
-    /// <summary>Returns every outstanding release and discards pending taps, combinations and held actions.</summary>
+    /// <summary>Releases everything held and drops pending taps and combinations.</summary>
     public IReadOnlyList<PadBindingEvent> ReleaseAll()
     {
         _events.Clear();
@@ -151,10 +149,7 @@ public sealed class PadBindingState
         return _events;
     }
 
-    /// <summary>
-    /// Discards state after the caller releases its gameplay inputs. Controls supplied in held are ignored until
-    /// physically released, so returning from a menu or refocusing cannot fire a button still held from before.
-    /// </summary>
+    /// <summary>Clears the state. Controls in <paramref name="held"/> are ignored until released.</summary>
     public void Reset(IReadOnlySet<string>? held = null)
     {
         _events.Clear();

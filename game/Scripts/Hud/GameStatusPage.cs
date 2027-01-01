@@ -11,10 +11,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// "Mission Status" (spec/hud/scoreboard.md rules 3 to 5): the in-match page the DisplaySessionStatus key (F8) opens
-/// over the game, with the spies (objectives or kills, lives), the mercenaries (kills, lives) and the objective list,
-/// refreshed once a second from the HUD snapshot. Escape, Enter or the same key close it; while it is open the
-/// player's controls are stopped.
+/// "Mission Status" (F8, DisplaySessionStatus; spec/hud/scoreboard.md rules 3 to 5): both teams and the objectives,
+/// refreshed once a second. Escape, Enter or the same key closes it. The player's controls stop while it is open.
 /// </summary>
 public partial class GameStatusPage : Control
 {
@@ -33,13 +31,13 @@ public partial class GameStatusPage : Control
         Name = "GameStatus";
     }
 
-    /// <summary>Where the page reads the score (the HUD's snapshot).</summary>
+    /// <summary>Where the score comes from.</summary>
     public HudSnapshot? Source { get; set; }
 
-    /// <summary>The play input to stop while the page is open.</summary>
+    /// <summary>The input to stop while the page is open.</summary>
     public PlayInput? PlayInput { get; set; }
 
-    /// <summary>The key that opened the page (IK name); it closes it too.</summary>
+    /// <summary>The key that opened the page (IK name) and also closes it.</summary>
     public string? ExitKey { get; set; }
 
     public bool IsOpen => Visible;
@@ -89,7 +87,7 @@ public partial class GameStatusPage : Control
     private static Label Header(string text, float width) =>
         new() { Text = text, Modulate = UiStyle.Dim, CustomMinimumSize = new Vector2(width, 0f), HorizontalAlignment = HorizontalAlignment.Center };
 
-    /// <summary>Opens the page (DisplaySessionStatus) and stops the player's controls.</summary>
+    /// <summary>Opens the page and stops the player's controls.</summary>
     [Uc("SBase.SPlayerController.DisplaySessionStatus", Sha1 = "4ebb75e426add8e62ad903c12c2d04153ef50b4a")]
     [PortOf("uc:SBase.SPlayerController:DisplaySessionStatus", Spec = "spec/hud/scoreboard.md#rules")]
     public void Open()
@@ -153,7 +151,7 @@ public partial class GameStatusPage : Control
         }
     }
 
-    /// <summary>Fills both lists and the objective list from <see cref="Source"/>.</summary>
+    /// <summary>Fills the lists from <see cref="Source"/>.</summary>
     [Uc("GUI.View_GameStatus.InitMission", Sha1 = "8dccbc7776ac664ec1f1a16d64409dad46432775")]
     [Uc("GUI.Browser_StatsSpies.RefreshList", Sha1 = "940df67129df3c0f2d57906e290bb8b0d4e20a04")]
     [Uc("GUI.Browser_StatsMercs.RefreshList", Sha1 = "1aa8c465eb664614c4851b52766074b279ee7c49")]
@@ -186,7 +184,7 @@ public partial class GameStatusPage : Control
 
     private static void Fill(GridContainer grid, HudSnapshot s, int team)
     {
-        // Keep the three header cells; rebuild the rows.
+        // Keep the three header cells.
         for (int i = grid.GetChildCount() - 1; i >= 3; i--)
         {
             Node c = grid.GetChild(i);
@@ -208,7 +206,7 @@ public partial class GameStatusPage : Control
         }
     }
 
-    /// <summary>The name with the player's rank emblem and level before it (OpenSCCT's own; nothing for guests).</summary>
+    /// <summary>The name after the player's rank emblem and level (an OpenSCCT addition). Guests have none.</summary>
     private static Control NameCell(string name, int rank, Color colour)
     {
         var cell = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -225,7 +223,7 @@ public partial class GameStatusPage : Control
 
     private static Label Cell(string text, Color colour) => new() { Text = text, Modulate = colour, HorizontalAlignment = HorizontalAlignment.Center };
 
-    /// <summary>The rows shown now, per team (tests).</summary>
+    /// <summary>The shown rows of a team, for tests.</summary>
     public List<string> Names(int team)
     {
         var names = new List<string>();

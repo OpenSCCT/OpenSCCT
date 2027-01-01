@@ -6,14 +6,10 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>One line of <see cref="LightPauseMenu"/>. <paramref name="Apart"/> keeps it away from the line above.</summary>
+/// <summary>One line of <see cref="LightPauseMenu"/>. <paramref name="Apart"/> adds a gap above it.</summary>
 public readonly record struct LightPauseChoice(string Name, string Title, string Note, Action Pressed, bool Apart = false);
 
-/// <summary>
-/// The In-Game Menu's column in the "In the light" look (docs/MENUS.md): one dark column at the left over the running game,
-/// with the actions, a question or what is being waited for. The rest of the game stays in view. The middle of the screen,
-/// where the pointer appears, has nothing to press.
-/// </summary>
+/// <summary>The In-Game Menu's column. At the left, because the pointer appears in the middle.</summary>
 public partial class LightPauseMenu : MenuPage
 {
     /// <summary>The note that names the key which closes the menu.</summary>
@@ -43,13 +39,13 @@ public partial class LightPauseMenu : MenuPage
 
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
-    /// <summary>The line that has the focus when the page opens. The first one when it is not there.</summary>
+    /// <summary>The line that gets the focus when the page opens. Falls back to the first.</summary>
     public string? Enter { get; init; }
 
-    /// <summary>False while the menu still takes no input (the original's first half second).</summary>
+    /// <summary>False while the menu ignores input (the original's first half second).</summary>
     public Func<bool> Live { get; init; } = static () => true;
 
-    /// <summary>Window pixels at the left that belong to somebody else (a lesson's coach).</summary>
+    /// <summary>Window pixels at the left reserved for a lesson's coach.</summary>
     public float Inset { get; set; }
 
     public IReadOnlyList<LightRow> Rows => _rows;
@@ -71,7 +67,7 @@ public partial class LightPauseMenu : MenuPage
         _margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _margin.AddChild(scroll);
         _panel.AddChild(_margin);
-        // A short list stands in the middle of the column's height.
+        // Centre a short list vertically.
         _column.GetParent<Control>().SizeFlagsVertical = SizeFlags.ExpandFill;
         _title = UiLight.Label("Heading", _heading, 40, UiLight.Text, UiLight.Wide);
         _text = UiLight.Label("Line", _line, 18, UiLight.Note);
@@ -123,7 +119,7 @@ public partial class LightPauseMenu : MenuPage
         if (IsVisibleInTree() && GetViewport().GuiGetFocusOwner() is null) TakeFocus();
     }
 
-    /// <summary>A key that was already down when the menu opened, such as an arrow key used to walk, does not move through it.</summary>
+    /// <summary>Ignores a key that was already down when the menu opened, such as an arrow key used to walk.</summary>
     public override void _Input(InputEvent @event)
     {
         _pad = LightTopBar.FromPad(@event, _pad);
@@ -138,7 +134,7 @@ public partial class LightPauseMenu : MenuPage
     {
         PlayRowSize size = LightSheet.SizeOf(LayoutSize);
         bool tight = LayoutSize.Y < 840f;
-        // On a very wide window the column comes in from the edge, still clear of the middle.
+        // On a very wide window the column moves in from the edge, still clear of the middle.
         float room = UiLight.Edge(size == PlayRowSize.Compact, LayoutSize);
         float inset = Math.Max(Inset / PageCanvas.Scale.X, room < 200f ? 0f : room);
         if (_fitted == (size, tight, inset, LayoutSize.X)) return;
@@ -154,7 +150,7 @@ public partial class LightPauseMenu : MenuPage
         int title = _title!.GetThemeFontSize("font_size");
         _title.AddThemeConstantOverride("line_spacing", Mathf.RoundToInt((title * 1.1f) - _title.GetThemeFont("font").GetHeight(title)));
         UiLight.Style(_text!, compact ? 15 : 18, UiLight.Note);
-        // The words start where the words of the lines under them do.
+        // Align the text with the text of the lines under it.
         foreach (Label label in new[] { _title, _text! }) label.AddThemeStyleboxOverride("normal", UiLight.Fill(Colors.Transparent, side));
         foreach (Control gap in _gaps) gap.CustomMinimumSize = new Vector2(0f, compact ? 12f : tight ? 18f : 26f);
         foreach (LightRow row in _rows) row.Fit(compact, tight);

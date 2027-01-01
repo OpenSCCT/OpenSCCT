@@ -6,22 +6,18 @@ using OpenScct.Game.SBase;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The two briefing pages of a map for the local player's side, as GUI.Briefing and GUI.BriefingDeux fill them from the
-/// map's SMapSettings strings (converted to the map's <c>ui/mapinfo.json</c>): page 1 "MISSION MAIN OBJECTIVE" with the
-/// mode's explanation (ModesStrings ExplicationModeSpy / ExplicationModeSentry, for the rules mode), the mode's
-/// objective name (GUIController TextSpy / TextSentry, when the text table has them) and the map's briefing
-/// (ExpliMapInBriefSpy / ExpliMapInBriefSentry); page 2 the mode's briefing for the side (ExpliModeInBriefSpy /
-/// ExpliModeInBriefSentry, for the mode itself) and the map legend (LegendMapInBrief, lines split by "|").
+/// A map's two briefing pages for one side, filled from SMapSettings (<c>ui/mapinfo.json</c>) like GUI.Briefing and
+/// GUI.BriefingDeux. Page 1: ExplicationModeSpy / Sentry, the objective name (TextSpy / TextSentry) and
+/// ExpliMapInBriefSpy / Sentry. Page 2: ExpliModeInBriefSpy / Sentry and LegendMapInBrief ("|" splits lines).
 /// </summary>
 public sealed record BriefingPages(string Title, string Objective, string ObjectiveName, string MapBrief, string ModeBrief, string Legend)
 {
     /// <summary>Page 1's title (GUI.Briefing Titre).</summary>
     public const string MainObjectiveTitle = "MISSION MAIN OBJECTIVE";
 
-    /// <summary>Nothing to show: the map has no briefing words for this mode and side.</summary>
     public bool IsEmpty => Objective.Length == 0 && MapBrief.Length == 0 && ModeBrief.Length == 0 && Legend.Length == 0;
 
-    /// <summary>The pages of <paramref name="settings"/> for <paramref name="mode"/>, for the spies or the mercs.</summary>
+    /// <summary>The pages for a mode and side.</summary>
     [OpenScct.Provenance.PortOf("uc:GUI.Briefing:InitComponent", Spec = "spec/game/lobby-and-match-creation.md#briefing")]
     [OpenScct.Provenance.PortOf("uc:GUI.Briefing:RefreshText", Spec = "spec/game/lobby-and-match-creation.md#briefing")]
     [OpenScct.Provenance.PortOf("uc:GUI.BriefingDeux:InitComponent", Spec = "spec/game/lobby-and-match-creation.md#briefing")]

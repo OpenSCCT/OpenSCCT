@@ -3,13 +3,12 @@ using System;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// The overall colour of the in-game HUD (the <c>hud_colour</c> setting, docs/HUD.md "HUD colour"). The original draws
-/// its own lines and texts in one green for spies and one orange for mercs. A choice moves those two hues to another
-/// colour and keeps each item's brightness and strength. Everything with a meaning of its own keeps its colour.
+/// The HUD's overall colour (<c>hud_colour</c>, docs/HUD.md "HUD colour"). Changes only the original's green for spies
+/// and orange for mercs and keeps the brightness. Colours with a meaning stay.
 /// </summary>
 public static class HudPalette
 {
-    /// <summary>The original's look: green for spies, orange for mercs.</summary>
+    /// <summary>The original look: green for spies, orange for mercs.</summary>
     public const string ChaosTheory = "ChaosTheory";
     public const string PandoraTomorrow = "PandoraTomorrow";
     public const string MercOrange = "MercOrange";
@@ -29,7 +28,7 @@ public static class HudPalette
     private const float SpyStrength = 0.255f;
     private const float MercStrength = 0.733f;
 
-    /// <summary>The colour at full brightness and full strength. Soft on purpose, as the originals are.</summary>
+    /// <summary>The colour at full brightness and strength, soft like the originals.</summary>
     private static (float R, float G, float B) Target(string colour) => colour switch
     {
         PandoraTomorrow => (0.54f, 1f, 0.56f),
@@ -38,13 +37,10 @@ public static class HudPalette
         _ => (1f, 1f, 1f),
     };
 
-    /// <summary>Whether a choice leaves the finished HUD as it is.</summary>
+    /// <summary>Whether a choice changes nothing.</summary>
     public static bool IsOriginal(string colour) => colour is not (PandoraTomorrow or MercOrange or DoubleAgent);
 
-    /// <summary>
-    /// A draw item whose colour says something: team and enemy marks, alarms, objective states, warnings, chat, the
-    /// activity feed, readouts and the player's own crosshair.
-    /// </summary>
+    /// <summary>Whether an item's colour means something: marks, alarms, warnings, chat or the own crosshair.</summary>
     public static bool HasMeaning(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -60,10 +56,7 @@ public static class HudPalette
         };
     }
 
-    /// <summary>
-    /// <paramref name="r"/>, <paramref name="g"/>, <paramref name="b"/> in the chosen colour. Only the HUD's own green and
-    /// orange change. Whites, reds, yellows and blues come back as they were.
-    /// </summary>
+    /// <summary>A colour in the chosen hue. Changes only the HUD's green and orange.</summary>
     public static (float R, float G, float B) Map(string colour, float r, float g, float b)
     {
         float most = MathF.Max(r, MathF.Max(g, b)), least = MathF.Min(r, MathF.Min(g, b));
@@ -72,7 +65,7 @@ public static class HudPalette
         float strength;
         if (g >= most)
         {
-            // Green, a little to either side: the hue in sixths of the circle, from green.
+            // The hue in sixths of the circle, from green.
             float hue = (b - r) / span;
             if (hue is < -0.5f or > 0.25f) return (r, g, b);
             strength = SpyStrength;

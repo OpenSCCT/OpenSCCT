@@ -3,12 +3,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// A question over the current page with two buttons, as the original's GUIYesNoPage draws it (a framed box in the
-/// middle of the screen, the question, then the No and Yes buttons). Used by the main menu's quit confirmation
-/// (GUI.ConfirmQuitPage) and the options' "keep these settings?" countdown (GUI.Validate_VideoSettings). Escape
-/// answers No. The box frees itself once answered.
-/// </summary>
+/// <summary>A Yes/No question over the page (GUIYesNoPage). Escape answers No. Frees itself once answered.</summary>
 public partial class ConfirmBox : Control
 {
     private Label? _text;
@@ -25,17 +20,16 @@ public partial class ConfirmBox : Control
 
     public string NoCaption { get; init; } = "No";
 
-    /// <summary>Runs when Yes is pressed.</summary>
     public Action? Yes { get; init; }
 
-    /// <summary>Runs when No (or Escape) is pressed.</summary>
+    /// <summary>Runs on No and on Escape.</summary>
     public Action? No { get; init; }
 
     public Button? YesButton { get; private set; }
 
     public Button? NoButton { get; private set; }
 
-    /// <summary>Opens <paramref name="box"/> over <paramref name="parent"/>; null when a box of that name is already open there.</summary>
+    /// <summary>Opens the box, or returns null when one of that name is already open there.</summary>
     public static ConfirmBox? Open(Node parent, ConfirmBox box)
     {
         ArgumentNullException.ThrowIfNull(parent);
@@ -50,7 +44,7 @@ public partial class ConfirmBox : Control
         return box;
     }
 
-    /// <summary>Changes the question (the countdown's seconds).</summary>
+    /// <summary>Changes the question, for the countdown's seconds.</summary>
     public void SetQuestion(string text)
     {
         if (_text is not null)
@@ -75,7 +69,7 @@ public partial class ConfirmBox : Control
         }
     }
 
-    /// <summary>Answers the box as if a button was pressed (the countdown's end answers No).</summary>
+    /// <summary>Answers as if a button was pressed. The countdown answers No when it ends.</summary>
     public void Answer(bool yes)
     {
         if (_answered)

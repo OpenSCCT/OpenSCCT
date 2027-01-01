@@ -10,13 +10,11 @@ using OpenScctGame.Hud.Magma;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>The deathmatch respawn weapon the SHud canvas shows: its icon tile and the key that cycles it.</summary>
 public sealed record HudRespawnWeapon(int IconU, int IconV, string Key);
 
 /// <summary>
-/// <c>SHud.DrawRespawnWeapon</c> (spec/hud/counters-and-prompts.md rule 9): while a dead merc may pick his respawn
-/// weapon (Merc Deathmatch), the weapon's 64 x 64 tile of Tex_All_Weapons is drawn 48 units square 8 units from the
-/// bottom right corner, in the merc HUD colour, with the Use key's name under it.
+/// <c>SHud.DrawRespawnWeapon</c> (spec/hud/counters-and-prompts.md rule 9): the weapon a dead merc will respawn with in
+/// Merc Deathmatch. A 64 x 64 tile drawn at 48 units, 8 units from the bottom right corner, with the Use key's name.
 /// </summary>
 public static class HudRespawnWeaponDrawer
 {
@@ -32,14 +30,14 @@ public static class HudRespawnWeaponDrawer
     [Provenance(ProvenanceKind.Decoded, "SHud.PostRender: merc Hud_R/G/B (128, 93, 34)")]
     public static readonly Color MercHud = HudK.CanvasColour(128, 93, 34);
 
-    /// <summary>Key text height (Canvas.TinyFont; not decoded).</summary>
+    /// <summary>The key text's height. Canvas.TinyFont is not decoded.</summary>
     [Provenance(ProvenanceKind.Estimated, "TinyFont height not decoded")]
     public const float KeyHeight = 8f;
 
     private static readonly UcClassIndex Classes = new(CorePackage.Info, EnginePackage.Info, SBasePackage.Info);
     private static readonly Dictionary<string, (int U, int V)> Icons = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>What the canvas shows for <paramref name="pc"/>, or null.</summary>
+    /// <summary>What to show for <paramref name="pc"/>, or null.</summary>
     [Uc("SBase.SHud.DrawRespawnWeapon", Sha1 = "207660039affca4dddc8ecd9d5a00e4828259154")]
     [PortOf("uc:SBase.SHud:DrawRespawnWeapon", Spec = "spec/hud/counters-and-prompts.md#rules")]
     public static HudRespawnWeapon? Read(SPlayerController pc)
@@ -60,7 +58,7 @@ public static class HudRespawnWeaponDrawer
         return new HudRespawnWeapon(icon.U, icon.V, pc.RespawnWeaponKey.Length > 0 ? pc.RespawnWeaponKey : "Use");
     }
 
-    /// <summary>The icon and its key text in the bottom right corner (page units scaled by the screen height).</summary>
+    /// <summary>Draws the icon and key in the bottom right corner.</summary>
     public static void Draw(MagmaDrawList into, Vector2 screen, HudRespawnWeapon w, Vector2 atlas)
     {
         ArgumentNullException.ThrowIfNull(into);

@@ -7,7 +7,7 @@ using Godot;
 
 namespace OpenScctGame.Hud.Magma;
 
-/// <summary>Interpolation into a keyframe; it applies to the segment that ends at that keyframe.</summary>
+/// <summary>The interpolation into a keyframe, for the segment that ends there.</summary>
 public enum MagmaInterp
 {
     None,
@@ -17,7 +17,7 @@ public enum MagmaInterp
     Root,
 }
 
-/// <summary>MASKMODE: SETMASK widgets are invisible occluders, USEMASK widgets are cut where the latest SETMASK covered.</summary>
+/// <summary>MASKMODE: SETMASK is invisible. USEMASK is cut where the latest SETMASK covers.</summary>
 public enum MagmaMask
 {
     None,
@@ -26,9 +26,8 @@ public enum MagmaMask
 }
 
 /// <summary>
-/// BLENDINGMODE as the D3D path treats it (docs/HUD.md, Magma blending): Dodge, 2X and 4X multiply the screen by
-/// (1 + S) with a colour scale of 0.5, 1 and 2; Burn 2X and 4X are alpha blends with a colour scale of 1 and 2; every
-/// other mode the HUD pages use is the plain alpha blend.
+/// BLENDINGMODE (docs/HUD.md, Magma blending). Dodge, 2X and 4X multiply the screen by (1 + S), with a colour scale of
+/// 0.5, 1 and 2. Burn 2X and 4X are alpha blends with a scale of 1 and 2. All others are plain alpha blends.
 /// </summary>
 public enum MagmaBlend
 {
@@ -56,23 +55,23 @@ public enum MagmaWidgetKind
     List,
 }
 
-/// <summary>A keyframe action: GotoFrame(area, frame) or Stop(area). Area is an index in the package, or -1.</summary>
+/// <summary>GotoFrame(area, frame) or Stop(area). Area is an index in the package, or -1.</summary>
 public readonly record struct MagmaAction(bool IsGoto, int Area, int Frame);
 
-/// <summary>One keyframe of a widget. Colours are 0..1 per channel of the original byte values (no gamma).</summary>
+/// <summary>A widget's keyframe. Colours are the original bytes as 0..1, without gamma.</summary>
 public sealed class MagmaKey
 {
     public int Frame { get; init; }
 
     public MagmaInterp Interp { get; init; }
 
-    /// <summary>Left, top, right, bottom in the area's page units (images, texts and lists).</summary>
+    /// <summary>In the area's page units (images, texts and lists).</summary>
     public Rect4 Rect { get; set; }
 
-    /// <summary>Instance position in the parent area.</summary>
+    /// <summary>An instance's position in the parent area.</summary>
     public Vector2 Pos { get; set; }
 
-    /// <summary>Degrees, clockwise on screen, about the rect centre.</summary>
+    /// <summary>Degrees clockwise about the rect's centre.</summary>
     public float Rot { get; set; }
 
     /// <summary>Corner colours TL, TR, BR, BL (COLOR1..4).</summary>
@@ -88,7 +87,7 @@ public sealed class MagmaKey
 
     public float Height { get; set; } = 12f;
 
-    /// <summary>Extra space after each glyph, in 1/1000 em.</summary>
+    /// <summary>Space after each glyph, in 1/1000 em.</summary>
     public float Tracking { get; set; }
 
     public Vector2 Tiling { get; set; } = Vector2.One;
@@ -116,7 +115,7 @@ public sealed class MagmaKey
     };
 }
 
-/// <summary>A rectangle as Magma stores it: left, top, right, bottom.</summary>
+/// <summary>A rectangle as Magma stores it.</summary>
 public readonly record struct Rect4(float L, float T, float R, float B)
 {
     public float Width => R - L;
@@ -146,7 +145,7 @@ public sealed class MagmaWidget
 
     public MagmaBlend Blend { get; init; }
 
-    /// <summary>Material index in this package, or -1 (none, or a material of another package).</summary>
+    /// <summary>The material's index, or -1 for none or another package's.</summary>
     public int Material { get; init; } = -1;
 
     public string Text { get; set; } = "";
@@ -155,19 +154,16 @@ public sealed class MagmaWidget
 
     public MagmaAlign Align { get; init; }
 
-    /// <summary>Instances: the linked area; lists: the row (button) area. -1 when none.</summary>
+    /// <summary>An instance's linked area or a list's row area, else -1.</summary>
     public int Area { get; init; } = -1;
 
-    /// <summary>"Synchronized with page": the instance follows its parent's clock.</summary>
+    /// <summary>"Synchronized with page": follows the parent's clock.</summary>
     public bool Sync { get; init; }
 
-    /// <summary>Lists: visible rows.</summary>
+    /// <summary>A list's visible rows.</summary>
     public int Rows { get; init; }
 
-    /// <summary>
-    /// Text flag AUTOSIZED: the text box takes the width of its text from the rect's left edge, so the alignment
-    /// inside the authored rect does not apply (only the HUD timer has it).
-    /// </summary>
+    /// <summary>AUTOSIZED: the box fits the text from its left edge, without alignment (only the timer).</summary>
     public bool AutoSized { get; init; }
 
     public IReadOnlyList<MagmaKey> Keys { get; init; } = [];
@@ -183,12 +179,12 @@ public sealed class MagmaArea
 
     public float FrameRate { get; init; } = 10f;
 
-    /// <summary>Buttons: first frame of each state (enabled, pressed, disabled, selected, over).</summary>
+    /// <summary>A button's first frame per state (enabled, pressed, disabled, selected, over).</summary>
     public IReadOnlyDictionary<string, int> Timings { get; init; } = new Dictionary<string, int>();
 
     public IReadOnlyList<MagmaWidget> Widgets { get; init; } = [];
 
-    /// <summary>Index of a widget by name (first match, ignoring case), or -1.</summary>
+    /// <summary>The index of the first widget with a name, ignoring case, or -1.</summary>
     public int WidgetIndex(string name)
     {
         for (int i = 0; i < Widgets.Count; i++)
@@ -207,16 +203,16 @@ public sealed class MagmaMaterial
 {
     public string Name { get; init; } = "";
 
-    /// <summary>Texture base name (no folder, no extension).</summary>
+    /// <summary>The texture's name without folder and extension.</summary>
     public string Texture { get; init; } = "";
 
-    /// <summary>Texel region x1, y1, x2, y2.</summary>
+    /// <summary>The texel region x1, y1, x2, y2.</summary>
     public Rect4 Region { get; init; }
 }
 
 /// <summary>
-/// A converted Magma package (<c>shared/ui/magma/&lt;Package&gt;.json</c>, format svm.magma/1, written by the ui step
-/// of svmbuild). Materials, areas and pages; links are indexes into <see cref="Areas"/>.
+/// A converted Magma package (<c>shared/ui/magma/&lt;Package&gt;.json</c>, svm.magma/1). Links are indexes into
+/// <see cref="Areas"/>.
 /// </summary>
 public sealed class MagmaPackage
 {
@@ -480,7 +476,7 @@ public sealed class MagmaPackage
         return key;
     }
 
-    /// <summary>COLORn is 0xAABBGGRR: red in the low byte.</summary>
+    /// <summary>COLORn is 0xAABBGGRR.</summary>
     public static Color FromAbgr(uint v) =>
         new((v & 0xFF) / 255f, ((v >> 8) & 0xFF) / 255f, ((v >> 16) & 0xFF) / 255f, ((v >> 24) & 0xFF) / 255f);
 
@@ -563,7 +559,7 @@ public sealed class MagmaPackage
     private static string Str(JsonElement e, string name) =>
         e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
 
-    /// <summary>An index property; a foreign {package, id} reference or null reads as -1.</summary>
+    /// <summary>An index, or -1 for null or another package's reference.</summary>
     private static int Index(JsonElement e, string name) =>
         e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : -1;
 

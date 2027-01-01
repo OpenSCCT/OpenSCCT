@@ -22,7 +22,7 @@ public partial class OptionsMenu
         int section = -1;
         void Add(int group, string key, string label, string description, Action<GridContainer> build)
         {
-            // The rows of the shared settings page, one section for each category.
+            // One section per category.
             if (group != section) Section(grid, categories[section = group]);
             int at = grid.GetChildCount();
             build(grid);

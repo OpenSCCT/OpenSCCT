@@ -3,10 +3,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The right side of the "In the light" Armoury and Achievements: a finish on the turning model over what it is called,
-/// how it is unlocked and how far that is.
-/// </summary>
+/// <summary>An item on the turning model with its name and how it is unlocked (Armoury, Achievements).</summary>
 public partial class LightItemPanel : PanelContainer
 {
     private readonly MarginContainer _margin = new() { Name = "Margin" };
@@ -63,10 +60,10 @@ public partial class LightItemPanel : PanelContainer
 
     public CosmeticPreview Preview { get; }
 
-    /// <summary>Picks the colour of an own-colour finish. Hidden for every other one.</summary>
+    /// <summary>Picks the colour of a custom-colour finish. Hidden for the others.</summary>
     public ColorPickerButton Colour { get; }
 
-    /// <summary>Names may take two lines, which are always kept free: the model does not move from one name to the next.</summary>
+    /// <summary>Reserves two lines for names so that the model does not move between them.</summary>
     public bool LongNames
     {
         get => _name.MaxLinesVisible == 2;
@@ -81,7 +78,7 @@ public partial class LightItemPanel : PanelContainer
         }
     }
 
-    /// <param name="count">"12 of 50", or empty where there is nothing to count: the bar goes with it.</param>
+    /// <param name="count">"12 of 50". Empty hides the bar too.</param>
     public void Set(string name, string how, string state, string count = "", float fraction = 0f)
     {
         _name.Text = _name.TooltipText = name;
@@ -92,7 +89,7 @@ public partial class LightItemPanel : PanelContainer
         _fill.AnchorRight = Math.Clamp(fraction, 0f, 1f);
     }
 
-    /// <summary>Names what the model wears, under it, and which of several it is.</summary>
+    /// <summary>Names what the model wears and which of several it is.</summary>
     public void Wears(string name, string which)
     {
         _worn.Visible = name.Length > 0;
@@ -114,20 +111,20 @@ public partial class LightItemPanel : PanelContainer
         _wears.AddThemeStyleboxOverride("normal", UiLight.Fill(Colors.Transparent, compact ? 12f : 16f, compact ? 6f : 10f));
         _which.AddThemeStyleboxOverride("normal", UiLight.Fill(Colors.Transparent, compact ? 12f : 16f, compact ? 6f : 10f));
         _how.AddThemeConstantOverride("line_spacing", -3);
-        // Room for the longest words, so that the model does not move from one finish to the next.
+        // Reserve room for the longest text so that the model does not move between finishes.
         _how.CustomMinimumSize = new Vector2(0f, words * (compact ? 5f : 3.2f));
         if (LongNames) _name.CustomMinimumSize = new Vector2(0f, (_name.GetThemeFont("font").GetHeight(name) - 6f) * 2f);
     }
 }
 
-/// <summary>The keys of an "In the light" page along its bottom, with Back at the end.</summary>
+/// <summary>The key hints along the bottom of an "In the light" page, with Back at the end.</summary>
 public partial class LightKeys : PanelContainer
 {
     private readonly System.Collections.Generic.List<(Label Cap, string Keyboard, string Pad, Label Text)> _keys = [];
 
     public LightKeys() : this(static () => { }) { }
 
-    /// <param name="keys">A key, the controller's button for it (empty where it has none) and what it does.</param>
+    /// <param name="keys">A key, its controller button (or empty) and what it does.</param>
     public LightKeys(Action back, params (string Keyboard, string Pad, string Text)[] keys)
     {
         ArgumentNullException.ThrowIfNull(keys);
@@ -156,16 +153,16 @@ public partial class LightKeys : PanelContainer
 
     public LightButton BackButton { get; }
 
-    /// <summary>Hides the hint for a key that does nothing at the moment.</summary>
+    /// <summary>A key whose hint is hidden because it does nothing at the moment.</summary>
     public string Unused { get; set; } = string.Empty;
 
     public override void _ExitTree()
     {
-        // The last key's empty words are on no line.
+        // The last key's text has no parent when it is empty. Free it here.
         if (_keys.Count > 0 && _keys[^1].Text is { } loose && loose.GetParent() is null) loose.QueueFree();
     }
 
-    /// <summary>Says something else about a key, for a page whose parts use it differently.</summary>
+    /// <summary>Changes a key's text, for a page whose parts use the key differently.</summary>
     public void Rename(string keyboard, string text)
     {
         foreach ((_, string key, _, Label label) in _keys)

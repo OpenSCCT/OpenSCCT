@@ -9,9 +9,8 @@ using OpenScctGame.Options;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The installed maps as pictures with their groups, for the "In the light" Create a session page and the lobby's Match
-/// rules. The page puts <see cref="Search"/> and <see cref="Random"/> where it wants them and calls <see cref="Process"/>
-/// every frame. Moving over a map only lights it. A press chooses it, a press on the chosen one goes on.
+/// The installed maps as tiles with their groups. The page places <see cref="Search"/> and <see cref="Random"/> and
+/// calls <see cref="Process"/> every frame.
 /// </summary>
 public partial class LightMapPicker : VBoxContainer
 {
@@ -30,10 +29,8 @@ public partial class LightMapPicker : VBoxContainer
 
     public LightMapPicker() : this(new MapCatalog(), [], string.Empty, static _ => { }, static () => { }) { }
 
-    /// <param name="list">The installed maps and their titles.</param>
-    /// <param name="chosen">The session's map.</param>
-    /// <param name="choose">Another map was chosen.</param>
-    /// <param name="again">The chosen map was pressed once more.</param>
+    /// <param name="choose">Called when another map is chosen.</param>
+    /// <param name="again">Called when the chosen map is pressed again.</param>
     public LightMapPicker(MapCatalog maps, IReadOnlyList<(string Id, string Title)> list, string chosen, Action<string> choose, Action again)
     {
         ArgumentNullException.ThrowIfNull(maps);
@@ -71,7 +68,7 @@ public partial class LightMapPicker : VBoxContainer
         {
             Name = "MapScroll",
             SizeFlagsVertical = SizeFlags.ExpandFill,
-            // The tiles' last width must not keep the page from getting narrower.
+            // The tiles' last width must not stop the page from getting narrower.
             HorizontalScrollMode = ScrollContainer.ScrollMode.ShowNever,
             FollowFocus = true,
         };
@@ -88,7 +85,7 @@ public partial class LightMapPicker : VBoxContainer
         IEnumerable<string> order = maps.GetHostMaps().Select(m => m.Id).Where(titles.ContainsKey);
         if (maps.GetHostMaps().Count == 0) order = list.Select(m => m.Id);
         if (!order.Contains(chosen, StringComparer.OrdinalIgnoreCase)) order = order.Prepend(chosen);
-        // The game has several versions of some maps under one name.
+        // Some maps have several versions with the same name.
         HashSet<string> shared = [.. titles.Keys.GroupBy(Spoken).Where(g => g.Count() > 1).Select(g => g.Key)];
         foreach (string id in order.Distinct(StringComparer.OrdinalIgnoreCase))
         {
@@ -111,16 +108,13 @@ public partial class LightMapPicker : VBoxContainer
 
     public LightButton Random { get; }
 
-    /// <summary>The tiles as shown.</summary>
     public IReadOnlyList<LightMapTile> ShownTiles => [.. _tiles.Where(t => t.Visible)];
 
-    /// <summary>The chosen map's name.</summary>
     public string ChosenTitle => _tiles.FirstOrDefault(IsChosen)?.Title ?? _chosen;
 
-    /// <summary>The chosen map while it is shown, else the first one.</summary>
+    /// <summary>The chosen map if it is shown, else the first one.</summary>
     public LightMapTile? Current => _tiles.FirstOrDefault(t => t.Visible && IsChosen(t)) ?? ShownTiles.FirstOrDefault();
 
-    /// <summary>The groups' entry and the maps' entry, for Tab.</summary>
     public IEnumerable<(Control Entry, Control[] Parts)> TabGroups()
     {
         if (_groups.Visible) yield return (_groupButtons.FirstOrDefault(g => g.Group.Name == _group).Button ?? _groupButtons[0].Button, [_groups]);
@@ -148,11 +142,11 @@ public partial class LightMapPicker : VBoxContainer
         LightMapTile[] others = [.. ShownTiles.Where(t => !IsChosen(t))];
         if (others.Length == 0) return;
         _choose(others[System.Random.Shared.Next(others.Length)].Map);
-        // The button keeps the focus, for another try.
+        // The button keeps the focus so it can be pressed again.
         Reveal();
     }
 
-    /// <summary>Scrolls to the chosen map once the list has its sizes.</summary>
+    /// <summary>Scrolls to the chosen map once the list has its layout.</summary>
     public void Reveal() => _reveal = 0;
 
     private void ShowMaps()
@@ -174,7 +168,6 @@ public partial class LightMapPicker : VBoxContainer
         Reveal();
     }
 
-    /// <summary>Sizes for the window.</summary>
     public void Fit(bool compact)
     {
         _compact = compact;
@@ -197,18 +190,18 @@ public partial class LightMapPicker : VBoxContainer
         }
     }
 
-    /// <summary>Follows the room there is, shows the chosen map and loads the pictures.</summary>
+    /// <summary>Adapts to the width, scrolls to the chosen map and loads the pictures. Call every frame.</summary>
     public void Process()
     {
         FitGrid();
-        // The list needs a few frames to find its sizes before it can show the chosen map.
+        // The list needs a few frames for its layout before it can scroll to the chosen map.
         if (_reveal >= 0 && ++_reveal == 4)
         {
             _reveal = -1;
             if (_scroll.IsVisibleInTree() && _tiles.FirstOrDefault(t => t.Visible && IsChosen(t)) is { } tile) _scroll.EnsureControlVisible(tile);
         }
 
-        // Two pictures a frame, those in view first, so that the page opens at once.
+        // Two pictures a frame, visible ones first. The page then opens at once.
         if (!_scroll.IsVisibleInTree() || _reveal >= 0) return;
         Rect2 view = _scroll.GetGlobalRect();
         foreach (LightMapTile tile in _tiles.Where(t => !t.Loaded && t.Visible).OrderBy(t => view.Intersects(t.GetGlobalRect()) ? 0 : 1).Take(2))
@@ -217,7 +210,7 @@ public partial class LightMapPicker : VBoxContainer
 
     private void FitGrid()
     {
-        // Room for the scroll bar is kept free, so its coming and going moves nothing.
+        // Reserve the scroll bar's width so that nothing moves when it appears.
         float room = _scroll.Size.X - 14f;
         if (room < 100f || Mathf.IsEqualApprox(room, _gridWidth)) return;
         _gridWidth = room;

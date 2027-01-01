@@ -2,10 +2,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// A thin horizontal rule of the modern look: one pixel high, fading out at both ends, with a short bright segment and
-/// two small ticks in the middle. Drawn across the control's width, centred on its height.
-/// </summary>
+/// <summary>The modern look's horizontal rule: one pixel high, fading out at both ends, with a bright middle.</summary>
 public partial class UiRule : Control
 {
     public override void _Draw()

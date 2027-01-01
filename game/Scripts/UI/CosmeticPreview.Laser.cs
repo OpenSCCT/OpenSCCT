@@ -8,15 +8,15 @@ namespace OpenScctGame.UI;
 
 public partial class CosmeticPreview
 {
-    // In gun lengths, so the picture does not depend on the model's scale. A beam this short is a picture of the
-    // colour, not of the game's thin line.
+    // In gun lengths. The model's scale does not matter. Short and thick on purpose: it shows the colour, not the
+    // game's thin line.
     private const float LaserLength = 0.9f, LaserWidth = 0.035f, LaserDotWidth = 0.16f;
 
     private Node3D? _laser;
     private EffectMaterial? _laserBeam, _laserDot;
     private bool _laserOn;
 
-    /// <summary>The pistol's laser in an item's colour (retail red for null), as bright as the game draws them against each other.</summary>
+    /// <summary>Shows the pistol's laser in an item's colour (null: retail red) at the game's brightness.</summary>
     private void ShowLaser(bool on, CosmeticItem? item)
     {
         _frameNext |= on != _laserOn;
@@ -30,7 +30,7 @@ public partial class CosmeticPreview
 
     private void ClearLaser() => (_laser, _laserBeam, _laserDot) = (null, null, null);
 
-    /// <summary>Puts the laser on the pistol's emitter bone and widens the framed box (turntable space) to hold it.</summary>
+    /// <summary>Puts the laser on the pistol's emitter bone and widens the framed box to hold it.</summary>
     private Aabb PlaceLaser(Aabb gun, Transform3D toTable)
     {
         if (!_laserOn || _laser is null || _model is null) return gun;
@@ -60,7 +60,7 @@ public partial class CosmeticPreview
         _laser = new Node3D { Name = "Laser" };
         _laserBeam = Glow(LaserTexture(across: false), BaseMaterial3D.BillboardModeEnum.Disabled);
         _laserDot = Glow(LaserTexture(across: true), BaseMaterial3D.BillboardModeEnum.Enabled);
-        // Two crossed strips read as a line from every side.
+        // Two crossed strips look like a line from every side.
         foreach (float turn in new[] { 0f, 90f })
             _laser.AddChild(new MeshInstance3D { Mesh = new QuadMesh(), MaterialOverride = _laserBeam, RotationDegrees = new Vector3(turn, 0f, 0f) });
         _laser.AddChild(new MeshInstance3D { Name = "Dot", Mesh = new QuadMesh(), MaterialOverride = _laserDot });
@@ -73,7 +73,7 @@ public partial class CosmeticPreview
         BillboardMode = billboard, DisplayTexture = true, AlbedoTexture = texture,
     };
 
-    /// <summary>White, solid along the middle and clear at the edges: a strip for the beam or a disc for the dot.</summary>
+    /// <summary>White and clear at the edges: a strip for the beam or a disc for the dot.</summary>
     private static ImageTexture LaserTexture(bool across)
     {
         const int Size = 64;

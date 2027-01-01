@@ -7,11 +7,7 @@ public partial class PadMenus
 {
     private Window? _watched;
 
-    /// <summary>
-    /// An open list or dialog is a window of its own, and while it has the focus the controller's events go to it and
-    /// not to the main window this node listens on. Godot moves through it with the D-pad and stick, but nothing there
-    /// answers A or B: a list opened with the controller could not be chosen from or left. Those come from here.
-    /// </summary>
+    /// <summary>Sends A and B to an open list or dialog. Godot only handles the D-pad and stick there.</summary>
     private void WatchFocusedWindow()
     {
         Window? focused = Window.GetFocusedWindow();
@@ -34,7 +30,7 @@ public partial class PadMenus
         };
         if (key == Key.None) return;
         s_buttonAt = Time.GetTicksMsec();
-        // Not within the window's own event: the key may close it.
+        // Deferred: the key may close the window that sent the event.
         Callable.From(() =>
         {
             if (!IsInstanceValid(window) || !window.Visible) return;

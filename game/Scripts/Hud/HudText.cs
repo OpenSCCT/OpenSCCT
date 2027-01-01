@@ -3,17 +3,13 @@ using OpenScctGame.Hud.Magma;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>Text draw items in the HUD's bitmap font for the parts the HUD draws outside the Magma pages.</summary>
+/// <summary>Text items in the HUD's bitmap font, for texts outside the Magma pages.</summary>
 public static class HudText
 {
-    /// <summary>The Magma tracking of the HUD texts (45 thousandths of the height after each glyph).</summary>
+    /// <summary>The space after each glyph, as a share of the height.</summary>
     public const float Tracking = 0.045f;
 
-    /// <summary>
-    /// A text item in screen pixels: <paramref name="rect"/> is the box (top aligned, the pen line one height below its
-    /// top), <paramref name="heightPx"/> the glyph height. Heights are rounded to whole pixels so the glyphs keep a
-    /// steady scale (the bitmap font stays crisp).
-    /// </summary>
+    /// <summary>A text item in screen pixels. Rounds its height, which keeps the bitmap font sharp.</summary>
     public static MagmaDrawItem Item(string path, string text, Rect2 rect, float heightPx, MagmaAlign align, Color colour,
         Color? shadow = null, string font = HudAssets.DefaultFont)
     {

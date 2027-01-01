@@ -10,10 +10,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// A finished round over the whole window in the "In the light" look: what it was, its scoreboard and what can be done now.
-/// The results screen and every View scoreboard use it (docs/MENUS.md). It lies over the page that opened it.
-/// </summary>
+/// <summary>A finished round over the whole window, "In the light" (docs/MENUS.md).</summary>
 public partial class LightRoundPage : MenuPage
 {
     private readonly Action _back;
@@ -28,7 +25,7 @@ public partial class LightRoundPage : MenuPage
 
     public LightRoundPage() : this(new RoundScoreboard(), -1, string.Empty, string.Empty, static () => { }) { }
 
-    /// <param name="timeline">What happened when, for a page that <paramref name="withTimeline"/> offers it.</param>
+    /// <param name="timeline">The round's events, used when <paramref name="withTimeline"/> is set.</param>
     public LightRoundPage(RoundScoreboard board, int own, string title, string facts, Action back, IReadOnlyList<MatchTimelineEvent>? timeline = null, bool withTimeline = false)
     {
         ArgumentNullException.ThrowIfNull(board);
@@ -58,13 +55,13 @@ public partial class LightRoundPage : MenuPage
 
     public Label Outcome => _outcome;
 
-    /// <summary>What belongs between the heading and the board, such as what the round earned.</summary>
+    /// <summary>Content between the heading and the board, such as the round's XP.</summary>
     public VBoxContainer Extras { get; } = new() { Name = "Extras", Visible = false };
 
     /// <summary>Lines under the board.</summary>
     public HBoxContainer Notes { get; } = new() { Name = "Notes", Visible = false };
 
-    /// <summary>The mode, length and server of a round, with the map for one that just ended and the day for an older one.</summary>
+    /// <summary>A round's mode, length and server, with the map or else the day it was played.</summary>
     public static string FactsOf(RoundScoreboard board, MapCatalog? maps, bool map)
     {
         ArgumentNullException.ThrowIfNull(board);
@@ -80,7 +77,7 @@ public partial class LightRoundPage : MenuPage
 
     public static string MapName(string map, MapCatalog? maps) => map.Length == 0 ? "Scoreboard" : MenuSessions.Spoken(MapTitles.Of(maps ?? MapImages.Default, map));
 
-    /// <summary>Opens a kept round's scoreboard over <paramref name="owner"/>.</summary>
+    /// <summary>Opens a saved round's scoreboard over <paramref name="owner"/>.</summary>
     public static LightRoundPage Open(Node owner, RoundScoreboard board, int own, Action? watch, string replay, IReadOnlyList<MatchTimelineEvent>? timeline, MapCatalog? maps)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -99,7 +96,7 @@ public partial class LightRoundPage : MenuPage
         return page;
     }
 
-    /// <summary>Adds a button at the right of the heading. Before the page opens.</summary>
+    /// <summary>Adds a button at the right of the heading. Call before the page opens.</summary>
     public LightButton Button(string name, string text, Action pressed)
     {
         var button = new LightButton(name, pressed, UiLight.Slate) { Text = text, SizeFlagsVertical = SizeFlags.ShrinkCenter };
@@ -144,7 +141,7 @@ public partial class LightRoundPage : MenuPage
 
     public override void _ExitTree() => Release();
 
-    /// <summary>Gives the focus to the own row: a key pressed too early does no harm there.</summary>
+    /// <summary>Focuses the player's own row, where a key pressed too early does no harm.</summary>
     public void Enter() => (Board.Current ?? Keys.BackButton).GrabFocus();
 
     public void Close()
@@ -215,6 +212,6 @@ public partial class LightRoundPage : MenuPage
         Fitted?.Invoke(size);
     }
 
-    /// <summary>Runs when the page has taken a new size, for what others put on it.</summary>
+    /// <summary>Runs after the page was fitted to a new size.</summary>
     public Action<PlayRowSize>? Fitted { get; set; }
 }

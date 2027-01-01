@@ -3,7 +3,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Pointer-only magnetic detents; keyboard and numeric edits retain the full step resolution.</summary>
+/// <summary>A slider that snaps to notches, only for the pointer. Keyboard and typed values keep every step.</summary>
 public partial class NotchedSlider : HSlider
 {
     public double[] Notches { get; set; } = [];

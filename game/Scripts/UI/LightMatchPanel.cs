@@ -7,7 +7,7 @@ using OpenScct.Net.Scoreboards;
 
 namespace OpenScctGame.UI;
 
-/// <summary>The chosen match of the "In the light" Match history: its map, how it ended, who played, and what can be opened.</summary>
+/// <summary>The chosen match in the "In the light" Match history.</summary>
 public partial class LightMatchPanel : PanelContainer
 {
     private readonly TextureRect _picture;
@@ -98,7 +98,7 @@ public partial class LightMatchPanel : PanelContainer
         _facts[2].Text = lasted;
         _facts[3].Text = _facts[3].TooltipText = string.IsNullOrWhiteSpace(board.Server) ? "Offline game" : board.Server;
         _note.Text = note;
-        // A focused button must not go away under the focus.
+        // Move the focus before hiding the focused button.
         if (demo is null && Watch.HasFocus()) Scoreboard.GrabFocus();
         Watch.Visible = demo is not null;
         Watch.Text = demo ?? string.Empty;
@@ -150,7 +150,7 @@ public partial class LightMatchPanel : PanelContainer
     public void Fit(PlayRowSize size, float height)
     {
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
-        // The players need the height. The scoreboard has them all.
+        // A small window has no room for names. The scoreboard lists them all.
         int names = compact || height < 790f ? 0 : medium ? 3 : 5;
         if (_size == size && _names == names) return;
         _size = size;

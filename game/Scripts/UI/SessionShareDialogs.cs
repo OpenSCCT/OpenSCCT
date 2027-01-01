@@ -7,7 +7,7 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Share for session presets: gives the picked ones out as a code on the clipboard or as a file.</summary>
+/// <summary>Share for session presets: exports the picked ones as a code on the clipboard or as a file.</summary>
 public sealed partial class SessionShareDialog(SessionPresetLibrary library, string? first, Func<string, string> mapTitle) : BotDialog("ShareSessionPresets", "Share presets")
 {
     private readonly HashSet<SessionPreset> _picked = [];
@@ -102,7 +102,7 @@ public sealed partial class SessionShareDialog(SessionPresetLibrary library, str
     }
 }
 
-/// <summary>Import for session presets: takes a code or a file, says what is in it, and adds it on request.</summary>
+/// <summary>Import for session presets: reads a code or a file, shows what is in it and adds it on request.</summary>
 public sealed partial class SessionImportDialog(Func<string, string> mapTitle, Action<SessionPresetCodeResult> add) : BotDialog("ImportSessionPresets", "Import presets")
 {
     private SessionPresetCodeResult? _found;

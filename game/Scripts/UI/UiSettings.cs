@@ -3,12 +3,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The player's front-end settings: name, mouse inversion, and the last joined address, kept in
-/// <c>user://settings.cfg</c>. Key bindings are the play input's own layouts (OpenScctGame.Controls.InputBindings: the
-/// original Default_kbd_0/1.ini with the player's changes in user://svm_keys_spy.ini and svm_keys_merc.ini), which
-/// the options screen edits.
-/// </summary>
+/// <summary>The front-end settings in <c>user://settings.cfg</c>. Key bindings are in InputBindings.</summary>
 public sealed class UiSettings
 {
     public const string FilePath = "user://settings.cfg";
@@ -21,7 +16,7 @@ public sealed class UiSettings
 
     public string LastAddress { get; set; } = "127.0.0.1";
 
-    /// <summary>The settings loaded at first use.</summary>
+    /// <summary>The settings, loaded at first use.</summary>
     public static UiSettings Current => _current ??= Load();
 
     public static UiSettings Load(string path = FilePath)

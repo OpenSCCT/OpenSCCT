@@ -5,7 +5,7 @@ using OpenScct.Net.Scoreboards;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Role-specific round tables shared by the live overlay, results, lobby and match library.</summary>
+/// <summary>A round's tables per side, shared by the live overlay, results, lobby and match library.</summary>
 public partial class RoundScoreboardView : VBoxContainer
 {
     private RoundScoreboard? _scoreboard;
@@ -23,9 +23,9 @@ public partial class RoundScoreboardView : VBoxContainer
     }
     private double SnapshotAge => System.Diagnostics.Stopwatch.GetElapsedTime(_snapshotReceived).TotalSeconds;
     public int LocalParticipantId { get; set; } = -1;
-    /// <summary>The round's map catalog (editor and downloaded maps with their identity names); null: the default one.</summary>
+    /// <summary>The round's map catalog, which knows editor and downloaded maps. Null uses the default one.</summary>
     public OpenScct.Server.MapCatalog? Maps { get; set; }
-    /// <summary>Available screen height for a passive live board; menus use their normal scroll container.</summary>
+    /// <summary>The screen height available to the live board. Menus scroll instead.</summary>
     public float LiveHeight { get; set; } = 900;
     private bool _compact;
 

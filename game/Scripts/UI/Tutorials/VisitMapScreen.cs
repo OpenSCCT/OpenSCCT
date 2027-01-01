@@ -10,11 +10,7 @@ using OpenScctGame.Tutorials;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// Visit a Map (GUI.Visit_Map_Set): pick a map (the host list's maps that play Story and are installed, Aquarius first
-/// selected as the page does) and a side (Switch Team, with the side's picture), then Launch: the map alone with the
-/// help paths shown (the profile's in-game help on), the offline launch rules, no bots.
-/// </summary>
+/// <summary>Visit a Map (GUI.Visit_Map_Set): an installed Story map alone, with the help paths shown.</summary>
 public partial class VisitMapScreen : MenuPage
 {
     private const string FirstMap = SteamVersusMaps.DefaultHostMap;

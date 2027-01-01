@@ -5,10 +5,10 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>Shared placement, opacity and graph geometry for the independent telemetry overlays.</summary>
+/// <summary>Placement, opacity and graphs of the performance readouts.</summary>
 public static class HudTelemetryVisual
 {
-    /// <summary>A value snapshot, so mutating the editor's shared settings invalidates retained commands.</summary>
+    /// <summary>A copy of the editor's settings, to notice when they change.</summary>
     public readonly record struct EditorKey(bool Present, float X, float Y, float Scale, float Opacity, bool Visible, bool Preview)
     {
         public static EditorKey Of(HudElementSettings? layout, bool preview) => layout is null
@@ -16,14 +16,14 @@ public static class HudTelemetryVisual
             : new(true, layout.X, layout.Y, layout.Scale, layout.Opacity, layout.Visible, preview);
     }
 
-    /// <summary>Reserves the normal two-row FPS panel, independently of current samples, graphs or visibility.</summary>
+    /// <summary>The network panel's default top: below a normal two-row frame-rate panel.</summary>
     public static float NetworkEditorTop(Vector2 screen)
     {
         float h = Mathf.Clamp(Mathf.Round(HudK.FpsTextHeight * screen.Y / MagmaRenderer.PageHeight), 11f, 28f);
         return 12f + 2f * Mathf.Round(h * 0.4f) + 2f * (h + Mathf.Round(h * 0.2f));
     }
 
-    /// <summary>Builds final commands from fresh local geometry, applying legacy appearance and editor changes once.</summary>
+    /// <summary>Moves a panel drawn at its own origin to its place and applies opacity and editor changes.</summary>
     public static Rect2 PlaceEdited(MagmaDrawList list, Vector2 screen, Rect2 source, Rect2 native,
         float legacyOpacity, HudElementSettings? layout, Vector2? referenceSize = null)
     {
@@ -31,7 +31,7 @@ public static class HudTelemetryVisual
         if (layout?.Visible == false) list.Clear();
         else
         {
-            // A reserved footprint anchors dynamic readouts without stretching their current rows to fill it.
+            // A fixed size anchors the panel without stretching its rows.
             Vector2 reference = referenceSize ?? source.Size;
             Vector2 scale = target.Size / reference.Max(new Vector2(0.001f, 0.001f));
             Transform(list, source, new Rect2(target.Position, source.Size * scale), legacyOpacity * (layout?.Opacity ?? 1f));
@@ -39,7 +39,7 @@ public static class HudTelemetryVisual
         return target;
     }
 
-    /// <summary>Positions are percentages of the available travel, keeping every size on screen.</summary>
+    /// <summary>Places a panel. Positions are percentages of the free space so every size stays on screen.</summary>
     public static Rect2 Place(Vector2 screen, Vector2 baseSize, TelemetrySettings settings, float defaultTop = 8f)
     {
         float margin = Math.Min(8f, Math.Max(0f, Math.Min(screen.X, screen.Y) / 4f));
@@ -54,7 +54,7 @@ public static class HudTelemetryVisual
         return new Rect2(new Vector2(x, y), size);
     }
 
-    /// <summary>Transforms the whole element, including its panel, graph, text and shadows exactly once.</summary>
+    /// <summary>Moves and scales the whole panel once.</summary>
     public static void Transform(MagmaDrawList list, Rect2 source, Rect2 target, float opacityPercent)
     {
         Vector2 scale = new(target.Size.X / Math.Max(0.001f, source.Size.X), target.Size.Y / Math.Max(0.001f, source.Size.Y));
@@ -81,7 +81,7 @@ public static class HudTelemetryVisual
         }
     }
 
-    /// <summary>Oldest to newest samples, with values clipped to the graph's range. Uses pooled quads.</summary>
+    /// <summary>Draws samples from oldest to newest, clipped to the graph's range.</summary>
     public static void Graph(MagmaDrawList list, WhiteRegion white, string path, Rect2 rect,
         ReadOnlySpan<float> values, float maxValue, string style, Color color)
     {
@@ -104,7 +104,7 @@ public static class HudTelemetryVisual
             return;
         }
 
-        // Perpendicular thickness keeps steep frame-time spikes visible. Clip the stroke to the plot.
+        // Measured across the line so steep spikes stay visible.
         Vector2 previous = new(rect.Position.X, Y(values[0]));
         for (int i = 1; i < values.Length; i++)
         {

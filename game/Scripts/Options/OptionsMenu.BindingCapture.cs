@@ -31,10 +31,7 @@ public partial class OptionsMenu
         public CheckBox? DoubleTap;
     }
 
-    /// <summary>
-    /// Double taps run through the play input. Interface, chat and Enhanced Reality shortcuts are read by their own
-    /// screens from the plain key, so they do not offer one.
-    /// </summary>
+    /// <summary>Interface, chat and Enhanced Reality keys are read by screens that know no double taps.</summary>
     private static bool SupportsDoubleTap(BindingEditor editor, BindingEntry entry) => !editor.Pad &&
         entry.Action is { } action && action.Category is not "Interface" && action.Id is not ("chat" or "teamchat" or "quickchat" or "er");
     private BindingCaptureSession? _bindingCapture;
@@ -44,7 +41,7 @@ public partial class OptionsMenu
         if (_dialogOpen) return;
         string returnEntryId = entry.Id;
         SelectBindingEntry(editor, entry);
-        // A contextual binding shown on an atomic action still edits the complete named preset.
+        // A contextual binding shown on a single action still edits the whole preset.
         if (editor.Pad && slot is { PadAction: { } source } && source != entry.PadAction)
             entry = editor.Entries.FirstOrDefault(e => e.PadAction == source) ?? entry;
         _listeningClutch = null;
@@ -135,7 +132,7 @@ public partial class OptionsMenu
         {
             GetViewport().SetInputAsHandled(); CancelBindingCapture(); return true;
         }
-        // Keep the visible Cancel / Remove / control picker usable with a mouse during capture.
+        // The mouse must still reach Cancel, Remove and the control picker during capture.
         if (@event is InputEventMouseButton mouse && capture.Buttons.GetGlobalRect().HasPoint(mouse.Position)) return false;
         if (@event is not (InputEventKey or InputEventMouseButton or InputEventJoypadButton or InputEventJoypadMotion)) return false;
         GetViewport().SetInputAsHandled();
@@ -193,7 +190,7 @@ public partial class OptionsMenu
                 }
                 return true;
             }
-            // Print Screen: Windows sends only the release.
+            // Windows sends only the release of Print Screen.
             if ((key.Pressed || GodotKeys.ToIk(key) == GodotKeys.PrintScreen) && GodotKeys.ToBinding(key) is { } binding) { capture.Modifier = null; CompleteBindingCapture(binding); }
         }
         else if (@event is InputEventMouseButton { Pressed: true } button && GodotKeys.ToBinding(button) is { } binding)

@@ -4,12 +4,8 @@ using Godot;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// Our own art behind <see cref="UiStyle"/>, drawn by the game at the window's size so it
-/// stays sharp from 720p to 4K. Night vision green on near black, thin lines, cut corners and corner ticks
-/// (<see cref="UiBox"/>), a shader background with a fine grid, scanlines, a slow sweep and grain, icons from SVG
-/// written here (<see cref="DpiTexture"/>, rasterised at the needed scale), and two bundled SIL Open Font License fonts
-/// (game/branding/fonts: Inter for text and titles, JetBrains Mono for captions). Nothing here comes from the original
-/// game.
+/// The art behind <see cref="UiStyle"/>, all our own and drawn at the window's size to stay sharp. The fonts are under
+/// the SIL Open Font License (game/branding/fonts: Inter and JetBrains Mono).
 /// </summary>
 public static class UiArt
 {
@@ -94,7 +90,7 @@ public static class UiArt
         SpacingGlyph = spacing,
     };
 
-    /// <summary>The imported font, or the raw file read directly (a checkout whose fonts were not imported yet).</summary>
+    /// <summary>The imported font, or the raw file in a checkout whose fonts are not imported yet.</summary>
     internal static FontFile? LoadFont(string path)
     {
         FontFile? font = null;
@@ -147,7 +143,6 @@ public static class UiArt
         return box;
     }
 
-    /// <summary>A button state.</summary>
     public static StyleBox ButtonBox(string state)
     {
         UiBox box = NewBox(7f, 16f, 6f);
@@ -186,7 +181,7 @@ public static class UiArt
         return box;
     }
 
-    /// <summary>A map picker tile state: like a button, the selected tile (pressed) clearly marked.</summary>
+    /// <summary>A map tile's state, like a button's. The selected (pressed) tile is clearly marked.</summary>
     public static StyleBox TileBox(string state)
     {
         UiBox box = NewBox(10f, 6f, 6f);
@@ -266,7 +261,7 @@ public static class UiArt
 
     private static string Hex(Color c) => "#" + c.ToHtml(false);
 
-    /// <summary>An icon from SVG, drawn sharp at the size it is shown (an image texture where DpiTexture is not available).</summary>
+    /// <summary>An icon from SVG, sharp at any size. An image texture where DpiTexture is not available.</summary>
     internal static Texture2D? Svg(int w, int h, string body)
     {
         string svg = $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\">{body}</svg>";
@@ -547,10 +542,7 @@ public static class UiArt
 
     // ---- background -----------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The page background: a dark green-black gradient, a fine grid with a coarser one over it, scanlines, a slow
-    /// sweep down the page, a little moving grain and a vignette. Sizes follow the window height (1080 px is 1).
-    /// </summary>
+    /// <summary>The animated page background, a shader. Sizes follow the window height (1080 px is 1).</summary>
     public static ColorRect Backdrop()
     {
         if (_backdrop is null)
@@ -618,6 +610,6 @@ public static class UiArt
         }
         """;
 
-    /// <summary>A thin rule across the page with fading ends and a small centre mark (under the title, above the buttons).</summary>
+    /// <summary>A thin line across the page with fading ends and a centre mark.</summary>
     public static Control Rule(string name) => new UiRule { Name = name, MouseFilter = Control.MouseFilterEnum.Ignore };
 }

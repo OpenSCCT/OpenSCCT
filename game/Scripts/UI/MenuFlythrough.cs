@@ -7,24 +7,23 @@ using OpenScctGame.Render;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// Slow camera flights through one of the original maps behind the main menu (docs/MENUS.md "Map flythroughs"), drawn by
-/// the game itself. The map is built a little every frame once the menu has been on screen for a moment, under the still
-/// picture. A PC that drops frames gets a smaller picture first and then the still one.
+/// Camera flights behind the main menu (docs/MENUS.md "Map flythroughs"). The map is built a little every frame under
+/// the still picture. A slow PC gets a smaller picture and in the end only the still one.
 /// </summary>
 public partial class MenuFlythrough : Control
 {
     private const double StartDelay = 1.5, FadeIn = 1.5, FadeOut = 0.9, WindowSeconds = 2.0;
 
-    /// <summary>A window is slow when its frames took this much longer than before the map, and longer than 1/50 s.</summary>
+    /// <summary>A slow window's frames took this much longer than without the map and over 1/50 s.</summary>
     private const double SlowFactor = 1.2, SlowFrame = 1.0 / 50.0;
 
-    /// <summary>Slow windows in a row that make the picture smaller, and at the smallest end the flythroughs for this run.</summary>
+    /// <summary>Slow windows in a row before the picture shrinks. At the smallest size it stops.</summary>
     private const int SlowWindows = 2;
 
-    /// <summary>The picture's size against the window's, from the first try to the last.</summary>
+    /// <summary>The picture's size relative to the window, in the order tried.</summary>
     private static readonly float[] Scales = [1f, 0.75f, 0.5f];
 
-    /// <summary>The largest picture drawn: a 4K window gets it enlarged.</summary>
+    /// <summary>The most pixels drawn. A 4K window gets an enlarged picture.</summary>
     private const float MostPixels = 2560f * 1440f;
 
     private static string[]? _maps;
@@ -57,30 +56,29 @@ public partial class MenuFlythrough : Control
         AddChild(_picture);
     }
 
-    /// <summary>A smoke run that shows the flythroughs, in a window nobody looks at: its own test, or any with SVM_MENU_MAP set.</summary>
+    /// <summary>Shows the flythroughs in a smoke run: its own test, or any with SVM_MENU_MAP set.</summary>
     internal static bool InSmoke { get; set; } = System.Environment.GetEnvironmentVariable("SVM_MENU_MAP") is { Length: > 0 };
 
-    /// <summary>This PC has a map with flights and this run may show it (never a smoke run, whose pictures must not change).</summary>
+    /// <summary>Whether this PC can show a flight. Off in other smoke runs, whose pictures must not change.</summary>
     public static bool Available => (!SettingsStore.Isolated || InSmoke) && DisplayServer.GetName() != "headless" && Maps.Length > 0;
 
-    /// <summary>The player wants them: on in Options, without the accessibility setting for less movement.</summary>
+    /// <summary>Whether the player wants them: on in Options, without Reduce motion.</summary>
     private static bool On => SettingsStore.Current.MenuFlythroughs && !SettingsStore.Current.Accessibility.ReduceMotion && !_tooSlow;
 
-    /// <summary>The menu shows its own switch. Reduced motion decides alone, so then there is nothing to switch.</summary>
+    /// <summary>Whether the menu shows its switch. Hidden under Reduce motion, which always turns them off.</summary>
     public static bool HasSwitch => Available && !SettingsStore.Current.Accessibility.ReduceMotion;
 
-    /// <summary>The words of the menu's own switch.</summary>
     public static string SwitchText => On ? "Flythroughs on" : "Flythroughs off";
 
-    /// <summary>A map is on screen (diagnostics).</summary>
+    /// <summary>Whether a map is on screen, for diagnostics.</summary>
     public bool Playing => _map is { Ready: true };
 
-    /// <summary>A map is being built under the still picture (diagnostics).</summary>
+    /// <summary>The map being built or shown, for diagnostics.</summary>
     internal MenuFlythroughMap? Map => _map;
 
     public static MenuFlythrough? Create() => Available ? new MenuFlythrough() : null;
 
-    /// <summary>Turns the flythroughs on or off and saves that. Turning them on also tries again on a PC that was too slow.</summary>
+    /// <summary>Turns the flythroughs on or off and saves that. Turning them on retries on a slow PC.</summary>
     public static void Switch()
     {
         bool on = !SettingsStore.Current.MenuFlythroughs || _tooSlow;
@@ -90,7 +88,7 @@ public partial class MenuFlythrough : Control
         SettingsStore.Persist();
     }
 
-    /// <summary>The installed maps that have flights, in a random order for this run.</summary>
+    /// <summary>The installed maps that have flights, in random order.</summary>
     private static string[] Maps => _maps is { Length: > 0 } ? _maps : _maps = FindMaps();
 
     private static string[] FindMaps()
@@ -101,7 +99,7 @@ public partial class MenuFlythrough : Control
         return found;
     }
 
-    /// <summary>Frees the menu's map now. A round calls it before it builds its own, while the menu may still be there.</summary>
+    /// <summary>Frees the menu's map now. A round calls it before it builds its own.</summary>
     public static void Release()
     {
         if (_current is not { } flythrough) return;
@@ -125,17 +123,17 @@ public partial class MenuFlythrough : Control
             return;
         }
 
-        // Nobody watches a menu behind another window or page, so it costs nothing there.
+        // Costs nothing while another window or page covers the menu.
         bool watched = (InSmoke || GetWindow().HasFocus()) && GetParent<CanvasItem>().IsVisibleInTree();
         _map?.Draw(watched);
         if (!watched) return;
 
         if (_map is null)
         {
-            // A long frame is the page still starting: it counts neither as waiting nor as the menu's normal speed.
+            // A long frame is the page still starting. Count it neither as waiting nor as normal speed.
             bool starting = delta > 0.1;
             _waited += starting ? 0.0 : delta;
-            // The first half is the page's own start. The second half shows how fast the menu runs without a map.
+            // Skip the first half, when the page itself starts. The second half measures the menu without a map.
             if (_waited > StartDelay * 0.5 && !starting) (_restTime, _restFrames) = (_restTime + delta, _restFrames + 1);
             if (_waited >= StartDelay) Open();
             return;
@@ -150,7 +148,7 @@ public partial class MenuFlythrough : Control
             catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException or System.Text.Json.JsonException or
                 System.Collections.Generic.KeyNotFoundException or InvalidOperationException or ArgumentException or FormatException)
             {
-                // A map that cannot be read leaves the still picture; the next visit tries another one.
+                // Keep the still picture when a map cannot be read. The next visit tries another.
                 GD.PushWarning($"The menu could not show {_map.Id}: {e.Message}");
                 Unload();
                 _tooSlow = ++_failed >= Maps.Length;
@@ -178,7 +176,7 @@ public partial class MenuFlythrough : Control
         (_shownTime, _flightTime, _windowTime, _windowFrames, _slow, _flight, _cut) = (0.0, 0.0, 0.0, 0, 0, 0, true);
     }
 
-    /// <summary>One flight after the other, for as long as the menu is up. The picture dips to dark between two.</summary>
+    /// <summary>Plays one flight after the other and fades to dark between them.</summary>
     private void Fly(double delta)
     {
         _shownTime += delta;
@@ -203,10 +201,10 @@ public partial class MenuFlythrough : Control
         _picture.Modulate = Colors.White with { A = Mathf.Clamp(shown, 0f, 1f) };
     }
 
-    /// <summary>Makes the picture smaller, and at last ends the flythroughs for this run, when the menu runs clearly slower with it.</summary>
+    /// <summary>Shrinks the picture when the menu gets slower. At the end it stops the flythroughs.</summary>
     private void Watch(double delta)
     {
-        // The first picture at full size is not the running cost.
+        // Leave out the first picture at full size, which costs more than the rest.
         if (_shownTime < 0.5) return;
         _windowTime += delta;
         _windowFrames++;

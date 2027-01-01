@@ -4,19 +4,17 @@ using OpenScctGame.Online;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// "Unlock all equipment offline" (spec/additions/equipment-unlocks.md): the same saved choice as the Offline session box
-/// of Create Session (<see cref="OnlineSettings.HostOffline"/>), offered where a player meets the lock. A session hosted
-/// without the master opens all equipment for everyone in it. The choice is read when a session is created, so it never
-/// changes one that is running, where others may already be playing by its rules.
+/// "Unlock all equipment offline" (spec/additions/equipment-unlocks.md), the same choice as
+/// <see cref="OnlineSettings.HostOffline"/>. Never changes a running session.
 /// </summary>
 public static class OfflineEquipment
 {
     public const string Label = "Unlock all equipment offline";
 
-    /// <summary>For Options, whose help line shows about 120 characters in a 720p window: what it costs must fit.</summary>
+    /// <summary>For Options. Keep it under about 120 characters, which is all the help line shows at 720p.</summary>
     public const string OptionHelp = "Your next sessions are unlisted, LAN or direct address only. Rounds count on this PC, not for your account.";
 
-    /// <summary>The choice for the sessions this player creates, saved when set.</summary>
+    /// <summary>The choice for this player's new sessions. Saved when set.</summary>
     public static bool On
     {
         get => OnlineSettings.Current.HostOffline;

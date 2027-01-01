@@ -10,7 +10,7 @@ using OpenScctGame.Render.Characters;
 
 namespace OpenScctGame.UI;
 
-/// <summary>A draft loadout with persistent slots, a directly selectable catalogue and item details.</summary>
+/// <summary>The Loadout page: slots, a catalogue and item details. Changes stay a draft until saved.</summary>
 public partial class GearMenu : MenuPage
 {
     private enum Category { Primary, Gadget }
@@ -54,7 +54,7 @@ public partial class GearMenu : MenuPage
     private string CurrentSelection() => _model is not { } m ? "" :
         _category == Category.Primary ? m.ChosenWeapon : m.Gadgets[_slot];
 
-    /// <summary>What a hit to the head and to the body takes at a distance.</summary>
+    /// <summary>The damage of a hit to the head and to the body at a distance.</summary>
     private static string DamageAt(SWeaponDefense weapon, int metres)
     {
         int body = WeaponRules.DistanceDamage(weapon, metres * 100f);

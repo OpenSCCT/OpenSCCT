@@ -8,17 +8,14 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>What a row can be set to. One that is not allowed can be looked at and says why.</summary>
+/// <summary>A choice for a row. A disallowed one can take the focus. Its note says why.</summary>
 internal sealed record LightOption(string Text, string Note = "", bool Allowed = true, Texture2D? Icon = null);
 
-/// <summary>The choices of a row, which one is in use, and what choosing one does.</summary>
-/// <param name="Look">Shows the option on the model while it is lit. Nothing changes by that.</param>
+/// <summary>The choices of a row, which one is in use and what choosing one does.</summary>
+/// <param name="Look">Previews an option on the model while it has the focus. Changes nothing.</param>
 internal sealed record LightOptions(string Title, IReadOnlyList<LightOption> Items, int Chosen, Action<int> Choose, Action<int>? Look = null);
 
-/// <summary>
-/// One bot in the "In the light" Customize bots and Bot profiles: a row for each thing that can be set, and beside them the
-/// bot itself. A row's choices open in the bot's place. The rules are <see cref="BotEditModel"/>.
-/// </summary>
+/// <summary>The "In the light" editor for one bot. <see cref="BotEditModel"/> has the rules.</summary>
 public partial class LightBotEditor : HBoxContainer
 {
     private static readonly string[] Edges = ["margin_left", "margin_right", "margin_top", "margin_bottom"];
@@ -145,22 +142,21 @@ public partial class LightBotEditor : HBoxContainer
         }
     }
 
-    /// <summary>The window's own rows, above the bot's.</summary>
     public VBoxContainer Top { get; }
 
-    /// <summary>What can be done with the whole bot, under its rows.</summary>
+    /// <summary>Buttons for the whole bot, under its rows.</summary>
     public HFlowContainer Actions { get; }
 
-    /// <summary>A line under the bot's side, such as that the session does not have it.</summary>
+    /// <summary>A line under the bot's side, for example that the session does not have this bot.</summary>
     public string Standing { get; set; } = string.Empty;
 
-    /// <summary>What the bot is called beside its picture. Its own name when this is empty.</summary>
+    /// <summary>The name beside the bot's picture. Empty shows the bot's own.</summary>
     public string Heading { get; set; } = string.Empty;
 
-    /// <summary>A row's choices are shown (tests).</summary>
+    /// <summary>Whether a row's choices are shown, for tests.</summary>
     internal bool IsChoosing => _open is not null;
 
-    /// <summary>The first row that is no text field, which would start typing.</summary>
+    /// <summary>Focuses the first row that is not a text field, which would start typing.</summary>
     public void FocusFirst() => FirstRow().GrabFocus();
 
     private Control FirstRow() => LightWindow.Entry(Top) ?? _skill;
@@ -232,14 +228,14 @@ public partial class LightBotEditor : HBoxContainer
         _botSide.AddThemeColorOverride("font_color", bot.Team == 0 ? UiLight.Spy : UiLight.Merc);
         LightWindow.Write(_botNote, Standing);
         LightWindow.Write(_replaced, string.Join("\n", _model.Replaced(bot)));
-        // The choices follow what changed under them. Those of another bot or of a row that is gone close.
+        // Refresh the open choices. Close them when the bot changed or the row is gone.
         if (_open is { } open)
         {
             if (!Equals(open.Of, _model.EditKey) || !open.Row.Visible) CloseChoices();
             else if (open.Make is { } make) FillChoices(make());
         }
 
-        // The rows scroll and the actions stand still, so the keys need to know what follows the last row.
+        // The rows scroll and the actions do not. The focus search needs a link from the last row.
         LightButton[] actions = [.. Actions.GetChildren().OfType<LightButton>().Where(b => b.Visible && !b.Disabled)];
         if (_looks.LastOrDefault(r => r.Visible) is { } last)
         {
@@ -302,7 +298,7 @@ public partial class LightBotEditor : HBoxContainer
     {
         BotProfile bot = _model.Bot;
         GearMenuModel gear = _model.Gear(bot);
-        // The bot keeps a choice this session does not allow, for sessions that do.
+        // The bot keeps a choice this session does not allow, for other sessions.
         string[] guns = [.. gear.Weapons];
         if (bot.Weapon.Length > 0 && !guns.Contains(bot.Weapon, StringComparer.OrdinalIgnoreCase)) guns = [.. guns, bot.Weapon];
         return new LightOptions("Weapon",
@@ -381,7 +377,7 @@ public partial class LightBotEditor : HBoxContainer
         HideTraits();
         _words.Visible = false;
         _choiceHead.Visible = _choiceScroll.Visible = true;
-        // The model stays where the choices change how it looks. Everything else takes its room.
+        // Show the model only for choices that change its look. Other choices take its space.
         _stage.Visible = options.Look is not null;
         _sideMargin.SizeFlagsVertical = SizeFlags.ExpandFill;
         FillChoices(options);
@@ -426,7 +422,7 @@ public partial class LightBotEditor : HBoxContainer
         options.Choose(at);
     }
 
-    /// <summary>Back to the bot. True when choices were shown.</summary>
+    /// <summary>Goes back to the bot. True when choices were shown.</summary>
     public bool CloseChoices()
     {
         if (_open is not { } open) return false;
@@ -490,7 +486,7 @@ public partial class LightBotEditor : HBoxContainer
 
     public override void _Process(double delta)
     {
-        // The list needs a few frames to find its sizes before it can show the chosen one.
+        // The list needs a few frames for its layout before it can scroll to the chosen item.
         if (_reveal < 0 || ++_reveal < 3) return;
         _reveal = -1;
         if (TraitsShown) RevealTrait();

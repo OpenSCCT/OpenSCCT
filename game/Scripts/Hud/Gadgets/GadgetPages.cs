@@ -7,9 +7,8 @@ using OpenScctGame.Hud.Magma;
 namespace OpenScctGame.Hud.Gadgets;
 
 /// <summary>
-/// A full gadget page (P_StickyCam, P_CamNetWork) and its page switch (spec/equipment/gadget-hud.md rule 5): active
-/// while the local controller's HUD is in the page's view state; the page starts afresh each time the view is entered,
-/// as the native page object is made on entry.
+/// A full gadget page (spec/equipment/gadget-hud.md rule 5), active while the controller's HUD is in its view. Starts
+/// afresh on every entry, because the original creates a new page each time.
 /// </summary>
 public abstract class GadgetViewPage : HudPage, IHudPageOverride
 {
@@ -21,13 +20,11 @@ public abstract class GadgetViewPage : HudPage, IHudPageOverride
         View = view;
     }
 
-    /// <summary>The view this page shows.</summary>
     public GadgetView View { get; }
 
-    /// <summary>Times the view was entered (the page made afresh).</summary>
+    /// <summary>How often the view was entered.</summary>
     public int Entries { get; private set; }
 
-    /// <summary>The controller the page reads this frame.</summary>
     protected SPlayerController? Controller { get; private set; }
 
     public HudPage? ActivePage(SPlayerController? pc, HudSnapshot s)
@@ -45,7 +42,7 @@ public abstract class GadgetViewPage : HudPage, IHudPageOverride
         return active ? this : null;
     }
 
-    /// <summary>The native page init: every area at frame 0 and hidden, then the page's own areas restarted.</summary>
+    /// <summary>The native page init: resets and hides every area. Then starts the page's own.</summary>
     protected virtual void Enter()
     {
         foreach (MagmaNode child in Root.Children)
@@ -59,7 +56,7 @@ public abstract class GadgetViewPage : HudPage, IHudPageOverride
         Hide(Area("GameInvite"));
     }
 
-    /// <summary>The name of the key bound to <paramref name="action"/>: the layout's, or the stock key without a layout.</summary>
+    /// <summary>The name of the key bound to <paramref name="action"/>, or the stock key without a layout.</summary>
     protected string KeyName(string action, string stockKey)
     {
         if (Options.KeyName is { } name)
@@ -70,21 +67,18 @@ public abstract class GadgetViewPage : HudPage, IHudPageOverride
         return stockKey.Length == 0 ? "" : Assets.KeyDisplayName(stockKey);
     }
 
-    /// <summary>"zoom in / zoom out" key names (rules 7 and 12).</summary>
+    /// <summary>The zoom keys (rules 7 and 12).</summary>
     protected string ZoomKeys() =>
         string.Create(CultureInfo.InvariantCulture, $"{KeyName("WheelUp", "MouseWheelUp")} / {KeyName("WheelDown", "MouseWheelDown")}");
 
-    /// <summary>The exit key: the one bound to AltFire (the stock layout's right mouse button).</summary>
+    /// <summary>The key bound to AltFire (stock: right mouse button), which exits.</summary>
     protected string ExitKey() => KeyName("AltFire", "RightMouse");
 
     /// <summary>The Use key (gas, next camera).</summary>
     protected string UseKey() => KeyName("bUsing", "Shift");
 }
 
-/// <summary>
-/// P_StickyCam, the spy's sticky cam view (gadget-hud.md rules 6 to 8): the scope frame, sweep and interference bars
-/// (Magma loops), with the key help. No per-frame data: the field of view is the only zoom feedback.
-/// </summary>
+/// <summary>P_StickyCam, the spy's sticky cam view (gadget-hud.md rules 6 to 8). Only the key help changes.</summary>
 public sealed class StickyCamPage : GadgetViewPage
 {
     public const string PageName = "P_StickyCam";
@@ -97,7 +91,7 @@ public sealed class StickyCamPage : GadgetViewPage
     public StickyCamPage(HudAssets assets, HudOptions? options = null)
         : base(assets, PageName, options, GadgetView.StickyCam)
     {
-        // A full-screen scope view like the binoculars: stretched over the whole screen, not kept in the 4:3 middle.
+        // Full-screen like the binoculars, not limited to the 4:3 middle.
         Renderer.StretchAll = true;
     }
 
@@ -142,8 +136,8 @@ public sealed class StickyCamPage : GadgetViewPage
 }
 
 /// <summary>
-/// P_CamNetWork, the merc's camera network view (gadget-hud.md rules 9 to 13): the camera frame, the camera name, the
-/// ALERT box while a spy hacks, and the key help.
+/// P_CamNetWork, the merc's camera network view (gadget-hud.md rules 9 to 13): camera name, ALERT box while a spy hacks
+/// and key help.
 /// </summary>
 public sealed class CamNetworkPage : GadgetViewPage
 {
@@ -157,7 +151,7 @@ public sealed class CamNetworkPage : GadgetViewPage
     public CamNetworkPage(HudAssets assets, HudOptions? options = null)
         : base(assets, PageName, options, GadgetView.CamNetwork)
     {
-        // Full-screen camera view, stretched like the sticky cam and binoculars.
+        // Full-screen like the sticky cam and binoculars.
         Renderer.StretchAll = true;
     }
 
@@ -165,7 +159,6 @@ public sealed class CamNetworkPage : GadgetViewPage
 
     public MagmaNode? Frame => Area("Camnetwork");
 
-    /// <summary>The camera name shown.</summary>
     public string CameraName { get; private set; } = "";
 
     /// <summary>Whether the ALERT box is up.</summary>
@@ -204,7 +197,7 @@ public sealed class CamNetworkPage : GadgetViewPage
         }
     }
 
-    /// <summary>Next / previous camera: the Use key, and the back-to-wall key after it when one is bound (rule 12).</summary>
+    /// <summary>The keys for next and previous camera: Use and back-to-wall if bound (rule 12).</summary>
     private string CameraKeys()
     {
         string use = UseKey();

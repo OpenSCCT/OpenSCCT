@@ -10,11 +10,9 @@ using OpenScctGame.Chat;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// Brings the calls the server sends to the local controller for its HUD onto the HUD: <c>ReceiveLocalizedMessage</c>
-/// (objective, death and game messages), <c>TeamMessage</c> and <c>ClientMessage</c> (console lines),
-/// <c>ClientNotifyNoise</c> (the merc's sound arrows), and the chat
-/// lines of the control channel. It sits behind the client's received-call fallback (calls no port runs), passing
-/// everything else on to the fallback that was there before.
+/// Passes the server's HUD calls to the HUD: <c>ReceiveLocalizedMessage</c>, <c>TeamMessage</c>, <c>ClientMessage</c>,
+/// <c>ClientNotifyNoise</c> (sound arrows) and chat lines. Uses the client's fallback for unported calls and hands the
+/// rest to the previous fallback.
 /// </summary>
 public sealed class HudReceiver
 {
@@ -28,13 +26,13 @@ public sealed class HudReceiver
         _hud = hud ?? throw new ArgumentNullException(nameof(hud));
     }
 
-    /// <summary>Messages handed to the HUD so far (tests).</summary>
+    /// <summary>Messages received so far, for tests.</summary>
     public int Received { get; private set; }
 
-    /// <summary>The native transcript, when the play scene has attached its chat composer.</summary>
+    /// <summary>The chat panel, once the play scene has added it.</summary>
     public ChatInput? ModernChat { get; set; }
 
-    /// <summary>Starts receiving for <paramref name="client"/>'s local controller.</summary>
+    /// <summary>Starts receiving for the local controller of <paramref name="client"/>.</summary>
     public void Connect(ClientSession client)
     {
         ArgumentNullException.ThrowIfNull(client);
@@ -60,7 +58,7 @@ public sealed class HudReceiver
         client.ChatReceived += OnChat;
     }
 
-    /// <summary>A round leaving the tree must stop receiving from a session which can outlive its HUD.</summary>
+    /// <summary>Stops receiving. The session can outlive the HUD.</summary>
     public void Disconnect()
     {
         _hud.Activity.Reset();
@@ -75,7 +73,7 @@ public sealed class HudReceiver
         _previousFallback = null;
     }
 
-    /// <summary>A call for <paramref name="pc"/> as the received function's <see cref="GameCall"/>; false when it is not a HUD call.</summary>
+    /// <summary>Handles a call for <paramref name="pc"/>. False when it is not a HUD call.</summary>
     public bool Handle(PlayerController pc, in GameCall call)
     {
         ArgumentNullException.ThrowIfNull(pc);
@@ -96,7 +94,7 @@ public sealed class HudReceiver
                 ClientMessage(pc, call.Text ?? "", call.Name1.IsNone ? "" : call.Name1.ToString());
                 return true;
             case "ClientNotifyNoise":
-                // The sound arrows: the port runs on this machine's HUD (SPlayerController.ClientNotifyNoise).
+                // The sound arrows (SPlayerController.ClientNotifyNoise).
                 Received++;
                 pc.ClientNotifyNoise(call.Actor ?? call.Object as Actor, call.Float1);
                 return true;
@@ -105,7 +103,7 @@ public sealed class HudReceiver
         }
     }
 
-    /// <summary><c>PlayerController.ClientMessage</c>: a TeamMessage from the own PRI, typed Event when untyped.</summary>
+    /// <summary><c>PlayerController.ClientMessage</c>: a TeamMessage from the own PRI, Event by default.</summary>
     [Uc("Engine.PlayerController.ClientMessage", Sha1 = "bb153449391ce907ce821a02562cfbf9f659a342")]
     [PortOf("uc:Engine.PlayerController:ClientMessage", Spec = "spec/hud/chat.md#rules")]
     public void ClientMessage(PlayerController pc, string text, string type) =>
@@ -126,7 +124,7 @@ public sealed class HudReceiver
         else _hud.Console.Message(pri?.PlayerName, text, type, pc.Level.TimeSeconds);
     }
 
-    /// <summary>A relayed chat line: the TeamMessage of the original, with the sender's name.</summary>
+    /// <summary>A chat line as the original's TeamMessage with the sender's name.</summary>
     private void OnChat(ChatLine line)
     {
         Received++;

@@ -15,7 +15,7 @@ using OnlineDemo = OpenScct.Net.Discovery.DemoEntry;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Browse saved recordings and recent online rounds, then watch or keep them (docs/DEMOS.md).</summary>
+/// <summary>Saved recordings and recent online rounds, to watch or keep (docs/DEMOS.md).</summary>
 public partial class DemosScreen : MenuPage
 {
     internal IReadOnlyList<(LocalDemo Entry, bool Cached)>? PreviewLocal { get; init; }

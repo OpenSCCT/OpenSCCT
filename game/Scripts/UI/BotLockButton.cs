@@ -3,7 +3,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>A padlock beside a setting of the bot editor: closed where Randomize leaves the setting alone.</summary>
+/// <summary>A padlock beside a setting of the bot editor. Closed means Randomize leaves the setting alone.</summary>
 public partial class BotLockButton : LightButton
 {
     private readonly string _what;
@@ -26,7 +26,7 @@ public partial class BotLockButton : LightButton
         Fit(compact: false);
     }
 
-    /// <summary>Closed, open, or half closed (null) where only some of the settings under it are locked.</summary>
+    /// <summary>Closed, open, or null (half closed) when only some of the settings under it are locked.</summary>
     public bool? Held => _held;
 
     public void Show(bool? held)
@@ -56,7 +56,7 @@ public partial class BotLockButton : LightButton
         Color colour = _lit ? UiLight.Ink : _held == false ? UiLight.Dim with { A = 0.7f } : UiLight.Text;
         float line = 1.6f * u;
         var body = new Rect2(at.X - (5f * u), at.Y - (0.5f * u), 10f * u, 7.5f * u);
-        // Open, the bow stands up and only its left leg is in the lock.
+        // When open, the bow is raised and only its left leg is in the lock.
         float top = body.Position.Y - ((_held == false ? 4.5f : 2.5f) * u), bow = 3.1f * u;
         DrawArc(new Vector2(at.X, top), bow, Mathf.Pi, Mathf.Tau, 14, colour, line, true);
         DrawLine(new Vector2(at.X - bow, top), new Vector2(at.X - bow, body.Position.Y), colour, line, true);

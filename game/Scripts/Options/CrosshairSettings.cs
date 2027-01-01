@@ -5,14 +5,12 @@ using System.Text.Json.Serialization;
 namespace OpenScctGame.Options;
 
 /// <summary>
-/// The merc's custom crosshair (an OpenSCCT addition), modelled on CS2's crosshair settings since its 30/09/2026 update:
-/// the same ten styles, sizes in pixels at a reference screen height, outline modes and colours, so a CS2 share code
-/// (<c>CS...</c>) imports as it looks in CS2. Off by default: the original reticle draws. Either way the sound arrows,
-/// the reticle message and the red hit flash stay.
+/// The merc's custom crosshair (an OpenSCCT addition), off by default. Follows CS2's settings as of its 30/09/2026
+/// update so a share code looks the same. The sound arrows, reticle message and hit flash stay.
 /// </summary>
 public sealed class CrosshairSettings
 {
-    /// <summary>The CS2 style names, by style number (cl_crosshairstyle).</summary>
+    /// <summary>The CS2 style names by number (cl_crosshairstyle).</summary>
     public static readonly string[] StyleNames =
     [
         "Dynamic cross", "Dynamic circle", "Dynamic cross (split)", "Static circle", "Static cross",
@@ -29,7 +27,7 @@ public sealed class CrosshairSettings
     [JsonPropertyName("style")]
     public int Style { get; set; } = 4;
 
-    /// <summary>The crosshair follows the aim point (the weapon's kick) instead of staying at the fixed spot.</summary>
+    /// <summary>The crosshair follows the weapon's kick instead of staying in place.</summary>
     [JsonPropertyName("follow_recoil")]
     public bool FollowRecoil { get; set; }
 
@@ -68,7 +66,7 @@ public sealed class CrosshairSettings
     [JsonPropertyName("outline_alpha")]
     public int OutlineAlpha { get; set; } = 255;
 
-    /// <summary>Pixels (at <see cref="ScreenHeight"/>) between the centre and the arms, -3840 to 3840.</summary>
+    /// <summary>Pixels (at <see cref="ScreenHeight"/>) from the centre to the arms, -3840 to 3840.</summary>
     [JsonPropertyName("gap")]
     public int Gap { get; set; } = 3;
 
@@ -84,7 +82,7 @@ public sealed class CrosshairSettings
     [JsonPropertyName("dynamic_spread_limit")]
     public int DynamicSpreadLimit { get; set; } = 181;
 
-    /// <summary>Split style: how far the inner pieces travel before they split from the outer ones, 0 to 127.</summary>
+    /// <summary>Split style: how far the inner pieces travel before the split, 0 to 127.</summary>
     [JsonPropertyName("split_distance")]
     public int SplitDistance { get; set; } = 3;
 
@@ -94,22 +92,22 @@ public sealed class CrosshairSettings
     [JsonPropertyName("outer_split_alpha")]
     public float OuterSplitAlpha { get; set; } = 0.5f;
 
-    /// <summary>Split style: the share of each arm that stays behind as the outer piece, 0 to 1.</summary>
+    /// <summary>Split style: the share of each arm that stays behind, 0 to 1.</summary>
     [JsonPropertyName("split_size_ratio")]
     public float SplitSizeRatio { get; set; } = 0.3f;
 
-    /// <summary>The screen height the pixel sizes are for (CS2 cl_crosshair_screen_height); they scale with the screen.</summary>
+    /// <summary>The screen height the pixel sizes are for (CS2 cl_crosshair_screen_height). They scale.</summary>
     [JsonPropertyName("screen_height")]
     public int ScreenHeight { get; set; } = 1080;
 
-    /// <summary>Kept so a CS2 code round-trips; the merc has no iron-sight dot.</summary>
+    /// <summary>Kept so that a CS2 code round-trips. The merc has no iron-sight dot.</summary>
     [JsonPropertyName("scope_dot_scale")]
     public float ScopeDotScale { get; set; } = 1f;
 
     [JsonPropertyName("scope_dot_use_crosshair_color")]
     public bool ScopeDotUseCrosshairColor { get; set; }
 
-    /// <summary>The original's red flash for 0.4 s after a hit, on the custom crosshair too.</summary>
+    /// <summary>Flashes red for 0.4 s after a hit, like the original reticle.</summary>
     [JsonPropertyName("hit_flash")]
     public bool HitFlash { get; set; } = true;
 
@@ -117,7 +115,7 @@ public sealed class CrosshairSettings
 
     public CrosshairSettings Clone() => (CrosshairSettings)MemberwiseClone();
 
-    /// <summary>Puts every value in the range CS2 allows.</summary>
+    /// <summary>Puts every value into CS2's range.</summary>
     public void Clamp()
     {
         Style = Math.Clamp(Style, 0, 9);
@@ -202,10 +200,7 @@ public sealed class CrosshairSettings
         return Prefix + new string(chars);
     }
 
-    /// <summary>
-    /// Reads a CS2 share code into a new crosshair (custom on, the hit flash kept from <paramref name="keep"/>), or
-    /// null when it is not a valid cs2-v1 code. Older CSGO-xxxxx codes are not read: CS2 no longer imports them either.
-    /// </summary>
+    /// <summary>Reads a CS2 share code, or null. Older CSGO-xxxxx codes do not work in CS2 either.</summary>
     public static CrosshairSettings? FromShareCode(string code, CrosshairSettings? keep = null)
     {
         code = (code ?? "").Trim();

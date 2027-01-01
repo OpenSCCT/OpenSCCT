@@ -5,17 +5,14 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// The player's saved bot profiles (docs/MENUS.md, "Bot profiles"), kept in <c>user://bot-profiles.json</c>. Smoke runs
-/// keep them in memory only (<see cref="SettingsStore.Isolated"/>).
-/// </summary>
+/// <summary>The saved bot profiles (docs/MENUS.md) in <c>user://bot-profiles.json</c>. Smokes write no file.</summary>
 public static class BotProfileStore
 {
     public const string FilePath = "user://bot-profiles.json";
 
     private static BotProfileLibrary? _current;
 
-    /// <summary>The file could not be opened (another program holds it), so it must not be replaced.</summary>
+    /// <summary>Another program holds the file. It must not be replaced.</summary>
     private static bool _keepFile;
 
     public static BotProfileLibrary Current => _current ??= Load();
@@ -25,7 +22,7 @@ public static class BotProfileStore
 
     private static BotProfileFile StoreFile => new(ProjectSettings.GlobalizePath(FilePath));
 
-    /// <summary>Reads the file again, for a page about to edit it: another window of the game may have saved since.</summary>
+    /// <summary>Reads the file again before an edit: another window of the game may have saved it.</summary>
     public static BotProfileLibrary Reload()
     {
         if (!SettingsStore.Isolated) _current = null;
@@ -51,7 +48,7 @@ public static class BotProfileStore
         }
     }
 
-    /// <summary>Keeps a library. False with <see cref="Problem"/> when it could not be written; the one before stays then.</summary>
+    /// <summary>Saves the library. On failure, false with <see cref="Problem"/> and the old one stays.</summary>
     public static bool Save(BotProfileLibrary library)
     {
         ArgumentNullException.ThrowIfNull(library);

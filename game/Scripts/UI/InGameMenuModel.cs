@@ -4,13 +4,13 @@ using OpenScct.Provenance;
 
 namespace OpenScctGame.UI;
 
-/// <summary>The player's network type as the menu sees it (<c>SPlayerController.NetType</c>).</summary>
+/// <summary>The player's network type (<c>SPlayerController.NetType</c>).</summary>
 public enum InGameMenuNet
 {
-    /// <summary>NET_NONE: offline play (the editor's Play Level, the main menu's offline match).</summary>
+    /// <summary>NET_NONE: offline play.</summary>
     None,
 
-    /// <summary>NET_LAN: a network game. Reloaded lists internet games as LAN games, so every network game is one.</summary>
+    /// <summary>NET_LAN: every network game, because Reloaded lists internet games as LAN games.</summary>
     Lan,
 }
 
@@ -29,12 +29,10 @@ public enum InGameMenuButton
     QuitSession,
 }
 
-/// <summary>What the menu shows.</summary>
 public enum InGameMenuPage
 {
     Closed,
 
-    /// <summary>The In-Game Menu itself.</summary>
     Main,
 
     /// <summary>The options (<c>All_Settings</c>) over the game.</summary>
@@ -53,7 +51,7 @@ public enum InGameMenuPage
     /// <summary><c>QuitMatch_Page</c>: a client leaving ("Leaving session, please wait ...").</summary>
     Leaving,
 
-    /// <summary><c>StrategicMap</c> (from the menu) or <c>StrategicMap_InGame</c> (the DisplayStrategicMap key): spec/hud/strategic-map.md.</summary>
+    /// <summary><c>StrategicMap</c>, or <c>StrategicMap_InGame</c> from its key (spec/hud/strategic-map.md).</summary>
     StrategicMap,
 }
 
@@ -65,7 +63,7 @@ public enum InGameMenuAction
     /// <summary>The menu opened: stop the player's controls and free the pointer.</summary>
     Opened,
 
-    /// <summary>The menu closed: give the keys back and take the pointer again.</summary>
+    /// <summary>The menu closed: give the keys back and capture the pointer.</summary>
     Resume,
 
     /// <summary>The server ends the session for everyone (<c>ForceMenuQuit</c>): back to the menus.</summary>
@@ -84,9 +82,8 @@ public enum InGameMenuAction
 }
 
 /// <summary>Who the player is when the menu opens.</summary>
-/// <param name="IAmServer">The player runs the server (<c>PlayerReplicationInfo.bIAmServer</c>; offline play too).</param>
-/// <param name="Net">The network type.</param>
-/// <param name="Tutorial">The map is a tutorial map (<c>SPersistentData.CurLevelIsTutorial</c>).</param>
+/// <param name="IAmServer"><c>PlayerReplicationInfo.bIAmServer</c>. Also true offline.</param>
+/// <param name="Tutorial"><c>SPersistentData.CurLevelIsTutorial</c>.</param>
 public readonly record struct InGameMenuContext(bool IAmServer, InGameMenuNet Net, bool Tutorial = false,
     bool MatchBegun = false, bool GameEnded = false, bool Spectator = false, int Lives = 0, bool Practice = false, bool MercDeathmatch = false)
 {
@@ -95,10 +92,9 @@ public readonly record struct InGameMenuContext(bool IAmServer, InGameMenuNet Ne
     public bool CanResign => Net == InGameMenuNet.Lan && !Tutorial && MatchBegun && !GameEnded && !Spectator && Lives > 0;
 }
 
-/// <summary>One shown button of the In-Game Menu: its caption and its top as a fraction of the screen height.</summary>
 public readonly record struct InGameMenuEntry(InGameMenuButton Button, string Caption, float Top);
 
-/// <summary>The menu's numbers and texts (spec/hud/in-game-menu.md, Constants).</summary>
+/// <summary>The menu's constants and texts (spec/hud/in-game-menu.md, Constants).</summary>
 public static class InGameMenuK
 {
     [Provenance(ProvenanceKind.Decoded, "GUI.SSMenu_LANMainPage defaults TitlePage")]
@@ -153,12 +149,7 @@ public static class InGameMenuK
     public const string StrategicMapCommand = "DisplayStrategicMap";
 }
 
-/// <summary>
-/// The In-Game Menu's rules (spec/hud/in-game-menu.md): which page <c>ShowMenu</c> opens, its buttons and where
-/// they stand, the half second in which keys are ignored, the keys that close it, and the quit and lobby
-/// confirmations. Godot-free: the play scene's <c>InGameMenu</c> draws it and <c>PlayMenu</c> carries out its
-/// actions. Times are seconds of any clock the caller keeps.
-/// </summary>
+/// <summary>The In-Game Menu's rules (spec/hud/in-game-menu.md). Times are in seconds. No Godot types.</summary>
 public sealed class InGameMenuModel
 {
     private double _openedAt;
@@ -186,10 +177,7 @@ public sealed class InGameMenuModel
         _ => null,
     };
 
-    /// <summary>
-    /// <c>SPlayerController.ShowMenu</c> (offline and LAN: <c>SSMenu_LANMainPage</c>): opens the menu. The caller
-    /// stops the player's controls (<c>StopAllControls</c>) on <see cref="InGameMenuAction.Opened"/>.
-    /// </summary>
+    /// <summary><c>SPlayerController.ShowMenu</c>. The caller must then call <c>StopAllControls</c>.</summary>
     [Uc("SBase.SPlayerController.ShowMenu", Sha1 = "409339b53e0e3ff14019132bf2ed71acf57c3232")]
     [PortOf("uc:SBase.SPlayerController:ShowMenu", Spec = "spec/hud/in-game-menu.md#rules")]
     public InGameMenuAction Open(InGameMenuContext context, double now)
@@ -208,7 +196,7 @@ public sealed class InGameMenuModel
         return InGameMenuAction.Opened;
     }
 
-    /// <summary>The match keeps running behind the menu; revoke stale resignation confirmations immediately.</summary>
+    /// <summary>Follows the running match. Closes a resignation question that no longer applies.</summary>
     public void UpdateContext(InGameMenuContext context)
     {
         if (Context == context) return;
@@ -218,9 +206,8 @@ public sealed class InGameMenuModel
     }
 
     /// <summary>
-    /// <c>SPlayerController.DisplayStrategicMap</c> (F7): opens the strategic map on its own
-    /// (<c>StrategicMap_InGame</c>); leaving it closes the whole menu. Not on a tutorial map. The caller asks the
-    /// player's state first (<c>SPlayerController.CanDisplayStrategicMap</c>).
+    /// <c>SPlayerController.DisplayStrategicMap</c> (F7): opens the strategic map on its own. Not on a tutorial map.
+    /// The caller must check <c>CanDisplayStrategicMap</c> first.
     /// </summary>
     [PortOf("uc:SBase.SPlayerController:DisplayStrategicMap", Spec = "spec/hud/strategic-map.md#rules")]
     public InGameMenuAction OpenStrategicMap(InGameMenuContext context, double now)
@@ -236,10 +223,7 @@ public sealed class InGameMenuModel
         return opened;
     }
 
-    /// <summary>
-    /// The strategic map's Back (or Escape, the right mouse button): back to the In-Game Menu, or closed when the
-    /// DisplayStrategicMap key opened it (<c>StrategicMap_InGame.InternalOnKeyEvent</c>: <c>CloseAll</c>).
-    /// </summary>
+    /// <summary>Leaves the strategic map: to the menu, or out if its key opened it (<c>CloseAll</c>).</summary>
     [Uc("GUI.StrategicMap_InGame.InternalOnKeyEvent", Sha1 = "1199ac968877a382199bda50e6f9ad1fadb3129e")]
     [PortOf("uc:GUI.StrategicMap_InGame:InternalOnKeyEvent", Spec = "spec/hud/strategic-map.md#rules")]
     public InGameMenuAction StrategicMapBack()
@@ -258,17 +242,11 @@ public sealed class InGameMenuModel
         return InGameMenuAction.None;
     }
 
-    /// <summary>
-    /// The DisplayStrategicMap key while the map is open: <c>StrategicMap_InGame</c> takes it as its exit key and
-    /// closes everything; the page opened from the menu does not react to it.
-    /// </summary>
+    /// <summary>The DisplayStrategicMap key. Closes <c>StrategicMap_InGame</c>, not a map from the menu.</summary>
     public InGameMenuAction StrategicMapKey() =>
         Page == InGameMenuPage.StrategicMap && _mapOnly ? CloseAll() : InGameMenuAction.None;
 
-    /// <summary>
-    /// The gear key (an OpenSCCT addition, spec/additions/gear-change.md): opens the menu straight on the gear
-    /// picker; leaving the picker closes the whole menu. Not on a tutorial map (its kit is fixed).
-    /// </summary>
+    /// <summary>The gear key: opens the gear picker on its own. Not on a tutorial map, whose kit is fixed.</summary>
     public InGameMenuAction OpenGear(InGameMenuContext context, double now)
     {
         if (IsOpen || context.Tutorial)
@@ -282,7 +260,7 @@ public sealed class InGameMenuModel
         return opened;
     }
 
-    /// <summary>The gear picker's Back (or Escape): back to the In-Game Menu, or closed when the gear key opened it.</summary>
+    /// <summary>Leaves the gear picker: back to the In-Game Menu, or closed when the gear key opened it.</summary>
     public InGameMenuAction GearBack()
     {
         if (Page != InGameMenuPage.Gear)
@@ -370,10 +348,7 @@ public sealed class InGameMenuModel
         return list;
     }
 
-    /// <summary>
-    /// An OpenSCCT addition: Change Gear goes under Back, and the buttons keep the original's 0.1 spacing, the column
-    /// raised by half a step so it stays centred where it was.
-    /// </summary>
+    /// <summary>Adds our Change Gear under Back. The column keeps the original's spacing and centre.</summary>
     private static void AddChangeGear(List<InGameMenuEntry> list)
     {
         const float step = 0.1f;
@@ -385,19 +360,17 @@ public sealed class InGameMenuModel
         list.Insert(1, new(InGameMenuButton.ChangeGear, InGameMenuK.ChangeGear, list[0].Top + step));
     }
 
-    /// <summary>True once the first half second after opening has passed (<c>s_Init</c>: bKeyevent false).</summary>
+    /// <summary>Whether the first half second after opening has passed (<c>s_Init</c>: bKeyevent false).</summary>
     [PortOf("uc:GUI.SSMenu_LANMainPage:s_Init@code", Spec = "spec/hud/in-game-menu.md#rules")]
     public bool KeysLive(double now) => now - _openedAt >= InGameMenuK.KeyIgnoreSeconds;
 
-    /// <summary>The keys that close the menu on a press (IK names without the prefix; the pads are not mapped).</summary>
+    /// <summary>The keys that close the menu (IK names without the prefix). No controller buttons.</summary>
     public static bool IsCloseKey(string ik) =>
         string.Equals(ik, "Escape", StringComparison.OrdinalIgnoreCase) || string.Equals(ik, "RightMouse", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// A key press while the menu is open. The menu takes every key (the caller lets none reach the game); this says
-    /// what it does with it. On the In-Game Menu, after the first half second, Escape and the right mouse button
-    /// close every page. On a confirmation page Escape cancels it (estimated: the GUI controller's own escape is not
-    /// decoded).
+    /// Handles a key while the menu is open. The caller must keep keys from the game. Escape and the right mouse button
+    /// close the menu after half a second. Escape on a confirmation cancels it (estimated, not decoded).
     /// </summary>
     [Uc("GUI.SSMenu_LANMainPage.InternalOnKeyEvent", Sha1 = "d09c59f33d66b301003113ff94cd130a2684c26f")]
     [PortOf("uc:GUI.SSMenu_LANMainPage:InternalOnKeyEvent", Spec = "spec/hud/in-game-menu.md#rules")]
@@ -420,7 +393,7 @@ public sealed class InGameMenuModel
         }
     }
 
-    /// <summary><c>SSMenu_LANMainPage.ButtonClick</c>: a button of the In-Game Menu.</summary>
+    /// <summary><c>SSMenu_LANMainPage.ButtonClick</c>.</summary>
     [Uc("GUI.SSMenu_LANMainPage.ButtonClick", Sha1 = "4ab90f9555138829c2605dd4badad8b83421d614")]
     [PortOf("uc:GUI.SSMenu_LANMainPage:ButtonClick", Spec = "spec/hud/in-game-menu.md#rules")]
     public InGameMenuAction Click(InGameMenuButton button)
@@ -470,7 +443,7 @@ public sealed class InGameMenuModel
         }
     }
 
-    /// <summary><c>GUIYesNoPage.NoButtonClick</c>: Cancel on a confirmation page goes back to the In-Game Menu.</summary>
+    /// <summary><c>GUIYesNoPage.NoButtonClick</c>: goes back to the In-Game Menu.</summary>
     [Uc("GUI.GUIYesNoPage.NoButtonClick", Sha1 = "d66b2798e1ca7bd958c09ae73c716dcb4d2d4340")]
     [PortOf("uc:GUI.GUIYesNoPage:NoButtonClick", Spec = "spec/hud/in-game-menu.md#rules")]
     public void Cancel()
@@ -489,9 +462,8 @@ public sealed class InGameMenuModel
     }
 
     /// <summary>
-    /// <c>SSMenu_ConfirmQuitLAN.YesButtonClick</c> (End session): the server ends the session for everyone at once; a
-    /// client shows "Leaving session, please wait ..." and leaves <see cref="InGameMenuK.LeavingSeconds"/> later
-    /// (<see cref="Tick"/> gives the action).
+    /// <c>SSMenu_ConfirmQuitLAN.YesButtonClick</c> (End session). A server ends it for everyone at once. A client
+    /// leaves after <see cref="InGameMenuK.LeavingSeconds"/>, through <see cref="Tick"/>.
     /// </summary>
     [Uc("GUI.SSMenu_ConfirmQuitLAN.YesButtonClick", Sha1 = "faf28c260eaf35cf888bf0f3489d774a4b8afcca")]
     [Uc("GUI.QuitMatch_Page.Timer", Sha1 = "7bab7b43963b796cb1f48f5686721882564a2ff1")]
@@ -516,7 +488,7 @@ public sealed class InGameMenuModel
         return InGameMenuAction.None;
     }
 
-    /// <summary><c>GUIYesNoQuitPage.QuitButtonClick</c> (Quit Game): the session ends (a server's sends its clients back first), then the program quits.</summary>
+    /// <summary><c>GUIYesNoQuitPage.QuitButtonClick</c> (Quit Game): ends the session and quits the program.</summary>
     [Uc("GUI.GUIYesNoQuitPage.QuitButtonClick", Sha1 = "e581978b39440345ca8d37f2c42bab14e178a0ad")]
     [PortOf("uc:GUI.GUIYesNoQuitPage:QuitButtonClick", Spec = "spec/hud/in-game-menu.md#rules")]
     public InGameMenuAction QuitGame()
@@ -544,7 +516,7 @@ public sealed class InGameMenuModel
         return InGameMenuAction.ReturnToLobby;
     }
 
-    /// <summary>Once a frame: the leaving page's timer.</summary>
+    /// <summary>Runs the leaving page's timer. Call once a frame.</summary>
     public InGameMenuAction Tick(double now)
     {
         if (Page == InGameMenuPage.Leaving && now >= _leavingAt)

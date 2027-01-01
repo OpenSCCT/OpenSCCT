@@ -8,10 +8,7 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The rows that change a session's rules, for the "In the light" Create a session page and the lobby's Match rules. The
-/// page places them, <see cref="Refresh"/> writes the values. The rules themselves are <see cref="CreateSessionModel"/>.
-/// </summary>
+/// <summary>The "In the light" rows for a session's rules. <see cref="Refresh"/> writes the values.</summary>
 internal sealed class LightRules(CreateSessionModel model)
 {
     private readonly Dictionary<SessionRow, LightStepper> _steppers = [];
@@ -31,7 +28,7 @@ internal sealed class LightRules(CreateSessionModel model)
 
     public LightValueRow? Alternate { get; private set; }
 
-    /// <summary>The session can keep the host's rules and play a playlist. A dedicated server has its own way from map to map.</summary>
+    /// <summary>Whether the session can keep the host's rules and play a playlist. Not on a dedicated server.</summary>
     public bool HasPlan { get; set; } = true;
 
     public LightStepper this[SessionRow row] => _steppers[row];
@@ -101,7 +98,7 @@ internal sealed class LightRules(CreateSessionModel model)
         return note;
     }
 
-    /// <summary>The rounds, what comes between matches and the voice chat.</summary>
+    /// <summary>The rows for rounds, between matches and voice chat.</summary>
     public VBoxContainer RoundColumn(Action openAlternate, Action openPlaylist)
     {
         VBoxContainer rules = Column("RulesColumn");
@@ -149,7 +146,7 @@ internal sealed class LightRules(CreateSessionModel model)
             1 => BotFill.Off,
             _ => s.Bots is BotFill.PerSide or BotFill.Custom ? s.Bots : BotFill.Custom,
         };
-        // Exact teams start with somebody in them.
+        // Exact teams start with at least one bot.
         bool nobody = bots == BotFill.Custom && s is { SpyBots: 0, MercBots: 0 };
         model.Load(s with { Bots = bots, SpyBots = nobody ? 1 : s.SpyBots, MercBots = nobody ? 1 : s.MercBots });
     }
@@ -207,7 +204,7 @@ internal sealed class LightRules(CreateSessionModel model)
         _playlistNote!.Visible = HasPlan && model.Plan.Playlist.On;
     }
 
-    /// <summary>Sizes for the window. The rows in <paramref name="settings"/>, beside the maps, are lower than the others.</summary>
+    /// <summary>Sizes the rows. Those in <paramref name="settings"/>, beside the maps, are lower.</summary>
     public void Fit(PlayRowSize size, Container settings)
     {
         bool compact = size == PlayRowSize.Compact, low = size != PlayRowSize.Wide;

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace OpenScctGame.Options;
 
-/// <summary>One menu step per press, with stick hysteresis and deliberate held repeat.</summary>
+/// <summary>One menu step per press, repeated while held. The stick has hysteresis.</summary>
 public sealed class PadMenuNavigation
 {
     public const double RepeatDelay = 0.4;
@@ -45,12 +45,12 @@ public sealed class PadMenuNavigation
     public string? Advance(double now)
     {
         if (_direction is null || now < _nextRepeat) return null;
-        // A hitch never catches up by skipping several entries in one frame.
+        // After a hitch, do not skip several entries at once.
         _nextRepeat = now + RepeatInterval;
         return _direction;
     }
 
-    /// <summary>A button with this key is down, or the held direction is this key.</summary>
+    /// <summary>Whether a button or the held direction stands for this key.</summary>
     public bool Holds(string key) => _buttons.Contains(key) || _direction == key;
 
     public void Reset()

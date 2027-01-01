@@ -10,10 +10,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Loadout page of the "In the light" look (docs/MENUS.md): what is carried in a row, everything that fits the chosen
-/// slot under it, and what the lit item does at the side. The draft and its rules are <see cref="GearMenuModel"/>.
-/// </summary>
+/// <summary>The Loadout page, "In the light" (docs/MENUS.md). <see cref="GearMenuModel"/> has the rules.</summary>
 public partial class GearMenu
 {
     private bool _padInUse;
@@ -222,10 +219,10 @@ public partial class GearMenu
 
     private Color SideLit => _model?.Spy == true ? UiLight.SpyLit : UiLight.MercLit;
 
-    /// <summary>The draft in one line, to know whether something would be lost.</summary>
+    /// <summary>The draft as one string, to detect unsaved changes.</summary>
     private string Held() => _model is { } m ? m.ChosenWeapon + "|" + string.Join('|', m.Gadgets.Take(m.Slots)) : string.Empty;
 
-    /// <summary>Chooses what the list is for and goes to what is carried there now.</summary>
+    /// <summary>Shows the choices for a slot and focuses the current one.</summary>
     private void Open(Category category, int slot)
     {
         if (_model is not { } m || (category == Category.Gadget && slot >= m.Slots) || (category == Category.Primary && m.Spy)) return;
@@ -268,7 +265,7 @@ public partial class GearMenu
         ShowItem(CurrentSelection());
     }
 
-    /// <summary>A press equips. A press on what is equipped already goes on to Save loadout.</summary>
+    /// <summary>Equips an item. Pressing the equipped one goes on to Save loadout.</summary>
     private void Equip(string path)
     {
         if (_model is not { } m || !m.IsAllowed(path)) return;
@@ -315,7 +312,6 @@ public partial class GearMenu
 
     private static string Rounds(SWeaponDefense gun) => string.Create(CultureInfo.InvariantCulture, $"{gun.ClipMaxAmmo} rounds, {gun.MaxAmmo - gun.ClipMaxAmmo} in reserve");
 
-    /// <summary>What the lit item is and does.</summary>
     private void ShowItem(string path)
     {
         if (_model is not { } m) return;
@@ -342,7 +338,7 @@ public partial class GearMenu
         else if (Item(path) is SGadget gadget) Fact("Uses", UsesOf(gadget, path));
         FitFacts();
 
-        // What a standing spy loses, by distance.
+        // Health a standing spy loses, by distance.
         void Damage(SWeaponDefense gun)
         {
             int[] distances = [0, 10, 25, 50];
@@ -416,7 +412,7 @@ public partial class GearMenu
         _panelColumn!.AddThemeConstantOverride("separation", compact ? 8 : 14);
         float picture = compact ? 48f : medium ? 58f : 104f;
         _itemPicture!.CustomMinimumSize = new Vector2(picture, picture);
-        // Beside its name where the height is short: the figures of a weapon must fit without scrolling.
+        // Beside the name in a low window so a weapon's numbers fit without scrolling.
         _itemTop!.Vertical = size == PlayRowSize.Wide;
         _itemTop.AddThemeConstantOverride("separation", compact ? 8 : 14);
         _itemName!.AddThemeFontSizeOverride("font_size", compact ? 19 : medium ? 24 : 28);
@@ -440,7 +436,7 @@ public partial class GearMenu
     private void FitFacts()
     {
         int font = _lightSize == PlayRowSize.Compact ? 14 : _lightSize == PlayRowSize.Medium ? 15 : 17;
-        // On a small page the figures of a gun that is off leave no room for its description.
+        // On a small page the numbers of a switched-off gun leave no room for its description.
         _itemWords!.Visible = _itemWords.Text.Length > 0 && !(_lightSize == PlayRowSize.Compact && _itemLock!.Visible && _facts!.HasNode("Damage"));
         foreach (Label label in _facts!.FindChildren("*", nameof(Label), true, false).OfType<Label>()) label.AddThemeFontSizeOverride("font_size", font);
     }
@@ -464,7 +460,7 @@ public partial class GearMenu
             if (text is not null) text.Visible = cap.Visible;
         }
 
-        // A question that closes leaves nothing in use.
+        // Restore the focus after a question closes.
         if (GetViewport().GuiGetFocusOwner() is { } focus)
         {
             if (PageCanvas.IsAncestorOf(focus)) _lastFocus = focus;
@@ -497,11 +493,11 @@ public partial class GearMenu
     {
         _padInUse = LightTopBar.FromPad(e, _padInUse);
         if (!IsVisibleInTree() || IsQueuedForDeletion() || Asking || e is not InputEventKey { Pressed: true } key || key.IsCommandOrControlPressed() || key.AltPressed) return;
-        // In a round leaving takes this page out of the tree at once. The key must not reach the In-Game Menu as well.
+        // In a round, leaving removes this page from the tree at once. The key must not reach the In-Game Menu too.
         Viewport view = GetViewport();
         switch (key.Keycode)
         {
-            // Also in a round: the In-Game Menu would close the page without asking about changes.
+            // Also in a round: the In-Game Menu would close the page without asking about unsaved changes.
             case Key.Escape when !key.Echo:
                 LeaveLight();
                 break;

@@ -2,10 +2,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The modern look's page corner bracket (in place of GUIContent MN_cadre03): a long L with a short inner L and a
-/// small square, drawn with lines in the accent colour. Unflipped it is the top right corner, as the original texture.
-/// </summary>
+/// <summary>A page corner bracket, in place of GUIContent MN_cadre03. Unflipped it is the top right one.</summary>
 public partial class UiCorner : Control
 {
     public UiCorner()

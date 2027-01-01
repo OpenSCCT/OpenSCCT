@@ -8,7 +8,7 @@ using CombatK = OpenScct.Game.Combat.K;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>Interprets the existing localized-message payload before its participant structure becomes text.</summary>
+/// <summary>Turns a localized message into an activity entry while its participants are still known.</summary>
 public static class HudActivityClassifier
 {
     public static bool TryCreate(string messageClass, int message, PlayerReplicationInfo? actor,
@@ -34,7 +34,7 @@ public static class HudActivityClassifier
             HudActivityKind kind = message == 24 ? HudActivityKind.Resign : triggeredByAnother || environment && (self || actor is null)
                 ? HudActivityKind.Death : self || message == (int)SDamageType.Suicided
                 ? HudActivityKind.Suicide : actor is null ? HudActivityKind.Death : HudActivityKind.Kill;
-            // Resign, suicide and an unknown killer are one-participant outcomes, never invented killers.
+            // A resignation, a suicide or an unknown killer has one participant.
             if (kind != HudActivityKind.Kill) a = null;
             entry = new(0, kind, a, v, cause, kind switch
             {

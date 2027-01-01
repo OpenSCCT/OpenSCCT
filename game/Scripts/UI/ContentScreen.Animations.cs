@@ -31,7 +31,7 @@ public partial class ContentScreen
         return packs;
     }
 
-    /// <summary>Uses a pack for new sessions. Returns what to tell the player.</summary>
+    /// <summary>Uses a pack for new sessions. Returns a message for the player.</summary>
     private string SelectAnimations(string folder)
     {
         OnlineService service = OnlineService.Get(GetTree());
@@ -42,8 +42,8 @@ public partial class ContentScreen
         return "Selected for new sessions.";
     }
 
-    /// <param name="tell">What to tell the player while it runs or when it fails.</param>
-    /// <param name="done">The installed pack's name.</param>
+    /// <param name="tell">Receives progress and error messages.</param>
+    /// <param name="done">Receives the installed pack's name.</param>
     private void ImportAnimations(Action<string> tell, Action<string> done)
     {
         var dialog = new FileDialog { FileMode = FileDialog.FileModeEnum.OpenFile, Access = FileDialog.AccessEnum.Filesystem, UseNativeDialog = true, Filters = ["*.osanimpack;OpenSCCT Animation Pack"] };

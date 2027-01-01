@@ -7,9 +7,8 @@ using OpenScct.Server.Online;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The Customize bots page's draft (docs/MENUS.md): the bots the session will have on each side. A side without bots
-/// has one that can be prepared. Settings of any other bot stay in <see cref="Lineup"/> and show again when the session
-/// has that bot. Godot-free: <see cref="BotLineupPanel"/> draws it.
+/// The Customize bots page's draft (docs/MENUS.md). A side without bots still lists one to prepare.
+/// <see cref="Lineup"/> keeps the settings of bots that are not in the session. No Godot types.
 /// </summary>
 public sealed class BotLineupModel : BotEditModel
 {
@@ -45,7 +44,7 @@ public sealed class BotLineupModel : BotEditModel
 
     public override object? EditKey => Selected;
 
-    /// <summary>The people on each side of a session on the Create Session page: the host, whom the lobby puts on the first side.</summary>
+    /// <summary>The people in a session not created yet: the host, whom the lobby puts on the first side.</summary>
     public static (int Spies, int Mercs) HostAlone(LobbySetup setup)
     {
         ArgumentNullException.ThrowIfNull(setup);
@@ -55,10 +54,10 @@ public sealed class BotLineupModel : BotEditModel
     /// <summary>How many bots a side will have.</summary>
     public int Count(byte team) => team == 0 ? _wanted.Spies : _wanted.Mercs;
 
-    /// <summary>False for the one bot of a side without bots, which can only be prepared.</summary>
+    /// <summary>False for the one bot listed for a side without bots.</summary>
     public bool InSession((byte Team, int Number) slot) => slot.Number <= Count(slot.Team);
 
-    /// <summary>The setup or the people changed while the page is open. A selected bot that leaves gives way to the last one of its side.</summary>
+    /// <summary>Follows a changed setup. If the selected bot is gone, selects the last one of its side.</summary>
     public void Update(LobbySetup setup, int spies, int mercs)
     {
         ArgumentNullException.ThrowIfNull(setup);
@@ -89,7 +88,7 @@ public sealed class BotLineupModel : BotEditModel
         Notify();
     }
 
-    /// <summary>Gives the selected bot everything in a profile of its side.</summary>
+    /// <summary>Copies a profile of its side to the selected bot.</summary>
     public void Apply(SavedBotProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
@@ -98,7 +97,7 @@ public sealed class BotLineupModel : BotEditModel
 
     public void Reset() => Set(new BotProfile(Selected.Team, Selected.Number));
 
-    /// <summary>Every bot back to the default, those the session does not have included: nothing may come back later.</summary>
+    /// <summary>Resets every bot, also those not in the session. No old settings return later.</summary>
     public void ResetAll()
     {
         Lineup = BotLineup.Empty;

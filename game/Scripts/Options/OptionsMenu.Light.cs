@@ -6,13 +6,10 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// Options in the "In the light" look (docs/MENUS.md): the pages at the left, the settings of the chosen one in the middle
-/// and what the lit setting does at the right.
-/// </summary>
+/// <summary>Options, "In the light" (docs/MENUS.md): pages, settings and help side by side.</summary>
 public partial class OptionsMenu
 {
-    /// <summary>The page of a settings list or of the bindings.</summary>
+    /// <summary>One page of settings or bindings.</summary>
     private sealed class LightPage
     {
         public required Control Page;
@@ -26,7 +23,7 @@ public partial class OptionsMenu
         public BindingEditor? Editor;
         public Control? Last;
 
-        /// <summary>Frames until the arrow keys are led along the rows again, once these have their places.</summary>
+        /// <summary>Frames to wait for the layout before the rows are linked for the arrow keys again.</summary>
         public int Relink = 2;
     }
 
@@ -106,7 +103,7 @@ public partial class OptionsMenu
         ShowLightPage();
     }
 
-    /// <summary>What belongs to all settings together.</summary>
+    /// <summary>The buttons for all settings together.</summary>
     private Control LightGeneralPage()
     {
         GridContainer g = Grid("General");
@@ -169,7 +166,7 @@ public partial class OptionsMenu
         ShowLightPage();
     }
 
-    /// <summary>The rail follows the page that shows, whoever chose it.</summary>
+    /// <summary>Marks the shown page in the list.</summary>
     private void ShowLightPage()
     {
         int tab = _tabs!.CurrentTab, section = LightSections(_tabs.GetTabControl(tab))?.CurrentTab ?? -1;
@@ -240,7 +237,7 @@ public partial class OptionsMenu
         KeepLightFocus();
     }
 
-    /// <summary>A rebuilt page gives the focus back to what had it.</summary>
+    /// <summary>Gives the focus back after a page is rebuilt.</summary>
     private void KeepLightFocus()
     {
         if (!IsVisibleInTree()) return;
@@ -257,7 +254,7 @@ public partial class OptionsMenu
         else LightRailCurrent.GrabFocus();
     }
 
-    /// <summary>What Up and Down go through on a page, line by line.</summary>
+    /// <summary>A page's rows in the order of Up and Down.</summary>
     private static List<Control[]> LightLines(LightPage page)
     {
         if (page.Editor is null) return [.. page.Rows.Where(r => r.Panel.Visible).SelectMany(r => r.Lines())];
@@ -287,7 +284,7 @@ public partial class OptionsMenu
         foreach (Control tool in page.Toolbar.GetChildren().OfType<Control>().Where(c => c.FocusMode == FocusModeEnum.All)) tool.FocusNeighborBottom = tool.GetPathTo(lines[0][0]);
     }
 
-    /// <summary>Where a page's list is entered: what was used there last, else its first row.</summary>
+    /// <summary>Where the focus enters a page's list: the last used control, else the first row.</summary>
     private Control? LightEntry()
     {
         if (LightShownControl() is HudEditorPanel hud) return hud.LightGroups().First().Entry;
@@ -337,7 +334,7 @@ public partial class OptionsMenu
         GetViewport().SetInputAsHandled();
     }
 
-    /// <summary>Left goes back to the pages where nothing else on the row takes it.</summary>
+    /// <summary>Whether Left goes back to the pages because nothing in the row uses it.</summary>
     private bool LeavesLightPage(Control focus)
     {
         if (!_tabs!.IsAncestorOf(focus) || focus is Godot.Slider or LineEdit or HudEditorPreview || focus.HasMeta(LightSkin.StepsMeta)) return false;

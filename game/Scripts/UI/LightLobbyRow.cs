@@ -4,13 +4,9 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>What a row of the lobby says about its player.</summary>
 public sealed record LobbyRowText(string Rank, string Name, string Detail, string State, bool Strong, bool Talking);
 
-/// <summary>
-/// A player in the "In the light" Lobby Room: the rank in the side's colour, the name with what is known about them under it,
-/// and whether they are ready. A row with nothing behind it does not take the focus.
-/// </summary>
+/// <summary>A player in the "In the light" Lobby Room. An empty row does not take the focus.</summary>
 public partial class LightLobbyRow : LightButton
 {
     private readonly MarginContainer _margin = new() { Name = "Margin", MouseFilter = MouseFilterEnum.Ignore };
@@ -21,7 +17,7 @@ public partial class LightLobbyRow : LightButton
 
     public LightLobbyRow() : this("LightLobbyRow", static () => { }, own: false) { }
 
-    /// <param name="own">The local player's row, a shade lighter than the others.</param>
+    /// <param name="own">The local player's row, slightly lighter than the others.</param>
     public LightLobbyRow(string name, Action pressed, bool own) : base(name, pressed, own ? UiLight.Line : UiLight.Slate)
     {
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -54,12 +50,12 @@ public partial class LightLobbyRow : LightButton
 
     public string PlayerName => _name.Text;
 
-    /// <summary>What the row says in full. A narrow row shows the first things and how many more there are.</summary>
+    /// <summary>The full detail text. A narrow row shows the first parts and how many more there are.</summary>
     public string Detail => _fullDetail;
 
     public string State => _state.Text;
 
-    /// <summary>The colours of the player's side. Somebody who watches has none.</summary>
+    /// <summary>Sets the player's side colours. Null for a spectator.</summary>
     public void Wear(bool? merc)
     {
         (_side, _sideLit) = merc switch { true => (UiLight.Merc, UiLight.MercLit), false => (UiLight.Spy, UiLight.SpyLit), _ => (UiLight.Text, UiLight.Ink) };
@@ -92,10 +88,10 @@ public partial class LightLobbyRow : LightButton
         if (_talking.Visible != talking) _talking.Visible = talking;
     }
 
-    /// <summary>Whether the row leads anywhere. Set only when it changes, so a page over this one can hold the focus back.</summary>
+    /// <summary>Whether the row can be pressed. Set only on a change, or it undoes the block of a page above.</summary>
     public bool? Leads { get; set; }
 
-    /// <summary>A lobby without ranks leaves no room for them.</summary>
+    /// <summary>Hides the rank column, for a lobby without ranks.</summary>
     public void HideRank() => _rank.Visible = false;
 
     public void Fit(PlayRowSize size, bool dense)
@@ -136,7 +132,7 @@ public partial class LightLobbyRow : LightButton
         _state.AddThemeColorOverride("font_color", lit ? UiLight.Ink : _strong ? UiLight.Text : UiLight.Dim);
     }
 
-    /// <summary>The name with the word Talking right behind it. A long name gives way to the word.</summary>
+    /// <summary>The name followed by "Talking". A long name is cut to make room for it.</summary>
     private sealed partial class NameLine : Container
     {
         private const float Gap = 10f;

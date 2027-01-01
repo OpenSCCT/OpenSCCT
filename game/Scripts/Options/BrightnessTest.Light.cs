@@ -5,7 +5,7 @@ namespace OpenScctGame.Options;
 
 public partial class BrightnessTest
 {
-    /// <summary>The same pattern at the same levels, with the "In the light" words and button around it (docs/MENUS.md).</summary>
+    /// <summary>The pattern with the "In the light" texts and button around it (docs/MENUS.md).</summary>
     private void BuildLight()
     {
         AddChild(new BrightnessPattern { Name = "Pattern", AnchorLeft = 0.1f, AnchorRight = 0.9f, AnchorTop = 0.35f, AnchorBottom = 0.8f, MouseFilter = MouseFilterEnum.Ignore });

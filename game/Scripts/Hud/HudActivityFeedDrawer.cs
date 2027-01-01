@@ -51,7 +51,7 @@ public sealed class HudActivityFeedDrawer
 
         float scale = screen.Y / HudLayout.PageHeight;
         float textScale = AccessibilityView.TextScale;
-        // The smallest sizes are for normal text: chosen smaller, they go down with it.
+        // The minimum sizes are for normal text. They shrink with a smaller text size.
         float least = Math.Min(1f, textScale);
         float feedScale = scale * .65f * textScale;
         float gap = Math.Max(3f, MathF.Round(3f * feedScale));

@@ -11,11 +11,8 @@ using OpenScctGame.Options;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The gear picker's rules (an OpenSCCT addition, spec/additions/gear-change.md, laid out as the original's
-/// <c>Edit_Profile</c> and <c>Edit_Gadgets</c> pages): the player's side's gadget slots, each set from the team's
-/// options the host allows (a gadget another slot holds swaps over), and the merc's weapon. Godot-free:
-/// <c>GearMenu</c> draws it. Saving writes the choice into <see cref="LoadoutSettings"/>; the server decides when it
-/// goes on.
+/// The gear picker's rules (spec/additions/gear-change.md), laid out as <c>Edit_Profile</c> and <c>Edit_Gadgets</c>.
+/// Saves to <see cref="LoadoutSettings"/>. The server decides when it is worn. No Godot types.
 /// </summary>
 public sealed class GearMenuModel
 {
@@ -37,7 +34,7 @@ public sealed class GearMenuModel
         $"New gear goes on now if you spawned less than {GearK.SwapWindowSeconds:0} s ago and have not used anything; " +
         "otherwise it goes on at your next spawn.";
 
-    /// <summary>A practice round's rule (an OpenSCCT addition): any change goes on at once.</summary>
+    /// <summary>The rule of a practice round (OpenSCCT's own): changes apply at once.</summary>
     public const string PracticeRule = "Practice: new gear goes on now.";
 
     private readonly IReadOnlyList<string> _options;
@@ -68,13 +65,13 @@ public sealed class GearMenuModel
     public int CurrentLevel { get; }
     public bool Unrestricted { get; }
 
-    /// <summary>Gadget slots the host gives this side.</summary>
+    /// <summary>The number of gadget slots the host gives this side.</summary>
     public int Slots { get; }
 
     /// <summary>The chosen class path of each slot ("" for empty).</summary>
     public string[] Gadgets { get; }
 
-    /// <summary>The side's weapons (empty for spies: they only have the Shocker).</summary>
+    /// <summary>The side's weapons. Empty for spies, who only have the Shocker.</summary>
     public IReadOnlyList<string> Weapons { get; }
 
     public string ChosenWeapon { get; private set; }
@@ -82,18 +79,18 @@ public sealed class GearMenuModel
     public string Rule => (!Spy ? "" : CloakOff ? "Cloak is off in this match. " : "Cloak is standard spy equipment and uses no gadget slot. ") +
         (Spy && RemoteHacking ? "Remote hacking is on: aim at a computer from up to 12 metres and press Use. " : "") + (RuleText ?? MatchRule);
 
-    /// <summary>The host switched the spies' cloak off (Alternate Mode).</summary>
+    /// <summary>Whether the host switched the spies' cloak off (Alternate Mode).</summary>
     public bool CloakOff { get; init; }
 
-    /// <summary>Spies hack from a distance in this match.</summary>
+    /// <summary>Whether spies hack from a distance in this match.</summary>
     public bool RemoteHacking { get; init; }
 
-    /// <summary>The line about when new gear goes on, when it is not the match's (the lobby's).</summary>
+    /// <summary>Replaces the match's line about when new gear applies. Set in the lobby.</summary>
     public string? RuleText { get; init; }
 
     public const string LobbyRule = "Your gear goes on when the round starts; you can still change it in the round.";
 
-    /// <summary>The side's portrait (<c>STeamInfo.MaterialOfMesh[0]</c>, e.g. GUIContent.New_Menu.MN_ATTperso), or "".</summary>
+    /// <summary>The side's portrait (<c>STeamInfo.MaterialOfMesh[0]</c>), or "".</summary>
     public string Portrait { get; init; } = "";
 
     /// <summary>The picker for the player's current side, or null before the player has a team.</summary>
@@ -132,10 +129,8 @@ public sealed class GearMenuModel
     }
 
     /// <summary>
-    /// The picker of the Lobby Room's Equipment button (Lobby_Create opens Edit_Profile): the side's options, weapons
-    /// and portrait from the team class defaults, and the slots and allowed gadgets the session's setup will give
-    /// that side (its Alternate Mode values, or the stock ones with Deathmatch's rule), as the round's team info will
-    /// hold them. Null for a spectator.
+    /// The picker behind the Lobby Room's Equipment button. Slots and allowed gadgets are those the setup will give the
+    /// side. Null for a spectator.
     /// </summary>
     public static GearMenuModel? ForLobby(int team, OpenScct.Server.Online.LobbySetup setup, LoadoutSettings saved, int currentLevel = 1, bool unrestricted = false)
     {
@@ -194,7 +189,7 @@ public sealed class GearMenuModel
         return UcText.Get(path, "ItemName", fallback) is { Length: > 0 } name ? name : fallback;
     }
 
-    /// <summary>The HUD line for the server's answer.</summary>
+    /// <summary>The HUD line for the server's answer to a gear change.</summary>
     public static string ResultText(GearChangeResult result, float waitSeconds) => result switch
     {
         GearChangeResult.Now => "Gear changed.",
@@ -202,7 +197,7 @@ public sealed class GearMenuModel
         _ => "Gear will change on your next spawn.",
     };
 
-    /// <summary>Whether the host allows the gun or the team option holding <paramref name="path"/>.</summary>
+    /// <summary>Whether the host allows <paramref name="path"/>, a gun or a gadget option.</summary>
     public bool IsAllowed(string path)
     {
         if (SpyCloak.IsLegacyGadget(path)) return false;
@@ -213,7 +208,7 @@ public sealed class GearMenuModel
 
     public int RequiredLevel(string path) => EquipmentUnlocks.RequiredLevel(path);
 
-    /// <summary>The session keeps this equipment from the player until a higher level.</summary>
+    /// <summary>Whether the player's level is too low for this equipment in this session.</summary>
     public bool LevelLocked(string path) => !Unrestricted && Math.Max(1, CurrentLevel) < RequiredLevel(path);
 
     public string Restriction(string path) => LevelLocked(path)
@@ -223,10 +218,7 @@ public sealed class GearMenuModel
     /// <summary>The team's options in order (the gadget grid).</summary>
     public IReadOnlyList<string> Options => _options.Where(path => !SpyCloak.IsLegacyGadget(path)).OrderBy(RequiredLevel).ToArray();
 
-    /// <summary>
-    /// <c>Edit_Gadgets.ButtonClick</c>: slot <paramref name="slot"/> takes <paramref name="option"/>; a slot that
-    /// held it takes the slot's old gadget (the two swap). Options the host bans cannot be picked.
-    /// </summary>
+    /// <summary><c>Edit_Gadgets.ButtonClick</c>: fills a slot. A slot that held it takes the old gadget.</summary>
     public void Choose(int slot, string option)
     {
         if (slot < 0 || slot >= Slots || !IsAllowed(option))
@@ -245,7 +237,7 @@ public sealed class GearMenuModel
         Gadgets[slot] = option;
     }
 
-    /// <summary><c>Edit_Profile</c>'s Reset: the side's default kit (DefaultProfile.ini), then the host's restrictions.</summary>
+    /// <summary><c>Edit_Profile</c>'s Reset: the default kit (DefaultProfile.ini) the host allows.</summary>
     public void Reset()
     {
         string[] defaults = Spy ? LoadoutSettings.DefaultSpy() : LoadoutSettings.DefaultMerc();
@@ -260,11 +252,11 @@ public sealed class GearMenuModel
 
     public void ChooseWeapon(string option)
     {
-        // Taking what stands in for a saved gun that is off keeps the saved one.
+        // Picking the stand-in for a switched-off gun keeps the saved one.
         if (!Spy && ContainsWeapon(option) && IsAllowed(option) && !Same(option, ChosenWeapon)) _preferredWeapon = ChosenWeapon = option;
     }
 
-    /// <summary>Moves the merc's weapon to the next (or previous) of the team's weapons that the host allows.</summary>
+    /// <summary>Moves to the next or previous weapon the host allows.</summary>
     public void CycleWeapon(int step)
     {
         string[] allowed = Weapons.Where(IsAllowed).ToArray();
@@ -285,7 +277,7 @@ public sealed class GearMenuModel
         ChooseWeapon(allowed[(at + Math.Sign(step) + allowed.Length) % allowed.Length]);
     }
 
-    /// <summary>Writes the choice into <paramref name="target"/> (slots past the host's count keep what they held).</summary>
+    /// <summary>Writes the choice into <paramref name="target"/>. Slots past the host's count stay.</summary>
     public void SaveTo(LoadoutSettings target)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -301,10 +293,7 @@ public sealed class GearMenuModel
         }
     }
 
-    /// <summary>
-    /// What a spawn would give: a slot holding an option the host bans, or one an earlier slot holds, takes the first
-    /// allowed option no slot holds.
-    /// </summary>
+    /// <summary>The spawn's rule: a banned or repeated gadget becomes the first free allowed option.</summary>
     private void Normalize()
     {
         for (int s = 0; s < Slots; s++)
@@ -332,8 +321,8 @@ public sealed class GearMenuModel
             }
         }
 
-        // What the spawn gives when this side does not have the saved gun or the host switched it off
-        // (MercPrimarySelection.Resolve). The saved choice itself stays for other matches.
+        // The gun a spawn gives when the saved one is missing or switched off (MercPrimarySelection.Resolve). The saved
+        // choice stays for other matches.
         string[] guns = Weapons.Where(IsAllowed).ToArray();
         if (!Spy) ChosenWeapon = guns.FirstOrDefault(w => Same(w, _preferredWeapon)) ??
             guns.FirstOrDefault(w => Same(w, MercPrimarySelection.Rifle)) ?? guns.FirstOrDefault() ?? Weapons.FirstOrDefault() ?? "";

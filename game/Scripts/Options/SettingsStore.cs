@@ -7,11 +7,7 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// The player's settings file, <c>user://settings.json</c> (<see cref="GameSettings"/>), loaded once. The front end's
-/// older <c>user://settings.cfg</c> (<see cref="UiSettings"/>: name, mouse, last address) is kept in step: a first run
-/// takes the name and mouse values from it, and every save writes them back.
-/// </summary>
+/// <summary>The settings file <c>user://settings.json</c>. Keeps the older <c>settings.cfg</c> in step.</summary>
 public static class SettingsStore
 {
     public const string FilePath = "user://settings.json";
@@ -20,10 +16,10 @@ public static class SettingsStore
     private static IReadOnlyList<KeyValuePair<string, string>>? _overrides;
     private static bool _overridesReported;
 
-    /// <summary>Raised after <see cref="Save"/> with the saved settings (the play scene applies them).</summary>
+    /// <summary>Raised with the saved settings after <see cref="Save"/>.</summary>
     public static event Action<GameSettings>? Saved;
 
-    /// <summary>The file exists (the player saved settings once); display settings apply at start only then.</summary>
+    /// <summary>Whether the player ever saved. Display settings apply at start only then.</summary>
     public static bool Exists => System.IO.File.Exists(GlobalPath);
 
     public static string GlobalPath => ProjectSettings.GlobalizePath(FilePath);
@@ -37,16 +33,10 @@ public static class SettingsStore
         return settings;
     }
 
-    /// <summary>
-    /// True in smoke runs: the settings are the defaults, whatever the player saved, and <see cref="Save"/> writes no
-    /// file, so tests do not depend on the player's settings or change them.
-    /// </summary>
+    /// <summary>True in smoke runs: always the defaults. <see cref="Save"/> writes no file.</summary>
     public static bool Isolated { get; set; }
 
-    /// <summary>
-    /// The <c>--svm-setting=key=value</c> launch overrides (<see cref="LaunchOptions.SettingOverrides"/>). They apply
-    /// to every load and save of this process; while there are any, <see cref="Save"/> writes no file.
-    /// </summary>
+    /// <summary>The <c>--svm-setting=key=value</c> overrides. With any <see cref="Save"/> writes no file.</summary>
     public static IReadOnlyList<KeyValuePair<string, string>> Overrides =>
         _overrides ??= LaunchOptions.Parse(OS.GetCmdlineUserArgs()).SettingOverrides;
 
@@ -74,10 +64,7 @@ public static class SettingsStore
         return s;
     }
 
-    /// <summary>
-    /// Sets the launch overrides on <paramref name="settings"/> in place, so callers that apply the object they saved
-    /// see them too. The first call prints each override and reports a bad one as an error.
-    /// </summary>
+    /// <summary>Applies the overrides to <paramref name="settings"/> in place. The first call prints them.</summary>
     private static void ApplyOverrides(GameSettings settings)
     {
         if (Overrides.Count == 0) return;
@@ -105,13 +92,13 @@ public static class SettingsStore
         }
     }
 
-    /// <summary>Makes <paramref name="settings"/> the current ones, writes the file and tells the listeners.</summary>
+    /// <summary>Makes <paramref name="settings"/> current, writes the file and raises <see cref="Saved"/>.</summary>
     public static Error Save(GameSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ApplyOverrides(settings);
         settings.Clamp();
-        // Launch overrides are for this run only: keep the player's file as it is.
+        // Launch overrides are for this run only. Leave the player's file alone.
         if (Isolated || Overrides.Count > 0)
         {
             Use(settings);
@@ -146,11 +133,7 @@ public static class SettingsStore
         return result;
     }
 
-    /// <summary>
-    /// Writes the current settings after a key toggled one value during play. Listeners are not told: nothing else
-    /// changed, and applying everything again would undo other toggles made during the round. Like
-    /// <see cref="Save"/>, smoke runs and runs with launch overrides leave the player's file alone.
-    /// </summary>
+    /// <summary>Saves one toggled value without <see cref="Saved"/>, which would undo other toggles.</summary>
     public static void Persist()
     {
         if (Isolated || Overrides.Count > 0 || _current is null) return;

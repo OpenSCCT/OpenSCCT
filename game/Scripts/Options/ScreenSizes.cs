@@ -5,13 +5,10 @@ using System.Linq;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// The picture and window sizes the Display page offers, and how a picture is laid on the screen. Godot-free so the
-/// rules are unit tested.
-/// </summary>
+/// <summary>The picture and window sizes the Display page offers. No Godot types so they can be tested.</summary>
 public static class ScreenSizes
 {
-    /// <summary>The smallest size offered: under 800 x 600 the options page runs off the screen, its Back button too.</summary>
+    /// <summary>Below 800 x 600 the options page and its Back button run off the screen.</summary>
     public const int MinWidth = 800;
     public const int MinHeight = 600;
 
@@ -31,10 +28,7 @@ public static class ScreenSizes
         ("5:4", 5f / 4f), ("4:3", 4f / 3f), ("16:10", 16f / 10f), ("16:9", 16f / 9f), ("21:9", 64f / 27f), ("21:9", 43f / 18f), ("21:9", 2.4f), ("32:9", 32f / 9f),
     ];
 
-    /// <summary>
-    /// The sizes to offer on a screen: the monitor's own modes and the common ones that fit it, smallest first, and
-    /// always <paramref name="current"/> (a typed size, or one kept from another monitor).
-    /// </summary>
+    /// <summary>The monitor's modes, the common sizes that fit and the current one, smallest first.</summary>
     public static IReadOnlyList<(int Width, int Height)> Offer(int screenWidth, int screenHeight,
         IEnumerable<(int Width, int Height)> monitorModes, (int Width, int Height)? current)
     {
@@ -45,14 +39,11 @@ public static class ScreenSizes
         return sizes.OrderBy(s => s.Width).ThenBy(s => s.Height).ToArray();
     }
 
-    /// <summary>True for a size a player may ask for: at least 800 x 600 and no larger than the screen.</summary>
+    /// <summary>Whether a size is at least 800 x 600 and fits the screen.</summary>
     public static bool Allowed(int width, int height, int screenWidth, int screenHeight) =>
         width >= MinWidth && height >= MinHeight && width <= screenWidth && height <= screenHeight;
 
-    /// <summary>
-    /// <paramref name="size"/>, made smaller in proportion when the screen cannot hold it (a size kept from a larger
-    /// monitor), but never under 800 x 600.
-    /// </summary>
+    /// <summary>Shrinks <paramref name="size"/> to fit the screen but not below 800 x 600.</summary>
     public static (int Width, int Height) FitWithin((int Width, int Height) size, int screenWidth, int screenHeight)
     {
         if (screenWidth <= 0 || screenHeight <= 0) return size;
@@ -61,7 +52,7 @@ public static class ScreenSizes
             : (Math.Max(MinWidth, (int)Math.Round(size.Width * scale)), Math.Max(MinHeight, (int)Math.Round(size.Height * scale)));
     }
 
-    /// <summary>"1280 x 1024 (5:4)"; the shape is left out when it is none of the usual ones.</summary>
+    /// <summary>"1280 x 1024 (5:4)", without the shape when it is not a usual one.</summary>
     public static string Label(int width, int height)
     {
         float aspect = (float)width / height;
@@ -71,12 +62,9 @@ public static class ScreenSizes
         return shape.Length == 0 ? size : size + " (" + shape + ")";
     }
 
-    /// <summary>
-    /// The size the picture is drawn at before the window shows it, or null when it is drawn at the window's own size.
-    /// <paramref name="chosen"/> is the player's fullscreen resolution; <paramref name="capWide"/> is Reloaded's rule
-    /// that a round is laid out at 16:9 at most (<see cref="Hud.HudLayout"/>).
-    /// </summary>
-    /// <param name="aspect">The shape the player asks for whatever the size is, or 0 for the size's own.</param>
+    /// <summary>The size the picture is drawn at, or null for the window's own.</summary>
+    /// <param name="capWide">Limits a round to 16:9, as in Reloaded (<see cref="Hud.HudLayout"/>).</param>
+    /// <param name="aspect">The chosen shape, or 0 for the size's own.</param>
     public static (int Width, int Height)? PictureFor(int windowWidth, int windowHeight, (int Width, int Height)? chosen, bool capWide, float aspect = 0f)
     {
         (int w, int h) = chosen ?? (windowWidth, windowHeight);
@@ -93,14 +81,11 @@ public static class ScreenSizes
         return capped || shaped || chosen is not null ? (w, h) : null;
     }
 
-    /// <summary>The width over the height of a shape's name ("16:10"), or 0 for one that names none ("Auto").</summary>
+    /// <summary>Width over height of a shape's name ("16:10"), or 0 for "Auto".</summary>
     public static float AspectOf(string? name) =>
         Shapes.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.Ordinal)).Aspect;
 
-    /// <summary>
-    /// The largest picture of a shape that fits a size. A size that already has the shape stays as it is (the screens
-    /// sold as 21:9 differ a little). A picture too small for the menus is drawn larger and scaled down.
-    /// </summary>
+    /// <summary>The largest picture of a shape that fits, with some tolerance: 21:9 screens vary.</summary>
     private static (int Width, int Height) Shape(int width, int height, float aspect)
     {
         if (MathF.Abs(((float)width / height / aspect) - 1f) < 0.02f) return (width, height);

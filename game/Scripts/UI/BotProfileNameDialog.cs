@@ -5,7 +5,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Save as profile: asks for the profile's name and keeps the bot in the library at once.</summary>
+/// <summary>Save as profile: asks for a name and saves the bot to the library at once.</summary>
 public partial class BotProfileNameDialog : BotDialog
 {
     private readonly BotProfile _bot;

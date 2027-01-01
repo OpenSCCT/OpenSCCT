@@ -7,10 +7,8 @@ using OpenScct.Server.Online;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The loading page of an offline match (the original's GUI.loading, as <see cref="ConnectingScreen"/> shows it for a
-/// network round): "Loading" and the map's name, the map's loading picture for the player's side, the mode's picture
-/// and name. The play scene loads in one go on the main thread, so the page is drawn first and the load starts a few
-/// frames later (<see cref="Then"/>), leaving the page on screen while the map loads.
+/// An offline match's loading page (GUI.loading). Loading blocks the main thread. It starts a few frames after the page
+/// is drawn (<see cref="Then"/>).
 /// </summary>
 public partial class LoadingScreen : MenuPage
 {
@@ -26,10 +24,10 @@ public partial class LoadingScreen : MenuPage
 
     public EGameMode Mode { get; init; } = EGameMode.GM_Multi;
 
-    /// <summary>The catalog holding the map's pictures (the install's default catalog when null).</summary>
+    /// <summary>The catalog with the map's pictures. Null uses the install's default.</summary>
     public MapCatalog? Maps { get; init; }
 
-    /// <summary>What runs once the page is on screen (entering the play scene, which replaces this page).</summary>
+    /// <summary>Runs once the page is on screen. It enters the play scene, which replaces this page.</summary>
     public Action? Then { get; init; }
 
     /// <summary>Shows the loading page for <paramref name="map"/>, then runs <paramref name="then"/>.</summary>
@@ -54,6 +52,6 @@ public partial class LoadingScreen : MenuPage
         Then?.Invoke();
     }
 
-    /// <summary>The mode of a play settings mode key (MapCatalog.ModeOfKey; Story for an unknown one).</summary>
+    /// <summary>The mode of a play settings mode key. Story for an unknown one.</summary>
     public static EGameMode ModeOf(string? key) => MapCatalog.ModeOfKey(key) ?? EGameMode.GM_Multi;
 }

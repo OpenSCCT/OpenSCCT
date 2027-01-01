@@ -66,7 +66,7 @@ public partial class OptionsMenu
         dialog.PopupCentered(new Vector2I(900, 600));
     }
 
-    /// <summary>Takes a file into the draft and tries it, so a bad one is named before Apply.</summary>
+    /// <summary>Puts a file in the draft and tests it so a bad one shows before Apply.</summary>
     internal void ChooseMenuMusic(string path)
     {
         _edit.MenuMusicFile = path;

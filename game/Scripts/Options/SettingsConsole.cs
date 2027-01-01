@@ -6,28 +6,21 @@ using System.Text.Json.Nodes;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// The console's <c>get</c> and <c>set</c> on the settings file (rl:qol.console): a key is a settings.json key, a
-/// group's member is reached with a dot (<c>controls_spy_kbm.look</c>). A value is written as the file would hold it
-/// (<c>on</c>/<c>off</c> also work for switches), and the settings' own limits apply afterwards. No Godot here.
-/// </summary>
+/// <summary>The console's <c>get</c> and <c>set</c> (rl:qol.console). A dot reaches a group's member.</summary>
 public static class SettingsConsole
 {
-    /// <summary>Keys whose change needs the window set again.</summary>
+    /// <summary>Keys that need the window set again.</summary>
     public static readonly IReadOnlySet<string> DisplayKeys =
         new HashSet<string>(StringComparer.Ordinal) { "display_mode", "display_monitor", "resolution", "window_position", "fullscreen_resolution", "aspect_ratio", "picture_fit", "resolution_scale", "vsync" };
 
-    /// <summary>The value of a key as the file holds it, or null when there is no such key.</summary>
+    /// <summary>A key's value as in the file, or null for an unknown key.</summary>
     public static string? Get(GameSettings settings, string key)
     {
         ArgumentNullException.ThrowIfNull(settings);
         return Find(JsonNode.Parse(settings.ToJson()), key, out _, out _) is { } node ? node.ToJsonString() : null;
     }
 
-    /// <summary>
-    /// The settings with <paramref name="key"/> set to <paramref name="value"/> (and clamped), or null with the
-    /// reason in <paramref name="problem"/>.
-    /// </summary>
+    /// <summary>A changed and clamped copy, or null with the reason in <paramref name="problem"/>.</summary>
     public static GameSettings? Set(GameSettings settings, string key, string value, out string problem)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -59,7 +52,7 @@ public static class SettingsConsole
         }
     }
 
-    /// <summary>Every top-level key with its value, one line each (groups on one line).</summary>
+    /// <summary>Every top-level key with its value, one per line.</summary>
     public static IReadOnlyList<string> Current(GameSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -96,7 +89,7 @@ public static class SettingsConsole
         return node;
     }
 
-    /// <summary>The typed value read as the old one's kind: a switch, a number, a text, or JSON for lists and groups.</summary>
+    /// <summary>Reads the typed value as the same kind as the old one. Lists and groups are JSON.</summary>
     private static JsonNode? Parse(JsonNode old, string text)
     {
         JsonValueKind kind = old.GetValueKind();

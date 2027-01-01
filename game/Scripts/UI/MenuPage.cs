@@ -3,15 +3,12 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// What every menu page shares (docs/MENUS.md): the theme, the canvas that scales with the window, the free mouse pointer and
-/// the menu music. The parts of a page come from <see cref="LightPageFrame"/> or are laid out by the page.
-/// </summary>
+/// <summary>The base of every menu page (docs/MENUS.md): theme, scaled canvas, mouse pointer and music.</summary>
 public partial class MenuPage : Control
 {
     private Control? _responsiveCanvas;
 
-    /// <summary>Optional page-local logical canvas. Scaling it never changes gameplay or other pages.</summary>
+    /// <summary>The page's scaled canvas, or the page itself. Never affects gameplay or other pages.</summary>
     protected Control PageCanvas => _responsiveCanvas ?? this;
 
     protected Vector2 LayoutSize => PageCanvas.Size;
@@ -23,12 +20,12 @@ public partial class MenuPage : Control
         YesCaption = "Leave lobby", NoCaption = "Stay", Yes = leave,
     });
 
-    /// <summary>Every menu page frees the mouse pointer, however it was reached (a round's end, a disconnect, the In-Game Menu).</summary>
+    /// <summary>Frees the mouse pointer, which a round or the In-Game Menu may have left captured.</summary>
     public override void _EnterTree()
     {
         OpenScctGame.Controls.Pointer.Release();
 
-        // The menu music follows the page on screen (FrontEndAudio).
+        // Starts the menu music.
         OpenScctGame.Audio.FrontEndAudio.Get(GetTree());
     }
 
@@ -41,7 +38,7 @@ public partial class MenuPage : Control
         _responsiveCanvas = new Control
         {
             Name = "ResponsiveCanvas",
-            // Rasterize fonts and SVG icons at the displayed scale instead of enlarging their 720p caches.
+            // Rasterize fonts and SVG icons at the displayed scale instead of enlarging their 720p versions.
             OversamplingWithScale = OversamplingWithScaleEnum.Enabled,
         };
         AddChild(_responsiveCanvas);
@@ -53,13 +50,13 @@ public partial class MenuPage : Control
     private void FitResponsiveCanvas()
     {
         if (_responsiveCanvas is null) return;
-        // Design units scale together on large/high-DPI windows. Small windows reflow instead of shrinking text.
+        // Scale up on large windows. Small windows reflow instead of shrinking the text.
         float scale = Render.WindowPicture.PageScale(this, ResponsiveReference);
         Vector2 logical = Size / scale;
         if (_responsiveCanvas.Scale.X != scale)
         {
             _responsiveCanvas.Scale = new Vector2(scale, scale);
-            // Refresh after the transform changes so descendants do not keep sampling at the previous scale.
+            // Set again after the scale changed, or children keep sampling at the old one.
             _responsiveCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Disabled;
             _responsiveCanvas.OversamplingWithScale = OversamplingWithScaleEnum.Enabled;
             RedrawSoon(_responsiveCanvas);
@@ -68,8 +65,8 @@ public partial class MenuPage : Control
     }
 
     /// <summary>
-    /// Draws everything under a canvas again over the next frames. Godot drops the letters of a scale nobody uses any more,
-    /// and text that was drawn while the scale changed can keep pointing at them: it shows as solid boxes.
+    /// Redraws everything under a canvas over the next frames. Godot drops the glyphs of a scale that is no longer
+    /// used. Text drawn while the scale changed can still point at them and shows as solid boxes.
     /// </summary>
     internal static async void RedrawSoon(Control canvas)
     {
@@ -90,7 +87,7 @@ public partial class MenuPage : Control
 
     public override void _Process(double delta) => FitResponsiveCanvas();
 
-    /// <summary>Saves the window's frame as a PNG when <c>SVM_PLAY_SHOTS</c> names a folder (windowed runs only).</summary>
+    /// <summary>Saves the frame as a PNG when <c>SVM_PLAY_SHOTS</c> names a folder (windowed only).</summary>
     public static string? Shot(Node node, string label)
     {
         string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");

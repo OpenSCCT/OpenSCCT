@@ -10,7 +10,7 @@ using OpenScct.Net.Scoreboards;
 
 namespace OpenScctGame.UI;
 
-/// <summary>One player of the "In the light" scoreboard: rank, name and counts. Keys and a click choose the row.</summary>
+/// <summary>A player on the "In the light" scoreboard. Keys and a click choose the row.</summary>
 public partial class LightPlayerRow : LightButton
 {
     private readonly HBoxContainer _line = new() { Name = "Line", MouseFilter = MouseFilterEnum.Ignore };
@@ -96,10 +96,7 @@ public partial class LightPlayerRow : LightButton
 /// <summary>The measures of a scoreboard at one window size.</summary>
 public readonly record struct LightBoardSize(float Row, float Edge, float Rank, float Column, int Letters);
 
-/// <summary>
-/// A finished round in the "In the light" look (docs/MENUS.md): both teams with the counts that matter, the own team first,
-/// and beside them everything that is known of the chosen player. A round with a timeline can show that there instead.
-/// </summary>
+/// <summary>A finished round: both teams, the own first, beside a player's details or the timeline.</summary>
 public partial class LightScoreboard : HBoxContainer
 {
     private const int EventsAtOnce = 100;
@@ -134,7 +131,7 @@ public partial class LightScoreboard : HBoxContainer
 
     public LightScoreboard() : this(new RoundScoreboard(), -1, null, withTimeline: false) { }
 
-    /// <param name="withTimeline">Offers the timeline. Without <paramref name="timeline"/> it says that there is none.</param>
+    /// <param name="withTimeline">Offers the timeline, or says that <paramref name="timeline"/> is missing.</param>
     public LightScoreboard(RoundScoreboard board, int own, IReadOnlyList<MatchTimelineEvent>? timeline, bool withTimeline)
     {
         ArgumentNullException.ThrowIfNull(board);
@@ -176,7 +173,7 @@ public partial class LightScoreboard : HBoxContainer
 
     public LightScroll DetailScroll => _detailScroll;
 
-    /// <summary>The parts of the board for Tab.</summary>
+    /// <summary>The board's Tab groups.</summary>
     public IEnumerable<(Control Entry, Control[] Parts)> Groups()
     {
         if (Current is { } row) yield return (row, [_scroll]);

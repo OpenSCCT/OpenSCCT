@@ -8,36 +8,31 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>What a loading or connecting page says. Empty words take no room.</summary>
+/// <summary>The texts of a loading or connecting page. Empty ones take no space.</summary>
 public sealed record LightLoadingWords
 {
-    /// <summary>What happens now, in a line over the title.</summary>
+    /// <summary>The current step, in a line over the title.</summary>
     public string State { get; init; } = string.Empty;
 
     public string Title { get; init; } = string.Empty;
 
-    /// <summary>The mode, under the title.</summary>
     public string Mode { get; init; } = string.Empty;
 
-    /// <summary>The player's side beside the mode: 0 spies, 1 mercenaries, null for neither.</summary>
+    /// <summary>The player's side beside the mode: 0 spies, 1 mercs, null for neither.</summary>
     public int? Side { get; init; }
 
-    /// <summary>What the mode asks of the player.</summary>
     public string Task { get; init; } = string.Empty;
 
     public string Tip { get; init; } = string.Empty;
 
-    /// <summary>What was tried, with how it went.</summary>
+    /// <summary>What was tried and how it went.</summary>
     public IReadOnlyList<(string Step, string Outcome)> Steps { get; init; } = [];
 
-    /// <summary>Something the player should know, such as a map that cannot be shown.</summary>
+    /// <summary>A warning, such as a map that cannot be shown.</summary>
     public string Notice { get; init; } = string.Empty;
 }
 
-/// <summary>
-/// The picture page of the "In the light" look (docs/MENUS.md): a map's loading picture over the whole window with a column
-/// of words at the lower left. The loading page and the connecting page use it.
-/// </summary>
+/// <summary>A map's loading picture with text at the lower left, "In the light" (docs/MENUS.md).</summary>
 public partial class LightLoading : Control
 {
     private readonly VBoxContainer _column = new() { Name = "LoadingColumn", AnchorTop = 1f, AnchorBottom = 1f, GrowVertical = GrowDirection.Begin };
@@ -91,7 +86,7 @@ public partial class LightLoading : Control
         }
     }
 
-    /// <summary>Adds a button under the words. Before the page opens.</summary>
+    /// <summary>Adds a button under the text. Call before the page opens.</summary>
     public LightButton Button(string name, string text, Action pressed)
     {
         var button = new LightButton(name, pressed, UiLight.Slate) { Text = text, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
@@ -107,14 +102,14 @@ public partial class LightLoading : Control
         _stage.MoveChild(_backdrop, 0);
     }
 
-    /// <summary>The ground the words stand on, and the soft sides of a picture that does not reach the window's edges.</summary>
+    /// <summary>Draws the shade under the text and the soft sides of a picture narrower than the window.</summary>
     private void DrawFade(Control on)
     {
         Color dark = UiLight.Ink with { A = 0.72f }, clear = UiLight.Ink with { A = 0f };
         Vector2 size = on.Size;
         float top = size.Y * 0.35f;
         on.DrawPolygon([new(0f, top), new(size.X, top), new(size.X, size.Y), new(0f, size.Y)], [clear, clear, dark, dark]);
-        // Some pictures carry large lettering: the corner with the words is darker still.
+        // Some pictures have large lettering. The text's corner is darker still.
         float side = size.X * 0.6f, corner = size.Y * 0.4f;
         on.DrawPolygon([new(0f, corner), new(side, corner), new(side, size.Y), new(0f, size.Y)], [clear, clear, clear, dark]);
         if (_stage.OffsetLeft <= 0f) return;
@@ -166,7 +161,7 @@ public partial class LightLoading : Control
         if (_fitted == layout) return;
         _fitted = layout;
         bool compact = _compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
-        // On a very wide window words and picture stay together in the middle and the picture keeps its top and bottom.
+        // On a very wide window the text and picture stay in the middle. The picture is not cropped.
         float side = UiLight.Edge(compact, layout), room = side > UiLight.Edge(compact, Vector2.Zero) ? side : 0f;
         _stage.OffsetLeft = room;
         _stage.OffsetRight = layout.X - room;
@@ -212,7 +207,7 @@ public partial class LoadingScreen
         _view.SetPicture(MapImages.Loading(catalog, Map, Merc));
         _view.Set(new LightLoadingWords
         {
-            // The map loads in one go that no frame is drawn in, so there is no share of it to show.
+            // The map loads in one go without drawing a frame. Progress cannot be shown.
             State = "Loading the map",
             Title = LightLoading.MapName(catalog, Map),
             Mode = LobbySetup.ModeName(Mode),

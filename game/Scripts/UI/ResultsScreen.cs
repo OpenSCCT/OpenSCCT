@@ -14,13 +14,12 @@ using OpenScctGame.Hud.Magma;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The results of a match: first the game's own full-screen "You Win" / "You Lose" banner (P_EndGame) when the UI
-/// content is there, for <see cref="BannerSeconds"/> or until a key or click; then the winner and the reason, the
-/// players' scores, and Rematch / Main menu.
+/// A match's results: the "You Win" / "You Lose" banner (P_EndGame) for <see cref="BannerSeconds"/> or until a key or
+/// click. The scores follow.
 /// </summary>
 public partial class ResultsScreen : Control
 {
-    /// <summary>How long the end banner plays before the table: its opening and the "You Win" text (f0 to f33).</summary>
+    /// <summary>How long the end banner plays: its opening and the "You Win" text (f0 to f33).</summary>
     public const float BannerSeconds = 3.5f;
 
     private EndGamePage? _banner;
@@ -34,17 +33,12 @@ public partial class ResultsScreen : Control
 
     public MatchResult? Result { get; set; }
 
-    /// <summary>
-    /// The online visit the results belong to, or null offline. Online, Rematch says the player is ready for the next
-    /// round (the next game of the series, or the same match again), the host (or an admin) may send everyone back to
-    /// the lobby, and Main menu leaves the server.
-    /// </summary>
+    /// <summary>The online visit the results belong to, or null offline. Online, Rematch means ready.</summary>
     public OpenScct.Server.Online.OnlineClient? Online { get; set; }
 
-    /// <summary>Online: the host's Back to lobby.</summary>
     public Button? LobbyButton { get; private set; }
 
-    /// <summary>Online: who the next round waits for.</summary>
+    /// <summary>Online: the players the next round waits for.</summary>
     public Label? Waiting { get; private set; }
 
     public Label? Headline { get; private set; }
@@ -64,8 +58,8 @@ public partial class ResultsScreen : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MatchResult result = Result ?? new MatchResult { Reason = MatchEndReason.Aborted };
 
-        // Online the banner already played over the world for the 10 s before the end menu (the HUD's P_EndGame,
-        // spec/game/end-of-round.md rules 17 and 18), so the end menu opens on the table.
+        // Online the HUD already showed the banner for 10 s before the end menu (P_EndGame, spec/game/end-of-round.md
+        // rules 17 and 18).
         if (UiStyle.Assets is { } assets && result.Winner is not null && Online is null)
         {
             _banner = new EndGamePage(assets, result.LocalWon);
@@ -76,11 +70,11 @@ public partial class ResultsScreen : Control
         BuildLight(result);
     }
 
-    /// <summary>Online and signed in: notes what the account had, to tell what the round earned. False when nobody is asked.</summary>
+    /// <summary>Online and signed in: stores the progress before the round. False if the master is not asked.</summary>
     private bool RememberAward()
     {
         if (Online is null || !AccountService.HasMaster || !AccountSettings.Current.SignedIn || AccountService.Get(GetTree()).Account is not { } known) return false;
-        // OpenSCCT's own: the round reaches the master a moment after it ends; ask twice for what it earned.
+        // The round reaches the master a moment after it ends. Ask twice for what it earned.
         _earnedBefore = new HashSet<string>(known.Achievements.Where(a => a.Earned is not null).Select(a => a.Id), StringComparer.Ordinal);
         _xpBefore = known.Progress?.TotalXp;
         _awardBefore = known.Progress?.LastAward?.When;
@@ -88,16 +82,16 @@ public partial class ResultsScreen : Control
         return true;
     }
 
-    /// <summary>Online and signed in: the achievements this round earned, once the master has them.</summary>
+    /// <summary>Online and signed in: the achievements this round earned, once the master reports them.</summary>
     public Label? Unlocks { get; private set; }
 
     private HashSet<string>? _earnedBefore;
 
-    /// <summary>The account's XP and last award time before the round (null: the master had no levels then).</summary>
+    /// <summary>The account's XP and last award time before the round. Null when the master had no levels.</summary>
     private long? _xpBefore;
     private DateTimeOffset? _awardBefore;
 
-    /// <summary>Online and signed in: the round's XP, level and new titles, once the master has them.</summary>
+    /// <summary>Online and signed in: the round's XP, level and new titles, once the master reports them.</summary>
     public VBoxContainer? XpPanel { get; private set; }
     private float[] _askAt = [];
     private float _time;
@@ -105,10 +99,7 @@ public partial class ResultsScreen : Control
 
     private bool _offlineShown;
 
-    /// <summary>
-    /// A round that belongs to no account: what it earned on this PC, once the final scoreboard is counted. It can
-    /// arrive just after the results themselves.
-    /// </summary>
+    /// <summary>Shows what a round without an account earned. Can arrive just after the results open.</summary>
     private void ShowOfflineAward()
     {
         if (_offlineShown || (_column is null && _round is null) || OfflineProgressStore.LastCounted is not { } counted ||
@@ -209,7 +200,7 @@ public partial class ResultsScreen : Control
         return notes;
     }
 
-    /// <summary>"+640 XP", the parts, the rank badge and bar, "Level up!", new titles and "Ready to prestige".</summary>
+    /// <summary>Shows the XP with its parts, the rank badge and bar and a level up or new titles.</summary>
     private void ShowXp(XpAward award, AccountInfo account, string? heading = null, IEnumerable<AchievementInfo>? achievements = null)
     {
         if (XpPanel is not null || (_column is null && _round is null))

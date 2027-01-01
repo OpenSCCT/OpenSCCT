@@ -8,7 +8,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>Running totals of the local player's link to the server, read once a frame by <see cref="HudNet"/>.</summary>
+/// <summary>Running totals of the link to the server.</summary>
 public readonly record struct NetReadout(
     bool HasRtt,
     long RttMicros,
@@ -36,10 +36,9 @@ public readonly record struct NetReadout(
     long StateGaps = 0);
 
 /// <summary>
-/// Reloaded's network readout (rl:net.stats), drawn under the frame-rate readout: ping and jitter, packet loss each
-/// way (only with <see cref="ShowLoss"/>, Reloaded's <c>show_net_loss</c>), bytes a second each way, position
-/// corrections a second and the server's send rate. A compact panel groups the metrics into measured, wrapped rows.
-/// Rates are worked out over the last whole second; a host also sees its players' best and worst ping.
+/// The network readout (Reloaded's rl:net.stats): ping, jitter, packet loss (<see cref="ShowLoss"/>), traffic, position
+/// corrections and the server's send rate, over the last whole second. A host also sees its players' best and worst
+/// ping.
 /// </summary>
 public sealed class HudNet
 {
@@ -83,29 +82,29 @@ public sealed class HudNet
 
     public NetworkTelemetrySettings Settings { get; set; } = new();
 
-    /// <summary>The visible panel's actual screen bounds, empty when hidden.</summary>
+    /// <summary>The panel's screen bounds, empty when hidden.</summary>
     public Rect2 Bounds { get; private set; }
     public Rect2 EditorBaseBounds { get; private set; }
     public Rect2 EditorBounds { get; private set; }
 
-    /// <summary>Allows the default upper-right layout to stack below the actual FPS panel, including its graph.</summary>
+    /// <summary>The frame-rate panel's bounds. The default place is below it.</summary>
     public Rect2? FpsBounds { get; set; }
 
     public bool HasIssue { get; private set; }
 
-    /// <summary>The local player's link totals, or null when there is no connection.</summary>
+    /// <summary>The link's totals, or null without a connection.</summary>
     public Func<NetReadout?>? Source { get; set; }
 
-    /// <summary>The last readout, with one line per group. Link warnings can appear before the first rate sample.</summary>
+    /// <summary>The last readout, one line per group. Link warnings can come before the first sample.</summary>
     public string Text => _text;
 
-    /// <summary>The listen host's line (best and worst client ping), empty for a client or a host alone.</summary>
+    /// <summary>The host's line with the best and worst ping, or "".</summary>
     public string HostText => _hostText;
 
-    /// <summary>Show the packet loss each way (Reloaded's <c>show_net_loss</c>, off by default).</summary>
+    /// <summary>Shows packet loss each way (Reloaded's <c>show_net_loss</c>).</summary>
     public bool ShowLoss { get; set; }
 
-    /// <summary>Uses the HUD's actual font metrics and atlas for the bounded readout panel.</summary>
+    /// <summary>Sets the font and atlas.</summary>
     public void Configure(HudAssets assets)
     {
         _font = assets.Font(HudAssets.DefaultFont);
@@ -181,9 +180,8 @@ public sealed class HudNet
             return;
         }
 
-        // Metrics change once a second. Keep the measured/wrapped rows and draw commands between samples;
-        // the render loop only rebuilds them after data, viewport, font or FPS placement changes.
-        // Once authored, this element is independent of another panel's visibility, graph or current height.
+        // The numbers change once a second. Keep the finished draw commands until something else changes too. An edited
+        // panel does not move with the frame-rate panel.
         float defaultTop = layout is not null || editorPreview
             ? HudTelemetryVisual.NetworkEditorTop(screen)
             : DefaultTop(screen, belowFps);
@@ -242,7 +240,7 @@ public sealed class HudNet
             MagmaDrawItem value = HudText.Item("Net/Value" + index++, text,
                 new Rect2(x + padding + labelWidth, lineY, valuesWidth, h), h, MagmaAlign.Left,
                 row.Alert ? new Color(1f, 0.78f, 0.4f, 1f) : new Color(0.94f, 0.97f, 1f, 1f));
-            // An exceptional single token (a very large counter) still stays inside the panel.
+            // A very long value is squeezed to stay inside the panel.
             value.XScale = Math.Min(1f, valuesWidth / Math.Max(1f, Measure(text, h)));
             value.TrackingPx *= value.XScale;
             DrawList.Items.Add(value);
@@ -260,8 +258,7 @@ public sealed class HudNet
                 DrawGraph(graphWhite, "Loss", "LOSS % (worst direction)", 2, Math.Max(5f, Settings.LossThresholdPercent),
                     new Color(1f, 0.45f, 0.4f), ref lineY);
         }
-        // Both percentage placement and editor edge clamping use an authored footprint. Changing issue/host rows
-        // or wrapping numeric values therefore cannot move the top-left origin, even at middle/bottom positions.
+        // Place the panel by a fixed size so that added or wrapped rows never move its corner.
         float referenceHeight = layout is not null || editorPreview
             ? padding * 2f + headerHeight + padding + ReferenceLines(valuesWidth, h) * pitch + graphs * (graphHeight + pitch + padding)
             : height;
@@ -284,7 +281,7 @@ public sealed class HudNet
             top += pitch;
             Rect2 graph = new(padding, top, width - 2f * padding, graphHeight);
             DrawList.Items.Add(white.Quad("Net/GraphBackground/" + name, graph.Position, graph.Size, new Color(0f, 0f, 0f, 0.25f)));
-            // A partial startup history occupies only its actual portion of the selected time window.
+            // Right after the start the history fills only part of the graph.
             float seconds = Math.Max(0.1f, Settings.GraphSeconds);
             Rect2 plot = new(graph.Position + new Vector2(graph.Size.X * (1f - startAge / seconds), 0f),
                 new Vector2(graph.Size.X * Math.Max(0f, startAge - endAge) / seconds, graph.Size.Y));
@@ -296,8 +293,7 @@ public sealed class HudNet
 
     private (float Labels, float Panel) ConfiguredWidths(float height, float padding)
     {
-        // Size the selected metrics, while keeping digit changes and temporary host/issue rows from moving
-        // an edited panel. Runtime values wider than these templates wrap within the same footprint.
+        // Sized with the widest normal values so digits and temporary rows do not move the panel.
         float labels = Math.Max(Measure("ISSUE", height), Measure("HOST", height));
         float values = 0f;
         Include("LINK", "ping 999 ms  jitter 999 ms  999 Hz");
@@ -329,7 +325,7 @@ public sealed class HudNet
 
     private int ReferenceLines(float width, float height)
     {
-        // Geometry templates only: reserve expected wide values and all optional runtime rows, never sample data.
+        // Counts rows with the widest values and all optional rows.
         int lines = Count("ping 999 ms  jitter 999 ms  999 Hz") +
             Count("recent: high ping  high jitter  packet loss  stale snapshots  buffer underrun  prediction reset  state gap") +
             Count("999 clients  best 999 ms  worst 999 ms");
@@ -465,7 +461,7 @@ public sealed class HudNet
         int count = Math.Clamp((int)Math.Ceiling((last - first) * 10d) + 1, 2, HistoryCapacity);
         if (last <= first)
         {
-            // A point uses a short segment; it never claims a full window of data at startup.
+            // A single sample is a short line, not a full window of data.
             startAge = Math.Min(Settings.GraphSeconds, endAge + 0.05f);
         }
         int sampleIndex = 0;
@@ -480,7 +476,7 @@ public sealed class HudNet
             {
                 sampleIndex++;
                 sample = _history[(_historyStart + sampleIndex) % HistoryCapacity];
-                // Keep short spikes when several irregular samples fall into one time bucket.
+                // Keep the peak when several samples share a time step.
                 value = Math.Max(value, Value(sample));
             }
             _graphValues[i] = value;
@@ -509,14 +505,14 @@ public sealed class HudNet
         if (line.Length > 0) yield return line;
     }
 
-    /// <summary>The listen host's line: its connected players' best and worst ping (empty for a client or a host alone).</summary>
+    /// <summary>The host's line: its players' best and worst ping, or "".</summary>
     public static string FormatHost(NetReadout now) =>
         now is { IsHost: true, Clients: > 0 }
             ? string.Create(CultureInfo.InvariantCulture,
                 $"{now.Clients} clients  best {now.BestClientPingMs} ms  worst {now.WorstClientPingMs} ms")
             : string.Empty;
 
-    /// <summary>Grouped readout lines from two totals <paramref name="seconds"/> apart.</summary>
+    /// <summary>The readout's lines from two totals <paramref name="seconds"/> apart.</summary>
     public static string Format(NetReadout from, NetReadout to, float seconds, bool showLoss = true) => JoinRows(FormatRows(from, to, seconds, showLoss));
 
     private static string JoinRows(List<Row> rows) => string.Join('\n', rows.ConvertAll(row => row.Label + "  " + row.Value));

@@ -8,24 +8,24 @@ using OpenScctGame.Options;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// The Accessibility page's changes to the finished HUD frame (spec/additions/accessibility.md): larger text, solid
-/// dark backings, and the colour of a flashbang's fill. The producers reuse their items, so a changed item is a copy.
+/// Applies the Accessibility page to the finished HUD frame (spec/additions/accessibility.md): text size, dark backings
+/// and flashbang colour. Changed items are copies, because their producers reuse them.
 /// </summary>
 public sealed class HudAccessibilityFilter
 {
     /// <summary>
-    /// How much longer a dark fill stays dense than the white one. White hides the scene by washing it out; black at
-    /// the same strength leaves its contrast alone, so it would show more. The end time is the same.
+    /// Keeps a dark fill dense for longer than the white one. White washes the scene out. Black at the same strength
+    /// would show more of it. Both end at the same time.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "chosen so that a dark fill never shows more of the scene than the white one")]
     public const float DarkFillPower = 3f;
 
-    /// <summary>A group of widgets gets one backing up to this share of the screen; larger ones get one per text.</summary>
+    /// <summary>Up to this share of the screen a group of widgets gets one backing, above it one per text.</summary>
     private const float GroupShare = 0.09f;
     private const float BackingAlpha = 0.9f;
     private const float TextStep = 0.05f;
 
-    /// <summary>Pixels. The bitmap font has no shapes left below this.</summary>
+    /// <summary>In pixels. The bitmap font is unreadable below this.</summary>
     private const float SmallestText = 7f;
 
     // The aim point, full-screen effects and graphics that must stay see-through.
@@ -41,10 +41,10 @@ public sealed class HudAccessibilityFilter
     private readonly Dictionary<MagmaDrawItem, float> _factors = new(ReferenceEqualityComparer.Instance);
     private int _used;
 
-    /// <summary>Items copied for the last frame, for checks.</summary>
+    /// <summary>Items changed in the last frame, for checks.</summary>
     public int Changed => _used;
 
-    /// <summary>The strength of a dark fill where the white one has <paramref name="alpha"/>.</summary>
+    /// <summary>The dark fill's strength where the white one has <paramref name="alpha"/>.</summary>
     public static float DarkFill(float alpha) => 1f - MathF.Pow(1f - Math.Clamp(alpha, 0f, 1f), DarkFillPower);
 
     public IReadOnlyList<MagmaDrawItem> Apply(IReadOnlyList<MagmaDrawItem> items, Vector2 screen, WhiteRegion? white, HudAssets? assets)
@@ -124,7 +124,7 @@ public sealed class HudAccessibilityFilter
         return copy;
     }
 
-    // The fill is white: its vertex colours are the whole picture. Black and red washes keep theirs.
+    // The fill is white. Its vertex colours are the whole picture. Black and red washes keep theirs.
     private MagmaDrawItem Filled(MagmaDrawItem item, Color colour)
     {
         if (item.Colors.Length == 0 || item.Colors[0].Luminance < 0.8f) return item;
@@ -133,7 +133,7 @@ public sealed class HudAccessibilityFilter
         return copy;
     }
 
-    // A dodge brightens what is behind it, which on a dark backing is nothing: draw its light itself.
+    // A dodge brightens what is behind it. On a dark backing that is nothing. Draw its light instead.
     private MagmaDrawItem Solid(MagmaDrawItem item)
     {
         MagmaDrawItem copy = Copy(item);
@@ -190,7 +190,7 @@ public sealed class HudAccessibilityFilter
         return (union, alpha);
     }
 
-    /// <summary>The box of a text at the size it will be shown.</summary>
+    /// <summary>A text's box at the size it will be shown.</summary>
     private Rect2 ShownBounds(MagmaDrawItem item, Vector2 screen, HudAssets? assets)
     {
         if (!_factors.TryGetValue(item, out float f) || f <= 1f) return TextBounds(item, assets);
@@ -199,7 +199,7 @@ public sealed class HudAccessibilityFilter
         return bounds;
     }
 
-    /// <summary>The box a text item's glyphs take, all lines together.</summary>
+    /// <summary>The box around a text item's glyphs, all lines together.</summary>
     internal static Rect2 TextBounds(MagmaDrawItem item, HudAssets? assets)
     {
         float width = 0f, height = item.HeightPx * 1.2f;
@@ -244,7 +244,7 @@ public sealed class HudAccessibilityFilter
         return new Rect2(x, r.Position.Y - (size.Y - r.Size.Y) * 0.5f, size);
     }
 
-    /// <summary>Each text shrinks by the chosen factor, or grows by it as far as it can without running into another one.</summary>
+    /// <summary>Scales each text by the chosen factor. Growing stops before it reaches another text.</summary>
     private void FitTexts(IReadOnlyList<MagmaDrawItem> items, Vector2 screen, float scale, HudAssets? assets)
     {
         _texts.Clear();
@@ -279,7 +279,7 @@ public sealed class HudAccessibilityFilter
     {
         Rect2 old = TextBounds(item, assets);
         MagmaDrawItem copy = Copy(item);
-        // Whole pixels keep the bitmap font crisp, and must not turn a fitting line into one that wraps.
+        // Whole pixels keep the font sharp. They must not make a fitting line wrap.
         float height = Math.Max(MathF.Floor(item.HeightPx * factor), Math.Min(item.HeightPx, SmallestText));
         float f = height / item.HeightPx;
         Rect2 rect = Grown(item.Rect, item.Align, f);
@@ -287,7 +287,7 @@ public sealed class HudAccessibilityFilter
         copy.TrackingPx = item.TrackingPx * f;
         copy.ShadowOffsetPx = item.ShadowOffsetPx;
         Rect2 grown = Grown(old, item.Align, f);
-        // The box grows about its own middle; the glyphs sit at its top, so centre them where they were.
+        // The box grows around its middle. The glyphs sit at its top. Centre them where they were.
         Vector2 at = new(rect.Position.X, grown.Position.Y);
         if (grown.End.X > screen.X) at.X -= grown.End.X - screen.X;
         else if (grown.Position.X < 0f) at.X -= grown.Position.X;

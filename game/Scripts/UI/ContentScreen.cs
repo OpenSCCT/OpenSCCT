@@ -10,11 +10,7 @@ using OpenScctGame.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// Content (OpenSCCT's own, docs/CONTENT-PACKS.md): the optional maps in OpenSCCT-Content, with what this
-/// computer has. Download, Update, Stop and Remove work as the launcher's Maps window does, through
-/// <see cref="ContentPacks"/>, so a download started here is the same one the lobby shows.
-/// </summary>
+/// <summary>The Content page (docs/CONTENT-PACKS.md): optional maps from <see cref="ContentPacks"/>.</summary>
 public partial class ContentScreen : MenuPage
 {
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
@@ -51,7 +47,7 @@ public partial class ContentScreen : MenuPage
         RefreshCatalog();
     }
 
-    /// <summary>After a download or a removal, the game's own map list (Create a Session, the lobby) reads the folders again.</summary>
+    /// <summary>Reloads the game's map list (Create a Session, the lobby) after a download or removal.</summary>
     private void RefreshCatalog()
     {
         if (ContentPacks.Generation == _catalogGeneration)
@@ -66,7 +62,7 @@ public partial class ContentScreen : MenuPage
     private static string? JobState(ContentPacks.DownloadJob? job) =>
         job is null ? null : job.Running ? "running" : job.Done ? "done" : "error:" + job.Error;
 
-    /// <summary>The list's maps with what is downloaded of them, then downloads the list no longer has.</summary>
+    /// <summary>The listed maps with what is installed of them, followed by installed unlisted ones.</summary>
     private static List<(ContentMap? Map, InstalledContent? Pack)> Catalogue(ContentIndex? index, IReadOnlyList<InstalledContent> installed)
     {
         var packs = installed.Where(p => !p.IsShared && ContentPacks.CanDownloadMap(p.Code)).ToDictionary(p => p.Code, StringComparer.OrdinalIgnoreCase);
@@ -81,7 +77,7 @@ public partial class ContentScreen : MenuPage
             }
         }
 
-        // Downloaded maps the list no longer has (or before it has loaded), so they can still be removed.
+        // Installed maps the list lacks. All of them until it has loaded. They can still be removed.
         rows.AddRange(packs.Values.OrderBy(p => p.Code, StringComparer.OrdinalIgnoreCase).Select(p => ((ContentMap?)null, (InstalledContent?)p)));
         return rows;
     }
