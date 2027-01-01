@@ -92,7 +92,7 @@ internal sealed class SettingsModel(ShellContext shell, GameFlow game, EditorFlo
     {
         string file = Path.Combine(shell.Layout.Root, "THIRD-PARTY-NOTICES.txt");
         await Task.Run(() => AtomicFile.WriteAllText(file, shell.Host.ThirdPartyNotices!()));
-        shell.OpenLink(new Uri(file).AbsoluteUri);
+        shell.OpenFile(file);
     }
 
     // ---- the game --------------------------------------------------------------------------------------------------

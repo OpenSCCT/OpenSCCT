@@ -34,7 +34,7 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
         SemVersion? newest = check is { Installable: true } ? check.Latest!.Version : null;
         return GameBlade.Create(
             new GameFacts(local.Game, local.GamePending, local.GameDamaged, local.Files, Update, newest, check is not null && newest is null ? check.NothingToInstall : null,
-                _size is { } s && s.Version == Update ? s.Size : null, requests.Joining is not null, Shell.Index is null ? null : local.Maps.Count(m => m.State == MapState.UpdateAvailable)) { WithoutBuild = check?.WithoutBuild, Instead = Instead },
+                _size is { } s && s.Version == Update ? s.Size : null, requests.Joining is not null, Shell.Index is null ? null : local.Maps.Count(m => m.State == MapState.UpdateAvailable)) { MapsToGet = local.Game is null ? 0 : local.Maps.Count(m => MapsModel.Missing(local, m)), WithoutBuild = check?.WithoutBuild, Instead = Instead },
             Now(),
             new GameActions(Install, GetFiles, () => Shell.Run(() => PlayAsync(check: true)), () => Shell.Run(() => PlayAsync(check: false)),
                 () => Shell.ShowProgram(LauncherProduct.Game), () => _ = Shell.Checks.ReadAsync(CheckList.Game), () => Shell.ShowPage(LauncherPage.Maps),

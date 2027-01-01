@@ -165,6 +165,7 @@ public sealed class LauncherModel : ILauncher, IDisposable
     public void ShowPage(LauncherPage page)
     {
         _page = page;
+        if (page != LauncherPage.Maps) _maps.Unmark();
         if (page == LauncherPage.News) _news.Select(_selected);
         // The list is asked for here, so it is read even when the launcher does not check by itself.
         if (page == LauncherPage.Maps && _shell.Checks.IsDue(CheckList.Maps)) _ = _shell.Checks.ReadAsync(CheckList.Maps);

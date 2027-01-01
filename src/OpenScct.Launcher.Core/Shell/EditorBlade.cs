@@ -15,7 +15,7 @@ internal static class EditorBlade
     public static BladeState Create(EditorFacts editor, Situation now, EditorActions act)
     {
         var blade = new BladeBuilder(LauncherProduct.Editor, now,
-            [new UiAction("What’s new", act.News, (editor.Update ?? editor.Installed ?? editor.Newest) is { } notes ? $"Version {notes}" : null)]);
+            [new UiAction("What’s new", act.News, (editor.Update ?? editor.Installed ?? editor.Newest) is { } notes ? $"Version {notes}" : null, ActionIcon.Open)]);
         bool opens = editor is { Installed: not null, Missing: false, Interrupted: false };
         UiAction? old = blade.Old(opens, Wording.OpenOld, editor.Installed, act.OpenOld);
         if (blade.Common(editor.Update is null ? $"Version {editor.Installed}" : "Updates wait until you close it", act.Show, alsoFailed: [old]) is { } common) return common;

@@ -227,4 +227,68 @@ public sealed class LauncherMapsTests
         shell.Until(() => shell.State.Notice?.Text.EndsWith("Another copy of OpenSCCT is running. Close it to change maps.", StringComparison.Ordinal) == true);
         Assert.Equal(MapCardState.Installed, shell.Map(A).State);
     }
+
+    private static string? MapsNote(ShellFixture shell) => shell.Blade().Links.Single(l => l.Text == "Maps").Detail;
+
+    [Fact]
+    public void TheMapsButtonSaysHowManyMapsThereAreToGet()
+    {
+        using var shell = new ShellFixture();
+        shell.Start();
+        // Nothing can be played, so there is nothing to say about maps.
+        Assert.Null(MapsNote(shell));
+
+        shell.HaveGame("0.8.170");
+        shell.HaveFiles();
+        shell.Model.Activated();
+        shell.Until(() => MapsNote(shell) == "2 maps to get");
+        shell.Press(shell.Map(ContentFixture.ExtraA).Main);
+        shell.Until(() => MapsNote(shell) == "1 map to get");
+        shell.Press(shell.Map(ContentFixture.ExtraB).Main);
+        shell.Until(() => shell.Map(ContentFixture.ExtraB).State == MapCardState.Installed);
+        shell.Ui.Quiet();
+        Assert.Null(MapsNote(shell));
+
+        shell.Content.Change(ContentFixture.ExtraA);
+        shell.Press(shell.State.Maps.Actions.Single(a => a.Text == "Reload"));
+        shell.Until(() => MapsNote(shell) == "1 map update");
+    }
+
+    [Fact]
+    public void WithoutMapsNoneIsCalledUpToDate()
+    {
+        using ShellFixture shell = ShellFixture.Playable();
+        shell.Start();
+        shell.Model.SetMapFilter(MapFilter.Updates);
+        Assert.Equal("No maps are downloaded yet.", shell.State.Maps.Message!.Text);
+    }
+
+    [Theory]
+    [InlineData("search")]
+    [InlineData("filter")]
+    [InlineData("choice")]
+    [InlineData("use")]
+    [InlineData("leave")]
+    public void TheMarkOfALinkGoesWithTheNextThingThePlayerDoes(string next)
+    {
+        using ShellFixture shell = ShellFixture.Playable();
+        shell.Start();
+        shell.Model.Open(new LauncherRequest(LauncherRequestKind.Map, ContentFixture.ExtraA));
+        shell.Until(() => shell.State.Maps.Highlight == ContentFixture.ExtraA);
+        // Coming back to the page by itself changes nothing.
+        shell.Model.ShowPage(LauncherPage.Maps);
+        shell.Ui.Quiet();
+        Assert.Equal(ContentFixture.ExtraA, shell.State.Maps.Highlight);
+
+        switch (next)
+        {
+            case "search": shell.Model.SetMapSearch("Extra"); break;
+            case "filter": shell.Model.SetMapFilter(MapFilter.Installed); break;
+            case "choice": shell.State.Maps.Choices.Single(c => c.Name == "Order").Select(1); break;
+            case "use": shell.Press(shell.Map(ContentFixture.ExtraA).Main); break;
+            default: shell.Model.ShowPage(LauncherPage.Settings); break;
+        }
+
+        Assert.Null(shell.State.Maps.Highlight);
+    }
 }

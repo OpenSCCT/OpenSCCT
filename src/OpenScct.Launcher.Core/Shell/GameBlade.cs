@@ -15,6 +15,9 @@ namespace OpenScct.Launcher.Shell;
 internal sealed record GameFacts(SemVersion? Installed, SemVersion? Pending, bool Damaged, GameFilesStatus Files, SemVersion? Update, SemVersion? Newest,
     string? Nothing, UpdateSize? Size, bool Joining, int? MapUpdates)
 {
+    /// <summary>Maps that are not here and run with the installed version.</summary>
+    public int MapsToGet { get; init; }
+
     /// <summary>A newer version that came out without a build for this system.</summary>
     public SemVersion? WithoutBuild { get; init; }
 
@@ -31,11 +34,18 @@ internal static class GameBlade
 {
     public static BladeState Create(GameFacts game, Situation now, GameActions act)
     {
-        string? maps = game.MapUpdates switch { null => null, 0 => "Maps are up to date", 1 => "1 map update", { } n => n + " map updates" };
+        string? maps = (game.MapUpdates, game.MapsToGet) switch
+        {
+            (1, _) => "1 map update",
+            (> 1, _) => game.MapUpdates + " map updates",
+            (_, 1) => "1 map to get",
+            (_, > 1) => game.MapsToGet + " maps to get",
+            _ => null,
+        };
         var blade = new BladeBuilder(LauncherProduct.Game, now,
         [
-            new UiAction("Maps", act.Maps, maps),
-            new UiAction("What’s new", act.News, (game.Update ?? game.Installed ?? game.Newest) is { } notes ? $"Version {notes}" : null),
+            new UiAction("Maps", act.Maps, maps, ActionIcon.Open),
+            new UiAction("What’s new", act.News, (game.Update ?? game.Installed ?? game.Newest) is { } notes ? $"Version {notes}" : null, ActionIcon.Open),
         ]);
         bool supported = GodotSteamContent.SupportsClient(game.Installed), playable = game is { Installed: not null, Damaged: false } && supported && game.Files.Ready;
         UiAction? old = blade.Old(playable, game.Joining ? "Join without updating" : Wording.PlayOld, game.Installed, act.PlayOld);

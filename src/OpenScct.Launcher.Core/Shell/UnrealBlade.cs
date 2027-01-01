@@ -15,7 +15,7 @@ internal static class UnrealBlade
     public static BladeState Create(UnrealFacts unreal, Situation now, UnrealActions act)
     {
         var blade = new BladeBuilder(LauncherProduct.Unreal, now,
-            [new UiAction("What’s new", act.News, (unreal.Update ?? unreal.Installed ?? unreal.Newest) is { } notes ? $"Version {notes}" : null)]);
+            [new UiAction("What’s new", act.News, (unreal.Update ?? unreal.Installed ?? unreal.Newest) is { } notes ? $"Version {notes}" : null, ActionIcon.Open)]);
         bool playable = unreal is { Installed: not null, Damaged: false, FilesReady: true };
         UiAction? old = blade.Old(playable, Wording.PlayOld, unreal.Installed, act.PlayOld);
         string whileRunning = unreal.Pending is { } next ? $"Update {next} starts after you close it" : unreal.Update is not null ? "Updates wait until you close it" : $"Version {unreal.Installed}";

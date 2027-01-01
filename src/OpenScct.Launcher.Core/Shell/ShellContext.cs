@@ -419,6 +419,16 @@ internal sealed class ShellContext : IDisposable
         }
     }
 
+    public void OpenFile(string file)
+    {
+        try { Platform.OpenFile(file); }
+        catch (Exception ex)
+        {
+            Log.Write("A file could not be opened", ex);
+            Notices.Show(Severity.Warning, "The file could not be opened. It is " + file);
+        }
+    }
+
     public void OpenLink(string url)
     {
         try { Platform.OpenLink(url); }

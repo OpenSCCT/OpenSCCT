@@ -515,6 +515,42 @@ public sealed class LauncherWorkTests
     }
 
     [Fact]
+    public void EverySettingsRowOfASectionHasItsOwnName()
+    {
+        using ShellFixture shell = ShellFixture.Playable();
+        shell.HaveSteam();
+        shell.HaveEnhanced(shell.Content.Dir.Combine("desktop", "Enhanced SCCT Versus 2.0"));
+        shell.Settings(s => s.ShowRetail = s.ShowPs2 = s.ShowUnreal = true);
+        shell.Start();
+
+        Assert.Equal("Found on your desktop", ((ActionRow)shell.Row("Play the Enhanced SCCT Versus you have")).About);
+        Assert.Equal("Opens its website", ((ActionRow)shell.Row("Get Enhanced SCCT Versus")).About);
+        Assert.All(shell.State.Settings, s => Assert.Equal(s.Rows.Count, s.Rows.Select(r => r.Name).Distinct().Count()));
+    }
+
+    [Fact]
+    public void TheNoticesOpenAsAFile()
+    {
+        using ShellFixture shell = ShellFixture.Playable();
+        shell.Start();
+        shell.Press(((ActionRow)shell.Row("Third-party notices")).Action);
+        string file = Path.Combine(shell.Layout.Root, "THIRD-PARTY-NOTICES.txt");
+        shell.Until(() => shell.Platform.Done.Contains("file " + file));
+        Assert.Equal("licences", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void ButtonsThatLeadSomewhereSayIt()
+    {
+        using ShellFixture shell = ShellFixture.Playable();
+        shell.Settings(s => s.ShowUnreal = true);
+        shell.Start();
+        UiAction[] leading = shell.State.Blades.SelectMany(b => b.Links).Where(l => l.Text is "Maps" or "What’s new").ToArray();
+        Assert.Equal(4, leading.Length);
+        Assert.All(leading, l => Assert.Equal(ActionIcon.Open, l.Icon));
+    }
+
+    [Fact]
     public void OtherLinksTurnTheirPage()
     {
         using ShellFixture shell = ShellFixture.Playable();

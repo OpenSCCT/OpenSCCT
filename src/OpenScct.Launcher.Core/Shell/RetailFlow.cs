@@ -97,7 +97,7 @@ internal sealed class RetailFlow(ShellContext shell)
         if (!shell.Platform.IsWindows) return rows;
         if (profiles.ModFolder is null)
         {
-            if (Retail.Detected is { } found) rows.Add(new ActionRow("Enhanced SCCT Versus", "Found on your desktop", new UiAction("Use", UseDetected)));
+            if (Retail.Detected is { } found) rows.Add(new ActionRow("Play the Enhanced SCCT Versus you have", "Found on your desktop", new UiAction("Use", UseDetected)));
             rows.Add(new ActionRow("Modded copy", "A separate folder with a modded game", new UiAction("Choose", ChooseMod)));
         }
         else
@@ -107,8 +107,8 @@ internal sealed class RetailFlow(ShellContext shell)
             rows.Add(new ActionRow("Forget the modded copy", "Its files are kept", new UiAction("Forget", ForgetMod)));
         }
 
-        rows.Add(new ActionRow("Enhanced SCCT Versus", "Get it on its website", new UiAction("Open", () => shell.OpenLink(RetailGame.EnhancedWebsite + "/releases"), Icon: ActionIcon.Link)));
-        rows.Add(new ActionRow("SCCT Versus Reloaded", "Get it on its website", new UiAction("Open", () => shell.OpenLink(RetailGame.ReloadedWebsite), Icon: ActionIcon.Link)));
+        rows.Add(new ActionRow("Get Enhanced SCCT Versus", "Opens its website", new UiAction("Open", () => shell.OpenLink(RetailGame.EnhancedWebsite + "/releases"), Icon: ActionIcon.Link)));
+        rows.Add(new ActionRow("Get SCCT Versus Reloaded", "Opens its website", new UiAction("Open", () => shell.OpenLink(RetailGame.ReloadedWebsite), Icon: ActionIcon.Link)));
         return rows;
     }
 }
