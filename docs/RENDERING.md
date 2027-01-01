@@ -1475,8 +1475,9 @@ Both need `.content/` (converted content and the render pack), so CI's default s
   reading every map's world Model (2026-10-28).
 - Beam emitters: drawn as straight strips; the noise and branches are not decoded. No map places a BeamEmitter and
   the one effect class with a beam (SElectricArcEmitter) is spawned by no script, so nothing shows the difference.
-  Spark emitters are drawn (spec/native/emitters.md rule 22); the one map spark emitter (PanaD and PanaS Emitter241,
-  under a disabled sprite burst) starts when its `Sprite` event triggers it.
+  Spark emitters are drawn as one-pixel lines on both renderers (spec/native/emitters.md rule 22; Fast takes them with
+  the particle sheets, `RdSheets.CollectLines`). The one map spark emitter is the firework of PanaD and PanaS
+  (Emitter241): a wall switch starts its rockets, and each that reaches the sky's ceiling bursts into 500 trails.
 - Spot shadow lights: the Echelon light pass's gain (2), shadow buffer sizes (ShadowZBufferWidthType /
   HeightType), EchelonBias and the original's limit on lights drawn at once are not decoded; bDirectional and
   bIsPerspective are read nowhere yet.

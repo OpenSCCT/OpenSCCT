@@ -34,6 +34,8 @@ internal static class RdSheets
         /// <summary>Texels at or under this alpha are cut; negative: no alpha test.</summary>
         public float AlphaRef;
         public bool DepthTest, Repeat;
+        /// <summary>Two vertices a line, one pixel wide, instead of three a triangle (spark trails).</summary>
+        public bool Lines;
         /// <summary>The emitter's HeatOpacity: how much of its alpha a particle keeps in thermal vision (1 for everything else).</summary>
         public float HeatOpacity;
         /// <summary>
@@ -114,6 +116,24 @@ internal static class RdSheets
         }
 
         draw.Count = (s_vertices.Count / Stride) - draw.First;
+        s_draws.Add(draw);
+    }
+
+    /// <summary>A spark emitter's trails of this frame (ParticleSystemView.FillLines), drawn with the layer's material rules.</summary>
+    public static void CollectLines(ShaderMaterial? material, List<SparkSegment> segments)
+    {
+        if (!Active || material is null || segments.Count == 0) return;
+        Draw draw = DrawOf(material);
+        draw.Lines = true;
+        draw.First = s_vertices.Count / Stride;
+        draw.Count = segments.Count * 2;
+        foreach (SparkSegment s in segments)
+        {
+            Vector2 from = new(0f, s.V0), to = new(1f, s.V1);
+            Vertex(UeSpace.ToGodot(s.From), from, from, s.Color.R, s.Color.G, s.Color.B, s.Color.A);
+            Vertex(UeSpace.ToGodot(s.To), to, to, s.Color.R, s.Color.G, s.Color.B, s.Color.A);
+        }
+
         s_draws.Add(draw);
     }
 

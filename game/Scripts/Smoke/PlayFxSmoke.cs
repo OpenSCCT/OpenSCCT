@@ -11,6 +11,8 @@ using OpenScctGame.Controls;
 using OpenScctGame.Fx;
 using OpenScctGame.Play;
 using OpenScctGame.Play.Session;
+using OpenScctGame.Render;
+using OpenScctGame.Render.Particles;
 
 namespace OpenScctGame.Smoke;
 
@@ -18,9 +20,10 @@ namespace OpenScctGame.Smoke;
 /// <c>--svm-smoke=play-fx</c>: the gameplay effects a player sees, from the real keys (Godot input events read by
 /// <see cref="PlayInput"/>, over loopback to the listen server on its thread, as the launchers run). Each step presses
 /// the keys and then checks what is drawn: the thrown gadget's mesh in the camera's view, the effect class's particles
-/// (converted sub-emitters of shared/fx), the casing, muzzle and spark emitters of a shot, the impact decal. Two legs
+/// (converted sub-emitters of shared/fx), the casing, muzzle and spark emitters of a shot, the impact decal. Three legs
 /// (SVM_FX_LEGS picks some): the spy (quick smoke, quick chaff, an aimed smoke with its trail, a Shocker shot, the sticky
-/// cam and its gas) and the merc (a frag with its trail, explosion and flash, rifle shots at a wall, a proximity mine).
+/// cam and its gas), the merc (a frag with its trail, explosion and flash, rifle shots at a wall, a proximity mine) and
+/// the firework (the line trails of PanaD, where that map is installed).
 /// The walk to a wall before the steps is setup (the scripted pilot, as play-combat). With a window and SVM_PLAY_SHOTS
 /// naming a folder (under local/), each step and timed moments of each effect are saved there.
 /// </summary>
@@ -47,7 +50,7 @@ public sealed class PlayFxSmoke : SmokeTest
     public PlayFxSmoke()
     {
         string? only = System.Environment.GetEnvironmentVariable("SVM_FX_LEGS");
-        _legs = string.IsNullOrWhiteSpace(only) ? ["spy", "merc"] : only.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        _legs = string.IsNullOrWhiteSpace(only) ? ["spy", "merc", "firework"] : only.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
     public override string Name => TestName;
@@ -71,7 +74,18 @@ public sealed class PlayFxSmoke : SmokeTest
 
         if (_current is null)
         {
-            _current = _legs[_leg] == "merc" ? MercLeg(context) : SpyLeg(context);
+            if (_legs[_leg] == "firework" && MapBuilder.FindMapFolder(FireworkMap, context.App.Options.MapRoots) is null)
+            {
+                _report.Add($"firework: {FireworkMap} is not installed");
+                if (++_leg >= _legs.Length) return SmokeResult.Pass(string.Join(" || ", _report));
+            }
+
+            _current = _legs[_leg] switch
+            {
+                "merc" => MercLeg(context),
+                "firework" => FireworkLeg(context),
+                _ => SpyLeg(context),
+            };
             return SmokeResult.Running;
         }
 
@@ -251,6 +265,64 @@ public sealed class PlayFxSmoke : SmokeTest
         return leg;
     }
 
+    // ---- the firework -----------------------------------------------------------------------------------------
+
+    private const string FireworkMap = "PanaD";
+
+    private const string FireworkEmitter = "Emitter241";
+
+    /// <summary>Where the emitter stands, where its rocket hits the sky's ceiling, and the camera (uu).</summary>
+    private static readonly FVector FireworkAt = new(4616.9f, 3.8f, 689.1f), FireworkBurst = new(4617f, 4f, 3503f), FireworkCamera = new(4100f, -300f, 3200f);
+
+    /// <summary>The pixels the burst must change: 500 trails cover thousands, the clouds behind them a few.</summary>
+    private const int FireworkPixels = 1000;
+
+    /// <summary>
+    /// The firework a wall switch of PanaD and PanaS sets off: the only emitter of line trails (SparkEmitter) in the
+    /// converted maps and effects. With a window the trails must show in the picture, whichever renderer draws.
+    /// </summary>
+    private static FxLeg FireworkLeg(SmokeContext context)
+    {
+        var leg = new FxLeg(context, PlaySide.Spy, standoff: null, FireworkMap);
+        leg.Add("firework", 300, s =>
+        {
+            s.Session.ViewOverride = view => view with
+            {
+                Location = FireworkCamera, Rotation = (FireworkBurst - FireworkCamera).Rotation(), Fov = 80f, Valid = true,
+            };
+            if (s.Frame == 60)
+            {
+                s.Shot("before the burst");
+                s.Remember = s.Picture();
+                s.BurstFirework(FireworkEmitter, FireworkAt);
+            }
+
+            if (s.Frame == 90)
+            {
+                s.Shot("trails");
+                if (s.Remember is Image before) s.ChangedPixels = CountChanged(before, s.Picture()!);
+            }
+        }, s => s.Frame > 90 && s.Trails > 0 && (s.Remember is null || s.ChangedPixels >= FireworkPixels)
+            ? s.Detail($"{s.Trails} sparks, " + (s.Remember is null ? "not looked at without a window" : $"{s.ChangedPixels} pixels changed"))
+            : null);
+        return leg;
+    }
+
+    /// <summary>Pixels of which a colour channel differs by more than a sixth of its range.</summary>
+    private static int CountChanged(Image before, Image after)
+    {
+        before.Convert(Image.Format.Rgb8);
+        after.Convert(Image.Format.Rgb8);
+        byte[] a = before.GetData(), b = after.GetData();
+        int changed = 0;
+        for (int i = 0; i + 2 < a.Length && i + 2 < b.Length; i += 3)
+        {
+            if (Math.Abs(a[i] - b[i]) > 42 || Math.Abs(a[i + 1] - b[i + 1]) > 42 || Math.Abs(a[i + 2] - b[i + 2]) > 42) changed++;
+        }
+
+        return changed;
+    }
+
     // ---- the leg ----------------------------------------------------------------------------------------------
 
     private sealed class FxLeg : IDisposable
@@ -268,17 +340,18 @@ public sealed class PlayFxSmoke : SmokeTest
         private long _stepStartTick;
         private long _lastActTick = -1;
 
-        public FxLeg(SmokeContext context, PlaySide side, float standoff)
+        /// <param name="standoff">How far (uu) from a wall the steps start; null: where the player spawns.</param>
+        public FxLeg(SmokeContext context, PlaySide side, float? standoff, string map = "SteeE")
         {
             _side = side;
-            _standoff = standoff;
-            _pilot = new ScriptedPilot(Wall, PilotArrival.FaceOnly);
+            _standoff = standoff ?? 0f;
+            _pilot = standoff is null ? null : new ScriptedPilot(Wall, PilotArrival.FaceOnly);
             PlayConfig launcher = PlayConfig.FromOptions(context.App.Options);
             PlayConfig config = launcher with
             {
                 Settings = launcher.Settings with
                 {
-                    Map = "SteeE",
+                    Map = map,
                     Side = side,
                     Mode = "Story",
                     Rules = PlayRules.PlayLevel,
@@ -369,6 +442,11 @@ public sealed class PlayFxSmoke : SmokeTest
                 GD.Print($"SVM_SMOKE {TestName} {_side}: the walk to the wall stopped at {session.LocalPawn?.Location}; the steps start here");
                 _pilot = null;
                 session.Input.Clear();
+            }
+
+            if (_state is null && session.LocalPawn is null && session.TicksRun <= 60 * 60)
+            {
+                return null;
             }
 
             _state ??= new FxState(session, _root, _wall);
@@ -628,6 +706,33 @@ public sealed class PlayFxSmoke : SmokeTest
 
             return null;
         }
+
+        /// <summary>Line trails that lived right after <see cref="BurstFirework"/>.</summary>
+        public int Trails { get; private set; }
+
+        public int ChangedPixels { get; set; }
+
+        /// <summary>Triggers a map's firework and steps it until a rocket bursts, at most two simulated minutes.</summary>
+        public void BurstFirework(string id, FVector at)
+        {
+            if (_root.Map?.Emitters is not { } emitters || emitters.SimulationOf(id) is not { } sim)
+            {
+                return;
+            }
+
+            emitters.TriggerActor(id);
+            for (int i = 0; i < 60 * 120 && Trails == 0; i++)
+            {
+                sim.Step(1f / 60f, at, default, default);
+                foreach (ParticleEmitterSim e in sim.Emitters)
+                {
+                    if (e.Params.Kind == ParticleKind.Spark) Trails += e.Alive;
+                }
+            }
+        }
+
+        /// <summary>The window's picture, or null without one.</summary>
+        public Image? Picture() => DisplayServer.GetName() == "headless" ? null : _root.GetViewport().GetTexture().GetImage();
 
         public int ClientCount<T>()
             where T : Actor

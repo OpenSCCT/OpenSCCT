@@ -163,7 +163,7 @@ public sealed class ParticleSystemView
                 case ParticleKind.Spark:
                     _segments.Clear();
                     ParticleGeometry.Sparks(e, owner, _segments);
-                    n = FillLines(layer, _segments, godot);
+                    n = FillLines(layer, _segments, frustum, godot);
                     break;
                 case ParticleKind.Beam:
                     _quads.Clear();
@@ -202,7 +202,7 @@ public sealed class ParticleSystemView
                     FillMeshes(layer, [new MeshInstance(default, default, new FVector(1f, 1f, 1f), white)], godot: true);
                     break;
                 case ParticleKind.Spark:
-                    FillLines(layer, [new SparkSegment(new FVector(-25f, 0f, 0f), new FVector(25f, 0f, 0f), 0f, 1f, white)], godot: true);
+                    FillLines(layer, [new SparkSegment(new FVector(-25f, 0f, 0f), new FVector(25f, 0f, 0f), 0f, 1f, white)], default, godot: true);
                     break;
                 default:
                     DrawQuads(layer, quads, default, godot: true);
@@ -360,23 +360,26 @@ public sealed class ParticleSystemView
         return n;
     }
 
-    private static int FillLines(Layer layer, List<SparkSegment> segments, bool godot)
+    private static int FillLines(Layer layer, List<SparkSegment> segments, ReadOnlySpan<Plane> frustum, bool godot)
     {
         ArrayMesh mesh = layer.Mesh!;
         int n = segments.Count;
-        if (n == 0)
+        Aabb bounds = LineBuffer.Bounds(segments);
+        if (n == 0 || (!frustum.IsEmpty && !ViewFrustum.Intersects(bounds, frustum)))
         {
             Clear(layer);
             return 0;
         }
 
+        // The own frame draws the lines itself, as it does the sprites.
+        if (Rd.RdWorldRenderer.OwnFrame) Rd.RdSheets.CollectLines(layer.Node?.MaterialOverride as ShaderMaterial, segments);
         if (!godot)
         {
             layer.Show(false);
             return n;
         }
 
-        if (layer.Lines is { } buffer && buffer.Fill(segments))
+        if (layer.Lines is { } buffer && buffer.Fill(segments, bounds))
         {
             layer.Show(true);
             return n;
