@@ -8,8 +8,10 @@ The launcher is one Avalonia app for Windows and Linux. This page records how it
 | --- | --- |
 | `OpenScct.Launcher.Core` | Downloads, installs, settings. Its `Shell` folder decides everything the window shows. No UI types. |
 | `OpenScct.Launcher.UI` | The window, its pages, the theme and the background video. It draws a `LauncherState` and calls its actions. |
-| `OpenScct.Launcher` | Windows starter: single instance, link registration, publish settings. |
-| `OpenScct.Launcher.Linux` | Linux starter: the same, with `--version`, `--smoke` and `--smoke-ui`. |
+| `OpenScct.Launcher` | Windows starter: message boxes, link registration, publish settings. |
+| `OpenScct.Launcher.Linux` | Linux starter, with `--version`, `--smoke` and `--smoke-ui`. |
+
+Both starters run `LauncherStarter` in the UI project. It reads the arguments, holds the lock that allows one launcher, hands the links and the wish to be seen of a second start to the first one, and restarts after a self-update. A single-file exe reads its assemblies from the path it was started from, so `LauncherSwap` loads all of them before it renames the exe. Native libraries are unpacked to a temporary folder and do not depend on that path.
 
 `tools/launcher-ui-shots` draws every state of the window without opening it. It saves the pictures under `local/launcher-ui` and fails on cut text, overlapping controls and lost keyboard focus. With `--show` it opens the window on made-up data.
 

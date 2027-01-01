@@ -13,12 +13,11 @@ You can play the original game from your own copy. You can also play Spies vs. M
 
 ## Play
 
-Start with **OpenSCCT Godot**, a rebuilt Spies vs. Mercenaries. It needs Chaos Theory installed from Steam. The launcher doesn't accept other copies for the rebuilt versions yet. It copies the maps, characters and sounds it needs and leaves your original files alone.
+Start with **OpenSCCT**, a rebuilt Spies vs. Mercenaries. You do not need the original game.
 
 1. Download **OpenSCCT.Launcher.exe** from the [latest release](https://github.com/OpenSCCT/OpenSCCT/releases/latest) and put it in its own folder.
-2. Open it, choose **OpenSCCT Godot** and install it. The launcher looks for your Steam copy of the game.
-3. Wait for it to build the game content.
-4. Press **Play**.
+2. Open it and press **Install**.
+3. Press **Play**.
 
 Stuck? Read the [launcher guide](docs/LAUNCHER.md).
 
@@ -26,16 +25,16 @@ It runs on 64-bit Windows 10 and 11. Linux and Steam Deck support is experimenta
 
 ## What can I play?
 
-The launcher has four versions of the game:
+The launcher has four versions of the game. Switch the last three on under **Settings**, **Extra games**:
 
 | Version | What it is |
 |---|---|
-| **OpenSCCT Godot** | Spies vs. Mercenaries rebuilt, with the most features. Start here. Needs the Steam version. |
+| **OpenSCCT** | Spies vs. Mercenaries rebuilt, with the most features. Start here. |
 | **OpenSCCT Unreal** | Spies vs. Mercenaries rebuilt with Unreal Engine 5 graphics. Windows only. Needs the Steam version. |
 | **Original PC** | The original campaign, co-op and Versus. You can choose any installed PC copy, not just Steam. |
 | **Original PlayStation 2** | The original PS2 game, from your own disc image. You also need the PCSX2 emulator and your PS2 BIOS. [PS2 guide](docs/editions/ps2.md) |
 
-In OpenSCCT Godot you can:
+In OpenSCCT you can:
 
 - play online, on your home network or against bots
 - play Story, Disk Hunt, Deathmatch and Merc Deathmatch

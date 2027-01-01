@@ -2,9 +2,9 @@
 
 [Documentation](README.md)
 
-The native x86-64 launcher manages your Chaos Theory editions and installs OpenSCCT Godot on Linux.
-The launcher downloads the Godot game's assets and original Versus maps from GitHub, or builds them from your installed Steam copy of Chaos Theory.
-It includes its own .NET runtime and supports optional map downloads, offline play, delta updates and launcher self-update. See [Launcher](LAUNCHER.md).
+The native x86-64 launcher is the same program as on Windows. It installs, updates and starts OpenSCCT, adds maps,
+and can start the original PC and PS2 games. It includes its own .NET runtime. See [Launcher](LAUNCHER.md) for what
+its pages do. This page covers what is different on Linux.
 
 Use a [release](https://github.com/OpenSCCT/OpenSCCT/releases) containing
 `OpenSCCT.Launcher-linux-x64` and a matching Linux game file list. Older Windows-only releases do not
@@ -41,27 +41,16 @@ The installer copies the launcher to `${XDG_DATA_HOME:-~/.local/share}/OpenSCCTL
 desktop entry and registers `openscct://` links for the current user. It does not need `sudo`.
 The archive contains dependency notices. Checksums accompany both the binary and archive in the release.
 
-### Editions
+### Games on Linux
 
-Choose an edition in **Games**. **Originals** contains the PS2 and PC releases. **Modernisations** groups the Godot and Unreal versions, which bring new graphics and features to Versus. At smaller window widths, the edition selector moves above the page.
-**Mods** follows the selected edition.
+| Game | On Linux |
+| --- | --- |
+| OpenSCCT | **Install** downloads the native game, its files and the original Versus maps. **Settings > Build game files from your Steam copy** makes them from Chaos Theory instead. Website Join links use this game. |
+| OpenSCCT Editor, OpenSCCT Unreal | Windows only. |
+| Chaos Theory PC | **Play campaign** starts campaign and co-op through the Steam client, with Steam's compatibility settings. The launcher does not start Versus, because Steam only knows the campaign. |
+| Chaos Theory PS2 | Choose your disc image and a PCSX2 program or AppImage. Set up your BIOS in PCSX2, which manages its own controllers, graphics, memory cards and save states. |
 
-| Edition | Setup and play | Mods |
-| --- | --- | --- |
-| PlayStation 2 | Choose your original Chaos Theory ISO and an executable PCSX2 binary or AppImage. Set up your BIOS in PCSX2. **Play with PCSX2** starts the selected image. | Select a separately patched ISO for the same disc serial. **Use original disc** switches back. |
-| PC / Steam | The launcher checks Steam libraries for Chaos Theory (app 13570). You can also select a stock game folder. Start campaign and co-op in Steam for a detected Steam installation, or through Wine for a manual copy. **Play Versus with Wine** starts the selected Versus executable. | Under **Mods**, choose a separately modded PC installation. A Versus-only copy such as Enhanced or Reloaded uses the stock campaign and co-op. A campaign-only copy uses stock Versus. Switch back to the stock installation at any time. |
-| OpenSCCT Godot | Under **Modernisations**, **Install** downloads the native client, the game assets and the original Versus maps. **Build from Steam** makes them from your Steam copy instead. **PLAY** and website Join links use the game files selected there. | **Maps** and the **Mods** view offer community maps. Reviewed map archives install directly. Source mods download their original mod files, then build locally using your Steam assets. |
-| OpenSCCT Unreal | Under **Modernisations**, the Linux launcher links to the Windows x64 releases. | Manage Unreal maps from the Windows launcher. |
-
-The PC executable launch actions require a working `wine` command on your path. They inherit your Wine environment,
-including `WINEPREFIX`. The Steam action opens the installed Steam client and uses its compatibility settings.
-PCSX2 manages its own controller, graphics, memory cards and save states.
-
-**Settings** controls Godot preview releases and startup update checks. **Play current version**
-defers a Godot update, and installed play works when release checks are offline. **Stop** cancels
-an operation while retaining completed downloads; **Continue download** and **Resume** fetch the rest.
-The map queue, **Update all** and **Update game files** work as on Windows (see [Launcher](LAUNCHER.md)). A running Godot game keeps its version until it exits.
-A launcher left open looks for updates again every ten minutes when the startup check is on.
+The last two appear after you switch them on under **Settings > Extra games**.
 
 Launcher updates are verified and staged beside the executable. Choose **Restart to finish** to apply one.
 Keep the executable in a user-writable directory so it can replace itself without root. Package-manager
@@ -94,12 +83,12 @@ Proton and a system .NET installation are not required. This local bundle is uns
 update remote: install a newer bundle to update it. If an older local installation reports a missing origin,
 uninstall the application normally and reinstall the bundle; omit `--delete-data` to retain maps and settings.
 
-Before starting the Flatpak, use the native launcher to install the Godot game files.
+Before starting the Flatpak, use the native launcher to install the game files.
 The Flatpak reads the native launcher's current game files under
 `${XDG_DATA_HOME:-~/.local/share}/OpenSCCT/content`. It also reads maps installed with the native launcher under
 `OpenSCCT/packs/svmap`, including community mods built from Steam. Its own downloads and saves stay in the
 Flatpak's own storage. An upgrade retains existing saves and previously downloaded optional maps.
-If the game asks for its content, finish **Download game files** or **Build from Steam** in the native launcher, then restart the Flatpak.
+If the game asks for its content, finish the download or the build from Steam in the native launcher, then restart the Flatpak.
 
 Use **Create a Session** and **Bots: Fill Slots** for a solo match. For local play, turn public listing and UPnP
 off and leave the master URL empty. After building content, direct offline practice also works:
@@ -219,7 +208,7 @@ bash tools/linux/smoke-launcher.sh local/dist/OpenSCCT.Launcher-linux-x64.tar.gz
 
 The package smoke requires `xvfb-run`, `xauth`, `desktop-file-validate` and the native GUI dependencies.
 `OpenSCCT.Launcher-linux-x64 --smoke` exercises installation/update orchestration without a display or
-network. `--smoke-ui` opens temporary test windows and exits; set `OPENSCCT_LAUNCHER_SMOKE_OUTPUT` to
+network. `--smoke-ui` opens the window on test data, visits its pages and exits; set `OPENSCCT_LAUNCHER_SMOKE_OUTPUT` to
 save screenshots. These checks do not replace a complete graphical desktop/gameplay test with live releases.
 
 `tools/linux/smoke.sh` checks boot and TestBox against the exported executable. It also starts
