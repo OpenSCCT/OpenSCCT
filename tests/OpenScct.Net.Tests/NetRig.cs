@@ -76,6 +76,9 @@ public sealed class TestSpawnProbe : Actor
 public sealed class TestMusic : MusicTrigger
 {
     public readonly List<(bool Trigger, Pawn? Instigator)> Calls = new();
+
+    /// <summary>Runs where the broadcast arrives. The network code finds it by name.</summary>
+    public new void ClientPlayStopMusic(bool bTrigger, Pawn? EventInstigator) => Calls.Add((bTrigger, EventInstigator));
 }
 
 /// <summary>A server and clients over SimLink on a virtual clock; each with its world, ticked at 60 Hz.</summary>
