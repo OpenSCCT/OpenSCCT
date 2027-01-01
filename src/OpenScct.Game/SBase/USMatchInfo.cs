@@ -86,6 +86,9 @@ public partial class USMatchInfo
     [PortOf("uc:SBase.SMatchInfo:DefaultKillLimit", Spec = "spec/game/match-options.md#rules")]
     public static int DefaultKillLimit() => K.DefaultKillLimit;
 
+    /// <summary>The kills that win a Merc Deathmatch.</summary>
+    public int KillLimit => ScoreLimit < 1 ? DefaultKillLimit() : ScoreLimit;
+
     /// <summary>The menu's lowest respawn delay: 1 s in Merc Deathmatch, else 5 s. Not applied to URLs.</summary>
     [Uc("SBase.SMatchInfo.RespawnFloor", Sha1 = "f976a010dc3b8585bc99d1b0ed5e9e194698dd44")]
     [PortOf("uc:SBase.SMatchInfo:RespawnFloor", Spec = "spec/game/match-options.md#rules")]

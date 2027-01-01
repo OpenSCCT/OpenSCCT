@@ -430,7 +430,7 @@ public partial class HudLayer : CanvasLayer
         if (Snapshot.RespawnWeapon is { } weapon && !Snapshot.HideHud && Assets?.TextureSize(HudRespawnWeaponDrawer.Package, HudRespawnWeaponDrawer.Atlas) is { } atlas)
         {
             // BeginRespawnWeaponPick names the key bound to Use.
-            HudRespawnWeapon shown = Options.KeyName?.Invoke("bUsing") is { Length: > 0 } key ? weapon with { Key = key } : weapon;
+            HudRespawnWeapon shown = Options.InputName("bUsing") is { Length: > 0 } key ? weapon with { Key = key } : weapon;
             HudRespawnWeaponDrawer.Draw(_canvasList, screen, shown, new Vector2(atlas.X, atlas.Y));
         }
 

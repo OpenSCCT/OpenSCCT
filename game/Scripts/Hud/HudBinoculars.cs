@@ -233,17 +233,6 @@ public abstract class BinocularsPage : HudPage
         }
     }
 
-    /// <summary>The name of the key bound to <paramref name="command"/>, or the stock key without a layout.</summary>
-    protected string KeyName(string command, string stockKey)
-    {
-        if (Options.KeyName is { } name)
-        {
-            return name(command) ?? "";
-        }
-
-        return Assets.KeyDisplayName(stockKey);
-    }
-
     /// <summary>The wheel keys as "%s / %s" for "Zoom In / Zoom Out:" (rule 6).</summary>
     protected string ZoomKeys() =>
         string.Create(CultureInfo.InvariantCulture, $"{KeyName("WheelUp", "MouseWheelUp")} / {KeyName("WheelDown", "MouseWheelDown")}");

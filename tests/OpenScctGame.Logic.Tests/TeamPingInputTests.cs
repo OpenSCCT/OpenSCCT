@@ -13,13 +13,23 @@ public sealed class TeamPingInputTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void TeamPingIsAvailableForBothRolesWithoutADefault(bool merc)
+    public void TeamPingHasADefaultKeyAndButtonForBothRoles(bool merc)
     {
         ControlAction action = ControlActions.ForRole(merc).Single(action => action.Id == ControlActions.PingId);
-        Assert.Empty(new ActionBindingDraft(DefaultKeyLayout.Create()).Keys(action));
-        Assert.DoesNotContain(ControlActions.PadPrefix + action.Id, PadSettings.DefaultButtons(merc).Values);
+        KeyLayout layout = DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), null, "Gadget");
+        Assert.Equal(["G"], new ActionBindingDraft(layout).Keys(action));
+        Assert.Equal(ControlActions.PadPrefix + action.Id, PadSettings.DefaultButtons(merc)[PadSettings.PingControl]);
         Assert.Contains(ControlActions.VirtualActions(ControlActions.VirtualPrefix + "Back:" + action.Id),
             binding => binding.Kind == KeyActionKind.Command && binding.Name == ControlActions.PingCommand);
+    }
+
+    [Fact]
+    public void ASavedControllerLayoutGetsThePingUnlessItHasOneAlready()
+    {
+        GameSettings Load(string buttons) => GameSettings.FromJson("{ \"controller\": { \"layout_version\": 1, \"spy_buttons\": { " + buttons + " } } }");
+        Assert.Equal("Action:ping", Load("\"A\": \"Action:use\"").Pad.SpyButtons[PadSettings.PingControl]);
+        Assert.Equal("", Load("\"P1\": \"Action:ping\"").Pad.SpyButtons[PadSettings.PingControl]);
+        Assert.Equal("", Load("\"LB+DpadUp\": \"\"").Pad.SpyButtons[PadSettings.PingControl]);
     }
 
     [Fact]

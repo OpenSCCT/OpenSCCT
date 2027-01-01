@@ -122,10 +122,18 @@ public sealed class SpyHudPage : HudPage
 
         DrawModem(s.Modem, anchor);
 
-        if (s.Gadget is not { MineHackPercent: > 0 } gadget) return;
-        ExtraText("MineHack/Label", "Hacking mine", new Rect4(260f, 271f, 380f, 286f), anchor,
-            MagmaAlign.Center, HudK.SpyColour);
-        ProgressBar("MineHack", new Vector2(276f, 289f), 88f, gadget.MineHackPercent / 100f, anchor, HudK.SpyColour);
+        if (s.Gadget is { } gadget) DrawMineHack(gadget, anchor);
+    }
+
+    /// <summary>The progress of a mine hack, or how to start one while a mine is in reach.</summary>
+    private void DrawMineHack(HudGadget gadget, MagmaAnchor anchor)
+    {
+        bool running = gadget.MineHackPercent > 0;
+        if (!running && !gadget.MineInReach) return;
+        string use = KeyName("AltFire", "RightMouse");
+        string text = running ? "Hacking mine" : use.Length > 0 ? $"Hold {use} - Hack mine" : "Hack mine";
+        ExtraText("MineHack/Label", text, new Rect4(160f, 271f, 480f, 286f), anchor, MagmaAlign.Center, HudK.SpyColour);
+        if (running) ProgressBar("MineHack", new Vector2(276f, 289f), 88f, gadget.MineHackPercent / 100f, anchor, HudK.SpyColour);
     }
 
     /// <summary>The key that starts a hack or its progress, with three signal bars. A nearer spy has more.</summary>
@@ -133,7 +141,7 @@ public sealed class SpyHudPage : HudPage
     [Provenance(ProvenanceKind.Estimated, "Double Agent draws strip and bars on the unit in the spy's hand. Here they stand on the HUD")]
     private void DrawRemoteHack(HudRemoteHack hack, MagmaAnchor anchor)
     {
-        string use = Options.KeyName is { } name ? name("bUsing") ?? "" : Assets.KeyDisplayName("Shift");
+        string use = KeyName("bUsing", "Shift");
         string text = !hack.Running ? (use.Length > 0 ? use + " - Hack" : "Hack") :
             hack.Percent >= 0 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Hacking {hack.Percent}%") : "Hacking";
         ExtraText("RemoteHack/Label", text, new Rect4(240f, 386f, 400f, 401f), anchor, MagmaAlign.Center, HudK.SpyColour);
@@ -165,7 +173,7 @@ public sealed class SpyHudPage : HudPage
 
         string Bound(string command, string stockKey)
         {
-            string key = Options.PadName?.Invoke(command) ?? (Options.KeyName is { } name ? name(command) ?? "" : Assets.KeyDisplayName(stockKey));
+            string key = KeyName(command, stockKey);
             return key.Length > 0 ? key + " - " : "";
         }
     }

@@ -21,8 +21,10 @@ public abstract class SpyDeployableGadget : SGadget
 
     protected bool HasCharge => Charge > 0 || PracticeRules.ResourcesInfinite(this);
 
-    protected bool CanDeploy(SPlayerController pc) =>
-        Role == ENetRole.ROLE_Authority && !bDeleteMe &&
+    protected bool CanDeploy(SPlayerController pc) => Role == ENetRole.ROLE_Authority && IsReady(pc);
+
+    /// <summary>Whether the spy holds the gadget and is free to use it. The owner's machine can ask too.</summary>
+    protected bool IsReady(SPlayerController pc) => !bDeleteMe &&
         OwnerPawn is SPawnAttaque { Health: > 0, bDeleteMe: false, bStickyShocking: false, bSleeping: false, bLyingOnGround: false, m_AttackedBy: null } spy &&
         ReferenceEquals(pc.SBPawn, spy) && ReferenceEquals(spy.Controller, pc) &&
         ReferenceEquals(spy.SelectedGadget, this) && !pc.bIsInInventoryMode && pc.iDontUpdatePadInput == 0;

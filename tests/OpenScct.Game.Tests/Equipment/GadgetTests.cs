@@ -262,7 +262,7 @@ public sealed class GadgetTests
 
         team.bDisallowedInv = 0b1111_1110;
         ClassRef[] equipment = [new("SBase.Option0"), new("SBase.Option1"), new("SBase.Option2"), new("SBase.Option3")];
-        Loadouts.ApplyRestrictions(equipment, team);
+        Loadouts.ApplyRestrictions(equipment, team, null);
         Assert.Equal(new ClassRef("SBase.Option4"), equipment[0]);
         Assert.Equal(new ClassRef("SBase.Option1"), equipment[1]);
     }

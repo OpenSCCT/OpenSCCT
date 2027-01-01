@@ -76,6 +76,7 @@
     <Compile Include="..\..\game\Scripts\Options\PadBindingCapture.cs" Link="Linked\PadBindingCapture.cs" />
     <Compile Include="..\..\game\Scripts\Options\PadBindingOrder.cs" Link="Linked\PadBindingOrder.cs" />
     <Compile Include="..\..\game\Scripts\Options\PadActionState.cs" Link="Linked\PadActionState.cs" />
+    <Compile Include="..\..\game\Scripts\Options\PadNames.cs" Link="Linked\PadNames.cs" />
     <Compile Include="..\..\game\Scripts\Input\KeyLayout.cs" Link="Linked\KeyLayout.cs" />
     <Compile Include="..\..\game\Scripts\UI\InGameMenuModel.cs" Link="Linked\InGameMenuModel.cs" />
     <!-- The Create Session page and the Lobby Room's rules (docs/MENUS.md). -->

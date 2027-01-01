@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using OpenScct.Game.Equipment;
 using OpenScct.Game.SBase;
 using OpenScct.Provenance;
 using OpenScctGame.Controls;
@@ -107,33 +108,14 @@ public partial class GamepadInput : Node
 
     /// <summary>The button for a layout command ("bUsing", "AltFire"), or null on the keyboard or if unbound.</summary>
     public static string? NameOf(string command, bool merc) =>
-        InUse && SettingsStore.Current is { Pad: { Enabled: true, Binds: true } } settings ? NameOf(settings, command, merc) : null;
+        NamedSettings is { } settings ? PadNames.ForCommand(settings, command, merc) : null;
 
-    internal static string? NameOf(GameSettings settings, string command, bool merc)
-    {
-        string[] actions = command switch
-        {
-            "bUsing" => ["Action:use", "bUsing"],
-            "AltFire" => [merc ? PadSettings.MercGadgetAction : PadSettings.SpyGadgetAction, "Action:altfire", "bAltFire", "AltFire"],
-            _ => ["Action:" + command, command],
-        };
-        Dictionary<string, string> buttons = settings.Pad.ButtonsOf(merc);
-        LookSettings look = settings.LookOf(merc, pad: true);
-        foreach (string action in actions)
-        {
-            foreach (string control in PadSettings.Controls)
-            {
-                if (buttons.TryGetValue(control, out string? bound) && bound == action)
-                {
-                    // The names the bindings page shows.
-                    return string.Join(" + ", control.Split('+').Select(part => part.EndsWith(":Hold", StringComparison.Ordinal)
-                        ? "Hold " + look.PhysicalControl(part[..^5]) : look.PhysicalControl(part))).Replace("Dpad", "D-pad ", StringComparison.Ordinal);
-                }
-            }
-        }
+    /// <summary>The same for one of <see cref="UI.ControlActions"/> by its id.</summary>
+    public static string? NameOfAction(string actionId, bool merc) =>
+        NamedSettings is { } settings ? PadNames.ForAction(settings, actionId, merc) : null;
 
-        return null;
-    }
+    private static GameSettings? NamedSettings =>
+        InUse && SettingsStore.Current is { Pad: { Enabled: true, Binds: true } } settings ? settings : null;
 
     public override void _Process(double delta)
     {
@@ -264,7 +246,8 @@ public partial class GamepadInput : Node
         SBasePawn? pawn = pc?.SBPawn;
         var context = new PadActionContext(InCamera: pc is not null && PlayerCommands.InCamera(pc), IsSpy: !merc,
             WeaponDrawn: pawn?.WeaponLoaded == 2, Scoped: pc?.bBinocularVision == true,
-            CameraTransition: pc?.IsInState("s_UseObject_StickyCam_SmoothToPosition") == true);
+            CameraTransition: pc?.IsInState("s_UseObject_StickyCam_SmoothToPosition") == true,
+            Zooming: pc is not null && (PlayerCommands.InCamera(pc) || pc.bBinocularVision || pc.IsInState(GadgetStates.s_Binoculars_Att)));
         foreach (PadBindingEvent ev in _actionState.Update(_buttonsState.Update(Settings.Pad.ButtonsOf(merc), down, delta), delta, context))
         {
             if (ev.Pressed && !input.Enabled) continue;
@@ -515,9 +498,22 @@ public partial class GamepadInput : Node
         }
         if (down)
         {
-            if (action is "Action:menu" or "Action:session")
+            if (LocalCommandOf(action) is { } command)
             {
-                input.SendLocalCommand(action == "Action:menu" ? "ShowMenu" : "DisplaySessionStatus");
+                input.SendLocalCommand(command);
+                return;
+            }
+            if (action == "Action:screenshot")
+            {
+                UI.ScreenshotTaker.Current?.Take();
+                return;
+            }
+            if (action is "Action:voice" or "Action:teamvoice" or "Action:mute")
+            {
+                if (_held.ContainsKey(control)) return;
+                string voice = VoicePrefix + control + ":" + action[UI.ControlActions.PadPrefix.Length..];
+                _held[control] = voice;
+                SendControl(input, voice, true);
                 return;
             }
             if (action is "Action:quickchat" or "Action:chat" or "Action:teamchat")
@@ -555,8 +551,27 @@ public partial class GamepadInput : Node
         }
     }
 
+    private const string VoicePrefix = "voice-local:";
+
+    /// <summary>The menus and HUD switches a button runs once per press, without a key.</summary>
+    private static string? LocalCommandOf(string action) => action switch
+    {
+        "Action:menu" => "ShowMenu",
+        "Action:session" => "DisplaySessionStatus",
+        "Action:gear" => "ChangeGear",
+        "Action:map" => "DisplayStrategicMap",
+        "Action:er" => "SwitchEnhancedReality",
+        "Action:teammatenames" => "ToggleTeammateNames",
+        _ => null,
+    };
+
     private void SendControl(PlayInput? input, string key, bool pressed)
     {
+        if (key.StartsWith(VoicePrefix, StringComparison.Ordinal))
+        {
+            BindingInput.Current?.PadVoice(key[(key.LastIndexOf(':') + 1)..], key, pressed);
+            return;
+        }
         if (key.StartsWith("chat-local:", StringComparison.Ordinal)) return;
         if (key.StartsWith("scoreboard-local:", StringComparison.Ordinal)) input?.SendLocalAction(key[(key.LastIndexOf(':') + 1)..], key, pressed);
         else if (key.StartsWith(UI.ControlActions.VirtualPrefix, StringComparison.Ordinal)) input?.Key(key, pressed);

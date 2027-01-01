@@ -176,11 +176,15 @@ public sealed class CreateSessionModel
         _ => row.ToString(),
     };
 
-    /// <summary>Whether a row shows: disks only in Disk Hunt, Games in a Row not with Revenge (rules 4, 5).</summary>
+    /// <summary>
+    /// Whether a row shows: disks only in Disk Hunt, Games in a Row not with Revenge (rules 4, 5). Merc Deathmatch has
+    /// no sides to swap or balance.
+    /// </summary>
     public bool Visible(SessionRow row) => row switch
     {
         SessionRow.ActiveDisks or SessionRow.DisksToTake => Setup.Mode == EGameMode.GM_DiskHunt,
-        SessionRow.GamesInARow => !Setup.Revenge,
+        SessionRow.Revenge or SessionRow.AutoBalance => Setup.Mode != EGameMode.GM_MercDeathMatch,
+        SessionRow.GamesInARow => !Setup.Revenge || Setup.Mode == EGameMode.GM_MercDeathMatch,
         SessionRow.ResponsiveSmoke => false,
         SessionRow.BotsPerSide => Setup.Bots == BotFill.PerSide,
         SessionRow.BotSkill => Setup.Bots != BotFill.Off,
@@ -355,7 +359,8 @@ public sealed class CreateSessionModel
                 PlayersChosen = true;
                 break;
             case SessionRow.GamesInARow:
-                s = s with { GamesInARow = v };
+                // Merc Deathmatch shows this row over a Revenge kept from another mode, which would hold it at two.
+                s = s with { GamesInARow = v, Revenge = false };
                 _gamesBeforeRevenge = v;
                 break;
             case SessionRow.TimeLimit:

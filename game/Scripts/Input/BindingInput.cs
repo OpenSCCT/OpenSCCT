@@ -167,22 +167,33 @@ public sealed partial class BindingInput : Node
         foreach (KeyAction action in _layout.Resolve(input.Key))
         {
             if (action.Kind != KeyActionKind.Command) continue;
-            if (action.Name.Equals("PushToTalk", StringComparison.OrdinalIgnoreCase)) SetHeld(_voiceAll, input, "voice");
-            else if (action.Name.Equals("TeamPushToTalk", StringComparison.OrdinalIgnoreCase)) SetHeld(_voiceTeam, input, "teamvoice");
+            if (action.Name.Equals("PushToTalk", StringComparison.OrdinalIgnoreCase)) SetHeld(_voiceAll, input.Key, input.Pressed, "voice");
+            else if (action.Name.Equals("TeamPushToTalk", StringComparison.OrdinalIgnoreCase)) SetHeld(_voiceTeam, input.Key, input.Pressed, "teamvoice");
             else if (input.Pressed && action.Name.Equals("ToggleVoiceMute", StringComparison.OrdinalIgnoreCase)) _muteEdges++;
         }
     }
 
-    private static void SetHeld(HashSet<string> sources, BindingInputEvent input, string toggleId)
+    /// <summary>A controller button bound to a voice action ("voice", "teamvoice" or "mute"). A key held as well counts on its own.</summary>
+    public void PadVoice(string actionId, string source, bool pressed)
+    {
+        switch (actionId)
+        {
+            case "voice": SetHeld(_voiceAll, source, pressed, actionId); break;
+            case "teamvoice": SetHeld(_voiceTeam, source, pressed, actionId); break;
+            case "mute" when pressed: _muteEdges++; break;
+        }
+    }
+
+    private static void SetHeld(HashSet<string> sources, string source, bool pressed, string toggleId)
     {
         if (Options.AccessibilityView.Current.Toggled(toggleId))
         {
             // One press talks, the next one stops, whichever of the action's keys it comes from.
-            if (!input.Pressed) return;
-            if (sources.Count > 0) sources.Clear(); else sources.Add(input.Key);
+            if (!pressed) return;
+            if (sources.Count > 0) sources.Clear(); else sources.Add(source);
             return;
         }
-        if (input.Pressed) sources.Add(input.Key); else sources.Remove(input.Key);
+        if (pressed) sources.Add(source); else sources.Remove(source);
     }
 
     public void ResetAll()

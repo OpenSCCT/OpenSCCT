@@ -56,17 +56,6 @@ public abstract class GadgetViewPage : HudPage, IHudPageOverride
         Hide(Area("GameInvite"));
     }
 
-    /// <summary>The name of the key bound to <paramref name="action"/>, or the stock key without a layout.</summary>
-    protected string KeyName(string action, string stockKey)
-    {
-        if (Options.KeyName is { } name)
-        {
-            return name(action) ?? "";
-        }
-
-        return stockKey.Length == 0 ? "" : Assets.KeyDisplayName(stockKey);
-    }
-
     /// <summary>The zoom keys (rules 7 and 12).</summary>
     protected string ZoomKeys() =>
         string.Create(CultureInfo.InvariantCulture, $"{KeyName("WheelUp", "MouseWheelUp")} / {KeyName("WheelDown", "MouseWheelDown")}");

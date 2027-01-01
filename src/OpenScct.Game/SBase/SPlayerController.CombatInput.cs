@@ -575,7 +575,7 @@ public partial class SPlayerController
 
         if (IsHudPerturbed || myHUD is SHud { bNeigeDisp: true } || bJammered)
         {
-            CombatFx.Notify(this, CombatFx.LocalMessage, K.VisionMessageTime, K.MsgVisionRefused);
+            (myHUD as SHud)?.AddHudNumberMessageToStack(K.MsgVisionRefused, (int)K.VisionMessageTime);
             return;
         }
 

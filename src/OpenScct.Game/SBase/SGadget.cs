@@ -221,5 +221,5 @@ public partial class SGadget
     [Uc("SBase.SGadget.LocalMessage", Sha1 = "d3a2c18198594d95e534aa24f32ae3611df19b6b")]
     [PortOf("uc:SBase.SGadget:LocalMessage", Spec = "spec/equipment/inventory-selection.md#rules")]
     public void LocalMessage(string Message, float Time) =>
-        CombatFx.Notify(OwnerPawn?.Controller ?? (Actor)this, CombatFx.LocalMessage, Time);
+        GadgetHud.AddMessageToAuxiliaryStack(OwnerPawn?.Controller as SPlayerController, Message, Time);
 }

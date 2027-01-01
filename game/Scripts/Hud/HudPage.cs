@@ -40,6 +40,12 @@ public sealed class HudOptions
     /// <summary>The name of the controller button for a command while a controller is in use, or null.</summary>
     public Func<string, string?>? PadName { get; set; }
 
+    /// <summary>The same for an action of the key bindings page, by its id.</summary>
+    public Func<string, string?>? PadActionName { get; set; }
+
+    /// <summary>The button a prompt names while a controller is in use, else the key. Null when unbound.</summary>
+    public string? InputName(string command) => PadName?.Invoke(command) ?? KeyName?.Invoke(command);
+
     /// <summary>The current key layout.</summary>
     public Func<InputBindings?>? CurrentBindings { get; set; }
 }
@@ -92,7 +98,7 @@ public abstract class HudPage
             TextureSize = assets.TextureSize,
             MeasureText = (font, text, height, tracking) => assets.Font(font)?.Measure(text, height, 1f, tracking) ?? 0f,
             ExpandText = text => Options.CurrentBindings?.Invoke() is { } bindings
-                ? KeyTokens.ExpandHint(text, bindings.Layout, bindings.Side == PlaySide.Merc, assets.KeyDisplayName)
+                ? KeyTokens.ExpandHint(text, bindings.Layout, bindings.Side == PlaySide.Merc, assets.KeyDisplayName, Options.PadActionName)
                 : text,
         };
         // Everything starts hidden at frame 0. Each driver shows what it needs.
@@ -102,6 +108,16 @@ public abstract class HudPage
             child.Playing = false;
             child.SetVisible(false);
         }
+    }
+
+    /// <summary>
+    /// The button or key for <paramref name="command"/>, or empty when the player bound none. Without a layout it is
+    /// the stock key.
+    /// </summary>
+    protected string KeyName(string command, string stockKey)
+    {
+        if (Options.InputName(command) is { } name) return name;
+        return Options.KeyName is not null || stockKey.Length == 0 ? "" : Assets.KeyDisplayName(stockKey);
     }
 
     public HudAssets Assets { get; }
@@ -295,8 +311,8 @@ public abstract class HudPage
     public float ShownHealth => _shownHealth;
 
     /// <summary>
-    /// The objective counter (spec/hud/counters-and-prompts.md rule 2): the Story count, the team lives in a deathmatch
-    /// or the disks in Disk Hunt. Restarts when its value changes.
+    /// The objective counter (spec/hud/counters-and-prompts.md rule 2): the Story count, team lives in a deathmatch,
+    /// disks in Disk Hunt or the player's kills in Merc Deathmatch. Restarts when its value changes.
     /// </summary>
     protected void DriveObjectives(HudSnapshot s)
     {

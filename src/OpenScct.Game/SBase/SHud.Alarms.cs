@@ -160,4 +160,29 @@ public partial class SHud
         };
         Equipment.GadgetHud.AddMessageToStack(PlayerOwner as SPlayerController, text, Time, prio);
     }
+
+    /// <summary>
+    /// SHud.AddReticuleMessage: an empty text clears it, the same text extends its time and a different one replaces it
+    /// unless the current one has a higher priority. The original's page clears a text that has run out. This HUD only
+    /// hides it, so a text past its time counts as none here.
+    /// </summary>
+    [PortOf("uc:SBase.SHud:AddReticuleMessage", Spec = "spec/hud/messages.md#rules")]
+    public void AddReticuleMessage(string? Text, int Time, byte prio = 0)
+    {
+        float now = Level.TimeSeconds;
+        bool shown = !string.IsNullOrEmpty(ReticuleMessage.Message) &&
+            ReticuleMessage.StartedTime + ReticuleMessage.StayInStackTime > now;
+        if (string.IsNullOrEmpty(Text))
+        {
+            ReticuleMessage = ReticuleMessage with { Message = "" };
+        }
+        else if (shown && ReticuleMessage.Message == Text)
+        {
+            ReticuleMessage = ReticuleMessage with { StayInStackTime = Time };
+        }
+        else if (!shown || ReticuleMessage.prio <= prio)
+        {
+            ReticuleMessage = new FStackedMessage { Message = Text, StayInStackTime = Time, StartedTime = now, prio = prio };
+        }
+    }
 }

@@ -1235,6 +1235,16 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         Expect(!layer.Spy.DrawList.Any("Objectif/Story/"), "story counter hidden in a deathmatch");
         Expect(layer.Items.Any(i => i.Path == "Respawn/icon" && i.Texture == HudRespawnWeaponDrawer.Atlas), "respawn weapon icon drawn");
         ExpectItemText(layer.Items, "Respawn/key", "Use");
+        gri.GameMode = EGameMode.GM_MercDeathMatch;
+        gri.NumDisksToWin = 100;
+        PlayerReplicationInfo own = _viewer.PlayerReplicationInfo!;
+        int kills = own.Kills;
+        own.Kills = 12;
+        Run(2);
+        ExpectText(layer.Spy!.DrawList, "Objectif/Story/Objectif", "12/100");
+        if (layer.Spy.DrawList.Find("Objectif/Story/Objectif") is { } count && layer.Assets?.Font(count.Font) is { } font)
+            Expect(font.Measure(count.Text, count.HeightPx, count.XScale, count.TrackingPx) <= count.Rect.Size.X, "the kills and the limit do not fit the counter");
+        own.Kills = kills;
         gri.GameMode = EGameMode.GM_Multi;
         _extra = null;
         Run(1);

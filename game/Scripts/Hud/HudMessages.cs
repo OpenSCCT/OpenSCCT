@@ -350,35 +350,13 @@ public static class HudMessages
         RemoveLowest(stack, 1);
     }
 
-    /// <summary>
-    /// <c>SHud.AddReticuleMessage</c>: an empty text clears it and the same text extends it. Another one replaces it
-    /// unless the current one has a higher priority.
-    /// </summary>
+    /// <summary>See <see cref="SHud.AddReticuleMessage"/>.</summary>
     [Uc("SBase.SHud.AddReticuleMessage", Sha1 = "6e12c61e5f4b489cce9f1c23bc896e8b7ba12fbb")]
     [PortOf("uc:SBase.SHud:AddReticuleMessage", Spec = "spec/hud/messages.md#rules")]
     public static void AddReticuleMessage(SHud hud, string text, int time, byte prio)
     {
         ArgumentNullException.ThrowIfNull(hud);
-        FStackedMessage m = hud.ReticuleMessage;
-        m.Message ??= "";
-        if (text.Length == 0)
-        {
-            hud.ReticuleMessage = m with { Message = "" };
-            return;
-        }
-
-        if (m.Message == text)
-        {
-            hud.ReticuleMessage = m with { StayInStackTime = time };
-            return;
-        }
-
-        if (m.Message.Length > 0 && m.prio > prio)
-        {
-            return;
-        }
-
-        hud.ReticuleMessage = new FStackedMessage { Message = text, StayInStackTime = time, StartedTime = hud.Level.TimeSeconds, prio = prio };
+        hud.AddReticuleMessage(text, time, prio);
     }
 
     /// <summary><c>SHud.AddHudNumberMessageToStack</c>: the numbered HUD texts (detected, mine, malfunction).</summary>

@@ -216,10 +216,14 @@ public sealed class PadSettings
         "P1", "P2", "P3", "P4",
     ];
 
+    /// <summary>The team ping's default. Layouts saved before it existed cannot hold another action here.</summary>
+    public const string PingControl = "LB+DpadUp";
+    private const string PingAction = "Action:ping";
+
     public static readonly string[] Controls =
     [
         .. PhysicalControls, "B:Hold", "LS+Y", "LS+X", "LS+B", "LS+A",
-        "LB+Y", "LB+X", "LB+B", "LB+A", "LB+DpadDown", "LB+Back", "LB+RB",
+        "LB+Y", "LB+X", "LB+B", "LB+A", PingControl, "LB+DpadDown", "LB+Back", "LB+RB",
     ];
 
     /// <summary>The menu command (<c>ShowMenu</c>). Falls back to Escape when no key is bound to it.</summary>
@@ -270,6 +274,7 @@ public sealed class PadSettings
         ["LB+X"] = merc ? "" : "Action:launch2",
         ["LB+B"] = merc ? "" : "Action:launch3",
         ["LB+A"] = merc ? "" : "Action:launch4",
+        [PingControl] = PingAction,
         ["LB+DpadDown"] = merc ? "Action:rof" : "Action:scope",
         ["LB+Back"] = "Action:session",
         ["LB+RB"] = merc ? "" : "Action:cloak",
@@ -436,6 +441,9 @@ public sealed class PadSettings
                 clean[control] = action is null or "Action:swapweapon" || action.StartsWith("Action:hub_", StringComparison.Ordinal) ? "" : action;
             }
         }
+
+        // Who already gave the ping a button keeps that one alone.
+        if (!saved.ContainsKey(PingControl) && saved.ContainsValue(PingAction)) clean[PingControl] = "";
 
         return clean;
     }

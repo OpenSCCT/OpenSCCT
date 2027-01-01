@@ -57,10 +57,11 @@ public sealed class DefaultKeyLayoutTests
 
         Assert.Equal(snapshot, reloaded.ToIni());
         Assert.Equal("ChangeGear", Assert.Single(reloaded.Resolve("I")).Name);
-        Assert.Empty(reloaded.Resolve("G"));
+        Assert.Equal("TeamPing", Assert.Single(reloaded.Resolve("G")).Name);
         Assert.Equal("PushToTalk", Assert.Single(reloaded.Resolve("CapsLock")).Name);
         Assert.Equal("TeamPushToTalk", Assert.Single(reloaded.Resolve("Y")).Name);
-        Assert.Equal(new[] { "DisplaySessionStatus", "ToggleVoiceMute" }, reloaded.Resolve("F8").Select(a => a.Name));
+        Assert.Equal("DisplaySessionStatus", Assert.Single(reloaded.Resolve("F8")).Name);
+        Assert.Equal("ToggleVoiceMute", Assert.Single(reloaded.Resolve("M")).Name);
         Assert.Equal("Walk", Assert.Single(reloaded.Resolve("MiddleMouse")).Name);
         Assert.Equal(up, Assert.Single(reloaded.Resolve("MouseWheelUp")).Name);
         Assert.Equal(down, Assert.Single(reloaded.Resolve("MouseWheelDown")).Name);
@@ -72,7 +73,7 @@ public sealed class DefaultKeyLayoutTests
     public void CompletePlayerSnapshotKeepsUnboundActionsAndRebindings()
     {
         KeyLayout changed = DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), null, "Gadget");
-        foreach (string key in new[] { "I", "G", "CapsLock", "Y", "F8", "T" }) changed.Bind(key, "");
+        foreach (string key in new[] { "I", "G", "CapsLock", "Y", "M", "F8", "T" }) changed.Bind(key, "");
         changed.Bind("X", "PerformCoopMvt | CustomCommand 17");
         string saved = changed.ToIni();
 
@@ -102,7 +103,48 @@ public sealed class DefaultKeyLayoutTests
         Assert.Equal(new[] { "CustomGadget" }, loaded.Resolve("G").Select(a => a.Name));
         Assert.Equal("CustomVoiceAction", Assert.Single(loaded.Resolve("CapsLock")).Name);
         Assert.Equal(new[] { "PushToTalk" }, loaded.Resolve("U").Select(a => a.Name));
-        Assert.Equal(new[] { "CustomStatus", "ToggleVoiceMute" }, loaded.Resolve("F8").Select(a => a.Name));
+        Assert.Equal("CustomStatus", Assert.Single(loaded.Resolve("F8")).Name);
+        Assert.Equal("ToggleVoiceMute", Assert.Single(loaded.Resolve("M")).Name);
+    }
+
+    [Theory]
+    [InlineData("", "", "TeamPing")]
+    [InlineData("SwapWeapon", "", "TeamPing")]
+    [InlineData("CustomAction", "", "CustomAction")]
+    [InlineData("", "TeamPing", "")]
+    public void ASavedLayoutGetsThePingKeyOnlyWhenItIsFreeAndThePingHasNone(string g, string p, string expectedG)
+    {
+        KeyLayout saved = DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), null, "Gadget");
+        saved.Bind("G", g);
+        saved.Bind("P", p);
+        string before = saved.ToIni().Replace(DefaultKeyLayout.PingBindingMarker + "\n", "", StringComparison.Ordinal);
+        KeyLayout loaded = DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), before, "Gadget");
+        Assert.Equal(expectedG, string.Join(",", loaded.Resolve("G").Select(a => a.Name)));
+
+        // A ping that the player cleared stays cleared.
+        loaded.Bind("G", "");
+        Assert.Empty(DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), loaded.ToIni(), "Gadget").Resolve("G"));
+    }
+
+    [Theory]
+    [InlineData("DisplaySessionStatus | ToggleVoiceMute", "", "DisplaySessionStatus", "ToggleVoiceMute")]
+    [InlineData("DisplaySessionStatus | ToggleVoiceMute", "CustomAction", "DisplaySessionStatus,ToggleVoiceMute", "CustomAction")]
+    [InlineData("CustomAction | ToggleVoiceMute", "", "CustomAction,ToggleVoiceMute", "")]
+    [InlineData("DisplaySessionStatus", "", "DisplaySessionStatus", "")]
+    public void OnlyTheUntouchedMutePairOfASavedLayoutIsSplit(string f8, string m, string expectedF8, string expectedM)
+    {
+        KeyLayout saved = DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), null, "Gadget");
+        saved.Bind("F8", f8);
+        saved.Bind("M", m);
+        string before = saved.ToIni().Replace(DefaultKeyLayout.MuteBindingMarker + "\n", "", StringComparison.Ordinal);
+
+        KeyLayout loaded = DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), before, "Gadget");
+
+        Assert.Equal(expectedF8, string.Join(',', loaded.Resolve("F8").Select(a => a.Name)));
+        Assert.Equal(expectedM, string.Join(',', loaded.Resolve("M").Select(a => a.Name)));
+        // A player who puts both on F8 again keeps them there.
+        loaded.Bind("F8", "DisplaySessionStatus | ToggleVoiceMute");
+        Assert.Equal(2, DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), loaded.ToIni(), "Gadget").Resolve("F8").Count);
     }
 
     [Theory]

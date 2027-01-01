@@ -17,6 +17,12 @@ public static class DefaultKeyLayout
     public const string ScreenshotKey = "PrintScrn";
     public const string ScreenshotCommand = "Screenshot";
     public const string ScreenshotBindingMarker = "; OpenSCCT screenshot binding v1";
+    public const string MuteKey = "M";
+    public const string MuteCommand = "ToggleVoiceMute";
+    public const string MuteBindingMarker = "; OpenSCCT mute binding v1";
+    public const string PingKey = "G";
+    public const string PingCommand = "TeamPing";
+    public const string PingBindingMarker = "; OpenSCCT team ping binding v1";
     public const string EnhancedDefaultsMarker = "; OpenSCCT Enhanced keyboard defaults v1";
 
     /// <summary>Written by the builds that had a hub. Its presence still tells that Enter was offered as a chat key.</summary>
@@ -64,6 +70,7 @@ public static class DefaultKeyLayout
             (GearKey, "ChangeGear"), ("G", "SwapWeapon"), ("N", "ToggleTeammateNames"),
             ("CapsLock", "PushToTalk"), ("Y", "TeamPushToTalk"),
             (SpyPerspectiveKey, "SwitchSpyPerspective"), (CloakKey, "Button bCloak"), (ScreenshotKey, ScreenshotCommand),
+            (MuteKey, MuteCommand), (PingKey, PingCommand),
             // The old preset hacks on numpad minus; its double tap is the auto hack default added on load.
             (new BindingKey("GreyMinus", BindingModifiers.Double).Canonical, AutoHackCommand),
         })
@@ -71,8 +78,7 @@ public static class DefaultKeyLayout
             KeyLayout action = KeyLayout.Parse("IK_" + key + "=" + command);
             if (candidate.Resolve(key).SequenceEqual(action.Resolve(key))) candidate.Bind(key, "");
         }
-        if (candidate.Resolve("F8").Select(a => a.Name).SequenceEqual(new[] { "DisplaySessionStatus", "ToggleVoiceMute" }))
-            candidate.Bind("F8", "DisplaySessionStatus");
+        if (HasOldMutePair(candidate)) candidate.Bind("F8", "DisplaySessionStatus");
 
         string[] keys = candidate.Bindings.Keys.Where(key => candidate.Resolve(key).Count > 0).ToArray();
         return keys.Length == legacy.Bindings.Count && keys.All(key =>
@@ -92,7 +98,7 @@ public static class DefaultKeyLayout
         {
             AddIfFree(layout, GearKey, "ChangeGear");
             AddIfFree(layout, "N", "ToggleTeammateNames");
-            foreach ((string key, string command) in new[] { ("CapsLock", "PushToTalk"), ("Y", "TeamPushToTalk"), ("F8", "ToggleVoiceMute") })
+            foreach ((string key, string command) in new[] { ("CapsLock", "PushToTalk"), ("Y", "TeamPushToTalk"), (MuteKey, MuteCommand) })
             {
                 if (HasAction(layout, command)) continue;
                 string existing = layout.Bindings.TryGetValue(key, out string? raw) ? raw : "";
@@ -110,9 +116,12 @@ public static class DefaultKeyLayout
             AddIfFree(layout, new BindingKey(HackKey(layout), BindingModifiers.Double).Canonical, AutoHackCommand);
         if (saved?.Contains(ScreenshotBindingMarker, StringComparison.Ordinal) != true)
             AddIfFree(layout, ScreenshotKey, ScreenshotCommand);
+        if (saved?.Contains(MuteBindingMarker, StringComparison.Ordinal) != true) SplitOldMutePair(layout);
         if (saved?.Contains(HubBindingMarker, StringComparison.Ordinal) != true && !layout.Bindings.ContainsKey("Enter"))
             layout.Bind("Enter", "Talk");
+        // Swap weapon used to hold the key that the team ping takes.
         RemoveCommand(layout, "SwapWeapon");
+        if (saved?.Contains(PingBindingMarker, StringComparison.Ordinal) != true) AddIfFree(layout, PingKey, PingCommand);
         layout.UpgradeWheelBindings(wheelMode);
         return layout;
     }
@@ -124,6 +133,18 @@ public static class DefaultKeyLayout
             !parsed.IsPulse && layout.Resolve(key).Any(a => a.Kind == KeyActionKind.Button &&
                 a.Name.Equals("bSpecialsChat", StringComparison.OrdinalIgnoreCase));
         return Hacks(StockHackKey) ? StockHackKey : layout.Bindings.Keys.FirstOrDefault(Hacks) ?? StockHackKey;
+    }
+
+    /// <summary>F8 as older builds set it up: Mission Status and the microphone mute on one key.</summary>
+    private static bool HasOldMutePair(KeyLayout layout) =>
+        layout.Resolve("F8").Select(a => a.Name).SequenceEqual(["DisplaySessionStatus", MuteCommand]);
+
+    /// <summary>Moves the mute off the old pair. A player whose new key is taken keeps the pair.</summary>
+    private static void SplitOldMutePair(KeyLayout layout)
+    {
+        if (!HasOldMutePair(layout) || layout.Resolve(MuteKey).Count > 0) return;
+        layout.Bind("F8", "DisplaySessionStatus");
+        AddIfFree(layout, MuteKey, MuteCommand);
     }
 
     private static bool HasAction(KeyLayout layout, string command) =>

@@ -15,7 +15,7 @@ public enum HudSide
 /// without cameras.
 /// </summary>
 public sealed record HudGadget(string Name, int Charge, string MagmaIconName, int IconU, int IconV, bool Unavailable = false,
-    byte MineHackPercent = 0, float RechargeRemaining = 0f);
+    byte MineHackPercent = 0, float RechargeRemaining = 0f, bool MineInReach = false);
 
 /// <summary>
 /// A hack from a distance (docs/REMOTE-HACKING.md), running or offered. Zone 0 is the fastest. Percent is -1 for a
@@ -97,6 +97,7 @@ public enum HudCounterMode
     Story,
     DeathMatch,
     DiskHunt,
+    Kills,
 }
 
 /// <summary>The coop icon on the spy page (A_Coop, spec/hud/counters-and-prompts.md).</summary>

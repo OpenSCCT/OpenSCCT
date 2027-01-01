@@ -118,7 +118,7 @@ top-level area of a page starts hidden and stopped at frame 0; each driver shows
 | Area | Rule (spec) |
 |---|---|
 | Vie, Energie | fill top `min(133, 137 - v x 1.33)`, triangles 3 units above; both show the current health at once (the native 0x10b30090 curve blend truncates to 0); poison frame and animated screen overlay |
-| Objectif | the Story count restarting on change; in a deathmatch the DeathMatch counter "own/other" lives (counters-and-prompts.md) |
+| Objectif | the Story count restarting on change; in Merc Deathmatch the player's own kills and the kill limit (`GRI.NumDisksToWin`, which that mode has no other use for); in a deathmatch the DeathMatch counter "own/other" lives (counters-and-prompts.md) |
 | Chrono | `rem:ss` of the time limit; kept inside the right screen edge |
 | ChronoHack, ChronoObjectif(2), ChronoAlarm | countdown boxes; the alarm box while an alarm of priority above 4 runs |
 | Gadget, Ammo | gadget charge, name and icon; `ClipAmmo/Ammo` |
@@ -451,7 +451,8 @@ the original install or downloaded content: older public content packs contain v
 merc preset. First load and Reset now use the same Enhanced defaults (WASD, Space jump, C crouch,
 Shift use, E flashlight, Q laser, F rate of fire, R reload). Exact untouched old merc-default snapshots
 upgrade automatically; customized bindings and edited input orders remain authoritative. New snapshots
-carry a defaults-version marker so subsequent intentional arrow/numpad layouts are preserved.
+carry a defaults-version marker so subsequent intentional arrow/numpad layouts are preserved. The team ping is an
+addition on **G**. A saved layout gets it only while G is unused and the ping has no key.
 `DefaultKeyLayoutTests` compares every binding against installed Enhanced Beta 3 and Beta 5 presets,
 and tests migration using the old public pack's actual merc INI.
 
@@ -472,9 +473,22 @@ bindings does not change controller behavior. Existing unversioned settings reta
 | Back / Start | Hack communications / menu | Hack communications / menu |
 | Left stick click + Y / X / B / A | Select gadget slot 1 / 2 / 3 / 4 | Select gadget slot 1 / 2 / 3 / 4 |
 | LB + Y / X / B / A | Select and fire gadget slot 1 / 2 / 3 / 4 (gun drawn) | Unassigned in Reloaded's native bindings |
+| LB + D-pad up | Team ping (hold for the wheel) | Team ping (hold for the wheel) |
 | LB + D-pad down | Binoculars | Rate of fire |
 | LB + Back | Session status | Session status |
 | Hold B (200 ms) | Long roll | Unassigned |
+
+**Zoom:** in a zoom view (sniper scope, binoculars, sticky camera, camera network) D-pad up zooms in and D-pad down
+zooms out, in place of their usual actions. A direction the player gave another action keeps that action.
+
+**Prompts** name the button while a controller is in use and the key otherwise (`HudOptions.InputName`, `PadNames`).
+An action without a button, such as moving, keeps its key name.
+
+**Mine Hack:** with the gadget selected and a hack left, aiming at a mercenary mine within reach shows
+"Hold <key> - Hack mine" where the progress bar appears. `MineHackGadget.MineInReach` looks ten times a second.
+
+Voice, change gear, strategic map, Enhanced Reality, teammate names and the screenshot can be given a button too. They
+have none by default.
 
 Combinations consume their standalone actions; releasing a modifier cannot trigger the face button still held.
 Every spy has cloak as a built-in ability, independent of gadget selection and using no gadget slot. Its dedicated

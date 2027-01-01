@@ -182,7 +182,8 @@ public partial class SGameInfo
         gri.allowVoiceChat = IsVoiceChatAllowed();
         gri.allowVoiceChatInLobby = PersistentData.allowVoiceChatInLobby;
         gri.NumDisks = PersistentData.NumDisks;
-        gri.NumDisksToWin = PersistentData.NumDisksToWin;
+        // OpenSCCT: the clients' HUD shows the kill limit. This mode has no disks, and its result already uses NumDisks.
+        gri.NumDisksToWin = m is { GameMode: EGameMode.GM_MercDeathMatch } ? m.KillLimit : PersistentData.NumDisksToWin;
     }
 
     /// <summary>The profile's voice chat permission; false without a profile (a None call reads false).</summary>

@@ -19,7 +19,7 @@ public static class ControlActions
 {
     public const string PingId = "ping";
     public const string MineHackId = "gadget_minehack";
-    public const string PingCommand = "TeamPing";
+    public const string PingCommand = DefaultKeyLayout.PingCommand;
     public const string AutoHackId = "autohack";
     public const string AutoHackCommand = DefaultKeyLayout.AutoHackCommand;
 
@@ -101,7 +101,7 @@ public static class ControlActions
         A("chat", "Communication", "Chat", "Open public text chat.", "Talk", "Talk"),
         A("teamchat", "Communication", "Team chat", "Open team text chat.", "TeamTalk", "TeamTalk"),
         A("quickchat", "Communication", "Quick chat", "Open team quick chat, choose a category, then a phrase with 1-4 or the D-pad. Escape / B goes back. Starts unbound.", "QuickChat", "QuickChat"),
-        A(PingId, "Communication", "Team ping", "Tap to mark the point you are looking at for your team. Hold to open the wheel, select with the mouse or right stick, and release to send.", PingCommand, PingCommand),
+        A(PingId, "Communication", "Team ping", "Tap to mark the point you are looking at for your team. Hold for the wheel, choose with the mouse or right stick, and release to send.", PingCommand, PingCommand),
         A("voice", "Communication", "Push to talk", "Hold to transmit on the all channel; also forces transmission in voice activation mode.", "PushToTalk", "PushToTalk"),
         A("teamvoice", "Communication", "Team push to talk", "Hold to transmit to your team only.", "TeamPushToTalk", "TeamPushToTalk"),
         A("mute", "Communication", "Toggle microphone mute", "Mute or unmute your microphone.", "ToggleVoiceMute", "ToggleVoiceMute"),
@@ -115,14 +115,15 @@ public static class ControlActions
         A("gear", "Interface", "Change gear", "Open the gear picker where gear changes are allowed.", "ChangeGear", "ChangeGear"),
         A("hidehud", "Interface", "Toggle HUD visibility", "Toggle HUD visibility when cinematic controls are allowed by the host.", "HideHud", "HideHud"),
         A("freecam", "Interface", "Toggle cinematic free camera", "Toggle cinematic free camera when allowed by the host.", "FreeCam", "FreeCam"),
-        A("screenshot", "Interface", "Take screenshot", "Save a picture of the screen to the screenshots folder. Works in matches and menus. If Windows opens its own capture tool instead, choose another key.", DefaultKeyLayout.ScreenshotCommand, DefaultKeyLayout.ScreenshotCommand),
+        A("screenshot", "Interface", "Take screenshot", "Save a picture of the screen to the screenshots folder. In menus only a keyboard key works. If Windows opens its own capture tool instead, choose another key.", DefaultKeyLayout.ScreenshotCommand, DefaultKeyLayout.ScreenshotCommand),
         A("menu", "Interface", "Open game menu", "Open the in-game menu.", "ShowMenu", "ShowMenu"),
         A("quit", "Interface", "Quit shortcut (unavailable)", "This legacy shortcut has no active handler in the current build. Use the game menu to quit.", "Quit", "Quit") with { Available = false },
     ];
 
     public const string PadPrefix = "Action:";
     public const string VirtualPrefix = "svm-action:";
-    public static bool Direct(ControlAction action) => action.Category is not ("Communication" or "Interface") && action.Id != "er" || action.Id is "freecam" or "hidehud" or "hackcomms" or AutoHackId or "session" or "menu" or "players" or "scoreboard_hold" or "quickchat" or "chat" or "teamchat" or PingId;
+    /// <summary>A controller button can run this action without a key. Only the shortcuts nothing handles cannot.</summary>
+    public static bool Direct(ControlAction action) => action.Id is not ("controls" or "hudhelp" or "quit");
     private static readonly IReadOnlyDictionary<string, IReadOnlyList<KeyAction>> DirectActions = All.Where(Direct)
         .ToDictionary(a => a.Id, a => (IReadOnlyList<KeyAction>)KeyLayout.Parse("[Engine.Input]\nIK_X=" + a.Command).Resolve("X"));
 

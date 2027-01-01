@@ -206,7 +206,7 @@ public partial class GearMenu
             }
 
             if (m.Slots == 0 && !m.Spy) _category = Category.Primary;
-            _ruleLine!.Text = m.RuleText ?? GearMenuModel.MatchRule;
+            _ruleLine!.Text = m.Rule;
         }
 
         _lightSize = null;

@@ -9,7 +9,8 @@ public readonly record struct PadActionContext(
     bool IsSpy = true,
     bool WeaponDrawn = false,
     bool Scoped = false,
-    bool CameraTransition = false);
+    bool CameraTransition = false,
+    bool Zooming = false);
 
 /// <summary>Turns contextual pad bindings into actions. Call Update every frame. It reuses its lists.</summary>
 public sealed class PadActionState
@@ -39,7 +40,7 @@ public sealed class PadActionState
         {
             if (!IsContextual(ev.Action))
             {
-                Hold(ev.Control, ev.Action, ev.Pressed);
+                Hold(ev.Control, context.Zooming ? ZoomAction(ev.Control, ev.Action) ?? ev.Action : ev.Action, ev.Pressed);
                 continue;
             }
 
@@ -103,6 +104,17 @@ public sealed class PadActionState
         if (context.WeaponDrawn || _clock - _cameraGadgetAt <= PadBindingState.HoldSeconds) return;
         Pulse(control + ":tap", "Action:quick2");
     }
+
+    /// <summary>
+    /// The zoom a D-pad direction does in a zoom view instead of its stock action, or null. A direction the player
+    /// gave another action keeps it.
+    /// </summary>
+    public static string? ZoomAction(string control, string action) => (control, action) switch
+    {
+        ("DpadUp", "Action:sticky" or "Action:torch") => "Action:zoomin",
+        ("DpadDown", PadSettings.WallLaserAction or "Action:laser") => "Action:zoomout",
+        _ => null,
+    };
 
     private static bool IsContextual(string action) => action is
         "Pad:spyfire" or "Pad:spygadget" or "Pad:mercgadget" or "Pad:crouch" or "Pad:longroll";
