@@ -26,15 +26,7 @@ public sealed class CloakVisionNetworkTests
             Map = MapCatalog.TestBox, Maps = WalkerRig.Maps, Classes = WalkerRig.Classes,
             Bots = [new("Spy", BotTeam.Spy, () => new IdleBrain()), new("Merc", BotTeam.Merc, () => new IdleBrain())],
         }, network.Bind, "server", 0);
-        long frame = 0;
-        void Tick(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
-                match.Step(clock.NowMicroseconds);
-            }
-        }
+        void Tick(int count) => match.Tick(clock, count);
 
         Tick(900);
         var owner = Assert.IsAssignableFrom<SPawnAttaque>(match.Bots[0].Controller!.Pawn);

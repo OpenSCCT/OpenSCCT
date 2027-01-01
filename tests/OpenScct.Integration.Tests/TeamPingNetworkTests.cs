@@ -167,15 +167,7 @@ public sealed class TeamPingNetworkTests
             Bots = BotMatchSettings.TwoVersusTwo(_ => new IdleBrain(), _ => new IdleBrain()),
         }, network.Bind, "server", 0);
         List<TeamPingMark>[] seen = match.Bots.Select(bot => Observe(bot.Session)).ToArray();
-        long tick = 0;
-        void Step(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.AdvanceTo(VirtualClock.TickToMicroseconds(++tick, Sim.Hz));
-                match.Step(clock.NowMicroseconds);
-            }
-        }
+        void Step(int count) => match.Tick(clock, count);
 
         Step(900);
         Assert.All(match.Bots, bot => Assert.True(bot.Session.SupportsTeamPings));
@@ -271,15 +263,7 @@ public sealed class TeamPingNetworkTests
         }, clock);
         List<TeamPingMark> seen = Observe(session.Client);
 
-        void Step(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.NowMicroseconds += 1_000_000 / Sim.Hz;
-                session.Step(clock.NowMicroseconds);
-                session.Input.EndTick();
-            }
-        }
+        void Step(int count) => session.Tick(clock, count);
 
         Step(360);
         Assert.True(session.Client.SupportsTeamPings);
@@ -325,15 +309,7 @@ public sealed class TeamPingNetworkTests
         session.Client.ChatReceived += chat.Add;
         List<TeamPingMark> marks = Observe(session.Client);
 
-        void Step(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.NowMicroseconds += 1_000_000 / Sim.Hz;
-                session.Step(clock.NowMicroseconds);
-                session.Input.EndTick();
-            }
-        }
+        void Step(int count) => session.Tick(clock, count);
 
         Step(300);
         Assert.True(session.Client.SupportsTeamPings);

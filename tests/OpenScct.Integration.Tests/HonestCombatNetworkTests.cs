@@ -163,15 +163,7 @@ public sealed class HonestCombatNetworkTests(ITestOutputHelper output)
             GameOptions = "?GameMode=5?TimeLimit=0?LivesATT=4?LivesDEF=4",
             Bots = [new BotSpec("Spy", BotTeam.Spy, () => new IdleBrain()), new BotSpec("Merc", BotTeam.Merc, () => new IdleBrain())],
         }, network.Bind, "server", 0);
-        long frame = 0;
-        void Tick(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
-                match.Step(clock.NowMicroseconds);
-            }
-        }
+        void Tick(int count) => match.Tick(clock, count);
 
         Tick(180);
         if (mode == ENetMode.NM_ListenServer) match.ServerController(match.Bots[0])!.StartMatchOnServer();

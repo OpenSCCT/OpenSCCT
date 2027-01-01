@@ -49,15 +49,7 @@ public sealed class CombatActivityNetworkTests
             NetMode = netMode,
             GameOptions = "?GameMode=5?TimeLimit=0?LivesATT=4?LivesDEF=4",
         }, network.Bind, "server", 0);
-        long frame = 0;
-        void Step(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
-                match.Step(clock.NowMicroseconds);
-            }
-        }
+        void Step(int count) => match.Tick(clock, count);
 
         Step(120);
         if (netMode == ENetMode.NM_ListenServer)
@@ -160,15 +152,7 @@ public sealed class CombatActivityNetworkTests
             Bots = BotMatchSettings.TwoVersusTwo(_ => new IdleBrain(), _ => new IdleBrain()),
             NetMode = ENetMode.NM_DedicatedServer,
         }, network.Bind, "server", 0);
-        long frame = 0;
-        void Step(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
-                match.Step(clock.NowMicroseconds);
-            }
-        }
+        void Step(int count) => match.Tick(clock, count);
 
         Step(900);
         SPlayerController authority = Assert.IsType<SPlayerController>(match.ServerController(match.Bots[2]));

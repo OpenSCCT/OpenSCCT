@@ -27,15 +27,7 @@ public sealed class TeamPingPlacementTests
             HostMode = PlayHostMode.Inline, MatchSeed = 3,
         }, clock);
 
-        void Step(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.NowMicroseconds += 1_000_000 / Sim.Hz;
-                session.Step(clock.NowMicroseconds);
-                session.Input.EndTick();
-            }
-        }
+        void Step(int count) => session.Tick(clock, count);
 
         Step(360);
         Assert.True(session.Client.SupportsTeamPings);

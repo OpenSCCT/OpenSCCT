@@ -41,11 +41,7 @@ public sealed class PairedActionLatencyTests
             Bots = BotMatchSettings.TwoVersusTwo(_ => new IdleBrain { Stand = true }, _ => new IdleBrain()),
             Profile = profile,
         }, network.Bind, "server", 0);
-        long frame = 0;
-        void Tick()
-        {
-            clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz)); match.Step(clock.NowMicroseconds);
-        }
+        void Tick() => match.Tick(clock);
         for (int i = 0; i < 900; i++) Tick();
         BotClient victim = match.Bots[victimIndex];
         SPlayerController authority = match.ServerController(victim)!;

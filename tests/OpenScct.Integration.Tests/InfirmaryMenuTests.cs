@@ -34,15 +34,7 @@ public sealed class InfirmaryMenuTests
             OfflineRules = map == "AquaE", UnlimitedGear = map == "AquaE",
             HostMode = PlayHostMode.Inline, MatchSeed = 3, SimLink = latency ? SimLinkProfile.B : null,
         }, clock);
-        void Tick(int count = 1)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.NowMicroseconds += 1_000_000 / Sim.Hz;
-                session.Step(clock.NowMicroseconds);
-                session.Input.EndTick();
-            }
-        }
+        void Tick(int count = 1) => session.Tick(clock, count);
         for (int i = 0; i < 1800 && (session.LocalPawn is null || session.ServerController?.Pawn is null ||
             session.LocalController!.IsInState("WaitingForPawn")); i++) Tick();
         Assert.NotNull(session.LocalPawn);
