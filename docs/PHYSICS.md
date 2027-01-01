@@ -409,7 +409,8 @@ of these opens a new place:
 - Hands in the gap of up to 2 at a joint still hold, also where a pipe is the second GE.
 - From a place without head room he can shimmy to room within 20 (`LedgeLowPlace`), not further in.
 - On a ledge shorter than 72 he hangs in the middle. The push from an end takes several ticks.
-- A place on a ledge that the original refuses, right at a joint, can be taken when it lies between two that the original allows (`BetweenTwoHolds`). Both must be within 120 on the same line, with
+- A place on a ledge that the original refuses, right at a joint or behind a nearer GE that he cannot take, can be taken
+  when it lies between two that the original allows (`BetweenTwoHolds`). Both must be within 120 on the same line, with
   room to shimmy there.
 
 `LedgeReliabilitySweepTests` counts falls, refused grabs and stuck places on converted maps and lists every place the

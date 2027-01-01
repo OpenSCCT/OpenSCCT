@@ -161,6 +161,30 @@ public sealed class GENativeTests
         Assert.Equal(held ? 1 : 0, c.Ledges);
     }
 
+    /// <summary>
+    /// A nearer GE he cannot take does not hide the ledge in front, when the same ledge can be taken on both sides of it.
+    /// A ledge hidden to its end stays out of reach there, and so does one hidden all along.
+    /// </summary>
+    [Theory]
+    [InlineData(-40f, 40f, true)]
+    [InlineData(-40f, 400f, false)]
+    [InlineData(-400f, 400f, false)]
+    public void ANearerLedgeDoesNotHideTheOneInFront(float left, float right, bool held)
+    {
+        GERecord inFront = GE(0, GEKind.LG, V(-400f, 0f, 224f), V(400f, 0f, 224f));
+        GERecord behind = GE(1, GEKind.LG, V(left, -20f, 250f), V(right, -20f, 250f));
+        Scene s = GeScene(b => b.AddBox(V(-500f, 0f, 0f), V(500f, 200f, 224f)), inFront, behind);
+        var c = new TestController();
+        TestSBasePawn p = Hanging(s, c);
+        p.m_CurrentArmsZone = V(20f, 0f, 125f);
+        p.m_CurrentArmsRadius = 60f;
+        Assert.True(s.Driver.FindArmsGE(p, out GERecord? best, out _));
+        Assert.Same(behind, best);
+        s.Driver.CheckArmsZone(p);
+        Assert.Equal(held ? 1 : 0, c.Ledges);
+        if (held) Assert.Equal((inFront.P0, inFront.P1), (p.ZipP1, p.ZipP2));
+    }
+
     [Fact]
     public void LedgeIsRefusedWhenSomethingIsUnderTheLip()
     {
