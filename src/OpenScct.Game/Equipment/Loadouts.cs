@@ -98,7 +98,7 @@ public static class Loadouts
             if (bot && Team(Pawn) is { } botTeam)
             {
                 fixedEquipment = (ClassRef[])fixedEquipment.Clone();
-                ApplyRestrictions(fixedEquipment, botTeam);
+                ApplyRestrictions(fixedEquipment, botTeam, Pawn.Controller as PlayerController);
             }
             foreach (ClassRef g in fixedEquipment)
             {
@@ -128,7 +128,7 @@ public static class Loadouts
             weapon = source.Weapon(spy);
             if (Team(Pawn) is { } chosenTeam)
             {
-                ApplyRestrictions(equipment, chosenTeam);
+                ApplyRestrictions(equipment, chosenTeam, Pawn.Controller as PlayerController);
                 if (spy && chosenTeam.ClassWeapon.Count > 0 && IndexOfClass(chosenTeam.ClassWeapon, weapon) < 0)
                 {
                     weapon = chosenTeam.ClassWeapon[0];
@@ -146,7 +146,7 @@ public static class Loadouts
             }
             else if (Team(Pawn) is { } team)
             {
-                ApplyRestrictions(equipment, team);
+                ApplyRestrictions(equipment, team, Pawn.Controller as PlayerController);
             }
         }
 
@@ -192,14 +192,15 @@ public static class Loadouts
     /// <summary>
     /// The restriction replacement (rule 2.3): a slot holding a disallowed option takes the first allowed option not
     /// already equipped, or is cleared when none is left. The array is edited in place (the in-memory profile).
+    /// A gadget above the owner's level counts as disallowed, because the server refuses to hand it out.
     /// </summary>
     [PortOf("uc:SBase.SBasePawn:UpdateInventory", Spec = "spec/equipment/loadouts.md#rules")]
-    public static void ApplyRestrictions(ClassRef[] Equipment, STeamInfo Team)
+    public static void ApplyRestrictions(ClassRef[] Equipment, STeamInfo Team, PlayerController? Owner)
     {
         int options = GadgetOptionCount(Team);
         for (int o = 0; o < options; o++)
         {
-            if (IsAllowed(Team, o))
+            if (MayCarry(o))
             {
                 continue;
             }
@@ -216,7 +217,7 @@ public static class Loadouts
                 for (int r = 0; r < options; r++)
                 {
                     ClassRef candidate = Team.ClassInventory[r];
-                    if (IsAllowed(Team, r) && System.Array.IndexOf(Equipment, candidate) < 0)
+                    if (MayCarry(r) && System.Array.IndexOf(Equipment, candidate) < 0)
                     {
                         Equipment[s] = candidate;
                         break;
@@ -224,6 +225,9 @@ public static class Loadouts
                 }
             }
         }
+
+        bool MayCarry(int option) =>
+            IsAllowed(Team, option) && EquipmentUnlocks.Available(Owner, Team.ClassInventory[option].Path);
     }
 
     /// <summary>The server spawns an equipment item at the pawn and gives it (reliable owner to server).</summary>

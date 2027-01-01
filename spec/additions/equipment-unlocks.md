@@ -12,7 +12,9 @@ Merc guns have no level requirement. Mercs always choose from the original rifle
 
 Locked equipment remains visible but grey, cannot be selected, and displays its
 required level on its tile and in the details. Locked gadget choices are replaced
-with an available gadget in the menu. The server checks grants independently of the menu.
+with an available gadget in the menu. A saved kit that still holds one gets the first
+available gadget in that slot at the next spawn, as for a gadget the host banned. The
+server checks grants independently of the menu.
 
 Levels use the current rank, so prestige relocks equipment. Custom servers can also
 restrict equipment through their match rules.

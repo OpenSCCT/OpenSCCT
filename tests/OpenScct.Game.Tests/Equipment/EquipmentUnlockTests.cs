@@ -30,6 +30,27 @@ public sealed class EquipmentUnlockTests
     }
 
     [Fact]
+    public void AGadgetAboveThePlayersLevelIsReplacedInsteadOfLeavingItsSlotEmpty()
+    {
+        var scene = new CombatScene(ENetMode.NM_ListenServer);
+        var (pc, pawn) = scene.Player(true, FVector.Zero);
+        pc.GameReplicationInfo = new GameReplicationInfo();
+        pawn.PlayerReplicationInfo!.SvmRank = 9;
+        var team = new STeamAttaquant { bDisallowedInv = 0xFF };
+        var clone = new ClassRef("Svm.CloneGadget");
+        ClassRef[] kit = [team.ClassInventory[1], clone];
+
+        Loadouts.ApplyRestrictions(kit, team, pc);
+        Assert.Equal(team.ClassInventory[1], kit[0]);
+        Assert.Equal(team.ClassInventory[0], kit[1]);
+
+        pawn.PlayerReplicationInfo.SvmRank = 10;
+        kit[1] = clone;
+        Loadouts.ApplyRestrictions(kit, team, pc);
+        Assert.Equal(clone, kit[1]);
+    }
+
+    [Fact]
     public void DeathmatchRespawnChoiceOfARetiredGunBecomesTheRifle()
     {
         var scene = new CombatScene(ENetMode.NM_ListenServer);
