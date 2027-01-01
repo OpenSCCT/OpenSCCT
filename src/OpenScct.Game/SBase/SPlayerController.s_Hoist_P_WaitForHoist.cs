@@ -1,6 +1,7 @@
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Core.Uc;
+using OpenScct.Game.Movement;
 using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
@@ -20,6 +21,28 @@ public partial class SPlayerController
         protected s_Hoist_P_WaitForHoist(UcStateInfo info, ActorState? super)
             : base(info, super)
         {
+        }
+
+        public override void BeginState(Actor self)
+        {
+            base.BeginState(self);
+            ((SPlayerController)self).WatchCoopClimber();
+        }
+
+        public override void EndState(Actor self)
+        {
+            ((SPlayerController)self).SetTimer(0f, false);
+            base.EndState(self);
+        }
+
+        /// <summary>Without a climber the helper goes back to the plain hang.</summary>
+        public override void Timer(Actor self)
+        {
+            var pc = (SPlayerController)self;
+            if (pc.CoopClimberIsGone() || pc.CoopHelpIsOverdue)
+            {
+                pc.eventMirrorState(MovementStateNames.OnLedge);
+            }
         }
 
         [Uc("SBase.SPlayerController.s_Hoist_P_WaitForHoist.PerformCoopMvt", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]

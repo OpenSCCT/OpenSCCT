@@ -24,6 +24,29 @@ public partial class SPlayerController
         {
         }
 
+        public override void BeginState(Actor self)
+        {
+            base.BeginState(self);
+            ((SPlayerController)self).WatchCoopClimber();
+        }
+
+        public override void EndState(Actor self)
+        {
+            ((SPlayerController)self).SetTimer(0f, false);
+            base.EndState(self);
+        }
+
+        /// <summary>Without a climber the helper walks again. A boost clip that has started ends by itself.</summary>
+        public override void Timer(Actor self)
+        {
+            var pc = (SPlayerController)self;
+            bool boosting = pc.SBPawn?.PawnAnim[0].Sequence == CoopCrAlHpEdP;
+            if ((!boosting && pc.CoopClimberIsGone()) || pc.CoopHelpIsOverdue)
+            {
+                pc.GotoWaitingState();
+            }
+        }
+
         [Uc("SBase.SPlayerController.s_ShortLadder_P_WaitForShortLadder.PlayerMove", Sha1 = "ec314dafcc4c406baba4d062f4376c1fc40ef296")]
         [PortOf("uc:SBase.SPlayerController:s_ShortLadder_P_WaitForShortLadder.PlayerMove", Spec = "spec/movement/coop.md#short-ladder-helper")]
         public override void PlayerMove(SPlayerController self, float DeltaTime)

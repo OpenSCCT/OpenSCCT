@@ -163,6 +163,34 @@ public partial class SPlayerController
         }
     }
 
+    private float _coopHelpSince;
+
+    /// <summary>On the server: looks after a helper who waits for his climber, through the state's Timer.</summary>
+    private void WatchCoopClimber()
+    {
+        if (Role == ENetRole.ROLE_Authority)
+        {
+            _coopHelpSince = Level.TimeSeconds;
+            SetTimer(MovementK.CoopClimberCheckPeriod, true);
+        }
+    }
+
+    /// <summary>The climber this player helps has left or died.</summary>
+    private bool CoopClimberIsGone()
+    {
+        foreach (SBasePawn p in XLevel.DynamicActors<SBasePawn>())
+        {
+            if (p.Health > 0 && ReferenceEquals(p.m_InteractionTarget, Pawn))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool CoopHelpIsOverdue => Level.TimeSeconds - _coopHelpSince > MovementK.CoopHelperWaitLimit;
+
     /// <summary>
     /// The mate search (ANSWERS-moveset.md M2): 1 for a team mate ready to boost in front and facing this player
     /// (the boost spot's ledge then goes to ZipP), 3 for one hanging ready to hoist above, 0 for none. The pawns are

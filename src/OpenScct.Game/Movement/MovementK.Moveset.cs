@@ -237,6 +237,12 @@ public static partial class MovementK
     [Provenance(ProvenanceKind.Decoded, "s_Coop_S_Goto.BeginState: SetTimer(8)")]
     public const float CoopApproachTimeout = 8f;
 
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: how often the server looks whether the climber a helper waits for is still there")]
+    public const float CoopClimberCheckPeriod = 0.5f;
+
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the longest a helper waits for his climber, as long as the climber may take to come")]
+    public const float CoopHelperWaitLimit = 8f;
+
     [Provenance(ProvenanceKind.Decoded, "helper waiting states: |aForward| and |aStrafe| under 100 keep the helper ready")]
     public const float CoopCancelStick = 100f;
 }
