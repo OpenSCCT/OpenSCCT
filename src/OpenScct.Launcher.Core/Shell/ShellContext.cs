@@ -34,6 +34,7 @@ internal sealed class ShellContext : IDisposable
     private readonly Dictionary<LauncherProduct, long> _starting = [];
     private int? _ps2;
     private int _reading;
+    private Task _look = Task.CompletedTask;
 
     public ShellContext(LauncherHost host, ILauncherPlatform platform, Action<Part> changed)
     {
@@ -178,8 +179,15 @@ internal sealed class ShellContext : IDisposable
         else Notices.Show(Severity.Error, "The installed files could not be read. " + Problems.Text(read.Problem!), new UiAction(Wording.TryAgain, Act(RefreshLocalAsync)), key);
     }
 
-    /// <summary>Looks at the disk again. Of several looks at once only the newest counts.</summary>
+    /// <summary>Looks at the disk again. Of several looks at once only the newest counts, and all callers wait for it.</summary>
     public async Task RefreshLocalAsync()
+    {
+        Task look = _look = LookAsync();
+        await look;
+        while (_look != look) await (look = _look);
+    }
+
+    private async Task LookAsync()
     {
         int reading = ++_reading;
         var read = await Task.Run(ReadLocal);

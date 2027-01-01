@@ -211,17 +211,19 @@ public sealed class UpdateService
     /// release's file list only the files the player does not already have are downloaded; the whole zip is the
     /// fallback for a release without one, or when a file's asset can no longer be found.
     /// </summary>
-    public async Task<InstallOutcome> InstallAsync(VersionedRelease release, IProgress<DownloadProgress>? progress, CancellationToken cancel, IProgress<UpdatePhase>? phases = null)
+    /// <param name="repair">Build the installed version again. Its good files are used, and the folder is replaced when the new one is complete.</param>
+    public async Task<InstallOutcome> InstallAsync(VersionedRelease release, IProgress<DownloadProgress>? progress, CancellationToken cancel, IProgress<UpdatePhase>? phases = null,
+        bool repair = false)
     {
         if (phases is null)
         {
-            return await InstallCoreAsync(release, progress, cancel).ConfigureAwait(false);
+            return await InstallCoreAsync(release, progress, repair, cancel).ConfigureAwait(false);
         }
 
         PhaseChanged = phases.Report;
         try
         {
-            return await InstallCoreAsync(release, progress, cancel).ConfigureAwait(false);
+            return await InstallCoreAsync(release, progress, repair, cancel).ConfigureAwait(false);
         }
         finally
         {
@@ -229,17 +231,22 @@ public sealed class UpdateService
         }
     }
 
-    private async Task<InstallOutcome> InstallCoreAsync(VersionedRelease release, IProgress<DownloadProgress>? progress, CancellationToken cancel)
+    private async Task<InstallOutcome> InstallCoreAsync(VersionedRelease release, IProgress<DownloadProgress>? progress, bool repair, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(release);
         cancel.ThrowIfCancellationRequested();
         LastZip = null;
-        if (_store.Current() is { } current && current == release.Version)
+        if (repair && GameRunning)
+        {
+            throw new InvalidOperationException("Close OpenSCCT so that it can be repaired.");
+        }
+
+        if (!repair && _store.Current() is { } current && current == release.Version)
         {
             return InstallOutcome.AlreadyCurrent;
         }
 
-        if (!_store.IsInstalled(release.Version))
+        if (repair || !_store.IsInstalled(release.Version))
         {
             if (!await TryInstallChangedFilesAsync(release, progress, cancel).ConfigureAwait(false))
             {
@@ -255,6 +262,11 @@ public sealed class UpdateService
                 PhaseChanged?.Invoke(UpdatePhase.Installing);
                 // The ZIP is on disk now: its unpacked size is known exactly.
                 DiskSpace.Ensure(_layout.Root, UnpackedSize(zip), FreeSpaceProbe);
+                if (repair)
+                {
+                    _store.SetAside(release.Version);
+                }
+
                 _store.InstallFromZip(zip, release.Version);
                 TryDeleteFile(zip);
                 LastZip = asset.Size;

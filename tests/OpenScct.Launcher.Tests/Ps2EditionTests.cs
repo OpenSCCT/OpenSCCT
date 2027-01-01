@@ -70,7 +70,7 @@ public sealed class Ps2EditionTests
     }
 
     // Only the ISO directory, config and a minimal ELF header. No retail bytes.
-    private static string WriteIso(TempDir dir, string name, string bootName)
+    internal static string WriteIso(TempDir dir, string name, string bootName)
     {
         const int sector = 2048;
         byte[] iso = new byte[21 * sector];

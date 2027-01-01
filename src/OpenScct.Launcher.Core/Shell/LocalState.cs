@@ -29,7 +29,7 @@ internal sealed record LocalState
 
     public SemVersion? GamePrevious { get; init; }
 
-    /// <summary>A version is recorded as installed, and its program is missing.</summary>
+    /// <summary>A version is recorded as installed, and program files of it are missing.</summary>
     public bool GameDamaged { get; init; }
 
     public GameFilesStatus Files { get; init; } = new(GameFilesSource.None, null, null, null, null, null);
@@ -73,7 +73,7 @@ internal sealed record LocalState
             Game = game,
             GamePending = shell.Store.Pending(),
             GamePrevious = shell.Store.Previous(),
-            GameDamaged = game is null && !string.IsNullOrEmpty(shell.Store.LoadManifest().Current),
+            GameDamaged = game is null ? !string.IsNullOrEmpty(shell.Store.LoadManifest().Current) : shell.Store.IsDamaged(game),
             Files = shell.Content.Status(shell.Index),
             Editor = editor,
             EditorDamaged = shell.Platform.IsWindows && shell.Editor.Damaged,

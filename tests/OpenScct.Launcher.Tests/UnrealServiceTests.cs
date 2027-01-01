@@ -808,7 +808,7 @@ public sealed class UnrealServiceTests
     }
 
     /// <summary>A complete generation built with the installed Unreal edition's converter.</summary>
-    private static string SteamFiles(LauncherLayout layout)
+    internal static string SteamFiles(LauncherLayout layout)
     {
         string id = Guid.NewGuid().ToString("N");
         string directory = Path.Combine(layout.Unreal, "content");
@@ -840,7 +840,7 @@ public sealed class UnrealServiceTests
     });
 
     /// <summary>A packaged build: one "OpenSCCT Unreal" folder with the starter, the Shipping exe and big.bin = old.bin.</summary>
-    private static byte[] Zip(string version, bool paks = false)
+    internal static byte[] Zip(string version, bool paks = false)
     {
         using var memory = new MemoryStream();
         using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
@@ -910,7 +910,7 @@ public sealed class UnrealServiceTests
     /// A GitHub repository of Unreal releases: version releases with their ZIP, checksums, launcher.json and file list,
     /// and the store release, optionally reachable by its tag only (older than the first page).
     /// </summary>
-    private sealed class FakeGitHub
+    internal sealed class FakeGitHub
     {
         private readonly List<(ReleaseInfo Release, bool InFeed)> _releases = [];
         private long _nextId = 1;

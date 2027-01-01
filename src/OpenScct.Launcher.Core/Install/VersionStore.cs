@@ -227,6 +227,17 @@ public sealed class VersionStore
     public bool IsInstalled(SemVersion version) => !IsLink(DirOf(version)) && File.Exists(ExePath(version));
 
     /// <summary>
+    /// The exe of a version is there and files it cannot start without are not, such as after a virus scanner. Only known for
+    /// a published build, which carries a record of itself.
+    /// </summary>
+    public bool IsDamaged(SemVersion version)
+    {
+        string folder = DirOf(version);
+        return File.Exists(Path.Combine(folder, "openscct-build.json")) && (!File.Exists(Path.Combine(folder, "OpenSCCT.pck"))
+            || !Directory.EnumerateDirectories(folder, "data_OpenScctGame_*").Any(d => File.Exists(Path.Combine(d, "OpenScct.Game.dll"))));
+    }
+
+    /// <summary>
     /// Extracts a downloaded build into its own folder next to the others. The zip is unpacked into a staging
     /// folder first and renamed into place in one step, so a version folder is either complete or absent.
     /// A zip with one top-level folder around the build is accepted. The new version is not made current here.

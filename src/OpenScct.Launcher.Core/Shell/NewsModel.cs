@@ -71,8 +71,8 @@ internal sealed class NewsModel(ShellContext shell)
     {
         (ReleaseFeed? feed, SemVersion? installed, bool previews) = product switch
         {
-            LauncherProduct.Editor => (shell.EditorCheck?.Feed, shell.Local.Editor?.Version, shell.Settings.EditorIncludePrereleases),
-            LauncherProduct.Unreal => (shell.UnrealCheck?.Feed, shell.Local.Unreal?.Version, shell.Settings.UnrealIncludePrereleases),
+            LauncherProduct.Editor => (shell.EditorCheck?.Feed, shell.Local.Editor?.Version, shell.Settings.IncludePrereleases),
+            LauncherProduct.Unreal => (shell.UnrealCheck?.Feed, shell.Local.Unreal?.Version, shell.Settings.IncludePrereleases),
             _ => (shell.GameCheck?.Feed, shell.Local.Game, shell.Settings.IncludePrereleases),
         };
         IReadOnlyList<ReleaseInfo> releases = feed?.Releases ?? _known.GetValueOrDefault(product, []);

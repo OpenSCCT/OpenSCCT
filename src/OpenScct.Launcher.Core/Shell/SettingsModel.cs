@@ -105,6 +105,7 @@ internal sealed class SettingsModel(ShellContext shell, GameFlow game, EditorFlo
         {
             new ActionRow("Open the game folder", null, new UiAction(Wording.Open, () => shell.OpenFolder(shell.Layout.Versions), Icon: ActionIcon.Open)),
             new ActionRow("Settings and saves", "The game’s own folder", new UiAction(Wording.Open, () => shell.OpenFolder(shell.GameUserData), Icon: ActionIcon.Open)),
+            new ActionRow("Check and repair the game", "Replaces damaged program files", new UiAction("Repair", game.Repair, Enabled: (installed || local.GameDamaged) && free)),
             new ActionRow("Download game files again", "When maps, characters or sounds are damaged", new UiAction("Download", game.DownloadAgain, Enabled: installed && free)),
             new ActionRow("Build game files from your Steam copy", "Instead of the download", new UiAction("Build", () => shell.Run(BuildAsync), Enabled: installed && free)),
             new ActionRow("Steam copy of Chaos Theory", local.SteamSource ?? "Not found", new UiAction("Choose", () => shell.Run(steam.ChooseAsync))),

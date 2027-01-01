@@ -36,6 +36,7 @@ internal static class Problems
         UnauthorizedAccessException => "Access to a file was denied. Close programs that may use it, then try again.",
         FileNotFoundException or DirectoryNotFoundException => "A file is missing.",
         IOException when (problem.HResult & 0xffff) is 32 or 33 => "Another program is using a file. Close it, then try again.",
+        EndOfStreamException => "A file is not complete.",
         IOException => "A file could not be read or written.",
         InvalidDataException or JsonException => "A downloaded file could not be read.",
         Win32Exception { NativeErrorCode: 1223 } => "The Windows permission prompt was declined.",

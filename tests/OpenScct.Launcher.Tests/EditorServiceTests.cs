@@ -20,10 +20,10 @@ namespace OpenScct.Launcher.Tests;
 
 public sealed partial class EditorServiceTests
 {
-    private const string Version = "0.2.54";
+    internal const string Version = "0.2.54";
     private static readonly SemVersion V = SemVersion.Parse(Version);
 
-    private sealed class ReleaseFixture
+    internal sealed class ReleaseFixture
     {
         public Dictionary<string, byte[]> Assets { get; } = [];
         public ReleaseInfo Release { get; }
@@ -85,7 +85,7 @@ public sealed partial class EditorServiceTests
         return output.ToArray();
     }
 
-    private static string Prerequisites(LauncherLayout layout)
+    internal static string Prerequisites(LauncherLayout layout)
     {
         string game = layout.VersionDir("0.8.166");
         Directory.CreateDirectory(game);

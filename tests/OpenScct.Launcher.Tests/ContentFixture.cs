@@ -22,10 +22,10 @@ internal sealed class ContentFixture : IDisposable
     private readonly Dictionary<string, byte[]> _archives = [];
     private readonly Dictionary<string, string> _versions = [];
 
-    public ContentFixture()
+    public ContentFixture(LauncherPlatform? platform = null)
     {
         Dir = new TempDir();
-        Layout = new LauncherLayout(Dir.Combine("root"));
+        Layout = platform is null ? new LauncherLayout(Dir.Combine("root")) : new LauncherLayout(Dir.Combine("root"), platform);
         Handler = new FakeHandler(Respond);
         Http = new HttpClient(Handler);
         Packs = Open(Layout.Packs, Http);
@@ -110,7 +110,7 @@ internal sealed class ContentFixture : IDisposable
         }
     }
 
-    private HttpResponseMessage Respond(HttpRequestMessage request)
+    internal HttpResponseMessage Respond(HttpRequestMessage request)
     {
         string url = request.RequestUri!.ToString();
         string name = url.Split('/')[^2];
