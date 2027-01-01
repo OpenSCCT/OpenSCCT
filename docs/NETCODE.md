@@ -318,8 +318,12 @@ that runs a little fast never runs dry) and holds at most 12 ticks above the lat
 
 **Control calls ride along twice** (`NetConnection.RepeatReliable`). A command waits for the reliable calls before it, so a
 lost call used to hold all input for a round trip. Unacknowledged reliable bunches of the controller's channel of
-up to 64 bytes go out again in each of the next two packets (96 bytes a packet at most) under the same channel
-sequence. The receiver already drops duplicates by it, so the wire format is unchanged.
+up to 128 bytes go out again in each of the next two packets (256 bytes a packet at most) under the same channel
+sequence. The receiver already drops duplicates by it, so the wire format is unchanged. An idle player otherwise sends
+every third tick. While copies go out, their commands go out every tick too, since a call waits for the command it came with.
+The server does the same for its calls to a player (`RepeatReliableForPlayer`): first the calls of their own controller,
+then those of pawns within 1,500 uu. It does so only with budget left. Under steady rifle fire the copies cost the
+victim 0.9 KB/s and the shooter 0.3 KB/s (`ServerCallRepeatTests`).
 
 **What the server takes on the owner's word** (`MoveTrust`, OpenSCCT deviation). A big move may put the server's pawn at the
 reported place because its actions explain a small difference. The original takes any place within 100 uu each time.
@@ -486,13 +490,16 @@ another string. The server relays late sounds/effects again after input callback
 so actions emitted in those callbacks are not cleared before their relay sees them.
 
 `PresentationClock` varies delay with observed lateness and changes playback speed rather than rewinding displayed
-time. The supported range is two to six simulation ticks (33–100 ms); current 30 Hz pawn snapshots use a four-tick
-minimum, and Stock's 20 Hz preset uses six. Movement and channel phase sample the same displayed server time.
+time. The supported range is two to ten simulation ticks (33–167 ms); current 30 Hz pawn snapshots use a four-tick
+minimum, and Stock's 20 Hz preset uses six. Lateness is the spread between the earliest and the latest packets of the
+last 120, without the outer twentieth at either end. A steady link therefore stays at the minimum. The delay changes by
+one tick in eight. When late data corrects a guessed place, the difference fades out over six ticks (`CorrectionFade`).
+It is 6 uu at most, half the radius of a chest, because the server tests shots against the true place. Movement and channel phase sample the same displayed server time.
 Extrapolation stops after 100 ms, including animation phase; then the proxy holds safely. Displayed time stops there
 as well. It does not have to stand still after a server stall for as long as the stall lasted. A channel whose frame the
 walk blender sets each tick (rate 0) extrapolates at the pace of its last two samples, as the body does by its velocity. No proxy root physics,
 gameplay notifies, damage or interactions run during presentation. Rewind uses the actual displayed time and is
-cleared by pawn lifetime resets and teleports; the default ceiling is now 200 ms. The rendered client reports its
+cleared by pawn lifetime resets and teleports; the default ceiling is 300 ms. The rendered client reports its
 frame interpolation fraction, so a shot uses the last displayed frame's time even if simulation catches up through
 several ticks before the next draw. Headless clients use the current presentation simulation time.
 
@@ -571,7 +578,7 @@ learned presentation delay, about 3 ticks either side, more under jitter, loss a
 Rewind validation and its ceiling use the host's world tick even when a shot is dispatched inside a movement
 command. That command's input tick belongs to the joining client and cannot be compared with server snapshot times.
 Shots of the host's own authority-side code and bots on the server have no view time and see the live pose.
-The setting: `ServerSettings.LagCompensation` and `LagCompensationCeilingMs` (modern default 200 for the network's part, range 0 to 500; up to 100 ms of presentation delay come on top), changed at run
+The setting: `ServerSettings.LagCompensation` and `LagCompensationCeilingMs` (modern default 300 for the network's part, range 0 to 500; the presentation delay comes on top, 100 ms or up to 167 ms on a link with jitter; what lies above 200 also needs a measured round trip that long), changed at run
 time through `ServerHost.LagCompensation` (`Enabled`, `CeilingMs`, `Command`); online sessions keep it across rounds
 (`OnlineServerSettings`, console and chat commands: docs/ONLINE.md "Lag compensation").
 Offline listen matches accept the same `!lagcomp` commands in match chat. `!lagcomp` reports the current setting,
@@ -615,9 +622,14 @@ pawn's identity captured when queued. The server discards requests from an earli
 targetless self-damage and dying-velocity calls, before dispatch or lag compensation. A missing/deleted
 reference cannot stand in for an unpossessed sender. Pending outgoing calls also expire on possession change.
 
-The authority cancels a pending reload when the weapon is no longer usable. Shotgun reload completion
+The owner's reload can end a few ticks before the server's. A shot that comes up to 6 ticks early finishes the
+server's reload and counts. The next reload then starts from the full time, so nothing is saved up. An earlier shot is
+refused and counted (`CombatShotReload`). The authority cancels a pending reload when the weapon is no longer usable. Shotgun reload completion
 uses the authored shell notify and frame-39 skip, matching the owner's shortened animation; it does not
 replay the owner's reload sound or action merely to update server ammunition.
+
+A panel hack counts when the server's own timer ends (`SwitchHackRules.UseTimer`). The owner then hears of it, and the
+answer finds no session and does nothing. In the original it counts with that answer, a round trip later.
 
 `NetDriver.ProcessRemoteFunction(actor, name, args)` is `AActor::ProcessRemoteFunction`: static, standalone
 and dying actors run locally; a non-simulated, non-native call on a proxy is swallowed; a net function whose

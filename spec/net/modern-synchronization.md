@@ -7,7 +7,7 @@ OpenSCCT additions, estimated design. The decoded rules remain in move-protocol.
 1. Both rate presets use per-connection budgets. Gameplay simulation is fixed at 60 Hz.
 2. A pawn snapshot is explicit evidence for that pawn at its source server tick. Silence or another actor's packet
    is not evidence of unchanged movement. Reject stale states before updating the latest authoritative values.
-3. Presentation time is monotonic within a session. Adapt the buffer between two and six simulation ticks from
+3. Presentation time is monotonic within a session. Adapt the buffer between two and ten simulation ticks from
    observed packet lateness; change playback speed rather than jumping time. Extrapolate at most six ticks.
    Display time itself never passes the newest server tick by more than that.
 4. Pose records carry a server tick and reset identity. Complete channel records initialize a newly relevant pawn;
@@ -70,7 +70,7 @@ OpenSCCT additions, estimated design. The decoded rules remain in move-protocol.
    world clocks, pending completion fences and acknowledgements remain available, and new round possession resets
    the bounded command history. This does not relax validation during an active round.
 6. A teleport clears interpolation and rewind history. A reset cannot be interpolated into an earlier lifetime.
-7. Hit rewind defaults to 200 ms for the network plus up to 100 ms of presentation delay (`lag-compensation.md`). Invalid or future view times cannot select a historical pose. The recorded
+7. Hit rewind defaults to 300 ms for the network plus 100 to 167 ms of presentation delay (`lag-compensation.md`). Invalid or future view times cannot select a historical pose. The recorded
    history and the configured ceiling bound valid rewinds.
 8. Simulated links can vary by directed endpoint pair. Burst loss and asymmetric conditions are deterministic,
    use the injected clock and seeded random stream, and preserve the existing symmetric profile semantics.

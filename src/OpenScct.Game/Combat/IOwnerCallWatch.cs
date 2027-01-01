@@ -15,6 +15,7 @@ public enum OwnerCheck
     ShotBurst,
     ShotNumber,
     ShotHolstered,
+    ShotReload,
     ShotBattery,
     ShotMuzzle,
     WeaponSound,

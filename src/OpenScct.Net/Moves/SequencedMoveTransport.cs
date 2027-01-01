@@ -287,8 +287,8 @@ public sealed class SequencedMoveTransport : IMoveTransport
     {
         if (_driver.IsServer || Channel is not { } channel || !channel.Connection.IsNetReady) return;
         // A lost control call holds every command behind it for a round trip. Repeat the call in the next two packets,
-        // so one lost packet costs a tick.
-        channel.Connection.RepeatReliable(channel);
+        // so one lost packet costs a tick. The commands go with it, or an idle player's would still wait.
+        bool repeated = channel.Connection.RepeatReliable(channel);
         if (_sent <= _acknowledged) return;
         Command latest = _ring[Slot(_sent)];
         long tick = HostTick;
@@ -296,7 +296,7 @@ public sealed class SequencedMoveTransport : IMoveTransport
         bool recovering = tick - _ring[Slot(_acknowledged + 1)].InputTick > normalAckTicks;
         bool active = latest.Kind == 3 || !_pawn.Velocity.IsZero() || !latest.Move.InAccel.IsZero() ||
             MovePacking.DiversJump((byte)latest.Move.iDiversInfos) || latest.Move.View != _lastTransmitView ||
-            latest.CompletedReliable != _lastTransmitReliable || recovering;
+            latest.CompletedReliable != _lastTransmitReliable || repeated || recovering;
         // Bundle three unchanged idle ticks instead of sending empty 60 Hz packets. Movement, aim and action changes go
         // at once.
         if (!active && _lastTransmitTick >= 0 && tick - _lastTransmitTick < 3) return;

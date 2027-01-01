@@ -16,6 +16,7 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
 {
     public const int History = 128;
     public const int TransitionCapacity = 512;
+    private const int MaxExtrapolationTicks = 6;
     private const int PhaseRecoveryTicks = 4;
     private const string Snapshot = "SvmPawnSnapshot";
     private const string Animation = "SvmPawnAnimation";
@@ -215,6 +216,7 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         public bool Ready;
         public bool StateGapActive;
         public readonly ProxyMotion Motion = new();
+        public readonly CorrectionFade Fade = new();
         public readonly Frame[] Frames = new Frame[History];
         public readonly ChannelHistory[] Channels = new ChannelHistory[PawnAnimation.ChannelCount];
         public readonly Transition[]? Transitions;
@@ -233,7 +235,7 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
         public void Reset(uint epoch)
         {
             // A body already on screen stays there in its last pose: the stream of a starved viewer starts again often.
-            Epoch = epoch; Newest = UnseenTick = -1; Waited = 0; StateGapActive = false; Motion.Reset();
+            Epoch = epoch; Newest = UnseenTick = -1; Waited = 0; StateGapActive = false; Motion.Reset(); Fade.Reset();
             foreach (Frame f in Frames) f.Tick = -1;
             foreach (ChannelHistory c in Channels) c.Reset();
             TransitionSequence = 0; StateSequence = 0; Array.Clear(Revisions); Array.Clear(LastPose);
@@ -868,7 +870,8 @@ public sealed partial class PawnStateReplication : INetworkPawnPose, IPawnAnimat
                 t.Ready = t.Frames[i].Tick >= 0 && t.Frames[i].Tick * NetTimeline.Fraction <= RenderTimeFixed && Described(t, t.Frames[i], any);
         }
         pawn.NetworkPoseReady = t.Ready;
-        t.Motion.Sample(RenderTimeFixed, 6, out ProxyState motion);
+        t.Motion.Sample(RenderTimeFixed, MaxExtrapolationTicks, out ProxyState motion);
+        motion.Location += t.Fade.Next(t.Motion, RenderTimeFixed, MaxExtrapolationTicks, motion.Location);
         // Interpolate the mesh anchor, then rebuild the cylinder centre from the displayed stance. Interpolating the
         // centre while PrePivot switches makes crouch transitions sink or float.
         motion.Location -= f.PrePivot;

@@ -62,6 +62,44 @@ public sealed class PrimaryAmmoAuthorityTests
     }
 
     [Fact]
+    public void AShotEndsTheReloadOnlyInItsLastTicksAndTheReloadStillTakesItsFullTime()
+    {
+        var scene = new CombatScene(ENetMode.NM_ListenServer);
+        var (pc, pawn) = scene.Player(false, new FVector(0, 0, 100));
+        var gun = scene.Give(new SWeaponDefense(), pawn);
+        gun.GiveTo(pawn);
+        pc.Player = new SimNetConnection();
+        int shots = 0;
+        void Shoot() => pc.ReceiveCombatCall(new CombatCall(new Name("ServerFireWeapon")) 
+            { Target = gun, Int2 = ++shots, Float1 = scene.Level.WorldTimeSeconds }, true);
+        void Step(int ticks)
+        {
+            for (int i = 0; i < ticks; i++) scene.World.Step();
+        }
+
+        Shoot();
+        int ammo = gun.Ammo;
+        int reload = SvmMath.Round(OpenScct.Game.Equipment.ViewModelClips.DataOf(gun.AFirstReloSt).Seconds(1f) * Sim.Hz);
+        gun.RequestCarriedReload();
+        Step(reload - 10);
+        Shoot();
+        Assert.Equal(ammo, gun.Ammo);
+
+        Step(5);
+        Shoot();
+        Assert.Equal((gun.ClipMaxAmmo - 1, ammo - 1), (gun.ClipAmmo, gun.Ammo));
+
+        // The next reload starts where this one would have ended, 5 ticks from here.
+        gun.RequestCarriedReload();
+        Step(reload - 3);
+        Assert.Equal((gun.ClipMaxAmmo - 1, ammo - 1), (gun.ClipAmmo, gun.Ammo));
+        Shoot();
+        Assert.Equal(ammo - 1, gun.Ammo);
+        Step(9);
+        Assert.Equal((gun.ClipMaxAmmo, ammo - 1), (gun.ClipAmmo, gun.Ammo));
+    }
+
+    [Fact]
     public void DelayedLegalShotsAreNotMistakenForAnInstantFireBurst()
     {
         var scene = new CombatScene(ENetMode.NM_ListenServer);
