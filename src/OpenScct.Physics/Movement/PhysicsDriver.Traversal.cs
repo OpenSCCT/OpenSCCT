@@ -1277,6 +1277,7 @@ public sealed partial class PhysicsDriver
     [PortOf("eng:APawn::physLedge", Spec = "spec/native/physics-traversal.md#physledgedt-9")]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-traversal.md physLedge rules 1 to 9; ANSWERS-physics 13")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10ac9400: the corner search uses the input as the player gave it, and compares the two GEs it finds with each other, not with the held line; to a pipe 46 aside and 16 forward")]
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the hold in a joint (OnHeldLedge)")]
     public void physLedge(Pawn Pawn, float dt)
     {
         NotNull(Pawn);
@@ -1483,8 +1484,7 @@ public sealed partial class PhysicsDriver
             sb.m_CurrentArmsZone = sb.m_LedgeGrabArmsZone;
             sb.m_CurrentArmsRadius = sb.m_LedgeGrabArmsRadius;
             FindArmsGE(p, out GERecord? best, out GERecord? second);
-            // OpenSCCT: where a pipe or two more ledges meet a ledge's end, the held one can be third nearest. Keep it.
-            if (!ContainsHands(best, c1) && !ContainsHands(second, c1) && !(GEs.RoundClimber && InsideSegment(c1, sb.ZipP1, sb.ZipP2)))
+            if (!ContainsHands(best, c1) && !ContainsHands(second, c1) && !OnHeldLedge(sb, c, c1))
             {
                 pc.eventNoGE();
                 return;
@@ -1514,6 +1514,23 @@ public sealed partial class PhysicsDriver
     }
 
     private static bool ContainsHands(GERecord? ge, FVector c) => ge is { Kind: GEKind.LG } && InsideSegment(c, ge.P0, ge.P1);
+
+    /// <summary>
+    /// Whether the hands are on the held line with a ledge under them, by the search just made. OpenSCCT: they can be in
+    /// the gap of up to 2 at a joint. Where a pipe or more ledges meet, the held one can also be third nearest.
+    /// </summary>
+    private bool OnHeldLedge(ISBasePawnPhysics sb, FVector hands, FVector next)
+    {
+        if (!InsideSegment(next, sb.ZipP1, sb.ZipP2)) return false;
+        if (GEs.RoundClimber) return true;
+        foreach (GEHit found in _geHits)
+        {
+            GERecord ge = found.GE;
+            if (ge.Kind == GEKind.LG && FVector.Dist(GEIndex.ClosestPointOnSegment(ge.P0, ge.P1, hands, out _), hands) <= K.Traversal.LedgeSharedEnd) return true;
+        }
+
+        return false;
+    }
 
     // A low waist ledge can put the authored hold below the floor (MoonD GE531). Keep the cylinder above the floor, or
     // the downward snap aborts the climb before AnimEnd. The entry test uses the same raised hold.

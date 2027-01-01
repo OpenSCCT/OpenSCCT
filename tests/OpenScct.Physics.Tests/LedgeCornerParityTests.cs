@@ -245,4 +245,17 @@ public sealed class LedgeCornerParityTests
         scene.Step(1);
         Assert.Equal(takesIt ? 1 : 0, ((TestController)pawn.Controller!).TopPipes);
     }
+
+    /// <summary>The hands can rest in the small gap between two joined ledges.</summary>
+    [Fact]
+    public void ASpyKeepsHisHoldInTheGapOfAJoint()
+    {
+        GERecord left = GE(0, GEKind.LG, V(-300f, 0f, 224f), V(0f, 0f, 224f)), right = GE(1, GEKind.LG, V(1.8f, 0f, 224f), V(300f, 0f, 224f));
+        Scene scene = Scene.Create(Floor().Build(), ges: [left, right]);
+        TestSBasePawn pawn = Hang(scene, left, 0.9f);
+        pawn.ZipP2 = right.P1;
+        scene.Step(30);
+        Assert.Equal(0, ((TestController)pawn.Controller!).NoGEs);
+        Assert.InRange(pawn.Location.X, 0.8f, 1f);
+    }
 }

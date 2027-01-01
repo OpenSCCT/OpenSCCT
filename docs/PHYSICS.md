@@ -401,6 +401,14 @@ clip's step frames (spec/native/ANSWERS-fidelity.md).
 `SetZipSpeed` / `UnZipSpeed` / `CanUnZipSpeed`: the (CrouchRadius, ZipHeight 45) cylinder keeping the top
 (Location up by H - 45, PrePivot down by it, ZoneConfig 2), and back (a FarMoveActor test for CanUnZipSpeed).
 
+OpenSCCT differs from the original on a ledge where the original drops or refuses the spy at a place he can hold. None
+of these opens a new place:
+
+- Hands in the gap of up to 2 at a joint still hold, also where a pipe is the second GE.
+
+`LedgeReliabilitySweepTests` counts falls, refused grabs and stuck places on converted maps and lists every place the
+hands reach. Set `SVM_REACH_MAPS` to run it, and compare the reports of two versions.
+
 ## GE natives (decoded)
 
 - **Elements**: Distance to the segment P1-P2; ClosestPoint directions (LG, FENCE, HOH horizontal P1 - P2;
