@@ -33,7 +33,7 @@ public sealed record CommunityBuildContext(BuilderTool Tool, string SteamVersusF
                 File.Exists(python) && File.Exists(Path.Combine(module, "svmbuild", "__main__.py")))
                 return new CommunityBuildContext(new BuilderTool(python, module), source, root);
         }
-        throw new InvalidOperationException("Install or repair the current Godot game or Editor to restore the Steam map builder.");
+        throw new InvalidOperationException("The tool that builds maps is missing. Update OpenSCCT or the Editor, then try again.");
     }
 
     private static IEnumerable<string?> ToolDirectories(string launcher, string? explicitDirectory)

@@ -34,7 +34,7 @@ internal static class ContentSpace
         }
     }
 
-    private static string Mb(long bytes) => Math.Ceiling(bytes / (1024.0 * 1024.0)).ToString("N0") + " MB";
+    private static string Mb(long bytes) => ByteSize.WholeMb(Math.Ceiling(bytes / ByteSize.Megabyte) * ByteSize.Megabyte);
 
     private static long? Free(string folder)
     {

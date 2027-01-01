@@ -17,7 +17,7 @@ public static class SteamBuildTools
         string marker = Path.Combine(root, "steam-builder-v1");
         if (!File.Exists(marker) || !File.Exists(python) || !File.Exists(Path.Combine(root, "repo", "content", "svmbuild", "__main__.py"))
             || (await File.ReadAllTextAsync(marker, cancel).ConfigureAwait(false)).Trim() != layout.Platform.RuntimeIdentifier)
-            throw new InvalidOperationException("Update or repair the Godot game to install its Steam content builder.");
+            throw new InvalidOperationException("The tool that builds game files is missing. Update OpenSCCT, or remove the game and install it again.");
         if (layout.Platform.IsLinux && OperatingSystem.IsLinux() && !File.GetUnixFileMode(python).HasFlag(UnixFileMode.UserExecute))
             layout.Platform.MakeExecutable(python);
         return root;

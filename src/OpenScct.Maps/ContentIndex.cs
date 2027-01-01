@@ -86,6 +86,9 @@ public sealed record ContentMap
 
     public SteamMapRecipe? SteamRecipe { get; init; }
 
+    /// <summary>The oldest OpenSCCT that can play the map (<c>minimumGame</c>), or empty. Older readers ignore it.</summary>
+    public string MinimumGame { get; init; } = string.Empty;
+
     /// <summary>The map has a download in the catalogue, or a recipe that builds it from the player's own install.</summary>
     public bool CanDistribute => SteamRecipe is { } recipe
         ? recipe.Code == Code && Full is null && Sim is null && ContentHash.Length == 16 && ContentHash.All(char.IsAsciiHexDigit)
@@ -335,6 +338,7 @@ public sealed record ContentIndex
                         ManifestSha256 = Str(m, "manifestSha256").ToLowerInvariant(),
                         Requires = requires,
                         SteamRecipe = recipe,
+                        MinimumGame = Str(m, "minimumGame"),
                         Full = full,
                         Sim = Download(m, "sim", downloadOrigin) ?? full,
                         BotNavigation = ReadBotNavigation(m, contentHash, downloadOrigin),

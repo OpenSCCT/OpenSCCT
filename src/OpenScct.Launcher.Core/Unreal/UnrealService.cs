@@ -67,7 +67,6 @@ public sealed class UnrealService
     private string? _contentRoot;
     private readonly LauncherLayout _layout;
     private readonly LauncherLayout _install;
-    private readonly HttpClient _http;
     private readonly VersionStore _store;
     private readonly GitHubReleaseClient _github;
     private readonly UpdateService _updates;
@@ -75,17 +74,17 @@ public sealed class UnrealService
     /// <param name="layout">The main launcher layout; the build goes in its <see cref="LauncherLayout.Unreal"/> folder.</param>
     /// <param name="http">The shared client; no GitHub token is ever used.</param>
     /// <param name="repository">"owner/name" of the releases; null or invalid means <see cref="DefaultRepository"/>.</param>
-    public UnrealService(LauncherLayout layout, HttpClient http, string? repository = null)
+    /// <param name="limit">Shared with the other products' release lists.</param>
+    public UnrealService(LauncherLayout layout, HttpClient http, string? repository = null, GitHubRateLimit? limit = null, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(http);
         _layout = layout;
-        _http = http;
         Repository = IsValidRepository(repository) ? repository!.Trim() : DefaultRepository;
         string[] parts = Repository.Split('/');
         _install = new LauncherLayout(layout.Unreal, LauncherPlatform.UnrealWindowsX64);
         _store = new VersionStore(_install);
-        _github = new GitHubReleaseClient(http, new ReleaseSource(parts[0], parts[1], null), _install.Cache);
+        _github = new GitHubReleaseClient(http, new ReleaseSource(parts[0], parts[1], null), _install.Cache, time, limit);
         _updates = new UpdateService(_install, _store, _github, http, new Probe(this), ReleaseNames.Unreal);
     }
 
@@ -107,6 +106,15 @@ public sealed class UnrealService
         get => _updates.FreeSpaceProbe;
         set => _updates.FreeSpaceProbe = value;
     }
+
+    /// <summary>Fetches every asset. Tests replace it with one that does not wait.</summary>
+    internal ResumableDownloader Downloader { get => _updates.Downloader; set => _updates.Downloader = value; }
+
+    /// <summary>The releases of the last answer, without asking GitHub.</summary>
+    public IReadOnlyList<ReleaseInfo> KnownReleases() => _github.KnownReleases();
+
+    /// <summary>A version is recorded as installed, and its folder is missing or cannot be read.</summary>
+    public bool Broken => _store.LoadManifest().Current is not null && Installed() is null;
 
     /// <summary>The "owner/name" repository the releases come from.</summary>
     public string Repository { get; }
@@ -449,33 +457,8 @@ public sealed class UnrealService
         }
     }
 
-    private async Task<string> SmallAssetAsync(ReleaseAsset asset, CancellationToken cancel)
-    {
-        const string tooLarge = $"The {UnrealService.DisplayName} release information is too large to be read.";
-        using HttpRequestMessage request = _github.CreateAssetRequest(asset);
-        using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        if (response.Content.Headers.ContentLength > MaxMetadataBytes)
-        {
-            throw new UpdateRejectedException(tooLarge);
-        }
-
-        await using Stream input = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
-        using var memory = new MemoryStream();
-        byte[] buffer = new byte[4096];
-        int count;
-        while ((count = await input.ReadAsync(buffer, cancel).ConfigureAwait(false)) > 0)
-        {
-            if (memory.Length + count > MaxMetadataBytes)
-            {
-                throw new UpdateRejectedException(tooLarge);
-            }
-
-            memory.Write(buffer, 0, count);
-        }
-
-        return Encoding.UTF8.GetString(memory.ToArray());
-    }
+    private Task<string> SmallAssetAsync(ReleaseAsset asset, CancellationToken cancel) =>
+        _updates.Downloader.GetTextAsync(() => _github.CreateAssetRequest(asset), MaxMetadataBytes, cancel);
 
     /// <summary>Makes a pending version current when no Unreal game runs. True when it switched.</summary>
     public bool FinishPendingSwitch() => _updates.TryFinishPending() == InstallOutcome.Activated;

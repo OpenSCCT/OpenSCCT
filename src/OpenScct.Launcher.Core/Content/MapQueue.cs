@@ -95,6 +95,9 @@ public sealed class MapQueue
     /// <summary>Test hook: the free bytes of a path's drive.</summary>
     internal Func<string, long?>? FreeSpaceOverride { get; set; }
 
+    /// <summary>Turns the reason of a failed map into words for the player.</summary>
+    internal Func<Exception, string> Describe { get; init; } = ex => ex.Message;
+
     public bool Running { get { lock (_gate) return _running; } }
 
     /// <summary>The queue now: the map being installed, the waiting and the failed ones.</summary>
@@ -201,11 +204,11 @@ public sealed class MapQueue
                     if (ContentStore.IsConnectionLost(ex) || ex is OperationCanceledException)
                     {
                         Keep(item, null);
-                        (end, problem) = (MapQueueEnd.Offline, ex.Message);
+                        (end, problem) = (MapQueueEnd.Offline, Describe(ex));
                         break;
                     }
 
-                    Keep(item, ex.Message); // This map only: the others still come.
+                    Keep(item, Describe(ex)); // This map only: the others still come.
                 }
             }
         }

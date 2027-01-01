@@ -412,7 +412,7 @@ public sealed class GodotSteamContent(LauncherLayout layout)
     private FileStream AcquireBuildLock()
     {
         try { return new FileStream(Path.Combine(layout.Content, "steam-build.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-        catch (IOException ex) { throw new IOException("Could not prepare the Godot game files. Another launcher may already be preparing them.", ex); }
+        catch (IOException ex) { throw new IOException("The game files could not be prepared. Another launcher may already be preparing them.", ex); }
     }
 
     /// <summary>A game, the Editor, its tools or a server on this PC may read any generation.</summary>

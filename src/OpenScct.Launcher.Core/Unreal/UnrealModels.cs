@@ -18,7 +18,11 @@ public sealed record UnrealInstallation(SemVersion Version, string Folder, strin
 /// The answer of an update check. <see cref="Latest"/> is null when no compatible release is published (the repository
 /// may not exist yet); <see cref="ReleaseFeed.Problem"/> is then null too, unless GitHub could not be asked.
 /// </summary>
-public sealed record UnrealCheck(ReleaseFeed Feed, VersionedRelease? Latest, UnrealInstallation? Installed, bool UpdateAvailable);
+public sealed record UnrealCheck(ReleaseFeed Feed, VersionedRelease? Latest, UnrealInstallation? Installed, bool UpdateAvailable)
+{
+    /// <summary>Why there is nothing to install. Offline, that is the connection and not a missing release.</summary>
+    public string NothingToInstall => CheckLine.NothingToInstall(Feed, UnrealService.DisplayName);
+}
 
 /// <summary>An install step for the player, with byte counts while downloading.</summary>
 public sealed record UnrealProgress(string Phase, long Received = 0, long Total = 0, double BytesPerSecond = 0, bool CanCancel = true);

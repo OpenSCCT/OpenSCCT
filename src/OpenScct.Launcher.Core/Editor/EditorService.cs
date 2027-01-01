@@ -28,20 +28,23 @@ public sealed partial class EditorService
     public static readonly SemVersion MinimumSteamEditorVersion = SemVersion.Parse("0.2.54");
     public static bool SupportsSteamContent(SemVersion? version) => version >= MinimumSteamEditorVersion;
     private readonly LauncherLayout _layout;
-    private readonly HttpClient _http;
     private readonly GitHubReleaseClient _github;
-    private readonly ResumableDownloader _downloader;
+    /// <summary>Fetches every asset. Tests replace it with one that does not wait.</summary>
+    internal ResumableDownloader Downloader { get; set; }
     internal Func<string, SemVersion, CancellationToken, Task>? ProbeOverride { get; set; }
     internal Func<string, bool>? RunningOverride { get; set; }
     internal Func<ProcessStartInfo, Task>? RunCliOverride { get; set; }
 
-    public EditorService(LauncherLayout layout, HttpClient http)
+    /// <param name="limit">Shared with the other products' release lists.</param>
+    public EditorService(LauncherLayout layout, HttpClient http, GitHubRateLimit? limit = null, TimeProvider? time = null)
     {
         _layout = layout;
-        _http = http;
-        _github = new GitHubReleaseClient(http, new ReleaseSource(ReleaseSource.DefaultOwner, "OpenSCCT-Editor", null), layout.EditorCache);
-        _downloader = new ResumableDownloader(http);
+        _github = new GitHubReleaseClient(http, new ReleaseSource(ReleaseSource.DefaultOwner, "OpenSCCT-Editor", null), layout.EditorCache, time, limit);
+        Downloader = new ResumableDownloader(http);
     }
+
+    /// <summary>The releases of the last answer, without asking GitHub.</summary>
+    public IReadOnlyList<ReleaseInfo> KnownReleases() => _github.KnownReleases();
 
     public EditorInstallation? Installed()
     {
@@ -195,7 +198,7 @@ public sealed partial class EditorService
         string expected = Checksums.FindExpected(await SmallAssetAsync(offer.Checksum, cancel).ConfigureAwait(false), offer.Archive.Name)
             ?? throw new InvalidDataException("The editor archive has no valid published checksum.");
         string zip = Path.Combine(_layout.EditorDownloads, offer.Archive.Name);
-        await _downloader.DownloadAsync(() => _github.CreateAssetRequest(offer.Archive), zip,
+        await Downloader.DownloadAsync(() => _github.CreateAssetRequest(offer.Archive), zip,
             new(offer.Archive.Id, offer.Archive.Size, offer.Archive.UpdatedAt),
             new InlineProgress<DownloadProgress>(p => progress?.Report(new("Downloading editor", p.Received, p.Total, p.BytesPerSecond))), cancel).ConfigureAwait(false);
         if (!await Checksums.VerifyAsync(zip, expected, cancel).ConfigureAwait(false))
@@ -257,23 +260,8 @@ public sealed partial class EditorService
             throw new InvalidDataException("This editor release does not support this launcher's integration protocol.");
     }
 
-    private async Task<string> SmallAssetAsync(ReleaseAsset asset, CancellationToken cancel)
-    {
-        using HttpRequestMessage request = _github.CreateAssetRequest(asset);
-        using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        if (response.Content.Headers.ContentLength > 65536) throw new InvalidDataException("Editor release metadata is too large.");
-        await using Stream input = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
-        using var memory = new MemoryStream();
-        byte[] buffer = new byte[4096];
-        int count;
-        while ((count = await input.ReadAsync(buffer, cancel).ConfigureAwait(false)) > 0)
-        {
-            if (memory.Length + count > 65536) throw new InvalidDataException("Editor release metadata is too large.");
-            memory.Write(buffer, 0, count);
-        }
-        return System.Text.Encoding.UTF8.GetString(memory.ToArray());
-    }
+    private Task<string> SmallAssetAsync(ReleaseAsset asset, CancellationToken cancel) =>
+        Downloader.GetTextAsync(() => _github.CreateAssetRequest(asset), 65536, cancel);
 
     internal static async Task ExtractAndValidateAsync(string zip, string folder, SemVersion expected, CancellationToken cancel)
     {
