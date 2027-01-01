@@ -51,6 +51,14 @@ public sealed class ReleaseAsset
     [JsonPropertyName("size")]
     public long Size { get; set; }
 
+    /// <summary>"uploaded" once the file is complete; "starter" or "open" while it is still being uploaded.</summary>
+    [JsonPropertyName("state")]
+    public string? State { get; set; }
+
+    /// <summary>Whether the file can be downloaded. A list cached by an older launcher does not say; it is complete then.</summary>
+    [JsonIgnore]
+    public bool IsUploaded => string.IsNullOrEmpty(State) || State == "uploaded";
+
     [JsonPropertyName("updated_at")]
     public DateTimeOffset? UpdatedAt { get; set; }
 
@@ -74,7 +82,7 @@ public enum ReleaseFeedSource
     /// <summary>Fresh from GitHub.</summary>
     Network,
 
-    /// <summary>GitHub answered 304 Not Modified; the cached list is current and the call did not count against the rate limit.</summary>
+    /// <summary>GitHub answered 304 Not Modified; the cached list is current.</summary>
     NotModified,
 
     /// <summary>GitHub could not be reached or refused (offline, rate limited, error); the last cached list is shown.</summary>
