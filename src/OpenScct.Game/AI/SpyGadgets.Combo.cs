@@ -97,7 +97,7 @@ public sealed partial class SpyGadgets
     {
         if (_comboTarget is null || now >= _comboThrowAt) return false;
         StandStill(ref plan);
-        LookAt(_aimPoint, ref plan);
+        plan.LookAt(AiSight.Eye(_bot.Pawn!), _aimPoint);
         return true;
     }
 }

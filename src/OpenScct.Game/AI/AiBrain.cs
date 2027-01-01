@@ -352,15 +352,12 @@ public abstract partial class AiBrain
     /// <summary>Turns the view to <paramref name="point"/>. A planned move keeps its direction.</summary>
     protected void LookAt(FVector point, ref AiPlan plan)
     {
-        FRotator r = (point - AiSight.Eye(Pawn)).Rotation();
         if (plan.Keys.BT_Up != 0 && plan.Yaw is { } moving && plan.MoveYaw is null)
         {
             plan.MoveYaw = moving;
         }
 
-        plan.Yaw = r.Yaw & 0xFFFF;
-        plan.Pitch = r.Pitch;
-        plan.Tolerance = 65536;
+        plan.LookAt(AiSight.Eye(Pawn), point);
     }
 
     /// <summary>Turns the view to a place with nobody in sight: level when close, else down to it.</summary>
@@ -373,18 +370,7 @@ public abstract partial class AiBrain
     }
 
     /// <summary>The yaw error (degrees) between the view and the direction to <paramref name="point"/>.</summary>
-    protected float AimErrorTo(FVector point)
-    {
-        FVector to = point - AiSight.Eye(Pawn);
-        float len = to.Size();
-        if (len < 1f)
-        {
-            return 0f;
-        }
-
-        float cos = (to | Pc.Rotation.Vector()) / len;
-        return SvmMath.Acos(SvmMath.Clamp(cos, -1f, 1f)) * (180f / MathF.PI);
-    }
+    protected float AimErrorTo(FVector point) => AiSight.ErrorTo(Pc, Pawn, point);
 
     /// <summary>True when cover stops a bullet before the target (TraceBone's world pass).</summary>
     protected bool ShotBlocked(FVector target) =>

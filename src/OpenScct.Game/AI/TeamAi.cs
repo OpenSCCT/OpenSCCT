@@ -459,18 +459,8 @@ public sealed partial class TeamAi
         (mate.Location - pawn.Location).SizeSquared() < TeamAiK.BesideRange * TeamAiK.BesideRange;
 
     /// <summary>True when an enemy is believed (over 0.5) within <paramref name="range"/> of a place.</summary>
-    private bool EnemyBelievedNear(FVector at, float range)
-    {
-        foreach (AiContact c in _bot.Memory.Contacts)
-        {
-            if (c.Confidence > 0.5f && (c.Position - at).SizeSquared() < range * range)
-            {
-                return true;
-            }
-        }
+    private bool EnemyBelievedNear(FVector at, float range) => _bot.Memory.BelievesNear(at, range);
 
-        return false;
-    }
     /// <summary>True when the teammate's health on the HUD dropped a moment ago.</summary>
     private bool UnderFire(SBasePawn mate, float now)
     {
@@ -639,7 +629,7 @@ public sealed partial class TeamAi
             return true;
         }
 
-        if (now - _lastUse > 0.4f && AimError(pawn, mate.Location) < 30f && Walking() && ReviveReach(pawn, mate))
+        if (now - _lastUse > 0.4f && AiSight.ErrorTo(Pc, pawn, mate.Location) < 30f && Walking() && ReviveReach(pawn, mate))
         {
             // The walking states act on the rising edge of Use. No stick on that tick, because a merc's Use with
             // forward is the charge.
@@ -1142,24 +1132,8 @@ public sealed partial class TeamAi
 
     private static void LookAt(SBasePawn pawn, FVector point, ref AiPlan plan)
     {
-        FRotator r = (point - AiSight.Eye(pawn)).Rotation();
-        plan.Yaw = r.Yaw & 0xFFFF;
-        plan.Pitch = r.Pitch;
-        plan.Tolerance = 65536;
+        plan.LookAt(AiSight.Eye(pawn), point);
         plan.Crouched = false;
-    }
-
-    private float AimError(SBasePawn pawn, FVector point)
-    {
-        FVector to = point - AiSight.Eye(pawn);
-        float len = to.Size();
-        if (len < 1f)
-        {
-            return 0f;
-        }
-
-        float cos = (to | Pc.Rotation.Vector()) / len;
-        return SvmMath.Acos(SvmMath.Clamp(cos, -1f, 1f)) * (180f / MathF.PI);
     }
 
     /// <summary>The floor under <paramref name="point"/> at the height of <paramref name="standing"/>'s feet.</summary>

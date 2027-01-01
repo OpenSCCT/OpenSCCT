@@ -26,6 +26,15 @@ public struct AiPlan
 
     /// <summary>The stance wanted (true crouched), or null to keep it.</summary>
     public bool? Crouched;
+
+    /// <summary>Turns the view from the eye at <paramref name="from"/> to <paramref name="point"/>, at any view error.</summary>
+    public void LookAt(FVector from, FVector point)
+    {
+        FRotator r = (point - from).Rotation();
+        Yaw = r.Yaw & 0xFFFF;
+        Pitch = r.Pitch;
+        Tolerance = 65536;
+    }
 }
 
 /// <summary>

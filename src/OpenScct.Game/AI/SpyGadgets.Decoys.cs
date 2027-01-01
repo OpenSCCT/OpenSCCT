@@ -395,7 +395,7 @@ public sealed partial class SpyGadgets
             return;
         }
 
-        LookAt(mine.Location, ref plan);
+        plan.LookAt(AiSight.Eye(_bot.Pawn!), mine.Location);
         FVector to = _hackFloor - NavFollower.Feet(spy);
         if (!_pressed && NavFollower.Horizontal(to) > SpyGadgetK.HackStand)
         {

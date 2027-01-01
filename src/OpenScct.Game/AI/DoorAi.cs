@@ -573,7 +573,7 @@ public sealed partial class DoorAi
                 SInterrupteur s = _switch!;
                 plan.Keys = default;
                 plan.Crouched = null;
-                FaceSwitch(pawn, s, ref plan);
+                plan.LookAt(AiSight.Eye(pawn), s.Location);
                 if (s.TriggerInteraction is { bUsable: true } cooling &&
                     (cooling.iReusableTime > 0 && now - cooling.iLastUsedTime < cooling.iReusableTime || Settling(s)))
                 {
@@ -611,7 +611,7 @@ public sealed partial class DoorAi
                 // Holding Use opens the menu (the walking states' DoInteraction).
                 plan.Keys = default;
                 plan.Crouched = null;
-                FaceSwitch(pawn, _switch!, ref plan);
+                plan.LookAt(AiSight.Eye(pawn), _switch!.Location);
                 if (pc.IsInState(NAME_s_MenuInteraction))
                 {
                     Enter(Phase.Menu, now);
@@ -746,14 +746,6 @@ public sealed partial class DoorAi
         }
 
         return null;
-    }
-
-    private void FaceSwitch(SBasePawn pawn, SInterrupteur s, ref AiPlan plan)
-    {
-        FRotator r = (s.Location - AiSight.Eye(pawn)).Rotation();
-        plan.Yaw = r.Yaw & 0xFFFF;
-        plan.Pitch = r.Pitch;
-        plan.Tolerance = 65536;
     }
 
     private void Enter(Phase phase, float now)
