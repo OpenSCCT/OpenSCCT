@@ -629,6 +629,10 @@ public static partial class K
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
         public const float RoundLedgeTurn = 50f;
 
+        /// <summary>The speed round a bend between two ledges, twice the shimmy's.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float RoundLedgeBendSpeed = 160f;
+
         /// <summary>Ledge to pipe: forward, vertical and side windows.</summary>
         public const float LedgePipeForward = 46f;
 

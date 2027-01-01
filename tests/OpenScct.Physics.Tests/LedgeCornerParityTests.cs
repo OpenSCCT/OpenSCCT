@@ -38,4 +38,34 @@ public sealed class LedgeCornerParityTests
         Assert.Equal(1, controller.ChangeLedges);
         Assert.Equal(expectedType, controller.LastChangeLedgeType);
     }
+
+    /// <summary>Ledges that bend or start a little apart, as on the Double Agent maps, lead on for a round climber only.</summary>
+    [Theory]
+    [InlineData(true, 0f, 0f, true)]
+    [InlineData(true, 15f, 0f, true)]
+    [InlineData(true, 10f, 200f, true)]
+    [InlineData(true, 0f, -200f, true)]
+    [InlineData(true, 30f, 0f, false)]      // too far apart
+    [InlineData(false, 0f, 200f, false)]
+    public void ARoundClimberGoesOnToTheLedgeBehindABend(bool round, float apart, float bend, bool goesOn)
+    {
+        GERecord current = GE(0, GEKind.LG, V(-400f, 0f, 224f), V(400f, 0f, 224f));
+        GERecord other = GE(1, GEKind.LG, V(400f + apart, 0f, 224f), V(800f, bend, 224f));
+        Scene scene = Scene.Create(Floor().Build(), ges: [current, other], roundClimber: round);
+        TestSBasePawn pawn = scene.SpawnSpy(V(300f, -39f, 107f), EPhysics.PHYS_Ledge, new TestController(), new FRotator(0, 16384, 0));
+        pawn.ZipP1 = current.P0;
+        pawn.ZipP2 = current.P1;
+        pawn.m_CurrentArmsZone = pawn.m_LedgeGrabArmsZone;
+        pawn.m_CurrentArmsRadius = pawn.m_LedgeGrabArmsRadius;
+
+        for (int i = 0; i < 400; i++)
+        {
+            pawn.Rotation.GetAxes(out _, out FVector right, out _);
+            pawn.Acceleration = right * (right.X > 0f ? 80f : -80f);
+            scene.Step(1);
+        }
+
+        Assert.Equal(goesOn, pawn.Location.X > 500f);
+        Assert.Equal(EPhysics.PHYS_Ledge, pawn.Physics);
+    }
 }

@@ -1392,9 +1392,11 @@ public sealed partial class PhysicsDriver
         // 4. Hold.
         FVector d = n * ((t - loc) | n);
         d.Z = t.Z - loc.Z;
-        if (GEs.RoundClimber && type == 0) d += IntoLedge(c, sb.ZipP1, sb.ZipP2);
+        FVector into = GEs.RoundClimber && type == 0 ? IntoLedge(c, sb.ZipP1, sb.ZipP2) : default;
+        d += into;
         bool floorLimitedWaist = type == 1 && d.Z < 0f && t.Z > c.Z - K.Traversal.LedgeWaistDown;
-        float step = (floorLimitedWaist ? K.Traversal.LedgeWaistFloorSnapSpeed : K.Traversal.SnapSpeed) * dt;
+        float step = (floorLimitedWaist ? K.Traversal.LedgeWaistFloorSnapSpeed
+            : into.IsZero() ? K.Traversal.SnapSpeed : K.Traversal.RoundLedgeBendSpeed) * dt;
         float dlen = d.Size();
         bool arrived = dlen <= step || dlen <= K.Traversal.SnapTolerance;
         FVector hold = arrived ? d : d.SafeNormal() * step;
@@ -1572,7 +1574,7 @@ public sealed partial class PhysicsDriver
     /// <summary>
     /// The ledge that goes on where this one ends, on maps for a round climber. OpenSCCT: the ledges of Double Agent's
     /// maps meet within <see cref="K.Traversal.RoundLedgeJoin"/>, not within 2, and a corner often lies in the middle of
-    /// the next ledge. One that runs on lengthens the held ledge. A corner is taken where the body has room behind it.
+    /// the next ledge. One that runs on lengthens the held ledge. At a bend he goes over to it. A corner is taken where the body has room behind it.
     /// </summary>
     private void RoundLedgeOn(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, FVector n, FVector right, float s)
     {
@@ -1611,7 +1613,19 @@ public sealed partial class PhysicsDriver
                     continue;
                 }
 
-                if (gap >= nearest || left < K.Traversal.RoundLedgeTurn || SvmMath.Abs(straight) > K.Traversal.RoundLedgeCorner) continue;
+                if (gap >= nearest || left < K.Traversal.RoundLedgeTurn || straight > K.Traversal.RoundLedgeCorner) continue;
+                if (straight < -K.Traversal.RoundLedgeCorner)
+                {
+                    // A bend, as on the bow of a ship: he goes on to the next ledge on the same side, and the hold turns him.
+                    var out1 = new FVector(-v.Y, v.X, 0f);
+                    if ((out1 | n) < 0f) out1 = -out1;
+                    FVector bend = on + v * (K.Traversal.LedgeEndStop + 1f) + out1 * sb.m_LedgeGrabArmsZone.X;
+                    bend.Z = on.Z - sb.m_LedgeGrabArmsZone.Z;
+                    if (!ShimmyRoom(p, p.Location, bend)) continue;
+                    (nearest, next, type, onEnd, onFar) = (gap, ge, -1, ge.P0, ge.P1);
+                    continue;
+                }
+
                 bool inner = (v | n) > 0f;
                 // The side of the next ledge he comes to: back toward the held one in an inner corner, else beyond it.
                 var away = new FVector(-v.Y, v.X, 0f);

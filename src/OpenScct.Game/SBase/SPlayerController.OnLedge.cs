@@ -136,11 +136,11 @@ public partial class SPlayerController
                 self.AskServerToGrabPawnFromLedge(target);
             }
 
-            FVector held = pawn.ZipP1;
+            (FVector, FVector) held = (pawn.ZipP1, pawn.ZipP2);
             self.SendMove(DeltaTime, accel);
 
             // The move went on to the next ledge in line. The server would stop him at the end of the old one.
-            if (pawn.ZipP1 != held && self.IsInState(MovementStateNames.OnLedge) && MovementNatives.Driver(self) is { GEs.RoundClimber: true })
+            if ((pawn.ZipP1, pawn.ZipP2) != held && self.IsInState(MovementStateNames.OnLedge) && MovementNatives.Driver(self) is { GEs.RoundClimber: true })
             {
                 pawn.SendZipPToServer();
             }
