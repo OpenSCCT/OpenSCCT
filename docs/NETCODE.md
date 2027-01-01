@@ -157,10 +157,13 @@ network layer uses a normal channel: reliable opening, property updates, and rel
 The original disposable opening could disappear entirely under packet loss/reordering, making a
 damaging grenade invisible to a player. Cosmetic temporaries retain the one-shot behavior described
 above. The thrower's own client shows a stand-in from the moment of the throw (`SProjGrenade.StandIn.cs`). It bounces
-off the world, touches no actor and never explodes. The server's grenade stays unseen behind it, and the stand-in goes
-when that grenade goes, when the server answers `ThrowRefused` or after 1.5 s without a grenade. The launch sound is a
-`PlayOwnedSound`, so the thrower hears it once.
-The delivery policy participates in the compatibility hash (`persistent-actor-channel-1`).
+off the world, touches no actor and never explodes. The server's grenade flies unseen behind it, and the stand-in goes
+when that grenade goes, when the server answers `ThrowRefused` or after 1.5 s without a grenade. A bounce off a player
+or a mover makes the server send `Location` and `Velocity` for 0.25 s (`bUpdateSimulatedPosition`). When the unseen
+grenade is more than 10 uu off the path the stand-in took, the stand-in moves over to it: in 0.1 s when it is within
+150 uu, at once otherwise (`SProjGrenade.Path.cs`). The launch sound is a `PlayOwnedSound`: the thrower's
+machine plays it and everyone else gets it from the server. A client's copy of the grenade is silent, because the
+server's call comes before the grenade and the sound router cannot pair the two. The delivery policy participates in the compatibility hash (`persistent-actor-channel-1`).
 Loss tests cover an opening dropped during an outage, a dropped destruction, and a projectile that
 expires before its opening arrives; recovery creates at most one copy and leaves no surviving ghost.
 

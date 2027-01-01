@@ -84,9 +84,14 @@ public sealed class ThrownGrenadeNetworkTests
 
         public void Go(bool quick = false)
         {
-            Pawn pawn = Thrower.Controller!.Pawn!;
-            Own.ThrowGren(quick ? 20 : 400, pawn.Location + new FVector(0f, 0f, 40f), new FRotator(quick ? -16384 : 4096, 0, 0), quick);
+            if (quick) Go(20, new FRotator(-16384, 0, 0), quick: true);
+            else Go(400, new FRotator(4096, 0, 0));
         }
+
+        public void Go(int force, FRotator aim, bool quick = false) =>
+            Own.ThrowGren(force, Thrower.Controller!.Pawn!.Location + new FVector(0f, 0f, 40f), aim, quick);
+
+        public SBasePawn ServerPawn(BotClient client) => (SBasePawn)_match.ServerController(client)!.Pawn!;
 
         /// <summary>The grenades the thrower's machine draws.</summary>
         public List<SProjGrenade> Seen() => Grenades(Thrower.Session.World.Level).FindAll(g => !g.bHidden);
@@ -150,7 +155,7 @@ public sealed class ThrownGrenadeNetworkTests
         Assert.InRange(ticks, shown.TempsExplosion * Sim.Hz, (shown.TempsExplosion * Sim.Hz) + (2 * RoundTripTicks));
         run.Tick(RoundTripTicks);
         Assert.Single(run.Ears.Sounds, shown.SoundLaunch.Path);
-        Assert.Contains(shown.SoundLaunch.Path!, run.OtherEars.Sounds);
+        Assert.Single(run.OtherEars.Sounds, shown.SoundLaunch.Path);
         Assert.Equal(charge - 1, run.Server.Charge);
         Assert.Equal(run.Server.Charge, run.Own.Charge);
     }
@@ -213,6 +218,71 @@ public sealed class ThrownGrenadeNetworkTests
             int count = 0;
             foreach (T _ in level.AllActors<T>()) count++;
             return count;
+        }
+    }
+
+    [Fact]
+    public void AFlareThatHitsAPlayerDropsWhereTheServerSaysSo()
+    {
+        using var run = new Throw("SBase.SGadFlareLauncher", BotTeam.Merc);
+        Assert.True(run.ServerPawn(run.Other).SetLocation(run.ServerPawn(run.Thrower).Location + new FVector(300f, 0f, 0f)));
+        run.Tick(60);
+        run.Go(600, default);
+        SProjGrenade shown = Assert.Single(run.Seen());
+        FVector start = shown.Location, server = default;
+        while (!shown.bDeleteMe)
+        {
+            run.Tick();
+            if (run.OnServer is [var real]) server = real.Location;
+        }
+
+        Assert.InRange(server.X - start.X, 200f, 300f);
+        Assert.False(shown.bHidden);
+        Assert.InRange(shown.Location.X - server.X, -2f, 2f);
+        Assert.Single(AbandonedProjectors.Of(run.Thrower.Session.World.Level).Live);
+    }
+
+    [Fact]
+    public void ASmallDeflectionSlides()
+    {
+        using var run = new Throw("SBase.SGadFragGrenade", BotTeam.Merc);
+        run.Go();
+        SProjGrenade shown = Assert.Single(run.Seen());
+        run.Tick(70);
+        SProjGrenade server = Assert.Single(run.OnServer);
+        FVector rest = server.Location, from = shown.Location, end = rest;
+        server.Velocity = new FVector(800f, 0f, 1000f);
+        server.eventHitWall(new FVector(-1f, 0f, 0f), run.ServerPawn(run.Other));
+        while (!shown.bDeleteMe)
+        {
+            run.Tick();
+            Assert.InRange((shown.Location - from).Size(), 0f, 20f);
+            from = shown.Location;
+            if (!server.bDeleteMe) end = server.Location;
+        }
+
+        Assert.True((end - rest).Size() > 50f);
+        Assert.InRange((shown.Location - end).Size(), 0f, 3f);
+    }
+
+    [Theory]
+    [InlineData("SBase.SGadFragGrenade", BotTeam.Merc)]
+    [InlineData("SBase.SGadChaffeGrenade", BotTeam.Spy)]
+    public void PlainThrowsKeepTheirPath(string gadget, BotTeam team)
+    {
+        using var run = new Throw(gadget, team);
+        run.Own.Charge = run.Server.Charge = 50;
+        for (int i = 0; i < 12; i++)
+        {
+            run.Go(200 + (i * 70), new FRotator(-4096 + (i % 5 * 3000), i * 5461, 0));
+            SProjGrenade shown = Assert.Single(run.Seen());
+            while (!shown.bDeleteMe)
+            {
+                Assert.Equal(EPhysics.PHYS_Falling, shown.Physics);   // A grenade led by the server's has no physics.
+                run.Tick();
+            }
+
+            run.Tick(60);
         }
     }
 

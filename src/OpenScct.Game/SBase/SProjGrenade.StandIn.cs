@@ -5,24 +5,26 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 // The thrower's own client shows a stand-in from the moment of the throw. The server's grenade arrives a round trip
-// later and stays unseen behind it, and the stand-in goes when that grenade goes.
+// later and flies unseen behind it, and the stand-in goes when that grenade goes.
 public partial class SProjGrenade
 {
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT: how long a stand-in flies without the server's grenade, longer than any playable round trip and shorter than the fastest refire")]
     private const float StandInTimeout = 1.5f;
 
-    private bool _isStandIn;
     private bool _hasGrenade;
     private SProjGrenade? _shownInstead;
-    private (float? Volume, float Radius)? _copiedLaunchSound;
+
+    private protected bool IsStandIn { get; private set; }
 
     /// <summary>A stand-in, and the grenade behind it, touch nobody. The server decides what the grenade hits.</summary>
-    private protected bool TouchesActors => !_isStandIn && _shownInstead is null;
+    private protected bool TouchesActors => !IsStandIn && _shownInstead is null;
 
     /// <summary>Makes a grenade thrown on a client a stand-in. It bounces off the world and does nothing else.</summary>
     internal void BecomeStandIn()
     {
-        _isStandIn = true;
+        IsStandIn = true;
+        _path = new FVector[PathLength];
+        _path[_pathEnd++] = Location;
         Role = ENetRole.ROLE_SimulatedProxy;
         RemoteRole = ENetRole.ROLE_None;
         SetCollision(false, false, false);
@@ -30,18 +32,15 @@ public partial class SProjGrenade
     }
 
     /// <summary>
-    /// The launch sound, which the thrower's machine plays itself. A copy of the server's grenade does not know its
-    /// thrower yet and waits for <see cref="PostNetBeginPlay"/>.
+    /// The launch sound. The thrower's machine plays it with the stand-in and the server sends it to everyone else, so a
+    /// copy of the server's grenade is silent.
     /// </summary>
     private protected void PlayLaunchSound(float? volume, float radius)
     {
-        if (Role < ENetRole.ROLE_Authority)
+        if (Role == ENetRole.ROLE_Authority)
         {
-            _copiedLaunchSound = (volume, radius);
-            return;
+            PlayOwnedSound(SoundLaunch, ESoundSlot.SLOT_None, volume, false, radius, Attenuate: true);
         }
-
-        PlayOwnedSound(SoundLaunch, ESoundSlot.SLOT_None, volume, false, radius, Attenuate: true);
     }
 
     private void ArriveOnClient()
@@ -51,11 +50,8 @@ public partial class SProjGrenade
             shown._hasGrenade = true;
             shown.SetTimer(0f, false);
             _shownInstead = shown;
-            Vanish();
-        }
-        else if (_copiedLaunchSound is { } sound)
-        {
-            PlaySound(SoundLaunch, ESoundSlot.SLOT_None, sound.Volume, false, sound.Radius);
+            _pathAt = shown.NearestStep(Location);
+            Hide();
         }
     }
 
@@ -69,7 +65,7 @@ public partial class SProjGrenade
 
         foreach (SProjGrenade other in XLevel.AllActors<SProjGrenade>())
         {
-            if (other is { _isStandIn: true, _hasGrenade: false, bDeleteMe: false } && ReferenceEquals(other.Owner, Owner) &&
+            if (other is { IsStandIn: true, _hasGrenade: false, bDeleteMe: false } && ReferenceEquals(other.Owner, Owner) &&
                 other.GetType() == GetType())
             {
                 return other;
@@ -82,9 +78,10 @@ public partial class SProjGrenade
     /// <summary>A client's grenade is over. A stand-in only disappears, because the server's grenade still looks for it.</summary>
     private protected void EndCopy()
     {
-        if (_isStandIn)
+        if (IsStandIn)
         {
-            Vanish();
+            SetPhysics(EPhysics.PHYS_None);
+            Hide();
         }
         else
         {
@@ -92,12 +89,13 @@ public partial class SProjGrenade
         }
     }
 
-    private protected virtual void Vanish()
+    private protected virtual void Hide()
     {
         bHidden = true;
-        SetPhysics(EPhysics.PHYS_None);
         SetCollision(false, false, false);
     }
+
+    private protected virtual void Show() => bHidden = false;
 
     protected override void Destroyed()
     {

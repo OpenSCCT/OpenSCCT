@@ -44,6 +44,7 @@ public partial class SProjGrenade
             return;
         }
 
+        TickPath(DeltaSeconds);
         FRotator rotation = Rotation;
         if (ProjectileSpeed > K.GrenadeRestSpeed)
         {
@@ -186,12 +187,13 @@ public partial class SProjGrenade
             }
         }
 
+        SendDeflection(Wall);
         bAlreadyRebounded = true;
         float vn = (Velocity | HitNormal);
         Velocity = (Velocity - (HitNormal * (2f * vn))) * WallReboundFactor;
         float speed = Velocity.Size();
         ProjectileSpeed = speed;
-        if (speed > K.GrenadeRestSpeed && Level.NetMode != ENetMode.NM_DedicatedServer)
+        if (speed > K.GrenadeRestSpeed && Level.NetMode != ENetMode.NM_DedicatedServer && BounceIsHeard)
         {
             PlaySound(SoundImpact, ESoundSlot.SLOT_None, null, false, K.GrenadeSoundRadius);
         }
