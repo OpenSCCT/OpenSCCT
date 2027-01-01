@@ -5,6 +5,7 @@ using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Net.Moves;
 using OpenScct.Provenance;
+using static OpenScct.Net.Moves.NetMoveTransport;
 
 namespace OpenScct.Server;
 
@@ -172,17 +173,4 @@ public static class MovementServerFunctions
     }
 
     private static SBasePawn? Pawn(Actor self) => (self as SPlayerController)?.SBPawn;
-
-    private static NetValue Arg(RepFunction f, NetCallArgs args, string name)
-    {
-        foreach (RepParam p in f.Parameters)
-        {
-            if (string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))
-            {
-                return args.Values[p.ValueOffset];
-            }
-        }
-
-        return default;
-    }
 }

@@ -6,6 +6,7 @@ using Godot;
 using OpenScct.Provenance;
 using OpenScctGame.Render.Data;
 using OpenScctGame.Render.Materials;
+using static OpenScct.Content.JsonFields;
 
 namespace OpenScctGame.Render.Characters;
 
@@ -73,9 +74,9 @@ public sealed class StickySkins
         foreach (JsonProperty p in list.EnumerateObject())
         {
             JsonElement s = p.Value;
-            string? diffuse = MaterialsDoc.Str(s, "diffuse");
-            string? diffuseObject = MaterialsDoc.Str(s, "diffuseObject");
-            string? selfIllum = MaterialsDoc.Str(s, "selfIllum");
+            string? diffuse = Str(s, "diffuse");
+            string? diffuseObject = Str(s, "diffuseObject");
+            string? selfIllum = Str(s, "selfIllum");
             if (diffuse is null || diffuseObject is null || selfIllum is null)
             {
                 continue;
@@ -86,7 +87,7 @@ public sealed class StickySkins
                 Name = p.Name,
                 Texture = diffuse,
                 SelfIllum = selfIllum,
-                SelfIllumMask = MaterialsDoc.Str(s, "selfIllumMask"),
+                SelfIllumMask = Str(s, "selfIllumMask"),
             };
             Material material = compiler.Build(entry, LightSource.Actor);
             if (s.TryGetProperty("pan", out JsonElement pan) && pan.GetArrayLength() == 3 && material is ShaderMaterial shader)

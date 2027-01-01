@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using OpenScct.Content;
 using OpenScct.Content.Loading;
 using OpenScct.Core;
@@ -511,12 +512,18 @@ public sealed partial class MapCatalog
         }
 
         SvMap map = GetSvMap(folder);
-        var settings = new USMapSettings { MapName = map.Id };
-        var modeKeys = new List<string>();
-        foreach (KeyValuePair<string, PropBag> mode in map.Gameplay.MapSettings)
+        USMapSettings settings = MapSettingsOf(map.Id, map.Gameplay);
+        FillTexts(folder, settings, [.. map.Gameplay.MapSettings.Select(m => m.Key)]);
+        return settings;
+    }
+
+    /// <summary>A map's SMapSettings from its gameplay document (name and per-mode entries), without the localized texts.</summary>
+    public static USMapSettings MapSettingsOf(string mapId, GameplayDoc gameplay)
+    {
+        ArgumentNullException.ThrowIfNull(gameplay);
+        var settings = new USMapSettings { MapName = mapId };
+        foreach ((_, PropBag p) in gameplay.MapSettings)
         {
-            PropBag p = mode.Value;
-            modeKeys.Add(mode.Key);
             settings.Modes.Add(new FGameModeInfo
             {
                 TimeLimit = p.GetInt("TimeLimit"),
@@ -530,7 +537,6 @@ public sealed partial class MapCatalog
             });
         }
 
-        FillTexts(folder, settings, modeKeys);
         return settings;
     }
 

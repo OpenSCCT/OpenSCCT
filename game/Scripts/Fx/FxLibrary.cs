@@ -615,7 +615,7 @@ public sealed class FxLibrary : IParticleAssets
                 }
 
                 float[] positions = _glb.ReadFloats(attrs.GetProperty("POSITION").GetInt32());
-                int[] indices = p.TryGetProperty("indices", out JsonElement ii) ? _glb.ReadIndices(ii.GetInt32()) : Sequence(positions.Length / 3);
+                int[] indices = p.TryGetProperty("indices", out JsonElement ii) ? _glb.ReadIndices(ii.GetInt32()) : GlbDocument.Sequence(positions.Length / 3);
                 var prim = new MeshPrimitive
                 {
                     Material = materialName,
@@ -630,17 +630,6 @@ public sealed class FxLibrary : IParticleAssets
             }
 
             return arrayMesh.GetSurfaceCount() > 0 ? arrayMesh : null;
-        }
-
-        private static int[] Sequence(int n)
-        {
-            var s = new int[n];
-            for (int i = 0; i < n; i++)
-            {
-                s[i] = i;
-            }
-
-            return s;
         }
     }
 }

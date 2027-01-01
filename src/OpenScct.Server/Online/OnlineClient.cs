@@ -303,7 +303,8 @@ public sealed partial class OnlineClient : IDisposable
     /// <summary>Raised for each chat or system line.</summary>
     public event Action<SessionMessage>? MessageReceived;
 
-    private static ulong NewToken()
+    /// <summary>A random token that is never 0.</summary>
+    internal static ulong NewToken()
     {
         Span<byte> bytes = stackalloc byte[8];
         System.Security.Cryptography.RandomNumberGenerator.Fill(bytes);

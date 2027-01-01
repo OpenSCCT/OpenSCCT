@@ -188,6 +188,18 @@ public sealed class GlbDocument : IDisposable
     /// <summary>Indices of an accessor (UNSIGNED_BYTE, SHORT or INT scalars).</summary>
     public int[] ReadIndices(int accessor) => ReadIntegers(accessor);
 
+    /// <summary>The indices 0 to <paramref name="n"/> - 1, for a primitive stored without any.</summary>
+    public static int[] Sequence(int n)
+    {
+        var s = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            s[i] = i;
+        }
+
+        return s;
+    }
+
     /// <summary>Unsigned integers of an accessor (UNSIGNED_BYTE, SHORT or INT, any vector size: skin joints), flattened.</summary>
     public int[] ReadIntegers(int accessor)
     {

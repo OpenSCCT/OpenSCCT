@@ -292,7 +292,7 @@ public static class GameplayObjects
             }
 
             float[] positions = glb.ReadFloats(attrs.GetProperty("POSITION").GetInt32());
-            int[] indices = p.TryGetProperty("indices", out JsonElement ii) ? glb.ReadIndices(ii.GetInt32()) : Sequence(positions.Length / 3);
+            int[] indices = p.TryGetProperty("indices", out JsonElement ii) ? glb.ReadIndices(ii.GetInt32()) : GlbDocument.Sequence(positions.Length / 3);
             var prim = new MeshPrimitive
             {
                 Material = materialName,
@@ -323,16 +323,5 @@ public static class GameplayObjects
             && int.TryParse(name.AsSpan(SectionSurfacePrefix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int s)
             ? s
             : -1;
-    }
-
-    private static int[] Sequence(int n)
-    {
-        var s = new int[n];
-        for (int i = 0; i < n; i++)
-        {
-            s[i] = i;
-        }
-
-        return s;
     }
 }

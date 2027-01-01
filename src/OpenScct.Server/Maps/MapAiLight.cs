@@ -9,6 +9,7 @@ using OpenScct.Game.AI;
 using OpenScct.Game.Lighting;
 using OpenScct.Game.SBase;
 using OpenScct.Physics.Collision;
+using static OpenScct.Content.JsonFields;
 
 namespace OpenScct.Server;
 
@@ -176,14 +177,6 @@ public static class MapAiLight
             influence,
             (int)Num(l, "echelon_attenuation", 1f));
     }
-
-    private static float Num(JsonElement e, string name, float fallback = 0f) =>
-        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : fallback;
-
-    private static bool Bool(JsonElement e, string name) => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.True;
-
-    private static string? Str(JsonElement e, string name) =>
-        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
     private static FVector Vec(JsonElement e, string name) =>
         e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Array && v.GetArrayLength() >= 3

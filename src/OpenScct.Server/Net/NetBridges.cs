@@ -341,10 +341,13 @@ public sealed class NetGameHost : IGameHost
 
     public bool IsGUIInGame(PlayerController? player) => _fallback.IsGUIInGame(player);
 
-    public int NbPendingClientOnServer()
+    public int NbPendingClientOnServer() => PendingClients(_driver);
+
+    /// <summary>Connections still connecting: pending, or open and not joined.</summary>
+    internal static int PendingClients(NetDriver driver)
     {
         int pending = 0;
-        foreach (NetConnection c in _driver.ClientConnections)
+        foreach (NetConnection c in driver.ClientConnections)
         {
             if (c.State == EConnectionState.USOCK_Pending || (c.State == EConnectionState.USOCK_Open && !c.bJoined))
             {

@@ -90,11 +90,11 @@ public sealed class MapText
             JsonElement mapInfo = Child(root, "mapinfo");
             return new MapText
             {
-                Name = Text(identity, "name", MapIdentity.MaxNameLength),
-                Description = Text(identity, "description", MapIdentity.MaxDescriptionLength),
-                When = Text(dossier, "when", 64),
-                Where = Text(dossier, "where", 64),
-                Summary = Text(dossier, "summary", MapIdentity.MaxDescriptionLength),
+                Name = MapIdentity.Text(identity, "name", MapIdentity.MaxNameLength),
+                Description = MapIdentity.Text(identity, "description", MapIdentity.MaxDescriptionLength),
+                When = MapIdentity.Text(dossier, "when", 64),
+                Where = MapIdentity.Text(dossier, "where", 64),
+                Summary = MapIdentity.Text(dossier, "summary", MapIdentity.MaxDescriptionLength),
                 Places = PlacesOf(Child(identity, "places")),
                 MapInfo = Strings(mapInfo, MapInfoKeys),
                 Modes = ModesOf(Child(mapInfo, "modes")),
@@ -117,7 +117,7 @@ public sealed class MapText
         foreach (JsonProperty p in places.EnumerateObject())
         {
             if (int.TryParse(p.Name, NumberStyles.None, CultureInfo.InvariantCulture, out int number) && number is >= 1 and <= 99 &&
-                Text(places, p.Name, MapIdentity.MaxNameLength) is { } name)
+                MapIdentity.Text(places, p.Name, MapIdentity.MaxNameLength) is { } name)
             {
                 names[number] = name;
             }
@@ -171,20 +171,4 @@ public sealed class MapText
 
     private static JsonElement Child(JsonElement obj, string key) =>
         obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(key, out JsonElement v) && v.ValueKind == JsonValueKind.Object ? v : default;
-
-    private static string? Text(JsonElement obj, string key, int max)
-    {
-        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(key, out JsonElement v) || v.ValueKind != JsonValueKind.String)
-        {
-            return null;
-        }
-
-        string text = (v.GetString() ?? string.Empty).Trim();
-        if (text.Length > max)
-        {
-            text = text[..max].TrimEnd();
-        }
-
-        return text.Length == 0 ? null : text;
-    }
 }

@@ -472,18 +472,10 @@ public partial class RdWorldRenderer : Node
     internal static bool OwnVision(int rendMap) =>
         rendMap is RenderK.RendMapNormal or RenderK.RendMapBinoculars or RenderK.RendMapNight or RenderK.RendMapMotion or RenderK.RendMapThermal or RenderK.RendMapEmf;
 
-    // The grain's random numbers (DisplaySpaceEffect.NextGrain). Seeded, so renders repeat.
+    // The grain's random numbers. Seeded, so renders repeat.
     private uint _grain = 0x2545F491u;
     private RenderPack? _visionPack;
     private Rid _visionNoise, _visionTable, _visionSonar;
-
-    private float NextGrain()
-    {
-        _grain ^= _grain << 13;
-        _grain ^= _grain >> 17;
-        _grain ^= _grain << 5;
-        return (_grain >> 8) / 16777216f;
-    }
 
     /// <summary>The vision pass's block and textures for this frame, as DisplaySpaceEffect fills svm_display_post.glsl's.</summary>
     private void WriteVision(RdWorldFrame frame, int vision)
@@ -499,9 +491,9 @@ public partial class RdWorldRenderer : Node
         }
 
         (frame.VisionNoise, frame.VisionTable, frame.VisionSonar) = (_visionNoise, _visionTable, _visionSonar);
-        float angle = NextGrain() * RenderK.NoiseAngleRange;
-        float offU = NextGrain();
-        float offV = NextGrain();
+        float angle = RdMath.NextGrain(ref _grain) * RenderK.NoiseAngleRange;
+        float offU = RdMath.NextGrain(ref _grain);
+        float offV = RdMath.NextGrain(ref _grain);
         float slope = 1f + (3f * _map.MtvSlope / 255f);
         Rect2[] rects = vision == RenderK.RendMapMotion ? _view.MotionCleanRects : [];
         int used = Math.Min(rects.Length, Post.DisplayPostSettings.MaxCleanRects);
@@ -1018,7 +1010,7 @@ public partial class RdWorldRenderer : Node
                 continue;
             }
 
-            if (DistanceSquared(box, new Vector3(s.X, s.Y, s.Z)) >= reach * reach || (TightSpots && !SpotShadowLight.ReachesBox(i, box))) continue;
+            if (RdMath.DistanceSquared(box, new Vector3(s.X, s.Y, s.Z)) >= reach * reach || (TightSpots && !SpotShadowLight.ReachesBox(i, box))) continue;
             float zone = SpotShadowLight.OwnZone(i);
             if (TightSpots && zone >= 0f && !batch.HasZone((int)MathF.Round(zone))) continue;
             bits |= 1 << i;
@@ -1050,7 +1042,7 @@ public partial class RdWorldRenderer : Node
                 {
                     var at = new Vector3(l.Pos.X, l.Pos.Y, l.Pos.Z);
                     float reach = (MathF.Max(l.Pos.W, 1e-5f) * (1f + RelativeMargin)) + Margin;
-                    if (DistanceSquared(box, at) >= reach * reach) reaches = false;
+                    if (RdMath.DistanceSquared(box, at) >= reach * reach) reaches = false;
                     else if (l.Spot.W > -1.5f && l.Spot.W > 0f && l.Spot.W < 1f)
                     {
                         // A spot lights only inside its cone (half angle acos(spot.w), under 90 degrees here). The
@@ -1084,19 +1076,10 @@ public partial class RdWorldRenderer : Node
             Vector4 f = flares[i];
             if (!float.IsFinite(f.X + f.Y + f.Z + f.W) || f.W < 0f) return true;
             float reach = (MathF.Max(f.W * scale, 1e-5f) * (1f + RelativeMargin)) + Margin;
-            if (DistanceSquared(batch.Bounds, new Vector3(f.X, f.Y, f.Z)) < reach * reach) return true;
+            if (RdMath.DistanceSquared(batch.Bounds, new Vector3(f.X, f.Y, f.Z)) < reach * reach) return true;
         }
 
         return false;
-    }
-
-    private static float DistanceSquared(in Aabb box, Vector3 p)
-    {
-        Vector3 end = box.End;
-        float dx = p.X < box.Position.X ? box.Position.X - p.X : p.X > end.X ? p.X - end.X : 0f;
-        float dy = p.Y < box.Position.Y ? box.Position.Y - p.Y : p.Y > end.Y ? p.Y - end.Y : 0f;
-        float dz = p.Z < box.Position.Z ? box.Position.Z - p.Z : p.Z > end.Z ? p.Z - end.Z : 0f;
-        return (dx * dx) + (dy * dy) + (dz * dz);
     }
 
     /// <summary>The six frustum planes of an OpenGL-style view-projection (inside: normal . p + d >= 0).</summary>

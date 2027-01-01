@@ -50,18 +50,7 @@ public partial class AccountService : Node
     public event Action? Changed;
 
     /// <summary>The service of <paramref name="tree"/>, made on first use.</summary>
-    public static AccountService Get(SceneTree tree)
-    {
-        ArgumentNullException.ThrowIfNull(tree);
-        if (tree.Root.GetNodeOrNull<AccountService>(NodeName) is { } existing)
-        {
-            return existing;
-        }
-
-        var service = new AccountService { Name = NodeName };
-        tree.Root.AddChild(service);
-        return service;
-    }
+    public static AccountService Get(SceneTree tree) => RootService.Get<AccountService>(tree, NodeName);
 
     /// <summary>The master is set (accounts live there).</summary>
     public static bool HasMaster => OnlineSettings.Current.MasterUrl.Length > 0;

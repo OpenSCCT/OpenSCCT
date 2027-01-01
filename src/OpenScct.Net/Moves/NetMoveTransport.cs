@@ -277,7 +277,8 @@ public sealed class NetMoveTransport : IMoveTransport
         }
     }
 
-    private static NetValue Arg(RepFunction f, NetCallArgs args, string name)
+    /// <summary>A call argument by its parameter name, or the default.</summary>
+    public static NetValue Arg(RepFunction f, NetCallArgs args, string name)
     {
         foreach (RepParam p in f.Parameters)
         {

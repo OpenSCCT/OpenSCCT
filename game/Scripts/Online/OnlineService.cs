@@ -85,18 +85,7 @@ public partial class OnlineService : Node
     }
 
     /// <summary>The service of <paramref name="tree"/>, made on first use.</summary>
-    public static OnlineService Get(SceneTree tree)
-    {
-        ArgumentNullException.ThrowIfNull(tree);
-        if (tree.Root.GetNodeOrNull<OnlineService>(NodeName) is { } existing)
-        {
-            return existing;
-        }
-
-        var service = new OnlineService { Name = NodeName };
-        tree.Root.AddChild(service);
-        return service;
-    }
+    public static OnlineService Get(SceneTree tree) => RootService.Get<OnlineService>(tree, NodeName);
 
     /// <summary>The listen host's own account: its unlocks, rank and titles as the master last told this game.</summary>
     internal static HostAccount HostAccountOf(long id, string name, OpenScct.Net.Discovery.AccountInfo? info)

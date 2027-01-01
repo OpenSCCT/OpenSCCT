@@ -5,6 +5,7 @@ using System.IO;
 using System.Text.Json;
 using Godot;
 using OpenScctGame.Render.Materials;
+using static OpenScct.Content.JsonFields;
 
 namespace OpenScctGame.Render.Data;
 
@@ -160,14 +161,14 @@ public sealed class RenderPack
         if (e.TryGetProperty("heat", out JsonElement h) && h.ValueKind == JsonValueKind.Object)
         {
             bool use = !h.TryGetProperty("useTexture", out JsonElement u) || u.ValueKind == JsonValueKind.True;
-            heat = use ? MaterialsDoc.Str(h, "texture") : null;
+            heat = use ? Str(h, "texture") : null;
             heatType = h.TryGetProperty("type", out JsonElement ty) && ty.ValueKind == JsonValueKind.Number ? ty.GetInt32() : 0;
         }
 
         if (e.TryGetProperty("emf", out JsonElement m) && m.ValueKind == JsonValueKind.Object)
         {
-            emf = MaterialsDoc.Str(m, "texture");
-            invert = MaterialsDoc.Bool(m, "invert");
+            emf = Str(m, "texture");
+            invert = Bool(m, "invert");
         }
 
         return new VisionTextures(heat, heatType, emf, invert);

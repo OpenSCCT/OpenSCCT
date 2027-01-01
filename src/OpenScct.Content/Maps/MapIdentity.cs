@@ -321,9 +321,10 @@ public sealed class MapIdentity
         }
     }
 
-    private static string? Text(JsonElement obj, string key, int max)
+    /// <summary>A trimmed text field cut to <paramref name="max"/> characters, or null when it is missing or empty.</summary>
+    internal static string? Text(JsonElement obj, string key, int max)
     {
-        if (!obj.TryGetProperty(key, out JsonElement v) || v.ValueKind != JsonValueKind.String)
+        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(key, out JsonElement v) || v.ValueKind != JsonValueKind.String)
         {
             return null;
         }

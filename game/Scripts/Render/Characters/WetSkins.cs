@@ -7,6 +7,7 @@ using OpenScct.Provenance;
 using OpenScctGame.Render.Data;
 using OpenScctGame.Render.Gltf;
 using OpenScctGame.Render.Materials;
+using static OpenScct.Content.JsonFields;
 
 namespace OpenScctGame.Render.Characters;
 
@@ -200,14 +201,14 @@ public sealed class WetSkins
                 colour = new Vector3(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle());
             }
 
-            string? env = MaterialsDoc.Str(m.Value, "env");
-            string? mask = MaterialsDoc.Str(m.Value, "specMask");
+            string? env = Str(m.Value, "env");
+            string? mask = Str(m.Value, "specMask");
             result[m.Name] = new WetInputs(
                 env is not null && mask is not null ? env : null,
                 env is not null && mask is not null ? colour ?? Vector3.Zero : null,
                 env is not null ? mask : null,
-                MaterialsDoc.Str(m.Value, "selfIllum"),
-                MaterialsDoc.Str(m.Value, "selfIllumMask"));
+                Str(m.Value, "selfIllum"),
+                Str(m.Value, "selfIllumMask"));
         }
 
         return result;
@@ -258,8 +259,8 @@ public sealed class WetSkins
             {
                 Name = name,
                 Texture = texture,
-                SelfIllum = hasEx ? MaterialsDoc.Str(ex, "scct_self_illum") : null,
-                SelfIllumMask = hasEx ? MaterialsDoc.Str(ex, "scct_self_illum_mask") : null,
+                SelfIllum = hasEx ? Str(ex, "scct_self_illum") : null,
+                SelfIllumMask = hasEx ? Str(ex, "scct_self_illum_mask") : null,
                 Masked = mode == "MASK",
                 Translucent = mode == "BLEND",
                 TwoSided = m.TryGetProperty("doubleSided", out JsonElement ds) && ds.GetBoolean(),

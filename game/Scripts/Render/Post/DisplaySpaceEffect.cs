@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Godot;
 using OpenScct.Provenance;
 using OpenScctGame.Render.Data;
+using OpenScctGame.Render.Rd;
 
 namespace OpenScctGame.Render.Post;
 
@@ -399,15 +400,6 @@ public partial class DisplaySpaceEffect : CompositorEffect
         return bytes;
     }
 
-    /// <summary>The next of the grain's random numbers in [0, 1). Seeded, so renders repeat.</summary>
-    private float NextGrain()
-    {
-        _grain ^= _grain << 13;
-        _grain ^= _grain >> 17;
-        _grain ^= _grain << 5;
-        return (_grain >> 8) / 16777216f;
-    }
-
     /// <summary>True when the mode reads the blur pyramid (thermal heat, motion and EMF scenes).</summary>
     [Provenance(ProvenanceKind.Decoded, "thermal post 0x10964d30, motion 0x10963dc0 and EMF 0x10965680 each run 0x10967d70 twice")]
     public static bool UsesPyramid(int rendMap) => rendMap is RenderK.RendMapThermal or RenderK.RendMapMotion or RenderK.RendMapEmf;
@@ -469,9 +461,9 @@ public partial class DisplaySpaceEffect : CompositorEffect
             UploadPack(s.Pack);
         }
 
-        float angle = NextGrain() * RenderK.NoiseAngleRange;
-        float offU = NextGrain();
-        float offV = NextGrain();
+        float angle = RdMath.NextGrain(ref _grain) * RenderK.NoiseAngleRange;
+        float offU = RdMath.NextGrain(ref _grain);
+        float offV = RdMath.NextGrain(ref _grain);
         int mode = s.RendMap;
         // Only the vision modes use grain. Leaving it alone in other views lets their parameter block stay on the GPU.
         bool grain = mode is >= RenderK.RendMapNight and <= RenderK.RendMapEmf;

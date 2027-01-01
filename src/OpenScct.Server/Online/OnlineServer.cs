@@ -1873,7 +1873,7 @@ public sealed partial class OnlineServer : IDisposable
                 : UniqueName(Settings.Master is not null ? PlayerNames.GuestName(name, installId) : name, person: Phase == SessionPhase.Lobby);
             bool masterAdmin = ticket is { IsAdmin: true } && Master is { Trusted: true } && Settings.Master?.ServerKey is { Length: > 0 };
             CosmeticUnlocks unlocks = same?.Unlocks ?? UnlocksOf(ticket, hostAccount);
-            player = new SessionPlayer(_nextPlayerId++, shown, token == 0 ? NewToken() : token)
+            player = new SessionPlayer(_nextPlayerId++, shown, token == 0 ? OnlineClient.NewToken() : token)
             {
                 InstallId = installId.Length > 0 ? installId : null,
                 PublicKey = playerKey.Length > 0 ? playerKey : null,
@@ -2065,13 +2065,6 @@ public sealed partial class OnlineServer : IDisposable
                 Kick(p, "You are banned from this master.");
             }
         }
-    }
-
-    private static ulong NewToken()
-    {
-        Span<byte> bytes = stackalloc byte[8];
-        System.Security.Cryptography.RandomNumberGenerator.Fill(bytes);
-        return BitConverter.ToUInt64(bytes) | 1;
     }
 
     /// <summary>The login options of a player for the current map's game rules (its side, and the series count for the revenge swap).</summary>

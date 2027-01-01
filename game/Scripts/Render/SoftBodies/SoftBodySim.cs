@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using OpenScct.Core;
 using OpenScct.Provenance;
+using static OpenScct.Content.JsonFields;
 
 namespace OpenScctGame.Render.SoftBodies;
 
@@ -505,7 +506,4 @@ internal sealed class SoftBodySim
 
     private static int Int(JsonElement e, string name, int fallback) =>
         e.TryGetProperty(name, out JsonElement x) && x.ValueKind == JsonValueKind.Number ? (int)x.GetDouble() : fallback;
-
-    private static string? Str(JsonElement e, string name) =>
-        e.TryGetProperty(name, out JsonElement x) && x.ValueKind == JsonValueKind.String ? x.GetString() : null;
 }

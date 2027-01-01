@@ -15,6 +15,7 @@ using OpenScctGame.Render.Data;
 using OpenScctGame.Render.Geometry;
 using OpenScctGame.Render.Gltf;
 using OpenScctGame.Render.Materials;
+using static OpenScct.Content.JsonFields;
 
 namespace OpenScctGame.Render;
 
@@ -1003,7 +1004,7 @@ public static class MapBuilder
                 Uv2s = s.Uv2s >= 0 ? _glb.ReadFloats(s.Uv2s) : null,
                 Colours = s.Colours >= 0 ? _glb.ReadColours(s.Colours) : null,
                 BakedDirections = s.BakedDirections >= 0 ? _glb.ReadFloats(s.BakedDirections) : null,
-                Indices = s.Indices >= 0 ? _glb.ReadIndices(s.Indices) : Sequence(positions.Length / 3),
+                Indices = s.Indices >= 0 ? _glb.ReadIndices(s.Indices) : GlbDocument.Sequence(positions.Length / 3),
             };
         }
 
@@ -1035,17 +1036,6 @@ public static class MapBuilder
                 ExceptionDispatchInfo.Capture(e.InnerExceptions[0]).Throw();
                 throw;
             }
-        }
-
-        private static int[] Sequence(int n)
-        {
-            var s = new int[n];
-            for (int i = 0; i < n; i++)
-            {
-                s[i] = i;
-            }
-
-            return s;
         }
 
         /// <summary>Adds a part of a BSP mesh. <paramref name="sky"/> marks the sky zone's own BSP.</summary>
@@ -1762,12 +1752,6 @@ public static class MapBuilder
             _map.Stats.StaticSurfaces += mesh.GetSurfaceCount();
             return node;
         }
-
-        private static string? Str(JsonElement e, string name) =>
-            e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-
-        private static bool Bool(JsonElement e, string name) =>
-            e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.True;
 
         private static FVector Vec(JsonElement e, string name)
         {

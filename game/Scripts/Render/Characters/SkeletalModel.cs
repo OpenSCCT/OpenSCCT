@@ -7,6 +7,7 @@ using OpenScct.Core;
 using OpenScctGame.Render.Data;
 using OpenScctGame.Render.Gltf;
 using OpenScctGame.Render.Materials;
+using static OpenScct.Content.JsonFields;
 
 namespace OpenScctGame.Render.Characters;
 
@@ -1464,26 +1465,26 @@ public sealed class SkeletalModel : OpenScctGame.Views.IFirstPersonRigModel
             bool hasEx = ex.ValueKind == JsonValueKind.Object;
             if (hasEx && ex.TryGetProperty("scct_material_flags", out JsonElement nativeFlags))
             {
-                MaterialEntry authored = MaterialsDoc.FromFlags(name, nativeFlags, MaterialsDoc.Str(ex, "scct_vision_source"));
+                MaterialEntry authored = MaterialsDoc.FromFlags(name, nativeFlags, Str(ex, "scct_vision_source"));
                 result[name] = authored;
                 continue;
             }
             result[name] = new MaterialEntry
             {
                 Name = name,
-                Source = hasEx ? MaterialsDoc.Str(ex, "scct_vision_source") : null,
+                Source = hasEx ? Str(ex, "scct_vision_source") : null,
                 Texture = texture,
                 NormalTexture = normalTexture,
                 // Older packs have only the diffuse of the three fire mode screens, which must glow without any light.
-                SelfIllum = (hasEx ? MaterialsDoc.Str(ex, "scct_self_illum") : null)
+                SelfIllum = (hasEx ? Str(ex, "scct_self_illum") : null)
                     ?? (IsFireModeScreen(name) ? texture : null),
-                SelfIllumMask = hasEx ? MaterialsDoc.Str(ex, "scct_self_illum_mask") : null,
-                SpecMask = hasEx ? MaterialsDoc.Str(ex, "scct_spec_mask") : null,
-                EnvTexture = hasEx ? MaterialsDoc.Str(ex, "scct_env_texture") : null,
+                SelfIllumMask = hasEx ? Str(ex, "scct_self_illum_mask") : null,
+                SpecMask = hasEx ? Str(ex, "scct_spec_mask") : null,
+                EnvTexture = hasEx ? Str(ex, "scct_env_texture") : null,
                 EnvColor = hasEx && ex.TryGetProperty("scct_env_color", out JsonElement env)
                     && env.ValueKind == JsonValueKind.Array && env.GetArrayLength() >= 3
                     ? new Vector3(env[0].GetSingle(), env[1].GetSingle(), env[2].GetSingle()) : null,
-                EnvWorld = hasEx && MaterialsDoc.Bool(ex, "scct_env_world"),
+                EnvWorld = hasEx && Bool(ex, "scct_env_world"),
                 Masked = m.TryGetProperty("alphaMode", out JsonElement am) && am.GetString() == "MASK",
                 Translucent = m.TryGetProperty("alphaMode", out JsonElement ab) && ab.GetString() == "BLEND",
                 TwoSided = m.TryGetProperty("doubleSided", out JsonElement ds) && ds.GetBoolean(),
