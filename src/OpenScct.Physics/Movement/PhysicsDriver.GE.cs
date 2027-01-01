@@ -302,6 +302,38 @@ public sealed partial class PhysicsDriver
         _ = second;
     }
 
+    private readonly List<GEHit> _besideHits = [];
+
+    /// <summary>
+    /// Whether a place on a ledge lies between two that the original lets the pawn take, both on this line and with room
+    /// to shimmy there. OpenSCCT takes such a place where the original refuses it. It leads nowhere new.
+    /// </summary>
+    private bool BetweenTwoHolds(Pawn p, ISBasePawnPhysics sb, GERecord ge, FVector c, FVector hang)
+    {
+        FVector along = (ge.P1 - ge.P0).SafeNormal();
+        return HoldBeside(p, sb, c, hang, along) && HoldBeside(p, sb, c, hang, -along);
+    }
+
+    private bool HoldBeside(Pawn p, ISBasePawnPhysics sb, FVector c, FVector hang, FVector way)
+    {
+        FVector zone = ArmsZonePoint(p, sb.m_CurrentArmsZone);
+        for (float aside = HoldBesideStep; aside <= HoldBesideReach; aside += HoldBesideStep)
+        {
+            FVector by = way * aside, at = c + by, there = hang + by;
+            SearchGEs(GEs, zone + by, sb.m_CurrentArmsRadius, p.Level.GEActivationMask, _besideHits);
+            int first = Nearest(_besideHits, 0);
+            if (first < 0 || _besideHits[first].GE is not { Kind: GEKind.LG } ledge) continue;
+            if (FVector.Dist(GEIndex.ClosestPointOnSegment(ledge.P0, ledge.P1, at, out _), at) > K.Traversal.LedgeSharedEnd) continue;
+            if (SvmMath.Min(FVector.Dist(at, ledge.P0), FVector.Dist(at, ledge.P1)) < K.GE.LedgeEndMargin) continue;
+            if (HangClear(p, hang, there)) return true;
+        }
+
+        return false;
+    }
+
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: how far along the ledge to look for a hold the original allows")]
+    private const float HoldBesideReach = 120f, HoldBesideStep = 12f;
+
     /// <summary>The modes in which a pawn holds a GE, or moves onto or off one, and rides its mover.</summary>
     internal static bool HoldsGE(EPhysics physics) => physics is EPhysics.PHYS_Ledge or EPhysics.PHYS_RootMotion or
         EPhysics.PHYS_Repositionnal or EPhysics.PHYS_OnPipe or EPhysics.PHYS_OnLadder or EPhysics.PHYS_OnPipeH or EPhysics.PHYS_Linear;
@@ -518,7 +550,7 @@ public sealed partial class PhysicsDriver
         // Hang.
         float hangLow = ReloadedLedgeTest && pc.bInWallJumpSalto ? K.GE.LedgeWindowLowSalto : K.GE.LedgeWindowLow;
         bool hangs = LedgeHangAllowed(p, sb, ge, c, n, hangLow, K.GE.LedgeWindowHigh, out FVector from, out FVector hang);
-        if (hangs && Clear(p, from, hang, box) && Clear(p, hang, hang + new FVector(0f, 0f, K.LedgeClearanceRaise), box))
+        if (hangs && HangClear(p, from, hang))
         {
             pc.eventLedge();
             return;
@@ -560,8 +592,12 @@ public sealed partial class PhysicsDriver
         return rises && Clear(p, up, up - n * K.GE.WaistOverCrouched, crouchBox, round: round);
     }
 
+    /// <summary>Whether the body fits at the hang spot and on the way to it.</summary>
+    private bool HangClear(Pawn p, FVector from, FVector hang) =>
+        Clear(p, from, hang, K.LedgeClearanceExtent) && Clear(p, hang, hang + new FVector(0f, 0f, K.LedgeClearanceRaise), K.LedgeClearanceExtent);
+
     /// <summary>The hang rules before the clearance traces. Gives the trace start and the hang spot.</summary>
-    private static bool LedgeHangAllowed(Pawn p, ISBasePawnPhysics sb, GERecord ge, FVector c, FVector n, float windowLow, float windowHigh,
+    private bool LedgeHangAllowed(Pawn p, ISBasePawnPhysics sb, GERecord ge, FVector c, FVector n, float windowLow, float windowHigh,
         out FVector from, out FVector hang)
     {
         FVector loc = p.Location;
@@ -569,11 +605,11 @@ public sealed partial class PhysicsDriver
         hang = new FVector(c.X + sb.m_LedgeGrabArmsZone.X * nh.X, c.Y + sb.m_LedgeGrabArmsZone.X * nh.Y, c.Z - sb.m_LedgeGrabArmsZone.Z);
         float refZ = loc.Z + p.CollisionHeight - K.StandingCollisionHeight;
         from = new FVector(loc.X, loc.Y, refZ);
-        float endDist = SvmMath.Min(FVector.Dist(c, ge.P0), FVector.Dist(c, ge.P1));
         float hx = hang.X - loc.X;
         float hy = hang.Y - loc.Y;
-        return endDist >= K.GE.LedgeEndMargin && p.Velocity.Z > K.GE.LedgeMinVelocityZ && refZ > hang.Z + windowLow &&
-               refZ < hang.Z + windowHigh && hx * hx + hy * hy < K.GE.LedgeDistSq;
+        return p.Velocity.Z > K.GE.LedgeMinVelocityZ && refZ > hang.Z + windowLow &&
+               refZ < hang.Z + windowHigh && hx * hx + hy * hy < K.GE.LedgeDistSq &&
+            (SvmMath.Min(FVector.Dist(c, ge.P0), FVector.Dist(c, ge.P1)) >= K.GE.LedgeEndMargin || BetweenTwoHolds(p, sb, ge, c, hang));
     }
 
     /// <summary>A clearance box trace (flags 0x2df) that hits nothing.</summary>

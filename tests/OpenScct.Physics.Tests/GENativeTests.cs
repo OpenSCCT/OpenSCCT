@@ -144,6 +144,23 @@ public sealed class GENativeTests
         Assert.Equal(1, c.Ledges);
     }
 
+    /// <summary>Both hands need room on the ledge. They have it at a joint, where he can hold the ledge on either side.</summary>
+    [Theory]
+    [InlineData(-400f, 400f, 5f, true)]
+    [InlineData(-100f, 400f, -5f, true)]
+    [InlineData(-30f, 400f, -5f, false)]
+    [InlineData(-30f, 30f, 5f, false)]
+    [InlineData(-400f, 400f, 390f, false)]
+    [InlineData(-400f, 15f, 5f, false)]
+    public void ALedgeCanBeTakenAtAJoint(float left, float right, float x, bool held)
+    {
+        Scene s = GeScene(b => b.AddBox(V(-500f, 0f, 0f), V(500f, 200f, 224f)),
+            GE(0, GEKind.LG, V(left, 0f, 224f), V(0f, 0f, 224f)), GE(1, GEKind.LG, V(0f, 0f, 224f), V(right, 0f, 224f)));
+        var c = new TestController();
+        s.Driver.CheckArmsZone(Hanging(s, c, x));
+        Assert.Equal(held ? 1 : 0, c.Ledges);
+    }
+
     [Fact]
     public void LedgeIsRefusedWhenSomethingIsUnderTheLip()
     {

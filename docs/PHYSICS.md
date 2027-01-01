@@ -409,6 +409,8 @@ of these opens a new place:
 - Hands in the gap of up to 2 at a joint still hold, also where a pipe is the second GE.
 - From a place without head room he can shimmy to room within 20 (`LedgeLowPlace`), not further in.
 - On a ledge shorter than 72 he hangs in the middle. The push from an end takes several ticks.
+- A place on a ledge that the original refuses, right at a joint, can be taken when it lies between two that the original allows (`BetweenTwoHolds`). Both must be within 120 on the same line, with
+  room to shimmy there.
 
 `LedgeReliabilitySweepTests` counts falls, refused grabs and stuck places on converted maps and lists every place the
 hands reach. Set `SVM_REACH_MAPS` to run it, and compare the reports of two versions.
@@ -422,8 +424,8 @@ hands reach. Set `SVM_REACH_MAPS` to run it, and compare the reports of two vers
   back feet mirrored in X; the standing-equivalent height is `Location.Z - ZCDecal[ZoneConfig * 4]`.
 - **FindArmsGE**: the nearest GE closer than m_CurrentArmsRadius (on a pipe or a bar the nearest of that kind
   first); the second: PIPE best with HOH, ZL or LG (nearest wins), HOH best with ZL or PIPE (first), LG best with PIPE
-  (first), or the same kind connected (nearest wins). Candidates come in GE list order (ties only can differ from
-  the stored k-d tree order). Inactive GEs (ID not 0 and not in GEActivationMask) never take part.
+  (first), or the same kind connected (nearest wins). Candidates come in GE list order, not in the
+  stored k-d tree order. That decides exact ties and which pipe or cable a "first" means. Inactive GEs (ID not 0 and not in GEActivationMask) never take part.
 - **CheckArmsZone**: ZipP from the best GE, then the kind's test: LG (AutoFeetLedge while walking; else
   WaistLedge with standing then crouched room, then Ledge: 24.5 end margin, Velocity.Z above -1270, the -5 / +35
   window, distance^2 830, the two (35, 35, 87.5) 0x2df clearance traces to the hang spot and 50 above it), HOH,
