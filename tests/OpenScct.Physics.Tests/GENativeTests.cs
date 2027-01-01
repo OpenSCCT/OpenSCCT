@@ -200,6 +200,23 @@ public sealed class GENativeTests
         Assert.Equal(0, c.Ledges);
     }
 
+    /// <summary>A joint stays out of reach when the body would hang inside a floor all along both ledges (ShadP GE161).</summary>
+    [Fact]
+    public void AJointWithNoRoomToHangStaysOutOfReach()
+    {
+        Scene s = GeScene(b =>
+            {
+                b.AddBox(V(-500f, 0f, 0f), V(500f, 200f, 224f));
+                b.AddBox(V(-500f, -200f, 0f), V(500f, 0f, 25f));
+            },
+            GE(0, GEKind.LG, V(-400f, 0f, 224f), V(0f, 0f, 224f)), GE(1, GEKind.LG, V(0f, 0f, 224f), V(400f, 0f, 224f)));
+        var c = new TestController();
+        TestSBasePawn p = Hanging(s, c);
+        p.Location = V(1f, -39f, 107f);
+        s.Driver.CheckArmsZone(p);
+        Assert.Equal(0, c.Ledges);
+    }
+
     [Fact]
     public void LedgeIsRefusedWhenSomethingIsUnderTheLip()
     {

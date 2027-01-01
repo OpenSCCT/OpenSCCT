@@ -362,7 +362,8 @@ public sealed partial class PhysicsDriver
             if (!ReferenceEquals(ledge, ge) && InsideSegment(at, ge.P0, ge.P1)) continue;
             if (FVector.Dist(GEIndex.ClosestPointOnSegment(ledge.P0, ledge.P1, at, out _), at) > K.Traversal.LedgeSharedEnd) continue;
             if (SvmMath.Min(FVector.Dist(at, ledge.P0), FVector.Dist(at, ledge.P1)) < K.GE.LedgeEndMargin) continue;
-            if (HangClear(p, hang, there)) return ledge;
+            // A trace that starts inside a wall and hardly moves misses it, so ask for the place itself.
+            if (HangClear(p, hang, there) && !Collision.PointCheck(out _, p, there, K.LedgeClearanceExtent, K.Flags.Clearance)) return ledge;
         }
 
         return null;
