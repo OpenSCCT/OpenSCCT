@@ -868,7 +868,7 @@ public sealed partial class PhysicsDriver
         float top = c.Z + K.GE.FeetTop;
         float dx = c.X - l.X;
         float dy = c.Y - l.Y;
-        if ((fwd | n) >= K.GE.GrabFacing || !ahead || p.Velocity.Z <= K.GE.FeetMaxFallZ || l.Z < top || l.Z >= top + K.GE.FeetWindow ||
+        if ((fwd | n) >= K.GE.GrabFacing || !ahead || l.Z < top || l.Z >= top + K.GE.FeetWindow ||
             LocalVelocity(p).X <= K.GE.MinForwardSpeed || dx * dx + dy * dy >= K.GE.FeetDistSq)
         {
             return;

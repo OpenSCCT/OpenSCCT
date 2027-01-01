@@ -761,8 +761,6 @@ public static partial class K
 
         public const float FeetMinVelocityZ = -1f;
 
-        public const float FeetMaxFallZ = -500f;
-
         public const float FeetDistSq = 1600f;
 
         public const float FeetMercFloorProbe = 51f;
