@@ -129,10 +129,18 @@ public sealed class SpyHudPage : HudPage
 
         DrawModem(s.Modem, anchor);
 
-        if (s.Gadget is not { MineHackPercent: > 0 } gadget) return;
-        ExtraText("MineHack/Label", "Hacking mine", new Rect4(260f, 271f, 380f, 286f), anchor,
-            MagmaAlign.Center, HudK.SpyColour);
-        ProgressBar("MineHack", new Vector2(276f, 289f), 88f, gadget.MineHackPercent / 100f, anchor, HudK.SpyColour);
+        if (s.Gadget is { } gadget) DrawMineHack(gadget, anchor);
+    }
+
+    /// <summary>The progress of a mine hack, or how to start one while a mine is in reach.</summary>
+    private void DrawMineHack(HudGadget gadget, MagmaAnchor anchor)
+    {
+        bool running = gadget.MineHackPercent > 0;
+        if (!running && !gadget.MineInReach) return;
+        string use = KeyName("AltFire", "RightMouse");
+        string text = running ? "Hacking mine" : use.Length > 0 ? $"Hold {use} - Hack mine" : "Hack mine";
+        ExtraText("MineHack/Label", text, new Rect4(160f, 271f, 480f, 286f), anchor, MagmaAlign.Center, HudK.SpyColour);
+        if (running) ProgressBar("MineHack", new Vector2(276f, 289f), 88f, gadget.MineHackPercent / 100f, anchor, HudK.SpyColour);
     }
 
     /// <summary>

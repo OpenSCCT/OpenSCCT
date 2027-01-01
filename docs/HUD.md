@@ -484,6 +484,9 @@ zooms out, in place of their usual actions. A direction the player gave another 
 **Prompts** name the button while a controller is in use and the key otherwise (`HudOptions.InputName`, `PadNames`).
 An action without a button, such as moving, keeps its key name.
 
+**Mine Hack:** with the gadget selected and a hack left, aiming at a mercenary mine within reach shows
+"Hold <key> - Hack mine" where the progress bar appears. `MineHackGadget.MineInReach` looks ten times a second.
+
 Voice, change gear, strategic map, Enhanced Reality, teammate names and the screenshot can be given a button too. They
 have none by default.
 

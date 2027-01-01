@@ -15,7 +15,7 @@ public enum HudSide
 /// out: the gadget cannot work on this level (the camera network on a map without cameras).
 /// </summary>
 public sealed record HudGadget(string Name, int Charge, string MagmaIconName, int IconU, int IconV, bool Unavailable = false,
-    byte MineHackPercent = 0, float RechargeRemaining = 0f);
+    byte MineHackPercent = 0, float RechargeRemaining = 0f, bool MineInReach = false);
 
 /// <summary>
 /// Hacking from a distance (docs/REMOTE-HACKING.md): what Use would hack, or the hack that runs. Zone 0 is the fastest.

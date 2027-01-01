@@ -34,6 +34,32 @@ public sealed class MineTests
         }
     }
 
+    [Fact]
+    public void AMineIsOfferedForHackingOnlyWhileAimedAtInReachWithAHackLeft()
+    {
+        CombatScene scene = GadgetKit.Scene();
+        (SPlayerController pc, SBasePawn spy) = scene.Player(true, new FVector(0f, 0f, 100f));
+        var hack = scene.Level.SpawnActor(new Svm.MineHackGadget(), spy.Location, default, spy, spy)!;
+        hack.GiveTo(spy);
+        spy.SelectedGadget = hack;
+        SMineProx mine = Mine(scene, new SMineProx(), new FVector(80f, 0f, 100f + spy.EyeHeight));
+        bool Offered(FRotator view)
+        {
+            pc.Rotation = view;
+            Steps(scene, 0.2f);
+            return hack.MineInReach;
+        }
+
+        Assert.True(Offered(default));
+        Assert.False(Offered(new FRotator(0, 32768, 0)));
+        hack.Charge = 0;
+        Assert.False(Offered(default));
+        hack.Charge = 1;
+        Assert.True(Offered(default));
+        mine.IsHacked = true;
+        Assert.False(Offered(default));
+    }
+
     // ---- the proximity mine -------------------------------------------------------------------------------
 
     [Fact]
