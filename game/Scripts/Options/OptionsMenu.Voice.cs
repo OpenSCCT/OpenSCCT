@@ -12,11 +12,8 @@ using OpenScctGame.Voice;
 
 namespace OpenScctGame.Options;
 
-// The Voice page: Reloaded's voice settings page (spec/game/lobby-and-match-creation.md "Data", rules 21 and 22) with
-// the rows the rewrite has: Device, Enable voice chat; Playback: Voice Chat Volume, Buffering; Microphone: Mute,
-// Microphone Volume, Auto-Adjust Mic Volume, Noise suppression and its level, Echo cancellation; Transmission: the level
-// bar, Activation threshold, Release time, Push to talk and its key; and Test my microphone, which runs the whole send
-// chain (clean-up, gain, gate, Opus, a relay, the jitter buffer, decoding) and plays back what other players would hear.
+// The Voice page, after Reloaded's (spec/game/lobby-and-match-creation.md "Data", rules 21 and 22). "Test my
+// microphone" runs the whole send chain and plays back what others would hear.
 public partial class OptionsMenu
 {
     private const double MicTestSeconds = 3.0;
@@ -37,7 +34,7 @@ public partial class OptionsMenu
         Section(g, "Playback & devices", "Choose your microphone and adjust incoming voice volume and buffering.");
         Choice(g, "Microphone device", "voice_input_device", devices, _edit.VoiceInputDevice.Length == 0 ? SystemDevice : _edit.VoiceInputDevice,
             v => _edit.VoiceInputDevice = v == SystemDevice ? string.Empty : v);
-        // Windows names microphones at any length: the end of a long name gives way and the tooltip has all of it.
+        // Long microphone names are cut. The tooltip has the full name.
         var device = (OptionButton)_controls["voice_input_device"];
         device.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         device.TooltipText = device.Text;
@@ -109,7 +106,7 @@ public partial class OptionsMenu
         return list.ToArray();
     }
 
-    /// <summary>All active keyboard or mouse shortcuts; an unbound PTT key does not disable voice activation.</summary>
+    /// <summary>All keyboard and mouse keys of an action. Voice activation works without one.</summary>
     private static string BindText(string action)
     {
         VoiceInput.EnsureActions();
@@ -122,7 +119,7 @@ public partial class OptionsMenu
         return names.Count == 0 ? "Unbound" : string.Join(", ", names);
     }
 
-    /// <summary>The microphone meter runs while the Voice page shows (outside an online visit, which has its own).</summary>
+    /// <summary>Runs the microphone meter while the page shows. An online session has its own.</summary>
     private void UpdateVoicePage()
     {
         if (_micLevel is null || _tabs is null || _tabs.GetCurrentTabControl()?.Name != "Voice")
@@ -147,13 +144,12 @@ public partial class OptionsMenu
                 _meter.SetCaptureRate(_meterAudio.CaptureRate > 0 ? _meterAudio.CaptureRate : (int)AudioServer.GetMixRate());
             }
 
-            // Device selection and recovery also apply to an already-running meter.
+            // Device changes and recovery also apply while the meter runs.
             _meterAudio!.UpdateMicrophone(!SettingsStore.Isolated, _edit.VoiceInputDevice, GetProcessDeltaTime());
             if (_meterAudio.MicrophoneProblem is { } problem && _micTestState is not null)
                 _micTestState.Text = problem;
 
-            // The meter shows the level after the page's clean-up and gain, as the gate sees it. The echo canceller has
-            // no voices to cancel here.
+            // The level after clean-up and gain, as the threshold sees it. There are no voices to cancel here.
             _meter.Settings.InputGain = _edit.VoiceInputGain;
             _meter.Settings.AutoGain = _edit.VoiceAutoGain;
             _meter.Settings.NoiseSuppression = _edit.VoiceNoiseSuppression;
@@ -205,10 +201,7 @@ public partial class OptionsMenu
         _micTestState.Text = "Recording - speak now";
     }
 
-    /// <summary>
-    /// Test my microphone: the page's settings on a voice client that talks to a relay in this process, a second client
-    /// that listens, three seconds recorded from what the listener decoded, then played back.
-    /// </summary>
+    /// <summary>"Test my microphone": records three seconds through a local relay and plays them.</summary>
     private sealed class MicTest : IDisposable
     {
         private readonly LoopbackNetwork _network = new();

@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_Coop_S_Goto: the climber's approach to the co-op spot, given up after 8 s or on a
-// sticky shock. Written from spec/movement/coop.md (short ladder, climber, rule 2).
+// State s_Coop_S_Goto: the climber's approach, given up after 8 s or on a sticky shock (spec/movement/coop.md, short
+// ladder, climber, rule 2).
 public partial class SPlayerController
 {
     /// <remarks>PawnTakeDamage is the combat port's (by state name).</remarks>

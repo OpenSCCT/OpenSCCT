@@ -12,7 +12,7 @@ public partial class LobbyRoomScreen
     private Label? _settingsRecordingNote;
     private BotLineupPanel? _bots;
 
-    /// <summary>The customized bots of a preset that was loaded and is not applied yet.</summary>
+    /// <summary>The customized bots of a loaded preset that is not applied yet.</summary>
     private BotLineup? _presetBots;
 
     public Button? BotsButton { get; private set; }
@@ -35,7 +35,7 @@ public partial class LobbyRoomScreen
         AddChild(new PlaylistPanel(model.Plan.Playlist, _mapCatalog ?? new OpenScct.Server.MapCatalog(), s.Maps, model.ModesOf, model.Setup.Mode, model.SetPlaylist));
     }
 
-    /// <summary>A loaded preset is a draft like any other change here: Apply gives it to everyone.</summary>
+    /// <summary>Opens the presets. A loaded one is a draft until Apply.</summary>
     private void OpenPresets()
     {
         if (Session is not { CanControl: true } s || Parameters is not { } model) return;
@@ -51,7 +51,7 @@ public partial class LobbyRoomScreen
             map => MenuSessions.Spoken(MapTitle(map)), model.IsInstalled) { About = "A loaded preset changes nothing for the others before you apply it. Passwords, addresses and accounts are never saved in one." }));
     }
 
-    /// <summary>The host changed something here that the session does not have yet.</summary>
+    /// <summary>Whether the host has changes that are not applied yet.</summary>
     private bool HasDraft(IOnlineLobbySession s) => s.CanControl && Parameters is { } model &&
         (model.Setup != s.Setup || (s.Plan is { } plan && plan != model.Plan) || _presetBots is not null);
 

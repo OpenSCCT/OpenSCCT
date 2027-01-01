@@ -122,6 +122,7 @@ public sealed class ParticleSystemView
     public void Draw(in ParticleOwner owner, in ParticleCamera camera, ReadOnlySpan<Plane> frustum = default)
     {
         int total = 0;
+        bool godot = !Rd.RdWorldRenderer.DrawsAlone;
         foreach (Layer layer in _layers)
         {
             ParticleEmitterSim e = layer.Emitter;
@@ -145,22 +146,22 @@ public sealed class ParticleSystemView
                 case ParticleKind.Mesh:
                     _meshes.Clear();
                     ParticleGeometry.Meshes(e, owner, _meshes);
-                    n = FillMeshes(layer, _meshes);
+                    n = FillMeshes(layer, _meshes, godot);
                     break;
                 case ParticleKind.Spark:
                     _segments.Clear();
                     ParticleGeometry.Sparks(e, owner, _segments);
-                    n = FillLines(layer, _segments);
+                    n = FillLines(layer, _segments, frustum, godot);
                     break;
                 case ParticleKind.Beam:
                     _quads.Clear();
                     ParticleGeometry.Beams(e, camera, owner, _quads);
-                    n = DrawQuads(layer, _quads, frustum);
+                    n = DrawQuads(layer, _quads, frustum, godot);
                     break;
                 default:
                     _quads.Clear();
                     ParticleGeometry.Sprites(e, camera, owner, _quads);
-                    n = DrawQuads(layer, _quads, frustum);
+                    n = DrawQuads(layer, _quads, frustum, godot);
                     break;
             }
 
@@ -185,13 +186,13 @@ public sealed class ParticleSystemView
             switch (layer.Emitter.Params.Kind)
             {
                 case ParticleKind.Mesh:
-                    FillMeshes(layer, [new MeshInstance(default, default, new FVector(1f, 1f, 1f), white)]);
+                    FillMeshes(layer, [new MeshInstance(default, default, new FVector(1f, 1f, 1f), white)], godot: true);
                     break;
                 case ParticleKind.Spark:
-                    FillLines(layer, [new SparkSegment(new FVector(-25f, 0f, 0f), new FVector(25f, 0f, 0f), 0f, 1f, white)]);
+                    FillLines(layer, [new SparkSegment(new FVector(-25f, 0f, 0f), new FVector(25f, 0f, 0f), 0f, 1f, white)], default, godot: true);
                     break;
                 default:
-                    DrawQuads(layer, quads, default);
+                    DrawQuads(layer, quads, default, godot: true);
                     break;
             }
         }
@@ -224,15 +225,8 @@ public sealed class ParticleSystemView
 
     private static void Clear(Layer layer)
     {
-        if (layer.Quads is not null || layer.Lines is not null)
-        {
-            // Keep the surface for the next quads.
-            layer.Show(false);
-        }
-        else
-        {
-            layer.Mesh?.ClearSurfaces();
-        }
+        // Keep the surface for the next quads.
+        if (layer.Node is not null) layer.Show(false);
 
         if (layer.Multi is { } mm)
         {
@@ -240,7 +234,7 @@ public sealed class ParticleSystemView
         }
     }
 
-    private static int DrawQuads(Layer layer, List<SpriteQuad> quads, ReadOnlySpan<Plane> frustum)
+    private static int DrawQuads(Layer layer, List<SpriteQuad> quads, ReadOnlySpan<Plane> frustum, bool godot)
     {
         Aabb bounds = QuadBuffer.Bounds(quads);
         if (quads.Count > 0 && !frustum.IsEmpty && !ViewFrustum.Intersects(bounds, frustum))
@@ -251,10 +245,11 @@ public sealed class ParticleSystemView
             return 0;
         }
 
-        return FillQuads(layer, quads, bounds);
+        return FillQuads(layer, quads, bounds, godot);
     }
 
-    private static int FillQuads(Layer layer, List<SpriteQuad> quads, Aabb bounds)
+    /// <param name="godot">Fill Godot's buffers too. Without it they are hidden, and the next frame that needs them fills them.</param>
+    private static int FillQuads(Layer layer, List<SpriteQuad> quads, Aabb bounds, bool godot)
     {
         int n = quads.Count;
         if (n == 0)
@@ -265,6 +260,12 @@ public sealed class ParticleSystemView
 
         // The own frame draws the sprites itself, from the quads as they are here (Rd/RdSheets).
         if (Rd.RdWorldRenderer.OwnFrame) Rd.RdSheets.CollectParticles(layer.Node?.MaterialOverride as ShaderMaterial, quads);
+        if (!godot)
+        {
+            layer.Show(false);
+            return n;
+        }
+
         if (layer.Quads is { } buffer && buffer.Fill(quads, bounds))
         {
             layer.Show(true);
@@ -345,17 +346,26 @@ public sealed class ParticleSystemView
         return n;
     }
 
-    private static int FillLines(Layer layer, List<SparkSegment> segments)
+    private static int FillLines(Layer layer, List<SparkSegment> segments, ReadOnlySpan<Plane> frustum, bool godot)
     {
         ArrayMesh mesh = layer.Mesh!;
         int n = segments.Count;
-        if (n == 0)
+        Aabb bounds = LineBuffer.Bounds(segments);
+        if (n == 0 || (!frustum.IsEmpty && !ViewFrustum.Intersects(bounds, frustum)))
         {
             Clear(layer);
             return 0;
         }
 
-        if (layer.Lines is { } buffer && buffer.Fill(segments))
+        // The own frame draws the lines itself, as it does the sprites.
+        if (Rd.RdWorldRenderer.OwnFrame) Rd.RdSheets.CollectLines(layer.Node?.MaterialOverride as ShaderMaterial, segments);
+        if (!godot)
+        {
+            layer.Show(false);
+            return n;
+        }
+
+        if (layer.Lines is { } buffer && buffer.Fill(segments, bounds))
         {
             layer.Show(true);
             return n;
@@ -392,18 +402,19 @@ public sealed class ParticleSystemView
         return n;
     }
 
-    private static int FillMeshes(Layer layer, List<MeshInstance> meshes)
+    private static int FillMeshes(Layer layer, List<MeshInstance> meshes, bool godot)
     {
         MultiMesh mm = layer.Multi!;
         int n = Math.Min(meshes.Count, mm.InstanceCount);
-        for (int i = 0; i < n; i++)
+        int filled = godot ? n : 0;
+        for (int i = 0; i < filled; i++)
         {
             MeshInstance m = meshes[i];
             mm.SetInstanceTransform(i, UeSpace.TransformToGodot(m.Location, m.Rotation, m.Scale, default));
             mm.SetInstanceColor(i, new Color(m.Color.R / 255f, m.Color.G / 255f, m.Color.B / 255f, m.Color.A / 255f));
         }
 
-        mm.VisibleInstanceCount = n;
+        mm.VisibleInstanceCount = filled;
         if (Rd.RdWorldRenderer.OwnFrame) Rd.RdSheets.CollectMeshes(layer.MultiNode?.MaterialOverride as ShaderMaterial, mm.Mesh, meshes, n);
         return n;
     }

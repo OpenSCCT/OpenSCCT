@@ -5,7 +5,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>SBase.SLaserBeam_MineLaser: the laser mine's beam (spec/equipment/mine-launcher.md rules 16 and 17).</summary>
+/// <summary>SBase.SLaserBeam_MineLaser: a laser mine's beam (spec/equipment/mine-launcher.md rules 16, 17).</summary>
 public partial class SLaserBeam_MineLaser
 {
     private static readonly AssetRef LasDetectBeam = new("SGameplayObjects.Objects.LasDetectBeam");

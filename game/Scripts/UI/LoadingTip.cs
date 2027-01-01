@@ -6,10 +6,8 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// A tip on the loading pages (enh:ui.tips): one of the side's tips, the team class's aTipStrings, which Enhanced 4.0
-/// rewrote with its own advice (silent movement, proxy mine speed, EMF ghosting; SBase.int, converted into
-/// shared/classes.json). The original shows them only on the death page (spec/hud/spectator-page.md); the rewrite also
-/// shows one while a map loads. Key tokens (\USE, \GADGET1) name the player's keys for that side.
+/// A tip on the loading pages (enh:ui.tips): one of the side's aTipStrings from Enhanced 4.0. The original shows tips
+/// only on the death page. Key tokens become the player's keys.
 /// </summary>
 public static class LoadingTip
 {

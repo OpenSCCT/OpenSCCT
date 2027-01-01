@@ -9,21 +9,19 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The fixed team-mate entries (heal, unspy, refill), written from spec/objectives/interaction-system.md and
-// spec/objectives/team-interactions.md (the native mate search of their CanUse).
+// The fixed team-mate entries: heal, unspy, refill (spec/objectives/interaction-system.md,
+// spec/objectives/team-interactions.md).
 public partial class SMateInteraction
 {
     private static readonly Name CNAME_ReplicateMate = new("ReplicateMate");
 
-    /// <summary>The trace flags of the mate search's line from the player to the mate (movers, BSP, world geometry).</summary>
+    /// <summary>The trace flags of the mate search's line (movers, BSP, world geometry).</summary>
     [Provenance(ProvenanceKind.Decoded, "Mate CanUse (game 0x10ab97f0): ULevel::SingleLineCheck flags 0x86, zero extent")]
     public const ETraceFlags MateLineFlags = ETraceFlags.TRACE_Movers | ETraceFlags.TRACE_Level | ETraceFlags.TRACE_LevelGeometry;
 
-    /// <summary>The mate search range (3D).</summary>
     [Provenance(ProvenanceKind.Decoded, "Mate CanUse: (mate - player).Size() < 200.0 (game 0x10c10af0)")]
     public const float MateRange = 200f;
 
-    /// <summary>The mate search's facing threshold, both ways.</summary>
     [Provenance(ProvenanceKind.Decoded, "Mate CanUse: both facing dots compared with 0.75 (game 0x10c10e70)")]
     public const float MateFacingDot = 0.75f;
 
@@ -48,11 +46,7 @@ public partial class SMateInteraction
     [PortOf("rep:SBase.SMateInteraction.ReplicateMate", Spec = "spec/objectives/interaction-system.md#network")]
     public void ReplicateMate(SBasePawn? TheMate) => Mate = TheMate;
 
-    /// <summary>
-    /// The native's call of the ReplicateMate event: on a client it is a reliable function to the server's copy of
-    /// this entry (owned by the player's controller, so it travels on that player's connection); on the server it
-    /// runs here.
-    /// </summary>
+    /// <summary>On a client, a reliable call to the server's copy of this entry. On the server it runs here.</summary>
     [Provenance(ProvenanceKind.Decoded, "Mate CanUse (game 0x10ab9a70): ProcessEvent(ReplicateMate) when the found mate changed")]
     public void eventReplicateMate(SBasePawn? TheMate)
     {
@@ -81,22 +75,15 @@ public partial class SMateInteraction
     {
     }
 
-    /// <summary>
-    /// The base mate entry's CanUse: a team mate found by the mate search (no extra condition). The heal, unspy and
-    /// backpack entries add theirs.
-    /// </summary>
+    /// <summary>Any mate the search finds. The heal, unspy and backpack entries add their own conditions.</summary>
     [UcNative("ASMateInteraction::execCanUse", Exe = 0x10AB96F0, Editor = 0x111CA3F0)]
     [PortOf("nat:SBase.SMateInteraction.CanUse", Spec = "spec/objectives/team-interactions.md#mate-search")]
     [Provenance(ProvenanceKind.Decoded, "Editor ASMateInteraction CanUse virtual 0x111ca490 (vtable +0x14c): the mate search with no extra test")]
     public override bool CanUse(SPlayerController? TheController) => FindMate(TheController, static (_, _) => true);
 
     /// <summary>
-    /// The mate search shared by the mate entries' CanUse (spec/objectives/team-interactions.md, mate search): the
-    /// level's pawns in order; the first one that is alive, not lying on the ground, passes <paramref name="wants"/>,
-    /// is not the player's own pawn, is of the player's side, is closer than 200 uu, is in front of the player
-    /// (direction dot facing over 0.75), faces the player (facing dot facing under -0.75) and is in a clear line
-    /// (movers, BSP and world geometry) becomes <see cref="Mate"/>. A new mate raises ReplicateMate. Nothing in the
-    /// entry's own bUsable, UsableBy or reuse fields is read.
+    /// Takes the first living, standing mate in reach and in a clear line that passes <paramref name="wants"/>
+    /// (spec/objectives/team-interactions.md, mate search). bUsable, UsableBy and the reuse fields are not read.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "Game mate CanUse virtuals 0x10ab97f0 (heal), 0x10ae8050 (unspy), 0x10abc920 (backpack); editor 0x111ca490 (base)")]
     protected bool FindMate(SPlayerController? TheController, Func<SPlayerController, SBasePawn, bool> wants)
@@ -135,10 +122,7 @@ public partial class SMateInteraction
         return false;
     }
 
-    /// <summary>
-    /// The mate search's reach: closer than 200 uu (3D), in front of the player (the normalised direction to the
-    /// mate dot the player's facing over 0.75) and facing the player (the mate's facing dot the player's under -0.75).
-    /// </summary>
+    /// <summary>Closer than 200 uu (3D), with each facing the other (dot products over 0.75).</summary>
     [Provenance(ProvenanceKind.Decoded, "Mate CanUse: Size < 200.0 (0x10c10af0), dots against 0.75 (0x10c10e70)")]
     public static bool MateInReach(SBasePawn me, SBasePawn mate)
     {

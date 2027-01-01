@@ -8,7 +8,7 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>A session that waits for players, as the "In the light" main menu lists it: the map, the mode and each side's places.</summary>
+/// <summary>A session waiting for players on the "In the light" main menu: map, mode and each side's places.</summary>
 public partial class LightSessionRow : LightButton
 {
     private readonly MarginContainer _margin = new() { Name = "Margin", MouseFilter = MouseFilterEnum.Ignore };
@@ -77,7 +77,7 @@ public partial class LightSessionRow : LightButton
         Fit(compact: false);
     }
 
-    /// <summary>The row reached from the press handler, which the base constructor takes before the row exists.</summary>
+    /// <summary>Lets the press handler reach the row, which does not exist yet when the handler is passed.</summary>
     private sealed class Holder
     {
         public LightSessionRow? Row { get; set; }

@@ -10,16 +10,14 @@ using OpenScctGame.Render.Post;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// A small turning 3D view of one cosmetic on what wears it (OpenSCCT's own): the spy or merc for a suit, armour or
-/// light (lights framed on the head), the third-person gun for a gun camo. The model is the in-game one with the same
-/// camo, tint or light hue the game draws; it turns slowly and the mouse can drag it round. Without the built content
-/// the item's flat picture shows instead.
+/// A turning 3D view of a cosmetic on its character or gun, which the mouse can drag round. Without the built content
+/// it shows a flat picture.
 /// </summary>
 public partial class CosmeticPreview : Control
 {
     private const float TurnDegreesPerSecond = 24f;
 
-    /// <summary>Seconds after a drag before the view starts turning by itself again.</summary>
+    /// <summary>Seconds after a drag before the view turns by itself again.</summary>
     private const float DragRest = 2.5f;
 
     private const float FieldOfView = 28f;
@@ -56,8 +54,8 @@ public partial class CosmeticPreview : Control
         var container = new SubViewportContainer { Name = "View", Stretch = true, MouseFilter = MouseFilterEnum.Ignore, FocusMode = FocusModeEnum.None };
         container.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(container);
-        // No MSAA: the post pass writes the colour buffer as a storage image, and the MSAA resolve target lacks that
-        // usage (the GPU call failed and the game crashed opening the armoury). FXAA smooths the edges after the pass.
+        // No MSAA: the post pass writes the colour buffer as a storage image, which the MSAA resolve target does not
+        // allow (the GPU call fails and the game crashes). FXAA smooths the edges after the pass.
         _viewport = new SubViewport
         {
             Name = "Viewport", OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Disabled,
@@ -67,8 +65,8 @@ public partial class CosmeticPreview : Control
         container.AddChild(_viewport);
         _turntable = new Node3D { Name = "Turntable" };
         _viewport.AddChild(_turntable);
-        // The materials write display values, as in the game: the game's post pass turns them into linear light, or
-        // every colour would be sRGB-encoded twice (washed out, reds turning pink).
+        // The materials write display values, as in the game. The post pass turns them into linear light. Without it
+        // every colour is sRGB-encoded twice and looks washed out.
         _camera = new Camera3D
         {
             Name = "Camera", Fov = FieldOfView, Near = 0.02f, Far = 100f, Current = true,
@@ -92,7 +90,7 @@ public partial class CosmeticPreview : Control
     /// <summary>The item shown, or null for none.</summary>
     public CosmeticItem? Item { get; private set; }
 
-    /// <summary>Shows <paramref name="item"/> (null clears the view).</summary>
+    /// <summary>Shows <paramref name="item"/>. Null clears the view.</summary>
     public void ShowItem(CosmeticItem? item)
     {
         Item = item;
@@ -124,7 +122,7 @@ public partial class CosmeticPreview : Control
 
         _model.SetHeadwear(PawnCosmetics.Cut(item));
 
-        // The goggle beam as the game draws it, on the character views: in the item's colour for a light.
+        // The goggle beam, on the character views. For a light it has the item's colour.
         bool character = item is { Slot: CosmeticSlot.Body or CosmeticSlot.Light or CosmeticSlot.Headwear };
         SetGlow(character, item?.Side == CosmeticSide.Merc, item is { Slot: CosmeticSlot.Light } ? PawnCosmetics.HueTurn(item, item.Side) : null);
         ShowLaser(item is { Slot: CosmeticSlot.Laser }, item);
@@ -137,10 +135,10 @@ public partial class CosmeticPreview : Control
         }
     }
 
-    /// <summary>The model an item is drawn on: the side's character for a body or light, the gun the others see.</summary>
+    /// <summary>The model an item is drawn on: the side's character, or the gun others see.</summary>
     public static string AssetOf(CosmeticItem item) => AssetFor(item.Side, item.Slot);
 
-    /// <summary>The model a slot is seen on: the side's character for a body or light, else that gun.</summary>
+    /// <summary>The model a slot is shown on: the side's character for a body or light, else that gun.</summary>
     public static string AssetFor(CosmeticSide side, CosmeticSlot slot) => slot switch
     {
         CosmeticSlot.Pistol or CosmeticSlot.Laser => "SWeaponFirst.p190",
@@ -150,11 +148,7 @@ public partial class CosmeticPreview : Control
         _ => side == CosmeticSide.Spy ? "SPerso.ATT_01" : "SPerso.DEF_01",
     };
 
-    /// <summary>
-    /// Shows a whole kit as the game draws it, seen from <paramref name="view"/>: for the suit or the light, the
-    /// character wearing the look's suit with its light colour (framed on the head for the light); for a gun slot, that
-    /// gun with its camo. Without the built content the viewed slot's flat picture shows.
-    /// </summary>
+    /// <summary>Shows a whole kit from <paramref name="view"/>: the character, or the slot's gun.</summary>
     public void ShowLook(CosmeticSide side, CosmeticLook look, CosmeticSlot view)
     {
         Item = look[view];
@@ -188,7 +182,7 @@ public partial class CosmeticPreview : Control
         }
     }
 
-    /// <summary>Whether the goggle beam shows, for which side and in which colour (drawn each frame on the posed head).</summary>
+    /// <summary>Turns the goggle beam on or off. It is drawn each frame on the posed head.</summary>
     private void SetGlow(bool on, bool merc, LightTurn? hueTurn)
     {
         _glowOn = on;
@@ -310,7 +304,7 @@ public partial class CosmeticPreview : Control
         }
     }
 
-    /// <summary>Centres the model on the turntable and puts the camera where the whole model (or its head) fills the view.</summary>
+    /// <summary>Centres the model and places the camera so that the model, or its head, fills the view.</summary>
     private void Frame()
     {
         if (_model is null || !_model.Root.IsInsideTree())
@@ -318,7 +312,7 @@ public partial class CosmeticPreview : Control
             return;
         }
 
-        // The bounds in the turntable's space, with the turntable straight (the model is placed under it unturned).
+        // Measured with the turntable straight, because the model is placed under it unturned.
         Basis turn = _turntable.Basis;
         _turntable.Basis = Basis.Identity;
         _model.Root.Position = Vector3.Zero;
@@ -348,7 +342,7 @@ public partial class CosmeticPreview : Control
         float radius = Math.Max(height, across) * 0.5f;
         if (_headShot)
         {
-            // The lights sit on the head: the top sixth of the character.
+            // The lights are on the head, the top sixth of the character.
             centre = new Vector3(centre.X, all.End.Y - (height * 0.1f), centre.Z);
             radius = height * 0.14f;
         }
@@ -359,7 +353,7 @@ public partial class CosmeticPreview : Control
         _camera.LookAt(Vector3.Zero, Vector3.Up);
     }
 
-    /// <summary>A plain studio light: soft ambient, a warm key from the upper front and a green rim from behind.</summary>
+    /// <summary>Studio light: soft ambient, a warm key from the upper front and a green rim from behind.</summary>
     private static ActorLightSet StudioLights()
     {
         var set = new ActorLightSet { Ambient = new Vector3(0.3f, 0.32f, 0.31f), Count = 3 };
@@ -369,7 +363,7 @@ public partial class CosmeticPreview : Control
         return set;
     }
 
-    /// <summary>A directional light in the actor-lit template's layout (w -1), <paramref name="toLight"/> in view space.</summary>
+    /// <summary>A directional light as the actor-lit template packs it (w -1), from view space.</summary>
     private static PackedLight Directional(Vector3 toLight, Vector3 colour)
     {
         Vector3 d = toLight.Normalized();

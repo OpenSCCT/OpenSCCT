@@ -7,11 +7,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SLift: an elevator cabin, written from spec/devices/lift.md. Each key is a floor; per floor the map lists
-/// the floor's landing doors (plain Movers, key 1 = shut) and the call switches (SInterrupteur) that send the cabin
-/// there. The cabin's own doors (SLiftDoor, key 1 = shut) ride on it. A switch use triggers the lift, which shuts
-/// every door (PrepareGo), travels straight to the floor (Go), then opens the doors of that floor and its own
-/// (WaitDoors), and re-arms every switch except the ones of the floor it stands at.
+/// SBase.SLift: an elevator cabin (spec/devices/lift.md). Each key is a floor with its landing doors and call switches.
+/// A door is shut at key 1. A call runs PrepareGo (shut all doors), Go (travel) and WaitDoors (open this floor's).
 /// </summary>
 public partial class SLift
 {
@@ -24,10 +21,7 @@ public partial class SLift
     private const int Go_Begin = 1;
     private const int Go_Arrive = 2;
 
-    /// <summary>
-    /// Every switch sends its event to the lift; the switches of the floor the lift stands at are unusable, the
-    /// others usable. The cabin doors are based on the lift. The lift waits in no state.
-    /// </summary>
+    /// <summary>Points the switches at the lift, usable except on its own floor, and attaches the doors.</summary>
     [Uc("SBase.SLift.PostNetBeginPlay", Sha1 = "675f95546799b06fb765583e84bb49e6e034e869")]
     [PortOf("uc:SBase.SLift:PostNetBeginPlay", Spec = "spec/devices/lift.md#rules")]
     protected override void PostNetBeginPlay()
@@ -55,10 +49,7 @@ public partial class SLift
         GotoState(Name.None);
     }
 
-    /// <summary>
-    /// A call switch was used: every switch is made unusable, the cabin doors are based on the lift again, the
-    /// destination is the floor whose switch list holds the sender (unchanged when none does), then PrepareGo.
-    /// </summary>
+    /// <summary>A call switch was used: the cabin goes to its floor. No switch works until it arrives.</summary>
     [Uc("SBase.SLift.Trigger", Sha1 = "435ccd54d4ad8b11caa575bb364d36181096ebd0")]
     [PortOf("uc:SBase.SLift:Trigger", Spec = "spec/devices/lift.md#rules")]
     protected override void Trigger(Actor? Other, Pawn? EventInstigator)
@@ -94,9 +85,8 @@ public partial class SLift
     }
 
     /// <summary>
-    /// The cabin runs into something: nothing within 2 s of the last time; else crush debris and controllerless
-    /// pawns, deal EncroachDamage, stop the leg and head for the next floor back the way it came (Go from Begin).
-    /// Never refuses the step, and MoverEncroachType is not read.
+    /// The cabin runs into something: deals EncroachDamage and goes back the way it came, at most once per 2 s. Never
+    /// refuses the step. MoverEncroachType is not read.
     /// </summary>
     [Uc("SBase.SLift.EncroachingOn", Sha1 = "e0fa2e15db70a8b03938fa25ab7e8eb2d3b477fd")]
     [PortOf("uc:SBase.SLift:EncroachingOn", Spec = "spec/devices/lift.md#rules")]
@@ -161,7 +151,7 @@ public partial class SLift
         return false;
     }
 
-    /// <summary>A leg ended: no chaining through the keys (a lift goes straight to its floor), the loop sound stops.</summary>
+    /// <summary>A leg ended: the loop sound stops. A lift goes straight to its floor, without chaining keys.</summary>
     [Uc("SBase.SLift.KeyFrameReached", Sha1 = "030e1601ad70887f55a5daba1a9e18a86b20312a")]
     [PortOf("uc:SBase.SLift:KeyFrameReached", Spec = "spec/devices/lift.md#rules")]
     public override void KeyFrameReached()
@@ -178,10 +168,7 @@ public partial class SLift
 
     // ---- helpers ------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Points a call switch at the lift and sets its interaction usable or not. As in the script, a missing
-    /// switch or interaction is skipped (Access None).
-    /// </summary>
+    /// <summary>Points a call switch at the lift. Skips a missing one, like the script (Access None).</summary>
     private void SetSwitch(SInterrupteur? s, bool usable)
     {
         if (s is null)
@@ -196,7 +183,7 @@ public partial class SLift
         }
     }
 
-    /// <summary>The landing doors of floor <paramref name="key"/> (empty past the end, as an out-of-range read).</summary>
+    /// <summary>The landing doors of floor <paramref name="key"/>, empty past the end.</summary>
     private System.Collections.Generic.List<Mover?> DoorsOf(int key) =>
         key >= 0 && key < DoorsAndSwitches.Count ? DoorsAndSwitches[key].Doors : NoDoors;
 
@@ -210,9 +197,8 @@ public partial class SLift
     private void TriggerDoor(Mover? m) => m?.eventTrigger(this, null);
 
     /// <summary>
-    /// The half-second door check shared by PrepareGo and WaitDoors: true while any door is moving or was just
-    /// told to move. <paramref name="arrived"/> false wants every door shut (key 1); true wants the doors of the
-    /// lift's floor and the cabin doors open (key 0) and the other floors shut.
+    /// True while a door is moving or was just told to. <paramref name="arrived"/> wants this floor's and the cabin's
+    /// doors open (key 0). Without it every door must shut (key 1).
     /// </summary>
     private bool DoorsBadPosition(bool arrived)
     {
@@ -276,7 +262,7 @@ public partial class SLift
         }
     }
 
-    /// <summary>Shutting the doors: the floor's doors not shut and the cabin doors are triggered, then a 0.5 s check.</summary>
+    /// <summary>Shutting the doors: triggers the open landing and cabin doors, then checks every 0.5 s.</summary>
     [Uc("SBase.SLift.PrepareGo")]
     public class PrepareGo : LiftState
     {
@@ -360,10 +346,7 @@ public partial class SLift
         }
     }
 
-    /// <summary>
-    /// At the floor: its landing doors not at key 0 are triggered, each cabin door's BasePos is moved to where the
-    /// cabin carried it and the door is triggered, then WaitDoors.
-    /// </summary>
+    /// <summary>Opens the doors at the floor. A cabin door's BasePos first moves to where it was carried.</summary>
     [Uc("SBase.SLift.Go.Arrived", Sha1 = "1003a7e5ecb822178810bcbb51b9f1d8c00f4325")]
     [PortOf("uc:SBase.SLift:Go.Arrived", Spec = "spec/devices/lift.md#rules")]
     private void Arrived()
@@ -389,7 +372,7 @@ public partial class SLift
         GotoState(nameof(WaitDoors));
     }
 
-    /// <summary>Opening at the floor: a 0.5 s check until the right doors are open and the rest shut, then re-arm.</summary>
+    /// <summary>Opening at the floor: checks every 0.5 s until the right doors are open, then re-arms.</summary>
     [Uc("SBase.SLift.WaitDoors")]
     public class WaitDoors : LiftState
     {
@@ -404,10 +387,7 @@ public partial class SLift
         [PortOf("uc:SBase.SLift:WaitDoors.BeginState", Spec = "spec/devices/lift.md#rules")]
         public override void BeginState(Actor self) => self.SetTimer(SLiftK.DoorCheckInterval, true);
 
-        /// <summary>
-        /// Doors right and at rest: every switch points at the lift, the ones of this floor unusable and the rest
-        /// usable, and the lift leaves its state (the 0.5 s timer keeps running Mover.Timer).
-        /// </summary>
+        /// <summary>The switches work again once the doors rest. The 0.5 s timer keeps running Mover.Timer.</summary>
         [Uc("SBase.SLift.WaitDoors.Timer", Sha1 = "7a89901d056190c575a657cc594a8d79d6ea0d0b")]
         [PortOf("uc:SBase.SLift:WaitDoors.Timer", Spec = "spec/devices/lift.md#rules")]
         public override void Timer(Actor self)

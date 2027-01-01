@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_downTopPipe: the clip from the floor at the top down onto a vertical pipe.
-// Written from spec/movement/pipe-vertical.md (Getting on from the top).
+// State s_downTopPipe: the clip from the floor down onto a vertical pipe (spec/movement/pipe-vertical.md, Getting on
+// from the top).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_downTopPipe")]

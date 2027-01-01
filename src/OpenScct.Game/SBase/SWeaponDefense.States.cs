@@ -8,9 +8,8 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SWeaponDefense states (spec/equipment/merc-rifle.md rules 4-5, 14-21 and merc-scope.md rule 3): the idle
-// state with the auto-reload, the firing timer, the reloads and the grenade throw, the holster and grab idles, the
-// electric shock and the scope raise. The weapon states run on the owner's machine.
+// The rifle's states (spec/equipment/merc-rifle.md rules 4-5, 14-21 and merc-scope.md rule 3). They run on the owner's
+// machine.
 public partial class SWeaponDefense
 {
     public static new readonly StateTable ClassStates = new(SWeapon.ClassStates,
@@ -37,9 +36,8 @@ public partial class SWeaponDefense
     }
 
     /// <summary>
-    /// The start of a reload: the sound, the reload clip, the third-person action (the shotgun passes its shell
-    /// count's, or -1 for none), hides the reticle (an original gun's laser goes off too) and posts the message. <paramref name="ClearFlash"/> also stops the
-    /// low-ammo flash.
+    /// Starts a reload. <paramref name="Action"/> is the third-person action (the shotgun passes its shell count's, or
+    /// -1 for none). <paramref name="ClearFlash"/> also stops the low-ammo flash.
     /// </summary>
     private protected void ReloadBegin(float MessageTime, int Action = SBasePawn.SA_RELOAD, bool ClearFlash = true)
     {
@@ -68,9 +66,8 @@ public partial class SWeaponDefense
     protected virtual float ReloadClipSeconds => 0f;
 
     /// <summary>
-    /// The end of a reload clip on the action channel: s_Firing or s_Selected. Every channel then goes to the global
-    /// AnimEnd, as in the script: the in-scope reload starts while the scope lowering clip still plays on the snipe
-    /// channel, and only the global AnimEnd blends that channel out.
+    /// The end of a reload clip. Every channel also goes to the global AnimEnd, as in the script. Only that one blends
+    /// out the scope-lowering clip of an in-scope reload.
     /// </summary>
     private void ReloadEnd(int Channel)
     {
@@ -88,6 +85,7 @@ public partial class SWeaponDefense
     {
         ViewAnim.SetAlpha(ACTIONCHANNEL, 0f);
         ViewAnim.Stop(ACTIONCHANNEL);
+        CutOffCarriedReload();
         if (OwnerPC is { } pc)
         {
             pc.RallumeLaserEteint();
@@ -128,10 +126,7 @@ public partial class SWeaponDefense
             w.ViewAnim.SetAlpha(MVTCHANNELMOVE_RT, 0f);
         }
 
-        /// <summary>
-        /// Rule 14: the native tick; a holstered weapon goes to the holster or grab idle; then the auto-reload when a
-        /// burst or auto pull ran the clip dry.
-        /// </summary>
+        /// <summary>Rule 14: the native tick, the holstered idle and the reload after a burst or auto pull.</summary>
         [Uc("SBase.SWeaponDefense.s_Selected.Tick", Sha1 = "dcb1bf28dee743cd5343cc5b5f8c86399dfe6f23")]
         [PortOf("uc:SBase.SWeaponDefense:s_Selected.Tick", Spec = "spec/equipment/merc-rifle.md#rules")]
         public override void Tick(Actor self, float DeltaTime)
@@ -144,8 +139,8 @@ public partial class SWeaponDefense
                 return;
             }
 
-            // The idle or walk loop of the arms follows the pawn's speed every tick, unless a draw, landing, jump, fall,
-            // grab or charge clip plays on channel 0. The side-step blend on channels 1 and 2 is not ported yet.
+            // The arms follow the pawn's speed unless another clip plays on channel 0. The side-step blend on channels
+            // 1 and 2 is not ported.
             Name seq = w.ViewAnim.Sequence(MVTCHANNEL);
             if (seq != ViewModelClips.FirstDrawStEd2 && seq != ViewModelClips.FirstLandStFd2 && seq != ViewModelClips.FirstLandStHi2 &&
                 seq != ViewModelClips.FirstJumpStFd2 && seq != ViewModelClips.FirstFallStFd2 && seq != ViewModelClips.FirstGrbdStBg2 &&
@@ -223,10 +218,7 @@ public partial class SWeaponDefense
         [PortOf("uc:SBase.SWeaponDefense:s_Firing.EndState", Spec = "spec/equipment/merc-rifle.md#rules")]
         public override void EndState(Actor self) => ((SWeaponDefense)self).ViewAnim.SetAlpha(ACTIONCHANNEL, 0f);
 
-        /// <summary>
-        /// Rule 5: the pull ends when its shots are spent, an auto pull is released or the elbow is pulled back
-        /// (barrel smoke unless single); otherwise one more shot when the muzzle is clear.
-        /// </summary>
+        /// <summary>Rule 5: one more shot, until the pull is spent, released or the elbow goes back.</summary>
         [Uc("SBase.SWeaponDefense.s_Firing.Timer", Sha1 = "e584567ded206c0adb785044594c0b788f9a57c5")]
         [PortOf("uc:SBase.SWeaponDefense:s_Firing.Timer", Spec = "spec/equipment/merc-rifle.md#rules")]
         public override void Timer(Actor self)
@@ -340,9 +332,13 @@ public partial class SWeaponDefense
         public override void AnimEnd(Actor self, int Channel)
         {
             var w = (SWeaponDefense)self;
-            if (Channel == ACTIONCHANNEL && w.MaxAmmo > 0)
+            if (Channel == ACTIONCHANNEL)
             {
-                w.ClipAmmo = SvmMath.Min(w.Ammo, w.ClipMaxAmmo);
+                w._ownReloadRuns = false;
+                if (w.MaxAmmo > 0)
+                {
+                    w.ClipAmmo = SvmMath.Min(w.Ammo, w.ClipMaxAmmo);
+                }
             }
 
             w.ReloadEnd(Channel);
@@ -381,8 +377,7 @@ public partial class SWeaponDefense
         [PortOf("uc:SBase.SWeaponDefense:s_FullReloading.BeginState", Spec = "spec/equipment/ammo-stock.md#rules")]
         public override void BeginState(Actor self) => ((SWeaponDefense)self).ReloadBegin(K.FullReloadMessageTime);
 
-        // Full reloads start the same overlay, reticle and laser suppression as
-        // ordinary reloads, including when a holster or another action interrupts.
+        // Full reloads start the same overlay and suppression as ordinary ones, also when interrupted.
         public override void EndState(Actor self) => ((SWeaponDefense)self).LeaveReload();
 
         [Uc("SBase.SWeaponDefense.s_FullReloading.AnimEnd", Sha1 = "3ca8d59006b2d6c29cdfe8b8d3069e124713abf6")]
@@ -500,7 +495,7 @@ public partial class SWeaponDefense
             }
         }
 
-        /// <summary>The forward holster clip hides the view model; the backward draw clip returns to s_Selected.</summary>
+        /// <summary>The forward holster clip hides the view model. The backward draw clip ends in s_Selected.</summary>
         [Uc("SBase.SWeaponDefense.s_IdleInHolster.AnimEnd", Sha1 = "9fa562caa77a2e2bffdc55f108d036e6c78a2243")]
         [PortOf("uc:SBase.SWeaponDefense:s_IdleInHolster.AnimEnd", Spec = "spec/equipment/merc-rifle.md#rules")]
         public override void AnimEnd(Actor self, int Channel)
@@ -525,7 +520,7 @@ public partial class SWeaponDefense
         }
     }
 
-    /// <summary>s_IdleGrabbed (extends s_IdleInHolster): hidden view model, the spread decay in script (rule 12).</summary>
+    /// <summary>s_IdleGrabbed: hidden view model, spread decay in script (rule 12).</summary>
     [Uc("SBase.SWeaponDefense.s_IdleGrabbed")]
     public class s_IdleGrabbed : s_IdleInHolster
     {
@@ -596,9 +591,7 @@ public partial class SWeaponDefense
         public override void EndState(Actor self)
         {
             var w = (SWeaponDefense)self;
-            // Charge recovery, holstering and other state changes can bypass
-            // s_Dmg_Electric_End. The electric loop belongs to this state and
-            // must not remain layered over the next weapon action.
+            // Other state changes can skip s_Dmg_Electric_End, so end the electric loop here.
             if (w.ViewAnim.Sequence(PAINCHANNEL) == ViewModelClips.FirstElecStFd2)
             {
                 w.ViewAnim.SetAlpha(PAINCHANNEL, 0f);

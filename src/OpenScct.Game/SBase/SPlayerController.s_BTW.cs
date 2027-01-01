@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_BTW: on the wall (the parent of the standing, crouched, peek and fire states).
-// Written from spec/movement/back-to-wall.md (On the wall). Not ported here: CanBeBlasted and ExplosionHit (the
-// blast off the wall, combat port).
+// State s_BTW: on the wall, the parent of the other back-to-wall states (spec/movement/back-to-wall.md, On the wall).
+// Blasts are in the combat dispatch.
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_BTW")]
@@ -35,10 +34,7 @@ public partial class SPlayerController
             ReinitIfTazered(pc);
         }
 
-        /// <summary>
-        /// The move on the wall: draw (off the wall), leave (key held or the wall ended), the sidestep along the
-        /// wall at 130.9 standing or 81.2 crouched, and the stop or peek at its end.
-        /// </summary>
+        /// <summary>The move on the wall: draw, leave, or sidestep at 130.9 standing and 81.2 crouched.</summary>
         [Uc("SBase.SPlayerController.s_BTW.MyPlayerMove", Sha1 = "f1ad7235fb23888f62a3befbb78fb8d326cbc284")]
         [PortOf("uc:SBase.SPlayerController:s_BTW.MyPlayerMove", Spec = "spec/movement/back-to-wall.md#on-the-wall-s_btw_up-standing-s_btw_down-crouched-both-extend-s_btw")]
         public virtual void MyPlayerMove(SPlayerController self, float DeltaTime)
@@ -139,7 +135,7 @@ public partial class SPlayerController
             self.SendMove(DeltaTime, accel);
         }
 
-        /// <summary>A wall met while sliding: an inside corner turns the spy onto it (2 s after the last special move).</summary>
+        /// <summary>A wall met while sliding: an inside corner turns the spy onto it.</summary>
         [Uc("SBase.SPlayerController.s_BTW.NotifyHitWall", Sha1 = "0578ff0f1a71615c1412ca9357d723c654b082d4")]
         [PortOf("uc:SBase.SPlayerController:s_BTW.NotifyHitWall", Spec = "spec/movement/back-to-wall.md#on-the-wall-s_btw_up-standing-s_btw_down-crouched-both-extend-s_btw")]
         public virtual bool NotifyHitWall(SPlayerController self, FVector HitNormal, Actor? Wall)

@@ -8,10 +8,7 @@ using OpenScctGame.Play.Session;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Visit a map part of Learn in the "In the light" look (docs/MENUS.md): the maps as pictures, the side to visit as
-/// and the way in beside them.
-/// </summary>
+/// <summary>The Visit a map part of Learn in the "In the light" look (docs/MENUS.md).</summary>
 public partial class VisitMapScreen
 {
     private LightCareerFrame? _frame;
@@ -24,10 +21,10 @@ public partial class VisitMapScreen
     private LightChoices? _sides;
     private LightButton? _start;
 
-    /// <summary>Shows the page as it is without a map to visit (tests).</summary>
+    /// <summary>Shows the page without a map to visit, for tests.</summary>
     internal bool PreviewEmpty { get; init; }
 
-    /// <summary>The map and the side that Start visit takes (tests).</summary>
+    /// <summary>The map and side that Start visit uses, for tests.</summary>
     internal (string? Map, PlaySide Side) Choice => (_map, _lastSide);
 
     private void BuildLight()
@@ -57,7 +54,7 @@ public partial class VisitMapScreen
             _left.Visible = false;
         }
 
-        // The chosen map large, with who visits it in front.
+        // The chosen map's picture, with the visiting character in front.
         _figure = new LightFigure("MapPicture", string.Empty) { Aspect = 16f / 9f, Fills = true };
         _visitor = new TextureRect { Name = "Portrait", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore };
         _visitor.AnchorLeft = _map is null ? 0f : 0.5f;

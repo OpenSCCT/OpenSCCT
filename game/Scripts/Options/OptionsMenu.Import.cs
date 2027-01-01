@@ -9,15 +9,9 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// "Import from Enhanced": the player picks any folder of an Enhanced SCCT Versus (Reloaded) install and its settings,
-/// profile and key layouts (<see cref="EnhancedImport"/>) are staged in the draft, kept by Apply like any other edit.
-/// Closing the picker without a folder offers the part that needs no install: the profile and key layouts the game
-/// keeps in ProgramData.
-/// </summary>
+/// <summary>"Import from Enhanced": puts an install's settings and keys in the draft.</summary>
 public partial class OptionsMenu
 {
-    /// <summary>Opens the system's folder picker for the install.</summary>
     private void PickEnhancedInstall()
     {
         if (_dialogOpen) return;
@@ -53,7 +47,7 @@ public partial class OptionsMenu
         dialog.PopupCentered(new Vector2I(900, 600));
     }
 
-    /// <summary>No folder was chosen: when this machine has an Enhanced profile, ask whether to take just that.</summary>
+    /// <summary>No folder was chosen: offers the Enhanced profile on this PC if there is one.</summary>
     private void OfferImportWithoutInstall()
     {
         if (Read(EnhancedImport.FindWithoutInstall, EnhancedImport.UsualProfileFolder) is not { } source) return;
@@ -63,10 +57,7 @@ public partial class OptionsMenu
             () => Stage(source, EnhancedImport.UsualProfileFolder), "Import");
     }
 
-    /// <summary>
-    /// Stages everything found at <paramref name="folder"/> (any folder inside the install) in the draft. False, with
-    /// the reason in the note, when nothing could be imported; the draft is then unchanged.
-    /// </summary>
+    /// <summary>Stages an install's settings in the draft. False with a note and no change on failure.</summary>
     public bool ImportEnhanced(string folder)
     {
         bool failed = false;
@@ -75,7 +66,7 @@ public partial class OptionsMenu
         return false;
     }
 
-    /// <summary>The profile and key layouts in ProgramData alone, staged in the draft (no install needed).</summary>
+    /// <summary>Stages only the profile and key layouts from ProgramData.</summary>
     public bool ImportEnhancedWithoutInstall() =>
         Read(EnhancedImport.FindWithoutInstall, EnhancedImport.UsualProfileFolder) is { } source && Stage(source, EnhancedImport.UsualProfileFolder);
 

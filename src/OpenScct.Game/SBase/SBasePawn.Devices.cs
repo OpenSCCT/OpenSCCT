@@ -8,11 +8,7 @@ namespace OpenScct.Game.SBase;
 // The SBasePawn functions the map devices call.
 public partial class SBasePawn
 {
-    /// <summary>
-    /// A crushing mover ran into this pawn: a pawn it is grabbing dies first, then this pawn, each with this pawn's
-    /// Health + 100 of SDTBase damage from the instigator, and each kill the instigator causes counts as an
-    /// environmental kill.
-    /// </summary>
+    /// <summary>Crushed by a mover. A pawn this one is grabbing dies first. Both are environmental kills.</summary>
     [Uc("SBase.SBasePawn.CrushedBy", Sha1 = "cfd8f0620805440a1a5232b978bff272b13bcf5e")]
     [PortOf("uc:SBase.SBasePawn:CrushedBy", Spec = "spec/devices/mover.md#encroachment")]
     public override void CrushedBy(Pawn? EventInstigator)
@@ -37,10 +33,7 @@ public partial class SBasePawn
         }
     }
 
-    /// <summary>
-    /// Killed by the world on behalf of <paramref name="EventInstigator"/> (a kill zone, or a crush that Actor routes
-    /// here): Health + 100 of SDTBase damage through the controller, so the normal death path runs.
-    /// </summary>
+    /// <summary>Killed by the world, through the controller so the normal death path runs.</summary>
     [Uc("SBase.SBasePawn.KilledBy", Sha1 = "4d214f5ae7d03cdd5d2b53195c93e6e7f2e1e82b")]
     [PortOf("uc:SBase.SBasePawn:KilledBy", Spec = "spec/combat/environmental-damage.md#movers-and-lifts")]
     public override void KilledBy(Pawn? EventInstigator)

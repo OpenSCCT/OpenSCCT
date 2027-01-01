@@ -24,13 +24,20 @@ namespace OpenScct.Server;
 public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHistory
 {
     /// <summary>The ceiling a fresh server (and <c>!lagcomp reset</c>) uses.</summary>
-    [Provenance(ProvenanceKind.Estimated, "OpenSCCT tuning: a round trip of 200 ms is compensated in full")]
-    public const int DefaultCeilingMs = 200;
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT tuning: a round trip of 300 ms is compensated in full")]
+    public const int DefaultCeilingMs = 300;
 
-    /// <summary>The longest presentation delay of a client. It comes on top of <see cref="CeilingMs"/>.</summary>
-    [Provenance(ProvenanceKind.Estimated, "PresentationClock's longest delay")]
+    /// <summary>A rewind beyond this also needs a measured round trip that long, so a short link gains nothing from a high ceiling.</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT tuning")]
+    public const int AnyPingCeilingMs = 200;
+
+    /// <summary>The presentation delay every client is allowed on top of <see cref="CeilingMs"/>.</summary>
+    [Provenance(ProvenanceKind.Estimated, "PresentationClock's longest delay without much jitter")]
     public const int PresentationTicks = 6;
 
+    /// <summary>The most a client is allowed whose calls show that it waits longer, as one does on a link with jitter.</summary>
+    [Provenance(ProvenanceKind.Estimated, "PresentationClock's longest delay")]
+    public const int LongestPresentationTicks = PresentationClock.MaxDelayTicks;
 
     /// <summary>The largest ceiling accepted (the history holds more than this).</summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core !lagcomp <n> (0x10076435): below 0 gives 0, above 500 gives 500")]
@@ -88,7 +95,7 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHist
 
     /// <summary>
     /// The longest rewind for the network's part, in milliseconds (0 to <see cref="MaxCeilingMs"/>, 0 rewinds nothing).
-    /// The client's presentation delay, up to <see cref="PresentationTicks"/>, comes on top.
+    /// The client's presentation delay, up to <see cref="LongestPresentationTicks"/>, comes on top.
     /// </summary>
     public int CeilingMs
     {
@@ -96,8 +103,14 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHist
         set => _ceilingMs = Math.Clamp(value, 0, MaxCeilingMs);
     }
 
-    /// <summary>The ceiling with the presentation delay, in ticks times <see cref="NetTimeline.Fraction"/>.</summary>
-    internal long CeilingFixed => (long)_ceilingMs * Sim.Hz * NetTimeline.Fraction / 1000 + PresentationTicks * NetTimeline.Fraction;
+    /// <summary>The ceiling for a client with this presentation delay and round trip, all in ticks times <see cref="NetTimeline.Fraction"/>.</summary>
+    internal long CeilingFor(long presentationDelay, long roundTrip)
+    {
+        long network = Math.Min(Fixed(_ceilingMs), Math.Max(Fixed(AnyPingCeilingMs), roundTrip));
+        return network + Math.Clamp(presentationDelay, PresentationTicks * NetTimeline.Fraction, LongestPresentationTicks * NetTimeline.Fraction);
+    }
+
+    private static long Fixed(int milliseconds) => (long)milliseconds * Sim.Hz * NetTimeline.Fraction / 1000;
 
     /// <summary>Shots traced in the past so far, and the last one's rewind in milliseconds (diagnostics).</summary>
     public long RewoundShots { get; private set; }
@@ -260,11 +273,12 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHist
     /// <summary>
     /// Starts a client's call: its traces see the pawns at <paramref name="ViewTimeFixed"/> (server ticks times
     /// <see cref="NetTimeline.Fraction"/>), at most <see cref="CeilingMs"/> and the presentation delay back. Without a
-    /// view time the live pose applies. Movers have no presentation delay on the client, so they are shown
-    /// <paramref name="MoverLead"/> later than the pawns. <paramref name="WaitedTicks"/> is how long the call has
-    /// waited here for its movement command.
+    /// view time the live pose applies. <paramref name="PresentationDelay"/> is the client's, as learned from its calls.
+    /// Movers have none on the client, so they are shown that much later than the pawns. <paramref name="RoundTrip"/>
+    /// is the longest this client's link explains. <paramref name="WaitedTicks"/> is how long the call has waited here
+    /// for its movement command.
     /// </summary>
-    public void BeginShot(long ViewTimeFixed, long MoverLead = 0, long WaitedTicks = 0)
+    public void BeginShot(long ViewTimeFixed, long PresentationDelay = 0, long WaitedTicks = 0, long RoundTrip = 0)
     {
         _targetFixed = _moverFixed = -1;
         _overCeiling = false;
@@ -276,7 +290,7 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHist
         // Owner combat calls run inside the movement command's clock, whose input tick starts when that client joined.
         // View times and recorded pills use the server's lifetime clock.
         long nowFixed = _level.WorldTickCount * NetTimeline.Fraction;
-        long ceilingFixed = CeilingFixed + Math.Max(0, WaitedTicks) * NetTimeline.Fraction;
+        long ceilingFixed = CeilingFor(PresentationDelay, RoundTrip) + Math.Max(0, WaitedTicks) * NetTimeline.Fraction;
         ceilingFixed = Math.Min(ceilingFixed, (Frames - 2) * NetTimeline.Fraction);
         if (ViewTimeFixed > nowFixed) return;
         long rewind = Math.Clamp(nowFixed - ViewTimeFixed, 0, ceilingFixed);
@@ -287,7 +301,7 @@ public sealed class LagCompensation : IPillHistory, IPawnPoseHistory, IMoverHist
 
         _overCeiling = nowFixed - ViewTimeFixed > ceilingFixed;
         _targetFixed = nowFixed - rewind;
-        _moverFixed = Math.Min(nowFixed, _targetFixed + Math.Clamp(MoverLead, 0, PresentationTicks * NetTimeline.Fraction));
+        _moverFixed = Math.Min(nowFixed, _targetFixed + Math.Clamp(PresentationDelay, 0, LongestPresentationTicks * NetTimeline.Fraction));
         RewoundShots++;
         LastRewindMs = rewind * 1000f / (Sim.Hz * NetTimeline.Fraction);
     }

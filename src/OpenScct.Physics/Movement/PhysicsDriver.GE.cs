@@ -17,8 +17,8 @@ public sealed partial class PhysicsDriver
     // ---- GE element rules ------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The closest point of a GE's segment to <paramref name="p"/> and its direction: LG, FENCE, HOH the horizontal
-    /// unit of P1 - P2; LADDER, PIPE the unit toward the climber (P3 - P1); ZL from the high end to the low one; POLE up.
+    /// The closest point of a GE's segment and its direction. LG, FENCE, HOH: horizontal unit of P1 - P2. LADDER, PIPE:
+    /// toward the climber (P3 - P1). ZL: from the high end to the low one. POLE: up.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "GE element ClosestPoint (spec/native/physics-ge-queries.md Data)")]
     public static FVector GEClosestPoint(GERecord GE, FVector p, out FVector Dir)
@@ -46,7 +46,7 @@ public sealed partial class PhysicsDriver
         return c;
     }
 
-    /// <summary>Two-point GEs connect when some end of each is within 2 uu on every axis; ladders and pipes never do.</summary>
+    /// <summary>True when an end of each is within 2 uu on every axis. Never for ladders and pipes.</summary>
     [Provenance(ProvenanceKind.Decoded, "GE element Connected (spec/native/physics-ge-queries.md Data)")]
     public static bool GEConnected(GERecord A, GERecord B)
     {
@@ -90,7 +90,7 @@ public sealed partial class PhysicsDriver
 
     // ---- zone points ---------------------------------------------------------------------------------------
 
-    /// <summary>An offset in pawn space moved to world space with the full rotation (the actor's local-to-world transform).</summary>
+    /// <summary>An offset in pawn space moved to world space with the full rotation.</summary>
     private static FVector ToWorld(Pawn p, FVector local)
     {
         p.Rotation.GetAxes(out FVector x, out FVector y, out FVector z);
@@ -113,7 +113,7 @@ public sealed partial class PhysicsDriver
         return Pawn is ISBasePawnPhysics sb ? ToWorld(Pawn, Offset + PrePivotChange(Pawn, sb)) : ToWorld(Pawn, Offset);
     }
 
-    /// <summary>The feet zone point: as the arms point with the yaw only.</summary>
+    /// <summary>The feet zone point: as the arms point, with the yaw only.</summary>
     public static FVector FeetZonePoint(Pawn Pawn, FVector Offset)
     {
         System.ArgumentNullException.ThrowIfNull(Pawn);
@@ -137,10 +137,7 @@ public sealed partial class PhysicsDriver
 
     // ---- search --------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The active GEs whose segment is closer than <paramref name="radius"/> to <paramref name="center"/> (GetGEInBox
-    /// then the Distance test), in GE list order.
-    /// </summary>
+    /// <summary>The active GEs closer than <paramref name="radius"/>, in GE list order.</summary>
     [UcNative("ULevel::GetGEInBox", Editor = 0x1111fc00)]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-ge-queries.md rule 1 (box query, then Distance below the radius)")]
     [Provenance(ProvenanceKind.Estimated, "Candidates come in GE list order, not the stored k-d tree order: only exact distance ties can differ")]
@@ -163,9 +160,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// ASBasePawn::FindArmsGE with the current arms zone and radius: the best GE (on a pipe or a hand-over-hand
-    /// bar the nearest of that kind first, else the nearest of any kind) and the second GE that chains with it.
-    /// False when nothing is in range.
+    /// The nearest GE in the current arms zone (on a pipe or a bar that kind comes first) and the second one that
+    /// chains with it. False when nothing is in range.
     /// </summary>
     [UcNative("ASBasePawn::FindArmsGE", Exe = 0x10ac90a0, Editor = 0x11204510)]
     [PortOf("eng:ASBasePawn::FindArmsGE", Spec = "spec/native/physics-ge-queries.md#2-findarmsgeout-best-out-second-pawn-method")]
@@ -178,7 +174,7 @@ public sealed partial class PhysicsDriver
         return Pawn is ISBasePawnPhysics sb && FindArmsGE(Pawn, sb.m_CurrentArmsZone, sb.m_CurrentArmsRadius, out Best, out Second);
     }
 
-    /// <summary>FindArmsGE with another zone offset and radius (the traversal modes' own searches).</summary>
+    /// <summary>FindArmsGE with another zone offset and radius.</summary>
     public bool FindArmsGE(Pawn Pawn, FVector ZoneOffset, float Radius, out GERecord? Best, out GERecord? Second)
     {
         NotNull(Pawn);
@@ -267,11 +263,7 @@ public sealed partial class PhysicsDriver
 
     // ---- CheckArmsZone -------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// SPlayerController.CheckArmsZone: FindArmsGE, ZipP1 / ZipP2 from the best GE (not for POLE and FENCE), then the
-    /// kind's arm test, which raises at most one event (HandOverHand, Ledge, WaistLedge, AutoFeetLedge,
-    /// NarrowLadder, Pipe, ZipLine).
-    /// </summary>
+    /// <summary>Sets ZipP1 and ZipP2 from the best GE (not for POLE and FENCE) and runs its arm test.</summary>
     [UcNative("ASPlayerController::execCheckArmsZone", Exe = 0x10aa54d0, Editor = 0x111f2330)]
     [PortOf("nat:SBase.SPlayerController.CheckArmsZone", Spec = "spec/native/physics-ge-queries.md#3-checkarmszone")]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-ge-queries.md rules 3 to 5")]
@@ -315,23 +307,20 @@ public sealed partial class PhysicsDriver
         _ = second;
     }
 
-    /// <summary>
-    /// The physics modes in which a pawn holds a GE (or plays the move onto or off one): a pawn in one of these keeps
-    /// the mover its GE is attached to as its base and travels with it.
-    /// </summary>
+    /// <summary>The modes in which a pawn holds a GE, or moves onto or off one, and rides its mover.</summary>
     internal static bool HoldsGE(EPhysics physics) => physics is EPhysics.PHYS_Ledge or EPhysics.PHYS_RootMotion or
         EPhysics.PHYS_Repositionnal or EPhysics.PHYS_OnPipe or EPhysics.PHYS_OnLadder or EPhysics.PHYS_OnPipeH or EPhysics.PHYS_Linear;
 
-    /// <summary>How far a grabbed GE's points may stand from where its mover has carried the GE since (uu, each point).</summary>
+    /// <summary>How far ZipP1 and ZipP2 may each be from the points of the moving GE they name (uu).</summary>
     private const float CarrierSlack = 128f;
 
-    /// <summary>How far a pawn may be from the GE it holds (the ledge hang is 123 uu from its ledge).</summary>
+    /// <summary>How far a pawn may be from the GE it holds (uu). A ledge hang is 123 from its ledge.</summary>
     private const float CarrierHoldReach = 256f;
 
-    /// <summary>How far a client's copy of a mover may stand from this machine's when it names one of its GEs (uu): the monorail car of MoonD covers this in 0.8 s.</summary>
+    /// <summary>How far a mover may differ between client and server (uu): 0.8 s of MoonD's monorail.</summary>
     private const float ClientCarrierReach = 600f;
 
-    /// <summary>The arms test put the pawn on <paramref name="ge"/>: when the GE is attached to a mover, the pawn rides it.</summary>
+    /// <summary>Bases the pawn on the GE's mover when the arms or feet test just put it there.</summary>
     private void AttachMovingGE(Pawn pawn, GERecord ge, EPhysics previous)
     {
         if (GEs.OwnerOf(ge) is not { } owner || pawn.Physics == previous || !HoldsGE(pawn.Physics)) return;
@@ -340,12 +329,9 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// OpenSCCT: finds the mover that carries the GE a pawn holds, for every way of getting on one that does not pass
-    /// through the arms test above (the feet tests, a ledge change, the server's copy of a client's pawn, which enters
-    /// the hold through a mirrored action). The pawn's ZipP1 and ZipP2 name the GE. On the machine that chose it they
-    /// are the GE's points of a tick or so ago; on the server they come from the client's copy of the mover, so there
-    /// the mover the client's moves are told in (<see cref="PawnPhysicsState.ClientFrame"/>) and the pawn's place on
-    /// it pick the GE. The points are then put on the GE where it stands here.
+    /// OpenSCCT: finds the mover of a held GE when the arms and feet tests did not see the grab: a ledge change, or the
+    /// server's copy of a client's pawn. ZipP1 and ZipP2 name the GE. On the server they come from the client's copy of
+    /// the mover, so <see cref="PawnPhysicsState.ClientFrame"/> and the pawn's place on it pick the GE.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: no GE of the original moves")]
     private void BindMovingTraversal(Pawn pawn)
@@ -368,7 +354,7 @@ public sealed partial class PhysicsDriver
             (GEIndex.ClosestPointOnSegment(ge.P0, ge.P1, pawn.Location, out _) - pawn.Location).SizeSquared() > CarrierHoldReach * CarrierHoldReach) return;
         FVector shift = (ge.P0 + ge.P1) * 0.5f - (sb.ZipP1 + sb.ZipP2) * 0.5f;
         PutOnGE(sb, ge);
-        // What was worked out from the old points goes with them. A client's pawn is already told where it is on the mover.
+        // Move what was worked out from the old points too. A client's pawn already has its place on the mover.
         if (!shift.IsZero())
         {
             if (!sb.vVandammePos.IsZero()) sb.vVandammePos += shift;
@@ -384,8 +370,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// Server: ties a client's pawn to the mover of the GE it holds once a move and its reliable calls are applied, so
-    /// the acknowledgement that follows never tells of a hold without its base (the client would be corrected off it).
+    /// Server: bases a client's pawn on the mover of its GE. Call it after a move and its reliable calls, before the
+    /// acknowledgement: a hold acknowledged without its base corrects the client off the mover.
     /// </summary>
     public void BindHeldGE(Pawn Pawn)
     {
@@ -393,7 +379,7 @@ public sealed partial class PhysicsDriver
         BindMovingTraversal(Pawn);
     }
 
-    /// <summary>ZipP1 and ZipP2 (and the pending pair when it named the same GE) become <paramref name="ge"/>'s points, kept the way round they were.</summary>
+    /// <summary>Sets ZipP1 and ZipP2, and an equal pending pair, to the GE's points in the order they had.</summary>
     private static void PutOnGE(ISBasePawnPhysics sb, GERecord ge)
     {
         bool pending = sb.NewZipP1 == sb.ZipP1 && sb.NewZipP2 == sb.ZipP2;
@@ -408,8 +394,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// Server: the mover a client's move was told in (null for world positions), from the move transport before it
-    /// applies the move. A pawn that is told this way is tied to a moving GE only through that mover.
+    /// Server, before a client's move is applied: the mover it is relative to, or null for world positions. From then
+    /// on only that mover can tie the pawn to a moving GE.
     /// </summary>
     public void SetClientFrame(Pawn Pawn, Actor? Frame)
     {
@@ -420,9 +406,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// Server: two GE points a client sent (ZipP or NewZipP). When they are a GE attached to a mover, as the client's
-    /// copy of the mover had it, they become that GE's points on this machine's copy and the result is true; points of
-    /// a GE that does not move, or of no GE, are left as they are.
+    /// Server: turns two GE points a client sent into this machine's points when they match a GE on a mover. Otherwise
+    /// leaves them alone and returns false.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: the original sends world points and has no moving GE")]
     public bool ClientGEPoints(Pawn Pawn, ref FVector P1, ref FVector P2)
@@ -438,7 +423,7 @@ public sealed partial class PhysicsDriver
         return true;
     }
 
-    /// <summary>The wall normal of a ledge as the ledge test uses it: (Dir.Y, -Dir.X, 0), turned to point from the wall to the pawn.</summary>
+    /// <summary>The horizontal wall normal of a ledge, pointing from the wall to the pawn.</summary>
     private static FVector LedgeNormal(FVector dir, FVector fwd)
     {
         var n = new FVector(dir.Y, -dir.X, 0f);
@@ -446,11 +431,9 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The LG arm test (game 0x10aa4420): while walking the auto feet ledge (a ledge 40 to 64 above the feet, running
-    /// at it); otherwise the waist ledge (standing room first, then crouched) and the hang (Ledge), each with its
-    /// position, facing, speed and clearance rules. Reloaded patches this test: the auto feet ledge never fires, the
-    /// waist window is 24 below to 23 above (stock 18 and 22), and in s_WallJumpSalto the hang window starts 20 below
-    /// (stock 5); <see cref="ReloadedLedgeTest"/> picks Reloaded's numbers.
+    /// The LG arm test. Walking: the auto feet ledge, 40 to 64 above the feet. Otherwise the waist ledge (standing room
+    /// first, then crouched), then the hang. Reloaded (<see cref="ReloadedLedgeTest"/>) has no auto feet ledge, a waist
+    /// window from 24 below to 23 above (stock 18 and 22) and a hang window from 20 below in s_WallJumpSalto (stock 5).
     /// </summary>
     [UcNative("ASPlayerController::CheckLedgeArms", Exe = 0x10aa4420, Editor = 0x111e95d0)]
     [PortOf("eng:ASPlayerController::CheckLedgeArms", Spec = "spec/native/physics-ge-queries.md#4-checkledgearmsge-second-ledge-waistledge-autofeetledge")]
@@ -551,7 +534,7 @@ public sealed partial class PhysicsDriver
             return;
         }
 
-        // The box finds neither: the round body, first over the ledge and then below it.
+        // The box fits neither way: try the round body, first over the ledge and then below it.
         if (waist && WaistClearCrouched(p, waistFrom, waistRaise, n, round: true))
         {
             pc.eventWaistLedge(false);
@@ -563,27 +546,26 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// OpenSCCT, maps for a round climber: he comes down from a jump on the spot and still pushes forward, with the
-    /// floor holding him above the waist hold at <paramref name="holdZ"/>. He passes the hold's height too fast both
-    /// ways, so a sill of about 92 could never be climbed.
+    /// OpenSCCT, round climber: coming down from a jump on the spot, pushing forward, over a floor that stays above the
+    /// waist hold. The pawn passes the hold too fast both ways, so a sill of about 92 needs this to be climbed.
     /// </summary>
     private bool LandsBeforeALedge(Pawn p, FVector fwd, float holdZ) =>
         GEs.RoundClimber && p.Velocity.Z <= K.GE.WaistMinVelocityZ && p.Velocity.Z > K.GE.RoundLandingMinVelocityZ &&
         (p.Acceleration | fwd) > 0f && WaistLedgeHoldTarget(p, new FVector(p.Location.X, p.Location.Y, holdZ)).Z > holdZ + K.GE.RoundLandingFloor;
 
-    /// <summary>The waist ledge's room for a crouched body: up from <paramref name="from"/> (standing) and over the ledge.</summary>
+    /// <summary>Room for a crouched body at a waist ledge: up from a standing location, then over the ledge.</summary>
     private bool WaistClearCrouched(Pawn p, FVector from, float raise, FVector n, bool round)
     {
         FVector box = K.LedgeClearanceExtent;
         var crouchBox = new FVector(box.X, box.Y, p.CrouchHeight);
         var start = new FVector(from.X, from.Y, from.Z - (p.CollisionHeight - p.CrouchHeight));
         FVector up = start + new FVector(0f, 0f, raise + K.GE.WaistUpCrouched);
-        // A frame that sticks out over its ledge stands beside the way up, not in it.
+        // The narrower radius passes a frame that sticks out over its ledge.
         bool rises = round ? Collision.RoundClear(p, start, up, K.GE.RoundUpRadius, p.CrouchHeight, K.Flags.Clearance, out _) : Clear(p, start, up, crouchBox);
         return rises && Clear(p, up, up - n * K.GE.WaistOverCrouched, crouchBox, round: round);
     }
 
-    /// <summary>The hang rules of the ledge test before the clearance traces; gives the trace start and the hang spot.</summary>
+    /// <summary>The hang rules before the clearance traces. Gives the trace start and the hang spot.</summary>
     private static bool LedgeHangAllowed(Pawn p, ISBasePawnPhysics sb, GERecord ge, FVector c, FVector n, float windowLow, float windowHigh,
         out FVector from, out FVector hang)
     {
@@ -604,17 +586,16 @@ public sealed partial class PhysicsDriver
         HasRoom(Collision, p, from, to, extent, flags, round);
 
     /// <summary>
-    /// A clearance trace that hits nothing. With <paramref name="round"/> a body with round ends may pass where the
-    /// box's edges and corners do not. OpenSCCT: Double Agent makes its room tests with a capsule (online game
-    /// 0x10bdfca0, its sweep 0x109f06c0; SpyCrouchPill in the defaults of LevelInfo: radius 35). Its windows and vents
-    /// are cut for that body. Maps for a round climber (<see cref="GEIndex.RoundClimber"/>) try it, crouched, where a
-    /// whole test with boxes finds no way: what the boxes allow stays as it is.
+    /// A clearance trace that hits nothing. With <paramref name="round"/> a capsule may pass where the box does not.
+    /// OpenSCCT: Double Agent tests room with a capsule (online game 0x10bdfca0, sweep 0x109f06c0; SpyCrouchPill in the
+    /// LevelInfo defaults, radius 35). Its windows and vents are cut for it. Only for a round climber
+    /// (<see cref="GEIndex.RoundClimber"/>), after a whole box test fails.
     /// </summary>
     private static bool HasRoom(ICollisionWorld world, Pawn p, FVector from, FVector to, FVector extent, ETraceFlags flags, bool round) =>
         !world.LineCheck(out _, p, to, from, extent, flags) ||
         round && extent.X == extent.Y && extent.Z > extent.X && world.RoundClear(p, from, to, extent.X, extent.Z, flags, out _);
 
-    /// <summary>The HOH arm test: while falling, between the ends, rising slowly, under the bar: HandOverHand.</summary>
+    /// <summary>The HOH arm test: in the air, still rising, away from the bar's ends, hands at most 40 below.</summary>
     [UcNative("ASPlayerController::CheckHOHArms", Exe = 0x10aa8f90, Editor = 0x111ed7a0)]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-ge-queries.md rule 5 (CheckHOHArms)")]
     private static void CheckHOHArms(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, GERecord ge, FVector z)
@@ -642,7 +623,7 @@ public sealed partial class PhysicsDriver
         }
     }
 
-    /// <summary>The ladder arm test: NarrowLadder from either side of the ladder when facing and pushing (or falling) toward it.</summary>
+    /// <summary>The ladder arm test: from either side, facing it and pushing (or flying) toward it.</summary>
     [UcNative("ASPlayerController::CheckLadderArms", Exe = 0x10aa7650, Editor = 0x111ec210)]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-ge-queries.md rule 5 (CheckLadderArms)")]
     private static void CheckLadderArms(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, GERecord ge, FVector z)
@@ -686,7 +667,7 @@ public sealed partial class PhysicsDriver
         }
     }
 
-    /// <summary>The pipe arm test: enough pipe above and below, at the grab spot, facing and pushing toward it: Pipe.</summary>
+    /// <summary>The pipe arm test: enough pipe above and below, facing and pushing toward it.</summary>
     [UcNative("ASPlayerController::CheckPipeArms", Exe = 0x10aa7360, Editor = 0x111ebf10)]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-ge-queries.md rule 5 (CheckPipeArms)")]
     private void CheckPipeArms(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, GERecord ge, FVector z)
@@ -721,7 +702,7 @@ public sealed partial class PhysicsDriver
         }
     }
 
-    /// <summary>The zip arm test: falling at a moderate speed with the hang point inside the zip zone: ZipLine.</summary>
+    /// <summary>The zip arm test: falling at a moderate speed with the hang point inside the zip zone.</summary>
     [UcNative("ASPlayerController::CheckZipArms", Exe = 0x10aa7140, Editor = 0x111ebcd0)]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-ge-queries.md rule 5 (CheckZipArms)")]
     private static void CheckZipArms(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, GERecord ge, FVector z)
@@ -737,10 +718,7 @@ public sealed partial class PhysicsDriver
         }
     }
 
-    /// <summary>
-    /// The fence top test (physOnVerticalPlane while climbing): the fence top below the arms zone and room up 127.5,
-    /// over 75 and down 198.25 with a (35, 35, 20) box: FenceTop. True when raised.
-    /// </summary>
+    /// <summary>The fence top test while climbing: top below the arms zone, with room over it.</summary>
     [UcNative("ASPlayerController::CheckFenceTopArms", Exe = 0x10aa4ff0, Editor = 0x111ea1e0)]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-ge-queries.md rule 5 (CheckFenceTopArms)")]
     private bool CheckFenceTopArms(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, GERecord ge)
@@ -764,9 +742,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// How far over the fence top there is room for him: <see cref="K.GE.FenceTopOver"/>, or 0 when there is none. On maps
-    /// for a round climber (<see cref="GEIndex.RoundClimber"/>) up to <see cref="FenceDepth"/> more. OpenSCCT: Double
-    /// Agent's fences are up to 10 deep and its body is round. The box of this game would come down on the fence itself.
+    /// How far over the fence top there is room, or 0. OpenSCCT: Double Agent's fences are up to 10 deep and this
+    /// game's box would come down on them, so a round climber may go up to <see cref="FenceDepth"/> further.
     /// </summary>
     private float FenceOver(Pawn p, FVector n)
     {
@@ -785,7 +762,7 @@ public sealed partial class PhysicsDriver
         return 0f;
     }
 
-    /// <summary>How far the move over a fence top takes him: the original's distance unless the fence is deeper (<see cref="FenceOver"/>).</summary>
+    /// <summary>How far the move over a fence top carries the pawn (see <see cref="FenceOver"/>).</summary>
     public float FenceCrossing(Pawn Pawn)
     {
         NotNull(Pawn);
@@ -796,9 +773,8 @@ public sealed partial class PhysicsDriver
     private const float FenceDepth = 16f, FenceDepthStep = 4f;
 
     /// <summary>
-    /// The ledge along the top of the fence he climbs, on maps for a round climber (<see cref="GEIndex.RoundClimber"/>).
-    /// OpenSCCT: Double Agent gives most fences a ledge there and no FENCE edge. He takes it only where he can climb on
-    /// from it, and never near a FENCE edge, which has its own way over.
+    /// The ledge along the top of a climbed fence, for a round climber. OpenSCCT: most Double Agent fences have one and
+    /// no FENCE edge. The pawn must be able to climb on from it. A FENCE edge nearby rules it out.
     /// </summary>
     private GERecord? LedgeOnFence(Pawn p, ISBasePawnPhysics sb)
     {
@@ -834,10 +810,7 @@ public sealed partial class PhysicsDriver
 
     // ---- CheckFeetZone and CheckBackFeetZone --------------------------------------------------------------
 
-    /// <summary>
-    /// SPlayerController.CheckFeetZone: the nearest GE in the feet zone; ZipP from it, then LG: FeetLedge, LADDER:
-    /// TopLadder from the top, PIPE: TopPipe from the top.
-    /// </summary>
+    /// <summary>Sets ZipP1 and ZipP2 from the nearest GE in the feet zone and runs its feet test.</summary>
     [UcNative("ASPlayerController::execCheckFeetZone", Exe = 0x10aa7a80, Editor = 0x111f26c0)]
     [PortOf("nat:SBase.SPlayerController.CheckFeetZone", Spec = "spec/native/physics-ge-queries.md#6-checkfeetzone")]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-ge-queries.md rule 6")]
@@ -876,7 +849,7 @@ public sealed partial class PhysicsDriver
         AttachMovingGE(Pawn, ge, previousPhysics);
     }
 
-    /// <summary>The LG feet test: a low ledge ahead at the feet while not falling fast, with room up and over: FeetLedge.</summary>
+    /// <summary>The LG feet test: a low ledge ahead at the feet, not falling, with room up and over.</summary>
     [UcNative("ASPlayerController::CheckLedgeGrabFeet", Exe = 0x10aa8b00, Editor = 0x111ed2f0)]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-ge-queries.md rule 6 (CheckLedgeGrabFeet)")]
     private void CheckLedgeGrabFeet(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, GERecord ge, FVector z)
@@ -920,7 +893,7 @@ public sealed partial class PhysicsDriver
         }
     }
 
-    /// <summary>The ladder feet test: at a ladder top facing and pushing away from the climbing side, with room: TopLadder.</summary>
+    /// <summary>The ladder feet test: at the top, facing and pushing out over the climbing side.</summary>
     [UcNative("ASPlayerController::CheckLadderFeet", Exe = 0x10aa8640, Editor = 0x111ecf30)]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-ge-queries.md rule 6 (CheckLadderFeet)")]
     [Provenance(ProvenanceKind.Estimated, "The flags of the two (35, 35, 87.5) segments are not given; the clearance flags 0x2df are used")]
@@ -957,7 +930,7 @@ public sealed partial class PhysicsDriver
         pc.eventTopLadder();
     }
 
-    /// <summary>The pipe feet test: at a pipe top, facing and pushing over it, with room down the pipe: TopPipe.</summary>
+    /// <summary>The pipe feet test: at the top, facing and pushing out, with room down the pipe.</summary>
     [UcNative("ASPlayerController::CheckPipeFeet", Exe = 0x10aa8080, Editor = 0x111ec970)]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-ge-queries.md rule 6 (CheckPipeFeet)")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10aa8080: raw controller stick limit; 0x10aa8264 chooses the side from (pawnXY - pipeXY) cross N, shifts the spot one radius sideways, then tests the raised approach before the descent")]
@@ -983,8 +956,7 @@ public sealed partial class PhysicsDriver
         var right = new FVector(-n.Y, n.X, 0f);
         spot += right * (left ? p.CollisionRadius : -p.CollisionRadius);
 
-        // Start beside the pipe so the descent clip's sideways travel ends on it, rather than snapping
-        // across one cylinder radius after the clip. The native checks the approach to this spot first.
+        // Start beside the pipe, so the descent clip's sideways travel ends on it without a snap of one radius.
         var lift = new FVector(0f, 0f, K.GE.PipeTopApproachLift);
         var approach = new FVector(p.Location.X, p.Location.Y, spot.Z) + lift;
         var approachBox = new FVector(35f, 35f, h - K.GE.PipeTopApproachShrink);
@@ -997,8 +969,8 @@ public sealed partial class PhysicsDriver
         FVector a = spot + n * offset.X;
         FVector b = a - right * offset.Y;
         FVector c = b + new FVector(0f, 0f, offset.Z);
-        // 0x10aa83ee and 0x10aa84ad read ESI (the controller), not its pawn. These two horizontal
-        // probes use the controller's 22 uu half-height; the final downward probe uses standing height.
+        // Trap: 0x10aa83ee and 0x10aa84ad read the controller, not its pawn. These two horizontal probes use its 22 uu
+        // half-height. The downward probe uses the standing height.
         float probeHeight = p.Controller!.CollisionHeight;
         if (Clear(p, spot, a, new FVector(K.GE.PipeTopNarrowBox, K.GE.PipeTopNarrowBox, probeHeight)) && Clear(p, a, b, new FVector(35f, 35f, probeHeight)) &&
             Clear(p, b, c, K.LedgeClearanceExtent))
@@ -1010,9 +982,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// SPlayerController.CheckBackFeetZone: the nearest GE to the back-feet point (the feet zone mirrored behind, yaw
-    /// only, at the standing-equivalent height); for an LG, ZipP and vBackFeetNormal (the ledge's horizontal normal by
-    /// the facing rule) are written and the result is true.
+    /// True when the GE nearest to the feet zone mirrored behind the pawn, at standing height, is an LG. Writes ZipP1,
+    /// ZipP2 and vBackFeetNormal.
     /// </summary>
     [UcNative("ASPlayerController::execCheckBackFeetZone", Exe = 0x10aa7e00, Editor = 0x111ec6d0)]
     [UcNative("ASPlayerController::CheckBackLedgeGrabFeet", Editor = 0x111e4ef0)]
@@ -1052,9 +1023,8 @@ public sealed partial class PhysicsDriver
     // ---- top-exit tests ------------------------------------------------------------------------------------
 
     /// <summary>
-    /// SPlayerController.TestTopLedge: 1 when the hanging pawn can stand on the ledge (up 210.8, forward 57.8), 2 when
-    /// it can crouch there (up 206.1, forward 75.7), 3 when it can also vault over the top, 4 for a barrier above the
-    /// ledge (crouched), 0 otherwise. bCrouchOnly returns the crouch result at once.
+    /// What a hanging pawn can do on its ledge. 1: stand (up 210.8, forward 57.8). 2: crouch (up 206.1, forward 75.7).
+    /// 3: also vault over. 4: climb a barrier above the ledge, crouched. 0: nothing. bCrouchOnly tests only the crouch.
     /// </summary>
     [UcNative("ASBasePawn::TestTopLedge", Exe = 0x10ae3270, Editor = 0x1120f610)]
     [PortOf("nat:SBase.SPlayerController.TestTopLedge", Spec = "spec/native/physics-ge-queries.md#8-testtopledgebcrouchonly---int")]
@@ -1112,8 +1082,7 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The crouched pull-up of a round body. <paramref name="lift"/> is how much higher than usual it has to end: window
-    /// frames stand a few units over their ledges.
+    /// The round body's crouched pull-up. Window frames stand over their ledges, so it may end higher.
     /// </summary>
     private static bool RoundPullUp(ICollisionWorld world, Pawn p, FVector hang, FVector forward, ETraceFlags flags, out float lift)
     {
@@ -1137,10 +1106,7 @@ public sealed partial class PhysicsDriver
         return false;
     }
 
-    /// <summary>
-    /// True when a crouched pull-up from this hang has room, with how much higher than usual it ends
-    /// (<see cref="RoundPullUp"/>). The action asks for it on the player's own game and on the server.
-    /// </summary>
+    /// <summary>Whether a crouched pull-up has room, and how much higher it ends. Client and server both ask.</summary>
     public bool CrouchPullUp(Pawn Pawn, out float Lift)
     {
         NotNull(Pawn);
@@ -1150,7 +1116,7 @@ public sealed partial class PhysicsDriver
             GEs.RoundClimber && RoundPullUp(Collision, Pawn, Pawn.Location, fwd, K.Flags.Clearance, out Lift);
     }
 
-    /// <summary>Tests possible exits from a hypothetical hang against the same pull-up and upper-barrier clearances as TestTopLedge.</summary>
+    /// <summary>TestTopLedge for a hypothetical hang: whether it has any exit.</summary>
     public static bool CanExitLedge(ICollisionWorld world, Pawn probe, FVector hang, FVector forward, GERecord ledge,
         GEIndex ges, byte activationMask, List<GEHit> hits, float armsRadius, ETraceFlags flags)
     {
@@ -1163,10 +1129,7 @@ public sealed partial class PhysicsDriver
         return BarrierAboveClear(world, probe, hang, forward, right, ledge.P0, ledge.P1, best, second, flags, ges.RoundClimber);
     }
 
-    /// <summary>
-    /// The vault test of TestTopLedge and CheckIfBarrier: box (35, 35, 44) from L.Z + m_LedgeGrabArmsZone.Z + 45 95
-    /// forward, then down to L.Z + 78; both clear.
-    /// </summary>
+    /// <summary>The vault test of TestTopLedge and CheckIfBarrier: 95 forward above the hands, then down.</summary>
     [Provenance(ProvenanceKind.Decoded, "natives2-traversal.md rule 9: the rise is m_LedgeGrabArmsZone.Z + 45 (117 + 45 by default)")]
     private bool VaultClear(Pawn p, ISBasePawnPhysics? sb, FVector loc, FVector fwd, ETraceFlags flags, bool dropAlongForward, bool round = false)
     {
@@ -1182,10 +1145,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// TestTopLedge result 4 (natives2-traversal.md rule 9 steps 2 to 7): G is Best when an LG, else Second when an
-    /// LG, 90 to 102 above the current ledge (<paramref name="ledgeA"/>, <paramref name="ledgeB"/>); the two side
-    /// points inside the ledges; then the four boxes up to G, aside, forward from the top of the first box and up to
-    /// L.Z + 173.
+    /// TestTopLedge result 4 (natives2-traversal.md rule 9 steps 2 to 7). The upper ledge is 90 to 102 from the current
+    /// one. Four boxes must be clear: up, aside, forward from the top of the first, and up to Location.Z + 173.
     /// </summary>
     private bool BarrierAboveClear(Pawn p, FVector loc, FVector fwd, FVector right, FVector ledgeA, FVector ledgeB,
         GERecord? best, GERecord? second, ETraceFlags flags) =>
@@ -1221,7 +1182,7 @@ public sealed partial class PhysicsDriver
                HasRoom(world, p, aTop, c, crouchBox, flags, round) && HasRoom(world, p, c, d, crouchBox, flags, round);
     }
 
-    /// <summary>True when <paramref name="p"/> projects strictly inside the segment a-b: 0 &lt; (p - a) . (b - a) &lt; |b - a|^2.</summary>
+    /// <summary>True when <paramref name="p"/> projects strictly inside the segment a-b.</summary>
     private static bool InsideSegment(FVector p, FVector a, FVector b)
     {
         FVector ab = b - a;
@@ -1230,8 +1191,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// SPlayerController.bTestTopLadder: room to climb off the ladder top (spy up 192 then forward 73.9, merc up 196
-    /// then 68.8); <paramref name="iCanUncrouch"/> is 1 when a thin box from 20 below to 79.5 above the exit is clear.
+    /// Room to climb off the ladder top. <paramref name="iCanUncrouch"/> is 1 when there is also room to stand there (a
+    /// thin box from 20 below to 79.5 above the exit).
     /// </summary>
     [UcNative("ASPlayerController::bTestTopLadder", Exe = 0x10ab0f10, Editor = 0x111e7c60)]
     [PortOf("nat:SBase.SPlayerController.bTestTopLadder", Spec = "spec/native/physics-ge-queries.md#9-btesttopladderout-icanuncrouch---bool")]
@@ -1262,9 +1223,8 @@ public sealed partial class PhysicsDriver
     // ---- CheckFence, CheckBarrier, wall jumps ---------------------------------------------------------------
 
     /// <summary>
-    /// SBasePawn.CheckFence: 1 when a climbable flat face is in front of <paramref name="Pos"/> (two opposite probes
-    /// and four corner probes on one plane), 2 for a flat face that is not climbable, 0 for none. Writes the face
-    /// normal (toward the pawn) and the wall actor. Pure geometry and material, no GE.
+    /// 1 for a climbable flat face in front of <paramref name="Pos"/> (centre and four corner probes on one plane), 2
+    /// for a flat face that is not climbable, 0 for none. The normal points toward the pawn. No GE is involved.
     /// </summary>
     [UcNative("ASBasePawn::CheckFence", Exe = 0x10aceb90, Editor = 0x11207de0)]
     [PortOf("nat:SBase.SBasePawn.CheckFence", Spec = "spec/native/physics-ge-queries.md#10-checkfenceout-normal-out-wall-pos---int")]

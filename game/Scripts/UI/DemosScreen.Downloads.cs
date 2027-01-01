@@ -104,7 +104,7 @@ public partial class DemosScreen
             button.Disabled = _download is not null || !button.GetMeta("compatible").AsBool();
     }
 
-    /// <summary>Reuse verified downloads, otherwise fetch and check a temporary file before exposing it to playback.</summary>
+    /// <summary>Downloads a demo unless it is there already. Playback only sees it once it is verified.</summary>
     private async Task<string> Download(MasterClient client, OnlineDemo demo, string path, CancellationToken token)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);

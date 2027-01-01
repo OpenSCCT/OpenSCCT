@@ -7,19 +7,15 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>What Session presets works on: the setup of the page it is opened over.</summary>
-/// <param name="Capture">The present setup under a name.</param>
-/// <param name="Load">Takes a preset, with its map and with its customized bots or without.</param>
+/// <summary>The setup that Session presets saves from and loads into: that of the page under it.</summary>
+/// <param name="Capture">The current setup as a preset with this name.</param>
+/// <param name="Load">Applies a preset, with or without its map and its customized bots.</param>
 public sealed record SessionPresetTarget(Func<string, SessionPreset> Capture, Action<SessionPreset, bool, bool> Load, Func<string, string> MapTitle, Func<string, bool> IsInstalled)
 {
-    /// <summary>Said under the heading.</summary>
     public string About { get; init; } = "A preset keeps the map, every rule, the bots and the playlist. It never has your password, your address or your account.";
 }
 
-/// <summary>
-/// Session presets (docs/MENUS.md): the player's named setups at the left, what the chosen one holds at the right. It opens
-/// over Create a session and over the lobby's Match rules. Saving, renaming and deleting are kept at once.
-/// </summary>
+/// <summary>Session presets (docs/MENUS.md). Saving, renaming and deleting take effect at once.</summary>
 public sealed partial class SessionPresetsPanel : BotDialog
 {
     private readonly SessionPresetTarget _target;
@@ -143,7 +139,7 @@ public sealed partial class SessionPresetsPanel : BotDialog
         _map.Set("Change to its map", LightRules.OnOff(installed && _useMap), installed ? string.Empty : "Not installed. The present map stays.", quiet: !installed);
         _bots!.Visible = preset.Bots.Customized.Count > 0;
         _bots.Set("Use its customized bots", LightRules.OnOff(_useBots), _useBots ? "They take the place of yours." : "Yours stay.");
-        // A row that was in use may be another preset's now.
+        // The focused row may show another preset now.
         if (listed) Row()?.GrabFocus();
     }
 
@@ -160,7 +156,7 @@ public sealed partial class SessionPresetsPanel : BotDialog
         for (int i = 0; i < _lines.Count; i++) LightWindow.Write(_lines[i], i < lines.Count ? lines[i] : null);
     }
 
-    /// <summary>The first press chooses a preset, the second goes on to Load.</summary>
+    /// <summary>The first press chooses a preset. Pressing it again goes to Load.</summary>
     private void Press(int at)
     {
         if (at >= _library.Presets.Count) return;
@@ -244,7 +240,7 @@ public sealed partial class SessionPresetsPanel : BotDialog
         if (problem is not null) Tell(Window!.Status, problem);
     }
 
-    /// <summary>Saves the presets and shows <paramref name="title"/>. Returns why they could not be saved.</summary>
+    /// <summary>Saves the presets and selects <paramref name="title"/>. Returns an error text, or null.</summary>
     private string? Keep(SessionPresetLibrary library, string? title, string? what, string? said = null)
     {
         if (!SessionPresetStore.Save(library)) return SessionPresetStore.Problem;
@@ -257,7 +253,6 @@ public sealed partial class SessionPresetsPanel : BotDialog
     }
 }
 
-/// <summary>Asks for a preset's name.</summary>
 public sealed partial class SessionPresetNameDialog : BotDialog
 {
     private readonly string _about, _okText, _start;
@@ -265,7 +260,7 @@ public sealed partial class SessionPresetNameDialog : BotDialog
     private LineEdit? _field;
     private bool _asked;
 
-    /// <param name="done">Takes the name and closes this, or returns what is wrong with it.</param>
+    /// <param name="done">Receives the name. Returns what is wrong with it, or null to close.</param>
     public SessionPresetNameDialog(string heading, string about, string ok, string start, Func<SessionPresetNameDialog, string, string?> done) : base("PresetNameDialog", heading) =>
         (_about, _okText, _start, _done) = (about, ok, start, done);
 
@@ -288,7 +283,7 @@ public sealed partial class SessionPresetNameDialog : BotDialog
         _field.SelectAll();
     }
 
-    /// <summary>A question over the name. Yes closes this after <paramref name="yes"/>.</summary>
+    /// <summary>Asks a question over the name. Yes runs <paramref name="done"/> and closes this.</summary>
     internal void Ask(string question, string yes, Func<string?> done)
     {
         _asked = true;

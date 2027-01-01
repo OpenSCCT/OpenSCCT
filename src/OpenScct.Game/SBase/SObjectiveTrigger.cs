@@ -67,7 +67,7 @@ public partial class SObjectiveTrigger
         }
     }
 
-    /// <summary>Completes the trigger for <see cref="SObjectiveTrigger.ControllerWhoTakesIt"/> (current state first).</summary>
+    /// <summary>Completes the trigger for <see cref="SObjectiveTrigger.ControllerWhoTakesIt"/>.</summary>
     public void eventTakeObjective()
     {
         if (StateNode is ITakeObjective s)
@@ -206,10 +206,7 @@ public partial class SObjectiveTrigger
         Objective?.NotifyTriggering();
     }
 
-    /// <summary>
-    /// Multicast (flag 0x01000000): on each machine whose local player is a merc with a pawn, the trigger joins or
-    /// leaves that HUD's radar list.
-    /// </summary>
+    /// <summary>Multicast (flag 0x01000000): adds the trigger to a local merc's radar list, or removes it.</summary>
     [Uc("SBase.SObjectiveTrigger.AddRemoveObjectiveForRadar", Sha1 = "eee174f1902e854c62ec37440c28fd1ddabc9ac8")]
     [PortOf("uc:SBase.SObjectiveTrigger:AddRemoveObjectiveForRadar", Spec = "spec/objectives/objective-trigger.md#rules")]
     [PortOf("rep:SBase.SObjectiveTrigger.AddRemoveObjectiveForRadar", Spec = "spec/objectives/messages.md#network")]
@@ -262,8 +259,8 @@ public partial class SObjectiveTrigger
             TriggerEvent(Event, this, taker.Pawn);
         }
 
-        // Use the world clock, including the fraction since the GRI's last second. A delayed input command
-        // must not turn an expired completion into an in-time statistic; objective events still run above/below.
+        // The world clock, with the fraction since the GRI's last second, so a late input command does not count an
+        // expired completion as in time. Objective events still run.
         bool withinTimeLimit = gri is null || gri.TimeLimit <= 0 ||
             ObjectiveNatives.PreciseElapsedTime(Level) < gri.TimeLimit * 60f;
         if (withinTimeLimit && this is not SDisk && taker is SPlayerController { PlayerReplicationInfo.Stats: { } stats })
@@ -296,35 +293,25 @@ public partial class SObjectiveTrigger
 
     // ---- natives ---------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// While triggering, the game time a running capture completes (TriggerTime, the start, plus CaptureTime);
-    /// 0 otherwise.
-    /// </summary>
+    /// <summary>The game time a running capture completes, 0 when none runs.</summary>
     [UcNative("ASObjectiveTrigger::execGetTriggerTime", Exe = 0x10AE8AF0, Editor = 0x111CE1A0)]
     [PortOf("nat:SBase.SObjectiveTrigger.GetTriggerTime", Spec = "spec/objectives/objective-trigger.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10AE8AF0: bTriggering ? (float)CaptureTime + TriggerTime : 0")]
     public virtual float GetTriggerTime() => bTriggering ? CaptureTime + TriggerTime : 0f;
 
-    /// <summary>
-    /// True when the trigger is NOT active: the native returns the inverse of bActive (and ignores bLocked). No
-    /// script of this build calls it.
-    /// </summary>
+    /// <summary>True when the trigger is NOT active, as in the native. No script calls it.</summary>
     [UcNative("ASObjectiveTrigger::execIsActive", Exe = 0x10AE8B30, Editor = 0x111CE0D0)]
     [PortOf("nat:SBase.SObjectiveTrigger.IsActive", Spec = "spec/objectives/objective-trigger.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10AE8B30: ~(flags >> 1) & 1, bActive is mask 2 of +0x3E4")]
     public bool IsActive() => !bActive;
 
-    /// <summary>
-    /// Takes the trigger out of play (mission done or not selected): neither active nor locked, the Triggering(false)
-    /// event (always, triggering or not), the EMF glow off, then the GotoState_Inactive event unless the trigger is
-    /// in s_TemporaryInactive (or a state below it), which it keeps.
-    /// </summary>
+    /// <summary>Takes the trigger out of play. Always sends Triggering(false). Keeps s_TemporaryInactive.</summary>
     [UcNative("ASObjectiveTrigger::execDesactivate", Exe = 0x10AE9C60, Editor = 0x111CE0F0)]
     [PortOf("nat:SBase.SObjectiveTrigger.Desactivate", Spec = "spec/objectives/objective-trigger.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10AE8B50 (editor ASObjectiveTrigger::Desactivate 0x111CE1E0): flags &= ~(bActive|bLocked), eventTriggering(false), bEMFIsOn = false, GotoState_Inactive unless in state 0x3C3 (s_TemporaryInactive, natives2-events.md rule 4)")]
     public virtual void Desactivate() => DesactivateTrigger();
 
-    /// <summary>The ASObjectiveTrigger::Desactivate body that the subclasses' natives call after their own part.</summary>
+    /// <summary>The ASObjectiveTrigger::Desactivate body, called last by the subclasses' natives.</summary>
     protected void DesactivateTrigger()
     {
         DesactivateFlags();

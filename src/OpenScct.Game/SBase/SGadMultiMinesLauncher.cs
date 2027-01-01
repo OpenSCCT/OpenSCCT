@@ -10,10 +10,7 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SGadMultiMinesLauncher: the merc's mine launcher (spec/equipment/mine-launcher.md rules 1, 2, 6 to 10). The
-/// merc finds a wall within reach, the placement clip runs, and its interaction frame places the chosen mine.
-/// </summary>
+/// <summary>The merc's mine launcher (spec/equipment/mine-launcher.md rules 1, 2, 6 to 10).</summary>
 public partial class SGadMultiMinesLauncher
 {
     private static readonly Name CNAME_AskServerToRemoveOldestMine = new("AskServerToRemoveOldestMine");
@@ -38,7 +35,7 @@ public partial class SGadMultiMinesLauncher
 
     private bool IsPresDetector => PawnInventory.IsA(this, new ClassRef(PresDetectorPath));
 
-    /// <summary>Type 0 at start; tutorial maps make the charge unlimited and an offline game raises it to 999.</summary>
+    /// <summary>Type 0 at start. Tutorial maps make the charge unlimited, an offline game makes it 999.</summary>
     [Uc("SBase.SGadMultiMinesLauncher.PostNetBeginPlay", Sha1 = "b898d2654b8a5d69a73c4e82fc81b6ab75612812")]
     [PortOf("uc:SBase.SGadMultiMinesLauncher:PostNetBeginPlay", Spec = "spec/equipment/mine-launcher.md#placing")]
     protected override void PostNetBeginPlay()
@@ -59,10 +56,7 @@ public partial class SGadMultiMinesLauncher
     [PortOf("uc:SBase.SGadMultiMinesLauncher:ifReachedMaxMineInMap", Spec = "spec/equipment/mine-launcher.md#placing")]
     public bool ifReachedMaxMineInMap() => (OwnerPawn?.Controller as SPlayerController)?.NbBasicMineInMapIOwn >= iNbMineMax;
 
-    /// <summary>
-    /// Alt-fire (rule 1): when walking, find a wall (UseMine); a stickable wall starts the placement clip, anything else
-    /// shows "Can't place mine here".
-    /// </summary>
+    /// <summary>Alt-fire (rule 1): starts the placement clip at a stickable wall. Its notify places the mine.</summary>
     [Uc("SBase.SGadMultiMinesLauncher.Use", Sha1 = "38bfe6e74380983abe567e896dad03d8d49e297f")]
     [PortOf("uc:SBase.SGadMultiMinesLauncher:Use", Spec = "spec/equipment/mine-launcher.md#placing")]
     public override void Use(float Value)
@@ -91,8 +85,7 @@ public partial class SGadMultiMinesLauncher
         }
         else
         {
-            // Older content packs retain the package's untranslated developer wording. Use the shipped
-            // English localization for that exact legacy value; leave other translations and tracker text alone.
+            // Older content packs have the package's untranslated developer text. Replace only that exact text.
             string placementText = TextCanSpawnMine;
             if (string.Equals(placementText, "Cant spawn mine here", System.StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(placementText, "Can't spawn mine here", System.StringComparison.OrdinalIgnoreCase))
@@ -107,9 +100,8 @@ public partial class SGadMultiMinesLauncher
     }
 
     /// <summary>
-    /// UseMine (native 1306, decoded 0x10a9fc70): from the eye along the view (not pitched up past 0.4), a wall within
-    /// 55 uu that is not a mover, a floor or a ceiling; a mine within 12.5 uu or a terminal within 45 uu replaces the
-    /// hit actor; the normal faces back; each type needing an opposite wall checks it.
+    /// UseMine (native 1306, 0x10a9fc70): finds a wall within 55 uu along the view, not a mover, floor or ceiling. A
+    /// mine within 12.5 uu or a terminal within 45 uu becomes the hit actor instead.
     /// </summary>
     [UcNative("ASGadMultiMinesLauncher::execUseMine", Exe = 0x10a9fc70)]
     [PortOf("nat:SBase.SGadMultiMinesLauncher.UseMine", Spec = "spec/equipment/mine-launcher.md#placing")]
@@ -171,10 +163,7 @@ public partial class SGadMultiMinesLauncher
     private bool HasOppositeWall(Pawn pawn, float Distance) =>
         GadgetWorld.Line(pawn, HitLocation + HitNormal * Distance, HitLocation + HitNormal * K.MineWallProbeStart, WallTraceFlags, out _);
 
-    /// <summary>
-    /// DropMineOnWall (native 1307, decoded 0x10aa00c0): the mine limit, the opposite wall again for the types that
-    /// need one, then the refire time, one charge, the mine on the server (5 uu off the wall) and its message.
-    /// </summary>
+    /// <summary>DropMineOnWall (native 1307, 0x10aa00c0): places the mine unless over the limit.</summary>
     [UcNative("ASGadMultiMinesLauncher::execDropMineOnWall", Exe = 0x10aa00c0)]
     [PortOf("nat:SBase.SGadMultiMinesLauncher.DropMineOnWall", Spec = "spec/equipment/mine-launcher.md#placing")]
     public void DropMineOnWall()
@@ -243,8 +232,8 @@ public partial class SGadMultiMinesLauncher
     }
 
     /// <summary>
-    /// AskServerToRemoveOldestMine (native 1831, client to server, decoded 0x10aa2a60): the player's oldest mine of the
-    /// type is destroyed unless testing; the client learns whether there was one.
+    /// AskServerToRemoveOldestMine (native 1831, client to server, 0x10aa2a60). With <paramref name="bTest"/> it only
+    /// tells the client whether there is one.
     /// </summary>
     [UcNative("ASGadMultiMinesLauncher::execAskServerToRemoveOldestMine", Exe = 0x10aa2a60)]
     [PortOf("nat:SBase.SGadMultiMinesLauncher.AskServerToRemoveOldestMine", Spec = "spec/equipment/mine-launcher.md#the-menu")]
@@ -298,7 +287,7 @@ public partial class SGadMultiMinesLauncher
         CanUse[NbIT - 2] = val ? 1 : 0;
     }
 
-    /// <summary>Which of this launcher's mines the class is; null for anything else (a server check on the owner's call).</summary>
+    /// <summary>Which of this launcher's mines the class is, or null (checks the owner's call).</summary>
     internal int? TypeOf(ClassRef mine)
     {
         for (int i = 0; i < MineClass.Length; i++)
@@ -312,7 +301,7 @@ public partial class SGadMultiMinesLauncher
         return null;
     }
 
-    /// <summary>True when the owner has as many of this launcher's mines on the map as he may.</summary>
+    /// <summary>The owner has as many of this launcher's mines on the map as allowed.</summary>
     internal bool HasMostMines => OwnerPawn?.Controller is SPlayerController pc &&
         ((IsPlainLauncher && pc.NbBasicMineInMapIOwn >= iNbMineMax) || (IsPresDetector && pc.NbTrapMineInMapIOwn >= iNbMineMax));
 
@@ -321,10 +310,7 @@ public partial class SGadMultiMinesLauncher
         type >= fMaxOppositeWallDistance.Length || fMaxOppositeWallDistance[type] <= 0f || GadgetWorld.Collision(this) is null ||
         GadgetWorld.Line(this, loc + rot.Vector() * (fMaxOppositeWallDistance[type] + K.OwnerReachSlack), loc, WallTraceFlags, out _);
 
-    /// <summary>
-    /// SpawnMine (client to server, rule 7): turned square to the wall when it almost faces away from it, spawned and
-    /// counted for its owner, riding a gameplay object it was put on.
-    /// </summary>
+    /// <summary>SpawnMine (client to server, rule 7). Turns the mine square to the wall.</summary>
     [Uc("SBase.SGadMultiMinesLauncher.SpawnMine", Sha1 = "f86b1bd6f9a705d1d06a84bfe7baba08737ea7f1")]
     [PortOf("uc:SBase.SGadMultiMinesLauncher:SpawnMine", Spec = "spec/equipment/mine-launcher.md#placing")]
     public void SpawnMine(ClassRef MineClass, Pawn P, FVector Loc, FRotator Rot)

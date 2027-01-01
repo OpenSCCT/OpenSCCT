@@ -11,12 +11,9 @@ using OpenScctGame.Play;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The developer console (spec/reloaded/FEATURES.md rl:qol.console and rl:input.console): the key left of 1 (by its
-/// place on the keyboard, whatever the layout; with <c>override_console_key</c> off, Chaos Theory's own key, the
-/// apostrophe key) opens and closes it, in the menus and in play. It takes a line of text in a plain monospaced font
-/// and runs it through <see cref="ConsoleCommands"/>. While it is open no key, click or mouse movement reaches the
-/// game or the menus (key and button releases still pass, so nothing stays held); Escape closes it. The server's
-/// system lines (the answers to <c>cmd</c>, <c>!pings</c>...) are shown in it as they arrive.
+/// The developer console (spec/reloaded/FEATURES.md rl:qol.console and rl:input.console). Opens with the key left of 1,
+/// by its place on the keyboard, or with the apostrophe when <c>override_console_key</c> is off. While open, only key
+/// and button releases reach the game. Nothing stays held.
 /// </summary>
 public partial class DevConsole : CanvasLayer, IConsoleHost
 {
@@ -44,7 +41,6 @@ public partial class DevConsole : CanvasLayer, IConsoleHost
         ProcessMode = ProcessModeEnum.Always;
     }
 
-    /// <summary>The console is open.</summary>
     public bool IsOpen { get; private set; }
 
     public override void _Ready()
@@ -82,7 +78,7 @@ public partial class DevConsole : CanvasLayer, IConsoleHost
 
     public override void _Process(double delta)
     {
-        // Last in the tree, so its input comes before every scene's.
+        // Last in the tree. It gets input before every scene.
         if (GetParent() is { } parent && parent.GetChild(-1) != this)
         {
             parent.MoveChild(this, -1);
@@ -110,7 +106,7 @@ public partial class DevConsole : CanvasLayer, IConsoleHost
             return;
         }
 
-        // Releases go on, so a key held when the console opened is not left down.
+        // Let releases through so a key held when the console opened does not stay down.
         if (@event is InputEventKey { Pressed: false } or InputEventMouseButton { Pressed: false })
         {
             return;
@@ -158,7 +154,6 @@ public partial class DevConsole : CanvasLayer, IConsoleHost
         Redraw();
     }
 
-    /// <summary>Opens the console.</summary>
     public void Open()
     {
         IsOpen = true;
@@ -172,7 +167,7 @@ public partial class DevConsole : CanvasLayer, IConsoleHost
         Redraw();
     }
 
-    /// <summary>Closes the console, dropping the typed line.</summary>
+    /// <summary>Closes the console and drops the typed line.</summary>
     public void Close()
     {
         IsOpen = false;
@@ -183,7 +178,6 @@ public partial class DevConsole : CanvasLayer, IConsoleHost
         }
     }
 
-    /// <summary>Adds a line to the console's log.</summary>
     public void Print(string line)
     {
         _log.Add(line);
@@ -198,7 +192,7 @@ public partial class DevConsole : CanvasLayer, IConsoleHost
     private bool IsConsoleKey(InputEventKey key) =>
         key.PhysicalKeycode == (SettingsStore.Current.OverrideConsoleKey ? Key.Quoteleft : Key.Apostrophe);
 
-    /// <summary>Not over an open chat line or a text box that has the focus (the key is typed there).</summary>
+    /// <summary>Not while a chat line or text box has the focus, where the key types a character.</summary>
     private bool CanOpen() =>
         ChatInput.Typing is null && GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit);
 
@@ -248,7 +242,7 @@ public partial class DevConsole : CanvasLayer, IConsoleHost
         _input.Text = "> " + _typed + "_";
     }
 
-    /// <summary>Follows the visit's client, to show the server's system lines.</summary>
+    /// <summary>Watches the visit's client for the server's system lines.</summary>
     private void Watch(OnlineClient? client)
     {
         if (ReferenceEquals(client, _client))

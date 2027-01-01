@@ -9,9 +9,9 @@ using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController ledge grab (spec/combat/spy-grab.md rules 30 to 36): a spy hanging from a ledge pulls a merc
-// standing above him over the edge. The owner's search is in OnLedge (SPlayerController.OnLedge.cs); the pull clips
-// are actions 312 to 314 (CombatActionAnimation) and the merc's fall starts at the end of GrbdStLgRail (PawnAnimEnd).
+// The ledge grab (spec/combat/spy-grab.md rules 30 to 36): a hanging spy pulls a merc over the edge. The owner's search
+// is in SPlayerController.OnLedge.cs. The pull clips are actions 312 to 314 (CombatActionAnimation). The fall starts at
+// the end of GrbdStLgRail (PawnAnimEnd).
 public partial class SPlayerController
 {
     private static readonly Name LNAME_AskServerToGrabPawnFromLedge = new("AskServerToGrabPawnFromLedge");
@@ -30,9 +30,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The ledge box (rule 31): the merc inside the spy's forward and side box (times <paramref name="BoxScale"/>), at
-    /// the height of a pawn standing on the ledge above the hands, in front of the spy. The facing term never fails
-    /// (fGrabFromLedgeHalfAngle -1.1) and is kept as the original computes it.
+    /// The ledge box (rule 31), sized by <paramref name="BoxScale"/>. The facing term never fails
+    /// (fGrabFromLedgeHalfAngle is -1.1). It is kept as the original has it.
     /// </summary>
     private bool LedgeGrabGeometry(Pawn Spy, SBasePawn Target, float BoxScale)
     {
@@ -50,15 +49,14 @@ public partial class SPlayerController
             (Target.Rotation.Vector().SafeNormal() | facing) < -fGrabFromLedgeHalfAngle;
     }
 
-    /// <summary>How far in front of the hanging spy the merc is pulled to: arms zone X + 16 + radius + 4 (94).</summary>
+    /// <summary>How far in front of the spy the merc is pulled to: arms zone X + 16 + radius + 4 (94).</summary>
     private static float LedgePullReach(SBasePawn P) =>
         P.m_LedgeGrabArmsZone.X + K.LedgeGrabArmsMargin + P.CollisionRadius + K.LedgeGrabRadiusMargin;
 
     /// <summary>
-    /// The server's ledge grab (rule 32): a crouched spy is refused; a merc whose state cannot be grabbed gets no
-    /// answer; the refusal test is the original's inverted one (only a merc woken within 3.8 s and not recently
-    /// shocked is checked against the box); the merc needs a clear path to the pull spot. Then the merc is moved to
-    /// the spot and both players enter their ledge grab states.
+    /// The server's ledge grab (rule 32). The refusal test is inverted, as in the original: only a merc woken within
+    /// 3.8 s and not recently shocked is checked against the box. For a merc whose state cannot be grabbed the original
+    /// sends no answer, and the spy reaches until the timeout. Here the spy is told.
     /// </summary>
     [Uc("SBase.SPlayerController.AskServerToGrabPawnFromLedge", Sha1 = "aeab3bc5d498749c71bc7cfcd7473ff0a72484bf")]
     [PortOf("uc:SBase.SPlayerController:AskServerToGrabPawnFromLedge", Spec = "spec/combat/spy-grab.md#ledge-grab-spy-hanging-merc-above")]
@@ -86,6 +84,7 @@ public partial class SPlayerController
         if (PawnToGrab.Controller is not SPlayerController merc || !CombatStateEvents.CanBeGrabbed(merc) ||
             (PawnToGrab.bIsCrouched && !PawnToGrab.CanUnCrouch()))
         {
+            ServerSendAnEvent(SentEventType_.SE_GrabFromLedgePb);
             return;
         }
 
@@ -115,10 +114,7 @@ public partial class SPlayerController
         merc.ClientSetMusic(LSND_LedgeGrabDefence, EMusicTransition.MTRAN_None);
     }
 
-    /// <summary>
-    /// The merc's side of the ledge grab on the server (rule 32): the pull spot in front of the spy, facing him, the
-    /// link, s_GrabbedFromLedge_Begin, and the same on the merc's own machine.
-    /// </summary>
+    /// <summary>Starts the merc's side of the ledge grab on the server and the merc's own machine (rule 32).</summary>
     [Uc("SBase.SPlayerController.MirrorStateForMercGrabbedFromLedge", Sha1 = "6319520827814a49b980e9ccb7da8bb297318449")]
     [PortOf("uc:SBase.SPlayerController:MirrorStateForMercGrabbedFromLedge", Spec = "spec/combat/spy-grab.md#ledge-grab-spy-hanging-merc-above")]
     public void MirrorStateForMercGrabbedFromLedge(SBasePawn Spy)
@@ -158,10 +154,7 @@ public partial class SPlayerController
         PCChangeClientStateForMercGrabbedFromLedge(MirrorStateAcknowledgementTime, now, Spy, spot, yaw);
     }
 
-    /// <summary>
-    /// The merc's machine follows (reliable server to owner, unless older than the last state order): the link, the
-    /// pull spot and facing, the client's own repositioning (SA_REPOS) and s_GrabbedFromLedge_Begin.
-    /// </summary>
+    /// <summary>The merc's machine follows the ledge grab, unless a newer state order arrived.</summary>
     [Uc("SBase.SPlayerController.PCChangeClientStateForMercGrabbedFromLedge", Sha1 = "affb255935c20934965e950afcca8500e6888526")]
     [PortOf("uc:SBase.SPlayerController:PCChangeClientStateForMercGrabbedFromLedge", Spec = "spec/combat/spy-grab.md#ledge-grab-spy-hanging-merc-above")]
     [PortOf("rep:SBase.SPlayerController.PCChangeClientStateForMercGrabbedFromLedge", Spec = "spec/combat/spy-grab.md#network")]
@@ -198,7 +191,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>The owner-to-server event (the global version is empty; s_GrabbingFromLedge_Begin handles it).</summary>
+    /// <summary>The owner-to-server event. Empty here, s_GrabbingFromLedge_Begin handles it.</summary>
     [Uc("SBase.SPlayerController.SendAnEventToServer", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]
     [PortOf("uc:SBase.SPlayerController:SendAnEventToServer", Spec = "spec/combat/spy-grab.md#ledge-grab-spy-hanging-merc-above")]
     public void SendAnEventToServer(SentEventType_ Event)
@@ -210,9 +203,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The held merc's machine tells the spy (rule 34): the authority directly, a client through the spy's
-    /// controller. A remote merc's machine has no controller for the spy, so nothing is sent from there, as in the
-    /// original (the spy's own 1.5 s timeout ends his side).
+    /// The held merc's machine tells the spy (rule 34). A remote merc's machine has no controller for the spy and sends
+    /// nothing, as in the original. The spy's own 1.5 s timeout covers that.
     /// </summary>
     private void LedgeGrabTellSpy(SentEventType_ Event)
     {
@@ -245,7 +237,7 @@ public partial class SPlayerController
 
     // ---- states ----------------------------------------------------------------------------------------------
 
-    /// <summary>s_GrabFromLedgeBase: the ledge grab states' base; its damage handler is the GrabFromLedge one.</summary>
+    /// <summary>s_GrabFromLedgeBase: the base of the ledge grab states, with GrabFromLedge damage.</summary>
     [Uc("SBase.SPlayerController.s_GrabFromLedgeBase")]
     public class s_GrabFromLedgeBase : s_GrabBase
     {
@@ -258,8 +250,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// s_GrabbingFromLedge_Begin: the spy's reach clip (rule 33). The pull starts once both the clip has ended and the
-    /// merc reported ready, whichever comes second; a refusal or 1.5 s on the owner return to the hang.
+    /// s_GrabbingFromLedge_Begin: the spy's reach clip (rule 33). The pull starts once the clip has ended and the merc
+    /// is ready. A refusal or 1.5 s returns the spy to the hang.
     /// </summary>
     [Uc("SBase.SPlayerController.s_GrabbingFromLedge_Begin")]
     public class s_GrabbingFromLedge_Begin : s_GrabFromLedgeBase, IPlayerMove, CombatStateEvents.IReceiveAnEvent, ISendAnEventToServer
@@ -355,7 +347,7 @@ public partial class SPlayerController
         eventChangeState(MovementStateNames.OnLedge);
     }
 
-    /// <summary>s_GrabbingFromLedge_Go: the pull clip (the merc's plays with it); its end returns to the hang.</summary>
+    /// <summary>s_GrabbingFromLedge_Go: the pull clips of spy and merc. Their end returns to the hang.</summary>
     [Uc("SBase.SPlayerController.s_GrabbingFromLedge_Go")]
     public class s_GrabbingFromLedge_Go : s_GrabFromLedgeBase, IPlayerMove
     {
@@ -383,17 +375,16 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// s_GrabbedFromLedge_Begin: the merc is moved to the pull spot (rule 34). The server reports him ready when the
-    /// repositioning ends; a bump on the way, 1.5 s still repositioning, the spy gone or 3 s without the pull abort.
-    /// No firing or gadgets meanwhile.
+    /// s_GrabbedFromLedge_Begin: the merc is moved to the pull spot (rule 34). A bump, 1.5 s still moving, the spy gone
+    /// or 3 s without the pull abort.
     /// </summary>
     [Uc("SBase.SPlayerController.s_GrabbedFromLedge_Begin")]
     public class s_GrabbedFromLedge_Begin : s_GrabFromLedgeBase, IPlayerTick, IPlayerMove, ITopSynchro, INotifyBump, IGrabAborted,
         IFire, IAltFire, IGadgetQuickChoice, IGadLaserSwitch, IGadTorcheSwitch, ISwitchBinocularVision, ISwitchHeadset, ISwitchROF
     {
         public static new readonly s_GrabbedFromLedge_Begin Instance =
-            // The class metadata gives this state no super state (the decompiled text says s_GrabFromLedgeBase); the
-            // shared grab behaviour still comes through the C# base class.
+            // The class metadata gives no super state, though the decompiled text says s_GrabFromLedgeBase. The shared
+            // behaviour comes through the C# base class.
             new(UcMeta.s_GrabbedFromLedge_Begin, null);
 
         protected s_GrabbedFromLedge_Begin(UcStateInfo info, ActorState? super)
@@ -427,10 +418,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_GrabbedFromLedge_Begin.EndState", Spec = "spec/combat/spy-grab.md#ledge-grab-spy-hanging-merc-above")]
         public override void EndState(Actor self) => ((SPlayerController)self).bUsing = 0;
 
-        /// <summary>
-        /// 1.5 s on the owner: still repositioning aborts; otherwise the merc watches from his head (camera on the
-        /// head bone, rifle lowered, first person with the pawn).
-        /// </summary>
+        /// <summary>1.5 s on the owner: aborts if still repositioning, else the view goes to the merc's head.</summary>
         [Uc("SBase.SPlayerController.s_GrabbedFromLedge_Begin.Timer", Sha1 = "4f72ec87ce26d470caeaff0a83d97bcb90b69856")]
         [PortOf("uc:SBase.SPlayerController:s_GrabbedFromLedge_Begin.Timer", Spec = "spec/combat/spy-grab.md#ledge-grab-spy-hanging-merc-above")]
         public override void Timer(Actor self)
@@ -461,7 +449,7 @@ public partial class SPlayerController
             pc.bCanStop = true;
         }
 
-        /// <summary>The repositioning reached the pull spot (server): the merc stops and tells the spy he is ready.</summary>
+        /// <summary>The merc reached the pull spot (server), stops and tells the spy.</summary>
         [Uc("SBase.SPlayerController.s_GrabbedFromLedge_Begin.TopSynchro", Sha1 = "bcf5b71bcdfdaf8e07ac77d551f9ca0c890023ed")]
         [PortOf("uc:SBase.SPlayerController:s_GrabbedFromLedge_Begin.TopSynchro", Spec = "spec/combat/spy-grab.md#ledge-grab-spy-hanging-merc-above")]
         public void TopSynchro(SPlayerController self)
@@ -510,10 +498,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>
-        /// The owner's abort (the spy gone, or 3 s without the pull clip): out of the repositioning, or the camera and
-        /// rifle back and the waiting state, and the spy told. Until the head camera is on the view follows the pawn.
-        /// </summary>
+        /// <summary>Aborts on the owner when the spy is gone or the pull did not start in 3 s.</summary>
         [Uc("SBase.SPlayerController.s_GrabbedFromLedge_Begin.PlayerMove", Sha1 = "886b8d6a124f4b9bb83b8d2e9c5858685e9c2562")]
         [PortOf("uc:SBase.SPlayerController:s_GrabbedFromLedge_Begin.PlayerMove", Spec = "spec/combat/spy-grab.md#ledge-grab-spy-hanging-merc-above")]
         public void PlayerMove(SPlayerController self, float DeltaTime)
@@ -603,9 +588,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// s_FallAfterGrabbedFromLedge: the merc falls from the ledge (rule 36). Landing on the owner kills him (200
-    /// DamTypeGrabBreak credited to the spy); coming down on a head starts a sticky blast or a drop attack; more than
-    /// 4 s in the air is the blast fall's SFell death.
+    /// s_FallAfterGrabbedFromLedge: the merc falls from the ledge (rule 36). Landing kills them for the spy, a head
+    /// below gets a sticky blast or a drop attack, and 4 s in the air is an SFell death.
     /// </summary>
     /// <remarks>
     /// The original extends s_BlastFallAfterObstacle (its damage handler is the Blast one by name) but lists its own
@@ -640,8 +624,8 @@ public partial class SPlayerController
             }
 
             self.BlastMove(DeltaTime);
-            // The move can land and enter s_Dead, which detaches the head camera. Do not restore
-            // the old fall's first-person view after that transition (the original HUD clears it each frame).
+            // The move can land and enter s_Dead, which detaches the head camera. Do not restore the fall's
+            // first-person view then.
             if (ReferenceEquals(self.StateNode, this) && self.bBehindView)
             {
                 self.bFirstPersonWithPawn = true;
@@ -670,7 +654,7 @@ public partial class SPlayerController
             return true;
         }
 
-        /// <summary>Coming down on a head (owner): a sticky-skinned pawn blasts, anyone else is drop-attacked.</summary>
+        /// <summary>Landing on a head (owner): a sticky-skinned pawn blasts, others are drop-attacked.</summary>
         [Uc("SBase.SPlayerController.s_FallAfterGrabbedFromLedge.NotifyBump", Sha1 = "70fb48bf272e643b91d59390529445603bcc7696")]
         [PortOf("uc:SBase.SPlayerController:s_FallAfterGrabbedFromLedge.NotifyBump", Spec = "spec/combat/spy-grab.md#ledge-grab-spy-hanging-merc-above")]
         public bool NotifyBump(SPlayerController self, Actor Other)

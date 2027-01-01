@@ -8,12 +8,9 @@ using OpenScctGame.Online;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// Joining a server and changing maps. Joining: what the visit is trying (direct, NAT punch, relay). Going
-/// to a round: the original's loading page (GUI.loading.InitBackground): "Loading...", the map's loading picture for
-/// the player's side (SMapSettings' loading textures, <see cref="MapImages.Loading"/>), the mode's picture and name
-/// (common L_Story, L_diskhunt, L_Death), and the map's explanation of the mode for the player's side
-/// (SMapSettings.ModesStrings ExplicationModeSpy / ExplicationModeSentry). The online service moves on to the lobby,
-/// the round or the main menu by itself.
+/// The page for joining a server and changing maps. A join shows what is being tried (direct, NAT punch, relay). A map
+/// change shows the original's loading page (GUI.loading.InitBackground): picture, mode name and explanation. The
+/// online service moves on to the next page.
 /// </summary>
 public partial class ConnectingScreen : MenuPage
 {
@@ -40,7 +37,7 @@ public partial class ConnectingScreen : MenuPage
         }
     }
 
-    /// <summary>The map's words for the mode, for the local player's side (loading.InitBackground).</summary>
+    /// <summary>The map's explanation of the mode for the local player's side (loading.InitBackground).</summary>
     private static string Explanation(OnlineClient client, EGameMode mode)
     {
         if (client.Maps.GetMapSettings(client.Lobby.Setup.Map) is not { } settings)

@@ -5,11 +5,9 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_Hoist_P_Base: the hanging helper of a hoist climb; the hang (physics and ledge
-// events) stays OnLedge's. Written from spec/movement/coop.md (hoist, helper).
-//
-// The source declares it as extending OnLedge; the generated state metadata lists no super state, so the state
-// chain follows the metadata while the C# class keeps OnLedge's behaviour.
+// State s_Hoist_P_Base: the hanging helper of a hoist climb (spec/movement/coop.md).
+// The source extends OnLedge, but the generated metadata lists no super state. The state chain follows the metadata.
+// The C# class keeps OnLedge's behaviour.
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_Hoist_P_Base")]

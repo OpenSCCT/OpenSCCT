@@ -6,10 +6,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SSprinkler: a ceiling sprinkler. A Trigger (or damage, when bDamageable) starts the water: a sprinkler
-/// emitter at the head and a puddle (SFlaque) that grows on the floor below; after Duration seconds, or on UnTrigger,
-/// the water stops and the puddle shrinks away. Server-authoritative; the emitter reference and the puddle's growth
-/// replicate. See spec/devices/sprinkler.md.
+/// SBase.SSprinkler: a ceiling sprinkler (spec/devices/sprinkler.md). A Trigger, or damage when bDamageable, starts the
+/// water and a growing puddle (SFlaque). Both stop after Duration or on UnTrigger. Runs on the server and replicates.
 /// </summary>
 public partial class SSprinkler
 {
@@ -26,11 +24,7 @@ public partial class SSprinkler
         }
     }
 
-    /// <summary>
-    /// Starts the water: the emitter at the head, and the puddle on the first hit of a 500 uu trace down from
-    /// Location.Z + WetVolumeZOffset - WetVolumeHeight (spawned 5 uu above the hit, or the existing one grows again);
-    /// a positive Duration arms the stop timer.
-    /// </summary>
+    /// <summary>Starts the water and grows the puddle on the floor. A positive Duration arms the stop timer.</summary>
     [Uc("SBase.SSprinkler.SpawnWater", Sha1 = "3d37f22f13f2027bca477a016f8bab1369d1fff2")]
     [PortOf("uc:SBase.SSprinkler:SpawnWater", Spec = "spec/devices/sprinkler.md#rules")]
     public void SpawnWater()

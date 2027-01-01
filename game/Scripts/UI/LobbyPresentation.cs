@@ -6,7 +6,7 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Presentation only: the server remains responsible for accepting launch and ready requests.</summary>
+/// <summary>Lobby texts and states for display. The server accepts or refuses launch and ready requests.</summary>
 public static class LobbyPresentation
 {
     public static string MainAction(bool host, bool ready, bool countdown) =>
@@ -38,7 +38,7 @@ public static class LobbyPresentation
             (setup.Practice ? " · Practice enabled" : "");
     }
 
-    /// <summary>Preview the same human-priority roster that the server will use when this draft is applied.</summary>
+    /// <summary>The roster the server will make from this draft, with people before bots.</summary>
     public static string PlayerSlots(LobbySetup setup, int humanSpies, int humanMercs)
     {
         humanSpies = Math.Max(0, humanSpies);
@@ -65,9 +65,11 @@ public static class LobbyPresentation
         return summary;
     }
 
-    public static string Objective(EGameMode mode) => mode switch
+    public static string Objective(LobbySetup setup) => setup.Mode switch
     {
-        EGameMode.GM_MercDeathMatch or EGameMode.GM_DeathMatch => "Eliminate the opposing team.",
+        EGameMode.GM_MercDeathMatch => string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"Free for all. The first to {setup.ScoreLimit} {(setup.ScoreLimit == 1 ? "kill" : "kills")} wins."),
+        EGameMode.GM_DeathMatch => "Eliminate the opposing team.",
         EGameMode.GM_DiskHunt => "Collect disks to reach the winning score.",
         EGameMode.GM_Extraction => "Spies extract disks; mercenaries prevent extraction.",
         EGameMode.GM_Sabotage => "Spies plant bombs; mercenaries defend the targets.",

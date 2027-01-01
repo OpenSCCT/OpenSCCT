@@ -10,10 +10,9 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SGoggle: the vision goggles of a local player (spec/equipment/vision-goggles.md). The mode codes are the
-/// renderer's: 5 normal view, 34 night, 36 thermal (spies), 37 motion tracking, 38 EMF (mercs), 50 the spy
-/// binoculars. GoggleUp is the raised state (normal view), GoggleDown the lowered one; the pawn's goggle clip calls
-/// Down and Up at the frame where the view changes.
+/// SBase.SGoggle: the vision goggles of a local player (spec/equipment/vision-goggles.md). Modes use the renderer's
+/// codes: 5 normal, 34 night, 36 thermal (spies), 37 motion tracking, 38 EMF (mercs), 50 the spy binoculars. GoggleUp
+/// is the normal view.
 /// </summary>
 public partial class SGoggle
 {
@@ -95,10 +94,8 @@ public partial class SGoggle
     {
     }
 
-    /// <summary>The goggles' pawn (the controller's pawn).</summary>
     public SBasePawn? GogglePawn => SPC?.Pawn as SBasePawn;
 
-    /// <summary>True when the owner is a merc.</summary>
     public bool IsMerc => GogglePawn is SPAWNDEFENSE;
 
     /// <summary>The controller, a base on the pawn, the normal view (rule 1).</summary>
@@ -116,10 +113,7 @@ public partial class SGoggle
         CurrentMode = REN_DynLight;
     }
 
-    /// <summary>
-    /// A mode key (rule 3): 1 and 2 are the team's two modes, 3 cycles normal to first to second to normal, 10 is the
-    /// spy binoculars' view.
-    /// </summary>
+    /// <summary>A mode key (rule 3): 1 and 2 the team's two modes, 3 cycles, 10 the spy binoculars.</summary>
     [Uc("SBase.SGoggle.SwitchMode", Sha1 = "191935d6042dc3ce95cac0c8c19504a16113090e")]
     [PortOf("uc:SBase.SGoggle:SwitchMode", Spec = "spec/equipment/vision-goggles.md#rules")]
     public void SwitchMode(int i)
@@ -172,10 +166,7 @@ public partial class SGoggle
         eventSwitchGoggle(CurrentMode != m ? m : REN_DynLight);
     }
 
-    /// <summary>
-    /// Back to the normal view (rule 9): at once without the clip; with a goggle clip already playing, at once with
-    /// the raise forced; otherwise through the raise clip.
-    /// </summary>
+    /// <summary>Back to the normal view (rule 9), through the raise clip unless a goggle clip is playing.</summary>
     [Uc("SBase.SGoggle.ResetVisionMode", Sha1 = "2d107ba1b671680b284f39b0adf38d60b421f2ef")]
     [PortOf("uc:SBase.SGoggle:ResetVisionMode", Spec = "spec/equipment/vision-goggles.md#rules")]
     public void ResetVisionMode(bool bNoAnim = false)
@@ -202,10 +193,7 @@ public partial class SGoggle
         eventUp();
     }
 
-    /// <summary>
-    /// The mode takes effect (rule 8): the tracker idles, the mode's tracker or message starts, and the renderer
-    /// switches to the mode. Sounds are view effects.
-    /// </summary>
+    /// <summary>The mode takes effect (rule 8): starts its tracker or message and its sounds.</summary>
     [Uc("SBase.SGoggle.Activate", Sha1 = "6b4e1e50d7efbbab4b143d01441153d8073d3c83")]
     [PortOf("uc:SBase.SGoggle:Activate", Spec = "spec/equipment/vision-goggles.md#rules")]
     [PortOf("uc:SBase.SGoggle:Activate", Spec = "spec/equipment/motion-tracking.md#rules")]
@@ -271,10 +259,7 @@ public partial class SGoggle
         _ => 0,
     };
 
-    /// <summary>
-    /// Back in normal view the merc's torch comes back on if it was on when the mode started and neither light is
-    /// on now (merc-flashlight.md rule 10).
-    /// </summary>
+    /// <summary>Turns the merc's torch back on if the mode switched it off (merc-flashlight.md rule 10).</summary>
     private void RestoreTorch()
     {
         if (GogglePawn is SPAWNDEFENSE merc && bTorcheOn && merc.Torche is { bInUse: false } torch &&
@@ -337,10 +322,7 @@ public partial class SGoggle
         {
         }
 
-        /// <summary>
-        /// Rule 5: back to normal at once (the torch restored); otherwise the merc's torch is stored, the vision
-        /// action is sent and the goggles come down (the mode starts at the clip's Down notify).
-        /// </summary>
+        /// <summary>Rule 5: back to normal at once. Any other mode starts at the clip's Down notify.</summary>
         [Uc("SBase.SGoggle.GoggleUp.SwitchGoggle", Sha1 = "73d527bec9e6d3ddd654c9d040d52cb9a4d0a2aa")]
         [PortOf("uc:SBase.SGoggle:GoggleUp.SwitchGoggle", Spec = "spec/equipment/vision-goggles.md#rules")]
         public void SwitchGoggle(SGoggle self, int Mode)
@@ -407,10 +389,7 @@ public partial class SGoggle
         {
         }
 
-        /// <summary>
-        /// Rule 7: the binoculars off, or normal view, raise the goggles (the torch restored for a merc); another mode
-        /// switches at once without the clip.
-        /// </summary>
+        /// <summary>Rule 7: the normal view raises the goggles. Another mode switches without the clip.</summary>
         [Uc("SBase.SGoggle.GoggleDown.SwitchGoggle", Sha1 = "b26f8a5159f17bc0b9168b46e143f9a98340ac9d")]
         [PortOf("uc:SBase.SGoggle:GoggleDown.SwitchGoggle", Spec = "spec/equipment/vision-goggles.md#rules")]
         public void SwitchGoggle(SGoggle self, int Mode)

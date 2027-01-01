@@ -9,20 +9,18 @@ using OpenScctGame.Play.Session;
 namespace OpenScctGame.Options;
 
 /// <summary>
-/// The import the launcher queued (its Settings &gt; "Import from Enhanced SCCT Versus"): a file in the user data naming
-/// the Enhanced install folder, or empty for the profile and key layouts in ProgramData alone. Carried out once at
-/// start, before the settings are applied, and saved at once (there is no draft to stage it in). The file is removed
-/// whatever the outcome, so a bad folder is not retried on every start.
+/// Runs the import queued in the launcher. The request file names the install folder, or nothing for only the profile
+/// and keys. It is always deleted so a bad folder is not tried again.
 /// </summary>
 public static class EnhancedImportStartup
 {
-    /// <summary>The same name the launcher writes (OpenScct.Launcher.Settings.EnhancedImportRequest).</summary>
+    /// <summary>Must match the launcher's OpenScct.Launcher.Settings.EnhancedImportRequest.</summary>
     public const string FileName = "enhanced_import.request";
 
-    /// <summary>What the last start's import did, for the options screen's note (shown once), or null.</summary>
+    /// <summary>The result of this start's import for the options screen, or null.</summary>
     public static string? Result { get; private set; }
 
-    /// <summary>Takes <see cref="Result"/>, so it is shown only once.</summary>
+    /// <summary>Returns <see cref="Result"/> and clears it so it shows only once.</summary>
     public static string? TakeResult()
     {
         string? result = Result;
@@ -30,7 +28,7 @@ public static class EnhancedImportStartup
         return result;
     }
 
-    /// <summary>Carries out a queued import. True when settings were imported and saved.</summary>
+    /// <summary>Runs a queued import. True when settings were imported and saved.</summary>
     public static bool RunPending(string userDataDirectory)
     {
         string request = Path.Combine(userDataDirectory, FileName);

@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_GrabZip: the spy caught a zip line and the grab clip plays while he starts down
-// it. Written from spec/movement/zip-line.md (s_GrabZip).
+// State s_GrabZip: the grab clip on a zip line, already sliding (spec/movement/zip-line.md, s_GrabZip).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_GrabZip")]

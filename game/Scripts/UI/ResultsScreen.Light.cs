@@ -10,7 +10,7 @@ using OpenScctGame.Hud;
 
 namespace OpenScctGame.UI;
 
-/// <summary>The results in the "In the light" look (docs/MENUS.md): how it went, what it earned, the scoreboard and what is next.</summary>
+/// <summary>The results in the "In the light" look (docs/MENUS.md).</summary>
 public partial class ResultsScreen
 {
     private const string Unlocked = "Achievement unlocked: ";
@@ -30,7 +30,7 @@ public partial class ResultsScreen
         if (result.ObjectivesTotal > 0) facts += string.Create(CultureInfo.InvariantCulture, $", {result.ObjectivesTaken} of {result.ObjectivesTotal} objectives");
         facts += ". " + LightRoundPage.FactsOf(board, Online?.Maps, map: true);
         _round = new LightRoundPage(board, own, title, facts, ToMainMenu) { Name = "Round", Visible = _banner is null };
-        // One side only, or said by the title already.
+        // Hidden when only one side played or the title already says it.
         _round.Outcome.Visible = result.DeathmatchLine() is null && winner is not null && side is not null;
         _round.Fitted = FitLight;
         Headline = _round.Title;
@@ -109,7 +109,7 @@ public partial class ResultsScreen
         if (_demoFolder is { } folder) folder.AddThemeFontSizeOverride("font_size", size == PlayRowSize.Compact ? 14 : 16);
     }
 
-    /// <summary>A server without scoreboards still says who scored what.</summary>
+    /// <summary>Builds a basic scoreboard from the result, for a server that sends none.</summary>
     private static RoundScoreboard BoardOf(MatchResult result) => new()
     {
         Map = result.Map, Mode = (int)(result.Mode ?? OpenScct.Core.EGameMode.GM_Multi), Completed = true,
@@ -124,7 +124,7 @@ public partial class ResultsScreen
         ],
     };
 
-    /// <summary>What the round earned, in one bar over the scoreboard: the total and its parts, the level, and what is new.</summary>
+    /// <summary>Shows what the round earned in one bar over the scoreboard: XP, level and unlocks.</summary>
     private void ShowXpLight(XpAward award, AccountInfo account, string? heading, IEnumerable<AchievementInfo>? achievements)
     {
         PlayerRank rank = RankBadge.OfAccount(account);

@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController cinematic camera (Enhanced 4.0 with Reloaded): the FreeCam and HideHud binds ask the server,
-// the server answers when the host turned the camera on, and the player's own machine flies a free camera or hides
-// the HUD. Written from spec/hud/cinematic-camera.md.
+// The cinematic camera (Enhanced 4.0 with Reloaded, spec/hud/cinematic-camera.md). The FreeCam and HideHud binds ask
+// the server. The player's own machine then flies the camera or hides the HUD.
 public partial class SPlayerController
 {
     /// <summary>Where the free camera is, while <see cref="FreeCameraFlying"/> is set (this machine only).</summary>
@@ -17,7 +16,7 @@ public partial class SPlayerController
     /// <summary>Which way the free camera looks.</summary>
     public FRotator FreeCamRotation;
 
-    /// <summary>The free camera's chosen speed before Shift or Alt, in unreal units per second (the wheel steps it).</summary>
+    /// <summary>The free camera's chosen speed (uu/s) before Shift or Alt. The wheel steps it.</summary>
     public float FreeCamSpeed = CinematicCameraK.FreeCamSpeed;
 
     /// <summary>The speed the free camera flies at now: it eases towards <see cref="FreeCamSpeed"/>.</summary>
@@ -26,7 +25,7 @@ public partial class SPlayerController
     /// <summary>The speed factor the held keys give this tick (Shift fast, Alt slow), set by the input layer.</summary>
     public float FreeCamSpeedFactor = 1f;
 
-    /// <summary>The pad's up and down for the free camera this tick (right trigger minus left, -1 to 1), set by the input layer.</summary>
+    /// <summary>The pad's up and down for the free camera (right trigger minus left, -1 to 1).</summary>
     public float FreeCamPadUp;
 
     /// <summary>The Reloaded hide-HUD switch (ToggleHideHud); the HUD hides while it or HUD.bHideHUD is set.</summary>
@@ -37,7 +36,7 @@ public partial class SPlayerController
     private Actor? _freeCamSavedViewTarget;
     private bool _freeCamSavedBehindView;
 
-    /// <summary>The FreeCam key: stops a flying camera here, else asks the server (with a console line when off).</summary>
+    /// <summary>The FreeCam key: stops a flying camera here, else asks the server.</summary>
     [Uc("SBase.SPlayerController.FreeCam", Sha1 = "1a0bf9d204a9d96187f5ceb71676e359c8bba165")]
     [PortOf("uc:SBase.SPlayerController:FreeCam", Spec = "spec/hud/cinematic-camera.md#rules")]
     public void FreeCam()
@@ -138,10 +137,7 @@ public partial class SPlayerController
         ToggleHideHud();
     }
 
-    /// <summary>
-    /// The Reloaded test both natives share: always offline, else the server's GRI must have Alternate Mode and the
-    /// cinematic camera on; and the player needs a camera and a living pawn.
-    /// </summary>
+    /// <summary>The Reloaded test of both natives: offline, or Alternate Mode with the cinematic camera on.</summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded 0x10022f00 and 0x10022e70: standalone, or GRI.bAlternateMode and bAvlb_CinematicCamera; camera and living pawn")]
     public bool CinematicCameraAllowed()
     {
@@ -150,11 +146,7 @@ public partial class SPlayerController
         return server && m_camera is not null && Pawn is { bDeleteMe: false, Health: > 0 };
     }
 
-    /// <summary>
-    /// Native 1900 (Reloaded): starts the free camera where the view is now, or stops it and gives the view back.
-    /// Starting saves the view, makes the controller the view target and, unless the player is a merc (team 1), turns
-    /// behind view off; the pawn stays where it is. Stopping restores all of that.
-    /// </summary>
+    /// <summary>Native 1900 (Reloaded): starts the free camera, or stops it and restores the view.</summary>
     [PortOf("rl:SBase.SPlayerController.ToggleFreeCamera", Spec = "spec/native/reloaded-hooks.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "Reloaded 0x10022f00: saves vCamLocation, ClientSetViewTarget to the free camera, ClientSetBehindView(false) unless team 1, speeds 600; called again restores the saved view")]
     public void ToggleFreeCamera()
@@ -209,12 +201,9 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Each local tick while the free camera flies, before PlayerTick: the mouse (or the right stick) turns it and the
-    /// movement keys (or the left stick) fly it, Jump and Crouch (or the pad's triggers) go up and down, then the
-    /// controller's input is cleared, so whatever state the controller is in the pawn stands still and does nothing.
-    /// The camera stops when the pawn dies or goes. As Reloaded's free camera tick: the flying speed eases towards the
-    /// chosen one (a quarter of a second to get there), each key axis counts fully (a diagonal is faster), Shift gives
-    /// four times the speed and Alt a quarter, and nothing collides.
+    /// Flies the free camera each local tick, before PlayerTick, and clears the input so the pawn stands still. As in
+    /// Reloaded, a diagonal is faster, Shift is four times the speed, Alt a quarter, and nothing collides. It stops
+    /// when the pawn dies.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded 0x1000ea40: dt = clamp(now - last, 0, 0.1); speed += (chosen - speed) x clamp(4 dt, 0, 1); forward (W/S), side (D/A) and up (Space/Ctrl) unnormalised along the view, the flat side axis and world Z; x4 with Shift, else x0.25 with Alt; the controller's Location is written with no collision")]
     [Provenance(ProvenanceKind.Estimated, "The turn: the merc mouse rate and pitch +-16000 (Reloaded's tick moves only; the turn is the controller's own rotation update, not decoded)")]
@@ -280,7 +269,7 @@ public partial class SPlayerController
         fThrowForce = 0f;
     }
 
-    /// <summary>The wheel steps the free camera's chosen speed up or down (one step = x1.2), within 30 to 12000.</summary>
+    /// <summary>The wheel steps the free camera's chosen speed by x1.2, within 30 to 12000.</summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded 0x100b2010: wheel events 10 and 9 multiply the chosen speed by 1.2 and 1/1.2, clamped to 30..12000")]
     public void StepFreeCamSpeed(int steps)
     {
@@ -300,7 +289,6 @@ public partial class SPlayerController
     private static readonly Name CNAME_ClientToggleHideHud = new("ClientToggleHideHud");
 }
 
-/// <summary>The cinematic camera's numbers.</summary>
 public static class CinematicCameraK
 {
     /// <summary>The free camera's speed when it starts, in unreal units per second.</summary>
@@ -315,7 +303,6 @@ public static class CinematicCameraK
     [Provenance(ProvenanceKind.Decoded, "Reloaded 0x1000ea40: GetAsyncKeyState(VK_MENU) gives 0.25")]
     public const float SlowFactor = 0.25f;
 
-    /// <summary>One wheel step.</summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded 0x100b2010: pow(1.2, +-1) x speed")]
     public const float SpeedStep = 1.2f;
 
@@ -325,7 +312,7 @@ public static class CinematicCameraK
     [Provenance(ProvenanceKind.Decoded, "Reloaded 0x100b2010: clamp high 12000 (0x103411a8)")]
     public const float MaxSpeed = 12000f;
 
-    /// <summary>How fast the flying speed catches up with the chosen one (fraction per second, capped at all of it).</summary>
+    /// <summary>How fast the flying speed catches up with the chosen one (fraction per second).</summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded 0x1000ea40: clamp(dt x 4, 0, 1)")]
     public const float SpeedEaseRate = 4f;
 

@@ -17,9 +17,8 @@ using OpenScctGame.Tutorials;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The main menu in the "In the light" look (docs/MENUS.md "In the light"): a bar of places along the top, one large
-/// action with the other ways to play under it, and the sessions that wait for players. The large action follows the
-/// session list: rejoin a round, join the best waiting session, else a match against bots.
+/// The main menu (docs/MENUS.md "In the light"). The large action rejoins a round, joins the best waiting session or
+/// starts a match against bots.
 /// </summary>
 public partial class MainMenu
 {
@@ -46,10 +45,9 @@ public partial class MainMenu
     private int _installedMaps;
     private bool _startingBots;
 
-    /// <summary>The large action (tests).</summary>
     internal LightRow? PrimaryRow => _primary;
 
-    /// <summary>The rows and the sessions as they are shown, in order (tests).</summary>
+    /// <summary>The shown rows in order, for tests.</summary>
     internal IEnumerable<LightRow> ShownRows => _left?.GetChildren().OfType<LightRow>().Where(r => r.Visible) ?? [];
     internal IEnumerable<LightSessionRow> ShownSessionRows => _sessionRows.Where(r => r.Visible);
 
@@ -61,7 +59,7 @@ public partial class MainMenu
         _installedMaps = maps.ListMaps().Count(m => maps.GetCatalogEntry(m.Id)?.Kind is not (MapKind.Menu or MapKind.Training));
         _backdrop = new LightBackdrop(LightBackdrop.MenuPicture, moving: true);
         PageCanvas.AddChild(_backdrop);
-        // This page's own tab only marks where the player is.
+        // This page's own tab only focuses the large action.
         _topBar = new LightTopBar(LightTab.Home, () => _primary?.GrabFocus());
         PageCanvas.AddChild(_topBar);
         AccountButton = _topBar.AccountButton;
@@ -237,7 +235,7 @@ public partial class MainMenu
 
     // ---- layout -----------------------------------------------------------------------------------------------------
 
-    /// <summary>Two sets of sizes: the full one, and one for small windows with smaller type and no map pictures.</summary>
+    /// <summary>The full sizes plus smaller ones without map pictures for small windows.</summary>
     private void FitLight()
     {
         bool compact = LayoutSize.X < 1240f || LayoutSize.Y < 700f, tight = LayoutSize.Y < 840f;
@@ -257,7 +255,7 @@ public partial class MainMenu
             _right.OffsetTop = _right.OffsetBottom = -bottom;
             _right.AddThemeConstantOverride("separation", compact ? 4 : 6);
             UiLight.Style(_heading!, compact ? 38 : tight ? 48 : 60, UiLight.Text, UiLight.Wide);
-            // The two lines stand close, whatever line height the font asks for.
+            // Keep the two lines close, whatever line height the font has.
             int size = _heading!.GetThemeFontSize("font_size");
             _heading.AddThemeConstantOverride("line_spacing", Mathf.RoundToInt(size * 1.08f - _heading.GetThemeFont("font").GetHeight(size)));
             _heading.AddThemeStyleboxOverride("normal", new StyleBoxEmpty { ContentMarginLeft = compact ? 18f : 26f, ContentMarginBottom = compact ? 10f : 16f });
@@ -269,7 +267,7 @@ public partial class MainMenu
             UiLight.Style(_messageText!, compact ? 16 : 19, UiLight.Text);
             _version!.Visible = !compact;
             _selectHint!.Visible = !compact;
-            // A small window has no room for it in the bar: Options has the same switch.
+            // A small window has no room for it in the bar. Options has the same switch.
             if (_flythroughs is not null) _flythroughs.Visible = !compact;
             if (_footerLinks.Find(l => l.Name == "BotProfiles") is { } bots) bots.Text = compact ? "Bots" : "Bot profiles";
             foreach (LightButton link in _footerLinks)
@@ -281,7 +279,7 @@ public partial class MainMenu
         }
 
         _topBar!.Fit(compact, UiLight.Edge(compact, LayoutSize), LayoutSize.X);
-        // The heading gives way when a notice or an extra row needs its room.
+        // The heading shrinks when a notice or an extra row needs space.
         float room = LayoutSize.Y + _left!.OffsetBottom - _topBar.OffsetBottom - 8f;
         float rows = _left.GetChildren().OfType<Control>().Where(c => c.Visible && c != _heading).Sum(c => c.GetCombinedMinimumSize().Y);
         bool fits = rows + _heading!.GetCombinedMinimumSize().Y <= room;
@@ -325,7 +323,7 @@ public partial class MainMenu
         _find!.Set("Find a session", offline ? "On your local network" : looking ? "Looking…" : waiting.Count > 0
             ? string.Create(CultureInfo.InvariantCulture, $"{open:N0} to join") : open > 0
             ? string.Create(CultureInfo.InvariantCulture, $"{open:N0} open, nobody in yet") : "None open");
-        // Not who can join: the next page also makes offline sessions.
+        // Does not say who can join, because the next page also makes offline sessions.
         _host!.Set("Create a session", MenuSessions.Count(_installedMaps, "map", "maps") + " installed");
         (int done, int total) = TrainingDone();
         _training!.Set(done == 0 ? "Start training" : done < total ? "Continue training" : "Training",
@@ -348,7 +346,7 @@ public partial class MainMenu
         LinkColumns();
     }
 
-    /// <summary>Right goes from the rows to the panel beside them and Left goes back to the large action.</summary>
+    /// <summary>Links Right from the rows to the panel beside them and Left back to the large action.</summary>
     private void LinkColumns()
     {
         LightButton[] side = [.. _sessionRows, _retry!, _notice!];
@@ -398,7 +396,7 @@ public partial class MainMenu
         SetShown(message, waiting.Count == 0);
     }
 
-    /// <summary>Shows these rows in this order. A row that goes takes the focus back to the large action.</summary>
+    /// <summary>Shows these rows in order. If the focused one is hidden, focuses the large action.</summary>
     private void ArrangeRows(IReadOnlyList<LightRow> rows)
     {
         foreach (LightRow row in _left!.GetChildren().OfType<LightRow>())
@@ -444,7 +442,7 @@ public partial class MainMenu
 
     private int PingOf(ServerEntry session) => _pings.GetValueOrDefault(session.Id, -1);
 
-    /// <summary>Asks the listed servers that answer directly for their ping. The rest are shown without one.</summary>
+    /// <summary>Asks the listed servers that can be reached directly for their ping.</summary>
     private void PollPings(double delta)
     {
         if (AccountSettings.Isolated || _data?.Games is not { Unavailable: false, Value: { } list }) return;
@@ -458,7 +456,7 @@ public partial class MainMenu
             }
             catch (InvalidOperationException)
             {
-                // No query socket: the list still joins, without pings.
+                // Without a query socket the list still works but shows no pings.
                 _requery = 60;
                 return;
             }
@@ -504,7 +502,7 @@ public partial class MainMenu
 
     private void JoinListed(ServerEntry session) => FrontEnd.ShowServerBrowser(GetTree(), session.Id, session.Name, null);
 
-    /// <summary>The rules the player last hosted with (else the default map's), with bots in every empty place.</summary>
+    /// <summary>The player's last hosted rules, else the default map's, with bots in every empty place.</summary>
     private static LobbySetup BotSetup(MapCatalog maps)
     {
         var list = maps.ListMaps().Where(m => maps.GetCatalogEntry(m.Id)?.Kind is not (MapKind.Menu or MapKind.Training))
@@ -512,17 +510,14 @@ public partial class MainMenu
         return HostScreen.StartSetup(OnlineSettings.Current, maps, list) with { Bots = BotFill.Fill };
     }
 
-    /// <summary>
-    /// A session on this PC only: not listed, no port opened to the network and no account needed. It opens in the Lobby
-    /// Room, where the player picks a side and starts. The saved host settings stay as they are.
-    /// </summary>
+    /// <summary>Hosts a session on this PC only: unlisted, no open port, no account, nothing saved.</summary>
     private async void PlayAgainstBots()
     {
         if (_startingBots) return;
         _startingBots = true;
         ShowStatus(string.Empty);
         ShowLight();
-        // Let the notice be drawn before the host setup holds the frame.
+        // Draw the notice before the host setup blocks the frame.
         SceneTree tree = GetTree();
         await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
@@ -535,7 +530,7 @@ public partial class MainMenu
             Name = "Match against bots",
             Setup = setup,
             BotLineup = BotLineup.FromText(OnlineSettings.Current.HostBots),
-            // A quick match is one map. The playlist waits in the lobby's rules.
+            // A quick match is one map. The playlist is off but still in the lobby's rules.
             Plan = plan with { Playlist = plan.Playlist.Turned(false) },
             KeptRules = KeptRules.FromText(OnlineSettings.Current.HostKeptRules),
             MaxPlayers = setup.MaxPlayers,

@@ -9,9 +9,8 @@ public partial class SSparkShocker
     {
         base.PostBeginPlay();
 
-        // The renderer runs the particles, so AutoDestroy alone cannot retire the actor in the simulation. A device
-        // hit by the Shocker spawns this as an actor (SBasicGamePlayObject.TakeDamage); left alive, its blinking
-        // light stayed on the device (a shot tripwire emitter) for the rest of the round.
+        // The renderer runs the particles, so AutoDestroy cannot retire the actor here. Left alive, its blinking light
+        // would stay on the device for the rest of the round.
         LifeSpan = EffectLifetime;
     }
 }

@@ -6,10 +6,10 @@ using OpenScctGame.Hud.Magma;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>The player's own shock-immunity status, beside the health gauge and below the HUD's screen effects.</summary>
+/// <summary>The player's shock immunity, beside the health gauge.</summary>
 public sealed class HudShockImmunity
 {
-    // Left-anchored page coordinates: beside the health gauge, above the weapon/vision/ammunition block.
+    // Page units: beside the health gauge, above the weapon texts.
     public static readonly Rect2 PageBounds = new(78f, 274f, 170f, 25f);
     public static readonly Color Amber = new(1f, 0.72f, 0.27f, 1f);
 
@@ -34,13 +34,13 @@ public sealed class HudShockImmunity
         }
 
         float sy = HudLayout.PageScale(screen.Y);
-        // Match MagmaRenderer's left anchor. Any ultrawide picture stretch happens after HUD composition.
+        // Anchored left like in MagmaRenderer. The ultrawide stretch comes later.
         float sx = stretch ? screen.X / HudLayout.PageWidth : sy;
         Vector2 Point(float x, float y) => new(x * sx, y * sy);
         Vector2 At(float x, float y) => Point(x, y);
         Bounds = new Rect2(At(PageBounds.Position.X, PageBounds.Position.Y), Point(PageBounds.Size.X, PageBounds.Size.Y));
         Progress = immunity.StateProtected ? 1f : Math.Clamp(immunity.Fraction, 0f, 1f);
-        // A server-held final frame remains visibly immune at 0.0s; the presentation flag decides when it clears.
+        // Can stay at 0.0s until the server clears it. The flag decides when it goes.
         double seconds = Math.Ceiling(Math.Max(0d, immunity.RemainingSeconds) * 10d) / 10d;
         Label = immunity.StateProtected ? "STATE PROTECTED" :
             "SHOCK IMMUNE · " + seconds.ToString("0.0", CultureInfo.InvariantCulture) + "s";
@@ -48,7 +48,7 @@ public sealed class HudShockImmunity
         DrawList.Items.Add(white.Quad("ShockImmunity/Panel", Bounds.Position, Bounds.Size, new Color(.035f, .027f, .015f, .65f)));
         DrawList.Items.Add(white.Quad("ShockImmunity/Accent", Bounds.Position, Point(1.5f, PageBounds.Size.Y), Amber));
 
-        // A crossed lightning bolt rather than a generic shield: this status protects against shock only.
+        // A crossed lightning bolt and no shield: it protects only against shock.
         Stroke("BoltA", At(92f, 278f), At(87f, 285f), 1.6f * sy, Amber, white);
         Stroke("BoltB", At(87f, 285f), At(93f, 285f), 1.6f * sy, Amber, white);
         Stroke("BoltC", At(93f, 285f), At(88f, 292f), 1.6f * sy, Amber, white);

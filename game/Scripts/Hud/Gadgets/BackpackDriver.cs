@@ -8,7 +8,7 @@ using OpenScctGame.Hud.Magma;
 
 namespace OpenScctGame.Hud.Gadgets;
 
-/// <summary>The original P_HudDEF backpack panels (native driver 0x10b28bc0).</summary>
+/// <summary>The original backpack panels on P_HudDEF (native driver 0x10b28bc0).</summary>
 public sealed class BackpackDriver : IHudAreaDriver
 {
     public HudSide? Side => HudSide.Merc;
@@ -33,7 +33,7 @@ public sealed class BackpackDriver : IHudAreaDriver
         var self = area.Find("BackPackSelf");
         var friend = area.Find("BackPackFriend");
         var friend1 = area.Find("BackPackFriend1");
-        // The refill interaction shows the share that the teammate carries for this player.
+        // During a refill, show this player's share of the teammate's backpack.
         if (pc.IManager?.Interactions[0] is SBackPackInteraction { bHasFocus: true } interaction &&
             interaction.CanUse(pc) && interaction.Mate is { } mate)
         {

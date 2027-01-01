@@ -2,19 +2,15 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The shotgun's third-person reload (spec/equipment/merc-guns.md rule 5): the body clip ReloStSpFd2S carries one notify
-// per shell (EventReloadAmmoNb1 to 5); a reload of n shells skips the clip to its end after shell n, as the first-person
-// clip does (SWeaponDefense_Shotgun.EventReloadFirstN), so the body does not keep loading shells it has not got.
+// The shotgun's third-person reload (spec/equipment/merc-guns.md rule 5). The clip ReloStSpFd2S carries one notify per
+// shell. A reload of n shells skips to the end after shell n.
 public partial class SBasePawn
 {
     /// <summary>The body reload clip's end frame the shotgun skips to (frame 41.1 of ReloStSpFd2S's 46).</summary>
     [Provenance(ProvenanceKind.Decoded, "ASBasePawn::execFinishReloadAnimation game 0x10ae72b0: SetAnimFrame(21, 41.1, 1)")]
     public const float ShotgunReloadEndFrame = 41.1f;
 
-    /// <summary>
-    /// With a shotgun (the weapon, or for another player's merc the third-person gun) the weapon channel's reload
-    /// clip jumps to its end frame.
-    /// </summary>
+    /// <summary>Jumps a shotgun's reload clip to its end frame. Another player's merc only has the dummy gun.</summary>
     [UcNative("ASBasePawn::execFinishReloadAnimation", Exe = 0x10ae72b0)]
     [PortOf("nat:SBase.SBasePawn.FinishReloadAnimation", Spec = "spec/equipment/merc-guns.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10ae72b0: MyWeapon IsA SWeaponDefense_Shotgun, else the dummy at +0xb64 IsA SWeaponDefenseDummy_Shotgun; MeshInstance SetAnimFrame(21, 41.1, 1)")]

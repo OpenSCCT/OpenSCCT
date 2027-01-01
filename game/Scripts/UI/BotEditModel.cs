@@ -11,13 +11,12 @@ using OpenScctGame.Options;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// One bot being edited (docs/MENUS.md): its kit under a set of session rules, its look, and what is random about a
-/// random one. The Customize bots page (<see cref="BotLineupModel"/>) and the Bot profiles page
-/// (<see cref="BotLibraryModel"/>) say which bot it is. Godot-free: <see cref="BotEditorView"/> draws it.
+/// One bot being edited (docs/MENUS.md): its kit under the session's rules, its look and what Randomize may change.
+/// <see cref="BotEditorView"/> draws it. No Godot types.
 /// </summary>
 public abstract class BotEditModel
 {
-    /// <summary>The play styles in page order; the first leaves it to the match.</summary>
+    /// <summary>The play styles in page order. The first lets the match choose.</summary>
     public static IReadOnlyList<string> StyleNames { get; } = ["Automatic", "Patient", "Aggressive", "Support", "Scout"];
 
     /// <summary>What each of <see cref="StyleNames"/> does, shown under the choice (AiPersonality).</summary>
@@ -39,7 +38,7 @@ public abstract class BotEditModel
         "Quartz", "Ripple", "Slate", "Thistle", "Ursa", "Violet", "Wren", "Yarrow", "Basalt", "Cedar", "Dynamo", "Echo",
     ];
 
-    // What Randomize gives when the skill is not locked: mostly the middle ones.
+    // Randomize's skills when the skill is not locked. Weighted to the middle.
     private static readonly AiSkill[] s_skills = [AiSkill.Easy, AiSkill.Normal, AiSkill.Normal, AiSkill.Hard, AiSkill.Hard, AiSkill.Expert];
 
     /// <summary>The rules the kit is chosen under.</summary>
@@ -47,19 +46,19 @@ public abstract class BotEditModel
 
     public abstract BotProfile Bot { get; }
 
-    /// <summary>What Randomize leaves alone. The page puts the player's own here (<c>BotLockStore</c>).</summary>
+    /// <summary>What Randomize leaves alone. The page sets the player's saved locks (<c>BotLockStore</c>).</summary>
     public BotLocks Locks { get; set; } = new();
 
-    /// <summary>What a choice the rules leave out is marked with.</summary>
+    /// <summary>The mark on a choice the rules do not allow.</summary>
     public abstract string OffMark { get; }
 
-    /// <summary>What an empty name field shows.</summary>
+    /// <summary>The placeholder of an empty name field.</summary>
     public virtual string NameHint => UsualName(Bot);
 
     /// <summary>The line under the kit.</summary>
     public virtual string KitRule => "The session's rules decide what is allowed. A gadget that is off is replaced when the bot spawns.";
 
-    /// <summary>Tells one edited bot from another: a text field is filled again when it changes.</summary>
+    /// <summary>Identifies the edited bot. Text fields are refilled when it changes.</summary>
     public abstract object? EditKey { get; }
 
     public event Action? Changed;
@@ -72,7 +71,7 @@ public abstract class BotEditModel
 
     public static string NameOf(BotProfile bot) => bot.Name.Length > 0 ? bot.Name : UsualName(bot);
 
-    /// <summary>What is special about a bot, for its row in the list.</summary>
+    /// <summary>What differs from a default bot, for its row in the list.</summary>
     public static string Describe(BotProfile bot)
     {
         var parts = new List<string>();
@@ -87,7 +86,7 @@ public abstract class BotEditModel
 
     // ---- skill, style and traits ------------------------------------------------------------------------------------
 
-    /// <summary>Where the trait's slider stands: as the host set it, else where the bot's skill and style put it.</summary>
+    /// <summary>The trait slider's place: the host's value, else the one from the skill and style.</summary>
     public int TraitOf(BotProfile bot, AiTrait trait)
     {
         ArgumentNullException.ThrowIfNull(bot);
@@ -99,10 +98,10 @@ public abstract class BotEditModel
 
     public void ResetTraits() => Set(Bot with { Traits = AiTraits.None });
 
-    /// <summary>A skill fills the sliders that belong to it. The others stay as they are.</summary>
+    /// <summary>Sets a skill and lets the sliders that belong to it follow it again.</summary>
     public void ChooseSkill(AiSkill? skill) => Set(Bot with { Skill = skill, Traits = Without(AiTraits.FollowsSkill) });
 
-    /// <summary>A play style fills the sliders that belong to it.</summary>
+    /// <summary>Sets a play style and lets the sliders that belong to it follow it again.</summary>
     public void ChooseStyle(AiStyle? style) => Set(Bot with { Style = style, Traits = Without(t => AiTraits.FollowsStyle(t, Bot.Team)) });
 
     private AiTraits Without(Predicate<AiTrait> filled)
@@ -116,7 +115,7 @@ public abstract class BotEditModel
         return kept;
     }
 
-    /// <summary>The gear picker for a bot under this session's rules, holding its kit (the usual one when it has none).</summary>
+    /// <summary>The gear picker for a bot under this session's rules, with its kit or the usual one.</summary>
     public GearMenuModel Gear(BotProfile bot)
     {
         ArgumentNullException.ThrowIfNull(bot);
@@ -135,12 +134,12 @@ public abstract class BotEditModel
         Set(Bot with { GadgetText = string.Join('+', gear.Gadgets.Where(g => g.Length > 0)) });
     }
 
-    /// <summary>Leaves the gadgets to the match, which deals each bot others.</summary>
+    /// <summary>Lets the match choose the gadgets, different for each bot.</summary>
     public void UseVariedGadgets() => Set(Bot with { GadgetText = string.Empty });
 
     public void ChooseWeapon(string weapon) => Set(Bot with { Weapon = weapon });
 
-    /// <summary>The finishes that show on this bot: its clothes and light, and the gun it carries.</summary>
+    /// <summary>The cosmetic slots that show on this bot: clothes, light and the gun it carries.</summary>
     public IReadOnlyList<CosmeticSlot> LookSlots => LookSlotsOf(Bot);
 
     private IReadOnlyList<CosmeticSlot> LookSlotsOf(BotProfile bot)
@@ -152,10 +151,7 @@ public abstract class BotEditModel
 
     public void Wear(CosmeticSlot slot, CosmeticItem? item) => Set(Bot with { Look = Bot.Look.With(slot, item) });
 
-    /// <summary>
-    /// What of the bot's own kit the rules replace when it spawns, in words. The choice itself is kept for sessions that
-    /// allow it.
-    /// </summary>
+    /// <summary>Describes what the session's rules replace in the bot's kit. The bot's own choice stays.</summary>
     public virtual IReadOnlyList<string> Replaced(BotProfile bot)
     {
         ArgumentNullException.ThrowIfNull(bot);
@@ -175,10 +171,7 @@ public abstract class BotEditModel
         return lines;
     }
 
-    /// <summary>
-    /// <paramref name="before"/> with everything that is not locked drawn anew: a name nobody has, a style, traits that suit
-    /// it, a kit within the rules and a look. The skill starts locked.
-    /// </summary>
+    /// <summary>Randomizes what is not locked, within the rules. The skill starts locked.</summary>
     protected BotProfile RandomBot(BotProfile before, IEnumerable<string> takenNames, Random random)
     {
         ArgumentNullException.ThrowIfNull(random);
@@ -218,7 +211,7 @@ public abstract class BotEditModel
         foreach (CosmeticSlot part in LookSlotsOf(bot).Where(part => !Locks[part]))
         {
             CosmeticItem?[] items = [.. CosmeticCatalog.For(bot.Side, part)];
-            // The usual balaclava is as good a choice as the others.
+            // The default balaclava is one of the choices.
             if (part == CosmeticSlot.Headwear) items = [null, .. items];
             if (items.Length > 0) look = look.With(part, items[random.Next(items.Length)]);
         }

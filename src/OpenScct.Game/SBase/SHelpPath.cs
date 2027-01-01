@@ -5,21 +5,17 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SHelpPath: a "help path" arrow or info mesh placed along a map's routes, local to each machine
-/// (ROLE_None). Shown only while the local profile's in-game help is on (bDisplayHelpInGame); the options toggle calls
-/// <see cref="Visible"/> on every one (SPlayerController.ShowHelpPath). See spec/devices/help-path.md.
+/// SBase.SHelpPath: a help arrow or info mesh along a map's routes, local to each machine (spec/devices/help-path.md).
+/// The options toggle calls <see cref="Visible"/> on each (SPlayerController.ShowHelpPath).
 /// </summary>
 public partial class SHelpPath
 {
-    /// <summary>
-    /// Shown when the local profile has in-game help on, hidden otherwise (no profile: hidden). The game keeps the
-    /// choice in its profile options (<see cref="IProfileOptions.DisplayHelpInGame"/>: on for Visit a Map).
-    /// </summary>
+    /// <summary>Shown when the profile has in-game help on (<see cref="IProfileOptions.DisplayHelpInGame"/>).</summary>
     [Uc("SBase.SHelpPath.PostBeginPlay", Sha1 = "5832d0cf4410286f0f411a58eb1ebead3ee39d3a")]
     [PortOf("uc:SBase.SHelpPath:PostBeginPlay", Spec = "spec/devices/help-path.md#rules")]
     protected override void PostBeginPlay() => bHidden = !DisplayHelpInGame(XLevel);
 
-    /// <summary>The local profile's bDisplayHelpInGame: the profile object when there is one, else the profile options.</summary>
+    /// <summary>The local profile's bDisplayHelpInGame, from the profile object or the profile options.</summary>
     public static bool DisplayHelpInGame(Level? level) =>
         level?.GetService<IDeviceHooks>()?.GetPlayerProfile() is { } profile
             ? profile.bDisplayHelpInGame

@@ -138,7 +138,7 @@ public partial class HudEditorPanel : VBoxContainer
         RebuildElements();
         Refresh();
         DressLight();
-        // The HUD page's area switches edit the same layout.
+        // The HUD page's switches edit the same layout.
         VisibilityChanged += Refresh;
     }
     private void ShowSelection(bool visible)
@@ -148,7 +148,7 @@ public partial class HudEditorPanel : VBoxContainer
     }
     public override void _Process(double delta)
     {
-        // A wide but short window still needs room for the entire preview above the footer.
+        // A wide but short window still needs room for the whole preview.
         bool compact = Size.X < 1050;
         float previewHeight = GetViewportRect().Size.Y < 900 ? 140 : 260;
         if (_preview.CustomMinimumSize.Y != previewHeight) _preview.CustomMinimumSize = new Vector2(280, previewHeight);
@@ -166,7 +166,7 @@ public partial class HudEditorPanel : VBoxContainer
     private void MoveSelection(Vector2 delta)
     {
         if (_selection.Count == 0) return;
-        // Clamp one shared delta so moving or snapping a group preserves its relative offsets.
+        // One clamped offset for the whole group keeps the distances inside it.
         var elements = _selection.Select(id => Layout.Element(_merc, id)).ToArray();
         delta.X = Math.Clamp(delta.X, elements.Max(e => -1 - e.X), elements.Min(e => 1 - e.X));
         delta.Y = Math.Clamp(delta.Y, elements.Max(e => -1 - e.Y), elements.Min(e => 1 - e.Y));
@@ -238,7 +238,7 @@ public partial class HudEditorPanel : VBoxContainer
     }
     private void RevealElement(string id, bool toggle = false, bool preserve = false)
     {
-        // Rebuilding the list must not replace the current group when clearing a filter.
+        // Clearing a filter rebuilds the list and must keep the current group.
         SelectElement(id, toggle, preserve && _selection.Contains(id));
         if (!_elementButtons.ContainsKey(id)) { _search.Text = ""; RebuildElements(); }
         Callable.From(() =>
@@ -250,7 +250,7 @@ public partial class HudEditorPanel : VBoxContainer
     private void OpenElementMenu(string id, Control source, Vector2 localPosition)
     {
         RevealElement(id, preserve: _selection.Contains(id));
-        // Keep the action bound to the selection and role that opened it.
+        // Keep the action on the selection and role that opened it.
         _contextElements = _selection.ToArray();
         _contextMerc = _merc;
         _elementMenu.Clear();
@@ -307,7 +307,7 @@ public partial class HudEditorPanel : VBoxContainer
         for (int i = 0; i < _elements.ItemCount; i++) _elements.GetPopup().SetItemChecked(i, _selection.Contains(_elements.GetItemMetadata(i).AsString()));
         foreach ((string id, Button button) in _elementButtons) button.SetPressedNoSignal(_selection.Contains(id));
         string name = HudEditorSettings.Elements.GetValueOrDefault(_selected, _selected);
-        // The sample shows here even with captions off, so say why a match shows none.
+        // The sample shows even with captions off. Explain why a match shows none.
         if (_selected == HudCaptions.Element && _settings().Accessibility.Captions == AccessibilitySettings.CaptionsOff) name += " (off in Accessibility)";
         _elementTitle.Text = _selection.Count switch { 0 => "No elements selected", 1 => name, _ => $"{_selection.Count} elements selected\nPrimary: {name}" };
         _elements.Text = _selection.Count switch { 0 => "Select an element", 1 => name, _ => $"{name} (+{_selection.Count - 1})" };
@@ -392,8 +392,7 @@ public partial class HudEditorPreview : Control
         Vector2 available = (Size - Vector2.One * (PreviewPadding * 2)).Max(Vector2.Zero);
         float width = Math.Min(available.X, available.Y * Aspect);
         _displaySize = new Vector2(width, width / Aspect);
-        // Render a full-size sample and fit it as a unit. Native chat/feed minimum font sizes
-        // must not turn a small editor preview into an unrealistically tiny gameplay viewport.
+        // Draw a full-size sample and scale it down as one: minimum font sizes would distort a small viewport.
         _screen = new Vector2(720 * Aspect, 720);
         float fit = _displaySize.Y / _screen.Y;
         Vector2 offset = (Size - _displaySize) / 2;
@@ -479,20 +478,17 @@ public partial class HudEditorPreview : Control
                 node.SetVisible(true, children: false);
                 if (id != "Ballistic") node.SetFrame(6);
             }
-        // Gameplay intentionally suppresses game messages while a tutorial is shown. The editor
-        // displays both samples, so populate the forced-visible area rather than its asset placeholder.
+        // The game hides messages while a tutorial shows. The editor shows both samples.
         HudPage.SetText(page.Area("GameMessage"), "messageGame",
             sample.GameMessages.Count > 0 ? sample.GameMessages[0] : "Match in progress");
-        // Layout editing is a still sample. In particular, the radar's child timeline must not
-        // pulse while its parent is repeatedly rewound; neither frame rate nor redraw count may change it.
+        // The sample stands still. Otherwise the radar would pulse with every redraw.
         Freeze(page.Root);
         static void Freeze(MagmaNode node, bool radar = false)
         {
             node.Playing = false;
             radar |= node.Name == "Radar";
             if (radar) node.SetFrame(0);
-            // Preserve frames explicitly selected by gameplay drivers: Merc throw charge lives
-            // inside a wrapper, and the tutorial panel has its own held-open frame.
+            // Keep the frames the HUD drivers chose, such as the merc's throw charge and the open tutorial panel.
             foreach (var child in node.Children) Freeze(child, radar);
         }
     }

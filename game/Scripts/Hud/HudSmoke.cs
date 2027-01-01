@@ -20,18 +20,10 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// <c>--svm-smoke=hud</c>: builds a small offline scene with real SBase actors (a spy and a merc with their pawns,
-/// HUDs, rifle and gadget, a mission, a terminal being hacked, an alarm, players and messages), drives the spy page
-/// (P_HudATT), the merc page (P_HudDEF), the spectator page (P_SpectatorMode) and both binocular pages
-/// (P_BinocularsATT with its objective markers, P_BinocularsDEF) from it through
-/// <see cref="HudSimReader"/>, and checks the values that reach the drawn widgets: timer, objectives and their
-/// variants, countdown, alarm and alert boxes, gauges, gadget box, ammunition, messages and the kill feed, console
-/// and chat lines, lives and pings, radar, reticle with its arrows and message, posture icon, the screen effects
-/// (damage wash, perturbation, shutdown, sticky shock, droplets, foam, flash), objective and GPO markers, the
-/// interaction list, the respawn weapon, the frame-rate readout and the mission status page. Then it opens the
-/// front-end screens (main menu, lobby, options, results). Needs the converted UI content
-/// (<c>python -m svmbuild ui</c>); headless it checks the draw lists, not pixels. With a renderer and
-/// <c>--svm-hud-capture=dir</c> it also saves each screen as a PNG there (for a look, kept out of git).
+/// <c>--svm-smoke=hud</c>: builds an offline scene with real SBase actors, runs every HUD page from it through
+/// <see cref="HudSimReader"/> and checks what is drawn. Then opens the front-end screens. Needs the converted UI
+/// content (<c>python -m svmbuild ui</c>). Headless it checks draw lists, not pixels. With a renderer
+/// <c>--svm-hud-capture=dir</c> saves each screen as a PNG.
 /// </summary>
 public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly = false) : SmokeTest
 {
@@ -80,14 +72,14 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
             return Running();
         }
 
-        // Screens get a few frames to lay out (and, in a capture run, to be drawn) before they are checked.
+        // Gives each screen a few frames for its layout.
         const int Settle = 4;
         switch (_phase++)
         {
             case 0:
                 return Setup(context);
             case 1:
-                // The first frame meets the local player (a fresh HUD); then a console line and a hit arrive.
+                // The first frame meets a new player. Then a console line and a hit arrive.
                 Run(1);
                 _layer!.Receiver.TeamMessage(_scene!.SpyPc, _scene.MatePawn.PlayerReplicationInfo, "on my way", "TeamSay");
                 _layer.Effects.ClientDamageHudEffect(_scene.SpyPc, (int)SDamageType.SDamage_Explosion, Now);
@@ -108,7 +100,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
                     {
                         Capture(context, _cloakCapturePhase == 0 ? "spy-list" : "cloak-full");
                         float energy = _cloakCapturePhase == 0 ? 100f : 20f;
-                        // Capture presentation samples without advancing the synthetic pawn's gameplay state.
+                        // Capture without advancing the pawn's gameplay.
                         _layer!.Effects.Reset();
                         _extra = s => { s.CloakEngaged = true; s.EnergyLevel = energy; s.EnergyLevelMax = 100; };
                         Run(1);
@@ -188,7 +180,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
                 _bannerStart = context.ElapsedSeconds;
                 return Running();
             case 14:
-                // Frames run faster than 60 Hz headless: wait for the banner's text (from its frame 5) by time.
+                // Headless frames are faster than 60 Hz. Wait by time for the banner's text (from frame 5).
                 if (context.ElapsedSeconds - _bannerStart < 1.0)
                 {
                     _phase--;
@@ -209,7 +201,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         }
     }
 
-    /// <summary>A failed check ends the run, unless pictures of the later screens are wanted too.</summary>
+    /// <summary>Ends the run on a failed check, unless pictures of the later screens are wanted.</summary>
     private SmokeResult Running() => _failures.Count > 0 && _captureDir is null ? SmokeResult.Fail(string.Join("; ", _failures.Take(14))) : SmokeResult.Running;
 
     private SmokeResult Setup(SmokeContext context)
@@ -222,7 +214,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
 
         _scene = new Scene();
         _viewer = _scene.SpyPc;
-        // Arrives before the first HUD frame, as it can when joining an online match.
+        // Arrives before the first HUD frame, as it can when joining online.
         _layer.Receiver.Handle(_viewer, new GameCall("ReceiveLocalizedMessage")
         {
             Class = new ClassRef(HudMessages.DeathMessageClass),
@@ -240,7 +232,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         _layer.Source = new Composite(reader, s => _extra?.Invoke(s));
         _layer.Controller = () => _viewer;
         _layer.ShowFps = true;
-        // Headless the HUD draws for a fixed 1280 x 720 screen; a capture run draws for the real window.
+        // Headless uses a fixed 1280 x 720 screen, a capture run the real window.
         _layer.ScreenSize = _captureDir is null ? Screen : null;
         _layer.ProcessMode = Node.ProcessModeEnum.Disabled;   // stepped by the test
         HudLayer projectionLayer = _layer;
@@ -394,7 +386,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
 
     private void CheckMercShutdownRecovery(HudAssets assets)
     {
-        // Reboot clips return to an idle frame containing Stop. A Goto must run that destination action.
+        // The reboot ends on an idle frame with a Stop, which a Goto must run.
         var idle = new MercHudPage(assets).Area("Vie")!;
         idle.SetVisible(true);
         idle.SetFrame(MercHudPage.RebootFrame);
@@ -416,7 +408,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
                 layer.ScreenSize = Screen;
                 layer.Options.Crosshair.Custom = true;
                 StepAt(20f);
-                // Prime the stock reticle's hit tint too; it must not replace its shutdown alpha.
+                // The stock reticle's hit colour must not replace its shutdown alpha.
                 layer.Options.Crosshair.Custom = false;
                 StepAt(20f);
                 Expect(layer.Merc!.DrawList.Any("Reticule/Reticule/FN2000/"), $"stock reticle visible before shutdown at {fps} fps");
@@ -624,27 +616,26 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         ExpectContains(list, "SystemMessage/messageSystem", HudMessages.GetString(K.MsgNeutralizationInProgress, s.Terminal));
         Expect(list.TextOf("SystemMessage/messageSystem")?.StartsWith('\n') == true, "stack text starts with the driver's line break");
         ExpectContains(list, "GameMessage/messageGame", s.Objective.Description);
-        // Combat activity is immediate and independent of the mission queue.
+        // Combat activity shows at once, without the message queue.
         Expect(s.SpyHud.GameMessageQueue.Count == 1 && layer.Activity.Entries.Count == 1 &&
             layer.Activity.Entries[0].Actor?.Name == "Shadownet" && layer.Activity.Entries[0].Victim?.Name == "Ghost",
             "kill arrives immediately in the activity feed without joining the mission queue");
         Expect(layer.ActivityDrawer.VisibleCount == 1, "early kill is visible on the first player HUD");
-        // Gauges: fill top = min(133, 137 - value x 1.33) under the area origin (y 230).
+        // The fill's top is min(133, 137 - value x 1.33) below the area (y 230).
         ExpectTop(list, "Vie/jaugeinterne", 230f + 137f - 0.60f * 133f);
         ExpectTop(list, "Energie/jaugeinterne", 230f + 137f - 0.50f * 133f);
         Expect(list.Any("Spy_Speed/"), "sneak icon drawn");
-        // The coop icons follow the decoded spy driver (InteractionPrompts): its mate search needs the movement
-        // physics, which this synthetic scene has none of, so the ready mate here shows nothing. The play-team smoke
-        // checks the drawn icons on SteeE.
+        // No icon: the mate search needs movement physics, which this scene lacks. The play-team smoke checks them on
+        // SteeE.
         Expect(!list.Any("Coop/Coop1/") && !list.Any("Coop/Coop2/") && !list.Any("Coop/Coop3/") && !list.Any("Coop/Coop4/"),
             "no coop icon without movement physics");
         Expect(list.Find("Gadget/Gadget") is { } icon && icon.Texture.Equals("HUDConfig", StringComparison.OrdinalIgnoreCase),
             "gadget icon from HUDConfig");
-        // Anchors: the gauge is right of the page centre, the timer too; the message areas straddle it.
+        // The gauge and timer are right of the page centre. The message areas cross it.
         Expect(list.Find("Vie/jaugeinterne")?.Anchor == MagmaAnchor.Right, "health gauge right anchored");
         Expect(list.Find("SystemMessage/messageSystem")?.Anchor == MagmaAnchor.Center, "messages centred");
         Expect(layer.Spy.Radar?.Teammates == 1, $"spy radar teammates {layer.Spy.Radar?.Teammates}");
-        // Objective markers: the terminal in front of the spy, red while hacked, with its percent or distance.
+        // The terminal in front of the spy is red while hacked and shows its percent or distance.
         HudObjective? lab = snap.Objectives.Find(o => o.Name == "Laboratory");
         Expect(layer.Markers.DrawList.Find("ER/Trigger/Laboratory/icon") is { } marker && marker.Colors[0].R > marker.Colors[0].G,
             $"hacked terminal marker drawn red (markers {layer.Markers.DrawList.Items.Count}, taken {lab?.Taken}, " +
@@ -652,7 +643,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         Expect(layer.Markers.DrawList.TextOf("ER/Trigger/Laboratory/state") == s.SpyHud.ObjectiveHackingSpy, "marker shows Under hacking");
         Expect(layer.Markers.DrawList.Find("GPO/1/icon") is { } gpo && gpo.Colors[0].R > gpo.Colors[0].B, "GPO marker drawn orange");
         Expect(snap.Objectives.Exists(o => o.Name == "Laboratory" && o.Percent == 60), "terminal capture 60 %");
-        // Console line (TeamMessage) and the damage wash (ClientDamageHudEffect: red 120 for a spy).
+        // A console line and the damage wash (ClientDamageHudEffect: red 120 for a spy).
         ExpectItemText(layer.Items, "Console/0", "Ghost: on my way");
         Expect(layer.SfxDrawList.Items.Find(i => i.Path.StartsWith("Sfx/", StringComparison.Ordinal)) is { } wash &&
                Math.Abs(wash.Colors[0].R - HudSfx.Red.R) < 0.01f && Math.Abs(wash.Colors[0].A - 120f / 255f) < 0.01f,
@@ -736,10 +727,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         }
     }
 
-    /// <summary>
-    /// The spy page at other window sizes (1920 x 1080, 2560 x 1080, 1024 x 768): every text the page draws, measured
-    /// with its font as the canvas lays it out, ends inside the screen (the timer sits at the right edge).
-    /// </summary>
+    /// <summary>Checks at other window sizes that every text of the spy page ends inside the screen.</summary>
     private void CheckTextInsideScreens()
     {
         HudLayer layer = _layer!;
@@ -764,7 +752,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
                         MagmaAlign.Right => item.Rect.End.X - width,
                         _ => item.Rect.Position.X,
                     };
-                    // The glyphs as the canvas draws them (DrawRun): each at its advance, its quad from XOff over W.
+                    // Place the glyphs like DrawRun does.
                     float k = item.HeightPx / font.Size * item.XScale;
                     float pen = x, right = x;
                     foreach (char ch in line)
@@ -783,7 +771,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
             }
         }
 
-        // The timer (an AUTOSIZED text) sits under the objective counter's figure, not against the screen edge.
+        // The timer (AUTOSIZED) belongs under the objective counter, not at the screen edge.
         layer.ScreenSize = Screen;
         Run(2);
         MagmaDrawList list = layer.Spy!.DrawList;
@@ -835,7 +823,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         _extra = null;
     }
 
-    /// <summary>The chat line, the kill feed's turn, the Enhanced Reality switch.</summary>
+    /// <summary>Chat, the feed after a kill and the Enhanced Reality switch.</summary>
     private void CheckSpyExtras()
     {
         HudLayer layer = _layer!;
@@ -858,7 +846,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         Run(1);
         Expect(!chat.Panel.Expanded, "native chat editor closed");
 
-        // Expiring a mission notice cannot reveal a second copy of the combat event.
+        // An expired mission notice must not show the combat event again.
         s.SpyHud.GameMessageEndTime = Now - 1f;
         Run(2);
         Expect(!layer.Spy!.DrawList.Any("GameMessage/messageGame") && layer.Activity.Entries.Count == 1,
@@ -881,7 +869,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         var merc = new MercHudPage(assets);
         var snap = new HudSnapshot { Valid = true, HasPawn = true, HasWeapon = true, ShowReticle = true };
         merc.Update(snap, 0f);
-        // Weapon changes need not produce a hidden frame between two guns.
+        // A weapon change can happen without a hidden frame.
         foreach (HudWeaponKind kind in new[] { HudWeaponKind.Uzi, HudWeaponKind.Rifle, HudWeaponKind.Shotgun, HudWeaponKind.Rifle })
         {
             snap.WeaponKind = kind;
@@ -939,7 +927,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         Expect(list.Any("AlertMessage/"), "alert box with an objective countdown");
         Expect(list.Any("Pos_Merc/Element/"), "posture icon drawn");
         Expect(list.Find("Ammo/TextAmmoStock")?.Anchor == MagmaAnchor.Left, "ammo left anchored");
-        // Widescreen off: the whole page is stretched as in the unpatched game, then back.
+        // Widescreen off stretches the whole page.
         layer.Options.StretchHud = true;
         Run(1);
         Expect(layer.Merc.DrawList.Find("Ammo/TextAmmoStock")?.Anchor == MagmaAnchor.Stretch, "widescreen off stretches the page");
@@ -1048,20 +1036,19 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         _notes.Add("effects=7");
     }
 
-    /// <summary>Counter variants and the canvas extras, through the reader and the snapshot.</summary>
     // ---- binoculars -----------------------------------------------------------------------------------------
 
     private Name _spyState;
     private Name _mercState;
 
-    /// <summary>The spy's binocular page (spec/hud/binoculars.md rules 2 to 7) and its objective markers (12 to 17).</summary>
+    /// <summary>The spy's binoculars (spec/hud/binoculars.md rules 2 to 7) and their markers (12 to 17).</summary>
     private void CheckSpyBinoculars()
     {
         HudLayer layer = _layer!;
         Scene s = _scene!;
         _viewer = s.SpyPc;
 
-        // The drop zone above the reticle gets the lock panel, the hacked terminal an icon, the generator an arrow.
+        // The drop zone gets the lock panel, the terminal an icon and the generator an arrow.
         s.Terminal.bActive = true;
         s.Generator.bActive = true;
 
@@ -1091,7 +1078,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
             s.SpyHud.BinocularsAttLock.Replace(HudBinocularMarkers.UseToken, layer.Assets!.KeyDisplayName("Shift"), StringComparison.Ordinal));
         Expect(layer.Markers.DrawList.Items.Count == 0, "the normal ER markers are not drawn in the binoculars");
 
-        // Zoom to x6: the label and the marker move right.
+        // At x6 the label and marker move right.
         s.SpyPc.fBinocularVisionFOV = 10f;
         Run(2);
         ExpectText(list, "ZoomAtt/ZoomValue", "x6");
@@ -1103,7 +1090,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         _notes.Add(string.Create(CultureInfo.InvariantCulture, $"bino-spy={list.Items.Count}"));
     }
 
-    /// <summary>Index of the binocular target whose lock panel shows <paramref name="name"/> (the drop zone).</summary>
+    /// <summary>The index of the target in the lock panel.</summary>
     private int MarkerIndex(SpyBinocularsPage page, string name)
     {
         List<HudBinocularTarget> targets = _layer!.Snapshot.Binoculars.Targets;
@@ -1120,7 +1107,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         return 0;
     }
 
-    /// <summary>The merc's scope page (spec/hud/binoculars.md rules 2, 3 and 8 to 11).</summary>
+    /// <summary>The merc's scope (spec/hud/binoculars.md rules 2, 3 and 8 to 11).</summary>
     private void CheckMercBinoculars()
     {
         HudLayer layer = _layer!;
@@ -1132,8 +1119,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         s.MercPc.bBinocularVision = true;
         s.MercPc.GotoState(new Name("s_Binoculars_Def"));
         Expect(s.MercPc.IsInState(new Name("s_Binoculars_Def")), $"merc in s_Binoculars_Def ({s.MercPc.GetStateName()})");
-        // This fixture steps only the HUD. Complete the weapon raise explicitly;
-        // scope-lifecycle covers the real timed transition and weapon visibility.
+        // Only the HUD runs here. Finish raising the weapon by hand. The scope-lifecycle smoke tests the real change.
         s.Rifle.ViewAnim.Stop(SWeaponDefense.SNIPECHANNEL);
         s.Rifle.eventAnimEnd(SWeaponDefense.SNIPECHANNEL);
         s.MercPc.fBinocularVisionFOV = 30f;
@@ -1160,7 +1146,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         Expect(!string.IsNullOrEmpty(list.TextOf("ZoomDef/PCtextZoomDef3Binding")), "hold breath key named");
         Expect(list.Find("ZoomDef/PCtextZoomDef4") is null && list.Find("ZoomDef/textZoomDef3") is null, "unused scope texts hidden");
 
-        // Zoom in to x4: the rings play the zoom-in keys; holding the breath centres the sights; the hit fades.
+        // At x4 the rings play the zoom. Holding the breath centres the sights. The hit colour fades.
         s.MercPc.fBinocularVisionFOV = 20f;
         s.MercPc.bHoldBreath = 1;
         s.MercPc.fDateLastShootedPawn = Now - 1f;
@@ -1249,12 +1235,22 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         Expect(!layer.Spy.DrawList.Any("Objectif/Story/"), "story counter hidden in a deathmatch");
         Expect(layer.Items.Any(i => i.Path == "Respawn/icon" && i.Texture == HudRespawnWeaponDrawer.Atlas), "respawn weapon icon drawn");
         ExpectItemText(layer.Items, "Respawn/key", "Use");
+        gri.GameMode = EGameMode.GM_MercDeathMatch;
+        gri.NumDisksToWin = 100;
+        PlayerReplicationInfo own = _viewer.PlayerReplicationInfo!;
+        int kills = own.Kills;
+        own.Kills = 12;
+        Run(2);
+        ExpectText(layer.Spy!.DrawList, "Objectif/Story/Objectif", "12/100");
+        if (layer.Spy.DrawList.Find("Objectif/Story/Objectif") is { } count && layer.Assets?.Font(count.Font) is { } font)
+            Expect(font.Measure(count.Text, count.HeightPx, count.XScale, count.TrackingPx) <= count.Rect.Size.X, "the kills and the limit do not fit the counter");
+        own.Kills = kills;
         gri.GameMode = EGameMode.GM_Multi;
         _extra = null;
         Run(1);
     }
 
-    /// <summary>The spectator page: the spy watches after his death through the real killed-player state.</summary>
+    /// <summary>The spectator page after the spy's death.</summary>
     private void CheckSpectator()
     {
         HudLayer layer = _layer!;
@@ -1372,7 +1368,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         _ = context;
     }
 
-    /// <summary>Every drawn image has its texture and every text its font; the HUD's own texts sit on whole pixels.</summary>
+    /// <summary>Every image has its texture, every text its font and HUD texts sit on whole pixels.</summary>
     private void CheckAssets(HudLayer layer)
     {
         if (layer.Assets!.Font(HudAssets.DefaultFont) is not { Padding: >= 1 })
@@ -1453,7 +1449,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
 
         Expect(options.Controls.TryGetValue("ws_fov", out Control? fov) && fov is HSlider { MinValue: 95, MaxValue: 112 }, "ws_fov slider 95..112");
         Expect(options.Keys?.Rows().Any(r => r.Command.Contains("Talk", StringComparison.OrdinalIgnoreCase)) == true, "chat keys in the layout");
-        // The settings file round trip (in memory: a smoke run never writes the player's settings).
+        // A round trip of the settings in memory. A smoke run never writes the player's file.
         GameSettings edited = options.Editing.Clone();
         edited.MercFovCap = 500f;
         edited.FpsLimit = 10;
@@ -1517,7 +1513,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         return null;
     }
 
-    /// <summary>Saves the frame drawn last as &lt;dir&gt;/hud-&lt;name&gt;.png (renderer runs only).</summary>
+    /// <summary>Saves the last frame as &lt;dir&gt;/hud-&lt;name&gt;.png.</summary>
     private void Capture(SmokeContext context, string name)
     {
         if (_captureDir is null || DisplayServer.GetName() == "headless")
@@ -1589,7 +1585,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         }
     }
 
-    /// <summary>The sim source plus test additions.</summary>
+    /// <summary>The sim source with the test's additions.</summary>
     private sealed class Composite(IHudSource inner, Action<HudSnapshot> after) : IHudSource
     {
         public void Fill(HudSnapshot snapshot)
@@ -1599,7 +1595,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
         }
     }
 
-    /// <summary>The offline scene: SBase actors set up the way a match would leave them.</summary>
+    /// <summary>The offline scene, set up as a match would leave it.</summary>
     private sealed class Scene
     {
         public Scene()
@@ -1623,13 +1619,12 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
             Mission.Objectives.Add(Objective);
             Alarm = Spawn(level, new SAlarm { MessagePriority = 5, Duration = 30, StartTime = 70 }, default);
 
-            // For the binoculars: a drop zone just above the reticle (the lock panel) and a terminal far to the right
-            // (an arrow on the screen edge).
+            // For the binoculars: a drop zone above the reticle and a terminal far to the right.
             DropZone = Spawn(level, new SFlagDropZone(), new FVector(1000f, 0f, 70f));
             Generator = Spawn(level, new SComputerObjectiveTrigger { TriggerName = "Generator" }, new FVector(500f, 2000f, 0f));
             level.EndLoad();
 
-            // A hack 6 s into the 10 s capture, counting down to ElapsedTime 82.
+            // A hack at 6 of its 10 s, which ends at ElapsedTime 82.
             Mission.GameMode = EGameMode.GM_Multi;
             Mission.TotalObjectivesLeft = 3;
             Terminal.bActive = true; // A real hack can only run on an active terminal; ER hides inactive devices.
@@ -1676,8 +1671,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
             ObjectiveHud.AddRemoveActorOnHud(MercHud, Objective, true);
             HudMessages.ReceiveLocalizedMessage(MercPc, K.MsgHackingInProgress, null);
             HudMessages.AddReticuleMessage(MercHud, "Reloading", 30, 0);
-            // A noise 600 uu to the merc's left lights the left arrow (SPlayerController.ClientNotifyNoise, the
-            // SHud.NotifyHotSound port); the merc's own weapon dummy gives none.
+            // A noise on the merc's left lights the left arrow. The merc's own weapon must not light any.
             int left = MercPawn.Rotation.Yaw - 16384;
             float a = left * MathF.PI / 32768f;
             Noise = Spawn(level, new SNotifyNoise(), MercPawn.Location + new FVector(MathF.Cos(a) * 600f, MathF.Sin(a) * 600f, 0f));
@@ -1719,7 +1713,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
 
         public SWeaponDefense Rifle { get; }
 
-        /// <summary>A camera at the spy's eyes looking down +X with a 90 degree field of view.</summary>
+        /// <summary>A camera at the spy's eyes that looks down +X with a 90 degree field of view.</summary>
         public Vector2? Project(FVector p, Vector2? screen = null)
         {
             FVector r = p - (SpyPawn.Location + new FVector(0f, 0f, 60f));

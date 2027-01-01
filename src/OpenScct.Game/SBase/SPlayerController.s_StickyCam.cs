@@ -7,14 +7,11 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController sticky cam view states: s_UseObject (the base of the object views), the sticky cam menu,
-// the smooth entry, the view and the leave. Written from spec/equipment/sticky-cam.md rules 9 to 12 and 26. The damage
-// handlers are the combat port's (Combat/CombatDispatch.cs).
-//
-// The class metadata misses the extends of these states (the game's reflection has them: SmoothToPosition extends
-// s_UseObject, the view extends SmoothToPosition, the menu extends s_PlayerWalking, the leave s_PlayerWalkingWeapon),
-// so the super states are not passed; the C# classes inherit their functions, and the inherited ignores are empty
-// overrides here.
+// The sticky cam view states (spec/equipment/sticky-cam.md rules 9 to 12 and 26). Damage is in
+// Combat/CombatDispatch.cs.
+// The class metadata misses their extends (the game's reflection has them: SmoothToPosition extends s_UseObject, the
+// view SmoothToPosition, the menu s_PlayerWalking, the leave s_PlayerWalkingWeapon). So no super states are passed. The
+// C# classes inherit instead, with the inherited ignores as empty overrides.
 public partial class SPlayerController
 {
     /// <summary>The host supplied relative mouse input; camera stick dead zones do not apply to it.</summary>
@@ -78,7 +75,7 @@ public partial class SPlayerController
         SendMove(DeltaTime, FVector.Zero);
     }
 
-    /// <summary>Leaves a cam view: back to the previous state on a pipe, a wall or in Vandamme, else the leave state.</summary>
+    /// <summary>Leaves a cam view: back to the previous state on a pipe, wall or Vandamme, else leave state.</summary>
     internal void LeaveStickyCamView(bool bChange)
     {
         if (SBPawn is not { } pawn || pawn.Health <= 0)
@@ -316,7 +313,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_StickyCam_MenuInteraction.CanIUseBinocular", Spec = "spec/equipment/sticky-cam.md#menu-previous-cam-refills")]
         public override bool CanIUseBinocular(SPlayerController self) => false;
 
-        /// <summary>Held buttons retain their edges, grabs are allowed, and the usable menu items are checked.</summary>
+        /// <summary>Held buttons keep their edges. Grabs are allowed.</summary>
         [Uc("SBase.SPlayerController.s_StickyCam_MenuInteraction.BeginState", Sha1 = "58480ea0af0658b36b45d49e98f8234adb4fb2a7")]
         [PortOf("uc:SBase.SPlayerController:s_StickyCam_MenuInteraction.BeginState", Spec = "spec/equipment/sticky-cam.md#menu-previous-cam-refills")]
         public override void BeginState(Actor self)
@@ -357,7 +354,7 @@ public partial class SPlayerController
         public void ClientDamage(SPlayerController self, FVector Momentum, SDamageType DamageType, FVector HitLocation, Pawn? instigatedBy) =>
             self.GotoWaitingState();
 
-        /// <summary>No jump; a still move; the up and down keys step the menu on their press edge.</summary>
+        /// <summary>No jump and no move. The up and down keys step the menu when pressed.</summary>
         [Uc("SBase.SPlayerController.s_StickyCam_MenuInteraction.PlayerMove", Sha1 = "82315dec0ede1c2d607309b937f9b82f7cc670b6")]
         [PortOf("uc:SBase.SPlayerController:s_StickyCam_MenuInteraction.PlayerMove", Spec = "spec/equipment/sticky-cam.md#menu-previous-cam-refills")]
         public void PlayerMove(SPlayerController self, float DeltaTime)
@@ -449,7 +446,7 @@ public partial class SPlayerController
             GadgetHud.SetHudState(pc, GadgetStates.s_Hud_UseObject_StickyCam);
         }
 
-        /// <summary>The cam turns to face the pawn; a held Use queues the gas; a still move.</summary>
+        /// <summary>The cam turns to face the pawn. A held Use queues the gas.</summary>
         [Uc("SBase.SPlayerController.s_UseObject_StickyCam_SmoothToPosition.PlayerMove", Sha1 = "410e633da7964072ff77953bfcc161033196d1dc")]
         [PortOf("uc:SBase.SPlayerController:s_UseObject_StickyCam_SmoothToPosition.PlayerMove", Spec = "spec/equipment/sticky-cam.md#using-a-cam")]
         public override void PlayerMove(SPlayerController self, float DeltaTime)
@@ -537,7 +534,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_UseObject_StickyCam.WheelDown", Spec = "spec/equipment/sticky-cam.md#using-a-cam")]
         public virtual void WheelDown(SPlayerController self) => self.StickyCamZoom(K.CamZoomWheelRate * self.Level.m_dT, false);
 
-        /// <summary>No fire; the zoom keys; the gas on a queued or new Use; turning; the cam's ambient sound; a still move.</summary>
+        /// <summary>Turning, the zoom keys, the gas on Use and the cam's ambient sound. No fire.</summary>
         [Uc("SBase.SPlayerController.s_UseObject_StickyCam.PlayerMove", Sha1 = "2ee4c343f08e1051bfc031b25fd3f068b9095bc3")]
         [PortOf("uc:SBase.SPlayerController:s_UseObject_StickyCam.PlayerMove", Spec = "spec/equipment/sticky-cam.md#using-a-cam")]
         public override void PlayerMove(SPlayerController self, float DeltaTime)
@@ -568,7 +565,7 @@ public partial class SPlayerController
             self.SendMove(DeltaTime, FVector.Zero);
         }
 
-        /// <summary>Ambient off, stance flags, no jump, HUD back, the view levelled, FOV reset, the palm clip ended.</summary>
+        /// <summary>Ambient sound off, HUD back, view levelled, FOV reset.</summary>
         [Uc("SBase.SPlayerController.s_UseObject_StickyCam.EndState", Sha1 = "f35e55bf37db8419e82e76ac2d886f77bc215c2f")]
         [PortOf("uc:SBase.SPlayerController:s_UseObject_StickyCam.EndState", Spec = "spec/equipment/sticky-cam.md#using-a-cam")]
         public override void EndState(Actor self)
@@ -580,8 +577,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The zoom of the used sticky cam (or camera): its FOV moves by <paramref name="Delta"/> x fCoeffZoomSpeed within
-    /// its limits and becomes the view FOV; <paramref name="bSendToServer"/> for a network camera.
+    /// Zooms the used cam by <paramref name="Delta"/> x fCoeffZoomSpeed within its limits.
+    /// <paramref name="bSendToServer"/> is for a network camera.
     /// </summary>
     internal void StickyCamZoom(float Delta, bool bSendToServer)
     {
@@ -598,7 +595,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>Leaving a cam view (rule 12): the palm clip's end holsters a drawn pistol or goes back to waiting.</summary>
+    /// <summary>Leaving a cam view (rule 12): the palm clip's end holsters a drawn pistol or waits.</summary>
     [Uc("SBase.SPlayerController.s_UseObject_StickyCam_Leave")]
     public class s_UseObject_StickyCam_Leave : s_PlayerWalkingWeapon, IAltFire, IFire, IPrevStickyCam
     {
@@ -613,7 +610,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_UseObject_StickyCam_Leave.PlayerTick", Spec = "spec/equipment/sticky-cam.md#using-a-cam")]
         public override void PlayerTick(PlayerController self, float DeltaTime) => ((SPlayerController)self).PlayerTick(DeltaTime);
 
-        /// <summary>On the input machine: a spy with the pistol out holsters, anyone else goes back to waiting.</summary>
+        /// <summary>On the input machine: a spy with the pistol out holsters, anyone else waits again.</summary>
         [Uc("SBase.SPlayerController.s_UseObject_StickyCam_Leave.AnimEnd", Sha1 = "0fb3fd721945f283da05a354cea21028fa34f4e7")]
         [PortOf("uc:SBase.SPlayerController:s_UseObject_StickyCam_Leave.AnimEnd", Spec = "spec/equipment/sticky-cam.md#using-a-cam")]
         public override void AnimEnd(Actor self, int Channel)

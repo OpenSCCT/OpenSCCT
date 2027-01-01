@@ -9,9 +9,8 @@ using OpenScctGame.Controls;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// The HUD's own exec commands on the keys of the player's layout: ShowConnectedPlayers (F10), DisplaySessionStatus
-/// (F8) and SwitchEnhancedReality (F9). These execs only touch the local HUD, so the HUD runs them; the key press does
-/// not reach the player's input.
+/// The HUD's exec commands: ShowConnectedPlayers (F10), DisplaySessionStatus (F8) and SwitchEnhancedReality (F9). They
+/// only change the local HUD. The player's input never sees their keys.
 /// </summary>
 public partial class HudCommands : Node
 {
@@ -24,14 +23,14 @@ public partial class HudCommands : Node
 
     public HudLayer? Hud { get; set; }
 
-    /// <summary>True while something else owns the keys (the chat line is open).</summary>
+    /// <summary>True while something else has the keys, such as the chat.</summary>
     public Func<bool>? Blocked { get; set; }
 
     public GameStatusPage? Status { get; set; }
     public ScoreboardOverlay? Scoreboard { get; set; }
     private BindingInput? _bindingInput;
 
-    /// <summary>The play input's layout, and the input to stop while a menu is open.</summary>
+    /// <summary>The input with the key layout. It stops while a menu is open.</summary>
     public PlayInput? PlayInput { get; set; }
 
     public override void _Ready()
@@ -93,7 +92,7 @@ public partial class HudCommands : Node
         {
             if (a.Kind == KeyActionKind.Command && a.Name.Equals("HoldScoreboard", StringComparison.OrdinalIgnoreCase))
             {
-                // Wheel events have no sustained hold; do not turn a hold binding into a sticky toggle.
+                // The wheel cannot be held. A hold binding must not stay on.
                 if (!GodotKeys.IsPulse(ik)) Scoreboard?.Hold(ik, true);
                 GetViewport().SetInputAsHandled();
                 return;
@@ -106,7 +105,7 @@ public partial class HudCommands : Node
         }
     }
 
-    /// <summary>The first key (IK name) whose binding runs <paramref name="action"/> (a command or a button byte), or null.</summary>
+    /// <summary>The first key (IK name) bound to <paramref name="action"/>, or null.</summary>
     public static string? KeyOf(InputBindings? bindings, string action)
     {
         if (bindings is null)
@@ -128,7 +127,7 @@ public partial class HudCommands : Node
         return null;
     }
 
-    /// <summary>Runs one of the HUD's commands; false for any other command.</summary>
+    /// <summary>Runs a HUD command. False for any other command.</summary>
     public bool Run(string command, string? key = null)
     {
         switch (command.ToUpperInvariant())
@@ -168,10 +167,7 @@ public partial class HudCommands : Node
         }
     }
 
-    /// <summary>
-    /// Auto hack (an OpenSCCT addition): flips the auto_hack_comms setting, keeps it for the next launch and says so on
-    /// the HUD. The options runtime hands the setting to the session, which sends it to the server.
-    /// </summary>
+    /// <summary>Auto hack (an OpenSCCT addition): switches auto_hack_comms, saves it and says so on the HUD.</summary>
     private void ToggleAutoHack()
     {
         Options.GameSettings settings = Options.SettingsStore.Current;
@@ -194,9 +190,8 @@ public partial class HudCommands : Node
     }
 
     /// <summary>
-    /// <c>SPlayerController.SwitchEnhancedReality</c>: the HUD's Enhanced Reality level cycles 0, 1; a spy gets
-    /// "Display off" / "Display all objective positions" on the stack, a merc "Display intrusions" / "Display all
-    /// objectives and intrusions" on the state area. Dead and spectating controllers ignore it.
+    /// <c>SPlayerController.SwitchEnhancedReality</c>: switches the HUD's Enhanced Reality level between 0 and 1 and
+    /// shows a message. Does nothing for dead and spectating players.
     /// </summary>
     [Uc("SBase.SPlayerController.SwitchEnhancedReality", Sha1 = "1d5e8c32a254f0fc4396bd6eb0d6973af2a12b58")]
     [PortOf("uc:SBase.SPlayerController:SwitchEnhancedReality", Spec = "spec/hud/counters-and-prompts.md#rules")]
@@ -208,7 +203,7 @@ public partial class HudCommands : Node
             return;
         }
 
-        // The player now decides; the slice's forced markers give way to the HUD level.
+        // From here on the player decides. Stop forcing the markers on.
         if (options is not null)
         {
             options.EnhancedReality = false;

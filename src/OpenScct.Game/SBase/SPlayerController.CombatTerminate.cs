@@ -8,9 +8,8 @@ using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController finishing move and revive (spec/combat/knockout-and-terminate.md rules 32 to 46): the merc's
-// terminate search and the server check, the merc's terminate states, the downed spy's terminated states and the
-// reviver states. Not ported here: the desync recovery of rule 46 (ReinitPawnBecauseOfDivergences, netcode).
+// The finishing move and the revive (spec/combat/knockout-and-terminate.md rules 32 to 46). Not ported here: the desync
+// recovery of rule 46 (ReinitPawnBecauseOfDivergences, netcode).
 public partial class SPlayerController
 {
     private static readonly Name TNAME_AskServerToTerminatePawn = new("AskServerToTerminatePawn");
@@ -36,7 +35,6 @@ public partial class SPlayerController
         bool bIsTerminatingPawn(SPlayerController self);
     }
 
-    /// <summary>MercCantTerminate through the current state.</summary>
     public void eventMercCantTerminate()
     {
         if (StateNode is IMercCantTerminate s)
@@ -57,8 +55,8 @@ public partial class SPlayerController
     // ---- search and server check ------------------------------------------------------------------------------
 
     /// <summary>
-    /// The merc's Use search (rules 32 and 36): a sleeping team mate is revived first; else the first downed pawn in
-    /// reach that can be terminated, in front and at the same floor height, with a clear box to the finishing spot.
+    /// The merc's Use search (rules 32 and 36): revives a sleeping team mate, else finishes the first downed pawn in
+    /// front, on the same floor, with a clear spot behind it.
     /// </summary>
     [Uc("SBase.SPlayerController.FindPawnToReanimateOrTerminate", Sha1 = "0d1df0d2a2fbd8f0f6db34fe3a2f84a7d96999c0")]
     [PortOf("uc:SBase.SPlayerController:FindPawnToReanimateOrTerminate", Spec = "spec/combat/knockout-and-terminate.md#the-finishing-move-merc-terminates-a-downed-spy")]
@@ -105,10 +103,7 @@ public partial class SPlayerController
         return false;
     }
 
-    /// <summary>
-    /// The finishing spot 110 uu behind the downed pawn's facing at his feet, reachable by a clear (35, 35, 80) box
-    /// from the merc with both centres 95 uu above the feet.
-    /// </summary>
+    /// <summary>The finishing spot 110 uu behind the downed pawn, reachable by a clear (35, 35, 80) box.</summary>
     private bool TerminateSpot(SBasePawn me, SBasePawn target, out FVector spot)
     {
         FVector feet = target.Location - new FVector(0f, 0f, target.CollisionHeight);
@@ -124,9 +119,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The server's check (rule 37): alive, within 350 uu (2D) of the downed pawn's feet, the pawn alive and
-    /// terminable, the same clear box; then the merc repositions and both pawns are linked. Refused: the merc's owner
-    /// is told SE_TerminatePawnPb.
+    /// The server's check (rule 37): both alive, within 350 uu (2D), a clear spot. Then the merc repositions and both
+    /// pawns are linked. A refusal tells the owner SE_TerminatePawnPb.
     /// </summary>
     [Uc("SBase.SPlayerController.AskServerToTerminatePawn", Sha1 = "015c81a858b97220ebdb2cb65a68eca891cf4fdc")]
     [PortOf("uc:SBase.SPlayerController:AskServerToTerminatePawn", Spec = "spec/combat/knockout-and-terminate.md#the-finishing-move-merc-terminates-a-downed-spy")]
@@ -181,9 +175,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The server enters a state after a repositioning and the owner follows at the server's position and yaw.
-    /// </summary>
+    /// <summary>Enters a state after a repositioning. The owner follows at the server's position and yaw.</summary>
     [Uc("SBase.SPlayerController.MirrorStateForRepos", Sha1 = "fb1557657c6c68c3fdbce525917918d3e82e9113")]
     [PortOf("uc:SBase.SPlayerController:MirrorStateForRepos", Spec = "spec/combat/knockout-and-terminate.md#the-finishing-move-merc-terminates-a-downed-spy")]
     public void MirrorStateForRepos(Name NewState, FVector Location, int Yaw)
@@ -226,10 +218,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The finishing merc's view and reticle back (the reticle stays off while the laser was on), and the rifle drawn
-    /// again in s_Selected with its idle animation (s_TerminatePawn_Kill and _Fall EndState).
-    /// </summary>
+    /// <summary>Gives the merc the view, reticle and rifle back (s_TerminatePawn_Kill and _Fall EndState).</summary>
     private void TerminateRestoreView()
     {
         if (!IsRemotePlayer)
@@ -252,10 +241,7 @@ public partial class SPlayerController
 
     // ---- merc states ----------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The finishing states' common part: no interaction, laser off, can be dropped on; a fall starts the fall
-    /// variant; the server's refusal returns to armed walking.
-    /// </summary>
+    /// <summary>What the finishing states share. A fall starts s_TerminatePawn_Fall.</summary>
     [Uc("SBase.SPlayerController.s_TerminatePawn_Base")]
     public class s_TerminatePawn_Base : UcActorState, IPlayerMove, IMyFalling, ICanBeDropAttacked, ICanActivateLaser, ICanInteract,
         CombatStateEvents.IDoInteraction, CombatStateEvents.IReceiveAnEvent, IbIsTerminatingPawn, IFire, IAltFire, IGadgetQuickChoice,
@@ -372,7 +358,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_TerminatePawn_ReposBegin.Timer", Spec = "spec/combat/knockout-and-terminate.md#the-finishing-move-merc-terminates-a-downed-spy")]
         public override void Timer(Actor self)
         {
-            // The approach gave up: the spy never left s_LyingOnGround, so he is left alone (no release).
+            // The approach gave up. The spy never left s_LyingOnGround, so there is nothing to release.
             var pc = (SPlayerController)self;
             if (pc.SBPawn is { } pawn)
             {
@@ -458,7 +444,7 @@ public partial class SPlayerController
         public bool CanBeGrabbed(SPlayerController self) => true;
     }
 
-    /// <summary>s_TerminatePawn_Maintain: the merc holds the downed spy until Use, 10 s or his death (rule 40).</summary>
+    /// <summary>s_TerminatePawn_Maintain: holds the downed spy until Use, 10 s or death (rule 40).</summary>
     [Uc("SBase.SPlayerController.s_TerminatePawn_Maintain")]
     public class s_TerminatePawn_Maintain : s_TerminatePawn_Base, ICanBeGrabbed
     {
@@ -486,7 +472,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_TerminatePawn_Maintain.Timer", Spec = "spec/combat/knockout-and-terminate.md#the-finishing-move-merc-terminates-a-downed-spy")]
         public override void Timer(Actor self) => ((SPlayerController)self).TerminateKill();
 
-        /// <summary>A new Use press, or the victim's death, finishes him.</summary>
+        /// <summary>A new Use press finishes the victim, and so does their death.</summary>
         [Uc("SBase.SPlayerController.s_TerminatePawn_Maintain.PlayerMove", Sha1 = "fe1ce6bb6b5d7c5fdb3f987aa779ffeac4202101")]
         [PortOf("uc:SBase.SPlayerController:s_TerminatePawn_Maintain.PlayerMove", Spec = "spec/combat/knockout-and-terminate.md#the-finishing-move-merc-terminates-a-downed-spy")]
         public override void PlayerMove(SPlayerController self, float DeltaTime)
@@ -564,7 +550,7 @@ public partial class SPlayerController
         public bool CanBeGrabbed(SPlayerController self) => true;
     }
 
-    /// <summary>s_TerminatePawn_Fall: the merc fell during the move: the victim is released and the fall is normal.</summary>
+    /// <summary>s_TerminatePawn_Fall: the merc fell during the move, which releases the victim.</summary>
     [Uc("SBase.SPlayerController.s_TerminatePawn_Fall")]
     public class s_TerminatePawn_Fall : s_TerminatePawn_Base
     {

@@ -4,9 +4,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController exec ShowMenu, the state part: the In-Game Menu itself (StopAllControls, ClientOpenMenu) is
-// the play scene's (game/Scripts/Play/PlayMenu.cs), which asks here first. Written from spec/hud/in-game-menu.md
-// (rule 1a). The states are listed by name because the class metadata misses the extends of most of them.
+// The state part of exec ShowMenu (spec/hud/in-game-menu.md rule 1a), asked first by the menu itself
+// (game/Scripts/Play/PlayMenu.cs). The states are listed by name because the class metadata misses most extends.
 public partial class SPlayerController
 {
     private static readonly Name CNAME_s_InteractWithObject = new("s_InteractWithObject");
@@ -18,9 +17,8 @@ public partial class SPlayerController
     private static readonly Name CNAME_s_Binoculars_Def_ReloadingMenu = new("s_Binoculars_Def_Reloading");
 
     /// <summary>
-    /// The state part of the ShowMenu key on the player's own machine; true when the In-Game Menu opens. The
-    /// interactions ignore the key (the interaction menu only while Use is up); the mine-on-wall states put the mine
-    /// launcher down first, the scope lets the breath go, the sticky cam menu closes first.
+    /// The state part of the ShowMenu key: true when the In-Game Menu opens. Interactions ignore the key. The wall
+    /// mine, the scope and the sticky cam menu end first.
     /// </summary>
     [Uc("SBase.SPlayerController.s_MenuInteraction.ShowMenu", Sha1 = "dc8d26c700fc4b10a050fdc653996b6dce927b3a")]
     [Uc("SBase.SPlayerController.s_BasePutMineOnWall.ShowMenu", Sha1 = "992b16f1e6996b9306b441ddfdf9ee8e65d988b5")]

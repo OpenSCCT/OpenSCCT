@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_SpeedPipe: the fast slide down a vertical pipe (Down with Use). Written from
-// spec/movement/pipe-vertical.md (Fast slide).
+// State s_SpeedPipe: the fast slide down a vertical pipe, Down with Use (spec/movement/pipe-vertical.md, Fast slide).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_SpeedPipe")]
@@ -20,10 +19,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>
-        /// Down held speeds the slide (slide term -524), released brakes it (+524) until the native stops the spy,
-        /// who then holds the pipe again; crouch drops.
-        /// </summary>
+        /// <summary>Down held speeds the slide (-524). Releasing it brakes (+524) to a hold. Crouch drops.</summary>
         [Uc("SBase.SPlayerController.s_SpeedPipe.PlayerMove", Sha1 = "226b3aecad2c96de3b6d94a6a36adb5fe0fa35e3")]
         [PortOf("uc:SBase.SPlayerController:s_SpeedPipe.PlayerMove", Spec = "spec/movement/pipe-vertical.md#fast-slide-s_speedpipe")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)

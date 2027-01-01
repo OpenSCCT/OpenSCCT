@@ -5,22 +5,17 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Options;
 
 /// <summary>
-/// Controller use of the menus, whenever no controller drives a player. Raw pad events are consumed before GUI
-/// dispatch; a paced keyboard pulse moves focus with the D-pad and left stick and activates with A. The first
-/// press of a direction or A, when nothing has focus, focuses the first control of
-/// the topmost menu; B, Back and Start press Escape (the key every screen and overlay closes on). It also remembers
-/// the controller that last sent input, which <see cref="GamepadInput"/> plays with, shows Reloaded's hot plug lines
-/// ("Gamepad connected", "Gamepad disconnected") and asks once whether to turn controller support on when a
-/// controller is connected while it is off.
+/// Controller use of the menus: the D-pad and left stick move the focus, A presses, B, Back and Start send Escape. Also
+/// shows Reloaded's connection notices and asks once about controller support.
 /// </summary>
 public partial class PadMenus : Node
 {
     public const string NodeName = "PadMenus";
 
-    /// <summary>How close a key and a controller press must be to count as one press sent twice.</summary>
+    /// <summary>A key and a controller press this close together are one press sent twice.</summary>
     private const ulong MirrorMs = 150;
 
-    /// <summary>How long another controller must send input alone before it becomes the one in use.</summary>
+    /// <summary>How long another controller must send input alone before it takes over.</summary>
     private const ulong AdoptMs = 300;
 
     private static int s_lastDevice = -1;
@@ -42,7 +37,7 @@ public partial class PadMenus : Node
         ProcessMode = ProcessModeEnum.Always;
     }
 
-    /// <summary>The controller in use: the last one that sent input while still connected, else the first connected, else -1.</summary>
+    /// <summary>The controller in use: the last one with input, else the first connected, else -1.</summary>
     public static int CurrentDevice()
     {
         Godot.Collections.Array<int> pads = Input.GetConnectedJoypads();
@@ -54,28 +49,21 @@ public partial class PadMenus : Node
         return pads.Contains(s_lastDevice) ? s_lastDevice : pads[0];
     }
 
-    /// <summary>A controller is connected and on, so a key press may be Steam Input's copy of a button press.</summary>
+    /// <summary>Whether a key press may be Steam Input's copy of a button press.</summary>
     public static bool MayMirrorKeys => SettingsStore.Current.Pad.Enabled && Input.GetConnectedJoypads().Count > 0;
 
-    /// <summary>A controller button went down within <see cref="MirrorMs"/> of <paramref name="ms"/> (engine ticks).</summary>
+    /// <summary>Whether a controller button went down within <see cref="MirrorMs"/> of <paramref name="ms"/>.</summary>
     public static bool ButtonPressedNear(ulong ms) =>
         s_buttonAt != 0 && (s_buttonAt > ms ? s_buttonAt - ms : ms - s_buttonAt) <= MirrorMs;
 
-    /// <summary>
-    /// The binding editor is waiting for a control to bind, so controller input is its to read. Its dialogs and
-    /// menus also suspend key capture but must still answer the controller, hence the separate flag.
-    /// </summary>
+    /// <summary>The binding editor is waiting for a control and reads the controller itself.</summary>
     public static bool ListeningForBinding
     {
         get => s_listening && BindingInput.Current?.CaptureSuspended == true;
         set => s_listening = value;
     }
 
-    /// <summary>
-    /// Steam Input can show one controller as two devices that both send every press (the Steam Deck's own pad and
-    /// Steam's virtual one). The device in use therefore changes only when another one sends input while the
-    /// current one stays silent and idle; following every event would flip between the two on each press.
-    /// </summary>
+    /// <summary>Switches device only when the current one is silent. Steam Input can show one pad as two.</summary>
     private static void Adopt(InputEvent @event)
     {
         bool strong = @event is InputEventJoypadButton { Pressed: true } or InputEventJoypadMotion { AxisValue: > 0.5f or < -0.5f };
@@ -121,11 +109,7 @@ public partial class PadMenus : Node
         Key.Enter or Key.KpEnter => "Enter", Key.Escape => "Escape", _ => null,
     };
 
-    /// <summary>
-    /// Steam Input layouts that send keys with the buttons (the Deck's desktop layout: D-pad as arrows, A as Enter,
-    /// B as Escape) would move the menus twice per press. A key that arrives with the same controller press, or
-    /// while that button is held, is dropped here.
-    /// </summary>
+    /// <summary>Drops a key that comes with the same press. Some Steam Input layouts send both.</summary>
     private void DropMirroredKey(InputEventKey key)
     {
         if (_pushing || !SettingsStore.Current.Pad.Enabled || s_lastDevice < 0 || GamepadInput.GameplayActive ||
@@ -140,16 +124,13 @@ public partial class PadMenus : Node
         if (key.Pressed && !key.Echo) _keyAt[name] = now;
     }
 
-    /// <summary>
-    /// The third doubled press switches <see cref="PadMirror"/> on: the menus cope by themselves, but in play the
-    /// same layout also sends mouse clicks, mouse movement and other keys with the controller.
-    /// </summary>
+    /// <summary>The third doubled press turns <see cref="PadMirror"/> on, which also drops copies in play.</summary>
     private void NoteMirror()
     {
         if (++_mirrored == 3) PadMirror.Declare();
     }
 
-    /// <summary>Says once on screen that Steam's keyboard and mouse copies were found and are being ignored.</summary>
+    /// <summary>Says once that Steam's keyboard and mouse copies were found and are ignored.</summary>
     private void OnMirrorDetected()
     {
         ShowNotice("Steam is also sending keyboard and mouse input for the controller. The game ignores it while you play with the controller; a gamepad layout in Steam avoids it.");
@@ -173,7 +154,7 @@ public partial class PadMenus : Node
         {
             return;
         }
-        // Native ui_accept/ui_cancel must never activate the chat or menu behind gameplay.
+        // Godot's ui_accept and ui_cancel must not reach the chat or menu behind the game.
         GetViewport().SetInputAsHandled();
         if (!SettingsStore.Current.Pad.Enabled || GamepadInput.GameplayActive)
         {
@@ -184,7 +165,7 @@ public partial class PadMenus : Node
             @event is InputEventJoypadButton { ButtonIndex: JoyButton.DpadUp or JoyButton.DpadDown or JoyButton.DpadLeft or JoyButton.DpadRight or
                 JoyButton.A or JoyButton.B or JoyButton.Back or JoyButton.Start or JoyButton.LeftShoulder or JoyButton.RightShoulder })
             DispatchMenuInput(@event, Time.GetTicksMsec() / 1000d);
-        // Nested keyboard dispatch changes the viewport's handled flag. Consume the original pad event again.
+        // Sending a key changes the viewport's handled flag. Mark the pad event again.
         GetViewport().SetInputAsHandled();
     }
 
@@ -192,8 +173,7 @@ public partial class PadMenus : Node
     {
         if (_navigationDevice != @event.Device)
         {
-            // Keep one controller in charge of a gesture. A short handover gap also covers virtual
-            // controllers that report a duplicate tap just after the physical controller releases it.
+            // One controller per press. The short gap also covers a virtual controller that repeats a tap late.
             if (_navigation.IsActive || now < _deviceLastInput + .1) return;
             _navigation.Reset();
             _navigationDevice = @event.Device;
@@ -232,10 +212,7 @@ public partial class PadMenus : Node
         return key is null ? null : _navigation.Button(key, button.Pressed, now);
     }
 
-    /// <summary>
-    /// Where a menu key goes: the dialog or popup that has the focus (controller events reach only the main
-    /// window, so its focused control would get them otherwise), else the main window.
-    /// </summary>
+    /// <summary>The dialog or popup with the focus, else the main window, the only one that gets pad events.</summary>
     private Viewport FocusedView()
     {
         Window? focused = null;
@@ -247,7 +224,7 @@ public partial class PadMenus : Node
         return focused ?? GetViewport();
     }
 
-    /// <summary>The shoulder buttons: jump to the column (scroll list) on the left or right.</summary>
+    /// <summary>The shoulder buttons: jump to the column on the left or right.</summary>
     private const string PaneLeft = "PaneLeft", PaneRight = "PaneRight";
 
     private void Navigate(string? key)
@@ -257,25 +234,24 @@ public partial class PadMenus : Node
         Control? focus = view.GuiGetFocusOwner();
         if (key is PaneLeft or PaneRight)
         {
-            // The pages with the "In the light" bar step between its places instead.
+            // On pages with the "In the light" bar they step through the bar.
             if (view == GetViewport() && LightTopBar.Step(key == PaneLeft ? -1 : 1)) return;
             if (focus is not null) PadFocusPanes.Step(focus, key == PaneLeft ? -1 : 1);
             return;
         }
-        // A popup menu takes the keys itself; anything else gets a focused control first.
+        // A popup menu takes the keys itself. Anything else needs a focused control first.
         if (key != "Escape" && focus is null && view is not PopupMenu && FirstFocusable(view) is { } first)
         {
             first.GrabFocus();
             return;
         }
-        // Left or right past the edge of a list goes to the neighbouring list's selected or last used entry, not
-        // to whatever control happens to sit at the same height.
+        // At a list's edge, go to the next list's selected or last used entry, not to what is at the same height.
         if (key is "Left" or "Right" && focus is not null && PadFocusPanes.LeavesPane(focus, key == "Left") &&
             PadFocusPanes.Step(focus, key == "Left" ? -1 : 1))
         {
             return;
         }
-        // A controller cannot type, so left and right leave a text field instead of moving its cursor.
+        // A controller cannot type. Left and right leave a text field.
         if (key is "Left" or "Right" && focus is LineEdit && focus.FindValidFocusNeighbor(key == "Left" ? Side.Left : Side.Right) is { } beside)
         {
             beside.GrabFocus();
@@ -302,10 +278,7 @@ public partial class PadMenus : Node
         if (GamepadInput.GameplayActive) GamepadInput.SuppressHeldButtons();
     }
 
-    /// <summary>
-    /// The first focusable control of the topmost menu: the highest canvas layer wins, then the last-added screen on
-    /// that layer, then the first control of that screen in tree order.
-    /// </summary>
+    /// <summary>The topmost menu's first focusable control: highest layer first, newest screen next.</summary>
     public static Control? FirstFocusable(Node root)
     {
         Control? best = null;
@@ -381,9 +354,9 @@ public partial class PadMenus : Node
         Input.JoyConnectionChanged += OnJoyConnectionChanged;
         PadMirror.Detected += OnMirrorDetected;
         GetViewport().GuiFocusChanged += PadFocusPanes.Remember;
-        // One line per device: a controller listed twice here is being shown to the game as two devices.
+        // One line per device shows a controller that is listed twice.
         foreach (int device in Input.GetConnectedJoypads()) GD.Print("SVM_PAD at start: " + Describe(device));
-        // A controller already plugged in at start gets the prompt too (no connection event comes for it).
+        // No connection event comes for a controller that is already plugged in.
         Callable.From(PromptIfWanted).CallDeferred();
     }
 
@@ -411,7 +384,7 @@ public partial class PadMenus : Node
         if (_noticePanel is not null && _noticePanel.Visible) FitNotice();
     }
 
-    /// <summary>The line shown for a connection change (Reloaded's "Gamepad connected").</summary>
+    /// <summary>The notice for a connection change (Reloaded's "Gamepad connected").</summary>
     public static string NoticeText(bool connected, string name) =>
         connected ? (name.Length > 0 ? "Gamepad connected: " + name : "Gamepad connected") : "Gamepad disconnected";
 
@@ -478,7 +451,7 @@ public partial class PadMenus : Node
         Vector2 viewport = GetViewport().GetVisibleRect().Size;
         float scale = System.Math.Max(1f, System.Math.Min(viewport.X / 1600f, viewport.Y / 900f));
         float width = System.Math.Min(560f, System.Math.Max(1f, (viewport.X - 48f) / scale));
-        // Under the bar at the top of the menus, where no page has a row to press.
+        // Under the top bar, where no page has a row to press.
         float top = System.Math.Max(80f, viewport.Y * .11f);
         float height = _noticePanel!.GetCombinedMinimumSize().Y;
         _noticePanel.Scale = new Vector2(scale, scale);
@@ -488,10 +461,7 @@ public partial class PadMenus : Node
         _noticePanel.OffsetBottom = _noticePanel.OffsetTop + height;
     }
 
-    /// <summary>
-    /// Reloaded's first-run question, asked once: a controller is connected while native controller support is off and
-    /// the player was never asked. Smoke runs never ask.
-    /// </summary>
+    /// <summary>Asks Reloaded's first-run question once, when a controller is connected and support is off.</summary>
     private void PromptIfWanted()
     {
         PadSettings pad = SettingsStore.Current.Pad;

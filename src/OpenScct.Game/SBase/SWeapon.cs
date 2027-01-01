@@ -9,8 +9,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SWeapon: the base of both sides' weapons (spec/equipment/merc-rifle.md rule 26). It owns the view-model
-/// animation channels (their AnimEnd drives the weapon states) and the state dispatch of the weapon functions.
+/// SBase.SWeapon: the base of both sides' weapons (spec/equipment/merc-rifle.md rule 26), with the view-model animation
+/// channels and the state dispatch.
 /// </summary>
 public partial class SWeapon
 {
@@ -47,24 +47,20 @@ public partial class SWeapon
         ResolveClip = (sequence, fallback) => XLevel?.GetService<IViewAnimationSource>()?.Resolve(this, sequence, fallback) ?? fallback,
     };
 
-    /// <summary>The owner's controller as an SPlayerController.</summary>
     public SPlayerController? OwnerPC => (Controller ?? Instigator?.Controller) as SPlayerController;
 
     // ---- shot numbers (fire prediction, spec/net/lag-compensation.md) -------------------------------------------
 
-    /// <summary>
-    /// The owner's client: the number of its last shot sent. The server: the number of the last shot received. Both
-    /// start at 0 with the weapon, and shots travel reliably and in order, so the numbers agree.
-    /// </summary>
+    /// <summary>The last shot sent (owner) or received (server). Shots travel reliably and in order.</summary>
     public int ShotCounter { get; private set; }
 
-    /// <summary>The server, during one client shot: its number when it seeds the spread (0: the random stream).</summary>
+    /// <summary>During one client shot on the server: its number when it seeds the spread, else 0.</summary>
     protected int ActiveShotId { get; private set; }
 
     /// <summary>Owner simulation time for the current reliable shot, distinct from its displayed target time.</summary>
     protected float? ActiveClientShotTime { get; private set; }
 
-    /// <summary>The server, during one client shot: the player whose client already drew the shot's impacts, or null.</summary>
+    /// <summary>During one client shot on the server: the player who already drew its impacts, or null.</summary>
     protected PlayerController? PredictedBy { get; private set; }
 
     private int _unseeded;
@@ -73,10 +69,9 @@ public partial class SWeapon
     protected int NextShotId() => ++ShotCounter;
 
     /// <summary>
-    /// The server, before a client's shot runs: a shot whose number follows the last one seeds the spread with it. A
-    /// skipped number means that shots were lost on the way, or that the client wants to pick its spread: the server
-    /// takes the count over, and this and the next shots use the random stream. A predicted shot's impacts are not sent
-    /// back to its player.
+    /// Before a client's shot runs on the server: the next number in line seeds its spread. A skipped number means lost
+    /// shots or a client picking its spread, so this and the next shots use the random stream. A predicted shot's
+    /// impacts are not sent back to its player.
     /// </summary>
     public void BeginClientShot(int ShotId, bool Predicted, float? TimeStamp = null)
     {
@@ -116,10 +111,7 @@ public partial class SWeapon
         ActiveClientShotTime = null;
     }
 
-    /// <summary>
-    /// Random call <paramref name="Call"/> of a trace: the shot's hashed number when <paramref name="ShotId"/> is set
-    /// (the server's numbered shot or the client's prediction of it), else FRand.
-    /// </summary>
+    /// <summary>A trace's random number: hashed from <paramref name="ShotId"/> when set, else FRand.</summary>
     protected float SpreadRandom(int ShotId, int Aim, uint Side, int Call) =>
         ShotId != 0 ? ShotSpread.Unit(ShotId, Aim, Side, Call) : FRand();
 
@@ -136,7 +128,6 @@ public partial class SWeapon
         }
     }
 
-    /// <summary>AltFire through the current state.</summary>
     public void eventAltFire(float Value)
     {
         if (StateNode is IAltFire s)
@@ -149,10 +140,8 @@ public partial class SWeapon
         }
     }
 
-    /// <summary>Reload through the current state.</summary>
     public bool eventReload() => StateNode is IReload s ? s.Reload(this) : Reload();
 
-    /// <summary>FullReload through the current state.</summary>
     public bool eventFullReload() => StateNode is IFullReload s ? s.FullReload(this) : FullReload();
 
     [Uc("SBase.SWeapon.Fire", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]
@@ -182,10 +171,7 @@ public partial class SWeapon
     {
     }
 
-    /// <summary>
-    /// A sound the owner plays immediately and relays reliably for other listeners.
-    /// Authority-originated calls still reach the owner, who has not predicted those calls.
-    /// </summary>
+    /// <summary>A sound the owner plays at once and relays. Calls from the server still reach the owner.</summary>
     [Uc("SBase.SWeapon.ServerSound", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]
     [PortOf("uc:SBase.SWeapon:ServerSound", Spec = "spec/equipment/merc-rifle.md#network")]
     public virtual void ServerSound(AssetRef MySound, ESoundSlot Slot = ESoundSlot.SLOT_None, int Radius = 0)
@@ -210,8 +196,8 @@ public partial class SWeapon
     private CallAllowance _ownerSounds;
 
     /// <summary>
-    /// The server's side of a remote owner's <see cref="ServerSound"/>: only a sound this weapon makes, at the weapon's
-    /// own radius, so the call cannot play any sound of the game across the map (an OpenSCCT check).
+    /// OpenSCCT: the server plays a remote owner's <see cref="ServerSound"/> only when this weapon makes that sound, at
+    /// its own radius, so the call cannot play any sound across the map.
     /// </summary>
     public void ReceiveOwnerSound(AssetRef sound, bool alreadyHeardByOwner)
     {

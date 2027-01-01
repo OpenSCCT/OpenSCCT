@@ -2,8 +2,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The view effects the map devices set on a player's camera (shaker, explosions). How the native camera turns
-// these values into view motion is camera code (spec/devices/shaker.md rule 4).
+// The view effects map devices set on a player's camera (spec/devices/shaker.md rule 4). The camera code turns them
+// into motion.
 public partial class SPlayerCam
 {
     /// <summary>Pitch tilt: amplitude, speed and fade-out (rotator units).</summary>

@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ZipLineSlow: sliding in the zip slow pose (stick back). Written from
-// spec/movement/zip-line.md (Sliding).
+// State s_ZipLineSlow: sliding in the slow pose, stick back (spec/movement/zip-line.md, Sliding).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ZipLineSlow")]
@@ -20,7 +19,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The slow pose: back to normal above -500 (the end wall wins the same frame), the drop; the slide.</summary>
+        /// <summary>The slow pose goes back to normal above -500. An end wall wins in the same frame.</summary>
         [Uc("SBase.SPlayerController.s_ZipLineSlow.PlayerMove", Sha1 = "58ff8ff55910ca34b2fd3c91c0efdb4147592c14")]
         [PortOf("uc:SBase.SPlayerController:s_ZipLineSlow.PlayerMove", Spec = "spec/movement/zip-line.md#sliding-s_zipline-and-the-speed--slow-children")]
         public override void PlayerMove(SPlayerController self, float DeltaTime)

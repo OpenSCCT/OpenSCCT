@@ -7,10 +7,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Bot profiles page's draft (docs/MENUS.md): the player's library with one profile being edited. A profile is
-/// made for any session, so its kit is chosen with everything allowed. Godot-free: <see cref="BotLibraryPanel"/> draws it.
-/// </summary>
+/// <summary>The Bot profiles page's draft (docs/MENUS.md). Every kit item is allowed. No Godot types.</summary>
 public sealed class BotLibraryModel : BotEditModel
 {
     private static readonly LobbySetup s_everything = new();
@@ -61,7 +58,7 @@ public sealed class BotLibraryModel : BotEditModel
         if (Selected is { } profile) Put(new SavedBotProfile(profile.Title, bot));
     }
 
-    /// <summary>Renames the selected profile. Returns why it keeps its name, or null.</summary>
+    /// <summary>Renames the selected profile. Returns the reason when it cannot, else null.</summary>
     public string? Rename(string text)
     {
         if (Selected is not { } profile) return null;
@@ -72,7 +69,7 @@ public sealed class BotLibraryModel : BotEditModel
         return null;
     }
 
-    /// <summary>Moves the profile to the other side. Its kit and cosmetics belong to the side it leaves.</summary>
+    /// <summary>Moves the profile to the other side. Only its name, skill and style carry over.</summary>
     public void SetSide(byte team)
     {
         BotProfile bot = Bot;
@@ -86,7 +83,7 @@ public sealed class BotLibraryModel : BotEditModel
         if (Selected is { } profile) Add(profile);
     }
 
-    /// <summary>Removes the selected profile; the one after it on its side is selected, else the one before.</summary>
+    /// <summary>Removes the selected profile and selects the next on its side, else the previous.</summary>
     public void Remove()
     {
         if (Selected is not { } profile) return;

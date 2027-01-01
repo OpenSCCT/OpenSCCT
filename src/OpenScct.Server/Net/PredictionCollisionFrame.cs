@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Svm;
@@ -9,6 +10,7 @@ internal sealed class PredictionCollisionFrame
 {
     // A gameplay match has four pawns. Keep headroom for more players and moving bases without an unbounded ring.
     private const int Capacity = 128;
+    private static readonly ActorClasses s_obstacles = new(static a => a is Pawn or Conveyor or Mover);
     private readonly Pose[] _poses = new Pose[Capacity];
     private int _count;
     public bool Complete { get; private set; } = true;
@@ -59,7 +61,9 @@ internal sealed class PredictionCollisionFrame
     public void Capture(Pawn owner)
     {
         Clear(); Complete = Captured = true;
-        var actors = owner.XLevel.Actors;
+        // A base of another class is rare. The whole list is read then, because the order decides what still fits.
+        bool otherBase = owner.Base is { bWorldGeometry: false, bStatic: false } carrier && !s_obstacles.Includes(carrier);
+        IReadOnlyList<Actor> actors = otherBase ? owner.XLevel.Actors : owner.XLevel.ActorsOf(s_obstacles);
         for (int i = 0; i < actors.Count; i++)
         {
             Actor actor = actors[i];

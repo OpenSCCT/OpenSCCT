@@ -27,8 +27,8 @@ public partial class SBombTargetInteraction
     }
 
     /// <summary>
-    /// Multicast (rule 15): the label flag changes and the local player's pawn leaves and re-enters the entry so its
-    /// menu refreshes; the authority does the same for every other touching SBase pawn.
+    /// Switches the entry between planting and removing (multicast, rule 15). Pawns on the spot leave and re-enter it
+    /// so their menus refresh.
     /// </summary>
     [Uc("SBase.SBombTargetInteraction.Update", Sha1 = "3c49e6be57f2c43c464bdbbc931dd08857da52ec")]
     [PortOf("uc:SBase.SBombTargetInteraction:Update", Spec = "spec/objectives/bomb-target.md#rules")]
@@ -72,10 +72,7 @@ public partial class SBombTargetInteraction
         }
     }
 
-    /// <summary>
-    /// Server side of a use (rules 4 and 10): a spy with the modem starts the plant at this spot; a merc removes an
-    /// armed charge (secured, credited) and goes back.
-    /// </summary>
+    /// <summary>Server side of a use (rules 4 and 10): a spy plants, a merc removes an armed charge.</summary>
     [Uc("SBase.SBombTargetInteraction.InitInteract", Sha1 = "ea6c1ad3f4db05a2c2590ee501e55d59ac6215e6")]
     [PortOf("uc:SBase.SBombTargetInteraction:InitInteract", Spec = "spec/objectives/bomb-target.md#rules")]
     protected internal override void InitInteract(SPlayerController Instigator, int SubInteraction)

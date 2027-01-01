@@ -5,11 +5,7 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SGasMask: the gas mask a merc carrying the gadget wears on his head (DEF_Gasmask, spec/equipment/gas-mask.md
-/// rule 6). A simulated proxy whose Instigator is the merc; each machine keeps it on his head bone, where the view draws
-/// it.
-/// </summary>
+/// <summary>SBase.SGasMask: the mask on its Instigator's head bone (spec/equipment/gas-mask.md rule 6).</summary>
 public partial class SGasMask
 {
     /// <summary>On every machine: attached to the Instigator's 'B Head'.</summary>

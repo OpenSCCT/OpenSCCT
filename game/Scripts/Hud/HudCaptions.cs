@@ -9,12 +9,12 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// Sound captions above the bottom of the screen, on a dark backing, or where the HUD editor puts them. An arrow on the
-/// left points to the sound, with up for straight ahead. A double mark on the right means above or below.
+/// Sound captions near the bottom of the screen or where the HUD editor puts them. The arrow points to the sound, with
+/// up for straight ahead. A double mark means above or below.
 /// </summary>
 public sealed class HudCaptions
 {
-    /// <summary>The captions' id in the HUD editor and the start of their items' paths.</summary>
+    /// <summary>The captions' HUD editor id and the start of their item paths.</summary>
     public const string Element = "Captions";
 
     private const float TextHeight = 11f, Bottom = 0.80f;
@@ -32,10 +32,10 @@ public sealed class HudCaptions
     private int _widestAt;
     private float _widest;
 
-    /// <summary>Clock for the lines' lifetimes; real time, as sounds play in real time.</summary>
+    /// <summary>Real time, like the sounds.</summary>
     public Func<double> Clock { get; set; } = () => Time.GetTicksMsec() / 1000d;
 
-    /// <summary>Where the player hears from now, or null for no arrows.</summary>
+    /// <summary>Where the player hears from, or null for no arrows.</summary>
     public Func<Listener?>? Listener { get; set; }
 
     public CaptionFeed Feed { get; } = new();
@@ -46,7 +46,7 @@ public sealed class HudCaptions
             Feed.Add(caption, Clock(), sound.Place);
     }
 
-    /// <summary>Draws the captions with the HUD editor's <paramref name="layout"/>, or in their own place without one.</summary>
+    /// <summary>Draws the captions at <paramref name="layout"/>, or in their normal place without one.</summary>
     public void Draw(MagmaDrawList into, Vector2 screen, WhiteRegion white, HudElementSettings? layout = null)
     {
         ArgumentNullException.ThrowIfNull(into);
@@ -65,7 +65,7 @@ public sealed class HudCaptions
         Draw(into, screen, white, _rows, layout);
     }
 
-    /// <summary>Draws sample captions for the HUD editor, whether captions are on or not.</summary>
+    /// <summary>Draws the HUD editor's sample, even with captions off.</summary>
     public void DrawSample(MagmaDrawList into, Vector2 screen, WhiteRegion white, HudElementSettings? layout, bool arrows)
     {
         ArgumentNullException.ThrowIfNull(into);
@@ -74,10 +74,7 @@ public sealed class HudCaptions
         Draw(into, screen, white, _rows, layout);
     }
 
-    /// <summary>
-    /// The place of the captions before the HUD editor's changes: room for every line at its widest. It does not follow
-    /// the lines shown, so that an edited place stays still.
-    /// </summary>
+    /// <summary>The captions' normal place, sized for all lines at their widest so it never moves.</summary>
     public Rect2 Bounds(Vector2 screen)
     {
         if (UiArt.BodyFont is not { } font) return default;
@@ -115,7 +112,7 @@ public sealed class HudCaptions
         {
             string text = "[" + row.Text + "]";
             float width = Width(font, text, m.Size);
-            // The words stay in the middle; the marks widen the backing on their own side.
+            // The words stay centred. A mark widens the backing on its own side.
             float x = MathF.Round((screen.X - width) * 0.5f);
             float left = x - m.Pad - (row.Direction?.Turn is null ? 0f : m.Row);
             float right = x + width + m.Pad + (row.Direction is { Level: not 0 } ? m.Row : 0f);
@@ -149,7 +146,7 @@ public sealed class HudCaptions
         Shape(into, white, "/Arrow", ink, At(0f, -1f), At(0f, 0.4f), At(-0.75f, 0.85f));
     }
 
-    /// <summary>Two chevrons, up for above and down for below.</summary>
+    /// <summary>Two chevrons: up for above, down for below.</summary>
     private static void Mark(MagmaDrawList into, WhiteRegion white, Vector2 centre, float radius, int level, Color ink)
     {
         Vector2 At(float x, float y) => centre + new Vector2(x, y * -level) * radius;

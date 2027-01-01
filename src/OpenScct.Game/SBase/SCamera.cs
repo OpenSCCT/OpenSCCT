@@ -10,11 +10,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SCamera: a map security camera (distinct from the merc's SCamNetwork ring) that sweeps PatrolAngle either
-/// side of its placed yaw, spots a living spy inside its cone and range, turns to follow him and, once he has been
-/// seen for DetectionDelay seconds, fires its Event (an SAlarm) again every DetectionDelay while he stays in view.
-/// Written from spec/devices/security-camera.md. The authority decides (state code, CheckPresence, the native
-/// tick); LightState and CameraDesiredRotation replicate and every machine turns the head and swaps the LED skin.
+/// SBase.SCamera: a map security camera, not one of the merc's SCamNetwork ring (spec/devices/security-camera.md). It
+/// sweeps, follows a spy it sees and fires its Event every DetectionDelay while they stay in view. The authority
+/// steers. Every machine turns the head from the replicated CameraDesiredRotation.
 /// </summary>
 public partial class SCamera
 {
@@ -23,7 +21,7 @@ public partial class SCamera
 
     public override StateTable GetStateTable() => ClassStates;
 
-    /// <summary>LightState values: chaff-locked (black LED), inactive (black), patrolling (green), alert (red).</summary>
+    /// <summary>LightState values: chaff-locked and inactive (black), patrolling (green), alert (red).</summary>
     public const byte LightLocked = 0;
 
     public const byte LightInactive = 1;
@@ -70,7 +68,7 @@ public partial class SCamera
     [Provenance(ProvenanceKind.Decoded, "game 0x10ab5e5d: SingleLineCheck flags 0x286")]
     public const uint SightTraceFlags = 0x286;
 
-    /// <summary>A spy's DesiredGlassEffect while the camo suit is on (Enhanced): cameras do not see him under Reloaded.</summary>
+    /// <summary>A spy's DesiredGlassEffect with the camo suit on. Cameras do not see them under Reloaded.</summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x1001a560: CMP byte [EBP + 0xab5], 0xff; natives2-events.md rule 6")]
     public const byte CloakedGlass = 255;
 
@@ -92,10 +90,7 @@ public partial class SCamera
         base.Destroyed();
     }
 
-    /// <summary>
-    /// Keeps the placed rotation, the cone cosine, sets the camera 24 uu off the wall behind it and spawns the wall
-    /// mount (bAutoWallSupport), then aims the first sweep PatrolAngle to the positive side.
-    /// </summary>
+    /// <summary>Sets the camera 24 uu off the wall behind it, spawns the mount and aims the first sweep.</summary>
     [Uc("SBase.SCamera.PreBeginPlay", Sha1 = "10cb4600ce43f99b3eb7de6f25983686a218765d")]
     [PortOf("uc:SBase.SCamera:PreBeginPlay", Spec = "spec/devices/security-camera.md#start-up")]
     protected override void PreBeginPlay()
@@ -146,9 +141,8 @@ public partial class SCamera
     public override void SetLockedByChaff(float Length) => base.SetLockedByChaff(StickyNeutralizationTime);
 
     /// <summary>
-    /// Native 1328: the first living spy (in the level's pawn order) the camera has a clear line to, whose pitch and
-    /// yaw from the camera are both within half the cone of the camera's current rotation and who is closer than
-    /// VisibilityMaxDistance. Records him in DetectedPawn and DetectedLocation.
+    /// Native 1328: finds the first living spy in range, in the clear and within half the cone in both pitch and yaw.
+    /// Sets DetectedPawn and DetectedLocation.
     /// </summary>
     [UcNative("ASCamera::execCheckPresence", Exe = 0x10ab5dd0)]
     [PortOf("nat:SBase.SCamera.CheckPresence", Spec = "spec/devices/security-camera.md#detection")]
@@ -201,14 +195,7 @@ public partial class SCamera
         return false;
     }
 
-    /// <summary>
-    /// ASCamera::Tick. Every machine: a changed LightState swaps the LED skin (Skins[1]) and the alarm beep, and
-    /// a locked camera gets its malfunction sparks. The authority steers: an alert camera follows the spy's yaw
-    /// within its sweep and, every DetectionDelay, fires Event while CheckPresence still sees someone, else calms
-    /// down and sweeps back towards the side it is on; a patrolling camera turns at each sweep end; an inactive
-    /// or locked one droops. Every machine then turns the head towards CameraDesiredRotation (yaw at
-    /// RotationVelocity, pitch at 10000 a second, roll at once).
-    /// </summary>
+    /// <summary>ASCamera::Tick: the authority steers, every machine turns the head and shows LightState.</summary>
     [UcNative("ASCamera::Tick", Exe = 0x10ab5fe0)]
     [PortOf("eng:ASCamera::Tick", Spec = "spec/devices/security-camera.md#native-tick")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10ab5fe0 (field offsets from the generated metadata: LightState +0x3b8, LocalLightState +0x3b9, bSomethingIsDetected bit 2 of +0x3bc)")]
@@ -361,7 +348,7 @@ public partial class SCamera
         return SvmMath.Trunc(Math.Clamp(step, -abs, abs));
     }
 
-    /// <summary>Plays the spotted sound and turns the LED red (the state code's and the alert relay's shared body).</summary>
+    /// <summary>Plays the spotted sound and turns the LED red.</summary>
     private void Alert()
     {
         PlaySound(CamDzzz, ESoundSlot.SLOT_Misc, AlertSoundVolume, false, CamSoundRadius, null, true);
@@ -395,9 +382,8 @@ public partial class SCamera
     }
 
     /// <summary>
-    /// The auto state: green LED, a presence check every fCheckPeriode; a Trigger from AlertOnEventFrom raises the
-    /// alarm at once (and fires Event); any other Trigger switches a non-TriggerControl camera off; an UnTrigger
-    /// from AlertOnEventFrom calms it, any other switches it off.
+    /// The auto state: a presence check every fCheckPeriode. A Trigger from AlertOnEventFrom raises the alarm at once.
+    /// Any other switches the camera off, unless it is TriggerControl.
     /// </summary>
     [Uc("SBase.SCamera.s_Patrol")]
     public class s_Patrol : UcActorState
@@ -468,8 +454,8 @@ public partial class SCamera
 
     private void PatrolCode(ref LatentFrame f)
     {
-        // s_Patrol is not simulated in the original. A client's initial state can remain Patrol while
-        // LightState replicates the lock; it must only present that state, never detect or play an alert.
+        // s_Patrol is not simulated. A client can stay in Patrol while LightState carries the lock, so it must never
+        // detect.
         if (Role == ENetRole.ROLE_Authority && CheckPresence() && !bSomethingIsDetected)
         {
             Alert();
@@ -480,7 +466,7 @@ public partial class SCamera
         Sleep(fCheckPeriode);
     }
 
-    /// <summary>Switched off: black LED, head drooping; a Trigger (or a non-TriggerControl UnTrigger) wakes it on the other sweep.</summary>
+    /// <summary>Switched off: black LED, head drooping. A Trigger wakes it on the other sweep.</summary>
     [Uc("SBase.SCamera.s_Inactive")]
     public class s_Inactive : UcActorState
     {
@@ -518,8 +504,8 @@ public partial class SCamera
     }
 
     /// <summary>
-    /// Locked by chaff or a sticky shot: black LED and sparks, the camera explosion sound, a new lock restarts the
-    /// StickyNeutralizationTime timer; the timer wakes it on the other sweep in the remembered state.
+    /// Locked by chaff or a sticky shot. A new lock restarts the StickyNeutralizationTime timer. The camera wakes on
+    /// the other sweep.
     /// </summary>
     [Uc("SBase.SCamera.s_LockedByChaff")]
     public new class s_LockedByChaff : SBasicGamePlayObject.s_LockedByChaff, ISetLockedByChaff

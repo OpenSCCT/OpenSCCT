@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ShortLadder_S_CheckIfOK: the boost climber picks the spot in front of the helper
-// and starts the repositioning. Written from spec/movement/coop.md (short ladder, climber, rule 1).
+// State s_ShortLadder_S_CheckIfOK: the climber picks the spot in front of the helper and starts the repositioning
+// (spec/movement/coop.md, short ladder, climber, rule 1).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ShortLadder_S_CheckIfOK")]
@@ -21,10 +21,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>
-        /// The spot 70.5 in front of the helper at the climber's own height (27.5 higher when crouched), facing the
-        /// helper; the repositioning, then s_ShortLadder_S_GotoPos.
-        /// </summary>
+        /// <summary>Repositions 70.5 uu in front of the helper, then s_ShortLadder_S_GotoPos.</summary>
         [Uc("SBase.SPlayerController.s_ShortLadder_S_CheckIfOK.PlayerMove", Sha1 = "90660259051cb0589b780f3e75394d455c582270")]
         [PortOf("uc:SBase.SPlayerController:s_ShortLadder_S_CheckIfOK.PlayerMove", Spec = "spec/movement/coop.md#short-ladder-climber")]
         public override void PlayerMove(SPlayerController self, float DeltaTime)

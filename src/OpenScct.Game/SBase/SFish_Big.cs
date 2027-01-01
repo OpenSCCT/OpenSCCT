@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SFish_Big: a big fish (sharks, mantas, dolphins) that swims in smooth curves: inside its box it always turns
-/// by an eased yaw rate (0 while swimming straight) and eases its speed towards the wanted one (spec/devices/fish.md).
+/// SBase.SFish_Big: a big fish (sharks, mantas, dolphins) that eases its speed and yaw rate into smooth curves
+/// (spec/devices/fish.md).
 /// </summary>
 public partial class SFish_Big
 {

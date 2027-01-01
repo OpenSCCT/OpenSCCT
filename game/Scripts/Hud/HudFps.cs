@@ -7,9 +7,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>
-/// Frame-rate, frame-time and recent frame pacing telemetry, sampled even when its readout is hidden.
-/// </summary>
+/// <summary>Frame rate and frame times. Sampled even when the readout is hidden.</summary>
 public sealed class HudFps
 {
     [Provenance(ProvenanceKind.Decoded, "spec/native/reloaded-features-from-code.md rule 19: 5 s, at most 2048 frames")]
@@ -56,7 +54,7 @@ public sealed class HudFps
     public Rect2 EditorBaseBounds { get; private set; }
     public Rect2 EditorBounds { get; private set; }
 
-    /// <summary>The last readout: frames a second now, of the slowest 1 % and of the fastest 1 %.</summary>
+    /// <summary>Frames a second: now, of the slowest 1 % and of the fastest 1 %.</summary>
     public (float Now, float Low, float High) Rates { get; private set; }
     public float AverageFps { get; private set; }
     public float PeakFrameTimeMs { get; private set; }
@@ -99,7 +97,7 @@ public sealed class HudFps
         if (FrameTimeMs > Settings.FrameTimeThresholdMs)
             _issueRemaining = Math.Max(0f, Settings.IssueHoldSeconds);
 
-        // Keep peaks, not averages, so short hitches survive decimation to the graph's pixel width.
+        // Keep peaks, not averages. Short hitches then stay visible in the graph.
         _clock += dt;
         _bucketElapsed += dt;
         _bucketPeak = Math.Max(_bucketPeak, FrameTimeMs);
@@ -127,7 +125,7 @@ public sealed class HudFps
 
     private float _last;
 
-    /// <summary>Works out <see cref="Rates"/> from the frames kept.</summary>
+    /// <summary>Calculates <see cref="Rates"/> from the stored frames.</summary>
     public void Measure()
     {
         if (_count == 0)
@@ -191,7 +189,7 @@ public sealed class HudFps
         if (Settings.ShowPeakFrameTime)
             extra += (extra.Length == 0 ? "" : "  ") + string.Create(CultureInfo.InvariantCulture, $"peak {PeakFrameTimeMs:0.0} ms");
         bool graph = Settings.Graph != "Off" && _white.HasValue;
-        // Size from the selected readouts, reserving ordinary numeric ranges so live digits cannot move the panel.
+        // Sized for the widest normal numbers so changing digits do not move the panel.
         string mainTemplate = Settings.ShowFrameTime ? "9999 fps  999.9 ms" : "9999 fps";
         string percentilesTemplate = Settings.ShowPercentiles ? "1% low 9999  1% high 9999" : "";
         string extraTemplate = Settings.ShowAverage ? "avg 9999 fps" : "";
@@ -226,7 +224,7 @@ public sealed class HudFps
         {
             float seconds = Math.Clamp(Settings.GraphSeconds, 2f, 30f);
             float maximum = FillGraph(seconds);
-            // A minimum scale keeps small frame-time changes honest; larger hitches expand the scale.
+            // A minimum scale keeps small changes small. Larger hitches extend it.
             maximum = Math.Max(Math.Max(16.7f, Settings.FrameTimeThresholdMs), maximum);
             Rect2 graphRect = new(padding, graphY, width - padding * 2f, graphHeight);
             DrawList.Items.Add(white.Quad("Fps/Graph/Background", graphRect.Position, graphRect.Size, new Color(0f, 0f, 0f, 0.3f)));

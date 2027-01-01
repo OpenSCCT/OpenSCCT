@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController split jump and Vandamme states: s_PreSplitJump (the split hold until the push), s_SplitJump
-// (the push off the first wall), VandammeBegin, Vandamme, VandammeWaitForWeapon and VandammeWeapon (braced between
-// two walls). Written from spec/movement/wall-jump-split-vandamme.md (split jump, Vandamme).
+// The split jump (s_PreSplitJump, s_SplitJump) and the Vandamme states, braced between two walls
+// (spec/movement/wall-jump-split-vandamme.md).
 public partial class SPlayerController
 {
     public interface IImpulsionSplit
@@ -36,9 +35,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The split jump start in the air (s_PlayerJump.PlayerMove): a side wall (not facing it within 0.707) gives the wall
-    /// direction to the server, the split hold toward that side with the pawn turned along the wall, and
-    /// s_PreSplitJump; a wall within the 0.1 dead band of straight ahead or behind does nothing more.
+    /// Starts the split jump off a side wall: sends the wall direction to the server and turns the pawn along the wall.
+    /// A wall within the 0.1 dead band of straight ahead or behind does nothing more.
     /// </summary>
     [PortOf("uc:SBase.SPlayerController:s_PlayerJump.PlayerMove", Spec = "spec/movement/wall-jump-split-vandamme.md#split-jump")]
     internal void SplitJumpOffWall(SBasePawn pawn, FVector x)
@@ -85,13 +83,13 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>Object.PackLW: <paramref name="Packed"/> with its low 16 bits replaced by <paramref name="LowWord"/>'s.</summary>
+    /// <summary>Object.PackLW: <paramref name="Packed"/> with its low 16 bits replaced.</summary>
     [UcNative("UObject::execPackLW")]
     [PortOf("nat:Core.Object.PackLW", Spec = "spec/movement/wall-jump-split-vandamme.md#vandamme")]
     [Provenance(ProvenanceKind.Estimated, "Object native 439 is not decoded; read as the low word replaced")]
     public static int PackLW(int Packed, int LowWord) => (int)(((uint)Packed & 0xFFFF0000u) | ((uint)LowWord & 0xFFFFu));
 
-    /// <summary>Object.PackHW: <paramref name="Packed"/> with its high 16 bits replaced by <paramref name="HighWord"/>'s low 16 bits.</summary>
+    /// <summary>Object.PackHW: <paramref name="Packed"/> with its high 16 bits replaced.</summary>
     [UcNative("UObject::execPackHW")]
     [PortOf("nat:Core.Object.PackHW", Spec = "spec/movement/wall-jump-split-vandamme.md#vandamme")]
     [Provenance(ProvenanceKind.Estimated, "Object native 440 is not decoded; read as the high word replaced")]
@@ -168,7 +166,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>After the push: a second wall facing the first one braces the spy between them (Vandamme).</summary>
+        /// <summary>After the push: a second wall facing the first braces the spy between them (Vandamme).</summary>
         [Uc("SBase.SPlayerController.s_SplitJump.PlayerMove", Sha1 = "9afe584a748bbf8b03f57504e785a95a4031333e")]
         [PortOf("uc:SBase.SPlayerController:s_SplitJump.PlayerMove", Spec = "spec/movement/wall-jump-split-vandamme.md#split-jump")]
         public override void PlayerMove(SPlayerController self, float DeltaTime)

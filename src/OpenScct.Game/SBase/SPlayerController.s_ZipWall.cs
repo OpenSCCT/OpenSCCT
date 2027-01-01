@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ZipWall: the zip line ends at a wall; the hit clip, then the fall. Written from
-// spec/movement/zip-line.md (Wall at the end).
+// State s_ZipWall: the zip line ends at a wall, the hit clip, then the fall (spec/movement/zip-line.md, Wall at the
+// end).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ZipWall")]

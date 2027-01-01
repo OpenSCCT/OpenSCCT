@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ShortLadder_S_GotoPos: the boost climber walks to the helper; reaching the spot or
-// bumping into the helper asks the server to start the boost. Written from spec/movement/coop.md (short ladder,
-// climber, rules 2 and 3).
+// State s_ShortLadder_S_GotoPos: the climber walks to the helper, then asks the server to start the boost
+// (spec/movement/coop.md, short ladder, climber, rules 2 and 3).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ShortLadder_S_GotoPos")]
@@ -52,7 +51,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>No jump; the helper no longer ready ends the approach; the crouch zones; the view.</summary>
+        /// <summary>No jump. Gives up the approach when the helper is no longer ready.</summary>
         [Uc("SBase.SPlayerController.s_ShortLadder_S_GotoPos.PlayerMove", Sha1 = "ad9260d9bf7c5499d6c8a03a85370edb5af78aaf")]
         [PortOf("uc:SBase.SPlayerController:s_ShortLadder_S_GotoPos.PlayerMove", Spec = "spec/movement/coop.md#short-ladder-climber")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)

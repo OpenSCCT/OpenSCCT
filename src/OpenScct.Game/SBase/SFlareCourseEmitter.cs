@@ -4,8 +4,7 @@ namespace OpenScct.Game.SBase;
 
 /// <summary>
 /// SBase.SFlareCourseEmitter: the burning trail of a flare in flight (spec/equipment/flare.md rule 2). Each drawing
-/// machine spawns its own on its flare and it rides the flare (a small steady light, radius 6) until the flare
-/// catches or its 5 s life ends.
+/// machine spawns its own.
 /// </summary>
 public partial class SFlareCourseEmitter
 {

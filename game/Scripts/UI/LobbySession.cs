@@ -6,14 +6,9 @@ using OpenScctGame.Hud;
 
 namespace OpenScctGame.UI;
 
-/// <summary>A player in the lobby.</summary>
 public sealed record LobbyPlayer(string Name, HudSide Side, bool Ready, bool IsLocal, bool IsBot);
 
-/// <summary>
-/// The lobby of a match before it starts: who is in, on which side, and who is ready. The host starts the match.
-/// A networked lobby comes from the play entry (<see cref="IPlayEntry.CreateLobby"/>); otherwise the front end
-/// uses <see cref="LocalLobby"/>.
-/// </summary>
+/// <summary>The lobby of a match before it starts. Offline it is a <see cref="LocalLobby"/>.</summary>
 public interface ILobbySession
 {
     bool IsHost { get; }
@@ -25,7 +20,7 @@ public interface ILobbySession
     /// <summary>A line about the session (address, waiting for the host...).</summary>
     string Status { get; }
 
-    /// <summary>True when the host may start: every human player ready and both sides filled.</summary>
+    /// <summary>Whether the host may start: every human player is ready and both sides are filled.</summary>
     bool CanStart { get; }
 
     /// <summary>Raised when the list or the status changes.</summary>
@@ -45,15 +40,10 @@ public interface ILobbySession
 /// <summary>A line of the lobby's message box: chat with its sender, or a system line.</summary>
 public sealed record LobbyMessage(string Text, string? Sender, HudSide? Side, bool TeamOnly, bool Hacked = false);
 
-/// <summary>A player as an online lobby lists it: the base line, its id, ping, host mark and whether it has the map.</summary>
 public sealed record OnlineLobbyPlayer(int Id, string Name, HudSide? Side, bool Ready, bool IsLocal, bool IsHost, int PingMs, string MapNote,
     bool TeamVoiceOnly = false, bool IsBot = false, bool IsVerified = false, int Rank = 0, bool VoiceBanned = false);
 
-/// <summary>
-/// An online lobby (docs/ONLINE.md): on top of the sides and ready flags, the server and its setup (map, mode and the
-/// match creation page's values, which the host or an admin may change), spectators, pings, the map check, chat and
-/// system lines, kicking, and the launch countdown.
-/// </summary>
+/// <summary>An online lobby (docs/ONLINE.md). The host or an admin may change the setup.</summary>
 public interface IOnlineLobbySession : ILobbySession
 {
     OpenScct.Net.Scoreboards.RoundScoreboard? LastScoreboard => null;
@@ -62,16 +52,16 @@ public interface IOnlineLobbySession : ILobbySession
     string DemoRecordingStatus => string.Empty;
     void SetRecordDemos(bool enabled) { }
 
-    /// <summary>The host's customized bots, or null when the server is from before them.</summary>
+    /// <summary>The host's customized bots, or null when the server is too old to send them.</summary>
     OpenScct.Server.Online.BotLineup? BotLineup => null;
 
-    /// <summary>The host or an admin, in the lobby: new customized bots, for everyone at once.</summary>
+    /// <summary>Sets the customized bots for everyone at once. Host or admin only, in the lobby.</summary>
     void SetBotLineup(OpenScct.Server.Online.BotLineup lineup) { }
 
-    /// <summary>The host's "Keep my rules" and map playlist, or null on a dedicated server and on a host from before them.</summary>
+    /// <summary>The host's "Keep my rules" and map playlist. Null on a dedicated or older server.</summary>
     OpenScct.Server.Online.SessionPlan? Plan => null;
 
-    /// <summary>What the playlist has after this match, or null.</summary>
+    /// <summary>The playlist's entry after this match, or null.</summary>
     OpenScct.Server.Online.PlaylistEntry? NextInPlaylist => null;
 
     void SetPlan(OpenScct.Server.Online.SessionPlan plan) { }
@@ -82,16 +72,16 @@ public interface IOnlineLobbySession : ILobbySession
     /// <summary>The match the lobby sets up.</summary>
     OpenScct.Server.Online.LobbySetup Setup { get; }
 
-    /// <summary>The local player may change the setup.</summary>
+    /// <summary>Whether the local player may change the setup.</summary>
     bool CanControl { get; }
 
-    /// <summary>The local player may launch once everyone is ready; dedicated players do not need setup permissions.</summary>
+    /// <summary>Whether the local player may launch once all are ready. Needs no right to change the setup.</summary>
     bool CanLaunch => CanControl;
 
-    /// <summary>Only a host or authenticated admin may moderate other players.</summary>
+    /// <summary>Whether the local player may moderate others: the host or a logged-in admin.</summary>
     bool CanModerate => IsHost;
 
-    /// <summary>A checked, matching local map is required before becoming ready.</summary>
+    /// <summary>Whether the local map was checked and matches, which is required to be ready.</summary>
     bool HasReadyMap => true;
 
     /// <summary>Seconds left of the launch countdown, or 0.</summary>
@@ -108,14 +98,14 @@ public interface IOnlineLobbySession : ILobbySession
 
     void ApplySetup(OpenScct.Server.Online.LobbySetup setup);
 
-    /// <summary>The map settings' values for a map and mode (what the setup panel resets to when either changes).</summary>
+    /// <summary>A map's values for a mode, which the setup resets to when either changes.</summary>
     OpenScct.Server.Online.LobbySetup DefaultsFor(string map, OpenScct.Core.EGameMode mode);
 
     void Chat(string text, bool teamOnly);
 
     void Kick(int playerId);
 
-    /// <summary>Bans a player from the server (his account, install id and address) and kicks him.</summary>
+    /// <summary>Kicks a player and bans the account, install id and address.</summary>
     void Ban(int playerId);
 
     /// <summary>Bans a player from voice chat for the visit, or lifts it.</summary>
@@ -124,10 +114,10 @@ public interface IOnlineLobbySession : ILobbySession
     /// <summary>A map's settings (its modes and their values), for the Session Parameters rows.</summary>
     OpenScct.Game.SBase.USMapSettings? MapSettings(string map);
 
-    /// <summary>The server is preparing bots for this map before the match starts.</summary>
+    /// <summary>Whether the server is preparing bots for this map.</summary>
     bool PreparingBots => false;
 
-    /// <summary>The host's launch is preparing bots or counting down (the host's page button cancels it).</summary>
+    /// <summary>Whether the launch is preparing bots or counting down. The host can cancel it.</summary>
     bool Launching { get; }
 
     // ---- voice (spec/game/lobby-and-match-creation.md rules 16, 21 and 22) ----
@@ -137,7 +127,7 @@ public interface IOnlineLobbySession : ILobbySession
 
     void SetTeamVoiceOnly(bool only);
 
-    /// <summary>Sends the saved Armoury looks (as shared with others) to the server, worn from the next round.</summary>
+    /// <summary>Sends the saved Armoury looks to the server. They are worn from the next round.</summary>
     void SendLook();
 
     /// <summary>The local player's volume for another player's voice, 0 to 2.</summary>
@@ -149,10 +139,10 @@ public interface IOnlineLobbySession : ILobbySession
 
     void SetVoiceMuted(string playerName, bool muted);
 
-    /// <summary>Whether a player's voice is heard now (the local player: whether he transmits).</summary>
+    /// <summary>Whether a player's voice is heard now. For the local player, whether it is transmitted.</summary>
     bool Speaking(string playerName);
 
-    /// <summary>A line about the local microphone (level, transmitting or silent, push to talk or activation).</summary>
+    /// <summary>A line about the local microphone.</summary>
     string MicrophoneLine { get; }
 
     // ---- the setup's map, when the local player lacks it (docs/ONLINE.md "Missing maps") ----
@@ -160,25 +150,21 @@ public interface IOnlineLobbySession : ILobbySession
     /// <summary>What to show about fetching the setup's map, or null when there is nothing to show.</summary>
     LobbyMapFetch? MapFetch { get; }
 
-    /// <summary>Downloads and prepares the setup's map from where the host got it.</summary>
+    /// <summary>Downloads and prepares the setup's map from the host's source.</summary>
     void StartMapFetch();
 
     void CancelMapFetch();
 
-    /// <summary>Called every frame by the screen: once a fetch is done, the map list is read again and the map checked.</summary>
+    /// <summary>Reloads the map list and checks the map once a download is done. Call every frame.</summary>
     void UpdateMapFetch();
 }
 
-/// <summary>
-/// The lobby's line about the setup's map when the local player lacks it: the text, whether Download can be pressed,
-/// whether a fetch runs (Stop then) and how far it is, and whether the text is a problem.
-/// </summary>
+/// <summary>The lobby's line about a map the local player lacks.</summary>
+/// <param name="CanStart">Whether Download can be pressed.</param>
+/// <param name="Running">Whether a download runs. The button is then Stop.</param>
 public sealed record LobbyMapFetch(string Text, bool CanStart, bool Running, double Fraction, bool Problem);
 
-/// <summary>
-/// The lobby of an offline or locally hosted match: the local player and bots that fill the sides, two a side for
-/// the slice's 2v2.
-/// </summary>
+/// <summary>The lobby of an offline or locally hosted match: the player and bots in a 2v2.</summary>
 public sealed class LocalLobby : ILobbySession
 {
     public const int PerSide = 2;

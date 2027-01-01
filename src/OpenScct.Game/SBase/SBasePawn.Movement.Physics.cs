@@ -5,8 +5,8 @@ using OpenScct.Physics.Movement;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SBasePawn as the SCCT natives see it (docs/PHYSICS.md, pawn movement API): every field the physics reads and
-// writes is this pawn's own field, handed out by reference, and the class defaults come from the default object.
+// The pawn as the SCCT natives see it (docs/PHYSICS.md, pawn movement API). The physics works on the pawn's own fields
+// by reference.
 public partial class SBasePawn : ISBasePawnPhysics
 {
     private PawnRootMotion? _rootMotion;

@@ -12,14 +12,10 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController weapon and gadget input: the fire and alternate fire keys, the rate of fire, the pad-up
-// torch and laser, the goggles and the scope keys, the gadget keys and the wheel, the muzzle clearance test, the
-// temporary laser cut, the rumbles, and the gadget, energy and cloak parts of PlayerTick. Written from
-// spec/equipment/merc-rifle.md, spy-shocker.md, grenade-throw.md, inventory-selection.md, merc-flashlight.md,
-// merc-laser.md, vision-goggles.md, merc-scope.md and spy-energy.md.
-//
-// Each exec function asks the current state first (its interface), then the state's metadata (ignores, an empty
-// override, or a shared body ported here), then runs the class version.
+// Weapon and gadget input. Specs in spec/equipment/: merc-rifle.md, spy-shocker.md, grenade-throw.md,
+// inventory-selection.md, merc-flashlight.md, merc-laser.md, vision-goggles.md, merc-scope.md, spy-energy.md.
+// Each exec function asks the current state first (its interface), then the state's metadata, then runs the class
+// version.
 public partial class SPlayerController
 {
     private static readonly Name CNAME_s_ElbowShocking = new("s_ElbowShocking");
@@ -30,7 +26,7 @@ public partial class SPlayerController
     private static readonly ClassRef CREF_SGadTorche = new("SBase.SGadTorche");
     private static readonly ClassRef CREF_SGadTorcheLaser = new("SBase.SGadTorcheLaser");
 
-    /// <summary>The shared body of the walking states' GadgetQuickChoice (spy quick launch, grenade-throw.md rule 5).</summary>
+    /// <summary>The walking states' GadgetQuickChoice (spy quick launch, grenade-throw.md rule 5).</summary>
     private const string Sha1MarioQuickChoice = "f646de2e2ab9c9bb7d531ba40c00ba60a3960ba9";
 
     /// <summary>The shared body of the weapon states' SwitchLaser (spy-shocker.md rule 6).</summary>
@@ -125,7 +121,6 @@ public partial class SPlayerController
     private bool StateRunsGlobal(string function, out string? sha1) =>
         CombatStateEvents.Lookup(this, function, out sha1) == CombatStateEvents.StateFunction.Global;
 
-    /// <summary>The Fire key (exec).</summary>
     public void eventFire(float F)
     {
         if (StateNode is IFire s)
@@ -282,8 +277,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The laser key (exec SwitchLaser): only the weapon states toggle the spy laser. A merc's laser key toggles his
-    /// laser sight as the Action 1 key does (GadLaserSwitch, merc-laser.md rule 1a).
+    /// The laser key (exec SwitchLaser). A merc's works like Action 1 (GadLaserSwitch, merc-laser.md rule 1a). Only the
+    /// weapon states toggle the spy's.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition: the original's SwitchLaser only reaches the spy pistol, so a merc's Laser key did nothing")]
     public void eventSwitchLaser()
@@ -320,10 +315,7 @@ public partial class SPlayerController
 
     // ---- class versions ----------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The Fire key (merc-rifle.md rule 1): refused in inventory mode, with frozen input, shocked or in weapon transit;
-    /// drops a carried pickup, then fires the drawn weapon.
-    /// </summary>
+    /// <summary>The Fire key (merc-rifle.md rule 1). Drops a carried pickup, then fires the drawn weapon.</summary>
     [Uc("SBase.SPlayerController.Fire", Sha1 = "09974fb120c6d63ba205fb3c312149e4ea7b7569")]
     [PortOf("uc:SBase.SPlayerController:Fire", Spec = "spec/equipment/merc-rifle.md#rules")]
     [PortOf("uc:SBase.SPlayerController:Fire", Spec = "spec/equipment/spy-shocker.md#rules")]
@@ -342,9 +334,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The alternate fire key (grenade-throw.md rule 1, inventory-selection.md rule 8): a grenade starts the charged
-    /// throw (or clicks when empty), the taser fires from the idle rifle, any other gadget is used at full value when
-    /// the muzzle is clear.
+    /// The alternate fire key (grenade-throw.md rule 1, inventory-selection.md rule 8). A grenade starts the charged
+    /// throw. The other gadgets are used at once.
     /// </summary>
     [Uc("SBase.SPlayerController.AltFire", Sha1 = "7325c791da8d97a20de38bd1f48bf892bb155c64")]
     [PortOf("uc:SBase.SPlayerController:AltFire", Spec = "spec/equipment/grenade-throw.md#rules")]
@@ -388,9 +379,8 @@ public partial class SPlayerController
 
                 break;
             case SGadBomb modem when PawnInventory.IsPs2Modem(modem):
-                // This source gadget deliberately traces a nearby wall to
-                // place a device. The PC weapon-muzzle clearance gate would
-                // reject the valid placement surface before its native check.
+                // This gadget needs a nearby wall to place a device. The muzzle clearance test would reject a valid
+                // one.
                 if (modem.CanUseGadget()) modem.Use(1f);
                 break;
             case { } gadget:
@@ -408,8 +398,8 @@ public partial class SPlayerController
         pawn is SPawnAttaque { MyWeapon: SWeaponAttaque, SelectedGadget: SGadGrenLauncher };
 
     /// <summary>
-    /// A scripted turn (test pilots, tools): the view, and for a merc also the aim, since his mouse moves the aim and the
-    /// view is set to it every frame (input-and-rotation.md, UpdateRotationAttaquant_Mouse).
+    /// A scripted turn (test pilots, tools). A merc's aim must turn too: their view is set to it every frame
+    /// (input-and-rotation.md, UpdateRotationAttaquant_Mouse).
     /// </summary>
     public void SetViewRotation(FRotator View)
     {
@@ -422,9 +412,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The reload and rate-of-fire buttons of weapon walking (merc-rifle.md rules 16 and 17), read every frame after
-    /// the Use edge: a held reload button reloads unless the weapon is already reloading; the rate-of-fire button
-    /// switches once per press (bChangeROF is the edge), and both are ignored in inventory mode.
+    /// The reload and rate-of-fire buttons (merc-rifle.md rules 16 and 17), read every frame after the Use edge. Held
+    /// reload repeats. The rate of fire switches once per press (bChangeROF).
     /// </summary>
     [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingWeapon.PlayerMove", Spec = "spec/equipment/merc-rifle.md#rules")]
     internal void WeaponWalkingButtons(SBasePawn pawn)
@@ -448,7 +437,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>The rate-of-fire key (merc-rifle.md rule 16): not in inventory mode, with frozen input or shocked.</summary>
+    /// <summary>The rate-of-fire key (merc-rifle.md rule 16). Not in inventory mode, frozen or shocked.</summary>
     [Uc("SBase.SPlayerController.SwitchROF", Sha1 = "335895574b98f28a93d81cae7982461e9131abf9")]
     [PortOf("uc:SBase.SPlayerController:SwitchROF", Spec = "spec/equipment/merc-rifle.md#rules")]
     public void SwitchROF()
@@ -462,9 +451,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The muzzle clearance test (merc-rifle.md rule 3, spy-shocker.md rule 8): a merc fires when the 18 uu segment
-    /// 56 to 38 uu behind the FX bone is clear; a spy when the segment from the FX bone back 40 uu (walking) or 0.9 of
-    /// its distance to the pawn is clear.
+    /// The muzzle clearance test (merc-rifle.md rule 3, spy-shocker.md rule 8): a merc needs 56 to 38 uu behind the FX
+    /// bone clear, a spy the 40 uu (walking) or 0.9 of the distance to the pawn.
     /// </summary>
     [Uc("SBase.SPlayerController.CheckIfCanFire", Sha1 = "9bcfec694220a5609b98de5bda9915e09aa2856d")]
     [PortOf("uc:SBase.SPlayerController:CheckIfCanFire", Spec = "spec/equipment/merc-rifle.md#rules")]
@@ -496,10 +484,7 @@ public partial class SPlayerController
         return !world.LineCheck(out _, pawn, end, start, FVector.Zero, ETraceFlags.TRACE_AllColliding);
     }
 
-    /// <summary>
-    /// The laser key (merc-laser.md rule 1): the torch key's guards; the reticle flag from the spy pad-up gadget; then
-    /// the pad-up switch to the laser.
-    /// </summary>
+    /// <summary>The laser key (merc-laser.md rule 1), with the torch key's guards.</summary>
     [Uc("SBase.SPlayerController.GadLaserSwitch", Sha1 = "d8711baa2defb0192fcc45c77e0abcc4796c75e8")]
     [PortOf("uc:SBase.SPlayerController:GadLaserSwitch", Spec = "spec/equipment/merc-laser.md#rules")]
     public void GadLaserSwitch()
@@ -548,11 +533,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The goggle keys (vision-goggles.md rule 2): refused when paused, shocked, with frozen input or for a withheld
-    /// mode; the cycle key's shortcuts when only one mode is available; refused with message 7 while the HUD is
-    /// perturbed, snowed or jammed.
-    /// </summary>
+    /// <summary>The goggle keys (vision-goggles.md rule 2). Refused with message 7 with a disturbed HUD.</summary>
     [Uc("SBase.SPlayerController.SwitchHeadset", Sha1 = "e042d01279ac101fb5f0e320ab54b99ebbdb614a")]
     [PortOf("uc:SBase.SPlayerController:SwitchHeadset", Spec = "spec/equipment/vision-goggles.md#rules")]
     public void SwitchHeadset(int i)
@@ -594,7 +575,7 @@ public partial class SPlayerController
 
         if (IsHudPerturbed || myHUD is SHud { bNeigeDisp: true } || bJammered)
         {
-            CombatFx.Notify(this, CombatFx.LocalMessage, K.VisionMessageTime, K.MsgVisionRefused);
+            (myHUD as SHud)?.AddHudNumberMessageToStack(K.MsgVisionRefused, (int)K.VisionMessageTime);
             return;
         }
 
@@ -605,9 +586,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The scope key (merc-scope.md rule 1): with the goggle clip idle, a state that allows it, not shocked and live
-    /// input, a merc whose rifle is idle and can snipe enters s_Binoculars_Def; pressed again it asks to leave. A spy
-    /// with the pistol out only asks to holster (spy-shocker.md rule 5); a holstered spy takes the binoculars (spy-binoculars.md).
+    /// The scope key (merc-scope.md rule 1). Pressed again it asks to leave. A spy with the pistol out holsters it
+    /// (spy-shocker.md rule 5), otherwise takes the binoculars (spy-binoculars.md).
     /// </summary>
     [Uc("SBase.SPlayerController.SwitchBinocularVision", Sha1 = "6b58b59f0fe370d208093723d05ac1c7cb5f9802")]
     [PortOf("uc:SBase.SPlayerController:SwitchBinocularVision", Spec = "spec/equipment/merc-scope.md#rules")]
@@ -663,16 +643,15 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The unarmed walking states' quick gadget (grenade-throw.md rule 5): a grenade with charges asks the walking
-    /// state for the quick throw; the cloak toggles. OpenSCCT: a crouched spy throws crouched, also under a low ceiling.
+    /// The unarmed walking states' quick gadget (grenade-throw.md rule 5). OpenSCCT: a crouched spy throws crouched,
+    /// also under a low ceiling.
     /// </summary>
     [Uc("SBase.SPlayerController.s_PlayerWalkingMario.GadgetQuickChoice", Sha1 = "f646de2e2ab9c9bb7d531ba40c00ba60a3960ba9")]
     [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.GadgetQuickChoice", Spec = "spec/equipment/grenade-throw.md#rules")]
     public void MarioGadgetQuickChoice(int i)
     {
-        // Retail's secondary mouse alias is a slot-two quick throw while unarmed.
-        // The PS2 modem is selected separately, so preserve it and run the same
-        // placement input used with the weapon drawn instead of selecting a grenade.
+        // The secondary mouse key throws slot two while unarmed. A selected PS2 modem is placed instead, as with the
+        // weapon drawn.
         if (i == 1 && SBPawn?.SelectedGadget is SGadBomb modem && PawnInventory.IsPs2Modem(modem))
         {
             eventAltFire(0f);
@@ -716,10 +695,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The notify of the quick throw clip (grenade-throw.md rule 6): a spy with a quick-launchable grenade uncloaks
-    /// over 2 s and throws at the feet.
-    /// </summary>
+    /// <summary>The quick throw clip's notify (grenade-throw.md rule 6): uncloaks and throws at the feet.</summary>
     [Uc("SBase.SPlayerController.RealGadgetQuickLaunch", Sha1 = "57b63a0a9df9113b27e88fc6956a3cb58e306532")]
     [PortOf("uc:SBase.SPlayerController:RealGadgetQuickLaunch", Spec = "spec/equipment/grenade-throw.md#rules")]
     public void RealGadgetQuickLaunch()
@@ -771,10 +747,7 @@ public partial class SPlayerController
         eventAltFire(0f);
     }
 
-    /// <summary>
-    /// A gadget key (inventory-selection.md rule 4): slots 0 to 3, refused while knocked down; the selection goes to
-    /// slot num and is loaded.
-    /// </summary>
+    /// <summary>A gadget key (inventory-selection.md rule 4), slots 0 to 3. Refused while knocked down.</summary>
     [Uc("SBase.SPlayerController.SelectGadget", Sha1 = "746de0597985dad6f82289be3c967cbe2a281deb")]
     [PortOf("uc:SBase.SPlayerController:SelectGadget", Spec = "spec/equipment/inventory-selection.md#rules")]
     public void SelectGadget(int num)
@@ -787,7 +760,7 @@ public partial class SPlayerController
         PawnInventory.SelectSlot(pawn, num);
     }
 
-    /// <summary>The wheel (inventory-selection.md rule 7): the next gadget with the default mouse setting, else run.</summary>
+    /// <summary>The wheel (inventory-selection.md rule 7): the next gadget, or run by mouse setting.</summary>
     [Uc("SBase.SPlayerController.WheelUp", Sha1 = "26c19afa3bf27e4f9ca49bf2b0cb9c657183ae27")]
     [PortOf("uc:SBase.SPlayerController:WheelUp", Spec = "spec/equipment/inventory-selection.md#rules")]
     public void WheelUp()
@@ -839,10 +812,8 @@ public partial class SPlayerController
     public bool CanActivateCloak() => true;
 
     /// <summary>
-    /// The spy's draw snap (spy-shocker.md rule 3): from the pelvis 40 uu up, the nearest visible awake merc beyond
-    /// 200 uu whose aim rotation (to his pelvis 15 uu up, offset 12 uu sideways) is within 6000 units of the camera in
-    /// yaw and pitch. Stores that rotation, with the pitch scaled by 1.133, in AttBestTargetRotation and sets
-    /// bAttTargetEnemy (the draw state turns to it).
+    /// The spy's draw snap (spy-shocker.md rule 3): finds the nearest visible awake merc beyond 200 uu within 6000
+    /// units of the camera in yaw and pitch. AttBestTargetRotation gets the aim with its pitch scaled by 1.133.
     /// </summary>
     [Uc("SBase.SPlayerController.FindAttClosestTarget", Sha1 = "955dbd5c2e6889bd2d59a809c3a2bf0d156227e1")]
     [PortOf("uc:SBase.SPlayerController:FindAttClosestTarget", Spec = "spec/equipment/spy-shocker.md#rules")]
@@ -902,10 +873,7 @@ public partial class SPlayerController
 
     // ---- laser cut and rumble ---------------------------------------------------------------------------
 
-    /// <summary>
-    /// The temporary laser cut (merc-laser.md rule 5) for reloads, throws, shocks and interactions: on the merc's
-    /// controlling machine, a lit laser is remembered and turned off without the message.
-    /// </summary>
+    /// <summary>Turns a lit laser off for a while and remembers it (merc-laser.md rule 5).</summary>
     [Uc("SBase.SPlayerController.EteintLaser", Sha1 = "277cc592faf7f402a95709b18d4bf0c89f449456")]
     [PortOf("uc:SBase.SPlayerController:EteintLaser", Spec = "spec/equipment/merc-laser.md#rules")]
     public void EteintLaser()
@@ -945,9 +913,8 @@ public partial class SPlayerController
     // ---- PlayerTick parts --------------------------------------------------------------------------------
 
     /// <summary>
-    /// The gadget, energy and cloak parts of the global PlayerTick on the local player's machine: the inventory mode
-    /// cleared, the item cycling keys, the throw gauge and release, the spy's energy, the cloak button (the cloak ramp
-    /// runs in the pawn tick).
+    /// The gadget, energy and cloak parts of the global PlayerTick on the local player's machine. The cloak ramp runs
+    /// in the pawn tick.
     /// </summary>
     [PortOf("uc:SBase.SPlayerController:PlayerTick", Spec = "spec/equipment/inventory-selection.md#rules")]
     [PortOf("uc:SBase.SPlayerController:PlayerTick", Spec = "spec/equipment/grenade-throw.md#rules")]
@@ -1008,8 +975,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Grenade-throw rule 2: the gauge while the alternate fire is held; on release the throw at the gauge value when
-    /// the muzzle is clear. A selection changed to another gadget during the charge uses that gadget instead.
+    /// The throw gauge (grenade-throw rule 2): release throws at its value if the muzzle is clear. Another gadget
+    /// selected during the charge is used instead.
     /// </summary>
     private void ThrowCharge(SBasePawn pawn, float now)
     {
@@ -1077,8 +1044,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Cloak input acts on the press edge without a tap/hold timer. A hold owns its release even if the selected
-    /// gadget changes. Explicit off requests also work before an online activation has replicated back.
+    /// Acts on the press edge. A hold keeps its release even when the selected gadget changes. Explicit off requests
+    /// also work before an online activation has replicated back.
     /// </summary>
     private void CloakButton(SPawnAttaque spy)
     {
@@ -1102,10 +1069,7 @@ public partial class SPlayerController
         _cloakButtonDown = down;
     }
 
-    /// <summary>
-    /// The combat and equipment parts of PlayerTick (shock, HUD, gadgets, smoke) for the player controlled on this
-    /// machine, run from the controller's tick after the movement layer's PlayerTick.
-    /// </summary>
+    /// <summary>The combat and equipment parts of the local PlayerTick, after the movement layer's.</summary>
     [Provenance(ProvenanceKind.Estimated, "Runs after the movement PlayerTick in the same frame, not inside it")]
     protected override void Tick(float DeltaTime)
     {
@@ -1118,10 +1082,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The local player's goggles (vision-goggles.md rule 1): one SGoggle owned by the controller on every machine
-    /// that draws (never on a dedicated server), spawned at the first local pawn tick or spectator vision input.
-    /// </summary>
+    /// <summary>The local player's goggles (vision-goggles.md rule 1), spawned when first needed.</summary>
     [PortOf("uc:SBase.SPlayerController:PostBeginPlay", Spec = "spec/equipment/vision-goggles.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "The goggles spawn at the first local pawn tick or spectator vision input instead of in PostBeginPlay (not ported here)")]
     public SGoggle? EnsureGoggle()

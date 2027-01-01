@@ -5,12 +5,8 @@ using OpenScctGame.Options;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// Draws the In-Game Menu of an <see cref="InGameMenuModel"/> over the game (spec/hud/in-game-menu.md): the "In-Game
-/// Menu" page with its buttons stacked close together on a panel, centred where the original's column had its
-/// middle (half the screen wide; the original spread them over the height), the quit and lobby confirmations in their dialog box, the leaving page, the options screen
-/// (<see cref="OptionsMenu"/> as an overlay) for Options, and the strategic map (<see cref="StrategicMapScreen"/>).
-/// The original's GUI pages are drawn in the front end's style. Clicks go to the model; what the play scene must do
-/// is raised through <see cref="Acted"/>. While shown it is in the group <see cref="Group"/>.
+/// Draws an <see cref="InGameMenuModel"/> over the game (spec/hud/in-game-menu.md). The buttons are closer together
+/// than the original's. <see cref="Acted"/> tells the play scene what to do.
 /// </summary>
 public partial class InGameMenu : Control
 {
@@ -23,7 +19,7 @@ public partial class InGameMenu : Control
     private object? _shownEntries;
     private OptionsMenu? _options;
 
-    /// <summary>The match the menu names, for tests; null reads the running one.</summary>
+    /// <summary>The match the menu names. Null reads the running one. Set by tests.</summary>
     internal CurrentMatch? Match { get; init; }
 
     public InGameMenu()
@@ -33,22 +29,22 @@ public partial class InGameMenu : Control
 
     public InGameMenuModel Model { get; set; } = new();
 
-    /// <summary>The clock the model's times are read on (seconds).</summary>
+    /// <summary>The clock for the model's times, in seconds.</summary>
     public Func<double> Now { get; set; } = () => Time.GetTicksMsec() / 1000.0;
 
-    /// <summary>The gear picker for the player's side now (null before he has one).</summary>
+    /// <summary>The gear picker for the player's current side. Returns null without a side.</summary>
     public Func<GearMenuModel?>? GearSource { get; set; }
 
-    /// <summary>The strategic map page for the map being played (spec/hud/strategic-map.md), made when the page opens.</summary>
+    /// <summary>Makes the strategic map page for the current map (spec/hud/strategic-map.md).</summary>
     public Func<StrategicMapScreen>? StrategicMapSource { get; set; }
 
-    /// <summary>Space reserved for an interactive lesson's coach beside the main action panel.</summary>
+    /// <summary>The width reserved for a lesson's coach beside the main panel.</summary>
     public Func<float>? MainPageLeftInset { get; set; }
 
-    /// <summary>Apply on the gear picker: save the choice and ask the server to put it on.</summary>
+    /// <summary>Raised by Apply on the gear picker: save the choice and send it to the server.</summary>
     public event Action<GearMenuModel>? GearApplied;
 
-    /// <summary>Raised with what a click asks the play scene to do (never <see cref="InGameMenuAction.None"/>).</summary>
+    /// <summary>Raised with what the play scene must do. Never <see cref="InGameMenuAction.None"/>.</summary>
     public event Action<InGameMenuAction>? Acted;
 
     /// <summary>The options screen while Options is open, else null.</summary>

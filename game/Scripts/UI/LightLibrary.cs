@@ -8,10 +8,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// What the "In the light" pages behind the main menu's small links share (Demos, Maps and content): the bar, a heading with
-/// the page's parts, the keys and the focus. The Career pages have <see cref="LightCareerFrame"/>.
-/// </summary>
+/// <summary>The frame of the "In the light" Demos and Maps and content pages: bar, parts, keys and focus.</summary>
 internal sealed class LightLibraryFrame
 {
     private readonly MenuPage _page;
@@ -66,16 +63,15 @@ internal sealed class LightLibraryFrame
 
     public PlayRowSize? Size { get; private set; }
 
-    /// <summary>The button of the part that is shown.</summary>
     public LightButton Current => _parts[_current];
 
-    /// <summary>The page's own groups for Tab go between the heading and the keys. Hidden ones are passed over.</summary>
+    /// <summary>The page's own Tab groups, between the heading and the keys. Hidden ones are skipped.</summary>
     public Func<IEnumerable<(Control Entry, Control[] Parts)>> Groups { get; set; } = static () => [];
 
-    /// <summary>The long list and its lines, for Page Up and Page Down.</summary>
+    /// <summary>The long list and its rows, for Page Up and Page Down.</summary>
     public Func<(ScrollContainer Scroll, IReadOnlyList<Control> Rows)?> List { get; set; } = static () => null;
 
-    /// <summary>The column of filters and settings at the left.</summary>
+    /// <summary>The left column of filters and settings.</summary>
     public Control? Column { get; set; }
 
     public void Show(int part)
@@ -90,7 +86,7 @@ internal sealed class LightLibraryFrame
         _main.AddChild(body);
     }
 
-    /// <summary>Fits the frame to the window. True when the page has to fit its own parts too.</summary>
+    /// <summary>Fits the frame to the window. True when the page must fit its own parts too.</summary>
     public bool Fit(Vector2 layout)
     {
         PlayRowSize size = LightSheet.SizeOf(layout);
@@ -132,7 +128,7 @@ internal sealed class LightLibraryFrame
         else _enter();
     }
 
-    /// <summary>Tab goes from group to group, Page Up and Page Down through the list. Up past the top row goes to the page's parts.</summary>
+    /// <summary>Tab moves between groups, Page Up and Down scroll. Up from the top row goes to the parts.</summary>
     public void Input(InputEvent input)
     {
         _pad = LightTopBar.FromPad(input, _pad);
@@ -152,10 +148,7 @@ internal sealed class LightLibraryFrame
         _page.GetViewport().SetInputAsHandled();
     }
 
-    /// <summary>
-    /// The next choice of the column at the left. Its filters scroll and its settings stand far below them, which the
-    /// arrows do not cross by themselves.
-    /// </summary>
+    /// <summary>The next choice in the left column. Godot's focus search does not find far items.</summary>
     private Control? Beside(Control focus, Key key)
     {
         if (key is not (Key.Up or Key.Down or Key.Left or Key.Right) || Column is not { } column || !column.IsAncestorOf(focus)) return null;
@@ -204,10 +197,7 @@ internal sealed class LightLibraryFrame
     private void OnData() => _bar.Show(_data);
 }
 
-/// <summary>
-/// One line of a library: a map's picture, its name over a note, and its state over a detail. Keys and a click choose it,
-/// Enter and a double-click open it. A pointer that only crosses it changes nothing.
-/// </summary>
+/// <summary>A library row. Keys and a click choose it, Enter and a double-click open it.</summary>
 public partial class LightLibraryRow : LightButton
 {
     private readonly TextureRect? _picture;
@@ -220,7 +210,7 @@ public partial class LightLibraryRow : LightButton
 
     public LightLibraryRow() : this("LightLibraryRow", string.Empty, static () => { }, static () => { }) { }
 
-    /// <param name="key">What the row stands for.</param>
+    /// <param name="key">Identifies what the row shows.</param>
     public LightLibraryRow(string name, string key, Action chosen, Action open, bool picture = true) : base(name, static () => { }, UiLight.Slate)
     {
         Key = key;
@@ -296,7 +286,6 @@ public partial class LightLibraryRow : LightButton
         if (_picture is not null) _picture.Texture = picture;
     }
 
-    /// <param name="progress">How far a download is, or null without one.</param>
     public void Set(string title, string note, string state, string detail, float? progress = null)
     {
         _title.Text = TooltipText = title;
@@ -344,13 +333,13 @@ public partial class LightLibraryRow : LightButton
     }
 }
 
-/// <summary>The chosen line of a library at the right: its picture, what is known about it and what can be done with it.</summary>
+/// <summary>The chosen row's details at the right of a library: picture, facts and buttons.</summary>
 public partial class LightDetailPanel : PanelContainer
 {
     private const int MostFacts = 7;
     private const int MostInLine = 6;
 
-    /// <summary>A lower picture is only a strip.</summary>
+    /// <summary>Below this height a picture is only a strip. It is hidden.</summary>
     private const float LeastPicture = 56f;
 
     private readonly PanelContainer _stage = new() { Name = "Stage", SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true };
@@ -426,10 +415,10 @@ public partial class LightDetailPanel : PanelContainer
         }
     }
 
-    /// <summary>The first action that can be used now, for Tab.</summary>
+    /// <summary>The first visible button, for Tab.</summary>
     public LightButton? Entry => _actions.FirstOrDefault(b => b.Visible);
 
-    /// <summary>Adds a button. Those of one row share its width.</summary>
+    /// <summary>Adds a button. Buttons in the same row share its width.</summary>
     public LightButton Add(int row, string name, string text, Action pressed)
     {
         while (_rows.Count <= row)
@@ -445,7 +434,7 @@ public partial class LightDetailPanel : PanelContainer
         return button;
     }
 
-    /// <param name="picture">Null leaves its place out.</param>
+    /// <param name="picture">Null hides the picture.</param>
     /// <param name="facts">Empty values are left out.</param>
     public void Show(string title, string state, Texture2D? picture, IReadOnlyList<(string Caption, string Value)> facts, string note)
     {
@@ -471,14 +460,14 @@ public partial class LightDetailPanel : PanelContainer
         ShowPlayers();
     }
 
-    /// <summary>Who is in it: by side where there is room, else in one line of the facts.</summary>
+    /// <summary>Lists the players by side, or in one line of the facts where there is no room.</summary>
     public void Players((string Name, int Team)[] players)
     {
         _players = players.Length == 0 ? [("Not recorded", -1)] : players;
         ShowPlayers();
     }
 
-    /// <summary>How far a download is, or null without one.</summary>
+    /// <summary>Shows a download's progress, or none for null.</summary>
     public void Progress(string state, float? value)
     {
         if (_state.Text != state) _state.Text = state;
@@ -488,8 +477,8 @@ public partial class LightDetailPanel : PanelContainer
     }
 
     /// <summary>
-    /// Changes the buttons. When the one with the focus goes away, the next takes the focus. Right goes from the chosen row
-    /// to the first button. Left goes back to that row, not to another one that is level with the button.
+    /// Changes the buttons. If the focused one is hidden, the first visible one takes the focus. Left from any button
+    /// returns to the chosen row.
     /// </summary>
     public void Offer(Action change, Control? otherwise)
     {
@@ -504,7 +493,7 @@ public partial class LightDetailPanel : PanelContainer
             if (row.GetChildren().OfType<LightButton>().FirstOrDefault(b => b.Visible) is { } first) first.FocusNeighborLeft = first.GetPathTo(otherwise);
     }
 
-    /// <summary>The words get the height they need, the picture what is left of it. Words that need more than there is scroll.</summary>
+    /// <summary>Gives the text the height it needs and the picture the rest. Text that is too tall scrolls.</summary>
     public override void _Process(double delta)
     {
         if (!IsVisibleInTree()) return;

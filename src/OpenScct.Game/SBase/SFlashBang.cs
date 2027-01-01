@@ -5,8 +5,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SFlashBang: the flare a flash-bang leaves where it goes off (spec/equipment/flash-bang.md rule 5). The server
-/// spawns it and it replicates; every drawing machine lights the spot for an instant with its own SFlashLight.
+/// SBase.SFlashBang: marks where a flash-bang goes off (spec/equipment/flash-bang.md rule 5). It replicates, and every
+/// drawing machine spawns its own short SFlashLight.
 /// </summary>
 public partial class SFlashBang
 {

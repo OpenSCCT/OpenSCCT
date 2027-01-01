@@ -11,12 +11,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// Achievements (OpenSCCT's own): every achievement the game knows as a grid of tiles by group (picture of what it
-/// unlocks, title, progress bar), and beside it the picked one in detail: what to do, how far along the signed-in
-/// account is, and a turning 3D preview of each cosmetic it unlocks. The list comes from the shared catalogue, so it is
-/// complete even when the master is older; progress and earned dates come from the master's account answer.
-/// </summary>
+/// <summary>The Achievements page. The list is the shared catalogue's, the progress the master's.</summary>
 public partial class AchievementsScreen : MenuPage
 {
     /// <summary>An achievement opened from the main menu's next-unlock card.</summary>
@@ -69,7 +64,7 @@ public partial class AchievementsScreen : MenuPage
         _ => string.Empty,
     };
 
-    /// <summary>The list and the detail fill the page's height and scroll on their own, so the preview stays in view.</summary>
+    /// <summary>Fits the list and the detail to the page. They scroll apart so the preview stays in view.</summary>
     private void FitHeight()
     {
     }

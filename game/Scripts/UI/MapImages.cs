@@ -6,10 +6,8 @@ using OpenScct.Server;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The map pictures the menus show, from the map catalog's entries (docs/MAPS.md "Map identity": the map's own
-/// <c>ui/pictures</c>, else the maps step's <c>shared/maps/images</c> made from each map's SMapSettings textures, else a
-/// downloaded map's <c>catalog/</c>): the host list's picture, each side's loading pictures and the lobby's briefing
-/// plan. Each picture is read once. A map without one has none (null).
+/// The maps' pictures in the menus (docs/MAPS.md "Map identity"): from <c>ui/pictures</c>, else
+/// <c>shared/maps/images</c>, else a downloaded map's <c>catalog/</c>. Each is read once.
 /// </summary>
 public static class MapImages
 {
@@ -17,7 +15,7 @@ public static class MapImages
     private static MapCatalog? _default;
     private static int _generation = -1;
 
-    /// <summary>The catalog pages use when they have none of their own (the default roots of this install).</summary>
+    /// <summary>The install's default catalog, for pages that have none of their own.</summary>
     public static MapCatalog Default
     {
         get
@@ -37,32 +35,28 @@ public static class MapImages
     /// <summary>The map's host list picture, or null.</summary>
     public static Texture2D? Preview(MapCatalog? maps, string? map) => First(maps, map, e => Load(e.PreviewImage));
 
-    /// <summary>The width banners are kept at: map browsers show them at a few hundred pixels at most.</summary>
+    /// <summary>The width banners are scaled to. Map browsers show them at a few hundred pixels at most.</summary>
     private const int BannerWidth = 640;
 
-    /// <summary>The map's picture for a wide frame: its 16:9 banner (scaled down to <see cref="BannerWidth"/>, with
+    /// <summary>A wide frame's picture: the 16:9 banner at <see cref="BannerWidth"/>, else the host list's.</summary>
     /// mipmaps for the small thumbnails), else its host list picture, or null.</summary>
     public static Texture2D? Wide(MapCatalog? maps, string? map) =>
         First(maps, map, e => Load(e.BannerImage, BannerWidth)) ?? Preview(maps, map);
 
     /// <summary>
-    /// The map's loading picture for the side (the other side's, then the host list's, when it lacks one), or null. A
-    /// map with several pictures for a side gives the one <paramref name="seed"/> picks (an online session's, so every
-    /// player sees the same), or a random one on each call without a seed: a loading page asks once per load.
+    /// The map's loading picture for the side, else the other side's or the host list's. <paramref name="seed"/> picks
+    /// one of several, the same for every player. Without a seed the pick is random: ask once per load.
     /// </summary>
     public static Texture2D? Loading(MapCatalog? maps, string? map, bool merc, int? seed = null) =>
         First(maps, map, e => Load(Pick(merc ? e.LoadingMercImages : e.LoadingSpyImages, seed))) ??
         First(maps, map, e => Load(Pick(merc ? e.LoadingSpyImages : e.LoadingMercImages, seed))) ??
         Preview(maps, map);
 
-    /// <summary>
-    /// The lobby briefing's plan of the map (GetLevelBrief), else the defenders' (mercs') loading picture as the
-    /// original does (spec/game/lobby-and-match-creation.md rule 31), or null.
-    /// </summary>
+    /// <summary>The briefing's plan, else the mercs' loading picture (lobby-and-match-creation.md rule 31).</summary>
     public static Texture2D? Briefing(MapCatalog? maps, string? map) =>
         First(maps, map, e => Load(e.BriefingImage)) ?? Loading(maps, map, merc: true);
 
-    /// <summary>The catalog entry of a map in the given catalog, else in the install's default one.</summary>
+    /// <summary>A map's entry in the given catalog, else in the install's default one.</summary>
     public static MapCatalogEntry? Entry(MapCatalog? maps, string? map)
     {
         if (string.IsNullOrEmpty(map))
@@ -79,7 +73,7 @@ public static class MapImages
         return entry;
     }
 
-    /// <summary>A picture from the map's entry in the given catalog, else (picture by picture) from the install's
+    /// <summary>A picture from the given catalog, else the default one: a server's may lack shared pictures.</summary>
     /// default catalog, which holds the shared pictures a server's own catalog may lack.</summary>
     private static Texture2D? First(MapCatalog? maps, string? map, Func<MapCatalogEntry, Texture2D?> picture)
     {
@@ -105,7 +99,7 @@ public static class MapImages
         _ => pictures[seed is { } s ? (int)((uint)s % (uint)pictures.Count) : System.Random.Shared.Next(pictures.Count)],
     };
 
-    /// <summary>The picture at <paramref name="path"/>, read once; with <paramref name="maxWidth"/>, scaled down to it
+    /// <summary>Loads a picture once. <paramref name="maxWidth"/> scales it down and adds mipmaps.</summary>
     /// and given mipmaps.</summary>
     private static Texture2D? Load(string? path, int maxWidth = 0)
     {
@@ -120,7 +114,7 @@ public static class MapImages
             return cached;
         }
 
-        // Only the source of the upload: released as soon as the texture is made.
+        // Only needed for the upload.
         using var image = new Image();
         Texture2D? texture = null;
         if (image.Load(path) == Error.Ok)

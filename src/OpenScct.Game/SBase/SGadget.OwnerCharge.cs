@@ -8,10 +8,9 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// The server's account of a remote owner's charges (spec/equipment/gadget-natives.md, "Server checks"; an OpenSCCT
-/// addition). In the original the owner reports each charge he spends or gets back, and the server believes him. Here
-/// the use itself costs the charge. His reports still move <c>Charge</c> as before, so the replicated count an honest
-/// owner sees is unchanged, but each one is settled against a use or a refill the server knows of.
+/// The server's count of a remote owner's charges (spec/equipment/gadget-natives.md, "Server checks", OpenSCCT). A use
+/// costs its charge here. The owner's reports still move <c>Charge</c>, but each must match a use or a refill the
+/// server knows of.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "OpenSCCT server checks; the original applies owner calls as they arrive")]
 public partial class SGadget
@@ -25,12 +24,12 @@ public partial class SGadget
 
     private bool EndlessCharge => Modes.PracticeRules.ResourcesInfinite(this) || GadgetWorld.CurLevelIsTutorial(this);
 
-    /// <summary>What the owner really has left: his count less the uses he has not reported.</summary>
+    /// <summary>What the owner really has left: the count less the uses not yet reported.</summary>
     internal int ChargeLeft => Charge - _usedUnreported + _reportedUnused;
 
     /// <summary>
-    /// True when a remote owner may use this gadget now: he lives, has a charge, and the refire time has passed on the
-    /// server's clock. Takes the refire time. The caller spends the charge once the use has worked.
+    /// True when a remote owner may use this gadget now. Takes the refire time. The caller spends the charge once the
+    /// use has worked.
     /// </summary>
     internal bool TakeOwnerUse(bool needsCharge = true)
     {
@@ -47,7 +46,7 @@ public partial class SGadget
         return OwnerCallGuard.Take(ref _ownerUses, this, RefireRate, RefireRate + K.OwnerGadgetSlack, OwnerCheck.GadgetRate);
     }
 
-    /// <summary>A use that the owner reports himself (ServerDecCharge) has worked.</summary>
+    /// <summary>A use that the owner reports (ServerDecCharge) has worked.</summary>
     internal void SpendOwnerUse()
     {
         if (EndlessCharge)
@@ -93,7 +92,7 @@ public partial class SGadget
     /// <summary>The server tells the owner to take charges back (a picked up mine or cam, a mate's gift).</summary>
     internal void IssueRefill(int amount) => _refillsIssued += amount;
 
-    /// <summary>ServerAddCharge from a remote owner: only what the server gave him or his backpack still holds.</summary>
+    /// <summary>ServerAddCharge from a remote owner: only what the server or the owner's backpack allows.</summary>
     internal void ReceiveOwnerAddCharge(int amount)
     {
         if (amount < 1)
@@ -123,7 +122,7 @@ public partial class SGadget
         }
     }
 
-    /// <summary>The server sent the owner to the ammo crate's refill, which his machine answers with FullReload.</summary>
+    /// <summary>The server sent the owner to the ammo crate, which the owner answers with FullReload.</summary>
     internal void IssueFullReload() => _fullReloadUntil = OwnerCallGuard.Now(this) + K.OwnerFullReloadWindow;
 
     /// <summary>FullReload from a remote owner: once for each refill the server gave.</summary>

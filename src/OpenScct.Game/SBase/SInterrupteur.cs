@@ -100,11 +100,7 @@ public partial class SInterrupteur
         }
     }
 
-    /// <summary>
-    /// The hack or hold spot in front of the switch (s_Hack_GoTo rule 9): <c>Location + X * UseRelativeLocation.X +
-    /// Y * UseRelativeLocation.Y</c> in the switch's axes, at the pawn's height (27.5 higher when crouched), facing
-    /// the switch's yaw plus <c>UseRelativeRotation.Yaw</c>.
-    /// </summary>
+    /// <summary>Where the player stands to use the switch (s_Hack_GoTo rule 9), 27.5 higher when crouched.</summary>
     [Provenance(ProvenanceKind.Decoded, "SPlayerController.s_Hack_GoTo.BeginState / s_Maintain_GoTo.BeginState use spot")]
     public void GetUseSpot(Pawn pawn, out FVector Spot, out FVector Facing)
     {

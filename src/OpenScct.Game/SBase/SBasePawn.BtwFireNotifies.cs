@@ -5,9 +5,9 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SBasePawn script notifies of the back-to-wall draw clips (BackStSpBgL/R, BackCrSpBgL/R on the draw channel)
-// and of the throw clip (ThroStAlEdH, ThroCrAlEdH). Written from spec/movement/back-to-wall.md (Firing round the
-// corner) and spec/objectives/disk-flag.md (Throwing a hand item). Registered by Movement/MovementNotifies.cs.
+// Notifies of the back-to-wall draw clips (BackStSpBgL/R, BackCrSpBgL/R) and the throw clip (ThroStAlEdH, ThroCrAlEdH),
+// from spec/movement/back-to-wall.md (Firing round the corner) and spec/objectives/disk-flag.md (Throwing a hand item).
+// Registered by Movement/MovementNotifies.cs.
 public partial class SBasePawn
 {
     private static readonly Name NAME_BackStSpBgL = new("BackStSpBgL");
@@ -15,10 +15,7 @@ public partial class SBasePawn
     private static readonly Name NAME_BackCrSpBgL = new("BackCrSpBgL");
     private static readonly Name NAME_BackCrSpBgR = new("BackCrSpBgR");
 
-    /// <summary>
-    /// The left draw clip's notify: drawing (forward) puts the pawn in the fire pose of its stance with the arm on the
-    /// aim; holstering (backward) back in the peek pose.
-    /// </summary>
+    /// <summary>The left draw clip's notify: the fire pose when it plays forward, else the peek pose.</summary>
     [Uc("SBase.SBasePawn.NotifyTakeArmControlForBTWFireLeft", Sha1 = "59b63fcd8d3983e7f1e20d8844c05d50828dabba")]
     [PortOf("uc:SBase.SBasePawn:NotifyTakeArmControlForBTWFireLeft", Spec = "spec/movement/back-to-wall.md#firing-round-the-corner-s_btwfire-states")]
     public virtual void NotifyTakeArmControlForBTWFireLeft() => TakeArmControlForBTWFire(BTW_.BTWFireStandLeft, BTW_.BTWFireCrouchLeft,
@@ -62,9 +59,8 @@ public partial class SBasePawn
     }
 
     /// <summary>
-    /// NotifyDrawUndrawWeapon and NotifyChangeHandWeapon of the back-to-wall draw clips: the spy's quick draw (or
-    /// holster when the clip plays backward) and, on the right clips, the pistol to the other hand. Other clips that
-    /// carry these notifies are left to their own call sites (the traversal draws load the weapon at the action).
+    /// NotifyDrawUndrawWeapon and NotifyChangeHandWeapon of the back-to-wall draw clips. Other clips that carry these
+    /// notifies are handled at their own call sites.
     /// </summary>
     [PortOf("uc:SBase.SPawnAttaque:NotifyDrawUndrawWeapon", Spec = "spec/movement/back-to-wall.md#firing-round-the-corner-s_btwfire-states")]
     internal void BtwDrawNotify(bool bChangeHand)
@@ -84,7 +80,7 @@ public partial class SBasePawn
         }
     }
 
-    /// <summary>The throw clip's release frame: only the local player's own pawn throws (its controller sends it).</summary>
+    /// <summary>The throw clip's release frame. Only the local player's own pawn throws.</summary>
     [Uc("SBase.SBasePawn.AnimNotifyThrow", Sha1 = "a2c65b84bc112ff6ad11e11a97ff7992371803a8")]
     [PortOf("uc:SBase.SBasePawn:AnimNotifyThrow", Spec = "spec/objectives/disk-flag.md#throwing-a-hand-item")]
     public virtual void AnimNotifyThrow()

@@ -7,9 +7,8 @@ using OpenScctGame.Options;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// Puts the finished HUD frame into the chosen colour (<see cref="HudPalette"/>). It is the only place that does, so no
-/// widget knows about it. The producers reuse their items, so a changed item is a copy. With the original colour the
-/// frame goes through untouched.
+/// Recolours the finished HUD frame (<see cref="HudPalette"/>). Changed items are copies, because their producers reuse
+/// them. The original colour changes nothing.
 /// </summary>
 public sealed class HudTintFilter
 {
@@ -26,7 +25,7 @@ public sealed class HudTintFilter
         ArgumentNullException.ThrowIfNull(items);
         _used = 0;
         if (HudPalette.IsOriginal(colour)) return items;
-        // The location line has the player's team colour. A colour-blind profile's own choice stays.
+        // The location has the team's colour. Keep the one a colour blindness profile chose.
         bool keepLocation = AccessibilityView.Current.Palette is not null;
         _out.Clear();
         for (int i = 0; i < items.Count; i++)

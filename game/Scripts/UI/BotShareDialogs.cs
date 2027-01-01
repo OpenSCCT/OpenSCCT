@@ -7,7 +7,7 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Share: ticks profiles and gives them out as a code on the clipboard or as a file.</summary>
+/// <summary>Share: exports the ticked profiles as a code on the clipboard or as a file.</summary>
 public partial class BotShareDialog : BotDialog
 {
     private readonly BotProfileLibrary _library;
@@ -23,7 +23,7 @@ public partial class BotShareDialog : BotDialog
         _first = first;
     }
 
-    /// <summary>The clipboard. Smokes put their own here, so that a run leaves the player's alone.</summary>
+    /// <summary>Copies to the clipboard. Smokes replace it, to leave the player's clipboard alone.</summary>
     internal static Action<string> Copy { get; set; } = DisplayServer.ClipboardSet;
 
     internal static Func<string> Paste { get; set; } = DisplayServer.ClipboardGet;
@@ -68,7 +68,7 @@ public partial class BotShareDialog : BotDialog
     }
 }
 
-/// <summary>Import: takes a code or a file, says what is in it, and adds it on request.</summary>
+/// <summary>Import: reads a code or a file, shows what is in it and adds it on request.</summary>
 public partial class BotImportDialog : BotDialog
 {
     private readonly Action<BotProfileCodeResult> _add;

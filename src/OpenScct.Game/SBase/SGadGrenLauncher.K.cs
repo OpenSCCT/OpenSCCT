@@ -2,15 +2,15 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.Equipment;
 
-// Constants of the spy's quick launch (QuickUse, native 1313) and of the quick-launched grenade's pop
-// (spec/equipment/grenade-throw.md rules 6a and 10a).
+// Constants of the spy's quick launch (QuickUse, native 1313) and its pop (spec/equipment/grenade-throw.md rules 6a and
+// 10a).
 public static partial class K
 {
     /// <summary>The quick launch starts this far under the right hand bone.</summary>
     [Provenance(ProvenanceKind.Decoded, "ASGadGrenLauncher::execQuickUse game 0x10aa0743: FSUB 10.0 on the B R Hand origin's Z")]
     public const float QuickThrowHandDrop = 10f;
 
-    /// <summary>Half size of the box swept from the pawn to that start; when it is blocked the throw starts at the weapon.</summary>
+    /// <summary>Half size of the box swept to that start. When blocked, the throw starts at the weapon.</summary>
     [Provenance(ProvenanceKind.Decoded, "ASGadGrenLauncher::execQuickUse game 0x10aa0768: extent (15, 15, 15), flags 0x86, blocked when Time < 1")]
     public const float QuickThrowClearExtent = 15f;
 
@@ -26,7 +26,7 @@ public static partial class K
     [Provenance(ProvenanceKind.Decoded, "ASGadGrenLauncher::execQuickUse game 0x10aa089d and 0x10aa098c: MOV EDX,0xffffc568")]
     public const int QuickThrowPitch = -15000;
 
-    /// <summary>The spy's quick launch force while the quick throw clip is running (bQuickGadgetHasBegun): downward.</summary>
+    /// <summary>The spy's quick launch force during the quick throw clip (bQuickGadgetHasBegun): downward.</summary>
     [Provenance(ProvenanceKind.Decoded, "ASGadGrenLauncher::execQuickUse game 0x10aa08c7: (bQuickGadgetHasBegun ? 0xffffff24 : 0) + 0x14")]
     public const int QuickThrowForce = -200;
 
@@ -34,11 +34,11 @@ public static partial class K
     [Provenance(ProvenanceKind.Decoded, "ASGadGrenLauncher::execQuickUse game 0x10aa08d8: ADD EAX,0x14")]
     public const int QuickThrowForceNoClip = 20;
 
-    /// <summary>The force of a merc's quick launch (the native has the branch; no merc grenade can be quick launched).</summary>
+    /// <summary>The force of a merc's quick launch. The native has it, but no merc grenade can use it.</summary>
     [Provenance(ProvenanceKind.Decoded, "ASGadGrenLauncher::execQuickUse game 0x10aa09b6: MOV EAX,0x1")]
     public const int QuickThrowForceMerc = 1;
 
-    /// <summary>A quick launch from a pawn whose base rises faster than this keeps a tenth of the base's velocity.</summary>
+    /// <summary>A quick launch from a base rising faster than this keeps a tenth of the base's velocity.</summary>
     [Provenance(ProvenanceKind.Decoded, "ASProjGrenade::execLaunch game 0x10ab8a90: 100.0 < Base.Velocity.Z, then Velocity = Base.Velocity * 0.1")]
     public const float QuickLaunchRisingBase = 100f;
 
@@ -46,8 +46,8 @@ public static partial class K
     public const float QuickLaunchBaseShare = 0.1f;
 
     /// <summary>
-    /// The right hand bone (B R Hand) at the quick throw clip's launch notify, from the pawn's Location in its yaw frame
-    /// (forward, right, up). The simulation has no skeleton.
+    /// The right hand (B R Hand) at the quick throw's launch, from the pawn's Location in its yaw frame (forward,
+    /// right, up). The simulation has no skeleton.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "B R Hand at 0.4 of ThroStAlMix not measured: beside the right hip, 10 forward, 15 right, level with Location")]
     public const float QuickThrowHandForward = 10f;

@@ -7,9 +7,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SHud: the gadget view states (spec/equipment/gadget-hud.md rules 1 to 4). The controller's sticky cam and
-/// camera network states put the HUD in them; the client HUD swaps the player page while they last. Their
-/// PostRender and DrawHUD are drawing, done by the client (game/Scripts/Hud/Gadgets).
+/// The gadget view states (spec/equipment/gadget-hud.md rules 1 to 4). The client swaps the player page while they last
+/// and draws them (game/Scripts/Hud/Gadgets).
 /// </summary>
 public partial class SHud
 {
@@ -24,12 +23,11 @@ public partial class SHud
     [PortOf("uc:SBase.SHud:IsInCamNetwork", Spec = "spec/equipment/gadget-hud.md#shud-states")]
     public bool IsInCamNetwork() => IsInState(GadgetStates.s_Hud_UseObject_CamNetwork);
 
-    /// <summary>The sticky cam view is up.</summary>
     [Uc("SBase.SHud.IsInSticky", Sha1 = "8d15c22f621cf155627d6436ac9786d0af1fc0c8")]
     [PortOf("uc:SBase.SHud:IsInSticky", Spec = "spec/equipment/gadget-hud.md#shud-states")]
     public bool IsInSticky() => IsInState(GadgetStates.s_Hud_UseObject_StickyCam);
 
-    /// <summary>The merc's camera network view (rule 4): the page swap and the motion tracker are client drawing.</summary>
+    /// <summary>The merc's camera network view (rule 4). The page and motion tracker are client drawing.</summary>
     [Uc("SBase.SHud.s_Hud_UseObject_CamNetwork")]
     public class s_Hud_UseObject_CamNetwork : UcActorState
     {

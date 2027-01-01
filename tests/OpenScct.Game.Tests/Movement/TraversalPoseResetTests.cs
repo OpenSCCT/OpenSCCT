@@ -30,6 +30,23 @@ public sealed class TraversalPoseResetTests
         Assert.Equal(EPhysics.PHYS_OnPipe, pawn.Physics);
     }
 
+    [Fact]
+    public void ASpyPuttingHisGunAwayIsNotStoppedByAPipeOrLadderHeCannotGrabYet()
+    {
+        PawnRig rig = Rig(PawnTeam.Spy);
+        rig.Pawn.bWeaponTransit = true;
+
+        rig.Controller.eventPipe(default, default);
+        rig.Controller.eventNarrowLadder();
+        rig.Controller.eventTopPipe(false);
+        rig.Controller.eventTopLadder();
+
+        Assert.False(rig.Controller.bFindGE);
+        rig.Pawn.bWeaponTransit = false;
+        rig.Controller.eventNarrowLadder();
+        Assert.True(rig.Controller.bFindGE);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

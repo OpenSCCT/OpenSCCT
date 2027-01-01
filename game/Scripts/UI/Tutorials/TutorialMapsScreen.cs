@@ -8,10 +8,8 @@ using OpenScctGame.Tutorials;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// Spy or Mercenary Tutorial Maps (GUI.Tuto_MapsList): one row per tutorial map of the side, a tick when it is done
-/// (the profile's GetMapTutorialDone; the exam row ticks with bExamDone) and its name; pressing a row plays that map
-/// alone as the side. The spy page lists four tutorials and the exam; the merc page shows rows 1, 3 and 4 of the
-/// page (Movements and Basic Actions, Objectives, Alarms...) for its three maps.
+/// Spy or Mercenary Tutorial Maps (GUI.Tuto_MapsList). A row is ticked when its map is done (GetMapTutorialDone, or
+/// bExamDone for the exam). Pressing it plays the map alone.
 /// </summary>
 public partial class TutorialMapsScreen : MenuPage
 {
@@ -19,7 +17,7 @@ public partial class TutorialMapsScreen : MenuPage
 
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
-    /// <summary>The page's caption control for each map of a side (Tuto_MapsList.RefreshPage: the merc page hides rows 2 and 5).</summary>
+    /// <summary>The page's row for each map. The merc page hides rows 2 and 5 (Tuto_MapsList.RefreshPage).</summary>
     [Provenance(ProvenanceKind.Decoded, "GUI.Tuto_MapsList.RefreshPage and ButtonClick: merc maps 0, 1, 2 on rows 0, 2, 3")]
     private static readonly int[][] Rows = [[0, 1, 2, 3, 4], [0, 2, 3]];
 

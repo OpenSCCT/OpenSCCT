@@ -44,7 +44,7 @@ public partial class OptionsMenu
     }
     private readonly Dictionary<PlaySide, BindingEditor> _bindingEditors = new();
     private readonly Dictionary<PlaySide, BindingEditor> _padBindingEditors = new();
-    // View state survives Apply and rebuilding the option pages; it never changes the saved layout.
+    // How the lists are shown. Survives Apply and is never saved.
     private readonly Dictionary<(PlaySide, bool), BindingView> _bindingViews = new();
 
     private Control CreateBindingEditor(PlaySide side, bool pad)
@@ -333,8 +333,7 @@ public partial class OptionsMenu
         button.AddThemeStyleboxOverride("normal", new StyleBoxEmpty { ContentMarginLeft = horizontalPadding, ContentMarginRight = horizontalPadding });
         var hover = new StyleBoxFlat { BgColor = UiStyle.MenuFocus with { A = .07f }, ContentMarginLeft = horizontalPadding, ContentMarginRight = horizontalPadding };
         button.AddThemeStyleboxOverride("hover", hover);
-        // The shared button focus style grows outside the control and is clipped on the first scroll row.
-        // Keep the SCCT corner treatment inside this quiet row, including its antialiased diagonal strokes.
+        // The shared focus style grows outside the control, where the scroll list clips it. Keep the frame inside.
         UiBox Frame(Color fill) => new()
         {
             Fill = fill, Expand = -1f, Notch = 5f, Border = UiStyle.MenuFocus with { A = .8f },
@@ -439,8 +438,7 @@ public partial class OptionsMenu
 
     private void ApplyPadBindingChange(BindingEditor editor, Action change, string? oldControl = null, string? newControl = null, bool swap = false)
     {
-        // A contextual preset can appear on several action rows. Preserve the positions in every affected row,
-        // including the original selected action when its binding actually belongs to a named preset.
+        // A contextual preset can appear on several rows. Keep the order of the inputs in all of them.
         var before = editor.Entries.ToDictionary(entry => entry.Id,
             entry => BindingInputs(editor, entry).Select(input => input.Input).ToList(), StringComparer.Ordinal);
         change();
@@ -480,7 +478,7 @@ public partial class OptionsMenu
         foreach (BindingEditor editor in _bindingEditors.Values.Concat(_padBindingEditors.Values))
         {
             if (!editor.Page.IsVisibleInTree() || editor.Rows.Size.X <= 0f) continue;
-            // Rows lose the scrollbar gutter; their headers must reserve the same space to stay centered.
+            // The rows lose the scroll bar's width. Their headers must do the same.
             float gutter = MathF.Max(0f, editor.Scroll.GetGlobalRect().End.X - editor.Rows.GetGlobalRect().End.X);
             var minimum = new Vector2((LightMoreWidth) + gutter, 0f);
             if (editor.HeadingTail.CustomMinimumSize != minimum) editor.HeadingTail.CustomMinimumSize = minimum;

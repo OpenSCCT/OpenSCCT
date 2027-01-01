@@ -5,10 +5,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SAmbientSoundTrigger: a positional loop (the replicated AmbientSound) switched on and off by events
-/// (spec/devices/sound-music.md).
-/// </summary>
+/// <summary>SBase.SAmbientSoundTrigger: a sound loop switched by events (spec/devices/sound-music.md).</summary>
 public partial class SAmbientSoundTrigger
 {
     /// <summary>Remembers the loop; silent until triggered unless initially on.</summary>

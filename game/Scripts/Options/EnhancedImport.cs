@@ -11,18 +11,14 @@ using OpenScctGame.Controls;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// Reads a player's settings out of an Enhanced SCCT Versus (Reloaded) install so the options can take them over:
+/// <summary>Reads a player's settings from an Enhanced SCCT Versus (Reloaded) install. Writes nothing. No Godot types.
 /// <list type="bullet">
-/// <item>Reloaded's <c>System\SCCT_Versus.config</c> (JSON with comments; <see cref="GameSettings"/> reuses its keys):
-/// sensitivities, display, graphics, HUD, voice and controller settings.</item>
-/// <item>The game profile <c>&lt;name&gt;_prf.ini</c>: inverted axes, volumes, mouse wheel, gear.</item>
-/// <item>The profile's key layouts <c>&lt;name&gt;_kbd_0.ini</c> (spy) and <c>&lt;name&gt;_kbd_1.ini</c> (merc).</item>
+/// <item><c>System\SCCT_Versus.config</c> (JSON with comments): sensitivities, display, HUD, voice, controller.</item>
+/// <item><c>&lt;name&gt;_prf.ini</c>, the game profile: inverted axes, volumes, mouse wheel, gear.</item>
+/// <item><c>&lt;name&gt;_kbd_0.ini</c> (spy) and <c>&lt;name&gt;_kbd_1.ini</c> (merc): the key layouts.</item>
 /// </list>
-/// The profile files are not in the install: they sit in the folder <c>System\_Profiles_.lnk</c> points to
-/// (ProgramData\Ubisoft\...\Saved Games\Versus), shared by every install on the machine. Godot-free; nothing is
-/// written here, the options screen stages the result in its draft.
-/// </summary>
+/// The profiles are outside the install, where <c>System\_Profiles_.lnk</c> points (ProgramData\Ubisoft\...\Saved
+/// Games\Versus). All installs share them. </summary>
 public sealed class EnhancedImport
 {
     public const string ConfigName = "SCCT_Versus.config";
@@ -62,26 +58,22 @@ public sealed class EnhancedImport
         }
     }
 
-    /// <summary>The install folder (the one holding System), or null when only a profile folder was chosen.</summary>
+    /// <summary>The folder that holds System, or null when only a profile folder was chosen.</summary>
     public string? Root { get; }
 
     public string? ConfigPath { get; }
 
     public string? ProfilePath { get; }
 
-    /// <summary>The profile's name (the file name before <c>_prf.ini</c>), empty without a profile.</summary>
     public string ProfileName { get; } = "";
 
-    /// <summary>Reloaded's use_split_spy_merc_keyboard; an install without the config plays one layout (stock).</summary>
+    /// <summary>Reloaded's use_split_spy_merc_keyboard. Without the config both sides use one layout.</summary>
     public bool SplitKeyboard => Flag(_config, "use_split_spy_merc_keyboard") ?? false;
 
-    /// <summary>The wheel mode of the profile (SelectedMouse 0 changes gadgets, 1 walk and run), or null without one.</summary>
+    /// <summary>The profile's wheel mode (SelectedMouse 0 changes gadgets, 1 walk and run), or null.</summary>
     public string? WheelMode => ProfileInt("SelectedMouse") switch { 0 => "Gadget", 1 => "Speed", _ => null };
 
-    /// <summary>
-    /// Looks for an install at or above <paramref name="folder"/> (any folder inside the install will do), or takes
-    /// <paramref name="folder"/> itself when it holds profiles. Null when there is nothing to import.
-    /// </summary>
+    /// <summary>Finds an install at or above the folder, or a folder with profiles. Null for neither.</summary>
     public static EnhancedImport? Find(string folder)
     {
         if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return null;
@@ -106,7 +98,7 @@ public sealed class EnhancedImport
         return null;
     }
 
-    /// <summary>Where the install keeps its profiles: the shortcut's target, else the game's usual ProgramData folder.</summary>
+    /// <summary>The install's profile folder: the shortcut's target, else the usual one.</summary>
     private static string? ProfileFolder(string root)
     {
         string link = Path.Combine(root, "System", "_Profiles_.lnk");
@@ -114,27 +106,21 @@ public sealed class EnhancedImport
         return Directory.Exists(UsualProfileFolder) ? UsualProfileFolder : null;
     }
 
-    /// <summary>Where every install on the machine keeps its Versus profiles and key layouts.</summary>
+    /// <summary>Where the game normally keeps its Versus profiles and key layouts.</summary>
     public static string UsualProfileFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
         "Ubisoft", "Tom Clancy's Splinter Cell Chaos Theory", "Saved Games", "Versus");
 
-    /// <summary>
-    /// The import without an install: the profile and key layouts from <see cref="UsualProfileFolder"/>. Reloaded's
-    /// own settings (sensitivities, display, voice) are in the install and are not part of it. Null without a profile.
-    /// </summary>
+    /// <summary>Imports only the profile and keys from <see cref="UsualProfileFolder"/>, or null without one.</summary>
     public static EnhancedImport? FindWithoutInstall() =>
         Directory.Exists(UsualProfileFolder) && NewestProfile(UsualProfileFolder) is { } profile ? new EnhancedImport(null, null, profile) : null;
 
-    /// <summary>The profile played last (the game rewrites it on every run).</summary>
+    /// <summary>The profile played last: the game rewrites it on every run.</summary>
     private static string? NewestProfile(string folder) => new DirectoryInfo(folder)
         .EnumerateFiles("*" + ProfileSuffix).OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName;
 
     private static string? Existing(string path) => File.Exists(path) ? path : null;
 
-    /// <summary>
-    /// The local path a Windows shortcut points to (MS-SHLLINK: the header, an optional item list, then LinkInfo with
-    /// the local base path and a common path suffix), or null.
-    /// </summary>
+    /// <summary>The target of a Windows shortcut (MS-SHLLINK LinkInfo: base path and suffix), or null.</summary>
     internal static string? ShortcutTarget(byte[] link)
     {
         const int Header = 0x4C;
@@ -162,11 +148,7 @@ public sealed class EnhancedImport
 
     // ---- key layouts ---------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The profile's key layout for a side, complete and ready to save (stock aliases included, OpenSCCT's own actions
-    /// added on free keys as on a first run), or null when the profile has no key file. With Reloaded's split
-    /// keyboards off, both sides get the layout the profile selects (SelectedKeyboard).
-    /// </summary>
+    /// <summary>A side's key layout with our own actions added, or null without a key file.</summary>
     public KeyLayout? Keys(bool merc, string wheelMode)
     {
         bool second = SplitKeyboard ? merc : ProfileInt("SelectedKeyboard") == 1;
@@ -211,10 +193,7 @@ public sealed class EnhancedImport
 
     // ---- settings ------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Puts everything the install holds into <paramref name="s"/> (values it does not hold stay as they are) and
-    /// returns one line per group taken over or left out, for the player.
-    /// </summary>
+    /// <summary>Copies what the install holds and returns one line per imported or missing group.</summary>
     public List<string> Apply(GameSettings s)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -275,7 +254,7 @@ public sealed class EnhancedImport
         Flag(c, "shadow_edge_smoothing", v => s.ShadowEdgeSmoothing = v);
         Text(c, "low_latency_mode", v => s.LowLatencyMode = v);
         if (!Flag(c, "throttle_stop_v2", v => s.ThrottleStop = v)) Flag(c, "throttle_stop", v => s.ThrottleStop = v);
-        // One cap here; Reloaded keeps one per role (the merc's, as older OpenSCCT settings files are read).
+        // Reloaded has a cap per role. Take the merc's, like older OpenSCCT files.
         if (!Number(c, "fps_merc", v => s.FpsLimit = (int)v)) Number(c, "fps_spy", v => s.FpsLimit = (int)v);
         report.Add("Display and graphics settings.");
 
@@ -309,7 +288,7 @@ public sealed class EnhancedImport
         }
     }
 
-    /// <summary>One of Reloaded's control groups. The spy's has a free look and a gun look, each with a response.</summary>
+    /// <summary>One of Reloaded's control groups. The spy's has separate free and gun looks.</summary>
     private static void Look(JsonElement config, string name, LookSettings look, bool spy)
     {
         if (config.ValueKind != JsonValueKind.Object || !config.TryGetProperty(name, out JsonElement g) || g.ValueKind != JsonValueKind.Object) return;
@@ -338,7 +317,7 @@ public sealed class EnhancedImport
         Flag(g, "swap_rs_rb", v => look.SwapRsRb = v);
     }
 
-    /// <summary>The player name is left alone: it is set up in OpenSCCT itself.</summary>
+    /// <summary>Does not import the player name: it is set up in OpenSCCT.</summary>
     private void ApplyProfile(GameSettings s, List<string> report)
     {
         if (ProfileFlag("InvertY") is { } invertY) s.InvertY = invertY;
@@ -349,7 +328,7 @@ public sealed class EnhancedImport
         if (WheelMode is { } wheel) s.MouseWheel = wheel;
         if (ProfileNumber("iEffectVolume") is { } sound) SetSoundVolume(s, sound, ProfileFlag("bObjectiveSounds") ?? true);
         if (ProfileNumber("iMusicVolume") is { } music) s.MusicVolume = s.MenuMusicVolume = music;
-        // Reloaded's own voice volume wins when the config has one.
+        // Reloaded's own voice volume wins when there is a config.
         if (ConfigPath is null && ProfileNumber("iVoiceChatVolume") is { } voiceVolume) s.VoiceVolume = voiceVolume;
 
         bool gear = Gear("ATTEquipment", s.Loadout.SpyGadgets) | Gear("DEFEquipment", s.Loadout.MercGadgets);
@@ -362,14 +341,14 @@ public sealed class EnhancedImport
         report.Add($"Profile \"{ProfileName}\": inverted axes, volumes, mouse wheel{(gear ? ", gear" : "")}.");
     }
 
-    /// <summary>The original has one effects volume; it sets the three OpenSCCT split it into.</summary>
+    /// <summary>The original's one effects volume sets OpenSCCT's three.</summary>
     private static void SetSoundVolume(GameSettings s, float volume, bool objectives)
     {
         s.SoundVolume = s.MenuSoundVolume = volume;
         s.ObjectiveVolume = objectives ? volume : 0f;
     }
 
-    /// <summary>The four gadget slots of a side, taken only when the profile names all four.</summary>
+    /// <summary>A side's four gadget slots, only when the profile names all four.</summary>
     private bool Gear(string key, string[] slots)
     {
         var classes = new string[LoadoutSettings.Slots];
@@ -422,10 +401,7 @@ public sealed class EnhancedImport
     private float? ProfileNumber(string key) =>
         _profile.TryGetValue(key, out string? v) && float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float n) && float.IsFinite(n) ? n : null;
 
-    /// <summary>
-    /// A class value as the profile writes it, <c>Class§(677)'SBase§(180).SGadSmokeGrenade§(707695)'</c> (each name
-    /// followed by a marker byte and a number), as a plain class path, or null.
-    /// </summary>
+    /// <summary>The class path in <c>Class§(677)'SBase§(180).SGadSmokeGrenade§(707695)'</c>, or null.</summary>
     private string? ProfileClass(string key)
     {
         if (!_profile.TryGetValue(key, out string? v)) return null;

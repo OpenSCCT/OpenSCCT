@@ -8,7 +8,7 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>A passive scoreboard: opening it never changes pointer capture or gameplay input.</summary>
+/// <summary>The scoreboard. Opening it leaves the pointer and the controls alone.</summary>
 public partial class ScoreboardOverlay : Control
 {
     public ClientSession? Session { get; set; }
@@ -82,8 +82,7 @@ public partial class ScoreboardOverlay : Control
     private void ArrangePanel()
     {
         if (_panel is null || View is null) return;
-        // Use a readable desktop-sized card instead of stretching the columns across the viewport.
-        // Scale that card on high-resolution displays; smaller screens use the existing dense layout.
+        // A card of readable width instead of the whole screen, scaled up on high resolutions.
         float scale = Math.Max(1, Size.Y / 1080f);
         float preferredWidth = Math.Clamp(Size.X * .67f / scale, 960, 1200);
         float width = Math.Min(preferredWidth, Math.Max(0, Size.X - 32) / scale);

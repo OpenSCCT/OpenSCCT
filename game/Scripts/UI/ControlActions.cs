@@ -7,7 +7,7 @@ using OpenScctGame.Controls;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Player-facing action, verified against LocalInput and SPlayerController's input/state handlers.
+/// <summary>A bindable action, checked against LocalInput and SPlayerController's handlers.</summary>
 /// Command groups keep required held bytes and press callbacks together; unrelated actions may be separated.</summary>
 public sealed record ControlAction(string Id, string Category, string Label, string Description, string Command,
     string[] Tokens, bool Spy = true, bool Merc = true, bool Available = true)
@@ -19,7 +19,7 @@ public static class ControlActions
 {
     public const string PingId = "ping";
     public const string MineHackId = "gadget_minehack";
-    public const string PingCommand = "TeamPing";
+    public const string PingCommand = DefaultKeyLayout.PingCommand;
     public const string AutoHackId = "autohack";
     public const string AutoHackCommand = DefaultKeyLayout.AutoHackCommand;
 
@@ -101,7 +101,7 @@ public static class ControlActions
         A("chat", "Communication", "Chat", "Open public text chat.", "Talk", "Talk"),
         A("teamchat", "Communication", "Team chat", "Open team text chat.", "TeamTalk", "TeamTalk"),
         A("quickchat", "Communication", "Quick chat", "Open team quick chat, choose a category, then a phrase with 1-4 or the D-pad. Escape / B goes back. Starts unbound.", "QuickChat", "QuickChat"),
-        A(PingId, "Communication", "Team ping", "Tap to mark the point you are looking at for your team. Hold to open the wheel, select with the mouse or right stick, and release to send.", PingCommand, PingCommand),
+        A(PingId, "Communication", "Team ping", "Tap to mark the point you are looking at for your team. Hold for the wheel, choose with the mouse or right stick, and release to send.", PingCommand, PingCommand),
         A("voice", "Communication", "Push to talk", "Hold to transmit on the all channel; also forces transmission in voice activation mode.", "PushToTalk", "PushToTalk"),
         A("teamvoice", "Communication", "Team push to talk", "Hold to transmit to your team only.", "TeamPushToTalk", "TeamPushToTalk"),
         A("mute", "Communication", "Toggle microphone mute", "Mute or unmute your microphone.", "ToggleVoiceMute", "ToggleVoiceMute"),
@@ -115,14 +115,15 @@ public static class ControlActions
         A("gear", "Interface", "Change gear", "Open the gear picker where gear changes are allowed.", "ChangeGear", "ChangeGear"),
         A("hidehud", "Interface", "Toggle HUD visibility", "Toggle HUD visibility when cinematic controls are allowed by the host.", "HideHud", "HideHud"),
         A("freecam", "Interface", "Toggle cinematic free camera", "Toggle cinematic free camera when allowed by the host.", "FreeCam", "FreeCam"),
-        A("screenshot", "Interface", "Take screenshot", "Save a picture of the screen to the screenshots folder. Works in matches and menus. If Windows opens its own capture tool instead, choose another key.", DefaultKeyLayout.ScreenshotCommand, DefaultKeyLayout.ScreenshotCommand),
+        A("screenshot", "Interface", "Take screenshot", "Save a picture of the screen to the screenshots folder. In menus only a keyboard key works. If Windows opens its own capture tool instead, choose another key.", DefaultKeyLayout.ScreenshotCommand, DefaultKeyLayout.ScreenshotCommand),
         A("menu", "Interface", "Open game menu", "Open the in-game menu.", "ShowMenu", "ShowMenu"),
         A("quit", "Interface", "Quit shortcut (unavailable)", "This legacy shortcut has no active handler in the current build. Use the game menu to quit.", "Quit", "Quit") with { Available = false },
     ];
 
     public const string PadPrefix = "Action:";
     public const string VirtualPrefix = "svm-action:";
-    public static bool Direct(ControlAction action) => action.Category is not ("Communication" or "Interface") && action.Id != "er" || action.Id is "freecam" or "hidehud" or "hackcomms" or AutoHackId or "session" or "menu" or "players" or "scoreboard_hold" or "quickchat" or "chat" or "teamchat" or PingId;
+    /// <summary>A controller button can run this action without a key. Only the shortcuts nothing handles cannot.</summary>
+    public static bool Direct(ControlAction action) => action.Id is not ("controls" or "hudhelp" or "quit");
     private static readonly IReadOnlyDictionary<string, IReadOnlyList<KeyAction>> DirectActions = All.Where(Direct)
         .ToDictionary(a => a.Id, a => (IReadOnlyList<KeyAction>)KeyLayout.Parse("[Engine.Input]\nIK_X=" + a.Command).Resolve("X"));
 
@@ -168,7 +169,7 @@ public static class ControlActions
     }
 }
 
-/// <summary>In-memory action editing. No files or live input state change until the caller commits Layout.</summary>
+/// <summary>Edits actions in memory. Nothing changes until the caller commits Layout.</summary>
 public sealed class ActionBindingDraft
 {
     public ActionBindingDraft(KeyLayout layout) { Layout = layout.Clone(); Baseline = Layout.ToIni(); }
@@ -180,7 +181,7 @@ public sealed class ActionBindingDraft
     public IEnumerable<string> Keys(ControlAction action) => Layout.InputOrder(action.Id,
         Layout.Bindings.Where(b => Layout.Expanded(b.Value).Any(action.Matches)).Select(b => b.Key));
     public string CommandOf(string key) => Layout.Bindings.TryGetValue(key, out string? c) ? c : "";
-    /// <summary>Describe every stored action, including actions hidden from the current role's editable list.</summary>
+    /// <summary>Describes every stored action, including those hidden from the current role's list.</summary>
     public string Describe(string key, bool merc, string wheelMode = "Gadget")
     {
         string command = CommandOf(key);
@@ -188,7 +189,7 @@ public sealed class ActionBindingDraft
         string description = string.Join(" / ", Layout.Expanded(command).Select(p =>
             role.FirstOrDefault(a => a.Matches(p))?.Label ?? ControlActions.All.FirstOrDefault(a => a.Matches(p))?.Label ?? p)
             .Distinct());
-        // An empty alias can still occupy a key; show its saved command rather than a blank warning.
+        // An empty alias can still occupy a key. Show its command instead of a blank warning.
         return description.Length > 0 ? description : command;
     }
     public void Remove(ControlAction action, string? key = null)
@@ -201,7 +202,7 @@ public sealed class ActionBindingDraft
         Layout.SetInputOrder(action.Id, order.Except(removed, StringComparer.OrdinalIgnoreCase));
     }
 
-    /// <summary>Adds one alternate input, optionally replacing the destination's complete assignment.</summary>
+    /// <summary>Adds another input to an action, optionally replacing everything the key did.</summary>
     public void Add(ControlAction action, string key, bool replaceDestination = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
@@ -212,7 +213,7 @@ public sealed class ActionBindingDraft
         Layout.SetInputOrder(action.Id, order.Append(key));
     }
 
-    /// <summary>Moves only this action's selected input. Other alternate inputs and shared source actions remain.</summary>
+    /// <summary>Moves one input of this action. Its other inputs and the key's other actions stay.</summary>
     public void Replace(ControlAction action, string oldKey, string newKey, bool replaceDestination = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(oldKey);
@@ -224,7 +225,7 @@ public sealed class ActionBindingDraft
         Layout.SetInputOrder(action.Id, order.Select(k => k.Equals(oldKey, StringComparison.OrdinalIgnoreCase) ? newKey : k).Append(newKey));
     }
 
-    /// <summary>Legacy replace-all operation. New editors use Add or Replace for an individual input.</summary>
+    /// <summary>Replaces all of an action's inputs. New editors use Add or Replace instead.</summary>
     public void Assign(ControlAction action, string key, bool replace = false)
     {
         Remove(action);
@@ -236,7 +237,7 @@ public sealed class ActionBindingDraft
         ArgumentException.ThrowIfNullOrEmpty(newKey);
         if (oldKey.Equals(newKey, StringComparison.OrdinalIgnoreCase)) return;
         string[] order = Keys(action).ToArray();
-        // Swap this action with the destination's complete binding; keep unrelated source actions in place.
+        // Swap this action with everything on the destination key. The old key's other actions stay.
         string displaced = CommandOf(newKey);
         Remove(action, oldKey);
         string remaining = CommandOf(oldKey);
@@ -247,8 +248,8 @@ public sealed class ActionBindingDraft
 
     private static string Join(string first, string second) => string.Join(" | ", new[] { first, second }.Where(s => s.Length > 0));
 
-    // Keep unaffected alias references verbatim. Expand only an alias containing a mixture of the removed action
-    // and other behavior, since that one invocation must be split without changing the shared alias definition.
+    // Keep other alias references as they are. Expand an alias only when it mixes the removed action with other
+    // behavior: this use must be split without changing the shared alias.
     private string Without(ControlAction action, string command, int depth = 0)
     {
         var parts = new List<string>();

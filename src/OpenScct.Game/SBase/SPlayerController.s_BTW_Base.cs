@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_BTW_Base: the common part of the back-to-wall states. Written from
-// spec/movement/back-to-wall.md (s_BTW_Base). PawnTakeDamage is the combat port's (DamageBackToWall); PlayAnimDmg
-// leaves the wall (BtwPlayAnimDmg in SPlayerController.s_BTWFire.cs).
+// State s_BTW_Base: the common part of the back-to-wall states (spec/movement/back-to-wall.md, s_BTW_Base).
+// DamageBackToWall handles PawnTakeDamage, BtwPlayAnimDmg (SPlayerController.s_BTWFire.cs) handles PlayAnimDmg.
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_BTW_Base")]
@@ -43,10 +42,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_BTW_Base.CanUseCam", Spec = "spec/movement/back-to-wall.md#s_btw_base-common")]
         public virtual bool CanUseCam(SPlayerController self) => true;
 
-        /// <summary>
-        /// A tazered spy (controlling side) leaves the wall: facing along the wall normal, SA_BTW_OUT, and the
-        /// resting state for the stance and hands with its action.
-        /// </summary>
+        /// <summary>A tazered spy (controlling side) leaves the wall for the resting state.</summary>
         [Uc("SBase.SPlayerController.s_BTW_Base.ReinitIfTazered", Sha1 = "280dc810c7907334e00328972d793cd1fbe488b7")]
         [PortOf("uc:SBase.SPlayerController:s_BTW_Base.ReinitIfTazered", Spec = "spec/movement/back-to-wall.md#s_btw_base-common")]
         public virtual void ReinitIfTazered(SPlayerController self)
@@ -65,8 +61,8 @@ public partial class SPlayerController
     /// <summary>The wall view's inward/outward side, retained across stances and restored by prediction.</summary>
     public int BtwViewYawOffset { get; set; }
 
-    // Reset only on a genuine wall entry or return from a peek. Resetting while merely holding/changing stance
-    // would let repeated mouse turns move the window itself and permit a full orbit again.
+    // Only on a real wall entry or a return from a peek. A reset on a stance change would let repeated mouse turns move
+    // the window through a full orbit.
     internal void BeginBtwView()
     {
         int wallYaw = !vWallNormal.IsZero() ? vWallNormal.Rotation().Yaw : SBPawn?.Rotation.Yaw ?? Rotation.Yaw;
@@ -107,8 +103,8 @@ public partial class SPlayerController
             return false;
         }
 
-        // Preserve which side the player viewed the wall from on entry. Forcing a wall-in-front entry's camera
-        // around to the pawn's new outward facing also changes the camera-relative sidestep input.
+        // Keep the side the player viewed the wall from. Turning the camera to the pawn's new facing would also change
+        // the camera-relative sidestep.
         int wallYaw = StateNode is s_EnterBTW && !vWallNormal.IsZero() ? vWallNormal.Rotation().Yaw : pawn.Rotation.Yaw;
         yawReference = wallYaw + (peeking ? 32768 : BtwViewYawOffset);
         return true;

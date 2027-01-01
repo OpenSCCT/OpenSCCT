@@ -8,11 +8,9 @@ using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController spy grab (spec/combat/spy-grab.md): the owner's grab test and the server's validation, the
-// release location search, the server's release resolution with the KO, neck break and choke outcomes, the
-// counter-grab result and the drop attack on a holding spy. The grab states are in SPlayerController.CombatGrabStates.cs.
-// The ledge grab (rules 30 to 36) is in SPlayerController.CombatGrabLedge.cs, the grab voice link (rule 15) in
-// SPlayerController.Voice.cs.
+// The spy grab (spec/combat/spy-grab.md): the grab test, its validation and the release.
+// SPlayerController.CombatGrabStates.cs holds the states, CombatGrabLedge.cs the ledge grab (rules 30 to 36) and
+// Voice.cs the voice link (rule 15).
 public partial class SPlayerController
 {
     private static readonly Name GNAME_AskServerToGrabPawn = new("AskServerToGrabPawn");
@@ -20,6 +18,7 @@ public partial class SPlayerController
     private static readonly Name GNAME_AskServerToUnGrabPawnAndFreeGuy = new("AskServerToUnGrabPawnAndFreeGuy");
     private static readonly Name GNAME_GrabServerReleaseRequest = new("GrabServerReleaseRequest");
     private static readonly Name GNAME_GrabAborted = new("GrabAborted");
+    private static readonly Name GNAME_GrabReleaseRefused = new("GrabReleaseRefused");
     private static readonly Name GNAME_s_GrabbedByPlayer_Begin = new("s_GrabbedByPlayer_Begin");
     private static readonly Name GNAME_s_GrabbedByPlayer = new("s_GrabbedByPlayer");
     private static readonly Name GNAME_s_GrabbedByPlayer_AvoidGrab = new("s_GrabbedByPlayer_AvoidGrab");
@@ -60,10 +59,9 @@ public partial class SPlayerController
     // ---- starting -------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Reloaded's grab angle (rl:fix.grab_angle, spy-grab.md rule 4): every player controller is given
-    /// iGrabAreaShift 1200 once its script defaults are in, as Reloaded's hook on the native constructor does. The
-    /// script default of 7200 put the grab window 40 degrees to one side of straight behind the merc's facing; 1200
-    /// leaves it 7 degrees off.
+    /// Sets Reloaded's grab angle (rl:fix.grab_angle, spy-grab.md rule 4), as its hook on the native constructor does.
+    /// The script default of 7200 puts the grab window 40 degrees to one side of straight behind the merc. 1200 leaves
+    /// it 7 degrees off.
     /// </summary>
     public SPlayerController()
     {
@@ -72,13 +70,10 @@ public partial class SPlayerController
 
     private float _grabOnlyPressedAt = float.NegativeInfinity;
 
-    /// <summary>
-    /// The grab-only key (OpenSCCT addition, not in the original): the next walking or ledge move runs the grab test
-    /// alone. Unlike Use it never goes on to the revive or the elbow when no merc can be grabbed.
-    /// </summary>
+    /// <summary>The grab-only key (OpenSCCT). Unlike Use it never goes on to the revive or the elbow.</summary>
     public void PressGrabOnly() => _grabOnlyPressedAt = Level.TimeSeconds;
 
-    /// <summary>True once for a grab-only press made just now (a press in a state that has no grab is dropped).</summary>
+    /// <summary>True once for a grab-only press made just now. States without a grab drop it.</summary>
     internal bool TakeGrabOnly()
     {
         float age = Level.TimeSeconds - _grabOnlyPressedAt;
@@ -87,8 +82,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The owner's grab test (rules 2 and 3): the first merc in reach that passes the ground and height probes and
-    /// a clear path is asked for on the server. The search stops at the first merc whose probe fails.
+    /// The owner's grab test (rules 2 and 3). It asks the server for the first merc that passes. The original gives up at
+    /// the first whose ground or height fails. Here a merc on a step does not shield another.
     /// </summary>
     [Uc("SBase.SPlayerController.AskToGrabPawn", Sha1 = "02dc9820b0710ea5f3dc3f3e60fbc024be5b1cb5")]
     [PortOf("uc:SBase.SPlayerController:AskToGrabPawn", Spec = "spec/combat/spy-grab.md#starting-a-grab-spy-owner")]
@@ -112,13 +107,7 @@ public partial class SPlayerController
                 continue;
             }
 
-            GrabProbe probe = GrabGeometry(spy, target, myLoc, h);
-            if (probe == GrabProbe.Stop)
-            {
-                return false;
-            }
-
-            if (probe == GrabProbe.Clear)
+            if (GrabGeometry(spy, target, myLoc, h) == GrabProbe.Clear)
             {
                 AskServerToGrabPawn(target);
                 return true;
@@ -131,20 +120,17 @@ public partial class SPlayerController
     /// <summary>The outcome of the grab geometry for one merc.</summary>
     private enum GrabProbe
     {
-        /// <summary>The ground or height probe failed: the search ends.</summary>
-        Stop,
+        /// <summary>The ground or height probe failed.</summary>
+        NoGround,
 
-        /// <summary>The path to the grab spot is blocked: try the next merc.</summary>
+        /// <summary>The path to the grab spot is blocked.</summary>
         Blocked,
 
         /// <summary>The grab spot is reachable.</summary>
         Clear,
     }
 
-    /// <summary>
-    /// The spy's test point and height tolerance (rule 2): a crouched spy must be able to stand; the point rises by
-    /// the crouch difference and the tolerance grows by it.
-    /// </summary>
+    /// <summary>The spy's test point and height tolerance (rule 2). A crouched spy must be able to stand.</summary>
     private bool GrabStance(SBasePawn spy, out FVector myLoc, out float h)
     {
         myLoc = spy.Location;
@@ -165,14 +151,11 @@ public partial class SPlayerController
         return true;
     }
 
-    /// <summary>
-    /// The grab spot behind the merc (rule 3): the merc point (raised when crouched), the spot vGrabOffset short of
-    /// him on the line from the spy, the ground probe under it with both height tests, then a clear world box path.
-    /// </summary>
+    /// <summary>Tests the grab spot behind the merc (rule 3): ground under it and a clear path to it.</summary>
     private GrabProbe GrabGeometry(SBasePawn spy, SBasePawn target, FVector myLoc, float h) =>
         GrabGeometry(spy, target, target.Location, myLoc, h);
 
-    /// <summary><see cref="GrabGeometry(SBasePawn, SBasePawn, FVector, float)"/> with the merc standing at <paramref name="tl"/>.</summary>
+    /// <summary>The grab geometry with the merc standing at <paramref name="tl"/>.</summary>
     private GrabProbe GrabGeometry(SBasePawn spy, SBasePawn target, FVector tl, FVector myLoc, float h)
     {
         ICollisionWorld? world = TraceHitZones.CollisionOf(this);
@@ -198,13 +181,13 @@ public partial class SPlayerController
         FVector down = g - new FVector(0f, 0f, ch + h);
         if (!world.LineCheck(out FCheckResult floor, spy, down, g, FVector.Zero, ETraceFlags.TRACE_World))
         {
-            return GrabProbe.Stop;
+            return GrabProbe.NoGround;
         }
 
         float diff = floor.Location.Z + ch - tl.Z;
         if (!(SvmMath.Abs(diff) < h) || !(SvmMath.Abs(myLoc.Z - tl.Z) < h))
         {
-            return GrabProbe.Stop;
+            return GrabProbe.NoGround;
         }
 
         var extent = new FVector(spy.CollisionRadius, spy.CollisionRadius, ch - (SvmMath.Abs(diff) / 2f + K.GrabExtentShrink));
@@ -212,10 +195,7 @@ public partial class SPlayerController
         return world.LineCheck(out _, spy, g, myLoc, extent, ETraceFlags.TRACE_World) ? GrabProbe.Blocked : GrabProbe.Clear;
     }
 
-    /// <summary>
-    /// The grab reach (rule 4): the merc woke more than 3.8 s ago, is within fGrabDistance, is in front of the spy
-    /// (cos 0.75) and faces away from him with the facing shifted by iGrabAreaShift (cos fGrabHalfAngle).
-    /// </summary>
+    /// <summary>The grab reach (rule 4). The merc must have been awake for 3.8 s and face away from the spy.</summary>
     [Uc("SBase.SPlayerController.CanGrabPawn", Sha1 = "d08845defc5f1dcc5cfabd2e64339b91709cbb93")]
     [PortOf("uc:SBase.SPlayerController:CanGrabPawn", Spec = "spec/combat/spy-grab.md#starting-a-grab-spy-owner")]
     public bool CanGrabPawn(SBasePawn Target) => CanGrabPawn(Target, Target.Location, Target.Rotation);
@@ -235,12 +215,12 @@ public partial class SPlayerController
         return GrabGeometry(spy, target, at, height) switch
         {
             GrabProbe.Clear => "Grab available.",
-            GrabProbe.Stop => "Find level ground behind the mercenary.",
+            GrabProbe.NoGround => "Find level ground behind the mercenary.",
             _ => "The path to the grab position is blocked.",
         };
     }
 
-    /// <summary><see cref="CanGrabPawn(SBasePawn)"/> with the merc standing at <paramref name="location"/>, facing <paramref name="rotation"/>.</summary>
+    /// <summary><see cref="CanGrabPawn(SBasePawn)"/> with the merc at another place and rotation.</summary>
     private bool CanGrabPawn(SBasePawn Target, FVector location, FRotator rotation)
     {
         if (Pawn is not { } me || !(Level.TimeSeconds - Target.iLastWakeTime > fWakeInvulnerabilityTime) ||
@@ -262,16 +242,14 @@ public partial class SPlayerController
         return (shifted.Vector().SafeNormal() | facing) > fGrabHalfAngle;
     }
 
-    /// <summary>
-    /// The server's grab validation (rules 5 and 6): the merc's state allows it, the reach at double distance, no
-    /// shock on either side and none on the merc in the last 5 s, the same geometry; then the two players are linked
-    /// and sent to their grab states.
-    /// </summary>
+    /// <summary>The server's grab validation (rules 5 and 6), at double the distance.</summary>
     [Uc("SBase.SPlayerController.AskServerToGrabPawn", Sha1 = "2506e4b74474679125862e36c80dacbf1e90fa31")]
     [PortOf("uc:SBase.SPlayerController:AskServerToGrabPawn", Spec = "spec/combat/spy-grab.md#server-validation-and-approach")]
     [PortOf("rep:SBase.SPlayerController.AskServerToGrabPawn", Spec = "spec/combat/spy-grab.md#network")]
     public void AskServerToGrabPawn(SBasePawn Target)
     {
+        // The last grab can have ended without a release state: a blast, a drop attack, a death.
+        bGrabIsReleasing = false;
         if (Role < ENetRole.ROLE_Authority)
         {
             CombatNet.ServerCall(this, new CombatCall(GNAME_AskServerToGrabPawn) { Actor1 = Target });
@@ -289,9 +267,8 @@ public partial class SPlayerController
         bool allowed = Target.bCanBeGrabbed && !spy.bStickyShocking && !Target.bStickyShocking &&
             merc.TimeShockForGrab < Level.TimeSeconds - fGrabInvulneralbilityTimeAfterStickyShock;
         bool ok = allowed && CanGrabPawn(Target) && GrabGeometry(spy, Target, myLoc, h) == GrabProbe.Clear;
-        // The spy's own test ran on the merc where his client showed him, a moment behind the server: a merc who has
-        // turned or stepped since then would fail the angle test here and the grab would do nothing. With lag
-        // compensation the merc as the spy saw him passes too.
+        // The spy's own test saw the merc a moment behind the server. With lag compensation, the merc as the spy saw
+        // them passes too, or a small turn or step would fail the angle test.
         if (allowed && !ok && XLevel.GetService<IPawnPoseHistory>() is IPawnPoseHistory past &&
             past.TryGetPose(Target, out FVector seenAt, out FRotator seenFacing))
         {
@@ -326,9 +303,8 @@ public partial class SPlayerController
     // ---- releasing ------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The owner's release request (rule 16): with the merc's box collision off, a free release spot is searched;
-    /// found, the release is latched and sent at once or after a repositioning; not found, only the forced types
-    /// release at once (GrabbingDamaged becomes BothDie).
+    /// The owner's release request (rule 16). It looks for a free spot, moving the spy if needed. Without one only the
+    /// forced types release (GrabbingDamaged becomes BothDie).
     /// </summary>
     [Uc("SBase.SPlayerController.CheckForRoomToFreeGrabbedGuy", Sha1 = "5fa65b5ed7373a16edebf0cb784ecabbf4e7c500")]
     [PortOf("uc:SBase.SPlayerController:CheckForRoomToFreeGrabbedGuy", Spec = "spec/combat/spy-grab.md#choosing-where-to-release-owner")]
@@ -339,11 +315,7 @@ public partial class SPlayerController
             return false;
         }
 
-        bool saved = target.bBlockNonZeroExtentTraces;
-        target.bBlockNonZeroExtentTraces = false;
-        bool found = GetFreeLocationToRelease(out FVector l, out FRotator r, spy, spy.vGrabOffset);
-        target.bBlockNonZeroExtentTraces = saved;
-        if (found)
+        if (FindReleaseSpot(spy, target, out FVector l, out FRotator r))
         {
             if (bTest)
             {
@@ -379,10 +351,17 @@ public partial class SPlayerController
         return false;
     }
 
-    /// <summary>
-    /// The release spot (rule 17): the spy's own spot when the merc fits in front of him on solid ground; else the
-    /// eight rotations around the snapped facing; else a push back along the facing.
-    /// </summary>
+    /// <summary>The release spot, with the box of the held merc out of the way.</summary>
+    private bool FindReleaseSpot(SBasePawn spy, SBasePawn held, out FVector l, out FRotator r)
+    {
+        bool saved = held.bBlockNonZeroExtentTraces;
+        held.bBlockNonZeroExtentTraces = false;
+        bool found = GetFreeLocationToRelease(out l, out r, spy, spy.vGrabOffset);
+        held.bBlockNonZeroExtentTraces = saved;
+        return found;
+    }
+
+    /// <summary>The release spot (rule 17): the spy's own, one of eight rotations or a push back.</summary>
     [Uc("SBase.SPlayerController.GetFreeLocationToRelease", Sha1 = "fe4b198fa4062c0a9c0a5e2130c0e636a3925ec6")]
     [PortOf("uc:SBase.SPlayerController:GetFreeLocationToRelease", Spec = "spec/combat/spy-grab.md#choosing-where-to-release-owner")]
     public bool GetFreeLocationToRelease(out FVector L, out FRotator R, SBasePawn Master, FVector Offset)
@@ -445,7 +424,7 @@ public partial class SPlayerController
     [Provenance(ProvenanceKind.Decoded, "spy-grab.md rule 17: S+45, S-45, S+90, S-90, S+135, S-135, S+180, S+0")]
     private static readonly int[] ReleaseTurns = [45, -45, 90, -90, 135, -135, 180, 0];
 
-    /// <summary>The yaw snapped to the nearest quarter: (-8192, 8192) to 0, [8192, 32768) to 16384, [32768, 49151] to 32768, else -16384.</summary>
+    /// <summary>The yaw snapped to the nearest quarter turn: 0, 16384, 32768 or -16384.</summary>
     public static int SnapYaw(int yaw)
     {
         int a = yaw & 65535;
@@ -468,10 +447,7 @@ public partial class SPlayerController
         return -K.ReleaseYawQuarter;
     }
 
-    /// <summary>
-    /// Ground under a release spot (rule 18): a box 2 uu shorter swept 35 uu down, else a line from the box bottom
-    /// 35 uu down.
-    /// </summary>
+    /// <summary>Ground within 35 uu under a release spot, by box or else by line (rule 18).</summary>
     [Uc("SBase.SPlayerController.CheckForGround", Sha1 = "7581c63362be9e711ba1efc4b021b42d5f8fd09d")]
     [PortOf("uc:SBase.SPlayerController:CheckForGround", Spec = "spec/combat/spy-grab.md#choosing-where-to-release-owner")]
     public bool CheckForGround(FVector P, SBasePawn Master)
@@ -499,16 +475,52 @@ public partial class SPlayerController
     [PortOf("uc:SBase.SPlayerController:GrabServerReleaseRequest", Spec = "spec/combat/spy-grab.md#network")]
     public void GrabServerReleaseRequest(GrabReleaseMethode_ Type)
     {
-        if (IsRemotePlayer)
+        if (!IsRemotePlayer)
+        {
+            CheckForRoomToFreeGrabbedGuy(Type);
+        }
+        else if (Type != GrabReleaseMethode_.GrabbingDamaged || !LetGoOfMercAtDeath())
         {
             CombatNet.ClientCall(this, new CombatCall(GNAME_GrabServerReleaseRequest) { Int1 = (int)Type });
-            return;
         }
-
-        CheckForRoomToFreeGrabbedGuy(Type);
     }
 
-    /// <summary>The server aborts a grab on this player's owner (reliable server to owner); the state decides.</summary>
+    /// <summary>
+    /// The server frees the merc of a remote spy who died, without waiting for that spy's machine. False when the merc
+    /// does not fit where he is held: the pair has to step aside first, which the spy's machine does.
+    /// </summary>
+    private bool LetGoOfMercAtDeath()
+    {
+        if (SBPawn is not { Health: <= 0, m_AttackTarget: { } held } spy)
+        {
+            return false;
+        }
+
+        bool found = FindReleaseSpot(spy, held, out FVector l, out FRotator r);
+        if (found && (l != spy.Location || r != spy.Rotation))
+        {
+            return false;
+        }
+
+        AskServerToUnGrabPawn(found ? GrabReleaseMethode_.GrabbingDamaged : GrabReleaseMethode_.BothDie);
+        return true;
+    }
+
+    /// <summary>
+    /// The server did not take the owner's release. A holding spy asks again on his next tick; one who has already
+    /// stepped to the release spot asks again from there.
+    /// </summary>
+    private void GrabReleaseRefused()
+    {
+        bGrabIsReleasing = false;
+        if (StateNode is s_Grabbing_GoToPosToFreeGuy && SBPawn is { m_AttackTarget: not null })
+        {
+            bGrabIsReleasing = true;
+            AskServerToUnGrabPawnAndFreeGuy(GrabReleaseMethode);
+        }
+    }
+
+    /// <summary>The server aborts a grab on this player's owner (reliable). The state decides.</summary>
     [Uc("SBase.SPlayerController.GrabAborted", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]
     [PortOf("uc:SBase.SPlayerController:GrabAborted", Spec = "spec/combat/spy-grab.md#network")]
     public void GrabAborted()
@@ -525,10 +537,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The server places the merc in front of the repositioned spy (spy + vGrabOffset turned by the spy's
-    /// rotation), then resolves the release (rule 16).
-    /// </summary>
+    /// <summary>Places the merc in front of the repositioned spy, then resolves the release (rule 16).</summary>
     [Uc("SBase.SPlayerController.AskServerToUnGrabPawnAndFreeGuy", Sha1 = "6ceae47abcc9e7e0c4cf953dc23a68e25054a21a")]
     [PortOf("uc:SBase.SPlayerController:AskServerToUnGrabPawnAndFreeGuy", Spec = "spec/combat/spy-grab.md#choosing-where-to-release-owner")]
     [PortOf("rep:SBase.SPlayerController.AskServerToUnGrabPawnAndFreeGuy", Spec = "spec/combat/spy-grab.md#network")]
@@ -550,10 +559,7 @@ public partial class SPlayerController
         AskServerToUnGrabPawn(Way);
     }
 
-    /// <summary>
-    /// The server's release (rules 19 and 20): the KO and choke cost of 51 hp, the outcome by release type with the
-    /// kill credit to the spy, and both players' release states.
-    /// </summary>
+    /// <summary>The server's release (rules 19 and 20). A KO or a choke costs the merc 51 hp.</summary>
     [Uc("SBase.SPlayerController.AskServerToUnGrabPawn", Sha1 = "cbf9e56f497a54966e7750ffd645dcde1a8162cd")]
     [PortOf("uc:SBase.SPlayerController:AskServerToUnGrabPawn", Spec = "spec/combat/spy-grab.md#release-resolution-server-askservertoungrabpawnway")]
     [PortOf("rep:SBase.SPlayerController.AskServerToUnGrabPawn", Spec = "spec/combat/spy-grab.md#network")]
@@ -791,15 +797,11 @@ public partial class SPlayerController
         mercPc?.CountMercGrabDeath();
     }
 
-    /// <summary>The merc's grab death statistic.</summary>
     [Uc("SBase.SPlayerController.CountMercGrabDeath", Sha1 = "71c863284c6b7c3eecd7629976ac73886b75cb74")]
     [PortOf("uc:SBase.SPlayerController:CountMercGrabDeath", Spec = "spec/combat/spy-grab.md#release-resolution-server-askservertoungrabpawnway")]
     public void CountMercGrabDeath() => IncStat(this, static s => s.Merc_DeathFromGrab++);
 
-    /// <summary>
-    /// A drop attack on the holding spy (rule 26): the merc takes the 51 hp KO cost and is knocked out, or dies by
-    /// the neck break credited to the spy; the spy falls (dying or not).
-    /// </summary>
+    /// <summary>A drop attack on the holding spy (rule 26). The merc takes the 51 hp KO cost. The spy falls.</summary>
     [PortOf("uc:SBase.SPlayerController:s_GrabbingPlayer.PawnTakeDamage", Spec = "spec/combat/spy-grab.md#damage-while-holding")]
     private void DropOnGrabber()
     {

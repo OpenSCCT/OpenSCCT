@@ -4,11 +4,9 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController GE and geometry natives the movement states call. They run in the level's physics driver
-// (spec/native/physics-ge-queries.md, docs/PHYSICS.md); the zone searches raise the GE events on this controller.
-//
-// A test whose move is not ported in the script yet (barrier vault, wall jump, split jump, the merc grab from the
-// hang) reports nothing, so the player keeps the move he was making instead of entering a missing state.
+// The GE and geometry natives the movement states call (spec/native/physics-ge-queries.md, docs/PHYSICS.md). They run
+// in the level's physics driver, which raises the GE events on this controller.
+// A test whose move is not ported yet reports nothing, so the player never enters a missing state.
 public partial class SPlayerController
 {
     /// <summary>The arms GE search (raises at most one GE event).</summary>
@@ -53,9 +51,8 @@ public partial class SPlayerController
         MovementNatives.Driver(this) is { } driver && driver.CheckBarrier(pawn);
 
     /// <summary>
-    /// The wall jump test of a running jump: a wall ahead and the ledge GE above it (see the physics driver). Reloaded's
-    /// wrapper first puts fGEZLocation back to its default -10, so a ledge height left from an earlier wall jump never
-    /// carries into this one.
+    /// The wall jump test: a wall ahead with a ledge GE above it. Like Reloaded, it resets fGEZLocation to -10 first,
+    /// so an earlier wall jump's ledge height never carries over.
     /// </summary>
     [UcNative("ASPlayerController::execCheckGEForWallJump", Exe = 0x10aa6250, Editor = 0x111eaf20)]
     [PortOf("nat:SBase.SPlayerController.CheckGEForWallJump", Spec = "spec/native/natives2-traversal.md#12-checkgeforwalljump-room-boxes-completes-physics-ge-queriesmd-rule-12")]
@@ -68,10 +65,7 @@ public partial class SPlayerController
         return SBPawn is { } pawn && MovementNatives.Driver(this) is { } driver && driver.CheckGEForWallJump(pawn, X, Y, Z, out GEZPosition);
     }
 
-    /// <summary>
-    /// The split jump wall test (see the physics driver). <paramref name="HitNormal"/> is written only when a wall is
-    /// found, as the script's out parameter.
-    /// </summary>
+    /// <summary>The split jump wall test. <paramref name="HitNormal"/> is written only when a wall is found.</summary>
     [UcNative("ASPlayerController::execCheckWallJump", Exe = 0x10aa5a10, Editor = 0x111ea780)]
     [PortOf("nat:SBase.SPlayerController.CheckWallJump", Spec = "spec/native/natives2-traversal.md#11-checkwalljump-helpers-completes-physics-ge-queriesmd-rule-12")]
     public bool CheckWallJump(FVector X, FVector Y, FVector Z, ref FVector HitNormal) =>

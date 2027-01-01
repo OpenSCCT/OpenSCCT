@@ -873,6 +873,7 @@ Lights with `UsesLightBeam` and a `LightBeamMesh` (200 placed, `TestMapStaticM.A
   selected by the visible-first `SpotShadowMapLights` budget) draws no beam (estimate); a selected beam follows its
   slot's transition gain. `MapLightBeams.UpdateSlots` runs each frame after
   the spot lights take their slots (PlayRoot after `FlashLightView.Draw`, golden renders after `MapSpotLights.Update`).
+  Fast leaves out the beams outside the view and keeps each beam's stretched vertices until its light changes.
 - Golden (2026-10-29, with the spot lights drawn): RiveE spy-90 SSIM 0.693 to 0.952, spy-270 0.659 to 0.938; FactD
   spy-0 0.766 to 0.886 (the uncut multiplied beam of Light274 had enclosed the camera and tinted the whole room red);
   MissP far-180 0.706 to 0.875, far-0 0.723 to 0.871.
@@ -1216,6 +1217,9 @@ bounce against the current floors and props. Render-only previews use the map's 
 The view rejects sprite layers against conservative live-particle bounds before building their quads, and checks
 exact generated bounds before uploading sprite/beam layers. Simulation continues off screen; a returning layer
 uploads the current particles immediately. Colour-only effects stay out of custom shadow-depth cameras.
+The gameplay effects (`Fx/EffectViews`) are rejected the same way. While Fast draws alone
+(`RdWorldRenderer.DrawsAlone`) the quads go to its own pass only and Godot's particle meshes stay hidden and unfilled;
+they are filled again in the frame Godot takes over.
 Mesh emitters (Fact parts, ORP lamps and mannequins, Aquarium vase shards and fish, Missile bricks, Stee debris)
 draw their static mesh from the map library: the converter adds each MeshEmitter's StaticMesh as a library node
 flagged `particle` (render.py `_particle_meshes`), MapBuilder builds it actor-lit into `RenderMap.ParticleMeshes`,
@@ -1470,8 +1474,9 @@ Both need `.content/` (converted content and the render pack), so CI's default s
   reading every map's world Model (2026-10-28).
 - Beam emitters: drawn as straight strips; the noise and branches are not decoded. No map places a BeamEmitter and
   the one effect class with a beam (SElectricArcEmitter) is spawned by no script, so nothing shows the difference.
-  Spark emitters are drawn (spec/native/emitters.md rule 22); the one map spark emitter (PanaD and PanaS Emitter241,
-  under a disabled sprite burst) starts when its `Sprite` event triggers it.
+  Spark emitters are drawn as one-pixel lines on both renderers (spec/native/emitters.md rule 22; Fast takes them with
+  the particle sheets, `RdSheets.CollectLines`). The one map spark emitter is the firework of PanaD and PanaS
+  (Emitter241): a wall switch starts its rockets, and each that reaches the sky's ceiling bursts into 500 trails.
 - Spot shadow lights: the Echelon light pass's gain (2), shadow buffer sizes (ShadowZBufferWidthType /
   HeightType), EchelonBias and the original's limit on lights drawn at once are not decoded; bDirectional and
   bIsPerspective are read nowhere yet.

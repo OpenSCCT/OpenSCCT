@@ -23,7 +23,7 @@ public partial class SPlayerController
     private bool _remoteCamera;
     private float _remoteAskedUntil, _remoteStopUntil;
 
-    /// <summary>The hack this machine shows for its own player: the server's, with a request or a stop on its way counted in.</summary>
+    /// <summary>The hack shown for the own player: the server's, updated by a request still on its way.</summary>
     internal Actor? OwnRemoteHack(SPawnAttaque spy)
     {
         float now = Level.TimeSeconds;
@@ -66,7 +66,7 @@ public partial class SPlayerController
         return true;
     }
 
-    /// <summary>The owner's request on the server, which checks all of it (<see cref="RemoteHacking.Start"/>).</summary>
+    /// <summary>The owner's request on the server, which checks it (<see cref="RemoteHacking.Start"/>).</summary>
     private void ServerRemoteHack(Actor? target)
     {
         if (target is not null)
@@ -80,8 +80,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The PlayerMove of a spy with the unit up: they walk in any direction no faster than the unit allows, with the body
-    /// to the target. Use lowers the unit. A jump, a roll or a wall lowers it as well and then runs as always.
+    /// The move of a spy with the unit up: slow in any direction, facing the target. Use, a jump, a roll or a wall
+    /// lowers the unit. All but Use then run as always.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "Double Agent execSpyWalkHacking_PawnMove 0x10bbb050 and execPawnWalkHacking_MixMovementAnimations 0x10c227b0: walk, crouch, turn to HackedActor")]
     [Provenance(ProvenanceKind.Estimated, "a second press of Use lowers the unit; Double Agent puts it away with the weapon key")]

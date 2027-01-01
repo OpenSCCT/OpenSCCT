@@ -6,30 +6,21 @@ using OpenScctGame.Play.Session;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// Puts <see cref="GameSettings"/> into effect with Godot: the window (mode, monitor, size, vsync, render scale), the
-/// audio bus volumes, the frame cap and the mouse look. The frame cap can follow the refresh
-/// rate of the window's screen (<see cref="MonitorHz"/>, kept current by <see cref="DisplayFramePacer"/>) and turns
-/// into <c>Engine.max_fps</c> by the rules of <see cref="DisplayFrameCap"/>.
-/// </summary>
+/// <summary>Applies <see cref="GameSettings"/> to Godot.</summary>
 public static class SettingsApplier
 {
     public const string MasterBus = "Master";
     public const string VoiceBus = "SvmVoice";
-    /// <summary>3 dB summing headroom for game/menu categories. Voice gain and its echo reference stay unchanged.</summary>
+    /// <summary>3 dB of headroom for game and menu sounds. Voice keeps its gain and echo reference.</summary>
     public const float NonVoiceHeadroom = 0.70794576f;
 
-    /// <summary>The refresh rate of the screen the window is on, as last read (60 until then).</summary>
+    /// <summary>The refresh rate of the window's screen, 60 until it is read.</summary>
     public static double MonitorHz { get; private set; } = DisplayFrameCap.FallbackHz;
 
     /// <summary>The screen <see cref="MonitorHz"/> was read from, or -1.</summary>
     public static int MonitorScreen { get; private set; } = -1;
 
-    /// <summary>
-    /// At start: the audio volumes, vertical sync and the frame cap always (and the pacer that follows the
-    /// monitor); the window only once the player has saved settings (until then the project's own window settings
-    /// stay).
-    /// </summary>
+    /// <summary>Applies everything at start. Leaves the window alone until the player has saved settings.</summary>
     public static void ApplyAtStart(Viewport? viewport)
     {
         GameSettings s = SettingsStore.Current;
@@ -51,11 +42,7 @@ public static class SettingsApplier
         }
     }
 
-    /// <summary>
-    /// The texture filtering (filter_level on the viewport, and as the default of the viewports made later) and the
-    /// spot shadows' map size and edge smoothing (shadow_quality, shadow_edge_smoothing: from the next map, when the
-    /// shadow atlas is made again), and the renderer (renderer: from the next map).
-    /// </summary>
+    /// <summary>Texture filtering, shadows and renderer. The last two change with the next map.</summary>
     public static void ApplyRendering(GameSettings s, Viewport? viewport)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -84,12 +71,7 @@ public static class SettingsApplier
         Render.Rd.RdWorldRenderer.OwnFrameSetting = s.UsesFastRenderer(RenderingServer.GetVideoAdapterType() == RenderingDevice.DeviceType.IntegratedGpu);
     }
 
-    /// <summary>
-    /// Anti-aliasing (rl:gfx.aa) on the viewport that draws the game: MSAA of the 3D scene at msaa_samples when msaa is on,
-    /// and SMAA over the finished frame when smaa is on. Both apply at once; Godot runs SMAA after the compositor's
-    /// display-space pass, so it smooths the frame as shown, vision modes included. The sky zone, spot shadow, golden
-    /// and display check viewports keep both off.
-    /// </summary>
+    /// <summary>The game viewport's anti-aliasing (rl:gfx.aa): MSAA first, SMAA after the vision modes.</summary>
     public static void ApplyAntiAliasing(GameSettings s, Viewport viewport)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -103,19 +85,15 @@ public static class SettingsApplier
         viewport.ScreenSpaceAA = s.Smaa ? Viewport.ScreenSpaceAAEnum.Smaa : Viewport.ScreenSpaceAAEnum.Disabled;
     }
 
-    /// <summary>The project settings file the engine reads at start (project.godot's application/config/project_settings_override).</summary>
+    /// <summary>The settings file the engine reads at start (project.godot's project_settings_override).</summary>
     public const string StartOverridePath = "user://render_override.cfg";
 
-    /// <summary>
-    /// Writes the Windows graphics driver and latency overrides for the next start. On requests two swap-chain
-    /// images instead of three. Godot's frame queue remains at its supported minimum of two; no distinct Ultra
-    /// mode is advertised. The file is removed when neither setting needs an override.
-    /// </summary>
+    /// <summary>Writes the driver and latency settings for the next start, or deletes the file.</summary>
     [OpenScct.Provenance.Provenance(OpenScct.Provenance.ProvenanceKind.Estimated, "rl:gfx.pacing open question: Godot 4.7 offers frame queue 2 to 3 and 2 to 4 swap chain images; Reloaded's latency modes are not decoded")]
     public static void WriteStartOverrides(GameSettings s)
     {
         ArgumentNullException.ThrowIfNull(s);
-        // Always written on Windows: it replaces a Direct3D 12 choice an older build stored in this file.
+        // Always written on Windows, to replace a Direct3D 12 choice from an older build.
         string? driver = OperatingSystem.IsWindows() ? "vulkan" : null;
         bool lowLatency = s.LowLatencyMode != "Off";
         string path = ProjectSettings.GlobalizePath(StartOverridePath);
@@ -146,10 +124,7 @@ public static class SettingsApplier
         }
     }
 
-    /// <summary>
-    /// Reads the refresh rate of the window's screen when the window is on another screen than last time, or always
-    /// with <paramref name="force"/>; true when the rate or the screen changed.
-    /// </summary>
+    /// <summary>Reads the refresh rate of a new screen. True when the rate or screen changed.</summary>
     public static bool RefreshMonitor(bool force = false)
     {
         if (DisplayServer.GetName() == "headless")
@@ -171,7 +146,7 @@ public static class SettingsApplier
         return changed;
     }
 
-    /// <summary>Reads one specific screen without changing the live window's pacing state (also used by options previews).</summary>
+    /// <summary>Reads one screen's rate without changing the window's pacing, also for the options.</summary>
     public static double RefreshRateForScreen(int screen)
     {
         if (DisplayServer.GetName() == "headless" || screen < 0 || screen >= DisplayServer.GetScreenCount())
@@ -180,7 +155,7 @@ public static class SettingsApplier
         return double.IsFinite(hz) && hz >= 1.0 ? hz : DisplayFrameCap.FallbackHz;
     }
 
-    /// <summary>Vertical sync and the frame cap (nothing headless); the options screen's save and the frame-rate smoke use it.</summary>
+    /// <summary>Applies vertical sync and the frame cap. Nothing when headless.</summary>
     public static void ApplyPacing(GameSettings s)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -199,11 +174,7 @@ public static class SettingsApplier
         ApplyFrameCap(s);
     }
 
-    /// <summary>
-    /// The screen of the Monitor setting (numbered from 1): monitor 1 is the primary screen, the others follow from
-    /// left to right, then top to bottom. Windows lists screens in no useful order, so the system's own index could put
-    /// monitor 1 on a secondary screen.
-    /// </summary>
+    /// <summary>The Monitor setting's screen: 1 is the primary one, then left to right and top to bottom.</summary>
     public static int ScreenForMonitor(int monitor)
     {
         int screens = DisplayServer.GetScreenCount();
@@ -221,11 +192,7 @@ public static class SettingsApplier
         return order[Math.Clamp(monitor - 1, 0, screens - 1)];
     }
 
-    /// <summary>
-    /// Godot's window mode for a display_mode. Neither fullscreen mode changes the monitor's video mode (Godot 4.7.2,
-    /// DisplayServer.WindowMode): the exclusive one covers the screen exactly, so the driver can show the game without the
-    /// desktop's compositor, and the borderless one stops it from doing that. On Wayland the two are the same.
-    /// </summary>
+    /// <summary>Godot's window mode. Only the exclusive one lets the driver bypass the compositor.</summary>
     public static DisplayServer.WindowMode WindowModeOf(string displayMode) => displayMode switch
     {
         "Fullscreen" => DisplayServer.WindowMode.ExclusiveFullscreen,
@@ -233,7 +200,7 @@ public static class SettingsApplier
         _ => DisplayServer.WindowMode.Fullscreen,
     };
 
-    /// <summary>The window as the settings ask (nothing headless).</summary>
+    /// <summary>Applies the window settings. Nothing when headless.</summary>
     public static void ApplyDisplay(GameSettings s, Viewport? viewport = null)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -250,8 +217,8 @@ public static class SettingsApplier
         }
 
         DisplayServer.WindowSetMode(mode);
-        // Leaving fullscreen can restore a window rectangle on the previous screen. Reapply the destination
-        // after the mode change, including Desktop resolution where PlaceWindow does not reposition anything.
+        // Leaving fullscreen can put the window back on the previous screen. Set the screen again after the mode
+        // change.
         if (DisplayServer.WindowGetCurrentScreen() != screen)
         {
             DisplayServer.WindowSetCurrentScreen(screen);
@@ -264,7 +231,7 @@ public static class SettingsApplier
         FitPicture(s, screen);
         if (viewport is not null)
         {
-            // With the automatic render scale on, DynamicRenderScale owns the scale; the setting is its upper bound.
+            // DynamicRenderScale owns the scale while it is on. The setting is its upper limit.
             viewport.Scaling3DScale = s.AutoScaleFps > 0 ? Math.Min(viewport.Scaling3DScale, s.RenderScale) : s.RenderScale;
         }
 
@@ -272,10 +239,7 @@ public static class SettingsApplier
         ApplyPacing(s);
     }
 
-    /// <summary>
-    /// The fullscreen resolution and the shape setting. The picture is drawn at that size and scaled over the screen, in
-    /// both fullscreen modes: the monitor keeps its own mode, so no choice can leave it without a signal.
-    /// </summary>
+    /// <summary>The fullscreen picture's size and shape. The monitor's mode stays, which is always safe.</summary>
     private static void FitPicture(GameSettings s, int screen)
     {
         Vector2I area = DisplayServer.ScreenGetSize(screen);
@@ -283,7 +247,7 @@ public static class SettingsApplier
         if (chosen is { } size)
         {
             size = ScreenSizes.FitWithin(size, area.X, area.Y);
-            // A smaller one can come from the console or a file edited by hand; the menus do not fit on it.
+            // The console or an edited file can set a smaller one, where the menus do not fit.
             chosen = size == (area.X, area.Y) || !ScreenSizes.Allowed(size.Width, size.Height, area.X, area.Y) ? null : size;
         }
 
@@ -296,10 +260,7 @@ public static class SettingsApplier
         }
     }
 
-    /// <summary>
-    /// A window's size and place (window_position, rl:gfx.modes): Stretched fills the screen's usable area; Centered
-    /// centres a window of the chosen size; Default leaves the place to the system.
-    /// </summary>
+    /// <summary>Places a window (window_position, rl:gfx.modes). Default leaves the place to the system.</summary>
     private static void PlaceWindow(GameSettings s, int screen)
     {
         if (s.WindowPosition == "Stretched")
@@ -315,7 +276,7 @@ public static class SettingsApplier
             return;
         }
 
-        // A size kept from a larger monitor would put the window's title bar out of reach.
+        // A size kept from a larger monitor would put the title bar out of reach.
         Vector2I room = DisplayServer.ScreenGetSize(screen);
         size = ScreenSizes.FitWithin(size, room.X, room.Y);
         var wanted = new Vector2I(size.Width, size.Height);
@@ -328,15 +289,11 @@ public static class SettingsApplier
         }
     }
 
-    /// <summary>
-    /// Bus volumes: Master, the effect buses (SvmWorld, SvmFlat and the zones' reverb buses), the objective jingles,
-    /// the round's music, the menus' music and sounds, and the voice bus. Buses made later by the sound system get
-    /// theirs at the next call.
-    /// </summary>
+    /// <summary>Sets the volume of every bus. Buses the sound system adds later need another call.</summary>
     public static void ApplyAudio(GameSettings s)
     {
         ArgumentNullException.ThrowIfNull(s);
-        // Mono has no use for headphone positioning, which would only colour the sound.
+        // Headphone positioning is useless in mono and would change the sound.
         Audio.AudioOutput.Configure(s.Accessibility.MonoAudio ? "Speakers" : s.AudioOutputMode, s.AudioOutputDevice);
         ApplyMono(s.Accessibility.MonoAudio);
         EnsureBus(VoiceBus);
@@ -366,7 +323,7 @@ public static class SettingsApplier
 
     private static AudioEffectStereoEnhance? s_mono;
 
-    /// <summary>Both sides of the output play their average, last on the master bus.</summary>
+    /// <summary>Plays the average of both sides on both, last on the master bus.</summary>
     private static void ApplyMono(bool on)
     {
         int master = AudioServer.GetBusIndex(MasterBus);
@@ -396,9 +353,7 @@ public static class SettingsApplier
         AudioServer.SetBusSend(index, MasterBus);
     }
 
-    /// <summary>
-    /// Applies the global frame cap for the window's screen and vertical sync setting.
-    /// </summary>
+    /// <summary>Applies the frame cap for the window's screen and vertical sync.</summary>
     public static void ApplyFrameCap(GameSettings s)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -409,11 +364,8 @@ public static class SettingsApplier
         }
     }
 
-    /// <summary>
-    /// The mouse look of the play session from the sides' look multipliers per view and the
-    /// profile's inversions (the clutch is left as it is: <see cref="OptionsRuntime"/> sets it while one is held).
-    /// </summary>
-    /// <param name="pad">The controller groups' multipliers instead of the mouse's (the controller's view scaling).</param>
+    /// <summary>The session's mouse look. Keeps the clutch, which <see cref="OptionsRuntime"/> sets.</summary>
+    /// <param name="pad">Uses the controller groups' multipliers.</param>
     public static MouseLook MouseLookOf(GameSettings s, MouseLook? current = null, bool pad = false)
     {
         ArgumentNullException.ThrowIfNull(s);

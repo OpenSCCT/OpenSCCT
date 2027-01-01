@@ -8,8 +8,8 @@ using K = OpenScct.Game.GameFlow.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state changes across machines: the server mirrors a state to the owning client, the
-// owning client asks the server to follow. Written from spec/game/netmode-branches.md (rules 1 to 4).
+// State changes across machines: the server mirrors a state to the owner, the owner asks the server to follow
+// (spec/game/netmode-branches.md rules 1 to 4).
 public partial class SPlayerController
 {
     private static readonly Name NAME_s_UseObject_StickyCam_SmoothToPosition = new("s_UseObject_StickyCam_SmoothToPosition");
@@ -20,15 +20,19 @@ public partial class SPlayerController
     private float _chargeKnockbackTime;
     private CombatCall? _pendingChargeLanding;
 
-    // Reliable state order must not use the input clock temporarily installed by command simulation. A late
-    // client's physics can otherwise emit a newer catch/landing state with an older timestamp than its setup.
-    // Strict increase also prevents a prediction frame captured earlier in this world tick restoring old state.
+    // Always increasing and not on the input clock, which an older command can set back. Otherwise a newer landing
+    // state could get an older time than its setup, or a prediction could restore an old state.
     private float NextMirrorStateTime()
     {
         float now = XLevel.WorldTimeSeconds;
         if (now - MirrorStateAcknowledgementTime > K.MirrorStateAckRefresh)
             MirrorStateAcknowledgementTime = now;
-        _lastSentMirrorStateTime = System.MathF.Max(now, System.MathF.BitIncrement(_lastSentMirrorStateTime));
+        return NextStateOrderTime();
+    }
+
+    private float NextStateOrderTime()
+    {
+        _lastSentMirrorStateTime = System.MathF.Max(XLevel.WorldTimeSeconds, System.MathF.BitIncrement(_lastSentMirrorStateTime));
         return _lastSentMirrorStateTime;
     }
 
@@ -57,12 +61,12 @@ public partial class SPlayerController
         void ChangeState(SPlayerController self, Name nomdustate, Name nomduLabel, bool bDontSaveCurrentState);
     }
 
-    /// <summary>Script GotoState of a controller: through the state (so it can be ignored), saving the previous state.</summary>
+    /// <summary>The script GotoState, through the current state so it can be ignored.</summary>
     public override EGotoState GotoState(Name NewState = default, Name Label = default) => GotoState(NewState, Label, false);
 
     /// <summary>
-    /// The controller's GotoState (native 1175, hooked by Reloaded): remembers the current state in PreviousState
-    /// unless <paramref name="bDontSaveCurrentState"/>, then changes state. Goes through the current state first.
+    /// The controller's GotoState (native 1175, hooked by Reloaded). Remembers the current state in PreviousState
+    /// unless <paramref name="bDontSaveCurrentState"/>.
     /// </summary>
     [UcNative("AController::execGotoState")]
     [Provenance(ProvenanceKind.Estimated, "Controller.GotoState native 1175 (hooked by Reloaded): PreviousState is the state left")]
@@ -107,7 +111,6 @@ public partial class SPlayerController
     [PortOf("uc:SBase.SPlayerController:IAmOnClient", Spec = "spec/game/netmode-branches.md#data")]
     public bool IAmOnClient() => RemoteRole != ENetRole.ROLE_AutonomousProxy;
 
-    /// <summary>MirrorState through the current state.</summary>
     public void eventMirrorState(Name nomdustate, Name nomduLabel = default, bool bDontSaveCurrentState = false, Actor? AddActor = null)
     {
         if (StateNode is IMirrorState s)
@@ -121,8 +124,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The server changes state here and, for a player without a local viewport, tells the owning client
-    /// (PCChangeClientState) with an acknowledgement time refreshed when older than 1 s.
+    /// Changes state on the server and tells a remote owner (PCChangeClientState), with an acknowledgement time no
+    /// older than 1 s.
     /// </summary>
     [Uc("SBase.SPlayerController.MirrorState", Sha1 = "8619ddcddb5ca685e3eaf6ffd1ce8e6c69824c57")]
     [PortOf("uc:SBase.SPlayerController:MirrorState", Spec = "spec/game/netmode-branches.md#rules")]
@@ -190,8 +193,8 @@ public partial class SPlayerController
 
         if (StateNode is s_LyingOnGround && pawn.Health > 0)
         {
-            // Wait for the authority's root motion or fall to finish. Its final collision result can
-            // differ from the owner's, and ordinary movement corrections are disabled while prone.
+            // Wait for the server's root motion or fall to finish. Its final collision can differ, and movement
+            // corrections are off while prone.
             if (!ChargeKnockbackPlaying || pawn.Physics != EPhysics.PHYS_Walking) return;
             FVector location = ChargePosition(pawn, out Actor? basis);
             CombatNet.ClientCall(this, new CombatCall(NAME_ClientChargeLanding)
@@ -239,10 +242,7 @@ public partial class SPlayerController
         return new FVector(offset | x, offset | y, offset | z);
     }
 
-    /// <summary>
-    /// Server to client: follow the server's state unless the order is older than the last one applied (one sticky
-    /// camera case is skipped).
-    /// </summary>
+    /// <summary>Server to client: follows the server's state unless a newer order was applied.</summary>
     [Uc("SBase.SPlayerController.PCChangeClientState", Sha1 = "6acb8bdc3eb9d42e71760a5d163a4f9372c621d8")]
     [PortOf("uc:SBase.SPlayerController:PCChangeClientState", Spec = "spec/game/netmode-branches.md#rules")]
     public void PCChangeClientState(float MSATime, float fNewTime, Name nomdustate, Name nomduLabel = default,
@@ -262,10 +262,12 @@ public partial class SPlayerController
             return;
         }
 
-        GotoState(nomdustate, nomduLabel, bDontSaveCurrentState);
+        if (!TakeUseWalkAnswer(nomdustate) && !TakeElbowConfirmation(nomdustate))
+        {
+            GotoState(nomdustate, nomduLabel, bDontSaveCurrentState);
+        }
     }
 
-    /// <summary>ChangeState through the current state.</summary>
     public void eventChangeState(Name nomdustate, Name nomduLabel = default, bool bDontSaveCurrentState = false)
     {
         if (StateNode is IChangeState s)
@@ -278,7 +280,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>The owning machine changes state; a client also asks the server to follow (PCChangeServerState).</summary>
+    /// <summary>Changes state on the owner. A client also asks the server to follow.</summary>
     [Uc("SBase.SPlayerController.ChangeState", Sha1 = "4ccd2cbe61e3153a31fb67699605e8db5248b5ad")]
     [PortOf("uc:SBase.SPlayerController:ChangeState", Spec = "spec/game/netmode-branches.md#rules")]
     protected virtual void ChangeState(Name nomdustate, Name nomduLabel, bool bDontSaveCurrentState)
@@ -289,6 +291,11 @@ public partial class SPlayerController
             return;
         }
 
+        AskServerToFollow(nomdustate, nomduLabel, bDontSaveCurrentState);
+    }
+
+    private void AskServerToFollow(Name nomdustate, Name nomduLabel, bool bDontSaveCurrentState)
+    {
         GameFlowServices.Host(this).ServerCall(this, new GameCall("PCChangeServerState")
         {
             Float1 = MirrorStateAcknowledgementTime,
@@ -299,8 +306,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Client to server: follow the client only when its acknowledgement time matches within 0.01 s. A gas
-    /// fall is announced only after independently observed exposure and a successful state change.
+    /// Client to server: follows the client only when the acknowledgement times match within 0.01 s. A gas fall is
+    /// announced only when the server saw the exposure and the state change succeeded.
     /// </summary>
     [Uc("SBase.SPlayerController.PCChangeServerState", Sha1 = "cc31e893422013af3f50a4f84f08b33c96e05059")]
     [PortOf("uc:SBase.SPlayerController:PCChangeServerState", Spec = "spec/game/netmode-branches.md#rules")]

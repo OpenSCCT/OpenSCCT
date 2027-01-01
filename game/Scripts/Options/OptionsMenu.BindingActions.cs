@@ -75,7 +75,7 @@ public partial class OptionsMenu
         menu.TreeExiting += () =>
         {
             if (_bindingContextMenu != menu) return;
-            // The parent is already removing this window; release state without removing it a second time.
+            // The parent is already removing this window. Only forget it.
             _bindingContextMenu = null;
             _hoveredBinding = null;
             _dialogOpen = false;
@@ -84,7 +84,7 @@ public partial class OptionsMenu
             suppression?.Dispose();
         };
         AddChild(menu);
-        // Native and embedded popups use the viewport's screen transform, including an off-screen test window.
+        // Popups use the viewport's screen transform, also in an off-screen test window.
         menu.Position = (Vector2I)(GetViewport().GetScreenTransform() * target.Button.GetGlobalTransformWithCanvas() * localPosition);
         menu.Popup();
     }

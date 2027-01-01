@@ -6,22 +6,17 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SGoggleBeam: the lit goggle lenses on a pawn's head (spec/equipment/goggle-glow.md). One per pawn and per
-/// machine, never replicated; its mode follows the pawn's goggle actions and its skin changes at the goggle clip's
-/// notifies.
-/// </summary>
+/// <summary>SBase.SGoggleBeam: the lit goggle lenses on a pawn's head (spec/equipment/goggle-glow.md).</summary>
 public partial class SGoggleBeam
 {
     /// <summary>The skin over the beam's material slot (Skins[0]); none until the first ChangeSkin.</summary>
     public AssetRef Skin => Skins.Count > 0 ? Skins[0] : default;
 
-    /// <summary>The pawn the beam belongs to (its owner).</summary>
     public SBasePawn? BeamPawn => Owner as SBasePawn;
 
     /// <summary>
-    /// True when the machine's local player is a merc and the beam's owner a spy (rules 2 and 5). A machine without a
-    /// local player controller reads as a spy, as a None controller's SPawnType reads 0.
+    /// True when the local player is a merc and the owner a spy (rules 2 and 5). A machine without a local player
+    /// counts as a spy.
     /// </summary>
     public bool HiddenFromLocalMerc()
     {

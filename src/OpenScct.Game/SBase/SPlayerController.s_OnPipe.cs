@@ -6,11 +6,10 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_OnPipe: climbing a vertical pipe. Written from spec/movement/pipe-vertical.md
-// (s_OnPipe).
+// State s_OnPipe: climbing a vertical pipe (spec/movement/pipe-vertical.md, s_OnPipe).
 public partial class SPlayerController
 {
-    /// <summary>The side of the pole he hung at in the last move, on maps for a round climber.</summary>
+    /// <summary>The side of the pole the spy hung at in the last move, on maps for a round climber.</summary>
     private FVector _pipeSide;
     private bool _pipeSideMoved;
 
@@ -39,8 +38,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// Up and Down climb at 145 (a step started goes on until the native says it can stop), Down with Use
-        /// slides, Left and Right at rest swap to a neighbouring pipe, crouch drops.
+        /// Up and Down climb at 145 in whole steps. Down with Use slides, Left and Right at rest swap to a neighbouring
+        /// pipe, crouch drops.
         /// </summary>
         [Uc("SBase.SPlayerController.s_OnPipe.PlayerMove", Sha1 = "80710cbb15a004ff4c5c43158c3375ae7577967b")]
         [PortOf("uc:SBase.SPlayerController:s_OnPipe.PlayerMove", Spec = "spec/movement/pipe-vertical.md#s_onpipe-climbing")]
@@ -49,6 +48,11 @@ public partial class SPlayerController
             if (self.SBPawn is not { } pawn)
             {
                 return;
+            }
+
+            if (self.TakeEarlyPress() == EarlyPress.Drop)
+            {
+                self.bCrouchWithRoll = true;
             }
 
             self.iRealMove = self.iMove;
@@ -94,18 +98,18 @@ public partial class SPlayerController
             else if ((self.iMove & (cMoveUp | cMoveDown)) == 0 && (self.iMove & (cMoveLeft | cMoveRight)) != 0 &&
                      self.LeavePipeForLedge((self.iMove & cMoveLeft) == 0))
             {
-                // OpenSCCT: a step goes on for up to 80 after the key, past the ledge he let go for.
+                // OpenSCCT: a step goes on for up to 80 after the key, past the ledge the spy let go for.
                 self.SendMove(DeltaTime, default);
                 return;
             }
 
-            // Double Agent's climber goes round a pole with left and right, also while Up finds nothing above him.
+            // Double Agent's climber goes round a pole with left and right, also while Up finds nothing above.
             if (MovementNatives.Driver(self) is { GEs.RoundClimber: true })
             {
                 float round = (self.iMove & cMoveLeft) != 0 ? -1f : (self.iMove & cMoveRight) != 0 ? 1f : 0f;
                 if (round != 0f && SvmMath.Abs(pawn.Velocity.Z) < 1f) accel.Y = round * OpenScct.Physics.K.Traversal.RoundPipeTurnSpeed;
 
-                // Both machines turn him move by move. The side he stops at settles what a lost move left.
+                // Both machines turn the spy move by move. The side they stop at settles what a lost move left.
                 if (pawn.m_geoNormal != self._pipeSide)
                 {
                     self._pipeSideMoved = self._pipeSide != default;

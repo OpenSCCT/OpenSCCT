@@ -5,17 +5,13 @@ using Godot;
 namespace OpenScctGame.Hud.Magma;
 
 /// <summary>
-/// Draws <see cref="MagmaDrawList"/>s with Godot canvas items. Items are drawn in order; each run of items with the
-/// same blend goes to one child canvas item, so Dodge runs can use their own material:
+/// Draws <see cref="MagmaDrawList"/>s with Godot canvas items, in order, one child per run with the same blend.
 /// <list type="bullet">
-/// <item>Normal and Burn: alpha blend of texture x vertex colour, in the 8-bit display space of the screen (as the
-/// original's D3D blend).</item>
-/// <item>Dodge, 2X, 4X: <c>dst x (1 + S)</c>, S = saturate(2 tex vc), widget alpha ignored, read from a copy of the
-/// screen taken just before the run (a BackBufferCopy).</item>
+/// <item>Normal and Burn: alpha blend of texture x vertex colour in display space, like the original's D3D.</item>
+/// <item>Dodge, 2X, 4X: <c>dst x (1 + S)</c> with S = saturate(2 tex vc), from a copy of the screen. Ignores the
+/// widget's alpha.</item>
 /// </list>
-/// Text uses Magma bitmap fonts by default (top-aligned, the pen line one height below its top). A draw item can
-/// opt into a native font for a measured, single-line modern HUD label while retaining the same effect ordering.
-/// </summary>
+/// Text uses Magma bitmap fonts unless an item asks for a native one. </summary>
 public partial class MagmaCanvas : Node2D
 {
     private const string DodgeShader = """
@@ -31,7 +27,7 @@ public partial class MagmaCanvas : Node2D
         }
         """;
 
-    /// <summary>Multi-line text pitch, in text heights (the game's wrapped tip lines, measured by the Bridge HUD work).</summary>
+    /// <summary>The pitch of wrapped lines in text heights, measured by the Bridge HUD work.</summary>
     public const float LinePitch = 1.45f;
 
     private readonly List<MagmaBatch> _batches = new();
@@ -47,15 +43,15 @@ public partial class MagmaCanvas : Node2D
 
     public HudAssets? Assets { get; set; }
 
-    /// <summary>Items submitted last, for checks.</summary>
+    /// <summary>Items in the last submit, for checks.</summary>
     public int ItemCount { get; private set; }
 
-    /// <summary>Number of changed command batches submitted; used by the focused performance check.</summary>
+    /// <summary>How many changed batches were drawn, for the performance check.</summary>
     internal long RedrawCount { get; private set; }
     internal long TextLayoutMisses { get; private set; }
     internal int RegionalCopyCount { get; private set; }
 
-    /// <summary>Diagnostic override for pixel comparisons against full-screen back-buffer copies.</summary>
+    /// <summary>Always copies the whole screen, for pixel comparisons.</summary>
     internal bool FullViewportCopies { get; set; }
 
     public void Submit(IReadOnlyList<MagmaDrawItem> items)
@@ -63,7 +59,7 @@ public partial class MagmaCanvas : Node2D
         ArgumentNullException.ThrowIfNull(items);
         ItemCount = items.Count;
         RegionalCopyCount = 0;
-        // Native fonts are drawn from glyphs made for the canvas's scale, so another scale needs them again.
+        // Native glyphs are made for one canvas scale.
         bool scaleChanged = _drawnScale != Scale;
         _drawnScale = Scale;
         bool assetsChanged = !ReferenceEquals(_drawnAssets, Assets);
@@ -73,7 +69,7 @@ public partial class MagmaCanvas : Node2D
             _textLayouts.Clear();
             _textLayoutOrder.Clear();
         }
-        // The normal HUD is untransformed. Other callers retain full copies if their canvas transforms it.
+        // Copy only parts of the screen when the canvas is not transformed.
         bool regionalCopies = !FullViewportCopies && IsInsideTree() && GetGlobalTransformWithCanvas() == Transform2D.Identity;
         Rect2 viewport = regionalCopies ? GetViewportRect() : default;
         int batch = 0;
@@ -94,11 +90,11 @@ public partial class MagmaCanvas : Node2D
             bool changed = b.SetItems(items, start, end);
             Material? material = dodge ? DodgeMaterial() : null;
             if (b.Material != material) b.Material = material;
-            // Repeat is per canvas item, so a run shares it: clamped images must not wrap their far edge round.
+            // Repeat is set per canvas item. Clamped images must not wrap at their edge.
             TextureRepeatEnum repeat = clamp == true ? TextureRepeatEnum.Disabled : TextureRepeatEnum.Enabled;
             if (b.TextureRepeat != repeat) b.TextureRepeat = repeat;
             if (!b.Visible) b.Visible = true;
-            // A dodge run reads the screen as drawn so far, HUD included: copy the back buffer just before it.
+            // A dodge run reads the screen including the HUD so far. Copy it just before.
             BackBufferCopy copy = _copies[batch - 1];
             if (copy.Visible != dodge) copy.Visible = dodge;
             if (dodge)
@@ -133,8 +129,8 @@ public partial class MagmaCanvas : Node2D
     }
 
     /// <summary>
-    /// The dodge shader reads only SCREEN_UV with nearest filtering. A padded union covers every sampled pixel;
-    /// unknown/non-finite geometry and full-screen runs keep the original full-viewport copy.
+    /// The screen area a dodge run reads, with a margin. False means a full copy is needed: unknown geometry or a
+    /// full-screen run.
     /// </summary>
     internal static bool TryCopyRect(IReadOnlyList<MagmaDrawItem> items, int start, int end, Rect2 viewport, out Rect2 bounds)
     {
@@ -168,7 +164,7 @@ public partial class MagmaCanvas : Node2D
     private static bool IsDodge(MagmaDrawItem item) =>
         item.Kind == MagmaWidgetKind.Image && item.Blend is MagmaBlend.Dodge or MagmaBlend.Dodge2X or MagmaBlend.Dodge4X;
 
-    /// <summary>An image's sampling (clamped or repeated); null for texts, which sit inside their font page either way.</summary>
+    /// <summary>Whether an image is clamped or repeated. Null for texts, where it does not matter.</summary>
     private static bool? ClampOf(MagmaDrawItem item) => item.Kind == MagmaWidgetKind.Image ? item.Clamp : null;
 
     private ShaderMaterial DodgeMaterial() => _dodge ??= new ShaderMaterial { Shader = new Shader { Code = DodgeShader } };
@@ -222,8 +218,7 @@ public partial class MagmaCanvas : Node2D
     {
         if (item.NativeFont is { } native)
         {
-            // Native runs are measured and truncated by their owner. Keeping them in the same command stream
-            // lets flash, sleep and other screen effects cover modern HUD text exactly like bitmap text.
+            // In the same order as the rest so flash and other effects also cover native text.
             int size = Math.Max(1, Mathf.RoundToInt(item.HeightPx));
             float width = native.GetStringSize(item.Text, HorizontalAlignment.Left, -1f, size).X;
             float x = item.Align switch
@@ -232,7 +227,7 @@ public partial class MagmaCanvas : Node2D
                 MagmaAlign.Right => item.Rect.End.X - width,
                 _ => item.Rect.Position.X,
             };
-            // Glyphs shrink badly, so a scaled canvas (the HUD editor's picture) asks for ones of its own size.
+            // Small glyphs scale badly. A scaled canvas (the HUD editor) makes its own.
             float oversampling = _drawnScale == Vector2.One ? 0f : _drawnScale.Y * target.GetViewport().GetOversampling();
             Vector2 baseline = new(x, item.Rect.Position.Y + native.GetAscent(size));
             if (item.Shadow.A > 0f)
@@ -283,8 +278,7 @@ public partial class MagmaCanvas : Node2D
         return lines;
     }
 
-    /// <summary>Lines of a text item with the top of each line: explicit line breaks, and word wrap in rects taller
-    /// than two lines.</summary>
+    /// <summary>A text's lines with their tops. Wraps words only in boxes taller than two lines.</summary>
     public static List<(string Line, float Top)> Layout(MagmaFont font, MagmaDrawItem item)
     {
         ArgumentNullException.ThrowIfNull(font);
@@ -328,7 +322,7 @@ public partial class MagmaCanvas : Node2D
         return lines;
     }
 
-    /// <summary>The nearest place that falls on a whole screen pixel, where a letter's straight edges stay sharp.</summary>
+    /// <summary>The nearest whole screen pixel, where straight edges stay sharp.</summary>
     private static float OnPixel(float at, float origin, float scale) =>
         scale > 0f ? (MathF.Round((at * scale) + origin) - origin) / scale : at;
 
@@ -354,7 +348,7 @@ public partial class MagmaCanvas : Node2D
     }
 }
 
-/// <summary>One run of same-blend items of a <see cref="MagmaCanvas"/>.</summary>
+/// <summary>One run of a <see cref="MagmaCanvas"/> with the same blend.</summary>
 public partial class MagmaBatch : Node2D
 {
     private readonly MagmaCanvas? _owner;

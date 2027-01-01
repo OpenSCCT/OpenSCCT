@@ -7,11 +7,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SVolumetricSensor: a motion sensor watching one or more volumes (spec/devices/volumetric-sensor.md). It looks
-/// into one volume at a time, all of them every 0.5 s; a pawn of DetectedClass moving at MinDetectedVelocity or more
-/// fires the Event with that pawn as instigator, at once (DetectionDelay 0) or when it is still there and moving
-/// DetectionDelay seconds later. Its LED (skin 1) shows green while watching, red on a detection, black when off or
-/// broken; chaff or a sticky shot breaks it for StickyNeutralizationTime.
+/// SBase.SVolumetricSensor: a motion sensor watching its volumes in turn, all of them every 0.5 s
+/// (spec/devices/volumetric-sensor.md). A DetectedClass pawn at MinDetectedVelocity or more fires the Event, at once or
+/// after DetectionDelay. Chaff or a sticky shot breaks it for StickyNeutralizationTime.
 /// </summary>
 public partial class SVolumetricSensor
 {
@@ -44,9 +42,7 @@ public partial class SVolumetricSensor
         base.Destroyed();
     }
 
-    /// <summary>
-    /// The LED follows bLightState: green (2), red (3), black (0 and 1); broken (0) also shows the malfunction sparks.
-    /// </summary>
+    /// <summary>The LED follows bLightState: green (2), red (3), black (0 and 1). Broken (0) also sparks.</summary>
     [Uc("SBase.SVolumetricSensor.LightStateChange", Sha1 = "8aadf848966a7e3e660ce5791774c36d5f6f9354")]
     [PortOf("uc:SBase.SVolumetricSensor:LightStateChange", Spec = "spec/devices/volumetric-sensor.md#light")]
     public void LightStateChange()
@@ -55,7 +51,7 @@ public partial class SVolumetricSensor
         ApplyLight();
     }
 
-    /// <summary>The LED skin and the sparks for bLocalLightState (the body LightStateChange and the chaffed Tick share).</summary>
+    /// <summary>The LED skin and sparks for bLocalLightState.</summary>
     internal void ApplyLight()
     {
         while (Skins.Count <= SensorK.SensorLedSkin)
@@ -87,10 +83,7 @@ public partial class SVolumetricSensor
         }
     }
 
-    /// <summary>
-    /// The native side calls LightStateChange when bLightState changes (a client receiving it, or the server setting
-    /// it); here every machine compares after its tick.
-    /// </summary>
+    /// <summary>The native calls LightStateChange on a change. Here every machine compares after its tick.</summary>
     [Provenance(ProvenanceKind.Estimated, "The native caller of the LightStateChange event is not decoded")]
     protected override void NativeTick(float DeltaSeconds)
     {
@@ -107,9 +100,8 @@ public partial class SVolumetricSensor
     public override void SetLockedByChaff(float Length) => base.SetLockedByChaff(StickyNeutralizationTime);
 
     /// <summary>
-    /// s_Active.CheckPresence: the next volume (wrapping round); each pawn touching it of DetectedClass and moving at
-    /// MinDetectedVelocity or more becomes DetectedActor and either fires the Event at once (red for 3 s) or starts
-    /// the DetectionDelay confirmation.
+    /// s_Active.CheckPresence: checks the next volume. A moving DetectedClass pawn fires the Event at once (red for 3
+    /// s) or starts the DetectionDelay confirmation.
     /// </summary>
     internal void CheckPresence()
     {
@@ -148,7 +140,7 @@ public partial class SVolumetricSensor
     internal bool Detects(Pawn p) =>
         ClassIsChildOf(p.GetUcClass(), DetectedClass) && p.Velocity.Size() >= MinDetectedVelocity;
 
-    /// <summary>Volume.TouchingActors(class'Pawn'): a copy, so state changes during the walk do not disturb it.</summary>
+    /// <summary>Volume.TouchingActors(class'Pawn'), as a copy because states change during the walk.</summary>
     internal static Pawn[] TouchingPawns(Volume volume)
     {
         var list = new System.Collections.Generic.List<Pawn>();

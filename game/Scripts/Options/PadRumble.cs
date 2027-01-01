@@ -8,20 +8,10 @@ using OpenScct.Provenance;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// One rumble of the original's <c>SPlayerController.Vibration_*</c> set: its priority for
-/// <c>Vibration_CheckSiPossible</c>, the two motor strengths (0 to 65535: the low-frequency left motor, the
-/// high-frequency right one) and how long it lasts.
-/// </summary>
+/// <summary>A <c>Vibration_*</c> call: priority, low and high motor strength (0 to 65535) and length.</summary>
 public readonly record struct RumbleShape(int Priority, int Low, int High, float Seconds);
 
-/// <summary>
-/// Controller vibration (rl:input.rumble): the simulation raises the original's <c>Vibration_*</c> calls as
-/// <see cref="CombatFx"/> notifications for the local player, and this plays each on the controller in use with the
-/// strengths and lengths of the script (Reloaded's NativeRumblePadStart, spec/native/reloaded-hooks.md rule 28), scaled
-/// by <see cref="PadSettings.RumbleStrength"/>. <c>Vibration_CheckSiPossible</c> decides as in the script: a new rumble
-/// starts when the last one has run out or when it has a higher priority. Godot-free apart from <see cref="Play"/>.
-/// </summary>
+/// <summary>Controller vibration (rl:input.rumble, spec/native/reloaded-hooks.md rule 28).</summary>
 public sealed class PadRumble
 {
     [Provenance(ProvenanceKind.Decoded, "SPlayerController.Vibration_* NativeRumblePadStart arguments and Vibration_CheckSiPossible priorities")]
@@ -45,11 +35,11 @@ public sealed class PadRumble
         [CombatFx.Vibration_Charge_Obstacle] = new(3, 65535, 0, 0.2f),
     };
 
-    /// <summary>Vibration_StickyShock: priority 5, (20000, 65535), for the freeze's length (the event's first parameter).</summary>
+    /// <summary>Vibration_StickyShock: priority 5, (20000, 65535), for the event's first parameter.</summary>
     [Provenance(ProvenanceKind.Decoded, "SPlayerController.Vibration_StickyShock: CheckSiPossible(5, fDuree), NativeRumblePadStart(20000, 65535, fDuree)")]
     public static RumbleShape StickyShock(float seconds) => new(5, 20000, 65535, seconds);
 
-    /// <summary>Vibration_Grabbed: priority 1 for 0.2 s, motors 2000 + 0..5000 and 5000 + 0..10000 drawn each time.</summary>
+    /// <summary>Vibration_Grabbed: priority 1, 0.2 s, random motors 2000 to 7000 and 5000 to 15000.</summary>
     [Provenance(ProvenanceKind.Decoded, "SPlayerController.Vibration_Grabbed: NativeRumblePadStart(2000 + FRand x 5000, 5000 + FRand x 10000, 0.2)")]
     [PortOf("uc:SBase.SPlayerController:Vibration_Grabbed", Spec = "spec/combat/rumble.md#rules")]
     public static RumbleShape Grabbed(float r1, float r2) => new(1, (int)(2000f + r1 * 5000f), (int)(5000f + r2 * 10000f), 0.2f);
@@ -58,7 +48,7 @@ public sealed class PadRumble
     private int _priority = -1;
     private float _until;
 
-    /// <summary>The rumble shape of a notification, or null when it is not a rumble.</summary>
+    /// <summary>A notification's rumble, or null when it has none.</summary>
     public RumbleShape? ShapeOf(in SimEvent e)
     {
         if (e.What == CombatFx.Vibration_StickyShock)
@@ -74,7 +64,7 @@ public sealed class PadRumble
         return Shapes.TryGetValue(e.What, out RumbleShape s) ? s : null;
     }
 
-    /// <summary>Vibration_CheckSiPossible: true (and the rumble taken) when the last has run out or this one ranks higher.</summary>
+    /// <summary>Vibration_CheckSiPossible: takes the rumble if the last one ended or ranks lower.</summary>
     [Provenance(ProvenanceKind.Decoded, "SPlayerController.Vibration_CheckSiPossible: TimeSeconds > fVibrationTempsLimite or iPriorite > iVibrationPriorite")]
     [PortOf("uc:SBase.SPlayerController:Vibration_CheckSiPossible", Spec = "spec/combat/rumble.md#rules")]
     public bool Take(RumbleShape shape, float now)
@@ -89,7 +79,7 @@ public sealed class PadRumble
         return false;
     }
 
-    /// <summary>Vibration_StopTout: forgets the rumble running.</summary>
+    /// <summary>Vibration_StopTout: forgets the current rumble.</summary>
     [PortOf("uc:SBase.SPlayerController:Vibration_StopTout", Spec = "spec/combat/rumble.md#rules")]
     public void Reset()
     {
@@ -97,7 +87,7 @@ public sealed class PadRumble
         _until = 0f;
     }
 
-    /// <summary>A notification of the local player: starts its rumble on the controller in use when the settings allow it.</summary>
+    /// <summary>Plays the rumble of a local player's notification when the settings allow it.</summary>
     public void OnNotify(SPlayerController pc, SimEvent e, float now, PadSettings pad)
     {
         ArgumentNullException.ThrowIfNull(pc);
@@ -117,10 +107,7 @@ public sealed class PadRumble
         Play(PadMenus.CurrentDevice(), shape, pad.RumbleStrength);
     }
 
-    /// <summary>
-    /// NativeRumblePadStart on a Godot joypad: the left (low-frequency) motor is Godot's strong magnitude, the right
-    /// (high-frequency) one its weak magnitude; Reloaded scales both by the strength setting.
-    /// </summary>
+    /// <summary>NativeRumblePadStart: the low-frequency motor is Godot's strong one, the other its weak one.</summary>
     public static void Play(int device, RumbleShape shape, float strength)
     {
         if (device < 0 || shape.Seconds <= 0f)

@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController states of getting on a ladder from its top: s_WaitAtTopLadder (the repositioning to the
-// edge), s_downTopLadder (the turn and step down onto the ladder) and s_LadderDownFromTop. Written from
-// spec/movement/ladder.md (getting on from the top).
+// Getting on a ladder from its top (spec/movement/ladder.md, getting on from the top): s_WaitAtTopLadder (to the edge),
+// s_downTopLadder (turn and step down), s_LadderDownFromTop.
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_WaitAtTopLadder")]
@@ -21,7 +20,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>No move while the repositioning walks the pawn to the ladder top; the spy's free view, the merc's ladder aim.</summary>
+        /// <summary>No move during the repositioning. The spy's free view or the merc's ladder aim.</summary>
         [Uc("SBase.SPlayerController.s_WaitAtTopLadder.PlayerMove", Sha1 = "360892e33c8f0c885e67772a780accfdf08c2178")]
         [PortOf("uc:SBase.SPlayerController:s_WaitAtTopLadder.PlayerMove", Spec = "spec/movement/ladder.md#getting-on-from-the-top")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)
@@ -86,10 +85,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>
-        /// Down onto the ladder: standing up if crouched, the ladder camera (the merc's on his head); the spy hangs at
-        /// the top, the merc catches the ladder or, holding Down, slides from the top.
-        /// </summary>
+        /// <summary>Down onto the ladder: a spy hangs at the top, a merc catches it or slides with Down.</summary>
         [Uc("SBase.SPlayerController.s_downTopLadder.AnimEnd", Sha1 = "6a8ba028d062132555cb518f629550f017b6161b")]
         [PortOf("uc:SBase.SPlayerController:s_downTopLadder.AnimEnd", Spec = "spec/movement/ladder.md#getting-on-from-the-top")]
         public override void AnimEnd(Actor self, int Channel)
@@ -133,7 +129,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>No crouch latch; the spy's free view; the merc's view locked to the pawn's yaw with the camera's pitch window.</summary>
+        /// <summary>The spy's free view, or the merc's view locked to the pawn's yaw.</summary>
         [Uc("SBase.SPlayerController.s_downTopLadder.PlayerMove", Sha1 = "25901824b48c08564915433ab95546a24227a8cd")]
         [PortOf("uc:SBase.SPlayerController:s_downTopLadder.PlayerMove", Spec = "spec/movement/ladder.md#getting-on-from-the-top")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)
@@ -264,7 +260,7 @@ public partial class SPlayerController
             self.eventChangeState(MovementStateNames.s_LadderGrabFall);
         }
 
-        /// <summary>The floor at the bottom of the slide: the spy lands, the merc draws his weapon.</summary>
+        /// <summary>The floor at the bottom of the slide: the spy lands, the merc draws the weapon.</summary>
         [Uc("SBase.SPlayerController.s_SpeedLadder.NotifyHitWall", Sha1 = "89f989af9d630e45d3833ac46927535015c695c3")]
         [PortOf("uc:SBase.SPlayerController:s_SpeedLadder.NotifyHitWall", Spec = "spec/movement/ladder.md#fast-slide-down-s_speedladder-s_speedladderfromtop")]
         public override bool NotifyHitWall(SPlayerController self, FVector HitNormal, Actor? Wall)
@@ -309,7 +305,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The merc's slide from the top while Down is held (-525); releasing Down goes on as the normal slide.</summary>
+        /// <summary>The merc's slide from the top while Down is held (-525), then the normal slide.</summary>
         [Uc("SBase.SPlayerController.s_SpeedLadderFromTop.PlayerMove", Sha1 = "496329e8e242dc9960add852117d44f0aac80626")]
         [PortOf("uc:SBase.SPlayerController:s_SpeedLadderFromTop.PlayerMove", Spec = "spec/movement/ladder.md#fast-slide-down-s_speedladder-s_speedladderfromtop")]
         public override void PlayerMove(SPlayerController self, float DeltaTime)

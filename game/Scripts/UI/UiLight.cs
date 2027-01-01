@@ -4,11 +4,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The look of the menus (docs/MENUS.md "In the light"). One rule carries it: the item in
-/// use is lit (paper fill, dark ink) and everything else stays in shadow. Green and amber only ever mean spies and
-/// mercenaries. Corners are square and nothing is framed for decoration.
-/// </summary>
+/// <summary>The menus' look (docs/MENUS.md "In the light"). Green and amber only ever mean spies and mercs.</summary>
 public static class UiLight
 {
     /// <summary>Text on the lit item.</summary>
@@ -17,7 +13,7 @@ public static class UiLight
     /// <summary>The lit item.</summary>
     public static readonly Color Paper = new("eaf0e6");
 
-    /// <summary>The page where no picture is drawn.</summary>
+    /// <summary>The page without a picture.</summary>
     public static readonly Color Base = new("17222a");
 
     public static readonly Color Slate = new("22313a");
@@ -27,7 +23,7 @@ public static class UiLight
 
     public static readonly Color Dim = new("a9bcc0");
 
-    /// <summary>The notes beside the rows: between <see cref="Text"/> and <see cref="Dim"/>, readable on a picture.</summary>
+    /// <summary>Notes beside the rows: lighter than <see cref="Dim"/>, readable on a picture.</summary>
     public static readonly Color Note = new("d5dfdd");
 
     public static readonly Color Text = new("eef3ee");
@@ -36,19 +32,19 @@ public static class UiLight
     private static readonly Color s_spy = new("8fe3a8");
     private static readonly Color s_merc = new("ffb454");
 
-    /// <summary>The side colours on the lit item, dark enough to read on <see cref="Paper"/>.</summary>
+    /// <summary>The side colours on a lit item, dark enough to read on <see cref="Paper"/>.</summary>
     public static Color SpyLit => Lit(s_spyLit, Options.AccessibilityView.SpyOr(s_spyLit));
     public static Color MercLit => Lit(s_mercLit, Options.AccessibilityView.MercOr(s_mercLit));
     private static readonly Color s_spyLit = new("1b6b38");
     private static readonly Color s_mercLit = new("8a4b00");
 
-    // A chosen colour is meant for a dark page: a lit row needs a dark shade of it.
+    // A chosen colour suits a dark page. On a lit row it needs a darker shade.
     private static Color Lit(Color original, Color chosen) => chosen == original ? original : chosen.Darkened(0.6f);
 
     public static readonly Color Bar = Ink with { A = 0.82f };
     public static readonly Color Panel = Base with { A = 0.88f };
 
-    /// <summary>The look's own font. Inter stands in while the file is not there.</summary>
+    /// <summary>The look's own font. Inter replaces it while the file is missing.</summary>
     private const string SairaPath = "res://branding/fonts/saira/Saira-Variable.ttf";
 
     private const string InterPath = "res://branding/fonts/inter/InterVariable.ttf";
@@ -70,7 +66,7 @@ public static class UiLight
         if (_loaded) return;
         _loaded = true;
         if ((UiArt.LoadFont(SairaPath) ?? UiArt.LoadFont(InterPath)) is not { } file) return;
-        // Godot takes a variation axis by its numeric tag. The text "wght" is silently ignored.
+        // Godot takes a variation axis by its numeric tag and silently ignores the text "wght".
         _regular = Cut(file, 500, 100);
         _semi = Cut(file, 620, 100);
         _bold = Cut(file, 720, 100);
@@ -85,10 +81,7 @@ public static class UiLight
 
     private static int Tag(string name) => (name[0] << 24) | (name[1] << 16) | (name[2] << 8) | name[3];
 
-    /// <summary>
-    /// The room beside a page's content. On a screen wider than 2:1 the content keeps to the middle, so a row's name and
-    /// its values stay together. Bars and pictures still run from side to side.
-    /// </summary>
+    /// <summary>The margin beside a page's content, which stays in the middle on screens wider than 2:1.</summary>
     public static float Edge(bool compact, Vector2 page) => Math.Max(compact ? 20f : 48f, MathF.Floor((page.X - 2f * page.Y) * 0.5f));
 
     public static StyleBoxFlat Fill(Color colour, float horizontal = 0f, float vertical = 0f) => new()
@@ -127,7 +120,7 @@ public static class UiLight
         return cap;
     }
 
-    /// <summary>A text field that is lit while it has the focus, like every other item.</summary>
+    /// <summary>A text field that is lit while focused.</summary>
     public static void StyleField(LineEdit field)
     {
         ArgumentNullException.ThrowIfNull(field);
@@ -148,7 +141,7 @@ public static class UiLight
         }
     }
 
-    /// <summary>A field to read and copy from, lit like <see cref="StyleField"/>.</summary>
+    /// <summary>A read-only field to copy from, lit like <see cref="StyleField"/>.</summary>
     public static void StyleReadOnly(LineEdit field)
     {
         StyleField(field);
@@ -163,7 +156,7 @@ public static class UiLight
         }
     }
 
-    /// <summary>The theme's scroll bar is green, which only means spies here.</summary>
+    /// <summary>Replaces the theme's green scroll bar: green means spies here.</summary>
     public static void StyleScroll(ScrollContainer scroll)
     {
         ArgumentNullException.ThrowIfNull(scroll);
@@ -173,7 +166,7 @@ public static class UiLight
     public static void StyleBar(ScrollBar bar)
     {
         ArgumentNullException.ThrowIfNull(bar);
-        // The bar is as wide as its boxes' margins: without them it cannot be seen.
+        // The margins give the bar its width. Without them it is invisible.
         bar.AddThemeStyleboxOverride("scroll", Fill(Ink, 4f));
         foreach (string state in new[] { "grabber", "grabber_highlight", "grabber_pressed" })
             bar.AddThemeStyleboxOverride(state, Fill(state == "grabber" ? Line : Note, 4f));
@@ -188,7 +181,7 @@ public static class UiLight
         return all[at < 0 ? 0 : (at + (back ? -1 : 1) + all.Length) % all.Length].Entry;
     }
 
-    /// <summary>A label that ends in an ellipsis where it runs out of room.</summary>
+    /// <summary>Makes a label end in an ellipsis when it runs out of room.</summary>
     public static Label Trimmed(Label label)
     {
         ArgumentNullException.ThrowIfNull(label);
@@ -199,7 +192,7 @@ public static class UiLight
     }
 }
 
-/// <summary>A list that scrolls down. Its bar keeps clear of the content and takes no room while it is not needed.</summary>
+/// <summary>A vertical list. Its bar stays clear of the content and takes no room when not needed.</summary>
 public partial class LightScroll : ScrollContainer
 {
     private const int BarGap = 8;
@@ -222,16 +215,13 @@ public partial class LightScroll : ScrollContainer
     }
 }
 
-/// <summary>The paper line on a button that is chosen but not lit.</summary>
+/// <summary>The edge that marks a chosen button which is not lit.</summary>
 public enum LightEdge { None, Bottom, Left }
 
-/// <summary>
-/// A button that is lit while it has the focus. The mouse moves the focus with it, so exactly one item is lit at any time
-/// whichever device is in use.
-/// </summary>
+/// <summary>A button that is lit while it has the focus. Hovering moves the focus too.</summary>
 public partial class LightButton : Button
 {
-    /// <summary>How long a button whose target just changed ignores presses, so nobody starts what they did not read.</summary>
+    /// <summary>How long a button ignores presses after its target changed so nobody starts the wrong thing.</summary>
     public const ulong RetargetMs = 400;
 
     private readonly Color _rest;
@@ -258,20 +248,20 @@ public partial class LightButton : Button
         Relight();
     }
 
-    /// <summary>Extra colouring of a button's own labels, run with true when it is lit.</summary>
+    /// <summary>Recolours a button's own labels. Gets true when the button is lit.</summary>
     public Action<bool>? Relit { get; set; }
 
-    /// <summary>Side padding of the text.</summary>
+    /// <summary>The text's side padding.</summary>
     public float Padding { get; set; }
 
-    /// <summary>What a press acts on now. A change holds presses back for <see cref="RetargetMs"/>.</summary>
+    /// <summary>Sets what a press acts on. A change blocks presses for <see cref="RetargetMs"/>.</summary>
     public void Target(string target)
     {
         if (_target is not null && _target != target) _readyAt = Time.GetTicksMsec() + RetargetMs;
         _target = target;
     }
 
-    /// <summary>Marks the button as the chosen one of its group, or takes the mark away.</summary>
+    /// <summary>Marks the button as the chosen one of its group, or clears the mark.</summary>
     public void Mark(LightEdge edge)
     {
         if (_edge == edge) return;
@@ -300,15 +290,14 @@ public partial class LightButton : Button
 
     public override void _GuiInput(InputEvent @event)
     {
-        // Real movement only: a page that opens under a still pointer keeps the focus it chose.
+        // Only real movement: a page that opens under a still pointer keeps its own focus.
         if (@event is InputEventMouseMotion { Relative: var moved } && moved != Vector2.Zero && !HasFocus()) Hovered();
     }
 
-    /// <summary>The mouse came onto the button.</summary>
     protected virtual void Hovered() => GrabFocus();
 }
 
-/// <summary>One line of the main menu: a name, a note and, on the large one, a chevron.</summary>
+/// <summary>A main menu line: a name, a note and a chevron on the large one.</summary>
 public partial class LightRow : LightButton
 {
     private readonly bool _large;
@@ -351,13 +340,13 @@ public partial class LightRow : LightButton
     {
         if (_title.Text != title) _title.Text = title;
         if (_note.Text != note) _note.Text = note;
-        // Alone on a large row, the title stands in the middle.
+        // Without a note the title is centred on a large row.
         _note.Visible = !_large || note.Length > 0;
         AccessibilityName = title;
         AccessibilityDescription = note;
     }
 
-    /// <summary>Sizes for the window: compact for small windows, tight for a short one.</summary>
+    /// <summary>Sizes the row: compact for small windows, tight for short ones.</summary>
     public void Fit(bool compact, bool tight)
     {
         _compact = compact;
@@ -370,7 +359,7 @@ public partial class LightRow : LightButton
 
     private void Colour(bool lit)
     {
-        // The base constructor lights the button before this class has its labels.
+        // The base constructor calls this before the labels exist.
         if (_title is null || _note is null) return;
         _chevronInk = lit;
         UiLight.Style(_title, _large ? _compact ? 27 : 36 : _compact ? 21 : 27, lit ? UiLight.Ink : UiLight.Text, _large ? UiLight.Bold : UiLight.Semi);
@@ -395,7 +384,7 @@ public partial class SidePips : Control
 
     public float Square { get; set; } = 13f;
 
-    /// <summary>More places than this are written as numbers.</summary>
+    /// <summary>Above this, the places are written as numbers.</summary>
     public const int MostPips = 6;
 
     public SidePips() => MouseFilter = MouseFilterEnum.Ignore;
@@ -420,9 +409,8 @@ public partial class SidePips : Control
 }
 
 /// <summary>
-/// The page behind the menu: a loading picture of an installed map under a shade that is deepest where the text is. The
-/// pictures are 4:3 stored in 512 x 512, so they are drawn at 4:3 and a little out of focus, which hides their pixels.
-/// Without one the page is a plain dark wall with a light on it.
+/// The picture behind the menu: a map's loading picture, darkest behind the text. Blurred a little, because the
+/// originals are 512 x 512. Without one it is a plain dark wall with a light.
 /// </summary>
 public partial class LightBackdrop : Control
 {
@@ -453,10 +441,10 @@ public partial class LightBackdrop : Control
     private readonly Control _shade;
     private bool _compact;
 
-    /// <summary>From this width a picture is sharp enough for the whole window. The maps' loading pictures are 512 squares.</summary>
+    /// <summary>Pictures this wide fill the whole window. The maps' loading pictures are 512 squares.</summary>
     private const int SharpWidth = 1024;
 
-    /// <summary>The picture behind the pages that show no map of their own: a rooftop at dusk, rendered by the game.</summary>
+    /// <summary>The picture behind pages without a map: a rooftop at dusk, rendered by the game.</summary>
     public static Texture2D MenuPicture => _menuPicture ??= GD.Load<Texture2D>("res://branding/menu-backdrop.webp");
 
     private static Texture2D? _menuPicture;
@@ -465,7 +453,7 @@ public partial class LightBackdrop : Control
     public LightBackdrop() : this(null) { }
 
     /// <param name="picture">The still picture.</param>
-    /// <param name="moving">Map flythroughs play over the picture once the page is up (<see cref="MenuFlythrough"/>).</param>
+    /// <param name="moving">Whether map flythroughs play over the picture (<see cref="MenuFlythrough"/>).</param>
     public LightBackdrop(Texture2D? picture, bool moving = false)
     {
         Name = "LightBackdrop";
@@ -505,10 +493,10 @@ public partial class LightBackdrop : Control
         }
     }
 
-    /// <summary>How much of the shade is drawn, for a page whose picture matters more than its text.</summary>
+    /// <summary>How strong the shade is. Lower it on a page whose picture matters more than its text.</summary>
     public float Depth { get; init; } = 1f;
 
-    /// <summary>Covers the page with the picture: a loading picture at 4:3, a sharp one in its own shape.</summary>
+    /// <summary>Covers the page with the picture: a loading picture at 4:3, others in their own shape.</summary>
     private void Cover()
     {
         float aspect = _sharp ? _image.Texture.GetSize().Aspect() : 4f / 3f;
@@ -537,7 +525,7 @@ public partial class LightBackdrop : Control
     }
 }
 
-/// <summary>The project's mark on its own, for the top bar.</summary>
+/// <summary>The project's mark for the top bar.</summary>
 public partial class LightMark : Control
 {
     public LightMark()

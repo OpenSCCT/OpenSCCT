@@ -6,14 +6,14 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The malfunction markers of gameplay objects (SBasicGamePlayObject.AddOnHud / RemoveFromHud): the alarms' devices and
-// the presence detector's warning. Server to owner, unreliable.
+// HUD markers of gameplay objects (SBasicGamePlayObject.AddOnHud / RemoveFromHud), for alarms and the presence
+// detector. Server to owner, unreliable.
 public partial class SPlayerController
 {
     private static readonly Name CNAME_AddGPOOnHud = new("AddGPOOnHud");
     private static readonly Name CNAME_RemoveGPOFromHud = new("RemoveGPOFromHud");
 
-    /// <summary>A marker at <paramref name="GPOLocation"/> on this player's HUD (the spy's GPO marker, the merc's radar alarm).</summary>
+    /// <summary>Puts a marker on this player's HUD (the spy's GPO marker, the merc's radar alarm).</summary>
     [Uc("SBase.SPlayerController.AddGPOOnHud", Sha1 = "55c429606431284ea0f98be84dd1099f98aac845")]
     [PortOf("uc:SBase.SPlayerController:AddGPOOnHud", Spec = "spec/devices/gameplay-object.md#effects-and-helpers")]
     public void AddGPOOnHud(FVector GPOLocation)

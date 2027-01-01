@@ -7,9 +7,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SBasicGamePlayObject: the base of interactive props (switches, stations, gameplay objects, cameras),
-/// written from spec/devices/gameplay-object.md. It spawns the prop's interaction, keeps hit points for the classes
-/// that do not override TakeDamage, and handles the chaff lock (state s_LockedByChaff).
+/// SBase.SBasicGamePlayObject: the base of interactive props such as switches, stations and cameras
+/// (spec/devices/gameplay-object.md). Holds the interaction, the hit points and the chaff lock.
 /// </summary>
 public partial class SBasicGamePlayObject
 {
@@ -37,17 +36,13 @@ public partial class SBasicGamePlayObject
         }
     }
 
-    /// <summary>
-    /// Spawns the interaction at the object's pose (a hidden object becomes an empty visible mesh), applies the
-    /// initial usability, and gives a damageable object at least one hit point.
-    /// </summary>
+    /// <summary>Spawns the interaction at the object's pose. A hidden object becomes an empty visible mesh.</summary>
     [Uc("SBase.SBasicGamePlayObject.PostBeginPlay", Sha1 = "dd090dc167ae48b1598eb37b05dfa61d4b916b8e")]
     [PortOf("uc:SBase.SBasicGamePlayObject:PostBeginPlay", Spec = "spec/devices/gameplay-object.md#start-up")]
     protected override void PostBeginPlay()
     {
-        // The script function is not simulated, so a client never runs this (net-replication.md rule 19.2). A client
-        // copy of the interaction would join that client's Use menu, and picking it sends the server an object it
-        // does not know: the menu then hangs. Clients get the server's interaction by replication (InteractionObj).
+        // Not simulated (net-replication.md rule 19.2). A client's own copy would join its Use menu, and picking an
+        // object the server does not know hangs the menu. Clients get the server's by replication (InteractionObj).
         if (Role < ENetRole.ROLE_Authority)
         {
             base.PostBeginPlay();
@@ -89,7 +84,7 @@ public partial class SBasicGamePlayObject
         base.PostBeginPlay();
     }
 
-    /// <summary>Retries the description copy: 3 s later while there is no interaction, and every 3 s on clients.</summary>
+    /// <summary>Retries the description copy every 3 s: while there is no interaction, and always on clients.</summary>
     [Uc("SBase.SBasicGamePlayObject.Timer", Sha1 = "eb03fb225ff3f7beee1fb005854699fda7a8158d")]
     [PortOf("uc:SBase.SBasicGamePlayObject:Timer", Spec = "spec/devices/gameplay-object.md#start-up")]
     protected override void Timer()
@@ -169,10 +164,7 @@ public partial class SBasicGamePlayObject
         }
     }
 
-    /// <summary>
-    /// Locks a chaffable object for <paramref name="Length"/> seconds: remembers its state once, enters
-    /// s_LockedByChaff and passes the lock on to its control relay.
-    /// </summary>
+    /// <summary>Locks a chaffable object and its control relay for <paramref name="Length"/> seconds.</summary>
     [Uc("SBase.SBasicGamePlayObject.SetLockedByChaff", Sha1 = "a20c73d371ccb8f54efa8177b781e657f62ae580")]
     [PortOf("uc:SBase.SBasicGamePlayObject:SetLockedByChaff", Spec = "spec/devices/gameplay-object.md#chaff-lock")]
     public virtual void SetLockedByChaff(float Length)
@@ -192,7 +184,6 @@ public partial class SBasicGamePlayObject
         ERControl?.LockChaff(Length);
     }
 
-    /// <summary>Dispatches SetLockedByChaff through the current state.</summary>
     public void eventSetLockedByChaff(float Length)
     {
         if (StateNode is ISetLockedByChaff s)
@@ -212,9 +203,8 @@ public partial class SBasicGamePlayObject
         XLevel.GetService<IDeviceHooks>()?.BroadcastTeamLocalizedMessage(DeviceK.MercTeam, DeviceK.GameMessages, DeviceK.MalfunctionMessage, ERControl);
 
     /// <summary>
-    /// Hit points for classes that do not override it: ignored unless damageable (or a sticky shot on a
-    /// sticky-as-chaff object), the sticky lock, then at 0 hit points the destroy sound and Destroy (which a
-    /// bNoDelete object survives, staying at 0).
+    /// Damage for classes that do not override it. A sticky shot locks a sticky-as-chaff object instead. A bNoDelete
+    /// object survives Destroy and stays at 0.
     /// </summary>
     [Uc("SBase.SBasicGamePlayObject.TakeDamage", Sha1 = "0e047980c60aea43984616675488dfb798427074")]
     [PortOf("uc:SBase.SBasicGamePlayObject:TakeDamage", Spec = "spec/devices/gameplay-object.md#damage")]

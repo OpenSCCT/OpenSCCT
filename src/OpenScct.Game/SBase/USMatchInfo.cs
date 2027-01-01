@@ -8,10 +8,7 @@ namespace OpenScct.Game.SBase;
 // SBase.SMatchInfo: the match settings carried by the map URL. Written from spec/game/match-options.md.
 public partial class USMatchInfo
 {
-    /// <summary>
-    /// Reads every setting from a URL options string (all fields but Handicap). Lives of 0 or absent mean unlimited
-    /// (999999); booleans are true only for the text "true".
-    /// </summary>
+    /// <summary>Reads all settings but Handicap from URL options. No or 0 lives mean unlimited (999999).</summary>
     [Uc("SBase.SMatchInfo.SetOptionString", Sha1 = "cae85aad7ec74d1618c0a880ea888a0cdef0186d")]
     [PortOf("uc:SBase.SMatchInfo:SetOptionString", Spec = "spec/game/match-options.md#data")]
     public void SetOptionString(string Options)
@@ -43,7 +40,7 @@ public partial class USMatchInfo
         LevelGap = GetIntOption(Options, "LevelGap", 0);
     }
 
-    /// <summary>The settings as URL options, in the original order; booleans print as True/False, the mode as its number.</summary>
+    /// <summary>The settings as URL options, in the original order. The mode prints as its number.</summary>
     [Uc("SBase.SMatchInfo.GetOptionsString", Sha1 = "6ff4f540bd872182d1cf553ca2cdb81fee4ffcd9")]
     [PortOf("uc:SBase.SMatchInfo:GetOptionsString", Spec = "spec/game/match-options.md#rules")]
     public string GetOptionsString() =>
@@ -89,7 +86,10 @@ public partial class USMatchInfo
     [PortOf("uc:SBase.SMatchInfo:DefaultKillLimit", Spec = "spec/game/match-options.md#rules")]
     public static int DefaultKillLimit() => K.DefaultKillLimit;
 
-    /// <summary>The menu's lowest respawn delay: 1 s in Merc Deathmatch, 5 s otherwise (never applied to URL values).</summary>
+    /// <summary>The kills that win a Merc Deathmatch.</summary>
+    public int KillLimit => ScoreLimit < 1 ? DefaultKillLimit() : ScoreLimit;
+
+    /// <summary>The menu's lowest respawn delay: 1 s in Merc Deathmatch, else 5 s. Not applied to URLs.</summary>
     [Uc("SBase.SMatchInfo.RespawnFloor", Sha1 = "f976a010dc3b8585bc99d1b0ed5e9e194698dd44")]
     [PortOf("uc:SBase.SMatchInfo:RespawnFloor", Spec = "spec/game/match-options.md#rules")]
     public static int RespawnFloor(EGameMode Mode) =>

@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_BTW_CrouchRight: peeking at the end of the wall, crouched, looking round the wall end on his right (entered with the Left key).
-// Written from spec/movement/back-to-wall.md (Peeking). The fire branch and the hit (PlayAnimDmg) are in
-// SPlayerController.s_BTWFire.cs.
+// State s_BTW_CrouchRight: a crouched peek round the wall end on the right, entered with the Left key
+// (spec/movement/back-to-wall.md, Peeking). Fire and hits are in SPlayerController.s_BTWFire.cs.
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_BTW_CrouchRight")]

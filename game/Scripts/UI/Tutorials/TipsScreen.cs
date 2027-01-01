@@ -7,11 +7,7 @@ using OpenScctGame.Tutorials;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// Tips (GUI.Tutorials_List and Tutorials_Tuto): the list of a side's tips with Switch Team; a tip shows its picture
-/// (Tutorials_PC SPY_TutoNN / SENTRY_TutoNN), its legend and its explanation, the key tokens shown as the player's
-/// keys; Next moves to the following tip, wrapping to the first.
-/// </summary>
+/// <summary>Tips (GUI.Tutorials_List, Tutorials_Tuto) with their pictures. Next wraps to the first.</summary>
 public partial class TipsScreen : MenuPage
 {
     private const string ListSection = "Tutorials_List";

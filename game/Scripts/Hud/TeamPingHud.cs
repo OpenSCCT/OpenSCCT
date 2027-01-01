@@ -12,7 +12,7 @@ using OpenScctGame.Play.Session;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>Connects the local gesture and projected HUD to the match's team ping stream.</summary>
+/// <summary>Sends the local player's pings and shows the team's.</summary>
 internal sealed partial class TeamPingHud : CanvasLayer
 {
     private const int LifetimeTicks = 4 * Sim.Hz;
@@ -89,10 +89,7 @@ internal sealed partial class TeamPingHud : CanvasLayer
             : null;
     }
 
-    /// <summary>
-    /// The ping lands where the player aims when the key or button is let go, whether it was a tap or a choice on
-    /// the wheel: a wheel held open while moving must not mark the spot aimed at when it opened.
-    /// </summary>
+    /// <summary>Pings where the player aims on release, not where the wheel was opened.</summary>
     private void Submit(TeamPingKind kind, bool fromWheel)
     {
         if (Target() is { } ping && PlacementSource() is { } source && ReferenceEquals(source.Actor, ping.Source))

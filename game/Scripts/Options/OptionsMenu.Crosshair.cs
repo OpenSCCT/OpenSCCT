@@ -5,10 +5,7 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// The Crosshair page: the merc's CS2-style custom crosshair (<see cref="CrosshairSettings"/>) with a live preview
-/// and CS2 share code import and copy. Off, the original reticle draws.
-/// </summary>
+/// <summary>The Crosshair page (<see cref="CrosshairSettings"/>) with a live preview and share codes.</summary>
 public partial class OptionsMenu
 {
     private Label? _crosshairCodeNote;
@@ -117,7 +114,7 @@ public partial class OptionsMenu
 
     private void SetCrosshairNote(string text)
     {
-        // A rebuild makes a new page; the note there is the one to fill.
+        // A rebuild makes a new page. Use its note.
         if (_crosshairCodeNote is { } note && IsInstanceValid(note))
         {
             note.Text = text;
@@ -141,10 +138,7 @@ public partial class OptionsMenu
     private static int Byte(float v) => Math.Clamp((int)MathF.Round(v * 255f), 0, 255);
 }
 
-/// <summary>
-/// A live look at the custom crosshair on a dark and a light half (so the outline shows), at the HUD's size for this
-/// screen. The dynamic styles breathe as if firing. Off, it says the original reticle draws.
-/// </summary>
+/// <summary>The custom crosshair at its real size on a dark and a light half.</summary>
 public partial class CrosshairPreview : Control
 {
     private readonly Func<CrosshairSettings> _of;
@@ -156,7 +150,7 @@ public partial class CrosshairPreview : Control
         ClipContents = true;
     }
 
-    // Godot builds nodes it restores with no arguments.
+    // Godot needs a constructor without arguments to restore nodes.
     public CrosshairPreview()
         : this(() => new CrosshairSettings())
     {
@@ -181,7 +175,7 @@ public partial class CrosshairPreview : Control
             return;
         }
 
-        // The HUD's scale for this screen's height, and a spread that opens and closes like steady fire.
+        // The HUD's scale on this screen and a spread that moves like steady fire.
         float screenHeight = GetViewportRect().Size.Y;
         float spread = c.IsDynamic ? (0.5f - 0.5f * MathF.Cos(_time * 2.2f)) * 18f * screenHeight / 480f : 0f;
         foreach (CrosshairQuad q in CrosshairShape.Build(c, size / 2f, screenHeight, spread, hit: false))

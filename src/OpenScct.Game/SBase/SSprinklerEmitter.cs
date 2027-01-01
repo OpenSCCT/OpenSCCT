@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SSprinklerEmitter: the water of a running sprinkler (spec/devices/sprinkler.md). Its second sub-emitter is the
-/// splash on the floor: on each machine the emitter traces down for the floor and starts that sub-emitter's particles
-/// at the floor's height.
+/// SBase.SSprinklerEmitter: a running sprinkler's water (spec/devices/sprinkler.md). Each machine traces down for the
+/// floor and starts the splash sub-emitter at its height.
 /// </summary>
 public partial class SSprinklerEmitter
 {
@@ -18,10 +17,7 @@ public partial class SSprinklerEmitter
     [Provenance(ProvenanceKind.Decoded, "SSprinklerEmitter.PreBeginPlay: Trace(Location - vect(0, 0, 500), Location - vect(0, 0, 50), true)")]
     public const float FloorTraceEnd = 500f;
 
-    /// <summary>
-    /// The splash sub-emitter's (Emitters[1]) start height from the emitter, StartLocationRange.Z.Min = Max, when the
-    /// floor trace hit; null keeps the class value (0).
-    /// </summary>
+    /// <summary>The splash's (Emitters[1]) start height from the emitter. Null keeps the class value (0).</summary>
     public float? SplashHeight { get; private set; }
 
     /// <summary>The floor below (actors included) sets the splash sub-emitter's start height.</summary>

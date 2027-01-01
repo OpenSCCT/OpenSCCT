@@ -13,14 +13,14 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SGadStickyCam: the spy's sticky cam launcher (spec/equipment/sticky-cam.md rules 1 to 6). The cam is shot
-/// from the Shocker's muzzle onto world geometry; the server makes it and the client predicts its own.
+/// SBase.SGadStickyCam: the spy's sticky cam launcher (spec/equipment/sticky-cam.md rules 1 to 6). The server makes the
+/// cam and the client predicts its own.
 /// </summary>
 public partial class SGadStickyCam
 {
     private static readonly Name CNAME_TellClientToDecCharge = new("TellClientToDecCharge");
 
-    /// <summary>The actor-only line of rule 2.4: other actors and world geometry, first hit, backdrops skipped.</summary>
+    /// <summary>The actor-only line of rule 2.4: actors and world geometry, first hit, no backdrops.</summary>
     [Provenance(ProvenanceKind.Decoded, "UseStickyCam 0x10aa1fb5: flags 0x80290")]
     public const ETraceFlags GpoTraceFlags = ETraceFlags.TRACE_BackdropSkip | ETraceFlags.TRACE_StopAtFirstHit |
         ETraceFlags.TRACE_LevelGeometry | ETraceFlags.TRACE_Others;
@@ -32,10 +32,7 @@ public partial class SGadStickyCam
         ETraceFlags.TRACE_LevelGeometry | ETraceFlags.TRACE_OnlyProjActor | ETraceFlags.TRACE_Others | ETraceFlags.TRACE_Volumes |
         ETraceFlags.TRACE_Level | ETraceFlags.TRACE_Movers;
 
-    /// <summary>
-    /// Alt-fire: refused within the refire delay or with the Shocker holstered; a pawn already using a cam gives the
-    /// next cam its default doses; a cam that cannot stick shows the "can't spawn" message.
-    /// </summary>
+    /// <summary>Alt-fire. A pawn already using a cam gives the next one its default doses.</summary>
     [Uc("SBase.SGadStickyCam.Use", Sha1 = "772828015749721ab3656ef6a3449a68ffc76308")]
     [PortOf("uc:SBase.SGadStickyCam:Use", Spec = "spec/equipment/sticky-cam.md#firing-a-cam")]
     public override void Use(float Value)
@@ -60,8 +57,8 @@ public partial class SGadStickyCam
     }
 
     /// <summary>
-    /// UseStickyCam (native 1302, decoded 0x10aa1e30): whether a cam can stick where the Shocker aims; unless
-    /// <paramref name="bTest"/>, the refire time is taken and the cam is made (SpawnCam).
+    /// UseStickyCam (native 1302, 0x10aa1e30): whether a cam can stick where the Shocker aims. Makes it unless
+    /// <paramref name="bTest"/>.
     /// </summary>
     [UcNative("ASGadStickyCam::execUseStickyCam", Exe = 0x10aa1e30)]
     [PortOf("nat:SBase.SGadStickyCam.UseStickyCam", Spec = "spec/equipment/sticky-cam.md#firing-a-cam")]
@@ -129,8 +126,7 @@ public partial class SGadStickyCam
 
         FVector n = FacingBack(hit.Normal, d);
         FVector p = hit.Location - d * K.StickyHitPullBack;
-        // Shot-direction pullback tends to zero clearance at grazing angles. Keep its tangential offset,
-        // but leave enough space along the surface normal for rounding and the remote view's near plane.
+        // At grazing angles the pullback along the shot leaves no clearance, so add it along the surface normal too.
         p += n * SvmMath.Max(0f, K.StickySurfaceClearance - ((p - hit.Location) | n));
         FRotator r = n.Rotation();
         FVector side = new FRotator(r.Pitch, r.Yaw + K.StickySideYaw, r.Roll).Vector();
@@ -140,13 +136,13 @@ public partial class SGadStickyCam
         p = Probe(pawn, p, -up);
         p = Probe(pawn, p, up);
 
-        // The original biases only the final facing, after the corner probes. A vertical normal has no yaw;
-        // the tiny reverse-shot component keeps floor/ceiling cams facing the shooter instead of world east.
+        // The original biases only the final facing. A vertical normal has no yaw, so this keeps floor and ceiling cams
+        // facing the shooter instead of east.
         facing = NetRoundRotation((n - d * K.StickyFacingBias).Rotation());
         p = NetRoundLocation(p);
         FVector lens = p + facing.Vector() * CameraK.StickyCamOffset;
-        // A later corner correction can cross a wall checked by an earlier probe, or put the lens through
-        // a close opposing face. Test the actual replicated pose before taking a charge or the refire delay.
+        // The corner correction can cross a wall or put the lens through a close face. Test the final pose before
+        // taking a charge.
         if (((p - hit.Location) | n) < K.StickyHitPullBack ||
             GadgetWorld.Line(pawn, p, start, GadgetWorld.SightFlags, out _) ||
             GadgetWorld.Line(pawn, lens, p, GadgetWorld.SightFlags, out _))
@@ -159,7 +155,7 @@ public partial class SGadStickyCam
         return true;
     }
 
-    /// <summary>The stick surface test: world geometry, not a blocking volume, a material without bNoStickyCam.</summary>
+    /// <summary>The stick surface test: world geometry, no blocking volume, no bNoStickyCam material.</summary>
     public static bool CanStickOn(in FCheckResult Hit) =>
         Hit.Actor is not BlockingVolume && (Hit.Actor is null or LevelInfo || Hit.Actor.bWorldGeometry) &&
         (Hit.MaterialFlags & CollisionMaterialFlags.NoStickyCam) == 0;
@@ -198,8 +194,8 @@ public partial class SGadStickyCam
     }
 
     /// <summary>
-    /// SpawnCam (rule 4): the pose quantised as the network sends it; the server makes the cam and tells the owner;
-    /// a client asks the server and, unless falling, makes a local predicted cam for 0.8 s.
+    /// SpawnCam (rule 4), with the pose quantised as the network sends it. A client asks the server and, unless
+    /// falling, shows a predicted cam for 0.8 s.
     /// </summary>
     [Uc("SBase.SGadStickyCam.SpawnCam", Sha1 = "531b09e9addb88b62407b582641e8567499127c3")]
     [PortOf("uc:SBase.SGadStickyCam:SpawnCam", Spec = "spec/equipment/sticky-cam.md#firing-a-cam")]
@@ -239,7 +235,7 @@ public partial class SGadStickyCam
         pc.PredictedStickyCamDeadline = Level.TimeSeconds + K.StickyPredictionTimeout;
     }
 
-    /// <summary>Round half up as the network rounds a coordinate (int(v + 0.5), one less when that is above v + 0.5).</summary>
+    /// <summary>Rounds half up as the network rounds a coordinate (int(v + 0.5), one less if above v + 0.5).</summary>
     [Uc("SBase.SGadStickyCam.NetRoundVectorAxis", Sha1 = "65a7680b1a1fc2cde12640a76aaeae04f2777f45")]
     [PortOf("uc:SBase.SGadStickyCam:NetRoundVectorAxis", Spec = "spec/equipment/sticky-cam.md#firing-a-cam")]
     public static float NetRoundVectorAxis(float V)
@@ -259,10 +255,7 @@ public partial class SGadStickyCam
     private static FRotator NetRoundRotation(FRotator rotation) =>
         new(rotation.Pitch & K.NetRotationMask, rotation.Yaw & K.NetRotationMask, rotation.Roll & K.NetRotationMask);
 
-    /// <summary>
-    /// Makes the cam owned by the pawn; on a gameplay object it rides that object; a dose count other than -1 is
-    /// written to it.
-    /// </summary>
+    /// <summary>Makes the cam. A <paramref name="NbGasCharge"/> of -1 keeps the default doses.</summary>
     [Uc("SBase.SGadStickyCam.CreateStickyCam", Sha1 = "77f25fd86d50e1f12768735a992e27cb91fdcccf")]
     [PortOf("uc:SBase.SGadStickyCam:CreateStickyCam", Spec = "spec/equipment/sticky-cam.md#firing-a-cam")]
     public SStickyCam? CreateStickyCam(ClassRef CamClass, Pawn P, FVector Loc, FRotator Rot, int NbGasCharge, Actor? HitActor)

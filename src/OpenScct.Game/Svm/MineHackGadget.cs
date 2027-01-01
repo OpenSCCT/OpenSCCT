@@ -16,14 +16,33 @@ public sealed class MineHackGadget : SpyDeployableGadget
     public const float HoldSeconds = 3f;
     private const float Reach = 120f;
     private const float AimCos = 0.92f;
+    private const float PromptSeconds = 0.1f;
 
     public static readonly UcClassInfo ClassInfo = GadgetClass<MineHackGadget>(ClassPath);
     private SMines? _target;
     private float _finishesAt;
     private SMines? _heldMine;
+    private bool _mineInReach;
+    private float _lookedAt = float.NegativeInfinity;
 
     public byte HackPercent;
     public byte HeldHackPercent => _heldMine is { CanBeHacked: true } ? HackPercent : (byte)0;
+
+    /// <summary>
+    /// Whether Use Gadget would start a hack now, for the HUD's prompt. The HUD asks every frame, and a mine in reach
+    /// costs a trace, so the answer is kept for a moment.
+    /// </summary>
+    public bool MineInReach
+    {
+        get
+        {
+            float now = Level.TimeSeconds;
+            if (now >= _lookedAt && now - _lookedAt < PromptSeconds) return _mineInReach;
+            _lookedAt = now;
+            return _mineInReach = _heldMine is null && HasCharge && OwnerPawn is SPawnAttaque { Controller: SPlayerController pc } spy &&
+                IsReady(pc) && FindTarget(spy, pc.Rotation.Vector()) is not null;
+        }
+    }
 
     public override UcClassInfo GetUcClass() => ClassInfo;
 

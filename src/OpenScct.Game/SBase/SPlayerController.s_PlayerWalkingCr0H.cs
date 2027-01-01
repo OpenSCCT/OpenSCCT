@@ -5,8 +5,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerWalkingCr0H: the spy crouched unarmed (the spawn state, vents and crouch
-// gaps). Written from spec/movement/walking.md (transition and resting states).
+// State s_PlayerWalkingCr0H: the spy crouched unarmed, also the spawn state (spec/movement/walking.md, transition and
+// resting states).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_PlayerWalkingCr0H")]
@@ -28,10 +28,7 @@ public partial class SPlayerController
             pc.MovementCamera(ECamMode.ECM_WalkingCr);
         }
 
-        /// <summary>
-        /// A fire-mode request draws the weapon only when the low-ceiling probe is clear (else the request is
-        /// dropped), then the walking tick.
-        /// </summary>
+        /// <summary>A fire-mode request draws the weapon, or is dropped under a low ceiling.</summary>
         [Uc("SBase.SPlayerController.s_PlayerWalkingCr0H.PlayerTick", Sha1 = "3bdb9102678716a261d92191faef5978160cc83a")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingCr0H.PlayerTick", Spec = "spec/movement/walking.md#transition-and-resting-states")]
         [Provenance(ProvenanceKind.Estimated, "The draw check runs before the walking tick (the spec gives no order for this state)")]
@@ -72,7 +69,7 @@ public partial class SPlayerController
 
         public override bool CanUncrouchAndUndraw(SPlayerController self) => !Crawls(self) && base.CanUncrouchAndUndraw(self);
 
-        // No room to be thrown: a blast kills him where he lies.
+        // No room to be thrown: a blast kills the spy on the spot.
         public override bool CanBeBlasted(SPlayerController self, FVector Momentum) => !Crawls(self) && base.CanBeBlasted(self, Momentum);
 
         public override bool CanElbowShock(SPlayerController self) => !Crawls(self) && base.CanElbowShock(self);

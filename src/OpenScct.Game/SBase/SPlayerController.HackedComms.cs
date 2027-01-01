@@ -2,13 +2,12 @@ using OpenScct.Core;
 
 namespace OpenScct.Game.SBase;
 
-// Who has tapped whom (spec/game/voice-chat.md rules 11 to 13), for what the bots write to their own side (docs/AI.md,
-// "Playing with people"). The voice relay asks its own copy of these rules (OpenScct.Net VoiceRouting).
+// Who has tapped whom (spec/game/voice-chat.md rules 11 to 13), for what bots write to their side (docs/AI.md, "Playing
+// with people"). The voice relay has its own copy (OpenScct.Net VoiceRouting).
 public partial class SPlayerController
 {
-    // Every state of the grabbing side, from the start of a grab (a ledge grab too) to its release. The original stops
-    // Hack Comm as soon as a grab begins (ServerHearSpybullets(true) in AskServerToGrabPawn and
-    // AskServerToGrabPawnFromLedge) and gives it back at the release (AskServerToUnGrabPawn).
+    // The grabbing side's states from start to release. The original stops Hack Comm when a grab begins
+    // (AskServerToGrabPawn, AskServerToGrabPawnFromLedge) and gives it back at the release (AskServerToUnGrabPawn).
     private static readonly Name[] HackCommStopStates =
     [
         new("s_GrabbingPlayer_Begin"), new("s_GrabbingPlayer_RealBegin"), new("s_Grabbing_GotoPosition"),
@@ -16,7 +15,7 @@ public partial class SPlayerController
         new("s_GrabbingFromLedge_Begin"), new("s_GrabbingFromLedge_Go"),
     ];
 
-    /// <summary>He grabs or holds somebody, which stops hacked comms until the release.</summary>
+    /// <summary>Grabbing or holding somebody stops hacked comms until the release.</summary>
     public bool GrabStopsHackComms()
     {
         foreach (Name state in HackCommStopStates)
@@ -25,11 +24,10 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Server: this player reads what <paramref name="speaker"/>, a bot of the other side, writes to its team. It holds
-    /// where he could hear him: his side has tagged the speaker (a spy bullet or the merc laser) or his scope or
-    /// binoculars rest on him, both are on their feet, he holds nobody, and the voice mode lets comms be hacked. The
-    /// Hack Comm key is not asked for. The key opens a channel that is on all the time. A bot writes one line in several
-    /// seconds, so a player would have to hold the key for nothing, and a text he missed is gone. The tag is the tap.
+    /// Server: whether this player reads the team text of <paramref name="speaker"/>, a bot of the other side. The
+    /// speaker must be tagged or under this player's scope or binoculars, with both on their feet, nobody held and
+    /// hacking allowed by the voice mode.
+    /// The Hack Comm key is not needed: a bot writes a line every few seconds, so the key would be held for nothing.
     /// </summary>
     public bool ReadsHackedComms(SPlayerController speaker)
     {

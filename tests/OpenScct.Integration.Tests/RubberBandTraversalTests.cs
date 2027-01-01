@@ -1,5 +1,8 @@
+using System;
 using System.Collections.Generic;
+using OpenScct.Core;
 using OpenScct.Core.Engine;
+using OpenScct.Game.SBase;
 using OpenScct.Net;
 using OpenScct.Server;
 using Xunit;
@@ -45,11 +48,11 @@ public sealed class RubberBandTraversalTests
 
     private static SimLinkProfile? Link(string name) => name == "loopback" ? null : SimLinkProfile.Get(name);
 
-    private RubberBandRun Play(string scenario, string link)
+    private RubberBandRun Play(string scenario, string link, Action<SPlayerController, SPlayerController>? afterTick = null)
     {
         string map = RubberBandRun.MapOf(scenario);
         Assert.SkipWhen(MapCatalog.CreateDefault().FindFolder(map) is null, $"{map} has not been converted into .content/svmap.");
-        RubberBandRun run = RubberBandRun.Play(scenario, Link(link));
+        RubberBandRun run = RubberBandRun.Play(scenario, Link(link), afterTick: afterTick);
         _output.WriteLine(run.Describe());
         return run;
     }
@@ -80,6 +83,38 @@ public sealed class RubberBandTraversalTests
         Assert.Empty(run.CorrectionsBetween(mount, run.Last.Frame));
         Assert.True(run.Last.Client.Z > -880f, "the spy is not on the container top: " + run.Describe());
         AssertNoSnapBack(run, link);
+    }
+
+    [Fact]
+    public void AMountTheServerRefusesPutsTheSpyBackOnTheLedge()
+    {
+        SBasePawn? blocker = null;
+        FVector hang = default;
+        RubberBandRun run = Play("testrange/spy-ledge-pull-up", "C", (client, server) =>
+        {
+            if (blocker is null && client.Pawn!.Physics == EPhysics.PHYS_RootMotion)
+            {
+                // Somebody stands on the spot, and the spy's machine has not heard of it.
+                SBasePawn spy = server.SBPawn!;
+                hang = spy.Location;
+                blocker = new SPawnAttaque { RemoteRole = ENetRole.ROLE_None };
+                FVector top = hang + spy.Rotation.Vector() * 70f + new FVector(0f, 0f, 190f);
+                Assert.NotNull(spy.XLevel.SpawnActor(blocker, top, default));
+            }
+        });
+
+        Assert.NotNull(blocker);
+        int climbing = 0;
+        foreach (RubberSample s in run.Samples)
+        {
+            climbing += s.ClientState == new Name("TopLedge") ? 1 : 0;
+        }
+
+        Assert.InRange(climbing, 1, 30);
+        Assert.Equal(new Name("OnLedge"), run.Last.ClientState);
+        Assert.Equal(new Name("OnLedge"), run.Last.ServerState);
+        Assert.True((run.Last.Client - hang).Size() < EndAgreement && run.FinalError <= EndAgreement, run.Describe());
+        Assert.Empty(run.Reinits);
     }
 
     /// <summary>

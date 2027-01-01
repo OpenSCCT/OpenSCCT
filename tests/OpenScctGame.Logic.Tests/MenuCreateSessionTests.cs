@@ -99,6 +99,24 @@ public sealed class MenuCreateSessionTests
     }
 
     [Fact]
+    public void MercDeathmatchHasNoSidesToSwapOrBalance()
+    {
+        CreateSessionModel page = Page();
+        page.SetChecked(SessionRow.Revenge, true);
+        Assert.True(page.Visible(SessionRow.AutoBalance));
+        page.SelectMode(EGameMode.GM_MercDeathMatch);
+        Assert.False(page.Visible(SessionRow.Revenge));
+        Assert.False(page.Visible(SessionRow.AutoBalance));
+
+        // The kept Revenge still plays two matches, so the row that says so shows and can be changed.
+        Assert.True(page.Visible(SessionRow.GamesInARow));
+        Assert.Equal(2, page.Number(SessionRow.GamesInARow));
+        page.SetNumber(SessionRow.GamesInARow, 3);
+        Assert.Equal(3, page.Setup.GamesInARow);
+        Assert.Equal("Free for all. The first to 20 kills wins.", LobbyPresentation.Objective(page.Setup));
+    }
+
+    [Fact]
     public void ANewMapClampsItsRulesAndKeepsTheSessionChoices()
     {
         CreateSessionModel page = Page();

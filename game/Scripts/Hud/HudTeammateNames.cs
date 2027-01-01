@@ -7,7 +7,7 @@ using OpenScctGame.Hud.Magma;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>Optional canvas labels: no depth test, so teammates remain identifiable through walls.</summary>
+/// <summary>Optional name labels of teammates, also visible through walls.</summary>
 public sealed class HudTeammateNames
 {
     public bool ShowSpy { get; set; }
@@ -21,7 +21,7 @@ public sealed class HudTeammateNames
         DrawList.Clear();
         if (pc?.Pawn is not SBasePawn { Health: > 0, bDeleteMe: false } own ||
             pc.bGameEnded || HudK.IsSpectating(pc) || project is null) return;
-        // Merc Deathmatch uses the same pawn type for every opponent; it has no friendly labels.
+        // In Merc Deathmatch everyone is an opponent.
         if (pc.IsMercDeathMatch) return;
         bool merc = own.SPawnType == OpenScct.Core.Engine.PawnType.SPAWNDEFENSE;
         if (!(merc ? ShowMerc : ShowSpy) || Opacity <= 0f) return;
@@ -33,13 +33,13 @@ public sealed class HudTeammateNames
                 string.IsNullOrWhiteSpace(pri.PlayerName)) continue;
             FVector head = pawn.Location + new FVector(0, 0, pawn.CollisionHeight + 18f);
             if (project(head) is not { } point || point.X < 0 || point.X > screen.X || point.Y < 0 || point.Y > screen.Y) continue;
-            // Keep these secondary to the crosshair and objective markers, even at close range.
+            // Fainter than the crosshair and objective markers, even nearby.
             float distance = (pawn.Location - own.Location).Size() * HudK.DefaultDistanceScale;
             float fade = Math.Clamp((distance - 3f) / 57f, 0f, 1f);
             fade = fade * fade * (3f - 2f * fade);
             float height = (9f - 4f * fade) * screen.Y / MagmaRenderer.PageHeight;
             Color colour = Options.AccessibilityView.TeammateOr(new Color(0.78f, 0.96f, 0.75f, (0.85f - 0.70f * fade) * Math.Clamp(Opacity, 0f, 1f)));
-            // Health already replicates from the authority with the pawn; do not infer a maximum or percentage.
+            // Shows plain HP, because no maximum is replicated.
             string text = ShowHealth ? string.Create(CultureInfo.InvariantCulture, $"{pri.PlayerName} ({pawn.Health} HP)") : pri.PlayerName;
             string path = "TeammateNames/" + index++;
             DrawList.Items.Add(HudText.Item(path, text,
@@ -53,7 +53,7 @@ public sealed class HudTeammateNames
                 float width = pawn.bSleeping && backpack ? size * 2f + gap : size;
                 var rect = new Rect2(Mathf.Round(point.X - width / 2f),
                     Mathf.Round(point.Y - height - gap - size), size, size);
-                // Sleeping replicates with the pawn, so the marker clears on waking or revival without a HUD timer.
+                // bSleeping replicates. The mark goes when the teammate wakes up.
                 if (pawn.bSleeping)
                 {
                     Icon(path + "/Sleep", "zzz", rect, new Color(0.55f, 0.77f, 1f, colour.A));
@@ -61,7 +61,7 @@ public sealed class HudTeammateNames
                 }
                 if (backpack)
                 {
-                    // Each viewer has a separate share. A full inventory does not mean their share is exhausted.
+                    // Each teammate has a separate share. Grey means that yours is empty.
                     Color backpackColour = HasBackpackSupplies(pawn, own) ? colour : new Color(0.3f, 0.3f, 0.3f, colour.A);
                     Icon(path + "/Backpack", "backpack", rect, backpackColour);
                 }
@@ -71,7 +71,7 @@ public sealed class HudTeammateNames
 
     private static bool HasBackpack(SPlayerController pc, SBasePawn pawn)
     {
-        // Other players' gadget inventories are owner-only; the carried mesh replicates its carrier to everyone.
+        // Other players' gadgets are not replicated. The carried backpack is.
         foreach (SBackPack backpack in pc.XLevel.AllActors<SBackPack>())
             if (ReferenceEquals(backpack.Instigator, pawn)) return true;
         return false;

@@ -5,7 +5,7 @@ using OpenScct.Game.SBase;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Copyable local-player coordinates, facing and movement state for reproducing traversal problems.</summary>
+/// <summary>The local player's position, facing and movement as text, to reproduce traversal problems.</summary>
 public static class PlayerLocationReport
 {
     public static string Format(string map, SBasePawn pawn, SPlayerController controller)
@@ -17,7 +17,7 @@ public static class PlayerLocationReport
         string netMode = pawn.XLevel?.Info.NetMode.ToString() ?? "unavailable";
         string specialMoveAge = controller.XLevel is { } level
             ? (level.TimeSeconds - controller.m_LastSpecialMoveTime).ToString("R", CultureInfo.InvariantCulture) : "unavailable";
-        // CanUnCrouch only queries clearance; it does not change the stance, cylinder or position.
+        // CanUnCrouch only tests. It does not change the pawn.
         bool canUnCrouch = pawn.CanUnCrouch();
         return $"map={map} side={side} state={controller.GetStateName()} physics={pawn.Physics} crouched={pawn.bIsCrouched.ToString().ToLowerInvariant()} fast={controller.bFastSpeed.ToString().ToLowerInvariant()}\n" +
             $"net_mode={netMode} pawn_role={pawn.Role} controller_role={controller.Role} controller_remote_role={controller.RemoteRole}\n" +
@@ -31,7 +31,7 @@ public static class PlayerLocationReport
             $"view_forward={Vector(controller.Rotation.Vector())}";
     }
 
-    // Round-trip format preserves every coordinate bit and always uses a decimal point, irrespective of locale.
+    // The round-trip format keeps every bit and always uses a decimal point.
     private static string Vector(FVector value) => string.Create(CultureInfo.InvariantCulture, $"({value.X:R},{value.Y:R},{value.Z:R})");
 
     private static string Rotation(FRotator value) =>

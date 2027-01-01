@@ -5,7 +5,7 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Options;
 
-/// <summary>The HUD editor in the "In the light" look (docs/MENUS.md): the same editor and picture with light controls around it.</summary>
+/// <summary>The HUD editor's controls in the "In the light" look (docs/MENUS.md).</summary>
 public partial class HudEditorPanel
 {
     private void DressLight()
@@ -15,12 +15,12 @@ public partial class HudEditorPanel
         _preview.AccessibilityName = "HUD picture";
         _elements.AccessibilityName = "HUD element";
         UiLight.StyleScroll(_sidebar);
-        // Room for the longest names.
+        // Wide enough for the longest names.
         _sidebar.CustomMinimumSize = new Vector2(220f, 0f);
         _sidebarDivider.AddThemeStyleboxOverride("separator", new StyleBoxEmpty());
         foreach (Button button in GetChildren().Take(2).SelectMany(bar => bar.GetChildren()).OfType<Button>())
         {
-            // The box to tick is drawn by the button itself.
+            // The button draws its own check box.
             LightSkin.Item(button, UiLight.Slate);
             button.CustomMinimumSize = new Vector2(button.CustomMinimumSize.X, 36f);
             if (button is not OptionButton list) continue;
@@ -39,7 +39,7 @@ public partial class HudEditorPanel
             if (setting.Main == _visible) _visible.Draw += setting.Sync;
         }
 
-        // The picture is an item too: the arrow keys move what is selected on it.
+        // The picture can be focused too: the arrow keys move the selection.
         var edge = new Control { Name = "LightEdge", MouseFilter = MouseFilterEnum.Ignore };
         edge.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         edge.Draw += () =>
@@ -65,7 +65,7 @@ public partial class HudEditorPanel
         }
     }
 
-    /// <summary>Where Tab goes on this page.</summary>
+    /// <summary>The stops of the Tab key on this page.</summary>
     internal IEnumerable<(Control Entry, Control[] Parts)> LightGroups()
     {
         yield return (_search, [GetChild<Control>(0)]);

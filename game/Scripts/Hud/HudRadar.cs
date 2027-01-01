@@ -6,10 +6,9 @@ using OpenScctGame.Hud.Magma;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// The radar (A_Radar) of both pages (Bridge radar notes 3.1 to 3.3): the dish turns with the player's yaw; each blip
-/// is placed at its projected position, as the plain, Higher or Lower icon by height, or as an edge arrow (enemies
-/// and alarms) when out of range. The merc's alarm blips include the terminals being hacked (SHud.ObjectivesList),
-/// which is the merc's hack marker.
+/// The radar of both pages (Bridge radar notes 3.1 to 3.3). Turns with the player. Blips show their height. Enemies and
+/// alarms out of range are arrows at the edge. The merc's alarms include the terminals being hacked
+/// (SHud.ObjectivesList).
 /// </summary>
 public sealed class HudRadar
 {
@@ -23,8 +22,7 @@ public sealed class HudRadar
         ArgumentNullException.ThrowIfNull(radar);
         _radar = radar;
         _merc = merc;
-        // Original scanner captures and IMAGE draw 0x10a54600 use integer rect edges, with no extra unit.
-        // Scope this to the spy radar; other HUD areas retain their existing measured placement.
+        // The original draws images with whole-number edges (0x10a54600). Only done for the spy's radar.
         _radar.NativeImageRendering = !merc;
     }
 
@@ -35,7 +33,7 @@ public sealed class HudRadar
 
     public int Alarms { get; private set; }
 
-    /// <summary>The radar's unrotated frame, shared by editor selection and gameplay layout transforms.</summary>
+    /// <summary>The radar's frame without rotation, for the HUD editor and layout.</summary>
     public static Rect2? LayoutBounds(HudPage page, Vector2 screen)
     {
         if (page.Area("Radar") is not { } radar || radar.Find("fond") is not { } background)
@@ -46,9 +44,8 @@ public sealed class HudRadar
         Vector2 origin = (radar.PositionOverride ?? radarKeys[0].Pos)
             + (background.PositionOverride ?? backgroundKeys[0].Pos);
         Rect2? bounds = null;
-        // The rotating ring's polygon changes its axis-aligned bounds throughout its animation. Using that
-        // changing box as a scale pivot or screen clamp makes the whole radar drift. The first-key art frame
-        // is fixed; blips, pulse rings and perturbation effects can animate around it without moving the HUD.
+        // The rotating ring changes its bounds all the time, which would make the radar drift. Use the first key's
+        // frame.
         foreach (MagmaWidget widget in background.Area.Widgets)
         {
             if (widget.Hidden || widget.Kind != MagmaWidgetKind.Image || widget.Mask == MagmaMask.Set || widget.Keys.Count == 0)
@@ -102,7 +99,7 @@ public sealed class HudRadar
         Enemies = enemies;
         Alarms = alarms;
 
-        // The dish shows only when something is on it; then the spy's radar area sits stopped at frame 0.
+        // The dish shows only with something on it. The spy's radar then stops at frame 0.
         MagmaNode? dish = _radar.Find("fond");
         bool heart = _radar.Find("Heart") is { Visible: true } || _radar.Find("Heart1") is { Visible: true };
         bool dishShown = placed || heart;
@@ -113,14 +110,14 @@ public sealed class HudRadar
             dish.Widget("fond").Rotation = th * 180f / MathF.PI;
         }
 
-        // The spy's radar code rewinds the area; the merc's does not (so a perturbation or shutdown plays it).
+        // Only the spy's radar rewinds. The merc's would interrupt a perturbation or shutdown.
         if (dishShown && !_merc)
         {
             _radar.SetFrame(0);
             _radar.Playing = false;
         }
 
-        // The heart driver applies cone visibility after the radar update. The spy-bullet trace is not driven yet.
+        // The heart sensor shows its cones later. The spy-bullet trace is not driven yet.
         _radar.Find("Heart")?.SetVisible(false);
         _radar.Find("Heart1")?.SetVisible(false);
         _radar.Find("piege")?.SetVisible(false);
@@ -163,7 +160,7 @@ public sealed class HudRadar
             return false;
         }
 
-        // At the edge, pointing at the blip.
+        // At the edge, pointing to the blip.
         float a = MathF.Atan(Math.Abs(xy.Y) / Math.Max(1e-6f, Math.Abs(xy.X)));
         float ax = HudK.RadarRadius * MathF.Cos(a) * (xy.X > 0f ? 1f : -1f);
         float ay = HudK.RadarRadius * MathF.Sin(a) * (xy.Y > 0f ? 1f : -1f);
@@ -200,7 +197,7 @@ public sealed class HudRadar
         }
     }
 
-    /// <summary>Slot names (IconEnemy3Higher), made once: building them every frame made strings per blip per frame.</summary>
+    /// <summary>Slot names (IconEnemy3Higher), cached to avoid new strings every frame.</summary>
     private static readonly System.Collections.Generic.Dictionary<(string Prefix, string Suffix), string[]> s_iconNames = [];
 
     private static string IconName(string prefix, int slot, string suffix)

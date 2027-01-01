@@ -2,16 +2,10 @@ using OpenScct.Server;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The one name every page shows for a map: the catalog's name of the original's map list (ENHANCED STEEL SQUAT,
-/// docs/MAPS.md "The map catalog"), else the map's id for a map the catalog does not list (fixtures, TestRange).
-/// </summary>
+/// <summary>The name every page shows for a map: the catalog's (docs/MAPS.md), else the map's id.</summary>
 public static class MapTitles
 {
-    /// <summary>
-    /// The map's name with its id after it (scoreboards): the name of <paramref name="maps"/> (the round's own catalog,
-    /// which knows editor and downloaded maps and their identity names), else of the default catalog.
-    /// </summary>
+    /// <summary>The map's name with its id. The round's own catalog comes first: it knows downloaded maps.</summary>
     public static string WithCode(MapCatalog? maps, string? id)
     {
         string name = maps is null ? id ?? string.Empty : Of(maps, id);

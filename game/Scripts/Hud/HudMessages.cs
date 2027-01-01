@@ -10,13 +10,9 @@ using OpenScct.Provenance;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// The receiving side of the localized messages on a client (spec/objectives/messages.md rules 4 to 6 and
-/// spec/hud/messages.md): the text of a message is built on the receiving machine from the replicated PRIs and
-/// object, then SHud routes it to the game message queue or one of the stacks, which the HUD pages show. The HUD
-/// layer feeds it from <c>ReceiveLocalizedMessage</c> calls for the local controller (<see cref="HudReceiver"/>) and
-/// runs <see cref="Tick"/> once a draw, as the page's message driver does.
-/// <para>These are SHud, SGameMessages, SDeathMessage and GameMessage units; they live with the HUD until those
-/// classes get their own port in OpenScct.Game.</para>
+/// Receives localized messages on a client (spec/objectives/messages.md rules 4 to 6, spec/hud/messages.md). Builds the
+/// text here from the replicated PRIs and object. The text goes into SHud's queue or one of its stacks.
+/// <see cref="HudReceiver"/> calls it. <see cref="Tick"/> runs once a draw.
 /// </summary>
 public static class HudMessages
 {
@@ -24,7 +20,7 @@ public static class HudMessages
     public const string DeathMessageClass = "SBase.SDeathMessage";
     public const string EngineGameMessageClass = "Engine.GameMessage";
 
-    /// <summary>Switches that go to the game message queue (priority 2); every other switch goes to the stack.</summary>
+    /// <summary>The switches for the game message queue (priority 2). All others go to the stack.</summary>
     [Provenance(ProvenanceKind.Decoded, "SHud.LocalizedMessage: 0, 2, 3, 4, 5, 6, 7, 15, 16, 17, 20, 53, 54, 55 -> SetGameMessage(text, 2)")]
     private static readonly int[] GameQueueSwitches = [0, 2, 3, 4, 5, 6, 7, 15, 16, 17, 20, 53, 54, 55];
 
@@ -52,10 +48,7 @@ public static class HudMessages
     /// <summary><c>SGameMessages.GetString</c> with only an object (the objective messages).</summary>
     public static string GetString(int Switch, Actor? obj) => GetString(Switch, null, null, obj);
 
-    /// <summary>
-    /// <c>SGameMessages.GetString</c>: the text the receiving machine builds. A reference that did not arrive (not
-    /// relevant to this client) leaves its part empty.
-    /// </summary>
+    /// <summary><c>SGameMessages.GetString</c>: the text. Missing references leave their part empty.</summary>
     [Uc("SBase.SGameMessages.GetString", Sha1 = "74a64c523b2e73dafb8399d514deef41dd06e864")]
     [PortOf("uc:SBase.SGameMessages:GetString", Spec = "spec/hud/messages.md#rules")]
     public static string GetString(int Switch, PlayerReplicationInfo? pri1, PlayerReplicationInfo? pri2, UObject? obj)
@@ -64,8 +57,7 @@ public static class HudMessages
         string objective = (obj as SObjectiveTrigger)?.Objective?.ObjectiveName ?? "";
         string name1 = NameOf(pri1);
         string name2 = NameOf(pri2);
-        // Original PS2 SBase.eng uses tube messages for this profile; the PC
-        // disk messages continue to come from the player's shared localization.
+        // Maps from the PS2 version name tubes instead of disks (PS2 SBase.eng).
         bool ps2Flag = obj is SFlag { bPS2Objective: true };
         return Switch switch
         {
@@ -91,7 +83,7 @@ public static class HudMessages
             20 => Join(name2, Texts.GrabbedAssom),
             21 => Texts.GPOChaffed,
             K.MsgDataCaptured => Join(trigger, ps2Flag ? ": Tube captured" : Texts.FlagCaptured),
-            // Terminal hacking shares a legacy entry whose content says "Decontamination".
+            // The original's text for this is "Decontamination".
             K.MsgInterrupted => "Hacking interrupted",
             24 => obj is SAlarm alarm ? alarm.AlarmDescriptionSpy : Texts.AlarmActive,
             25 => Texts.UnlockingAccess,
@@ -121,7 +113,7 @@ public static class HudMessages
         };
     }
 
-    /// <summary>The alarm texts of switches 1 and 40 by the alarm's message priority.</summary>
+    /// <summary>The text of switches 1 and 40 by the alarm's message priority.</summary>
     private static string AlarmText(SAlarm? alarm, bool longIntruder)
     {
         if (alarm is null)
@@ -138,15 +130,15 @@ public static class HudMessages
         };
     }
 
-    /// <summary>OpenSCCT's own: a kill line's name with the player's level tag before it ("(P3 42) Name"); guests as they are.</summary>
+    /// <summary>The name with the level tag before it, "(P3 42) Name" (an OpenSCCT addition). Not for guests.</summary>
     private static string Ranked(PlayerReplicationInfo pri) =>
         OpenScct.Net.Cosmetics.PlayerRank.Unpack(pri.SvmRank) is { IsNone: false } rank ? "(" + rank.Tag + ") " + NameOf(pri) : NameOf(pri);
 
-    /// <summary>The player's name. It can be missing for a moment after he joins: a line never shows a gap for it.</summary>
+    /// <summary>The player's name, or a stand-in while it has not arrived yet.</summary>
     private static string NameOf(PlayerReplicationInfo? pri) =>
         pri is null ? "" : string.IsNullOrWhiteSpace(pri.PlayerName) ? "Unknown player" : pri.PlayerName;
 
-    /// <summary><c>SDeathMessage.GetString</c>: the kill line ("Killer killed Victim", "Victim has resigned...").</summary>
+    /// <summary><c>SDeathMessage.GetString</c>: "Killer killed Victim", "Victim has resigned...".</summary>
     [Uc("SBase.SDeathMessage.GetString", Sha1 = "fb23e354a6bd97aa1c342246da3e732f6d05811e")]
     [PortOf("uc:SBase.SDeathMessage:GetString", Spec = "spec/hud/messages.md#rules")]
     public static string DeathString(int Switch, PlayerReplicationInfo? killer, PlayerReplicationInfo? victim)
@@ -176,7 +168,7 @@ public static class HudMessages
         return Join(Join(killerName, Word(Switch < 18 ? Switch : 5)), victimName);
     }
 
-    /// <summary><c>Engine.GameMessage.GetString</c>: entered (1) and left (4) the game.</summary>
+    /// <summary><c>Engine.GameMessage.GetString</c>: joined (1) and left (4).</summary>
     [Uc("Engine.GameMessage.GetString", Sha1 = "3fca6763387171450c130cb2e717900f086a459e")]
     [PortOf("uc:Engine.GameMessage:GetString", Spec = "spec/hud/messages.md#rules")]
     public static string EngineGameString(int Switch, PlayerReplicationInfo? pri1) => Switch switch
@@ -186,14 +178,14 @@ public static class HudMessages
         _ => "",
     };
 
-    /// <summary>The text of a localized message of any class the game sends.</summary>
+    /// <summary>The text of any localized message the game sends.</summary>
     public static string TextOf(string messageClass, int Switch, PlayerReplicationInfo? pri1, PlayerReplicationInfo? pri2, UObject? obj) =>
         IsClass(messageClass, GameMessagesClass) ? GetString(Switch, pri1, pri2, obj)
         : IsClass(messageClass, DeathMessageClass) ? DeathString(Switch, pri1, pri2)
         : IsClass(messageClass, EngineGameMessageClass) ? EngineGameString(Switch, pri1)
         : "";
 
-    /// <summary>UnrealScript <c>@</c>: the two strings joined by one space.</summary>
+    /// <summary>UnrealScript <c>@</c>: joins with a space.</summary>
     private static string Join(string a, string b) => a + " " + b;
 
     private static bool IsClass(string path, string expected) =>
@@ -202,14 +194,11 @@ public static class HudMessages
 
     // ---- routing -------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// <c>ReceiveLocalizedMessage(class'SGameMessages', ...)</c> on the receiving controller: builds the text and routes
-    /// it through its SHud.
-    /// </summary>
+    /// <summary><c>ReceiveLocalizedMessage(class'SGameMessages', ...)</c> on the receiving controller.</summary>
     public static void ReceiveLocalizedMessage(PlayerController receiver, int Switch, Actor? obj) =>
         ReceiveLocalizedMessage(receiver, GameMessagesClass, Switch, null, null, obj);
 
-    /// <summary><c>ReceiveLocalizedMessage</c> for any message class: <c>LocalMessage.ClientReceive</c> then SHud.</summary>
+    /// <summary><c>ReceiveLocalizedMessage</c> for any class: <c>LocalMessage.ClientReceive</c>, SHud.</summary>
     public static void ReceiveLocalizedMessage(PlayerController receiver, string messageClass, int Switch,
         PlayerReplicationInfo? pri1, PlayerReplicationInfo? pri2, UObject? obj, HudActivityFeed? feed = null)
     {
@@ -221,14 +210,14 @@ public static class HudMessages
         }
     }
 
-    /// <summary><c>SHud.LocalizedMessage</c> for SGameMessages with the text already built.</summary>
+    /// <summary><c>SHud.LocalizedMessage</c> for an SGameMessages text that is already built.</summary>
     public static void LocalizedMessage(SHud hud, int Switch, string text) =>
         LocalizedMessage(hud, GameMessagesClass, Switch, null, null, null, text);
 
     /// <summary>
-    /// <c>SHud.LocalizedMessage</c> (spec/hud/messages.md rules 2 to 5): SGameMessages to the queue or the stack
-    /// (alarms with their own time and priority), SDeathMessage to the queue (priority 2 for a teammate's death,
-    /// else 1), anything else to the queue with priority 1. Music and jingles belong to the audio layer.
+    /// <c>SHud.LocalizedMessage</c> (spec/hud/messages.md rules 2 to 5). SGameMessages go to the queue or a stack.
+    /// Deaths go to the queue, with priority 2 for a teammate's and else 1. Everything else goes to the queue with
+    /// priority 1.
     /// </summary>
     [Uc("SBase.SHud.LocalizedMessage", Sha1 = "acc2703bfe2d91a6e10e8a790442a541d33896ec")]
     [PortOf("uc:SBase.SHud:LocalizedMessage", Spec = "spec/hud/messages.md#rules")]
@@ -238,7 +227,7 @@ public static class HudMessages
         ArgumentNullException.ThrowIfNull(hud);
         string text = string.IsNullOrEmpty(criticalString) ? TextOf(messageClass, Switch, pri1, pri2, obj) : criticalString;
 
-        // The message's jingles and sounds (spec/native/audio.md rule 31).
+        // The message's sounds (spec/native/audio.md rule 31).
         hud.LocalizedMessageSounds(messageClass, Switch, pri1, pri2, obj);
         if (feed is not null && HudActivityClassifier.TryCreate(messageClass, Switch, pri1, pri2, obj,
             hud.PlayerOwner?.PlayerReplicationInfo ?? hud.P?.Controller?.PlayerReplicationInfo,
@@ -248,7 +237,7 @@ public static class HudMessages
             feed.Add(activity);
             return;
         }
-        // The gas sleeps are the feed's own messages: the original has no text for them and shows nothing.
+        // Gas knock-outs are only in the activity feed. The original shows nothing.
         if (text.Length == 0 && IsClass(messageClass, GameMessagesClass) && Switch is OpenScct.Game.Combat.K.MsgSmokeSleep or OpenScct.Game.Combat.K.MsgStickyCameraSleep)
         {
             return;
@@ -302,7 +291,6 @@ public static class HudMessages
         SetGameMessage(hud, text, OtherMessagePriority);
     }
 
-    /// <summary>The victim is on the local player's team and is not the local player.</summary>
     private static bool IsLocalTeamDeath(SHud hud, PlayerReplicationInfo victim)
     {
         PlayerReplicationInfo? own = (hud.P?.Controller ?? hud.PlayerOwner)?.PlayerReplicationInfo;
@@ -312,27 +300,23 @@ public static class HudMessages
     }
 
     /// <summary>
-    /// <c>SHud.AddMessageToStack</c>: empty texts are ignored; a text already on the stack stays
-    /// max(time, MessageMustStayTime) from now; otherwise it is appended, and past MaxStackedMessages the first
-    /// entry of the lowest priority goes.
+    /// <c>SHud.AddMessageToStack</c>: a text that is already there stays max(time, MessageMustStayTime) from now. Past
+    /// MaxStackedMessages the first entry with the lowest priority goes. Ignores empty texts.
     /// </summary>
     [Uc("SBase.SHud.AddMessageToStack", Sha1 = "4b9023a79b7562f7d1ff3e2fd6e12247c73cde8f")]
     [PortOf("uc:SBase.SHud:AddMessageToStack", Spec = "spec/hud/messages.md#rules")]
     public static void AddMessageToStack(SHud hud, string text, int time, byte prio) =>
         Push(hud, hud.MessageStack, text, time, prio, hud.MaxStackedMessages);
 
-    /// <summary>
-    /// <c>SHud.AddInfoMessageToStack</c>: the same rules with at most one entry (the zone message area).
-    /// </summary>
+    /// <summary><c>SHud.AddInfoMessageToStack</c>: the same with one entry (the zone message area).</summary>
     [Uc("SBase.SHud.AddInfoMessageToStack", Sha1 = "2c97f928056e4b01d7b82cb906c1f686d94ad0fa")]
     [PortOf("uc:SBase.SHud:AddInfoMessageToStack", Spec = "spec/hud/messages.md#rules")]
     public static void AddInfoMessageToStack(SHud hud, string text, int time, byte prio) =>
         Push(hud, hud.InfoMessageStack, text, time, prio, 1);
 
     /// <summary>
-    /// <c>SHud.AddMessageToAuxiliaryStack</c> (the state message area, one entry): a text already there restarts
-    /// when it had expired and stays time + 1 s; a new one is appended with its own time, and the lowest priority
-    /// entry goes past one entry.
+    /// <c>SHud.AddMessageToAuxiliaryStack</c> (the state message area, one entry). A repeated text stays time + 1 s and
+    /// restarts if it had expired. A second entry removes the one with the lowest priority.
     /// </summary>
     [Uc("SBase.SHud.AddMessageToAuxiliaryStack", Sha1 = "0f62e423cda3c9cfabda5aa4454ed78cf9d0e3fd")]
     [PortOf("uc:SBase.SHud:AddMessageToAuxiliaryStack", Spec = "spec/hud/messages.md#rules")]
@@ -366,38 +350,16 @@ public static class HudMessages
         RemoveLowest(stack, 1);
     }
 
-    /// <summary>
-    /// <c>SHud.AddReticuleMessage</c>: an empty text clears it; the same text extends its time; a different one
-    /// replaces it unless the current one has a higher priority.
-    /// </summary>
+    /// <summary>See <see cref="SHud.AddReticuleMessage"/>.</summary>
     [Uc("SBase.SHud.AddReticuleMessage", Sha1 = "6e12c61e5f4b489cce9f1c23bc896e8b7ba12fbb")]
     [PortOf("uc:SBase.SHud:AddReticuleMessage", Spec = "spec/hud/messages.md#rules")]
     public static void AddReticuleMessage(SHud hud, string text, int time, byte prio)
     {
         ArgumentNullException.ThrowIfNull(hud);
-        FStackedMessage m = hud.ReticuleMessage;
-        m.Message ??= "";
-        if (text.Length == 0)
-        {
-            hud.ReticuleMessage = m with { Message = "" };
-            return;
-        }
-
-        if (m.Message == text)
-        {
-            hud.ReticuleMessage = m with { StayInStackTime = time };
-            return;
-        }
-
-        if (m.Message.Length > 0 && m.prio > prio)
-        {
-            return;
-        }
-
-        hud.ReticuleMessage = new FStackedMessage { Message = text, StayInStackTime = time, StartedTime = hud.Level.TimeSeconds, prio = prio };
+        hud.AddReticuleMessage(text, time, prio);
     }
 
-    /// <summary><c>SHud.AddHudNumberMessageToStack</c>: the numbered HUD texts (detected, mine, malfunction...).</summary>
+    /// <summary><c>SHud.AddHudNumberMessageToStack</c>: the numbered HUD texts (detected, mine, malfunction).</summary>
     [Uc("SBase.SHud.AddHudNumberMessageToStack", Sha1 = "7628a0b86b0adb0cd058016fa35a3dcd4bb5b5df")]
     [PortOf("uc:SBase.SHud:AddHudNumberMessageToStack", Spec = "spec/hud/messages.md#rules")]
     public static void AddHudNumberMessageToStack(SHud hud, int message, int time, byte prio)
@@ -418,7 +380,7 @@ public static class HudMessages
         AddMessageToStack(hud, text, time, prio);
     }
 
-    /// <summary><c>SHud.SetGameMessage</c> (<see cref="SHud.SetGameMessage"/>, rule 7). The page shows the head (rule 8).</summary>
+    /// <summary><c>SHud.SetGameMessage</c> (rule 7). The page shows the head of the queue (rule 8).</summary>
     public static void SetGameMessage(SHud hud, string text, byte prio)
     {
         ArgumentNullException.ThrowIfNull(hud);
@@ -439,7 +401,7 @@ public static class HudMessages
         {
             if (stack[i].Message == text)
             {
-                // The entry keeps its start; its stay reaches max(time, MessageMustStayTime) from now.
+                // Stays until max(time, MessageMustStayTime) from now. The start does not change.
                 stack[i] = stack[i] with { StayInStackTime = (int)(now + stay - stack[i].StartedTime) };
                 return;
             }
@@ -469,8 +431,8 @@ public static class HudMessages
     // ---- the page's message driver --------------------------------------------------------------------------
 
     /// <summary>
-    /// The page's message driver, once a draw (rules 6 to 8): expired entries leave the three stacks; the game
-    /// queue shows its head for GameMessageDisplayTime and then moves on, and waits while the tutorial message shows.
+    /// Once a draw (rules 6 to 8): removes expired stack entries and moves the queue on after GameMessageDisplayTime.
+    /// The queue waits while a tutorial message shows.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "HUD page message driver game 0x10b32c30 (own decode): prune by StartedTime + StayInStackTime < now; game queue head for GameMessageDisplayTime")]
     public static void Tick(SHud hud, bool tutorialShown = false)
@@ -505,7 +467,7 @@ public static class HudMessages
         }
     }
 
-    /// <summary>The text a stack area shows: every entry after a leading line break, one per line (the driver's "%s\n%s").</summary>
+    /// <summary>A stack area's text: one entry per line after a leading break (the driver's "%s\n%s").</summary>
     public static string StackText(List<string> lines) => lines.Count == 0 ? "" : "\n" + string.Join('\n', lines);
 
     private static void Prune(List<FStackedMessage> stack, float now) =>

@@ -7,10 +7,9 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// DrawTargetName (native 1809, game 0x10af7800, body 0x10af7920; spec/hud/merc-reticle.md rule 3e): the merc's laser
-// target on the HUD's own tracker, its typed-out name and the friend mark. The merc HUD's aim point helper (game
-// 0x10af7cf0) runs the same body, and the camera network's HUD state calls the native. The view draws the tracker
-// and the name (game/Scripts/Hud/HudMotionTracking.cs).
+// DrawTargetName (native 1809, game 0x10af7800, body 0x10af7920, spec/hud/merc-reticle.md rule 3e): the merc's laser
+// target with its typed-out name and friend mark. The aim point helper (game 0x10af7cf0) runs the same body. The view
+// draws it (game/Scripts/Hud/HudMotionTracking.cs).
 public partial class SHud
 {
     private static readonly ClassRef CREF_SMotionTrackingVision = new("SBase.SMotionTrackingVision");
@@ -23,10 +22,7 @@ public partial class SHud
     [Provenance(ProvenanceKind.Decoded, "game 0x10af7c48: character 0x5f after nbCarName characters")]
     public const char TargetNameCursor = '_';
 
-    /// <summary>
-    /// Whether the merc HUD's aim point helper reaches the target name pass this frame (rule 3e): the viewed merc has a
-    /// weapon drawn and the reticle is not switched off, with a player.
-    /// </summary>
+    /// <summary>Whether the aim point helper reaches the target name this frame (rule 3e).</summary>
     [UcNative("ASHud::execHudDef (aim point helper)", Exe = 0x10af7cf0)]
     [PortOf("nat:SBase.SHud.DrawTargetName", Spec = "spec/hud/merc-reticle.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10af7cf0: P.MyWeapon, bReticuleOff (+0x498 m2), P.WeaponLoaded (+0xab4) and PlayerOwner (+0x3e0) before the target name body")]
@@ -37,11 +33,8 @@ public partial class SHud
     public SMotionTrackingVision? TargetTracker => MyTrackingVision as SMotionTrackingVision;
 
     /// <summary>
-    /// The lock part of DrawTargetName (rule 3e), once per HUD frame. Nothing while the viewed merc's laser sight is
-    /// off (false). Otherwise the HUD's tracker is spawned the first time; when the laser has a target, its lock is
-    /// held for TimeToStayLock more seconds, or a new lock goes first in the list (StartTime now, EndTime now +
-    /// TimeToStayLock, flags clear, the name typing restarts) with Snd_TeamateInSight when the target is a merc; then
-    /// MyTargetName is the target's player name.
+    /// The lock part of DrawTargetName (rule 3e), once per HUD frame. Keeps the laser target's lock for TimeToStayLock
+    /// more seconds or adds a new one first in the list. False while the laser sight is off.
     /// </summary>
     [UcNative("ASHud::execDrawTargetName", Exe = 0x10af7800)]
     [PortOf("nat:SBase.SHud.DrawTargetName", Spec = "spec/hud/merc-reticle.md#rules")]
@@ -89,17 +82,13 @@ public partial class SHud
         return true;
     }
 
-    /// <summary>The radius the native gives the sight sound.</summary>
     [Provenance(ProvenanceKind.Decoded, "game 0x10af7a1b: the audio call's radius 100.0 (0x42c80000), volume 1, pitch 1")]
     public const float TargetNameSoundRadius = 100f;
 
     /// <summary>
-    /// The name part of DrawTargetName (rule 3e), after the tracker's boxes are placed and its HUD drawn: the laser
-    /// target's lock, once TimeToScanName has passed since it began, gets its name over the box, centred on it and
-    /// standing on its top edge, in the friend colour (and the lock's ItsMyFriend set) for a teammate, else in the
-    /// side's HUD colour. The name types out one character a frame with a cursor until one character is left, then
-    /// shows whole. Null when nothing is written. <paramref name="Measure"/> is the font's size of a text in frame
-    /// units.
+    /// The name part of DrawTargetName (rule 3e), after the tracker's HUD is drawn: the target's name on top of its
+    /// box, one more character each frame. Null when nothing is written. <paramref name="Measure"/> is the size of a
+    /// text in frame units.
     /// </summary>
     [UcNative("ASHud::execDrawTargetName", Exe = 0x10af7800)]
     [PortOf("nat:SBase.SHud.DrawTargetName", Spec = "spec/hud/merc-reticle.md#rules")]
@@ -156,10 +145,7 @@ public partial class SHud
         return label;
     }
 
-    /// <summary>
-    /// The HUD tracker's expiry (rule 3e): the first lock, in list order, whose EndTime has passed is removed; one a
-    /// frame.
-    /// </summary>
+    /// <summary>Removes the first expired lock in the list (rule 3e). One a frame.</summary>
     [UcNative("ASHud::execDrawTargetName", Exe = 0x10af7800)]
     [PortOf("nat:SBase.SHud.DrawTargetName", Spec = "spec/hud/merc-reticle.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10af7896 and the aim point helper 0x10af7ee9: the first lock with EndTime < TimeSeconds is removed")]

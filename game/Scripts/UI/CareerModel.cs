@@ -8,16 +8,15 @@ using OpenScct.Net.Scoreboards;
 
 namespace OpenScctGame.UI;
 
-/// <summary>An achievement on its way: how far it is and what it unlocks.</summary>
 public sealed record CareerUnlock(Achievement Achievement, int Current, int Target, IReadOnlyList<CosmeticItem> Rewards);
 
-/// <summary>A played match as the Career page lists it. The side is unknown where only the account's history has it.</summary>
+/// <summary>A played match on the Career page. The side is null when only the account's history has it.</summary>
 public sealed record CareerMatch(string Map, int Mode, int? Team, string Outcome, DateTimeOffset When, ArchivedScoreboard? Record);
 
-/// <summary>What the "In the light" Career page says (docs/MENUS.md). The numbers come from <see cref="StatsModel"/>.</summary>
+/// <summary>The texts of the "In the light" Career page (docs/MENUS.md). <see cref="StatsModel"/> counts.</summary>
 public static class CareerModel
 {
-    /// <summary>The unearned achievements nearest to their goal, nearest first. Those done in a single round have no way to measure.</summary>
+    /// <summary>The unearned achievements nearest to their goal, without single-round ones.</summary>
     public static IReadOnlyList<CareerUnlock> Closest(AccountInfo account, Func<CosmeticItem, bool> wearable, int most)
     {
         ArgumentNullException.ThrowIfNull(account);
@@ -34,8 +33,8 @@ public static class CareerModel
     }
 
     /// <summary>
-    /// Whether it can still be earned. One with looks needs a look that can be worn. One without looks that is named after a
-    /// gun ("Compact SMG · Gold mastery") needs that gun: the stats list a gun for a new player only while the game has it.
+    /// Whether it can still be earned. One with looks needs a wearable look. One without, named after a gun ("Compact
+    /// SMG · Gold mastery"), needs that gun to be in the game.
     /// </summary>
     public static bool Earnable(Achievement achievement, Func<CosmeticItem, bool> wearable)
     {
@@ -65,7 +64,7 @@ public static class CareerModel
         return name + (rewards.Count == 2 ? " and one more" : string.Create(CultureInfo.InvariantCulture, $" and {rewards.Count - 1} more"));
     }
 
-    /// <summary>The last matches of the shown progress, newest first: the scoreboards of this PC and, online, the account's history.</summary>
+    /// <summary>The last matches, newest first: this PC's scoreboards and, online, the account's history.</summary>
     public static IReadOnlyList<CareerMatch> Matches(IEnumerable<ArchivedScoreboard> archive, IEnumerable<MatchHistoryEntry> history, bool offline,
         string master, long accountId, int most)
     {
@@ -86,10 +85,10 @@ public static class CareerModel
         static bool Same(string a, string b) => Guid.TryParse(a, out Guid x) && Guid.TryParse(b, out Guid y) ? x == y : a == b;
     }
 
-    /// <summary>A kept round's mode. The oldest records say nothing for Story.</summary>
+    /// <summary>A saved round's mode. The oldest records leave it out for Story.</summary>
     public static OpenScct.Core.EGameMode ModeOf(int mode) => mode == 0 ? OpenScct.Core.EGameMode.GM_Multi : (OpenScct.Core.EGameMode)(byte)mode;
 
-    /// <summary>What a list says of one record. The side is only known where the record says which player was this one.</summary>
+    /// <summary>The list entry for a record. The side is known only if the record marks the local player.</summary>
     public static CareerMatch Match(ArchivedScoreboard entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -115,7 +114,7 @@ public static class CareerModel
             : day.ToString(day.Year == today.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture);
     }
 
-    /// <summary>A category's rows under headings. Every row is in one group.</summary>
+    /// <summary>A category's rows under headings. Every row is in exactly one group.</summary>
     public static IReadOnlyList<(string Title, IReadOnlyList<StatsModel.Row> Rows)> Groups(string category, IEnumerable<StatsModel.Row> all)
     {
         const string part = " · ";

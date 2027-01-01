@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state PlayerFalling: the fall after a jump clip or a walk-off. It moves and lands as
-// s_PlayerJump. Written from spec/movement/jump-fall-land.md.
+// State PlayerFalling: the fall after a jump clip or a walk-off, otherwise as s_PlayerJump
+// (spec/movement/jump-fall-land.md).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.PlayerFalling")]

@@ -5,8 +5,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state PlayerLandingSilent: a quiet crouched landing (no noise). Written from
-// spec/movement/jump-fall-land.md (landing states).
+// State PlayerLandingSilent: a quiet crouched landing (spec/movement/jump-fall-land.md, landing states).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.PlayerLandingSilent")]

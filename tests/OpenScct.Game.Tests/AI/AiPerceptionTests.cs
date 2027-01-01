@@ -153,6 +153,26 @@ public sealed class AiPerceptionTests
         Assert.Equal(0f, beyond);
     }
 
+    [Fact]
+    public void ATorchThatDoesNotReachAPointLightsNoSideOfIt()
+    {
+        // AiWorld.LightAt skips the line test for such a torch.
+        var random = new SimRandom(3, 1, 1);
+        float Between(float low, float high) => low + ((high - low) * random.FRand());
+        int missed = 0;
+        for (int i = 0; i < 5000; i++)
+        {
+            var aim = new FRotator((int)Between(-16000f, 16000f), (int)Between(0f, 65535f), 0);
+            FVector point = V(Between(-1700f, 1700f), Between(-1700f, 1700f), Between(-400f, 400f));
+            FVector normal = V(Between(-1f, 1f), Between(-1f, 1f), Between(-1f, 1f)).SafeNormal();
+            if (AiLightField.TorchTerm(default, aim, point, null, clear: true) != default) continue;
+            missed++;
+            Assert.Equal(default, AiLightField.TorchTerm(default, aim, point, normal, clear: true));
+        }
+
+        Assert.InRange(missed, 1, 4999);
+    }
+
     // ---- sight ---------------------------------------------------------------------------------------------------
 
     private static (PawnRig Rig, AiWorld World) SightLevel(AiLightField? light = null, bool wall = false)

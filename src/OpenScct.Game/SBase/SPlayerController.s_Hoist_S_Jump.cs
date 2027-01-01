@@ -6,12 +6,10 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_Hoist_S_Jump: the hoist climber's jump to the hanging mate's hands, then the
-// finish clip of the climb type, ending crouched on top. Written from spec/movement/coop.md (hoist, climber,
-// rule 3).
-//
-// The source declares it as extending s_Hoist_S_Base; the generated state metadata lists no super state, so the
-// state chain follows the metadata while the C# class keeps s_Hoist_S_Base's behaviour.
+// State s_Hoist_S_Jump: the climber jumps to the mate's hands and ends crouched on top (spec/movement/coop.md, hoist,
+// climber, rule 3).
+// The source extends s_Hoist_S_Base, but the generated metadata lists no super state. The state chain follows the
+// metadata. The C# class keeps s_Hoist_S_Base's behaviour.
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_Hoist_S_Jump")]
@@ -33,7 +31,7 @@ public partial class SPlayerController
             return anim == CoopDynHstBSBg || anim == CoopDynHstBSBgf;
         }
 
-        /// <summary>A sticky shock during the jump clip drops the climber (shocked with the animation), else only shocks him.</summary>
+        /// <summary>A sticky shock during the jump clip drops the climber, else it only shocks them.</summary>
         [Uc("SBase.SPlayerController.s_Hoist_S_Jump.ClientStickyShock", Sha1 = "752aa1e37a975c425a252b6d350a0b01ff223347")]
         [PortOf("uc:SBase.SPlayerController:s_Hoist_S_Jump.ClientStickyShock", Spec = "spec/movement/coop.md#hoist-climber")]
         public virtual void ClientStickyShock(SPlayerController self, int PillTag, bool bPlayAnim)
@@ -66,10 +64,7 @@ public partial class SPlayerController
             self.SendMove(DeltaTime, default);
         }
 
-        /// <summary>
-        /// The controlling side: the centred smooth camera, the climb type under the mate (ignoring pawns, quick
-        /// barrier test) and the jump clip, the no-wall one for types 3 and 4.
-        /// </summary>
+        /// <summary>The controlling side: finds the climb type under the mate and plays its jump clip.</summary>
         [Uc("SBase.SPlayerController.s_Hoist_S_Jump.BeginState", Sha1 = "3ed1c1069dae7e898b32f3708ba9f9a842b7edab")]
         [PortOf("uc:SBase.SPlayerController:s_Hoist_S_Jump.BeginState", Spec = "spec/movement/coop.md#hoist-climber")]
         public override void BeginState(Actor self)
@@ -100,10 +95,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>
-        /// The controlling side: after the jump clip the finish clip of the climb type; after the finish clip,
-        /// crouched (latch on) in s_PlayerWalkingCr0H.
-        /// </summary>
+        /// <summary>The controlling side: the finish clip after the jump, then s_PlayerWalkingCr0H.</summary>
         [Uc("SBase.SPlayerController.s_Hoist_S_Jump.AnimEnd", Sha1 = "bb38128420899f03eb110667821f8661d9d7bb18")]
         [PortOf("uc:SBase.SPlayerController:s_Hoist_S_Jump.AnimEnd", Spec = "spec/movement/coop.md#hoist-climber")]
         public override void AnimEnd(Actor self, int Channel)

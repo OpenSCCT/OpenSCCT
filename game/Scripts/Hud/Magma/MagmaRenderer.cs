@@ -4,7 +4,7 @@ using Godot;
 
 namespace OpenScctGame.Hud.Magma;
 
-/// <summary>How a top-level instance maps page x to the screen (docs/HUD.md): by where its contents sit on the page.</summary>
+/// <summary>How an instance maps page x to the screen (docs/HUD.md), by where its contents are.</summary>
 public enum MagmaAnchor
 {
     /// <summary>Contents left of the page centre: x * s.</summary>
@@ -20,50 +20,44 @@ public enum MagmaAnchor
     Stretch,
 }
 
-/// <summary>One thing to draw, in screen pixels. Images are polygons (quads, or pieces left by a mask); texts are runs.</summary>
+/// <summary>Something to draw in screen pixels: a polygon of an image or a text.</summary>
 public sealed class MagmaDrawItem
 {
-    /// <summary>Instance path and widget name, for example <c>Chrono/Chrono</c> or <c>Vie/jaugeinterne</c>.</summary>
+    /// <summary>Instance path and widget name, such as <c>Vie/jaugeinterne</c>.</summary>
     public string Path { get; set; } = "";
 
     public MagmaWidgetKind Kind { get; set; }
 
     public MagmaAnchor Anchor { get; set; }
 
-    /// <summary>The widget's rect in page units after its area origins (before the anchor and the screen scale).</summary>
+    /// <summary>The widget's rect in page units, before the anchor and scale.</summary>
     public Rect4 PageRect { get; set; }
 
-    // Images
     public string Package { get; set; } = "";
 
     public string Texture { get; set; } = "";
 
-    /// <summary>An optional directly supplied texture (for bundled SVG icons); null uses the Magma atlas.</summary>
+    /// <summary>A texture used instead of the Magma atlas (bundled SVG icons), or null.</summary>
     public Texture2D? NativeTexture { get; set; }
 
     public Vector2[] Points { get; set; } = [];
 
-    /// <summary>Texture coordinates normalised to the texture (0..1).</summary>
+    /// <summary>Texture coordinates from 0 to 1.</summary>
     public Vector2[] Uvs { get; set; } = [];
 
-    /// <summary>Per-vertex modulate: for Normal and Burn the colour the texture is multiplied by; for Dodge the
-    /// vertex colour vc that the dodge shader turns into S = saturate(2 tex vc).</summary>
+    /// <summary>Normal and Burn: multiplies the texture. Dodge: vc in S = saturate(2 tex vc).</summary>
     public Color[] Colors { get; set; } = [];
 
     public MagmaBlend Blend { get; set; }
 
-    /// <summary>
-    /// Sample the texture clamped to its edges instead of repeating it: set for images whose texture coordinates stay
-    /// inside the texture (a nudge of a few hundredths aside), so the far edge does not wrap round to the near one.
-    /// </summary>
+    /// <summary>Clamps the texture so its far edge does not wrap round to the near one.</summary>
     public bool Clamp { get; set; }
 
-    // Texts
     public string Text { get; set; } = "";
 
     public string Font { get; set; } = "";
 
-    /// <summary>An optional native font for modern, single-line HUD text; null keeps the Magma bitmap font.</summary>
+    /// <summary>A native font for a single line of text, or null for the Magma font.</summary>
     public Godot.Font? NativeFont { get; set; }
 
     public Rect2 Rect { get; set; }
@@ -82,7 +76,7 @@ public sealed class MagmaDrawItem
 
     public float TrackingPx { get; set; }
 
-    /// <summary>Exact draw-command equality; never round moving/fading HUD values to suppress a redraw.</summary>
+    /// <summary>Exact comparison. Rounding would skip redraws of slow movements and fades.</summary>
     internal bool SameDraw(MagmaDrawItem other) => Kind == other.Kind &&
         (Kind == MagmaWidgetKind.Text
             ? Text == other.Text && Font == other.Font && ReferenceEquals(NativeFont, other.NativeFont) && Rect == other.Rect && HeightPx == other.HeightPx &&
@@ -92,7 +86,7 @@ public sealed class MagmaDrawItem
               Points.AsSpan().SequenceEqual(other.Points) && Uvs.AsSpan().SequenceEqual(other.Uvs) &&
               Colors.AsSpan().SequenceEqual(other.Colors));
 
-    /// <summary>A canvas owns its own snapshot: producers may reuse their item and arrays before deferred _Draw.</summary>
+    /// <summary>Copies everything, because the producer may reuse its item before _Draw.</summary>
     internal void CopyFrom(MagmaDrawItem source)
     {
         Path = source.Path;
@@ -144,13 +138,13 @@ public sealed class MagmaDrawItem
         Color = Shadow = default;
         ShadowOffsetPx = default;
         XScale = 1f;
-        // Geometry storage remains available for reuse. Text never reads these arrays.
+        // Texts never read the geometry arrays, which are kept for reuse.
     }
 
     public override string ToString() => Kind == MagmaWidgetKind.Text ? $"{Path} '{Text}'" : $"{Path} {Texture}";
 }
 
-/// <summary>What one page draw produced, in draw order.</summary>
+/// <summary>A page's draw items, in order.</summary>
 public sealed class MagmaDrawList
 {
     private readonly List<MagmaDrawItem> _pool = new();
@@ -164,7 +158,7 @@ public sealed class MagmaDrawList
         _used = 0;
     }
 
-    /// <summary>Mutable until this list's next Clear. A consumer that retains commands must copy them.</summary>
+    /// <summary>Adds an item that is valid until the next Clear. Copy it to keep it.</summary>
     public MagmaDrawItem Add(MagmaWidgetKind kind)
     {
         if (_used == _pool.Count) _pool.Add(new MagmaDrawItem());
@@ -174,7 +168,7 @@ public sealed class MagmaDrawList
         return item;
     }
 
-    /// <summary>The last item whose path is <paramref name="path"/> (ignoring case), or null.</summary>
+    /// <summary>The last item with this path, ignoring case, or null.</summary>
     public MagmaDrawItem? Find(string path)
     {
         for (int i = Items.Count - 1; i >= 0; i--)
@@ -190,7 +184,7 @@ public sealed class MagmaDrawList
 
     public string? TextOf(string path) => Find(path) is { Kind: MagmaWidgetKind.Text } item ? item.Text : null;
 
-    /// <summary>Whether anything under <paramref name="pathPrefix"/> was drawn.</summary>
+    /// <summary>Whether anything below <paramref name="pathPrefix"/> was drawn.</summary>
     public bool Any(string pathPrefix)
     {
         foreach (MagmaDrawItem item in Items)
@@ -205,7 +199,7 @@ public sealed class MagmaDrawList
     }
 }
 
-/// <summary>Rows a driver puts into a LIST widget (the interaction choice list).</summary>
+/// <summary>The rows of a LIST widget (the interaction list).</summary>
 public sealed class MagmaListRows
 {
     public List<string> Rows { get; } = new();
@@ -214,28 +208,26 @@ public sealed class MagmaListRows
 
     public bool Focus { get; set; }
 
-    /// <summary>Row pitch in page units (inferred: the item height).</summary>
+    /// <summary>The row pitch in page units. Inferred from the item height.</summary>
     public float Pitch { get; set; } = 16f;
 
-    /// <summary>Widgets of the row area the page's init hides (console button art).</summary>
+    /// <summary>Row widgets that stay hidden (console button art).</summary>
     public List<string> HiddenWidgets { get; } = new();
 }
 
 /// <summary>
-/// Turns a page instance tree into a <see cref="MagmaDrawList"/>: keyframes evaluated at each instance's frame,
-/// overrides applied, state colours multiplied down the instance chain, images rotated about their rect centre, the
-/// 640x480 page mapped to the screen with s = H / 480 and a per-instance anchor, and SETMASK / USEMASK applied by
-/// clipping on the CPU (docs/HUD.md).
+/// Turns a page into a <see cref="MagmaDrawList"/> (docs/HUD.md): evaluates keyframes, applies overrides and state
+/// colours, scales the 640 x 480 page with s = H / 480 and an anchor and clips masks on the CPU.
 /// </summary>
 public sealed class MagmaRenderer
 {
     public const float PageWidth = 640f;
     public const float PageHeight = 480f;
 
-    /// <summary>Page units from the 4:3 border within which a centre-anchored image edge still reaches the screen border.</summary>
+    /// <summary>How close to the 4:3 border, in page units, a centred image still reaches the screen border.</summary>
     private const float PageEdgeSlack = 2f;
 
-    /// <summary>How far texture coordinates may leave 0..1 and still sample clamped (the HUD's edge nudges are 0.01 to 0.02).</summary>
+    /// <summary>How far outside 0..1 texture coordinates may be and still clamp. The HUD uses 0.01 to 0.02.</summary>
     private const float UvNudge = 0.05f;
 
     private readonly Dictionary<MagmaNode, Dictionary<string, MagmaListRows>> _lists = new();
@@ -249,23 +241,22 @@ public sealed class MagmaRenderer
     private MagmaMask _mode;
     private bool _lastWasSet;
 
-    /// <summary>Pixel size of a texture of a package, to normalise texel regions (null: use the region's own extent).</summary>
+    /// <summary>A texture's size in pixels. Null uses the region's own size.</summary>
     public Func<string, string, Vector2I?>? TextureSize { get; set; }
 
-    /// <summary>Width in pixels of a text in a font at a height with a tracking (for texts kept inside the screen).</summary>
+    /// <summary>Measures a text in pixels, for texts that must stay on the screen.</summary>
     public Func<string, string, float, float, float>? MeasureText { get; set; }
 
-    /// <summary>Every top-level instance stretched over the screen width (full-screen view pages).</summary>
+    /// <summary>Stretches every instance over the screen width (full-screen pages).</summary>
     public bool StretchAll { get; set; }
 
-    /// <summary>The key token pass every drawn text with a backslash goes through (KeyTokens.Expand), or null.</summary>
+    /// <summary>Replaces the key tokens in texts with a backslash (KeyTokens.Expand), or null.</summary>
     public Func<string, string>? ExpandText { get; set; }
 
     public Vector2 Screen { get; private set; } = new(PageWidth, PageHeight);
 
     public float S { get; private set; } = 1f;
 
-    /// <summary>The rows of LIST widget <paramref name="widget"/> in <paramref name="node"/>'s area.</summary>
     public MagmaListRows ListRows(MagmaNode node, string widget)
     {
         if (!_lists.TryGetValue(node, out Dictionary<string, MagmaListRows>? byName))
@@ -309,7 +300,7 @@ public sealed class MagmaRenderer
 
             if (w.Kind == MagmaWidgetKind.Instance)
             {
-                // Indexed: foreach over the read-only list boxed an enumerator per widget per frame.
+                // Indexed, because foreach over this list allocates for each widget and frame.
                 IReadOnlyList<MagmaNode> children = page.Children;
                 for (int ci = 0; ci < children.Count; ci++)
                 {
@@ -327,7 +318,7 @@ public sealed class MagmaRenderer
             }
             else
             {
-                // Lists sit at their position; images and texts at their rect.
+                // Lists have a position, images and texts a rect.
                 Rect4 at = w.Kind == MagmaWidgetKind.List ? new Rect4(k.Pos.X, k.Pos.Y, k.Pos.X, k.Pos.Y) : k.Rect;
                 MagmaAnchor anchor = StretchAll ? MagmaAnchor.Stretch : AnchorOf(at, Vector2.Zero);
                 DrawWidget(page, w, k, Vector2.Zero, Colors4.White, anchor, into);
@@ -402,7 +393,7 @@ public sealed class MagmaRenderer
 
     private void SetMode(MagmaMask mask)
     {
-        // A USEMASK request while no mask is active is ignored by the native mask stack: the widget draws unmasked.
+        // Without a mask the original draws a USEMASK widget whole.
         if (mask == MagmaMask.Use && _mode == MagmaMask.None)
         {
             return;
@@ -477,8 +468,8 @@ public sealed class MagmaRenderer
         MagmaAlign align = w.Align;
         if (w.AutoSized && MeasureText is not null)
         {
-            // AUTOSIZED: the box shrinks to the text from its left edge (the spy's timer is placed at x 568 with a
-            // 135 wide box; centred in it, the text would run past the page's right edge at 640).
+            // AUTOSIZED: fit the box to the text from its left edge. Centred in the full box, the timer would leave the
+            // page.
             float width = MeasureText(w.Font, text, height * xs, k.Tracking * 0.001f * height * xs);
             float left = Math.Min(p0.X, p1.X);
             p0.X = left;
@@ -514,7 +505,7 @@ public sealed class MagmaRenderer
         item.Align = align;
         item.Color = Clamp01((o?.Color ?? k.TextColor) * k.State * tint);
         item.Shadow = Clamp01(k.Shadow * k.State * tint);
-        // Magma's shadow offset counts y upwards: (1, -1) puts the shadow one unit right and one unit down.
+        // Magma counts the shadow's y upwards: (1, -1) is right and down.
         item.ShadowOffsetPx = new Vector2(k.ShadowOffset.X, -k.ShadowOffset.Y) * S;
         item.XScale = xs;
         item.TrackingPx = k.Tracking * 0.001f * height * xs;
@@ -580,9 +571,8 @@ public sealed class MagmaRenderer
         Color tint, MagmaAnchor anchor, bool nativeImage, MagmaDrawList into)
     {
         MagmaMaterial? material = w.Material >= 0 && w.Material < package.Materials.Count ? package.Materials[w.Material] : null;
-        // Native interpolation 0x10baaf10 truncates each edge to a signed integer; IMAGE draw 0x10a54600
-        // scales those edges directly and rotates about their midpoint. Preserve the existing expansion
-        // outside opted-in subtrees, whose placement was previously fitted to the merc reticle.
+        // The original truncates the edges to whole numbers (0x10baaf10) and rotates around their middle (0x10a54600).
+        // Other areas keep the placement that was fitted to the merc's reticle.
         r = nativeImage
             ? new Rect4(MathF.Truncate(r.L), MathF.Truncate(r.T), MathF.Truncate(r.R), MathF.Truncate(r.B))
             : new Rect4(r.L, r.T, r.R + 1f, r.B + 1f);
@@ -597,8 +587,8 @@ public sealed class MagmaRenderer
             Vector2 d = corners[c] - c0;
             Vector2 p = c0 + new Vector2(d.X * cs - d.Y * sn, d.X * sn + d.Y * cs) + origin;
             points[c] = ToScreen(p, anchor);
-            // Centre-anchored areas on a wide screen: edges at or past the 4:3 page border reach the screen border.
-            // Full-frame layers are often placed a unit or two in (the gas mask's tint starts at x 1): they count too.
+            // On a wide screen, centred images at the 4:3 border reach the screen border. Some start a unit or two
+            // inside, such as the gas mask's tint at x 1.
             if (anchor == MagmaAnchor.Center && rot == 0f)
             {
                 if (p.X <= PageEdgeSlack)
@@ -615,7 +605,7 @@ public sealed class MagmaRenderer
 
         if (w.Mask == MagmaMask.Set)
         {
-            // Noise occluders (the perturbation dissolve) cut per pixel in the original; they are not reproduced.
+            // The original cuts noise masks (the perturbation) per pixel. That is not done here.
             if (material is not null && !material.Texture.StartsWith("perturbe", StringComparison.OrdinalIgnoreCase))
             {
                 if (!_lastWasSet)
@@ -659,15 +649,14 @@ public sealed class MagmaRenderer
         {
             float su = (k.Tiling.X >= 0f ? st[c].X * k.Tiling.X : 1f + st[c].X * k.Tiling.X) + k.Offset.X;
             float sv = (k.Tiling.Y >= 0f ? st[c].Y * k.Tiling.Y : 1f + st[c].Y * k.Tiling.Y) + k.Offset.Y;
-            // Tiled or scrolled images (shock edges, noise) need the repeat; the rest (the gas mask's quarters,
-            // offset 0.01) would wrap their far edge round to the opposite one and show it as a strip.
+            // Tiled and scrolled images need the repeat. Others would show their far edge as a strip.
             clamp &= su >= -UvNudge && su <= 1f + UvNudge && sv >= -UvNudge && sv <= 1f + UvNudge;
             uvs[c] = new Vector2((region.L + su * (region.R - region.L)) / Math.Max(1, size.X),
                 (region.T + sv * (region.B - region.T)) / Math.Max(1, size.Y));
             Color keyed = o?.Color ?? k.Colors[c];
             if (nativeImage)
             {
-                // Native IMAGE keys interpolate into byte channels before the parent tint is applied.
+                // The original rounds keys to bytes before the parent's tint.
                 keyed = new Color(ByteFloor(keyed.R), ByteFloor(keyed.G), ByteFloor(keyed.B), ByteFloor(keyed.A));
             }
 
@@ -680,12 +669,12 @@ public sealed class MagmaRenderer
             Color col = Clamp01(keyed * tint);
             if (nativeImage)
             {
-                // 0x10a54330 rounds the tinted bytes, then 0x10a525b0 truncates scaled RGB only.
-                // The texture stage's MODULATE2X doubles those bytes; alpha is not doubled.
+                // 0x10a54330 rounds the tinted bytes. Then 0x10a525b0 truncates the scaled RGB. MODULATE2X doubles RGB,
+                // not alpha.
                 col = new Color(ByteRound(col.R), ByteRound(col.G), ByteRound(col.B), ByteRound(col.A));
             }
 
-            // vc = min(255, trunc(C x scale)) per channel, alpha unscaled; the stage doubles it (MODULATE2X).
+            // vc = min(255, trunc(C x scale)) per channel. Alpha is not scaled.
             var vc = new Color(Math.Min(1f, col.R * scale), Math.Min(1f, col.G * scale), Math.Min(1f, col.B * scale), col.A);
             if (nativeImage)
             {
@@ -730,7 +719,7 @@ public sealed class MagmaRenderer
 
     private static float ByteRound(float channel) => MathF.Floor(channel * 255f + 0.5f) / 255f;
 
-    /// <summary>The parts of a convex polygon outside every quad of the current mask group.</summary>
+    /// <summary>The parts of a convex polygon outside every quad of the current mask.</summary>
     private List<(Vector2[], Vector2[], Color[])> Clip(Vector2[] points, Vector2[] uvs, Color[] colors)
     {
         var pieces = new List<List<Vert>> { Verts(points, uvs, colors) };

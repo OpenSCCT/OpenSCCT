@@ -5,15 +5,13 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The SPlayerController natives and helpers of the vertical pipe, zip line and back-to-wall states. The back-to-wall
-// probes follow spec/native/natives2-traversal.md rules 1 to 3; the pipe neighbour natives are in
-// SPlayerController.Movement.PipeNatives.cs.
+// Natives and helpers of the vertical pipe, zip line and back-to-wall states (spec/native/natives2-traversal.md rules 1
+// to 3). The pipe neighbours are in SPlayerController.Movement.PipeNatives.cs.
 public partial class SPlayerController
 {
     /// <summary>
-    /// A wall for the spy's back: probe A along the pawn's facing (Reverse, a wall in front) or against it, then from
-    /// the wall it found the two waist probes and the head probe must all hit; vWallNormal is the normalised sum of
-    /// their normals.
+    /// A wall for the spy's back, or in front of them with Reverse: the first probe, then two waist probes and a head
+    /// probe must all hit. vWallNormal is the mean of their normals.
     /// </summary>
     [UcNative("ASPlayerController::execCheckBTW", Exe = 0x10aa97e0, Editor = 0x111e5640)]
     [PortOf("nat:SBase.SPlayerController.CheckBTW", Spec = "spec/native/natives2-traversal.md#1-checkbtwreverse---bool")]
@@ -44,8 +42,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Whether the spy sliding along the wall toward <paramref name="ToRight"/> (his right side when false) can go
-    /// on: 1 the wall and the floor go on, 0 the wall ends with room to look round it, -1 blocked or a drop.
+    /// Whether the spy can slide on along the wall: 1 when wall and floor go on, 0 at a wall end with room to look
+    /// round it, -1 when blocked or at a drop.
     /// </summary>
     [UcNative("ASPlayerController::execCheckBTWEyes", Exe = 0x10aaa000, Editor = 0x111e5dc0)]
     [PortOf("nat:SBase.SPlayerController.CheckBTWEyes", Spec = "spec/native/natives2-traversal.md#2-checkbtweyestoright---int")]
@@ -79,10 +77,7 @@ public partial class SPlayerController
         return driver.Collision.LineCheck(out _, pawn, l + side * MovementK.BtwEyesPeek, l, default, flags) ? -1 : 0;
     }
 
-    /// <summary>
-    /// A wall met while sliding along the wall is a corner the spy can turn round when it is a full-height flat wall:
-    /// the probe into it must find the same plane, then the waist and head probes from it must hit.
-    /// </summary>
+    /// <summary>Whether a wall met while sliding is a corner to turn round: a flat wall of full height.</summary>
     [UcNative("ASPlayerController::execCheckBTWCorner", Exe = 0x10aa91c0, Editor = 0x111e5050)]
     [PortOf("nat:SBase.SPlayerController.CheckBTWCorner", Spec = "spec/native/natives2-traversal.md#3-checkbtwcornerhitnormal---bool")]
     [Provenance(ProvenanceKind.Decoded, "natives2-traversal.md rule 3: probe 1.5 R into the wall, same plane within a cross length of 0.1, then probes B, C and D")]
@@ -103,7 +98,7 @@ public partial class SPlayerController
         return BtwWallProbes(pawn, n, out _);
     }
 
-    /// <summary>Probes B, C and D of CheckBTW against the wall whose probe-facing normal is <paramref name="n1"/>.</summary>
+    /// <summary>Probes B, C and D of CheckBTW against the wall with normal <paramref name="n1"/>.</summary>
     private static bool BtwWallProbes(SBasePawn pawn, FVector n1, out FVector sum)
     {
         sum = default;
@@ -126,10 +121,7 @@ public partial class SPlayerController
         return true;
     }
 
-    /// <summary>
-    /// The wall at the end of a zip line: a box (35, 35, 20) 60 along the slide must hit a surface facing it
-    /// (normal . slide direction below -0.7).
-    /// </summary>
+    /// <summary>The wall at the end of a zip line: a box trace 60 uu along the slide hits a face.</summary>
     [Uc("SBase.SPlayerController.TestZipWall", Sha1 = "d779bfce73f5f1de8e528f79b9909c50217678c6")]
     [PortOf("uc:SBase.SPlayerController:TestZipWall", Spec = "spec/movement/zip-line.md#sliding-s_zipline-and-the-speed--slow-children")]
     public virtual bool TestZipWall()
@@ -145,7 +137,7 @@ public partial class SPlayerController
         return hit is not null && (n | d) < MovementK.ZipWallFacing;
     }
 
-    /// <summary>The zip slide speed: v = 210 + 0.015 aForward along the line, GroundSpeed = RunningSpeed v / 191.</summary>
+    /// <summary>The zip slide: v = 210 + 0.015 aForward along the line, GroundSpeed = RunningSpeed v / 191.</summary>
     [PortOf("uc:SBase.SPlayerController:s_ZipLine.PlayerMove", Spec = "spec/movement/zip-line.md#sliding-s_zipline-and-the-speed--slow-children")]
     internal FVector ZipSlide(SBasePawn pawn)
     {
@@ -154,7 +146,7 @@ public partial class SPlayerController
         return pawn.m_geoNormal * v;
     }
 
-    /// <summary>The zip line drop (crouch, end of the line): latch off, jump cleared, MyDoJump, SA_ZIPFALL, s_PlayerJump.</summary>
+    /// <summary>Drops from the zip line, on crouch or at its end.</summary>
     [PortOf("uc:SBase.SPlayerController:s_ZipLine.NoGE", Spec = "spec/movement/zip-line.md#sliding-s_zipline-and-the-speed--slow-children")]
     internal void DropFromZip(SBasePawn pawn)
     {
@@ -166,10 +158,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The peek states' move (Left states shown in the spec, Right states mirror with the Left key): the view
-    /// within 15000 of looking back along the wall; leaving when the wall is lost or the key is held, back to the
-    /// wall when the key is released, the fire request (pistol out round the corner, SPlayerController.s_BTWFire.cs),
-    /// and the stance change 0.5 s apart. The spy does not move.
+    /// The peek states' move (the spec shows the Left states, the Right ones mirror them): the view, leaving the wall,
+    /// going back to it, the fire request (SPlayerController.s_BTWFire.cs) and the stance change.
     /// </summary>
     [PortOf("uc:SBase.SPlayerController:s_BTW_StandLeft.PlayerMove", Spec = "spec/movement/back-to-wall.md#peeking-s_btw_standleft--standright--crouchleft--crouchright")]
     internal void PeekMove(float DeltaTime, bool bLeft, bool bCrouched)
@@ -244,8 +234,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// A world probe of the back-to-wall natives: a line with flags 0x2df whose hit counts only on an actor in
-    /// PHYS_None (level geometry and static meshes, not movers or pawns); the normal is turned to face the probe.
+    /// A world probe of the back-to-wall natives (flags 0x2df). Only actors in PHYS_None count, not movers or pawns.
+    /// The normal faces the probe.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "natives2-traversal.md Data: world probe")]
     private static bool WorldProbe(SBasePawn pawn, FVector start, FVector end, out FVector normal)

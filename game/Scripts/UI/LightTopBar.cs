@@ -10,13 +10,10 @@ using OpenScctGame.Tutorials;
 
 namespace OpenScctGame.UI;
 
-/// <summary>The pages that carry the "In the light" bar, left to right. Q and E (LB and RB) step between them.</summary>
+/// <summary>The tabs of the "In the light" bar, left to right. Q and E (LB and RB) step between them.</summary>
 public enum LightTab { Home, Play, Armoury, Career, Learn }
 
-/// <summary>
-/// The bar along the top of the "In the light" pages (docs/MENUS.md): the places to go, who is online, the account and
-/// Options. It also knows which device the player uses, for the key hints of its page.
-/// </summary>
+/// <summary>The bar along the top of the "In the light" pages. Also tracks the device in use, for key hints.</summary>
 public partial class LightTopBar : PanelContainer
 {
     private static LightTopBar? _open;
@@ -30,7 +27,7 @@ public partial class LightTopBar : PanelContainer
 
     public LightTopBar() : this(LightTab.Home, static () => { }) { }
 
-    /// <param name="current">The page's own tab, which only marks where the player is.</param>
+    /// <param name="current">The page's own tab.</param>
     /// <param name="stay">What a press on that tab does.</param>
     public LightTopBar(LightTab current, Action stay)
     {
@@ -73,7 +70,7 @@ public partial class LightTopBar : PanelContainer
             Name = "RankIcon", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             CustomMinimumSize = new Vector2(28f, 28f), MouseFilter = MouseFilterEnum.Ignore,
         };
-        // The insignia keep their own colours: the dark ground behind them stays while the tab is lit.
+        // The insignia have their own colours so the ground behind them stays dark while the tab is lit.
         _accountRank = new PanelContainer { Name = "AccountRank", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         _accountRank.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Line, 7f, 2f));
         var mark = new HBoxContainer { Name = "Rank", MouseFilter = MouseFilterEnum.Ignore };
@@ -93,15 +90,15 @@ public partial class LightTopBar : PanelContainer
 
     public LightButton AccountButton { get; }
 
-    /// <summary>On the Account page itself: what a press on the account does there.</summary>
+    /// <summary>What pressing the account does while the Account page is open.</summary>
     public Action? AccountStay { get; init; }
 
     public LightButton OptionsButton { get; }
 
-    /// <summary>A controller gave the last input.</summary>
+    /// <summary>Whether the last input came from a controller.</summary>
     public bool PadInUse { get; private set; }
 
-    /// <summary>A controller key's name while a controller is in use, else the keyboard's.</summary>
+    /// <summary>The controller's name for a key while a controller is in use, else the keyboard's.</summary>
     public string KeyName(string keyboard, string pad) => PadInUse && SettingsStore.Current.Pad.Enabled ? pad : keyboard;
 
     public override void _EnterTree() => _open = this;
@@ -136,15 +133,12 @@ public partial class LightTopBar : PanelContainer
         else FrontEnd.ShowServerBrowser(GetTree());
     }
 
-    /// <summary>
-    /// Goes to the neighbouring page (the shoulder buttons; Q and E). True when a page with this bar has the focus, also at
-    /// the last tab: the press is used up there.
-    /// </summary>
+    /// <summary>Goes to the neighbouring page. True even at the last tab: the press counts as handled.</summary>
     public static bool Step(int direction)
     {
         if (_open is not { } bar || !IsInstanceValid(bar) || !bar.IsVisibleInTree() || bar.IsQueuedForDeletion() ||
             bar.GetViewport().GuiGetFocusOwner() is not { } focus || !bar.GetParent().IsAncestorOf(focus)) return false;
-        // A question lies on the page's canvas or over it, the help page over it.
+        // A question is on the page's canvas or over it. The help page is over it.
         Node canvas = bar.GetParent();
         foreach (Node box in canvas.GetChildren())
             if (box is ConfirmBox && !box.IsQueuedForDeletion()) return false;
@@ -169,7 +163,7 @@ public partial class LightTopBar : PanelContainer
             button.Relight();
         }
 
-        // The narrowest bar leaves the count out: names and places come first.
+        // The narrowest bar has no room for the count.
         _online.Visible = width >= 900f;
         FitAccount();
     }
@@ -191,7 +185,7 @@ public partial class LightTopBar : PanelContainer
         FitAccount();
     }
 
-    /// <summary>The account button takes its size from the name and rank it holds, up to a limit.</summary>
+    /// <summary>Sizes the account button to its name and rank, up to a limit.</summary>
     private void FitAccount()
     {
         int size = _compact ? 16 : 18;
@@ -204,7 +198,7 @@ public partial class LightTopBar : PanelContainer
 
     public override void _Input(InputEvent @event) => PadInUse = FromPad(@event, PadInUse);
 
-    /// <summary>Whether a controller is in use after an input. A menu key the controller made does not count as the keyboard.</summary>
+    /// <summary>Whether a controller is in use after an input. Its own menu keys do not count as keyboard.</summary>
     internal static bool FromPad(InputEvent e, bool before) => e switch
     {
         InputEventJoypadButton or InputEventJoypadMotion { AxisValue: > 0.5f or < -0.5f } => true,
@@ -213,12 +207,12 @@ public partial class LightTopBar : PanelContainer
         _ => before,
     };
 
-    /// <summary>Q and E. A text field that is being typed in takes them first.</summary>
+    /// <summary>Q and E. A focused text field takes them first.</summary>
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (@event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Q or Key.E } key || key.IsCommandOrControlPressed() || key.AltPressed) return;
         Viewport view = GetViewport();
-        // Letters belong to a text field while it has the focus.
+        // A focused text field takes letters.
         if (view.GuiGetFocusOwner() is LineEdit) return;
         if (Step(key.Keycode == Key.Q ? -1 : 1)) view.SetInputAsHandled();
     }

@@ -5,9 +5,8 @@ using OpenScctGame.Hud.Magma;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// P_InterATT and P_InterDEF, the interaction lists of the spy and the merc in their team's colour and place: created when
-/// two or more menu entries are usable, so its opening animation starts again each time; the rows are the usable
-/// entries' descriptions; while Use is held the selected row gets the arrow and the highlight.
+/// P_InterATT and P_InterDEF, the interaction lists of spy and merc. Opens when at least two entries are usable. The
+/// selected row is marked while Use is held.
 /// </summary>
 public sealed class InteractionPage
 {
@@ -33,10 +32,7 @@ public sealed class InteractionPage
 
     public MagmaNode? Root => _root;
 
-    /// <param name="prompt">
-    /// False when the player hid the interaction prompt (an OpenSCCT option): the list then shows only while Use is
-    /// held, when he chooses from it.
-    /// </param>
+    /// <param name="prompt">False when the player hid the prompt: the list then shows only while Use is held.</param>
     public void Update(HudSnapshot s, float dt, bool prompt = true)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -57,7 +53,7 @@ public sealed class InteractionPage
                 return;
             }
 
-            // A new page each time the list appears (the native page is created fresh), with its own row state.
+            // A new page each time the list appears, like the original's.
             _root = new MagmaNode(package, area);
             Renderer = new MagmaRenderer { TextureSize = _assets.TextureSize };
         }

@@ -5,10 +5,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// A row of the "In the light" Options: a setting's name with the controls that change it. The whole row is lit while one of
-/// them has the focus. A row that only tells something takes the focus itself, so that it can be reached and read.
-/// </summary>
+/// <summary>A setting's row in Options. A row without controls takes the focus itself so that it can be read.</summary>
 internal sealed class LightSetting
 {
     private readonly Label _label;
@@ -19,7 +16,7 @@ internal sealed class LightSetting
     private bool _compact, _lit;
 
     /// <param name="panel">The row, which already holds the label and the controls.</param>
-    /// <param name="pressable">A click beside the controls uses the first one.</param>
+    /// <param name="pressable">Whether a click beside the controls uses the first one.</param>
     public LightSetting(PanelContainer panel, Label label, bool pressable = true)
     {
         Panel = panel;
@@ -43,7 +40,7 @@ internal sealed class LightSetting
         {
             part.FocusEntered += Relight;
             part.FocusExited += Relight;
-            // The words beside a control are not its own: a screen reader needs them on the control.
+            // The label is a separate control. Give its text to the screen reader here.
             if (part == Main || part is not Button { Text.Length: > 0 }) part.AccessibilityName = label.Text;
             if (part is Button button and not CheckBox)
             {
@@ -64,12 +61,12 @@ internal sealed class LightSetting
         Relight();
     }
 
-    /// <summary>Raised when the row gets the light.</summary>
+    /// <summary>Raised when the row becomes lit.</summary>
     public event Action? Lit;
 
     public PanelContainer Panel { get; }
 
-    /// <summary>What has the focus when the row is reached.</summary>
+    /// <summary>The control that gets the focus when the player moves to the row.</summary>
     public Control Main => _parts[0];
 
     public string Title => _label.Text;
@@ -79,7 +76,7 @@ internal sealed class LightSetting
     /// <summary>What a screen reader says after the name.</summary>
     public string Help { set => Main.AccessibilityDescription = value; }
 
-    /// <summary>What Up and Down reach on this row, line by line. A number beside a slider is reached with Enter.</summary>
+    /// <summary>The controls Up and Down move through, line by line. Enter goes to a number beside a slider.</summary>
     public IEnumerable<Control[]> Lines()
     {
         var lines = new List<List<Control>>();
@@ -101,7 +98,7 @@ internal sealed class LightSetting
         if (!_lit) Main.GrabFocus();
     }
 
-    /// <summary>A switch says On or Off beside its box.</summary>
+    /// <summary>Updates a switch's On or Off text.</summary>
     public void Sync()
     {
         if (Main is not CheckBox box) return;
@@ -143,7 +140,7 @@ internal sealed class LightSetting
         else if (Main is OptionButton list) list.ShowPopup();
     }
 
-    /// <summary>Enter on a slider goes to the number beside it, and Enter or Escape there goes back.</summary>
+    /// <summary>Lets Enter on a slider go to the number beside it and Enter or Escape there go back.</summary>
     private void Numbers(Control[] all)
     {
         if (_sliders.Length == 0 || all.OfType<SpinBox>().FirstOrDefault() is not { } number) return;
@@ -168,7 +165,7 @@ internal sealed class LightSetting
     }
 }
 
-/// <summary>What the lit setting does, beside the settings or under them in a small window.</summary>
+/// <summary>Describes the focused setting, beside the settings or under them in a small window.</summary>
 internal sealed partial class LightHelp : PanelContainer
 {
     private readonly BoxContainer _line = new() { Name = "Line", Vertical = true };
@@ -194,7 +191,7 @@ internal sealed partial class LightHelp : PanelContainer
 
     public VBoxContainer Words { get; }
 
-    /// <summary>A picture that belongs to the settings, over the words.</summary>
+    /// <summary>A picture over the text, for some settings.</summary>
     public Control? Picture
     {
         get;
@@ -217,7 +214,7 @@ internal sealed partial class LightHelp : PanelContainer
     {
         bool compact = size == PlayRowSize.Compact;
         AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Slate, compact ? 12f : size == PlayRowSize.Medium ? 18f : 26f, compact ? 8f : size == PlayRowSize.Medium ? 16f : 22f));
-        // Under the settings it keeps its height, so that the list does not move from one setting to the next.
+        // A fixed height under the settings so the list does not move between them.
         CustomMinimumSize = compact ? new Vector2(0f, 122f) : new Vector2(size == PlayRowSize.Medium ? 290f : 380f, 0f);
         _line.Vertical = !compact;
         Words.AddThemeConstantOverride("separation", compact ? 0 : 10);

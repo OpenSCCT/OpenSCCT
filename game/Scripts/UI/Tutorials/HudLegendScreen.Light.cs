@@ -7,20 +7,16 @@ using OpenScctGame.Tutorials;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The HUD and keys part of Learn in the "In the light" look (docs/MENUS.md). The HUD pages show the original's picture of
-/// the HUD without its frame: the part the focus is on stands out and says what it is for. The keyboard pages show the
-/// player's own keys for each side.
-/// </summary>
+/// <summary>The HUD and keys part of Learn: the original's HUD picture and the player's keys.</summary>
 public partial class HudLegendScreen
 {
-    /// <summary>A part of the HUD: its label on the original's page with the name without the game's texts, its place in the picture and what it is for.</summary>
+    /// <summary>A HUD part: its label on the original's page, a fallback name, its place and its purpose.</summary>
     private readonly record struct HudPart(string Control, string Fallback, Rect2 At, string Use);
 
-    /// <summary>Something to do in play. Several actions share a line where they belong together.</summary>
+    /// <summary>A line of the key list. Related actions share a line.</summary>
     private readonly record struct KeyLine(string Title, string Use, params string[] Actions);
 
-    /// <summary>Where the screenshot lies in the original's 512 x 512 page.</summary>
+    /// <summary>The screenshot's place in the original's 512 x 512 page.</summary>
     private static readonly Rect2 Screen = new(120f, 120f, 272f, 272f);
 
     private static readonly HudPart[] SpyParts =
@@ -56,7 +52,7 @@ public partial class HudLegendScreen
         new("LBLGadget", "Current Gadget", new(0.078f, 0.777f, 0.206f, 0.152f), "The gadget you have selected and how many are left."),
     ];
 
-    /// <summary>What the original's keyboard page names, and the actions added since. A line without words takes the action's own.</summary>
+    /// <summary>The original's keyboard page plus the added actions. Without text, the action's own is used.</summary>
     private static readonly KeyLine[] KeyLines =
     [
         new("Move", "Walk and run in the four directions.", "forward", "left", "back", "right"),
@@ -101,7 +97,7 @@ public partial class HudLegendScreen
     private int _line;
     private bool _under;
 
-    /// <summary>Shows the page as it is without the original's pictures (tests).</summary>
+    /// <summary>Shows the page without the original's pictures, for tests.</summary>
     internal bool PreviewEmpty { get; init; }
 
     private bool KeysPage => Page is HudLegendPage.Keyboard1 or HudLegendPage.Keyboard2;
@@ -169,7 +165,7 @@ public partial class HudLegendScreen
         {
             ControlAction[] actions = [.. line.Actions.Select(id => ControlActions.All.First(a => a.Id == id)).Where(a => a.Available && (Team == 0 ? a.Spy : a.Merc))];
             if (actions.Length == 0) continue;
-            // The first key of each action, in the order the player gave them.
+            // The first key of each action, in the player's order.
             string[] inputs = [.. actions.Select(a => layout.InputOrder(a.Id, layout.Bindings.Where(b => layout.Expanded(b.Value).Any(a.Matches)).Select(b => b.Key)).FirstOrDefault()).OfType<string>()];
             string keys = inputs.Length == 0 ? "Not set" : string.Join(' ', inputs.Select(KeyName));
             string use = line.Use.Length > 0 ? line.Use : actions[0].Description;

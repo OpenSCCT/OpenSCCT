@@ -7,8 +7,8 @@ using K = OpenScct.Game.GameFlow.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_Dead: the body stays, blinks, then the player spectates or respawns. Written from
-// spec/game/death-lives-respawn.md (rules 6 to 10).
+// State s_Dead: the body stays and blinks, then the player spectates or respawns (spec/game/death-lives-respawn.md
+// rules 6 to 10).
 public partial class SPlayerController
 {
     /// <summary>The class default of fTempsAvantClignote (seconds before a dead body starts blinking).</summary>
@@ -25,10 +25,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// The death entry: the parts other areas own go through the game-flow ports (sounds, screen effect, radar
-        /// marks, gadgets, sticky shock, voice, HUD alarms, camera); here the Disk Hunt disks, the used object, the
-        /// damage history, the death time, the loading tip, the hand item and the Story disk, the behind view, the
-        /// inventory, the vision reset and the blink timer (0.2 s on the server and offline, 1 s on a client).
+        /// The death entry. Sounds, screen effect, radar marks, gadgets, shock, voice, HUD alarms and camera go through
+        /// the game-flow ports. The blink timer is 0.2 s on the server and offline, 1 s on a client.
         /// </summary>
         [Uc("SBase.SPlayerController.s_Dead.BeginState", Sha1 = "65baa40b262a968fac8a16cfcbea600dc5178154")]
         [PortOf("uc:SBase.SPlayerController:s_Dead.BeginState", Spec = "spec/game/death-lives-respawn.md#rules")]
@@ -40,8 +38,7 @@ public partial class SPlayerController
             ports.BeginDeath(pc);
             if (pc.SBPawn is { } corpse)
             {
-                // Dead input no longer updates locomotion. Walking death clips must not keep the
-                // last run command, while falling and animation root motion retain their movement.
+                // Walking death clips must not keep the last run command. Falling and root motion keep their movement.
                 corpse.Acceleration = FVector.Zero;
                 if (corpse.Physics == EPhysics.PHYS_Walking)
                 {
@@ -79,8 +76,8 @@ public partial class SPlayerController
             pc.ReleaseChatPartners();
             pc.bCrouchWithRoll = false;
             pc.EndCoughNow();
-            // A lethal landing can enter here while replaying an older remote input command.
-            // The death/blink timer runs on the world clock, so its anchor must use that clock too.
+            // The death timer runs on the world clock. A lethal landing can get here while an older input command
+            // replays.
             pc.fRespawnDate = pc.XLevel.WorldTimeSeconds;
             if (pc.PlayerReplicationInfo is { } pri)
             {
@@ -100,8 +97,8 @@ public partial class SPlayerController
                 }
             }
 
-            // The hand item and the Story disk fall where the player died (disk-flag.md rule 16). A client's copy would
-            // only send the same server functions that the server's copy runs here as it enters the state.
+            // The hand item and the Story disk fall where the player died (disk-flag.md rule 16). Only on the server,
+            // because a client's copy would send the same calls again.
             if (pc.Role == ENetRole.ROLE_Authority)
             {
                 pc.DiscardPickup();
@@ -145,9 +142,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// Every tick of the timer: a client reminds the server it is dead; after fTempsAvantClignote the body blinks
-        /// for 2.5 s, then it is hidden and loses its collision, and the player spectates (a respawn delay is set, or
-        /// no life is left) or respawns at once.
+        /// A client reminds the server it is dead. After fTempsAvantClignote the body blinks for 2.5 s and disappears.
+        /// Then the player spectates, or respawns at once when there is no delay and a life is left.
         /// </summary>
         [Uc("SBase.SPlayerController.s_Dead.Timer", Sha1 = "7d2972961306bcfa6d709a8cc41d722d4dce7378")]
         [PortOf("uc:SBase.SPlayerController:s_Dead.Timer", Spec = "spec/game/death-lives-respawn.md#rules")]
@@ -204,8 +200,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// Input, then the respawn weapon key. Not ported here: the camera rotation and the zero-acceleration move
-        /// (camera and movement specs) and the client position update (net).
+        /// Input, then the respawn weapon key. Not ported here: the camera rotation, the zero-acceleration move and the
+        /// client position update.
         /// </summary>
         [Uc("SBase.SPlayerController.s_Dead.PlayerTick", Sha1 = "9d9acda5896122cdfdf1124ff8b7a2be015e8eda")]
         [PortOf("uc:SBase.SPlayerController:s_Dead.PlayerTick", Spec = "spec/game/death-lives-respawn.md#rules")]

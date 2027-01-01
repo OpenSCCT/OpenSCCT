@@ -539,6 +539,28 @@ public class DeathLivesRespawnTests
     }
 
     [Fact]
+    public void A_newly_saved_gun_replaces_the_respawn_weapon_and_the_use_key_goes_on_from_it()
+    {
+        (GameWorld w, SPlayerController[] p) = Match("?GameMode=7?LivesDEF=5", "?Name=A");
+        SPlayerController a = p[0];
+        ClassRef rifle = new("SBase.SWeaponDefense"), uzi = new("SBase.SWeaponDefense_Uzi"), shotgun = new("SBase.SWeaponDefense_Shotgun");
+        Assert.Equal(rifle, a.SpawnWeaponFor(rifle));
+
+        a.ServerChangeGear(uzi);
+        Assert.Equal(uzi, a.SpawnWeaponFor(uzi));
+        Assert.Equal(uzi, w.Host.To(a, "ClientSetRespawnWeapon")[^1].Class);
+
+        a.GotoState("s_Dead");
+        a.ServerCycleRespawnWeapon();
+        Assert.Equal(shotgun, a.SpawnWeaponFor(uzi));
+
+        // An older client sends no gun, and a made-up one is ignored.
+        a.ServerChangeGear(default(ClassRef));
+        a.ServerChangeGear(new ClassRef("SBase.Nothing"));
+        Assert.Equal(shotgun, a.SpawnWeaponFor(uzi));
+    }
+
+    [Fact]
     public void The_use_key_edge_cycles_the_respawn_weapon()
     {
         (GameWorld _, SPlayerController[] p) = Match("?GameMode=7?LivesDEF=5", "?Name=A");

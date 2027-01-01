@@ -9,9 +9,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// Join with IP in the "In the light" look (docs/MENUS.md): one of the ways to join, under the bar's Play.
-/// </summary>
+/// <summary>Join with IP in the "In the light" look (docs/MENUS.md).</summary>
 public partial class JoinWithIpScreen
 {
     private readonly List<(Label Caption, LineEdit Field)> _fields = [];
@@ -72,7 +70,7 @@ public partial class JoinWithIpScreen
             Label label = UiLight.Label(name + "Caption", caption, 18, UiLight.Text, UiLight.Semi);
             var field = new LineEdit { Name = name, Text = text, PlaceholderText = hint, AccessibilityName = caption, AccessibilityDescription = hint, CaretColumn = text.Length };
             UiLight.StyleField(field);
-            // Lit means ready to type, however the focus came here.
+            // Start typing whenever the field gets the focus.
             field.FocusEntered += () => Callable.From(() =>
             {
                 if (IsInstanceValid(field) && field.HasFocus() && !field.IsEditing())
@@ -109,7 +107,7 @@ public partial class JoinWithIpScreen
         else FrontEnd.ShowMainMenu(GetTree());
     }
 
-    /// <summary>Says where the large button goes. A port in the address goes before the port field.</summary>
+    /// <summary>Shows where the large button connects to. A port in the address overrides the port field.</summary>
     private void ShowTarget()
     {
         string typed = Address!.Text.Trim();
@@ -125,7 +123,7 @@ public partial class JoinWithIpScreen
         ShowStatus(string.Empty);
         Join();
         FitLight();
-        // Still here: the page says why. The focus goes to what has to change.
+        // Still being on the page means joining failed. Focus the field that has to change.
         if (_status is { Text.Length: > 0 } && !IsQueuedForDeletion()) (_status.Text.Contains("port", StringComparison.Ordinal) ? Port! : Address!).GrabFocus();
     }
 
@@ -149,7 +147,7 @@ public partial class JoinWithIpScreen
         foreach (Label label in new[] { _about!, _status }.Concat(_fields.Select(f => f.Caption))) label.AddThemeFontSizeOverride("font_size", compact ? 15 : 18);
         foreach ((Label caption, LineEdit field) in _fields)
         {
-            // The caption stands closer to its own field than to the one above.
+            // Keep the caption closer to its own field than to the one above.
             caption.AddThemeStyleboxOverride("normal", new StyleBoxEmpty { ContentMarginTop = compact || LayoutSize.Y < 840f ? 0f : 10f });
             field.CustomMinimumSize = new Vector2(0f, compact ? 40f : 50f);
             field.AddThemeFontSizeOverride("font_size", compact ? 17 : 20);
@@ -166,10 +164,7 @@ public partial class JoinWithIpScreen
         if (IsVisibleInTree() && GetViewport().GuiGetFocusOwner() is null) Address!.GrabFocus();
     }
 
-    /// <summary>
-    /// Escape goes back also out of a field that is being typed in. A field keeps Up and Down for its caret, so they are
-    /// taken here: they move between the fields.
-    /// </summary>
+    /// <summary>Escape leaves a field that is being typed in. Up and Down move between the fields.</summary>
     public override void _Input(InputEvent @event)
     {
         if (!IsVisibleInTree() || IsQueuedForDeletion()) return;

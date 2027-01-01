@@ -7,10 +7,7 @@ namespace OpenScct.Game.SBase;
 
 public partial class SBasicGamePlayObject
 {
-    /// <summary>
-    /// Locked by chaff or a sticky shot: a malfunction message on entry, a new lock only restarts the timer, and the
-    /// timer returns to the remembered state.
-    /// </summary>
+    /// <summary>Locked by chaff or a sticky shot. A new lock restarts the timer. The old state then returns.</summary>
     [Uc("SBase.SBasicGamePlayObject.s_LockedByChaff")]
     public class s_LockedByChaff : UcActorState, ISetLockedByChaff
     {

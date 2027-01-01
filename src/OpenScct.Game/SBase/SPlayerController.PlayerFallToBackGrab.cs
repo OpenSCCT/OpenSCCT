@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state PlayerFallToBackGrab: a slow spy walked off an edge with a ledge behind his feet; he
-// turns in the air to catch it. Written from spec/movement/jump-fall-land.md.
+// State PlayerFallToBackGrab: a slow spy walked off an edge and turns in the air to catch it
+// (spec/movement/jump-fall-land.md).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.PlayerFallToBackGrab")]
@@ -20,7 +20,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The spy stops moving horizontally to turn and catch the ledge behind him.</summary>
+        /// <summary>The spy stops moving horizontally to turn and catch the ledge behind them.</summary>
         [Uc("SBase.SPlayerController.PlayerFallToBackGrab.BeginState", Sha1 = "3eb9adf3fcb3860d4a73a16274c19c4ba4a8fc08")]
         [PortOf("uc:SBase.SPlayerController:PlayerFallToBackGrab.BeginState", Spec = "spec/movement/jump-fall-land.md#landing-states")]
         public override void BeginState(Actor self)

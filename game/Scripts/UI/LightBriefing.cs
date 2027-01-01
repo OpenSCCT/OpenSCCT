@@ -6,10 +6,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Lobby Room's Briefing in the "In the light" look (docs/MENUS.md). Both pages of <see cref="BriefingPages"/> are on
-/// one: what to do and the words about the map, beside its plan with the names of the numbered places.
-/// </summary>
+/// <summary>The Briefing, "In the light": both <see cref="BriefingPages"/> on one, beside the map's plan.</summary>
 public partial class LightBriefing : MenuPage
 {
     private readonly BriefingPages _pages;
@@ -29,23 +26,23 @@ public partial class LightBriefing : MenuPage
 
     public LightBriefing() : this(new BriefingPages(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty), null, string.Empty, null, null, []) { }
 
-    /// <param name="side">The player's side, or null for somebody watching, who reads the mercenaries' words.</param>
+    /// <param name="side">The player's side, or null for a spectator, who gets the mercs' text.</param>
     /// <param name="about">The map and the mode.</param>
-    /// <param name="backdrop">A picture of the map, behind the words.</param>
+    /// <param name="backdrop">A picture of the map, behind the text.</param>
     public LightBriefing(BriefingPages pages, HudSide? side, string about, Texture2D? backdrop, Texture2D? plan, IReadOnlyList<BriefingMark> marks)
     {
         Name = "Briefing";
         (_pages, _side, _about, _backdrop, _plan, _marks) = (pages, side, about, backdrop, plan, marks);
     }
 
-    /// <summary>The words need more height than the window has, so the arrow keys scroll them.</summary>
+    /// <summary>Whether the text is taller than the window so that the arrow keys scroll it.</summary>
     public bool Scrolls => _text.Size.Y > _scroll.Size.Y + 1f;
 
     public override void _Ready()
     {
         BuildCanvas(responsive: true);
         PageCanvas.AddChild(new LightBackdrop(_backdrop));
-        // The words run past the backdrop's own shade.
+        // The text extends past the backdrop's own shade.
         var shade = new ColorRect { Name = "Shade", Color = UiLight.Base with { A = 0.72f }, MouseFilter = MouseFilterEnum.Stop };
         shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         PageCanvas.AddChild(shade);
@@ -143,7 +140,7 @@ public partial class LightBriefing : MenuPage
         void Scroll(int way) => _scroll.ScrollVertical += way * 60;
     }
 
-    /// <summary>The numbers of the places, over a plan that does not have them drawn in.</summary>
+    /// <summary>Draws the place numbers over a plan that does not contain them.</summary>
     private sealed partial class PlanNumbers : Control
     {
         private readonly IReadOnlyList<BriefingMark> _marks;

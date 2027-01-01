@@ -34,6 +34,41 @@ public sealed class HackPanelTests
         for (int i = 0; i < 12 * Sim.Hz && !done(); i++) run.Tick();
     }
 
+    private sealed class Door : Actor
+    {
+        public int Opened;
+
+        protected override void Trigger(Actor? Other, Pawn? EventInstigator) => Opened++;
+    }
+
+    [Theory]
+    [InlineData("nothing")]
+    [InlineData("moves")]
+    [InlineData("hit")]
+    [InlineData("dies")]
+    public void AFinishedHackCountsOnceWhateverHappensBeforeTheOwnerAnswers(string what)
+    {
+        using var run = new PlacedPlayer("TestBox", PlaySide.Spy, new SimLinkProfile("300", 300, 0, 0f));
+        run.Place(run.Server.Location, 0);
+        SPlayerController server = run.Session.ServerController!;
+        HackPanel panel = Spawn(run, run.Server.Location + new FVector(50, 0, 0), "Door_A");
+        Door door = server.XLevel.SpawnActor(new Door { Tag = new Name("Door_A") }, FVector.Zero, default)!;
+        run.Ticks(180);
+        Use(run, () => server.IsInState("s_Hack_Use"));
+        for (int i = 0; i < 5 * Sim.Hz && server.IsInState("s_Hack_Use"); i++) run.Tick();
+        Assert.True(server.IsInState("s_Hack_Leave"), server.GetStateName().ToString());
+        Assert.True(run.ClientController.IsInState("s_Hack_Use"));
+
+        if (what == "moves") run.Session.Input.Set("BT_Up", true);
+        if (what == "hit") server.PawnTakeDamage(10, null, run.Server.Location, default, SDamageType.SDTBase, 2, 0);
+        if (what == "dies") server.PawnTakeDamage(1000, null, run.Server.Location, default, SDamageType.SDTBase, 2, 0);
+        run.Ticks(120);
+        Assert.Equal(1, door.Opened);
+        Assert.True(panel.Hacked);
+        Assert.False(panel.InteractionObj!.bInUse);
+        Assert.False(run.ClientController.IsInState("s_Hack_Use"));
+    }
+
     [Theory]
     [InlineData(PlaySide.Spy)]
     [InlineData(PlaySide.Merc)]

@@ -10,11 +10,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Account page in the "In the light" look (docs/MENUS.md): one thing to do over a picture until somebody is signed in,
-/// then the rank, the account's own actions, the career in six numbers and the titles. Signing in, claiming a name and the
-/// rest of the talk with the master are in AccountScreen.cs.
-/// </summary>
+/// <summary>The Account page, "In the light" (docs/MENUS.md). AccountScreen.cs talks to the master.</summary>
 public partial class AccountScreen
 {
     private readonly List<LightTitleRow> _titleRows = [];
@@ -28,10 +24,10 @@ public partial class AccountScreen
     private Control? _appearanceChoices, _lightEntry;
     private string? _wornTitle;
 
-    /// <summary>Isolated runs: what the appearance sync says and whether it asks which look to keep.</summary>
+    /// <summary>For isolated runs: the appearance sync's status and whether it asks which look to keep.</summary>
     internal (string Status, bool Conflict)? PreviewAppearance { get; init; }
 
-    /// <summary>Isolated runs: how often the question before a prestige was answered with yes.</summary>
+    /// <summary>For isolated runs: how often the prestige question was answered with yes.</summary>
     internal int PreviewPrestiges { get; private set; }
 
     private void BuildLight()
@@ -41,7 +37,7 @@ public partial class AccountScreen
             ("Page Up / Down", "Right stick", "Scroll"), ("Enter", "A", "Select"), ("Tab", string.Empty, "Next group"));
         _frame.Bar!.AccountButton.Mark(LightEdge.Bottom);
         _backdrop = new LightBackdrop(LightBackdrop.MenuPicture);
-        // Words stand anywhere over it on a wide window, so it is darker than behind the main menu.
+        // Darker than behind the main menu: on a wide window there is text anywhere over it.
         var shade = new ColorRect { Name = "Dusk", Color = UiLight.Ink with { A = 0.4f }, MouseFilter = MouseFilterEnum.Ignore };
         shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _backdrop.AddChild(shade);
@@ -79,7 +75,7 @@ public partial class AccountScreen
         }
     }
 
-    /// <summary>Escape and Back: out of a name change first, then to the main menu.</summary>
+    /// <summary>Escape and Back: cancels a name change first. Then goes to the main menu.</summary>
     private void StepBack()
     {
         if (_changingName) CancelName();
@@ -105,7 +101,7 @@ public partial class AccountScreen
         bool inside = focus is null || !PageCanvas.IsAncestorOf(focus) && !IsAncestorOf(focus) || _lightContent!.IsAncestorOf(focus);
         string? before = sameView ? focus?.Name.ToString() : null;
         int titles = sameView ? _titleScroll?.ScrollVertical ?? 0 : 0, profile = sameView ? _profileScroll?.ScrollVertical ?? 0 : 0;
-        // Typing goes on when an update builds the page anew.
+        // Keep typed text when an update rebuilds the page.
         string? typed = sameView ? _nameEdit?.Text : null;
         bool fromName = _nameEdit is not null && _view == View.SignedIn;
         foreach (Node child in _lightContent!.GetChildren())
@@ -121,7 +117,7 @@ public partial class AccountScreen
         _appearanceChoices = null;
         _retry = null;
         _titleScroll = _profileScroll = null;
-        // A message stands under the words here and beside the heading there.
+        // The status is under the text here and beside the heading there.
         string said = _status!.Text;
         _frame.Beside.Text = string.Empty;
         _status = _frame.Beside;
@@ -169,7 +165,7 @@ public partial class AccountScreen
         if (_titleRows.Count > 0) yield return (_titleRows.FirstOrDefault(r => r.Title == _wornTitle) ?? _titleRows[0], [_titleScroll!]);
     }
 
-    /// <summary>The page before somebody is signed in: words and what to do about them, at the left over the picture.</summary>
+    /// <summary>The page before sign-in: text and buttons at the left over the picture.</summary>
     private VBoxContainer Door(string name, string heading, string help)
     {
         var column = new VBoxContainer { Name = name };
@@ -184,12 +180,12 @@ public partial class AccountScreen
             .AddThemeStyleboxOverride("normal", UiLight.Fill(UiLight.Line with { A = 0.92f }, 16f, 8f));
         Label title = _frame.Text(words, "Heading", heading, (28, 38, 48), UiLight.Text, UiLight.Wide);
         title.AddThemeConstantOverride("line_spacing", -6);
-        // The reason this page opened says more than the usual words, and a small window has no room for both.
+        // The notice says more than the help text. A small window has no room for both.
         if (!notice || _view != View.SignedOut) _frame.Text(words, "Help", help, (15, 18, 20), UiLight.Note);
         return words;
     }
 
-    /// <summary>A door's last words. What the page answers takes their place, so that an answer moves nothing.</summary>
+    /// <summary>The note under the buttons. The page's answer replaces it so nothing moves.</summary>
     private void Answers(Container words, string name, string note)
     {
         var room = new MarginContainer { Name = "Answer" };
@@ -393,7 +389,7 @@ public partial class AccountScreen
         player.TooltipText = name;
         player.MouseFilter = MouseFilterEnum.Pass;
         names.AddChild(player);
-        // Sixteen wide letters get a smaller size before they lose their end.
+        // Sixteen wide letters need a smaller size to fit.
         player.Resized += FitName;
         _frame.Fit(_ => FitName());
         string level = rank.IsNone ? "Signed in" : rank.IsMaster ? $"Master prestige, level {rank.Level}" : rank.Prestige > 0 ? $"Prestige {rank.Prestige}, level {rank.Level}" : $"Level {rank.Level}";
@@ -620,7 +616,7 @@ public partial class AccountScreen
     }
 }
 
-/// <summary>A title in the list. A locked one can be lit to read how it is unlocked.</summary>
+/// <summary>A title in the list. A locked one can take the focus, to show how it is unlocked.</summary>
 public partial class LightTitleRow : LightValueRow
 {
     public LightTitleRow() : this("LightTitleRow", null, true, static () => { }) { }

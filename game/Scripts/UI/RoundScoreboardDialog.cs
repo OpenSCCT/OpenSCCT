@@ -6,7 +6,7 @@ using OpenScct.Net.Scoreboards;
 
 namespace OpenScctGame.UI;
 
-/// <summary>The same read-only round details opened from results, lobby and the match library.</summary>
+/// <summary>A round's read-only details, opened from the results, the lobby and the match library.</summary>
 public partial class RoundScoreboardDialog : Window
 {
     public static Node Open(Node owner, RoundScoreboard scoreboard, int localParticipantId = -1,

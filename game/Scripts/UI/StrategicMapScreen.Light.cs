@@ -5,10 +5,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Strategic map in the "In the light" look (docs/MENUS.md): the shown floor as large as the window allows, a button for
-/// every floor with who is on it, and the names of the numbered places. The floors and markers are <see cref="StrategicMapModel"/>.
-/// </summary>
+/// <summary>The Strategic map, "In the light". <see cref="StrategicMapModel"/> has the floors and markers.</summary>
 public partial class StrategicMapScreen
 {
     private readonly List<LightValueRow> _floorRows = [];
@@ -22,10 +19,10 @@ public partial class StrategicMapScreen
     private HBoxContainer? _who;
     private StrategicMapLive _seen = StrategicMapLive.Nobody;
 
-    /// <summary>The map's name beside the heading in the light look, when the page is told.</summary>
+    /// <summary>The map's name beside the heading. Empty leaves it out.</summary>
     public string About { get; init; } = string.Empty;
 
-    /// <summary>The player's side, whose colour the team mates have in the light look.</summary>
+    /// <summary>Whether the player is a spy. Sets the team mates' colour.</summary>
     public bool Spy { get; init; }
 
     private void BuildLight()
@@ -58,7 +55,7 @@ public partial class StrategicMapScreen
                 _floorRows.Add(row);
             }
 
-            // The highest floor is on top, as in the building.
+            // The highest floor is on top.
             foreach (LightValueRow row in Enumerable.Reverse(_floorRows)) _floorList.AddChild(row);
         }
 

@@ -5,13 +5,9 @@ using OpenScctGame.Hud.Magma;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The theme of the parts that are not menu pages: the status pages of a match and the HUD editor. The
-/// menu pages use <see cref="UiLight"/>.
-/// </summary>
+/// <summary>The theme of a match's status pages and the HUD editor. Menu pages use <see cref="UiLight"/>.</summary>
 public static class UiStyle
 {
-    /// <summary>The theme type variation of the map picker's tiles.</summary>
     public const string TileVariation = "MapTile";
 
     public static readonly Color Panel = new(0f, 0f, 0f, 0.55f);
@@ -25,7 +21,7 @@ public static class UiStyle
 
     public static Color Dim => UiArt.TextDim;
 
-    /// <summary>The converted UI content, or null when it is not there.</summary>
+    /// <summary>The converted UI content, or null when it is missing.</summary>
     public static HudAssets? Assets
     {
         get
@@ -42,30 +38,28 @@ public static class UiStyle
 
     public static Theme Theme => _theme ??= BuildTheme();
 
-    /// <summary>Page text. Original: sSTY_PcButton / sSTY_PcList FontColors[0] (58, 73, 58), doubled.</summary>
+    /// <summary>Page text. The original's is sSTY_PcButton / sSTY_PcList FontColors[0] (58, 73, 58).</summary>
     public static Color MenuText => UiArt.MenuText;
 
-    /// <summary>Focused text. Original: the styles' focused FontColors[2] (93, 117, 92), doubled.</summary>
+    /// <summary>Focused text. The original's is the styles' FontColors[2] (93, 117, 92).</summary>
     public static Color MenuFocus => UiArt.MenuFocus;
 
-    /// <summary>Page titles. Original: GUIPage.MyDrawPage's title colour (69, 85, 69), doubled.</summary>
+    /// <summary>Page titles. The original's is GUIPage.MyDrawPage's title colour (69, 85, 69).</summary>
     public static Color MenuTitle => UiArt.MenuTitle;
 
-    /// <summary>Disabled text (the styles' disabled FontColors[4], alpha 64).</summary>
     public static Color MenuDisabled => MenuText with { A = 0.35f };
 
     private static Theme? _menuTheme;
 
-    /// <summary>The front end's theme in the PC menus' look: the HUD font, the PC button and list boxes, the style colours.</summary>
+    /// <summary>The front end's theme, built once.</summary>
     public static Theme MenuTheme => _menuTheme ??= BuildMenuTheme();
 
-    /// <summary>The framed panel of the pages (Menu_PC Saquare_BOX).</summary>
+    /// <summary>The framed panel of the pages.</summary>
     public static StyleBox MenuPanelBox()
     {
         return UiArt.PanelBox();
     }
 
-    /// <summary>The frame around a map picture.</summary>
     public static StyleBox ThumbBox()
     {
         return UiArt.ThumbBox();
@@ -77,10 +71,7 @@ public static class UiStyle
         return theme;
     }
 
-    /// <summary>
-    /// The page background (GUIPage.Background: GUIContent "fond"), stretched to cover the window, over the plain dark
-    /// colour that shows without converted content.
-    /// </summary>
+    /// <summary>The page background, in place of GUIPage.Background (GUIContent "fond").</summary>
     public static Control MenuBackdrop()
     {
         var backdrop = new Control { Name = "Backdrop", AnchorRight = 1f, AnchorBottom = 1f, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -102,7 +93,7 @@ public static class UiStyle
             Modulate = colour,
             LabelSettings = new LabelSettings { FontSize = size, FontColor = Colors.White, ShadowColor = new Color(0f, 0f, 0f, 0.8f), ShadowOffset = new Vector2(2f, 2f) },
         };
-        // Inter, spaced out, capitals, a faint green glow.
+        // Inter in spaced capitals with a faint green glow.
         label.LabelSettings.Font = UiArt.TitleFont;
         label.LabelSettings.FontSize = Math.Max(12, (int)(size * 0.8f));
         label.LabelSettings.ShadowColor = UiArt.Accent with { A = 0.22f };
@@ -120,7 +111,6 @@ public static class UiStyle
         return button;
     }
 
-    /// <summary>A centred column of controls inside a margin.</summary>
     public static VBoxContainer CentreColumn(Control parent, float width = 520f)
     {
         var centre = new CenterContainer { Name = "Centre", AnchorRight = 1f, AnchorBottom = 1f };

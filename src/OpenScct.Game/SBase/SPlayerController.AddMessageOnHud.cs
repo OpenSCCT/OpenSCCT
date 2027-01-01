@@ -15,8 +15,8 @@ public partial class SPlayerController
     public const int HudNumberMessageTime = 4;
 
     /// <summary>
-    /// The HUD's AddHudNumberMessageToStack(Message, 4). A reliable server-to-owner event: on the server a controller
-    /// without a HUD is a remote player's, and the call is sent to its machine, where this method runs again.
+    /// Shows a numbered HUD message for 4 s (reliable server to owner). A controller without a HUD on the server is a
+    /// remote player's.
     /// </summary>
     [Uc("SBase.SPlayerController.AddMessageOnHud", Sha1 = "c722d6ac3b189b9c5cedf44a3fc054c3a311631c")]
     [PortOf("uc:SBase.SPlayerController:AddMessageOnHud", Spec = "spec/devices/alarm.md#network")]

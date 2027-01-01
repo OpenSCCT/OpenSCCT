@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ZipLineSpeed: sliding in the zip speed pose (stick forward). Written from
-// spec/movement/zip-line.md (Sliding).
+// State s_ZipLineSpeed: sliding in the speed pose, stick forward (spec/movement/zip-line.md, Sliding).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ZipLineSpeed")]

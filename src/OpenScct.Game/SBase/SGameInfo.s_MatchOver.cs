@@ -22,10 +22,7 @@ public partial class SGameInfo
         {
         }
 
-        /// <summary>
-        /// Every player's own machine and its server copy enter the end state; then a 1 s timer replaces the rules
-        /// timer (poison, welcome messages, the time limit and the timed event stop).
-        /// </summary>
+        /// <summary>Every player enters the end state. Replacing the rules timer stops poison and the clock.</summary>
         [Uc("SBase.SGameInfo.s_MatchOver.BeginState", Sha1 = "65ea1587dabf69d1703f0332e5a36f1f4a3b1c70")]
         [PortOf("uc:SBase.SGameInfo:s_MatchOver.BeginState", Spec = "spec/game/end-of-round.md#rules")]
         public override void BeginState(Actor self)
@@ -49,7 +46,7 @@ public partial class SGameInfo
                 EndFor(game, pc);
             }
 
-            // The player whose death ended the round follows after his death has played (rule 23).
+            // The player whose death ended the round follows after the death has played (rule 23).
             game.SetTimer(game._deathsPlaying ? K.DeathResultHold : K.MatchOverTimer, !game._deathsPlaying);
         }
 
@@ -67,7 +64,7 @@ public partial class SGameInfo
             pc.GameHasEnded();
         }
 
-        /// <summary>Travels again when every controller is an SBase player that asked to play again (legacy menu).</summary>
+        /// <summary>Travels again when every controller has asked to play again (legacy menu).</summary>
         [Uc("SBase.SGameInfo.s_MatchOver.Timer", Sha1 = "760b218c00793602685434e486d6ab7c64624130")]
         [PortOf("uc:SBase.SGameInfo:s_MatchOver.Timer", Spec = "spec/game/end-of-round.md#rules")]
         public override void Timer(Actor self)

@@ -7,17 +7,15 @@ using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController sticky blast (spec/combat/drop-attack.md rule 13): landing on or bumping into a
-// pawn whose sticky shock is still active kills the jumper with a blast. The walking and falling physics find the
-// pawn and raise StickyBlast (SPlayerController.Movement.Physics.cs routes it here unless the state ignores it).
+// The sticky blast (spec/combat/drop-attack.md rule 13): landing on or bumping into a pawn with an active sticky shock
+// kills the jumper. The physics raises it through SPlayerController.Movement.Physics.cs.
 public partial class SPlayerController
 {
     private static readonly Name SNAME_TellClientToStickyBlast = new("TellClientToStickyBlast");
 
     /// <summary>
-    /// The sticky blast on the owner: 200 SDTStickyBlast damage reported to the server (from the sticky pawn, along
-    /// the line between them), the blast loop, a flight backward and down at twice BlastSpeedMin, then s_Blast. The
-    /// server passes it to a remote owner.
+    /// The sticky blast on the owner: reports 200 SDTStickyBlast damage and flies backward and down at twice
+    /// BlastSpeedMin. The server passes it to a remote owner.
     /// </summary>
     [Uc("SBase.SPlayerController.StickyBlast", Sha1 = "ea0661b15a8011d7cf0566d4894a88f97fb22f9d")]
     [PortOf("uc:SBase.SPlayerController:StickyBlast", Spec = "spec/combat/drop-attack.md#sticky-blast")]

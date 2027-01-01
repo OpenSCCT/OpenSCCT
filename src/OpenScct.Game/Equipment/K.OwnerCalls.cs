@@ -63,6 +63,9 @@ public static partial class K
     [Provenance(ProvenanceKind.Estimated, "Seconds of automatic fire that may arrive at once: a link stall of a second and its jitter")]
     public const float OwnerShotBurst = 1.25f;
 
+    [Provenance(ProvenanceKind.Estimated, "How long before the end of the server's reload the owner's first shot may come: 6 ticks of jitter and command order")]
+    public const float OwnerReloadLead = 0.1f;
+
     [Provenance(ProvenanceKind.Estimated, "The shot allowance costs this share of the gun's interval, so steady fire saves up for the next delay")]
     public const float OwnerShotRefill = 0.9f;
 

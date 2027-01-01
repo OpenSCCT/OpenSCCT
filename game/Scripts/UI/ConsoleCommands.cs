@@ -5,51 +5,43 @@ using OpenScct.Server;
 
 namespace OpenScctGame.UI;
 
-/// <summary>What the console's commands act on (the game, or a list in tests).</summary>
+/// <summary>What the console's commands act on: the game, or a fake in tests.</summary>
 public interface IConsoleHost
 {
-    /// <summary>The player's settings now.</summary>
     GameSettings Settings { get; }
 
-    /// <summary>Saves new settings and applies them (the window too when <paramref name="display"/>).</summary>
+    /// <summary>Saves and applies new settings. <paramref name="display"/> includes the window.</summary>
     void SaveSettings(GameSettings settings, bool display);
 
-    /// <summary>The player is on a server (the lobby or a round).</summary>
+    /// <summary>Whether the player is on a server, in the lobby or a round.</summary>
     bool Online { get; }
 
-    /// <summary>An admin command for the server (<c>cmd</c>); its answers come back as system lines.</summary>
+    /// <summary>Sends the server an admin command (<c>cmd</c>). The answers come back as system lines.</summary>
     void ServerCommand(string command);
 
     /// <summary>Logs in as the server's admin.</summary>
     void ServerLogin(string password);
 
-    /// <summary>A chat line to the server (the <c>!</c> commands).</summary>
+    /// <summary>Sends a chat line to the server, as the <c>!</c> commands are.</summary>
     void Chat(string text);
 
-    /// <summary>Bot commands also work in an offline Visit Map session.</summary>
+    /// <summary>Whether bot commands work. Also true in an offline Visit Map session.</summary>
     bool CanSendBotCommands => Online;
     void BotCommand(string command) => Chat("!" + command);
 
-    /// <summary>The local player's current reproduction details, or null when there is no player in a map.</summary>
+    /// <summary>The local player's position report, or null when there is no player in a map.</summary>
     string? LocationReport { get; }
 
-    /// <summary>Practice grab-area drawing; null toggles it.</summary>
+    /// <summary>Shows or hides the practice grab areas. Null toggles.</summary>
     string GrabArea(bool? on) => "grabarea: not in a game";
 
-    /// <summary>Copies text only when the player explicitly requests it.</summary>
+    /// <summary>Copies text. Only for an explicit request of the player.</summary>
     void CopyText(string text);
 
-    /// <summary>Closes the game.</summary>
     void Quit();
 }
 
-/// <summary>
-/// The developer console's commands (spec/reloaded/FEATURES.md rl:qol.console): <c>set</c>, <c>get</c> and
-/// <c>current</c> on the settings file, a settings key typed alone (<c>max_fps</c>, <c>max_fps 144</c>),
-/// the server shortcuts Reloaded has (<c>resign</c>, <c>pings</c>, OpenSCCT's <c>unstuck</c>,
-/// <c>practice</c>, <c>rmap_next</c>, <c>rmap_prev</c>, <c>map</c>, sent as the matching chat command), the admin's
-/// <c>login</c> and <c>cmd</c>, and <c>quit</c>. No Godot here.
-/// </summary>
+/// <summary>The developer console's commands (spec/reloaded/FEATURES.md rl:qol.console). No Godot types.</summary>
 public sealed class ConsoleCommands(IConsoleHost host)
 {
     public const string Help =
@@ -131,7 +123,7 @@ public sealed class ConsoleCommands(IConsoleHost host)
                 output.Add(Server(() => _host.ServerLogin(arg), arg.Length > 0, "usage: login <password>"));
                 break;
             case "cmd":
-                // The server runs it for its host and logged-in admins only (and says nothing to anyone else).
+                // The server runs it only for its host and logged-in admins and does not answer anyone else.
                 output.Add(Server(() => _host.ServerCommand(arg), arg.Length > 0, "usage: cmd <server command> (host or admin)"));
                 break;
             case "say":
@@ -167,7 +159,7 @@ public sealed class ConsoleCommands(IConsoleHost host)
                 output.Add(Server(() => _host.Chat("!map " + arg), arg.Length > 0, "usage: map <name> [mode]"));
                 break;
             default:
-                // A settings key alone shows it; with a value it sets it.
+                // A settings key alone shows its value. With a value it sets it.
                 if (SettingsConsole.Get(_host.Settings, verb) is { } current)
                 {
                     output.Add(arg.Length > 0 ? Set(verb, arg) : verb + " = " + current);

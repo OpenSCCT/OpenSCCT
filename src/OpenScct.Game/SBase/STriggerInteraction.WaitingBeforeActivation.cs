@@ -8,7 +8,7 @@ namespace OpenScct.Game.SBase;
 
 public partial class STriggerInteraction
 {
-    /// <summary>A delayed switch waits iAttenteAvantActivation seconds before firing (switch-hack.md rule 19).</summary>
+    /// <summary>A delayed switch waits iAttenteAvantActivation seconds (switch-hack.md rule 19).</summary>
     [Uc("SBase.STriggerInteraction.WaitingBeforeActivation")]
     public class WaitingBeforeActivation : UcActorState, IInitInteract
     {

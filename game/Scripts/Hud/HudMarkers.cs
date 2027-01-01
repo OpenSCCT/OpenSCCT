@@ -9,11 +9,9 @@ using OpenScctGame.Hud.Magma;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// The Enhanced Reality objective markers of both sides, drawn on the SHud canvas over the page (Bridge HUD notes, "Enhanced
-/// Reality objective markers"): an icon per objective trigger at its projected location, coloured by state, with
-/// brackets, a height arrow, and labels for the distance or the capture percent and "Under hacking" / "Access
-/// denied". Markers fade while the player moves. The mercenaries' HUD draws them through the same routine (HudDef, game
-/// 0x10af8060, calls 0x10af8c00 at level 1). Theirs keep a marker under attack at full strength. Needs a projector from the play view (world point to screen pixels).
+/// Both sides' Enhanced Reality objective markers (Bridge HUD notes, "Enhanced Reality objective markers"): an icon
+/// with brackets, a height arrow and labels. They fade while the player moves. HudDef (game 0x10af8060) draws the
+/// mercs' through the same routine (0x10af8c00). Mercs see an objective under attack at full strength.
 /// </summary>
 public sealed class HudMarkers
 {
@@ -66,10 +64,8 @@ public sealed class HudMarkers
     }
 
     /// <summary>
-    /// The MN_boutons tile (top-left, 32 x 32; the 30 x 30 icon starts one texel in) of a marker's class, the
-    /// iconx / icony SHud.BuildObjectivesAndTriggersList stores per entry (game 0x10af80b0) and both the Enhanced
-    /// Reality markers and the binocular markers draw: terminal 64, disk (SFlag) 0, bomb spot 32, drop zone 128, Disk
-    /// Hunt disk 224, all on row 96. An objective's own marker takes its triggers' tile. Null: no entry, no marker.
+    /// The marker's 32 x 32 tile in MN_boutons, as SHud.BuildObjectivesAndTriggersList stores it (game 0x10af80b0). The
+    /// icon is 30 x 30, one texel in. Null means no marker.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "game 0x10af80b0: SDisk (0xe0,0x60), SComputerObjectiveTrigger 0x40, SFlag 0, SFlagDropZone 0x80, IsA SBombTargetObjectiveTrigger 0x20, row 0x60")]
     public static Vector2? IconTile(HudObjectiveKind kind) => kind switch
@@ -82,29 +78,25 @@ public sealed class HudMarkers
         _ => null,
     };
 
-    /// <summary>World point (uu) to screen pixels; null when behind the camera.</summary>
+    /// <summary>Projects a world point (uu) to screen pixels. Null behind the camera.</summary>
     public Func<FVector, Vector2?>? Projector { get; set; }
 
     public MagmaDrawList DrawList { get; } = new();
 
-    /// <summary>Pixel size of the marker atlas (MN_boutons is 256 x 128).</summary>
+    /// <summary>The size of MN_boutons in pixels.</summary>
     public Vector2 AtlasSize { get; set; } = new(256f, 128f);
 
     public float Fade => _fade;
 
-    /// <summary>Reloaded's ws_er_small (first-run default on): the icons keep their 4:3 size on a wide screen.</summary>
+    /// <summary>Reloaded's ws_er_small: icons keep their 4:3 size on a wide screen.</summary>
     public bool ErSmall { get; set; } = true;
 
-    /// <summary>Reloaded's widescreen_hud (first-run default on).</summary>
     public bool WidescreenHud { get; set; } = true;
 
-    /// <summary>Reloaded's widescreen (first-run default on); either it or widescreen_hud gives the wide ER canvas.</summary>
+    /// <summary>Reloaded's widescreen. This or widescreen_hud gives the wide canvas.</summary>
     public bool Widescreen { get; set; } = true;
 
-    /// <summary>
-    /// Reloaded's hack_alpha (rl:qol.hackalpha), 0 to 1: the icon of an objective being hacked is drawn at this
-    /// opacity, so the spy can see past it. First run 178 of 255.
-    /// </summary>
+    /// <summary>Reloaded's hack_alpha (rl:qol.hackalpha), 0 to 1: an icon's opacity while it is hacked.</summary>
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:qol.hackalpha hack_alpha = 178 (0 to 255)")]
     public float HackAlpha { get; set; } = 178f / 255f;
 
@@ -125,12 +117,11 @@ public sealed class HudMarkers
             return;
         }
 
-        // The ER canvas spans HudScreenRight x HudScreenBottom (HudLayout): with ws_er_small the icons keep the 4:3
-        // scale H / 480, without it the 640 wide canvas is kept and they grow with the width.
+        // With ws_er_small the icons keep the 4:3 scale. Without it they grow with the width (HudLayout).
         float pageS = HudLayout.ErScale(screen.X, screen.Y, Widescreen, WidescreenHud, ErSmall);
         bool moving = s.PawnSpeed > 0f;
-        // HudAtt draws the alarm diamonds under the markers and only with Enhanced Reality on. HudDef (game 0x10af8060)
-        // draws them over the markers and always: "Display intrusions" is what a merc keeps with it off.
+        // A spy's alarm diamonds are under the markers and only with Enhanced Reality on. A merc's are on top and
+        // always there (game 0x10af8060).
         if (s.Side == HudSide.Merc)
         {
             if (s.EnhancedReality) DrawObjectives(s, screen, pageS, moving);
@@ -164,12 +155,11 @@ public sealed class HudMarkers
             float d = (o.Location - s.PawnLocation).Size();
             float scale = Math.Clamp((3000f - d) * 0.0006f, 0.8f, 1.5f) * pageS;
             float alpha = merc && o.Triggering ? 1f : Falloff(d) / 255f * (moving ? 0.7f : 1f);
-            // Disk Hunt disks and free drop zones are drawn at full spread (ERDrawObjectives passes 1 there).
+            // Disk Hunt disks and free drop zones always have full spread (ERDrawObjectives passes 1).
             bool full = o.Triggering || o.Role is HudErRole.HuntDisk or HudErRole.DropZone;
             float spread = full ? 1f : _fade;
             string path = PathOf(o);
 
-            // Icon
             if (spread > 0f)
             {
                 Color c = o.Role == HudErRole.DropZone ? (o.Alert ? Hacked : GpoColour)
@@ -178,9 +168,8 @@ public sealed class HudMarkers
                 Quad(Part(path, "/icon"), p, new Vector2(30f, 30f) * scale, new Rect2(tile + Vector2.One, 30f, 30f), c with { A = alpha * spread * hacking });
             }
 
-            // Brackets: full-spread markers (triggering) pulse between 20 and 13 units out, the others sit at
-            // 11 + 9 x fade (game 0x10af8460, param 8 >= 1 pulses). An objective's own marker (the native's
-            // bracket flag 0) has only the top-right and bottom-left corners and does not pulse (game 0x10af8460).
+            // Brackets pulse between 20 and 13 units out while triggering, else sit at 11 + 9 x fade (game 0x10af8460).
+            // An objective's own marker has only two corners and does not pulse.
             var white = new Color(1f, 1f, 1f, alpha);
             if (o.Role == HudErRole.Objective)
             {
@@ -197,7 +186,6 @@ public sealed class HudMarkers
                 Bracket(Part(path, "/br"), p, new Vector2(k - 7f, k - 7f), new Vector2(121f, 121f), scale, white);
             }
 
-            // Height arrow
             float dz = o.Location.Z - s.PawnLocation.Z;
             if (Math.Abs(dz) > 200f)
             {
@@ -207,7 +195,7 @@ public sealed class HudMarkers
                 Quad(Part(path, "/arrow"), centre, new Vector2(16f, dz > 0f ? 16f : -16f) * scale, src, white);
             }
 
-            // Bomb spots never get a distance, percent or state label; disks get no state label (game 0x10af8c00).
+            // Bomb spots have no labels. Disks have no state label (game 0x10af8c00).
             if (o.Kind == HudObjectiveKind.Bomb)
             {
                 continue;
@@ -220,7 +208,7 @@ public sealed class HudMarkers
             }
         }
 
-        // Distance or percent labels on the two nearest markers.
+        // Only the two nearest markers get labels.
         labelled.Sort((a, b) => a.D.CompareTo(b.D));
         for (int i = 0; i < labelled.Count && i < 2; i++)
         {
@@ -239,9 +227,8 @@ public sealed class HudMarkers
     }
 
     /// <summary>
-    /// The orange GPO markers (Bridge HUD notes, "GPO markers"): SHud.MalfunctionGamePlayObjects as MN_boutons diamonds
-    /// that blink each second, with a distance label while the spy stands still; skipped within 20 canvas units of the
-    /// screen edge. Drawn before the objective markers, as the native HudAtt does.
+    /// The orange markers of SHud.MalfunctionGamePlayObjects (Bridge HUD notes, "GPO markers"). They blink each second
+    /// and show a distance while the spy stands still. None within 20 canvas units of the screen edge.
     /// </summary>
     private void DrawGpos(HudSnapshot s, Vector2 screen, float pageS, bool moving)
     {
@@ -269,7 +256,7 @@ public sealed class HudMarkers
         }
     }
 
-    /// <summary>Marker alpha by distance, 0..255.</summary>
+    /// <summary>A marker's alpha by distance, 0..255.</summary>
     [Provenance(ProvenanceKind.Decoded, "Bridge docs/HUD.md: f(d) = d < 450 ? max(0, (d - 150) 0.85) : clamp((2500 - d) 0.068, 0, 135) + 120")]
     public static float Falloff(float d) =>
         d < 450f ? Math.Max(0f, (d - 150f) * 0.85f) : Math.Clamp((2500f - d) * 0.068f, 0f, 135f) + 120f;

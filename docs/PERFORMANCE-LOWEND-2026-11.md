@@ -945,6 +945,21 @@ Open:
 - The first flare of a match sets a global texture in play, as the cookies did.
 - A collection still stops the game for 7 to 12 ms.
 
+## Repeated work found by an audit (2027-01-01)
+
+Times are from Debug builds on the development PC, so only the ratios mean anything.
+
+| What | Before | After |
+|---|---:|---:|
+| `MoveActor` among 150 trigger cylinders | 14.0 µs | 7.4 µs |
+| Fast's gathering of a frame (`SVM_RD_WORLD_STATS=1`, `gatherMs`), MIS02, standing still, few objects in view | 1.1–1.2 ms | 0.4–0.6 ms |
+| The same, MIS02, about 270 objects in view | 2.0–2.3 ms | 1.8–2.0 ms |
+
+- The touch pass after a move rejects cylinders beyond the swept box first. A test holds it to the result of testing every cylinder.
+- Fast keeps the shader flags of a material and the vertices of a light beam, and leaves out beams outside the view.
+- Shots share their meshes and materials. Fast keeps every mesh it has drawn until the map ends, so each shot used to add one for good.
+- Not measured: culling of gameplay particles, Godot's particle buffers skipped while Fast draws alone, the actor list shared by a server's connections (`NetDriver.FindPassActors`), the class lists of `Level.ActorsOf`, torches traced only when they reach the point (`AiWorld.LightAt`) and the projector refresh, which runs once a frame.
+
 ## The target
 
 ### The original at 2560×1440 on the UHD 770 (measured 2026-11-10)

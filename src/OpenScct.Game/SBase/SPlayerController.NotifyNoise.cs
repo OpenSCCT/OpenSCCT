@@ -11,8 +11,8 @@ public partial class SPlayerController
     private static readonly Name CNAME_ClientNotifyNoise = new("ClientNotifyNoise");
 
     /// <summary>
-    /// A noise at <paramref name="Actor"/>: the HUD's NotifyHotSound, except for the merc weapon's dummy (its shots give
-    /// no arrow). A controller without a HUD on the server is a remote player's: the call is sent to its machine.
+    /// A noise at <paramref name="Actor"/> for the HUD. The merc's weapon dummy gives no arrow. The server sends the
+    /// call to a remote player's machine.
     /// </summary>
     [Uc("SBase.SPlayerController.ClientNotifyNoise", Sha1 = "439ce2ed91999919b8cf0b5e3965ff5e4ebb2764")]
     [PortOf("uc:SBase.SPlayerController:ClientNotifyNoise", Spec = "spec/hud/merc-reticle.md#rules")]

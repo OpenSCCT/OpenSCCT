@@ -4,10 +4,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SGETrigger: switches traversal elements on and off by editing LevelInfo.GEActivationMask
-/// (spec/devices/ge-trigger.md).
-/// </summary>
+/// <summary>SBase.SGETrigger: switches traversal elements by GEActivationMask (spec/devices/ge-trigger.md).</summary>
 public partial class SGETrigger
 {
     /// <summary>Sets the GEMask bits, or with bToggle clears them when they are all set already.</summary>

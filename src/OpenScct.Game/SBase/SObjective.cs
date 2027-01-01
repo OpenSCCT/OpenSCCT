@@ -51,10 +51,8 @@ public partial class SObjective
     protected override void Timer() => Reset();
 
     /// <summary>
-    /// Puts the objective in play (rule 19). With an ActivationTime and no delayed activation yet, it only arms the
-    /// timer (Timer calls Reset again). Otherwise every trigger gets DoReset, the objective is not taken and activated,
-    /// RandomTriggers (when above 0 and below the trigger count) of the triggers picked at random stay active and the
-    /// others are deactivated, and an objective with bShowStatusOnHud is added to the HUDs.
+    /// Puts the objective in play (rule 19), after ActivationTime if it has one. With RandomTriggers above 0, only that
+    /// many random triggers stay active.
     /// </summary>
     [UcNative("ASObjective::execReset", Exe = 0x10A9F2E0, Editor = 0x11220210)]
     [PortOf("nat:SBase.SObjective.Reset", Spec = "spec/objectives/missions.md#rules")]
@@ -103,10 +101,7 @@ public partial class SObjective
         }
     }
 
-    /// <summary>
-    /// Takes the objective out of play (rule 20): it counts as taken (so it never blocks the end check), a pending
-    /// delayed activation and the timer stop, its triggers are deactivated and the HUDs drop it.
-    /// </summary>
+    /// <summary>Takes the objective out of play (rule 20). It counts as taken and never blocks the end.</summary>
     [UcNative("ASObjective::execDesactivate", Exe = 0x10AE9C60, Editor = 0x1121F9A0)]
     [PortOf("nat:SBase.SObjective.Desactivate", Spec = "spec/objectives/missions.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10A9F5B0 (ASObjective vtable +0x138, called by the shared thunk 0x10AE9C60)")]
@@ -123,18 +118,13 @@ public partial class SObjective
         Ev_AddRemoveObjectiveOnClientHud(false);
     }
 
-    /// <summary>Arms the objective's timer so that Timer() runs Reset() after <paramref name="Time"/> seconds.</summary>
+    /// <summary>Runs Reset() from the objective's timer after <paramref name="Time"/> seconds.</summary>
     [UcNative("ASObjective::execScheduleReset", Exe = 0x10A9F280, Editor = 0x1121FA80)]
     [PortOf("nat:SBase.SObjective.ScheduleReset", Spec = "spec/objectives/missions.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10A9F280: TimerRate = Time, TimerCounter = 0, loop flag cleared")]
     public void ScheduleReset(int Time) => SetTimer(Time, false);
 
-    /// <summary>
-    /// Called by every trigger capture change (HUD fields only). Clears iSimulatedObjectiveIsBeingTookUntil and
-    /// MinTriggerTime, then keeps in MinTriggerTime the earliest positive end time of a running capture
-    /// (<see cref="SObjectiveTrigger.GetTriggerTime"/>). When one runs, RemainingTime becomes the whole seconds
-    /// from the local player's GRI ElapsedTime to it (never below 0). Alpha goes back to 1.
-    /// </summary>
+    /// <summary>A capture changed: updates the HUD's time until the earliest running one ends.</summary>
     [UcNative("ASObjective::execNotifyTriggering", Exe = 0x10A9F690, Editor = 0x1121FB40)]
     [PortOf("nat:SBase.SObjective.NotifyTriggering", Spec = "spec/objectives/missions.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10A9F690: MinTriggerTime, RemainingTime = max(trunc(MinTriggerTime - LocalPC.GRI.ElapsedTime), 0), Alpha = 1")]
@@ -173,10 +163,7 @@ public partial class SObjective
 
     // ---- completion -------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The objective is complete (rules 23 to 29): its triggers stop, the game is told (which may end the match),
-    /// the team and player counters move, the parent mission counts it, and the objective's Event fires.
-    /// </summary>
+    /// <summary>The objective is complete (rules 23 to 29). Telling the game can end the match.</summary>
     [Uc("SBase.SObjective.NotifyTaken", Sha1 = "0288ca7c0e9dc008cf304bf96899d672256c0383")]
     [PortOf("uc:SBase.SObjective:NotifyTaken", Spec = "spec/objectives/missions.md#rules")]
     public virtual void NotifyTaken(Controller? Scorer, SObjectiveTrigger? Trigger)
@@ -227,7 +214,7 @@ public partial class SObjective
         MinTriggerTime = 0f;
     }
 
-    /// <summary>A child of this objective was taken; nothing for a plain objective (SMission counts its children).</summary>
+    /// <summary>A child of this objective was taken. Does nothing here (SMission counts its children).</summary>
     [Uc("SBase.SObjective.NotifyChildTaken", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]
     [PortOf("uc:SBase.SObjective:NotifyChildTaken", Spec = "spec/objectives/missions.md#rules")]
     public virtual void NotifyChildTaken(Controller? Scorer)
@@ -253,10 +240,7 @@ public partial class SObjective
     [PortOf("uc:SBase.SObjective:Ev_AddRemoveObjectiveOnClientHud", Spec = "spec/objectives/missions.md#rules")]
     public void Ev_AddRemoveObjectiveOnClientHud(bool Add) => AddRemoveObjectiveOnClientHud(Add);
 
-    /// <summary>
-    /// Multicast (flag 0x01000000): on every machine the local player's HUD adds this objective to its draw list
-    /// once, or removes every copy.
-    /// </summary>
+    /// <summary>Multicast (flag 0x01000000): adds this objective to the local HUD once, or removes it.</summary>
     [Uc("SBase.SObjective.AddRemoveObjectiveOnClientHud", Sha1 = "b7bbcd2094041be408488b85643b21bc3d815128")]
     [PortOf("uc:SBase.SObjective:AddRemoveObjectiveOnClientHud", Spec = "spec/objectives/missions.md#rules")]
     [PortOf("rep:SBase.SObjective.AddRemoveObjectiveOnClientHud", Spec = "spec/objectives/messages.md#network")]
@@ -275,11 +259,7 @@ public partial class SObjective
 
     // ---- end check ----------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The objective clause of <c>SGameInfo.sCheckEndGame</c> (rule 31): true when every SObjective in the level,
-    /// missions included, counts as taken. The game rules give the spies END_STORY when it holds while the match
-    /// runs (after the time-limit test).
-    /// </summary>
+    /// <summary>The objective clause of <c>SGameInfo.sCheckEndGame</c> (rule 31). Missions count too.</summary>
     [Provenance(ProvenanceKind.Decoded, "missions.md rule 31: any SObjective with ObjectiveTaken false blocks the Story win")]
     public static bool AllObjectivesTaken(Level level)
     {

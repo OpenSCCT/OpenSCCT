@@ -6,13 +6,9 @@ using Godot;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// Drives the front end as a player does, for the menu smokes (docs/TESTING-PLAY.md, docs/MENUS.md): mouse clicks on
-/// buttons, check boxes, slider positions and list rows, and typing into edit boxes, all as Godot input events through
-/// <see cref="Input.ParseInputEvent"/> for the main window or <see cref="Viewport.PushInput"/> for a popup's own
-/// viewport (GUI input and the controls' own signals). One action at a time: after each the pilot waits
-/// <see cref="SettleFrames"/> frames so the GUI sees
-/// the events and the page reacts before the next check. Without a window the root viewport is 64 x 64; the pilot gives
-/// it the project's 1280 x 720 so controls lie where clicks land, as <c>InGameMenuSmoke</c> does.
+/// Drives the front end with real input events for the menu smokes (docs/TESTING-PLAY.md). Popups need
+/// <see cref="Viewport.PushInput"/>. Waits <see cref="SettleFrames"/> frames after each action. Headless, the root
+/// viewport is 64 x 64 until the pilot sets it to 1280 x 720.
 /// </summary>
 public sealed class MenuPilot
 {
@@ -32,10 +28,10 @@ public sealed class MenuPilot
         }
     }
 
-    /// <summary>True while the last action settles.</summary>
+    /// <summary>True while it waits after an action.</summary>
     public bool Busy => _wait > 0;
 
-    /// <summary>Every action, in order (for the smoke's report).</summary>
+    /// <summary>Every action in order, for the smoke's report.</summary>
     public IReadOnlyList<string> Log => _log;
 
     public int Clicks { get; private set; }
@@ -49,7 +45,7 @@ public sealed class MenuPilot
         }
     }
 
-    /// <summary>The first visible control named <paramref name="name"/> under <paramref name="root"/> (the current scene by default).</summary>
+    /// <summary>The first visible control with this name under <paramref name="root"/> or the current scene.</summary>
     public T? Find<T>(string name, Node? root = null)
         where T : Control
     {
@@ -133,17 +129,13 @@ public sealed class MenuPilot
         return false;
     }
 
-    /// <summary>
-    /// Scrolls the page so <paramref name="control"/> shows, as a player scrolls to it; false when it had to scroll
-    /// (click on a later frame, once the page moved).
-    /// </summary>
+    /// <summary>Scrolls until the control shows. False when it had to: click on a later frame.</summary>
     public bool ScrollIntoView(Control control)
     {
         ArgumentNullException.ThrowIfNull(control);
         for (Node? n = control.GetParent(); n is not null; n = n.GetParent())
         {
-            // PopupPanel is a Window/Viewport: its controls use a separate coordinate space and
-            // cannot be clipped or scrolled by the player row which owns the popup in the node tree.
+            // A popup is its own Viewport with its own coordinates. Scroll containers above it do not clip it.
             if (n is Viewport) break;
             if (n is ScrollContainer scroll)
             {
@@ -162,10 +154,7 @@ public sealed class MenuPilot
         return true;
     }
 
-    /// <summary>
-    /// Clicks a horizontal slider where it shows <paramref name="value"/>: the grabber jumps to the click, its middle
-    /// on the value (Godot's Slider: ratio = (x - grabber / 2) / (width - grabber)).
-    /// </summary>
+    /// <summary>Clicks a slider at <paramref name="value"/>: ratio = (x - grabber / 2) / (width - grabber).</summary>
     public bool ClickSliderAt(HSlider? slider, double value, string what)
     {
         if (slider is null)
@@ -180,7 +169,7 @@ public sealed class MenuPilot
         return ClickSlider(slider, (grabber / 2f + ratio * (width - grabber)) / width, what);
     }
 
-    /// <summary>Clicks a horizontal slider at <paramref name="fraction"/> of its width (the grabber jumps there).</summary>
+    /// <summary>Clicks a horizontal slider at <paramref name="fraction"/> of its width.</summary>
     public bool ClickSlider(Godot.Range? slider, double fraction, string what)
     {
         if (slider is null || !slider.IsVisibleInTree())
@@ -210,7 +199,7 @@ public sealed class MenuPilot
         return ClickAt(tree.GetGlobalTransformWithCanvas() * at, what, tree.GetViewport());
     }
 
-    /// <summary>Clicks an edit box, selects what it holds and types <paramref name="text"/> as key presses.</summary>
+    /// <summary>Clicks an edit box, selects its content and types <paramref name="text"/> as key presses.</summary>
     public bool Type(LineEdit? edit, string text, string what)
     {
         if (edit is null || !edit.IsVisibleInTree())
@@ -248,7 +237,7 @@ public sealed class MenuPilot
         _wait = SettleFrames;
     }
 
-    /// <summary>Clicks that would have landed outside the window (a page laid out wider or taller than it).</summary>
+    /// <summary>Counts clicks that would have been outside the window, when a page is larger than it.</summary>
     public int OffScreen { get; private set; }
 
     private bool ClickAt(Vector2 at, string what, Viewport viewport)

@@ -8,18 +8,15 @@ namespace OpenScctGame.UI;
 public sealed record BindingRow(string Command, string Section, string Key);
 
 /// <summary>
-/// The names the options show for key bindings. The original's key list (GUI.Browser_Keys) does not show a binding's
-/// command line: each row pairs a command line with a label from GUI.int ([Browser_Keys] KeyLabel[n], and
-/// [ExtraKeyRows] for the chat, voice and camera rows Reloaded adds), and a key whose binding equals a row's command
-/// line (ignoring case) shows that row's label. A binding with no row is named from <see cref="EnglishText"/>.
-/// No Godot types: the logic tests check it.
+/// The options' names for key bindings. As in GUI.Browser_Keys the row with the same command line names it: GUI.int
+/// [Browser_Keys] KeyLabel[n], or [ExtraKeyRows] for Reloaded's rows. Others use <see cref="EnglishText"/>.
 /// </summary>
 public static class BindingLabels
 {
     /// <summary>A string of GUI.int by section and key, or null.</summary>
     public delegate string? Lookup(string section, string key);
 
-    /// <summary>The rows in the original's order (the section headings, which bind nothing, are left out).</summary>
+    /// <summary>The rows in the original's order, without the section headings.</summary>
     [Provenance(ProvenanceKind.Decoded, "GUI.Browser_Keys defaultproperties Alias[n] and KeyLabel[n]; Browser_Keys.AddCommsRows and AddCinematicCameraRows (rows 43 to 49)")]
     public static readonly IReadOnlyList<BindingRow> Rows =
     [
@@ -40,7 +37,7 @@ public static class BindingLabels
     private const string KeysSection = "Browser_Keys";
     private const string ExtraSection = "ExtraKeyRows";
 
-    /// <summary>The name of the binding <paramref name="command"/>: its row's GUI.int label, else the English of its commands.</summary>
+    /// <summary>A binding's name: its row's GUI.int label, else the English of its commands.</summary>
     public static string Label(string command, Lookup? gui)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -72,7 +69,7 @@ public static class BindingLabels
         return row >= 0 ? row : Rows.Count;
     }
 
-    /// <summary>The index in <see cref="Rows"/> of the row whose command line is <paramref name="command"/>, or -1.</summary>
+    /// <summary>The index in <see cref="Rows"/> of the row with this command line, or -1.</summary>
     public static int RowOf(string command)
     {
         ArgumentNullException.ThrowIfNull(command);

@@ -21,10 +21,10 @@ public enum HudActivityCause
     Taser, ShockCollision,
 }
 
-/// <summary>Receipt-time identity: rows remain readable after a player leaves, changes team or renames.</summary>
+/// <summary>A player as they were when the event arrived, in case they leave or rename.</summary>
 public sealed record HudActivityParticipant(int PlayerId, string Name, int Team);
 
-/// <summary>One captured match event, independent of the live replicated objects and Godot.</summary>
+/// <summary>One match event, copied from the replicated objects. No Godot types.</summary>
 public sealed record HudActivityEntry(
     long Id,
     HudActivityKind Kind,
@@ -43,7 +43,7 @@ public sealed record HudActivityEntry(
         HudActivityKind.Resign or HudActivityKind.Sleep or HudActivityKind.Knockout;
 }
 
-/// <summary>A small immediate feed, owned by one HUD rather than one pawn or active HUD page.</summary>
+/// <summary>The activity feed's entries, kept by the HUD across pawns and pages.</summary>
 public sealed class HudActivityFeed
 {
     public const int Capacity = 5;
@@ -60,10 +60,10 @@ public sealed class HudActivityFeed
 
     public HudActivityFeed() => _view = _entries.AsReadOnly();
 
-    /// <summary>Newest first, with no delayed backlog.</summary>
+    /// <summary>Newest first.</summary>
     public IReadOnlyList<HudActivityEntry> Entries => _view;
 
-    /// <summary>Call on receipt as well as on HUD update so the first frame preserves early arrivals.</summary>
+    /// <summary>Call when an event arrives and on each HUD update so early events are kept.</summary>
     public void Bind(PlayerController? owner, float now)
     {
         if (_bound && !ReferenceEquals(_owner, owner)) Clear();
@@ -72,7 +72,7 @@ public sealed class HudActivityFeed
         Tick(now);
     }
 
-    /// <summary>Uses the simulation clock, including while the HUD is hidden.</summary>
+    /// <summary>Removes old entries by the simulation clock. Runs while the HUD is hidden too.</summary>
     public void Tick(float now)
     {
         if (!float.IsFinite(now)) return;
@@ -99,7 +99,7 @@ public sealed class HudActivityFeed
         _time = null;
     }
 
-    /// <summary>A different connection must not inherit the previous controller binding.</summary>
+    /// <summary>Forgets the controller, for a new connection.</summary>
     public void Reset()
     {
         Clear();

@@ -9,9 +9,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SProjChaffe: the spy's chaff grenade (spec/equipment/chaff-grenade.md). Three seconds after the throw it
-/// bursts: torches malfunction, gameplay objects lock, and for 10 s mercs in range and in sight get their HUD
-/// perturbed and their goggles reset every tick.
+/// SBase.SProjChaffe: the spy's chaff grenade (spec/equipment/chaff-grenade.md). It bursts 3 s after the throw and for
+/// 10 s disturbs the HUD and goggles of mercs in range and in sight.
 /// </summary>
 public partial class SProjChaffe
 {
@@ -32,7 +31,7 @@ public partial class SProjChaffe
             return;
         }
 
-        PlaySound(SoundLaunch, ESoundSlot.SLOT_None, 1f, false, K.GrenadeSoundRadius);
+        PlayLaunchSound(1f, K.GrenadeSoundRadius);
     }
 
     /// <summary>The fuse: a client copy goes; the server stops, hides and bursts the grenade.</summary>
@@ -53,8 +52,8 @@ public partial class SProjChaffe
     }
 
     /// <summary>
-    /// HitWall (native override shared with the flash-bang, decoded game 0x10ab8760): an aimed chaff grenade bounces;
-    /// a quick-launched one bursts at its first hit, floors included.
+    /// HitWall (native, decoded game 0x10ab8760): an aimed grenade bounces. A quick-launched one bursts at its first
+    /// hit, floors included.
     /// </summary>
     [UcNative("ASProjChaffe::HitWall", Exe = 0x10ab8760)]
     [PortOf("nat:SBase.SProjGrenade.HitWall", Spec = "spec/equipment/grenade-throw.md#rules")]
@@ -71,10 +70,7 @@ public partial class SProjChaffe
     [PortOf("uc:SBase.SProjChaffe:GotoBrouille", Spec = "spec/equipment/chaff-grenade.md#rules")]
     public void GotoBrouille() => GotoState(GadgetStates.s_Brouillage);
 
-    /// <summary>
-    /// Explode (native override, decoded 0x10abe640), once: hidden, the burst effects, a one-shot timer of the field
-    /// length and the field.
-    /// </summary>
+    /// <summary>Explode (native, decoded 0x10abe640), once: the burst effects, then the field and its timer.</summary>
     [UcNative("ASProjChaffe::Explode", Exe = 0x10abe640)]
     [PortOf("nat:Engine.Projectile.Explode", Spec = "spec/equipment/chaff-grenade.md#rules")]
     public override void Explode(FVector HitLocation, FVector HitNormal)
@@ -92,10 +88,7 @@ public partial class SProjChaffe
         GotoBrouille();
     }
 
-    /// <summary>
-    /// ChaffExplodeEffect (decoded 0x10abe6d0): the noise, the burst sound for every player, the burst visual turned
-    /// to the hit normal, and every torch within Range plus its radius malfunctions.
-    /// </summary>
+    /// <summary>ChaffExplodeEffect (decoded 0x10abe6d0): noise, sound, visual. Torches in Range malfunction.</summary>
     [UcNative("ASProjChaffe::ChaffExplodeEffect", Exe = 0x10abe6d0)]
     [PortOf("nat:Engine.Projectile.Explode", Spec = "spec/equipment/chaff-grenade.md#rules")]
     public void ChaffExplodeEffect(FVector HitNormal)
@@ -120,10 +113,7 @@ public partial class SProjChaffe
         }
     }
 
-    /// <summary>
-    /// NativeStateBrouillageTick (decoded 0x10abe980): each merc in range, in sight and with a controller gets the
-    /// HUD perturbation and the goggle reset.
-    /// </summary>
+    /// <summary>NativeStateBrouillageTick (decoded 0x10abe980): disturbs HUD and goggles of mercs in sight.</summary>
     [UcNative("ASProjChaffe::execNativeStateBrouillageTick", Exe = 0x10abe980)]
     [PortOf("nat:SBase.SProjChaffe.NativeStateBrouillageTick", Spec = "spec/equipment/chaff-grenade.md#rules")]
     public void NativeStateBrouillageTick()
@@ -171,7 +161,7 @@ public partial class SProjChaffe
         thrower.PlayerReplicationInfo?.Stats?.AddFeat(FeatKeys.SpyChaffJams);
     }
 
-    /// <summary>The jamming field (10 s): objects lock on entry, mercs are jammed every tick, then the grenade goes.</summary>
+    /// <summary>The jamming field (10 s): locks objects on entry and jams mercs every tick.</summary>
     [Uc("SBase.SProjChaffe.s_Brouillage")]
     public class s_Brouillage : UcActorState
     {
@@ -182,7 +172,7 @@ public partial class SProjChaffe
         {
         }
 
-        /// <summary>Every gameplay object colliding within Range locks for the field length (its class decides).</summary>
+        /// <summary>Locks every gameplay object within Range for the field length. Its class decides how.</summary>
         [Uc("SBase.SProjChaffe.s_Brouillage.BeginState", Sha1 = "3447b5ea98774edfdc4b450a8613aa1cd3d7b2d5")]
         [PortOf("uc:SBase.SProjChaffe:s_Brouillage.BeginState", Spec = "spec/equipment/chaff-grenade.md#rules")]
         [Provenance(ProvenanceKind.Estimated, "CollidingActors: actors with collision whose location is within Range (UE2 radius test on the location)")]

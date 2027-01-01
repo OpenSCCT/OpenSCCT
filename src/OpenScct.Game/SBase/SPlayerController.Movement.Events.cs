@@ -3,9 +3,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController GE events: the zone and traversal natives raise them, the movement states handle them.
-// Every global version is empty (nothing happens in a state without a handler). Written from
-// spec/movement/native-contracts.md (events the natives raise).
+// The GE events the natives raise and the movement states handle (spec/movement/native-contracts.md). Every global
+// version is empty.
 public partial class SPlayerController
 {
     public interface ILedge

@@ -8,10 +8,8 @@ using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController grab states (spec/combat/spy-grab.md): the common grab base states, the spy's approach, catch,
-// hold and release states and the merc's caught, held and released states. Their damage handlers are in
-// SPlayerController.Combat.cs (the state tables of CombatDispatch route PawnTakeDamage to them by state name). The ledge
-// grab states are in SPlayerController.CombatGrabLedge.cs.
+// The grab states (spec/combat/spy-grab.md). CombatDispatch in SPlayerController.Combat.cs routes their damage by state
+// name. The ledge grab states are in SPlayerController.CombatGrabLedge.cs.
 public partial class SPlayerController
 {
     private static readonly Name GNAME_GrabStAlBg0 = new("GrabStAlBg0");
@@ -38,11 +36,7 @@ public partial class SPlayerController
         eventChangeState(armed ? CNAME_s_PlayerWalkingSt2H : CNAME_s_PlayerWalkingSt0H);
     }
 
-    /// <summary>
-    /// The spy's carry move (rule 13): the stick clamped to 6000 and scaled to the grabbing speed, the pawn turning
-    /// its back to the move at 48000 units/s with 0.6 of the input (he drags the merc), the ground speed from the
-    /// acceleration (none below 0.47 of the grabbing speed), no jump, and the Use press releasing with a neck break.
-    /// </summary>
+    /// <summary>The spy's carry move (rule 13), without a jump. Use releases with a neck break.</summary>
     [Uc("SBase.SPlayerController.s_GrabbingPlayer.PlayerMove", Sha1 = "bc46839caa7b87a95fe7f28c8b9a4e13f4c67088")]
     [PortOf("uc:SBase.SPlayerController:s_GrabbingPlayer.PlayerMove", Spec = "spec/combat/spy-grab.md#holding-spy-s_grabbingplayer-merc-s_grabbedbyplayer")]
     private void GrabCarryMove(float DeltaTime)
@@ -74,6 +68,13 @@ public partial class SPlayerController
         }
 
         bPressedJump = false;
+        EarlyPress early = TakeEarlyPress();
+        if (early != EarlyPress.None)
+        {
+            oldbUsing = bUsing;
+            CheckForRoomToFreeGrabbedGuy(early == EarlyPress.Fire ? GrabReleaseMethode_.KO : GrabReleaseMethode_.Normal);
+        }
+
         if (bUsing != oldbUsing)
         {
             bToggleUsing = bUsing;
@@ -88,10 +89,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The carry turn (UpdatePawnRotationMario in s_GrabbingPlayer): the spy drags the merc, so the pawn yaw goes to
-    /// the direction opposite the move, the short way round, at 48000 units/s (the step capped at 32000 / 48000 s)
-    /// from 0.6 of the inputs. While the turn left is more than one step and the pawn is slower than 10 uu/s, there is
-    /// no acceleration: he turns on the spot first.
+    /// The carry turn (UpdatePawnRotationMario in s_GrabbingPlayer). The spy drags the merc, so their back turns to the
+    /// move. Below 10 uu/s they turn on the spot first, without acceleration.
     /// </summary>
     [Uc("SBase.SPlayerController.s_GrabbingPlayer.UpdatePawnRotationMario", Sha1 = "8a9e4706fb2fad1f79a7f368f4d21a2e9a2765fd")]
     [PortOf("uc:SBase.SPlayerController:s_GrabbingPlayer.UpdatePawnRotationMario", Spec = "spec/combat/spy-grab.md#holding-spy-s_grabbingplayer-merc-s_grabbedbyplayer")]
@@ -147,10 +146,9 @@ public partial class SPlayerController
     // ---- base states ----------------------------------------------------------------------------------------
 
     /// <summary>
-    /// s_GrabBase: what every grab state shares (rule 27 and state-damage-reactions.md): no laser, no interaction,
-    /// falls and landings ignored, and only an explosion gives hit feedback (it blasts the player out of the grab).
-    /// The grab states inherit it as a C# base class only: the class metadata gives them no UC super state, so their
-    /// Instance passes null (UcActorState checks the super against the metadata when the state is first used).
+    /// s_GrabBase: what every grab state shares (rule 27, state-damage-reactions.md). Only an explosion gives hit
+    /// feedback. It is a C# base class only: the class metadata gives the grab states no UC super state, so their
+    /// Instance passes null.
     /// </summary>
     [Uc("SBase.SPlayerController.s_GrabBase")]
     public class s_GrabBase : UcActorState, ICanActivateLaser, ICanInteract, CombatStateEvents.IDoInteraction, IMyFalling,
@@ -189,7 +187,7 @@ public partial class SPlayerController
         public void ExplosionHit(SPlayerController self, FVector Momentum) => self.GrabBaseExplosionHit(Momentum);
     }
 
-    /// <summary>s_GrabBaseWithBlastDamageOnly: a grab base whose damage handler takes only explosions and grab breaks.</summary>
+    /// <summary>s_GrabBaseWithBlastDamageOnly: a grab base that takes only explosions and grab breaks.</summary>
     [Uc("SBase.SPlayerController.s_GrabBaseWithBlastDamageOnly")]
     public class s_GrabBaseWithBlastDamageOnly : s_GrabBase
     {
@@ -270,8 +268,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// s_Grabbing_GotoPosition: the spy moves to the grab spot behind the merc (rule 8); a bump or the end of the
-    /// repositioning starts the hold on the server; 3 s or a 32 uu height gap cancel it on the owner.
+    /// s_Grabbing_GotoPosition: the spy moves to the grab spot (rule 8). A bump or the end of the move starts the hold.
+    /// 3 s or a 32 uu height gap cancel it.
     /// </summary>
     [Uc("SBase.SPlayerController.s_Grabbing_GotoPosition")]
     public class s_Grabbing_GotoPosition : s_GrabBaseWithBlastDamageOnly, IPlayerTick, IPlayerMove, INotifyBump, ITopSynchro,
@@ -463,7 +461,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>s_Grabbing_GoToPosToFreeGuy: the spy repositions; at the end the owner sends the release once.</summary>
+    /// <summary>s_Grabbing_GoToPosToFreeGuy: the spy repositions, then the owner sends the release once.</summary>
     [Uc("SBase.SPlayerController.s_Grabbing_GoToPosToFreeGuy")]
     public class s_Grabbing_GoToPosToFreeGuy : s_Grab_GotoPosition
     {
@@ -509,20 +507,29 @@ public partial class SPlayerController
         {
         }
 
+        public override void BeginState(Actor self)
+        {
+            var pc = (SPlayerController)self;
+            pc.fGrabDate = pc.Level.TimeSeconds;
+        }
+
         [Uc("SBase.SPlayerController.s_GrabbingPlayer_Begin.PlayerMove", Sha1 = "e9a3f786e838523d369db622f6e2d8bde3bdc436")]
         [PortOf("uc:SBase.SPlayerController:s_GrabbingPlayer_Begin.PlayerMove", Spec = "spec/combat/spy-grab.md#server-validation-and-approach")]
         public void PlayerMove(SPlayerController self, float DeltaTime)
         {
+            self.ListenForFinishPress();
             self.GrabHoldStill(DeltaTime);
             if (self.SBPawn?.m_AttackTarget is { bIsCrouched: false })
             {
                 self.eventChangeState(GNAME_s_GrabbingPlayer_RealBegin);
             }
+            else if (self.SBPawn is { m_AttackTarget: null } && self.Level.TimeSeconds - self.fGrabDate > K.GrabPartnerGoneTime)
+            {
+                self.eventChangeState(GNAME_s_ReleaseGrabbedPlayer_LD);
+            }
         }
 
-        public void Fire(SPlayerController self, float F)
-        {
-        }
+        public void Fire(SPlayerController self, float F) => self.HearEarlyFire();
 
         public void AltFire(SPlayerController self, float F)
         {
@@ -568,7 +575,11 @@ public partial class SPlayerController
 
         [Uc("SBase.SPlayerController.s_GrabbingPlayer_RealBegin.PlayerMove", Sha1 = "23f8738ec26c1e59989b5c94e50f51a02465e1f4")]
         [PortOf("uc:SBase.SPlayerController:s_GrabbingPlayer_RealBegin.PlayerMove", Spec = "spec/combat/spy-grab.md#server-validation-and-approach")]
-        public void PlayerMove(SPlayerController self, float DeltaTime) => self.GrabHoldStill(DeltaTime);
+        public void PlayerMove(SPlayerController self, float DeltaTime)
+        {
+            self.ListenForFinishPress();
+            self.GrabHoldStill(DeltaTime);
+        }
 
         [Uc("SBase.SPlayerController.s_GrabbingPlayer_RealBegin.GrabAborted", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]
         [PortOf("uc:SBase.SPlayerController:s_GrabbingPlayer_RealBegin.GrabAborted", Spec = "spec/combat/spy-grab.md#server-validation-and-approach")]
@@ -576,19 +587,14 @@ public partial class SPlayerController
         {
         }
 
-        public void Fire(SPlayerController self, float F)
-        {
-        }
+        public void Fire(SPlayerController self, float F) => self.HearEarlyFire();
 
         public void AltFire(SPlayerController self, float F)
         {
         }
     }
 
-    /// <summary>
-    /// s_GrabbingPlayer: the spy holds the merc (rules 11 to 14): slow carry, Use breaks the neck, Fire knocks him
-    /// out, 15 s choke him, a vanished merc ends it.
-    /// </summary>
+    /// <summary>s_GrabbingPlayer (rules 11 to 14): Use breaks the neck, Fire knocks out, 15 s choke.</summary>
     [Uc("SBase.SPlayerController.s_GrabbingPlayer")]
     public class s_GrabbingPlayer : UcActorState, IPlayerTick, IPlayerMove, IUpdateRotation, IFire, IAltFire, IGoInSmoke,
         ICanUseCam, ICanBeDropAttacked, ICanActivateLaser, ICanUncrouchAndUndraw, ICanInteract, ICanIUseBinocular,
@@ -638,7 +644,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>The Hack Comm key while holding talks with the merc instead of hacking comms (voice-chat.md rule 14).</summary>
+        /// <summary>The Hack Comm key while holding talks with the merc instead (voice-chat.md rule 14).</summary>
         [Uc("SBase.SPlayerController.s_GrabbingPlayer.VoiceChatButtonToggle", Sha1 = "9fc6fa85f6836b079a79899c6360a8bd5cf51db6")]
         [PortOf("uc:SBase.SPlayerController:s_GrabbingPlayer.VoiceChatButtonToggle", Spec = "spec/game/voice-chat.md#rules")]
         public void VoiceChatButtonToggle(SPlayerController self, bool bActivate) => self.ServerSetVoiceComWhenGrabbing(bActivate);
@@ -684,7 +690,7 @@ public partial class SPlayerController
 
         public void PlayerMove(SPlayerController self, float DeltaTime) => self.GrabCarryMove(DeltaTime);
 
-        /// <summary>The free view while holding: yaw and pitch from the inputs, pitch kept in 15000 up and 50536 down.</summary>
+        /// <summary>The free view while holding, pitch within 15000 up and 50536 down.</summary>
         [Uc("SBase.SPlayerController.s_GrabbingPlayer.UpdateRotation", Sha1 = "c2a440aa483733d3e4695e26ab7ab98e66bced1a")]
         [PortOf("uc:SBase.SPlayerController:s_GrabbingPlayer.UpdateRotation", Spec = "spec/combat/spy-grab.md#holding-spy-s_grabbingplayer-merc-s_grabbedbyplayer")]
         public void UpdateRotation(SPlayerController self, float DeltaTime, float maxPitch)
@@ -718,7 +724,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>Smoke on the holding spy: after the faint time he releases with a knock-out (rule 14).</summary>
+        /// <summary>Smoke on the holding spy: releases with a knock-out after the faint time (rule 14).</summary>
         [Uc("SBase.SPlayerController.s_GrabbingPlayer.GoInSmoke", Sha1 = "6c4a135adc4822674f0822907cb21a887fd619c9")]
         [PortOf("uc:SBase.SPlayerController:s_GrabbingPlayer.GoInSmoke", Spec = "spec/combat/spy-grab.md#holding-spy-s_grabbingplayer-merc-s_grabbedbyplayer")]
         [Provenance(ProvenanceKind.Estimated, "The spy's faint countdown is the merc's (knockout rule 29) without the merc-only gate")]
@@ -773,10 +779,7 @@ public partial class SPlayerController
         /// <summary>The walking DropAttack (this state extends s_PlayerWalkingSt2H) runs this state's drop.</summary>
         public void DropAttack(SPlayerController self, SBasePawn PawnToAttack) => performDropAttack(self, PawnToAttack);
 
-        /// <summary>
-        /// A spy carrying a merc lands on a head: the victim takes the drop and the points and message follow, but the
-        /// spy keeps holding (no landing state).
-        /// </summary>
+        /// <summary>A spy carrying a merc lands on a head: a normal drop attack, but the spy keeps holding.</summary>
         [Uc("SBase.SPlayerController.s_GrabbingPlayer.performDropAttack", Sha1 = "7af44fe584489739dc1f5e753e6aeec308e325ff")]
         [PortOf("uc:SBase.SPlayerController:s_GrabbingPlayer.performDropAttack", Spec = "spec/combat/spy-grab.md#grab-base-states")]
         public void performDropAttack(SPlayerController self, SBasePawn? PawnToAttack)
@@ -802,10 +805,7 @@ public partial class SPlayerController
 
     // ---- merc caught and held ---------------------------------------------------------------------------------
 
-    /// <summary>
-    /// s_GrabbedByPlayer_Begin: the merc is being caught (rule 9): he turns away from the spy; a run above 500 uu/s
-    /// escapes on the server; a vanished spy releases him.
-    /// </summary>
+    /// <summary>s_GrabbedByPlayer_Begin: the merc is being caught (rule 9). Running above 500 uu/s escapes.</summary>
     [Uc("SBase.SPlayerController.s_GrabbedByPlayer_Begin")]
     public class s_GrabbedByPlayer_Begin : s_GrabBaseWithBlastDamageOnly, IPlayerTick, IPlayerMove, IGrabAborted, IFire, IAltFire,
         IGadgetQuickChoice, IGadLaserSwitch, IGadTorcheSwitch, ISwitchBinocularVision, ISwitchHeadset, ISwitchROF
@@ -951,8 +951,8 @@ public partial class SPlayerController
 
             if (!pc.IsRemotePlayer && pc.SBPawn is { } merc)
             {
-                // The catch and held clips run directly (not relayed), the held one with m_AttackedBy set to the
-                // merc himself so it plays even before the link replicates; the real attacker is put back after.
+                // The catch and held clips run directly, not relayed. m_AttackedBy is the merc for the held one, so it
+                // plays before the link replicates. The real attacker is put back after.
                 if (merc.Physics != EPhysics.PHYS_FollowParent)
                 {
                     merc.ExecuteAction(SBasePawn.SA_GRABBED_CATCH);
@@ -1262,10 +1262,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// s_GrabbedByPlayer_Released_STRANGLE: neck break or choke; after 4 s the view turns, the head camera detaches
-    /// and the owner goes to s_Dead.
-    /// </summary>
+    /// <summary>s_GrabbedByPlayer_Released_STRANGLE: neck break or choke, then s_Dead after 4 s.</summary>
     [Uc("SBase.SPlayerController.s_GrabbedByPlayer_Released_STRANGLE")]
     public class s_GrabbedByPlayer_Released_STRANGLE : s_GrabbedByPlayer_Released, IPlayerTick
     {
@@ -1347,7 +1344,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>s_GrabbedByPlayer_Released_Grabbing_LD: the spy vanished; the merc steps back by the grab offset.</summary>
+    /// <summary>s_GrabbedByPlayer_Released_Grabbing_LD: the spy vanished, the merc steps back.</summary>
     [Uc("SBase.SPlayerController.s_GrabbedByPlayer_Released_Grabbing_LD")]
     public class s_GrabbedByPlayer_Released_Grabbing_LD : s_GrabbedByPlayer_Released
     {
@@ -1511,7 +1508,6 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The release action of this release type.</summary>
         protected virtual int ReleaseAction => SBasePawn.SA_GRAB_RELEASE;
 
         /// <summary>The ordinary hit feedback again, not the grab base's explosion-only one.</summary>
@@ -1694,10 +1690,7 @@ public partial class SPlayerController
         public override void BeginState(Actor self) => base.BeginState(self);
     }
 
-    /// <summary>
-    /// s_GrabRelease_Counter: the merc won the counter-grab; the spy's knock-back clip ends in a 3 s lie down (or
-    /// s_Dead when dead).
-    /// </summary>
+    /// <summary>s_GrabRelease_Counter: the merc won the counter-grab. The spy lies for 3 s.</summary>
     [Uc("SBase.SPlayerController.s_GrabRelease_Counter")]
     public class s_GrabRelease_Counter : s_ReleaseGrabbedPlayer
     {

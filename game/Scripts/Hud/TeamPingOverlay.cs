@@ -10,7 +10,7 @@ public readonly record struct TeamPingVisual(TeamPingMark Mark, float Opacity);
 
 internal readonly record struct TeamPingProjection(Vector2 Point, Vector2 Direction, bool AtEdge);
 
-/// <summary>View-space badges and the compact directional wheel for team pings.</summary>
+/// <summary>Draws the ping marks and the ping wheel.</summary>
 public partial class TeamPingOverlay : Control
 {
     private static readonly Color Panel = new(.025f, .046f, .058f, .91f);

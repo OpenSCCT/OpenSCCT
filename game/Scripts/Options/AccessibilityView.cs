@@ -4,10 +4,7 @@ using OpenScctGame.Hud;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// The accessibility settings in force, for the code that draws and plays. <see cref="SettingsStore"/> sets them
-/// whenever the current settings change; until then everything is as the original shows it.
-/// </summary>
+/// <summary>The accessibility settings in force, set by <see cref="SettingsStore"/>.</summary>
 public static class AccessibilityView
 {
     public static AccessibilitySettings Current { get; private set; } = new();
@@ -15,7 +12,7 @@ public static class AccessibilityView
     /// <summary>Raised after <see cref="Current"/> changed.</summary>
     public static event Action? Changed;
 
-    /// <summary>The factor HUD, chat and activity text grow by.</summary>
+    /// <summary>The scale of HUD, chat and activity text.</summary>
     public static float TextScale => Current.TextSize / 100f;
 
     /// <summary>The team's colour in the HUD's own palette.</summary>
@@ -23,7 +20,7 @@ public static class AccessibilityView
 
     public static Color Merc => MercOr(HudK.MercColour);
 
-    /// <summary>The spies' chosen colour, or <paramref name="original"/> where a screen has its own shade.</summary>
+    /// <summary>The spies' chosen colour, or else <paramref name="original"/>, a screen's own shade.</summary>
     public static Color SpyOr(Color original) => Pick(original, Current.Palette?.Spy);
 
     public static Color MercOr(Color original) => Pick(original, Current.Palette?.Merc);
@@ -33,7 +30,7 @@ public static class AccessibilityView
     /// <summary>The share of the camera's shake and sway that is shown.</summary>
     public static float MotionScale => Current.ReduceMotion ? 0.15f : 1f;
 
-    /// <summary>The colour of a team by its index (0 spies, 1 mercs).</summary>
+    /// <summary>A team's colour by index (0 spies, 1 mercs).</summary>
     public static Color Team(int? team, Color other) => team switch { 0 => Spy, 1 => Merc, _ => other };
 
     /// <summary>What a flashbang fills the screen with, or null for the original white.</summary>

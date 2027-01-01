@@ -6,7 +6,7 @@ using OpenScct.Net.Cosmetics;
 
 namespace OpenScctGame.UI;
 
-/// <summary>A finish on the "In the light" Armoury: its picture, its name and whether it is worn, open or how far off it is.</summary>
+/// <summary>A finish in the "In the light" Armoury: picture, name and whether it is worn or unlocked.</summary>
 public partial class LightCosmeticTile : LightButton
 {
     private readonly MarginContainer _margin = new() { Name = "Margin", MouseFilter = MouseFilterEnum.Ignore };
@@ -48,17 +48,17 @@ public partial class LightCosmeticTile : LightButton
         Relight();
     }
 
-    /// <summary>What the tile's picture shows, or null for none.</summary>
+    /// <summary>The item the picture shows, or null.</summary>
     public CosmeticItem? Item { get; init; }
 
-    /// <summary>All of the picture shows, with bars beside it. A finish fills the tile instead.</summary>
+    /// <summary>Shows the whole picture with bars beside it. Otherwise it fills the tile.</summary>
     public bool WholePicture
     {
         get => _picture.StretchMode == TextureRect.StretchModeEnum.KeepAspectCentered;
         init => _picture.StretchMode = value ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered;
     }
 
-    /// <summary>A long title goes on to a second line. The picture gives up the room.</summary>
+    /// <summary>Lets a long title wrap to a second line, with a smaller picture.</summary>
     public bool TwoLines
     {
         get => _title.MaxLinesVisible == 2;
@@ -71,10 +71,10 @@ public partial class LightCosmeticTile : LightButton
         }
     }
 
-    /// <summary>The picture has been looked up.</summary>
+    /// <summary>Whether the picture was looked up.</summary>
     public bool Loaded { get; private set; }
 
-    /// <summary>Loads a few of the missing pictures. Called each frame: some lists have sixty and more.</summary>
+    /// <summary>Loads a few missing pictures. Call each frame: some lists have more than sixty.</summary>
     public static void LoadSome(IEnumerable<LightCosmeticTile> tiles)
     {
         foreach (LightCosmeticTile tile in tiles.Where(t => !t.Loaded && t.Item is not null).Take(3))
@@ -98,7 +98,7 @@ public partial class LightCosmeticTile : LightButton
     {
         _note.Text = note;
         AccessibilityDescription = note;
-        // Locked finishes stay recognisable. They can be tried on like the others.
+        // Locked finishes stay recognisable, because they can be previewed too.
         _picture.Modulate = open ? Colors.White : new Color(0.62f, 0.62f, 0.62f);
     }
 
@@ -112,7 +112,7 @@ public partial class LightCosmeticTile : LightButton
         foreach (Label label in new[] { _title, _note }) label.AddThemeConstantOverride("line_spacing", -4);
         if (TwoLines)
         {
-            // A label that wraps asks for no height of its own.
+            // A wrapping label reports no minimum height.
             int letters = compact ? 13 : medium ? 15 : 16;
             float line = _title.GetThemeFont("font").GetHeight(letters) - 4f;
             _title.AddThemeFontSizeOverride("font_size", letters);

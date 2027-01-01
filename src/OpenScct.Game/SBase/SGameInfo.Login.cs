@@ -6,8 +6,7 @@ using K = OpenScct.Game.GameFlow.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SGameInfo: login, team choice, late joiners and logout. Written from spec/game/login-and-teams.md and
-// spec/game/match-lifecycle.md (PostLogin).
+// Login, team choice, late joiners and logout (spec/game/login-and-teams.md, spec/game/match-lifecycle.md PostLogin).
 public partial class SGameInfo
 {
     private static readonly Name NAME_s_Spectating_Visitor = new("s_Spectating_Visitor");
@@ -20,10 +19,9 @@ public partial class SGameInfo
         _gameMessageDefaults ??= GetClassIndex().Find(GameMessageClass)?.Create() as GameMessage ?? new GameMessage();
 
     /// <summary>
-    /// Turns a connection into a player controller. Capacity first, then the requested team (swapped in the second
-    /// game of a revenge pair, 255 for a non-playing host), a controller at a spy start (or far away for the host),
-    /// spectators and late joiners as visitors, the team, side, FOV, mesh and pawn class, the editor's direct start,
-    /// and the reconnect take-over of a disconnected pawn. Returns null with <paramref name="Error"/> on failure.
+    /// Turns a connection into a player controller, or takes over a disconnected pawn. Returns null with
+    /// <paramref name="Error"/> on failure. The requested team is swapped in the second game of a revenge pair and is
+    /// 255 for a non-playing host.
     /// </summary>
     [Uc("SBase.SGameInfo.Login", Sha1 = "c0bf98c189db5accb64bc8b5a44dfd40e8995360")]
     [PortOf("uc:SBase.SGameInfo:Login", Spec = "spec/game/login-and-teams.md#rules")]
@@ -75,8 +73,8 @@ public partial class SGameInfo
         }
         else
         {
-            // The controller argument is None here, so FindPlayerStart reads side 0: the login start is a spy
-            // start whatever team was asked for. A missing start reads as the origin.
+            // The controller argument is None, so FindPlayerStart reads side 0: always a spy start, whatever team was
+            // asked for. A missing start reads as the origin.
             startSpot = FindPlayerStart(null, inTeam, Portal);
             FRotator initial = SpyCameraRotation(startSpot);
             newPlayer = UcSpawn.Spawn(this, PlayerControllerClass, null, startSpot?.Location ?? default, initial) as PlayerController;
@@ -110,8 +108,8 @@ public partial class SGameInfo
 
         PlayerReplicationInfo? pri = newPlayer.PlayerReplicationInfo;
         bool matchHasBegun = GameReplicationInfo?.bMatchHasBegun ?? false;
-        // OpenSCCT's own: a player the online server lets back into the round he dropped out of (?SvmRejoin=1) is
-        // not made a visitor; he waits on his side like a Merc Deathmatch late joiner and the server spawns him.
+        // OpenSCCT: a player let back into the round they dropped out of (?SvmRejoin=1) is not made a visitor. They
+        // wait on their side until the server spawns them.
         bool bRejoin = ParseOption(Options, "SvmRejoin") == "1";
         if (inTeam == K.SpectatorTeam ||
             (matchHasBegun && !bRejoin && (MatchInfo?.GameMode != EGameMode.GM_MercDeathMatch || bGameEnded)))
@@ -215,10 +213,7 @@ public partial class SGameInfo
         return newPlayer;
     }
 
-    /// <summary>
-    /// Refreshes the replicated game info from the match and host settings, flags the LAN host's PRI, then runs the
-    /// Engine PostLogin with the start forced to wait once the match has begun.
-    /// </summary>
+    /// <summary>Refreshes the replicated game info. Once the match has begun, the start has to wait.</summary>
     [Uc("SBase.SGameInfo.PostLogin", Sha1 = "3fc446f7d35b9fc5672b955a0047a572134dc156")]
     [PortOf("uc:SBase.SGameInfo:PostLogin", Spec = "spec/game/match-lifecycle.md#rules")]
     public override void PostLogin(PlayerController NewPlayer)
@@ -283,7 +278,7 @@ public partial class SGameInfo
         Host.ClientCall(NewPlayer, new GameCall("ClientSetCinematicCamera") { Bool = pd.bAvlb_CinematicCamera });
         if (NewPlayer is SPlayerController voicePlayer)
         {
-            // The voice mode is never replicated with the GRI: the player's machine gets it here (ServerGetVoiceChatters).
+            // The GRI never replicates the voice mode, so the player's machine gets it here.
             voicePlayer.ServerGetVoiceChatters(voicePlayer);
         }
 
@@ -305,8 +300,8 @@ public partial class SGameInfo
     }
 
     /// <summary>
-    /// The team a player gets: always mercs in Merc Deathmatch; otherwise the asked team unless it is full, or the
-    /// smaller team once the match is launching, or with auto-balance (Lobby map only).
+    /// The team a player gets: the asked one unless it is full, or the smaller one once the match is launching or with
+    /// auto-balance (Lobby map only). Always mercs in Merc Deathmatch.
     /// </summary>
     [Uc("SBase.SGameInfo.PickTeam", Sha1 = "5027c533ceb88f354db197076075d82381096116")]
     [PortOf("uc:SBase.SGameInfo:PickTeam", Spec = "spec/game/login-and-teams.md#rules")]
@@ -359,10 +354,7 @@ public partial class SGameInfo
         return (byte)newTeam.TeamIndex;
     }
 
-    /// <summary>
-    /// Moves a controller to team <paramref name="num"/> (always mercs in Merc Deathmatch). Refused when the team is
-    /// full off Standalone, or when the controller is already on it. Clears the controller's StartSpot.
-    /// </summary>
+    /// <summary>Moves a controller to team <paramref name="num"/>. Refused when full or already on it.</summary>
     [Uc("SBase.SGameInfo.ChangeTeam", Sha1 = "14e2f4f35b9eebe0488a87b60446d36b1aa71def")]
     [PortOf("uc:SBase.SGameInfo:ChangeTeam", Spec = "spec/game/login-and-teams.md#rules")]
     protected override bool ChangeTeam(Controller Other, int num, bool bNewTeam)
@@ -388,7 +380,7 @@ public partial class SGameInfo
             return false;
         }
 
-        // His pawn goes without dying: the disks and the drive he carries stay in the round.
+        // The pawn goes without dying: the disks and the drive it carries stay in the round.
         if (Other is SPlayerController carrier)
         {
             carrier.DropDisks();
@@ -405,7 +397,7 @@ public partial class SGameInfo
         return true;
     }
 
-    /// <summary>Merc Deathmatch: every playing controller not yet on the mercs moves there, past the team cap.</summary>
+    /// <summary>Merc Deathmatch: moves every playing controller to the mercs, past the team cap.</summary>
     [Uc("SBase.SGameInfo.MoveEveryoneToMercs", Sha1 = "67cbe6837b8997557b099a845934e57e668917b6")]
     [PortOf("uc:SBase.SGameInfo:MoveEveryoneToMercs", Spec = "spec/game/login-and-teams.md#rules")]
     public void MoveEveryoneToMercs(bool bUnready)
@@ -428,10 +420,7 @@ public partial class SGameInfo
         MaxTeamSize = keptTeamSize;
     }
 
-    /// <summary>
-    /// A player who reported ready after the start while still waiting (only Merc Deathmatch lets one wait) gets the
-    /// merc lives and spawns.
-    /// </summary>
+    /// <summary>Spawns a player who reported ready after the start. Only Merc Deathmatch lets one wait.</summary>
     [Uc("SBase.SGameInfo.StartLateJoiner", Sha1 = "cdabc338f157c2f75b880307a15ee3faec43b0ba")]
     [PortOf("uc:SBase.SGameInfo:StartLateJoiner", Spec = "spec/game/login-and-teams.md#rules")]
     public void StartLateJoiner(PlayerController P)
@@ -451,11 +440,7 @@ public partial class SGameInfo
         UpdateTeamNumLives();
     }
 
-    /// <summary>
-    /// A player leaves: marked as quit, voice muted both ways, and in a network game (not the Lobby) the end check
-    /// runs for a playing leaver, otherwise the leave message goes out; then the Engine Logout. The team keeps
-    /// counting the leaver.
-    /// </summary>
+    /// <summary>A player leaves. In a network game this can end the round. The team keeps counting them.</summary>
     [Uc("SBase.SGameInfo.Logout", Sha1 = "555d2f15665ba0c3ad3e42f1ff847d2d034a3181")]
     [PortOf("uc:SBase.SGameInfo:Logout", Spec = "spec/game/login-and-teams.md#rules")]
     public override void Logout(Controller Exiting)
@@ -512,15 +497,10 @@ public partial class SGameInfo
 
     // ---- helpers -------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// <c>PRI.Team.TeamIndex</c> as script reads it: a missing PRI or team reads 0.
-    /// </summary>
+    /// <summary><c>PRI.Team.TeamIndex</c> as script reads it: a missing PRI or team reads 0.</summary>
     public static int TeamIndexOf(Controller? c) => c?.PlayerReplicationInfo?.Team?.TeamIndex ?? 0;
 
-    /// <summary>
-    /// A start's rotation plus its spy camera offsets, each axis wrapped once into -32768..32767 (a missing start
-    /// reads as zero).
-    /// </summary>
+    /// <summary>A start's rotation plus its spy camera offsets, each axis wrapped once into -32768..32767.</summary>
     public static FRotator SpyCameraRotation(PlayerStart? start)
     {
         FRotator r = start?.Rotation ?? default;

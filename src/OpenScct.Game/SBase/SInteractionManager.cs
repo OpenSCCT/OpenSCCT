@@ -6,13 +6,10 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// A player's Use menu, written from spec/objectives/interaction-system.md. PostBeginPlay puts the five built-in entries
-// (priority 999999) in slots 0 to 4; touched objects are inserted ahead of them in iPriority order (lowest first, ties
-// in touch order), so the slot order is the menu order: the HUD lists the usable slots top to bottom and the selection
-// walks them.
+// A player's Use menu (spec/objectives/interaction-system.md). Slot order is menu order, lowest iPriority first. The
+// five built-in entries (priority 999999) stay last.
 public partial class SInteractionManager
 {
-    /// <summary>The player this menu belongs to (its owner).</summary>
     public SPlayerController? PlayerOwner => Owner as SPlayerController;
 
     [Uc("SBase.SInteractionManager.PostBeginPlay", Sha1 = "4cadbefce7da2d879ab186872e5849f07f1ce475")]
@@ -40,19 +37,16 @@ public partial class SInteractionManager
     // ---- list upkeep ----------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Server: inserts a touched object into the menu, kept in iPriority order (game 0x10ABF4C0). The object goes
-    /// before the first of the first ten entries whose priority is strictly higher, so equal priorities keep touch
-    /// order and the five built-in entries (priority 999999) stay at the end, Exit last. An object already listed
-    /// anywhere in the list, or with no higher entry among the first ten, is not added. The owning client is told the
-    /// slot, then the selection goes back to the first usable entry.
+    /// Server: inserts a touched object by iPriority (game 0x10ABF4C0). Equal priorities keep touch order. Only the
+    /// first ten entries are searched. Without a higher one there, the object is not added.
     /// </summary>
     [UcNative("ASInteractionManager::execAddInteractionObj", Exe = 0x10ABF470, Editor = 0x112229F0)]
     [PortOf("nat:SBase.SInteractionManager.AddInteractionObj", Spec = "spec/objectives/interaction-system.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10ABF4C0: scan slots 0..9 while < NbObjects; same object: stop; new iPriority < slot iPriority: insert there (0x10ABF400), Ev_AddObjetOnClient unless the owner is local, SelectFirstViewAbleItem (0x10ABEE10)")]
     public void AddInteractionObj(SInteractObject? Object)
     {
-        // Replicated slots/priorities can arrive separately on the client. Check the whole list before
-        // choosing an insertion point; a hole or a changed priority can precede an existing entry.
+        // Slots and priorities can arrive separately on a client, so check the whole list before choosing where to
+        // insert.
         if (Object is null || IndexOf(Object) >= 0)
         {
             return;
@@ -92,9 +86,8 @@ public partial class SInteractionManager
     }
 
     /// <summary>
-    /// Inserts an object at a slot, moving the later entries down one (the client side of AddObjetOnClient). The
-    /// server's own manager is skipped when the slot already holds the object. Replication can supply an entry
-    /// before the server's call arrives, so an entry in another slot is moved rather than duplicated.
+    /// Inserts an object at a slot (the client side of AddObjetOnClient). Replication can deliver an entry before the
+    /// server's call, so one in another slot is moved.
     /// </summary>
     [UcNative("ASInteractionManager::execAddObjectAtIndex", Exe = 0x10ABF390)]
     [PortOf("nat:SBase.SInteractionManager.AddObjectAtIndex", Spec = "spec/objectives/interaction-system.md#rules")]
@@ -119,10 +112,7 @@ public partial class SInteractionManager
         InsertAt(Object, i);
     }
 
-    /// <summary>
-    /// Removes an object and closes the gap (game 0x10ABF5F0). A removal at or before the selection moves it up one,
-    /// not below slot 0.
-    /// </summary>
+    /// <summary>Removes an object and closes the gap (game 0x10ABF5F0). The selection follows.</summary>
     [UcNative("ASInteractionManager::execRemoveObject", Exe = 0x10ABF5A0)]
     [PortOf("nat:SBase.SInteractionManager.RemoveObject", Spec = "spec/objectives/interaction-system.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10ABF5F0: shift later slots down, clear the last, index <= Selected: Selected-- (min 0), NbObjects--")]
@@ -203,10 +193,7 @@ public partial class SInteractionManager
     [PortOf("nat:SBase.SInteractionManager.GetCurrentSubInteraction", Spec = "spec/objectives/interaction-system.md#rules")]
     public int GetCurrentSubInteraction() => SelectedSubInteractions;
 
-    /// <summary>
-    /// Selects slot 0 when it is usable, otherwise the next usable slot (game 0x10ABEE10); the selected entry gets
-    /// the focus. Always true.
-    /// </summary>
+    /// <summary>Selects the first usable slot and gives it the focus (game 0x10ABEE10). Always true.</summary>
     [UcNative("ASInteractionManager::execSelectFirstViewAbleItem", Exe = 0x10ABEDF0, Editor = 0x11222970)]
     [PortOf("nat:SBase.SInteractionManager.SelectFirstViewAbleItem", Spec = "spec/objectives/interaction-system.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10ABEE10: Selected = Sub = 0; slot 0 CanUse or SelectNextItem; SetFocus(true) on the selection unless it has bHasFocus")]
@@ -228,22 +215,19 @@ public partial class SInteractionManager
         return true;
     }
 
-    /// <summary>
-    /// Moves the selection to the next usable slot, wrapping at the end (game 0x10ABEED0); the old entry loses the
-    /// focus and the new one gets it. Always true.
-    /// </summary>
+    /// <summary>Moves the selection to the next usable slot, wrapping (game 0x10ABEED0). Always true.</summary>
     [UcNative("ASInteractionManager::execSelectNextItem", Exe = 0x10ABEEB0)]
     [PortOf("nat:SBase.SInteractionManager.SelectNextItem", Spec = "spec/objectives/interaction-system.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10ABEED0: slot order, wrapping, at most NbObjects steps")]
     public bool SelectNextItem() => Step(forward: true);
 
-    /// <summary>Moves the selection to the previous usable slot, wrapping at the start (game 0x10ABEFF0). Always true.</summary>
+    /// <summary>Selects the previous usable slot, wrapping at the start (game 0x10ABEFF0). Always true.</summary>
     [UcNative("ASInteractionManager::execSelectPreviousItem", Exe = 0x10ABEFF0)]
     [PortOf("nat:SBase.SInteractionManager.SelectPreviousItem", Spec = "spec/objectives/interaction-system.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "game 0x10ABEFF0: slot order, wrapping, at most NbObjects steps")]
     public bool SelectPreviousItem() => Step(forward: false);
 
-    /// <summary>0 for the same object, 3 when <paramref name="CurrentObj"/>'s priority is not above <paramref name="NewObj"/>'s, else 1.</summary>
+    /// <summary>0 for the same object, 3 when the current priority is not above the new one's, else 1.</summary>
     [UcNative("ASInteractionManager::execCheckPriority", Exe = 0x10ABF130, Editor = 0x11221D40)]
     [PortOf("nat:SBase.SInteractionManager.CheckPriority", Spec = "spec/objectives/interaction-system.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "editor 0x11221D40: same object 0, else (Current.iPriority <= New.iPriority) * 2 + 1; no script caller")]
@@ -293,8 +277,8 @@ public partial class SInteractionManager
 
     private SInteractObject? Slot(int i) => i >= 0 && i < Interactions.Length ? Interactions[i] : null;
 
-    // Game 0x10ABF400: insert at slot i moving the later entries down. A full list drops the entry in slot 13 and
-    // keeps the last one (Exit); slot 14 itself takes no insert.
+    // Game 0x10ABF400: inserts at slot i. A full list drops slot 13 and keeps the last one (Exit). Slot 14 takes no
+    // insert.
     private void InsertAt(SInteractObject? Object, int i)
     {
         int max = Interactions.Length;
@@ -313,8 +297,8 @@ public partial class SInteractionManager
         Interactions[i] = Object;
     }
 
-    // Game 0x10ABEED0 / 0x10ABEFF0: unfocus the selection, then walk the slots (wrapping) to the first usable one
-    // and focus it; after NbObjects steps without one the selection stays where the walk ended.
+    // Game 0x10ABEED0 / 0x10ABEFF0: focuses the next usable slot, wrapping. Without one the selection stays where the
+    // walk ended.
     private bool Step(bool forward)
     {
         if (Slot(SelectedInteractions) is { } current)

@@ -7,10 +7,9 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SWeaponDefense view-model states of the hand moves (spec/equipment/merc-rifle.md rule 25): the button press
-// while the merc works an object (s_Interacting) and the four clips of a wall mine (s_DropMine_Grab, _Loop, s_DropMine,
-// _UnGrab, _Abort). The laser goes off for the clip and back on at its end, and the rifle returns to s_Selected. A grab
-// during a mine clip swaps it for the grab clip at once.
+// The hand-move states of the view model (spec/equipment/merc-rifle.md rule 25): the button press (s_Interacting) and
+// the wall mine clips (s_DropMine*). The laser is off during the clip. A grab swaps a mine clip for the grab clip at
+// once.
 public partial class SWeaponDefense
 {
     private static readonly Name DNAME_s_DropMine_Loop = new("s_DropMine_Loop");
@@ -99,8 +98,8 @@ public partial class SWeaponDefense
             if (Channel == MVTCHANNEL)
             {
                 w.GotoState(DNAME_s_DropMine_Loop);
-                // The successor state has started the held-mine loop. The global movement
-                // AnimEnd would replace it with the gun's idle pose while the menu is open.
+                // The next state has started the held-mine loop, which the global AnimEnd would replace with the gun's
+                // idle pose.
                 return;
             }
 

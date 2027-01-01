@@ -38,7 +38,7 @@ public static class VoiceInput
     {
         Ensure(PushToTalk, Key.Capslock);
         Ensure(TeamPushToTalk, Key.Y);
-        Ensure(ToggleMute, Key.F8);
+        Ensure(ToggleMute, Key.M);
         if (!BindingInput.HasConfiguredLayout)
             BindLayout(InputBindings.Load(OpenScctGame.Play.Session.PlaySide.Spy, seedInputMap: false, draft: true));
     }

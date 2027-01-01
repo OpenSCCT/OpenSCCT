@@ -3,12 +3,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The frame of <see cref="UiArt"/>: a box drawn with lines instead of a texture, so it stays sharp
-/// at any size. A dark fill, a thin border with two cut corners (top left and bottom right), brighter corner ticks on
-/// the square corners, optional faint scanlines inside and an optional accent bar on the left. With
-/// <see cref="Expand"/> it draws around the control (the focus outline).
-/// </summary>
+/// <summary>The frame of <see cref="UiArt"/>. <see cref="Expand"/> draws it around the control.</summary>
 public partial class UiBox : StyleBox
 {
     [Export] public Color Fill { get; set; } = new(0f, 0f, 0f, 0f);
@@ -19,12 +14,12 @@ public partial class UiBox : StyleBox
 
     [Export] public Color Bar { get; set; } = new(0f, 0f, 0f, 0f);
 
-    /// <summary>The scanlines' colour (alpha 0 for none).</summary>
+    /// <summary>The scanlines' colour. Alpha 0 draws none.</summary>
     [Export] public Color Scan { get; set; } = new(0f, 0f, 0f, 0f);
 
     [Export] public float BorderWidth { get; set; } = 1f;
 
-    /// <summary>The size of the two cut corners (0 for a plain rectangle).</summary>
+    /// <summary>The size of the two cut corners. 0 makes a plain rectangle.</summary>
     [Export] public float Notch { get; set; }
 
     [Export] public float TickLength { get; set; } = 8f;
@@ -33,7 +28,7 @@ public partial class UiBox : StyleBox
 
     [Export] public float BarWidth { get; set; } = 3f;
 
-    /// <summary>How far the box draws outside the control's rectangle.</summary>
+    /// <summary>How far the box reaches outside the control.</summary>
     [Export] public float Expand { get; set; }
 
     /// <summary>The scanlines' spacing in pixels.</summary>
@@ -82,7 +77,7 @@ public partial class UiBox : StyleBox
         if (Border.A > 0f && BorderWidth > 0f)
         {
             float w = BorderWidth;
-            // Straight edges as rectangles (crisp on the pixel grid), the cut corners as smoothed lines.
+            // Straight edges are rectangles, which stay sharp. The cut corners are smoothed lines.
             RenderingServer.CanvasItemAddRect(canvasItem, new Rect2(l + n, t, rr - l - n, w), Border);
             RenderingServer.CanvasItemAddRect(canvasItem, new Rect2(rr - w, t + w, w, b - n - t - w), Border);
             RenderingServer.CanvasItemAddRect(canvasItem, new Rect2(l, b - w, rr - l - n, w), Border);
@@ -99,14 +94,14 @@ public partial class UiBox : StyleBox
         {
             float k = Math.Min(TickLength, Math.Min(r.Size.X, r.Size.Y) * 0.45f);
             float tw = TickWidth;
-            // Top right and bottom left: the square corners get an L.
+            // The square corners (top right, bottom left) get an L.
             RenderingServer.CanvasItemAddRect(canvasItem, new Rect2(rr - k, t, k, tw), Ticks);
             RenderingServer.CanvasItemAddRect(canvasItem, new Rect2(rr - tw, t, tw, k), Ticks);
             RenderingServer.CanvasItemAddRect(canvasItem, new Rect2(l, b - tw, k, tw), Ticks);
             RenderingServer.CanvasItemAddRect(canvasItem, new Rect2(l, b - k, tw, k), Ticks);
             if (n > 0f)
             {
-                // The cut corners get a short bright stroke along the cut.
+                // The cut corners get a short bright stroke.
                 float h = tw * 0.5f;
                 RenderingServer.CanvasItemAddLine(canvasItem, new Vector2(l + h, t + n), new Vector2(l + n, t + h), Ticks, tw, true);
                 RenderingServer.CanvasItemAddLine(canvasItem, new Vector2(rr - h, b - n), new Vector2(rr - n, b - h), Ticks, tw, true);

@@ -4,14 +4,12 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The head camera of the combat states (grabbed, charged, knocked out, standing up, the finishing move), raised as
-// CombatFx.HeadCamera and applied through the movement hooks' camera call, as the ladder's camera is.
+// The head camera of the combat states, raised as CombatFx.HeadCamera and applied like the ladder's camera.
 public partial class SPlayerController
 {
     /// <summary>
-    /// m_camera.AttachCamToBone(<paramref name="On"/>, 'B Head', <paramref name="Offset"/>): the first-person view
-    /// follows the head bone. Detaching also clears bFirstPersonWithPawn, which the original's HUD clears after every
-    /// frame (SHud.PostRender) and the port only clears here and in the ladder's camera reset.
+    /// m_camera.AttachCamToBone(<paramref name="On"/>, 'B Head', <paramref name="Offset"/>). Detaching also clears
+    /// bFirstPersonWithPawn. The original's HUD clears that after every frame (SHud.PostRender).
     /// </summary>
     [PortOf("uc:SBase.SPlayerCam:AttachCamToBone", Spec = "spec/native/camera.md#8-script-side-splayercam-and-splayercontroller")]
     [Provenance(ProvenanceKind.Estimated, "bFirstPersonWithPawn cleared on detach in place of SHud.PostRender's per-frame clear")]

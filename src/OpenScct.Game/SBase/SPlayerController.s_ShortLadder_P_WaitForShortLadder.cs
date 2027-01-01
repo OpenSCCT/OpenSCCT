@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ShortLadder_P_WaitForShortLadder: the boost helper while the climber jumps from his
-// hands (set by the server); the end of the boost clip stands him up. Written from spec/movement/coop.md (short
-// ladder, helper, rule 3).
+// State s_ShortLadder_P_WaitForShortLadder: the helper while the climber jumps from their hands, set by the server
+// (spec/movement/coop.md, short ladder, helper, rule 3).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ShortLadder_P_WaitForShortLadder")]
@@ -22,6 +21,29 @@ public partial class SPlayerController
         protected s_ShortLadder_P_WaitForShortLadder(UcStateInfo info, ActorState? super)
             : base(info, super)
         {
+        }
+
+        public override void BeginState(Actor self)
+        {
+            base.BeginState(self);
+            ((SPlayerController)self).WatchCoopClimber();
+        }
+
+        public override void EndState(Actor self)
+        {
+            ((SPlayerController)self).SetTimer(0f, false);
+            base.EndState(self);
+        }
+
+        /// <summary>Without a climber the helper walks again. A boost clip that has started ends by itself.</summary>
+        public override void Timer(Actor self)
+        {
+            var pc = (SPlayerController)self;
+            bool boosting = pc.SBPawn?.PawnAnim[0].Sequence == CoopCrAlHpEdP;
+            if ((!boosting && pc.CoopClimberIsGone()) || pc.CoopHelpIsOverdue)
+            {
+                pc.GotoWaitingState();
+            }
         }
 
         [Uc("SBase.SPlayerController.s_ShortLadder_P_WaitForShortLadder.PlayerMove", Sha1 = "ec314dafcc4c406baba4d062f4376c1fc40ef296")]
@@ -45,7 +67,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>The boost clip ended (controlling side): the finish, the smooth camera, standing in s_PlayerWalkingSt0H.</summary>
+        /// <summary>The boost clip ended: the helper stands in s_PlayerWalkingSt0H with the smooth camera.</summary>
         [Uc("SBase.SPlayerController.s_ShortLadder_P_WaitForShortLadder.AnimEnd", Sha1 = "2f5cd37bdb9bfde94ef913209bac89b50267c8b2")]
         [PortOf("uc:SBase.SPlayerController:s_ShortLadder_P_WaitForShortLadder.AnimEnd", Spec = "spec/movement/coop.md#short-ladder-helper")]
         public override void AnimEnd(Actor self, int Channel)

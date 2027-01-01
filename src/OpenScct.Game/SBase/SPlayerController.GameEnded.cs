@@ -6,15 +6,13 @@ using K = OpenScct.Game.GameFlow.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state GameEnded: the round is over for this player. Written from
-// spec/game/end-of-round.md (rules 16 to 18).
+// State GameEnded: the round is over for this player (spec/game/end-of-round.md rules 16 to 18).
 public partial class SPlayerController
 {
     /// <remarks>
-    /// The state ignores GotoState, MirrorState and ChangeState, so once entered the controller stays here until the
-    /// map changes. Not ported here: the ignored sight and hearing functions and the tutorial branch of the end
-    /// menu (profile functions). Damage is ignored by the combat
-    /// dispatch.
+    /// The state ignores GotoState, MirrorState and ChangeState, so the controller stays here until the map changes.
+    /// Not ported: the ignored sight and hearing functions and the tutorial branch of the end menu. The combat dispatch
+    /// ignores damage.
     /// </remarks>
     [Uc("SBase.SPlayerController.GameEnded")]
     public class GameEnded : UcActorState, IPlayerTick, IServerReStartPlayer, IGotoState, IMirrorState, IChangeState,
@@ -27,10 +25,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>
-        /// The end screen on this player's machine (menus, Magma end page, rumble, HUD perturbation), then the end
-        /// flags, the ready flag cleared on the server, the flash, the end menu clock and the vision reset.
-        /// </summary>
+        /// <summary>Shows the end screen on this player's machine and sets the end flags.</summary>
         [Uc("SBase.SPlayerController.GameEnded.BeginState", Sha1 = "e522e22ec10ae79ef66374444936202e00f3c0a4")]
         [PortOf("uc:SBase.SPlayerController:GameEnded.BeginState", Spec = "spec/game/end-of-round.md#rules")]
         public override void BeginState(Actor self)
@@ -47,9 +42,8 @@ public partial class SPlayerController
             }
 
             pc.bGameEnded = true;
-            // The result state sends zero acceleration on the owning machine. Modern network
-            // movement stops accepting commands at this boundary, so the server copy must also
-            // release the last held input here. Keep velocity/physics for normal braking or falling.
+            // The server takes no more commands from here, so it must release the last held input too. Velocity stays
+            // for normal braking or falling.
             if (pc.Pawn is { } pawn) pawn.Acceleration = FVector.Zero;
             pc.EndCoughNow();
             pc.ReadyToPlayAgain(false);
@@ -79,9 +73,8 @@ public partial class SPlayerController
         }
 
         /// <summary>
-        /// On the player's machine: the victory or defeat music once the winner is known, and 10 s later the end menu
-        /// (Ending_Menu for LAN and online games, the ranking page for ranked Live games, back to the entry map
-        /// offline); then the class-level PlayerTick with Fire released.
+        /// On the player's machine: the victory or defeat music once the winner is known, and the end menu 10 s later
+        /// (Ending_Menu online, the ranking page for ranked Live games, the entry map offline).
         /// </summary>
         [Uc("SBase.SPlayerController.GameEnded.PlayerTick", Sha1 = "fed749ef47dc1c3e4bc120cbbf6d588315fe47c0")]
         [PortOf("uc:SBase.SPlayerController:GameEnded.PlayerTick", Spec = "spec/game/end-of-round.md#rules")]

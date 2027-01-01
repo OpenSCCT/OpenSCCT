@@ -6,16 +6,14 @@ using System.Text;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// The name a player reads for a map's LocationName. A few maps carry their makers' working names
-/// ("Lobby2ndGauche"). Those come from <see cref="Table"/>, checked against the map itself; a map the table does not
-/// know goes through <see cref="Tidy"/>. The simulation keeps the raw names.
+/// The readable name for a map's LocationName. Some maps have working names ("Lobby2ndGauche"). <see cref="Table"/>
+/// translates the known ones and <see cref="Tidy"/> the rest.
 /// </summary>
 public static class LocationNames
 {
     /// <summary>
-    /// (map folder, name in the map) to the shown name. River Mall's three zones were identified by position: the later
-    /// River Mall editions (RiveD, RiveE) hold the same zones at the same coordinates as "Merc Spawn Vent",
-    /// "2nd Floor Lobby" and "Parking Lifts", and both "Gauche" zones lie on the left of the strategic map.
+    /// (map folder, raw name) to the shown name. River Mall's zones were matched by position: RiveD and RiveE have the
+    /// same zones as "Merc Spawn Vent", "2nd Floor Lobby" and "Parking Lifts". "Gauche" is left on the strategic map.
     /// </summary>
     private static readonly Dictionary<(string Map, string Raw), string> Table = Build(
         (["Map12", "RiveP"], "VentiloSpawnMerc", "Mercenary spawn vent"),
@@ -25,7 +23,7 @@ public static class LocationNames
         (["KrauU"], "1st Floor Bathoom", "1st Floor Bathroom"),
         (["KrauU"], "2nd Floor Bathoom", "2nd Floor Bathroom"));
 
-    /// <summary>French words the maps' makers used in identifiers.</summary>
+    /// <summary>French words in the maps' names.</summary>
     private static readonly Dictionary<string, string> French = new(StringComparer.OrdinalIgnoreCase)
     {
         ["gauche"] = "left", ["droite"] = "right", ["droit"] = "right", ["haut"] = "upper", ["bas"] = "lower",
@@ -37,13 +35,13 @@ public static class LocationNames
         ["merc"] = "mercenary",
     };
 
-    /// <summary>Words that only say the thing is a region.</summary>
+    /// <summary>Words that only mean "region".</summary>
     private static readonly HashSet<string> Noise = new(StringComparer.OrdinalIgnoreCase) { "zone", "zoneinfo", "volume", "area" };
 
     private static readonly HashSet<string> Sides = new(StringComparer.Ordinal)
         { "left", "right", "upper", "lower", "middle", "north", "south", "east", "west" };
 
-    /// <summary>The shown name of <paramref name="raw"/> on <paramref name="map"/> (its folder name, or null when unknown).</summary>
+    /// <summary>The shown name of <paramref name="raw"/>. The map is its folder name, or null.</summary>
     public static string Readable(string? map, string raw)
     {
         ArgumentNullException.ThrowIfNull(raw);
@@ -51,9 +49,8 @@ public static class LocationNames
     }
 
     /// <summary>
-    /// A readable form of any map's name. A name with spaces is its maker's own wording and only loses stray
-    /// spaces. One written as an identifier is split into words, French words become English, a floor number
-    /// becomes "2nd floor" and a side goes last: "2fGauche" gives "2nd floor, left".
+    /// Makes a name readable. One with spaces stays. An identifier is split into words, translated from French and
+    /// reordered: "2fGauche" gives "2nd floor, left".
     /// </summary>
     public static string Tidy(string raw)
     {
@@ -77,7 +74,7 @@ public static class LocationNames
         return text.Length == 0 ? trimmed : char.ToUpperInvariant(text[0]) + text[1..];
     }
 
-    /// <summary>One word that holds an underscore, a digit next to a letter, a capital inside, or is a known French word.</summary>
+    /// <summary>Whether a name is one word with an underscore, a digit, an inner capital or a French word.</summary>
     private static bool IsIdentifier(string name)
     {
         if (name.Contains('.', StringComparison.Ordinal) || name.Contains('-', StringComparison.Ordinal)) return false;
@@ -117,7 +114,7 @@ public static class LocationNames
         return words;
     }
 
-    /// <summary>Whether the letters at <paramref name="at"/>, after a digit, are "st", "nd", "rd", "th", "f" or "e" on their own.</summary>
+    /// <summary>Whether "st", "nd", "rd", "th", "f" or "e" stands alone after a digit.</summary>
     private static bool Ordinal(string name, int at)
     {
         int end = at;
@@ -143,7 +140,7 @@ public static class LocationNames
         };
     }
 
-    /// <summary>A short all-capitals word stays as it is, unless the whole name is in capitals.</summary>
+    /// <summary>A short word in capitals stays, unless the whole name is in capitals.</summary>
     private static bool IsAcronym(string word, string name) => word.Length is >= 2 and <= 4 && word == word.ToUpperInvariant() &&
         name != name.ToUpperInvariant();
 

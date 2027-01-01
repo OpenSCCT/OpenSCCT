@@ -8,16 +8,15 @@ using K = OpenScct.Game.GameFlow.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SGameInfo: the match start, spawn point choice and spawning a player's pawn. Written from
-// spec/game/match-lifecycle.md, spec/game/spawn-selection.md and spec/game/respawn-and-spawning.md.
+// The match start, spawn point choice and spawning (spec/game/match-lifecycle.md, spawn-selection.md,
+// respawn-and-spawning.md).
 public partial class SGameInfo
 {
     // ---- match start ---------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Starts the match: Merc Deathmatch moves everyone to the mercs, the map's match-size rules (an OpenSCCT addition)
-    /// lay the round out, the Engine part spawns the players, every mission is deactivated and the current mode's
-    /// missions reset, each player gets the lives of its side, then the clock restarts and the team lives are counted.
+    /// Starts the match: spawns the players, resets the current mode's missions and gives each player their side's
+    /// lives. The clock restarts last.
     /// </summary>
     [Uc("SBase.SGameInfo.StartMatch", Sha1 = "9591cd4c170a3d875634ca3fbd3bd2988990dfc0")]
     [PortOf("uc:SBase.SGameInfo:StartMatch", Spec = "spec/game/match-lifecycle.md#rules")]
@@ -29,8 +28,8 @@ public partial class SGameInfo
             MoveEveryoneToMercs(false);
         }
 
-        // OpenSCCT: the map's match-size rules lay this round out before anyone spawns, so no player starts at a
-        // start the round leaves out or beside a mover that is about to move.
+        // OpenSCCT: lay the round out before anyone spawns, so no player starts at an unused start or beside a moving
+        // mover.
         ApplyMatchSizeRules();
         base.StartMatch();
         foreach (SMission m in XLevel.AllActors<SMission>())
@@ -63,8 +62,7 @@ public partial class SGameInfo
                         disks = SvmMath.Min(disks, placed);
                     }
 
-                    // OpenSCCT: the HUD counts taken disks from the number put in play, which the map or its match-size
-                    // rules can make smaller or larger than the host's setting.
+                    // OpenSCCT: the HUD counts taken disks from the number put in play, which the map can change.
                     m.MinimumObjectives = disks;
                     if (gri is not null)
                     {
@@ -139,10 +137,9 @@ public partial class SGameInfo
     // ---- spawn point choice --------------------------------------------------------------------------------
 
     /// <summary>
-    /// Picks a start for the controller's side (its SPawnType; side 0 without an SPlayerController). Standalone may
-    /// reuse the last start while waiting; before bMatchHasBegun the enabled start of the side with the highest
-    /// Priority above 0 wins; otherwise the start whose nearest pawn is farthest away; Merc Deathmatch falls back to
-    /// any enabled start.
+    /// Picks a start for the controller's side. Before the match has begun the highest Priority above 0 wins, later the
+    /// start farthest from any pawn. Standalone may reuse the last one while waiting. Merc Deathmatch falls back to any
+    /// enabled start.
     /// </summary>
     [Uc("SBase.SGameInfo.FindPlayerStart", Sha1 = "cf475c55cddbb551fd50dac0930da91c4ec2216d")]
     [PortOf("uc:SBase.SGameInfo:FindPlayerStart", Spec = "spec/game/spawn-selection.md#rules")]
@@ -264,9 +261,8 @@ public partial class SGameInfo
     // ---- spawning a pawn -----------------------------------------------------------------------------------
 
     /// <summary>
-    /// Spawns and possesses a pawn for a player: a start for its side, the pawn placed 79 uu above the floor found
-    /// by a 200 uu box probe (or at the start), the camera rotation, the default inventory, the start's event and
-    /// sound, and the sticky shock of enemies standing too close. A failed spawn turns the player into a visitor.
+    /// Spawns and possesses a pawn 79 uu above the floor at a start, with its inventory. Enemies standing too close get
+    /// a sticky shock. A failed spawn turns the player into a visitor.
     /// </summary>
     [Uc("SBase.SGameInfo.RestartPlayer", Sha1 = "eae9c00cb697e9a54bdd859d7c786552a54bcb22")]
     [PortOf("uc:SBase.SGameInfo:RestartPlayer", Spec = "spec/game/respawn-and-spawning.md#rules")]
@@ -291,8 +287,7 @@ public partial class SGameInfo
         }
 
         aPlayer.StartSpot = startSpot;
-        // OpenSCCT: a test play from the map editor spawns its player once at the editor's camera
-        // (spec/additions/test-start.md).
+        // OpenSCCT: an editor test play spawns its player once at the editor's camera (spec/additions/test-start.md).
         bool testStart = false;
         FRotator testRotation = default;
         if (!aPlayer.PawnClass.IsNone && SpawnAtTestStart(aPlayer, out testRotation) is { } testPawn)
@@ -390,10 +385,7 @@ public partial class SGameInfo
         }
     }
 
-    /// <summary>
-    /// Actor.Trace with an extent, colliding with actors: true when the probe hits something, with the hit location
-    /// (the box centre at contact). Without a collision world nothing is hit.
-    /// </summary>
+    /// <summary>Actor.Trace with an extent. <paramref name="hitLocation"/> is the box centre at contact.</summary>
     [UcNative("AActor::execTrace")]
     [Provenance(ProvenanceKind.Estimated, "UE2 Trace with bTraceActors uses the projectile-target flags; hit location is the box centre at contact")]
     private bool TraceFloor(FVector start, FVector end, out FVector hitLocation)
@@ -413,10 +405,7 @@ public partial class SGameInfo
         return false;
     }
 
-    /// <summary>
-    /// <c>Actor.Class</c> as a class reference: <paramref name="expected"/> when it names the actor's own type,
-    /// otherwise the actor's nearest generated class.
-    /// </summary>
+    /// <summary><c>Actor.Class</c> as a class reference, from the actor's nearest generated class.</summary>
     private ClassRef ClassOf(Actor actor, ClassRef expected)
     {
         if (GetClassIndex().Find(expected)?.Type == actor.GetType())
@@ -430,10 +419,9 @@ public partial class SGameInfo
     /// <summary>Apply the spawn view and upright pawn rotation before sending the same setup to the owner.</summary>
     private void SendClientSetRotation(Controller c, FRotator rotation)
     {
-        // The original Engine.Controller.ClientSetRotation keeps pitch on the view, but clears the pawn's
-        // pitch and roll. Apply that setup before our initial actor/movement snapshots as well: a remote
-        // owner's Pawn reference can arrive after the RPC. Otherwise a tilted PlayerStart (AquaE: -696)
-        // survives on the pawn and makes its rising jump fail CheckLedgeGrabFeet's local-forward-speed gate.
+        // Like Engine.Controller.ClientSetRotation, this keeps the view's pitch but clears the pawn's pitch and roll.
+        // Do it before the first snapshots: a remote owner's Pawn can arrive after the RPC. A pawn left tilted by its
+        // PlayerStart (AquaE: -696) fails CheckLedgeGrabFeet's forward-speed test when it jumps.
         c.ClientSetRotation(rotation);
         if (c is PlayerController { IsRemotePlayer: true } remote)
         {

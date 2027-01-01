@@ -7,9 +7,8 @@ using OpenScctGame.Options;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The frame of a window in the "In the light" look (docs/MENUS.md): the page behind is dimmed and takes no key, click or
-/// focus, a plain panel holds the heading and the content, and the keys and buttons stand along its bottom. The dialog that
-/// owns it adds it as its first child. What the dialog opens later lies over it, and it waits until that is gone.
+/// The frame of an "In the light" window over a dimmed page. The dialog adds it as its first child. It waits while
+/// anything the dialog opened lies over it.
 /// </summary>
 public partial class LightWindow : Control
 {
@@ -33,7 +32,7 @@ public partial class LightWindow : Control
 
     public LightWindow() : this("Window", Vector2.Zero) { }
 
-    /// <param name="preferred">The panel's size where the window has room for it. No height makes it as tall as its content.</param>
+    /// <param name="preferred">The panel's size if it fits the window. A height of 0 fits the content.</param>
     public LightWindow(string heading, Vector2 preferred)
     {
         _preferred = preferred;
@@ -83,31 +82,31 @@ public partial class LightWindow : Control
 
     public HBoxContainer Head { get; }
 
-    /// <summary>What the window is for. Hidden while it is empty.</summary>
+    /// <summary>The window's description. Hidden while empty.</summary>
     public Label About { get; }
 
     public VBoxContainer Body { get; }
 
-    /// <summary>What just happened. Hidden while it is empty.</summary>
+    /// <summary>The latest result or error. Hidden while empty.</summary>
     public Label Status { get; }
 
     public PlayRowSize Room { get; private set; } = PlayRowSize.Wide;
 
     public bool Compact => Room == PlayRowSize.Compact;
 
-    /// <summary>The content's groups for Tab. The buttons at the top and the bottom follow them.</summary>
+    /// <summary>The content's Tab groups. The top and bottom buttons follow them.</summary>
     public Func<IEnumerable<(Control Entry, Control[] Parts)>> Groups { get; set; } = static () => [];
 
-    /// <summary>Takes the focus when the item that had it is gone.</summary>
+    /// <summary>Returns the item to focus when the focused one is gone.</summary>
     public Func<Control?> Home { get; set; } = static () => null;
 
-    /// <summary>Runs when the window has another size, for the content's own sizes.</summary>
+    /// <summary>Runs when the window's size changed, to fit the content.</summary>
     public Action<PlayRowSize>? Fitted { get; set; }
 
-    /// <summary>Text or rows nothing on which takes the focus: the up and down keys scroll them.</summary>
+    /// <summary>Scrolls with the up and down keys, for content that cannot take the focus.</summary>
     public ScrollContainer? Reading { get; set; }
 
-    /// <summary>Another window or a question lies over this one.</summary>
+    /// <summary>Whether another window or a question is over this one.</summary>
     public bool Covered
     {
         get
@@ -120,17 +119,14 @@ public partial class LightWindow : Control
         }
     }
 
-    /// <summary>One of these windows is open on a page.</summary>
+    /// <summary>Whether one of these windows is open on a page.</summary>
     public static bool IsOver(Node page)
     {
         ArgumentNullException.ThrowIfNull(page);
         return page.GetChildren().Any(c => !c.IsQueuedForDeletion() && c.GetNodeOrNull("LightWindow") is LightWindow { _released: false });
     }
 
-    /// <summary>
-    /// The down key goes from one item to the other and the up key back. For items that stand under each other but not in
-    /// view together: the search by position does not find those.
-    /// </summary>
+    /// <summary>Links two items with up and down. Godot's search does not find items out of view.</summary>
     public static void Link(Control above, Control below)
     {
         ArgumentNullException.ThrowIfNull(above);
@@ -139,7 +135,7 @@ public partial class LightWindow : Control
         below.FocusNeighborTop = below.GetPathTo(above);
     }
 
-    /// <summary>Text over the whole width that breaks into lines.</summary>
+    /// <summary>A full-width label that wraps.</summary>
     public static Label Words(string name, Color colour, int size = 17)
     {
         Label label = UiLight.Label(name, string.Empty, size, colour);
@@ -149,7 +145,7 @@ public partial class LightWindow : Control
         return label;
     }
 
-    /// <summary>Writes a label that is hidden while it is empty.</summary>
+    /// <summary>Sets a label's text and hides it while empty.</summary>
     public static void Write(Label label, string? text)
     {
         ArgumentNullException.ThrowIfNull(label);
@@ -157,7 +153,7 @@ public partial class LightWindow : Control
         label.Visible = label.Text.Length > 0;
     }
 
-    /// <summary>A button at the right of the heading, for what concerns the whole window.</summary>
+    /// <summary>Adds a button at the right of the heading, for the whole window.</summary>
     public LightButton HeadButton(string name, string text, Action pressed)
     {
         var button = new LightButton(name, pressed, UiLight.Line) { Text = text };
@@ -167,7 +163,7 @@ public partial class LightWindow : Control
     }
 
     /// <summary>A button at the bottom right.</summary>
-    /// <param name="main">The one that finishes what the window is for.</param>
+    /// <param name="main">Marks the window's main button.</param>
     public LightButton FootButton(string name, string text, Action pressed, bool main = false)
     {
         var button = new LightButton(name, pressed, UiLight.Line) { Text = text };
@@ -199,7 +195,7 @@ public partial class LightWindow : Control
 
     public override void _ExitTree() => Release();
 
-    /// <summary>Gives the page behind its focus back. At once, so that it can open another window in the same frame.</summary>
+    /// <summary>Gives the page behind its focus back now so it can open another window in the same frame.</summary>
     public void Release()
     {
         if (_released) return;
@@ -217,7 +213,7 @@ public partial class LightWindow : Control
 
     private void FitWindow(bool force = false)
     {
-        // As large as the pages under it on a big screen.
+        // Scale with the pages under it on a big screen.
         float scale = Render.WindowPicture.PageScale(this, new Vector2(1600f, 900f));
         Vector2 room = Size / scale;
         if (_canvas.Scale.X != scale)
@@ -234,7 +230,7 @@ public partial class LightWindow : Control
         float around = compact ? 24f : 48f;
         var panel = new Vector2(Math.Min(_preferred.X, room.X - around), Math.Min(_preferred.Y, room.Y - around));
         if (_panel.CustomMinimumSize != panel) _panel.CustomMinimumSize = panel;
-        // Lines stay short enough to read on the widest panel.
+        // Limit the line length on a wide panel.
         float inner = panel.X - (size == PlayRowSize.Compact ? 28f : medium ? 44f : 60f);
         foreach (Label words in new[] { About, Status })
         {
@@ -263,7 +259,6 @@ public partial class LightWindow : Control
         Fitted?.Invoke(size);
     }
 
-    /// <summary>Sizes a button for the window.</summary>
     public static void Sized(LightButton button, float tall, float padding, int font)
     {
         ArgumentNullException.ThrowIfNull(button);
@@ -307,7 +302,7 @@ public partial class LightWindow : Control
             if (Reading is not { } text || !text.IsVisibleInTree() || !text.GetVScrollBar().Visible) return;
             int before = text.ScrollVertical;
             text.ScrollVertical += key.Keycode == Key.Up ? -48 : 48;
-            // At its end the keys go on to the buttons.
+            // At the end of the text, the keys go on to the buttons.
             if (text.ScrollVertical == before) return;
         }
         else if (!Turn(focus, key.Keycode == Key.Pageup ? -1 : 1)) return;
@@ -318,18 +313,18 @@ public partial class LightWindow : Control
     {
         foreach (var group in Groups()) yield return group;
         if (Entry(_headButtons) is { } head) yield return (head, [_headButtons]);
-        // The main button first: it is what most people go down there for.
+        // The main button first, because most people want that one.
         if ((_main is { Disabled: false, Visible: true } ? _main : Entry(_footButtons)) is { } foot) yield return (foot, [_footButtons]);
     }
 
-    /// <summary>The first button of a group that can be pressed.</summary>
+    /// <summary>The first enabled button of a group.</summary>
     public static Control? Entry(Control group)
     {
         ArgumentNullException.ThrowIfNull(group);
         return group.FindChildren("*", nameof(Button), true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.FocusMode == FocusModeEnum.All && !b.Disabled);
     }
 
-    /// <summary>Page Up and Page Down: a list's height further, on the item nearest to there.</summary>
+    /// <summary>Page Up and Page Down: moves the focus by one list height, to the nearest item.</summary>
     private bool Turn(Control focus, int by)
     {
         if (Reading is { } text && text.IsVisibleInTree())
@@ -346,10 +341,7 @@ public partial class LightWindow : Control
     }
 }
 
-/// <summary>
-/// A row of a window: a name with a value at the right or a line under it. Whichever may be long ends in an ellipsis and is
-/// whole in the tooltip.
-/// </summary>
+/// <summary>A row of a window: a name with a value or a note. Long text is whole in the tooltip.</summary>
 public partial class LightOptionRow : LightButton
 {
     private readonly MarginContainer _margin = new() { Name = "Margin", MouseFilter = MouseFilterEnum.Ignore };
@@ -361,7 +353,7 @@ public partial class LightOptionRow : LightButton
 
     public LightOptionRow() : this("LightOptionRow", static () => { }) { }
 
-    /// <param name="longValue">The value may be long, not the name.</param>
+    /// <param name="longValue">The value may be long instead of the name.</param>
     public LightOptionRow(string name, Action pressed, bool longValue = false) : base(name, pressed, UiLight.Base)
     {
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -405,7 +397,7 @@ public partial class LightOptionRow : LightButton
 
     public string Value => _value.Text;
 
-    /// <param name="quiet">Off or out of reach: in the dim colour.</param>
+    /// <param name="quiet">Uses the dim colour, for something off or unavailable.</param>
     public void Set(string caption, string value, string note = "", bool quiet = false, Texture2D? icon = null)
     {
         _caption.Text = caption;
@@ -422,7 +414,7 @@ public partial class LightOptionRow : LightButton
         Fit(_compact);
     }
 
-    /// <summary>What the option does, for the tooltip and a screen reader, when its name does not say it.</summary>
+    /// <summary>Describes the option in the tooltip and for a screen reader, when its name is not enough.</summary>
     public void Explain(string text)
     {
         _explained = text;

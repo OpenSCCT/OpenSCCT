@@ -3,7 +3,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>The question in the "In the light" look (docs/MENUS.md): the same two answers on a plain panel.</summary>
+/// <summary>The question in the "In the light" look (docs/MENUS.md).</summary>
 public partial class ConfirmBox
 {
     private void BuildLight()
@@ -28,7 +28,7 @@ public partial class ConfirmBox
         column.AddChild(buttons);
         NoButton = Answering("No", NoCaption, yes: false);
         YesButton = Answering("Yes", YesCaption, yes: true);
-        // The arrow keys and a controller stay on the two answers, whatever lies behind the box.
+        // Keep arrow keys and controllers on the two answers.
         foreach (Button button in new[] { NoButton, YesButton })
         {
             button.FocusNeighborTop = button.FocusNeighborBottom = button.GetPathTo(button);
@@ -50,7 +50,7 @@ public partial class ConfirmBox
             return button;
         }
 
-        // As large as the pages under it on a big screen.
+        // Scale with the pages under it on a big screen.
         void Fit()
         {
             float scale = Render.WindowPicture.PageScale(this, new Vector2(1280f, 720f));

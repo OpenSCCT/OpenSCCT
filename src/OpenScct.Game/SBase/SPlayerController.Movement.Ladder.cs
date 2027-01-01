@@ -5,15 +5,10 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The SPlayerController helpers and natives of the ladder states (spec/movement/ladder.md): the ladder view rules of
-// both teams, the merc's head camera on a ladder and its reset, the rung arithmetic, and the ceiling and side-change
-// room natives (spec/native/ANSWERS-moveset.md 1 and 2).
+// Helpers and natives of the ladder states (spec/movement/ladder.md, spec/native/ANSWERS-moveset.md 1 and 2).
 public partial class SPlayerController
 {
-    /// <summary>
-    /// The merc's aim on a ladder: the view yaw's offset from the pawn's yaw (wrapped into -32768..32768) is
-    /// exaggerated by 1.4 and sent as the desired rotation (UpdateDesiredRotation); the local copy follows.
-    /// </summary>
+    /// <summary>The merc's aim on a ladder: the view yaw's offset from the pawn is scaled by 1.4.</summary>
     [PortOf("uc:SBase.SPlayerController:s_OnLadder.PlayerMove", Spec = "spec/movement/ladder.md#common-ladder-behaviour-s_ladderbase-and-every-state-that-extends-it")]
     internal void MercLadderAim()
     {
@@ -39,10 +34,7 @@ public partial class SPlayerController
         LocalMyDesiredRotation = MyDesiredRotation;
     }
 
-    /// <summary>
-    /// The view of most ladder states: the spy's view limited by the camera window around the pawn; the merc's
-    /// exaggerated aim.
-    /// </summary>
+    /// <summary>The view of most ladder states: the camera's limits, or <see cref="MercLadderAim"/>.</summary>
     internal void LadderView(float DeltaTime)
     {
         if (SBPawn is not { } pawn)
@@ -60,10 +52,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The frame of the ladder states that only look and hold: the merc's head view, the ladder view rules, the move
-    /// <paramref name="accel"/>.
-    /// </summary>
+    /// <summary>The frame of the ladder states that only look and hold.</summary>
     internal void LadderViewMove(float DeltaTime, FVector accel)
     {
         MercLadderFirstPerson();
@@ -80,10 +69,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The merc's ladder camera: the camera on the head bone 13 forward and 9 up, the weapon not drawn, the behind
-    /// view, no reticule, the first-person-with-pawn view.
-    /// </summary>
+    /// <summary>The merc's ladder camera: on the head bone, 13 forward and 9 up, without weapon or reticle.</summary>
     [PortOf("uc:SBase.SPlayerController:s_GrabLadder.BeginState", Spec = "spec/movement/ladder.md#grab-s_grabladder")]
     internal void MercLadderCamera()
     {
@@ -111,10 +97,7 @@ public partial class SPlayerController
         bFirstPersonWithPawn = false;
     }
 
-    /// <summary>
-    /// The merc leaves the ladder camera: camera off the head, the view and the desired rotation back to the pawn's
-    /// rotation.
-    /// </summary>
+    /// <summary>The merc leaves the ladder camera. The view returns to the pawn's rotation.</summary>
     [Uc("SBase.SPlayerController.ResetMercCam", Sha1 = "f45698612e9aa74fa6510304e4fb1ffe3151899c")]
     [PortOf("uc:SBase.SPlayerController:ResetMercCam", Spec = "spec/movement/ladder.md#merc-weapon-at-the-bottom-s_endladderdrawweapon")]
     public void ResetMercCam()
@@ -134,7 +117,7 @@ public partial class SPlayerController
     [Provenance(ProvenanceKind.Decoded, "SPlayerCam.ActivateSmooth: a value of 0 takes the side's default (camera.md rule 8.3)")]
     internal const float CameraSmoothDefault = 0f;
 
-    /// <summary>Room to climb out at the ladder top (the physics driver's bTestTopLadder): true when both boxes are clear.</summary>
+    /// <summary>Room to climb out at the ladder top (the physics driver's bTestTopLadder).</summary>
     [UcNative("ASPlayerController::execbTestTopLadder", Exe = 0x10ab1140, Editor = 0x111e7f10)]
     [PortOf("nat:SBase.SPlayerController.bTestTopLadder", Spec = "spec/native/physics-ge-queries.md")]
     public bool bTestTopLadder(out int iCanUncrouch)
@@ -150,9 +133,7 @@ public partial class SPlayerController
         top = pawn.ZipP1.Z > pawn.ZipP2.Z ? pawn.ZipP1.Z : pawn.ZipP2.Z;
     }
 
-    /// <summary>
-    /// Room above the head to climb one more rung: a (35, 35, 87.5) box from the pawn 64 uu up (flags 0x2df) is clear.
-    /// </summary>
+    /// <summary>Room to climb one more rung: a (35, 35, 87.5) box 64 uu up is clear (flags 0x2df).</summary>
     [UcNative("ASPlayerController::execCheckCeilingForLadder", Exe = 0x10aa3a40, Editor = 0x111e44c0)]
     [PortOf("nat:SBase.SPlayerController.CheckCeilingForLadder", Spec = "spec/native/ANSWERS-moveset.md#1-checkceilingforladder")]
     [Provenance(ProvenanceKind.Decoded, "ANSWERS-moveset.md 1: box (35, 35, 87.5) from Location to Location + 64 Z, flags 0x2df, true when clear")]
@@ -169,9 +150,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Room to swing round to the far side of the ladder: from 2 uu behind the pawn a standing box goes 70 aside (left
-    /// with <paramref name="bLeft"/>), then forward 2 m_NarrowLadderArmsZone.X + 4 past the ladder, then back in to
-    /// that distance in front of the pawn; every leg must be clear (flags 0x2df).
+    /// Room to swing round to the far side of the ladder: a standing box goes 70 uu aside, forward past the ladder and
+    /// back in. Every leg must be clear (flags 0x2df).
     /// </summary>
     [UcNative("ASPlayerController::execCheckRoomToChangeSideLadder", Exe = 0x10aa3b00)]
     [PortOf("nat:SBase.SPlayerController.CheckRoomToChangeSideLadder", Spec = "spec/native/ANSWERS-moveset.md#2-checkroomtochangesideladder")]

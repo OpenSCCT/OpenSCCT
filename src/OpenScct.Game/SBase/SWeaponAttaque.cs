@@ -10,8 +10,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SWeaponAttaque: the spy's pistol (spec/equipment/spy-shocker.md). The owner draws, holsters and fires; the
-/// server traces the shot from the pistol's placement on the owner's machine and gates the laser.
+/// SBase.SWeaponAttaque: the spy's pistol (spec/equipment/spy-shocker.md). The owner draws, holsters and fires. The
+/// server traces the shot from the owner's pistol placement.
 /// </summary>
 public partial class SWeaponAttaque
 {
@@ -76,7 +76,7 @@ public partial class SWeaponAttaque
     {
     }
 
-    /// <summary>The laser request (reliable owner to server); the server's tick gates it by the controller state.</summary>
+    /// <summary>The laser request (reliable owner to server). The server's tick checks the state.</summary>
     [Uc("SBase.SWeaponAttaque.ServerSwitchLaser", Sha1 = "961abb207b31680d8861b3c5e5fe527be91ad229")]
     [PortOf("uc:SBase.SWeaponAttaque:ServerSwitchLaser", Spec = "spec/equipment/spy-shocker.md#rules")]
     public void ServerSwitchLaser(bool bOn)
@@ -117,10 +117,7 @@ public partial class SWeaponAttaque
     [PortOf("uc:SBase.SWeaponAttaque:AddMuzzleCount", Spec = "spec/equipment/spy-shocker.md#rules")]
     public void AddMuzzleCount() => MuzzleCount += 1;
 
-    /// <summary>
-    /// The owner's shot (rule 9): the time, the pistol's placement to the server, the rumble. The pistol's world
-    /// placement comes from the combat ports (the attached pistol at the hand).
-    /// </summary>
+    /// <summary>The owner's shot (rule 9): sends the pistol's placement at the hand to the server.</summary>
     [Uc("SBase.SWeaponAttaque.FireWeapon", Sha1 = "8ba2094d72b53b4a4456884b6816cdc776b2052b")]
     [PortOf("uc:SBase.SWeaponAttaque:FireWeapon", Spec = "spec/equipment/spy-shocker.md#rules")]
     public void FireWeapon()
@@ -132,10 +129,7 @@ public partial class SWeaponAttaque
         OwnerPC?.Vibration_Tir();
     }
 
-    /// <summary>
-    /// The server's shot (rule 10): the statistic, the trace from the owner's pistol placement, the shot sound at the
-    /// left hand with the noise, and the muzzle count.
-    /// </summary>
+    /// <summary>The server's shot (rule 10), traced from the owner's placement.</summary>
     [Uc("SBase.SWeaponAttaque.ServerFireWeaponWithLocation", Sha1 = "e89968ce1a1f8dab75d7d69343b9a4bc26f2bed7")]
     [PortOf("uc:SBase.SWeaponAttaque:ServerFireWeaponWithLocation", Spec = "spec/equipment/spy-shocker.md#rules")]
     public void ServerFireWeaponWithLocation(FVector Position, int Yaw, int Pitch, int Roll)
@@ -210,9 +204,9 @@ public partial class SWeaponAttaque
     private float _drawnAt = float.MinValue;
 
     /// <summary>
-    /// The server's checks on a remote spy's shot (OpenSCCT; spec/equipment/spy-shocker.md, "Server checks"). The
-    /// pistol is out, or was a moment ago. The battery could have paid for the shot. The shot starts near the hand: a
-    /// claimed place that is far from it, or behind a wall, gives way to the server's own.
+    /// OpenSCCT: the server's checks on a remote spy's shot (spec/equipment/spy-shocker.md, "Server checks"): pistol
+    /// out, enough battery and a start near the hand. A start too far off or behind a wall gives way to the server's
+    /// own.
     /// </summary>
     private bool AcceptOwnerShot(ref FVector position)
     {
@@ -236,9 +230,9 @@ public partial class SWeaponAttaque
     }
 
     /// <summary>
-    /// True when the owner may use his pistol: the server has it out, or had it out within the time a call may be under
-    /// way. The two copies can disagree for a while after a fall, a shock or a respawn. The owner is right then when his
-    /// state lets him hold a pistol, and the server takes it out as well, so everyone sees it.
+    /// Whether the owner may use the pistol: the server has it out, or had it within the time a call may take. The
+    /// copies can disagree after a fall, a shock or a respawn. When the owner's state allows a pistol, the server then
+    /// draws it too.
     /// </summary>
     internal bool HoldsPistol()
     {
@@ -263,7 +257,7 @@ public partial class SWeaponAttaque
         return true;
     }
 
-    /// <summary>The place a remote owner's shot starts at: his own claim when he can hold the pistol there.</summary>
+    /// <summary>Where a remote owner's shot starts: their claim when they can hold the pistol there.</summary>
     internal FVector CheckedMuzzle(FVector claimed, OwnerCheck check)
     {
         FVector hand = CombatServices.Ports(this).BoneCoords(this, SWeaponDefense.FxBone).Origin;
@@ -285,7 +279,7 @@ public partial class SWeaponAttaque
     protected override float? OwnSoundRadius(AssetRef sound) =>
         !sound.IsNone && sound == SndLaserOn ? LaserActivationSoundRadius : base.OwnSoundRadius(sound);
 
-    /// <summary>The host switched the Shocker's shot off (Alternate Mode); drawing, aiming and the laser still work.</summary>
+    /// <summary>The host switched the Shocker's shot off (Alternate Mode). Aim and laser still work.</summary>
     protected bool ShotDisabled => OwnerPC?.HostRules is { ShockerDisabled: true };
 
     protected bool ShockerBlockedByKnockdown => OwnerPC?.IsKnockedDown == true;
@@ -300,9 +294,8 @@ public partial class SWeaponAttaque
     }
 
     /// <summary>
-    /// The server trace (rule 11): world hits shock damageable objects and, through water, every pawn standing in it;
-    /// other actors take the shocker damage; pawns get a zero-damage shocker hit with the pill (the shock rules
-    /// decide what it does).
+    /// The server trace (rule 11). Water shocks every pawn standing in it. Pawns get a zero-damage hit, and the shock
+    /// rules decide the effect.
     /// </summary>
     [Uc("SBase.SWeaponAttaque.TraceFireWithPos", Sha1 = "23efb192317e86c7163951e303cfe46f4794a263")]
     [PortOf("uc:SBase.SWeaponAttaque:TraceFireWithPos", Spec = "spec/equipment/spy-shocker.md#rules")]
@@ -395,9 +388,8 @@ public partial class SWeaponAttaque
     }
 
     /// <summary>
-    /// The ray of one shot (rule 11.1 and 11.2, shared by the server's trace and the owner's prediction): the start
-    /// ahead of the pistol and the spread around its orientation, with the shot's hashed numbers when
-    /// <paramref name="ShotId"/> is set, else FRand.
+    /// The ray of one shot (rules 11.1 and 11.2), shared by server and prediction. Spread is hashed from
+    /// <paramref name="ShotId"/> when set, else FRand.
     /// </summary>
     private FVector ShotRay(FVector Position, FRotator Orientation, float Accuracy, int ShotId, out FVector End)
     {
@@ -409,9 +401,8 @@ public partial class SWeaponAttaque
     }
 
     /// <summary>
-    /// Fire prediction on the owner's client (spec/net/lag-compensation.md): the server's ray with the shot's hashed
-    /// spread, traced here, and the shocker impact it would add (metal, water or plain; on a pawn too) drawn at once.
-    /// Damage, the shock and the water conduction stay with the server, which does not send this impact back.
+    /// Fire prediction on the owner's client (spec/net/lag-compensation.md): draws the shot's impact at once. Damage,
+    /// shock and water conduction stay with the server, which does not send this impact back.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Our design of rl:net.fireprediction; the impact roll is hashed on the client, not the server's FRand")]
     private void PredictTraceFireWithPos(int ShotId, FVector Position, FRotator Orientation, float Accuracy)
@@ -509,10 +500,7 @@ public partial class SWeaponAttaque
         }
     }
 
-    /// <summary>
-    /// The draw clip ends (rule 4): after a draw the aiming clip and stance 2, after a holster the idle clip and
-    /// stance 0; every end allows the next shot at once.
-    /// </summary>
+    /// <summary>The draw or holster clip ends (rule 4): stance 2 or 0. The next shot is allowed at once.</summary>
     [Uc("SBase.SWeaponAttaque.AnimEnd", Sha1 = "611e21b41bff6d83a213b26035f6bc2ad372498c")]
     [PortOf("uc:SBase.SWeaponAttaque:AnimEnd", Spec = "spec/equipment/spy-shocker.md#rules")]
     protected override void AnimEnd(int Channel)

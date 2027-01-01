@@ -5,9 +5,9 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController manning a fixed searchlight (SProjoFixe through SProjoInteraction), written from
-// spec/devices/projector.md. The view is PlayerCalcView's Mirador source; damage is CombatDispatch's
-// UseObjectMirador handler (s_UseObject_Mirador.PawnTakeDamage).
+// Manning a fixed searchlight (SProjoFixe through SProjoInteraction, spec/devices/projector.md). The view is
+// PlayerCalcView's Mirador source. CombatDispatch's UseObjectMirador handles damage
+// (s_UseObject_Mirador.PawnTakeDamage).
 public partial class SPlayerController
 {
     private static readonly Name NAME_s_UseObject_Mirador = new("s_UseObject_Mirador");
@@ -16,10 +16,7 @@ public partial class SPlayerController
     [Provenance(ProvenanceKind.Decoded, "SPlayerController.UseMirador: CollidingActors(class'SProjoInteraction', 500)")]
     public const float MiradorSearchRadius = 500f;
 
-    /// <summary>
-    /// The first projector interaction within 500 uu of the pawn becomes the used object's (its projector); a merc's
-    /// pad-up gadget is put away; the controller mirrors into s_UseObject_Mirador. Nothing happens without one.
-    /// </summary>
+    /// <summary>Uses the first projector within 500 uu. A merc's pad-up gadget is put away.</summary>
     [Uc("SBase.SPlayerController.UseMirador", Sha1 = "7933345e54c30ff639a6c4b7a67e781f931db3ac")]
     [PortOf("uc:SBase.SPlayerController:UseMirador", Spec = "spec/devices/projector.md#manning-it")]
     [Provenance(ProvenanceKind.Estimated, "CollidingActors: colliding actors whose location is within the radius of the pawn, in level order")]
@@ -59,9 +56,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// s_UseObject_Mirador: behind the searchlight (third person, no reticule, laser off, the merc's torch put away),
-    /// steering it with the s_UseObject turn; the torch and laser keys do nothing; the merc can be grabbed, drop
-    /// attacked and elbow shocked; smoke drops him out to his waiting state.
+    /// s_UseObject_Mirador: steering the searchlight in third person, with laser and torch off. The merc can be
+    /// grabbed, drop attacked and elbow shocked. Smoke ends it.
     /// </summary>
     [Uc("SBase.SPlayerController.s_UseObject_Mirador")]
     public class s_UseObject_Mirador : s_UseObject, IGadTorcheSwitch, IGadLaserSwitch, ICanBeDropAttacked, ICanBeElbowShocked,
@@ -107,7 +103,7 @@ public partial class SPlayerController
             self.GotoWaitingState();
         }
 
-        /// <summary>Laser off, grabbable, the merc's torch put away, no reticule, behind view; then the s_UseObject entry.</summary>
+        /// <summary>Laser and torch off, grabbable, no reticule, behind view.</summary>
         [Uc("SBase.SPlayerController.s_UseObject_Mirador.BeginState", Sha1 = "78021b9f6d7a51fd4bc528141debf1f46bee4db5")]
         [PortOf("uc:SBase.SPlayerController:s_UseObject_Mirador.BeginState", Spec = "spec/devices/projector.md#manning-it")]
         public override void BeginState(Actor self)
@@ -128,7 +124,7 @@ public partial class SPlayerController
             base.BeginState(self);
         }
 
-        /// <summary>Not grabbable, the controller levelled to the pawn's yaw, the reticule back unless the laser was on, first person; then the s_UseObject exit.</summary>
+        /// <summary>Undoes BeginState and levels the controller. No reticule if the laser was on.</summary>
         [Uc("SBase.SPlayerController.s_UseObject_Mirador.EndState", Sha1 = "c25d83dd1acc14f6202018fdc4b4a8d7318c1d5c")]
         [PortOf("uc:SBase.SPlayerController:s_UseObject_Mirador.EndState", Spec = "spec/devices/projector.md#manning-it")]
         public override void EndState(Actor self)

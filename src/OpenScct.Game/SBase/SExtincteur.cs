@@ -6,10 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SExtincteur: a wall extinguisher that sprays a cloud for 10 s when shot, makes a HUD noise for every
-/// player and re-arms (spec/devices/extincteur.md). It never breaks.
-/// </summary>
+/// <summary>SBase.SExtincteur: sprays a cloud for 10 s when shot, then re-arms (spec/devices/extincteur.md).</summary>
 public partial class SExtincteur
 {
     public static new readonly StateTable ClassStates = new(Actor.ClassStates, s_Used.Instance, s_Waiting.Instance);
@@ -27,10 +24,7 @@ public partial class SExtincteur
         GotoState(nameof(s_Waiting));
     }
 
-    /// <summary>
-    /// Emitter.Kill on the cloud: it stops emitting and the puffs already out live their lifetime, then the cloud
-    /// actor goes. Views get a Kill notify on the emitter.
-    /// </summary>
+    /// <summary>Emitter.Kill on the cloud: no new puffs, and the cloud goes when the old ones have faded.</summary>
     [UcNative("AEmitter::execKill")]
     [PortOf("nat:Engine.Emitter.Kill", Spec = "spec/devices/extincteur.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "Emitter.Kill replication and the end of the cloud on clients are extincteur.md open question 2")]

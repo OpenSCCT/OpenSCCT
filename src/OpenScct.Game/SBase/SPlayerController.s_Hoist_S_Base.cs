@@ -5,8 +5,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_Hoist_S_Base: the hoist climber's parent (s_Coop_S_Base as it is). Written from
-// spec/movement/coop.md (hoist, climber).
+// State s_Hoist_S_Base: the hoist climber's parent, same as s_Coop_S_Base (spec/movement/coop.md, hoist, climber).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_Hoist_S_Base")]

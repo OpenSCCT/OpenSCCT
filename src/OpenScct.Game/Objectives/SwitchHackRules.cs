@@ -67,13 +67,21 @@ public static class SwitchHackRules
     public static int HackSeconds(SInterrupteur sw) =>
         sw.iHackingTime > 0 ? sw.iHackingTime + SGameInfo.ExtraHackSeconds(sw.Level) : sw.iHackingTime;
 
-    /// <summary><c>s_Hack_Use.Timer</c> (server, rule 13): a living player leaves with the success label.</summary>
+    /// <summary>
+    /// <c>s_Hack_Use.Timer</c> (server, rule 13): a living player leaves with the success label. OpenSCCT: the hack counts
+    /// here. In the original it counts when the owner has answered, a round trip later, and is lost if he moves or is hit.
+    /// </summary>
     [Uc("SBase.SPlayerController.s_Hack_Use.Timer", Sha1 = "069fdbab5825b7a43ec9355daf8403b28f312cfb")]
     [PortOf("uc:SBase.SPlayerController:s_Hack_Use.Timer", Spec = "spec/objectives/switch-hack.md#rules")]
     public static void UseTimer(SPlayerController pc)
     {
-        FindHackableSwitch(pc);
-        if (ObjectiveNatives.IsAlive(pc))
+        if (ObjectiveNatives.IsAlive(pc) && InteractionAuthorization.TakeFinishedHack(pc) is { } entry)
+        {
+            entry.eventPostInteract(pc, K.SubSuccess);
+        }
+
+        // The panel's event may have ended the round or hurt the player.
+        if (ObjectiveNatives.IsAlive(pc) && pc.IsInState(K.s_Hack_Use))
         {
             ObjectiveNatives.MirrorState(pc, K.s_Hack_Leave, K.TriggerHack_Successfull);
         }

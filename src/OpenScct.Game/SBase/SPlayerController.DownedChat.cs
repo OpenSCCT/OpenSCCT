@@ -3,9 +3,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController downed chat (spec/game/voice-chat.md rule 9): while a player lies on the ground, the server
-// keeps up to three enemies near him who hold the voice key as chat partners, and HearPC routes the voice for every
-// change. This is how a merc talks to the spy he is finishing (the spy stays bLyingOnGround through s_TerminatedPawn).
+// The downed chat (spec/game/voice-chat.md rule 9): up to three near enemies who hold the voice key talk with a player
+// on the ground. A merc talks this way to the spy they are finishing (bLyingOnGround through s_TerminatedPawn).
 public partial class SPlayerController
 {
     /// <summary>A state version of <see cref="HearPC"/>.</summary>
@@ -14,7 +13,6 @@ public partial class SPlayerController
         void HearPC(SPlayerController self, SPlayerController PCToTalkWith, bool bHear);
     }
 
-    /// <summary>HearPC through the current state.</summary>
     public void eventHearPC(SPlayerController PCToTalkWith, bool bHear)
     {
         if (StateNode is IHearPC s)
@@ -33,10 +31,7 @@ public partial class SPlayerController
     {
     }
 
-    /// <summary>
-    /// s_Inactive.HearPC: this downed player hears (or stops hearing) the partner, and the partner's own team stops
-    /// (or starts again) hearing the partner.
-    /// </summary>
+    /// <summary>s_Inactive.HearPC: this player hears the partner, whose own team then does not.</summary>
     [Uc("SBase.SPlayerController.s_Inactive.HearPC", Sha1 = "52d05e9174df778c0b0a37efb219ae1ddd1edbce")]
     [PortOf("uc:SBase.SPlayerController:s_Inactive.HearPC", Spec = "spec/game/voice-chat.md#rules")]
     internal void InactiveHearPC(SPlayerController PCToTalkWith, bool bHear)
@@ -57,9 +52,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The downed chat part of the controller's tick (server, pawn bLyingOnGround). A partner is dropped when he is
-    /// farther than fDistToTalkWhenOnGround or lets go of the voice key; an enemy with a pawn who holds the key within
-    /// that range takes the first free slot of the three while this pawn is alive.
+    /// The downed chat (server, pawn bLyingOnGround): enemies holding the voice key within fDistToTalkWhenOnGround take
+    /// the three slots. A partner who moves away or lets go is dropped.
     /// </summary>
     [UcNative("ASPlayerController::Tick", Editor = 0x111f41b0)]
     [Provenance(ProvenanceKind.Decoded, "editor 0x111f1740, called from ASPlayerController::Tick with Role 4 when the pawn is bLyingOnGround")]

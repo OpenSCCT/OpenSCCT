@@ -6,16 +6,10 @@ using OpenScctGame.Play.Session;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// One bound key of a layout: the UE2 key name (IK_ prefix removed), its command line and the English name the list
-/// shows for it (<see cref="BindingLabels"/>: the stock command lines use French aliases such as AliasHaut).
-/// </summary>
+/// <summary>A bound key: UE2 name without IK_, command line and shown name (<see cref="BindingLabels"/>).</summary>
 public sealed record KeyBindingRow(string Key, string Command, string Label);
 
-/// <summary>
-/// The options screen's view of a side's key layout (OpenScctGame.Controls.InputBindings, the original Default_kbd_0/1.ini
-/// plus the player's changes). Options use a staged ActionBindingDraft; older callers can still rebind immediately.
-/// </summary>
+/// <summary>The options' view of a side's key layout (OpenScctGame.Controls.InputBindings).</summary>
 public sealed class KeyBindingsModel
 {
     private OpenScctGame.Controls.InputBindings _bindings;
@@ -35,10 +29,7 @@ public sealed class KeyBindingsModel
     /// <summary>Where the layout came from (an ini path, or "built-in").</summary>
     public string Source => _bindings.Source;
 
-    /// <summary>
-    /// Bound keys except the mouse axes, in the order of the original's key list (bindings it has no row for after,
-    /// by name), then by key.
-    /// </summary>
+    /// <summary>Bound keys without the mouse axes, in the original list's order, others last by name.</summary>
     public List<KeyBindingRow> Rows()
     {
         var rows = new List<KeyBindingRow>();
@@ -63,18 +54,14 @@ public sealed class KeyBindingsModel
         return rows;
     }
 
-    /// <summary>The English name of a binding: GUI.int's key list label for its row, else our English (<see cref="EnglishText"/>).</summary>
+    /// <summary>The English name of a binding (<see cref="BindingLabels"/>).</summary>
     public static string LabelOf(string command) =>
         BindingLabels.Label(command, (section, key) => UiStyle.Assets?.Localize("GUI", section, key, "") is { Length: > 0 } s ? s : null);
 
     /// <summary>
-    /// What a controller button can do on this side: nothing, the menu, each bound key's action (named as the key list
-    /// names it; the action is the key's first command or button).
+    /// What a controller button can do on this side: nothing, the menu, or a bound key's action. Leaves out the other
+    /// team's actions unless <paramref name="otherTeam"/> is set, to name a saved choice.
     /// </summary>
-    /// <remarks>
-    /// Both stock layouts bind the same shared key list, so the other team's actions (<see cref="SpyOnly"/>,
-    /// <see cref="MercOnly"/>) are left out unless <paramref name="otherTeam"/> is set (to name a saved choice).
-    /// </remarks>
     public List<(string Action, string Label)> PadChoices(bool otherTeam = false, PlaySide? forSide = null, string wheelMode = "Gadget")
     {
         PlaySide role = forSide ?? Side;
@@ -83,7 +70,7 @@ public sealed class KeyBindingsModel
             ("", "(nothing)"),
             (ControlActions.PadPrefix + "menu", "Menu"),
         };
-        // The sensitivity clutches are held by the controller itself (rl:input.clutch); the second is the merc's.
+        // The controller itself holds the sensitivity clutches (rl:input.clutch). The second is for mercs only.
         choices.Add((OpenScctGame.Options.PadSettings.ClutchOneAction, "Hold to modify sensitivity"));
         if (role == PlaySide.Merc || otherTeam)
         {
@@ -108,7 +95,7 @@ public sealed class KeyBindingsModel
         foreach (ControlAction action in otherTeam ? ControlActions.All : ControlActions.ForRole(role == PlaySide.Merc, wheelMode))
             if (ControlActions.Direct(action) && seen.Add(ControlActions.PadPrefix + action.Id)) choices.Add((ControlActions.PadPrefix + action.Id, action.Label));
 
-        // Keep legacy choices and their behavior. They activate a whole keyboard binding, not an independent action.
+        // Keep saved choices of the older kind. They press a whole key binding instead of a single action.
         foreach (KeyBindingRow row in otherTeam ? Rows().OrderBy(r => r.Key, StringComparer.OrdinalIgnoreCase) : Enumerable.Empty<KeyBindingRow>())
         {
             if (!otherTeam && (!UsedBy(row.Command, role) || !Layout.Expanded(row.Command).Any(p => ControlActions.ForRole(role == PlaySide.Merc, wheelMode).Any(a => a.Matches(p))))) continue;
@@ -126,10 +113,10 @@ public sealed class KeyBindingsModel
         return choices;
     }
 
-    /// <summary>Key list commands only the spy has (Reloaded's spy-only pad binds, rl:input.padbinds).</summary>
+    /// <summary>Key list commands only spies have (Reloaded's spy-only pad binds, rl:input.padbinds).</summary>
     public static readonly string[] SpyOnly = ["HackComm", "PrevStickyCam", "Btw", "PerformCoopMvt", "ChangeSpeed"];
 
-    /// <summary>Key list commands only the mercenary has (Reloaded's merc-only pad binds, rl:input.padbinds).</summary>
+    /// <summary>Key list commands only mercs have (Reloaded's merc-only pad binds, rl:input.padbinds).</summary>
     public static readonly string[] MercOnly = ["ROF"];
 
     /// <summary>Whether <paramref name="side"/> uses the key list command <paramref name="command"/>.</summary>
@@ -139,15 +126,12 @@ public sealed class KeyBindingsModel
         return Array.FindIndex(other, c => string.Equals(c, command.Trim(), StringComparison.OrdinalIgnoreCase)) < 0;
     }
 
-    /// <summary>The command bound to <paramref name="key"/>, or null.</summary>
     public string? CommandOf(string key) => Layout.Bindings.TryGetValue(key, out string? c) ? c : null;
 
     /// <summary>The UE2 key name of a key or mouse button press, or null.</summary>
     public static string? KeyOf(InputEvent e) => OpenScctGame.Controls.GodotKeys.ToIk(e);
 
-    /// <summary>Moves the command of <paramref name="oldKey"/> to <paramref name="newKey"/>. When
-    /// <paramref name="newKey"/> already had a command, the two keys swap, so no command loses its key (and its row);
-    /// otherwise <paramref name="oldKey"/> is cleared.</summary>
+    /// <summary>Moves a command to another key. If that key had a command the two swap.</summary>
     public void Rebind(string oldKey, string newKey)
     {
         ArgumentException.ThrowIfNullOrEmpty(oldKey);

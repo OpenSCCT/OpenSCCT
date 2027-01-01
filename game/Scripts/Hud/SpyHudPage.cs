@@ -5,11 +5,7 @@ using OpenScctGame.Hud.Magma;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>
-/// P_HudATT, the spy's page (docs/HUD.md): health and energy gauges, radar, objectives count, countdown and alarm
-/// boxes, gadget box, time limit, message areas, the sneak icon, the throw charge, the Speak/Hack prompt, the coop
-/// icons, the tutorial message and the connected players.
-/// </summary>
+/// <summary>P_HudATT, the spy's page (docs/HUD.md).</summary>
 public sealed class SpyHudPage : HudPage
 {
     public const string PageName = "P_HudATT";
@@ -17,7 +13,7 @@ public sealed class SpyHudPage : HudPage
     private static readonly string[] CoopAreas = ["Coop1", "Coop2", "Coop3", "Coop4"];
 
     private static readonly Color LowEnergyTint = new(1f, 182f / 255f, 68f / 255f, 1f);
-    // Remove the fill's authored blue before applying amber; multiplying keeps its animated alpha intact.
+    // Divides the fill's blue out before the amber. Multiplying keeps its animated alpha.
     private static readonly Color LowEnergyFillTint = new(255f / 45f, 182f / 149f, 68f / 210f, 1f);
 
     private readonly HudRadar? _radar;
@@ -30,7 +26,7 @@ public sealed class SpyHudPage : HudPage
             _radar = new HudRadar(radar, merc: false);
         }
 
-        // Console-only button art of the prompt is hidden by the spy init.
+        // Hide the prompt's console button art.
         if (Area("Speak") is { } speak)
         {
             foreach (string element in new[] { "Element1", "Element2", "Element3", "Element4" })
@@ -59,7 +55,7 @@ public sealed class SpyHudPage : HudPage
         _radar?.Update(s);
         DriveCoop(s);
 
-        // The sneak icon fades in while not running fast; the game rewinds it to its invisible first frame otherwise.
+        // The sneak icon fades in when the player is not running fast.
         SetShown(Area("Spy_Speed"), s.HasPawn && !s.FastSpeed);
 
         MagmaNode? speak = Area("Speak");
@@ -69,7 +65,7 @@ public sealed class SpyHudPage : HudPage
         HideAll("StickyCamInteraction", "GameInvite");
     }
 
-    /// <summary>Energie: shown below maximum energy or throughout cloak activation and its fade.</summary>
+    /// <summary>Shows the energy below its maximum and while the cloak is on or fading.</summary>
     private void DriveEnergy(HudSnapshot s)
     {
         MagmaNode? energy = Area("Energie");
@@ -86,10 +82,7 @@ public sealed class SpyHudPage : HudPage
         }
     }
 
-    /// <summary>
-    /// Coop icons (spec/hud/counters-and-prompts.md rules 4 to 6): one of Move_coop..4 plays from frame 0 when it
-    /// appears, its console button art hidden; the others hide.
-    /// </summary>
+    /// <summary>Coop icons (spec/hud/counters-and-prompts.md rules 4 to 6), from frame 0 on appearing.</summary>
     private void DriveCoop(HudSnapshot s)
     {
         MagmaNode? coop = Area("Coop");
@@ -129,20 +122,26 @@ public sealed class SpyHudPage : HudPage
 
         DrawModem(s.Modem, anchor);
 
-        if (s.Gadget is not { MineHackPercent: > 0 } gadget) return;
-        ExtraText("MineHack/Label", "Hacking mine", new Rect4(260f, 271f, 380f, 286f), anchor,
-            MagmaAlign.Center, HudK.SpyColour);
-        ProgressBar("MineHack", new Vector2(276f, 289f), 88f, gadget.MineHackPercent / 100f, anchor, HudK.SpyColour);
+        if (s.Gadget is { } gadget) DrawMineHack(gadget, anchor);
     }
 
-    /// <summary>
-    /// The key that starts the hack, or its progress, with three signal bars: the nearer, the more, and the faster.
-    /// </summary>
+    /// <summary>The progress of a mine hack, or how to start one while a mine is in reach.</summary>
+    private void DrawMineHack(HudGadget gadget, MagmaAnchor anchor)
+    {
+        bool running = gadget.MineHackPercent > 0;
+        if (!running && !gadget.MineInReach) return;
+        string use = KeyName("AltFire", "RightMouse");
+        string text = running ? "Hacking mine" : use.Length > 0 ? $"Hold {use} - Hack mine" : "Hack mine";
+        ExtraText("MineHack/Label", text, new Rect4(160f, 271f, 480f, 286f), anchor, MagmaAlign.Center, HudK.SpyColour);
+        if (running) ProgressBar("MineHack", new Vector2(276f, 289f), 88f, gadget.MineHackPercent / 100f, anchor, HudK.SpyColour);
+    }
+
+    /// <summary>The key that starts a hack or its progress, with three signal bars. A nearer spy has more.</summary>
     [Provenance(ProvenanceKind.Decoded, "Double Agent shows \"Hack\" (HUD_text HUD_INTERACTION_HACK), a progress strip and one signal bar for each zone")]
     [Provenance(ProvenanceKind.Estimated, "Double Agent draws strip and bars on the unit in the spy's hand. Here they stand on the HUD")]
     private void DrawRemoteHack(HudRemoteHack hack, MagmaAnchor anchor)
     {
-        string use = Options.KeyName is { } name ? name("bUsing") ?? "" : Assets.KeyDisplayName("Shift");
+        string use = KeyName("bUsing", "Shift");
         string text = !hack.Running ? (use.Length > 0 ? use + " - Hack" : "Hack") :
             hack.Percent >= 0 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Hacking {hack.Percent}%") : "Hacking";
         ExtraText("RemoteHack/Label", text, new Rect4(240f, 386f, 400f, 401f), anchor, MagmaAlign.Center, HudK.SpyColour);
@@ -158,7 +157,7 @@ public sealed class SpyHudPage : HudPage
         }
     }
 
-    /// <summary>At a PS2 bomb target: how to select the modem, how to place it, or where to stand for it.</summary>
+    /// <summary>At a PS2 bomb target: how to select the modem, how to place it or where to stand.</summary>
     private void DrawModem(Ps2ModemStep step, MagmaAnchor anchor)
     {
         string text = step switch
@@ -169,19 +168,19 @@ public sealed class SpyHudPage : HudPage
             Ps2ModemStep.Fetch => "Take another modem at an ammo crate",
             _ => "",
         };
-        // Above the line of the hack from a distance.
+        // Above the remote hack's line.
         ExtraText("Modem/Label", text, new Rect4(160f, 368f, 480f, 383f), anchor, MagmaAlign.Center, HudK.SpyColour);
 
         string Bound(string command, string stockKey)
         {
-            string key = Options.PadName?.Invoke(command) ?? (Options.KeyName is { } name ? name(command) ?? "" : Assets.KeyDisplayName(stockKey));
+            string key = KeyName(command, stockKey);
             return key.Length > 0 ? key + " - " : "";
         }
     }
 
     protected override void DrawExtras(HudSnapshot s)
     {
-        // Above the gadget box (462, 369), right anchored like it.
+        // Above the gadget box (462, 369).
         ExtraText("Vision/Name", s.VisionName, new Rect4(462f, 350f, 591f, 366f), MagmaAnchor.Right, MagmaAlign.Center,
             HudK.SpyColour);
     }

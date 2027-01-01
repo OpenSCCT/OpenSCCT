@@ -5,7 +5,7 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Share in the "In the light" look (docs/MENUS.md): a press on a profile picks it or leaves it out.</summary>
+/// <summary>Share in the "In the light" look (docs/MENUS.md). Pressing a profile selects or deselects it.</summary>
 public partial class BotShareDialog
 {
     private readonly HashSet<SavedBotProfile> _picked = [];

@@ -12,10 +12,7 @@ using Vector2 = Godot.Vector2;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// Alternate rules in the "In the light" look (docs/MENUS.md): each side's abilities and gadgets as rows that are on or off,
-/// and what holds for both sides under them. Everyone but the host reads them.
-/// </summary>
+/// <summary>Alternate rules in the "In the light" look (docs/MENUS.md). Only the host can change them.</summary>
 public partial class AlternateModePanel
 {
     private readonly List<(LightOptionRow Row, Func<bool> On, Func<string>? Note)> _lightRows = [];
@@ -51,7 +48,7 @@ public partial class AlternateModePanel
             + "Keys: Options, under each role's bindings, Toggle cinematic free camera and Toggle HUD visibility.");
         cinematic.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         shared.AddChild(cinematic);
-        // Under each other: three beside one another leave no room for their words at 800 x 600.
+        // In a column: three in a row leave no room for their text at 800 x 600.
         var times = new VBoxContainer { Name = "Times", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         shared.AddChild(times);
         _lightHack = Stepper("HackTime", by => _rules with { ExtraHackSeconds = (byte)Math.Clamp(_rules.ExtraHackSeconds + by, 0, USPersistentData.MaxExtraHackSeconds) });
@@ -78,7 +75,7 @@ public partial class AlternateModePanel
             {
                 side.AddThemeConstantOverride("separation", compact ? 3 : 6);
                 var parts = side.GetNode<BoxContainer>("Parts");
-                // Abilities and gadgets stand beside each other where the window is wide enough for four columns.
+                // Side by side only where the window is wide enough for four columns.
                 parts.Vertical = compact;
                 parts.AddThemeConstantOverride("separation", compact ? 6 : 14);
                 foreach (VBoxContainer part in parts.GetChildren().OfType<VBoxContainer>()) part.AddThemeConstantOverride("separation", compact ? 3 : 5);
@@ -194,7 +191,7 @@ public partial class AlternateModePanel
         return stepper;
     }
 
-    /// <summary>Only to be read.</summary>
+    /// <summary>Makes a button read only.</summary>
     private static void Still(LightButton button)
     {
         button.FocusMode = FocusModeEnum.None;
@@ -204,7 +201,7 @@ public partial class AlternateModePanel
 
     private void RefreshLight()
     {
-        // While the rows are being made.
+        // Called while the rows are still being made.
         if (_lightHack is null || _lightKnockout is null) return;
         foreach ((LightOptionRow row, Func<bool> on, Func<string>? note) in _lightRows) row.Set(row.Caption, LightRules.OnOff(on()), note?.Invoke() ?? string.Empty, quiet: !on());
         for (int team = 0; team < 2; team++)
@@ -219,7 +216,7 @@ public partial class AlternateModePanel
         _lightKnockout.Set("Knock-out time", string.Create(CultureInfo.InvariantCulture, $"{_rules.KnockoutSeconds} s"));
     }
 
-    /// <summary>The original's captions have a capital on every word.</summary>
+    /// <summary>Changes the original's Title Case captions to sentence case.</summary>
     private static string Sentence(string caption) =>
         string.Join(' ', caption.Split(' ').Select((word, i) => i == 0 || word.All(char.IsUpper) ? word : word.ToLowerInvariant()));
 }

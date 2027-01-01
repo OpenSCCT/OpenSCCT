@@ -5,18 +5,15 @@ using OpenScct.Provenance;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Where the players are now, for the strategic map: the local player (null without a pawn) and his team mates.</summary>
+/// <summary>The positions of the local player (null without a pawn) and the team mates.</summary>
 public readonly record struct StrategicMapLive(StrategicMapPosition? You, IReadOnlyList<StrategicMapPosition> Mates)
 {
     public static readonly StrategicMapLive Nobody = new(null, Array.Empty<StrategicMapPosition>());
 }
 
 /// <summary>
-/// The Strategic map page (<c>GUI.StrategicMap</c>, spec/hud/strategic-map.md; docs/MENUS.md): the shown floor's
-/// picture with the "you are here" marker and team mates blinking every half second, Up and Down for maps
-/// with more than one floor, the map's legend beside it, and Back. In a match the In-Game Menu (or the
-/// DisplayStrategicMap key) opens it with <see cref="Live"/> set; the Lobby Room opens it without, as a plain map
-/// overview. A map with no floors, or whose pictures are not converted yet, shows the page with "No map picture".
+/// The Strategic map page (<c>GUI.StrategicMap</c>, spec/hud/strategic-map.md; docs/MENUS.md). In a match
+/// <see cref="Live"/> is set and the players show. From the Lobby Room it is a plain overview.
 /// </summary>
 public partial class StrategicMapScreen : MenuPage
 {
@@ -38,15 +35,15 @@ public partial class StrategicMapScreen : MenuPage
         _model = new StrategicMapModel(data ?? StrategicMapData.Empty);
     }
 
-    /// <summary>Where the players are now (asked every half second); null in the lobby, where no marker is drawn.</summary>
+    /// <summary>The current positions, asked every half second. Null in the lobby, which has no markers.</summary>
     public Func<StrategicMapLive>? Live { get; init; }
 
-    /// <summary>The page closes itself on Escape and the right mouse button (the lobby); in a match the menu's keys do it.</summary>
+    /// <summary>Whether Escape and the right mouse button close the page. In a match the menu does that.</summary>
     public bool OwnKeys { get; init; }
 
     public StrategicMapModel Model => _model;
 
-    /// <summary>Back was pressed (or, with <see cref="OwnKeys"/>, Escape).</summary>
+    /// <summary>Raised by Back and, with <see cref="OwnKeys"/>, by Escape.</summary>
     public event Action? Closed;
 
     [PortOf("def:GUI.StrategicMap", Spec = "spec/hud/strategic-map.md#rules")]
@@ -93,7 +90,7 @@ public partial class StrategicMapScreen : MenuPage
 
     private void Close() => Closed?.Invoke();
 
-    /// <summary>The live positions, never failing: a page without a source, or a source that throws, shows no markers.</summary>
+    /// <summary>The live positions. Without a source, or when it throws, there are no markers.</summary>
     private StrategicMapLive Now()
     {
         if (Live is null)
@@ -118,11 +115,7 @@ public partial class StrategicMapScreen : MenuPage
     }
 }
 
-/// <summary>
-/// The map picture of a <see cref="StrategicMapModel"/> with its markers. The original look draws the original's
-/// markers (Menu_PC YouAreHereTexPC and ButtonWhite, turned to the player's yaw); the modern look draws its own
-/// (a view cone and a dot) in the same colours.
-/// </summary>
+/// <summary>The map's markers: a view cone for the player and dots for team mates.</summary>
 public partial class StrategicMapView : Control
 {
     // GUI.StrategicMap defaults: the picture is 256 units square, the "you are here" marker 20 and a mate 32.
@@ -135,7 +128,7 @@ public partial class StrategicMapView : Control
 
     private readonly StrategicMapModel _model;
 
-    /// <summary>Draws only the markers, for the light look: the picture lies under it (<see cref="LightPlan"/>).</summary>
+    /// <summary>Draws only the markers, for the light look, where <see cref="LightPlan"/> draws the picture.</summary>
     public bool Light { get; init; }
 
     /// <summary>The team mates' colour in the light look.</summary>
@@ -192,7 +185,7 @@ public partial class StrategicMapView : Control
             if (place.Floor == _model.FloorIndex && place.U is >= 0f and <= 1f && place.V is >= 0f and <= 1f)
                 LightPlan.DrawNumber(this, new Vector2(place.U, place.V) * Size, place.Number, Mathf.Max(13, (int)(Size.X / 22f)));
 
-        // A dark edge keeps the markers readable on light rooms. They blink as the original's do.
+        // A dark edge keeps the markers readable on light rooms. They blink as in the original.
         float unit = Size.X / PictureUnits, blink = _model.Bright ? 1f : 0.65f;
         foreach (StrategicMapMarker? mate in _model.Mates)
         {
@@ -231,7 +224,7 @@ public partial class StrategicMapView : Control
     {
         Vector2 at = inner.Position + new Vector2(m.U, m.V) * inner.Size;
         DrawSetTransform(at, m.Angle, Vector2.One);
-        // A dot with a view cone opening the way the player faces (0: right).
+        // A dot with a view cone in the player's facing direction (0: right).
         float r = size * 0.5f;
         DrawColoredPolygon([new Vector2(0f, 0f), new Vector2(r * 1.6f, -r * 0.9f), new Vector2(r * 1.6f, r * 0.9f)], colour with { A = colour.A * 0.45f });
         DrawCircle(Vector2.Zero, r * 0.45f, colour);

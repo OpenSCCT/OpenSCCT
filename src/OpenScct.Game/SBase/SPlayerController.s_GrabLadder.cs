@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_GrabLadder: the grab clip at the foot of a ladder (both teams). Written from
-// spec/movement/ladder.md (grab).
+// State s_GrabLadder: the grab clip at the foot of a ladder, for both teams (spec/movement/ladder.md, grab).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_GrabLadder")]
@@ -20,7 +19,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>A merc on the controlling side takes the head camera and puts his weapon away.</summary>
+        /// <summary>A merc on the controlling side takes the head camera and puts the weapon away.</summary>
         [Uc("SBase.SPlayerController.s_GrabLadder.BeginState", Sha1 = "856cd71c3fe6a1bb4c9a6eb5b9614cfbcd91c6bf")]
         [PortOf("uc:SBase.SPlayerController:s_GrabLadder.BeginState", Spec = "spec/movement/ladder.md#grab-s_grabladder")]
         public override void BeginState(Actor self)
@@ -56,7 +55,7 @@ public partial class SPlayerController
             pc.m_LastSpecialMoveTime = pc.Level.TimeSeconds;
         }
 
-        /// <summary>Standing up, no crouch latch; the spy's free view, the merc's head view; the approach move (0, 20, 0).</summary>
+        /// <summary>Stands up, turns the free view (spy) or head view (merc) and makes the approach move.</summary>
         [Uc("SBase.SPlayerController.s_GrabLadder.PlayerMove", Sha1 = "0ad30f2c754e304f3bbc6e2b4d94904b2dda813c")]
         [PortOf("uc:SBase.SPlayerController:s_GrabLadder.PlayerMove", Spec = "spec/movement/ladder.md#grab-s_grabladder")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)

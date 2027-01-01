@@ -459,12 +459,12 @@ Rows, captions and ranges are the page's (spec rules 1 to 9):
 | Bots | Off, Per Side, Fill Slots, Custom teams | Custom teams offers separate exact bot counts; humans take priority when slots fill |
 | Spy bots / Mercenary bots | 0 to 24 | Custom teams only; total player slots still apply; 0 means no bots on that team; Spy bots is hidden in Merc Deathmatch |
 | Customize bots | | opens the page of the same name ([below](#customize-bots)) |
-| Revenge | | two games, sides swapped for the second; hides Games in a Row |
+| Revenge | | two games, sides swapped for the second; hides Games in a Row. Hidden in Merc Deathmatch, which has no sides |
 | Random Map | | after the series, the next map is drawn at random (never the same one twice in a row). It turns the map playlist off |
 | Keep my rules on a new map | on | [below](#keep-my-rules-and-the-map-playlist) |
 | Map playlist | off | [below](#keep-my-rules-and-the-map-playlist) |
 | Voice in Lobby | on | players talk in the lobby |
-| Auto balance | off | Game_Settings' row (hidden and always on in the original): a joiner asking for the bigger side goes to the smaller one, and nobody may switch to a side that would then be two people ahead |
+| Auto balance | off | Game_Settings' row (hidden and always on in the original): a joiner asking for the bigger side goes to the smaller one, and nobody may switch to a side that would then be two people ahead. Hidden in Merc Deathmatch |
 | Alternate | off | Alternate Mode; "Alternate rules" under Match Configuration opens its page (below) |
 | Games in a Row | 1 to 10 | |
 | Game Length (min) | 0 to 20, 0 is "Inf." | |
@@ -559,7 +559,7 @@ Six more OpenSCCT additions, all at the original's behaviour until the host chan
   and the Loadout page says that the cloak is off in this match.
 - **Remote hacking** (spies, off): on, spies hack computers and panels from up to 12 metres, as in *Double Agent*. They aim,
   press Use and must keep the target in sight. Computers can no longer be used by hand. [REMOTE-HACKING.md](REMOTE-HACKING.md)
-  has the rules.
+  has the rules. The spies' Loadout page says how to use it.
 - **Guns** (mercenaries, all on): one switch for each of the three main guns. The Loadout page shows a gun that is off as
   "Off in this match" and does not take it. A merc whose saved gun is off carries the FN2000, or the first gun that is on
   when the FN2000 is off too. The saved choice stays for other matches. The server gives the same replacement whatever a
@@ -755,7 +755,7 @@ without markers.
 Reloaded's voice page, with the rows the rewrite has: Device (the system's default or a named microphone), Enable voice
 chat, Voice Chat Volume, Buffering (jitter frames 1 to 12), Mute microphone, Microphone Volume, the microphone level
 bar with transmitting or silent, Activation threshold, Release time, Push to talk with the bound keys (Caps Lock, team
-Y, mute F8), and Test my microphone (three seconds through gain, gate, Opus, a relay and the jitter buffer, then played
+Y, mute M), and Test my microphone (three seconds through gain, gate, Opus, a relay and the jitter buffer, then played
 back). Settings keys are Reloaded's (`voice_push_to_talk`, `voice_activation_threshold`, `voice_activation_hold_ms`,
 `voice_input_gain`, `voice_output_volume`, `voice_jitter_frames`, `voice_muted`, `voice_input_device`,
 `voice_auto_gain`, `voice_noise_suppression`, `voice_noise_suppression_level`, `voice_echo_cancellation`) plus

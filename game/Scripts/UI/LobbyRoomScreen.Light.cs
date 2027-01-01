@@ -11,12 +11,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Lobby Room of the "In the light" look (docs/MENUS.md): both sides with a row for each player, the map with what the
-/// player's side has to do on it, the chat, and one line that says what the lobby waits for beside the large button. A
-/// player's row opens the voice volume and the host's actions in the chat's place. The session, its rules and the match
-/// settings are the Lobby Room's own.
-/// </summary>
+/// <summary>The Lobby Room, "In the light" (docs/MENUS.md). LobbyRoomScreen.cs has the session and rules.</summary>
 public partial class LobbyRoomScreen
 {
     private enum SideView { Chat, Player, Watching }
@@ -26,7 +21,7 @@ public partial class LobbyRoomScreen
     private SideView _view;
     private int _chosenPlayer = -1;
     private string? _backdropMap;
-    private (string Map, EGameMode Mode, HudSide? Side)? _jobOf;
+    private (string Map, EGameMode Mode, int Kills, HudSide? Side)? _jobOf;
     private Control? _lastFocus;
     private ConfirmBox? _question;
 
@@ -48,7 +43,6 @@ public partial class LobbyRoomScreen
     private readonly Dictionary<int, LightLobbyRow> _lightRows = [];
     private readonly List<(Label Cap, string Keyboard, string Pad, Label Text)> _keys = [];
 
-    /// <summary>A side's column: its name, who is on it, and the way in.</summary>
     private sealed record LightTeam(VBoxContainer Column, Label Title, Label Count, Label Nobody, LightScroll Scroll, VBoxContainer Rows, LightButton Join);
 
     private void BuildLightRoom()
@@ -59,7 +53,7 @@ public partial class LobbyRoomScreen
         _ground = new Control { Name = "Ground", MouseFilter = MouseFilterEnum.Ignore };
         _ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         PageCanvas.AddChild(_ground);
-        // The panels need an even ground from edge to edge.
+        // An even background for the panels.
         var shade = new ColorRect { Name = "Shade", Color = UiLight.Ink with { A = 0.6f }, MouseFilter = MouseFilterEnum.Ignore };
         shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         PageCanvas.AddChild(shade);
@@ -117,7 +111,7 @@ public partial class LobbyRoomScreen
 
     private void BuildSides(IOnlineLobbySession session)
     {
-        // A plain control takes no size from its content, so the lists follow the window down again.
+        // A plain Control ignores its content's size. The lists can shrink with the window.
         _sidesRoom = new Control { Name = "Sides", SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
         _lightLeft!.AddChild(_sidesRoom);
         _sides = new HBoxContainer { Name = "Columns" };
@@ -150,7 +144,7 @@ public partial class LobbyRoomScreen
             column.AddChild(nobody);
             var rows = new VBoxContainer { Name = "Players", SizeFlagsHorizontal = SizeFlags.ExpandFill };
             rows.AddThemeConstantOverride("separation", 6);
-            // As tall as its rows while there is room, so the button stands right under the last one.
+            // Only as tall as its rows. The button is right under the last one.
             var scroll = new LightScroll(name + "Scroll", rows) { SizeFlagsVertical = SizeFlags.Fill };
             column.AddChild(scroll);
             var button = new LightButton(joinName, () => session.SetSide(side), UiLight.Ink with { A = 0.7f }) { Text = join };
@@ -169,7 +163,7 @@ public partial class LobbyRoomScreen
         return row;
     }
 
-    /// <summary>A player's row leads to what can be done there: the own one to the loadout, a bot's to the bots.</summary>
+    /// <summary>Pressing a player's row: the own one opens the loadout, a bot's opens the bots.</summary>
     private void PressPlayer(int id)
     {
         if (Session?.Members.FirstOrDefault(m => m.Id == id) is not { } p) return;
@@ -259,16 +253,18 @@ public partial class LobbyRoomScreen
         _jobText.AddChild(_lastMatch);
     }
 
-    /// <summary>The map's words for the player's side. The Briefing has them in full with the plan.</summary>
+    /// <summary>Shows the map's text for the player's side. The Briefing has the full text.</summary>
     private void ShowJob(IOnlineLobbySession s, HudSide? side)
     {
-        (string, EGameMode, HudSide?) now = (s.Setup.Map, s.Setup.Mode, side);
+        (string, EGameMode, int, HudSide?) now = (s.Setup.Map, s.Setup.Mode, s.Setup.ScoreLimit, side);
         if (_jobOf != now)
         {
             _jobOf = now;
-            string words = side is null ? string.Empty : BriefingPages.For(s.MapSettings(s.Setup.Map), s.Setup.Mode, side == HudSide.Spy).Objective;
+            // The map only has the words of the team Deathmatch for a free-for-all.
+            bool mapWords = side is not null && s.Setup.Mode != EGameMode.GM_MercDeathMatch;
+            string words = !mapWords ? string.Empty : BriefingPages.For(s.MapSettings(s.Setup.Map), s.Setup.Mode, side == HudSide.Spy).Objective;
             _jobTitle!.Text = side is null ? "What this match is about" : "Your job on this map";
-            _jobWords!.Text = words.Length > 0 ? words.Replace('\n', ' ') : LobbyPresentation.Objective(s.Setup.Mode);
+            _jobWords!.Text = words.Length > 0 ? words.Replace('\n', ' ') : LobbyPresentation.Objective(s.Setup);
             _jobWords.TooltipText = _jobWords.Text;
         }
 
@@ -321,7 +317,7 @@ public partial class LobbyRoomScreen
         _playerName.AutowrapMode = _playerNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _playerName.MaxLinesVisible = 2;
         _playerName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        // A low window scrolls the actions, not the page.
+        // In a low window the actions scroll, not the page.
         _actions = new VBoxContainer { Name = "Actions", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _actions.AddThemeConstantOverride("separation", 8);
         _playerView.AddChild(new LightScroll("ActionsScroll", _actions));
@@ -384,7 +380,7 @@ public partial class LobbyRoomScreen
         else if (view == SideView.Watching) _closeWatchers!.GrabFocus();
     }
 
-    /// <summary>Back to the chat, with the focus where the player came from.</summary>
+    /// <summary>Goes back to the chat and restores the focus.</summary>
     private void CloseSide()
     {
         Control? from = _view == SideView.Player ? _lightRows.GetValueOrDefault(_chosenPlayer) : _watchList;
@@ -551,7 +547,7 @@ public partial class LobbyRoomScreen
             team.Join.Visible = local?.Side != side && !(mercsOnly && side == HudSide.Spy);
         }
 
-        // Who is ready has to take that back first. The host never is.
+        // A ready player must take that back before changing sides. The host is never ready.
         bool locked = local is null || (local.Ready && !control) || s.Launching;
         _joinSpiesButton!.Disabled = JoinMercButton!.Disabled = locked;
         SwitchTeamButton = local?.Side == HudSide.Spy ? JoinMercButton : _joinSpiesButton;
@@ -602,7 +598,7 @@ public partial class LobbyRoomScreen
     {
         var placed = new Dictionary<VBoxContainer, int> { [_spyTeam!.Rows] = 0, [_mercTeam!.Rows] = 0, [_watchers!] = 0 };
         var seen = new HashSet<int>();
-        // People above bots, each group in the server's order.
+        // People before bots, each in the server's order.
         foreach (OnlineLobbyPlayer p in members.OrderBy(p => p.IsBot))
         {
             seen.Add(p.Id);
@@ -620,7 +616,7 @@ public partial class LobbyRoomScreen
             row.Wear(p.Side is null ? null : p.Side == HudSide.Merc);
             row.Set(RowText(s, p));
             bool leads = p.IsLocal ? p.Side is not null : !p.IsBot || (s.CanControl && s.BotLineup is not null);
-            // The match settings hold the focus of everything under them back while they are open.
+            // While the match settings are open, they keep the focus from everything under them.
             FocusModeEnum focus = leads ? FocusModeEnum.All : FocusModeEnum.None;
             if (_settingsPanel is { Visible: true })
             {
@@ -703,7 +699,7 @@ public partial class LobbyRoomScreen
             }
 
             foreach (LightButton button in new[] { (LightButton)EquipmentButton!, (LightButton)ArmouryButton! }) Size(button, compact ? 36f : medium ? 42f : 56f, 6f, compact ? 14 : medium ? 17 : 19);
-            // The smallest windows keep the words and leave the picture out. Match rules has the maps there.
+            // The smallest windows leave the picture out. Match rules shows the maps there.
             _pickMap!.Visible = !compact;
             _pickMap.CustomMinimumSize = new Vector2(medium ? 232f : 340f, medium ? 132f : 200f);
             _mapCaption!.AddThemeFontSizeOverride("font_size", medium ? 15 : 17);
@@ -725,7 +721,7 @@ public partial class LobbyRoomScreen
             foreach (LightButton button in new[] { _closePlayer!, _closeWatchers! }) Size(button, compact ? 36f : 46f, 6f, compact ? 15 : 17);
             _statusLine!.AddThemeFontSizeOverride("font_size", compact ? 15 : medium ? 18 : 21);
             _statusLine.AddThemeConstantOverride("line_spacing", -3);
-            // Room for its two lines: a line that may be cut only asks for one.
+            // Reserve two lines: a label that may be cut only asks for one.
             _statusLine.CustomMinimumSize = new Vector2(0f, compact ? 42f : medium ? 50f : 60f);
             float tall = compact ? 44f : medium ? 54f : 68f;
             foreach (LightButton button in new[] { (LightButton)_mapFetchButton!, (LightButton)LeaveButton!, (LightButton)StartButton! }) Size(button, tall, compact ? 12f : 26f, compact ? 15 : 19);
@@ -737,7 +733,7 @@ public partial class LobbyRoomScreen
             FitRows();
         }
 
-        // The lists take what the sides leave, and no more than their rows need.
+        // The lists take the space the sides leave but no more than their rows need.
         if (_sides!.Position != Vector2.Zero || _sides.Size != _sidesRoom!.Size)
         {
             _sides.Position = Vector2.Zero;
@@ -765,7 +761,7 @@ public partial class LobbyRoomScreen
         foreach (LightLobbyRow row in _lightRows.Values) FitRow(row);
     }
 
-    /// <summary>More than two players on a side get lower rows.</summary>
+    /// <summary>Lowers the rows when a side has more than two players.</summary>
     private void FitRow(LightLobbyRow row)
     {
         bool dense = Math.Max(_spyTeam!.Rows.GetChildCount(), _mercTeam!.Rows.GetChildCount()) > 2;
@@ -790,17 +786,14 @@ public partial class LobbyRoomScreen
             cap.Visible = text.Visible = key.Length > 0;
         }
 
-        // The arrow keys must not reach this page under another one. Match rules holds its focus back itself.
+        // Arrow keys must not reach this page under another one. Match rules blocks the focus itself.
         FocusBehaviorRecursiveEnum reach = (_settingsPanel is not { Visible: true } && Covered()) || LightWindow.IsOver(this) ? FocusBehaviorRecursiveEnum.Disabled : FocusBehaviorRecursiveEnum.Inherited;
         if (PageCanvas.FocusBehaviorRecursive != reach) PageCanvas.FocusBehaviorRecursive = reach;
         ProcessLightRules();
         KeepLightFocus();
     }
 
-    /// <summary>
-    /// A change can hide the item in use, and a page that closes over this one leaves nothing in use. The last item takes
-    /// over, else the large button.
-    /// </summary>
+    /// <summary>Restores a lost focus to the last item, else the large button.</summary>
     private void KeepLightFocus()
     {
         if (GetViewport().GuiGetFocusOwner() is { } focus)
@@ -814,11 +807,11 @@ public partial class LobbyRoomScreen
         else MainButton!.GrabFocus();
     }
 
-    /// <summary>A question or another page lies over this one.</summary>
+    /// <summary>Whether a question or another page is over this one.</summary>
     private bool Covered() => _settingsPanel is { Visible: true } || GetChildren().Any(c => c != PageCanvas && c != _settingsCanvas && !c.IsQueuedForDeletion() &&
         c is Control { Visible: true } or CanvasLayer { Visible: true } or Window { Visible: true });
 
-    /// <summary>Tab and Shift+Tab go from group to group: the arrows walk inside one.</summary>
+    /// <summary>Tab and Shift+Tab move between groups. The arrows move inside one.</summary>
     public override void _Input(InputEvent @event)
     {
         _padInUse = LightTopBar.FromPad(@event, _padInUse);
@@ -844,7 +837,7 @@ public partial class LobbyRoomScreen
             .FirstOrDefault(b => b.IsVisibleInTree() && b.FocusMode == FocusModeEnum.All);
     }
 
-    /// <summary>The page's own keys. A text field that is being typed in takes them first.</summary>
+    /// <summary>The page's own keys. A focused text field takes them first.</summary>
     private void LightKey(InputEvent e)
     {
         if (!IsVisibleInTree() || IsQueuedForDeletion() || Covered() || e is not InputEventKey { Pressed: true, Echo: false } key ||

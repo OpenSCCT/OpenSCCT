@@ -7,10 +7,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// Bot profiles in the "In the light" look (docs/MENUS.md): the saved bots at the left, the chosen one's settings in the
-/// middle and the bot at the right.
-/// </summary>
+/// <summary>Bot profiles in the "In the light" look (docs/MENUS.md).</summary>
 public partial class BotLibraryPanel
 {
     private readonly List<LightOptionRow> _lightRows = [];
@@ -115,7 +112,7 @@ public partial class BotLibraryPanel
             _rows[profile.Title] = row;
         }
 
-        // The spies' rows, then the other side's heading and rows.
+        // Hide the heading of a side without profiles.
         _spyTitle!.Visible = spies > 0;
         _mercTitle!.Visible = profiles.Count > spies;
         for (int i = 0; i < _lightRows.Count; i++) _lightList!.MoveChild(_lightRows[i], i + (i < spies ? 1 : 2));
@@ -134,7 +131,7 @@ public partial class BotLibraryPanel
         _light.Heading = selected.Title;
         _light.Refresh();
         _showing = false;
-        // A row that was in use may be another profile's now.
+        // The focused row may show another profile now.
         if (listed) LightRow()?.GrabFocus();
     }
 

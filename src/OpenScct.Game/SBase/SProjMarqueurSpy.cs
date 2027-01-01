@@ -7,9 +7,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SProjMarqueurSpy: the spy bullet's wall marker (spec/equipment/spy-bullet.md rules 6 to 10). For
-/// TempsMarqueur seconds the server marks every living merc within fDetectionRadius for the spies' radar, and takes
-/// the mark off again when he leaves or the marker goes.
+/// SBase.SProjMarqueurSpy: the spy bullet's wall marker (spec/equipment/spy-bullet.md rules 6 to 10). For TempsMarqueur
+/// seconds the server marks living mercs within fDetectionRadius on the spies' radar.
 /// </summary>
 public partial class SProjMarqueurSpy
 {
@@ -29,7 +28,7 @@ public partial class SProjMarqueurSpy
         }
     }
 
-    /// <summary>The server's marker lives TempsMarqueur seconds (no interaction, unlike other gameplay objects).</summary>
+    /// <summary>The server's marker lives TempsMarqueur seconds. It has no interaction.</summary>
     [Uc("SBase.SProjMarqueurSpy.PostBeginPlay", Sha1 = "065370946ed1708ad65b799c0e493511a4d19c1f")]
     [PortOf("uc:SBase.SProjMarqueurSpy:PostBeginPlay", Spec = "spec/equipment/spy-bullet.md#rules")]
     protected override void PostBeginPlay()
@@ -73,7 +72,7 @@ public partial class SProjMarqueurSpy
         base.Destroyed();
     }
 
-    /// <summary>Forgets a merc without touching his mark (a direct spy bullet hit keeps it).</summary>
+    /// <summary>Forgets a merc without touching the mark (a direct spy bullet hit keeps it).</summary>
     [Uc("SBase.SProjMarqueurSpy.RemoveActorInList", Sha1 = "b86063a53b8ab7f5410395d46ffc9e14f286c519")]
     [PortOf("uc:SBase.SProjMarqueurSpy:RemoveActorInList", Spec = "spec/equipment/spy-bullet.md#rules")]
     public void RemoveActorInList(SPAWNDEFENSE ActorToRemove)
@@ -92,10 +91,7 @@ public partial class SProjMarqueurSpy
         }
     }
 
-    /// <summary>
-    /// Server: every living, unmarked merc within fDetectionRadius is marked and listed first; a listed merc beyond
-    /// 1.1 x fDetectionRadius is dropped.
-    /// </summary>
+    /// <summary>Server: marks unmarked mercs within fDetectionRadius and drops those beyond 1.1 times that.</summary>
     [Uc("SBase.SProjMarqueurSpy.Tick", Sha1 = "03a6edce30d63c9586a3cce5fe726eb4d07f55ae")]
     [PortOf("uc:SBase.SProjMarqueurSpy:Tick", Spec = "spec/equipment/spy-bullet.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "RadiusPawns walks the level's pawns in actor order, distance below the radius")]

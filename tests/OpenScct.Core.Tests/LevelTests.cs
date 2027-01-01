@@ -668,6 +668,37 @@ public sealed class LevelTests
     }
 
     [Fact]
+    public void ActorsOfSeveralClassesKeepTheOrderOfTheLevelsList()
+    {
+        var world = new World(1);
+        Level level = world.Level;
+        var classes = new ActorClasses(static a => a is TestPawn or LoggingActor);
+        void AssertLikeAScan() => Assert.Equal(level.Actors.Where(a => a is TestPawn or LoggingActor), level.ActorsOf(classes));
+
+        LoggingActor first = level.Spawn<LoggingActor>()!;
+        level.Spawn<TestPawn>();
+        AssertLikeAScan();
+        level.Spawn<TestController>();
+        level.Spawn<LoggingActor>()!.RemoteRole = ENetRole.ROLE_None;
+        level.Spawn<TestPawn>();
+        AssertLikeAScan();
+        level.SortActorList();
+        AssertLikeAScan();
+
+        // Spawned and destroyed inside a tick: both show when the tick has ended.
+        first.OnTick = self =>
+        {
+            self.XLevel.Spawn<TestPawn>();
+            self.Destroy();
+            AssertLikeAScan();
+        };
+        world.Step();
+        AssertLikeAScan();
+        Assert.DoesNotContain(first, level.ActorsOf(classes));
+        Assert.Equal(4, level.ActorsOf(classes).Count);
+    }
+
+    [Fact]
     public void PhysicsDriverRunsForMovingAuthorityActors()
     {
         var world = new World(1);

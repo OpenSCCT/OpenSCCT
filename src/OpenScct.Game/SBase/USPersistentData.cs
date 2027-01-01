@@ -3,24 +3,21 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SPersistentData: the host's settings object (spec/equipment/loadouts.md rule 7). A new object holds the
-/// class defaults; <see cref="Init"/> is the engine's creation event that gives it the original's starting values.
+/// SBase.SPersistentData: the host's settings (spec/equipment/loadouts.md rule 7). <see cref="Init"/> gives the
+/// original's starting values.
 /// </summary>
 public partial class USPersistentData
 {
     public byte AdditionalSpyGadgets;
 
-    /// <summary>
-    /// OpenSCCT: seconds the host's Alternate Mode adds to every hack (terminals, switch panels, the modem), 0 for the
-    /// maps' own times. Read through <see cref="SGameInfo.ExtraHackSeconds"/>.
-    /// </summary>
+    /// <summary>OpenSCCT: seconds added to every hack. Read <see cref="SGameInfo.ExtraHackSeconds"/>.</summary>
     public byte ExtraHackSeconds;
 
     /// <summary>Most seconds a host may add to a hack.</summary>
     [Provenance(ProvenanceKind.Estimated, "no such setting in the game files on hand; 30 s is about three times a stock terminal (10 to 15 s)")]
     public const int MaxExtraHackSeconds = 30;
 
-    /// <summary>OpenSCCT: seconds a full knock-out lasts. The short falls (a charge, a lost counter-grab) keep their own times.</summary>
+    /// <summary>OpenSCCT: seconds a full knock-out lasts. Short falls keep their own times.</summary>
     public byte KnockoutSeconds = DefaultKnockoutSeconds;
 
     /// <summary>The original's lying time.</summary>
@@ -41,7 +38,7 @@ public partial class USPersistentData
     /// <summary>OpenSCCT: spies hack from a distance as in Double Agent.</summary>
     public bool RemoteHacking;
 
-    /// <summary>OpenSCCT: the guns mercs cannot use, a bit for each of <see cref="Equipment.MercPrimarySelection.Guns"/>.</summary>
+    /// <summary>OpenSCCT: guns mercs cannot use, a bit per <see cref="Equipment.MercPrimarySelection.Guns"/>.</summary>
     public byte MercWeaponsOff;
 
     /// <summary>The engine's creation event: the lobby voice and friend flags, then the gameplay defaults.</summary>
@@ -54,10 +51,7 @@ public partial class USPersistentData
         InitPersistentData();
     }
 
-    /// <summary>
-    /// The default abilities, gadget restrictions (every option allowed) and gadget counts (4 a side), then the SBase
-    /// part: no cinematic camera.
-    /// </summary>
+    /// <summary>The default abilities, all gadgets allowed, 4 gadgets a side, no cinematic camera.</summary>
     [Uc("Engine.PersistentData.InitPersistentData", Sha1 = "da3108cf257706b657e60529c57966cd2be901a8")]
     [Uc("SBase.SPersistentData.InitPersistentData", Sha1 = "854d8b35e356f292b3933d937894b77cf9482259")]
     [PortOf("uc:Engine.PersistentData:InitPersistentData", Spec = "spec/equipment/loadouts.md#rules")]

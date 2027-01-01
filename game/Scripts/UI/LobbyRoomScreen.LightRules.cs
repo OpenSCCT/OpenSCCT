@@ -8,11 +8,7 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Lobby Room's Match rules in the "In the light" look (docs/MENUS.md). The host gets the maps and the rows of Create a
-/// session and applies a draft. Everyone else reads the rules. The draft, what it means when somebody else changes the
-/// match, and applying it are the Lobby Room's own.
-/// </summary>
+/// <summary>The Match rules, "In the light". The host edits a draft and applies it. Others only read.</summary>
 public partial class LobbyRoomScreen
 {
     private static readonly SessionRow[] ReadRows =
@@ -41,7 +37,6 @@ public partial class LobbyRoomScreen
     private readonly Dictionary<SessionRow, (Label Caption, Label Value)> _readLines = [];
     private (Label Caption, Label Value) _nextMap;
 
-    /// <summary>The map tiles of Match rules as shown (tests).</summary>
     internal IReadOnlyList<LightMapTile> RuleTiles => _picker?.ShownTiles ?? [];
 
     private void BuildLightRules()
@@ -106,7 +101,7 @@ public partial class LobbyRoomScreen
         other.AddChild(_settingsRecordingNote);
     }
 
-    /// <summary>What everyone but the host sees: each rule with its value, nothing to press.</summary>
+    /// <summary>Builds the read-only rules for everyone but the host.</summary>
     private void BuildReadRules()
     {
         _readGrid = new GridContainer { Name = "ReadRules", SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -185,7 +180,7 @@ public partial class LobbyRoomScreen
 
     private LightValueRow RecordRow(string name) => new(name, () =>
     {
-        // Each player's own choice. It holds at once, without Apply.
+        // Each player's own choice. It takes effect at once, without Apply.
         Session?.SetRecordDemos(!Session.RecordDemos);
         RefreshRecordingControls();
         RefreshLightRules();
@@ -217,7 +212,7 @@ public partial class LobbyRoomScreen
         _picker!.Reveal();
     }
 
-    /// <summary>Opens on the session's map, on Match Configuration, or on Close for somebody who only reads.</summary>
+    /// <summary>Focuses the session's map, Match Configuration, or Close when the rules are read only.</summary>
     private void FocusLightRules(bool configuration)
     {
         if (configuration)
@@ -233,7 +228,7 @@ public partial class LobbyRoomScreen
         _picker!.Reveal();
     }
 
-    /// <summary>Escape leaves Match Configuration before it leaves the page, unless the lobby opened it directly.</summary>
+    /// <summary>Leaves Match Configuration before the page, unless the lobby opened it directly.</summary>
     private bool CloseMoreRules()
     {
         if (!_moreOpen || _moreFromLobby || !_ruleEditor) return false;
@@ -286,7 +281,7 @@ public partial class LobbyRoomScreen
         _rulesPicture!.Texture = MapImages.Wide(_mapCatalog, _rulesPictureMap);
     }
 
-    /// <summary>A change can hide the item in use, and a page that closes over this one leaves nothing in use.</summary>
+    /// <summary>Restores the focus after the focused item was hidden or a page over this one closed.</summary>
     private void KeepRulesFocus()
     {
         if (_settingsPanel is not { Visible: true } || !IsInsideTree() || GetChildren().Any(c => c is ConfirmBox or AlternateModePanel or BotDialog && !c.IsQueuedForDeletion())) return;
@@ -335,7 +330,7 @@ public partial class LobbyRoomScreen
         yield return (ApplyButton is { Disabled: false } ? ApplyButton : _closeRules!, [ApplyButton!, _closeRules!]);
     }
 
-    /// <summary>The page lies exactly over the Lobby Room, at the same scale.</summary>
+    /// <summary>Fits the page exactly over the Lobby Room, at the same scale.</summary>
     private void FitLightRulesCanvas()
     {
         if (_settingsCanvas!.Scale != PageCanvas.Scale)
@@ -370,7 +365,7 @@ public partial class LobbyRoomScreen
         _rulesColumns.AddThemeConstantOverride("separation", compact ? 10 : 28);
         foreach (LightValueRow row in new[] { _hostRecord!, _guestRecord!, _readAlternate!, (LightValueRow)BotsButton! }) row.Fit(compact);
         foreach (LightValueRow row in new[] { _moreRules!, _presets! }) row.Fit(compact || medium);
-        // One column of rules in a narrow window has to be low to fit.
+        // A single column of rules in a narrow window must be low to fit.
         bool narrow = LayoutSize.X < 1000f;
         _readGrid!.Columns = narrow ? 2 : 4;
         _readGrid.AddThemeConstantOverride("h_separation", compact ? 14 : 28);

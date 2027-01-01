@@ -7,16 +7,13 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Who can join a session that is being set up.</summary>
+/// <summary>Who can join the session.</summary>
 public enum SessionAccess { Everyone, Password, Offline }
 
-/// <summary>
-/// The words and small rules of the "In the light" Create a session page, without Godot so they are tested alone. The
-/// session's own rules are <see cref="CreateSessionModel"/>.
-/// </summary>
+/// <summary>Texts and small rules of Create a session. <see cref="CreateSessionModel"/> has the rest.</summary>
 public static class SessionDraft
 {
-    /// <summary>The rules that sit under "Match Configuration". The page itself shows the others.</summary>
+    /// <summary>The rules under "Match Configuration". The page itself shows the others.</summary>
     public static IReadOnlyList<SessionRow> MoreRules { get; } =
     [
         SessionRow.SpyLives, SessionRow.MercLives, SessionRow.Respawn, SessionRow.ActiveDisks, SessionRow.DisksToTake,
@@ -30,20 +27,17 @@ public static class SessionDraft
         return offline ? SessionAccess.Offline : password.Length > 0 ? SessionAccess.Password : SessionAccess.Everyone;
     }
 
-    /// <summary>
-    /// The last session's setup as a new one starts from it. Practice and the alternate rules are chosen for one session
-    /// and start off. What was set under the alternate rules is there when they are switched on again.
-    /// </summary>
+    /// <summary>A new setup from the last one. Practice and the alternate rules start off.</summary>
     public static LobbySetup StartFrom(LobbySetup last)
     {
         ArgumentNullException.ThrowIfNull(last);
         return last with { Practice = false, Alternate = last.Alternate with { On = false } };
     }
 
-    /// <summary>The password the session gets: a typed one is not used while everyone may join.</summary>
+    /// <summary>The session's password. A typed one is ignored while everyone may join.</summary>
     public static string PasswordFor(SessionAccess access, string typed) => access == SessionAccess.Everyone ? string.Empty : typed;
 
-    /// <summary>Who finds the session, in one line.</summary>
+    /// <summary>One line on who can find the session.</summary>
     public static string AccessHint(SessionAccess access, bool server, bool listed) => (access, server, listed) switch
     {
         (SessionAccess.Offline, _, _) => "Not online. People on your network or with your address can join. Progress stays on this PC.",
@@ -61,7 +55,6 @@ public static class SessionDraft
         return changed == 0 ? "Map defaults" : string.Create(CultureInfo.InvariantCulture, $"{changed} changed");
     }
 
-    /// <summary>What Create session starts.</summary>
     public static string Summary(CreateSessionModel model, string map)
     {
         ArgumentNullException.ThrowIfNull(model);

@@ -7,10 +7,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// Customize bots in the "In the light" look (docs/MENUS.md): the session's bots at the left, the chosen one's settings in
-/// the middle and the bot at the right. Enter on a bot shows it. A second Enter goes on to its settings.
-/// </summary>
+/// <summary>Customize bots, "In the light". Enter shows a bot, a second Enter goes to its settings.</summary>
 public partial class BotLineupPanel
 {
     private readonly Dictionary<(byte, int), LightOptionRow> _lightRows = [];
@@ -56,7 +53,7 @@ public partial class BotLineupPanel
             _lightScroll.CustomMinimumSize = new Vector2(compact ? 182f : medium ? 300f : 340f, 0f);
             _lightList.AddThemeConstantOverride("separation", compact ? 3 : 5);
             _light.Fit(size);
-            // The narrow window says "this bot" by where the buttons stand.
+            // A narrow window has no room for the long text.
             _randomize.Text = compact ? "Randomize" : "Randomize this bot";
             _reset.Text = compact ? "Reset" : "Reset this bot";
             FitList();

@@ -7,9 +7,8 @@ using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController drop attack (spec/combat/drop-attack.md rules 3, 5, 6, 11 and 12): the attacker's drop on a
-// head, the zip line and knocked-out fall requests, the victim's knock-off fall and the attacker's landing. The falling
-// physics raises DropAttack in the movement states; the damage handlers are in SPlayerController.Combat.cs.
+// The drop attack (spec/combat/drop-attack.md rules 3, 5, 6, 11 and 12). The falling physics raises DropAttack in the
+// movement states. The damage handlers are in SPlayerController.Combat.cs.
 public partial class SPlayerController
 {
     private static readonly Name DNAME_TellServerForDropAttack = new("TellServerForDropAttack");
@@ -32,10 +31,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The drop on a head (rule 3, authority): the victim takes the drop, the attacker lands, 2 points to the
-    /// attacker, the message when the victim survived.
-    /// </summary>
+    /// <summary>The drop on a head (rule 3, authority). The attacker gets the knock-out points.</summary>
     [Uc("SBase.SPlayerController.performDropAttack", Sha1 = "43f237ae82a6c11147698cd301a79ccc2f6e3f95")]
     [PortOf("uc:SBase.SPlayerController:performDropAttack", Spec = "spec/combat/drop-attack.md#applying-the-drop")]
     public void performDropAttack(SBasePawn? PawnToAttack)
@@ -66,7 +62,7 @@ public partial class SPlayerController
             return;
         }
 
-        // A remote owner's drop lands on someone he is on top of: not on a player across the map, and not when dead.
+        // A remote owner's drop must land on someone below them, not across the map and not when dead.
         if (SBPawn is not { } me || (IsRemotePlayer && (me.Health <= 0 || PawnToAttack is not { bDeleteMe: false } ||
             !(FVector.Dist(PawnToAttack.Location, me.Location) < K.DropAttackServerReach))))
         {
@@ -81,10 +77,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// A falling knocked-out body lands on someone (rule 6): when that player can be dropped on, he is hit and the
-    /// points go to the victim's side as in the original.
-    /// </summary>
+    /// <summary>A falling body lands on someone (rule 6). The victim's side scores, as in the original.</summary>
     [Uc("SBase.SPlayerController.TellServerToFallAttack", Sha1 = "e55b9c7c5146d5da2d01960c0ef8d9f36879cf0d")]
     [PortOf("uc:SBase.SPlayerController:TellServerToFallAttack", Spec = "spec/combat/drop-attack.md#applying-the-drop")]
     [PortOf("rep:SBase.SPlayerController.TellServerToFallAttack", Spec = "spec/combat/drop-attack.md#applying-the-drop")]
@@ -114,7 +107,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>s_FallDropAttacked: a victim knocked off his feet; a walking pawn only hops (rule 11).</summary>
+    /// <summary>s_FallDropAttacked: a victim knocked down. A walking pawn only hops (rule 11).</summary>
     [Uc("SBase.SPlayerController.s_FallDropAttacked")]
     public class s_FallDropAttacked : UcActorState, IPlayerMove, IMyNotifyLanded, ISwitchBinocularVision
     {
@@ -191,10 +184,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// s_FallFallDropAttacked: the knocked-off body falls; landing on the ground knocks it down, landing on a pawn
-    /// drops on him in turn (rule 11).
-    /// </summary>
+    /// <summary>s_FallFallDropAttacked: landing on a pawn is a drop attack in turn (rule 11).</summary>
     [Uc("SBase.SPlayerController.s_FallFallDropAttacked")]
     public class s_FallFallDropAttacked : s_FallDropAttacked
     {

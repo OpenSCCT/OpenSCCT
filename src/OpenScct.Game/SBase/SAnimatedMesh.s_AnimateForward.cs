@@ -27,10 +27,7 @@ public partial class SAnimatedMesh
             mesh.PlayCurrentForward();
         }
 
-        /// <summary>
-        /// Stop when asked; else replay while loops are left (-1 loops forever); else advance (wrapping) and, when
-        /// chained or asked to continue, play the next sequence (back to s_Wait after the last); else s_Wait.
-        /// </summary>
+        /// <summary>Replays while loops are left (-1 is forever), then moves to the next sequence or s_Wait.</summary>
         [Uc("SBase.SAnimatedMesh.s_AnimateForward.AnimEnd", Sha1 = "f97234f30041e9dfc0b2a3dad0ef799f41ecc46b")]
         [PortOf("uc:SBase.SAnimatedMesh:s_AnimateForward.AnimEnd", Spec = "spec/devices/animated-mesh.md#rules")]
         public override void AnimEnd(Actor self, int Channel)
@@ -89,7 +86,7 @@ public partial class SAnimatedMesh
         public override void UnTrigger(Actor self, Actor? Other, Pawn? EventInstigator) => ((SAnimatedMesh)self).bShouldStop = true;
     }
 
-    /// <summary>LoopStatus_0forInfinite for sequence <paramref name="index"/> (an entry the list lacks reads as 0).</summary>
+    /// <summary>LoopStatus_0forInfinite for sequence <paramref name="index"/> (0 when missing).</summary>
     private int LoopCount(int index) =>
         index >= 0 && index < LoopStatus_0forInfinite.Count ? LoopStatus_0forInfinite[index] : 0;
 }

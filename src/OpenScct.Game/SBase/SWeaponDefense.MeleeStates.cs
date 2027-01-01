@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SWeaponDefense view-model states of the melee moves: the rifle butt strike (s_ElbowShocking, which also blocks
-// the trigger and the reloads) and the charge clips, all on view model channel 0
-// (spec/combat/melee-elbow-charge-berserk.md rule 30).
+// The view-model states of the melee moves, on channel 0 (spec/combat/melee-elbow-charge-berserk.md rule 30).
+// s_ElbowShocking also blocks the trigger and the reloads.
 public partial class SWeaponDefense
 {
     private static readonly Name NAME_s_Berserk360 = new("s_Berserk360");
@@ -167,7 +166,7 @@ public partial class SWeaponDefense
         public override void AnimEnd(Actor self, int Channel) => ChargeClipEnd((SWeaponDefense)self, Channel, true);
     }
 
-    /// <summary>The end of a charge clip on channel 0: s_Selected (after the idle or walk loop), then the global AnimEnd.</summary>
+    /// <summary>The end of a charge clip on channel 0: s_Selected, then the global AnimEnd.</summary>
     private static void ChargeClipEnd(SWeaponDefense w, int Channel, bool AnimateWaitingFirst)
     {
         if (Channel == MVTCHANNEL)

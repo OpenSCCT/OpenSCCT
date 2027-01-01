@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ZipLine: sliding down a zip line in the normal pose; the parent of the speed and
-// slow poses. Written from spec/movement/zip-line.md (Sliding).
+// State s_ZipLine: sliding in the normal pose, the parent of the speed and slow poses (spec/movement/zip-line.md,
+// Sliding).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ZipLine")]
@@ -28,7 +28,7 @@ public partial class SPlayerController
             base.BeginState(self);
         }
 
-        /// <summary>The end wall, the speed pose (stick forward), the slow pose (stick back) or a drop; then the slide.</summary>
+        /// <summary>The end wall, the speed pose (stick forward), the slow pose (stick back) or a drop.</summary>
         [Uc("SBase.SPlayerController.s_ZipLine.PlayerMove", Sha1 = "cba3dd3c8a424101cf846cba7e57e80657ab0d5b")]
         [PortOf("uc:SBase.SPlayerController:s_ZipLine.PlayerMove", Spec = "spec/movement/zip-line.md#sliding-s_zipline-and-the-speed--slow-children")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)
@@ -99,7 +99,7 @@ public partial class SPlayerController
             return true;
         }
 
-        /// <summary>Sliding into a pawn: the drop-attack knock (server) or the landing state and the request (client).</summary>
+        /// <summary>Sliding into a pawn: the drop-attack knock (server) or the request for it (client).</summary>
         [Uc("SBase.SPlayerController.s_ZipLine.DropAttack", Sha1 = "41d7e737589c480ca4c475056adfe28dceb726ed")]
         [PortOf("uc:SBase.SPlayerController:s_ZipLine.DropAttack", Spec = "spec/movement/zip-line.md#sliding-s_zipline-and-the-speed--slow-children")]
         public virtual void DropAttack(SPlayerController self, SBasePawn PawnToAttack)

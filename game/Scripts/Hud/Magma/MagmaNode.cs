@@ -4,43 +4,40 @@ using Godot;
 
 namespace OpenScctGame.Hud.Magma;
 
-/// <summary>
-/// Per-widget values a page driver writes, the way the native page code writes widget fields: visibility, text,
-/// colour, rotation, position and the texture region (icon swaps inside an atlas).
-/// </summary>
+/// <summary>What a page driver overrides in a widget, like the native page code's writes.</summary>
 public sealed class MagmaOverride
 {
     public bool? Hidden { get; set; }
 
-    /// <summary>Explicit screen mapping for an image independent of its enclosing area's HUD anchor.</summary>
+    /// <summary>An image's own anchor instead of its area's.</summary>
     public MagmaAnchor? Anchor { get; set; }
 
     public string? Text { get; set; }
 
-    /// <summary>Replaces the keyframe colour: every corner of an image, the text colour of a text.</summary>
+    /// <summary>Replaces the keyframe colour.</summary>
     public Color? Color { get; set; }
 
-    /// <summary>Images: multiplies the keyframe colour without replacing its animated opacity.</summary>
+    /// <summary>Multiplies an image's keyframe colour and keeps its animated opacity.</summary>
     public Color? Tint { get; set; }
 
     public float? Rotation { get; set; }
 
-    /// <summary>Images: the keyframe alpha times this, capped at 1 (a fade that holds longer before it drops).</summary>
+    /// <summary>Multiplies an image's keyframe alpha, capped at 1. A fade then starts later.</summary>
     public float? AlphaGain { get; set; }
 
-    /// <summary>Moves the widget's rect so its top-left corner is here (page units of its area), keeping the size.</summary>
+    /// <summary>The rect's top-left corner in page units. Keeps the size.</summary>
     public Vector2? Pos { get; set; }
 
-    /// <summary>Moves only the rect's top edge (gauge fills).</summary>
+    /// <summary>The rect's top edge only (gauge fills).</summary>
     public float? Top { get; set; }
 
-    /// <summary>Moves the rect's top edge keeping its height (gauge arrows).</summary>
+    /// <summary>The rect's top edge with its height kept (gauge arrows).</summary>
     public float? MoveTop { get; set; }
 
-    /// <summary>Texel region in the widget's own texture.</summary>
+    /// <summary>The texel region in the widget's texture.</summary>
     public Rect4? Region { get; set; }
 
-    /// <summary>Texts: shifted left when they would end past the right edge of the screen (the time limit).</summary>
+    /// <summary>Shifts a text left when it would end outside the screen (the time limit).</summary>
     public bool KeepInside { get; set; }
 
     public void Clear()
@@ -61,9 +58,8 @@ public sealed class MagmaOverride
 }
 
 /// <summary>
-/// One instance of a Magma area (a page is the root instance). Each instance has its own clock at its area's frame
-/// rate unless it is synchronized with its parent; integer frames fire the keyframe actions (GotoFrame, Stop) while
-/// keyframe values are interpolated at the continuous frame. Hidden instances pause unless their driver keeps them ticking.
+/// An instance of a Magma area, with a page as the root. Has its own clock unless it is synchronized with its parent.
+/// Whole frames fire the keyframe actions, values are interpolated between them. Hidden instances pause.
 /// </summary>
 public sealed class MagmaNode
 {
@@ -106,10 +102,10 @@ public sealed class MagmaNode
 
     public MagmaNode? Parent { get; }
 
-    /// <summary>The instance name (the AREAINST widget's name), or the area name for a page.</summary>
+    /// <summary>The AREAINST widget's name, or the area's for a page.</summary>
     public string Name { get; }
 
-    /// <summary>Index of the AREAINST widget in the parent area, -1 for a root.</summary>
+    /// <summary>The AREAINST widget's index in the parent area, -1 for a root.</summary>
     public int WidgetIndex { get; }
 
     public IReadOnlyList<MagmaNode> Children => _children;
@@ -123,18 +119,18 @@ public sealed class MagmaNode
 
     public bool Visible { get; private set; } = true;
 
-    /// <summary>Keep an independent animation clock running when hidden, as the original scanner cones do.</summary>
+    /// <summary>Keeps the clock running while hidden, as the original's scanner cones do.</summary>
     public bool TickWhenHidden { get; set; }
 
-    /// <summary>Use original integer image edges and byte color rounding throughout this subtree.</summary>
+    /// <summary>Uses the original's whole-number edges and colour rounding for this node and its children.</summary>
     public bool NativeImageRendering { get; set; }
 
     internal bool UsesNativeImageRendering => NativeImageRendering || Parent?.UsesNativeImageRendering == true;
 
-    /// <summary>Instance position in the parent area, replacing the keyframe position (native position writes).</summary>
+    /// <summary>Replaces the keyframe position in the parent area.</summary>
     public Vector2? PositionOverride { get; set; }
 
-    /// <summary>Tints the instance keyframe STATECOLOR while preserving its animated opacity.</summary>
+    /// <summary>Multiplies the keyframe STATECOLOR and keeps its animated opacity.</summary>
     public Color? StateTint { get; set; }
 
     public int Frame => Mathf.FloorToInt(Time * Area.FrameRate + 1e-4f);
@@ -143,7 +139,7 @@ public sealed class MagmaNode
 
     public string Path => Parent is null ? Name : (Parent.Parent is null ? Name : Parent.Path + "/" + Name);
 
-    /// <summary>The override record of a widget of this area (created on first use).</summary>
+    /// <summary>The override record of a widget, created on first use.</summary>
     public MagmaOverride Widget(string widgetName)
     {
         if (!_overrides.TryGetValue(widgetName, out MagmaOverride? o))
@@ -157,7 +153,7 @@ public sealed class MagmaNode
 
     public MagmaOverride? FindOverride(string widgetName) => _overrides.TryGetValue(widgetName, out MagmaOverride? o) ? o : null;
 
-    /// <summary>Shows or hides the instance; like the native SetVisible(v, 1) the children follow.</summary>
+    /// <summary>Shows or hides the instance and its children, like the native SetVisible(v, 1).</summary>
     public void SetVisible(bool visible, bool children = true)
     {
         Visible = visible;
@@ -170,7 +166,7 @@ public sealed class MagmaNode
         }
     }
 
-    /// <summary>Native SetTime: the frame's own actions run on the next tick.</summary>
+    /// <summary>Native SetTime. The frame's own actions run on the next tick.</summary>
     public void SetTime(float seconds)
     {
         Time = Math.Max(0f, seconds);
@@ -179,7 +175,7 @@ public sealed class MagmaNode
 
     public void SetFrame(int frame) => SetTime(frame / Area.FrameRate);
 
-    /// <summary>Show from frame 0 and play: what the native code does when an area appears.</summary>
+    /// <summary>Shows the instance and plays it from frame 0.</summary>
     public void Restart()
     {
         SetVisible(true);
@@ -187,7 +183,7 @@ public sealed class MagmaNode
         Playing = true;
     }
 
-    /// <summary>The direct child instance <paramref name="path"/>, or a path "A/B/C" through instances.</summary>
+    /// <summary>The instance at a path such as "A/B/C".</summary>
     public MagmaNode? Find(string path)
     {
         int slash = path.IndexOf('/', StringComparison.Ordinal);
@@ -203,7 +199,7 @@ public sealed class MagmaNode
         return null;
     }
 
-    /// <summary>The first descendant instance of the area named <paramref name="areaName"/>.</summary>
+    /// <summary>The first descendant of the area <paramref name="areaName"/>.</summary>
     public MagmaNode? FindArea(string areaName)
     {
         foreach (MagmaNode c in _children)
@@ -234,7 +230,7 @@ public sealed class MagmaNode
             Time += dt;
         }
 
-        // Step frame by frame so every keyframe action runs; a GotoFrame moves Time and LastFrame.
+        // One frame at a time so every action runs. A GotoFrame changes Time and LastFrame.
         for (int guard = 0; guard < MaxFramesPerTick; guard++)
         {
             int f = Frame;
@@ -265,7 +261,7 @@ public sealed class MagmaNode
 
     private void FireActions(int frame)
     {
-        // Indexed loops: foreach over the read-only lists boxed an enumerator per widget per frame.
+        // Indexed, because foreach over these lists allocates for each widget and frame.
         IReadOnlyList<MagmaWidget> widgets = Area.Widgets;
         for (int wi = 0; wi < widgets.Count; wi++)
         {
@@ -295,20 +291,18 @@ public sealed class MagmaNode
         if (action.IsGoto)
         {
             target.Time = action.Frame / target.Area.FrameRate;
-            // The destination owns actions too: HUD reboot clips return to frame 0, whose Stop keeps
-            // the restored HUD from playing straight back into its shutdown/perturbation keys.
+            // The target frame's own actions must run too: after a reboot frame 0 has the Stop.
             target.LastFrame = action.Frame - 1;
         }
         else
         {
-            // Stop on the authored key exactly. Frame's rounding tolerance can otherwise fire Stop
-            // just before a zero-opacity key, leaving a tiny alpha (and opaque Dodge children) alive.
+            // Stop exactly on the key. Rounding could stop just before it and leave a faint rest visible.
             if (ReferenceEquals(target, this)) target.Time = LastFrame / Area.FrameRate;
             target.Playing = false;
         }
     }
 
-    /// <summary>This instance or an ancestor of the area; else a descendant instance of it.</summary>
+    /// <summary>This instance or an ancestor of the area, else a descendant.</summary>
     private MagmaNode? FindAreaUp(int area)
     {
         for (MagmaNode? n = this; n is not null; n = n.Parent)
@@ -348,14 +342,14 @@ public sealed class MagmaNode
         return null;
     }
 
-    /// <summary>Whether widget <paramref name="index"/> is hidden now (its override, else its HIDDEN flag).</summary>
+    /// <summary>Whether a widget is hidden now (its override, else its HIDDEN flag).</summary>
     public bool IsWidgetHidden(int index)
     {
         MagmaWidget w = Area.Widgets[index];
         return FindOverride(w.Name)?.Hidden ?? w.Hidden;
     }
 
-    /// <summary>Bounds of what this instance draws at its current frame, in its own area space; null when nothing.</summary>
+    /// <summary>The bounds of what this instance draws now in its own units, or null for nothing.</summary>
     public Rect4? ChildBounds()
     {
         float f = FrameF;
@@ -410,8 +404,8 @@ public static class MagmaEval
     };
 
     /// <summary>
-    /// The widget's values at <paramref name="frame"/>. False before its first keyframe (not drawn); it holds its last
-    /// keyframe after the end. A segment interpolates with the destination keyframe's interpolation.
+    /// The widget's values at <paramref name="frame"/>, interpolated as the later key says. False before its first key.
+    /// Holds the last key after the end.
     /// </summary>
     public static bool Evaluate(MagmaWidget w, float frame, out MagmaKey key)
     {

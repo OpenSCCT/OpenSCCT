@@ -10,14 +10,10 @@ using OpenScct.Provenance;
 
 namespace OpenScctGame.Options;
 
-/// <summary>Visual sampling quality only; smoke coverage and gameplay stay identical on every setting.</summary>
+/// <summary>How finely smoke is drawn. Its coverage and the gameplay are the same on every level.</summary>
 public enum ResponsiveSmokeQuality { Low, Medium, High }
 
-/// <summary>
-/// The player's chosen gear per side (an OpenSCCT addition, spec/additions/gear-change.md): class paths of the four
-/// gadget slots and the merc's weapon. Read on this machine whenever the server asks for a kit, so a new choice goes
-/// on at the next spawn (or at once while the server allows it). New profiles use the fixed gadget kits and the M4 primary.
-/// </summary>
+/// <summary>The gear per side as class paths (spec/additions/gear-change.md), used from the next spawn.</summary>
 public sealed class LoadoutSettings
 {
     public const int Slots = 4;
@@ -31,7 +27,7 @@ public sealed class LoadoutSettings
     [JsonPropertyName("merc_weapon")]
     public string MercWeapon { get; set; } = MercPrimarySelection.Rifle;
 
-    /// <summary>The pistol saved by a release up to 0.8.172. Unused, and written back as it was read.</summary>
+    /// <summary>The pistol saved by releases up to 0.8.172. Unused but written back unchanged.</summary>
     [JsonPropertyName("merc_sidearm")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RetiredSidearm { get; set; }
@@ -40,7 +36,7 @@ public sealed class LoadoutSettings
 
     public static string[] DefaultMerc() => Array.ConvertAll(Loadouts.MercFixedGadgets, c => c.Path ?? "");
 
-    /// <summary>The slots of a side.</summary>
+    /// <summary>A side's gadget slots.</summary>
     public string[] GadgetsOf(bool spy) => spy ? SpyGadgets : MercGadgets;
 
     internal void Clamp()
@@ -83,7 +79,7 @@ public sealed class LoadoutSettings
     }
 }
 
-/// <summary>Look sensitivities of one side and device, as Reloaded's control groups hold them.</summary>
+/// <summary>One side's look sensitivities on one device, like Reloaded's control groups.</summary>
 public sealed class LookSettings
 {
     [JsonPropertyName("walk_behavior")]
@@ -92,26 +88,26 @@ public sealed class LookSettings
     [JsonPropertyName("scope_behavior")]
     public string ScopeBehavior { get; set; } = "Toggle";
 
-    /// <summary>Spy first-person perspective; the keyboard group's choice also applies to controller bindings.</summary>
+    /// <summary>The spy's first-person view. The keyboard group's value also applies to the controller.</summary>
     [JsonPropertyName("perspective_behavior")]
     public string PerspectiveBehavior { get; set; } = "Toggle";
 
-    /// <summary>Spy cloak behavior, shared by keyboard, mouse and controller.</summary>
+    /// <summary>The spy's cloak, for keyboard, mouse and controller.</summary>
     [JsonPropertyName("cloak_behavior")]
     public string CloakBehavior { get; set; } = "Toggle";
 
-    /// <summary>Spy: free look with the gun holstered (merc: unused).</summary>
+    /// <summary>Spy: look with the gun holstered. Unused for the merc.</summary>
     [JsonPropertyName("free_look")]
     public float FreeLook { get; set; } = 1.4f;
 
-    /// <summary>Spy: look with the gun drawn. Merc: the look.</summary>
+    /// <summary>The merc's look, or the spy's with the gun drawn.</summary>
     [JsonPropertyName("look")]
     public float Look { get; set; } = 1f;
 
     [JsonPropertyName("scope")]
     public float Scope { get; set; } = 0.75f;
 
-    /// <summary>Merc: the sniper scope's vertical scale (2.45 restores 1:1 from the stock 40.8 %).</summary>
+    /// <summary>Merc: the scope's vertical scale. Stock is 40.8 % of sideways. 2.45 makes them equal.</summary>
     [JsonPropertyName("scope_vertical")]
     public float ScopeVertical { get; set; } = 2.45f;
 
@@ -126,36 +122,33 @@ public sealed class LookSettings
     [JsonPropertyName("look_response")]
     public string LookResponse { get; set; } = "Linear";
 
-    /// <summary>The spy controller's response with its weapon drawn, independent of free look.</summary>
+    /// <summary>The spy controller's response with the weapon drawn.</summary>
     [JsonPropertyName("gun_look_response")]
     public string GunLookResponse { get; set; } = "Linear";
 
-    /// <summary>The first sensitivity clutch: a held button multiplies the look by this (rl:input.clutch).</summary>
+    /// <summary>The first sensitivity clutch: holding a button multiplies the look by this (rl:input.clutch).</summary>
     [JsonPropertyName("clutch_one")]
     public float ClutchOne { get; set; }
 
     [JsonPropertyName("clutch_one_enabled")]
     public bool ClutchOneEnabled { get; set; }
 
-    /// <summary>The second clutch (Reloaded gives it to the merc only).</summary>
+    /// <summary>The second clutch. Reloaded gives it only to the merc.</summary>
     [JsonPropertyName("clutch_two")]
     public float ClutchTwo { get; set; }
 
     [JsonPropertyName("clutch_two_enabled")]
     public bool ClutchTwoEnabled { get; set; }
 
-    /// <summary>Controller groups: the left stick click and the left bumper trade places (rl:input.pad).</summary>
+    /// <summary>Controller: swaps the left stick click and the left bumper (rl:input.pad).</summary>
     [JsonPropertyName("swap_ls_lb")]
     public bool SwapLsLb { get; set; }
 
-    /// <summary>Controller groups: the right stick click and the right bumper trade places (rl:input.pad).</summary>
+    /// <summary>Controller: swaps the right stick click and the right bumper (rl:input.pad).</summary>
     [JsonPropertyName("swap_rs_rb")]
     public bool SwapRsRb { get; set; }
 
-    /// <summary>
-    /// The pad control that is read for <paramref name="control"/>: with a swap on, LB reads the left stick click and
-    /// LS the left bumper (RB and RS the same with the right swap).
-    /// </summary>
+    /// <summary>The control to read for <paramref name="control"/>, with the stick and bumper swaps applied.</summary>
     public string PhysicalControl(string control) => control switch
     {
         "LB" when SwapLsLb => "LS",
@@ -165,7 +158,7 @@ public sealed class LookSettings
         _ => control,
     };
 
-    /// <summary>The multiplier of the clutches held (1 with none): each enabled clutch with a value above 0 counts.</summary>
+    /// <summary>The product of the held clutches, 1 with none. Values of 0 or less do not count.</summary>
     public float ClutchOf(bool one, bool two) =>
         (one && ClutchOneEnabled && ClutchOne > 0f ? ClutchOne : 1f) * (two && ClutchTwoEnabled && ClutchTwo > 0f ? ClutchTwo : 1f);
 
@@ -193,17 +186,17 @@ public sealed class LookSettings
     internal static float Range(float v, float min, float max) => float.IsFinite(v) ? Math.Clamp(v, min, max) : min;
 }
 
-/// <summary>Native controller settings (Reloaded's controller_* keys).</summary>
+/// <summary>Controller settings (Reloaded's controller_* keys).</summary>
 public sealed class PadSettings
 {
-    /// <summary>Reloaded asks once before enabling native controller support.</summary>
+    /// <summary>Off until the player agrees. The game asks once.</summary>
     [JsonPropertyName("enabled")]
     [Provenance(ProvenanceKind.Decoded, "Reloaded controller_enabled defaults false, rl:input.pad")]
     public bool Enabled { get; set; }
 
     public const int CurrentLayoutVersion = 1;
 
-    /// <summary>Zero preserves the earlier OpenSCCT layout and movement behavior.</summary>
+    /// <summary>0 keeps the earlier OpenSCCT layout and movement.</summary>
     [JsonPropertyName("layout_version")]
     public int LayoutVersion { get; set; } = CurrentLayoutVersion;
 
@@ -215,30 +208,34 @@ public sealed class PadSettings
 
     public int LayoutVersionOf(bool merc) => (merc ? MercLayoutVersion : SpyLayoutVersion) ?? LayoutVersion;
 
-    /// <summary>The pad controls a layout binds, in the order the options list them (Xbox names).</summary>
+    /// <summary>The controls a layout can bind, in the options' order (Xbox names).</summary>
     public static readonly string[] PhysicalControls =
     [
         "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "LS", "RS", "DpadUp", "DpadDown", "DpadLeft", "DpadRight", "Start", "Back",
-        // Back paddles, on controllers that report them as buttons of their own (SDL paddle 1 to 4).
+        // Back paddles, on controllers that report them as buttons (SDL paddle 1 to 4).
         "P1", "P2", "P3", "P4",
     ];
+
+    /// <summary>The team ping's default. Layouts saved before it existed cannot hold another action here.</summary>
+    public const string PingControl = "LB+DpadUp";
+    private const string PingAction = "Action:ping";
 
     public static readonly string[] Controls =
     [
         .. PhysicalControls, "B:Hold", "LS+Y", "LS+X", "LS+B", "LS+A",
-        "LB+Y", "LB+X", "LB+B", "LB+A", "LB+DpadDown", "LB+Back", "LB+RB",
+        "LB+Y", "LB+X", "LB+B", "LB+A", PingControl, "LB+DpadDown", "LB+Back", "LB+RB",
     ];
 
-    /// <summary>The menu command (<c>ShowMenu</c>; Escape when the layout binds no key to it).</summary>
+    /// <summary>The menu command (<c>ShowMenu</c>). Falls back to Escape when no key is bound to it.</summary>
     public const string MenuAction = "ShowMenu";
 
-    /// <summary>The pad bind held for the first sensitivity clutch (Reloaded's "Right Clutch" for the spy, "Left Clutch" for the merc).</summary>
+    /// <summary>The first clutch's bind (Reloaded: "Right Clutch" for the spy, "Left Clutch" for the merc).</summary>
     public const string ClutchOneAction = "Clutch1";
 
-    /// <summary>The pad bind held for the second clutch (the merc's).</summary>
+    /// <summary>The bind for the second clutch (merc only).</summary>
     public const string ClutchTwoAction = "Clutch2";
 
-    /// <summary>The prefix of a binding that presses a key directly.</summary>
+    /// <summary>Marks a binding that presses a key directly.</summary>
     public const string KeyPrefix = "Key:";
 
     public const string WallLaserAction = "Pad:walllaser";
@@ -248,7 +245,7 @@ public sealed class PadSettings
     public const string CrouchAction = "Pad:crouch";
     public const string LongRollAction = "Pad:longroll";
 
-    /// <summary>Reloaded's native controller layout, including held-button combinations.</summary>
+    /// <summary>Reloaded's controller layout with its held-button combinations.</summary>
     public static Dictionary<string, string> DefaultButtons(bool merc = false) => new(StringComparer.Ordinal)
     {
         ["A"] = "Action:use",
@@ -277,12 +274,13 @@ public sealed class PadSettings
         ["LB+X"] = merc ? "" : "Action:launch2",
         ["LB+B"] = merc ? "" : "Action:launch3",
         ["LB+A"] = merc ? "" : "Action:launch4",
+        [PingControl] = PingAction,
         ["LB+DpadDown"] = merc ? "Action:rof" : "Action:scope",
         ["LB+Back"] = "Action:session",
         ["LB+RB"] = merc ? "" : "Action:cloak",
     };
 
-    /// <summary>The previous defaults, used only when loading an existing unversioned profile.</summary>
+    /// <summary>The older defaults, for a profile without a version.</summary>
     internal static Dictionary<string, string> LegacyButtons(bool merc = false) => new(StringComparer.Ordinal)
     {
         ["A"] = "Jump",
@@ -304,7 +302,7 @@ public sealed class PadSettings
         ["P1"] = "", ["P2"] = "", ["P3"] = "", ["P4"] = "",
     };
 
-    /// <summary>The spy's pad layout: control name to action (a layout command or button, <see cref="KeyPrefix"/> + a key, or "" for none).</summary>
+    /// <summary>The spy's layout: control to action, <see cref="KeyPrefix"/> + a key, or "" for none.</summary>
     [JsonPropertyName("spy_buttons")]
     [JsonObjectCreationHandling(JsonObjectCreationHandling.Replace)]
     public Dictionary<string, string> SpyButtons { get; set; } = DefaultButtons();
@@ -315,7 +313,7 @@ public sealed class PadSettings
 
     public Dictionary<string, string> ButtonsOf(bool merc) => merc ? MercButtons : SpyButtons;
 
-    /// <summary>Presentation order for an action's controller inputs. Older profiles need no order metadata.</summary>
+    /// <summary>The display order of an action's inputs. Older profiles have none.</summary>
     [JsonPropertyName("spy_binding_order")]
     [JsonObjectCreationHandling(JsonObjectCreationHandling.Replace)]
     public Dictionary<string, List<string>> SpyBindingOrder { get; set; } = new(StringComparer.Ordinal);
@@ -360,29 +358,26 @@ public sealed class PadSettings
     [Provenance(ProvenanceKind.Decoded, "rl:input.pad controller_walk_threshold 0.95")]
     public float RunThreshold { get; set; } = 0.95f;
 
-    /// <summary>Reloaded presses a trigger above raw SDL value 7680 out of 32767.</summary>
+    /// <summary>A trigger counts as pressed above 7680 of 32767, as in Reloaded.</summary>
     [JsonPropertyName("trigger_threshold")]
     public float TriggerThreshold { get; set; } = 7680f / 32767f;
 
-    /// <summary>Controller vibration (Reloaded's controller_rumble_enabled, off on a first run).</summary>
+    /// <summary>Vibration (Reloaded's controller_rumble_enabled, off on a first run).</summary>
     [JsonPropertyName("rumble")]
     [Provenance(ProvenanceKind.Decoded, "rl:input.rumble controller_rumble_enabled = false")]
     public bool Rumble { get; set; }
 
-    /// <summary>The vibration's strength, 0 to 1 (controller_rumble_strength).</summary>
+    /// <summary>Vibration strength, 0 to 1 (controller_rumble_strength).</summary>
     [JsonPropertyName("rumble_strength")]
     [Provenance(ProvenanceKind.Decoded, "rl:input.rumble controller_rumble_strength = 1.0")]
     public float RumbleStrength { get; set; } = 1f;
 
-    /// <summary>A part push of the left stick walks slower (Reloaded's analog slow walk); off, only its direction counts.</summary>
+    /// <summary>A half-pushed left stick walks slower. Off, only its direction counts.</summary>
     [JsonPropertyName("slow_walk")]
     [Provenance(ProvenanceKind.Decoded, "rl:input.pad controller_left_stick_slow_walk_enabled = true")]
     public bool SlowWalk { get; set; } = true;
 
-    /// <summary>
-    /// The controller prompt was answered (Reloaded's first-run "Would you like to enable native controller support?"):
-    /// asked once, when a controller is connected while controller support is off.
-    /// </summary>
+    /// <summary>Whether the player answered the native controller support question. Asked only once.</summary>
     [JsonPropertyName("prompted")]
     public bool Prompted { get; set; }
 
@@ -393,11 +388,7 @@ public sealed class PadSettings
     [JsonPropertyName("merc_move8")]
     public bool MercMove8 { get; set; }
 
-    /// <summary>
-    /// A multiplier over the look stick's whole speed: 1 is Enhanced's rate (GamepadInput.StickCountsPerSecond),
-    /// which has no such setting. It replaces look_speed (counts a second, default 900, about 4.6 times Enhanced's
-    /// rate), which is no longer read.
-    /// </summary>
+    /// <summary>Multiplies the look stick's speed. 1 is Enhanced's rate. The old look_speed key is ignored.</summary>
     [JsonPropertyName("look_scale")]
     public float LookScale { get; set; } = 1f;
 
@@ -432,7 +423,7 @@ public sealed class PadSettings
         return clean;
     }
 
-    /// <summary>Known controls only; a control the file leaves out gets its default (an empty value stays unbound).</summary>
+    /// <summary>Drops unknown controls. A missing control gets its default, an empty one stays unbound.</summary>
     private Dictionary<string, string> CleanButtons(Dictionary<string, string>? saved, bool merc)
     {
         Dictionary<string, string> clean = LayoutVersionOf(merc) == 0 ? LegacyButtons(merc) : DefaultButtons(merc);
@@ -446,23 +437,25 @@ public sealed class PadSettings
         {
             if (saved.TryGetValue(control, out string? action))
             {
-                // Swap weapon went with the carried pistols, the hub's actions with the hub.
+                // Swap weapon and the hub's actions no longer exist.
                 clean[control] = action is null or "Action:swapweapon" || action.StartsWith("Action:hub_", StringComparison.Ordinal) ? "" : action;
             }
         }
+
+        // Who already gave the ping a button keeps that one alone.
+        if (!saved.ContainsKey(PingControl) && saved.ContainsValue(PingAction)) clean[PingControl] = "";
 
         return clean;
     }
 }
 
 /// <summary>
-/// The player's settings (spec/reloaded/FEATURES.md section 3: one <c>user://settings.json</c>, JSON with comments,
-/// keys named after Reloaded's where the meaning is the same). Godot-free: the options screen edits it and
-/// <c>SettingsApplier</c> puts it into effect. Defaults are Reloaded's first-run values.
+/// The player's settings (spec/reloaded/FEATURES.md section 3) in <c>user://settings.json</c>, with Reloaded's key
+/// names and first-run values where the meaning is the same. No Godot types.
 /// </summary>
 public sealed class GameSettings
 {
-    /// <summary>3: one frame cap applies everywhere. 4: the renderer can be Automatic.</summary>
+    /// <summary>3: one frame cap for everything. 4: the renderer can be Automatic.</summary>
     public const int Version = 4;
 
     public static readonly string[] Responses = ["Linear", "CurveSoft", "CurveMedium", "CurveAggressive"];
@@ -501,7 +494,7 @@ public sealed class GameSettings
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:input.sens controls_merc_config_kbm")]
     public LookSettings MercKbm { get; set; } = new() { FreeLook = 1f, Look = 1f, Scope = 0.75f, ScopeVertical = 2.45f, Vertical = 1f, Cam = 1f };
 
-    /// <summary>controls_spy_config_controller (free_look 1.6, gun look 1.2, scope 0.75, vertical 3.5, cam 1.8, clutch 2.0).</summary>
+    /// <summary>controls_spy_config_controller (vertical 3.5, clutch 2.0).</summary>
     [JsonPropertyName("controls_spy_pad")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md appendix A controls_spy_config_controller")]
     public LookSettings SpyPad { get; set; } = new()
@@ -510,7 +503,7 @@ public sealed class GameSettings
         ClutchOne = 2f, ClutchOneEnabled = true,
     };
 
-    /// <summary>controls_merc_config_controller (look 1.8, scope 0.75, scope_vertical 2.45, vertical 1.0, cam 1.0, clutches 0.5 and 2.0).</summary>
+    /// <summary>controls_merc_config_controller (scope_vertical 2.45, clutches 0.5 and 2.0).</summary>
     [JsonPropertyName("controls_merc_pad")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md appendix A controls_merc_config_controller")]
     public LookSettings MercPad { get; set; } = new()
@@ -522,41 +515,35 @@ public sealed class GameSettings
     [JsonPropertyName("controller")]
     public PadSettings Pad { get; set; } = new();
 
-    /// <summary>
-    /// The keyboard or mouse key (UE2 name, as the key layouts write it: "LeftAlt", "MiddleMouse") held for the first
-    /// sensitivity clutch; empty for none. The controller's clutches are pad binds (<see cref="PadSettings.ClutchOneAction"/>).
-    /// </summary>
+    /// <summary>The first clutch's key (UE2 name). Pads use <see cref="PadSettings.ClutchOneAction"/>.</summary>
     [JsonPropertyName("clutch_one_key")]
     public string ClutchOneKey { get; set; } = "";
 
-    /// <summary>The key held for the second clutch (the merc's).</summary>
+    /// <summary>The key held for the second clutch (merc only).</summary>
     [JsonPropertyName("clutch_two_key")]
     public string ClutchTwoKey { get; set; } = "";
 
-    /// <summary>Profile InvertX: the spy's free look turns the other way left and right (Enhanced's "Invert X Axis (Spy)").</summary>
+    /// <summary>Profile InvertX: inverts the spy's free look sideways (Enhanced's "Invert X Axis (Spy)").</summary>
     [JsonPropertyName("invert_x_spy")]
     [Provenance(ProvenanceKind.Decoded, "SPlayerProfile InvertX (no default: false); SetPadInvertX sets bInvertHorizontalAxisCamSpy")]
     public bool InvertXSpy { get; set; }
 
-    /// <summary>Allows the spy's camera to pivot during a roll while the roll keeps its starting direction.</summary>
+    /// <summary>Lets the camera turn during a roll. The roll keeps its direction.</summary>
     [JsonPropertyName("spy_roll_free_look")]
     public bool SpyRollFreeLook { get; set; }
 
-    /// <summary>Keeps the spy's own view after a sticky cam is fired. The cam is placed and the previous cam key enters it.</summary>
+    /// <summary>Stays in the spy's own view after a sticky cam is fired. The previous cam key enters it.</summary>
     [JsonPropertyName("sticky_cam_stay_out")]
     public bool StickyCamStayOut { get; set; }
 
-    /// <summary>The mouse wheel: "Gadget" (profile SelectedMouse 0, changes gadgets) or "Speed" (1, walk and run).</summary>
+    /// <summary>The mouse wheel: "Gadget" (profile SelectedMouse 0) or "Speed" (1, walk and run).</summary>
     [JsonPropertyName("mouse_wheel")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT choice: Gadget, as the rewrite has always played; DefaultProfile.ini has SelectedMouse=1 (Speed)")]
     public string MouseWheel { get; set; } = "Gadget";
 
     public static readonly string[] WheelModes = ["Gadget", "Speed"];
 
-    /// <summary>
-    /// Separate spy and mercenary key layouts (rl:input.keyboard). Off, both sides play the spy's layout
-    /// (svm_keys_spy.ini) and a change on either side changes both.
-    /// </summary>
+    /// <summary>Separate key layouts for spy and mercenary (rl:input.keyboard). Off, both use the spy's.</summary>
     [JsonPropertyName("use_split_spy_merc_keyboard")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT choice: on, so layouts saved before the toggle existed keep both sides (Reloaded's first-run default is false, Ryan's config true)")]
     public bool SplitKeyboard { get; set; } = true;
@@ -565,48 +552,45 @@ public sealed class GameSettings
     [JsonPropertyName("loadout")]
     public LoadoutSettings Loadout { get; set; } = new();
 
-    /// <summary>The chosen spy cosmetics (OpenScct.Net.Cosmetics catalogue ids, one per slot; none is the retail look).</summary>
+    /// <summary>The spy's cosmetics (OpenScct.Net.Cosmetics ids, one per slot). None is the retail look.</summary>
     [JsonPropertyName("cosmetics_spy")]
     public string[] CosmeticsSpy { get; set; } = [];
 
-    /// <summary>The chosen merc cosmetics (catalogue ids).</summary>
+    /// <summary>The merc's cosmetics (catalogue ids).</summary>
     [JsonPropertyName("cosmetics_merc")]
     public string[] CosmeticsMerc { get; set; } = [];
 
-    /// <summary>
-    /// The chosen balaclava (catalogue id), or null for the retail one. Kept apart from <see cref="CosmeticsMerc"/>, which
-    /// goes to the account: a master from before it turns the whole look down over an id it does not know.
-    /// </summary>
+    /// <summary>The balaclava, or null. Apart from CosmeticsMerc: older masters reject unknown ids.</summary>
     [JsonPropertyName("cosmetics_balaclava")]
     public string? CosmeticsBalaclava { get; set; }
 
-    /// <summary>The colour last picked for each "Own colour" cosmetic (its id, then RRGGBB), kept while another finish is worn.</summary>
+    /// <summary>The last colour of each "Own colour" cosmetic (id to RRGGBB), kept while it is not worn.</summary>
     [JsonPropertyName("own_colours")]
     public Dictionary<string, string> OwnColours { get; set; } = [];
 
-    /// <summary>Draw every other player in the retail look (their cosmetics are not shown on this machine).</summary>
+    /// <summary>Shows all other players in the retail look.</summary>
     [JsonPropertyName("cosmetics_hide_others")]
     public bool CosmeticsHideOthers { get; set; }
 
-    /// <summary>Keep this player's cosmetics to themselves: servers get the retail look, only this machine draws the chosen one.</summary>
+    /// <summary>Hides this player's cosmetics from others: servers get the retail look.</summary>
     [JsonPropertyName("cosmetics_hide_mine")]
     public bool CosmeticsHideMine { get; set; }
 
-    /// <summary>The look sent to servers for a side: the chosen one, or retail while <see cref="CosmeticsHideMine"/> is on.</summary>
+    /// <summary>The look sent to servers, retail while <see cref="CosmeticsHideMine"/> is on.</summary>
     public CosmeticLook SharedLook(CosmeticSide side) =>
         CosmeticsHideMine ? CosmeticLook.Default : OwnLook(side);
 
-    /// <summary>The look chosen in the Armoury for a side.</summary>
+    /// <summary>The look chosen in the Armoury.</summary>
     public CosmeticLook OwnLook(CosmeticSide side) =>
         CosmeticLook.FromIds(side, side == CosmeticSide.Spy ? CosmeticsSpy : CosmeticsBalaclava is { } worn ? [.. CosmeticsMerc, worn] : CosmeticsMerc);
 
-    /// <summary>The title shown under the name (OpenScct.Net.Cosmetics.TitleCatalog id), or null for none.</summary>
+    /// <summary>The title under the name (OpenScct.Net.Cosmetics.TitleCatalog id), or null.</summary>
     [JsonPropertyName("title")]
     public string? Title { get; set; }
 
     // ---- display -------------------------------------------------------------------------------------------
 
-    /// <summary>Fullscreen (the menu's Exclusive fullscreen), BorderlessFullscreen or Windowed: Reloaded's names.</summary>
+    /// <summary>Fullscreen (Exclusive fullscreen in the menu), BorderlessFullscreen or Windowed.</summary>
     [JsonPropertyName("display_mode")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:gfx.modes display_mode BorderlessFullscreen")]
     public string DisplayMode { get; set; } = "BorderlessFullscreen";
@@ -615,99 +599,90 @@ public sealed class GameSettings
     [JsonPropertyName("display_monitor")]
     public int Monitor { get; set; } = 1;
 
-    /// <summary>Window size in windowed mode, "WxH"; empty leaves the window as it is.</summary>
+    /// <summary>Window size, "WxH". Empty leaves the window as it is.</summary>
     [JsonPropertyName("resolution")]
     public string Resolution { get; set; } = "";
 
-    /// <summary>
-    /// The size the picture is drawn at in both fullscreen modes, "WxH"; empty is the screen's own. A key of its own:
-    /// <see cref="Resolution"/> never did anything in fullscreen, so players have old values there.
-    /// </summary>
+    /// <summary>The fullscreen picture's size, "WxH". Empty is the screen's. Not <see cref="Resolution"/>.</summary>
     [JsonPropertyName("fullscreen_resolution")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition; Reloaded changes the monitor's mode for its resolutions")]
     public string FullscreenResolution { get; set; } = "";
 
-    /// <summary>
-    /// The shape the picture is drawn in, windowed and fullscreen, whatever the resolution is; Auto is the shape of the
-    /// resolution or the window.
-    /// </summary>
+    /// <summary>The picture's shape at any resolution. Auto takes it from the resolution or the window.</summary>
     [JsonPropertyName("aspect_ratio")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition; Reloaded takes the shape from the resolution")]
     public string AspectRatio { get; set; } = "Auto";
 
     public static readonly string[] AspectRatios = ["Auto", "4:3", "5:4", "16:10", "16:9", "21:9", "32:9"];
 
-    /// <summary>The view opens up past 16:9: the ultrawide setting, or an aspect ratio that asks for it by name.</summary>
+    /// <summary>The view widens past 16:9, through the ultrawide setting or a wider aspect ratio.</summary>
     [JsonIgnore]
     public bool WiderThan169 => Ultrawide || AspectRatio is "21:9" or "32:9";
 
-    /// <summary>What happens to a picture whose shape is not the screen's: Stretch fills the screen, Keep adds black bars.</summary>
+    /// <summary>For a picture of another shape than the screen: Stretch fills it, Keep adds black bars.</summary>
     [JsonPropertyName("picture_fit")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition; Stretch is Reloaded's \"(21:9 stretched)\"")]
     public string PictureFit { get; set; } = "Stretch";
 
     public static readonly string[] PictureFits = ["Stretch", "Keep"];
 
-    /// <summary>Lays a round out for the whole width of a screen wider than 16:9, instead of Reloaded's 16:9 picture.</summary>
+    /// <summary>Uses the whole width of a screen wider than 16:9 instead of Reloaded's 16:9 picture.</summary>
     [JsonPropertyName("ultrawide")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition; Reloaded caps the layout at 16:9 (rl:gfx.widescreen)")]
     public bool Ultrawide { get; set; }
 
-    /// <summary>Vertical sync; off as the original's render device (UseVSync=False), whose frames Reloaded's limiter paces.</summary>
+    /// <summary>Vertical sync. Off like the original's render device (UseVSync=False).</summary>
     [JsonPropertyName("vsync")]
     [Provenance(ProvenanceKind.Decoded, "System/Default.ini [D3DDrv.D3DRenderDevice] UseVSync=False")]
     public bool VSync { get; set; }
 
-    /// <summary>Reloaded's widescreen: the Hor+ view; off stretches the 4:3 picture (Options/ViewFov).</summary>
+    /// <summary>Reloaded's Hor+ view (Options/ViewFov). Off stretches the 4:3 picture.</summary>
     [JsonPropertyName("widescreen")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:gfx.widescreen widescreen = true")]
     public bool Widescreen { get; set; } = true;
 
-    /// <summary>Reloaded's widescreen HUD: each HUD area keeps the 4:3 scale, anchored to its side; off stretches it as stock.</summary>
+    /// <summary>Each HUD area keeps its 4:3 scale on its own side of the screen. Off stretches the HUD.</summary>
     [JsonPropertyName("widescreen_hud")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:gfx.hud widescreen_hud = true")]
     public bool WidescreenHud { get; set; } = true;
 
-    /// <summary>Reloaded's ws_er_small: Enhanced Reality icons keep their 4:3 size on a wide screen instead of growing.</summary>
+    /// <summary>Reloaded's ws_er_small: Enhanced Reality icons keep their 4:3 size on a wide screen.</summary>
     [JsonPropertyName("ws_er_small")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:gfx.hud ws_er_small = true")]
     public bool WideErSmall { get; set; } = true;
 
-    /// <summary>ws_fov: the merc first-person field of view cap in degrees, horizontal at the current aspect.</summary>
+    /// <summary>ws_fov: the cap on the merc's first-person field of view, horizontal degrees.</summary>
     [JsonPropertyName("ws_fov")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:gfx.widescreen ws_fov = 112.0")]
     public float MercFovCap { get; set; } = 112f;
 
-    /// <summary>The frame cap in menus and matches. -1 follows the monitor and 0 is unlimited.</summary>
+    /// <summary>The frame cap everywhere. -1 follows the monitor, 0 is unlimited.</summary>
     [JsonPropertyName("max_fps")]
     public int FpsLimit { get; set; } = DisplayFrameCap.Monitor;
 
     [JsonPropertyName("resolution_scale")]
     public float RenderScale { get; set; } = 1f;
 
-    /// <summary>
-    /// The frame rate the automatic render scale holds by lowering the 3D resolution, down to 50% and never above
-    /// Render scale (Options.DynamicRenderScale); 0 is off.
-    /// </summary>
+    /// <summary>The frame rate the automatic render scale holds (Options.DynamicRenderScale). 0 is off.</summary>
     [JsonPropertyName("auto_scale_fps")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition for integrated graphics; the original has no render scale")]
     public int AutoScaleFps { get; set; }
 
     public static readonly int[] AutoScaleTargets = [0, 30, 45, 60, 75, 90, 120, 144];
 
-    /// <summary>Where a window goes in windowed mode: Default (the screen's top left), Centered or Stretched (the whole screen).</summary>
+    /// <summary>Where a window opens: Default (the system decides), Centered or Stretched (usable screen).</summary>
     [JsonPropertyName("window_position")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT choice: Centered, as the rewrite placed windows; Reloaded's first run has Stretched (rl:gfx.modes)")]
     public string WindowPosition { get; set; } = "Centered";
 
     public static readonly string[] WindowPositions = ["Default", "Centered", "Stretched"];
 
-    /// <summary>Anisotropic filtering of the textures: 0 (off), 2, 4, 8 or 16 (Reloaded's filter_level, first run 4).</summary>
+    /// <summary>Anisotropic filtering: 0 (off), 2, 4, 8 or 16 (Reloaded's filter_level, first run 4).</summary>
     [JsonPropertyName("filter_level")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:gfx.filtering filter_level first-run 4, range 0 to 16")]
     public int FilterLevel { get; set; } = 4;
 
-    /// <summary>Multisample anti-aliasing of the 3D scene (Reloaded's msaa, first run off); masked surfaces then use alpha to coverage (from the next map).</summary>
+    /// <summary>MSAA of the 3D scene (Reloaded's msaa). Masked surfaces follow with the next map.</summary>
     [JsonPropertyName("msaa")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:gfx.aa msaa first-run false")]
     public bool Msaa { get; set; }
@@ -717,70 +692,63 @@ public sealed class GameSettings
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:gfx.aa msaa_samples first-run 4")]
     public int MsaaSamples { get; set; } = 4;
 
-    /// <summary>SMAA over the finished frame (Reloaded's smaa, first run off); it combines with MSAA.</summary>
+    /// <summary>SMAA over the finished frame (Reloaded's smaa, first run off). Can be combined with MSAA.</summary>
     [JsonPropertyName("smaa")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:gfx.aa smaa first-run false")]
     public bool Smaa { get; set; }
 
-    /// <summary>Optional contact shading in normal and night vision; off preserves baked map lighting.</summary>
+    /// <summary>Contact shading in normal and night vision. Off keeps only the baked lighting.</summary>
     [JsonPropertyName("ambient_occlusion")]
     public bool AmbientOcclusion { get; set; }
 
-    /// <summary>Shadow map scale (Reloaded's shadow_quality, 0.5 to 16, first run 3): a spot light's map is 256 x this texels high.</summary>
+    /// <summary>Shadow map scale (Reloaded's shadow_quality). A spot light's map is 256 x this texels high.</summary>
     [JsonPropertyName("shadow_quality")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:gfx.shadows shadow_quality first-run 3.0, range 0.5 to 16.0")]
     public float ShadowQuality { get; set; } = 3f;
 
-    /// <summary>Rendering detail of responsive smoke when the host enables it.</summary>
+    /// <summary>The detail of responsive smoke, when the host enables it.</summary>
     [JsonPropertyName("responsive_smoke_quality")]
     public ResponsiveSmokeQuality SmokeQuality { get; set; } = ResponsiveSmokeQuality.Medium;
 
     public static readonly string[] SmokeQualities = ["Low", "Medium", "High"];
 
-    /// <summary>Soft shadow edges (eight blended lookups on a disc); off keeps the stock single lookup.</summary>
+    /// <summary>Soft shadow edges (eight blended lookups on a disc). Off keeps the stock single lookup.</summary>
     [JsonPropertyName("shadow_edge_smoothing")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:gfx.shadows shadow_edge_smoothing = true")]
     public bool ShadowEdgeSmoothing { get; set; } = true;
 
-    /// <summary>Centre-weighted filtering for smoother spot-shadow edges, at an additional GPU cost.</summary>
+    /// <summary>Smoother spot shadow edges, at a higher GPU cost.</summary>
     [JsonPropertyName("high_quality_shadows")]
     public bool HighQualityShadows { get; set; }
 
-    /// <summary>Progressive prefiltering of normal-view bloom to reduce subpixel sparkle.</summary>
+    /// <summary>Filters the normal view's bloom in steps, which reduces sparkle.</summary>
     [JsonPropertyName("stable_bloom")]
     public bool StableBloom { get; set; }
 
-    /// <summary>Double the coarse thermal, motion and EMF blur targets; keeps the vision colours and gains.</summary>
+    /// <summary>Doubles the blur resolution of thermal, motion and EMF vision. Colours stay the same.</summary>
     [JsonPropertyName("high_quality_vision")]
     public bool HighQualityVision { get; set; }
 
-    /// <summary>Slow camera flights through the original maps play behind the main menu (UI/MenuFlythrough); off keeps the still picture.</summary>
+    /// <summary>Plays camera flights through the original maps behind the main menu (UI/MenuFlythrough).</summary>
     [JsonPropertyName("menu_flythroughs")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT addition; the original's menu has no moving background")]
     public bool MenuFlythroughs { get; set; } = true;
 
-    /// <summary>
-    /// The original Video Options' "Post-Render Quality" (SPlayerProfile.GraphPostQual: 0 Normal, 1 High, default 1).
-    /// What the native GRAPHICPOSTQUALITY command changes is not decoded; the rewrite's Normal leaves the glow out of
-    /// the normal view's composite (the gate still runs), High draws it.
-    /// </summary>
+    /// <summary>"Post-Render Quality" (GraphPostQual), not decoded. Here Normal means no glow.</summary>
     [JsonPropertyName("post_quality")]
     [Provenance(ProvenanceKind.Estimated, "SPlayerProfile.GraphPostQual (DefaultProfile.ini 1); its effect (native GRAPHICPOSTQUALITY, clamped 0..1) not decoded: Normal drops the glow")]
     public int PostQuality { get; set; } = 1;
 
-    /// <summary>Video_Settings' sQuality captions for the post-render row (Normal, High).</summary>
+    /// <summary>Video_Settings' sQuality captions for the post-processing row.</summary>
     public static readonly string[] PostQualities = ["Normal", "High"];
 
-    /// <summary>
-    /// The Windows graphics driver. Vulkan is the only one since 0.8.126: a profile that chose Direct3D 12 loads as
-    /// Vulkan. The value stays in the settings file for older builds that read it.
-    /// </summary>
+    /// <summary>Always Vulkan since 0.8.126. Kept in the file for older builds that read it.</summary>
     [JsonPropertyName("graphics_driver")]
     public string GraphicsDriver { get; set; } = "Vulkan";
 
     public static readonly string[] GraphicsDrivers = ["Vulkan"];
 
-    /// <summary>"Reduce input lag": On requests two swap-chain images. Needs a restart.</summary>
+    /// <summary>"Reduce input lag": On asks for two swap-chain images. Needs a restart.</summary>
     [JsonPropertyName("low_latency_mode")]
     [Provenance(ProvenanceKind.Estimated, "rl:gfx.pacing: Reloaded's default is On; the rewrite starts Off until frame queue 1 is measured on Vulkan and D3D12")]
     public string LowLatencyMode { get; set; } = "Off";
@@ -788,9 +756,8 @@ public sealed class GameSettings
     public static readonly string[] LatencyModes = ["Off", "On"];
 
     /// <summary>
-    /// What draws a map: Standard is Godot's renderer; Fast is the game's own frame (Render/Rd), made for integrated
-    /// graphics, in beta. Fast hands vision modes, responsive smoke and outdoor-sky maps to Standard. Automatic is Fast
-    /// on integrated graphics and Standard on a graphics card. From the next map.
+    /// The map renderer, from the next map: Standard (Godot's), Fast (beta, Render/Rd) or Automatic by graphics card.
+    /// Fast leaves vision modes, responsive smoke and outdoor-sky maps to Standard.
     /// </summary>
     [JsonPropertyName("renderer")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT choice: Fast draws about twice as many frames on integrated graphics (docs/PERFORMANCE-LOWEND-2026-11.md)")]
@@ -798,10 +765,10 @@ public sealed class GameSettings
 
     public static readonly string[] Renderers = ["Automatic", "Standard", "Fast"];
 
-    /// <summary>Whether a map is drawn by the Fast renderer on this kind of graphics.</summary>
+    /// <summary>Whether the Fast renderer draws maps on this kind of graphics.</summary>
     public bool UsesFastRenderer(bool integratedGraphics) => Renderer == "Fast" || (Renderer == "Automatic" && integratedGraphics);
 
-    /// <summary>Windows: opt the game out of power throttling (EcoQoS) at start (Reloaded's throttle_stop, experimental).</summary>
+    /// <summary>Windows: turns power throttling (EcoQoS) off for the game (Reloaded's throttle_stop).</summary>
     [JsonPropertyName("throttle_stop")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:gfx.system throttle_stop = false")]
     public bool ThrottleStop { get; set; }
@@ -813,45 +780,39 @@ public sealed class GameSettings
     [JsonPropertyName("audio_output_mode")]
     public string AudioOutputMode { get; set; } = "Speakers";
 
-    /// <summary>Empty follows the operating system default; an unavailable saved device falls back to it.</summary>
+    /// <summary>Empty is the system's default, also used when the saved device is missing.</summary>
     [JsonPropertyName("audio_output_device")]
     public string AudioOutputDevice { get; set; } = "";
 
     [JsonPropertyName("master_volume")]
     public float MasterVolume { get; set; } = 1f;
 
-    /// <summary>Sound effects (z_cache_sound_volume 0.5 on a first run).</summary>
+    /// <summary>Sound effects (z_cache_sound_volume, 0.5 on a first run).</summary>
     [JsonPropertyName("sound_volume")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:audio.cache z_cache_sound_volume 0.5")]
     public float SoundVolume { get; set; } = 0.5f;
 
-    /// <summary>The music of a round (a map's Song, the end of round music).</summary>
+    /// <summary>Music in a round: the map's Song and the end of round music.</summary>
     [JsonPropertyName("music_volume")]
     public float MusicVolume { get; set; } = 0.5f;
 
-    /// <summary>The menus' music (main menu, lobby). A file without it takes <c>music_volume</c>.</summary>
+    /// <summary>Music in the menus and the lobby. A file without it takes <c>music_volume</c>.</summary>
     [JsonPropertyName("menu_music_volume")]
     public float MenuMusicVolume { get; set; } = 0.5f;
 
-    /// <summary>A music file on this PC that plays in the menus in place of the game's menu music. Empty: the game's.</summary>
+    /// <summary>The player's own music file for the menus. Empty plays the game's.</summary>
     [JsonPropertyName("menu_music_file")]
     public string MenuMusicFile { get; set; } = "";
 
-    /// <summary>
-    /// The objective jingles. A file without it takes <c>sound_volume</c>, or 0 when its old <c>objective_sounds</c>
-    /// switch was off.
-    /// </summary>
+    /// <summary>The objective jingles. Older files: <c>sound_volume</c>, or 0 with jingles off.</summary>
     [JsonPropertyName("objective_volume")]
     public float ObjectiveVolume { get; set; } = 0.5f;
 
-    /// <summary>The menus' own sounds (button feedback, the join sound). A file without it takes <c>sound_volume</c>.</summary>
+    /// <summary>The menus' sounds. A file without it takes <c>sound_volume</c>.</summary>
     [JsonPropertyName("menu_sound_volume")]
     public float MenuSoundVolume { get; set; } = 0.5f;
 
-    /// <summary>
-    /// Profile bObjectiveSounds: the objective jingles play (Enhanced's "Objective Sounds"). Off at objective volume 0,
-    /// so the script drops the jingles as the original does.
-    /// </summary>
+    /// <summary>Profile bObjectiveSounds. Off at volume 0, where the script drops the jingles.</summary>
     [JsonIgnore]
     [Provenance(ProvenanceKind.Decoded, "SPlayerProfile defaults bObjectiveSounds=True")]
     public bool ObjectiveSounds => ObjectiveVolume > 0f;
@@ -863,24 +824,21 @@ public sealed class GameSettings
 
     // ---- voice (Reloaded's voice page: spec/game/lobby-and-match-creation.md, docs/VOICE.md) -----------------
 
-    /// <summary>"Enable voice chat": the game's own Allow VoiceChat profile setting. Off: hear nobody, nobody hears you.</summary>
+    /// <summary>The profile's Allow VoiceChat. Off: hear nobody, nobody hears you.</summary>
     [JsonPropertyName("allow_voice_chat")]
     [Provenance(ProvenanceKind.Decoded, "DefaultProfile.ini allowVoiceChat=True; Reloaded voice page 'Enable voice chat'")]
     public bool VoiceEnabled { get; set; } = true;
 
-    /// <summary>Transmit only while Push To Talk is held, instead of the activation threshold.</summary>
+    /// <summary>Transmits while Push To Talk is held instead of by the microphone's level.</summary>
     [JsonPropertyName("voice_push_to_talk")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:voice.activation voice_push_to_talk = false")]
     public bool VoicePushToTalk { get; set; }
 
-    /// <summary>
-    /// Auto hack (an OpenSCCT addition): hacked enemy communications are heard whenever they can be, without holding
-    /// the Hack Comm key. The ToggleAutoHack binding flips it during play.
-    /// </summary>
+    /// <summary>Auto hack (an OpenSCCT addition): plays hacked communications without holding the key.</summary>
     [JsonPropertyName("auto_hack_comms")]
     public bool AutoHackComms { get; set; }
 
-    /// <summary>Mute Microphone: nothing is sent, everyone is still heard.</summary>
+    /// <summary>Mutes the microphone. Others are still heard.</summary>
     [JsonPropertyName("voice_muted")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:voice.mix voice_muted = false")]
     public bool VoiceMuted { get; set; }
@@ -890,7 +848,7 @@ public sealed class GameSettings
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:voice.activation voice_activation_threshold = 0.02")]
     public float VoiceThreshold { get; set; } = 0.02f;
 
-    /// <summary>"Release time": how long transmission goes on after you stop speaking, in milliseconds.</summary>
+    /// <summary>"Release time": how long transmission goes on after speech ends, in milliseconds.</summary>
     [JsonPropertyName("voice_activation_hold_ms")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:voice.activation voice_activation_hold_ms = 300")]
     public int VoiceHoldMs { get; set; } = 300;
@@ -900,25 +858,25 @@ public sealed class GameSettings
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:voice.gain voice_input_gain = 1.0")]
     public float VoiceInputGain { get; set; } = 1f;
 
-    /// <summary>"Auto-Adjust Mic Volume": automatic gain; Microphone Volume is not used while it is on.</summary>
+    /// <summary>"Auto-Adjust Mic Volume": automatic gain that replaces Microphone Volume.</summary>
     [JsonPropertyName("voice_auto_gain")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:voice.gain voice_auto_gain = true")]
     public bool VoiceAutoGain { get; set; } = true;
 
-    /// <summary>"Noise suppression": steady background noise removed before the activation gate.</summary>
+    /// <summary>"Noise suppression": removes steady background noise before the activation threshold.</summary>
     [JsonPropertyName("voice_noise_suppression")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:voice.noise voice_noise_suppression = true")]
     public bool VoiceNoiseSuppression { get; set; } = true;
 
-    /// <summary>How hard noise is suppressed: Low (15 dB), Standard (30), High (45) or Extreme (60).</summary>
+    /// <summary>Suppression level: Low (15 dB), Standard (30), High (45) or Extreme (60).</summary>
     [JsonPropertyName("voice_noise_suppression_level")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:voice.noise voice_noise_suppression_level = \"Standard\"; Low 15, Standard 30, High 45, Extreme 60 dB")]
     public string VoiceNoiseLevel { get; set; } = "Standard";
 
-    /// <summary>The suppression levels in the order the Voice page lists them.</summary>
+    /// <summary>The suppression levels in the Voice page's order.</summary>
     public static readonly string[] NoiseLevels = ["Low", "Standard", "High", "Extreme"];
 
-    /// <summary>The most attenuation of a suppression level, in dB.</summary>
+    /// <summary>A suppression level's maximum attenuation in dB.</summary>
     public static int NoiseLevelDecibels(string level) => level switch
     {
         "Low" => 15,
@@ -927,7 +885,7 @@ public sealed class GameSettings
         _ => 30,
     };
 
-    /// <summary>"Echo cancellation" (experimental): other players' voices taken back out of the microphone.</summary>
+    /// <summary>"Echo cancellation" (experimental): removes other players' voices from the microphone.</summary>
     [JsonPropertyName("voice_echo_cancellation")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:voice.echo voice_echo_cancellation = false")]
     public bool VoiceEchoCancellation { get; set; }
@@ -937,7 +895,7 @@ public sealed class GameSettings
     [Provenance(ProvenanceKind.Estimated, "docs/VOICE.md: default 3 (Reloaded ships 2 to 4), range 1 to 12")]
     public int VoiceJitterFrames { get; set; } = 3;
 
-    /// <summary>The microphone by name; empty follows the system's choice.</summary>
+    /// <summary>The microphone's name. Empty is the system's choice.</summary>
     [JsonPropertyName("voice_input_device")]
     public string VoiceInputDevice { get; set; } = "";
 
@@ -956,15 +914,13 @@ public sealed class GameSettings
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:qol.scoreboard show_scoreboard = true")]
     public bool ShowScoreboard { get; set; } = true;
 
-    /// <summary>Legacy compatibility only; the full scoreboard always includes latency.</summary>
+    /// <summary>Kept for old files. The full scoreboard always shows latency.</summary>
     [JsonIgnore]
     [JsonPropertyName("show_ping")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:qol.scoreboard show_ping first-run false")]
     public bool ShowPing { get; set; }
 
-    /// <summary>
-    /// Legacy compatibility only; the full scoreboard always separates the two roles.
-    /// </summary>
+    /// <summary>Kept for old files. The full scoreboard always separates the roles.</summary>
     [JsonIgnore]
     [JsonPropertyName("scoreboard_split_team_size")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:qol.scoreboard scoreboard_split_team_size = 3 (1 to 4)")]
@@ -976,39 +932,35 @@ public sealed class GameSettings
     [JsonPropertyName("fps_telemetry")]
     public FpsTelemetrySettings FpsTelemetry { get; set; } = new();
 
-    /// <summary>Network readout under the frame-rate readout: ping, jitter, loss, bandwidth, corrections (rl:net.stats).</summary>
+    /// <summary>Ping, jitter, loss, bandwidth and corrections under the frame rate (rl:net.stats).</summary>
     [JsonPropertyName("show_net")]
     public bool ShowNet { get; set; }
 
     [JsonPropertyName("network_telemetry")]
     public NetworkTelemetrySettings NetworkTelemetry { get; set; } = new();
 
-    /// <summary>Packet loss received and sent in the network readout (Reloaded's show_net_loss, added after v4.0b).</summary>
+    /// <summary>Packet loss both ways in the network readout (Reloaded's show_net_loss, after v4.0b).</summary>
     [JsonPropertyName("show_net_loss")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:net.stats show_net_loss = false")]
     public bool ShowNetLoss { get; set; }
 
-    /// <summary>The name of the place the player is in (the map's zone and volume names), at the top of the screen.</summary>
+    /// <summary>Shows the name of the player's zone or volume at the top of the screen.</summary>
     [JsonPropertyName("show_location")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:qol.location show_location = true")]
     public bool ShowLocation { get; set; } = true;
 
-    /// <summary>
-    /// How match events are written: "Modern" (the event feed) or "Classic" (the original's message lines). Off is not
-    /// stored here: it is the feed hidden in the HUD layout of both roles (<see cref="HudAreas"/>).
-    /// </summary>
+    /// <summary>"Modern" (the event feed) or "Classic" (message lines). <see cref="HudAreas"/> hides it.</summary>
     [JsonPropertyName("event_log")]
     public string EventLog { get; set; } = HudAreas.Modern;
 
-    /// <summary>The overall colour of the in-game HUD (<see cref="OpenScctGame.Hud.HudPalette"/>).</summary>
     [JsonPropertyName("hud_colour")]
     public string HudColour { get; set; } = OpenScctGame.Hud.HudPalette.ChaosTheory;
 
-    /// <summary>The icons over objectives and alarms in the world (Enhanced Reality's drawing, both roles).</summary>
+    /// <summary>Icons over objectives and alarms in the world, for both roles.</summary>
     [JsonPropertyName("show_objective_markers")]
     public bool ShowObjectiveMarkers { get; set; } = true;
 
-    /// <summary>The marks team mates place in the world. Hiding them does not stop the player placing his own for the team.</summary>
+    /// <summary>Shows the teammates' pings. The player can ping with this off.</summary>
     [JsonPropertyName("show_team_pings")]
     public bool ShowTeamPings { get; set; } = true;
 
@@ -1018,60 +970,52 @@ public sealed class GameSettings
     [JsonPropertyName("teammate_names_merc")]
     public bool TeammateNamesMerc { get; set; }
 
-    /// <summary>Append current replicated HP to enabled friendly nametags, for either role.</summary>
+    /// <summary>Adds HP to the friendly nametags, for both roles.</summary>
     [JsonPropertyName("teammate_health")]
     public bool TeammateHealth { get; set; }
 
     [JsonPropertyName("teammate_names_opacity")]
     public int TeammateNamesOpacity { get; set; } = 50;
 
-    /// <summary>Enhanced Reality icon opacity while its objective is being hacked, 0 to 255 (shown as a percentage).</summary>
+    /// <summary>Opacity of an Enhanced Reality icon while its objective is hacked, 0 to 255.</summary>
     [JsonPropertyName("hack_alpha")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:qol.hackalpha hack_alpha = 178")]
     public int HackAlpha { get; set; } = 178;
 
-    /// <summary>The merc crosshair at the original off-centre spot (3 units left and 3 down) instead of centred.</summary>
+    /// <summary>Puts the merc crosshair at the original spot, 3 units left and 3 down of the centre.</summary>
     [JsonPropertyName("classic_crosshair")]
     [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:qol.crosshair classic_crosshair = false; Reloaded.Core 0x100a9140 / 0x100a9160")]
     public bool ClassicCrosshair { get; set; }
 
-    /// <summary>The merc's CS2-style custom crosshair (off: the original reticle).</summary>
+    /// <summary>The merc's CS2-style crosshair. Off shows the original reticle.</summary>
     [JsonPropertyName("crosshair")]
     public CrosshairSettings Crosshair { get; set; } = new();
 
-    /// <summary>Profile bInFeet: the HUD's distances in feet instead of metres.</summary>
+    /// <summary>Profile bInFeet: HUD distances in feet.</summary>
     [JsonPropertyName("hud_feet")]
     [Provenance(ProvenanceKind.Decoded, "SPlayerProfile bInFeet (no default: false, metres)")]
     public bool HudFeet { get; set; }
 
     // ---- network -------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Fire prediction (rl:net.fireprediction): your own bullet impacts show at once instead of a round trip later.
-    /// On by default, as Reloaded always predicts; takes effect from the next server you join.
-    /// </summary>
+    /// <summary>Shows your own bullet impacts at once (rl:net.fireprediction). From the next server on.</summary>
     [JsonPropertyName("fire_prediction")]
     public bool FirePrediction { get; set; } = true;
 
-    /// <summary>
-    /// The map group the host's map lists show and the Choose Map arrows step through, or "All" (every installed map).
-    /// </summary>
+    /// <summary>The map group in the host's map lists and the Choose Map arrows, or "All".</summary>
     [JsonPropertyName("active_map_playlist")]
     // Default to all installed maps; retain the player's saved playlist choice.
     public string ActiveMapPlaylist { get; set; } = "All";
 
     // ---- Discord -------------------------------------------------------------------------------------------
 
-    /// <summary>Shows what the player is doing on their Discord profile, with Join for friends (docs/DISCORD.md).</summary>
+    /// <summary>Shows the game on the player's Discord profile, with Join (docs/DISCORD.md).</summary>
     [JsonPropertyName("discord_presence")]
     public bool DiscordPresence { get; set; } = true;
 
     // ---- console -------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The developer console opens on the key left of 1 (backtick or tilde, by its place on the keyboard, whatever the
-    /// layout) instead of Chaos Theory's own console key, the apostrophe key (rl:input.console).
-    /// </summary>
+    /// <summary>Opens the console with the key left of 1, not the original's apostrophe (rl:input.console).</summary>
     [JsonPropertyName("override_console_key")]
     public bool OverrideConsoleKey { get; set; } = true;
 
@@ -1079,10 +1023,7 @@ public sealed class GameSettings
     [JsonIgnore]
     public string LoadNote { get; set; } = "";
 
-    /// <summary>
-    /// Legacy profiles use the Mercenary cap (also used in menus), or the Spy cap if that is all they have.
-    /// Version 1 profiles with the old first-run caps of 120 for both roles follow the monitor.
-    /// </summary>
+    /// <summary>Converts older files. Version 1 with both first-run caps of 120 becomes Monitor.</summary>
     private void Upgrade(JsonElement root)
     {
         if (root.ValueKind == JsonValueKind.Object && !root.TryGetProperty("max_fps", out _))
@@ -1094,7 +1035,7 @@ public sealed class GameSettings
                 : merc ?? spy ?? DisplayFrameCap.Monitor;
         }
 
-        // The volumes split off sound_volume and music_volume start where the file's old sliders left them.
+        // Volumes split off sound_volume and music_volume start at the old value.
         if (root.ValueKind == JsonValueKind.Object)
         {
             if (!root.TryGetProperty("menu_music_volume", out _)) MenuMusicVolume = MusicVolume;
@@ -1106,7 +1047,7 @@ public sealed class GameSettings
             }
         }
 
-        // Every older file holds "Standard", chosen or not: it was the default and all values are written.
+        // "Standard" was the default and every value is written. An old file does not show a choice.
         if (FileVersion < 4 && Renderer == "Standard") Renderer = "Automatic";
 
         FileVersion = Version;
@@ -1116,7 +1057,7 @@ public sealed class GameSettings
             value.TryGetInt32(out int fps) ? fps : null;
     }
 
-    /// <summary>Puts every value back in its range.</summary>
+    /// <summary>Puts every value in range.</summary>
     public void Clamp()
     {
         PlayerName = PlayerName.Trim();
@@ -1151,7 +1092,7 @@ public sealed class GameSettings
         NetworkTelemetry ??= new NetworkTelemetrySettings();
         NetworkTelemetry.Clamp();
         Loadout.Clamp();
-        // Legacy mouse responses are fixed gain, not curves. Bake the gain into sensitivity once.
+        // Old mouse responses are fixed gains. Move the gain into the sensitivity once.
         float gain = SpyKbm.LookResponse switch
         {
             "CurveSoft" => 2f, "CurveMedium" => 2.5f, "CurveAggressive" => 3f, _ => 1f,
@@ -1166,7 +1107,7 @@ public sealed class GameSettings
         SpyPad.Clamp();
         MercPad.Clamp();
         Pad.Clamp();
-        // Old pad identifiers resolved a keyboard key; retain the intended action after wheel migration.
+        // Old pad bindings named a wheel or speed key. Turn that into its action.
         foreach (var buttons in new[] { Pad.SpyButtons, Pad.MercButtons })
             foreach (string key in new List<string>(buttons.Keys))
                 buttons[key] = buttons[key] switch
@@ -1177,9 +1118,9 @@ public sealed class GameSettings
         ClutchTwoKey = (ClutchTwoKey ?? "").Trim();
         MouseWheel = OneOf(WheelModes, MouseWheel);
         WindowPosition = OneOf(WindowPositions, WindowPosition, "Centered");
-        // Legacy "Default" and "Direct3D 12" profiles select Vulkan, as do missing or invalid choices.
+        // Old "Default" and "Direct3D 12" values become Vulkan, like any invalid one.
         GraphicsDriver = OneOf(GraphicsDrivers, GraphicsDriver);
-        // Older Ultra settings used exactly the same engine override as On.
+        // Ultra did the same as On.
         if (string.Equals(LowLatencyMode, "Ultra", StringComparison.OrdinalIgnoreCase)) LowLatencyMode = "On";
         LowLatencyMode = OneOf(LatencyModes, LowLatencyMode);
         Renderer = OneOf(Renderers, Renderer);
@@ -1223,17 +1164,17 @@ public sealed class GameSettings
         VoiceNoiseLevel = OneOf(NoiseLevels, VoiceNoiseLevel, "Standard");
     }
 
-    /// <summary><paramref name="value"/> when it is one of <paramref name="items"/> (any case, given back as listed), else the fallback or the first.</summary>
+    /// <summary><paramref name="value"/> as the list spells it, else the fallback or the first item.</summary>
     private static string OneOf(string[] items, string? value, string? fallback = null)
     {
         int i = Array.FindIndex(items, x => string.Equals(x, value?.Trim(), StringComparison.OrdinalIgnoreCase));
         return i >= 0 ? items[i] : fallback ?? items[0];
     }
 
-    /// <summary>The wheel changes gadgets (profile SelectedMouse 0) rather than walk and run (1).</summary>
+    /// <summary>Whether the wheel changes gadgets (profile SelectedMouse 0) or walk and run (1).</summary>
     public bool WheelSelectsGadgets => MouseWheel == "Gadget";
 
-    /// <summary>A frame cap: below 0 follows the monitor, 0 is unlimited, otherwise 30 to 700.</summary>
+    /// <summary>Puts a frame cap in range. Below 0 follows the monitor, 0 is unlimited, else 30 to 700.</summary>
     public static int ClampFps(int fps) => DisplayFrameCap.Clamp(fps);
 
     /// <summary>"1920x1080" to (1920, 1080), or null.</summary>
@@ -1270,14 +1211,14 @@ public sealed class GameSettings
         WriteIndented = true,
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
 
-        // A group the file names only in part keeps its side's defaults for the rest.
+        // A group the file holds only in part keeps its side's defaults for the rest.
         PreferredObjectCreationHandling = JsonObjectCreationHandling.Populate,
     };
 
     /// <summary>The settings as the file holds them.</summary>
     public string ToJson() => JsonSerializer.Serialize(this, Json);
 
-    /// <summary>Reads settings; unknown keys are ignored and missing ones keep their defaults.</summary>
+    /// <summary>Reads settings. Ignores unknown keys. Missing ones keep their defaults.</summary>
     public static GameSettings FromJson(string json)
     {
         using JsonDocument document = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
@@ -1288,7 +1229,7 @@ public sealed class GameSettings
         return s;
     }
 
-    /// <summary>New defaults apply to new profiles; loading an older profile keeps its controls and aim.</summary>
+    /// <summary>Keeps an older profile's controls and aim when the defaults change.</summary>
     private void PreserveControllerProfile(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Object) return;
@@ -1301,7 +1242,7 @@ public sealed class GameSettings
             if (!Has(controller, "enabled")) Pad.Enabled = true;
             if (!Has(controller, "trigger_threshold")) Pad.TriggerThreshold = 0.5f;
         }
-        // Replace is intentional: Populate would merge new combinations into a saved old layout.
+        // Replace, not Populate: it would merge new combinations into an old layout.
         if (!Has(controller, "spy_buttons")) Pad.SpyButtons = Pad.LayoutVersionOf(false) == 0 ? PadSettings.LegacyButtons() : PadSettings.DefaultButtons();
         if (!Has(controller, "merc_buttons")) Pad.MercButtons = Pad.LayoutVersionOf(true) == 0 ? PadSettings.LegacyButtons(true) : PadSettings.DefaultButtons(true);
         foreach ((string name, LookSettings look) in new[] { ("controls_spy_pad", SpyPad), ("controls_merc_pad", MercPad) })
@@ -1312,10 +1253,7 @@ public sealed class GameSettings
         }
     }
 
-    /// <summary>
-    /// Loads <paramref name="path"/>: missing gives the defaults; unreadable JSON is kept as <c>.bak</c> and the
-    /// defaults are used (the note says so).
-    /// </summary>
+    /// <summary>Loads a file, or the defaults. Keeps an unreadable file as <c>.bak</c> and notes it.</summary>
     public static GameSettings Load(string path)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
@@ -1345,7 +1283,7 @@ public sealed class GameSettings
         }
     }
 
-    /// <summary>Writes the file (through a temporary file, so a crash never leaves half a file).</summary>
+    /// <summary>Writes a temporary file first so a crash never leaves half a file.</summary>
     public void Save(string path)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
@@ -1375,10 +1313,10 @@ public sealed class GameSettings
         }
     }
 
-    /// <summary>A copy (the options screen edits a copy and saves it).</summary>
+    /// <summary>A copy for the options screen to edit.</summary>
     public GameSettings Clone() => FromJson(ToJson());
 
-    /// <summary>Every key the file holds, for the settings console and tests.</summary>
+    /// <summary>Every key in the file, for the settings console and tests.</summary>
     public static IReadOnlyList<string> Keys()
     {
         var keys = new List<string>();

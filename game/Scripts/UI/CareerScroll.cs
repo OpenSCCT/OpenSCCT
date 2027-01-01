@@ -4,7 +4,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Read long, non-interactive career tables without moving focus to the footer.</summary>
+/// <summary>Scrolls long career tables without moving the focus to the footer.</summary>
 internal sealed partial class CareerScroll : Node
 {
     private ScrollContainer _scroll = null!;

@@ -8,10 +8,7 @@ namespace OpenScct.Game.SBase;
 
 public partial class SGamePlayObject
 {
-    /// <summary>
-    /// The chaff lock of an object with lights: lights off and the "off" look (TriggeredSkin, else TriggeredMesh,
-    /// else the most damaged stage); on exit, an intact object gets its lights and look back.
-    /// </summary>
+    /// <summary>The chaff lock of an object with lights: they go off. An intact object gets them back.</summary>
     [Uc("SBase.SGamePlayObject.s_LockedByChaff")]
     public new class s_LockedByChaff : SBasicGamePlayObject.s_LockedByChaff
     {

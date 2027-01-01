@@ -8,22 +8,19 @@ using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.SBase;
 
-// The pad aim assist (spec/equipment/spy-shocker.md rule 17): the global PlayerTick's target snap, which the armed
-// spy's view rotation applies (UpdateCamRotation, SPlayerController.Movement.Rotation.cs).
+// The pad aim assist (spec/equipment/spy-shocker.md rule 17). UpdateCamRotation applies it to the armed spy's view
+// (SPlayerController.Movement.Rotation.cs).
 public partial class SPlayerController
 {
     private static readonly Name NAME_BSpine1 = new("B Spine1");
 
-    /// <summary>A state that replaces the global ComputeTargetDistance (s_PlayerCharging: the charge target lock).</summary>
+    /// <summary>A state that replaces the global ComputeTargetDistance (s_PlayerCharging's target lock).</summary>
     public interface IComputeTargetDistance
     {
         bool ComputeTargetDistance(SPlayerController self);
     }
 
-    /// <summary>
-    /// The target snap of the global PlayerTick (rule 17): for a merc, and for a spy with the pistol aimed
-    /// (WeaponLoaded 2), bSnappedToTarget is ComputeTargetDistance's answer every tick.
-    /// </summary>
+    /// <summary>The target snap of the global PlayerTick (rule 17), for a merc or a spy aiming the pistol.</summary>
     [PortOf("uc:SBase.SPlayerController:PlayerTick", Spec = "spec/equipment/spy-shocker.md#rules")]
     private void SnapPlayerTick()
     {
@@ -45,11 +42,9 @@ public partial class SPlayerController
         StateNode is IComputeTargetDistance s ? s.ComputeTargetDistance(this) : NativeFindTargetToSnap();
 
     /// <summary>
-    /// NativeFindTargetToSnap (rule 17): with the look input part way (0.1 to 0.82 of full), the first pawn of the
-    /// other side, moving or seen while moving, whose B Spine1 lies within the 0.98 cone of the aim with a clear line,
-    /// becomes TargetPawn, and fSnapAngleX/Y become the yaw and pitch toward it, clamped to 100 units scaled down from
-    /// 400 uu to nothing at 2000 uu. A merc aims from his Location along MyDesiredRotation (the line lowered 10 uu), a
-    /// spy from his pistol along the pistol's rotation.
+    /// NativeFindTargetToSnap (rule 17): with the look input at 0.1 to 0.82 of full, finds the first enemy in the 0.98
+    /// cone of the aim with a clear line. fSnapAngleX/Y turn toward their B Spine1, at most 100 units up to 400 uu and
+    /// nothing at 2000 uu.
     /// </summary>
     [UcNative("ASPlayerController::execNativeFindTargetToSnap", Exe = 0x10aab540, Editor = 0x111ee780)]
     [PortOf("nat:SBase.SPlayerController.NativeFindTargetToSnap", Spec = "spec/equipment/spy-shocker.md#rules")]

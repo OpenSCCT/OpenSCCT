@@ -6,11 +6,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>
-/// P_SpectatorMode, the page of a dead player or a spectator (spec/hud/spectator-page.md): objectives, remaining time,
-/// lives, the watched player, the respawn countdown, a tip and the connected players. It replaces the spy or merc
-/// page while the controller is spectating.
-/// </summary>
+/// <summary>P_SpectatorMode, the page of a dead player or spectator (spec/hud/spectator-page.md).</summary>
 public sealed class SpectatorHudPage : HudPage
 {
     public const string PageName = "P_SpectatorMode";
@@ -25,7 +21,7 @@ public sealed class SpectatorHudPage : HudPage
     {
         if (Panel is { } panel)
         {
-            // The init: the respawn texts, Watching and Switch player start hidden; the button art is never shown.
+            // The texts that start hidden. The console's button art never shows.
             foreach (string w in new[] { "textNoRespawnLeft", "textRespawnInTime", "textRespawnTime", "textWatching", "Element11",
                          "Element10", "Element", "bouton01", "bouton02", "textSpyLivesSD", "textMercLivesSD" })
             {
@@ -35,9 +31,8 @@ public sealed class SpectatorHudPage : HudPage
     }
 
     /// <summary>
-    /// Key tokens of the page's texts and the commands they stand for: "Hide with \ACTION2" hides the HUD
-    /// (GadTorcheSwitch while spectating), "Switch player, press \PRIMARYFIRE" fires (Fire). The stock layouts bind
-    /// them to E and the left mouse button.
+    /// Key tokens in the page's texts and their commands: \ACTION2 hides the HUD (GadTorcheSwitch), \PRIMARYFIRE
+    /// switches the player (Fire).
     /// </summary>
     [OpenScct.Provenance.Provenance(OpenScct.Provenance.ProvenanceKind.Estimated, "Magma.int [A_Spectator] tokens; the token-to-command table is inferred from the spectating rules (spec/game/spectating.md rules 6, 10, 13)")]
     public static readonly (string Token, string Command, string StockKey)[] KeyTokens =
@@ -46,7 +41,6 @@ public sealed class SpectatorHudPage : HudPage
         (@"\PRIMARYFIRE", "Fire", "LeftMouse"),
     ];
 
-    /// <summary>A page text with its key tokens replaced by key names.</summary>
     public static string ReplaceKeys(string text, Func<string, string?>? keyName)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -63,10 +57,9 @@ public sealed class SpectatorHudPage : HudPage
         return text;
     }
 
-    /// <summary>The side the page's connected players and colours follow (the spectator page has its own look).</summary>
+    /// <summary>Always the spy's colours. The page has its own look.</summary>
     public override HudSide Side => HudSide.Spy;
 
-    /// <summary>The A_Spectator instance.</summary>
     public MagmaNode? Panel => Area("Spectator");
 
     protected override void Drive(HudSnapshot s, float dt)
@@ -93,14 +86,14 @@ public sealed class SpectatorHudPage : HudPage
             int i = panel.Area.WidgetIndex(w);
             if (i >= 0)
             {
-                SetText(panel, w, ReplaceKeys(panel.Area.Widgets[i].Text, Options.KeyName));
+                SetText(panel, w, ReplaceKeys(panel.Area.Widgets[i].Text, Options.InputName));
             }
         }
 
         SetText(panel, "textNbObjectives", v.Objectives);
         SetText(panel, "textNbRemainingTime", v.RemainingTime);
 
-        // Texts keep their last value when nothing replaces them (a visitor without a target).
+        // A text keeps its last value when there is no new one (a visitor without a target).
         if (v.Lives.Length > 0)
         {
             _lives = v.Lives;
@@ -120,7 +113,7 @@ public sealed class SpectatorHudPage : HudPage
             SetText(panel, "textNbTeamLives", v.TeamLives);
         }
 
-        // Watching and Switch player are never hidden again once shown.
+        // Once shown, these two stay.
         _watchingShown |= v.ShowWatching;
         _switchShown |= v.ShowSwitchPlayer;
         panel.Widget("textWatching").Hidden = !_watchingShown;
@@ -134,7 +127,7 @@ public sealed class SpectatorHudPage : HudPage
         panel.Widget("textNoRespawnLeft").Hidden = !v.NoRespawn;
     }
 
-    /// <summary>Forgets what the page showed (a new spectating spell).</summary>
+    /// <summary>Forgets the last values, for a new spectator.</summary>
     public void Reset()
     {
         _watchingShown = _switchShown = false;

@@ -8,10 +8,7 @@ using OpenScctGame.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// What's new and the announcement in the "In the light" look (docs/MENUS.md): the releases at the left with the chosen
-/// one's notes beside them, or the announcement alone.
-/// </summary>
+/// <summary>What's new and the announcement in the "In the light" look (docs/MENUS.md).</summary>
 public partial class DashboardDetailsScreen
 {
     private readonly List<LightReleaseRow> _releaseRows = [];
@@ -24,7 +21,7 @@ public partial class DashboardDetailsScreen
 
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
-    /// <summary>Isolated runs: where the links go instead of the browser.</summary>
+    /// <summary>For isolated runs: receives links instead of the browser.</summary>
     internal Action<string>? PreviewLink { get; init; }
 
     private void BuildLight()
@@ -152,7 +149,7 @@ public partial class DashboardDetailsScreen
         _releaseFacts!.Visible = _releaseLink!.Visible = _releaseNotes!.Visible = releases.Length > 0;
         if (releases.Length == 0) return;
         ShowRelease(releases.FirstOrDefault(r => r.Tag == _releaseTag) ?? releases[0]);
-        // Notes that arrive late take the focus from Back, where it waited for them.
+        // Notes that load late take the focus back from Back, which held it meanwhile.
         if (focused && (GetViewport().GuiGetFocusOwner() is not { } owner || owner == _frame!.Keys.BackButton)) _frame!.Enter();
     }
 
@@ -174,7 +171,7 @@ public partial class DashboardDetailsScreen
     }
 }
 
-/// <summary>A release in the list. Keys show it as they reach it. A pointer that only crosses it changes nothing.</summary>
+/// <summary>A release in the list. Moving to it with keys shows it. Hovering changes nothing.</summary>
 public partial class LightReleaseRow : LightValueRow
 {
     private bool _hovering;

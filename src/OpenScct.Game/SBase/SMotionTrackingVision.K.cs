@@ -28,7 +28,7 @@ public static class SMotionTrackingVisionK
 
     // ---- screen box (ASMotionTrackingVision::Tick 0x10ac0470) -------------------------------------------------
 
-    /// <summary>A lock's box is at least this radius and half height (Max(CollisionRadius, 30), Max(CollisionHeight, 30)).</summary>
+    /// <summary>A lock's box is at least this radius and half height.</summary>
     [Provenance(ProvenanceKind.Decoded, "Tick 0x10ac0470: FUN_1090c860 (max) of CollisionRadius and CollisionHeight with 30.0 (0x41f00000)")]
     public const float BoxMinExtent = 30f;
 
@@ -36,7 +36,7 @@ public static class SMotionTrackingVisionK
     [Provenance(ProvenanceKind.Decoded, "Tick and DrawHUD: ScreenPosition1.Z < 1.0")]
     public const float FrontDepth = 1f;
 
-    /// <summary>Reloaded's widescreen centre of the 640 x 480 HUD frame (0x10361004, 0x10361008, never written).</summary>
+    /// <summary>Reloaded's widescreen centre of the HUD frame (0x10361004, 0x10361008, never written).</summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x100a7400 / 0x100a7480 / 0x100a9620: (x - 320) k + 320, (y - 240) k + 240")]
     public const float HudCentreX = 320f;
 
@@ -45,7 +45,7 @@ public static class SMotionTrackingVisionK
 
     // ---- drawing (FUN_10a31fb0, UCanvas::RenderMotionTracking) -------------------------------------------------
 
-    /// <summary>The 640 x 480 frame the canvas tiles are given in (FUN_109ff300 scales by SizeX / 640, SizeY / 480).</summary>
+    /// <summary>The frame of the canvas tiles (FUN_109ff300 scales by SizeX / 640, SizeY / 480).</summary>
     [Provenance(ProvenanceKind.Decoded, "FUN_109ff300: X SizeX 0.0015625, Y SizeY 0.0020833334")]
     public const float FrameWidth = 640f;
 
@@ -59,7 +59,7 @@ public static class SMotionTrackingVisionK
     [Provenance(ProvenanceKind.Decoded, "DrawHUD corner tiles UL, VL 31.0")]
     public const float CornerTexels = 31f;
 
-    /// <summary>The corner scale goes from 4 to 1 while focusing and from 1 to 4 while fading: 4 - 3 x fraction.</summary>
+    /// <summary>The corner scale: 4 to 1 while focusing, 1 to 4 while fading (4 - 3 x fraction).</summary>
     [Provenance(ProvenanceKind.Decoded, "DrawHUD: 4.0 (0x10c10ab8) - fraction x 3.0 (0x10c10a34)")]
     public const float ZoomScale = 4f;
 
@@ -88,7 +88,7 @@ public static class SMotionTrackingVisionK
     [Provenance(ProvenanceKind.Decoded, "DrawHUD: FocusTime + 0.2 + StartTime <= now")]
     public const float EchoWindow = 0.2f;
 
-    /// <summary>Echo alpha numerator: trunc(128 / i + 1) while focusing, trunc(max(0, remaining x 128 / i / OutTime) + 1) while fading.</summary>
+    /// <summary>Echo alpha: trunc(128 / i + 1). While fading the 128 is scaled by remaining / OutTime.</summary>
     [Provenance(ProvenanceKind.Decoded, "DrawHUD: 128.0 (0x10c11358) / i")]
     public const float EchoAlpha = 128f;
 
@@ -112,7 +112,7 @@ public static class SMotionTrackingVisionK
     [Provenance(ProvenanceKind.Decoded, "DrawHUD: x 50.0")]
     public const float SweepAlphaRange = 50f;
 
-    /// <summary>The friend marks: SHudTextures.HUD.Vision_friend, 32 x 32 (texels 0..32), at the top right and bottom left.</summary>
+    /// <summary>The friend marks (SHudTextures.HUD.Vision_friend, 32 x 32), top right and bottom left.</summary>
     [Provenance(ProvenanceKind.Decoded, "DrawHUD friend tiles: +-32 scale, UV 0, 0, 32 (0x42000000), 32")]
     public const float FriendTexels = 32f;
 
@@ -124,7 +124,7 @@ public static class SMotionTrackingVisionK
     [Provenance(ProvenanceKind.Decoded, "DrawHUD: CurY = ScreenPosition2.Y + 10.0 (0x10c10af4)")]
     public const float LabelLine = 10f;
 
-    /// <summary>The brackets turn toward grey for 0.4 s after the merc shot a pawn: v = max(0, (now - shot) x 5 - 1).</summary>
+    /// <summary>The brackets fade to grey for 0.4 s after a hit: v = max(0, (now - shot) x 5 - 1).</summary>
     [Provenance(ProvenanceKind.Decoded, "DrawHUD: fDateLastShootedPawn + 0.4 (double 0x10c11030) > now; x 5.0 (0x10c10b4c) - 1.0")]
     public const float ShotFlashSeconds = 0.4f;
 
@@ -147,7 +147,7 @@ public static class SMotionTrackingVisionK
     [Provenance(ProvenanceKind.Decoded, "DrawHUD: DAT_10c73c94 = 00 5d 80 00; canvas Style 5 (FinalBlend FB_AlphaBlend with alpha test, FUN_10a04010)")]
     public static readonly (byte R, byte G, byte B, byte A) LabelColour = (0x80, 0x5d, 0x00, 0x00);
 
-    /// <summary>Friend colour alpha (HUD.iColorFriend_R/G/B with A 0x80); the Hold Fire text draws it at A 0xff.</summary>
+    /// <summary>Friend colour alpha (HUD.iColorFriend_R/G/B). The Hold Fire text uses 0xff.</summary>
     [Provenance(ProvenanceKind.Decoded, "DrawHUD: CONCAT13(0x80, iColorFriend_R/G/B); text alpha 0xff")]
     public const byte FriendAlpha = 0x80;
 }

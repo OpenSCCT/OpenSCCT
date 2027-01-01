@@ -6,11 +6,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SFootPrint: a footprint left by dirty feet (spec/native/audio.md, footsteps). Its PostBeginPlay builds the
-/// material it projects at run time: a Combiner that takes its colour from a ConstantColor (grey 120, alpha 170 until
-/// the pawn sets the step's colour) and multiplies the footprint texture's alpha by the colour's, and a TexScaler of it
-/// turned upside down for the right foot. The port keeps what that material draws: the texture (sand, water or
-/// phosphor, all step01 in this install), the tint and the flip.
+/// SBase.SFootPrint: a footprint left by dirty feet (spec/native/audio.md, footsteps). The original builds a Combiner
+/// and a TexScaler for it at run time. This keeps what they draw: the texture, the tint and the flip for the right
+/// foot.
 /// </summary>
 public partial class SFootPrint
 {
@@ -24,10 +22,7 @@ public partial class SFootPrint
         set => ProjectionTint = value;
     }
 
-    /// <summary>
-    /// The footprint material: the sand texture under the default tint, projected as is (the right foot's flipped copy is
-    /// chosen by the pawn).
-    /// </summary>
+    /// <summary>Starts with the sand texture and the default tint. The pawn sets the rest.</summary>
     [Uc("SBase.SFootPrint.PostBeginPlay", Sha1 = "20401438f2da0f387f6ac5f525d57244ab9b2e02")]
     [PortOf("uc:SBase.SFootPrint:PostBeginPlay", Spec = "spec/native/audio.md#footsteps-sbasepawn")]
     protected override void PostBeginPlay()

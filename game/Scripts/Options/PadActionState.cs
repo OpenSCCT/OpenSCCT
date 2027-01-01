@@ -3,19 +3,16 @@ using System.Collections.Generic;
 
 namespace OpenScctGame.Options;
 
-/// <summary>The current gameplay facts needed by Reloaded's contextual controller actions.</summary>
+/// <summary>The gameplay state that decides what a contextual button does.</summary>
 public readonly record struct PadActionContext(
     bool InCamera = false,
     bool IsSpy = true,
     bool WeaponDrawn = false,
     bool Scoped = false,
-    bool CameraTransition = false);
+    bool CameraTransition = false,
+    bool Zooming = false);
 
-/// <summary>
-/// Expands contextual pad bindings into independent actions. Trigger presses act immediately; their short
-/// releases can quick-use gadgets. Cloak is a separate direct action. ReleaseAll aborts without synthesizing a tap.
-/// Call Update every frame, including frames without button edges. Returned lists are reused on the next call.
-/// </summary>
+/// <summary>Turns contextual pad bindings into actions. Call Update every frame. It reuses its lists.</summary>
 public sealed class PadActionState
 {
     private sealed class Press(string action)
@@ -43,7 +40,7 @@ public sealed class PadActionState
         {
             if (!IsContextual(ev.Action))
             {
-                Hold(ev.Control, ev.Action, ev.Pressed);
+                Hold(ev.Control, context.Zooming ? ZoomAction(ev.Control, ev.Action) ?? ev.Action : ev.Action, ev.Pressed);
                 continue;
             }
 
@@ -66,14 +63,14 @@ public sealed class PadActionState
                         if (context.Scoped) Hold(ev.Control + ":breath", "Action:breath", true);
                         break;
                     case "Pad:crouch":
-                        // Reloaded clears the crouch pulse on its next callback and calls AltFire in camera
-                        // views. Emit the exit directly so a delayed pulse cannot crouch the player after exit.
+                        // Reloaded clears the crouch pulse later and calls AltFire in camera views. Send the exit
+                        // directly, or the player crouches after it.
                         if (context.InCamera) Pulse(ev.Control + ":camera", "Action:cameraexit");
                         else Hold(ev.Control, "Action:crouch", true);
                         break;
                     case "Pad:longroll":
                         Hold(ev.Control, "Action:longroll", true);
-                        // The queued crouch-release callback is registered even when the crouch latch is off.
+                        // The queued crouch release also runs when the crouch latch is off.
                         if (context.InCamera) Pulse(ev.Control + ":camera", "Action:cameraexit");
                         break;
                 }
@@ -90,7 +87,7 @@ public sealed class PadActionState
         return _events;
     }
 
-    /// <summary>Releases all emitted held actions, including ordinary bindings, without invoking release commands.</summary>
+    /// <summary>Releases all held actions without running their release commands.</summary>
     public IReadOnlyList<PadBindingEvent> ReleaseAll()
     {
         _events.Clear();
@@ -107,6 +104,17 @@ public sealed class PadActionState
         if (context.WeaponDrawn || _clock - _cameraGadgetAt <= PadBindingState.HoldSeconds) return;
         Pulse(control + ":tap", "Action:quick2");
     }
+
+    /// <summary>
+    /// The zoom a D-pad direction does in a zoom view instead of its stock action, or null. A direction the player
+    /// gave another action keeps it.
+    /// </summary>
+    public static string? ZoomAction(string control, string action) => (control, action) switch
+    {
+        ("DpadUp", "Action:sticky" or "Action:torch") => "Action:zoomin",
+        ("DpadDown", PadSettings.WallLaserAction or "Action:laser") => "Action:zoomout",
+        _ => null,
+    };
 
     private static bool IsContextual(string action) => action is
         "Pad:spyfire" or "Pad:spygadget" or "Pad:mercgadget" or "Pad:crouch" or "Pad:longroll";

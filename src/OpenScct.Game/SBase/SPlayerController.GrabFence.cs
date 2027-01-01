@@ -7,9 +7,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController fence states: GrabFence (the grab clip), OnFence (climbing), OnTopFence and
-// BackFromTopFence (over the top). Written from spec/movement/fence.md. The blast reactions on the fence
-// (CanBeBlasted, ExplosionHit) are the combat port's (its fence blast kind).
+// The fence states: GrabFence, OnFence, OnTopFence and BackFromTopFence (spec/movement/fence.md). The combat dispatch
+// handles blasts on the fence.
 public partial class SPlayerController
 {
     /// <summary>The fence view: yaw and pitch within 15000 of the pawn's yaw.</summary>
@@ -109,7 +108,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>OpenSCCT: a ledge runs along the fence's top (Double Agent's maps): he hangs from it and climbs on from there.</summary>
+        /// <summary>OpenSCCT: hangs from a ledge along the fence's top (Double Agent's maps) to climb on.</summary>
         public virtual void Ledge(SPlayerController self)
         {
             if (!self.IAmOnClient() || self.Player is AiViewport || self.SBPawn is not SPawnAttaque pawn)
@@ -122,7 +121,7 @@ public partial class SPlayerController
             self.eventChangeState(MovementStateNames.GrabLedge);
         }
 
-        /// <summary>Forward and Back climb at 120, Left and Right move along the fence, diagonals no faster; crouch lets go.</summary>
+        /// <summary>Forward and Back climb at 120, Left and Right move along the fence, crouch lets go.</summary>
         [Uc("SBase.SPlayerController.OnFence.PlayerMove", Sha1 = "7602ac601b574db4dc3552e12250994b7c1813a3")]
         [PortOf("uc:SBase.SPlayerController:OnFence.PlayerMove", Spec = "spec/movement/fence.md#climbing-onfence-simulated")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)
@@ -156,7 +155,7 @@ public partial class SPlayerController
             self.SendMove(DeltaTime, newAccel);
         }
 
-        /// <summary>The feet on the floor while climbing down: walking (the global landing part does not run).</summary>
+        /// <summary>The feet touch the floor while climbing down: walks, without the global landing.</summary>
         [Uc("SBase.SPlayerController.OnFence.MyNotifyLanded", Sha1 = "fca666c0492a175ca53bbbbb08bc49abd98cc9d4")]
         [PortOf("uc:SBase.SPlayerController:OnFence.MyNotifyLanded", Spec = "spec/movement/fence.md#climbing-onfence-simulated")]
         public virtual bool MyNotifyLanded(SPlayerController self, FVector HitNormal, float fTimeLeft, Actor? LandedOn)

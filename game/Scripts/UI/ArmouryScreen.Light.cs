@@ -10,10 +10,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Armoury in the "In the light" look (docs/MENUS.md): what can be dressed at the left, its finishes in the middle and
-/// the lit one tried on at the right. Choosing, saving and unlocking are the page's own.
-/// </summary>
+/// <summary>The Armoury in the "In the light" look (docs/MENUS.md).</summary>
 public partial class ArmouryScreen
 {
     private readonly List<(CosmeticItem? Item, LightCosmeticTile Tile)> _tiles = [];
@@ -48,7 +45,7 @@ public partial class ArmouryScreen
         ProgressSourceBar.FollowSession(GetTree());
         _service = AccountService.Get(GetTree());
         _service.AppearanceChanged += OnAppearanceChanged;
-        // Over the lobby the page has nowhere else to go.
+        // Over the lobby there is no other page to go to.
         if (Closed is null)
         {
             _topBar = new LightTopBar(LightTab.Armoury, FocusTile);
@@ -253,7 +250,7 @@ public partial class ArmouryScreen
         }
     }
 
-    /// <summary>A press wears an open finish. On this PC's own progress it opens a locked one first.</summary>
+    /// <summary>Wears an unlocked finish. On this PC's own progress it unlocks a locked one first.</summary>
     private void Press(CosmeticItem? item)
     {
         if (IsOpen(item)) Choose(_side, _slot, item);
@@ -274,10 +271,10 @@ public partial class ArmouryScreen
         return CosmeticCatalog.Find(item.BaseId + "#" + SettingsStore.Current.OwnColours.GetValueOrDefault(item.BaseId)) ?? OwnColour.In(item, FirstOwnColour);
     }
 
-    /// <summary>What an own colour is until the player picks one.</summary>
+    /// <summary>The custom colour until the player picks one.</summary>
     private const uint FirstOwnColour = 0x33CCFF;
 
-    /// <summary>Tries a colour on while the player looks for one. Nothing is saved or worn yet.</summary>
+    /// <summary>Previews a colour while the player picks. Nothing is saved or worn yet.</summary>
     private void TryColour(Color colour)
     {
         if (_tried is not { Own: true } item) return;
@@ -287,7 +284,7 @@ public partial class ArmouryScreen
         _preview!.ShowLook(_side, Look(_side).With(_slot, _tried), _slot);
     }
 
-    /// <summary>Keeps the colour, and wears it when it is unlocked.</summary>
+    /// <summary>Saves the colour and wears it when it is unlocked.</summary>
     private void KeepColour()
     {
         if (!_colourPicked || _tried is not { Own: true } item) return;
@@ -377,14 +374,14 @@ public partial class ArmouryScreen
 
     private static string Count(AchievementInfo from) => string.Create(CultureInfo.InvariantCulture, $"{from.Current:N0} of {from.Target:N0}");
 
-    /// <summary>The finish tried on: how it looks, and how it is unlocked.</summary>
+    /// <summary>Shows the previewed finish and how it is unlocked.</summary>
     private void RefreshLightItem()
     {
         CosmeticItem? item = _tried;
         _preview!.ShowLook(_side, Look(_side).With(_slot, item), _slot);
         bool open = IsOpen(item), worn = Same(Look(_side)[_slot], item);
         AchievementInfo? from = From(item);
-        // The list of a signed-out player, or of an older server, does not name every finish. The game's own does.
+        // A signed-out player's list, or an older server's, lacks some finishes. The game's own list has them all.
         string how = item is { Free: true } ? "Free for everyone."
             : item is { Own: true } ? (open ? "Any colour you like." : Progression.RankRewardWords) + (_slot == CosmeticSlot.Body ? string.Empty : " It is as bright as the original in every colour.")
             : from is not null ? from.Title + ": " + from.Description
@@ -470,7 +467,7 @@ public partial class ArmouryScreen
     private void ProcessLight()
     {
         FitLight();
-        // As many finishes side by side as have room.
+        // As many columns as fit.
         int columns = Math.Max(2, (int)(_tileScroll!.Size.X / (_lightSize == PlayRowSize.Compact ? 145f : 172f)));
         if (_finishes!.Visible && _tileGrid!.Columns != columns) _tileGrid.Columns = columns;
         LightCosmeticTile.LoadSome(_tiles.Select(t => t.Tile));

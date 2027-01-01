@@ -9,13 +9,7 @@ using OpenScctGame.Render;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// Keeps the player's settings in effect in the play scene: the session's mouse look,
-/// the audio bus volumes (again when the sound system adds buses), the
-/// HUD switches, the widescreen field of view (Hor+ and the merc's ws_fov cap, or the stretched 4:3 picture and HUD)
-/// and the controller. F12 opens the options over the game (Reloaded's settings overlay); saving there
-/// applies at once.
-/// </summary>
+/// <summary>Keeps the settings in effect during play. F12 opens the options over the game.</summary>
 public partial class OptionsRuntime : Node
 {
     private int _busCount = -1;
@@ -41,7 +35,7 @@ public partial class OptionsRuntime : Node
 
     public GameSettings Settings => _settings;
 
-    /// <summary>Adds the runtime (and its controller node) under <paramref name="parent"/>.</summary>
+    /// <summary>Adds the runtime and its controller node under <paramref name="parent"/>.</summary>
     public static OptionsRuntime Attach(Node parent, PlaySession session, PlayInput? input, HudLayer? hud)
     {
         ArgumentNullException.ThrowIfNull(parent);
@@ -76,15 +70,12 @@ public partial class OptionsRuntime : Node
 
     private void OnSaved(GameSettings s) => Apply(s);
 
-    /// <summary>The controller's rumble for the local player's notifications (rl:input.rumble).</summary>
+    /// <summary>Plays the local player's rumble notifications (rl:input.rumble).</summary>
     public PadRumble Rumble { get; } = new();
 
     private void OnLocalNotify(SPlayerController pc, OpenScct.Core.SimEvent e, float now) => Rumble.OnNotify(pc, e, now, _settings.Pad);
 
-    /// <summary>
-    /// The keyboard and mouse clutches (rl:input.clutch): while the key of one is held, the session's mouse look takes
-    /// the side's clutch multiplier (the merc has two; the spy only the first).
-    /// </summary>
+    /// <summary>The held clutches (rl:input.clutch) multiply the mouse look. Only the merc has the second.</summary>
     private void UpdateClutch(PlaySession session)
     {
         bool merc = session.LocalPawn is SPAWNDEFENSE;
@@ -99,7 +90,7 @@ public partial class OptionsRuntime : Node
         }
     }
 
-    /// <summary>A key or mouse button, by its UE2 name, is down.</summary>
+    /// <summary>Whether a key or mouse button is down, by UE2 name.</summary>
     private static bool KeyHeld(string ik)
     {
         if (ik.Length == 0)
@@ -173,7 +164,7 @@ public partial class OptionsRuntime : Node
     {
         if (Session is { } session)
         {
-            // Read every frame: the ToggleAutoHack binding changes the setting without a full settings save.
+            // Read every frame: the ToggleAutoHack binding changes it without a full save.
             session.AutoHackComms = _settings.AutoHackComms;
             if (_overlay is null)
             {
@@ -199,10 +190,10 @@ public partial class OptionsRuntime : Node
         }
     }
 
-    /// <summary>True while the local player sees through a merc's eyes.</summary>
+    /// <summary>Whether the local player sees through a merc's eyes.</summary>
     public bool MercFirstPerson => Session?.LocalPawn is SPAWNDEFENSE && Session.LocalController is { bBehindView: false };
 
-    /// <summary>True unless the local controller is in a view Reloaded leaves uncapped (sticky camera, camera network).</summary>
+    /// <summary>False in the views Reloaded leaves uncapped (sticky camera, camera network).</summary>
     public bool FovCapApplies => ViewFov.CapApplies(Session?.LocalController?.GetStateName().ToString());
 
     private float VerticalFov(float fov43, float aspect) => ViewFov.Vertical(fov43, aspect, _settings, FovCapApplies);
@@ -217,7 +208,7 @@ public partial class OptionsRuntime : Node
         }
     }
 
-    /// <summary>The options over the game (F12); the player's controls stop while they are open.</summary>
+    /// <summary>Opens the options over the game (F12) and stops the player's controls.</summary>
     public void OpenOverlay()
     {
         if (_overlay is not null)

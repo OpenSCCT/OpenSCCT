@@ -8,9 +8,8 @@ using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController blast states (spec/combat/blast-and-fall-damage.md rules 5 to 13): the flight after an
-// explosion, the wall hit and its fall, the floor landing, the KO after a wall and the wake up. The blast start
-// (ExplosionHit) and the damage handlers are in SPlayerController.Combat.cs.
+// The blast states (spec/combat/blast-and-fall-damage.md rules 5 to 13): flight, wall hit, landing, KO and wake up.
+// ExplosionHit and the damage handlers are in SPlayerController.Combat.cs.
 public partial class SPlayerController
 {
     private static readonly Name BNAME_s_BlastFallAfterObstacle = new("s_BlastFallAfterObstacle");
@@ -80,7 +79,7 @@ public partial class SPlayerController
             pc.EndStickyShockNow();
         }
 
-        /// <summary>A wall ahead (box probe 1.2 x the step, steep and facing the flight) ends in s_BlastFallAfterObstacle.</summary>
+        /// <summary>A steep wall ahead (box probe 1.2 x the step) ends in s_BlastFallAfterObstacle.</summary>
         [Uc("SBase.SPlayerController.s_Blast.PlayerMove", Sha1 = "e52dc33973e010e563959f24237a17a9f1bdb8a4")]
         [PortOf("uc:SBase.SPlayerController:s_Blast.PlayerMove", Spec = "spec/combat/blast-and-fall-damage.md#s_blast")]
         public void PlayerMove(SPlayerController self, float DeltaTime)

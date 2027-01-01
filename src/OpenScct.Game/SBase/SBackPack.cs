@@ -5,10 +5,7 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SBackPack (and SBackPack_Att): the backpack mesh a backpack carrier wears (spec/equipment/backpack.md). A
-/// simulated proxy whose Instigator is the carrier; each machine keeps it on his spine bone, where the view draws it.
-/// </summary>
+/// <summary>SBase.SBackPack (and SBackPack_Att): a backpack on its carrier (spec/equipment/backpack.md).</summary>
 public partial class SBackPack
 {
     /// <summary>On every machine: attached to the Instigator's 'B Spine2'.</summary>

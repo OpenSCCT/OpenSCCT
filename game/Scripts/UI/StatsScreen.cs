@@ -63,7 +63,7 @@ public partial class StatsScreen : MenuPage
         Rebuild();
     }
 
-    /// <summary>What a reset clears, in the player's own numbers, and what it leaves alone.</summary>
+    /// <summary>Asks before a reset, naming what it clears and what it keeps.</summary>
     private void AskReset()
     {
         OfflineProgress p = OfflineProgressStore.Current;

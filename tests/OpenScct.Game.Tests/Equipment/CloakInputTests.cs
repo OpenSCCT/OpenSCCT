@@ -58,7 +58,7 @@ public sealed class CloakInputTests
         Assert.False(PawnInventory.IsSelectable(new SGadCloak()));
         var team = new STeamAttaquant { bDisallowedInv = 255 };
         ClassRef[] kit = [new(SpyCloak.LegacyGadgetClass), .. Loadouts.SpyFixedGadgets.Take(3)];
-        Loadouts.ApplyRestrictions(kit, team);
+        Loadouts.ApplyRestrictions(kit, team, null);
         Assert.DoesNotContain(kit, c => SpyCloak.IsLegacyGadget(c.Path));
         Assert.All(kit, c => Assert.False(c.IsNone));
         Assert.Equal(4, kit.Distinct().Count());

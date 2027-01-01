@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state TopLedge: the standing pull-up from the hang (a root-motion clip). Written from
-// spec/movement/ledge.md (Climbing up).
+// State TopLedge: the standing pull-up from the hang, in root motion (spec/movement/ledge.md, Climbing up).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.TopLedge")]

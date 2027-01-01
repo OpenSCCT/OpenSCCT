@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_SortieBTW: the clip off the wall. Written from spec/movement/back-to-wall.md
-// (Leaving).
+// State s_SortieBTW: the clip off the wall (spec/movement/back-to-wall.md, Leaving).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_SortieBTW")]

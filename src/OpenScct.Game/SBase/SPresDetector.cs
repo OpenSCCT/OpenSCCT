@@ -10,10 +10,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SPresDetector: the merc's presence detector, the second item of the spy trap launcher
-/// (spec/equipment/presence-detector.md). On the server it scans every DetectionPeriod for moving spies within
-/// fDetectionRadius in sight; a new one puts the detector on every player's HUD (the mercs' radar alarm), tells the
-/// mercs "Intruder" and the spy he is detected; the warning lasts fWarningDuration after the last detection.
+/// SBase.SPresDetector: the merc's presence detector (spec/equipment/presence-detector.md). The server scans every
+/// DetectionPeriod for moving spies in sight and warns everyone for fWarningDuration.
 /// </summary>
 public partial class SPresDetector
 {
@@ -69,11 +67,7 @@ public partial class SPresDetector
         base.Destroyed();
     }
 
-    /// <summary>
-    /// The native tick (decoded 0x10abd500), after the actor tick on every machine: damageable only while not warning;
-    /// the interaction's bPresenceDetected follows the warning; on the server the scan when due, and the warning's
-    /// start (new spies) or end (fWarningDuration after the last detection).
-    /// </summary>
+    /// <summary>The native tick (decoded 0x10abd500): damageable only while not warning. The server scans.</summary>
     [UcNative("ASPresDetector::Tick", Exe = 0x10abd500, Editor = 0x111cb050)]
     [PortOf("eng:ASPresDetector::Tick", Spec = "spec/equipment/presence-detector.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "presence-detector.md rules 2 to 5: bDamageable = !bDetected, ChangePresenceDetected, scan when DetectionPeriod is 0 or past, AddOnHud / RemoveFromHud, AddMessageOnHud(1), message 254")]
@@ -146,10 +140,10 @@ public partial class SPresDetector
     }
 
     /// <summary>
-    /// The scan (ASPresDetector virtual 0x138, decoded 0x10abd710): nothing while chaffed; the scan time and sound
-    /// (every player, radius twice the detection radius); living spies within fDetectionRadius, faster than
-    /// VitesseMin (3D when going up, else horizontal) and in sight. OpenSCCT tracks all qualifying spies so larger
-    /// teams receive the same warnings; the original two slots remain compatibility mirrors.
+    /// The scan (ASPresDetector virtual 0x138, decoded 0x10abd710): living spies in range and in sight, faster than
+    /// VitesseMin (3D when going up, else horizontal). Chaff stops it.
+    /// OpenSCCT tracks all of them, so larger teams get the same warnings. The original two slots mirror the first
+    /// ones.
     /// </summary>
     [PortOf("eng:ASPresDetector::Tick", Spec = "spec/equipment/presence-detector.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "Game 0x10abd710 (unnamed vtable slot 0x138):bChaffed refuses, fLastScanTime, the scan sound, SPawnAttaque within the radius (squared, strict), speed squared above VitesseMin squared, the shot line (TraceBone) from the detector to the spy hits him or nothing, at most 2")]

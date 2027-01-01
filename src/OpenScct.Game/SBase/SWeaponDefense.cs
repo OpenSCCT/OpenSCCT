@@ -10,9 +10,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SWeaponDefense: the merc rifle (spec/equipment/merc-rifle.md). The owner runs the trigger, the rate of fire,
-/// the clip and reserve, the reload and the recoil; the server traces each shot with the spread of the moment and
-/// deals the distance-banded damage; the victim scales it by the hit zone.
+/// SBase.SWeaponDefense: the merc rifle (spec/equipment/merc-rifle.md). The owner runs trigger, clip, reload and
+/// recoil. The server traces each shot and deals damage by distance, which the victim scales by hit zone.
 /// </summary>
 public partial class SWeaponDefense
 {
@@ -118,10 +117,7 @@ public partial class SWeaponDefense
 
     // ---- setup ---------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The rifle's setup (rule 24): on the server the controller and the third-person dummy in the right hand; on
-    /// every machine the walk loop.
-    /// </summary>
+    /// <summary>The rifle's setup (rule 24). The third-person dummy is spawned on the server.</summary>
     [Uc("SBase.SWeaponDefense.PostBeginPlay", Sha1 = "236fd9d823a7b5d38643a1eff33197e479f001ac")]
     [PortOf("uc:SBase.SWeaponDefense:PostBeginPlay", Spec = "spec/equipment/merc-rifle.md#rules")]
     protected override void PostBeginPlay()
@@ -141,7 +137,7 @@ public partial class SWeaponDefense
         ViewAnim.Loop(MVTCHANNEL, ViewModelClips.FirstWalkStFd2);
     }
 
-    /// <summary>The weapon given to its pawn also gets its controller and dummy when the spawn had no instigator.</summary>
+    /// <summary>The given weapon gets its controller and dummy when the spawn had no instigator.</summary>
     public override void GiveTo(Pawn Other)
     {
         base.GiveTo(Other);
@@ -172,10 +168,7 @@ public partial class SWeaponDefense
 
     // ---- trigger --------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The trigger (rule 2): an empty clip clicks (and reloads in single shot when there is a reserve); otherwise,
-    /// with a clear muzzle, the rifle fires.
-    /// </summary>
+    /// <summary>The trigger (rule 2). An empty clip clicks and, in single shot, reloads.</summary>
     [Uc("SBase.SWeaponDefense.Fire", Sha1 = "29f42078cbdfbd22d97d4292be9a94fdd62530fd")]
     [PortOf("uc:SBase.SWeaponDefense:Fire", Spec = "spec/equipment/merc-rifle.md#rules")]
     public override void Fire(float Value)
@@ -203,17 +196,13 @@ public partial class SWeaponDefense
     {
     }
 
-    /// <summary>
-    /// One bullet on the owner (rule 6): the aim and the shot go to the server in that order, the clip and the reserve
-    /// lose a round, the HUD flashes on the last rounds, the recoil moves the next shot, the shot clip plays.
-    /// </summary>
+    /// <summary>One bullet on the owner (rule 6). The aim goes to the server before the shot.</summary>
     [Uc("SBase.SWeaponDefense.FireWeapon", Sha1 = "18c3e79b883a41e2a868d56d1c9ab8f6156b3769")]
     [PortOf("uc:SBase.SWeaponDefense:FireWeapon", Spec = "spec/equipment/merc-rifle.md#rules")]
     public virtual void FireWeapon()
     {
-        // Automatic fire's pull budget normally mirrors the magazine. Practice keeps
-        // that magazine full, so its pull must also remain live until fire is released.
-        // Burst and single-shot modes still finish their normal number of shots.
+        // Automatic fire's pull budget mirrors the magazine. Practice keeps the magazine full, so the budget stays full
+        // until release. Burst and single shot still end.
         if (ROFMode != SRateOfFireMode.ROF_Auto || !Modes.PracticeRules.ResourcesInfinite(this))
             BulletsToFire -= 1;
         FRotator aim = OwnerPC?.MyDesiredRotation ?? Instigator?.Rotation ?? Rotation;
@@ -240,10 +229,7 @@ public partial class SWeaponDefense
         ViewAnim.Play(ACTIONCHANNEL, AFirstShooSt, ViewModelClips.DataOf(AFirstShooSt));
     }
 
-    /// <summary>
-    /// The recoil (rule 7, owner): the camera pitch and yaw and the aim pitch and yaw each kicked by fresh random
-    /// numbers in the original order; pitches clamped to +-13000.
-    /// </summary>
+    /// <summary>The recoil (rule 7, owner), with fresh random numbers in the original order.</summary>
     [Uc("SBase.SWeaponDefense.ApplyWeaponJump", Sha1 = "870b787fe8c59b579c3e419e6dac405081bfbe68")]
     [PortOf("uc:SBase.SWeaponDefense:ApplyWeaponJump", Spec = "spec/equipment/merc-rifle.md#rules")]
     public virtual void ApplyWeaponJump()
@@ -295,10 +281,7 @@ public partial class SWeaponDefense
         }
     }
 
-    /// <summary>
-    /// The server's shot (rule 9): the owner's burst count, the shot statistic, the spread of the moment (none in the
-    /// scope), the trace, the shot sound for everyone, the third-person muzzle and the noise.
-    /// </summary>
+    /// <summary>The server's shot (rule 9), with the spread of the moment (none in the scope).</summary>
     [Uc("SBase.SWeaponDefense.ServerFireWeapon", Sha1 = "80fb83c65df93efef1b340c597a389a97cb823fc")]
     [PortOf("uc:SBase.SWeaponDefense:ServerFireWeapon", Spec = "spec/equipment/merc-rifle.md#rules")]
     public override void ServerFireWeapon(int iBulletInARow = 0)
@@ -350,7 +333,7 @@ public partial class SWeaponDefense
         shooter.PlayOwnedSound(FireSingleShotSound, ESoundSlot.SLOT_None, Radius: K.ShotSoundRadius);
     }
 
-    /// <summary>True when the server's copy of the owner's controller is in the scope (exactly s_Binoculars_Def).</summary>
+    /// <summary>The server's copy of the owner's controller is in the scope (s_Binoculars_Def).</summary>
     public bool InScope => bCanSnipe && OwnerPC?.GetStateName() == CNAME_s_Binoculars_Def;
 
     /// <summary>GetAccuracy (native 1286): the spread of the shot (rule 13).</summary>
@@ -361,9 +344,8 @@ public partial class SWeaponDefense
         WeaponRules.Accuracy(Instigator?.Velocity.Size() ?? 0f, MinDispersion, MaxDispersion, BulletInARow);
 
     /// <summary>
-    /// The server trace of one bullet (rule 10): spread in a square around the aim, the ray from the gun or the eye,
-    /// impacts and the fake ceiling pass-through on world hits, flat damage on actors, distance-banded damage (or the
-    /// scope's flat snipe) on pawns, then the random tracer.
+    /// The server trace of one bullet (rule 10): passes through a fake ceiling, deals flat damage to actors and damage
+    /// by distance to pawns (flat in the scope).
     /// </summary>
     [Uc("SBase.SWeaponDefense.TraceFire", Sha1 = "d314de74e13035858380e9a6cf85ff4ee728d52f")]
     [PortOf("uc:SBase.SWeaponDefense:TraceFire", Spec = "spec/equipment/merc-rifle.md#rules")]
@@ -395,8 +377,7 @@ public partial class SWeaponDefense
 
             if (!hit.bIsAFakeBackdrop && hit.SurfaceType == ESurfaceType.SURFACE_FakeCeiling)
             {
-                // A fake ceiling: the bullet hole on each side and the trace goes on from behind the panel (no
-                // second pass-through).
+                // A fake ceiling: a bullet hole on each side, then the trace goes on behind the panel, once.
                 if (!TraceStartLocation.IsZero())
                 {
                     return;
@@ -433,7 +414,7 @@ public partial class SWeaponDefense
         }
     }
 
-    /// <summary>A bullet on a pawn (rule 10.10): the hit statistic, the snipe or the distance damage, the blood trail.</summary>
+    /// <summary>A bullet on a pawn (rule 10.10): hit statistic, damage and blood trail.</summary>
     private void HitPawn(Pawn shooter, SBasePawn victim, in BoneTraceResult hit, FVector startTrace, FVector wStart)
     {
         if (victim is Svm.SpyClone clone)
@@ -476,10 +457,9 @@ public partial class SWeaponDefense
     }
 
     /// <summary>
-    /// The ray of one bullet (rule 10, shared by the server's trace and the owner's prediction): the aim point from the
-    /// eye (or the mover aim height), the spread in a square around <see cref="AccurateRotation"/> and the gun start.
-    /// The two spread numbers are the shot's hashed ones when <paramref name="ShotId"/> is set (calls 0 and 1, and 2
-    /// and 3 behind a fake ceiling), else FRand.
+    /// The ray of one bullet (rule 10), shared by server and prediction: from the gun start to an aim point spread
+    /// around <see cref="AccurateRotation"/>. Spread is hashed from <paramref name="ShotId"/> when set (calls 0 and 1,
+    /// or 2 and 3 behind a fake ceiling), else FRand.
     /// </summary>
     private void ShotRay(Pawn shooter, float Accuracy, int ShotId, FVector TraceStartLocation, out FVector startTrace,
         out FVector endTrace, out FVector wStart)
@@ -511,10 +491,9 @@ public partial class SWeaponDefense
     protected virtual bool PredictsImpacts => true;
 
     /// <summary>
-    /// Fire prediction on the owner's client (spec/net/lag-compensation.md): the same ray as the server's trace with the
-    /// shot's hashed spread, traced against this machine's world and pawns, and the world hit's impact (or the fake
-    /// ceiling's two holes and the trace behind) drawn here at once. Nothing else: damage, tracers and pawn hits stay
-    /// with the server, which does not send this shot's impacts back to this player.
+    /// Fire prediction on the owner's client (spec/net/lag-compensation.md): traces the server's ray here and draws the
+    /// world impact at once. Damage, tracers and pawn hits stay with the server, which does not send these impacts
+    /// back.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Our design of rl:net.fireprediction; the impact rolls are hashed on the client, not the server's FRand")]
     protected virtual void PredictTraceFire(int ShotId, float Accuracy, FVector TraceStartLocation = default)
@@ -610,8 +589,8 @@ public partial class SWeaponDefense
     }
 
     /// <summary>
-    /// Keep the ballistic origin at the eye with either laser state. Moving it to the muzzle only when the laser
-    /// is enabled introduces close-range parallax against the unchanged, distant aim endpoint.
+    /// Keep the start at the eye with either laser state. Starting at the muzzle would add close-range parallax against
+    /// the distant aim point.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT aiming correction: toggling a visual laser must not shift bullet impacts")]
     public override FVector GetFireStart() => base.GetFireStart();
@@ -647,7 +626,7 @@ public partial class SWeaponDefense
     protected override float? OwnSoundRadius(AssetRef sound) =>
         !sound.IsNone && sound == SwitchROFSound ? K.WeaponSoundRadius : base.OwnSoundRadius(sound);
 
-    /// <summary>The ROF button (rule 16): Auto and Single to Burst, Burst to Auto, with the sound, skin and server copy.</summary>
+    /// <summary>The ROF button (rule 16): Auto and Single to Burst, Burst to Auto.</summary>
     [Uc("SBase.SWeaponDefense.SwitchROF", Sha1 = "63b06ca88f96c5c10ed1ef13fd0c2bf4b74f32af")]
     [PortOf("uc:SBase.SWeaponDefense:SwitchROF", Spec = "spec/equipment/merc-rifle.md#rules")]
     public virtual void SwitchROF() => SetMode(WeaponRules.NextMode(ROFMode));
@@ -675,7 +654,6 @@ public partial class SWeaponDefense
         }
     }
 
-    /// <summary>The HUD name of the mode.</summary>
     [Uc("SBase.SWeaponDefense.GetROFName", Sha1 = "9d1e9cd3c3b597b0e6c332818ddd00bf0906436d")]
     [PortOf("uc:SBase.SWeaponDefense:GetROFName", Spec = "spec/equipment/merc-rifle.md#rules")]
     public string GetROFName() => WeaponRules.ModeName(ROFMode);
@@ -699,7 +677,7 @@ public partial class SWeaponDefense
 
     // ---- reload ---------------------------------------------------------------------------------------------
 
-    /// <summary>The reload (rule 17): refused while the HUD is perturbed; only with room in the clip and a reserve.</summary>
+    /// <summary>The reload (rule 17): needs room in the clip and a reserve. Refused while perturbed.</summary>
     [Uc("SBase.SWeaponDefense.Reload", Sha1 = "78d14d7dcef9dfb2f3dddb40ce938447cfbc4385")]
     [PortOf("uc:SBase.SWeaponDefense:Reload", Spec = "spec/equipment/merc-rifle.md#rules")]
     public override bool Reload()
@@ -712,6 +690,7 @@ public partial class SWeaponDefense
         if (ClipAmmo < ClipMaxAmmo && Ammo - ClipAmmo > 0)
         {
             RequestCarriedReload();
+            _ownReloadRuns = true;
             GotoState(CNAME_s_Reloading);
             return true;
         }
@@ -719,7 +698,7 @@ public partial class SWeaponDefense
         return false;
     }
 
-    /// <summary>The ammo crate's full reload (rule 18): refused while perturbed; nothing when the reserve is full.</summary>
+    /// <summary>The ammo crate's full reload (rule 18). Refused while perturbed or with a full reserve.</summary>
     [Uc("SBase.SWeaponDefense.FullReload", Sha1 = "23ac0a9557adb387cdb52179780857790836e01b")]
     [PortOf("uc:SBase.SWeaponDefense:FullReload", Spec = "spec/equipment/merc-rifle.md#rules")]
     [PortOf("uc:SBase.SWeaponDefense:FullReload", Spec = "spec/equipment/ammo-stock.md#rules")]
@@ -753,8 +732,8 @@ public partial class SWeaponDefense
     protected override void Tick(float DeltaTime) => NativeTickSWeaponDefense(DeltaTime);
 
     /// <summary>
-    /// NativeTickSWeaponDefense (native 1285, decoded part, rule 12): the spread stays open one RateOfFire after the
-    /// last shot, then BulletInARow drops by one every 0.02 s.
+    /// NativeTickSWeaponDefense (native 1285, rule 12): the spread holds for one RateOfFire after the last shot, then
+    /// BulletInARow drops by one every 0.02 s.
     /// </summary>
     [UcNative("ASWeaponDefense::execNativeTickSWeaponDefense", Exe = 0x10abcdb0)]
     [Uc("SBase.SWeaponDefense.NativeTickSWeaponDefense", Sha1 = "d37def7e4d9a81ab95253a74558109081344f7b1")]
@@ -892,10 +871,7 @@ public partial class SWeaponDefense
         ViewAnim.Play(SNIPECHANNEL, ViewModelClips.FirstSnipStBg2, K.FirstSnipStBg2, K.SnipeClipRate, true);
     }
 
-    /// <summary>
-    /// The global AnimEnd (rule 24): after the jump clip the fall loop when falling, else the idle; after a landing
-    /// or draw clip the idle; finished revive and pain overlays clear (except the electric loop); the snipe channel stops.
-    /// </summary>
+    /// <summary>The global AnimEnd (rule 24): the idle or fall loop. Finished overlays clear.</summary>
     [Uc("SBase.SWeaponDefense.AnimEnd", Sha1 = "91be1971a52e80107f61513ecc6a02edddd60e8b")]
     [PortOf("uc:SBase.SWeaponDefense:AnimEnd", Spec = "spec/equipment/merc-rifle.md#rules")]
     protected override void AnimEnd(int Channel)
@@ -914,8 +890,7 @@ public partial class SWeaponDefense
 
                 break;
             case ACTIONCHANNEL:
-                // Reviving uses an overlay without a dedicated weapon state to
-                // clear it. Do not hide a successor clip started by a state callback.
+                // The revive overlay has no weapon state to clear it. Do not hide a clip a state just started.
                 if (!ViewAnim.IsAnimating(ACTIONCHANNEL) &&
                     ViewAnim.Sequence(ACTIONCHANNEL) == ViewModelClips.FirstReanStFd2)
                 {
@@ -945,7 +920,7 @@ public partial class SWeaponDefense
         CombatFx.Notify(this, CNAME_SpawnSFX);
     }
 
-    /// <summary>Local muzzle effects raised, including shots with unlimited ammo and between simulation ticks.</summary>
+    /// <summary>Local muzzle effects raised, including unlimited ammo and shots between ticks.</summary>
     public long MuzzleFlashCount { get; private set; }
 
     /// <summary>The barrel smoke at the start of a pull: the rifle has none (the shotgun does).</summary>
@@ -962,8 +937,7 @@ public partial class SWeaponDefense
 
     /// <summary>
     /// <c>Spawn(class'SSmokeCanonEmitter', self, , GetBoneCoords('FX').Origin, , true)</c>, attached to the FX bone at
-    /// <paramref name="Relative"/> (SetRelativeLocation). A cosmetic emitter (RemoteRole None, 4 s), spawned only where
-    /// it can be drawn; the client's effect view keeps it on the weapon's FX bone.
+    /// <paramref name="Relative"/>. Cosmetic, so not on a dedicated server.
     /// </summary>
     protected void SpawnBarrelSmoke(FVector Relative)
     {
@@ -984,5 +958,5 @@ public partial class SWeaponDefense
     [Uc("SBase.SWeaponDefense.LocalMessage", Sha1 = "f2493b837e571ebcffa102a61299a768380d8066")]
     [PortOf("uc:SBase.SWeaponDefense:LocalMessage", Spec = "spec/equipment/merc-rifle.md#network")]
     public void LocalMessage(string Message, float Time, byte prio) =>
-        CombatFx.Notify(OwnerPC ?? (Actor)this, CombatFx.LocalMessage, Time, prio);
+        (OwnerPC?.myHUD as SHud)?.AddReticuleMessage(Message, SvmMath.Trunc(Time), prio);
 }

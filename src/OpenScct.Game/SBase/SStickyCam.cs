@@ -11,7 +11,7 @@ namespace OpenScct.Game.SBase;
 
 /// <summary>
 /// SBase.SStickyCam: a spy's camera stuck on a wall (spec/equipment/sticky-cam.md rules 7, 13 to 21). The network
-/// cameras (SCamNetwork) inherit it; with no owner pawn its owner-side reactions do nothing for them.
+/// cameras (SCamNetwork) inherit it without an owner pawn, so its owner-side reactions do nothing there.
 /// </summary>
 public partial class SStickyCam
 {
@@ -20,12 +20,9 @@ public partial class SStickyCam
     private SStickyCam? _camDefaults;
 
     /// <summary>
-    /// Reloaded's class defaults (rl:fix.stickycam_east_sound): the replicated angles start at 12345678 instead of 0,
-    /// so the first bunch to the other players always carries them, a cam facing east (yaw 0) or level (pitch 0)
-    /// included. A value equal to the class default is left out of the first bunch (docs/NETCODE.md), so without this
-    /// such a cam reached the others without its replicated angles (they then had only the cam's rotation, which
-    /// PostNetBeginPlay copies). Only SStickyCam's own defaults change, as in Reloaded: the
-    /// network cameras that extend it keep 0.
+    /// Reloaded's class defaults (rl:fix.stickycam_east_sound): the replicated angles start at 12345678. A value equal
+    /// to the class default is left out of the first bunch (docs/NETCODE.md), so with 0 a cam facing east or level
+    /// would arrive without its angles. The network cameras keep 0, as in Reloaded.
     /// </summary>
     [PortOf("rl:fix.stickycam_east_sound", Spec = "spec/equipment/sticky-cam.md#open-questions")]
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x1000f790: SStickyCam default iReplicatedPitch and iReplicatedYaw = 12345678 at start-up")]
@@ -44,12 +41,12 @@ public partial class SStickyCam
     /// <summary>The gas doses a new cam of the class holds.</summary>
     internal static int DefaultDoses(ClassRef cam) => (Devices.DeviceClasses.Index.Find(cam)?.Create() as SStickyCam)?.Smoke_NbDoses ?? 0;
 
-    /// <summary>The owner pawn's player, or null (a network camera has none).</summary>
+    /// <summary>Null for a network camera, which has no owner.</summary>
     public SPlayerController? OwnerController => (Owner as Pawn)?.Controller as SPlayerController;
 
     /// <summary>
-    /// On the server, the interaction goes; on the owner's machine a used object pointing at this cam is cleared.
-    /// The orientable and gameplay object versions do not run (the original does not call them).
+    /// Destroys the interaction (server) and clears the owner's used object. As in the original, the orientable and
+    /// gameplay object versions do not run.
     /// </summary>
     [Uc("SBase.SStickyCam.Destroyed", Sha1 = "2c01ff4228d8c56b80b575e5731522d247e83393")]
     [PortOf("uc:SBase.SStickyCam:Destroyed", Spec = "spec/equipment/sticky-cam.md#the-cam-actor")]
@@ -66,10 +63,7 @@ public partial class SStickyCam
         }
     }
 
-    /// <summary>
-    /// On the local player's machine the cam is drawn small while that player looks through it, then the orientable
-    /// tick.
-    /// </summary>
+    /// <summary>Draws the cam small on the local player's machine while they look through it.</summary>
     [Uc("SBase.SStickyCam.Tick", Sha1 = "cd22a066f5a5711c86ed942041857b2a4849d920")]
     [PortOf("uc:SBase.SStickyCam:Tick", Spec = "spec/equipment/sticky-cam.md#the-cam-actor")]
     protected override void Tick(float DeltaTime)
@@ -82,10 +76,7 @@ public partial class SStickyCam
         base.Tick(DeltaTime);
     }
 
-    /// <summary>
-    /// The owner loses the cam (server). Looking through this one he leaves the view too: his state's version does that.
-    /// Another of his cams that he looks through is still there, so he stays in that view.
-    /// </summary>
+    /// <summary>The owner loses the cam (server) and leaves its view. Another cam's view stays.</summary>
     private void TellOwnerGone(SPlayerController? picker, int doses)
     {
         if (OwnerController is not { } owner) return;
@@ -105,7 +96,7 @@ public partial class SStickyCam
         }
     }
 
-    /// <summary>On the server the owner enters the cam view at once (unless falling); the optional dose refill timer.</summary>
+    /// <summary>On the server the owner enters the cam view at once, unless falling.</summary>
     [Uc("SBase.SStickyCam.PreBeginPlay", Sha1 = "b76632f7d0548b774e9ea84b855dad7395dfe6f4")]
     [PortOf("uc:SBase.SStickyCam:PreBeginPlay", Spec = "spec/equipment/sticky-cam.md#firing-a-cam")]
     protected override void PreBeginPlay()
@@ -123,7 +114,7 @@ public partial class SStickyCam
         }
     }
 
-    /// <summary>A client's own cam arriving while its predicted cam lives does not play the activation sound again.</summary>
+    /// <summary>A client's own cam does not repeat the activation sound while its predicted cam lives.</summary>
     [Uc("SBase.SStickyCam.PostNetBeginPlay", Sha1 = "b8b4a8c62f5b06dd39f0dd40fbd5d148a88b444f")]
     [PortOf("uc:SBase.SStickyCam:PostNetBeginPlay", Spec = "spec/equipment/sticky-cam.md#firing-a-cam")]
     protected override void PostNetBeginPlay()
@@ -146,18 +137,15 @@ public partial class SStickyCam
         base.PostBeginPlay();
     }
 
-    /// <summary>
-    /// The dose refill timer: the original's post-increment inside Clamp leaves the doses unchanged, so this only
-    /// keeps them within [0, default].
-    /// </summary>
+    /// <summary>The dose refill timer. As in the original, it never adds a dose, only clamps them.</summary>
     [Uc("SBase.SStickyCam.Timer", Sha1 = "30a187e9a212f217394ceacac5112289bb47e315")]
     [PortOf("uc:SBase.SStickyCam:Timer", Spec = "spec/equipment/sticky-cam.md#the-cam-actor")]
     protected override void Timer() =>
         Smoke_NbDoses = SvmMath.Clamp(Smoke_NbDoses, 0, CamDefaults.Smoke_NbDoses);
 
     /// <summary>
-    /// SpawnGaz (client to server): with a dose and the reuse delay over, one dose of gas in front of the cam, its
-    /// sound. The usage statistic counts deployed cameras, independently of their gas doses.
+    /// SpawnGaz (client to server): one dose of gas in front of the cam, after the reuse delay. The usage statistic
+    /// counts deployed cams, not doses.
     /// </summary>
     [Uc("SBase.SStickyCam.SpawnGaz", Sha1 = "c092332db4a2ac163b75dd40cafab63aa865002c")]
     [PortOf("uc:SBase.SStickyCam:SpawnGaz", Spec = "spec/equipment/sticky-cam.md#gas")]
@@ -176,16 +164,15 @@ public partial class SStickyCam
 
         NextUseTime = SvmMath.Trunc(Level.TimeSeconds + Smoke_ReusabilityPeriod);
         Smoke_NbDoses--;
-        // Spawn hands the cam's instigator to the gas, as UnrealScript's Spawn does: the gas knock-out statistics and
-        // the sleep notice credit the emitter's instigator.
+        // The gas gets the cam's instigator, who is credited for the knock-out and the sleep notice.
         XLevel.SpawnActor(new SStickyCamEmitter(), Location, Rotation, null, Instigator ?? Owner as Pawn);
         PlaySound(SpawnGasSound, ESoundSlot.SLOT_None, 1f, false, K.StickyGasSoundRadius);
         GadgetFx.Notify(this, GadgetFx.StickyCamGas);
     }
 
     /// <summary>
-    /// Damage: ignored when the owner hits his own cam while looking through it; on the server the owner loses the
-    /// cam (a pick-up, marked by the hit location (-1, -2, -3), reloads the picker with its doses); then it is gone.
+    /// Any damage destroys the cam, except the owner's own while looking through it. The hit location (-1, -2, -3)
+    /// marks a pick-up, which reloads the picker with its doses.
     /// </summary>
     [Uc("SBase.SStickyCam.TakeDamage", Sha1 = "6acbf582ad1ebdb88ec3ac6cb7963568ee11e226")]
     [PortOf("uc:SBase.SStickyCam:TakeDamage", Spec = "spec/equipment/sticky-cam.md#the-cam-actor")]

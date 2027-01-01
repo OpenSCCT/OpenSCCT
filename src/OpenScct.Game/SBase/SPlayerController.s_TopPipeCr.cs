@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_TopPipeCr: over the top of a vertical pipe onto the floor, crouched. Written from
-// spec/movement/pipe-vertical.md (Leaving at the top).
+// State s_TopPipeCr: over the top of a vertical pipe onto the floor, crouched (spec/movement/pipe-vertical.md, Leaving
+// at the top).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_TopPipeCr")]

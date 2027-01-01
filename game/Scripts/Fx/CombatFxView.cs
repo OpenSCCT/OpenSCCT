@@ -46,6 +46,17 @@ public partial class CombatFxView : Node3D
     private EffectMaterial? _bulletMark;
     private EffectMaterial? _shockMark;
     private EffectMaterial? _tracerMaterial;
+    private EffectMaterial? _shockerFlash;
+    private EffectMaterial? _rifleFlash;
+
+    // Shared by every shot: the Fast renderer keeps each mesh and material it has drawn until the map ends.
+    private readonly QuadMesh _shockerFlashQuad = SquareQuad(14f);
+    private readonly QuadMesh _rifleFlashQuad = SquareQuad(22f);
+    private readonly QuadMesh _markQuad = SquareQuad(12f);
+    private readonly BoxMesh _tracerBox = new()
+    {
+        Size = new Vector3(UeSpace.LengthToGodot(1.5f), UeSpace.LengthToGodot(1.5f), UeSpace.LengthToGodot(120f)),
+    };
     private bool _loaded;
     private EffectViews? _effects;
     private FxLibrary? _library;
@@ -358,14 +369,13 @@ public partial class CombatFxView : Node3D
             }
         }
 
-        Color colour = sticky ? FromHue(148, 127) : FromHue(40, 190);
         var node = new Node3D { Name = "MuzzleFlash" };
         AddChild(node);
         node.GlobalPosition = at;
         bool meshes = AddMuzzleMeshes(node, p.Kind, p.Source, at, forward, firstPerson);
         var light = new OmniLight3D
         {
-            LightColor = colour,
+            LightColor = sticky ? ShockerFlashColour : RifleFlashColour,
             LightEnergy = sticky ? 2.5f : 4f,
             OmniRange = UeSpace.LengthToGodot(sticky ? 220f : 320f),
             ShadowEnabled = false,
@@ -373,8 +383,8 @@ public partial class CombatFxView : Node3D
         node.AddChild(light);
         var quad = new MeshInstance3D
         {
-            Mesh = new QuadMesh { Size = Vector2.One * UeSpace.LengthToGodot(sticky ? 14f : 22f) },
-            MaterialOverride = FlashMaterial(colour),
+            Mesh = sticky ? _shockerFlashQuad : _rifleFlashQuad,
+            MaterialOverride = sticky ? _shockerFlash : _rifleFlash,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = !meshes,
         };
@@ -488,6 +498,12 @@ public partial class CombatFxView : Node3D
         }
     }
 
+    private static Color ShockerFlashColour => FromHue(148, 127);
+
+    private static Color RifleFlashColour => FromHue(40, 190);
+
+    private static QuadMesh SquareQuad(float units) => new() { Size = Vector2.One * UeSpace.LengthToGodot(units) };
+
     private EffectMaterial FlashMaterial(Color colour) => new()
     {
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
@@ -541,7 +557,7 @@ public partial class CombatFxView : Node3D
             var node = new MeshInstance3D
             {
                 Name = "Tracer",
-                Mesh = new BoxMesh { Size = new Vector3(UeSpace.LengthToGodot(1.5f), UeSpace.LengthToGodot(1.5f), UeSpace.LengthToGodot(120f)) },
+                Mesh = _tracerBox,
                 MaterialOverride = _tracerMaterial,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             };
@@ -572,7 +588,7 @@ public partial class CombatFxView : Node3D
             var node = new MeshInstance3D
             {
                 Name = "ImpactMark",
-                Mesh = new QuadMesh { Size = Vector2.One * UeSpace.LengthToGodot(12f) },
+                Mesh = _markQuad,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 Visible = false,
             };
@@ -721,12 +737,13 @@ public partial class CombatFxView : Node3D
         cameraFault.Preload();
         samples.AddChild(new OmniLight3D { LightEnergy = 4f, OmniRange = 6.4f, ShadowEnabled = false });
         // GetRid prepares shader resources, but the pipeline also needs the real primitive layout to draw.
-        Warm(new BoxMesh { Size = new(.03f, .03f, 2.4f) }, _tracerMaterial);
-        Warm(new QuadMesh { Size = Vector2.One }, FlashMaterial(FromHue(40, 190)));
-        Warm(new QuadMesh { Size = Vector2.One }, _bulletMark);
-        Warm(new QuadMesh { Size = Vector2.One }, _shockMark);
+        Warm(_tracerBox, _tracerMaterial);
+        Warm(_rifleFlashQuad, _rifleFlash);
+        Warm(_shockerFlashQuad, _shockerFlash);
+        Warm(_markQuad, _bulletMark);
+        Warm(_markQuad, _shockMark);
         foreach (EffectMaterial? decal in _decals.Values)
-            if (decal is not null) Warm(new QuadMesh { Size = Vector2.One }, decal);
+            if (decal is not null) Warm(_markQuad, decal);
         var sparks = BurstParticles(Vector3.Back, Colors.White, 1f);
         sparks.OneShot = false;
         samples.AddChild(sparks);
@@ -778,6 +795,8 @@ public partial class CombatFxView : Node3D
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
             AlbedoColor = new Color(1f, 0.85f, 0.55f),
         };
+        _shockerFlash = FlashMaterial(ShockerFlashColour);
+        _rifleFlash = FlashMaterial(RifleFlashColour);
         WarmMaterials();
     }
 
@@ -795,7 +814,7 @@ public partial class CombatFxView : Node3D
         Warm(_tracerMaterial);
         Warm(_bulletMark);
         Warm(_shockMark);
-        Warm(FlashMaterial(FromHue(40, 190)));
+        Warm(_rifleFlash);
         if (_library is { Available: true } lib)
         {
             foreach (KeyValuePair<string, FxClass> c in lib.Classes)

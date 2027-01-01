@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ChangeLedgeWait: the corner turn clip from one ledge to the next. Written from
-// spec/movement/ledge.md (Corner change).
+// State s_ChangeLedgeWait: the corner turn clip between two ledges (spec/movement/ledge.md, Corner change).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ChangeLedgeWait")]

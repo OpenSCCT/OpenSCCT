@@ -9,11 +9,7 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// Role-specific configuration, shared controls and display/audio/HUD settings.
-/// Settings and keyboard edits remain in a draft until Apply. Back confirms discarding changes.
-/// Main-menu screen or in-game overlay, with display rollback and role-specific crosshair previews.
-/// </summary>
+/// <summary>The options, from the main menu or over the game. Changes stay in a draft until Apply.</summary>
 public partial class OptionsMenu : Control
 {
     private readonly Dictionary<string, Button> _keyButtons = new(StringComparer.OrdinalIgnoreCase);
@@ -33,19 +29,19 @@ public partial class OptionsMenu : Control
         Name = "Options";
     }
 
-    /// <summary>Shown over the game: Back and Save close it instead of returning to the main menu.</summary>
+    /// <summary>Shown over the game: closing does not return to the main menu.</summary>
     public bool Overlay { get; set; }
 
     /// <summary>Raised when an overlay closes.</summary>
     public event Action? Closed;
 
-    /// <summary>The settings being edited (a copy of the saved ones).</summary>
+    /// <summary>The draft, a copy of the saved settings.</summary>
     public GameSettings Editing => _edit;
 
-    /// <summary>Key buttons of the shown layout by UE2 key name.</summary>
+    /// <summary>The shown layout's key buttons by UE2 key name.</summary>
     public IReadOnlyDictionary<string, Button> KeyButtons => _keyButtons;
 
-    /// <summary>Every setting's control by settings key (for tests).</summary>
+    /// <summary>Every setting's control by key, for tests.</summary>
     public IReadOnlyDictionary<string, Control> Controls => _controls;
 
     public TabContainer? Tabs => _tabs;
@@ -55,7 +51,7 @@ public partial class OptionsMenu : Control
     /// <summary>The key whose command waits for a new key, or null.</summary>
     public string? Listening => _listening;
 
-    /// <summary>Replaces the current scene with the options screen (the main menu's Options).</summary>
+    /// <summary>Replaces the current scene with the options.</summary>
     public static OptionsMenu Show(SceneTree tree)
     {
         ArgumentNullException.ThrowIfNull(tree);
@@ -102,7 +98,7 @@ public partial class OptionsMenu : Control
         BuildLight();
     }
 
-    /// <summary>The player's name. True when it is an account's, which changes on the Account page.</summary>
+    /// <summary>The player's name. True when it belongs to an account, which changes it on its own page.</summary>
     private bool PlayerRow(GridContainer player)
     {
         if (OpenScctGame.Online.AccountSettings.Current.AccountName is { } accountName)
@@ -141,10 +137,7 @@ public partial class OptionsMenu : Control
 
     // ---- pages ---------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// One side's look group (rl:input.sens and rl:input.clutch): the looks, the scope or binoculars, the camera
-    /// views, the vertical scales and the clutches.
-    /// </summary>
+    /// <summary>One side's look settings on one device (rl:input.sens, rl:input.clutch).</summary>
     private void LookRows(GridContainer g, string key, Func<LookSettings> of, bool merc, bool skipLooks = false)
     {
         // The edited settings are read when changed: Save swaps them for a fresh copy.
@@ -167,14 +160,14 @@ public partial class OptionsMenu : Control
             typed: true);
         if (merc)
         {
-            // 2.45 turns the scope up and down as fast as sideways; 1 is the stock (legacy) speed.
+            // 2.45 turns the scope as fast up as sideways. 1 is the stock speed.
             Slider(g, "Mercenary scope vertical (1 = stock)", key + ".scope_vertical", 0.05f, 10f, SensStep, l.ScopeVertical,
                 v => of().ScopeVertical = v, SensFormat, typed: true);
         }
 
         if (skipLooks)
         {
-            // Reloaded's mouse path ignores the groups' vertical; only the controller's uses it.
+            // Reloaded uses a group's vertical scale only for the controller.
             Slider(g, side + " up/down sensitivity", key + ".vertical", 0.05f, 10f, SensStep, l.Vertical, v => of().Vertical = v, SensFormat, typed: true);
         }
 
@@ -190,16 +183,16 @@ public partial class OptionsMenu : Control
 
         if (skipLooks)
         {
-            // The controller groups only: the stick clicks trade places with the bumpers.
+            // Controller only: swaps the stick clicks with the bumpers.
             Check(g, side + ": swap left stick click and left bumper", key + ".swap_ls_lb", l.SwapLsLb, v => of().SwapLsLb = v);
             Check(g, side + ": swap right stick click and right bumper", key + ".swap_rs_rb", l.SwapRsRb, v => of().SwapRsRb = v);
         }
     }
 
-    /// <summary>The clutch whose key waits for a press, or null.</summary>
+    /// <summary>The clutch that waits for a key, or null.</summary>
     private (Button Button, Action<string> Set, string Original)? _listeningClutch;
 
-    /// <summary>A key or mouse button held for a modifier: Escape cancels; Clear explicitly unbinds it.</summary>
+    /// <summary>A held key or mouse button. Escape cancels. Clear unbinds it.</summary>
     private void ClutchKeyRow(GridContainer g, string label, string key, Func<string> current, Action<string> set)
     {
         var button = new Button { Name = Safe(key), Text = current().Length == 0 ? "(none)" : OpenScctGame.Controls.GodotKeys.DisplayName(current()), CustomMinimumSize = new Vector2(220f, 30f) };
@@ -238,7 +231,7 @@ public partial class OptionsMenu : Control
         GridContainer g = Grid("Controller");
         PadSettings p = _edit.Pad;
         Section(g, "Device setup", "These settings apply to both roles. Role-specific sensitivity and button bindings are in Spy or Mercenary → Controller.");
-        // Set here, the first-run question (PadMenus) is never asked.
+        // Set here, the first-run question (PadMenus) is no longer asked.
         Check(g, "Enable controller", "controller.enabled", p.Enabled, v =>
         {
             p.Enabled = v;
@@ -264,14 +257,14 @@ public partial class OptionsMenu : Control
         Check(g, "Vibration", "controller.rumble", p.Rumble, v => p.Rumble = v);
         Slider(g, "Vibration strength", "controller.rumble_strength", 0f, 100f, 1f, p.RumbleStrength * 100f, v => p.RumbleStrength = v / 100f, "0");
         g.AddChild(new Label { Text = "Test vibration", CustomMinimumSize = new Vector2(320f, 0f) });
-        // Reloaded's trigger test: the blast's rumble (both motors, 0.35 s) at the strength set above.
+        // Like Reloaded's test: the blast's rumble (both motors, 0.35 s) at the chosen strength.
         g.AddChild(UiStyle.MenuButton("Test", () => PadRumble.Play(PadMenus.CurrentDevice(), new RumbleShape(7, 65535, 65535, 0.35f), _edit.Pad.RumbleStrength),
             "RumbleTest"));
         g.AddChild(new Control());
         return CreateSettingsEditor("Controller (Shared)", g);
     }
 
-    /// <summary>Pad control names as the options list them.</summary>
+    /// <summary>A pad control's name in the options.</summary>
     private static string PadControlLabel(string control)
     {
         if (control.Contains('+')) return string.Join(" + ", control.Split('+').Select(PadControlLabel));
@@ -295,7 +288,7 @@ public partial class OptionsMenu : Control
         };
     }
 
-    /// <summary>One row per pad control: what it does on the shown side (saved with Save, like the other settings).</summary>
+    /// <summary>One row per pad control with its action on the shown side.</summary>
     private void RebuildPadButtons(PlaySide padSide, GridContainer padGrid)
     {
         foreach (Node child in padGrid.GetChildren())
@@ -316,7 +309,7 @@ public partial class OptionsMenu : Control
             int selected = items.FindIndex(c => string.Equals(c.Action, current, StringComparison.OrdinalIgnoreCase));
             if (selected < 0)
             {
-                // A saved action this team does not use, or one its layout has no key for: kept, and shown as such.
+                // Keep a saved action that this team does not use or has no key for.
                 int other = every.FindIndex(c => string.Equals(c.Action, current, StringComparison.OrdinalIgnoreCase));
                 items.Add((current, other >= 0 ? every[other].Label + " (saved)" : current + " (saved custom assignment)"));
                 selected = items.Count - 1;
@@ -334,7 +327,7 @@ public partial class OptionsMenu : Control
 
             option.Selected = selected;
             string c = control;
-            // The edited settings are read when chosen: Save swaps them for a fresh copy.
+            // Read the draft when a choice is made: Save replaces it.
             option.ItemSelected += index => _edit.Pad.ButtonsOf(merc)[c] = items[(int)index].Action;
             padGrid.AddChild(new Label { Text = PadControlLabel(control), CustomMinimumSize = new Vector2(320f, 0f) });
             padGrid.AddChild(option);
@@ -409,7 +402,7 @@ public partial class OptionsMenu : Control
         Check(g, "High quality shadow filtering", "high_quality_shadows", _edit.HighQualityShadows, v => _edit.HighQualityShadows = v);
         _controls["high_quality_shadows"].TooltipText = "Uses a smoother filter when Smooth shadow edges is on. Uses more GPU time.";
 
-        // Video_Settings' Post-Render Quality (Normal, High) and its Brightness Configuration button (GUI.Mire).
+        // Video_Settings' Post-Render Quality and its Brightness Configuration button (GUI.Mire).
         Choice(g, "Post-processing quality", "post_quality", GameSettings.PostQualities, GameSettings.PostQualities[Math.Clamp(_edit.PostQuality, 0, 1)],
             v => _edit.PostQuality = Array.IndexOf(GameSettings.PostQualities, v));
         Check(g, "Stable bloom", "stable_bloom", _edit.StableBloom, v => _edit.StableBloom = v);
@@ -467,7 +460,7 @@ public partial class OptionsMenu : Control
 
     private double FrameRatePreviewHz()
     {
-        // Preview an unapplied monitor selection; otherwise follow the actual window, including manual moves.
+        // Preview a monitor that is not applied yet. Otherwise follow the window, also when it is moved.
         int screen = _previewSelectedMonitor || _edit.Monitor != SettingsStore.Current.Monitor
             ? SettingsApplier.ScreenForMonitor(_edit.Monitor)
             : DisplayServer.WindowGetCurrentScreen();
@@ -486,14 +479,14 @@ public partial class OptionsMenu : Control
 
     private const string NativeLabel = "Same as the screen";
 
-    /// <summary>Fill the size lists again (another monitor was chosen).</summary>
+    /// <summary>Refill the size lists after another monitor was chosen.</summary>
     private readonly List<Action> _sizeLists = [];
 
-    /// <summary>The size of the monitor chosen on the page.</summary>
+    /// <summary>The chosen monitor's size.</summary>
     private Vector2I ChosenScreen() => DisplayServer.GetName() == "headless"
         ? new Vector2I(1920, 1080) : DisplayServer.ScreenGetSize(SettingsApplier.ScreenForMonitor(_edit.Monitor));
 
-    /// <summary>A list of sizes with a box beside it for any other ("1280x1024"). Empty in the settings is the first item.</summary>
+    /// <summary>A list of sizes with a field for any other ("1280x1024"). Empty is the first item.</summary>
     private void SizeChoice(GridContainer grid, string label, string key, string none, Func<string> get, Action<string> set)
     {
         var option = new OptionButton
@@ -591,7 +584,7 @@ public partial class OptionsMenu : Control
         Check(g, "Use feet for distances", "hud_feet", _edit.HudFeet, v => _edit.HudFeet = v);
         Check(g, "Classic crosshair position (merc, slightly off-centre)", "classic_crosshair", _edit.ClassicCrosshair,
             v => _edit.ClassicCrosshair = v);
-        // Reloaded's settings page offers 20 % to 100 %; stored 0 to 255.
+        // Reloaded offers 20 % to 100 %, stored as 0 to 255.
         Slider(g, "Objective icon opacity while hacking (%)", "hack_alpha", 20f, 100f, 1f, Math.Max(20f, _edit.HackAlpha * 100f / 255f),
             v => _edit.HackAlpha = (int)MathF.Round(v * 255f / 100f), "0");
         OfflineEquipmentRow(g);
@@ -645,7 +638,7 @@ public partial class OptionsMenu : Control
 
     private static Control Page(string name, Control content)
     {
-        // Pages scroll up and down only: a horizontal bar sat over the last row (the Voice page's Test my microphone).
+        // Vertical scrolling only: a horizontal bar would cover the last row.
         var scroll = new ScrollContainer { Name = name, FollowFocus = true, SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         scroll.AddChild(content);
         return scroll;
@@ -664,12 +657,12 @@ public partial class OptionsMenu : Control
         }
     }
 
-    /// <summary>The step of the look sensitivities: three decimals, as Reloaded's settings page shows them (%.3f).</summary>
+    /// <summary>The step of the sensitivities: three decimals, as in Reloaded (%.3f).</summary>
     private const float SensStep = 0.001f;
 
     private const string SensFormat = "0.000";
 
-    /// <param name="typed">An editable number box in place of the value label, so an exact value can be typed.</param>
+    /// <param name="typed">A number field instead of the value label, for exact values.</param>
     private void Slider(GridContainer grid, string label, string key, float min, float max, float step, float value, Action<float> changed,
         string format = "0.00", bool typed = false)
     {
@@ -691,7 +684,7 @@ public partial class OptionsMenu : Control
                 CustomArrowStep = step * 10f, SelectAllOnFocus = true, CustomMinimumSize = new Vector2(110f, 0f),
             };
 
-            // The two stay in step without echoing: SetValueNoSignal does not raise value_changed.
+            // Keep both in step. SetValueNoSignal does not raise value_changed.
             slider.ValueChanged += v =>
             {
                 v = slider.Resolve(v);
@@ -721,7 +714,7 @@ public partial class OptionsMenu : Control
             changed((float)v);
         }
 
-        // A click on the track moves the grabber without value_changed (Godot's Slider blocks it on press).
+        // A click on the track moves the grabber without value_changed.
         slider.ValueChanged += Apply;
         slider.DragEnded += _ => Apply(slider.Resolve(slider.Value, released: true));
         grid.AddChild(shown);
@@ -737,7 +730,7 @@ public partial class OptionsMenu : Control
         _controls[key] = box;
     }
 
-    /// <summary>The words the Display mode list shows for a setting value (the settings file keeps Reloaded's values).</summary>
+    /// <summary>The Display mode list's texts. The file keeps Reloaded's values.</summary>
     private static string DisplayModeLabel(string mode) => mode switch
     {
         "BorderlessFullscreen" => "Borderless fullscreen",
@@ -747,7 +740,7 @@ public partial class OptionsMenu : Control
 
     private void Choice(GridContainer grid, string label, string key, string[] items, string value, Action<string> changed, Func<string, string>? itemText = null)
     {
-        // Clipped to the column: a long item (a microphone's device name) must not widen the whole page.
+        // Cut long items, such as a microphone's name, or they widen the whole page.
         var option = new OptionButton
         {
             Name = Safe(key), ClipText = true, FitToLongestItem = false, CustomMinimumSize = new Vector2(320f, 0f), SizeFlagsHorizontal = SizeFlags.ExpandFill,
@@ -858,7 +851,7 @@ public partial class OptionsMenu : Control
         Back();
     }
 
-    /// <summary>Moves the command of <paramref name="oldKey"/> to <paramref name="newKey"/> (staged until Apply).</summary>
+    /// <summary>Moves the command of a key to another one, staged until Apply.</summary>
     public void Rebind(string oldKey, string newKey)
     {
         _listening = null;
@@ -879,7 +872,7 @@ public partial class OptionsMenu : Control
             !string.Equals(before.PictureFit, _edit.PictureFit, StringComparison.Ordinal) ||
             !string.Equals(before.WindowPosition, _edit.WindowPosition, StringComparison.Ordinal);
         bool splitChanged = _edit.SplitKeyboard != before.SplitKeyboard;
-        // No disk or live input mutation takes place before Apply.
+        // Nothing is written or changed in play before Apply.
         foreach (KeyBindingsModel model in ModelsToCommit())
         {
             if (!model.Commit())
@@ -901,13 +894,13 @@ public partial class OptionsMenu : Control
         SettingsApplier.ApplyAudio(_edit);
         _edit = SettingsStore.Current.Clone();
         _baseline = _edit.ToJson();
-        // Apply voice shortcuts for the played role, or Spy outside a round, without seeding gameplay keys.
+        // Voice keys apply to the played role, or to the spy outside a round. Do not seed gameplay keys.
         PlaySide voiceSide = GetTree().CurrentScene?.FindChildren("*", "", true, false)
             .OfType<OpenScctGame.Controls.PlayInput>().FirstOrDefault(p => p.Bindings is not null)?.Bindings?.Side ?? PlaySide.Spy;
         OpenScctGame.Voice.VoiceInput.BindLayout(ModelOf(voiceSide).Draft!.Layout);
         if (splitChanged)
         {
-            // The layout files the sides play changed: the page and a running round load them again.
+            // The page and a running round load the changed layouts again.
             OpenScctGame.Controls.InputBindings.RaiseReboundAll();
             if (_keys is not null)
             {
@@ -928,7 +921,7 @@ public partial class OptionsMenu : Control
         return result;
     }
 
-    /// <summary>Seconds the "keep these settings?" question waits before it puts the old screen back.</summary>
+    /// <summary>How long the "keep these settings?" question waits before it restores the old screen.</summary>
     [OpenScct.Provenance.Provenance(OpenScct.Provenance.ProvenanceKind.Decoded, "GUI.Validate_VideoSettings s_Init: TimeTest + 15")]
     public const int KeepSeconds = 15;
 
@@ -936,10 +929,8 @@ public partial class OptionsMenu : Control
     private double _keepEnd;
 
     /// <summary>
-    /// GUI.Validate_VideoSettings: after a change of the screen (display mode, monitor, sizes, picture shape), "Do you want to
-    /// keep these settings? Original settings will be reset in: 15" counting down; Yes keeps them, No or the end of
-    /// the count puts the old ones back (saved and applied). The original asked after its resolution and quality rows;
-    /// the rewrite asks after the rows that can leave the player without a usable screen.
+    /// GUI.Validate_VideoSettings: asks to keep a screen change and restores the old settings after 15 s. Asked after
+    /// every change that can make the screen unusable, not only after resolution and quality.
     /// </summary>
     [OpenScct.Provenance.PortOf("uc:GUI.Validate_VideoSettings:s_Init@code", Spec = "spec/game/lobby-and-match-creation.md#front-end-pages")]
     [OpenScct.Provenance.PortOf("uc:GUI.Validate_VideoSettings:YesButtonClick", Spec = "spec/game/lobby-and-match-creation.md#front-end-pages")]
@@ -977,7 +968,7 @@ public partial class OptionsMenu : Control
         });
     }
 
-    /// <summary>The settings the keep question is asked about.</summary>
+    /// <summary>Copies the settings the keep question is about.</summary>
     private static void CopyScreen(GameSettings from, GameSettings to)
     {
         to.DisplayMode = from.DisplayMode;
@@ -993,7 +984,7 @@ public partial class OptionsMenu : Control
         OpenScctGame.Tutorials.TutorialText.Lines(OpenScctGame.Tutorials.TutorialText.Caption("Validate_VideoSettings", "KeepText",
             "Do you want to keep these settings?|Original settings will be reset in:")) + " " + seconds.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>The countdown of the keep question; at 0 it answers No.</summary>
+    /// <summary>Counts the keep question down. At 0 it answers No.</summary>
     private void TickKeep()
     {
         if (_keep is null || !IsInstanceValid(_keep))
@@ -1012,7 +1003,7 @@ public partial class OptionsMenu : Control
         _keep.SetQuestion(KeepText(left));
     }
 
-    /// <summary>The brightness test pattern (GUI.Mire) over the options.</summary>
+    /// <summary>Opens the brightness test (GUI.Mire) over the options.</summary>
     private void OpenBrightnessTest()
     {
         if (GetNodeOrNull("BrightnessTest") is null)
@@ -1021,7 +1012,7 @@ public partial class OptionsMenu : Control
         }
     }
 
-    /// <summary>Back to Reloaded's first-run values in the editor (not saved until Save).</summary>
+    /// <summary>Puts Reloaded's first-run values in the draft.</summary>
     public void Defaults()
     {
         string name = _edit.PlayerName;
@@ -1091,7 +1082,7 @@ public partial class OptionsMenu : Control
     {
         if (Overlay)
         {
-            // The page under it takes the focus back at once.
+            // The page behind takes the focus back at once.
             ReleaseLight();
             Closed?.Invoke();
             return;

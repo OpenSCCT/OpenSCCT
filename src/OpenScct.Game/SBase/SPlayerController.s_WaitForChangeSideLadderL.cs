@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController states s_WaitForChangeSideLadderL and s_WaitForChangeSideLadderR: the hand comes off the
-// ladder before the swing to its far side. Written from spec/movement/ladder.md (changing side).
+// States s_WaitForChangeSideLadderL and s_WaitForChangeSideLadderR: the hand comes off before the swing to the far side
+// (spec/movement/ladder.md, changing side).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_WaitForChangeSideLadderL")]
@@ -103,7 +103,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>At rest after a side swing or a catch: Up climbs on, Down goes back to climbing, Left and Right swing again.</summary>
+        /// <summary>At rest after a side swing or catch: Up and Down climb, Left and Right swing again.</summary>
         [Uc("SBase.SPlayerController.s_OnStopLadder.PlayerMove", Sha1 = "a4fdfe94b829441f87c2796a985471b70348eee2")]
         [PortOf("uc:SBase.SPlayerController:s_OnStopLadder.PlayerMove", Spec = "spec/movement/ladder.md#changing-side")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)

@@ -7,10 +7,7 @@ using OpenScct.Server;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The Random map window in the "In the light" look (docs/MENUS.md): the playlists at the left and the reel beside them. The
-/// draw only gives the session's own map when there is no other.
-/// </summary>
+/// <summary>The Random map window. It draws the session's own map only when there is no other.</summary>
 public partial class RandomMapDialog
 {
     private readonly List<LightOptionRow> _lightRows = [];
@@ -81,7 +78,7 @@ public partial class RandomMapDialog
     private void PickPlaylist(int at)
     {
         if (_rolling) return;
-        // A second press goes on to the draw.
+        // Pressing the chosen playlist again goes on to the draw.
         if (at == _group && _winner is null) _roll.GrabFocus();
         _group = at;
         PreviewLight();
@@ -115,7 +112,7 @@ public partial class RandomMapDialog
         _drawnNote!.Text = note;
     }
 
-    /// <summary>The maps on the reel in order, never the same one twice in a row. The winner stands at <see cref="WinnerIndex"/>.</summary>
+    /// <summary>The maps on the reel, never one twice in a row. <see cref="WinnerIndex"/> is the winner.</summary>
     private static (string Id, string Title)[] Order((string Id, string Title)[] maps, int count, int winner)
     {
         if (maps.Length == 0) return [];
@@ -151,7 +148,7 @@ public partial class RandomMapDialog
         StartReel(at => _lightReel.At = at, () => RevealLight(maps[winner]));
     }
 
-    /// <summary>Goes to the end of the draw at once (tests).</summary>
+    /// <summary>Ends the draw at once, for tests.</summary>
     internal void FinishSpin() => _animation?.CustomStep(SpinSeconds + 1);
 
     private void RevealLight((string Id, string Title) map)
@@ -165,13 +162,13 @@ public partial class RandomMapDialog
         _lightReel!.Reveal();
         _tick?.Stop();
         _lock?.Play();
-        // A press meant for something else must not take the map.
+        // A double press on something else must not accept the map.
         ((LightButton)_use).Target(map.Id);
         _use.GrabFocus();
     }
 }
 
-/// <summary>A strip of maps that runs past the middle. The one that was drawn stays bright with the paper line under it.</summary>
+/// <summary>A strip of map cards that scrolls past the middle. The drawn one stays bright and underlined.</summary>
 public partial class LightMapReel : Control
 {
     private const float Gap = 12f, TitleHeight = 46f;
@@ -198,10 +195,10 @@ public partial class LightMapReel : Control
         Resized += Place;
     }
 
-    /// <summary>Another card came to the middle.</summary>
+    /// <summary>Raised when another card reaches the middle.</summary>
     public event Action? Passed;
 
-    /// <summary>The card in the middle, with the part of the way to the next.</summary>
+    /// <summary>The card in the middle, with the fraction of the way to the next.</summary>
     public float At
     {
         get => _at;
@@ -265,7 +262,7 @@ public partial class LightMapReel : Control
         Place();
     }
 
-    /// <summary>Holds the drawn map up against the others.</summary>
+    /// <summary>Highlights the drawn map.</summary>
     public void Reveal()
     {
         for (int i = 0; i < _cards.Count; i++)

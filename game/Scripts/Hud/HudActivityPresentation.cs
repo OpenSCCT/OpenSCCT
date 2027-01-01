@@ -4,7 +4,7 @@ using OpenScct.Core.Engine;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>Readable event-feed copy, independent of message transport, legacy labels and rendering.</summary>
+/// <summary>The feed's texts.</summary>
 public static class HudActivityPresentation
 {
     public static string Action(HudActivityKind kind) => kind switch
@@ -97,14 +97,14 @@ public static class HudActivityPresentation
         };
     }
 
-    /// <summary>Participant names retain their case and Unicode; missing names never invent an identity.</summary>
+    /// <summary>A participant's name, or a neutral word when it is missing.</summary>
     public static string ParticipantName(HudActivityParticipant? participant)
     {
         string name = Clean(participant?.Name);
         return name.Length > 0 ? name : "Unknown player";
     }
 
-    /// <summary>The first line of a notice. Participant and action are separated to avoid repeated names.</summary>
+    /// <summary>A notice's first line. Participant and action are separate so no name repeats.</summary>
     public static string NoticeTitle(HudActivityEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);

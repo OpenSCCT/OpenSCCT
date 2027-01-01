@@ -5,11 +5,10 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerWalkingCr2H: crouched with the weapon. Written from
-// spec/movement/walking.md (transition and resting states).
+// State s_PlayerWalkingCr2H: crouched with the weapon (spec/movement/walking.md, transition and resting states).
 public partial class SPlayerController
 {
-    /// <remarks>Not ported here: the merc behind-view camera reset and weapon reselection (camera and weapon specs).</remarks>
+    /// <remarks>Not ported here: the merc's behind-view camera reset and weapon reselection.</remarks>
     [Uc("SBase.SPlayerController.s_PlayerWalkingCr2H")]
     public class s_PlayerWalkingCr2H : s_PlayerWalkingWeapon, ICanUseCam, ICanBeGrabbed
     {

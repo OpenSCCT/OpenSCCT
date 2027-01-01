@@ -9,13 +9,13 @@ using OpenScct.Net.Discovery;
 
 namespace OpenScctGame.UI;
 
-/// <summary>A last-good response and its current availability, independent of the rendering code.</summary>
+/// <summary>The last good response and whether the source is available now.</summary>
 public sealed record MenuDashboardFeed<T>(T? Value = null, bool Loading = false, bool Unavailable = false) where T : class
 {
     public bool Stale => Value is not null && Unavailable;
 }
 
-/// <summary>Deterministic dashboard data for isolated menu previews and smoke tests.</summary>
+/// <summary>Fixed dashboard data for previews and smoke tests.</summary>
 public sealed record MenuDashboardSnapshot
 {
     public MenuDashboardFeed<MasterStatus> Status { get; init; } = new(Unavailable: true);
@@ -31,7 +31,7 @@ public sealed record MenuUnlock(string AchievementId, string Title, string Rewar
 
 public readonly record struct MenuActivity(long Players, int Sessions);
 
-/// <summary>A bounded polling slot; resetting its identity drops late results without changing another server's view.</summary>
+/// <summary>Polls one source. Changing its identity drops late results of the old one.</summary>
 internal sealed class MenuDashboardRequest<T>(ulong interval) where T : class
 {
     public MenuDashboardFeed<T> View { get; private set; } = new();
@@ -93,23 +93,23 @@ internal sealed class MenuDashboardRequest<T>(ulong interval) where T : class
     }
 }
 
-/// <summary>Presentation rules shared by the dashboard and its detail pages; no Godot dependency.</summary>
+/// <summary>Display rules shared by the dashboard and its detail pages. No Godot types.</summary>
 public static class MenuDashboardModel
 {
     private static readonly Regex Links = new(@"!?\[([^\]]*)\]\([^\r\n)]*\)", RegexOptions.NonBacktracking);
     private static readonly Regex Html = new(@"<[^>]*>", RegexOptions.NonBacktracking);
 
-    /// <summary>A restarted master may have lost its release cache while GitHub is unavailable.</summary>
+    /// <summary>Keeps the previous releases when a restarted master lost its cache and cannot reach GitHub.</summary>
     public static ChangelogResponse MergeChangelog(ChangelogResponse? previous, ChangelogResponse response) =>
         response.Unavailable && response.Entries.Count == 0 && previous is { Entries.Count: > 0 }
             ? previous with { Unavailable = true }
             : response;
 
-    /// <summary>Readable release-note text for plain labels, never HTML or BBCode.</summary>
+    /// <summary>Release notes as plain text, without HTML or BBCode.</summary>
     public static string PlainNotes(string? notes)
     {
         if (string.IsNullOrWhiteSpace(notes)) return string.Empty;
-        // Bound work even when a custom master returns unusually large release notes.
+        // Limit the work on very large release notes.
         string input = notes.Length > 65_536 ? notes[..65_536] : notes;
         input = WebUtility.HtmlDecode(Html.Replace(Links.Replace(input, "$1"), string.Empty));
         var lines = new List<string>();
@@ -128,7 +128,7 @@ public static class MenuDashboardModel
         return string.Join('\n', lines).Trim();
     }
 
-    /// <summary>Prefer actual bullet highlights to release headings; use prose when no bullets exist.</summary>
+    /// <summary>The notes' bullet points, or their prose when there are none.</summary>
     public static string Preview(string? notes, int maxLines = 3)
     {
         string[] lines = PlainNotes(notes).Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -144,7 +144,7 @@ public static class MenuDashboardModel
         return new MenuActivity(sessions.Sum(s => (long)Math.Max(0, s.Players)), sessions.Length);
     }
 
-    /// <summary>Closest reported cumulative achievement with a known cosmetic still locked on the account.</summary>
+    /// <summary>The achievement closest to its goal whose cosmetic is still locked.</summary>
     public static MenuUnlock? NextUnlock(AccountInfo? account)
     {
         if (account is null) return null;
@@ -161,7 +161,7 @@ public static class MenuDashboardModel
             if (reward is null) continue;
             var candidate = new MenuUnlock(achievement.Id, achievement.Title, reward.Name,
                 Math.Max(0, progress.Current), progress.Target);
-            // Strict greater-than retains catalogue order for ties; cross-products avoid float rounding ties.
+            // Strictly greater keeps the catalogue order for ties. Cross products avoid rounding.
             if (best is null || (long)candidate.Current * best.Target > (long)best.Current * candidate.Target) best = candidate;
         }
         return best;

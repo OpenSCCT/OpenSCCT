@@ -5,7 +5,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>A choice between a few options side by side. The chosen one carries the paper line.</summary>
+/// <summary>A choice between a few options side by side. The chosen one is underlined.</summary>
 public partial class LightChoices : GridContainer
 {
     private readonly Action<int> _chosen;
@@ -39,7 +39,7 @@ public partial class LightChoices : GridContainer
             }
 
             _buttons.Clear();
-            // Four words do not fit side by side.
+            // Four options do not fit side by side.
             Columns = options.Count > 3 ? 2 : Math.Max(1, options.Count);
             for (int i = 0; i < options.Count; i++)
             {
@@ -61,7 +61,7 @@ public partial class LightChoices : GridContainer
         _compact = compact;
         foreach (LightButton button in _buttons)
         {
-            // Equal parts of the row, whatever the words need.
+            // Equal widths, whatever the text needs.
             button.CustomMinimumSize = new Vector2(0f, compact ? 34f : 46f);
             button.Padding = 4f;
             button.AddThemeFontSizeOverride("font_size", compact ? 14 : 17);
@@ -70,7 +70,7 @@ public partial class LightChoices : GridContainer
     }
 }
 
-/// <summary>A number with a button to lower and one to raise it. Holding a button goes on.</summary>
+/// <summary>A number with buttons to lower and raise it. Holding a button repeats.</summary>
 public partial class LightStepper : HBoxContainer
 {
     private const double HoldSeconds = 0.45, RepeatSeconds = 0.07;
@@ -106,7 +106,7 @@ public partial class LightStepper : HBoxContainer
         }
     }
 
-    /// <summary>Right and Left go from one button to the other, past the number between them.</summary>
+    /// <summary>Links the two buttons with Left and Right, past the number between them.</summary>
     public override void _Ready()
     {
         Less.FocusNeighborRight = Less.GetPathTo(More);
@@ -157,7 +157,7 @@ public partial class LightStepper : HBoxContainer
     }
 }
 
-/// <summary>A setting's name with its value at the right. A press changes it or opens it.</summary>
+/// <summary>A setting's name with its value. Pressing it changes the value or opens it.</summary>
 public partial class LightValueRow : LightButton
 {
     private readonly Label _caption, _value;
@@ -196,7 +196,7 @@ public partial class LightValueRow : LightButton
         AccessibilityDescription = value;
     }
 
-    /// <param name="twoLines">Gives a caption too long for a compact row a second line.</param>
+    /// <param name="twoLines">Lets a caption that is too long for a compact row wrap to a second line.</param>
     public void Fit(bool compact, bool twoLines = false)
     {
         CustomMinimumSize = new Vector2(0f, twoLines ? 54f : compact ? 36f : 46f);
@@ -211,7 +211,7 @@ public partial class LightValueRow : LightButton
     }
 }
 
-/// <summary>A map as a picture with its name. The session's map carries the paper line while something else is lit.</summary>
+/// <summary>A map as a picture with its name. The session's map stays underlined without the focus.</summary>
 public partial class LightMapTile : LightButton
 {
     private readonly TextureRect _picture;
@@ -219,7 +219,7 @@ public partial class LightMapTile : LightButton
 
     public LightMapTile() : this(string.Empty, string.Empty, static () => { }) { }
 
-    /// <param name="code">Shows the map's code after its name: several maps have the same one.</param>
+    /// <param name="code">Shows the map's code after its name, for maps that share a name.</param>
     public LightMapTile(string map, string title, Action pressed, bool code = false) : base("Map_" + map, pressed, UiLight.Slate)
     {
         Map = map;
@@ -264,7 +264,7 @@ public partial class LightMapTile : LightButton
 
     public string Title { get; }
 
-    /// <summary>The picture has been looked up. A map without one keeps the dark frame.</summary>
+    /// <summary>Whether the picture was looked up. A map without one keeps the dark frame.</summary>
     public bool Loaded { get; private set; }
 
     public void Load(Texture2D? picture)

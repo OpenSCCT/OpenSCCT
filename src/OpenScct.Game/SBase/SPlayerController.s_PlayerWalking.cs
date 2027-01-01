@@ -6,14 +6,11 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerWalking: the root of the walking family (Mario and weapon movement). Its
-// permissions say what a walking player may do. Written from spec/movement/walking.md (permission predicates).
+// State s_PlayerWalking: the root of the walking family, with its permissions (spec/movement/walking.md, permission
+// predicates).
 public partial class SPlayerController
 {
-    /// <remarks>
-    /// Not ported here: the damage and blast handlers (PawnTakeDamage, ExplosionHit, PlayAnimDmg), which belong to the
-    /// combat specs.
-    /// </remarks>
+    /// <remarks>The damage and blast handlers are in the combat dispatch.</remarks>
     [Uc("SBase.SPlayerController.s_PlayerWalking")]
     public class s_PlayerWalking : UcActorState, IPlayerTick, ICanInteract, ICanIUseBinocular, ICanUncrouchAndUndraw,
         ICanActivateLaser, ICanBeDropAttacked, ICanBeBlasted, ICanElbowShock, ICanBeElbowShocked, IDropAttack
@@ -51,10 +48,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalking.CanBeDropAttacked", Spec = "spec/movement/walking.md#permission-predicates")]
         public virtual bool CanBeDropAttacked(SPlayerController self) => true;
 
-        /// <summary>
-        /// The walking physics stood the pawn on another pawn (or the falling physics came down on one): the global
-        /// performDropAttack, which ends in s_DropAttack_Landing.
-        /// </summary>
+        /// <summary>Standing on another pawn: the global performDropAttack, ending in s_DropAttack_Landing.</summary>
         [Uc("SBase.SPlayerController.s_PlayerWalking.DropAttack", Sha1 = "7c03aab73cf846514c36402a5c241cfdd7bd85d4")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalking.DropAttack", Spec = "spec/combat/drop-attack.md#detection")]
         public virtual void DropAttack(SPlayerController self, SBasePawn PawnToAttack) =>
@@ -71,7 +65,6 @@ public partial class SPlayerController
         public virtual bool CanElbowShock(SPlayerController self) =>
             self.SBPawn is { } pawn && pawn.BTW == BTW_.NOBTW && !pawn.bIsRolling;
 
-        /// <summary>A walking player can be elbowed unless sticky-shocking.</summary>
         [Uc("SBase.SPlayerController.s_PlayerWalking.CanBeElbowShocked", Sha1 = "32131889b93bc14ed6ca7e7fdbde3fc292e9bcae")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalking.CanBeElbowShocked", Spec = "spec/movement/walking.md#permission-predicates")]
         public virtual bool CanBeElbowShocked(SPlayerController self) => !(self.SBPawn?.bStickyShocking ?? false);

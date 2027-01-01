@@ -53,7 +53,7 @@ public partial class OptionsMenu
         _sharingLabels[side] = sharing;
         page.AddChild(sharing);
         var sections = new TabContainer { Name = "Sections", SizeFlagsVertical = SizeFlags.ExpandFill };
-        // Keep every role tab visible in compact windows, with more padding when space permits.
+        // Keep every role tab visible in small windows.
         var tabStyles = new List<StyleBox>();
         foreach (string state in new[] { "tab_selected", "tab_unselected", "tab_hovered", "tab_disabled" })
         {
@@ -84,7 +84,7 @@ public partial class OptionsMenu
 
     private Control RoleBindingsPage(PlaySide side) => CreateBindingEditor(side, pad: false);
 
-    // Compatibility for callers using the older key-capture path.
+    // For callers of the older key capture.
     private void AssignAction(PlaySide side, ControlAction action, string key) =>
         AssignKeyboardBinding(side, action, null, key);
 

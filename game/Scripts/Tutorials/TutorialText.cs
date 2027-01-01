@@ -65,7 +65,7 @@ public static class TutorialText
     /// <summary>The legends' and HUD labels' <c>|</c> as line breaks.</summary>
     public static string Lines(string text) => text.Replace('|', '\n');
 
-    /// <summary>The key tokens of a tip (<c>\USE</c>, <c>\PRIMARYFIRE</c>) as the keys of the player's layout for that side.</summary>
+    /// <summary>The key tokens of a tip (<c>\USE</c>, <c>\PRIMARYFIRE</c>) as the keys of the player's layout for that side, or as the buttons while a controller is in use.</summary>
     public static string WithKeys(string text, PlaySide side)
     {
         if (!text.Contains('\\', StringComparison.Ordinal))
@@ -75,6 +75,7 @@ public static class TutorialText
 
         KeyLayout layout = InputBindings.Load(side, seedInputMap: false).Layout;
         return KeyTokens.ExpandHint(text, layout, side == PlaySide.Merc,
-            key => UiStyle.Assets?.KeyDisplayName(key) ?? key);
+            key => UiStyle.Assets?.KeyDisplayName(key) ?? key,
+            action => Options.GamepadInput.NameOfAction(action, side == PlaySide.Merc));
     }
 }

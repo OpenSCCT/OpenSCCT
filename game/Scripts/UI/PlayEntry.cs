@@ -8,7 +8,6 @@ using OpenScctGame.Play;
 
 namespace OpenScctGame.UI;
 
-/// <summary>What the front end asks the game to start.</summary>
 public sealed record PlayRequest
 {
     public const int DefaultPort = 28888;
@@ -19,7 +18,7 @@ public sealed record PlayRequest
 
     public string PlayerName { get; init; } = "Player";
 
-    /// <summary>Bot players next to the local one (offline and hosted matches).</summary>
+    /// <summary>Bots besides the local player, in offline and hosted matches.</summary>
     public int Bots { get; init; } = 3;
 
     public int Port { get; init; } = DefaultPort;
@@ -28,11 +27,7 @@ public sealed record PlayRequest
     public string Address { get; init; } = "";
 }
 
-/// <summary>
-/// How the front end starts play. The play client registers its own entry in <see cref="PlayEntry.Current"/>
-/// (offline, listen host, join by address); until it does, <see cref="DefaultPlayEntry"/> starts a local match
-/// through <see cref="GameRoot"/> and reports hosting and joining as unavailable.
-/// </summary>
+/// <summary>How the front end starts play. The play client registers in <see cref="PlayEntry.Current"/>.</summary>
 public interface IPlayEntry
 {
     bool CanHost { get; }
@@ -45,14 +40,12 @@ public interface IPlayEntry
     /// <summary>Starts a listen server match that others can join.</summary>
     void Host(SceneTree tree, PlayRequest request);
 
-    /// <summary>Joins a match at <see cref="PlayRequest.Address"/>.</summary>
     void Join(SceneTree tree, PlayRequest request);
 
     /// <summary>A lobby for a hosted or joined match, or null to use the front end's local lobby.</summary>
     ILobbySession? CreateLobby(PlayRequest request, bool host);
 }
 
-/// <summary>The registered play entry.</summary>
 public static class PlayEntry
 {
     private static IPlayEntry _current = new DefaultPlayEntry();
@@ -64,7 +57,7 @@ public static class PlayEntry
     }
 }
 
-/// <summary>Starts every match as a local match on the game scene; no network play.</summary>
+/// <summary>Starts every match as a local one on the game scene.</summary>
 public sealed class DefaultPlayEntry : IPlayEntry
 {
     public bool CanHost => false;
@@ -75,7 +68,7 @@ public sealed class DefaultPlayEntry : IPlayEntry
     {
         ArgumentNullException.ThrowIfNull(tree);
         ArgumentNullException.ThrowIfNull(request);
-        // The local match runs any map the locator finds; without converted maps it falls back to TestBox.
+        // Without converted maps, play TestBox.
         string map = MapLocator.CreateDefault(App.From(tree.Root).Options).Find(request.Map) is not null ? request.Map : MapCatalog.TestBox;
         GameRoot.Enter(tree, new GameConfig { Map = map, Bots = request.Bots });
     }

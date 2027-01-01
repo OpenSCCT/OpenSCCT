@@ -7,15 +7,12 @@ using OpenScctGame.Render.Characters;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// Small pictures of cosmetics for the menus (Armoury, Achievements): a camo item's built texture for its slot, or a
-/// colour swatch for a tint or light hue. Made once per item and size.
-/// </summary>
+/// <summary>Small cosmetic pictures: a camo's texture, or a swatch. Cached per item and size.</summary>
 public static class CosmeticThumbs
 {
     private static readonly Dictionary<(string Id, int Size), Texture2D?> s_cache = new();
 
-    /// <summary>The item's picture at <paramref name="size"/> pixels square, or null when its texture was not built.</summary>
+    /// <summary>The item's picture in this size, or null when its texture was not built.</summary>
     public static Texture2D? For(CosmeticItem item, int size = 40)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -59,7 +56,7 @@ public static class CosmeticThumbs
         return texture;
     }
 
-    /// <summary>The merc's face in a balaclava (<see cref="BalaclavaPaint"/>; null for the retail one), or null without the built content.</summary>
+    /// <summary>The merc's face in a balaclava (null: the retail one), or null without the built content.</summary>
     public static Texture2D? Face(string? cut, int size)
     {
         string path = Path.Combine(SkeletalModel.DefaultSharedRoot(), "chars", "SPerso", "textures", PawnCosmetics.MercFace.Replace('.', '_') + ".png");
@@ -67,7 +64,7 @@ public static class CosmeticThumbs
         using Image own = Image.LoadFromFile(path);
         using Image face = cut is null ? (Image)own.Duplicate() : PawnCosmetics.Paint(own, cut);
         int wide = face.GetWidth();
-        // The face lies in the middle of the picture.
+        // The face is in the middle of the picture.
         Image part = face.GetRegion(new Rect2I((int)(wide * 0.385f), (int)(wide * 0.38f), (int)(wide * 0.52f), (int)(wide * 0.52f)));
         part.Resize(size, size, Image.Interpolation.Lanczos);
         return ImageTexture.CreateFromImage(part);
@@ -99,7 +96,7 @@ public static class CosmeticThumbs
         return image;
     }
 
-    /// <summary>The content builder's flat picture of the item's pattern (chars/thumbs/cosmetic_&lt;pattern&gt;.png).</summary>
+    /// <summary>The content builder's flat picture of a pattern (chars/thumbs/cosmetic_&lt;pattern&gt;.png).</summary>
     private static string? ThumbFile(CosmeticItem item) => Pattern(item).Length == 0
         ? null
         : Path.Combine(SkeletalModel.DefaultSharedRoot(), "chars", "thumbs", "cosmetic_" + Pattern(item) + ".png");
@@ -108,7 +105,7 @@ public static class CosmeticThumbs
         ? "tint_" + item.Rgb.ToString("x6")
         : item.Pattern;
 
-    /// <summary>The built camo texture that shows the item best (the content builder's file for the slot's main texture).</summary>
+    /// <summary>The camo texture that shows the item best: the file for the slot's main texture.</summary>
     private static string? CamoTexture(CosmeticItem item)
     {
         (string package, string stem) = (item.Slot, item.Side) switch

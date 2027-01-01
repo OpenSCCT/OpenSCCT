@@ -11,14 +11,13 @@ namespace OpenScct.Game.SBase;
 
 /// <summary>
 /// SBase.SGadTazerLauncher: the merc taser (spec/equipment/tazer.md, spec/combat/shock-and-taser.md rules 27 and 28).
-/// The owner's machine asks the server; the server shocks every pawn in the cone in front of the drawn weapon's FX bone,
-/// spawns one STazerEmitter beam per pawn hit (or one short beam when none is) and turns the merc toward the last one.
+/// It hits every pawn in the cone in front of the weapon.
 /// </summary>
 public partial class SGadTazerLauncher
 {
     private static readonly Name CNAME_UseBulletSet = new("UseBulletSet");
 
-    /// <summary>Alt-fire: only the refire delay is tested (the taser has no charges), then the shot and the rumble.</summary>
+    /// <summary>Alt-fire: the refire delay (the taser has no charges), then the shot.</summary>
     [Uc("SBase.SGadTazerLauncher.Use", Sha1 = "6eb04cac6f68583ec629f38a70fa91fc501762df")]
     [PortOf("uc:SBase.SGadTazerLauncher:Use", Spec = "spec/equipment/tazer.md#rules")]
     public override void Use(float Value)
@@ -35,11 +34,8 @@ public partial class SGadTazerLauncher
     }
 
     /// <summary>
-    /// UseBulletSet (native 1301, game 0x10aa0b50; reliable owner to server). Every player hears the shot at the merc.
-    /// With a weapon drawn, every living pawn other than the merc, not attacked and not shocking, whose aim point is
-    /// within fBulletRange of a point 50 uu behind the FX bone, inside the distance-dependent cone and in a clear 15 uu
-    /// box line, gets DamagePawn and its own beam. Then the merc's controller turns toward the last pawn hit
-    /// (ForceRotateTo); with none hit, one beam along the FX bone's X axis.
+    /// UseBulletSet (native 1301, game 0x10aa0b50, reliable owner to server). Each pawn hit gets a beam and the merc
+    /// turns toward the last one. With none hit, one beam goes straight ahead.
     /// </summary>
     [UcNative("ASGadTazerLauncher::execUseBulletSet", Exe = 0x10aa0b50)]
     [Uc("SBase.SGadTazerLauncher.UseBulletSet", Sha1 = "067d5096f219c64b53bb1c7d5e3754285b565a47")]
@@ -99,7 +95,7 @@ public partial class SGadTazerLauncher
     public bool Reaches(SBasePawn p) => OwnerPawn is { MyWeapon: { } weapon } merc &&
         Reaches(merc, CombatServices.Ports(this).BoneCoords(weapon, SWeaponDefense.FxBone), p, out _);
 
-    /// <summary>The pawn filters, range, cone and line of a shot (tazer.md rules 3 and 4); <paramref name="at"/> is the point aimed at.</summary>
+    /// <summary>The pawn filters, range, cone and line of a shot (tazer.md rules 3 and 4).</summary>
     private bool Reaches(SBasePawn merc, in FCoords fx, SBasePawn p, out FVector at)
     {
         FVector aimFrom = fx.Origin - fx.XAxis * K.TazerAimPullBack;
@@ -134,7 +130,7 @@ public partial class SGadTazerLauncher
         return !LineBlocked(this, at, traceFrom);
     }
 
-    /// <summary>A beam at the FX bone from <paramref name="Merc"/> to <paramref name="Target"/> (the merc himself: a miss).</summary>
+    /// <summary>A beam at the FX bone to <paramref name="Target"/>. The merc as target means a miss.</summary>
     private STazerEmitter? SpawnBeam(SBasePawn Merc, FVector At, FRotator Rotation, SBasePawn Target)
     {
         STazerEmitter? beam = Spawn<STazerEmitter>(Owner, Name.None, At, Rotation);
@@ -150,7 +146,7 @@ public partial class SGadTazerLauncher
     /// <summary>The taser's box line (15 uu, flags 0x86) hits something before <paramref name="End"/>.</summary>
     internal static bool LineBlocked(Actor Source, FVector End, FVector Start) => LineHit(Source, End, Start, out _);
 
-    /// <summary>The taser's box line (15 uu, flags 0x86); true and the hit when it stops before <paramref name="End"/>.</summary>
+    /// <summary>The taser's box line (15 uu, flags 0x86). True when it stops before <paramref name="End"/>.</summary>
     internal static bool LineHit(Actor Source, FVector End, FVector Start, out FCheckResult Hit)
     {
         Hit = FCheckResult.NoHit(End);
@@ -166,10 +162,7 @@ public partial class SGadTazerLauncher
     /// <summary>Radians to rotator units as the native does it: x 10430.21875, truncated toward zero.</summary>
     private static int TruncRotator(float Radians) => (int)(Radians * K.TazerRadToRotator);
 
-    /// <summary>
-    /// The taser hit (rule 27): no damage argument, the taser pill whatever <paramref name="PillTag"/> says, no refill
-    /// share; an enemy (or anyone in Merc Deathmatch) counts a taser hit for the merc.
-    /// </summary>
+    /// <summary>The taser hit (rule 27): no damage. <paramref name="PillTag"/> is ignored.</summary>
     [Uc("SBase.SGadTazerLauncher.DamagePawn", Sha1 = "149c94624a75b9e95a936d6a2da8f71b1dfeac00")]
     [PortOf("uc:SBase.SGadTazerLauncher:DamagePawn", Spec = "spec/combat/shock-and-taser.md#taser-and-taser-like-hits")]
     public void DamagePawn(Pawn? Touched, Pawn? PawnDef, FVector HitLocation, FVector StartTrace, int PillTag)

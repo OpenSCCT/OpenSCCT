@@ -7,9 +7,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// The server's own estimate of a remote spy's battery (OpenSCCT; spec/equipment/spy-energy.md, "Server checks"). The
-/// battery itself stays with the owner, as in the original. This copy follows the same spending and refill on the
-/// server's clock and may run well below empty before it acts, so the owner's real one always runs out first.
+/// The server's estimate of a remote spy's battery (OpenSCCT, spec/equipment/spy-energy.md, "Server checks"). The owner
+/// keeps the real one. This copy may run well below empty before it acts, so the real one always runs out first.
 /// </summary>
 [Provenance(ProvenanceKind.Estimated, "OpenSCCT server checks; the original never tests a remote spy's energy")]
 public partial class SPawnAttaque
@@ -42,8 +41,8 @@ public partial class SPawnAttaque
         }
         else
         {
-            // The owner's gauge waits for the end of the fade. The server does not, and it refills faster, so whatever
-            // a slow machine or a stall made the two differ by is gone again before the next use.
+            // The owner's gauge waits for the end of the fade. The server refills at once and faster, so any difference
+            // from lag is gone before the next use.
             _serverBattery = SvmMath.Min(EnergyLevelMax, ServerBattery + dt * EnergyRefillAmount * K.OwnerBatteryRefill);
         }
     }

@@ -16,33 +16,29 @@ public readonly record struct StrategicMapPoint(float X, float Y, float Z)
     public static StrategicMapPoint operator -(StrategicMapPoint a, StrategicMapPoint b) => new(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
 }
 
-/// <summary>One floor of a map's strategic map (<c>LevelInfo.MapFloors</c>): its height and its picture file, if converted.</summary>
+/// <summary>A floor of the strategic map (<c>LevelInfo.MapFloors</c>): height and picture file.</summary>
 public sealed record StrategicMapFloor(float FloorZ, string Texture, string? Picture);
 
 /// <summary>A numbered place of the map's identity on a floor's picture: 0..1 across (U) and down (V).</summary>
 public readonly record struct StrategicMapPlace(int Number, int Floor, float U, float V);
 
-/// <summary>A marker on the map picture: 0..1 across (U) and down (V), and its turn in radians (clockwise, 0 pointing right).</summary>
+/// <summary>A marker: 0..1 across (U) and down (V), its angle in radians clockwise from pointing right.</summary>
 public readonly record struct StrategicMapMarker(float U, float V, float Angle);
 
-/// <summary>A position the page places: a world point and a yaw (65536 a turn).</summary>
+/// <summary>A world point and a yaw (65536 a turn) to place on the map.</summary>
 public readonly record struct StrategicMapPosition(StrategicMapPoint Location, int Yaw);
 
-/// <summary>
-/// The camera the map pictures were taken with (<c>LevelInfo.SnapshotCamera</c>): its position, its forward, right and up
-/// axes (the columns of the stored rows) and its field of view. Maps without one keep the pictures but place no markers.
-/// </summary>
+/// <summary>The pictures' camera (<c>LevelInfo.SnapshotCamera</c>). Without one there are no markers.</summary>
 public sealed record StrategicMapCamera(StrategicMapPoint Position, StrategicMapPoint Forward, StrategicMapPoint Right, StrategicMapPoint Up, float Fov)
 {
-    /// <summary>A usable camera: a field of view between 0 and 180 degrees and a forward axis that is not zero.</summary>
+    /// <summary>Whether the field of view is between 0 and 180 degrees and the forward axis is not zero.</summary>
     public bool Valid => Fov > 0f && Fov < 180f && Forward.Dot(Forward) > 0.5f;
 }
 
 /// <summary>
-/// The strategic map of one map (spec/hud/strategic-map.md): its floors and their pictures, the snapshot camera and the
-/// legend, read from the converted map folder (<c>sim/gameplay.json</c> levelInfo, <c>ui/mapinfo.json</c>,
-/// <c>ui/strategicmap/floor&lt;n&gt;.png</c>). Loading never throws: a missing or broken file gives a map with nothing
-/// to show (the null guards Enhanced and Reloaded added for the F7 crash; enh:fix.strategic_map is the same fix).
+/// A map's strategic map (spec/hud/strategic-map.md), from <c>sim/gameplay.json</c>, <c>ui/mapinfo.json</c> and
+/// <c>ui/strategicmap/floor&lt;n&gt;.png</c>. A missing or broken file gives an empty map (the F7 crash fix, also
+/// enh:fix.strategic_map).
 /// </summary>
 [PortOf("rl:fix.f7_crash", Spec = "spec/hud/strategic-map.md#rules")]
 public sealed class StrategicMapData
@@ -64,19 +60,16 @@ public sealed class StrategicMapData
     /// <summary>The floors, lowest first (the map's order).</summary>
     public IReadOnlyList<StrategicMapFloor> Floors { get; }
 
-    /// <summary>The snapshot camera, or null when the map has none (no markers are placed then).</summary>
+    /// <summary>The snapshot camera. Without one (null) no markers are placed.</summary>
     public StrategicMapCamera? Camera { get; }
 
-    /// <summary>The legend beside the picture (<c>SMapSettings.LegendMapInBrief</c>), "|" turned into line breaks.</summary>
+    /// <summary>The legend (<c>SMapSettings.LegendMapInBrief</c>), with "|" as line breaks.</summary>
     public string Legend { get; }
 
-    /// <summary>
-    /// The numbered places of the map's identity (<c>ui/identity.json</c>), which the page draws over the floor
-    /// pictures; pictures of converted maps have their numbers drawn in and carry none.
-    /// </summary>
+    /// <summary>Numbered places (<c>ui/identity.json</c>). Converted maps have them in the picture.</summary>
     public IReadOnlyList<StrategicMapPlace> Places { get; }
 
-    /// <summary>The picture file of floor <paramref name="i"/>, or null when it is not converted (or there is no such floor).</summary>
+    /// <summary>The picture file of floor <paramref name="i"/>, or null when there is none.</summary>
     public string? Picture(int i) => i >= 0 && i < Floors.Count ? Floors[i].Picture : null;
 
     /// <summary>The floor a height is on: the highest floor whose FloorZ is at or below it, else the lowest.</summary>
@@ -95,10 +88,7 @@ public sealed class StrategicMapData
         return floor;
     }
 
-    /// <summary>
-    /// The world point on the picture (0..1 across and down) as the snapshot camera saw it, or null without a camera or
-    /// for a point behind it. The point may land outside 0..1.
-    /// </summary>
+    /// <summary>The world point on the picture (0..1). Null without a camera or behind it.</summary>
     [Provenance(ProvenanceKind.Decoded, "spec/native/reloaded-hooks.md rule 21: projection with the camera's axes and tan(FOV/2); axes checked against the floor pictures")]
     public (float U, float V)? Project(StrategicMapPoint p)
     {
@@ -118,7 +108,7 @@ public sealed class StrategicMapData
         return (0.5f + 0.5f * d.Dot(cam.Right) / half, 0.5f - 0.5f * d.Dot(cam.Up) / half);
     }
 
-    /// <summary>A yaw's direction on the picture in radians, clockwise from pointing right (0 without a camera).</summary>
+    /// <summary>A yaw on the picture in radians, clockwise from pointing right. 0 without a camera.</summary>
     public float Angle(int yaw)
     {
         if (Camera is not { Valid: true } cam)
@@ -131,7 +121,7 @@ public sealed class StrategicMapData
         return MathF.Atan2(-dir.Dot(cam.Up), dir.Dot(cam.Right));
     }
 
-    /// <summary>Reads a converted map folder (null or missing: <see cref="Empty"/>).</summary>
+    /// <summary>Reads a converted map folder. Null or missing gives <see cref="Empty"/>.</summary>
     public static StrategicMapData Load(string? mapFolder)
     {
         if (string.IsNullOrEmpty(mapFolder) || !Directory.Exists(mapFolder))
@@ -180,7 +170,7 @@ public sealed class StrategicMapData
         return places.Count == 0 ? data : new StrategicMapData(floors, camera, data.Legend, places);
     }
 
-    /// <summary>The identity's places projected on the pictures, each on its own floor (else the floor of its height).</summary>
+    /// <summary>The places projected onto the pictures, on their own floor or else the floor of their height.</summary>
     private List<StrategicMapPlace> PlacesOf(string mapFolder)
     {
         var places = new List<StrategicMapPlace>();
@@ -211,7 +201,7 @@ public sealed class StrategicMapData
                 ? l.GetString() ?? string.Empty
                 : string.Empty;
 
-            // The map's translation into the game's language, when it has one.
+            // Use the map's translation when it has one.
             return MapText.Load(mapFolder, ContentPaths.Language).MapInfoOr("LegendMapInBrief", legend).Replace('|', '\n');
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
@@ -231,17 +221,14 @@ public sealed class StrategicMapData
         a.ValueKind == JsonValueKind.String ? a.GetString() ?? string.Empty : string.Empty;
 }
 
-/// <summary>
-/// The page's state (<c>GUI.StrategicMap</c>, spec/hud/strategic-map.md): the shown floor, Up and Down, the blink of the
-/// markers every half second, the "you are here" marker and the team-mate markers.
-/// </summary>
+/// <summary>The page's state (<c>GUI.StrategicMap</c>, spec/hud/strategic-map.md).</summary>
 public sealed class StrategicMapModel
 {
     /// <summary>GUI.StrategicMap.InitComponent: SetTimer(0.5, true).</summary>
     [Provenance(ProvenanceKind.Decoded, "GUI.StrategicMap.InitComponent: SetTimer(0.5, true)")]
     public const double TimerSeconds = 0.5;
 
-    /// <summary>Room for every other player in a lobby, including uneven teams.</summary>
+    /// <summary>One for every other player in a lobby, even with uneven teams.</summary>
     public const int MaxTeamMates = OpenScct.Server.Online.LobbySetup.MaxMaxPlayers - 1;
 
     private readonly StrategicMapMarker?[] _mates = new StrategicMapMarker?[MaxTeamMates];
@@ -253,24 +240,20 @@ public sealed class StrategicMapModel
 
     public StrategicMapData Data { get; }
 
-    /// <summary>The floor shown.</summary>
     public int FloorIndex { get; private set; }
 
     /// <summary>The markers' blink (<c>bFade</c>): true draws them bright, false dim.</summary>
     public bool Bright { get; private set; }
 
-    /// <summary>The local player's marker, or null when he is not on the shown floor, not on the picture or has no position.</summary>
+    /// <summary>The local player's marker. Null without a position, on another floor or outside the picture.</summary>
     public StrategicMapMarker? You { get; private set; }
 
-    /// <summary>The team-mate markers (a slot is null when that mate is not shown).</summary>
+    /// <summary>The team-mate markers. Null for a mate that is not shown.</summary>
     public IReadOnlyList<StrategicMapMarker?> Mates => _mates;
 
-    /// <summary>The picture of the shown floor, or null (no floors, or not converted).</summary>
     public string? Picture => Data.Picture(FloorIndex);
 
-    /// <summary>
-    /// <c>InitComponent</c>: the page opens on the player's floor (the lowest without a position) and places the markers.
-    /// </summary>
+    /// <summary><c>InitComponent</c>: opens on the player's floor, or the lowest without a position.</summary>
     [Uc("GUI.StrategicMap.InitComponent", Sha1 = "b9f73c4830ec2bb54f88e89698498dbdda15e79d")]
     [PortOf("uc:GUI.StrategicMap:InitComponent", Spec = "spec/hud/strategic-map.md#rules")]
     public void Open(StrategicMapPosition? you, IEnumerable<StrategicMapPosition> mates)
@@ -280,7 +263,7 @@ public sealed class StrategicMapModel
         PlaceMates(mates);
     }
 
-    /// <summary><c>Timer</c>: the markers blink, the player's marker moves on the shown floor, the mates are placed again.</summary>
+    /// <summary><c>Timer</c>: blinks the markers and updates their positions.</summary>
     [Uc("GUI.StrategicMap.Timer", Sha1 = "ce5b301722f3d52add3536e0c109ff3496b509a9")]
     [PortOf("uc:GUI.StrategicMap:Timer", Spec = "spec/hud/strategic-map.md#rules")]
     public void Tick(StrategicMapPosition? you, IEnumerable<StrategicMapPosition> mates)
@@ -290,13 +273,13 @@ public sealed class StrategicMapModel
         PlaceMates(mates);
     }
 
-    /// <summary><c>ButtonClick</c> on Up: the floor above, when there is one; true when the floor changed.</summary>
+    /// <summary><c>ButtonClick</c> on Up. True when the floor changed.</summary>
     [Uc("GUI.StrategicMap.ButtonClick", Sha1 = "beadabc57cec2363bf298f746c29c33bbd86681e")]
     [PortOf("uc:GUI.StrategicMap:ButtonClick", Spec = "spec/hud/strategic-map.md#rules")]
     public bool Up(StrategicMapPosition? you, IEnumerable<StrategicMapPosition> mates) =>
         FloorIndex < Data.Floors.Count - 1 && Show(FloorIndex + 1, you, mates);
 
-    /// <summary>Shows a floor by its number (the light look has a button for each); true when the floor changed.</summary>
+    /// <summary>Shows a floor by its number. True when the floor changed.</summary>
     public bool Go(int floor, StrategicMapPosition? you, IEnumerable<StrategicMapPosition> mates) =>
         floor != FloorIndex && floor >= 0 && floor < Data.Floors.Count && Show(floor, you, mates);
 
@@ -308,10 +291,7 @@ public sealed class StrategicMapModel
         return true;
     }
 
-    /// <summary>
-    /// <c>UpdateStrategicMapPosition</c> (native 1531): on opening the shown floor follows the player; the marker shows
-    /// only on his own floor and inside the picture.
-    /// </summary>
+    /// <summary><c>UpdateStrategicMapPosition</c> (native 1531). On opening, the floor follows the player.</summary>
     [PortOf("nat:GUI.StrategicMap.UpdateStrategicMapPosition", Spec = "spec/hud/strategic-map.md#rules")]
     private void Place(StrategicMapPosition? you, bool followPlayer)
     {
@@ -330,10 +310,7 @@ public sealed class StrategicMapModel
         You = Marker(p, floor);
     }
 
-    /// <summary>
-    /// <c>UpdateTeamMatesPositions</c> and <c>UpdateTeamMate</c> (native 1868), expanded to the lobby capacity:
-    /// mates take slots in order; a slot shows when its mate is on the shown floor and inside the picture.
-    /// </summary>
+    /// <summary><c>UpdateTeamMatesPositions</c> (native 1868), extended to the whole lobby.</summary>
     [Uc("GUI.StrategicMap.UpdateTeamMatesPositions", Sha1 = "c2cf14733fd6a8a587ec9c253405708938bf5a49")]
     [PortOf("uc:GUI.StrategicMap:UpdateTeamMatesPositions", Spec = "spec/hud/strategic-map.md#rules")]
     [PortOf("nat:GUI.StrategicMap.UpdateTeamMate", Spec = "spec/hud/strategic-map.md#rules")]

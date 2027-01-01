@@ -5,9 +5,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SFlareEmitter: the burning flare left where an SProjFlare caught (spec/equipment/flare.md rules 6 and 7). The
-/// server spawns it and it replicates; on every machine it plays its loop and lights its zone (a steady dynamic point
-/// light, radius 25) for its 20 s life, flickering at full strength for 15 s, then dying down.
+/// SBase.SFlareEmitter: the burning flare left where an SProjFlare caught (spec/equipment/flare.md rules 6 and 7). It
+/// lights its zone for 20 s and dies down in the last 5.
 /// </summary>
 public partial class SFlareEmitter
 {
@@ -20,11 +19,7 @@ public partial class SFlareEmitter
         fDateEmission = Level.TimeSeconds;
     }
 
-    /// <summary>
-    /// The native tick (game 0x10a863f0), after the emitter's own: once the clock has passed fDateEmission, the light's
-    /// brightness flickers between 100 and 115 for the first 15 s, then falls 20 a second from 100 with a flicker of up
-    /// to 7, never below 0.
-    /// </summary>
+    /// <summary>The native tick (game 0x10a863f0): the light flickers, and after 15 s it dies down.</summary>
     [UcNative("ASFlareEmitter::Tick", Exe = 0x10a863f0)]
     [Provenance(ProvenanceKind.Decoded, "0x10a863f0: AEmitter::Tick; TimeSeconds > fDateEmission (+0x368); age < 15 -> LightBrightness (+0xf8) = (int(age * 1234.567) & 15) + 100; else max(0, 100 - (age - 15) * 20 + (int(age * 1234.567) & 7))")]
     protected override void NativeTick(float DeltaSeconds)

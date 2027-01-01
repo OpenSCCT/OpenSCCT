@@ -4,10 +4,9 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>SBase.SGrenadeExplosion: the explosion visual of a blast; it lights its surroundings for an instant.</summary>
+/// <summary>SBase.SGrenadeExplosion: the visual of a blast, which lights its surroundings briefly.</summary>
 public partial class SGrenadeExplosion
 {
-    /// <summary>Spawns the short flash light at the explosion.</summary>
     [Uc("SBase.SGrenadeExplosion.PostBeginPlay", Sha1 = "ec6019410ff51ff4a839dcdbfbeb59f30b019ae5")]
     [PortOf("uc:SBase.SGrenadeExplosion:PostBeginPlay", Spec = "spec/devices/gameplay-object.md#explosion-visual")]
     protected override void PostBeginPlay() => XLevel.Spawn<SFlashLight_FragGrenade>(Location, Rotation, null, Instigator);

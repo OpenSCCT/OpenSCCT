@@ -9,16 +9,15 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SGadBackPack: the merc's backpack (spec/equipment/backpack.md). It carries a share of its owner's gadget
-/// charges (Use refills them) and of two team mates' (they take theirs with the "Refill" entry on him); the server
-/// picks the two mates and fills their slots on the owner's pawn, which every machine sees. A backpack mesh rides the
-/// owner's spine.
+/// SBase.SGadBackPack: the merc's backpack (spec/equipment/backpack.md). It holds refills for its owner (Use) and for
+/// two team mates, who take theirs with the "Refill" entry. The server picks the mates and fills their slots on the
+/// owner's pawn.
 /// </summary>
 public partial class SGadBackPack
 {
     /// <summary>
-    /// The charges the backpack holds for a gadget: per gadget id for the known ones (less in a team of 3 or more),
-    /// else two thirds of the class's charges (truncated).
+    /// The charges the backpack holds for a gadget, less in a team of 3 or more. An unlisted gadget gets two thirds of
+    /// its class's charges.
     /// </summary>
     [Uc("SBase.SGadBackPack.GetBackPackCharge", Sha1 = "b0c0c4ad8559b6f9a2e8813d3c036d8c4e3ad284")]
     [PortOf("uc:SBase.SGadBackPack:GetBackPackCharge", Spec = "spec/equipment/backpack.md#rules")]
@@ -59,9 +58,8 @@ public partial class SGadBackPack
     }
 
     /// <summary>
-    /// On the server: the first two other players of the owner's side become mates A and B (kept for the match, their
-    /// current pawns followed), and each mate's slots on the owner's pawn are filled once from his gadgets. On every
-    /// machine with the gadget: the owner's own share is filled once his whole gadget list has arrived.
+    /// The server picks the two mates, keeps them for the match and fills each one's slots once. Every machine fills
+    /// the owner's share once the whole gadget list has arrived.
     /// </summary>
     [Uc("SBase.SGadBackPack.Tick", Sha1 = "48bc4d8a782fafc3fb45963dfe935e3725c4cd0f")]
     [PortOf("uc:SBase.SGadBackPack:Tick", Spec = "spec/equipment/backpack.md#rules")]
@@ -89,8 +87,8 @@ public partial class SGadBackPack
                 i = FillMate(owner, mateB, false, nbGad);
             }
 
-            // As in the script, the count is not reset after mate B: a first fill of B on the server leaves the own
-            // share short, and it is filled again next tick.
+            // As in the script, the count is not reset after mate B. A first fill of B leaves the own share short until
+            // the next tick.
             if (aNbChargesGad_Self[0] == -1 && owner.MyGadget is not null)
             {
                 int initialized = 0;
@@ -120,7 +118,7 @@ public partial class SGadBackPack
         base.Tick(DeltaTime);
     }
 
-    /// <summary>The two mates (server): the first other players of the owner's side, then their current pawns.</summary>
+    /// <summary>The two mates (server): the first other players of the owner's side and their pawns.</summary>
     private void PickMates(SBasePawn owner)
     {
         for (Controller? c = Level.ControllerList; c is not null; c = c.nextController)
@@ -155,7 +153,7 @@ public partial class SGadBackPack
         }
     }
 
-    /// <summary>Fills a mate's four slots on the owner's pawn from the mate's gadgets (torches left out); the count.</summary>
+    /// <summary>Fills a mate's four slots from their gadgets, without torches. Returns the count.</summary>
     private int FillMate(SBasePawn owner, SBasePawn mate, bool a, int nbGad)
     {
         int i = 0;
@@ -189,10 +187,7 @@ public partial class SGadBackPack
         return i;
     }
 
-    /// <summary>
-    /// Use (on the owner's machine): each gadget below its class's charges takes what the own share holds for it, up
-    /// to the missing charges ("Gadget refill done" for each); AddCharge also tells the server.
-    /// </summary>
+    /// <summary>Use (owner's machine): refills gadgets from the owner's share. AddCharge tells the server.</summary>
     [Uc("SBase.SGadBackPack.Use", Sha1 = "d422dd53f4d3943951b73ac19e4033459fd5d7b6")]
     [PortOf("uc:SBase.SGadBackPack:Use", Spec = "spec/equipment/backpack.md#rules")]
     public override void Use(float Value)
@@ -223,7 +218,7 @@ public partial class SGadBackPack
         base.Use(Value);
     }
 
-    /// <summary>The backpack mesh goes with the gadget (the original does not run the gadget's own Destroyed).</summary>
+    /// <summary>The backpack mesh goes with the gadget. The original skips the gadget's own Destroyed.</summary>
     [Uc("SBase.SGadBackPack.Destroyed", Sha1 = "8b49531d18b7585a84658b53851da7efd6d5f165")]
     [PortOf("uc:SBase.SGadBackPack:Destroyed", Spec = "spec/equipment/backpack.md#rules")]
     protected override void Destroyed()
@@ -231,7 +226,7 @@ public partial class SGadBackPack
         DummyBackPack?.Destroy();
     }
 
-    /// <summary>Based on the owner; the server hangs the side's backpack mesh on his spine.</summary>
+    /// <summary>Based on the owner. The server hangs the side's backpack mesh on their spine.</summary>
     [Uc("SBase.SGadBackPack.PostBeginPlay", Sha1 = "2b3afc4d1ad0d9f2b94acaa34ff0891bf17ccbf1")]
     [PortOf("uc:SBase.SGadBackPack:PostBeginPlay", Spec = "spec/equipment/backpack.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "The mesh's Instigator is set to the owner: a UE2 pawn is its own Instigator, so the script's Spawn passes it on")]
@@ -241,8 +236,7 @@ public partial class SGadBackPack
         EnsureBackPack();
     }
 
-    // Inventory can be spawned before it is assigned to a pawn. Carrying the gadget, rather than selecting it,
-    // owns the visible backpack for its entire lifetime.
+    // Carrying the gadget shows the backpack, not selecting it. The gadget can spawn before it has a pawn.
     public override void GiveTo(Pawn other)
     {
         base.GiveTo(other);

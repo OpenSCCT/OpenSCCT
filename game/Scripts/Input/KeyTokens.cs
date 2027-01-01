@@ -95,9 +95,11 @@ public static class KeyTokens
 
     /// <summary>
     /// Expands loading and tutorial hints with the action editor's bindings. Saved layouts can split, combine or omit
-    /// the original aliases, so the plain token pass is not enough.
+    /// the original aliases, so the plain token pass is not enough. <paramref name="buttonName"/> gives the controller
+    /// button of an action, or null to name the key.
     /// </summary>
-    public static string ExpandHint(string text, KeyLayout layout, bool merc, Func<string, string>? keyName = null)
+    public static string ExpandHint(string text, KeyLayout layout, bool merc, Func<string, string>? keyName = null,
+        Func<string, string?>? buttonName = null)
     {
         ArgumentNullException.ThrowIfNull(layout);
         return Expand(text, binding =>
@@ -119,6 +121,7 @@ public static class KeyTokens
                 "DisplayHud" => "hudhelp", "ShowMenu" => "menu",
                 _ => throw new InvalidOperationException("Missing hint action for " + binding),
             };
+            if (buttonName?.Invoke(actionId) is { } button) return button;
             ControlAction action = ControlActions.All.First(a => a.Id == actionId);
             string? key = layout.InputOrder(action.Id, layout.Bindings
                 .Where(b => layout.Expanded(b.Value).Any(action.Matches)).Select(b => b.Key)).FirstOrDefault();

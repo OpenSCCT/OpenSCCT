@@ -8,9 +8,8 @@ using OpenScctGame.Options;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// What a plain "In the light" page is made of (docs/MENUS.md): the ground, the bar where the page has one, a heading with a
-/// line beside it, the keys, Tab from group to group, Escape and a focus that never gets lost. Each part the page adds says
-/// how it fits a small, middle and large window.
+/// The frame of a plain "In the light" page (docs/MENUS.md): bar, heading, keys, Tab groups, Escape and focus. Each
+/// part supplies its own fit for small, middle and large windows.
 /// </summary>
 internal sealed partial class LightPageFrame : Node
 {
@@ -58,10 +57,10 @@ internal sealed partial class LightPageFrame : Node
 
     public LightKeys Keys { get; }
 
-    /// <summary>Room for a picture behind the page.</summary>
+    /// <summary>Holds a picture behind the page.</summary>
     public Control Behind { get; } = new() { Name = "Behind", MouseFilter = Control.MouseFilterEnum.Ignore };
 
-    /// <summary>The line at the right of the heading. Its room is always kept, so words there move nothing.</summary>
+    /// <summary>The line at the right of the heading. Its space is always reserved so that nothing moves.</summary>
     public Label Beside { get; }
 
     /// <summary>The page's groups for Tab, in order.</summary>
@@ -104,12 +103,12 @@ internal sealed partial class LightPageFrame : Node
         fit(Size);
     }
 
-    /// <summary>Forgets the parts so far, for a page that builds its content anew.</summary>
+    /// <summary>Clears the parts' fits, for a page that rebuilds its content.</summary>
     public void Forget() => _fits.Clear();
 
     public static T Pick<T>(PlayRowSize size, T compact, T medium, T wide) => size switch { PlayRowSize.Compact => compact, PlayRowSize.Medium => medium, _ => wide };
 
-    /// <summary>Words that wrap.</summary>
+    /// <summary>Adds a label that wraps.</summary>
     public Label Text(Container parent, string name, string text, (int Compact, int Medium, int Wide) size, Color colour, Font? font = null)
     {
         Label label = UiLight.Label(name, text, size.Wide, colour, font);
@@ -152,7 +151,7 @@ internal sealed partial class LightPageFrame : Node
         return column;
     }
 
-    /// <summary>Holds words to lines of about ninety letters, however wide the page is.</summary>
+    /// <summary>Limits text to lines of about ninety letters on a wide page.</summary>
     public MarginContainer Measured(Control words, int compact, int medium, int wide)
     {
         var margin = new MarginContainer { Name = "Measure", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };

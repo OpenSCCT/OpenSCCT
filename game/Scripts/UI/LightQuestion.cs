@@ -4,7 +4,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>A question with more than two answers in the "In the light" look. The first answer is the safe one: it is lit and Escape gives it.</summary>
+/// <summary>A question with several answers. The first must be the safe one: Escape picks it.</summary>
 public partial class LightQuestion : Control
 {
     private Control? _focus;
@@ -69,7 +69,7 @@ public partial class LightQuestion : Control
         _focus.GrabFocus();
     }
 
-    /// <summary>The page under the question may ask for the focus while it is built again.</summary>
+    /// <summary>Takes the focus back when the page under the question grabs it while rebuilding.</summary>
     public override void _Process(double delta)
     {
         if (_focus is null || IsQueuedForDeletion()) return;
@@ -84,12 +84,12 @@ public partial class LightQuestion : Control
         _answers[0].Chosen();
     }
 
-    /// <summary>Keeps a centred box as large as the pages under it on a big screen.</summary>
+    /// <summary>Scales a centred box with the pages under it on a big screen.</summary>
     internal static void KeepSize(Control over, Control centre)
     {
         centre.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft);
         over.Resized += Fit;
-        // Words that wrap are measured very tall before they have their width.
+        // Wrapped text reports a very tall size before it has its width.
         centre.MinimumSizeChanged += () => Callable.From(Fit).CallDeferred();
         Fit();
 

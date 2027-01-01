@@ -10,12 +10,8 @@ using OpenScctGame.Options;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The Armoury (OpenSCCT's own): the spy's and the merc's cosmetics per slot (suit or armour, light colour, pistol or
-/// each merc gun) beside a kit panel with a turning 3D preview of the chosen look (the character in its suit and light
-/// colour, or a gun in its camo). Pointing at any item, locked ones too, tries it on in the preview; picking an
-/// unlocked one saves it to the settings, which follow the account. Servers check the choice against the account's
-/// unlocks when the player joins. "Offline (this PC)" shows the kit of sessions without a master instead: it has its own
-/// unlocks and look, and there the player may unlock anything without the challenge (docs/PLAYER-STATS.md).
+/// The Armoury: cosmetics per slot, tried on in a 3D preview. Servers check a pick against the account's unlocks on
+/// join. "Offline (this PC)" has its own look and unlocks, all free to unlock there (docs/PLAYER-STATS.md).
 /// </summary>
 public partial class ArmouryScreen : MenuPage
 {
@@ -26,10 +22,7 @@ public partial class ArmouryScreen : MenuPage
     private Task<AccountInfo>? _refresh;
     private CosmeticSide _side = CosmeticSide.Spy;
 
-    /// <summary>
-    /// Set when the page is opened over the lobby instead of as a menu screen: Back and Escape call it, and the
-    /// Achievements button is left out. The lobby sends the saved choices on Back.
-    /// </summary>
+    /// <summary>Set when the page opens over the lobby: Back and Escape call it. Hides Achievements.</summary>
     public Action? Closed { get; init; }
 
     public override void _Ready()
@@ -81,7 +74,7 @@ public partial class ArmouryScreen : MenuPage
         GetViewport().SetInputAsHandled();
     }
 
-    /// <summary>The list and the kit panel fill the window's height between the side switch and the page buttons.</summary>
+    /// <summary>Fits the list and the kit panel to the space between the side switch and the page buttons.</summary>
     private void FitHeight()
     {
     }
@@ -118,13 +111,13 @@ public partial class ArmouryScreen : MenuPage
         ShowAndRefocus(side);
     }
 
-    /// <summary>Rebuilds the list and gives the focus back to the item that had it, for keyboard and controller.</summary>
+    /// <summary>Rebuilds the list and gives the focus back to the item that had it.</summary>
     private void ShowAndRefocus(CosmeticSide side)
     {
         ShowLightSide(side);
     }
 
-    /// <summary>Offline only: opens one item without its challenge and puts it on.</summary>
+    /// <summary>Offline only: unlocks an item without its challenge and wears it.</summary>
     private void UnlockOffline(CosmeticSide side, CosmeticSlot slot, CosmeticItem item)
     {
         OfflineProgressStore.Current.Unlock(item.Id);

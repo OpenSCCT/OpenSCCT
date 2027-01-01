@@ -9,8 +9,8 @@ namespace OpenScct.Game.SBase;
 // The "Use" entry of a terminal, written from spec/objectives/terminal-hack.md.
 public partial class SComputerInteraction
 {
-    // The PS2 entry sits 80 uu in front of the case. Its touch cylinder is not the facing target.
-    // ObjectiveTrigger is the replicated backlink, including on clients without a native Owner reference.
+    // The PS2 entry sits 80 uu in front of the case, so the terminal is the facing target. Clients can lack the Owner
+    // reference but get ObjectiveTrigger.
     [PortOf("nat:SBase.SInteractObject.CanUse", Spec = "spec/objectives/interaction-system.md#original-ps2-console-facing-origin")]
     [Provenance(ProvenanceKind.Decoded, "PS2 SC3_ON.ELF SHA256 86ca75c3f3f07a345fa97970a5cc3a158ed2cfc8f68ca0e0eaa5e3efb3592113: SInteractObject.CanUse 0x43C760..0x43C788 reads the owning object's XY via +0x134; PC editor 0x111BC453 reads the interaction's own position")]
     protected override FVector FacingOrigin =>
@@ -32,10 +32,7 @@ public partial class SComputerInteraction
         ObjectiveTrigger = Owner as SObjectiveTrigger;
     }
 
-    /// <summary>
-    /// Server side of "Use" (rule 7): an active, unlocked terminal records the taker and starts the hack flow;
-    /// otherwise a player still in the menu is sent back.
-    /// </summary>
+    /// <summary>Server side of "Use" (rule 7): starts the hack, or sends a player still in the menu back.</summary>
     [Uc("SBase.SComputerInteraction.InitInteract", Sha1 = "333db4603217257c6e085379e337c192251f8e2f")]
     [PortOf("uc:SBase.SComputerInteraction:InitInteract", Spec = "spec/objectives/terminal-hack.md#rules")]
     protected internal override void InitInteract(SPlayerController Instigator, int SubInteraction)
@@ -57,7 +54,7 @@ public partial class SComputerInteraction
         }
     }
 
-    /// <summary>The base conditions plus an active, unlocked terminal. With remote hacking on, terminals have no "Use" (<see cref="RemoteHacking"/>).</summary>
+    /// <summary>Needs an active, unlocked terminal. Remote hacking has no "Use" entry.</summary>
     [UcNative("ASComputerInteraction::execCanUse", Exe = 0x10AB96F0, Editor = 0x111BE210)]
     [PortOf("nat:SBase.SComputerInteraction.CanUse", Spec = "spec/objectives/terminal-hack.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "Expected: base conditions, terminal bActive and not bLocked (spec open question 2)")]

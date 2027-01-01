@@ -7,9 +7,7 @@ namespace OpenScct.Game.SBase;
 
 /// <summary>
 /// SBase.SAlarm: a map alarm raised by lasers, cameras, sensors and scripted events (spec/devices/alarm.md). While
-/// active it fires its Events, locks its objective triggers and movers, tells the mercs (and the spies for low
-/// priorities), marks the device that raised it, and after Duration seconds goes back to listening and undoes all
-/// of it. Every machine adds the alarm to its own HUD when <see cref="bAlarmOn"/> changes.
+/// active it locks objectives and movers. It stands down after Duration seconds.
 /// </summary>
 public partial class SAlarm
 {
@@ -44,7 +42,7 @@ public partial class SAlarm
     [Provenance(ProvenanceKind.Decoded, "SAlarm.s_Listening.Trigger: MessagePriority >= 2")]
     public const byte InstigatorMessagePriority = 2;
 
-    /// <summary>Priorities from this one up say "area isolated" to the spy unless a merc is in the alarm zone.</summary>
+    /// <summary>From this priority up the spy gets "area isolated" unless a merc is in the alarm zone.</summary>
     [Provenance(ProvenanceKind.Decoded, "SAlarm.s_Listening.Trigger: MessagePriority < 4 or a defender in the zone gives message 1, else 2")]
     public const byte IsolatedMessagePriority = 4;
 
@@ -89,11 +87,7 @@ public partial class SAlarm
 
     // ---- native tick -----------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// After the actor tick, on every machine: when <see cref="bAlarmOn"/> differs from the last value seen
-    /// (<see cref="bLocalAlarmOn"/>), raise AlarmStateChange. On a client this is how a replicated change reaches the
-    /// HUD.
-    /// </summary>
+    /// <summary>Notices a changed <see cref="bAlarmOn"/>. On a client this is how the alarm reaches the HUD.</summary>
     [UcNative("ASAlarm::Tick", Exe = 0x10a8ec90)]
     [PortOf("eng:ASAlarm::Tick", Spec = "spec/devices/alarm.md#network")]
     [Provenance(ProvenanceKind.Decoded, "vtable 0x10bf66e8 slot 29 = 0x10a8ec90: AActor::Tick, then (bAlarmOn ^ bLocalAlarmOn) -> eventAlarmStateChange")]
@@ -106,10 +100,7 @@ public partial class SAlarm
         }
     }
 
-    /// <summary>
-    /// The alarm switched on or off: every pawn's controller's HUD adds (or removes) it. Off also clears the device
-    /// marked on the HUD. Only HUDs of this machine exist, so each machine updates its own players.
-    /// </summary>
+    /// <summary>Adds the alarm to this machine's HUDs, or removes it and clears the marked device.</summary>
     [Uc("SBase.SAlarm.AlarmStateChange", Sha1 = "1fbbf5260cb1acea9585ffcf5a02d7dc0a38a7ce")]
     [PortOf("uc:SBase.SAlarm:AlarmStateChange", Spec = "spec/devices/alarm.md#rules")]
     public void AlarmStateChange()
@@ -196,9 +187,8 @@ public partial class SAlarm
     }
 
     /// <summary>
-    /// Without a merc in the alarm zone: triggers the Events, locks the triggers, triggers or untriggers each mover
-    /// as asked and locks it, goes active and starts the countdown. With one: starts the countdown and goes to
-    /// s_ActiveDefPresent (no events, no locks).
+    /// Raises the alarm with its events and locks. With a merc in the alarm zone it only starts the countdown and goes
+    /// to s_ActiveDefPresent.
     /// </summary>
     [Uc("SBase.SAlarm.SetAlarmActive", Sha1 = "0e04468f1f82b7797d1d12a236e933cfe2d6101b")]
     [PortOf("uc:SBase.SAlarm:SetAlarmActive", Spec = "spec/devices/alarm.md#rules")]
@@ -224,8 +214,7 @@ public partial class SAlarm
                     continue;
                 }
 
-                // A script call, not an engine event: the mover's current state runs it even where that state
-                // disabled the Trigger probe.
+                // A script call, not an engine event, so it runs even where that state disabled the Trigger probe.
                 Mover.MoverState? ms = mover.StateNode as Mover.MoverState;
                 if (m.ActionBeforeLock == EActionBeforeLock.ActionBeforeLock_Trigger)
                 {
@@ -277,13 +266,13 @@ public partial class SAlarm
     }
 
     /// <summary>
-    /// The alarm only keeps count of who is where: it has no name and no message, and its sensor is hidden. River Mall
-    /// has seven of them with their sensors far outside the map, so a marker there pointed at nothing (OpenSCCT choice).
+    /// True for an alarm that only counts. River Mall has seven with hidden sensors far outside the map, where a HUD
+    /// marker would point at nothing (OpenSCCT choice).
     /// </summary>
     private bool IsSilentCount(Actor sensor) =>
         sensor is SVolumetricSensor { bHidden: true } && MessagePriority == 0 && string.IsNullOrEmpty(AlarmName);
 
-    /// <summary>A gameplay object that raises the alarm becomes the marked device (shown on HUDs, always relevant).</summary>
+    /// <summary>A gameplay object that raises the alarm becomes the marked device (shown on HUDs).</summary>
     internal void MarkTriggerActor(Actor? Other)
     {
         if (Other is not null && IsSilentCount(Other)) return;
@@ -296,10 +285,7 @@ public partial class SAlarm
         }
     }
 
-    /// <summary>
-    /// For priority 2 and up the instigating player reads "detected" (priorities 2 and 3, or a merc in the zone) or
-    /// "area isolated" (4 and 5).
-    /// </summary>
+    /// <summary>Priority 4 and 5 read "area isolated". 2 and 3, or a merc in the zone, read "detected".</summary>
     internal void TellInstigator(Pawn? EventInstigator)
     {
         if (MessagePriority < InstigatorMessagePriority || EventInstigator?.Controller is not SPlayerController pc)
@@ -311,9 +297,8 @@ public partial class SAlarm
     }
 
     /// <summary>
-    /// Re-raises the merc message and restarts the countdown when at least a whole game second has passed since
-    /// the last start (GRI.ElapsedTime is whole seconds). The script reads the local player's GRI; a host without a
-    /// local player reads the game's.
+    /// Repeats the merc message and restarts the countdown, at most once per game second. The script reads the local
+    /// player's GRI. A host without a local player reads the game's.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Level.GetLocalPlayerController().GameReplicationInfo: the stock host always has a local player; a dedicated host falls back to Level.Game's GRI")]
     internal void RepeatAlarm(int Switch)
@@ -329,7 +314,7 @@ public partial class SAlarm
     internal void Broadcast(byte Team, int Switch) =>
         (Level.Game as SGameInfo)?.BroadcastTeamLocalizedMessage(Team, GameMessages, Switch, null, null, this);
 
-    /// <summary>The spy's alarm-triggered count, for a spy player.</summary>
+    /// <summary>Counts an alarm set off by a spy player.</summary>
     internal static void CountSpyAlarm(Pawn? EventInstigator)
     {
         if (EventInstigator is SPawnAttaque && EventInstigator.Controller is SPlayerController pc &&

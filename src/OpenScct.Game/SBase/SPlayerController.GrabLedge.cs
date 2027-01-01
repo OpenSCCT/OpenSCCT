@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state GrabLedge: the spy caught a ledge in the air and the native moves him to the hang
-// position while the grab clip plays. Written from spec/movement/ledge.md (GrabLedge).
+// State GrabLedge: the spy caught a ledge in the air. The native moves them to the hang position
+// (spec/movement/ledge.md, GrabLedge).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.GrabLedge")]
@@ -43,6 +43,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:GrabLedge.PlayerMove", Spec = "spec/movement/ledge.md#grabledge-simulated")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)
         {
+            self.ListenForClimbPress();
             self.LimitedViewByCamera(DeltaTime, 0, 0);
             if (self.Pawn is { } pawn)
             {
@@ -84,7 +85,7 @@ public partial class SPlayerController
         public virtual void NoGE(SPlayerController self) => self.LeaveLedgeFalling();
     }
 
-    /// <summary>The ledge drop of GrabLedge.NoGE and OnLedge.NoGE: SA_LEDGEFALL, LastZipP = ZipP1, s_PlayerJump.</summary>
+    /// <summary>The ledge drop of GrabLedge.NoGE and OnLedge.NoGE.</summary>
     [PortOf("uc:SBase.SPlayerController:OnLedge.NoGE", Spec = "spec/movement/ledge.md#hanging-onledge-simulated")]
     internal void LeaveLedgeFalling()
     {

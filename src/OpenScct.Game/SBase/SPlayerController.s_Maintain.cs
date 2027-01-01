@@ -9,19 +9,18 @@ using K = OpenScct.Game.Objectives.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController hold-switch states (bMaintainsSwitch): the walk to the switch, the enter animation, the
-// hold, the leave. Written from spec/objectives/switch-hack.md (rule 18); the damage handlers are in
-// Combat/CombatDispatch.cs. Also the panel-state helpers shared with s_Hack.cs and s_Computer.cs: the quick gadget
-// keys and ServerWillStartGrabOnMe (switch-hack.md rule 17, terminal-hack.md rule 26).
+// The hold-switch states (bMaintainsSwitch): walk, enter, hold, leave (spec/objectives/switch-hack.md rule 18). Also
+// the panel helpers shared with s_Hack.cs and s_Computer.cs (switch-hack.md rule 17, terminal-hack.md rule 26). Damage
+// is in Combat/CombatDispatch.cs.
 public partial class SPlayerController
 {
-    /// <summary>A state version of <c>ServerWillStartGrabOnMe</c> (server, on the grabbed player's controller).</summary>
+    /// <summary>A state version of <c>ServerWillStartGrabOnMe</c>, on the grabbed player's controller.</summary>
     public interface IServerWillStartGrabOnMe
     {
         void ServerWillStartGrabOnMe(SPlayerController self);
     }
 
-    /// <summary>The server tells the merc about to be grabbed; only s_Hack_Use does something (frees the panel).</summary>
+    /// <summary>The server warns the merc about to be grabbed. Only s_Hack_Use reacts (frees the panel).</summary>
     [Uc("SBase.SPlayerController.ServerWillStartGrabOnMe", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]
     [PortOf("uc:SBase.SPlayerController:ServerWillStartGrabOnMe", Spec = "spec/objectives/switch-hack.md#rules")]
     public void ServerWillStartGrabOnMe()
@@ -33,11 +32,9 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The quick gadget key in the panel, terminal and hold states (switch-hack.md rule 17, terminal-hack.md rule 26),
-    /// up to the grenade test: slot within the team's count, slot 1 refused while the cloak is selected, spies only
-    /// and 2 s after the last quick launch; the slot is selected (by the pawn's SelectGagdet for the hold switch).
-    /// True when the new selection is a grenade that can be quick-launched (the state then leaves); a cloak is used
-    /// at once when <paramref name="cloakQuickUse"/>.
+    /// The quick gadget key in the panel, terminal and hold states (switch-hack.md rule 17, terminal-hack.md rule 26):
+    /// selects the slot, for spies only and 2 s after the last quick launch. True when it is a grenade to launch, so
+    /// the state must leave. <paramref name="cloakQuickUse"/> uses a cloak at once.
     /// </summary>
     private bool PanelQuickGadget(int i, bool pawnSelect, bool cloakQuickUse)
     {
@@ -79,7 +76,7 @@ public partial class SPlayerController
         return false;
     }
 
-    /// <summary>Walking to the hold switch's use spot (rule 18, as the hack walk; anyone with a weapon holsters).</summary>
+    /// <summary>Walks to the hold switch's use spot (rule 18), holstering any weapon.</summary>
     [Uc("SBase.SPlayerController.s_Maintain_GoTo")]
     public class s_Maintain_GoTo : UcActorState, IPlayerMove, INotifyBump, ITopSynchro, ICanActivateLaser
     {
@@ -145,8 +142,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The enter animation; its end on the input machine starts the hold on the server (Interaction sub 2) and goes to
-    /// s_Maintain_Use locally (the server stays here until the leave, with the same damage handler).
+    /// The enter animation. Its end starts the hold on the server and enters s_Maintain_Use locally. The server stays
+    /// in this state until the leave.
     /// </summary>
     [Uc("SBase.SPlayerController.s_Maintain_Enter")]
     public class s_Maintain_Enter : UcActorState, IPlayerMove, IClientDamage
@@ -286,10 +283,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The leave (rule 18): the label reports the end of the hold on the input machine (the event fires again), the
-    /// back animation ends it.
-    /// </summary>
+    /// <summary>The leave (rule 18): the input machine reports the end of the hold, so the event fires again.</summary>
     [Uc("SBase.SPlayerController.s_Maintain_Leave")]
     public class s_Maintain_Leave : UcActorState, IPlayerMove, IClientDamage
     {

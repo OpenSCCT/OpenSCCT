@@ -4,10 +4,7 @@ using OpenScctGame.Hud;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The offline lobby: the spies and mercs of the coming match (the local player and the bots that fill the 2v2), the
-/// local player's side and ready flag, and Start. The online lobby is the Lobby Room (<see cref="LobbyRoomScreen"/>).
-/// </summary>
+/// <summary>The offline lobby: the player and bots. <see cref="LobbyRoomScreen"/> is the online one.</summary>
 public partial class LobbyScreen : MenuPage
 {
     public ILobbySession? Session { get; set; }

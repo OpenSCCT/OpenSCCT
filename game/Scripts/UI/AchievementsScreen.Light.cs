@@ -10,10 +10,7 @@ using OpenScctGame.Options;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// The achievements as a part of the "In the light" Career page (docs/MENUS.md): the groups at the left, the achievements as
-/// pictures of what they unlock, and the lit one with that look on the model.
-/// </summary>
+/// <summary>The achievements part of the "In the light" Career page (docs/MENUS.md).</summary>
 public partial class AchievementsScreen
 {
     private readonly List<(Achievement Item, LightCosmeticTile Tile)> _lightTiles = [];
@@ -96,7 +93,7 @@ public partial class AchievementsScreen
         else FrontEnd.Show(GetTree(), new StatsScreen { AllStats = part == CareerPart.Stats });
     }
 
-    /// <summary>What can be earned. Achievements for equipment that left the game are not among it.</summary>
+    /// <summary>The achievements that can be earned. Leaves out those for equipment no longer in the game.</summary>
     internal static IEnumerable<Achievement> Listed(AchievementCategory? category) => Achievements.All.Where(a =>
         (category is null || a.Category == category) && CareerModel.Earnable(a, ArmouryScreen.Wearable));
 
@@ -135,7 +132,7 @@ public partial class AchievementsScreen
 
     private void FocusTile() => (_lightTiles.FirstOrDefault(t => ReferenceEquals(t.Item, _lit)).Tile ?? (Control)_frame!.Head.Current).GrabFocus();
 
-    /// <summary>Many achievements unlock something for several weapons or for both sides. A press shows the next.</summary>
+    /// <summary>Shows the next reward of an achievement that unlocks several.</summary>
     private void NextReward()
     {
         _reward++;
@@ -187,7 +184,7 @@ public partial class AchievementsScreen
         _frame!.Keys.Unused = rewards.Count > 1 ? string.Empty : "Enter";
     }
 
-    /// <summary>"Sand, spy suit", "Woodland, suppressed pistol": only what both sides wear needs the side.</summary>
+    /// <summary>"Sand, spy suit", "Woodland, suppressed pistol". Only items both sides wear name the side.</summary>
     private static string RewardName(CosmeticItem item)
     {
         string side = item.Slot is CosmeticSlot.Body or CosmeticSlot.Light ? item.Side == CosmeticSide.Spy ? "spy " : "merc " : string.Empty;

@@ -13,15 +13,15 @@ using OpenScct.Provenance;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// Reads the local player's HUD state from the simulation: the controller, its pawn, its SHud, the GRI and PRIs,
-/// following the native page drivers (docs/HUD.md, spec/hud/*.md), plus the HUD's own effect state
-/// (<see cref="HudEffects"/>). Read only: nothing here writes simulation state.
+/// Reads the local player's HUD state from the simulation, like the native page drivers (docs/HUD.md, spec/hud/*.md)
+/// and from <see cref="HudEffects"/>. Never writes to the simulation.
 /// </summary>
 public sealed class HudSimReader : IHudSource
 {
-    /// <summary>Playing rows supported by the connected players list, including a full 12v12 lobby.</summary>
+    /// <summary>Rows in the connected players list, enough for a full lobby.</summary>
     public const int MaxConnectedPlayers = OpenScct.Server.Online.LobbySetup.MaxMaxPlayers;
 
+    private static readonly ActorClasses s_objectives = new(static a => a is SDisk or SFlagDropZone or (SObjective and not SMission));
     private static readonly Name NAME_s_Hack_Use = new("s_Hack_Use");
     private static readonly Name NAME_s_Computer_Use = new("s_Computer_Use");
     private static readonly Name NAME_s_Binoculars_Att = new("s_Binoculars_Att");
@@ -30,9 +30,8 @@ public sealed class HudSimReader : IHudSource
     private readonly Func<SPlayerController?> _controller;
     private readonly Func<string, string, string, string>? _localize;
 
-    /// <param name="controller">The local player's controller, or null while there is none.</param>
-    /// <param name="localize">MagmaDynamic lookups (section, key, fallback), or null for the English fallbacks.</param>
-    /// <param name="effects">The HUD's own effect state, or null.</param>
+    /// <param name="controller">The local player's controller, or null.</param>
+    /// <param name="localize">MagmaDynamic lookup (section, key, fallback), or null for the English texts.</param>
     public HudSimReader(Func<SPlayerController?> controller, Func<string, string, string, string>? localize = null, HudEffects? effects = null)
     {
         ArgumentNullException.ThrowIfNull(controller);
@@ -41,7 +40,6 @@ public sealed class HudSimReader : IHudSource
         Effects = effects;
     }
 
-    /// <summary>The HUD's own effect state the reader adds to the snapshot.</summary>
     public HudEffects? Effects { get; set; }
 
     public SPlayerController? Controller => _controller() is { bDeleteMe: false } pc ? pc : null;
@@ -107,7 +105,7 @@ public sealed class HudSimReader : IHudSource
             s.HideHud |= effects.Sfx.Sleeping && effects.Sfx.ValueOf(effects.Sfx.Find(SFXType.SFXT_TextureColorSleep)) < 255f;
         }
 
-        // The cinematic camera's Hide HUD switch (Reloaded ToggleHideHud).
+        // The cinematic camera's Hide HUD (Reloaded ToggleHideHud).
         s.HideHud |= pc.bCinematicHideHud;
 
         ReadPawn(pc, pawn, s);
@@ -124,7 +122,7 @@ public sealed class HudSimReader : IHudSource
         }
 
         s.ObjectivesLeft = MissionRules.GetObjectivesLeft(level);
-        ReadCounter(gri, s);
+        ReadCounter(gri, pc.PlayerReplicationInfo, s);
         if (pc.PlayerReplicationInfo is { } pri)
         {
             s.Lives = pri.NumLives;
@@ -160,7 +158,7 @@ public sealed class HudSimReader : IHudSource
             }
         }
 
-        // Use the same local deadline as s_LyingOnGround's timer, including its final partial second.
+        // The same deadline as s_LyingOnGround's timer, with its last partial second.
         s.SleepSeconds = HudK.RemainingSeconds(pc.fLyingOnGroundTime + pc.fLyingOnGroundDuration - info.TimeSeconds);
         s.RespawnWeapon = HudRespawnWeaponDrawer.Read(pc);
         ReadEffects(pc, pawn, shud, effects, s);
@@ -229,7 +227,8 @@ public sealed class HudSimReader : IHudSource
             s.Gadget = new HudGadget(gadget.ItemName, gadget.Charge, gadget is SGadBomb ? HudPage.ModemIcon : gadget.MagmaIconName, gadget.IconU, gadget.IconV,
                 Unavailable: gadget is SGadCamNetwork { HasNetwork: false },
                 MineHackPercent: (gadget as MineHackGadget)?.HeldHackPercent ?? 0,
-                RechargeRemaining: (gadget as CloneGadget)?.RechargeRemaining ?? 0f);
+                RechargeRemaining: (gadget as CloneGadget)?.RechargeRemaining ?? 0f,
+                MineInReach: gadget is MineHackGadget { MineInReach: true });
         }
     }
 
@@ -280,13 +279,19 @@ public sealed class HudSimReader : IHudSource
         }
     }
 
-    /// <summary>The objective counter variant (spec/hud/counters-and-prompts.md rule 2).</summary>
-    private static void ReadCounter(GameReplicationInfo? gri, HudSnapshot s)
+    /// <summary>The objective counter's variant (spec/hud/counters-and-prompts.md rule 2).</summary>
+    private static void ReadCounter(GameReplicationInfo? gri, PlayerReplicationInfo? own, HudSnapshot s)
     {
         if (gri?.GameMode == EGameMode.GM_DeathMatch)
         {
             s.CounterMode = HudCounterMode.DeathMatch;
             s.CounterText = string.Create(CultureInfo.InvariantCulture, $"{Lives(gri.TotalTeamLives[0])}/{Lives(gri.TotalTeamLives[1])}");
+        }
+        else if (gri?.GameMode == EGameMode.GM_MercDeathMatch)
+        {
+            // OpenSCCT: the original shows the objectives left, which are always 0 here.
+            s.CounterMode = HudCounterMode.Kills;
+            s.CounterText = string.Create(CultureInfo.InvariantCulture, $"{own?.Kills ?? 0}/{gri.NumDisksToWin}");
         }
         else if (gri?.GameMode == EGameMode.GM_DiskHunt)
         {
@@ -302,16 +307,11 @@ public sealed class HudSimReader : IHudSource
         static string Lives(int n) => n >= HudK.InfiniteTeamLives ? HudK.InfiniteShort : n.ToString(CultureInfo.InvariantCulture);
     }
 
-    /// <summary>
-    /// A computer hacked from a distance has no known end: its speed changes with every step of the spy. Its percent is shown.
-    /// </summary>
+    /// <summary>Whether an objective is hacked from a distance. Its end is unknown. Its percent is shown.</summary>
     private static bool HackedRemotely(SHud hud, SObjective objective) => hud.Owner is SPlayerController pc && RemoteHacking.On(pc) &&
         System.Linq.Enumerable.Any(objective.Triggers, t => t is SComputerObjectiveTrigger { bTriggering: true });
 
-    /// <summary>
-    /// The first hacking panel and first two objective deadlines. Use the fractional match clock and round the
-    /// remaining duration up once, so positive time never displays zero and exact seconds gain no extra second.
-    /// </summary>
+    /// <summary>The first hack and the first two objective deadlines. Rounds up so remaining time is never 0.</summary>
     private static void ReadCountdowns(SHud hud, float elapsed, HudSnapshot s)
     {
         foreach (Actor? a in hud.ActorToDraw)
@@ -346,10 +346,7 @@ public sealed class HudSimReader : IHudSource
         }
     }
 
-    /// <summary>
-    /// The four SHud stacks as the page's message driver shows them (spec/hud/messages.md rules 8 and 9): every live
-    /// entry of the three stacks, and the head of the game queue while it is shown.
-    /// </summary>
+    /// <summary>SHud's three stacks and the head of its queue (spec/hud/messages.md rules 8, 9).</summary>
     private static void ReadMessages(SHud hud, HudSnapshot s)
     {
         float now = hud.Level.TimeSeconds;
@@ -373,10 +370,7 @@ public sealed class HudSimReader : IHudSource
         }
     }
 
-    /// <summary>
-    /// The class of an objective trigger as SHud.BuildObjectivesAndTriggersList (game 0x10af80b0) tests it, in its
-    /// order: terminal, disk (SFlag), drop zone, bomb spot (IsA), then Disk Hunt's SDisk (a top-level entry).
-    /// </summary>
+    /// <summary>A trigger's class, in the order of BuildObjectivesAndTriggersList (game 0x10af80b0).</summary>
     [Provenance(ProvenanceKind.Decoded, "game 0x10af80b0 class tests: SComputerObjectiveTrigger, SFlag, SFlagDropZone, IsA SBombTargetObjectiveTrigger, SDisk")]
     public static HudObjectiveKind ObjectiveKind(SObjectiveTrigger t) => t switch
     {
@@ -389,12 +383,9 @@ public sealed class HudSimReader : IHudSource
     };
 
     /// <summary>
-    /// The Enhanced Reality markers (ASHud::ERDrawObjectives, game 0x10af8c00, over the list BuildObjectivesAndTriggersList
-    /// builds): per SObjective (missions left out) one objective marker while the viewer is outside its zones and its
-    /// triggers' markers inside them (SObjective.ERObjectiveTargetVisibility / ERTriggerTargetVisibility, zone-info.md
-    /// rule 8); Disk Hunt disks near the viewer; free drop zones while they trigger. Every value read here is
-    /// replicated (bTriggering, bLocked, bActive, ObjectiveTaken, CaptureTime, DeltaCaptureTime), so a client draws
-    /// the server's state.
+    /// The Enhanced Reality markers (ASHud::ERDrawObjectives, game 0x10af8c00). An objective has one marker while the
+    /// viewer is outside its zones and its triggers' markers inside them (zone-info.md rule 8). Also Disk Hunt disks
+    /// nearby and drop zones in use. Reads only replicated values so clients match the server.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "viewer region = the pawn's Region (the native's region source is a stack value the decompile does not show); target alpha used as on / off, the native's ramp is not ported")]
     private static void ReadObjectives(SPlayerController pc, SBasePawn? pawn, Level level, GameReplicationInfo? gri, HudSnapshot s)
@@ -403,8 +394,10 @@ public sealed class HudSimReader : IHudSource
         FPointRegion region = viewer.Region;
         bool merc = pawn?.SPawnType == PawnType.SPAWNDEFENSE;
         bool diskHunt = gri?.GameMode == EGameMode.GM_DiskHunt;
-        foreach (Actor a in level.AllActors<Actor>())
+        IReadOnlyList<Actor> candidates = level.ActorsOf(s_objectives);
+        for (int i = 0; i < candidates.Count; i++)
         {
+            Actor a = candidates[i];
             if (a.bDeleteMe)
             {
                 continue;
@@ -412,20 +405,20 @@ public sealed class HudSimReader : IHudSource
 
             if (a is SDisk disk)
             {
-                // game 0x10afa4c0..: Disk Hunt only; shown when active or locked within 1500 uu.
+                // game 0x10afa4c0: in Disk Hunt, when active or locked within 1500 uu.
                 if (diskHunt && (disk.bActive || disk.bLocked) && (disk.Location - viewer.Location).Size() < HudK.HuntDiskErRange)
                 {
                     s.Objectives.Add(new HudObjective(disk.TriggerName, HudObjectiveKind.HuntDisk, disk.Location,
                         disk.bTriggering, disk.bLocked, false, -1, HudErRole.HuntDisk));
                 }
             }
-            else if (a is SObjective objective and not SMission)
+            else if (a is SObjective objective)
             {
                 ReadObjective(objective, region, merc, s);
             }
             else if (a is SFlagDropZone zone)
             {
-                // game 0x10afa230..: shown while triggering; red for a merc or a spy carrying a disk, else orange.
+                // game 0x10afa230: while triggering. Red for a merc or a spy with a disk, else orange.
                 if (zone.bTriggering || ObjectiveHud.IsPs2DeliveryDestination(zone, pawn))
                 {
                     bool alert = merc || pawn?.CarriedFlag is not null;
@@ -436,7 +429,7 @@ public sealed class HudSimReader : IHudSource
         }
     }
 
-    /// <summary>One SObjective's markers: its own (outside its zones) and its triggers' (inside).</summary>
+    /// <summary>An objective's own marker (outside its zones) or its triggers' (inside).</summary>
     [Provenance(ProvenanceKind.Decoded, "game 0x10af8c00 objective pass: objective marker red if any trigger triggers, yellow if any is locked; percent = highest trigger percent; a bomb spot that is not armed hides while another spot of the objective is armed (spies)")]
     private static void ReadObjective(SObjective objective, FPointRegion region, bool merc, HudSnapshot s)
     {
@@ -487,7 +480,7 @@ public sealed class HudSimReader : IHudSource
             }
 
             int percent = t is SComputerObjectiveTrigger c ? HudK.CapturePercent(c) : -1;
-            // Mercs learn that a bomb is set at the objective, not at which of its spots: all of them show it.
+            // Mercs learn which objective has a bomb, not which spot. All of its spots show it.
             bool triggering = t.bTriggering || merc && kind == HudObjectiveKind.Bomb && anyTriggering;
             string name = t.TriggerName.Length > 0 ? t.TriggerName : objective.ObjectiveName;
             s.Objectives.Add(new HudObjective(name, kind, t.Location, triggering, t.bLocked, objective.ObjectiveTaken, percent));
@@ -501,8 +494,8 @@ public sealed class HudSimReader : IHudSource
     }
 
     /// <summary>
-    /// The disk carrier's speed the merc radar tests (Reloaded): the last replicated velocity on a client,
-    /// not its smoothed proxy movement. Authority worlds, including standalone play, use the pawn's Velocity.
+    /// The disk carrier's speed for the merc radar (Reloaded). A client uses the replicated velocity, not its smoothed
+    /// movement.
     /// </summary>
     [PortOf("rl:fix.disk_radar", Spec = "spec/objectives/disk-flag.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x1001ad60 at game 0x10b27bcf: NetMode 2 reads Velocity (+0x8c), else ReceivedVelocity (+0x5d4)")]
@@ -510,16 +503,13 @@ public sealed class HudSimReader : IHudSource
         (pc.Level.NetMode == ENetMode.NM_Client ? q.ReceivedVelocity : q.Velocity).Size();
 
     /// <summary>
-    /// Radar blips (Bridge radar notes 3.2 and 3.3): other pawns of the player's side are teammates; enemies show when
-    /// spy-bulleted by the player's side (and, for mercs, a spy carrying the disk faster than 200 uu/s); mercs also
-    /// get an alarm blip for every malfunctioning game object and every trigger in SHud.ObjectivesList (a terminal
-    /// being hacked).
+    /// The radar's blips (Bridge radar notes 3.2 and 3.3): teammates, spy-bulleted enemies and, for mercs, fast disk
+    /// carriers. Mercs also get alarms for malfunctioning objects and terminals being hacked.
     /// </summary>
     private static void ReadRadar(SPlayerController pc, SBasePawn? own, SHud? hud, HudSnapshot s)
     {
         bool merc = s.Side == HudSide.Merc;
-        // The pawns, not the controllers: a client only has its own controller, so the other players' pawns are the
-        // only ones it can see (teammates, and enemies marked by the laser or the heartbeat sensor).
+        // Use the pawns: a client has no controllers but its own.
         foreach (SBasePawn q in pc.XLevel.AllActors<SBasePawn>())
         {
             if (q.bDeleteMe || ReferenceEquals(q, own) || q.Health <= 0)
@@ -547,7 +537,7 @@ public sealed class HudSimReader : IHudSource
             return;
         }
 
-        // The GPO markers of the spy canvas and the merc alarm blips both come from MalfunctionGamePlayObjects.
+        // The spy's orange markers and the merc's alarm blips share this list.
         foreach (FVector v in hud.MalfunctionGamePlayObjects)
         {
             s.Gpos.Add(v);
@@ -572,9 +562,8 @@ public sealed class HudSimReader : IHudSource
     }
 
     /// <summary>
-    /// The shared interaction list (Bridge spy page notes, section 6): usable entries of the menu in slot order, shown
-    /// when at least two are usable, the pawn is awake and the controller can interact; the selection shows while Use
-    /// is held.
+    /// The interaction list (Bridge spy page notes, section 6): the usable entries when there are at least two and the
+    /// player can interact. The selection shows while Use is held.
     /// </summary>
     private static void ReadInteractions(SPlayerController pc, SBasePawn? pawn, HudSnapshot s)
     {
@@ -600,7 +589,7 @@ public sealed class HudSimReader : IHudSource
         s.ShowInteractions = s.Interactions.Count >= 2 && !pawn.bSleeping && HudK.CanInteract(pc);
     }
 
-    /// <summary>Connected players: spies, then mercs, then spectators, up to the lobby's playing capacity.</summary>
+    /// <summary>Connected players: spies, mercs, then spectators, up to the lobby's size.</summary>
     private static void ReadPlayers(GameReplicationInfo gri, HudSnapshot s)
     {
         for (int pass = 0; pass < 3 && s.Players.Count < MaxConnectedPlayers; pass++)
@@ -625,7 +614,7 @@ public sealed class HudSimReader : IHudSource
         }
     }
 
-    /// <summary>Every player for the mission status page and the scoreboard: spies, mercs, then spectators.</summary>
+    /// <summary>Every player for the status page and scoreboard: spies, mercs, then spectators.</summary>
     private static void ReadScore(SPlayerController pc, GameReplicationInfo gri, HudSnapshot s)
     {
         PlayerReplicationInfo? own = pc.PlayerReplicationInfo;
@@ -652,7 +641,7 @@ public sealed class HudSimReader : IHudSource
         }
     }
 
-    /// <summary>The mission status page's objective list (spec/hud/scoreboard.md rule 5).</summary>
+    /// <summary>The status page's objectives (spec/hud/scoreboard.md rule 5).</summary>
     private static void ReadObjectiveLines(SPlayerController pc, Level level, GameReplicationInfo gri, HudSnapshot s)
     {
         bool spy = (pc.PlayerReplicationInfo?.Team?.TeamIndex ?? 0) == 0;
@@ -750,7 +739,7 @@ public sealed class HudSimReader : IHudSource
         }
     }
 
-    /// <summary>The spy page's prompts: Speak / Hack, coop icons.</summary>
+    /// <summary>The spy's Speak / Hack prompt and coop icons.</summary>
     private static void ReadPrompts(SPlayerController pc, SBasePawn? pawn, HudSnapshot s, Func<string, string, string, string>? localize)
     {
         if (s.Side != HudSide.Spy)
@@ -776,8 +765,7 @@ public sealed class HudSimReader : IHudSource
             }
         }
 
-        // Speak / Hack prompt (Bridge spy page notes 5.1): grabbing a merc, listening to a spy-bulleted one, or a
-        // downed enemy close by.
+        // Speak / Hack (Bridge spy page notes 5.1): a grabbed or spy-bulleted merc, or a downed enemy nearby.
         if (pc.bCanTalkToGuy || pc.bCanListenSpyBulletedGuy || nearDowned)
         {
             s.SpeakPrompt = pc.bCanTalkToGuy || nearDowned
@@ -785,13 +773,10 @@ public sealed class HudSimReader : IHudSource
                 : localize?.Invoke("HUD", "TextChat2", "Hack") ?? "Hack";
         }
 
-        // Coop icons (spec/objectives/team-interactions.md, HUD prompts: the decoded spy driver).
+        // Coop icons (spec/objectives/team-interactions.md, HUD prompts).
         s.Coop = InteractionPrompts.Coop(pc, pawn);
     }
-    /// <summary>
-    /// The binocular pages (spec/hud/binoculars.md): which page the controller's state picks, the zoom step, the
-    /// merc's breath, hit flash, range finder and aim point, and the spy's objective triggers.
-    /// </summary>
+    /// <summary>The binocular pages' state (spec/hud/binoculars.md).</summary>
     private static void ReadBinoculars(SPlayerController pc, SBasePawn? pawn, SHud? shud, GameReplicationInfo? gri, HudSnapshot s,
         Func<string, string, string, string>? localize)
     {
@@ -807,10 +792,7 @@ public sealed class HudSimReader : IHudSource
         }
         else if (s.Side == HudSide.Merc && pc.GetStateName() == NAME_s_Binoculars_Def)
         {
-            // The reload child keeps the scoped controls but explicitly clears SHud's binocular state.
-            // Only the actual scope state shows the optics after the rifle's raise has finished.
-            // Entering the controller state starts the raise; the scope page
-            // appears only when that animation hands over to the zoomed view.
+            // Only the scope state itself, not its reload child. The optics appear after the rifle is raised.
             if (pawn.MyWeapon is SWeaponDefense rifle &&
                 rifle.ViewAnim.IsAnimating(SWeaponDefense.SNIPECHANNEL)) return;
             b.Mode = HudBinocularMode.Merc;
@@ -865,10 +847,7 @@ public sealed class HudSimReader : IHudSource
         }
     }
 
-    /// <summary>
-    /// The merc's range finder (rule 9): a line from the rifle's FX bone along its X axis for 15000 uu; the distance
-    /// to the first hit, or 0. A collision query only.
-    /// </summary>
+    /// <summary>The merc's range finder (rule 9): a 15000 uu trace along the rifle's FX bone, or 0.</summary>
     private static void ReadRangeFinder(SBasePawn pawn, HudBinoculars b)
     {
         if (pawn.MyWeapon is not SWeaponDefense { bDeleteMe: false } weapon)

@@ -558,11 +558,13 @@ public sealed partial class PhysicsDriver
     {
         CollisionWorld cw = Collision;
         FVector d = actor.Location - start;
-        bool sweepTest = swept && !d.IsZero() && !cw.HasColliders(actor);
+        bool actorMesh = cw.HasColliders(actor);
+        bool sweepTest = swept && !d.IsZero() && !actorMesh;
+        TouchReach reach = new TouchReach(start, r, h).With(actor.Location, r, h);
         for (int i = 0; i < candidates.Count; i++)
         {
             Actor other = candidates[i];
-            if (ReferenceEquals(other, actor) || other.bDeleteMe || actor.Touching.Contains(other))
+            if (ReferenceEquals(other, actor) || other.bDeleteMe)
             {
                 continue;
             }
@@ -576,10 +578,14 @@ public sealed partial class PhysicsDriver
             if (!otherMesh)
             {
                 cw.GetCylinder(other, out r2, out h2, out otherCollide, out otherBlockActors, out otherBlockPlayers);
+                if (!actorMesh && reach.Misses(other.Location, r2, h2))
+                {
+                    continue;
+                }
             }
 
             // A volume from TouchColliderOwners collides and blocks nothing.
-            if (!otherCollide || CollisionWorld.ActorBlocks(actor, other, otherBlockActors, otherBlockPlayers))
+            if (!otherCollide || actor.Touching.Contains(other) || CollisionWorld.ActorBlocks(actor, other, otherBlockActors, otherBlockPlayers))
             {
                 continue;
             }
@@ -600,7 +606,47 @@ public sealed partial class PhysicsDriver
                 {
                     return;
                 }
+
+                // The event may have moved or resized the actor, and the overlap test reads both as they are now.
+                cw.GetCylinder(actor, out float liveRadius, out float liveHeight, out _, out _, out _);
+                reach = reach.With(actor.Location, liveRadius, liveHeight);
             }
+        }
+    }
+
+    /// <summary>
+    /// The box a moving cylinder's touches lie in. A cylinder beyond it fails both the overlap and the sweep test, so
+    /// most of a level's triggers need neither.
+    /// </summary>
+    private readonly struct TouchReach
+    {
+        // Wider than any rounding at a map's coordinates, so the exact tests alone decide near the edge.
+        private const float Margin = 1f;
+        private readonly FVector _min;
+        private readonly FVector _max;
+        private readonly float _radius;
+        private readonly float _height;
+
+        public TouchReach(FVector at, float radius, float height)
+            : this(at, at, radius, height)
+        {
+        }
+
+        private TouchReach(FVector min, FVector max, float radius, float height) =>
+            (_min, _max, _radius, _height) = (min, max, radius, height);
+
+        /// <summary>The reach with the cylinder at one more place and size.</summary>
+        public TouchReach With(FVector at, float radius, float height) => new(
+            new FVector(SvmMath.Min(_min.X, at.X), SvmMath.Min(_min.Y, at.Y), SvmMath.Min(_min.Z, at.Z)),
+            new FVector(SvmMath.Max(_max.X, at.X), SvmMath.Max(_max.Y, at.Y), SvmMath.Max(_max.Z, at.Z)),
+            SvmMath.Max(_radius, radius), SvmMath.Max(_height, height));
+
+        public bool Misses(FVector at, float radius, float height)
+        {
+            float side = _radius + radius + Margin;
+            float rise = _height + height + Margin;
+            return at.X > _max.X + side || at.X < _min.X - side || at.Y > _max.Y + side || at.Y < _min.Y - side ||
+                at.Z > _max.Z + rise || at.Z < _min.Z - rise;
         }
     }
 

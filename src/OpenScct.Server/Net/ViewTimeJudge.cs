@@ -18,6 +18,9 @@ internal sealed class ViewTimeJudge
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT tuning: a slow client shows a frame of three ticks on top of the six of its presentation delay")]
     public const int MaxDelayTicks = 9;
 
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT tuning: what PresentationClock may add on a link with jitter")]
+    public const int JitterDelayTicks = PresentationClock.MaxDelayTicks - 6;
+
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT tuning: seconds after a lost packet or a stall in which calls may be late by a resend")]
     private const long LateMicros = 1_500_000;
 
@@ -36,6 +39,12 @@ internal sealed class ViewTimeJudge
 
     /// <summary>The client's presentation delay in ticks times <see cref="NetTimeline.Fraction"/>.</summary>
     public long Delay => _delay;
+
+    /// <summary>The longest round trip this link explains without a loss or a stall, in the same unit. 0 before the first measurement.</summary>
+    public static long RoundTrip(NetStats link) =>
+        link.HasRtt ? Math.Max(Ticks(link.RttMicros), Ticks(link.LastRttMicros)) + Slack(link) : 0;
+
+    private static long Slack(NetStats link) => SlackTicks * Fraction + 2 * Ticks(link.JitterMicros);
 
     /// <summary>Notes when the client was last heard (once a tick and before each call).</summary>
     public void Hear(long received)
@@ -76,13 +85,16 @@ internal sealed class ViewTimeJudge
         if (stall > 0) _stalledUntil = Math.Max(_stalledUntil, micros + stall + LateMicros);
         bool stalled = micros < _stalledUntil;
 
-        long slack = SlackTicks * Fraction + 2 * Ticks(link.JitterMicros);
+        // A client delays the other players more only when its packets come unevenly. The server sees that in the round trips.
+        long jitter = 2 * Ticks(link.JitterMicros);
+        long slack = Slack(link);
+        long longest = MaxDelayTicks * Fraction + Math.Min(jitter, JitterDelayTicks * Fraction);
         long rtt = Ticks(link.RttMicros), last = Ticks(link.LastRttMicros);
         long age = now - view;
         if (!_started)
         {
             _started = true;
-            _delay = Math.Clamp(age - Math.Min(rtt, last), 0, MaxDelayTicks * Fraction);
+            _delay = Math.Clamp(age - Math.Min(rtt, last), 0, longest);
         }
 
         // A lost packet is sent again after about a round trip, and everything behind it waits.
@@ -90,7 +102,7 @@ internal sealed class ViewTimeJudge
         if (stalled) late += Ticks(_silence);
         else _silence = 0;
         long newest = stalled ? 0 : Math.Max(0, Ticks(link.MinimumRttMicros) + _delay - slack);
-        long oldest = Math.Max(rtt, last) + _delay + slack + late;
+        long oldest = RoundTrip(link) + _delay + late;
         if (_lastNow >= 0)
         {
             // What a client shows never runs backwards.
@@ -102,7 +114,7 @@ internal sealed class ViewTimeJudge
         {
             if (judged != view && now - judged < ceiling) guards.Count(NetGuard.CombatViewTime);
             long delay = Math.Min(now - judged - Math.Min(rtt, last), _delay + slack);
-            _delay = Math.Clamp(_delay + (delay - _delay) / Weight, 0, MaxDelayTicks * Fraction);
+            _delay = Math.Clamp(_delay + (delay - _delay) / Weight, 0, longest);
         }
 
         _lastNow = now;

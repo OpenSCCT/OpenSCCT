@@ -6,15 +6,12 @@ using K = OpenScct.Game.Combat.K;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SBasePawn script Tick and the health part of its native NativeTick (native 1403): the spy's health refill
-// from the pool and the poison drain. Written from spec/combat/health.md rules 3 and 4 and
-// spec/native/natives2-damage.md rule 8.
+// The script Tick and the health part of NativeTick (native 1403): the spy's refill and the poison drain
+// (spec/combat/health.md rules 3 and 4, spec/native/natives2-damage.md rule 8).
 public partial class SBasePawn
 {
     internal CombatDeathSource PoisonActivitySource { get; set; }
-    /// <summary>
-    /// SBasePawn.Tick: NativeTick first, then the server's spy mark expiry (SBasePawn.SpyBulletExpiry.cs).
-    /// </summary>
+    /// <summary>NativeTick first, then the server's spy mark expiry (SBasePawn.SpyBulletExpiry.cs).</summary>
     [Uc("SBase.SBasePawn.Tick", Sha1 = "8604928c46b3e97d1540d25c1dad27e6d65d6925")]
     [PortOf("uc:SBase.SBasePawn:Tick", Spec = "spec/combat/health.md#rules")]
     protected override void Tick(float DeltaTime)
@@ -26,12 +23,8 @@ public partial class SBasePawn
     }
 
     /// <summary>
-    /// The health part of ASBasePawn::execNativeTick (authority only). Poisoned and alive: the drain of
-    /// <c>L = dt * fPoisonned_HealthLostPerSecond</c> while <c>Health &gt;= int(bHealthDecrease - 2L)</c>, the killing
-    /// PawnTakeDamage(1500) at zero; other damage that lowered Health resets bHealthDecrease. Otherwise
-    /// bHealthDecrease follows Health and a spy with 0 &lt; Health &lt; 100 that stands still and is not lying counts
-    /// HealthRefill; past MinTimeHealthRefill, each whole second moves min(NbPointsRefilledPerSecond, pool) into
-    /// Health (cap 100).
+    /// The health part of ASBasePawn::execNativeTick (authority only): the poison drain and the spy's refill while
+    /// standing still. bHealthDecrease keeps the fraction that Health cannot hold.
     /// </summary>
     [UcNative("ASBasePawn::execNativeTick", Exe = 0x10ae3c20, Editor = 0x1120ff60)]
     [PortOf("nat:SBase.SBasePawn.NativeTick", Spec = "spec/combat/health.md#rules")]

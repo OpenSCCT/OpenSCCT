@@ -5,18 +5,16 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The fixed "Refill" entry: a merc refills his gadgets from the backpack a team mate carries for him. Written from
-// spec/objectives/interaction-system.md and spec/objectives/team-interactions.md.
+// The fixed "Refill" entry: a merc refills gadgets from the backpack a mate carries
+// (spec/objectives/interaction-system.md, team-interactions.md).
 public partial class SBackPackInteraction
 {
-    /// <summary>The radius of the use sound played at the mate.</summary>
     [Provenance(ProvenanceKind.Decoded, "SBackPackInteraction.InitInteract: Mate.PlaySound(sUseSound, , 1.0, , 100.0)")]
     public const float UseSoundRadius = 100f;
 
     /// <summary>
-    /// Offered when one of the player's first four gadgets (torches and laser torches left out) is below its
-    /// class's charges and the mate search finds a team mate whose backpack slot for this player (A or B, the
-    /// player as its owner) holds a charge for one of those gadgets.
+    /// Offered when one of the player's first four refillable gadgets is short and a mate's backpack holds a charge for
+    /// it in this player's slot (A or B).
     /// </summary>
     [UcNative("ASBackPackInteraction::CanUse", Exe = 0x10ABC920, Editor = 0x111CA960)]
     [PortOf("nat:SBase.SMateInteraction.CanUse", Spec = "spec/objectives/team-interactions.md#refill")]
@@ -53,8 +51,7 @@ public partial class SBackPackInteraction
             return false;
         }
 
-        // The search's test reads the searcher and the full mask from fields, so a call makes no closure (the HUD and
-        // the bots ask every frame and tick).
+        // Fields instead of a closure: the HUD and the bots ask every frame and tick.
         _searcher = me;
         _full = full;
         return FindMate(TheController, _wantsMate ??= WantsMate);
@@ -80,13 +77,9 @@ public partial class SBackPackInteraction
 
     private static readonly ClassRef LaserTorchClass = new("SBase.SGadTorcheLaser");
 
-    /// <summary>The charges of the gadget's class defaults (gad.default.Charge), from the gadget's cached default object.</summary>
     public static int DefaultCharge(SGadget g) => g.ClassDefaults.Charge;
 
-    /// <summary>
-    /// A mate is there: the player's gadgets take what the mate's backpack holds for them, the use sound plays at the
-    /// mate (radius 100), the stats count a backpack taken and given; then the default sends the player back.
-    /// </summary>
+    /// <summary>Refills the player's gadgets from the mate's backpack and counts it in both players' stats.</summary>
     [Uc("SBase.SBackPackInteraction.InitInteract", Sha1 = "26cec4317abf5509d215cdbb1f9aa194170213bd")]
     [PortOf("uc:SBase.SBackPackInteraction:InitInteract", Spec = "spec/objectives/team-interactions.md#refill")]
     protected internal override void InitInteract(SPlayerController Instigator, int SubInteraction)

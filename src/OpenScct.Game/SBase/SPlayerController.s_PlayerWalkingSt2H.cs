@@ -5,8 +5,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerWalkingSt2H: standing with the weapon (the merc spawn state, the armed spy).
-// Written from spec/movement/walking.md (transition and resting states).
+// State s_PlayerWalkingSt2H: standing with the weapon, also the merc's spawn state (spec/movement/walking.md,
+// transition and resting states).
 public partial class SPlayerController
 {
     /// <remarks>Not ported here: the merc view bob (CheckBob, a camera effect).</remarks>

@@ -7,17 +7,14 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SFireTrace: the rifle tracer (spec/equipment/merc-rifle.md rule 23), a 2 s projectile-physics effect that
-/// flies at FTSpeed toward the replicated impact point. Cosmetic: nothing reads it back.
-/// </summary>
+/// <summary>SBase.SFireTrace: the rifle tracer, cosmetic (spec/equipment/merc-rifle.md rule 23).</summary>
 public partial class SFireTrace
 {
     private static readonly Name CNAME_s_Binoculars_Def = new("s_Binoculars_Def");
 
     /// <summary>
-    /// The start point on each client: the third-person gun when the shooter has no controller here, 75 uu above the
-    /// shooter when he is scoped, else his first-person gun; then the velocity toward the impact.
+    /// Picks the start on each client: the third-person gun without a controller here, 75 uu above a scoped shooter,
+    /// else the first-person gun.
     /// </summary>
     [Uc("SBase.SFireTrace.PostNetBeginPlay", Sha1 = "db56ef5ecb3809320e74ad1c5f79060192a2aba5")]
     [PortOf("uc:SBase.SFireTrace:PostNetBeginPlay", Spec = "spec/equipment/merc-rifle.md#rules")]

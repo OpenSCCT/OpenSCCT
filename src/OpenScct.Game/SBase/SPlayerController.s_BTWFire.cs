@@ -6,27 +6,21 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController states s_BTWFireStandLeft, s_BTWFireStandRight, s_BTWFireCrouchLeft, s_BTWFireCrouchRight:
-// the pistol out round the end of the wall. Written from spec/movement/back-to-wall.md (Firing round the corner). The
-// shot itself is the global Fire (the states do not override it); the draw clip and its notifies are in
-// SBasePawn.BtwFireNotifies.cs. Like the peek states, these run on the input machine and reach the server through
-// ChangeState and the replicated actions.
+// The s_BTWFire states: the pistol out round the end of the wall (spec/movement/back-to-wall.md, Firing round the
+// corner). The shot is the global Fire. The draw clip's notifies are in SBasePawn.BtwFireNotifies.cs. The states run on
+// the input machine and reach the server through ChangeState and the replicated actions.
 public partial class SPlayerController
 {
     /// <summary>
-    /// Room to lean out and fire round the wall end on that side. The native is not decoded (back-to-wall.md open
-    /// question 4); this stands in with the wall-end probe the peek was entered on: refused only when the side is
-    /// blocked or over a drop.
+    /// Room to lean out and fire on that side. The native is not decoded (back-to-wall.md open question 4), so this
+    /// uses the peek's wall-end probe.
     /// </summary>
     [UcNative("ASPlayerController::execbTestCanFireInBTW", Exe = 0x10ab22a0, Editor = 0x111e8690)]
     [PortOf("nat:SBase.SPlayerController.bTestCanFireInBTW", Spec = "spec/movement/back-to-wall.md#firing-round-the-corner-s_btwfire-states")]
     [Provenance(ProvenanceKind.Estimated, "bTestCanFireInBTW not decoded: CheckBTWEyes toward the peek side is not -1 (Left states look round the spy's left, CheckBTWEyes(false))")]
     public bool bTestCanFireInBTW(bool bIsLeft) => CheckBTWEyes(!bIsLeft) != -1;
 
-    /// <summary>
-    /// The peek states' fire branch: the request is used up; with room to lean out the laser goes on when asked and
-    /// the draw transition starts the fire state for the side and stance.
-    /// </summary>
+    /// <summary>The peek states' fire request: draws into the fire state when there is room to lean out.</summary>
     [PortOf("uc:SBase.SPlayerController:s_BTW_StandLeft.PlayerMove", Spec = "spec/movement/back-to-wall.md#firing-round-the-corner-s_btwfire-states")]
     internal void BtwPeekFire(SBasePawn pawn, bool bLeft, bool bCrouched)
     {
@@ -54,9 +48,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The fire states' move: the view limited to the open side of the corner; unless drawing, holster back to the
-    /// peek state on a holster request, a second fire-mode press, the side key released or the BTW key; the stance
-    /// change 0.5 s apart keeps the pistol out. The spy does not move.
+    /// The fire states' move: the view on the open side, the holster back to the peek state and the stance change. The
+    /// spy does not move.
     /// </summary>
     [PortOf("uc:SBase.SPlayerController:s_BTWFireStandLeft.PlayerMove", Spec = "spec/movement/back-to-wall.md#firing-round-the-corner-s_btwfire-states")]
     internal void BtwFireMove(float DeltaTime, bool bLeft, bool bCrouched)
@@ -124,9 +117,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// A hit on the wall (owner side): the heartbeat, then off the wall facing along it to the resting state for the
-    /// stance; <paramref name="bKeepWeapon"/> (s_BTW_Base, so the fire states) keeps a drawn pistol, the peek states
-    /// always go to the unarmed rest.
+    /// A hit on the wall (owner side): off the wall to the resting state. <paramref name="bKeepWeapon"/> keeps a drawn
+    /// pistol (s_BTW_Base). The peek states always end unarmed.
     /// </summary>
     [PortOf("uc:SBase.SPlayerController:s_BTW_Base.PlayAnimDmg", Spec = "spec/movement/back-to-wall.md#s_btw_base-common")]
     [PortOf("uc:SBase.SPlayerController:s_BTW_StandLeft.PlayAnimDmg", Spec = "spec/movement/back-to-wall.md#peeking-s_btw_standleft--standright--crouchleft--crouchright")]
@@ -153,7 +145,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>The fire states' shared parts: the first-person corner camera, the tazer check, the laser key.</summary>
+    /// <summary>What the fire states share: the first-person corner camera, tazer check and laser key.</summary>
     public abstract class s_BTWFire_Shared : s_BTW, ISwitchLaser
     {
         protected s_BTWFire_Shared(UcStateInfo info, ActorState? super)

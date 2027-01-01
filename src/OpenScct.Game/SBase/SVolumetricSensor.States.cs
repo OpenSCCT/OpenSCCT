@@ -6,9 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SVolumetricSensor states (spec/devices/volumetric-sensor.md#states): s_Active (watching, the auto state),
-// s_SomethingDetected (confirming a detection), s_Inactive (switched off) and s_LockedByChaff (broken). These run on
-// the server; clients only see bLightState.
+// The states (spec/devices/volumetric-sensor.md#states): s_Active (the auto state), s_SomethingDetected (confirming),
+// s_Inactive and s_LockedByChaff. They run on the server. Clients only see bLightState.
 public partial class SVolumetricSensor
 {
     /// <summary>Watching: green, one volume checked every 0.5 s / Volumes.Length.</summary>
@@ -48,7 +47,7 @@ public partial class SVolumetricSensor
         [PortOf("uc:SBase.SVolumetricSensor:s_Active.UnTrigger", Spec = "spec/devices/volumetric-sensor.md#states")]
         public override void UnTrigger(Actor self, Actor? Other, Pawn? EventInstigator) => self.GotoState(NAME_s_Inactive);
 
-        /// <summary>Begin: Sleep(0.5 / Volumes.Length); CheckPresence; goto Begin. With no volume it sleeps for ever.</summary>
+        /// <summary>Checks presence every 0.5 / Volumes.Length seconds. Without a volume it sleeps for ever.</summary>
         [Uc("SBase.SVolumetricSensor.s_Active@code", Sha1 = "2a7f3821ecce01f7ef031c0c6c6ebfc43df4b243")]
         [PortOf("uc:SBase.SVolumetricSensor:s_Active@code", Spec = "spec/devices/volumetric-sensor.md#states")]
         public override void Code(Actor self, ref LatentFrame frame)
@@ -80,10 +79,7 @@ public partial class SVolumetricSensor
         }
     }
 
-    /// <summary>
-    /// Confirming: red with the alarm loop for DetectionDelay seconds, then the Event when DetectedActor is still in
-    /// the volume and moving fast enough; back to watching either way.
-    /// </summary>
+    /// <summary>Red with the alarm for DetectionDelay, then the Event if DetectedActor still moves there.</summary>
     [Uc("SBase.SVolumetricSensor.s_SomethingDetected")]
     public class s_SomethingDetected : UcActorState
     {
@@ -154,7 +150,7 @@ public partial class SVolumetricSensor
         public override void Trigger(Actor self, Actor? Other, Pawn? EventInstigator) => self.GotoState(NAME_s_Active);
     }
 
-    /// <summary>Broken by chaff or a sticky shot: black LED, sparks and a bang; back to the remembered state later.</summary>
+    /// <summary>Broken by chaff or a sticky shot: black LED, sparks and a bang, then the state before it.</summary>
     [Uc("SBase.SVolumetricSensor.s_LockedByChaff")]
     public new class s_LockedByChaff : SBasicGamePlayObject.s_LockedByChaff, ISetLockedByChaff
     {

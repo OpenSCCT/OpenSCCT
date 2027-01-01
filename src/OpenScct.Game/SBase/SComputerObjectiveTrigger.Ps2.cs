@@ -8,15 +8,13 @@ namespace OpenScct.Game.SBase;
 
 public partial class SComputerObjectiveTrigger
 {
-    // Source COM_ONL dispatcher 0x14051C..0x140641. These materials belong to
-    // the original animated terminal's slots 2/3, not the PC screen's slot 1.
+    // Source COM_ONL dispatcher 0x14051C..0x140641: slots 2 and 3 of the original terminal, not the PC screen's slot 1.
     public AssetRef Ps2SkinActive;
     public AssetRef Ps2SkinInactive;
     public AssetRef Ps2SkinHacked;
     public AssetRef Ps2SkinKeyboard;
     public AssetRef Ps2SkinKeyboardHacked;
-    // The retained PC animation package contains the same source sequence
-    // order, frame counts, rates and notify layout (COM 0x37C022..0x37C13B).
+    // The PC animation package has the same sequences, rates and notifies as the source (COM 0x37C022..0x37C13B).
     public Name Ps2HackAnimation = new("nd133_hack_ps2");
     public Name Ps2HackedAnimation = new("nd133_keyboard_in_ps2");
     public Name Ps2AlarmAnimation = new("nd133_alarm_ps2");
@@ -32,10 +30,8 @@ public partial class SComputerObjectiveTrigger
     public float Ps2AnimationStartFrame { get; private set; }
     public float Ps2AnimationFrame => _ps2Frame;
 
-    // Runtime protocol additions, independent of the recovered common class
-    // pack. SkinState alone cannot represent pause, reversal or replay of the
-    // same state. CommandSerial is last in the wire layout so NativeTick sees
-    // a complete snapshot after a received bunch.
+    // Not in the recovered class: SkinState alone cannot say pause, reversal or replay.
+    // CommandSerial must stay last in the wire layout, so NativeTick sees a complete snapshot.
     public byte Ps2NetVisualState = 254;
     public Name Ps2NetSequence;
     public float Ps2NetRate;
@@ -80,8 +76,7 @@ public partial class SComputerObjectiveTrigger
     public void Ps2SetVisualState(byte state, float rate)
     {
         if (!bPS2Objective || state > 8) return;
-        // Keep the original byte for tools and the original native layout;
-        // the runtime snapshot also carries same-state and pause commands.
+        // The original byte, for tools and the native layout. The snapshot also carries same-state and pause commands.
         if (Role == ENetRole.ROLE_Authority) SkinState = state;
         LocalSkinState = state;
         Ps2VisualState = state;

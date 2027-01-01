@@ -7,25 +7,20 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SHud: the binocular states (spec/hud/binoculars.md rules 18 to 21). The controller's scope and binocular
-/// states put the HUD in them; their sounds run here, on the player's machine. The pages they draw are the client's
-/// (game/Scripts/Hud/HudBinoculars.cs).
+/// The binocular states (spec/hud/binoculars.md rules 18 to 21). Their sounds run here, on the player's machine. The
+/// client draws the pages (game/Scripts/Hud/HudBinoculars.cs).
 /// </summary>
 public partial class SHud
 {
-    /// <summary>How often the spy's binoculars blip while he looks through them (seconds).</summary>
+    /// <summary>How often the spy's binoculars blip while in use (seconds).</summary>
     [Provenance(ProvenanceKind.Decoded, "SHud s_H_Binoculars_Att.PostRender: BinocularSndRegular > 5.0")]
     public const float BinocularDetectPeriod = 5f;
 
-    /// <summary>The scope or the binoculars are up.</summary>
     [Uc("SBase.SHud.IsInBinocular", Sha1 = "e876e1fd74ee6258957971e81bada8c67406043a")]
     [PortOf("uc:SBase.SHud:IsInBinocular", Spec = "spec/hud/binoculars.md#rules")]
     public bool IsInBinocular() => IsInState(GadgetStates.s_H_Binoculars_Def) || IsInState(GadgetStates.s_H_Binoculars_Att);
 
-    /// <summary>
-    /// The HUD's sounds play at its player controller. The HUD actor stays where it was spawned; the controller sits
-    /// at the camera on this machine, so the sound is heard as the original's HUD sound is, at full volume.
-    /// </summary>
+    /// <summary>Plays at the player controller, which is at the camera. The HUD actor is not.</summary>
     [Provenance(ProvenanceKind.Estimated, "SHud.PlaySound: the HUD actor's own location is not kept in the port; its owner stands in")]
     private void HudPlaySound(AssetRef Sound, ESoundSlot Slot, bool Attenuate = true) =>
         (PlayerOwner ?? Owner)?.PlaySound(Sound, Slot, 1f, Attenuate: Attenuate);
@@ -33,9 +28,8 @@ public partial class SHud
     private void HudStopSound(AssetRef Sound) => (PlayerOwner ?? Owner)?.StopSound(Sound);
 
     /// <summary>
-    /// The spy's analyse blip (rule 21, the sound part of <c>s_H_Binoculars_Att.PostRender</c>): once the time the
-    /// controller adds up in the binoculars passes 5 s, 5 s come off it and the detect sound plays. Run each tick the
-    /// controller adds to <see cref="BinocularSndRegular"/>.
+    /// The spy's analyse blip (rule 21, <c>s_H_Binoculars_Att.PostRender</c>), every 5 s in the binoculars. Call it
+    /// each tick that adds to <see cref="BinocularSndRegular"/>.
     /// </summary>
     [Uc("SBase.SHud.s_H_Binoculars_Att.PostRender", Sha1 = "ec4f239b9d4ed6ce15b4e2d91daaddcc4c4eb1b2")]
     [PortOf("uc:SBase.SHud:s_H_Binoculars_Att.PostRender", Spec = "spec/hud/binoculars.md#rules")]

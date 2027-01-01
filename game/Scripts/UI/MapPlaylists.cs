@@ -4,13 +4,10 @@ using OpenScct.Server;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Map groups as the menus use them: the arrows' filter and the name shown.</summary>
+/// <summary>The menus' map groups: names and filters.</summary>
 public static class MapPlaylists
 {
-    /// <summary>
-    /// The Choose Map arrows' filter for a group name (<see cref="CreateSessionModel.MapFilter"/>): its maps, or null
-    /// for "All" and unknown names.
-    /// </summary>
+    /// <summary>The Choose Map arrows' filter for a map group. Null for "All" and unknown names.</summary>
     public static Func<string, bool>? FilterFor(MapCatalog maps, string? playlist)
     {
         ArgumentNullException.ThrowIfNull(maps);
@@ -26,7 +23,7 @@ public static class MapPlaylists
         return null;
     }
 
-    /// <summary>What a host's playlist can be filled from: the catalogue's playlists with a map installed here, then the map groups.</summary>
+    /// <summary>Ready-made lists for a host: the catalogue's with an installed map, followed by the groups.</summary>
     public static IReadOnlyList<MapPlaylist> ReadyMade(MapCatalog maps)
     {
         ArgumentNullException.ThrowIfNull(maps);
@@ -39,6 +36,6 @@ public static class MapPlaylists
         return ready;
     }
 
-    /// <summary>The playlist's name as the list shows it ("All" is every installed map).</summary>
+    /// <summary>The name shown for a playlist. "All" is every installed map.</summary>
     public static string Title(MapPlaylist p) => p.Name == MapCatalog.AllMapsPlaylist ? "All installed maps" : p.Name;
 }

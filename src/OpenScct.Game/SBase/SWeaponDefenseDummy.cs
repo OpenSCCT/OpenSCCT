@@ -8,8 +8,7 @@ namespace OpenScct.Game.SBase;
 
 /// <summary>
 /// SBase.SWeaponDefenseDummy: the merc's third-person rifle (spec/equipment/merc-rifle.md rule 22). The server counts
-/// the shots in the replicated MuzzleCount; every drawing machine plays the muzzle effects once per new count for
-/// the mercs it does not control.
+/// shots in MuzzleCount and the other machines play the muzzle effects once per new count.
 /// </summary>
 public partial class SWeaponDefenseDummy
 {
@@ -34,11 +33,7 @@ public partial class SWeaponDefenseDummy
         MyMuzzleCount = MuzzleCount;
     }
 
-    /// <summary>
-    /// Rule 22: the attachment follows WeaponLoaded (not while lying down); not on a dedicated server, each new count
-    /// plays the muzzle effects when the merc has no first-person weapon on this machine, or is a remote player on a
-    /// listen server.
-    /// </summary>
+    /// <summary>Rule 22: the attachment follows WeaponLoaded, except while lying down.</summary>
     [Uc("SBase.SWeaponDefenseDummy.Tick", Sha1 = "bd648732ede2db378dbb723f7be3b5f3352a17de")]
     [PortOf("uc:SBase.SWeaponDefenseDummy:Tick", Spec = "spec/equipment/merc-rifle.md#rules")]
     protected override void Tick(float DeltaTime)
@@ -57,7 +52,7 @@ public partial class SWeaponDefenseDummy
         TickMuzzle();
     }
 
-    /// <summary>The tick's muzzle step: each new count plays the muzzle effects where nobody sees the first-person gun.</summary>
+    /// <summary>Plays the muzzle effects of new shots where nobody sees the first-person gun.</summary>
     private protected virtual void TickMuzzle()
     {
         if (Level.NetMode == ENetMode.NM_DedicatedServer)

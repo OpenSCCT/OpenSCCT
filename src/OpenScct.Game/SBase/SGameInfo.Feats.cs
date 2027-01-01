@@ -6,8 +6,8 @@ using K = OpenScct.Game.GameFlow.K;
 
 namespace OpenScct.Game.SBase;
 
-// OpenSCCT's own kill bookkeeping for achievements (not retail): sorts an enemy kill by its cause into the retail
-// statistics retail declares but never fills (Merc_*Kills, Spy_DeathFrom*) and into the round's feats (FeatKeys).
+// OpenSCCT: sorts kills by cause into the statistics retail declares but never fills (Merc_*Kills, Spy_DeathFrom*) and
+// into the round's feats (FeatKeys).
 public partial class SGameInfo
 {
     /// <summary>The merc gun class of a weapon for the camo ladders ("ar", "smg", "shotgun"), or null.</summary>
@@ -19,10 +19,7 @@ public partial class SGameInfo
         _ => null,
     };
 
-    /// <summary>
-    /// A merc killed by a merc mine a spy set off: a mine kill feat for that spy (the kill, a team kill or a suicide,
-    /// stays the mine owner's as in retail).
-    /// </summary>
+    /// <summary>A feat for a spy who set off a merc mine that killed a merc. The kill is the mine owner's.</summary>
     private static void CountSpyMineKill(Controller killed, Pawn? killedPawn)
     {
         if (GadgetBlast.CurrentIsMine != true || GadgetBlast.CurrentDetonator is not { Controller: { } spy } ||
@@ -69,8 +66,8 @@ public partial class SGameInfo
             return;
         }
 
-        // These sources outlive their owner's pawn. Poison's delayed health tick uses SDTBase, so read its
-        // retained source instead of treating every poisoned victim's later bullet death as a poison kill.
+        // Delayed poison damage uses SDTBase, so read its stored source. Not every later death of a poisoned pawn is a
+        // poison kill.
         bool poison = type == SDamageType.SDamage_Poison ||
             CombatDeathContext.Current.Cause is CombatDeathCause.PoisonMine or CombatDeathCause.Poison;
         if (poison || GadgetBlast.CurrentIsMine is not null)

@@ -44,7 +44,26 @@ public sealed partial class EffectViews : Node3D
         Name = "Effects";
     }
 
-    public FxLibrary? Library { get; set; }
+    public FxLibrary? Library
+    {
+        get => _library;
+        set
+        {
+            _library = value;
+            _effectOfClass.Clear();
+        }
+    }
+
+    private FxLibrary? _library;
+    private readonly Dictionary<UcClassInfo, FxClass?> _effectOfClass = [];
+
+    /// <summary>The effect of an actor's class, kept per class: most actors have none and are asked again every tick.</summary>
+    private FxClass? EffectOf(Actor actor, FxLibrary library)
+    {
+        UcClassInfo cls = actor.GetUcClass();
+        if (!_effectOfClass.TryGetValue(cls, out FxClass? effect)) _effectOfClass[cls] = effect = library.Find(cls.Path);
+        return effect;
+    }
 
     /// <summary>The drawn pawns, for effects attached to a bone (AttachToBone).</summary>
     public OpenScctGame.Views.PawnViews? Pawns { get; set; }
@@ -196,7 +215,6 @@ public sealed partial class EffectViews : Node3D
                 continue;
             }
 
-            string cls = a.GetUcClass().Path;
             if (a is Ps2Modem modem)
             {
                 _tracked[a] = new Tracked(a, nameof(Ps2Modem)) { Mesh = MeshFor(modem, lib) };
@@ -207,7 +225,7 @@ public sealed partial class EffectViews : Node3D
                 _tracked[a] = new Tracked(a, nameof(Ps2ModemEffect)) { View = StartPs2ModemEffect(modemEffect) };
                 continue;
             }
-            if (lib.Find(cls) is not { } fx)
+            if (EffectOf(a, lib) is not { } fx)
             {
                 continue;
             }
@@ -477,11 +495,20 @@ public sealed partial class EffectViews : Node3D
         view.Sim.Step(dt, location, actor.Rotation, actor.Velocity);
     }
 
+    private readonly Plane[] _frustum = new Plane[6];
+
     /// <summary>Each frame: draws particles, meshes and lights. Live play also steps its effects here.</summary>
     public void Draw(float dt, FVector cameraLocation, FRotator cameraRotation, int rendMap, bool demoPlayback = false)
     {
         dt = Math.Clamp(dt, 0f, 0.1f);
         ParticleCamera camera = ParticleCamera.From(cameraLocation, cameraRotation);
+        ReadOnlySpan<Plane> frustum = default;
+        if (GetViewport()?.GetCamera3D() is { } view3D)
+        {
+            ViewFrustum.Read(view3D, _frustum);
+            frustum = _frustum;
+        }
+
         int total = 0;
         foreach (Tracked t in _tracked.Values)
         {
@@ -491,7 +518,7 @@ public sealed partial class EffectViews : Node3D
                 FVector at = PlaceOf(a);
                 if (!demoPlayback) AdvanceTracked(t, view, at, dt);
                 view.Root.Visible = !a.bHidden;
-                view.Draw(new ParticleOwner(at, a.Rotation, a.Velocity, view.Sim.GlobalOffset), camera);
+                view.Draw(new ParticleOwner(at, a.Rotation, a.Velocity, view.Sim.GlobalOffset), camera, frustum);
                 total += view.Drawn;
                 Peak(t.Class, view.Drawn);
             }
@@ -592,7 +619,7 @@ public sealed partial class EffectViews : Node3D
         for (int i = _loose.Count - 1; i >= 0; i--)
         {
             Loose l = _loose[i];
-            l.View.Draw(new ParticleOwner(l.Location, l.Rotation, default, l.View.Sim.GlobalOffset), camera);
+            l.View.Draw(new ParticleOwner(l.Location, l.Rotation, default, l.View.Sim.GlobalOffset), camera, frustum);
             total += l.View.Drawn;
             Peak(l.Class, l.View.Drawn);
         }
@@ -735,6 +762,7 @@ public sealed partial class EffectViews : Node3D
     {
         string? cls = a switch
         {
+            SProjGrenade { bHidden: true } => null,
             SProjFrag => "SBase.SFragLaunchEmitter",
             SProjGrenade { QuickLaunch: true } => null,
             SProjSmoke or SProjChaffe or SProjFlashBang or SProjPhospho => "SBase.SSmokeLaunchEmitter",

@@ -37,9 +37,7 @@ public readonly record struct MotionHudColour(byte R, byte G, byte B, byte A)
     public MotionHudColour WithAlpha(byte a) => this with { A = a };
 }
 
-/// <summary>
-/// A canvas tile in the 640 x 480 HUD frame: corner (X, Y), size (XL, YL; negative mirrors), texels U, V, UL, VL.
-/// </summary>
+/// <summary>A tile in the 640 x 480 HUD frame, texels U, V, UL, VL. Negative sizes mirror.</summary>
 public readonly record struct MotionHudTile(MotionHudTexture Texture, float X, float Y, float XL, float YL, float U, float V, float UL,
     float VL, MotionHudColour Colour);
 
@@ -128,16 +126,12 @@ public sealed class MotionHudInputs
 public partial class SMotionTrackingVision
 {
     /// <summary>
-    /// ASMotionTrackingVision::Tick (0x10ac0470), the part after the actor tick, on the merc's own machine: each lock
-    /// with an actor gets the screen box of its actor from the viewer's camera, in the 640 x 480 HUD frame. The box's
-    /// corners are the actor's location minus the right axis times max(CollisionRadius, 30) plus the up axis times
-    /// max(CollisionHeight, 30), and the opposite, the axes of the viewer pawn's rotation; the width is kept within
-    /// MinWidth and MaxWidth of the clip width and the height within MinHeight and MaxHeight of the clip height,
-    /// about the box's centre. A box in front of the camera whose focus is done and that is not fading is a clean
-    /// view rectangle. Reloaded's widescreen hooks scale x and y about (320, 240) by k before the width test and x
-    /// back after it (k is 1 at 4:3 and wider).
+    /// ASMotionTrackingVision::Tick (0x10ac0470) after the actor tick, on the merc's own machine: fits each lock's
+    /// screen box in the 640 x 480 HUD frame, its size kept between the Min and Max width and height. A focused box in
+    /// front of the camera is a clean view rectangle. Reloaded's widescreen hooks scale about (320, 240) by k before
+    /// the width test and scale x back after it (k is 1 at 4:3 and wider).
     /// </summary>
-    /// <param name="Project">A world point to the HUD frame (X, Y) with its depth in Z (below 1 in front of the camera).</param>
+    /// <param name="Project">A world point to the HUD frame (X, Y), with its depth in Z (below 1 in front).</param>
     /// <param name="BoxRotation">The viewer pawn's rotation (PlayerOwner.Pawn).</param>
     [UcNative("ASMotionTrackingVision::Tick", Exe = 0x10ac0470)]
     [PortOf("eng:ASMotionTrackingVision::Tick", Spec = "spec/equipment/motion-tracking.md#screen-box")]
@@ -185,7 +179,7 @@ public partial class SMotionTrackingVision
         }
     }
 
-    /// <summary>Keeps a span within <paramref name="Max"/> and above <paramref name="Min"/>, about its centre.</summary>
+    /// <summary>Keeps a span between <paramref name="Min"/> and <paramref name="Max"/>, about its centre.</summary>
     [Provenance(ProvenanceKind.Decoded, "Tick 0x10ac0470: span > max -> centred max; else span < min -> centred min")]
     private static void ClampSpan(ref float A, ref float B, float Max, float Min)
     {
@@ -213,13 +207,10 @@ public partial class SMotionTrackingVision
         Both ? (P.Y - SMotionTrackingVisionK.HudCentreY) * K + SMotionTrackingVisionK.HudCentreY : P.Y, P.Z);
 
     /// <summary>
-    /// The tracker's HUD (DrawHUD, native 1423, drawn through UCanvas::RenderMotionTracking 0x10a31fb0), for every
-    /// lock in list order: the box zooms from the whole clip area to the lock's box over FocusTime with corners from
-    /// four times to normal size at alpha 0x40, holds at alpha 0x80 with a sweep band climbing from the box's middle
-    /// to its top every second, the speed and distance labels under it, and fades back out to the whole clip area over
-    /// OutTime after EndTime; four echoes 0.05 s apart trail the zoom and the fade. A friend's lock (ItsMyFriend) is
-    /// drawn in the HUD's friend colour with two friend marks and a blinking "Hold Fire". Locks behind the camera are
-    /// not drawn. Labels of an enemy lock are drawn with alpha 0 under the canvas's alpha style: they do not show.
+    /// The tracker's HUD (DrawHUD, native 1423, UCanvas::RenderMotionTracking 0x10a31fb0). Each lock's box zooms in
+    /// from the clip area over FocusTime, holds with a sweep band, and fades back out over OutTime after EndTime. A
+    /// friend's lock has two marks and a blinking "Hold Fire". An enemy's labels are drawn with alpha 0, so they do not
+    /// show.
     /// </summary>
     [UcNative("ASMotionTrackingVision::execDrawHUD", Exe = 0x10ac0410)]
     [UcNative("UCanvas::execRenderMotionTracking", Exe = 0x10a33150)]

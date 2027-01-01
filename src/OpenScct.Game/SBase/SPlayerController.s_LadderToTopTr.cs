@@ -6,9 +6,9 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController states of the climb out at the ladder top: s_LadderToTopTr (one more tick of climbing),
-// s_LadderToTop (the hands come over the top), s_OnLadderTop (hanging at the top), s_LadderTop and s_LadderTop_Cr
-// (onto the floor, standing or crouched). Written from spec/movement/ladder.md (climbing out at the top).
+// The climb out at the ladder top (spec/movement/ladder.md, climbing out at the top): s_LadderToTopTr (one more tick of
+// climbing), s_LadderToTop (hands over the top), s_OnLadderTop (hanging there), s_LadderTop and s_LadderTop_Cr (onto
+// the floor).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_LadderToTopTr")]
@@ -113,10 +113,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>
-        /// Hands at the top: Up climbs out when there is room (standing or crouched), Down goes back to the climb,
-        /// crouch lets go.
-        /// </summary>
+        /// <summary>Hands at the top: Up climbs out when there is room, Down goes back, crouch lets go.</summary>
         [Uc("SBase.SPlayerController.s_OnLadderTop.PlayerMove", Sha1 = "89ffc87b8c3f12eae0ec4413304123c9389bf49f")]
         [PortOf("uc:SBase.SPlayerController:s_OnLadderTop.PlayerMove", Spec = "spec/movement/ladder.md#climbing-out-at-the-top")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)
@@ -180,7 +177,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The climb-out clip ended: walking on the floor, crouched or standing, unarmed spy or armed merc.</summary>
+        /// <summary>The climb-out clip ended: walks on, crouched or standing.</summary>
         [Uc("SBase.SPlayerController.s_LadderTop.AnimEnd", Sha1 = "344bdcb89dc183b80435c299bdd8c4777b8520b8")]
         [PortOf("uc:SBase.SPlayerController:s_LadderTop.AnimEnd", Spec = "spec/movement/ladder.md#climbing-out-at-the-top")]
         public override void AnimEnd(Actor self, int Channel)
@@ -210,7 +207,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>The spy's view limited around the pawn; an unarmed merc reports his view; an armed merc in the behind view resets it.</summary>
+        /// <summary>Limits the spy's view around the pawn and handles the merc's view.</summary>
         [Uc("SBase.SPlayerController.s_LadderTop.PlayerMove", Sha1 = "0012a4b58f112c1b94c07ff1d750b05dffa888a3")]
         [PortOf("uc:SBase.SPlayerController:s_LadderTop.PlayerMove", Spec = "spec/movement/ladder.md#climbing-out-at-the-top")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)

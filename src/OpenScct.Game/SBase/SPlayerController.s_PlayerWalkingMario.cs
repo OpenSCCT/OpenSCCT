@@ -7,16 +7,12 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_PlayerWalkingMario: the spy's unarmed "Mario" movement (the pawn turns toward the
-// stick and runs where it faces), where the jump, the roll, Use, back to wall and the walking GE grabs start.
-// Written from spec/movement/walking.md and spec/movement/roll.md.
+// State s_PlayerWalkingMario: the spy's unarmed movement. The pawn turns toward the stick and runs where it faces
+// (spec/movement/walking.md, spec/movement/roll.md).
 public partial class SPlayerController
 {
 
-    /// <summary>
-    /// ChangeState to a traversal state, only when this port has it. A state that is not ported yet (barrier,
-    /// wall jump, fence, ladder, hand over hand, coop) leaves the player where he is instead of in no state.
-    /// </summary>
+    /// <summary>Enters a traversal state only when this port has it. Otherwise the state is kept.</summary>
     public bool ChangeStateIfPorted(Name State, Name Label = default)
     {
         if (GetStateTable().Find(State) is null)
@@ -50,14 +46,8 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.CanActivateLaser", Spec = "spec/movement/walking.md#permission-predicates")]
         public override bool CanActivateLaser(SPlayerController self) => false;
 
-        /// <summary>
-        /// One frame of Mario walking: crouch requests, the Mario stick and rotation, the ground speed, the Use and
-        /// back-to-wall edges, the roll, the walking GE search, the jump, then the move.
-        /// </summary>
-        /// <remarks>
-        /// The barrier vault and the wall jump start follow their natives (CheckBarrier, CheckGEForWallJump), which
-        /// find nothing until those moves are ported.
-        /// </remarks>
+        /// <summary>One frame of Mario walking: crouch, stick, Use, back-to-wall, roll, GE search, jump.</summary>
+        /// <remarks>CheckBarrier and CheckGEForWallJump find nothing until those moves are ported.</remarks>
         [Uc("SBase.SPlayerController.s_PlayerWalkingMario.PlayerMove", Sha1 = "2168293298b2d905f077784680f516027002a19a")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.PlayerMove", Spec = "spec/movement/walking.md#spy-mario-walking-s_playerwalkingmarioplayermove")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)
@@ -116,7 +106,7 @@ public partial class SPlayerController
             {
                 IMovementHooks grabHooks = MovementService.HooksOf(self);
                 grabHooks.DiscardPickup(self);
-                grabHooks.UseSearch(self, 0, bCantRollCuzColl);
+                self.KeepGrabPress(!grabHooks.UseSearch(self, 0, bCantRollCuzColl));
             }
 
             if (self.bToggleUsing == 1 && !self.bPressedJump)
@@ -125,9 +115,10 @@ public partial class SPlayerController
                 hooks.DiscardPickup(self);
                 if (!pawn.bIsRolling)
                 {
-                    _ = hooks.UseSearch(self, 0, bCantRollCuzColl) || hooks.UseSearch(self, 1, bCantRollCuzColl) ||
+                    bool used = hooks.UseSearch(self, 0, bCantRollCuzColl) || hooks.UseSearch(self, 1, bCantRollCuzColl) ||
                         hooks.UseSearch(self, 2, bCantRollCuzColl) || self.TryRemoteHack() || InteractionMenuRules.DoInteraction(self, self.eventCanInteract()) ||
                         self.TrySelectPs2Modem();
+                    self.KeepGrabPress(!used);
                 }
             }
             else if (self.bToggleBTW == 1)
@@ -156,6 +147,7 @@ public partial class SPlayerController
                 }
             }
 
+            self.RetryGrab(MovementService.HooksOf(self));
             self.bToggleUsing = 0;
             self.bToggleBTW = 0;
             pawn.ResetZones();
@@ -230,20 +222,20 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.Pipe", Spec = "spec/movement/walking.md#spy-mario-walking-s_playerwalkingmarioplayermove")]
         public virtual void Pipe(SPlayerController self, FVector locationEnd, FRotator orientationEnd)
         {
-            self.bFindGE = true;
             if (self.SBPawn is not { } pawn || pawn.bWeaponTransit)
             {
                 return;
             }
 
+            self.bFindGE = true;
             pawn.ChangeEnumAction(SBasePawn.SA_PIPE_GRAB);
             pawn.SendZipPAndNormalToServer();
             self.ChangeStateIfPorted(MovementStateNames.s_GrabPipe);
         }
 
         /// <summary>
-        /// The back-to-wall key went down: with the stick near the centre, unarmed and not drawing, a wall behind
-        /// the spy puts his back to it, a wall in front turns him round onto it. True when entered.
+        /// The back-to-wall key went down: an unarmed spy with the stick near the centre takes the wall behind them, or
+        /// turns round onto one in front. True when entered.
         /// </summary>
         [Uc("SBase.SPlayerController.s_PlayerWalkingMario.ProcessWorldInteract", Sha1 = "67e45eb248f964e03fe96dd0d5b3fd4287c96642")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.ProcessWorldInteract", Spec = "spec/movement/back-to-wall.md#entering-s_playerwalkingmarioprocessworldinteract")]
@@ -275,7 +267,7 @@ public partial class SPlayerController
             return true;
         }
 
-        /// <summary>A low ledge in front of the feet: the spy hops by himself (an ordinary jump this frame).</summary>
+        /// <summary>A low ledge in front of the feet: an automatic hop (an ordinary jump this frame).</summary>
         [Uc("SBase.SPlayerController.s_PlayerWalkingMario.AutoFeetLedge", Sha1 = "86f82e9a49eeace9ed4d5edc19668fe32c4cc5f9")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.AutoFeetLedge", Spec = "spec/movement/walking.md#spy-mario-walking-s_playerwalkingmarioplayermove")]
         public virtual void AutoFeetLedge(SPlayerController self)
@@ -288,12 +280,12 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.NarrowLadder", Spec = "spec/movement/walking.md#spy-mario-walking-s_playerwalkingmarioplayermove")]
         public virtual void NarrowLadder(SPlayerController self)
         {
-            self.bFindGE = true;
             if (self.SBPawn is not { } pawn || pawn.bWeaponTransit)
             {
                 return;
             }
 
+            self.bFindGE = true;
             pawn.ChangeEnumAction(SBasePawn.SA_LADDER_GRAB);
             pawn.SendZipPAndNormalToServer();
             self.ChangeStateIfPorted(MovementStateNames.s_GrabLadder);
@@ -303,12 +295,12 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.TopPipe", Spec = "spec/movement/walking.md#spy-mario-walking-s_playerwalkingmarioplayermove")]
         public virtual void TopPipe(SPlayerController self, bool bLeft)
         {
-            self.bFindGE = true;
             if (self.SBPawn is not { } pawn || pawn.bWeaponTransit || self.GetStateTable().Find(MovementStateNames.s_WaitAtTopPipe) is null)
             {
                 return;
             }
 
+            self.bFindGE = true;
             pawn.SendZipPAndNormalToServer();
             pawn.SetInfoForVandamme(pawn.m_geoNormal);
             pawn.ChangeEnumAction(SBasePawn.SA_REPOS);
@@ -320,23 +312,19 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.TopLadder", Spec = "spec/movement/walking.md#spy-mario-walking-s_playerwalkingmarioplayermove")]
         public virtual void TopLadder(SPlayerController self)
         {
-            self.bFindGE = true;
             if (self.SBPawn is not { } pawn || pawn.bWeaponTransit || self.GetStateTable().Find(MovementStateNames.s_WaitAtTopLadder) is null)
             {
                 return;
             }
 
+            self.bFindGE = true;
             pawn.SetInfoForVandamme(pawn.m_geoNormal);
             pawn.SendZipPAndNormalToServer();
             pawn.ChangeEnumAction(SBasePawn.SA_REPOS);
             self.eventChangeState(MovementStateNames.s_WaitAtTopLadder);
         }
 
-        /// <summary>
-        /// A wall hit while walking unarmed: a climbable fence face starts the fence grab. The server copy of a remote
-        /// player, a crouched spy without room to stand, an armed or rolling spy and a weapon transit leave it to the
-        /// native (false).
-        /// </summary>
+        /// <summary>A wall hit while walking unarmed: a climbable fence starts the fence grab.</summary>
         [Uc("SBase.SPlayerController.s_PlayerWalkingMario.NotifyHitWall", Sha1 = "7eaafdfcf5d3b09f9b6ada010b81691d572d4a43")]
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.NotifyHitWall", Spec = "spec/movement/walking.md#spy-mario-walking-s_playerwalkingmarioplayermove")]
         public virtual bool NotifyHitWall(SPlayerController self, FVector HitNormal, Actor? Wall)

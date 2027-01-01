@@ -5,15 +5,11 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController view and pawn rotation: the view (controller) rotation from the turn and look inputs, the
-// limited view of the traversal states, the pawn yaw that follows the stick for the spy (Mario movement) or the view
-// for weapon movement, and the spy's air steering. Written from spec/movement/input-and-rotation.md.
+// View and pawn rotation: look input, the limited traversal views, and the pawn yaw of Mario and weapon movement
+// (spec/movement/input-and-rotation.md).
 public partial class SPlayerController
 {
-    /// <summary>
-    /// The view rotation for this frame: the merc's mouse model or the spy's camera model, with the desired rotation
-    /// and the shot marker kept in step.
-    /// </summary>
+    /// <summary>This frame's view rotation: the merc's mouse model or the spy's camera model.</summary>
     [Uc("SBase.SPlayerController.UpdateRotation", Sha1 = "715ba8d8ef2503e2b5603c5e0962749ee439c367")]
     [PortOf("uc:SBase.SPlayerController:UpdateRotation", Spec = "spec/movement/input-and-rotation.md#view-rotation-updaterotation")]
     public virtual void UpdateRotation(float DeltaTime, float maxPitch)
@@ -39,8 +35,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Mouse view: the desired rotation's yaw and pitch change by int(input x ratio x sensitivity x dt x 50) each
-    /// (truncated separately), pitch clamped to -12000..13000; the view is set to it and it goes to the server.
+    /// Mouse view: turns the desired rotation by the input, each axis truncated separately, pitch within -12000..13000.
+    /// Sent to the server.
     /// </summary>
     [Uc("SBase.SPlayerController.UpdateRotationAttaquant_Mouse", Sha1 = "f964e120acc983da45a832c27c4bed2f5805f215")]
     [PortOf("uc:SBase.SPlayerController:UpdateRotationAttaquant_Mouse", Spec = "spec/movement/input-and-rotation.md#view-rotation-updaterotation")]
@@ -64,8 +60,8 @@ public partial class SPlayerController
     public virtual void UpdateRotationDefenseur_Mouse(float dt) => UpdateRotationAttaquant_Mouse(dt);
 
     /// <summary>
-    /// The spy's camera: armed, the pitch is repelled past 6000 (clamped -12000..15000) and the target snap is
-    /// added; unarmed, the yaw can be inverted and the pitch is clamped -12000..13000.
+    /// The spy's camera. Armed: pitch slows past 6000, within -12000..15000, plus the target snap. Unarmed: pitch
+    /// within -12000..13000 and the yaw can be inverted.
     /// </summary>
     [Uc("SBase.SPlayerController.UpdateCamRotation", Sha1 = "5eaf34d65f3f2ba02e166e58bf468e945e30d9ef")]
     [PortOf("uc:SBase.SPlayerController:UpdateCamRotation", Spec = "spec/movement/input-and-rotation.md#view-rotation-updaterotation")]
@@ -115,9 +111,8 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The view inside a yaw and pitch window around a reference (ledges, pipes, zip lines, back to wall): turned by
-    /// the inputs, clamped when it already lies inside, else brought back toward the window at 50000 x m_dT per
-    /// frame.
+    /// The view inside a yaw and pitch window around a reference (ledges, pipes, zip lines, back to wall). A view
+    /// outside it is brought back at 50000 x m_dT per frame.
     /// </summary>
     [Uc("SBase.SPlayerController.UpdateLimitedRotation", Sha1 = "096190d9871cb52169926786d12088f6e3741dae")]
     [PortOf("uc:SBase.SPlayerController:UpdateLimitedRotation", Spec = "spec/movement/input-and-rotation.md#limited-view-rotation-updatelimitedrotation")]
@@ -126,7 +121,7 @@ public partial class SPlayerController
         Rotation = CalculateLimitedRotation(DeltaTime, fTurnValue, fLookUpValue, minYaw, maxYaw, minPitch, maxPitch, YawRef, PitchRef);
     }
 
-    /// <summary>The limited view calculation without changing the controller, also used to predict pending mouse input.</summary>
+    /// <summary>The limited view without changing the controller. Also predicts pending mouse input.</summary>
     public FRotator CalculateLimitedRotation(float deltaTime, float turnValue, float lookUpValue,
         int minYaw, int maxYaw, int minPitch, int maxPitch, int yawReference, int pitchReference)
     {
@@ -152,8 +147,8 @@ public partial class SPlayerController
     {
         if ((ClampRotation(reference, current, min, max) & 65535) == (current & 65535))
         {
-            // Keep the input's direction across a 16-bit wrap. Reducing wanted first can turn a large mouse
-            // movement past one limit into a jump to the opposite limit.
+            // Keep the input's direction across a 16-bit wrap. Reducing wanted first can turn a large mouse movement
+            // into a jump to the opposite limit.
             long offset = FRotator.NormalizeAxis(current - reference) + (long)wanted - current;
             return (reference + (int)System.Math.Clamp(offset, min, max)) & 65535;
         }
@@ -168,10 +163,7 @@ public partial class SPlayerController
         return ClampRotation(wanted, clamped + reference, -recentre, recentre);
     }
 
-    /// <summary>
-    /// Weapon movement: the acceleration is the stick in the pawn's flattened axes, and the pawn turns to the view
-    /// yaw (pitch and roll kept). The pawn always faces the view.
-    /// </summary>
+    /// <summary>Weapon movement: the pawn faces the view and accelerates along the stick in its own axes.</summary>
     [Uc("SBase.SPlayerController.UpdatePawnRotationWeapon", Sha1 = "b0b3bb3f74fd6105400d0a610fbaca7ebaaddaab")]
     [PortOf("uc:SBase.SPlayerController:UpdatePawnRotationWeapon", Spec = "spec/movement/input-and-rotation.md#pawn-rotation-for-weapon-movement-updatepawnrotationweapon")]
     public virtual FVector UpdatePawnRotationWeapon(float DeltaTime, int Forward, int Strafe)
@@ -190,10 +182,7 @@ public partial class SPlayerController
         return a;
     }
 
-    /// <summary>
-    /// Mario movement: the pawn turns toward the stick direction (controller axes) at a rate set by its horizontal
-    /// speed, and accelerates only along directions in front of it.
-    /// </summary>
+    /// <summary>Mario movement: turns toward the stick at a rate set by the speed. Accelerates only forward.</summary>
     [Uc("SBase.SPlayerController.UpdatePawnRotationMario", Sha1 = "47412c1b9119b7d39d1b2bdd4566d81800effb30")]
     [PortOf("uc:SBase.SPlayerController:UpdatePawnRotationMario", Spec = "spec/movement/input-and-rotation.md#pawn-rotation-for-spy-movement-updatepawnrotationmario")]
     public virtual FVector UpdatePawnRotationMario(float DeltaTime, int Forward, int Strafe, FVector ForcedAcceleration = default)
@@ -250,10 +239,7 @@ public partial class SPlayerController
         return a.SafeNormal() * p;
     }
 
-    /// <summary>
-    /// The spy's air steering: the stick only accelerates along the pawn's facing, fading to nothing as the
-    /// horizontal speed reaches RunningSpeed. The pawn rotation is not changed.
-    /// </summary>
+    /// <summary>The spy's air steering: accelerates along the facing, fading out toward RunningSpeed.</summary>
     [Uc("SBase.SPlayerController.UpdatePawnRotationMarioJump", Sha1 = "2526e5a2706a8902e0e3a11da2b81acb1284cdfb")]
     [PortOf("uc:SBase.SPlayerController:UpdatePawnRotationMarioJump", Spec = "spec/movement/input-and-rotation.md#pawn-rotation-for-spy-jumps-updatepawnrotationmariojump")]
     public virtual FVector UpdatePawnRotationMarioJump(float DeltaTime, int Forward, int Strafe, FVector ForcedAcceleration = default)

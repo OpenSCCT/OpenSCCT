@@ -14,28 +14,28 @@ public enum SessionSource { Internet, Local, Saved }
 /// <summary>What the Play page's large button does with the selected session.</summary>
 public enum SessionAction
 {
-    /// <summary>Nothing helps: another build of the game.</summary>
+    /// <summary>Nothing: this is another build of the game.</summary>
     None,
 
-    /// <summary>Join, on the side the server picks.</summary>
+    /// <summary>Join on the side the server picks.</summary>
     Join,
     JoinSpies,
     JoinMercs,
 
-    /// <summary>Only a spectator's place is left.</summary>
+    /// <summary>Only a spectator's place is free.</summary>
     Watch,
     SignIn,
     GetMaps,
 }
 
-/// <summary>One session as the Play page lists it.</summary>
+/// <summary>A session in the Play page's list.</summary>
 public sealed record SessionItem
 {
     public required string Key { get; init; }
 
     public SessionSource Source { get; init; }
 
-    /// <summary>The id on the session server, or empty: the same session can also answer on the local network.</summary>
+    /// <summary>The id on the session server, or empty. The same session can also answer on the LAN.</summary>
     public string Id { get; init; } = string.Empty;
 
     /// <summary>"ip:port" when the session answers directly, else empty.</summary>
@@ -65,24 +65,21 @@ public sealed record SessionItem
 
     public IReadOnlyList<ServerInfoPlayer> People { get; init; } = [];
 
-    /// <summary>The places of both sides, or null when they are not known (<see cref="MenuSessions.Sides(int,int,IEnumerable{byte})"/>).</summary>
+    /// <summary>Both sides' places, or null (<see cref="MenuSessions.Sides(int,int,IEnumerable{byte})"/>).</summary>
     public (SessionSide Spies, SessionSide Mercs)? Sides => MenuSessions.Sides(Players, MaxPlayers, People.Select(p => p.Team));
 }
 
-/// <summary>What the Play page's filters ask for. Everything off shows every session.</summary>
+/// <summary>The Play page's filters. With all of them off, every session shows.</summary>
 public readonly record struct SessionFilter(SessionSource? Source = null, bool SpyPlace = false, bool MercPlace = false, bool HideFull = false,
     bool NoPassword = false)
 {
     public bool Any => Source is not null || SpyPlace || MercPlace || HideFull || NoPassword;
 }
 
-/// <summary>The Play page's list: which sessions are shown, in which order, and what can be done with one. No Godot dependency.</summary>
+/// <summary>The Play page's list: what shows, its order and what can be done. No Godot types.</summary>
 public static class SessionBoard
 {
-    /// <summary>
-    /// The sessions of <paramref name="filter"/>, one line for each: those this player can enter first, then those with
-    /// somebody in, near before far, a lobby before a round, the fullest, and the name.
-    /// </summary>
+    /// <summary>The filtered sessions: joinable, with players, near, in the lobby, fullest, by name.</summary>
     public static IReadOnlyList<SessionItem> Shown(IEnumerable<SessionItem> sessions, SessionFilter filter)
     {
         ArgumentNullException.ThrowIfNull(sessions);
@@ -103,10 +100,7 @@ public static class SessionBoard
         (!filter.HideFull || session.Block != JoinBlock.Full) &&
         (!filter.NoPassword || !session.Password);
 
-    /// <summary>
-    /// A session can be listed online, answer on the local network and be saved. It is shown once, by the way that reaches
-    /// it most directly.
-    /// </summary>
+    /// <summary>Keeps the most direct entry of a session that is listed, on the LAN and saved.</summary>
     private static List<SessionItem> Once(IEnumerable<SessionItem> sessions)
     {
         var kept = new List<SessionItem>();
@@ -122,10 +116,7 @@ public static class SessionBoard
         return a.Key == b.Key || (a.Id.Length > 0 && a.Id == b.Id) || (a.Address.Length > 0 && a.Address == b.Address);
     }
 
-    /// <summary>
-    /// The large button. It names a side only while that side has the last places in a lobby: with both open the server
-    /// picks, and a round in progress is watched until the next one.
-    /// </summary>
+    /// <summary>What the large button does. Names a side only when all free places are on it.</summary>
     public static SessionAction Action(SessionItem session)
     {
         ArgumentNullException.ThrowIfNull(session);

@@ -8,9 +8,8 @@ using OpenScctGame.Options;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// The Bot profiles page (an OpenSCCT addition, docs/MENUS.md): the player's saved bots, to make, change, share and
-/// delete. It opens over the main menu, without any session, and over Customize bots, where a profile can be used for the
-/// selected bot. Nothing changes until Save profiles.
+/// The Bot profiles page (OpenSCCT's own, docs/MENUS.md): the player's saved bots. It opens over the main menu, or over
+/// Customize bots to use a profile for the selected bot. Nothing changes until Save profiles.
 /// </summary>
 public partial class BotLibraryPanel : BotDialog
 {
@@ -32,10 +31,10 @@ public partial class BotLibraryPanel : BotDialog
 
     public Action<SavedBotProfile>? Used { get; init; }
 
-    /// <summary>Called after the library was saved.</summary>
+    /// <summary>Called after the library is saved.</summary>
     public Action? Saved { get; init; }
 
-    /// <summary>The page over a menu, without a session.</summary>
+    /// <summary>Opens the page over a menu, without a session.</summary>
     public static void Open(Node over)
     {
         ArgumentNullException.ThrowIfNull(over);
@@ -65,7 +64,7 @@ public partial class BotLibraryPanel : BotDialog
         Tell(_titleProblem, null);
     }
 
-    /// <summary>A new profile is named first: its name field takes the focus with the text selected.</summary>
+    /// <summary>Adds a profile and focuses its name field with the text selected.</summary>
     private void New(byte team) => Make(() => Model.New(team));
 
     private void Duplicate() => Make(Model.Duplicate);

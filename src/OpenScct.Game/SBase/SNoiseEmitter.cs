@@ -9,7 +9,7 @@ namespace OpenScct.Game.SBase;
 
 /// <summary>
 /// SBase.SNoiseEmitter: the placed alarm snare (spec/equipment/alarm-snare.md rules 5 to 10). Every machine makes its
-/// own fake footsteps, breaths and merc sound arrows; the server sets off the alarms of nearby security devices.
+/// own fake footsteps and breaths. The server sets off the alarms of nearby devices.
 /// </summary>
 public partial class SNoiseEmitter
 {
@@ -41,10 +41,7 @@ public partial class SNoiseEmitter
         }
     }
 
-    /// <summary>
-    /// Security devices within fMaxDistToJam in sight of the snare (lasers with a beam, cameras, volumetric sensors):
-    /// the first alarm bound to each one goes off as if a spy were seen.
-    /// </summary>
+    /// <summary>Sets off the first alarm of each security device in reach, as if it saw a spy.</summary>
     [Uc("SBase.SNoiseEmitter.FakeAlarms", Sha1 = "567ba5adc82f1218c2b416c98c3308ba5a8d139f")]
     [PortOf("uc:SBase.SNoiseEmitter:FakeAlarms", Spec = "spec/equipment/alarm-snare.md#rules")]
     public void FakeAlarms()
@@ -90,7 +87,7 @@ public partial class SNoiseEmitter
         return null;
     }
 
-    /// <summary>A merc (or anyone not a spy) playing on this machine gets a flickering sound arrow at the snare.</summary>
+    /// <summary>Anyone but a spy playing on this machine gets a flickering sound arrow at the snare.</summary>
     [Uc("SBase.SNoiseEmitter.Tick", Sha1 = "b73cca961b8421d132c2b1c05171905ac1f7a4bf")]
     [PortOf("uc:SBase.SNoiseEmitter:Tick", Spec = "spec/equipment/alarm-snare.md#rules")]
     protected override void Tick(float DeltaTime)
@@ -109,10 +106,7 @@ public partial class SNoiseEmitter
         base.Tick(DeltaTime);
     }
 
-    /// <summary>
-    /// Off a dedicated server: a breath or a footstep and its noise, the next one 40 / fSpeed seconds later. On the
-    /// authority: the alarms again once the last one has run out, for the first iHackFakeDuration seconds.
-    /// </summary>
+    /// <summary>Plays a breath or a footstep. The authority repeats the alarms for iHackFakeDuration seconds.</summary>
     [Uc("SBase.SNoiseEmitter.Timer", Sha1 = "c0dee49609ee50800ac62b9fb262c9d078707173")]
     [PortOf("uc:SBase.SNoiseEmitter:Timer", Spec = "spec/equipment/alarm-snare.md#rules")]
     protected override void Timer()
@@ -143,7 +137,7 @@ public partial class SNoiseEmitter
         }
     }
 
-    /// <summary>The owner's "noise emitter off" text, where his HUD is on this machine.</summary>
+    /// <summary>The owner's "noise emitter off" text, where their HUD is on this machine.</summary>
     [Uc("SBase.SNoiseEmitter.Destroyed", Sha1 = "4e946016429707177e42fef945a67b593d005ce4")]
     [PortOf("uc:SBase.SNoiseEmitter:Destroyed", Spec = "spec/equipment/alarm-snare.md#rules")]
     protected override void Destroyed()

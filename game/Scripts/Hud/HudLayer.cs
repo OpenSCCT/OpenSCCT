@@ -8,23 +8,16 @@ using OpenScctGame.Hud.Magma;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>Something drawn over the HUD in its font and atlas (the chat line).</summary>
+/// <summary>Something drawn over the HUD with its font and atlas, such as the chat.</summary>
 public interface IHudOverlay
 {
     void Draw(MagmaDrawList into, Vector2 screen, WhiteRegion white);
 }
 
 /// <summary>
-/// The in-game HUD: a CanvasLayer that draws the Magma pages of the local player each frame. The play client adds it
-/// with <see cref="Attach"/>, gives it a projector for the spy's objective markers and connects it to the client
-/// session so the server's messages and chat reach it:
-/// <code>
-/// HudLayer? hud = HudLayer.Attach(this, () => localController, out string? error);
-/// if (hud is not null) { hud.Projector = WorldToScreen; hud.Connect(session.Client); }
-/// </code>
-/// The spy page (P_HudATT), the merc page (P_HudDEF) or the spectator page (P_SpectatorMode) is chosen each frame (a
-/// registered <see cref="IHudPageOverride"/> can replace it); the spy's interaction list (P_InterATT) and canvas
-/// markers draw over it, then the console lines and the screen-effect washes.
+/// The in-game HUD. Each frame it picks the spy page (P_HudATT), the merc page (P_HudDEF), the spectator page
+/// (P_SpectatorMode) or an <see cref="IHudPageOverride"/>. Then it adds markers, prompts, console lines and screen
+/// effects. Add it with <see cref="Attach"/>, set <see cref="Projector"/> and call <see cref="Connect"/>.
 /// </summary>
 public partial class HudLayer : CanvasLayer
 {
@@ -43,10 +36,10 @@ public partial class HudLayer : CanvasLayer
     private Func<SPlayerController?>? _controller;
     private WhiteRegion? _white;
 
-    /// <summary>The overall HUD colour (the hud_colour setting), applied to the finished frame.</summary>
+    /// <summary>Recolours the finished frame (the hud_colour setting).</summary>
     public HudTintFilter Tint { get; } = new();
 
-    /// <summary>Text size, backings and flash colour of the Accessibility page, applied to the finished frame.</summary>
+    /// <summary>Applies the Accessibility page to the finished frame.</summary>
     public HudAccessibilityFilter Accessibility { get; } = new();
 
     public HudCaptions Captions { get; } = new();
@@ -74,92 +67,79 @@ public partial class HudLayer : CanvasLayer
 
     public SpectatorHudPage? Spectator { get; private set; }
 
-    /// <summary>The end banner (P_EndGame) opened when the local controller entered GameEnded, else null.</summary>
+    /// <summary>The end banner (P_EndGame) once the local controller is in GameEnded, else null.</summary>
     public EndGamePage? EndGame { get; private set; }
 
     public InteractionPage? Interaction { get; private set; }
 
-    /// <summary>The player keeps the interaction prompt on for this side (Options, HUD areas).</summary>
+    /// <summary>Whether the interaction prompt is on for this side (Options, HUD areas).</summary>
     private bool ShowsInteractionPrompt(HudSide side) =>
         Options.Layout.For(side == HudSide.Merc).GetValueOrDefault("Speak") is not { Visible: false };
 
-    /// <summary>The binocular pages that replace the player pages in the binocular views.</summary>
     public HudBinocularPages? Binoculars { get; private set; }
 
-    /// <summary>The gadget views: sticky cam and camera network pages, gadget menus, gas mask, heart sensor.</summary>
+    /// <summary>The gadget views: sticky cam, camera network, gadget menus, gas mask, heart sensor.</summary>
     public OpenScctGame.Hud.Gadgets.GadgetHudViews? GadgetViews { get; private set; }
 
     public HudMarkers Markers { get; } = new();
     public HudTeammateNames TeammateNames { get; } = new();
 
-    /// <summary>The local merc's shock protection; shared by the ordinary, scope and camera-network HUDs.</summary>
+    /// <summary>The local merc's shock protection, shown on every merc page.</summary>
     public HudShockImmunity ShockImmunity { get; } = new();
 
-    /// <summary>The merc's motion tracking brackets (HudMotionTracking.cs), drawn after the markers.</summary>
+    /// <summary>The merc's motion tracking, drawn after the markers.</summary>
     public HudMotionTracking Motion { get; } = new();
 
-    /// <summary>The HUD's own effect state (screen-effect slots, damage feedback, foam, flash, shutdown).</summary>
     public HudEffects Effects { get; } = new();
 
-    /// <summary>The console lines (chat and TeamMessage texts).</summary>
     public HudConsole Console { get; } = new();
 
-    /// <summary>Recent match activity, shared by every player and spectator HUD page.</summary>
+    /// <summary>Recent match events, shown on every page.</summary>
     public HudActivityFeed Activity { get; } = new();
 
     public HudActivityFeedDrawer ActivityDrawer { get; } = new();
 
-    /// <summary>The server calls and chat lines for the HUD (<see cref="Connect"/>).</summary>
+    /// <summary>Receives the server's HUD calls and chat lines (<see cref="Connect"/>).</summary>
     public HudReceiver Receiver { get; }
 
-    /// <summary>
-    /// The merc's scope aim point at the drawn moment between ticks (<see cref="HudBinocularAim"/>), or null to project
-    /// the last tick's aim point.
-    /// </summary>
+    /// <summary>The scope's aim point between ticks (<see cref="HudBinocularAim"/>). Null uses the last tick.</summary>
     public Func<FVector?>? DrawnAimLocation { get; set; }
 
-    /// <summary>
-    /// The level time at the drawn moment between ticks (the play scene's <c>DrawnTime</c>), or null to use the last
-    /// tick's: the screen effects' fades and the pages' time move every frame, as the original's per-frame HUD.
-    /// </summary>
+    /// <summary>The level time between ticks, which keeps fades smooth. Null uses the last tick's.</summary>
     public Func<float>? DrawnTime { get; set; }
 
-    /// <summary>The time the screen effects were last updated to (the frame-rate smoke reads it).</summary>
+    /// <summary>The time of the last effects update, for the frame-rate smoke.</summary>
     public float EffectsTime { get; private set; }
 
-    /// <summary>World point (uu) to screen pixels for the objective markers; null when behind the camera.</summary>
+    /// <summary>Projects a world point (uu) to screen pixels. Null behind the camera.</summary>
     public Func<FVector, Vector2?>? Projector
     {
         get => Markers.Projector;
         set => Markers.Projector = value;
     }
 
-    /// <summary>The local controller the HUD shows (also what the effects and the message driver follow).</summary>
     public Func<SPlayerController?>? Controller
     {
         get => _controller;
         set => _controller = value;
     }
 
-    /// <summary>The page drawn last frame, or null when there was no local player.</summary>
+    /// <summary>The page drawn last frame, or null without a local player.</summary>
     public HudPage? ActivePage { get; private set; }
 
-    /// <summary>Draws for this screen size instead of the viewport's (headless checks).</summary>
+    /// <summary>Replaces the viewport's size, for headless checks.</summary>
     public Vector2? ScreenSize { get; set; }
 
-    /// <summary>The screen size the last frame was laid out for (pixels).</summary>
+    /// <summary>The screen size of the last frame, in pixels.</summary>
     public Vector2 DrawnScreen { get; private set; }
 
-    /// <summary>Every item drawn last frame: the page, the interaction list, the markers, the console, the washes.</summary>
+    /// <summary>Everything drawn last frame.</summary>
     public IReadOnlyList<MagmaDrawItem> Items => _items;
 
-    /// <summary>The screen-effect washes drawn last frame.</summary>
+    /// <summary>The screen effects drawn last frame.</summary>
     public MagmaDrawList SfxDrawList => _sfxList;
 
-    /// <summary>
-    /// Adds a HUD under <paramref name="parent"/> reading the controller <paramref name="controller"/> returns.
-    /// Returns null with the reason when the UI content is missing (the game runs without a HUD then).
-    /// </summary>
+    /// <summary>Adds a HUD under <paramref name="parent"/>. Null with the reason without UI content.</summary>
     public static HudLayer? Attach(Node parent, Func<SPlayerController?> controller, out string? error, string? contentRoot = null)
     {
         ArgumentNullException.ThrowIfNull(parent);
@@ -177,7 +157,7 @@ public partial class HudLayer : CanvasLayer
         return layer;
     }
 
-    /// <summary>A HUD with no source yet, or null with the reason when the UI content is missing.</summary>
+    /// <summary>A HUD without a source, or null with the reason without UI content.</summary>
     public static HudLayer? Create(out string? error, string? contentRoot = null)
     {
         HudAssets? assets = HudAssets.TryLoad(contentRoot, out error);
@@ -214,14 +194,14 @@ public partial class HudLayer : CanvasLayer
         AddChild(_canvas);
     }
 
-    /// <summary>Connects the HUD to the client session: the server's HUD calls and the chat lines.</summary>
+    /// <summary>Connects the HUD to the server's HUD calls and the chat.</summary>
     public void Connect(ClientSession client)
     {
         ArgumentNullException.ThrowIfNull(client);
         Receiver.Connect(client);
     }
 
-    /// <summary>Adds a driver for areas another module owns (gadget overlays) to the player pages.</summary>
+    /// <summary>Adds a driver for areas of another module to the player pages.</summary>
     public void AddDriver(IHudAreaDriver driver)
     {
         ArgumentNullException.ThrowIfNull(driver);
@@ -232,39 +212,36 @@ public partial class HudLayer : CanvasLayer
         }
     }
 
-    /// <summary>Adds something drawn over the HUD (the chat line).</summary>
+    /// <summary>Adds something drawn over the HUD.</summary>
     public void AddOverlay(IHudOverlay overlay)
     {
         ArgumentNullException.ThrowIfNull(overlay);
         _overlays.Add(overlay);
     }
 
-    /// <summary>Adds a page that replaces the player page while it is active (binoculars, sticky cam, camera network).</summary>
+    /// <summary>Adds a page that replaces the player page while it is active.</summary>
     public void AddPageOverride(IHudPageOverride page)
     {
         ArgumentNullException.ThrowIfNull(page);
         _overrides.Add(page);
     }
 
-    /// <summary>Enables the player's configured FPS and frame-time readout.</summary>
+    /// <summary>Shows the frame-rate readout.</summary>
     public bool ShowFps { get; set; }
 
     /// <summary>The frame-rate readout.</summary>
     public HudFps Fps { get; } = new();
 
-    /// <summary>Enables the player's configured network readout (rl:net.stats).</summary>
+    /// <summary>Shows the network readout (rl:net.stats).</summary>
     public bool ShowNet { get; set; }
 
-    /// <summary>The network readout; its <see cref="HudNet.Source"/> is set by the play scene.</summary>
+    /// <summary>The network readout. The play scene sets its <see cref="HudNet.Source"/>.</summary>
     public HudNet Net { get; } = new();
 
-    /// <summary>The location readout above the radar (rl:qol.location, show_location).</summary>
+    /// <summary>Shows the location above the radar (rl:qol.location, show_location).</summary>
     public bool ShowLocation { get; set; } = true;
 
-    /// <summary>
-    /// Match events as the original writes them (the page's message lines) instead of in the event feed. Switching
-    /// empties the feed; lines already written run out on their own.
-    /// </summary>
+    /// <summary>Shows match events as the original's message lines instead of in the feed.</summary>
     public bool ClassicEvents
     {
         get => _classicEvents;
@@ -277,22 +254,17 @@ public partial class HudLayer : CanvasLayer
 
     private bool _classicEvents;
 
-    /// <summary>The icons over objectives and alarms (<see cref="Markers"/>), a player's choice on top of Enhanced Reality.</summary>
+    /// <summary>Shows objective and alarm icons (<see cref="Markers"/>) while Enhanced Reality is on.</summary>
     public bool ShowObjectiveMarkers { get; set; } = true;
 
-    /// <summary>The marks of the team's pings, which <see cref="TeamPingHud"/> draws.</summary>
+    /// <summary>Shows the team's pings (<see cref="TeamPingHud"/>).</summary>
     public bool ShowTeamPings { get; set; } = true;
 
-    /// <summary>The location readout.</summary>
     public HudLocation Location { get; } = new();
 
-    /// <summary>The folder name of the map in play, which <see cref="LocationNames"/> looks its place names up by.</summary>
     public Func<string?>? MapName { get; set; }
 
-    /// <summary>
-    /// The profile's bInFeet: the HUD's distances in feet instead of metres (SHud.HudUnit). A change applies to the
-    /// HUD in use at once, as SPlayerProfile.SetUnit does.
-    /// </summary>
+    /// <summary>The profile's bInFeet: distances in feet (SHud.HudUnit). Applies at once.</summary>
     public bool DistanceInFeet
     {
         get => _feet;
@@ -310,8 +282,8 @@ public partial class HudLayer : CanvasLayer
     public override void _ExitTree() => Receiver.Disconnect();
 
     /// <summary>
-    /// SHud.PostRender's spectator branch: while the player spectates a pawn (and the machine is not a dedicated
-    /// server) the alarm list, its sound and the gameplay object markers are emptied every frame.
+    /// SHud.PostRender's spectator branch: empties the alarm list and the object markers while the player spectates a
+    /// pawn. Not on a dedicated server.
     /// </summary>
     [OpenScct.Provenance.PortOf("uc:SBase.SHud:PostRender", Spec = "spec/hud/counters-and-prompts.md#rules")]
     private static void SpectatorClearsAlarms(SPlayerController pc, SHud hud)
@@ -322,7 +294,7 @@ public partial class HudLayer : CanvasLayer
         }
     }
 
-    /// <summary>One HUD frame: effects and message driver, snapshot, pages, then the draw.</summary>
+    /// <summary>Updates and draws one HUD frame.</summary>
     public void Step(float dt)
     {
         if (Spy is null || Merc is null || Interaction is null)
@@ -331,8 +303,8 @@ public partial class HudLayer : CanvasLayer
         }
 
         SPlayerController? pc = _controller?.Invoke() is { bDeleteMe: false } c ? c : null;
-        // ReceiveLocalizedMessage may arrive before the first frame discovers its controller. Bind at
-        // ingestion too, and do not treat that initial missing controller as a session departure.
+        // A message can arrive before the first frame. Bind here too. No controller yet does not mean the session
+        // ended.
         if (pc is not null || _lastController is not null)
         {
             Activity.Bind(pc, pc?.Level.TimeSeconds ?? 0f);
@@ -363,7 +335,7 @@ public partial class HudLayer : CanvasLayer
                 SpectatorClearsAlarms(pc, shud);
             }
 
-            // The merc's aim point (SHud.SpotReticule) before the snapshot reads it (spec/hud/merc-reticle.md rule 3).
+            // Before the snapshot reads the merc's aim point (spec/hud/merc-reticle.md rule 3).
             _mercAimRan = HudMercAim.Update(pc, ScreenSize ?? GetViewport()?.GetVisibleRect().Size ?? new Vector2(MagmaRenderer.PageWidth, MagmaRenderer.PageHeight));
         }
         else
@@ -371,8 +343,7 @@ public partial class HudLayer : CanvasLayer
             _mercAimRan = false;
         }
 
-        // A hidden CanvasLayer still receives _Process. Keep timed effects and incoming messages above alive, but
-        // leave the draw lists alone until it is shown again (the original's bHideHUD path likewise omits them).
+        // A hidden layer still runs. Keep effects and messages going but draw nothing, like the original's bHideHUD.
         if (!Visible)
         {
             return;
@@ -386,9 +357,8 @@ public partial class HudLayer : CanvasLayer
             d.Read(pc, Snapshot);
         }
 
-        // SpawnMagmaHud opens the side's page once the player is ready (PlayerAreReady): its PRI has a team, or it only
-        // spectates. Before that the client shows no HUD (the first frames of an online round showed the spy page with
-        // 0 lives over the view before the pawn was possessed).
+        // SpawnMagmaHud opens the page once the PRI has a team or only spectates. Until then show nothing, or an online
+        // round starts with the spy page and 0 lives.
         if (pc is not null && !MagmaHudOpen(pc))
         {
             Snapshot.Valid = false;
@@ -446,7 +416,7 @@ public partial class HudLayer : CanvasLayer
             Markers.DrawList.Clear();
         }
 
-        // The laser's target name: the merc HUD's aim point helper past its gates, or the camera network's HUD state.
+        // The laser's target name shows on the merc page and in the camera network.
         bool mercPage = playerPage && Snapshot.Side == HudSide.Merc;
         bool mercShutdown = ReferenceEquals(page, Merc) && Merc!.ShuttingDown;
         bool camNetwork = IsCamNetworkPage(page);
@@ -459,8 +429,8 @@ public partial class HudLayer : CanvasLayer
         TeammateNames.Draw(playerPage && Snapshot.Valid && !Snapshot.HideHud && !mercShutdown ? pc : null, Projector, screen);
         if (Snapshot.RespawnWeapon is { } weapon && !Snapshot.HideHud && Assets?.TextureSize(HudRespawnWeaponDrawer.Package, HudRespawnWeaponDrawer.Atlas) is { } atlas)
         {
-            // BeginRespawnWeaponPick names the key bound to Use: here the bUsing button's key.
-            HudRespawnWeapon shown = Options.KeyName?.Invoke("bUsing") is { Length: > 0 } key ? weapon with { Key = key } : weapon;
+            // BeginRespawnWeaponPick names the key bound to Use.
+            HudRespawnWeapon shown = Options.InputName("bUsing") is { Length: > 0 } key ? weapon with { Key = key } : weapon;
             HudRespawnWeaponDrawer.Draw(_canvasList, screen, shown, new Vector2(atlas.X, atlas.Y));
         }
 
@@ -471,7 +441,7 @@ public partial class HudLayer : CanvasLayer
             Effects.Sfx.Draw(_sfxList, screen, white, Snapshot.SleepingText, Snapshot.SleepSeconds);
         }
 
-        // GameEnded.BeginState opens P_EndGame on top of the HUD at once (spec/game/end-of-round.md rule 17).
+        // GameEnded.BeginState opens P_EndGame over the HUD at once (spec/game/end-of-round.md rule 17).
         if (pc is { bGameEnded: true } && Assets is { } endAssets && endAssets.Hud.Pages.ContainsKey(EndGamePage.PageName))
         {
             EndGame ??= new EndGamePage(endAssets);
@@ -513,7 +483,7 @@ public partial class HudLayer : CanvasLayer
             }
         }
 
-        // Build the performance readouts first so the activity lane can reserve their actual bounds.
+        // The performance readouts come first, because the activity feed avoids them.
         Fps.Add(dt);
         Fps.Draw(screen, ShowFps, editorLayout.GetValueOrDefault("Fps"));
         Net.FpsBounds = Fps.Bounds;
@@ -527,14 +497,14 @@ public partial class HudLayer : CanvasLayer
         _items.Clear();
         if (Snapshot.Valid)
         {
-            // Hide only the camera feed; keep the original camera frame, controls and readouts above it.
+            // Hide only the camera picture. Its frame, controls and readouts stay on top.
             if (disabledFeed is not null) _items.Add(disabledFeed);
-            // Keep the immunity readout below the page's gas-mask, shock, foam and flash layers.
+            // Below the page's gas mask, shock, foam and flash layers.
             _items.AddRange(ShockImmunity.DrawList.Items);
             bool activityDrawn = false;
             foreach (MagmaDrawItem item in page.DrawList.Items)
             {
-                // The merc's white-out is part of the Magma page, not the later canvas washes.
+                // The merc's white-out is part of the page, not of the effects drawn later.
                 if (!activityDrawn && item.Path.StartsWith("Flash/", StringComparison.Ordinal))
                 {
                     _items.AddRange(ActivityDrawer.DrawList.Items);
@@ -571,9 +541,8 @@ public partial class HudLayer : CanvasLayer
     }
 
     /// <summary>
-    /// The HUD side of <c>SHud.PostNetBeginPlay</c> for a new SHud: Enhanced Reality on (level 1), the distance unit
-    /// of the profile's bInFeet (HudUnit; <see cref="DistanceInFeet"/> from the settings), and the connected players
-    /// list as the settings keep it (the original starts it off; Reloaded remembers it).
+    /// The HUD's part of <c>SHud.PostNetBeginPlay</c>: Enhanced Reality on (level 1), the distance unit from the
+    /// settings and the connected players list hidden.
     /// </summary>
     [OpenScct.Provenance.Uc("SBase.SHud.PostNetBeginPlay", Sha1 = "8a024f36ed1c77b91eca0c49848710adb3540a12")]
     private void HudBegin(SHud hud)
@@ -584,19 +553,18 @@ public partial class HudLayer : CanvasLayer
     }
 
     /// <summary>
-    /// SPlayerController.SpawnMagmaHud's condition on the player's machine: called from PlayerAreReady, it opens the
-    /// spectator page for a pure spectator, else the spy or merc page by PRI.Team.TeamIndex, so a PRI without a team
-    /// yet has no page.
+    /// SPlayerController.SpawnMagmaHud's condition: a pure spectator gets the spectator page, others their team's.
+    /// Without a team yet there is no page.
     /// </summary>
     [OpenScct.Provenance.Uc("SBase.SPlayerController.SpawnMagmaHud", Sha1 = "c9df8bea76411484296edf8ca5f1ca80cc48b894")]
     [OpenScct.Provenance.Provenance(OpenScct.Provenance.ProvenanceKind.Decoded, "SPlayerController.PlayerAreReady calls SpawnMagmaHud; it reads PRI.bOnlySpectator and PRI.Team.TeamIndex")]
     public static bool MagmaHudOpen(SPlayerController pc) =>
         pc?.PlayerReplicationInfo is { } pri && (pri.bOnlySpectator || pri.Team is not null);
 
-    /// <summary>The camera network's page (P_CamNetWork), whose HUD state draws the motion tracking too.</summary>
+    /// <summary>Whether this is the camera network's page, which also draws motion tracking.</summary>
     private bool IsCamNetworkPage(HudPage page) => ReferenceEquals(page, GadgetViews?.CamNetwork);
 
-    /// <summary>The page manager: an active override, else the spectator page while spectating, else the side's page.</summary>
+    /// <summary>Picks the page: an active override, the spectator page, else the side's.</summary>
     private HudPage ChoosePage(SPlayerController? pc)
     {
         foreach (IHudPageOverride o in _overrides)

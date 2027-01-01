@@ -7,7 +7,7 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>A host's map playlist while it is edited (docs/MENUS.md, "Map playlist"), without Godot so it is tested alone.</summary>
+/// <summary>A host's playlist while it is edited (docs/MENUS.md, "Map playlist"). No Godot types.</summary>
 public sealed class PlaylistEditModel(HostPlaylist start, Func<string, bool> installed, Func<string, IReadOnlyList<EGameMode>> modes)
 {
     private readonly HostPlaylist _start = start;
@@ -25,15 +25,15 @@ public sealed class PlaylistEditModel(HostPlaylist start, Func<string, bool> ins
 
     public bool IsInstalled(PlaylistEntry entry) => installed(entry.Map);
 
-    /// <summary>What an entry can be played in. A map this PC does not have keeps the mode it came with.</summary>
+    /// <summary>The modes an entry can have. A map this PC lacks keeps its saved mode.</summary>
     public IReadOnlyList<EGameMode> Modes(PlaylistEntry entry) => installed(entry.Map) ? modes(entry.Map) : [entry.Mode];
 
     public void Select(int at) => Set(Playlist, at);
 
-    /// <summary>Adds a map at the end, in <paramref name="wanted"/> or its first mode when it lacks that. The first map switches the playlist on.</summary>
+    /// <summary>Adds a map, in <paramref name="wanted"/> or its first mode. The first turns the playlist on.</summary>
     public bool Add(string map, EGameMode wanted) => Add([(map, wanted)]) > 0;
 
-    /// <summary>Adds a ready-made playlist's maps. Returns how many: the list may be full.</summary>
+    /// <summary>Adds a ready-made playlist's maps. Returns how many were added, because the list may be full.</summary>
     public int Add(MapPlaylist list)
     {
         ArgumentNullException.ThrowIfNull(list);

@@ -10,7 +10,7 @@ public partial class STeamAttaquant
 
     public byte AdditionalGadgets = AllAdditionalGadgets;
 
-    /// <summary>OpenSCCT: seconds a full knock-out lasts for either side (Alternate Mode), replicated to every client.</summary>
+    /// <summary>OpenSCCT: seconds a full knock-out lasts for either side (Alternate Mode). Replicated.</summary>
     public byte KnockoutSeconds = USPersistentData.DefaultKnockoutSeconds;
 
     /// <summary>OpenSCCT: a spy's grab knocks out and never kills (Alternate Mode).</summary>
@@ -22,7 +22,7 @@ public partial class STeamAttaquant
     /// <summary>OpenSCCT: spies cannot use the cloak (Alternate Mode).</summary>
     public bool CloakDisabled;
 
-    /// <summary>OpenSCCT: spies hack from a distance as in Double Agent (Alternate Mode, <see cref="Objectives.RemoteHacking"/>).</summary>
+    /// <summary>OpenSCCT: spies hack from a distance (<see cref="Objectives.RemoteHacking"/>).</summary>
     public bool RemoteHacking;
 
     /// <summary>Takes the host's added rules.</summary>

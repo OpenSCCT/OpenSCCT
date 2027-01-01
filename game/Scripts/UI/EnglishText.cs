@@ -6,15 +6,12 @@ using System.Text;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// English text, in our own words, for what the original shows from French names: the commands of the key layouts
-/// (the stock Default_kbd_0/1.ini bind W to <c>AliasHaut</c>, A to <c>AliasGauche</c>, E to <c>FireMode |
-/// GadTorcheSwitch</c>...) when GUI.int has no row for a binding, and Magma widgets whose page text is French with no
-/// Magma.int entry to replace it. The game's own English (GUI.int, Magma.int) comes first; this table only fills gaps.
-/// No Godot types: the logic tests check it.
+/// English for the original's French names: key commands without a GUI.int row (<c>AliasHaut</c>) and Magma widgets
+/// Magma.int does not translate. The game's own English comes first. No Godot types.
 /// </summary>
 public static class EnglishText
 {
-    /// <summary>English names of exec commands and input aliases, by the whole command (with its argument) or its name.</summary>
+    /// <summary>English names of exec commands and input aliases, by the whole command or by its name.</summary>
     public static readonly IReadOnlyDictionary<string, string> Commands = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["AliasHaut"] = "Move forward",
@@ -78,10 +75,7 @@ public static class EnglishText
         ["ShowMenu"] = "Menu",
     };
 
-    /// <summary>
-    /// Magma text widgets whose page text is French and that Magma.int does not replace, by area and widget: an
-    /// invisible test button and the placeholders of the four-way inventory.
-    /// </summary>
+    /// <summary>Magma text widgets with French text that Magma.int does not replace, by area and widget.</summary>
     public static readonly IReadOnlyDictionary<(string Area, string Widget), string> MagmaWidgets =
         new Dictionary<(string Area, string Widget), string>(new AreaWidgetComparer())
         {
@@ -93,10 +87,7 @@ public static class EnglishText
             [("A_InventaireComplet", "TDroite")] = "_Gadget name",
         };
 
-    /// <summary>
-    /// The text a Magma text widget shows before the page code sets it: Magma.int's entry for [area] widget when there
-    /// is one (the game's localisation), else this table's English, else the text the page was saved with.
-    /// </summary>
+    /// <summary>A Magma widget's first text: Magma.int's entry, else this table's, else the page's own.</summary>
     public static string ResolveMagma(string area, string widget, string pageText, Func<string, string, string?>? magmaInt) =>
         magmaInt?.Invoke(area, widget) ?? MagmaWidget(area, widget) ?? pageText;
 
@@ -104,10 +95,7 @@ public static class EnglishText
     public static string? MagmaWidget(string area, string widget) =>
         MagmaWidgets.TryGetValue((area, widget), out string? text) ? text : null;
 
-    /// <summary>
-    /// The English name of one command of a binding (<c>SelectGadget 1</c>, <c>AliasHaut</c>): the table by the whole
-    /// command, then by its name with the argument after it, else the name's words (<c>ShowMenu</c> reads "Show menu").
-    /// </summary>
+    /// <summary>A command's English name. Unknown ones are split: <c>ShowMenu</c> gives "Show menu".</summary>
     public static string Command(string command)
     {
         ArgumentNullException.ThrowIfNull(command);

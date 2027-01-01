@@ -6,8 +6,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_WaitAtTopPipe: the spy is repositioned to the top of a flush pipe before
-// climbing down onto it. Written from spec/movement/pipe-vertical.md (Getting on from the top).
+// State s_WaitAtTopPipe: repositions the spy to the top of a flush pipe (spec/movement/pipe-vertical.md, Getting on
+// from the top).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_WaitAtTopPipe")]

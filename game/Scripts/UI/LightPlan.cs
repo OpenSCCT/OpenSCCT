@@ -7,10 +7,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// A map's plan in the "In the light" look, as large as its room allows. The original's plans are drawn in greens, which
-/// only mean spies in this look, so such a picture is shown in the page's own tones. Any other picture keeps its colours.
-/// </summary>
+/// <summary>A map's plan, "In the light". Recolours the green plans, because green means spies here.</summary>
 public partial class LightPlan : Control
 {
     private const string ToneShader = """
@@ -35,7 +32,7 @@ public partial class LightPlan : Control
 
     public LightPlan() : this("Plan", string.Empty, null) { }
 
-    /// <param name="nothing">What the page says without a picture.</param>
+    /// <param name="nothing">The text shown without a picture.</param>
     /// <param name="marks">Drawn exactly over the picture.</param>
     public LightPlan(string name, string nothing, Control? marks)
     {
@@ -62,7 +59,7 @@ public partial class LightPlan : Control
         Resized += Place;
     }
 
-    /// <summary>The picture is one of the original's green plans, shown in the page's tones.</summary>
+    /// <summary>Whether the picture is one of the original's green plans, recoloured.</summary>
     public bool Toned => _picture.Material is not null;
 
     public Texture2D? Picture
@@ -114,7 +111,7 @@ public partial class LightPlan : Control
         return green >= across * across * 0.98f;
     }
 
-    /// <summary>A place's number, centred on <paramref name="at"/>.</summary>
+    /// <summary>Draws a place's number centred on <paramref name="at"/>.</summary>
     public static void DrawNumber(CanvasItem on, Vector2 at, int number, int size)
     {
         ArgumentNullException.ThrowIfNull(on);
@@ -127,7 +124,7 @@ public partial class LightPlan : Control
     }
 }
 
-/// <summary>The names of a map's numbered places, one to a line.</summary>
+/// <summary>The names of a map's numbered places, one per line.</summary>
 public partial class LightLegend : VBoxContainer
 {
     private readonly List<Label> _labels = [];
@@ -172,7 +169,7 @@ public partial class LightLegend : VBoxContainer
     [GeneratedRegex(@"^(\d+)\s*[.:)]\s*(.+)$")]
     private static partial Regex Numbered();
 
-    /// <summary>The legend's lines: "1. TECH ROOM" is place 1, "Tech room". The maps write them in several ways.</summary>
+    /// <summary>Splits the legend's lines: "1. TECH ROOM" is place 1, "Tech room". Map formats vary.</summary>
     public static IReadOnlyList<(string Number, string Place)> Lines(string? legend)
     {
         var lines = new List<(string, string)>();
@@ -185,7 +182,7 @@ public partial class LightLegend : VBoxContainer
         return lines;
     }
 
-    /// <summary>A name written in capitals, in ordinary letters. A letter on its own ("Building A") stays large.</summary>
+    /// <summary>Changes a name in capitals to sentence case. A single letter ("Building A") stays a capital.</summary>
     private static string Calm(string text)
     {
         if (text.Any(char.IsLower)) return text;
@@ -203,10 +200,7 @@ public partial class LightLegend : VBoxContainer
     }
 }
 
-/// <summary>
-/// The frame of a page that is read more than used (Briefing, Strategic map): a heading over the content, a panel at the
-/// side that ends in Close, and the keys along the bottom.
-/// </summary>
+/// <summary>The frame of a reading page: heading, content, a side panel that ends in Close, keys.</summary>
 public sealed class LightSheet
 {
     private readonly HBoxContainer _main;
@@ -262,14 +256,14 @@ public sealed class LightSheet
 
     public HBoxContainer Head { get; }
 
-    /// <summary>The line beside the heading. The page puts it into <see cref="Head"/>.</summary>
+    /// <summary>The line beside the heading. The page adds it to <see cref="Head"/>.</summary>
     public Label About { get; }
 
     public VBoxContainer Side { get; }
 
     public LightButton Close { get; }
 
-    /// <summary>Room for the side panel's content across.</summary>
+    /// <summary>The width of the side panel's content.</summary>
     public static float SideWidth(PlayRowSize size) => size switch { PlayRowSize.Compact => 288f, PlayRowSize.Medium => 364f, _ => 444f };
 
     public static PlayRowSize SizeOf(Vector2 page) =>
@@ -299,7 +293,7 @@ public sealed class LightSheet
         Close.Relight();
     }
 
-    /// <summary>Names the keys of the device in use, without those that do nothing now.</summary>
+    /// <summary>Shows the keys of the device in use, without those that do nothing now.</summary>
     public void ShowKeys(bool pad, Predicate<string>? used = null)
     {
         foreach ((Label cap, string keyboard, string padKey, Label text) in _keys)

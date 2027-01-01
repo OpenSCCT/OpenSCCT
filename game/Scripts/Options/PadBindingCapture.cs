@@ -4,10 +4,7 @@ using System.Linq;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// Captures one of the existing controller gestures. The opener must be released before capture starts;
-/// committing on release leaves time to recognize a combination or B's existing long press.
-/// </summary>
+/// <summary>Captures a binding on release, to tell combinations and a long B press apart.</summary>
 public sealed class PadBindingCapture
 {
     private readonly HashSet<string> _previous = new(StringComparer.Ordinal);
@@ -22,10 +19,7 @@ public sealed class PadBindingCapture
     public string? Error { get; private set; }
     public string? Preview => _candidate;
 
-    /// <summary>
-    /// Returns the captured gesture once, when one of its controls is released. Only physical button and trigger
-    /// names are considered; stick motion cannot become a binding. Unsupported combinations wait for release.
-    /// </summary>
+    /// <summary>Returns the binding once, when a control is released. Sticks are ignored.</summary>
     public string? Update(IReadOnlySet<string> down, double delta)
     {
         ArgumentNullException.ThrowIfNull(down);
@@ -47,8 +41,7 @@ public sealed class PadBindingCapture
         foreach (string control in _previous)
             _seconds[control] = _seconds.GetValueOrDefault(control) + elapsed;
 
-        // A chord is already identified before either constituent releases. Do not turn a released chord into
-        // the remaining modifier's standalone assignment, or a long B press into its tap assignment.
+        // A combination is known before its release. What is still held must not become a binding of its own.
         if (_candidate is { } candidate && GestureControls(candidate).Any(control => !physical.Contains(control)))
         {
             if (candidate == "B" && _seconds.GetValueOrDefault("B") >= PadBindingState.HoldSeconds)

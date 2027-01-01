@@ -5,17 +5,14 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.Options;
 
-/// <summary>
-/// The player's session presets (docs/MENUS.md, "Session presets"), kept in <c>user://session-presets.json</c>. Smoke runs
-/// keep them in memory only (<see cref="SettingsStore.Isolated"/>).
-/// </summary>
+/// <summary>The session presets (docs/MENUS.md) in <c>user://session-presets.json</c>. Smokes write no file.</summary>
 public static class SessionPresetStore
 {
     public const string FilePath = "user://session-presets.json";
 
     private static SessionPresetLibrary? _current;
 
-    /// <summary>The file could not be opened (another program holds it), so it must not be replaced.</summary>
+    /// <summary>Another program holds the file. It must not be replaced.</summary>
     private static bool _keepFile;
 
     public static SessionPresetLibrary Current => _current ??= Load();
@@ -25,7 +22,7 @@ public static class SessionPresetStore
 
     private static SessionPresetFile StoreFile => new(ProjectSettings.GlobalizePath(FilePath));
 
-    /// <summary>Reads the file again, for a change to it: another window of the game may have saved since.</summary>
+    /// <summary>Reads the file again before a change: another window of the game may have saved it.</summary>
     public static SessionPresetLibrary Reload()
     {
         if (!SettingsStore.Isolated) _current = null;
@@ -51,7 +48,7 @@ public static class SessionPresetStore
         }
     }
 
-    /// <summary>Keeps the presets. False with <see cref="Problem"/> when they could not be written. The ones before stay then.</summary>
+    /// <summary>Saves the presets. On failure, false with <see cref="Problem"/> and the old ones stay.</summary>
     public static bool Save(SessionPresetLibrary library)
     {
         ArgumentNullException.ThrowIfNull(library);

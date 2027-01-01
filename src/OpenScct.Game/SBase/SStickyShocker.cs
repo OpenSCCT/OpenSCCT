@@ -7,18 +7,12 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SStickyShocker: the spy's Shocker pistol (spec/equipment/spy-shocker.md rule 8). Every shot costs
-/// EnergyNeeded (15) of the spy's energy bar; no ammunition is used.
-/// </summary>
+/// <summary>SBase.SStickyShocker: the spy's Shocker pistol (spec/equipment/spy-shocker.md rule 8).</summary>
 public partial class SStickyShocker
 {
     private static readonly Name CNAME_GameEnded = new("GameEnded");
 
-    /// <summary>
-    /// The trigger: drawn and not in transit, a clear muzzle, then the energy; without energy an empty click at most
-    /// once per ReloadTime.
-    /// </summary>
+    /// <summary>The trigger. Without energy it clicks at most once per ReloadTime.</summary>
     [Uc("SBase.SStickyShocker.Fire", Sha1 = "74ff2e3708df431f5ec622b511d7329163f88ea0")]
     [PortOf("uc:SBase.SStickyShocker:Fire", Spec = "spec/equipment/spy-shocker.md#rules")]
     [PortOf("uc:SBase.SStickyShocker:Fire", Spec = "spec/equipment/spy-energy.md#rules")]

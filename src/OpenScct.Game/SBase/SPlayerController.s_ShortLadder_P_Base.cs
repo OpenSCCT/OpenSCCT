@@ -6,14 +6,12 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ShortLadder_P_Base: the crouched boost helper of a short ladder. Written from
-// spec/movement/coop.md (short ladder, helper).
-//
-// The source declares it as extending s_PlayerWalkingCr0H; the generated state metadata lists no super state, so
-// the state chain follows the metadata while the C# class keeps s_PlayerWalkingCr0H's behaviour.
+// State s_ShortLadder_P_Base: the crouched boost helper (spec/movement/coop.md, short ladder, helper).
+// The source extends s_PlayerWalkingCr0H, but the generated metadata lists no super state. The state chain follows the
+// metadata. The C# class keeps s_PlayerWalkingCr0H's behaviour.
 public partial class SPlayerController
 {
-    /// <remarks>PawnTakeDamage is the combat port's (by state name); the ignored inputs come from the metadata.</remarks>
+    /// <remarks>The combat port handles PawnTakeDamage. The ignored inputs come from the metadata.</remarks>
     [Uc("SBase.SPlayerController.s_ShortLadder_P_Base")]
     public class s_ShortLadder_P_Base : s_PlayerWalkingCr0H, IClientDamage
     {

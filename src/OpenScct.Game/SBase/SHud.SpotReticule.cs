@@ -5,9 +5,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The merc's aim point on the screen: the part of ASHud::execHudDef (game 0x10af8060) that runs before the Enhanced
-// Reality markers and the motion tracking, the unnamed native at game 0x10af7cf0 (spec/hud/merc-reticle.md rules
-// 3a to 3d). The merc page centres its reticle and its reticle message on SpotReticule.
+// The merc's aim point on the screen, from ASHud::execHudDef (game 0x10af8060) and the unnamed native at game
+// 0x10af7cf0 (spec/hud/merc-reticle.md rules 3a to 3d). The merc page centres its reticle on SpotReticule.
 public partial class SHud
 {
     /// <summary>The aim point is this far along MyDesiredRotation from the pawn's eye.</summary>
@@ -22,9 +21,8 @@ public partial class SHud
     public const float SpotReticuleCanvasHeight = 480f;
 
     /// <summary>
-    /// The aim point of HudDef (rule 3b): the pawn's eye, as the native reads it (Location + WalkBob + EyeHeight on Z,
-    /// not the script's EyePosition), plus 15000 uu along the controller's MyDesiredRotation: the line the rifle's
-    /// trace and the frag's throw follow.
+    /// The aim point of HudDef (rule 3b), on the line the rifle's trace and the frag's throw follow. The native takes
+    /// the eye from Location + WalkBob + EyeHeight, not from EyePosition.
     /// </summary>
     [PortOf("nat:SBase.SHud.HudDef", Spec = "spec/hud/merc-reticle.md#rules")]
     public static FVector SpotReticuleAimPoint(Pawn P, SPlayerController PC)
@@ -36,11 +34,9 @@ public partial class SHud
     }
 
     /// <summary>
-    /// One HudDef frame of the aim point (rules 3a to 3d), from the merc HUD's PostRender: with the pawn's weapon, the
-    /// reticle flash alpha; then, unless bReticuleOff, the weapon is holstered or there is no player, the aim point
-    /// through the view of the frame into canvas units. <paramref name="WorldToCanvas"/> is that projection (the
-    /// drawn camera of the frame: PlayerCalcView's location and rotation with FovAngle, as the native builds its
-    /// FCameraSceneNode); null for a point it cannot place (behind the view), which leaves the last value.
+    /// One HudDef frame of the aim point (rules 3a to 3d), from the merc HUD's PostRender.
+    /// <paramref name="WorldToCanvas"/> projects through the camera of the frame. It returns null behind the view,
+    /// which leaves the last value.
     /// </summary>
     [UcNative("ASHud::execHudDef (aim point helper)", Exe = 0x10af7cf0)]
     [PortOf("nat:SBase.SHud.HudDef", Spec = "spec/hud/merc-reticle.md#rules")]
@@ -66,11 +62,7 @@ public partial class SHud
         }
     }
 
-    /// <summary>
-    /// The reticle flash alpha (rule 3a, dormant: no page reads it): 1 without bReticuleFlash; else with
-    /// e = now - ReticuleFlashTime, 1 - e / ReticuleFlashOn while e is at most ReticuleFlashOn, then
-    /// (e - ReticuleFlashOn) / ReticuleFlashOff, clamped to 0..1; past one whole period the period start moves on.
-    /// </summary>
+    /// <summary>The reticle flash alpha (rule 3a): falls to 0, then rises again. No page reads it.</summary>
     [Provenance(ProvenanceKind.Decoded, "game 0x10af7d0d..0x10af7dbe: bReticuleFlash (+0x894 m0x10), ReticuleFlashOn/Off/Time (+0x7a4/+0x7a8/+0x7ac), ReticuleFlashAlpha (+0x460)")]
     private float UpdateReticuleFlash()
     {
@@ -92,10 +84,9 @@ public partial class SHud
     }
 
     /// <summary>
-    /// A world point in canvas units through a view at <paramref name="CameraLocation"/> looking along
-    /// <paramref name="CameraRotation"/> with the horizontal field of view <paramref name="FovDegrees"/> of a 4:3
-    /// frame, on a screen <paramref name="Aspect"/> wide per unit of height (wider screens add width, as the game's
-    /// renderer draws them). The centre of the view is (320.5, 240.5), y grows downward. Null behind the view.
+    /// Projects a world point to canvas units. <paramref name="FovDegrees"/> is the horizontal field of view of a 4:3
+    /// frame. A wider <paramref name="Aspect"/> adds width. The centre is (320.5, 240.5) and y grows downward. Null
+    /// behind the view.
     /// </summary>
     [PortOf("nat:SBase.SHud.HudDef", Spec = "spec/hud/merc-reticle.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "Reloaded's projection for wide screens is not decoded: the 4:3 frame's vertical angle is kept (the renderer's Hor+)")]

@@ -11,32 +11,30 @@ using OpenScctGame.Options;
 namespace OpenScctGame.UI;
 
 /// <summary>
-/// Create Session (Enhanced 4.0's Create_Match LAN page, spec/game/lobby-and-match-creation.md; docs/MENUS.md): the
-/// map browser beside tabbed game, rules and hosting settings. The model retains the original's session rules,
-/// with direct choices and editable numbers. Hosting adds what the original took from Ubi.com (server name, UDP port, the
-/// master to list on, listing and UPnP: rl:net.listing, rl:net.upnp). Create starts the listen server and opens the
-/// Lobby Room. The values are kept for next time, as the original keeps them in the profile.
+/// Create Session (Enhanced 4.0's Create_Match, spec/game/lobby-and-match-creation.md; docs/MENUS.md). Our hosting
+/// settings replace what Ubi.com provided (rl:net.listing, rl:net.upnp). Create starts the listen server and opens the
+/// Lobby Room.
 /// </summary>
 public partial class HostScreen : MenuPage
 {
     private Label? _status;
     private bool _creating;
 
-    /// <summary>What the page sets besides the session's rules and password.</summary>
+    /// <summary>The page's settings besides the session's rules and password.</summary>
     private sealed record HostDraft(bool Offline, string Name, int Port, string Master, bool Listed, bool Upnp, bool RequireAccounts, bool Record);
 
-    /// <summary>Opened from the Play page: Back goes there (the "In the light" look).</summary>
+    /// <summary>Opened from the Play page so Back goes there (the "In the light" look).</summary>
     public bool FromSessions { get; init; }
 
     protected override Vector2 ResponsiveReference => new(1600f, 900f);
 
-    /// <summary>The page's rules (tests and the menu pilot read and drive it).</summary>
+    /// <summary>The page's rules, for tests and the menu pilot.</summary>
     public CreateSessionModel? Model { get; private set; }
 
-    /// <summary>Create (the page's A button).</summary>
+    /// <summary>The Create button, the page's A button.</summary>
     public Button? HostButton { get; private set; }
 
-    /// <summary>"Alternate Mode": opens the Alternate Mode page (enabled while Alternate is checked).</summary>
+    /// <summary>Opens the Alternate Mode page. Enabled while Alternate is checked.</summary>
     public Button? AlternateButton { get; private set; }
 
     public Button? BotsButton { get; private set; }
@@ -46,7 +44,7 @@ public partial class HostScreen : MenuPage
         LeaveLight();
     }
 
-    /// <summary>Opens Customize bots over the page. Saved bots are kept at once: they are the host's, not this session's.</summary>
+    /// <summary>Opens Customize bots over the page. Bots are saved at once: they belong to the host.</summary>
     private void OpenBots()
     {
         if (Model is { } model)
@@ -95,7 +93,7 @@ public partial class HostScreen : MenuPage
         BuildLightPage();
     }
 
-    /// <summary>The installed maps a match can be played on, with the names the menus show.</summary>
+    /// <summary>The installed maps that can be played, with their menu names.</summary>
     private static List<(string Id, string Title)> Installed(MapCatalog maps)
     {
         var list = new List<(string Id, string Title)>();
@@ -110,7 +108,7 @@ public partial class HostScreen : MenuPage
 
     private HostDraft Draft() => LightDraft();
 
-    /// <summary>Keeps the map list's playlist for the next time (settings key <c>active_map_playlist</c>).</summary>
+    /// <summary>Saves the map list's playlist for next time (settings key <c>active_map_playlist</c>).</summary>
     internal static void RememberPlaylist(string name)
     {
         GameSettings settings = SettingsStore.Current;
@@ -121,8 +119,7 @@ public partial class HostScreen : MenuPage
         }
     }
 
-    /// <summary>The last session's values (<see cref="SessionDraft.StartFrom"/>) when its map is still installed, else the first map's defaults. The player
-    /// slots are the host's last pick, else what the map gets (<see cref="CreateSessionModel.FollowedPlayers"/>).</summary>
+    /// <summary>The last session's values if its map is still installed, else the first map's defaults.</summary>
     internal static LobbySetup StartSetup(OnlineSettings s, MapCatalog maps, List<(string Id, string Title)> list)
     {
         int Players(string map) => s.HostPlayersChosen ? s.HostMaxPlayers : CreateSessionModel.FollowedPlayers(maps.GetCatalogEntry(map)?.StatedPlayers);
@@ -191,7 +188,7 @@ public partial class HostScreen : MenuPage
             LanPort = s.LanPort,
             RequireAccounts = s.HostRequireAccounts && linksMaster,
         };
-        // Give the busy state a rendered frame before synchronous host setup or appearance preparation.
+        // Draw the busy state once before the synchronous setup blocks the frame.
         SceneTree tree = GetTree();
         await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         await ToSignal(tree, SceneTree.SignalName.ProcessFrame);

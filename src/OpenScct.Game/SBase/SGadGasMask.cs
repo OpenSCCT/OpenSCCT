@@ -10,8 +10,8 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SGadGasMask: the merc's gas mask (spec/equipment/gas-mask.md): 30 s of air in total; while it is on, the
-/// smoke and sticky cam gas emitters skip him (bGasMask).
+/// SBase.SGadGasMask: the merc's gas mask, with 30 s of air in total (spec/equipment/gas-mask.md). bGasMask makes the
+/// gas emitters skip its wearer.
 /// </summary>
 public partial class SGadGasMask
 {
@@ -55,10 +55,8 @@ public partial class SGadGasMask
     }
 
     /// <summary>
-    /// The mask sounds of Use: SE_masqGaz_in and SE_masqGaz_vide play 2D waves at radius 100 on the owner's machine
-    /// (Use runs on the owning client; s_LyingOnGround calls it only there), so only the owner hears them. A bot runs
-    /// Use in the server world, which would relay them (ClientHearSound) to every player in reach as full-volume 2D
-    /// sounds: like its vision sounds, a bot's mask sounds play nowhere (<see cref="SGoggle.OwnerHearsVision"/>).
+    /// Plays a mask sound on the owner's machine only. They are 2D: from a bot they would reach every nearby player at
+    /// full volume (<see cref="SGoggle.OwnerHearsVision"/>).
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "SGadGasMask.Use is simulated and runs on the owner's machine; PlaySound(.., SLOT_Misc, 1.0, , 100.0)")]
     private static void PlayMaskSound(SBasePawn pawn, AssetRef sound)
@@ -69,7 +67,7 @@ public partial class SGadGasMask
         }
     }
 
-    /// <summary>The pawn's breathing or choking sound on the server: 1 breathing, 2 choking, 0 cleared (client to server).</summary>
+    /// <summary>The pawn's mask sound on the server: 1 breathing, 2 choking, 0 cleared (client to server).</summary>
     [Uc("SBase.SGadGasMask.SetAmbientSoundOnServer", Sha1 = "0a13e524e6821bcb098d42774fb8fa9282977df5")]
     [PortOf("uc:SBase.SGadGasMask:SetAmbientSoundOnServer", Spec = "spec/equipment/gas-mask.md#rules")]
     public void SetAmbientSoundOnServer(SBasePawn P, byte bVal)
@@ -200,10 +198,7 @@ public partial class SGadGasMask
         DummyGasMask?.Destroy();
     }
 
-    /// <summary>
-    /// Based on the owner; the server gives the merc the visual mask (an SGasMask owned by him, his the Instigator)
-    /// attached to his 'B Head' bone, where the views draw it.
-    /// </summary>
+    /// <summary>The server also gives the merc the visible mask (SGasMask) on the 'B Head' bone.</summary>
     [Uc("SBase.SGadGasMask.PostBeginPlay", Sha1 = "3e5545a73fa1918ad952429ecf225a860565d311")]
     [PortOf("uc:SBase.SGadGasMask:PostBeginPlay", Spec = "spec/equipment/gas-mask.md#rules")]
     protected override void PostBeginPlay()

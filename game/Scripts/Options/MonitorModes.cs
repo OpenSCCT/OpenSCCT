@@ -5,12 +5,12 @@ using Godot;
 
 namespace OpenScctGame.Options;
 
-/// <summary>The sizes a monitor reports it can show. Godot has no call for them; Windows does.</summary>
+/// <summary>The sizes a monitor reports. Windows only: Godot has no call for them.</summary>
 public static class MonitorModes
 {
     private const int MaxModes = 4096;
 
-    /// <summary>The modes of Godot's screen <paramref name="screen"/>; empty where the system does not tell.</summary>
+    /// <summary>The modes of Godot's screen <paramref name="screen"/>, empty when unknown.</summary>
     public static IReadOnlyCollection<(int Width, int Height)> Of(int screen)
     {
         var modes = new HashSet<(int, int)>();
@@ -25,7 +25,7 @@ public static class MonitorModes
         return modes;
     }
 
-    /// <summary>The display device whose monitor is Godot's screen (Godot counts positions from the top left monitor).</summary>
+    /// <summary>The display device of a Godot screen. Godot counts positions from the top left monitor.</summary>
     private static string? DeviceOf(int screen)
     {
         var monitors = new List<MonitorInfo>();

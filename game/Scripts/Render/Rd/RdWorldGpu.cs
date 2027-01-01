@@ -2058,8 +2058,9 @@ internal sealed class RdWorldGpu
     private readonly Stack<byte[]> _sheetFree = new();
     private long _sheetFormat = -1;
     private Rid _sheetShader, _sheetVertexBuffer, _sheetVertexArray, _sheetIndexBuffer, _sheetFrameSet;
-    // By style, with and without the depth test.
-    private readonly Rid[] _sheetPipelines = new Rid[RdSheets.Styles * 2];
+    // By style, with and without the depth test. Line pipelines follow the triangle ones.
+    private const int SheetLinePipelines = RdSheets.Styles * 2;
+    private readonly Rid[] _sheetPipelines = new Rid[SheetLinePipelines * 2];
     private readonly List<Rid> _sheetRanges = [];
     private readonly Dictionary<(Rid Texture, bool Repeat), Rid> _sheetSets = [];
     private readonly byte[] _sheetPush = new byte[32];
@@ -2219,8 +2220,9 @@ internal sealed class RdWorldGpu
             if (!_sheetShader.IsValid) return false;
             for (int i = 0; i < _sheetPipelines.Length; i++)
             {
-                int style = i / 2;
+                int style = i % SheetLinePipelines / 2;
                 bool depthTest = (i & 1) == 0;
+                RD.RenderPrimitive primitive = i < SheetLinePipelines ? RD.RenderPrimitive.Triangles : RD.RenderPrimitive.Lines;
                 (RD.BlendFactor source, RD.BlendFactor destination, bool blended) = RdSheets.BlendOf(style);
                 var attachment = new RDPipelineColorBlendStateAttachment
                 {
@@ -2233,7 +2235,7 @@ internal sealed class RdWorldGpu
                 {
                     EnableDepthTest = depthTest, EnableDepthWrite = depthTest && !blended, DepthCompareOperator = RD.CompareOperator.GreaterOrEqual,
                 };
-                _sheetPipelines[i] = rd.RenderPipelineCreate(_sheetShader, _ownFormat, _sheetFormat, RD.RenderPrimitive.Triangles,
+                _sheetPipelines[i] = rd.RenderPipelineCreate(_sheetShader, _ownFormat, _sheetFormat, primitive,
                     new RDPipelineRasterizationState { CullMode = RD.PolygonCullMode.Disabled }, new RDPipelineMultisampleState(), depthState,
                     new RDPipelineColorBlendState { Attachments = [attachment] }, 0, 0, []);
                 if (!_sheetPipelines[i].IsValid) return false;
@@ -2284,7 +2286,7 @@ internal sealed class RdWorldGpu
         {
             RdSheets.Draw draw = frame.Sheets[i];
             if (draw.Beam && !_beamsReady) continue;
-            int pipeline = draw.Beam ? -2 : (Math.Clamp(draw.Style, 0, RdSheets.Styles - 1) * 2) + (draw.DepthTest ? 0 : 1);
+            int pipeline = draw.Beam ? -2 : (Math.Clamp(draw.Style, 0, RdSheets.Styles - 1) * 2) + (draw.DepthTest ? 0 : 1) + (draw.Lines ? SheetLinePipelines : 0);
             if (pipeline != bound)
             {
                 bound = pipeline;

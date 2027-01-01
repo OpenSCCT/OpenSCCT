@@ -10,11 +10,7 @@ using OpenScctGame.Tutorials;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// Gadget Details (GUI.Tuto_Gadgets and Tuto_OneGadget): a side's eight gadgets with Switch Team; a gadget shows its
-/// 64 x 64 tile of the HUD's gadget atlas (SHud Tex_All_Gadgets at the class's IconU / IconV, the gadgets in the team's
-/// ClassInventory order), its explanation and its legend (format, range, duration); Next moves to the following one.
-/// </summary>
+/// <summary>Gadget Details (GUI.Tuto_Gadgets, Tuto_OneGadget): a side's gadgets in ClassInventory order.</summary>
 public partial class GadgetDetailsScreen : MenuPage
 {
     private const string ListSection = "Tuto_Gadgets";
@@ -51,7 +47,7 @@ public partial class GadgetDetailsScreen : MenuPage
         ProcessLight();
     }
 
-    /// <summary>The gadget's tile of the HUD's gadget atlas (TeamInfo.ClassInventory[i] IconU / IconV), or null.</summary>
+    /// <summary>The gadget's tile of the HUD's gadget atlas (IconU / IconV), or null.</summary>
     public static Texture2D? Icon(int team, int index)
     {
         if (UiStyle.Assets?.Texture("SHudTextures", "Icones_Gadgets") is not { } atlas ||

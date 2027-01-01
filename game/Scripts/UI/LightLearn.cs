@@ -8,13 +8,12 @@ using OpenScctGame.Tutorials;
 
 namespace OpenScctGame.UI;
 
-/// <summary>The parts of Learn, side by side over each of its pages.</summary>
 internal enum LearnPart { Training, Tips, Gadgets, Hud, Visit }
 
-/// <summary>What the pages under Learn share in the "In the light" look (docs/MENUS.md).</summary>
+/// <summary>Shared by the pages under Learn in the "In the light" look (docs/MENUS.md).</summary>
 internal static partial class LightLearn
 {
-    /// <summary>The side the player reads about, kept from part to part. 0 spies, 1 mercenaries.</summary>
+    /// <summary>The chosen side, shared by all parts. 0 spies, 1 mercs.</summary>
     public static int Team { get; set; }
 
     public static string SideName(int team) => team == 0 ? "Spy" : "Mercenary";
@@ -40,7 +39,7 @@ internal static partial class LightLearn
         }
     }
 
-    /// <summary>Enter on what is shown goes on to the next. A click has shown it already and does nothing more.</summary>
+    /// <summary>Makes Enter go on to the next item. A click only shows the item.</summary>
     public static void OnEnter(LightButton button, Action next)
     {
         bool mouse = false;
@@ -56,13 +55,10 @@ internal static partial class LightLearn
         };
     }
 
-    /// <summary>The original's text without its stray spaces.</summary>
+    /// <summary>Removes the stray spaces of the original's texts.</summary>
     public static string Tidy(string text) => Spaces().Replace(text, " ").Trim();
 
-    /// <summary>
-    /// The original writes most names with a capital for every word ("Neutralization Objective"). Another language keeps
-    /// its own capitals.
-    /// </summary>
+    /// <summary>Changes the original's Title Case names to sentence case, only in English.</summary>
     public static string Sentence(string text)
     {
         string name = Tidy(text.Replace('|', ' '));
@@ -74,10 +70,7 @@ internal static partial class LightLearn
     private static partial Regex Spaces();
 }
 
-/// <summary>
-/// A picture in its own proportions on a dark ground. The original stores 4:3 pictures in square files. One part of it can
-/// be picked out: the rest goes into shadow.
-/// </summary>
+/// <summary>A picture at 4:3 (the files are square). One part can be lit with the rest in shadow.</summary>
 public partial class LightFigure : Control
 {
     private readonly TextureRect _picture;
@@ -87,7 +80,7 @@ public partial class LightFigure : Control
 
     public LightFigure() : this("Figure", string.Empty) { }
 
-    /// <param name="nothing">What stands there without a picture.</param>
+    /// <param name="nothing">The text shown without a picture.</param>
     public LightFigure(string name, string nothing)
     {
         Name = name;
@@ -118,7 +111,7 @@ public partial class LightFigure : Control
     /// <summary>Width by height.</summary>
     public float Aspect { get; init; } = 4f / 3f;
 
-    /// <summary>Fills the room and lets the edges go, for a small picture.</summary>
+    /// <summary>Fills the space and crops the edges, for a small picture.</summary>
     public bool Fills { get; init; }
 
     public Color Tint { set => _picture.SelfModulate = value; }
@@ -134,7 +127,7 @@ public partial class LightFigure : Control
         }
     }
 
-    /// <summary>The part to pick out, in fractions of the picture.</summary>
+    /// <summary>The part to highlight, in fractions of the picture.</summary>
     public Rect2? Part
     {
         get => _part;
@@ -170,7 +163,7 @@ public partial class LightFigure : Control
     }
 }
 
-/// <summary>A large picture with a few words: beside it where there is room, else under it.</summary>
+/// <summary>A large picture with text beside it, or under it where there is no room.</summary>
 public partial class LightLearnPanel : PanelContainer
 {
     private readonly BoxContainer _box = new() { Name = "Box" };
@@ -185,7 +178,7 @@ public partial class LightLearnPanel : PanelContainer
 
     public LightLearnPanel() : this("LearnPanel", new Control()) { }
 
-    /// <param name="factsBeside">The facts stand beside the picture instead of under the text.</param>
+    /// <param name="factsBeside">Puts the facts beside the picture instead of under the text.</param>
     public LightLearnPanel(string name, Control figure, bool factsBeside = false)
     {
         ArgumentNullException.ThrowIfNull(figure);
@@ -227,7 +220,7 @@ public partial class LightLearnPanel : PanelContainer
         _beside = factsBeside;
     }
 
-    /// <summary>What a page adds goes to the end of these.</summary>
+    /// <summary>The text column. A page adds its own content at the end.</summary>
     public VBoxContainer Words { get; }
 
     public string Title => _title.Text;
@@ -260,7 +253,7 @@ public partial class LightLearnPanel : PanelContainer
         _factsPlace.Visible = facts.Length > 0;
     }
 
-    /// <summary>Lines longer than about eighty letters are hard to read: the rest of a wide panel stays free.</summary>
+    /// <summary>Limits lines to about eighty letters. The rest of a wide panel stays empty.</summary>
     private void Limit()
     {
         float over = (_margin.Size.X / (_letters * 40f)) - 1f;
@@ -268,8 +261,8 @@ public partial class LightLearnPanel : PanelContainer
         if (over > 0f) _rest.SizeFlagsStretchRatio = over;
     }
 
-    /// <param name="under">The words stand under the picture.</param>
-    /// <param name="words">Their share of the panel. The picture has the rest.</param>
+    /// <param name="under">Puts the text under the picture.</param>
+    /// <param name="words">The text's share of the panel. The picture has the rest.</param>
     public void Fit(PlayRowSize size, bool under, float words)
     {
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
@@ -297,7 +290,7 @@ public partial class LightLearnPanel : PanelContainer
     }
 }
 
-/// <summary>Something to learn as a picture with its name and how far it is.</summary>
+/// <summary>A lesson or gadget as a picture with its name and state.</summary>
 public partial class LightLearnTile : LightButton
 {
     private readonly MarginContainer _margin = new() { Name = "Margin", MouseFilter = MouseFilterEnum.Ignore };
@@ -340,11 +333,11 @@ public partial class LightLearnTile : LightButton
         set => _note.Text = AccessibilityDescription = value;
     }
 
-    /// <summary>What the tile needs besides its picture.</summary>
+    /// <summary>The height the tile needs besides its picture.</summary>
     public float WordsHeight { get; private set; }
 
-    /// <param name="picture">The picture's least height.</param>
-    /// <param name="lines">The lines kept free for the name.</param>
+    /// <param name="picture">The picture's minimum height.</param>
+    /// <param name="lines">The lines reserved for the name.</param>
     public void Fit(PlayRowSize size, float picture, int lines)
     {
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
@@ -362,10 +355,10 @@ public partial class LightLearnTile : LightButton
     }
 }
 
-/// <summary>A choice of a side over a list: Spy or Mercenary.</summary>
+/// <summary>The Spy or Mercenary choice over a list.</summary>
 internal static class LightSides
 {
-    /// <summary>A nearly square window has more room under a wide picture than beside it.</summary>
+    /// <summary>Whether text goes under the picture, where a nearly square window has more room.</summary>
     public static bool Under(Vector2 layout, PlayRowSize size) => size == PlayRowSize.Compact || layout.X < layout.Y * 1.45f;
 
     public static LightChoices Create(Action<int> chosen) => new("Side", chosen);

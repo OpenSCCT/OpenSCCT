@@ -18,9 +18,8 @@ public partial class SMission
     // ---- reset ----------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Puts the mission in play (rules 6 to 14, DiskHunt rule 34): announce it, count and activate its children
-    /// (chained, a random subset, or all), clamp to MinimumObjectives, add to the GRI count, prepare the devices and
-    /// fire AtResetEvent.
+    /// Puts the mission in play (rules 6 to 14, DiskHunt rule 34) and activates its children: the first when chained, a
+    /// random subset, or all.
     /// </summary>
     [Uc("SBase.SMission.Reset", Sha1 = "d8edb92e076d8eb9f56670dace1fb3dbc479d811")]
     [PortOf("uc:SBase.SMission:Reset", Spec = "spec/objectives/missions.md#rules")]
@@ -169,10 +168,8 @@ public partial class SMission
     }
 
     /// <summary>
-    /// Makes this mission and its children the owners of their triggers. A trigger reports to one objective, the last
-    /// one loaded that lists it (rule 38), and a map can list the same triggers in two modes' missions: ZiopD and ZiopS
-    /// list every disk in the Disk Hunt and the Deathmatch mission, so a taken disk reported to a mission that was not
-    /// in play. The mission a match starts takes them back.
+    /// Makes this mission the owner of its triggers. A trigger reports to the last objective loaded that lists it (rule
+    /// 38). ZiopD and ZiopS list every disk in two modes' missions, so the one a match starts must take them back.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT fix: the original keeps the last loaded objective as the owner, which leaves Disk Hunt on ZiopD and ZiopS without a count or a win")]
     internal void ClaimTriggers()
@@ -219,7 +216,7 @@ public partial class SMission
 
     // ---- counters ---------------------------------------------------------------------------------------------
 
-    /// <summary>The count of a nested mission before its own reset (rule 15; not the same formula as Reset's).</summary>
+    /// <summary>A nested mission's count before its own reset (rule 15). Not the same formula as Reset's.</summary>
     [Uc("SBase.SMission.ComputeObjectivesLeft", Sha1 = "5a9901bb7319082072121dbafa9edc5ff33fe7fa")]
     [PortOf("uc:SBase.SMission:ComputeObjectivesLeft", Spec = "spec/objectives/missions.md#rules")]
     public void ComputeObjectivesLeft()
@@ -325,12 +322,9 @@ public partial class SMission
     // ---- completion -------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// A child was taken (rule 30). When the child at CurrentObjectiveIndex is not a mission, one fewer is left
-    /// (never below 0; an unchained mission keeps index 0, so it is always the first child that is tested); the
-    /// totals are refreshed. Chained: the next child is reset and announced, and the mission is taken after the
-    /// last one. Unchained: the mission is taken once every child counts as taken, or once MinimumObjectives (when
-    /// above 0) of them do. Taking the mission zeroes ObjectivesLeft. There is no DiskHunt branch: a DiskHunt
-    /// mission has no children, so it is taken at once (and SMission.NotifyTaken checks the disks).
+    /// A child was taken (rule 30). Chained, the next one starts and the last takes the mission. Unchained, all of them
+    /// or MinimumObjectives take it. ObjectivesLeft tests the child at CurrentObjectiveIndex, which stays 0 when
+    /// unchained. A DiskHunt mission has no children. NotifyTaken checks its disks.
     /// </summary>
     [UcNative("ASMission::execNotifyChildTaken", Exe = 0x10ABFFB0, Editor = 0x112203F0)]
     [PortOf("nat:SBase.SMission.NotifyChildTaken", Spec = "spec/objectives/missions.md#rules")]
@@ -342,8 +336,7 @@ public partial class SMission
             return;
         }
 
-        // The native reads Objectives[CurrentObjectiveIndex] without a bounds check; an index past the end reads as
-        // "not a mission" here.
+        // The native does not check the index. Here an index past the end reads as "not a mission".
         SObjective? current = CurrentObjectiveIndex >= 0 && CurrentObjectiveIndex < Objectives.Count ? Objectives[CurrentObjectiveIndex] : null;
         if (current is not SMission)
         {
@@ -382,10 +375,7 @@ public partial class SMission
         }
     }
 
-    /// <summary>
-    /// The mission is complete: its children are deactivated, then it is taken like an objective (no score and no
-    /// team counters for a mission). DiskHunt first checks the disk counts (rule 34).
-    /// </summary>
+    /// <summary>The mission is complete, without a score. DiskHunt checks the disk counts first (rule 34).</summary>
     [Uc("SBase.SMission.NotifyTaken", Sha1 = "00e093de328509fc1c5b5c50ff6c36e156d0d276")]
     [PortOf("uc:SBase.SMission:NotifyTaken", Spec = "spec/objectives/missions.md#rules")]
     public override void NotifyTaken(Controller? Scorer, SObjectiveTrigger? Trigger)
@@ -430,9 +420,8 @@ public partial class SMission
     }
 
     /// <summary>
-    /// DiskHunt (spec/objectives/disk-hunt.md rule 3): every disk leaves play, then <paramref name="number"/> disks
-    /// are put back one group at a time, a random still inactive disk of each group in turn, so they spread evenly
-    /// over the groups. The pick uses the game's random stream where the original uses the C runtime rand().
+    /// DiskHunt (spec/objectives/disk-hunt.md rule 3): puts <paramref name="number"/> random disks in play, one group
+    /// at a time so they spread evenly. Uses the game's random stream, not the C runtime rand() of the original.
     /// </summary>
     [UcNative("ASMission::execActivateDisks", Exe = 0x10AC01A0, Editor = 0x112207B0)]
     [PortOf("nat:SBase.SMission.ActivateDisks", Spec = "spec/objectives/disk-hunt.md#rules")]

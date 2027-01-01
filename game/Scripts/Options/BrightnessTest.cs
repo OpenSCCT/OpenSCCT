@@ -5,11 +5,8 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Options;
 
 /// <summary>
-/// The brightness test pattern (GUI.Mire, "Brightness Configuration", opened from the original's Video Options): on
-/// black, three dark squares; the left one carries a check mark just above black, the other two marks darker still.
-/// The player turns the screen's brightness until the left mark shows and the other two stay black. The original look
-/// shows the page's own picture (GUIContent calibrage, converted under the ui step's Options group) over the whole
-/// page; the modern look draws the same pattern at the picture's levels. Back, Escape or a click closes it.
+/// The brightness test (GUI.Mire): three dark squares on black. The player adjusts the screen until only the left mark
+/// shows.
 /// </summary>
 public partial class BrightnessTest : Control
 {
@@ -20,7 +17,6 @@ public partial class BrightnessTest : Control
         Name = "BrightnessTest";
     }
 
-    /// <summary>Raised when the page closes.</summary>
     public event Action? Closed;
 
     public override void _Ready()
@@ -48,10 +44,7 @@ public partial class BrightnessTest : Control
     }
 }
 
-/// <summary>
-/// The modern look's brightness pattern (<see cref="BrightnessTest"/>): three framed squares, a check in the left one
-/// and crosses in the others, at the original picture's levels.
-/// </summary>
+/// <summary>A check in the left square and crosses in the others, at the original picture's levels.</summary>
 public partial class BrightnessPattern : Control
 {
     [OpenScct.Provenance.Provenance(OpenScct.Provenance.ProvenanceKind.Decoded,

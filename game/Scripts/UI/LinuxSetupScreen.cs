@@ -4,7 +4,7 @@ using OpenScct.Server;
 
 namespace OpenScctGame.UI;
 
-/// <summary>Direct desktop and Flatpak launches need the game files built by the native launcher.</summary>
+/// <summary>Shown when a desktop or Flatpak start has no game files. The launcher must build them first.</summary>
 public partial class LinuxSetupScreen : Control
 {
     public static bool Needed => !ContentPaths.SteamBaseReady;

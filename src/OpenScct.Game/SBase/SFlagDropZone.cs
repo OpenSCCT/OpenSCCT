@@ -29,8 +29,7 @@ public partial class SFlagDropZone
     {
         if (bPS2Objective)
         {
-            // The source class only implements Touch; its collision volume is
-            // authored in the map and it has no PC suitcase or Use entry.
+            // The source class only implements Touch. The map authors its volume, without a suitcase or Use entry.
             InteractionClass = ClassRef.None;
             base.PostBeginPlay();
             return;
@@ -56,8 +55,7 @@ public partial class SFlagDropZone
             Cover.SetPhysics(EPhysics.PHYS_Rotating);
             Cover.bMovable = true;
             Cover.bReplicateMovement = true;
-            // SBasicGamePlayObject skips actor properties by default. The original clears that flag so both
-            // DesiredRotation and the turning lid's Rotation keep reaching clients after the spawn bunch.
+            // The original clears this, so DesiredRotation and the lid's Rotation reach clients after the spawn bunch.
             Cover.bSkipActorPropertyReplication = false;
             Cover.bUpdateSimulatedPosition = true;
             Cover.bRotateToDesired = true;

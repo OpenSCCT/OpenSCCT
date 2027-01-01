@@ -8,82 +8,74 @@ using OpenScctGame.Play.Session;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>Switches for things the original HUD pages do not have.</summary>
+/// <summary>HUD switches the original pages do not have.</summary>
 public sealed class HudOptions
 {
-    /// <summary>
-    /// Draws the merc's fire mode under the ammo count and the active vision mode next to the gadget box. The
-    /// original shows the fire mode on the rifle's sight screen and the vision mode only as the picture itself, so
-    /// these lines are a slice addition until the first-person weapon draws its sight skins.
-    /// </summary>
     public OpenScctGame.Options.HudEditorSettings Layout { get; set; } = new();
 
+    /// <summary>
+    /// Adds the merc's fire mode under the ammunition count and the vision mode above the gadget box. The original
+    /// shows them only on the rifle's sight screen and through the picture.
+    /// </summary>
     public bool SliceExtras { get; set; } = true;
 
-    /// <summary>
-    /// Shows the objective markers even when HUD.EnhancedRealityLevel is 0. The level comes from the player's
-    /// profile in the original; until profiles are ported the slice turns the markers on here.
-    /// </summary>
+    /// <summary>Forces the objective markers on until the player uses SwitchEnhancedReality.</summary>
     public bool EnhancedReality { get; set; } = true;
 
-    /// <summary>
-    /// Stretches every page over the whole screen as the unpatched game does (Reloaded's widescreen off); otherwise
-    /// each area keeps the 4:3 scale and is anchored to its side.
-    /// </summary>
+    /// <summary>Stretches the pages over the whole screen (Reloaded's widescreen off).</summary>
     public bool StretchHud { get; set; }
 
-    /// <summary>The round is laid out for the screen's whole width, past 16:9 (the ultrawide setting).</summary>
+    /// <summary>Uses the screen's whole width past 16:9 (the ultrawide setting).</summary>
     public bool Ultrawide { get; set; }
 
-    /// <summary>Reloaded's classic_crosshair: the merc reticle at the original off-centre spot (rl:qol.crosshair).</summary>
+    /// <summary>Reloaded's classic_crosshair: the reticle at the original off-centre spot (rl:qol.crosshair).</summary>
     public bool ClassicCrosshair { get; set; }
 
-    /// <summary>The merc's custom crosshair; while it is off the original reticle draws.</summary>
+    /// <summary>The merc's custom crosshair. Off, the original reticle draws.</summary>
     public OpenScctGame.Options.CrosshairSettings Crosshair { get; set; } = new();
 
-    /// <summary>The name of the key a command is bound to in the player's layout (for the key tokens of page texts), or null.</summary>
+    /// <summary>The name of the key bound to a command, or null.</summary>
     public Func<string, string?>? KeyName { get; set; }
 
     /// <summary>The name of the controller button for a command while a controller is in use, or null.</summary>
     public Func<string, string?>? PadName { get; set; }
 
-    /// <summary>The active input layout, including changes made during the round.</summary>
+    /// <summary>The same for an action of the key bindings page, by its id.</summary>
+    public Func<string, string?>? PadActionName { get; set; }
+
+    /// <summary>The button a prompt names while a controller is in use, else the key. Null when unbound.</summary>
+    public string? InputName(string command) => PadName?.Invoke(command) ?? KeyName?.Invoke(command);
+
+    /// <summary>The current key layout.</summary>
     public Func<InputBindings?>? CurrentBindings { get; set; }
 }
 
-/// <summary>
-/// A driver for page areas another module owns (the gadget overlays: sticky cam menu, mine menu, backpack, gas mask,
-/// heart sensor). The page runs it after its own drivers and stops hiding the areas it names.
-/// </summary>
+/// <summary>Drives page areas of another module, such as the gadget overlays. Runs after the page's own.</summary>
 public interface IHudAreaDriver
 {
-    /// <summary>The page side it runs on, or null for both.</summary>
+    /// <summary>The side it runs on, or null for both.</summary>
     HudSide? Side { get; }
 
-    /// <summary>Top-level instance names it drives (the page leaves their visibility to it).</summary>
+    /// <summary>The top-level areas it drives. The page does not hide them.</summary>
     IReadOnlyCollection<string> Areas { get; }
 
-    /// <summary>Reads what it needs from the local controller (null without one), once a frame before the pages run.</summary>
+    /// <summary>Reads the local controller (or null) once a frame before the pages run.</summary>
     void Read(OpenScct.Game.SBase.SPlayerController? pc, HudSnapshot s);
 
-    /// <summary>Drives its areas of <paramref name="page"/> for this frame.</summary>
+    /// <summary>Updates its areas of <paramref name="page"/>.</summary>
     void Drive(HudPage page, HudSnapshot s, float dt);
 }
 
-/// <summary>
-/// A full page that replaces the spy or merc page while it is active (binoculars, sticky cam view, camera network),
-/// as the native page manager swaps pages.
-/// </summary>
+/// <summary>A full page that replaces the spy or merc page while it is active, such as the binoculars.</summary>
 public interface IHudPageOverride
 {
-    /// <summary>The page to update and draw instead of the player page this frame, or null.</summary>
+    /// <summary>The page to draw instead of the player page, or null.</summary>
     HudPage? ActivePage(OpenScct.Game.SBase.SPlayerController? pc, HudSnapshot s);
 }
 
 /// <summary>
-/// One Magma page driven from a <see cref="HudSnapshot"/>, the way the native page object drives its areas: it shows
-/// and hides instances, restarts their animations, writes texts and moves widgets, then the page clock runs and the
-/// page is drawn into a <see cref="MagmaDrawList"/>.
+/// A Magma page driven from a <see cref="HudSnapshot"/>. Sets areas, texts and widgets, runs the page clock and draws
+/// into a <see cref="MagmaDrawList"/>.
 /// </summary>
 public abstract class HudPage
 {
@@ -106,17 +98,26 @@ public abstract class HudPage
             TextureSize = assets.TextureSize,
             MeasureText = (font, text, height, tracking) => assets.Font(font)?.Measure(text, height, 1f, tracking) ?? 0f,
             ExpandText = text => Options.CurrentBindings?.Invoke() is { } bindings
-                ? KeyTokens.ExpandHint(text, bindings.Layout, bindings.Side == PlaySide.Merc, assets.KeyDisplayName)
+                ? KeyTokens.ExpandHint(text, bindings.Layout, bindings.Side == PlaySide.Merc, assets.KeyDisplayName, Options.PadActionName)
                 : text,
         };
-        // The first update stops every top-level area at frame 0 (the native shared init) and the page inits hide
-        // the areas their drivers own: everything starts hidden here and each driver shows what it draws.
+        // Everything starts hidden at frame 0. Each driver shows what it needs.
         foreach (MagmaNode child in Root.Children)
         {
             child.SetFrame(0);
             child.Playing = false;
             child.SetVisible(false);
         }
+    }
+
+    /// <summary>
+    /// The button or key for <paramref name="command"/>, or empty when the player bound none. Without a layout it is
+    /// the stock key.
+    /// </summary>
+    protected string KeyName(string command, string stockKey)
+    {
+        if (Options.InputName(command) is { } name) return name;
+        return Options.KeyName is not null || stockKey.Length == 0 ? "" : Assets.KeyDisplayName(stockKey);
     }
 
     public HudAssets Assets { get; }
@@ -133,10 +134,10 @@ public abstract class HudPage
 
     public abstract HudSide Side { get; }
 
-    /// <summary>Drivers of areas other modules own, run after the page's own.</summary>
+    /// <summary>Drivers of other modules' areas, run after the page's own.</summary>
     public List<IHudAreaDriver> Drivers { get; } = new();
 
-    /// <summary>Drives the areas from <paramref name="s"/>, then advances the page clocks by <paramref name="dt"/>.</summary>
+    /// <summary>Updates the areas from <paramref name="s"/> and advances the clocks by <paramref name="dt"/>.</summary>
     public void Update(HudSnapshot s, float dt)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -156,7 +157,6 @@ public abstract class HudPage
         Root.Tick(dt);
     }
 
-    /// <summary>Draws the page for a screen of <paramref name="screen"/> pixels into <see cref="DrawList"/>.</summary>
     public void Draw(Vector2 screen, HudSnapshot s)
     {
         DrawList.Clear();
@@ -181,7 +181,7 @@ public abstract class HudPage
             HudEditorTransform.Apply(DrawList.Items, layout, screen, LayoutBounds(screen));
     }
 
-    /// <summary>Editable bounds of the current draw list, with stable anchors for animated HUD elements.</summary>
+    /// <summary>The elements' bounds for the HUD editor, steady for animated ones.</summary>
     public Dictionary<string, Rect2> LayoutBounds(Vector2 screen)
     {
         var bounds = HudEditorTransform.Bounds(DrawList.Items);
@@ -196,15 +196,15 @@ public abstract class HudPage
     {
     }
 
-    /// <summary>What the page's SHud state draws on the canvas over the page (the binocular markers).</summary>
+    /// <summary>Draws what belongs on the canvas over the page, such as the binocular markers.</summary>
     protected virtual void DrawCanvas(Vector2 screen, HudSnapshot s)
     {
     }
 
-    /// <summary>The instance at <paramref name="path"/> below the page root ("Gadget", "Reticule/Reticule").</summary>
+    /// <summary>The node at a path below the page ("Gadget", "Reticule/Reticule").</summary>
     public MagmaNode? Area(string path) => Root.Find(path);
 
-    /// <summary>Shows an instance; when it was hidden it restarts from frame 0 (native SetVisible + SetTime(0) + Play).</summary>
+    /// <summary>Shows a node. Restarts it if it was hidden (native SetVisible + SetTime(0) + Play).</summary>
     public static void Show(MagmaNode? node, bool restart = true)
     {
         if (node is null || node.Visible)
@@ -248,7 +248,7 @@ public abstract class HudPage
         }
     }
 
-    /// <summary>True when <paramref name="text"/> differs from the last value given for <paramref name="key"/>.</summary>
+    /// <summary>Whether <paramref name="text"/> differs from the last one for <paramref name="key"/>.</summary>
     protected bool Changed(string key, string text)
     {
         if (_lastTexts.TryGetValue(key, out string? last) && last == text)
@@ -264,10 +264,7 @@ public abstract class HudPage
 
     private float _shownHealth = -1f;
 
-    /// <summary>
-    /// A_Jauge / A_JaugeEnergie: the fill's top at min(133, 137 - value / 100 x 133) and the two triangles 3 units
-    /// above it (native gauge 0x10b30090).
-    /// </summary>
+    /// <summary>Sets a gauge (native 0x10b30090): the fill's top is min(133, 137 - value / 100 x 133).</summary>
     protected static void DriveGauge(MagmaNode gauge, float percent)
     {
         float top = Math.Min(HudK.GaugeBottom, HudK.GaugeTopOffset - Math.Clamp(percent, 0f, 100f) / 100f * HudK.GaugeSpan);
@@ -288,20 +285,19 @@ public abstract class HudPage
             return;
         }
 
-        // The native gauge (0x10b30090) starts a frame-count curve on each change, but its blend factor is the int
-        // truncation of (1 - curve), which is 0 on every frame: fill and triangles show the current health at once.
+        // The native gauge (0x10b30090) means to ease the change but truncates its factor to 0. It shows health at
+        // once.
         _shownHealth = Math.Max(0, s.Health);
         DriveGauge(vie, _shownHealth);
         if (poison is not null)
         {
-            // These authored screen layers live inside the gauge, but must not move its anchor or follow
-            // health-widget layout edits. Keep their original texture, tint, blend and animated geometry.
+            // Full-screen layers inside the gauge. They must not move it or follow its edited place.
             poison.Widget("effet01").Anchor = MagmaAnchor.Stretch;
             poison.Widget("effet02_dodge").Anchor = MagmaAnchor.Stretch;
             if (s.Poisoned && (!poisonWasVisible || !poison.Playing || poison.Frame == 0))
             {
                 poison.SetVisible(true);
-                // Native gauge 0x10b30090 seeks one frame: frame 0 has a Stop action; frames 1..10 loop.
+                // Start at frame 1: frame 0 has a Stop, frames 1 to 10 loop.
                 poison.SetFrame(1);
                 poison.Playing = true;
             }
@@ -312,12 +308,11 @@ public abstract class HudPage
         }
     }
 
-    /// <summary>The health the gauge shows now (the real value, clamped at 0).</summary>
     public float ShownHealth => _shownHealth;
 
     /// <summary>
-    /// Objectif (spec/hud/counters-and-prompts.md rule 2): the Story count, or in a deathmatch the two team lives on
-    /// the DeathMatch counter, or in Disk Hunt the disks; the shown counter restarts when its value changes.
+    /// The objective counter (spec/hud/counters-and-prompts.md rule 2): the Story count, team lives in a deathmatch,
+    /// disks in Disk Hunt or the player's kills in Merc Deathmatch. Restarts when its value changes.
     /// </summary>
     protected void DriveObjectives(HudSnapshot s)
     {
@@ -344,7 +339,7 @@ public abstract class HudPage
         }
     }
 
-    /// <summary>Chrono: the time-limit countdown, hidden without a time limit or past it.</summary>
+    /// <summary>The remaining time. Hidden without a time limit or past it.</summary>
     protected void DriveChrono(HudSnapshot s)
     {
         MagmaNode? chrono = Area("Chrono");
@@ -357,10 +352,7 @@ public abstract class HudPage
         }
     }
 
-    /// <summary>
-    /// The Hacking, Objective and Alarm countdown boxes (open over f0..f6 and hold). Returns whether an objective box
-    /// is in use (the merc's alert box follows it).
-    /// </summary>
+    /// <summary>The Hacking, Objective and Alarm countdowns. True while an objective one is in use.</summary>
     protected bool DriveCountdowns(HudSnapshot s)
     {
         Countdown(Area("ChronoHack"), "Chrono_Hack", s.HackCountdown);
@@ -394,7 +386,7 @@ public abstract class HudPage
         }
     }
 
-    /// <summary>Gadget: shown with gadget slots, a selected gadget and the gadget display on.</summary>
+    /// <summary>Shows the gadget box while a gadget is selected and the display is on.</summary>
     protected void DriveGadget(HudSnapshot s)
     {
         MagmaNode? box = Area("Gadget");
@@ -408,7 +400,7 @@ public abstract class HudPage
         SetText(box, "NbGadget", g.RechargeRemaining > 0f ? MathF.Ceiling(g.RechargeRemaining).ToString(CultureInfo.InvariantCulture) + "s" :
             g.Charge < 0 ? HudK.NoCharge : g.Charge.ToString(CultureInfo.InvariantCulture));
         SetText(box, "NomGadget", g.Name);
-        // The icon is a HUDConfig region named by the gadget's MagmaIconName in Options.mgm (C_Default_2 when missing).
+        // The gadget's MagmaIconName picks a HUDConfig region from Options.mgm (else C_Default_2).
         MagmaPackage? options = Assets.Package("Options");
         int icon = options?.FindMaterial(g.MagmaIconName) ?? -1;
         if (icon < 0)
@@ -425,18 +417,18 @@ public abstract class HudPage
         image.Tint = g.Unavailable ? UnavailableIconColour : g.RechargeRemaining > 0f ? new Color(.45f, .45f, .45f, .7f) : null;
     }
 
-    /// <summary>An unavailable gadget's icon: greyed and half transparent, like an unavailable gadget menu line.</summary>
+    /// <summary>An unavailable gadget's icon: grey and half transparent.</summary>
     private static readonly Color UnavailableIconColour = new(0.5f, 0.5f, 0.5f, 0.6f);
 
-    /// <summary>The cross over an unavailable gadget's icon.</summary>
+    /// <summary>The cross over an unavailable gadget.</summary>
     private static readonly Color GadgetCrossColour = new(0.9f, 0.12f, 0.1f, 0.95f);
 
     private WhiteRegion? _white;
 
-    /// <summary>The modem's picture: the original HUD has none and shows the words "Icon Missing" in its place.</summary>
+    /// <summary>The modem's picture. The original has none and shows the words "Icon Missing".</summary>
     internal const string ModemIcon = "OpenSCCT_Modem";
 
-    /// <summary>An OpenSCCT addition: draws the modem's own picture where the missing icon would be.</summary>
+    /// <summary>Draws the modem's own picture (an OpenSCCT addition).</summary>
     private void DrawModemIcon(HudSnapshot s)
     {
         if (s.Gadget is not { MagmaIconName: ModemIcon } || HudActivityIcons.Load("modem") is not { } picture) return;
@@ -448,10 +440,7 @@ public abstract class HudPage
         }
     }
 
-    /// <summary>
-    /// An OpenSCCT addition: a red cross drawn over the gadget box's icon when the selected gadget cannot work on this
-    /// level (<see cref="HudGadget.Unavailable"/>), on top of the drawn page.
-    /// </summary>
+    /// <summary>A red cross over a gadget that cannot work here (<see cref="HudGadget.Unavailable"/>).</summary>
     private void DrawGadgetCross(HudSnapshot s)
     {
         if (s.Gadget is not { Unavailable: true } || DrawList.Find("Gadget/Gadget") is not { Points.Length: >= 4 } icon)
@@ -494,8 +483,7 @@ public abstract class HudPage
         _white ??= WhiteRegion.Find(Assets);
         if (_white is not { } white) return;
         float l = float.MaxValue, t = float.MaxValue, r = float.MinValue, b = float.MinValue;
-        // A masked Magma rectangle can produce several clipped pieces with the same path.
-        // Bound the complete box, so the fill grows from its bottom rather than a partial icon/piece.
+        // A masked rectangle can be in several pieces. Take them together so the fill grows from the bottom.
         foreach (var piece in DrawList.Items)
             if (piece.Path == "Gadget/fond01")
                 foreach (Vector2 p in piece.Points)
@@ -521,7 +509,7 @@ public abstract class HudPage
         Bar(path + "/Fill", from, from.Lerp(end, progress), 3f * Renderer.S, white, color);
     }
 
-    /// <summary>A solid bar from <paramref name="from"/> to <paramref name="to"/>, <paramref name="thickness"/> pixels wide.</summary>
+    /// <summary>A solid bar, <paramref name="thickness"/> pixels wide.</summary>
     private void Bar(string path, Vector2 from, Vector2 to, float thickness, WhiteRegion white, Color c)
     {
         Vector2 dir = (to - from).Normalized();
@@ -535,9 +523,8 @@ public abstract class HudPage
     }
 
     /// <summary>
-    /// The four message areas (spec/hud/messages.md rules 8 and 9): the stacks' live entries after a leading line
-    /// break, the game queue's head alone; an area shows from frame 0 when it appears and is not restarted when its
-    /// text changes. The zone area is not driven in a deathmatch; the game area waits while the tutorial shows.
+    /// The four message areas (spec/hud/messages.md rules 8 and 9). An area starts at frame 0 when it appears, not when
+    /// its text changes. No zone area in a deathmatch. The game area waits during a tutorial message.
     /// </summary>
     protected void DriveMessages(HudSnapshot s)
     {
@@ -576,7 +563,7 @@ public abstract class HudPage
         Show(node);
     }
 
-    /// <summary>TutoMessage: keep the authored text panel open for as long as a zone hint is active.</summary>
+    /// <summary>Keeps the tutorial panel open while a zone hint is active.</summary>
     protected void DriveTutorial(HudSnapshot s)
     {
         MagmaNode? tuto = Area("TutoMessage");
@@ -585,8 +572,7 @@ public abstract class HudPage
         {
             MagmaNode? panel = tuto?.Find("Tuto");
             SetText(panel, "messageTuto", s.Tutorial);
-            // The exported panel's mask collapses to zero height at frame 8. Zone hints have no timeout:
-            // the zone owns their lifetime, so hold the fully open frame instead of playing the close animation.
+            // The zone ends the hint. Hold the open frame, because the animation closes the panel at frame 8.
             if (panel is not null)
             {
                 panel.SetFrame(1);
@@ -597,10 +583,7 @@ public abstract class HudPage
 
     private float _ballisticLatch;
 
-    /// <summary>
-    /// The throw charge (Bridge spy page notes 3.1): hidden at 0; below 1 paused on frame trunc(10 v); at 1 it plays
-    /// from frame 10 once (the full-bar blink), latched until the area hides.
-    /// </summary>
+    /// <summary>The throw charge (Bridge spy page notes 3.1): frame trunc(10 v) and the full-bar blink at 1.</summary>
     protected void DriveBallistic(MagmaNode? area, float v)
     {
         if (area is null)
@@ -633,10 +616,10 @@ public abstract class HudPage
         }
     }
 
-    /// <summary>The compact roster was replaced by the passive full scoreboard.</summary>
+    /// <summary>Hides the connected players list: the full scoreboard replaces it.</summary>
     protected void DrivePlayers(HudSnapshot s) => SetShown(Area("PCConnectedPlayers"), false, restart: false);
 
-    /// <summary>The page position of a top-level instance from its first key.</summary>
+    /// <summary>A top-level node's page position (its first key).</summary>
     protected Vector2 InstanceOrigin(MagmaNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
@@ -644,7 +627,7 @@ public abstract class HudPage
         return w.Keys.Count > 0 ? w.Keys[0].Pos : Vector2.Zero;
     }
 
-    /// <summary>Areas the slice does not drive yet: hidden, as the native inits leave them until their driver runs.</summary>
+    /// <summary>Hides areas unless one of <see cref="Drivers"/> owns them.</summary>
     protected void HideAll(params string[] names)
     {
         foreach (string name in names)
@@ -656,7 +639,6 @@ public abstract class HudPage
         }
     }
 
-    /// <summary>Whether an area belongs to one of <see cref="Drivers"/>.</summary>
     protected bool OwnedByDriver(string name)
     {
         foreach (IHudAreaDriver d in Drivers)
@@ -678,7 +660,7 @@ public abstract class HudPage
         return false;
     }
 
-    /// <summary>An extra text line in the HUD font (slice additions), at page units with the anchor of the area.</summary>
+    /// <summary>Adds a text line in the HUD font, in page units.</summary>
     protected void ExtraText(string path, string text, Rect4 pageRect, MagmaAnchor anchor, MagmaAlign align, Color color,
         float pageHeight = HudK.ExtraTextHeight)
     {

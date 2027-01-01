@@ -8,9 +8,8 @@ using OpenScctGame.Hud.Magma;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// The converted UI content (<c>shared/ui</c>, written by <c>python -m svmbuild ui</c>): Magma packages, their
-/// atlases, the bitmap fonts and the Magma strings, loaded once. Textures load lazily and only when asked, so the
-/// headless smoke and the data side work without a renderer.
+/// The converted UI content (<c>shared/ui</c>, written by <c>python -m svmbuild ui</c>): Magma packages, atlases, fonts
+/// and strings. Loads textures only when asked so headless runs work without a renderer.
 /// </summary>
 public sealed class HudAssets
 {
@@ -23,8 +22,7 @@ public sealed class HudAssets
     private readonly Dictionary<(string, string), Vector2I> _textureSizes = new(NameComparer.Instance);
     private readonly Dictionary<(string, string), string> _textureFiles = new(NameComparer.Instance);
 
-    /// <summary>Package and texture names regardless of case, without upper-case copies: the HUD looks them up for every
-    /// widget it draws.</summary>
+    /// <summary>Compares names without case or copies, because every drawn widget looks them up.</summary>
     private sealed class NameComparer : IEqualityComparer<(string, string)>
     {
         public static readonly NameComparer Instance = new();
@@ -50,10 +48,10 @@ public sealed class HudAssets
 
     public MagmaPackage? Package(string name) => _packages.TryGetValue(name, out MagmaPackage? p) ? p : null;
 
-    /// <summary>The ui folder: next to the executable for an export, else the repository's .content/shared/ui.</summary>
+    /// <summary>The ui folder: the launcher's content, next to the executable, or the repository's .content.</summary>
     public static string DefaultRoot()
     {
-        // An installed build: the content the launcher built (--svm-content).
+        // An installed build: the launcher passes the folder (--svm-content).
         if (OpenScct.Server.ContentPaths.Shared is { } content && File.Exists(System.IO.Path.Combine(content, "ui", ManifestFile)))
         {
             return System.IO.Path.Combine(content, "ui");
@@ -70,7 +68,7 @@ public sealed class HudAssets
         return System.IO.Path.GetFullPath(System.IO.Path.Combine(projectDir, "..", ".content", "shared", "ui"));
     }
 
-    /// <summary>Loads the content under <paramref name="root"/>, or returns null with the reason when it is not there.</summary>
+    /// <summary>Loads the content under <paramref name="root"/>, or returns null with the reason.</summary>
     public static HudAssets? TryLoad(string? root, out string? error)
     {
         root ??= DefaultRoot();
@@ -157,8 +155,8 @@ public sealed class HudAssets
     }
 
     /// <summary>
-    /// Magma.int replaces text widget strings by [Area] Widget=Text, as the game's localisation does; the few widgets
-    /// whose page text is French with no Magma.int entry take the English of <see cref="OpenScctGame.UI.EnglishText"/>.
+    /// Replaces the widget texts with Magma.int's [Area] Widget=Text. A few French texts have no entry there and come
+    /// from <see cref="OpenScctGame.UI.EnglishText"/>.
     /// </summary>
     private void ApplyMagmaStrings()
     {
@@ -181,8 +179,8 @@ public sealed class HudAssets
     }
 
     /// <summary>
-    /// The name the game shows for a key (Engine.int [BaseGUIController] LocalizedKeyName by EInputKey: "Mouse Wheel
-    /// Up", "Right Mouse", "E"), or the IK name itself when the table is missing.
+    /// The game's name for a key, such as "Right Mouse" (Engine.int [BaseGUIController] LocalizedKeyName), or the IK
+    /// name when the table is missing.
     /// </summary>
     public string KeyDisplayName(string ik)
     {
@@ -212,7 +210,7 @@ public sealed class HudAssets
     public bool HasTexture(string package, string texture) =>
         _textureFiles.ContainsKey((package, texture));
 
-    /// <summary>The texture of a package (loaded on first use), or null when missing.</summary>
+    /// <summary>A package's texture, loaded on first use, or null when missing.</summary>
     public Texture2D? Texture(string package, string texture)
     {
         if (!_textureFiles.TryGetValue((package, texture), out string? file))
@@ -233,7 +231,7 @@ public sealed class HudAssets
         Texture2D? texture = null;
         if (File.Exists(file))
         {
-            // Only the source of the upload: released as soon as the texture is made.
+            // Only needed for the upload.
             using Image? image = Image.LoadFromFile(file);
             if (image is not null && !image.IsEmpty())
             {
@@ -246,13 +244,12 @@ public sealed class HudAssets
         return texture;
     }
 
-    /// <summary>Brightest channel value (0..255) a texture's visible texels may have and still count as black art.</summary>
+    /// <summary>The brightest channel (0..255) visible texels may have in black art.</summary>
     private const int NearBlack = 12;
 
     /// <summary>
-    /// A texture whose every visible texel is near-black is black art shaped by its alpha (the gas mask's
-    /// <c>maskgaz</c>): its colour is set to pure black. The DXT compression stored that black as flat 4 x 4 patches of
-    /// RGB 0 to 10, which the mask magnifies to blocks about 25 pixels wide; the alpha, which shapes it, is left as is.
+    /// Sets near-black art to pure black (the gas mask's <c>maskgaz</c>). DXT stored its black as 4 x 4 patches of RGB
+    /// 0 to 10, which show as blocks when the mask is enlarged. The alpha stays.
     /// </summary>
     private static void BlackenNearBlack(Image image)
     {

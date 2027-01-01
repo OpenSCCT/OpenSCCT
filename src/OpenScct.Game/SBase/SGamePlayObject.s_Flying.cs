@@ -8,7 +8,7 @@ namespace OpenScct.Game.SBase;
 
 public partial class SGamePlayObject
 {
-    /// <summary>Pushed or thrown: falling with spin, bouncing off what it hits, hurting pawns it runs into fast.</summary>
+    /// <summary>Pushed or thrown: falls with spin, bounces off what it hits and hurts pawns when fast.</summary>
     [Uc("SBase.SGamePlayObject.s_Flying")]
     public class s_Flying : UcActorState
     {

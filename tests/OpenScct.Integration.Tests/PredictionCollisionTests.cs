@@ -25,6 +25,26 @@ public sealed class PredictionCollisionTests
         return data;
     }
 
+    private sealed class PlainBase : Actor;
+
+    [Fact]
+    public void ACapturedFrameHoldsTheOwnersBaseWhateverItsClass()
+    {
+        PawnRig rig = PawnRig.Create(PawnTeam.Spy, Floor().Build());
+        PlainBase carrier = rig.Level.Spawn<PlainBase>()!;
+        PlainBase bystander = rig.Level.Spawn<PlainBase>()!;
+        BlockingPawn other = rig.Level.Spawn<BlockingPawn>()!;
+        rig.Pawn.SetBase(carrier);
+        var frame = new PredictionCollisionFrame();
+        frame.Capture(rig.Pawn);
+        var moved = new FVector(700, 0, 0);
+        carrier.Location = bystander.Location = other.Location = moved;
+        frame.Apply();
+        Assert.Equal(default, carrier.Location);
+        Assert.Equal(moved, bystander.Location);
+        Assert.Equal(default, other.Location);
+    }
+
     [Theory]
     [InlineData(PawnTeam.Spy, "PlayerFalling")]
     [InlineData(PawnTeam.Spy, "s_PlayerJump")]

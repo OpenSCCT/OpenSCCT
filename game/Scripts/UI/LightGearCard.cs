@@ -3,10 +3,7 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// A piece of equipment on the "In the light" Loadout page: what is carried in a slot, or one that can be. A card that
-/// cannot be pressed only shows what it holds.
-/// </summary>
+/// <summary>A gadget or weapon on the "In the light" Loadout page. A disabled card only shows its item.</summary>
 public partial class LightGearCard : LightButton
 {
     private readonly bool _tile;
@@ -16,7 +13,7 @@ public partial class LightGearCard : LightButton
 
     public LightGearCard() : this("LightGearCard", static () => { }, tile: false) { }
 
-    /// <param name="tile">Something to choose, with a large picture. Otherwise a slot with its name above.</param>
+    /// <param name="tile">A choice with a large picture. Otherwise a slot with its name above.</param>
     public LightGearCard(string name, Action pressed, bool tile) : base(name, pressed, UiLight.Slate)
     {
         _tile = tile;
@@ -59,14 +56,14 @@ public partial class LightGearCard : LightButton
 
     private Color _iconRest = Colors.White, _iconLit = Colors.White;
 
-    /// <summary>It can be had here. What is locked stays readable, so that it can be looked at.</summary>
+    /// <summary>Whether it can be equipped here. A locked card stays readable and can take the focus.</summary>
     public bool Open { get; private set; } = true;
 
     public string Title => _title.Text;
 
     public string Note => _note.Text;
 
-    /// <param name="rest">The picture's colour, and <paramref name="lit"/> on the lit card.</param>
+    /// <param name="rest">The picture's colour. <paramref name="lit"/> is its colour on the lit card.</param>
     public void Set(string place, string title, string note, Texture2D? icon, Color rest, Color lit, bool open = true)
     {
         _place.Text = place;
@@ -80,7 +77,7 @@ public partial class LightGearCard : LightButton
         Relight();
     }
 
-    /// <summary>Only shows what is carried: nothing to press or to reach.</summary>
+    /// <summary>Makes the card display only: no press and no focus.</summary>
     public void Still()
     {
         FocusMode = FocusModeEnum.None;

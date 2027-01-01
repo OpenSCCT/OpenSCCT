@@ -6,11 +6,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SFish: an aquarium fish swimming around its placed location (spec/devices/fish.md). It swims straight for a
-/// random time, then turns for a random time; when it leaves its box (fEloignementMax X and Y, 0.7 of them) it turns
-/// back towards the centre (s_outbocal), and its pitch drifts up or down within the box's height. Every function is
-/// simulated and the class is bNoDelete, so every machine swims its own copy of each fish (cosmetic; its random
-/// numbers are the world's).
+/// SBase.SFish: an aquarium fish that swims and turns at random inside a box around its placed location
+/// (spec/devices/fish.md). Cosmetic: every machine swims its own copy with the world's random numbers.
 /// </summary>
 public partial class SFish
 {
@@ -18,7 +15,7 @@ public partial class SFish
 
     public override StateTable GetStateTable() => ClassStates;
 
-    /// <summary>The sequence the fish loops on its mesh (a skeletal fish), or None (the native channel, for views).</summary>
+    /// <summary>The sequence the views loop on a skeletal fish, or None.</summary>
     public Name LoopedAnim { get; private set; }
 
     [Uc("SBase.SFish.PostBeginPlay", Sha1 = "c5ce6e2731d67563349f740d5165fa27a75694f9")]
@@ -57,7 +54,7 @@ public partial class SFish
         Rotation = rot;
     }
 
-    /// <summary>Steers the pitch back inside the box's height; true when the fish left 0.7 of the box in X or Y.</summary>
+    /// <summary>Steers the pitch back inside the box. True when the fish left 0.7 of the box in X or Y.</summary>
     [Uc("SBase.SFish.TestOut", Sha1 = "bdadbb11f96b378c41c86877270d8e4560f2eed3")]
     [PortOf("uc:SBase.SFish:TestOut", Spec = "spec/devices/fish.md#rules")]
     internal bool TestOut()
@@ -83,7 +80,7 @@ public partial class SFish
         return fDist > fEloignementMaxY * 0.7f || fDist < -fEloignementMaxY * 0.7f;
     }
 
-    /// <summary>Turns by the current yaw rate (wrapped to -32768..32767) and eases the pitch towards fAngleVNext.</summary>
+    /// <summary>Turns by the current yaw rate and eases the pitch towards fAngleVNext.</summary>
     [Uc("SBase.SFish.RotateFish", Sha1 = "91f61546301f88cdc680f49ed69c0732057f7f71")]
     [PortOf("uc:SBase.SFish:RotateFish", Spec = "spec/devices/fish.md#rules")]
     internal void RotateFish(float DeltaTime)
@@ -116,10 +113,7 @@ public partial class SFish
         SetLocation(pos);
     }
 
-    /// <summary>
-    /// Picks a new speed and how long the phase lasts; a turn also picks a yaw rate (its side from the clock's
-    /// hundredths) and a pitch (its sign from the clock's thousandths), and loops AnimsFish[1], a straight swim AnimsFish[0].
-    /// </summary>
+    /// <summary>Picks the next speed and how long the phase lasts. A turn also gets a yaw rate and a pitch.</summary>
     [Uc("SBase.SFish.InitSpeed", Sha1 = "342820a1f535d839a70b0b107e5a8f2ebc0ad446")]
     [PortOf("uc:SBase.SFish:InitSpeed", Spec = "spec/devices/fish.md#rules")]
     internal void InitSpeed()
@@ -187,10 +181,7 @@ public partial class SFish
         }
     }
 
-    /// <summary>
-    /// True when the fish is back inside 0.7 of the box in X and Y (it then stops turning); outside, a fish past the
-    /// box's edge is put back on it. Steers the pitch as <see cref="TestOut"/>.
-    /// </summary>
+    /// <summary>True when the fish is back inside 0.7 of the box. One past the edge is put back on it.</summary>
     [Uc("SBase.SFish.TestIn", Sha1 = "900615639689ce0fc64a262418d2d32a45237e0e")]
     [PortOf("uc:SBase.SFish:TestIn", Spec = "spec/devices/fish.md#rules")]
     internal bool TestIn()
@@ -255,13 +246,13 @@ public partial class SFish
         return bIn;
     }
 
-    /// <summary>Native LoopAnim on channel 0 at rate 1: the views loop the sequence on the fish's skeletal mesh.</summary>
+    /// <summary>Native LoopAnim on channel 0 at rate 1. The views loop it on the skeletal mesh.</summary>
     [UcNative("AActor::execLoopAnim")]
     [PortOf("nat:Engine.Actor.LoopAnim", Spec = "spec/devices/fish.md#rules")]
     [Provenance(ProvenanceKind.Estimated, "Only the looped sequence is kept (no notifies, tween or rate): the fish meshes are cosmetic")]
     internal void LoopAnim(Name Sequence) => LoopedAnim = Sequence;
 
-    /// <summary>Inside the box: swims straight or turns by phases; a straight swim that leaves the box goes to s_outbocal.</summary>
+    /// <summary>Inside the box: swims straight or turns by phases. Leaving the box goes to s_outbocal.</summary>
     [Uc("SBase.SFish.s_inbocal")]
     public class s_inbocal : UcActorState
     {
@@ -309,7 +300,7 @@ public partial class SFish
         }
     }
 
-    /// <summary>Outside the box: turns back towards the placed location until inside again, then a straight swim.</summary>
+    /// <summary>Outside the box: turns back towards the placed location until inside again.</summary>
     [Uc("SBase.SFish.s_outbocal")]
     public class s_outbocal : UcActorState
     {

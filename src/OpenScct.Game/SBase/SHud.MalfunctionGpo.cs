@@ -4,8 +4,8 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The list of gameplay object markers the HUD draws (MalfunctionGamePlayObjects: the spy's GPO markers, the merc's
-// radar alarm blips).
+// The gameplay object markers the HUD draws (MalfunctionGamePlayObjects): the spy's markers, the merc's radar alarm
+// blips.
 public partial class SHud
 {
     /// <summary>Adds the place once, at the front of the list.</summary>

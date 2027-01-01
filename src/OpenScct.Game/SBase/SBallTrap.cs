@@ -7,9 +7,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SBallTrap: a hidden launcher, written from spec/devices/ball-trap.md. Triggered, it throws a projectile of
-/// ProjectileClass along its rotation every fFireRate seconds, at a random force between iVelocityMin and
-/// iVelocityMax, until untriggered.
+/// SBase.SBallTrap: a hidden launcher that throws a projectile every fFireRate seconds while triggered
+/// (spec/devices/ball-trap.md).
 /// </summary>
 public partial class SBallTrap
 {
@@ -35,7 +34,7 @@ public partial class SBallTrap
     [PortOf("uc:SBase.SBallTrap:UnTrigger", Spec = "spec/devices/ball-trap.md#rules")]
     protected override void UnTrigger(Actor? Other, Pawn? EventInstigator) => SetTimer(0f, false);
 
-    /// <summary>One shot at a force drawn between iVelocityMin and iVelocityMax, from the trap along its rotation.</summary>
+    /// <summary>One shot from the trap along its rotation, at a force between iVelocityMin and iVelocityMax.</summary>
     [Uc("SBase.SBallTrap.Timer", Sha1 = "7996d5bf6166f0235d5cdd25a1f36a05a3301335")]
     [PortOf("uc:SBase.SBallTrap:Timer", Spec = "spec/devices/ball-trap.md#rules")]
     protected override void Timer() => ThrowGren((int)RandRange(iVelocityMin, iVelocityMax), Location, Rotation);

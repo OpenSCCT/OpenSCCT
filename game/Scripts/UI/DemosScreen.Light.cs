@@ -10,10 +10,7 @@ using OpenScctGame.Play.Demo;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// Match history as a part of the "In the light" Career page (docs/MENUS.md): the kinds of match at the left, the matches,
-/// and the chosen one with its players. It shares the records, the account's history and the downloads with the Demos page.
-/// </summary>
+/// <summary>The match history of the "In the light" Career page. Shares its records with the Demos page.</summary>
 public partial class DemosScreen
 {
     private const int LightPage = 20;
@@ -33,7 +30,7 @@ public partial class DemosScreen
     private Label? _lightNote;
     private LightMatchPanel? _matchPanel;
 
-    /// <summary>Isolated runs: what the account's history answers.</summary>
+    /// <summary>For isolated runs: the account's history.</summary>
     internal IReadOnlyList<OpenScct.Net.Discovery.MatchHistoryEntry>? PreviewCloud { get; init; }
 
     private void BuildLight()
@@ -88,7 +85,7 @@ public partial class DemosScreen
         nav.AddChild(_lightOrder);
     }
 
-    /// <summary>What a download or a failed request says, in the library and in Match history.</summary>
+    /// <summary>Adds the line for download and request errors, in the library and in Match history.</summary>
     private void AddStatus(Container side)
     {
         var status = new VBoxContainer { Name = "StatusPanel", Visible = false };
@@ -175,7 +172,7 @@ public partial class DemosScreen
         _matchList!.MoveChild(_lightMore!, -1);
         _lightMore!.Visible = items.Length > _lightShown || (_cloudMore && !loading);
         if (!_lightRows.Any(r => r.Key == _chosenKey)) _chosenKey = _lightRows.FirstOrDefault().Key ?? string.Empty;
-        // Without a match the note stands where the list was.
+        // Without a match the note takes the list's place.
         _matchScroll!.Visible = _lightRows.Count > 0 || _lightMore.Visible;
         _frame!.Keys.Unused = _lightRows.Count > 0 ? string.Empty : "Enter";
         ShowChosen();
@@ -193,7 +190,7 @@ public partial class DemosScreen
         else if (onRow || (onMore && !_lightMore.Visible)) FocusMatch();
     }
 
-    /// <summary>The kinds of match in the list, with how many there are.</summary>
+    /// <summary>Shows the kinds of match in the list with their counts.</summary>
     private void ShowModes(string[] found)
     {
         (string Mode, int Count)[] modes = [(string.Empty, found.Length), .. found.GroupBy(m => m).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g => (g.Key, g.Count()))];

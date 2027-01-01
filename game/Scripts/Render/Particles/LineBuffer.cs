@@ -54,25 +54,39 @@ public sealed class LineBuffer
         return new LineBuffer(mesh, segments);
     }
 
+    /// <summary>The box around the segments in Godot's space.</summary>
+    public static Aabb Bounds(List<SparkSegment> segments)
+    {
+        if (segments.Count == 0) return default;
+        Vector3 min = UeSpace.ToGodot(segments[0].From), max = min;
+        for (int i = 0; i < segments.Count; i++)
+        {
+            Vector3 from = UeSpace.ToGodot(segments[i].From), to = UeSpace.ToGodot(segments[i].To);
+            min = min.Min(from).Min(to);
+            max = max.Max(from).Max(to);
+        }
+
+        return new Aabb(min, max - min);
+    }
+
     /// <summary>Updates the vertices, UVs and colours. False when the segment count changed.</summary>
-    public bool Fill(List<SparkSegment> segments)
+    public bool Fill(List<SparkSegment> segments, Aabb bounds)
     {
         if (segments.Count != Count || Count == 0) return false;
-        Vector3 min = UeSpace.ToGodot(segments[0].From), max = min;
         for (int i = 0; i < Count; i++)
         {
             SparkSegment segment = segments[i];
-            Write(i * 2, UeSpace.ToGodot(segment.From), new Vector2(0f, segment.V0), segment.Color, ref min, ref max);
-            Write(i * 2 + 1, UeSpace.ToGodot(segment.To), new Vector2(1f, segment.V1), segment.Color, ref min, ref max);
+            Write(i * 2, UeSpace.ToGodot(segment.From), new Vector2(0f, segment.V0), segment.Color);
+            Write(i * 2 + 1, UeSpace.ToGodot(segment.To), new Vector2(1f, segment.V1), segment.Color);
         }
 
         RenderingServer.MeshSurfaceUpdateVertexRegion(_rid, 0, 0, _vertex);
         RenderingServer.MeshSurfaceUpdateAttributeRegion(_rid, 0, 0, _attribute);
-        _mesh.CustomAabb = new Aabb(min, max - min);
+        _mesh.CustomAabb = bounds;
         return true;
     }
 
-    private void Write(int index, Vector3 position, Vector2 uv, FxColor colour, ref Vector3 min, ref Vector3 max)
+    private void Write(int index, Vector3 position, Vector2 uv, FxColor colour)
     {
         MemoryMarshal.Write(_vertex.AsSpan(index * QuadBuffer.VertexStride, QuadBuffer.VertexStride), in position);
         Span<byte> attribute = _attribute.AsSpan(index * QuadBuffer.AttributeStride, QuadBuffer.AttributeStride);
@@ -82,7 +96,5 @@ public sealed class LineBuffer
         attribute[3] = colour.A;
         MemoryMarshal.Write(attribute.Slice(4, 8), in uv);
         MemoryMarshal.Write(attribute.Slice(12, 8), in uv);
-        min = min.Min(position);
-        max = max.Max(position);
     }
 }

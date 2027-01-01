@@ -6,15 +6,12 @@ using K = OpenScct.Game.Equipment.K;
 
 namespace OpenScct.Game.SBase;
 
-/// <summary>
-/// SBase.SSmokeEmitter: the smoke cloud (smoke spec rules 3 to 5). It lives 10 s; every tick, on each machine with
-/// local players, a player whose pawn is inside RadiusEffect plus its collision radius goes in smoke.
-/// </summary>
+/// <summary>SBase.SSmokeEmitter: the smoke cloud (smoke spec rules 3 to 5), 10 s long.</summary>
 public partial class SSmokeEmitter
 {
     /// <summary>
-    /// The thrower's player record, remembered while his pawn lives: the cloud outlasts him, and a knock-out it makes
-    /// after his death is still his (OpenSCCT's statistics and sleep notice).
+    /// The thrower's player record. The cloud can outlive the thrower, and its later knock-outs are still theirs
+    /// (OpenSCCT's statistics and sleep notice).
     /// </summary>
     internal PlayerReplicationInfo? Thrower;
 
@@ -31,12 +28,10 @@ public partial class SSmokeEmitter
         }
     }
 
-    /// <summary>The cloud's looping sound on.</summary>
     [Uc("SBase.SSmokeEmitter.ToggleSoundOn", Sha1 = "7dd8bfa392cd7621b466546eeeab3e552cd2efe1")]
     [PortOf("uc:SBase.SSmokeEmitter:ToggleSoundOn", Spec = "spec/equipment/smoke-grenade.md#rules")]
     public void ToggleSoundOn() => AmbientSound = SoundEffect;
 
-    /// <summary>The cloud's looping sound off.</summary>
     [Uc("SBase.SSmokeEmitter.ToggleSoundOff", Sha1 = "1dfdfa78f86e0e056e486e2dfb5e5bfb5a76e800")]
     [PortOf("uc:SBase.SSmokeEmitter:ToggleSoundOff", Spec = "spec/equipment/smoke-grenade.md#rules")]
     public void ToggleSoundOff() => AmbientSound = AssetRef.None;
@@ -53,10 +48,7 @@ public partial class SSmokeEmitter
     public void DetectedSPlayerController(SPlayerController PC) =>
         PC.eventGoInSmoke(TimeBaseToCought, TimeBaseToFaint, TimeBaseToJamming, ForceBaseToJamming);
 
-    /// <summary>
-    /// The emitter's native tick (prior decode 0x10a9a130): every player handled on this machine whose pawn is
-    /// within RadiusEffect plus its collision radius (3D) is detected. A dedicated server has no local players.
-    /// </summary>
+    /// <summary>The native tick (prior decode 0x10a9a130): detects local players inside the cloud.</summary>
     [UcNative("ASSmokeEmitter::Tick", Exe = 0x10a9a130)]
     [PortOf("eng:ASSmokeEmitter::Tick", Spec = "spec/equipment/smoke-grenade.md#rules")]
     [PortOf("eng:ASSmokeEmitter::Tick", Spec = "spec/equipment/gas-mask.md#rules")]

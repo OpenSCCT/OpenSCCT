@@ -7,15 +7,15 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The Disk Hunt disk: put in play by its mission, picked up and kept by spies, dropped when the carrier dies, sent
-// home by mercs or by its timer. Written from spec/objectives/disk-hunt.md.
+// The Disk Hunt disk: kept by spies, dropped when the carrier dies, sent home by mercs or its timer
+// (spec/objectives/disk-hunt.md).
 public partial class SDisk
 {
     [Uc("SBase.SDisk.PreBeginPlay", Sha1 = "057abcab77d799acded157e2806b0d9b76a36765")]
     [PortOf("uc:SBase.SDisk:PreBeginPlay", Spec = "spec/objectives/disk-hunt.md#rules")]
     protected override void PreBeginPlay() => SetTimer(0f, false);
 
-    /// <summary>Remembers home, runs the pickable-object setup (the "Pick Up" entry), then turns collision off.</summary>
+    /// <summary>Remembers home, runs the pickable setup (the "Pick Up" entry), then turns collision off.</summary>
     [Uc("SBase.SDisk.PostBeginPlay", Sha1 = "2513ed584b4ed84a4b9c698e9e992acba99f4f2f")]
     [PortOf("uc:SBase.SDisk:PostBeginPlay", Spec = "spec/objectives/disk-hunt.md#rules")]
     protected override void PostBeginPlay()
@@ -26,10 +26,7 @@ public partial class SDisk
         SetCollision(false, false, false);
     }
 
-    /// <summary>
-    /// A spy takes the disk (rule 8): it leaves play and counts as taken by him, which lets the mission test whether
-    /// the spies now hold enough disks.
-    /// </summary>
+    /// <summary>A spy takes the disk (rule 8), which lets the mission test whether the spies hold enough.</summary>
     [Uc("SBase.SDisk.NotifyPickup", Sha1 = "95de6328d625414fad471724a77bdc2df5e071e8")]
     [PortOf("uc:SBase.SDisk:NotifyPickup", Spec = "spec/objectives/disk-hunt.md#rules")]
     protected internal override bool NotifyPickup(Controller Instigator)
@@ -65,9 +62,8 @@ public partial class SDisk
     }
 
     /// <summary>
-    /// The disk at rest on its home spot with its "Pick Up" entry on it. It may still be falling, riding a lift or on a
-    /// carrier: without the stop it would drop away from home again, and with an owner left the server would refuse it
-    /// to every spy.
+    /// Puts the disk at rest at home, whether it was falling, on a lift or carried. Clear the owner, or the server
+    /// refuses the disk to every spy.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "The stop, the cleared owner and the entry following a merc's touch are ours: the original places a disk that has come to rest")]
     private void PlaceHome()
@@ -116,10 +112,7 @@ public partial class SDisk
         }
     }
 
-    /// <summary>
-    /// Straight home and back in play, from wherever the disk is: a carrier fell out of the world with it, or it was
-    /// thrown below the kill height, where nobody can fetch it.
-    /// </summary>
+    /// <summary>Straight home and back in play, for a disk that fell out of the world.</summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: the original drops the disks of a carrier who fell out of the world at his start spot")]
     public void SendHome()
     {
@@ -141,9 +134,8 @@ public partial class SDisk
     private float _flightCheckIn;
 
     /// <summary>
-    /// Server, while the disk flies. Below the map's kill height it goes home. One that hardly moves any more is wedged
-    /// against furniture, a wall or a stair: it hung in the air and could not be taken, since only a disk at rest can.
-    /// It lies down on the floor below it, or goes home when there is none.
+    /// Server, in flight. A disk below the kill height goes home. One wedged in mid-air is put on the floor below it,
+    /// because only a disk at rest can be taken.
     /// </summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: the original's disks fly by a collision that never wedges them this way")]
     private void WatchFlight(float DeltaSeconds)
@@ -184,10 +176,7 @@ public partial class SDisk
         eventStoppedMoving();
     }
 
-    /// <summary>
-    /// A home the map put below the floor is lifted onto it when the map has loaded, on the server and on every client
-    /// alike: only its HUD marker showed. A disk that shows at all stays where the map has it.
-    /// </summary>
+    /// <summary>Lifts a home inside the floor onto it. Runs after the map loads, on every machine.</summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: SancD, SancE, ScheU and StroD place five disks inside the floor")]
     public void LiftOntoFloor()
     {
@@ -214,14 +203,11 @@ public partial class SDisk
         }
     }
 
-    /// <summary>
-    /// Disks never block each other: a dying carrier lets all of his go at one point, and each one stuck on the next
-    /// in mid-air.
-    /// </summary>
+    /// <summary>Disks never block each other, or those a dying carrier drops together would stick in mid-air.</summary>
     [Provenance(ProvenanceKind.Estimated, "Ours: how the original's disks leave the shared point is not decoded")]
     public override bool PassesThrough(Actor Other) => Other is SDisk;
 
-    /// <summary>The carrier lets the disk go (rule 12): it flies, is back in play and visible, and counts again.</summary>
+    /// <summary>The carrier lets the disk go (rule 12): it flies, is back in play and counts again.</summary>
     [Uc("SBase.SDisk.Throw", Sha1 = "5dac2c08f946d7ea3cdf141e294ade9f1975a847")]
     [PortOf("uc:SBase.SDisk:Throw", Spec = "spec/objectives/disk-hunt.md#rules")]
     protected internal override void Throw(Controller? Thrower, FVector ThrowVelocity)
@@ -252,10 +238,7 @@ public partial class SDisk
     [PortOf("uc:SBase.SDisk:Timer", Spec = "spec/objectives/disk-hunt.md#rules")]
     protected override void Timer() => eventReset();
 
-    /// <summary>
-    /// Puts the disk in play at home (rule 5): the trigger reset, the "Pick Up" entry usable again and taken out of
-    /// the menus of players standing on it, the disk back home and touchable, the entry re-placed on it.
-    /// </summary>
+    /// <summary>Puts the disk in play at home (rule 5), out of the menus of players standing on it.</summary>
     [Uc("SBase.SDisk.Reset", Sha1 = "f6dbda9094c21eda1e096d9b5d363492859ffc61")]
     [PortOf("uc:SBase.SDisk:Reset", Spec = "spec/objectives/disk-hunt.md#rules")]
     public override void Reset()
@@ -295,10 +278,7 @@ public partial class SDisk
         base.Desactivate();
     }
 
-    /// <summary>
-    /// Client visibility (rule 16): a disk nobody carries that is out of play is hidden here, a carried or active
-    /// one is shown, whatever the replicated flag says.
-    /// </summary>
+    /// <summary>Client visibility (rule 16): overrides the replicated flag when the disk is out of play.</summary>
     [UcNative("ASDisk::Tick", Exe = 0x10ABFDC0, Editor = 0x111CE7F0)]
     [PortOf("eng:ASDisk::Tick", Spec = "spec/objectives/disk-hunt.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "ASDisk::Tick: Role below authority, no Base and not bActive hides, else shows")]

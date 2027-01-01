@@ -6,13 +6,12 @@ using OpenScctGame.Hud.Magma;
 
 namespace OpenScctGame.Hud;
 
-/// <summary>One console line of the HUD (chat and other <c>TeamMessage</c> texts).</summary>
+/// <summary>A console line (chat and other <c>TeamMessage</c> texts).</summary>
 public readonly record struct HudConsoleLine(string Text, string Type, float Life);
 
 /// <summary>
-/// The HUD's console lines (spec/hud/chat.md rules 8 to 11): what <c>PlayerController.TeamMessage</c> and
-/// <c>ClientMessage</c> hand to <c>HUD.Message</c>. Four lines at most, each living max(0.09 s a character, 5 s),
-/// drawn left of the screen's lower half in the original's dim colours.
+/// The console lines from <c>HUD.Message</c> (spec/hud/chat.md rules 8 to 11). At most four, each for max(0.09 s a
+/// character, 5 s).
 /// </summary>
 public sealed class HudConsole
 {
@@ -31,15 +30,15 @@ public sealed class HudConsole
     [Provenance(ProvenanceKind.Decoded, "Engine.HUD.DisplayMessages: YPos = 0.61 SizeY")]
     public const float Bottom = 0.61f;
 
-    /// <summary>Say lines: (69, 85, 69, 200) through the canvas (<see cref="HudK.CanvasColour"/>).</summary>
+    /// <summary>Say lines: (69, 85, 69, 200), doubled by the canvas (<see cref="HudK.CanvasColour"/>).</summary>
     [Provenance(ProvenanceKind.Decoded, "Engine.HUD.DisplayMessages: Say (69, 85, 69, 200)")]
     public static readonly Color SayColour = HudK.CanvasColour(69, 85, 69, 200);
 
-    /// <summary>Other lines: (69, 69, 85, 200) through the canvas.</summary>
+    /// <summary>Other lines: (69, 69, 85, 200), doubled by the canvas.</summary>
     [Provenance(ProvenanceKind.Decoded, "Engine.HUD.DisplayMessages: other types (69, 69, 85, 200)")]
     public static readonly Color OtherColour = HudK.CanvasColour(69, 69, 85, 200);
 
-    /// <summary>Text height in 480-line page units (the menu font's lines; not decoded, matched to the HUD texts).</summary>
+    /// <summary>Text height in page units. Not decoded, matched to the HUD texts.</summary>
     [Provenance(ProvenanceKind.Estimated, "GUIFontPC height not decoded; the HUD's h12 texts")]
     public const float TextHeight = 12f;
 
@@ -49,10 +48,7 @@ public sealed class HudConsole
 
     public MagmaDrawList DrawList { get; } = new();
 
-    /// <summary>
-    /// <c>HUD.Message(PRI, Msg, MsgType)</c>: Say and TeamSay lines get "Name: " in front; then
-    /// <c>AddTextMessage</c>.
-    /// </summary>
+    /// <summary><c>HUD.Message(PRI, Msg, MsgType)</c>: puts "Name: " before Say and TeamSay lines.</summary>
     [Uc("Engine.HUD.Message", Sha1 = "4072bb8d6fd965dfc7e66445309ddaefe8c1ccdc")]
     [PortOf("uc:Engine.HUD:Message", Spec = "spec/hud/chat.md#rules")]
     public void Message(string? senderName, string text, string type, float now)
@@ -65,7 +61,7 @@ public sealed class HudConsole
         AddTextMessage(text, type, now);
     }
 
-    /// <summary><c>HUD.AddTextMessage</c>: the first free of four slots, or the oldest goes.</summary>
+    /// <summary><c>HUD.AddTextMessage</c>: takes a free slot of four or replaces the oldest.</summary>
     [Uc("Engine.HUD.AddTextMessage", Sha1 = "d301a21f484e1836adbfb4dfd1b2067e53b47404")]
     [PortOf("uc:Engine.HUD:AddTextMessage", Spec = "spec/hud/chat.md#rules")]
     public void AddTextMessage(string text, string type, float now)
@@ -81,8 +77,8 @@ public sealed class HudConsole
     }
 
     /// <summary>
-    /// <c>HUD.DisplayMessages</c>: drops the first expired line, then draws the live ones top down so the last one
-    /// ends one line above 0.61 of the screen height, from 0.15 of its width.
+    /// <c>HUD.DisplayMessages</c>: removes one expired line and draws the rest. The last ends one line above 0.61 of
+    /// the screen height, all at 0.15 of its width.
     /// </summary>
     [Uc("Engine.HUD.DisplayMessages", Sha1 = "7cb1e367aaf9417afd57f4f7358898d0f2f38707")]
     [PortOf("uc:Engine.HUD:DisplayMessages", Spec = "spec/hud/chat.md#rules")]

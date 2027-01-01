@@ -4,15 +4,15 @@ using OpenScct.Game.AI;
 
 namespace OpenScctGame.UI;
 
-/// <summary>A trait of a bot as its slider shows it (docs/MENUS.md, "Traits").</summary>
-/// <param name="Group">The heading it stands under.</param>
+/// <summary>A bot trait as its slider shows it (docs/MENUS.md, "Traits").</summary>
+/// <param name="Group">The heading it is under.</param>
 /// <param name="Spy">What it does for a spy, from the left end to the right. Empty where it does nothing.</param>
-/// <param name="Merc">The same for a mercenary.</param>
+/// <param name="Merc">The same for a merc.</param>
 public sealed record BotTraitRow(AiTrait Trait, string Name, string Group, string Spy, string Merc)
 {
     private const string Skill = "Skill", Personality = "Personality", Play = "Play style";
 
-    /// <summary>All of them, in the order of the page.</summary>
+    /// <summary>Every trait, in page order.</summary>
     public static IReadOnlyList<BotTraitRow> All { get; } =
     [
         new(AiTrait.Aim, "Aim", Skill, "How true its throws and shots are.", "How true its shots are and how well it leads a running spy."),

@@ -6,8 +6,7 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_ZipLineSlowTR: going into the zip slow pose. Written from
-// spec/movement/zip-line.md (Sliding).
+// State s_ZipLineSlowTR: going into the slow pose (spec/movement/zip-line.md, Sliding).
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_ZipLineSlowTR")]

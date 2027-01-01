@@ -9,32 +9,27 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// Reloaded.Core's state entry hooks that change gameplay (spec/native/reloaded-hooks.md "State entry hooks"): Reloaded
-// watches every state the controller enters (its GotoState wrapper, native 1175) and acts on a few of them. The ones
-// ported here are the fast leave of a hack (rl:fix.ko_after_interrupt), the quick exit of a sticky cam
-// (rl:fix.stickycam_stuck) and the time a jump started, which the waist ledge grab reads (spec/movement/ledge.md
-// "Reloaded ledge assist").
+// Reloaded's state entry hooks that change gameplay (spec/native/reloaded-hooks.md "State entry hooks"): the fast leave
+// of a hack (rl:fix.ko_after_interrupt), the quick exit of a sticky cam (rl:fix.stickycam_stuck) and the jump start
+// time for the waist ledge grab (spec/movement/ledge.md "Reloaded ledge assist").
 public partial class SPlayerController
 {
     /// <summary>Level.TimeSeconds when this controller last entered s_PlayerJump (-1: never).</summary>
     public float ReloadedJumpStartTime = -1f;
 
-    /// <summary>Set when the player of this machine entered a hack's fast leave: the next tick asks for walking again.</summary>
+    /// <summary>This machine's player entered a hack's fast leave. The next tick asks for walking again.</summary>
     public bool bReloadedFastLeavePending;
 
-    /// <summary>Set when the player of this machine entered s_UseObject_StickyCam_Leave; any later state change clears it.</summary>
+    /// <summary>This machine's player entered s_UseObject_StickyCam_Leave. A later state change clears it.</summary>
     public bool bReloadedStickyLeavePending;
 
-    /// <summary>The spy had the pistol out when the sticky cam leave started (the quick exit then holds fire mode).</summary>
+    /// <summary>The pistol was out when the sticky cam leave started, so the quick exit keeps it.</summary>
     public bool bReloadedStickyLeaveArmed;
 
     /// <summary>The quick exit set bFireMode for one frame; the next local tick lowers it again.</summary>
     public bool bReloadedStickyFireModeHeld;
 
-    /// <summary>
-    /// Reloaded's state entry hook, after each state change: entering s_PlayerJump remembers the time; the local
-    /// player entering s_Computer_FastLeave or s_Hack_FastLeave sets the fast leave flag for its next tick.
-    /// </summary>
+    /// <summary>After each state change: remembers the jump time and flags a fast leave.</summary>
     [PortOf("rl:fix.ko_after_interrupt", Spec = "spec/native/reloaded-hooks.md#state-entry-hooks")]
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core OnNewState 0x10017d70: s_PlayerJump stores the time; s_Computer_FastLeave and s_Hack_FastLeave set a flag (0x10017ca0) that the frame hook 0x100a74d0 turns into one GotoWaitingState call on the next frame")]
     [Provenance(ProvenanceKind.Estimated, "The jump time is kept for every controller (Reloaded keeps it for the local player only), so the server and the owner's prediction agree")]
@@ -62,10 +57,9 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Reloaded's entry handler of s_UseObject_StickyCam_Leave (rl:fix.stickycam_stuck): the next frame leaves the
-    /// state at once (no wait for the palm clip), the pistol stays out when it was out, and with the sticky cam still
-    /// the selected gadget either the cam gadget is ready again (when it is the gadget the HUD last switched to, slot
-    /// 1) or a quick gadget waits at most 0.15 s more.
+    /// Entry of s_UseObject_StickyCam_Leave (rl:fix.stickycam_stuck): the next frame leaves without waiting for the
+    /// palm clip, and a drawn pistol stays out. The cam gadget is ready again if the HUD last switched to it (slot 1).
+    /// Otherwise a quick gadget waits at most 0.15 s more.
     /// </summary>
     [PortOf("rl:fix.stickycam_stuck", Spec = "spec/native/reloaded-hooks.md#state-entry-hooks")]
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x10017cb0: flag 0x1036ae73 set; 0x1036ae80 = (Pawn.WeaponLoaded != 0); with Pawn.SelectedGadget an SGadStickyCam: myHUD.LastSwitchGadget == 1 -> LastUsed = now - RefireRate - 0.1, else fDateLaunchedLastQuickGadget = max(it, now - 1.85)")]
@@ -96,10 +90,9 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// The next tick of the local player after a hack's fast leave: GotoWaitingState once more. The fast leave's
-    /// BeginState already went to walking on this machine, but its ChangeState reached the server before the outer
-    /// ChangeState of the fast leave itself, so the server stayed in the fast leave (where the spy could not be
-    /// knocked out or elbowed). The second call sends walking again.
+    /// Sends GotoWaitingState again in the tick after a hack's fast leave. The first one reaches the server before the
+    /// fast leave's own ChangeState, which would leave the server in the fast leave, where the spy cannot be knocked
+    /// out or elbowed.
     /// </summary>
     [PortOf("rl:fix.ko_after_interrupt", Spec = "spec/native/reloaded-hooks.md#state-entry-hooks")]
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x100a74d0: flag 0x1036ae81 set -> FUN_1000a1d0 (script GotoWaitingState on the local controller), flag cleared")]
@@ -118,10 +111,7 @@ public partial class SPlayerController
         }
     }
 
-    /// <summary>
-    /// The frame hook's sticky cam part: the frame after a quick exit lowers the fire mode it raised; a pending leave
-    /// goes to waiting at once and, when the pistol was out, raises bFireMode for one frame so the spy keeps it drawn.
-    /// </summary>
+    /// <summary>The quick exit of a sticky cam. Raises bFireMode for one frame to keep a drawn pistol out.</summary>
     [PortOf("rl:fix.stickycam_stuck", Spec = "spec/native/reloaded-hooks.md#state-entry-hooks")]
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x100a74d0: flag 0x1036ae72 set and 0x1036ae73 clear -> bFireMode (PC +0xc1e) = 0; 0x1036ae73 set -> FUN_1000a1d0 (GotoWaitingState), then with 0x1036ae80 bFireMode = 1 and 0x1036ae72 set")]
     [Provenance(ProvenanceKind.Estimated, "The input layer copies the held keys onto bFireMode each frame; the raised value is re-applied by NativeComputeControlVariables for the one frame Reloaded keeps it")]
@@ -150,13 +140,13 @@ public partial class SPlayerController
     }
 
     /// <summary>
-    /// Reloaded's WaistLedge hook: the waist grab is not sent until 1/64 s after the controller entered s_PlayerJump,
-    /// so a jump does not catch a waist ledge in the frame it starts. At the 60 Hz step that is only the same tick.
+    /// Reloaded's WaistLedge hook: no waist grab until 1/64 s after s_PlayerJump began, so a jump does not catch a
+    /// ledge in its first frame.
     /// </summary>
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x1001a210 at game 0x10ab2df0 (eventWaistLedge): sent only when the high resolution time since the s_PlayerJump entry is at least 1e9 / 64 ns")]
     private bool ReloadedWaistLedgeBlocked() =>
         ReloadedJumpStartTime >= 0f && Level.TimeSeconds - ReloadedJumpStartTime < MovementK.ReloadedWaistAfterJump;
 
-    /// <summary>The ledge hang test of the wall jump climb (s_WallJumpSalto) takes a deeper window (Reloaded).</summary>
+    /// <summary>Reloaded: the ledge hang test of the wall jump climb takes a deeper window.</summary>
     bool ISPlayerControllerPhysics.bInWallJumpSalto => StateNode.Name == MovementStateNames.s_WallJumpSalto;
 }

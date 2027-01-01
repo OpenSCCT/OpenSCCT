@@ -29,8 +29,8 @@ public partial class SFlag
     {
         base.NativeTick(deltaSeconds);
         WatchFlight();
-        // The PS2 opt-in and asset can arrive after the global PC factory has
-        // captured its rack as InitialStaticMesh. Source SFlag never swaps its vial.
+        // The PS2 opt-in can arrive after the PC factory took its rack as InitialStaticMesh. The source SFlag never
+        // swaps its vial.
         Ps2BindSourceMesh();
     }
 
@@ -39,8 +39,7 @@ public partial class SFlag
     public static readonly Name Ps2CarryBone = new("B R Thigh");
     public static readonly FVector Ps2CarryOffset = new(-10f, 0f, 10f);
     public static readonly FRotator Ps2CarryRotation = new(16000, 0, 0);
-    // Source COM_ONL: SFlag.PostBeginPlay 0x1384C8, Reset 0x138322,
-    // Tick 0x137AD5; the PS2 scripts keep the authored vial mesh throughout.
+    // Source COM_ONL: SFlag.PostBeginPlay 0x1384C8, Reset 0x138322, Tick 0x137AD5. They keep the authored mesh.
     private void Ps2PlaceAtConsole()
     {
         if (Ps2Computer is not { bDeleteMe: false } console) return;

@@ -19,8 +19,8 @@ public partial class SBombTargetObjectiveTrigger
     public float Ps2TargetRadius;
     public float Ps2TargetHeight;
 
-    // Source CheckLocalization (COM 0x18AFF7): strict horizontal cylinder and
-    // independent absolute height, using the sizes saved before collision off.
+    // Source CheckLocalization (COM 0x18AFF7): a strict horizontal cylinder and a separate absolute height, with the
+    // sizes from before collision went off.
     public bool Ps2Contains(FVector at)
     {
         FVector d = at - Location;
@@ -38,9 +38,7 @@ public partial class SBombTargetObjectiveTrigger
         StaticMesh = AssetRef.None;
         Skins.Clear();
         bHidden = true;
-        // This hidden cylinder is still required by the owner's local gadget
-        // placement check. The PC relevancy test otherwise excludes it before
-        // the replacement's authored profile can reach that client.
+        // The owner's local placement check needs this hidden cylinder, which the PC relevancy test would exclude.
         bAlwaysRelevant = true;
         bDamageable = false;
         bCanDamageActor = false;

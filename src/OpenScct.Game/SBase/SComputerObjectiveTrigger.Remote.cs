@@ -6,15 +6,15 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// The terminal's side of a hack from a distance (docs/REMOTE-HACKING.md). It uses the terminal's own start, stop and
-// take, so messages, radar, alarms and the objective see an ordinary hack. Server only.
+// The terminal's side of a remote hack (docs/REMOTE-HACKING.md). It uses the terminal's own start, stop and take, so
+// everything else sees an ordinary hack. Server only.
 public partial class SComputerObjectiveTrigger
 {
     private readonly List<SPawnAttaque> _remoteHackers = new();
     private bool _remoteRun;
     private float _remoteRest;
 
-    /// <summary>The least a whole hack takes from the nearest zone (s), however short the map's own time by hand is.</summary>
+    /// <summary>The least a whole hack takes from the nearest zone (s), even if it is faster by hand.</summary>
     [Provenance(ProvenanceKind.Decoded, "Double Agent Mission.fPercentPerSecHack 4.0: 25 s for 100 %")]
     public const int RemoteSeconds = 25;
 
@@ -50,7 +50,7 @@ public partial class SComputerObjectiveTrigger
         DeltaCaptureTime = _remoteRest;
     }
 
-    /// <summary>One spy's share of a tick. Several spies add up, as each of Double Agent's downloads for the same total.</summary>
+    /// <summary>One spy's share of a tick. Several spies add up.</summary>
     [Provenance(ProvenanceKind.Decoded, "Double Agent 0x10d975c0: rate x time x zone, for every spy whose unit is on the objective (0x10d99710)")]
     internal void AdvanceRemoteHack(SPawnAttaque spy, float seconds)
     {

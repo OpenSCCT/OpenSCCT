@@ -9,10 +9,7 @@ public partial class SAmmoStockInteraction
 {
     private bool _openedForModem;
 
-    /// <summary>
-    /// A crate of the shared classes serves mercs only. A spy whose modem is used up may take another from it, and
-    /// nothing else (OpenSCCT: a modem shot off the wall was gone until he came back to life).
-    /// </summary>
+    /// <summary>Lets a spy with a spent modem take another from a merc crate (OpenSCCT).</summary>
     internal void OpenForModem(SBasePawn? pawn)
     {
         if (UsableBy != Usable.U_SPAWNDEFENSE || !Ps2ModemRules.IsSpent(pawn)) return;

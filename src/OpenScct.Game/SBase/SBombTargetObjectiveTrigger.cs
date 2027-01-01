@@ -8,8 +8,8 @@ using MK = OpenScct.Game.Modes.K;
 
 namespace OpenScct.Game.SBase;
 
-// A bomb spot: a spy plants a charge, it goes off after CaptureTime and takes the objective; mercs remove it, any
-// damage defuses it. Written from spec/objectives/bomb-target.md.
+// A bomb spot: a planted charge goes off after CaptureTime and takes the objective. Mercs remove it and any damage
+// defuses it (spec/objectives/bomb-target.md).
 public partial class SBombTargetObjectiveTrigger
 {
     public static new readonly StateTable ClassStates = new(SObjectiveTrigger.ClassStates, s_TemporaryInactive.Instance);
@@ -50,10 +50,7 @@ public partial class SBombTargetObjectiveTrigger
         }
     }
 
-    /// <summary>
-    /// Out of play (rule 3; it replaces the objective trigger version): inactive, unlocked, any charge stopped, no EMF,
-    /// hidden and unusable. The spot keeps its state.
-    /// </summary>
+    /// <summary>Out of play (rule 3). It replaces the objective trigger version: the spot keeps its state.</summary>
     [UcNative("ASBombTargetObjectiveTrigger::execDesactivate", Exe = 0x10A98A40, Editor = 0x111BD350)]
     [PortOf("nat:SBase.SBombTargetObjectiveTrigger.Desactivate", Spec = "spec/objectives/bomb-target.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "Shared thunk 0x10AE9C60, vtable slot 0x138: bActive and bLocked cleared, Triggering(false), bEMFIsOn false, bHidden, InteractionObj.bUsable false")]
@@ -71,10 +68,7 @@ public partial class SBombTargetObjectiveTrigger
         UpdateInactiveVisibility();
     }
 
-    /// <summary>
-    /// Whether this spot may be armed: no other spot of the objective is counting down. The spots walked past before
-    /// an armed one is found are made unusable and hidden (rule 9).
-    /// </summary>
+    /// <summary>True when no other spot is armed. Hides the unarmed spots it checks on the way (rule 9).</summary>
     [Uc("SBase.SBombTargetObjectiveTrigger.CheckOtherTriggers", Sha1 = "3e3153a308226d496786d9c907a0091939eb2205")]
     [PortOf("uc:SBase.SBombTargetObjectiveTrigger:CheckOtherTriggers", Spec = "spec/objectives/bomb-target.md#rules")]
     public bool CheckOtherTriggers()
@@ -108,10 +102,7 @@ public partial class SBombTargetObjectiveTrigger
         return true;
     }
 
-    /// <summary>
-    /// Arms or disarms the charge (rule 9). Armed: the armed look, the fuse timer, the beep, the entry for mercs to
-    /// remove it, "under attack" to everyone. Disarmed: the unarmed look, the other spots back, the entry for spies.
-    /// </summary>
+    /// <summary>Arms the charge (fuse, beep, an entry for mercs to remove it) or disarms it (rule 9).</summary>
     [Uc("SBase.SBombTargetObjectiveTrigger.Triggering", Sha1 = "276bea2efe226ddd4221207cfa04f0d3f9ae7c12")]
     [PortOf("uc:SBase.SBombTargetObjectiveTrigger:Triggering", Spec = "spec/objectives/bomb-target.md#rules")]
     protected internal override void Triggering(bool Status)
@@ -175,10 +166,7 @@ public partial class SBombTargetObjectiveTrigger
         (InteractionObj as SBombTargetInteraction)?.Update(false);
     }
 
-    /// <summary>
-    /// The fuse is done (rule 12): the spot disappears, the native blast goes off, the charge is disarmed (so the
-    /// blast's own damage sends no "secured"), then the objective is taken.
-    /// </summary>
+    /// <summary>The fuse is done (rule 12). Disarm before the damage, or it is announced as secured.</summary>
     [Uc("SBase.SBombTargetObjectiveTrigger.Timer", Sha1 = "4e885550dc501a8fb14ed64727a1a2ff0ceab798")]
     [PortOf("uc:SBase.SBombTargetObjectiveTrigger:Timer", Spec = "spec/objectives/bomb-target.md#rules")]
     protected override void Timer()
@@ -198,7 +186,7 @@ public partial class SBombTargetObjectiveTrigger
         eventTakeObjective();
     }
 
-    /// <summary>Any damage defuses a charge; while armed, everyone hears it was secured and a merc is credited (rule 11).</summary>
+    /// <summary>Any damage defuses a charge. While armed, everyone hears it and a merc is credited (rule 11).</summary>
     [Uc("SBase.SBombTargetObjectiveTrigger.TakeDamage", Sha1 = "89803e9f3aefb061835f0c31284cde582b3ac50f")]
     [PortOf("uc:SBase.SBombTargetObjectiveTrigger:TakeDamage", Spec = "spec/objectives/bomb-target.md#rules")]
     protected override void TakeDamage(int Damage, Pawn? EventInstigator, FVector HitLocation, FVector Momentum,
@@ -267,10 +255,7 @@ public partial class SBombTargetObjectiveTrigger
         base.TakeObjective();
     }
 
-    /// <summary>
-    /// The armed or unarmed look on every machine (rule 14): when the replicated flag changes, armed shows the mesh's
-    /// own materials and takes projectors, unarmed shows <see cref="SBombTargetObjectiveTrigger.AbsentSkin"/>.
-    /// </summary>
+    /// <summary>Shows the armed or the unarmed look when the replicated flag changes (rule 14).</summary>
     [UcNative("ASBombTargetObjectiveTrigger::Tick", Exe = 0x10A98B00, Editor = 0x111BD290)]
     [PortOf("eng:ASBombTargetObjectiveTrigger::Tick", Spec = "spec/objectives/bomb-target.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "ASBombTargetObjectiveTrigger::Tick (game 0x10A98B00): Skins[0..2] and bAcceptsProjectors follow bSkinState")]

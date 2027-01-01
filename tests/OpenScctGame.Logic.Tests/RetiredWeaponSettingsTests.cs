@@ -62,7 +62,8 @@ public sealed class RetiredWeaponSettingsTests
     public void SwapWeaponLeavesTheSavedKeyboardAndController()
     {
         KeyLayout old = DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), null, "Gadget");
-        string ini = old.ToIni().Replace("[Engine.Input]\n", "[Engine.Input]\nIK_G=SwapWeapon | HubEmotes | OwnCommand\n", System.StringComparison.Ordinal);
+        old.Bind("G", "SwapWeapon | HubEmotes | OwnCommand");
+        string ini = old.ToIni();
         Assert.Contains("SwapWeapon", ini);
         KeyLayout layout = DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), ini, "Gadget");
         Assert.Equal("OwnCommand", Assert.Single(layout.Resolve("G")).Name);

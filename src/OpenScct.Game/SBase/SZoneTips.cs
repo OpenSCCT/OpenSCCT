@@ -6,10 +6,9 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SZoneTips: an invisible cylinder that shows a map hint on the HUD while the player stands in it, in
-/// offline play only (spec/devices/zone-tips.md). The original's offline game is standalone; the rewrite's is a listen
-/// server with the player as a client, so the player's own machine also shows them there
-/// (<see cref="IProfileOptions.OfflineSession"/>).
+/// SBase.SZoneTips: an invisible cylinder that shows a map hint while the player stands in it, offline only
+/// (spec/devices/zone-tips.md). Offline play is a listen server here, not standalone as in the original, so the
+/// player's own machine shows them too (<see cref="IProfileOptions.OfflineSession"/>).
 /// </summary>
 public partial class SZoneTips
 {
@@ -37,10 +36,7 @@ public partial class SZoneTips
         }
     }
 
-    /// <summary>
-    /// A standalone game shows the hints (the original's test); so does the player's own machine in an offline
-    /// session of the rewrite.
-    /// </summary>
+    /// <summary>Standalone (the original's test), or the player's own machine in an offline session.</summary>
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT: offline play is a listen server, so the standalone test is widened to the offline session's local player")]
     private bool ShowsHintsFor(SPlayerController pc) =>
         Level.NetMode == ENetMode.NM_Standalone || (pc.LocalProfileOptions()?.OfflineSession ?? false);

@@ -1,15 +1,14 @@
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Core.Uc;
+using OpenScct.Game.Movement;
 using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_Hoist_P_WaitForHoist: the hanging helper while the climber jumps (set by the
-// server; the climber's s_Hoist_S_Jump.EndState returns him to OnLedge). Written from spec/movement/coop.md (hoist,
-// helper, rule 2).
-//
-// The source declares it as extending s_Hoist_P_Base; the generated state metadata lists no super state.
+// State s_Hoist_P_WaitForHoist: the hanging helper while the climber jumps (spec/movement/coop.md, hoist, helper, rule
+// 2). The climber's s_Hoist_S_Jump.EndState ends it.
+// The source extends s_Hoist_P_Base. The generated metadata lists no super state.
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_Hoist_P_WaitForHoist")]
@@ -20,6 +19,28 @@ public partial class SPlayerController
         protected s_Hoist_P_WaitForHoist(UcStateInfo info, ActorState? super)
             : base(info, super)
         {
+        }
+
+        public override void BeginState(Actor self)
+        {
+            base.BeginState(self);
+            ((SPlayerController)self).WatchCoopClimber();
+        }
+
+        public override void EndState(Actor self)
+        {
+            ((SPlayerController)self).SetTimer(0f, false);
+            base.EndState(self);
+        }
+
+        /// <summary>Without a climber the helper goes back to the plain hang.</summary>
+        public override void Timer(Actor self)
+        {
+            var pc = (SPlayerController)self;
+            if (pc.CoopClimberIsGone() || pc.CoopHelpIsOverdue)
+            {
+                pc.eventMirrorState(MovementStateNames.OnLedge);
+            }
         }
 
         [Uc("SBase.SPlayerController.s_Hoist_P_WaitForHoist.PerformCoopMvt", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]

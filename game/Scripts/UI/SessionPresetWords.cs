@@ -6,10 +6,10 @@ using OpenScct.Server.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>What Session presets and the playlist say (docs/MENUS.md), without Godot so it is tested alone.</summary>
+/// <summary>The texts of Session presets and the playlist (docs/MENUS.md). No Godot types.</summary>
 public static class SessionPresetWords
 {
-    /// <param name="title">A map's name.</param>
+    /// <param name="title">Returns a map's name.</param>
     public static string Where(SessionPreset preset, Func<string, string> title)
     {
         ArgumentNullException.ThrowIfNull(preset);
@@ -17,7 +17,7 @@ public static class SessionPresetWords
         return preset.HasMap ? LobbySetup.ModeName(preset.Setup.Mode) + ", " + title(preset.Setup.Map) : "Any map and mode";
     }
 
-    /// <summary>The preset's setup, a line for each part.</summary>
+    /// <summary>The preset's setup, one line per part.</summary>
     public static IReadOnlyList<string> Lines(SessionPreset preset, Func<string, string> title)
     {
         ArgumentNullException.ThrowIfNull(preset);
@@ -57,7 +57,6 @@ public static class SessionPresetWords
         return playlist.On ? Count(playlist.Entries.Count, "map") : "Off";
     }
 
-    /// <summary>What an import did.</summary>
     public static string Tell(PresetImport result)
     {
         ArgumentNullException.ThrowIfNull(result);

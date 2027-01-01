@@ -6,11 +6,10 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController state s_Hoist_S_GotoPos: the hoist climber walks to the spot under the hanging mate; the
-// first TopSynchro asks the server to start the climb. Written from spec/movement/coop.md (hoist, climber, rule 2).
-//
-// The source declares it as extending s_Coop_S_Goto; the generated state metadata lists no super state, so the state
-// chain follows the metadata while the C# class keeps s_Coop_S_Goto's behaviour.
+// State s_Hoist_S_GotoPos: the climber walks under the hanging mate, then asks the server to start the climb
+// (spec/movement/coop.md, hoist, climber, rule 2).
+// The source extends s_Coop_S_Goto, but the generated metadata lists no super state. The state chain follows the
+// metadata. The C# class keeps s_Coop_S_Goto's behaviour.
 public partial class SPlayerController
 {
     [Uc("SBase.SPlayerController.s_Hoist_S_GotoPos")]
@@ -31,7 +30,7 @@ public partial class SPlayerController
             base.BeginState(self);
         }
 
-        /// <summary>Bumping anything but the mate gives up the approach (the mate's bumps are left to TopSynchro).</summary>
+        /// <summary>Bumping anything but the mate gives up the approach. TopSynchro handles the mate.</summary>
         [Uc("SBase.SPlayerController.s_Hoist_S_GotoPos.NotifyBump", Sha1 = "4db67b4dffb55c1cd93cc4c74d15f56d471739c3")]
         [PortOf("uc:SBase.SPlayerController:s_Hoist_S_GotoPos.NotifyBump", Spec = "spec/movement/coop.md#hoist-climber")]
         public virtual bool NotifyBump(SPlayerController self, Actor Other)
@@ -56,7 +55,7 @@ public partial class SPlayerController
             }
         }
 
-        /// <summary>No jump; the mate no longer ready ends the approach; the crouch zones; the view.</summary>
+        /// <summary>No jump. Gives up the approach when the mate is no longer ready.</summary>
         [Uc("SBase.SPlayerController.s_Hoist_S_GotoPos.PlayerMove", Sha1 = "5a5e57697976367e8ba02394a9608784f046b82b")]
         [PortOf("uc:SBase.SPlayerController:s_Hoist_S_GotoPos.PlayerMove", Spec = "spec/movement/coop.md#hoist-climber")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)

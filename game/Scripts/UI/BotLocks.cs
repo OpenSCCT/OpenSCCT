@@ -6,7 +6,7 @@ using OpenScct.Net.Cosmetics;
 
 namespace OpenScctGame.UI;
 
-/// <summary>What Randomize can be kept from, besides the single traits. The names are saved.</summary>
+/// <summary>What can be locked besides the single traits. The names are saved.</summary>
 public enum BotLock
 {
     Name,
@@ -24,8 +24,8 @@ public enum BotLock
 }
 
 /// <summary>
-/// What Randomize leaves alone in the bot editor (docs/MENUS.md, "Randomize and locks"). The player's own preference: it is no
-/// part of a bot, of its code or of what a server gets. Skill starts locked. Godot-free: <c>BotLockStore</c> keeps it.
+/// What Randomize leaves alone in the bot editor (docs/MENUS.md, "Randomize and locks"). A local preference that is
+/// never sent or saved with a bot. Skill starts locked. <c>BotLockStore</c> saves it. No Godot types.
 /// </summary>
 public sealed class BotLocks
 {
@@ -47,7 +47,7 @@ public sealed class BotLocks
 
     public bool this[CosmeticSlot slot] => this[Of(slot)];
 
-    /// <summary>How many of the traits a side has are locked: none, all of them, or some (null).</summary>
+    /// <summary>Whether all of a side's traits are locked, none, or some (null).</summary>
     public bool? Traits(int team)
     {
         int held = 0, all = 0;
@@ -95,7 +95,7 @@ public sealed class BotLocks
 
     public string ToText() => string.Join(' ', _held.Order(StringComparer.Ordinal));
 
-    /// <summary>Reads <see cref="ToText"/>. Names this version does not know are left out; null is the starting state.</summary>
+    /// <summary>Reads <see cref="ToText"/>. Unknown names are ignored. Null gives the starting state.</summary>
     public static BotLocks Parse(string? text)
     {
         if (text is null) return new BotLocks();

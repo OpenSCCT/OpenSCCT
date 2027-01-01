@@ -424,6 +424,48 @@ public sealed class CoopTests
     }
 
     [Fact]
+    public void AHoistHelperWhoseClimberLeavesHangsFreely()
+    {
+        (PawnRig rig, RigMate helper) = HoistRig();
+        helper.Input = CoopKey;
+        rig.Step(NoInput);
+        helper.Input = NoInput;
+        Assert.True(StepUntil(rig, CoopKey, MovementStateNames.s_Hoist_S_Jump, 300, []));
+        LeaveTheGame(rig.Controller);
+
+        rig.World.Step(60);
+
+        Assert.Equal(MovementStateNames.OnLedge, helper.Controller.GetStateName());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ABoostHelperWhoseClimberIsLostWalksAgain(bool left)
+    {
+        (CollisionDataBuilder level, TraversalDoc ges) = Wall(512f);
+        PawnRig rig = GeRig(PawnTeam.Spy, level, ges, V(0f, -150f, 0f));
+        RigMate helper = rig.AddMate(PawnTeam.Spy, V(0f, 55f, 0f), -16384);
+        helper.Controller.GotoState(MovementStateNames.s_ShortLadder_P_WaitForShortLadder);
+        rig.Pawn.m_InteractionTarget = helper.Pawn;
+        rig.World.Step(120);
+        Assert.Equal(MovementStateNames.s_ShortLadder_P_WaitForShortLadder, helper.Controller.GetStateName());
+        if (left) LeaveTheGame(rig.Controller);
+
+        rig.World.Step(left ? 60 : 480);
+
+        Assert.True(helper.Controller.StateNode is SPlayerController.s_PlayerWalking, helper.Controller.GetStateName().ToString());
+    }
+
+    /// <summary>As the server removes a player who disconnects: the controller, then the pawn.</summary>
+    private static void LeaveTheGame(SPlayerController pc)
+    {
+        Pawn pawn = pc.Pawn!;
+        pc.Destroy();
+        pawn.Destroy();
+    }
+
+    [Fact]
     public void AHoistMateOnTheOtherSideIsNotFound()
     {
         // The climber faces away from the wall: F . Fm is negative.

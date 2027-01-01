@@ -6,11 +6,11 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SLaserTrigger states (spec/devices/laser-trigger.md#states): s_Active (watching, the auto state), s_Inactive
-// (switched off), s_LockedByChaff (broken by chaff or a sticky shot) and s_Absent (left out by SpawnPerCent).
+// The states (spec/devices/laser-trigger.md#states): s_Active (watching, the auto state), s_Inactive (off),
+// s_LockedByChaff (broken by chaff or a sticky shot) and s_Absent (left out by SpawnPerCent).
 public partial class SLaserTrigger
 {
-    /// <summary>Watching: the beam shows and CheckPresence runs every fCheckFrequency seconds, on every machine.</summary>
+    /// <summary>Watching: shows the beam and runs CheckPresence every fCheckFrequency seconds everywhere.</summary>
     [Uc("SBase.SLaserTrigger.s_Active")]
     public class s_Active : UcActorState
     {
@@ -21,10 +21,7 @@ public partial class SLaserTrigger
         {
         }
 
-        /// <summary>
-        /// A hidden tripwire goes absent (the rest still runs); the server shows the beam; the check timer starts at
-        /// the last period CheckPresence chose; the tripwire is mended.
-        /// </summary>
+        /// <summary>A hidden tripwire goes absent, but the rest still runs.</summary>
         [Uc("SBase.SLaserTrigger.s_Active.BeginState", Sha1 = "2df7652b5d6002f4b91d563dc2fccaea148d9afa")]
         [PortOf("uc:SBase.SLaserTrigger:s_Active.BeginState", Spec = "spec/devices/laser-trigger.md#states")]
         public override void BeginState(Actor self)
@@ -48,7 +45,7 @@ public partial class SLaserTrigger
         [PortOf("uc:SBase.SLaserTrigger:s_Active.Timer", Spec = "spec/devices/laser-trigger.md#states")]
         public override void Timer(Actor self) => ((SLaserTrigger)self).CheckPresence();
 
-        /// <summary>A toggle or untrigger-only tripwire is switched off by Trigger; a TriggerControl one is not.</summary>
+        /// <summary>Trigger switches a toggle or untrigger-only tripwire off, not a TriggerControl one.</summary>
         [Uc("SBase.SLaserTrigger.s_Active.Trigger", Sha1 = "3cbb981588acb026aa68cb917f7973223d942e7a")]
         [PortOf("uc:SBase.SLaserTrigger:s_Active.Trigger", Spec = "spec/devices/laser-trigger.md#states")]
         public override void Trigger(Actor self, Actor? Other, Pawn? EventInstigator)
@@ -92,7 +89,7 @@ public partial class SLaserTrigger
         [PortOf("uc:SBase.SLaserTrigger:s_Inactive.Trigger", Spec = "spec/devices/laser-trigger.md#states")]
         public override void Trigger(Actor self, Actor? Other, Pawn? EventInstigator) => self.GotoState(NAME_s_Active);
 
-        /// <summary>A toggle or untrigger-only tripwire is switched back on by UnTrigger; a TriggerControl one is not.</summary>
+        /// <summary>UnTrigger switches a toggle or untrigger-only tripwire back on, not a TriggerControl one.</summary>
         [Uc("SBase.SLaserTrigger.s_Inactive.UnTrigger", Sha1 = "0126472682141f707c26672a33494d1346bcda4e")]
         [PortOf("uc:SBase.SLaserTrigger:s_Inactive.UnTrigger", Spec = "spec/devices/laser-trigger.md#states")]
         public override void UnTrigger(Actor self, Actor? Other, Pawn? EventInstigator)
@@ -108,10 +105,7 @@ public partial class SLaserTrigger
         public override void Tick(Actor self, float DeltaTime) => ((SLaserTrigger)self).SyncLaserAndSparks();
     }
 
-    /// <summary>
-    /// Broken by chaff or a sticky shot for StickyNeutralizationTime: no beam, sparks, a bang; Trigger and UnTrigger
-    /// only change the state it will return to.
-    /// </summary>
+    /// <summary>Broken for StickyNeutralizationTime. Trigger and UnTrigger only change the later state.</summary>
     [Uc("SBase.SLaserTrigger.s_LockedByChaff")]
     public new class s_LockedByChaff : SBasicGamePlayObject.s_LockedByChaff, ISetLockedByChaff
     {
@@ -138,7 +132,7 @@ public partial class SLaserTrigger
             laser.PlaySound(SensorK.ChaffExplosionSound, ESoundSlot.SLOT_Misc, 1f, false, SensorK.ChaffExplosionRadius);
         }
 
-        /// <summary>Trigger flips the remembered state (s_Active to s_Inactive only for a non-TriggerControl tripwire).</summary>
+        /// <summary>Trigger flips the remembered state (a TriggerControl tripwire never to s_Inactive).</summary>
         [Uc("SBase.SLaserTrigger.s_LockedByChaff.Trigger", Sha1 = "b8cd0664b24e17772dfbef7145406fb465b72360")]
         [PortOf("uc:SBase.SLaserTrigger:s_LockedByChaff.Trigger", Spec = "spec/devices/laser-trigger.md#states")]
         public override void Trigger(Actor self, Actor? Other, Pawn? EventInstigator)

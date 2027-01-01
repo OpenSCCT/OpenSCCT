@@ -7,9 +7,8 @@ using OpenScct.Provenance;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SNotifyNoise: while enabled, every fTimeRateInSec seconds (at least 1) each machine's local player gets a
-/// noise of fIntensity at the actor, the merc's sound arrow (spec/devices/notify-noise.md). An event enables it, an
-/// untrigger disables it; the state change is broadcast so every machine runs its own timer.
+/// SBase.SNotifyNoise: while enabled, gives each machine's local player a noise every fTimeRateInSec seconds, at least
+/// 1 (spec/devices/notify-noise.md).
 /// </summary>
 public partial class SNotifyNoise
 {
@@ -23,7 +22,7 @@ public partial class SNotifyNoise
     [Provenance(ProvenanceKind.Decoded, "SNotifyNoise.PostNetBeginPlay: fTimeRateInSec < 1.0 -> 1.0")]
     public const float MinTimeRate = 1f;
 
-    /// <summary>Enters <paramref name="_StateName"/> here; the server's call also goes to every client with a channel.</summary>
+    /// <summary>Enters <paramref name="_StateName"/>. The server's call also goes to every client.</summary>
     [Uc("SBase.SNotifyNoise.ChangeStateToAll", Sha1 = "555844d7616263be26968ebe99e92e26e9cd9eb1")]
     [PortOf("uc:SBase.SNotifyNoise:ChangeStateToAll", Spec = "spec/devices/notify-noise.md#rules")]
     public void ChangeStateToAll(Name _StateName) => GotoState(_StateName);
@@ -38,7 +37,7 @@ public partial class SNotifyNoise
         }
     }
 
-    /// <summary>Clamps the period, hides the actor and starts in s_MakeNoise or s_Wait by bEnabled (a late joiner too).</summary>
+    /// <summary>Clamps the period, hides the actor and starts in s_MakeNoise or s_Wait by bEnabled.</summary>
     [Uc("SBase.SNotifyNoise.PostNetBeginPlay", Sha1 = "c1d3f4e7a5a571f504472240b475e7e9bbf1e08c")]
     [PortOf("uc:SBase.SNotifyNoise:PostNetBeginPlay", Spec = "spec/devices/notify-noise.md#rules")]
     protected override void PostNetBeginPlay()

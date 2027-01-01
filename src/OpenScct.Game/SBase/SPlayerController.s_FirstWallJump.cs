@@ -6,15 +6,13 @@ using OpenScct.Provenance;
 
 namespace OpenScct.Game.SBase;
 
-// SBase.SPlayerController wall jump states: the run-up (s_FirstWallJumpPrepare, ..FromJump, s_FirstWallJumpSaltoPrepareFromJump),
-// the kick (s_FirstWallJump, s_FirstWallJumpSalto) and the climb or back flip off the wall (s_WallJumpSalto). Written
-// from spec/movement/wall-jump-split-vandamme.md (wall jump).
+// The wall jump states: run-up, kick, and the climb or back flip off the wall
+// (spec/movement/wall-jump-split-vandamme.md, wall jump).
 public partial class SPlayerController
 {
     /// <summary>
-    /// The run-up frame of the wall jump states: full run (3000 along the facing, GroundSpeed RunningSpeed), the
-    /// zero-extent probe 500 ahead (actors only for the salto), the kick under 105; then the view, the zones and the
-    /// move. <paramref name="abortWithoutWall"/> and <paramref name="timeout"/> are the from-jump variants' aborts.
+    /// The run-up frame of the wall jump states: full run, a probe 500 uu ahead and the kick under 105 uu.
+    /// <paramref name="abortWithoutWall"/> and <paramref name="timeout"/> are the from-jump variants' aborts.
     /// </summary>
     internal void WallJumpRunUp(float DeltaTime, bool traceActors, Name kickState, bool abortWithoutWall, float timeout, bool pressedJumpLast)
     {
@@ -78,7 +76,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>Faces the wall (the reverse of vWallNormal, flat), then the run-up without abort or timeout.</summary>
+        /// <summary>Faces the wall (flat), then runs up without abort or timeout.</summary>
         [Uc("SBase.SPlayerController.s_FirstWallJumpPrepare.PlayerMove", Sha1 = "5ae362cee5f20818bd471d54e4e36947ff0bb012")]
         [PortOf("uc:SBase.SPlayerController:s_FirstWallJumpPrepare.PlayerMove", Spec = "spec/movement/wall-jump-split-vandamme.md#run-up-states")]
         public override void PlayerMove(SPlayerController self, float DeltaTime)
@@ -105,7 +103,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The run-up to the wall under a ledge: kick under 105, walk again without a wall ahead or after 2 s.</summary>
+        /// <summary>The run-up under a ledge: kicks under 105 uu, walks again without a wall or after 2 s.</summary>
         [Uc("SBase.SPlayerController.s_FirstWallJumpPrepareFromJump.PlayerMove", Sha1 = "f238b36e14c2b442801ac45c20bc0e8f19da7043")]
         [PortOf("uc:SBase.SPlayerController:s_FirstWallJumpPrepareFromJump.PlayerMove", Spec = "spec/movement/wall-jump-split-vandamme.md#run-up-states")]
         public override void PlayerMove(SPlayerController self, float DeltaTime) =>
@@ -124,7 +122,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The run-up to a wall with no ledge in reach: kick under 105 (actors seen), walk again without a wall or after 3 s.</summary>
+        /// <summary>The run-up with no ledge in reach: kicks under 105 uu, walks again after 3 s.</summary>
         [Uc("SBase.SPlayerController.s_FirstWallJumpSaltoPrepareFromJump.PlayerMove", Sha1 = "fd16efcce16e81cf8c010b85b0c39bcf05a99937")]
         [PortOf("uc:SBase.SPlayerController:s_FirstWallJumpSaltoPrepareFromJump.PlayerMove", Spec = "spec/movement/wall-jump-split-vandamme.md#run-up-states")]
         public override void PlayerMove(SPlayerController self, float DeltaTime) =>
@@ -142,7 +140,7 @@ public partial class SPlayerController
         {
         }
 
-        /// <summary>The kick ended: Use held flips back; else up to the ledge by its height (up, up small, waist).</summary>
+        /// <summary>The kick ended: held Use flips back, else up to the ledge by its height.</summary>
         [Uc("SBase.SPlayerController.s_FirstWallJump.AnimEnd", Sha1 = "c4840c7e4aca86b1fe71f00038d09b43fbebce3b")]
         [PortOf("uc:SBase.SPlayerController:s_FirstWallJump.AnimEnd", Spec = "spec/movement/wall-jump-split-vandamme.md#kick-and-climb")]
         public override void AnimEnd(Actor self, int Channel)
@@ -240,10 +238,7 @@ public partial class SPlayerController
             self.eventChangeState(MovementStateNames.s_WaistLedgeDetect);
         }
 
-        /// <summary>
-        /// The ledge above the wall in reach (under 150 to it): the grab, except during the waist climb and the early
-        /// part of the small climb.
-        /// </summary>
+        /// <summary>Grabs the ledge above, except in the waist climb and the early part of the small climb.</summary>
         [Uc("SBase.SPlayerController.s_WallJumpSalto.Ledge", Sha1 = "b2280166e0835fb1741fb93858d12eaffcd3cce7")]
         [PortOf("uc:SBase.SPlayerController:s_WallJumpSalto.Ledge", Spec = "spec/movement/wall-jump-split-vandamme.md#kick-and-climb")]
         public virtual void Ledge(SPlayerController self)

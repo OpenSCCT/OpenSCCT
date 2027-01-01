@@ -6,10 +6,7 @@ namespace OpenScct.Game.SBase;
 // The Use key at a PS2 bomb target (docs/PS2-OBJECTIVES.md, "Sabotage modem").
 public partial class SPlayerController
 {
-    /// <summary>
-    /// What the spy can do next with the modem here. An interaction in reach has the Use key first, so there is nothing
-    /// to select then.
-    /// </summary>
+    /// <summary>What the spy can do next with the modem here. An interaction in reach has the Use key first.</summary>
     public Ps2ModemStep NextModemStep()
     {
         if (Pawn is not SPawnAttaque spy) return Ps2ModemStep.None;
@@ -18,7 +15,7 @@ public partial class SPlayerController
             ? Ps2ModemStep.None : step;
     }
 
-    /// <summary>Use was pressed and nothing else took it: selects the modem near a bomb target. False when there is nothing to select.</summary>
+    /// <summary>Use was pressed and nothing else took it: selects the modem near a bomb target.</summary>
     public bool TrySelectPs2Modem() => NextModemStep() == Ps2ModemStep.Select && Pawn is SPawnAttaque spy &&
         Ps2ModemRules.Carried(spy) is { } modem && PawnInventory.SelectCarried(spy, modem);
 }

@@ -12,12 +12,11 @@ namespace OpenScct.Game.SBase;
 // The spy's "Modem" that arms bomb spots. Written from spec/objectives/bomb-target.md (rules 7 and 8).
 public partial class SGadBomb
 {
-    // The owner inventory can arrive before replaceable map target channels.
-    // Carry the authority's map profile with the gadget's initial properties.
+    // Carries the map's profile itself, because the inventory can arrive before the map's targets.
     public bool Ps2ModemProfile;
     private static readonly Name CNAME_ActivateBombTarget = new("ActivateBombTarget");
 
-    /// <summary>On the spy's machine at the end of the plant animation: one charge used, then the server arms the spot.</summary>
+    /// <summary>When the plant animation ends on the spy's machine: uses a charge, the server arms the spot.</summary>
     [Uc("SBase.SGadBomb.Use", Sha1 = "65e8398ec1e966535853c0fe0119229013456802")]
     [PortOf("uc:SBase.SGadBomb:Use", Spec = "spec/objectives/bomb-target.md#rules")]
     public override void Use(float Value)
@@ -55,8 +54,8 @@ public partial class SGadBomb
     internal float PlantStartedAt { get; set; } = float.MaxValue;
 
     /// <summary>
-    /// A remote spy's finished plant (OpenSCCT check): it began at this spot, the clip has had time to run, he is alive
-    /// beside it. Each start arms one charge.
+    /// Checks a remote spy's finished plant (OpenSCCT): it began at this spot, the clip has had time to run, and they
+    /// are alive beside it. Each start arms one charge.
     /// </summary>
     internal void ReceiveOwnerActivate()
     {
@@ -80,8 +79,8 @@ public partial class SGadBomb
     }
 
     /// <summary>
-    /// Whether the plant can start (rule 8): the owner must walk and not roll (else "wrong position", 6); the refire
-    /// delay must be over and a charge left, a tutorial map needing none (else "no modem left", 0).
+    /// Whether the plant can start (rule 8). Otherwise WhyCantUse is 6 (wrong position) or 0 (no modem left). A
+    /// tutorial map needs no charge.
     /// </summary>
     [UcNative("ASGadBomb::execCanUse", Exe = 0x10A9FBB0, Editor = 0x111DADE0)]
     [PortOf("nat:SBase.SGadBomb.CanUse", Spec = "spec/objectives/bomb-target.md#rules")]

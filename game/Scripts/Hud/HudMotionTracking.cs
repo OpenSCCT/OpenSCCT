@@ -10,15 +10,10 @@ using OpenScctGame.Hud.Magma;
 namespace OpenScctGame.Hud;
 
 /// <summary>
-/// The merc's motion tracking on the HUD (spec/equipment/motion-tracking.md, "Screen box" and "DrawHUD"): every
-/// frame the goggles' tracker of the local merc gets its locks' screen boxes from the drawn camera
-/// (<see cref="SMotionTrackingVision.ProjectLocks"/>), then its draw list (<see cref="SMotionTrackingVision.BuildHud"/>)
-/// is turned into HUD quads with SHudTextures.HUD.Vision_lock, balayage_H and Vision_friend, in the HUD's canvas
-/// colours (doubled, HudK.CanvasColour). The merc page draws it after the Enhanced Reality markers, as
-/// ASHud::execHudDef calls RenderMotionTracking after ERDrawObjectives (0x10af8060); the camera network's HUD state
-/// draws it too (s_Hud_UseObject_CamNetwork.DrawHUD). Locks exist only while the tracker is active (motion vision).
-/// The HUD's own tracker (SHud.DrawTargetName, spec/hud/merc-reticle.md rule 3e) holds the laser sight's target, with
-/// its typed name over the bracket and the friend mark for a teammate.
+/// Draws the merc's motion tracking (spec/equipment/motion-tracking.md, "Screen box" and "DrawHUD") after the Enhanced
+/// Reality markers, as in ASHud::execHudDef (0x10af8060). The camera network draws it too. Locks exist only in motion
+/// vision. A second tracker holds the laser sight's target and its name (SHud.DrawTargetName, spec/hud/merc-reticle.md
+/// rule 3e).
 /// </summary>
 public sealed class HudMotionTracking
 {
@@ -32,30 +27,28 @@ public sealed class HudMotionTracking
 
     public MagmaDrawList DrawList { get; } = new();
 
-    /// <summary>The clean view rectangles of this frame, in screen pixels (for the motion vision renderer).</summary>
+    /// <summary>This frame's clean view rectangles in screen pixels, for the motion vision renderer.</summary>
     public List<Rect2> CleanRects { get; } = new();
 
-    /// <summary>The tracker drawn last frame, or null.</summary>
+    /// <summary>The goggles' tracker drawn last frame, or null.</summary>
     public SMotionTrackingVision? Tracker { get; private set; }
 
-    /// <summary>Locks drawn last frame (in front of the camera).</summary>
+    /// <summary>How many locks were drawn last frame.</summary>
     public int DrawnLocks { get; private set; }
 
-    /// <summary>The frame the last draw used.</summary>
+    /// <summary>The frame of the last draw.</summary>
     public MotionHudFrame Frame { get; private set; }
 
-    /// <summary>The tracker the local controller's HUD draws: the goggles' tracker of a merc, else null.</summary>
+    /// <summary>A merc's goggle tracker, else null.</summary>
     public static SMotionTrackingVision? TrackerOf(SPlayerController? pc) =>
         pc is { SPawnType: PawnType.SPAWNDEFENSE } && pc.Goggle?.MotionTrackingVision is { bDeleteMe: false } t ? t : null;
 
-    /// <summary>The HUD's own tracker (the laser's target name) drawn last frame, or null.</summary>
+    /// <summary>The laser target's tracker drawn last frame, or null.</summary>
     public SMotionTrackingVision? TargetTracker { get; private set; }
 
     /// <summary>
-    /// Projects and draws the local merc's tracker; clears the list when there is none. With
-    /// <paramref name="targetName"/> the laser's target name pass of the frame runs too (SHud.DrawTargetName: the
-    /// merc HUD's aim point helper past its gates, or the camera network's HUD state): the laser target's lock on the
-    /// HUD's own tracker, that tracker's brackets, the typed name, then the tracker's expiry.
+    /// Projects and draws the local merc's tracker, or clears the list without one. <paramref name="targetName"/> also
+    /// draws the laser target's brackets and name (SHud.DrawTargetName).
     /// </summary>
     public void Update(SPlayerController? pc, Vector2 screen, Func<FVector, Vector2?>? project, bool stretch, HudAssets? assets,
         bool targetName = false, bool ultrawide = false)
@@ -110,7 +103,7 @@ public sealed class HudMotionTracking
             TargetTracker.BuildHud(_list, _inputs);
             if (hud!.TargetNameLabel(t => _inputs.Measure(t, MotionHudFont.Medium)) is { } name)
             {
-                // The simulation writes a teammate's name in the HUD's friend colour; the player may have chosen another.
+                // Teammates have the HUD's friend colour here. The player may have chosen another.
                 bool friend = name.Colour.R == hud.iColorFriend_R && name.Colour.G == hud.iColorFriend_G && name.Colour.B == hud.iColorFriend_B;
                 _list.Add(friend ? name with { Colour = new MotionHudColour(_inputs.FriendR, _inputs.FriendG, _inputs.FriendB, name.Colour.A) } : name);
             }
@@ -161,7 +154,7 @@ public sealed class HudMotionTracking
                 MotionHudText t = _list.Texts[index];
                 if (t.Colour.A == 0)
                 {
-                    // An enemy lock's labels: alpha 0 under the canvas's alpha style, so nothing shows.
+                    // Enemy labels have alpha 0. Nothing shows.
                     continue;
                 }
 
@@ -237,14 +230,14 @@ public sealed class HudMotionTracking
     private static Color Colour(MotionHudColour c) => HudK.CanvasColour(c.R, c.G, c.B, c.A);
 }
 
-/// <summary>Sizes of the tracker's HUD that come from the canvas fonts.</summary>
+/// <summary>Tracker sizes that depend on the canvas fonts.</summary>
 public static class HudMotionK
 {
-    /// <summary>Canvas.TinyFont (VerySmallGUIFont) line height, in 480-high frame units.</summary>
+    /// <summary>Canvas.TinyFont (VerySmallGUIFont) line height at 480 lines.</summary>
     [Provenance(ProvenanceKind.Estimated, "VerySmallGUIFont is not converted; the labels are invisible on enemies (alpha 0) and the goggles' tracker never marks friends")]
     public const float TinyFontHeight = 9f;
 
-    /// <summary>Canvas.MedFont (SmallGUIFont) line height, in 480-high frame units.</summary>
+    /// <summary>Canvas.MedFont (SmallGUIFont) line height at 480 lines.</summary>
     [Provenance(ProvenanceKind.Estimated, "SmallGUIFont is not converted")]
     public const float MediumFontHeight = 12f;
 }

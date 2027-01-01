@@ -11,7 +11,7 @@ using OpenScctGame.UI;
 
 namespace OpenScctGame.Options;
 
-/// <summary>The General page's "Disk space": what maps and bot navigation take, and the buttons that clear them.</summary>
+/// <summary>"Disk space" on the General page: what maps and bot navigation use and how to clear it.</summary>
 public partial class OptionsMenu
 {
     private Label? _mapSize, _navSize, _ownMapSize, _totalSize;
@@ -87,7 +87,7 @@ public partial class OptionsMenu
     {
         _storageBusy = true;
         EnableStorage();
-        // Thousands of files: counted off the main thread.
+        // Thousands of files. Count them off the main thread.
         (long maps, long own, long nav) = await Task.Run(() =>
         {
             try { return (ContentPacks.MapBytes(), ContentStore.FolderBytes(ContentPaths.SvMap), BotNavStorage.Bytes(AiNavCache.DefaultDirectory(), ContentPaths.PacksFolder)); }
@@ -110,7 +110,7 @@ public partial class OptionsMenu
         _clearNav!.Disabled = _storageBusy || _clearNav.GetMeta("empty", true).AsBool();
     }
 
-    /// <summary>"2.3 GB", "7.7 MB"; "Unknown" when it could not be read.</summary>
+    /// <summary>"2.3 GB", "7.7 MB", or "Unknown" when it could not be read.</summary>
     private static string SizeText(long bytes) => bytes < 0 ? "Unknown"
         : bytes >= 1L << 30 ? string.Create(CultureInfo.InvariantCulture, $"{bytes / (double)(1L << 30):0.0} GB")
         : string.Create(CultureInfo.InvariantCulture, $"{bytes / (double)(1L << 20):0.0} MB");

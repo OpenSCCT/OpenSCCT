@@ -10,13 +10,10 @@ using OpenScctGame.Online;
 
 namespace OpenScctGame.UI;
 
-/// <summary>
-/// Maps and content in the "In the light" look (docs/MENUS.md): the groups of maps at the left, the maps, and the chosen one
-/// with what can be done with it. Animation packs are the page's second part.
-/// </summary>
+/// <summary>Maps and content, "In the light" (docs/MENUS.md), with animation packs as a second part.</summary>
 public partial class ContentScreen
 {
-    /// <summary>Isolated runs: a list of maps and downloads that touch no server and no file.</summary>
+    /// <summary>For isolated runs: maps and downloads without a server or files.</summary>
     internal sealed class LightPreview
     {
         public ContentIndex? Index { get; set; }
@@ -177,7 +174,7 @@ public partial class ContentScreen
             : fake.InGame.Contains(map.Code) ? MapState.InGame : MapState.Available;
     }
 
-    /// <summary>Reads the list and the folders again. The rows stay while the maps are the same ones.</summary>
+    /// <summary>Reloads the list and the folders. Keeps the rows while the maps are the same.</summary>
     private void FillLight()
     {
         _shownIndex = LightIndex;
@@ -284,7 +281,7 @@ public partial class ContentScreen
         }
     }
 
-    // The compact column has no room for the longest name on one line.
+    // The compact column is too narrow for the longest name on one line.
     private static void FitGroup(LightValueRow row, bool compact) =>
         row.Fit(compact, compact && row.GetMeta("group", string.Empty).AsString() == MapFamilies.EnhancedName);
 
@@ -348,7 +345,7 @@ public partial class ContentScreen
                 _ when entry.Map!.SteamRecipe is not null => "It is built from your own Steam copy of the game.",
                 _ => "Download it to host it, join it or explore it.",
             };
-            // The picture comes with the map.
+            // A map that is not installed has no picture yet.
             Texture2D? picture = Pictured(entry) ? MapImages.Wide(null, entry.Code) : null;
             _mapPanel.Show(entry.Title, string.Empty, picture,
             [
@@ -368,12 +365,12 @@ public partial class ContentScreen
             _stopMap!.Visible = !_folders && running;
             _removeMap!.Visible = !_folders && entry?.Pack is not null && !running;
             _openFolder!.Visible = _folders;
-            // The button that replaces the one just pressed must not take a second press.
+            // The button that replaces the one just pressed must not take the second click.
             foreach (LightButton button in new[] { _getMap, _stopMap, _removeMap }) button.Target((entry?.Code ?? string.Empty) + JobState(job));
         }, _entries.FirstOrDefault(e => e.Entry.Code == _chosenMap).Row);
     }
 
-    /// <summary>A path that breaks into lines at its folders.</summary>
+    /// <summary>A path that can wrap at its folders.</summary>
     internal static string Slashes(string? path) => (path ?? "None are installed").Replace('\\', '/');
 
     private static bool Pictured(LightEntry entry) => entry.State is not MapState.Available;
@@ -423,7 +420,7 @@ public partial class ContentScreen
         No = () => _removeMap!.GrabFocus(),
     });
 
-    /// <summary>Opens the folder of the extra maps. Returns what went wrong, or null.</summary>
+    /// <summary>Opens the folder of the extra maps. Returns an error text, or null.</summary>
     private string? OpenMapsFolder()
     {
         if (Fake is not null) return null;
@@ -579,7 +576,7 @@ public partial class ContentScreen
         PlayRowSize size = _light.Size!.Value;
         _mapPanel!.Fit(size, LayoutSize.Y);
         _packPanel!.Fit(size, LayoutSize.Y);
-        // There are no filters here, so the panel takes their room and the rows stay short.
+        // Without filters the panel gets their space, which keeps the rows short.
         var wide = new Vector2(MathF.Floor((LayoutSize.X - (2f * UiLight.Edge(size == PlayRowSize.Compact, LayoutSize))) * 0.4f), 0f);
         if (_packPanel.CustomMinimumSize != wide) _packPanel.CustomMinimumSize = wide;
         if (!changed) return;

@@ -6,13 +6,12 @@ using K = OpenScct.Game.Equipment.K;
 namespace OpenScct.Game.SBase;
 
 /// <summary>
-/// SBase.SGadHeartBeatSensor: the spy's heartbeat sensor (spec/equipment/heartbeat-sensor.md). While it is the
-/// selected gadget and the Shocker is drawn, real pawns within 2200 uu in a 60 degree cone of the view is marked
-/// (bDetectedByHBS) for the radar.
+/// SBase.SGadHeartBeatSensor: the spy's heartbeat sensor (spec/equipment/heartbeat-sensor.md). Marks pawns within 2200
+/// uu in a 60 degree cone for the radar (bDetectedByHBS).
 /// </summary>
 public partial class SGadHeartBeatSensor
 {
-    /// <summary>The selected sensor scans until the weapon is fully holstered, including draw/holster transitions.</summary>
+    /// <summary>The selected sensor scans until the weapon is fully holstered.</summary>
     [Provenance(ProvenanceKind.Decoded, "CheckForPawn 0x10abd0e0: SelectedGadget == this and WeaponLoaded != 0; bWeaponTransit is not tested")]
     public bool IsScanning => OwnerPawn is { WeaponLoaded: not 0 } owner &&
         ReferenceEquals(owner.SelectedGadget, this);
@@ -30,9 +29,8 @@ public partial class SGadHeartBeatSensor
     protected override void Tick(float DeltaTime) => CheckForPawn();
 
     /// <summary>
-    /// CheckForPawn (native 1821, decoded 0x10abd0e0): with the sensor selected and the weapon drawn, marks the pawns
-    /// in range and in the view cone, clears the others; StateOfDetect 1 when something was found, else 2. False when
-    /// it did not scan (the marks stay).
+    /// CheckForPawn (native 1821, 0x10abd0e0): marks the pawns in the cone and clears the others. False when it did not
+    /// scan, which leaves the marks.
     /// </summary>
     [UcNative("ASGadHeartBeatSensor::execCheckForPawn", Exe = 0x10abd0e0)]
     [PortOf("nat:SBase.SGadHeartBeatSensor.CheckForPawn", Spec = "spec/equipment/heartbeat-sensor.md#rules")]

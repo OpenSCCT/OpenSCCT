@@ -10,8 +10,8 @@ namespace OpenScct.Game.SBase;
 public partial class SGameInfo
 {
     /// <summary>
-    /// The legacy restart (every player asked to play again): a relative travel carrying the swapped team points of
-    /// a revenge pair and one game less in the series, or "?Restart".
+    /// The legacy restart (every player asked to play again). A revenge pair travels with its team points swapped, a
+    /// series with one game less.
     /// </summary>
     [Uc("SBase.SGameInfo.RestartGame", Sha1 = "70fdcf296c3a7a71bd3576aca85572f9402d817b")]
     [PortOf("uc:SBase.SGameInfo:RestartGame", Spec = "spec/game/round-travel.md#rules")]
@@ -42,9 +42,8 @@ public partial class SGameInfo
     }
 
     /// <summary>
-    /// Sends every remote player after the server: its team is appended to the URL (the other side when the first
-    /// GamesInARow of the URL is below 2 in a revenge game) and the URL grows with each client, as in the original;
-    /// local players get PreClientTravel and the listen host's team goes into NextURL. Standalone travels at once.
+    /// Sends every remote player after the server, each with their team in the URL. The URL grows with each client, as
+    /// in the original. The listen host's team goes into NextURL.
     /// </summary>
     [Uc("SBase.SGameInfo.ProcessServerTravel", Sha1 = "86bbac280aa9150819a40ba45853edb9dd9c0fb0")]
     [PortOf("uc:SBase.SGameInfo:ProcessServerTravel", Spec = "spec/game/round-travel.md#rules")]
@@ -109,7 +108,7 @@ public partial class SGameInfo
         }
     }
 
-    /// <summary>"?Team=n": the player's side, or the other side when the teams switch (a team-less player reads 0).</summary>
+    /// <summary>"?Team=n": the player's side, or the other one when the teams switch (no team reads 0).</summary>
     private static string TeamOption(PlayerController p, bool bSwitchTeams)
     {
         int team = TeamIndexOf(p);
