@@ -120,7 +120,7 @@ public sealed class LauncherSwapAndSettingsTests
         Assert.Equal(JsonValueKind.Null, saved.RootElement.GetProperty("UnrealMapModRoot").ValueKind);
         Assert.Equal(JsonValueKind.Null, saved.RootElement.GetProperty("GodotSteamFolder").ValueKind);
         Assert.False(saved.RootElement.GetProperty("Retail").GetProperty("UseMod").GetBoolean());
-        Assert.Equal(13, saved.RootElement.EnumerateObject().Count());
+        Assert.Equal(18, saved.RootElement.EnumerateObject().Count());
     }
 
     [Fact]

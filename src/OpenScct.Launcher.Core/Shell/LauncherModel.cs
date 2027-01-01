@@ -73,6 +73,9 @@ public sealed class LauncherModel : ILauncher, IDisposable
 
     public event Action? Changed;
 
+    /// <summary>For tests.</summary>
+    internal ShellContext Shell => _shell;
+
     /// <summary>A list that is read for what is on the Play page. Nobody waits for the releases of a hidden product.</summary>
     internal static bool Reads(ShellContext shell, CheckList list) => list switch
     {

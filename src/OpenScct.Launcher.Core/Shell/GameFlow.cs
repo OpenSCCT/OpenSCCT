@@ -33,7 +33,7 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
         SemVersion? newest = check is { Installable: true } ? check.Latest!.Version : null;
         return GameBlade.Create(
             new GameFacts(local.Game, local.GamePending, local.GameDamaged, local.Files, Update, newest, check is not null && newest is null ? check.NothingToInstall : null,
-                _size is { } s && s.Version == Update ? s.Size : null, requests.Joining is not null, Shell.Index is null ? null : local.Maps.Count(m => m.State == MapState.UpdateAvailable)),
+                _size is { } s && s.Version == Update ? s.Size : null, requests.Joining is not null, Shell.Index is null ? null : local.Maps.Count(m => m.State == MapState.UpdateAvailable)) { WithoutBuild = check?.WithoutBuild },
             Now(),
             new GameActions(Install, GetFiles, () => Shell.Run(() => PlayAsync(check: true)), () => Shell.Run(() => PlayAsync(check: false)),
                 () => Shell.ShowProgram(LauncherProduct.Game), () => _ = Shell.Checks.ReadAsync(CheckList.Game), () => Shell.ShowPage(LauncherPage.Maps),
@@ -46,14 +46,23 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
 
     public async Task InstallAsync()
     {
-        string what = Shell.Local.Game is null ? "The install" : "The update";
-        WorkResult? result = await Shell.WorkAsync(LauncherProduct.Game, Shell.Local.Game is null ? "OpenSCCT is being installed." : "OpenSCCT is being updated.",
+        await InstallAsync(repair: Shell.Local is { Game: not null, GameDamaged: true });
+    }
+
+    /// <summary>Settings: compares every program file with the published ones and replaces what differs.</summary>
+    public void Repair() => Shell.Run(() => InstallAsync(repair: true));
+
+    private async Task InstallAsync(bool repair)
+    {
+        string what = repair ? "The repair" : Shell.Local.Game is null ? "The install" : "The update";
+        WorkResult? result = await Shell.WorkAsync(LauncherProduct.Game, repair ? "OpenSCCT is being repaired." : Shell.Local.Game is null ? "OpenSCCT is being installed." : "OpenSCCT is being updated.",
             new WorkStatus("Checking for updates", string.Empty), async work =>
             {
-                await InstallProgramAsync(work, null);
+                await InstallProgramAsync(work, null, repair);
                 if (Shell.Local.Files is not { Ready: true, Update: null }) await files.DownloadAsync(work);
             });
-        await EndAsync(result, what, Install);
+        await EndAsync(result, what, repair ? Repair : Install);
+        if (repair && result?.End == WorkEnd.Done) Shell.Notices.Show(Severity.Info, "OpenSCCT was checked, and its files are in order.");
     }
 
     public void GetFiles() => Shell.Run(async () =>
@@ -80,8 +89,9 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
     }
 
     /// <summary>Downloads and installs the newest version. Also a step of the Editor's setup.</summary>
+    /// <param name="repair">Build the installed version again when nothing newer is out.</param>
     /// <param name="atLeast">The oldest version that will do, or null. Without one, the installed version is replaced whenever a newer one is known.</param>
-    public async Task InstallProgramAsync(Work work, SemVersion? atLeast)
+    public async Task InstallProgramAsync(Work work, SemVersion? atLeast, bool repair = false)
     {
         // A failed look for updates is no reason to stop when the last list will do.
         if (Shell.GameCheck is not { Installable: true } || Shell.Checks.IsDue(CheckList.Game))
@@ -93,10 +103,14 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
         if (Shell.GameCheck is not { Installable: true, Latest: { } latest })
             throw new ShellException(Shell.Checks.Last(CheckList.Game)?.Problem ?? Shell.GameCheck?.NothingToInstall ?? "No release of OpenSCCT was found. Try again later.");
         if (atLeast is not null && latest.Version < atLeast) throw new ShellException($"OpenSCCT {atLeast} is not out yet. Try again later.");
-        if (Shell.Store.Current() is { } current && latest.Version <= current) return;
+        SemVersion? current = await Task.Run(Shell.Store.Current);
+        if (repair && latest.Version < current) throw new ShellException("The installed version is not on the server any more. Try again when a newer one is out.");
+        repair &= latest.Version == current;
+        if (!repair && current is not null && latest.Version <= current) return;
 
         _sizing?.Cancel();
         await _measured.WaitAsync(work.Token);
+        if (repair && Shell.Updates.GameRunning) throw new ShellException("Close OpenSCCT so that it can be repaired.");
         string title = $"Downloading {latest.Version}";
         var phases = new Direct<UpdatePhase>(p => work.Phase(p switch
         {
@@ -108,7 +122,7 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
         {
             Detail = Wording.Progress(p.Received, p.Total, p.BytesPerSecond), Fraction = p.Total > 0 ? (double)p.Received / p.Total : null, Received = p.Received, Total = p.Total,
         }));
-        await Shell.SwitchDuringAsync(() => Shell.Updates.InstallAsync(latest, bytes, work.Token, phases));
+        await Shell.SwitchDuringAsync(() => Shell.Updates.InstallAsync(latest, bytes, work.Token, phases, repair));
         await Shell.RefreshLocalAsync();
     }
 

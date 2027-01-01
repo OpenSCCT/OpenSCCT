@@ -13,7 +13,11 @@ namespace OpenScct.Launcher.Shell;
 /// <param name="Size">What the update downloads, once it is known.</param>
 /// <param name="Joining">A session from the website waits for the game.</param>
 internal sealed record GameFacts(SemVersion? Installed, SemVersion? Pending, bool Damaged, GameFilesStatus Files, SemVersion? Update, SemVersion? Newest,
-    string? Nothing, UpdateSize? Size, bool Joining, int? MapUpdates);
+    string? Nothing, UpdateSize? Size, bool Joining, int? MapUpdates)
+{
+    /// <summary>A newer version that came out without a build for this system.</summary>
+    public SemVersion? WithoutBuild { get; init; }
+}
 
 internal sealed record GameActions(Action Install, Action GetFiles, Action Play, Action PlayOld, Action Show, Action Check, Action Maps, Action News);
 
@@ -27,7 +31,7 @@ internal static class GameBlade
             new UiAction("Maps", act.Maps, maps),
             new UiAction("What’s new", act.News, (game.Update ?? game.Installed ?? game.Newest) is { } notes ? $"Version {notes}" : null),
         ]);
-        bool supported = GodotSteamContent.SupportsClient(game.Installed), playable = game.Installed is not null && supported && game.Files.Ready;
+        bool supported = GodotSteamContent.SupportsClient(game.Installed), playable = game is { Installed: not null, Damaged: false } && supported && game.Files.Ready;
         UiAction? old = blade.Old(playable, game.Joining ? "Join without updating" : Wording.PlayOld, game.Installed, act.PlayOld);
         UiAction? join = game.Joining ? new UiAction("Join", act.PlayOld, "The session from the website", ActionIcon.Play) : null;
 
@@ -36,11 +40,11 @@ internal static class GameBlade
 
         string main = game.Joining ? "Join" : Wording.Play;
         // The game has closed. Play finishes the update first.
-        if (game.Pending is { } pending && game.Files.Ready) return blade.State("Ready to play", $"Version {pending}", main, act.Play, plays: true);
+        if (game is { Pending: { } pending, Damaged: false, Files.Ready: true }) return blade.State("Ready to play", $"Version {pending}", main, act.Play, plays: true);
         if (game.Damaged) return blade.State("OpenSCCT needs repair", "Program files are missing. Your settings and maps are kept.", Wording.Repair, act.Install, status: "Needs repair", severity: Severity.Warning);
         if (game.Installed is not { } installed)
         {
-            string detail = game.Newest is { } version ? $"Version {version}" : now.Checking ? "Looking for the newest version" : now.CheckProblem ?? game.Nothing ?? string.Empty;
+            string detail = game.Newest is { } newest ? $"Version {newest}" : now.Checking ? "Looking for the newest version" : now.CheckProblem ?? game.Nothing ?? string.Empty;
             return game.Nothing is not null && now.CheckProblem is null ? blade.State("OpenSCCT isn’t installed", game.Nothing, "Check again", act.Check, status: "Not installed")
                 : blade.State("OpenSCCT isn’t installed", detail, Wording.Install, act.Install, status: "Not installed");
         }
@@ -71,7 +75,8 @@ internal static class GameBlade
                 begun ? Wording.Resume : Wording.Update, act.GetFiles, status: "Update ready", first: [old]);
         }
 
-        return blade.State(game.Joining ? "Ready to join" : "Ready to play", blade.Version(installed), main, act.Play, plays: true);
+        string version = blade.Version(installed) + (game.WithoutBuild is { } other ? $". Version {other} is not out for this system yet." : string.Empty);
+        return blade.State(game.Joining ? "Ready to join" : "Ready to play", version, main, act.Play, plays: true);
     }
 
     private static string Left(UnfinishedGameFiles part) => part.BytesLeft is { } bytes ? $"{Wording.Size(bytes)} left to download" : $"{part.Done} of {part.Total} downloads are here";

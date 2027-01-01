@@ -233,10 +233,11 @@ internal sealed class MapsModel
 
         if (ended is null) return;
         if (ended.End == MapQueueEnd.InUse) _paused = true;
-        if (ended.End == MapQueueEnd.Stopped || ended is { Success: true, Installed.Count: 0 }) return;
+        // Downloads that step aside say nothing. After a stop the player hears what had finished.
+        if (ended.End == MapQueueEnd.Stopped && _paused || ended.Installed.Count == 0 && (ended.Success || ended.End == MapQueueEnd.Stopped)) return;
         // What is left and failed can be tried again from here, on any page.
-        UiAction? again = ended.Left > 0 && ended.End != MapQueueEnd.InUse ? new UiAction(ended.End == MapQueueEnd.Done ? Wording.TryAgain : Wording.Resume, () => _shell.Run(RunAsync)) : null;
-        _shell.Notices.Show(ended.Success ? Severity.Info : Severity.Warning, Summary(ended), again, "maps");
+        UiAction? again = ended.Left > 0 && ended.End is not (MapQueueEnd.InUse or MapQueueEnd.Stopped) ? new UiAction(ended.End == MapQueueEnd.Done ? Wording.TryAgain : Wording.Resume, () => _shell.Run(RunAsync)) : null;
+        _shell.Notices.Show(ended.Success || ended.End == MapQueueEnd.Stopped ? Severity.Info : Severity.Warning, Summary(ended), again, "maps");
     }
 
     internal static string Summary(MapQueueResult result)

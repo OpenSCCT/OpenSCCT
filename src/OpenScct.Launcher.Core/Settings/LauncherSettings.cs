@@ -65,6 +65,9 @@ public sealed class LauncherSettings
 
     public bool? ShowPs2 { get; set; }
 
+    /// <summary>Settings of old launchers. They go with the next save: one of them was an access token.</summary>
+    private static readonly string[] Retired = ["Owner", "Repo", "Token", "OriginalGamePath", "Language"];
+
     /// <summary>What a newer launcher wrote. It is kept, so that going back and forth loses nothing.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Other { get; set; }
@@ -97,6 +100,7 @@ public sealed class LauncherSettings
                     settings.EditorCheckOnStart = settings.CheckOnStart;
                 if (document.RootElement.ValueKind == JsonValueKind.Object && !document.RootElement.TryGetProperty(nameof(UnrealCheckOnStart), out _))
                     settings.UnrealCheckOnStart = settings.CheckOnStart;
+                foreach (string name in Retired) settings.Other?.Remove(name);
                 return settings;
             }
         }
