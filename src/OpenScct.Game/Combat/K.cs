@@ -220,6 +220,9 @@ public static class K
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT: a press kept from a catch clip counts only directly after that clip; three ticks")]
     public const float EarlyPressGap = 0.05f;
 
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: an early Use breaks the neck only this close to the hold, so a double tap does not kill")]
+    public const float EarlyNeckBreakWindow = 0.25f;
+
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the spy gives up a catch whose merc left; longer than the link takes to replicate")]
     public const float GrabPartnerGoneTime = 1f;
 

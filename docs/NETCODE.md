@@ -818,7 +818,8 @@ departure from the original, which drops them:
 - A grab press that did nothing tries the grab again for 0.15 s while the spy closes in, walking or on a ledge. It never
   turns into an elbow, a switch or a menu entry. A jump cancels it.
 - One press made while a catch clip plays acts when the clip ends: jump or drop on a ledge, drop on a pipe, neck break
-  or knock-out on a merc. The last press counts.
+  or knock-out on a merc. The last press counts. Use breaks the neck only when pressed within 0.25 s of the hold, so a
+  double tap of the grab key does not kill.
 - `PlayerMove` reads these presses and is never replayed, so a correction cannot repeat one. The server gets the same
   calls as for a press in time and checks them the same way. Ranges, angles and damage are unchanged.
 

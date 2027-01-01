@@ -20,6 +20,7 @@ public partial class SPlayerController
     private EarlyPress _earlyPress;
     private float _earlyHeardAt = float.NegativeInfinity;
     private byte _earlyUsing;
+    private float _earlyUseAt;
     private float _grabPressedAt = float.NegativeInfinity;
 
     // ---- a grab pressed before the merc is in reach ----------------------------------------------------------
@@ -85,6 +86,7 @@ public partial class SPlayerController
         if (bUsing == 1 && _earlyUsing != 1)
         {
             _earlyPress = EarlyPress.Use;
+            _earlyUseAt = Level.TimeSeconds;
         }
 
         _earlyUsing = bUsing;
@@ -105,6 +107,7 @@ public partial class SPlayerController
     {
         EarlyPress press = HeardJustNow ? _earlyPress : EarlyPress.None;
         _earlyPress = EarlyPress.None;
-        return press;
+        bool doubleTap = press == EarlyPress.Use && Level.TimeSeconds - _earlyUseAt > K.EarlyNeckBreakWindow;
+        return doubleTap ? EarlyPress.None : press;
     }
 }

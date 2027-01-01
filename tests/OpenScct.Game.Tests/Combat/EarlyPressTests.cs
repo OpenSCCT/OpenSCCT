@@ -60,30 +60,53 @@ public sealed class EarlyPressTests
         Assert.Equal(MovementStateNames.s_PlayerWalkingSt0H, rig.Controller.GetStateName());
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void AFinishPressedDuringTheCatchActsOnceWhenTheSpyHolds(bool fire)
+    [Fact]
+    public void FireDuringTheCatchKnocksOutOnceTheSpyHolds()
     {
-        (PawnRig rig, RigMate merc) = Behind(100f);
-        // Use stays down from the press that began the grab: that is no second press.
-        rig.Step(Use);
-        for (int i = 0; i < 300 && !rig.Controller.IsInState("s_GrabbingPlayer_RealBegin"); i++) rig.Step(Use);
+        (PawnRig rig, RigMate merc) = Catching();
         rig.Step(default);
-        if (fire)
-        {
-            rig.Controller.eventFire(0f);
-        }
-        else
-        {
-            rig.Step(Use);
-        }
+        rig.Controller.eventFire(0f);
 
         Assert.Equal(new Name("s_GrabbingPlayer_RealBegin"), rig.Controller.GetStateName());
-        for (int i = 0; i < 300 && merc.Controller.IsInState("s_GrabbedByPlayer"); i++) rig.Step(default);
-        rig.Hold(default, 120);
+        FinishTheCatch(rig, merc);
+        Assert.Equal(49, merc.Pawn.Health);
+    }
 
-        Assert.Equal(fire ? 49 : 0, merc.Pawn.Health);
+    [Theory]
+    [InlineData(6, 0)]
+    [InlineData(30, 100)]
+    public void UseBreaksTheNeckOnlyWhenPressedJustBeforeTheHold(int ticksBeforeTheCatch, int health)
+    {
+        (PawnRig rig, RigMate merc) = Behind(100f);
+        // The spy waits for a crouched merc to stand up, which makes the catch as long as the test needs.
+        void StepCrouched(PlayerInputFrame input)
+        {
+            merc.Pawn.bIsCrouched = true;
+            rig.Step(input);
+        }
+
+        for (int i = 0; i < 300 && !rig.Controller.IsInState("s_GrabbingPlayer_Begin"); i++) StepCrouched(Use);
+        StepCrouched(default);
+        StepCrouched(Use);
+        for (int i = 0; i < ticksBeforeTheCatch; i++) StepCrouched(default);
+        Assert.Equal(new Name("s_GrabbingPlayer_Begin"), rig.Controller.GetStateName());
+
+        merc.Pawn.bIsCrouched = false;
+        FinishTheCatch(rig, merc);
+        Assert.Equal(health, merc.Pawn.Health);
+    }
+
+    private static (PawnRig Rig, RigMate Merc) Catching()
+    {
+        (PawnRig rig, RigMate merc) = Behind(100f);
+        for (int i = 0; i < 300 && !rig.Controller.IsInState("s_GrabbingPlayer_RealBegin"); i++) rig.Step(Use);
+        return (rig, merc);
+    }
+
+    private static void FinishTheCatch(PawnRig rig, RigMate merc)
+    {
+        for (int i = 0; i < 180 && merc.Controller.IsInState("s_GrabbedByPlayer"); i++) rig.Step(default);
+        rig.Hold(default, 120);
     }
 
     [Fact]
