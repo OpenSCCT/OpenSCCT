@@ -100,6 +100,36 @@ public sealed class PrimaryAmmoAuthorityTests
     }
 
     [Fact]
+    public void AReloadCutOffLoadsNothingAndTheNextOneTakesItsFullTime()
+    {
+        var scene = new CombatScene(ENetMode.NM_ListenServer);
+        var (pc, pawn) = scene.Player(false, new FVector(0, 0, 100));
+        var gun = scene.Give(new SWeaponDefense(), pawn);
+        gun.GiveTo(pawn);
+        pc.Player = new SimNetConnection();
+        void Call(string name, bool cutOff = false) => pc.ReceiveCombatCall(new CombatCall(new Name(name))
+            { Target = gun, Int1 = 1, Int2 = 1, Bool1 = cutOff, Float1 = scene.Level.WorldTimeSeconds }, true);
+        void Step(int ticks)
+        {
+            for (int i = 0; i < ticks; i++) scene.World.Step();
+        }
+
+        Call("ServerFireWeapon");
+        int clip = gun.ClipAmmo;
+        int reload = SvmMath.Round(OpenScct.Game.Equipment.ViewModelClips.DataOf(gun.AFirstReloSt).Seconds(1f) * Sim.Hz);
+        Call("ReloadCarriedPrimary");
+        Step(reload - 2);
+        Call("ReloadCarriedPrimary", cutOff: true);
+        Step(10);
+        Assert.Equal(clip, gun.ClipAmmo);
+        Call("ReloadCarriedPrimary");
+        Step(reload - 2);
+        Assert.Equal(clip, gun.ClipAmmo);
+        Step(4);
+        Assert.Equal(gun.ClipMaxAmmo, gun.ClipAmmo);
+    }
+
+    [Fact]
     public void DelayedLegalShotsAreNotMistakenForAnInstantFireBurst()
     {
         var scene = new CombatScene(ENetMode.NM_ListenServer);

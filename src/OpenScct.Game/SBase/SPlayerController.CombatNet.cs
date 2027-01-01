@@ -123,7 +123,7 @@ public partial class SPlayerController
                 DestroyGPO(c.Actor1 as SBasicGamePlayObject, c.Int1, c.DamageType);
                 break;
             case "ReloadCarriedPrimary" when target is SWeaponDefense primary:
-                primary.ReceiveOwnerReload(c.Int1);
+                primary.ReceiveOwnerReload(c.Int1, c.Bool1);
                 break;
             case "ServerSetAccurateRotation" when target is SWeaponDefense rifle:
                 rifle.ServerSetAccurateRotation(c.Rotation.Yaw, c.Rotation.Pitch, c.Rotation.Roll);

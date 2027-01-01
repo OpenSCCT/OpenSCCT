@@ -11,6 +11,7 @@ public partial class SWeaponDefense
     private float _nextCarriedShot;
     private float _carriedReloadUntil;
     private float _nextCarriedReload;
+    private bool _ownReloadRuns;
     private int _seenAmmoRevision;
     private bool _hasClientShotClock;
     private float _clientShotOrigin, _serverShotOrigin, _lastClientShotTime, _nextClientShotTime;
@@ -76,17 +77,42 @@ public partial class SWeaponDefense
     /// A remote owner's reload with their shot count. Shots can get lost (a movement reset drops the calls behind it).
     /// An old count would take them off the new magazine.
     /// </summary>
-    public void ReceiveOwnerReload(int shots)
+    public void ReceiveOwnerReload(int shots, bool cutOff)
     {
         CatchUpShots(shots);
+        if (cutOff)
+        {
+            CancelCarriedReload();
+            return;
+        }
+
         RequestCarriedReload();
+    }
+
+    /// <summary>
+    /// The owner's reload state ended before its clip: he used something, took out a mine or put the gun away. The
+    /// server's reload ends too and loads nothing. Otherwise it would refuse his shots until its end.
+    /// </summary>
+    private void CutOffCarriedReload()
+    {
+        if (!_ownReloadRuns) return;
+        _ownReloadRuns = false;
+        if (Role == ENetRole.ROLE_Authority) CancelCarriedReload();
+        else SendOwnerReload(cutOff: true);
+    }
+
+    private void SendOwnerReload(bool cutOff)
+    {
+        if (OwnerPC is not { } pc) return;
+        CombatServices.Net(this).ServerCall(pc, new CombatCall(new Name("ReloadCarriedPrimary"))
+            { Target = this, Int1 = ShotCounter, Bool1 = cutOff });
     }
 
     public void RequestCarriedReload()
     {
         if (Instigator is not SBasePawn pawn) return;
-        if (Role < ENetRole.ROLE_Authority && OwnerPC is { } pc)
-            CombatServices.Net(this).ServerCall(pc, new CombatCall(new Name("ReloadCarriedPrimary")) { Target = this, Int1 = ShotCounter });
+        if (Role < ENetRole.ROLE_Authority && OwnerPC is not null)
+            SendOwnerReload(cutOff: false);
         else if (CanUseOwnedWeapon(pawn) && _carriedReloadUntil <= 0 && ClipAmmo < ClipMaxAmmo && Ammo > ClipAmmo)
         {
             // A clock that keeps real time: the owner goes on reloading while a stalled server drops ticks.
