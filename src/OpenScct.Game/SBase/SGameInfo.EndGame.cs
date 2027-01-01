@@ -79,8 +79,7 @@ public partial class SGameInfo
 
         if (MatchInfo is { GameMode: EGameMode.GM_MercDeathMatch } m)
         {
-            int killLimit = m.ScoreLimit < 1 ? USMatchInfo.DefaultKillLimit() : m.ScoreLimit;
-            if (GetTopKills() >= killLimit)
+            if (GetTopKills() >= m.KillLimit)
             {
                 return Decide(1, EEndReason.END_STORY);
             }

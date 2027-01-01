@@ -333,7 +333,7 @@ public abstract class HudPage
 
     /// <summary>
     /// Objectif (spec/hud/counters-and-prompts.md rule 2): the Story count, or in a deathmatch the two team lives on
-    /// the DeathMatch counter, or in Disk Hunt the disks; the shown counter restarts when its value changes.
+    /// the DeathMatch counter, or in Disk Hunt the disks, or in Merc Deathmatch the player's kills; the shown counter restarts when its value changes.
     /// </summary>
     protected void DriveObjectives(HudSnapshot s)
     {

@@ -124,7 +124,7 @@ public sealed class HudSimReader : IHudSource
         }
 
         s.ObjectivesLeft = MissionRules.GetObjectivesLeft(level);
-        ReadCounter(gri, s);
+        ReadCounter(gri, pc.PlayerReplicationInfo, s);
         if (pc.PlayerReplicationInfo is { } pri)
         {
             s.Lives = pri.NumLives;
@@ -281,12 +281,18 @@ public sealed class HudSimReader : IHudSource
     }
 
     /// <summary>The objective counter variant (spec/hud/counters-and-prompts.md rule 2).</summary>
-    private static void ReadCounter(GameReplicationInfo? gri, HudSnapshot s)
+    private static void ReadCounter(GameReplicationInfo? gri, PlayerReplicationInfo? own, HudSnapshot s)
     {
         if (gri?.GameMode == EGameMode.GM_DeathMatch)
         {
             s.CounterMode = HudCounterMode.DeathMatch;
             s.CounterText = string.Create(CultureInfo.InvariantCulture, $"{Lives(gri.TotalTeamLives[0])}/{Lives(gri.TotalTeamLives[1])}");
+        }
+        else if (gri?.GameMode == EGameMode.GM_MercDeathMatch)
+        {
+            // OpenSCCT: the original shows the objectives left, which are always 0 here.
+            s.CounterMode = HudCounterMode.Kills;
+            s.CounterText = string.Create(CultureInfo.InvariantCulture, $"{own?.Kills ?? 0}/{gri.NumDisksToWin}");
         }
         else if (gri?.GameMode == EGameMode.GM_DiskHunt)
         {

@@ -91,12 +91,13 @@ public enum HudWeaponKind
     Shotgun,
 }
 
-/// <summary>The objective counter of the page: Story count, deathmatch team lives or disks.</summary>
+/// <summary>The objective counter of the page: Story count, deathmatch team lives, disks or the player's own kills.</summary>
 public enum HudCounterMode
 {
     Story,
     DeathMatch,
     DiskHunt,
+    Kills,
 }
 
 /// <summary>Which coop move icon the spy page shows (A_Coop, spec/hud/counters-and-prompts.md).</summary>

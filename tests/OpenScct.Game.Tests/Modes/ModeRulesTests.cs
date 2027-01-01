@@ -185,6 +185,18 @@ public class ModeRulesTests
         Assert.Equal(20, m.Gri.NumDisks);
     }
 
+    [Theory]
+    [InlineData(15, 15)]
+    [InlineData(0, 20)]
+    public void Merc_deathmatch_tells_every_client_its_kill_limit(int hostLimit, int shown)
+    {
+        MatchSetup setup = SteeE.Setup(EGameMode.GM_MercDeathMatch);
+        setup.Match.ScoreLimit = hostLimit;
+        var m = new ModeWorld(EGameMode.GM_MercDeathMatch, setup: setup);
+        m.Start("?Name=A?Team=1", "?Name=B?Team=1");
+        Assert.Equal(shown, m.Gri.NumDisksToWin);
+    }
+
     // ---- late joiners (rule 14) ---------------------------------------------------------------------------------
 
     [Theory]

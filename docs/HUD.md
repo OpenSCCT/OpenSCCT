@@ -118,7 +118,7 @@ top-level area of a page starts hidden and stopped at frame 0; each driver shows
 | Area | Rule (spec) |
 |---|---|
 | Vie, Energie | fill top `min(133, 137 - v x 1.33)`, triangles 3 units above; both show the current health at once (the native 0x10b30090 curve blend truncates to 0); poison frame and animated screen overlay |
-| Objectif | the Story count restarting on change; in a deathmatch the DeathMatch counter "own/other" lives (counters-and-prompts.md) |
+| Objectif | the Story count restarting on change; in Merc Deathmatch the player's own kills and the kill limit (`GRI.NumDisksToWin`, which that mode has no other use for); in a deathmatch the DeathMatch counter "own/other" lives (counters-and-prompts.md) |
 | Chrono | `rem:ss` of the time limit; kept inside the right screen edge |
 | ChronoHack, ChronoObjectif(2), ChronoAlarm | countdown boxes; the alarm box while an alarm of priority above 4 runs |
 | Gadget, Ammo | gadget charge, name and icon; `ClipAmmo/Ammo` |
