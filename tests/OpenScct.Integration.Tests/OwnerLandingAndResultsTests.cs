@@ -204,6 +204,42 @@ public sealed class OwnerLandingAndResultsTests
         }
     }
 
+    /// <summary>
+    /// The server holds the walking spy above the ground, as on a merc he has just dropped on. The replayed moves fall
+    /// from there. The spy must not walk on in the falling pose.
+    /// </summary>
+    [Theory]
+    [InlineData(60f)]
+    [InlineData(90f)]
+    [InlineData(120f)]
+    public void ACorrectionIntoTheAirLeavesNoFallingPoseOnAWalkingSpy(float up)
+    {
+        using var rig = new SessionRig(PlaySide.Spy);
+        SPlayerController own = rig.Session.LocalController!;
+        var pawn = (SBasePawn)own.Pawn!;
+        var authority = (SBasePawn)rig.Session.ServerController!.Pawn!;
+        bool fell = false;
+        for (int round = 0; round < 6; round++)
+        {
+            rig.Session.Input.Set("BT_Up", round % 2 == 0);
+            rig.Session.Input.Set("BT_Down", round % 2 == 1);
+            rig.Step(30);
+            authority.Location += new FVector(0, 0, up);
+            int stuck = 0;
+            for (int i = 0; i < 90; i++)
+            {
+                rig.Step(1);
+                bool falling = pawn.sAction is SBasePawn.SA_FALL_ST_0H or SBasePawn.SA_FALL_ST_2H;
+                fell |= falling;
+                bool walking = own.StateNode is SPlayerController.s_PlayerWalkingSt0H or SPlayerController.s_PlayerWalkingCr0H;
+                stuck = falling && walking ? stuck + 1 : 0;
+                Assert.True(stuck < 4, $"round {round}, tick {i}: {own.GetStateName()} with action {pawn.sAction} ({pawn.Physics})");
+            }
+        }
+
+        Assert.True(fell, "No correction made the spy fall: the test tests nothing.");
+    }
+
     private sealed class SessionRig : IDisposable
     {
         private readonly Clock _clock = new();

@@ -174,5 +174,24 @@ public sealed class DiskPickupReplicationTests
         Assert.True(Walking(s.Owner), $"owner in {s.Owner.GetStateName()}");
     }
 
+    /// <summary>Every client hung the disk where it was when it came to rest: a disk with a moving base sent its place no more.</summary>
+    [Fact]
+    public void A_disk_that_rests_on_something_that_moves_lies_in_the_same_place_for_the_client()
+    {
+        using var s = new Scene("100");
+        // Any actor that is neither the world nor a pawn.
+        Actor crate = s.Rig.Server.World.Level.Spawn<SPlayerController>()!;
+        Assert.NotNull(crate);
+        FVector there = new(90, 40, 20);
+        s.Disk.SetLocation(there);
+        s.Disk.SetBase(crate);
+        s.Step(120);
+        Assert.Same(crate, s.Disk.Base);
+        Assert.InRange((s.Copy.Location - there).Size(), 0f, 2f);
+        s.Disk.Reset();
+        s.Step(120);
+        Assert.InRange((s.Copy.Location - Home).Size(), 0f, 2f);
+    }
+
     private static bool Walking(SPlayerController pc) => pc.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal);
 }

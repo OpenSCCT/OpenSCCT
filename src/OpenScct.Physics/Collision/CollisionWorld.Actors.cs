@@ -321,6 +321,11 @@ public sealed partial class CollisionWorld
         }
 
         Actor? src = q.Source;
+        if (src is not null && src.PassesThrough(a))
+        {
+            return false;
+        }
+
         if ((q.Flags & ETraceFlags.TRACE_ShadowCast) != 0 && !a.bShadowCast)
         {
             return false;

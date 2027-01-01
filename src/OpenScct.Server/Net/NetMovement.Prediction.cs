@@ -657,6 +657,17 @@ public sealed partial class SBasePawnMoves
             pawn.ChangeEnumAction(armed ? SBasePawn.SA_WALK_CR_2H : SBasePawn.SA_WALK_CR_0H, true);
             _pc.eventChangeState(armed ? MovementStateNames.s_PlayerWalkingCr2H : MovementStateNames.s_PlayerWalkingCr0H);
         }
+        // Moves replayed from the corrected position can leave the ground where the player's own moves did not, as they do
+        // around a merc the spy has just dropped on. The fall then plays its clip, while the next replayed move puts the
+        // recorded walking state back. The spy walked on in the hunched falling pose until some other action came.
+        // Take the walking state's own pose again, or fall for real when the body is still in the air.
+        if (!_wasReplaying && _pc.StateNode is SPlayerController.s_PlayerWalkingSt0H or SPlayerController.s_PlayerWalkingSt2H or
+            SPlayerController.s_PlayerWalkingCr0H or SPlayerController.s_PlayerWalkingCr2H)
+        {
+            bool fell = pawn.sAction is SBasePawn.SA_FALL_ST_0H or SBasePawn.SA_FALL_ST_2H;
+            if (pawn.Physics == EPhysics.PHYS_Falling && fell) _pc.eventMyFalling(_pc.XLevel.DeltaTime);
+            else if (pawn.Physics == EPhysics.PHYS_Walking && (fell || pawn.sAction != _replayAction)) _pc.GotoWaitingState();
+        }
         // Replay preserves the live touch set. Reconcile it once at the resulting present position, so crossing
         // a trigger in historical inputs cannot duplicate an interaction or remove a current menu entry.
         if (!_wasReplaying) MovementNatives.Driver(pawn)?.EncroachTouches(pawn);

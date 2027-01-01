@@ -275,8 +275,12 @@ public static class NativeRepLists
             ("FlagCarrier", Auth),
             ("bResetZeroValues", Auth),
             ("DropZone", Initial));
+        // Ours: a disk that settles on a lift or a crate still sends where it lies. The original sends the location once
+        // when the base changes, which these conditions cannot say, and the disk hung where the last update had it.
         Add("SBase.SDisk", false,
             ("Base", Auth),
+            ("Location", Movement + " && !bNetInitial && !bCompressedPosition && RemoteRole != ROLE_AutonomousProxy && " +
+                "(Base == None || !Base.bIsAPawn) && (RemoteRole == ROLE_DumbProxy || bUpdateSimulatedPosition)"),
             ("bHidden", Auth),
             ("bTriggering", Auth));
         Add("SBase.SFlagDropZone", true,

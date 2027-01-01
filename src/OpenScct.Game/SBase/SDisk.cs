@@ -98,11 +98,8 @@ public partial class SDisk
 
         Velocity = FVector.Zero;
         SetPhysics(EPhysics.PHYS_None);
-        if (Base is Mover)
-        {
-            SetBase(null);
-        }
-
+        // It may have lain on a lift, a crate or anything else that moves. A disk with such a base would ride it.
+        SetBase(null);
         SetCollision(false, false, false);
         bCollideWorld = false;
         SetLocation(InitialLocation);

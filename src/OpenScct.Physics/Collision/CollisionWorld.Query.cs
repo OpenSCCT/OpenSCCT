@@ -866,6 +866,11 @@ public sealed partial class CollisionWorld
             return false;
         }
 
+        if (owner is not null && src is not null && src.PassesThrough(owner))
+        {
+            return false;
+        }
+
         if (q.VisibleSurface && c.Kind != ColliderKind.WorldBsp && owner is Volume or { bHidden: true })
         {
             return false;

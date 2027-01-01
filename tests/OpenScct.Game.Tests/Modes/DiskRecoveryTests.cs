@@ -1,3 +1,4 @@
+using OpenScct.Content.Collision;
 using System.Collections.Generic;
 using System.Linq;
 using OpenScct.Core;
@@ -192,6 +193,49 @@ public sealed class DiskRecoveryTests
         }
 
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+    }
+
+    /// <summary>The disks of the maps collide by their mesh. Dropped together they must not come to rest on one another.</summary>
+    [Fact]
+    public void Disks_with_a_mesh_dropped_from_one_point_all_reach_the_floor()
+    {
+        CollisionDataBuilder level = Floor();
+        for (int i = 0; i < 6; i++)
+        {
+            level.AddBoxMeshCollider(ColliderKind.Gpo, "Disk" + i, CollisionDataBuilder.WorldFlags, [(V(-3, -3, -3), V(3, 3, 3))], V(0, 0, 60));
+        }
+
+        PawnRig rig = Rig(level, null, V(-900, -900, 0));
+        FVector home = V(-1000, 1000, 3);
+        SDisk[] disks = [.. Enumerable.Range(0, 6).Select(_ => Disk(rig, home))];
+        rig.Collision!.BindLevel(rig.Level, id => disks[int.Parse(id[4..])]);
+        foreach (SDisk disk in disks)
+        {
+            disk.bCollideWorld = false;
+            disk.SetLocation(V(0, 0, 60));
+        }
+
+        for (int i = 0; i < disks.Length; i++) disks[i].eventThrow(null, new FVector(30f * i, 30f * i, 30f * i));
+        Run(rig, 4f);
+        Assert.All(disks, d =>
+        {
+            Assert.Equal(EPhysics.PHYS_None, d.Physics);
+            Assert.InRange(d.Location.Z, 2f, 4f);
+            Assert.False(d.Base is SDisk);
+        });
+    }
+
+    [Fact]
+    public void A_disk_lying_on_something_that_moves_leaves_it_when_it_goes_home()
+    {
+        PawnRig rig = Rig(Floor(), null, V(0, 0, 0));
+        FVector home = V(500, 500, 3);
+        SDisk disk = Disk(rig, home), other = Disk(rig, V(200, 0, 3));
+        disk.SetLocation(V(200, 0, 9));
+        disk.SetBase(other);
+        disk.Reset();
+        Assert.Equal(home, disk.Location);
+        Assert.Null(disk.Base);
     }
 
     [Theory]

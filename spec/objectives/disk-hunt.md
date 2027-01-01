@@ -177,6 +177,8 @@ stateDiagram-v2
   falls below the kill height or the bottom of the world goes home at once instead of being destroyed.
 - Going home always clears the disk's owner. A disk reset in flight kept it and the server refused that disk to everyone.
 - A flying disk that hardly moves for a second is wedged. It is laid on the floor below it, or goes home without one.
+- Disks never collide with each other, whatever shape the map gives them. They used to stack in the air where a spy died.
+- A disk that rests on a lift or a crate still sends its place to the clients. Going home takes it off whatever it lay on.
 - A carrier who disconnects or changes team drops his disks. A pawn destroyed with disks still on it sends them home.
 - On a client the "Pick Up" entry follows its disk. The walk to a disk ends when the player moves, when the disk is gone
   or after 2 s. The pickup pose ends after 5 s at the latest.

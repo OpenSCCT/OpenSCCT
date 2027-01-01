@@ -377,6 +377,9 @@ while menus are open. Newer authoritative action state supersedes corrections fr
 Falling corrections also preserve the latest server-selected drop-attack target, including an explicit clear,
 instead of restoring the older target from saved input history. This keeps the owner's homing active after
 the separately replicated lock-on arrives.
+Replayed moves can fall where the player's own moves did not, for instance beside a merc the spy has just dropped on.
+The fall plays its clip, then the recorded walking state comes back. `EndPredictionReplay` then plays the walking pose
+again, or starts a real fall when the body is still in the air.
 Replay suppresses network calls, damage, animation notifies and simulation presentation events. Historical touch
 callbacks are suppressed; the live contact set is reconciled once at the resulting present position.
 Recorded collision inputs stage other pawn cylinders and moving-base poses during replay, restore live actors
