@@ -21,9 +21,6 @@ public partial class SBasePawn
     /// <summary>The default object, for the movement natives.</summary>
     internal SBasePawn DefaultObject => Defaults;
 
-    /// <summary>Scratch list for the GE zone searches (no allocation per tick).</summary>
-    internal readonly System.Collections.Generic.List<OpenScct.Physics.Traversal.GEHit> GEScratch = new(16);
-
     /// <summary>A player who leaves takes his pawn with him: the partner's grab, co-op and finishing states end on a null link.</summary>
     protected override void CleanupDestroyedReferences()
     {

@@ -78,8 +78,6 @@ public sealed class ShotgunPelletTests
         var marks = ImpactTable.Of(scene.Level).Slots.Where(m => m.Live).ToArray();
         Assert.Equal(9, marks.Length);
         for (int i = 0; i < marks.Length; i++) Assert.Equal(rays.Traces[i].Hit, marks[i].Location);
-        gun.SpawnImpacts();
-        ((SWeaponDefenseDummy_Shotgun)gun.Dummy!).SpawnImpacts(false);
         Assert.Equal(9, ImpactTable.Of(scene.Level).Added);
     }
 

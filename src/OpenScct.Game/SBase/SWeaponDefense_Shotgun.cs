@@ -49,13 +49,6 @@ public partial class SWeaponDefense_Shotgun
         }
     }
 
-    /// <summary>Empty: pellet marks come from the nine damage traces, not the script's random pattern.</summary>
-    [Uc("SBase.SWeaponDefense_Shotgun.SpawnImpacts", Sha1 = "23634eafdb43f0533b798bdb8b6f95b04d88e4ca")]
-    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: actual pellet impacts replace the original decorative projectors")]
-    public void SpawnImpacts()
-    {
-    }
-
     /// <summary>The owner's immediate pellet impacts use exactly the authority's numbered shot geometry.</summary>
     protected override void PredictTraceFire(int ShotId, float Accuracy, FVector TraceStartLocation = default) =>
         TracePellets(Accuracy, ShotId, TraceStartLocation, prediction: true);
