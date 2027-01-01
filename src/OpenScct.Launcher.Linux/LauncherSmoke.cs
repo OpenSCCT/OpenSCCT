@@ -28,6 +28,7 @@ internal static class LauncherSmoke
         string root = Path.Combine(Path.GetTempPath(), "openscct-launcher-smoke-" + Guid.NewGuid().ToString("N"));
         try
         {
+            await CheckInstallWithoutSteamAsync(Path.Combine(root, "no-steam"));
             using var server = new FixtureServer();
             using var http = new HttpClient(server);
             var games = new GameProbe();
@@ -129,6 +130,18 @@ internal static class LauncherSmoke
             return 1;
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    /// <summary>Without a Steam copy and without game files, Install must still bring the client and go on to the game files.</summary>
+    private static async Task CheckInstallWithoutSteamAsync(string root)
+    {
+        using var server = new FixtureServer();
+        using var http = new HttpClient(server);
+        using var model = new LauncherController(new LauncherLayout(root, LauncherPlatform.LinuxX64), http, null, new GameProbe(), discoverSteam: false);
+        await model.RunAsync("Installing without Steam", model.InstallAsync);
+        Require(model.Store.Current()?.ToString() == "1.0.0", "Installing without a Steam copy must install the client: " + model.Status);
+        Require(server.CatalogueRequests > 0, "The game files must come from the online catalogue.");
+        Require(!model.Status.Contains("Steam", StringComparison.Ordinal), "Installing must not ask for a Steam copy: " + model.Status);
     }
 
     private static void SeedSteamBuild(string content)

@@ -29,6 +29,10 @@ internal sealed class LauncherController : IDisposable
     private readonly UpdateService _updates;
     private readonly LauncherSwap? _swap;
     private readonly GodotSteamContent _steamContent;
+    private readonly PollSchedule _polls = new();
+    private const string GameList = "game";
+    /// <summary>The line the last check wrote: the next one in the background may replace it, and no other message.</summary>
+    private string _checkStatus = string.Empty;
     private CancellationTokenSource? _work;
     private Task _activeWork = Task.CompletedTask;
     private bool _disposed;
@@ -68,9 +72,7 @@ internal sealed class LauncherController : IDisposable
     public double? Progress { get; private set; }
     public bool Busy => _work is not null;
     public bool GameRunning => _updates.GameRunning;
-    public bool HasLauncherUpdate => _swap?.HasStaged == true || Check?.LauncherUpdateAvailable == true;
-    public bool LauncherStaged => _swap?.HasStaged == true;
-    public bool CanUpdateLauncher => _swap?.CanWriteFolder() == true;
+    public LauncherStep LauncherStep => LauncherUpdate.Next(Check, _swap);
     public bool ContentReady => _steamContent.ActiveRoot() is not null;
     public bool ClientUpdateRequired => Store.Current() is { } current && !GodotSteamContent.SupportsClient(current);
     public bool Playable => GodotSteamContent.SupportsClient(Store.Current()) && ContentReady;
@@ -94,8 +96,10 @@ internal sealed class LauncherController : IDisposable
 
     public Task InitializeAsync(bool network)
     {
-        _updates.TryFinishPending();
-        Notify();
+        string? problem = _updates.Start(Settings.IncludePrereleases);
+        _swap?.DiscardStale(LauncherVersion);
+        if (problem is not null) Report(problem, true);
+        else Notify();
         return network && Settings.CheckOnStart ? RunAsync("Checking for updates", CheckAsync) : Task.CompletedTask;
     }
 
@@ -115,10 +119,8 @@ internal sealed class LauncherController : IDisposable
         Progress = null;
         Notify();
         try { await work(cancel.Token); }
-        catch (OperationCanceledException) { Report("Stopped. You can continue setup when you are ready."); }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or HttpRequestException or UnauthorizedAccessException
-            or InvalidOperationException or UpdateRejectedException or Win32Exception or System.Text.Json.JsonException)
-        { Report(ex.Message, true); }
+        catch (Exception ex) when (RunProblem.IsStop(ex, cancel.Token)) { Report("Stopped. You can continue setup when you are ready."); }
+        catch (Exception ex) when (RunProblem.From(ex) is not null) { Report(RunProblem.From(ex)!.Message, true); }
         finally
         {
             _work = null;
@@ -130,37 +132,58 @@ internal sealed class LauncherController : IDisposable
 
     public async Task CheckAsync(CancellationToken cancel)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        Check = await _updates.CheckAsync(Settings.IncludePrereleases, LauncherVersion, timeout.Token);
+        _polls.Read(GameList);
+        Check = await _updates.CheckAsync(Settings.IncludePrereleases, LauncherVersion, cancel);
         Notify();
-        if (Check.LauncherUpdateAvailable && _swap is { HasStaged: false } && _swap.CanWriteFolder())
+        if (LauncherStep == LauncherStep.Download)
         {
             try { await StageLauncherAsync(cancel); }
-            catch (Exception ex) when (ex is IOException or HttpRequestException or UnauthorizedAccessException or UpdateRejectedException)
-            { Report("The launcher could not update itself: " + ex.Message, true); return; }
+            catch (Exception ex) when (!RunProblem.IsStop(ex, cancel) && RunProblem.From(ex) is not null)
+            { Report("The launcher could not update itself: " + RunProblem.From(ex)!.Message, true); return; }
         }
-        if (Check.Feed.Problem is { } problem) Report(problem);
-        else if (Check.Latest is null && Store.Current() is null)
-            Report("A native Linux game build has not been published on the selected release channel yet. Check again after the Linux release is available.");
-        else if (Check.GameUpdateAvailable) Report("An update is available.");
-        else Report(Store.Current() is null ? "Ready to install." : "Your installation is up to date.");
+        ReportCheck(Check);
+    }
+
+    private void ReportCheck(UpdateCheck check) => Report(_checkStatus = check.Line.Text);
+
+    /// <summary>
+    /// Re-reads the release list when it is due, for a launcher left open. Quiet: a read that fails leaves the last good
+    /// check in place, and nothing looks busy.
+    /// </summary>
+    public async Task PollAsync()
+    {
+        if (Busy || _disposed || !_polls.IsDue(GameList, Settings.CheckOnStart)) return;
+        _polls.Read(GameList);
+        UpdateCheck? before = Check;
+        try
+        {
+            UpdateCheck check = await _updates.CheckAsync(Settings.IncludePrereleases, LauncherVersion, CancellationToken.None);
+            if (Busy || _disposed || check.Feed.Problem is not null || !ReferenceEquals(before, Check)) return;
+            Check = check;
+            if (Status.Length == 0 || Status == _checkStatus) ReportCheck(check);
+            else Notify();
+        }
+        catch (Exception ex) when (ex is IOException or HttpRequestException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            // The next poll tries again.
+        }
     }
 
     public async Task InstallAsync(CancellationToken cancel)
     {
         bool updatingOlderClient = ClientUpdateRequired;
-        if (!updatingOlderClient && !ContentReady && SteamSource is null)
-            throw new InvalidOperationException("Choose your Steam installation before installing OpenSCCT.");
         if (Check is null || (Store.Current() is null || updatingOlderClient) && !Check.GameUpdateAvailable) await CheckAsync(cancel);
         if (Check is { GameUpdateAvailable: true, Latest: { } latest } && Store.Pending() is null)
         {
             if (!GodotSteamContent.SupportsClient(latest.Version))
                 throw new InvalidOperationException("This release predates Steam content builds. Check for a newer Linux release.");
-            Operation = "Downloading OpenSCCT " + latest.Version;
-            Notify();
-            InstallOutcome outcome = await _updates.InstallAsync(latest, DownloadReporter(), cancel);
-            Check = Check with { Installed = Store.Current(), GameUpdateAvailable = false };
+            InstallOutcome outcome = await _updates.InstallAsync(latest, DownloadReporter(), cancel, new Progress<UpdatePhase>(phase =>
+            {
+                if (!Busy) return;
+                Operation = phase.Title("OpenSCCT " + latest.Version);
+                Notify();
+            }));
+            Check = Check.AfterInstall(Store.Current());
             if (outcome == InstallOutcome.WaitingForGameToClose)
             {
                 Report("The new build is installed. Close the running game to finish the update.");
@@ -168,7 +191,7 @@ internal sealed class LauncherController : IDisposable
             }
         }
         if (Store.Current() is null)
-            throw new InvalidOperationException("No native Linux game build is available on this release channel yet. No Windows build was downloaded.");
+            throw new InvalidOperationException(Check!.NothingToInstall);
         if (ClientUpdateRequired) throw new InvalidOperationException("This client predates Steam content builds. Connect to the release channel and update Godot.");
         if (!ContentReady) await InstallContentAsync(cancel);
         else Report("OpenSCCT is ready to play.");
@@ -229,6 +252,7 @@ internal sealed class LauncherController : IDisposable
         if (!skipUpdateCheck)
         {
             UpdateCheck? check = null;
+            _polls.Read(GameList);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             timeout.CancelAfter(TimeSpan.FromSeconds(5));
             try
@@ -257,6 +281,7 @@ internal sealed class LauncherController : IDisposable
             GameStarted?.Invoke();
             return;
         }
+        if (!_updates.PrepareToPlay()) throw new InvalidOperationException(UpdateService.WaitingMessage);
         if (GameRunning) throw new InvalidOperationException("OpenSCCT is already running. Continue in the game, or close it before launching again.");
         SemVersion current = Store.Current()!;
         if (join is not null && current < WebJoinRequest.MinimumGameVersion)
@@ -281,8 +306,16 @@ internal sealed class LauncherController : IDisposable
     public void Tick()
     {
         if (Busy) return;
-        if (_updates.TryFinishPending() is InstallOutcome.Activated) Report("The new game build is ready.");
-        else Notify();
+        try
+        {
+            if (_updates.TryFinishPending() is InstallOutcome.Activated) Report("The new game build is ready.");
+            else Notify();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A file is in use: the next tick tries again.
+            Report("Could not switch versions yet: " + ex.Message, true);
+        }
     }
 
     public async Task StageLauncherAsync(CancellationToken cancel)
@@ -323,6 +356,7 @@ internal sealed class LauncherController : IDisposable
             settings.IncludePrereleases = previews;
         });
         Check = null;
+        _updates.DiscardWaitingPreview(previews);
         Notify();
     }
 
@@ -388,17 +422,20 @@ internal sealed class LauncherController : IDisposable
 
     private IProgress<DownloadProgress> DownloadReporter() => new Progress<DownloadProgress>(p =>
     {
+        // Reports are posted to the window: the last ones can arrive after the work has ended.
+        if (!Busy) return;
         Progress = p.Total > 0 ? (double)p.Received / p.Total : null;
-        Report($"{Size(p.Received)} of {Size(p.Total)}" + (p.BytesPerSecond > 0 ? $" · {Size((long)p.BytesPerSecond)}/s" : string.Empty));
+        Report(ByteSize.Progress(p.Received, p.Total, p.BytesPerSecond));
     });
 
     private IProgress<PackProgress> PackReporter(string title) => new Progress<PackProgress>(p =>
     {
+        if (!Busy) return;
         Progress = p.Total > 0 ? (double)p.Received / p.Total : null;
         Report(p.Extracting ? title + ": installing…" : $"{title}: {Size(p.Received)} of {Size(p.Total)}");
     });
 
-    public static string Size(long bytes) => $"{bytes / (1024d * 1024d):0.0} MiB";
+    public static string Size(long bytes) => ByteSize.Mb(bytes);
     private void Notify() { if (!_disposed) Changed?.Invoke(); }
     public void Dispose() { _disposed = true; _work?.Cancel(); }
 }

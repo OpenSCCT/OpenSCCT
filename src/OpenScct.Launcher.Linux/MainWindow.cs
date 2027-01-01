@@ -85,7 +85,7 @@ internal sealed partial class MainWindow : Window
         var release = Ui.Panel(Ui.Stack(Ui.Columns(_notesTitle, changelog), _notes));
         _chooseSteam.Click += async (_, _) => await ChooseSteamAsync();
         _rebuildSteam.Click += async (_, _) => await model.RunAsync("Building Steam content", model.BuildSteamContentAsync);
-        _godotSourceNotice = SourceStrip("Where is your Steam installation?", "Godot builds its original Versus maps and assets from your installed copy.",
+        _godotSourceNotice = SourceStrip("No Steam copy needed", "Install downloads the original Versus maps and assets from GitHub. You can build them from your own Steam copy instead.",
             Link("Steam store", "https://store.steampowered.com/app/13570/"));
         _godotPage = Ui.Stack(_godotSourceNotice,
             GameHero("Game", "Game versions · Godot Engine", "OpenSCCT", "Native Linux client for Spies vs. Mercs.", _main, _godotSteps),
@@ -102,16 +102,20 @@ internal sealed partial class MainWindow : Window
         _maps.Click += async (_, _) => await ShowMapsAsync();
         _launcher.Click += async (_, _) =>
         {
-            if (model.LauncherStaged)
+            if (model.LauncherStep == LauncherStep.Restart)
                 await model.RunAsync("Restarting launcher", _ => { model.RestartLauncher(); return Task.CompletedTask; });
-            else if (model.HasLauncherUpdate && !model.CanUpdateLauncher) OpenLink("https://github.com/OpenSCCT/OpenSCCT/releases/latest");
-            else if (model.HasLauncherUpdate) await model.RunAsync("Updating launcher", model.StageLauncherAsync);
+            else if (model.LauncherStep == LauncherStep.DownloadByHand) OpenLink("https://github.com/OpenSCCT/OpenSCCT/releases/latest");
+            else if (model.LauncherStep == LauncherStep.Download) await model.RunAsync("Updating launcher", model.StageLauncherAsync);
             else await model.RunAsync("Checking launcher updates", model.CheckAsync);
         };
         model.Changed += Refresh;
         model.GameStarted += () => WindowState = WindowState.Minimized;
         model.Restarted += Close;
-        _timer.Tick += (_, _) => model.Tick();
+        _timer.Tick += async (_, _) =>
+        {
+            model.Tick();
+            await model.PollAsync();
+        };
         Opened += async (_, _) =>
         {
             try
@@ -250,15 +254,22 @@ internal sealed partial class MainWindow : Window
         _progress.Value = (_model.Progress ?? 0) * 100;
         _playCurrent.IsVisible = !_model.Busy && _model.Playable && next == LauncherAction.Update;
         _check.IsEnabled = _maps.IsEnabled = _settings.IsEnabled = !_model.Busy;
-        bool hasLauncherUpdate = _model.HasLauncherUpdate;
-        bool writableLauncher = hasLauncherUpdate && _model.CanUpdateLauncher;
-        
-        _launcher.Content = _model.LauncherStaged ? "Restart to finish" : hasLauncherUpdate ? (writableLauncher ? "Update launcher" : "Download update") : "Updates";
+        LauncherStep launcherStep = _model.LauncherStep;
+        _launcher.Content = launcherStep switch
+        {
+            LauncherStep.Restart => "Restart to finish",
+            LauncherStep.Download => "Update launcher",
+            LauncherStep.DownloadByHand => "Download update",
+            _ => "Updates",
+        };
         _launcher.IsEnabled = !_model.Busy;
-        ToolTip.SetTip(_launcher, _model.LauncherStaged ? "A new launcher is ready. Restart when you are ready."
-            : !hasLauncherUpdate ? "OpenSCCT Launcher " + _model.LauncherVersion
-            : writableLauncher ? "Launcher " + _model.Check?.LatestLauncher + " is available."
-            : "A launcher update is available. Download it from Releases; this folder is read only.");
+        ToolTip.SetTip(_launcher, launcherStep switch
+        {
+            LauncherStep.Restart => "A new launcher is ready. Restart when you are ready.",
+            LauncherStep.Download => "Launcher " + _model.Check?.LatestLauncher + " is available.",
+            LauncherStep.DownloadByHand => "A launcher update is available. Download it from Releases; this folder is read only.",
+            _ => "OpenSCCT Launcher " + _model.LauncherVersion,
+        });
         if (_model.Check?.Latest is { } latest)
         {
             _notesTitle.Text = latest.Release.Name ?? "OpenSCCT " + latest.Version;
@@ -322,7 +333,7 @@ internal sealed partial class MainWindow : Window
         };
         reset.Click += async (_, _) =>
         {
-            if (await Ui.ChooseAsync(this, "Reset installation", "Remove installed Godot builds, built content and downloaded maps? You can rebuild the original maps from Steam.", "Reset installation", "Cancel") != 0) return;
+            if (await Ui.ChooseAsync(this, "Reset installation", "Remove installed Godot builds, built content and downloaded maps? You can download the original maps again.", "Reset installation", "Cancel") != 0) return;
             try { _model.Reset(); ShowPage("Games", "Game"); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
             { _model.Report(ex.Message, true); }
