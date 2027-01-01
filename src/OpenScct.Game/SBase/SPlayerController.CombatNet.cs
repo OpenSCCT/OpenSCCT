@@ -284,6 +284,9 @@ public partial class SPlayerController
             case "GrabReleaseRefused":
                 GrabReleaseRefused();
                 break;
+            case "ElbowRefused":
+                ElbowRefused();
+                break;
             case "GrabAborted":
                 GrabAborted();
                 break;
@@ -292,6 +295,9 @@ public partial class SPlayerController
                 break;
             case "TellClientToStickyBlast":
                 TellClientToStickyBlast(c.Actor1);
+                break;
+            case "ForceRotateTo" when IsElbowPredicted:
+                // The attacker has turned already.
                 break;
             case "ForceRotateTo":
                 ForceRotateTo(c.Rotation, c.Int1, c.Int2);

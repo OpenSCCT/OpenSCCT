@@ -124,6 +124,36 @@ public sealed class GrabNetworkTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnElbowIsShownAtOnceAndOnlyOnce(bool accepted)
+    {
+        using var scene = new Scene("200");
+        scene.ServerMerc.SBPawn!.bStickyShocking = !accepted;
+        int hits = 0, strikes = 0;
+        bool striking = false;
+
+        Assert.True(scene.Spy.FindPawnToElbowShotAndGoForIt(true));
+
+        Assert.Equal(new Name("s_ElbowShooting"), scene.Spy.GetStateName());
+        for (int i = 0; i < 180; i++)
+        {
+            bool now = scene.Spy.IsInState("s_ElbowShooting");
+            strikes += now && !striking ? 1 : 0;
+            striking = now;
+            hits += scene.ServerMerc.IsInState("s_ElbowShot_GoBackward") ? 1 : 0;
+            scene.Tick(1);
+            if (!accepted && i == 30) Assert.True(scene.Spy.StateNode is SPlayerController.s_PlayerWalking, scene.States());
+        }
+
+        Assert.Equal(1, strikes);
+        Assert.Equal(accepted, hits > 0);
+        Assert.Equal(accepted, scene.Spy.fLastElbowAttackTime > 0f);
+        Assert.True(scene.Spy.StateNode is SPlayerController.s_PlayerWalking, scene.States());
+        Assert.True(scene.ServerSpy.StateNode is SPlayerController.s_PlayerWalking, scene.States());
+    }
+
     [Fact]
     public void ARefusedReleaseIsAskedAgain()
     {

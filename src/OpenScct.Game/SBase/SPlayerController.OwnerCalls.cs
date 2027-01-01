@@ -268,6 +268,7 @@ public partial class SPlayerController
             }
         }
 
+        AnswerElbowRefused();
         return OwnerCallGuard.Refuse(this, OwnerCheck.Elbow);
     }
 }

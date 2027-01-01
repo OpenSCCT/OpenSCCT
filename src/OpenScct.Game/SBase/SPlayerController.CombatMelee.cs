@@ -17,6 +17,7 @@ public partial class SPlayerController
 {
     private static readonly Name MNAME_AskServerToElbowAttack = new("AskServerToElbowAttack");
     private static readonly Name MNAME_ForceRotateTo = new("ForceRotateTo");
+    private static readonly Name MNAME_ElbowRefused = new("ElbowRefused");
     private static readonly Name MNAME_Client_Vibration_Charge_Obstacle = new("Client_Vibration_Charge_Obstacle");
     private static readonly Name MNAME_s_ElbowShooting = new("s_ElbowShooting");
     private static readonly Name MNAME_EnemyIsStanding = new("EnemyIsStanding");
@@ -159,12 +160,14 @@ public partial class SPlayerController
                 Vector2 = Momentum,
                 DamageType = DamageType,
             });
+            PredictElbow(Target);
             return;
         }
 
         if (SBPawn is not { Health: > 0 } me || Target.Controller is not SPlayerController victim ||
             !CombatStateEvents.CanBeElbowShocked(victim) || !(FVector.Dist(Target.Location, me.Location) < K.ElbowServerReach))
         {
+            AnswerElbowRefused();
             return;
         }
 
@@ -181,11 +184,82 @@ public partial class SPlayerController
         Target.m_AttackedBy = me;
         victim.PawnTakeDamage(Damage, instigatedBy, HitLocation, Momentum, DamageType, 0, K.MeleeRefillable);
         (Level.Game as SGameInfo)?.AddPoint(0, this, K.AP_D_KnockOut);
-        FVector dir = (Target.Location - me.Location).SafeNormal();
-        me.Rotation.GetAxes(out FVector x, out _, out _);
-        ForceRotateTo(dir.Rotation(), (dir ^ x).Z < 0f ? 1 : -1, K.ForceRotateStep);
-        Name label = me is SPawnAttaque && Target.bIsCrouched ? MNAME_EnemyIsCrouched : MNAME_EnemyIsStanding;
-        eventMirrorState(MNAME_s_ElbowShooting, label);
+        TurnToward(me, Target);
+        eventMirrorState(MNAME_s_ElbowShooting, ElbowLabel(me, Target));
+    }
+
+    private static Name ElbowLabel(SBasePawn me, SBasePawn target) =>
+        me is SPawnAttaque && target.bIsCrouched ? MNAME_EnemyIsCrouched : MNAME_EnemyIsStanding;
+
+    private float _elbowPredictedUntil;
+
+    private bool IsElbowPredicted => Level.TimeSeconds < _elbowPredictedUntil;
+
+    /// <summary>A client strikes at once. The server decides about the hit.</summary>
+    private void PredictElbow(SBasePawn target)
+    {
+        if (SBPawn is { } me)
+        {
+            _elbowPredictedUntil = Level.TimeSeconds + K.ElbowPredictionTimeout;
+            TurnToward(me, target);
+            GotoState(MNAME_s_ElbowShooting, ElbowLabel(me, target));
+        }
+    }
+
+    /// <summary>
+    /// True when a state order from the server confirms the strike this client already shows. Any other order ends the
+    /// prediction, and a strike ordered after it is followed like every state.
+    /// </summary>
+    private bool TakeElbowConfirmation(Name state)
+    {
+        bool confirmed = IsElbowPredicted && state == MNAME_s_ElbowShooting;
+        _elbowPredictedUntil = 0f;
+        if (confirmed && StateNode is not s_ElbowShooting)
+        {
+            // The clip was over first, and the server refused that change of state for its old acknowledgement.
+            AskServerToFollow(StateNode.Name, default, true);
+        }
+
+        return confirmed;
+    }
+
+    /// <summary>The server tells a remote attacker that his strike hit nobody.</summary>
+    private void AnswerElbowRefused()
+    {
+        if (IsRemotePlayer)
+        {
+            CombatNet.ClientCall(this, new CombatCall(MNAME_ElbowRefused));
+        }
+    }
+
+    /// <summary>The strike becomes a miss: the clip is the same one, the player walks on and owes no wait for the next.</summary>
+    private void ElbowRefused()
+    {
+        if (!IsElbowPredicted)
+        {
+            return;
+        }
+
+        fLastElbowAttackTime = 0f;
+        EndPredictedElbow();
+    }
+
+    /// <summary>The strike state must not outlive the wait for the server's answer.</summary>
+    private void CheckElbowTimeout()
+    {
+        if (_elbowPredictedUntil != 0f && !IsElbowPredicted)
+        {
+            EndPredictedElbow();
+        }
+    }
+
+    private void EndPredictedElbow()
+    {
+        _elbowPredictedUntil = 0f;
+        if (StateNode is s_ElbowShooting)
+        {
+            GotoWaitingStateCombat();
+        }
     }
 
     /// <summary>

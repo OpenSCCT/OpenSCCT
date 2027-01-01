@@ -160,6 +160,7 @@ public partial class SPlayerController
             }
 
             self.SendMove(DeltaTime, FVector.Zero);
+            self.CheckElbowTimeout();
         }
 
         /// <summary>The labels (owner): standing plays the strike (and the merc's rifle butt), crouched the ground strike.</summary>

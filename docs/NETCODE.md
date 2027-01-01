@@ -803,6 +803,9 @@ Rules OpenSCCT adds to grabs, co-op moves and melee. None of them changes a rang
 - The server answers a release it cannot take yet (`GrabReleaseRefused`). The spy's machine asks again until the grab is
   over. A new grab and a respawn start without a release under way.
 - Every refused pull from a ledge is answered with `SE_GrabFromLedgePb`. The spy is back on the hang after one round trip.
+- The owner of an elbow strikes at once (`PredictElbow`). Damage and knock-back stay with the server. Its order into
+  `s_ElbowShooting` is then only a confirmation. A refused strike (`ElbowRefused`) turns into a miss, which uses the
+  same clip, and costs no cooldown.
 - The server looks every half second whether the climber a co-op helper waits for is still there. Without one, or after
   `MovementK.CoopHelperWaitLimit`, a hanging helper goes back to the hang and a boosting one walks again.
 

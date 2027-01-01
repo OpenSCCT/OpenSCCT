@@ -382,6 +382,9 @@ public static class K
     [Provenance(ProvenanceKind.Decoded, "AskServerToElbowAttack reach 350")]
     public const float ElbowServerReach = 350f;
 
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: how long an owner who strikes at once waits for the server's answer; longer than the strike clip")]
+    public const float ElbowPredictionTimeout = 1.5f;
+
     [Provenance(ProvenanceKind.Estimated, "Server check added for remote owners (the original trusts the claim): the drop's victim is within this of the spy")]
     public const float DropAttackServerReach = 500f;
 
