@@ -124,6 +124,25 @@ public sealed class GrabNetworkTests
         }
     }
 
+    [Fact]
+    public void ARefusedReleaseIsAskedAgain()
+    {
+        using var scene = new Scene("100");
+        scene.Grab();
+        // The server still sees the merc being caught when the release arrives.
+        scene.ServerMerc.GotoState(new Name("s_GrabbedByPlayer_Begin"));
+        int health = scene.ServerMerc.SBPawn!.Health;
+        Assert.True(scene.Spy.CheckForRoomToFreeGrabbedGuy(GrabReleaseMethode_.KO));
+        scene.Tick(30);
+        Assert.Equal(health, scene.ServerMerc.SBPawn.Health);
+
+        scene.ServerMerc.GotoState(new Name("s_GrabbedByPlayer"));
+
+        Assert.True(scene.TickUntil(() => scene.ServerMerc.SBPawn.Health == health - 51, 60), scene.States());
+        scene.Tick(300);
+        Assert.Equal(health - 51, scene.ServerMerc.SBPawn.Health);
+    }
+
     [Theory]
     [InlineData(true, "s_GrabbedByPlayer")]
     [InlineData(false, "s_GrabbedByPlayer")]

@@ -207,8 +207,20 @@ public partial class SPlayerController
     /// during the approach nothing is held yet, and after a release the merc's state has moved on. Only the server
     /// itself ends a grab because the merc got away.
     /// </summary>
-    private bool CanReleaseGrab(GrabReleaseMethode_ way) =>
-        IsReleasePossible(way) || OwnerCallGuard.Refuse(this, OwnerCheck.GrabRelease);
+    private bool CanReleaseGrab(GrabReleaseMethode_ way)
+    {
+        if (IsReleasePossible(way))
+        {
+            return true;
+        }
+
+        if (SBPawn is SPawnAttaque)
+        {
+            CombatNet.ClientCall(this, new CombatCall(GNAME_GrabReleaseRefused));
+        }
+
+        return OwnerCallGuard.Refuse(this, OwnerCheck.GrabRelease);
+    }
 
     private bool IsReleasePossible(GrabReleaseMethode_ way)
     {

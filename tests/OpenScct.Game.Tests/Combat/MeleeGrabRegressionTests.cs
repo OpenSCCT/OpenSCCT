@@ -34,6 +34,26 @@ public sealed class MeleeGrabRegressionTests
         Assert.Equal(new Name("s_GrabbedByPlayer_Begin"), merc.Controller.GetStateName());
     }
 
+    [Fact]
+    public void AGrabCanBeReleasedAfterOneThatABlastCutShort()
+    {
+        PawnRig rig = Rig(PawnTeam.Spy, yaw: 0);
+        CombatEquipment.Install(rig.Level);
+        RigMate merc = rig.AddMate(PawnTeam.Merc, new FVector(100f, 0f, 0f), 0);
+        rig.Hold(default, 360);
+        // A release was under way when the blast came.
+        rig.Controller.bGrabIsReleasing = true;
+
+        rig.Step(new PlayerInputFrame { bUsing = 1 });
+        for (int i = 0; i < 300 && !rig.Controller.IsInState("s_GrabbingPlayer"); i++) rig.Step(default);
+
+        Assert.Equal(new Name("s_GrabbingPlayer"), rig.Controller.GetStateName());
+        Assert.True(rig.Controller.CheckForRoomToFreeGrabbedGuy(GrabReleaseMethode_.KO));
+        rig.Hold(default, 120);
+        Assert.Null(rig.Pawn.m_AttackTarget);
+        Assert.Null(merc.Pawn.m_AttackedBy);
+    }
+
     /// <summary>A bot or the host has no server to clear the link for them: their own machine has to.</summary>
     [Theory]
     [InlineData(true, "s_GrabbedByPlayer")]

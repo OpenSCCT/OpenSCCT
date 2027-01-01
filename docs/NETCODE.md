@@ -800,6 +800,8 @@ Rules OpenSCCT adds to grabs, co-op moves and melee. None of them changes a rang
 
 - When a pawn is destroyed, every pawn linked to it loses the link (`SBasePawn.CleanupDestroyedReferences`). The grab
   states end on a missing partner. A spy whose merc leaves during the catch gives up after `K.GrabPartnerGoneTime`.
+- The server answers a release it cannot take yet (`GrabReleaseRefused`). The spy's machine asks again until the grab is
+  over. A new grab and a respawn start without a release under way.
 - The server looks every half second whether the climber a co-op helper waits for is still there. Without one, or after
   `MovementK.CoopHelperWaitLimit`, a hanging helper goes back to the hang and a boosting one walks again.
 

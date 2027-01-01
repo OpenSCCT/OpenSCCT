@@ -346,6 +346,7 @@ public partial class SPlayerController
         }
 
         bFireMode = 0;
+        bGrabIsReleasing = false;
         LocalMyDesiredRotation = Rotation;
         Pawn.ClientRestart();
         SetViewTarget(Pawn);

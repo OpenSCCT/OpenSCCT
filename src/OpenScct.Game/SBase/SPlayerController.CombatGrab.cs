@@ -20,6 +20,7 @@ public partial class SPlayerController
     private static readonly Name GNAME_AskServerToUnGrabPawnAndFreeGuy = new("AskServerToUnGrabPawnAndFreeGuy");
     private static readonly Name GNAME_GrabServerReleaseRequest = new("GrabServerReleaseRequest");
     private static readonly Name GNAME_GrabAborted = new("GrabAborted");
+    private static readonly Name GNAME_GrabReleaseRefused = new("GrabReleaseRefused");
     private static readonly Name GNAME_s_GrabbedByPlayer_Begin = new("s_GrabbedByPlayer_Begin");
     private static readonly Name GNAME_s_GrabbedByPlayer = new("s_GrabbedByPlayer");
     private static readonly Name GNAME_s_GrabbedByPlayer_AvoidGrab = new("s_GrabbedByPlayer_AvoidGrab");
@@ -272,6 +273,8 @@ public partial class SPlayerController
     [PortOf("rep:SBase.SPlayerController.AskServerToGrabPawn", Spec = "spec/combat/spy-grab.md#network")]
     public void AskServerToGrabPawn(SBasePawn Target)
     {
+        // The last grab can have ended without a release state: a blast, a drop attack, a death.
+        bGrabIsReleasing = false;
         if (Role < ENetRole.ROLE_Authority)
         {
             CombatNet.ServerCall(this, new CombatCall(GNAME_AskServerToGrabPawn) { Actor1 = Target });
@@ -506,6 +509,20 @@ public partial class SPlayerController
         }
 
         CheckForRoomToFreeGrabbedGuy(Type);
+    }
+
+    /// <summary>
+    /// The server did not take the owner's release. A holding spy asks again on his next tick; one who has already
+    /// stepped to the release spot asks again from there.
+    /// </summary>
+    private void GrabReleaseRefused()
+    {
+        bGrabIsReleasing = false;
+        if (StateNode is s_Grabbing_GoToPosToFreeGuy && SBPawn is { m_AttackTarget: not null })
+        {
+            bGrabIsReleasing = true;
+            AskServerToUnGrabPawnAndFreeGuy(GrabReleaseMethode);
+        }
     }
 
     /// <summary>The server aborts a grab on this player's owner (reliable server to owner); the state decides.</summary>

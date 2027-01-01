@@ -281,6 +281,9 @@ public partial class SPlayerController
             case "GrabServerReleaseRequest":
                 GrabServerReleaseRequest((GrabReleaseMethode_)c.Int1);
                 break;
+            case "GrabReleaseRefused":
+                GrabReleaseRefused();
+                break;
             case "GrabAborted":
                 GrabAborted();
                 break;
