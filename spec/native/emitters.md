@@ -112,7 +112,8 @@ Notable differences from other UE2 builds (this engine has no `StartLocationShap
     hit: the particle is at `hit - e`; a collision sound may play (CollisionSound, CollisionSoundIndex,
     CollisionSoundProbability; PTSC_LinearGlobal, PTSC_LinearLocal by HitCount, PTSC_Random).
     - With `UseMaxCollisions` and `HitCount + 1 >= round(pick(MaxCollisions))` the particle dies (respawns with
-      RespawnDeadParticles, age dt / 2) and is not updated further this tick.
+      RespawnDeadParticles, age dt / 2) and is not updated further this tick. One that respawns first takes the
+      `SpawnFromOtherEmitter` step below (jump at 0x110ed322 to 0x110ed54a); one that does not starts nothing.
     - Otherwise it bounces: `Velocity -= Acceleration dt / 2`; Velocity is mirrored by the hit normal
       (`v - 2 (v . n) n`) and multiplied per axis by pick(DampingFactorRange); with `DampRotation` SpinsPerSecond x=
       pick(RotationDampingFactorRange); Location = OldLocation = `hit + n x 0.01`; HitCount + 1.
@@ -255,4 +256,7 @@ offsets from the script packages (Engine.u ParticleEmitter 0x28..0x3e8). Decompi
 - The beam's noise, branching and sheet layout (rule 25) are summarized, not decoded line by line; the game's
   effect classes use one beam (SElectricArcEmitter, not spawned by any gameplay script) and no map uses one.
 - Sounds on spawn and collision (rule 10) are not played yet.
+- After a respawn at the last collision the original also runs rules 11 to 14 in the same tick, and
+  `UseSpawnedVelocityScale` scales the hit normal (0x110ed67c), not the velocity. Neither is ported; no converted
+  emitter sets UseSpawnedVelocityScale.
 - The sprite's thermal pass uses TextureInThermicVisionPSX2 on the PS2 only; the PC draws the normal texture.
