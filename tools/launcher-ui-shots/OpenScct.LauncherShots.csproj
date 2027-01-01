@@ -9,4 +9,5 @@
     <PackageReference Include="Avalonia.Headless" />
     <ProjectReference Include="../../src/OpenScct.Launcher.UI/OpenScct.Launcher.UI.csproj" />
   </ItemGroup>
+  <Import Project="../../src/OpenScct.Launcher.UI/Film/native/Film.targets" />
 </Project>

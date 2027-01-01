@@ -34,6 +34,7 @@
     <Project Path="tools/OpenScct.CodeGen/OpenScct.CodeGen.csproj" />
     <Project Path="tools/OpenScct.Coverage/OpenScct.Coverage.csproj" />
     <Project Path="tools/OpenScct.Coverage/Tests/OpenScct.Coverage.Tests.csproj" />
+    <Project Path="tools/launcher-film/OpenScct.LauncherFilm.csproj" />
     <Project Path="tools/launcher-ui-shots/OpenScct.LauncherShots.csproj" />
     <Project Path="tools/mapsweep/OpenScct.MapSweep.csproj" />
   </Folder>

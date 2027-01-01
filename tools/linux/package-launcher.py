@@ -23,7 +23,7 @@ def package(binary: Path, output: Path, repo: Path) -> tuple[Path, Path]:
     for name in ("Dotnet-LICENSE.txt", "Dotnet-ThirdPartyNotices.txt"):
         files.append((repo / "packaging/licenses" / name, "licenses/" + name, 0o644))
     ui = repo / "src/OpenScct.Launcher.UI"
-    for license_file in [*sorted((ui / "licenses").glob("*")), *sorted((ui / "Fonts").rglob("OFL*.txt"))]:
+    for license_file in [*sorted((ui / "licenses").glob("*")), *sorted((ui / "Fonts").rglob("OFL*.txt")), ui / "Film/native/LICENSE-dav1d.txt"]:
         if license_file.is_file():
             files.append((license_file, "licenses/" + license_file.name, 0o644))
     with tarfile.open(str(archive) + ".tmp", "w:gz", format=tarfile.PAX_FORMAT) as tar:

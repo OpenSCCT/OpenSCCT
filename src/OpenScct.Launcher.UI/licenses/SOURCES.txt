@@ -18,6 +18,9 @@ https://github.com/kekekeks/MicroCom
 Tmds.DBus.Protocol 0.94.1 (MIT)
 https://github.com/tmds/Tmds.DBus
 
+dav1d 1.5.5, built from the unchanged source (BSD 2-Clause)
+https://code.videolan.org/videolan/dav1d
+
 Saira and Saira Condensed (SIL Open Font License 1.1). The licence texts lie beside the fonts.
 https://github.com/google/fonts
 

@@ -21,4 +21,5 @@
   <ItemGroup>
     <ProjectReference Include="../OpenScct.Launcher.UI/OpenScct.Launcher.UI.csproj" />
   </ItemGroup>
+  <Import Project="../OpenScct.Launcher.UI/Film/native/Film.targets" />
 </Project>

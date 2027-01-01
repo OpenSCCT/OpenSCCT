@@ -277,6 +277,10 @@
     "content/assets/cosmetics/textures/woodland.png": {
       "bytes": 1421158,
       "sha256": "cb148891a9cdbda0c06bda5a7aa29d0fa46a2213b09a6093773686d657076b42"
+    },
+    "src/openscct.launcher.ui/film/flight.ivf": {
+      "bytes": 11356863,
+      "sha256": "29f202b549d309f94d1d29e45c55adfcf0ccb4397c9d51bda479d7165eb75a46"
     }
   },
   "additional_credits": [
