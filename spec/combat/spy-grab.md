@@ -196,6 +196,8 @@ SA_EXIT_REPOS 326, SA_GRABBED_RELEASE_DROPTECH 327.
      50536 down unsigned, view roll cleared as of Enhanced 4.0 B5); pawn rotation turns to the direction opposite the movement (`rotator(-newAccel)`: the spy walks backwards, dragging the merc; no acceleration while the turn is unfinished and the pawn is slower than 10 uu/s) at 48000 units/s (80000 * 0.6, step capped at
     32000 / 48000 s) using 0.6 of the inputs; `GroundSpeed = RunningSpeed * |accel| / 3000`, set to 0 below
     0.47 * GrabbingSpeed (30.8 uu/s); no jumping. Use (press edge) requests `CheckForRoomToFreeGrabbedGuy(Normal)`.
+    OpenSCCT keeps one Use or Fire press made during the catch (rule 10) and acts on it here (docs/NETCODE.md, "Moves
+    two players share").
 14. Fire (spy, not in inventory) requests `CheckForRoomToFreeGrabbedGuy(KO)`. The 15 s timer (owner): if no release is
     pending, `CheckForRoomToFreeGrabbedGuy(Timed)` and `GrabReleaseMethode = Timed`. Every PlayerTick: if the target is
     gone, `ChangeState('s_ReleaseGrabbedPlayer_LD')`; if a release method is pending, retry

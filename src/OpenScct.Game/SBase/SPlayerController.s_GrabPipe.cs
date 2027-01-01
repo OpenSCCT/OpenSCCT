@@ -25,8 +25,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_GrabPipe.PlayerMove", Spec = "spec/movement/pipe-vertical.md#s_grabpipe-ignores-bump-seeplayer-hearnoise-binoculars-disabled")]
         public virtual void PlayerMove(SPlayerController self, float DeltaTime)
         {
-            self.bPressedJump = false;
-            self.bCrouchWithRoll = false;
+            self.ListenForClimbPress();
             self.ZoneHorsCrouch();
             if (self.Pawn is { } pawn)
             {

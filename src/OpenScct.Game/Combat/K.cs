@@ -214,6 +214,12 @@ public static class K
     [Provenance(ProvenanceKind.Decoded, "s_Grabbing_GotoPosition owner timeout 3.0 s")]
     public const float GrabApproachTimeout = 3f;
 
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: how long a grab press made just out of reach is tried again")]
+    public const float GrabPressWindow = 0.15f;
+
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: a press kept from a catch clip counts only directly after that clip; three ticks")]
+    public const float EarlyPressGap = 0.05f;
+
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the spy gives up a catch whose merc left; longer than the link takes to replicate")]
     public const float GrabPartnerGoneTime = 1f;
 

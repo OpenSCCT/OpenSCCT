@@ -74,6 +74,13 @@ public partial class SPlayerController
         }
 
         bPressedJump = false;
+        EarlyPress early = TakeEarlyPress();
+        if (early != EarlyPress.None)
+        {
+            oldbUsing = bUsing;
+            CheckForRoomToFreeGrabbedGuy(early == EarlyPress.Fire ? GrabReleaseMethode_.KO : GrabReleaseMethode_.Normal);
+        }
+
         if (bUsing != oldbUsing)
         {
             bToggleUsing = bUsing;
@@ -519,6 +526,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_GrabbingPlayer_Begin.PlayerMove", Spec = "spec/combat/spy-grab.md#server-validation-and-approach")]
         public void PlayerMove(SPlayerController self, float DeltaTime)
         {
+            self.ListenForFinishPress();
             self.GrabHoldStill(DeltaTime);
             if (self.SBPawn?.m_AttackTarget is { bIsCrouched: false })
             {
@@ -530,9 +538,7 @@ public partial class SPlayerController
             }
         }
 
-        public void Fire(SPlayerController self, float F)
-        {
-        }
+        public void Fire(SPlayerController self, float F) => self.HearEarlyFire();
 
         public void AltFire(SPlayerController self, float F)
         {
@@ -578,7 +584,11 @@ public partial class SPlayerController
 
         [Uc("SBase.SPlayerController.s_GrabbingPlayer_RealBegin.PlayerMove", Sha1 = "23f8738ec26c1e59989b5c94e50f51a02465e1f4")]
         [PortOf("uc:SBase.SPlayerController:s_GrabbingPlayer_RealBegin.PlayerMove", Spec = "spec/combat/spy-grab.md#server-validation-and-approach")]
-        public void PlayerMove(SPlayerController self, float DeltaTime) => self.GrabHoldStill(DeltaTime);
+        public void PlayerMove(SPlayerController self, float DeltaTime)
+        {
+            self.ListenForFinishPress();
+            self.GrabHoldStill(DeltaTime);
+        }
 
         [Uc("SBase.SPlayerController.s_GrabbingPlayer_RealBegin.GrabAborted", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]
         [PortOf("uc:SBase.SPlayerController:s_GrabbingPlayer_RealBegin.GrabAborted", Spec = "spec/combat/spy-grab.md#server-validation-and-approach")]
@@ -586,9 +596,7 @@ public partial class SPlayerController
         {
         }
 
-        public void Fire(SPlayerController self, float F)
-        {
-        }
+        public void Fire(SPlayerController self, float F) => self.HearEarlyFire();
 
         public void AltFire(SPlayerController self, float F)
         {

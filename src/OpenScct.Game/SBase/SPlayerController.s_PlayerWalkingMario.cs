@@ -116,7 +116,7 @@ public partial class SPlayerController
             {
                 IMovementHooks grabHooks = MovementService.HooksOf(self);
                 grabHooks.DiscardPickup(self);
-                grabHooks.UseSearch(self, 0, bCantRollCuzColl);
+                self.KeepGrabPress(!grabHooks.UseSearch(self, 0, bCantRollCuzColl));
             }
 
             if (self.bToggleUsing == 1 && !self.bPressedJump)
@@ -125,9 +125,10 @@ public partial class SPlayerController
                 hooks.DiscardPickup(self);
                 if (!pawn.bIsRolling)
                 {
-                    _ = hooks.UseSearch(self, 0, bCantRollCuzColl) || hooks.UseSearch(self, 1, bCantRollCuzColl) ||
+                    bool used = hooks.UseSearch(self, 0, bCantRollCuzColl) || hooks.UseSearch(self, 1, bCantRollCuzColl) ||
                         hooks.UseSearch(self, 2, bCantRollCuzColl) || self.TryRemoteHack() || InteractionMenuRules.DoInteraction(self, self.eventCanInteract()) ||
                         self.TrySelectPs2Modem();
+                    self.KeepGrabPress(!used);
                 }
             }
             else if (self.bToggleBTW == 1)
@@ -156,6 +157,7 @@ public partial class SPlayerController
                 }
             }
 
+            self.RetryGrab(MovementService.HooksOf(self));
             self.bToggleUsing = 0;
             self.bToggleBTW = 0;
             pawn.ResetZones();

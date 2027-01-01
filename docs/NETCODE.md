@@ -812,6 +812,16 @@ Rules OpenSCCT adds to grabs, co-op moves and melee. None of them changes a rang
 - The server looks every half second whether the climber a co-op helper waits for is still there. Without one, or after
   `MovementK.CoopHelperWaitLimit`, a hanging helper goes back to the hang and a boosting one walks again.
 
+Presses made slightly early are kept by the machine that holds the keys (`SPlayerController.EarlyPresses.cs`). This is a
+departure from the original, which drops them:
+
+- A grab press that did nothing tries the grab again for 0.15 s while the spy closes in, walking or on a ledge. It never
+  turns into an elbow, a switch or a menu entry. A jump cancels it.
+- One press made while a catch clip plays acts when the clip ends: jump or drop on a ledge, drop on a pipe, neck break
+  or knock-out on a merc. The last press counts.
+- `PlayerMove` reads these presses and is never replayed, so a correction cannot repeat one. The server gets the same
+  calls as for a press in time and checks them the same way. Ranges, angles and damage are unchanged.
+
 ## Traversal over the network
 
 Ledges, pipes, ladders, fences, hand over hand, vaults and zip lines are played by the client's controller states;
