@@ -22,6 +22,8 @@ public partial class CombatFxView
     private AbandonedProjectors? _projectionList;
     private int _lastProjection;
     private readonly Dictionary<MeshInstance3D, (Actor Surface, Transform3D Local)> _decalAttachments = new();
+    // One metre square that each projection's node scales. Shared for the same reason as the shots' meshes.
+    private readonly QuadMesh _projectionQuad = new() { Size = Vector2.One };
 
     private void AttachDecal(MeshInstance3D node, Actor? surface, FVector location, FRotator rotation)
     {
@@ -154,10 +156,7 @@ public partial class CombatFxView
         var node = new MeshInstance3D
         {
             Name = p.Class.ToString(),
-            Mesh = new QuadMesh
-            {
-                Size = new Vector2(UeSpace.LengthToGodot(texture.GetWidth() * drawScale), UeSpace.LengthToGodot(texture.GetHeight() * drawScale)),
-            },
+            Mesh = _projectionQuad,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         if (p.Tint is { } tint)
@@ -172,7 +171,10 @@ public partial class CombatFxView
         }
 
         AddChild(node);
-        node.GlobalTransform = new Transform3D(ProjectionBasis(hit.Normal, y, z), UeSpace.ToGodot(hit.Location + (hit.Normal * 0.4f)));
+        Basis facing = ProjectionBasis(hit.Normal, y, z);
+        facing.X *= UeSpace.LengthToGodot(texture.GetWidth() * drawScale);
+        facing.Y *= UeSpace.LengthToGodot(texture.GetHeight() * drawScale);
+        node.GlobalTransform = new Transform3D(facing, UeSpace.ToGodot(hit.Location + (hit.Normal * 0.4f)));
         AttachDecal(node, hit.Actor, hit.Actor?.Location ?? default, hit.Actor?.Rotation ?? default);
         return node;
     }
