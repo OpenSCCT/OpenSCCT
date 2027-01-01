@@ -32,7 +32,8 @@ internal sealed class ShellContext : IDisposable
     private readonly IGameProcessProbe _games;
     private readonly SemaphoreSlim _switch = new(1, 1);
     private readonly Dictionary<LauncherProduct, long> _starting = [];
-    private int? _ps2;
+    private volatile Content.ContentDownloadProgress? _mapProgress;
+    private StartedProgram? _ps2;
     private int _reading;
     private Task _look = Task.CompletedTask;
 
@@ -56,12 +57,15 @@ internal sealed class ShellContext : IDisposable
         Content = host.OpenContent?.Invoke(Layout) ?? new GodotSteamContent(Layout);
         Packs = host.OpenPacks?.Invoke(Layout, host.Http) ?? new ContentStore(Layout.Packs, host.Http);
         // Progress comes ten times a second and is shown in one place. A start or an end changes every button.
-        Gate = new WorkGate(host.Time, platform.Post, whole => Invalidate(whole ? Part.Blades | Part.Maps | Part.Settings : Gate!.Current?.Owner is null ? Part.Maps : Part.Blades));
+        Gate = new WorkGate(host.Time, platform.Post, whole => Invalidate(whole ? Part.Blades | Part.Maps | Part.Settings : Gate!.Current?.Owner is null ? Part.Maps : MapProgress is null ? Part.Blades : Part.Blades | Part.Maps));
         Notices = new Notices(() => Invalidate(0));
         Questions = new Questions(() => Invalidate(0));
+        _ps2 = StartedProgram.Read(Ps2File);
         Local = new LocalState();
         Apply(ReadLocal());
     }
+
+    private string Ps2File => Path.Combine(Layout.Root, "ps2-running.json");
 
     public LauncherHost Host { get; }
     public ILauncherPlatform Platform { get; }
@@ -107,12 +111,19 @@ internal sealed class ShellContext : IDisposable
     /// <summary>Makes running map downloads step aside. Set once by the model.</summary>
     public Func<Task> PauseMaps { get; set; } = () => Task.CompletedTask;
 
+    /// <summary>Map downloads that step aside now go on after the next start, or not. Set once by the model.</summary>
+    public Action<bool> KeepMapsGoing { get; set; } = _ => { };
+
     /// <summary>Ends a download of the launcher itself, whose folder is about to go. Set once by the model.</summary>
     public Func<Task> StopSelfUpdate { get; set; } = () => Task.CompletedTask;
 
     public void Invalidate(Part parts) => _changed(parts);
 
-    public bool Shows(LauncherProduct product) => product switch
+    /// <summary>The blade is there. One that is turned off stays until its work has ended, which could not be stopped otherwise.</summary>
+    public bool Shows(LauncherProduct product) => Wanted(product) || Gate.Current?.Owner == product;
+
+    /// <summary>The player has the product turned on.</summary>
+    public bool Wanted(LauncherProduct product) => product switch
     {
         LauncherProduct.Editor => Platform.IsWindows,
         LauncherProduct.Unreal => Platform.IsWindows && (Settings.ShowUnreal ?? (Local.Unreal is not null || Local.UnrealDamaged)),
@@ -139,6 +150,7 @@ internal sealed class ShellContext : IDisposable
     /// <summary>Changes the settings and saves them. What could not be saved is not changed either.</summary>
     public bool Save(Action<LauncherSettings> edit, bool quiet = false)
     {
+        ReadSettingsAgain();
         LauncherSettings next = Settings.Copy();
         edit(next);
         try { next.Save(Layout.Settings); }
@@ -155,6 +167,26 @@ internal sealed class ShellContext : IDisposable
         Invalidate(Part.All);
         return true;
     }
+
+    /// <summary>The settings were locked when the launcher started. They are read as soon as that is possible. True when they were.</summary>
+    public bool ReadSettingsAgain()
+    {
+        if (Settings is not { Unread: true, Damaged: false } || LauncherSettings.Load(Layout.Settings, wait: false) is not { Unread: false } read) return false;
+        Settings = read;
+        Notices.Clear(SettingsNotice);
+        Invalidate(Part.All);
+        return true;
+    }
+
+    public void TellUnreadSettings()
+    {
+        if (!Settings.Unread) return;
+        Notices.Show(Severity.Warning, Settings.Damaged ? "Your settings could not be read, so the launcher starts with the standard ones. The old file is kept in the launcher folder."
+            : "Your settings could not be read, because another program uses the file. The standard ones are used until it lets go.",
+            Settings.Damaged ? new UiAction("Open folder", () => OpenFolder(Layout.Root)) : null, SettingsNotice);
+    }
+
+    private const string SettingsNotice = "settings";
 
     // ---- what is on the PC -----------------------------------------------------------------------------------------
 
@@ -199,7 +231,7 @@ internal sealed class ShellContext : IDisposable
     /// <summary>Looks for running programs. True when something changed.</summary>
     public async Task<bool> RefreshRunningAsync()
     {
-        int? ps2 = _ps2;
+        StartedProgram? ps2 = _ps2;
         string? emulator = Local.Ps2.EmulatorPath;
         bool editor = Platform.IsWindows && Local.Editor is not null, unreal = Platform.IsWindows && Local.Unreal is not null, retail = Shows(LauncherProduct.RetailPc);
         RunningState next = await Task.Run(() =>
@@ -210,7 +242,7 @@ internal sealed class ShellContext : IDisposable
                 unreal ? Host.Programs.Find(UnrealService.ProcessNames, Layout.Unreal) : [],
                 retail ? Host.Programs.Find(RetailNames) : [],
                 // PCSX2 may run another game: only the one started here counts.
-                ps2 is { } id && emulator is not null && Host.Programs.Find([Path.GetFileNameWithoutExtension(emulator)]).Contains(id) ? [id] : []) { Others = games[false].ToList() };
+                ps2 is not null && emulator is not null && Host.Programs.Find([Path.GetFileNameWithoutExtension(emulator)]).Contains(ps2.Id) && ps2.IsStill(Host.Programs) ? [ps2.Id] : []) { Others = games[false].ToList() };
         });
         foreach (LauncherProduct product in _starting.Keys.Where(p => next.Of(p).Count > 0 || Time.GetElapsedTime(_starting[p]) >= StartWait).ToList())
         {
@@ -228,7 +260,10 @@ internal sealed class ShellContext : IDisposable
 
     public bool IsStarting(LauncherProduct product) => _starting.ContainsKey(product);
 
-    /// <summary>A switch of versions is never done twice at once: the timer and Play both finish a waiting update.</summary>
+    /// <summary>
+    /// A switch of versions is never done twice at once: the timer and Play both finish a waiting update. Only short changes
+    /// go through here. An install is kept apart by the gate, and nothing may wait for one.
+    /// </summary>
     public async Task<T> SwitchAsync<T>(Func<T> change)
     {
         await _switch.WaitAsync();
@@ -236,33 +271,49 @@ internal sealed class ShellContext : IDisposable
         finally { _switch.Release(); }
     }
 
-    /// <summary>The same for a change that takes its time, such as an install.</summary>
-    public async Task SwitchDuringAsync(Func<Task> change)
+    /// <param name="may">Asked when it is this change's turn. Without it nothing is changed, and the result is empty.</param>
+    public async Task<T?> SwitchAsync<T>(Func<T> change, Func<bool> may)
     {
         await _switch.WaitAsync();
-        try { await Task.Run(change); }
+        try { return may() ? await Task.Run(change) : default; }
         finally { _switch.Release(); }
     }
+
+    /// <summary>Waits for a switch that began before the gate closed. Call at the start of an install.</summary>
+    public Task SwitchesDoneAsync() => SwitchAsync(() => true);
 
     // ---- work and programs -----------------------------------------------------------------------------------------
 
     /// <summary>Runs work through the gate, map downloads making room for it. Null when other work is on, which is then named.</summary>
     /// <param name="cause">What is going on, for the buttons that have to wait: "OpenSCCT is being updated."</param>
-    public async Task<WorkResult?> WorkAsync(LauncherProduct? owner, string cause, WorkStatus first, Func<Work, Task> body, bool usesGame = false)
+    public async Task<WorkResult?> WorkAsync(LauncherProduct? owner, string cause, WorkStatus first, Func<Work, Task> body, bool usesGame = false, bool ofLauncher = false)
     {
-        if (Gate.Current is { CanPause: true }) await PauseMaps();
-        WorkResult? result = await Gate.RunAsync(new Work(Gate, owner, cause, first) { UsesGame = usesGame || owner == LauncherProduct.Game }, body, RefreshLocalAsync);
+        if (Gate.Current is { CanPause: true })
+        {
+            // The gate is open for a moment. That moment is for this work.
+            MakingRoom = true;
+            try { await PauseMaps(); }
+            finally { MakingRoom = false; }
+        }
+
+        WorkResult? result = await Gate.RunAsync(new Work(Gate, owner, cause, first) { UsesGame = usesGame || owner == LauncherProduct.Game, OfLauncher = ofLauncher }, body, RefreshLocalAsync);
         if (result is null) Notices.Show(Severity.Info, Gate.Current!.Cause + " Try again when that is done.");
         else if (result is { End: WorkEnd.Failed, Problem: { } problem }) Log.Write(result.Last.Title, problem);
         return result;
     }
+
+    /// <summary>Map downloads step aside for other work, which begins next.</summary>
+    public bool MakingRoom { get; private set; }
+
+    /// <summary>The download of the map at work, whatever started it.</summary>
+    public Content.ContentDownloadProgress? MapProgress { get => _mapProgress; set => _mapProgress = value; }
 
     /// <summary>Why files cannot be changed now, or null. Map downloads make room.</summary>
     public string? Busy => Gate.Current is { CanPause: false } work ? work.Cause : null;
 
     /// <summary>Why a product cannot be started now, or null.</summary>
     public string? BusyFor(LauncherProduct product) => Gate.Current is { CanPause: false } work
-        && (work.Owner == product || product is LauncherProduct.Game or LauncherProduct.Editor && (work.UsesGame || work.Owner is null)
+        && (work.OfLauncher || work.Owner == product || product is LauncherProduct.Game or LauncherProduct.Editor && (work.UsesGame || work.Owner is null)
             || product == LauncherProduct.Unreal && work.Owner is null) ? work.Cause : null;
 
     /// <summary>Starts a program and steps aside for it. The launcher stays open for work that runs or waits for the program to close.</summary>
@@ -275,8 +326,17 @@ internal sealed class ShellContext : IDisposable
         try
         {
             if (downloads) await PauseMaps();
+            // The last moment to ask: every step before this one took time.
+            if (BusyFor(product) is { } busy)
+            {
+                _starting.Remove(product);
+                Invalidate(Part.Blades);
+                Notices.Show(Severity.Info, busy);
+                return false;
+            }
+
             int? id = await Task.Run(() => Host.Programs.Start(create()));
-            if (product == LauncherProduct.Ps2) _ps2 = id;
+            if (product == LauncherProduct.Ps2 && id is { } started) _ps2 = StartedProgram.Keep(Ps2File, started, Host.Programs);
         }
         catch (Exception ex)
         {

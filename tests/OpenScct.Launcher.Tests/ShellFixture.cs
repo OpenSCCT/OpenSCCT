@@ -42,7 +42,7 @@ internal sealed class TestUi : SynchronizationContext, IDisposable
         while (!done())
         {
             if (_posted.TryTake(out Action? action, 10)) action();
-            else if (clock.Elapsed > TimeSpan.FromSeconds(60)) throw new TimeoutException("This never happened. " + state?.Invoke());
+            if (clock.Elapsed > TimeSpan.FromSeconds(60)) throw new TimeoutException("This never happened. " + state?.Invoke());
         }
     }
 
@@ -169,6 +169,8 @@ internal sealed class FakePrograms(FakeGames games) : IPrograms
 
     public IReadOnlyList<int> Find(IReadOnlyList<string> names, string? folder = null) => Running.Where(r => names.Contains(r.Value)).Select(r => r.Key).Order().ToList();
 
+    public DateTime? StartTime(int process) => Running.ContainsKey(process) ? new DateTime(2027, 1, 1, 12, 0, 0, DateTimeKind.Utc).AddMinutes(process) : null;
+
     public bool Show(IReadOnlyList<int> processes)
     {
         Shown.AddRange(processes);
@@ -226,6 +228,9 @@ internal sealed class ShellFixture : IDisposable
     /// <summary>The oldest game a map asks for, by its code.</summary>
     public Dictionary<string, string> MinimumGame { get; } = [];
 
+    /// <summary>The size the list names for every map, in place of the real one.</summary>
+    public long? MapSize { get; init; }
+
     public string UserData => Content.Dir.Combine("user");
 
     public LauncherModel Model => _model ??= new LauncherModel(new LauncherHost
@@ -240,6 +245,14 @@ internal sealed class ShellFixture : IDisposable
     }, Platform);
 
     public LauncherState State => Model.State;
+
+    /// <summary>The launcher closes, and another one opens in the same folder.</summary>
+    public void Restart()
+    {
+        Model.Dispose();
+        _model = null;
+        Model.Start();
+    }
 
     private ResumableDownloader Quick() => new(_http, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(1));
 
@@ -409,7 +422,7 @@ internal sealed class ShellFixture : IDisposable
 
     private string Index()
     {
-        static object? Download(ContentDownload? d) => d is null ? null : new { url = d.Url, size = d.Size, sha256 = d.Sha256 };
+        static object? Download(ContentDownload? d, long? size = null) => d is null ? null : new { url = d.Url, size = size ?? d.Size, sha256 = d.Sha256 };
         ContentIndex index = Content.Index();
         return JsonSerializer.Serialize(new
         {
@@ -417,7 +430,7 @@ internal sealed class ShellFixture : IDisposable
             shared = index.Shared.Select(s => new { id = s.Id, title = s.Title, version = s.Version, contents = s.Contents, download = Download(s.Download) }),
             maps = index.Maps.Select(m => new
             {
-                id = m.Id, code = m.Code, title = m.Title, category = m.Category, version = m.Version, modes = m.Modes, full = Download(m.Full), sim = Download(m.Sim),
+                id = m.Id, code = m.Code, title = m.Title, category = m.Category, version = m.Version, modes = m.Modes, full = Download(m.Full, MapSize), sim = Download(m.Sim, MapSize),
                 minimumGame = MinimumGame.GetValueOrDefault(m.Code),
             }),
         });

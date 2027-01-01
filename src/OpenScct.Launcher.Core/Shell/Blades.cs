@@ -57,7 +57,7 @@ internal sealed class BladeBuilder(LauncherProduct product, Situation now, IRead
             string verb = s.Title.Split(' ')[0];
             string status = work.Stopping ? "Stopping" : s.Fraction is { } f ? $"{verb} {(int)(Math.Clamp(f, 0, 1) * 100)}%" : verb;
             var cancel = s.CanCancel && !work.Stopping ? new UiAction(Wording.Cancel, work.Cancel, Icon: ActionIcon.Cancel) : null;
-            string detail = work.Stopping ? "Stopping" : s.Detail;
+            string detail = work.Stopping ? s.WhileStopping ?? "Stopping" : s.Detail;
             return new BladeState(product, name, status, s.Title, detail, Severity.Info, None, links, new WorkState(s.Title, detail, s.Fraction, cancel, work.Stopping), now.Running);
         }
 

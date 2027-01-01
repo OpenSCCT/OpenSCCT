@@ -13,6 +13,9 @@ namespace OpenScct.Launcher.Shell;
 /// <summary>Installing, building, updating, playing and removing the Unreal build.</summary>
 internal sealed class UnrealFlow(ShellContext shell, SteamFolder steam) : ProductFlow(shell, LauncherProduct.Unreal, CheckList.Unreal)
 {
+    /// <summary>A version became current whose game files have to be built, as soon as nothing else is at work.</summary>
+    private bool _buildNext;
+
     protected override SemVersion? Installed => Shell.Local.Unreal?.Version;
 
     public override SemVersion? Update => Shell.UnrealCheck?.Latest is { } latest && Installed is { } installed
@@ -78,6 +81,7 @@ internal sealed class UnrealFlow(ShellContext shell, SteamFolder steam) : Produc
                 downloading && p.Total > 0 ? Wording.Progress(p.Received, p.Total, p.BytesPerSecond) : string.Empty,
                 downloading && p.Total > 0 ? (double)p.Received / p.Total : null, p.CanCancel) { Received = downloading ? p.Received : 0, Total = downloading ? p.Total : 0 });
         });
+        await Shell.SwitchesDoneAsync();
         return (await Task.Run(() => Shell.Unreal.InstallAsync(release, progress, work.Token), work.Token)).Outcome;
     }
 
@@ -134,12 +138,20 @@ internal sealed class UnrealFlow(ShellContext shell, SteamFolder steam) : Produc
     }), "The running game ends");
 
     /// <summary>A waiting version becomes current once the game has closed. Its files are then built, when they have to be.</summary>
-    public async Task FinishPendingAsync()
+    public override async Task FinishPendingAsync()
     {
-        if (Shell.Local.UnrealPending is null || Shell.Running.Unreal.Count > 0 || Shell.Gate.Current?.Owner == LauncherProduct.Unreal) return;
+        if (Shell.Local.UnrealPending is { } pending && Free()) await FinishAsync(pending);
+        if (!_buildNext || Shell.Busy is not null) return;
+        _buildNext = false;
+        if (Shell.Local is { Unreal: not null, UnrealFilesReady: false, UnrealDamaged: false, SteamSource: not null }) Build();
+    }
+
+    private async Task FinishAsync(SemVersion pending)
+    {
+        if (await DropPreviewAsync(pending, Shell.Unreal.DiscardWaitingPreview, Free, "unreal-pending") || Shell.Running.Unreal.Count > 0) return;
         try
         {
-            if (!await Shell.SwitchAsync(Shell.Unreal.FinishPendingSwitch)) return;
+            if (!await Shell.SwitchAsync(Shell.Unreal.FinishPendingSwitch, Free)) return;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -149,17 +161,17 @@ internal sealed class UnrealFlow(ShellContext shell, SteamFolder steam) : Produc
 
         Shell.Notices.Clear("unreal-pending");
         await Shell.RefreshLocalAsync();
-        if (Shell.Local is { Unreal: not null, UnrealFilesReady: false, UnrealDamaged: false, SteamSource: not null } && Shell.Busy is null) Build();
+        _buildNext = true;
     }
+
+    private bool Free() => Shell.Gate.Current?.Owner != LauncherProduct.Unreal;
 
     // ---- play ------------------------------------------------------------------------------------------------------
 
     private async Task PlayAsync(bool check)
     {
         if (!await MayStartAsync(check, Wording.PlayOld)) return;
-        await FinishPendingAsync();
-        if (Shell.Local is { UnrealFilesReady: false } or { UnrealDamaged: true } || Shell.Gate.Current?.Owner == LauncherProduct.Unreal) return;
-        if (Shell.Local.UnrealRuntimeMissing && !await InstallRuntimeAsync()) return;
+        if (Shell.Local.UnrealRuntimeMissing && !(await InstallRuntimeAsync() && await IsFreeAsync())) return;
         await Shell.LaunchAsync(LauncherProduct.Unreal, Shell.Unreal.StartInfo);
         await Shell.RefreshLocalAsync();
     }
@@ -182,10 +194,11 @@ internal sealed class UnrealFlow(ShellContext shell, SteamFolder steam) : Produc
 
     public void Remove() => Shell.Run(async () =>
     {
-        bool packs = Shell.Local.UnrealHasMapPacks;
+        // Asked of the disk now: what is there decides what may be deleted.
+        bool packs = await Task.Run(() => Shell.Unreal.HasMapPacks);
         Chosen chosen = await Shell.Questions.AskAsync("Remove OpenSCCT Unreal?", "The game and the files built for it are deleted. Your settings are kept.",
             [new Answer("Remove OpenSCCT Unreal", ActionStyle.Danger), new Answer(Wording.Cancel)], packs ? "Keep downloaded maps" : null, packs ? "You do not have to download them again later" : null, on: packs);
-        if (chosen.Index == 0) RemoveNow(!packs || !chosen.Option);
+        if (chosen.Index == 0) RemoveNow(packs && !chosen.Option);
     });
 
     private void RemoveNow(bool maps) => Shell.Run(async () =>

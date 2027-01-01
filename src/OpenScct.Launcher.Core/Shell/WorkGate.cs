@@ -11,6 +11,9 @@ internal sealed record WorkStatus(string Title, string Detail, double? Fraction 
     public long Received { get; init; }
 
     public long Total { get; init; }
+
+    /// <summary>What is said instead of "Stopping" when the stop takes longer.</summary>
+    public string? WhileStopping { get; init; }
 }
 
 /// <summary>One piece of work that changes files.</summary>
@@ -40,6 +43,9 @@ internal sealed class Work
 
     /// <summary>Downloads that can step aside for a game or another install, and go on afterwards.</summary>
     public bool CanPause { get; init; }
+
+    /// <summary>The launcher itself is at work, which no page shows as a download.</summary>
+    public bool OfLauncher { get; init; }
 
     /// <summary>It changes files that OpenSCCT itself runs from, whoever owns it.</summary>
     public bool UsesGame { get; set; }

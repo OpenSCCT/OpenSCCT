@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Threading.Tasks;
 using OpenScct.Launcher.Versioning;
 
@@ -11,6 +12,7 @@ internal abstract class ProductFlow(ShellContext shell, LauncherProduct product,
     private static readonly TimeSpan StartCheck = TimeSpan.FromSeconds(5);
 
     private bool _asking;
+    private SemVersion? _noPreview;
 
     protected ShellContext Shell { get; } = shell;
 
@@ -31,13 +33,26 @@ internal abstract class ProductFlow(ShellContext shell, LauncherProduct product,
     protected Situation Now() => new(Shell.Gate.Current is { } work && work.Owner == product ? work : null, Shell.Busy, Shell.BusyFor(product),
         Shell.Running.Of(product).Count > 0, Preparing, Shell.Checks.IsRunning(list), Shell.Checks.Last(list)?.Problem, Failure);
 
-    /// <summary>Everything that stands before a start. True when the installed version may start now.</summary>
+    /// <summary>
+    /// Everything that stands before a start, whoever asked for it. True when the installed version may start now. The look
+    /// for updates and its question take a while, so everything is asked again after them.
+    /// </summary>
     /// <param name="check">Look for an update when the last look is old.</param>
     /// <param name="old">The answer that leaves the update for later.</param>
     protected async Task<bool> MayStartAsync(bool check, string old)
     {
-        if (Preparing) return false;
+        if (Preparing || !await IsFreeAsync()) return false;
+        return !check || await AskForUpdateAsync(old) && await IsFreeAsync();
+    }
+
+    /// <summary>A version that waited for its program to close becomes current.</summary>
+    public virtual Task FinishPendingAsync() => Task.CompletedTask;
+
+    /// <summary>Nothing runs or works, and the version to start is whole. Otherwise the player hears or sees why.</summary>
+    protected async Task<bool> IsFreeAsync()
+    {
         await Shell.RefreshRunningAsync();
+        await Shell.RefreshLocalAsync();
         if (Shell.Running.Of(product).Count > 0)
         {
             Shell.ShowProgram(product);
@@ -50,7 +65,10 @@ internal abstract class ProductFlow(ShellContext shell, LauncherProduct product,
             return false;
         }
 
-        return !check || await AskForUpdateAsync(old);
+        // The program can have closed since the last look: then the new version starts, not the old one.
+        await FinishPendingAsync();
+        // The blade says what is wrong and has the button for it.
+        return Shell.Local.IsReady(product);
     }
 
     private async Task<bool> AskForUpdateAsync(string old)
@@ -94,12 +112,40 @@ internal abstract class ProductFlow(ShellContext shell, LauncherProduct product,
     /// <summary>Tells the end of work that was started on the Settings page.</summary>
     protected void Tell(WorkResult? result, string done, string what, Action retry)
     {
-        if (result?.End == WorkEnd.Done) Shell.Notices.Show(Severity.Info, done);
+        if (result?.End == WorkEnd.Done)
+        {
+            // What stopped before is settled by this, whatever page it was started from.
+            Failure = null;
+            Shell.Invalidate(Part.Blades);
+            Shell.Notices.Show(Severity.Info, done);
+        }
         else if (result?.End == WorkEnd.Failed)
         {
             Failure failure = Failure.From(result, what, retry);
             Shell.Notices.Show(Severity.Error, $"{failure.Heading}. {failure.Detail}", failure.Retry);
         }
+    }
+
+    /// <summary>With previews off, a preview that waits for its program to close is dropped and never becomes current. True when it must not.</summary>
+    /// <param name="may">Nothing else changes the product's files. Asked again when it is this one's turn.</param>
+    protected async Task<bool> DropPreviewAsync(SemVersion pending, Func<bool, bool> discard, Func<bool> may, string notice)
+    {
+        if (Shell.Settings.IncludePrereleases || _noPreview == pending) return false;
+        try
+        {
+            bool? dropped = await Shell.SwitchAsync<bool?>(() => discard(false), may);
+            if (dropped is false) _noPreview = pending;
+            if (dropped != true) return dropped is null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Shell.Log.Write("The waiting preview could not be removed yet", ex);
+            return true;
+        }
+
+        Shell.Notices.Clear(notice);
+        await Shell.RefreshLocalAsync();
+        return true;
     }
 
     /// <summary>A failed update is settled when nothing newer is left to install.</summary>

@@ -24,6 +24,15 @@ internal sealed class Notices(Action changed)
         changed();
     }
 
+    /// <summary>Puts other words into a notice that is there, and leaves a newer one in front of it.</summary>
+    public void Reword(string key, string text)
+    {
+        int at = _entries.FindIndex(e => e.Key == key);
+        if (at < 0 || _entries[at].Message.Text == text) return;
+        _entries[at] = _entries[at] with { Message = _entries[at].Message with { Text = text } };
+        changed();
+    }
+
     public void Clear(string key = "result")
     {
         if (_entries.RemoveAll(e => e.Key == key) > 0) changed();

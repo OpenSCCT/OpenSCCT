@@ -20,11 +20,17 @@ internal sealed class GameFiles(ShellContext shell)
         work.Phase("Downloading game files", "Reading the list of files");
         ContentIndex index = await Task.Run(() => shell.Packs.FetchIndexAsync(work.Token), work.Token);
         shell.Index = index;
-        var progress = new Direct<ContentDownloadProgress>(p => work.Report(s => new WorkStatus(
+        var progress = new Direct<ContentDownloadProgress>(p =>
+        {
+            shell.MapProgress = p;
+            work.Report(s => new WorkStatus(
             p.Step switch { ContentStep.Checking => "Checking game files", _ => "Downloading game files" },
             p.Total > 0 ? Wording.Progress(p.Received, p.Total, p.BytesPerSecond) : p.Title,
-            p.Total > 0 ? p.Fraction : null) { Received = p.Received, Total = p.Total }));
-        MapQueueResult? maps = await Task.Run(() => new GameFilesDownload(shell.Content, shell.Packs, shell.Queue).RunAsync(index, shell.Host.Http, progress, work.Token, again), work.Token);
+            p.Total > 0 ? p.Fraction : null) { Received = p.Received, Total = p.Total });
+        });
+        MapQueueResult? maps;
+        try { maps = await Task.Run(() => new GameFilesDownload(shell.Content, shell.Packs, shell.Queue).RunAsync(index, shell.Host.Http, progress, work.Token, again), work.Token); }
+        finally { shell.MapProgress = null; }
         work.Token.ThrowIfCancellationRequested();
         // The game can start. What is left of the other maps waits on the Maps page.
         if (maps is { Success: false }) shell.Notices.Show(Severity.Warning, MapsModel.Summary(maps), new UiAction("Open Maps", () => shell.ShowPage(LauncherPage.Maps)), "maps");

@@ -35,12 +35,16 @@ internal sealed class EditorFlow(ShellContext shell, GameFlow game, GameFiles fi
         WorkResult? result = await Shell.WorkAsync(LauncherProduct.Editor, first ? "The Editor is being installed." : "The Editor is being updated.",
             new WorkStatus("Checking for updates", string.Empty), async work =>
             {
+                // The updater is never closed: it may be in the middle of the files.
+                await EnsureUpdaterDoneAsync();
                 if (force) await CloseAsync();
                 await EnsureClosedAsync();
                 kept = await InstallProgramAsync(work);
             }, usesGame: Shell.Local.EditorMissing is not null || first);
         if (Ended(result, first ? "The install" : "The update", Install, CloseIt(result)) && kept is not null)
             Shell.Notices.Show(Severity.Info, "The Editor was repaired. Its old folder is kept, with everything you saved in it.", new UiAction("Open folder", () => Shell.OpenFolder(kept)));
+        if (result?.End == WorkEnd.Stopped && await Task.Run(() => Shell.Editor.UpdateInProgress))
+            Shell.Notices.Show(Severity.Info, "The Editor’s updater is still finishing by itself. You can go on with the Editor when it is done.");
     }
 
     private async Task<string?> InstallProgramAsync(Work work)
@@ -58,7 +62,7 @@ internal sealed class EditorFlow(ShellContext shell, GameFlow game, GameFiles fi
         if ((offer?.Version ?? installed!.Version) < EditorService.MinimumSteamEditorVersion)
             throw new ShellException($"Editor {EditorService.MinimumSteamEditorVersion} is not out yet. Try again later.");
         // What speaks against the install is asked before hundreds of megabytes of game files are fetched for it.
-        if (await Task.Run(Shell.Editor.InstallProblem) is { } refused) throw new ShellException(refused);
+        if (await Task.Run(() => Shell.Editor.InstallProblem(offer?.Version)) is { } refused) throw new ShellException(refused);
 
         await PrepareGameAsync(work, installed?.MinimumGameVersion);
         string? kept = null;
@@ -96,12 +100,13 @@ internal sealed class EditorFlow(ShellContext shell, GameFlow game, GameFiles fi
             "Verifying editor" => "Checking the download",
             "Checking editor startup" => "Testing the Editor",
             "Recovering editor update" => "Finishing the update",
+            "Stopping editor update" => "Downloading the Editor",
             "Installing editor update" or "Editor installed" or "Editor recovered" => "Installing the Editor",
             _ => "Removing the Editor",
         };
         return new WorkStatus(title, p.Total > 0 ? Wording.Progress(p.Received, p.Total, p.BytesPerSecond) : string.Empty, p.Total > 0 ? (double)p.Received / p.Total : null, p.CanCancel)
         {
-            Received = p.Received, Total = p.Total,
+            Received = p.Received, Total = p.Total, WhileStopping = p.Phase == "Stopping editor update" ? "The Editor’s updater is still finishing" : null,
         };
     }
 
@@ -125,8 +130,14 @@ internal sealed class EditorFlow(ShellContext shell, GameFlow game, GameFiles fi
 
     // ---- the running Editor ----------------------------------------------------------------------------------------
 
+    private async Task EnsureUpdaterDoneAsync()
+    {
+        if (await Task.Run(() => Shell.Editor.UpdateInProgress)) throw new ShellException("The Editor’s updater is still finishing. Try again when it is done.");
+    }
+
     private async Task EnsureClosedAsync()
     {
+        await EnsureUpdaterDoneAsync();
         if (await Task.Run(() => Shell.Editor.IsRunning)) throw new InUseException("Save your work and close the Editor and its command line tools, then try again.");
     }
 
@@ -150,13 +161,13 @@ internal sealed class EditorFlow(ShellContext shell, GameFlow game, GameFiles fi
         WorkResult? result = await Shell.WorkAsync(LauncherProduct.Editor, "The Editor is being removed.", new WorkStatus("Removing the Editor", string.Empty), async work =>
         {
             await EnsureClosedAsync();
-            removed = await Task.Run(() => Shell.Editor.UninstallAsync(new Direct<EditorProgress>(p => work.Report(Status(p))), work.Token), work.Token);
+            removed = await Task.Run(() => Shell.Editor.UninstallAsync(new Direct<EditorProgress>(p => work.Report(Status(p))), work.Token, setAside: true), work.Token);
         });
         if (result?.End == WorkEnd.Done) Failure = null;
         if (removed is { Failures.Count: > 0 }) Shell.Log.Write("Not removed: " + string.Join(", ", removed.Failures));
         string? folder = removed?.RetainedPath;
         Tell(result, "The Editor was removed.", "The removal", RemoveNow);
         if (result?.End == WorkEnd.Done && folder is not null)
-            Shell.Notices.Show(Severity.Info, "The Editor was removed. Files you changed or added are kept.", new UiAction("Open folder", () => Shell.OpenFolder(folder)));
+            Shell.Notices.Show(Severity.Info, removed!.Whole ? "The Editor was removed. Its list of files was damaged, so its whole folder is kept." : "The Editor was removed. Files you changed or added are kept.", new UiAction("Open folder", () => Shell.OpenFolder(folder)));
     });
 }

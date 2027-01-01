@@ -47,10 +47,11 @@ internal sealed class SettingsModel(ShellContext shell, GameFlow game, EditorFlo
     private async Task SetPreviewsAsync(bool on)
     {
         if (!shell.Save(s => s.SetPreviews(on))) return;
-        if (!on && shell.Busy is null && await shell.SwitchAsync(() => shell.Updates.DiscardWaitingPreview(false)))
+        if (!on)
         {
-            shell.Notices.Clear("pending");
-            await shell.RefreshLocalAsync();
+            // A waiting preview goes. During other work the next look around does it.
+            await game.FinishPendingAsync();
+            await unreal.FinishPendingAsync();
         }
 
         // The last answers were for the other choice. Without them nothing wrong is offered.
@@ -84,7 +85,9 @@ internal sealed class SettingsModel(ShellContext shell, GameFlow game, EditorFlo
         int maps = shell.Local.Maps.Count(m => m.State == Content.MapState.UpdateAvailable);
         if (maps > 0) found.Add(Wording.Maps(maps));
         string? problem = results.Select(r => r.Problem).FirstOrDefault(p => p is not null);
-        string text = found.Count > 0 ? "There are updates for " + Wording.List(found) + "." : problem is null ? "Everything is up to date." : string.Empty;
+        string text = found.Count > 0 ? "There are updates for " + Wording.List(found) + "." : problem is not null ? string.Empty
+            : shell.Local is { Game: null, GameDamaged: false } ? "OpenSCCT is not installed yet."
+            : shell.Local.IsReady(LauncherProduct.Game) ? "Everything is up to date." : "There are no updates. OpenSCCT is not ready to play yet.";
         shell.Notices.Show(problem is null ? Severity.Info : Severity.Warning, (text + " " + problem).Trim(), problem is null ? null : new UiAction(Wording.TryAgain, () => shell.Run(CheckNowAsync)));
     }
 
@@ -169,9 +172,9 @@ internal sealed class SettingsModel(ShellContext shell, GameFlow game, EditorFlo
     private SettingsSection ExtraGames(bool windows)
     {
         var rows = new List<SettingRow>();
-        if (windows) rows.Add(new ToggleRow(Wording.Unreal, $"OpenSCCT in Unreal Engine {OpenScct.Project.UnrealEdition.EngineVersion}", shell.Shows(LauncherProduct.Unreal), on => Turn(s => s.ShowUnreal = on)));
-        rows.Add(new ToggleRow(Wording.RetailPc, "The original game from Steam", shell.Shows(LauncherProduct.RetailPc), on => Turn(s => s.ShowRetail = on)));
-        rows.Add(new ToggleRow(Wording.Ps2, "The original game, played in PCSX2", shell.Shows(LauncherProduct.Ps2), on => Turn(s => s.ShowPs2 = on)));
+        if (windows) rows.Add(new ToggleRow(Wording.Unreal, $"OpenSCCT in Unreal Engine {OpenScct.Project.UnrealEdition.EngineVersion}", shell.Wanted(LauncherProduct.Unreal), on => Turn(s => s.ShowUnreal = on)));
+        rows.Add(new ToggleRow(Wording.RetailPc, "The original game from Steam", shell.Wanted(LauncherProduct.RetailPc), on => Turn(s => s.ShowRetail = on)));
+        rows.Add(new ToggleRow(Wording.Ps2, "The original game, played in PCSX2", shell.Wanted(LauncherProduct.Ps2), on => Turn(s => s.ShowPs2 = on)));
         return new SettingsSection("Extra games", 1, rows, "Games you turn on appear on the Play page.");
     }
 
@@ -210,7 +213,7 @@ internal sealed class SettingsModel(ShellContext shell, GameFlow game, EditorFlo
         };
         if (settings.UnrealMapModRoot is not null) rows.Add(new ToggleRow("Use your own maps", null, settings.UnrealMapModsEnabled, on => shell.Run(() => SetUnrealMapsAsync(settings.UnrealMapModRoot, on))));
         rows.Add(new ActionRow("Open the game folder", null, new UiAction(Wording.Open, () => shell.OpenFolder(shell.Layout.Unreal), Icon: ActionIcon.Open, Enabled: installed)));
-        rows.Add(new ActionRow("Open the folder of downloaded maps", null, new UiAction(Wording.Open, () => shell.OpenFolder(shell.Unreal.MapPacks), Icon: ActionIcon.Open, Enabled: installed)));
+        rows.Add(new ActionRow("Open the folder of downloaded maps", null, new UiAction(Wording.Open, () => shell.OpenFolder(shell.Unreal.ShownMapPacks), Icon: ActionIcon.Open, Enabled: installed)));
         rows.Add(new ActionRow("Build the game files again", "When maps, characters or sounds are damaged", new UiAction("Build", unreal.Rebuild, Enabled: shell.Local.Unreal is not null && free)));
         rows.Add(new ActionRow("Remove OpenSCCT Unreal", "You choose whether its maps are kept", new UiAction("Remove", unreal.Remove, Style: ActionStyle.Danger, Enabled: installed && free)));
         return rows;
