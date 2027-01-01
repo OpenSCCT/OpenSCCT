@@ -199,7 +199,7 @@ public partial class SPlayerController
                 ServerRemoteHack(c.Actor1);
                 break;
             case "ServerChangeGear":
-                ServerChangeGear();
+                ServerChangeGear(new ClassRef(c.Name1.ToString()));
                 break;
             case "UpdateMinimapParams":
                 // PlayerReplicationInfo.UpdateMinimapParams from the strategic map page (spec/hud/strategic-map.md).

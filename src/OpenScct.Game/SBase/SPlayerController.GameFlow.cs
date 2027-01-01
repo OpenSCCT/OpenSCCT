@@ -794,6 +794,19 @@ public partial class SPlayerController
         return RespawnWeapon;
     }
 
+    /// <summary>A newly saved gun replaces the respawn weapon chosen before (an OpenSCCT addition).</summary>
+    private void TakeSavedRespawnWeapon(ClassRef Saved)
+    {
+        if (GameReplicationInfo?.GameMode != EGameMode.GM_MercDeathMatch || MercWeaponIndex(Saved) < 0 ||
+            PlayerReplicationInfo?.Team is not STeamInfo team)
+        {
+            return;
+        }
+
+        RespawnWeapon = MercPrimarySelection.Resolve(Saved, team);
+        ClientSetRespawnWeapon(RespawnWeapon);
+    }
+
     /// <summary>The index of a weapon in the team's weapon list, or -1.</summary>
     [Uc("SBase.SPlayerController.MercWeaponIndex", Sha1 = "aa311762dcbb9a1fc5de913f67bec3b59baf66c0")]
     [PortOf("uc:SBase.SPlayerController:MercWeaponIndex", Spec = "spec/game/death-lives-respawn.md#rules")]

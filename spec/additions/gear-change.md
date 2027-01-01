@@ -29,6 +29,8 @@ provenance tag. The numbers are original to OpenSCCT and live in `OpenScct.Game.
      - nothing of its kit has been used (`Loadouts.HasUsedKit`, see below).
    - **Practice round** (`PracticeRules.On`): **now** whenever the pawn is alive. Supplies never run out there, so
      a swap cannot be used to refill.
+   The call carries the saved gun. In Merc Deathmatch it becomes the respawn weapon at once, and the Use key while dead
+   goes on from it (`spec/game/death-lives-respawn.md` rules 17 to 21).
 4. **Nothing used** means all of these:
    - every gadget still has its class-default charge;
    - no gadget was used since the spawn (`LastUsed`);
