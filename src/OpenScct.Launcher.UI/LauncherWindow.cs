@@ -115,6 +115,9 @@ public sealed class LauncherWindow : Window
         AddHandler(GotFocusEvent, OnFocus, RoutingStrategies.Bubble, true);
     }
 
+    /// <summary>The first frame is on screen and the launcher has begun to look around.</summary>
+    internal event Action? Started;
+
     protected override Type StyleKeyOverride => typeof(Window);
 
     internal LauncherPage? GetPage() => _page;
@@ -183,6 +186,7 @@ public sealed class LauncherWindow : Window
             if (_started) return;
             _started = true;
             _launcher.Start();
+            Started?.Invoke();
             if (_scenery.Source is null) _scenery.Load("backdrop");
         }, DispatcherPriority.Background)));
     }
@@ -190,9 +194,9 @@ public sealed class LauncherWindow : Window
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
         if (_closing) return;
-        bool may = _launcher.RequestClose();
         // The system shuts down and does not wait for an answer.
-        if (!may && e.CloseReason != WindowCloseReason.OSShutdown) e.Cancel = true;
+        if (e.CloseReason == WindowCloseReason.OSShutdown) _launcher.SystemClosing();
+        else if (!_launcher.RequestClose()) e.Cancel = true;
     }
 
     private void Redraw()

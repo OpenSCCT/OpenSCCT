@@ -49,21 +49,22 @@ public static class LauncherLinks
     private const string Show = "Show", Unreal = "Unreal";
 
     /// <summary>False when the running launcher did not answer.</summary>
-    public static Task<bool> SendAsync(LauncherRequest request)
+    /// <param name="scope">Empty for the player's launcher. A test run adds its own ending to the names, so the two never talk.</param>
+    public static Task<bool> SendAsync(LauncherRequest request, string scope = "")
     {
         ArgumentNullException.ThrowIfNull(request);
         return request.Kind switch
         {
-            LauncherRequestKind.Join => WebJoinPipe.SendAsync(WebJoinPipe.LauncherName, request.Value!),
-            LauncherRequestKind.Map => WebJoinPipe.SendAsync(WebJoinPipe.MapsName, request.Value!),
-            LauncherRequestKind.UnrealEdition => WebJoinPipe.SendAsync(WebJoinPipe.EditionName, Unreal),
-            _ => WebJoinPipe.SendAsync(WebJoinPipe.EditionName, Show),
+            LauncherRequestKind.Join => WebJoinPipe.SendAsync(WebJoinPipe.LauncherName + scope, request.Value!),
+            LauncherRequestKind.Map => WebJoinPipe.SendAsync(WebJoinPipe.MapsName + scope, request.Value!),
+            LauncherRequestKind.UnrealEdition => WebJoinPipe.SendAsync(WebJoinPipe.EditionName + scope, Unreal),
+            _ => WebJoinPipe.SendAsync(WebJoinPipe.EditionName + scope, Show),
         };
     }
 
     /// <param name="receive">Called on any thread: pass the request on with <see cref="ILauncherPlatform.Post"/>.</param>
-    public static Task ListenAsync(Action<LauncherRequest> receive, CancellationToken cancel) => Task.WhenAll(
-        WebJoinPipe.ListenAsync(id => receive(new LauncherRequest(LauncherRequestKind.Join, id)), cancel),
-        WebJoinPipe.ListenAsync(code => receive(new LauncherRequest(LauncherRequestKind.Map, code)), cancel, WebJoinPipe.MapsName),
-        WebJoinPipe.ListenAsync(name => receive(new LauncherRequest(name == Unreal ? LauncherRequestKind.UnrealEdition : LauncherRequestKind.Show)), cancel, WebJoinPipe.EditionName));
+    public static Task ListenAsync(Action<LauncherRequest> receive, CancellationToken cancel, string scope = "") => Task.WhenAll(
+        WebJoinPipe.ListenAsync(id => receive(new LauncherRequest(LauncherRequestKind.Join, id)), cancel, WebJoinPipe.LauncherName + scope),
+        WebJoinPipe.ListenAsync(code => receive(new LauncherRequest(LauncherRequestKind.Map, code)), cancel, WebJoinPipe.MapsName + scope),
+        WebJoinPipe.ListenAsync(name => receive(new LauncherRequest(name == Unreal ? LauncherRequestKind.UnrealEdition : LauncherRequestKind.Show)), cancel, WebJoinPipe.EditionName + scope));
 }

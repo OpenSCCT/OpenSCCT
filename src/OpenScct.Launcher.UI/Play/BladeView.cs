@@ -56,8 +56,8 @@ internal sealed class BladeView : Panel
         {
             LauncherProduct.Game => _film = new FilmView(),
             LauncherProduct.Ps2 => new Disc(),
-            LauncherProduct.Editor => Loading("library-editor"),
-            LauncherProduct.Unreal => Loading("library-unreal"),
+            LauncherProduct.Editor => Loading("editor"),
+            LauncherProduct.Unreal => Loading("unreal"),
             _ => Loading("pc"),
         };
         _picture.IsHitTestVisible = false;

@@ -1,180 +1,130 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
-using System.Net;
 using System.Net.Http;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using OpenScct.Launcher.GitHub;
+using OpenScct.Launcher.Content;
 using OpenScct.Launcher.Install;
 using OpenScct.Launcher.Launch;
-using OpenScct.Launcher.Settings;
-using OpenScct.Launcher.Update;
-using OpenScct.Launcher.Versioning;
+using OpenScct.Launcher.Shell;
 using OpenScct.Maps;
 
 namespace OpenScct.Launcher.Linux;
 
-/// <summary>A repeatable, offline end-to-end launcher flow using verified HTTP fixtures and an isolated install.</summary>
+/// <summary>
+/// Installs, updates and removes through the real launcher logic without a window, against fixtures in a temporary
+/// folder. It shows that the native build works on a distribution. The rules themselves have their own tests.
+/// </summary>
 internal static class LauncherSmoke
 {
-    public static async Task<int> RunAsync()
+    public static int Run()
     {
         string root = Path.Combine(Path.GetTempPath(), "openscct-launcher-smoke-" + Guid.NewGuid().ToString("N"));
         try
         {
-            await CheckInstallWithoutSteamAsync(Path.Combine(root, "no-steam"));
+            using var loop = new Loop();
+            SynchronizationContext.SetSynchronizationContext(loop);
             using var server = new FixtureServer();
             using var http = new HttpClient(server);
-            var games = new GameProbe();
-            using var model = new LauncherController(new LauncherLayout(root, LauncherPlatform.LinuxX64), http, null, games, discoverSteam: false);
-            Require(model.Next == LauncherAction.Install, "Fresh installs must offer Install without a Steam installation.");
-            if (OperatingSystem.IsLinux())
-            {
-                string game = MakeSteamInstall(root);
-                model.SelectSteam(game);
-                Require(model.SteamSource == Path.Combine(game, "Versus") &&
-                    LauncherSettings.Load(model.Layout.Settings).GodotSteamFolder == model.SteamSource,
-                    "Choosing a Steam game must save its Versus source.");
-            }
-            // Stands in for the game files a real install downloads from OpenSCCT-Content.
-            SeedSteamBuild(model.Layout.Content);
-            Require(model.Next == LauncherAction.Install, "Ready game files must still allow native client installation.");
-            await model.RunAsync("Installing fixture", model.InstallAsync);
-            Require(!model.IsError, model.Status);
-            Require(model.Next == LauncherAction.Play, "A verified game and its game files must enable Play.");
-            Require(model.Store.Current()?.ToString() == "1.0.0", "The downloaded Linux game must become current.");
-            Require(Path.GetFileName(model.Store.ExePath(model.Store.Current()!)) == "OpenSCCT.x86_64", "Linux must never launch the Windows executable.");
-            Require(model.Packs.Installed().Count == 0 && server.CatalogueRequests == 0, "Installing the Godot client must not fetch game files that are already ready.");
-            Require(model.Packs.InstalledMap("SmokeExtra") is null, "Optional maps must not be downloaded on first install.");
-            ContentIndex catalogue = await model.LoadMapsAsync(CancellationToken.None);
-            ContentMap extra = catalogue.FindMap("SmokeExtra")!;
-            await model.RunAsync("Downloading optional map", cancel => model.DownloadMapsAsync([extra], cancel));
-            Require(model.Packs.Has(extra) && model.Packs.Installed().Count == 1, "Downloading an additional map must install only that map.");
-            Require(catalogue.FindMap("Unreviewed") is not null,
-                "The catalogue must list every map that has a download.");
-            ContentMap original = extra with { Code = "AQU03" };
-            await model.RunAsync("Testing original map", cancel => model.DownloadMapsAsync([original], cancel));
-            Require(model.IsError && model.Packs.InstalledMap("AQU03") is null, "Base maps come with the game files, never as extras.");
-            await model.RemoveMapsAsync([extra.Code]);
-            Require(model.Packs.InstalledMap(extra.Code) is null && !Directory.Exists(Path.Combine(model.Packs.SvMapRoot, extra.Code)),
-                "Removing a map must remove both its files and installation record.");
-            if (OperatingSystem.IsLinux())
-                Require((File.GetUnixFileMode(model.Store.ExePath(model.Store.Current()!)) & UnixFileMode.UserExecute) != 0,
-                    "Downloaded Linux executables must be executable.");
-            model.Settings.SelectedProduct = "Retail";
-            model.Settings.Retail.ModFolder = Path.Combine(root, "separate-versus");
-            model.SaveSettings(false, true);
-            LauncherSettings saved = LauncherSettings.Load(model.Layout.Settings);
-            Require(!saved.CheckOnStart && saved.IncludePrereleases, "Settings must survive a launcher restart.");
-            Require(saved.SelectedProduct == "Retail" && saved.Retail.ModFolder == model.Settings.Retail.ModFolder,
-                "Changing Godot preferences must preserve edition and mod selections.");
-            model.QueueJoin("test_server-42");
-            Require(model.PendingJoin == "test_server-42", "Join requests must survive setup operations.");
-
-            server.Version = "1.1.0";
-            await model.RunAsync("Checking fixture update", model.CheckAsync);
-            Require(model.Next == LauncherAction.Update, "A new Linux game release must offer Update.");
-            using (var cancel = new CancellationTokenSource())
-            {
-                bool cancelled = false;
-                try
-                {
-                    await model.PlayAsync(false, _ => { cancel.Cancel(); return Task.FromResult(PlayUpdateChoice.PlayCurrent); }, cancel.Token);
-                }
-                catch (OperationCanceledException) { cancelled = true; }
-                Require(cancelled, "Cancellation during the update choice must prevent launching.");
-            }
-            games.InUse = true;
-            await model.RunAsync("Installing pending update", model.InstallAsync);
-            Require(model.Next == LauncherAction.Waiting, "A running game must defer activation.");
-            Require(model.Store.Current()?.ToString() == "1.0.0", "Updating must keep the running game version current.");
-            games.InUse = false;
-            model.Tick();
-            Require(model.Store.Current()?.ToString() == "1.1.0", "Closing the game must finish the pending update.");
-            model.Rollback();
-            Require(model.Store.Current()?.ToString() == "1.0.0", "The previous game build must remain available for rollback.");
-
-            Task work = model.RunAsync("Cancelling fixture", token => Task.Delay(Timeout.Infinite, token));
-            Require(model.Next == LauncherAction.Cancel, "Busy work must expose Stop.");
-            model.Cancel();
-            await work;
-            Require(!model.Busy && !model.IsError, "Cancellation must restore usable controls without deleting the install.");
-            Require(model.Playable, "Cancellation must preserve the installed game.");
-            server.Offline = true;
-            await model.RunAsync("Offline update check", model.CheckAsync);
-            Require(model.Playable, "Failed network checks must preserve installed offline play.");
-            var oldClient = SemVersion.Parse("0.8.165");
-            string oldExe = model.Store.ExePath(oldClient);
-            Directory.CreateDirectory(Path.GetDirectoryName(oldExe)!);
-            File.WriteAllText(oldExe, "pre-Steam client");
-            model.Store.Activate(oldClient);
-            Require(model.Next == LauncherAction.Update && !model.Playable, "A client from before Steam conversion must require an update.");
-            await model.RunAsync("Starting an old client", cancel => model.PlayAsync(true, _ => Task.FromResult(PlayUpdateChoice.PlayCurrent), cancel));
-            Require(model.IsError && model.PendingJoin == "test_server-42", "An old game client must not consume a website Join.");
-            await model.ResetAsync();
-            Require(!model.ContentReady && model.Next == LauncherAction.Install,
-                "Reset must remove the game files and offer Install again.");
-            Require(File.Exists(model.Layout.Settings), "Reset must retain launcher preferences.");
-            Console.WriteLine("Linux launcher smoke passed: install without Steam, Steam folder selection, Godot client install, isolated additional map downloads, native executable permissions, update, running-game deferral, rollback, cancellation, offline readiness, settings and reset.");
+            Walk(loop, server, http, new LauncherLayout(root, LauncherPlatform.LinuxX64));
+            Console.WriteLine("Launcher smoke passed: install, execute permission, one more map, update, going back, offline start, settings.");
             return 0;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine("Linux launcher smoke failed: " + ex);
+            Console.Error.WriteLine("Launcher smoke failed: " + ex);
             return 1;
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
 
-    /// <summary>Without a Steam copy and without game files, Install must still bring the client and go on to the game files.</summary>
-    private static async Task CheckInstallWithoutSteamAsync(string root)
+    private static void Walk(Loop loop, FixtureServer server, HttpClient http, LauncherLayout layout)
     {
-        using var server = new FixtureServer();
-        using var http = new HttpClient(server);
-        using var model = new LauncherController(new LauncherLayout(root, LauncherPlatform.LinuxX64), http, null, new GameProbe(), discoverSteam: false);
-        await model.RunAsync("Installing without Steam", model.InstallAsync);
-        Require(model.Store.Current()?.ToString() == "1.0.0", "Installing without a Steam copy must install the client: " + model.Status);
-        Require(server.CatalogueRequests > 0, "The game files must come from the online catalogue.");
-        Require(!model.Status.Contains("Steam", StringComparison.Ordinal), "Installing must not ask for a Steam copy: " + model.Status);
+        var store = new VersionStore(layout, keepPrevious: true);
+        using (LauncherModel model = Create(loop, http, layout))
+        {
+            BladeState Game() => model.State.Blades.Single(b => b.Product == LauncherProduct.Game);
+            Require(model.State.Blades.All(b => b.Product == LauncherProduct.Game), "Linux offers only the game at first.");
+            loop.Until(() => Game() is { Main.Text: "Install", Detail: "Version 1.0.0" }, "The release list was not read.");
+            SeedGameFiles(layout.Content);
+            Game().Main.Run();
+            loop.Until(() => Game() is { Work: null, Main.Text: "Play" }, "The game was not installed.", () => Describe(model));
+            string exe = store.ExePath(store.Current()!);
+            Require(Path.GetFileName(exe) == "OpenSCCT.x86_64", "Linux must never start the Windows program.");
+            if (OperatingSystem.IsLinux()) Require((File.GetUnixFileMode(exe) & UnixFileMode.UserExecute) != 0, "The game has no permission to run.");
+
+            model.ShowPage(LauncherPage.Maps);
+            loop.Until(() => model.State.Maps.Cards.Any(c => c.Code == "SmokeExtra"), "The map list was not read.");
+            Require(model.State.Maps.Cards.All(c => c.Code != "AQU03"), "A map of the base game is not one more map.");
+            MapCard Map() => model.State.Maps.Cards.Single(c => c.Code == "SmokeExtra");
+            Map().Main.Run();
+            loop.Until(() => Map().State == MapCardState.Installed, "The map was not downloaded.", () => Describe(model));
+
+            model.Open(new LauncherRequest(LauncherRequestKind.Map, "Unreviewed"));
+            loop.Until(() => model.State.Maps.Highlight == "Unreviewed", "A map link did not find its map.");
+
+            server.Version = "1.1.0";
+            Row<ActionRow>(model, "Check for updates now").Action.Run();
+            loop.Until(() => Game().Main.Text == "Update", "The new version was not offered.", () => Describe(model));
+            Game().Main.Run();
+            loop.Until(() => Game() is { Work: null, Main.Text: "Play" } && store.Current()?.ToString() == "1.1.0", "The game was not updated.", () => Describe(model));
+            Row<ActionRow>(model, "Use the version before").Action.Run();
+            Answer(loop, model);
+            loop.Until(() => store.Current()?.ToString() == "1.0.0", "The version before did not come back.", () => Describe(model));
+            model.SetFilmPlaying(false);
+            loop.Until(model.RequestClose, "The launcher did not close.");
+        }
+
+        server.Offline = true;
+        using LauncherModel again = Create(loop, http, layout);
+        loop.Until(() => again.State.Blades[0].Links.Append(again.State.Blades[0].Main).Any(a => a.Enabled && a.Text.StartsWith("Play", StringComparison.Ordinal)),
+            "An installed game must start without a connection.", () => Describe(again));
+        Require(!again.State.FilmPlaying, "The settings did not survive a restart.");
     }
 
-    private static void SeedSteamBuild(string content)
+    private static LauncherModel Create(Loop loop, HttpClient http, LauncherLayout layout)
+    {
+        var model = new LauncherModel(new LauncherHost
+        {
+            Layout = layout, Http = http, Version = "1.0.0", GameUserData = Path.Combine(layout.Root, "user"), FindSteam = () => null,
+        }, loop);
+        model.Start();
+        return model;
+    }
+
+    private static T Row<T>(LauncherModel model, string name) where T : SettingRow =>
+        model.State.Settings.SelectMany(s => s.Rows).OfType<T>().Single(r => r.Name == name);
+
+    /// <summary>Gives the first answer if the launcher asks.</summary>
+    private static void Answer(Loop loop, LauncherModel model)
+    {
+        loop.For(TimeSpan.FromMilliseconds(200));
+        model.State.Question?.Answers[0].Run();
+    }
+
+    private static string Describe(LauncherModel model)
+    {
+        BladeState game = model.State.Blades[0];
+        return $"{game.Heading}. {game.Detail}. Button: {game.Main.Text}. Notice: {model.State.Notice?.Text}";
+    }
+
+    /// <summary>Stands in for the game files a real install downloads.</summary>
+    private static void SeedGameFiles(string content)
     {
         string build = Guid.NewGuid().ToString("N");
-        string output = Path.Combine(content, SteamContentInstall.BuildsDirectory, build);
-        PopulateContent(output);
-        File.WriteAllText(Path.Combine(content, SteamContentInstall.PointerFile), JsonSerializer.Serialize(new { format = SteamContentInstall.Format, build }));
-    }
-
-    private static string MakeSteamInstall(string root)
-    {
-        string apps = Path.Combine(root, "Steam library", "steamapps");
-        string game = Path.Combine(apps, "common", "Chaos Theory");
-        string versus = Path.Combine(game, "Versus");
-        Directory.CreateDirectory(Path.Combine(versus, "System"));
-        File.WriteAllText(Path.Combine(versus, "System", "SCCT_Versus.exe"), "fixture");
-        string maps = Path.Combine(versus, "Packages", "Maps");
-        Directory.CreateDirectory(maps);
-        foreach (string code in SteamVersusMaps.All) File.WriteAllText(Path.Combine(maps, code + ".sdc"), "fixture");
-        File.WriteAllText(Path.Combine(apps, "appmanifest_13570.acf"), "\"installdir\" \"Chaos Theory\"");
-        PopulateContent(Path.Combine(versus, "converted"));
-        return game;
-    }
-
-    private static void PopulateContent(string output)
-    {
         foreach (string relative in SteamContentInstall.RequiredFiles())
         {
-            string path = Path.Combine(output, relative);
+            string path = Path.Combine(content, SteamContentInstall.BuildsDirectory, build, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, "synthetic converted content");
+            File.WriteAllText(path, "fixture");
         }
+
+        File.WriteAllText(Path.Combine(content, SteamContentInstall.PointerFile), JsonSerializer.Serialize(new { format = SteamContentInstall.Format, build }));
     }
 
     private static void Require(bool condition, string message)
@@ -182,119 +132,55 @@ internal static class LauncherSmoke
         if (!condition) throw new InvalidOperationException(message);
     }
 
-    private sealed class GameProbe : IGameProcessProbe
+    /// <summary>A UI thread without a UI: it runs what the launcher posts, one after another.</summary>
+    private sealed class Loop : SynchronizationContext, ILauncherPlatform, IDisposable
     {
-        public bool InUse { get; set; }
-        public IReadOnlyList<RunningGame> Running() => InUse ? [new RunningGame(42, null)] : [];
-    }
+        private readonly BlockingCollection<Action> _work = [];
 
-    private sealed class FixtureServer : HttpMessageHandler
-    {
-        private readonly byte[] _game = Zip(
-            ("OpenSCCT.x86_64", "fixture game executable"),
-            ("contenttools/steam-builder-v1", "linux-x64"),
-            ("contenttools/repo/content/svmbuild/__main__.py", ""),
-            ("contenttools/python/bin/python3", """
-                #!/bin/sh
-                set -eu
-                while [ "$#" -gt 0 ]; do
-                    case "$1" in
-                        --out) shift; out=$1 ;;
-                        --game) shift; game=$1 ;;
-                    esac
-                    shift
-                done
-                test "$SVM_STEAM_BASE" = 1
-                cp -R "$game/converted/." "$out/"
-                """));
-        private readonly byte[] _map = MapZip();
-        private readonly Dictionary<string, byte[]> _packs = new[] { "core", "chars", "audio" }
-            .ToDictionary(id => id, id => Zip((id + ".txt", "verified fixture " + id)));
-        public string Version { get; set; } = "1.0.0";
-        public bool Offline { get; set; }
-        public int Requests { get; private set; }
-        public int CatalogueRequests { get; private set; }
+        public bool IsWindows => false;
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+        public override void Post(SendOrPostCallback d, object? state) => Post(() => d(state));
+
+        public void Post(Action action)
         {
-            cancel.ThrowIfCancellationRequested();
-            Requests++;
-            if (Offline) throw new HttpRequestException("Offline smoke fixture");
-            string url = request.RequestUri!.AbsoluteUri;
-            if (url == ContentStore.IndexUrl)
-            {
-                CatalogueRequests++;
-                var review = new { kind = "community-authored", credits = "Fixture", license = "CC0-1.0",
-                    evidence = "https://example.test/fixture-provenance", fullSha256 = Hash(_map), simSha256 = Hash(_map) };
-                string index = JsonSerializer.Serialize(new
-                {
-                    format = "openscct.content", formatVersion = 1, svmapFormat = "1.0",
-                    shared = _packs.Select(p => new
-                    {
-                        id = p.Key, title = p.Key, version = "1", contents = new[] { p.Key + ".txt" },
-                        download = new { url = "https://fixture.invalid/pack/" + p.Key, size = p.Value.Length, sha256 = Hash(p.Value) },
-                    }),
-                    maps = new[] { (Code: "AQU03", Category: "stock"), (Code: "SmokeExtra", Category: "community"), (Code: "Unreviewed", Category: "community") }.Select(map => new
-                    {
-                        id = map.Category + "/" + map.Code, code = map.Code, category = map.Category, title = map.Code,
-                        version = "1", modes = new[] { "Deathmatch" }, contentHash = Hash(_map),
-                        distribution = map.Code == "Unreviewed" ? null : review,
-                        full = new { url = "https://fixture.invalid/map", size = _map.Length, sha256 = Hash(_map) },
-                    }),
-                });
-                return Task.FromResult(Text(index));
-            }
-            if (request.RequestUri.AbsolutePath.EndsWith("/releases", StringComparison.Ordinal))
-            {
-                var release = new ReleaseInfo
-                {
-                    TagName = "v" + Version, Name = "Fixture " + Version,
-                    Assets =
-                    [
-                        new ReleaseAsset { Id = 1, Name = "OpenSCCT-" + Version + "-linux-x64.zip", Size = _game.Length, BrowserDownloadUrl = "https://fixture.invalid/game" },
-                        new ReleaseAsset { Id = 2, Name = "checksums.txt", Size = 200, BrowserDownloadUrl = "https://fixture.invalid/sums" },
-                    ],
-                };
-                return Task.FromResult(Text(JsonSerializer.Serialize(new[] { release })));
-            }
-            if (url == "https://fixture.invalid/game") return Task.FromResult(Bytes(_game));
-            if (url == "https://fixture.invalid/map") return Task.FromResult(Bytes(_map));
-            if (url == "https://fixture.invalid/sums") return Task.FromResult(Text(Hash(_game) + "  OpenSCCT-" + Version + "-linux-x64.zip\n"));
-
-            throw new InvalidOperationException("Unexpected smoke HTTP request: " + url);
+            try { _work.Add(action); }
+            catch (ObjectDisposedException) { /* The smoke is over. */ }
         }
 
-        private static HttpResponseMessage Text(string value) => new(HttpStatusCode.OK) { Content = new StringContent(value) };
-        private static HttpResponseMessage Bytes(byte[] value) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(value) };
-        private static string Hash(byte[] value) => Convert.ToHexStringLower(SHA256.HashData(value));
-        private static byte[] Zip(params (string Name, string Contents)[] files)
+        public void Until(Func<bool> done, string problem, Func<string>? describe = null)
         {
-            using var buffer = new MemoryStream();
-            using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, true))
+            var clock = Stopwatch.StartNew();
+            while (!done())
             {
-                foreach (var file in files)
-                {
-                    using var entry = zip.CreateEntry(file.Name).Open();
-                    entry.Write(Encoding.UTF8.GetBytes(file.Contents.ReplaceLineEndings("\n")));
-                }
+                if (clock.Elapsed > TimeSpan.FromSeconds(30)) throw new TimeoutException(problem + " " + describe?.Invoke());
+                if (_work.TryTake(out Action? action, 50)) action();
             }
-            return buffer.ToArray();
         }
 
-        private static byte[] MapZip()
+        public void For(TimeSpan time)
         {
-            byte[] data = Encoding.UTF8.GetBytes("fixture render geometry");
-            byte[] manifest = JsonSerializer.SerializeToUtf8Bytes(new
-            {
-                files = new Dictionary<string, object> { ["render/fixture.bin"] = new { size = data.Length, sha256 = Hash(data) } },
-            });
-            using var buffer = new MemoryStream();
-            using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, true))
-            {
-                using (Stream entry = zip.CreateEntry("manifest.json").Open()) entry.Write(manifest);
-                using (Stream entry = zip.CreateEntry("render/fixture.bin").Open()) entry.Write(data);
-            }
-            return buffer.ToArray();
+            var clock = Stopwatch.StartNew();
+            while (clock.Elapsed < time) if (_work.TryTake(out Action? action, 20)) action();
         }
+
+        public Task<string?> PickFolderAsync(string title, string? start) => Task.FromResult<string?>(null);
+
+        public Task<string?> PickFileAsync(string title, FileKind kind) => Task.FromResult<string?>(null);
+
+        public void OpenLink(string url) { }
+
+        public void OpenFolder(string path) { }
+
+        public IReadOnlyList<string> Monitors() => [];
+
+        public void BringToFront() { }
+
+        public void Minimise() { }
+
+        public void Close() { }
+
+        public void Restart(string executable) { }
+
+        public void Dispose() => _work.Dispose();
     }
 }

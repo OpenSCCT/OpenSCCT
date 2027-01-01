@@ -71,11 +71,6 @@ Asset: showcase-bots.webp
 Source: local/fixsim12/shots8/editor-play-team-2/play-team-Spy-046.8-coop--the-bot-below-climbs-the-player-s-legs-onto-the-top-ok.png
 The co-op gameplay smoke captured the bot climbing onto a ledge with the player.
 
-Asset: src/OpenScct.Launcher/branding/operation.jpg
-Source: docs/images/website/showcase-bots.webp (SHA-256 f4736bda7aac2f42f35b9381a62b458fcfa3ac0ed06a2e072f4ceeea827347eb)
-Desktop launcher copy of the same OpenSCCT gameplay capture, resized to 1200 x 675 and encoded as JPEG.
-SHA-256: a4a61c159fb4372f97e73bb84ab243c5f2b84013c9128cf623811c00ba8582c8
-
 Asset: showcase-rendering.webp
 Source: local/renderer-perf/baseline-images/ClubS/far-0.png
 Faithful rendering capture on Club House.
@@ -92,6 +87,7 @@ ps2: https://raw.githubusercontent.com/xlenore/ps2-covers/main/covers/default/SL
 godot: docs/images/website/showcase-bots.webp | source SHA-256 f4736bda7aac2f42f35b9381a62b458fcfa3ac0ed06a2e072f4ceeea827347eb
 unreal: docs/images/website/showcase-unreal-aquarius.webp | source SHA-256 919c431fd5c56490072cb846a0614420c6d830372f5c32fbddc44b2ccfa86202
 editor: docs/images/website/showcase-editor.webp | source SHA-256 715f9427b745e31e8b5243e8c7a38a838b37bf3526c6bafcc441d055f7f0c768
+The launcher shows unreal and editor as docs/images/launcher/unreal.jpg and editor.jpg, encoded as JPEG.
 showcase-unreal-aquarius.webp: Unreal client capture from Saved/LocalSteamReleaseCheck/steam-aquarius-preflight/AQU03-Story-0.png.
 
 Original PC library, 20 November 2026. The archive-maps.json snapshot indexes SCCT-Maps commit c787c38e607c43761f9b0553fe7f7895bae44b2e. Each showcase-archive thumbnail corresponds to its catalogue path and package code. Map previews use the original menu/loading texture or a matching OpenSCCT game capture. Level layouts use the map geometry or actor positions in the level package. Calypso Casino shows its port texture library. Stock includes the Enhanced 4.0 distribution, with training and front-end packages grouped separately.

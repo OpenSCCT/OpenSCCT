@@ -46,9 +46,10 @@ public class AvaloniaPlatform : ILauncherPlatform
 
     public virtual void OpenLink(string url)
     {
-        // Only web pages. Anything else could start a program.
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? page) || page.Scheme != Uri.UriSchemeHttps && page.Scheme != Uri.UriSchemeHttp) return;
-        Open(page.AbsoluteUri);
+        // Web pages, and a text file such as the notices. Anything else could start a program.
+        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? page)) return;
+        if (page.IsFile && page.LocalPath.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) && File.Exists(page.LocalPath)) Open(page.LocalPath);
+        else if (page.Scheme == Uri.UriSchemeHttps || page.Scheme == Uri.UriSchemeHttp) Open(page.AbsoluteUri);
     }
 
     public virtual void OpenFolder(string path)
@@ -80,10 +81,15 @@ public class AvaloniaPlatform : ILauncherPlatform
 
     public virtual void Close() => Window?.CloseNow();
 
-    /// <summary>Starts the other launcher and closes this one. A host that holds a lock for one launcher releases it first.</summary>
-    public virtual void Restart(string executable)
+    public void Restart(string executable) => Restart(executable, [LauncherArguments.AfterUpdateFlag]);
+
+    /// <summary>Starts the other launcher and closes this one. A launcher that does not start throws, and this one stays open.</summary>
+    public virtual void Restart(string executable, IReadOnlyList<string> arguments)
     {
-        using Process? next = Process.Start(new ProcessStartInfo(executable, "--after-update") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(executable) ?? "" });
+        ArgumentNullException.ThrowIfNull(arguments);
+        var start = new ProcessStartInfo(executable) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(executable) ?? "" };
+        foreach (string argument in arguments) start.ArgumentList.Add(argument);
+        using Process? next = Process.Start(start);
         Close();
     }
 

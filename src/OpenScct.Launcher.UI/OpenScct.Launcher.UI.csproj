@@ -13,9 +13,10 @@
     <!-- Saira and Saira Condensed, SIL Open Font License 1.1, from github.com/google/fonts. -->
     <AvaloniaResource Include="Fonts/**/*.ttf" />
     <EmbeddedResource Include="Fonts/**/OFL*.txt" LogicalName="OpenScct.Launcher.UI.licenses.%(Filename)%(Extension)" />
+    <!-- What the exe carries beside our own code. Settings shows them, and the Linux archive has them as files too. -->
+    <EmbeddedResource Include="licenses/*.txt;../../packaging/licenses/Dotnet-*.txt" LogicalName="OpenScct.Launcher.UI.licenses.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../game/branding/icon.ico" LogicalName="OpenScct.Launcher.UI.icon.ico" />
     <EmbeddedResource Include="../../docs/images/launcher/*.jpg" LogicalName="OpenScct.Launcher.UI.art.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="../OpenScct.Launcher/branding/library-editor.jpg;../OpenScct.Launcher/branding/library-unreal.jpg" LogicalName="OpenScct.Launcher.UI.art.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../docs/images/launcher-maps/*.jpg" LogicalName="OpenScct.Launcher.UI.maps.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
