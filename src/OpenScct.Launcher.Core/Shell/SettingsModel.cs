@@ -54,10 +54,7 @@ internal sealed class SettingsModel(ShellContext shell, GameFlow game, EditorFlo
             await unreal.FinishPendingAsync();
         }
 
-        // The last answers were for the other choice. Without them nothing wrong is offered.
-        (shell.GameCheck, shell.EditorCheck, shell.UnrealCheck) = (null, null, null);
-        foreach (CheckList list in new[] { CheckList.Game, CheckList.Editor, CheckList.Unreal }) shell.Checks.Forget(list);
-        shell.Invalidate(Part.All);
+        shell.ForgetReleases();
         if (shell.Settings.CheckOnStart) shell.Checks.Tick();
         else await ReadShownAsync();
     }

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using OpenScct.Launcher.Editor;
 using OpenScct.Launcher.Install;
@@ -322,6 +323,144 @@ public sealed class LauncherGuardTests
         Assert.Equal((true, true, false), (saved.ShowRetail, saved.CloseOnPlay, saved.FilmPlaying));
         Assert.Contains(shell.State.Blades, b => b.Product == LauncherProduct.RetailPc);
         Assert.Null(shell.State.Notice);
+    }
+
+    private static FileStream Lock(ShellFixture shell) => new(shell.Layout.Settings, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+    /// <summary>A preview that waits to become current, and a version no one needs any more, from before the launcher starts.</summary>
+    private static string PreviewAndLeftover(ShellFixture shell)
+    {
+        var store = new VersionStore(shell.Layout);
+        store.InstallFromZip(WriteZip(shell, "0.8.189-beta.1"), SemVersion.Parse("0.8.189-beta.1"));
+        store.MarkPending(SemVersion.Parse("0.8.189-beta.1"));
+        string old = shell.Layout.VersionDir("0.8.150");
+        Directory.CreateDirectory(old);
+        File.WriteAllText(Path.Combine(old, "OpenSCCT.exe"), "old");
+        return old;
+    }
+
+    [Theory]
+    [InlineData(true, "0.8.189-beta.1")]
+    [InlineData(false, "0.8.170")]
+    public void NothingIsDroppedWhileTheSettingsAreLocked(bool previews, string after)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Open files stop a read on Windows only.");
+        using ShellFixture shell = ShellFixture.Playable();
+        shell.Settings(s => s.IncludePrereleases = previews);
+        string old = PreviewAndLeftover(shell);
+        using (Lock(shell))
+        {
+            shell.Start();
+            shell.Pass(7);
+            Assert.Equal(("0.8.170", "0.8.189-beta.1"), (shell.Model.Shell.Store.Current()?.ToString(), shell.Model.Shell.Store.Pending()?.ToString()));
+            Assert.True(Directory.Exists(old));
+        }
+
+        shell.Until(() => { shell.Time.Advance(TimeSpan.FromSeconds(1)); return shell.Model.Shell.Local.GamePending is null && !Directory.Exists(old); });
+        Assert.Equal(after, shell.Model.Shell.Store.Current()!.ToString());
+        Assert.Equal(after, shell.Model.Shell.Local.Game!.ToString());
+    }
+
+    [Fact]
+    public void AWaitingUnrealPreviewIsKeptWhileTheSettingsAreLocked()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Open files stop a read on Windows only.");
+        using ShellFixture shell = WithUnreal();
+        shell.Switch("Offer preview versions", true);
+        shell.Until(() => shell.Checked(CheckList.Unreal));
+        UnrealUpdateWaits(shell, "0.1.12-beta.1");
+        shell.Ui.Quiet();
+        using (Lock(shell))
+        {
+            shell.Restart();
+            shell.Until(() => shell.Checked(CheckList.Game));
+            UnrealCloses(shell);
+            shell.Pass(4);
+            Assert.Equal(("0.1.11", "0.1.12-beta.1"), (shell.Model.Shell.Unreal.Installed()?.Version.ToString(), shell.Model.Shell.Unreal.Pending?.ToString()));
+        }
+
+        shell.Until(() => { shell.Time.Advance(TimeSpan.FromSeconds(1)); return shell.Model.Shell.Local.Unreal?.Version.ToString() == "0.1.12-beta.1"; });
+    }
+
+    [Fact]
+    public void DamagedSettingsDropNoPreview()
+    {
+        using ShellFixture shell = ShellFixture.Playable();
+        PreviewAndLeftover(shell);
+        File.WriteAllText(shell.Layout.Settings, "{ \"IncludePrereleases\": tr");
+        shell.Start();
+
+        // It was installed by the player's choice, and those settings can never be read.
+        shell.Until(() => { shell.Time.Advance(TimeSpan.FromSeconds(1)); return shell.Model.Shell.Local.Game?.ToString() == "0.8.189-beta.1"; });
+    }
+
+    [Fact]
+    public void LockedSettingsThatTurnOutDamagedAreToldAsSuch()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Open files stop a read on Windows only.");
+        using ShellFixture shell = ShellFixture.Playable();
+        Directory.CreateDirectory(shell.Layout.Root);
+        File.WriteAllText(shell.Layout.Settings, "{ \"ShowRetail\": tr");
+        using (Lock(shell)) shell.Start();
+
+        shell.Until(() => { shell.Time.Advance(TimeSpan.FromSeconds(1)); return shell.State.Notice?.Text.Contains("The old file is kept", StringComparison.Ordinal) == true; });
+    }
+
+    /// <summary>Settings that differ from the standard ones in everything the launcher builds at its start.</summary>
+    private static string OtherSettings(ShellFixture shell)
+    {
+        string mod = shell.Content.Dir.Combine("Enhanced SCCT Versus");
+        shell.HaveEnhanced(mod);
+        shell.Settings(s =>
+        {
+            (s.ShowRetail, s.SelectedProduct, s.UnrealRepository, s.IncludePrereleases) = (true, "Retail", "someone/else", true);
+            (s.Retail.ModFolder, s.Retail.UseMod) = (mod, true);
+        });
+        return mod;
+    }
+
+    [Fact]
+    public void SettingsReadLaterRebuildWhatCameFromTheStandardOnes()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Open files stop a read on Windows only.");
+        using ShellFixture shell = ShellFixture.Playable();
+        string mod = OtherSettings(shell);
+        shell.Release("0.8.189", preview: true);
+        using (Lock(shell))
+        {
+            shell.Start();
+            Assert.Equal(LauncherProduct.Game, shell.State.Selected);
+        }
+
+        // A change of the player reads them first. Nothing false is shown in between.
+        shell.Model.SetFilmPlaying(false);
+        Assert.Equal((LauncherProduct.RetailPc, "Modded copy"), (shell.State.Selected, shell.Blade(LauncherProduct.RetailPc).Heading));
+        Assert.Equal(mod, shell.Model.Shell.Local.Retail.Mod?.Folder);
+        Assert.Equal("someone/else", shell.Model.Shell.Unreal.Repository);
+        // The list was read without previews.
+        shell.Until(() => { shell.Time.Advance(TimeSpan.FromSeconds(1)); return shell.Blade().Heading == "Update 0.8.189 is ready"; });
+    }
+
+    [Fact]
+    public void WhatThePlayerChoseWhileTheSettingsWereLockedStays()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Open files stop a read on Windows only.");
+        using ShellFixture shell = ShellFixture.Playable();
+        OtherSettings(shell);
+        using (Lock(shell))
+        {
+            shell.Start();
+            shell.Model.SelectProduct(LauncherProduct.Editor);
+            shell.Model.SelectProduct(LauncherProduct.Game);
+            shell.Model.SetFilmPlaying(false);
+        }
+
+        shell.Until(() => { shell.Time.Advance(TimeSpan.FromSeconds(1)); return shell.State.Blades.Any(b => b.Product == LauncherProduct.RetailPc); });
+        shell.Ui.Quiet();
+
+        Assert.Equal((LauncherProduct.Game, false), (shell.State.Selected, shell.State.FilmPlaying));
+        LauncherSettings saved = LauncherSettings.Load(shell.Layout.Settings);
+        Assert.Equal(("Game", false, true), (saved.SelectedProduct, saved.FilmPlaying, saved.ShowRetail));
     }
 
     [Fact]

@@ -140,7 +140,7 @@ internal sealed class UnrealFlow(ShellContext shell, SteamFolder steam) : Produc
     /// <summary>A waiting version becomes current once the game has closed. Its files are then built, when they have to be.</summary>
     public override async Task FinishPendingAsync()
     {
-        if (Shell.Local.UnrealPending is { } pending && Free()) await FinishAsync(pending);
+        if (!Shell.SettingsLocked && Shell.Local.UnrealPending is { } pending && Free()) await FinishAsync(pending);
         if (!_buildNext || Shell.Busy is not null) return;
         _buildNext = false;
         if (Shell.Local is { Unreal: not null, UnrealFilesReady: false, UnrealDamaged: false, SteamSource: not null }) Build();

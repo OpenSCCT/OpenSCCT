@@ -19,6 +19,7 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
 {
     private (SemVersion Version, UpdateSize Size)? _size;
     private CancellationTokenSource? _sizing;
+    private bool _tidied;
     private Task _measured = Task.CompletedTask;
 
     protected override SemVersion? Installed => Shell.Local.Game;
@@ -188,10 +189,30 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
         }
     }
 
+    /// <summary>
+    /// The housekeeping of a launcher start, done once: a waiting version, an unwanted preview and leftovers. It follows the
+    /// settings, so it waits until they are read.
+    /// </summary>
+    public async Task TidyAsync()
+    {
+        if (_tidied || Shell.Settings.Unread) return;
+        bool done = false;
+        string? unfinished = await Shell.SwitchAsync(() =>
+        {
+            done = true;
+            return Shell.Updates.Start(Shell.Settings.IncludePrereleases);
+        }, Free);
+        if (!done) return;
+        _tidied = true;
+        if (unfinished is not null) Shell.Log.Write(unfinished);
+        await Shell.RefreshLocalAsync();
+        if (Shell.Local.GamePending is null) Shell.Notices.Clear("pending");
+    }
+
     /// <summary>A waiting version becomes current once the game has closed.</summary>
     public override async Task FinishPendingAsync()
     {
-        if (Shell.Local.GamePending is not { } pending || !Free()) return;
+        if (Shell.SettingsLocked || Shell.Local.GamePending is not { } pending || !Free()) return;
         if (await DropPreviewAsync(pending, Shell.Updates.DiscardWaitingPreview, Free, "pending") || Shell.Running.Game.Count > 0) return;
         try
         {
