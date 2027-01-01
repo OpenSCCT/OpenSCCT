@@ -1303,17 +1303,19 @@ public sealed partial class PhysicsDriver
     // ---- PHYS_Ledge ----------------------------------------------------------------------------------------
 
     /// <summary>
-    /// How far hands past the end of a ledge go to hold it, on maps for a round climber: from a pole at the end of a
-    /// ledge he would hang beside it (see <see cref="LedgeBesidePipe(Pawn, bool, out GERecord, out bool)"/>).
+    /// How far the hands still have to go along a ledge to hold it, on maps for a round climber. At a bend, and from a
+    /// pole at the end of a ledge (see <see cref="LedgeBesidePipe(Pawn, bool, out GERecord, out bool)"/>), he starts past
+    /// the end. The way goes on until he hangs a full hand inside it. A shimmy stops before that, so it never starts here.
     /// </summary>
     private static FVector IntoLedge(FVector hands, FVector a, FVector b)
     {
         FVector along = (b - a) with { Z = 0f };
         float length = along.Size();
-        if (length < 2f * K.GE.LedgeEndMargin) return default;
+        if (length < 1f) return default;
         along = along * (1f / length);
-        float at = (hands - a) | along;
-        return at <= 0f ? along * (K.GE.LedgeEndMargin - at) : at >= length ? along * (length - K.GE.LedgeEndMargin - at) : default;
+        float at = (hands - a) | along, margin = SvmMath.Min(K.GE.LedgeEndMargin, length * 0.5f);
+        float left = SvmMath.Clamp(at, margin, length - margin) - at;
+        return SvmMath.Abs(left) > K.Traversal.LedgeIntoTolerance ? along * left : default;
     }
 
     /// <summary>
@@ -1443,11 +1445,17 @@ public sealed partial class PhysicsDriver
             return;
         }
 
-        // 6. Shimmy.
+        // 6. Shimmy. OpenSCCT: on the way into a ledge the keys wait. Turning back there used to push his hands off the
+        // end, and he fell.
+        if (!into.IsZero()) p.Acceleration = default;
         FVector push = p.Acceleration;
         FVector c1 = ProjectOnLine(q + p.Acceleration * dt, sb.ZipP1, sb.ZipP2);
         float e1 = EndDistance(c1, sb.ZipP1, sb.ZipP2);
-        float stop = K.Traversal.LedgeEndStop;
+        // OpenSCCT: on a ledge too short to keep that far from both ends he hangs in the middle. He used to be pushed from
+        // one end to the other on every tick.
+        float stop = GEs.RoundClimber
+            ? SvmMath.Min(K.Traversal.LedgeEndStop, (sb.ZipP2 - sb.ZipP1).Size() * 0.5f)
+            : K.Traversal.LedgeEndStop;
         if (e1 >= e0)
         {
             // Past the end, the way "away from the end" leads off the ledge. IntoLedge draws him in there.
@@ -1601,15 +1609,7 @@ public sealed partial class PhysicsDriver
         foreach (GEHit found in SearchGEs(p, end, K.Traversal.RoundLedgeJoin * 2f))
         {
             GERecord ge = found.GE;
-            if (ge.Kind != GEKind.LG || SvmMath.Abs(ge.P0.Z - ge.P1.Z) > K.Traversal.RoundLedgeJoin || IsCurrentLedge(ge, sb)) continue;
-            FVector line = (ge.P1 - ge.P0) with { Z = 0f };
-            float length = line.Size();
-            if (length < 1f) continue;
-            line *= 1f / length;
-            float at = SvmMath.Clamp((end - ge.P0) with { Z = 0f } | line, 0f, length);
-            FVector on = ge.P0 + line * at;
-            float gap = (on - end).Size2D();
-            if (gap > K.Traversal.RoundLedgeJoin || SvmMath.Abs(on.Z - end.Z) > K.Traversal.RoundLedgeJoin) continue;
+            if (!Meets(ge, sb, end, out FVector line, out float length, out float at, out FVector on, out float gap)) continue;
             for (int k = 0; k < 2; k++)
             {
                 FVector v = k == 0 ? line : -line;
@@ -1620,8 +1620,7 @@ public sealed partial class PhysicsDriver
                     // Straight on comes before a corner at the same place.
                     if (left < 1f || gap - K.Traversal.RoundLedgeJoin >= nearest) continue;
                     (nearest, next, type) = (gap - K.Traversal.RoundLedgeJoin, ge, -1);
-                    onFar = k == 0 ? ge.P1 : ge.P0;
-                    onEnd = on - v * ((far - end) with { Z = 0f }).Size();
+                    (onEnd, onFar) = Lengthened(ge, k, on, v, far - end);
                     continue;
                 }
 
@@ -1660,6 +1659,62 @@ public sealed partial class PhysicsDriver
 
         sb.ZipP1 = onEnd;
         sb.ZipP2 = onFar;
+    }
+
+    /// <summary>The ledge comes within <see cref="K.Traversal.RoundLedgeJoin"/> of that end of the held one: where, and its line.</summary>
+    private static bool Meets(GERecord ge, ISBasePawnPhysics sb, FVector end, out FVector line, out float length, out float at, out FVector on, out float gap)
+    {
+        line = (ge.P1 - ge.P0) with { Z = 0f };
+        length = line.Size();
+        (at, on, gap) = (0f, default, 0f);
+        if (ge.Kind != GEKind.LG || length < 1f || SvmMath.Abs(ge.P0.Z - ge.P1.Z) > K.Traversal.RoundLedgeJoin || IsCurrentLedge(ge, sb)) return false;
+        line *= 1f / length;
+        at = SvmMath.Clamp((end - ge.P0) with { Z = 0f } | line, 0f, length);
+        on = ge.P0 + line * at;
+        gap = (on - end).Size2D();
+        return gap <= K.Traversal.RoundLedgeJoin && SvmMath.Abs(on.Z - end.Z) <= K.Traversal.RoundLedgeJoin;
+    }
+
+    /// <summary>The held ledge and the one that runs on from it, as one: on the line of the next, with the length of both.</summary>
+    private static (FVector End, FVector Far) Lengthened(GERecord ge, int k, FVector on, FVector v, FVector held) =>
+        (on - v * (held with { Z = 0f }).Size(), k == 0 ? ge.P1 : ge.P0);
+
+    /// <summary>
+    /// The server's side of a ledge that runs on (<see cref="RoundLedgeOn"/>). The owner names two points that are no ledge
+    /// of the map. They count when this pawn's held ledge and one of the map's give just that line, or when he holds it
+    /// already. The exact points are given back, since they arrive rounded.
+    /// </summary>
+    public bool HeldOrLengthenedLedge(Pawn Pawn, ref FVector p1, ref FVector p2, float reach)
+    {
+        NotNull(Pawn);
+        if (!GEs.RoundClimber || Pawn is not ISBasePawnPhysics sb || Pawn.Physics != EPhysics.PHYS_Ledge) return false;
+        if (Same(sb.ZipP1, sb.ZipP2, ref p1, ref p2)) return true;
+        for (int side = 0; side < 2; side++)
+        {
+            FVector end = side == 0 ? sb.ZipP1 : sb.ZipP2, far = side == 0 ? sb.ZipP2 : sb.ZipP1;
+            FVector u = ((far - end) with { Z = 0f }).SafeNormal();
+            foreach (GEHit found in SearchGEs(Pawn, end, K.Traversal.RoundLedgeJoin * 2f))
+            {
+                if (!Meets(found.GE, sb, end, out FVector line, out float length, out float at, out FVector on, out _)) continue;
+                for (int k = 0; k < 2; k++)
+                {
+                    FVector v = k == 0 ? line : -line;
+                    if ((u | v) >= -K.Traversal.RoundLedgeStraight || (k == 0 ? length - at : at) < 1f) continue;
+                    (FVector a, FVector b) = Lengthened(found.GE, k, on, v, far - end);
+                    if (Same(a, b, ref p1, ref p2)) return true;
+                }
+            }
+        }
+
+        return false;
+
+        bool Same(FVector a, FVector b, ref FVector q1, ref FVector q2)
+        {
+            if (Near(a, q1, reach) && Near(b, q2, reach)) (q1, q2) = (a, b);
+            else if (Near(b, q1, reach) && Near(a, q2, reach)) (q1, q2) = (b, a);
+            else return false;
+            return true;
+        }
     }
 
     private void LedgeCorners(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, FVector n, float e0, float e1, FVector push, bool blocked)

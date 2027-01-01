@@ -69,6 +69,103 @@ public sealed class LedgeCornerParityTests
         Assert.Equal(EPhysics.PHYS_Ledge, pawn.Physics);
     }
 
+    /// <summary>Turning back at any moment of the way round a bend used to push his hands off the end, and he fell.</summary>
+    [Theory]
+    [InlineData(200f)]
+    [InlineData(-200f)]
+    [InlineData(400f)]
+    public void ARoundClimberKeepsHisHoldWhenHeTurnsBackInABend(float bend)
+    {
+        for (int delay = 0; delay < 30; delay++)
+        {
+            GERecord current = GE(0, GEKind.LG, V(-400f, 0f, 224f), V(400f, 0f, 224f));
+            GERecord other = GE(1, GEKind.LG, V(400f, 0f, 224f), V(800f, bend, 224f));
+            TestSBasePawn pawn = Hang(current, other, out Scene scene);
+            int left = delay;
+            for (int i = 0; i < 300 && left >= 0; i++)
+            {
+                Shimmy(pawn, 80f);
+                scene.Step(1);
+                if (pawn.ZipP1 != current.P0 || pawn.ZipP2 != current.P1) left--;
+            }
+
+            Assert.True(left < 0, "he never came to the next ledge");
+            for (int i = 0; i < 60; i++)
+            {
+                Shimmy(pawn, -80f);
+                scene.Step(1);
+                Assert.True(pawn.Physics == EPhysics.PHYS_Ledge, $"fell {i} ticks after turning back at {delay}");
+            }
+        }
+    }
+
+    /// <summary>A ledge too short for both end distances used to push him to and fro on every tick.</summary>
+    [Fact]
+    public void ARoundClimberHangsStillOnAShortLedge()
+    {
+        GERecord shortOne = GE(0, GEKind.LG, V(-32f, 0f, 224f), V(32f, 0f, 224f));
+        Scene scene = Scene.Create(Floor().Build(), ges: [shortOne], roundClimber: true);
+        TestSBasePawn pawn = Hang(scene, shortOne, 10f);
+        scene.Step(30);
+        FVector rest = pawn.Location;
+        for (int i = 0; i < 20; i++)
+        {
+            scene.Step(1);
+            Assert.True((pawn.Location - rest).Size() < 0.1f, $"{rest} then {pawn.Location}");
+        }
+
+        Assert.Equal(EPhysics.PHYS_Ledge, pawn.Physics);
+        Assert.InRange(pawn.Location.X, -1f, 1f);
+    }
+
+    /// <summary>Two ledges that run on are held as one. The server takes that line from the owner, and no other.</summary>
+    [Fact]
+    public void TheServerKnowsTheLineOfTwoLedgesThatRunOn()
+    {
+        GERecord current = GE(0, GEKind.LG, V(-400f, 0f, 224f), V(400f, 0f, 224f));
+        GERecord other = GE(1, GEKind.LG, V(410f, 12.3f, 224f), V(800.4f, 12.3f, 224f));
+        TestSBasePawn owner = Hang(current, other, out Scene scene);
+        for (int i = 0; i < 300 && owner.ZipP1 == current.P0 && owner.ZipP2 == current.P1; i++)
+        {
+            Shimmy(owner, 80f);
+            scene.Step(1);
+        }
+
+        FVector p1 = Rounded(owner.ZipP1), p2 = Rounded(owner.ZipP2);
+        TestSBasePawn server = Hang(current, other, out Scene there);
+        Assert.True(there.Driver.HeldOrLengthenedLedge(server, ref p1, ref p2, 1.8f));
+        Assert.Equal(owner.ZipP1, p1);
+        Assert.Equal(owner.ZipP2, p2);
+
+        FVector far = p2 + V(40f, 0f, 0f), high = p1 + V(0f, 0f, 30f);
+        Assert.False(there.Driver.HeldOrLengthenedLedge(server, ref p1, ref far, 1.8f));
+        Assert.False(there.Driver.HeldOrLengthenedLedge(server, ref high, ref p2, 1.8f));
+
+        static FVector Rounded(FVector v) => V(System.MathF.Round(v.X), System.MathF.Round(v.Y), System.MathF.Round(v.Z));
+    }
+
+    private static TestSBasePawn Hang(GERecord held, GERecord other, out Scene scene)
+    {
+        scene = Scene.Create(Floor().Build(), ges: [held, other], roundClimber: true);
+        return Hang(scene, held, 300f);
+    }
+
+    private static TestSBasePawn Hang(Scene scene, GERecord held, float x)
+    {
+        TestSBasePawn pawn = scene.SpawnSpy(V(x, -39f, 107f), EPhysics.PHYS_Ledge, new TestController(), new FRotator(0, 16384, 0));
+        pawn.ZipP1 = held.P0;
+        pawn.ZipP2 = held.P1;
+        pawn.m_CurrentArmsZone = pawn.m_LedgeGrabArmsZone;
+        pawn.m_CurrentArmsRadius = pawn.m_LedgeGrabArmsRadius;
+        return pawn;
+    }
+
+    private static void Shimmy(TestSBasePawn pawn, float speed)
+    {
+        pawn.Rotation.GetAxes(out _, out FVector right, out _);
+        pawn.Acceleration = right * (right.X > 0f ? speed : -speed);
+    }
+
     /// <summary>The way from a pipe can end under something low. A round climber gets out from there again.</summary>
     [Theory]
     [InlineData(true, true)]

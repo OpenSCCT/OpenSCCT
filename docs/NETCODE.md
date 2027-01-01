@@ -332,7 +332,8 @@ reported place because its actions explain a small difference. The original take
 - The speed flag counts only while the server knows of the charge or the hit, with two seconds of grace. A merc's charge pace
   also ends by itself after about 2.5 s and needs the pause between two charges to come back. A zip line's
   reported acceleration is cut to 360 (an honest one reaches 300).
-- ZipP pairs must be a GE of the map or lie on one (`GEPointCheck.TryPair`). Another pair is ignored. A pawn that holds a
+- ZipP pairs must be a GE of the map or lie on one (`GEPointCheck.TryPair`). On a round climber map the
+  line that the held ledge and the next one give together counts too (`PhysicsDriver.HeldOrLengthenedLedge`). Another pair is ignored. A pawn that holds a
   line more than 400 uu away (1,200 on a map with moving GEs) lets go after six steps and starts a new lifetime.
 - When a reposition starts, its target must lie within 600 uu on the flat and 500 uu in height, 400 more on a mover, with
   an open way to it (`RepositionCheck`). Otherwise the pawn stays where it is.
