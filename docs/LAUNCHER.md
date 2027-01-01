@@ -167,7 +167,16 @@ started from `unreal\`.
 
 - **Update** installs a newer game build and any newer downloaded game files, including file-only updates.
   **Play current version** lets you defer updates for that launch.
-  Play checks again for updates with a five-second timeout; a failed check still permits installed play.
+  It starts the installed version at once. **Play** checks again for updates with a five-second timeout; a failed
+  check still permits installed play.
+- While an update waits for the running game to close, the button reads **Waiting for game to close**. Switching
+  preview releases off removes a preview that waits this way.
+- A launcher left open reads the release list of the selected game again every ten minutes, and the one with the
+  launcher's own updates. A game with its startup check switched off is left out. Without an account GitHub allows
+  60 requests an hour from one address and counts unchanged answers too. During a limit or offline, the launcher
+  shows the last known releases and says why.
+- A download that breaks off or goes silent for 30 seconds is resumed by itself. It stops after four tries in a row
+  without progress. An answer that is not the expected file, such as a Wi-Fi sign-in page, is never saved.
 - **Mods** opens the map browser: a picture card for every additional map, ready to play without conversion. Search by
   name or code, or filter by collection, game mode and download state. The round button on a card downloads that map.
   Downloads queue, so you can keep browsing. The game cannot start or update until they finish.
@@ -222,7 +231,7 @@ The launcher stores its files under `%LOCALAPPDATA%\OpenSCCT` on Windows and
 | `editor-cache/`, `editor-downloads/` | Independent editor release cache, bootstrap downloads and external helpers |
 | `unreal/` | The Unreal build: its own `install.json`, `versions/`, `downloads/` and `cache/` (Windows) |
 | `unreal-packs/` | Map packs the Unreal build downloads by itself |
-| `downloads/` | Completed and partial release downloads |
+| `downloads/` | Completed and partial release downloads: `blobs/` for the files of any version, `<version>/` for the rest. Emptied by a finished update |
 | `cache/` | Cached release list and rate-limit state |
 | `content/` | Locally converted Steam builds and the marker selecting the completed build |
 | `packs/` | Downloaded [content packs](CONTENT-PACKS.md) |
@@ -331,7 +340,8 @@ The shared `game-files` prerelease stores the files downloaded by the launcher:
 | `<asset>.sha256` | Checksums for the file list and launcher |
 
 The updater reuses unchanged files from the current and previous installations, then downloads and
-verifies missing files. Downloads resume where supported. It installs into a staging directory and
+verifies missing files. Downloads resume where supported. A file that does not match its hash is downloaded once more
+before the update fails. It installs into a staging directory and
 switches `install.json` atomically. A running game keeps its version; the switch waits until it exits.
 Cleanup then deletes the older builds, except one that a running game still uses. That one goes at the next
 launcher start. The Linux launcher also keeps the previous build, because it can switch back to it.
@@ -342,6 +352,8 @@ versions can depend on those files. The publishing script stops before the relea
 
 When that store is nearly full, use `New-Release.ps1 -StoreTag game-files-2` (or another new tag).
 New blobs go to the new storage prerelease; reused blobs keep their original release tags.
+The launcher reads the first 30 releases only. It builds the public download link of a blob in an older storage
+release from the tag and name in the file list, without asking GitHub's API.
 The version release also carries the file list, its checksum and the launcher's checksum, which existing
 launchers discover before looking in `game-files`. Delta lookup falls back to `game-files` for older bases.
 Keep every earlier storage release and its referenced assets.
@@ -362,7 +374,7 @@ Patch bytes count in the download total. The launcher skips a patch that is miss
 another patch or the blob, so this does not cause a full-zip install. If a patch does not apply (it is damaged,
 or the base file is not the one it was made from), the launcher downloads that file's blob instead. It stops
 only if the blob is also gone. Before writing anything, the install checks that the disk can hold the new
-version folder and the downloads.
+version folder and the downloads. Bytes that an earlier try downloaded are not counted again.
 
 Patches are OSCTDIF1, bsdiff-style. They are written by OpenSCCT-Unreal's `Tools/ReleaseDelta`
 (`diff <old> <new> <patch>`), the reference for the format. `BinaryPatch.cs` documents the layout and applies a
@@ -376,7 +388,8 @@ prereleases require the corresponding launcher setting. Assets without published
 
 A newer launcher is downloaded, verified and staged beside the running executable as `.new`.
 **Restart to finish** swaps it into place and removes the old copy after restart. The launcher recovers
-an interrupted swap. A read-only folder prevents self-update; it does not trigger an elevation request.
+an interrupted swap. `.new.version` beside it holds the staged launcher's version: a newer release replaces a staged
+launcher, and one that is not newer than the running launcher is deleted at start. A read-only folder prevents self-update; it does not trigger an elevation request.
 
 Older launcher settings remain readable, but their GitHub source, original-install path and conversion
 language fields are ignored and removed on the next settings save. Any old `token.dat` is left untouched
