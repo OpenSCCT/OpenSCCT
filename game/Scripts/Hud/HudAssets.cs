@@ -190,10 +190,23 @@ public sealed class HudAssets
         if (Enum.TryParse("IK_" + ik, ignoreCase: true, out OpenScct.Core.Engine.EInputKey key))
         {
             string index = ((int)key).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            return Localize("Engine", "BaseGUIController", "LocalizedKeyName[" + index + "]", ik);
+            return KeyWords(Localize("Engine", "BaseGUIController", "LocalizedKeyName[" + index + "]", ik));
         }
 
         return ik;
+    }
+
+    /// <summary>"Mouse Wheel Up" for the original's MouseWheelUp.</summary>
+    private static string KeyWords(string name)
+    {
+        var words = new System.Text.StringBuilder(name.Length + 3);
+        for (int i = 0; i < name.Length; i++)
+        {
+            if (i > 0 && char.IsLower(name[i - 1]) && !char.IsLower(name[i])) words.Append(' ');
+            words.Append(name[i]);
+        }
+
+        return words.ToString();
     }
 
     /// <summary>A string of System/_PC_/&lt;file&gt;.int, or <paramref name="fallback"/>.</summary>
