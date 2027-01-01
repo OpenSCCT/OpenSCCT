@@ -13,7 +13,6 @@ public partial class SProjGrenade
 
     private bool _hasGrenade;
     private SProjGrenade? _shownInstead;
-    private (float? Volume, float Radius)? _copiedLaunchSound;
 
     private protected bool IsStandIn { get; private set; }
 
@@ -33,18 +32,15 @@ public partial class SProjGrenade
     }
 
     /// <summary>
-    /// The launch sound, which the thrower's machine plays itself. A copy of the server's grenade does not know its
-    /// thrower yet and waits for <see cref="PostNetBeginPlay"/>.
+    /// The launch sound. The thrower's machine plays it with the stand-in and the server sends it to everyone else, so a
+    /// copy of the server's grenade is silent.
     /// </summary>
     private protected void PlayLaunchSound(float? volume, float radius)
     {
-        if (Role < ENetRole.ROLE_Authority)
+        if (Role == ENetRole.ROLE_Authority)
         {
-            _copiedLaunchSound = (volume, radius);
-            return;
+            PlayOwnedSound(SoundLaunch, ESoundSlot.SLOT_None, volume, false, radius, Attenuate: true);
         }
-
-        PlayOwnedSound(SoundLaunch, ESoundSlot.SLOT_None, volume, false, radius, Attenuate: true);
     }
 
     private void ArriveOnClient()
@@ -56,10 +52,6 @@ public partial class SProjGrenade
             _shownInstead = shown;
             _pathAt = shown.NearestStep(Location);
             Hide();
-        }
-        else if (_copiedLaunchSound is { } sound)
-        {
-            PlaySound(SoundLaunch, ESoundSlot.SLOT_None, sound.Volume, false, sound.Radius);
         }
     }
 

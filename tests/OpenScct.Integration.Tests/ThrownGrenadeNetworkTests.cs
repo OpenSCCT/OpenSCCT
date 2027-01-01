@@ -155,7 +155,7 @@ public sealed class ThrownGrenadeNetworkTests
         Assert.InRange(ticks, shown.TempsExplosion * Sim.Hz, (shown.TempsExplosion * Sim.Hz) + (2 * RoundTripTicks));
         run.Tick(RoundTripTicks);
         Assert.Single(run.Ears.Sounds, shown.SoundLaunch.Path);
-        Assert.Contains(shown.SoundLaunch.Path!, run.OtherEars.Sounds);
+        Assert.Single(run.OtherEars.Sounds, shown.SoundLaunch.Path);
         Assert.Equal(charge - 1, run.Server.Charge);
         Assert.Equal(run.Server.Charge, run.Own.Charge);
     }
