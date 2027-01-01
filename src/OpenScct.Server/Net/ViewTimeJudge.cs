@@ -40,6 +40,12 @@ internal sealed class ViewTimeJudge
     /// <summary>The client's presentation delay in ticks times <see cref="NetTimeline.Fraction"/>.</summary>
     public long Delay => _delay;
 
+    /// <summary>The longest round trip this link explains without a loss or a stall, in the same unit. 0 before the first measurement.</summary>
+    public static long RoundTrip(NetStats link) =>
+        link.HasRtt ? Math.Max(Ticks(link.RttMicros), Ticks(link.LastRttMicros)) + Slack(link) : 0;
+
+    private static long Slack(NetStats link) => SlackTicks * Fraction + 2 * Ticks(link.JitterMicros);
+
     /// <summary>Notes when the client was last heard (once a tick and before each call).</summary>
     public void Hear(long received)
     {
@@ -81,7 +87,7 @@ internal sealed class ViewTimeJudge
 
         // A client delays the other players more only when its packets come unevenly. The server sees that in the round trips.
         long jitter = 2 * Ticks(link.JitterMicros);
-        long slack = SlackTicks * Fraction + jitter;
+        long slack = Slack(link);
         long longest = MaxDelayTicks * Fraction + Math.Min(jitter, JitterDelayTicks * Fraction);
         long rtt = Ticks(link.RttMicros), last = Ticks(link.LastRttMicros);
         long age = now - view;
@@ -96,7 +102,7 @@ internal sealed class ViewTimeJudge
         if (stalled) late += Ticks(_silence);
         else _silence = 0;
         long newest = stalled ? 0 : Math.Max(0, Ticks(link.MinimumRttMicros) + _delay - slack);
-        long oldest = Math.Max(rtt, last) + _delay + slack + late;
+        long oldest = RoundTrip(link) + _delay + late;
         if (_lastNow >= 0)
         {
             // What a client shows never runs backwards.

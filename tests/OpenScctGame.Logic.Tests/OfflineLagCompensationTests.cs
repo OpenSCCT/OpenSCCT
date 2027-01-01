@@ -49,15 +49,15 @@ public sealed class OfflineLagCompensationTests
                 return messages[^1].Text;
             }
 
-            Assert.Equal("lagcomp: on - ceiling 200ms", Command("lagcomp"));
+            Assert.Equal("lagcomp: on - ceiling 300ms", Command("lagcomp"));
             Assert.Equal("lagcomp: off", Command("lagcomp off"));
             Assert.False(session.Host.LagCompensation.Enabled);
             Assert.Equal("lagcomp: on - ceiling 150ms", Command("lagcomp 150"));
             Assert.True(session.Host.LagCompensation.Enabled);
             Assert.Equal(150, session.Host.LagCompensation.CeilingMs);
-            Assert.Equal("lagcomp: on - ceiling 200ms", Command("lagcomp reset"));
+            Assert.Equal("lagcomp: on - ceiling 300ms", Command("lagcomp reset"));
             Assert.Equal("lagcomp: !lagcomp [on|off|reset|<ceiling>]", Command("lagcomp invalid"));
-            Assert.Equal(200, session.Host.LagCompensation.CeilingMs);
+            Assert.Equal(300, session.Host.LagCompensation.CeilingMs);
             Assert.Contains("local server", Command("help lagcomp"));
         }
     }

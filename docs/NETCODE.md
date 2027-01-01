@@ -498,7 +498,7 @@ Extrapolation stops after 100 ms, including animation phase; then the proxy hold
 as well. It does not have to stand still after a server stall for as long as the stall lasted. A channel whose frame the
 walk blender sets each tick (rate 0) extrapolates at the pace of its last two samples, as the body does by its velocity. No proxy root physics,
 gameplay notifies, damage or interactions run during presentation. Rewind uses the actual displayed time and is
-cleared by pawn lifetime resets and teleports; the default ceiling is now 200 ms. The rendered client reports its
+cleared by pawn lifetime resets and teleports; the default ceiling is 300 ms. The rendered client reports its
 frame interpolation fraction, so a shot uses the last displayed frame's time even if simulation catches up through
 several ticks before the next draw. Headless clients use the current presentation simulation time.
 
@@ -577,7 +577,7 @@ learned presentation delay, about 3 ticks either side, more under jitter, loss a
 Rewind validation and its ceiling use the host's world tick even when a shot is dispatched inside a movement
 command. That command's input tick belongs to the joining client and cannot be compared with server snapshot times.
 Shots of the host's own authority-side code and bots on the server have no view time and see the live pose.
-The setting: `ServerSettings.LagCompensation` and `LagCompensationCeilingMs` (modern default 200 for the network's part, range 0 to 500; the presentation delay comes on top, 100 ms or up to 167 ms on a link with jitter), changed at run
+The setting: `ServerSettings.LagCompensation` and `LagCompensationCeilingMs` (modern default 300 for the network's part, range 0 to 500; the presentation delay comes on top, 100 ms or up to 167 ms on a link with jitter; what lies above 200 also needs a measured round trip that long), changed at run
 time through `ServerHost.LagCompensation` (`Enabled`, `CeilingMs`, `Command`); online sessions keep it across rounds
 (`OnlineServerSettings`, console and chat commands: docs/ONLINE.md "Lag compensation").
 Offline listen matches accept the same `!lagcomp` commands in match chat. `!lagcomp` reports the current setting,

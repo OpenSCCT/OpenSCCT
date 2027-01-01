@@ -42,7 +42,7 @@ it is described here in the project's own terms.
    the length of the stall (at most 1 s) and has no lower limit. A view time may not lie more than 3 ticks before the
    last one. A view time outside this window moves to its edge. The call is never refused. No view time means no rewind.
    When the call runs, the rewind is at most the ceiling plus the learned presentation delay (at least 6 ticks, at most 10) plus the ticks the call has
-   waited for its movement command (126 ticks in all). `now` is the newest recorded tick. Ceiling 0 rewinds nothing.
+   waited for its movement command (126 ticks in all). A ceiling above 200 ms counts only as far as the measured round trip with its slack goes. `now` is the newest recorded tick. Ceiling 0 rewinds nothing.
 4. **Rewound pills.** During that call every bone trace tests each pawn (other than the shooter) with the pills it had
    at the target time: the recorded tick at or below it, blended with the next tick by the fixed fraction of the target
    (whole-number fraction over 256, so every run gives the same shapes), not blended when the two ticks differ in pill
@@ -81,7 +81,8 @@ it is described here in the project's own terms.
 | History length | 128 | ticks | estimated | two seconds at 60 Hz: the ceiling plus a long wait for a movement command |
 | Presentation delay on top of the ceiling | 6 to 10 | ticks | estimated | 10 is the longest delay of the client's presentation clock |
 | View time slack | 3 | ticks | estimated | plus twice the measured jitter |
-| OpenSCCT default ceiling | 200 | ms | estimated | Cap on the network's part. With the presentation delay the total is 300 ms, and up to 367 ms on a link with jitter |
+| OpenSCCT default ceiling | 300 | ms | estimated | Cap on the network's part. With the presentation delay the total is 400 ms, and up to 467 ms on a link with jitter |
+| Ceiling at any ping | 200 | ms | estimated | More needs a measured round trip that long, so a short link gains nothing |
 | Retained Reloaded reference default ceiling | 120 | ms | decoded | Reloaded.Core 0x103603a4 (initial value) and `!lagcomp reset` 0x10076455 |
 | Largest ceiling | 500 | ms | decoded | Reloaded.Core `!lagcomp <n>` 0x10076435 (below 0 gives 0, above 500 gives 500) |
 | Reloaded's own default switch | on | | decoded | Reloaded.Core 0x103603a8 starts at 1; the rewrite starts with it on too |
@@ -99,7 +100,7 @@ messages; the server decides everything that matters.
 
 - A client controls its view time, but only inside the window of rule 3: about 3 ticks either side on a
   steady link. Shots over the ceiling are traced at the ceiling and counted (`CeilingShots`, guard
-  `CombatViewTimeCeiling`). Other corrections count as `CombatViewTime`. A round trip above about 200 ms reaches it. It cannot shoot into the future (rewind is never negative).
+  `CombatViewTimeCeiling`). Other corrections count as `CombatViewTime`. A round trip above about 300 ms reaches it. It cannot shoot into the future (rewind is never negative).
 - Both ends can compute the next shot's spread, so a modified client can turn its aim to cancel it. Prediction needs
   the shared numbers. A server secret mixed into the hash would stop this at the cost of the prediction: the shooter
   would see his impact in one place and the server would hit another. A cheaper middle way is to keep the shared hash
