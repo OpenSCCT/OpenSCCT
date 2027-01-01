@@ -614,7 +614,9 @@ pawn's identity captured when queued. The server discards requests from an earli
 targetless self-damage and dying-velocity calls, before dispatch or lag compensation. A missing/deleted
 reference cannot stand in for an unpossessed sender. Pending outgoing calls also expire on possession change.
 
-The authority cancels a pending reload when the weapon is no longer usable. Shotgun reload completion
+The owner's reload can end a few ticks before the server's. A shot that comes up to 6 ticks early finishes the
+server's reload and counts. The next reload then starts from the full time, so nothing is saved up. An earlier shot is
+refused and counted (`CombatShotReload`). The authority cancels a pending reload when the weapon is no longer usable. Shotgun reload completion
 uses the authored shell notify and frame-39 skip, matching the owner's shortened animation; it does not
 replay the owner's reload sound or action merely to update server ammunition.
 

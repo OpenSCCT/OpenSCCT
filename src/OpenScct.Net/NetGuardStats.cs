@@ -148,6 +148,7 @@ public enum NetGuard
     CombatShotBurst,
     CombatShotNumber,
     CombatShotHolstered,
+    CombatShotReload,
     CombatShotBattery,
     CombatShotMuzzle,
     CombatWeaponSound,
