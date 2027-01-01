@@ -35,6 +35,7 @@ public sealed class ControllerDefaultsSmoke : SmokeTest
                     if (!merc) CheckCloak(rig);
                     CheckWalk(rig);
                     CheckZoom(rig);
+                    CheckAddedActions(rig);
                 }
             return SmokeResult.Pass("spy/merc defaults with stock and empty keyboards: actions, modifier chords, hold/release, vision, interface isolation, disconnect and analog walk");
         }
@@ -290,6 +291,55 @@ public sealed class ControllerDefaultsSmoke : SmokeTest
         r.Controller.bBinocularVision = false;
         r.Release();
         r.Require(r.Local.Get("bZoomOut") == 0, "leaving the scope left the zoom held");
+    }
+
+    /// <summary>Voice, menus and HUD switches have no default button. A player can give them one.</summary>
+    private static void CheckAddedActions(Rig r)
+    {
+        BindingInput voice = BindingInput.Current!;
+        Dictionary<string, string> buttons = r.Pad.Settings.Pad.ButtonsOf(r.Merc);
+        void With(string action, Action check)
+        {
+            buttons["P1"] = action;
+            r.Pad._ExitTree();
+            r.Tick();
+            check();
+            r.Release();
+            buttons.Remove("P1");
+            r.Pad._ExitTree();
+        }
+
+        With("Action:voice", () =>
+        {
+            r.Tick("P1");
+            r.Require(voice.VoiceAllHeld && !voice.VoiceTeamHeld, "push to talk did not open the microphone");
+            r.Tick();
+            r.Require(!voice.VoiceAllHeld, "released push to talk kept the microphone open");
+        });
+        With("Action:teamvoice", () =>
+        {
+            r.Tick("P1");
+            r.Require(voice.VoiceTeamHeld && !voice.VoiceAllHeld, "team push to talk did not open the microphone");
+            r.Tick();
+            r.Require(!voice.VoiceTeamHeld, "released team push to talk kept the microphone open");
+        });
+        voice.TakeMuteEdges();
+        With("Action:mute", () =>
+        {
+            r.Tick("P1");
+            r.Tick("P1");
+            r.Require(voice.TakeMuteEdges() == 1, "one press did not mute once");
+        });
+        foreach ((string action, string command) in new[]
+        {
+            ("Action:gear", "ChangeGear"), ("Action:map", "DisplayStrategicMap"),
+            ("Action:er", "SwitchEnhancedReality"), ("Action:teammatenames", "ToggleTeammateNames"),
+        })
+            With(action, () =>
+            {
+                r.Tick("P1");
+                r.Require(r.InterfaceCommands.SequenceEqual(new[] { command }), command + " was not sent once");
+            });
     }
 
     private static void CheckWalk(Rig r)

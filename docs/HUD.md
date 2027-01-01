@@ -479,6 +479,9 @@ bindings does not change controller behavior. Existing unversioned settings reta
 **Zoom:** in a zoom view (sniper scope, binoculars, sticky camera, camera network) D-pad up zooms in and D-pad down
 zooms out, in place of their usual actions. A direction the player gave another action keeps that action.
 
+Voice, change gear, strategic map, Enhanced Reality, teammate names and the screenshot can be given a button too. They
+have none by default.
+
 Combinations consume their standalone actions; releasing a modifier cannot trigger the face button still held.
 Every spy has cloak as a built-in ability, independent of gadget selection and using no gadget slot. Its dedicated
 binding defaults to **K** on keyboard and **LB + RB** on controller; gadget triggers no longer operate cloak.

@@ -93,9 +93,20 @@ public partial class PlayMenu : Node
 
     private void OnLocalCommand(string command)
     {
-        if (command != InGameMenuK.ShowMenuCommand || IsOpen || PlayInput?.Enabled != true ||
+        if (IsOpen || PlayInput?.Enabled != true ||
             Session is not { IsStopped: false } || (Hud?.Chat?.IsOpen ?? false) || (Hud?.Status?.IsOpen ?? false)) return;
-        if (Session.LocalController?.eventShowMenu() ?? true) Open();
+        switch (command)
+        {
+            case InGameMenuK.ShowMenuCommand:
+                if (Session.LocalController?.eventShowMenu() ?? true) Open();
+                break;
+            case GearCommand:
+                OpenGear();
+                break;
+            case InGameMenuK.StrategicMapCommand:
+                OpenStrategicMap();
+                break;
+        }
     }
 
     public override void _Input(InputEvent @event)

@@ -545,9 +545,22 @@ public partial class GamepadInput : Node
         }
         if (down)
         {
-            if (action is "Action:menu" or "Action:session")
+            if (LocalCommandOf(action) is { } command)
             {
-                input.SendLocalCommand(action == "Action:menu" ? "ShowMenu" : "DisplaySessionStatus");
+                input.SendLocalCommand(command);
+                return;
+            }
+            if (action == "Action:screenshot")
+            {
+                UI.ScreenshotTaker.Current?.Take();
+                return;
+            }
+            if (action is "Action:voice" or "Action:teamvoice" or "Action:mute")
+            {
+                if (_held.ContainsKey(control)) return;
+                string voice = VoicePrefix + control + ":" + action[UI.ControlActions.PadPrefix.Length..];
+                _held[control] = voice;
+                SendControl(input, voice, true);
                 return;
             }
             if (action is "Action:quickchat" or "Action:chat" or "Action:teamchat")
@@ -585,8 +598,27 @@ public partial class GamepadInput : Node
         }
     }
 
+    private const string VoicePrefix = "voice-local:";
+
+    /// <summary>The menus and HUD switches a button runs once per press, without a key.</summary>
+    private static string? LocalCommandOf(string action) => action switch
+    {
+        "Action:menu" => "ShowMenu",
+        "Action:session" => "DisplaySessionStatus",
+        "Action:gear" => "ChangeGear",
+        "Action:map" => "DisplayStrategicMap",
+        "Action:er" => "SwitchEnhancedReality",
+        "Action:teammatenames" => "ToggleTeammateNames",
+        _ => null,
+    };
+
     private void SendControl(PlayInput? input, string key, bool pressed)
     {
+        if (key.StartsWith(VoicePrefix, StringComparison.Ordinal))
+        {
+            BindingInput.Current?.PadVoice(key[(key.LastIndexOf(':') + 1)..], key, pressed);
+            return;
+        }
         if (key.StartsWith("chat-local:", StringComparison.Ordinal)) return;
         if (key.StartsWith("scoreboard-local:", StringComparison.Ordinal)) input?.SendLocalAction(key[(key.LastIndexOf(':') + 1)..], key, pressed);
         else if (key.StartsWith(UI.ControlActions.VirtualPrefix, StringComparison.Ordinal)) input?.Key(key, pressed);

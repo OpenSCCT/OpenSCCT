@@ -117,6 +117,9 @@ generator, does the banking.
 | `voice_ptt_team` | Y | hold to talk to your team only (both modes) |
 | `voice_mute_toggle` | M | self mute |
 
+All three can also be given a controller button (Options, the role's Controller section). None has one by default. A button works
+while the player controls their character, not in menus or the lobby.
+
 The stock Hack Comm key (H) stays a gameplay input: it hears tagged enemies, and during a grab it talks to the held
 merc (spec/game/voice-chat.md rules 13 and 14). "All" follows the routing rules as they are; "team" reaches only your
 team plus eavesdroppers on hacked comms (rule R1 of the spec). In a Modern, Classic or Team match the two differ only

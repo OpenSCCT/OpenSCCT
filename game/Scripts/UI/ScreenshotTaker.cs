@@ -18,6 +18,9 @@ public sealed partial class ScreenshotTaker : CanvasLayer
     private double _noticeLeft;
     private bool _busy;
 
+    /// <summary>The running game's one, for a controller button.</summary>
+    public static ScreenshotTaker? Current { get; private set; }
+
     public static string DefaultFolder => ProjectSettings.GlobalizePath("user://screenshots");
 
     /// <summary>Where the key saves, for tests; null is <see cref="DefaultFolder"/>.</summary>
@@ -27,6 +30,7 @@ public sealed partial class ScreenshotTaker : CanvasLayer
 
     public override void _Ready()
     {
+        Current = this;
         Layer = 128;
         ProcessMode = ProcessModeEnum.Always;
         _notice = new Label
@@ -43,7 +47,11 @@ public sealed partial class ScreenshotTaker : CanvasLayer
         InputBindings.Rebound += OnRebound;
     }
 
-    public override void _ExitTree() => InputBindings.Rebound -= OnRebound;
+    public override void _ExitTree()
+    {
+        if (Current == this) Current = null;
+        InputBindings.Rebound -= OnRebound;
+    }
 
     /// <summary>A running round or visit reloads its own side's keys; in the menus nobody else does.</summary>
     private void OnRebound(Play.Session.PlaySide side)
@@ -69,7 +77,8 @@ public sealed partial class ScreenshotTaker : CanvasLayer
     private static bool IsScreenshot(KeyAction action) => action.Kind == KeyActionKind.Command &&
         action.Name.Equals(DefaultKeyLayout.ScreenshotCommand, StringComparison.OrdinalIgnoreCase);
 
-    private async void Take()
+    /// <summary>Saves a picture of the screen, unless one is being saved.</summary>
+    public async void Take()
     {
         if (_busy || DisplayServer.GetName() == "headless") return;
         _busy = true;
