@@ -23,6 +23,9 @@ public static class GEPointCheck
     /// <summary>Half a unit on one axis, with room for the float error of the GE's coordinates.</summary>
     public const float AxisReach = 0.501f;
 
+    /// <summary>The same for a ledge lengthened from rounded points: rounded once more, with the float error of its length.</summary>
+    public const float LengthenedReach = 1.8f;
+
     /// <summary>
     /// How far a pawn can be from the GE it takes hold of. Honest grabs stay within 160 uu, and a reposition to a
     /// pipe's or a ladder's top within 110. The rest is room for a fast fall and a late correction.
@@ -47,6 +50,9 @@ public static class GEPointCheck
         {
             if (Holds(ges[i], p1) && Holds(ges[i], p2)) return (Exact(pawn, p1), Exact(pawn, p2));
         }
+
+        // Two ledges that run on are held as one on the converted Double Agent maps.
+        if (driver.HeldOrLengthenedLedge(pawn, ref p1, ref p2, LengthenedReach)) return (p1, p2);
 
         // A mover far ahead of the client's copy (a fast one, or a client behind a stall) still carries the same line.
         // The hold itself is checked against the pawn's distance.

@@ -2,6 +2,7 @@ using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Core.Uc;
 using OpenScct.Game.Combat;
+using OpenScct.Game.Equipment;
 using OpenScct.Physics.Collision;
 using OpenScct.Provenance;
 using K = OpenScct.Game.Combat.K;
@@ -169,7 +170,17 @@ public partial class SPlayerController
         }
 
         Target.m_AttackedBy = me;
-        victim.PawnTakeDamage(Damage, instigatedBy, HitLocation, Momentum, DamageType, 0, K.MeleeRefillable);
+        if (me is SPawnAttaque && Target is SPAWNDEFENSE && victim.IsInState(GadgetStates.s_UseObject_CamNetwork))
+        {
+            // OpenSCCT: a merc who looks through the camera network does not see it coming. It hits him like a drop on his head.
+            DropDamage(Target, me);
+            if (Target.Health > 0) DropMessage(Target);
+        }
+        else
+        {
+            victim.PawnTakeDamage(Damage, instigatedBy, HitLocation, Momentum, DamageType, 0, K.MeleeRefillable);
+        }
+
         (Level.Game as SGameInfo)?.AddPoint(0, this, K.AP_D_KnockOut);
         FVector dir = (Target.Location - me.Location).SafeNormal();
         me.Rotation.GetAxes(out FVector x, out _, out _);
