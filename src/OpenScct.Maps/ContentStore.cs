@@ -696,9 +696,13 @@ public sealed partial class ContentStore
     /// <summary>The waits between tries at a file something else has open (a virus scanner lets go within moments).</summary>
     private static readonly int[] BusyFileWaits = [50, 100, 200, 400, 750];
 
+    /// <summary>For a finished download: only a scanner can have it, and giving up would throw the work away.</summary>
+    private static readonly int[] DownloadWaits = [.. BusyFileWaits, 1000, 1000, 1500];
+
     /// <summary>Runs <paramref name="work"/>, again after a moment while a file is in use, then fails with <paramref name="problem"/>.</summary>
-    private static T Patiently<T>(Func<T> work, string problem)
+    private static T Patiently<T>(Func<T> work, string problem, int[]? waits = null)
     {
+        waits ??= BusyFileWaits;
         for (int i = 0; ; i++)
         {
             try
@@ -707,8 +711,8 @@ public sealed partial class ContentStore
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                if (i >= BusyFileWaits.Length) throw new IOException(problem, e);
-                Thread.Sleep(BusyFileWaits[i]);
+                if (i >= waits.Length) throw new IOException(problem, e);
+                Thread.Sleep(waits[i]);
             }
         }
     }

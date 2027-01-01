@@ -38,8 +38,8 @@ internal static class GameBlade
         {
             (1, _) => "1 map update",
             (> 1, _) => game.MapUpdates + " map updates",
-            (_, 1) => "1 map to get",
-            (_, > 1) => game.MapsToGet + " maps to get",
+            (_, 1) => "1 map available",
+            (_, > 1) => game.MapsToGet + " maps available",
             _ => null,
         };
         var blade = new BladeBuilder(LauncherProduct.Game, now,

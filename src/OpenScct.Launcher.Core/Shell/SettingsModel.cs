@@ -18,7 +18,7 @@ internal sealed class SettingsModel(ShellContext shell, GameFlow game, EditorFlo
     {
         bool windows = shell.Platform.IsWindows;
         var sections = new List<SettingsSection> { Launcher(), GameFiles() };
-        if (windows) sections.Add(new SettingsSection(Wording.Game, 0, GameOptions()));
+        if (windows && GameOptions() is { Count: > 0 } options) sections.Add(new SettingsSection(Wording.Game, 0, options));
         sections.Add(ExtraGames(windows));
         if (windows) sections.Add(new SettingsSection(Wording.Editor, 1, EditorRows()));
         if (shell.Shows(LauncherProduct.Unreal)) sections.Add(new SettingsSection(Wording.Unreal, 1, UnrealRows()));
@@ -104,10 +104,10 @@ internal sealed class SettingsModel(ShellContext shell, GameFlow game, EditorFlo
         var rows = new List<SettingRow>
         {
             new ActionRow("Open the game folder", null, new UiAction(Wording.Open, () => shell.OpenFolder(shell.Layout.Versions), Icon: ActionIcon.Open)),
-            new ActionRow("Settings and saves", "The game’s own folder", new UiAction(Wording.Open, () => shell.OpenFolder(shell.GameUserData), Icon: ActionIcon.Open)),
+            new ActionRow("Settings and saves", null, new UiAction(Wording.Open, () => shell.OpenFolder(shell.GameUserData), Icon: ActionIcon.Open)),
             new ActionRow("Check and repair the game", "Replaces damaged program files", new UiAction("Repair", game.Repair, Enabled: (installed || local.GameDamaged) && free)),
             new ActionRow("Download game files again", "When maps, characters or sounds are damaged", new UiAction("Download", game.DownloadAgain, Enabled: installed && free)),
-            new ActionRow("Build game files from your Steam copy", "Instead of the download", new UiAction("Build", () => shell.Run(BuildAsync), Enabled: installed && free)),
+            new ActionRow("Build game files from your Steam copy", "Instead of downloading them", new UiAction("Build", () => shell.Run(BuildAsync), Enabled: installed && free)),
             new ActionRow("Steam copy of Chaos Theory", local.SteamSource ?? "Not found", new UiAction("Choose", () => shell.Run(steam.ChooseAsync))),
         };
         if (shell.Layout.Platform.IsLinux && local.GamePrevious is { } previous)
@@ -128,15 +128,6 @@ internal sealed class SettingsModel(ShellContext shell, GameFlow game, EditorFlo
         if (monitors.Count > 1)
             rows.Add(new ChoiceRow("Monitor", shell.Running.Game.Count + shell.Running.Others.Count > 0 ? "Close the game to change it" : "The screen the game opens on",
                 new UiChoice("Monitor", monitors, Math.Clamp(shell.Local.Monitor - 1, 0, monitors.Count - 1), i => shell.Run(() => SetMonitorAsync(i + 1)))));
-        string? import = shell.Local.EnhancedImport;
-        rows.Add(new ActionRow("Import Enhanced SCCT Versus settings", import switch
-        {
-            null => "Controls, display, HUD, voice, volumes and gear",
-            "" => "Key bindings, volumes and gear are imported when the game starts",
-            _ => "Everything from " + import + " is imported when the game starts",
-        }, new UiAction("Choose folder", () => shell.Run(ChooseEnhancedAsync))));
-        if (import != "") rows.Add(new ActionRow("Import without the Enhanced folder", "Key bindings, volumes and gear only", new UiAction("Import", () => shell.Run(() => SetImportAsync("")))));
-        if (import is not null) rows.Add(new ActionRow("Cancel the import", null, new UiAction(Wording.Cancel, () => shell.Run(() => SetImportAsync(null)))));
         return rows;
     }
 
@@ -147,20 +138,6 @@ internal sealed class SettingsModel(ShellContext shell, GameFlow game, EditorFlo
         if (shell.Running.Game.Count > 0) shell.Notices.Show(Severity.Info, "Close the game to change its monitor.");
         else if (shell.Running.Others.Count > 0) shell.Notices.Show(Severity.Info, Wording.OtherCopy + " Close it to change the monitor.");
         else await Task.Run(() => GameMonitorSettings.Save(shell.GameUserData, monitor));
-        await shell.RefreshLocalAsync();
-    }
-
-    private async Task ChooseEnhancedAsync()
-    {
-        if (await shell.Platform.PickFolderAsync("Choose your Enhanced SCCT Versus folder", null) is not { } folder) return;
-        if (await Task.Run(() => EnhancedImportRequest.LooksLikeInstall(folder))) await SetImportAsync(folder);
-        else shell.Notices.Show(Severity.Warning, "This folder holds no Enhanced SCCT Versus. Choose the folder that has the System folder in it.", new UiAction("Choose again", () => shell.Run(ChooseEnhancedAsync)));
-    }
-
-    private async Task SetImportAsync(string? folder)
-    {
-        await Task.Run(() => EnhancedImportRequest.Save(shell.GameUserData, folder));
-        shell.Notices.Clear();
         await shell.RefreshLocalAsync();
     }
 

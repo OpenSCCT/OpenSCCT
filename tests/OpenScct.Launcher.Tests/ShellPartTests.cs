@@ -335,6 +335,23 @@ public sealed class ShellPartTests : IDisposable
     }
 
     [Fact]
+    public void TheNotesOfAReleaseKeepTheirHeadingsListsAndBoldWords()
+    {
+        const string notes = "# OpenSCCT 0.8.188\n\nClimbing works\nas shown.\n\n**Double Agent maps**\n\n- Poles can be grabbed. **Left** and **Right** take you\n  round them.\n- **Dawn Waves**: both panels show `the` countdown.\n\n**Known problem:**\n\n- Kinshasa.\n\n## Download\n\nDownload `x.zip` and extract it.\n";
+
+        Assert.Equal(
+        [
+            new ReleaseNote("Climbing works as shown."),
+            new ReleaseNote("Double Agent maps", true),
+            new ReleaseNote("Poles can be grabbed. Left and Right take you round them.", false, true, "Poles can be grabbed. **Left** and **Right** take you round them."),
+            new ReleaseNote("Dawn Waves: both panels show the countdown.", false, true, "**Dawn Waves**: both panels show the countdown."),
+            new ReleaseNote("Known problem", true),
+            new ReleaseNote("Kinshasa.", false, true),
+        ], ReleaseNotesPreview.ForLauncher(notes));
+        Assert.Equal([new ReleaseNote("OpenSCCT Editor 0.2.45 brings back the zoom.")], ReleaseNotesPreview.ForLauncher("OpenSCCT Editor 0.2.45 brings back the zoom."));
+    }
+
+    [Fact]
     public void ArgumentsGiveOneRequest()
     {
         LauncherArguments map = LauncherArguments.Parse(["--after-update", "openscct://maps/Aquarius"]);

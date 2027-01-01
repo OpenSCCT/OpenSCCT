@@ -61,10 +61,11 @@ public sealed record UiMessage(Severity Severity, string Text, UiAction? Action 
 
 public sealed record NewsTab(LauncherProduct Product, string Name, bool Selected, Action Select);
 
-/// <param name="Items">Plain sentences. A heading inside the notes is an item with <see cref="NewsItem.Heading"/> set.</param>
 public sealed record NewsEntry(string Version, string? Date, bool Installed, IReadOnlyList<NewsItem> Items);
 
-public sealed record NewsItem(string Text, bool Heading = false);
+/// <param name="Text">Plain text. An item is a paragraph unless it is a heading or a bullet.</param>
+/// <param name="Marked">The text with ** around its bold words, or null when it has none.</param>
+public sealed record NewsItem(string Text, bool Heading = false, bool Bullet = false, string? Marked = null);
 
 public sealed record NewsState(IReadOnlyList<NewsTab> Tabs, IReadOnlyList<NewsEntry> Entries, UiAction? AllReleases, UiMessage? Message = null, bool Loading = false);
 

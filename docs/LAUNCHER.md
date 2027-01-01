@@ -182,15 +182,6 @@ same setting as **Options > Display > Monitor** in the game: monitor 1 is the Wi
 others follow from left to right. Use it when the game opens on a screen you cannot see. Close the game
 before changing it.
 
-### Enhanced SCCT Versus settings
-
-**Settings > Import Enhanced SCCT Versus settings** takes the folder of an Enhanced installation and imports
-sensitivities, key bindings, display, HUD, voice, volumes and gear. **Import without the Enhanced folder** takes just
-the profile and key layouts the original keeps in ProgramData. The launcher writes `enhanced_import.request` (the folder,
-or empty) into the game's user data (`EnhancedImportRequest`). The game carries it out once at its next start, saves the
-result and removes the file (`EnhancedImportStartup`). Its Options note says what was imported. The same import is in
-the game's Options as **Import from Enhanced** ([MENUS.md](MENUS.md)), staged there until Apply.
-
 ### Removing the game
 
 **Settings > Remove the game** removes all installed game versions and downloaded assets and maps. Settings and saves

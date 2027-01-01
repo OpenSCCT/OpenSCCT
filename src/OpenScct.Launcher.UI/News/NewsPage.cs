@@ -4,6 +4,7 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -21,7 +22,7 @@ internal sealed class NewsPage : ScrollViewer
     private readonly MessageStrip _message = new(new Thickness(24, 12)) { MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 20) };
     private readonly StackPanel _loading;
     private readonly WorkBar _bar = new() { Height = 5, Width = 360, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly StackPanel _entries = new() { Spacing = 26 };
+    private readonly StackPanel _entries = new() { Spacing = 34 };
     private readonly Border _page;
     private IReadOnlyList<NewsEntry> _shown = [];
     private LauncherProduct? _selected;
@@ -86,7 +87,7 @@ internal sealed class NewsPage : ScrollViewer
 
     private static StackPanel Entry(NewsEntry entry)
     {
-        var name = Look.Words("Version " + entry.Version, 20, FontWeight.SemiBold);
+        var name = Look.Words("Version " + entry.Version, 24, FontWeight.Bold);
         AutomationProperties.SetHeadingLevel(name, 2);
         var head = new WrapPanel { ItemSpacing = 14, Margin = new Thickness(0, 0, 0, 10), Children = { name } };
         string more = string.Join(", ", new[] { entry.Date, entry.Installed ? "installed" : null }.Where(t => t is not null));
@@ -98,24 +99,43 @@ internal sealed class NewsPage : ScrollViewer
             head.Children.Add(note);
         }
 
-        var list = new StackPanel { Spacing = 4 };
+        // One panel for a version. Space and bullets show what belongs together.
+        var list = new StackPanel();
+        NewsItem? before = null;
         foreach (NewsItem item in entry.Items)
         {
-            Label text = Look.Words(item.Text, item.Heading ? 16 : 18, item.Heading ? FontWeight.SemiBold : FontWeight.Normal);
-            text.TextWrapping = TextWrapping.Wrap;
-            if (item.Heading)
-            {
-                text.Margin = new Thickness(0, 10, 0, 4);
-                AutomationProperties.SetHeadingLevel(text, 3);
-                list.Children.Add(text);
-            }
-            else
-            {
-                list.Children.Add(new Border { Background = Look.Panel, Padding = new Thickness(24, 14), Child = text });
-            }
+            Control line = item.Bullet ? Bullet(item) : Text(item);
+            double gap = before is null ? 0 : item.Heading ? 24 : before.Heading ? 8 : item.Bullet && before.Bullet ? 7 : 12;
+            line.Margin = new Thickness(0, gap, 0, 0);
+            list.Children.Add(line);
+            before = item;
         }
 
-        var box = new LeftBox(760) { Children = { list } };
+        var box = new LeftBox(760) { Children = { new Border { Background = Look.Panel, Padding = new Thickness(26, 22, 26, 24), Child = list } } };
         return new StackPanel { Children = { head, box } };
+    }
+
+    private static Label Text(NewsItem item)
+    {
+        Label text = Look.Words(item.Text, item.Heading ? 19 : 17, item.Heading ? FontWeight.Bold : FontWeight.Normal);
+        text.TextWrapping = TextWrapping.Wrap;
+        text.Line = item.Heading ? 1.3 : 1.45;
+        if (item.Heading) AutomationProperties.SetHeadingLevel(text, 3);
+        if (item.Marked is not { } marked) return text;
+        // Every second part was between two marks.
+        string[] parts = marked.Split("**");
+        text.Text = null;
+        for (int i = 0; i < parts.Length; i++)
+            if (parts[i].Length > 0) text.Inlines!.Add(new Run(parts[i]) { FontWeight = i % 2 == 1 ? FontWeight.Bold : FontWeight.Normal });
+        AutomationProperties.SetName(text, item.Text);
+        return text;
+    }
+
+    private static Grid Bullet(NewsItem item)
+    {
+        Label text = Text(item);
+        Grid.SetColumn(text, 1);
+        var mark = new Border { Width = 6, Height = 6, Background = Look.Yellow, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(2, 10, 0, 0) };
+        return new Grid { ColumnDefinitions = new ColumnDefinitions("22,*"), Children = { mark, text } };
     }
 }

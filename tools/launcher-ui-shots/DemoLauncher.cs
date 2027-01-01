@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Avalonia.Threading;
 using OpenScct.Launcher.Shell;
@@ -259,13 +260,21 @@ internal sealed class DemoLauncher : ILauncher
         }), [new UiAction("Show on GitHub", () => { }, Icon: ActionIcon.Link), new UiAction("Open the map folder", () => { })]) { Detail = $"{map.Title}\n{map.Size} MB, Story and Deathmatch" };
     }
 
+    /// <summary>The notes of the newest releases in this repository, read the way the launcher reads them.</summary>
+    private static List<NewsEntry> RealNotes()
+    {
+        string folder = Path.Combine(Program.Root(), "docs", "releases");
+        return new[] { ("0.8.188", "1 January 2027"), ("0.8.187", "31 December 2026") }.Select((r, i) => new NewsEntry(r.Item1, r.Item2, i == 1,
+            OpenScct.Launcher.GitHub.ReleaseNotesPreview.ForLauncher(File.ReadAllText(Path.Combine(folder, r.Item1 + ".md"))).Select(n => new NewsItem(n.Text, n.Heading, n.Bullet, n.Marked)).ToList())).ToList();
+    }
+
     private NewsState BuildNews()
     {
         List<(LauncherProduct Product, string Name, string Version, string[] Notes)> logs = [(LauncherProduct.Game, "OpenSCCT", "0.8.188", GameNotes), (LauncherProduct.Editor, "OpenSCCT Editor", "0.2.55", EditorNotes)];
         if (Extra.Contains(LauncherProduct.Unreal)) logs.Add((LauncherProduct.Unreal, "OpenSCCT Unreal", "0.1.17", UnrealNotes));
         var chosen = logs.Find(l => l.Product == _news);
         if (chosen.Notes is null) chosen = logs[0];
-        List<NewsEntry> entries = NewsLoading || NewsMessage is not null ? [] : [new NewsEntry(chosen.Version, null, false, chosen.Notes.Select(n => new NewsItem(n)).ToList())];
+        List<NewsEntry> entries = NewsLoading || NewsMessage is not null ? [] : chosen.Product == LauncherProduct.Game && !LongTexts ? RealNotes() : [new NewsEntry(chosen.Version, null, false, chosen.Notes.Select(n => new NewsItem(n, Bullet: true)).ToList())];
         if (LongTexts)
         {
             entries = [new NewsEntry("0.8.188", "1 January 2027", false, [new NewsItem("Maps", true), .. GameNotes.Select(n => new NewsItem(n)), new NewsItem("Fixes", true), new NewsItem(string.Concat(Enumerable.Repeat("Aktualisierungsbenachrichtigungseinstellungen werden gespeichert. ", 5)))]),

@@ -54,9 +54,6 @@ internal sealed record LocalState
     public Ps2Edition Ps2 { get; init; } = new();
     public IReadOnlyList<MapListing> Maps { get; init; } = [];
 
-    /// <summary>An import of Enhanced settings that waits for the game's next start; empty for the key bindings alone.</summary>
-    public string? EnhancedImport { get; init; }
-
     public int Monitor { get; init; } = 1;
 
     /// <summary>The installed version can start. Every way to start a product asks this.</summary>
@@ -82,7 +79,7 @@ internal sealed record LocalState
             GamePending = shell.Store.Pending(),
             GamePrevious = shell.Store.Previous(),
             GameDamaged = game is null ? !string.IsNullOrEmpty(shell.Store.LoadManifest().Current) : shell.Store.IsDamaged(game),
-            Files = shell.Content.Status(shell.Index),
+            Files = GameFilesDownload.Status(shell.Content, shell.Packs, shell.Index, m => MapListing.Needs(m, game) is null),
             Editor = editor,
             EditorDamaged = shell.Platform.IsWindows && shell.Editor.Damaged,
             EditorNeedsRecovery = shell.Platform.IsWindows && shell.Editor.NeedsRecovery,
@@ -98,7 +95,6 @@ internal sealed record LocalState
                 RetailGame.Inspect(profiles.ModFolder), profiles.ModFolder is null && settings.ShowRetail == true ? FindEnhanced(shell.Host.Desktop ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)) : null) { Steam = steam },
             Ps2 = Ps2Edition.Load(shell.Layout.Root),
             Maps = MapListing.Read(shell.Index, shell.Packs),
-            EnhancedImport = Settings.EnhancedImportRequest.Pending(shell.GameUserData),
             Monitor = Settings.GameMonitorSettings.Load(shell.GameUserData),
         };
     }

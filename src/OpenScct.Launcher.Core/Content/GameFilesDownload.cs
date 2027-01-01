@@ -23,10 +23,7 @@ public sealed class GameFilesDownload(GodotSteamContent content, ContentStore pa
     {
         ArgumentNullException.ThrowIfNull(index);
         if (index.FromOfflineCache) throw new System.IO.IOException("GitHub could not be reached. Check your internet connection and try again.");
-        bool first = content.IsFirstDownload(packs);
-        // Later on only what is installed comes again: a map that was removed stays removed.
-        List<ContentMap> extra = first || again
-            ? PackedContent.MapsToFetch(index, packs, firstDownload: first).Where(m => MapListing.IsExtra(m.Code) && fits?.Invoke(m) != false).ToList() : [];
+        List<ContentMap> extra = Extra(content, packs, index, again, fits);
         long extraBytes = extra.Sum(m => m.DownloadSize());
         ContentDownloadProgress? last = null;
         IProgress<ContentDownloadProgress>? whole = progress is null ? null : new Inline(p =>
@@ -41,6 +38,29 @@ public sealed class GameFilesDownload(GodotSteamContent content, ContentStore pa
         IProgress<ContentDownloadProgress>? rest = progress is null ? null : new Inline(p => progress.Report(
             p with { Number = p.Number + count, Count = p.Count + count, Received = p.Received + bytes, Total = p.Total + bytes }));
         return await queue.RunAsync(index, rest, cancel).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <see cref="GodotSteamContent.Status"/>, with the other stock maps in what a stopped first download still has to
+    /// fetch. Resume fetches them too, so the button and the progress after it name the same size.
+    /// </summary>
+    public static GameFilesStatus Status(GodotSteamContent content, ContentStore packs, ContentIndex? index, Func<ContentMap, bool>? fits = null)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(packs);
+        GameFilesStatus status = content.Status(index);
+        if (index is null || status.Unfinished is not { BytesLeft: { } left } unfinished) return status;
+        long extra = Extra(content, packs, index, again: false, fits).Where(m => !packs.Has(m))
+            .Sum(m => Math.Max(0, m.DownloadSize() - (m.Full is { } archive ? packs.PartialBytes(archive) : 0)));
+        return status with { Unfinished = unfinished with { BytesLeft = left + extra } };
+    }
+
+    private static List<ContentMap> Extra(GodotSteamContent content, ContentStore packs, ContentIndex index, bool again, Func<ContentMap, bool>? fits)
+    {
+        bool first = content.IsFirstDownload(packs);
+        // Later on only what is installed comes again: a map that was removed stays removed.
+        return first || again
+            ? PackedContent.MapsToFetch(index, packs, firstDownload: first).Where(m => MapListing.IsExtra(m.Code) && fits?.Invoke(m) != false).ToList() : [];
     }
 
     private sealed class Inline(Action<ContentDownloadProgress> report) : IProgress<ContentDownloadProgress>

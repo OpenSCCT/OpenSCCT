@@ -140,7 +140,7 @@ internal static class Program
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static string Root()
+    internal static string Root()
     {
         for (DirectoryInfo? at = new(AppContext.BaseDirectory); at is not null; at = at.Parent)
             if (File.Exists(Path.Combine(at.FullName, "OpenSCCT.slnx"))) return at.FullName;

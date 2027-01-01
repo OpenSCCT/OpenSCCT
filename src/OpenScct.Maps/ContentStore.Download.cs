@@ -133,7 +133,7 @@ public sealed partial class ContentStore
             {
                 File.Move(partial, target);
                 return true;
-            }, "The downloaded file is in use by another program. Try again in a moment.");
+            }, "The downloaded file is in use by another program. Try again in a moment.", DownloadWaits);
             return target;
         }
         catch (InvalidDataException)

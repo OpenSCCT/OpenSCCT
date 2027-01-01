@@ -241,9 +241,9 @@ public sealed class LauncherMapsTests
         shell.HaveGame("0.8.170");
         shell.HaveFiles();
         shell.Model.Activated();
-        shell.Until(() => MapsNote(shell) == "2 maps to get");
+        shell.Until(() => MapsNote(shell) == "2 maps available");
         shell.Press(shell.Map(ContentFixture.ExtraA).Main);
-        shell.Until(() => MapsNote(shell) == "1 map to get");
+        shell.Until(() => MapsNote(shell) == "1 map available");
         shell.Press(shell.Map(ContentFixture.ExtraB).Main);
         shell.Until(() => shell.Map(ContentFixture.ExtraB).State == MapCardState.Installed);
         shell.Ui.Quiet();

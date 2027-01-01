@@ -87,5 +87,5 @@ internal sealed class NewsModel(ShellContext shell)
         .Where(r => r.Version is not null && (previews || !r.Release.Prerelease && !r.Version.IsPrerelease))
         .OrderByDescending(r => r.Version).Take(MaxReleases)
         .Select(r => (r.Version!, new NewsEntry(r.Version!.ToString(), r.Release.PublishedAt?.ToLocalTime().ToString("d MMMM yyyy", CultureInfo.CurrentCulture), false,
-            ReleaseNotesPreview.Items(r.Release.Body).Select(i => new NewsItem(i.Text, i.Heading)).ToList()))).ToList();
+            ReleaseNotesPreview.ForLauncher(r.Release.Body).Select(i => new NewsItem(i.Text, i.Heading, i.Bullet, i.Marked)).ToList()))).ToList();
 }

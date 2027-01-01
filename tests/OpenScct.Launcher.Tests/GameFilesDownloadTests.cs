@@ -51,6 +51,23 @@ public sealed class GameFilesDownloadTests
     }
 
     [Fact]
+    public async Task WhatIsLeftOfAFirstDownloadIsWhatResumeFetches()
+    {
+        using var f = new ContentFixture();
+        using var stop = new CancellationTokenSource();
+        int answered = 0;
+        f.Before = _ => { if (++answered == 6) stop.Cancel(); return null; };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Download(f, cancel: stop.Token));
+        f.Before = null;
+
+        long left = GameFilesDownload.Status(f.Content, f.Packs, f.Index()).Unfinished!.BytesLeft!.Value;
+
+        var progress = new ListProgress<ContentDownloadProgress>();
+        await Download(f, progress);
+        Assert.Equal(progress.Reports[0].Total - progress.Reports[0].Received, left);
+    }
+
+    [Fact]
     public async Task ABrokenArchiveOfAFirstDownloadResumesAfterAFailure()
     {
         using var f = new ContentFixture();
