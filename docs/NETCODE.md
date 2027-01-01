@@ -621,6 +621,9 @@ refused and counted (`CombatShotReload`). The authority cancels a pending reload
 uses the authored shell notify and frame-39 skip, matching the owner's shortened animation; it does not
 replay the owner's reload sound or action merely to update server ammunition.
 
+A panel hack counts when the server's own timer ends (`SwitchHackRules.UseTimer`). The owner then hears of it, and the
+answer finds no session and does nothing. In the original it counts with that answer, a round trip later.
+
 `NetDriver.ProcessRemoteFunction(actor, name, args)` is `AActor::ProcessRemoteFunction`: static, standalone
 and dying actors run locally; a non-simulated, non-native call on a proxy is swallowed; a net function whose
 condition (evaluated once, in the actor's current flags) holds goes to the owning connection (server) or the

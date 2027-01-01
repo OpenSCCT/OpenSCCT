@@ -82,12 +82,23 @@ internal static class InteractionAuthorization
             session.HoldStarted = true;
             return true;
         }
-        if (index != K.SubSuccess || !session.Entry.bHackable ||
-            (!pc.IsInState("s_Hack_Use") && !pc.IsInState("s_Hack_Leave")) ||
-            pc.XLevel.WorldTimeSeconds + 0.001f < session.EarliestCompletion) return false;
+        if (index != K.SubSuccess || !HackIsOver(session)) return false;
         Forget(session);
         return true;
     }
+
+    /// <summary>The panel whose hack is over by the server's own clock. Its session ends, so a later answer finds none.</summary>
+    public static STriggerInteraction? TakeFinishedHack(SPlayerController pc)
+    {
+        if (!Players.TryGetValue(pc, out Session? session) || session.Entry.bDeleteMe || !session.Started ||
+            !IsCurrent(session) || !HackIsOver(session)) return null;
+        Forget(session);
+        return session.Entry;
+    }
+
+    private static bool HackIsOver(Session session) => session.Entry.bHackable &&
+        (session.Player.IsInState("s_Hack_Use") || session.Player.IsInState("s_Hack_Leave")) &&
+        session.Player.XLevel.WorldTimeSeconds + 0.001f >= session.EarliestCompletion;
 
     private static bool TrySession(SPlayerController pc, SInteractObject? entry, out Session session)
     {
