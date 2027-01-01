@@ -12,10 +12,8 @@ public sealed partial class PhysicsDriver
     // ---- PHYS_OnPipe ---------------------------------------------------------------------------------------
 
     /// <summary>
-    /// PHYS_OnPipe (APawn::physOnPipe): the pipe swap, the hold (snap at 500 uu/s through the world, turning toward
-    /// the pipe at 16384 per second), the climb (Acceleration.Z, or the slide with |Acceleration.X| &gt; 10), the
-    /// bottom (TopSynchro), the junctions to a hand-over-hand bar or a zip line, and the top exits (TopPipe,
-    /// TopPipeCrouch or Ledge). A hit on a floor or slope raises NotifyHitWall.
+    /// The vertical pipe: swap, hold (ignores the world), climb (Acceleration.Z) or slide (|Acceleration.X| &gt; 10),
+    /// and the ways on at the bottom, the top and to a bar or zip line.
     /// </summary>
     [UcNative("APawn::physOnPipe", Exe = 0x10ad10c0, Editor = 0x1120a470)]
     [PortOf("eng:APawn::physOnPipe", Spec = "spec/native/physics-traversal.md#physonpipedt-6")]
@@ -44,7 +42,7 @@ public sealed partial class PhysicsDriver
         {
             FVector a = sb.NewZipP1;
             FVector b = sb.NewZipP2;
-            // 3D distances of the new points to the current pipe's line (game helper 0x10952350); a tie goes P1 - P2.
+            // 3D distances of the new points to the current pipe's line (game helper 0x10952350). A tie goes P1 - P2.
             float da = (ProjectOnLine(a, sb.ZipP1, sb.ZipP2) - a).Size();
             float db = (ProjectOnLine(b, sb.ZipP1, sb.ZipP2) - b).Size();
             FVector g = da < db ? (b - a).SafeNormal() : (a - b).SafeNormal();
@@ -53,7 +51,7 @@ public sealed partial class PhysicsDriver
             float z = p.Location.Z + K.Traversal.PipeSwapHeight;
             if (GEs.RoundClimber && DiffersXY(a, b, K.Traversal.SwapTolerance))
             {
-                // A bar that crosses a long pipe halfway up: away from the pipe along the bar, whichever end is nearer.
+                // A bar may cross a long pipe halfway up: face away from the pipe along it, whichever end is nearer.
                 FVector away = (a - c).Size2D() > (b - c).Size2D() ? a - c : b - c;
                 away.Z = 0f;
                 g = a.Z > p.Location.Z ? away.SafeNormal() : -away.SafeNormal();
@@ -66,7 +64,7 @@ public sealed partial class PhysicsDriver
             sb.m_geoNormal = g;
         }
 
-        // The first call after a grab still has the push of the walk or the fall, which is no turn.
+        // The first call after a grab still has the push of the walk or the fall. That is no turn.
         float turn = SvmMath.Abs(p.Acceleration.Y);
         if (GEs.RoundClimber && !swapping && p.Acceleration.X == 0f && turn > K.Traversal.InputThreshold && turn < K.Traversal.RoundPipeTurnSpeed + 1f)
         {
@@ -88,7 +86,7 @@ public sealed partial class PhysicsDriver
             return;
         }
 
-        // The velocity is the move after the hold: the snap toward the GE does not show in it.
+        // Velocity leaves out the snap toward the GE.
         FVector start = p.Location;
 
         if (swapping && SameYaw(newYaw, face.Yaw))
@@ -112,7 +110,7 @@ public sealed partial class PhysicsDriver
         }
         else
         {
-            // On maps for a round climber the sideways part went into the turn above.
+            // For a round climber the sideways part already went into the turn above.
             delta = new FVector(0f, GEs.RoundClimber ? 0f : p.Acceleration.Y * dt, p.Acceleration.Z * dt);
         }
 
@@ -131,7 +129,7 @@ public sealed partial class PhysicsDriver
             }
             else if (FindArmsGE(p, K.Traversal.PipeClimbDownZone, sb.m_CurrentArmsRadius, out _, out GERecord? second))
             {
-                // Only the second GE of the search is looked at (the first is the pipe itself, game 0x10ad1d9e).
+                // Only the second GE of the search counts: the first is the pipe itself (game 0x10ad1d9e).
                 GERecord? hoh = second?.Kind == GEKind.HOH ? second : null;
                 FVector hohZone = ArmsZonePoint(p, sb.m_HandOverHandArmsZone);
                 if (hoh is not null)
@@ -162,7 +160,7 @@ public sealed partial class PhysicsDriver
         }
         else if (!sliding)
         {
-            // 6. Going up. Only the second GE of the search is looked at (game 0x10ad188f).
+            // 6. Going up. Only the second GE of the search counts (game 0x10ad188f).
             bool topTest = true;
             if (GEs.RoundClimber)
             {
@@ -180,8 +178,7 @@ public sealed partial class PhysicsDriver
             {
                 if (ge.Kind == GEKind.ZL)
                 {
-                    // The zip test measures from Location plus the zone offset as it is (not turned with the pawn),
-                    // before this call's move (game 0x10ad1908 to 0x10ad1990).
+                    // Unturned zone offset, location before this move (game 0x10ad1908 to 0x10ad1990).
                     FVector zipLocal = sb.m_ZipLineArmsZone;
                     FVector cl = GEClosestPoint(ge, ArmsZonePoint(p, zipLocal), out _);
                     float dz = cl.Z - p.Location.Z - zipLocal.Z;
@@ -229,7 +226,7 @@ public sealed partial class PhysicsDriver
             if (topTest && top < handsZ + delta.Z && p.Acceleration.Z > K.Traversal.InputThreshold)
             {
                 delta.Z = top - handsZ;
-                // Both machines turn him, so that the server does not pull him back.
+                // Both machines turn the pawn. Otherwise the server would pull it back.
                 if (GEs.RoundClimber && !HasWayOff(p, p.Location, p.Rotation, delta.Z, true))
                 {
                     TurnToWayOff(p, sb, c, delta.Z, true, dt);
@@ -251,8 +248,7 @@ public sealed partial class PhysicsDriver
                     }
                     else
                     {
-                        // The ledge is measured from Q, the pipe arms zone point at the start of the call, and only
-                        // the second GE of the search is looked at (game 0x10ad1c90 to 0x10ad1d11).
+                        // From Q at the start of the call. Only the second GE counts (game 0x10ad1c90 to 0x10ad1d11).
                         if (FindArmsGE(p, K.Traversal.PipeClimbZone, sb.m_CurrentArmsRadius, out _, out GERecord? s2))
                         {
                             GERecord? lg = s2?.Kind == GEKind.LG ? s2 : null;
@@ -289,7 +285,7 @@ public sealed partial class PhysicsDriver
             p.Velocity = (p.Location - start) * (1f / dt);
         }
 
-        // OpenSCCT: a roof's edge beside the pole stops him under it. The ledge there is his way on, else the free side.
+        // OpenSCCT: a roof's edge beside the pole stops the climb. Take the ledge there, else turn to a free side.
         if (GEs.RoundClimber && !p.bDeleteMe && !sliding && p.Physics == EPhysics.PHYS_OnPipe && hit.bHit && hit.Normal.Z < 0f &&
             delta.Z > 0f && p.Velocity.Z < 1f)
         {
@@ -299,11 +295,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The vertical move of a climb. On maps for a round climber (<see cref="GEIndex.RoundClimber"/>) an edge that
-    /// only catches the rim of the body does not stop it: when the middle of the body passes, the body does.
-    /// OpenSCCT: Double Agent's climber (online game 0x10c11d50) moves up with collision and, on a hit, pushes a round
-    /// body off along the hit's normal and goes on. The square body of this game cannot be pushed off a flat
-    /// underside, so it keeps its line and only its middle collides.
+    /// A climb's move. OpenSCCT: Double Agent's climber (online game 0x10c11d50) is pushed off along a hit's normal.
+    /// This game's body cannot be pushed off a flat underside, so for a round climber only its middle has to pass.
     /// </summary>
     private void ClimbMove(Pawn p, FVector delta, FRotator rotation, out FCheckResult hit)
     {
@@ -317,25 +310,20 @@ public sealed partial class PhysicsDriver
         p.bCollideWorld = true;
     }
 
-    /// <summary>
-    /// Half the width of a round climber's middle. The original's body slides off whatever its axis clears, so this
-    /// stands for the axis. It is no value of the original.
-    /// </summary>
+    /// <summary>Half the width of a round climber's middle. Stands for the axis; no original value.</summary>
     private const float ClimberMiddle = 1f;
 
-    /// <summary>The part of a <paramref name="standing"/> body that has to find room on a pipe or a ladder of this map.</summary>
+    /// <summary>The part of a standing body that needs room on this map's pipes and ladders.</summary>
     public FVector ClimbingBody(FVector standing) =>
         GEs.RoundClimber ? new FVector(ClimberMiddle, ClimberMiddle, standing.Z) : standing;
 
     /// <summary>
-    /// The climber's side of the pipe after going round it by <paramref name="angle"/> (radians, to his right), on maps
-    /// for a round climber. Double Agent's climber goes round a pole with left and right (online game 0x10c139ac to
-    /// 0x10c13ab3: the yaw from the pole to him plus the sideways input). He stays where he is when the middle of his
-    /// body would meet something, or when a wall comes nearer than <see cref="RoundPipeBody"/>.
+    /// The side of the pipe after going round it by <paramref name="angle"/> (radians, to the climber's right), as
+    /// Double Agent's left and right do (online game 0x10c139ac to 0x10c13ab3). Unchanged when something is in the way.
     /// </summary>
     private FVector TurnRoundPipe(Pawn p, FVector pipe, FVector n, FVector zone, float angle)
     {
-        var right = new FVector(n.Y, -n.X, 0f);         // he faces -n
+        var right = new FVector(n.Y, -n.X, 0f);         // the climber faces -n
         FVector turned = (n * SvmMath.Cos(angle) + right * SvmMath.Sin(angle)).SafeNormal();
         FVector from = pipe + n * zone.X - new FVector(0f, 0f, zone.Z);
         FVector to = pipe + turned * zone.X - new FVector(0f, 0f, zone.Z);
@@ -352,18 +340,14 @@ public sealed partial class PhysicsDriver
         }
     }
 
-    /// <summary>
-    /// A way off the pipe for a climber at <paramref name="stand"/>: a ledge on either side, or the top when he is
-    /// <paramref name="atTop"/>.
-    /// </summary>
+    /// <summary>A way off the pipe at <paramref name="stand"/>: a ledge on either side, or the top.</summary>
     private bool HasWayOff(Pawn p, FVector stand, FRotator facing, float dz, bool atTop) =>
         atTop && (TestTopPipe(p, stand, facing, dz, false) || TestTopPipe(p, stand, facing, dz, true)) ||
         LedgeBesidePipe(p, stand, facing.Yaw, true, out _, out _) || LedgeBesidePipe(p, stand, facing.Yaw, false, out _, out _);
 
     /// <summary>
-    /// OpenSCCT, maps for a round climber: at the top of a pipe, or under something that stops him, with no way off on
-    /// his side, Up takes him round to the nearest side that has one. Under an obstacle a side with nothing above it
-    /// counts too. Double Agent leaves that to left and right.
+    /// OpenSCCT, round climber: with no way off on this side, Up turns to the nearest side that has one. Under an
+    /// obstacle a side with nothing above it counts too. Double Agent leaves this to left and right.
     /// </summary>
     private void TurnToWayOff(Pawn p, ISBasePawnPhysics sb, FVector pipe, float dz, bool atTop, float dt)
     {
@@ -391,17 +375,16 @@ public sealed partial class PhysicsDriver
         }
     }
 
-    /// <summary>The room a climber needs round his middle to go round a pole. OpenSCCT: poles are up to 19 thick from there.</summary>
+    /// <summary>The room needed round the middle to go round a pole. Poles are up to 19 thick from there.</summary>
     private const float RoundPipeBody = 18f;
 
     /// <summary>
-    /// The bar or the cable that leads on from a pipe, on maps for a round climber. Double Agent takes it (online game
-    /// 0x10c13d83 to 0x10c14373 for cables, 0x10c156fc to 0x10c15bba for bars) when it passes within 8 of the pipe's line,
-    /// its far end (a cable's lower one) is more than 70 away and it leads away behind him. This game wants it over his
-    /// own body, which hangs 37 from the pipe, so only few of them were ever taken. OpenSCCT: at the top of a pipe, where
-    /// nothing else leads on, Up also turns him round to that side.
+    /// The bar or cable that leads on from a pipe, for a round climber. Double Agent's rules (online game 0x10c13d83 to
+    /// 0x10c14373 for cables, 0x10c156fc to 0x10c15bba for bars): within 8 of the pipe's line, leading away behind the
+    /// climber, far end more than 70 away. This game's own test measures from the body, 37 off the pipe, and misses
+    /// most. OpenSCCT: at the top of a pipe Up also turns to that side.
     /// </summary>
-    /// <returns>True when he is at such a way on, so the top of the pipe does not stop him.</returns>
+    /// <returns>True at such a way on: the top of the pipe does not stop the climb.</returns>
     private bool RoundPipeWayOn(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics? pc, FVector pipe, float handsZ, float dt,
         ref FVector delta, out bool left)
     {
@@ -424,7 +407,7 @@ public sealed partial class PhysicsDriver
             float at = SvmMath.Clamp((pipe - near) with { Z = 0f } | along, 0f, length);
             if ((near + along * at - pipe).Size2D() > K.Traversal.RoundPipeWayOff || length - at <= K.Traversal.RoundPipeWayLength) continue;
 
-            // Where his hands come to on it: over his body, which hangs away from the pipe.
+            // Where the hands meet it: over the body, which hangs away from the pipe.
             float z = near.Z + (far.Z - near.Z) * SvmMath.Min(1f, (at + sb.m_PipeArmsZone.X) / length);
             float dz = ge.Kind == GEKind.ZL ? z - sb.m_ZipLineArmsZone.Z - p.Location.Z : z - sb.m_HandOverHandArmsZone.Z - p.Location.Z;
             bool reached = ge.Kind == GEKind.ZL ? SvmMath.Abs(dz) < nearest : dz < K.Traversal.PipeHohUpMaxDz && dz > -nearest;
@@ -476,13 +459,10 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The ledge that a climber on a vertical pipe can cross to on that side, on maps for a round climber
-    /// (<see cref="GEIndex.RoundClimber"/>). Double Agent's maps end a pipe up to 40 above or below its ledge; this
-    /// game's own test wants both level. Which ledge counts is read from the original (online game 0x10c14378 to
-    /// 0x10c14f22): it is level within 1.2, within 40 of the hands, passes the pipe or ends within 10 of it, and
-    /// lies 6 to 10 or 14 to 18 from the pipe's line. OpenSCCT: the way across is this game's own (45 aside, then
-    /// the hang), and the hanging body needs room at its end only. A ledge at his shoulder (<paramref name="turn"/>)
-    /// is taken with the ordinary grab, from where he is.
+    /// The ledge a round climber can cross to from a pipe. Double Agent's rules (online game 0x10c14378 to 0x10c14f22):
+    /// level within 1.2, within 40 of the hands, at most 10 past its end, and 6 to 10 or 14 to 18 from the pipe's line.
+    /// OpenSCCT: the way across is this game's own (45 aside, then the hang). A ledge at the shoulder
+    /// (<paramref name="turn"/>) is taken with the ordinary grab.
     /// </summary>
     public bool LedgeBesidePipe(Pawn Pawn, bool onRight, out GERecord? ledge, out bool turn)
     {
@@ -490,7 +470,7 @@ public sealed partial class PhysicsDriver
         return LedgeBesidePipe(Pawn, Pawn.Location, Pawn.Rotation.Yaw, onRight, out ledge, out turn);
     }
 
-    /// <summary>The same for the climber at <paramref name="stand"/>, facing <paramref name="yaw"/>.</summary>
+    /// <summary>The same for a climber at <paramref name="stand"/>, facing <paramref name="yaw"/>.</summary>
     private bool LedgeBesidePipe(Pawn Pawn, FVector stand, int yaw, bool onRight, out GERecord? ledge, out bool turn)
     {
         ledge = null;
@@ -515,7 +495,7 @@ public sealed partial class PhysicsDriver
             float at = from | along;
             float away = (from - along * at).Size();
             var body = new FVector(stand.X - ge.P0.X, stand.Y - ge.P0.Y, 0f);
-            FVector back = (body - along * (body | along)).SafeNormal();        // the ledge's side he is on
+            FVector back = (body - along * (body | along)).SafeNormal();        // the ledge's side the climber is on
             float toRight = along | right;
             bool shoulder = SvmMath.Abs(toRight) < K.Traversal.RoundPipeLedgeFacing;
             if (at < -K.Traversal.RoundPipeLedgeEnd || at > length + K.Traversal.RoundPipeLedgeEnd ||
@@ -526,7 +506,7 @@ public sealed partial class PhysicsDriver
             {
                 if ((back | right) < 0f != onRight) continue;
                 hands = at + (along | (stand - pipe));
-                // He may stand past its end. The hold then draws him in (see physLedge).
+                // The body may be past the ledge's end. The hold then draws it in (see physLedge).
                 float inside = SvmMath.Clamp(hands, K.GE.LedgeEndMargin, SvmMath.Max(K.GE.LedgeEndMargin, length - K.GE.LedgeEndMargin));
                 if (SvmMath.Abs(inside - hands) < K.Traversal.RoundPipeLedgeAside) hands = inside;
             }
@@ -538,7 +518,7 @@ public sealed partial class PhysicsDriver
             if (hands < K.GE.LedgeEndMargin || hands > length - K.GE.LedgeEndMargin) continue;
             FVector hang = ge.P0 + along * hands + back * arms.X;
             hang.Z = ge.P0.Z - arms.Z;
-            // An overlap test: a sweep that starts inside a wall does not see it. The room is what a touching body keeps.
+            // An overlap test: a sweep that starts inside a wall misses it. The smaller box lets a touching body fit.
             var hanging = K.LedgeClearanceExtent - new FVector(1f, 1f, 1f) * K.Traversal.RoundPipeLedgeRoom;
             // Where the box catches on a lip, the round body may still hang (see HasRoom).
             if (Collision.OverlapMoveShape(out _, Pawn, hang, hanging, K.Flags.Clearance) &&
@@ -553,11 +533,7 @@ public sealed partial class PhysicsDriver
         return ledge is not null;
     }
 
-    /// <summary>
-    /// ASBasePawn::TestTopPipe: room to climb off a pipe top: four box traces (standing (35, 35, 87.5) or crouched
-    /// (35, 35, CrouchHeight)) from Location + dz: 30 to the right, up 191.5 (crouched 156.9), 15 more to the right,
-    /// then 79.4 (crouched 92.7) forward.
-    /// </summary>
+    /// <summary>Room to climb off a pipe top from Location + dz: right, up, right again, then forward.</summary>
     [UcNative("ASBasePawn::TestTopPipe", Exe = 0x10ae2f70, Editor = 0x111fe5e0)]
     [PortOf("eng:ASBasePawn::TestTopPipe", Spec = "spec/native/physics-traversal.md#testtoppipeunused-dz-bcrouch")]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-traversal.md TestTopPipe; ANSWERS-physics 16")]
@@ -582,9 +558,8 @@ public sealed partial class PhysicsDriver
     // ---- PHYS_OnPipeH --------------------------------------------------------------------------------------
 
     /// <summary>
-    /// PHYS_OnPipeH, hand over hand (APawn::physOnPipeH): the hold under the bar (TopSynchro when settled, NoGE when
-    /// blocked), the move along the bar at Acceleration.X, the end stops (27, or 95 legs over), the zip line join, the
-    /// legs-over pawn probe, and the chains to a perpendicular bar (OrthoPipeH) or a pipe (Pipe).
+    /// Hand over hand: the hold under the bar, the move along it (Acceleration.X), the end stops (27, or 95 with legs
+    /// over) and the ways on to a zip line, another bar or a pipe.
     /// </summary>
     [UcNative("APawn::physOnPipeH", Exe = 0x10acff50, Editor = 0x112092c0)]
     [PortOf("eng:APawn::physOnPipeH", Spec = "spec/native/physics-traversal.md#physonpipehdt-14-hand-over-hand")]
@@ -624,8 +599,8 @@ public sealed partial class PhysicsDriver
         // 3. Hold.
         FVector hold = Snap(c - new FVector(0f, 0f, zone.Z + lower) - p.Location, dt, out bool arrived);
         int targetYaw = dir.Rotation().Yaw & 0xFFFC;
-        // TopSynchro comes before the hold move, when the hold arrives and the yaw from the last call already faces
-        // along the bar (game 0x10ad043b); NoGE follows a blocked hold move. Neither stops the rest of the call.
+        // TopSynchro comes before the hold move and uses the yaw of the last call (game 0x10ad043b). NoGE follows a
+        // blocked hold move. Neither stops the rest of the call.
         if (arrived && SameYaw(p.Rotation.Yaw, targetYaw))
         {
             pc?.eventTopSynchro();
@@ -642,7 +617,7 @@ public sealed partial class PhysicsDriver
             return;
         }
 
-        // The velocity is the move after the hold: the snap toward the GE does not show in it.
+        // Velocity leaves out the snap toward the GE.
         FVector start = p.Location;
 
         if (holdHit.bHit)
@@ -659,7 +634,7 @@ public sealed partial class PhysicsDriver
         float e0 = EndDistance(c, sb.ZipP1, sb.ZipP2);
         FVector c1 = ProjectOnLine(q + dir * (ax * dt), sb.ZipP1, sb.ZipP2);
         float e1 = EndDistance(c1, sb.ZipP1, sb.ZipP2);
-        // The GE search only runs when the move nears an end (game 0x10ad061e); without it there is no chain below.
+        // The GE search only runs when the move nears an end (game 0x10ad061e). Without it there is no chain below.
         GERecord? best = null;
         GERecord? second = null;
         bool slowInput = SvmMath.Abs(ax) < K.Traversal.HohLegsOverInput;
@@ -670,8 +645,8 @@ public sealed partial class PhysicsDriver
             float limit = legsOver ? K.Traversal.HohEndLegsOver : K.Traversal.HohEnd;
             if (!slowInput && second is { Kind: GEKind.ZL } zl)
             {
-                // A zip line as the second GE takes the end stop away; the join needs the move to end within 3 of the
-                // bar's end (game 0x10ad0679 to 0x10ad06f6).
+                // A zip line takes the end stop away. Joining needs the move to end within 3 of the bar's end (game
+                // 0x10ad0679 to 0x10ad06f6).
                 limit = 0f;
                 if (controlling && e1 < K.Traversal.HohZipJoin)
                 {
@@ -739,10 +714,7 @@ public sealed partial class PhysicsDriver
 
     private static FVector NearerEnd(FVector c, FVector a, FVector b) => FVector.DistSquared(c, a) <= FVector.DistSquared(c, b) ? a : b;
 
-    /// <summary>
-    /// The legs-over probe (flags 0x201) from Location to Location + Delta + 140 along the bar: a hit is blocking when it
-    /// is a pawn hanging legs over (zone configuration 3) that faces us; any other hit is re-tested at 70.
-    /// </summary>
+    /// <summary>A pawn with legs over, facing us within 140, blocks. Any other hit is tested again at 70.</summary>
     [Provenance(ProvenanceKind.Decoded, "game physOnPipeH 0x10acff50: both probes end at Location + Delta + k Dir; any hit (Time < 1) is tested, not only pawns")]
     private bool LegsBlocked(Pawn p, FVector dir, FVector delta)
     {
@@ -762,9 +734,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// The chains after a HOH move (game 0x10ad0aca to 0x10ad103d). A PIPE as the first GE is used in place of the
-    /// second. A perpendicular bar: both GEs HOH and fast input; when the second is the current bar the first is used;
-    /// its closest point within horizontal 31 of the zone point gives OrthoPipeH. A pipe: see the pipe rules.
+    /// The ways on after a HOH move (game 0x10ad0aca to 0x10ad103d). A PIPE as the first GE replaces the second.
+    /// Another bar needs two HOH GEs, fast input and 31 horizontal reach.
     /// </summary>
     private void HohChain(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics? pc, GERecord? best, GERecord second, FVector q, bool slowInput)
     {
@@ -787,8 +758,8 @@ public sealed partial class PhysicsDriver
             {
                 sb.NewZipP1 = second.P0;
                 sb.NewZipP2 = second.P1;
-                // bToLeft: V runs from the bar's end nearer the pawn (in XY) to the other end; true when V is not to
-                // the right of the facing ((Fwd x V).Z <= 0, game 0x10ad0c62).
+                // bToLeft: V runs from the bar's nearer end to the other. True when V is not to the right of the facing
+                // ((Fwd x V).Z <= 0, game 0x10ad0c62).
                 p.Rotation.GetAxes(out FVector fwd, out _, out _);
                 FVector loc = p.Location;
                 float d0 = (loc.X - second.P0.X) * (loc.X - second.P0.X) + (loc.Y - second.P0.Y) * (loc.Y - second.P0.Y);
@@ -810,7 +781,7 @@ public sealed partial class PhysicsDriver
         FVector zone = sb.m_PipeArmsZone;
         FVector q2 = ArmsZonePoint(p, zone);
         FVector cp = GEClosestPoint(second, q2, out FVector pn);
-        // The reach is horizontal; an end at or below Location.Z is the way down (game 0x10ad0d3f to 0x10ad0d8f).
+        // The reach is horizontal. An end at or below Location.Z is the way down (game 0x10ad0d3f to 0x10ad0d8f).
         float reach = (cp - q2).Size2D();
         bool goingDown = SvmMath.Min(second.P0.Z, second.P1.Z) <= p.Location.Z;
         bool ok;
@@ -839,9 +810,8 @@ public sealed partial class PhysicsDriver
     // ---- PHYS_OnLadder -------------------------------------------------------------------------------------
 
     /// <summary>
-    /// PHYS_OnLadder (APawn::physOnLadder): the horizontal hold to the ladder line facing it (1000 per call), then the
-    /// climb at Acceleration.Z, the stop on the nearest 64 uu rung (|Acceleration.Y| &gt; 10) or the slide
-    /// (|Acceleration.X| &gt; 10, with TopSynchro at each rung when slowing), and TopLadder when the hands pass the top.
+    /// The ladder: the horizontal hold, then the climb (Acceleration.Z), the stop on the nearest 64 uu rung
+    /// (|Acceleration.Y| &gt; 10) or the slide (|Acceleration.X| &gt; 10). TopLadder when the hands pass the top.
     /// </summary>
     [UcNative("APawn::physOnLadder", Exe = 0x10ad2a40, Editor = 0x1120b5d0)]
     [PortOf("eng:APawn::physOnLadder", Spec = "spec/native/physics-traversal.md#physonladderdt-13")]
@@ -862,7 +832,7 @@ public sealed partial class PhysicsDriver
         FVector q = ArmsZonePoint(p, zone);
         FVector c = ProjectOnLine(q, sb.ZipP1, sb.ZipP2);
         FVector n = sb.m_geoNormal;
-        // The flip test is horizontal: N is turned when (C - Location) . N in XY is above 0 (game 0x10ad2af1).
+        // The flip test is horizontal (game 0x10ad2af1).
         if ((c.X - p.Location.X) * n.X + (c.Y - p.Location.Y) * n.Y > 0f)
         {
             n = -n;
@@ -872,7 +842,7 @@ public sealed partial class PhysicsDriver
         FVector hold = target - p.Location;
         hold.Z = 0f;
         hold = Snap(hold, dt, out _);
-        // The hand height is the hold target's Z (before the horizontal cut) plus 2 (game 0x10ad2bff).
+        // The hand height is the hold target's Z plus 2 (game 0x10ad2bff).
         float hz = target.Z + K.Traversal.LadderHandHeight;
         FRotator face = Mask4((-n).Rotation());
         int newYaw = FixedTurn(p.Rotation.Yaw, face.Yaw, K.Traversal.HoldTurnRate);
@@ -882,14 +852,13 @@ public sealed partial class PhysicsDriver
             return;
         }
 
-        // The velocity is the move after the hold: the snap toward the GE does not show in it.
+        // Velocity leaves out the snap toward the GE.
         FVector start = p.Location;
 
         float bottom = SvmMath.Min(sb.ZipP1.Z, sb.ZipP2.Z);
         float top = SvmMath.Max(sb.ZipP1.Z, sb.ZipP2.Z);
         float h = p.Location.Z - bottom - K.Traversal.RungOffset;
-        // The rung index is truncated (the float to int helper rounds toward zero), so above the first rung off is
-        // the height over the rung below, 0 to 64.
+        // Truncated toward zero, so above the first rung off is the height over the rung below (0 to 64).
         float off = h - K.Traversal.RungSpacing * SvmMath.Trunc(h / K.Traversal.RungSpacing);
         FVector delta;
         if (SvmMath.Abs(p.Acceleration.Y) > K.Traversal.InputThreshold)
@@ -927,7 +896,7 @@ public sealed partial class PhysicsDriver
                 }
             }
 
-            // Only Velocity.Z is written; the move is the whole velocity (X and Y are last frame's, normally 0).
+            // Only Velocity.Z is written, but the whole velocity moves the pawn. X and Y are last frame's, normally 0.
             p.Velocity.Z = vz;
             delta = p.Velocity * dt;
         }
@@ -970,11 +939,8 @@ public sealed partial class PhysicsDriver
     // ---- PHYS_Linear (zip line) -----------------------------------------------------------------------------
 
     /// <summary>
-    /// PHYS_Linear, the zip line (APawn::physLinear): the hold under the cable (snap, facing along ZipP2 to ZipP1 at
-    /// 3000 per call; a blocked hold drop-attacks a pawn or raises NoGE), the speed along the cable (stopped against
-    /// the slope, eased down to GroundSpeed by 0.03 (GroundSpeed - s) above it, MycalcVelocity below), and the move; a
-    /// hit (the low end) raises NotifyHitWall. Velocity is the second move over dt: the hold snap is not part of it, so
-    /// the drop to the hang height after a grab moves the pawn without showing in Velocity.
+    /// The zip line: the hold under the cable, facing along ZipP2 to ZipP1, then the slide. A blocked hold drop-attacks
+    /// a pawn or raises NoGE. Velocity leaves out the hold snap, so the drop after a grab does not show.
     /// </summary>
     [UcNative("APawn::physLinear", Exe = 0x10acf860, Editor = 0x11208af0)]
     [PortOf("eng:APawn::physLinear", Spec = "spec/native/physics-traversal.md#physlineardt-7-zip-line-with-setzipspeed-and-unzipspeed")]
@@ -997,7 +963,7 @@ public sealed partial class PhysicsDriver
             zone.Z -= sb.DefaultCollisionHeight - sb.ZipHeight;
         }
 
-        // The speed-pose offset is already in zone. ToWorld here is the actor transform, without the mesh PrePivot.
+        // The speed-pose offset is already in zone. ToWorld is the actor transform, without the mesh PrePivot.
         FVector c = ProjectOnLine(ToWorld(p, zone), sb.ZipP1, sb.ZipP2);
         FVector down = (sb.ZipP1.Z <= sb.ZipP2.Z ? sb.ZipP1 - sb.ZipP2 : sb.ZipP2 - sb.ZipP1).SafeNormal();
         FVector cable = sb.ZipP1 - sb.ZipP2;
@@ -1066,10 +1032,7 @@ public sealed partial class PhysicsDriver
         }
     }
 
-    /// <summary>
-    /// ASBasePawn::SetZipSpeed: the zip speed pose, a (CrouchRadius, ZipHeight) cylinder that keeps the top of the
-    /// standing one (Location raised by H - ZipHeight, PrePivot lowered by it), bIsZipSpeed and zone configuration 2.
-    /// </summary>
+    /// <summary>The zip speed pose: a (CrouchRadius, ZipHeight) cylinder that keeps the top of the old one.</summary>
     [UcNative("ASBasePawn::SetZipSpeed", Editor = 0x111fbb80)]
     [PortOf("eng:ASBasePawn::SetZipSpeed", Spec = "spec/native/physics-traversal.md#physlineardt-7-zip-line-with-setzipspeed-and-unzipspeed")]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-traversal.md SetZipSpeed; ANSWERS-physics 18")]
@@ -1091,9 +1054,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// ASBasePawn::UnZipSpeed: back to the default cylinder, moving down by the height difference (FarMoveActor). A
-    /// successful real change restores PrePivot, clears bIsZipSpeed and sets zone configuration 0; a failure, or any
-    /// test, puts the zip cylinder and location back. Returns whether the move fits for a test, else bIsZipSpeed.
+    /// Back to the default cylinder. A failure or a test restores the zip cylinder and location. A test returns whether
+    /// the move fits. A real change returns the new bIsZipSpeed, so false means success.
     /// </summary>
     [UcNative("ASBasePawn::UnZipSpeed", Editor = 0x111fbcf0)]
     [PortOf("eng:ASBasePawn::UnZipSpeed", Spec = "spec/native/physics-traversal.md#physlineardt-7-zip-line-with-setzipspeed-and-unzipspeed")]
@@ -1139,12 +1101,7 @@ public sealed partial class PhysicsDriver
     [PortOf("nat:SBase.SBasePawn.CanUnZipSpeed", Spec = "spec/native/physics-traversal.md#physlineardt-7-zip-line-with-setzipspeed-and-unzipspeed")]
     public bool CanUnZipSpeed(Pawn Pawn) => UnZipSpeed(Pawn, bTest: true);
 
-    /// <summary>
-    /// ASBasePawn::SetColForPipe4: the legs-over cylinder on a hand-over-hand bar (stance 4). Once (bIsPipe4Decal),
-    /// not on a simulated proxy: the cylinder becomes (R, Pipe4Height) keeping its top (moved up by the height
-    /// change, a FarMoveActor test move that keeps the spot), PrePivot is the default lowered by Pipe4DecalCol, and the
-    /// zone configuration 3.
-    /// </summary>
+    /// <summary>The legs-over cylinder on a hand-over-hand bar (stance 4), with its top kept.</summary>
     [UcNative("ASBasePawn::SetColForPipe4", Editor = 0x111fc0e0)]
     [PortOf("eng:ASBasePawn::SetColForPipe4", Spec = "spec/native/ANSWERS-moveset.md#4-setcolforpipe4-setcolafterpipe4-cansetcolafterpipe4")]
     [Provenance(ProvenanceKind.Decoded, "ANSWERS-moveset.md 4: editor 0x111fc0e0")]
@@ -1171,11 +1128,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// ASBasePawn::SetColAfterPipe4: back from the legs-over cylinder to the default one, moved down by the height
-    /// change so the top stays. Without the legs-over cylinder (or with another height) it is already done (true); a
-    /// simulated proxy does nothing (false). A real change that fits restores PrePivot, clears bIsPipe4Decal and
-    /// sets zone configuration 0; a test, or a change that does not fit, puts the cylinder and the spot back. Returns
-    /// whether it fits for a test, else whether the legs-over cylinder is off.
+    /// From the legs-over cylinder back to the default one, top kept. A test, or a change that does not fit, restores
+    /// the cylinder and location. Returns whether it fits for a test, else whether the legs-over cylinder is off.
     /// </summary>
     [UcNative("ASBasePawn::SetColAfterPipe4", Editor = 0x111fbed0)]
     [PortOf("eng:ASBasePawn::SetColAfterPipe4", Spec = "spec/native/ANSWERS-moveset.md#4-setcolforpipe4-setcolafterpipe4-cansetcolafterpipe4")]
@@ -1220,9 +1174,8 @@ public sealed partial class PhysicsDriver
     // ---- PHYS_OnVerticalPlane (fence) -----------------------------------------------------------------------
 
     /// <summary>
-    /// PHYS_OnVerticalPlane, the fence (ASBasePawn::physOnVerticalPlane): climbing tests the fence top (FenceTop stops
-    /// the climb); the pawn moves only while CheckFence at the target finds a climbable face, held R + 2 off it and
-    /// facing it; a floor hit raises MyNotifyLanded.
+    /// The fence. The pawn moves only while CheckFence finds a climbable face at the target, held R + 2 off it.
+    /// FenceTop stops the climb. A floor hit raises MyNotifyLanded.
     /// </summary>
     [UcNative("ASBasePawn::physOnVerticalPlane", Exe = 0x10acf3e0, Editor = 0x11208670)]
     [PortOf("eng:ASBasePawn::physOnVerticalPlane", Spec = "spec/native/physics-traversal.md#physonverticalplanedt-8-fence")]
@@ -1266,8 +1219,7 @@ public sealed partial class PhysicsDriver
 
         if (CheckFence(p, out FVector n, out _, target, out FVector face) == 1)
         {
-            // The snap that keeps the pawn R + 2 off the face is measured from the target, so the move along the face
-            // is counted once.
+            // The snap to R + 2 off the face is measured from the target, so the move along the face counts once.
             float r = p.CollisionRadius;
             var s = new FVector(face.X + (r + K.Traversal.FenceGap) * n.X - target.X, face.Y + (r + K.Traversal.FenceGap) * n.Y - target.Y, 0f);
             if (s.Size2D() < K.Traversal.SnapTolerance)
@@ -1279,8 +1231,8 @@ public sealed partial class PhysicsDriver
             MoveActor(p, delta, (-n).Rotation(), out FCheckResult hit);
             if (!p.bDeleteMe && hit.bHit && s != default && (hit.Normal | n) > K.Traversal.FenceWallFacing)
             {
-                // A wall under the fence that sticks out in front of it holds the pawn off the face. The original's
-                // rounded body slides up its edge. This upright one climbs along it until it is over the wall.
+                // A wall under the fence that sticks out holds the pawn off the face. The original's rounded body
+                // slides up its edge. This upright one climbs along it until it is over the wall.
                 MoveActor(p, p.Acceleration * dt * (1f - hit.Time), (-n).Rotation(), out hit);
             }
 
@@ -1303,9 +1255,8 @@ public sealed partial class PhysicsDriver
     // ---- PHYS_Ledge ----------------------------------------------------------------------------------------
 
     /// <summary>
-    /// How far the hands still have to go along a ledge to hold it, on maps for a round climber. At a bend, and from a
-    /// pole at the end of a ledge (see <see cref="LedgeBesidePipe(Pawn, bool, out GERecord, out bool)"/>), he starts past
-    /// the end. The way goes on until he hangs a full hand inside it. A shimmy stops before that, so it never starts here.
+    /// How far the hands must still go to hold a ledge with a full hand inside it, for a round climber. A hold starts
+    /// past the end at a bend, or from a pole at a ledge's end. A shimmy stops before that.
     /// </summary>
     private static FVector IntoLedge(FVector hands, FVector a, FVector b)
     {
@@ -1319,10 +1270,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// PHYS_Ledge (APawn::physLedge): the hold on the hang target of TypeLedge (snap along the ledge normal and in
-    /// height, facing the wall at 3000 per call, TopSynchro when settled, NoGE when blocked), the shimmy along a NORMAL
-    /// ledge with the 36 uu end stop and the head room test, the "still on a ledge" check (NoGE), and the corners
-    /// (ChangeLedge), merges and the ledge-to-pipe chain (TopPipe).
+    /// The ledge: the hold on TypeLedge's hang target (TopSynchro when settled, NoGE when blocked). A NORMAL hang also
+    /// shimmies with a 36 uu end stop and a head room test, then goes on round corners, to merged ledges and to pipes.
     /// </summary>
     [UcNative("APawn::physLedge", Exe = 0x10ac9400, Editor = 0x11204870)]
     [PortOf("eng:APawn::physLedge", Spec = "spec/native/physics-traversal.md#physledgedt-9")]
@@ -1343,8 +1292,8 @@ public sealed partial class PhysicsDriver
         l.Z = 0f;
         if (l.IsZero())
         {
-            // No usable ledge remains. Detect states wait for TopSynchro and cannot recover from
-            // an empty segment on their own; use the same release path as an obstructed hold.
+            // Detect states wait for TopSynchro and cannot recover from an empty segment. Release as for a blocked
+            // hold.
             pc?.eventNoGE();
             return;
         }
@@ -1403,9 +1352,8 @@ public sealed partial class PhysicsDriver
         bool arrived = dlen <= step || dlen <= K.Traversal.SnapTolerance;
         FVector hold = arrived ? d : d.SafeNormal() * step;
 
-        // TopSynchro comes before the hold move, when the hold arrives and the yaw from the last call already faces
-        // the wall; NoGE follows a blocked hold move, so both can be raised in one call (editor 0x11204870). Once a
-        // detect state accepts TopSynchro and enters its climb, that climb ignores the NoGE of the same call.
+        // TopSynchro comes before the hold move and uses the yaw of the last call. NoGE follows a blocked hold move, so
+        // one call can raise both (editor 0x11204870). A climb that TopSynchro started ignores that NoGE.
         if (arrived && SameYaw(p.Rotation.Yaw, face))
         {
             pc?.eventTopSynchro();
@@ -1433,7 +1381,7 @@ public sealed partial class PhysicsDriver
             }
         }
 
-        // 5. Only the NORMAL hang shimmies; the other holds stop here whatever the events did.
+        // 5. Only the NORMAL hang shimmies. The other holds stop here whatever the events did.
         if (type != 0)
         {
             p.Velocity = default;
@@ -1445,20 +1393,19 @@ public sealed partial class PhysicsDriver
             return;
         }
 
-        // 6. Shimmy. OpenSCCT: on the way into a ledge the keys wait. Turning back there used to push his hands off the
-        // end, and he fell.
+        // 6. Shimmy. OpenSCCT: no input on the way into a ledge. Turning back there would push the hands off the end.
         if (!into.IsZero()) p.Acceleration = default;
         FVector push = p.Acceleration;
         FVector c1 = ProjectOnLine(q + p.Acceleration * dt, sb.ZipP1, sb.ZipP2);
         float e1 = EndDistance(c1, sb.ZipP1, sb.ZipP2);
-        // OpenSCCT: on a ledge too short to keep that far from both ends he hangs in the middle. He used to be pushed from
-        // one end to the other on every tick.
+        // OpenSCCT: on a ledge too short for both end stops, hang in the middle. Otherwise each tick pushes the pawn
+        // from one end to the other.
         float stop = GEs.RoundClimber
             ? SvmMath.Min(K.Traversal.LedgeEndStop, (sb.ZipP2 - sb.ZipP1).Size() * 0.5f)
             : K.Traversal.LedgeEndStop;
         if (e1 >= e0)
         {
-            // Past the end, the way "away from the end" leads off the ledge. IntoLedge draws him in there.
+            // Past the end, "away from the end" leads off the ledge. IntoLedge draws the pawn in there.
             if (e1 == e0 && e1 < stop && into.IsZero())
             {
                 FVector nearEnd = NearerEnd(c, sb.ZipP1, sb.ZipP2);
@@ -1528,15 +1475,15 @@ public sealed partial class PhysicsDriver
             }
         }
 
-        // 7. Still on a ledge. OpenSCCT: on a round climber's map the way from a pipe to the hang may be longer than
-        // the arms' search, so this waits until he hangs there.
+        // 7. Still on a ledge. OpenSCCT: a round climber's way from a pipe to the hang can be longer than the arms'
+        // search, so this waits for the hang.
         bool onTheWay = GEs.RoundClimber && !(arrived && SameYaw(p.Rotation.Yaw, face) && into.IsZero());
         if (IsControllingSide(p.Controller) && pc is not null && !onTheWay)
         {
             sb.m_CurrentArmsZone = sb.m_LedgeGrabArmsZone;
             sb.m_CurrentArmsRadius = sb.m_LedgeGrabArmsRadius;
             FindArmsGE(p, out GERecord? best, out GERecord? second);
-            // OpenSCCT: where a pipe or two more ledges meet a ledge's end, the held one can be the third nearest. He keeps it.
+            // OpenSCCT: where a pipe or two more ledges meet a ledge's end, the held one can be third nearest. Keep it.
             if (!ContainsHands(best, c1) && !ContainsHands(second, c1) && !(GEs.RoundClimber && InsideSegment(c1, sb.ZipP1, sb.ZipP2)))
             {
                 pc.eventNoGE();
@@ -1557,8 +1504,8 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// Head room for the shimmy of a round climber. The way from a pipe can end under something low (KIN01 GE9). He may
-    /// leave such a place when there is room a body's width further on.
+    /// Head room for a round climber's shimmy. The way from a pipe can end under something low (KIN01 GE9). The pawn
+    /// may leave such a place when there is room a body's radius further on.
     /// </summary>
     private bool RoundHeadRoom(Pawn p, FVector moved, FVector delta)
     {
@@ -1568,9 +1515,8 @@ public sealed partial class PhysicsDriver
 
     private static bool ContainsHands(GERecord? ge, FVector c) => ge is { Kind: GEKind.LG } && InsideSegment(c, ge.P0, ge.P1);
 
-    // A low waist ledge can put the authored hold below the floor (MoonD GE531). Keep the pawn's cylinder
-    // above its supporting floor while the grab finishes; otherwise the downward snap aborts the climb
-    // before AnimEnd and turns a jump into a short hop. The entry test uses the same raised hold for clearance.
+    // A low waist ledge can put the authored hold below the floor (MoonD GE531). Keep the cylinder above the floor, or
+    // the downward snap aborts the climb before AnimEnd. The entry test uses the same raised hold.
     private FVector WaistLedgeHoldTarget(Pawn pawn, FVector target)
     {
         FVector loc = pawn.Location;
@@ -1584,17 +1530,16 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// Room for a hanging climber on maps for a round climber (<see cref="GEIndex.RoundClimber"/>). OpenSCCT: pipes,
-    /// posts and frames stand out from these walls by more than the 4 the square body leaves. A round body of
-    /// <see cref="K.Traversal.RoundShimmyBody"/> passes them, as the original's does.
+    /// Room for a hanging round climber. OpenSCCT: pipes, posts and frames stand out by more than the 4 the square body
+    /// leaves. A round body passes them, as the original's does.
     /// </summary>
     private bool ShimmyRoom(Pawn p, FVector from, FVector to) =>
         Collision.RoundClear(p, from, to, K.Traversal.RoundShimmyBody, p.CollisionHeight - K.Traversal.RoundPipeLedgeRoom, K.Flags.Clearance, out _);
 
     /// <summary>
-    /// The ledge that goes on where this one ends, on maps for a round climber. OpenSCCT: the ledges of Double Agent's
-    /// maps meet within <see cref="K.Traversal.RoundLedgeJoin"/>, not within 2, and a corner often lies in the middle of
-    /// the next ledge. One that runs on lengthens the held ledge. At a bend he goes over to it. A corner is taken where the body has room behind it.
+    /// The ledge that goes on where this one ends, for a round climber. OpenSCCT: Double Agent's ledges meet within
+    /// <see cref="K.Traversal.RoundLedgeJoin"/>, not within 2, and a corner often lies in the middle of the next ledge.
+    /// One that runs on lengthens the held ledge. A bend switches to it. A corner needs room for the body behind it.
     /// </summary>
     private void RoundLedgeOn(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, FVector n, FVector right, float s)
     {
@@ -1627,7 +1572,7 @@ public sealed partial class PhysicsDriver
                 if (gap >= nearest || left < K.Traversal.RoundLedgeTurn || straight > K.Traversal.RoundLedgeCorner) continue;
                 if (straight < -K.Traversal.RoundLedgeCorner)
                 {
-                    // A bend, as on the bow of a ship: he goes on to the next ledge on the same side, and the hold turns him.
+                    // A bend, as on a ship's bow: go on to the next ledge on the same side. The hold turns the pawn.
                     var out1 = new FVector(-v.Y, v.X, 0f);
                     if ((out1 | n) < 0f) out1 = -out1;
                     FVector bend = on + v * (K.Traversal.LedgeEndStop + 1f) + out1 * sb.m_LedgeGrabArmsZone.X;
@@ -1638,7 +1583,7 @@ public sealed partial class PhysicsDriver
                 }
 
                 bool inner = (v | n) > 0f;
-                // The side of the next ledge he comes to: back toward the held one in an inner corner, else beyond it.
+                // The side of the next ledge to hang on: toward the held one in an inner corner, else beyond it.
                 var away = new FVector(-v.Y, v.X, 0f);
                 if ((away | u) > 0f != inner) away = -away;
                 FVector hang = on + v * (K.Traversal.LedgeEndStop + 1f) + away * sb.m_LedgeGrabArmsZone.X;
@@ -1661,7 +1606,7 @@ public sealed partial class PhysicsDriver
         sb.ZipP2 = onFar;
     }
 
-    /// <summary>The ledge comes within <see cref="K.Traversal.RoundLedgeJoin"/> of that end of the held one: where, and its line.</summary>
+    /// <summary>Whether a ledge comes within RoundLedgeJoin of the held one's end: where, and its line.</summary>
     private static bool Meets(GERecord ge, ISBasePawnPhysics sb, FVector end, out FVector line, out float length, out float at, out FVector on, out float gap)
     {
         line = (ge.P1 - ge.P0) with { Z = 0f };
@@ -1675,14 +1620,13 @@ public sealed partial class PhysicsDriver
         return gap <= K.Traversal.RoundLedgeJoin && SvmMath.Abs(on.Z - end.Z) <= K.Traversal.RoundLedgeJoin;
     }
 
-    /// <summary>The held ledge and the one that runs on from it, as one: on the line of the next, with the length of both.</summary>
+    /// <summary>The held ledge and the next as one: on the line of the next, with the length of both.</summary>
     private static (FVector End, FVector Far) Lengthened(GERecord ge, int k, FVector on, FVector v, FVector held) =>
         (on - v * (held with { Z = 0f }).Size(), k == 0 ? ge.P1 : ge.P0);
 
     /// <summary>
-    /// The server's side of a ledge that runs on (<see cref="RoundLedgeOn"/>). The owner names two points that are no ledge
-    /// of the map. They count when this pawn's held ledge and one of the map's give just that line, or when he holds it
-    /// already. The exact points are given back, since they arrive rounded.
+    /// Server: accepts a lengthened ledge (<see cref="RoundLedgeOn"/>), which is no ledge of the map, when this pawn
+    /// holds that line or can make it from its own ledge. Gives back the exact points, since they arrive rounded.
     /// </summary>
     public bool HeldOrLengthenedLedge(Pawn Pawn, ref FVector p1, ref FVector p2, float reach)
     {
@@ -1724,7 +1668,7 @@ public sealed partial class PhysicsDriver
         float s = input > 0f ? 1f : input < 0f ? -1f : 0f;
         if (GEs.RoundClimber && !push.IsZero() && e1 < e0 && (e1 < K.Traversal.LedgeCornerEnd || blocked && e1 < K.Traversal.RoundLedgeBlockedEnd))
         {
-            // The push before the end of the ledge stopped it, or a wall did that the next ledge runs along.
+            // The push stopped at the end of the ledge, or at a wall that the next ledge runs along.
             RoundLedgeOn(p, sb, pc, n, right, (push | right) > 0f ? 1f : -1f);
             return;
         }
@@ -1747,9 +1691,8 @@ public sealed partial class PhysicsDriver
             FVector v = otherFar - shared;
             v.Z = 0f;
             v = v.SafeNormal();
-            // The native orders the far ends relative to the wall normal before testing the turn
-            // (game 0x10ac9040, called at 0x10aca38b). Keeping the current ledge first on both sides
-            // reverses inside/outside for left turns and selects the wrong clip and clearance test.
+            // The native orders the far ends relative to the wall normal first (game 0x10ac9040, called at 0x10aca38b).
+            // Keeping the current ledge first would swap inside and outside for left turns.
             if ((u ^ n).Z > 0f)
             {
                 (u, v) = (v, u);
@@ -1771,8 +1714,7 @@ public sealed partial class PhysicsDriver
             int type = (cross < 0f ? 0 : 2) + (s < 0f ? 1 : 0);
             if (type >= 2)
             {
-                // Room to swing round: 75 on along the ledge the way the pawn shimmies (its right axis, reversed
-                // for type 3), then 75 back toward the wall.
+                // Room to swing round: 75 on along the ledge, then 75 toward the wall. Type 3 goes left.
                 FVector along = type == 3 ? -right : right;
                 along.Z = 0f;
 
@@ -1804,20 +1746,20 @@ public sealed partial class PhysicsDriver
         if (SvmMath.Abs(off | fwd) <= K.Traversal.LedgePipeForward && onPipe.Z >= lowZ && onPipe.Z <= highZ &&
             SvmMath.Abs(off | right) <= K.Traversal.LedgePipeSide)
         {
-            // OpenSCCT: a round climber who has just come round a pipe hangs close beside it. It is behind him then.
+            // OpenSCCT: after coming round a pipe, a round climber hangs close beside it. It is behind them then.
             if (GEs.RoundClimber && ((off | right) * s <= 0f || BehindTheLedge(onPipe))) return;
             (FVector, FVector, FVector) held = (sb.m_geoNormal, sb.ZipP1, sb.ZipP2);
-            // A round climber comes to the pipe on the ledge's side, which need not be the one the map names.
+            // A round climber reaches the pipe on the ledge's side, which need not be the one the map names.
             sb.m_geoNormal = GEs.RoundClimber ? n : (pipe.Points[2] - pipe.P0).SafeNormal();
             sb.ZipP1 = pipe.P0;
             sb.ZipP2 = pipe.P1;
             pc.eventTopPipe(s < 0f);
 
-            // While he still arrives nobody takes the event. Without his ledge he would fall.
+            // Nobody takes the event while the pawn still arrives. Without its ledge it would fall.
             if (GEs.RoundClimber && p.Physics == EPhysics.PHYS_Ledge && !p.bDeleteMe) (sb.m_geoNormal, sb.ZipP1, sb.ZipP2) = held;
         }
 
-        // A pipe on the far side of a free beam (BLKG1 GE210). The beam would pin him to it. He goes on past it.
+        // A pipe on the far side of a free beam (BLKG1 GE210). The beam would pin the climber to it, so go past it.
         bool BehindTheLedge(FVector at)
         {
             FVector way = right * s;
@@ -1831,7 +1773,7 @@ public sealed partial class PhysicsDriver
         ((Near(ge.P0, sb.ZipP1, K.GE.ConnectTolerance) && Near(ge.P1, sb.ZipP2, K.GE.ConnectTolerance)) ||
          (Near(ge.P0, sb.ZipP2, K.GE.ConnectTolerance) && Near(ge.P1, sb.ZipP1, K.GE.ConnectTolerance)));
 
-    /// <summary>The end the current ledge (a-b) shares with <paramref name="other"/> within 2 uu, and the far ends of both.</summary>
+    /// <summary>The end that both ledges share within 2 uu, and the far end of each.</summary>
     private static bool SharedEnd(FVector a, FVector b, GERecord other, out FVector shared, out FVector curFar, out FVector otherFar)
     {
         float tol = K.Traversal.LedgeSharedEnd;
