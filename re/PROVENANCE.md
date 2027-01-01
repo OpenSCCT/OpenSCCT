@@ -54,7 +54,8 @@ text that looks like decompiled code or disassembly. Media is allowed in the des
 fixture and original-art folders. Other reviewed assets must match the exact paths, sizes
 and hashes in [asset-provenance.json](../tools/ci/asset-provenance.json). That manifest also
 records the required credits. The usual 5 MB limit has a 64 MB exception for these approved
-art files. See [the guard](../tools/ci/no_game_data.py) for the complete checks.
+art files. One program file is allowed, by its exact path and hash: the launcher's
+[film decoder](../src/OpenScct.Launcher.UI/Film/native/README.md). See [the guard](../tools/ci/no_game_data.py) for the complete checks.
 
 Hand-written samples for decompiler tests may hold UnrealScript or C that trips the text checks.
 Such a file can carry a comment line, near the top, that holds only the marker
