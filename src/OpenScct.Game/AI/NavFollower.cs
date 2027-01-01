@@ -1362,377 +1362,414 @@ public sealed partial class NavFollower
             }
         }
 
-        switch (_phase)
+        return _phase switch
         {
-            case TPhase.Approach:
+            TPhase.Approach => ApproachLink(pawn, now, viewYaw, step, link, cmd),
+            TPhase.Face => FaceLink(pawn, now, viewYaw, step, link, cmd),
+            TPhase.Press => PressOn(pawn, now, step, link, cmd),
+            TPhase.Settle => SettleAndJump(pawn, now, step, link, cmd),
+            TPhase.RunUp => RunUpAndJump(pawn, now, step, link, cmd),
+            TPhase.Air => InTheAir(pawn, now, step, link, cmd),
+            TPhase.Hang => Hang(pawn, now, step, link, cmd),
+            TPhase.Climb => Climb(pawn, now, step, link, cmd),
+            TPhase.Bar => AlongTheBar(pawn, now, step, link, cmd),
+            TPhase.Ride => Ride(pawn, now, step, link, cmd),
+            _ => cmd,
+        };
+    }
+
+    /// <summary>Walks to the spot the link starts from.</summary>
+    private NavCommand ApproachLink(SBasePawn pawn, float now, int viewYaw, NavStep step, NavLink link, NavCommand cmd)
+    {
+        FVector at = pawn.Location;
+        // Under a bar go behind the jump spot first, then walk in along the bar. The move along the bar follows
+        // the body's direction, not the view.
+        FVector spot = link.Start;
+        if (link.Kind is NavEdgeKind.HandOverHand or NavEdgeKind.BarToZip && !_lined)
+        {
+            spot = link.Start - YawVector(link.Yaw) * AiK.HohRunIn;
+            if (Horizontal(spot - at) < 14f)
             {
-                // Under a bar go behind the jump spot first, then walk in along the bar. The move along the bar follows
-                // the body's direction, not the view.
-                FVector spot = link.Start;
-                if (link.Kind is NavEdgeKind.HandOverHand or NavEdgeKind.BarToZip && !_lined)
-                {
-                    spot = link.Start - YawVector(link.Yaw) * AiK.HohRunIn;
-                    if (Horizontal(spot - at) < 14f)
-                    {
-                        _lined = true;
-                        spot = link.Start;
-                    }
-                }
-
-                float d = Horizontal(spot - at);
-                if (link.Kind is NavEdgeKind.HandOverHand or NavEdgeKind.BarToZip && _lined && d > 8f)
-                {
-                    cmd.Yaw = YawTo(at, spot);
-                    cmd.Tolerance = 2500;
-                    cmd.Keys.BT_Up = 1;
-                    if (now - _phaseAt > 10f)
-                    {
-                        return Fail(pawn, link, step);
-                    }
-
-                    return cmd;
-                }
-
-                // Something keeps the pawn just short of the spot (a rail, a post): start from here.
-                bool near = d < 26f && now - _phaseAt > 0.8f && Speed(pawn) < 8f && YawError(viewYaw, YawTo(at, spot)) < 2500;
-                if (d > 12f && !near)
-                {
-                    // Close in slowly and only when facing the spot, to avoid overshooting.
-                    cmd.Yaw = YawTo(at, spot);
-                    cmd.Tolerance = d > 120f ? 6000 : 2500;
-                    cmd.Keys.BT_Up = (byte)(d > 40f || Speed(pawn) < 120f ? 1 : 0);
-                    cmd.Keys.FastSpeed = d > 100f;
-                    if (now - _phaseAt > 8f || Halted(pawn, now, paused: false))
-                    {
-                        return Fail(pawn, link, step);
-                    }
-
-                    return cmd;
-                }
-
-                Enter(TPhase.Face, now);
-                goto case TPhase.Face;
+                _lined = true;
+                spot = link.Start;
             }
-
-            case TPhase.Face:
-                cmd.Yaw = link.Yaw;
-
-                // A stance change blocks the zip line grab for 2 s (m_LastSpecialMoveTime,
-                // docs/spikes/R4-traversal.md).
-                bool cooling = link.Kind == NavEdgeKind.ZipLine && pawn.Controller is SPlayerController spc &&
-                    now - spc.m_LastSpecialMoveTime < 2.1f;
-                if (pawn.bIsCrouched || YawError(viewYaw, link.Yaw) > 300 || !Still(pawn) || cooling)
-                {
-                    if (now - _phaseAt > 4.5f)
-                    {
-                        return Fail(pawn, link, step);
-                    }
-
-                    return cmd;
-                }
-
-                Enter(link.Kind switch
-                {
-                    NavEdgeKind.ZipLine => TPhase.RunUp,
-                    NavEdgeKind.HandOverHand or NavEdgeKind.BarToZip => TPhase.Settle,
-                    _ => TPhase.Press,
-                }, now);
-                _slowSince = -1f;
-                return cmd;
-
-            case TPhase.Press:
-                cmd.Yaw = link.Yaw;
-                if (CarriedUp(pawn, link)) return Done(pawn, link, step);
-                cmd.Keys.BT_Up = 1;
-                cmd.Keys.FastSpeed = true;
-                if (link.Kind is NavEdgeKind.PipeClimb or NavEdgeKind.LadderUp or NavEdgeKind.LadderDown or NavEdgeKind.FenceClimb or
-                    NavEdgeKind.PipeToBar or NavEdgeKind.PipeToBarToZip)
-                {
-                    // Walk into a pipe or ladder (the arms zone grabs it), off the top toward a ladder (the feet zone
-                    // hangs on), or run into a fence (the wall hit grabs it).
-                    if (link.Kind == NavEdgeKind.LadderDown)
-                    {
-                        cmd.Keys.FastSpeed = false;
-                    }
-
-                    bool on = link.Kind switch
-                    {
-                        NavEdgeKind.PipeClimb or NavEdgeKind.PipeToBar or NavEdgeKind.PipeToBarToZip =>
-                            pawn.Physics == EPhysics.PHYS_OnPipe || InState(pawn, "s_GrabPipe"),
-                        NavEdgeKind.LadderUp => pawn.Physics == EPhysics.PHYS_OnLadder || InState(pawn, "s_GrabLadder"),
-                        NavEdgeKind.FenceClimb => pawn.Physics == EPhysics.PHYS_OnVerticalPlane || InState(pawn, "GrabFence") ||
-                            InState(pawn, "OnFence"),
-                        _ => pawn.Physics is not (EPhysics.PHYS_Walking or EPhysics.PHYS_Falling),
-                    };
-                    if (on)
-                    {
-                        Enter(TPhase.Climb, now);
-                    }
-                    else if (now - _phaseAt > 3f || (link.Kind == NavEdgeKind.LadderDown && pawn.Physics == EPhysics.PHYS_Falling))
-                    {
-                        return Fail(pawn, link, step);
-                    }
-
-                    return cmd;
-                }
-
-                // At a ledge run to the wall until blocked, then let go so the jump starts from a stop.
-                if (Speed(pawn) < 20f && now - _phaseAt > 0.2f)
-                {
-                    _slowSince = _slowSince < 0f ? now : _slowSince;
-                }
-                else
-                {
-                    _slowSince = -1f;
-                }
-
-                if ((_slowSince >= 0f && now - _slowSince > 0.1f) || now - _phaseAt > 1.2f)
-                {
-                    Enter(TPhase.Settle, now);
-                    cmd.Keys.BT_Up = 0;
-                }
-
-                return cmd;
-
-            case TPhase.Settle:
-                cmd.Yaw = link.Yaw;
-                if (CarriedUp(pawn, link)) return Done(pawn, link, step);
-                if (now - _phaseAt < 0.25f || !Still(pawn))
-                {
-                    if (now - _phaseAt > 2f)
-                    {
-                        return Fail(pawn, link, step);
-                    }
-
-                    return cmd;
-                }
-
-                cmd.Keys.Press(AiCommand.Jump);
-                Enter(TPhase.Air, now);
-                if (link.Kind is NavEdgeKind.BarrierHop or NavEdgeKind.HopUp) cmd.Keys.BT_Up = 1;
-                return cmd;
-
-            case TPhase.RunUp:
-                // The line slopes down ahead, so the jump carries the pawn to where the hands reach it.
-                cmd.Yaw = link.Yaw;
-                cmd.Keys.BT_Up = 1;
-                cmd.Keys.FastSpeed = true;
-                if (now - _phaseAt < 0.2f || Speed(pawn) < 150f && now - _phaseAt < 0.5f)
-                {
-                    return cmd;
-                }
-
-                cmd.Keys.Press(AiCommand.Jump);
-                Enter(TPhase.Air, now);
-                return cmd;
-
-            case TPhase.Air:
-                cmd.Tolerance = 65536;
-                if (link.Kind == NavEdgeKind.BarrierHop)
-                {
-                    _crossed |= pawn.Controller?.IsInState("s_BarrierJump") == true;
-                    if (pawn.Physics == EPhysics.PHYS_Walking && now - _phaseAt > 0.4f)
-                        return _crossed && ((at - link.Start) | YawVector(link.Yaw)) > 100f
-                            ? Done(pawn, link, step) : Fail(pawn, link, step);
-                    if (now - _phaseAt > 6f) return Fail(pawn, link, step);
-                    return cmd;
-                }
-                if (link.Kind == NavEdgeKind.HopUp)
-                {
-                    return HopUp(pawn, now, step, link, cmd);
-                }
-
-                if (pawn.Physics == EPhysics.PHYS_OnPipeH || InState(pawn, "s_GrabPipH"))
-                {
-                    Enter(TPhase.Bar, now);
-                    _slowSince = -1f;
-                    return cmd;
-                }
-
-                if (pawn.Physics == EPhysics.PHYS_Ledge)
-                {
-                    Enter(TPhase.Hang, now);
-                    goto case TPhase.Hang;
-                }
-
-                if (pawn.Physics == EPhysics.PHYS_Linear)
-                {
-                    Enter(TPhase.Ride, now);
-                    return cmd;
-                }
-
-                if (link.Kind == NavEdgeKind.ZipLine)
-                {
-                    cmd.Keys.BT_Up = 1;
-                    cmd.Keys.FastSpeed = true;
-                }
-
-                if (now - _phaseAt > 0.4f && pawn.Physics == EPhysics.PHYS_Walking)
-                {
-                    // Missed: try once more from the start spot.
-                    if (++_tries > 1)
-                    {
-                        return Fail(pawn, link, step);
-                    }
-
-                    _lined = false;
-                    Enter(TPhase.Approach, now);
-                }
-                else if (now - _phaseAt > 3f)
-                {
-                    return Fail(pawn, link, step);
-                }
-
-                return cmd;
-
-            case TPhase.Hang:
-                cmd.Tolerance = 65536;
-                cmd.Keys.BT_Up = 1;
-                cmd.Keys.FastSpeed = true;
-                if (pawn.Physics == EPhysics.PHYS_Walking && now - _phaseAt > 0.3f)
-                {
-                    return Done(pawn, link, step);
-                }
-
-                if ((now - _phaseAt > 0.75f && pawn.Controller is SPlayerController pc &&
-                     pc.IsInState(MovementStateNames.OnLedge) && pc.TestTopLedge(false) == 0) || now - _phaseAt > 5f)
-                {
-                    // OnLedge lets go on backward input. The crouch latch alone is not reliable.
-                    cmd.Keys.BT_Up = 0;
-                    cmd.Keys.BT_Down = 1;
-                    return Fail(pawn, link, step, cmd);
-                }
-
-                return cmd;
-
-            case TPhase.Climb:
-            {
-                cmd.Tolerance = 65536;
-                cmd.Keys.FastSpeed = true;
-                if (link.Kind is NavEdgeKind.PipeToBar or NavEdgeKind.PipeToBarToZip &&
-                    (pawn.Physics == EPhysics.PHYS_OnPipeH || InState(pawn, "s_Tr_PipeV2H")))
-                {
-                    Enter(TPhase.Bar, now);
-                    _slowSince = -1f;
-                    return cmd;
-                }
-
-                // Up a pipe or ladder, down a ladder from its top, or over a fence and down the far side. Backward
-                // climbs down until the feet land.
-                bool down = link.Kind == NavEdgeKind.LadderDown;
-                if (link.Kind == NavEdgeKind.FenceClimb)
-                {
-                    FVector mid = (link.Start + link.End) * 0.5f;
-                    FVector face = YawVector(link.Yaw);
-                    _crossed |= ((at.X - mid.X) * face.X) + ((at.Y - mid.Y) * face.Y) > 0f;
-                    down = _crossed;
-                }
-
-                if (down)
-                {
-                    cmd.Keys.BT_Down = 1;
-                }
-                else
-                {
-                    cmd.Keys.BT_Up = 1;
-                }
-
-                float t = now - _phaseAt;
-                if (pawn.Physics == EPhysics.PHYS_Walking && t > 0.5f)
-                {
-                    if (link.Kind is NavEdgeKind.PipeToBar or NavEdgeKind.PipeToBarToZip)
-                        return Fail(pawn, link, step);
-                    return Done(pawn, link, step);
-                }
-
-                float speed = link.Kind switch
-                {
-                    NavEdgeKind.PipeClimb or NavEdgeKind.PipeToBar or NavEdgeKind.PipeToBarToZip => AiK.PipeClimbSpeed,
-                    NavEdgeKind.FenceClimb => AiK.FenceSpeed * 0.5f,
-                    _ => AiK.LadderSpeed,
-                };
-                if (t > link.Height / speed + 8f)
-                {
-                    return Fail(pawn, link, step);
-                }
-
-                return cmd;
-            }
-
-            case TPhase.Bar:
-            {
-                // Hold forward to the far end, then let go with crouch.
-                cmd.Tolerance = 65536;
-                bool chain = link.Kind is NavEdgeKind.PipeToBar or NavEdgeKind.BarToZip or NavEdgeKind.PipeToBarToZip;
-                bool zipNext = link.Kind is NavEdgeKind.BarToZip or NavEdgeKind.PipeToBarToZip;
-                if (chain) cmd.Yaw = link.TravelYaw;
-                if (zipNext && pawn.Physics == EPhysics.PHYS_Linear)
-                {
-                    Enter(TPhase.Ride, now);
-                    return cmd;
-                }
-                float t = now - _phaseAt;
-                bool atEnd = Horizontal(at - (chain ? link.Transfer : link.End)) < 24f;
-                _crossed |= atEnd;
-                if (pawn.Physics == EPhysics.PHYS_OnPipeH && InState(pawn, "s_OnPipeH") && Speed(pawn) < 10f && t > 0.8f)
-                {
-                    _slowSince = _slowSince < 0f ? now : _slowSince;
-                }
-                else
-                {
-                    _slowSince = -1f;
-                }
-
-                if (pawn.Physics is EPhysics.PHYS_OnPipeH or EPhysics.PHYS_RootMotion || InState(pawn, "s_GrabPipH") || InState(pawn, "s_OnPipeH"))
-                {
-                    if (!zipNext && (atEnd || (_slowSince >= 0f && now - _slowSince > 0.4f)))
-                    {
-                        cmd.Keys.bCrouch = 1;
-                    }
-                    else
-                    {
-                        cmd.Keys.BT_Up = 1;
-                    }
-                }
-                else if (pawn.Physics == EPhysics.PHYS_Walking && t > 0.5f)
-                {
-                    if (chain && (zipNext || !_crossed)) return Fail(pawn, link, step);
-                    return Done(pawn, link, step);
-                }
-
-                if (t > (link.Start - (chain ? link.Transfer : link.End)).Size() / AiK.HohSpeed + 8f)
-                {
-                    cmd.Keys.bCrouch = 1;
-                    return Fail(pawn, link, step, cmd);
-                }
-
-                return cmd;
-            }
-
-            case TPhase.Ride:
-                cmd.Tolerance = 65536;
-                if (pawn.Physics == EPhysics.PHYS_Ledge)
-                {
-                    // A ride that ends over a ledge catches it (zip line 29): climb it.
-                    Enter(TPhase.Hang, now);
-                    cmd.Keys.BT_Up = 1;
-                    return cmd;
-                }
-
-                if (pawn.Physics == EPhysics.PHYS_Walking && now - _phaseAt > 0.5f)
-                {
-                    return Done(pawn, link, step);
-                }
-
-                if (now - _phaseAt > (link.Start - link.End).Size() / 250f + 8f)
-                {
-                    return Fail(pawn, link, step);
-                }
-
-                return cmd;
         }
 
-        _ = feet;
+        float d = Horizontal(spot - at);
+        if (link.Kind is NavEdgeKind.HandOverHand or NavEdgeKind.BarToZip && _lined && d > 8f)
+        {
+            cmd.Yaw = YawTo(at, spot);
+            cmd.Tolerance = 2500;
+            cmd.Keys.BT_Up = 1;
+            if (now - _phaseAt > 10f)
+            {
+                return Fail(pawn, link, step);
+            }
+
+            return cmd;
+        }
+
+        // Something keeps the pawn just short of the spot (a rail, a post): start from here.
+        bool near = d < 26f && now - _phaseAt > 0.8f && Speed(pawn) < 8f && YawError(viewYaw, YawTo(at, spot)) < 2500;
+        if (d > 12f && !near)
+        {
+            // Close in slowly and only when facing the spot, to avoid overshooting.
+            cmd.Yaw = YawTo(at, spot);
+            cmd.Tolerance = d > 120f ? 6000 : 2500;
+            cmd.Keys.BT_Up = (byte)(d > 40f || Speed(pawn) < 120f ? 1 : 0);
+            cmd.Keys.FastSpeed = d > 100f;
+            if (now - _phaseAt > 8f || Halted(pawn, now, paused: false))
+            {
+                return Fail(pawn, link, step);
+            }
+
+            return cmd;
+        }
+
+        Enter(TPhase.Face, now);
+        return FaceLink(pawn, now, viewYaw, step, link, cmd);
+    }
+
+    /// <summary>Stands still at the start and turns to the link.</summary>
+    private NavCommand FaceLink(SBasePawn pawn, float now, int viewYaw, NavStep step, NavLink link, NavCommand cmd)
+    {
+        cmd.Yaw = link.Yaw;
+
+        // A stance change blocks the zip line grab for 2 s (m_LastSpecialMoveTime,
+        // docs/spikes/R4-traversal.md).
+        bool cooling = link.Kind == NavEdgeKind.ZipLine && pawn.Controller is SPlayerController spc &&
+            now - spc.m_LastSpecialMoveTime < 2.1f;
+        if (pawn.bIsCrouched || YawError(viewYaw, link.Yaw) > 300 || !Still(pawn) || cooling)
+        {
+            if (now - _phaseAt > 4.5f)
+            {
+                return Fail(pawn, link, step);
+            }
+
+            return cmd;
+        }
+
+        Enter(link.Kind switch
+        {
+            NavEdgeKind.ZipLine => TPhase.RunUp,
+            NavEdgeKind.HandOverHand or NavEdgeKind.BarToZip => TPhase.Settle,
+            _ => TPhase.Press,
+        }, now);
+        _slowSince = -1f;
+        return cmd;
+    }
+
+    /// <summary>Walks into the pipe, ladder or fence, or up to the ledge.</summary>
+    private NavCommand PressOn(SBasePawn pawn, float now, NavStep step, NavLink link, NavCommand cmd)
+    {
+        cmd.Yaw = link.Yaw;
+        if (CarriedUp(pawn, link)) return Done(pawn, link, step);
+        cmd.Keys.BT_Up = 1;
+        cmd.Keys.FastSpeed = true;
+        if (link.Kind is NavEdgeKind.PipeClimb or NavEdgeKind.LadderUp or NavEdgeKind.LadderDown or NavEdgeKind.FenceClimb or
+            NavEdgeKind.PipeToBar or NavEdgeKind.PipeToBarToZip)
+        {
+            // Walk into a pipe or ladder (the arms zone grabs it), off the top toward a ladder (the feet zone
+            // hangs on), or run into a fence (the wall hit grabs it).
+            if (link.Kind == NavEdgeKind.LadderDown)
+            {
+                cmd.Keys.FastSpeed = false;
+            }
+
+            bool on = link.Kind switch
+            {
+                NavEdgeKind.PipeClimb or NavEdgeKind.PipeToBar or NavEdgeKind.PipeToBarToZip =>
+                    pawn.Physics == EPhysics.PHYS_OnPipe || InState(pawn, "s_GrabPipe"),
+                NavEdgeKind.LadderUp => pawn.Physics == EPhysics.PHYS_OnLadder || InState(pawn, "s_GrabLadder"),
+                NavEdgeKind.FenceClimb => pawn.Physics == EPhysics.PHYS_OnVerticalPlane || InState(pawn, "GrabFence") ||
+                    InState(pawn, "OnFence"),
+                _ => pawn.Physics is not (EPhysics.PHYS_Walking or EPhysics.PHYS_Falling),
+            };
+            if (on)
+            {
+                Enter(TPhase.Climb, now);
+            }
+            else if (now - _phaseAt > 3f || (link.Kind == NavEdgeKind.LadderDown && pawn.Physics == EPhysics.PHYS_Falling))
+            {
+                return Fail(pawn, link, step);
+            }
+
+            return cmd;
+        }
+
+        // At a ledge run to the wall until blocked, then let go so the jump starts from a stop.
+        if (Speed(pawn) < 20f && now - _phaseAt > 0.2f)
+        {
+            _slowSince = _slowSince < 0f ? now : _slowSince;
+        }
+        else
+        {
+            _slowSince = -1f;
+        }
+
+        if ((_slowSince >= 0f && now - _slowSince > 0.1f) || now - _phaseAt > 1.2f)
+        {
+            Enter(TPhase.Settle, now);
+            cmd.Keys.BT_Up = 0;
+        }
+
+        return cmd;
+    }
+
+    /// <summary>Waits for a standstill, then jumps.</summary>
+    private NavCommand SettleAndJump(SBasePawn pawn, float now, NavStep step, NavLink link, NavCommand cmd)
+    {
+        cmd.Yaw = link.Yaw;
+        if (CarriedUp(pawn, link)) return Done(pawn, link, step);
+        if (now - _phaseAt < 0.25f || !Still(pawn))
+        {
+            if (now - _phaseAt > 2f)
+            {
+                return Fail(pawn, link, step);
+            }
+
+            return cmd;
+        }
+
+        cmd.Keys.Press(AiCommand.Jump);
+        Enter(TPhase.Air, now);
+        if (link.Kind is NavEdgeKind.BarrierHop or NavEdgeKind.HopUp) cmd.Keys.BT_Up = 1;
+        return cmd;
+    }
+
+    /// <summary>Runs at the zip line, then jumps.</summary>
+    private NavCommand RunUpAndJump(SBasePawn pawn, float now, NavStep step, NavLink link, NavCommand cmd)
+    {
+        // The line slopes down ahead, so the jump carries the pawn to where the hands reach it.
+        cmd.Yaw = link.Yaw;
+        cmd.Keys.BT_Up = 1;
+        cmd.Keys.FastSpeed = true;
+        if (now - _phaseAt < 0.2f || Speed(pawn) < 150f && now - _phaseAt < 0.5f)
+        {
+            return cmd;
+        }
+
+        cmd.Keys.Press(AiCommand.Jump);
+        Enter(TPhase.Air, now);
+        return cmd;
+    }
+
+    /// <summary>In the air: waits for what the hands catch.</summary>
+    private NavCommand InTheAir(SBasePawn pawn, float now, NavStep step, NavLink link, NavCommand cmd)
+    {
+        FVector at = pawn.Location;
+        cmd.Tolerance = 65536;
+        if (link.Kind == NavEdgeKind.BarrierHop)
+        {
+            _crossed |= pawn.Controller?.IsInState("s_BarrierJump") == true;
+            if (pawn.Physics == EPhysics.PHYS_Walking && now - _phaseAt > 0.4f)
+                return _crossed && ((at - link.Start) | YawVector(link.Yaw)) > 100f
+                    ? Done(pawn, link, step) : Fail(pawn, link, step);
+            if (now - _phaseAt > 6f) return Fail(pawn, link, step);
+            return cmd;
+        }
+        if (link.Kind == NavEdgeKind.HopUp)
+        {
+            return HopUp(pawn, now, step, link, cmd);
+        }
+
+        if (pawn.Physics == EPhysics.PHYS_OnPipeH || InState(pawn, "s_GrabPipH"))
+        {
+            Enter(TPhase.Bar, now);
+            _slowSince = -1f;
+            return cmd;
+        }
+
+        if (pawn.Physics == EPhysics.PHYS_Ledge)
+        {
+            Enter(TPhase.Hang, now);
+            return Hang(pawn, now, step, link, cmd);
+        }
+
+        if (pawn.Physics == EPhysics.PHYS_Linear)
+        {
+            Enter(TPhase.Ride, now);
+            return cmd;
+        }
+
+        if (link.Kind == NavEdgeKind.ZipLine)
+        {
+            cmd.Keys.BT_Up = 1;
+            cmd.Keys.FastSpeed = true;
+        }
+
+        if (now - _phaseAt > 0.4f && pawn.Physics == EPhysics.PHYS_Walking)
+        {
+            // Missed: try once more from the start spot.
+            if (++_tries > 1)
+            {
+                return Fail(pawn, link, step);
+            }
+
+            _lined = false;
+            Enter(TPhase.Approach, now);
+        }
+        else if (now - _phaseAt > 3f)
+        {
+            return Fail(pawn, link, step);
+        }
+
+        return cmd;
+    }
+
+    /// <summary>Hangs on a ledge and climbs up.</summary>
+    private NavCommand Hang(SBasePawn pawn, float now, NavStep step, NavLink link, NavCommand cmd)
+    {
+        cmd.Tolerance = 65536;
+        cmd.Keys.BT_Up = 1;
+        cmd.Keys.FastSpeed = true;
+        if (pawn.Physics == EPhysics.PHYS_Walking && now - _phaseAt > 0.3f)
+        {
+            return Done(pawn, link, step);
+        }
+
+        if ((now - _phaseAt > 0.75f && pawn.Controller is SPlayerController pc &&
+             pc.IsInState(MovementStateNames.OnLedge) && pc.TestTopLedge(false) == 0) || now - _phaseAt > 5f)
+        {
+            // OnLedge lets go on backward input. The crouch latch alone is not reliable.
+            cmd.Keys.BT_Up = 0;
+            cmd.Keys.BT_Down = 1;
+            return Fail(pawn, link, step, cmd);
+        }
+
+        return cmd;
+    }
+
+    /// <summary>On a pipe, ladder or fence.</summary>
+    private NavCommand Climb(SBasePawn pawn, float now, NavStep step, NavLink link, NavCommand cmd)
+    {
+        FVector at = pawn.Location;
+        cmd.Tolerance = 65536;
+        cmd.Keys.FastSpeed = true;
+        if (link.Kind is NavEdgeKind.PipeToBar or NavEdgeKind.PipeToBarToZip &&
+            (pawn.Physics == EPhysics.PHYS_OnPipeH || InState(pawn, "s_Tr_PipeV2H")))
+        {
+            Enter(TPhase.Bar, now);
+            _slowSince = -1f;
+            return cmd;
+        }
+
+        // Up a pipe or ladder, down a ladder from its top, or over a fence and down the far side. Backward
+        // climbs down until the feet land.
+        bool down = link.Kind == NavEdgeKind.LadderDown;
+        if (link.Kind == NavEdgeKind.FenceClimb)
+        {
+            FVector mid = (link.Start + link.End) * 0.5f;
+            FVector face = YawVector(link.Yaw);
+            _crossed |= ((at.X - mid.X) * face.X) + ((at.Y - mid.Y) * face.Y) > 0f;
+            down = _crossed;
+        }
+
+        if (down)
+        {
+            cmd.Keys.BT_Down = 1;
+        }
+        else
+        {
+            cmd.Keys.BT_Up = 1;
+        }
+
+        float t = now - _phaseAt;
+        if (pawn.Physics == EPhysics.PHYS_Walking && t > 0.5f)
+        {
+            if (link.Kind is NavEdgeKind.PipeToBar or NavEdgeKind.PipeToBarToZip)
+                return Fail(pawn, link, step);
+            return Done(pawn, link, step);
+        }
+
+        float speed = link.Kind switch
+        {
+            NavEdgeKind.PipeClimb or NavEdgeKind.PipeToBar or NavEdgeKind.PipeToBarToZip => AiK.PipeClimbSpeed,
+            NavEdgeKind.FenceClimb => AiK.FenceSpeed * 0.5f,
+            _ => AiK.LadderSpeed,
+        };
+        if (t > link.Height / speed + 8f)
+        {
+            return Fail(pawn, link, step);
+        }
+
+        return cmd;
+    }
+
+    /// <summary>Hand over hand along a bar.</summary>
+    private NavCommand AlongTheBar(SBasePawn pawn, float now, NavStep step, NavLink link, NavCommand cmd)
+    {
+        FVector at = pawn.Location;
+        // Hold forward to the far end, then let go with crouch.
+        cmd.Tolerance = 65536;
+        bool chain = link.Kind is NavEdgeKind.PipeToBar or NavEdgeKind.BarToZip or NavEdgeKind.PipeToBarToZip;
+        bool zipNext = link.Kind is NavEdgeKind.BarToZip or NavEdgeKind.PipeToBarToZip;
+        if (chain) cmd.Yaw = link.TravelYaw;
+        if (zipNext && pawn.Physics == EPhysics.PHYS_Linear)
+        {
+            Enter(TPhase.Ride, now);
+            return cmd;
+        }
+        float t = now - _phaseAt;
+        bool atEnd = Horizontal(at - (chain ? link.Transfer : link.End)) < 24f;
+        _crossed |= atEnd;
+        if (pawn.Physics == EPhysics.PHYS_OnPipeH && InState(pawn, "s_OnPipeH") && Speed(pawn) < 10f && t > 0.8f)
+        {
+            _slowSince = _slowSince < 0f ? now : _slowSince;
+        }
+        else
+        {
+            _slowSince = -1f;
+        }
+
+        if (pawn.Physics is EPhysics.PHYS_OnPipeH or EPhysics.PHYS_RootMotion || InState(pawn, "s_GrabPipH") || InState(pawn, "s_OnPipeH"))
+        {
+            if (!zipNext && (atEnd || (_slowSince >= 0f && now - _slowSince > 0.4f)))
+            {
+                cmd.Keys.bCrouch = 1;
+            }
+            else
+            {
+                cmd.Keys.BT_Up = 1;
+            }
+        }
+        else if (pawn.Physics == EPhysics.PHYS_Walking && t > 0.5f)
+        {
+            if (chain && (zipNext || !_crossed)) return Fail(pawn, link, step);
+            return Done(pawn, link, step);
+        }
+
+        if (t > (link.Start - (chain ? link.Transfer : link.End)).Size() / AiK.HohSpeed + 8f)
+        {
+            cmd.Keys.bCrouch = 1;
+            return Fail(pawn, link, step, cmd);
+        }
+
+        return cmd;
+    }
+
+    /// <summary>Down a zip line.</summary>
+    private NavCommand Ride(SBasePawn pawn, float now, NavStep step, NavLink link, NavCommand cmd)
+    {
+        cmd.Tolerance = 65536;
+        if (pawn.Physics == EPhysics.PHYS_Ledge)
+        {
+            // A ride that ends over a ledge catches it (zip line 29): climb it.
+            Enter(TPhase.Hang, now);
+            cmd.Keys.BT_Up = 1;
+            return cmd;
+        }
+
+        if (pawn.Physics == EPhysics.PHYS_Walking && now - _phaseAt > 0.5f)
+        {
+            return Done(pawn, link, step);
+        }
+
+        if (now - _phaseAt > (link.Start - link.End).Size() / 250f + 8f)
+        {
+            return Fail(pawn, link, step);
+        }
+
         return cmd;
     }
 
