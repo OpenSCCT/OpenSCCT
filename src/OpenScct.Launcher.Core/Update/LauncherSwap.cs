@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using OpenScct.Launcher.Versioning;
+using OpenScct.Launcher.Install;
 
 namespace OpenScct.Launcher.Update;
 
@@ -115,7 +116,7 @@ public sealed class LauncherSwap
         _platform.MakeExecutable(temp);
         // Without the old version's name first: a stop in between leaves an unknown version, never a wrong one.
         File.Delete(VersionPath);
-        File.Move(temp, NewPath, overwrite: true);
+        AtomicFile.MovePatiently(temp, NewPath, overwrite: true);
         if (version is not null)
         {
             File.WriteAllText(VersionPath, version.ToString());
@@ -188,14 +189,14 @@ public sealed class LauncherSwap
             // leaves no launcher under its usual name. Nothing can then start and repair it, so the player has to rename
             // the .new or the .old file.
             string aside = File.Exists(OldPath) ? SparePath : OldPath;
-            File.Move(ExePath, aside);
+            AtomicFile.MovePatiently(ExePath, aside);
             try
             {
-                File.Move(NewPath, target);
+                AtomicFile.MovePatiently(NewPath, target);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                File.Move(aside, ExePath);
+                AtomicFile.MovePatiently(aside, ExePath);
                 throw;
             }
         }
@@ -221,7 +222,7 @@ public sealed class LauncherSwap
 
         try
         {
-            File.Move(NewPath, target, overwrite: true);
+            AtomicFile.MovePatiently(NewPath, target, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -259,10 +260,10 @@ public sealed class LauncherSwap
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
-            File.Move(target, NewPath, overwrite: true);
+            AtomicFile.MovePatiently(target, NewPath, overwrite: true);
         }
 
-        File.Move(OldPath, ExePath, overwrite: true);
+        AtomicFile.MovePatiently(OldPath, ExePath, overwrite: true);
         if (!string.Equals(target, ExePath, StringComparison.OrdinalIgnoreCase))
         {
             TryDelete(target);

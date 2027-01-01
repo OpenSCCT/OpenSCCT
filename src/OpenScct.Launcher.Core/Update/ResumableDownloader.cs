@@ -101,7 +101,7 @@ public sealed class ResumableDownloader
             () => LengthOf(partial),
             cancel).ConfigureAwait(false);
 
-        File.Move(partial, target, overwrite: true);
+        AtomicFile.MovePatiently(partial, target, overwrite: true);
         DeleteIfExists(idFile);
     }
 
@@ -300,7 +300,7 @@ public sealed class ResumableDownloader
 
         if (aside)
         {
-            File.Move(target, partial, overwrite: true);
+            AtomicFile.MovePatiently(target, partial, overwrite: true);
         }
 
         progress?.Report(new DownloadProgress(have, total, _rate.BytesPerSecond));

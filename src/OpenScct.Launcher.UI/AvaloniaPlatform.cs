@@ -46,10 +46,14 @@ public class AvaloniaPlatform : ILauncherPlatform
 
     public virtual void OpenLink(string url)
     {
-        // Web pages, and a text file such as the notices. Anything else could start a program.
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? page)) return;
-        if (page.IsFile && page.LocalPath.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) && File.Exists(page.LocalPath)) Open(page.LocalPath);
-        else if (page.Scheme == Uri.UriSchemeHttps || page.Scheme == Uri.UriSchemeHttp) Open(page.AbsoluteUri);
+        // Web pages only. Anything else could start a program.
+        if (Uri.TryCreate(url, UriKind.Absolute, out Uri? page) && (page.Scheme == Uri.UriSchemeHttps || page.Scheme == Uri.UriSchemeHttp)) Open(page.AbsoluteUri);
+    }
+
+    public virtual void OpenFile(string path)
+    {
+        // Text files only, for the same reason.
+        if (path.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) && File.Exists(path)) Open(Path.GetFullPath(path));
     }
 
     public virtual void OpenFolder(string path)

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading.Tasks;
 using OpenScct.Launcher.Content;
 using OpenScct.Launcher.Launch;
 using OpenScct.Launcher.Settings;
@@ -89,6 +90,28 @@ public sealed class LauncherSwapAndSettingsTests
             running.Kill();
             running.WaitForExit();
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AScannerThatHoldsTheNewExeForAMomentStopsNeitherTheSwapNorTheWayBack(bool undo)
+    {
+        using var dir = new TempDir();
+        string exe = dir.Combine("OpenSCCT.Launcher.exe");
+        File.WriteAllText(exe, "old");
+        var swap = new LauncherSwap(exe, LauncherPlatform.WindowsX64);
+        File.WriteAllText(swap.NewPath, "new");
+        if (undo) swap.Swap();
+        // Without FileShare.Delete nobody can rename or replace the file while it is read.
+        var scanner = new FileStream(undo ? exe : swap.NewPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Task letGo = Task.Delay(400).ContinueWith(_ => scanner.Dispose(), TaskScheduler.Default);
+
+        await Task.Run(() => { if (undo) swap.Undo(exe); else swap.Swap(); });
+        await letGo;
+
+        Assert.Equal(undo ? "old" : "new", File.ReadAllText(exe));
+        Assert.Equal(undo ? "new" : "old", File.ReadAllText(undo ? swap.NewPath : swap.OldPath));
     }
 
     [Fact]

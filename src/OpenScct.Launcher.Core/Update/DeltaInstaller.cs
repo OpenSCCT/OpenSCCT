@@ -450,7 +450,7 @@ public sealed class DeltaInstaller
             }
         }
 
-        File.Move(temp, dest, overwrite: true);
+        AtomicFile.MovePatiently(temp, dest, overwrite: true);
         return true;
     }
 
