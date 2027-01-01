@@ -28,10 +28,17 @@ internal sealed class MovingProjectorReceivers(HashSet<Material> fixedMaterials)
     private readonly HashSet<ShaderMaterial> _used = [];
     private readonly List<ShaderMaterial> _unused = [];
     private readonly List<(MeshInstance3D Node, int Surface)> _retired = [];
+    private readonly Dictionary<Shader, bool> _supported = [];
 
-    internal static bool Supported(ShaderMaterial material)
+    private bool Supported(ShaderMaterial material)
     {
         if (material.Shader is not { } shader) return false;
+        if (!_supported.TryGetValue(shader, out bool supported)) _supported[shader] = supported = Supported(shader);
+        return supported;
+    }
+
+    internal static bool Supported(Shader shader)
+    {
         string code = ResponsiveSmokeShaders.BaseCode(shader);
         return code.Contains(MaterialCompiler.TemplatePath, StringComparison.Ordinal) &&
             !code.Contains("#define SVM_PROJECTOR_DECAL", StringComparison.Ordinal) &&
