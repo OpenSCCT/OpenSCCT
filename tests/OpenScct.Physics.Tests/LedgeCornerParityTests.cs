@@ -120,6 +120,18 @@ public sealed class LedgeCornerParityTests
         Assert.InRange(pawn.Location.X, -1f, 1f);
     }
 
+    /// <summary>A corner can end past the end of a short ledge (CpusS, beside GE277). He is drawn onto it.</summary>
+    [Fact]
+    public void ASpyPastTheEndOfAShortLedgeIsDrawnOntoIt()
+    {
+        GERecord shortOne = GE(0, GEKind.LG, V(0f, 0f, 224f), V(32f, 0f, 224f)), beside = GE(1, GEKind.LG, V(20f, 0f, 224f), V(400f, 0f, 224f));
+        Scene scene = Scene.Create(Floor().Build(), ges: [shortOne, beside]);
+        TestSBasePawn pawn = Hang(scene, shortOne, 42f);
+        scene.Step(30);
+        Assert.Equal(EPhysics.PHYS_Ledge, pawn.Physics);
+        Assert.InRange(pawn.Location.X, 15f, 17f);
+    }
+
     /// <summary>Two ledges that run on are held as one. The server takes that line from the owner, and no other.</summary>
     [Fact]
     public void TheServerKnowsTheLineOfTwoLedgesThatRunOn()

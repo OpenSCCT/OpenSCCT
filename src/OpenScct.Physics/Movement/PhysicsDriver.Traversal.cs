@@ -1405,13 +1405,15 @@ public sealed partial class PhysicsDriver
         float stop = SvmMath.Min(K.Traversal.LedgeEndStop, (sb.ZipP2 - sb.ZipP1).Size() * 0.5f);
         if (e1 >= e0)
         {
-            // Past the end, "away from the end" leads off the ledge. IntoLedge draws the pawn in there.
-            if (e1 == e0 && e1 < stop && into.IsZero())
+            // OpenSCCT: a corner can end past the end of a short ledge. The original pushes the pawn further off there.
+            // IntoLedge draws a round climber in.
+            float fromEnd = InsideSegment(c, sb.ZipP1, sb.ZipP2) ? e1 : -e1;
+            if (e1 == e0 && fromEnd < stop && into.IsZero())
             {
                 FVector nearEnd = NearerEnd(c, sb.ZipP1, sb.ZipP2);
-                FVector away = (c - nearEnd).SafeNormal();
-                away.Z = 0f;
-                MoveActor(p, away * SvmMath.Min(stop - e1, K.Traversal.SnapSpeed * dt), p.Rotation, out _);
+                FVector onto = (nearEnd == sb.ZipP1 ? sb.ZipP2 - sb.ZipP1 : sb.ZipP1 - sb.ZipP2).SafeNormal();
+                onto.Z = 0f;
+                MoveActor(p, onto * SvmMath.Min(stop - fromEnd, K.Traversal.SnapSpeed * dt), p.Rotation, out _);
                 if (p.bDeleteMe)
                 {
                     return;
