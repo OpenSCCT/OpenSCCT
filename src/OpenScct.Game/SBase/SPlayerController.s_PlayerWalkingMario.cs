@@ -230,12 +230,12 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.Pipe", Spec = "spec/movement/walking.md#spy-mario-walking-s_playerwalkingmarioplayermove")]
         public virtual void Pipe(SPlayerController self, FVector locationEnd, FRotator orientationEnd)
         {
-            self.bFindGE = true;
             if (self.SBPawn is not { } pawn || pawn.bWeaponTransit)
             {
                 return;
             }
 
+            self.bFindGE = true;
             pawn.ChangeEnumAction(SBasePawn.SA_PIPE_GRAB);
             pawn.SendZipPAndNormalToServer();
             self.ChangeStateIfPorted(MovementStateNames.s_GrabPipe);
@@ -288,12 +288,12 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.NarrowLadder", Spec = "spec/movement/walking.md#spy-mario-walking-s_playerwalkingmarioplayermove")]
         public virtual void NarrowLadder(SPlayerController self)
         {
-            self.bFindGE = true;
             if (self.SBPawn is not { } pawn || pawn.bWeaponTransit)
             {
                 return;
             }
 
+            self.bFindGE = true;
             pawn.ChangeEnumAction(SBasePawn.SA_LADDER_GRAB);
             pawn.SendZipPAndNormalToServer();
             self.ChangeStateIfPorted(MovementStateNames.s_GrabLadder);
@@ -303,12 +303,12 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.TopPipe", Spec = "spec/movement/walking.md#spy-mario-walking-s_playerwalkingmarioplayermove")]
         public virtual void TopPipe(SPlayerController self, bool bLeft)
         {
-            self.bFindGE = true;
             if (self.SBPawn is not { } pawn || pawn.bWeaponTransit || self.GetStateTable().Find(MovementStateNames.s_WaitAtTopPipe) is null)
             {
                 return;
             }
 
+            self.bFindGE = true;
             pawn.SendZipPAndNormalToServer();
             pawn.SetInfoForVandamme(pawn.m_geoNormal);
             pawn.ChangeEnumAction(SBasePawn.SA_REPOS);
@@ -320,12 +320,12 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_PlayerWalkingMario.TopLadder", Spec = "spec/movement/walking.md#spy-mario-walking-s_playerwalkingmarioplayermove")]
         public virtual void TopLadder(SPlayerController self)
         {
-            self.bFindGE = true;
             if (self.SBPawn is not { } pawn || pawn.bWeaponTransit || self.GetStateTable().Find(MovementStateNames.s_WaitAtTopLadder) is null)
             {
                 return;
             }
 
+            self.bFindGE = true;
             pawn.SetInfoForVandamme(pawn.m_geoNormal);
             pawn.SendZipPAndNormalToServer();
             pawn.ChangeEnumAction(SBasePawn.SA_REPOS);
