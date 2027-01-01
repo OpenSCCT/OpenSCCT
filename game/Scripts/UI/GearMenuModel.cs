@@ -79,8 +79,10 @@ public sealed class GearMenuModel
 
     public string ChosenWeapon { get; private set; }
 
-    public string Rule => (!Spy ? "" : CloakOff ? "Cloak is off in this match. " : "Cloak is standard spy equipment and uses no gadget slot. ") +
-        (Spy && RemoteHacking ? "Remote hacking is on: aim at a computer from up to 12 metres and press Use. " : "") + (RuleText ?? MatchRule);
+    /// <summary>The line under the equipment: how to hack from a distance where the match allows it, then when new gear goes on.</summary>
+    public string Rule => (Spy && RemoteHacking ? RemoteHackingRule + " " : "") + (RuleText ?? MatchRule);
+
+    public const string RemoteHackingRule = "Remote hacking is on: aim at a computer up to 12 metres away and press Use.";
 
     /// <summary>The host switched the spies' cloak off (Alternate Mode).</summary>
     public bool CloakOff { get; init; }

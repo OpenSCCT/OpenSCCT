@@ -10,6 +10,19 @@ namespace OpenScctGame.Logic.Tests;
 public sealed class GearPickerTests
 {
     [Fact]
+    public void OnlySpiesInARemoteHackingMatchReadHowToUseIt()
+    {
+        string Rule(int team, bool on) => GearMenuModel.ForLobby(team, new OpenScct.Server.Online.LobbySetup
+        {
+            Alternate = OpenScct.Server.Online.AlternateRules.Default with { On = true, RemoteHacking = on },
+        }, new LoadoutSettings())!.Rule;
+
+        Assert.StartsWith(GearMenuModel.RemoteHackingRule, Rule(0, on: true));
+        Assert.DoesNotContain("hacking", Rule(0, on: false));
+        Assert.DoesNotContain("hacking", Rule(1, on: true));
+    }
+
+    [Fact]
     public void AMercPicksFromTheThreeOriginalGunsAtEveryLevel()
     {
         Assert.Equal(MercPrimarySelection.Rifle, new LoadoutSettings().MercWeapon);

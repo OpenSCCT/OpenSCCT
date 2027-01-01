@@ -559,7 +559,7 @@ Six more OpenSCCT additions, all at the original's behaviour until the host chan
   and the Loadout page says that the cloak is off in this match.
 - **Remote hacking** (spies, off): on, spies hack computers and panels from up to 12 metres, as in *Double Agent*. They aim,
   press Use and must keep the target in sight. Computers can no longer be used by hand. [REMOTE-HACKING.md](REMOTE-HACKING.md)
-  has the rules.
+  has the rules. The spies' Loadout page says how to use it.
 - **Guns** (mercenaries, all on): one switch for each of the three main guns. The Loadout page shows a gun that is off as
   "Off in this match" and does not take it. A merc whose saved gun is off carries the FN2000, or the first gun that is on
   when the FN2000 is off too. The saved choice stays for other matches. The server gives the same replacement whatever a

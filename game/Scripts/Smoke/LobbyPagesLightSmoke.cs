@@ -150,8 +150,9 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
             case "none":
                 break;
             default:
-                // A new player: some equipment is still locked.
-                var gear = new GearMenu(GearMenuModel.ForLobby(spy ? 0 : 1, setup, new LoadoutSettings(), 1)) { OwnKeys = true, CanSwitchTeam = true };
+                // A new player: some equipment is still locked. Remote hacking makes the spies' rule line its longest.
+                LobbySetup rules = setup with { Alternate = AlternateRules.Default with { On = true, RemoteHacking = true } };
+                var gear = new GearMenu(GearMenuModel.ForLobby(spy ? 0 : 1, rules, new LoadoutSettings(), 1)) { OwnKeys = true, CanSwitchTeam = true };
                 page.AddChild(gear);
                 if (state == "weapons") Pressed(gear, "Weapon");
                 break;
@@ -189,6 +190,7 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
         };
         foreach (string name in names) Expect(Shown(page, name), where + "missing " + name);
         if (state == "guest") Expect(!Shown(page, "Apply") && !Shown(page, "Mode_0") && !Shown(page, "MapSearch"), where + "a guest is offered to change the rules");
+        if (state == "spy") Expect(LabelText(page, "LoadoutRule").StartsWith(GearMenuModel.RemoteHackingRule, StringComparison.Ordinal), where + "remote hacking is not explained");
         if (state is "spy" or "merc" or "weapons") Expect(Shown(page, "Cloak") == (state == "spy"), where + "the cloak is on the wrong side");
 
         _problems.AddRange(LayoutCheck.BoundsProblems(page, size).Where(p => !InList(page, p)).Select(p => where + p));
