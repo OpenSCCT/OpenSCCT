@@ -56,6 +56,8 @@ Saira for everything, Saira Condensed 700 at 32 px for the large buttons. Both a
 
 The window opens at 1180x740, its smallest size is 720x480, and it draws its own title bar. Blades slide in 300 ms. With animations turned off in the system nothing slides and the video starts paused.
 
+The focus is a thin line inside the button. It never reaches the next button, and it shows only while the player uses the keyboard.
+
 Pointing at a closed blade brightens its picture, puts a thin Paper frame inside its edge and lights its arrow. It never covers the picture.
 
 The OpenSCCT blade shows a looping flight through the maps. It keeps playing while another blade is open, and its button pauses it. The choice is remembered. It stands still while the game runs or the window is minimised.

@@ -27,6 +27,8 @@ internal sealed record Scene(string Name, Func<DemoLauncher> Launcher, Action<La
         yield return new("play-hover-film", () => Make(d => { d.Phase = Phase.Update; d.SelectProduct(LauncherProduct.Editor); }), w => Hover<PickButton>(w));
         yield return new("play-focus", () => Make(d => d.Phase = Phase.Update), w => w.GetVisualDescendants().OfType<PickButton>().First(b => b.IsEffectivelyVisible).Focus(NavigationMethod.Tab));
         yield return new("play-focus-main", () => Make(d => d.Phase = Phase.Update), w => w.GetVisualDescendants().OfType<PlayPage>().First().FocusMain());
+        yield return new("play-focus-cancel", () => Make(d => d.Phase = Phase.Downloading), w => w.GetVisualDescendants().OfType<StopButton>().First(b => b.IsEffectivelyVisible).Focus(NavigationMethod.Tab));
+        yield return new("play-focus-link", () => Make(d => d.Phase = Phase.Downloading), w => w.GetVisualDescendants().OfType<LinkButton>().First(b => b.IsEffectivelyVisible).Focus(NavigationMethod.Tab));
         yield return new("play-hover-link", () => Make(d => d.Phase = Phase.Update), w => Hover<LinkButton>(w));
         yield return new("play-editor", () => Make(d => d.SelectProduct(LauncherProduct.Editor)));
         yield return new("play-paused", () => Make(d => d.SetFilmPlaying(false)));

@@ -154,7 +154,7 @@ internal sealed class SettingView : Decorator
 
     public static SettingView For(SettingRow row) => new(row);
 
-    public void TakeFocus() => _control.Focus(NavigationMethod.Tab);
+    public void TakeFocus() => _control.TakeFocus();
 
     public void Show(SettingRow row)
     {

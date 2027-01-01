@@ -25,7 +25,7 @@ internal static class Checks
     public static IReadOnlyList<string> Run()
     {
         Failed.Clear();
-        foreach (Action check in new Action[] { Blades, Progress, Maps, Question, Keys, Guard, Film, Starts, Settings, Slide })
+        foreach (Action check in new Action[] { Blades, Progress, Maps, Question, Keys, Guard, FocusLine, Film, Starts, Settings, Slide })
         {
             try { check(); }
             catch (Exception ex) when (ex is InvalidOperationException or NullReferenceException or ArgumentException) { Failed.Add($"{check.Method.Name}: {ex.Message}"); }
@@ -194,6 +194,37 @@ internal static class Checks
         That(demo.Phase == Phase.UpdatePartly, $"a second click on Cancel starts nothing, now {demo.Phase}");
         PushButton.GuardMilliseconds = 0;
         window.CloseNow();
+    }
+
+    /// <summary>The focus line is for the keyboard. After a click it stays away, also on the Cancel that takes the place of Update.</summary>
+    private static void FocusLine()
+    {
+        foreach (bool mouse in new[] { true, false })
+        {
+            DemoLauncher demo = Scene.Make(d => d.Phase = Phase.Update);
+            LauncherWindow window = Program.Open(demo, 1180, 740);
+            PushButton main = Find<PushButton>(window, b => AutomationProperties.GetName(b)?.StartsWith("Update", StringComparison.Ordinal) == true);
+            if (mouse)
+            {
+                Point place = main.TranslatePoint(new Point(main.Bounds.Width / 2, main.Bounds.Height / 2), window)!.Value;
+                window.MouseDown(place, MouseButton.Left);
+                window.MouseUp(place, MouseButton.Left);
+            }
+            else
+            {
+                Press(window, Key.Tab);
+                main.Focus(NavigationMethod.Tab);
+                Press(window, Key.Enter);
+            }
+
+            demo.Phase = Phase.Downloading;
+            demo.Refresh();
+            Program.Settle(window);
+            StopButton cancel = Find<StopButton>(window, b => b.IsEffectivelyVisible);
+            That(ReferenceEquals(cancel, Focused(window)), "Cancel takes the focus of Update");
+            That(cancel.KeyboardFocus == !mouse, mouse ? "no focus line after a click" : "a focus line after the keyboard");
+            window.CloseNow();
+        }
     }
 
     private static void Film()

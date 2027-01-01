@@ -27,6 +27,7 @@ internal class PushButton : Button
 
     private readonly List<(Label Label, IBrush Normal, IBrush Lit)> _quiet = new();
     private Border? _frame;
+    private Border? _line;
     private long _changed = long.MinValue / 2;
     private UiAction? _action;
 
@@ -38,18 +39,25 @@ internal class PushButton : Button
         Cursor = new Cursor(StandardCursorType.Hand);
         HorizontalContentAlignment = HorizontalAlignment.Left;
         VerticalContentAlignment = VerticalAlignment.Center;
-        FocusAdorner = Look.Ring();
-        // Otherwise the ring, which lies outside, is cut off.
+        // The line inside the button shows the focus. An outer ring would touch the button next to it.
+        FocusAdorner = null;
         ClipToBounds = false;
         Template = new FuncControlTemplate<PushButton>((button, _) => button._frame = new Border
         {
-            Child = new ContentPresenter
+            Child = new Panel
             {
-                Name = "PART_ContentPresenter",
-                [!ContentPresenter.ContentProperty] = button[!ContentProperty],
-                [!Layoutable.MarginProperty] = button[!PaddingProperty],
-                [!ContentPresenter.HorizontalContentAlignmentProperty] = button[!HorizontalContentAlignmentProperty],
-                [!ContentPresenter.VerticalContentAlignmentProperty] = button[!VerticalContentAlignmentProperty],
+                Children =
+                {
+                    new ContentPresenter
+                    {
+                        Name = "PART_ContentPresenter",
+                        [!ContentPresenter.ContentProperty] = button[!ContentProperty],
+                        [!Layoutable.MarginProperty] = button[!PaddingProperty],
+                        [!ContentPresenter.HorizontalContentAlignmentProperty] = button[!HorizontalContentAlignmentProperty],
+                        [!ContentPresenter.VerticalContentAlignmentProperty] = button[!VerticalContentAlignmentProperty],
+                    },
+                    (button._line = new Border { BorderThickness = new Thickness(2), Margin = new Thickness(3), IsHitTestVisible = false, IsVisible = false }),
+                },
             },
         });
         Paint();
@@ -68,6 +76,9 @@ internal class PushButton : Button
 
     /// <summary>False for a button that marks the choice in another way.</summary>
     public bool LightWhenChosen { get; set; } = true;
+
+    /// <summary>False for a button that shows the focus in its own way. One with a focus adorner has no line either.</summary>
+    public bool FocusLine { get; set; } = true;
 
     public bool KeyboardFocus { get; private set; }
 
@@ -130,6 +141,12 @@ internal class PushButton : Button
             _frame.Background = skin.Back ?? Brushes.Transparent;
             _frame.BorderBrush = skin.Edge;
             _frame.BorderThickness = new Thickness(Normal.Edge is null ? 0 : 1);
+        }
+
+        if (_line is not null)
+        {
+            _line.IsVisible = KeyboardFocus && FocusLine && FocusAdorner is null;
+            _line.BorderBrush = skin.Fore;
         }
 
         Painted?.Invoke();
@@ -320,7 +337,7 @@ internal sealed class LinkButton : PushButton
         base.Show(action);
         _name.Text = action.Text;
         _note.Text = action.Detail;
-        _icon.Shape = Icon.For(action.Icon);
+        _icon.Shape = action.Icon == ActionIcon.None ? Shape.Open : Icon.For(action.Icon);
     }
 }
 

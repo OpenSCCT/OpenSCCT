@@ -33,6 +33,7 @@ internal sealed class MapCardView : PushButton
     {
         _pictures = pictures;
         LightOnFocus = true;
+        FocusAdorner = Look.Ring();
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
         _verbBox = new Border { Child = _verb, Padding = new Thickness(11, 2), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 150 };

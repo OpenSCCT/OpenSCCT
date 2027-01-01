@@ -91,7 +91,7 @@ internal sealed class QuestionView : Panel
         // Enter must never delete anything by surprise, so a question about a loss starts on the safe answer.
         bool risky = question.Answers.Any(a => a.Style == ActionStyle.Danger);
         Control? first = _answers.Children.Count == 0 ? null : risky ? _answers.Children[^1] : _answers.Children[0];
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => first?.Focus(NavigationMethod.Tab), Avalonia.Threading.DispatcherPriority.Loaded);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => first?.TakeFocus(), Avalonia.Threading.DispatcherPriority.Loaded);
         return false;
     }
 
@@ -101,5 +101,5 @@ internal sealed class QuestionView : Panel
     }
 
     /// <summary>Brings the focus back when something outside took it.</summary>
-    public void Hold() => (_answers.Children.FirstOrDefault(b => b.IsEffectivelyEnabled))?.Focus(NavigationMethod.Tab);
+    public void Hold() => (_answers.Children.FirstOrDefault(b => b.IsEffectivelyEnabled))?.TakeFocus();
 }

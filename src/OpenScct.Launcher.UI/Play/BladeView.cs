@@ -184,7 +184,7 @@ internal sealed class BladeView : Panel
     {
         Control? target = _main is { IsVisible: true, IsEnabled: true } ? _main : _stop is { IsVisible: true, IsEnabled: true } ? _stop : _links.FirstOrDefault(l => l.IsEnabled);
         _holds = target is LinkButton ? target : null;
-        target?.Focus(NavigationMethod.Tab);
+        target?.TakeFocus();
     }
 
     /// <summary>The focus stays in the blade when the control that had it goes away.</summary>
@@ -304,7 +304,7 @@ internal sealed class PickButton : PushButton
     public PickButton() : base(Clear, Clear)
     {
         LightOnFocus = true;
-        FocusAdorner = null;
+        FocusLine = false;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
         Quiet(_status, Look.Quiet, Look.Text);

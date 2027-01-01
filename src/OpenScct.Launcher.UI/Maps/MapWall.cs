@@ -65,7 +65,7 @@ internal sealed class MapWall : Panel
     {
         if (_cards.Count == 0) return;
         Reveal(_currentIndex);
-        if (_current is not null && _shown.TryGetValue(_current, out MapCardView? card)) card.Focus(NavigationMethod.Directional);
+        if (_current is not null && _shown.TryGetValue(_current, out MapCardView? card)) card.TakeFocus(NavigationMethod.Directional);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

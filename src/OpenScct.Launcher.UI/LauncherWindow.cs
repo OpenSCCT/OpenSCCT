@@ -110,6 +110,8 @@ public sealed class LauncherWindow : Window
         Activated += (_, _) => { Motion.Refresh(); if (_started) launcher.Activated(); };
         Closing += OnClosing;
         Closed += (_, _) => { launcher.Changed -= Redraw; Motion.Changed -= OnMotion; };
+        AddHandler(KeyDownEvent, (_, _) => FocusMoves.ByKeyboard = true, RoutingStrategies.Tunnel, true);
+        AddHandler(PointerPressedEvent, (_, _) => FocusMoves.ByKeyboard = false, RoutingStrategies.Tunnel, true);
         AddHandler(KeyDownEvent, OnPreviewKey, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Bubble);
         AddHandler(GotFocusEvent, OnFocus, RoutingStrategies.Bubble, true);
@@ -240,7 +242,7 @@ public sealed class LauncherWindow : Window
         Dispatcher.UIThread.Post(() =>
         {
             if (_question.Asking) return;
-            if (back is Control { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } control && control.IsAttachedToVisualTree()) control.Focus(NavigationMethod.Tab);
+            if (back is Control { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } control && control.IsAttachedToVisualTree()) control.TakeFocus();
             else FocusPage();
         }, DispatcherPriority.Loaded);
     }

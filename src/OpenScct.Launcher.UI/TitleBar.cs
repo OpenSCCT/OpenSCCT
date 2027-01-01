@@ -78,7 +78,7 @@ internal sealed class TitleBar : Grid
 
     public IEnumerable<PushButton> Tabs => _tabs.Values;
 
-    public void FocusTab(LauncherPage page) => _tabs[page].Focus(NavigationMethod.Tab);
+    public void FocusTab(LauncherPage page) => _tabs[page].TakeFocus();
 
     public void Show(LauncherPage page)
     {

@@ -26,6 +26,7 @@ internal sealed class Footer : Grid
         var site = new PushButton(new(null, Look.Text), new(null, Look.White))
         {
             Margin = new Thickness(26, 0, 26, 0), VerticalAlignment = VerticalAlignment.Center,
+            FocusAdorner = Look.Ring(),
             Content = new Label { Text = "Website", FontSize = 15, FontWeight = FontWeight.Medium, TextDecorations = TextDecorations.Underline },
         };
         AutomationProperties.SetName(site, "Website");
