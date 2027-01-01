@@ -50,6 +50,11 @@ public partial class SPlayerController
                 return;
             }
 
+            if (self.TakeEarlyPress() == EarlyPress.Drop)
+            {
+                self.bCrouchWithRoll = true;
+            }
+
             self.iRealMove = self.iMove;
             int move = pawn.bCanStop || pawn.Velocity.Z == 0f ? self.iMove : self.iOldMove;
             FVector accel = default;

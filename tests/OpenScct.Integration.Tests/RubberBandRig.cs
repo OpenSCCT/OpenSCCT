@@ -90,7 +90,8 @@ internal sealed class RubberBandRun
     }
 
     /// <summary>Plays <paramref name="relative"/> (for example <c>traversal/spy-zip-line-29</c>) over <paramref name="link"/> (null: loopback).</summary>
-    public static RubberBandRun Play(string relative, SimLinkProfile? link, ulong seed = 1)
+    public static RubberBandRun Play(string relative, SimLinkProfile? link, ulong seed = 1,
+        Action<SPlayerController, SPlayerController>? afterTick = null)
     {
         using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(ScenarioPath(relative)));
         JsonElement root = doc.RootElement;
@@ -222,6 +223,7 @@ internal sealed class RubberBandRun
 
             int applied = clientMoves.CorrectionsApplied;
             Tick();
+            afterTick?.Invoke(client, server);
             var cp = (SBasePawn)client.Pawn!;
             var sp = (SBasePawn)server.Pawn!;
             if (clientMoves.CorrectionsApplied != applied && clientMoves.UpdatingSMove is { } matched)

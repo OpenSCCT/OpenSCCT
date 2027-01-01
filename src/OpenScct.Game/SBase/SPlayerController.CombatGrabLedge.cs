@@ -55,7 +55,8 @@ public partial class SPlayerController
 
     /// <summary>
     /// The server's ledge grab (rule 32). The refusal test is inverted, as in the original: only a merc woken within
-    /// 3.8 s and not recently shocked is checked against the box. A merc whose state cannot be grabbed gets no answer.
+    /// 3.8 s and not recently shocked is checked against the box. For a merc whose state cannot be grabbed the original
+    /// sends no answer, and the spy reaches until the timeout. Here the spy is told.
     /// </summary>
     [Uc("SBase.SPlayerController.AskServerToGrabPawnFromLedge", Sha1 = "aeab3bc5d498749c71bc7cfcd7473ff0a72484bf")]
     [PortOf("uc:SBase.SPlayerController:AskServerToGrabPawnFromLedge", Spec = "spec/combat/spy-grab.md#ledge-grab-spy-hanging-merc-above")]
@@ -83,6 +84,7 @@ public partial class SPlayerController
         if (PawnToGrab.Controller is not SPlayerController merc || !CombatStateEvents.CanBeGrabbed(merc) ||
             (PawnToGrab.bIsCrouched && !PawnToGrab.CanUnCrouch()))
         {
+            ServerSendAnEvent(SentEventType_.SE_GrabFromLedgePb);
             return;
         }
 

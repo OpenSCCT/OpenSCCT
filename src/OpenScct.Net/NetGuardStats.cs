@@ -142,6 +142,7 @@ public enum NetGuard
     CombatDyingPush,
     CombatFallHit,
     CombatDrop,
+    CombatGrab,
     CombatGrabRelease,
     CombatElbow,
     CombatShotRate,

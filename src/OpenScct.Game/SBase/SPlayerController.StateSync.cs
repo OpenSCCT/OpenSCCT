@@ -262,7 +262,7 @@ public partial class SPlayerController
             return;
         }
 
-        if (!TakeUseWalkAnswer(nomdustate))
+        if (!TakeUseWalkAnswer(nomdustate) && !TakeElbowConfirmation(nomdustate))
         {
             GotoState(nomdustate, nomduLabel, bDontSaveCurrentState);
         }
@@ -291,6 +291,11 @@ public partial class SPlayerController
             return;
         }
 
+        AskServerToFollow(nomdustate, nomduLabel, bDontSaveCurrentState);
+    }
+
+    private void AskServerToFollow(Name nomdustate, Name nomduLabel, bool bDontSaveCurrentState)
+    {
         GameFlowServices.Host(this).ServerCall(this, new GameCall("PCChangeServerState")
         {
             Float1 = MirrorStateAcknowledgementTime,

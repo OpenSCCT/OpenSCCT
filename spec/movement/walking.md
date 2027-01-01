@@ -239,7 +239,8 @@ Order of operations each frame:
 14. Send the move: `MyReplicateMove(dt, newAccel)` when Role < Authority, else `MyProcessMove(dt, newAccel)`
     (which only sets Pawn.Acceleration).
 
-Events handled while in Mario walking (GE events come from CheckArmsZone/CheckFeetZone; each sets bFindGE):
+Events handled while in Mario walking (GE events come from CheckArmsZone/CheckFeetZone; each sets bFindGE). OpenSCCT
+sets it only when the spy takes hold, so putting the gun away beside a pipe or a ladder does not stop him (step 13):
 - `Pipe`: unless bWeaponTransit: SA_PIPE_GRAB, SendZipPAndNormalToServer, ChangeState('s_GrabPipe').
 - `AutoFeetLedge`: bFindGE = true and bPressedJump = true. A low ledge in front of the feet makes the spy hop by
   itself: the event is raised by a zone check in step 11, after the barrier test of step 10 and before the jump of

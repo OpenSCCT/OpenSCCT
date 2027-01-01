@@ -81,7 +81,7 @@ public partial class SPlayerController
             case "ReplicateMate" when target is SMateInteraction mateEntry:
                 mateEntry.ReplicateMate(c.Actor1 as SBasePawn);
                 break;
-            case "AskServerToGrabPawn" when c.Actor1 is SBasePawn grabbed:
+            case "AskServerToGrabPawn" when c.Actor1 is SBasePawn grabbed && CanGrab():
                 AskServerToGrabPawn(grabbed);
                 break;
             case "AskServerToGrabPawnFromLedge" when c.Actor1 is SBasePawn pulled:
@@ -276,6 +276,15 @@ public partial class SPlayerController
             case "GrabServerReleaseRequest":
                 GrabServerReleaseRequest((GrabReleaseMethode_)c.Int1);
                 break;
+            case "GrabReleaseRefused":
+                GrabReleaseRefused();
+                break;
+            case "ClientStopRM":
+                eventClientStopRM(c.Int1);
+                break;
+            case "ElbowRefused":
+                ElbowRefused();
+                break;
             case "GrabAborted":
                 GrabAborted();
                 break;
@@ -287,6 +296,9 @@ public partial class SPlayerController
                 break;
             case "TellClientToStickyBlast":
                 TellClientToStickyBlast(c.Actor1);
+                break;
+            case "ForceRotateTo" when IsElbowPredicted:
+                // The attacker has turned already.
                 break;
             case "ForceRotateTo":
                 ForceRotateTo(c.Rotation, c.Int1, c.Int2);

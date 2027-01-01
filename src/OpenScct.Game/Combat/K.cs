@@ -214,6 +214,18 @@ public static class K
     [Provenance(ProvenanceKind.Decoded, "s_Grabbing_GotoPosition owner timeout 3.0 s")]
     public const float GrabApproachTimeout = 3f;
 
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: how long a grab press made just out of reach is tried again")]
+    public const float GrabPressWindow = 0.15f;
+
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: a press kept from a catch clip counts only directly after that clip; three ticks")]
+    public const float EarlyPressGap = 0.05f;
+
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: an early Use breaks the neck only this close to the hold, so a double tap does not kill")]
+    public const float EarlyNeckBreakWindow = 0.25f;
+
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the spy gives up a catch whose merc left; longer than the link takes to replicate")]
+    public const float GrabPartnerGoneTime = 1f;
+
     [Provenance(ProvenanceKind.Decoded, "s_Grabbing_GotoPosition height abort 32")]
     public const float GrabApproachHeightAbort = 32f;
 
@@ -378,6 +390,9 @@ public static class K
 
     [Provenance(ProvenanceKind.Decoded, "AskServerToElbowAttack reach 350")]
     public const float ElbowServerReach = 350f;
+
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT: how long an owner who strikes at once waits for the server's answer; longer than the strike clip")]
+    public const float ElbowPredictionTimeout = 1.5f;
 
     [Provenance(ProvenanceKind.Estimated, "Server check added for remote owners (the original trusts the claim): the drop's victim is within this of the spy")]
     public const float DropAttackServerReach = 500f;

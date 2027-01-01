@@ -159,6 +159,7 @@ public partial class SPlayerController
             }
 
             self.SendMove(DeltaTime, FVector.Zero);
+            self.CheckElbowTimeout();
         }
 
         /// <summary>The labels (owner): the standing strike with a merc's rifle butt, or the ground strike.</summary>

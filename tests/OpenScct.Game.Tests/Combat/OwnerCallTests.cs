@@ -240,6 +240,52 @@ public sealed class OwnerCallTests
     }
 
     [Theory]
+    [InlineData(70f, true)]
+    [InlineData(700f, false)]
+    public void AChargeHitIsJudgedWhereTheVictimWas(float from, bool hits)
+    {
+        var p = new Pair(new FVector(from, 0f, 100f), new FVector(0f, 0f, 100f));
+        p.Scene.Run(0.3f);
+        // The spy has run on by the time the hit arrives.
+        p.Spy.Location = new FVector(800f, 0f, 100f);
+        p.MercPc.GotoState(new Name("s_PlayerCharging"));
+        int health = p.Spy.Health;
+
+        Send(p.MercPc, "DamagePawn_C2S", new CombatCall
+        {
+            Target = p.Spy, Actor1 = p.Merc, Int1 = (int)p.MercPc.iChargeDamage, Int3 = 100, DamageType = SDamageType.SDamage_Charged,
+        });
+
+        Assert.Equal(hits, p.Spy.Health < health);
+    }
+
+    [Theory]
+    [InlineData("s_PlayerWalkingSt0H", true)]
+    [InlineData("s_LyingOnGround", false)]
+    public void AKnockedDownSpyCannotGrab(string from, bool grabs)
+    {
+        var p = new Pair(new FVector(0f, 0f, 100f), new FVector(70f, 0f, 100f));
+        p.Merc.Rotation = default;
+        p.Merc.iLastWakeTime = -100;
+        p.MercPc.TimeShockForGrab = -100;
+        p.MercPc.GotoState(new Name("s_PlayerWalkingSt2H"));
+        p.SpyPc.GotoState(new Name(from));
+        p.Scene.Run(1.5f);
+        Send(p.SpyPc, "AskServerToGrabPawn", new CombatCall { Actor1 = p.Merc });
+        Assert.Equal(grabs, p.Spy.m_AttackTarget is not null);
+    }
+
+    [Fact]
+    public void ASpyOnALedgeHearsThatHisPullWasRefused()
+    {
+        Pair p = Apart();
+        p.MercPc.GotoState(new Name("s_LyingOnGround"));
+        Send(p.SpyPc, "AskServerToGrabPawnFromLedge", new CombatCall { Actor1 = p.Merc });
+        Assert.Contains(p.Net.ToClients, c => ReferenceEquals(c.To, p.SpyPc) && c.Call.Function == new Name("ServerSendAnEvent") &&
+            c.Call.Int1 == (int)SentEventType_.SE_GrabFromLedgePb);
+    }
+
+    [Theory]
     [InlineData(float.NaN)]
     [InlineData(float.PositiveInfinity)]
     [InlineData(1e30f)]
