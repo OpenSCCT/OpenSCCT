@@ -12,6 +12,9 @@ internal static class Wording
     public const string Install = "Install", Update = "Update", Play = "Play", Open = "Open", Cancel = "Cancel", Resume = "Resume", Repair = "Repair",
         TryAgain = "Try again", PlayOld = "Play without updating", OpenOld = "Open without updating", Waiting = "Waiting for the game to close";
 
+    /// <summary>A game from a folder this launcher did not make.</summary>
+    public const string OtherCopy = "Another copy of OpenSCCT is running.";
+
     public const string Game = "OpenSCCT", Editor = "OpenSCCT Editor", Unreal = UnrealService.Product, RetailPc = "Chaos Theory PC", Ps2 = "Chaos Theory PS2";
 
     public static string Name(LauncherProduct product) => product switch

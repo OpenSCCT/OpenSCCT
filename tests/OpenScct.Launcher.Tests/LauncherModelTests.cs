@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenScct.Launcher.Install;
+using OpenScct.Launcher.Launch;
 using OpenScct.Launcher.Settings;
 using OpenScct.Launcher.Shell;
 using OpenScct.Launcher.Versioning;
@@ -122,6 +123,32 @@ public sealed class LauncherInstallTests
         shell.Pass(4);
         shell.Until(() => shell.Blade().Detail == "Version 0.8.188" && shell.State.Notice is null);
         Assert.Equal("0.8.188", shell.Model.Shell.Store.Current()!.ToString());
+    }
+
+    [Fact]
+    public void AnotherCopyOfTheGameHoldsTheFilesAndNotTheProgram()
+    {
+        using ShellFixture shell = ShellFixture.Playable();
+        shell.Release("0.8.188");
+        shell.Games.Games.Add(new RunningGame(9, Path.Combine(shell.Layout.Root, "..", "a checkout", "OpenSCCT.exe")));
+        shell.Start();
+        shell.Pass(4);
+
+        // It is not the installed game, so that one updates and starts at once.
+        Assert.False(shell.Blade().Running);
+        shell.Press("Update");
+        shell.Until(() => shell.Blade().Work is null && shell.Blade().Detail == "Version 0.8.188");
+        Assert.Null(shell.Model.Shell.Local.GamePending);
+
+        ((ActionRow)shell.Row("Remove the game")).Action.Run();
+        shell.Answer("Remove the game");
+        shell.Until(() => shell.State.Notice is { Severity: Severity.Warning });
+        Assert.Equal("Another copy of OpenSCCT is running. Close it, then remove OpenSCCT again.", shell.State.Notice!.Text);
+        Assert.Null(shell.State.Notice.Action);
+        Assert.Equal("0.8.188", shell.Model.Shell.Store.Current()!.ToString());
+
+        shell.Press("Play");
+        shell.Until(() => shell.Programs.Started.Count == 1);
     }
 
     [Fact]

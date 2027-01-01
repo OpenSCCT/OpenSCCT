@@ -110,7 +110,7 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
 
         _sizing?.Cancel();
         await _measured.WaitAsync(work.Token);
-        if (repair && Shell.Updates.GameRunning) throw new ShellException("Close OpenSCCT so that it can be repaired.");
+        if (repair && Shell.Updates.OwnGameRunning) throw new ShellException("Close OpenSCCT so that it can be repaired.");
         string title = $"Downloading {latest.Version}";
         var phases = new Direct<UpdatePhase>(p => work.Phase(p switch
         {
@@ -222,6 +222,7 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
 
     private async Task RemoveAsync(bool force)
     {
+        bool others = false;
         WorkResult? result = await Shell.WorkAsync(LauncherProduct.Game, "OpenSCCT is being removed.", new WorkStatus("Removing OpenSCCT", string.Empty, CanCancel: false), async _ =>
         {
             _sizing?.Cancel();
@@ -234,6 +235,7 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
             }
 
             await Shell.RefreshRunningAsync();
+            others = Shell.Running.Others.Count > 0;
             if (Shell.Running.UsesMaps || await Task.Run(() => Shell.Platform.IsWindows && Shell.Editor.IsRunning)) throw new InUseException();
             Shell.Queue.Clear();
             IReadOnlyList<string> left = await Shell.SwitchAsync(() => InstallReset.Run(Shell.Layout, Shell.Host.Executable));
@@ -246,6 +248,8 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
         if (result is null) return;
         (Failure, _size) = (null, null);
         if (result.End == WorkEnd.Done) Shell.Notices.Show(Severity.Info, "OpenSCCT was removed.");
+        // It uses the same files, and only the player can close it.
+        else if (result.Problem is InUseException && others) Shell.Notices.Show(Severity.Warning, Wording.OtherCopy + " Close it, then remove OpenSCCT again.");
         else if (result.Problem is InUseException)
         {
             UiAction? close = Shell.Platform.IsWindows ? new UiAction("Close them", () => Shell.Run(async () =>

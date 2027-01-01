@@ -37,7 +37,9 @@ internal sealed class MapsModel
     }
 
     /// <summary>Why map files cannot be changed, or null. Asked from any thread.</summary>
-    private string? FilesInUse() => _shell.Updates.GameRunning || _shell.Platform.IsWindows && (_shell.Unreal.IsRunning || _shell.Editor.SharedContentInUse(_shell.Host.IsLiveEditorBridge)) ? InUse : null;
+    private string? FilesInUse() =>
+        _shell.Updates.OwnGameRunning || _shell.Platform.IsWindows && (_shell.Unreal.IsRunning || _shell.Editor.SharedContentInUse(_shell.Host.IsLiveEditorBridge)) ? InUse
+        : _shell.Updates.GameRunning ? Wording.OtherCopy + " Close it to change maps." : null;
 
     // ---- the list --------------------------------------------------------------------------------------------------
 
@@ -179,7 +181,7 @@ internal sealed class MapsModel
         if (_shell.Checks.Last(CheckList.Maps)?.Problem is { } problem) return new UiMessage(Severity.Warning, _shell.Index is null ? "The map list has not loaded. " + problem : problem + " This is the last list that loaded.", reload);
         if (_shell.Index is { Problem: { } partly }) return new UiMessage(Severity.Warning, partly);
         if (_shell.Index is null && !reading) return new UiMessage(Severity.Info, "The map list has not been loaded.", reload with { Text = "Load" });
-        if (_paused && _shell.Running.UsesMaps) return new UiMessage(Severity.Info, "Downloads go on after you close the game.");
+        if (_paused && _shell.Running.UsesMaps) return new UiMessage(Severity.Info, _shell.Running.OnlyOthers ? Wording.OtherCopy + " Downloads go on after you close it." : "Downloads go on after you close the game.");
         return shown.Count == 0 && all.Count > 0 ? new UiMessage(Severity.Info, _filter == MapFilter.Updates && _search.Length == 0 ? "All maps are up to date." : "No map matches.") : null;
     }
 

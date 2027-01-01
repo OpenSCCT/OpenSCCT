@@ -472,16 +472,40 @@ public sealed class VersionStore
     /// <summary>The version folder a running exe belongs to, or null when it is not one of ours.</summary>
     public string? VersionDirOf(string exePath)
     {
-        string full = Path.GetFullPath(exePath);
-        string versions = Path.TrimEndingDirectorySeparator(Path.GetFullPath(_layout.Versions)) + Path.DirectorySeparatorChar;
+        string full = Path.GetFullPath(exePath), folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(_layout.Versions));
+        string versions = folder + Path.DirectorySeparatorChar;
         if (!full.StartsWith(versions, _layout.Platform.PathComparison))
         {
-            return null;
+            // The system names the real file, and the user's folder can lie behind a link.
+            versions = WithoutLinks(folder) + Path.DirectorySeparatorChar;
+            if (!full.StartsWith(versions, _layout.Platform.PathComparison))
+            {
+                return null;
+            }
         }
 
         string rest = full[versions.Length..];
         int sep = rest.IndexOf(Path.DirectorySeparatorChar, StringComparison.Ordinal);
         return sep <= 0 ? null : Path.Combine(_layout.Versions, rest[..sep]);
+    }
+
+    private static string WithoutLinks(string folder)
+    {
+        string real = Path.GetPathRoot(folder)!;
+        foreach (string part in folder[real.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            real = Path.Combine(real, part);
+            try
+            {
+                real = Directory.ResolveLinkTarget(real, returnFinalTarget: true)?.FullName ?? real;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Not readable, so it is taken as it is.
+            }
+        }
+
+        return Path.TrimEndingDirectorySeparator(real);
     }
 
     private string? FindPayload(string staging)

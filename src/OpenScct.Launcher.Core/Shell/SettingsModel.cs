@@ -126,7 +126,7 @@ internal sealed class SettingsModel(ShellContext shell, GameFlow game, EditorFlo
         var rows = new List<SettingRow>();
         IReadOnlyList<string> monitors = shell.Platform.Monitors();
         if (monitors.Count > 1)
-            rows.Add(new ChoiceRow("Monitor", shell.Running.Game.Count > 0 ? "Close the game to change it" : "The screen the game opens on",
+            rows.Add(new ChoiceRow("Monitor", shell.Running.Game.Count + shell.Running.Others.Count > 0 ? "Close the game to change it" : "The screen the game opens on",
                 new UiChoice("Monitor", monitors, Math.Clamp(shell.Local.Monitor - 1, 0, monitors.Count - 1), i => shell.Run(() => SetMonitorAsync(i + 1)))));
         string? import = shell.Local.EnhancedImport;
         rows.Add(new ActionRow("Import Enhanced SCCT Versus settings", import switch
@@ -145,6 +145,7 @@ internal sealed class SettingsModel(ShellContext shell, GameFlow game, EditorFlo
         await shell.RefreshRunningAsync();
         // The game writes its settings when it closes, over anything changed meanwhile.
         if (shell.Running.Game.Count > 0) shell.Notices.Show(Severity.Info, "Close the game to change its monitor.");
+        else if (shell.Running.Others.Count > 0) shell.Notices.Show(Severity.Info, Wording.OtherCopy + " Close it to change the monitor.");
         else await Task.Run(() => GameMonitorSettings.Save(shell.GameUserData, monitor));
         await shell.RefreshLocalAsync();
     }

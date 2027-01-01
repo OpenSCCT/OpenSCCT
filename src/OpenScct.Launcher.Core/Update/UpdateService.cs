@@ -204,7 +204,18 @@ public sealed class UpdateService
         return running.Select(g => _store.VersionDirOf(g.ExePath!)).OfType<string>().Distinct(_layout.Platform.PathComparer).ToList();
     }
 
+    /// <summary>Any copy of the game runs. Another copy uses the same game files, maps and settings.</summary>
     public bool GameRunning => _games.Running().Count > 0;
+
+    /// <summary>The installed game runs. Only that one holds the program files.</summary>
+    public bool OwnGameRunning => _games.Running().Any(IsOwn);
+
+    /// <summary>The game was started from this installation. One whose exe path cannot be read counts as that.</summary>
+    public bool IsOwn(RunningGame game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        return game.ExePath is null || _store.VersionDirOf(game.ExePath) is not null;
+    }
 
     /// <summary>
     /// Downloads, verifies and installs the game build of <paramref name="release"/>, then switches to it. With the
@@ -236,7 +247,7 @@ public sealed class UpdateService
         ArgumentNullException.ThrowIfNull(release);
         cancel.ThrowIfCancellationRequested();
         LastZip = null;
-        if (repair && GameRunning)
+        if (repair && OwnGameRunning)
         {
             throw new InvalidOperationException("Close OpenSCCT so that it can be repaired.");
         }
@@ -429,7 +440,7 @@ public sealed class UpdateService
     /// </summary>
     public void RemoveOldVersions()
     {
-        if (!GameRunning)
+        if (!OwnGameRunning)
         {
             _store.Settle();
         }
@@ -505,7 +516,7 @@ public sealed class UpdateService
 
     public bool Rollback()
     {
-        if (GameRunning)
+        if (OwnGameRunning)
         {
             throw new InvalidOperationException("Close OpenSCCT before switching versions.");
         }
@@ -515,7 +526,7 @@ public sealed class UpdateService
 
     private InstallOutcome FinishSwitch(SemVersion version)
     {
-        if (GameRunning)
+        if (OwnGameRunning)
         {
             // The new folder is complete; the running game keeps its own. Switch when it exits.
             _store.MarkPending(version);

@@ -324,6 +324,13 @@ public sealed class VersionStoreTests
         var store = new VersionStore(layout);
         Assert.Equal(layout.VersionDir("0.2.0"), store.VersionDirOf(Path.Combine(layout.VersionDir("0.2.0"), "OpenSCCT.exe")));
         Assert.Null(store.VersionDirOf(dir.Combine("elsewhere", "OpenSCCT.exe")));
+
+        // The system names the real path of a program, also when the launcher's folder is reached through a link.
+        if (!OperatingSystem.IsWindows()) return;
+        Directory.CreateDirectory(dir.Combine("real", "versions"));
+        Junction.Create(dir.Combine("link"), dir.Combine("real"));
+        var linked = new LauncherLayout(dir.Combine("link"), LauncherPlatform.WindowsX64);
+        Assert.Equal(linked.VersionDir("0.2.0"), new VersionStore(linked).VersionDirOf(dir.Combine("real", "versions", "0.2.0", "OpenSCCT.exe")));
     }
 
     [Fact]

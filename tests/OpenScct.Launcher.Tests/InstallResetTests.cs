@@ -31,6 +31,7 @@ public sealed class InstallResetTests
             Process cli = Start(cliPath);
             Process anotherCli = Start(cliPath);
             Process otherCli = Start(temp.Combine("other-install", "ose.exe"));
+            Process otherGame = Start(temp.Combine("other-install", "OpenSCCT.exe"));
             Process updateHelper = Start(Path.Combine(layout.Editor, ".update", "helper", "ose.exe"));
 
             using (FileStream updateLock = File.Open(Path.Combine(layout.Editor, ".update", "swap.lock"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
@@ -43,6 +44,7 @@ public sealed class InstallResetTests
             Assert.All(new[] { editor, cli, anotherCli }, p => Assert.True(p.HasExited));
             Assert.All(new[] { game, console }, p => Assert.Equal(includeGame, p.HasExited));
             Assert.False(otherCli.HasExited);
+            Assert.False(otherGame.HasExited);
             Assert.False(updateHelper.HasExited);
         }
         finally

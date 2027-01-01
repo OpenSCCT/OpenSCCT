@@ -202,13 +202,16 @@ internal sealed class ShellContext : IDisposable
         int? ps2 = _ps2;
         string? emulator = Local.Ps2.EmulatorPath;
         bool editor = Platform.IsWindows && Local.Editor is not null, unreal = Platform.IsWindows && Local.Unreal is not null, retail = Shows(LauncherProduct.RetailPc);
-        RunningState next = await Task.Run(() => new RunningState(
-            _games.Running().Select(g => g.ProcessId).ToList(),
-            editor ? Host.Programs.Find([Path.GetFileNameWithoutExtension(EditorService.ExeName)], Layout.Editor) : [],
-            unreal ? Host.Programs.Find(UnrealService.ProcessNames, Layout.Unreal) : [],
-            retail ? Host.Programs.Find(RetailNames) : [],
-            // PCSX2 may run another game: only the one started here counts.
-            ps2 is { } id && emulator is not null && Host.Programs.Find([Path.GetFileNameWithoutExtension(emulator)]).Contains(id) ? [id] : []));
+        RunningState next = await Task.Run(() =>
+        {
+            ILookup<bool, int> games = _games.Running().ToLookup(Updates.IsOwn, g => g.ProcessId);
+            return new RunningState(games[true].ToList(),
+                editor ? Host.Programs.Find([Path.GetFileNameWithoutExtension(EditorService.ExeName)], Layout.Editor) : [],
+                unreal ? Host.Programs.Find(UnrealService.ProcessNames, Layout.Unreal) : [],
+                retail ? Host.Programs.Find(RetailNames) : [],
+                // PCSX2 may run another game: only the one started here counts.
+                ps2 is { } id && emulator is not null && Host.Programs.Find([Path.GetFileNameWithoutExtension(emulator)]).Contains(id) ? [id] : []) { Others = games[false].ToList() };
+        });
         foreach (LauncherProduct product in _starting.Keys.Where(p => next.Of(p).Count > 0 || Time.GetElapsedTime(_starting[p]) >= StartWait).ToList())
         {
             _starting.Remove(product);
