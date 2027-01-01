@@ -7,6 +7,8 @@ using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.SBase;
 using OpenScct.Game.Svm;
+using OpenScct.Physics.Movement;
+using OpenScct.Physics.Collision;
 using OpenScct.Server;
 using OpenScctGame.Play.Session;
 using Xunit;
@@ -74,6 +76,131 @@ public sealed class HackPanelSweepTests(ITestOutputHelper output)
         }
 
         Assert.True(bad.Count == 0, string.Join(Environment.NewLine, bad));
+    }
+
+    /// <summary>Where players really stand: ahead of the panel, to its right, turned away from it (degrees), crouched.</summary>
+    private static readonly (float Ahead, float Side, float Turned, bool Crouched)[] Poses =
+    [
+        (55f, 0f, 0f, false), (55f, 0f, 0f, true), (45f, 30f, 0f, false), (45f, -30f, 0f, false), (80f, 0f, 0f, false),
+        (80f, 35f, 0f, false), (80f, -35f, 0f, false), (60f, 0f, 40f, false), (60f, 0f, -40f, false), (60f, 25f, -40f, false),
+        (60f, -25f, 40f, false), (85f, 0f, 0f, true), (55f, 30f, 0f, true), (55f, -30f, 0f, true),
+    ];
+
+    /// <summary>
+    /// Every panel on its own, from its own side: what the key offers must work, and the HUD of the spy must count down.
+    /// Then again right after the other side's panel was hacked and repaired, and after a hack there was given up.
+    /// </summary>
+    [Fact]
+    public void Every_panel_works_from_where_a_player_stands()
+    {
+        string[] maps = Maps();
+        Assert.SkipWhen(maps.Length == 0, "Set SVM_REACH_MAPS to play the panels of converted maps.");
+        ContentPaths.Configure(null, null);
+        var bad = new List<string>();
+        foreach (string map in maps)
+        {
+            var lines = new List<string>();
+            using (var run = new PlacedPlayer(map, PlaySide.Spy))
+            {
+                foreach (HackPanel panel in Panels(run).Where(p => Environment.GetEnvironmentVariable("SVM_PANEL") is not { Length: > 0 } only || p.Event.ToString().Contains(only, StringComparison.Ordinal)))
+                {
+                    int offered = 0, standing = 0;
+                    foreach (var pose in Poses)
+                    {
+                        (string verdict, string how) = Pose(run, panel, pose.Ahead, pose.Side, pose.Turned, pose.Crouched);
+                        if (verdict is not ("no room" or "fell")) standing++;
+                        if (verdict is not ("no room" or "not offered" or "fell")) offered++;
+                        Say(verdict, panel, string.Create(CultureInfo.InvariantCulture, $"{pose.Ahead:F0} ahead {pose.Side:F0} aside turned {pose.Turned:F0} {(pose.Crouched ? "crouched" : "standing")}: {how}"));
+                    }
+
+                    Say(offered > 0 || standing == 0 ? "ok" : "FAIL", panel, $"offered from {offered} of {standing} places");
+                    foreach (HackPanel twin in Panels(run).Where(p => !ReferenceEquals(p, panel) && p.Event == panel.Event))
+                    {
+                        Pose(run, twin, 55f, 0f, 0f, false);
+                        (string verdict, string how) = Pose(run, panel, 55f, 0f, 0f, false);
+                        Say(verdict, panel, "after the other panel: " + how);
+                        Pose(run, twin, 55f, 0f, 0f, false, giveUp: true);
+                        (verdict, how) = Pose(run, panel, 55f, 0f, 0f, false);
+                        Say(verdict, panel, "after a hack given up at the other panel: " + how);
+                    }
+                }
+            }
+
+            string folder = Path.Combine(TestPaths(), "panels");
+            Directory.CreateDirectory(folder);
+            File.WriteAllLines(Path.Combine(folder, map + ".poses.txt"), lines);
+            foreach (string l in lines) output.WriteLine(l);
+
+            void Say(string verdict, HackPanel panel, string what)
+            {
+                lines.Add($"{verdict,-12}{map} {panel.Event} {panel.Location} {what}");
+                if (verdict == "FAIL") bad.Add(lines[^1]);
+            }
+        }
+
+        Assert.True(bad.Count == 0, string.Join(Environment.NewLine, bad));
+    }
+
+    private static (string Verdict, string How) Pose(PlacedPlayer run, HackPanel panel, float ahead, float aside, float turned, bool crouched, bool giveUp = false)
+    {
+        if (panel.Hacked)
+        {
+            panel.Used(null);
+            run.Ticks(150);     // a door that shuts where he is put down would push him
+        }
+
+        FVector front = panel.Rotation.Vector(), right = new(-front.Y, front.X, 0f);
+        FVector at = panel.Location + front * ahead + right * aside;
+        int yaw = (panel.Location - at with { Z = panel.Location.Z }).Rotation().Yaw + (int)(turned * 65536f / 360f);
+        if (run.Server.bIsCrouched) run.Tap("bCrouch");
+        run.Place(at, yaw);
+        run.Ticks(45);
+        if (crouched)
+        {
+            run.Tap("bCrouch");
+            run.Ticks(60);
+        }
+
+        FVector stands = run.Client.Location - at;
+        if (MathF.Abs(stands.Z) > 90f || stands.Size2D() > 12f || run.Client.Physics != EPhysics.PHYS_Walking) return ("no room", $"he stood {run.Client.Location}");
+        // Put down inside a door leaf or a frame, where nobody walks to.
+        var physics = (PhysicsDriver)run.Server.XLevel!.PhysicsDriver!;
+        if (!physics.Collision.RoundClear(run.Server, run.Server.Location, run.Server.Location, 20f, run.Server.CollisionHeight - 5f, (ETraceFlags)0x2df, out _))
+            return ("no room", $"he stood inside something at {run.Client.Location}");
+        if (run.ClientController.IManager?.HasUsableInteractions() != true || panel.TriggerInteraction?.CanUse(run.ClientController) != true)
+        {
+            return ("not offered", $"at {run.Client.Location}");
+        }
+
+        run.Session.Input.Set("bUsing", true);
+        var states = new List<string>();
+        bool counted = false;
+        int used = 0;
+        for (int t = 0; t < 12 * Sim.Hz && !panel.Hacked; t++)
+        {
+            run.Tick();
+            if (t == 12) run.Session.Input.Set("bUsing", false);
+            string s = run.ClientController.GetStateName().ToString();
+            if (states.Count == 0 || !states[^1].StartsWith(s + "@", StringComparison.Ordinal))
+                states.Add(string.Create(CultureInfo.InvariantCulture, $"{s}@{run.Client.Location.X:F0},{run.Client.Location.Y:F0},{run.Client.Location.Z:F0}"));
+            if (s == "s_Hack_Use" && ++used == Sim.Hz)
+            {
+                counted = panel.TriggerInteraction is { } entry && entry.MinTriggerTime != 0f;
+                if (!giveUp) continue;
+                run.Hold(["BT_Down"], 0.5);
+                break;
+            }
+        }
+
+        run.Session.Input.Set("bUsing", false);
+        run.Ticks(90);      // the spy's hands come down
+        string trail = string.Join(">", states);
+        if (giveUp) return (panel.Hacked ? "FAIL" : "ok", trail);
+        // He stood on a crate or a step and walked off it: the key works again from the floor.
+        if (!panel.Hacked && trail.Contains("PlayerFalling", StringComparison.Ordinal)) return ("fell", trail);
+        if (!panel.Hacked) return ("FAIL", $"not hacked, he stood {run.Client.Location} [{trail}]");
+        if (!Panels(run).Where(p => p.Event == panel.Event).All(p => p.Hacked)) return ("FAIL", "the other panel does not know");
+        return counted ? ("ok", "hacked") : ("FAIL", "hacked, but no time was shown");
     }
 
     private static string TestPaths()

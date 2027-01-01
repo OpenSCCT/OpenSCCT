@@ -27,21 +27,22 @@ public sealed class RoundClimberTests
     }
 
     /// <summary>A collar round the pipe, 20 deep, as on the drain pipes of Blackwing.</summary>
-    private static CollisionDataBuilder Collar(float front)
+    private static CollisionDataBuilder Collar(float front, float sides = 20f)
     {
         CollisionDataBuilder level = Floor();
-        level.AddBox(V(-20f, -front, 230f), V(20f, 20f, 245f));
+        level.AddBox(V(-sides, -front, 230f), V(sides, sides, 245f));
         return level;
     }
 
     [Theory]
     [InlineData(false, 20f, false)]
     [InlineData(true, 20f, true)]
-    [InlineData(true, 45f, false)]      // right across his middle: a real obstacle
-    public void ACollarStopsOnlyABodyWithCorners(bool round, float front, bool passes)
+    [InlineData(true, 45f, false)]      // right across his middle on every side: a real obstacle
+    [InlineData(true, 45f, true, 20f)]  // on his side only: he goes round the pipe to a free one
+    public void ACollarStopsOnlyABodyWithCorners(bool round, float front, bool passes, float? sides = null)
     {
-        (Scene s, TestSBasePawn p, _) = OnAPipe(Collar(front), 120f, round);
-        for (int i = 0; i < 60 && p.Location.Z < 280f; i++)
+        (Scene s, TestSBasePawn p, _) = OnAPipe(Collar(front, sides ?? front), 120f, round);
+        for (int i = 0; i < 400 && p.Location.Z < 280f; i++)
         {
             p.Acceleration = V(0f, 0f, 300f);
             s.Driver.physOnPipe(p, Dt);

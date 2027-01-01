@@ -51,6 +51,9 @@ internal sealed class ColliderState
     public FRotator Rotation;
     public FVector Scale;
     public FVector PrePivot;
+
+    /// <summary>The mesh is stored turned already, so only its owner's Location moves it (see FacingOf).</summary>
+    public bool StoredTurned;
     public FVector Min;
     public FVector Max;
 
@@ -276,6 +279,10 @@ public sealed partial class CollisionWorld : ICollisionWorld
             }
 
             c.Actor = actor;
+            // The converted Double Agent maps hold their panes the way they stand in the map, with no rotation, and give
+            // the pane's actor its yaw too. Turning them again puts a pane across its window. Other maps store the
+            // actor's own rotation.
+            c.StoredTurned = c.Kind == ColliderKind.Glass && c.Rotation == default && actor.Rotation != default;
             c.BaseCollideActors = actor.bCollideActors;
             c.BaseBlockActors = actor.bBlockActors;
             c.BaseBlockPlayers = actor.bBlockPlayers;
@@ -464,13 +471,16 @@ public sealed partial class CollisionWorld : ICollisionWorld
             return;
         }
 
-        if (actor.Location == c.Location && actor.Rotation == c.Rotation)
+        FRotator rotation = FacingOf(c, actor);
+        if (actor.Location == c.Location && rotation == c.Rotation)
         {
             return;
         }
 
-        ApplyTransform(c, actor.Location, actor.Rotation);
+        ApplyTransform(c, actor.Location, rotation);
     }
+
+    private static FRotator FacingOf(ColliderState c, Actor actor) => c.StoredTurned ? default : actor.Rotation;
 
     /// <summary>
     /// A moved mesh outside a query needs only its eight transformed local box corners, not a rewrite of every
@@ -480,7 +490,7 @@ public sealed partial class CollisionWorld : ICollisionWorld
     {
         if (!c.IsDynamic || c.Actor is not { } actor || c.Set is not { } set) return true;
         FVector location = actor.Location;
-        FRotator rotation = actor.Rotation;
+        FRotator rotation = FacingOf(c, actor);
         if (location == c.Location && rotation == c.Rotation) return true;
 
         if (!c.QueryBoundsValid || location != c.QueryLocation || rotation != c.QueryRotation)

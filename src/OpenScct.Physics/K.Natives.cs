@@ -452,6 +452,46 @@ public static partial class K
 
         public const float RoundPipeLedgeRoom = 2f;
 
+        /// <summary>A bar or a cable that leads on from a pipe: the search, off the pipe's line at most, far end at least.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT: wide enough for everything within 8 of the pipe and 60 of the hang")]
+        public const float RoundPipeWayReach = 80f;
+
+        [Provenance(ProvenanceKind.Decoded, "Double Agent online 0x10c1413a (cable) and 0x10c157cf (bar): within 8 of the pipe's line")]
+        public const float RoundPipeWayOff = 8f;
+
+        [Provenance(ProvenanceKind.Decoded, "Double Agent online 0x10c142a9 (cable) and 0x10c15745, 0x10c15790 (bar): the far end more than 70 from the pipe")]
+        public const float RoundPipeWayLength = 70f;
+
+        [Provenance(ProvenanceKind.Decoded, "Double Agent online 0x10c141c4, 0x10c141d1: the hang under a cable at most 60 above or below him")]
+        public const float RoundPipeWayDz = 60f;
+
+        /// <summary>How squarely a cable or a bar must lead away behind him.</summary>
+        [Provenance(ProvenanceKind.Decoded, "Double Agent online 0x10c14255: cable direction . facing below -0.3")]
+        public const float RoundPipeZipFacing = 0.3f;
+
+        [Provenance(ProvenanceKind.Decoded, "Double Agent online 0x10c158d0: bar direction . facing below -0.7 (a level bar)")]
+        public const float RoundPipeHohFacing = 0.7f;
+
+        /// <summary>At the top of a pipe Up turns him round to the way on, until it leads this squarely behind him.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT: Double Agent leaves the turn to left and right")]
+        public const float RoundPipeWayTurned = 0.95f;
+
+        /// <summary>How far under a pipe's top a bar or a cable may start and still be the way on from the top.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT: the packs' cables start 1 to 24 under the top")]
+        public const float RoundPipeWayTop = 40f;
+
+        /// <summary>The speed round a pole (uu/s on the circle he hangs on), under the turn rate of the hold.</summary>
+        [Provenance(ProvenanceKind.Estimated, "Double Agent's speed comes from its script and is not decoded; 50 is a half turn in 2.3 s")]
+        public const float RoundPipeTurnSpeed = 50f;
+
+        /// <summary>The steps in which Up at a pipe's top looks for a side with a way off (degrees).</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float RoundPipeLook = 15f;
+
+        /// <summary>The free height a side of a pipe needs before Up takes a climber who is stopped round to it.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float RoundPipeFree = 60f;
+
         /// <summary>TestTopPipe segments: right, up (standing / crouched), right again, forward (standing / crouched).</summary>
         public const float TopPipeRight = 30f;
 
@@ -568,6 +608,38 @@ public static partial class K
         public const float LedgePerpendicular = 0.1f;
 
         public const float LedgeCornerRoom = 75f;
+
+        /// <summary>The radius that passes what stands out beside a hanging climber, on maps for a round climber.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float RoundShimmyBody = 20f;
+
+        /// <summary>
+        /// On maps for a round climber: how far apart two ledges that meet may be, the cosine from which one runs on,
+        /// the cosine up to which it is a corner, and the length a ledge needs behind a corner.
+        /// </summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT, measured on the ten maps")]
+        public const float RoundLedgeJoin = 20f;
+
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float RoundLedgeStraight = 0.98f;
+
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float RoundLedgeCorner = 0.5f;
+
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float RoundLedgeTurn = 50f;
+
+        /// <summary>How near the end counts as the end when a wall stops him there. Ledges reach up to 12 into the wall (USSG8 GE186).</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float RoundLedgeBlockedEnd = 48f;
+
+        /// <summary>How far behind the edge of a ledge a pipe counts as being on the ledge's other side.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float LedgePipeBehind = 2f;
+
+        /// <summary>The speed round a bend between two ledges, twice the shimmy's.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float RoundLedgeBendSpeed = 160f;
 
         /// <summary>Ledge to pipe: forward, vertical and side windows.</summary>
         public const float LedgePipeForward = 46f;
@@ -694,6 +766,10 @@ public static partial class K
 
         /// <summary>Pipe grab: pipe above and pawn above the bottom, spot offset and radius.</summary>
         public const float PipeMinAbove = 85f;
+
+        /// <summary>The same under him, on maps for a round climber: at 60 the pipe may start 27.5 above the floor.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float PipeMinUnderRound = 60f;
 
         public const float PipeSpot = 35f;
 

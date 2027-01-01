@@ -689,16 +689,25 @@ public sealed partial class PhysicsDriver
     /// <summary>The pipe arm test: enough pipe above and below, at the grab spot, facing and pushing toward it: Pipe.</summary>
     [UcNative("ASPlayerController::CheckPipeArms", Exe = 0x10aa7360, Editor = 0x111ebf10)]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-ge-queries.md rule 5 (CheckPipeArms)")]
-    private static void CheckPipeArms(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, GERecord ge, FVector z)
+    private void CheckPipeArms(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, GERecord ge, FVector z)
     {
         GEClosestPoint(ge, z, out FVector n);
         FVector loc = p.Location;
         FVector bottom = ge.P0;
         FVector top = ge.P1;
         float crouchLift = p.bIsCrouched ? K.StandingCollisionHeight - p.CollisionHeight : 0f;
-        if (top.Z - loc.Z < K.GE.PipeMinAbove || loc.Z + crouchLift - bottom.Z < K.GE.PipeMinAbove)
+        // Double Agent's poles may start a step above the floor (Motorway 90 GE543: 14).
+        float under = GEs.RoundClimber ? K.GE.PipeMinUnderRound : K.GE.PipeMinAbove;
+        if (top.Z - loc.Z < K.GE.PipeMinAbove || loc.Z + crouchLift - bottom.Z < under)
         {
             return;
+        }
+
+        // Double Agent's poles can be taken from any side (see TurnRoundPipe). The map's own side comes first.
+        FVector side = (loc - bottom) with { Z = 0f };
+        if (GEs.RoundClimber && (side - n * K.GE.PipeSpot).Size2D() >= K.GE.PipeSpotRadius && side.Size() > K.GE.PipeSpotRadius)
+        {
+            n = side.SafeNormal();
         }
 
         sb.m_geoNormal = n;
