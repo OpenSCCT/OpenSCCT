@@ -527,7 +527,10 @@ public sealed partial class AiWorld
             if (!ReferenceEquals(m, self))
             {
                 FVector torch = AiSight.Eye(m);
-                _torchPoses.Add((torch, m.Controller?.Rotation ?? m.Rotation, LineOpen(torch, point)));
+                FRotator aim = m.Controller?.Rotation ?? m.Rotation;
+                // The line costs far more than the cone, so only a torch that reaches the point is traced.
+                bool reaches = AiLightField.TorchTerm(torch, aim, point, null, clear: true) != default;
+                _torchPoses.Add((torch, aim, reaches && LineOpen(torch, point)));
             }
         }
 
