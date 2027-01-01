@@ -108,7 +108,7 @@ public sealed class LauncherGuardTests
     {
         using ShellFixture shell = ShellFixture.Playable();
         string disc = Ps2EditionTests.WriteIso(shell.Content.Dir, "disc.iso", "SLES_532.87"), emulator = shell.Content.Dir.Combine("pcsx2.exe");
-        File.WriteAllText(emulator, "exe");
+        Ps2EditionTests.WriteEmulator(emulator);
         new OpenScct.Launcher.Ps2.Ps2Edition(disc, emulator).Save(shell.Layout.Root);
         shell.Settings(s => s.ShowPs2 = true);
         shell.Start();

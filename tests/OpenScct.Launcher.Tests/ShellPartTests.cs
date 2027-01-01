@@ -310,7 +310,7 @@ public sealed class ShellPartTests : IDisposable
             Assert.EndsWith(".", text, StringComparison.Ordinal);
         }
 
-        Assert.Equal("The disk is full. Free some space, then try again.", Problems.Text(new IOException("x", unchecked((int)0x80070070))));
+        Assert.Equal("The disk is full. Free some space, then try again.", Problems.Text(new IOException("x", OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28)));
         Assert.Equal("Close the game.", Problems.Text(new ShellException("Close the game.")));
         Assert.Equal("The download was damaged and has been deleted. Try again.", Problems.Text(new UpdateRejectedException("a.zip does not match its published SHA-256. The download was deleted; try again.")));
     }
