@@ -55,7 +55,26 @@ public sealed partial class EffectViews : Node3D
         Name = "Effects";
     }
 
-    public FxLibrary? Library { get; set; }
+    public FxLibrary? Library
+    {
+        get => _library;
+        set
+        {
+            _library = value;
+            _effectOfClass.Clear();
+        }
+    }
+
+    private FxLibrary? _library;
+    private readonly Dictionary<UcClassInfo, FxClass?> _effectOfClass = [];
+
+    /// <summary>The effect of an actor's class, kept per class: most actors have none and are asked again every tick.</summary>
+    private FxClass? EffectOf(Actor actor, FxLibrary library)
+    {
+        UcClassInfo cls = actor.GetUcClass();
+        if (!_effectOfClass.TryGetValue(cls, out FxClass? effect)) _effectOfClass[cls] = effect = library.Find(cls.Path);
+        return effect;
+    }
 
     /// <summary>The drawn pawns, for effects attached to a bone (AttachToBone).</summary>
     public OpenScctGame.Views.PawnViews? Pawns { get; set; }
@@ -246,7 +265,6 @@ public sealed partial class EffectViews : Node3D
                 continue;
             }
 
-            string cls = a.GetUcClass().Path;
             if (a is Ps2Modem modem)
             {
                 _tracked[a] = new Tracked(a, nameof(Ps2Modem)) { Mesh = MeshFor(modem, lib) };
@@ -257,7 +275,7 @@ public sealed partial class EffectViews : Node3D
                 _tracked[a] = new Tracked(a, nameof(Ps2ModemEffect)) { View = StartPs2ModemEffect(modemEffect) };
                 continue;
             }
-            if (lib.Find(cls) is not { } fx)
+            if (EffectOf(a, lib) is not { } fx)
             {
                 continue;
             }
