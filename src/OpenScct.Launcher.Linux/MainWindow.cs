@@ -12,6 +12,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using OpenScct.Launcher.Content;
 using OpenScct.Launcher.GitHub;
 using OpenScct.Launcher.Install;
 using OpenScct.Launcher.Launch;
@@ -34,6 +35,7 @@ internal sealed partial class MainWindow : Window
     private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 100, Height = 5, IsVisible = false };
     private readonly Button _main = Ui.Button("Install", primary: true);
     private readonly Button _rebuildSteam = Ui.Button("Build from Steam instead");
+    private readonly Button _downloadAgain = Ui.Button("Download again");
     private readonly Button _chooseSteam = Ui.Button("Choose Steam folder");
     private readonly TextBlock _sourcePath = Ui.Text(string.Empty, 13, Ui.Muted);
     private readonly Button _playCurrent = Ui.Button("Play current version");
@@ -85,20 +87,21 @@ internal sealed partial class MainWindow : Window
         var release = Ui.Panel(Ui.Stack(Ui.Columns(_notesTitle, changelog), _notes));
         _chooseSteam.Click += async (_, _) => await ChooseSteamAsync();
         _rebuildSteam.Click += async (_, _) => await model.RunAsync("Building Steam content", model.BuildSteamContentAsync);
-        _godotSourceNotice = SourceStrip("Where is your Steam installation?", "Godot builds its original Versus maps and assets from your installed copy.",
+        _downloadAgain.Click += async (_, _) => await model.RunAsync("Downloading game content", cancel => model.InstallContentAsync(cancel, again: true));
+        _godotSourceNotice = SourceStrip("Game files come from GitHub", "Install downloads the original Versus maps and assets. You can build them from your own Steam copy instead.",
             Link("Steam store", "https://store.steampowered.com/app/13570/"));
         _godotPage = Ui.Stack(_godotSourceNotice,
             GameHero("Game", "Game versions · Godot Engine", "OpenSCCT", "Native Linux client for Spies vs. Mercs.", _main, _godotSteps),
             _installActivity,
             Card("Game files", "Downloaded from GitHub, or built from your Steam copy", _sourcePath, _installed,
-                ButtonRow(_chooseSteam, _rebuildSteam, _check)),
+                ButtonRow(_downloadAgain, _chooseSteam, _rebuildSteam, _check)),
             Card("Community maps", "Download additional maps. Build source maps with your local Steam assets.", _maps), release);
         _godotPage.Spacing = 13;
         InitializeLibrary();
 
         _main.Click += async (_, _) => await DoNextAsync();
         _playCurrent.Click += async (_, _) => await PlayAsync(true);
-        _check.Click += async (_, _) => await model.RunAsync("Checking for updates", model.CheckAsync);
+        _check.Click += async (_, _) => await model.RunAsync("Checking for updates", model.CheckAllAsync);
         _maps.Click += async (_, _) => await ShowMapsAsync();
         _launcher.Click += async (_, _) =>
         {
@@ -196,7 +199,8 @@ internal sealed partial class MainWindow : Window
             LauncherAction.ChooseSteam => "Locate Chaos Theory",
             LauncherAction.Install => "Install OpenSCCT",
             LauncherAction.Update => _model.ClientUpdateRequired ? "Update OpenSCCT" : "An update is available",
-            LauncherAction.FinishInstall => "Finish setting up",
+            LauncherAction.FinishInstall => _model.GameFiles.Unfinished is null ? "Finish setting up" : "Finish the download",
+            LauncherAction.UpdateFiles => "Game file update",
             LauncherAction.Waiting => "Update ready to finish",
             _ => "Ready to play",
         };
@@ -207,8 +211,13 @@ internal sealed partial class MainWindow : Window
             LauncherAction.Install => "Install the native client and download its game content from GitHub.",
             LauncherAction.Update => _model.ClientUpdateRequired ? "Update the client to play."
                 : "Only changed game files are downloaded. Your settings and saves are kept.",
-            LauncherAction.FinishInstall => "Download the original Versus maps and game assets from GitHub.",
+            LauncherAction.FinishInstall => _model.GameFiles.Unfinished is { } u
+                ? $"{u.Done} of {u.Total} downloads are complete. The rest continues where it stopped."
+                : "Download the original Versus maps and game assets from GitHub.",
+            LauncherAction.UpdateFiles when _model.GameFiles.Update is { } files =>
+                $"{files.Titles.Count} of the game files have changed: {LauncherController.Size(files.Bytes)} to download. You can play without them.",
             LauncherAction.Waiting => "Close the running game to activate the new build.",
+            LauncherAction.Play when _model.Queue.Left > 0 && _model.PendingJoin is null => "Some maps are still waiting to be downloaded. Resume them under Community maps.",
             LauncherAction.Play => _model.PendingJoin is null ? "Your installation is ready. You can also play offline." : "A website Join request is waiting.",
             _ => "You can stop and continue later. Completed downloads are kept.",
         };
@@ -217,13 +226,21 @@ internal sealed partial class MainWindow : Window
             LauncherAction.ChooseSteam => "Choose Steam folder",
             LauncherAction.Install => "Install",
             LauncherAction.Update => "Update",
-            LauncherAction.FinishInstall => "Download game files",
+            LauncherAction.FinishInstall => _model.GameFiles.Unfinished is null ? "Download game files" : "Continue download",
+            LauncherAction.UpdateFiles => "Update game files",
             LauncherAction.Cancel => "Stop",
             LauncherAction.Waiting => "Waiting for game",
             _ => _model.PendingJoin is null ? "PLAY" : "JOIN SESSION",
         };
         _main.IsEnabled = next != LauncherAction.Waiting;
-        _sourcePath.Text = _model.SteamSource is { } steam ? "Steam copy: " + steam : "From OpenSCCT-Content on GitHub";
+        GameFilesCard card = GameFilesCard.For(_model.GameFiles, _model.SteamSource, GodotSteamContent.SupportsClient(_model.Store.Current()));
+        _sourcePath.Text = card.Heading + ". " + card.Detail;
+        _rebuildSteam.Content = _model.GameFiles.Source == GameFilesSource.Steam ? "Rebuild from Steam" : "Build from Steam";
+        _downloadAgain.Content = _model.GameFiles.Unfinished is not null ? "Continue download"
+            : _model.GameFiles.Source == GameFilesSource.Steam ? "Download from GitHub instead" : "Download again";
+        _downloadAgain.IsVisible = _model.Playable;
+        _downloadAgain.IsEnabled = !_model.Busy && !_model.GameRunning;
+        _maps.Content = _model.MapUpdates > 0 ? $"Maps ({_model.MapUpdates} to update)" : "Maps";
         _chooseSteam.IsEnabled = !_model.Busy && !_model.GameRunning;
         _chooseSteam.IsVisible = next != LauncherAction.ChooseSteam;
         _rebuildSteam.IsVisible = _model.SteamSource is not null && _model.Store.Current() is not null && !_model.ClientUpdateRequired;
@@ -240,7 +257,7 @@ internal sealed partial class MainWindow : Window
             _lastSteps = steps;
         }
         _godotSourceNotice.IsVisible = !steps.Item1 && !steps.Item3;
-        _installActivity.IsVisible = _model.Busy || _model.IsError || next is LauncherAction.Update or LauncherAction.Waiting
+        _installActivity.IsVisible = _model.Busy || _model.IsError || next is LauncherAction.Update or LauncherAction.UpdateFiles or LauncherAction.Waiting
             || !string.IsNullOrWhiteSpace(_model.Status);
         _status.Text = _model.Status;
         _status.Foreground = _model.IsError ? Ui.Error : Ui.Muted;
@@ -248,7 +265,7 @@ internal sealed partial class MainWindow : Window
         _progress.IsVisible = _model.Busy;
         _progress.IsIndeterminate = _model.Progress is null;
         _progress.Value = (_model.Progress ?? 0) * 100;
-        _playCurrent.IsVisible = !_model.Busy && _model.Playable && next == LauncherAction.Update;
+        _playCurrent.IsVisible = !_model.Busy && _model.Playable && next is LauncherAction.Update or LauncherAction.UpdateFiles;
         _check.IsEnabled = _maps.IsEnabled = _settings.IsEnabled = !_model.Busy;
         bool hasLauncherUpdate = _model.HasLauncherUpdate;
         bool writableLauncher = hasLauncherUpdate && _model.CanUpdateLauncher;
@@ -275,6 +292,7 @@ internal sealed partial class MainWindow : Window
             case LauncherAction.Cancel: _model.Cancel(); break;
             case LauncherAction.Install:
             case LauncherAction.Update: await _model.RunAsync("Installing OpenSCCT", _model.InstallAsync); break;
+            case LauncherAction.UpdateFiles:
             case LauncherAction.FinishInstall: await _model.RunAsync("Downloading game content", _model.InstallContentAsync); break;
             case LauncherAction.Play: await PlayAsync(false); break;
         }
@@ -322,10 +340,9 @@ internal sealed partial class MainWindow : Window
         };
         reset.Click += async (_, _) =>
         {
-            if (await Ui.ChooseAsync(this, "Reset installation", "Remove installed Godot builds, built content and downloaded maps? You can rebuild the original maps from Steam.", "Reset installation", "Cancel") != 0) return;
-            try { _model.Reset(); ShowPage("Games", "Game"); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
-            { _model.Report(ex.Message, true); }
+            if (await Ui.ChooseAsync(this, "Reset installation", "Remove installed Godot builds, built content and downloaded maps? You can download them again later.", "Reset installation", "Cancel") != 0) return;
+            ShowPage("Games", "Game");
+            await _model.ResetAsync();
         };
         var save = Ui.Button("Save", true);
         save.Click += async (_, _) =>
@@ -334,7 +351,7 @@ internal sealed partial class MainWindow : Window
             {
                 _model.SaveSettings(startup.IsChecked == true, previews.IsChecked == true);
                 SetFeedback("Launcher settings saved.");
-                if (!_smoke) await _model.RunAsync("Checking for updates", _model.CheckAsync);
+                if (!_smoke) await _model.RunAsync("Checking for updates", _model.CheckAllAsync);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SetFeedback(ex.Message, true); }
         };
@@ -376,10 +393,13 @@ internal sealed partial class MainWindow : Window
         var dialog = Ui.Dialog("Community maps", content, 700, 570);
         var download = Ui.Button("Download / update", true);
         var remove = Ui.Button("Remove");
+        var updateAll = Ui.Button("Update all");
+        var resume = Ui.Button("Resume");
+        var takeOut = Ui.Button("Do not download");
         var stop = Ui.Button("Stop");
         var refresh = Ui.Button("Refresh");
         var close = Ui.Button("Close");
-        Ui.SetButtons(dialog, download, remove, stop, refresh, close);
+        Ui.SetButtons(dialog, download, updateAll, resume, takeOut, remove, stop, refresh, close);
         var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         ContentIndex? index = null;
         bool closed = false;
@@ -397,23 +417,36 @@ internal sealed partial class MainWindow : Window
         void RefreshState()
         {
             if (closed) return;
-            var maps = index?.PlayableMaps().Where(m => !SteamVersusMaps.Contains(m.Code)).ToList() ?? [];
             description.Text = _model.Status;
             description.Foreground = _model.IsError ? Ui.Error : Ui.Muted;
             bool mutable = !_model.Busy && !_model.GameRunning;
-            download.IsEnabled = mutable && maps.Any(m => selected.Contains(m.Code) && !_model.Packs.Has(m));
+            // More maps can join while the queue runs.
+            bool running = _model.Queue.Running;
+            var queued = _model.Queue.Items.Where(i => i.State != MapQueueState.Failed).Select(i => i.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            download.IsEnabled = (mutable || running) && Wanted().Any(m => !queued.Contains(m.Code));
+            int updates = MapListing.Updates(index, _model.Packs).Count(m => !queued.Contains(m.Code));
+            updateAll.IsVisible = updates > 0;
+            updateAll.Content = $"Update all ({updates})";
+            updateAll.IsEnabled = mutable || running;
+            resume.IsVisible = !_model.Busy && _model.Queue.Left > 0;
+            resume.Content = $"Resume ({_model.Queue.Left})";
+            resume.IsEnabled = mutable;
+            takeOut.IsVisible = selected.Any(queued.Contains);
             remove.IsEnabled = mutable && selected.Any(code => _model.Packs.InstalledMap(code) is not null);
             refresh.IsEnabled = !_model.Busy;
             stop.IsVisible = _model.Busy;
-            foreach (Control row in rows.Children) row.IsEnabled = !_model.Busy;
+            foreach (Control row in rows.Children) row.IsEnabled = !_model.Busy || running;
         }
+        ContentMap[] Wanted() => MapListing.Read(index, _model.Packs)
+            .Where(m => m.State is MapState.Available or MapState.UpdateAvailable && selected.Contains(m.Code)).Select(m => m.Map!).ToArray();
         void Fill()
         {
             if (closed) return;
             rows.Children.Clear();
             string query = search.Text?.Trim() ?? string.Empty;
-            var installed = _model.Packs.Installed().Where(p => !p.IsShared && !SteamVersusMaps.Contains(p.Code)).ToDictionary(p => p.Code, StringComparer.OrdinalIgnoreCase);
-            var maps = index?.PlayableMaps().Where(m => !SteamVersusMaps.Contains(m.Code)).ToList() ?? [];
+            IReadOnlyList<MapListing> listings = MapListing.Read(index, _model.Packs);
+            List<ContentMap> maps = listings.Select(m => m.Map).OfType<ContentMap>().ToList();
+            var queue = _model.Queue.Items.ToDictionary(i => i.Code, StringComparer.OrdinalIgnoreCase);
             if (index is not null && requestedCode is { } request)
             {
                 ContentMap? match = maps.FirstOrDefault(m => m.Code.Equals(request, StringComparison.OrdinalIgnoreCase));
@@ -423,21 +456,30 @@ internal sealed partial class MainWindow : Window
                 review.IsVisible = true;
                 requestedCode = null;
             }
-            foreach (ContentMap map in maps)
+            foreach (MapListing listing in listings)
             {
-                installed.Remove(map.Code);
+                if (listing.Map is not { } map)
+                {
+                    if (query.Length == 0 || listing.Code.Contains(query, StringComparison.OrdinalIgnoreCase)) AddRow(listing.Code, listing.Code + "  ·  Downloaded (not listed)");
+                    continue;
+                }
                 if (query.Length > 0 && !(map.DisplayTitle + " " + ContentIndex.ListedCategory(map.Category) + " " + map.Code).Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
-                string state = _model.Packs.Has(map) ? "Installed" : _model.Packs.InstalledMap(map.Code) is null ? LauncherController.Size(map.DownloadSize()) : "Update available";
-                if (map.SteamRecipe is not null && !_model.Packs.Has(map)) state += " (build from Steam)";
+                string state = queue.GetValueOrDefault(map.Code) switch
+                {
+                    { State: MapQueueState.Installing } => "Downloading",
+                    { State: MapQueueState.Waiting } => "Waiting to download",
+                    { Problem: { } problem } => "Download failed: " + problem,
+                    _ => listing.State == MapState.Downloaded ? "Installed"
+                        : listing.State == MapState.UpdateAvailable ? "Update available" : LauncherController.Size(map.DownloadSize()),
+                };
+                if (map.SteamRecipe is not null && listing.State != MapState.Downloaded) state += " (build from Steam)";
                 AddRow(map.Code, map.DisplayTitle + "  ·  " + ContentIndex.ListedCategory(map.Category) + "  ·  " + state);
             }
-            foreach (InstalledContent pack in installed.Values)
-                if (query.Length == 0 || pack.Code.Contains(query, StringComparison.OrdinalIgnoreCase)) AddRow(pack.Code, pack.Code + "  ·  Downloaded (not listed)");
             RefreshState();
         }
         void AddRow(string code, string text)
         {
-            var row = new CheckBox { Content = Ui.Text(text, 13), IsChecked = selected.Contains(code), IsEnabled = !_model.Busy };
+            var row = new CheckBox { Content = Ui.Text(text, 13), IsChecked = selected.Contains(code), IsEnabled = !_model.Busy || _model.Queue.Running };
             row.IsCheckedChanged += (_, _) => { if (row.IsChecked == true) selected.Add(code); else selected.Remove(code); RefreshState(); };
             rows.Children.Add(row);
         }
@@ -447,7 +489,9 @@ internal sealed partial class MainWindow : Window
             Fill();
         }
         search.TextChanged += (_, _) => Fill();
+        void OnQueueChanged() => Dispatcher.UIThread.Post(Fill);
         _model.Changed += RefreshState;
+        _model.Queue.Changed += OnQueueChanged;
         dialog.Opened += async (_, _) =>
         {
             if (requestedCode is { } initial) SelectMap(initial);
@@ -462,21 +506,30 @@ internal sealed partial class MainWindow : Window
         };
         download.Click += async (_, _) =>
         {
-            ContentMap[] maps = index?.PlayableMaps().Where(m => !SteamVersusMaps.Contains(m.Code) && selected.Contains(m.Code) && !_model.Packs.Has(m)).ToArray() ?? [];
-            await _model.RunAsync("Downloading maps", cancel => _model.DownloadMapsAsync(maps, cancel));
+            ContentMap[] maps = Wanted();
+            if (_model.Queue.Running) _model.Queue.Add(maps);
+            else await _model.RunAsync("Downloading maps", cancel => _model.DownloadMapsAsync(maps, cancel));
             Fill();
         };
+        updateAll.Click += async (_, _) =>
+        {
+            if (_model.Queue.Running) _model.Queue.Add(MapListing.Updates(index, _model.Packs));
+            else await _model.RunAsync("Updating maps", _model.UpdateMapsAsync);
+            Fill();
+        };
+        resume.Click += async (_, _) => { await _model.RunAsync("Downloading maps", _model.ResumeMapsAsync); Fill(); };
+        takeOut.Click += (_, _) => { foreach (string code in selected.ToArray()) _model.Queue.Remove(code); };
         remove.Click += async (_, _) =>
         {
             string[] codes = selected.Where(c => _model.Packs.InstalledMap(c) is not null).ToArray();
             if (await Ui.ChooseAsync(dialog, "Remove maps", $"Remove {codes.Length} downloaded map(s)?", "Remove", "Cancel") != 0) return;
-            try { _model.RemoveMaps(codes); } catch (Exception ex) { _model.Report(ex.Message, true); }
+            await _model.RemoveMapsAsync(codes);
             Fill();
         };
         refresh.Click += async (_, _) => await Load();
         stop.Click += (_, _) => _model.Cancel();
         close.Click += (_, _) => dialog.Close();
-        dialog.Closed += (_, _) => { closed = true; _selectMapInDialog = null; _model.Changed -= RefreshState; };
+        dialog.Closed += (_, _) => { closed = true; _selectMapInDialog = null; _model.Changed -= RefreshState; _model.Queue.Changed -= OnQueueChanged; };
         await dialog.ShowDialog(this);
     }
 

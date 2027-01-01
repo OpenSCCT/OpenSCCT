@@ -19,7 +19,7 @@ using OpenScct.Maps;
 
 namespace OpenScct.Launcher.Linux;
 
-internal enum LauncherAction { ChooseSteam, Install, Update, FinishInstall, Play, Cancel, Waiting }
+internal enum LauncherAction { ChooseSteam, Install, Update, FinishInstall, UpdateFiles, Play, Cancel, Waiting }
 
 /// <summary>The Linux UI uses exactly the same release, download, content and install services as Windows.</summary>
 internal sealed class LauncherController : IDisposable
@@ -41,8 +41,11 @@ internal sealed class LauncherController : IDisposable
         _games = games ?? new GameProcessProbe(layout.Platform);
         Store = new VersionStore(layout, keepPrevious: true);
         Packs = new ContentStore(layout.Packs, http);
+        Queue = new MapQueue(Packs, Path.Combine(layout.Cache, "map-queue.json"),
+            () => GameRunning ? "Close OpenSCCT before changing its downloaded maps." : null);
         Settings = LauncherSettings.Load(layout.Settings);
         _steamContent = new GodotSteamContent(layout);
+        GameFiles = _steamContent.Status(null);
         SteamSource = discoverSteam ? GodotSteamContent.FindSource(Settings.GodotSteamFolder) : null;
         _updates = new UpdateService(layout, Store, new GitHubReleaseClient(http, ReleaseSource.Official, layout.Cache), http, _games);
         Executable = executable;
@@ -57,6 +60,10 @@ internal sealed class LauncherController : IDisposable
     public LauncherLayout Layout { get; }
     public VersionStore Store { get; }
     public ContentStore Packs { get; }
+    public MapQueue Queue { get; }
+    public ContentIndex? Index { get; private set; }
+    public GameFilesStatus GameFiles { get; private set; }
+    public int MapUpdates { get; private set; }
     public string? SteamSource { get; private set; }
     public LauncherSettings Settings { get; private set; }
     public SemVersion? LauncherVersion { get; }
@@ -80,7 +87,8 @@ internal sealed class LauncherController : IDisposable
         : ClientUpdateRequired ? LauncherAction.Update
         : Store.Current() is null ? LauncherAction.Install
         : Check?.GameUpdateAvailable == true ? LauncherAction.Update
-        : !ContentReady ? LauncherAction.FinishInstall : LauncherAction.Play;
+        : !ContentReady ? LauncherAction.FinishInstall
+        : GameFiles.Update is not null && PendingJoin is null ? LauncherAction.UpdateFiles : LauncherAction.Play;
 
     public void Report(string message, bool error = false)
     {
@@ -95,8 +103,23 @@ internal sealed class LauncherController : IDisposable
     public Task InitializeAsync(bool network)
     {
         _updates.TryFinishPending();
+        _ = _steamContent.CleanAsync();
         Notify();
-        return network && Settings.CheckOnStart ? RunAsync("Checking for updates", CheckAsync) : Task.CompletedTask;
+        return network && Settings.CheckOnStart ? RunAsync("Checking for updates", CheckAllAsync) : Task.CompletedTask;
+    }
+
+    /// <summary>The game, the launcher, the game files and the downloaded maps. Without the map list the rest still counts.</summary>
+    public async Task CheckAllAsync(CancellationToken cancel)
+    {
+        await CheckAsync(cancel);
+        try { await LoadMapsAsync(cancel); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
+    }
+
+    private void RefreshFiles()
+    {
+        GameFiles = _steamContent.Status(Index);
+        MapUpdates = MapListing.Updates(Index, Packs).Count;
     }
 
     public Task RunAsync(string operation, Func<CancellationToken, Task> work)
@@ -122,6 +145,7 @@ internal sealed class LauncherController : IDisposable
         finally
         {
             _work = null;
+            RefreshFiles();
             Operation = string.Empty;
             Progress = null;
             Notify();
@@ -180,11 +204,13 @@ internal sealed class LauncherController : IDisposable
         string source = GodotSteamContent.FindSource(folder) ?? throw new ArgumentException("Choose the stock Chaos Theory installation from Steam (app 13570).");
         SaveSettings(settings => settings.GodotSteamFolder = source);
         SteamSource = source;
-        Report("Steam installation selected.");
+        Report("Steam folder saved. Your game files stay as they are until you choose Build from Steam.");
     }
 
-    /// <summary>Downloads the game content from OpenSCCT-Content on GitHub, then the other stock maps into the packs folder.</summary>
-    public async Task InstallContentAsync(CancellationToken cancel)
+    public Task InstallContentAsync(CancellationToken cancel) => InstallContentAsync(cancel, again: false);
+
+    /// <summary>Downloads or updates the game files (<see cref="GameFilesDownload"/>); <paramref name="again"/> fetches them even when nothing has changed.</summary>
+    public async Task InstallContentAsync(CancellationToken cancel, bool again)
     {
         if (GameRunning) throw new InvalidOperationException("Close Godot before downloading its game content.");
         SemVersion current = Store.Current() ?? throw new InvalidOperationException("Install the Godot client before downloading its game content.");
@@ -193,13 +219,12 @@ internal sealed class LauncherController : IDisposable
         Progress = null;
         Notify();
         ContentIndex index = await Packs.FetchIndexAsync(cancel);
-        if (index.FromOfflineCache) throw new IOException("GitHub could not be reached. Check your internet connection and try again.");
-        await _steamContent.DownloadAsync(index, _http, PackReporter, cancel);
-        var extra = PackedContent.MapsToFetch(index, Packs, firstDownload: true).Where(m => !SteamVersusMaps.Contains(m.Code)).ToList();
-        int n = 0;
-        foreach (ContentMap map in extra)
-            await Packs.InstallMapAsync(map, ContentKind.Full, PackReporter($"{map.DisplayTitle} ({++n} of {extra.Count} more maps)"), cancel);
-        Report("Game content downloaded. OpenSCCT is ready to play.");
+        Index = index;
+        MapQueueResult? maps;
+        using (var progress = ContentReporter())
+            maps = await new GameFilesDownload(_steamContent, Packs, Queue).RunAsync(index, _http, progress, cancel, again);
+        Report("Game content downloaded. OpenSCCT is ready to play." + (maps is { Success: false } ? " " + maps.Summary : string.Empty),
+            maps is { Success: false, End: not MapQueueEnd.Stopped });
     }
 
     /// <summary>Builds the game content from the player's own Steam copy instead of downloading it.</summary>
@@ -212,13 +237,14 @@ internal sealed class LauncherController : IDisposable
         Operation = "Building Steam content";
         Progress = null;
         Notify();
-        var progress = new Progress<ContentProgress>(p =>
+        using var progress = new UiProgress<ContentProgress>(p =>
         {
             if (!Busy || cancel.IsCancellationRequested) return;
             Progress = p.Total > 0 ? (double)p.Done / p.Total : null;
             Report(p.Line);
         });
-        await _steamContent.BuildAsync(Store.DirOf(current), source, progress, cancel);
+        await _steamContent.BuildAsync(Store.DirOf(current), current.ToString(), source, progress, cancel);
+        progress.Dispose();
         Report("Steam content built. OpenSCCT is ready to play.");
     }
 
@@ -334,10 +360,14 @@ internal sealed class LauncherController : IDisposable
         Settings = changed;
     }
 
-    public void Reset()
+    /// <summary>Does nothing while a download or another change runs.</summary>
+    public Task ResetAsync() => RunAsync("Removing the installation", _ => ResetCoreAsync());
+
+    private async Task ResetCoreAsync()
     {
-        if (Busy || GameRunning) throw new InvalidOperationException("Close OpenSCCT and finish downloads before resetting the installation.");
-        IReadOnlyList<string> failed = InstallReset.Run(Layout, Executable);
+        if (GameRunning) throw new InvalidOperationException("Close OpenSCCT before resetting the installation.");
+        IReadOnlyList<string> failed = await Task.Run(() => InstallReset.Run(Layout, Executable));
+        Queue.Clear();
         Check = null;
         Report(failed.Count == 0 ? "Installation reset. Game settings and saves were kept."
             : "Some files could not be removed: " + string.Join(", ", failed), failed.Count != 0);
@@ -353,38 +383,42 @@ internal sealed class LauncherController : IDisposable
     public async Task<ContentIndex> LoadMapsAsync(CancellationToken cancel)
     {
         ContentIndex index = await Packs.FetchIndexAsync(cancel);
+        Index = index;
+        RefreshFiles();
         if (index.Problem is { } problem) Report(problem);
+        else Notify();
         return index;
     }
 
+    /// <summary>Adds maps to the queue and works through it. Maps that fail or wait stay in it.</summary>
     public async Task DownloadMapsAsync(IEnumerable<ContentMap> maps, CancellationToken cancel)
     {
+        List<ContentMap> wanted = maps.ToList();
+        if (wanted.FirstOrDefault(m => !MapListing.IsExtra(m.Code)) is { } stock)
+            throw new InvalidOperationException($"{stock.Code} comes with the game files. Choose Download again for those.");
         if (GameRunning) throw new InvalidOperationException("Close OpenSCCT before changing its downloaded maps.");
-        var failed = new List<string>();
-        foreach (ContentMap map in maps)
-        {
-            if (SteamVersusMaps.Contains(map.Code)) throw new InvalidOperationException($"{map.Code} comes with the game files. Download them again in Settings.");
-            try
-            {
-                await Packs.InstallMapAsync(map, ContentKind.Full, PackReporter(map.DisplayTitle), cancel);
-            }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException)
-            {
-                // This map only: the others still come.
-                failed.Add($"{map.DisplayTitle}: {ex.Message}");
-            }
-        }
-        if (failed.Count > 0) throw new IOException("Not every map could be installed. " + string.Join(" ", failed));
-        Report("Selected maps installed.");
+        Queue.Add(wanted);
+        await ResumeMapsAsync(cancel);
     }
 
-    public void RemoveMaps(IEnumerable<string> codes)
+    public Task UpdateMapsAsync(CancellationToken cancel) => DownloadMapsAsync(MapListing.Updates(Index, Packs), cancel);
+
+    public async Task ResumeMapsAsync(CancellationToken cancel)
     {
-        if (Busy || GameRunning) throw new InvalidOperationException("Close OpenSCCT and finish downloads before removing maps.");
-        foreach (string code in codes)
-            if (!SteamVersusMaps.Contains(code)) Packs.RemoveMap(code);
-        Report("Selected maps removed.");
+        ContentIndex index = Index is { FromOfflineCache: false } ? Index : await LoadMapsAsync(cancel);
+        MapQueueResult result;
+        using (var progress = ContentReporter()) result = await Queue.RunAsync(index, progress, cancel);
+        Report(result.Summary, !result.Success && result.End != MapQueueEnd.Stopped);
     }
+
+    public Task RemoveMapsAsync(IEnumerable<string> codes) => RunAsync("Removing maps", async _ =>
+    {
+        if (GameRunning) throw new InvalidOperationException("Close OpenSCCT before removing maps.");
+        string[] extra = codes.Where(MapListing.IsExtra).ToArray();
+        await Task.Run(() => { foreach (string code in extra) Packs.RemoveMap(code); });
+        foreach (string code in extra) Queue.Remove(code);
+        Report("Selected maps removed.");
+    });
 
     private IProgress<DownloadProgress> DownloadReporter() => new Progress<DownloadProgress>(p =>
     {
@@ -392,10 +426,11 @@ internal sealed class LauncherController : IDisposable
         Report($"{Size(p.Received)} of {Size(p.Total)}" + (p.BytesPerSecond > 0 ? $" · {Size((long)p.BytesPerSecond)}/s" : string.Empty));
     });
 
-    private IProgress<PackProgress> PackReporter(string title) => new Progress<PackProgress>(p =>
+    private UiProgress<ContentDownloadProgress> ContentReporter() => new(p =>
     {
-        Progress = p.Total > 0 ? (double)p.Received / p.Total : null;
-        Report(p.Extracting ? title + ": installing…" : $"{title}: {Size(p.Received)} of {Size(p.Total)}");
+        Progress = p.Total > 0 ? p.Fraction : null;
+        Report(p.Heading + (p.Total > 0 ? $": {Size(p.Received)} of {Size(p.Total)}" : "…")
+            + (p.BytesPerSecond > 0 ? $" · {Size((long)p.BytesPerSecond)}/s" : string.Empty));
     });
 
     public static string Size(long bytes) => $"{bytes / (1024d * 1024d):0.0} MiB";

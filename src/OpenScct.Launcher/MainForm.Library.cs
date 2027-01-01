@@ -176,9 +176,9 @@ internal sealed partial class MainForm
         var detailPane = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0), AutoScroll = true };
         detailPane.Controls.Add(content);
         _libraryPane = detailPane;
-        _maps = new MapBrowser(Http, _layout.Packs,
-            () => _work is not null || EditorUsesSharedContent() || _unreal.IsRunning || _games.Running().Count > 0) { Visible = false };
+        _maps = new MapBrowser(_packs, _mapQueue, MapFilesInUse, () => _work is not null) { Visible = false };
         _maps.BusyChanged += (_, _) => OnMapsBusyChanged();
+        _maps.ListChanged += (_, _) => { if (_work is null && _mainLayout is not null) RefreshLocal(); };
         var pageArea = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
         pageArea.Controls.Add(detailPane);
         pageArea.Controls.Add(_maps);
@@ -300,7 +300,7 @@ internal sealed partial class MainForm
             Product.Ps2 => Ps2Status + "/" + Ps2.DiscPath + "/" + Ps2.EmulatorPath + "/" + Ps2.ModPath,
             Product.Retail => _page == LibraryPage.Mods ? "" : RetailStatus + "/" + _settings.Retail.InstallFolder,
             Product.Unreal => _settings.UnrealMapModRoot + "/" + _settings.UnrealMapModsEnabled + "/" + _unreal.ActiveContentRoot(),
-            Product.Game or Product.Editor => _steamSource.Value + "/" + _steamContentRoot + "/" + _store.Current(),
+            Product.Game or Product.Editor => _steamSource.Value + "/" + _steamContentRoot + "/" + _store.Current() + "/" + (_gameFiles.Unfinished is null),
             _ => "",
         });
         if (key == _detailsKey) return;
@@ -405,19 +405,23 @@ internal sealed partial class MainForm
             if (_selected != Product.Unreal)
             {
                 bool client = Content.GodotSteamContent.SupportsClient(_store.Current());
-                Button download = ActionButton("Download game files again", () =>
+                bool built = _gameFiles.Source == Content.GameFilesSource.Steam;
+                Button download = ActionButton(_gameFiles.Unfinished is not null ? "Continue download"
+                    : built ? "Download from GitHub instead" : "Download game files again", () =>
                 {
                     SelectPage(LibraryPage.Games);
-                    _ = RunAsync(DownloadGameFilesAsync);
+                    _ = RunAsync(cancel => DownloadGameFilesAsync(cancel, again: true));
                 });
                 download.Enabled = client;
-                Button build = ActionButton("Build from Steam instead", () =>
+                Button build = ActionButton(built ? "Rebuild from Steam" : "Build from Steam instead", () =>
                 {
                     SelectPage(LibraryPage.Games);
                     _ = RunAsync(BuildSteamContentAsync);
                 });
                 build.Enabled = client && _steamSource.Value is not null;
-                return LibraryCard("Game files", "Maps, characters and sounds download from OpenSCCT-Content on GitHub. " +
+                return LibraryCard("Game files", built
+                    ? "Your maps, characters and sounds were built from your Steam copy. Updates from GitHub do not replace them."
+                    : "Maps, characters and sounds download from OpenSCCT-Content on GitHub. " +
                     "To build them from your own Steam copy instead, choose its folder and build.",
                     download, ActionButton("Choose Steam folder", ChooseSteamSource), build, ActionButton("Open settings", OpenSettings));
             }

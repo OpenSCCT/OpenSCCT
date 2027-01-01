@@ -156,15 +156,17 @@ internal sealed partial class MainForm
         bool recover = _editor.NeedsRecovery;
         bool oldEditor = installed is not null && !EditorService.SupportsSteamContent(installed.Version);
         _installedInfo.Text = installed is null ? "Optional map editor · Shares your installed game files" : "Editor " + installed.Version;
-        _heading.Text = busy ? VisibleOperationTitle : recover ? "Recover editor update" : installed is null ? "Set up OpenSCCT Editor"
+        bool damaged = _editor.Damaged;
+        _heading.Text = busy ? VisibleOperationTitle : recover ? "Recover editor update" : damaged ? "Repair OpenSCCT Editor" : installed is null ? "Set up OpenSCCT Editor"
             : prerequisite is not null ? "Finish editor setup" : update ? "Editor update available" : "Ready to create";
         _launchDetail.Text = recover ? "An interrupted editor update needs recovery. Your project files are kept."
+            : damaged ? "Editor files are missing. A repair installs the editor again and keeps the old folder with your files."
             : installed is null
             ? "Install the editor and download its maps and assets from GitHub."
             : prerequisite ?? (update ? $"Editor {_editorCheck!.Latest!.Version} is ready to download." : "Create, edit, and test your maps.");
         _launchDetail.Visible = !busy && VisibleStatus.Kind is not (StatusKind.Warning or StatusKind.Error);
         _main.Text = busy ? (_operationCanCancel ? "Cancel" : "Please wait")
-            : recover ? "Recover Editor" : oldEditor ? (update ? "Update Editor" : "Check for updates") : installed is null || prerequisite is not null ? "Set up Editor"
+            : recover ? "Recover Editor" : damaged ? "Repair Editor" : oldEditor ? (update ? "Update Editor" : "Check for updates") : installed is null || prerequisite is not null ? "Set up Editor"
             : _editorSetupFailed ? "Retry update" : update ? "Update Editor" : "Open Editor";
         _main.Enabled = !busy || _operationCanCancel;
         Theme.SetButtonEmphasis(_main, !busy, Palette);
@@ -209,6 +211,7 @@ internal sealed partial class MainForm
         if (_operationProduct == Product.Game)
         {
             await CheckAsync(cancel);
+            await _maps.CheckAsync();
             // Load the other changelog too so the shared window already fits when the user switches.
             // This is only release metadata, never an editor package download.
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
@@ -222,7 +225,11 @@ internal sealed partial class MainForm
         }
         await CheckLauncherAsync(cancel);
         if (_operationProduct == Product.Unreal) await CheckUnrealAsync(cancel);
-        else if (_operationProduct == Product.Editor) await CheckEditorAsync(cancel);
+        else if (_operationProduct == Product.Editor)
+        {
+            await _maps.CheckAsync();
+            await CheckEditorAsync(cancel);
+        }
     }
 
     /// <summary>The launcher's own updates always come from the game repository, even for editor-only or Unreal-only users.</summary>
@@ -243,6 +250,8 @@ internal sealed partial class MainForm
     {
         SetOperation("Checking editor updates");
         _editorCheck = await _editor.CheckAsync(_settings.EditorIncludePrereleases, cancel);
+        // An earlier failure is settled: the button offers what this check found.
+        if (_editorCheck.Feed.Problem is null) _editorSetupFailed = false;
         RefreshReleasePreview();
         SetStatus(_editorCheck.Feed.Problem ?? (_editorCheck.Latest is null ? "No compatible editor release is available yet."
             : _editorCheck.UpdateAvailable ? "An editor update is available." : "Editor is up to date."),
@@ -327,6 +336,9 @@ internal sealed partial class MainForm
         await CheckEditorAsync(cancel);
         if (!EditorService.SupportsSteamContent(_editor.Installed()?.Version) && !EditorService.SupportsSteamContent(_editorCheck?.Latest?.Version))
             throw new InvalidOperationException("No launcher-compatible editor package is available. Try checking for updates later.");
+        // Before gigabytes of game files come for an editor that cannot be put in its folder.
+        if (_editor.InstallProblem() is { } refused) throw new InvalidOperationException(refused);
+        string? kept = null;
         if (_editor.PrerequisiteProblem() is not null)
         {
             await EnsureSteamContentAsync(cancel, _editor.Installed()?.MinimumGameVersion);
@@ -345,7 +357,7 @@ internal sealed partial class MainForm
                 _progressText.Text = p.Total > 0 ? $"{Mb(p.Received)} of {Mb(p.Total)}" : p.Phase;
                 RefreshLocal();
             });
-            await _editor.InstallOrUpdateAsync(offer, progress, cancel);
+            kept = await _editor.InstallOrUpdateAsync(offer, progress, cancel);
         }
         // A new editor can raise its minimum game requirement independently of the installed editor.
         _operationCanCancel = true;
@@ -353,7 +365,7 @@ internal sealed partial class MainForm
         if (_closeAfterWork) return;
         if (_editor.PrerequisiteProblem() is not null) await EnsureSteamContentAsync(cancel, _editor.Installed()?.MinimumGameVersion);
         if (_editor.PrerequisiteProblem() is { } problem) throw new InvalidOperationException(problem);
-        SetStatus("Editor is ready. Choose Open Editor to start creating.", Theme.Accent);
+        SetStatus("Editor is ready. Choose Open Editor to start creating." + (kept is null ? string.Empty : " The damaged folder is kept in " + kept), Theme.Accent, kept);
     }
 
     private bool EditorUsesSharedContent() => _editor.SharedContentInUse(EditorLiveBridge.IsLiveMcpProcess);
