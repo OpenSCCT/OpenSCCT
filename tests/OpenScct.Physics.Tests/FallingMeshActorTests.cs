@@ -59,6 +59,27 @@ public sealed class FallingMeshActorTests
         Assert.Equal(-100, mover!.Location.Z);
     }
 
+    /// <summary>The Double Agent packs store a pane as it stands in the map, other maps store its yaw.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PaneStandsWhereItsMapStoresIt(bool storesYaw)
+    {
+        var yaw = new FRotator(0, 16384, 0);
+        CollisionDataBuilder geometry = Floor();
+        geometry.AddBoxHullCollider(ColliderKind.Glass, "Pane", CollisionDataBuilder.WorldFlags,
+            V(-1, -60, -50), V(1, 60, 50), V(0, 0, 100), storesYaw ? yaw : default);
+        Scene scene = Scene.Create(geometry.Build(), level => new Dictionary<string, Actor>
+        {
+            ["Pane"] = level.SpawnActor(new TestMover { Physics = EPhysics.PHYS_None, bCollideActors = true, bBlockActors = true }, V(0, 0, 100), yaw)!,
+        });
+
+        Assert.Equal(!storesYaw, Hits(V(-20, 50, 100), V(20, 50, 100)));
+        Assert.Equal(storesYaw, Hits(V(50, -20, 100), V(50, 20, 100)));
+
+        bool Hits(FVector from, FVector to) => scene.Collision.LineCheck(out _, null, to, from, default, ETraceFlags.TRACE_Others);
+    }
+
     private sealed class FallingProp : Actor
     {
         public FallingProp()
