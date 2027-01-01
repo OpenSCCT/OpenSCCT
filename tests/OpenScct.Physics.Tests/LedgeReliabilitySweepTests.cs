@@ -100,7 +100,11 @@ public sealed class LedgeReliabilitySweepTests(ITestOutputHelper output)
             _quiet = true;
             while (_landings.TryDequeue(out (GERecord Ge, int Side, float At) start))
             {
-                foreach (float way in new[] { -1f, 1f }) Shimmy(start.Ge, start.Side, start.At, way);
+                foreach (float way in new[] { -1f, 1f })
+                {
+                    Shimmy(start.Ge, start.Side, start.At, way);
+                    Shimmy(start.Ge, start.Side, start.At, way, rest: 0);
+                }
             }
 
             Lines.AddRange(_reached);
@@ -276,11 +280,11 @@ public sealed class LedgeReliabilitySweepTests(ITestOutputHelper output)
             }
         }
 
-        private void Shimmy(GERecord ge, int side, float at, float way)
+        private void Shimmy(GERecord ge, int side, float at, float way, int rest = 5)
         {
             string from = $"{ge.Id} side {side} from {at:F0} way {way}";
             Hang(ge, side, at);
-            _scene.Step(5);
+            _scene.Step(rest);
             (int lost, int corners, int pipes) = (_controller.NoGEs, _controller.ChangeLedges, _controller.TopPipes);
             (FVector, FVector) line = (_pawn.ZipP1, _pawn.ZipP2);
             int still = 0;
