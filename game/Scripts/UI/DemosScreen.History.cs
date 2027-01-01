@@ -18,7 +18,6 @@ public partial class DemosScreen
     private bool _historySelected;
     private int _historyPage, _cloudPage = -1;
     private bool _cloudMore;
-    private bool _advanceHistoryPage;
     private readonly List<ArchivedScoreboard> _history = new();
     private readonly Dictionary<long, MatchHistoryEntry> _cloudHistory = new();
     private Task<MatchHistoryPage>? _historyRequest;
@@ -84,7 +83,7 @@ public partial class DemosScreen
     private void LoadHistoryPage(int page)
     {
         if (_historyRequest is not null || Previewing || AccountSettings.Isolated || !AccountSettings.Current.SignedIn || !AccountService.HasMaster) return;
-        if (page == 0) { _cloudHistory.Clear(); _cloudPage = -1; _advanceHistoryPage = false; }
+        if (page == 0) { _cloudHistory.Clear(); _cloudPage = -1; }
         _requestIdentity = HistoryIdentity;
         _historyError = null;
         _cloudPage = page;
@@ -114,13 +113,6 @@ public partial class DemosScreen
             items[key] = items.TryGetValue(key, out var found) ? found with { CloudId = entry.Id } : new(record, entry.Id);
         }
         return items.Values;
-    }
-
-    private IEnumerable<HistoryItem> HistoryItems()
-    {
-        var filtered = AllHistory().Where(e => Matches(ModeName(e.Record.Scoreboard.Mode), e.Record.Scoreboard.Map,
-            MapTitle(e.Record.Scoreboard.Map), e.Record.Scoreboard.Server, string.Join(" ", e.Record.Scoreboard.Rows.Select(r => r.Name))));
-        return _order.Selected == 1 ? filtered.OrderBy(e => e.Record.Scoreboard.StartedUtc) : filtered.OrderByDescending(e => e.Record.Scoreboard.StartedUtc);
     }
 
     private Play.Demo.DemoEntry? FindHistoryDemo(string roundId) => string.IsNullOrEmpty(roundId) ? null :
@@ -207,7 +199,7 @@ public partial class DemosScreen
                 _historyDialog = null;
                 _historyDialogEntry = null;
             }
-            _historyError = null; _detailFallback = null; _advanceHistoryPage = false;
+            _historyError = null; _detailFallback = null;
             _roundDemos.Clear();
             _historyPage = 0; _cloudPage = -1; _cloudMore = false; _cloudHistory.Clear(); _reconcile.Clear();
             ReadHistory();
@@ -223,14 +215,8 @@ public partial class DemosScreen
                 {
                     foreach (var entry in request.Result.Matches) _cloudHistory[entry.Id] = entry;
                     _cloudMore = request.Result.HasMore;
-                    if (_advanceHistoryPage)
-                    {
-                        if ((_historyPage + 1) * 20 < HistoryItems().Count()) { _historyPage++; _advanceHistoryPage = false; }
-                        else if (_cloudMore) LoadHistoryPage(_cloudPage + 1);
-                        else _advanceHistoryPage = false;
-                    }
                 }
-                else { _advanceHistoryPage = false; _historyError = "Account history is unavailable. Local scoreboards remain available. " + AccountService.ErrorOf(request); }
+                else _historyError = "Account history is unavailable. Local scoreboards remain available. " + AccountService.ErrorOf(request);
                 if (_historySelected) Render();
             }
             else { _ = request.Exception; if (_historySelected) LoadHistoryPage(0); }

@@ -10,7 +10,6 @@ public static class UiStyle
 {
     public const string TileVariation = "MapTile";
 
-    public static readonly Color Panel = new(0f, 0f, 0f, 0.55f);
     private static Theme? _theme;
     private static HudAssets? _assets;
     private static bool _loaded;
@@ -60,23 +59,10 @@ public static class UiStyle
         return UiArt.PanelBox();
     }
 
-    public static StyleBox ThumbBox()
-    {
-        return UiArt.ThumbBox();
-    }
-
     private static Theme BuildMenuTheme()
     {
         var theme = (Theme)Theme.Duplicate();
         return theme;
-    }
-
-    /// <summary>The page background, in place of GUIPage.Background (GUIContent "fond").</summary>
-    public static Control MenuBackdrop()
-    {
-        var backdrop = new Control { Name = "Backdrop", AnchorRight = 1f, AnchorBottom = 1f, MouseFilter = Control.MouseFilterEnum.Ignore };
-        backdrop.AddChild(UiArt.Backdrop());
-        return backdrop;
     }
 
     private static Theme BuildTheme()

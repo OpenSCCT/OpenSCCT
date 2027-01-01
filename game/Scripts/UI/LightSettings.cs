@@ -117,8 +117,6 @@ public partial class LightStepper : HBoxContainer
 
     public LightButton More { get; }
 
-    public string Value => _value.Text;
-
     public void Set(string caption, string value)
     {
         _caption.Text = caption;

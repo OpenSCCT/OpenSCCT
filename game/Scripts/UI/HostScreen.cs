@@ -1,6 +1,5 @@
 using SteamVersusMaps = OpenScct.Maps.SteamVersusMaps;
 using System.Collections.Generic;
-using System.Globalization;
 using Godot;
 using OpenScct.Core;
 using OpenScct.Server;
@@ -33,9 +32,6 @@ public partial class HostScreen : MenuPage
 
     /// <summary>The Create button, the page's A button.</summary>
     public Button? HostButton { get; private set; }
-
-    /// <summary>Opens the Alternate Mode page. Enabled while Alternate is checked.</summary>
-    public Button? AlternateButton { get; private set; }
 
     public Button? BotsButton { get; private set; }
 
@@ -206,7 +202,4 @@ public partial class HostScreen : MenuPage
             }
         });
     }
-
-    /// <summary>The page's port as text (tests).</summary>
-    public string PortText => (Draft().Port).ToString(CultureInfo.InvariantCulture);
 }

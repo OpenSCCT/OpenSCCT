@@ -251,11 +251,6 @@ public sealed class HeartSensorDriver : IHudAreaDriver
     /// <summary>Plays the detected heartbeat and the scan ping.</summary>
     public Action<GadgetHudSound>? PlaySound { get; set; }
 
-    /// <summary>How many scan pings were played.</summary>
-    public int CheckSounds { get; private set; }
-
-    public int DetectedSounds { get; private set; }
-
     public void Read(SPlayerController? pc, HudSnapshot s)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -338,7 +333,6 @@ public sealed class HeartSensorDriver : IHudAreaDriver
                 if (GadgetHudRules.HeartDetectedSoundDue(_now, _lastDetectedSound))
                 {
                     _lastDetectedSound = _now;
-                    DetectedSounds++;
                     Play(_sensor?.Snd_DetectedPawn);
                 }
 
@@ -351,7 +345,6 @@ public sealed class HeartSensorDriver : IHudAreaDriver
         int frame = HeartFrame(_shown!);
         if (frame < _lastFrame)
         {
-            CheckSounds++;
             Play(_sensor?.Snd_Check);
         }
 

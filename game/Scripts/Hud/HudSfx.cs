@@ -48,8 +48,6 @@ public sealed class HudSfx
     /// <summary>Whether a knock-out slot is running.</summary>
     public bool Sleeping => Find(SFXType.SFXT_TextureColorSleep) >= 0;
 
-    public SFXType TypeOf(int slot) => _type[slot];
-
     public float ValueOf(int slot) => _current[slot];
 
     /// <summary>The first slot of <paramref name="type"/>, or -1.</summary>

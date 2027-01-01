@@ -52,8 +52,6 @@ public partial class LobbyScreen
         _lightMain.AddChild(_sideLine);
         AddSide(HudSide.Spy, "Spies", "Spies", UiLight.Spy, "JoinSpies", "Join the spies");
         AddSide(HudSide.Merc, "Mercs", "Mercenaries", UiLight.Merc, "JoinMercs", "Join the mercenaries");
-        SpyButton = _columns[0].Join;
-        MercButton = _columns[1].Join;
 
         var job = new PanelContainer { Name = "Job" };
         job.AddThemeStyleboxOverride("panel", UiLight.Fill(UiLight.Panel));

@@ -15,8 +15,6 @@ public sealed record BriefingPages(string Title, string Objective, string Object
     /// <summary>Page 1's title (GUI.Briefing Titre).</summary>
     public const string MainObjectiveTitle = "MISSION MAIN OBJECTIVE";
 
-    public bool IsEmpty => Objective.Length == 0 && MapBrief.Length == 0 && ModeBrief.Length == 0 && Legend.Length == 0;
-
     /// <summary>The pages for a mode and side.</summary>
     [OpenScct.Provenance.PortOf("uc:GUI.Briefing:InitComponent", Spec = "spec/game/lobby-and-match-creation.md#briefing")]
     [OpenScct.Provenance.PortOf("uc:GUI.Briefing:RefreshText", Spec = "spec/game/lobby-and-match-creation.md#briefing")]

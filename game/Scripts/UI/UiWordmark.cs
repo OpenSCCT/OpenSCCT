@@ -3,50 +3,9 @@ using Godot;
 
 namespace OpenScctGame.UI;
 
-/// <summary>The OpenSCCT wordmark of game/branding (tools/branding/make_branding.py), drawn with lines.</summary>
-public partial class UiWordmark : Control
+/// <summary>The OpenSCCT mark of game/branding (tools/branding/make_branding.py), drawn with lines.</summary>
+public static class UiWordmark
 {
-    private const string Light = "OPEN";
-    private const string Bold = "SCCT";
-
-    public UiWordmark()
-    {
-        MouseFilter = MouseFilterEnum.Ignore;
-        SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
-    }
-
-    /// <summary>The height of the mark and the letters, in pixels.</summary>
-    public float MarkSize { get; set; } = 56f;
-
-    public override Vector2 _GetMinimumSize()
-    {
-        float gap = MarkSize * 0.3f;
-        return new Vector2(MarkSize + gap + TextWidth(), MarkSize + 4f);
-    }
-
-    public override void _Draw()
-    {
-        float h = MarkSize;
-        float total = _GetMinimumSize().X;
-        float x = Math.Max(0f, (Size.X - total) * 0.5f);
-        float y = Math.Max(0f, (Size.Y - h) * 0.5f);
-        DrawMark(this, new Vector2(x + h * 0.5f, y + h * 0.5f), h, UiArt.Accent, UiArt.AccentDim);
-
-        int size = FontSize();
-        float baseline = y + h * 0.5f + size * 0.36f;
-        float tx = x + h * 1.3f;
-        if (UiArt.WordLightFont is { } light)
-        {
-            DrawString(light, new Vector2(tx, baseline), Light, HorizontalAlignment.Left, -1f, size, UiArt.Text);
-            tx += light.GetStringSize(Light, HorizontalAlignment.Left, -1f, size).X + size * 0.12f;
-        }
-
-        if (UiArt.WordBoldFont is { } bold)
-        {
-            DrawString(bold, new Vector2(tx, baseline), Bold, HorizontalAlignment.Left, -1f, size, UiArt.Accent);
-        }
-    }
-
     /// <summary>Draws the mark with the proportions of make_branding.py's draw_mark.</summary>
     public static void DrawMark(CanvasItem canvas, Vector2 centre, float size, Color ring, Color ticks)
     {
@@ -63,24 +22,5 @@ public partial class UiWordmark : Control
         canvas.DrawRect(new Rect2(centre.X - tw, centre.Y + o, 2f * tw, len), ticks);
         canvas.DrawRect(new Rect2(centre.X - o - len, centre.Y - tw, len, 2f * tw), ticks);
         canvas.DrawRect(new Rect2(centre.X + o, centre.Y - tw, len, 2f * tw), ticks);
-    }
-
-    private int FontSize() => Math.Max(8, (int)MathF.Round(MarkSize * 0.62f));
-
-    private float TextWidth()
-    {
-        int size = FontSize();
-        float width = 0f;
-        if (UiArt.WordLightFont is { } light)
-        {
-            width += light.GetStringSize(Light, HorizontalAlignment.Left, -1f, size).X + size * 0.12f;
-        }
-
-        if (UiArt.WordBoldFont is { } bold)
-        {
-            width += bold.GetStringSize(Bold, HorizontalAlignment.Left, -1f, size).X;
-        }
-
-        return width;
     }
 }

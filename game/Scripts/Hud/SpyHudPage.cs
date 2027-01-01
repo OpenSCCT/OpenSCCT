@@ -42,7 +42,7 @@ public sealed class SpyHudPage : HudPage
 
     protected override void Drive(HudSnapshot s, float dt)
     {
-        DriveHealth(s, dt);
+        DriveHealth(s);
         DriveEnergy(s);
         DriveObjectives(s);
         DriveChrono(s);
@@ -50,7 +50,7 @@ public sealed class SpyHudPage : HudPage
         DriveGadget(s);
         DriveMessages(s);
         DriveTutorial(s);
-        DrivePlayers(s);
+        DrivePlayers();
         DriveBallistic(Area("Ballistic"), s.Ballistic);
         _radar?.Update(s);
         DriveCoop(s);

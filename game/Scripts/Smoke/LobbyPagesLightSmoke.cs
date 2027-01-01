@@ -129,7 +129,7 @@ public sealed class LobbyPagesLightSmoke : LightPageSmoke
             default:
                 // A new player: some equipment is still locked. Remote hacking makes the spies' rule line its longest.
                 LobbySetup rules = setup with { Alternate = AlternateRules.Default with { On = true, RemoteHacking = true } };
-                var gear = new GearMenu(GearMenuModel.ForLobby(spy ? 0 : 1, rules, new LoadoutSettings(), 1)) { OwnKeys = true, CanSwitchTeam = true };
+                var gear = new GearMenu(GearMenuModel.ForLobby(spy ? 0 : 1, rules, new LoadoutSettings(), 1)) { CanSwitchTeam = true };
                 page.AddChild(gear);
                 if (state == "weapons") Pressed(gear, "Weapon");
                 break;
@@ -391,7 +391,7 @@ public sealed class LobbyPagesLightSmoke : LightPageSmoke
                 return SmokeResult.Running;
             case SettleFrames + 18:
                 // A new player cannot take what is locked but can read about it.
-                var gear = new GearMenu(GearMenuModel.ForLobby(0, _lobby.Setup, new LoadoutSettings(), 1)) { OwnKeys = true };
+                var gear = new GearMenu(GearMenuModel.ForLobby(0, _lobby.Setup, new LoadoutSettings(), 1));
                 room.AddChild(gear);
                 Expect(!Shown(gear, "SwitchTeam"), "a side that cannot be left offers the other");
                 if (Tiles(gear).FirstOrDefault(t => !t.Open) is { } locked)
@@ -405,7 +405,7 @@ public sealed class LobbyPagesLightSmoke : LightPageSmoke
                 gear.QueueFree();
                 // The saved gun is off in this match: another is carried. The saved one cannot be taken.
                 AlternateRules rules = (AlternateRules.Default with { On = true }).WithMercWeapon(0, false);
-                var guns = new GearMenu(GearMenuModel.ForLobby(1, _lobby.Setup with { Alternate = rules }, new LoadoutSettings(), 1)) { OwnKeys = true };
+                var guns = new GearMenu(GearMenuModel.ForLobby(1, _lobby.Setup with { Alternate = rules }, new LoadoutSettings(), 1));
                 room.AddChild(guns);
                 Pressed(guns, "Weapon");
                 string carried = Card(guns, "Weapon").Title;

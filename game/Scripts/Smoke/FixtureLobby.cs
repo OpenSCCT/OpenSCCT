@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.SBase;
 using OpenScct.Server;
@@ -74,7 +73,6 @@ internal sealed class FixtureLobby : IOnlineLobbySession
     public void SetReady(bool ready) { _members[0] = _members[0] with { Ready = ready }; Notify(); }
     public void Spectate() { _members[0] = _members[0] with { Side = null }; Notify(); }
     public void ApplySetup(LobbySetup setup) { Setup = setup; Notify(); }
-    public LobbySetup DefaultsFor(string map, EGameMode mode) => new() { Map = map, Mode = mode };
     public USMapSettings? MapSettings(string map) => Settings;
     public void Start(SceneTree tree) { Launching = !Launching; Notify(); }
     public int Leaves { get; private set; }

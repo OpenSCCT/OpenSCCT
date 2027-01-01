@@ -32,8 +32,6 @@ public partial class DynamicRenderScale : Node
     /// <summary>The settings with the target. Null takes the current ones.</summary>
     public GameSettings? Settings { get; set; }
 
-    public float Scale => _scale;
-
     /// <summary>Adds the node under <paramref name="parent"/>, deferred because the tree may still be set up.</summary>
     public static DynamicRenderScale Attach(Node parent)
     {

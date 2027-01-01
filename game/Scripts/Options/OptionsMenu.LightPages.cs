@@ -386,7 +386,7 @@ public partial class OptionsMenu
             RemoveChild(question!);
             question!.QueueFree();
             RebuildKeys();
-            if ((pad ? _padBindingEditors : _bindingEditors).TryGetValue(side, out BindingEditor? editor)) RestoreBindingFocus(editor, actionId, newInput);
+            if ((pad ? _padBindingEditors : _bindingEditors).TryGetValue(side, out BindingEditor? editor)) RestoreBindingFocus(editor, actionId);
         }
     }
 }

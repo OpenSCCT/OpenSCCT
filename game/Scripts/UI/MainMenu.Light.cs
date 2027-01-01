@@ -62,7 +62,6 @@ public partial class MainMenu
         // This page's own tab only focuses the large action.
         _topBar = new LightTopBar(LightTab.Home, () => _primary?.GrabFocus());
         PageCanvas.AddChild(_topBar);
-        AccountButton = _topBar.AccountButton;
         OptionsButton = _topBar.OptionsButton;
         BuildLightRows();
         BuildLightSessions();
@@ -318,7 +317,6 @@ public partial class MainMenu
                 break;
         }
 
-        RejoinButton = _action == LightAction.Rejoin ? _primary : null;
         _bots!.Set("Play against bots", _startingBots ? "Setting up…" : string.Empty);
         _find!.Set("Find a session", offline ? "On your local network" : looking ? "Looking…" : waiting.Count > 0
             ? string.Create(CultureInfo.InvariantCulture, $"{open:N0} to join") : open > 0

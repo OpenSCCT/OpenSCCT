@@ -56,8 +56,6 @@ public partial class ServerBrowserScreen : MenuPage
         /// <summary>Whether it is a practice server (rl:net.practice).</summary>
         public bool Practice { get; set; }
 
-        public bool ResponsiveSmoke { get; set; }
-
         /// <summary>The server's id on its master, needed for a ticket. Empty when not listed.</summary>
         public string MasterId { get; set; } = string.Empty;
 
@@ -105,12 +103,6 @@ public partial class ServerBrowserScreen : MenuPage
     public bool RequireSignedInJoin { get; init; }
 
     public Button? JoinButton { get; private set; }
-
-    public Button? RefreshButton { get; private set; }
-
-    public Button? BackButton { get; private set; }
-
-    public int Count => _rows.Count;
 
     public override void _Ready()
     {
@@ -362,7 +354,6 @@ public partial class ServerBrowserScreen : MenuPage
             row.Dedicated = e.Dedicated;
             row.RequireAccounts = e.RequireAccounts;
             row.Practice = e.Practice;
-            row.ResponsiveSmoke = e.ResponsiveSmoke;
             if (row.Endpoint is null || row.PlayerList.Count == 0)
             {
                 row.PlayerList = PlayersOf(e);
@@ -420,7 +411,6 @@ public partial class ServerBrowserScreen : MenuPage
             row.Content = r.Info.ContentHash;
             row.RequireAccounts = r.Info.RequireAccounts || (row.Entry?.RequireAccounts ?? false);
             row.Practice = r.Info.Practice;
-            row.ResponsiveSmoke = r.Info.ResponsiveSmoke;
             row.MasterId = r.Info.MasterId;
             row.PlayerList = r.Info.PlayerList;
             if (row.Reach.Length == 0 && !r.FromLan)

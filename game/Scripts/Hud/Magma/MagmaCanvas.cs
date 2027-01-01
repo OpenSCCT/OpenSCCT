@@ -43,12 +43,8 @@ public partial class MagmaCanvas : Node2D
 
     public HudAssets? Assets { get; set; }
 
-    /// <summary>Items in the last submit, for checks.</summary>
-    public int ItemCount { get; private set; }
-
     /// <summary>How many changed batches were drawn, for the performance check.</summary>
     internal long RedrawCount { get; private set; }
-    internal long TextLayoutMisses { get; private set; }
     internal int RegionalCopyCount { get; private set; }
 
     /// <summary>Always copies the whole screen, for pixel comparisons.</summary>
@@ -57,7 +53,6 @@ public partial class MagmaCanvas : Node2D
     public void Submit(IReadOnlyList<MagmaDrawItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        ItemCount = items.Count;
         RegionalCopyCount = 0;
         // Native glyphs are made for one canvas scale.
         bool scaleChanged = _drawnScale != Scale;
@@ -274,7 +269,6 @@ public partial class MagmaCanvas : Node2D
         if (_textLayouts.Count == MaxTextLayouts) _textLayouts.Remove(_textLayoutOrder.Dequeue());
         _textLayouts.Add(key, lines);
         _textLayoutOrder.Enqueue(key);
-        TextLayoutMisses++;
         return lines;
     }
 

@@ -158,10 +158,6 @@ public static class HudK
 
     // ---- page colours ---------------------------------------------------------------------------------------
 
-    /// <summary>The spy's energy gauge (alpha 128).</summary>
-    [Provenance(ProvenanceKind.Decoded, "Bridge docs/HUD.md: Energie fill (45,149,210) alpha 128")]
-    public static readonly Color EnergyFill = new(45f / 255f, 149f / 255f, 210f / 255f, 128f / 255f);
-
     [Provenance(ProvenanceKind.Decoded, "Hud.mgm P_HudATT instance STATECOLOR (200,247,184)")]
     public static readonly Color SpyColour = new(200f / 255f, 247f / 255f, 184f / 255f, 1f);
 
@@ -221,20 +217,9 @@ public static class HudK
     [Provenance(ProvenanceKind.Decoded, "spectator update 0x10b2eeb0: TP.Team.Size >= 3")]
     public const int SwitchPlayerTeamSize = 3;
 
-    /// <summary>How close a ready teammate must be for the coop icons.</summary>
-    [Provenance(ProvenanceKind.Estimated, "stands in for the coop natives 0x10ae6d40 / 0x10ae5b50")]
-    public const float CoopRadius = 300f;
-
     /// <summary>The knock-out text's height in page units. Not decoded (canvas MedFont).</summary>
     [Provenance(ProvenanceKind.Estimated, "SHud draws TextSleeping in Canvas.MedFont; the HUD's h14 texts stand in")]
     public const float SleepTextHeight = 14f;
-
-    /// <summary>The ping column's text height, like the connected players list (h8).</summary>
-    [Provenance(ProvenanceKind.Decoded, "Hud.mgm A_PCConnectedPlayers texts h8")]
-    public const float PingTextHeight = 8f;
-
-    /// <summary>The gap between lives and ping, in page units.</summary>
-    public const float PingGap = 15f;
 
     /// <summary>Milliseconds per unit of PlayerReplicationInfo.Ping.</summary>
     [Provenance(ProvenanceKind.Estimated, "Engine.PlayerController.ServerUpdatePing: Ping = NewPing; the sender's unit is not decoded")]

@@ -98,9 +98,6 @@ public partial class GamepadInput : Node
     /// <summary>The pad in use, or -1.</summary>
     public int Device { get; private set; } = -1;
 
-    /// <summary>Whether a controller drives a player in this frame or the last. The menus then ignore it.</summary>
-    public static bool Driving => s_drivenFrame != ulong.MaxValue && Engine.GetProcessFrames() - s_drivenFrame <= 1;
-
     /// <summary>Whether the last input came from a controller and not a mouse or key.</summary>
     public static bool InUse { get; private set; }
 

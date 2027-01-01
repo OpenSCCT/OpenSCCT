@@ -18,10 +18,8 @@ public partial class MainMenu : MenuPage
     public string? InitialFocus { get; init; }
     public Button? HostButton { get; private set; }
     public Button? FindButton { get; private set; }
-    public Button? AccountButton { get; private set; }
     public Button? OptionsButton { get; private set; }
     public Button? QuitButton { get; private set; }
-    public Button? RejoinButton { get; private set; }
     public Button? WhatsNewButton { get; private set; }
 
     protected override Vector2 ResponsiveReference => new(1600f, 900f);

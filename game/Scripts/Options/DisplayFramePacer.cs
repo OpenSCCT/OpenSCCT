@@ -21,9 +21,6 @@ public partial class DisplayFramePacer : Node
     /// <summary>The settings with the cap. Null takes the current ones.</summary>
     public GameSettings? Settings { get; set; }
 
-    /// <summary>How often a changed screen or rate applied the cap again.</summary>
-    public int Changes { get; private set; }
-
     /// <summary>Adds a pacer under <paramref name="parent"/>, deferred because the tree may still be set up.</summary>
     public static DisplayFramePacer Attach(Node parent)
     {
@@ -55,7 +52,6 @@ public partial class DisplayFramePacer : Node
 
         if (SettingsApplier.RefreshMonitor(force))
         {
-            Changes++;
             GD.Print($"SVM_DISPLAY screen {SettingsApplier.MonitorScreen + 1} at {SettingsApplier.MonitorHz:F2} Hz");
             Apply();
         }

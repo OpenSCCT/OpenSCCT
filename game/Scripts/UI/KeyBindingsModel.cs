@@ -26,9 +26,6 @@ public sealed class KeyBindingsModel
     private OpenScctGame.Controls.KeyLayout Layout => Draft?.Layout ?? _bindings.Layout;
     public PlaySide Side { get; }
 
-    /// <summary>Where the layout came from (an ini path, or "built-in").</summary>
-    public string Source => _bindings.Source;
-
     /// <summary>Bound keys without the mouse axes, in the original list's order, others last by name.</summary>
     public List<KeyBindingRow> Rows()
     {

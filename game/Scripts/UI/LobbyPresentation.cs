@@ -28,16 +28,6 @@ public static class LobbyPresentation
         return ready ? "You are ready. Waiting for the host to start." : "Choose your equipment, then select Ready.";
     }
 
-    public static string Rules(LobbySetup setup)
-    {
-        string Lives(int lives) => lives == 0 ? "unlimited" : lives.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        string goals = setup.Mode == EGameMode.GM_MercDeathMatch ? "Kills to win: " + setup.ScoreLimit :
-            setup.Mode == EGameMode.GM_DiskHunt ? "Disks to win: " + setup.DisksToWin : "Spy lives: " + Lives(setup.SpyLives);
-        return (setup.TimeLimit > 0 ? setup.TimeLimit + " minute rounds" : "No time limit") + " · " + goals +
-            " · Mercenary lives: " + Lives(setup.MercLives) + " · Respawn: " + setup.RespawnSeconds + "s" +
-            (setup.Practice ? " · Practice enabled" : "");
-    }
-
     /// <summary>The roster the server will make from this draft, with people before bots.</summary>
     public static string PlayerSlots(LobbySetup setup, int humanSpies, int humanMercs)
     {

@@ -412,7 +412,6 @@ public partial class HudEditorPreview : Control
         sample.InfoMessages.Add("Warehouse"); sample.GameMessages.Add("Match in progress");
         sample.Tutorial = "Use your gadgets to support your team";
         sample.Blips.Add(new HudBlip(HudBlipKind.Teammate, new OpenScct.Core.FVector(100, 100, 0)));
-        sample.ShowPlayers = true;
         sample.Players.Add(new HudPlayerRow("Raven", 0, false, 2, 3, 12));
         sample.Players.Add(new HudPlayerRow("Echo", 0, false, 1, 2, 18));
         sample.Players.Add(new HudPlayerRow("Sentinel", 1, false, 1, 3, 10));

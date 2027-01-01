@@ -18,10 +18,6 @@ public sealed class OfflinePlayEntry : IPlayEntry
 {
     private readonly DefaultPlayEntry _fallback = new();
 
-    public bool CanHost => false;
-
-    public bool CanJoin => false;
-
     /// <summary>Registers this entry as the front end's play entry.</summary>
     public static void Register() => PlayEntry.Current = new OfflinePlayEntry();
 
@@ -88,8 +84,6 @@ public sealed class OfflinePlayEntry : IPlayEntry
     }
 
     public void Host(SceneTree tree, PlayRequest request) => PlayOffline(tree, request);
-
-    public void Join(SceneTree tree, PlayRequest request) => _fallback.Join(tree, request);
 
     public ILobbySession? CreateLobby(PlayRequest request, bool host) => null;
 }

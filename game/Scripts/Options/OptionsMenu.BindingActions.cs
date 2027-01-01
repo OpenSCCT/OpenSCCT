@@ -94,7 +94,7 @@ public partial class OptionsMenu
         SelectBindingEntry(target.Editor, target.Entry);
         ClearBindingInput(target.Editor, target.Entry, target.Slot);
         RebuildKeys();
-        RestoreBindingFocus(target.Editor, target.Entry.Id, null);
+        RestoreBindingFocus(target.Editor, target.Entry.Id);
     }
 
     private void CancelBindingActions()

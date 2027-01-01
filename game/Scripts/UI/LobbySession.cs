@@ -98,9 +98,6 @@ public interface IOnlineLobbySession : ILobbySession
 
     void ApplySetup(OpenScct.Server.Online.LobbySetup setup);
 
-    /// <summary>A map's values for a mode, which the setup resets to when either changes.</summary>
-    OpenScct.Server.Online.LobbySetup DefaultsFor(string map, OpenScct.Core.EGameMode mode);
-
     void Chat(string text, bool teamOnly);
 
     void Kick(int playerId);

@@ -22,8 +22,6 @@ public sealed class HudSimReader : IHudSource
     public const int MaxConnectedPlayers = OpenScct.Server.Online.LobbySetup.MaxMaxPlayers;
 
     private static readonly ActorClasses s_objectives = new(static a => a is SDisk or SFlagDropZone or (SObjective and not SMission));
-    private static readonly Name NAME_s_Hack_Use = new("s_Hack_Use");
-    private static readonly Name NAME_s_Computer_Use = new("s_Computer_Use");
     private static readonly Name NAME_s_Binoculars_Att = new("s_Binoculars_Att");
     private static readonly Name NAME_s_Binoculars_Def = new("s_Binoculars_Def");
 
@@ -125,7 +123,6 @@ public sealed class HudSimReader : IHudSource
         ReadCounter(gri, pc.PlayerReplicationInfo, s);
         if (pc.PlayerReplicationInfo is { } pri)
         {
-            s.Lives = pri.NumLives;
             s.TeamGadgetSlots = (pri.Team as STeamInfo)?.iNBGadgets ?? 0;
         }
 
@@ -143,7 +140,6 @@ public sealed class HudSimReader : IHudSource
             ReadCountdowns(shud, gri?.PreciseElapsedTime() ?? 0f, s);
             ReadMessages(shud, s);
             ReadAlarm(shud, gri?.PreciseElapsedTime() ?? 0f, s);
-            s.ShowPlayers = shud.bShowConnectedPlayers;
             s.Tutorial = shud.sTutoMap.Length > 4 ? shud.sTutoMap : "";
             s.SleepingText = shud.TextSleeping;
             if (shud.SpotReticule.X != 0f || shud.SpotReticule.Y != 0f)

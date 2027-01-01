@@ -407,11 +407,7 @@ public sealed class HudSnapshot
 
     public bool InteractionFocus { get; set; }
 
-    public bool ShowPlayers { get; set; }
-
     public List<HudPlayerRow> Players { get; } = new();
-
-    public int Lives { get; set; }
 
     // Speak / Hack prompt (spies)
     public string SpeakPrompt { get; set; } = "";
@@ -519,9 +515,7 @@ public sealed class HudSnapshot
         Interactions.Clear();
         SelectedInteraction = -1;
         InteractionFocus = false;
-        ShowPlayers = false;
         Players.Clear();
-        Lives = 0;
         SpeakPrompt = "";
         Merc.Clear();
         WeaponKind = HudWeaponKind.Rifle;

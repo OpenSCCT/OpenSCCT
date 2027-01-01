@@ -1288,7 +1288,7 @@ public sealed class HudSmoke(bool spectatorOnly = false, bool teammateNamesOnly 
     private void CheckSpectatorBoardLayout()
     {
         var page = new SpectatorHudPage(_layer!.Assets!, new HudOptions { SliceExtras = false });
-        var snapshot = new HudSnapshot { Valid = true, ShowPlayers = true };
+        var snapshot = new HudSnapshot { Valid = true };
         snapshot.Spectator.Active = true;
         foreach (Vector2 size in new[] { new Vector2(640, 480), Screen, new Vector2(3440, 1440) })
         {

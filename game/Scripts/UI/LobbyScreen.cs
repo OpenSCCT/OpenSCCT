@@ -9,10 +9,6 @@ public partial class LobbyScreen : MenuPage
 {
     public ILobbySession? Session { get; set; }
 
-    public Button? SpyButton { get; private set; }
-
-    public Button? MercButton { get; private set; }
-
     public Button? StartButton { get; private set; }
 
     public Button? BackButton { get; private set; }

@@ -146,7 +146,7 @@ public partial class LobbyRoomScreen : MenuPage
         };
         var gear = new GearMenu(EquipmentModel(s, team))
         {
-            OwnKeys = true, CanSwitchTeam = SwitchTeamButton is { Disabled: false },
+            CanSwitchTeam = SwitchTeamButton is { Disabled: false },
             TeamModelSource = () => EquipmentModel(s, Local()?.Side == HudSide.Spy ? 0 : Local()?.Side == HudSide.Merc ? 1 : -1),
         };
         gear.TeamSwapRequested += () =>
@@ -479,19 +479,6 @@ public partial class LobbyRoomScreen : MenuPage
     private static string Escape(string text) => text.Replace("[", "[lb]", StringComparison.Ordinal);
 
     private string Dim(string text) => "[color=#" + (UiLight.Dim).ToHtml(true) + "]" + Escape(text) + "[/color]";
-
-    private static string HostName(IOnlineLobbySession s)
-    {
-        foreach (OnlineLobbyPlayer p in s.Members)
-        {
-            if (p.IsHost)
-            {
-                return p.Name;
-            }
-        }
-
-        return "a dedicated server";
-    }
 
     /// <summary>A player's row by name, for tests and the menu pilot.</summary>
     public Control? PlayerLine(string playerName)

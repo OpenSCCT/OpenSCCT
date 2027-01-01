@@ -86,8 +86,6 @@ public sealed class HudMarkers
     /// <summary>The size of MN_boutons in pixels.</summary>
     public Vector2 AtlasSize { get; set; } = new(256f, 128f);
 
-    public float Fade => _fade;
-
     /// <summary>Reloaded's ws_er_small: icons keep their 4:3 size on a wide screen.</summary>
     public bool ErSmall { get; set; } = true;
 

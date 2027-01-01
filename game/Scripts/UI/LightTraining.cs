@@ -52,7 +52,7 @@ internal sealed class LightTraining
 
         _first = _shown = (team is { } side ? _tiles.First(t => t.Of.Team == side) : _tiles.FirstOrDefault(t => t.Of is { Ready: true, State: "Not done yet" or "Not passed yet" }) is { Tile: not null } next ? next : _tiles[0]).Tile;
         Show(_first);
-        Fit(page, canvas.Size);
+        Fit(canvas.Size);
         _first.GrabFocus();
     }
 
@@ -123,7 +123,7 @@ internal sealed class LightTraining
         foreach ((_, LightLearnTile other, _) in _tiles) other.Mark(other == tile ? LightEdge.Bottom : LightEdge.None);
     }
 
-    private void Fit(MenuPage page, Vector2 layout)
+    private void Fit(Vector2 layout)
     {
         if (_frame.Fit(layout))
         {
@@ -169,7 +169,7 @@ internal sealed class LightTraining
 
     public void Process(Vector2 layout)
     {
-        Fit(_page, layout);
+        Fit(layout);
         _frame.Process();
     }
 

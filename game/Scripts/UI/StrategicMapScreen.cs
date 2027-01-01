@@ -23,8 +23,6 @@ public partial class StrategicMapScreen : MenuPage
     [Provenance(ProvenanceKind.Decoded, "GUI.StrategicMap defaults ButtonUp, ButtonDown captions")]
     public const string UpCaption = "Up", DownCaption = "Down";
 
-    public const string NoPictureText = "No map picture";
-
     private readonly StrategicMapModel _model;
     private StrategicMapView? _view;
     private double _timer;
@@ -115,23 +113,17 @@ public partial class StrategicMapScreen : MenuPage
     }
 }
 
-/// <summary>The map's markers: a view cone for the player and dots for team mates.</summary>
+/// <summary>The map's markers over the picture of <see cref="LightPlan"/>: a view cone for the player and dots for team mates.</summary>
 public partial class StrategicMapView : Control
 {
-    // GUI.StrategicMap defaults: the picture is 256 units square, the "you are here" marker 20 and a mate 32.
-    private const float PictureUnits = 256f, YouUnits = 20f, MateUnits = 32f;
-
-    [Provenance(ProvenanceKind.Decoded, "GUI.StrategicMap defaults ShowSpotColor, HideSpotColor, ShowTeamMateColor, HideTeamMateColor")]
-    private static readonly Color ShowSpot = Rgb(255, 255, 255), HideSpot = Rgb(49, 63, 49), ShowMate = Rgb(254, 183, 75), HideMate = Rgb(99, 60, 1);
+    // GUI.StrategicMap defaults: the picture is 256 units square and the "you are here" marker 20.
+    private const float PictureUnits = 256f, YouUnits = 20f;
 
     private static readonly Dictionary<string, Texture2D?> Pictures = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly StrategicMapModel _model;
 
-    /// <summary>Draws only the markers, for the light look, where <see cref="LightPlan"/> draws the picture.</summary>
-    public bool Light { get; init; }
-
-    /// <summary>The team mates' colour in the light look.</summary>
+    /// <summary>The team mates' colour.</summary>
     public Color MateColour { get; init; }
 
     public StrategicMapView(StrategicMapModel model)
@@ -141,44 +133,6 @@ public partial class StrategicMapView : Control
     }
 
     public override void _Draw()
-    {
-        if (Light)
-        {
-            DrawLight();
-            return;
-        }
-
-        var rect = new Rect2(Vector2.Zero, Size);
-        DrawStyleBox(UiStyle.ThumbBox(), rect);
-        Rect2 inner = rect.Grow(-2f);
-        if (Load(_model.Picture) is { } picture)
-        {
-            DrawTextureRect(picture, inner, false);
-        }
-        else
-        {
-            Font font = GetThemeDefaultFont();
-            int size = GetThemeDefaultFontSize();
-            DrawString(font, new Vector2(inner.Position.X, inner.GetCenter().Y + size * 0.35f), StrategicMapScreen.NoPictureText, HorizontalAlignment.Center, inner.Size.X, size, UiStyle.Dim);
-        }
-
-        float scale = inner.Size.X / PictureUnits;
-        DrawPlaces(inner, scale);
-        if (_model.You is { } you)
-        {
-            DrawYou(inner, you, YouUnits * scale, _model.Bright ? ShowSpot : HideSpot);
-        }
-
-        foreach (StrategicMapMarker? mate in _model.Mates)
-        {
-            if (mate is { } m)
-            {
-                DrawMate(inner, m, MateUnits * scale, _model.Bright ? ShowMate : HideMate);
-            }
-        }
-    }
-
-    private void DrawLight()
     {
         var inner = new Rect2(Vector2.Zero, Size);
         foreach (StrategicMapPlace place in _model.Data.Places)
@@ -200,26 +154,6 @@ public partial class StrategicMapView : Control
         DrawYou(inner, you, YouUnits * unit, UiLight.Paper with { A = blink });
     }
 
-    /// <summary>The numbers of the map's places on the shown floor, at the legend's text size.</summary>
-    private void DrawPlaces(Rect2 inner, float scale)
-    {
-        Font font = GetThemeDefaultFont();
-        int fontSize = Mathf.Max(10, (int)(14f * scale));
-        foreach (StrategicMapPlace place in _model.Data.Places)
-        {
-            if (place.Floor != _model.FloorIndex || place.U is < 0f or > 1f || place.V is < 0f or > 1f)
-            {
-                continue;
-            }
-
-            string text = place.Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            Vector2 extent = font.GetStringSize(text, HorizontalAlignment.Left, -1, fontSize);
-            Vector2 baseline = inner.Position + new Vector2(place.U, place.V) * inner.Size + new Vector2(-extent.X / 2f, extent.Y / 4f);
-            DrawStringOutline(font, baseline, text, HorizontalAlignment.Left, -1, fontSize, 3, Colors.Black);
-            DrawString(font, baseline, text, HorizontalAlignment.Left, -1, fontSize, ShowSpot);
-        }
-    }
-
     private void DrawYou(Rect2 inner, StrategicMapMarker m, float size, Color colour)
     {
         Vector2 at = inner.Position + new Vector2(m.U, m.V) * inner.Size;
@@ -230,14 +164,6 @@ public partial class StrategicMapView : Control
         DrawCircle(Vector2.Zero, r * 0.45f, colour);
 
         DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
-    }
-
-    private void DrawMate(Rect2 inner, StrategicMapMarker m, float size, Color colour)
-    {
-        Vector2 at = inner.Position + new Vector2(m.U, m.V) * inner.Size;
-
-        DrawCircle(at, size * 0.16f, colour);
-        DrawArc(at, size * 0.26f, 0f, Mathf.Tau, 24, colour, 1.5f);
     }
 
     internal static Texture2D? Load(string? path)
@@ -257,6 +183,4 @@ public partial class StrategicMapView : Control
         Pictures[path] = texture;
         return texture;
     }
-
-    private static Color Rgb(int r, int g, int b) => new(r / 255f, g / 255f, b / 255f, 1f);
 }

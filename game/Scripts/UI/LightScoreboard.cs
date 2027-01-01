@@ -69,8 +69,6 @@ public partial class LightPlayerRow : LightButton
         }
     }
 
-    public string PlayerName => _name.Text;
-
     protected override void Hovered()
     {
         _hovering = true;

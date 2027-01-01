@@ -11,7 +11,6 @@ public static class UiArt
 {
     // ---- palette --------------------------------------------------------------------------------------------------
     public static readonly Color Accent = new(0.49f, 1f, 0.58f, 1f);
-    public static readonly Color AccentDim = new(0.23f, 0.55f, 0.29f, 1f);
     public static readonly Color Text = new(0.84f, 0.91f, 0.86f, 1f);
     public static readonly Color TextDim = new(0.52f, 0.62f, 0.55f, 1f);
     public static readonly Color Ink = new(0.015f, 0.024f, 0.02f, 1f);
@@ -25,16 +24,12 @@ public static class UiArt
     public static readonly Color MenuTitle = new(0.8f, 1f, 0.84f, 1f);
 
     public const int BodySize = 17;
-    public const int TitleSize = 30;
-    public const int CaptionSize = 13;
 
     private const string InterPath = "res://branding/fonts/inter/InterVariable.ttf";
     private const string MonoPath = "res://branding/fonts/jetbrains-mono/JetBrainsMono-Medium.ttf";
-    private const string MonoBoldPath = "res://branding/fonts/jetbrains-mono/JetBrainsMono-Bold.ttf";
 
     private static bool _fontsLoaded;
-    private static Font? _body, _title, _caption, _wordLight, _wordBold;
-    private static ShaderMaterial? _backdrop;
+    private static Font? _body, _title, _caption;
 
     // ---- fonts ----------------------------------------------------------------------------------------------------
 
@@ -47,10 +42,6 @@ public static class UiArt
     /// <summary>JetBrains Mono, spaced out, for panel captions and small labels.</summary>
     public static Font? CaptionFont { get { LoadFonts(); return _caption; } }
 
-    public static Font? WordLightFont { get { LoadFonts(); return _wordLight; } }
-
-    public static Font? WordBoldFont { get { LoadFonts(); return _wordBold; } }
-
     private static void LoadFonts()
     {
         if (_fontsLoaded)
@@ -61,12 +52,10 @@ public static class UiArt
         _fontsLoaded = true;
         FontFile? inter = LoadFont(InterPath);
         FontFile? mono = LoadFont(MonoPath);
-        FontFile? monoBold = LoadFont(MonoBoldPath) ?? mono;
         if (inter is not null)
         {
             _body = Weighted(inter, 500, 0);
             _title = Weighted(inter, 640, 4);
-            _wordLight = Weighted(inter, 300, 6);
         }
 
         if (mono is not null)
@@ -74,13 +63,7 @@ public static class UiArt
             _caption = new FontVariation { BaseFont = mono, SpacingGlyph = 2 };
         }
 
-        if (monoBold is not null)
-        {
-            _wordBold = new FontVariation { BaseFont = monoBold, SpacingGlyph = 4 };
-        }
-
         _caption ??= _body;
-        _wordBold ??= _title;
     }
 
     private static FontVariation Weighted(Font font, int weight, int spacing) => new()
@@ -216,16 +199,6 @@ public static class UiArt
                 break;
         }
 
-        return box;
-    }
-
-    /// <summary>The frame around a map picture.</summary>
-    public static StyleBox ThumbBox()
-    {
-        UiBox box = NewBox(0f, 0f, 0f);
-        box.Fill = new Color(0.01f, 0.02f, 0.015f, 0.95f);
-        box.Border = Accent with { A = 0.3f };
-        box.Scan = Accent with { A = 0.03f };
         return box;
     }
 
@@ -539,77 +512,4 @@ public static class UiArt
         theme.SetColor("icon_pressed_color", type, Colors.White);
         theme.SetColor("icon_focus_color", type, Colors.White);
     }
-
-    // ---- background -----------------------------------------------------------------------------------------------
-
-    /// <summary>The animated page background, a shader. Sizes follow the window height (1080 px is 1).</summary>
-    public static ColorRect Backdrop()
-    {
-        if (_backdrop is null)
-        {
-            _backdrop = new ShaderMaterial { Shader = new Shader { Code = BackdropShader } };
-            Options.AccessibilityView.Changed += StillBackdrop;
-            StillBackdrop();
-        }
-
-        return new ColorRect
-        {
-            Name = "Backdrop", Color = Ink, AnchorRight = 1f, AnchorBottom = 1f, MouseFilter = Control.MouseFilterEnum.Ignore,
-            Material = _backdrop,
-        };
-    }
-
-    /// <summary>Reduced motion stops the sweep and the grain.</summary>
-    private static void StillBackdrop() =>
-        _backdrop?.SetShaderParameter("motion", Options.AccessibilityView.Current.ReduceMotion ? 0f : 1f);
-
-    private const string BackdropShader = """
-        shader_type canvas_item;
-
-        uniform vec3 top_colour = vec3(0.030, 0.046, 0.038);
-        uniform vec3 bottom_colour = vec3(0.008, 0.012, 0.010);
-        uniform vec3 accent = vec3(0.49, 1.0, 0.58);
-        uniform float motion = 1.0;
-
-        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-
-        float lines(vec2 p, float spacing, float width) {
-            vec2 d = abs(fract(p / spacing + 0.5) - 0.5) * spacing;
-            vec2 aa = max(fwidth(p), vec2(1e-4));
-            vec2 l = 1.0 - smoothstep(vec2(width * 0.5), vec2(width * 0.5) + aa, d);
-            return max(l.x, l.y);
-        }
-
-        void fragment() {
-            vec2 screen = 1.0 / SCREEN_PIXEL_SIZE;
-            float s = max(screen.y / 1080.0, 0.5);
-            vec2 px = FRAGCOORD.xy - screen * 0.5;
-            vec2 uv = UV;
-            vec3 col = mix(top_colour, bottom_colour, smoothstep(0.0, 1.0, uv.y));
-            // A soft light behind the page's middle.
-            float glow = 1.0 - smoothstep(0.0, 0.85, length((uv - vec2(0.5, 0.42)) * vec2(1.4, 1.0)));
-            col += accent * 0.03 * glow;
-            // Grid: fine every 32 px, coarse every 128 px, both stronger near the middle.
-            float fine = lines(px, 32.0 * s, 1.0);
-            float coarse = lines(px, 128.0 * s, 1.0 * s);
-            col += accent * (fine * 0.012 + coarse * 0.03) * (0.4 + 0.6 * glow);
-            // Coarse grid crossings get a small bright cross.
-            vec2 cell = abs(fract(px / (128.0 * s) + 0.5) - 0.5) * 128.0 * s;
-            float cross = step(min(cell.x, cell.y), 0.75 * s) * step(max(cell.x, cell.y), 5.0 * s);
-            col += accent * 0.05 * cross;
-            // Scanlines and a slow sweep down the page.
-            col *= 0.94 + 0.06 * sin(FRAGCOORD.y * 3.14159 / (1.5 * s));
-            float sweep = fract(TIME * 0.045) * 1.3 - 0.15;
-            float band = uv.y - sweep;
-            col += motion * accent * (0.035 * exp(-band * band * 900.0) + 0.012 * exp(-max(-band, 0.0) * 12.0) * step(band, 0.0));
-            // Grain and vignette.
-            col += (hash(floor(FRAGCOORD.xy / s) + floor(TIME * 20.0 * motion)) - 0.5) * 0.012;
-            vec2 v = uv - 0.5;
-            col *= 1.0 - dot(v, v) * 1.1;
-            COLOR = vec4(max(col, vec3(0.0)), 1.0);
-        }
-        """;
-
-    /// <summary>A thin line across the page with fading ends and a centre mark.</summary>
-    public static Control Rule(string name) => new UiRule { Name = name, MouseFilter = Control.MouseFilterEnum.Ignore };
 }

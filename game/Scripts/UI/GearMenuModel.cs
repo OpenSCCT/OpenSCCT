@@ -92,11 +92,8 @@ public sealed class GearMenuModel
 
     public const string LobbyRule = "Your gear goes on when the round starts; you can still change it in the round.";
 
-    /// <summary>The side's portrait (<c>STeamInfo.MaterialOfMesh[0]</c>), or "".</summary>
-    public string Portrait { get; init; } = "";
-
     /// <summary>The picker for the player's current side, or null before the player has a team.</summary>
-    public static GearMenuModel? For(SPlayerController? pc, LoadoutSettings saved, int currentLevel = 1, bool unrestricted = false)
+    public static GearMenuModel? For(SPlayerController? pc, LoadoutSettings saved)
     {
         if (pc?.PlayerReplicationInfo?.Team is not STeamInfo team)
         {
@@ -123,7 +120,6 @@ public sealed class GearMenuModel
             pc.Level.NetMode == ENetMode.NM_Standalone || pc.PlayerReplicationInfo.SvmSidearmsUnrestricted ||
             OpenScct.Game.Modes.PracticeRules.IsOn(pc), (team as STeamDefenseur)?.WeaponsOff ?? 0)
         {
-            Portrait = team.MaterialOfMesh.Count > 0 ? team.MaterialOfMesh[0].Path ?? "" : "",
             RuleText = OpenScct.Game.Modes.PracticeRules.IsOn(pc) ? PracticeRule : null,
             CloakOff = team is STeamAttaquant { CloakDisabled: true },
             RemoteHacking = team is STeamAttaquant { RemoteHacking: true },
@@ -167,7 +163,6 @@ public sealed class GearMenuModel
         return new GearMenuModel(team == 0, info.iNBGadgets, options, Loadouts.GadgetMask(info), weapons, saved, currentLevel,
             unrestricted || setup.Practice, (info as STeamDefenseur)?.WeaponsOff ?? 0)
         {
-            Portrait = info.MaterialOfMesh.Count > 0 ? info.MaterialOfMesh[0].Path ?? "" : "",
             CloakOff = info is STeamAttaquant { CloakDisabled: true },
             RemoteHacking = info is STeamAttaquant { RemoteHacking: true },
             RuleText = LobbyRule,

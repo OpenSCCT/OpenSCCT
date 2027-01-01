@@ -29,8 +29,6 @@ public sealed class HudRadar
     /// <summary>Blips placed by the last update, per kind.</summary>
     public int Teammates { get; private set; }
 
-    public int Enemies { get; private set; }
-
     public int Alarms { get; private set; }
 
     /// <summary>The radar's frame without rotation, for the HUD editor and layout.</summary>
@@ -96,7 +94,6 @@ public sealed class HudRadar
         HideFrom("IconEnemy", enemies + 1, "IconEnemyArrow");
         HideFrom("IconAlarm", alarms + 1, "IconAlarmArrow");
         Teammates = teammates;
-        Enemies = enemies;
         Alarms = alarms;
 
         // The dish shows only with something on it. The spy's radar then stops at frame 0.

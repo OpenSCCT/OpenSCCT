@@ -231,7 +231,7 @@ public static class HudMessages
         hud.LocalizedMessageSounds(messageClass, Switch, pri1, pri2, obj);
         if (feed is not null && HudActivityClassifier.TryCreate(messageClass, Switch, pri1, pri2, obj,
             hud.PlayerOwner?.PlayerReplicationInfo ?? hud.P?.Controller?.PlayerReplicationInfo,
-            hud.Level.TimeSeconds, text, out HudActivityEntry activity))
+            hud.Level.TimeSeconds, out HudActivityEntry activity))
         {
             if (IsClass(messageClass, GameMessagesClass) && Switch == 2) feed.Clear();
             feed.Add(activity);

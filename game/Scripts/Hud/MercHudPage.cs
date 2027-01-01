@@ -85,14 +85,14 @@ public sealed class MercHudPage : HudPage
 
     protected override void Drive(HudSnapshot s, float dt)
     {
-        DriveHealth(s, dt);
+        DriveHealth(s);
         DriveObjectives(s);
         DriveChrono(s);
         bool alert = DriveCountdowns(s);
         DriveGadget(s);
         DriveMessages(s);
         DriveTutorial(s);
-        DrivePlayers(s);
+        DrivePlayers();
         DriveBallistic(Area("Ballistic/Ballistic"), s.Ballistic);
         SetShown(Area("Ballistic"), s.Ballistic > 0f, restart: false);
         _radar?.Update(s);
