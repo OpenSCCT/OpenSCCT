@@ -1313,7 +1313,7 @@ public sealed partial class PhysicsDriver
         if (length < 2f * K.GE.LedgeEndMargin) return default;
         along = along * (1f / length);
         float at = (hands - a) | along;
-        return at < 0f ? along * (K.GE.LedgeEndMargin - at) : at > length ? along * (length - K.GE.LedgeEndMargin - at) : default;
+        return at <= 0f ? along * (K.GE.LedgeEndMargin - at) : at >= length ? along * (length - K.GE.LedgeEndMargin - at) : default;
     }
 
     /// <summary>
@@ -1522,7 +1522,7 @@ public sealed partial class PhysicsDriver
 
         // 7. Still on a ledge. OpenSCCT: on a round climber's map the way from a pipe to the hang may be longer than
         // the arms' search, so this waits until he hangs there.
-        bool onTheWay = GEs.RoundClimber && !(arrived && SameYaw(p.Rotation.Yaw, face));
+        bool onTheWay = GEs.RoundClimber && !(arrived && SameYaw(p.Rotation.Yaw, face) && into.IsZero());
         if (IsControllingSide(p.Controller) && pc is not null && !onTheWay)
         {
             sb.m_CurrentArmsZone = sb.m_LedgeGrabArmsZone;
