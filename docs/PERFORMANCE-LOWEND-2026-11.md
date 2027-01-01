@@ -144,7 +144,7 @@ so matching it needs a custom 3D renderer on Godot's RenderingDevice, with Godot
 
 ## A custom renderer (RenderingDevice prototype, 2026-11-09)
 
-To find out whether a custom renderer on Godot's RenderingDevice would beat Forward+, a prototype was built: `perf/rd-proto`, `game/Scripts/Render/RdProto/`, switched on with `SVM_RD_PROTO=1`. It draws only the static map cells, as texture × (lightmap + vertex light). That is the same shading as the "trivial" Forward+ ceiling run. Godot's 3D is turned off; the image is shown under the HUD through a `Texture2DRD`.
+To find out whether a custom renderer on Godot's RenderingDevice would beat Forward+, a prototype was built (`RdProto`, switched on with `SVM_RD_PROTO=1`). `Render/Rd` replaced it and its code was removed on 2027-01-01. The measurements below are kept. It draws only the static map cells, as texture × (lightmap + vertex light). That is the same shading as the "trivial" Forward+ ceiling run. Godot's 3D is turned off; the image is shown under the HUD through a `Texture2DRD`.
 
 | UHD 770, 2560×1440 | SteeE | AquaE |
 |---|---|---|

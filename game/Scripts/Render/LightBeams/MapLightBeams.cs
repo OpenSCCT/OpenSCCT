@@ -43,8 +43,6 @@ public sealed class MapLightBeams
         Root = root;
     }
 
-    public int Count => _beams.Count;
-
     internal Node3D Root { get; }
 
     internal List<Beam> Beams => _beams;

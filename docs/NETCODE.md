@@ -659,7 +659,7 @@ connection owning the actor (the receive path sets `bNetOwner`); on a client a p
 functions. `NetFunctionHandlers` runs it: a handler registered for the class path and name, or by default the
 C# method of the same name and parameter count, bound once with compiled argument conversion. A call nothing
 can run goes to `NetFunctionHandlers.Fallback` when one is set (a client's `NetGameHost` delivers unported
-presentation calls to its view host this way) and is counted by name in `NetDriverStats.UnhandledByName`.
+presentation calls to its view host this way) and is counted in `NetDriverStats.CallsUnhandled`.
 `NetClassRegistry.Extend<T>(RepExtension)` appends hand-written members to an original class (same index and
 path, before the protocol hash), and `NetDriver.ChannelForCall` opens and replicates a channel on the server
 for a call that names an actor its connection has not seen yet.

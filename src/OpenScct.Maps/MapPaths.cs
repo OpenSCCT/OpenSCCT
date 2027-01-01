@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 
 namespace OpenScct.Maps;
 
-/// <summary>Checks on paths and hashes that come from the map repository, before anything is downloaded or written.</summary>
+/// <summary>Checks on paths and sizes inside map packs, before anything is written.</summary>
 public static class MapPaths
 {
     private static readonly string[] TextExtensions = [".int", ".eng", ".fra", ".deu", ".ita", ".esp"];
@@ -58,14 +58,6 @@ public static class MapPaths
             {
                 throw new InvalidDataException("Unsafe map path: " + path);
             }
-        }
-    }
-
-    public static void ValidateHash(string hash)
-    {
-        if (!Regex.IsMatch(hash ?? string.Empty, "^[a-fA-F0-9]{40}$"))
-        {
-            throw new InvalidDataException("Invalid Git object hash in the map list.");
         }
     }
 
@@ -119,48 +111,6 @@ public static class MapPaths
             }
         }
     }
-
-    /// <summary>The Git blob id of a file (SHA-1 of "blob &lt;size&gt;\0" and the bytes): what the repository's tree lists.</summary>
-    public static string GitBlobSha1(string path)
-    {
-        using FileStream stream = File.OpenRead(path);
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
-        hash.AppendData(Encoding.ASCII.GetBytes("blob " + stream.Length + "\0"));
-        byte[] buffer = new byte[128 * 1024];
-        int n;
-        while ((n = stream.Read(buffer)) > 0)
-        {
-            hash.AppendData(buffer.AsSpan(0, n));
-        }
-
-        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
-    }
-
-    /// <summary>
-    /// Whether a file has the listed hash, as a Git blob id (the repository's tree and the ports list) or as plain
-    /// SHA-1 (the stock asset packs).
-    /// </summary>
-    public static bool MatchesHash(string path, string hash)
-    {
-        using FileStream stream = File.OpenRead(path);
-        using var blob = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
-        using var plain = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
-        blob.AppendData(Encoding.ASCII.GetBytes("blob " + stream.Length + "\0"));
-        byte[] buffer = new byte[128 * 1024];
-        int n;
-        while ((n = stream.Read(buffer)) > 0)
-        {
-            blob.AppendData(buffer.AsSpan(0, n));
-            plain.AppendData(buffer.AsSpan(0, n));
-        }
-
-        return string.Equals(Convert.ToHexString(blob.GetHashAndReset()), hash, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(Convert.ToHexString(plain.GetHashAndReset()), hash, StringComparison.OrdinalIgnoreCase);
-    }
-
-    /// <summary>A short id of a set of files (their paths and hashes).</summary>
-    public static string Fingerprint(IEnumerable<MapFile> files) =>
-        Fingerprint(files.Select(f => f.Destination.ToLowerInvariant() + ":" + f.Hash.ToLowerInvariant()));
 
     /// <summary>A short id of a set of lines (order does not matter).</summary>
     public static string Fingerprint(IEnumerable<string> lines) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(

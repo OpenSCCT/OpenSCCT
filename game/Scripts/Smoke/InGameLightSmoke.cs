@@ -18,7 +18,7 @@ namespace OpenScctGame.Smoke;
 /// The light In-Game Menu, loading, connecting and Join by address pages from 800×600 to 4K. Then a stopped join, and a
 /// round with the menu open over the running game.
 /// </summary>
-public sealed class InGameLightSmoke : SmokeTest
+public sealed class InGameLightSmoke : LightPageSmoke
 {
     public const string TestName = "ingame-light";
 
@@ -38,14 +38,13 @@ public sealed class InGameLightSmoke : SmokeTest
         "loading-spy", "loading-merc", "joining", "travelling", "round", "unseen", "back", "address", "address-friend", "address-wrong",
     ];
 
-    private readonly List<string> _problems = [];
     private readonly List<InGameMenuAction> _acted = [];
     private MapCatalog _maps = null!;
     private Control? _world;
     private InGameMenu? _menu;
     private PlayRoot? _root;
     private string _map = string.Empty;
-    private int _state, _size, _frames, _stage, _step, _stops;
+    private int _state, _size, _step, _stops;
     private double _stepAt;
 
     public override string Name => TestName;
@@ -101,20 +100,11 @@ public sealed class InGameLightSmoke : SmokeTest
         }
     }
 
-    private SmokeResult Go(int stage)
-    {
-        _stage = stage;
-        _frames = 0;
-        return SmokeResult.Running;
-    }
-
     private SmokeResult Finish(SceneTree tree)
     {
         Clear();
         MenuDashboardService.Get(tree).SetPreview(null);
-        return _problems.Count == 0
-            ? SmokeResult.Pass($"{States.Length} states at {Sizes.Length} window sizes, a live resize, the join form, a stopped join and a round with its menu")
-            : SmokeResult.Fail(string.Join("; ", _problems.Distinct().Take(14)));
+        return Verdict($"{States.Length} states at {Sizes.Length} window sizes, a live resize, the join form, a stopped join and a round with its menu");
     }
 
     private void Clear()
@@ -291,7 +281,7 @@ public sealed class InGameLightSmoke : SmokeTest
                 Press(tree, Key.Tab);
                 Expect(Focus(tree) == "Back", "Tab from the last line went to " + Focus(tree));
                 LightRow lobby = Row(menu, "ReturnToLobby");
-                using (var moved = new InputEventMouseMotion { Relative = Vector2.One, Position = Middle(lobby), GlobalPosition = Middle(lobby) }) tree.Root.PushInput(moved);
+                Move(tree, lobby);
                 Expect(lobby.HasFocus() && menu.Model.Page == InGameMenuPage.Main && Lit(menu) == 1, "the pointer over a line did more than light it");
                 Click(tree, lobby);
                 Expect(menu.Model.Page == InGameMenuPage.ConfirmLobby, "a click did not open the lobby question");
@@ -564,28 +554,10 @@ public sealed class InGameLightSmoke : SmokeTest
 
     private static LightRow Row(Node page, string name) => (LightRow)page.FindChild(name, true, false);
 
-    private static Vector2 Middle(Control of) => of.GetGlobalTransformWithCanvas() * (of.Size / 2f);
-
-    private static void Click(SceneTree tree, Control on)
-    {
-        Vector2 at = Middle(on);
-        foreach (bool down in new[] { true, false })
-        {
-            using var e = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at };
-            tree.Root.PushInput(e);
-        }
-    }
-
     private static void Send(SceneTree tree, Key key, bool pressed, bool echo = false)
     {
         using var e = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed, Echo = echo };
         tree.Root.PushInput(e);
-    }
-
-    private static void Press(SceneTree tree, Key key)
-    {
-        Send(tree, key, pressed: true);
-        Send(tree, key, pressed: false);
     }
 
     private static void Type(SceneTree tree, string text)
@@ -597,47 +569,6 @@ public sealed class InGameLightSmoke : SmokeTest
         }
     }
 
-    private static IEnumerable<string> Cut(Node page)
-    {
-        foreach (Label label in page.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(l => l.IsVisibleInTree() && l.TextOverrunBehavior != TextServer.OverrunBehavior.NoTrimming))
-        {
-            float needs = label.GetThemeFont("font").GetStringSize(label.Text, HorizontalAlignment.Left, -1f, label.GetThemeFontSize("font_size")).X;
-            if (needs > label.Size.X + 1f) yield return $"'{label.Text}' is cut";
-        }
-
-        foreach (LightButton button in page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>().Where(b => b.IsVisibleInTree() && b.Text.Length > 0))
-        {
-            float needs = button.GetThemeFont("font").GetStringSize(button.Text, HorizontalAlignment.Left, -1f, button.GetThemeFontSize("font_size")).X;
-            if (needs > button.Size.X + 1f) yield return $"'{button.Text}' is cut";
-        }
-    }
-
-    private static string[] Words(Node page) => [.. page.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(l => l.IsVisibleInTree()).Select(l => l.Text)];
-
-    private static string Focus(SceneTree tree) => tree.Root.GuiGetFocusOwner()?.Name.ToString() ?? "nothing";
-
     private static void Pressed(Node page, string name) =>
         page.FindChildren(name, nameof(Button), true, false).OfType<Button>().First(b => b.IsVisibleInTree()).EmitSignal(BaseButton.SignalName.Pressed);
-
-    private static bool Shown(Node page, string name) => page.FindChildren(name, string.Empty, true, false).OfType<Control>().Any(c => c.IsVisibleInTree());
-
-    private static int Lit(Node page) =>
-        page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>().Count(b => b.IsVisibleInTree() && b.GetThemeStylebox("normal") is StyleBoxFlat box && box.BgColor == UiLight.Paper) +
-        page.FindChildren("*", nameof(LineEdit), true, false).OfType<LineEdit>().Count(f => f.IsVisibleInTree() && f.HasFocus());
-
-    private static void Resize(SceneTree tree, Vector2I size)
-    {
-        if (DisplayServer.GetName() != "headless")
-        {
-            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-            DisplayServer.WindowSetSize(size);
-        }
-
-        tree.Root.Size = size;
-    }
-
-    private void Expect(bool holds, string problem)
-    {
-        if (!holds) _problems.Add(problem);
-    }
 }

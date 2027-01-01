@@ -73,7 +73,7 @@ public sealed class SpectatorHudPage : HudPage
 
         SetShown(panel, v.Active && !v.GameEnded, restart: false);
         HideAll("GameInvite");
-        DrivePlayers(s);
+        DrivePlayers();
         if (!v.Active || v.GameEnded)
         {
             return;

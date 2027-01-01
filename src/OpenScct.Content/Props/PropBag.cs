@@ -37,18 +37,6 @@ public sealed class PropBag : IReadOnlyCollection<KeyValuePair<string, PropValue
 
     public int Count => _items.Length;
 
-    /// <summary>Property names in document order.</summary>
-    public IEnumerable<string> Names
-    {
-        get
-        {
-            foreach (KeyValuePair<string, PropValue> item in _items)
-            {
-                yield return item.Key;
-            }
-        }
-    }
-
     /// <summary>The value of <paramref name="name"/>; throws <see cref="KeyNotFoundException"/> when it is absent.</summary>
     public PropValue this[string name] =>
         TryGetValue(name, out PropValue v) ? v : throw new KeyNotFoundException($"Property '{name}' is not set.");
@@ -116,11 +104,6 @@ public sealed class PropBag : IReadOnlyCollection<KeyValuePair<string, PropValue
     public Name GetName(string name, Name defaultValue = default) =>
         TryGetValue(name, out PropValue v) ? Need(name, v, PropKind.String).AsName() : defaultValue;
 
-    /// <summary>A byte or int property as an enum.</summary>
-    public TEnum GetEnum<TEnum>(string name, TEnum defaultValue = default)
-        where TEnum : struct, Enum =>
-        TryGetValue(name, out PropValue v) ? (TEnum)Enum.ToObject(typeof(TEnum), Need(name, v, PropKind.Int).AsInt()) : defaultValue;
-
     /// <summary>A Vector struct property; members it does not store come from <paramref name="defaultValue"/>.</summary>
     public FVector GetVector(string name, FVector defaultValue = default) =>
         TryGetValue(name, out PropValue v) ? Need(name, v, PropKind.Struct).AsStruct().ToVector(defaultValue) : defaultValue;
@@ -138,13 +121,6 @@ public sealed class PropBag : IReadOnlyCollection<KeyValuePair<string, PropValue
 
     public AssetRef? GetAsset(string name) =>
         TryGetValue(name, out PropValue v) && !v.IsNull ? Need(name, v, PropKind.Asset).AsAsset() : null;
-
-    /// <summary>The <c>Package.Class</c> of a class property, or null when absent or None.</summary>
-    public string? GetClass(string name) =>
-        TryGetValue(name, out PropValue v) && !v.IsNull ? Need(name, v, PropKind.Class).AsClass() : null;
-
-    public PropBag? GetStruct(string name) =>
-        TryGetValue(name, out PropValue v) ? Need(name, v, PropKind.Struct).AsStruct() : null;
 
     /// <summary>A dynamic array property, empty when absent.</summary>
     public IReadOnlyList<PropValue> GetArray(string name) =>

@@ -118,10 +118,6 @@ public sealed class MagmaKey
 /// <summary>A rectangle as Magma stores it.</summary>
 public readonly record struct Rect4(float L, float T, float R, float B)
 {
-    public float Width => R - L;
-
-    public float Height => B - T;
-
     public Rect4 Offset(Vector2 d) => new(L + d.X, T + d.Y, R + d.X, B + d.Y);
 
     public static Rect4 Lerp(Rect4 a, Rect4 b, float t) =>
@@ -172,10 +168,6 @@ public sealed class MagmaWidget
 public sealed class MagmaArea
 {
     public string Name { get; init; } = "";
-
-    public bool IsPage { get; init; }
-
-    public bool IsButton { get; init; }
 
     public float FrameRate { get; init; } = 10f;
 
@@ -229,8 +221,6 @@ public sealed class MagmaPackage
 
     public IReadOnlyDictionary<string, int> Pages { get; private init; } = new Dictionary<string, int>();
 
-    public int FindArea(string name) => _areaByName.TryGetValue(name, out int i) ? i : -1;
-
     public int FindMaterial(string name) => _materialByName.TryGetValue(name, out int i) ? i : -1;
 
     public static MagmaPackage Load(string path)
@@ -280,8 +270,6 @@ public sealed class MagmaPackage
             areas.Add(new MagmaArea
             {
                 Name = a.GetProperty("name").GetString() ?? "",
-                IsPage = kind == "page",
-                IsButton = kind == "button",
                 FrameRate = Math.Max(1f, a.GetProperty("frameRate").GetSingle()),
                 Timings = timings,
                 Widgets = widgets,

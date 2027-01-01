@@ -66,7 +66,7 @@ public sealed class DemoUiSmoke : SmokeTest
             MenuPage.Shot(_hud!, resized);
             if (_step++ == Sizes.Length * PlaybackCases)
             {
-                Resize(context, Sizes[0]);
+                LightPageSmoke.Resize(context.Tree, Sizes[0]);
                 return SmokeResult.Running;
             }
             Press(_hud!, "LeaveDemo");
@@ -127,14 +127,14 @@ public sealed class DemoUiSmoke : SmokeTest
             PresentPlayback(context);
             return SmokeResult.Running;
         }
-        Resize(context, Sizes[3]);
+        LightPageSmoke.Resize(context.Tree, Sizes[3]);
         return SmokeResult.Running;
     }
 
     private void PresentPlayback(SmokeContext context)
     {
         int state = _step % PlaybackCases;
-        Resize(context, Sizes[_step / PlaybackCases]);
+        LightPageSmoke.Resize(context.Tree, Sizes[_step / PlaybackCases]);
         if (_demoPath is null)
         {
             _demoPath = Path.Combine(Path.GetTempPath(), "openscct-demo-ui-" + Guid.NewGuid().ToString("N") + DemoFile.Extension);
@@ -283,16 +283,6 @@ public sealed class DemoUiSmoke : SmokeTest
         node.FindChild(name, true, false) as T ?? throw new InvalidOperationException("Missing " + name);
 
     private static void Press(Node node, string name) => Find<Button>(node, name).EmitSignal(BaseButton.SignalName.Pressed);
-
-    private static void Resize(SmokeContext context, Vector2I size)
-    {
-        if (DisplayServer.GetName() != "headless")
-        {
-            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-            DisplayServer.WindowSetSize(size);
-        }
-        context.Tree.Root.Size = size;
-    }
 
     private SmokeResult Finish(SmokeResult result)
     {

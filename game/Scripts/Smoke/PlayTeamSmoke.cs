@@ -24,73 +24,14 @@ namespace OpenScctGame.Smoke;
 /// player. Setup runs on the server thread through the game's own functions.
 /// SVM_TEAM_LEGS picks legs (spy, merc; default both). SVM_PLAY_SHOTS saves every step.
 /// </summary>
-public sealed class PlayTeamSmoke : SmokeTest
+public sealed class PlayTeamSmoke() : PlayLegSmoke(Legs("SVM_TEAM_LEGS", "spy", "merc"))
 {
     public const string TestName = "play-team";
 
-    private const int TeardownFrames = 6;
-
-    private readonly string[] _legs;
-    private readonly List<string> _report = new();
-    private int _leg;
-    private TeamLeg? _current;
-    private int _teardown = -1;
-    private SmokeResult? _final;
-
-    public PlayTeamSmoke()
-    {
-        string? only = System.Environment.GetEnvironmentVariable("SVM_TEAM_LEGS");
-        _legs = string.IsNullOrWhiteSpace(only) ? ["spy", "merc"] : only.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-    }
-
     public override string Name => TestName;
 
-    public override SmokeResult Step(SmokeContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        if (_teardown >= 0)
-        {
-            if (++_teardown < TeardownFrames)
-            {
-                return SmokeResult.Running;
-            }
-
-            _teardown = -1;
-            if (_final is { } done)
-            {
-                return done;
-            }
-        }
-
-        if (_current is null)
-        {
-            _current = _legs[_leg] == "merc" ? TeamLeg.Merc(context) : TeamLeg.Spy(context);
-            return SmokeResult.Running;
-        }
-
-        SmokeResult? result = _current.Step(context);
-        if (result is null)
-        {
-            return SmokeResult.Running;
-        }
-
-        _current.Dispose();
-        _current = null;
-        _teardown = 0;
-        if (result.Value.State == SmokeState.Failed)
-        {
-            _final = SmokeResult.Fail($"{_legs[_leg]}: {result.Value.Detail} | done: {string.Join("; ", _report)}");
-            return SmokeResult.Running;
-        }
-
-        _report.Add(result.Value.Detail);
-        if (++_leg >= _legs.Length)
-        {
-            _final = SmokeResult.Pass(string.Join(" || ", _report));
-        }
-
-        return SmokeResult.Running;
-    }
+    private protected override IPlayLeg Begin(SmokeContext context, string leg) =>
+        leg == "merc" ? TeamLeg.Merc(context) : TeamLeg.Spy(context);
 }
 
 /// <summary>What the server thread publishes after each of its ticks for the client-side checks.</summary>
@@ -453,7 +394,7 @@ internal sealed class TeamServer
 }
 
 /// <summary>One side's session and its steps.</summary>
-internal sealed class TeamLeg : IDisposable
+internal sealed class TeamLeg : IPlayLeg
 {
     private readonly List<TeamStep> _steps = new();
     private readonly List<string> _results = new();
@@ -1095,19 +1036,8 @@ internal sealed class TeamLeg : IDisposable
         return null;
     }
 
-    private void Shot(string label)
-    {
-        string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");
-        if (string.IsNullOrWhiteSpace(folder) || DisplayServer.GetName() == "headless" || _root is null)
-        {
-            return;
-        }
-
-        System.IO.Directory.CreateDirectory(folder);
-        string safe = new string(label.Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray());
-        Image image = _root.GetViewport().GetTexture().GetImage();
-        image.SavePng(System.IO.Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{PlayTeamSmoke.TestName}-{_side}-{_clock:000.0}-{safe}.png")));
-    }
+    private void Shot(string label) =>
+        SmokeTest.Picture(_root, string.Create(CultureInfo.InvariantCulture, $"{PlayTeamSmoke.TestName}-{_side}-{_clock:000.0}-{label}"));
 
     public void Dispose()
     {

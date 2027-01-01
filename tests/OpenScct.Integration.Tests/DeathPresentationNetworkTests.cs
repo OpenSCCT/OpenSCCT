@@ -121,12 +121,7 @@ public sealed class DeathPresentationNetworkTests
             GameOptions = "?GameMode=5?TimeLimit=0?LivesATT=1?LivesDEF=1",
             Bots = [new("Spy", BotTeam.Spy, () => new IdleBrain()), new("Merc", BotTeam.Merc, () => new IdleBrain())],
         }, network.Bind, "server", 0);
-        long frame = 0;
-        void Tick()
-        {
-            clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
-            match.Step(clock.NowMicroseconds);
-        }
+        void Tick() => match.Tick(clock);
         for (int i = 0; i < 900; i++) Tick();
         SPlayerController first = match.ServerController(match.Bots[firstVictim])!;
         SPlayerController second = match.ServerController(match.Bots[1 - firstVictim])!;
@@ -184,12 +179,7 @@ public sealed class DeathPresentationNetworkTests
             GameOptions = $"?GameMode=5?TimeLimit=0?LivesATT={lives}?LivesDEF={lives}?TimesRespawnsATT=10",
             Bots = [new("Spy", BotTeam.Spy, () => brains[0]), new("Merc", BotTeam.Merc, () => brains[1])],
         }, network.Bind, "server", 0);
-        long frame = 0;
-        void Tick()
-        {
-            clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
-            match.Step(clock.NowMicroseconds);
-        }
+        void Tick() => match.Tick(clock);
         for (int i = 0; i < 900; i++) Tick();
         void Install(Level level) => level.SetService(new MovementService(animations, level.GetService<MovementService>()?.Hooks));
         Install(match.Server.World.Level);

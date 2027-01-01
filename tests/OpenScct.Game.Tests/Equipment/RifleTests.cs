@@ -47,7 +47,7 @@ public sealed class RifleTests
         Assert.Equal(landing, rifle.ViewAnim.Sequence(SWeaponDefense.MVTCHANNEL));
         Assert.True(rifle.ViewAnim.IsAnimating(SWeaponDefense.MVTCHANNEL));
         Assert.InRange(rifle.ViewAnim.Remaining(SWeaponDefense.MVTCHANNEL), seconds - 0.12f, seconds - 0.08f);
-        Assert.Equal(0f, rifle.ViewAnim.Elapsed(SWeaponDefense.MVTCHANNEL, ViewModelClips.DataOf(landing)));
+        Assert.Equal(0f, rifle.ViewAnim.Elapsed(SWeaponDefense.MVTCHANNEL));
         scene.Run(seconds - 0.2f);
         Assert.Equal(landing, rifle.ViewAnim.Sequence(SWeaponDefense.MVTCHANNEL));
         scene.Run(0.2f);

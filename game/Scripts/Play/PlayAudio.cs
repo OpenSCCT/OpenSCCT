@@ -49,9 +49,6 @@ public sealed partial class PlayAudio : Node
     /// <summary>The loudest bus outputs since the scene started (sampled every frame).</summary>
     public AudioPeaks Peaks { get; } = new();
 
-    /// <summary>Why the scene plays no sound, or null.</summary>
-    public string? Problem { get; private set; }
-
     /// <summary>
     /// Adds the sound of <paramref name="session"/> to <paramref name="parent"/>, listening from
     /// <paramref name="view"/> (UE space). Prints a reason and returns null when the map has no converted audio.
@@ -89,11 +86,6 @@ public sealed partial class PlayAudio : Node
         // The router becomes the world's sink before the HUD wraps it. It also takes sounds from calls received before
         // a step (ClientHearSound, ClientPlaySound) and from input commands.
         audio.Router = PlayAudioRouter.Install(session.Client, audio.Sound);
-        if (audio.Library.Map is null)
-        {
-            audio.Problem = "the map has no audio table (python -m svmbuild audio-map)";
-        }
-
         audio._log = System.Environment.GetEnvironmentVariable("SVM_AUDIO_LOG") is "1" or "true";
         if (System.Environment.GetEnvironmentVariable("SVM_AUDIO_MUTE") is "1" or "true")
         {

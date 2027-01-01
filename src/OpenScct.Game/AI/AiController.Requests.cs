@@ -39,7 +39,7 @@ public sealed partial class AiController
         }
 
         bool down = pawn.bSleeping && pawn.bLyingOnGround;
-        NoteHelp(pawn, down, now);
+        NoteHelp(pawn, down);
         SayComing(now);
         if (!MateLives(pawn)) return;
 
@@ -300,7 +300,7 @@ public sealed partial class AiController
     }
 
     /// <summary>Thanks a person who revived or healed the bot.</summary>
-    private void NoteHelp(SBasePawn pawn, bool down, float now)
+    private void NoteHelp(SBasePawn pawn, bool down)
     {
         if (down)
         {

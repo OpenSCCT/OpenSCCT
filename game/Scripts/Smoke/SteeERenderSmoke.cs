@@ -241,26 +241,27 @@ public sealed class SteeERenderSmoke : SmokeTest
     private static string CheckPawns(RenderMap map)
     {
         var parts = new List<string>();
-        foreach ((PawnMesh mesh, string sequence) in new[] { (PawnMesh.Spy, "JoggStAlFd0"), (PawnMesh.Merc, "JoggStAlFd2") })
+        foreach ((string mesh, string sequence) in new[] { ("SPerso.ATT_01", "JoggStAlFd0"), ("SPerso.DEF_01", "JoggStAlFd2") })
         {
-            var view = new PawnView { Map = map };
+            if (SkeletalModel.FindGlb(mesh, map.SharedRoot) is not { } glb)
+            {
+                return $"pawn {mesh}: mesh not in the shared packs";
+            }
+
+            SkeletalModel model = SkeletalModel.Load(glb);
             try
             {
-                if (!view.Load(mesh))
-                {
-                    return $"pawn {mesh}: mesh not in the shared packs";
-                }
-
-                if (!view.Play(sequence))
+                if (!model.Sampler.Play(sequence))
                 {
                     return $"pawn {mesh}: no sequence {sequence}";
                 }
 
-                Skeleton3D skeleton = view.Model!.Skeleton;
+                Skeleton3D skeleton = model.Skeleton;
                 int bone = skeleton.FindBone("B L Thigh");
-                view.Step(0);
+                model.Pose();
                 Quaternion a = skeleton.GetBonePoseRotation(bone);
-                view.Step(0.2);
+                model.Sampler.Advance(0.2);
+                model.Pose();
                 Quaternion b = skeleton.GetBonePoseRotation(bone);
                 float angle = Mathf.RadToDeg(a.AngleTo(b));
                 if (bone < 0 || angle < 1f)
@@ -272,7 +273,7 @@ public sealed class SteeERenderSmoke : SmokeTest
             }
             finally
             {
-                view.Free();
+                model.Root.Free();
             }
         }
 

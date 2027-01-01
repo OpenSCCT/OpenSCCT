@@ -81,9 +81,6 @@ public sealed class VoiceTransport : ITransport
 
     public bool Send(EndpointId to, ReadOnlySpan<byte> datagram) => Inner.Send(to, datagram);
 
-    /// <summary>The driver's id of one of this transport's own endpoint ids (the same id unless inside a composite).</summary>
-    public EndpointId DriverEndpoint(EndpointId endpoint) => ToOuter(endpoint);
-
     /// <summary>Sends a voice datagram to <paramref name="to"/> (a driver endpoint id).</summary>
     public bool SendVoice(EndpointId to, ReadOnlySpan<byte> datagram)
     {

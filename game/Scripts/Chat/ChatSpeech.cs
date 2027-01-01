@@ -9,9 +9,6 @@ public static class ChatSpeech
 {
     private static string? s_voice;
 
-    /// <summary>What was last handed to the voice, for checks.</summary>
-    public static string LastSpoken { get; private set; } = "";
-
     public static void Speak(ChatEntry entry, int localId)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -24,7 +21,6 @@ public static class ChatSpeech
     {
         AccessibilitySettings settings = AccessibilityView.Current;
         if (!settings.SpeakChat || words.Length == 0) return;
-        LastSpoken = words;
         Say(words, settings, interrupt: false);
     }
 

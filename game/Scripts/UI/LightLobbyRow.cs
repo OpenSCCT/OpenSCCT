@@ -48,8 +48,6 @@ public partial class LightLobbyRow : LightButton
         Fit(PlayRowSize.Wide, dense: false);
     }
 
-    public string PlayerName => _name.Text;
-
     /// <summary>The full detail text. A narrow row shows the first parts and how many more there are.</summary>
     public string Detail => _fullDetail;
 

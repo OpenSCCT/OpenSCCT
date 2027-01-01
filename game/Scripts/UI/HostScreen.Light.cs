@@ -229,7 +229,6 @@ public partial class HostScreen
         _rulesColumns = new BoxContainer { Name = "Columns", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _rulesView.AddChild(new LightScroll("RulesScroll", _rulesColumns));
         _rulesColumns.AddChild(_rules!.RoundColumn(OpenAlternate, OpenPlaylist));
-        AlternateButton = _rules.Alternate;
         VBoxContainer hosting = LightRules.Column("HostingColumn");
         _rulesColumns.AddChild(hosting);
 

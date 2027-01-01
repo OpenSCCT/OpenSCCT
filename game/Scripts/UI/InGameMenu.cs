@@ -77,10 +77,10 @@ public partial class InGameMenu : Control
         _shownSize = size;
         _shownInset = inset;
         _shownEntries = Model.Entries;
-        Build(page, size);
+        Build(page);
     }
 
-    private void Build(InGameMenuPage page, Vector2 size)
+    private void Build(InGameMenuPage page)
     {
         if (KeepLight(page)) return;
         LeaveLight();

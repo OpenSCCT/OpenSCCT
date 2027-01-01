@@ -398,16 +398,6 @@ public sealed partial class CollisionWorld : ICollisionWorld
         GeometryRevision++;
     }
 
-    /// <summary>Turns every collider of <paramref name="actor"/> on or off.</summary>
-    public void SetActorCollidersEnabled(Actor actor, bool enabled)
-    {
-        ArgumentNullException.ThrowIfNull(actor);
-        for (int ci = FirstColliderOf(actor); ci >= 0; ci = _nextColliderOfActor[ci])
-        {
-            SetColliderEnabled(ci, enabled);
-        }
-    }
-
     /// <summary>Moves an unbound dynamic collider. Colliders bound to an actor follow it by themselves.</summary>
     public void SetColliderTransform(int index, FVector location, FRotator rotation)
     {
@@ -562,8 +552,4 @@ public sealed partial class CollisionWorld : ICollisionWorld
         ColliderKind.Mover => ETraceFlags.TRACE_Movers,
         _ => ETraceFlags.TRACE_Others,
     };
-
-    /// <summary>World geometry, brushes and encroachers only block actors that collide with the world.</summary>
-    internal static bool NeedsCollideWorld(ColliderKind kind) => kind != ColliderKind.Glass && kind != ColliderKind.Gpo &&
-        kind != ColliderKind.Attached;
 }

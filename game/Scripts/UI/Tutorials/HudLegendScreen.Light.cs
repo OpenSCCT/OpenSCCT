@@ -158,7 +158,7 @@ public partial class HudLegendScreen
 
     private void BuildKeys()
     {
-        KeyLayout layout = InputBindings.Load(LightSides.Side(Team), null, seedInputMap: false).Layout;
+        KeyLayout layout = InputBindings.Load(LightSides.Side(Team), seedInputMap: false).Layout;
         _keyboard = new LightKeyboard();
         AddPanel(_keyboard);
         foreach (KeyLine line in KeyLines)

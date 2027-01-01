@@ -12,7 +12,7 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>The light Account page and What's new in every state, 800×600 to 5120×1440. Never asks a server.</summary>
-public sealed class AccountLightSmoke : SmokeTest
+public sealed class AccountLightSmoke : LightPageSmoke
 {
     public const string TestName = "account-light";
 
@@ -32,10 +32,9 @@ public sealed class AccountLightSmoke : SmokeTest
         "prestige-confirm", "master", "new", "news", "news-old", "news-loading", "news-none", "announcement", "announcement-none",
     ];
 
-    private readonly List<string> _problems = [];
     private readonly List<string> _links = [];
     private string? _title;
-    private int _state, _size, _frames, _stage;
+    private int _state, _size;
 
     public override string Name => TestName;
 
@@ -79,20 +78,11 @@ public sealed class AccountLightSmoke : SmokeTest
         }
     }
 
-    private SmokeResult Go(int stage)
-    {
-        _stage = stage;
-        _frames = 0;
-        return SmokeResult.Running;
-    }
-
     private SmokeResult Finish(SceneTree tree)
     {
         MenuDashboardService.Get(tree).SetPreview(null);
         Expect(SettingsStore.Current.Title == _title, "a preview changed the saved title");
-        return _problems.Count == 0
-            ? SmokeResult.Pass($"{States.Length} states at {Sizes.Length} window sizes, resizing, titles, a name change, the prestige question, releases, links, keys and mouse")
-            : SmokeResult.Fail(string.Join("; ", _problems.Distinct().Take(20)));
+        return Verdict($"{States.Length} states at {Sizes.Length} window sizes, resizing, titles, a name change, the prestige question, releases, links, keys and mouse");
     }
 
     // ---- the states -------------------------------------------------------------------------------------------------
@@ -346,13 +336,6 @@ public sealed class AccountLightSmoke : SmokeTest
         Expect(visited.SequenceEqual(expected), "Tab went " + string.Join(", ", visited));
     }
 
-    private static void Move(SceneTree tree, Control over)
-    {
-        Vector2 at = over.GetGlobalTransformWithCanvas() * (over.Size / 2f);
-        using var moved = new InputEventMouseMotion { Relative = Vector2.One, Position = at, GlobalPosition = at };
-        tree.Root.PushInput(moved);
-    }
-
     /// <summary>Lines of more than about ninety letters are hard to follow on a wide window.</summary>
     private static IEnumerable<string> LongLines(Node page)
     {
@@ -365,60 +348,5 @@ public sealed class AccountLightSmoke : SmokeTest
                 if (letters > 95f) yield return $"'{line[..40]}…' has {letters:0} letters on a line";
             }
         }
-    }
-
-    private static IEnumerable<string> Cut(Node page)
-    {
-        foreach (Label label in page.FindChildren("*", nameof(Label), true, false).OfType<Label>()
-                     .Where(l => l.IsVisibleInTree() && l.TextOverrunBehavior != TextServer.OverrunBehavior.NoTrimming))
-        {
-            float needs = label.GetThemeFont("font").GetStringSize(label.Text, HorizontalAlignment.Left, -1f, label.GetThemeFontSize("font_size")).X;
-            if (needs > label.Size.X + 1f) yield return $"'{label.Text}' is cut";
-        }
-
-        foreach (LightButton button in page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>().Where(b => b.IsVisibleInTree() && b.Text.Length > 0))
-        {
-            float needs = button.GetThemeFont("font").GetStringSize(button.Text, HorizontalAlignment.Left, -1f, button.GetThemeFontSize("font_size")).X;
-            if (needs > button.Size.X + 1f) yield return $"'{button.Text}' is cut";
-        }
-    }
-
-    private static string[] Words(Node page) => [.. page.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(l => l.IsVisibleInTree()).Select(l => l.Text)];
-
-    private static string Focus(SceneTree tree) => tree.Root.GuiGetFocusOwner()?.Name.ToString() ?? "nothing";
-
-    private static void Press(Node page, string name) =>
-        page.FindChildren(name, nameof(Button), true, false).OfType<Button>().First(b => b.IsVisibleInTree()).EmitSignal(BaseButton.SignalName.Pressed);
-
-    private static bool Shown(Node page, string name) => page.FindChildren(name, string.Empty, true, false).OfType<Control>().Any(c => c.IsVisibleInTree());
-
-    /// <summary>The lit items: buttons, and a field while it has the focus.</summary>
-    private static int Lit(Node page) => page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>()
-        .Count(b => b.IsVisibleInTree() && b.GetThemeStylebox("normal") is StyleBoxFlat box && box.BgColor == UiLight.Paper)
-        + page.FindChildren("*", nameof(LineEdit), true, false).OfType<LineEdit>().Count(f => f.IsVisibleInTree() && f.HasFocus());
-
-    private static void Press(SceneTree tree, Key key)
-    {
-        foreach (bool down in new[] { true, false })
-        {
-            using var e = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down };
-            tree.Root.PushInput(e);
-        }
-    }
-
-    private static void Resize(SceneTree tree, Vector2I size)
-    {
-        if (DisplayServer.GetName() != "headless")
-        {
-            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-            DisplayServer.WindowSetSize(size);
-        }
-
-        tree.Root.Size = size;
-    }
-
-    private void Expect(bool holds, string problem)
-    {
-        if (!holds) _problems.Add(problem);
     }
 }

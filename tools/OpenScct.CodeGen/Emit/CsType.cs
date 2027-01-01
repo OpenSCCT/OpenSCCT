@@ -27,8 +27,6 @@ internal sealed record CsKeyword(string Keyword) : CsType
 internal sealed record CsNamed(string Namespace, string Name, bool Reference, string Kind) : CsType
 {
     public override bool IsReference => Reference;
-
-    public string FullName => Namespace + "." + Name;
 }
 
 /// <summary>List&lt;T&gt;.</summary>

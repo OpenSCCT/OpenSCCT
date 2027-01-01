@@ -91,23 +91,7 @@ public partial class OptionsMenu
     private string DescribeBinding(ActionBindingDraft draft, string key, PlaySide side) =>
         draft.Describe(key, side == PlaySide.Merc, _edit.MouseWheel);
 
-    private void ShowBindingHelp(PlaySide side, string text)
-    {
-        if (_bindingHelp.TryGetValue(side, out Label? label))
-        {
-            label.Text = text;
-            label.TooltipText = text;
-        }
-    }
-
     private Control RoleMousePage(PlaySide side) => CreateMouseAimEditor(side);
-
-    private static void AddAdvanced(VBoxContainer content, Control details)
-    {
-        var toggle = new CheckButton { Text = "Advanced settings" };
-        toggle.Toggled += on => details.Visible = on;
-        content.AddChild(toggle); content.AddChild(details);
-    }
 
     private void ResetBindings(PlaySide side)
     {

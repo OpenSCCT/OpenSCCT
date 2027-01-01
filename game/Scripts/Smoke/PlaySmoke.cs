@@ -53,9 +53,6 @@ public abstract class PlaySmoke : SmokeTest
     /// <summary>Passed or failed when the run has its answer, else null (keep running).</summary>
     protected abstract SmokeResult? Check(PlayRoot root, ScriptedPilot pilot);
 
-    /// <summary>The play scene of the run (for subclasses' checks).</summary>
-    protected PlayRoot? Root => _root;
-
     public override SmokeResult Step(SmokeContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -132,7 +129,7 @@ public abstract class PlaySmoke : SmokeTest
         if (context.Frame % 60 == 0)
         {
             GD.Print("SVM_PLAY " + Name + " " + State(_root));
-            SaveShot(context);
+            SaveShot();
         }
 
         return SmokeResult.Running;
@@ -147,22 +144,8 @@ public abstract class PlaySmoke : SmokeTest
             $"tick={root.Stats.Ticks} pilot={_pilot?.Phase} wp={_pilot?.Waypoint} client={pc?.GetStateName()} server={s?.ServerController?.GetStateName()} pawn={s?.LocalPawn?.Location}");
     }
 
-    /// <summary>Saves the window when <c>SVM_PLAY_SHOTS</c> names a folder (keep it under local/).</summary>
-    private void SaveShot(SmokeContext context) => SaveShot("");
-
-    /// <summary>Saves the window now (as <see cref="SaveShot(SmokeContext)"/>), the tag added to the file name.</summary>
-    protected void SaveShot(string tag)
-    {
-        string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");
-        if (string.IsNullOrWhiteSpace(folder) || DisplayServer.GetName() == "headless" || _root is null)
-        {
-            return;
-        }
-
-        System.IO.Directory.CreateDirectory(folder);
-        Image image = _root.GetViewport().GetTexture().GetImage();
-        image.SavePng(System.IO.Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{Name}-{_root.Stats.Ticks:D5}{tag}.png")));
-    }
+    /// <summary>Saves the window when <c>SVM_PLAY_SHOTS</c> names a folder (keep it under local/), the tag added to the file name.</summary>
+    protected void SaveShot(string tag = "") => Picture(_root, $"{Name}-{_root?.Stats.Ticks:D5}{tag}");
 
     private SmokeResult Finish(SmokeResult result)
     {

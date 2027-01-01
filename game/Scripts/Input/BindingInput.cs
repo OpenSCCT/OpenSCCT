@@ -32,7 +32,6 @@ public sealed partial class BindingInput : Node
     public bool VoiceAllHeld => _voiceAll.Count > 0;
     public bool VoiceTeamHeld => _voiceTeam.Count > 0;
     public bool CaptureSuspended => _captureDepth > 0;
-    public ulong LastEventId => _last.EventId;
 
     public override void _Ready()
     {

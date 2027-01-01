@@ -7,7 +7,7 @@ using Godot;
 namespace OpenScctGame.Audio;
 
 /// <summary>
-/// The loudest output of each bus since <see cref="Reset"/>. An unused bus reads <see cref="Silence"/>.
+/// The loudest output of each bus so far. An unused bus reads <see cref="Silence"/>.
 /// </summary>
 public sealed class AudioPeaks
 {
@@ -39,16 +39,9 @@ public sealed class AudioPeaks
     private string[] _names = [];
     private int _sinceNames;
 
-    /// <summary>Times <see cref="Sample"/> ran.</summary>
-    public int Samples { get; private set; }
-
-    /// <summary>The loudest peak of each bus seen so far (dB, the louder channel).</summary>
-    public IReadOnlyDictionary<string, float> Max => _max;
-
     /// <summary>Reads every bus's peak meter now.</summary>
     public void Sample()
     {
-        Samples++;
         int count = AudioServer.BusCount;
         if (_names.Length != count || ++_sinceNames >= NamesEvery)
         {
@@ -96,12 +89,6 @@ public sealed class AudioPeaks
         }
 
         return best;
-    }
-
-    public void Reset()
-    {
-        _max.Clear();
-        Samples = 0;
     }
 
     /// <summary>One line: bus=peak for every bus that was sampled.</summary>

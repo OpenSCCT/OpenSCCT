@@ -74,8 +74,6 @@ public sealed class VoiceSettings
 
     /// <summary>Echo cancellation against the voice playback (<c>voice_echo_cancellation</c>, experimental).</summary>
     public bool EchoCancellation { get; set; }
-
-    public VoiceSettings Clone() => (VoiceSettings)MemberwiseClone();
 }
 
 /// <summary>
@@ -87,9 +85,6 @@ public sealed class VoiceGate
 {
     private bool _open;
     private int _holdLeftMs;
-
-    /// <summary>True while the activation gate is open (not counting the keys).</summary>
-    public bool IsOpen => _open;
 
     /// <summary>
     /// One frame: <paramref name="level"/> is its RMS after gain (0 to 1). Returns whether to send it, and on which
@@ -112,12 +107,6 @@ public sealed class VoiceGate
         }
 
         return settings.PushToTalk ? talkKey : gate || talkKey;
-    }
-
-    public void Reset()
-    {
-        _open = false;
-        _holdLeftMs = 0;
     }
 
     private bool StepGate(VoiceSettings settings, float level)

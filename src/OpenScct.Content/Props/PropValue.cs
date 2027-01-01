@@ -100,13 +100,6 @@ public readonly struct PropValue : IEquatable<PropValue>
 
     public int AsInt() => Kind == PropKind.Int ? _int : throw Mismatch(PropKind.Int);
 
-    /// <summary>A byte or enum value; throws when the int is outside 0..255.</summary>
-    public byte AsByte()
-    {
-        int v = AsInt();
-        return v is >= 0 and <= 255 ? (byte)v : throw new InvalidOperationException($"Int {v} is not a byte.");
-    }
-
     /// <summary>The float value. An Int converts to the nearest binary32, so integer-typed authoring still reads.</summary>
     public float AsFloat() => Kind switch
     {
@@ -136,9 +129,6 @@ public readonly struct PropValue : IEquatable<PropValue>
 
     /// <summary>A Vector struct (<c>X</c>, <c>Y</c>, <c>Z</c>); missing members are 0.</summary>
     public FVector AsVector() => AsStruct().ToVector(default);
-
-    /// <summary>A Rotator struct (<c>Pitch</c>, <c>Yaw</c>, <c>Roll</c>); missing members are 0.</summary>
-    public FRotator AsRotator() => AsStruct().ToRotator(default);
 
     public bool TryGetBool(out bool value)
     {

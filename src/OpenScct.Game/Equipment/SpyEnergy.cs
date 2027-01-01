@@ -44,7 +44,7 @@ public static class SpyEnergy
         {
             Spy.EnergyLevel = Math.Clamp(Spy.EnergyLevel - DeltaTime * Spy.GlassEffectEnergyUsePerTick,
                 0f, Spy.EnergyLevelMax);
-            if (Spy.EnergyLevel == 0f && Spy.DesiredGlassEffect != 0)
+            if (Spy.EnergyLevel == 0f)
             {
                 PawnVision.SetDesiredGlassValue(Spy, 0, K.CloakForcedOff);
             }

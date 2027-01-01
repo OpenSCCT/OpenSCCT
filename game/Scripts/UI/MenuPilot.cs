@@ -66,26 +66,6 @@ public sealed class MenuPilot
         return null;
     }
 
-    /// <summary>The first visible button whose text is <paramref name="text"/>.</summary>
-    public BaseButton? FindButton(string text, Node? root = null)
-    {
-        root ??= _tree.CurrentScene;
-        if (root is null)
-        {
-            return null;
-        }
-
-        foreach (Node n in root.FindChildren("*", nameof(Button), recursive: true, owned: false))
-        {
-            if (n is Button b && b.IsVisibleInTree() && string.Equals(b.Text, text, StringComparison.Ordinal))
-            {
-                return b;
-            }
-        }
-
-        return null;
-    }
-
     /// <summary>Clicks the middle of a control (a button, a check box, an edit box to focus it).</summary>
     public bool Click(Control? control, string what)
     {
@@ -101,32 +81,6 @@ public sealed class MenuPilot
         }
 
         return ClickAt(control.GetGlobalTransformWithCanvas() * (control.Size * 0.5f), what, control.GetViewport());
-    }
-
-    /// <summary>Opens a dropdown, moves through its options with arrow keys and confirms with Enter.</summary>
-    public bool Choose(OptionButton? choice, int index, string what)
-    {
-        if (choice is null || !choice.IsVisibleInTree() || index < 0 || index >= choice.ItemCount) return false;
-        PopupMenu popup = choice.GetPopup();
-        if (!popup.Visible)
-        {
-            if (choice.Selected == index) return true;
-            Click(choice, what);
-            return false;
-        }
-        int focused = popup.GetFocusedItem();
-        _log.Add($"choose {what}: popup row {focused}, selected {choice.Selected}, target {index}");
-        Key(focused == index ? Godot.Key.Enter : focused < index ? Godot.Key.Down : Godot.Key.Up);
-        return false;
-    }
-
-    /// <summary>Types a number and confirms it through the spin box's editor.</summary>
-    public bool TypeNumber(SpinBox? number, int value, string what)
-    {
-        if (number is null || !number.IsVisibleInTree()) return false;
-        if (Math.Abs(number.Value - value) < 0.001) return true;
-        if (Type(number.GetLineEdit(), value.ToString(CultureInfo.InvariantCulture), what)) Key(Godot.Key.Enter);
-        return false;
     }
 
     /// <summary>Scrolls until the control shows. False when it had to: click on a later frame.</summary>
@@ -187,18 +141,6 @@ public sealed class MenuPilot
         return ClickAt(slider.GetGlobalTransformWithCanvas() * point, what, slider.GetViewport());
     }
 
-    /// <summary>Clicks a row of a tree (the server browser's list).</summary>
-    public bool ClickTreeItem(Tree tree, TreeItem item, string what)
-    {
-        ArgumentNullException.ThrowIfNull(tree);
-        ArgumentNullException.ThrowIfNull(item);
-        tree.ScrollToItem(item);
-        Rect2 area = tree.GetItemAreaRect(item);
-        Vector2 at = area.Position + new Vector2(Math.Min(area.Size.X * 0.5f, 120f), area.Size.Y * 0.5f) -
-            new Vector2(0f, tree.GetScroll().Y);
-        return ClickAt(tree.GetGlobalTransformWithCanvas() * at, what, tree.GetViewport());
-    }
-
     /// <summary>Clicks an edit box, selects its content and types <paramref name="text"/> as key presses.</summary>
     public bool Type(LineEdit? edit, string text, string what)
     {
@@ -237,14 +179,10 @@ public sealed class MenuPilot
         _wait = SettleFrames;
     }
 
-    /// <summary>Counts clicks that would have been outside the window, when a page is larger than it.</summary>
-    public int OffScreen { get; private set; }
-
     private bool ClickAt(Vector2 at, string what, Viewport viewport)
     {
         if (!viewport.GetVisibleRect().HasPoint(at))
         {
-            OffScreen++;
             _log.Add(string.Create(CultureInfo.InvariantCulture, $"{what} is off the window at ({at.X:0},{at.Y:0}): a player cannot click it"));
             _wait = SettleFrames;
             return false;

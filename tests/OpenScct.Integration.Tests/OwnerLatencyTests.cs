@@ -67,15 +67,7 @@ public sealed class OwnerLatencyTests
             Map = "TestBox", Side = side, Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline,
             SimLink = SimLinkProfile.Get("100"), MatchSeed = 119,
         }, clock);
-        void Tick(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.NowMicroseconds += 1_000_000 / Sim.Hz;
-                session.Step(clock.NowMicroseconds);
-                session.Input.EndTick();
-            }
-        }
+        void Tick(int count) => session.Tick(clock, count);
         Tick(600);
         var pc = Assert.IsAssignableFrom<SPlayerController>(session.LocalController);
         var pawn = Assert.IsAssignableFrom<SBasePawn>(pc.Pawn);
@@ -124,15 +116,7 @@ public sealed class OwnerLatencyTests
             Map = map!, Side = PlaySide.Merc, Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline,
             SimLink = SimLinkProfile.A, MatchSeed = 119,
         }, clock);
-        void Tick(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.NowMicroseconds += 1_000_000 / Sim.Hz;
-                session.Step(clock.NowMicroseconds);
-                session.Input.EndTick();
-            }
-        }
+        void Tick(int count) => session.Tick(clock, count);
         Tick(600);
         var pc = Assert.IsAssignableFrom<SPlayerController>(session.LocalController);
         var pawn = Assert.IsAssignableFrom<SBasePawn>(pc.Pawn);
@@ -176,15 +160,7 @@ public sealed class OwnerLatencyTests
             Map = map!, Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline,
             SimLink = SimLinkProfile.A, MatchSeed = 119,
         }, clock);
-        void Tick(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.NowMicroseconds += 1_000_000 / Sim.Hz;
-                session.Step(clock.NowMicroseconds);
-                session.Input.EndTick();
-            }
-        }
+        void Tick(int count) => session.Tick(clock, count);
         Tick(600);
         var pc = Assert.IsAssignableFrom<SPlayerController>(session.LocalController);
         var source = session.Host.Driver.OwningConnection(session.ServerController!)!;
@@ -212,15 +188,7 @@ public sealed class OwnerLatencyTests
             Map = "TestBox", Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline,
             SimLink = SimLinkProfile.Get("100"), MatchSeed = 119,
         }, clock);
-        void Tick(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.NowMicroseconds += 1_000_000 / Sim.Hz;
-                session.Step(clock.NowMicroseconds);
-                session.Input.EndTick();
-            }
-        }
+        void Tick(int count) => session.Tick(clock, count);
         Tick(600);
         var pc = Assert.IsAssignableFrom<SPlayerController>(session.LocalController);
         var authority = Assert.IsAssignableFrom<SPlayerController>(session.ServerController);
@@ -259,12 +227,7 @@ public sealed class OwnerLatencyTests
             Map = "TestRange", Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline,
             NetworkProfile = profile, SimLink = SimLinkProfile.Get(latency), MatchSeed = 27,
         }, clock);
-        void Tick()
-        {
-            clock.NowMicroseconds += 1_000_000 / Sim.Hz;
-            session.Step(clock.NowMicroseconds);
-            session.Input.EndTick();
-        }
+        void Tick() => session.Tick(clock);
         for (int i = 0; i < 1200 && (session.LocalPawn is null || session.ServerController?.Pawn is null ||
             session.LocalController!.IsInState("WaitingForPawn")); i++) Tick();
         SPlayerController pc = Assert.IsAssignableFrom<SPlayerController>(session.LocalController);

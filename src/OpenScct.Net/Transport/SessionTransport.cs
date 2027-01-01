@@ -27,9 +27,6 @@ public sealed class SessionTransport : IDisposable
         _drain = new byte[inner.MaxDatagramSize];
     }
 
-    /// <summary>The transport underneath (the real socket).</summary>
-    public ITransport Inner => _inner;
-
     /// <summary>The generation that receives now, or null before the first.</summary>
     public Generation? Current => _current;
 

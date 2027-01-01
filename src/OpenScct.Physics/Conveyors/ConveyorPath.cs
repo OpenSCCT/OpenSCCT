@@ -38,9 +38,6 @@ public sealed class ConveyorPath
     /// <summary>The path closes from its last point back to its first.</summary>
     public bool IsLoop { get; }
 
-    /// <summary>Number of straight runs and arcs.</summary>
-    public int PieceCount => _pieces.Length;
-
     /// <summary>
     /// Builds the path through <paramref name="points"/>. End points of an open path are never rounded. An arc takes at
     /// most half of each run it joins. Fewer than two distinct points give an empty path.

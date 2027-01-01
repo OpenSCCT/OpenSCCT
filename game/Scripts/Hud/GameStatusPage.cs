@@ -42,10 +42,6 @@ public partial class GameStatusPage : Control
 
     public bool IsOpen => Visible;
 
-    public GridContainer? SpyList => _spies;
-
-    public GridContainer? MercList => _mercs;
-
     public Label? ObjectiveList => _objectives;
 
     public override void _Ready()

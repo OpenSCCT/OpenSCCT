@@ -60,11 +60,6 @@ public sealed class NavGrid
     /// <summary>Walkable spots: the floor points under the walker's centre.</summary>
     public IReadOnlyList<FVector> Nodes => _nodes;
 
-    public int EdgeCount => _edges.Count;
-
-    /// <summary>The walker's cylinder as a box extent.</summary>
-    public FVector Extent => new(Settings.Radius, Settings.Radius, Settings.Height);
-
     /// <summary>The box for movement tests. Starts half a step up, so stairs and kerbs do not block.</summary>
     public FVector Body => new(Settings.Radius, Settings.Radius, Settings.Height - Settings.StepUp * 0.25f);
 

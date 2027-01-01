@@ -27,15 +27,7 @@ public sealed class WeaponLifetimeNetworkTests
             Map = MapCatalog.TestBox, Maps = WalkerRig.Maps, Classes = WalkerRig.Classes,
             Bots = BotMatchSettings.TwoVersusTwo(_ => new IdleBrain(), _ => new IdleBrain()),
         }, network.Bind, "server", 0);
-        long frame = 0;
-        void Tick(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
-                match.Step(clock.NowMicroseconds);
-            }
-        }
+        void Tick(int count) => match.Tick(clock, count);
         Tick(900);
         var bot = match.Bots[2];
         var owner = Assert.IsAssignableFrom<SBasePawn>(bot.Controller!.Pawn);
@@ -235,15 +227,7 @@ public sealed class WeaponLifetimeNetworkTests
             Map = MapCatalog.TestBox, Maps = WalkerRig.Maps, Classes = WalkerRig.Classes,
             Bots = BotMatchSettings.TwoVersusTwo(_ => new IdleBrain(), _ => new IdleBrain()),
         }, network.Bind, "server", 0);
-        long frame = 0;
-        void Tick(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
-                match.Step(clock.NowMicroseconds);
-            }
-        }
+        void Tick(int count) => match.Tick(clock, count);
         Tick(900);
         var bot = match.Bots[shooterIndex];
         var owner = Assert.IsAssignableFrom<SPlayerController>(bot.Controller);

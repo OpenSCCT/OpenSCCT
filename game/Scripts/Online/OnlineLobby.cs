@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OpenScct.Core;
 using OpenScct.Net.Discovery;
 using OpenScct.Server;
 using OpenScct.Server.Online;
@@ -202,14 +201,6 @@ public sealed class OnlineLobby : IOnlineLobbySession
             OnlineSettings.Current.Save();
         }
     }
-
-    public LobbySetup DefaultsFor(string map, EGameMode mode) =>
-        LobbySetup.ForMap(map, mode, _client.Maps.GetMapSettings(map), State.Setup.MaxPlayers) with
-        {
-            Revenge = State.Setup.Revenge,
-            GamesInARow = State.Setup.GamesInARow,
-            ResponsiveSmoke = State.Setup.ResponsiveSmoke,
-        };
 
     public void Chat(string text, bool teamOnly) => _client.Chat(text, teamOnly);
 

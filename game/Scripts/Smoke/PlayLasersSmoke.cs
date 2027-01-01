@@ -601,19 +601,7 @@ public sealed class PlayLasersSmoke : SmokeTest
     private string Describe() => _root?.Session is null ? "no session" : string.Create(CultureInfo.InvariantCulture,
         $"state={PC?.GetStateName()} rot={PC?.Rotation} wl={Pawn?.WeaponLoaded} spyLaser={Pistol?.bLaserOn} spyBeams={_root.SpyLasers?.BeamsDrawn} mercBeams={_root.MercLasers?.BeamsDrawn} {_server.Note}");
 
-    private void Shot(string step)
-    {
-        string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");
-        if (string.IsNullOrWhiteSpace(folder) || DisplayServer.GetName() == "headless" || _root is null)
-        {
-            return;
-        }
-
-        System.IO.Directory.CreateDirectory(folder);
-        Image image = _root.GetViewport().GetTexture().GetImage();
-        string safe = string.Concat(step.Split(System.IO.Path.GetInvalidFileNameChars())).Replace(' ', '_');
-        image.SavePng(System.IO.Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{TestName}-{_shots++:D2}-{safe}.png")));
-    }
+    private void Shot(string step) => Picture(_root, $"{TestName}-{_shots++:D2}-{step}");
 
     // ---- the server's thread ------------------------------------------------------------------------------------
 

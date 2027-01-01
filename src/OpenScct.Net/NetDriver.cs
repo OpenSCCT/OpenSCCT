@@ -232,17 +232,6 @@ public sealed class NetDriverStats
     /// <summary>Received calls with no C# port and no handler.</summary>
     public long CallsUnhandled { get; internal set; }
 
-    private readonly Dictionary<string, long> _unhandled = new(StringComparer.Ordinal);
-
-    /// <summary>Received calls with no C# port and no handler, by function name (diagnostics).</summary>
-    public IReadOnlyDictionary<string, long> UnhandledByName => _unhandled;
-
-    internal void CountUnhandled(string function)
-    {
-        CallsUnhandled++;
-        _unhandled[function] = _unhandled.GetValueOrDefault(function) + 1;
-    }
-
     /// <summary>Client: channels for map actors this client does not have.</summary>
     public long UnboundMapActors { get; internal set; }
 
@@ -477,9 +466,6 @@ public sealed class NetDriver : IDisposable
 
     /// <summary>Client: the connection to the server.</summary>
     public NetConnection? ServerConnection { get; private set; }
-
-    /// <summary>Server: the network state of every actor that has had a channel, in order.</summary>
-    public IReadOnlyList<ActorNetState> ActorStates => _states;
 
     /// <summary>Client: the replicated actor with this net GUID.</summary>
     public Actor? FindActorByNetGuid(uint netGuid) => _netGuids.GetValueOrDefault(netGuid);
@@ -1853,7 +1839,7 @@ public sealed class NetDriver : IDisposable
         NetFunctionHandler? handler = Functions.Find(actor, f);
         if (handler is null)
         {
-            Stats.CountUnhandled(f.Name);
+            Stats.CallsUnhandled++;
             return;
         }
 
@@ -1866,7 +1852,7 @@ public sealed class NetDriver : IDisposable
 
     // ---- callbacks from connections ------------------------------------------------------------------------
 
-    internal bool AcceptChannel(NetConnection connection, EChannelType type, int chIndex) => IsServer
+    internal bool AcceptChannel(EChannelType type, int chIndex) => IsServer
         ? type == EChannelType.CHTYPE_Control && chIndex == 0
         : (type == EChannelType.CHTYPE_Control && chIndex == 0) || (type == EChannelType.CHTYPE_Actor && chIndex > 0);
 

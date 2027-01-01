@@ -73,7 +73,7 @@ public static class TutorialText
             return text;
         }
 
-        KeyLayout layout = InputBindings.Load(side, null, seedInputMap: false).Layout;
+        KeyLayout layout = InputBindings.Load(side, seedInputMap: false).Layout;
         return KeyTokens.ExpandHint(text, layout, side == PlaySide.Merc,
             key => UiStyle.Assets?.KeyDisplayName(key) ?? key,
             action => Options.GamepadInput.NameOfAction(action, side == PlaySide.Merc));

@@ -307,16 +307,6 @@ public sealed class PropertyReaders
         }
     }
 
-    /// <summary>A reader for <paramref name="property"/> (its first element for static arrays).</summary>
-    public Func<UObject, RepValue>? For(UcPropertyInfo property)
-    {
-        ArgumentNullException.ThrowIfNull(property);
-        lock (_gate)
-        {
-            return ForLocked(property);
-        }
-    }
-
     private Func<UObject, RepValue>? ForLocked(UcPropertyInfo property)
     {
         if (_byProperty.TryGetValue(property, out Func<UObject, RepValue>? reader))

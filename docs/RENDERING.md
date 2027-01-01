@@ -42,7 +42,7 @@ Without the pack the client still draws, with a seeded stand-in grain, no therma
   instance transform mirrors. The handedness check compares the Godot winding of every BSP triangle with its stored
   normal (SteeE: 3693 of 3706 agree; the rest are degenerate or two-sided slivers). The smoke test fails below 99 %.
 - Static geometry (BSP and every non-gameplay static mesh with baked colours) is merged per material and per square
-  cell of 4096 uu (`RenderOptions.CellSize`): one surface per material and light source, with each world bucket on
+  cell of 4096 uu: one surface per material and light source, with each world bucket on
   its own `MeshInstance3D` and its own bounds. Transparent buckets sort by those bounds, with a small offset to
   resolve equal distances in surface order. Giving every transparent surface the whole cell's bounds made their
   order depend on other objects entering or leaving the view; AquaE's tank changed brightness at the screen edge.
@@ -927,9 +927,8 @@ colour through the EMF pass, the thermal sky the table's far, cold end).
 - The projection is shifted half a pixel down and right: phase correlation of every capture against OpenSCCT's renders gave
   (0.5, 0.5) px, D3D's pixel centre convention. The shift alone raised SteeE's median SSIM from 0.922 to 0.966.
 - Near 2 uu, far 65536 uu.
-- `RendMap` picks the vision mode (below). `BinocularsOn` and `BinocularsOverlay` are the binocular hook: the HUD's
-  page texture drawn at 4:3 in the middle of the view (a CanvasLayer) while SBasePawn.bBinocularsOn is set; mode 50
-  only flags the overlay, the renderer keeps drawing the mode under it.
+- `RendMap` picks the vision mode (below). The HUD draws the binocular page (`Hud/HudBinoculars.cs`). Mode 50 only
+  flags it; the renderer keeps drawing the mode under it.
 
 ## Drawing between ticks
 
@@ -1357,7 +1356,7 @@ rate (looping or once, UE2 normalized frame) and `Ue2PoseApplier` writes the sam
 scales into the `Skeleton3D`. Placement is UE2's: `Location + PrePivot`, the actor's yaw, then the mesh's RotOrigin
 and scale. Materials are the actor-lit template, with the spy's masked self-illumination and the skins' heat and EMF
 textures (`SPersoTextures` modifiers: Shadw_agent_Heat, DEF_01_Body_Heat... HEATTEX_Cool). `SetVision` writes a
-pawn's vision values. `Views/PawnView` wraps one pawn for views. The core animation channels will replace the sampler.
+pawn's vision values. In play `Views/SimPawnView` poses the pawn from the core animation channels instead.
 OpenSCCT's cosmetics (`svm_tint`, `svm_glow_hue`, the camo finish mask and sheen) are compiled only into materials of
 compilers with `MaterialCompiler.Cosmetics` (`SVM_COSMETIC`): the model's own, and the sticky, wet and goggle skins put
 over its surfaces. Map and gameplay materials draw as if those held their defaults, with less code; the instance

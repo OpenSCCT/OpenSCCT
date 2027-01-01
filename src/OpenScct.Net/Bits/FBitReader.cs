@@ -49,8 +49,6 @@ public sealed class FBitReader
     /// <summary>Bits read so far.</summary>
     public int Position => _pos - _start;
 
-    public int NumBits => _end - _start;
-
     public int BitsLeft => _end - _pos;
 
     public bool AtEnd => _pos >= _end;

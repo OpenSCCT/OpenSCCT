@@ -512,9 +512,6 @@ public sealed class HudNet
                 $"{now.Clients} clients  best {now.BestClientPingMs} ms  worst {now.WorstClientPingMs} ms")
             : string.Empty;
 
-    /// <summary>The readout's lines from two totals <paramref name="seconds"/> apart.</summary>
-    public static string Format(NetReadout from, NetReadout to, float seconds, bool showLoss = true) => JoinRows(FormatRows(from, to, seconds, showLoss));
-
     private static string JoinRows(List<Row> rows) => string.Join('\n', rows.ConvertAll(row => row.Label + "  " + row.Value));
 
     private static List<Row> FormatRows(NetReadout from, NetReadout to, float seconds, bool showLoss)

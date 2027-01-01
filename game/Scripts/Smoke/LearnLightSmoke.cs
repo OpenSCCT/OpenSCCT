@@ -14,7 +14,7 @@ namespace OpenScctGame.Smoke;
 /// The light Learn pages from 800x600 to 5120x1440, also without the menu content: every tip, gadget, HUD part and key,
 /// the progress and the start of a visit.
 /// </summary>
-public sealed class LearnLightSmoke : SmokeTest
+public sealed class LearnLightSmoke : LightPageSmoke
 {
     public const string TestName = "learn-light";
 
@@ -44,8 +44,7 @@ public sealed class LearnLightSmoke : SmokeTest
         ("visit-empty", static () => new VisitMapScreen { PreviewEmpty = true }),
     ];
 
-    private readonly List<string> _problems = [];
-    private int _page, _size, _frames, _stage, _at, _step;
+    private int _page, _size, _at, _step;
 
     public override string Name => TestName;
 
@@ -80,20 +79,11 @@ public sealed class LearnLightSmoke : SmokeTest
         }
     }
 
-    private SmokeResult Go(int stage)
-    {
-        _stage = stage;
-        _frames = 0;
-        return SmokeResult.Running;
-    }
-
     private SmokeResult Finish(SceneTree tree)
     {
         LightLearn.Team = 0;
         MenuDashboardService.Get(tree).SetPreview(null);
-        return _problems.Count == 0
-            ? SmokeResult.Pass($"{Pages.Length} pages at {Sizes.Length} window sizes and resized, every tip, gadget, HUD part and key, the sides, keys, mouse and a visit")
-            : SmokeResult.Fail(string.Join("; ", _problems.Distinct().Take(16)));
+        return Verdict($"{Pages.Length} pages at {Sizes.Length} window sizes and resized, every tip, gadget, HUD part and key, the sides, keys, mouse and a visit");
     }
 
     private static void Open(SceneTree tree, int page, Vector2I size)
@@ -333,71 +323,4 @@ public sealed class LearnLightSmoke : SmokeTest
     private static string PanelTitle(Node page) => Panel(page).Title;
 
     private static string Title(Node page, string name) => ((LightButton)page.FindChild(name, true, false)).AccessibilityName;
-
-    private static void Click(SceneTree tree, Control on)
-    {
-        Vector2 at = on.GetGlobalTransformWithCanvas() * (on.Size / 2f);
-        foreach (bool down in new[] { true, false })
-        {
-            using var e = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at };
-            tree.Root.PushInput(e);
-        }
-    }
-
-    private static IEnumerable<string> Cut(Node page)
-    {
-        foreach (Label label in page.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(l => l.IsVisibleInTree() && l.TextOverrunBehavior != TextServer.OverrunBehavior.NoTrimming))
-        {
-            float needs = label.GetThemeFont("font").GetStringSize(label.Text, HorizontalAlignment.Left, -1f, label.GetThemeFontSize("font_size")).X;
-            // A long map name may end in an ellipsis on a small tile. Its tooltip has all of it.
-            if (needs > label.Size.X + 1f && label.FindParent("Map_*") is not LightMapTile) yield return $"'{label.Text}' is cut";
-        }
-
-        foreach (Label label in page.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(l => l.IsVisibleInTree() && l.MaxLinesVisible > 0 && l.GetLineCount() > l.MaxLinesVisible))
-            yield return $"'{label.Text}' needs {label.GetLineCount()} lines";
-
-        foreach (LightButton button in page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>().Where(b => b.IsVisibleInTree() && b.Text.Length > 0))
-        {
-            float needs = button.GetThemeFont("font").GetStringSize(button.Text, HorizontalAlignment.Left, -1f, button.GetThemeFontSize("font_size")).X;
-            if (needs > button.Size.X + 1f) yield return $"'{button.Text}' is cut";
-        }
-    }
-
-    private static string[] Words(Node page) => [.. page.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(l => l.IsVisibleInTree()).Select(l => l.Text)];
-
-    private static string Focus(SceneTree tree) => tree.Root.GuiGetFocusOwner()?.Name.ToString() ?? "nothing";
-
-    /// <summary>Presses the visible one: both parts of the page are always there.</summary>
-    private static void Press(Node page, string name) =>
-        page.FindChildren(name, nameof(Button), true, false).OfType<Button>().First(b => b.IsVisibleInTree()).EmitSignal(BaseButton.SignalName.Pressed);
-
-    private static bool Shown(Node page, string name) => page.FindChildren(name, string.Empty, true, false).OfType<Control>().Any(c => c.IsVisibleInTree());
-
-    private static int Lit(Node page) => page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>()
-        .Count(b => b.IsVisibleInTree() && b.GetThemeStylebox("normal") is StyleBoxFlat box && box.BgColor == UiLight.Paper);
-
-    private static void Press(SceneTree tree, Key key)
-    {
-        foreach (bool down in new[] { true, false })
-        {
-            using var e = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down };
-            tree.Root.PushInput(e);
-        }
-    }
-
-    private static void Resize(SceneTree tree, Vector2I size)
-    {
-        if (DisplayServer.GetName() != "headless")
-        {
-            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-            DisplayServer.WindowSetSize(size);
-        }
-
-        tree.Root.Size = size;
-    }
-
-    private void Expect(bool holds, string problem)
-    {
-        if (!holds) _problems.Add(problem);
-    }
 }

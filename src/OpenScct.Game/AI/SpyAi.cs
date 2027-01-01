@@ -1166,18 +1166,7 @@ public sealed partial class SpyAi : AiBrain
     private float _rechosenAt = -100f;
 
     /// <summary>True when a merc is believed (over 0.5) within <paramref name="range"/> of a place.</summary>
-    private bool MercBelievedAt(FVector at, float range)
-    {
-        foreach (AiContact c in Bot.Memory.Contacts)
-        {
-            if (c.Confidence > 0.5f && (c.Position - at).SizeSquared() < range * range)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private bool MercBelievedAt(FVector at, float range) => Bot.Memory.BelievesNear(at, range);
 
     private void Hack(float now, ref AiPlan plan)
     {

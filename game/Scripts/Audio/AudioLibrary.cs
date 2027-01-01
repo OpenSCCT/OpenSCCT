@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using Godot;
+using static OpenScct.Content.JsonFields;
 
 namespace OpenScctGame.Audio;
 
@@ -62,7 +63,6 @@ public sealed class AudioLibrary
     private int _preloadDepth;
     public long CacheBudgetBytes { get; set; } = 128L * 1024 * 1024;
     public long CachedBytes { get; private set; }
-    public int CachedStreams => _streams.Count;
     public int CacheEvictions { get; private set; }
     public int RuntimeFilesRead { get; private set; }
     public double MaxLoadMilliseconds { get; private set; }
@@ -527,9 +527,6 @@ public sealed class MapAudioDoc
 
         return m;
     }
-
-    private static float Num(JsonElement e, string name, float fallback) =>
-        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : fallback;
     private static float Interval(JsonElement element)
     {
         float seconds = Num(element, "repeatInterval", 0);

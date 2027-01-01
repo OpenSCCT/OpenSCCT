@@ -17,9 +17,6 @@ public sealed class HudTintFilter
     private readonly Dictionary<string, bool> _kept = new(StringComparer.Ordinal);
     private int _used;
 
-    /// <summary>Items recoloured in the last frame, for checks.</summary>
-    public int Changed => _used;
-
     public IReadOnlyList<MagmaDrawItem> Apply(IReadOnlyList<MagmaDrawItem> items, string colour)
     {
         ArgumentNullException.ThrowIfNull(items);

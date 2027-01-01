@@ -199,29 +199,6 @@ public sealed class RepLeaf
         }
     }
 
-    /// <summary>The current value as a function argument (for tests and tools).</summary>
-    public NetValue Read(UObject self)
-    {
-        Span<int> words = stackalloc int[8];
-        var objects = new object?[1];
-        Capture(self, words, objects);
-        var v = new NetValue { I = words[0], O = objects[0] };
-        switch (Kind)
-        {
-            case RepLeafKind.Float:
-                v.F = BitConverter.Int32BitsToSingle(words[0]);
-                break;
-            case RepLeafKind.Vector:
-                v.V = new FVector(words[0], words[1], words[2]);
-                break;
-            case RepLeafKind.Rotator:
-                v.R = new FRotator(words[0] << 8, words[1] << 8, words[2] << 8);
-                break;
-        }
-
-        return v;
-    }
-
     /// <summary>Builds the accessors now: the getter for a server, the setter for a client.</summary>
     internal void Prepare(bool read, bool write)
     {
@@ -425,8 +402,6 @@ public sealed class RepParam
 
     /// <summary>The C# type the receiving method takes (enum, actor class...), when known.</summary>
     public Type? ClrType { get; }
-
-    public bool IsBool => Kind == RepLeafKind.Bool;
 }
 
 /// <summary>One member of a struct parameter: its field chain from the struct and its leaf kind.</summary>
@@ -477,8 +452,6 @@ public sealed class RepFunction
     public bool IsSimulated => (Flags & UcFunctionFlags.FUNC_Simulated) != 0;
 
     public bool IsNative => (Flags & UcFunctionFlags.FUNC_Native) != 0;
-
-    public bool IsStatic => (Flags & UcFunctionFlags.FUNC_Static) != 0;
 
     /// <summary>The SCCT broadcast flag 0x01000000 (spec/native/net-replication.md rule 20).</summary>
     public bool IsNetAllClients => (Flags & UcFunctionFlags.FUNC_NetAllClients) != 0;
@@ -540,8 +513,6 @@ public sealed class RepLayout
     public RepCondition[] Conditions { get; }
 
     public int PropertyCount => Properties.Length;
-
-    public int FunctionCount => Functions.Length;
 
     /// <summary>Size of the rep index space (properties plus functions).</summary>
     public int MaxRepIndex => Math.Max(1, Properties.Length + Functions.Length);

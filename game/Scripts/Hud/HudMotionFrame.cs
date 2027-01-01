@@ -9,7 +9,6 @@ namespace OpenScctGame.Hud;
 public readonly record struct MotionHudFrame(float ScaleX, float ScaleY, float OffsetX)
 {
     public const float Width = 640f;
-    public const float Height = 480f;
     public const float CentreX = 320f;
 
     /// <summary>The frame for a screen. <paramref name="ultrawide"/> lays it out past 16:9 without a stretch.</summary>

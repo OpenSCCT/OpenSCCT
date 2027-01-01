@@ -59,9 +59,6 @@ public partial class LightPlan : Control
         Resized += Place;
     }
 
-    /// <summary>Whether the picture is one of the original's green plans, recoloured.</summary>
-    public bool Toned => _picture.Material is not null;
-
     public Texture2D? Picture
     {
         get => _picture.Texture;

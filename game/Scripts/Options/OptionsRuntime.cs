@@ -33,8 +33,6 @@ public partial class OptionsRuntime : Node
 
     public GamepadInput? Gamepad { get; private set; }
 
-    public GameSettings Settings => _settings;
-
     /// <summary>Adds the runtime and its controller node under <paramref name="parent"/>.</summary>
     public static OptionsRuntime Attach(Node parent, PlaySession session, PlayInput? input, HudLayer? hud)
     {
@@ -189,9 +187,6 @@ public partial class OptionsRuntime : Node
             _busCount = AudioServer.BusCount;
         }
     }
-
-    /// <summary>Whether the local player sees through a merc's eyes.</summary>
-    public bool MercFirstPerson => Session?.LocalPawn is SPAWNDEFENSE && Session.LocalController is { bBehindView: false };
 
     /// <summary>False in the views Reloaded leaves uncapped (sticky camera, camera network).</summary>
     public bool FovCapApplies => ViewFov.CapApplies(Session?.LocalController?.GetStateName().ToString());

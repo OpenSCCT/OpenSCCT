@@ -32,8 +32,6 @@ public sealed record MercScript
 
     public static MercScript Guard(int offset, bool holdFire = false) => new() { Patrol = EPatrol.Terminals, Offset = offset, HoldFire = holdFire };
 
-    public static MercScript Hunt(int offset) => new() { Patrol = EPatrol.SpySpawns, Offset = offset };
-
     public static MercScript StayHome => new() { Patrol = EPatrol.None, HoldFire = true };
 
     /// <summary>Stay at the spawn and shoot on sight.</summary>

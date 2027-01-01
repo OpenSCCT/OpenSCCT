@@ -42,9 +42,6 @@ public sealed partial class FlashLightView : Node
     /// <summary>True when the last placement came from the drawn Laser bone.</summary>
     public bool FromBone { get; private set; }
 
-    /// <summary>The map's own LE_ESpotShadow lights, once a map is set.</summary>
-    public MapSpotLights? MapLights => _mapLights;
-
     private MapSpotLights? _mapLights;
 
     public void Draw(Level? level, SBasePawn? local, FVector cameraLocation,
@@ -122,9 +119,6 @@ public sealed partial class FlashLightView : Node
         LitFrames++;
     }
 
-    /// <summary>The searchlight spot lighting the scene (an SProjoFixe's SProjoLight), or null.</summary>
-    public SProjoLight? LitByProjector { get; private set; }
-
     /// <summary>Draws the nearest lit searchlight spot (spec/devices/projector.md) in a spot slot.</summary>
     [Provenance(ProvenanceKind.Estimated, "SProjoLight has no EchelonLightMaterial: drawn with the torch cookie and attenuation; only the nearest is drawn")]
     private void DrawProjector(Level? level, FVector cameraLocation)
@@ -149,7 +143,6 @@ public sealed partial class FlashLightView : Node
             }
         }
 
-        LitByProjector = best;
         if (best is null || Map is null)
         {
             if (_projo is { On: true })

@@ -43,9 +43,6 @@ public sealed class OffscreenView : IDisposable
 
     public SkeletalModel? Pawn { get; private set; }
 
-    /// <summary>Adds the spy (SPerso.ATT_01). False when the shared packs lack it.</summary>
-    public bool AddSpy(string? sharedRoot = null) => AddPawn(spy: true, sharedRoot);
-
     /// <summary>
     /// Adds the spy (SPerso.ATT_01) or the merc (SPerso.DEF_01) with its vision values at spawn. EMF shows the merc but
     /// not the spy, whose weapon is holstered (spec/equipment/vision-goggles.md rule 12).

@@ -13,7 +13,7 @@ public static class HudActivityClassifier
 {
     public static bool TryCreate(string messageClass, int message, PlayerReplicationInfo? actor,
         PlayerReplicationInfo? victim, UObject? source, PlayerReplicationInfo? localPlayer, float now,
-        string? text, out HudActivityEntry entry)
+        out HudActivityEntry entry)
     {
         HudActivityParticipant? a = Capture(actor);
         HudActivityParticipant? v = Capture(victim);

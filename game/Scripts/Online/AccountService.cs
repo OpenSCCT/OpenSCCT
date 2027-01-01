@@ -37,9 +37,6 @@ public partial class AccountService : Node
     /// <summary>The account as the master last described it (null until a refresh or sign-in this run).</summary>
     public AccountInfo? Account { get; private set; }
 
-    /// <summary>A last account refresh failed; cached progress may still be shown.</summary>
-    public bool RefreshFailed { get; private set; }
-
     /// <summary>Refresh progress without pulling profile settings; deduplicated and limited to once a minute.</summary>
     public void RefreshAccount()
     {
@@ -53,18 +50,7 @@ public partial class AccountService : Node
     public event Action? Changed;
 
     /// <summary>The service of <paramref name="tree"/>, made on first use.</summary>
-    public static AccountService Get(SceneTree tree)
-    {
-        ArgumentNullException.ThrowIfNull(tree);
-        if (tree.Root.GetNodeOrNull<AccountService>(NodeName) is { } existing)
-        {
-            return existing;
-        }
-
-        var service = new AccountService { Name = NodeName };
-        tree.Root.AddChild(service);
-        return service;
-    }
+    public static AccountService Get(SceneTree tree) => RootService.Get<AccountService>(tree, NodeName);
 
     /// <summary>The master is set (accounts live there).</summary>
     public static bool HasMaster => OnlineSettings.Current.MasterUrl.Length > 0;
@@ -165,7 +151,6 @@ public partial class AccountService : Node
         _refresh = null;
         _accountRefresh = null;
         _nextAccountRefresh = Time.GetTicksMsec() + 60_000;
-        RefreshFailed = false;
         _pull = null;
         _push = null;
         _pushAt = 0;
@@ -190,7 +175,6 @@ public partial class AccountService : Node
         // A newer account supplied by results/sign-in pages supersedes an older dashboard request.
         _accountRefresh = null;
         _nextAccountRefresh = Time.GetTicksMsec() + 60_000;
-        RefreshFailed = false;
         ConfigureAppearance(account);
         Changed?.Invoke();
     }
@@ -203,7 +187,6 @@ public partial class AccountService : Node
         _refresh = null;
         _accountRefresh = null;
         _nextAccountRefresh = 0;
-        RefreshFailed = false;
         _pull = null;
         _push = null;
         _pushAt = 0;
@@ -222,7 +205,6 @@ public partial class AccountService : Node
             _refresh = null;
             _accountRefresh = null;
             _nextAccountRefresh = 0;
-            RefreshFailed = false;
             _pull = null;
             _push = null;
             _pushAt = 0;
@@ -253,7 +235,6 @@ public partial class AccountService : Node
             }
             else
             {
-                RefreshFailed = true;
                 _nextAccountRefresh = Time.GetTicksMsec() + 60_000;
                 Changed?.Invoke();
                 GD.Print("SVM_ACCOUNT refresh failed: " + ErrorOf(refresh));
@@ -268,7 +249,6 @@ public partial class AccountService : Node
             else
             {
                 _ = accountRefresh.Exception;
-                RefreshFailed = true;
                 Changed?.Invoke();
             }
         }

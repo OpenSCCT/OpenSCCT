@@ -190,7 +190,7 @@ public sealed partial class SpyGadgets
         _nextCheck = now + SpyGadgetK.CheckSeconds * _bot.Personality.Tempo;
         if (CanStart(spy, brain))
         {
-            Decide(spy, brain, now, ref plan);
+            Decide(spy, brain, now);
         }
     }
 
@@ -203,7 +203,7 @@ public sealed partial class SpyGadgets
 
     private bool Roll(float chance) => _bot.Random.FRand() < chance;
 
-    private void Decide(SBasePawn spy, SpyAi brain, float now, ref AiPlan plan)
+    private void Decide(SBasePawn spy, SpyAi brain, float now)
     {
         float use = _bot.Utility;
         bool holstered = spy.WeaponLoaded == 0;
@@ -828,7 +828,7 @@ public sealed partial class SpyGadgets
         }
         else if (!run && _target is not null && _bot.Memory.Find(_target) is { } contact)
         {
-            LookAt(contact.Position, ref plan);
+            plan.LookAt(AiSight.Eye(_bot.Pawn!), contact.Position);
         }
 
         if (!_pressed)
@@ -1304,14 +1304,6 @@ public sealed partial class SpyGadgets
     }
 
     // ---- aiming ---------------------------------------------------------------------------------------------------
-
-    private void LookAt(FVector point, ref AiPlan plan)
-    {
-        FRotator r = (point - AiSight.Eye(_bot.Pawn!)).Rotation();
-        plan.Yaw = r.Yaw & 0xFFFF;
-        plan.Pitch = r.Pitch;
-        plan.Tolerance = 65536;
-    }
 
     private static int Wrap(int angle) => ((angle + 32768) & 0xFFFF) - 32768;
 

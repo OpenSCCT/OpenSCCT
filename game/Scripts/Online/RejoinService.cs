@@ -118,18 +118,7 @@ public partial class RejoinService : Node
     /// <summary>Raised when <see cref="Offer"/> changes.</summary>
     public event Action? Changed;
 
-    public static RejoinService Get(SceneTree tree)
-    {
-        ArgumentNullException.ThrowIfNull(tree);
-        if (tree.Root.GetNodeOrNull<RejoinService>(NodeName) is { } existing)
-        {
-            return existing;
-        }
-
-        var service = new RejoinService { Name = NodeName };
-        tree.Root.AddChild(service);
-        return service;
-    }
+    public static RejoinService Get(SceneTree tree) => RootService.Get<RejoinService>(tree, NodeName);
 
     public override void _Ready()
     {

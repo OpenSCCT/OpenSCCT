@@ -154,8 +154,6 @@ public partial class LightUnlockRow : LightButton
         }
     }
 
-    public string Title => _title.Text;
-
     public void Fit(PlayRowSize size)
     {
         bool compact = size == PlayRowSize.Compact, medium = size == PlayRowSize.Medium;
@@ -289,8 +287,6 @@ public partial class LightMatchRow : LightButton
         Chosen?.Invoke();
         if (!only) open();
     }
-
-    public string Outcome => _outcome.Text;
 
     public void Fit(PlayRowSize size)
     {

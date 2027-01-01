@@ -5,6 +5,7 @@ using System.IO;
 using System.Text.Json;
 using Godot;
 using OpenScctGame.Render.Materials;
+using static OpenScct.Content.JsonFields;
 
 namespace OpenScctGame.Render.Data;
 
@@ -31,7 +32,6 @@ public sealed class RenderPack
     public const string SpotCookie = "Echelon.spot_bw";
     public const string LinearAttenuation = "Engine.linear_attenuation";
     public const string LateAttenuation = "Engine.late_attenuation";
-    public const string TorchCorona = "sfx.def_flare";
 
     private static readonly ConcurrentDictionary<string, RenderPack?> s_loaded = new(StringComparer.OrdinalIgnoreCase);
 
@@ -57,10 +57,6 @@ public sealed class RenderPack
 
     /// <summary>gameplay/gameplay.glb, or null when the pack has no gameplay meshes.</summary>
     public string? GameplayGlb => File.Exists(Path.Combine(Root, "gameplay", "gameplay.glb")) ? Path.Combine(Root, "gameplay", "gameplay.glb") : null;
-
-    public int VisionModifierCount => _modifiers.Count;
-
-    public int GameplayMeshCount => _gameplayMeshes.Count;
 
     /// <summary>The pack under a shared folder, loaded once. Null when it was not built.</summary>
     public static RenderPack? Load(string sharedRoot)
@@ -165,14 +161,14 @@ public sealed class RenderPack
         if (e.TryGetProperty("heat", out JsonElement h) && h.ValueKind == JsonValueKind.Object)
         {
             bool use = !h.TryGetProperty("useTexture", out JsonElement u) || u.ValueKind == JsonValueKind.True;
-            heat = use ? MaterialsDoc.Str(h, "texture") : null;
+            heat = use ? Str(h, "texture") : null;
             heatType = h.TryGetProperty("type", out JsonElement ty) && ty.ValueKind == JsonValueKind.Number ? ty.GetInt32() : 0;
         }
 
         if (e.TryGetProperty("emf", out JsonElement m) && m.ValueKind == JsonValueKind.Object)
         {
-            emf = MaterialsDoc.Str(m, "texture");
-            invert = MaterialsDoc.Bool(m, "invert");
+            emf = Str(m, "texture");
+            invert = Bool(m, "invert");
         }
 
         return new VisionTextures(heat, heatType, emf, invert);
@@ -249,7 +245,4 @@ public sealed class RenderPack
             return image;
         }
     }
-
-    /// <summary>The pack next to the default shared folder (.content/shared), or null.</summary>
-    public static RenderPack? Default() => Load(Characters.SkeletalModel.DefaultSharedRoot());
 }

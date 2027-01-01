@@ -40,7 +40,6 @@ public sealed class RainVolumes
     /// <summary>The sheets as last built, for Rd/RdSheets: six floats a vertex (position, UV, grey).</summary>
     internal List<float> RdVertices { get; } = [];
     internal List<(ShaderMaterial Material, int First, int Count)> RdRuns { get; } = [];
-    internal int RdVersion { get; private set; }
 
     private sealed record Volume(RainEntry Entry, FVector Min, FVector Max, ShaderMaterial Material);
 
@@ -94,11 +93,6 @@ public sealed class RainVolumes
 
     public MeshInstance3D Node { get; }
 
-    public int Count => _volumes.Count;
-
-    /// <summary>Sheets drawn by the last <see cref="Update"/>.</summary>
-    public int Sheets { get; private set; }
-
     /// <summary>Rebuilds the sheets for a camera at <paramref name="camera"/> (uu).</summary>
     [Provenance(ProvenanceKind.Decoded, "AERainVolume::RenderRain, game 0x10a04d70 (ERainVolume fields at 0x304..0x328 in reverse declaration order)")]
     public void Update(FVector camera)
@@ -109,8 +103,6 @@ public sealed class RainVolumes
         _mesh.ClearSurfaces();
         RdVertices.Clear();
         RdRuns.Clear();
-        RdVersion++;
-        Sheets = 0;
         foreach (Volume v in _volumes)
         {
             bool begun = false;
@@ -192,7 +184,6 @@ public sealed class RainVolumes
         Vertex(c, offset.X, v1, colour);
         Vertex(b, u1, offset.Y, colour);
         Vertex(d, u1, v1, colour);
-        Sheets++;
     }
 
     private void Vertex(Vector3 position, float u, float v, Color colour)

@@ -61,8 +61,6 @@ public sealed class PlayMapLoader
 
     public string GameOptions => _gameOptions;
 
-    public ContentMeshAnimations MeshAnimations => _meshAnimations;
-
     /// <summary>The game rules of the server load.</summary>
     public SGameInfo? Game { get; private set; }
 
@@ -157,29 +155,5 @@ public sealed class PlayMapLoader
     public static Action<Level>? AddLevelServices { get; set; }
 
     /// <summary>The map's SMapSettings as the rules read it (name and per-mode entries).</summary>
-    private static USMapSettings MapSettings(SvMap map) => MapSettingsOf(map.Id, map.Gameplay);
-
-    /// <summary>A map's SMapSettings from its gameplay document (name and per-mode entries).</summary>
-    public static USMapSettings MapSettingsOf(string mapId, GameplayDoc gameplay)
-    {
-        ArgumentNullException.ThrowIfNull(gameplay);
-        var settings = new USMapSettings { MapName = mapId };
-        foreach (KeyValuePair<string, PropBag> mode in gameplay.MapSettings)
-        {
-            PropBag p = mode.Value;
-            settings.Modes.Add(new FGameModeInfo
-            {
-                TimeLimit = p.GetInt("TimeLimit"),
-                ScoreLimit = p.GetInt("ScoreLimit"),
-                SpiesLives = p.GetInt("SpiesLives"),
-                RespawnTime = p.GetInt("RespawnTime"),
-                SentriesLives = p.GetInt("SentriesLives"),
-                Handicap = p.GetInt("Handicap"),
-                NumDisksMax = p.GetInt("NumDisksMax"),
-                GameModeId = (EGameMode)(byte)p.GetInt("GameModeId"),
-            });
-        }
-
-        return settings;
-    }
+    private static USMapSettings MapSettings(SvMap map) => MapCatalog.MapSettingsOf(map.Id, map.Gameplay);
 }

@@ -427,18 +427,8 @@ public abstract class PlayPoseSmoke : SmokeTest
         return Finish(Verdict(mine, others));
     }
 
-    private void SaveShot(string label)
-    {
-        string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");
-        if (string.IsNullOrWhiteSpace(folder) || DisplayServer.GetName() == "headless" || _root is null)
-        {
-            return;
-        }
-
-        System.IO.Directory.CreateDirectory(folder);
-        Image image = _root.GetViewport().GetTexture().GetImage();
-        image.SavePng(System.IO.Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{Name}-{_seconds - _keysAt:000.0}-{label}.png")));
-    }
+    private void SaveShot(string label) =>
+        Picture(_root, string.Create(CultureInfo.InvariantCulture, $"{Name}-{_seconds - _keysAt:000.0}-{label}"));
 
     private SmokeResult Finish(SmokeResult result)
     {

@@ -153,9 +153,6 @@ public partial class LightBotEditor : HBoxContainer
     /// <summary>The name beside the bot's picture. Empty shows the bot's own.</summary>
     public string Heading { get; set; } = string.Empty;
 
-    /// <summary>Whether a row's choices are shown, for tests.</summary>
-    internal bool IsChoosing => _open is not null;
-
     /// <summary>Focuses the first row that is not a text field, which would start typing.</summary>
     public void FocusFirst() => FirstRow().GrabFocus();
 

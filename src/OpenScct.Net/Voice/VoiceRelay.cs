@@ -9,13 +9,7 @@ public sealed class VoiceRelayStats
 {
     public long UpPackets { get; internal set; }
 
-    public long UpBytes { get; internal set; }
-
     public long DownPackets { get; internal set; }
-
-    public long DownBytes { get; internal set; }
-
-    public long Joins { get; internal set; }
 
     /// <summary>Datagrams from an endpoint that is no player (or a local link without its player id).</summary>
     public long UnknownSender { get; internal set; }
@@ -30,8 +24,6 @@ public sealed class VoiceRelayStats
 
     /// <summary>Copies not sent because the listener already received <see cref="VoiceK.MaxTalkersPerListener"/> talkers.</summary>
     public long TalkerCapReached { get; internal set; }
-
-    public long SendFailures { get; internal set; }
 }
 
 /// <summary>
@@ -123,14 +115,6 @@ public sealed class VoiceRelay : IVoiceEndpoint
             {
                 _links = [.. _links, link];
             }
-        }
-    }
-
-    public void DetachLocal(VoiceLocalLink link)
-    {
-        lock (_linksGate)
-        {
-            _links = Array.FindAll(_links, l => !ReferenceEquals(l, link));
         }
     }
 
@@ -279,8 +263,6 @@ public sealed class VoiceRelay : IVoiceEndpoint
         {
             peer.Muted[i] = VoiceWire.MutedAt(muted, i);
         }
-
-        Stats.Joins++;
     }
 
     private void HandleUp(ushort talker, ReadOnlySpan<byte> datagram, long now)
@@ -293,7 +275,6 @@ public sealed class VoiceRelay : IVoiceEndpoint
 
         Peer from = PeerOf(talker);
         Stats.UpPackets++;
-        Stats.UpBytes += datagram.Length;
         from.BytesUp += datagram.Length;
         if (!TakeCredit(from, now))
         {
@@ -334,12 +315,7 @@ public sealed class VoiceRelay : IVoiceEndpoint
             if (Send(in listener, copy))
             {
                 Stats.DownPackets++;
-                Stats.DownBytes += length;
                 to.BytesDown += length;
-            }
-            else
-            {
-                Stats.SendFailures++;
             }
         }
 

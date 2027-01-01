@@ -21,15 +21,7 @@ public sealed class SwitchHackCommandOrderTests
         {
             Map = "TestBox", Side = PlaySide.Spy, Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline,
         }, clock);
-        void Tick(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.NowMicroseconds += 1_000_000 / Sim.Hz;
-                session.Step(clock.NowMicroseconds);
-                session.Input.EndTick();
-            }
-        }
+        void Tick(int count) => session.Tick(clock, count);
         Tick(600);
         var owner = Assert.IsType<SPlayerController>(session.LocalController);
         var calls = new List<string>();
@@ -58,15 +50,7 @@ public sealed class SwitchHackCommandOrderTests
             Map = "TestBox", Side = PlaySide.Spy, Rules = PlayRules.PlayLevel,
             HostMode = PlayHostMode.Inline, SimLink = delayed ? SimLinkProfile.B : null,
         }, clock);
-        void Tick(int count = 1)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.NowMicroseconds += 1_000_000 / Sim.Hz;
-                session.Step(clock.NowMicroseconds);
-                session.Input.EndTick();
-            }
-        }
+        void Tick(int count = 1) => session.Tick(clock, count);
         Tick(600);
         var owner = Assert.IsType<SPlayerController>(session.LocalController);
         var authority = Assert.IsType<SPlayerController>(session.ServerController);

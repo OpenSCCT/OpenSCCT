@@ -92,7 +92,7 @@ public sealed partial class AiWorld
 
         if (best is null) return null;
         if (look) best.HudAlert(pawn.Location);
-        else best.TeamPlay.Answer(kind == AiRequest.Down ? TeamGoal.Revive : TeamGoal.Heal, pawn, now);
+        else best.TeamPlay.Answer(pawn, now);
         return best;
     }
 

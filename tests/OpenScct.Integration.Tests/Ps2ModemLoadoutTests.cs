@@ -53,15 +53,7 @@ public sealed class Ps2ModemLoadoutTests
             bNoDelete = false, bPS2Objective = true, CaptureTime = 30, CollisionRadius = 200, CollisionHeight = 200,
         }, new FVector(0, 0, -20000), default)!;
         BotClient bot = match.Bots[0];
-        long frame = 0;
-        void Tick(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
-                match.Step(clock.NowMicroseconds);
-            }
-        }
+        void Tick(int count) => match.Tick(clock, count);
 
         SPawnAttaque Body() => Assert.IsAssignableFrom<SPawnAttaque>(match.ServerController(bot)!.Pawn);
         SPawnAttaque Own() => Assert.IsAssignableFrom<SPawnAttaque>(bot.Controller!.Pawn);

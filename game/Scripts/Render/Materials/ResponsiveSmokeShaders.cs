@@ -282,15 +282,6 @@ public static class ResponsiveSmokeShaders
         }
     }
 
-    /// <summary>True when the shaders compile portal fog (<see cref="UsePortalFog"/>).</summary>
-    public static bool PortalFogEnabled
-    {
-        get
-        {
-            lock (s_lock) return (s_flags & PortalFogFlag) != 0;
-        }
-    }
-
     /// <summary>
     /// Compiles responsive smoke into the shaders or leaves it out. Shaders in use switch now, idle ones when next
     /// handed out.

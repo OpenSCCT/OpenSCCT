@@ -137,58 +137,6 @@ public partial class OptionsMenu : Control
 
     // ---- pages ---------------------------------------------------------------------------------------------
 
-    /// <summary>One side's look settings on one device (rl:input.sens, rl:input.clutch).</summary>
-    private void LookRows(GridContainer g, string key, Func<LookSettings> of, bool merc, bool skipLooks = false)
-    {
-        // The edited settings are read when changed: Save swaps them for a fresh copy.
-        LookSettings l = of();
-        string side = merc ? "Mercenary" : "Spy";
-        if (!skipLooks)
-        {
-            if (merc)
-            {
-                Slider(g, "Mercenary look", key + ".look", 0.05f, 10f, SensStep, l.Look, v => of().Look = v, SensFormat, typed: true);
-            }
-            else
-            {
-                Slider(g, "Spy free look (gun holstered)", key + ".free_look", 0.05f, 30f, SensStep, l.FreeLook, v => of().FreeLook = v, SensFormat, typed: true);
-                Slider(g, "Spy gun look (gun drawn)", key + ".look", 0.05f, 10f, SensStep, l.Look, v => of().Look = v, SensFormat, typed: true);
-            }
-        }
-
-        Slider(g, merc ? "Mercenary sniper scope" : "Spy binoculars", key + ".scope", 0.05f, 10f, SensStep, l.Scope, v => of().Scope = v, SensFormat,
-            typed: true);
-        if (merc)
-        {
-            // 2.45 turns the scope as fast up as sideways. 1 is the stock speed.
-            Slider(g, "Mercenary scope vertical (1 = stock)", key + ".scope_vertical", 0.05f, 10f, SensStep, l.ScopeVertical,
-                v => of().ScopeVertical = v, SensFormat, typed: true);
-        }
-
-        if (skipLooks)
-        {
-            // Reloaded uses a group's vertical scale only for the controller.
-            Slider(g, side + " up/down sensitivity", key + ".vertical", 0.05f, 10f, SensStep, l.Vertical, v => of().Vertical = v, SensFormat, typed: true);
-        }
-
-        Slider(g, side + (merc ? " camera views" : " sticky camera and Cam Net"), key + ".cam", 0.05f, 10f, SensStep, l.Cam, v => of().Cam = v,
-            SensFormat, typed: true);
-        Check(g, side + " hold to modify sensitivity", key + ".clutch_one_enabled", l.ClutchOneEnabled, v => of().ClutchOneEnabled = v);
-        Slider(g, side + " held sensitivity multiplier", key + ".clutch_one", 0.1f, 10f, 0.05f, l.ClutchOne > 0f ? l.ClutchOne : 1f, v => of().ClutchOne = v);
-        if (merc)
-        {
-            Check(g, "Mercenary second sensitivity modifier", key + ".clutch_two_enabled", l.ClutchTwoEnabled, v => of().ClutchTwoEnabled = v);
-            Slider(g, "Mercenary second held multiplier", key + ".clutch_two", 0.1f, 10f, 0.05f, l.ClutchTwo > 0f ? l.ClutchTwo : 1f, v => of().ClutchTwo = v);
-        }
-
-        if (skipLooks)
-        {
-            // Controller only: swaps the stick clicks with the bumpers.
-            Check(g, side + ": swap left stick click and left bumper", key + ".swap_ls_lb", l.SwapLsLb, v => of().SwapLsLb = v);
-            Check(g, side + ": swap right stick click and right bumper", key + ".swap_rs_rb", l.SwapRsRb, v => of().SwapRsRb = v);
-        }
-    }
-
     /// <summary>The clutch that waits for a key, or null.</summary>
     private (Button Button, Action<string> Set, string Original)? _listeningClutch;
 
@@ -262,78 +210,6 @@ public partial class OptionsMenu : Control
             "RumbleTest"));
         g.AddChild(new Control());
         return CreateSettingsEditor("Controller (Shared)", g);
-    }
-
-    /// <summary>A pad control's name in the options.</summary>
-    private static string PadControlLabel(string control)
-    {
-        if (control.Contains('+')) return string.Join(" + ", control.Split('+').Select(PadControlLabel));
-        if (control.EndsWith(":Hold", StringComparison.Ordinal)) return "Hold " + PadControlLabel(control[..^5]);
-        return control switch
-        {
-            "LB" => "Left bumper",
-            "RB" => "Right bumper",
-            "LT" => "Left trigger",
-            "RT" => "Right trigger",
-            "LS" => "Left stick click",
-            "RS" => "Right stick click",
-            "DpadUp" => "D-pad up",
-            "DpadDown" => "D-pad down",
-            "DpadLeft" => "D-pad left",
-            "DpadRight" => "D-pad right",
-            "Back" => "Back / View",
-            "Start" => "Start / Menu",
-            "P1" or "P2" or "P3" or "P4" => "Paddle " + control[1..],
-            _ => control + " button",
-        };
-    }
-
-    /// <summary>One row per pad control with its action on the shown side.</summary>
-    private void RebuildPadButtons(PlaySide padSide, GridContainer padGrid)
-    {
-        foreach (Node child in padGrid.GetChildren())
-        {
-            padGrid.RemoveChild(child);
-            child.QueueFree();
-        }
-
-        bool merc = padSide == PlaySide.Merc;
-        Dictionary<string, string> buttons = _edit.Pad.ButtonsOf(merc);
-        var model = ModelOf(padSide);
-        List<(string Action, string Label)> choices = model.PadChoices(forSide: padSide, wheelMode: _edit.MouseWheel);
-        List<(string Action, string Label)> every = model.PadChoices(otherTeam: true, forSide: padSide, wheelMode: _edit.MouseWheel);
-        foreach (string control in PadSettings.Controls)
-        {
-            string current = buttons.TryGetValue(control, out string? a) ? a : "";
-            var items = new List<(string Action, string Label)>(choices);
-            int selected = items.FindIndex(c => string.Equals(c.Action, current, StringComparison.OrdinalIgnoreCase));
-            if (selected < 0)
-            {
-                // Keep a saved action that this team does not use or has no key for.
-                int other = every.FindIndex(c => string.Equals(c.Action, current, StringComparison.OrdinalIgnoreCase));
-                items.Add((current, other >= 0 ? every[other].Label + " (saved)" : current + " (saved custom assignment)"));
-                selected = items.Count - 1;
-            }
-
-            var option = new OptionButton
-            {
-                Name = Safe("Pad_" + control).Replace(':', '_').Replace('+', '_'), ClipText = true, FitToLongestItem = false, CustomMinimumSize = new Vector2(320f, 0f), SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            };
-            for (int i = 0; i < items.Count; i++)
-            {
-                option.AddItem(items[i].Label, i);
-                option.SetItemTooltip(i, items[i].Label);
-            }
-
-            option.Selected = selected;
-            string c = control;
-            // Read the draft when a choice is made: Save replaces it.
-            option.ItemSelected += index => _edit.Pad.ButtonsOf(merc)[c] = items[(int)index].Action;
-            padGrid.AddChild(new Label { Text = PadControlLabel(control), CustomMinimumSize = new Vector2(320f, 0f) });
-            padGrid.AddChild(option);
-            padGrid.AddChild(new Control());
-            _controls[(merc ? "controls_merc_pad.buttons." : "controls_spy_pad.buttons.") + control] = option;
-        }
     }
 
     private Control DisplayPage()
@@ -604,29 +480,6 @@ public partial class OptionsMenu : Control
         grid.AddChild(heading);
     }
 
-    private VBoxContainer SectionedContent(GridContainer source)
-    {
-        var content = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        content.AddThemeConstantOverride("separation", 12);
-        GridContainer? group = null;
-        foreach (Node child in source.GetChildren())
-        {
-            source.RemoveChild(child);
-            if (child.HasMeta("options_section"))
-            {
-                content.AddChild(child);
-                group = null;
-            }
-            else
-            {
-                if (group is null) { group = Grid("Settings"); content.AddChild(group); }
-                group.AddChild(child);
-            }
-        }
-        source.QueueFree();
-        return content;
-    }
-
     private GridContainer Grid(string name)
     {
         var grid = new GridContainer { Name = name, Columns = 3, SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -634,14 +487,6 @@ public partial class OptionsMenu : Control
         grid.AddThemeConstantOverride("v_separation", 6);
         _settingsGrids.Add(grid);
         return grid;
-    }
-
-    private static Control Page(string name, Control content)
-    {
-        // Vertical scrolling only: a horizontal bar would cover the last row.
-        var scroll = new ScrollContainer { Name = name, FollowFocus = true, SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        scroll.AddChild(content);
-        return scroll;
     }
 
     private void Row(GridContainer grid, string label, string key, Control control, Action<Control> changed)
@@ -782,15 +627,6 @@ public partial class OptionsMenu : Control
         foreach (PlaySide side in _bindingEditors.Keys) RebuildBindingEditor(side, false);
         _keys = ModelOf(_bindingSide);
         foreach (PlaySide side in _padBindingEditors.Keys) RebuildBindingEditor(side, true);
-    }
-
-    private void Listen(string key)
-    {
-        _listening = key;
-        if (_keyButtons.TryGetValue(key, out Button? b))
-        {
-            b.Text = "Press a key...";
-        }
     }
 
     public override void _Input(InputEvent @event)

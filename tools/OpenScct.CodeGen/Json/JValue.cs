@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Text.Json;
 
 namespace OpenScct.CodeGen.Json;
@@ -47,17 +46,6 @@ internal sealed class JValue
     public IReadOnlyList<KeyValuePair<string, JValue>> Members { get; private init; } = [];
 
     public bool IsNull => Kind == JKind.Null;
-
-    public bool IsInteger => Kind == JKind.Number && NumberText is not null &&
-        NumberText.IndexOfAny(['.', 'e', 'E']) < 0;
-
-    public static JValue FromBool(bool b) => b ? True : False;
-
-    public static JValue FromNumber(double d) =>
-        new(JKind.Number) { Number = d, NumberText = d.ToString("R", CultureInfo.InvariantCulture) };
-
-    public static JValue FromInt(long i) =>
-        new(JKind.Number) { Number = i, NumberText = i.ToString(CultureInfo.InvariantCulture) };
 
     public static JValue FromString(string s) => new(JKind.String) { String = s };
 

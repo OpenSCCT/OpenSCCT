@@ -34,12 +34,9 @@ public sealed partial class ShockFxView : Node3D
 
     public PawnViews? Pawns { get; set; }
 
-    public int SparksDrawn { get; private set; }
-
     public void Draw(Level? level, float dt)
     {
         _time += dt;
-        SparksDrawn = 0;
         foreach (Actor a in _sparks.Keys)
         {
             if (level is null || a.bDeleteMe)
@@ -84,8 +81,6 @@ public sealed partial class ShockFxView : Node3D
                 light.Visible = steady || (int)(_time / BlinkPeriod) % 2 == 0;
                 light.LightEnergy = steady ? LightEnergy * 0.5f : LightEnergy;
             }
-
-            SparksDrawn++;
         }
     }
 

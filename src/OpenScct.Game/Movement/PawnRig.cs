@@ -207,9 +207,6 @@ public sealed class PawnRig
     /// <summary>Frames stepped since creation.</summary>
     public int Frame { get; private set; }
 
-    /// <summary>The other players added with <see cref="AddMate"/>.</summary>
-    public IReadOnlyList<RigMate> Mates => _mates;
-
     // ---- creation -------------------------------------------------------------------------------------------
 
     /// <summary>A standalone level over synthetic collision, with the pawn at the origin.</summary>

@@ -54,6 +54,21 @@ public static class AiSight
         return pawn.Location + new FVector(0f, 0f, pawn.bIsCrouched ? AiK.EyeHeightCrouched : AiK.EyeHeightStanding);
     }
 
+    /// <summary>The angle (degrees) between the view of <paramref name="pc"/> and the direction from its pawn's eye to a point.</summary>
+    public static float ErrorTo(PlayerController pc, Pawn pawn, FVector point)
+    {
+        ArgumentNullException.ThrowIfNull(pc);
+        FVector to = point - Eye(pawn);
+        float len = to.Size();
+        if (len < 1f)
+        {
+            return 0f;
+        }
+
+        float cos = (to | pc.Rotation.Vector()) / len;
+        return SvmMath.Acos(SvmMath.Clamp(cos, -1f, 1f)) * (180f / MathF.PI);
+    }
+
     /// <summary>The RendMap of <paramref name="pc"/>. 0 (goggles never switched) reads as normal view (5).</summary>
     public static int RendMapOf(PlayerController pc)
     {
@@ -621,6 +636,20 @@ public sealed class AiMemory
         }
 
         return null;
+    }
+
+    /// <summary>True when an enemy is believed (over <paramref name="confidence"/>) within <paramref name="range"/> of a place.</summary>
+    public bool BelievesNear(FVector at, float range, float confidence = 0.5f)
+    {
+        foreach (AiContact c in _contacts)
+        {
+            if (c.Confidence > confidence && (c.Position - at).SizeSquared() < range * range)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Adds sight evidence. Records a pose only when the observer actually sees it.</summary>

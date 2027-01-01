@@ -19,15 +19,6 @@ public sealed class LobbyRoomModel
     /// <summary>GUI.int [Lobby_Create] ChatBox.txtAntiSpam.</summary>
     public const string SpamText = "(Spam delay, 1 second)";
 
-    /// <summary>GUI.int [Lobby_Create] PlayerAttList.WaitingPlayers.</summary>
-    public const string WaitingText = "Waiting for players";
-
-    /// <summary>GUI.int [Lobby_Create] TitlePage.</summary>
-    public const string Title = "Lobby Room";
-
-    /// <summary>GUI.int [Error_TeamHaveNoPlayer].</summary>
-    public const string TeamHaveNoPlayer = "At least one player per team is required to launch the game.";
-
     private readonly Dictionary<SessionRow, double> _changedAt = new();
     private LobbySetup? _shown;
     private double _lastChat = double.NegativeInfinity;

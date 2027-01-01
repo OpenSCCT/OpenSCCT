@@ -337,7 +337,6 @@ public sealed class ModernChatSmoke : SmokeTest
             snapshot.TimeLimit = 10;
             snapshot.ElapsedTime = 93;
             snapshot.ObjectivesLeft = 2;
-            snapshot.Lives = 3;
             snapshot.TimeSeconds = 100;
             snapshot.Spectator.Active = Variant == 2;
             snapshot.Spectator.ShowWatching = true;

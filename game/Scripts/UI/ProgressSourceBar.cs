@@ -1,4 +1,3 @@
-using System;
 using Godot;
 using OpenScctGame.Online;
 using OpenScctGame.Options;
@@ -6,28 +5,15 @@ using OpenScctGame.Options;
 namespace OpenScctGame.UI;
 
 /// <summary>Switches three pages between the account's progress and this PC's. They share the choice.</summary>
-public partial class ProgressSourceBar : HFlowContainer
+public static class ProgressSourceBar
 {
     private static bool? _chosen;
-
-    private readonly Action _changed;
 
     /// <summary>Whether the pages show this PC's progress. Always true when signed out.</summary>
     public static bool Offline
     {
         get => _chosen ?? !AccountSettings.Current.SignedIn;
         set => _chosen = value;
-    }
-
-    public ProgressSourceBar(Action changed)
-    {
-        _changed = changed;
-        Name = "ProgressSource";
-        AddThemeConstantOverride("h_separation", 8);
-        AddThemeConstantOverride("v_separation", 8);
-        var group = new ButtonGroup();
-        Add("Online (account)", "SourceOnline", offline: false, group);
-        Add("Offline (this PC)", "SourceOffline", offline: true, group);
     }
 
     /// <summary>Whether the current session belongs to an account. Offline looks are not worn in it.</summary>
@@ -41,20 +27,5 @@ public partial class ProgressSourceBar : HFlowContainer
         {
             _chosen = OfflineProgressStore.InOfflineSession;
         }
-    }
-
-    private void Add(string text, string name, bool offline, ButtonGroup group)
-    {
-        Button button = UiStyle.MenuButton(text, () =>
-        {
-            Offline = offline;
-            _changed();
-        }, name);
-        button.ToggleMode = true;
-        button.ButtonGroup = group;
-        button.SetPressedNoSignal(Offline == offline);
-        button.CustomMinimumSize = new Vector2(170f, 34f);
-        button.AddThemeFontSizeOverride("font_size", 14);
-        AddChild(button);
     }
 }

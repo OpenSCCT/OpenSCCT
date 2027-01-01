@@ -809,8 +809,8 @@ internal static class RdShadowPass
 
                 Job job = jobs[j];
                 Span<float> f = MemoryMarshal.Cast<byte, float>(s_tileBlock.AsSpan());
-                Write(job.Clip, f[..16]);
-                Write(new Projection(job.View), f[16..32]);
+                RdMath.Write(job.Clip, f[..16]);
+                RdMath.Write(new Projection(job.View), f[16..32]);
                 rd.BufferUpdate(buffer, 0, (uint)s_tileBlock.Length, s_tileBlock);
                 foreach (Item item in job.Items)
                 {
@@ -869,7 +869,7 @@ internal static class RdShadowPass
 
                         if (item.Texture.IsValid) rd.DrawListBindUniformSet(dl, s_textureSets[item.Texture], 1);
                         Span<float> d = MemoryMarshal.Cast<byte, float>(s_drawBlock.AsSpan());
-                        Write(new Projection(item.Model), d[..16]);
+                        RdMath.Write(new Projection(item.Model), d[..16]);
                         MemoryMarshal.Cast<byte, int>(s_drawBlock.AsSpan(64))[0] = item.PaletteBase;
                         rd.DrawListSetPushConstant(dl, s_drawBlock, (uint)s_drawBlock.Length);
                         rd.DrawListBindVertexArray(dl, surface.VertexArray);
@@ -1054,19 +1054,6 @@ internal static class RdShadowPass
 
             s_framebuffer = s_framebufferAtlas = s_paletteBuffer = s_sampler = s_solid = s_masked = s_scratch = default;
             s_paletteBytes = 0;
-        }
-
-        /// <summary>Column-major, as GLSL reads a mat4.</summary>
-        private static void Write(in Projection m, Span<float> to)
-        {
-            ReadOnlySpan<Vector4> columns = [m.X, m.Y, m.Z, m.W];
-            for (int c = 0; c < 4; c++)
-            {
-                to[(c * 4) + 0] = columns[c].X;
-                to[(c * 4) + 1] = columns[c].Y;
-                to[(c * 4) + 2] = columns[c].Z;
-                to[(c * 4) + 3] = columns[c].W;
-            }
         }
     }
 }

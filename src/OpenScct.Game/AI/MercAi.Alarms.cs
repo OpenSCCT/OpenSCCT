@@ -67,13 +67,13 @@ public sealed partial class MercAi
             _call = call;
             _callRound = call.Round;
             _callSecond = second;
-            BeginAlarm(call, second, now);
+            BeginAlarm(call, second);
         }
 
         return (Goal is GGuard or GErrand ? AlarmK.Interrupts : AlarmK.Score) + (.25f * Traits.Lean(AiTrait.Objective));
     }
 
-    private void BeginAlarm(AiWorld.AlarmCall call, bool second, float now)
+    private void BeginAlarm(AiWorld.AlarmCall call, bool second)
     {
         _alarmPlace = call.Place;
         _alarmLookFrom = -1f;

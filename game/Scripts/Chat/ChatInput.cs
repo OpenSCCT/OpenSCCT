@@ -24,9 +24,6 @@ public sealed class SessionChatLink(OpenScct.Server.ClientSession client) : ICha
 /// <summary>The shared chat composer's input and gameplay-focus boundary for matches.</summary>
 public partial class ChatInput : CanvasLayer, IHudOverlay
 {
-    public const string SayPrefix = "Say ";
-    public const string TeamSayPrefix = "TeamSay ";
-
     private bool _ready;
     private bool _inputWasEnabled;
     private Input.MouseModeEnum _pointerWas;
@@ -52,7 +49,6 @@ public partial class ChatInput : CanvasLayer, IHudOverlay
     public bool IsOpen { get; private set; }
     public static ChatInput? Typing { get; private set; }
     public EChatScope Scope => Panel.Channel == ChatChannel.Team ? EChatScope.TeamSay : EChatScope.Say;
-    public string Typed => IsOpen ? (Scope == EChatScope.TeamSay ? TeamSayPrefix : SayPrefix) + Panel.Draft : "";
     public List<(EChatScope Scope, string Text)> Sent { get; } = new();
 
     public override void _Ready()

@@ -22,8 +22,6 @@ public sealed class GoldenStore
 
     public string Root { get; }
 
-    public bool Exists => Directory.Exists(Root);
-
     public static GoldenStore Default()
     {
         string? env = Environment.GetEnvironmentVariable("SVM_DIFFTEST_GOLDEN");

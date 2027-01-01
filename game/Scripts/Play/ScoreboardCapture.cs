@@ -85,11 +85,9 @@ public static class ScoreboardHistory
     private static ScoreboardArchive? _store;
     public static ScoreboardArchive Store => _store ??= new(ProjectSettings.GlobalizePath("user://scoreboards"));
     public static string? LastError { get; private set; }
-    public static ArchivedScoreboard? LastCompleted { get; private set; }
 
     public static ArchivedScoreboard Save(ArchivedScoreboard entry)
     {
-        if (entry.Scoreboard.Completed && entry.PlayedLocally) LastCompleted = entry;
         if (AccountSettings.Isolated) return entry;
         try { var saved = Store.Save(entry); LastError = null; return saved; }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)

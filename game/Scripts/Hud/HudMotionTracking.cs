@@ -36,9 +36,6 @@ public sealed class HudMotionTracking
     /// <summary>How many locks were drawn last frame.</summary>
     public int DrawnLocks { get; private set; }
 
-    /// <summary>The frame of the last draw.</summary>
-    public MotionHudFrame Frame { get; private set; }
-
     /// <summary>A merc's goggle tracker, else null.</summary>
     public static SMotionTrackingVision? TrackerOf(SPlayerController? pc) =>
         pc is { SPawnType: PawnType.SPAWNDEFENSE } && pc.Goggle?.MotionTrackingVision is { bDeleteMe: false } t ? t : null;
@@ -74,7 +71,6 @@ public sealed class HudMotionTracking
         }
 
         MotionHudFrame frame = MotionHudFrame.For(screen.X, screen.Y, stretch, ultrawide);
-        Frame = frame;
         float now = pc.Level.TimeSeconds;
         FRotator boxAxes = pc.Pawn?.Rotation ?? pc.Rotation;
         FVector ToFrame(FVector p)

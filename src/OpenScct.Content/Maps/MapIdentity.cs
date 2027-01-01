@@ -45,8 +45,6 @@ public sealed class MapPictures
 /// </summary>
 public sealed class MapIdentity
 {
-    public const string RelativePath = "ui/identity.json";
-    public const string PictureFolder = "ui/pictures";
     public const int MaxNameLength = 48;
     public const int MaxDescriptionLength = 300;
     public const int MaxPictureBytes = 4 * 1024 * 1024;
@@ -323,9 +321,10 @@ public sealed class MapIdentity
         }
     }
 
-    private static string? Text(JsonElement obj, string key, int max)
+    /// <summary>A trimmed text field cut to <paramref name="max"/> characters, or null when it is missing or empty.</summary>
+    internal static string? Text(JsonElement obj, string key, int max)
     {
-        if (!obj.TryGetProperty(key, out JsonElement v) || v.ValueKind != JsonValueKind.String)
+        if (obj.ValueKind != JsonValueKind.Object || !obj.TryGetProperty(key, out JsonElement v) || v.ValueKind != JsonValueKind.String)
         {
             return null;
         }

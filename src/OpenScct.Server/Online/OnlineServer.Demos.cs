@@ -54,7 +54,6 @@ public sealed partial class OnlineServer
         public long Acknowledged { get; set; } = -1;
         public long Sent { get; set; }
         public long LastProgress { get; set; }
-        public long LastAcknowledgedProgress { get; set; }
         public long HighestAcknowledged { get; set; } = -1;
         public void Dispose() => File?.Dispose();
     }
@@ -108,7 +107,6 @@ public sealed partial class OnlineServer
                 if (offset > transfer.HighestAcknowledged)
                 {
                     transfer.HighestAcknowledged = offset;
-                    transfer.LastAcknowledgedProgress = _now;
                 }
                 if (transfer.Acknowledged < 0) transfer.Sent = offset;
                 transfer.Acknowledged = offset;
@@ -277,7 +275,7 @@ public sealed partial class OnlineServer
             {
                 if (!_demoSends.TryGetValue(player.Id, out var transfer))
                 {
-                    transfer = new DemoSend { Delivery = queue.Peek(), LastProgress = _now, LastAcknowledgedProgress = _now };
+                    transfer = new DemoSend { Delivery = queue.Peek(), LastProgress = _now };
                     _demoSends[player.Id] = transfer;
                     OfferPersonalDemo(player, transfer);
                     continue;

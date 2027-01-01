@@ -29,7 +29,7 @@ public sealed partial class TeamAi
         !EnemyClose(pawn) && !WorkFirst(pawn, now) && _bot.Brain is not (SpyAi { Hunted: true } or MercAi { Goal: MercAi.GEngage });
 
     /// <summary>Takes on helping <paramref name="mate"/>, at once and farther than unasked.</summary>
-    internal void Answer(TeamGoal goal, SBasePawn mate, float now)
+    internal void Answer(SBasePawn mate, float now)
     {
         _calledBy = mate;
         _calledUntil = now + AiRequestK.AskedSeconds;

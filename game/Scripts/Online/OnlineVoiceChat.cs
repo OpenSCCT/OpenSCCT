@@ -22,7 +22,6 @@ public partial class OnlineVoiceChat : Node
 
     private readonly Dictionary<ushort, (double Sum, long Count)> _heard = new();
     private readonly VoiceSettings _settings = new();
-    private OnlineClient? _client;
     private VBoxContainer? _overlayRows;
     private CanvasLayer? _overlay;
     private double _tonePhase;
@@ -53,7 +52,10 @@ public partial class OnlineVoiceChat : Node
     /// <summary>Tests: the frequency of a synthetic microphone tone, 0 for off.</summary>
     public double ToneHz { get; set; }
 
-    public float ToneAmplitude { get; set; } = 0.3f;
+    /// <summary>One above the HUD (HudLayer.DefaultLayer).</summary>
+    private const int OverlayLayer = 11;
+
+    private const float ToneAmplitude = 0.3f;
 
     /// <summary>Tests: how the synthetic microphone reaches the client ("bus" or "direct").</summary>
     public string ToneRoute => _toneDirect ? "direct" : "bus";
@@ -80,7 +82,7 @@ public partial class OnlineVoiceChat : Node
             Audio.Pacing = VoicePlaybackPacing.Clock;
         }
 
-        _overlay = new CanvasLayer { Name = "VoiceOverlay", Layer = VoiceIndicator.DefaultLayer, Visible = false };
+        _overlay = new CanvasLayer { Name = "VoiceOverlay", Layer = OverlayLayer, Visible = false };
         _overlayRows = new VBoxContainer
         {
             Name = "Rows", Position = new Vector2(-330f, 12f), CustomMinimumSize = new Vector2(320f, 0f), Theme = UiStyle.Theme,
@@ -103,7 +105,6 @@ public partial class OnlineVoiceChat : Node
     {
         ArgumentNullException.ThrowIfNull(client);
         Detach();
-        _client = client;
         var voice = new VoiceClient(_settings, clock) { UseVoiceThread = true };
         Voice = new OnlineVoice(client, voice, PlayerVoiceVolumeStore.Current);
         if (Audio is not null)
@@ -119,7 +120,6 @@ public partial class OnlineVoiceChat : Node
     {
         Voice?.Dispose();
         Voice = null;
-        _client = null;
         if (Audio is not null)
         {
             Audio.Client = null;

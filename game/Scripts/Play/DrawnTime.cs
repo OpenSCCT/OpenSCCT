@@ -15,9 +15,6 @@ public sealed class DrawnTime
     /// <summary>The level time after the last tick.</summary>
     public float Current => _current;
 
-    /// <summary>The level time after the tick before it.</summary>
-    public float Previous => _previous;
-
     /// <summary>After each client tick: its Level.TimeSeconds (a time going back, a new level, starts again from it).</summary>
     public void OnTick(float levelSeconds)
     {

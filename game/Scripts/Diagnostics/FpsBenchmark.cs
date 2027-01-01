@@ -162,7 +162,7 @@ public partial class FpsBenchmark : Node
             // Settle the final screenshot at the same pose; the measured window otherwise traverses a full loop.
             _projectorReceivers.Update(_index >= 0 && receiverPhase >= _seconds - .15 ? 0 : receiverPhase);
         }
-        if (_index < 0) { Next(elapsed); _last = now; return; }
+        if (_index < 0) { Next(); _last = now; return; }
         double ms = Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds;
         _last = now;
         // Sampled in warm-up too, so viewports have measurement on and a baseline before the window starts.
@@ -199,7 +199,6 @@ public partial class FpsBenchmark : Node
             for (int i = 0; i < Pipelines.Length; i++) _pipelines[i] = Performance.GetMonitor(Pipelines[i].Monitor);
             // Discard the interval which straddled the warm-up boundary.
             _frames.Add(default);
-            Render.RdProto.RdProtoGpu.ResetCase();
             if (_profiling) AppendAux();
             return;
         }
@@ -211,10 +210,10 @@ public partial class FpsBenchmark : Node
         if (_profiling) AppendAux();
         if (elapsed - _start < _warmup + _seconds) return;
         SaveCase();
-        Next(elapsed);
+        Next();
     }
 
-    private void Next(double elapsed)
+    private void Next()
     {
         if (++_index >= _shots.Count)
         {
@@ -319,8 +318,6 @@ public partial class FpsBenchmark : Node
             renderCpuMs = frames.Average(f => f.RenderCpuMs), gpuMs = mainGpuMs,
             serverTicks = server.Ticks, serverTickMs = server.MeanMs, serverTickP99Ms = server.P99Ms,
             serverTickMaxMs = server.MaxMs, serverSlowTicks = server.Slow, serverFlushMs = server.FlushMeanMs,
-            // SVM_RD_PROTO only: the custom pass's mean GPU ms over the measured window (RD timestamps), else null.
-            rdProtoGpuMs = Render.RdProto.RdProtoGpu.CaseGpuMs,
             // Profiling only: auxiliary viewports per kind, their GPU sum, and main plus auxiliary GPU.
             viewports = auxViews, auxGpuMs, totalGpuMs = mainGpuMs + auxGpuMs,
             allocatedMbPerSecond = allocated / (total * 1000), gcPauseMs = pauseMs, gen0, gen1, gen2,

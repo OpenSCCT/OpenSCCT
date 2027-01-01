@@ -275,9 +275,6 @@ public class SleeperActor : Actor
                 return;
         }
     }
-
-    /// <summary>Exposes the protected latent helpers to tests.</summary>
-    public void SleepFromTest(float seconds) => Sleep(seconds);
 }
 
 /// <summary>A subclass redefining an inherited state (UnrealScript: state Idle { event Timer() ... } in a child class).</summary>

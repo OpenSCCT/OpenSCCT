@@ -22,7 +22,6 @@ public enum EServerMoveKind : byte
 /// </summary>
 public sealed class ServerMoves
 {
-    private readonly int[] _actions = new int[6];
     private readonly MoveTrust _trust = new();
 
     /// <summary>Where the checks of this pawn's moves are counted.</summary>

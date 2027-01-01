@@ -90,7 +90,7 @@ public sealed record OnlineServerSettings
     /// Seconds the old map's connections may still send after the travel line. Clients wait longer than this before
     /// they connect again (<see cref="SessionTransport"/>).
     /// </summary>
-    public float TravelGraceSeconds { get; init; } = 1.5f;
+    public const float TravelGraceSeconds = 1.5f;
 
     /// <summary>Dedicated servers: every player may change the map and launch unless an admin password is set.</summary>
     public bool OpenMapCommands { get; init; } = true;
@@ -992,7 +992,7 @@ public sealed partial class OnlineServer : IDisposable
             generation.HoldDisconnects = true;
         }
 
-        _travel = new Travel(map, gameOptions, next, _now + (long)(Settings.TravelGraceSeconds * Second), Host);
+        _travel = new Travel(map, gameOptions, next, _now + (long)(OnlineServerSettings.TravelGraceSeconds * Second), Host);
         _countdownEnd = -1;
         Log($"travel to {map}" + (gameOptions is null ? " (lobby)" : " " + Setup.Describe()));
     }
@@ -1873,7 +1873,7 @@ public sealed partial class OnlineServer : IDisposable
                 : UniqueName(Settings.Master is not null ? PlayerNames.GuestName(name, installId) : name, person: Phase == SessionPhase.Lobby);
             bool masterAdmin = ticket is { IsAdmin: true } && Master is { Trusted: true } && Settings.Master?.ServerKey is { Length: > 0 };
             CosmeticUnlocks unlocks = same?.Unlocks ?? UnlocksOf(ticket, hostAccount);
-            player = new SessionPlayer(_nextPlayerId++, shown, token == 0 ? NewToken() : token)
+            player = new SessionPlayer(_nextPlayerId++, shown, token == 0 ? OnlineClient.NewToken() : token)
             {
                 InstallId = installId.Length > 0 ? installId : null,
                 PublicKey = playerKey.Length > 0 ? playerKey : null,
@@ -2065,13 +2065,6 @@ public sealed partial class OnlineServer : IDisposable
                 Kick(p, "You are banned from this master.");
             }
         }
-    }
-
-    private static ulong NewToken()
-    {
-        Span<byte> bytes = stackalloc byte[8];
-        System.Security.Cryptography.RandomNumberGenerator.Fill(bytes);
-        return BitConverter.ToUInt64(bytes) | 1;
     }
 
     /// <summary>The login options of a player for the current map's game rules (its side, and the series count for the revenge swap).</summary>

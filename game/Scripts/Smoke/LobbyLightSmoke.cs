@@ -17,7 +17,7 @@ namespace OpenScctGame.Smoke;
 /// 4K: fit, keys, focus, sides, chat, moderation and match rules. Saves every page with SVM_PLAY_SHOTS.
 /// <c>create-light</c> opens it for a real session.
 /// </summary>
-public sealed class LobbyLightSmoke : SmokeTest
+public sealed class LobbyLightSmoke : LightPageSmoke
 {
     public const string TestName = "lobby-light";
 
@@ -28,12 +28,10 @@ public sealed class LobbyLightSmoke : SmokeTest
 
     private static readonly string[] States = ["guest", "host", "full", "player", "watching"];
 
-    private readonly List<string> _problems = [];
     private FixtureLobby _lobby = null!;
     private MapCatalog _maps = null!;
     private string _map = string.Empty;
-    private int _state, _size, _frames, _stage;
-    private ulong _since;
+    private int _state, _size;
 
     public override string Name => TestName;
 
@@ -72,31 +70,10 @@ public sealed class LobbyLightSmoke : SmokeTest
         }
     }
 
-    private SmokeResult Go(int stage)
-    {
-        _stage = stage;
-        _frames = 0;
-        _since = Time.GetTicksMsec();
-        return SmokeResult.Running;
-    }
-
     private SmokeResult Finish(string? failure = null)
     {
         if (failure is not null) _problems.Add(failure);
-        return _problems.Count == 0
-            ? SmokeResult.Pass($"{States.Length} states at {Sizes.Length} window sizes, a live resize, keys, sides, chat, moderation and match rules")
-            : SmokeResult.Fail(string.Join("; ", _problems.Take(14)));
-    }
-
-    private static void Resize(SceneTree tree, Vector2I size)
-    {
-        if (DisplayServer.GetName() != "headless")
-        {
-            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-            DisplayServer.WindowSetSize(size);
-        }
-
-        tree.Root.Size = size;
+        return Verdict($"{States.Length} states at {Sizes.Length} window sizes, a live resize, keys, sides, chat, moderation and match rules");
     }
 
     private LobbyRoomScreen Open(SceneTree tree, string state, Vector2I size)
@@ -249,7 +226,7 @@ public sealed class LobbyLightSmoke : SmokeTest
             case SettleFrames + 3:
                 Expect(Focus(tree) == "Main", "changing sides left the focus on " + Focus(tree));
                 // T types a message to the chosen channel. Letters are not keys then.
-                Press(tree, Key.T);
+                Type(tree, Key.T);
                 Expect(Focus(tree) == "ChatLine" && ((LineEdit)page!.FindChild("ChatLine", true, false)).Text.Length == 0, "T did not go to an empty message");
                 Pressed(page!, "Channel_1");
                 var line = (LineEdit)page!.FindChild("ChatLine", true, false);
@@ -260,10 +237,10 @@ public sealed class LobbyLightSmoke : SmokeTest
                 line.Text = "again";
                 line.EmitSignal(LineEdit.SignalName.TextSubmitted, line.Text);
                 Expect(_lobby.LastChat == "Going left" && line.Text == "again", "two messages in one second were not held back");
-                Press(tree, Key.G);
+                Type(tree, Key.G);
                 Expect(page.FindChild("GearMenu", false, false) is null, "G opened the loadout from a message");
                 page.MainButton!.GrabFocus();
-                Press(tree, Key.G);
+                Type(tree, Key.G);
                 Expect(page.FindChild("GearMenu", false, false) is not null, "G did not open the loadout");
                 return SmokeResult.Running;
             case SettleFrames + 6:
@@ -362,29 +339,17 @@ public sealed class LobbyLightSmoke : SmokeTest
         }
     }
 
-    private static string Focus(SceneTree tree) => tree.Root.GuiGetFocusOwner()?.Name.ToString() ?? "nothing";
-
     private static string Text(Node page, string name) => page.FindChild(name, true, false) switch { Label l => l.Text, Button b => b.Text, _ => string.Empty };
-
-    private static bool Shown(Node page, string name) => page.FindChildren(name, nameof(Control), true, false).OfType<Control>().Any(c => c.IsVisibleInTree());
 
     private static void Pressed(Node page, string name) => ((Button)page.FindChild(name, true, false)).EmitSignal(BaseButton.SignalName.Pressed);
 
-    private static int Lit(Node page) => page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>()
-        .Count(b => b.IsVisibleInTree() && b.GetThemeStylebox("normal") is StyleBoxFlat box && box.BgColor == UiLight.Paper) +
-        page.FindChildren("*", nameof(LineEdit), true, false).OfType<LineEdit>().Count(f => f.IsVisibleInTree() && f.HasFocus());
-
-    private static void Press(SceneTree tree, Key key)
+    /// <summary>Presses a letter key that also types its letter.</summary>
+    private static void Type(SceneTree tree, Key letter)
     {
         foreach (bool down in new[] { true, false })
         {
-            using var e = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down, Unicode = down && key is >= Key.A and <= Key.Z ? (long)key + 32 : 0 };
+            using var e = new InputEventKey { Keycode = letter, PhysicalKeycode = letter, Pressed = down, Unicode = down ? (long)letter + 32 : 0 };
             tree.Root.PushInput(e);
         }
-    }
-
-    private void Expect(bool holds, string problem)
-    {
-        if (!holds) _problems.Add(problem);
     }
 }

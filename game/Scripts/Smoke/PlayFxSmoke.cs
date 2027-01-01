@@ -21,11 +21,9 @@ namespace OpenScctGame.Smoke;
 /// rifle and a mine, plus the firework's line trails where PanaD is installed. Each step checks what is drawn (mesh,
 /// particles, casings, decals). SVM_FX_LEGS picks the legs. SVM_PLAY_SHOTS saves each step.
 /// </summary>
-public sealed class PlayFxSmoke : SmokeTest
+public sealed class PlayFxSmoke() : PlayLegSmoke(Legs("SVM_FX_LEGS", "spy", "merc", "firework"))
 {
     public const string TestName = "play-fx";
-
-    private const int TeardownFrames = 4;
 
     /// <summary>
     /// Client ticks from a quick-launched grenade showing up to its effect, with room for replication. It pops at its
@@ -33,77 +31,23 @@ public sealed class PlayFxSmoke : SmokeTest
     /// </summary>
     private const int QuickPopTicks = 45;
 
-    private readonly List<string> _report = new();
-    private readonly string[] _legs;
-    private int _leg;
-    private FxLeg? _current;
-    private int _teardown = -1;
-    private SmokeResult? _final;
-
-    public PlayFxSmoke()
-    {
-        string? only = System.Environment.GetEnvironmentVariable("SVM_FX_LEGS");
-        _legs = string.IsNullOrWhiteSpace(only) ? ["spy", "merc", "firework"] : only.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-    }
-
     public override string Name => TestName;
 
-    public override SmokeResult Step(SmokeContext context)
+    private protected override IPlayLeg Begin(SmokeContext context, string leg) => leg switch
     {
-        ArgumentNullException.ThrowIfNull(context);
-        if (_teardown >= 0)
+        "merc" => MercLeg(context),
+        "firework" when MapBuilder.FindMapFolder(FireworkMap, context.App.Options.MapRoots) is null => new SkippedLeg($"firework: {FireworkMap} is not installed"),
+        "firework" => FireworkLeg(context),
+        _ => SpyLeg(context),
+    };
+
+    private sealed class SkippedLeg(string why) : IPlayLeg
+    {
+        public SmokeResult? Step(SmokeContext context) => SmokeResult.Pass(why);
+
+        public void Dispose()
         {
-            if (++_teardown < TeardownFrames)
-            {
-                return SmokeResult.Running;
-            }
-
-            _teardown = -1;
-            if (_final is { } done)
-            {
-                return done;
-            }
         }
-
-        if (_current is null)
-        {
-            if (_legs[_leg] == "firework" && MapBuilder.FindMapFolder(FireworkMap, context.App.Options.MapRoots) is null)
-            {
-                _report.Add($"firework: {FireworkMap} is not installed");
-                if (++_leg >= _legs.Length) return SmokeResult.Pass(string.Join(" || ", _report));
-            }
-
-            _current = _legs[_leg] switch
-            {
-                "merc" => MercLeg(context),
-                "firework" => FireworkLeg(context),
-                _ => SpyLeg(context),
-            };
-            return SmokeResult.Running;
-        }
-
-        SmokeResult? result = _current.Step(context);
-        if (result is null)
-        {
-            return SmokeResult.Running;
-        }
-
-        _current.Dispose();
-        _current = null;
-        _teardown = 0;
-        if (result.Value.State == SmokeState.Failed)
-        {
-            _final = SmokeResult.Fail($"{_legs[_leg]}: {result.Value.Detail} | done: {string.Join("; ", _report)}");
-            return SmokeResult.Running;
-        }
-
-        _report.Add(result.Value.Detail);
-        if (++_leg >= _legs.Length)
-        {
-            _final = SmokeResult.Pass(string.Join(" || ", _report));
-        }
-
-        return SmokeResult.Running;
     }
 
     // ---- the spy ----------------------------------------------------------------------------------------------
@@ -285,14 +229,14 @@ public sealed class PlayFxSmoke : SmokeTest
             if (s.Frame == 60)
             {
                 s.Shot("before the burst");
-                s.Remember = s.Picture();
+                s.Remember = s.Screen();
                 s.BurstFirework(FireworkEmitter, FireworkAt);
             }
 
             if (s.Frame == 90)
             {
                 s.Shot("trails");
-                if (s.Remember is Image before) s.ChangedPixels = CountChanged(before, s.Picture()!);
+                if (s.Remember is Image before) s.ChangedPixels = CountChanged(before, s.Screen()!);
             }
         }, s => s.Frame > 90 && s.Trails > 0 && (s.Remember is null || s.ChangedPixels >= FireworkPixels)
             ? s.Detail($"{s.Trails} sparks, " + (s.Remember is null ? "not looked at without a window" : $"{s.ChangedPixels} pixels changed"))
@@ -317,7 +261,7 @@ public sealed class PlayFxSmoke : SmokeTest
 
     // ---- the leg ----------------------------------------------------------------------------------------------
 
-    private sealed class FxLeg : IDisposable
+    private sealed class FxLeg : IPlayLeg
     {
         private readonly List<(string Name, int TimeoutTicks, Action<FxState> Act, Func<FxState, string?> Done)> _steps = new();
         private readonly List<string> _results = new();
@@ -483,47 +427,7 @@ public sealed class PlayFxSmoke : SmokeTest
             return null;
         }
 
-        private (FVector Spot, FVector Face)? Wall(SPlayerController pc)
-        {
-            if (_wall is { } known)
-            {
-                return known;
-            }
-
-            if (pc.Pawn is not SBasePawn pawn)
-            {
-                return null;
-            }
-
-            float best = float.MaxValue;
-            for (int k = 0; k < 16; k++)
-            {
-                FVector dir = new FRotator(0, k * 4096, 0).Vector();
-                FVector start = pawn.Location;
-                if (!GadgetWorld.Line(pawn, start + dir * 1500f, start, ETraceFlags.TRACE_World, out FCheckResult hit) || MathF.Abs(hit.Normal.Z) > 0.3f)
-                {
-                    continue;
-                }
-
-                FVector eye = start + new FVector(0f, 0f, pawn.EyeHeight);
-                if (!GadgetWorld.Line(pawn, eye + dir * 1500f, eye, SGadMultiMinesLauncher.PlaceTraceFlags, out FCheckResult high) ||
-                    MathF.Abs(high.Normal.Z) > 0.3f || MathF.Abs(FVector.Dist(high.Location, eye) - FVector.Dist(hit.Location, start)) > 8f)
-                {
-                    continue;
-                }
-
-                float d = FVector.Dist(hit.Location, start);
-                if (d > _standoff + 60f && d < best)
-                {
-                    best = d;
-                    FVector spot = hit.Location - dir * _standoff;
-                    spot.Z = start.Z;
-                    _wall = (spot, hit.Location);
-                }
-            }
-
-            return _wall;
-        }
+        private (FVector Spot, FVector Face)? Wall(SPlayerController pc) => _wall ??= pc.Pawn is SBasePawn pawn ? PlayLegs.Wall(pawn, _standoff) : null;
 
         public void Dispose()
         {
@@ -539,47 +443,22 @@ public sealed class PlayFxSmoke : SmokeTest
     }
 
     /// <summary>What a step sees, and the keys it presses as Godot input events.</summary>
-    private sealed class FxState
+    private sealed class FxState(PlaySession session, PlayRoot root, (FVector Spot, FVector Face)? wall)
+        : PlayLegState(session, root, wall)
     {
         private static int s_shots;
-        private readonly HashSet<string> _held = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _seenMesh = new(StringComparer.Ordinal);
         private readonly Dictionary<Type, long> _firstSeen = new();
         private readonly Dictionary<string, long> _startedAt = new(StringComparer.Ordinal);
         private readonly HashSet<string> _shotTaken = new(StringComparer.Ordinal);
-        private readonly PlayRoot _root;
-        private readonly (FVector Spot, FVector Face)? _wall;
         private readonly Dictionary<string, int> _startedBefore = new(StringComparer.Ordinal);
         private long _now;
 
-        public FxState(PlaySession session, PlayRoot root, (FVector Spot, FVector Face)? wall)
-        {
-            Session = session;
-            _root = root;
-            _wall = wall;
-        }
-
-        public PlaySession Session { get; }
-
-        public int Frame { get; set; }
-
-        public int Ticks { get; set; }
-
         public string StepName { get; set; } = "";
 
-        public object? Remember { get; set; }
+        public CombatFxView? Combat => Root.Fx;
 
-        public SPlayerController? PC => Session.LocalController;
-
-        public SBasePawn? Pawn => Session.LocalPawn;
-
-        public CombatFxView? Combat => _root.Fx;
-
-        public EffectViews? Fx => _root.Fx?.Effects;
-
-        public bool Aiming => PC is { } pc && (pc.IsInState("s_PlayerWalkingSt2H") || pc.IsInState("s_PlayerWalkingCr2H"));
-
-        public bool Walking => PC?.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal) == true;
+        public EffectViews? Fx => Root.Fx?.Effects;
 
         public void NextStep()
         {
@@ -628,7 +507,7 @@ public sealed class PlayFxSmoke : SmokeTest
                 }
             }
 
-            Camera3D? camera = _root.GetViewport().GetCamera3D();
+            Camera3D? camera = Root.GetViewport().GetCamera3D();
             foreach (Actor a in level.AllActors<Actor>())
             {
                 // In view, or the camera itself (the view through a stuck sticky cam).
@@ -707,7 +586,7 @@ public sealed class PlayFxSmoke : SmokeTest
         /// <summary>Triggers a map's firework and steps it until a rocket bursts, at most two simulated minutes.</summary>
         public void BurstFirework(string id, FVector at)
         {
-            if (_root.Map?.Emitters is not { } emitters || emitters.SimulationOf(id) is not { } sim)
+            if (Root.Map?.Emitters is not { } emitters || emitters.SimulationOf(id) is not { } sim)
             {
                 return;
             }
@@ -724,22 +603,7 @@ public sealed class PlayFxSmoke : SmokeTest
         }
 
         /// <summary>The window's picture, or null without one.</summary>
-        public Image? Picture() => DisplayServer.GetName() == "headless" ? null : _root.GetViewport().GetTexture().GetImage();
-
-        public int ClientCount<T>()
-            where T : Actor
-        {
-            int n = 0;
-            foreach (T a in Session.Client.World.Level.AllActors<T>())
-            {
-                if (!a.bDeleteMe)
-                {
-                    n++;
-                }
-            }
-
-            return n;
-        }
+        public Image? Screen() => DisplayServer.GetName() == "headless" ? null : Root.GetViewport().GetTexture().GetImage();
 
         /// <summary>Saves the window at the listed ticks after <paramref name="since"/> (when a window and SVM_PLAY_SHOTS are set).</summary>
         public void ShotsAt(int since, string what, params int[] ticks)
@@ -759,24 +623,7 @@ public sealed class PlayFxSmoke : SmokeTest
             }
         }
 
-        public void Shot(string step)
-        {
-            string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");
-            if (string.IsNullOrWhiteSpace(folder) || DisplayServer.GetName() == "headless")
-            {
-                return;
-            }
-
-            System.IO.Directory.CreateDirectory(folder);
-            Image image = _root.GetViewport().GetTexture().GetImage();
-            string safe = string.Concat(step.Split(System.IO.Path.GetInvalidFileNameChars())).Replace(' ', '_');
-            if (safe.Length > 90)
-            {
-                safe = safe[..90];
-            }
-
-            image.SavePng(System.IO.Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{TestName}-{s_shots++:D3}-{safe}.png")));
-        }
+        public void Shot(string step) => Picture(Root, $"{TestName}-{s_shots++:D3}-{(step.Length > 90 ? step[..90] : step)}");
 
         /// <summary>
         /// Presses <paramref name="ik"/> once the pawn walks and has finished turning, for <paramref name="frames"/>
@@ -795,35 +642,6 @@ public sealed class PlayFxSmoke : SmokeTest
             }
         }
 
-        public int PressedAt { get; set; } = -1;
-
-        public void Tap(string ik, int at, int frames)
-        {
-            if (Frame == at)
-            {
-                Send(ik, true);
-            }
-            else if (Frame == at + frames)
-            {
-                Send(ik, false);
-            }
-        }
-
-        public void MouseMove(float dx, float dy)
-        {
-            // MouseLook consumes raw counts, including with the headless display's tiny viewport.
-            var ev = new InputEventMouseMotion { Relative = new Vector2(dx, dy), ScreenRelative = new Vector2(dx, dy), Position = Center };
-            Input.ParseInputEvent(ev);
-            Input.FlushBufferedEvents();
-        }
-
-        public void FaceWall() => Face(_wall is { } w ? w.Face - (Pawn?.Location ?? default) : null);
-
-        public void FaceAway() => Face(_wall is { } w ? (Pawn?.Location ?? default) - w.Face : null);
-
-        /// <summary>The view is within the turn tolerance of <see cref="Face"/> (yaw and pitch).</summary>
-        public bool Facing { get; private set; }
-
         /// <summary>Nothing (world or actor) within <paramref name="distance"/> uu behind the eyes, against the view.</summary>
         public bool ClearBehind(float distance)
         {
@@ -836,74 +654,6 @@ public sealed class PlayFxSmoke : SmokeTest
             FVector eye = pawn.Location + new FVector(0f, 0f, pawn.EyeHeight);
             return !GadgetWorld.Line(pawn, eye - (x * distance), eye, ETraceFlags.TRACE_AllColliding, out _);
         }
-
-        /// <summary>Holds or releases a key, sending only the changes.</summary>
-        public void Hold(string ik, bool down)
-        {
-            if (down != _held.Contains(ik))
-            {
-                Send(ik, down);
-            }
-        }
-
-        private void Face(FVector? direction)
-        {
-            if (PC is not { } pc || Pawn is null || direction is not { } d)
-            {
-                return;
-            }
-
-            int want = new FVector(d.X, d.Y, 0f).Rotation().Yaw;
-            int err = (short)(want - pc.Rotation.Yaw);
-            int pitchErr = (short)(0 - pc.Rotation.Pitch);
-            Facing = Math.Abs(err) <= 150 && Math.Abs(pitchErr) <= 600;
-            if (!Facing)
-            {
-                MouseMove(Math.Clamp(err / 60f, -40f, 40f), Math.Clamp(-pitchErr / 60f, -20f, 20f));
-            }
-        }
-
-        private Vector2 Center => _root.GetViewport().GetVisibleRect().Size * 0.5f;
-
-        public void Send(string ik, bool pressed)
-        {
-            InputEvent? ev = GodotKeys.ToEvent(ik);
-            switch (ev)
-            {
-                case InputEventKey key:
-                    key.Keycode = key.PhysicalKeycode;
-                    key.Pressed = pressed;
-                    break;
-                case InputEventMouseButton button:
-                    button.Pressed = pressed;
-                    button.Position = Center;
-                    button.GlobalPosition = Center;
-                    break;
-                default:
-                    throw new InvalidOperationException("no Godot event for " + ik);
-            }
-
-            if (pressed)
-            {
-                _held.Add(ik);
-            }
-            else
-            {
-                _held.Remove(ik);
-            }
-
-            Input.ParseInputEvent(ev);
-        }
-
-        public void ReleaseAll()
-        {
-            foreach (string ik in new List<string>(_held))
-            {
-                Send(ik, false);
-            }
-        }
-
-        public string Detail(string text) => string.Create(CultureInfo.InvariantCulture, $"{text} (tick {Ticks})");
 
         public string Describe()
         {

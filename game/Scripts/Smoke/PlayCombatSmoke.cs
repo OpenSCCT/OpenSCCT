@@ -26,83 +26,23 @@ namespace OpenScctGame.Smoke;
 /// </list>
 /// Each step and its first muzzle flash are saved with SVM_PLAY_SHOTS.
 /// </summary>
-public sealed class PlayCombatSmoke : SmokeTest
+public sealed class PlayCombatSmoke() : PlayLegSmoke(Legs("SVM_COMBAT_LEGS", "spy", "merc", "bot", "shock"))
 {
     public const string TestName = "play-combat";
 
     /// <summary>SVM_COMBAT_TRACE=1 prints the input, weapon and state of every tick and each impact mark.</summary>
     private static readonly bool Trace = System.Environment.GetEnvironmentVariable("SVM_COMBAT_TRACE") == "1";
 
-    private const int TeardownFrames = 4;
-
-    private readonly List<string> _report = new();
-    private readonly string[] _legs;
-    private int _leg;
-    private CombatLeg? _current;
-    private int _teardown = -1;
-    private SmokeResult? _final;
-
-    public PlayCombatSmoke()
-    {
-        string? only = System.Environment.GetEnvironmentVariable("SVM_COMBAT_LEGS");
-        _legs = string.IsNullOrWhiteSpace(only) ? ["spy", "merc", "bot", "shock"] : only.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-    }
-
     public override string Name => TestName;
 
-    public override SmokeResult Step(SmokeContext context)
+    private protected override IPlayLeg Begin(SmokeContext context, string leg) => leg switch
     {
-        ArgumentNullException.ThrowIfNull(context);
-        if (_teardown >= 0)
-        {
-            if (++_teardown < TeardownFrames)
-            {
-                return SmokeResult.Running;
-            }
-
-            _teardown = -1;
-            if (_final is { } done)
-            {
-                return done;
-            }
-        }
-
-        if (_current is null)
-        {
-            _current = _legs[_leg] switch
-            {
-                "merc" => MercLeg(context),
-                "melee" => MeleeLeg(context),
-                "bot" => BotLeg(context),
-                "shock" => ShockBotLeg(context),
-                _ => SpyLeg(context),
-            };
-            return SmokeResult.Running;
-        }
-
-        SmokeResult? result = _current.Step(context);
-        if (result is null)
-        {
-            return SmokeResult.Running;
-        }
-
-        _current.Dispose();
-        _current = null;
-        _teardown = 0;
-        if (result.Value.State == SmokeState.Failed)
-        {
-            _final = SmokeResult.Fail($"{_legs[_leg]}: {result.Value.Detail} | done: {string.Join("; ", _report)}");
-            return SmokeResult.Running;
-        }
-
-        _report.Add(result.Value.Detail);
-        if (++_leg >= _legs.Length)
-        {
-            _final = SmokeResult.Pass(string.Join(" || ", _report));
-        }
-
-        return SmokeResult.Running;
-    }
+        "merc" => MercLeg(context),
+        "melee" => MeleeLeg(context),
+        "bot" => BotLeg(context),
+        "shock" => ShockBotLeg(context),
+        _ => SpyLeg(context),
+    };
 
     // ---- the spy ----------------------------------------------------------------------------------------------
 
@@ -195,7 +135,7 @@ public sealed class PlayCombatSmoke : SmokeTest
                 s.Remember = s.PC?.FovAngle ?? 0f;
             }
 
-            s.Hold("PageUp", 2, 40);
+            s.Tap("PageUp", 2, 40);
         }, s => s.PC is { } pc && s.Remember is float fov && pc.FovAngle < fov - 2f ? s.Detail($"FOV {fov:F0} -> {pc.FovAngle:F0}") : null);
         leg.Add("gas (Shift)", 300, s => s.Tap("Shift", 10, 6), s =>
             s.ClientCount<SStickyCamEmitter>() > 0 ? s.Detail("gas cloud on the client") : null);
@@ -256,7 +196,7 @@ public sealed class PlayCombatSmoke : SmokeTest
             return s.Detail($"shot: clip {clip} -> {s.Clip} (HUD {s.Hud?.Snapshot.ClipAmmo.ToString(CultureInfo.InvariantCulture) ?? "none"}), muzzle count {muzzle} -> {s.MuzzleCount}, " +
                 $"flash {s.Flashes("SpawnSFX")}, marks {s.Fx?.Marks}");
         });
-        leg.Add("hold fire until a tracer flies (left mouse held)", 900, s => s.Hold("LeftMouse", 2, 10_000), s =>
+        leg.Add("hold fire until a tracer flies (left mouse held)", 900, s => s.Tap("LeftMouse", 2, 10_000), s =>
             s.Fx is null || s.Fx.Tracers > 0 ? s.Detail($"tracers {s.Fx?.Tracers}, clip {s.Clip}, marks {s.Fx?.Marks}") : null);
         leg.Add("rate of fire (F)", 120, s =>
         {
@@ -406,7 +346,7 @@ public sealed class PlayCombatSmoke : SmokeTest
         {
             if (s.Target is null && s.PinSpot is { } spot)
             {
-                s.Target = NearestEnemy(s, spot);
+                s.Target = s.NearestEnemy(spot);
                 s.TargetStartHealth = s.Target?.Health ?? 0;
             }
 
@@ -429,7 +369,7 @@ public sealed class PlayCombatSmoke : SmokeTest
                 Watch(s, t);
             }
 
-            s.Hold("LeftMouse", 2, 100_000);
+            s.Tap("LeftMouse", 2, 100_000);
         }, s =>
         {
             if (s.Target is not { } t)
@@ -463,7 +403,7 @@ public sealed class PlayCombatSmoke : SmokeTest
         {
             if (s.Target is null && s.PinSpot is { } spot)
             {
-                s.Target = NearestEnemy(s, spot);
+                s.Target = s.NearestEnemy(spot);
             }
 
             return s.Target is { } t && s.PinSpot is { } at && FVector.Dist(t.Location, at) < 80f && s.Ticks > 60
@@ -559,29 +499,6 @@ public sealed class PlayCombatSmoke : SmokeTest
         }
     }
 
-    /// <summary>The client pawn of the other side nearest to <paramref name="spot"/>.</summary>
-    private static SBasePawn? NearestEnemy(KeyState s, FVector spot)
-    {
-        SBasePawn? best = null;
-        float bestD = float.MaxValue;
-        foreach (SBasePawn p in s.Session.Client.World.Level.AllActors<SBasePawn>())
-        {
-            if (p.bDeleteMe || ReferenceEquals(p, s.Pawn) || (p is SPawnAttaque) == (s.Pawn is SPawnAttaque))
-            {
-                continue;
-            }
-
-            float d = FVector.Dist(p.Location, spot);
-            if (d < bestD)
-            {
-                bestD = d;
-                best = p;
-            }
-        }
-
-        return best;
-    }
-
     /// <summary>
     /// Holds the first spy bot <paramref name="distance"/> uu from the merc, facing away, in the first of eight
     /// directions with a clear line. Lets go when <see cref="KeyState.Pinning"/> is off or the bot dies.
@@ -615,42 +532,12 @@ public sealed class PlayCombatSmoke : SmokeTest
             }
         }
 
-        if (state.PinSpot is not { } spot)
+        if ((state.PinSpot ??= PlayLegs.ClearSpot(merc, distance)) is not { } spot)
         {
-            FVector eye = merc.Location + new FVector(0f, 0f, merc.EyeHeight);
-            // The first clear direction (16 around, nearest the view first) at the distance, else at shorter ones.
-            for (float d = distance; d >= 200f && state.PinSpot is null; d -= 100f)
-            {
-                for (int k = 0; k < 16 && state.PinSpot is null; k++)
-                {
-                    int step = (k + 1) / 2 * ((k & 1) == 0 ? 1 : -1);
-                    FVector dir = new FRotator(0, merc.Rotation.Yaw + (step * 4096), 0).Vector();
-                    FVector at = merc.Location + (dir * d);
-                    FVector far = merc.Location + (dir * (d + 120f));
-                    if (!GadgetWorld.Line(merc, far + new FVector(0f, 0f, merc.EyeHeight), eye, ETraceFlags.TRACE_World, out _) &&
-                        !GadgetWorld.Line(merc, far, merc.Location, ETraceFlags.TRACE_World, out _))
-                    {
-                        state.PinSpot = at;
-                    }
-                }
-            }
-
-            if (state.PinSpot is not { } found)
-            {
-                return;
-            }
-
-            spot = found;
+            return;
         }
 
-        // Feet on the floor under the spot (the two pawns' collision heights differ: a crouched spy, a standing merc).
-        float floor = merc.Location.Z - merc.CollisionHeight;
-        if (GadgetWorld.Line(merc, new FVector(spot.X, spot.Y, floor - 300f), new FVector(spot.X, spot.Y, floor + 100f), ETraceFlags.TRACE_World, out FCheckResult ground))
-        {
-            floor = ground.Location.Z;
-        }
-
-        spot.Z = floor + bot.CollisionHeight + 1f;
+        spot = PlayLegs.OnFloor(spot, bot, merc);
 
         // Moved back only when it has wandered, so in between it stands on the floor (walking, not falling).
         float dx = bot.Location.X - spot.X;
@@ -668,7 +555,7 @@ public sealed class PlayCombatSmoke : SmokeTest
     };
 
     /// <summary>One play of SteeE on one side. The pilot walks to a wall, then the steps press keys.</summary>
-    private sealed class CombatLeg : IDisposable
+    private sealed class CombatLeg : IPlayLeg
     {
         private readonly List<(string Name, int TimeoutTicks, Action<KeyState> Act, Func<KeyState, string?> Done)> _steps = new();
         private readonly List<string> _results = new();
@@ -841,7 +728,7 @@ public sealed class PlayCombatSmoke : SmokeTest
             {
                 _results.Add($"{name}: {detail}");
                 GD.Print($"SVM_SMOKE {TestName} {_side} ok {name}: {detail}");
-                Shot(context, name);
+                Shot(name);
                 _state.ReleaseAll();
                 _index++;
                 _state.Frame = 0;
@@ -858,7 +745,7 @@ public sealed class PlayCombatSmoke : SmokeTest
 
             if (_state.Ticks > timeout)
             {
-                Shot(context, name + " FAILED");
+                Shot(name + " FAILED");
                 return SmokeResult.Fail($"step '{name}' had no result after {timeout} ticks ({_state.Describe()}) | done: {string.Join("; ", _results)}");
             }
 
@@ -880,7 +767,7 @@ public sealed class PlayCombatSmoke : SmokeTest
                 _flashSeenFrames++;
                 if (_flashSeenFrames is 2 or 4)
                 {
-                    Shot(context, name + " flash " + _flashSeenFrames.ToString(CultureInfo.InvariantCulture));
+                    Shot(name + " flash " + _flashSeenFrames.ToString(CultureInfo.InvariantCulture));
                 }
 
                 if (_flashSeenFrames >= 4)
@@ -902,62 +789,9 @@ public sealed class PlayCombatSmoke : SmokeTest
         }
 
         /// <summary>With a window and SVM_PLAY_SHOTS naming a folder (keep it under local/), saves the window after a step.</summary>
-        private void Shot(SmokeContext context, string step)
-        {
-            string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");
-            if (string.IsNullOrWhiteSpace(folder) || DisplayServer.GetName() == "headless" || _root is null)
-            {
-                return;
-            }
+        private void Shot(string step) => Picture(_root, $"{TestName}-{_side}-{_shots++:D2}-{step}");
 
-            System.IO.Directory.CreateDirectory(folder);
-            Image image = _root.GetViewport().GetTexture().GetImage();
-            string safe = string.Concat(step.Split(System.IO.Path.GetInvalidFileNameChars())).Replace(' ', '_');
-            image.SavePng(System.IO.Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{TestName}-{_side}-{_shots++:D2}-{safe}.png")));
-        }
-
-        /// <summary>The nearest wall in 16 directions, the spot in front of it and the point to face (found once).</summary>
-        private (FVector Spot, FVector Face)? Wall(SPlayerController pc)
-        {
-            if (_wall is { } known)
-            {
-                return known;
-            }
-
-            if (pc.Pawn is not SBasePawn pawn)
-            {
-                return null;
-            }
-
-            float best = float.MaxValue;
-            for (int k = 0; k < 16; k++)
-            {
-                FVector dir = new FRotator(0, k * 4096, 0).Vector();
-                FVector start = pawn.Location;
-                if (!GadgetWorld.Line(pawn, start + dir * 1500f, start, ETraceFlags.TRACE_World, out FCheckResult hit) || MathF.Abs(hit.Normal.Z) > 0.3f)
-                {
-                    continue;
-                }
-
-                FVector eye = start + new FVector(0f, 0f, pawn.EyeHeight);
-                if (!GadgetWorld.Line(pawn, eye + dir * 1500f, eye, SGadMultiMinesLauncher.PlaceTraceFlags, out FCheckResult high) ||
-                    MathF.Abs(high.Normal.Z) > 0.3f || MathF.Abs(FVector.Dist(high.Location, eye) - FVector.Dist(hit.Location, start)) > 8f)
-                {
-                    continue;
-                }
-
-                float d = FVector.Dist(hit.Location, start);
-                if (d > _standoff + 60f && d < best)
-                {
-                    best = d;
-                    FVector spot = hit.Location - dir * _standoff;
-                    spot.Z = start.Z;
-                    _wall = (spot, hit.Location);
-                }
-            }
-
-            return _wall;
-        }
+        private (FVector Spot, FVector Face)? Wall(SPlayerController pc) => _wall ??= pc.Pawn is SBasePawn pawn ? PlayLegs.Wall(pawn, _standoff) : null;
 
         public void Dispose()
         {
@@ -973,34 +807,10 @@ public sealed class PlayCombatSmoke : SmokeTest
     }
 
     /// <summary>What a step sees, and the keys it presses as Godot input events.</summary>
-    private sealed class KeyState
+    private sealed class KeyState(PlaySession session, PlayInput controls, PlayRoot root, (FVector Spot, FVector Face)? wall)
+        : PlayLegState(session, root, wall)
     {
-        private readonly HashSet<string> _held = new(StringComparer.OrdinalIgnoreCase);
-        private readonly PlayRoot _root;
-        private readonly (FVector Spot, FVector Face)? _wall;
-
-        public KeyState(PlaySession session, PlayInput controls, PlayRoot root, (FVector Spot, FVector Face)? wall)
-        {
-            Session = session;
-            Controls = controls;
-            _root = root;
-            _wall = wall;
-        }
-
-        public PlaySession Session { get; }
-
-        public PlayInput Controls { get; }
-
-        /// <summary>The play scene (its pawn views, view model and camera).</summary>
-        public PlayRoot Root => _root;
-
-        /// <summary>Frames since the step started.</summary>
-        public int Frame { get; set; }
-
-        /// <summary>Client ticks since the step started.</summary>
-        public int Ticks { get; set; }
-
-        public object? Remember { get; set; }
+        public PlayInput Controls { get; } = controls;
 
         /// <summary>Run on the client's thread before each client tick when the host is inline (test setup on the server).</summary>
         public Action<PlaySession>? ServerHook { get; set; }
@@ -1023,56 +833,17 @@ public sealed class PlayCombatSmoke : SmokeTest
 
         public int MarksSeen { get; set; }
 
-        /// <summary>The frame a step pressed its key, or -1.</summary>
-        public int PressedAt { get; set; } = -1;
+        public OpenScctGame.Fx.CombatFxView? Fx => Root.Fx;
 
-        /// <summary>Turns the view toward <paramref name="point"/> with mouse motion; returns the yaw and pitch error left.</summary>
-        public (int Yaw, int Pitch) AimAt(FVector point)
-        {
-            if (PC is not { } pc || Pawn is not { } pawn)
-            {
-                return (int.MaxValue, int.MaxValue);
-            }
-
-            // A merc aims from the eyes. A spy puts the camera's centre on the point.
-            FVector eye = pawn is SPawnAttaque && Session.View.Valid ? Session.View.Location : pawn.Location + new FVector(0f, 0f, pawn.EyeHeight);
-            FRotator want = (point - eye).Rotation();
-            // A merc aims with the desired rotation, a spy with the camera.
-            FRotator have = pawn is SPawnAttaque ? pc.Rotation : pc.MyDesiredRotation;
-            int yaw = (short)(want.Yaw - have.Yaw);
-            int pitch = (short)(want.Pitch - have.Pitch);
-            // At most one move a simulation tick: the error is measured on the last tick's rotation, and the step's
-            // check calls this too.
-            if ((Math.Abs(yaw) > 60 || Math.Abs(pitch) > 60) && Session.TicksRun != _aimTick)
-            {
-                _aimTick = Session.TicksRun;
-                MouseMove(Math.Clamp(yaw / KeyPilot.UnitsPerCount, -30f, 30f), Math.Clamp(-pitch / KeyPilot.UnitsPerCount, -20f, 20f));
-            }
-
-            return (yaw, pitch);
-        }
-
-        private long _aimTick = -1;
-
-        public SPlayerController? PC => Session.LocalController;
-
-        public OpenScctGame.Fx.CombatFxView? Fx => _root.Fx;
-
-        public OpenScctGame.Hud.HudLayer? Hud => _root.Hud;
+        public OpenScctGame.Hud.HudLayer? Hud => Root.Hud;
 
         /// <summary>Muzzle flashes of one kind the view drew.</summary>
-        public int Flashes(string kind) => _root.Fx?.FlashesByKind.GetValueOrDefault(kind) ?? 0;
-
-        public SBasePawn? Pawn => Session.LocalPawn;
+        public int Flashes(string kind) => Root.Fx?.FlashesByKind.GetValueOrDefault(kind) ?? 0;
 
         public float Energy => Pawn is SPawnAttaque spy ? spy.EnergyLevel : -1f;
 
         /// <summary>The spy pistol's last shot time on the client, or -1.</summary>
         public float LastShot => Pawn?.MyWeapon is SWeaponAttaque pistol ? pistol.LastShot : -1f;
-
-        public SWeaponDefense? Rifle => Pawn?.MyWeapon as SWeaponDefense;
-
-        public int Clip => Rifle?.ClipAmmo ?? -1;
 
         /// <summary>The replicated shot count: the spy pistol's, or the merc's third-person gun's.</summary>
         public int MuzzleCount => Pawn?.MyWeapon switch
@@ -1082,134 +853,9 @@ public sealed class PlayCombatSmoke : SmokeTest
             _ => -1,
         };
 
-        /// <summary>The spy is in the armed walk (the draw transition is over).</summary>
-        public bool Aiming => PC is { } pc && (pc.IsInState("s_PlayerWalkingSt2H") || pc.IsInState("s_PlayerWalkingCr2H"));
-
-        public bool Walking => PC?.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal) == true;
-
-        public int ClientCount<T>()
-            where T : Actor
-        {
-            int n = 0;
-            foreach (T a in Session.Client.World.Level.AllActors<T>())
-            {
-                if (!a.bDeleteMe)
-                {
-                    n++;
-                }
-            }
-
-            return n;
-        }
-
-        /// <summary>Presses <paramref name="ik"/> on frame <paramref name="at"/> of the step and releases it <paramref name="frames"/> frames later.</summary>
-        public void Tap(string ik, int at, int frames)
-        {
-            if (Frame == at)
-            {
-                Send(ik, true);
-            }
-            else if (Frame == at + frames)
-            {
-                Send(ik, false);
-            }
-        }
-
-        /// <summary>Holds <paramref name="ik"/> from frame <paramref name="from"/> for <paramref name="frames"/> frames.</summary>
-        public void Hold(string ik, int from, int frames) => Tap(ik, from, frames);
-
-        /// <summary>Raw mouse counts (right and down positive), independent of viewport size.</summary>
-        public void MouseMove(float dx, float dy)
-        {
-            var ev = new InputEventMouseMotion { Relative = new Vector2(dx, dy), ScreenRelative = new Vector2(dx, dy), Position = Center };
-            Input.ParseInputEvent(ev);
-
-            // Motion is accumulated until the display flushes it, which a headless display never does.
-            Input.FlushBufferedEvents();
-        }
-
-        /// <summary>Turns the view toward the wall the pilot walked to, with mouse motion (a few pixels a frame).</summary>
-        public void FaceWall()
-        {
-            if (PC is not { } pc || Pawn is not { } pawn || _wall is not { } w)
-            {
-                return;
-            }
-
-            FVector d = w.Face - pawn.Location;
-            int want = new FVector(d.X, d.Y, 0f).Rotation().Yaw;
-            int err = (short)(want - pc.Rotation.Yaw);
-            int pitchErr = (short)(0 - pc.Rotation.Pitch);
-            if (Math.Abs(err) > 150 || Math.Abs(pitchErr) > 600)
-            {
-                MouseMove(Math.Clamp(err / 60f, -40f, 40f), Math.Clamp(-pitchErr / 60f, -20f, 20f));
-            }
-        }
-
-        /// <summary>Turns the view away from the wall the pilot walked to, with mouse motion.</summary>
-        public void FaceAway()
-        {
-            if (PC is not { } pc || Pawn is not { } pawn || _wall is not { } w)
-            {
-                return;
-            }
-
-            FVector d = pawn.Location - w.Face;
-            int want = new FVector(d.X, d.Y, 0f).Rotation().Yaw;
-            int err = (short)(want - pc.Rotation.Yaw);
-            int pitchErr = (short)(0 - pc.Rotation.Pitch);
-            if (Math.Abs(err) > 150 || Math.Abs(pitchErr) > 600)
-            {
-                MouseMove(Math.Clamp(err / 60f, -40f, 40f), Math.Clamp(-pitchErr / 60f, -20f, 20f));
-            }
-        }
-
-        private Vector2 Center => _root.GetViewport().GetVisibleRect().Size * 0.5f;
-
-        /// <summary>One key or mouse button event for the IK name, through Godot's input as the window would send it.</summary>
-        public void Send(string ik, bool pressed)
-        {
-            InputEvent? ev = GodotKeys.ToEvent(ik);
-            switch (ev)
-            {
-                case InputEventKey key:
-                    key.Keycode = key.PhysicalKeycode;
-                    key.Pressed = pressed;
-                    break;
-                case InputEventMouseButton button:
-                    button.Pressed = pressed;
-                    button.Position = Center;
-                    button.GlobalPosition = Center;
-                    break;
-                default:
-                    throw new InvalidOperationException("no Godot event for " + ik);
-            }
-
-            if (pressed)
-            {
-                _held.Add(ik);
-            }
-            else
-            {
-                _held.Remove(ik);
-            }
-
-            Input.ParseInputEvent(ev);
-        }
-
-        public void ReleaseAll()
-        {
-            foreach (string ik in new List<string>(_held))
-            {
-                Send(ik, false);
-            }
-        }
-
-        public string Detail(string text) => string.Create(CultureInfo.InvariantCulture, $"{text} (tick {Ticks})");
-
         public string Describe() => string.Create(CultureInfo.InvariantCulture,
             $"client={PC?.GetStateName()} pawn={Pawn?.GetType().Name} weapon={Pawn?.WeaponLoaded} transit={Pawn?.bWeaponTransit} gadget={Pawn?.SelectedGadget?.GetType().Name} energy={Energy:F0} clip={Clip} muzzle={MuzzleCount} " +
-            $"bFire={PC?.bFire} bAltFire={PC?.bAltFire} bFireMode={PC?.bFireMode} bUsing={PC?.bUsing} canFire={PC?.CheckIfCanFire()} fov={PC?.FovAngle:F0} rot={PC?.Rotation} desired={PC?.MyDesiredRotation} target={Target?.Location} pawnAt={Pawn?.Location} view={Session.View.Location}/{Session.View.Rotation} lastMark={_root.Fx?.LastMarkAt} muzzleEst={(Pawn?.MyWeapon is { } mw ? OpenScct.Game.Combat.CombatNatives.EstimatedBoneCoords(mw).Origin + "->" + OpenScct.Game.Combat.CombatNatives.EstimatedBoneCoords(mw).XAxis : "")} cam={(PC is { } cpc && OpenScct.Game.Camera.PlayerCamera.Of(cpc) is { } pcam ? pcam.m_PrevPosition.ToString() : "none")} behind={PC?.bBehindView} conv={(PC is { } q && Pawn is { } qp ? OpenScct.Game.Combat.CombatNatives.AimedAtCameraTarget(q, qp, qp.Location) + "|" + (qp.MyWeapon is { } qw ? OpenScct.Game.Combat.CombatNatives.AimedAtCameraTarget(q, qp, qp.Location + new FVector(0f, 0f, qp.EyeHeight)) + "|eye=" + qp.EyeHeight + "|inst=" + qw.Instigator?.GetType().Name : "") : "-")} ctl={Pawn?.Controller?.GetType().Name} " +
-            $"input=[{Session.Input.Get("bFire")}{Session.Input.Get("bAltFire")}{Session.Input.Get("bFireMode")}{Session.Input.Get("bUsing")}] log={string.Join("|", Session.Log)} hovered={_root.GetViewport().GuiGetHoveredControl()?.GetPath()} vp={Session.ViewportSize} aMouseX={PC?.aMouseX} aTurn={PC?.aTurn} turn={PC?.fTurnValue} captured={Controls.IsCaptured}");
+            $"bFire={PC?.bFire} bAltFire={PC?.bAltFire} bFireMode={PC?.bFireMode} bUsing={PC?.bUsing} canFire={PC?.CheckIfCanFire()} fov={PC?.FovAngle:F0} rot={PC?.Rotation} desired={PC?.MyDesiredRotation} target={Target?.Location} pawnAt={Pawn?.Location} view={Session.View.Location}/{Session.View.Rotation} lastMark={Root.Fx?.LastMarkAt} muzzleEst={(Pawn?.MyWeapon is { } mw ? OpenScct.Game.Combat.CombatNatives.EstimatedBoneCoords(mw).Origin + "->" + OpenScct.Game.Combat.CombatNatives.EstimatedBoneCoords(mw).XAxis : "")} cam={(PC is { } cpc && OpenScct.Game.Camera.PlayerCamera.Of(cpc) is { } pcam ? pcam.m_PrevPosition.ToString() : "none")} behind={PC?.bBehindView} conv={(PC is { } q && Pawn is { } qp ? OpenScct.Game.Combat.CombatNatives.AimedAtCameraTarget(q, qp, qp.Location) + "|" + (qp.MyWeapon is { } qw ? OpenScct.Game.Combat.CombatNatives.AimedAtCameraTarget(q, qp, qp.Location + new FVector(0f, 0f, qp.EyeHeight)) + "|eye=" + qp.EyeHeight + "|inst=" + qw.Instigator?.GetType().Name : "") : "-")} ctl={Pawn?.Controller?.GetType().Name} " +
+            $"input=[{Session.Input.Get("bFire")}{Session.Input.Get("bAltFire")}{Session.Input.Get("bFireMode")}{Session.Input.Get("bUsing")}] log={string.Join("|", Session.Log)} hovered={Root.GetViewport().GuiGetHoveredControl()?.GetPath()} vp={Session.ViewportSize} aMouseX={PC?.aMouseX} aTurn={PC?.aTurn} turn={PC?.fTurnValue} captured={Controls.IsCaptured}");
     }
 }

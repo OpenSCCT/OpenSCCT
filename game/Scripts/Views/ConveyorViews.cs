@@ -81,14 +81,8 @@ public sealed class ConveyorViews
         }
     }
 
-    /// <summary>Conveyors bound, for reports.</summary>
-    public int Count => _belts.Count;
-
     /// <summary>Escalators whose steps move.</summary>
     public int Steps { get; private set; }
-
-    /// <summary>Items riding at the last draw, for reports.</summary>
-    public int Items => _flow?.Count ?? 0;
 
     /// <summary>
     /// Places every moving part at <paramref name="serverTick"/>, this frame's fractional server time.

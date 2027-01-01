@@ -1,5 +1,3 @@
-using System;
-
 namespace OpenScct.Core.Uc;
 
 /// <summary>One parameter of an UnrealScript function: name, declared type and flags (out, optional, coerce).</summary>
@@ -101,8 +99,6 @@ public sealed class UcFunctionInfo
     public string UnitId => IsNative
         ? "nat:" + Class.Path + "." + Name
         : State is null ? "uc:" + Class.Path + ":" + Name : "uc:" + Class.Path + ":" + State.Name + "." + Name;
-
-    public bool HasLatentCall(string name) => Array.IndexOf(LatentCalls, name) >= 0;
 
     public override string ToString() => Class is null ? Name : UcPath;
 }

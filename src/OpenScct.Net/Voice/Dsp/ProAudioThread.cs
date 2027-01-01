@@ -45,8 +45,6 @@ public static class ProAudioThread
 
         internal Registration(IntPtr handle) => _handle = handle;
 
-        public bool Registered => _handle != IntPtr.Zero;
-
         public void Dispose()
         {
             if (_handle != IntPtr.Zero)

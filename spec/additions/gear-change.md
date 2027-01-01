@@ -78,4 +78,4 @@ provenance tag. The numbers are original to OpenSCCT and live in `OpenScct.Game.
 |---|---|---|
 | Swap window | 10 s | `GearK.SwapWindowSeconds` |
 | Spawn-request grant | 30 s | `GearK.GrantSeconds` |
-| Picker key | I | `InputBindings.GearKey` |
+| Picker key | I | `DefaultKeyLayout.GearKey` |

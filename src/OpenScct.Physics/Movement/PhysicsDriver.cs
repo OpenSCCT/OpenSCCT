@@ -144,9 +144,6 @@ public sealed partial class PhysicsDriver : IActorPhysics
         }
     }
 
-    /// <summary>Runs <paramref name="DeltaTime"/> of the actor's current physics mode (startNewPhysics with Iterations 0).</summary>
-    public void StartNewPhysics(Actor Actor, float DeltaTime) => startNewPhysics(Actor, DeltaTime, 0);
-
     /// <summary>
     /// The mode switch (ASBasePawn::startNewPhysics). Returns at once below 0.0003 s or above 7 iterations. Only
     /// walking, falling, FollowParent and flying see the iteration count. Traversal modes start at zero.

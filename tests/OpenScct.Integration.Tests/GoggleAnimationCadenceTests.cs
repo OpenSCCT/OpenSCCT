@@ -37,12 +37,7 @@ public sealed class GoggleAnimationCadenceTests
             Bots = BotMatchSettings.TwoVersusTwo(_ => new IdleBrain(), _ => new IdleBrain()),
             Profile = profile,
         }, network.Bind, "server", 0);
-        long frame = 0;
-        void Tick()
-        {
-            clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
-            match.Step(clock.NowMicroseconds);
-        }
+        void Tick() => match.Tick(clock);
         for (int i = 0; i < 900; i++) Tick();
         BotClient owner = match.Bots[ownerIndex];
         SPlayerController authority = match.ServerController(owner)!;

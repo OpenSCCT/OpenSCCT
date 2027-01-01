@@ -187,7 +187,7 @@ public sealed class AudioSmoke : SmokeTest
             return SmokeResult.Fail("the listener has no zone");
         }
 
-        _notes.Add($"after {RunFrames} frames: zone {sound.ListenerZone} on bus {sound.Buses!.BusForZone(sound.ListenerZone)}, " +
+        _notes.Add($"after {RunFrames} frames: zone {sound.ListenerZone} on bus {sound.Buses!.BusForZone()}, " +
                    $"{sound.ActiveVoices} voices, {sound.Started.Count} sounds started, {sound.Silent} silent calls");
         string detail = string.Join("; ", _notes);
         sound.StopAll();

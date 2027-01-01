@@ -297,8 +297,6 @@ public partial class ServerBrowserScreen
         _saveKey = Hint("SaveAddress", "F", null, "Save session", ToggleSaved);
         _refreshKey = Hint("Refresh", "R", null, "Refresh", Refresh);
         _backKey = Hint("Back", "Esc", "B", "Back", () => FrontEnd.ShowMainMenu(GetTree()));
-        RefreshButton = _refreshKey;
-        BackButton = _backKey;
 
         LightButton Hint(string name, string key, string? pad, string text, Action pressed)
         {

@@ -268,9 +268,6 @@ public sealed class ParticleEmitterSim
         return leftover - (int)MathF.Floor(leftover);
     }
 
-    /// <summary>Queues a particle as script's SpawnParticle does (spawned at the next update).</summary>
-    public void DeferSpawn(int count) => _deferred += Math.Max(0, count);
-
     /// <summary>SpawnParticle (rule 6).</summary>
     [PortOf("eng:UParticleEmitter::SpawnParticle", Spec = "spec/native/emitters.md#rules")]
     [Provenance(ProvenanceKind.Decoded, "UParticleEmitter::SpawnParticle 0x110ebc10 (editor twin), USparkEmitter::SpawnParticle 0x110f2d70")]

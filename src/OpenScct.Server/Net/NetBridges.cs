@@ -129,9 +129,6 @@ public sealed class NetGameHost : IGameHost
 
     private static readonly Name NAME_resetConnectionPing = new("resetConnectionPing");
 
-    /// <summary>The host that shows calls on this machine (the view layer), or the null host.</summary>
-    public IGameHost Fallback => _fallback;
-
     public void ClientCall(PlayerController target, in GameCall call)
     {
         if (_driver.World?.IsReplaying == true) return;
@@ -344,10 +341,13 @@ public sealed class NetGameHost : IGameHost
 
     public bool IsGUIInGame(PlayerController? player) => _fallback.IsGUIInGame(player);
 
-    public int NbPendingClientOnServer()
+    public int NbPendingClientOnServer() => PendingClients(_driver);
+
+    /// <summary>Connections still connecting: pending, or open and not joined.</summary>
+    internal static int PendingClients(NetDriver driver)
     {
         int pending = 0;
-        foreach (NetConnection c in _driver.ClientConnections)
+        foreach (NetConnection c in driver.ClientConnections)
         {
             if (c.State == EConnectionState.USOCK_Pending || (c.State == EConnectionState.USOCK_Open && !c.bJoined))
             {

@@ -103,13 +103,13 @@ public sealed class Ps2InteractionPromptSmoke : SmokeTest
             if (_console is { bTriggering: true, DeltaCaptureTime: > .5f } && replica is { bTriggering: true, DeltaCaptureTime: > .25f })
             {
                 Require(_states.Contains("s_Computer_Use"), "Hack bypassed normal computer states");
-                if (!_hackingSeen) Save(context, "normal-use-hacking.png");
+                if (!_hackingSeen) Picture(context.Tree.Root, "normal-use-hacking");
                 _hackingSeen = true;
             }
             if (_console!.Objective is { ObjectiveTaken: true } && replica?.Objective is { ObjectiveTaken: true })
             {
                 Require(_hackingSeen, "Capture bypassed replicated normal hacking");
-                Save(context, "normal-use-complete.png");
+                Picture(context.Tree.Root, "normal-use-complete");
                 GD.Print($"PS2_PROMPT_USE PASS states={string.Join(',', _states)} completeAuthority=True completeClient=True");
                 Finish();
             }
@@ -159,7 +159,7 @@ public sealed class Ps2InteractionPromptSmoke : SmokeTest
         bool drawn = _root.Hud!.Interaction is { IsOpen: true } menu && menu.DrawList.Items.Count > 0;
         bool listed = clientEntry is not null && session.LocalController!.IManager!.IndexOf(clientEntry) >= 0;
         GD.Print($"PS2_PROMPT label={label},expected={expected},client={client},authority={source},drawn={drawn},listed={listed},show={_root.Hud.Snapshot.ShowInteractions},at={session.LocalPawn!.Location},case={_console.Location},entry={clientEntry?.Location},owner={clientEntry?.Owner?.ActorId},objective={clientEntry?.ObjectiveTrigger?.ActorId}");
-        Save(context, label + ".png");
+        Picture(context.Tree.Root, label);
         Require(source == expected && client == expected, $"{label}: CanUse authority={source},client={client},expected={expected}");
         Require(listed, label + ": original touch entry left the client menu list");
         Require(drawn == expected, $"{label}: rendered prompt={drawn},expected={expected}");
@@ -181,9 +181,4 @@ public sealed class Ps2InteractionPromptSmoke : SmokeTest
     private void Next(int phase, SmokeContext context) { _phase = phase; _since = context.ElapsedSeconds; }
     private void Finish() { _keys!.ReleaseAll(); _root!.QueueFree(); _teardown = 1; }
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
-    private static void Save(SmokeContext context, string name)
-    {
-        string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS"); if (string.IsNullOrEmpty(folder)) return;
-        Directory.CreateDirectory(folder); using Image image = context.Tree.Root.GetTexture().GetImage(); image.SavePng(Path.Combine(folder, name));
-    }
 }

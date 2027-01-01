@@ -14,7 +14,7 @@ namespace OpenScctGame.Smoke;
 /// <c>--svm-smoke=create-light</c>: the light Create a session page (docs/MENUS.md) from 800 x 600 to 4K: fit, keys,
 /// choices and refusals. Then creates a real session with a password on this PC. Saves every page with SVM_PLAY_SHOTS.
 /// </summary>
-public sealed class CreateLightSmoke : SmokeTest
+public sealed class CreateLightSmoke : LightPageSmoke
 {
     public const string TestName = "create-light";
 
@@ -26,11 +26,9 @@ public sealed class CreateLightSmoke : SmokeTest
 
     private static readonly string[] States = ["maps", "teams", "rules"];
 
-    private readonly List<string> _problems = [];
     private OnlineSettings _settings = null!;
     private (string Master, int Lan, int Port, string Setup, string Password, bool Offline, bool Listed, bool Upnp, string Name, bool Accounts, int Max, bool Picked, string Plan, string Kept) _saved;
-    private int _state, _size, _frames, _stage;
-    private ulong _since;
+    private int _state, _size;
 
     public override string Name => TestName;
 
@@ -68,14 +66,6 @@ public sealed class CreateLightSmoke : SmokeTest
         }
     }
 
-    private SmokeResult Go(int stage)
-    {
-        _stage = stage;
-        _frames = 0;
-        _since = Time.GetTicksMsec();
-        return SmokeResult.Running;
-    }
-
     private SmokeResult Finish(SceneTree tree, string? failure = null)
     {
         HostScreen.ForgetDraft();
@@ -84,9 +74,7 @@ public sealed class CreateLightSmoke : SmokeTest
         _settings.Save();
         MenuDashboardService.Get(tree).SetPreview(null);
         if (failure is not null) _problems.Add(failure);
-        return _problems.Count == 0
-            ? SmokeResult.Pass($"{States.Length} states at {Sizes.Length} window sizes, keys, choices, a kept draft and a real session with a password")
-            : SmokeResult.Fail(string.Join("; ", _problems.Take(12)));
+        return Verdict($"{States.Length} states at {Sizes.Length} window sizes, keys, choices, a kept draft and a real session with a password");
     }
 
     private void Defaults()
@@ -323,31 +311,11 @@ public sealed class CreateLightSmoke : SmokeTest
         return Finish(tree);
     }
 
-    private static bool Shown(Node page, string name) => page.FindChild(name, true, false) is Control c && c.IsVisibleInTree();
-
     private static void Pressed(Node page, string name) => ((Button)page.FindChild(name, true, false)).EmitSignal(BaseButton.SignalName.Pressed);
 
     private static void Type(LineEdit field, string text)
     {
         field.Text = text;
         field.EmitSignal(LineEdit.SignalName.TextChanged, text);
-    }
-
-    private static int Lit(Node page) => page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>()
-        .Count(b => b.IsVisibleInTree() && b.GetThemeStylebox("normal") is StyleBoxFlat box && box.BgColor == UiLight.Paper) +
-        page.FindChildren("*", nameof(LineEdit), true, false).OfType<LineEdit>().Count(f => f.IsVisibleInTree() && f.HasFocus());
-
-    private static void Press(SceneTree tree, Key key)
-    {
-        foreach (bool down in new[] { true, false })
-        {
-            using var e = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down };
-            tree.Root.PushInput(e);
-        }
-    }
-
-    private void Expect(bool holds, string problem)
-    {
-        if (!holds) _problems.Add(problem);
     }
 }

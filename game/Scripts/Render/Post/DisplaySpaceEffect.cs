@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Godot;
 using OpenScct.Provenance;
 using OpenScctGame.Render.Data;
+using OpenScctGame.Render.Rd;
 
 namespace OpenScctGame.Render.Post;
 
@@ -131,7 +132,6 @@ public partial class DisplaySpaceEffect : CompositorEffect
     private readonly Rid[] _glowPairSets = new Rid[BaseLevelSizes.Length / 2];
     private RenderPack? _uploaded;
     private volatile DisplayPostSettings _settings = new();
-    private uint _frame;
     private uint _grain = 0x2545F491u;
     // The colour buffer as a storage image (a copy of it with MSAA, rl:gfx.aa).
     private readonly StorageColor _storage = new("display post");
@@ -172,9 +172,6 @@ public partial class DisplaySpaceEffect : CompositorEffect
     public bool Ready => _pipeline.IsValid && _blurPipeline.IsValid && _glowPipeline.IsValid;
 
     public string? Error { get; private set; }
-
-    /// <summary>True once the render pack's thermal table, grain and sonar are on the GPU.</summary>
-    public bool HasPackTextures { get; private set; }
 
     public override void _Notification(int what)
     {
@@ -372,7 +369,6 @@ public partial class DisplaySpaceEffect : CompositorEffect
         Replace(ref _noise, pack.Image(RenderPack.Noise));
         Replace(ref _lut, pack.Image(RenderPack.ThermalTable));
         Replace(ref _sonar, pack.Image(RenderPack.Sonar));
-        HasPackTextures = pack.Image(RenderPack.ThermalTable) is not null && pack.Image(RenderPack.Noise) is not null;
         _uploaded = pack;
     }
 
@@ -404,21 +400,9 @@ public partial class DisplaySpaceEffect : CompositorEffect
         return bytes;
     }
 
-    /// <summary>The next of the grain's random numbers in [0, 1). Seeded, so renders repeat.</summary>
-    private float NextGrain()
-    {
-        _grain ^= _grain << 13;
-        _grain ^= _grain >> 17;
-        _grain ^= _grain << 5;
-        return (_grain >> 8) / 16777216f;
-    }
-
     /// <summary>True when the mode reads the blur pyramid (thermal heat, motion and EMF scenes).</summary>
     [Provenance(ProvenanceKind.Decoded, "thermal post 0x10964d30, motion 0x10963dc0 and EMF 0x10965680 each run 0x10967d70 twice")]
     public static bool UsesPyramid(int rendMap) => rendMap is RenderK.RendMapThermal or RenderK.RendMapMotion or RenderK.RendMapEmf;
-
-    /// <summary>True when the mode draws the normal scene (thermal and EMF draw their own passes).</summary>
-    public static bool DrawsNormalScene(int rendMap) => rendMap is not (RenderK.RendMapThermal or RenderK.RendMapEmf);
 
     /// <summary>True when the mode takes distance fog: every mode but thermal (EMF has a fog of its own).</summary>
     [Provenance(ProvenanceKind.Decoded, "scene fog setup 0x10a15fb8: no SetDistanceFog for RendMap 36 (and 35)")]
@@ -477,10 +461,9 @@ public partial class DisplaySpaceEffect : CompositorEffect
             UploadPack(s.Pack);
         }
 
-        _frame++;
-        float angle = NextGrain() * RenderK.NoiseAngleRange;
-        float offU = NextGrain();
-        float offV = NextGrain();
+        float angle = RdMath.NextGrain(ref _grain) * RenderK.NoiseAngleRange;
+        float offU = RdMath.NextGrain(ref _grain);
+        float offV = RdMath.NextGrain(ref _grain);
         int mode = s.RendMap;
         // Only the vision modes use grain. Leaving it alone in other views lets their parameter block stay on the GPU.
         bool grain = mode is >= RenderK.RendMapNight and <= RenderK.RendMapEmf;

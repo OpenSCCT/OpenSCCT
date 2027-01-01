@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Godot;
 using OpenScctGame.Render.Materials;
+using OpenScctGame.Render.Rd;
 
 namespace OpenScctGame.Render;
 
@@ -132,9 +133,6 @@ public sealed class LightReach
         for (int i = 0; i < _spots.Length; i++) _spots[i] = new Source(spot: true);
         for (int i = 0; i < _spawned.Length; i++) _spawned[i] = new Source(spot: false);
     }
-
-    /// <summary>Meshes registered with at least one twin.</summary>
-    public int Meshes => _nodes.Count;
 
     /// <summary>Meshes drawing their twins without the spot term this frame.</summary>
     public int NoSpotMeshes => _inState[(int)State.NoSpot] + _inState[(int)State.NormalNoSpot];
@@ -325,7 +323,7 @@ public sealed class LightReach
         float reach2 = reach * reach;
         for (int i = 0; i < _boxed; i++)
         {
-            if (DistanceSquared(boxes[i], centre) < reach2)
+            if (RdMath.DistanceSquared(boxes[i], centre) < reach2)
             {
                 source.Hits.Add(i);
                 if (counts[i]++ == 0) Mark(i);
@@ -354,15 +352,6 @@ public sealed class LightReach
 
         source.Hits.Clear();
         source.On = false;
-    }
-
-    private static float DistanceSquared(Aabb box, Vector3 p)
-    {
-        Vector3 end = box.End;
-        float dx = p.X < box.Position.X ? box.Position.X - p.X : p.X > end.X ? p.X - end.X : 0f;
-        float dy = p.Y < box.Position.Y ? box.Position.Y - p.Y : p.Y > end.Y ? p.Y - end.Y : 0f;
-        float dz = p.Z < box.Position.Z ? box.Position.Z - p.Z : p.Z > end.Z ? p.Z - end.Z : 0f;
-        return (dx * dx) + (dy * dy) + (dz * dz);
     }
 
     /// <summary>Finds the world boxes of newly registered meshes, now the map is in the tree.</summary>

@@ -33,9 +33,6 @@ public sealed class ChatRelay
     [Provenance(ProvenanceKind.Decoded, "Engine.BroadcastHandler config bMuteSpectators; not set in System/Default.ini")]
     public bool MuteSpectators { get; set; }
 
-    /// <summary>Characters broadcast since the last one-second reset (BroadcastHandler.SentText).</summary>
-    public int SentText => _sentText;
-
     /// <summary>Raised for every line the relay sent (server log, tests).</summary>
     public event Action<ChatLine>? Relayed;
 

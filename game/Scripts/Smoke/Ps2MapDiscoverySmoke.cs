@@ -58,7 +58,7 @@ public sealed class Ps2MapDiscoverySmoke : SmokeTest
         {
             if (_host!.Model!.Setup.Map != "GAR09P" || _maps!.GetCatalogEntry("GAR09P")!.Mode(_host.Model.Setup.Mode)?.Playable != true)
                 return SmokeResult.Fail("Station click did not choose a compatible mode: " + _host.Model.Setup);
-            Save(context, "ps2-station-normal-picker.png");
+            Picture(context.Tree.Root, "ps2-station-normal-picker");
             if (!_pilot.Type(_host.MapSearch, "", "clear map search")) return SmokeResult.Running;
             _stage = 4;
         }
@@ -102,20 +102,11 @@ public sealed class Ps2MapDiscoverySmoke : SmokeTest
             if (play.Session.Settings.Map != code || (int)play.Session.LocalController!.SPawnType != _team)
                 return SmokeResult.Fail("training card launched wrong map/side " + code);
             _checked.Add(code + ":team" + _team);
-            Save(context, "ps2-training-team" + _team + ".png");
+            Picture(context.Tree.Root, $"ps2-training-team{_team}");
             if (_team++ == 0) { TutorialMapsScreen.Show(context.Tree, _team); _stage = 5; }
             else return SmokeResult.Pass("default installed roots; Story search and actual selection of 12 versus maps; both training cards launched correct side: " + string.Join(",", _checked));
         }
         return SmokeResult.Running;
     }
     private Button? Tile(string map) => _host!.ShownTiles.FirstOrDefault(t => t.Map.Equals(map, StringComparison.OrdinalIgnoreCase));
-
-    private static void Save(SmokeContext context, string name)
-    {
-        string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");
-        if (string.IsNullOrEmpty(folder)) return;
-        Directory.CreateDirectory(folder);
-        using Image image = context.Tree.Root.GetTexture().GetImage();
-        image.SavePng(Path.Combine(folder, name));
-    }
 }

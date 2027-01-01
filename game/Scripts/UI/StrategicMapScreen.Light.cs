@@ -35,7 +35,7 @@ public partial class StrategicMapScreen
         _sheet = new LightSheet(PageCanvas, PageTitle, Close, (floors == 2 ? "1 or 2" : floors > 2 ? "1 to " + floors : string.Empty, string.Empty, "Show floor"), ("Enter", "A", "Select"), ("Esc", "B", "Back"));
         _sheet.About.Text = About;
         _sheet.Head.AddChild(_sheet.About);
-        _view = new StrategicMapView(_model) { Name = "Map", Light = true, MateColour = Spy ? UiLight.Spy : UiLight.Merc };
+        _view = new StrategicMapView(_model) { Name = "Map", MateColour = Spy ? UiLight.Spy : UiLight.Merc };
         _plan = new LightPlan("Plan", floors == 0 ? "This map has no strategic map." : "This floor has no picture.", _view)
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,

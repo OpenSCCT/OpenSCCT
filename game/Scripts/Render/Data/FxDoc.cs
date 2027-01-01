@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using OpenScct.Core;
+using static OpenScct.Content.JsonFields;
 
 namespace OpenScctGame.Render.Data;
 
@@ -143,13 +144,13 @@ public sealed class FxDoc
 
             UvAnimRaw? panner = null;
             if (r.TryGetProperty("uv_anim", out JsonElement anim) && anim.ValueKind == JsonValueKind.Object
-                && MaterialsDoc.Str(anim, "type") == "friendly_panner")
+                && Str(anim, "type") == "friendly_panner")
             {
                 panner = new UvAnimRaw(Num(anim, "pan_u"), Num(anim, "pan_v"), Num(anim, "rate", 0.1f), Num(anim, "scale_u", 1f), Num(anim, "scale_v", 1f));
             }
 
             into.Add(new RainEntry(
-                MaterialsDoc.Str(a, "name") ?? "",
+                Str(a, "name") ?? "",
                 Vec(a, "location", default),
                 Vec(a, "scale", new FVector(1f, 1f, 1f)),
                 Vec(r, "size", new FVector(250f, 250f, 450f)),
@@ -159,7 +160,7 @@ public sealed class FxDoc
                 Num(r, "max_dist", 1000f),
                 Num(r, "thickness", 80f),
                 Num(r, "mat_scale", 10f),
-                MaterialsDoc.Str(r, "texture_uri"),
+                Str(r, "texture_uri"),
                 !r.TryGetProperty("additive", out JsonElement add) || add.ValueKind != JsonValueKind.False,
                 panner));
         }
@@ -221,7 +222,7 @@ public sealed class FxDoc
                     rotation = new FRotator((int)Num(r, "Pitch"), (int)Num(r, "Yaw"), (int)Num(r, "Roll"));
                 }
 
-                tag = MaterialsDoc.Str(props, "Tag") ?? tag;
+                tag = Str(props, "Tag") ?? tag;
             }
 
             fx.Emitters.Add(new FxEmitter(e.Name, location, rotation, tag, props, subs));
@@ -232,13 +233,10 @@ public sealed class FxDoc
 
     private static FxSubEmitter SubOf(JsonElement s, SharedClasses classes)
     {
-        string cls = MaterialsDoc.Str(s, "class") ?? "";
-        return new FxSubEmitter(MaterialsDoc.Str(s, "object") ?? "", cls,
-            s.TryGetProperty("props", out JsonElement sp) ? sp : default, classes.DefaultsOf(cls), MaterialsDoc.Str(s, "texture"));
+        string cls = Str(s, "class") ?? "";
+        return new FxSubEmitter(Str(s, "object") ?? "", cls,
+            s.TryGetProperty("props", out JsonElement sp) ? sp : default, classes.DefaultsOf(cls), Str(s, "texture"));
     }
-
-    private static float Num(JsonElement e, string name, float fallback = 0f) =>
-        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : fallback;
 }
 
 /// <summary>Effective class defaults of the shared class pack (.content/shared/classes.json), loaded once.</summary>

@@ -54,7 +54,7 @@ public sealed class MenuArtSmoke : SmokeTest
             bool populated = _stage >= Sizes.Length;
             if (_frames == 1)
             {
-                Resize(tree, Sizes[size]);
+                LightPageSmoke.Resize(tree, Sizes[size]);
                 MenuDashboardService.Get(tree).SetPreview(populated ? FixtureDashboard.PreviewSnapshot() : null);
                 FrontEnd.ShowMainMenu(tree);
             }
@@ -74,7 +74,7 @@ public sealed class MenuArtSmoke : SmokeTest
             case 0:
                 if (_frames == 1)
                 {
-                    Resize(tree, new Vector2I(1920, 1080));
+                    LightPageSmoke.Resize(tree, new Vector2I(1920, 1080));
                     DashboardDetailsScreen.ShowChangelog(tree);
                 }
                 if (typed)
@@ -95,7 +95,7 @@ public sealed class MenuArtSmoke : SmokeTest
                 if (_frames == 1)
                 {
                     MenuDashboardService.Get(tree).SetPreview(null);
-                    Resize(tree, new Vector2I(1920, 1080));
+                    LightPageSmoke.Resize(tree, new Vector2I(1920, 1080));
                     FrontEnd.ShowHost(tree);
                 }
 
@@ -163,18 +163,5 @@ public sealed class MenuArtSmoke : SmokeTest
         {
             _saved.Add(System.IO.Path.GetFileName(file));
         }
-    }
-
-    private static void Resize(SceneTree tree, Vector2I size)
-    {
-        if (DisplayServer.GetName() == "headless")
-        {
-            tree.Root.Size = size;
-            return;
-        }
-
-        DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-        DisplayServer.WindowSetSize(size);
-        tree.Root.Size = size;
     }
 }

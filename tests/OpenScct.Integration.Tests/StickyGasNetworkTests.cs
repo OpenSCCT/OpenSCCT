@@ -29,15 +29,7 @@ public sealed class StickyGasNetworkTests
             Map = map, Maps = WalkerRig.Maps, Classes = WalkerRig.Classes,
             Bots = BotMatchSettings.TwoVersusTwo(_ => new IdleBrain(), _ => new IdleBrain()),
         }, network.Bind, "server", 0);
-        long frame = 0;
-        void Tick(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
-                match.Step(clock.NowMicroseconds);
-            }
-        }
+        void Tick(int count) => match.Tick(clock, count);
         Tick(900);
         var spy = match.ServerController(match.Bots[0])!;
         var merc = match.ServerController(match.Bots[2])!.Pawn!;

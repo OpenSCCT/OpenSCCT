@@ -90,26 +90,8 @@ public sealed class AttachedEffects
         }
     }
 
-    /// <summary>Emitters and lights bound to their simulated actors.</summary>
-    public int Bound => _followers.Count + _boneLights.Count;
-
     /// <summary>Authored bone attachments whose lights exist only in the render pack.</summary>
     public int RenderOnlyBoneLights => _boneLights.Count;
-
-    /// <summary>Of those, the ones attached to a mover or a bone now.</summary>
-    public int Attached
-    {
-        get
-        {
-            int n = _boneLights.Count;
-            foreach (Follower f in _followers)
-            {
-                n += f.Riding ? 1 : 0;
-            }
-
-            return n;
-        }
-    }
 
     /// <summary>After a simulation tick: each attached actor's place and its base's, for drawing between ticks.</summary>
     internal void OnTick()

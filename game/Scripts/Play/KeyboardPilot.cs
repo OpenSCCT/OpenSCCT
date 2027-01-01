@@ -14,8 +14,6 @@ public sealed class KeyboardPilot
 
     private int _yaw;
 
-    public int Yaw => _yaw;
-
     public void HandleInput(InputEvent inputEvent)
     {
         switch (inputEvent)

@@ -32,9 +32,6 @@ public sealed class CameraMountViews
         _meshFor = meshFor;
     }
 
-    /// <summary>The mounts drawn.</summary>
-    public int Count => _mounts.Count;
-
     /// <summary>Drops mounts whose actor went and picks up new ones when the level's actors changed.</summary>
     internal void OnTick(Level level)
     {

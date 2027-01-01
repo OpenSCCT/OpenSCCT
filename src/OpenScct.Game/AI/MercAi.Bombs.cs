@@ -22,9 +22,6 @@ public sealed partial class MercAi
     private FVector At(SBombTargetObjectiveTrigger bomb) =>
         World.ChargeOn(bomb) is Ps2Modem modem ? modem.Location + (modem.Rotation.Vector() * 4f) : bomb.Location;
 
-    /// <summary>The route cost to <see cref="_bombFloor"/>.</summary>
-    private float _bombWay;
-
     /// <summary>The planted charge with the shortest walk. One already in the line of fire comes first.</summary>
     private SBombTargetObjectiveTrigger? ArmedBomb()
     {
@@ -40,7 +37,7 @@ public sealed partial class MercAi
                 // Until the sweep ends keep the current charge. Take a new one only if it can be shot from here.
                 if (_bomb is { bDeleteMe: false, bActive: true, bTriggering: true }) return _bomb;
                 if (!CanShootBomb(bomb)) continue;
-                (_bombFloor, _bombStand, _bombWay) = (Feet, true, 0f);
+                (_bombFloor, _bombStand) = (Feet, true);
                 return bomb;
             }
 
@@ -60,7 +57,7 @@ public sealed partial class MercAi
             if (way >= distance) continue;
             best = bomb;
             distance = way;
-            (_bombFloor, _bombStand, _bombWay) = (floor, stand, way);
+            (_bombFloor, _bombStand) = (floor, stand);
         }
         return best;
     }

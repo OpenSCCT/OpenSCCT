@@ -123,7 +123,6 @@ public sealed partial class SpotShadowLight : IDisposable
     private static int AtlasWidth => TileWidth * AtlasColumns;
     private static int AtlasHeight => TileHeight * ((RenderK.SpotShadowSlots + AtlasColumns - 1) / AtlasColumns);
 
-    private static readonly StringName s_slotsName = ParamSlots;
     private static readonly StringName s_countName = ParamCount;
     private static readonly StringName s_depthName = ParamDepth;
     private static readonly StringName s_cookiesName = ParamCookies;

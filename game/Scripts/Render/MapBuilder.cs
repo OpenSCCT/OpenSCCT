@@ -15,23 +15,18 @@ using OpenScctGame.Render.Data;
 using OpenScctGame.Render.Geometry;
 using OpenScctGame.Render.Gltf;
 using OpenScctGame.Render.Materials;
+using static OpenScct.Content.JsonFields;
 
 namespace OpenScctGame.Render;
 
 /// <summary>How <see cref="MapBuilder"/> builds a map.</summary>
 public sealed record RenderOptions
 {
-    /// <summary>Side of the square cells static geometry is merged in, in uu (UE X and Y).</summary>
-    public float CellSize { get; init; } = 4096f;
-
     /// <summary>BSP lightmap factor. Only calibration runs change it.</summary>
     public float LightmapScale { get; init; } = RenderK.LightmapScale;
 
     /// <summary>Top mip levels left out of colour textures (TextureDetailWorld); 0 keeps them all.</summary>
     public int MipDrop { get; init; }
-
-    /// <summary>Load sim/collision.bin for zone lookups (zone fog and ambient).</summary>
-    public bool LoadZones { get; init; } = true;
 
     /// <summary>Place the class-default meshes of gameplay actors from the shared render pack (<see cref="GameplayObjects"/>).</summary>
     public bool GameplayObjects { get; init; } = true;
@@ -273,9 +268,6 @@ public sealed class RenderMap
 
     public RenderMapStats Stats { get; } = new();
 
-    /// <summary>SVM_RD_PROTO only: the merged cell geometry for the RenderingDevice prototype, else null.</summary>
-    internal OpenScctGame.Render.RdProto.RdProtoGeometry? RdGeometry { get; set; }
-
     /// <summary>SVM_RD_WORLD=1: the merged geometry the world pass on the RenderingDevice draws (Rd/RdWorldRenderer).</summary>
     internal Rd.RdWorldGeometry? RdWorld { get; set; }
 
@@ -486,7 +478,7 @@ public static class MapBuilder
         RenderPack? pack = RenderPack.Load(RenderMap.SharedRootOf(mapFolder));
         string collisionPath = Path.Combine(mapFolder, CollisionFile);
         // Shares the static collision the play session's worlds built from the same file (or builds it for them).
-        Task<CollisionWorld?>? zonesRead = spread && options.LoadZones && File.Exists(collisionPath)
+        Task<CollisionWorld?>? zonesRead = spread && File.Exists(collisionPath)
             ? ReadData<CollisionWorld?>(() => CollisionWorld.Load(collisionPath)) : null;
         while (spread && !(materialsRead.IsCompleted && lightingRead.IsCompleted && glbRead.IsCompleted && actorsRead.IsCompleted &&
             projectorsRead.IsCompleted && zonesRead?.IsCompleted != false))
@@ -510,7 +502,7 @@ public static class MapBuilder
         LoadTimer.Mark("build.docs");
         yield return true;
         CollisionWorld? zones = zonesRead?.GetAwaiter().GetResult();
-        if (!spread && options.LoadZones && File.Exists(collisionPath))
+        if (!spread && File.Exists(collisionPath))
         {
             zones = CollisionWorld.Load(collisionPath);
         }
@@ -529,17 +521,14 @@ public static class MapBuilder
         map.SkipProjectorDecals = projectors is not null;
         map.SoftBodies = new OpenScctGame.Render.SoftBodies.SoftBodyViews(root);
         LoadTimer.Mark("build.actors");
-        // SVM_RD_PROTO: copy the merged cell geometry out for the RenderingDevice prototype (RdProto/RdProtoRenderer).
-        map.RdGeometry = RdProto.RdProtoGeometry.Enabled ? new RdProto.RdProtoGeometry() : null;
         Rd.RdWorldRenderer.LatchOwnFrame(options.GodotRenderer);
         map.RdWorld = !options.GodotRenderer && Rd.RdWorldGeometry.Enabled ? new Rd.RdWorldGeometry(map.Compiler) : null;
-        foreach (bool step in new Builder(map, glb, options).Run(spread))
+        foreach (bool step in new Builder(map, glb).Run(spread))
         {
             yield return step;
         }
 
         map.MeshSpheres.Flush();
-        map.RdGeometry?.Finish();
         map.RdWorld?.Finish();
         LoadTimer.Mark("build.outdoor");
         yield return true;
@@ -600,7 +589,6 @@ public static class MapBuilder
     {
         private readonly RenderMap _map;
         private readonly GlbDocument _glb;
-        private readonly RenderOptions _options;
         private readonly List<string> _materialNames = [];
         private readonly Dictionary<string, int> _libraryMeshes = new(StringComparer.Ordinal);
         private readonly HashSet<string> _usedLibraryMeshes = new(StringComparer.Ordinal);
@@ -628,11 +616,10 @@ public static class MapBuilder
         private readonly List<JsonElement> _meshes = [];
         private HashSet<string>? _conveyorItems;
 
-        public Builder(RenderMap map, GlbDocument glb, RenderOptions options)
+        public Builder(RenderMap map, GlbDocument glb)
         {
             _map = map;
             _glb = glb;
-            _options = options;
             if (glb.Root.TryGetProperty("meshes", out JsonElement meshes))
             {
                 foreach (JsonElement m in meshes.EnumerateArray())
@@ -1017,7 +1004,7 @@ public static class MapBuilder
                 Uv2s = s.Uv2s >= 0 ? _glb.ReadFloats(s.Uv2s) : null,
                 Colours = s.Colours >= 0 ? _glb.ReadColours(s.Colours) : null,
                 BakedDirections = s.BakedDirections >= 0 ? _glb.ReadFloats(s.BakedDirections) : null,
-                Indices = s.Indices >= 0 ? _glb.ReadIndices(s.Indices) : Sequence(positions.Length / 3),
+                Indices = s.Indices >= 0 ? _glb.ReadIndices(s.Indices) : GlbDocument.Sequence(positions.Length / 3),
             };
         }
 
@@ -1049,17 +1036,6 @@ public static class MapBuilder
                 ExceptionDispatchInfo.Capture(e.InnerExceptions[0]).Throw();
                 throw;
             }
-        }
-
-        private static int[] Sequence(int n)
-        {
-            var s = new int[n];
-            for (int i = 0; i < n; i++)
-            {
-                s[i] = i;
-            }
-
-            return s;
         }
 
         /// <summary>Adds a part of a BSP mesh. <paramref name="sky"/> marks the sky zone's own BSP.</summary>
@@ -1202,9 +1178,12 @@ public static class MapBuilder
 
         private static Vector3 Pos(MeshPrimitive p, int v) => new(p.Positions[v * 3], p.Positions[(v * 3) + 1], p.Positions[(v * 3) + 2]);
 
+        /// <summary>Side of the square cells static geometry is merged in, in uu (UE X and Y).</summary>
+        private const float CellSize = 4096f;
+
         private (int, int, int) CellOf(Vector3 godot, bool sky)
         {
-            float size = UeSpace.LengthToGodot(_options.CellSize);
+            float size = UeSpace.LengthToGodot(CellSize);
             return ((int)MathF.Floor(godot.X / size), (int)MathF.Floor(godot.Z / size), sky ? 1 : 0);
         }
 
@@ -1603,9 +1582,6 @@ public static class MapBuilder
 
                 // A cell with more materials than one mesh can hold (MoonD's pass 256) is split over several meshes.
                 int part = 0;
-                // SVM_RD_PROTO=frame hides whole layers. A cell with an animated shadow material goes on the World
-                // layer, so Godot keeps it.
-                bool keptByGodot = RdProto.RdProtoGeometry.InFrame && cell.sky == 0 && drawn.Exists(d => AnimatesShadow(d.Material));
                 var surfaces = new List<(SurfaceBuilder Surface, Material Material, LightReach.Twins Twins, bool Split)>(MaxSurfacesPerMesh);
                 // The buckets the world pass draws get meshes of their own, on its layers (RdWorldGeometry).
                 var rdSurfaces = new List<(SurfaceBuilder Surface, Material Material, LightReach.Twins Twins, bool Split)>();
@@ -1620,7 +1596,7 @@ public static class MapBuilder
 
                     if (surfaces.Count == MaxSurfacesPerMesh)
                     {
-                        FlushCellPart(surfaces, CellPartName(baseName, part++), cell.sky != 0, keptByGodot);
+                        FlushCellPart(surfaces, CellPartName(baseName, part++), cell.sky != 0);
                         surfaces.Clear();
                     }
 
@@ -1648,13 +1624,9 @@ public static class MapBuilder
                     }
 
                     surfaces.Add((b, material, twins, split));
-                    if (!keptByGodot)
-                    {
-                        _map.RdGeometry?.Add(cell, key.Item2, material, entry, b, _map.Textures);
-                    }
                 }
 
-                FlushCellPart(surfaces, CellPartName(baseName, part), cell.sky != 0, keptByGodot);
+                FlushCellPart(surfaces, CellPartName(baseName, part), cell.sky != 0);
                 yield return true;
                 FlushCellPart(rdSurfaces, CellPartName(baseName + "_Rd", rdPart), cell.sky != 0, rdLayer: rdLayer);
             }
@@ -1688,14 +1660,14 @@ public static class MapBuilder
         private static bool AnimatesShadow(Material material) =>
             material is ShaderMaterial { Shader: { } shader } && shader.HasMeta("svm_shadow_animated") && shader.GetMeta("svm_shadow_animated").AsBool();
 
-        private void FlushCellPart(List<(SurfaceBuilder Surface, Material Material, LightReach.Twins Twins, bool Split)> surfaces, string name, bool sky, bool worldLayer = false, uint rdLayer = 0)
+        private void FlushCellPart(List<(SurfaceBuilder Surface, Material Material, LightReach.Twins Twins, bool Split)> surfaces, string name, bool sky, uint rdLayer = 0)
         {
             if (surfaces.Count == 0)
             {
                 return;
             }
 
-            bool animatedShadow = worldLayer;
+            bool animatedShadow = false;
             var grouped = new ArrayMesh { ResourceName = name };
             var groupedTwins = new List<LightReach.Twins>();
             var bounded = new List<(ArrayMesh Mesh, LightReach.Twins Twins, Aabb? Spheres, bool Ordered)>();
@@ -1780,12 +1752,6 @@ public static class MapBuilder
             _map.Stats.StaticSurfaces += mesh.GetSurfaceCount();
             return node;
         }
-
-        private static string? Str(JsonElement e, string name) =>
-            e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-
-        private static bool Bool(JsonElement e, string name) =>
-            e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.True;
 
         private static FVector Vec(JsonElement e, string name)
         {

@@ -26,15 +26,7 @@ public sealed class CamNetworkSessionTests
             HostMode = PlayHostMode.Inline, MatchSeed = 3, SimLink = latency ? SimLinkProfile.B : null,
         }, clock);
         var trace = new List<string>();
-        void Tick(int count = 1)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.NowMicroseconds += 1_000_000 / Sim.Hz;
-                session.Step(clock.NowMicroseconds);
-                session.Input.EndTick();
-            }
-        }
+        void Tick(int count = 1) => session.Tick(clock, count);
         for (int i = 0; i < 1800 && (session.LocalPawn?.MyWeapon is null ||
             session.ServerController?.SBPawn?.MyWeapon is null || session.LocalController!.IsInState("WaitingForPawn")); i++) Tick();
         Tick(120);

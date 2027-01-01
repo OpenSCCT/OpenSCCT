@@ -106,23 +106,6 @@ public partial class CombatFxView : Node3D
 
     public int Sparks { get; private set; }
 
-    public int LiveMarks
-    {
-        get
-        {
-            int n = 0;
-            foreach ((MeshInstance3D node, _) in _marks)
-            {
-                if (node.Visible)
-                {
-                    n++;
-                }
-            }
-
-            return n;
-        }
-    }
-
     public int LiveFlashes => _flashes.Count;
 
     /// <summary>Where the last flash was drawn (Godot space), for checks.</summary>
@@ -523,7 +506,6 @@ public partial class CombatFxView : Node3D
 
     private EffectMaterial FlashMaterial(Color colour) => new()
     {
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
         BlendMode = BaseMaterial3D.BlendModeEnum.Add,
         BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
@@ -707,7 +689,6 @@ public partial class CombatFxView : Node3D
         };
         particles.MaterialOverride = new EffectMaterial
         {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
             VertexColorUseAsAlbedo = true,
@@ -736,7 +717,6 @@ public partial class CombatFxView : Node3D
         {
             material = new EffectMaterial
             {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 AlbedoTexture = texture,
                 CullMode = BaseMaterial3D.CullModeEnum.Disabled,
@@ -812,7 +792,6 @@ public partial class CombatFxView : Node3D
         _shockMark = MarkMaterial(RadialTexture(new Color(0.08f, 0.12f, 0.25f), 0.7f));
         _tracerMaterial = new EffectMaterial
         {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
             AlbedoColor = new Color(1f, 0.85f, 0.55f),
         };
@@ -853,7 +832,6 @@ public partial class CombatFxView : Node3D
 
     private static EffectMaterial MarkMaterial(Texture2D texture) => new()
     {
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
         AlbedoTexture = texture,
         CullMode = BaseMaterial3D.CullModeEnum.Disabled,

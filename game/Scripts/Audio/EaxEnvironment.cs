@@ -6,7 +6,6 @@ namespace OpenScctGame.Audio;
 /// <summary>Complete native EAX 3 listener packet, with an EFX view for comparison tools.</summary>
 public sealed class EaxEnvironment
 {
-    public const int PropertyCount = 27;
     private readonly float[] _values;
     private readonly float[] _eax;
     private EaxEnvironment(float[] values, string? invalidProperty = null, float[]? eax = null)

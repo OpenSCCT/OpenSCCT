@@ -18,9 +18,6 @@ public sealed partial class SpyAi
     private float _hackJudgement = 1f;
     private Pawn? _hackThreat;
 
-    /// <summary>Hacks this spy broke off, and hacks continued under fire.</summary>
-    public int HacksLeft { get; private set; }
-
     /// <summary>Seconds of hacking a terminal still needs. Players see its percentage on the HUD.</summary>
     internal static float HackSecondsLeft(SComputerObjectiveTrigger terminal) =>
         SvmMath.Max(0f, terminal.CaptureTime - (terminal.bTriggering ? terminal.DeltaCaptureTime : 0f));
@@ -40,7 +37,6 @@ public sealed partial class SpyAi
         if (left <= danger) return true;
         if (!aware && danger > ((SpyAiK.LeaveHackSeconds + (SpyAiK.LeaveHackEarlier * Difficulty.Stealth)) * (1f - (0.4f * Nerve))) + (Plays.Bluffs(Bot) ? 1.5f : 0f)) return true;
 
-        HacksLeft++;
         _leftTerminal = terminal;
         _leftAt = now;
         _hack = HackPhase.Walk;

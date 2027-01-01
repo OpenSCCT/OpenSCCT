@@ -266,12 +266,7 @@ public abstract partial class AiBrain
         ObjectiveNatives.UsableByAllows(entry.UsableBy, ObjectiveNatives.PawnTypeOf(Pc)) &&
         !World.Devices.ClaimedByMate(entry, Bot, now) && !EnemyBelievedNear(entry.Location);
 
-    private bool EnemyBelievedNear(FVector at)
-    {
-        foreach (AiContact c in Bot.Memory.Contacts)
-            if (c.Confidence > 0.35f && (c.Position - at).SizeSquared() < AiErrandK.EnemyKeepOut * AiErrandK.EnemyKeepOut) return true;
-        return false;
-    }
+    private bool EnemyBelievedNear(FVector at) => Bot.Memory.BelievesNear(at, AiErrandK.EnemyKeepOut, 0.35f);
 
     /// <summary>Starts the nearest candidate. 0 with none in reach, null while the walks are being measured.</summary>
     private float? Nearest(AiErrand kind, float maxCost, float score, float now)

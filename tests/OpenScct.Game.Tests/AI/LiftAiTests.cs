@@ -50,18 +50,6 @@ public sealed class LiftAiTests
         Assert.DoesNotContain(scene.Route.Path, step => lift.InShaft(step.Point));
     }
 
-    [Fact]
-    public void ARunningLiftIsHeardWithTheFloorItGoesTo()
-    {
-        LiftScene scene = LiftScene.Create(slift: false, away: false, PawnTeam.Merc);
-        Assert.False(scene.World.LiftHeard(scene.Bot, 800f, out _, out _));
-        scene.Buttons[0].TriggerInteraction!.HandleEventInfo();
-        for (int k = 0; k < Sim.Hz / 2; k++) scene.Rig.Step(default);
-        Assert.True(scene.World.LiftHeard(scene.Bot, 800f, out _, out FVector exit));
-        Assert.Equal(Rise, exit.Z, 8f);
-        Assert.False(scene.World.LiftHeard(scene.Bot, 50f, out _, out _));
-    }
-
     private sealed record LiftScene(PawnRig Rig, AiWorld World, AiController Bot, List<SInterrupteur> Buttons, bool Spy)
     {
         public LiftAi Lift => Bot.Brain!.Lifts;

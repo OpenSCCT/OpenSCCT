@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.SBase;
 using OpenScct.Server;
@@ -65,14 +64,6 @@ internal sealed class FixtureLobby : IOnlineLobbySession
         _members.Add(new(9, "New remote player", HudSide.Merc, false, false, false, 42, ""));
         Notify();
     }
-    public void FillCapacityRoster()
-    {
-        Setup = Setup with { MaxPlayers = 24, Bots = BotFill.Off };
-        _members.Clear();
-        for (int id = 1; id <= 26; id++)
-            _members.Add(new(id, "Player " + id, id <= 12 ? HudSide.Spy : id <= 24 ? HudSide.Merc : null,
-                true, id == 1, id == 1, 42, ""));
-    }
     public IReadOnlyList<LobbyPlayer> Players => _members.Where(p => p.Side is not null).Select(p => new LobbyPlayer(p.Name, p.Side!.Value, p.Ready, p.IsLocal, p.IsBot)).ToArray();
     public IReadOnlyList<LobbyMessage> Messages { get; set; } = Array.Empty<LobbyMessage>();
     public IReadOnlyList<(string Id, string Title)> Maps { get; init; } = new[] { ("TestBox", "Test Box") };
@@ -82,7 +73,6 @@ internal sealed class FixtureLobby : IOnlineLobbySession
     public void SetReady(bool ready) { _members[0] = _members[0] with { Ready = ready }; Notify(); }
     public void Spectate() { _members[0] = _members[0] with { Side = null }; Notify(); }
     public void ApplySetup(LobbySetup setup) { Setup = setup; Notify(); }
-    public LobbySetup DefaultsFor(string map, EGameMode mode) => new() { Map = map, Mode = mode };
     public USMapSettings? MapSettings(string map) => Settings;
     public void Start(SceneTree tree) { Launching = !Launching; Notify(); }
     public int Leaves { get; private set; }

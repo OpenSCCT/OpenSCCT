@@ -373,9 +373,6 @@ public partial class PlayMenu : Node
         Menu?.Sync();
     }
 
-    /// <summary>Closes every page and gives the keys back.</summary>
-    public void Close() => Act(Model.CloseAll());
-
     public override void _Process(double delta)
     {
         if (!IsOpen)

@@ -93,13 +93,8 @@ public sealed class ActorLighting
     private readonly HashSet<string> _off = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<LightEntry> _spawned = [];
 
-    public int LightCount => _lights.Count;
-
     /// <summary>Map lights considered by the last selection, before switches, zones and exact scoring.</summary>
     public int LastMapCandidates { get; private set; }
-
-    /// <summary>Spawned lights that light actors (see <see cref="SetSpawned"/>).</summary>
-    public int SpawnedCount => _spawned.Count;
 
     /// <summary>
     /// Replaces this frame's spawned lights (flash lights, muzzle flashes, the flare). They are ranked with the map's

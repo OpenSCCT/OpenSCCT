@@ -118,17 +118,11 @@ public sealed class ParticleSystemView
     /// <summary>Quads, segments and mesh instances drawn by the last <see cref="Draw"/>.</summary>
     public int Drawn { get; private set; }
 
-    /// <summary>Sprite quads drawn by the last <see cref="Draw"/>, per sub-emitter.</summary>
-    public IReadOnlyList<int> DrawnPerEmitter => _drawnPer;
-
-    private readonly List<int> _drawnPer = [];
-
     /// <summary>Rebuilds every sub-emitter's geometry for the owner and camera of this frame.</summary>
     public void Draw(in ParticleOwner owner, in ParticleCamera camera, ReadOnlySpan<Plane> frustum = default)
     {
         int total = 0;
         bool godot = !Rd.RdWorldRenderer.DrawsAlone;
-        _drawnPer.Clear();
         foreach (Layer layer in _layers)
         {
             ParticleEmitterSim e = layer.Emitter;
@@ -136,7 +130,6 @@ public sealed class ParticleSystemView
             if (e.Disabled)
             {
                 Clear(layer);
-                _drawnPer.Add(0);
                 continue;
             }
 
@@ -145,7 +138,6 @@ public sealed class ParticleSystemView
                 // Test the box before computing axes, spin and UV cells. It holds every orientation of every live
                 // sprite.
                 layer.Show(false);
-                _drawnPer.Add(0);
                 continue;
             }
 
@@ -173,7 +165,6 @@ public sealed class ParticleSystemView
                     break;
             }
 
-            _drawnPer.Add(n);
             total += n;
         }
 

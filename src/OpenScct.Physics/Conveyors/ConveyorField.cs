@@ -63,8 +63,6 @@ public sealed class ConveyorField
         }
     }
 
-    public void Remove(IConveyor conveyor) => _conveyors.Remove(conveyor);
-
     /// <summary>
     /// Grows with every start, stop or reversal of a conveyor within <see cref="ConveyorK.RevisionReach"/> of
     /// <paramref name="location"/>. A movement correction carries the server's value there. A lower value on the client

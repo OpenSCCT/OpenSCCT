@@ -100,8 +100,6 @@ public static class CombatDispatch
         "s_PlayerCharging_Hit", "s_PlayerCharging_HitEnemy", "s_PlayerCharging_HitFriend", "s_PlayerCharging_HitWall",
         "s_PlayerCharging_HitStickyShocked");
     private static readonly HashSet<Name> s_noSmoke = BuildNoSmoke();
-    private static readonly HashSet<Name> s_plainWalking = Set(
-        "s_PlayerWalkingSt2H", "s_PlayerWalkingSt0H", "s_PlayerWalkingCr0H", "s_PlayerWalkingCr2H");
     private static readonly HashSet<Name> s_canBeGrabbed = Set(
         "s_PlayerWalkingSt2H", "s_PlayerWalkingCr2H", "s_GrabbingPlayer", "s_ReanimateFriend_2H",
         "s_UseObject_CamNetworkCrWaitForServer", "s_UseObject_CamNetworkStWaitForServer", "s_InteractWithObject",
@@ -150,15 +148,6 @@ public static class CombatDispatch
 
     /// <summary>True in the states that ignore GoInSmoke.</summary>
     public static bool IgnoresSmoke(Name State) => s_noSmoke.Contains(State);
-
-    /// <summary>True in the four plain walking stances (the taser knock-down states).</summary>
-    public static bool IsPlainWalking(Name State) => s_plainWalking.Contains(State);
-
-    /// <summary>True in s_PlayerWalking and every state that extends it.</summary>
-    public static bool IsWalking(Name State) => s_walking.Contains(State);
-
-    /// <summary>True in s_PlayerJump and the falling states that extend it.</summary>
-    public static bool IsJumping(Name State) => s_jump.Contains(State);
 
     /// <summary>CanBeGrabbed of states no combat state class defines (spy-grab.md, evidence).</summary>
     public static bool DefaultCanBeGrabbed(Name State) => s_canBeGrabbed.Contains(State);

@@ -14,8 +14,6 @@ namespace OpenScct.Game.Tests.Equipment;
 /// </summary>
 public sealed class MineTests
 {
-    private static readonly FVector Up = new(0f, 0f, 1f);
-
     private static T Mine<T>(CombatScene Scene, T Mine, FVector At, Pawn? Owner = null)
         where T : SMines =>
         Scene.Level.SpawnActor(Mine, At, default, Owner, Owner) ?? throw new System.InvalidOperationException("mine did not spawn");

@@ -50,9 +50,6 @@ public sealed record HostRequest
     /// <summary>The host's install id, shared with its player so guests use the same tag in server lists.</summary>
     public string? HostInstallId { get; init; }
 
-    /// <summary>The folder each round is recorded into as a demo (docs/DEMOS.md), or null to record nothing.</summary>
-    public string? DemoFolder { get; init; }
-
     /// <summary>Bind to loopback only (smoke tests).</summary>
     public bool LoopbackOnly { get; init; }
 
@@ -113,8 +110,6 @@ public sealed class ListenHost : IDisposable
     /// <summary>The thread's failure, if it stopped.</summary>
     public Exception? Failure { get; private set; }
 
-    public bool IsRunning => _thread.IsAlive;
-
     public int Port => Udp.LocalPort;
 
     /// <summary>Opens the port and session and starts the host thread. Throws with a readable reason.</summary>
@@ -158,7 +153,6 @@ public sealed class ListenHost : IDisposable
                 LanPort = request.LanPort,
                 LanLoopbackOnly = request.LoopbackOnly,
                 RequireAccounts = request.RequireAccounts,
-                DemoFolder = request.DemoFolder,
                 UploadHostedDemo = HostedDemoUploads.ForSession(request),
                 HostAccount = request.HostAccount,
                 HostInstallId = request.HostInstallId,

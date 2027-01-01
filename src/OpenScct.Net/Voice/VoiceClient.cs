@@ -318,8 +318,6 @@ public sealed class VoiceClient : IVoiceEndpoint, IDisposable
 
     public VoiceTalker? FindTalker(ushort id) => _talkerById.GetValueOrDefault(id);
 
-    public bool IsMuted(ushort talker) => _muted.Contains(talker);
-
     /// <summary>
     /// Mutes or unmutes a talker for this player (and asks the server to stop or resume sending them).
     /// </summary>

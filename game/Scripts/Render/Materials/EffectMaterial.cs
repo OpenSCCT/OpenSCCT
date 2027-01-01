@@ -29,11 +29,6 @@ public partial class EffectMaterial : ShaderMaterial
     // Animated every frame by the beams and marks: names made once.
     private static readonly StringName s_colorName = "effect_color", s_scaleName = "effect_uv_scale", s_offsetName = "effect_uv_offset";
 
-    public BaseMaterial3D.ShadingModeEnum ShadingMode
-    {
-        get => BaseMaterial3D.ShadingModeEnum.Unshaded;
-        set { if (value != BaseMaterial3D.ShadingModeEnum.Unshaded) throw new ArgumentOutOfRangeException(nameof(value)); }
-    }
     public BaseMaterial3D.BlendModeEnum BlendMode { get => _blend; set { _blend = value; Rebuild(); } }
     public BaseMaterial3D.TransparencyEnum Transparency { get => _transparency; set { _transparency = value; Rebuild(); } }
     public BaseMaterial3D.CullModeEnum CullMode { get => _cull; set { _cull = value; Rebuild(); } }

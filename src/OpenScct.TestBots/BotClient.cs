@@ -52,12 +52,6 @@ public sealed class BotClient : IDisposable
     /// <summary>The local player's controller, once it arrived.</summary>
     public SPlayerController? Controller => Session.LocalPlayer as SPlayerController;
 
-    /// <summary>Frames in which the brain decided something (the player had a pawn).</summary>
-    public long ThinkFrames { get; private set; }
-
-    /// <summary>The last input written.</summary>
-    public BotInput LastInput { get; private set; }
-
     /// <summary>One client tick (receive, think, tick the world, send).</summary>
     public void Tick(long nowMicros) => Session.Tick(nowMicros);
 
@@ -72,7 +66,6 @@ public sealed class BotClient : IDisposable
         {
             Brain.Reset();
             BotInput.Idle.ApplyTo(pc);
-            LastInput = BotInput.Idle;
             return;
         }
 
@@ -80,8 +73,6 @@ public sealed class BotClient : IDisposable
         _context.Pawn = pawn;
         BotInput input = Brain.Think(_context);
         input.ApplyTo(pc);
-        LastInput = input;
-        ThinkFrames++;
     }
 
     public void Dispose()

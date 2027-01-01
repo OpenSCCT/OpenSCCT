@@ -39,22 +39,6 @@ public sealed class MagmaOverride
 
     /// <summary>Shifts a text left when it would end outside the screen (the time limit).</summary>
     public bool KeepInside { get; set; }
-
-    public void Clear()
-    {
-        Hidden = null;
-        Anchor = null;
-        Text = null;
-        Color = null;
-        Tint = null;
-        Rotation = null;
-        AlphaGain = null;
-        Pos = null;
-        Top = null;
-        MoveTop = null;
-        Region = null;
-        KeepInside = false;
-    }
 }
 
 /// <summary>

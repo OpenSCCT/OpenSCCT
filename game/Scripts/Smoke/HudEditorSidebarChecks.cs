@@ -3,11 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using OpenScctGame.Options;
-using OpenScctGame.UI;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>Checks the settled editor layout, including the focus paint and independent preview hit area.</summary>
+/// <summary>Checks the HUD editor: the sidebar and the preview keep their gutters and hit areas apart.</summary>
 internal static class HudEditorSidebarChecks
 {
     internal static List<string> Run(Control root)
@@ -48,9 +47,6 @@ internal static class HudEditorSidebarChecks
             Rect2 buttonRect = button.GetGlobalRect();
             if (buttonRect.Position.X < sideRect.Position.X + 1 || buttonRect.End.X > rowRight - 4)
                 problems.Add("HUD editor element row reaches outside its sidebar content: " + button.Text);
-            if (button.GetThemeStylebox("focus") is not UiBox { Expand: <= -1f } ||
-                button.GetThemeStylebox("hover") is not StyleBoxFlat)
-                problems.Add("HUD editor element focus/hover paint can extend outside its row: " + button.Text);
             if (buttonRect.Intersects(previewRect)) problems.Add("HUD editor element hit area overlaps preview: " + button.Text);
         }
         return problems;

@@ -26,9 +26,6 @@ public sealed class HudReceiver
         _hud = hud ?? throw new ArgumentNullException(nameof(hud));
     }
 
-    /// <summary>Messages received so far, for tests.</summary>
-    public int Received { get; private set; }
-
     /// <summary>The chat panel, once the play scene has added it.</summary>
     public ChatInput? ModernChat { get; set; }
 
@@ -80,22 +77,18 @@ public sealed class HudReceiver
         switch (call.Function.ToString())
         {
             case "ReceiveLocalizedMessage":
-                Received++;
                 _hud.Activity.Bind(pc, pc.Level.TimeSeconds);
                 HudMessages.ReceiveLocalizedMessage(pc, call.Class.Path ?? HudMessages.GameMessagesClass, call.Int, call.Pri1, call.Pri2,
                     call.Object ?? call.Actor, _hud.ClassicEvents ? null : _hud.Activity);
                 return true;
             case "TeamMessage":
-                Received++;
                 TeamMessage(pc, call.Pri1, call.Text ?? "", call.Name1.IsNone ? "" : call.Name1.ToString());
                 return true;
             case "ClientMessage":
-                Received++;
                 ClientMessage(pc, call.Text ?? "", call.Name1.IsNone ? "" : call.Name1.ToString());
                 return true;
             case "ClientNotifyNoise":
                 // The sound arrows (SPlayerController.ClientNotifyNoise).
-                Received++;
                 pc.ClientNotifyNoise(call.Actor ?? call.Object as Actor, call.Float1);
                 return true;
             default:
@@ -127,7 +120,6 @@ public sealed class HudReceiver
     /// <summary>A chat line as the original's TeamMessage with the sender's name.</summary>
     private void OnChat(ChatLine line)
     {
-        Received++;
         if (ModernChat is { } chat)
         {
             ChatNotifications.ReceiveChat(chat.Transcript, line, chat.Clock(), _client?.LocalTeam ?? ChatK.NoTeam);

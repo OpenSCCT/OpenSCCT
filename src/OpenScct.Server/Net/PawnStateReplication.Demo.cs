@@ -20,13 +20,13 @@ public sealed partial class PawnStateReplication
             uint wireEpoch = sameLifetime ? viewer!.WireEpoch : (viewer?.WireEpoch ?? 0) + 1;
             long newest = sameLifetime && viewer!.SnapshotTick >= 0 ? viewer.SnapshotTick : track.Newest;
             if (track.Newest - newest >= History - PhaseRecoveryTicks) return false;
-            if (!WriteDemoPose(channel, bootstrap, pawn, track, wireEpoch, newest))
+            if (!WriteDemoPose(channel, pawn, track, wireEpoch, newest))
                 return false;
         }
         return true;
     }
 
-    private static bool WriteDemoPose(ActorChannel channel, NetConnection bootstrap, SBasePawn pawn, Track track,
+    private static bool WriteDemoPose(ActorChannel channel, SBasePawn pawn, Track track,
         uint wireEpoch, long newest)
     {
         const int interpolationTicks = 6;

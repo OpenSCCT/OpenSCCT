@@ -109,15 +109,7 @@ public sealed class SpectatorNetworkTests
             Bots = [new("Watcher", team, () => new IdleBrain()), new("First", team, () => new IdleBrain()),
                 new("Second", team, () => new IdleBrain()), new("Opponent", team == BotTeam.Spy ? BotTeam.Merc : BotTeam.Spy, () => new IdleBrain())],
         }, network.Bind, "server", 0);
-        long tick = 0;
-        void Step(int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.AdvanceTo(VirtualClock.TickToMicroseconds(++tick, Sim.Hz));
-                match.Step(clock.NowMicroseconds);
-            }
-        }
+        void Step(int count) => match.Tick(clock, count);
         Step(900);
         BotClient owner = match.Bots[0];
         SPlayerController watcher = match.ServerController(owner)!;

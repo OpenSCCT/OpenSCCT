@@ -31,20 +31,6 @@ public sealed class BotContext
     /// <summary>The client's map (loaded once Welcome arrived).</summary>
     public MapInfo Map => Session.Map!;
 
-    /// <summary>The replicated game state, once its channel opened.</summary>
-    public GameReplicationInfo? Gri
-    {
-        get
-        {
-            foreach (GameReplicationInfo gri in World.Level.AllActors<GameReplicationInfo>())
-            {
-                return gri;
-            }
-
-            return null;
-        }
-    }
-
     /// <summary>Line of sight between two points on the client's map (BSP and static geometry).</summary>
     public bool CanSee(FVector from, FVector to) => Map.Physics?.Collision.FastTrace(to, from) ?? true;
 }

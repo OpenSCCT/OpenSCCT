@@ -371,12 +371,6 @@ public sealed class PlayAnimSmoke : SmokeTest
 
     private void SaveShot(double dt)
     {
-        string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");
-        if (string.IsNullOrWhiteSpace(folder) || DisplayServer.GetName() == "headless" || _root is null)
-        {
-            return;
-        }
-
         _shotClock -= dt;
         if (_shotClock > 0)
         {
@@ -384,10 +378,7 @@ public sealed class PlayAnimSmoke : SmokeTest
         }
 
         _shotClock = 1.0;
-        Directory.CreateDirectory(folder);
-        Image image = _root.GetViewport().GetTexture().GetImage();
-        string label = _step.Length > 0 ? _step : "wait";
-        image.SavePng(Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"anim-{_side}-{Time.GetTicksMsec():D8}-{label}.png")));
+        Picture(_root, $"anim-{_side}-{Time.GetTicksMsec():D8}-{(_step.Length > 0 ? _step : "wait")}");
     }
 
     private SmokeResult Finish(SmokeResult result)

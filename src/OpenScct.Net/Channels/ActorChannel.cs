@@ -712,10 +712,6 @@ public sealed partial class ActorChannel : Channel
         return bunch;
     }
 
-    /// <summary>Starts a bunch calling the function at <paramref name="functionIndex"/> of the layout.</summary>
-    public FOutBunch BeginFunction(int functionIndex, bool reliable) =>
-        BeginFunction(Layout?.Functions[functionIndex] ?? throw new InvalidOperationException("The channel has no actor."), reliable);
-
     public int SendFunction(FOutBunch bunch) => Connection.SendBunch(bunch);
 
     /// <summary>Writes and sends one call of <paramref name="function"/> (rule 19.7: non-bool parameters lead with a non-zero bit).</summary>

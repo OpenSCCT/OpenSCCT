@@ -354,19 +354,6 @@ public sealed partial class ResponsiveSmokeField
         Revision = Math.Max(Revision, revision);
     }
 
-    /// <summary>Whether blast pressure passes along the line. Uses the grid only, no physics queries.</summary>
-    public bool GridLineOpen(FVector start, FVector end)
-    {
-        float distance = FVector.Dist(start, end);
-        int steps = Math.Max(1, (int)MathF.Ceiling(distance / (CellSize * .2f)));
-        for (int i = 0; i <= steps; i++)
-        {
-            int cell = CellIndex(start + (end - start) * (i / (float)steps));
-            if (cell >= 0 && Cells[cell] == 0) return false;
-        }
-        return true;
-    }
-
     public static float DistanceToSegment(FVector point, FVector start, FVector end)
     {
         FVector direction = end - start;

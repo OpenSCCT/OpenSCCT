@@ -33,7 +33,6 @@ public partial class GearMenu : MenuPage
     public event Action? Closed;
     public event Action? TeamSwapRequested;
     public bool CanSwitchTeam { get; init; }
-    public bool OwnKeys { get; init; }
 
     public override void _Ready()
     {

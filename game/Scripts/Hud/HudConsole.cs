@@ -44,8 +44,6 @@ public sealed class HudConsole
 
     private readonly List<HudConsoleLine> _lines = new();
 
-    public IReadOnlyList<HudConsoleLine> Current => _lines;
-
     public MagmaDrawList DrawList { get; } = new();
 
     /// <summary><c>HUD.Message(PRI, Msg, MsgType)</c>: puts "Name: " before Say and TeamSay lines.</summary>

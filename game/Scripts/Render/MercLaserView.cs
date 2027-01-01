@@ -64,9 +64,6 @@ public sealed partial class MercLaserView : Node3D
 
     private bool _localFromFx;
 
-    /// <summary>Frames the local merc's beam was drawn.</summary>
-    public int LocalFrames { get; private set; }
-
     /// <summary>True when the beam mesh came from the render pack (else a thin stand-in).</summary>
     public bool PackMesh { get; private set; }
 
@@ -144,7 +141,6 @@ public sealed partial class MercLaserView : Node3D
                 LocalVisible = true;
                 LocalStart = start;
                 LocalEnd = end;
-                LocalFrames++;
             }
         }
 
@@ -313,7 +309,6 @@ public sealed partial class MercLaserView : Node3D
         {
             var standIn = new EffectMaterial
             {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 AlbedoColor = new Color(1f, 0.1f, 0.1f, 0.6f),
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 BlendMode = BaseMaterial3D.BlendModeEnum.Add,
@@ -325,7 +320,6 @@ public sealed partial class MercLaserView : Node3D
 
         _dotMaterial ??= new EffectMaterial
         {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             AlbedoColor = new Color(1f, 0.15f, 0.1f, 1f),
             AlbedoTexture = Map?.Textures.Get("sfx.Flare.ATT_flare") ?? CoronaFallback(),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,

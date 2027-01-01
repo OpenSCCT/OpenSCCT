@@ -18,7 +18,7 @@ namespace OpenScctGame.Smoke;
 /// The light popups (random map, alternate rules, Customize bots, Bot profiles) and the offline lobby, from 800×600 to
 /// 5120×1440. Checks their keys and mouse, that the page behind takes no input, and that the focus comes back.
 /// </summary>
-public sealed partial class PopupsLightSmoke : SmokeTest
+public sealed partial class PopupsLightSmoke : LightPageSmoke
 {
     public const string TestName = "popups-light";
 
@@ -39,7 +39,6 @@ public sealed partial class PopupsLightSmoke : SmokeTest
     private static readonly string[] s_windows = ["random", "drawn", "alternate", "alternate-read", "offline", "ready", "navigation"];
     private static readonly string[] s_bots = ["lineup", "traits", "traits-merc", "gadgets", "weapon", "look", "question", "library", "empty", "import", "share", "name"];
 
-    private readonly List<string> _problems = [];
     private readonly List<Action> _steps = [];
     private string _hostBots = string.Empty, _clipboard = string.Empty;
     private BotProfileLibrary _library = BotProfileLibrary.Empty;
@@ -49,7 +48,7 @@ public sealed partial class PopupsLightSmoke : SmokeTest
     private LocalLobby? _offline;
     private MapCatalog _maps = null!;
     private string _map = string.Empty;
-    private int _state, _size, _frames, _stage, _step;
+    private int _state, _size, _step;
 
     private readonly string _name;
 
@@ -110,13 +109,6 @@ public sealed partial class PopupsLightSmoke : SmokeTest
         }
     }
 
-    private SmokeResult Go(int stage)
-    {
-        _stage = stage;
-        _frames = 0;
-        return SmokeResult.Running;
-    }
-
     private SmokeResult Finish()
     {
         (BotShareDialog.Copy, BotShareDialog.Paste) = (_copy!, _paste!);
@@ -126,9 +118,7 @@ public sealed partial class PopupsLightSmoke : SmokeTest
         OnlineSettings.Current.HostPlan = _hostPlan;
         OnlineSettings.Current.HostBots = _hostBots;
         OnlineSettings.Current.Save();
-        return _problems.Count == 0
-            ? SmokeResult.Pass(_name == UseTestName ? $"{_steps.Count} steps with keys and mouse" : $"{States.Length} pages at {Sizes.Length} window sizes and a live resize" + (_steps.Count > 0 ? $", {_steps.Count} steps with keys" : ""))
-            : SmokeResult.Fail(string.Join("; ", _problems.Distinct().Take(24)));
+        return Verdict(_name == UseTestName ? $"{_steps.Count} steps with keys and mouse" : $"{States.Length} pages at {Sizes.Length} window sizes and a live resize" + (_steps.Count > 0 ? $", {_steps.Count} steps with keys" : ""));
     }
 
     private SmokeResult LiveResize(SceneTree tree)
@@ -732,11 +722,7 @@ public sealed partial class PopupsLightSmoke : SmokeTest
         field.EmitSignal(LineEdit.SignalName.TextChanged, text);
     }
 
-    private static bool Shown(Node page, string name) => page.FindChildren(name, string.Empty, true, false).OfType<Control>().Any(c => c.IsVisibleInTree());
-
-    private static string Focus(SceneTree tree) => tree.Root.GuiGetFocusOwner()?.Name.ToString() ?? "nothing";
-
-    private static int Lit(Node page) => page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>()
+    private static new int Lit(Node page) => page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>()
         .Count(b => b.IsVisibleInTree() && b.GetThemeStylebox("normal") is StyleBoxFlat box && box.BgColor == UiLight.Paper)
         + page.FindChildren("*", nameof(Control), true, false).OfType<Control>().Count(f => f is LineEdit or Slider && f.IsVisibleInTree() && f.HasFocus());
 
@@ -748,61 +734,15 @@ public sealed partial class PopupsLightSmoke : SmokeTest
         return row is LightOptionRow { TooltipText: var tooltip } && label.Name != "Value" && tooltip.Contains(label.Text, StringComparison.Ordinal);
     }
 
-    private static IEnumerable<string> Cut(Node page)
+    private static new IEnumerable<string> Cut(Node page)
     {
         foreach (Label label in page.FindChildren("*", nameof(Label), true, false).OfType<Label>()
             .Where(l => l.IsVisibleInTree() && l.TextOverrunBehavior != TextServer.OverrunBehavior.NoTrimming && !Told(l) && !l.GetParent().GetParent().Name.ToString().StartsWith("ReelCard", StringComparison.Ordinal)))
         {
-            float needs = label.GetThemeFont("font").GetStringSize(label.Text, HorizontalAlignment.Left, -1f, label.GetThemeFontSize("font_size")).X;
+            float needs = Width(label, label.Text);
             if (needs > label.Size.X + 1f) yield return $"'{label.Text}' is cut ({needs:0} in {label.Size.X:0})";
         }
 
-        foreach (LightButton button in page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>().Where(b => b.IsVisibleInTree() && b.Text.Length > 0))
-        {
-            float needs = button.GetThemeFont("font").GetStringSize(button.Text, HorizontalAlignment.Left, -1f, button.GetThemeFontSize("font_size")).X;
-            if (needs > button.Size.X + 1f) yield return $"'{button.Text}' is cut";
-        }
-    }
-
-    private static void Press(SceneTree tree, Key key)
-    {
-        foreach (bool down in new[] { true, false })
-        {
-            using var e = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down };
-            tree.Root.PushInput(e);
-        }
-    }
-
-    private static void Move(SceneTree tree, Control to)
-    {
-        Vector2 at = to.GetGlobalRect().GetCenter();
-        using var moved = new InputEventMouseMotion { Relative = Vector2.One, Position = at, GlobalPosition = at };
-        tree.Root.PushInput(moved);
-    }
-
-    private static void Click(SceneTree tree, Control on)
-    {
-        Vector2 at = on.GetGlobalRect().GetCenter();
-        foreach (bool down in new[] { true, false })
-        {
-            using var e = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at };
-            tree.Root.PushInput(e);
-        }
-    }
-
-    private static void Resize(SceneTree tree, Vector2I size)
-    {
-        if (DisplayServer.GetName() != "headless")
-        {
-            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-            DisplayServer.WindowSetSize(size);
-        }
-
-        tree.Root.Size = size;
-    }
-
-    private void Expect(bool holds, string problem)
-    {
-        if (!holds) _problems.Add(problem);
+        foreach (string cut in CutButtons(page)) yield return cut;
     }
 }

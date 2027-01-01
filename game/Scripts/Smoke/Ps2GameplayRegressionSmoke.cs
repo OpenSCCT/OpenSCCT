@@ -104,7 +104,7 @@ public sealed class Ps2GameplayRegressionSmoke : SmokeTest
         else if (_phase == 2 && elapsed > 2)
         {
             Require(pawn.Health > 0 && hostPawn.Health > 0, "Fixture pawn died before interaction");
-            Save(context, "initial-markers.png"); CheckHud("initial");
+            Picture(context.Tree.Root, "initial-markers"); CheckHud("initial");
             if (_mode == "Sabotage") { Next(10, context); return SmokeResult.Running; }
             if (_mode == "Extraction") PlaceBoth(new FVector(-1749, -3058, 601), new FRotator(0, 49152, 0));
             else PlaceBoth(_computer!.Location + _computer.Rotation.Vector() * 130f, new FRotator(0, _computer.Rotation.Yaw + 32768, 0));
@@ -131,7 +131,7 @@ public sealed class Ps2GameplayRegressionSmoke : SmokeTest
             {
                 CheckHud("hacking", requireDraw: false);
                 Require(_root.Hud.Snapshot.Objectives.Any(o => o.Triggering && o.Percent > 0), "Client marker did not show hacking progress");
-                _hackingSeen = true; Save(context, "hacking-markers.png");
+                _hackingSeen = true; Picture(context.Tree.Root, "hacking-markers");
             }
             if (_computer!.Objective is { ObjectiveTaken: true })
             {
@@ -154,7 +154,7 @@ public sealed class Ps2GameplayRegressionSmoke : SmokeTest
                     return SmokeResult.Running;
                 }
                 GD.Print($"PS2_REGRESSION_COMPLETED authorityObjective={_computer.Objective.ActorId} clientObjective={replica.Objective.ActorId} snapshotWaitFrames={_completionWaitFrames} observedCompletionWaitSeconds={context.ElapsedSeconds - _completionAt:F3} matchingHudMarkers={completed.Length} untakenHudMarkers={completed.Count(o => !o.Taken)}");
-                Save(context, "completed-markers.png"); Finish("normal Neutralization capture and marker update");
+                Picture(context.Tree.Root, "completed-markers"); Finish("normal Neutralization capture and marker update");
             }
             else if (elapsed > _computer.CaptureTime + 30) return SmokeResult.Fail("Normal hack timed out");
         }
@@ -170,7 +170,7 @@ public sealed class Ps2GameplayRegressionSmoke : SmokeTest
                 Require(clientZones.Length > 0 && _root.Hud.Snapshot.Objectives.Any(o => o.Kind == HudObjectiveKind.DropZone &&
                     clientZones.Any(z => FVector.Dist(o.Location, z!.Location) < 1)), "Carried source vial has no valid destination marker");
                 _delivery = _flag.DropZone.OfType<SFlagDropZone>().First(z => !z.bDeleteMe);
-                InspectCamera(_delivery.Location); Save(context, "delivery-marker.png");
+                InspectCamera(_delivery.Location); Picture(context.Tree.Root, "delivery-marker");
                 Next(5, context);
             }
             else if (elapsed > 18) return SmokeResult.Fail("Normal pickup did not settle on both peers");
@@ -179,7 +179,7 @@ public sealed class Ps2GameplayRegressionSmoke : SmokeTest
         {
             CheckHud("carrying");
             Require(_root.Hud.Markers.DrawList.Items.Any(i => i.Path.StartsWith("ER/DropZone/", StringComparison.Ordinal)), "Valid delivery marker was not actually drawn");
-            Save(context, "delivery-marker.png");
+            Picture(context.Tree.Root, "delivery-marker");
             FVector approach = _delivery!.Location - new FVector(_delivery.CollisionRadius + 100f, 0, 0);
             approach.Z += pawn.CollisionHeight;
             PlaceBoth(approach, default); Next(6, context);
@@ -193,7 +193,7 @@ public sealed class Ps2GameplayRegressionSmoke : SmokeTest
         {
             if (_flag!.Objective is { ObjectiveTaken: true } && hostPawn.CarriedFlag is null && pawn.CarriedFlag is null)
             {
-                _keys.Release("BT_Up"); Save(context, "delivered.png"); Finish("normal pickup, rendered valid delivery marker and movement into source delivery volume");
+                _keys.Release("BT_Up"); Picture(context.Tree.Root, "delivered"); Finish("normal pickup, rendered valid delivery marker and movement into source delivery volume");
             }
             else if (elapsed > 10) return SmokeResult.Fail($"Physical delivery failed: pawn={hostPawn.Location},zone={_delivery!.Location},radius={_delivery.CollisionRadius},height={_delivery.CollisionHeight}");
         }
@@ -201,7 +201,7 @@ public sealed class Ps2GameplayRegressionSmoke : SmokeTest
         {
             if (pawn.SelectedGadget is SGadBomb && hostPawn.SelectedGadget is SGadBomb)
             {
-                Save(context, "modem-selected.png"); Next(11, context);
+                Picture(context.Tree.Root, "modem-selected"); Next(11, context);
             }
             else if (context.ElapsedSeconds - _cycleAt > .5)
             {
@@ -242,7 +242,7 @@ public sealed class Ps2GameplayRegressionSmoke : SmokeTest
         {
             // This close downward inspection frame intentionally excludes the
             // distant objective icons. Their actual draw was checked initially.
-            Save(context, "modem-placed.png"); CheckHud("modem-placed", requireDraw: false);
+            Picture(context.Tree.Root, "modem-placed"); CheckHud("modem-placed", requireDraw: false);
             Finish("normal gadget cycle and raw right mouse placed the original source modem; charge, mesh and triggering replicated");
         }
         return SmokeResult.Running;
@@ -291,18 +291,10 @@ public sealed class Ps2GameplayRegressionSmoke : SmokeTest
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
     private void PlaceBoth(FVector at, FRotator facing)
     {
-        bool host = Place(_root!.Session!.ServerController!, at, facing);
-        bool owner = Place(_root.Session.LocalController!, at, facing);
+        bool host = PlayLegs.Place(_root!.Session!.ServerController!, at, facing);
+        bool owner = PlayLegs.Place(_root.Session.LocalController!, at, facing);
         Require(host && owner, $"Fixture pose blocked: {at}, authority={host},owner={owner}");
         _root.Session.Host.Movement.EndpointOf(_root.Session.ServerController!)?.Server?.ReinitPawn();
-    }
-    private static bool Place(SPlayerController pc, FVector at, FRotator facing)
-    {
-        var pawn = pc.SBPawn!;
-        pawn.Velocity = pawn.Acceleration = default;
-        bool moved = MovementNatives.Driver(pawn)?.FarMoveActor(pawn, at) ?? pawn.SetLocation(at);
-        pawn.SetBase(null); pawn.bJustTeleported = true; pawn.Rotation = pc.Rotation = facing; pc.Location = pawn.Location;
-        return moved;
     }
     private bool FindModemPose(SPlayerController pc, out FVector at, out FRotator facing)
     {
@@ -321,7 +313,7 @@ public sealed class Ps2GameplayRegressionSmoke : SmokeTest
             if (floor is null) continue;
             traces++;
             p = hit + new FVector(0, 0, pc.SBPawn.CollisionHeight + 1);
-            if (!Place(pc, p, default)) continue;
+            if (!PlayLegs.Place(pc, p, default)) continue;
             poses++;
             foreach (int pitch in new[] { -16384, -6000, 0, 6000 })
             for (int yaw = 0; yaw < 65536; yaw += 8192)
@@ -338,10 +330,5 @@ public sealed class Ps2GameplayRegressionSmoke : SmokeTest
         }
         GD.Print($"PS2_REGRESSION_SURFACE_FAILED traces={traces} poses={poses} physics={pc.SBPawn.Physics} sAction={pc.SBPawn.sAction} charge={gadget!.Charge} refire={gadget.RefireRate} elapsed={gadget.Level.TimeSeconds-gadget.LastUsed} reasons={string.Join(';', reasons.Select(p=>$"{p.Key}:{p.Value}"))} targets={string.Join(';',pc.XLevel.Actors.OfType<SBombTargetObjectiveTrigger>().Select(t=>$"{t.Location}/{t.Ps2TargetRadius}/{t.Ps2TargetHeight},active={t.bActive},locked={t.bLocked}"))}");
         return false;
-    }
-    private static void Save(SmokeContext context, string name)
-    {
-        string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS"); if (string.IsNullOrEmpty(folder)) return;
-        Directory.CreateDirectory(folder); using Image image = context.Tree.Root.GetTexture().GetImage(); image.SavePng(Path.Combine(folder, name));
     }
 }

@@ -191,12 +191,6 @@ public static class GadgetFx
     /// <summary>The spy binoculars marked or cleared an objective.</summary>
     public static readonly Name BinocularsMark = new("BinocularsMark");
 
-    /// <summary>The spy binoculars' voice target changed (A = the merc's actor id, 0 when cleared).</summary>
-    public static readonly Name BinocularsVoice = new("BinocularsVoice");
-
-    /// <summary>A mine was removed or blew (A = 1 for an explosion).</summary>
-    public static readonly Name MineGone = new("MineGone");
-
     public static void Notify(Actor? Source, Name What, Name Detail = default, float A = 0f, float B = 0f)
     {
         if (Source?.XLevel is not { } level)
@@ -332,7 +326,4 @@ public static class GadgetWorld
         Hit = Start + d * enter;
         return true;
     }
-
-    /// <summary>The rotation of a direction vector (UE2 FVector::Rotation, roll 0).</summary>
-    public static FRotator RotationOf(FVector Dir) => Dir.Rotation();
 }

@@ -22,9 +22,6 @@ public abstract class GadgetViewPage : HudPage, IHudPageOverride
 
     public GadgetView View { get; }
 
-    /// <summary>How often the view was entered.</summary>
-    public int Entries { get; private set; }
-
     protected SPlayerController? Controller { get; private set; }
 
     public HudPage? ActivePage(SPlayerController? pc, HudSnapshot s)
@@ -34,7 +31,6 @@ public abstract class GadgetViewPage : HudPage, IHudPageOverride
         Controller = pc;
         if (active && !_active)
         {
-            Entries++;
             Enter();
         }
 
@@ -149,9 +145,6 @@ public sealed class CamNetworkPage : GadgetViewPage
     public MagmaNode? Frame => Area("Camnetwork");
 
     public string CameraName { get; private set; } = "";
-
-    /// <summary>Whether the ALERT box is up.</summary>
-    public bool Alert => Area("Alert") is { Visible: true };
 
     protected override void Enter()
     {

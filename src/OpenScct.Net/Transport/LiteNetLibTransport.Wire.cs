@@ -95,7 +95,6 @@ public sealed partial class LiteNetLibTransport
 
     private void ReceivedRelayFrame(IPEndPoint from, ReadOnlySpan<byte> frame)
     {
-        RelayFramesReceived++;
         byte type = RelayFrames.TypeOf(frame);
         if (type == RelayFrames.ToClient)
         {
@@ -216,7 +215,6 @@ public sealed partial class LiteNetLibTransport
     {
         _frame[0] = UnconnectedMessage;
         payload.CopyTo(_frame.AsSpan(1 + header));
-        RelayFramesSent++;
         SendRaw(relay, null, _frame.AsSpan(0, 1 + header + payload.Length));
     }
 

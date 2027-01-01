@@ -475,9 +475,6 @@ public sealed partial class DemoWriter : IDemoSink, IDisposable
 
     public DemoIndex Index { get; } = new();
 
-    /// <summary>Bytes in the file so far (compressed), for logs.</summary>
-    public long FileBytes => _file.Length;
-
     public bool IsFinished => _finished;
 
     public void Write(uint tick, ReadOnlySpan<byte> datagram)
@@ -642,27 +639,6 @@ public sealed partial class DemoRecording
     {
         (uint _, int offset, int length) = _frames[packet];
         return _body.AsSpan(offset, length);
-    }
-
-    /// <summary>The first packet at or after <paramref name="tick"/> (or <see cref="PacketCount"/>).</summary>
-    public int FirstPacketAtOrAfter(uint tick)
-    {
-        int lo = 0;
-        int hi = _frames.Count;
-        while (lo < hi)
-        {
-            int mid = (lo + hi) >> 1;
-            if (_frames[mid].Tick < tick)
-            {
-                lo = mid + 1;
-            }
-            else
-            {
-                hi = mid;
-            }
-        }
-
-        return lo;
     }
 
     private static uint ReadVarint(byte[] data, ref int pos, int length)

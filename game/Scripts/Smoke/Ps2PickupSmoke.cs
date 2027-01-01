@@ -116,7 +116,7 @@ public sealed class Ps2PickupSmoke : SmokeTest
         {
             if (pawn.bIsCrouched != _crouched || serverPawn.bIsCrouched != _crouched)
                 return SmokeResult.Fail("stance input failed " + Detail(pc, authority));
-            if (_stationNeutralization) Save(context, "station-neutralization-fresh.png");
+            if (_stationNeutralization) Picture(context.Tree.Root, "station-neutralization-fresh");
             _keys.Press("bUsing");
             _phase = 3; _since = context.ElapsedSeconds;
         }
@@ -150,7 +150,7 @@ public sealed class Ps2PickupSmoke : SmokeTest
                 if (!_stationHackStarted && pc.IsInState("s_Computer_Use") && _computer is { bTriggering: true, DeltaCaptureTime: > 0.2f })
                 {
                     _stationHackStarted = true;
-                    Save(context, "station-neutralization-hacking.png");
+                    Picture(context.Tree.Root, "station-neutralization-hacking");
                 }
                 if (_computer?.Objective is { ObjectiveTaken: true })
                 {
@@ -158,7 +158,7 @@ public sealed class Ps2PickupSmoke : SmokeTest
                         return SmokeResult.Fail("Station objective skipped source computer path");
                     if (++_stationCompleteFrames >= 60)
                     {
-                        Save(context, "station-neutralization-complete.png");
+                        Picture(context.Tree.Root, "station-neutralization-complete");
                         GD.Print($"PS2_STATION_NEUTRALIZATION PASS normal map rules, fresh case -> actual Use -> {_stationCaptureTime}s capture -> taken, no carried vial; " + Detail(pc, authority));
                         _keys.ReleaseAll(); _root.QueueFree(); _teardown = 1;
                     }
@@ -221,14 +221,5 @@ public sealed class Ps2PickupSmoke : SmokeTest
         else pawn.SetLocation(at);
         pawn.SetBase(null); pawn.bJustTeleported = true;
         pawn.Rotation = new FRotator(0, 49152, 0); controller.Rotation = pawn.Rotation; controller.Location = pawn.Location;
-    }
-
-    private static void Save(SmokeContext context, string name)
-    {
-        string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");
-        if (string.IsNullOrEmpty(folder)) return;
-        Directory.CreateDirectory(folder);
-        using Image image = context.Tree.Root.GetTexture().GetImage();
-        image.SavePng(Path.Combine(folder, name));
     }
 }

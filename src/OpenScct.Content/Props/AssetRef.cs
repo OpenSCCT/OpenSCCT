@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace OpenScct.Content;
 
@@ -78,38 +77,5 @@ public sealed class AssetRef
         }
 
         return segments >= 2 && length > 0;
-    }
-}
-
-/// <summary>Loads asset references on first use and remembers them. Paths match ignoring ASCII case.</summary>
-public sealed class AssetResolver<T>
-    where T : class
-{
-    private readonly Func<AssetRef, T?> _load;
-    private readonly Dictionary<string, T?> _cache = new(AsciiCaseComparer.Instance);
-
-    public AssetResolver(Func<AssetRef, T?> load)
-    {
-        ArgumentNullException.ThrowIfNull(load);
-        _load = load;
-    }
-
-    /// <summary>Number of distinct paths resolved so far, including ones that loaded as null.</summary>
-    public int Count => _cache.Count;
-
-    public T? Resolve(AssetRef? asset)
-    {
-        if (asset is null)
-        {
-            return null;
-        }
-
-        if (!_cache.TryGetValue(asset.Path, out T? value))
-        {
-            value = _load(asset);
-            _cache[asset.Path] = value;
-        }
-
-        return value;
     }
 }

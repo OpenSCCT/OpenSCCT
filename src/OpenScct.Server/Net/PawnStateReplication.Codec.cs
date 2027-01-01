@@ -264,8 +264,8 @@ public sealed partial class PawnStateReplication
         int yaw = AxisDelta(r, o.Rotation.Yaw), pitch = o.Rotation.Pitch, roll = o.Rotation.Roll;
         if (r.ReadBit()) { pitch = AxisDelta(r, pitch); roll = AxisDelta(r, roll); }
         m.Rotation = new FRotator(pitch, yaw, roll);
-        m.Aim = AimDelta(r, o.Aim, yaw, o.Rotation.Yaw);
-        m.View = r.ReadBit() ? m.Aim : AimDelta(r, o.View, yaw, o.Rotation.Yaw);
+        m.Aim = AimDelta(r, o.Aim, yaw);
+        m.View = r.ReadBit() ? m.Aim : AimDelta(r, o.View, yaw);
         f.Motion = m;
     }
 
@@ -330,7 +330,7 @@ public sealed partial class PawnStateReplication
         return changed | AxisDelta(w, value >> 16, old >> 16);
     }
 
-    private static int AimDelta(FBitReader r, int old, int bodyYaw, int oldBodyYaw)
+    private static int AimDelta(FBitReader r, int old, int bodyYaw)
     {
         int yaw = r.ReadBit() ? bodyYaw & 65535 : AxisDelta(r, old);
         return yaw | (AxisDelta(r, old >> 16) << 16);

@@ -122,7 +122,7 @@ public partial class OptionsMenu
         _listening = null; _listeningAction = null; _dialogOpen = false;
         capture.Suppression?.Dispose();
         if (IsInstanceValid(capture.Overlay)) { RemoveChild(capture.Overlay); capture.Overlay.QueueFree(); }
-        RestoreBindingFocus(capture.Editor, capture.ReturnEntryId, capture.Slot?.Input);
+        RestoreBindingFocus(capture.Editor, capture.ReturnEntryId);
     }
 
     private bool HandleBindingCapture(InputEvent @event)
@@ -330,7 +330,7 @@ public partial class OptionsMenu
         OpenLightConflict(title, existing, replace, swap, share, side, pad, actionId, newInput);
     }
 
-    private static void RestoreBindingFocus(BindingEditor editor, string entryId, string? input)
+    private static void RestoreBindingFocus(BindingEditor editor, string entryId)
     {
         Callable.From(() =>
         {

@@ -84,12 +84,7 @@ public sealed class CrawlSpaceNetworkTests : IDisposable
             Map = MapCatalog.TestBox, Maps = maps, Classes = WalkerRig.Classes, Profile = profile,
             Bots = [new("Spy", BotTeam.Spy, () => new Hands()), new("Merc", BotTeam.Merc, () => new Hands())],
         }, network.Bind, "server", 0);
-        long frame = 0;
-        void Tick()
-        {
-            clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
-            match.Step(clock.NowMicroseconds);
-        }
+        void Tick() => match.Tick(clock);
 
         for (int i = 0; i < 900; i++) Tick();
         BotClient spy = match.Bots[0], merc = match.Bots[1];

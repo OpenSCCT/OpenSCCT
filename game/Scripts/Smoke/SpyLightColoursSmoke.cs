@@ -18,7 +18,7 @@ namespace OpenScctGame.Smoke;
 /// <c>--svm-smoke=spy-light-colours</c>: every back light colour on the Standard and Fast renderers, in normal, night
 /// and thermal vision. White must give the light of the retail green. SVM_PLAY_SHOTS saves each.
 /// </summary>
-public sealed class SpyLightColoursSmoke : SmokeTest
+public sealed class SpyLightColoursSmoke : SpyColoursSmoke
 {
     public const string TestName = "spy-light-colours";
 
@@ -30,54 +30,19 @@ public sealed class SpyLightColoursSmoke : SmokeTest
         .. CosmeticCatalog.For(CosmeticSide.Spy, CosmeticSlot.Light).Where(i => i.Kind == CosmeticKind.Hue),
         CosmeticCatalog.Find("spy.light.own#FF80C0"), CosmeticCatalog.Find("spy.light.own#8000FF"), CosmeticCatalog.Find("spy.light.own#0000FF")];
     private readonly string[] _renderers = ["Standard", "Fast"];
-    private readonly List<string> _measured = [];
-    private PlayRoot? _root;
-    private KeyPilot? _keys;
-    private string? _oldRenderer;
-    private long _stageTick;
-    private int _yaw, _stage, _frames, _item, _renderer, _vision, _teardown = -1;
-    private bool _tapped;
+    private int _yaw, _item, _renderer, _vision;
     private readonly List<double> _lights = [];
-    private SmokeResult _final;
 
     public override string Name => TestName;
 
-    private PlaySession Session => _root!.Session!;
+    private protected override int LongStage => 3;
 
-    private int Ticks => (int)(Session.TicksRun - _stageTick);
-
-    public override SmokeResult Step(SmokeContext context)
+    private protected override SmokeResult Stage(SmokeContext context, SBasePawn pawn, SPlayerController pc)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        if (_teardown >= 0) return ++_teardown < 6 ? SmokeResult.Running : _final;
-        if (_root is null)
-        {
-            _oldRenderer = SettingsStore.Current.Renderer;
-            Use(context, "Standard");
-            PlayConfig launcher = PlayConfig.FromOptions(context.App.Options);
-            _root = PlayRoot.Create(launcher with
-            {
-                Settings = launcher.Settings with
-                {
-                    Map = "SteeE", Side = PlaySide.Spy, Mode = "Story", Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Thread, Bots = 0,
-                },
-                Render = true, Hud = true, TicksPerFrame = 0, Pilot = null,
-            });
-            context.Tree.Root.AddChild(_root);
-            return SmokeResult.Running;
-        }
-
-        if (_root.LoadError is { } error) return Finish(context, SmokeResult.Fail("play scene did not load: " + error));
-        if (!_root.IsLoaded || _root.Session is not { LocalPawn: { } pawn, LocalController: { } pc } session) return SmokeResult.Running;
-        if (session.ServerFailure is { } failure) return Finish(context, SmokeResult.Fail("server failed: " + failure.Message));
-        _keys ??= KeyPilot.Attach(_root);
-        _keys.Update();
-        if (Ticks > 20 * Sim.Hz && _stage < 3) return Finish(context, SmokeResult.Fail($"stage {_stage} had no result: {pc.GetStateName()} pitch {pc.Rotation.Pitch} vision {pc.RendMap}"));
-
         Wear(pawn, _items[_item]);
         switch (_stage)
         {
-            case 0 when _keys.Ready && Ticks > 90:
+            case 0 when _keys!.Ready && Ticks > 90:
                 _yaw = pc.Rotation.Yaw + 32768;
                 return Next();
             case 1:
@@ -107,7 +72,7 @@ public sealed class SpyLightColoursSmoke : SmokeTest
             double light = GlowLight(image, glow.Model!.Root.GlobalPosition);
             _lights.Add(light);
             _measured.Add(string.Create(CultureInfo.InvariantCulture, $"{name} {light:F4}"));
-            Shot(image, name);
+            Picture(_root, TestName + "-" + name);
         }
 
         _frames = 0;
@@ -159,55 +124,5 @@ public sealed class SpyLightColoursSmoke : SmokeTest
         CosmeticLook look = CosmeticLook.Default.With(CosmeticSlot.Light, item);
         (pri.SvmLookLow, pri.SvmLookHigh) = look.Split();
         (pri.SvmLookExtraLow, pri.SvmLookExtraHigh) = ((int)look.Extra, (int)(look.Extra >> 32));
-    }
-
-    private static void Use(SmokeContext context, string renderer)
-    {
-        SettingsStore.Current.Renderer = renderer;
-        SettingsApplier.ApplyRendering(SettingsStore.Current, context.Tree.Root);
-    }
-
-    private void Tap(string action)
-    {
-        if (_tapped || Ticks < 3) return;
-        _tapped = true;
-        _keys!.Tap(action);
-    }
-
-    private bool Aim(SPlayerController pc, int pitch, int yaw)
-    {
-        int up = (short)(pitch - pc.Rotation.Pitch), right = (short)(yaw - pc.Rotation.Yaw);
-        if (Math.Abs(up) <= 200 && Math.Abs(right) <= 200) return true;
-        _keys!.Look(Math.Clamp(right / KeyPilot.UnitsPerCount, -20f, 20f), Math.Clamp(-up / KeyPilot.UnitsPerCount, -20f, 20f));
-        Input.FlushBufferedEvents();
-        return false;
-    }
-
-    private SmokeResult Next()
-    {
-        _stage++;
-        _tapped = false;
-        _frames = 0;
-        _stageTick = Session.TicksRun;
-        return SmokeResult.Running;
-    }
-
-    private static void Shot(Image image, string name)
-    {
-        string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");
-        if (string.IsNullOrWhiteSpace(folder)) return;
-        System.IO.Directory.CreateDirectory(folder);
-        image.SavePng(System.IO.Path.Combine(folder, TestName + "-" + name.Replace(' ', '_') + ".png"));
-    }
-
-    private SmokeResult Finish(SmokeContext context, SmokeResult result)
-    {
-        _final = result;
-        _teardown = 0;
-        _keys?.ReleaseAll();
-        Use(context, _oldRenderer ?? "Automatic");
-        _root?.QueueFree();
-        _root = null;
-        return SmokeResult.Running;
     }
 }

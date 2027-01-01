@@ -37,8 +37,6 @@ internal sealed class PlayStepRun
 {
     private readonly List<StepCorrection> _applied = new();
 
-    public IReadOnlyList<StepCorrection> Applied => _applied;
-
     public long Sent { get; private set; }
 
     /// <summary>The largest correction the client applied, in uu.</summary>
@@ -95,12 +93,7 @@ internal sealed class PlayStepRun
             MatchSeed = seed,
         };
         using var session = new PlaySession(settings, clock);
-        void Tick()
-        {
-            clock.NowMicroseconds += 1_000_000 / Sim.Hz;
-            session.Step(clock.NowMicroseconds);
-            session.Input.EndTick();
-        }
+        void Tick() => session.Tick(clock);
 
         for (int i = 0; i < 1200 && (session.LocalPawn is null || session.ServerController?.Pawn is null ||
             session.LocalController!.IsInState("WaitingForPawn")); i++)

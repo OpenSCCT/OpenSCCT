@@ -16,8 +16,6 @@ public sealed partial class DemoRecorder : ITrainingInputSink, ITrainingEventSin
     private uint _trainingServerTick, _nextObservationTick;
     private uint? _lastObservationTick;
 
-    /// <summary>Optional companion data. A failure never stops the replay or the match.</summary>
-    public string? TrainingPath => _training is { IsFinished: true } ? _training.Path : null;
     public string? TrainingError { get; private set; }
 
     internal void StartTraining()

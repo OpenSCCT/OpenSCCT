@@ -29,12 +29,7 @@ public sealed class FlashBangNetTests
             HostMode = PlayHostMode.Inline,
             MatchSeed = 7,
         }, clock);
-        void Tick()
-        {
-            clock.NowMicroseconds += 1_000_000 / Sim.Hz;
-            session.Step(clock.NowMicroseconds);
-            session.Input.EndTick();
-        }
+        void Tick() => session.Tick(clock);
 
         for (int i = 0; i < 1200 && (session.LocalPawn is null || session.ServerController?.Pawn is null ||
             session.LocalController!.IsInState("WaitingForPawn")); i++)

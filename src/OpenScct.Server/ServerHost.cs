@@ -310,9 +310,6 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
     /// </summary>
     public int NetRate { get; }
 
-    /// <summary>Ticks between flushes, rounded up (3 at 20 Hz, 1 at 60 Hz).</summary>
-    public int FlushIntervalTicks => (Sim.Hz + NetRate - 1) / NetRate;
-
     /// <summary>
     /// Raised when a player joins, after its walker, if any, spawned. The handler may give the connection its actor.
     /// Replication to the player starts with the next pass.
@@ -470,51 +467,15 @@ public sealed partial class ServerHost : INetworkNotify, IDisposable
     /// behind, the backlog is dropped.
     /// </summary>
     public void RunRealtime(IClock clock, CancellationToken cancellationToken, Action<ServerHost>? afterTick = null,
-        int maxCatchUpTicks = 5)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        // Sleeps on a high-resolution timer instead of spinning out the last 2 ms of each tick (Windows only).
-        using HighResolutionWait wait = HighResolutionWait.Create();
-        long start = clock.NowMicroseconds;
-        long ticks = 0;
-        long skippedRemainder = 0;
-        while (!cancellationToken.IsCancellationRequested)
+        int maxCatchUpTicks = 5) =>
+        RealtimeLoop.Run(clock, cancellationToken, now =>
         {
-            long now = clock.NowMicroseconds;
-            long due = start + VirtualClock.TickToMicroseconds(ticks + 1, Sim.Hz);
-            if (now < due)
-            {
-                wait.Pause(due - now);
-                continue;
-            }
-
-            if (now - due > VirtualClock.TickToMicroseconds(maxCatchUpTicks, Sim.Hz))
-            {
-                long restart = now - VirtualClock.TickToMicroseconds(ticks + 1, Sim.Hz);
-                Driver.SkippedTicks += RealtimeLoop.SkippedTicks(restart - start, ref skippedRemainder);
-                start = restart;
-            }
-
             Tick(now);
-            ticks++;
             afterTick?.Invoke(this);
-        }
-    }
+        }, maxCatchUpTicks: maxCatchUpTicks, skipped: ticks => Driver.SkippedTicks += ticks);
 
     /// <summary>Connections still connecting: pending, or open and not joined (NbPendingClientOnServer).</summary>
-    public int PendingClients()
-    {
-        int pending = 0;
-        foreach (NetConnection c in Driver.ClientConnections)
-        {
-            if (c.State == EConnectionState.USOCK_Pending || (c.State == EConnectionState.USOCK_Open && !c.bJoined))
-            {
-                pending++;
-            }
-        }
-
-        return pending;
-    }
+    public int PendingClients() => NetGameHost.PendingClients(Driver);
 
     /// <summary>Sends a text line to every joined player.</summary>
     public void Broadcast(string text)

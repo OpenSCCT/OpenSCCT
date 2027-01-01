@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Godot;
+using static OpenScct.Content.JsonFields;
 
 namespace OpenScctGame.Render.Data;
 
@@ -91,9 +92,6 @@ public sealed record UvAnim(string Type, Vector4 A, Vector4 B, Vector4 C = defau
     }
 
     private static float RotatorRadians(int units) => units * (MathF.PI * 2f / 65536f);
-
-    private static float Num(JsonElement e, string name, float fallback = 0f) =>
-        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : fallback;
 }
 
 /// <summary>
@@ -129,15 +127,6 @@ public readonly record struct UvAffine(Vector3 RowU, Vector3 RowV)
         float ia = d / det, ic = -c / det, ib = -b / det, id = a / det;
         return new UvAffine(new Vector3(ia, ic, -((ia * e) + (ic * f))), new Vector3(ib, id, -((ib * e) + (id * f))));
     }
-
-    /// <summary>This transform applied after <paramref name="first"/>.</summary>
-    public UvAffine After(UvAffine first)
-    {
-        Vector3 u = first.RowU, v = first.RowV;
-        return new UvAffine(
-            new Vector3((RowU.X * u.X) + (RowU.Y * v.X), (RowU.X * u.Y) + (RowU.Y * v.Y), (RowU.X * u.Z) + (RowU.Y * v.Z) + RowU.Z),
-            new Vector3((RowV.X * u.X) + (RowV.Y * v.X), (RowV.X * u.Y) + (RowV.Y * v.Y), (RowV.X * u.Z) + (RowV.Y * v.Z) + RowV.Z));
-    }
 }
 
 /// <summary>
@@ -156,7 +145,7 @@ public sealed record CombineEntry(int Op, int AlphaOp, float Modulate, bool Inve
 {
     public static CombineEntry? From(JsonElement c)
     {
-        if (c.ValueKind != JsonValueKind.Object || MaterialsDoc.Str(c, "tex1") is not { } t1 || MaterialsDoc.Str(c, "tex2") is not { } t2)
+        if (c.ValueKind != JsonValueKind.Object || Str(c, "tex1") is not { } t1 || Str(c, "tex2") is not { } t2)
         {
             return null;
         }
@@ -165,11 +154,11 @@ public sealed record CombineEntry(int Op, int AlphaOp, float Modulate, bool Inve
             c.TryGetProperty("anim" + suffix, out JsonElement a) ? UvAnim.From(a) : null,
             c.TryGetProperty("matrix" + suffix, out JsonElement m) ? UvAffine.From(m) : null);
 
-        string? mask = MaterialsDoc.Str(c, "mask");
+        string? mask = Str(c, "mask");
         return new CombineEntry(
-            Int(c, "op"), Int(c, "alpha_op"), Math.Max(1, Int(c, "mod")), MaterialsDoc.Bool(c, "invert_mask"),
+            Int(c, "op"), Int(c, "alpha_op"), Math.Max(1, Int(c, "mod")), Bool(c, "invert_mask"),
             Layer(t1, "1"), Layer(t2, "2"), mask is null ? null : Layer(mask, "Mask"),
-            MaterialsDoc.Bool(c, "env2"),
+            Bool(c, "env2"),
             c.TryGetProperty("flip2", out JsonElement f2) && f2.ValueKind == JsonValueKind.Object
                 ? new FlipbookEntry(t2, Int(f2, "cols"), Int(f2, "rows"), Int(f2, "frames"), Num(f2, "fps"))
                 : null);
@@ -177,9 +166,6 @@ public sealed record CombineEntry(int Op, int AlphaOp, float Modulate, bool Inve
 
     private static int Int(JsonElement e, string name) =>
         e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : 0;
-
-    private static float Num(JsonElement e, string name) =>
-        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : 0f;
 }
 
 /// <summary>An animated texture (Texture.AnimNext chain) as a row-major atlas of its frames, stepped at Fps.</summary>
@@ -187,7 +173,7 @@ public sealed record FlipbookEntry(string Texture, int Cols, int Rows, int Frame
 {
     public static FlipbookEntry? From(JsonElement f)
     {
-        if (f.ValueKind != JsonValueKind.Object || MaterialsDoc.Str(f, "texture") is not { } tex)
+        if (f.ValueKind != JsonValueKind.Object || Str(f, "texture") is not { } tex)
         {
             return null;
         }
@@ -537,12 +523,6 @@ public sealed class MaterialsDoc
 
         return new string(chars);
     }
-
-    internal static string? Str(JsonElement e, string name) =>
-        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-
-    internal static bool Bool(JsonElement e, string name) =>
-        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.True;
 }
 
 /// <summary>A light of render/lighting.json, as the actor lighting needs it (UE units).</summary>
@@ -693,7 +673,7 @@ public sealed class LightingDoc
         {
             foreach (JsonElement l in lights.EnumerateArray())
             {
-                string cls = MaterialsDoc.Str(l, "class") ?? "";
+                string cls = Str(l, "class") ?? "";
                 LightFlags defaults = lightDefaults.GetValueOrDefault(cls, new LightFlags(IsLightClass(cls), true, false));
                 if (l.TryGetProperty("corona", out JsonElement c) && c.ValueKind == JsonValueKind.Object)
                 {
@@ -701,10 +681,10 @@ public sealed class LightingDoc
                     JsonElement s3 = c.TryGetProperty("scale3d", out JsonElement s3e) ? s3e : default;
                     bool lightOn = (int)Num(l, "ltype", 1f) != 0 && !(l.TryGetProperty("initially_on", out JsonElement io) && io.ValueKind == JsonValueKind.False);
                     doc.Coronas.Add(new CoronaEntry(
-                        MaterialsDoc.Str(l, "name") ?? "",
+                        Str(l, "name") ?? "",
                         Vec(l, "location"),
                         Rot(l, "rotation"),
-                        MaterialsDoc.Str(c, "texture_uri"),
+                        Str(c, "texture_uri"),
                         new Color(col[0].GetSingle(), col[1].GetSingle(), col[2].GetSingle()),
                         Num(c, "min"),
                         Num(c, "max", 1000f),
@@ -714,13 +694,13 @@ public sealed class LightingDoc
                         Num(c, "rotation_offset"),
                         Num(c, "radius"),
                         Num(c, "cone"),
-                        MaterialsDoc.Bool(c, "orient"),
-                        MaterialsDoc.Bool(c, "on") && lightOn,
+                        Bool(c, "orient"),
+                        Bool(c, "on") && lightOn,
                         Num(c, "scale_glow", 1f)));
                 }
 
                 doc.Lights.Add(new LightEntry(
-                    MaterialsDoc.Str(l, "name") ?? "",
+                    Str(l, "name") ?? "",
                     Vec(l, "location"),
                     Rot(l, "rotation"),
                     Num(l, "brightness", 64f),
@@ -730,14 +710,14 @@ public sealed class LightingDoc
                     (byte)Num(l, "cone", 128f),
                     (int)Num(l, "effect"),
                     (int)Num(l, "ltype", 1f),
-                    MaterialsDoc.Bool(l, "apply_ingame"),
-                    MaterialsDoc.Bool(l, "apply_static"),
-                    MaterialsDoc.Bool(l, "dynamic"),
+                    Bool(l, "apply_ingame"),
+                    Bool(l, "apply_static"),
+                    Bool(l, "dynamic"),
                     !l.TryGetProperty("initially_on", out JsonElement on) || on.ValueKind != JsonValueKind.False,
-                    MaterialsDoc.Str(l, "zone"),
+                    Str(l, "zone"),
                     Num(l, "light_period", 32f),
                     Num(l, "light_phase"),
-                    MaterialsDoc.Bool(l, "own_zone_only"))
+                    Bool(l, "own_zone_only"))
                 {
                     ZoneIndex = LightZoneOf(l),
                     Echelon = EchelonOf(l),
@@ -753,18 +733,18 @@ public sealed class LightingDoc
             foreach (JsonElement z in zones.EnumerateArray())
             {
                 doc.Zones.Add(new ZoneEntry(
-                    MaterialsDoc.Str(z, "name") ?? "",
+                    Str(z, "name") ?? "",
                     (int)Num(z, "zoneIndex", -1f),
-                    MaterialsDoc.Str(z, "class") == "SkyZoneInfo",
+                    Str(z, "class") == "SkyZoneInfo",
                     Rgba8(z, "ambient"),
-                    MaterialsDoc.Bool(z, "fog"),
+                    Bool(z, "fog"),
                     Rgba8(z, "fog_color"),
                     Num(z, "fog_start"),
                     Num(z, "fog_end"),
-                    MaterialsDoc.Str(z, "location_name") ?? "")
+                    Str(z, "location_name") ?? "")
                 {
                     FogBlendTime = Num(z, "fog_blend_time", 1f),
-                    ClearToFog = MaterialsDoc.Bool(z, "clear_to_fog"),
+                    ClearToFog = Bool(z, "clear_to_fog"),
                 });
             }
         }
@@ -864,7 +844,7 @@ public sealed class LightingDoc
             var value = new LightFlags(IsLightClass(cls), true, false);
             if (depth < 32 && classes.TryGetProperty(cls, out JsonElement entry))
             {
-                string? parent = MaterialsDoc.Str(entry, "super");
+                string? parent = Str(entry, "super");
                 if (parent is not null)
                 {
                     LightFlags inherited = Resolve(parent, depth + 1);
@@ -911,12 +891,9 @@ public sealed class LightingDoc
             height > 0f ? height : 250f,
             Num(l, "near_plane_ratio", 0.1f),
             influence,
-            MaterialsDoc.Str(l, "echelon_texture_uri"),
+            Str(l, "echelon_texture_uri"),
             (int)Num(l, "echelon_attenuation", 1f));
     }
-
-    private static float Num(JsonElement e, string name, float fallback = 0f) =>
-        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : fallback;
 
     private static OpenScct.Core.FVector Vec(JsonElement e, string name)
     {

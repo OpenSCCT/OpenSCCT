@@ -14,8 +14,6 @@ namespace OpenScct.TestBots;
 /// </summary>
 public static class StoryScripts
 {
-    public static readonly string[] Names = ["spies", "mercs", "timeout"];
-
     /// <summary>The four bots of <paramref name="script"/>.</summary>
     public static IReadOnlyList<BotSpec> Bots(string script) => script switch
     {

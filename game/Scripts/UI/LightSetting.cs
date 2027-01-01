@@ -71,8 +71,6 @@ internal sealed class LightSetting
 
     public string Title => _label.Text;
 
-    public bool IsLit => _lit;
-
     /// <summary>What a screen reader says after the name.</summary>
     public string Help { set => Main.AccessibilityDescription = value; }
 
@@ -90,8 +88,6 @@ internal sealed class LightSetting
 
         return lines.Select(l => l.ToArray());
     }
-
-    public bool Holds(Control focus) => _parts.Contains(focus);
 
     public void Light()
     {

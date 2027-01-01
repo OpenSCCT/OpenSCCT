@@ -273,7 +273,7 @@ public abstract class HudPage
         gauge.Widget("jaugeindicator_droite").MoveTop = top - HudK.GaugeArrowLift;
     }
 
-    protected void DriveHealth(HudSnapshot s, float dt)
+    protected void DriveHealth(HudSnapshot s)
     {
         MagmaNode? vie = Area("Vie");
         MagmaNode? poison = vie?.Find("poison");
@@ -307,8 +307,6 @@ public abstract class HudPage
             }
         }
     }
-
-    public float ShownHealth => _shownHealth;
 
     /// <summary>
     /// The objective counter (spec/hud/counters-and-prompts.md rule 2): the Story count, team lives in a deathmatch,
@@ -619,7 +617,7 @@ public abstract class HudPage
     }
 
     /// <summary>Hides the connected players list: the full scoreboard replaces it.</summary>
-    protected void DrivePlayers(HudSnapshot s) => SetShown(Area("PCConnectedPlayers"), false, restart: false);
+    protected void DrivePlayers() => SetShown(Area("PCConnectedPlayers"), false, restart: false);
 
     /// <summary>A top-level node's page position (its first key).</summary>
     protected Vector2 InstanceOrigin(MagmaNode node)

@@ -54,23 +54,6 @@ public sealed class InputBindings
     /// <summary>The player's override file (user://).</summary>
     public string UserFile { get; }
 
-    /// <summary>The mouse axis speed of the layout (<c>IK_MouseX=Axis aMouseX Speed=6.00</c>).</summary>
-    public float MouseAxisSpeed
-    {
-        get
-        {
-            foreach (KeyAction a in Actions("MouseX"))
-            {
-                if (a.Kind == KeyActionKind.Axis)
-                {
-                    return a.Speed;
-                }
-            }
-
-            return 6f;
-        }
-    }
-
     /// <summary>The resolved actions of a key (IK name without the prefix).</summary>
     public IReadOnlyList<KeyAction> Actions(string key) =>
         _resolved.TryGetValue(key, out List<KeyAction>? actions) ? actions : Array.Empty<KeyAction>();
@@ -102,7 +85,7 @@ public sealed class InputBindings
     }
 
     /// <summary>Loads the layout of <paramref name="side"/>, applies the user file and seeds the InputMap.</summary>
-    public static InputBindings Load(PlaySide side, string? gameRoot = null, bool seedInputMap = true, bool? sharedOverride = null, bool draft = false, bool defaults = false)
+    public static InputBindings Load(PlaySide side, bool seedInputMap = true, bool? sharedOverride = null, bool draft = false, bool defaults = false)
     {
         // Shared layouts (rl:input.keyboard, use_split_spy_merc_keyboard off): both sides play the spy's files.
         PlaySide fileSide = (sharedOverride ?? Shared) ? PlaySide.Spy : side;
@@ -144,9 +127,6 @@ public sealed class InputBindings
 
         return bindings;
     }
-
-    /// <summary>The gear picker's default key: free in both stock layouts.</summary>
-    public const string GearKey = DefaultKeyLayout.GearKey;
 
     /// <summary>
     /// Changes one key and saves the file. A running round picks it up through <see cref="Rebound"/>. Only a layout

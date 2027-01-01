@@ -29,15 +29,7 @@ public sealed class MovingPlatformOwnerTests(ITestOutputHelper output)
             Map = "MoonD", Side = side, Rules = PlayRules.PlayLevel, HostMode = PlayHostMode.Inline,
             SimLink = latency == 0 ? null : SimLinkProfile.Get(latency.ToString()), MatchSeed = 119,
         }, clock);
-        void Tick(int count = 1)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                clock.NowMicroseconds += 1_000_000 / Sim.Hz;
-                session.Step(clock.NowMicroseconds);
-                session.Input.EndTick();
-            }
-        }
+        void Tick(int count = 1) => session.Tick(clock, count);
         for (int tick = 0; tick < 600 && (session.LocalPawn is null || session.ServerController?.Pawn is null ||
             session.LocalController!.IsInState("WaitingForPawn")); tick++) Tick();
         Tick(60);

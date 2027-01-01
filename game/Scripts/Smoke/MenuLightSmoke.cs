@@ -16,7 +16,7 @@ namespace OpenScctGame.Smoke;
 /// rejoin and with very long names, from 800 x 600 to 4K. A list change must not redirect a press, and "Play against
 /// bots" must open a lobby. Saves every page with SVM_PLAY_SHOTS.
 /// </summary>
-public sealed class MenuLightSmoke : SmokeTest
+public sealed class MenuLightSmoke : LightPageSmoke
 {
     public const string TestName = "menu-light";
 
@@ -33,9 +33,8 @@ public sealed class MenuLightSmoke : SmokeTest
         "WhatsNew", "AchievementsPage", "Demos", "Content", "Quit",
     ];
 
-    private readonly List<string> _problems = [];
     private string _masterBefore = string.Empty;
-    private int _state, _size, _frames, _stage;
+    private int _state, _size;
     private ulong _pressAt;
 
     public override string Name => TestName;
@@ -78,22 +77,13 @@ public sealed class MenuLightSmoke : SmokeTest
         }
     }
 
-    private SmokeResult Go(int stage)
-    {
-        _stage = stage;
-        _frames = 0;
-        return SmokeResult.Running;
-    }
-
     private SmokeResult Finish(SceneTree tree, string? failure = null)
     {
         OnlineSettings.Current.MasterUrl = _masterBefore;
         RejoinService.Get(tree).SetPreview(null);
         MenuDashboardService.Get(tree).SetPreview(null);
         if (failure is not null) _problems.Add(failure);
-        return _problems.Count == 0
-            ? SmokeResult.Pass($"{States.Length} states at {Sizes.Length} window sizes, keys, a list change and a match against bots")
-            : SmokeResult.Fail(string.Join("; ", _problems.Take(12)));
+        return Verdict($"{States.Length} states at {Sizes.Length} window sizes, keys, a list change and a match against bots");
     }
 
     private void CheckPage(SceneTree tree, MainMenu menu, string state, Vector2I size)
@@ -220,23 +210,6 @@ public sealed class MenuLightSmoke : SmokeTest
             ? Finish(tree, "Play against bots opened no lobby: " + (service.LastError ?? tree.CurrentScene?.Name.ToString())) : SmokeResult.Running;
     }
 
-    private static int Lit(Node menu) => menu.FindChildren("*", nameof(Button), true, false).OfType<LightButton>()
-        .Count(b => b.IsVisibleInTree() && b.GetThemeStylebox("normal") is StyleBoxFlat box && box.BgColor == UiLight.Paper);
-
-    private static void Press(SceneTree tree, Key key)
-    {
-        foreach (bool down in new[] { true, false })
-        {
-            using var e = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down };
-            tree.Root.PushInput(e);
-        }
-    }
-
-    private void Expect(bool holds, string problem)
-    {
-        if (!holds) _problems.Add(problem);
-    }
-
     /// <summary>Isolated data for one state. </summary>
     internal static MenuDashboardSnapshot Preview(string state)
     {
@@ -282,15 +255,4 @@ public sealed class MenuLightSmoke : SmokeTest
         Kind = ServerKind.Game,
         Phase = SessionPhase.Lobby,
     };
-
-    private static void Resize(SceneTree tree, Vector2I size)
-    {
-        if (DisplayServer.GetName() != "headless")
-        {
-            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-            DisplayServer.WindowSetSize(size);
-        }
-
-        tree.Root.Size = size;
-    }
 }

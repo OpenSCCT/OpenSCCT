@@ -23,17 +23,6 @@ public static class ContentPacks
     private static DateTime _indexAt;
     private static int _generation;
 
-    /// <summary>Install a host-specific store before any content requests (the browser's same-origin mirror).</summary>
-    public static void ConfigureStore(ContentStore store)
-    {
-        ArgumentNullException.ThrowIfNull(store);
-        lock (Gate)
-        {
-            if (_index is not null || Jobs.Count > 0) throw new InvalidOperationException("Content downloads have already started.");
-            _store = store;
-        }
-    }
-
     private static Task Run(Func<Task> action) => Task.Run(action);
 
     /// <summary>One map's download as a screen shows it.</summary>

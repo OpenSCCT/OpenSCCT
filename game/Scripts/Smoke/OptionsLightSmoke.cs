@@ -9,7 +9,7 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>The light Options, 800×600 to 5120×1440: settings, rebinding, brightness test, unsaved changes.</summary>
-public sealed class OptionsLightSmoke : SmokeTest
+public sealed class OptionsLightSmoke : LightPageSmoke
 {
     public const string TestName = "options-light";
 
@@ -17,11 +17,10 @@ public sealed class OptionsLightSmoke : SmokeTest
 
     private static readonly Vector2I[] Sizes = LightSizes.All;
 
-    private readonly List<string> _problems = [];
     private readonly List<(int Tab, int Section, string Name)> _pages = [];
     private Dictionary<string, string> _settings = [];
     private OptionsMenu? _menu;
-    private int _page, _size, _frames, _stage;
+    private int _page, _size;
 
     public override string Name => TestName;
 
@@ -99,13 +98,6 @@ public sealed class OptionsLightSmoke : SmokeTest
         }
     }
 
-    private SmokeResult Go(int stage)
-    {
-        _stage = stage;
-        _frames = 0;
-        return SmokeResult.Running;
-    }
-
     // ---- nothing is lost ------------------------------------------------------------------------------------
 
     private void CheckNothingLost(OptionsMenu light)
@@ -149,7 +141,7 @@ public sealed class OptionsLightSmoke : SmokeTest
         if (page.Section >= 0) _menu.Tabs.GetCurrentTabControl().GetNode<TabContainer>("Sections").CurrentTab = page.Section;
     }
 
-    private Control Shown()
+    private Control Section()
     {
         Control page = _menu!.Tabs!.GetCurrentTabControl();
         return page.GetNodeOrNull<TabContainer>("Sections")?.GetCurrentTabControl() ?? page;
@@ -163,8 +155,8 @@ public sealed class OptionsLightSmoke : SmokeTest
         OptionsMenu menu = _menu!;
         Control[] lit = Lit(menu);
         Expect(lit.Length == 1, where + $"{lit.Length} items are lit: " + string.Join(", ", lit.Select(l => l.Name)));
-        Expect(tree.Root.GuiGetFocusOwner() is { } focus && Shown().IsAncestorOf(focus), where + "Right did not go into the page, the focus is on " + Focus(tree));
-        foreach (string name in new[] { "OptionsHeading", "DraftState", "Save", "SaveAndClose", "Back" }) Expect(Visible(menu, name), where + "missing " + name);
+        Expect(tree.Root.GuiGetFocusOwner() is { } focus && Section().IsAncestorOf(focus), where + "Right did not go into the page, the focus is on " + Focus(tree));
+        foreach (string name in new[] { "OptionsHeading", "DraftState", "Save", "SaveAndClose", "Back" }) Expect(Shown(menu, name), where + "missing " + name);
         _problems.AddRange(LayoutCheck.BoundsProblems(menu, size).Concat(LayoutCheck.Problems(menu, size.X)).Select(p => where + p));
         var main = (Control)menu.FindChild("OptionsMain", true, false);
         Vector2 needs = main.GetCombinedMinimumSize();
@@ -175,21 +167,21 @@ public sealed class OptionsLightSmoke : SmokeTest
             Expect(row.Size.X is > 280f and < 1250f, where + $"{row.Name} is {row.Size.X} wide");
         foreach (Control silent in menu.FindChildren("*", nameof(Control), true, false).OfType<Control>().Where(c => c.IsVisibleInTree() && c.FocusMode == Control.FocusModeEnum.All && c is not ScrollBar &&
                      c.AccessibilityName.Length == 0 && c is not Button { Text.Length: > 0 })) _problems.Add(where + silent.GetPath() + " has no name for a screen reader");
-        _problems.AddRange(Cut(menu).Select(p => where + p));
+        _problems.AddRange(Cut(menu).Concat(HudEditorSidebarChecks.Run(menu)).Select(p => where + p));
     }
 
-    private static Control[] Lit(Node page) =>
+    private static new Control[] Lit(Node page) =>
     [
         .. page.FindChildren("*", nameof(Button), true, false).OfType<Button>().Where(b => b.IsVisibleInTree() && b is not CheckBox && b.GetThemeStylebox(b.ButtonPressed ? "pressed" : "normal") is StyleBoxFlat box && box.BgColor == UiLight.Paper),
         .. page.FindChildren("*", nameof(PanelContainer), true, false).OfType<PanelContainer>().Where(b => b.IsVisibleInTree() && b.GetThemeStylebox("panel") is StyleBoxFlat box && box.BgColor == UiLight.Paper),
         .. page.FindChildren("*", nameof(LineEdit), true, false).OfType<LineEdit>().Where(b => b.IsVisibleInTree() && b.HasFocus() && b.GetThemeStylebox("focus") is StyleBoxFlat box && box.BgColor == UiLight.Paper),
     ];
 
-    private static IEnumerable<string> Cut(Node page)
+    private static new IEnumerable<string> Cut(Node page)
     {
         foreach (Label label in page.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(l => l.IsVisibleInTree()))
         {
-            float needs = label.GetThemeFont("font").GetStringSize(label.Text, HorizontalAlignment.Left, -1f, label.GetThemeFontSize("font_size")).X;
+            float needs = Width(label, label.Text);
             if (label.AutowrapMode == TextServer.AutowrapMode.Off && needs > label.Size.X + 1f) yield return $"'{label.Text}' is cut";
             else if (label.MaxLinesVisible > 0 && label.GetLineCount() > label.MaxLinesVisible) yield return $"'{label.Text}' needs {label.GetLineCount()} lines";
             else if (label.AutowrapMode != TextServer.AutowrapMode.Off && label.GetVisibleLineCount() < label.GetLineCount()) yield return $"'{label.Text}' shows {label.GetVisibleLineCount()} of {label.GetLineCount()} lines";
@@ -199,7 +191,7 @@ public sealed class OptionsLightSmoke : SmokeTest
         foreach (Button button in page.FindChildren("*", nameof(Button), true, false).OfType<Button>().Where(b => b.IsVisibleInTree() && b.Text.Length > 0 && b is not ColorPickerButton && b.Name != "voice_input_device"))
         {
             float room = button.Size.X - button.GetThemeStylebox("normal").GetMinimumSize().X - (button is OptionButton ? 14f : 0f);
-            float needs = button.GetThemeFont("font").GetStringSize(button.Text, HorizontalAlignment.Left, -1f, button.GetThemeFontSize("font_size")).X;
+            float needs = Width(button, button.Text);
             if (button.AutowrapMode == TextServer.AutowrapMode.Off && needs > room + 1f) yield return $"{button.Name} '{button.Text}' is cut by {needs - room:0}";
         }
     }
@@ -230,7 +222,7 @@ public sealed class OptionsLightSmoke : SmokeTest
 
             // Every row is reached with Down, one after the other.
             Press(tree, Key.Right);
-            PanelContainer[] rows = [.. Shown().FindChildren("Setting_*", nameof(PanelContainer), true, false).OfType<PanelContainer>()];
+            PanelContainer[] rows = [.. Section().FindChildren("Setting_*", nameof(PanelContainer), true, false).OfType<PanelContainer>()];
             var seen = new HashSet<PanelContainer>();
             for (int i = 0; i < rows.Length * 3; i++)
             {
@@ -244,7 +236,7 @@ public sealed class OptionsLightSmoke : SmokeTest
             Expect(LitRow() is { } up && up != rows[^1] && up != rows[^2], "Page Up did not go further than one setting");
 
             // Left and Right change a slider, Enter goes to its number and back.
-            Slider slider = Shown().FindChildren("*", nameof(Slider), true, false).OfType<Slider>().First();
+            Slider slider = Section().FindChildren("*", nameof(Slider), true, false).OfType<Slider>().First();
             slider.GrabFocus();
             double was = slider.Value;
             Press(tree, was > slider.MinValue ? Key.Left : Key.Right);
@@ -264,7 +256,7 @@ public sealed class OptionsLightSmoke : SmokeTest
         if (_frames == SettleFrames * 3)
         {
             // Left and Right step a list, a pointer only lights a row and a click on a name uses the row.
-            OptionButton list = menu.Controls.Values.OfType<OptionButton>().First(b => Shown().IsAncestorOf(b) && b.IsVisibleInTree() && b.ItemCount > 2 && !b.Disabled);
+            OptionButton list = menu.Controls.Values.OfType<OptionButton>().First(b => Section().IsAncestorOf(b) && b.IsVisibleInTree() && b.ItemCount > 2 && !b.Disabled);
             list.GrabFocus();
             int at = list.Selected;
             Press(tree, at > 0 ? Key.Left : Key.Right);
@@ -272,10 +264,10 @@ public sealed class OptionsLightSmoke : SmokeTest
             Press(tree, at > 0 ? Key.Right : Key.Left);
             Expect(list.Selected == at, "a list did not step back");
 
-            PanelContainer row = Shown().FindChildren("Setting_*", nameof(PanelContainer), true, false).OfType<PanelContainer>()
+            PanelContainer row = Section().FindChildren("Setting_*", nameof(PanelContainer), true, false).OfType<PanelContainer>()
                 .First(r => r.FindChildren("*", nameof(CheckBox), true, false).OfType<CheckBox>().Any(c => !c.Disabled));
             var box = row.FindChildren("*", nameof(CheckBox), true, false).OfType<CheckBox>().First();
-            ((ScrollContainer)Shown().FindChild("SettingsList", true, false)).EnsureControlVisible(row);
+            ((ScrollContainer)Section().FindChild("SettingsList", true, false)).EnsureControlVisible(row);
             _click = (row, box);
             return SmokeResult.Running;
         }
@@ -293,15 +285,15 @@ public sealed class OptionsLightSmoke : SmokeTest
             Press(tree, Key.Enter);
             Expect(box.ButtonPressed == on, "Enter did not turn a switch over");
 
-            var search = (LineEdit)Shown().FindChild("SettingsSearch", true, false);
+            var search = (LineEdit)Section().FindChild("SettingsSearch", true, false);
             search.Text = "no such setting";
             search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
-            Expect(Visible(Shown(), "SettingsEmpty"), "a search without a result does not say so");
+            Expect(Shown(Section(), "SettingsEmpty"), "a search without a result does not say so");
             search.Text = string.Empty;
             search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
-            Expect(!Visible(Shown(), "SettingsEmpty"), "the settings did not come back after a search");
+            Expect(!Shown(Section(), "SettingsEmpty"), "the settings did not come back after a search");
 
-            Shown().FindChildren("*", nameof(Button), true, false).OfType<Button>().First(b => b.Text.StartsWith("Brightness", StringComparison.OrdinalIgnoreCase) || b.Name.ToString().StartsWith("Brightness", StringComparison.Ordinal))
+            Section().FindChildren("*", nameof(Button), true, false).OfType<Button>().First(b => b.Text.StartsWith("Brightness", StringComparison.OrdinalIgnoreCase) || b.Name.ToString().StartsWith("Brightness", StringComparison.Ordinal))
                 .EmitSignal(BaseButton.SignalName.Pressed);
             return SmokeResult.Running;
         }
@@ -372,7 +364,7 @@ public sealed class OptionsLightSmoke : SmokeTest
 
         return SmokeResult.Running;
 
-        Button Slot(string action, int slot) => (Button)Shown().FindChild($"BindingSlot_{action}_{slot}", true, false);
+        Button Slot(string action, int slot) => (Button)Section().FindChild($"BindingSlot_{action}_{slot}", true, false);
 
         LightQuestion? Question() => menu.GetChildren().OfType<LightQuestion>().FirstOrDefault(q => !q.IsQueuedForDeletion());
 
@@ -455,46 +447,6 @@ public sealed class OptionsLightSmoke : SmokeTest
         if (GodotObject.IsInstanceValid(over)) over.Free();
         Expect(under.FocusBehaviorRecursive != Control.FocusBehaviorRecursiveEnum.Disabled, "the page under Options stays without keys");
         host.Free();
-        return _problems.Count == 0
-            ? SmokeResult.Pass($"{_pages.Count} pages at {Sizes.Length} window sizes, all {_settings.Count} settings, keys, mouse, bindings, brightness test and questions")
-            : SmokeResult.Fail(string.Join("; ", _problems.Distinct().Take(40)));
-    }
-
-    private static bool Visible(Node page, string name) => page.FindChildren(name, string.Empty, true, false).OfType<Control>().Any(c => c.IsVisibleInTree());
-
-    private static string Focus(SceneTree tree) => tree.Root.GuiGetFocusOwner()?.Name.ToString() ?? "nothing";
-
-    private static void Click(SceneTree tree, Vector2 at)
-    {
-        foreach (bool down in new[] { true, false })
-        {
-            using var e = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at };
-            tree.Root.PushInput(e);
-        }
-    }
-
-    private static void Press(SceneTree tree, Key key)
-    {
-        foreach (bool down in new[] { true, false })
-        {
-            using var e = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down };
-            tree.Root.PushInput(e);
-        }
-    }
-
-    private static void Resize(SceneTree tree, Vector2I size)
-    {
-        if (DisplayServer.GetName() != "headless")
-        {
-            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-            DisplayServer.WindowSetSize(size);
-        }
-
-        tree.Root.Size = size;
-    }
-
-    private void Expect(bool holds, string problem)
-    {
-        if (!holds) _problems.Add(problem);
+        return Verdict($"{_pages.Count} pages at {Sizes.Length} window sizes, all {_settings.Count} settings, keys, mouse, bindings, brightness test and questions");
     }
 }

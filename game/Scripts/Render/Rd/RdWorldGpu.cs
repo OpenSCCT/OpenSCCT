@@ -254,11 +254,11 @@ internal sealed class RdWorldGpu
         Transform3D eye = scene.GetCamTransform();
         Vector2I size = buffers.GetInternalSize();
         Span<float> f = MemoryMarshal.Cast<byte, float>(_frameBlock.AsSpan());
-        Write(new Projection(eye.AffineInverse()), f[..16]);
-        Write(new Projection(eye), f[16..32]);
+        RdMath.Write(new Projection(eye.AffineInverse()), f[..16]);
+        RdMath.Write(new Projection(eye), f[16..32]);
         Projection projection = scene.GetCamProjection();
-        Write(projection, f[32..48]);
-        Write(projection * new Projection(eye.AffineInverse()), f[48..64]);
+        RdMath.Write(projection, f[32..48]);
+        RdMath.Write(projection * new Projection(eye.AffineInverse()), f[48..64]);
         (f[64], f[65], f[66], f[67]) = (size.X, size.Y, 0f, 0f);
         (f[68], f[69], f[70], f[71]) = (eye.Origin.X, eye.Origin.Y, eye.Origin.Z, 0f);
         MemoryMarshal.Cast<byte, uint>(_frameBlock.AsSpan(288))[0] = frame.Layers;
@@ -1824,11 +1824,11 @@ internal sealed class RdWorldGpu
         rd.BufferUpdate(_skyGlobalBuffer, 0, (uint)_globalBlock.Length, _globalBlock);
         OverrideFog(rd, frame);
         Span<float> f = MemoryMarshal.Cast<byte, float>(_frameBlock.AsSpan());
-        Write(new Projection(frame.Eye.AffineInverse()), f[..16]);
-        Write(new Projection(frame.Eye), f[16..32]);
+        RdMath.Write(new Projection(frame.Eye.AffineInverse()), f[..16]);
+        RdMath.Write(new Projection(frame.Eye), f[16..32]);
         Projection p = frame.Proj;
         static Vector4 Fix(Vector4 c) => new(c.X, -c.Y, 0.5f * (c.W - c.Z), c.W);
-        Write(new Projection(Fix(p.X), Fix(p.Y), Fix(p.Z), Fix(p.W)), f[32..48]);
+        RdMath.Write(new Projection(Fix(p.X), Fix(p.Y), Fix(p.Z), Fix(p.W)), f[32..48]);
         frame.Clip.AsSpan(0, 16).CopyTo(f[48..64]);
         (f[64], f[65], f[66], f[67]) = (size.X, size.Y, 0f, 0f);
         (f[68], f[69], f[70], f[71]) = (frame.Eye.Origin.X, frame.Eye.Origin.Y, frame.Eye.Origin.Z, 0f);
@@ -2672,19 +2672,6 @@ internal sealed class RdWorldGpu
         }
 
         return true;
-    }
-
-    /// <summary>Column-major, as GLSL reads a std140 mat4.</summary>
-    private static void Write(in Projection m, Span<float> to)
-    {
-        ReadOnlySpan<Vector4> columns = [m.X, m.Y, m.Z, m.W];
-        for (int c = 0; c < 4; c++)
-        {
-            to[(c * 4) + 0] = columns[c].X;
-            to[(c * 4) + 1] = columns[c].Y;
-            to[(c * 4) + 2] = columns[c].Z;
-            to[(c * 4) + 3] = columns[c].W;
-        }
     }
 
     /// <summary>Frees everything (render thread).</summary>

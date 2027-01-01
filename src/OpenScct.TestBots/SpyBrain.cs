@@ -8,7 +8,7 @@ namespace OpenScct.TestBots;
 
 /// <summary>
 /// A spy's script. The spy takes every <see cref="Stride"/>-th terminal by walking distance from <see cref="Offset"/>,
-/// so two spies split the map. With <see cref="TakeLeftovers"/> it then hacks any terminal left.
+/// so two spies split the map. It then hacks any terminal left.
 /// </summary>
 public sealed record SpyScript
 {
@@ -16,16 +16,12 @@ public sealed record SpyScript
 
     public int Stride { get; init; } = 2;
 
-    public bool TakeLeftovers { get; init; } = true;
-
     public bool Idle { get; init; }
 
     /// <summary>True for a spy that walks from terminal to terminal without using them.</summary>
     public bool Roam { get; init; }
 
     public static SpyScript HackShare(int offset, int stride = 2) => new() { Offset = offset, Stride = stride };
-
-    public static SpyScript RoamShare(int offset, int stride = 2) => new() { Offset = offset, Stride = stride, Roam = true };
 
     public static SpyScript StayHome => new() { Idle = true };
 }
@@ -85,9 +81,6 @@ public sealed class SpyBrain : BotBrain
         Asked,
         Hacking,
     }
-
-    /// <summary>The walker (diagnostics).</summary>
-    public BotNavigator? Navigator => _nav;
 
     /// <summary>InteractionInit calls sent.</summary>
     public int Requests { get; private set; }
@@ -356,20 +349,16 @@ public sealed class SpyBrain : BotBrain
             }
         }
 
-        _shareCount = Math.Min(share.Count, (ranked.Count - _script.Offset + Math.Max(1, _script.Stride) - 1) / Math.Max(1, _script.Stride));
         return share;
     }
 
-    private int _shareCount;
-
     private SComputerObjectiveTrigger? Next(BotContext context)
     {
-        int limit = _script.TakeLeftovers ? _share!.Count : _shareCount;
-        for (int i = 0; i < limit; i++)
+        for (int i = 0; i < _share!.Count; i++)
         {
-            SComputerObjectiveTrigger t = _share![i];
+            SComputerObjectiveTrigger t = _share[i];
             if (!t.bDeleteMe && !_given.ContainsKey(t) && !IsTaken(context, t) && !t.bTriggering &&
-                !(_script.Roam && ReferenceEquals(t, _lastVisited) && limit > 1))
+                !(_script.Roam && ReferenceEquals(t, _lastVisited) && _share.Count > 1))
             {
                 return t;
             }

@@ -30,22 +30,6 @@ public static class ComputeShaderSource
     }
 
     /// <summary>
-    /// Makes the compute shader of <paramref name="path"/>, which the caller frees. Returns an invalid RID with
-    /// <paramref name="error"/> set on failure.
-    /// </summary>
-    public static Rid CreateShader(RenderingDevice rd, string path, string name, out string? error)
-    {
-        ArgumentNullException.ThrowIfNull(rd);
-        byte[]? spirv;
-        lock (s_lock)
-        {
-            spirv = SpirVOf(rd, path, () => ReadFile(path), out error);
-        }
-
-        return spirv is null ? default : CreateFromSpirV(rd, spirv, name);
-    }
-
-    /// <summary>
     /// Shares one compute shader and pipeline per source and device. Pair each success with one
     /// <see cref="ReleaseShared"/> and never free the RIDs directly. Render thread.
     /// </summary>

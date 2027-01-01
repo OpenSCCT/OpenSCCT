@@ -107,7 +107,7 @@ public sealed class AiLifeTrace
             if (life.SpotAt < 0f)
             {
                 life.SpotAt = now;
-                life.Spot = Scene(world, bot, spy, pawn, by, contact!, distance, now);
+                life.Spot = Scene(world, bot, spy, pawn, by, contact!, distance);
             }
         }
 
@@ -120,7 +120,7 @@ public sealed class AiLifeTrace
             if (life.HitAt < 0f)
             {
                 life.HitAt = now;
-                life.Hit = by is null ? $"unnoticed {bot.Controller.LastDamages[0].DamageType} goal={SpyAi.GoalName(spy.Goal)}" : Scene(world, bot, spy, pawn, by, contact!, distance, now);
+                life.Hit = by is null ? $"unnoticed {bot.Controller.LastDamages[0].DamageType} goal={SpyAi.GoalName(spy.Goal)}" : Scene(world, bot, spy, pawn, by, contact!, distance);
             }
         }
 
@@ -137,7 +137,7 @@ public sealed class AiLifeTrace
         life.Hacking = hacking;
     }
 
-    private static string Scene(AiWorld world, AiController bot, SpyAi spy, SBasePawn pawn, AiController by, AiContact contact, float distance, float now)
+    private static string Scene(AiWorld world, AiController bot, SpyAi spy, SBasePawn pawn, AiController by, AiContact contact, float distance)
     {
         AiContact? mine = bot.Memory.Find(by.Controller.Pawn!);
         float objective = spy.Objective is { } o ? (o.Location - pawn.Location).Size() : -1f;

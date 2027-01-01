@@ -58,9 +58,6 @@ public sealed class NetMoveTransport : IMoveTransport
     /// <summary>Reliable bunches waiting for acknowledgement on the connection (the client's batching window).</summary>
     public int OutstandingReliable => (_driver.IsServer ? _driver.OwningConnection(_controller) : _driver.ServerConnection)?.ReliableBunchesInFlight ?? 0;
 
-    /// <summary>Calls whose function the controller's class does not replicate (an unsupported controller class).</summary>
-    public long Unroutable { get; private set; }
-
     private RepFunction? Function(string name)
     {
         if (!_functions.TryGetValue(name, out RepFunction? f))
@@ -89,7 +86,6 @@ public sealed class NetMoveTransport : IMoveTransport
     {
         if (Function(name) is not { } f)
         {
-            Unroutable++;
             return null;
         }
 
@@ -281,7 +277,8 @@ public sealed class NetMoveTransport : IMoveTransport
         }
     }
 
-    private static NetValue Arg(RepFunction f, NetCallArgs args, string name)
+    /// <summary>A call argument by its parameter name, or the default.</summary>
+    public static NetValue Arg(RepFunction f, NetCallArgs args, string name)
     {
         foreach (RepParam p in f.Parameters)
         {

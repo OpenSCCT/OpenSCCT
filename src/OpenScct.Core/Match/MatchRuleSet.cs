@@ -22,14 +22,6 @@ public readonly record struct PlayerRange(int Min, int Max)
         : Min == Max ? $"{Min} players"
         : $"{Min}-{Max} players";
 
-    /// <summary>A sentence for status lines and checks.</summary>
-    public string Describe() =>
-        IsAny ? "in every match"
-        : Max == 0 ? $"only in matches with {Min} or more players"
-        : Min == 0 ? $"only in matches with up to {Max} players"
-        : Min == Max ? $"only in matches with exactly {Min} players"
-        : $"only in matches with {Min} to {Max} players";
-
     /// <summary>Why the range is invalid, or null: each end 0 (any) to <see cref="MatchRuleSet.MostPlayers"/>, min not above max.</summary>
     public string? Problem() =>
         Min < 0 || Max < 0 || Min > MatchRuleSet.MostPlayers || Max > MatchRuleSet.MostPlayers

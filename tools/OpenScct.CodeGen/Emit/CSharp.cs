@@ -22,8 +22,6 @@ internal static class CSharp
     /// <summary>The identifier, escaped with @ when it is a C# keyword.</summary>
     public static string Ident(string name) => Keywords.Contains(name) ? "@" + name : name;
 
-    public static bool IsKeyword(string name) => Keywords.Contains(name);
-
     /// <summary>A regular string literal. Non-ASCII and control characters become \u escapes.</summary>
     public static string String(string? value)
     {

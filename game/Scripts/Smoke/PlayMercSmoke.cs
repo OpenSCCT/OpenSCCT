@@ -21,7 +21,7 @@ namespace OpenScctGame.Smoke;
 /// and a frag at the merc's own feet.
 /// SVM_MERC_LEGS picks legs (keys, server). SVM_PLAY_SHOTS saves each step.
 /// </summary>
-public sealed class PlayMercSmoke : SmokeTest
+public sealed class PlayMercSmoke() : PlayLegSmoke(Legs("SVM_MERC_LEGS", "keys", "server"))
 {
     public const string TestName = "play-merc";
 
@@ -30,69 +30,10 @@ public sealed class PlayMercSmoke : SmokeTest
 
     private const string RofAuto = "SWeaponTex.SI_rof_auto";
 
-    private const int TeardownFrames = 4;
-
-    private readonly List<string> _report = new();
-    private readonly string[] _legs;
-    private int _leg;
-    private MercLeg? _current;
-    private int _teardown = -1;
-    private SmokeResult? _final;
-
-    public PlayMercSmoke()
-    {
-        string? only = System.Environment.GetEnvironmentVariable("SVM_MERC_LEGS");
-        _legs = string.IsNullOrWhiteSpace(only) ? ["keys", "server"] : only.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-    }
-
     public override string Name => TestName;
 
-    public override SmokeResult Step(SmokeContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        if (_teardown >= 0)
-        {
-            if (++_teardown < TeardownFrames)
-            {
-                return SmokeResult.Running;
-            }
-
-            _teardown = -1;
-            if (_final is { } done)
-            {
-                return done;
-            }
-        }
-
-        if (_current is null)
-        {
-            _current = _legs[_leg] == "server" ? ServerLeg(context) : KeysLeg(context);
-            return SmokeResult.Running;
-        }
-
-        SmokeResult? result = _current.Step(context);
-        if (result is null)
-        {
-            return SmokeResult.Running;
-        }
-
-        _current.Dispose();
-        _current = null;
-        _teardown = 0;
-        if (result.Value.State == SmokeState.Failed)
-        {
-            _final = SmokeResult.Fail($"{_legs[_leg]}: {result.Value.Detail} | done: {string.Join("; ", _report)}");
-            return SmokeResult.Running;
-        }
-
-        _report.Add(result.Value.Detail);
-        if (++_leg >= _legs.Length)
-        {
-            _final = SmokeResult.Pass(string.Join(" || ", _report));
-        }
-
-        return SmokeResult.Running;
-    }
+    private protected override IPlayLeg Begin(SmokeContext context, string leg) =>
+        leg == "server" ? ServerLeg(context) : KeysLeg(context);
 
     // ---- the keys leg: the launchers' settings ----------------------------------------------------------------
 
@@ -445,7 +386,7 @@ public sealed class PlayMercSmoke : SmokeTest
         {
             if (s.Target is null && s.PinSpot is { } spot)
             {
-                s.Target = NearestEnemy(s, spot);
+                s.Target = s.NearestEnemy(spot);
             }
 
             return s.Target is { } t && s.PinSpot is { } at && FVector.Dist(t.Location, at) < 80f && s.Ticks > 60
@@ -569,28 +510,6 @@ public sealed class PlayMercSmoke : SmokeTest
         return s.Detail($"server spread (disp@row/speed): {list}");
     }
 
-    private static SBasePawn? NearestEnemy(KeyState s, FVector spot)
-    {
-        SBasePawn? best = null;
-        float bestD = float.MaxValue;
-        foreach (SBasePawn p in s.Session.Client.World.Level.AllActors<SBasePawn>())
-        {
-            if (p.bDeleteMe || ReferenceEquals(p, s.Pawn) || p is not SPawnAttaque)
-            {
-                continue;
-            }
-
-            float d = FVector.Dist(p.Location, spot);
-            if (d < bestD)
-            {
-                bestD = d;
-                best = p;
-            }
-        }
-
-        return best;
-    }
-
     /// <summary>The server hook that holds the spy bot in front of the merc (setup only; the bot keeps its controller).</summary>
     private static Action<PlaySession> PinBot(KeyState state, float distance) => session =>
     {
@@ -607,39 +526,12 @@ public sealed class PlayMercSmoke : SmokeTest
             return;
         }
 
-        if (state.PinSpot is not { } spot)
+        if ((state.PinSpot ??= PlayLegs.ClearSpot(merc, distance)) is not { } spot)
         {
-            FVector eye = merc.Location + new FVector(0f, 0f, merc.EyeHeight);
-            for (float d = distance; d >= 200f && state.PinSpot is null; d -= 100f)
-            {
-                for (int k = 0; k < 16 && state.PinSpot is null; k++)
-                {
-                    int step = (k + 1) / 2 * ((k & 1) == 0 ? 1 : -1);
-                    FVector dir = new FRotator(0, merc.Rotation.Yaw + (step * 4096), 0).Vector();
-                    FVector far = merc.Location + (dir * (d + 120f));
-                    if (!GadgetWorld.Line(merc, far + new FVector(0f, 0f, merc.EyeHeight), eye, ETraceFlags.TRACE_World, out _) &&
-                        !GadgetWorld.Line(merc, far, merc.Location, ETraceFlags.TRACE_World, out _))
-                    {
-                        state.PinSpot = merc.Location + (dir * d);
-                    }
-                }
-            }
-
-            if (state.PinSpot is not { } found)
-            {
-                return;
-            }
-
-            spot = found;
+            return;
         }
 
-        float floor = merc.Location.Z - merc.CollisionHeight;
-        if (GadgetWorld.Line(merc, new FVector(spot.X, spot.Y, floor - 300f), new FVector(spot.X, spot.Y, floor + 100f), ETraceFlags.TRACE_World, out FCheckResult ground))
-        {
-            floor = ground.Location.Z;
-        }
-
-        spot.Z = floor + bot.CollisionHeight + 1f;
+        spot = PlayLegs.OnFloor(spot, bot, merc);
         float dx = bot.Location.X - spot.X;
         float dy = bot.Location.Y - spot.Y;
         // Hold the bot within a few units. A larger pull back breaks the client's laser contact for a tick, which
@@ -654,7 +546,7 @@ public sealed class PlayMercSmoke : SmokeTest
     };
 
     /// <summary>One play of SteeE as the merc: the scripted pilot walks to a wall (setup), then the steps press keys.</summary>
-    private sealed class MercLeg : IDisposable
+    private sealed class MercLeg : IPlayLeg
     {
         private readonly List<(string Name, int TimeoutTicks, Action<KeyState> Act, Func<KeyState, string?> Done)> _steps = new();
         private readonly List<string> _results = new();
@@ -768,7 +660,7 @@ public sealed class PlayMercSmoke : SmokeTest
                 session.Input.Clear();
             }
 
-            _state ??= new KeyState(session, _root, _wall);
+            _state ??= new KeyState(session, _root);
             if (_state.Frame == 0 && _index == 0 && _stepStartTick == 0)
             {
                 _stepStartTick = session.TicksRun;
@@ -834,55 +726,9 @@ public sealed class PlayMercSmoke : SmokeTest
             return null;
         }
 
-        private void Shot(string step)
-        {
-            string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");
-            if (string.IsNullOrWhiteSpace(folder) || DisplayServer.GetName() == "headless" || _root is null)
-            {
-                return;
-            }
+        private void Shot(string step) => Picture(_root, $"{TestName}-{_shots++:D2}-{step}");
 
-            System.IO.Directory.CreateDirectory(folder);
-            Image image = _root.GetViewport().GetTexture().GetImage();
-            string safe = string.Concat(step.Split(System.IO.Path.GetInvalidFileNameChars())).Replace(' ', '_');
-            image.SavePng(System.IO.Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{TestName}-{_shots++:D2}-{safe}.png")));
-        }
-
-        private (FVector Spot, FVector Face)? Wall(SPlayerController pc)
-        {
-            if (_wall is { } known)
-            {
-                return known;
-            }
-
-            if (pc.Pawn is not SBasePawn pawn)
-            {
-                return null;
-            }
-
-            const float standoff = 300f;
-            float best = float.MaxValue;
-            for (int k = 0; k < 16; k++)
-            {
-                FVector dir = new FRotator(0, k * 4096, 0).Vector();
-                FVector start = pawn.Location;
-                if (!GadgetWorld.Line(pawn, start + dir * 1500f, start, ETraceFlags.TRACE_World, out FCheckResult hit) || MathF.Abs(hit.Normal.Z) > 0.3f)
-                {
-                    continue;
-                }
-
-                float d = FVector.Dist(hit.Location, start);
-                if (d > standoff + 60f && d < best)
-                {
-                    best = d;
-                    FVector spot = hit.Location - dir * standoff;
-                    spot.Z = start.Z;
-                    _wall = (spot, hit.Location);
-                }
-            }
-
-            return _wall;
-        }
+        private (FVector Spot, FVector Face)? Wall(SPlayerController pc) => _wall ??= pc.Pawn is SBasePawn pawn ? PlayLegs.Wall(pawn, standoff: 300f) : null;
 
         public void Dispose()
         {
@@ -947,35 +793,16 @@ public sealed class PlayMercSmoke : SmokeTest
     }
 
     /// <summary>What a step sees, and the keys it presses as Godot input events.</summary>
-    private sealed class KeyState
+    private sealed class KeyState(PlaySession session, PlayRoot root)
+        : PlayLegState(session, root, null)
     {
-        private readonly HashSet<string> _held = new(StringComparer.OrdinalIgnoreCase);
-        private readonly PlayRoot _root;
-        private readonly (FVector Spot, FVector Face)? _wall;
         private int _lastClip = -1;
         private int _lastShotsFired = -1;
         private int _explosionsBefore = -1;
         private readonly Dictionary<string, double> _holds = new(StringComparer.OrdinalIgnoreCase);
         private float _throwPressedAt = -1f;
 
-        public KeyState(PlaySession session, PlayRoot root, (FVector Spot, FVector Face)? wall)
-        {
-            Session = session;
-            _root = root;
-            _wall = wall;
-        }
-
-        public PlaySession Session { get; }
-
-        public int Frame { get; set; }
-
-        public int Ticks { get; set; }
-
         public float StepStart { get; set; }
-
-        public object? Remember { get; set; }
-
-        public int PressedAt { get; set; } = -1;
 
         public Action<PlaySession>? ServerHook { get; set; }
 
@@ -999,25 +826,17 @@ public sealed class PlayMercSmoke : SmokeTest
 
         public float ClientTime => Session.Client.World.Level.Info.TimeSeconds;
 
-        public SPlayerController? PC => Session.LocalController;
-
-        public SBasePawn? Pawn => Session.LocalPawn;
-
-        public SWeaponDefense? Rifle => Pawn?.MyWeapon as SWeaponDefense;
-
-        public int Clip => Rifle?.ClipAmmo ?? -1;
-
         public SGadTorcheLaser? Laser => (Pawn as SPAWNDEFENSE)?.TorcheLaser;
 
         public SGadTorche? Torch => (Pawn as SPAWNDEFENSE)?.Torche;
 
         /// <summary>The play scene's laser view, read by name so the smoke also runs (and fails) on a build without it.</summary>
-        public ViewProbe Lasers => new(_root.FindChild("MercLasers", false, false));
+        public ViewProbe Lasers => new(Root.FindChild("MercLasers", false, false));
 
         /// <summary>The play scene's torch view, read the same way.</summary>
-        public ViewProbe FlashLight => new(_root.FindChild("FlashLight", false, false));
+        public ViewProbe FlashLight => new(Root.FindChild("FlashLight", false, false));
 
-        public OpenScctGame.Hud.HudLayer? Hud => _root.Hud;
+        public OpenScctGame.Hud.HudLayer? Hud => Root.Hud;
 
         public string? MaskVisualFailure()
         {
@@ -1026,10 +845,10 @@ public sealed class PlayMercSmoke : SmokeTest
                 if (!candidate.bDeleteMe && ReferenceEquals(candidate.Instigator, Pawn)) masks.Add(candidate);
             if (masks.Count != 1) return $"expected one replicated mask for the merc, found {masks.Count}";
             SGasMask mask = masks[0];
-            if (_root.Fx?.Effects?.MeshOf(mask) is not { } mesh) return "replicated gas mask has no rendered mesh";
+            if (Root.Fx?.Effects?.MeshOf(mask) is not { } mesh) return "replicated gas mask has no rendered mesh";
             if (!mesh.Visible) return "carried mask mesh is hidden";
             if (!ReferenceEquals(mask.Base, Pawn) || mask.AttachmentBone != K.GasMaskBone ||
-                _root.Pawns?.TryGetBone(Pawn, K.GasMaskBone, out Transform3D head) != true)
+                Root.Pawns?.TryGetBone(Pawn, K.GasMaskBone, out Transform3D head) != true)
                 return "worn gas mask is not attached to the drawn head";
             Vector3 expected = head.Origin + head.Basis.Orthonormalized() * UeSpace.ToGodot(mask.RelativeLocation);
             if (mesh.GlobalPosition.DistanceTo(expected) > 0.005f) return "worn gas mask did not follow the drawn head position";
@@ -1038,13 +857,11 @@ public sealed class PlayMercSmoke : SmokeTest
         }
 
         /// <summary>The material the drawn rifle's rate-of-fire screen (view model slot 3) shows.</summary>
-        public string? RofScreen => _root.FirstPerson is { Model: { } m } fp
+        public string? RofScreen => Root.FirstPerson is { Model: { } m } fp
             ? fp.SlotSkin(3) ?? (m.Slots.Count > 3 ? m.Slots[3] : null)
             : null;
 
-        public bool FirstPersonShown => _root.FirstPerson?.Shown == true;
-
-        public bool Walking => PC?.GetStateName().ToString().StartsWith("s_PlayerWalking", StringComparison.Ordinal) == true;
+        public bool FirstPersonShown => Root.FirstPerson?.Shown == true;
 
         public void NextStep()
         {
@@ -1067,7 +884,7 @@ public sealed class PlayMercSmoke : SmokeTest
 
         private object? _carry;
 
-        public void Tap(string ik, int at, int frames)
+        public override void Tap(string ik, int at, int frames)
         {
             if (Frame == 0 && _carry is not null)
             {
@@ -1075,14 +892,7 @@ public sealed class PlayMercSmoke : SmokeTest
                 _carry = null;
             }
 
-            if (Frame == at)
-            {
-                Send(ik, true);
-            }
-            else if (Frame == at + frames)
-            {
-                Send(ik, false);
-            }
+            base.Tap(ik, at, frames);
         }
 
         /// <summary>Presses <paramref name="ik"/> once in the step and releases it after <paramref name="seconds"/> of client time.</summary>
@@ -1270,48 +1080,6 @@ public sealed class PlayMercSmoke : SmokeTest
             return n;
         }
 
-        public (int Yaw, int Pitch) AimAt(FVector point)
-        {
-            if (PC is not { } pc || Pawn is not { } pawn)
-            {
-                return (int.MaxValue, int.MaxValue);
-            }
-
-            FVector eye = pawn.Location + new FVector(0f, 0f, pawn.EyeHeight);
-            FRotator want = (point - eye).Rotation();
-            FRotator have = pc.MyDesiredRotation;
-            int yaw = (short)(want.Yaw - have.Yaw);
-            int pitch = (short)(want.Pitch - have.Pitch);
-            // At most one move a simulation tick: the error is measured on the last tick's rotation, and the step's
-            // check calls this too.
-            if ((Math.Abs(yaw) > 60 || Math.Abs(pitch) > 60) && Session.TicksRun != _aimTick)
-            {
-                _aimTick = Session.TicksRun;
-                MouseMove(Math.Clamp(yaw / KeyPilot.UnitsPerCount, -30f, 30f), Math.Clamp(-pitch / KeyPilot.UnitsPerCount, -20f, 20f));
-            }
-
-            return (yaw, pitch);
-        }
-
-        private long _aimTick = -1;
-
-        public void FaceAway()
-        {
-            if (PC is not { } pc || Pawn is not { } pawn || _wall is not { } w)
-            {
-                return;
-            }
-
-            FVector d = pawn.Location - w.Face;
-            int want = new FVector(d.X, d.Y, 0f).Rotation().Yaw;
-            int err = (short)(want - pc.MyDesiredRotation.Yaw);
-            int pitchErr = (short)(0 - pc.MyDesiredRotation.Pitch);
-            if (Math.Abs(err) > 150 || Math.Abs(pitchErr) > 600)
-            {
-                MouseMove(Math.Clamp(err / 60f, -40f, 40f), Math.Clamp(-pitchErr / 60f, -20f, 20f));
-            }
-        }
-
         /// <summary>The yaw <see cref="FaceOpen"/> turns to, and how far its lines run clear.</summary>
         public int OpenYaw { get; private set; } = -1;
 
@@ -1374,56 +1142,6 @@ public sealed class PlayMercSmoke : SmokeTest
                 MouseMove(Math.Clamp(err / 60f, -40f, 40f), 0f);
             }
         }
-
-        public void MouseMove(float dx, float dy)
-        {
-            // ScreenRelative is raw mouse counts; MouseLook's turn per count is resolution-independent.
-            var ev = new InputEventMouseMotion { Relative = new Vector2(dx, dy), ScreenRelative = new Vector2(dx, dy), Position = Center };
-            Input.ParseInputEvent(ev);
-            Input.FlushBufferedEvents();
-        }
-
-        private Vector2 Center => _root.GetViewport().GetVisibleRect().Size * 0.5f;
-
-        public void Send(string ik, bool pressed)
-        {
-            InputEvent? ev = GodotKeys.ToEvent(ik);
-            switch (ev)
-            {
-                case InputEventKey key:
-                    key.Keycode = key.PhysicalKeycode;
-                    key.Pressed = pressed;
-                    break;
-                case InputEventMouseButton button:
-                    button.Pressed = pressed;
-                    button.Position = Center;
-                    button.GlobalPosition = Center;
-                    break;
-                default:
-                    throw new InvalidOperationException("no Godot event for " + ik);
-            }
-
-            if (pressed)
-            {
-                _held.Add(ik);
-            }
-            else
-            {
-                _held.Remove(ik);
-            }
-
-            Input.ParseInputEvent(ev);
-        }
-
-        public void ReleaseAll()
-        {
-            foreach (string ik in new List<string>(_held))
-            {
-                Send(ik, false);
-            }
-        }
-
-        public string Detail(string text) => string.Create(CultureInfo.InvariantCulture, $"{text} (tick {Ticks})");
 
         public string Describe() => string.Create(CultureInfo.InvariantCulture,
             $"client={PC?.GetStateName()} weapon={Pawn?.WeaponLoaded} wstate={Rifle?.GetStateName()} rof={Rifle?.ROFMode} screen={RofScreen} clip={Clip}/{Rifle?.Ammo} gadget={Pawn?.SelectedGadget?.GetType().Name} " +

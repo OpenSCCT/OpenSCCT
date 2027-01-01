@@ -67,9 +67,8 @@ public sealed partial class ReverbBuses : IDisposable
     public string? EnvironmentBus { get; }
     public EaxEnvironment? CurrentEnvironment => _applied;
     public int ReverbBusCount => _effect is null ? 0 : 1;
-    public int ZoneCount => _environments.Count;
     public string BackendVersion => _effect is null ? "dry" : _effect.Call("backend_version").AsString();
-    public string BusForZone(string? zoneId) => EnvironmentBus ?? WorldBus;
+    public string BusForZone() => EnvironmentBus ?? WorldBus;
 
     public void SetEnvironment(string? zoneId)
     {

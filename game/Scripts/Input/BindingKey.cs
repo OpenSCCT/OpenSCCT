@@ -26,7 +26,6 @@ public readonly record struct BindingKey(string Base, BindingModifiers Modifiers
         : key.Base.Equals("MouseWheelUp", StringComparison.OrdinalIgnoreCase) ? 1
         : key.Base.Equals("MouseWheelDown", StringComparison.OrdinalIgnoreCase) ? -1 : 0;
 
-    public bool IsModifier => ModifierOf(Base) != BindingModifiers.None;
     public bool IsDoubleTap => Modifiers.HasFlag(BindingModifiers.Double);
 
     /// <summary>The held modifiers (Ctrl, Shift, Alt), without the double-tap marker.</summary>

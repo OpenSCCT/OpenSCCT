@@ -118,7 +118,6 @@ internal sealed class ModelReader
             {
                 Path = path,
                 SuperPath = Str(s, "super"),
-                PropertiesSize = Int(s, "propertiesSize", 0),
             };
             def.Members.AddRange(OrderByLayout(ReadReflectMembers(path)));
             model.Structs[path] = def;

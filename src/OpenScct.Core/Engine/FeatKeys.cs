@@ -54,9 +54,6 @@ public static class FeatKeys
     public const string MercMinesPlaced = "merc.mines_placed";
     public const string MercBerserkHits = "merc.berserk_hits";
 
-    /// <summary>The merc gun classes the camo ladders follow.</summary>
-    public static readonly string[] Guns = ["ar", "smg", "shotgun"];
-
     /// <summary>Kills with one merc gun class ("ar", "smg" or "shotgun").</summary>
     public static string GunKills(string gun) => "merc." + gun + ".kills";
 

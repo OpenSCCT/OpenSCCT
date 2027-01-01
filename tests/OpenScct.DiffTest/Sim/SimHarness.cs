@@ -70,23 +70,6 @@ public static class SimGoldens
 /// </summary>
 public static class SimHarness
 {
-    /// <summary>Every scenario with goldens and a runnable setup, in file order.</summary>
-    public static IEnumerable<Scenario> Scenarios(IScenarioSim sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        return RepoPaths.ScenarioFiles().Select(Scenario.Load).Where(s => SimGoldens.StoreFor(s.Id) is not null && sim.CanRun(s));
-    }
-
-    /// <summary>Plays one scenario against its goldens.</summary>
-    public static SimReport Run(IScenarioSim sim, Scenario scenario, SimTiming timing)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        ArgumentNullException.ThrowIfNull(scenario);
-        GoldenStore store = SimGoldens.StoreFor(scenario.Id)
-            ?? throw new InvalidOperationException($"no goldens for {scenario.Id}");
-        return Run(sim, scenario, store.Load(scenario.Id), timing);
-    }
-
     public static SimReport Run(IScenarioSim sim, Scenario scenario, IReadOnlyList<TraceRun> golden, SimTiming timing)
     {
         ArgumentNullException.ThrowIfNull(sim);

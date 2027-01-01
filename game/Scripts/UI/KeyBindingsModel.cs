@@ -17,7 +17,7 @@ public sealed class KeyBindingsModel
     public KeyBindingsModel(PlaySide side, bool staged = false, bool? shared = null, bool defaults = false)
     {
         Side = side;
-        _bindings = OpenScctGame.Controls.InputBindings.Load(side, null, seedInputMap: false, sharedOverride: shared, draft: staged, defaults: defaults);
+        _bindings = OpenScctGame.Controls.InputBindings.Load(side, seedInputMap: false, sharedOverride: shared, draft: staged, defaults: defaults);
         if (staged) Draft = new ActionBindingDraft(_bindings.Layout);
     }
 
@@ -25,9 +25,6 @@ public sealed class KeyBindingsModel
     public bool Commit() => Draft is null || _bindings.SaveDraft(Draft.Layout);
     private OpenScctGame.Controls.KeyLayout Layout => Draft?.Layout ?? _bindings.Layout;
     public PlaySide Side { get; }
-
-    /// <summary>Where the layout came from (an ini path, or "built-in").</summary>
-    public string Source => _bindings.Source;
 
     /// <summary>Bound keys without the mouse axes, in the original list's order, others last by name.</summary>
     public List<KeyBindingRow> Rows()

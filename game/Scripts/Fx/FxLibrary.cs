@@ -37,14 +37,6 @@ public sealed class FxClass
 
     public float Float(string name, float fallback = 0f) =>
         Defaults.ValueKind == JsonValueKind.Object && Defaults.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : fallback;
-
-    public FVector Vector(string name, FVector fallback) =>
-        Defaults.ValueKind == JsonValueKind.Object && Defaults.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Object
-            ? new FVector(Num(v, "X", fallback.X), Num(v, "Y", fallback.Y), Num(v, "Z", fallback.Z))
-            : fallback;
-
-    private static float Num(JsonElement e, string name, float fallback) =>
-        e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : fallback;
 }
 
 /// <summary>The converted gameplay effects (shared/fx/). Textures and meshes are made on first use.</summary>
@@ -623,7 +615,7 @@ public sealed class FxLibrary : IParticleAssets
                 }
 
                 float[] positions = _glb.ReadFloats(attrs.GetProperty("POSITION").GetInt32());
-                int[] indices = p.TryGetProperty("indices", out JsonElement ii) ? _glb.ReadIndices(ii.GetInt32()) : Sequence(positions.Length / 3);
+                int[] indices = p.TryGetProperty("indices", out JsonElement ii) ? _glb.ReadIndices(ii.GetInt32()) : GlbDocument.Sequence(positions.Length / 3);
                 var prim = new MeshPrimitive
                 {
                     Material = materialName,
@@ -638,17 +630,6 @@ public sealed class FxLibrary : IParticleAssets
             }
 
             return arrayMesh.GetSurfaceCount() > 0 ? arrayMesh : null;
-        }
-
-        private static int[] Sequence(int n)
-        {
-            var s = new int[n];
-            for (int i = 0; i < n; i++)
-            {
-                s[i] = i;
-            }
-
-            return s;
         }
     }
 }

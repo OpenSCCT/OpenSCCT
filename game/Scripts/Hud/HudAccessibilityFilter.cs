@@ -73,7 +73,7 @@ public sealed class HudAccessibilityFilter
                 (Rect2 bounds, float alpha) = Bounds(items, start, end, screen, assets);
                 backed = alpha > 0f && bounds.Size.X * bounds.Size.Y <= GroupShare * screen.X * screen.Y;
                 perText = !backed;
-                if (backed) Back(white!.Value, group, bounds, alpha, screen);
+                if (backed) Back(white!.Value, bounds, alpha, screen);
             }
 
             for (int i = start; i < end; i++)
@@ -83,7 +83,7 @@ public sealed class HudAccessibilityFilter
                 {
                     if (scale != 1f && _factors.TryGetValue(item, out float f) && f != 1f) item = Scaled(item, f, screen, assets);
                     if (perText && item.Text.Length > 0 && item.Color.A > 0f)
-                        Back(white!.Value, group, TextBounds(item, assets), item.Color.A, screen);
+                        Back(white!.Value, TextBounds(item, assets), item.Color.A, screen);
                 }
                 else if (fill && flash is { } colour)
                 {
@@ -148,7 +148,7 @@ public sealed class HudAccessibilityFilter
         return copy;
     }
 
-    private void Back(WhiteRegion white, ReadOnlySpan<char> group, Rect2 bounds, float alpha, Vector2 screen)
+    private void Back(WhiteRegion white, Rect2 bounds, float alpha, Vector2 screen)
     {
         float pad = MathF.Round(3f * screen.Y / HudLayout.PageHeight);
         Rect2 rect = bounds.Grow(pad).Intersection(new Rect2(Vector2.Zero, screen));

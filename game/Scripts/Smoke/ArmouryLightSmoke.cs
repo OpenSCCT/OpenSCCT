@@ -11,7 +11,7 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Smoke;
 
 /// <summary>The light Armoury, 800×600 to 4K: both sides, every slot, locked finishes, keys, unlocking.</summary>
-public sealed class ArmouryLightSmoke : SmokeTest
+public sealed class ArmouryLightSmoke : LightPageSmoke
 {
     public const string TestName = "armoury-light";
 
@@ -22,8 +22,7 @@ public sealed class ArmouryLightSmoke : SmokeTest
 
     private static readonly string[] States = ["spy", "merc", "locked", "weapon", "settings", "offline", "over"];
 
-    private readonly List<string> _problems = [];
-    private int _state, _size, _frames, _stage;
+    private int _state, _size;
     private Node? _over;
     private bool _closed;
 
@@ -64,20 +63,11 @@ public sealed class ArmouryLightSmoke : SmokeTest
         }
     }
 
-    private SmokeResult Go(int stage)
-    {
-        _stage = stage;
-        _frames = 0;
-        return SmokeResult.Running;
-    }
-
     private SmokeResult Finish(SceneTree tree)
     {
         AccountService.Get(tree).SignOutLocally();
         ProgressSourceBar.Offline = true;
-        return _problems.Count == 0
-            ? SmokeResult.Pass($"{States.Length} states at {Sizes.Length} window sizes, every slot, the keys, wearing and unlocking")
-            : SmokeResult.Fail(string.Join("; ", _problems.Distinct().Take(14)));
+        return Verdict($"{States.Length} states at {Sizes.Length} window sizes, every slot, the keys, wearing and unlocking");
     }
 
     private ArmouryScreen Page(SceneTree tree) => _over as ArmouryScreen ?? (ArmouryScreen)tree.CurrentScene!;
@@ -118,22 +108,6 @@ public sealed class ArmouryLightSmoke : SmokeTest
             where + $"the page needs {main.GetCombinedMinimumSize()} and has {main.Size}");
         Expect(((Control)page.FindChild("Preview", true, false)).Size.Y >= 180f, where + "the model has no room");
         _problems.AddRange(Cut(page).Select(p => where + p));
-    }
-
-    /// <summary>Words that are cut although the page has names it knows.</summary>
-    private static IEnumerable<string> Cut(Node page)
-    {
-        foreach (Label label in page.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(l => l.IsVisibleInTree() && l.TextOverrunBehavior != TextServer.OverrunBehavior.NoTrimming))
-        {
-            float needs = label.GetThemeFont("font").GetStringSize(label.Text, HorizontalAlignment.Left, -1f, label.GetThemeFontSize("font_size")).X;
-            if (needs > label.Size.X + 1f) yield return $"'{label.Text}' is cut";
-        }
-
-        foreach (LightButton button in page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>().Where(b => b.IsVisibleInTree() && b.Text.Length > 0))
-        {
-            float needs = button.GetThemeFont("font").GetStringSize(button.Text, HorizontalAlignment.Left, -1f, button.GetThemeFontSize("font_size")).X;
-            if (needs > button.Size.X + 1f) yield return $"'{button.Text}' is cut";
-        }
     }
 
     /// <summary>Every slot of both sides at three sizes: each finish has a picture, a name that fits and words that fit.</summary>
@@ -360,36 +334,4 @@ public sealed class ArmouryLightSmoke : SmokeTest
         [.. page.FindChildren("Item*", nameof(Button), true, false).OfType<LightCosmeticTile>().Where(t => !t.IsQueuedForDeletion())];
 
     private static LightCosmeticTile Tile(ArmouryScreen page, string id) => Tiles(page).First(t => t.Name == "Item" + id.Replace('.', '_'));
-
-    private static void Press(Node page, string name) => ((Button)page.FindChild(name, true, false)).EmitSignal(BaseButton.SignalName.Pressed);
-
-    private static bool Shown(Node page, string name) => page.FindChild(name, true, false) is Control c && c.IsVisibleInTree();
-
-    private static int Lit(Node page) => page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>()
-        .Count(b => b.IsVisibleInTree() && b.GetThemeStylebox("normal") is StyleBoxFlat box && box.BgColor == UiLight.Paper);
-
-    private static void Press(SceneTree tree, Key key)
-    {
-        foreach (bool down in new[] { true, false })
-        {
-            using var e = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down };
-            tree.Root.PushInput(e);
-        }
-    }
-
-    private static void Resize(SceneTree tree, Vector2I size)
-    {
-        if (DisplayServer.GetName() != "headless")
-        {
-            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-            DisplayServer.WindowSetSize(size);
-        }
-
-        tree.Root.Size = size;
-    }
-
-    private void Expect(bool holds, string problem)
-    {
-        if (!holds) _problems.Add(problem);
-    }
 }

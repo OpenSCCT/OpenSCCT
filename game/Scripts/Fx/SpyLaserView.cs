@@ -300,7 +300,6 @@ public sealed partial class SpyLaserView : Node3D
         {
             beam.MaterialOverride = new EffectMaterial
             {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
                 AlbedoColor = StandInColour(0),
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 BlendMode = BaseMaterial3D.BlendModeEnum.Add,
@@ -442,7 +441,6 @@ public sealed partial class SpyLaserView : Node3D
 
         return new EffectMaterial
         {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
@@ -527,7 +525,6 @@ public sealed partial class SpyLaserView : Node3D
 
     private static readonly EffectMaterial HiddenSection = new()
     {
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
         AlbedoColor = new Color(0f, 0f, 0f, 0f),
     };

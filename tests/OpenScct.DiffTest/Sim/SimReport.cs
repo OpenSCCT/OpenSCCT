@@ -35,9 +35,6 @@ public sealed class SimReport
     /// <summary>Velocity difference, uu/s, from which a frame counts as diverged.</summary>
     public const double DivergeVel = 5.0;
 
-    private static readonly string[] KeyMeasures =
-        ["plateauSpeed", "accelTime90", "accelTimeFull", "decelTimeZero", "jumpApex", "airtime", "fallDrop", "fallDamage", "landingHold"];
-
     private SimReport(string simName, Scenario scenario, SimTiming timing, ComparisonProfile profile, NoiseEnvelope envelope,
         TraceRun candidate, ComparisonResult result)
     {

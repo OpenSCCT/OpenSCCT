@@ -127,9 +127,6 @@ public partial class SimPawnView : Node3D
     /// <summary>Surfaces now drawn with the Stickess skin (0 when the pawn is not shocked).</summary>
     public int StickySurfaces { get; private set; }
 
-    /// <summary>Surfaces now drawn with a wet skin (0 when the pawn is dry or the view is in normal vision).</summary>
-    public int WetSurfaces { get; private set; }
-
     private enum SkinShown
     {
         Own,
@@ -179,7 +176,6 @@ public partial class SimPawnView : Node3D
         };
         int surfaces = _model.SetSkins(skin);
         StickySurfaces = want == SkinShown.Sticky ? surfaces : 0;
-        WetSurfaces = want is SkinShown.WetSpyMachine or SkinShown.WetMercMachine ? surfaces : 0;
     }
 
     /// <summary>OpenSCCT's own: the player's body camo or tint and light hue (lenses, lamp), when the look changes.</summary>
