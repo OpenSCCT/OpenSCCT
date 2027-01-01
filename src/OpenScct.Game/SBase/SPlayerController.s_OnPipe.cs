@@ -10,6 +10,10 @@ namespace OpenScct.Game.SBase;
 // (s_OnPipe).
 public partial class SPlayerController
 {
+    /// <summary>The side of the pole he hung at in the last move, on maps for a round climber.</summary>
+    private FVector _pipeSide;
+    private bool _pipeSideMoved;
+
     [Uc("SBase.SPlayerController.s_OnPipe")]
     public class s_OnPipe : UcActorState, IPlayerMove, IZipLine, IHandOverHand, INotifyHitWall, ITopPipe, ITopPipeCrouch, ILedge,
         ICanUseCam, ICanBeDropAttacked
@@ -30,6 +34,8 @@ public partial class SPlayerController
             pc.MovementCamera(ECamMode.ECM_NoTargetCol);
             pc.bBlockControlForJump = true;
             pc.m_LastSpecialMoveTime = pc.Level.TimeSeconds;
+            pc._pipeSide = default;
+            pc._pipeSideMoved = false;
         }
 
         /// <summary>
@@ -83,6 +89,32 @@ public partial class SPlayerController
                 {
                     self.SendMove(DeltaTime, default);
                     return;
+                }
+            }
+            else if ((self.iMove & (cMoveUp | cMoveDown)) == 0 && (self.iMove & (cMoveLeft | cMoveRight)) != 0 &&
+                     self.LeavePipeForLedge((self.iMove & cMoveLeft) == 0))
+            {
+                // OpenSCCT: a step goes on for up to 80 after the key, past the ledge he let go for.
+                self.SendMove(DeltaTime, default);
+                return;
+            }
+
+            // Double Agent's climber goes round a pole with left and right, also while Up finds nothing above him.
+            if (MovementNatives.Driver(self) is { GEs.RoundClimber: true })
+            {
+                float round = (self.iMove & cMoveLeft) != 0 ? -1f : (self.iMove & cMoveRight) != 0 ? 1f : 0f;
+                if (round != 0f && SvmMath.Abs(pawn.Velocity.Z) < 1f) accel.Y = round * OpenScct.Physics.K.Traversal.RoundPipeTurnSpeed;
+
+                // Both machines turn him move by move. The side he stops at settles what a lost move left.
+                if (pawn.m_geoNormal != self._pipeSide)
+                {
+                    self._pipeSideMoved = self._pipeSide != default;
+                    self._pipeSide = pawn.m_geoNormal;
+                }
+                else if (self._pipeSideMoved)
+                {
+                    self._pipeSideMoved = false;
+                    pawn.SendZipPAndNormalToServer();
                 }
             }
 

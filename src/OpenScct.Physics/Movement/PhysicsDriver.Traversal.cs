@@ -51,12 +51,26 @@ public sealed partial class PhysicsDriver
             FVector lower = sb.ZipP1.Z <= sb.ZipP2.Z ? sb.ZipP1 : sb.ZipP2;
             FVector upper = sb.ZipP1.Z <= sb.ZipP2.Z ? sb.ZipP2 : sb.ZipP1;
             float z = p.Location.Z + K.Traversal.PipeSwapHeight;
-            if (SvmMath.Abs(lower.Z - z) < SvmMath.Abs(upper.Z - z))
+            if (GEs.RoundClimber && DiffersXY(a, b, K.Traversal.SwapTolerance))
+            {
+                // A bar that crosses a long pipe halfway up: away from the pipe along the bar, whichever end is nearer.
+                FVector away = (a - c).Size2D() > (b - c).Size2D() ? a - c : b - c;
+                away.Z = 0f;
+                g = a.Z > p.Location.Z ? away.SafeNormal() : -away.SafeNormal();
+            }
+            else if (SvmMath.Abs(lower.Z - z) < SvmMath.Abs(upper.Z - z))
             {
                 g = -g;
             }
 
             sb.m_geoNormal = g;
+        }
+
+        // The first call after a grab still has the push of the walk or the fall, which is no turn.
+        float turn = SvmMath.Abs(p.Acceleration.Y);
+        if (GEs.RoundClimber && !swapping && p.Acceleration.X == 0f && turn > K.Traversal.InputThreshold && turn < K.Traversal.RoundPipeTurnSpeed + 1f)
+        {
+            sb.m_geoNormal = TurnRoundPipe(p, c, sb.m_geoNormal, zone, p.Acceleration.Y * dt / zone.X);
         }
 
         // 3. Hold.
@@ -98,7 +112,8 @@ public sealed partial class PhysicsDriver
         }
         else
         {
-            delta = new FVector(0f, p.Acceleration.Y * dt, p.Acceleration.Z * dt);
+            // On maps for a round climber the sideways part went into the turn above.
+            delta = new FVector(0f, GEs.RoundClimber ? 0f : p.Acceleration.Y * dt, p.Acceleration.Z * dt);
         }
 
         // The top reference is the hold target's Z before the zone's Z is taken off (game 0x10ad13b2).
@@ -149,7 +164,19 @@ public sealed partial class PhysicsDriver
         {
             // 6. Going up. Only the second GE of the search is looked at (game 0x10ad188f).
             bool topTest = true;
-            if (FindArmsGE(p, K.Traversal.PipeClimbZone, sb.m_CurrentArmsRadius, out _, out GERecord? ge) && ge is not null)
+            if (GEs.RoundClimber)
+            {
+                if (RoundPipeWayOn(p, sb, controlling ? pc : null, c, handsZ, dt, ref delta, out bool left))
+                {
+                    topTest = false;
+                }
+
+                if (left && p.Physics != EPhysics.PHYS_OnPipe)
+                {
+                    return;
+                }
+            }
+            else if (FindArmsGE(p, K.Traversal.PipeClimbZone, sb.m_CurrentArmsRadius, out _, out GERecord? ge) && ge is not null)
             {
                 if (ge.Kind == GEKind.ZL)
                 {
@@ -202,7 +229,12 @@ public sealed partial class PhysicsDriver
             if (topTest && top < handsZ + delta.Z && p.Acceleration.Z > K.Traversal.InputThreshold)
             {
                 delta.Z = top - handsZ;
-                if (controlling && pc is not null)
+                // Both machines turn him, so that the server does not pull him back.
+                if (GEs.RoundClimber && !HasWayOff(p, p.Location, p.Rotation, delta.Z, true))
+                {
+                    TurnToWayOff(p, sb, c, delta.Z, true, dt);
+                }
+                else if (controlling && pc is not null)
                 {
                     if (TestTopPipe(p, delta.Z, false))
                     {
@@ -256,6 +288,14 @@ public sealed partial class PhysicsDriver
         {
             p.Velocity = (p.Location - start) * (1f / dt);
         }
+
+        // OpenSCCT: a roof's edge beside the pole stops him under it. The ledge there is his way on, else the free side.
+        if (GEs.RoundClimber && !p.bDeleteMe && !sliding && p.Physics == EPhysics.PHYS_OnPipe && hit.bHit && hit.Normal.Z < 0f &&
+            delta.Z > 0f && p.Velocity.Z < 1f)
+        {
+            if (!HasWayOff(p, p.Location, p.Rotation, 0f, false)) TurnToWayOff(p, sb, c, 0f, false, dt);
+            else if (controlling) pc?.eventLedge();
+        }
     }
 
     /// <summary>
@@ -288,6 +328,154 @@ public sealed partial class PhysicsDriver
         GEs.RoundClimber ? new FVector(ClimberMiddle, ClimberMiddle, standing.Z) : standing;
 
     /// <summary>
+    /// The climber's side of the pipe after going round it by <paramref name="angle"/> (radians, to his right), on maps
+    /// for a round climber. Double Agent's climber goes round a pole with left and right (online game 0x10c139ac to
+    /// 0x10c13ab3: the yaw from the pole to him plus the sideways input). He stays where he is when the middle of his
+    /// body would meet something, or when a wall comes nearer than <see cref="RoundPipeBody"/>.
+    /// </summary>
+    private FVector TurnRoundPipe(Pawn p, FVector pipe, FVector n, FVector zone, float angle)
+    {
+        var right = new FVector(n.Y, -n.X, 0f);         // he faces -n
+        FVector turned = (n * SvmMath.Cos(angle) + right * SvmMath.Sin(angle)).SafeNormal();
+        FVector from = pipe + n * zone.X - new FVector(0f, 0f, zone.Z);
+        FVector to = pipe + turned * zone.X - new FVector(0f, 0f, zone.Z);
+        if (!Clear(p, from, to, ClimbingBody(new FVector(p.CollisionRadius, p.CollisionRadius, p.CollisionHeight)))) return n;
+        return Room(to, RoundPipeBody) || Widest(to) >= Widest(from) ? turned : n;
+
+        bool Room(FVector at, float radius) => Collision.RoundClear(p, at, at, radius, p.CollisionHeight, K.Flags.Clearance, out _);
+
+        float Widest(FVector at)
+        {
+            float radius = RoundPipeBody;
+            while (radius > 0f && !Room(at, radius)) radius -= 3f;
+            return radius;
+        }
+    }
+
+    /// <summary>
+    /// A way off the pipe for a climber at <paramref name="stand"/>: a ledge on either side, or the top when he is
+    /// <paramref name="atTop"/>.
+    /// </summary>
+    private bool HasWayOff(Pawn p, FVector stand, FRotator facing, float dz, bool atTop) =>
+        atTop && (TestTopPipe(p, stand, facing, dz, false) || TestTopPipe(p, stand, facing, dz, true)) ||
+        LedgeBesidePipe(p, stand, facing.Yaw, true, out _, out _) || LedgeBesidePipe(p, stand, facing.Yaw, false, out _, out _);
+
+    /// <summary>
+    /// OpenSCCT, maps for a round climber: at the top of a pipe, or under something that stops him, with no way off on
+    /// his side, Up takes him round to the nearest side that has one. Under an obstacle a side with nothing above it
+    /// counts too. Double Agent leaves that to left and right.
+    /// </summary>
+    private void TurnToWayOff(Pawn p, ISBasePawnPhysics sb, FVector pipe, float dz, bool atTop, float dt)
+    {
+        FVector zone = sb.m_PipeArmsZone;
+        FVector rightSide = sb.m_geoNormal, leftSide = rightSide;
+        float step = K.Traversal.RoundPipeLook * (SvmMath.PI / 180f);
+        bool goRight = true, goLeft = true;
+        for (float angle = K.Traversal.RoundPipeLook; angle <= 180f && (goRight || goLeft); angle += K.Traversal.RoundPipeLook)
+        {
+            if (Look(ref goRight, ref rightSide, step) || Look(ref goLeft, ref leftSide, -step)) return;
+        }
+
+        bool Look(ref bool go, ref FVector side, float by)
+        {
+            if (!go) return false;
+            FVector next = TurnRoundPipe(p, pipe, side, zone, by);
+            go = next != side;
+            if (!go) return false;
+            side = next;
+            FVector stand = pipe + side * zone.X - new FVector(0f, 0f, zone.Z);
+            if (!HasWayOff(p, stand, (-side).Rotation(), dz, atTop) && (atTop || !Clear(p, stand, stand + new FVector(0f, 0f, K.Traversal.RoundPipeFree),
+                ClimbingBody(new FVector(p.CollisionRadius, p.CollisionRadius, p.CollisionHeight))))) return false;
+            sb.m_geoNormal = TurnRoundPipe(p, pipe, sb.m_geoNormal, zone, (by > 0f ? 1f : -1f) * K.Traversal.RoundPipeTurnSpeed * dt / zone.X);
+            return true;
+        }
+    }
+
+    /// <summary>The room a climber needs round his middle to go round a pole. OpenSCCT: poles are up to 19 thick from there.</summary>
+    private const float RoundPipeBody = 18f;
+
+    /// <summary>
+    /// The bar or the cable that leads on from a pipe, on maps for a round climber. Double Agent takes it (online game
+    /// 0x10c13d83 to 0x10c14373 for cables, 0x10c156fc to 0x10c15bba for bars) when it passes within 8 of the pipe's line,
+    /// its far end (a cable's lower one) is more than 70 away and it leads away behind him. This game wants it over his
+    /// own body, which hangs 37 from the pipe, so only few of them were ever taken. OpenSCCT: at the top of a pipe, where
+    /// nothing else leads on, Up also turns him round to that side.
+    /// </summary>
+    /// <returns>True when he is at such a way on, so the top of the pipe does not stop him.</returns>
+    private bool RoundPipeWayOn(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics? pc, FVector pipe, float handsZ, float dt,
+        ref FVector delta, out bool left)
+    {
+        left = false;
+        float top = SvmMath.Max(sb.ZipP1.Z, sb.ZipP2.Z);
+        GERecord? way = null;
+        FVector away = default;
+        float nearest = K.Traversal.RoundPipeWayDz;
+        foreach (GEHit found in SearchGEs(p, pipe, K.Traversal.RoundPipeWayReach))
+        {
+            GERecord ge = found.GE;
+            if (ge.Kind is not (GEKind.HOH or GEKind.ZL)) continue;
+            FVector far = ge.Kind == GEKind.ZL ? (ge.P0.Z < ge.P1.Z ? ge.P0 : ge.P1)
+                : (ge.P0 - pipe).SizeSquared2D() > (ge.P1 - pipe).SizeSquared2D() ? ge.P0 : ge.P1;
+            FVector near = far == ge.P0 ? ge.P1 : ge.P0;
+            FVector along = (far - near) with { Z = 0f };
+            float length = along.Size();
+            if (length < 1f) continue;
+            along *= 1f / length;
+            float at = SvmMath.Clamp((pipe - near) with { Z = 0f } | along, 0f, length);
+            if ((near + along * at - pipe).Size2D() > K.Traversal.RoundPipeWayOff || length - at <= K.Traversal.RoundPipeWayLength) continue;
+
+            // Where his hands come to on it: over his body, which hangs away from the pipe.
+            float z = near.Z + (far.Z - near.Z) * SvmMath.Min(1f, (at + sb.m_PipeArmsZone.X) / length);
+            float dz = ge.Kind == GEKind.ZL ? z - sb.m_ZipLineArmsZone.Z - p.Location.Z : z - sb.m_HandOverHandArmsZone.Z - p.Location.Z;
+            bool reached = ge.Kind == GEKind.ZL ? SvmMath.Abs(dz) < nearest : dz < K.Traversal.PipeHohUpMaxDz && dz > -nearest;
+            if (!reached) continue;
+            nearest = SvmMath.Abs(dz);
+            way = ge;
+            away = along;
+        }
+
+        if (way is null) return false;
+        FVector n = sb.m_geoNormal;
+        float facing = n | away;
+        bool atTop = top - SvmMath.Max(way.P0.Z, way.P1.Z) < K.Traversal.RoundPipeWayTop;
+        if (atTop && facing < K.Traversal.RoundPipeWayTurned)
+        {
+            float step = K.Traversal.RoundPipeTurnSpeed * dt / sb.m_PipeArmsZone.X;
+            float side = (n.Y * away.X - n.X * away.Y) >= 0f ? step : -step;
+            FVector turned = TurnRoundPipe(p, pipe, n, sb.m_PipeArmsZone, side);
+            if (turned != n)
+            {
+                sb.m_geoNormal = turned;
+                delta.Z = SvmMath.Min(delta.Z, SvmMath.Max(0f, top - handsZ));
+                return true;
+            }
+        }
+
+        if (facing < (way.Kind == GEKind.ZL ? K.Traversal.RoundPipeZipFacing : K.Traversal.RoundPipeHohFacing)) return false;
+        left = true;
+        if (way.Kind == GEKind.ZL)
+        {
+            delta = default;
+            if (pc is null) return true;
+            sb.ZipP1 = way.P0;
+            sb.ZipP2 = way.P1;
+            GEClosestPoint(way, pipe, out FVector down);
+            sb.m_geoNormal = down;
+            pc.eventZipLine(default, default);
+        }
+        else
+        {
+            delta.Z = way.P0.Z - sb.m_HandOverHandArmsZone.Z - p.Location.Z + K.Traversal.PipeHohUpAdd;
+            if (pc is null) return true;
+            sb.NewZipP1 = way.P0;
+            sb.NewZipP2 = way.P1;
+            pc.eventHandOverHand();
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// The ledge that a climber on a vertical pipe can cross to on that side, on maps for a round climber
     /// (<see cref="GEIndex.RoundClimber"/>). Double Agent's maps end a pipe up to 40 above or below its ledge; this
     /// game's own test wants both level. Which ledge counts is read from the original (online game 0x10c14378 to
@@ -299,12 +487,18 @@ public sealed partial class PhysicsDriver
     public bool LedgeBesidePipe(Pawn Pawn, bool onRight, out GERecord? ledge, out bool turn)
     {
         NotNull(Pawn);
+        return LedgeBesidePipe(Pawn, Pawn.Location, Pawn.Rotation.Yaw, onRight, out ledge, out turn);
+    }
+
+    /// <summary>The same for the climber at <paramref name="stand"/>, facing <paramref name="yaw"/>.</summary>
+    private bool LedgeBesidePipe(Pawn Pawn, FVector stand, int yaw, bool onRight, out GERecord? ledge, out bool turn)
+    {
         ledge = null;
         turn = false;
         if (!GEs.RoundClimber || Pawn is not ISBasePawnPhysics sb) return false;
 
-        new FRotator(0, Pawn.Rotation.Yaw, 0).GetAxes(out _, out FVector right, out _);
-        FVector pipe = ProjectOnLine(ArmsZonePoint(Pawn, sb.m_PipeArmsZone), sb.ZipP1, sb.ZipP2);
+        new FRotator(0, yaw, 0).GetAxes(out _, out FVector right, out _);
+        FVector pipe = ProjectOnLine(stand + new FVector(0f, 0f, sb.m_PipeArmsZone.Z), sb.ZipP1, sb.ZipP2);
         FVector arms = sb.m_LedgeGrabArmsZone;
         float nearest = K.Traversal.RoundPipeLedgeDz;
         foreach (GEHit found in SearchGEs(Pawn, pipe, K.Traversal.RoundPipeLedgeReach))
@@ -320,7 +514,7 @@ public sealed partial class PhysicsDriver
             var from = new FVector(pipe.X - ge.P0.X, pipe.Y - ge.P0.Y, 0f);
             float at = from | along;
             float away = (from - along * at).Size();
-            var body = new FVector(Pawn.Location.X - ge.P0.X, Pawn.Location.Y - ge.P0.Y, 0f);
+            var body = new FVector(stand.X - ge.P0.X, stand.Y - ge.P0.Y, 0f);
             FVector back = (body - along * (body | along)).SafeNormal();        // the ledge's side he is on
             float toRight = along | right;
             bool shoulder = SvmMath.Abs(toRight) < K.Traversal.RoundPipeLedgeFacing;
@@ -331,7 +525,10 @@ public sealed partial class PhysicsDriver
             if (shoulder)
             {
                 if ((back | right) < 0f != onRight) continue;
-                hands = at + (along | (Pawn.Location - pipe));
+                hands = at + (along | (stand - pipe));
+                // He may stand past its end. The hold then draws him in (see physLedge).
+                float inside = SvmMath.Clamp(hands, K.GE.LedgeEndMargin, SvmMath.Max(K.GE.LedgeEndMargin, length - K.GE.LedgeEndMargin));
+                if (SvmMath.Abs(inside - hands) < K.Traversal.RoundPipeLedgeAside) hands = inside;
             }
             else
             {
@@ -345,8 +542,8 @@ public sealed partial class PhysicsDriver
             var hanging = K.LedgeClearanceExtent - new FVector(1f, 1f, 1f) * K.Traversal.RoundPipeLedgeRoom;
             // Where the box catches on a lip, the round body may still hang (see HasRoom).
             if (Collision.OverlapMoveShape(out _, Pawn, hang, hanging, K.Flags.Clearance) &&
-                !Collision.RoundClear(Pawn, hang, hang, hanging.X, hanging.Z, K.Flags.Clearance, out _) ||
-                !Clear(Pawn, Pawn.Location, hang, ClimbingBody(K.LedgeClearanceExtent))) continue;
+                !Collision.RoundClear(Pawn, hang, hang, K.Traversal.RoundShimmyBody, hanging.Z, K.Flags.Clearance, out _) ||
+                !Clear(Pawn, stand, hang, ClimbingBody(K.LedgeClearanceExtent))) continue;
 
             nearest = dz;
             ledge = ge;
@@ -367,9 +564,14 @@ public sealed partial class PhysicsDriver
     public bool TestTopPipe(Pawn Pawn, float dz, bool bCrouch)
     {
         NotNull(Pawn);
-        Pawn.Rotation.GetAxes(out FVector fwd, out FVector right, out _);
+        return TestTopPipe(Pawn, Pawn.Location, Pawn.Rotation, dz, bCrouch);
+    }
+
+    private bool TestTopPipe(Pawn Pawn, FVector stand, FRotator rotation, float dz, bool bCrouch)
+    {
+        rotation.GetAxes(out FVector fwd, out FVector right, out _);
         var box = new FVector(35f, 35f, bCrouch ? Pawn.CrouchHeight : K.StandingCollisionHeight);
-        FVector a = Pawn.Location + new FVector(0f, 0f, dz);
+        FVector a = stand + new FVector(0f, 0f, dz);
         FVector b = a + right * K.Traversal.TopPipeRight;
         FVector c = b + new FVector(0f, 0f, bCrouch ? K.Traversal.TopPipeUpCrouched : K.Traversal.TopPipeUp);
         FVector d = c + right * K.Traversal.TopPipeRight2;
@@ -1101,6 +1303,20 @@ public sealed partial class PhysicsDriver
     // ---- PHYS_Ledge ----------------------------------------------------------------------------------------
 
     /// <summary>
+    /// How far hands past the end of a ledge go to hold it, on maps for a round climber: from a pole at the end of a
+    /// ledge he would hang beside it (see <see cref="LedgeBesidePipe(Pawn, bool, out GERecord, out bool)"/>).
+    /// </summary>
+    private static FVector IntoLedge(FVector hands, FVector a, FVector b)
+    {
+        FVector along = (b - a) with { Z = 0f };
+        float length = along.Size();
+        if (length < 2f * K.GE.LedgeEndMargin) return default;
+        along = along * (1f / length);
+        float at = (hands - a) | along;
+        return at < 0f ? along * (K.GE.LedgeEndMargin - at) : at > length ? along * (length - K.GE.LedgeEndMargin - at) : default;
+    }
+
+    /// <summary>
     /// PHYS_Ledge (APawn::physLedge): the hold on the hang target of TypeLedge (snap along the ledge normal and in
     /// height, facing the wall at 3000 per call, TopSynchro when settled, NoGE when blocked), the shimmy along a NORMAL
     /// ledge with the 36 uu end stop and the head room test, the "still on a ledge" check (NoGE), and the corners
@@ -1176,6 +1392,7 @@ public sealed partial class PhysicsDriver
         // 4. Hold.
         FVector d = n * ((t - loc) | n);
         d.Z = t.Z - loc.Z;
+        if (GEs.RoundClimber && type == 0) d += IntoLedge(c, sb.ZipP1, sb.ZipP2);
         bool floorLimitedWaist = type == 1 && d.Z < 0f && t.Z > c.Z - K.Traversal.LedgeWaistDown;
         float step = (floorLimitedWaist ? K.Traversal.LedgeWaistFloorSnapSpeed : K.Traversal.SnapSpeed) * dt;
         float dlen = d.Size();
@@ -1225,6 +1442,7 @@ public sealed partial class PhysicsDriver
         }
 
         // 6. Shimmy.
+        FVector push = p.Acceleration;
         FVector c1 = ProjectOnLine(q + p.Acceleration * dt, sb.ZipP1, sb.ZipP2);
         float e1 = EndDistance(c1, sb.ZipP1, sb.ZipP2);
         float stop = K.Traversal.LedgeEndStop;
@@ -1254,12 +1472,25 @@ public sealed partial class PhysicsDriver
         p.Velocity = default;
         FVector delta = p.Acceleration * dt;
         FVector moved = p.Location + delta;
-        if (!Clear(p, moved, moved + new FVector(0f, 0f, K.Traversal.LedgeHeadRoom), K.LedgeClearanceExtent))
+        if (!Clear(p, moved, moved + new FVector(0f, 0f, K.Traversal.LedgeHeadRoom), K.LedgeClearanceExtent) &&
+            !(GEs.RoundClimber && ShimmyRoom(p, moved, moved + new FVector(0f, 0f, K.Traversal.LedgeHeadRoom))))
         {
             delta = default;
         }
 
+        FVector shimmyFrom = p.Location;
         MoveActor(p, delta, p.Rotation, out FCheckResult hit);
+        if (GEs.RoundClimber && hit.bHit && !p.bDeleteMe && p.bCollideWorld && hit.Actor is not OpenScct.Core.Engine.Pawn)
+        {
+            FVector rest = delta - (p.Location - shimmyFrom);
+            if (ShimmyRoom(p, p.Location, p.Location + rest))
+            {
+                p.bCollideWorld = false;
+                MoveActor(p, rest, p.Rotation, out hit);
+                p.bCollideWorld = true;
+            }
+        }
+
         if (p.bDeleteMe)
         {
             return;
@@ -1301,7 +1532,7 @@ public sealed partial class PhysicsDriver
             }
 
             // 8. Corners and chaining.
-            LedgeCorners(p, sb, pc, n, e0, e1);
+            LedgeCorners(p, sb, pc, n, e0, e1, push);
             if (p.bDeleteMe || p.Physics != EPhysics.PHYS_Ledge)
             {
                 return;
@@ -1330,11 +1561,93 @@ public sealed partial class PhysicsDriver
         return target;
     }
 
-    private void LedgeCorners(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, FVector n, float e0, float e1)
+    /// <summary>
+    /// Room for a hanging climber on maps for a round climber (<see cref="GEIndex.RoundClimber"/>). OpenSCCT: pipes,
+    /// posts and frames stand out from these walls by more than the 4 the square body leaves. A round body of
+    /// <see cref="K.Traversal.RoundShimmyBody"/> passes them, as the original's does.
+    /// </summary>
+    private bool ShimmyRoom(Pawn p, FVector from, FVector to) =>
+        Collision.RoundClear(p, from, to, K.Traversal.RoundShimmyBody, p.CollisionHeight - K.Traversal.RoundPipeLedgeRoom, K.Flags.Clearance, out _);
+
+    /// <summary>
+    /// The ledge that goes on where this one ends, on maps for a round climber. OpenSCCT: the ledges of Double Agent's
+    /// maps meet within <see cref="K.Traversal.RoundLedgeJoin"/>, not within 2, and a corner often lies in the middle of
+    /// the next ledge. One that runs on lengthens the held ledge. A corner is taken where the body has room behind it.
+    /// </summary>
+    private void RoundLedgeOn(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, FVector n, FVector right, float s)
+    {
+        FVector way = right * s;
+        bool first = ((sb.ZipP1 - sb.ZipP2) | way) > 0f;
+        FVector end = first ? sb.ZipP1 : sb.ZipP2, far = first ? sb.ZipP2 : sb.ZipP1;
+        FVector u = ((far - end) with { Z = 0f }).SafeNormal();
+        float nearest = K.Traversal.RoundLedgeJoin;
+        GERecord? next = null;
+        int type = -1;
+        FVector onEnd = default, onFar = default;
+        foreach (GEHit found in SearchGEs(p, end, K.Traversal.RoundLedgeJoin * 2f))
+        {
+            GERecord ge = found.GE;
+            if (ge.Kind != GEKind.LG || SvmMath.Abs(ge.P0.Z - ge.P1.Z) > K.Traversal.RoundLedgeJoin || IsCurrentLedge(ge, sb)) continue;
+            FVector line = (ge.P1 - ge.P0) with { Z = 0f };
+            float length = line.Size();
+            if (length < 1f) continue;
+            line *= 1f / length;
+            float at = SvmMath.Clamp((end - ge.P0) with { Z = 0f } | line, 0f, length);
+            FVector on = ge.P0 + line * at;
+            float gap = (on - end).Size2D();
+            if (gap > K.Traversal.RoundLedgeJoin || SvmMath.Abs(on.Z - end.Z) > K.Traversal.RoundLedgeJoin) continue;
+            for (int k = 0; k < 2; k++)
+            {
+                FVector v = k == 0 ? line : -line;
+                float left = k == 0 ? length - at : at;
+                float straight = u | v;
+                if (straight < -K.Traversal.RoundLedgeStraight)
+                {
+                    // Straight on comes before a corner at the same place.
+                    if (left < 1f || gap - K.Traversal.RoundLedgeJoin >= nearest) continue;
+                    (nearest, next, type) = (gap - K.Traversal.RoundLedgeJoin, ge, -1);
+                    onFar = k == 0 ? ge.P1 : ge.P0;
+                    onEnd = on - v * ((far - end) with { Z = 0f }).Size();
+                    continue;
+                }
+
+                if (gap >= nearest || left < K.Traversal.RoundLedgeTurn || SvmMath.Abs(straight) > K.Traversal.RoundLedgeCorner) continue;
+                bool inner = (v | n) > 0f;
+                // The side of the next ledge he comes to: back toward the held one in an inner corner, else beyond it.
+                var away = new FVector(-v.Y, v.X, 0f);
+                if ((away | u) > 0f != inner) away = -away;
+                FVector hang = on + v * (K.Traversal.LedgeEndStop + 1f) + away * sb.m_LedgeGrabArmsZone.X;
+                hang.Z = on.Z - sb.m_LedgeGrabArmsZone.Z;
+                if (!ShimmyRoom(p, hang, hang)) continue;
+                FVector a = p.Location + way * K.Traversal.LedgeCornerRoom;
+                if (!inner && (!ShimmyRoom(p, p.Location, a) || !ShimmyRoom(p, a, hang))) continue;
+                (nearest, next, type) = (gap, ge, (inner ? 0 : 2) + (s < 0f ? 1 : 0));
+            }
+        }
+
+        if (next is null) return;
+        if (type >= 0)
+        {
+            pc.eventChangeLedge(type, next.P0, next.P1);
+            return;
+        }
+
+        sb.ZipP1 = onEnd;
+        sb.ZipP2 = onFar;
+    }
+
+    private void LedgeCorners(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, FVector n, float e0, float e1, FVector push)
     {
         p.Rotation.GetAxes(out FVector fwd, out FVector right, out _);
         float input = p.Acceleration | right;
         float s = input > 0f ? 1f : input < 0f ? -1f : 0f;
+        if (GEs.RoundClimber && !push.IsZero() && e1 < K.Traversal.LedgeCornerEnd && e1 < e0)
+        {
+            // The push before the end of the ledge stopped it.
+            RoundLedgeOn(p, sb, pc, n, right, (push | right) > 0f ? 1f : -1f);
+            return;
+        }
+
         FVector cornerZone = K.Traversal.LedgeCornerZone;
         cornerZone.Y *= s;
         if (!FindArmsGE(p, cornerZone, sb.m_CurrentArmsRadius, out GERecord? best, out GERecord? second) || best is null)
