@@ -15,6 +15,59 @@ public sealed partial class ContentStore
     /// <summary>Attempts in a row that bring nothing, and attempts in all, before a download fails.</summary>
     private const int DownloadAttempts = 4, MostDownloadAttempts = 25;
 
+    /// <summary>The disk is full, here or in what caused the failure. Waiting does not help, so nothing is tried again.</summary>
+    public static bool IsDiskFull(Exception? e) => IsDiskFull(e, OperatingSystem.IsWindows());
+
+    internal static bool IsDiskFull(Exception? e, bool windows)
+    {
+        for (; e is not null; e = e.InnerException)
+        {
+            // Windows: ERROR_DISK_FULL and ERROR_HANDLE_DISK_FULL. Linux: ENOSPC and EDQUOT, which .NET passes on as they are.
+            if (e is IOException && (windows ? (e.HResult & 0xFFFF) is 0x70 or 0x27 : e.HResult is 28 or 122)) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The download broke off because no server was reached or it stopped sending, so the next one would end the same way.
+    /// A server that answered with an error is not counted.
+    /// </summary>
+    public static bool IsConnectionLost(Exception? e)
+    {
+        for (; e is not null; e = e.InnerException)
+        {
+            if (e is HttpRequestException http) return http.StatusCode is null;
+            if (e is DownloadStoppedException { ServerAnswered: false }) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Bytes already here of an archive whose download was stopped.</summary>
+    public long PartialBytes(ContentDownload download)
+    {
+        ArgumentNullException.ThrowIfNull(download);
+        var partial = new FileInfo(Path.Combine(Root, "downloads", download.Sha256 + ".partial"));
+        return partial.Exists ? Math.Min(partial.Length, download.Size) : 0;
+    }
+
+    /// <summary>The player stopped the install, or the disk filled up while unpacking: the archive itself is good.</summary>
+    private static bool KeepsArchive(Exception e) => e is OperationCanceledException || IsDiskFull(e);
+
+    /// <summary>Puts a complete archive back among the partial downloads, where the next try finds and checks it.</summary>
+    private void KeepArchive(string archive, ContentDownload download)
+    {
+        try
+        {
+            File.Move(archive, Path.Combine(Root, "downloads", download.Sha256 + ".partial"));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Another program is downloading the same archive.
+        }
+    }
+
     /// <summary>A connection that sends nothing for this long is given up and asked again for the rest.</summary>
     internal TimeSpan StallTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
@@ -63,7 +116,7 @@ public sealed partial class ContentStore
                         // What came is kept. An attempt that got somewhere starts the count again.
                         if (output.Length > before) attempt = 1;
                         if (attempt >= DownloadAttempts || tries >= MostDownloadAttempts)
-                            throw new IOException("The download stopped and could not go on. What came so far is kept for the next try. " +
+                            throw new DownloadStoppedException("The download stopped and could not go on. What came so far is kept for the next try. " +
                                 (e is OperationCanceledException ? "The server stopped sending." : e.Message), e);
                         await Task.Delay(RetryDelay * attempt, cancel).ConfigureAwait(false);
                     }
@@ -156,7 +209,13 @@ public sealed partial class ContentStore
     {
         HttpRequestException { StatusCode: { } code } => (int)code >= 500 || code is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests,
         HttpRequestException or OperationCanceledException => true,
-        IOException io => (io.HResult & 0xFFFF) is not (0x70 or 0x27),
+        IOException => !IsDiskFull(e),
         _ => false,
     };
+
+    /// <summary>Every attempt at a download ended early.</summary>
+    private sealed class DownloadStoppedException(string message, Exception inner) : IOException(message, inner)
+    {
+        public bool ServerAnswered => InnerException is HttpRequestException { StatusCode: not null };
+    }
 }
