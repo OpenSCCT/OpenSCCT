@@ -152,6 +152,17 @@ public sealed class GameSettingsTests : IDisposable
     }
 
     [Fact]
+    public void OwnMenuMusicIsOffByDefaultAndPersists()
+    {
+        foreach (GameSettings plain in new[] { new GameSettings(), GameSettings.FromJson("{}"), GameSettings.FromJson("{\"menu_music_file\":null}") })
+            Assert.Equal("", plain.MenuMusicFile);
+
+        string path = Path.Combine(_dir, "settings.json");
+        new GameSettings { MenuMusicFile = "C:\\Music\\Ünder ground.ogg" }.Save(path);
+        Assert.Equal("C:\\Music\\Ünder ground.ogg", GameSettings.Load(path).MenuMusicFile);
+    }
+
+    [Fact]
     public void StayingOutOfTheCamViewIsOffByDefaultAndPersists()
     {
         Assert.False(new GameSettings().StickyCamStayOut);

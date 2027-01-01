@@ -833,6 +833,10 @@ public sealed class GameSettings
     [JsonPropertyName("menu_music_volume")]
     public float MenuMusicVolume { get; set; } = 0.5f;
 
+    /// <summary>A music file on this PC that plays in the menus in place of the game's menu music. Empty: the game's.</summary>
+    [JsonPropertyName("menu_music_file")]
+    public string MenuMusicFile { get; set; } = "";
+
     /// <summary>
     /// The objective jingles. A file without it takes <c>sound_volume</c>, or 0 when its old <c>objective_sounds</c>
     /// switch was off.
@@ -1202,6 +1206,7 @@ public sealed class GameSettings
         SoundVolume = LookSettings.Range(SoundVolume, 0f, 1f);
         MusicVolume = LookSettings.Range(MusicVolume, 0f, 1f);
         MenuMusicVolume = LookSettings.Range(MenuMusicVolume, 0f, 1f);
+        MenuMusicFile = (MenuMusicFile ?? "").Trim();
         ObjectiveVolume = LookSettings.Range(ObjectiveVolume, 0f, 1f);
         MenuSoundVolume = LookSettings.Range(MenuSoundVolume, 0f, 1f);
         VoiceVolume = LookSettings.Range(VoiceVolume, 0f, 1f);

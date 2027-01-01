@@ -425,6 +425,9 @@ longer track, enh:audio.lobby_music) in the lobby, nothing on the loading pages,
 lobby plays a beep when a player joins (rl:qol.lobby, rl:audio.join). The songs come from the converted Entry and
 Lobby maps (the maps step); without them the menus are silent.
 
+Options > Audio > Menus has Your own menu music. It plays a file from this PC in place of both songs (docs/AUDIO.md "Your
+own menu music"). Use game music brings the songs back. A file that cannot play is named under the row with the reason.
+
 ## Flow
 
 ```

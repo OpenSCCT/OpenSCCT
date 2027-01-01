@@ -230,6 +230,16 @@ Sound's own gain (as the map music). It also plays the lobby's join sound (rl:qo
 Reloaded plays is not decoded; OpenSCCT uses `Interface.Menu.bip_message` at its own gain, on `SvmMenuSound`). Headless
 runs and `SVM_AUDIO_MUTE=1` play nothing.
 
+#### Your own menu music
+
+`menu_music_file` names an OGG, MP3 or WAV file that plays in place of both songs. It loops, plays on from page to page,
+uses the same bus and volume and stops where the songs stop. `MenuMusicFile` reads the file (200 MB at most) and tells its
+kind by content. `OwnMenuMusic` decodes it. Both run on a worker thread, so the menus lose no frame. The menus stay quiet
+for up to 3 s while a file loads. After that the game's song starts and the own file takes over when it is ready. A file
+that is missing, unreadable, damaged or no music leaves the songs as they are. Options names the problem. The game lets go
+of the file when a map loads and reads it again afterwards. Only the path is kept, in `settings.json` on this PC:
+`ProfileSync` leaves it out of the account's copy. `--svm-smoke=own-menu-music` checks all of it with the Master bus muted.
+
 Volume sliders (Options, Audio) each drive a bus under Master: sound effects (`SvmWorld`, `SvmFlat`, the reverb
 buses), objective sounds (`SvmObjective`: a 2D sound that `SoundRules.IsObjectiveJingle` names, the Jingl sounds of
 `Interface.Objectifs`; at 0 the script also drops the ClientSetMusic jingles, as bObjectiveSounds off does), in-game

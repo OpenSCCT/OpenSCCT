@@ -646,7 +646,7 @@ emblem at prestige 10 level 55, and titles (per prestige, level milestones, some
 5. Admins set a rank on the portal's player page or with `svm-master admin rank <who> <prestige> <level>`.
 
 **Settings sync** (`ProfileSync`): the account keeps one record: `settings.json` without the per-PC fields
-(display mode, monitor, resolution, resolution scale, vsync, frame caps, microphone), plus the player's keybind
+(display mode, monitor, resolution, resolution scale, vsync, frame caps, microphone, own menu music file), plus the player's keybind
 files `svm_keys_spy.ini` and `svm_keys_merc.ini`. The game uploads it a few seconds after a save. On sign-in and at
 start-up it takes the master's copy when that is newer, or when this PC has not synced with the account before.
 The newer copy wins for this general settings record. On masters supporting appearance sync, updated clients

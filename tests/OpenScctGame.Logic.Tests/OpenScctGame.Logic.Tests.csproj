@@ -107,6 +107,7 @@
     <Compile Include="..\..\game\Scripts\Play\PlayAudioRouter.cs" Link="Linked\PlayAudioRouter.cs" />
     <!-- The wave chunk fixes the sound library applies before Godot loads a file. -->
     <Compile Include="..\..\game\Scripts\Audio\WavChunks.cs" Link="Linked\WavChunks.cs" />
+    <Compile Include="..\..\game\Scripts\Audio\MenuMusicFile.cs" Link="Linked\MenuMusicFile.cs" />
     <Compile Include="..\..\game\Scripts\Audio\AudioK.cs" Link="Linked\AudioK.cs" />
     <Compile Include="..\..\game\Scripts\Audio\SoundRules.cs" Link="Linked\SoundRules.cs" />
     <Compile Include="..\..\game\Scripts\Audio\EaxEnvironment.cs" Link="Linked\EaxEnvironment.cs" />
