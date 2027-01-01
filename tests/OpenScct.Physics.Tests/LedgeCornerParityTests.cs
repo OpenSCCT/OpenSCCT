@@ -190,4 +190,43 @@ public sealed class LedgeCornerParityTests
 
         Assert.Equal(leaves, pawn.Location.X < 290f);
     }
+
+    /// <summary>
+    /// Ledges in line are held as one, which is no ledge of the map. Its far end used to lead nowhere, and a spy at rest
+    /// at the end could not go on. The server takes each line.
+    /// </summary>
+    [Fact]
+    public void ASpyGoesOnFromLedgesThatWereJoined()
+    {
+        GERecord[] ledges =
+        [
+            GE(0, GEKind.LG, V(0f, 0f, 224f), V(300f, 0f, 224f)),
+            GE(1, GEKind.LG, V(301.5f, 0f, 224f), V(360f, 0f, 224f)),
+            GE(2, GEKind.LG, V(700f, 0f, 224f), V(360f, 0f, 224f)),
+            GE(3, GEKind.LG, V(700f, 0f, 224f), V(700f, -400f, 224f)),
+        ];
+        Scene scene = Scene.Create(Floor().Build(), ges: ledges);
+        TestSBasePawn pawn = Hang(scene, ledges[0], 264f);
+        TestSBasePawn server = Hang(Scene.Create(Floor().Build(), ges: ledges), ledges[0], 264f);
+        var controller = (TestController)pawn.Controller!;
+        int joined = 0;
+        for (int i = 0; i < 600 && controller.ChangeLedges == 0; i++)
+        {
+            (FVector, FVector) line = (pawn.ZipP1, pawn.ZipP2);
+            Shimmy(pawn, 80f);
+            scene.Step(1);
+            Assert.Equal(0, controller.NoGEs);
+            if (line == (pawn.ZipP1, pawn.ZipP2)) continue;
+            joined++;
+            FVector p1 = pawn.ZipP1, p2 = pawn.ZipP2;
+            Assert.True(server.XLevel.PhysicsDriver is OpenScct.Physics.Movement.PhysicsDriver driver && driver.HeldOrLengthenedLedge(server, ref p1, ref p2, 1.8f));
+            (server.ZipP1, server.ZipP2) = (p1, p2);
+        }
+
+        Assert.Equal(2, joined);
+        Assert.Equal(1, controller.ChangeLedges);
+        FVector start = V(0f, 0f, 224f), corner = V(700f, 0f, 224f), beyond = V(900f, 0f, 224f);
+        Assert.True(((OpenScct.Physics.Movement.PhysicsDriver)server.XLevel.PhysicsDriver!).HeldOrLengthenedLedge(server, ref start, ref corner, 1.8f));
+        Assert.False(((OpenScct.Physics.Movement.PhysicsDriver)server.XLevel.PhysicsDriver!).HeldOrLengthenedLedge(server, ref start, ref beyond, 1.8f));
+    }
 }
