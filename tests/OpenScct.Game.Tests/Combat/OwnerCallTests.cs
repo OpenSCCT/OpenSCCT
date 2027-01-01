@@ -240,6 +240,22 @@ public sealed class OwnerCallTests
     }
 
     [Theory]
+    [InlineData("s_PlayerWalkingSt0H", true)]
+    [InlineData("s_LyingOnGround", false)]
+    public void AKnockedDownSpyCannotGrab(string from, bool grabs)
+    {
+        var p = new Pair(new FVector(0f, 0f, 100f), new FVector(70f, 0f, 100f));
+        p.Merc.Rotation = default;
+        p.Merc.iLastWakeTime = -100;
+        p.MercPc.TimeShockForGrab = -100;
+        p.MercPc.GotoState(new Name("s_PlayerWalkingSt2H"));
+        p.SpyPc.GotoState(new Name(from));
+        p.Scene.Run(1.5f);
+        Send(p.SpyPc, "AskServerToGrabPawn", new CombatCall { Actor1 = p.Merc });
+        Assert.Equal(grabs, p.Spy.m_AttackTarget is not null);
+    }
+
+    [Theory]
     [InlineData(float.NaN)]
     [InlineData(float.PositiveInfinity)]
     [InlineData(1e30f)]

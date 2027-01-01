@@ -9,6 +9,7 @@ public enum OwnerCheck
     DyingPush,
     FallHit,
     Drop,
+    Grab,
     GrabRelease,
     Elbow,
     ShotRate,

@@ -86,7 +86,7 @@ public partial class SPlayerController
             case "ReplicateMate" when target is SMateInteraction mateEntry:
                 mateEntry.ReplicateMate(c.Actor1 as SBasePawn);
                 break;
-            case "AskServerToGrabPawn" when c.Actor1 is SBasePawn grabbed:
+            case "AskServerToGrabPawn" when c.Actor1 is SBasePawn grabbed && CanGrab():
                 AskServerToGrabPawn(grabbed);
                 break;
             case "AskServerToGrabPawnFromLedge" when c.Actor1 is SBasePawn pulled:

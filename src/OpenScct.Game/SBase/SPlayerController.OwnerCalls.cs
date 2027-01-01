@@ -242,6 +242,10 @@ public partial class SPlayerController
         };
     }
 
+    /// <summary>A remote owner's grab: he has not been on the ground for longer than the call can be under way.</summary>
+    private bool CanGrab() =>
+        SBPawn?.HasBeenDownFor(K.OwnerDownGrace) != true || OwnerCallGuard.Refuse(this, OwnerCheck.Grab);
+
     /// <summary>
     /// A remote owner's elbow: he is not already striking and has not been on the ground for long, and nothing stood
     /// between him and any place his victim was at in the last second.

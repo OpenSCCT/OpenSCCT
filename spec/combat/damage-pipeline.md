@@ -323,6 +323,7 @@ reduced. Nobody is kicked for it. The tolerances cover a 250 ms round trip with 
 - `AskServerToUnGrabPawn` and its free-guy form: a release that hurts the merc needs a merc in `s_GrabbedByPlayer` who
   is held by this spy. `BothDie` needs a dead spy. `GrabbedAvoid` and `GrabSendServerCounterValue` are refused,
   because no owner sends them.
+- `AskServerToGrabPawn`: the spy is not knocked down.
 - `AskServerToElbowAttack`: the attacker is not knocked down, not already striking and has a clear line to the victim.
 - Each refusal adds one to a named counter (`NetGuardStats`, the `Combat...` entries of `NetGuard`). Honest play
   leaves them at 0, so a counter that rises on a live server points at a modified client or a check that is too tight.
