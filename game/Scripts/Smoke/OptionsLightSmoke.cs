@@ -175,6 +175,7 @@ public sealed class OptionsLightSmoke : SmokeTest
             Expect(row.Size.X is > 280f and < 1250f, where + $"{row.Name} is {row.Size.X} wide");
         foreach (Control silent in menu.FindChildren("*", nameof(Control), true, false).OfType<Control>().Where(c => c.IsVisibleInTree() && c.FocusMode == Control.FocusModeEnum.All && c is not ScrollBar &&
                      c.AccessibilityName.Length == 0 && c is not Button { Text.Length: > 0 })) _problems.Add(where + silent.GetPath() + " has no name for a screen reader");
+        _problems.AddRange(Cut(menu).Concat(HudEditorSidebarChecks.Run(menu)).Select(p => where + p));
         _problems.AddRange(Cut(menu).Select(p => where + p));
     }
 

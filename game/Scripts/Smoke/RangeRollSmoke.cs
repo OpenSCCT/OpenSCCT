@@ -151,9 +151,8 @@ public sealed class RangeRollSmoke : SmokeTest
             steps.Add(new KeyStep("stand", 1.2) { Tap = ["bCrouch"] });
         }
 
-        steps.Add(new KeyStep("fast", 0.4) { Tap = ["ChangeSpeed"] });
         steps.Add(new KeyStep("run", 1.5) { Hold = ["BT_Up"] });
-        steps.Add(new KeyStep("roll", 0.15) { Hold = ["BT_Up"], Tap = ["Roll"] });
+        steps.Add(new KeyStep("roll", 0.15) { Hold = ["BT_Up"], Tap = ["bRoll"] });
         steps.Add(new KeyStep("roll steer", 0.9) { Hold = ["BT_Up", "BT_Right"], LookPerSecond = new Vector2(900f, 0f) });
         steps.Add(new KeyStep("after roll", 1.0));
         steps.Add(new KeyStep("back to spawn", 1.0));

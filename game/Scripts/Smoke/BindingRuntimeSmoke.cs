@@ -9,10 +9,24 @@ using OpenScctGame.Voice;
 
 namespace OpenScctGame.Smoke;
 
-/// <summary>Exercises shared physical binding ownership through Godot input dispatch without writing settings.</summary>
-internal static class BindingRuntimeChecks
+/// <summary>
+/// <c>--svm-smoke=binding-runtime</c>: key, mouse and wheel chords, alternates, voice keys and releases through Godot's
+/// input dispatch. Writes no settings.
+/// </summary>
+public sealed class BindingRuntimeSmoke : SmokeTest
 {
-    internal static List<string> Run(SceneTree tree)
+    public const string TestName = "binding-runtime";
+
+    public override string Name => TestName;
+
+    public override SmokeResult Step(SmokeContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        List<string> problems = Run(context.Tree);
+        return problems.Count == 0 ? SmokeResult.Pass("bindings") : SmokeResult.Fail(string.Join("; ", problems));
+    }
+
+    private static List<string> Run(SceneTree tree)
     {
         var problems = new List<string>();
         BindingInput? ownedService = null;
