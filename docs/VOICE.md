@@ -12,7 +12,7 @@ voice mode and gameplay rules, including spectating, grabs and hacked communicat
 2. Use **Test my microphone** to check the input and adjust activation or push to talk.
 3. In the lobby player list, adjust another player's volume or mute them.
 
-The default talk key is **Caps Lock**; **Y** talks to your team and **F8** toggles your microphone mute.
+The default talk key is **Caps Lock**; **Y** talks to your team and **M** toggles your microphone mute.
 Automatic gain and Standard noise suppression start enabled. Echo cancellation is experimental and starts off.
 Per-player volumes survive restarts; changing a player's name starts their volume at the default 100%.
 
@@ -115,7 +115,7 @@ generator, does the banking.
 |---|---|---|
 | `voice_ptt` | Caps Lock | hold to talk on "all"; in activation mode it also forces transmission |
 | `voice_ptt_team` | Y | hold to talk to your team only (both modes) |
-| `voice_mute_toggle` | F8 | self mute |
+| `voice_mute_toggle` | M | self mute |
 
 The stock Hack Comm key (H) stays a gameplay input: it hears tagged enemies, and during a grab it talks to the held
 merc (spec/game/voice-chat.md rules 13 and 14). "All" follows the routing rules as they are; "team" reaches only your

@@ -755,7 +755,7 @@ without markers.
 Reloaded's voice page, with the rows the rewrite has: Device (the system's default or a named microphone), Enable voice
 chat, Voice Chat Volume, Buffering (jitter frames 1 to 12), Mute microphone, Microphone Volume, the microphone level
 bar with transmitting or silent, Activation threshold, Release time, Push to talk with the bound keys (Caps Lock, team
-Y, mute F8), and Test my microphone (three seconds through gain, gate, Opus, a relay and the jitter buffer, then played
+Y, mute M), and Test my microphone (three seconds through gain, gate, Opus, a relay and the jitter buffer, then played
 back). Settings keys are Reloaded's (`voice_push_to_talk`, `voice_activation_threshold`, `voice_activation_hold_ms`,
 `voice_input_gain`, `voice_output_volume`, `voice_jitter_frames`, `voice_muted`, `voice_input_device`,
 `voice_auto_gain`, `voice_noise_suppression`, `voice_noise_suppression_level`, `voice_echo_cancellation`) plus
