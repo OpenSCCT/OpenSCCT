@@ -40,7 +40,10 @@ internal sealed class MapsPage : Grid
     private readonly List<ActionSlot> _actions = new();
     private (MapFilter Filter, string Search, string Choices) _last;
     private string? _asked, _marked;
-    private bool _narrow, _low, _typing, _reveal;
+    private bool _narrow, _low, _reveal;
+
+    /// <summary>The search the launcher knows. The box reports a change later, also one that was not typed.</summary>
+    private string _told = "";
 
     public MapsPage(ILauncher launcher, Func<string, Stream?>? pictures)
     {
@@ -56,7 +59,13 @@ internal sealed class MapsPage : Grid
         SetColumn(_search, 2);
         _head.Children.AddRange([_title, chips, _search]);
         AutomationProperties.SetName(_search, "Search maps");
-        _search.TextChanged += (_, _) => { if (!_typing) launcher.SetMapSearch(_search.Text ?? ""); };
+        _search.TextChanged += (_, _) =>
+        {
+            string text = _search.Text ?? "";
+            if (text == _told) return;
+            _told = text;
+            launcher.SetMapSearch(text);
+        };
         _search.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && _search.Text is { Length: > 0 }) { _search.Text = ""; e.Handled = true; }
@@ -98,9 +107,8 @@ internal sealed class MapsPage : Grid
         ToolTip.SetTip(_updates, Count(state.Updates, "with an update"));
         if ((!_search.IsFocused || state.Highlight != _asked) && _search.Text != state.Search && !(_search.Text is null && state.Search.Length == 0))
         {
-            _typing = true;
+            _told = state.Search;
             _search.Text = state.Search;
-            _typing = false;
         }
 
         ShowTools(state);
