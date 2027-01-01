@@ -7,6 +7,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using OpenScct.Launcher.Editor;
 using OpenScct.Launcher.GitHub;
@@ -211,6 +212,41 @@ public sealed partial class EditorServiceTests
     }
 
     [Fact]
+    public async Task ADamagedManagedEditorIsReplacedAndItsFolderKept()
+    {
+        using var dir = new TempDir();
+        var layout = new LauncherLayout(dir.Combine("install"), LauncherPlatform.WindowsX64);
+        var fixture = new ReleaseFixture();
+        var handler = new FakeHandler(fixture.Respond);
+        using var http = new HttpClient(handler);
+        bool running = false;
+        var service = new EditorService(layout, http) { ProbeOverride = (_, _, _) => Task.CompletedTask, RunningOverride = _ => running };
+        EditorOffer offer = EditorService.Offer(fixture.Release)!;
+        CancellationToken cancel = TestContext.Current.CancellationToken;
+        Assert.Null(service.InstallProblem());
+        Assert.Null(await service.InstallOrUpdateAsync(offer, null, cancel));
+        // The setup archive is of no use once the editor runs.
+        Assert.Empty(Directory.GetFiles(layout.EditorDownloads, "*.zip"));
+        Assert.False(service.Damaged);
+
+        File.WriteAllText(Path.Combine(layout.Editor, "my-map.osmap"), "user work");
+        File.Delete(Path.Combine(layout.Editor, "ose", "ose.exe"));
+        Assert.True(service.Damaged);
+        running = true;
+        handler.Requests.Clear();
+        Assert.NotNull(service.InstallProblem());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallOrUpdateAsync(offer, null, cancel));
+        Assert.Empty(handler.Requests);
+
+        running = false;
+        Assert.Null(service.InstallProblem());
+        string kept = (await service.InstallOrUpdateAsync(offer, null, cancel))!;
+        Assert.Equal(V, service.Installed()!.Version);
+        Assert.Equal("user work", File.ReadAllText(Path.Combine(kept, "my-map.osmap")));
+        Assert.False(File.Exists(Path.Combine(layout.Editor, "my-map.osmap")));
+    }
+
+    [Fact]
     public async Task ExistingUnrecognizedEditorDirectoryIsPreserved()
     {
         using var dir = new TempDir();
@@ -220,6 +256,8 @@ public sealed partial class EditorServiceTests
         var fixture = new ReleaseFixture();
         using var http = new HttpClient(new FakeHandler(_ => throw new InvalidOperationException("must not request")));
         var service = new EditorService(layout, http);
+        Assert.False(service.Damaged);
+        Assert.Contains("the launcher did not install it", service.InstallProblem());
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallOrUpdateAsync(EditorService.Offer(fixture.Release)!, null, TestContext.Current.CancellationToken));
         Assert.Equal("user work", File.ReadAllText(Path.Combine(layout.Editor, "my-map.osmap")));
     }
@@ -235,7 +273,7 @@ public sealed partial class EditorServiceTests
         string root = Prerequisites(layout);
         Assert.Null(service.PrerequisiteProblem());
         File.Delete(Path.Combine(root, "svmap", SteamVersusMaps.DefaultHostMap, "manifest.json"));
-        Assert.Contains("Steam installation", service.PrerequisiteProblem());
+        Assert.Contains("Set up Editor to download them", service.PrerequisiteProblem());
     }
 
     [Fact]
@@ -303,7 +341,7 @@ public sealed partial class EditorServiceTests
         File.Delete(Path.Combine(layout.Content, SteamContentInstall.PointerFile));
         using var http = new HttpClient();
         var service = new EditorService(layout, http);
-        Assert.Contains("Steam installation", service.PrerequisiteProblem());
+        Assert.Contains("Set up Editor to download them", service.PrerequisiteProblem());
         Directory.CreateDirectory(Path.Combine(layout.Editor, ".update"));
         using var held = new FileStream(Path.Combine(layout.Editor, ".update", "swap.lock"), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
         Assert.True(service.UpdateInProgress);
