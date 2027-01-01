@@ -97,27 +97,7 @@ public static class MercAiK
 }
 
 /// <summary>
-/// A merc bot. Goals, scored every decision period:
-/// <list type="bullet">
-/// <item><b>Engage</b>: a spy it has spotted is in sight: after the reaction time it aims (the error shrinks from the
-/// difficulty's first-shot spread to its settled spread while it tracks) and fires the rifle in short bursts,
-/// holding fire with a teammate in the line, reloading on an empty clip.</item>
-/// <item>At close quarters in Engage, the Use key as a player presses it (melee-elbow-charge-berserk.md rule 1),
-/// taken by the difficulty's melee use when the controller's rules allow it: the charge with forward held at a spy 140
-/// to 550 uu ahead, Use alone within elbow reach (the berserk spin when ready, else the elbow). At point blank, where
-/// the spy's body blocks the muzzle, the strike is always taken, else the merc steps back to shoot.</item>
-/// <item><b>Finish</b>: a spy it saw go down: walk up, face him and press Use when the game's finishing search would
-/// take him (then Use again to kill at once), shooting him low until then.</item>
-/// <item><b>Respond</b>: a terminal is being hacked (the HUD's objective radar and messages): run to it.</item>
-/// <item><b>Frag</b>: a spy it just lost behind cover, 400 to 1600 uu away: throw a frag grenade at the spot.</item>
-/// <item><b>Investigate</b>: a noise, a teammate's callout or a lost spy: go to the place, torch on in the dark,
-/// motion tracking on, look round.</item>
-/// <item><b>Answer alarm</b>: a beam, a camera or a sensor went off: run to the marked device, search round it, then the
-/// terminals the alarm locks.</item>
-/// <item><b>Go for vial</b>: a PS2 vial was stolen or lies about: cut the carrier off, or walk over it.</item>
-/// <item><b>Guard</b>: the objectives left are shared out among the mercs (MercDefence); each mines its own, then
-/// patrols between them, stopping at a post beside each, with the scope along a long sight line now and then.</item>
-/// </list>
+/// A merc bot. Every decision period it scores its goals and follows the best one. docs/AI.md describes each goal.
 /// </summary>
 public sealed partial class MercAi : AiBrain
 {

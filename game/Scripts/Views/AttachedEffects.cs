@@ -13,13 +13,8 @@ using OpenScctGame.Render;
 namespace OpenScctGame.Views;
 
 /// <summary>
-/// The map's placed emitters and lights whose simulated actor is attached to another actor follow it on screen: a
-/// rider of a mover (AttachTag: ShadD's spotlight movers spot1 and spot2, ShadP's DynamicSpotlights) and an actor hung
-/// on an SAnimatedMesh bone (ActorsToAttach: the Club fans' emitters, the Miss and Stat beacons). Emitters move their
-/// particle systems (<see cref="Render.Particles.Emitters.SetPlace"/>); lights move their world term, actor lighting
-/// and corona (<see cref="RenderMap.MoveLight"/>). Render-only lights explicitly named in ActorsToAttach also follow
-/// their bones, including SteeE's crane flares; ordinary baked lights remain at their authored positions.
-/// Reads the simulation and never writes it.
+/// Moves the map's emitters and lights with whatever they are attached to: a mover (AttachTag) or a bone of an
+/// SAnimatedMesh (ActorsToAttach). Baked lights stay put unless ActorsToAttach names them. Only reads the simulation.
 /// </summary>
 [PortOf("eng:Render.AttachedEffects", Spec = "spec/devices/animated-mesh.md#rules")]
 public sealed class AttachedEffects

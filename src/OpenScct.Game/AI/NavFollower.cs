@@ -1127,9 +1127,7 @@ public sealed partial class NavFollower
             return false;
         }
 
-        // Stuck where it stuck a little while ago (a closed door, a mover, a wall the graph thinks is open): the edges
-        // across the way ahead are left out of the side's plans for a while, so this and later plans go round (a pipe,
-        // another door) even after the goal is set again.
+        // Stuck here twice: block these edges for the whole side for a while, so new plans find another way.
         FVector at = pawn.Location;
         bool again = _stuckTime >= 0f && now - _stuckTime < AiK.StuckRepeatSeconds && Horizontal(at - _stuckAt) < AiK.StuckRepeatRadius &&
             MathF.Abs(at.Z - _stuckAt.Z) < 80f;

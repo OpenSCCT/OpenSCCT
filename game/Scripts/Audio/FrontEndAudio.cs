@@ -6,22 +6,9 @@ using OpenScctGame.UI;
 namespace OpenScctGame.Audio;
 
 /// <summary>
-/// The front end's sounds: the menu music and the lobby's join sound (docs/AUDIO.md "Front end").
-/// <list type="bullet">
-/// <item>Music: the original plays a menu level's LevelInfo Song when the level loads, and its menus live on two
-/// levels: <c>Entry</c> (the main menu and the pages under it, Song Menu_music1) and <c>Lobby</c> (the lobby room,
-/// Song Menu_music2, Enhanced's longer lobby track, enh:audio.lobby_music). The rewrite's menus are Godot pages, so
-/// this node plays the same Song for the page on screen: the Lobby's in the lobby, the Entry's on the other menu
-/// pages, none on the loading pages, the results and in a round (the round's map plays its own). A change of track
-/// fades the old one out over the music's 2 s minimum, as PlayMusic does; the menu music bus carries its volume.</item>
-/// <item>Join: Reloaded's lobby plays a notification sound when a player joins (rl:qol.lobby, rl:audio.join). Which
-/// sound it plays is not decoded; ours is the menus' message beep (Interface.Menu.bip_message), on the menu sounds bus.</item>
-/// </list>
-/// A player's own file (<see cref="OwnMenuMusic"/>, the menu_music_file setting) takes the place of both songs. It plays on
-/// from page to page. While it loads the menus stay quiet for up to <see cref="OwnMusicPatience"/> seconds. A file that
-/// cannot play leaves the songs as they are.
-/// The songs come from the converted Entry and Lobby maps (their audio tables and streams, the maps step); without
-/// them the menus are silent.
+/// Plays the menu music and the lobby's join sound (docs/AUDIO.md "Front end"). The lobby has its own song, and a change
+/// of page fades between the two. <see cref="OwnMenuMusic"/> replaces both when the player has chosen a file.
+/// Silent when the Entry and Lobby maps have not been converted.
 /// </summary>
 public partial class FrontEndAudio : Node
 {

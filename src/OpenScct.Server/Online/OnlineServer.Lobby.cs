@@ -808,12 +808,8 @@ public sealed partial class OnlineServer
     ];
 
     /// <summary>
-    /// <c>set alternate &lt;item&gt; &lt;value&gt;</c>: an ability (<see cref="AlternateKeys"/>) on or off, a gadget
-    /// (<c>spygadget1</c> to <c>spygadget8</c>, <c>mercgadget1</c> to <c>mercgadget8</c>, in the side's gear order)
-    /// allowed or not, or a side's gadget slots (<c>spyslots</c>, <c>mercslots</c>, 0 to 4), or the extra
-    /// hack seconds (<c>hacktime</c>, 0 to 30), the knock-out seconds (<c>knockouttime</c>, 1 to 30), or the spies' lethal grabs
-    /// (<c>spylethalgrab</c>), Shocker shots (<c>spyshocker</c>) and cloak (<c>spycloak</c>), or a merc gun
-    /// (<c>mercrifle</c>, <c>mercuzi</c>, <c>mercshotgun</c>) on or off. Null for anything else and for switching off the last gun.
+    /// <c>set alternate &lt;item&gt; &lt;value&gt;</c>. Returns null for an unknown item or a bad value, and when it would
+    /// switch off the last merc gun.
     /// </summary>
     private static LobbySetup? SetAlternate(LobbySetup s, string value, ref string? reason)
     {

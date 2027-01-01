@@ -8,7 +8,29 @@ test commands, see [development](DEVELOPMENT.md) and [testing](TESTING.md).
 - Use plain English and short sentences. Use a comma or plain dash instead of an em dash.
 - Keep code, docs and commit messages about the project; omit production notes and co-author lines.
 - Explain non-obvious decisions in comments. Avoid repeating what the code already says.
+  See [comments](#comments).
 - Link related guides instead of copying their instructions. Label historical results with their date.
+
+## Comments
+
+Write a comment for the next person who has to change the code. Good names come first.
+
+- Say why, or state a rule the code cannot show. Delete a comment that only restates the name or the next line.
+- Start with one plain sentence. Most members need one line and most classes need one to three.
+- Put behavior in `docs/` or `spec/` and link it. Do not copy it into a summary.
+- Describe the code as it is. Git keeps what it used to do and how a bug was found.
+- Keep units, ranges, spec rule numbers, native addresses and known traps.
+- Write `player`, `bot` or `they`. Avoid storytelling, stacked clauses and long bracketed asides.
+
+```csharp
+// Instead of:
+// Stuck where it stuck a little while ago (a closed door, a mover, a wall the graph thinks is open): the edges
+// across the way ahead are left out of the side's plans for a while, so this and later plans go round (a pipe,
+// another door) even after the goal is set again.
+
+// Write:
+// Stuck here twice: block these edges for the whole side for a while, so new plans find another way.
+```
 
 ## Write the specification first
 

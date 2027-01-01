@@ -448,13 +448,8 @@ public sealed class PlayShockerSmoke : SmokeTest
     // ---- the bot ------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Part of the setup's teleport: the client's copy of the bot follows the server's jump with one swept move with
-    /// world collision off (net-proxy.md rule 13), which other actors still block (MoveActor's mask keeps pawns and
-    /// others). From some of the places a bot walks, the straight line up to the spot in front of the spy crosses a
-    /// gameplay object; the copy stops against it and every later snap starts touching it, so the copy never arrives.
-    /// By the decoded rules the original would do the same; no bot in a match jumps across the map. When the copy has
-    /// not moved for a second while the server's bot is held more than a snap away, the copy is put where the server's
-    /// is (once, logged); from then on the server's samples keep it there.
+    /// Puts the client's copy of the bot where the server's is when it has been stuck for a second. The setup teleports
+    /// the bot, and the copy follows in one swept move that a gameplay object can block (net-proxy.md rule 13).
     /// </summary>
     private void UnstickClientBot()
     {
