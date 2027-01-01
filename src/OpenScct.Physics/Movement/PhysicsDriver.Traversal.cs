@@ -1527,7 +1527,8 @@ public sealed partial class PhysicsDriver
             sb.m_CurrentArmsZone = sb.m_LedgeGrabArmsZone;
             sb.m_CurrentArmsRadius = sb.m_LedgeGrabArmsRadius;
             FindArmsGE(p, out GERecord? best, out GERecord? second);
-            if (!ContainsHands(best, c1) && !ContainsHands(second, c1))
+            // OpenSCCT: where a pipe or two more ledges meet a ledge's end, the held one can be the third nearest. He keeps it.
+            if (!ContainsHands(best, c1) && !ContainsHands(second, c1) && !(GEs.RoundClimber && InsideSegment(c1, sb.ZipP1, sb.ZipP2)))
             {
                 pc.eventNoGE();
                 return;
@@ -1747,10 +1748,16 @@ public sealed partial class PhysicsDriver
         if (SvmMath.Abs(off | fwd) <= K.Traversal.LedgePipeForward && onPipe.Z >= lowZ && onPipe.Z <= highZ &&
             SvmMath.Abs(off | right) <= K.Traversal.LedgePipeSide)
         {
+            // OpenSCCT: a round climber who has just come round a pipe hangs close beside it. It is behind him then.
+            if (GEs.RoundClimber && (off | right) * s <= 0f) return;
+            (FVector, FVector, FVector) held = (sb.m_geoNormal, sb.ZipP1, sb.ZipP2);
             sb.m_geoNormal = (pipe.Points[2] - pipe.P0).SafeNormal();
             sb.ZipP1 = pipe.P0;
             sb.ZipP2 = pipe.P1;
             pc.eventTopPipe(s < 0f);
+
+            // While he still arrives nobody takes the event. Without his ledge he would fall.
+            if (GEs.RoundClimber && p.Physics == EPhysics.PHYS_Ledge && !p.bDeleteMe) (sb.m_geoNormal, sb.ZipP1, sb.ZipP2) = held;
         }
     }
 

@@ -199,7 +199,7 @@ of it first. When something blocks that walk he works from where he is, as long 
 | Test | What it does | Report in `local/test-results` |
 |---|---|---|
 | `ClimbSweepTests` | climbs every pipe and ladder with Up held and looks for a way on, also at the ledges it passes; takes every pole from eight sides | `climb` |
-| `LedgeSweepTests` | moves along every ledge both ways and names the places where he stops with nothing in the way | `ledges` |
+| `LedgeSweepTests` | moves along every ledge both ways and names the places where he stops with nothing in the way or loses his hold | `ledges` |
 | `HackPanelSweepTests` | uses every door sensor and panel with both sides, then each panel alone from many spots and angles | `panels` |
 
 ```powershell

@@ -20,7 +20,8 @@ namespace OpenScct.Integration.Tests;
 /// the local player of an offline match. <c>SVM_REACH_MAPS</c> names the maps (<c>SVM_CONTENT</c> says where they are).
 /// The report goes to <c>local/test-results/ledges</c>, one line for each way he stopped. END: the ledge ends there.
 /// WALL: something solid is beside him or behind the corner. CORNER: another ledge starts at the end, but he does not go
-/// on to it. STOP: he stops before the end and the way along is free. These two fail the test. OFF: he left the ledge, for a pipe or by falling.
+/// on to it. STOP: he stops before the end and the way along is free. FELL: he lost his hold. These three fail the test.
+/// OFF: he left the ledge for a pipe or stands on a floor.
 /// </summary>
 public sealed class LedgeSweepTests(ITestOutputHelper output)
 {
@@ -72,7 +73,8 @@ public sealed class LedgeSweepTests(ITestOutputHelper output)
                         if (State(run) != "OnLedge" && !Hang(run, ge, side)) break;
                         string line = $"{map} {id} side {side} {key[3..]} {Shimmy(run, doc, key, done)}";
                         lines.Add(line);
-                        if (line.Contains(" STOP ", StringComparison.Ordinal) || line.Contains(" CORNER ", StringComparison.Ordinal)) faults.Add(line);
+                        if (line.Contains(" STOP ", StringComparison.Ordinal) || line.Contains(" CORNER ", StringComparison.Ordinal) ||
+                            line.Contains(" FELL ", StringComparison.Ordinal)) faults.Add(line);
                     }
                 }
             }
@@ -82,7 +84,7 @@ public sealed class LedgeSweepTests(ITestOutputHelper output)
             foreach (string l in lines) output.WriteLine(l);
         }
 
-        Assert.True(faults.Count == 0, "He stopped with nothing in the way: " + Environment.NewLine + string.Join(Environment.NewLine, faults));
+        Assert.True(faults.Count == 0, "He stopped with nothing in the way or fell: " + Environment.NewLine + string.Join(Environment.NewLine, faults));
     }
 
     /// <summary>Starts a new match when he is dead, and says whether it did.</summary>
@@ -170,7 +172,7 @@ public sealed class LedgeSweepTests(ITestOutputHelper output)
         for (int i = 0; i < 40 && now != "OnLedge" && State(run) != "OnLedge"; i++) run.Tick();
         string where = string.Create(CultureInfo.InvariantCulture, $"way {way:F0} from {from} to {stop} on {ge?.Id}");
         if (now == "round") return "GOES ON " + where;
-        if (now != "OnLedge") return $"OFF {now} {where}";
+        if (now != "OnLedge") return $"{(now is "s_PlayerJump" or "PlayerFalling" ? "FELL" : "OFF")} {now} {where}";
         if (still < 20) return "GOES ON " + where;
 
         p.Rotation.GetAxes(out FVector fwd, out FVector right, out _);
