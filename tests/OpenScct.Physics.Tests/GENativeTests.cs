@@ -185,6 +185,21 @@ public sealed class GENativeTests
         if (held) Assert.Equal((inFront.P0, inFront.P1), (p.ZipP1, p.ZipP2));
     }
 
+    /// <summary>A ledge that is hidden all along stays out of reach, also where the ledges on both sides of it can be taken.</summary>
+    [Fact]
+    public void AHiddenLedgeBetweenTwoOthersStaysOutOfReach()
+    {
+        Scene s = GeScene(b => b.AddBox(V(-500f, 0f, 0f), V(500f, 200f, 224f)),
+            GE(0, GEKind.LG, V(-60f, 0f, 224f), V(60f, 0f, 224f)), GE(1, GEKind.LG, V(-60f, -20f, 250f), V(60f, -20f, 250f)),
+            GE(2, GEKind.LG, V(-400f, 0f, 224f), V(-60f, 0f, 224f)), GE(3, GEKind.LG, V(60f, 0f, 224f), V(400f, 0f, 224f)));
+        var c = new TestController();
+        TestSBasePawn p = Hanging(s, c);
+        p.m_CurrentArmsZone = V(20f, 0f, 125f);
+        p.m_CurrentArmsRadius = 60f;
+        s.Driver.CheckArmsZone(p);
+        Assert.Equal(0, c.Ledges);
+    }
+
     [Fact]
     public void LedgeIsRefusedWhenSomethingIsUnderTheLip()
     {

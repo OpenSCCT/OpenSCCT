@@ -410,8 +410,8 @@ of these opens a new place:
 - From a place without head room he can shimmy to room within 20 (`LedgeLowPlace`), not further in.
 - On a ledge shorter than 72 he hangs in the middle. The push from an end takes several ticks.
 - A place on a ledge that the original refuses, right at a joint or behind a nearer GE that he cannot take, can be taken
-  when it lies between two that the original allows (`BetweenTwoHolds`). Both must be within 120 on the same line, with
-  room to shimmy there.
+  when it lies between two that the original allows (`BetweenTwoHolds`). One must be on the same ledge, the other may be
+  on the next one in line. Both must be within 120, with room to shimmy there. Not on a round climber's maps.
 
 `LedgeReliabilitySweepTests` counts falls, refused grabs and stuck places on converted maps and lists every place the
 hands reach. Set `SVM_REACH_MAPS` to run it, and compare the reports of two versions.

@@ -338,16 +338,19 @@ public sealed partial class PhysicsDriver
     }
 
     /// <summary>
-    /// Whether a place on a ledge lies between two that the original lets the pawn take, both on this line and with room
-    /// to shimmy there. OpenSCCT takes such a place where the original refuses it. It leads nowhere new.
+    /// Whether a place on a ledge lies between two that the original lets the pawn take, with room to shimmy there. One
+    /// is on this ledge. The other may be on the ledge beyond its end, in line. OpenSCCT takes such a place where the
+    /// original refuses it. It leads nowhere new. A round climber's maps have their own joints.
     /// </summary>
     private bool BetweenTwoHolds(Pawn p, ISBasePawnPhysics sb, GERecord ge, FVector c, FVector hang)
     {
+        if (GEs.RoundClimber) return false;
         FVector along = (ge.P1 - ge.P0).SafeNormal();
-        return HoldBeside(p, sb, c, hang, along) && HoldBeside(p, sb, c, hang, -along);
+        return HoldBeside(p, sb, ge, c, hang, along) is { } one && HoldBeside(p, sb, ge, c, hang, -along) is { } other &&
+            (ReferenceEquals(one, ge) || ReferenceEquals(other, ge));
     }
 
-    private bool HoldBeside(Pawn p, ISBasePawnPhysics sb, FVector c, FVector hang, FVector way)
+    private GERecord? HoldBeside(Pawn p, ISBasePawnPhysics sb, GERecord ge, FVector c, FVector hang, FVector way)
     {
         FVector zone = ArmsZonePoint(p, sb.m_CurrentArmsZone);
         for (float aside = HoldBesideStep; aside <= HoldBesideReach; aside += HoldBesideStep)
@@ -356,12 +359,13 @@ public sealed partial class PhysicsDriver
             SearchGEs(GEs, zone + by, sb.m_CurrentArmsRadius, p.Level.GEActivationMask, _besideHits);
             int first = Nearest(_besideHits, 0);
             if (first < 0 || _besideHits[first].GE is not { Kind: GEKind.LG } ledge) continue;
+            if (!ReferenceEquals(ledge, ge) && InsideSegment(at, ge.P0, ge.P1)) continue;
             if (FVector.Dist(GEIndex.ClosestPointOnSegment(ledge.P0, ledge.P1, at, out _), at) > K.Traversal.LedgeSharedEnd) continue;
             if (SvmMath.Min(FVector.Dist(at, ledge.P0), FVector.Dist(at, ledge.P1)) < K.GE.LedgeEndMargin) continue;
-            if (HangClear(p, hang, there)) return true;
+            if (HangClear(p, hang, there)) return ledge;
         }
 
-        return false;
+        return null;
     }
 
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT: how far along the ledge to look for a hold the original allows")]
