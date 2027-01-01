@@ -321,6 +321,9 @@ lost call used to hold all input for a round trip. Unacknowledged reliable bunch
 up to 128 bytes go out again in each of the next two packets (256 bytes a packet at most) under the same channel
 sequence. The receiver already drops duplicates by it, so the wire format is unchanged. An idle player otherwise sends
 every third tick. While copies go out, their commands go out every tick too, since a call waits for the command it came with.
+The server does the same for its calls to a player (`RepeatReliableForPlayer`): first the calls of their own controller,
+then those of pawns within 1,500 uu. It does so only with budget left. Under steady rifle fire the copies cost the
+victim 0.9 KB/s and the shooter 0.3 KB/s (`ServerCallRepeatTests`).
 
 **What the server takes on the owner's word** (`MoveTrust`, OpenSCCT deviation). A big move may put the server's pawn at the
 reported place because its actions explain a small difference. The original takes any place within 100 uu each time.

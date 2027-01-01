@@ -761,6 +761,7 @@ public sealed class NetDriver : IDisposable
             connection.Tick(now);
             if (connection.State != EConnectionState.USOCK_Closed)
             {
+                if (IsServer && connection.Actor is not null) connection.RepeatReliableForPlayer(ViewerOf(connection).Source);
                 connection.FlushNet(now);
             }
         }

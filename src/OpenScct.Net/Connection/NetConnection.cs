@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Provenance;
 
@@ -1113,26 +1114,61 @@ public sealed partial class NetConnection : INetObjectMap
         for (int i = 0; i < _reliableOut.Count; i++)
         {
             ReliableBunch rec = _reliableOut[i];
-            if (rec.Channel != channel || rec.Acked || rec.NeedsResend || rec.bOpen || rec.bClose || rec.Repeats >= RepeatPackets ||
-                rec.Bits > RepeatBunchBytes * 8 || rec.PacketSeq == _outSeq || (rec.HasRepeat && rec.RepeatSeq == _outSeq))
-            {
-                continue;
-            }
-
-            // In order: a later bunch without the one before it would only wait at the receiver.
-            if (rec.Bits > left) break;
-            left -= rec.Bits;
-            rec.Repeats++;
-            rec.RepeatSeq = (ushort)WriteBunch(false, false, true, channel.ChIndex, rec.ChSequence, channel.ChType, rec.Data, rec.Bits);
-            rec.HasRepeat = true;
-            Stats.OutReliableRepeats++;
+            if (rec.Channel == channel && !Repeat(rec, ref left)) break;
         }
 
         return Stats.OutReliableRepeats != before;
     }
 
+    /// <summary>
+    /// The server's early copies for a player: the calls of their own controller first, then those of pawns near them.
+    /// Only with budget to spare, so a full link carries none.
+    /// </summary>
+    internal void RepeatReliableForPlayer(FVector place)
+    {
+        if (IsLocal || IsRecorder || IsTight || Actor is null || !IsNetReady) return;
+        int left = RepeatBytesPerPacket * 8;
+        for (int i = 0; i < _reliableOut.Count; i++)
+        {
+            ReliableBunch rec = _reliableOut[i];
+            if (IsOwnChannel(rec.Channel) && !Repeat(rec, ref left)) return;
+        }
+
+        for (int i = 0; i < _reliableOut.Count; i++)
+        {
+            ReliableBunch rec = _reliableOut[i];
+            if (rec.Channel is ActorChannel { Actor: Pawn pawn } && (pawn.Location - place).SizeSquared() < RepeatDistance * RepeatDistance &&
+                !Repeat(rec, ref left)) return;
+        }
+    }
+
+    private bool IsOwnChannel(Channel channel) => channel is ActorChannel { Actor: { } actor } && ReferenceEquals(actor, Actor);
+
+    /// <summary>Writes a copy of the bunch when it is due one. False when it is, but the packet has no room left for copies.</summary>
+    private bool Repeat(ReliableBunch rec, ref int left)
+    {
+        if (rec.Acked || rec.NeedsResend || rec.bOpen || rec.bClose || rec.Repeats >= RepeatPackets ||
+            rec.Bits > RepeatBunchBytes * 8 || rec.PacketSeq == _outSeq || (rec.HasRepeat && rec.RepeatSeq == _outSeq))
+        {
+            return true;
+        }
+
+        // In order: a later bunch without the one before it would only wait at the receiver.
+        if (rec.Bits > left) return false;
+        left -= rec.Bits;
+        rec.Repeats++;
+        rec.RepeatSeq = (ushort)WriteBunch(false, false, true, rec.Channel.ChIndex, rec.ChSequence, rec.Channel.ChType, rec.Data, rec.Bits);
+        rec.HasRepeat = true;
+        Stats.OutReliableRepeats++;
+        Stats.OutRepeatBytes += (rec.Bits + 7) >> 3;
+        return true;
+    }
+
     // The spy's shot is about 72 bytes.
     private const int RepeatPackets = 2, RepeatBunchBytes = 128, RepeatBytesPerPacket = 256;
+
+    /// <summary>Within this distance (uu) a pawn's calls are worth a copy to a player.</summary>
+    private const float RepeatDistance = 1500f;
 
     private int WriteBunch(bool bOpen, bool bClose, bool reliable, int chIndex, int chSequence, EChannelType chType,
         byte[] payload, int payloadBits)
