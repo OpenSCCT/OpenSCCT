@@ -1475,7 +1475,7 @@ public sealed partial class PhysicsDriver
         FVector delta = p.Acceleration * dt;
         FVector moved = p.Location + delta;
         if (!Clear(p, moved, moved + new FVector(0f, 0f, K.Traversal.LedgeHeadRoom), K.LedgeClearanceExtent) &&
-            !(GEs.RoundClimber && ShimmyRoom(p, moved, moved + new FVector(0f, 0f, K.Traversal.LedgeHeadRoom))))
+            !(GEs.RoundClimber && RoundHeadRoom(p, moved, delta)))
         {
             delta = default;
         }
@@ -1534,7 +1534,7 @@ public sealed partial class PhysicsDriver
             }
 
             // 8. Corners and chaining.
-            LedgeCorners(p, sb, pc, n, e0, e1, push);
+            LedgeCorners(p, sb, pc, n, e0, e1, push, (p.Location - shimmyFrom).Size() < 0.1f * push.Size() * dt);
             if (p.bDeleteMe || p.Physics != EPhysics.PHYS_Ledge)
             {
                 return;
@@ -1544,6 +1544,16 @@ public sealed partial class PhysicsDriver
         // 9. End of the call.
         p.Rotation.Roll = 0;
         p.Velocity = (p.Location - start) * (1f / dt);
+    }
+
+    /// <summary>
+    /// Head room for the shimmy of a round climber. The way from a pipe can end under something low (KIN01 GE9). He may
+    /// leave such a place when there is room a body's width further on.
+    /// </summary>
+    private bool RoundHeadRoom(Pawn p, FVector moved, FVector delta)
+    {
+        bool Room(FVector at) => ShimmyRoom(p, at, at + new FVector(0f, 0f, K.Traversal.LedgeHeadRoom));
+        return Room(moved) || !Room(p.Location) && Room(p.Location + delta.SafeNormal() * K.Traversal.RoundShimmyBody);
     }
 
     private static bool ContainsHands(GERecord? ge, FVector c) => ge is { Kind: GEKind.LG } && InsideSegment(c, ge.P0, ge.P1);
@@ -1650,14 +1660,14 @@ public sealed partial class PhysicsDriver
         sb.ZipP2 = onFar;
     }
 
-    private void LedgeCorners(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, FVector n, float e0, float e1, FVector push)
+    private void LedgeCorners(Pawn p, ISBasePawnPhysics sb, ISPlayerControllerPhysics pc, FVector n, float e0, float e1, FVector push, bool blocked)
     {
         p.Rotation.GetAxes(out FVector fwd, out FVector right, out _);
         float input = p.Acceleration | right;
         float s = input > 0f ? 1f : input < 0f ? -1f : 0f;
-        if (GEs.RoundClimber && !push.IsZero() && e1 < K.Traversal.LedgeCornerEnd && e1 < e0)
+        if (GEs.RoundClimber && !push.IsZero() && e1 < e0 && (e1 < K.Traversal.LedgeCornerEnd || blocked && e1 < K.Traversal.RoundLedgeBlockedEnd))
         {
-            // The push before the end of the ledge stopped it.
+            // The push before the end of the ledge stopped it, or a wall did that the next ledge runs along.
             RoundLedgeOn(p, sb, pc, n, right, (push | right) > 0f ? 1f : -1f);
             return;
         }

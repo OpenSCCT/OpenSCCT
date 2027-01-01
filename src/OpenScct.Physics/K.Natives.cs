@@ -629,6 +629,10 @@ public static partial class K
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
         public const float RoundLedgeTurn = 50f;
 
+        /// <summary>How near the end counts as the end when a wall stops him there. Ledges reach up to 12 into the wall (USSG8 GE186).</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float RoundLedgeBlockedEnd = 48f;
+
         /// <summary>The speed round a bend between two ledges, twice the shimmy's.</summary>
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
         public const float RoundLedgeBendSpeed = 160f;

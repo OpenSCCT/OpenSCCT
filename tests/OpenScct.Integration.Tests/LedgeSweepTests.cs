@@ -180,7 +180,7 @@ public sealed class LedgeSweepTests(ITestOutputHelper output)
         float left = (end - hands) with { Z = 0f } | go;
         var physics = (PhysicsDriver)p.XLevel!.PhysicsDriver!;
         bool Round(FVector a, FVector b, float r) => physics.Collision.RoundClear(p, a, b, r, 85f, (ETraceFlags)0x2df, out _);
-        if (left < 44f)
+        if (left < 48f)
         {
             string others = string.Join(" ", doc.Ges.Where(g => g.Kind == GEKind.LG && g != ge && MathF.Abs(g.P0.Z - end.Z) < 20f && Near(g, end) < 20f && LeadsOn(g))
                 .Select(g => string.Create(CultureInfo.InvariantCulture, $"{g.Id}[{g.P0}-{g.P1} off {Near(g, end):F1}]")));

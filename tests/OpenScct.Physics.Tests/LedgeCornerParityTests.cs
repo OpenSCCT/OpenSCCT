@@ -68,4 +68,29 @@ public sealed class LedgeCornerParityTests
         Assert.Equal(goesOn, pawn.Location.X > 500f);
         Assert.Equal(EPhysics.PHYS_Ledge, pawn.Physics);
     }
+
+    /// <summary>The way from a pipe can end under something low. A round climber gets out from there again.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void ARoundClimberLeavesAPlaceWithoutHeadRoom(bool round, bool leaves)
+    {
+        GERecord ledge = GE(0, GEKind.LG, V(-400f, 0f, 224f), V(400f, 0f, 224f));
+        var map = Floor();
+        map.AddBox(V(318f, -100f, 210f), V(400f, 0f, 260f));
+        Scene scene = Scene.Create(map.Build(), ges: [ledge], roundClimber: round);
+        TestSBasePawn pawn = scene.SpawnSpy(V(300f, -39f, 107f), EPhysics.PHYS_Ledge, new TestController(), new FRotator(0, 16384, 0));
+        pawn.ZipP1 = ledge.P0;
+        pawn.ZipP2 = ledge.P1;
+        pawn.m_CurrentArmsZone = pawn.m_LedgeGrabArmsZone;
+        pawn.m_CurrentArmsRadius = pawn.m_LedgeGrabArmsRadius;
+
+        for (int i = 0; i < 60; i++)
+        {
+            pawn.Acceleration = V(-80f, 0f, 0f);
+            scene.Step(1);
+        }
+
+        Assert.Equal(leaves, pawn.Location.X < 290f);
+    }
 }
