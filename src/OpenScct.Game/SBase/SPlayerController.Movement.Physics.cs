@@ -1,5 +1,7 @@
 using OpenScct.Core;
 using OpenScct.Core.Engine;
+using OpenScct.Game.Combat;
+using OpenScct.Game.Movement;
 using OpenScct.Physics.Movement;
 using OpenScct.Provenance;
 
@@ -45,19 +47,40 @@ public partial class SPlayerController : ISPlayerControllerPhysics
     {
     }
 
-    public interface IClientStopRM
-    {
-        void ClientStopRM(SPlayerController self, int TheAction);
-    }
+    private static readonly Name PNAME_ClientStopRM = new("ClientStopRM");
 
-    /// <summary>The server refused a root-motion action of this client (the global version is empty).</summary>
+    /// <summary>
+    /// The server found no room on top for a pull-up: the spy is back on the ledge on both machines. The original sends
+    /// this too, and its client ignores it.
+    /// </summary>
     [Uc("SBase.SPlayerController.ClientStopRM", Sha1 = "23aff4eecf0e2e62053f2e78cf6e28d2d332361e")]
     [PortOf("uc:SBase.SPlayerController:ClientStopRM", Spec = "spec/native/physics-rootmotion-repositioning.md#bservertestrootmotionaction-vmove-yaw-server")]
     public void eventClientStopRM(int TheAction)
     {
-        if (StateNode is IClientStopRM s)
+        if (!IsRemotePlayer)
         {
-            s.ClientStopRM(this, TheAction);
+            HangAgain();
         }
+        else if (StateNode is OnLedge or TopLedge)
+        {
+            InvalidateOwnerStateAcknowledgement();
+            eventMirrorState(MovementStateNames.OnLedge);
+            CombatNet.ClientCall(this, new CombatCall(PNAME_ClientStopRM) { Int1 = TheAction });
+        }
+    }
+
+    /// <summary>The owner stops the climb clip and returns to where it began.</summary>
+    private void HangAgain()
+    {
+        if (StateNode is not OnLedge || SBPawn is not { } pawn)
+        {
+            return;
+        }
+
+        FVector hang = pawn.vLocationBeforeRM;
+        int yaw = pawn.rRotBeforeRM;
+        pawn.ChangeEnumAction(SBasePawn.SA_ONLEDGE);
+        MovementNatives.FarMoveActor(pawn, hang);
+        pawn.Rotation = new FRotator(0, yaw, 0);
     }
 }

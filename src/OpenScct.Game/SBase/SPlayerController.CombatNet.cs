@@ -284,6 +284,9 @@ public partial class SPlayerController
             case "GrabReleaseRefused":
                 GrabReleaseRefused();
                 break;
+            case "ClientStopRM":
+                eventClientStopRM(c.Int1);
+                break;
             case "ElbowRefused":
                 ElbowRefused();
                 break;

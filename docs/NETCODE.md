@@ -802,6 +802,7 @@ Rules OpenSCCT adds to grabs, co-op moves and melee. None of them changes a rang
   states end on a missing partner. A spy whose merc leaves during the catch gives up after `K.GrabPartnerGoneTime`.
 - The server answers a release it cannot take yet (`GrabReleaseRefused`). The spy's machine asks again until the grab is
   over. A new grab and a respawn start without a release under way.
+- A pull-up from a ledge that the server refuses for want of room (`ClientStopRM`) puts the owner back on the hang.
 - When the holding spy is shot dead, the server frees the merc in the same tick. Only a pair that has to step aside first
   still waits for the spy's machine.
 - Every refused pull from a ledge is answered with `SE_GrabFromLedgePb`. The spy is back on the hang after one round trip.
