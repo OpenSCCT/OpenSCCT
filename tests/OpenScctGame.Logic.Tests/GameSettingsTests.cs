@@ -152,6 +152,38 @@ public sealed class GameSettingsTests : IDisposable
     }
 
     [Fact]
+    public void OwnMenuMusicIsOffByDefaultAndPersists()
+    {
+        foreach (GameSettings plain in new[] { new GameSettings(), GameSettings.FromJson("{}"), GameSettings.FromJson("{\"menu_music_file\":null}") })
+            Assert.Equal("", plain.MenuMusicFile);
+
+        string path = Path.Combine(_dir, "settings.json");
+        new GameSettings { MenuMusicFile = "C:\\Music\\Ünder ground.ogg" }.Save(path);
+        Assert.Equal("C:\\Music\\Ünder ground.ogg", GameSettings.Load(path).MenuMusicFile);
+    }
+
+    [Fact]
+    public void HudColourKeepsTheOriginalByDefaultAndPersists()
+    {
+        foreach (GameSettings plain in new[] { new GameSettings(), GameSettings.FromJson("{}"), GameSettings.FromJson("{\"hud_colour\":\"Mauve\"}") })
+            Assert.Equal(OpenScctGame.Hud.HudPalette.ChaosTheory, plain.HudColour);
+
+        string path = Path.Combine(_dir, "settings.json");
+        new GameSettings { HudColour = OpenScctGame.Hud.HudPalette.DoubleAgent }.Save(path);
+        Assert.Equal(OpenScctGame.Hud.HudPalette.DoubleAgent, GameSettings.Load(path).HudColour);
+    }
+
+    [Fact]
+    public void StayingOutOfTheCamViewIsOffByDefaultAndPersists()
+    {
+        Assert.False(new GameSettings().StickyCamStayOut);
+        Assert.False(GameSettings.FromJson("{}").StickyCamStayOut);
+        string path = Path.Combine(_dir, "settings.json");
+        GameSettings.FromJson("{\"sticky_cam_stay_out\":true}").Clone().Save(path);
+        Assert.True(GameSettings.Load(path).StickyCamStayOut);
+    }
+
+    [Fact]
     public void DefaultsAreReloadedsFirstRunValues()
     {
         var s = new GameSettings();

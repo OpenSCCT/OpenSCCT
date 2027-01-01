@@ -40,6 +40,7 @@
     <Compile Include="..\..\game\Scripts\UI\GearMenuModel.cs" Link="Linked\GearMenuModel.cs" />
     <Compile Include="..\..\game\Scripts\Options\HudEditorSettings.cs" Link="Linked\HudEditorSettings.cs" />
     <Compile Include="..\..\game\Scripts\Options\HudAreas.cs" Link="Linked\HudAreas.cs" />
+    <Compile Include="..\..\game\Scripts\Hud\HudPalette.cs" Link="Linked\HudPalette.cs" />
     <Compile Include="..\..\game\Scripts\Options\AccessibilitySettings.cs" Link="Linked\AccessibilitySettings.cs" />
     <Compile Include="..\..\game\Scripts\Audio\SoundCaptions.cs" Link="Linked\SoundCaptions.cs" />
     <Compile Include="..\..\game\Scripts\Audio\SoundDirection.cs" Link="Linked\SoundDirection.cs" />
@@ -107,6 +108,7 @@
     <Compile Include="..\..\game\Scripts\Play\PlayAudioRouter.cs" Link="Linked\PlayAudioRouter.cs" />
     <!-- The wave chunk fixes the sound library applies before Godot loads a file. -->
     <Compile Include="..\..\game\Scripts\Audio\WavChunks.cs" Link="Linked\WavChunks.cs" />
+    <Compile Include="..\..\game\Scripts\Audio\MenuMusicFile.cs" Link="Linked\MenuMusicFile.cs" />
     <Compile Include="..\..\game\Scripts\Audio\AudioK.cs" Link="Linked\AudioK.cs" />
     <Compile Include="..\..\game\Scripts\Audio\SoundRules.cs" Link="Linked\SoundRules.cs" />
     <Compile Include="..\..\game\Scripts\Audio\EaxEnvironment.cs" Link="Linked\EaxEnvironment.cs" />

@@ -11,7 +11,7 @@ namespace OpenScctGame.Online;
 /// The settings record that follows a signed-in player between PCs (the master keeps it as opaque text): JSON
 /// <c>{"version":1, "settings": {...}, "keys_spy": "...", "keys_merc": "..."}</c>, where <c>settings</c> is
 /// <c>user://settings.json</c> without the fields that belong to one PC (<see cref="LocalKeys"/>: display, frame caps,
-/// the microphone) and the two key fields are the text of <c>user://svm_keys_spy.ini</c> and
+/// the microphone, the own menu music file) and the two key fields are the text of <c>user://svm_keys_spy.ini</c> and
 /// <c>user://svm_keys_merc.ini</c> (null when the file is missing). <see cref="AccountService"/> decides when to send
 /// and when to take it; this class only builds and applies it (on the main thread).
 /// </summary>
@@ -27,7 +27,7 @@ public static class ProfileSync
     public static readonly string[] LocalKeys =
     [
         "display_mode", "display_monitor", "resolution", "fullscreen_resolution", "aspect_ratio", "picture_fit", "ultrawide", "resolution_scale", "auto_scale_fps", "graphics_driver", "responsive_smoke_quality", "vsync", "max_fps", "fps_spy", "fps_merc", "voice_input_device",
-        "audio_output_mode", "audio_output_device",
+        "audio_output_mode", "audio_output_device", "menu_music_file",
     ];
 
     /// <summary>This PC's record, from the current settings and the key files.</summary>

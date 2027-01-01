@@ -17,6 +17,9 @@ namespace OpenScctGame.Audio;
 /// <item>Join: Reloaded's lobby plays a notification sound when a player joins (rl:qol.lobby, rl:audio.join). Which
 /// sound it plays is not decoded; ours is the menus' message beep (Interface.Menu.bip_message), on the menu sounds bus.</item>
 /// </list>
+/// A player's own file (<see cref="OwnMenuMusic"/>, the menu_music_file setting) takes the place of both songs. It plays on
+/// from page to page. While it loads the menus stay quiet for up to <see cref="OwnMusicPatience"/> seconds. A file that
+/// cannot play leaves the songs as they are.
 /// The songs come from the converted Entry and Lobby maps (their audio tables and streams, the maps step); without
 /// them the menus are silent.
 /// </summary>
@@ -38,11 +41,25 @@ public partial class FrontEndAudio : Node
     private AudioStreamPlayer? _fading;
     private AudioStreamPlayer? _ui;
     private string? _track;
+    private string? _source;
     private bool _quiet;
+    private string _ownPath = "";
+    private AudioStream? _own;
+    private System.Threading.Tasks.Task<OwnMenuMusic.Loaded>? _ownLoad;
+    private ulong _ownLoadStarted;
     private static FrontEndAudio? _pending;
 
-    /// <summary>The menu level whose Song is playing, or null.</summary>
+    /// <summary>How long the menus wait for the player's own file before the game's music starts (seconds).</summary>
+    public const float OwnMusicPatience = 3f;
+
+    /// <summary>The menu level whose music is playing (its Song or the player's own file), or null.</summary>
     public string? Track => _track;
+
+    /// <summary>Whether the player's own file plays now.</summary>
+    public bool PlaysOwnFile => _own is not null && _music is { Playing: true } music && music.Stream == _own;
+
+    /// <summary>Plays nothing. A check that muted the Master bus itself turns it off.</summary>
+    internal bool Quiet { get => _quiet; set => _quiet = value; }
 
     /// <summary>The node under the tree's root (made on first use).</summary>
     public static FrontEndAudio Get(SceneTree tree)
@@ -69,12 +86,21 @@ public partial class FrontEndAudio : Node
         _quiet = DisplayServer.GetName() == "headless" || System.Environment.GetEnvironmentVariable("SVM_AUDIO_MUTE") is "1" or "true";
         _ = new ReverbBuses(null);
         OpenScctGame.Options.SettingsApplier.ApplyAudio(OpenScctGame.Options.SettingsStore.Current);
-        _music = new AudioStreamPlayer { Name = "Music", Bus = ReverbBuses.MenuMusicBus };
-        _fading = new AudioStreamPlayer { Name = "Fading", Bus = ReverbBuses.MenuMusicBus };
+        _music = new AudioStreamPlayer { Name = "MusicA", Bus = ReverbBuses.MenuMusicBus };
+        _fading = new AudioStreamPlayer { Name = "MusicB", Bus = ReverbBuses.MenuMusicBus };
         _ui = new AudioStreamPlayer { Name = "Ui", Bus = ReverbBuses.MenuSoundBus };
         AddChild(_music);
         AddChild(_fading);
         AddChild(_ui);
+        OpenScctGame.Options.SettingsStore.Saved += OnSettingsSaved;
+    }
+
+    public override void _ExitTree() => OpenScctGame.Options.SettingsStore.Saved -= OnSettingsSaved;
+
+    /// <summary>A save tries a file that did not play again.</summary>
+    private void OnSettingsSaved(OpenScctGame.Options.GameSettings settings)
+    {
+        if (_own is null) ForgetOwn();
     }
 
     public override void _Process(double delta)
@@ -93,10 +119,60 @@ public partial class FrontEndAudio : Node
         }
 
         string? wanted = _quiet ? null : TrackFor(GetTree().CurrentScene);
-        if (!string.Equals(wanted, _track, StringComparison.OrdinalIgnoreCase))
+        if (wanted is null)
         {
-            Play(wanted);
+            if (_track is not null) Play(null, null);
+            return;
         }
+
+        AudioStream? own = OwnMusic(out bool wait);
+        if (wait) return;
+        string source = own is null ? wanted : "file:" + _ownPath;
+        if (!string.Equals(source, _source, StringComparison.OrdinalIgnoreCase)) Play(wanted, own);
+        _track = wanted;
+    }
+
+    /// <summary>
+    /// The player's own music, or null for the game's. <paramref name="wait"/>: it is still loading and the menus keep what
+    /// they play now for a moment longer.
+    /// </summary>
+    private AudioStream? OwnMusic(out bool wait)
+    {
+        wait = false;
+        string path = OpenScctGame.Options.SettingsStore.Current.MenuMusicFile;
+        if (path != _ownPath)
+        {
+            ForgetOwn();
+            _ownPath = path;
+            if (path.Length > 0)
+            {
+                _ownLoad = OwnMenuMusic.LoadAsync(path);
+                _ownLoadStarted = Time.GetTicksMsec();
+            }
+        }
+
+        if (_ownLoad is { } load)
+        {
+            if (!load.IsCompleted)
+            {
+                wait = Time.GetTicksMsec() - _ownLoadStarted < OwnMusicPatience * 1000f;
+                return null;
+            }
+
+            _ownLoad = null;
+            _own = load.Result.Stream;
+            if (_own is null) GD.PushWarning("SVM_AUDIO own menu music: " + load.Result.Problem + " The game's music plays.");
+        }
+
+        return _own;
+    }
+
+    /// <summary>Lets go of the own file. The next menu frame loads it again when the setting names one.</summary>
+    private void ForgetOwn()
+    {
+        _ownPath = "";
+        _own = null;
+        _ownLoad = null;
     }
 
     /// <summary>The menu level whose music goes with <paramref name="scene"/>, or null for silence.</summary>
@@ -118,7 +194,11 @@ public partial class FrontEndAudio : Node
         if (tree.Root.GetNodeOrNull<FrontEndAudio>(NodeName) is not { } audio) return;
         audio._music?.Stop();
         audio._fading?.Stop();
+        if (audio._music is not null) audio._music.Stream = null;
+        if (audio._fading is not null) audio._fading.Stream = null;
         audio._track = null;
+        audio._source = null;
+        audio.ForgetOwn();
     }
 
     /// <summary>Every other player sounding on the music bus (a second copy of the music shows up here in the log).</summary>
@@ -151,22 +231,30 @@ public partial class FrontEndAudio : Node
         _ui.Play();
     }
 
-    private void Play(string? track)
+    private void Play(string? track, AudioStream? own)
     {
         _track = track;
+        _source = track is null ? null : own is null ? track : "file:" + _ownPath;
         if (_music is null || _fading is null)
         {
             return;
         }
 
-        // The old track fades out (PlayMusic's 2 s at least); the new one starts at once, as a map's Song does.
+        // The old track fades out (PlayMusic's 2 s at least); the new one starts at once, as a map's Song does. The
+        // players change places, so the old track plays on without a seek.
         if (_music.Playing)
         {
             _fading.Stop();
-            _fading.Stream = _music.Stream;
-            _fading.VolumeDb = _music.VolumeDb;
-            _fading.Play(_music.GetPlaybackPosition());
-            _music.Stop();
+            (_music, _fading) = (_fading, _music);
+        }
+
+        if (own is not null)
+        {
+            _music.Stream = own;
+            _music.VolumeDb = 0f;
+            _music.Play();
+            GD.Print($"SVM_AUDIO menu music: the player's own file, scene {GetTree().CurrentScene?.GetType().Name}{OtherMusic()}");
+            return;
         }
 
         if (track is null || Library(track) is not { Map.LevelSong: { } song } library || library.Find(song) is not { } def ||

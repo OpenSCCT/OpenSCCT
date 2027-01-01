@@ -753,7 +753,9 @@ public partial class SPlayerController
 
     private void UseGadgetFromSlot(SBasePawn pawn, SGadget gadget, int slot)
     {
-        if (pawn.Health <= 0 || pawn.bDeleteMe || pawn.UsedObject is not null || bIsInInventoryMode ||
+        // A sticky cam stays the used object after its view is left. Only the view itself stops the gadget key.
+        bool usingObject = pawn.UsedObject is not null && (pawn.UsedObject is not SStickyCam || GadgetStates.InStickyCamView(this));
+        if (pawn.Health <= 0 || pawn.bDeleteMe || usingObject || bIsInInventoryMode ||
             iDontUpdatePadInput != 0 || PawnInventory.SelectionRefused(pawn, true) ||
             (bUsingNow && !ReferenceEquals(pawn.SelectedGadget, gadget))) return;
 

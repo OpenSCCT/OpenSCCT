@@ -331,6 +331,7 @@ public partial class HudEditorPreview : Control
     private readonly HudNet _net = new();
     private readonly HudLocation _location = new();
     private readonly HudCaptions _captions = new();
+    private readonly HudTintFilter _tint = new();
     private readonly MagmaDrawList _captionList = new();
     private WhiteRegion? _white;
     private ChatPanel? _chat;
@@ -467,7 +468,7 @@ public partial class HudEditorPreview : Control
         _page.DrawList.Items.AddRange(_fps.DrawList.Items);
         _page.DrawList.Items.AddRange(_net.DrawList.Items);
         _page.DrawList.Items.AddRange(_captionList.Items);
-        _canvas?.Submit(_page.DrawList.Items);
+        _canvas?.Submit(_tint.Apply(_page.DrawList.Items, _settings().HudColour));
     }
     internal static void PreparePage(HudPage page, HudSnapshot sample)
     {

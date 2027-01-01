@@ -542,6 +542,10 @@ public sealed class GameSettings
     [JsonPropertyName("spy_roll_free_look")]
     public bool SpyRollFreeLook { get; set; }
 
+    /// <summary>Keeps the spy's own view after a sticky cam is fired. The cam is placed and the previous cam key enters it.</summary>
+    [JsonPropertyName("sticky_cam_stay_out")]
+    public bool StickyCamStayOut { get; set; }
+
     /// <summary>The mouse wheel: "Gadget" (profile SelectedMouse 0, changes gadgets) or "Speed" (1, walk and run).</summary>
     [JsonPropertyName("mouse_wheel")]
     [Provenance(ProvenanceKind.Estimated, "OpenSCCT choice: Gadget, as the rewrite has always played; DefaultProfile.ini has SelectedMouse=1 (Speed)")]
@@ -829,6 +833,10 @@ public sealed class GameSettings
     [JsonPropertyName("menu_music_volume")]
     public float MenuMusicVolume { get; set; } = 0.5f;
 
+    /// <summary>A music file on this PC that plays in the menus in place of the game's menu music. Empty: the game's.</summary>
+    [JsonPropertyName("menu_music_file")]
+    public string MenuMusicFile { get; set; } = "";
+
     /// <summary>
     /// The objective jingles. A file without it takes <c>sound_volume</c>, or 0 when its old <c>objective_sounds</c>
     /// switch was off.
@@ -992,6 +1000,10 @@ public sealed class GameSettings
     [JsonPropertyName("event_log")]
     public string EventLog { get; set; } = HudAreas.Modern;
 
+    /// <summary>The overall colour of the in-game HUD (<see cref="OpenScctGame.Hud.HudPalette"/>).</summary>
+    [JsonPropertyName("hud_colour")]
+    public string HudColour { get; set; } = OpenScctGame.Hud.HudPalette.ChaosTheory;
+
     /// <summary>The icons over objectives and alarms in the world (Enhanced Reality's drawing, both roles).</summary>
     [JsonPropertyName("show_objective_markers")]
     public bool ShowObjectiveMarkers { get; set; } = true;
@@ -1132,6 +1144,7 @@ public sealed class GameSettings
         HudLayout.Clamp();
         Accessibility ??= new();
         Accessibility.Clamp();
+        HudColour = OneOf(OpenScctGame.Hud.HudPalette.All, HudColour);
         if (EventLog != HudAreas.Classic) EventLog = HudAreas.Modern;
         FpsTelemetry ??= new FpsTelemetrySettings();
         FpsTelemetry.Clamp();
@@ -1198,6 +1211,7 @@ public sealed class GameSettings
         SoundVolume = LookSettings.Range(SoundVolume, 0f, 1f);
         MusicVolume = LookSettings.Range(MusicVolume, 0f, 1f);
         MenuMusicVolume = LookSettings.Range(MenuMusicVolume, 0f, 1f);
+        MenuMusicFile = (MenuMusicFile ?? "").Trim();
         ObjectiveVolume = LookSettings.Range(ObjectiveVolume, 0f, 1f);
         MenuSoundVolume = LookSettings.Range(MenuSoundVolume, 0f, 1f);
         VoiceVolume = LookSettings.Range(VoiceVolume, 0f, 1f);

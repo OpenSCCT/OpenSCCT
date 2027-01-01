@@ -425,6 +425,9 @@ longer track, enh:audio.lobby_music) in the lobby, nothing on the loading pages,
 lobby plays a beep when a player joins (rl:qol.lobby, rl:audio.join). The songs come from the converted Entry and
 Lobby maps (the maps step); without them the menus are silent.
 
+Options > Audio > Menus has Your own menu music. It plays a file from this PC in place of both songs (docs/AUDIO.md "Your
+own menu music"). Use game music brings the songs back. A file that cannot play is named under the row with the reason.
+
 ## Flow
 
 ```
@@ -776,8 +779,10 @@ inversion remain under Mouse & Aim. The Controller (Shared) tab holds shared con
 vibration settings.
 Mouse & Aim follows the binding editor's category navigation and search, with Sensitivity, Scope & cameras,
 Modifiers and View categories. Each setting has its own aligned row and exact numeric fields;
-focusing or hovering a control explains it below the list. A category dropdown replaces the sidebar on narrow
-windows. Reset is a compact menu and remains staged until Apply. Role resets preserve the global Performance frame cap.
+focusing or hovering a control explains it below the list. The Spy's View category also has Free camera while rolling
+and Keep your view after firing a sticky camera (`sticky_cam_stay_out`, off). With the second one on, a fired camera is
+placed and the Previous sticky camera key enters it. Both work with a controller too. A category dropdown replaces
+the sidebar on narrow windows. Reset is a compact menu and remains staged until Apply. Role resets preserve the global Performance frame cap.
 
 Display, Performance, Audio, Voice, HUD and Controller (Shared) use the same category/search browser. Display separates
 screen setup, widescreen layout and image quality (Render scale, and Automatic render scale, `auto_scale_fps`: off, or a
@@ -792,6 +797,7 @@ sensitivity, movement and button layout.
 Crosshair settings use the same rows with a live preview dock on wide windows and a Preview button on smaller
 ones. These settings browsers and Mouse & Aim open with **All** selected, show category headings across the combined
 list and search results, and use the binding editor's divider between the category sidebar and settings.
+HUD starts with HUD colour (`hud_colour`, docs/HUD.md "HUD colour"). The HUD editor's preview shows the chosen one.
 HUD editor has searchable element navigation, aligned properties, a persistent drag preview and a compact
 More menu for presets, resets, copying and importing. Browsing and editing stay within the existing Apply,
 Save & Close and discard workflow; category and search selections survive page rebuilds.

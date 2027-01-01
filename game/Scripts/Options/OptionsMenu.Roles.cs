@@ -126,7 +126,7 @@ public partial class OptionsMenu
             else { _edit.SpyPad = defaults.SpyPad; _edit.Pad.SpyMove8 = defaults.Pad.SpyMove8; _edit.Pad.RunThreshold = defaults.Pad.RunThreshold; }
         }
         else if (merc) { _edit.MercKbm = defaults.MercKbm; _edit.MercFovCap = defaults.MercFovCap; }
-        else { _edit.SpyKbm = defaults.SpyKbm; _edit.InvertXSpy = defaults.InvertXSpy; _edit.SpyRollFreeLook = defaults.SpyRollFreeLook; }
+        else { _edit.SpyKbm = defaults.SpyKbm; _edit.InvertXSpy = defaults.InvertXSpy; _edit.SpyRollFreeLook = defaults.SpyRollFreeLook; _edit.StickyCamStayOut = defaults.StickyCamStayOut; }
         if (rebuild) RebuildPages();
     }
 

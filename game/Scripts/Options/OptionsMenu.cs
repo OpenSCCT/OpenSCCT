@@ -570,6 +570,7 @@ public partial class OptionsMenu : Control
         Slider(g, "In-game music volume", "music_volume", 0f, 100f, 1f, _edit.MusicVolume * 100f, v => _edit.MusicVolume = v / 100f, "0");
         Section(g, "Menus", "");
         Slider(g, "Menu music volume", "menu_music_volume", 0f, 100f, 1f, _edit.MenuMusicVolume * 100f, v => _edit.MenuMusicVolume = v / 100f, "0");
+        MenuMusicRow(g);
         Slider(g, "Menu sounds volume", "menu_sound_volume", 0f, 100f, 1f, _edit.MenuSoundVolume * 100f, v => _edit.MenuSoundVolume = v / 100f, "0");
         return CreateSettingsEditor("Audio", g);
     }
