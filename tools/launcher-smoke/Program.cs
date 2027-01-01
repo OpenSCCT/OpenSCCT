@@ -130,7 +130,7 @@ internal static class Program
             new("offline", true, true, "PLAY"),
             new("join", true, true, "JOIN SESSION"),
             new("launcher-restart", true, true, "PLAY"),
-            new("pending-game", true, true, "PLAY"),
+            new("pending-game", true, true, "Waiting for game to close"),
             new("editor-absent", false, false, "Set up Editor"),
             new("editor-incomplete", true, false, "Set up Editor"),
             new("editor-ready", true, true, "Open Editor"),

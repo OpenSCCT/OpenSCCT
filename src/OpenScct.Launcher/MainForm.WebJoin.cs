@@ -31,7 +31,7 @@ internal sealed partial class MainForm
         else if (_webJoinReady) _ = TryWebJoinAsync();
     }
 
-    private async Task TryWebJoinAsync()
+    private async Task TryWebJoinAsync(bool checkFirst = true)
     {
         if (_handlingWebJoin || !_webJoinReady || _work is not null || _pendingWebJoin is not { } serverId || IsDisposed) return;
         SelectProduct(false);
@@ -75,6 +75,11 @@ internal sealed partial class MainForm
                 return;
             }
             if (_pendingWebJoin != serverId) return;
+            if (!checkFirst)
+            {
+                if (Play(serverId) && _pendingWebJoin == serverId) _pendingWebJoin = null;
+                return;
+            }
             await RunAsync(async cancel => updated = await PlayWithUpdateCheckAsync(cancel, serverId));
         }
         finally

@@ -96,9 +96,12 @@ internal sealed partial class MainForm : Form
     private readonly Button _settingsButton = Theme.QuietButton("Settings");
     private readonly Button _launcherButton = Theme.Button("Restart to finish");
     private readonly System.Windows.Forms.Timer _pendingTimer = new() { Interval = 3000 };
-    private readonly System.Windows.Forms.Timer _updateTimer = new() { Interval = 10 * 60 * 1000 };
-    private DateTime _lastPoll = DateTime.UtcNow;
+    private readonly System.Windows.Forms.Timer _updateTimer = new() { Interval = 60 * 1000 };
+    private readonly PollSchedule _polls = new();
+    private const string GameList = "game", EditorList = "editor", UnrealList = "unreal";
     private CancellationTokenSource? _backgroundUpdate;
+    /// <summary>The status lines the last check of each product wrote; the next check may replace those, and no others.</summary>
+    private readonly Dictionary<Product, ProductStatus> _checkStatus = [];
     private readonly ToolTip _tips = new();
 
     public MainForm(string? joinServerId = null, string? protocolProblem = null)
@@ -139,7 +142,7 @@ internal sealed partial class MainForm : Form
 
         BuildUi();
         ApplyProductTheme();
-        _updateTimer.Tick += async (_, _) => await PollLauncherUpdateAsync();
+        _updateTimer.Tick += async (_, _) => await PollUpdatesAsync();
         _pendingTimer.Tick += (_, _) => OnPendingTick();
     }
 
@@ -308,7 +311,7 @@ internal sealed partial class MainForm : Form
             {
                 case Product.Editor: OpenEditor(); break;
                 case Product.Unreal: await OpenUnrealAsync(); break;
-                default: await PlayOrJoinAsync(); break;
+                default: await PlayOrJoinAsync(checkFirst: false); break;
             }
         };
         _whatsNew.Click += async (_, _) => await OpenChangelogAsync();
@@ -323,12 +326,21 @@ internal sealed partial class MainForm : Form
         _mapsButton.Click += (_, _) => OpenMaps();
         _launcherButton.Click += async (_, _) =>
         {
-            if (_lastCheck?.LauncherUpdateAvailable == true && _swap is not { HasStaged: true } && _swap?.CanWriteFolder() != true)
+            switch (LauncherUpdate.Next(_lastCheck, _swap))
             {
-                OpenLink("https://github.com/OpenSCCT/OpenSCCT/releases/latest");
-                return;
+                case LauncherStep.DownloadByHand:
+                    OpenLink("https://github.com/OpenSCCT/OpenSCCT/releases/latest");
+                    break;
+                case LauncherStep.Download:
+                    await RunAsync(UpdateLauncherAsync);
+                    break;
+                case LauncherStep.Restart:
+                    await RunAsync(_ => { RestartIntoNewLauncher(); return Task.CompletedTask; });
+                    break;
+                default:
+                    await RunAsync(CheckLauncherAsync);
+                    break;
             }
-            await RunAsync(_swap is { HasStaged: true } || _lastCheck?.LauncherUpdateAvailable == true ? UpdateLauncherAsync : CheckLauncherAsync);
         };
     }
 
@@ -374,9 +386,10 @@ internal sealed partial class MainForm : Form
     protected override async void OnShown(EventArgs e)
     {
         base.OnShown(e);
-        _service.TryFinishPending();
-        _service.RemoveOldVersions();
+        string? startProblem = _service.Start(_settings.IncludePrereleases);
+        _swap?.DiscardStale(_launcherVersion);
         FinishUnrealSwitch();
+        if (startProblem is not null) _gameStatus = new(startProblem, StatusKind.Warning);
         RefreshLocal();
         _pendingTimer.Start();
         _updateTimer.Start();
@@ -444,15 +457,25 @@ internal sealed partial class MainForm : Form
         _settingsButton.Enabled = !busy;
         _mapsButton.Enabled = !busy;
         _launcherButton.Enabled = !busy;
-        if (_swap is { HasStaged: true })
-        {
-            _tips.SetToolTip(_launcherButton, "A new version of this launcher is ready.");
-            _launcherButton.Text = "Restart to finish";
-            _launcherButton.Visible = true;
-        }
+        RefreshLauncherButton();
 
         if (_selected == Product.Game) RefreshMainButton(current, busy);
         UpdateLibraryState(busy);
+    }
+
+    private void RefreshLauncherButton()
+    {
+        LauncherStep step = LauncherUpdate.Next(_lastCheck, _swap);
+        (string text, string tip) = step switch
+        {
+            LauncherStep.Restart => ("Restart to finish", "A new version of this launcher is ready."),
+            LauncherStep.Download => ("Update launcher", $"Launcher {_lastCheck!.LatestLauncher} is available. You can update it when you are ready."),
+            LauncherStep.DownloadByHand => ("Download update", $"Launcher {_lastCheck!.LatestLauncher} is available. Download it from the OpenSCCT releases page (this folder is read only)."),
+            _ => ("Updates", _lastCheck?.Feed.Problem ?? $"OpenSCCT Launcher {_launcherVersion}"),
+        };
+        _tips.SetToolTip(_launcherButton, tip);
+        _launcherButton.Text = text;
+        _launcherButton.Visible = step != LauncherStep.None;
     }
 
     private void RefreshLaunchPanel(SemVersion? current, bool busy)
@@ -482,8 +505,8 @@ internal sealed partial class MainForm : Form
         else if (current is null)
         {
             _heading.Text = "Install OpenSCCT";
-            _launchDetail.Text = _lastCheck is { Latest: null }
-                ? "No download found. Check your connection and try again."
+            _launchDetail.Text = _lastCheck is { GameUpdateAvailable: false } nothing
+                ? nothing.NothingToInstall
                 : "Download the Godot client and its game files from GitHub.";
         }
         else if (pending is not null)
@@ -504,7 +527,7 @@ internal sealed partial class MainForm : Form
         else
         {
             _heading.Text = _pendingWebJoin is null ? "Ready to play" : "Ready to join";
-            _launchDetail.Text = checkedOnline ? "You're up to date."
+            _launchDetail.Text = checkedOnline ? _lastCheck!.WithoutBuild is null ? "You're up to date." : _lastCheck.Line.Text
                 : "Your installed game is ready. Updates are checked before launch.";
         }
     }
@@ -525,23 +548,25 @@ internal sealed partial class MainForm : Form
         bool update = GodotUpdateAvailable(current);
         bool compatible = GodotSteamContent.SupportsClient(current);
         bool playable = compatible && _steamContentRoot is not null;
+        SemVersion? pending = _store.Pending();
         (NextAction next, string text, bool enabled) = busy
             ? (NextAction.Cancel, "Cancel", true)
-            : current is not null && !compatible
-                ? _store.Pending() is not null ? (NextAction.Check, "Waiting for game to close", false)
-                    : update ? (NextAction.Update, "Update", true) : (NextAction.Check, "Check for updates", true)
-            : current is null
-                ? (NextAction.Install, "Install", true)
-                : update
-                    ? (NextAction.Update, "Update", true)
-                    : !playable
-                        ? (NextAction.BuildFiles, "Download game files", true)
-                        : (NextAction.Play, "PLAY", true);
+            : GameSteps.Next(current, pending, compatible, update, playable) switch
+            {
+                GameStep.WaitForGame => (NextAction.None, "Waiting for game to close", false),
+                GameStep.Install => (NextAction.Install, "Install", true),
+                GameStep.Update => (NextAction.Update, "Update", true),
+                GameStep.Check => (NextAction.Check, "Check for updates", true),
+                GameStep.GetFiles => (NextAction.BuildFiles, "Download game files", true),
+                _ => (NextAction.Play, "PLAY", true),
+            };
         if (!busy && _pendingWebJoin is not null && current is not null)
         {
             if (current < WebJoinRequest.MinimumGameVersion && next == NextAction.Play)
                 (next, text, enabled) = (NextAction.Check, "Check for updates", true);
-            else if (next == NextAction.Play) text = "JOIN SESSION";
+            // The running game can take the request, even while an update waits for it to close.
+            else if (next == NextAction.Play || (pending is not null && playable && current >= WebJoinRequest.MinimumGameVersion))
+                (next, text, enabled) = (NextAction.Play, "JOIN SESSION", true);
         }
         _next = next;
         _playCurrent.Visible = !busy && update && playable
@@ -594,10 +619,12 @@ internal sealed partial class MainForm : Form
         }
     }
 
-    private async Task PlayOrJoinAsync()
+    /// <param name="checkFirst">False starts the installed version at once: the player has already chosen it over the update.</param>
+    private async Task PlayOrJoinAsync(bool checkFirst = true)
     {
-        if (_pendingWebJoin is not null) await TryWebJoinAsync();
-        else await RunAsync(cancel => PlayWithUpdateCheckAsync(cancel));
+        if (_pendingWebJoin is not null) await TryWebJoinAsync(checkFirst);
+        else if (checkFirst) await RunAsync(cancel => PlayWithUpdateCheckAsync(cancel));
+        else if (_work is null) Play();
     }
 
     private async Task OpenChangelogAsync()
@@ -712,41 +739,58 @@ internal sealed partial class MainForm : Form
 
     // ---- the work ----------------------------------------------------------------------------------------------
 
-    private async Task PollLauncherUpdateAsync()
+    /// <summary>
+    /// Re-reads the release lists that are due, for a launcher left open: the game's, which has the launcher's own updates
+    /// too, and the selected product's. A read that fails leaves the last good check in place.
+    /// </summary>
+    private async Task PollUpdatesAsync()
     {
-        if (_work is not null || _backgroundUpdate is not null || _closeAfterWork || _swap is { HasStaged: true }) return;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        _backgroundUpdate = timeout;
-        _lastPoll = DateTime.UtcNow;
-        var previous = _lastCheck;
+        bool checksOn = SelectedCheckOnStart;
+        Product product = _selected;
+        string? own = product switch { Product.Editor => EditorList, Product.Unreal => UnrealList, _ => null };
+        bool game = _polls.IsDue(GameList, checksOn), other = own is not null && _polls.IsDue(own, checksOn);
+        if (!_webJoinReady || _work is not null || _backgroundUpdate is not null || _closeAfterWork || (!game && !other)) return;
+        using var stop = new CancellationTokenSource();
+        _backgroundUpdate = stop;
+        bool Wanted(ReleaseFeed feed) => !IsDisposed && !Disposing && !_closeAfterWork && _work is null && feed.Problem is null;
         try
         {
-            var check = await _service.CheckAsync(_settings.IncludePrereleases, _launcherVersion, timeout.Token);
-            if (!IsDisposed && !Disposing && !_closeAfterWork && _work is null &&
-                ReferenceEquals(previous, _lastCheck) && check.Feed.Problem is null)
-                ShowReleaseCheck(check);
+            if (game)
+            {
+                _polls.Read(GameList);
+                var previous = _lastCheck;
+                UpdateCheck check = await _service.CheckAsync(_settings.IncludePrereleases, _launcherVersion, stop.Token);
+                if (Wanted(check.Feed) && ReferenceEquals(previous, _lastCheck))
+                {
+                    ShowReleaseCheck(check);
+                    ShowPolledStatus(Product.Game, GameCheckStatus(check));
+                }
+            }
+            if (other) _polls.Read(own!);
+            if (other && product == Product.Editor)
+            {
+                var previous = _editorCheck;
+                var check = await _editor.CheckAsync(_settings.EditorIncludePrereleases, stop.Token);
+                if (Wanted(check.Feed) && ReferenceEquals(previous, _editorCheck))
+                {
+                    _editorCheck = check;
+                    ShowPolledStatus(Product.Editor, EditorCheckStatus(check));
+                }
+            }
+            else if (other)
+            {
+                var previous = _unrealCheck;
+                var check = await _unreal.CheckAsync(_settings.UnrealIncludePrereleases, stop.Token);
+                if (Wanted(check.Feed) && ReferenceEquals(previous, _unrealCheck))
+                {
+                    _unrealCheck = check;
+                    ShowPolledStatus(Product.Unreal, UnrealCheckStatus(check));
+                }
+            }
         }
         catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or IOException or UnauthorizedAccessException)
         {
-            // Leave the current page and the last successful check in place until the next poll.
-        }
-        // The Unreal and Editor feeds were otherwise read once per session, so a release published while the launcher
-        // stayed open only showed after a restart. Re-read them quietly; a failed read keeps the last good check.
-        try
-        {
-            if (_settings.UnrealCheckOnStart || _unrealCheck is not null)
-            {
-                var unreal = await _unreal.CheckAsync(_settings.UnrealIncludePrereleases, timeout.Token);
-                if (!IsDisposed && !Disposing && _work is null && unreal.Feed.Problem is null) _unrealCheck = unreal;
-            }
-            if (_settings.EditorCheckOnStart || _editorCheck is not null)
-            {
-                var editor = await _editor.CheckAsync(_settings.EditorIncludePrereleases, timeout.Token);
-                if (!IsDisposed && !Disposing && _work is null && editor.Feed.Problem is null) _editorCheck = editor;
-            }
-        }
-        catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or IOException or UnauthorizedAccessException)
-        {
+            // The next poll tries again.
         }
         finally { _backgroundUpdate = null; }
         if (!IsDisposed && !Disposing && _work is null)
@@ -756,10 +800,32 @@ internal sealed partial class MainForm : Form
         }
     }
 
-    /// <summary>Polls when the window comes back to the front and the last poll is a few minutes old.</summary>
-    private void PollIfStale()
+    /// <summary>Lets a background check replace the line of the check before it, and no other message.</summary>
+    private void ShowPolledStatus(Product product, ProductStatus status)
     {
-        if (_webJoinReady && DateTime.UtcNow - _lastPoll > TimeSpan.FromMinutes(2)) _ = PollLauncherUpdateAsync();
+        ProductStatus shown = product switch { Product.Editor => _editorStatus, Product.Unreal => _unrealStatus, _ => _gameStatus };
+        if (shown.Text.Length > 0 && (!_checkStatus.TryGetValue(product, out ProductStatus? last) || shown != last)) return;
+        _checkStatus[product] = status;
+        switch (product)
+        {
+            case Product.Editor: _editorStatus = status; break;
+            case Product.Unreal: _unrealStatus = status; break;
+            default: _gameStatus = status; break;
+        }
+    }
+
+    /// <summary>The status line for a check of the game. The panel above it already says the rest.</summary>
+    private static ProductStatus GameCheckStatus(UpdateCheck check) => check.Line.Result switch
+    {
+        CheckResult.Problem => new(check.Line.Text, StatusKind.Warning),
+        CheckResult.UpdateAvailable => new(check.Line.Text, StatusKind.Normal),
+        _ => new(string.Empty, StatusKind.Normal),
+    };
+
+    private void ShowCheckStatus(Product product, ProductStatus status)
+    {
+        SetStatus(status.Text, status.Kind == StatusKind.Warning ? Theme.Warning : Theme.Muted);
+        _checkStatus[product] = status;
     }
 
     private void ShowReleaseCheck(UpdateCheck check)
@@ -783,21 +849,7 @@ internal sealed partial class MainForm : Form
 
         RefreshReleasePreview();
 
-        if (check.LauncherUpdateAvailable && check.LatestLauncher is { } launcher && _swap is not { HasStaged: true })
-        {
-            bool writable = _swap?.CanWriteFolder() == true;
-            _tips.SetToolTip(_launcherButton, writable
-                ? $"Launcher {launcher} is available. You can update it when you are ready."
-                : $"Launcher {launcher} is available. Download it from the OpenSCCT releases page (this folder is read only).");
-            _launcherButton.Text = writable ? "Update launcher" : "Download update";
-            _launcherButton.Visible = true;
-        }
-        else if (_swap is not { HasStaged: true })
-        {
-            _launcherButton.Text = "Updates";
-            _launcherButton.Visible = false;
-            _tips.SetToolTip(_launcherButton, check.Feed.Problem ?? $"OpenSCCT Launcher {_launcherVersion}");
-        }
+        RefreshLauncherButton();
     }
 
     private async Task CheckAsync(CancellationToken cancel)
@@ -805,36 +857,24 @@ internal sealed partial class MainForm : Form
         SetOperation("Checking for updates");
 
         SetStatus("Looking for updates...", Theme.Muted);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        UpdateCheck check = await _service.CheckAsync(_settings.IncludePrereleases, _launcherVersion, timeout.Token);
+        _polls.Read(GameList);
+        UpdateCheck check = await _service.CheckAsync(_settings.IncludePrereleases, _launcherVersion, cancel);
         ShowReleaseCheck(check);
+        ShowCheckStatus(Product.Game, GameCheckStatus(check));
 
         // The launcher fetches its own update at once (verified, staged as .new); the swap waits for "Restart to
         // finish" so a running download is never cut off. A newer launcher can read newer release formats.
-        if (check.LauncherUpdateAvailable && _swap is { HasStaged: false } swap && swap.CanWriteFolder())
+        if (LauncherUpdate.Next(check, _swap) == LauncherStep.Download)
         {
             try
             {
                 await UpdateLauncherAsync(cancel);
+                ShowCheckStatus(Product.Game, GameCheckStatus(check));
             }
-            catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or UpdateRejectedException)
+            catch (Exception ex) when (!RunProblem.IsStop(ex, cancel) && RunProblem.From(ex) is not null)
             {
-                SetStatus("The launcher could not update itself: " + ex.Message, Theme.Warning);
+                SetStatus("The launcher could not update itself: " + RunProblem.From(ex)!.Message, Theme.Warning);
             }
-
-            return;
-        }
-
-        if (check.Feed.Problem is { } problem)
-        {
-            SetStatus(problem, Theme.Warning);
-        }
-        else
-        {
-            SetStatus(check.GameUpdateAvailable && _store.Current() is not null
-                ? "An update is available."
-                : string.Empty, Theme.Muted);
         }
     }
 
@@ -854,15 +894,21 @@ internal sealed partial class MainForm : Form
             && (current is null || latest.Version > current))
         {
             SetOperation("Downloading OpenSCCT");
-            SetStatus($"Downloading OpenSCCT {latest.Version}...", Theme.Muted);
-            InstallOutcome outcome = await _service.InstallAsync(latest, ProgressReporter(), cancel);
+            SetStatus($"Getting OpenSCCT {latest.Version}...", Theme.Muted);
+            InstallOutcome outcome = await _service.InstallAsync(latest, ProgressReporter(), cancel,
+                new Progress<UpdatePhase>(phase => { if (_work is not null) SetOperation(phase.Title("OpenSCCT")); }));
+            // No second check: it could fail, hide this result and stop the game files that come next.
+            _lastCheck = _lastCheck.AfterInstall(_store.Current());
             SetStatus(outcome switch
             {
                 InstallOutcome.Activated => $"OpenSCCT {latest.Version} is installed.",
                 InstallOutcome.WaitingForGameToClose => $"OpenSCCT {latest.Version} is ready and starts once you close the game.",
                 _ => $"OpenSCCT {latest.Version} is already installed.",
             }, Theme.Accent);
-            await CheckAsync(cancel);
+        }
+        else if (current is null && _lastCheck is { } check)
+        {
+            SetStatus(check.NothingToInstall, Theme.Warning);
         }
     }
 
@@ -870,12 +916,6 @@ internal sealed partial class MainForm : Form
     {
         if (_swap is null)
         {
-            return;
-        }
-
-        if (_swap.HasStaged)
-        {
-            RestartIntoNewLauncher();
             return;
         }
 
@@ -894,9 +934,7 @@ internal sealed partial class MainForm : Form
         SetOperation("Updating launcher");
         SetStatus($"Downloading launcher {launcher}...", Theme.Muted);
         await _service.StageLauncherAsync(latest, _swap, ProgressReporter(), cancel);
-        _tips.SetToolTip(_launcherButton, $"Launcher {launcher} is ready. Restart the launcher to use it.");
-        _launcherButton.Text = "Restart to finish";
-        _launcherButton.Visible = true;
+        RefreshLauncherButton();
         SetStatus(string.Empty, Theme.Muted);
     }
 
@@ -941,6 +979,7 @@ internal sealed partial class MainForm : Form
         {
             SetOperation("Checking for updates");
             SetStatus("Checking for updates before starting...", Theme.Muted);
+            _polls.Read(GameList);
             UpdateCheck check = await _service.CheckAsync(_settings.IncludePrereleases, _launcherVersion, checkCancel);
             ShowReleaseCheck(check);
             return check;
@@ -982,6 +1021,12 @@ internal sealed partial class MainForm : Form
 
     private bool Play(string? joinServerId = null)
     {
+        if (!_service.PrepareToPlay())
+        {
+            SetStatus(UpdateService.WaitingMessage, Theme.Warning);
+            return false;
+        }
+
         SemVersion? current = _store.Current();
         if (current is null)
         {
@@ -1092,6 +1137,11 @@ internal sealed partial class MainForm : Form
             default:
                 _service = CreateService();
                 _lastCheck = null;
+                try { _service.DiscardWaitingPreview(_settings.IncludePrereleases); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    SetStatus("Could not remove the waiting preview yet: " + ex.Message, Theme.Warning);
+                }
                 break;
         }
         // The Unreal release repository has no control in the dialog, but a changed value needs a new service.
@@ -1212,14 +1262,15 @@ internal sealed partial class MainForm : Form
         _progressText.Visible = true;
         return new Progress<DownloadProgress>(p =>
         {
+            // Reports are posted to the window: the last ones can arrive after the work has ended.
+            if (IsDisposed || _work is null) return;
             _progress.Visible = p.Total > 0;
             _progress.Fraction = p.Total > 0 ? (double)p.Received / p.Total : 0;
-            string rate = p.BytesPerSecond > 0 ? $"  {Mb(p.BytesPerSecond)}/s" : string.Empty;
-            _progressText.Text = p.Total > 0 ? $"{Mb(p.Received)} of {Mb(p.Total)}{rate}" : Mb(p.Received) + rate;
+            _progressText.Text = ByteSize.Progress(p.Received, p.Total, p.BytesPerSecond);
         });
     }
 
-    private static string Mb(double bytes) => (bytes / (1024 * 1024)).ToString("0.0", CultureInfo.CurrentCulture) + " MB";
+    private static string Mb(double bytes) => ByteSize.Mb(bytes);
 
     private async Task RunAsync(Func<CancellationToken, Task> work)
     {
@@ -1239,24 +1290,22 @@ internal sealed partial class MainForm : Form
         _operationCanCancel = true;
         _operationStatus = new(string.Empty, StatusKind.Normal);
         _work = new CancellationTokenSource();
+        CancellationToken player = _work.Token;
         bool completed = false;
         RefreshLocal();
         try
         {
-            await work(_work.Token);
+            await work(player);
             completed = true;
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (RunProblem.IsStop(ex, player))
         {
             SetStatus("Stopped. Press the button to carry on.", Theme.Muted);
         }
-        catch (UpdateRejectedException ex)
+        catch (Exception ex) when (RunProblem.From(ex) is not null)
         {
-            SetStatus(ex.Message, Theme.Error);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or Win32Exception)
-        {
-            SetStatus(ex.Message + " Press the button to try again.", Theme.Error);
+            RunProblem problem = RunProblem.From(ex)!;
+            SetStatus(problem.Message + (problem.CanRetry ? " Press the button to try again." : string.Empty), Theme.Error);
         }
         finally
         {

@@ -186,13 +186,17 @@ internal sealed partial class MainForm
     private async Task CheckUnrealAsync(CancellationToken cancel)
     {
         SetOperation($"Checking {UnrealService.DisplayName} updates");
+        _polls.Read(UnrealList);
         _unrealCheck = await _unreal.CheckAsync(_settings.UnrealIncludePrereleases, cancel);
         RefreshReleasePreview();
-        SetStatus(_unrealCheck.Feed.Problem ?? (_unrealCheck.Latest is null ? UnrealService.NoReleaseMessage
-            : _unrealCheck.UpdateAvailable ? $"An {UnrealService.DisplayName} update is available." : _unrealCheck.Installed is null ? string.Empty
-            : $"{UnrealService.DisplayName} is up to date."),
-            _unrealCheck.Feed.Problem is null ? Theme.Muted : Theme.Warning);
+        ShowCheckStatus(Product.Unreal, UnrealCheckStatus(_unrealCheck));
     }
+
+    private static ProductStatus UnrealCheckStatus(UnrealCheck check) => new(
+        check.Feed.Problem ?? (check.Latest is null ? UnrealService.NoReleaseMessage
+            : check.UpdateAvailable ? $"An {UnrealService.DisplayName} update is available." : check.Installed is null ? string.Empty
+            : $"{UnrealService.DisplayName} is up to date."),
+        check.Feed.Problem is null ? StatusKind.Normal : StatusKind.Warning);
 
     private async Task DoUnrealActionAsync()
     {

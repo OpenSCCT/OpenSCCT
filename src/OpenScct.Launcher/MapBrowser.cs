@@ -653,7 +653,7 @@ internal sealed class MapBrowser : TableLayoutPanel
         if (_sharedContentInUse is { } inUse && await Task.Run(inUse)) throw new IOException(ContentBusyMessage);
     }
 
-    internal static string Mb(long bytes) => (bytes / (1024.0 * 1024.0)).ToString(bytes < 10 * 1024 * 1024 ? "0.0" : "0", CultureInfo.CurrentCulture) + " MB";
+    internal static string Mb(long bytes) => bytes < 10 * ByteSize.Megabyte ? ByteSize.Mb(bytes) : ByteSize.WholeMb(bytes);
 
     protected override void Dispose(bool disposing)
     {

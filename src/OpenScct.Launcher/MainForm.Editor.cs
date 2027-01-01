@@ -11,6 +11,7 @@ using System.Windows.Forms;
 using OpenScct.Launcher.Editor;
 using OpenScct.Launcher.GitHub;
 using OpenScct.Launcher.Install;
+using OpenScct.Launcher.Update;
 
 namespace OpenScct.Launcher.App;
 
@@ -213,6 +214,7 @@ internal sealed partial class MainForm
             // This is only release metadata, never an editor package download.
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             timeout.CancelAfter(TimeSpan.FromSeconds(5));
+            _polls.Read(EditorList);
             try { _editorCheck = await _editor.CheckAsync(_settings.EditorIncludePrereleases, timeout.Token); }
             catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { }
             catch (Exception ex) when (ex is IOException or System.Net.Http.HttpRequestException or UnauthorizedAccessException)
@@ -229,25 +231,30 @@ internal sealed partial class MainForm
     private async Task CheckLauncherAsync(CancellationToken cancel)
     {
         SetOperation("Checking launcher updates");
+        _polls.Read(GameList);
         var game = await _service.CheckAsync(_settings.IncludePrereleases, _launcherVersion, cancel);
         ShowReleaseCheck(game);
-        if (game.LauncherUpdateAvailable && _swap is { HasStaged: false } swap && swap.CanWriteFolder())
+        if (LauncherUpdate.Next(game, _swap) == LauncherStep.Download)
         {
             try { await UpdateLauncherAsync(cancel); }
-            catch (Exception ex) when (ex is IOException or System.Net.Http.HttpRequestException or UnauthorizedAccessException)
-            { SetStatus("Launcher update could not be downloaded: " + ex.Message, Theme.Warning); }
+            catch (Exception ex) when (!RunProblem.IsStop(ex, cancel) && RunProblem.From(ex) is not null)
+            { SetStatus("Launcher update could not be downloaded: " + RunProblem.From(ex)!.Message, Theme.Warning); }
         }
     }
 
     private async Task CheckEditorAsync(CancellationToken cancel)
     {
         SetOperation("Checking editor updates");
+        _polls.Read(EditorList);
         _editorCheck = await _editor.CheckAsync(_settings.EditorIncludePrereleases, cancel);
         RefreshReleasePreview();
-        SetStatus(_editorCheck.Feed.Problem ?? (_editorCheck.Latest is null ? "No compatible editor release is available yet."
-            : _editorCheck.UpdateAvailable ? "An editor update is available." : "Editor is up to date."),
-            _editorCheck.Feed.Problem is null ? Theme.Muted : Theme.Warning);
+        ShowCheckStatus(Product.Editor, EditorCheckStatus(_editorCheck));
     }
+
+    private static ProductStatus EditorCheckStatus(EditorCheck check) => new(
+        check.Feed.Problem ?? (check.Latest is null ? "No compatible editor release is available yet."
+            : check.UpdateAvailable ? "An editor update is available." : "Editor is up to date."),
+        check.Feed.Problem is null ? StatusKind.Normal : StatusKind.Warning);
 
     private async Task DoEditorActionAsync()
     {
@@ -409,6 +416,6 @@ internal sealed partial class MainForm
         if (_editor is null || _unreal is null || _mainLayout is null || IsDisposed) return;
         if (_work is null) FinishUnrealSwitch();
         RefreshLocal();
-        PollIfStale();
+        _ = PollUpdatesAsync();
     }
 }
