@@ -11,6 +11,8 @@ The launcher is one Avalonia app for Windows and Linux. This page records how it
 | `OpenScct.Launcher` | Windows starter: single instance, link registration, publish settings. |
 | `OpenScct.Launcher.Linux` | Linux starter: the same, with `--version`, `--smoke` and `--smoke-ui`. |
 
+`tools/launcher-ui-shots` draws every state of the window without opening it. It saves the pictures under `local/launcher-ui` and fails on cut text, overlapping controls and lost keyboard focus. With `--show` it opens the window on made-up data.
+
 `LauncherState` is a value. The model replaces it at each change and the window redraws what differs. A button carries its own action, so a label and its click cannot disagree.
 
 Considered and not chosen: keeping WinForms on Windows beside Avalonia on Linux (two screens to keep equal, which is how they drifted apart), and a web view (needs a browser engine on Linux).
