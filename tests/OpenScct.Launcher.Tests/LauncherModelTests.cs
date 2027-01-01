@@ -761,7 +761,7 @@ public sealed class LauncherPageTests
         Assert.Equal(["0.8.188", "0.8.170"], later.State.News.Entries.Select(e => e.Version));
         NewsEntry old = later.State.News.Entries[1];
         Assert.True(old.Installed);
-        Assert.Equal([new NewsItem("Fixes", true), new NewsItem("One thing")], old.Items);
+        Assert.Equal([new NewsItem("Fixes", true), new NewsItem("One thing", Bullet: true)], old.Items);
         Assert.Equal([LauncherProduct.Game, LauncherProduct.Editor], later.State.News.Tabs.Select(t => t.Product));
     }
 
