@@ -48,7 +48,7 @@ public partial class SWeaponDefense
                 // The owner may believe that it went through.
                 PublishCarriedAmmo();
             }
-            if (_carriedReloadUntil > 0 && XLevel.WorldTimeSeconds >= _carriedReloadUntil)
+            if (_carriedReloadUntil > 0 && OwnerCallGuard.Now(this) >= _carriedReloadUntil)
             {
                 FinishCarriedReload();
             }
@@ -90,9 +90,8 @@ public partial class SWeaponDefense
             CombatServices.Net(this).ServerCall(pc, new CombatCall(new Name("ReloadCarriedPrimary")) { Target = this, Int1 = ShotCounter });
         else if (CanUseOwnedWeapon(pawn) && _carriedReloadUntil <= 0 && ClipAmmo < ClipMaxAmmo && Ammo > ClipAmmo)
         {
-            // The world's clock, as the test in TickCarriedAmmo: inside a movement command Level.TimeSeconds is the
-            // owner's own clock, which would end the reload early or late by the difference.
-            _carriedReloadUntil = System.Math.Max(XLevel.WorldTimeSeconds, _nextCarriedReload) + AuthoritativeReloadSeconds();
+            // A clock that keeps real time: the owner goes on reloading while a stalled server drops ticks.
+            _carriedReloadUntil = System.Math.Max(OwnerCallGuard.Now(this), _nextCarriedReload) + AuthoritativeReloadSeconds();
         }
     }
 
@@ -112,7 +111,7 @@ public partial class SWeaponDefense
     private bool ReloadAllowsShot()
     {
         if (_carriedReloadUntil <= 0) return true;
-        if (_carriedReloadUntil - XLevel.WorldTimeSeconds > K.OwnerReloadLead) return OwnerCallGuard.Refuse(this, OwnerCheck.ShotReload);
+        if (_carriedReloadUntil - OwnerCallGuard.Now(this) > K.OwnerReloadLead) return OwnerCallGuard.Refuse(this, OwnerCheck.ShotReload);
         FinishCarriedReload();
         return true;
     }
