@@ -12,6 +12,57 @@ namespace OpenScct.Game.SBase;
 // Objectives/SwitchHackRules.cs, the damage handlers in Combat/CombatDispatch.cs.
 public partial class SPlayerController
 {
+    /// <summary>How long the walk to a panel may stand still before he works from where he is (s).</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT, converted maps")]
+    private const float HackWalkPatience = 0.2f;
+
+    /// <summary>
+    /// How long he stands at a panel before he gets up and hacks (s). A crouched spy used to stand up on the way, so
+    /// he could arrive while the server still had him crouched. Its correction then lifted him twice, so he fell and the hack
+    /// was off.
+    /// </summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT, converted maps")]
+    private const float HackWalkSettle = 0.15f;
+
+    /// <summary>He counts as walking while he gets this far in that time. Against a slope he creeps on.</summary>
+    [Provenance(ProvenanceKind.Estimated, "OpenSCCT, converted maps")]
+    private const float HackWalkStep = 5f;
+
+    private FVector _hackWalkAt;
+    private float _hackWalkMoved;
+
+    private bool AtDoorPanel => (IManager?.GetCurrentInteraction() as STriggerInteraction)?.OwnerInterrupteur is Svm.HackPanel;
+
+    private bool HackWalkSettled() =>
+        !AtDoorPanel || SBPawn is not { bIsCrouched: true } || Level.TimeSeconds - _hackWalkMoved > HackWalkSettle;
+
+    /// <summary>
+    /// OpenSCCT, the door panels of converted maps: racks, steps and sloped walls stand close to some of them. This walk
+    /// takes no keys, so a spy who met one pushed against it until the match ended. He hacks from where he stands then:
+    /// the key was offered there, so the panel is in reach.
+    /// </summary>
+    private void WorkFromHereWhenBlocked()
+    {
+        if (SBPawn is not { } pawn || !AtDoorPanel) return;
+        float now = Level.TimeSeconds;
+        if ((pawn.Location - _hackWalkAt).Size2D() > HackWalkStep)
+        {
+            _hackWalkAt = pawn.Location;
+            _hackWalkMoved = now;
+        }
+        else if (now - _hackWalkMoved > HackWalkPatience && (pawn.vVandammePos - pawn.Location).Size2D() > 1f)
+        {
+            WorkFromHere();
+        }
+    }
+
+    private void WorkFromHere()
+    {
+        if (SBPawn is not { } pawn) return;
+        pawn.vVandammePos = pawn.Location;
+        pawn.SetInfoForVandamme(pawn.vWallJumpDir);
+    }
+
     /// <summary>Walking to the panel's use spot (rule 9).</summary>
     [Uc("SBase.SPlayerController.s_Hack_GoTo")]
     public class s_Hack_GoTo : UcActorState, IPlayerMove, INotifyBump, ITopSynchro, ICanActivateLaser
@@ -47,12 +98,21 @@ public partial class SPlayerController
 
             pawn.SetInfoForVandamme(facing);
             pawn.ChangeEnumAction(SBasePawn.SA_REPOS);
+            pc._hackWalkAt = pawn.Location;
+            pc._hackWalkMoved = pc.Level.TimeSeconds;
         }
 
         [Uc("SBase.SPlayerController.s_Hack_GoTo.NotifyBump", Sha1 = "47783fd4220b19eae85035865592141d054eeeee")]
         [PortOf("uc:SBase.SPlayerController:s_Hack_GoTo.NotifyBump", Spec = "spec/objectives/switch-hack.md#rules")]
         public bool NotifyBump(SPlayerController self, Actor Other)
         {
+            // The leaf of the door itself may stand at the panel.
+            if (Other is Mover && self.AtDoorPanel)
+            {
+                self.WorkFromHere();
+                return true;
+            }
+
             self.SBPawn?.ChangeEnumAction(SBasePawn.SA_EXIT_REPOS);
             self.GotoWaitingState();
             return true;
@@ -62,7 +122,7 @@ public partial class SPlayerController
         [PortOf("uc:SBase.SPlayerController:s_Hack_GoTo.TopSynchro", Spec = "spec/objectives/switch-hack.md#rules")]
         public void TopSynchro(SPlayerController self)
         {
-            if (self.IAmOnClient())
+            if (self.IAmOnClient() && self.HackWalkSettled())
             {
                 self.eventChangeState(K.s_Hack_Enter);
             }
@@ -73,12 +133,13 @@ public partial class SPlayerController
         public void PlayerMove(SPlayerController self, float DeltaTime)
         {
             self.bPressedJump = false;
-            self.ZoneHorsCrouch();
+            if (!self.AtDoorPanel) self.ZoneHorsCrouch();
             if (self.SBPawn is SPawnAttaque)
             {
                 self.UpdateCamRotation(DeltaTime);
             }
 
+            self.WorkFromHereWhenBlocked();
             self.SendMove(DeltaTime, FVector.Zero);
         }
 

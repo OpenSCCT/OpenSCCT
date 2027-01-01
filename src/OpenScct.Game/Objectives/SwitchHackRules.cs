@@ -1,6 +1,7 @@
 using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.SBase;
+using OpenScct.Game.Svm;
 using OpenScct.Provenance;
 
 namespace OpenScct.Game.Objectives;
@@ -132,11 +133,18 @@ public static class SwitchHackRules
         }
     }
 
-    /// <summary>The first switch with a hack time within 200 uu of the player's pawn (it sets the hack duration).</summary>
-    public static SInterrupteur? FindHackableSwitch(SPlayerController pc) =>
-        pc.Pawn is { } pawn
-            ? ObjectiveNatives.FirstWithin<SInterrupteur>(pc.XLevel, pawn.Location, K.SwitchHackSearchRadius, static s => s.iHackingTime != 0)
-            : null;
+    /// <summary>
+    /// The first switch with a hack time within 200 uu of the player's pawn (it sets the hack duration). OpenSCCT: the
+    /// doors of converted Double Agent maps have a panel on each side, both in reach of that search. There the panel he
+    /// is at counts, or the time would be set on the other one and his HUD would show none.
+    /// </summary>
+    public static SInterrupteur? FindHackableSwitch(SPlayerController pc)
+    {
+        if (pc.Pawn is not { } pawn) return null;
+        return ObjectiveNatives.FirstWithin<HackPanel>(pc.XLevel, pawn.Location, K.SwitchHackSearchRadius, p =>
+                   p.TriggerInteraction is { } entry && ReferenceEquals(entry.InstigatorTempo, pc) && entry.IsInState(K.s_Hacking)) ??
+               ObjectiveNatives.FirstWithin<SInterrupteur>(pc.XLevel, pawn.Location, K.SwitchHackSearchRadius, static s => s.iHackingTime != 0);
+    }
 
     private static bool AimAtSelectedSwitch(SPlayerController pc, out FVector Facing)
     {
