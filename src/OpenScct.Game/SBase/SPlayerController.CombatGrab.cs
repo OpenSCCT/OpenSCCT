@@ -89,7 +89,8 @@ public partial class SPlayerController
 
     /// <summary>
     /// The owner's grab test (rules 2 and 3): the first merc in reach that passes the ground and height probes and
-    /// a clear path is asked for on the server. The search stops at the first merc whose probe fails.
+    /// a clear path is asked for on the server. The original gives up at the first merc whose ground or height fails;
+    /// here one merc on a step does not shield another.
     /// </summary>
     [Uc("SBase.SPlayerController.AskToGrabPawn", Sha1 = "02dc9820b0710ea5f3dc3f3e60fbc024be5b1cb5")]
     [PortOf("uc:SBase.SPlayerController:AskToGrabPawn", Spec = "spec/combat/spy-grab.md#starting-a-grab-spy-owner")]
@@ -113,13 +114,7 @@ public partial class SPlayerController
                 continue;
             }
 
-            GrabProbe probe = GrabGeometry(spy, target, myLoc, h);
-            if (probe == GrabProbe.Stop)
-            {
-                return false;
-            }
-
-            if (probe == GrabProbe.Clear)
+            if (GrabGeometry(spy, target, myLoc, h) == GrabProbe.Clear)
             {
                 AskServerToGrabPawn(target);
                 return true;
@@ -132,10 +127,10 @@ public partial class SPlayerController
     /// <summary>The outcome of the grab geometry for one merc.</summary>
     private enum GrabProbe
     {
-        /// <summary>The ground or height probe failed: the search ends.</summary>
-        Stop,
+        /// <summary>The ground or height probe failed.</summary>
+        NoGround,
 
-        /// <summary>The path to the grab spot is blocked: try the next merc.</summary>
+        /// <summary>The path to the grab spot is blocked.</summary>
         Blocked,
 
         /// <summary>The grab spot is reachable.</summary>
@@ -199,13 +194,13 @@ public partial class SPlayerController
         FVector down = g - new FVector(0f, 0f, ch + h);
         if (!world.LineCheck(out FCheckResult floor, spy, down, g, FVector.Zero, ETraceFlags.TRACE_World))
         {
-            return GrabProbe.Stop;
+            return GrabProbe.NoGround;
         }
 
         float diff = floor.Location.Z + ch - tl.Z;
         if (!(SvmMath.Abs(diff) < h) || !(SvmMath.Abs(myLoc.Z - tl.Z) < h))
         {
-            return GrabProbe.Stop;
+            return GrabProbe.NoGround;
         }
 
         var extent = new FVector(spy.CollisionRadius, spy.CollisionRadius, ch - (SvmMath.Abs(diff) / 2f + K.GrabExtentShrink));
@@ -236,7 +231,7 @@ public partial class SPlayerController
         return GrabGeometry(spy, target, at, height) switch
         {
             GrabProbe.Clear => "Grab available.",
-            GrabProbe.Stop => "Find level ground behind the mercenary.",
+            GrabProbe.NoGround => "Find level ground behind the mercenary.",
             _ => "The path to the grab position is blocked.",
         };
     }

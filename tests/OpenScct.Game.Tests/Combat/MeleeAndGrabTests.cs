@@ -2,6 +2,8 @@ using OpenScct.Core;
 using OpenScct.Core.Engine;
 using OpenScct.Game.Combat;
 using OpenScct.Game.SBase;
+using OpenScct.Game.Tests.Game;
+using OpenScct.Physics.Collision;
 using Xunit;
 
 namespace OpenScct.Game.Tests.Combat;
@@ -33,6 +35,23 @@ public sealed class MeleeAndGrabTests
         Assert.True(spyPc.CanGrabPawn(merc));
         merc.Rotation = new FRotator(0, 32768, 0);
         Assert.False(spyPc.CanGrabPawn(merc));
+    }
+
+    [Fact]
+    public void AMercOnAStepDoesNotShieldTheOneBesideHim()
+    {
+        var scene = new CombatScene();
+        (SPlayerController spyPc, SBasePawn spy) = scene.Player(true, new FVector(0f, 0f, 100f));
+        (_, SBasePawn raised) = scene.Player(false, new FVector(70f, 20f, 130f));
+        (SPlayerController levelPc, SBasePawn level) = scene.Player(false, new FVector(70f, -20f, 100f));
+        scene.Level.SetService<ICollisionWorld>(new FlatFloor(100f - spy.CollisionHeight));
+        raised.iLastWakeTime = level.iLastWakeTime = -100;
+        levelPc.TimeShockForGrab = -100;
+
+        Assert.True(spyPc.CanGrabPawn(raised));
+        Assert.True(spyPc.AskToGrabPawn());
+
+        Assert.Same(level, spy.m_AttackTarget);
     }
 
     [Fact]

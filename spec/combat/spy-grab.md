@@ -134,7 +134,7 @@ SA_EXIT_REPOS 326, SA_GRABBED_RELEASE_DROPTECH 327.
    - a world-only box trace (spy radius, radius, adjusted height) from MyLoc to G must be clear: then
      `AskServerToGrabPawn(T)` and return true.
    Note the loop stops at the first candidate that fails the ground probe or the height test (it does not try
-   further mercs).
+   further mercs). OpenSCCT goes on to the next merc, so one on a step does not shield another.
 4. `CanGrabPawn(T)` (global): `now - T.iLastWakeTime > 3.8`, distance (3D) < fGrabDistance, the merc is in front:
    `Normal(T2D - me2D) . Normal(vector(my Rotation)) > 0.75` (within 41.4 deg), and the facing test with the merc's
    yaw shifted by +iGrabAreaShift: `Normal(vector(T.Rotation + (0,iGrabAreaShift,0))) . Normal(vector(my Rotation)) > 0.5`.
