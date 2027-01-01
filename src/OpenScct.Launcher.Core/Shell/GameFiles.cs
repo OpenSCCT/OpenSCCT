@@ -29,7 +29,15 @@ internal sealed class GameFiles(ShellContext shell)
             p.Total > 0 ? p.Fraction : null) { Received = p.Received, Total = p.Total });
         });
         MapQueueResult? maps;
-        try { maps = await Task.Run(() => new GameFilesDownload(shell.Content, shell.Packs, shell.Queue).RunAsync(index, shell.Host.Http, progress, work.Token, again), work.Token); }
+        try
+        {
+            maps = await Task.Run(() =>
+            {
+                // The game can have been installed a moment ago, as a step of the same work.
+                SemVersion? game = shell.Store.Current();
+                return new GameFilesDownload(shell.Content, shell.Packs, shell.Queue).RunAsync(index, shell.Host.Http, progress, work.Token, again, m => MapListing.Needs(m, game) is null);
+            }, work.Token);
+        }
         finally { shell.MapProgress = null; }
         work.Token.ThrowIfCancellationRequested();
         // The game can start. What is left of the other maps waits on the Maps page.

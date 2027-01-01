@@ -8,7 +8,7 @@ using OpenScct.Launcher.Versioning;
 namespace OpenScct.Launcher.Shell;
 
 /// <summary>Installing, updating, opening and removing the Editor. It works with the game and its files, so those come first.</summary>
-internal sealed class EditorFlow(ShellContext shell, GameFlow game, GameFiles files) : ProductFlow(shell, LauncherProduct.Editor, CheckList.Editor)
+internal sealed class EditorFlow(ShellContext shell, GameFlow game, GameFiles files, Requests requests) : ProductFlow(shell, LauncherProduct.Editor, CheckList.Editor)
 {
     protected override SemVersion? Installed => Shell.Local.Editor?.Version;
 
@@ -32,6 +32,7 @@ internal sealed class EditorFlow(ShellContext shell, GameFlow game, GameFiles fi
     {
         bool first = Shell.Local.Editor is null;
         string? kept = null;
+        bool usedGame = false;
         WorkResult? result = await Shell.WorkAsync(LauncherProduct.Editor, first ? "The Editor is being installed." : "The Editor is being updated.",
             new WorkStatus("Checking for updates", string.Empty), async work =>
             {
@@ -40,11 +41,14 @@ internal sealed class EditorFlow(ShellContext shell, GameFlow game, GameFiles fi
                 if (force) await CloseAsync();
                 await EnsureClosedAsync();
                 kept = await InstallProgramAsync(work);
+                usedGame = work.UsesGame;
             }, usesGame: Shell.Local.EditorMissing is not null || first);
         if (Ended(result, first ? "The install" : "The update", Install, CloseIt(result)) && kept is not null)
             Shell.Notices.Show(Severity.Info, "The Editor was repaired. Its old folder is kept, with everything you saved in it.", new UiAction("Open folder", () => Shell.OpenFolder(kept)));
         if (result?.End == WorkEnd.Stopped && await Task.Run(() => Shell.Editor.UpdateInProgress))
             Shell.Notices.Show(Severity.Info, "The Editor’s updater is still finishing by itself. You can go on with the Editor when it is done.");
+        // A link that came meanwhile had to wait for the game, which this work set up.
+        if (usedGame) await requests.ContinueAsync(result?.End == WorkEnd.Done);
     }
 
     private async Task<string?> InstallProgramAsync(Work work)

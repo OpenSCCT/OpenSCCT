@@ -32,6 +32,8 @@ internal sealed class ShellContext : IDisposable
     private readonly IGameProcessProbe _games;
     private readonly SemaphoreSlim _switch = new(1, 1);
     private readonly Dictionary<LauncherProduct, long> _starting = [];
+    private readonly GitHubRateLimit _limit;
+    private readonly List<Action<LauncherSettings>> _unsaved = [];
     private volatile Content.ContentDownloadProgress? _mapProgress;
     private StartedProgram? _ps2;
     private int _reading;
@@ -52,8 +54,8 @@ internal sealed class ShellContext : IDisposable
         host.SetUpUpdates?.Invoke(Updates);
         Editor = new EditorService(Layout, host.Http, limit, host.Time);
         host.SetUpEditor?.Invoke(Editor);
-        Unreal = new UnrealService(Layout, host.Http, Settings.UnrealRepository, limit, host.Time);
-        host.SetUpUnreal?.Invoke(Unreal);
+        _limit = limit;
+        Unreal = OpenUnreal();
         Content = host.OpenContent?.Invoke(Layout) ?? new GodotSteamContent(Layout);
         Packs = host.OpenPacks?.Invoke(Layout, host.Http) ?? new ContentStore(Layout.Packs, host.Http);
         // Progress comes ten times a second and is shown in one place. A start or an end changes every button.
@@ -63,6 +65,13 @@ internal sealed class ShellContext : IDisposable
         _ps2 = StartedProgram.Read(Ps2File);
         Local = new LocalState();
         Apply(ReadLocal());
+    }
+
+    private UnrealService OpenUnreal()
+    {
+        var unreal = new UnrealService(Layout, Host.Http, Settings.UnrealRepository, _limit, Host.Time);
+        Host.SetUpUnreal?.Invoke(unreal);
+        return unreal;
     }
 
     private string Ps2File => Path.Combine(Layout.Root, "ps2-running.json");
@@ -76,7 +85,7 @@ internal sealed class ShellContext : IDisposable
     public VersionStore Store { get; }
     public UpdateService Updates { get; }
     public EditorService Editor { get; }
-    public UnrealService Unreal { get; }
+    public UnrealService Unreal { get; private set; }
     public GodotSteamContent Content { get; }
     public ContentStore Packs { get; }
     public WorkGate Gate { get; }
@@ -113,6 +122,9 @@ internal sealed class ShellContext : IDisposable
 
     /// <summary>Map downloads that step aside now go on after the next start, or not. Set once by the model.</summary>
     public Action<bool> KeepMapsGoing { get; set; } = _ => { };
+
+    /// <summary>Settings that were locked at the start are read now. Set once by the model.</summary>
+    public Action SettingsRead { get; set; } = () => { };
 
     /// <summary>Ends a download of the launcher itself, whose folder is about to go. Set once by the model.</summary>
     public Func<Task> StopSelfUpdate { get; set; } = () => Task.CompletedTask;
@@ -157,7 +169,11 @@ internal sealed class ShellContext : IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Write("The settings could not be saved", ex);
-            if (quiet) Settings = next;
+            if (quiet)
+            {
+                if (SettingsLocked) _unsaved.Add(edit);
+                Settings = next;
+            }
             else Notices.Show(Severity.Error, "Your change could not be saved. " + Problems.Text(ex));
             Invalidate(Part.Settings);
             return quiet;
@@ -168,14 +184,43 @@ internal sealed class ShellContext : IDisposable
         return true;
     }
 
-    /// <summary>The settings were locked when the launcher started. They are read as soon as that is possible. True when they were.</summary>
-    public bool ReadSettingsAgain()
+    /// <summary>Another program holds the settings, so what the player wants is not known yet. The standard ones stand in, and nothing is deleted because of them.</summary>
+    public bool SettingsLocked => Settings is { Unread: true, Damaged: false };
+
+    /// <summary>
+    /// The settings were locked when the launcher started. They are read as soon as that is possible, and everything that was
+    /// made from the standard ones is made again before the window sees any of it.
+    /// </summary>
+    public void ReadSettingsAgain()
     {
-        if (Settings is not { Unread: true, Damaged: false } || LauncherSettings.Load(Layout.Settings, wait: false) is not { Unread: false } read) return false;
+        if (!SettingsLocked || LauncherSettings.Load(Layout.Settings, wait: false) is not { } read || read is { Unread: true, Damaged: false }) return;
+        LauncherSettings before = Settings;
         Settings = read;
         Notices.Clear(SettingsNotice);
+        TellUnreadSettings();
+        if (_unsaved.Count > 0)
+        {
+            Action<LauncherSettings>[] edits = [.. _unsaved];
+            _unsaved.Clear();
+            Save(s => { foreach (Action<LauncherSettings> edit in edits) edit(s); }, quiet: true);
+        }
+
+        bool moved = read.UnrealRepository != before.UnrealRepository;
+        if (moved) Unreal = OpenUnreal();
+        if (moved || read.IncludePrereleases != before.IncludePrereleases) ForgetReleases();
+        // A look that is under way began with the standard settings.
+        _reading++;
+        Apply(ReadLocal());
+        SettingsRead();
         Invalidate(Part.All);
-        return true;
+    }
+
+    /// <summary>The last answers were for another choice. Without them nothing wrong is offered.</summary>
+    public void ForgetReleases()
+    {
+        (GameCheck, EditorCheck, UnrealCheck) = (null, null, null);
+        foreach (CheckList list in new[] { CheckList.Game, CheckList.Editor, CheckList.Unreal }) Checks.Forget(list);
+        Invalidate(Part.All);
     }
 
     public void TellUnreadSettings()
@@ -286,7 +331,7 @@ internal sealed class ShellContext : IDisposable
 
     /// <summary>Runs work through the gate, map downloads making room for it. Null when other work is on, which is then named.</summary>
     /// <param name="cause">What is going on, for the buttons that have to wait: "OpenSCCT is being updated."</param>
-    public async Task<WorkResult?> WorkAsync(LauncherProduct? owner, string cause, WorkStatus first, Func<Work, Task> body, bool usesGame = false, bool ofLauncher = false)
+    public async Task<WorkResult?> WorkAsync(LauncherProduct? owner, string cause, WorkStatus first, Func<Work, Task> body, bool usesGame = false, bool ofLauncher = false, bool removesGame = false)
     {
         if (Gate.Current is { CanPause: true })
         {
@@ -296,7 +341,7 @@ internal sealed class ShellContext : IDisposable
             finally { MakingRoom = false; }
         }
 
-        WorkResult? result = await Gate.RunAsync(new Work(Gate, owner, cause, first) { UsesGame = usesGame || owner == LauncherProduct.Game, OfLauncher = ofLauncher }, body, RefreshLocalAsync);
+        WorkResult? result = await Gate.RunAsync(new Work(Gate, owner, cause, first) { UsesGame = usesGame || owner == LauncherProduct.Game, OfLauncher = ofLauncher, RemovesGame = removesGame }, body, RefreshLocalAsync);
         if (result is null) Notices.Show(Severity.Info, Gate.Current!.Cause + " Try again when that is done.");
         else if (result is { End: WorkEnd.Failed, Problem: { } problem }) Log.Write(result.Last.Title, problem);
         return result;
@@ -371,6 +416,16 @@ internal sealed class ShellContext : IDisposable
         {
             Log.Write("A folder could not be opened", ex);
             Notices.Show(Severity.Warning, "The folder could not be opened.");
+        }
+    }
+
+    public void OpenFile(string file)
+    {
+        try { Platform.OpenFile(file); }
+        catch (Exception ex)
+        {
+            Log.Write("A file could not be opened", ex);
+            Notices.Show(Severity.Warning, "The file could not be opened. It is " + file);
         }
     }
 

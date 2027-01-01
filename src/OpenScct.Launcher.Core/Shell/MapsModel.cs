@@ -62,9 +62,25 @@ internal sealed class MapsModel
 
     // ---- the list --------------------------------------------------------------------------------------------------
 
-    public void SetFilter(MapFilter filter) { _filter = filter; _shell.Invalidate(Part.Maps); }
+    public void SetFilter(MapFilter filter) => Look(() => _filter = filter);
 
-    public void SetSearch(string text) { _search = text ?? string.Empty; _shell.Invalidate(Part.Maps); }
+    public void SetSearch(string text) => Look(() => _search = text ?? string.Empty);
+
+    /// <summary>The player looks for something else now, so the map of a link loses its mark.</summary>
+    private void Look(Action change)
+    {
+        change();
+        Unmark();
+        _shell.Invalidate(Part.Maps);
+    }
+
+    /// <summary>The map of a link was used, or its page was left.</summary>
+    public void Unmark()
+    {
+        if (_wanted is null) return;
+        _wanted = null;
+        _shell.Invalidate(Part.Maps);
+    }
 
     public MapsState State()
     {
@@ -101,11 +117,12 @@ internal sealed class MapsModel
 
     private static long SizeOf(MapListing map) => map.Map?.DownloadSize() ?? 0;
 
-    /// <summary>The newer game a map asks for, or null. Such a map is never downloaded: it would not start.</summary>
-    private SemVersion? Needs(MapListing map) => map.Map is { MinimumGame: { Length: > 0 } asked } && SemVersion.TryParse(asked, out SemVersion? minimum) && !(_shell.Local.Game >= minimum) ? minimum : null;
+    private SemVersion? Needs(MapListing map) => MapListing.Needs(map.Map, _shell.Local.Game);
 
     /// <summary>What "Download all" takes of some maps: what is not here, runs, and can be built on this PC.</summary>
-    private bool Missing(MapListing map) => map is { State: MapState.Available, Map: { } entry } && Needs(map) is null && (entry.SteamRecipe is null || _shell.Local.SteamSource is not null);
+    private bool Missing(MapListing map) => Missing(_shell.Local, map);
+
+    public static bool Missing(LocalState local, MapListing map) => map is { State: MapState.Available, Map: { } entry } && MapListing.Needs(entry, local.Game) is null && (entry.SteamRecipe is null || local.SteamSource is not null);
 
     private MapCard Card(MapListing map, MapQueueItem? queued)
     {
@@ -125,8 +142,9 @@ internal sealed class MapsModel
         if (needs is not null) more.Add(new UiAction("Update OpenSCCT", () => _shell.ShowPage(LauncherPage.Play)));
         if (map.Pack is not null && queued is null && map.State == MapState.UpdateAvailable) more.Add(new UiAction("Remove", () => Remove(map)));
         more.Add(new UiAction("Open on GitHub", () => _shell.OpenLink(ContentStore.WebUrl), Icon: ActionIcon.Link));
-        return new MapCard(map.Code, map.Title, status, state, state == MapCardState.Working ? Fraction() : 0, main, more) { Detail = Detail(map, queued?.Problem, needs) };
+        return new MapCard(map.Code, map.Title, status, state, state == MapCardState.Working ? Fraction() : 0, Use(main), more.ConvertAll(Use)) { Detail = Detail(map, queued?.Problem, needs) };
 
+        UiAction Use(UiAction action) => !map.Code.Equals(_wanted, StringComparison.OrdinalIgnoreCase) ? action : action with { Run = () => { Unmark(); action.Run(); } };
         UiAction Stop() => new(Wording.Cancel, () => _shell.Queue.Remove(map.Code), Icon: ActionIcon.Cancel);
     }
 
@@ -181,9 +199,9 @@ internal sealed class MapsModel
         if (!modes.Contains(_mode)) _mode = AnyMode;
         return
         [
-            new UiChoice("Collection", collections, Array.IndexOf(collections, _collection), i => { _collection = collections[i]; _shell.Invalidate(Part.Maps); }),
-            new UiChoice("Mode", modes, Array.IndexOf(modes, _mode), i => { _mode = modes[i]; _shell.Invalidate(Part.Maps); }),
-            new UiChoice("Order", Orders, _order, i => { _order = i; _shell.Invalidate(Part.Maps); }),
+            new UiChoice("Collection", collections, Array.IndexOf(collections, _collection), i => Look(() => _collection = collections[i])),
+            new UiChoice("Mode", modes, Array.IndexOf(modes, _mode), i => Look(() => _mode = modes[i])),
+            new UiChoice("Order", Orders, _order, i => Look(() => _order = i)),
         ];
     }
 
@@ -211,7 +229,8 @@ internal sealed class MapsModel
         if (_shell.Index is { Problem: { } partly }) return new UiMessage(Severity.Warning, partly);
         if (_shell.Index is null && !reading) return new UiMessage(Severity.Info, "The map list has not been loaded.", reload with { Text = "Load" });
         if (_paused && _shell.Running.UsesMaps) return new UiMessage(Severity.Info, _shell.Running.OnlyOthers ? Wording.OtherCopy + " Downloads go on after you close it." : "Downloads go on after you close the game.");
-        return shown.Count == 0 && all.Count > 0 ? new UiMessage(Severity.Info, _filter == MapFilter.Updates && _search.Length == 0 ? "All maps are up to date." : "No map matches.") : null;
+        return shown.Count == 0 && all.Count > 0 ? new UiMessage(Severity.Info, _filter == MapFilter.All || _search.Length > 0 ? "No map matches."
+            : all.All(m => m.Pack is null) ? "No maps are downloaded yet." : _filter == MapFilter.Updates ? "All maps are up to date." : "No map matches.") : null;
     }
 
     // ---- downloads -------------------------------------------------------------------------------------------------

@@ -51,7 +51,7 @@ public sealed class LauncherModel : ILauncher, IDisposable
         var steam = new SteamFolder(_shell);
         var files = new GameFiles(_shell);
         _game = new GameFlow(_shell, files, _requests);
-        _editor = new EditorFlow(_shell, _game, files);
+        _editor = new EditorFlow(_shell, _game, files, _requests);
         _unreal = new UnrealFlow(_shell, steam);
         _retail = new RetailFlow(_shell);
         _ps2 = new Ps2Flow(_shell);
@@ -62,14 +62,17 @@ public sealed class LauncherModel : ILauncher, IDisposable
         _shell.ShowNews = product => { SelectProduct(product); ShowPage(LauncherPage.News); };
         _shell.StopSelfUpdate = _self.StopAsync;
         (_requests.Play, _requests.Select, _requests.FindMap) = (_game.PlayAsync, SelectProduct, _maps.Find);
-        _selected = _shell.Settings.SelectedProduct switch
-        {
-            "Retail" => LauncherProduct.RetailPc,
-            { } name when Enum.TryParse(name, out LauncherProduct saved) && Enum.IsDefined(saved) => saved,
-            _ => LauncherProduct.Game,
-        };
+        _shell.SettingsRead = () => _selected = LastSelected();
+        _selected = LastSelected();
         _ready = true;
     }
+
+    private LauncherProduct LastSelected() => _shell.Settings.SelectedProduct switch
+    {
+        "Retail" => LauncherProduct.RetailPc,
+        { } name when Enum.TryParse(name, out LauncherProduct saved) && Enum.IsDefined(saved) => saved,
+        _ => LauncherProduct.Game,
+    };
 
     public event Action? Changed;
 
@@ -149,8 +152,7 @@ public sealed class LauncherModel : ILauncher, IDisposable
         _shell.Run(async () =>
         {
             await _shell.RefreshRunningAsync();
-            string? unfinished = await _shell.SwitchAsync(() => _shell.Updates.Start(_shell.Settings.IncludePrereleases));
-            if (unfinished is not null) _shell.Log.Write(unfinished);
+            await _game.TidyAsync();
             await _unreal.FinishPendingAsync();
             await _shell.RefreshLocalAsync();
             _timer = _shell.Time.CreateTimer(_ => _shell.Platform.Post(Tick), null, Second, Second);
@@ -163,6 +165,7 @@ public sealed class LauncherModel : ILauncher, IDisposable
     public void ShowPage(LauncherPage page)
     {
         _page = page;
+        if (page != LauncherPage.Maps) _maps.Unmark();
         if (page == LauncherPage.News) _news.Select(_selected);
         // The list is asked for here, so it is read even when the launcher does not check by itself.
         if (page == LauncherPage.Maps && _shell.Checks.IsDue(CheckList.Maps)) _ = _shell.Checks.ReadAsync(CheckList.Maps);
@@ -173,8 +176,8 @@ public sealed class LauncherModel : ILauncher, IDisposable
     {
         _selected = _shell.Shows(product) ? product : LauncherProduct.Game;
         string name = _selected == LauncherProduct.RetailPc ? "Retail" : _selected.ToString();
-        // A full or read-only disk is no reason to speak up here.
-        if (_shell.Settings.SelectedProduct != name) _shell.Save(s => s.SelectedProduct = name, quiet: true);
+        // A full or read-only disk is no reason to speak up here. What locked settings name is not known, so the choice counts in any case.
+        if (_shell.SettingsLocked || _shell.Settings.SelectedProduct != name) _shell.Save(s => s.SelectedProduct = name, quiet: true);
         Invalidate(0);
     }
 
@@ -218,6 +221,7 @@ public sealed class LauncherModel : ILauncher, IDisposable
         {
             _shell.ReadSettingsAgain();
             await _shell.RefreshRunningAsync();
+            await _game.TidyAsync();
             await _game.FinishPendingAsync();
             await _unreal.FinishPendingAsync();
             _maps.Continue();

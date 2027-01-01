@@ -137,7 +137,8 @@ internal abstract class ProductFlow(ShellContext shell, LauncherProduct product,
     /// <param name="may">Nothing else changes the product's files. Asked again when it is this one's turn.</param>
     protected async Task<bool> DropPreviewAsync(SemVersion pending, Func<bool, bool> discard, Func<bool> may, string notice)
     {
-        if (Shell.Settings.IncludePrereleases || _noPreview == pending) return false;
+        // Settings that could not be read say nothing about previews. The player had them on when this one was installed.
+        if (Shell.Settings.IncludePrereleases || Shell.Settings.Unread || _noPreview == pending) return false;
         try
         {
             bool? dropped = await Shell.SwitchAsync<bool?>(() => discard(false), may);

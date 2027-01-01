@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using OpenScct.Launcher.Versioning;
 
@@ -248,9 +249,38 @@ public sealed class VersionStore
     private static bool MissesFiles(string folder)
     {
         string record = Path.Combine(folder, FileRecord);
-        try { return File.Exists(record) && File.ReadLines(record).Any(f => f.Length > 0 && !File.Exists(Path.Combine(folder, f))); }
+        try { return File.Exists(record) ? File.ReadLines(record).Any(f => f.Length > 0 && !File.Exists(Path.Combine(folder, f))) : MissesListedFiles(folder); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
+
+    /// <summary>
+    /// .NET lists the assemblies of a published program in its .deps.json and refuses to start without one of them. That
+    /// list stands in for the record. Of the native files only those of the runtime itself count: the others serve debuggers
+    /// or single features.
+    /// </summary>
+    private static bool MissesListedFiles(string folder)
+    {
+        string? data = Directory.Exists(folder) ? Directory.EnumerateDirectories(folder, "data_OpenScctGame_*").FirstOrDefault() : null;
+        string? list = data is null ? null : Directory.EnumerateFiles(data, "*.deps.json").FirstOrDefault();
+        if (list is null) return false;
+        HashSet<string> there = Directory.EnumerateFiles(data!).Select(f => Path.GetFileName(f)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(list));
+            JsonElement root = document.RootElement;
+            return root.GetProperty("targets").GetProperty(root.GetProperty("runtimeTarget").GetProperty("name").GetString()!).EnumerateObject()
+                .SelectMany(library => Names(library.Value, "runtime").Concat(Names(library.Value, "native").Where(n => RuntimeFiles.Contains(Path.GetFileNameWithoutExtension(n)))))
+                .Any(name => !there.Contains(name));
+        }
+        // A list that makes no sense says nothing about the files.
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException or ArgumentNullException) { return false; }
+
+        // A published program has all of them in one folder, whatever path the package had.
+        static IEnumerable<string> Names(JsonElement library, string kind) =>
+            library.TryGetProperty(kind, out JsonElement files) ? files.EnumerateObject().Select(f => f.Name[(f.Name.LastIndexOf('/') + 1)..]) : [];
+    }
+
+    private static readonly string[] RuntimeFiles = ["coreclr", "clrjit", "hostfxr", "hostpolicy", "libcoreclr", "libclrjit", "libhostfxr", "libhostpolicy", "libSystem.Native"];
 
     /// <summary>
     /// Extracts a downloaded build into its own folder next to the others. The zip is unpacked into a staging

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenScct.Launcher.Versioning;
 using OpenScct.Maps;
 
 namespace OpenScct.Launcher.Content;
@@ -16,6 +17,10 @@ public sealed record MapListing(ContentMap? Map, InstalledContent? Pack, MapStat
 
     /// <summary>A map that is not one of the base maps, which come with the game files.</summary>
     public static bool IsExtra(string code) => !SteamVersusMaps.Contains(code);
+
+    /// <summary>The newer game a map asks for, or null. Such a map is never downloaded: it would not start.</summary>
+    public static SemVersion? Needs(ContentMap? map, SemVersion? game) =>
+        map is { MinimumGame: { Length: > 0 } asked } && SemVersion.TryParse(asked, out SemVersion? minimum) && !(game >= minimum) ? minimum : null;
 
     /// <summary>Every extra map, paired with what <paramref name="store"/> has of it. Without an index, only the downloaded ones.</summary>
     public static IReadOnlyList<MapListing> Read(ContentIndex? index, ContentStore store)

@@ -108,6 +108,7 @@ internal sealed class Requests(ShellContext shell)
         // A running game that did not take it has its own words.
         if (Joining is null || shell.Running.Game.Count > 0) return;
         shell.Notices.Reword(Key, _playing || shell.IsStarting(LauncherProduct.Game) ? "Joining the session from the website."
+            : shell.Gate.Current is { RemovesGame: true } ? "OpenSCCT is being removed. Install it again to join the session from the website."
             : shell.Gate.Current is { UsesGame: true } ? "You join the session when this is done."
             : shell.Local is { Game: null, GameDamaged: false } ? "Install OpenSCCT to join the session from the website."
             : shell.Local.IsReady(LauncherProduct.Game) ? "The session from the website waits. Choose Join when you are ready."

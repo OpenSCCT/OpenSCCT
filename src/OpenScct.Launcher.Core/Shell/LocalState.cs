@@ -95,7 +95,7 @@ internal sealed record LocalState
             SteamSource = (RetailGame.Inspect(settings.GodotSteamFolder) is null ? null : GodotSteamContent.FindSource(settings.GodotSteamFolder))
                 ?? (steam is null ? null : GodotSteamContent.FindSource(steam.Folder)),
             Retail = new RetailState(RetailGame.Base(profiles, steam), RetailGame.Campaign(profiles, steam), RetailGame.Selected(profiles, steam),
-                RetailGame.Inspect(profiles.ModFolder), profiles.ModFolder is null && settings.ShowRetail == true ? FindEnhanced() : null) { Steam = steam },
+                RetailGame.Inspect(profiles.ModFolder), profiles.ModFolder is null && settings.ShowRetail == true ? FindEnhanced(shell.Host.Desktop ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)) : null) { Steam = steam },
             Ps2 = Ps2Edition.Load(shell.Layout.Root),
             Maps = MapListing.Read(shell.Index, shell.Packs),
             EnhancedImport = Settings.EnhancedImportRequest.Pending(shell.GameUserData),
@@ -104,9 +104,8 @@ internal sealed record LocalState
     }
 
     /// <summary>The one Enhanced copy on the desktop. With several, the player chooses.</summary>
-    private static RetailInstallation? FindEnhanced()
+    private static RetailInstallation? FindEnhanced(string desktop)
     {
-        string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         if (!Directory.Exists(desktop)) return null;
         RetailInstallation[] found = Directory.EnumerateDirectories(desktop, "Enhanced SCCT Versus*").Select(RetailGame.Inspect)
             .OfType<RetailInstallation>().Where(g => g.HasReloaded).Take(2).ToArray();

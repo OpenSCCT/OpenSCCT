@@ -32,6 +32,9 @@ public sealed class LauncherHost
     /// <summary>The text of the third-party notices, or null to leave them out of Settings.</summary>
     public Func<string>? ThirdPartyNotices { get; init; }
 
+    /// <summary>Where a copy of Enhanced SCCT Versus is looked for. Null is the desktop of the player.</summary>
+    internal string? Desktop { get; init; }
+
     /// <summary>Whether a process is the Editor's live bridge, which does not hold map files open. Windows only.</summary>
     public Func<int, bool> IsLiveEditorBridge { get; init; } = _ => false;
 

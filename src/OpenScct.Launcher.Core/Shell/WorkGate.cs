@@ -50,6 +50,9 @@ internal sealed class Work
     /// <summary>It changes files that OpenSCCT itself runs from, whoever owns it.</summary>
     public bool UsesGame { get; set; }
 
+    /// <summary>It takes OpenSCCT off this PC, so nothing can be played after it.</summary>
+    public bool RemovesGame { get; init; }
+
     /// <summary>What is shown now. Changes on the UI thread only.</summary>
     public WorkStatus Status { get; private set; }
 
