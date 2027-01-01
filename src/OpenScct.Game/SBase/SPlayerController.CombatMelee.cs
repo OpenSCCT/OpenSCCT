@@ -299,13 +299,11 @@ public partial class SPlayerController
             !ReferenceEquals(victim.XLevel, XLevel) || victim.Controller is not SPlayerController ||
             call.DamageType != SDamageType.SDamage_Charged || call.Int1 != (int)iChargeDamage ||
             call.Int2 != 0 || call.Int3 != K.MeleeRefillable || GameReplicationInfo is { bAvlb_MERC_Charge: false } ||
-            !(FVector.Dist(victim.Location, attacker.Location) < K.ElbowServerReach))
+            !OwnerCallGuard.Met(attacker, victim, K.ElbowServerReach, -K.ElbowServerReach, K.ElbowServerReach) ||
+            !HasSeen(attacker, victim))
         {
             return;
         }
-
-        ICollisionWorld? world = TraceHitZones.CollisionOf(this);
-        if (world is not null && !world.FastTrace(victim.Location, attacker.Location)) return;
 
         _receivedOwnerChargeHit = true;
         // Resolve damage and momentum from the server's pawns, through the ordinary immunity/team/damage rules.

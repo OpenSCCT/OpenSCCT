@@ -257,18 +257,26 @@ public partial class SPlayerController
             return false;
         }
 
-        if (!me.HasBeenDownFor(K.OwnerDownGrace) && StateNode is not s_ElbowShooting)
+        if (!me.HasBeenDownFor(K.OwnerDownGrace) && StateNode is not s_ElbowShooting && HasSeen(me, victim))
         {
-            for (int i = 0; i < victim.RecentPlaceCount; i++)
-            {
-                if (OwnerCallGuard.Sees(me, victim.RecentPlace(i)))
-                {
-                    return true;
-                }
-            }
+            return true;
         }
 
         AnswerElbowRefused();
         return OwnerCallGuard.Refuse(this, OwnerCheck.Elbow);
+    }
+
+    /// <summary>True when nothing stood between the attacker and some place his victim was at in the last second.</summary>
+    private static bool HasSeen(SBasePawn me, SBasePawn victim)
+    {
+        for (int i = 0; i < victim.RecentPlaceCount; i++)
+        {
+            if (OwnerCallGuard.Sees(me, victim.RecentPlace(i)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
