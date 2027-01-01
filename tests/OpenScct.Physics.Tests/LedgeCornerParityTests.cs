@@ -229,4 +229,20 @@ public sealed class LedgeCornerParityTests
         Assert.True(((OpenScct.Physics.Movement.PhysicsDriver)server.XLevel.PhysicsDriver!).HeldOrLengthenedLedge(server, ref start, ref corner, 1.8f));
         Assert.False(((OpenScct.Physics.Movement.PhysicsDriver)server.XLevel.PhysicsDriver!).HeldOrLengthenedLedge(server, ref start, ref beyond, 1.8f));
     }
+
+    /// <summary>A pipe is in reach up to 46 aside and 16 in front of the arms.</summary>
+    [Theory]
+    [InlineData(40f, 0f, true)]
+    [InlineData(50f, 0f, false)]
+    [InlineData(0f, 20f, false)]
+    public void ASpyGoesFromALedgeToThePipeBesideHim(float aside, float ahead, bool takesIt)
+    {
+        GERecord ledge = GE(0, GEKind.LG, V(-400f, 0f, 224f), V(400f, 0f, 224f));
+        GERecord pipe = GE(1, GEKind.PIPE, V(aside, ahead - 2f, 0f), V(aside, ahead - 2f, 400f), V(aside, -10f, 0f));
+        Scene scene = Scene.Create(Floor().Build(), ges: [ledge, pipe]);
+        TestSBasePawn pawn = Hang(scene, ledge, 0f);
+        pawn.Acceleration = V(0.5f, 0f, 0f);
+        scene.Step(1);
+        Assert.Equal(takesIt ? 1 : 0, ((TestController)pawn.Controller!).TopPipes);
+    }
 }

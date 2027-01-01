@@ -209,7 +209,7 @@ back. The result is "the move fits" for a test, else the new bIsZipSpeed. CanUnZ
      (35, 35, H) 75 along the ledge (reversed for type 3), then 75 back along -n, both clear (0x2df). Then
      Controller.ChangeLedge(type, P1, P2) with the other ledge's points.
    - otherwise, an LG plus a PIPE where the LG is the current ledge: when the pipe zone point projects onto the
-     pipe within 46 forward, 2 vertically and 16 sideways: m_geoNormal = normalize(pipe side - pipe bottom),
+     pipe within 46 sideways, 2 vertically and 16 forward: m_geoNormal = normalize(pipe side - pipe bottom),
      ZipP = the pipe, Controller.TopPipe(0 for s >= 0, else 1) (ledge to pipe).
 9. Roll = 0; Velocity = (Location - start) / dt.
 

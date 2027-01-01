@@ -656,11 +656,20 @@ public static partial class K
         public const float RoundLedgeBendSpeed = 160f;
 
         /// <summary>Ledge to pipe: forward, vertical and side windows.</summary>
-        public const float LedgePipeForward = 46f;
+        [Provenance(ProvenanceKind.Decoded, "game 0x10ac9400: 46 along the pawn's right axis, 16 along its forward axis")]
+        public const float LedgePipeForward = 16f;
 
         public const float LedgePipeDz = 2f;
 
-        public const float LedgePipeSide = 16f;
+        [Provenance(ProvenanceKind.Decoded, "game 0x10ac9400: 46 along the pawn's right axis, 16 along its forward axis")]
+        public const float LedgePipeSide = 46f;
+
+        /// <summary>The same on maps for a round climber, whose pipes cross their ledges.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float RoundLedgePipeForward = 46f;
+
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float RoundLedgePipeSide = 16f;
 
         /// <summary>Ledge: hits with Normal.Z above this land, others are walls.</summary>
         public const float LedgeLandZ = 0.707f;

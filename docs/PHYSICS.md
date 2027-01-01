@@ -451,7 +451,7 @@ constants unless one carries its own.
 | tie order of GE candidates | list order instead of the k-d tree order |
 | the root-motion lock bit 2 as the value 2; root motion switches collision by the flags | wording of the spec |
 | StickyBlast(Base) while falling; a DropAttack ends the falling scan | as the spec reads; not stated |
-| pipe swap orientation, pipe junction dz reference, ledge-to-pipe windows, OrthoPipeH side | traversal open questions |
+| pipe swap orientation, pipe junction dz reference, OrthoPipeH side | traversal open questions |
 | CheckPipeFeet segments, TestTopLedge result 4 boxes, CheckBarrier height reference and start, CheckWallJump helpers, CheckGEForWallJump room boxes | ge-queries open questions 2 to 4 |
 | CheckLadderFeet flags of the 87.5 segments | not given |
 | rung dead band (speed below 2), CheckForLedges sidestep order | wording of the spec |

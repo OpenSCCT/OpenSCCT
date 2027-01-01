@@ -1276,8 +1276,7 @@ public sealed partial class PhysicsDriver
     [UcNative("APawn::physLedge", Exe = 0x10ac9400, Editor = 0x11204870)]
     [PortOf("eng:APawn::physLedge", Spec = "spec/native/physics-traversal.md#physledgedt-9")]
     [Provenance(ProvenanceKind.Decoded, "spec/native/physics-traversal.md physLedge rules 1 to 9; ANSWERS-physics 13")]
-    [Provenance(ProvenanceKind.Decoded, "game 0x10ac9400: the corner search uses the input as the player gave it, and compares the two GEs it finds with each other, not with the held line")]
-    [Provenance(ProvenanceKind.Estimated, "Ledge-to-pipe windows measured along the pawn axes from the pipe zone point to the pipe line")]
+    [Provenance(ProvenanceKind.Decoded, "game 0x10ac9400: the corner search uses the input as the player gave it, and compares the two GEs it finds with each other, not with the held line; to a pipe 46 aside and 16 forward")]
     public void physLedge(Pawn Pawn, float dt)
     {
         NotNull(Pawn);
@@ -1748,8 +1747,9 @@ public sealed partial class PhysicsDriver
         FVector off = onPipe - q2;
         float lowZ = SvmMath.Min(pipe.P0.Z, pipe.P1.Z) - K.Traversal.LedgePipeDz;
         float highZ = SvmMath.Max(pipe.P0.Z, pipe.P1.Z) + K.Traversal.LedgePipeDz;
-        if (SvmMath.Abs(off | fwd) <= K.Traversal.LedgePipeForward && onPipe.Z >= lowZ && onPipe.Z <= highZ &&
-            SvmMath.Abs(off | right) <= K.Traversal.LedgePipeSide)
+        (float forward, float side) = GEs.RoundClimber ? (K.Traversal.RoundLedgePipeForward, K.Traversal.RoundLedgePipeSide)
+            : (K.Traversal.LedgePipeForward, K.Traversal.LedgePipeSide);
+        if (SvmMath.Abs(off | fwd) <= forward && onPipe.Z >= lowZ && onPipe.Z <= highZ && SvmMath.Abs(off | right) <= side)
         {
             // OpenSCCT: after coming round a pipe, a round climber hangs close beside it. It is behind them then.
             if (GEs.RoundClimber && ((off | right) * s <= 0f || BehindTheLedge(onPipe))) return;
@@ -1761,7 +1761,7 @@ public sealed partial class PhysicsDriver
             pc.eventTopPipe(s < 0f);
 
             // Nobody takes the event while the pawn still arrives. Without its ledge it would fall.
-            if (GEs.RoundClimber && p.Physics == EPhysics.PHYS_Ledge && !p.bDeleteMe) (sb.m_geoNormal, sb.ZipP1, sb.ZipP2) = held;
+            if (p.Physics == EPhysics.PHYS_Ledge && !p.bDeleteMe) (sb.m_geoNormal, sb.ZipP1, sb.ZipP2) = held;
         }
 
         // A pipe on the far side of a free beam (BLKG1 GE210). The beam would pin the climber to it, so go past it.
