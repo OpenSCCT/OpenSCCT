@@ -331,7 +331,7 @@ internal sealed class ShellContext : IDisposable
 
     /// <summary>Runs work through the gate, map downloads making room for it. Null when other work is on, which is then named.</summary>
     /// <param name="cause">What is going on, for the buttons that have to wait: "OpenSCCT is being updated."</param>
-    public async Task<WorkResult?> WorkAsync(LauncherProduct? owner, string cause, WorkStatus first, Func<Work, Task> body, bool usesGame = false, bool ofLauncher = false)
+    public async Task<WorkResult?> WorkAsync(LauncherProduct? owner, string cause, WorkStatus first, Func<Work, Task> body, bool usesGame = false, bool ofLauncher = false, bool removesGame = false)
     {
         if (Gate.Current is { CanPause: true })
         {
@@ -341,7 +341,7 @@ internal sealed class ShellContext : IDisposable
             finally { MakingRoom = false; }
         }
 
-        WorkResult? result = await Gate.RunAsync(new Work(Gate, owner, cause, first) { UsesGame = usesGame || owner == LauncherProduct.Game, OfLauncher = ofLauncher }, body, RefreshLocalAsync);
+        WorkResult? result = await Gate.RunAsync(new Work(Gate, owner, cause, first) { UsesGame = usesGame || owner == LauncherProduct.Game, OfLauncher = ofLauncher, RemovesGame = removesGame }, body, RefreshLocalAsync);
         if (result is null) Notices.Show(Severity.Info, Gate.Current!.Cause + " Try again when that is done.");
         else if (result is { End: WorkEnd.Failed, Problem: { } problem }) Log.Write(result.Last.Title, problem);
         return result;

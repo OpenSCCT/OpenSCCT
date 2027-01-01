@@ -51,7 +51,7 @@ public sealed class LauncherModel : ILauncher, IDisposable
         var steam = new SteamFolder(_shell);
         var files = new GameFiles(_shell);
         _game = new GameFlow(_shell, files, _requests);
-        _editor = new EditorFlow(_shell, _game, files);
+        _editor = new EditorFlow(_shell, _game, files, _requests);
         _unreal = new UnrealFlow(_shell, steam);
         _retail = new RetailFlow(_shell);
         _ps2 = new Ps2Flow(_shell);

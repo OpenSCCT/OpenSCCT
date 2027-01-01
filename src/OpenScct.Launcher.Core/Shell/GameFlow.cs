@@ -295,7 +295,7 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
                 Shell.Log.Write("Not removed: " + string.Join(", ", left));
                 throw new ShellException("Some files are in use and were kept. Close programs that may use them, then remove the game again.");
             }
-        });
+        }, removesGame: true);
         if (result is null) return;
         (Failure, _size) = (null, null);
         if (result.End == WorkEnd.Done) Shell.Notices.Show(Severity.Info, "OpenSCCT was removed.");
@@ -333,6 +333,7 @@ internal sealed class GameFlow(ShellContext shell, GameFiles files, Requests req
             Shell.Notices.Show(Severity.Info, $"OpenSCCT {Shell.Local.Game} is in use now.");
         }
         else if (result?.Problem is { } problem) Shell.Notices.Show(Severity.Warning, Problems.Text(problem));
+        await requests.ContinueAsync(result?.End == WorkEnd.Done);
     });
 
     /// <summary>Settings: the files once more, or from the Steam copy.</summary>

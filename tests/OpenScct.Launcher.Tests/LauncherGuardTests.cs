@@ -760,6 +760,49 @@ public sealed class LauncherGuardTests
     }
 
     [Fact]
+    public void ALinkDuringTheSetupOfTheEditorStartsTheGameAfterIt()
+    {
+        using var shell = new ShellFixture();
+        shell.Release("0.8.188");
+        shell.Start();
+        shell.Until(() => shell.Checked(CheckList.Editor));
+        TaskCompletionSource go = ShellFixture.Hold(shell, "example.test");
+        shell.Press("Install", LauncherProduct.Editor);
+        shell.Until(() => shell.Blade(LauncherProduct.Editor).Work?.Title == "Downloading game files");
+
+        shell.Model.Open(new LauncherRequest(LauncherRequestKind.Join, Session));
+        shell.Until(() => shell.State.Notice?.Text == "You join the session when this is done.");
+        go.SetResult();
+        shell.Until(() => shell.Blade(LauncherProduct.Editor).Work is null && shell.Programs.Started.Count > 0);
+
+        Assert.Contains(Session, string.Join(" ", shell.Programs.Started.Single().ArgumentList.Append(shell.Programs.Started.Single().Arguments)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ALinkDuringTheRemovalOfTheGameDoesNotPromiseToJoin()
+    {
+        using ShellFixture shell = ShellFixture.Playable();
+        shell.Start();
+        using var go = new ManualResetEventSlim();
+        bool asked = false;
+        Row(shell, "Remove the game");
+        shell.Until(() => shell.State.Question is not null);
+        shell.EditorAsked = () => { asked = true; go.Wait(TimeSpan.FromSeconds(30)); };
+        shell.Answer("Remove the game");
+        shell.Until(() => asked);
+
+        shell.Model.Open(new LauncherRequest(LauncherRequestKind.Join, Session));
+        shell.Until(() => shell.Model.State.Notice is not null);
+        shell.Ui.Quiet(0);
+        Assert.Equal("OpenSCCT is being removed. Install it again to join the session from the website.", shell.State.Notice!.Text);
+        go.Set();
+        shell.Until(() => shell.Blade().Work is null && shell.State.Notice?.Text == "OpenSCCT was removed.");
+        shell.Press(shell.State.Notice!.Dismiss);
+        shell.Until(() => shell.State.Notice?.Text == "Install OpenSCCT to join the session from the website.");
+        Assert.Empty(shell.Programs.Started);
+    }
+
+    [Fact]
     public void AMapThatComesWithTheGameFilesShowsItsProgress()
     {
         using var shell = new ShellFixture();
