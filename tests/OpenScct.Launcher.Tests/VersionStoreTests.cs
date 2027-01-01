@@ -339,6 +339,82 @@ public sealed class VersionStoreTests
         Assert.True(store.IsDamaged(version));
     }
 
+    /// <summary>A build as an older launcher leaves it: without a record of its files. The list beside its program is a real one, shortened.</summary>
+    private static (VersionStore Store, SemVersion Version, string Data) OldInstall(TempDir dir, string? list = null)
+    {
+        var store = new VersionStore(new LauncherLayout(dir.Combine("root"), LauncherPlatform.WindowsX64));
+        SemVersion version = SemVersion.Parse("0.2.0");
+        string staging = store.NewStagingDir(version), data = Path.Combine(staging, "data_OpenScctGame_windows_x86_64");
+        Directory.CreateDirectory(data);
+        foreach (string file in new[] { "OpenSCCT.exe", "OpenSCCT.pck", "openscct-build.json" }) File.WriteAllText(Path.Combine(staging, file), "x");
+        foreach (string file in new[] { "OpenScct.Game.dll", "OpenScctGame.dll", "GodotSharp.dll", "System.Private.CoreLib.dll", "coreclr.dll", "createdump.exe", "mscordaccore_amd64_amd64_11.0.126.57004.dll" })
+            File.WriteAllText(Path.Combine(data, file), "x");
+        File.WriteAllText(Path.Combine(data, "OpenScctGame.deps.json"), list ?? """
+            {
+              "runtimeTarget": { "name": ".NETCoreApp,Version=v11.0/win-x64", "signature": "" },
+              "targets": {
+                ".NETCoreApp,Version=v11.0": { "Elsewhere/1.0.0": { "runtime": { "lib/net11.0/Elsewhere.dll": {} } } },
+                ".NETCoreApp,Version=v11.0/win-x64": {
+                  "OpenScctGame/0.2.0": { "dependencies": { "GodotSharp": "4.7.2" }, "runtime": { "OpenScctGame.dll": {} } },
+                  "runtimepack.Microsoft.NETCore.App.Runtime.win-x64/11.0.1": {
+                    "runtime": { "System.Private.CoreLib.dll": { "assemblyVersion": "11.0.0.0" } },
+                    "native": { "coreclr.dll": {}, "createdump.exe": {}, "mscordaccore_amd64_amd64_11.0.126.57004.dll": {} }
+                  },
+                  "GodotSharp/4.7.2": { "runtime": { "lib/net8.0/GodotSharp.dll": {} }, "resources": { "lib/net8.0/de/GodotSharp.resources.dll": { "locale": "de" } } },
+                  "OpenScct.Game/0.2.0": { "runtime": { "OpenScct.Game.dll": {} } }
+                }
+              }
+            }
+            """);
+        store.CommitStaging(staging, version);
+        store.Activate(version);
+        string folder = store.DirOf(version);
+        File.Delete(Path.Combine(folder, ".openscct-files"));
+        return (store, version, Path.Combine(folder, "data_OpenScctGame_windows_x86_64"));
+    }
+
+    [Theory]
+    [InlineData("GodotSharp.dll")]
+    [InlineData("OpenScctGame.dll")]
+    [InlineData("System.Private.CoreLib.dll")]
+    [InlineData("coreclr.dll")]
+    public void AnInstallOfAnOlderLauncherIsCheckedByTheListOfTheBuild(string lost)
+    {
+        using var dir = new TempDir();
+        (VersionStore store, SemVersion version, string data) = OldInstall(dir);
+        Assert.False(store.IsDamaged(version));
+
+        File.Delete(Path.Combine(data, lost));
+        Assert.True(store.IsDamaged(version));
+    }
+
+    [Theory]
+    [InlineData("createdump.exe")]
+    [InlineData("mscordaccore_amd64_amd64_11.0.126.57004.dll")]
+    public void AFileTheGameStartsWithoutIsNoDamage(string lost)
+    {
+        using var dir = new TempDir();
+        (VersionStore store, SemVersion version, string data) = OldInstall(dir);
+        File.Delete(Path.Combine(data, lost));
+        // The letters of a name count for nothing.
+        File.Move(Path.Combine(data, "GodotSharp.dll"), Path.Combine(data, "x"));
+        File.Move(Path.Combine(data, "x"), Path.Combine(data, "godotsharp.DLL"));
+        Assert.False(store.IsDamaged(version));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("[]")]
+    [InlineData("{ \"targets\": 3 }")]
+    [InlineData("{ \"runtimeTarget\": { \"name\": \"other\" }, \"targets\": { \"one\": {} } }")]
+    [InlineData("{ \"runtimeTarget\": { \"name\": \"one\" }, \"targets\": { \"one\": { \"a\": { \"runtime\": [] }, \"b\": 1 } } }")]
+    public void AListOfTheBuildThatMakesNoSenseIsNoDamage(string list)
+    {
+        using var dir = new TempDir();
+        (VersionStore store, SemVersion version, _) = OldInstall(dir, list);
+        Assert.False(store.IsDamaged(version));
+    }
+
     [Fact]
     public void VersionDirOfMapsAnExeToItsFolder()
     {
