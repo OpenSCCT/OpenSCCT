@@ -633,6 +633,10 @@ public static partial class K
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
         public const float RoundLedgeBlockedEnd = 48f;
 
+        /// <summary>How far behind the edge of a ledge a pipe counts as being on the ledge's other side.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float LedgePipeBehind = 2f;
+
         /// <summary>The speed round a bend between two ledges, twice the shimmy's.</summary>
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
         public const float RoundLedgeBendSpeed = 160f;

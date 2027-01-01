@@ -1450,7 +1450,8 @@ public sealed partial class PhysicsDriver
         float stop = K.Traversal.LedgeEndStop;
         if (e1 >= e0)
         {
-            if (e1 == e0 && e1 < stop)
+            // Past the end, the way "away from the end" leads off the ledge. IntoLedge draws him in there.
+            if (e1 == e0 && e1 < stop && into.IsZero())
             {
                 FVector nearEnd = NearerEnd(c, sb.ZipP1, sb.ZipP2);
                 FVector away = (c - nearEnd).SafeNormal();
@@ -1749,15 +1750,24 @@ public sealed partial class PhysicsDriver
             SvmMath.Abs(off | right) <= K.Traversal.LedgePipeSide)
         {
             // OpenSCCT: a round climber who has just come round a pipe hangs close beside it. It is behind him then.
-            if (GEs.RoundClimber && (off | right) * s <= 0f) return;
+            if (GEs.RoundClimber && ((off | right) * s <= 0f || BehindTheLedge(onPipe))) return;
             (FVector, FVector, FVector) held = (sb.m_geoNormal, sb.ZipP1, sb.ZipP2);
-            sb.m_geoNormal = (pipe.Points[2] - pipe.P0).SafeNormal();
+            // A round climber comes to the pipe on the ledge's side, which need not be the one the map names.
+            sb.m_geoNormal = GEs.RoundClimber ? n : (pipe.Points[2] - pipe.P0).SafeNormal();
             sb.ZipP1 = pipe.P0;
             sb.ZipP2 = pipe.P1;
             pc.eventTopPipe(s < 0f);
 
             // While he still arrives nobody takes the event. Without his ledge he would fall.
             if (GEs.RoundClimber && p.Physics == EPhysics.PHYS_Ledge && !p.bDeleteMe) (sb.m_geoNormal, sb.ZipP1, sb.ZipP2) = held;
+        }
+
+        // A pipe on the far side of a free beam (BLKG1 GE210). The beam would pin him to it. He goes on past it.
+        bool BehindTheLedge(FVector at)
+        {
+            FVector way = right * s;
+            float left = SvmMath.Max((sb.ZipP1 - at) | way, (sb.ZipP2 - at) | way);
+            return ((sb.ZipP1 - at) | n) > K.Traversal.LedgePipeBehind && left > K.Traversal.LedgeEndStop;
         }
     }
 
