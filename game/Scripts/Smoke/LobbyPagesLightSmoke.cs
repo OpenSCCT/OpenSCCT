@@ -17,7 +17,7 @@ namespace OpenScctGame.Smoke;
 /// <c>--svm-smoke=lobby-pages-light</c>: the light Match rules and Loadout pages (docs/MENUS.md) from 800 x 600 to 4K:
 /// fit, keys, the rules draft, the guest's view, and editing a loadout. Saves every page with SVM_PLAY_SHOTS.
 /// </summary>
-public sealed class LobbyPagesLightSmoke : SmokeTest
+public sealed class LobbyPagesLightSmoke : LightPageSmoke
 {
     public const string TestName = "lobby-pages-light";
 
@@ -28,14 +28,13 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
 
     private static readonly string[] States = ["rules", "more", "guest", "spy", "merc", "weapons", "briefing", "map"];
 
-    private readonly List<string> _problems = [];
     private LoadoutSettings _loadout = null!;
     private FixtureLobby _lobby = null!;
     private MapCatalog _maps = null!;
     private string _map = string.Empty, _other = string.Empty;
     private InGameMenu? _menu;
     private (Vector2I Size, string Map, bool Spy)[] _briefings = [];
-    private int _state, _size, _frames, _stage, _applied;
+    private int _state, _size, _applied;
 
     public override string Name => TestName;
 
@@ -84,31 +83,11 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
         }
     }
 
-    private SmokeResult Go(int stage)
-    {
-        _stage = stage;
-        _frames = 0;
-        return SmokeResult.Running;
-    }
-
     private SmokeResult Finish(string? failure = null)
     {
         SettingsStore.Current.Loadout = _loadout;
         if (failure is not null) _problems.Add(failure);
-        return _problems.Count == 0
-            ? SmokeResult.Pass($"{States.Length} pages at {Sizes.Length} window sizes, a live resize, the rules' draft, a guest, both loadouts and the one in a round, {_briefings.Length} briefings, and the strategic map in a round")
-            : SmokeResult.Fail(string.Join("; ", _problems.Take(14)));
-    }
-
-    private static void Resize(SceneTree tree, Vector2I size)
-    {
-        if (DisplayServer.GetName() != "headless")
-        {
-            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-            DisplayServer.WindowSetSize(size);
-        }
-
-        tree.Root.Size = size;
+        return Verdict($"{States.Length} pages at {Sizes.Length} window sizes, a live resize, the rules' draft, a guest, both loadouts and the one in a round, {_briefings.Length} briefings, and the strategic map in a round");
     }
 
     private LobbyRoomScreen Open(SceneTree tree, string state, Vector2I size)
@@ -587,31 +566,9 @@ public sealed class LobbyPagesLightSmoke : SmokeTest
 
     private static LightGearCard? FocusCard(SceneTree tree) => tree.Root.GuiGetFocusOwner() as LightGearCard;
 
-    private static string Focus(SceneTree tree) => tree.Root.GuiGetFocusOwner()?.Name.ToString() ?? "nothing";
-
     private static string LabelText(Node page, string name) => ((Label)page.FindChild(name, true, false)).Text;
 
     private static string ButtonText(Node page, string name) => ((Button)page.FindChild(name, true, false)).Text;
 
-    private static bool Shown(Node page, string name) => page.FindChildren(name, nameof(Control), true, false).OfType<Control>().Any(c => c.IsVisibleInTree());
-
     private static void Pressed(Node page, string name) => ((Button)page.FindChild(name, true, false)).EmitSignal(BaseButton.SignalName.Pressed);
-
-    private static int Lit(Node page) => page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>()
-        .Count(b => b.IsVisibleInTree() && b.GetThemeStylebox("normal") is StyleBoxFlat box && box.BgColor == UiLight.Paper) +
-        page.FindChildren("*", nameof(LineEdit), true, false).OfType<LineEdit>().Count(f => f.IsVisibleInTree() && f.HasFocus());
-
-    private static void Press(SceneTree tree, Key key)
-    {
-        foreach (bool down in new[] { true, false })
-        {
-            using var e = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down };
-            tree.Root.PushInput(e);
-        }
-    }
-
-    private void Expect(bool holds, string problem)
-    {
-        if (!holds) _problems.Add(problem);
-    }
 }

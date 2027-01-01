@@ -20,7 +20,7 @@ namespace OpenScctGame.Smoke;
 /// <c>--svm-smoke=gadgets</c>: uses every default gadget of both sides on SteeE through the player's keys
 /// (docs/GADGETS.md). Each step checks the server, the client and, with the UI content, the gadget's HUD view.
 /// </summary>
-public sealed class GadgetsSmoke : SmokeTest
+public sealed class GadgetsSmoke() : PlayLegSmoke(["spy", "merc"])
 {
     public const string TestName = "gadgets";
 
@@ -30,63 +30,12 @@ public sealed class GadgetsSmoke : SmokeTest
     public static readonly string[] MercKit = ["SGadFragGrenade", "SGadMultiMinesLauncher", "SGadCamNetwork", "SGadGasMask"];
 
     private const int TicksPerFrame = 8;
-    private const int TeardownFrames = 4;
     private const int LegTimeoutTicks = 12000;
-
-    private readonly List<string> _report = new();
-    private int _leg;
-    private Leg? _current;
-    private int _teardown = -1;
-    private SmokeResult? _final;
 
     public override string Name => TestName;
 
-    public override SmokeResult Step(SmokeContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        if (_teardown >= 0)
-        {
-            if (++_teardown < TeardownFrames)
-            {
-                return SmokeResult.Running;
-            }
-
-            _teardown = -1;
-            if (_final is { } done)
-            {
-                return done;
-            }
-        }
-
-        if (_current is null)
-        {
-            _current = _leg == 0 ? SpyLeg(context) : MercLeg(context);
-            return SmokeResult.Running;
-        }
-
-        SmokeResult? result = _current.Step(context);
-        if (result is null)
-        {
-            return SmokeResult.Running;
-        }
-
-        _current.Dispose();
-        _current = null;
-        _teardown = 0;
-        if (result.Value.State == SmokeState.Failed)
-        {
-            _final = SmokeResult.Fail($"{(_leg == 0 ? "spy" : "merc")}: {result.Value.Detail} | done: {string.Join("; ", _report)}");
-            return SmokeResult.Running;
-        }
-
-        _report.Add(result.Value.Detail);
-        if (++_leg >= 2)
-        {
-            _final = SmokeResult.Pass(string.Join(" || ", _report));
-        }
-
-        return SmokeResult.Running;
-    }
+    private protected override IPlayLeg Begin(SmokeContext context, string leg) =>
+        leg == "merc" ? MercLeg(context) : SpyLeg(context);
 
     // ---- the spy ----------------------------------------------------------------------------------------------
 
@@ -347,7 +296,7 @@ public sealed class GadgetsSmoke : SmokeTest
     private static readonly Dictionary<Type, bool> Seen = new();
 
     /// <summary>One play of SteeE on one side, with its scripted steps.</summary>
-    private sealed class Leg : IDisposable
+    private sealed class Leg : IPlayLeg
     {
         private readonly List<(string Name, int Timeout, Action<StepState>? Act, Func<StepState, string?> Done)> _steps = new();
         private readonly List<string> _results = new();
@@ -535,50 +484,7 @@ public sealed class GadgetsSmoke : SmokeTest
             }
         }
 
-        /// <summary>The nearest wall in 16 directions and the spot <see cref="_standoff"/> uu before it.</summary>
-        private (FVector Spot, FVector Face)? Wall(SPlayerController pc)
-        {
-            if (_wall is { } known)
-            {
-                return known;
-            }
-
-            if (pc.Pawn is not SBasePawn pawn)
-            {
-                return null;
-            }
-
-            float best = float.MaxValue;
-            for (int k = 0; k < 16; k++)
-            {
-                FVector dir = new FRotator(0, k * 4096, 0).Vector();
-                FVector start = pawn.Location;
-                if (!GadgetWorld.Line(pawn, start + dir * 1500f, start, ETraceFlags.TRACE_World, out FCheckResult hit) ||
-                    MathF.Abs(hit.Normal.Z) > 0.3f)
-                {
-                    continue;
-                }
-
-                // The same wall at eye height (the mine and sticky cam traces start there), facing the pawn.
-                FVector eye = start + new FVector(0f, 0f, pawn.EyeHeight);
-                if (!GadgetWorld.Line(pawn, eye + dir * 1500f, eye, SGadMultiMinesLauncher.PlaceTraceFlags, out FCheckResult high) ||
-                    MathF.Abs(high.Normal.Z) > 0.3f || MathF.Abs(FVector.Dist(high.Location, eye) - FVector.Dist(hit.Location, start)) > 8f)
-                {
-                    continue;
-                }
-
-                float d = FVector.Dist(hit.Location, start);
-                if (d > _standoff + 60f && d < best)
-                {
-                    best = d;
-                    FVector spot = hit.Location - dir * _standoff;
-                    spot.Z = start.Z;
-                    _wall = (spot, hit.Location);
-                }
-            }
-
-            return _wall;
-        }
+        private (FVector Spot, FVector Face)? Wall(SPlayerController pc) => _wall ??= pc.Pawn is SBasePawn pawn ? PlayLegs.Wall(pawn, _standoff) : null;
 
         public void Dispose()
         {

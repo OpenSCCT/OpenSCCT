@@ -1,4 +1,5 @@
 using Godot;
+using OpenScctGame.UI;
 
 namespace OpenScctGame.Smoke;
 
@@ -38,4 +39,10 @@ public abstract class SmokeTest
     public abstract string Name { get; }
 
     public abstract SmokeResult Step(SmokeContext context);
+
+    /// <summary>Saves the window's frame under that name when <c>SVM_PLAY_SHOTS</c> names a folder (windowed runs only).</summary>
+    internal static void Picture(Node? node, string name)
+    {
+        if (node is not null) MenuPage.Shot(node, string.Concat(name.Split(System.IO.Path.GetInvalidFileNameChars())).Replace(' ', '_'));
+    }
 }

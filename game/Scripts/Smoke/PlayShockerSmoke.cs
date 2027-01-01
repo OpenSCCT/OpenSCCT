@@ -916,19 +916,7 @@ public sealed class PlayShockerSmoke : SmokeTest
         $"energy={(Pawn as SPawnAttaque)?.EnergyLevel:F0} muzzle={Pistol?.MuzzleCount} taps={(_memo as ShotMemo)?.Taps} canFire={PC?.CheckIfCanFire()} marks={Marks} fxSparks={FxSparks} bot={Bot?.Location} botSparks={ClientSparks(Bot)} drawnSparks={Drawn(GroupShockSparks)} " +
         $"server={_server.Snapshot()} missing=[{string.Join(",", _keys?.Missing ?? [])}]");
 
-    private void Shot(string step)
-    {
-        string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");
-        if (string.IsNullOrWhiteSpace(folder) || DisplayServer.GetName() == "headless" || _root is null)
-        {
-            return;
-        }
-
-        System.IO.Directory.CreateDirectory(folder);
-        Image image = _root.GetViewport().GetTexture().GetImage();
-        string safe = string.Concat(step.Split(System.IO.Path.GetInvalidFileNameChars())).Replace(' ', '_');
-        image.SavePng(System.IO.Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{TestName}-{_shots++:D2}-{safe}.png")));
-    }
+    private void Shot(string step) => Picture(_root, $"{TestName}-{_shots++:D2}-{step}");
 
     // ---- the server's thread ------------------------------------------------------------------------------------
 

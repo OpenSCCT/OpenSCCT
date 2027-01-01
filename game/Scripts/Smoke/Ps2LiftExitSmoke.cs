@@ -108,7 +108,7 @@ public sealed class Ps2LiftExitSmoke : SmokeTest
                 FVector.Dist(owner.Location, _using!.Location) < 1;
             if (pc.IsInState("s_MenuInteraction") && selected)
             {
-                _keys.Release("bUsing"); Save(context, ReferenceEquals(_using, _panel) ? "lift-hack-selected.png" : "lift-go-up-selected.png");
+                _keys.Release("bUsing"); Picture(context.Tree.Root, ReferenceEquals(_using, _panel) ? "lift-hack-selected" : "lift-go-up-selected");
                 Next(ReferenceEquals(_using, _panel) ? 3 : 4, context);
             }
             else if (pc.IsInState("s_MenuInteraction") && _frames % 15 == 0) _keys.Tap("BT_Down");
@@ -119,7 +119,7 @@ public sealed class Ps2LiftExitSmoke : SmokeTest
             if (_call!.InteractionObj is { } callEntry && (byte)callEntry.UsableBy == 1)
             {
                 GD.Print($"PS2_WORLD_HACK normal input completed; call permission={_call.InteractionObj.UsableBy}; states={string.Join(',',_states)}");
-                Save(context, "lift-hack-completed.png"); _standingExitRequested = false; Next(31, context);
+                Picture(context.Tree.Root, "lift-hack-completed"); _standingExitRequested = false; Next(31, context);
             }
             else if (elapsed > 25) return SmokeResult.Fail("Normal panel hack did not enable the source lift switches");
         }
@@ -141,7 +141,7 @@ public sealed class Ps2LiftExitSmoke : SmokeTest
         else if (_phase == 5)
         {
             Camera(_lift!.Location + new FVector(0, 0, -80), _lift.Location + new FVector(-120, 200, 120));
-            if (!_travelShot && _lift.Location.Z > _startZ + 100) { Save(context, "lift-rising.png"); _travelShot = true; }
+            if (!_travelShot && _lift.Location.Z > _startZ + 100) { Picture(context.Tree.Root, "lift-rising"); _travelShot = true; }
             var copy = Replica(_lift);
             bool doorsReady = Group(_lift).All(m => m.KeyNum == 3 && m.PrevKeyNum == 3);
             if (_lift.KeyNum == 3 && _lift.PrevKeyNum == 3 && copy is { KeyNum: 3, PrevKeyNum: 3 } && doorsReady && elapsed > 3)
@@ -149,7 +149,7 @@ public sealed class Ps2LiftExitSmoke : SmokeTest
                 Require(MathF.Abs(host.Location.Z - (_lift.Location.Z - 240 + host.CollisionHeight)) < 12,
                     "Authority pawn did not ride the lift: " + host.Location);
                 Require(MathF.Abs(host.Location.Z - pawn.Location.Z) < 8, "Client/authority rider heights differ");
-                Save(context, "lift-upper-doors-open.png");
+                Picture(context.Tree.Root, "lift-upper-doors-open");
                 GD.Print($"PS2_WORLD_PASS lift={_lift.Tag} key3; upper doors open; host={host.Location}; client={pawn.Location}; bases={host.Base?.ActorId}/{pawn.Base?.ActorId}");
                 Next(6, context);
             }
@@ -166,7 +166,7 @@ public sealed class Ps2LiftExitSmoke : SmokeTest
             bool ownerOut = a ? pawn.Location.Y < _lift!.BasePos.Y - 200 : pawn.Location.X > _lift!.BasePos.X + 208;
             if (hostOut && ownerOut)
             {
-                _keys.Release("BT_Up"); Save(context, "lift-walked-out-upper-floor.png");
+                _keys.Release("BT_Up"); Picture(context.Tree.Root, "lift-walked-out-upper-floor");
                 GD.Print($"PS2_WORLD_PASS normal upper-floor walkout host={host.Location}, client={pawn.Location}, bases={host.Base?.ActorId}/{pawn.Base?.ActorId}"); Finish();
             }
             else if (elapsed > 12) return SmokeResult.Fail($"Upper-floor normal walkout blocked: host={host.Location}, client={pawn.Location}");
@@ -180,7 +180,7 @@ public sealed class Ps2LiftExitSmoke : SmokeTest
             }
             if (elapsed > 1)
             {
-                Save(context, $"exit-{_exit}-inside.png"); _keys.Press("BT_Up"); Next(11, context);
+                Picture(context.Tree.Root, $"exit-{_exit}-inside"); _keys.Press("BT_Up"); Next(11, context);
             }
         }
         else if (_phase == 11)
@@ -206,7 +206,7 @@ public sealed class Ps2LiftExitSmoke : SmokeTest
             if (_normal * (host.Location.X - _door!.BasePos.X) < -80 && _normal * (pawn.Location.X - _door.BasePos.X) < -80)
             {
                 _keys.Release("BT_Up"); Require(_door.KeyNum == 1, "Spy crossed without source automatic door opening");
-                Save(context, $"exit-{_exit}-crossed.png"); GD.Print($"PS2_WORLD_EXIT_PASS detector={_detector!.Location} host={host.Location} client={pawn.Location} key={_door.KeyNum}");
+                Picture(context.Tree.Root, $"exit-{_exit}-crossed"); GD.Print($"PS2_WORLD_EXIT_PASS detector={_detector!.Location} host={host.Location} client={pawn.Location} key={_door.KeyNum}");
                 if (++_exit == 3) Finish(); else BeginExit(context);
             }
             else if (elapsed > 12)
@@ -285,23 +285,9 @@ public sealed class Ps2LiftExitSmoke : SmokeTest
     private void Camera(FVector target, FVector at) => _root!.View?.SetUeCamera(at, (target - at).Rotation(), 70, cut: true);
     private void PlaceBoth(FVector at, FRotator facing)
     {
-        Require(Place(_root!.Session!.ServerController!, at, facing) && Place(_root.Session.LocalController!, at, facing), "Fixture pose blocked: " + at);
+        Require(PlayLegs.Place(_root!.Session!.ServerController!, at, facing) && PlayLegs.Place(_root.Session.LocalController!, at, facing), "Fixture pose blocked: " + at);
         _root.Session.Host.Movement.EndpointOf(_root.Session.ServerController!)?.Server?.ReinitPawn();
     }
-    private static bool Place(SPlayerController pc, FVector at, FRotator facing)
-    {
-        var pawn = pc.SBPawn!; pawn.Velocity = pawn.Acceleration = default;
-        bool moved = MovementNatives.Driver(pawn)?.FarMoveActor(pawn, at) ?? pawn.SetLocation(at);
-        pawn.SetBase(null); pawn.bJustTeleported = true; pawn.Rotation = pc.Rotation = facing; pc.Location = pawn.Location;
-        return moved;
-    }
-    private static void Save(SmokeContext context, string name)
-    {
-        if (DisplayServer.GetName() == "headless") return;
-        string? directory = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS"); if (string.IsNullOrEmpty(directory)) return;
-        Directory.CreateDirectory(directory); using Image image = context.Tree.Root.GetTexture().GetImage(); image.SavePng(Path.Combine(directory, name));
-    }
-
     // Optional private smoke observer. All native calls retain the original implementation and result.
     private sealed class ExitEncroachDiagnostics(IActorNatives inner, Func<Mover?> door) : IActorNatives
     {

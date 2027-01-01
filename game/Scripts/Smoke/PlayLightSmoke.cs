@@ -17,7 +17,7 @@ namespace OpenScctGame.Smoke;
 /// the large button, filters, keys and mouse. Then finds a real session with a password on this PC and joins it.
 /// SVM_PLAY_SHOTS saves every page.
 /// </summary>
-public sealed class PlayLightSmoke : SmokeTest
+public sealed class PlayLightSmoke : LightPageSmoke
 {
     public const string TestName = "play-light";
 
@@ -38,11 +38,9 @@ public sealed class PlayLightSmoke : SmokeTest
         ("f", "Maps and content", "You do not have the map", false, false),
     ];
 
-    private readonly List<string> _problems = [];
     private string _masterBefore = string.Empty;
-    private int _lanBefore, _state, _size, _frames, _stage;
+    private int _lanBefore, _state, _size;
     private ListenHost? _host;
-    private ulong _since;
     private bool _joined;
 
     public override string Name => TestName;
@@ -81,14 +79,6 @@ public sealed class PlayLightSmoke : SmokeTest
         }
     }
 
-    private SmokeResult Go(int stage)
-    {
-        _stage = stage;
-        _frames = 0;
-        _since = Time.GetTicksMsec();
-        return SmokeResult.Running;
-    }
-
     private SmokeResult Finish(SceneTree tree, string? failure = null)
     {
         OnlineSettings.Current.MasterUrl = _masterBefore;
@@ -97,9 +87,7 @@ public sealed class PlayLightSmoke : SmokeTest
         _host?.Dispose();
         _host = null;
         if (failure is not null) _problems.Add(failure);
-        return _problems.Count == 0
-            ? SmokeResult.Pass($"{States.Length} states at {Sizes.Length} window sizes, every kind of session, filters, keys, tabs and a real join with a password")
-            : SmokeResult.Fail(string.Join("; ", _problems.Take(12)));
+        return Verdict($"{States.Length} states at {Sizes.Length} window sizes, every kind of session, filters, keys, tabs and a real join with a password");
     }
 
     private static void Open(SceneTree tree, string state, Vector2I size)
@@ -346,24 +334,6 @@ public sealed class PlayLightSmoke : SmokeTest
         return Finish(tree);
     }
 
-    private static bool Shown(Node page, string name) => page.FindChild(name, true, false) is Control c && c.IsVisibleInTree();
-
-    private static int Lit(Node page)
-    {
-        int buttons = page.FindChildren("*", nameof(Button), true, false).OfType<LightButton>()
-            .Count(b => b.IsVisibleInTree() && b.GetThemeStylebox("normal") is StyleBoxFlat box && box.BgColor == UiLight.Paper);
-        return buttons + (page.FindChild("Password", true, false) is LineEdit field && field.HasFocus() ? 1 : 0);
-    }
-
-    private static void Press(SceneTree tree, Key key)
-    {
-        foreach (bool down in new[] { true, false })
-        {
-            using var e = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down };
-            tree.Root.PushInput(e);
-        }
-    }
-
     private static void Mouse(SceneTree tree, Control target, bool move)
     {
         Vector2 at = target.GetGlobalRect().GetCenter();
@@ -379,11 +349,6 @@ public sealed class PlayLightSmoke : SmokeTest
             using var click = new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = down };
             tree.Root.PushInput(click, true);
         }
-    }
-
-    private void Expect(bool holds, string problem)
-    {
-        if (!holds) _problems.Add(problem);
     }
 
     private static MenuDashboardSnapshot Preview(string state)

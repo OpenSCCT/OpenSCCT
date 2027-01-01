@@ -667,19 +667,8 @@ public sealed class PlayMotionSmoke : SmokeTest
     }
 
     /// <summary>With a window and SVM_PLAY_SHOTS naming a folder (keep it under local/), saves the window.</summary>
-    private void Shot(string label)
-    {
-        string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");
-        if (string.IsNullOrWhiteSpace(folder) || DisplayServer.GetName() == "headless" || _root is null)
-        {
-            return;
-        }
-
-        System.IO.Directory.CreateDirectory(folder);
-        Image image = _root.GetViewport().GetTexture().GetImage();
-        string safe = new(label.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
-        image.SavePng(System.IO.Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{TestName}-{_inspector?.Seconds ?? 0:000.0}-{safe}.png")));
-    }
+    private void Shot(string label) =>
+        Picture(_root, string.Create(CultureInfo.InvariantCulture, $"{TestName}-{_inspector?.Seconds ?? 0:000.0}-{label}"));
 
     private SmokeResult Finish(SmokeResult result)
     {

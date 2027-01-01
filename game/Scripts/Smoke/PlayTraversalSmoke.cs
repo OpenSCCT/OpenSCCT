@@ -333,17 +333,14 @@ public sealed class PlayTraversalSmoke : SmokeTest
 
     private void SaveShot(SmokeContext context, SPlayerController? pc)
     {
-        string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");
-        if (string.IsNullOrWhiteSpace(folder) || DisplayServer.GetName() == "headless" || _root is null || context.ElapsedSeconds < _nextShot)
+        if (context.ElapsedSeconds < _nextShot)
         {
             return;
         }
 
         _nextShot = context.ElapsedSeconds + 0.5;
-        Directory.CreateDirectory(folder);
         string label = _playing && _plan >= 0 ? Path.GetFileName(_plans[_plan].Scenario) + "-" + (pc?.GetStateName().ToString() ?? "") : "setup";
-        Image image = _root.GetViewport().GetTexture().GetImage();
-        image.SavePng(Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{TestName}-{context.ElapsedSeconds:000.0}-{label}.png")));
+        Picture(_root, string.Create(CultureInfo.InvariantCulture, $"{TestName}-{context.ElapsedSeconds:000.0}-{label}"));
     }
 
     private SmokeResult Finish(SmokeResult result)

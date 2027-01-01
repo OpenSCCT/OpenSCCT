@@ -22,7 +22,7 @@ namespace OpenScctGame.Smoke;
 /// The light Demos library, Maps and content and setup pages at sixteen sizes and in every state. Downloads touch
 /// nothing, and only files made for this check are deleted.
 /// </summary>
-public sealed class LibraryLightSmoke : SmokeTest
+public sealed class LibraryLightSmoke : LightPageSmoke
 {
     public const string TestName = "library-light";
 
@@ -37,14 +37,12 @@ public sealed class LibraryLightSmoke : SmokeTest
 
     private static readonly string[] Maps = ["SteeE", "AquaE", "ClubD", "MuseE"];
 
-    private readonly List<string> _problems = [];
     private readonly TaskCompletionSource<string> _shown = new();
     private ContentScreen.LightPreview? _content;
     private TaskCompletionSource<string>? _download;
     private string? _folder;
-    private int _state, _size, _frames, _stage;
+    private int _state, _size;
     private int _waitedAt;
-    private ulong _since;
 
     public override string Name => TestName;
 
@@ -90,13 +88,6 @@ public sealed class LibraryLightSmoke : SmokeTest
             default:
                 return DeleteDemos(tree);
         }
-    }
-
-    private SmokeResult Go(int stage)
-    {
-        _stage = stage;
-        _frames = 0;
-        return SmokeResult.Running;
     }
 
     private SmokeResult Finish(SceneTree tree)
@@ -607,7 +598,7 @@ public sealed class LibraryLightSmoke : SmokeTest
     {
         LightLibraryRow second = Rows(page)[1];
         string before = Title(page);
-        using (var moved = new InputEventMouseMotion { Relative = Vector2.One, Position = Middle(second), GlobalPosition = Middle(second) }) tree.Root.PushInput(moved);
+        Move(tree, second);
         Expect(second.HasFocus() && Title(page) == before, "a pointer over a row changed the details");
     }
 
@@ -710,18 +701,6 @@ public sealed class LibraryLightSmoke : SmokeTest
         search.EmitSignal(LineEdit.SignalName.TextChanged, text);
     }
 
-    private static Vector2 Middle(Control of) => of.GetGlobalTransformWithCanvas() * (of.Size / 2f);
-
-    private static void Click(SceneTree tree, Control on, bool twice)
-    {
-        Vector2 at = Middle(on);
-        foreach (bool down in new[] { true, false })
-        {
-            using var e = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, DoubleClick = twice && down, Position = at, GlobalPosition = at };
-            tree.Root.PushInput(e);
-        }
-    }
-
     /// <param name="wraps">Only the names that are too long on purpose may end in an ellipsis.</param>
     private static IEnumerable<string> Cut(Node page, bool wraps)
     {
@@ -732,55 +711,13 @@ public sealed class LibraryLightSmoke : SmokeTest
                 if (label.Text.Length > 0 && label.GetVisibleLineCount() == 0) yield return $"'{label.Text}' has no room to show";
                 if (label.MaxLinesVisible > 0 && label.GetLineCount() > label.MaxLinesVisible) yield return $"'{label.Text}' needs {label.GetLineCount()} lines";
                 if (label.AutowrapMode != TextServer.AutowrapMode.Off || label.TextOverrunBehavior == TextServer.OverrunBehavior.NoTrimming) continue;
-                float wide = label.GetThemeFont("font").GetStringSize(label.Text, HorizontalAlignment.Left, -1f, label.GetThemeFontSize("font_size")).X;
-                if (wide > label.Size.X + 1f) yield return $"'{label.Text}' is cut";
+                if (Width(label, label.Text) > label.Size.X + 1f) yield return $"'{label.Text}' is cut";
             }
         }
 
-        foreach (LightButton button in page.FindChildren("*", nameof(Godot.Button), true, false).OfType<LightButton>().Where(b => b.IsVisibleInTree() && b.Text.Length > 0))
-        {
-            float needs = button.GetThemeFont("font").GetStringSize(button.Text, HorizontalAlignment.Left, -1f, button.GetThemeFontSize("font_size")).X;
-            if (needs > button.Size.X + 1f) yield return $"'{button.Text}' is cut";
-        }
+        foreach (string cut in CutButtons(page)) yield return cut;
     }
-
-    private static string[] Words(Node page) => [.. page.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(l => l.IsVisibleInTree()).Select(l => l.Text)];
-
-    private static string Focus(SceneTree tree) => tree.Root.GuiGetFocusOwner()?.Name.ToString() ?? "nothing";
 
     private static Button Button(Node page, string name) => page.FindChildren(name, nameof(Godot.Button), true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree())
         ?? throw new InvalidOperationException("no button " + name + " is shown");
-
-    private static void Press(Node page, string name) => Button(page, name).EmitSignal(BaseButton.SignalName.Pressed);
-
-    private static bool Shown(Node page, string name) => page.FindChildren(name, string.Empty, true, false).OfType<Control>().Any(c => c.IsVisibleInTree());
-
-    private static int Lit(Node page) => page.FindChildren("*", nameof(Godot.Button), true, false).OfType<LightButton>()
-        .Count(b => b.IsVisibleInTree() && b.GetThemeStylebox("normal") is StyleBoxFlat box && box.BgColor == UiLight.Paper) +
-        page.FindChildren("*", nameof(LineEdit), true, false).OfType<LineEdit>().Count(l => l.IsVisibleInTree() && l.HasFocus());
-
-    private static void Press(SceneTree tree, Key key)
-    {
-        foreach (bool down in new[] { true, false })
-        {
-            using var e = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down };
-            tree.Root.PushInput(e);
-        }
-    }
-
-    private static void Resize(SceneTree tree, Vector2I size)
-    {
-        if (DisplayServer.GetName() != "headless")
-        {
-            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-            DisplayServer.WindowSetSize(size);
-        }
-
-        tree.Root.Size = size;
-    }
-
-    private void Expect(bool holds, string problem)
-    {
-        if (!holds) _problems.Add(problem);
-    }
 }

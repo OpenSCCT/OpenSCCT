@@ -128,19 +128,8 @@ public static class TestRange
     }
 
     /// <summary>With a window and <c>SVM_PLAY_SHOTS</c> naming a folder (keep it under local/), saves the window.</summary>
-    public static void Shot(PlayRoot? root, string test, double seconds, string label)
-    {
-        string? folder = System.Environment.GetEnvironmentVariable("SVM_PLAY_SHOTS");
-        if (string.IsNullOrWhiteSpace(folder) || DisplayServer.GetName() == "headless" || root is null)
-        {
-            return;
-        }
-
-        Directory.CreateDirectory(folder);
-        string safe = string.Concat(label.Split(Path.GetInvalidFileNameChars())).Replace(' ', '_');
-        Image image = root.GetViewport().GetTexture().GetImage();
-        image.SavePng(Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{test}-{seconds:000.0}-{safe}.png")));
-    }
+    public static void Shot(PlayRoot? root, string test, double seconds, string label) =>
+        SmokeTest.Picture(root, string.Create(CultureInfo.InvariantCulture, $"{test}-{seconds:000.0}-{label}"));
 
     /// <summary>True once the local player's controller is in a walking state with its pawn (keys reach it from then on).</summary>
     public static bool Walking(SPlayerController? pc) =>
