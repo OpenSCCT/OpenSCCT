@@ -11,7 +11,7 @@ namespace OpenScct.Game.AI;
 public sealed partial class AiController
 {
     /// <summary>A separate random stream, so words do not shift the other choices of a seeded match.</summary>
-    private SimRandom Words => _words ??= World.Level.World.CreateRandom(1000 + Index, 82);
+    private SimRandom Words => _words ??= World.Level.World.CreateRandom(1000 + Index, 85);
 
     private SimRandom? _words;
     private readonly float[] _needSince = new float[AiRequestK.Kinds];
