@@ -131,6 +131,7 @@ internal sealed class FakePlatform(TestUi ui) : ILauncherPlatform
     public Task<string?> PickFileAsync(string title, FileKind kind) => Task.FromResult(FileChosen());
     public void OpenLink(string url) => Done.Add("link " + url);
     public void OpenFolder(string path) => Done.Add("folder " + path);
+    public void OpenFile(string path) => Done.Add("file " + path);
     public IReadOnlyList<string> Monitors() => Screens;
     public void BringToFront() => Done.Add("front");
     public void Minimise() => Done.Add("minimise");
@@ -218,6 +219,9 @@ internal sealed class ShellFixture : IDisposable
     public Func<string, CancellationToken, Task<HttpResponseMessage?>>? Before { get; set; }
     public bool Offline { get; set; }
     public bool EditorRuns { get; set; }
+
+    /// <summary>Called whenever the launcher asks whether the Editor runs, off the UI thread.</summary>
+    public Action? EditorAsked { get; set; }
     public bool UnrealRuns { get; set; }
     public bool RuntimeMissing { get; set; }
     public RetailInstallation? Steam { get; set; }
@@ -236,8 +240,9 @@ internal sealed class ShellFixture : IDisposable
     public LauncherModel Model => _model ??= new LauncherModel(new LauncherHost
     {
         Layout = Layout, Http = _http, Version = "0.9.28", Executable = Executable, GameUserData = UserData, StartProblem = StartProblem,
+        Desktop = Content.Dir.Combine("desktop"), ThirdPartyNotices = () => "licences",
         FindSteam = () => Steam, Time = Time, Games = Games, Programs = Programs, SendToGame = id => SendToGame(id),
-        SetUpEditor = e => (e.RunningOverride, e.ProbeOverride, e.Downloader) = (_ => EditorRuns, (_, _, _) => Task.CompletedTask, Quick()),
+        SetUpEditor = e => (e.RunningOverride, e.ProbeOverride, e.Downloader) = (_ => { EditorAsked?.Invoke(); return EditorRuns; }, (_, _, _) => Task.CompletedTask, Quick()),
         SetUpUnreal = u => (u.RunningOverride, u.VcRuntimeOverride, u.ProcessesOverride) = (() => UnrealRuns, () => RuntimeMissing, () => []),
         SetUpUpdates = u => u.Downloader = Quick(),
         OpenPacks = (layout, http) => new ContentStore(layout.Packs, http) { RetryDelay = TimeSpan.Zero },
@@ -340,6 +345,15 @@ internal sealed class ShellFixture : IDisposable
 
         File.WriteAllText(Content.Dir.Combine("library", "steamapps", "appmanifest_13570.acf"), "\"installdir\"\t\"Chaos Theory\"");
         Steam = RetailGame.Inspect(game);
+    }
+
+    public void HaveEnhanced(string folder)
+    {
+        foreach (string file in new[] { "System/SCCT_Versus.exe", "System/Reloaded.Core.dll", "Packages/Maps/Entry.sdc" })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(folder, file))!);
+            File.WriteAllText(Path.Combine(folder, file), "fixture");
+        }
     }
 
     public void Settings(Action<LauncherSettings> change)

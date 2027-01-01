@@ -62,6 +62,9 @@ public interface ILauncherPlatform
 
     void OpenFolder(string path);
 
+    /// <summary>Opens a text file in the program the player has for it. Without one of its own, a platform shows the folder of the file.</summary>
+    void OpenFile(string path) => OpenFolder(System.IO.Path.GetDirectoryName(path)!);
+
     /// <summary>The monitors in the order the game numbers them.</summary>
     IReadOnlyList<string> Monitors();
 
