@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using OpenScct.Launcher.Install;
 
 namespace OpenScct.Launcher.Settings;
@@ -86,14 +87,37 @@ public sealed class LauncherSettings
         return copy;
     }
 
-    public static LauncherSettings Load(string path)
+    /// <summary>There is a file, and it could not be read. These are the standard settings, and a save keeps the file under another name.</summary>
+    [JsonIgnore]
+    internal bool Unread { get; private set; }
+
+    /// <summary>It was read and makes no sense, so reading it again is of no use.</summary>
+    [JsonIgnore]
+    internal bool Damaged { get; private set; }
+
+    /// <param name="wait">Give another program, such as a virus scanner, half a second to let go of the file.</param>
+    public static LauncherSettings Load(string path, bool wait = true)
+    {
+        for (int attempt = wait ? 0 : 5; ; attempt++)
+        {
+            LauncherSettings settings = Read(path);
+            if (settings is not { Unread: true, Damaged: false } || attempt >= 5)
+            {
+                return settings;
+            }
+
+            Thread.Sleep(100);
+        }
+    }
+
+    private static LauncherSettings Read(string path)
     {
         try
         {
             if (File.Exists(path))
             {
                 string json = File.ReadAllText(path);
-                LauncherSettings settings = JsonSerializer.Deserialize<LauncherSettings>(json, Json) ?? new LauncherSettings();
+                LauncherSettings settings = JsonSerializer.Deserialize<LauncherSettings>(json, Json) ?? throw new JsonException("The file holds no settings.");
                 using JsonDocument document = JsonDocument.Parse(json);
                 // Older launchers had one startup switch. Keep that choice until each tab is edited independently.
                 if (document.RootElement.ValueKind == JsonValueKind.Object && !document.RootElement.TryGetProperty(nameof(EditorCheckOnStart), out _))
@@ -104,9 +128,17 @@ public sealed class LauncherSettings
                 return settings;
             }
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException)
         {
-            // Defaults; the damaged file is replaced on the next save.
+            return new LauncherSettings { Unread = true, Damaged = true };
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // Gone since the look.
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new LauncherSettings { Unread = true };
         }
 
         return new LauncherSettings();
@@ -114,6 +146,15 @@ public sealed class LauncherSettings
 
     public void Save(string path)
     {
+        if (Unread && File.Exists(path))
+        {
+            // Nobody has seen what is in it, so it is not written over.
+            string kept = $"{path}.unreadable-{DateTime.Now:yyyyMMdd-HHmmss}";
+            for (int n = 2; File.Exists(kept); n++) kept = $"{path}.unreadable-{DateTime.Now:yyyyMMdd-HHmmss}-{n}";
+            File.Move(path, kept);
+        }
+
         AtomicFile.WriteAllText(path, JsonSerializer.Serialize(this, Json));
+        Unread = Damaged = false;
     }
 }
