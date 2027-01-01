@@ -89,34 +89,4 @@ public sealed partial class AiWorld
             }
         }
     }
-
-    /// <summary>Finds a lift that <paramref name="bot"/> hears running with no teammate aboard.</summary>
-    public bool LiftHeard(AiController bot, float hearing, out NavLift? lift, out FVector exit)
-    {
-        ArgumentNullException.ThrowIfNull(bot);
-        lift = null;
-        exit = default;
-        if (bot.Pawn is not { } pawn) return false;
-        bool spy = pawn is SPawnAttaque;
-        float nearest = hearing * hearing;
-        foreach (NavLift l in _lifts[spy ? 0 : 1])
-        {
-            if (!l.Moving) continue;
-            float away = (l.InsideNow - pawn.Location).SizeSquared();
-            int to = l.StopNow;
-            if (away >= nearest || to < 0 || l.Stops[to].Landings.Length == 0 || MateAboard(bot, l)) continue;
-            nearest = away;
-            lift = l;
-            exit = NavFor(spy).Node(l.Stops[to].Landings[0]).Floor;
-        }
-
-        return lift is not null;
-    }
-
-    private bool MateAboard(AiController bot, NavLift lift)
-    {
-        foreach (SBasePawn pawn in Level.DynamicActors<SBasePawn>())
-            if (ReferenceEquals(pawn.Base, lift.Cabin) && pawn is SPawnAttaque == bot.Pawn is SPawnAttaque) return true;
-        return false;
-    }
 }

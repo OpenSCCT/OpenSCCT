@@ -23,14 +23,14 @@ public sealed class ViewModelTweenTests
         animation.Play(0, Landing, Clip, rate, backward, TweenTime: 0.2f);
 
         animation.Advance(0.1f, owner, (_, channel) => ended.Add(channel));
-        Assert.Equal(0f, animation.Elapsed(0, Clip));
+        Assert.Equal(0f, animation.Elapsed(0));
         Assert.Equal(Clip.Seconds(rate) + 0.1f, animation.Remaining(0), 5);
         Assert.True(animation.IsAnimating(0));
         Assert.Equal(backward, animation.IsBackward(0));
         Assert.Empty(ended);
 
         animation.Advance(0.15f, owner, (_, channel) => ended.Add(channel));
-        Assert.Equal(0.05f, animation.Elapsed(0, Clip), 5);
+        Assert.Equal(0.05f, animation.Elapsed(0), 5);
         Assert.Equal(Clip.Seconds(rate) - 0.05f, animation.Remaining(0), 5);
         Assert.Empty(ended);
 
@@ -52,15 +52,15 @@ public sealed class ViewModelTweenTests
         var owner = new SWeaponDefense();
         animation.Play(0, Landing, Clip, TweenTime: 0.2f);
         animation.Advance(0.3f, owner, (_, _) => Assert.Fail("Landing ended before its playback completed"));
-        Assert.Equal(0.1f, animation.Elapsed(0, Clip), 5);
+        Assert.Equal(0.1f, animation.Elapsed(0), 5);
 
         animation.Play(0, Landing, Clip, TweenTime: 0.2f);
-        Assert.Equal(0f, animation.Elapsed(0, Clip));
+        Assert.Equal(0f, animation.Elapsed(0));
         Assert.Equal(Clip.Seconds(1f) + 0.2f, animation.Remaining(0), 5);
         animation.Advance(0.15f, owner, (_, _) => Assert.Fail("Restarted landing ended during its entry tween"));
-        Assert.Equal(0f, animation.Elapsed(0, Clip));
+        Assert.Equal(0f, animation.Elapsed(0));
         animation.Advance(0.1f, owner, (_, _) => Assert.Fail("Restarted landing ended before its playback completed"));
-        Assert.Equal(0.05f, animation.Elapsed(0, Clip), 5);
+        Assert.Equal(0.05f, animation.Elapsed(0), 5);
     }
 
     [Fact]
@@ -71,11 +71,11 @@ public sealed class ViewModelTweenTests
         int ends = 0;
         animation.Play(4, Landing, Clip, Rate: 2f, TweenTime: 0.2f);
 
-        animation.SetFrame(4, 6f, Clip);
-        Assert.Equal(6f / 30f, animation.Elapsed(4, Clip), 5);
+        animation.SetFrame(4, 6f);
+        Assert.Equal(6f / 30f, animation.Elapsed(4), 5);
         Assert.Equal(4f / 30f, animation.Remaining(4), 5);
         animation.Advance(0.05f, owner, (_, _) => ends++);
-        Assert.Equal(0.25f, animation.Elapsed(4, Clip), 5);
+        Assert.Equal(0.25f, animation.Elapsed(4), 5);
         Assert.Equal(0, ends);
         animation.Advance(0.1f, owner, (_, _) => ends++);
         Assert.False(animation.IsAnimating(4));
@@ -95,7 +95,7 @@ public sealed class ViewModelTweenTests
         Assert.False(animation.IsBackward(0));
         Assert.Equal(ViewModelClips.FirstWaitStFd2, animation.Sequence(0));
         Assert.Equal(0f, animation.TweenTime(0));
-        Assert.Equal(0f, animation.Elapsed(0, Clip));
+        Assert.Equal(0f, animation.Elapsed(0));
         Assert.Equal(0, ends);
 
         animation.Play(0, Landing, Clip, TweenTime: 0.2f);
@@ -104,7 +104,7 @@ public sealed class ViewModelTweenTests
         Assert.False(animation.IsAnimating(0));
         Assert.Equal(0f, animation.Remaining(0));
         Assert.Equal(0f, animation.TweenTime(0));
-        Assert.Equal(0f, animation.Elapsed(0, Clip));
+        Assert.Equal(0f, animation.Elapsed(0));
         Assert.Equal(0, ends);
     }
 
@@ -117,6 +117,6 @@ public sealed class ViewModelTweenTests
         animation.Play(0, ViewModelClips.FirstShooStFd2, K.FirstShooStFd2);
         Assert.Equal(0f, animation.TweenTime(0));
         animation.Advance(0.05f, owner, (_, _) => Assert.Fail("Shot ended before its playback completed"));
-        Assert.Equal(0.05f, animation.Elapsed(0, K.FirstShooStFd2), 5);
+        Assert.Equal(0.05f, animation.Elapsed(0), 5);
     }
 }

@@ -282,7 +282,7 @@ public partial class SWeaponDefense_Shotgun
             float step = DeltaSeconds * ViewAnim.Rate(ACTIONCHANNEL);
             if (seq == ViewModelClips.FirstShooStFd2S)
             {
-                float t = ViewAnim.Elapsed(ACTIONCHANNEL, K.FirstShooStFd2S) * ViewAnim.Rate(ACTIONCHANNEL);
+                float t = ViewAnim.Elapsed(ACTIONCHANNEL) * ViewAnim.Rate(ACTIONCHANNEL);
                 if (t < K.ShotgunPumpNotifySeconds && K.ShotgunPumpNotifySeconds <= t + step)
                 {
                     PlaySound(PumpSound, ESoundSlot.SLOT_None, K.ShotgunPumpVolume, false, K.ShotgunPumpRadius);
@@ -290,7 +290,7 @@ public partial class SWeaponDefense_Shotgun
             }
             else if (seq == ViewModelClips.FirstReloStFd2S)
             {
-                float t = ViewAnim.Elapsed(ACTIONCHANNEL, K.FirstReloStFd2S) * ViewAnim.Rate(ACTIONCHANNEL);
+                float t = ViewAnim.Elapsed(ACTIONCHANNEL) * ViewAnim.Rate(ACTIONCHANNEL);
                 for (int n = 1; n <= K.ShotgunShellNotifySeconds.Length; n++)
                 {
                     float at = K.ShotgunShellNotifySeconds[n - 1];
@@ -313,7 +313,7 @@ public partial class SWeaponDefense_Shotgun
             return false;
         }
 
-        ViewAnim.SetFrame(ACTIONCHANNEL, EndOfReloadFrame, K.FirstReloStFd2S);
+        ViewAnim.SetFrame(ACTIONCHANNEL, EndOfReloadFrame);
         return true;
     }
 

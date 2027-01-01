@@ -14,13 +14,6 @@ public static partial class RenderK
     [Provenance(ProvenanceKind.Decoded, "UModel lightmap texels are half intensity; D3D Modulate2X stage (docs/RENDERING.md#baked-light)")]
     public const float LightmapScale = 2f;
 
-    /// <summary>
-    /// The UE5 client's measured factor, for calibration runs only. The decoded <see cref="LightmapScale"/> scores
-    /// better on the SteeE goldens.
-    /// </summary>
-    [Provenance(ProvenanceKind.Measured, "MissE / FactD capture comparisons, display = tex x lightmap x ~2.5")]
-    public const float MeasuredLightmapScale = 2.5f;
-
     /// <summary>Static mesh baked vertex colours are modulated 2x with the texture in display space.</summary>
     [Provenance(ProvenanceKind.Decoded, "StaticMeshInstance colour stream drawn with Modulate2X (docs/RENDERING.md#baked-light)")]
     public const float VertexColorScale = 2f;

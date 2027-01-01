@@ -496,7 +496,6 @@ It gives the lift up for a minute when the cabin does not come, does not go or s
 landing is opened with its own switch. When the side has none the lift is out of use until that door moves: the
 mercs' lifts of Bank and Orphanage open with an event of the round. A bot that a fight drew into a cabin steps out first.
 
-`AiWorld.LiftHeard` tells a bot that a lift nearby runs, and where its riders will step out. No brain uses it yet.
 TSP20 has lift doors and no cabin that moves. The two `SLift`s of VertE have all their floors at one height. Neither can
 be ridden. `LiftAiTests` stages both kinds; `LiftRideTests` rides every lift of twelve real maps.
 

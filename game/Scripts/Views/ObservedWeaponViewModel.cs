@@ -57,7 +57,7 @@ public sealed class ObservedWeaponViewModel
             weapon.ViewAnim.SetAlpha(SWeaponDefense.ACTIONCHANNEL, action.BlendAlpha);
             weapon.ViewAnim.Play(SWeaponDefense.ACTIONCHANNEL, weapon.AFirstReloSt, clip);
             float progress = Math.Clamp(action.Frame / MathF.Max(0.001f, action.AnimLast), 0f, 1f);
-            weapon.ViewAnim.SetFrame(SWeaponDefense.ACTIONCHANNEL, progress * (clip.Frames - 1), clip);
+            weapon.ViewAnim.SetFrame(SWeaponDefense.ACTIONCHANNEL, progress * (clip.Frames - 1));
             if (progress >= 1f) weapon.ViewAnim.Stop(SWeaponDefense.ACTIONCHANNEL);
         }
         else if (!_reloadSequence.IsNone)

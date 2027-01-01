@@ -63,21 +63,6 @@ public sealed class ConveyorItemFlow
     /// <summary>The server tick the items are at.</summary>
     public int Tick => _tick;
 
-    /// <summary>Items riding now, for reports.</summary>
-    public int Count
-    {
-        get
-        {
-            int n = 0;
-            foreach (Lane lane in _lanes)
-            {
-                n += lane.Items.Count;
-            }
-
-            return n;
-        }
-    }
-
     /// <summary>
     /// Steps the items up to server tick <paramref name="tick"/>, going back first if a belt change arrived late.
     /// </summary>

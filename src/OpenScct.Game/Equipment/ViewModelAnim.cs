@@ -79,9 +79,9 @@ public sealed class ViewModelAnim
     }
 
     /// <summary>SetAnimFrame: a one-shot jumps to <paramref name="Frame"/>, as the shotgun reload does.</summary>
-    public void SetFrame(int Channel, float Frame, ClipData Clip)
+    public void SetFrame(int Channel, float Frame)
     {
-        Clip = Data(Channel);
+        ClipData Clip = Data(Channel);
         if (!_playing[Channel] || _loop[Channel] || Clip.Frames <= 1 || _rate[Channel] <= 0f)
         {
             return;
@@ -94,7 +94,7 @@ public sealed class ViewModelAnim
     }
 
     /// <summary>Seconds a channel's one-shot has played, 0 for a loop or a stopped channel.</summary>
-    public float Elapsed(int Channel, ClipData Clip) =>
+    public float Elapsed(int Channel) =>
         _playing[Channel] && !_loop[Channel] ? MathF.Max(0f, Data(Channel).Seconds(_rate[Channel]) - _remaining[Channel]) : 0f;
 
     /// <summary>Stops a channel (no AnimEnd).</summary>
