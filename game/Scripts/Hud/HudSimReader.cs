@@ -21,6 +21,7 @@ public sealed class HudSimReader : IHudSource
     /// <summary>Rows in the connected players list, enough for a full lobby.</summary>
     public const int MaxConnectedPlayers = OpenScct.Server.Online.LobbySetup.MaxMaxPlayers;
 
+    private static readonly ActorClasses s_objectives = new(static a => a is SDisk or SFlagDropZone or (SObjective and not SMission));
     private static readonly Name NAME_s_Hack_Use = new("s_Hack_Use");
     private static readonly Name NAME_s_Computer_Use = new("s_Computer_Use");
     private static readonly Name NAME_s_Binoculars_Att = new("s_Binoculars_Att");
@@ -393,8 +394,10 @@ public sealed class HudSimReader : IHudSource
         FPointRegion region = viewer.Region;
         bool merc = pawn?.SPawnType == PawnType.SPAWNDEFENSE;
         bool diskHunt = gri?.GameMode == EGameMode.GM_DiskHunt;
-        foreach (Actor a in level.AllActors<Actor>())
+        IReadOnlyList<Actor> candidates = level.ActorsOf(s_objectives);
+        for (int i = 0; i < candidates.Count; i++)
         {
+            Actor a = candidates[i];
             if (a.bDeleteMe)
             {
                 continue;
@@ -409,7 +412,7 @@ public sealed class HudSimReader : IHudSource
                         disk.bTriggering, disk.bLocked, false, -1, HudErRole.HuntDisk));
                 }
             }
-            else if (a is SObjective objective and not SMission)
+            else if (a is SObjective objective)
             {
                 ReadObjective(objective, region, merc, s);
             }

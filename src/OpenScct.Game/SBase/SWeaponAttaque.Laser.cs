@@ -215,6 +215,8 @@ public partial class SWeaponAttaque
         return hand.Origin + (hand.XAxis * LaserStartForward) - (hand.YAxis * LaserStartLeft) + (hand.ZAxis * up);
     }
 
+    private readonly List<FCheckResult> _laserHits = [];
+
     /// <summary>
     /// The first hit on the line that bullets do not pass (bBulletGoTru), or the end. The client view uses it too
     /// (game/Scripts/Fx/SpyLaserView.cs).
@@ -226,9 +228,8 @@ public partial class SWeaponAttaque
             return (end, null);
         }
 
-        var hits = new List<FCheckResult>();
-        world.MultiLineCheck(hits, pawn, end, start, FVector.Zero, ETraceFlags.TRACE_AllColliding);
-        foreach (FCheckResult h in hits)
+        world.MultiLineCheck(_laserHits, pawn, end, start, FVector.Zero, ETraceFlags.TRACE_AllColliding);
+        foreach (FCheckResult h in _laserHits)
         {
             if (!h.bHit)
             {

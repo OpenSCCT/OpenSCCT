@@ -157,7 +157,7 @@ public sealed class RenderPerformanceParitySmoke : SmokeTest
         if (count > 0)
         {
             BuildLines(_lines[0], lines);
-            if (_lineBuffer is null || !_lineBuffer.Fill(lines))
+            if (_lineBuffer is null || !_lineBuffer.Fill(lines, LineBuffer.Bounds(lines)))
             {
                 BuildLines(_lines[1], lines);
                 _lineBuffer = LineBuffer.For(_lines[1], count) ?? throw new InvalidOperationException("retained line layout unavailable");

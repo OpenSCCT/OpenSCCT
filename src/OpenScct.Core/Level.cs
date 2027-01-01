@@ -27,6 +27,7 @@ public sealed class Level
     private readonly List<Actor> _pendingSpawns = new(64);
     private readonly Dictionary<Name, List<Actor>> _tagIndex = new();
     private readonly Dictionary<Type, List<Actor>> _typeIndex = new();
+    private readonly Dictionary<ActorClasses, List<Actor>> _classesIndex = new();
     private readonly Dictionary<int, Actor> _byId = new(1024);
     private readonly List<List<Actor>> _scratchPool = new();
     private List<Actor> _deferred = new(64);
@@ -189,6 +190,19 @@ public sealed class Level
         }
 
         _typeIndex.Add(typeof(T), list);
+        return list;
+    }
+
+    /// <summary>
+    /// The actors of several classes in list order, as a scan of <see cref="Actors"/> would meet them: actors destroyed
+    /// in the running tick are still in it.
+    /// </summary>
+    public IReadOnlyList<Actor> ActorsOf(ActorClasses classes)
+    {
+        ArgumentNullException.ThrowIfNull(classes);
+        if (_classesIndex.TryGetValue(classes, out List<Actor>? list)) return list;
+        list = _actors.FindAll(classes.Includes);
+        _classesIndex.Add(classes, list);
         return list;
     }
 
@@ -493,6 +507,11 @@ public sealed class Level
         {
             list.Sort(static (x, y) => x.ListOrder.CompareTo(y.ListOrder));
         }
+
+        foreach (List<Actor> list in _classesIndex.Values)
+        {
+            list.Sort(static (x, y) => x.ListOrder.CompareTo(y.ListOrder));
+        }
     }
 
     // ---- events --------------------------------------------------------------------------------------------
@@ -690,6 +709,11 @@ public sealed class Level
         {
             if (_typeIndex.TryGetValue(type, out List<Actor>? list)) list.Add(actor);
         }
+
+        foreach ((ActorClasses classes, List<Actor> list) in _classesIndex)
+        {
+            if (classes.Includes(actor)) list.Add(actor);
+        }
     }
 
     private void ApplyPending()
@@ -717,6 +741,12 @@ public sealed class Level
             {
                 list.RemoveAll(static actor => actor.bDeleteMe);
             }
+
+            foreach (List<Actor> list in _classesIndex.Values)
+            {
+                list.RemoveAll(static actor => actor.bDeleteMe);
+            }
+
             _destroyedInList = 0;
         }
 
