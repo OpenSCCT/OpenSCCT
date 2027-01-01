@@ -11,6 +11,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using OpenScct.Launcher.Content;
 using OpenScct.Launcher.Launch;
 using OpenScct.Maps;
 
@@ -25,7 +26,8 @@ internal static class MapLinkChecks
         string packs = Path.Combine(output, "map-link-" + Guid.NewGuid().ToString("N"));
         Type type = app.GetType("OpenScct.Launcher.App.MapBrowser", true)!;
         bool inUse = false;
-        using var maps = (Control)Activator.CreateInstance(type, http, packs, (Func<bool>)(() => inUse))!;
+        var store = new ContentStore(packs, http);
+        using var maps = (Control)Activator.CreateInstance(type, store, new MapQueue(store, Path.Combine(packs, "map-queue.json")), (Func<bool>)(() => inUse), null)!;
         using var form = new Form
         {
             StartPosition = FormStartPosition.Manual, Location = new Point(-24000, -24000), ShowInTaskbar = false, ClientSize = new Size(1000, 700),

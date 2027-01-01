@@ -59,9 +59,12 @@ internal sealed partial class MainForm
         }
         if (!_maps.Busy) return;
         // Installing a map and starting, updating or removing the game would use the same files.
-        foreach (Button button in new[] { _main, _playCurrent, _retailSecondary, _check, _sourcePick, _launcherButton }) button.Enabled = false;
+        foreach (Button button in new[] { _main, _playCurrent, _retailSecondary, _check, _sourcePick, _launcherButton, _settingsButton }) button.Enabled = false;
         _launchDetail.Text = MapsBusyMessage;
     }
+
+    /// <summary>A program reads or writes the map files. Walks the process list, so not on the window's thread in a loop.</summary>
+    private bool MapFilesInUse() => EditorUsesSharedContent() || _unreal.IsRunning || _games.Running().Count > 0;
 
     private void OnMapsBusyChanged()
     {

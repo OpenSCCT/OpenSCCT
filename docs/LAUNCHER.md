@@ -44,10 +44,32 @@ catalogue.
 The first download holds 11 multiplayer maps, eight training maps and the two
 menu levels as one generation of game files
 (see the [stock map list](../shared/SteamVersusMaps.txt)), then the other stock
-maps into the packs folder. **Settings > Download game files again** replaces
-the generation. To build the files from your own Steam copy instead, choose its
-folder in **Settings** and press **Build from Steam instead**. A generation is
-selected only after its files are complete.
+maps into the packs folder. One progress covers all of it, with the total size
+and the speed. The launcher checks the free disk space first.
+
+A download that is stopped or breaks off keeps what is complete. **Continue
+download** fetches the rest. The stock maps outside the generation go through
+the map queue, so **Play** is available as soon as the generation is complete.
+
+**Update game files** appears when the catalogue has newer shared packs or stock
+maps. Only the changed packs are downloaded, the rest is taken from the current
+generation, and that one stays in use until the new one is complete. Game files
+built from Steam are never replaced this way. **Settings > Download game files
+again** fetches the whole generation.
+
+To build the files from your own Steam copy instead, choose its folder in
+**Settings** and press **Build from Steam**. Choosing the folder alone changes
+nothing. **Settings** names the source of the files in use. Generations that
+nothing names are deleted at the next start, unless a game, server, Editor or
+Unreal process runs.
+
+### Map downloads
+
+**Maps** queues the maps you choose, and more can join while it works. **Update
+all** queues every map with a newer version. A map that fails stays in the list
+with its reason while the others go on. When the connection is lost, the disk is
+full or a game starts, the rest waits. **Resume** continues, also after a restart
+of the launcher (`cache/map-queue.json`).
 
 Managed products show their release information, update progress and available
 actions for the selected product. **Full changelog** opens its release notes.
@@ -57,9 +79,10 @@ actions for the selected product. **Full changelog** opens its release notes.
 Select **OpenSCCT Editor** under **Tools**. Its blue theme
 identifies the editor, and **Set up Editor** starts its optional installation.
 
-**Set up Editor** installs the editor and checks the local Steam content build. The editor reads the same stock maps and assets as the modern clients. **Open Editor** starts
+**Set up Editor** installs the editor and, when they are missing, the game files. The editor reads the same stock maps and assets as the modern clients. **Open Editor** starts
 it when setup is ready; **Use current version** remains available when an optional update exists or
-an update fails. **Retry update** remains available after a failure. Game and editor versions and
+an update fails. **Retry update** stays after a failure until a later check succeeds. An installation with
+missing files is offered as a repair, and its old folder is kept beside the new one. Game and editor versions and
 preview preferences are independent.
 
 Updates can be started in the launcher or in the editor. The launcher delegates editor updates to the
@@ -90,7 +113,7 @@ are kept in a separate folder, linked in the completion message. **Set up Editor
 Independently downloaded editor installations are not adopted or removed.
 
 In **Game settings**, **Remove game and shared files…** removes all installed game versions and downloaded
-assets/maps, keeping settings and saves. The Editor application, its projects and the Unreal application have independent installations. If you remove their local base content, run Steam setup before opening them again. Close active clients before changing shared content.
+assets/maps, keeping settings and saves. The Editor application, its projects and the Unreal application have independent installations. If you remove the base content, download the game files again before opening the Editor. Close active clients before changing shared content.
 **Maps** manages optional community downloads.
 
 See the [Linux guide](LINUX.md) for the controls available on Linux.
@@ -147,7 +170,8 @@ named `OpenSCCTUnreal` or `OpenSCCTUnreal-Win64-Shipping` started from `unreal\`
 current version. The launcher never updates itself from these releases.
 
 **What it passes to the game.** The launcher starts `versions\current\OpenSCCTUnreal.exe` from its own folder,
-with the completed local Steam build as its content root. If the required files are missing, select Chaos Theory's Steam folder and build again. With custom maps enabled, the
+with the completed local Steam build as its content root. If the required files are missing, select Chaos Theory's Steam folder and build again. The launcher asks for that
+folder before it downloads the client. An installation with missing files is repaired by installing the same version again. With custom maps enabled, the
 launcher also supplies the selected map root. Paths containing spaces are quoted
 and paths containing a double quote are rejected. The launcher removes the
 `SVM_CONTENT` and `SVM_GAME_ROOT` environment variables from the child process.
@@ -158,7 +182,8 @@ update waits for the running game to close, the tab shows **Waiting for game to 
 
 The game handles its own account sign-in. Website Join links open the Godot entry. **Maps** offers additional community maps.
 
-**Uninstall.** In **Unreal settings**, uninstalling deletes `unreal\` and, if you choose, `unreal-packs\`. It is
+**Uninstall.** In **Unreal settings**, uninstalling deletes `unreal\` and, if you choose, the downloaded maps in
+`unreal\content\packs\` and `unreal-packs\`. It is
 refused while the game runs. It keeps the Godot game, the content packs, the editor, `launcher.json` and the
 game's own saved settings, which are outside the launcher folder. Force close ends only Unreal game processes
 started from `unreal\`.
@@ -233,7 +258,7 @@ The launcher stores its files under `%LOCALAPPDATA%\OpenSCCT` on Windows and
 | `unreal-packs/` | Map packs the Unreal build downloads by itself |
 | `downloads/` | Completed and partial release downloads: `blobs/` for the files of any version, `<version>/` for the rest. Emptied by a finished update |
 | `cache/` | Cached release list and rate-limit state |
-| `content/` | Locally converted Steam builds and the marker selecting the completed build |
+| `content/` | Generations of game files, downloaded or built from Steam, an unfinished one, and the marker selecting the completed one |
 | `packs/` | Downloaded [content packs](CONTENT-PACKS.md) |
 | `maps/` | Original-format maps downloaded by older launchers |
 

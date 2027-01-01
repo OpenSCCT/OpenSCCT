@@ -117,6 +117,8 @@ internal sealed partial class MainForm
         bool update = installed is not null && latest is not null && latest.Version > (pending ?? installed.Version);
         // Only a feed read without a problem shows that nothing is published; a failed read keeps Install.
         bool unreleased = installed is null && _unrealCheck is { Latest: null, Feed.Problem: null };
+        // The same version installs over its own damaged files; the built game files and map packs stay.
+        bool damaged = installed is not null && UnrealService.Damage(installed) is not null;
         // An installed update waits for the running game to close; starting another copy cannot work until then.
         bool waiting = pending is not null && _unreal.IsRunning;
 
@@ -147,6 +149,11 @@ internal sealed partial class MainForm
             _heading.Text = "Unreal update available";
             _launchDetail.Text = $"{UnrealService.DisplayName} {latest!.Version} is ready to download.";
         }
+        else if (damaged)
+        {
+            _heading.Text = $"Repair {UnrealService.DisplayName}";
+            _launchDetail.Text = UnrealService.Damage(installed)!;
+        }
         else if (setupProblem is not null)
         {
             _heading.Text = "Unreal update required";
@@ -168,6 +175,7 @@ internal sealed partial class MainForm
             : unreleased ? "Check again"
             : waiting && !update ? "Waiting for game to close"
             : installed is null ? "Install"
+            : damaged && !update ? "Repair"
             : _unrealSetupFailed ? "Retry update"
             : update ? "Update"
             : setupProblem is not null ? "Check for updates"
@@ -188,6 +196,8 @@ internal sealed partial class MainForm
         SetOperation($"Checking {UnrealService.DisplayName} updates");
         _polls.Read(UnrealList);
         _unrealCheck = await _unreal.CheckAsync(_settings.UnrealIncludePrereleases, cancel);
+        // An earlier failure is settled: the button offers what this check found.
+        if (_unrealCheck.Feed.Problem is null) _unrealSetupFailed = false;
         RefreshReleasePreview();
         ShowCheckStatus(Product.Unreal, UnrealCheckStatus(_unrealCheck));
     }
@@ -208,7 +218,7 @@ internal sealed partial class MainForm
             return;
         }
         bool update = installed is not null && _unrealCheck?.Latest is { } latest && latest.Version > (_unreal.Pending ?? installed.Version);
-        if (installed is null || update || _unrealSetupFailed)
+        if (installed is null || update || _unrealSetupFailed || UnrealService.Damage(installed) is not null)
         {
             await RunAsync(SetupOrUpdateUnrealAsync);
             return;
@@ -260,14 +270,17 @@ internal sealed partial class MainForm
     {
         await CheckUnrealAsync(cancel);
         UnrealInstallation? installed = _unreal.Installed();
-        if (_unrealCheck?.Latest is not { } latest)
+        if (_unreal.NextInstall(_unrealCheck!) is not { } latest)
         {
             if (installed is null) throw new InvalidOperationException(UnrealService.NoReleaseMessage);
+            if (UnrealService.Damage(installed) is { } damage)
+                throw new InvalidOperationException(damage + " That version could not be found on GitHub. Check for updates later.");
             return;
         }
         if (!UnrealService.SupportsSteamContent(latest.Version))
             throw new InvalidOperationException($"{UnrealService.DisplayName} {UnrealService.MinimumSteamVersion} or later is required for Steam assets.");
-        if (installed is not null && latest.Version <= (_unreal.Pending ?? installed.Version)) return;
+        // Several gigabytes come only when they can be played afterwards.
+        if (_unreal.SteamSourceProblem(_steamSource.Value) is { } source) throw new InvalidOperationException(source);
 
         SetOperation($"Installing {UnrealService.DisplayName}");
         SetStatus($"Downloading {UnrealService.DisplayName} {latest.Version}...", Theme.Muted);
@@ -395,7 +408,10 @@ internal sealed partial class MainForm
                 {
                     using Process? process = Process.Start(installer);
                     if (process is not null) await process.WaitForExitAsync(cancel);
-                    installed = true;
+                    installed = process is not null && UnrealService.VcRuntimeInstalled(process.ExitCode) && !_unreal.VcRuntimeMissing();
+                    if (!installed)
+                        SetStatus("The Visual C++ runtime was not installed" + (process is null ? "." : $" (code {process.ExitCode}).") +
+                            $" {UnrealService.DisplayName} cannot start without it.", Theme.Warning);
                 }
                 catch (Win32Exception ex)
                 {

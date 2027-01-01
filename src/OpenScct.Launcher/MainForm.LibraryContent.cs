@@ -50,12 +50,15 @@ internal sealed partial class MainForm
         {
             if (_selected == Product.Ps2) ChooseDiscFolder();
             else if (_selected == Product.Retail) ChooseRetailFolder();
+            else if (_selected != Product.Unreal && _sourceAction == GameFilesAction.BuildFromSteam) ConfirmSteamBuild();
             else ChooseSteamSource();
         };
         Theme.AddRow(card, icon, labels, _sourcePick);
         LibraryVisuals.Round(card, 10);
         return card;
     }
+
+    private GameFilesAction _sourceAction;
 
     private void RefreshSourceAndSteps()
     {
@@ -94,8 +97,11 @@ internal sealed partial class MainForm
             }
             else
             {
-                source = ("Game files from GitHub", "Maps, characters and sounds download from OpenSCCT-Content. You can build them from Steam in Settings instead.", "Use Steam copy");
-                steps = [(editor ? "Editor installed" : "Game installed", client), ("Game files downloaded", assets),
+                var card = GameFilesCard.For(_gameFiles, _steamSource.Value, GodotSteamContent.SupportsClient(_store.Current()));
+                source = (card.Heading, card.Detail, card.Button);
+                _sourceAction = card.Action;
+                steps = [(editor ? "Editor installed" : "Game installed", client),
+                    (_gameFiles.Source == GameFilesSource.Steam ? "Game files built" : "Game files downloaded", assets),
                     ("Ready to play", client && assets)];
             }
         }

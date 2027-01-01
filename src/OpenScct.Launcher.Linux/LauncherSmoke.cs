@@ -61,7 +61,7 @@ internal static class LauncherSmoke
             ContentMap original = extra with { Code = "AQU03" };
             await model.RunAsync("Testing original map", cancel => model.DownloadMapsAsync([original], cancel));
             Require(model.IsError && model.Packs.InstalledMap("AQU03") is null, "Base maps come with the game files, never as extras.");
-            model.RemoveMaps([extra.Code]);
+            await model.RemoveMapsAsync([extra.Code]);
             Require(model.Packs.InstalledMap(extra.Code) is null && !Directory.Exists(Path.Combine(model.Packs.SvMapRoot, extra.Code)),
                 "Removing a map must remove both its files and installation record.");
             if (OperatingSystem.IsLinux())
@@ -117,7 +117,7 @@ internal static class LauncherSmoke
             Require(model.Next == LauncherAction.Update && !model.Playable, "A client from before Steam conversion must require an update.");
             await model.RunAsync("Starting an old client", cancel => model.PlayAsync(true, _ => Task.FromResult(PlayUpdateChoice.PlayCurrent), cancel));
             Require(model.IsError && model.PendingJoin == "test_server-42", "An old game client must not consume a website Join.");
-            model.Reset();
+            await model.ResetAsync();
             Require(!model.ContentReady && model.Next == LauncherAction.Install,
                 "Reset must remove the game files and offer Install again.");
             Require(File.Exists(model.Layout.Settings), "Reset must retain launcher preferences.");

@@ -42,6 +42,10 @@ internal sealed partial class MainForm : Form
     };
 
     /// <summary>What the big button does now.</summary>
+    private readonly ContentStore _packs;
+    private readonly MapQueue _mapQueue;
+    private GameFilesStatus _gameFiles = new(GameFilesSource.None, null, null, null, null, null);
+
     private enum NextAction
     {
         None,
@@ -124,6 +128,8 @@ internal sealed partial class MainForm : Form
         _store = new VersionStore(_layout);
         _settings = LauncherSettings.Load(_layout.Settings);
         _steamContent = new GodotSteamContent(_layout);
+        _packs = new ContentStore(_layout.Packs, Http);
+        _mapQueue = new MapQueue(_packs, System.IO.Path.Combine(_layout.Cache, "map-queue.json"), () => MapFilesInUse() ? MapBrowser.ContentBusyMessage : null);
         _steamSource = new Lazy<string?>(() => discoverRetail || _settings.GodotSteamFolder is not null
             ? GodotSteamContent.FindSource(_settings.GodotSteamFolder) : null);
         _service = CreateService();
@@ -391,6 +397,7 @@ internal sealed partial class MainForm : Form
         FinishUnrealSwitch();
         if (startProblem is not null) _gameStatus = new(startProblem, StatusKind.Warning);
         RefreshLocal();
+        _ = _steamContent.CleanAsync();
         _pendingTimer.Start();
         _updateTimer.Start();
         Product started = _selected;
@@ -442,6 +449,8 @@ internal sealed partial class MainForm : Form
 
         _unrealWasRunning = _unreal.IsRunning;
         _steamContentRoot = _steamContent.ActiveRoot();
+        if (!busy) _gameFiles = _steamContent.Status(_maps.Index);
+        _mapsButton.Text = _maps.UpdateCount > 0 ? $"Maps  ·  {_maps.UpdateCount} to update" : "Maps";
         RenderProductStatus();
         _retailSecondary.Visible = false;
         switch (_selected)
@@ -521,13 +530,22 @@ internal sealed partial class MainForm : Form
         }
         else if (!playable)
         {
-            _heading.Text = "Game files needed";
-            _launchDetail.Text = "Download the maps, characters and sounds from GitHub. Find additional maps under Mods.";
+            _heading.Text = _gameFiles.Unfinished is null ? "Game files needed" : "Finish the download";
+            _launchDetail.Text = _gameFiles.Unfinished is { } u
+                ? $"{u.Done} of {u.Total} downloads are complete." + (u.BytesLeft is long left ? $" {Mb(left)} to go." : string.Empty)
+                : "Download the maps, characters and sounds from GitHub. Find additional maps under Mods.";
+        }
+        else if (_gameFiles.Update is { } files && _pendingWebJoin is null)
+        {
+            _heading.Text = "Game file update";
+            _launchDetail.Text = $"{files.Titles.Count} of the game files have changed: {Mb(files.Bytes)} to download. You can play without them.";
         }
         else
         {
             _heading.Text = _pendingWebJoin is null ? "Ready to play" : "Ready to join";
-            _launchDetail.Text = checkedOnline ? _lastCheck!.WithoutBuild is null ? "You're up to date." : _lastCheck.Line.Text
+            _launchDetail.Text = _mapQueue is { Left: > 0, Running: false } ? "Some maps are still waiting to be downloaded. Resume them under Maps."
+                : _maps.UpdateCount > 0 ? $"{_maps.UpdateCount} of your maps have an update. Find them under Maps."
+                : checkedOnline ? _lastCheck!.WithoutBuild is null ? "You're up to date." : _lastCheck.Line.Text
                 : "Your installed game is ready. Updates are checked before launch.";
         }
     }
@@ -557,7 +575,8 @@ internal sealed partial class MainForm : Form
                 GameStep.Install => (NextAction.Install, "Install", true),
                 GameStep.Update => (NextAction.Update, "Update", true),
                 GameStep.Check => (NextAction.Check, "Check for updates", true),
-                GameStep.GetFiles => (NextAction.BuildFiles, "Download game files", true),
+                GameStep.GetFiles => (NextAction.BuildFiles, _gameFiles.Unfinished is null ? "Download game files" : "Continue download", true),
+                _ when _gameFiles.Update is not null && _pendingWebJoin is null => (NextAction.BuildFiles, "Update game files", true),
                 _ => (NextAction.Play, "PLAY", true),
             };
         if (!busy && _pendingWebJoin is not null && current is not null)
@@ -569,7 +588,7 @@ internal sealed partial class MainForm : Form
                 (next, text, enabled) = (NextAction.Play, "JOIN SESSION", true);
         }
         _next = next;
-        _playCurrent.Visible = !busy && update && playable
+        _playCurrent.Visible = !busy && (update || next == NextAction.BuildFiles) && playable
             && (_pendingWebJoin is null || current! >= WebJoinRequest.MinimumGameVersion);
         _playCurrent.Enabled = !busy;
         _playCurrent.Text = _pendingWebJoin is null ? "Play current version" : "Join with current version";
@@ -1163,8 +1182,7 @@ internal sealed partial class MainForm : Form
         }
         if (dialog.RemoveGameFilesRequested)
         {
-            RemoveGameFiles();
-            RefreshLocal();
+            _ = RemoveGameFilesAsync();
             return;
         }
 
@@ -1191,7 +1209,7 @@ internal sealed partial class MainForm : Form
                 await InstallReset.ForceCloseProcessesAsync(_layout);
                 // Unreal can hold the Steam generation open while it runs.
                 await _unreal.ForceCloseAsync(cancel);
-                RemoveGameFiles(forceCloseAttempted: true);
+                await RemoveGameFilesCoreAsync(forceCloseAttempted: true);
             }
             catch (Win32Exception ex)
             {
@@ -1204,8 +1222,13 @@ internal sealed partial class MainForm : Form
     /// Deletes what the launcher installed once the game and editor release their files. The OpenSCCT Unreal
     /// install and its map packs are kept (they have their own uninstall on the Unreal tab).
     /// </summary>
-    private void RemoveGameFiles(bool forceCloseAttempted = false)
+    private Task RemoveGameFilesAsync(bool forceCloseAttempted = false) => RunAsync(_ => RemoveGameFilesCoreAsync(forceCloseAttempted));
+
+    /// <summary>Runs inside <see cref="RunAsync"/>, which refuses while maps are downloading.</summary>
+    private async Task RemoveGameFilesCoreAsync(bool forceCloseAttempted)
     {
+        _operationCanCancel = false;
+        SetOperation("Removing game files");
         // Unreal and the editor both read these generated files.
         if (_editor.IsRunning || _games.Running().Count > 0 || _unreal.IsRunning)
         {
@@ -1218,7 +1241,10 @@ internal sealed partial class MainForm : Form
             return;
         }
 
-        IReadOnlyList<string> failed = InstallReset.Run(_layout, Program.ExePath);
+        RefreshLocal();
+        IReadOnlyList<string> failed = await Task.Run(() => InstallReset.Run(_layout, Program.ExePath));
+        _mapQueue.Clear();
+        _maps.Rescan();
         SetStatus(
             failed.Count == 0
                 ? "Game and shared files removed. Choose Install to set up Godot again."

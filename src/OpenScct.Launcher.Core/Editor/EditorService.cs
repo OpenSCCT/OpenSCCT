@@ -83,11 +83,11 @@ public sealed partial class EditorService
     {
         var installed = Installed();
         if (installed is not null && !SupportsSteamContent(installed.Version))
-            return $"Update the Editor to {MinimumSteamEditorVersion} or later to use content built from Steam.";
+            return $"Update the Editor to {MinimumSteamEditorVersion} or later to use the installed game files.";
         SemVersion minimum = installed?.MinimumGameVersion > MinimumGameVersion ? installed.MinimumGameVersion : MinimumGameVersion;
         SemVersion? game = new VersionStore(_layout).Current();
         if (game is null || game < minimum) return $"Editor needs OpenSCCT {minimum} or later. Set up Editor to install the game.";
-        return SteamContentInstall.ActiveRoot(_layout.Content) is null ? "Build the Editor's stock game files from your Steam installation." : null;
+        return SteamContentInstall.ActiveRoot(_layout.Content) is null ? "The maps and assets the Editor needs are not installed. Set up Editor to download them." : null;
     }
 
     public bool IsRunning => (RunningOverride?.Invoke(_layout.Editor) ?? RunningIn(_layout.Editor)) || UpdateInProgress;
@@ -158,23 +158,36 @@ public sealed partial class EditorService
         return info;
     }
 
-    public async Task InstallOrUpdateAsync(EditorOffer offer, IProgress<EditorProgress>? progress, CancellationToken cancel)
+    /// <summary>The launcher installed this Editor, and files it cannot run without are missing or unreadable.</summary>
+    public bool Damaged => Directory.Exists(_layout.Editor) && Installed() is null && !NeedsRecovery && File.Exists(Path.Combine(_layout.Editor, ManagedMarker));
+
+    /// <summary>Why the Editor cannot be installed or repaired here, or null. Asked before anything is downloaded for it.</summary>
+    public string? InstallProblem()
+    {
+        if (!_layout.Platform.Equals(LauncherPlatform.WindowsX64)) return "Editor installation is currently supported on Windows only.";
+        if (NeedsRecovery || Installed() is not null || !Directory.Exists(_layout.Editor)) return null;
+        if ((File.GetAttributes(_layout.Editor) & FileAttributes.ReparsePoint) != 0 || !Damaged)
+            return $"The editor folder exists but is incomplete, and the launcher did not install it. Move {_layout.Editor} aside before installing; your files have been kept.";
+        return IsRunning ? "The editor is damaged. Save your work and close the editor and its command-line tools so it can be repaired." : null;
+    }
+
+    /// <returns>Where the damaged editor folder that was replaced is kept, or null.</returns>
+    public async Task<string?> InstallOrUpdateAsync(EditorOffer offer, IProgress<EditorProgress>? progress, CancellationToken cancel)
     {
         if (!_layout.Platform.Equals(LauncherPlatform.WindowsX64)) throw new InvalidOperationException("Editor installation is currently supported on Windows only.");
         if (NeedsRecovery) await RecoverAsync(progress, cancel).ConfigureAwait(false);
         EditorInstallation? installed = Installed();
         if (installed is not null)
         {
-            if (offer.Version <= installed.Version) return;
+            if (offer.Version <= installed.Version) return null;
             if (!File.Exists(Path.Combine(_layout.Editor, ManagedMarker)))
                 throw new InvalidOperationException("This editor folder is not managed by the launcher. Keep it separate from the launcher installation.");
             if (IsRunning) throw new InvalidOperationException("Save your work and close the editor and its command-line tools before updating here. The editor can also update itself.");
             await UpdateAsync(offer, progress, cancel).ConfigureAwait(false);
-            return;
+            return null;
         }
 
-        if (Directory.Exists(_layout.Editor))
-            throw new InvalidOperationException("The editor folder exists but is incomplete. Restore its interrupted update or move that folder aside before reinstalling; your files have been kept.");
+        if (InstallProblem() is { } refused) throw new InvalidOperationException(refused);
 
         progress?.Report(new("Downloading editor"));
         string metadata = await SmallAssetAsync(offer.Metadata, cancel).ConfigureAwait(false);
@@ -206,8 +219,24 @@ public sealed partial class EditorService
             progress?.Report(new("Checking editor startup"));
             await (ProbeOverride is { } probe ? probe(staging, offer.Version, cancel) : ProbeAsync(staging, offer.Version, cancel)).ConfigureAwait(false);
             cancel.ThrowIfCancellationRequested();
-            Directory.Move(staging, _layout.Editor);
+            string? kept = null;
+            if (Directory.Exists(_layout.Editor))
+            {
+                // The download took a while: ask again. The folder can hold projects, so it is moved and never deleted.
+                if (InstallProblem() is { } changed) throw new InvalidOperationException(changed);
+                kept = Path.Combine(_layout.Root, "editor-preserved-" + Guid.NewGuid().ToString("N"));
+                Directory.Move(_layout.Editor, kept);
+            }
+            try { Directory.Move(staging, _layout.Editor); }
+            catch when (kept is not null)
+            {
+                Directory.Move(kept, _layout.Editor);
+                throw;
+            }
             progress?.Report(new("Editor installed"));
+            try { File.Delete(zip); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* Still being scanned. Only its room is lost. */ }
+            return kept;
         }
         finally
         {

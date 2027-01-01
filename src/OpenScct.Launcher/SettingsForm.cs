@@ -169,7 +169,7 @@ internal sealed class SettingsForm : Form
         else if (_unrealMode)
         {
             Row(Link("Open Unreal installation folder", layout.Unreal, "OpenUnrealFolder"), 6);
-            Row(Link("Open Unreal map packs folder", layout.UnrealPacks, "OpenUnrealMapPacks"), 4);
+            Row(Link("Open Unreal map packs folder", UnrealService.MapPacksIn(layout), "OpenUnrealMapPacks"), 4);
             Button uninstall = Theme.Button("Uninstall Unreal...");
             uninstall.Name = "UninstallUnreal";
             uninstall.Enabled = HasEntries(layout.Unreal);
@@ -188,7 +188,7 @@ internal sealed class SettingsForm : Form
             remove.Name = "RemoveGameFiles";
             remove.Click += (_, _) => ConfirmRemoveGameFiles();
             Row(Theme.Label("Game installation", Theme.Heading, Theme.Accent), 18);
-            Row(Theme.Wrapping(Theme.Label("Remove installed Godot versions, built game files, shared assets and downloaded maps. Keeps settings and saves. Unreal and the editor will need the Steam files built again.", Theme.Small, Theme.Muted)), 6);
+            Row(Theme.Wrapping(Theme.Label("Remove installed Godot versions, built game files, shared assets and downloaded maps. Keeps settings and saves. The editor will need the game files downloaded again.", Theme.Small, Theme.Muted)), 6);
             Row(remove);
         }
         scroll.Controls.Add(root);
@@ -267,7 +267,7 @@ internal sealed class SettingsForm : Form
     {
         DialogResult answer = MessageBox.Show(
             this,
-            $"Remove all Godot versions, built game files, shared assets and downloaded maps?\n\nThe editor and {UnrealService.DisplayName} will need the Steam files built again. The editor application, {UnrealService.DisplayName}, projects, settings, saves and launcher preferences are kept.",
+            $"Remove all Godot versions, built game files, shared assets and downloaded maps?\n\nThe editor will need them downloaded again. {UnrealService.DisplayName} keeps its own game files. The editor application, {UnrealService.DisplayName}, projects, settings, saves and launcher preferences are kept.",
             "Remove game and shared files",
             MessageBoxButtons.OKCancel,
             MessageBoxIcon.Warning,

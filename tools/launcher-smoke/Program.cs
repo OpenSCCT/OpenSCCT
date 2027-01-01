@@ -275,7 +275,7 @@ internal static class Program
             case "remove-blocked":
                 EditorService editor = Field<EditorService>(form, "_editor");
                 typeof(EditorService).GetProperty("RunningOverride", Hidden)!.SetValue(editor, (Func<string, bool>)(_ => true));
-                Call(form, "RemoveGameFiles", false);
+                Call(form, "RemoveGameFilesAsync", false);
                 break;
             case "building":
             case "game-downloading":
@@ -681,7 +681,7 @@ internal static class Program
         Check(!controls.OfType<Button>().Any(c => c.Name is "RemoveGameFiles" or "UninstallEditor"), label + " other products' removal actions are absent");
         LinkLabel[] links = controls.OfType<LinkLabel>().ToArray();
         Check(links.SingleOrDefault(c => c.Name == "OpenUnrealFolder")?.AccessibleDescription == layout.Unreal, label + " Unreal folder targets the fixture install");
-        Check(links.SingleOrDefault(c => c.Name == "OpenUnrealMapPacks")?.AccessibleDescription == layout.UnrealPacks, label + " Unreal map packs folder targets the fixture");
+        Check(links.SingleOrDefault(c => c.Name == "OpenUnrealMapPacks")?.AccessibleDescription == OpenScct.Launcher.Unreal.UnrealService.MapPacksIn(layout), label + " Unreal map packs folder targets the fixture");
         Button uninstall = controls.OfType<Button>().Single(c => c.Name == "UninstallUnreal");
         Check(uninstall.Enabled && uninstall.Text.StartsWith("Uninstall Unreal", StringComparison.Ordinal), label + " installed Unreal build can be uninstalled");
         if (!IsInClient(host, uninstall))
@@ -1358,6 +1358,9 @@ internal static class Program
                     string folder = unreal.VersionDir(version.ToString());
                     Directory.CreateDirectory(folder);
                     File.WriteAllText(Path.Combine(folder, UnrealService.StarterExe), "fixture; never executed");
+                    string shipping = Path.Combine(folder, "OpenSCCTUnreal", "Binaries", "Win64", "OpenSCCTUnreal-Win64-Shipping.exe");
+                    Directory.CreateDirectory(Path.GetDirectoryName(shipping)!);
+                    File.WriteAllText(shipping, "fixture; never executed");
                     File.WriteAllText(Path.Combine(folder, "version.json"), JsonSerializer.Serialize(new
                     {
                         product = UnrealService.Product, version = version.ToString(),
