@@ -20,7 +20,7 @@ public sealed class HudActivityFeedTests
     private static HudActivityEntry Classify(string messageClass, int message, PlayerReplicationInfo? actor = null,
         PlayerReplicationInfo? victim = null, UObject? source = null, PlayerReplicationInfo? local = null, float now = 1f)
     {
-        Assert.True(HudActivityClassifier.TryCreate(messageClass, message, actor, victim, source, local, now, "", out HudActivityEntry entry));
+        Assert.True(HudActivityClassifier.TryCreate(messageClass, message, actor, victim, source, local, now, out HudActivityEntry entry));
         return entry;
     }
 
@@ -181,7 +181,7 @@ public sealed class HudActivityFeedTests
     [InlineData(60)]
     [InlineData(61)]
     public void GuidanceAndUrgentLocalPromptsRetainTheirExistingRouting(int message) =>
-        Assert.False(HudActivityClassifier.TryCreate(HudMessages.GameMessagesClass, message, null, null, null, null, 1f, "", out _));
+        Assert.False(HudActivityClassifier.TryCreate(HudMessages.GameMessagesClass, message, null, null, null, null, 1f, out _));
 
     [Theory]
     [InlineData(1)]

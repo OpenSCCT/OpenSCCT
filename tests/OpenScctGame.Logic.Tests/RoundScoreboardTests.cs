@@ -98,12 +98,10 @@ public sealed class RoundScoreboardTests
     public void Legacy_compact_roster_settings_are_ignored_and_not_saved_again()
     {
         var settings = GameSettings.FromJson("""
-            { "show_scoreboard": false, "show_ping": true, "scoreboard_split_team_size": 4,
+            { "show_scoreboard": false, "show_ping": true, "scoreboard_split_team_size": 4, "show_fps": true,
               "hud_layout": { "Spy": { "Scoreboard": { "Visible": false, "Scale": 3 } } } }
             """);
-        Assert.True(settings.ShowScoreboard);
-        Assert.False(settings.ShowPing);
-        Assert.Equal(3, settings.ScoreboardSplitTeamSize);
+        Assert.True(settings.ShowFps); // The rest of the file still loads.
         Assert.False(settings.HudLayout.Spy.ContainsKey("Scoreboard"));
         string saved = settings.ToJson();
         Assert.DoesNotContain("\"show_scoreboard\"", saved);

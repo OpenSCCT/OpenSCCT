@@ -206,8 +206,6 @@ public sealed class GameSettingsTests : IDisposable
         Assert.Equal("CurveMedium", s.MercPad.LookResponse);
         Assert.Equal(0.5f, s.SoundVolume);
         Assert.Equal(1f, s.VoiceVolume);
-        Assert.True(s.ShowScoreboard);
-        Assert.False(s.ShowPing);
     }
 
     [Fact]

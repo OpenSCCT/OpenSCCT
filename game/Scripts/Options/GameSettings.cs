@@ -908,24 +908,6 @@ public sealed class GameSettings
 
     // ---- HUD -----------------------------------------------------------------------------------------------
 
-    /// <summary>Legacy source compatibility only. The removed compact roster's saved state is ignored.</summary>
-    [JsonIgnore]
-    [JsonPropertyName("show_scoreboard")]
-    [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:qol.scoreboard show_scoreboard = true")]
-    public bool ShowScoreboard { get; set; } = true;
-
-    /// <summary>Kept for old files. The full scoreboard always shows latency.</summary>
-    [JsonIgnore]
-    [JsonPropertyName("show_ping")]
-    [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:qol.scoreboard show_ping first-run false")]
-    public bool ShowPing { get; set; }
-
-    /// <summary>Kept for old files. The full scoreboard always separates the roles.</summary>
-    [JsonIgnore]
-    [JsonPropertyName("scoreboard_split_team_size")]
-    [Provenance(ProvenanceKind.Decoded, "spec/reloaded/FEATURES.md rl:qol.scoreboard scoreboard_split_team_size = 3 (1 to 4)")]
-    public int ScoreboardSplitTeamSize { get; set; } = 3;
-
     [JsonPropertyName("show_fps")]
     public bool ShowFps { get; set; }
 
@@ -1128,7 +1110,6 @@ public sealed class GameSettings
         ShadowQuality = LookSettings.Range(ShadowQuality, 0.5f, 16f);
         PostQuality = Math.Clamp(PostQuality, 0, 1);
         if (!Enum.IsDefined(SmokeQuality)) SmokeQuality = ResponsiveSmokeQuality.Medium;
-        ScoreboardSplitTeamSize = Math.Clamp(ScoreboardSplitTeamSize, 1, 4);
         MsaaSamples = MsaaSamples <= 2 ? 2 : MsaaSamples <= 4 ? 4 : 8;
         HackAlpha = Math.Clamp(HackAlpha, 0, 255);
         TeammateNamesOpacity = Math.Clamp(TeammateNamesOpacity, 10, 100);
