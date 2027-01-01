@@ -142,7 +142,13 @@ internal sealed class FilmPlayer
                 }
 
                 long now = Stopwatch.GetTimestamp();
-                if (now - due > MostLate) due = now;
+                int lost = 0;
+                if (now - due > MostLate)
+                {
+                    lost = (int)((now - due) / (frame * _pace.Step));
+                    due = now;
+                }
+
                 // Too late, or the window did not draw the last one in a whole frame: this one is not even drawn here.
                 bool shown = now - due <= frame && !(unseen && Undrawn) && Show(film, clock, due, ref next);
                 if (shown) drawn = due;
@@ -152,7 +158,7 @@ internal sealed class FilmPlayer
                     if (Undrawn) clock.WaitUntil(due);
                 }
 
-                _pace.Add(!shown, Stopwatch.GetTimestamp());
+                _pace.Add(!shown, Stopwatch.GetTimestamp(), lost);
                 unseen = !shown;
                 due += frame;
             }

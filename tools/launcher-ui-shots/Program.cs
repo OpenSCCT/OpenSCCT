@@ -18,10 +18,50 @@ namespace OpenScct.LauncherShots;
 /// <summary>
 /// Draws the launcher window in every state without showing it, saves the pictures under local/launcher-ui, and fails when
 /// a text is cut off, controls overlap or the keyboard loses its place.
-/// dotnet run --project tools/launcher-ui-shots [-- name part] [--checks] [--show]
+/// dotnet run --project tools/launcher-ui-shots [-- name part] [--checks] [--show] [--slide]
 /// </summary>
 internal static class Program
 {
+    /// <summary>Opens and closes blades in a real window, with and without the film, and prints how evenly the frames come.</summary>
+    private static LauncherWindow SlideWindow()
+    {
+        var demo = new DemoLauncher(true) { Phase = Phase.Ready };
+        demo.Refresh();
+        var window = new LauncherWindow(demo, new AvaloniaPlatform());
+        window.Opened += async (_, _) =>
+        {
+            await Task.Delay(3000);
+            foreach (bool film in new[] { false, true, false, true })
+            {
+                demo.SetFilmPlaying(film);
+                await Task.Delay(1500);
+                var gaps = new List<double>();
+                for (int i = 0; i < 12; i++)
+                {
+                    demo.SelectProduct(i % 2 == 0 ? LauncherProduct.Editor : LauncherProduct.Game);
+                    long started = Stopwatch.GetTimestamp(), last = started;
+                    while (Stopwatch.GetElapsedTime(started).TotalMilliseconds < 300)
+                    {
+                        var drawn = new TaskCompletionSource();
+                        window.RequestAnimationFrame(_ => drawn.SetResult());
+                        await drawn.Task;
+                        long now = Stopwatch.GetTimestamp();
+                        gaps.Add(Stopwatch.GetElapsedTime(last, now).TotalMilliseconds);
+                        last = now;
+                    }
+
+                    await Task.Delay(300);
+                }
+
+                gaps.Sort();
+                Console.WriteLine(FormattableString.Invariant($"film {(film ? "playing" : "paused "),-8} {gaps.Count / 12,3} frames a slide, {gaps.Average(),5:F1} ms apart, 95% {gaps[gaps.Count * 95 / 100],5:F1}, longest {gaps[^1],5:F1}"));
+            }
+
+            window.Close();
+        };
+        return window;
+    }
+
     private static readonly (int Width, int Height)[] Sizes = [(1180, 740), (720, 480), (1920, 1080)];
 
     [STAThread]
@@ -33,6 +73,8 @@ internal static class Program
             demo.Refresh();
             return AppBuilder.Configure(() => new LauncherApp(() => new LauncherWindow(demo, new AvaloniaPlatform()))).UsePlatformDetect().StartWithClassicDesktopLifetime([]);
         }
+
+        if (args.Contains("--slide")) return AppBuilder.Configure(() => new LauncherApp(SlideWindow)).UsePlatformDetect().StartWithClassicDesktopLifetime([]);
 
         var clock = Stopwatch.StartNew();
         string? only = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));

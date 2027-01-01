@@ -37,7 +37,8 @@ internal sealed class FilmPace
     /// <summary>One frame that should have been drawn.</summary>
     /// <param name="late">It was not, because it came too late or the window had not drawn the one before.</param>
     /// <param name="now">The time, as <see cref="Stopwatch"/> gives it.</param>
-    public void Add(bool late, long now)
+    /// <param name="lost">How many frames' time was given up before it, because the film was too far behind.</param>
+    public void Add(bool late, long now, int lost = 0)
     {
         if (_started < 0)
         {
@@ -45,8 +46,8 @@ internal sealed class FilmPace
             if (_steady == 0) _steady = now;
         }
 
-        _frames++;
-        if (late) _late++;
+        _frames += lost + 1;
+        _late += late ? lost + 1 : lost;
         if (now - _started < Look) return;
         // A single hitch is no reason. A quarter of the frames is.
         bool bad = _late * 4 > _frames;

@@ -9,6 +9,7 @@ dotnet run --project tools/launcher-ui-shots                # every picture and 
 dotnet run --project tools/launcher-ui-shots -- maps        # only pictures with "maps" in their name
 dotnet run --project tools/launcher-ui-shots -- --checks    # only the checks of behaviour
 dotnet run --project tools/launcher-ui-shots -- --show      # open the window on made-up data
+dotnet run --project tools/launcher-ui-shots -- --slide     # open it, move the blades and print how even the frames are
 ```
 
 Each state is drawn at 1180x740, 720x480 and 1920x1080, some also at a larger display scale. The checks cover the

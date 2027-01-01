@@ -212,7 +212,7 @@ internal static class Program
         Run(3, 10);
         Run(5, 0);
         Expect("neither does a hitch of a few seconds", pace.Step == 1);
-        Run(8, 5);
+        for (int i = 0; i < 40; i++) pace.Add(false, now += Stopwatch.Frequency / 5, 5);
         Expect("late for longer shows every second frame", pace.Step == 2);
         Run(50, 0);
         Expect("and stays there for a while", pace.Step == 2);
