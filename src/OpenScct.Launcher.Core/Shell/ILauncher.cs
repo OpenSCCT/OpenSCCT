@@ -33,6 +33,9 @@ public interface ILauncher
     /// </summary>
     bool RequestClose();
 
+    /// <summary>Windows signs out or shuts down. Work stops where it is and goes on at the next start. The window closes at once.</summary>
+    void SystemClosing() { }
+
     /// <summary>A website link or another start of the launcher.</summary>
     void Open(LauncherRequest request);
 }
@@ -70,4 +73,7 @@ public interface ILauncherPlatform
 
     /// <summary>Closes this launcher and starts the one at the path.</summary>
     void Restart(string executable);
+
+    /// <summary>The same with arguments for the new launcher. It throws when that one does not start, and stays open then.</summary>
+    void Restart(string executable, IReadOnlyList<string> arguments) => Restart(executable);
 }

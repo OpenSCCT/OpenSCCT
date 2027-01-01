@@ -36,7 +36,8 @@ internal sealed partial class MainForm
             settings.Save(_layout.Settings);
             _settings = settings;
             _steamSource = new Lazy<string?>(() => source);
-            SetStatus("Steam installation selected.", Theme.Accent);
+            SetStatus(_selected == Product.Unreal ? "Steam installation selected."
+                : "Steam folder saved. Your game files stay as they are until you choose Build from Steam.", Theme.Accent);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -48,6 +49,14 @@ internal sealed partial class MainForm
             _detailsKey = null;
             RefreshLocal();
         }
+    }
+
+    private void ConfirmSteamBuild()
+    {
+        if (MessageBox.Show(this,
+            "Build the maps, characters and sounds from your Steam copy?\n\nThis takes several minutes. The files you have now stay in use until it is complete.",
+            "Build from Steam", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+        _ = RunAsync(BuildSteamContentAsync);
     }
 
     private async Task EnsureSteamContentAsync(CancellationToken cancel, SemVersion? requiredGame = null)
@@ -65,42 +74,35 @@ internal sealed partial class MainForm
         if (_steamContent.ActiveRoot() is null) await DownloadGameFilesAsync(cancel);
     }
 
+    private Task DownloadGameFilesAsync(CancellationToken cancel) => DownloadGameFilesAsync(cancel, again: false);
+
     /// <summary>
-    /// Downloads the shared packs and the base maps from OpenSCCT-Content into a new game file generation, then the
-    /// other stock maps into the packs folder, where Maps manages them.
+    /// Downloads or updates the game files (<see cref="GameFilesDownload"/>). <paramref name="again"/> fetches them even
+    /// when nothing has changed.
     /// </summary>
-    private async Task DownloadGameFilesAsync(CancellationToken cancel)
+    private async Task DownloadGameFilesAsync(CancellationToken cancel, bool again)
     {
         if (_steamContent.ActiveRoot() is not null && (_games.Running().Count > 0 || _unreal.IsRunning || EditorUsesSharedContent()))
             throw new InvalidOperationException("Close the game versions and editor before downloading their game files again.");
         SetOperation("Downloading game files");
         SetStatus("Loading the map list from GitHub.", Theme.Muted);
-        var packs = new ContentStore(_layout.Packs, Http);
-        ContentIndex index = await packs.FetchIndexAsync(cancel);
-        if (index.FromOfflineCache)
-            throw new IOException("GitHub could not be reached. Check your internet connection and try again.");
-        await _steamContent.DownloadAsync(index, Http, PackReporter, cancel);
-        var extra = PackedContent.MapsToFetch(index, packs, firstDownload: true)
-            .Where(m => !SteamVersusMaps.Contains(m.Code)).ToList();
-        int n = 0;
-        foreach (ContentMap map in extra)
-            await packs.InstallMapAsync(map, ContentKind.Full, PackReporter($"{map.DisplayTitle} ({++n} of {extra.Count} more maps)"), cancel);
-        SetStatus("Game files are ready.", Theme.Accent);
+        ContentIndex index = await _packs.FetchIndexAsync(cancel);
+        _maps.SetIndex(index);
+        MapQueueResult? maps;
+        using (var progress = new UiProgress<ContentDownloadProgress>(ShowContentProgress))
+            maps = await new GameFilesDownload(_steamContent, _packs, _mapQueue).RunAsync(index, Http, progress, cancel, again);
+        SetStatus("Game files are ready." + (maps is { Success: false } ? " " + maps.Summary : string.Empty),
+            maps is { Success: false } ? Theme.Warning : Theme.Accent);
     }
 
-    private IProgress<PackProgress> PackReporter(string name)
+    private void ShowContentProgress(ContentDownloadProgress p)
     {
-        SetStatus("Downloading " + name + ".", Theme.Muted);
-        _progress.Fraction = 0;
-        _progress.Visible = true;
-        _progressText.Visible = true;
-        return new Progress<PackProgress>(p =>
-        {
-            if (IsDisposed || _work is null) return;
-            _progress.Visible = p.Total > 0;
-            _progress.Fraction = p.Total > 0 ? (double)p.Received / p.Total : 0;
-            _progressText.Text = p.Extracting ? "Unpacking " + name : $"{name}  ·  {Mb(p.Received)} of {Mb(p.Total)}";
-        });
+        if (IsDisposed || _work is null) return;
+        if (_status.Text != p.Heading) SetStatus(p.Heading, Theme.Muted);
+        _progress.Visible = p.Total > 0;
+        _progress.Fraction = p.Fraction;
+        _progressText.Visible = p.Total > 0;
+        _progressText.Text = $"{Mb(p.Received)} of {Mb(p.Total)}" + (p.BytesPerSecond > 0 ? $"  {Mb(p.BytesPerSecond)}/s" : string.Empty);
     }
 
     private async Task BuildSteamContentAsync(CancellationToken cancel)
@@ -139,7 +141,7 @@ internal sealed partial class MainForm
                 SetStatus(lastUnit ? $"Finishing {unit}. This last part can take several minutes." : "Converting the Steam game files.", Theme.Muted);
             }
         }
-        var progress = new Progress<ContentProgress>(p =>
+        using var progress = new UiProgress<ContentProgress>(p =>
         {
             if (IsDisposed || _work is null || cancel.IsCancellationRequested) return;
             if (last is null) SetStatus("Converting the Steam game files.", Theme.Muted);
@@ -153,8 +155,9 @@ internal sealed partial class MainForm
         using var tick = new System.Windows.Forms.Timer { Interval = 1000 };
         tick.Tick += (_, _) => Show();
         tick.Start();
-        await _steamContent.BuildAsync(_store.DirOf(version), source, progress, cancel);
+        await _steamContent.BuildAsync(_store.DirOf(version), version.ToString(), source, progress, cancel);
         tick.Stop();
+        progress.Dispose();
         SetStatus("Steam game files are ready.", Theme.Accent);
     }
 

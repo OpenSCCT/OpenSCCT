@@ -37,7 +37,11 @@ public enum MapCardState { Available, Installed, UpdateAvailable, Waiting, Worki
 /// <param name="Code">The map code, which also names its picture.</param>
 /// <param name="Progress">0 to 1 while <paramref name="State"/> is Working.</param>
 /// <param name="More">Further actions for the context menu.</param>
-public sealed record MapCard(string Code, string Title, string Status, MapCardState State, double Progress, UiAction Main, IReadOnlyList<UiAction> More);
+public sealed record MapCard(string Code, string Title, string Status, MapCardState State, double Progress, UiAction Main, IReadOnlyList<UiAction> More)
+{
+    /// <summary>Everything else about the map, in lines: for a tooltip and a screen reader.</summary>
+    public string? Detail { get; init; }
+}
 
 /// <summary>A list the player picks one entry from.</summary>
 public sealed record UiChoice(string Name, IReadOnlyList<string> Options, int Selected, Action<int> Select);
@@ -47,7 +51,11 @@ public sealed record UiChoice(string Name, IReadOnlyList<string> Options, int Se
 /// <param name="Actions">Actions on the whole list, such as Update all.</param>
 /// <param name="Message">Why the list is empty, old or locked, or null.</param>
 public sealed record MapsState(MapFilter Filter, string Search, int Total, int Installed, int Updates, IReadOnlyList<MapCard> Cards,
-    IReadOnlyList<UiChoice> Choices, IReadOnlyList<UiAction> Actions, WorkState? Work = null, UiMessage? Message = null, bool Loading = false);
+    IReadOnlyList<UiChoice> Choices, IReadOnlyList<UiAction> Actions, WorkState? Work = null, UiMessage? Message = null, bool Loading = false)
+{
+    /// <summary>The code of the map a link asked for. The window scrolls to it and marks it.</summary>
+    public string? Highlight { get; init; }
+}
 
 public sealed record UiMessage(Severity Severity, string Text, UiAction? Action = null, UiAction? Dismiss = null);
 

@@ -399,6 +399,9 @@ public sealed class DeltaInstaller
             files.Files.Sum(f => f.Size) + plan.Assets().Sum(a => a.Size - ResumableDownloader.BytesOnDisk(BlobPath(blobs, a), a.Size)),
             FreeSpaceProbe);
 
+    /// <summary>What an earlier try has of the plan's downloads already.</summary>
+    internal long BytesKept(Plan plan) => plan.Assets().Sum(a => ResumableDownloader.BytesOnDisk(BlobPath(BlobFolder(_layout), a), a.Size));
+
     private static string BlobPath(string blobs, ReleaseAsset asset) => Path.Combine(blobs, Path.GetFileName(asset.Name));
 
     /// <summary>Gunzips <paramref name="gz"/> to <paramref name="dest"/>; false (and no file) when the result has another SHA-256.</summary>

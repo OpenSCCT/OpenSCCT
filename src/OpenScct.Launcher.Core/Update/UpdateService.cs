@@ -4,6 +4,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenScct.Launcher.GitHub;
@@ -27,6 +29,9 @@ public sealed record UpdateCheck(
     /// <summary>A release newer than <see cref="Latest"/> and the installed version that has no build for this system, or null.</summary>
     public SemVersion? WithoutBuild { get; init; }
 
+    /// <summary><see cref="Latest"/> has a build for this system.</summary>
+    public bool Installable { get; init; }
+
     /// <summary>What the check found, in words.</summary>
     public CheckLine Line => CheckLine.For(Feed, ProductName, Installed is not null, Latest is not null, GameUpdateAvailable, WithoutBuild);
 
@@ -41,6 +46,9 @@ public sealed record UpdateCheck(
 
     private const string ProductName = "OpenSCCT";
 }
+
+/// <summary>What an update downloads, and how much of that an earlier try has kept.</summary>
+public sealed record UpdateSize(long Total, long Kept);
 
 public enum InstallOutcome
 {
@@ -87,6 +95,7 @@ public static class UpdatePhases
 public sealed class UpdateService
 {
     private const long MaxChecksumFileBytes = 1 << 20;
+    private const long MaxFileListBytes = 32 << 20;
 
     private readonly LauncherLayout _layout;
     private readonly VersionStore _store;
@@ -150,7 +159,29 @@ public sealed class UpdateService
         // Only game releases carry it.
         SemVersion? latestLauncher = latest is null || !IsGame ? null : ReleasePicker.LauncherVersion(latest, _layout.Platform);
         bool launcher = latestLauncher is not null && launcherVersion is not null && latestLauncher > launcherVersion;
-        return new UpdateCheck(feed, latest, installed, game, launcher) { LatestLauncher = latestLauncher, WithoutBuild = withoutBuild };
+        return new UpdateCheck(feed, latest, installed, game, launcher) { LatestLauncher = latestLauncher, WithoutBuild = withoutBuild, Installable = latest is not null && HasBuild(latest) };
+    }
+
+    /// <summary>
+    /// How much an install of <paramref name="release"/> would download. Reads the release's file list and the installed
+    /// files and changes nothing. Not while an install runs.
+    /// </summary>
+    public async Task<UpdateSize> DownloadSizeAsync(VersionedRelease release, CancellationToken cancel)
+    {
+        ArgumentNullException.ThrowIfNull(release);
+        if (ReleasePicker.FilesAsset(release, _layout.Platform, _names) is { } list)
+        {
+            string expected = await ExpectedHashAsync(release, list, cancel).ConfigureAwait(false);
+            string text = await Downloader.GetTextAsync(() => _github.CreateAssetRequest(list), MaxFileListBytes, cancel).ConfigureAwait(false);
+            if (!string.Equals(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))), expected, StringComparison.OrdinalIgnoreCase))
+                throw new UpdateRejectedException($"{list.Name} does not match its published SHA-256.");
+            var delta = new DeltaInstaller(_layout, _store, _github, Downloader);
+            DeltaInstaller.Plan plan = await delta.PlanAsync(BuildFiles.Parse(text), _github.KnownReleases(), cancel).ConfigureAwait(false);
+            return new UpdateSize(plan.DownloadBytes, delta.BytesKept(plan));
+        }
+
+        ReleaseAsset? zip = ReleasePicker.GameAsset(release, _layout.Platform, _names);
+        return zip is null ? new UpdateSize(0, 0) : new UpdateSize(zip.Size, ResumableDownloader.BytesOnDisk(DownloadPath(release, zip), zip.Size));
     }
 
     private bool HasBuild(VersionedRelease release) =>
@@ -438,9 +469,26 @@ public sealed class UpdateService
 
         ReleaseAsset asset = ReleasePicker.LauncherAsset(release, _layout.Platform)
             ?? throw new UpdateRejectedException($"Release {release.Version} has no launcher ({_layout.Platform.LauncherFileName}).");
-        string file = await DownloadVerifiedAsync(release, asset, progress, cancel).ConfigureAwait(false);
+        // A folder of its own: the launcher's update runs beside an install, which clears the version folders.
+        string folder = Path.Combine(_layout.Downloads, "launcher");
+        DeleteOthers(folder, Path.GetFileName(asset.Name));
+        string file = await DownloadVerifiedAsync(release, asset, progress, cancel, Path.Combine(folder, Path.GetFileName(asset.Name))).ConfigureAwait(false);
         swap.Stage(file, ReleasePicker.LauncherVersion(release, _layout.Platform));
         TryDeleteFile(file);
+    }
+
+    /// <summary>An older launcher that was never finished is not wanted any more.</summary>
+    private static void DeleteOthers(string folder, string wanted)
+    {
+        try
+        {
+            if (!Directory.Exists(folder)) return;
+            foreach (string file in Directory.GetFiles(folder).Where(f => !Path.GetFileName(f).StartsWith(wanted, StringComparison.OrdinalIgnoreCase))) File.Delete(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Leftover downloads only cost disk space.
+        }
     }
 
     public bool Rollback()
@@ -474,9 +522,10 @@ public sealed class UpdateService
     /// Downloads <paramref name="asset"/> and checks it against its published SHA-256. A mismatch is fetched once more, its
     /// checksum too: an earlier try may have left a damaged file, or the asset was replaced between the two requests.
     /// </summary>
-    private async Task<string> DownloadVerifiedAsync(VersionedRelease release, ReleaseAsset asset, IProgress<DownloadProgress>? progress, CancellationToken cancel)
+    private async Task<string> DownloadVerifiedAsync(VersionedRelease release, ReleaseAsset asset, IProgress<DownloadProgress>? progress, CancellationToken cancel,
+        string? target = null)
     {
-        string target = DownloadPath(release, asset);
+        target ??= DownloadPath(release, asset);
         for (bool again = false; ; again = true)
         {
             string expected = await ExpectedHashAsync(release, asset, cancel).ConfigureAwait(false);

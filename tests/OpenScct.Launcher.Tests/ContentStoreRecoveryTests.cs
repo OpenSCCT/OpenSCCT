@@ -96,7 +96,7 @@ public sealed class ContentStoreRecoveryTests
         var store = new ContentStore(dir.Path, http) { RetryDelay = TimeSpan.Zero };
         CancellationToken cancel = TestContext.Current.CancellationToken;
 
-        await Assert.ThrowsAsync<IOException>(() => store.InstallMapAsync(map, ContentKind.Full, null, cancel));
+        await Assert.ThrowsAnyAsync<IOException>(() => store.InstallMapAsync(map, ContentKind.Full, null, cancel));
         Assert.Equal(half, new FileInfo(Assert.Single(Directory.GetFiles(dir.Combine("downloads")))).Length);
 
         online = true;
@@ -109,6 +109,89 @@ public sealed class ContentStoreRecoveryTests
         using var bad = new HttpClient(new FakeHandler(_ => Bytes(damaged)));
         await Assert.ThrowsAsync<InvalidDataException>(() => new ContentStore(dir.Path, bad).InstallMapAsync(map, ContentKind.Full, null, cancel));
         Assert.Empty(Directory.GetFiles(dir.Combine("downloads")));
+    }
+
+    [Fact]
+    public async Task StoppingWhileUnpackingKeepsTheFinishedArchive()
+    {
+        using var dir = new TempDir();
+        (ContentMap map, byte[] archive) = Pack();
+        var handler = new FakeHandler(_ => Bytes(archive));
+        using var http = new HttpClient(handler);
+        var store = new ContentStore(dir.Path, http);
+        using var stop = new CancellationTokenSource();
+        var progress = new StopAtUnpacking(stop);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.InstallMapAsync(map, ContentKind.Full, progress, stop.Token));
+        Assert.Equal(archive.Length, store.PartialBytes(map.Full!));
+
+        await store.InstallMapAsync(map, ContentKind.Full, null, TestContext.Current.CancellationToken);
+        Assert.Single(handler.Requests);
+        Assert.Empty(Directory.GetFiles(dir.Combine("downloads")));
+    }
+
+    private sealed class StopAtUnpacking(CancellationTokenSource stop) : IProgress<PackProgress>
+    {
+        public void Report(PackProgress value) { if (value.Extracting) stop.Cancel(); }
+    }
+
+    [Fact]
+    public void AFullDiskIsKnownOnBothSystems()
+    {
+        static IOException Code(int result) => new("full", result);
+        Assert.True(ContentStore.IsDiskFull(Code(unchecked((int)0x80070070)), windows: true));
+        Assert.True(ContentStore.IsDiskFull(new IOException("outer", Code(unchecked((int)0x80070027))), windows: true));
+        Assert.True(ContentStore.IsDiskFull(Code(28), windows: false));
+        Assert.True(ContentStore.IsDiskFull(Code(122), windows: false));
+        Assert.False(ContentStore.IsDiskFull(Code(28), windows: true));
+        Assert.False(ContentStore.IsDiskFull(new IOException("The connection was reset."), windows: false));
+    }
+
+    [Fact]
+    public async Task TheListIsFetchedWholeWhenItsCachedCopyIsDamaged()
+    {
+        using var dir = new TempDir();
+        string list = JsonSerializer.Serialize(new { format = ContentIndex.Format, formatVersion = 1, maps = Array.Empty<object>() });
+        bool online = true;
+        var handler = new FakeHandler(request =>
+        {
+            if (!online) throw new HttpRequestException("offline");
+            if (request.Headers.IfNoneMatch.Count > 0) return new HttpResponseMessage(HttpStatusCode.NotModified);
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(list) };
+            response.Headers.ETag = new EntityTagHeaderValue("\"one\"");
+            return response;
+        });
+        using var http = new HttpClient(handler);
+        var store = new ContentStore(dir.Path, http);
+        CancellationToken cancel = TestContext.Current.CancellationToken;
+        await store.FetchIndexAsync(cancel);
+        await store.FetchIndexAsync(cancel);
+        Assert.Equal([0, 1], handler.Requests.Select(r => r.Headers.IfNoneMatch.Count));
+        Assert.Empty(Directory.GetFiles(dir.Combine("cache"), "*.tmp"));
+
+        string cached = dir.Combine("cache", "index.json");
+        File.WriteAllText(cached, list[..10]);
+        Assert.False((await store.FetchIndexAsync(cancel)).FromOfflineCache);
+        Assert.Equal([0, 1, 1, 0], handler.Requests.Select(r => r.Headers.IfNoneMatch.Count));
+        Assert.Equal(list, File.ReadAllText(cached));
+
+        online = false;
+        Assert.True((await store.FetchIndexAsync(cancel)).FromOfflineCache);
+        File.WriteAllText(cached, "{");
+        Assert.Contains("could not be loaded", (await Assert.ThrowsAsync<IOException>(() => store.FetchIndexAsync(cancel))).Message);
+    }
+
+    [Fact]
+    public async Task ALockedCacheDoesNotLoseAListThatLoaded()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Open files stop a write on Windows only.");
+        using var dir = new TempDir();
+        string list = JsonSerializer.Serialize(new { format = ContentIndex.Format, formatVersion = 1, maps = Array.Empty<object>() });
+        using var http = new HttpClient(new FakeHandler(_ => Builds.Text(list)));
+        var store = new ContentStore(dir.Path, http);
+        Directory.CreateDirectory(dir.Combine("cache"));
+        using FileStream held = new(dir.Combine("cache", "index.json"), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+        Assert.False((await store.FetchIndexAsync(TestContext.Current.CancellationToken)).FromOfflineCache);
     }
 
     private static HttpResponseMessage Bytes(byte[] all, int from = 0)

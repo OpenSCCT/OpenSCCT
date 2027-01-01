@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using OpenScct.Launcher.Install;
 
 namespace OpenScct.Launcher.Settings;
@@ -49,6 +51,29 @@ public sealed class LauncherSettings
     public string? UnrealMapModRoot { get; set; }
 
     public bool UnrealMapModsEnabled { get; set; }
+
+    /// <summary>The background video plays on the Play page.</summary>
+    public bool FilmPlaying { get; set; } = true;
+
+    /// <summary>Close the launcher when a game starts, instead of minimising it.</summary>
+    public bool CloseOnPlay { get; set; }
+
+    /// <summary>The player's switches for the extra games, or null while never touched.</summary>
+    public bool? ShowUnreal { get; set; }
+
+    public bool? ShowRetail { get; set; }
+
+    public bool? ShowPs2 { get; set; }
+
+    /// <summary>What a newer launcher wrote. It is kept, so that going back and forth loses nothing.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Other { get; set; }
+
+    /// <summary>One switch for every product. Older launchers keep a value for each.</summary>
+    public void SetChecks(bool on) => CheckOnStart = EditorCheckOnStart = UnrealCheckOnStart = OriginalCheckOnStart = on;
+
+    /// <inheritdoc cref="SetChecks"/>
+    public void SetPreviews(bool on) => IncludePrereleases = EditorIncludePrereleases = UnrealIncludePrereleases = on;
 
     /// <summary>An independent copy for editing preferences before Save is confirmed.</summary>
     public LauncherSettings Copy()

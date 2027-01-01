@@ -133,7 +133,7 @@ internal sealed partial class MainWindow
             mods ? "Manage maps using the Windows launcher." : "The Unreal modernisation is available for Windows x64.",
             Link("Unreal releases", "https://github.com/OpenSCCT/OpenSCCT-Unreal/releases"),
             Ui.Text("Windows x64", 13, Ui.Muted)),
-        Card("Native Linux edition", "OpenSCCT runs on Linux and builds the original Versus content from your Steam installation.",
+        Card("Native Linux edition", "OpenSCCT runs on Linux and downloads its maps and assets from GitHub.",
             ActionButton("Open Godot edition", () => SelectEdition("Game"))));
 
     private async Task<string?> PickFile(string title, string? pattern = null)
@@ -256,7 +256,7 @@ internal sealed partial class MainWindow
             _ => section == "Games" ? _godotPage : Ui.Stack(
                 GameHero("Game", "OpenSCCT · Mods", "Community maps", "Browse and install additional Versus maps.",
                     ActionButton("Manage maps", ShowMapsAsync, true), Ui.Text("Native Linux", 13, Ui.Muted)),
-                Card("Original maps", "The original Versus maps are built from the installed Steam edition.",
+                Card("Original maps", "The original Versus maps come with the game files.",
                     ActionButton("Open Godot setup", () => ShowPage("Games", "Game")))),
         };
     }

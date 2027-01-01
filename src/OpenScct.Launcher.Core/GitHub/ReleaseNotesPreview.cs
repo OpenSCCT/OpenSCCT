@@ -8,7 +8,10 @@ using System.Text.RegularExpressions;
 
 namespace OpenScct.Launcher.GitHub;
 
-/// <summary>A short, plain-text preview of release notes; the full Markdown remains unchanged.</summary>
+/// <param name="Heading">A heading between the items.</param>
+public sealed record ReleaseNote(string Text, bool Heading = false);
+
+/// <summary>Release notes as plain text, in full or as a short preview; the Markdown remains unchanged.</summary>
 public static partial class ReleaseNotesPreview
 {
     private const int MaxEntries = 3;
@@ -103,6 +106,42 @@ public static partial class ReleaseNotesPreview
         }
 
         return [];
+    }
+
+    /// <summary>The whole notes as plain text: headings, list items and paragraphs, without Markdown.</summary>
+    public static IReadOnlyList<ReleaseNote> Items(string? markdown)
+    {
+        if (string.IsNullOrWhiteSpace(markdown)) return [];
+        var items = new List<ReleaseNote>();
+        var current = new StringBuilder();
+
+        void Flush()
+        {
+            string text = PlainText(current.ToString());
+            if (text.Length > 0) items.Add(new ReleaseNote(text));
+            current.Clear();
+        }
+
+        foreach (string line in WithoutFences(markdown))
+        {
+            string trimmed = line.Trim();
+            if (IsBreak(trimmed))
+            {
+                Flush();
+                if (HeadingRegex().IsMatch(trimmed) && PlainText(trimmed.Trim('#', ' ')) is { Length: > 0 } heading) items.Add(new ReleaseNote(heading, true));
+                continue;
+            }
+
+            Match bullet = BulletRegex().Match(trimmed);
+            Match ordered = OrderedListRegex().Match(trimmed);
+            if (bullet.Success || ordered.Success) Flush();
+            if (current.Length > 0) current.Append(' ');
+            current.Append(bullet.Success ? bullet.Groups[1].Value : ordered.Success ? trimmed[ordered.Length..] : trimmed);
+        }
+
+        Flush();
+        // A heading with nothing under it says nothing.
+        return items.Where((item, i) => !item.Heading || (i + 1 < items.Count && !items[i + 1].Heading)).ToList();
     }
 
     private static List<string> WithoutFences(string markdown)

@@ -6,22 +6,20 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using OpenScct.Launcher.Content;
 using OpenScct.Maps;
 
 namespace OpenScct.Launcher.App;
-
-internal enum MapState { Available, Downloaded, UpdateAvailable, Unlisted }
 
 internal enum MapActivity { None, Queued, Installing }
 
 /// <summary>A map of the catalogue, or a downloaded map the catalogue no longer lists.</summary>
 internal sealed class MapEntry
 {
-    public MapEntry(ContentMap? map, InstalledContent? pack, MapState state)
+    public MapEntry(MapListing listing)
     {
-        (Map, Pack, State) = (map, pack, state);
-        Title = CleanTitle(map?.DisplayTitle ?? pack!.Code);
-        Collection = CollectionOf(map?.Category ?? pack!.Id.Split('/')[0], Title, Code);
+        (Map, Pack, State, Title) = (listing.Map, listing.Pack, listing.State, listing.Title);
+        Collection = CollectionOf(Map?.Category ?? Pack!.Id.Split('/')[0], Title, Code);
     }
 
     public ContentMap? Map { get; }
@@ -36,8 +34,12 @@ internal sealed class MapEntry
     public MapActivity Activity { get; set; }
     public double Fraction { get; set; }
 
+    /// <summary>Why its last download failed, or null.</summary>
+    public string? Problem { get; set; }
+
     public string StatusText => Activity switch
     {
+        MapActivity.None when Problem is not null => "Download failed",
         MapActivity.Queued => "Waiting to download",
         MapActivity.Installing => "Downloading",
         _ => State switch
@@ -48,24 +50,6 @@ internal sealed class MapEntry
             _ => "Not downloaded",
         },
     };
-
-    /// <summary>Tidies the decoration and spelling that map files carry in their titles; the catalogue keeps the original.</summary>
-    internal static string CleanTitle(string title)
-    {
-        string[] words = title.Trim('*', '[', ']', '-', ' ').Split([' ', '_'], StringSplitOptions.RemoveEmptyEntries);
-        for (int i = 0; i < words.Length; i++)
-        {
-            words[i] = words[i] switch
-            {
-                "Ump" => "UMP",
-                "Ps2" => "PS2",
-                "Hq" => "HQ",
-                "Enh" => "Enhanced",
-                _ => words[i],
-            };
-        }
-        return words.Length == 0 ? title : string.Join(' ', words);
-    }
 
     /// <summary>The group a player knows a map by. The catalogue files every extra PC map under "stock".</summary>
     private static string CollectionOf(string category, string title, string code) => ContentIndex.ListedCategory(category) switch

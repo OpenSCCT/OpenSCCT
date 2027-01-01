@@ -150,6 +150,10 @@ in OpenSCCT-Content covers the full process:
 
 Older releases stay, so a host and its players can use the same pack until the index moves on.
 
+The launcher compares the SHA-256 of each shared pack and stock map with the ones its game files were made from, and
+offers **Update game files** when they differ. Only the changed archives are downloaded. Installed maps are compared the
+same way and counted on the **Maps** button.
+
 Releases that add models, icons, finishes or sounds must also refresh the affected shared packs. Shipping the new
-content builder with the client only updates players who convert an install; players using downloaded content keep
+content builder with the client only updates players who convert an install; players using downloaded content get
 the assets named by this index. Check the shared archives for the new assets before calling the deploy complete.

@@ -55,8 +55,10 @@ public sealed class GitHubReleaseClient
     private readonly ReleaseSource _source;
     private readonly string _cacheDir;
     private readonly TimeProvider _time;
+    private readonly GitHubRateLimit? _limit;
 
-    public GitHubReleaseClient(HttpClient http, ReleaseSource source, string cacheDir, TimeProvider? time = null)
+    /// <param name="limit">Shared by the clients of several repositories: GitHub counts their requests together.</param>
+    public GitHubReleaseClient(HttpClient http, ReleaseSource source, string cacheDir, TimeProvider? time = null, GitHubRateLimit? limit = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(source);
@@ -65,6 +67,7 @@ public sealed class GitHubReleaseClient
         _source = source;
         _cacheDir = cacheDir;
         _time = time ?? TimeProvider.System;
+        _limit = source.Authenticated ? null : limit;
     }
 
     /// <summary>A whole answer's time limit. It has to be here: a limit on the caller's token looks like the player's stop.</summary>
@@ -79,8 +82,9 @@ public sealed class GitHubReleaseClient
         CacheEntry? cached = LoadCache();
         DateTimeOffset now = _time.GetUtcNow();
 
-        if (cached?.RateLimitedUntil is { } until && until > now && until - now <= LongestRateLimit)
+        if (Later(cached?.RateLimitedUntil, _limit?.Until) is { } until && until > now && until - now <= LongestRateLimit)
         {
+            _limit?.Hit(until);
             return FromCache(cached, until, "GitHub rate limit reached; showing the last known releases.");
         }
 
@@ -104,6 +108,7 @@ public sealed class GitHubReleaseClient
             if (RateLimit.IsRateLimited(response, now, out DateTimeOffset reset))
             {
                 reset = reset > now + LongestRateLimit ? now + LongestRateLimit : reset;
+                _limit?.Hit(reset);
                 if (cached is not null)
                 {
                     cached.RateLimitedUntil = reset;
@@ -175,6 +180,7 @@ public sealed class GitHubReleaseClient
     public async Task<ReleaseInfo?> GetReleaseByTagAsync(string tag, CancellationToken cancel)
     {
         ArgumentException.ThrowIfNullOrEmpty(tag);
+        if (_limit?.Until > _time.GetUtcNow()) return null;
         string url = $"{ApiBase}/repos/{Uri.EscapeDataString(_source.Owner)}/{Uri.EscapeDataString(_source.Repo)}/releases/tags/{Uri.EscapeDataString(tag)}";
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         AddApiHeaders(request, "application/vnd.github+json");
@@ -185,6 +191,8 @@ public sealed class GitHubReleaseClient
             using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
+                DateTimeOffset now = _time.GetUtcNow();
+                if (RateLimit.IsRateLimited(response, now, out DateTimeOffset reset)) _limit?.Hit(reset > now + LongestRateLimit ? now + LongestRateLimit : reset);
                 return null;
             }
 
@@ -220,6 +228,8 @@ public sealed class GitHubReleaseClient
         AddApiHeaders(request, "application/octet-stream");
         return request;
     }
+
+    private static DateTimeOffset? Later(DateTimeOffset? a, DateTimeOffset? b) => a is null || b > a ? b : a;
 
     private void AddApiHeaders(HttpRequestMessage request, string accept)
     {
@@ -308,6 +318,20 @@ public sealed class GitHubReleaseClient
         public DateTimeOffset? RateLimitedUntil { get; set; }
 
         public List<ReleaseInfo> Releases { get; set; } = [];
+    }
+}
+
+/// <summary>Until when GitHub refuses this address. Every repository's client learns it from the first one that was refused.</summary>
+public sealed class GitHubRateLimit
+{
+    private readonly Lock _gate = new();
+    private DateTimeOffset? _until;
+
+    public DateTimeOffset? Until { get { lock (_gate) return _until; } }
+
+    internal void Hit(DateTimeOffset until)
+    {
+        lock (_gate) if (_until is null || until > _until) _until = until;
     }
 }
 
