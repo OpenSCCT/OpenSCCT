@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Godot;
+using OpenScctGame.Render.LightBeams;
 using OpenScctGame.Render.Materials;
 using OpenScctGame.Render.Particles;
+using Stretch = OpenScctGame.Render.LightBeams.MapLightBeams.Stretch;
 
 namespace OpenScctGame.Render.Rd;
 
@@ -56,9 +58,7 @@ internal static class RdSheets
         Clear();
         s_particleMaterials.Clear();
         s_emitterMeshes.Clear();
-        s_beamMeshes.Clear();
-        s_beamRoot = null;
-        s_beamSearched = false;
+        s_beams.Clear();
     }
 
     public static void Clear()
@@ -72,10 +72,16 @@ internal static class RdSheets
 
     public static void Vertex(Vector3 position, Vector2 uv, Vector2 uv2, byte r, byte g, byte b, byte a)
     {
-        Span<float> floats = [position.X, position.Y, position.Z, uv.X, uv.Y, uv2.X, uv2.Y];
-        s_vertices.AddRange(MemoryMarshal.AsBytes(floats));
-        Span<byte> colour = [r, g, b, a];
-        s_vertices.AddRange(colour);
+        Span<byte> vertex = stackalloc byte[Stride];
+        WriteVertex(vertex, position, uv, uv2, r, g, b, a);
+        s_vertices.AddRange(vertex);
+    }
+
+    private static void WriteVertex(Span<byte> to, Vector3 position, Vector2 uv, Vector2 uv2, byte r, byte g, byte b, byte a)
+    {
+        ReadOnlySpan<float> floats = [position.X, position.Y, position.Z, uv.X, uv.Y, uv2.X, uv2.Y];
+        MemoryMarshal.AsBytes(floats).CopyTo(to);
+        (to[28], to[29], to[30], to[31]) = (r, g, b, a);
     }
 
     /// <summary>
@@ -351,62 +357,53 @@ internal static class RdSheets
 
         """;
 
-    private static readonly Dictionary<Mesh, Vector3[]> s_beamMeshes = [];
-    private static Node? s_beamRoot;
-    private static bool s_beamSearched;
-    private static int s_beamWait;
-
-    // Made once: a parameter name converted from a string in each read is a tracked object with a finalizer.
-    private static readonly StringName s_beamOrigin = "beam_origin", s_beamX = "beam_x", s_beamY = "beam_y", s_beamZ = "beam_z", s_beamShape = "beam_shape",
-        s_beamBoost = "beam_boost", s_beamSlot = "beam_slot", s_beamVisibility = "beam_visibility";
-
-    /// <summary>
-    /// The light beams shown this frame (the LightBeams node's meshes, MapLightBeams): each slice mesh stretched along
-    /// its light here as the beam shader's vertex stage does it, and added as one draw.
-    /// </summary>
-    public static void CollectBeams(Node scene)
+    /// <summary>A beam's vertices as they were last stretched, kept until its light moves or changes.</summary>
+    private sealed class BeamVertices
     {
-        // Looked for again now and then while there is none: a map builds its beams once, before or after this starts.
-        if (!s_beamSearched || (s_beamRoot is null && ++s_beamWait >= 120) || (s_beamRoot is not null && !GodotObject.IsInstanceValid(s_beamRoot)))
-        {
-            s_beamWait = 0;
-            s_beamSearched = true;
-            s_beamRoot = scene.FindChild("LightBeams", true, false);
-        }
+        public Stretch Stretch;
+        public byte[] Bytes = [];
+        public Aabb Box;
+    }
 
-        if (s_beamRoot is not Node3D root || !root.IsVisibleInTree()) return;
-        // Child by child: GetChildren makes a tracked array of them, each frame.
-        for (int at = 0, children = root.GetChildCount(); at < children; at++)
-        {
-            if (root.GetChild(at) is not MeshInstance3D { Visible: true, Mesh: { } mesh, MaterialOverride: ShaderMaterial material }) continue;
-            if (!s_beamMeshes.TryGetValue(mesh, out Vector3[]? triangles))
-            {
-                Godot.Collections.Array arrays = mesh.SurfaceGetArrays(0);
-                Vector3[] positions = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-                int[] indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
-                triangles = new Vector3[indices.Length];
-                for (int i = 0; i < indices.Length; i++) triangles[i] = positions[indices[i]];
-                s_beamMeshes[mesh] = triangles;
-            }
+    private static readonly Dictionary<MapLightBeams.Beam, BeamVertices> s_beams = [];
 
-            Vector3 origin = material.GetShaderParameter(s_beamOrigin).AsVector3();
-            Vector3 x = material.GetShaderParameter(s_beamX).AsVector3(), y = material.GetShaderParameter(s_beamY).AsVector3(), z = material.GetShaderParameter(s_beamZ).AsVector3();
-            Vector4 shape = material.GetShaderParameter(s_beamShape).AsVector4(), boost = material.GetShaderParameter(s_beamBoost).AsVector4();
-            Variant slot = material.GetShaderParameter(s_beamSlot), visibility = material.GetShaderParameter(s_beamVisibility);
-            float shown = visibility.VariantType == Variant.Type.Nil ? 1f : visibility.AsSingle();
+    /// <summary>The map's light beams in view, each slice mesh stretched along its light and added as one draw.</summary>
+    public static void CollectBeams(MapLightBeams? beams, Plane[] planes, Func<Plane[], Aabb, bool> inside)
+    {
+        if (beams is null || !GodotObject.IsInstanceValid(beams.Root) || !beams.Root.IsVisibleInTree()) return;
+        foreach (MapLightBeams.Beam beam in beams.Beams)
+        {
+            if (!beam.Shown) continue;
+            BeamVertices vertices = VerticesOf(beam);
+            if (!inside(planes, vertices.Box)) continue;
             int first = s_vertices.Count / Stride;
-            foreach (Vector3 m in triangles)
-            {
-                float grow = shape.W + ((1f - shape.W) * boost.W * m.X);
-                Vertex(origin + (x * (m.X * shape.X)) + (y * (m.Y * shape.Y * grow)) + (z * (m.Z * shape.Z * grow)), Vector2.Zero, new Vector2(m.X, 0f), 255, 255, 255, 255);
-            }
-
+            s_vertices.AddRange(vertices.Bytes);
+            Vector4 boost = beam.Stretch.Boost;
             s_draws.Add(new Draw
             {
-                First = first, Count = triangles.Length, Style = StyleAdd, Beam = true, DepthTest = true, AlphaRef = -1f,
-                Pan = new Vector4(boost.X * shown, boost.Y * shown, boost.Z * shown, slot.VariantType == Variant.Type.Nil ? -1f : slot.AsInt32()),
+                First = first, Count = beam.Triangles.Length, Style = StyleAdd, Beam = true, DepthTest = true, AlphaRef = -1f,
+                Pan = new Vector4(boost.X * beam.Visibility, boost.Y * beam.Visibility, boost.Z * beam.Visibility, beam.Slot),
             });
         }
+    }
+
+    private static BeamVertices VerticesOf(MapLightBeams.Beam beam)
+    {
+        if (!s_beams.TryGetValue(beam, out BeamVertices? kept)) s_beams[beam] = kept = new BeamVertices();
+        else if (kept.Stretch == beam.Stretch) return kept;
+
+        Stretch stretch = beam.Stretch;
+        var bytes = new byte[beam.Triangles.Length * Stride];
+        Vector3 min = Vector3.One * float.PositiveInfinity, max = Vector3.One * float.NegativeInfinity;
+        for (int i = 0; i < beam.Triangles.Length; i++)
+        {
+            Vector3 corner = beam.Triangles[i], at = stretch.Place(corner);
+            WriteVertex(bytes.AsSpan(i * Stride, Stride), at, Vector2.Zero, new Vector2(corner.X, 0f), 255, 255, 255, 255);
+            (min, max) = (min.Min(at), max.Max(at));
+        }
+
+        (kept.Stretch, kept.Bytes, kept.Box) = (stretch, bytes, new Aabb(min, max - min));
+        return kept;
     }
 
     /// <summary>The blend factors of a style (source, destination), as Godot's blend modes for svm_particle's render modes.</summary>

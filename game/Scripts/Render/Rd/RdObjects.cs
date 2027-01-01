@@ -625,7 +625,7 @@ internal sealed class RdObjects
                 {
                     Bounds = box,
                     Surface = surface.Id, Object = objectIndex, Kind = m.Kind | (sky ? 128 : 0), Palette = paletteBase, Mirrored = skin is null && model.Basis.Determinant() < 0f, Distance = eye.DistanceSquaredTo(box.GetCenter()), Masked = m.Masked, TwoSided = m.TwoSided, Texture = m.Texture,
-                    Blend = material.Shader is { } drawingShader && ResponsiveSmokeShaders.BaseCode(drawingShader).Contains("#define " + Projectors.SurfaceProjector.Define, StringComparison.Ordinal) ? 4 : template is null ? m.Blend : template.Cloak ? 3 : template.Blended ? 1 : 0, SpotBits = vision || sky || (m.Kind == 0 && template is null) ? 0 : spotBits, Material = template,
+                    Blend = IsProjectorDecal(material) ? 4 : template is null ? m.Blend : template.Cloak ? 3 : template.Blended ? 1 : 0, SpotBits = vision || sky || (m.Kind == 0 && template is null) ? 0 : spotBits, Material = template,
                     Flares = vision || sky || m.Kind == 0 || template is not null ? 0 : flares,
                 });
                 // The blended pass of a partly see-through surface, over what lies behind it.
@@ -793,6 +793,7 @@ internal sealed class RdObjects
     }
 
     private readonly Dictionary<ShaderMaterial, bool> _billboards = [];
+    private readonly Dictionary<ShaderMaterial, bool> _projectorDecals = [];
     private readonly Dictionary<ShaderMaterial, Shader?> _shaders = [];
 
     /// <summary>
@@ -818,6 +819,7 @@ internal sealed class RdObjects
         _materials.Remove(material);
         _wantsTemplate.Remove(material);
         _billboards.Remove(material);
+        _projectorDecals.Remove(material);
         _templates.Remove((material, false));
         _templates.Remove((material, true));
         _visionTemplates.Remove((material, false));
@@ -825,12 +827,17 @@ internal sealed class RdObjects
         _refresh.RemoveAll(entry => ReferenceEquals(entry.Source, material));
     }
 
-    private bool IsBillboard(ShaderMaterial material)
+    private bool IsBillboard(ShaderMaterial material) => Defines(material, "#define BILLBOARD", _billboards);
+
+    private bool IsProjectorDecal(ShaderMaterial material) => Defines(material, "#define " + Projectors.SurfaceProjector.Define, _projectorDecals);
+
+    /// <summary>Whether the material's shader holds the line, kept per material: searching the code for every draw is slow.</summary>
+    private static bool Defines(ShaderMaterial material, string line, Dictionary<ShaderMaterial, bool> known)
     {
-        if (_billboards.TryGetValue(material, out bool billboard)) return billboard;
-        billboard = material.Shader is { } shader && ResponsiveSmokeShaders.BaseCode(shader).Contains("#define BILLBOARD", StringComparison.Ordinal);
-        _billboards[material] = billboard;
-        return billboard;
+        if (known.TryGetValue(material, out bool defined)) return defined;
+        defined = material.Shader is { } shader && ResponsiveSmokeShaders.BaseCode(shader).Contains(line, StringComparison.Ordinal);
+        known[material] = defined;
+        return defined;
     }
 
     /// <summary>Statistics: the actor materials met so far, by what they hold (materials and whether they are drawn).</summary>

@@ -873,6 +873,7 @@ Lights with `UsesLightBeam` and a `LightBeamMesh` (200 placed, `TestMapStaticM.A
   selected by the visible-first `SpotShadowMapLights` budget) draws no beam (estimate); a selected beam follows its
   slot's transition gain. `MapLightBeams.UpdateSlots` runs each frame after
   the spot lights take their slots (PlayRoot after `FlashLightView.Draw`, golden renders after `MapSpotLights.Update`).
+  Fast leaves out the beams outside the view and keeps each beam's stretched vertices until its light changes.
 - Golden (2026-10-29, with the spot lights drawn): RiveE spy-90 SSIM 0.693 to 0.952, spy-270 0.659 to 0.938; FactD
   spy-0 0.766 to 0.886 (the uncut multiplied beam of Light274 had enclosed the camera and tinted the whole room red);
   MissP far-180 0.706 to 0.875, far-0 0.723 to 0.871.

@@ -469,7 +469,7 @@ public partial class RdWorldRenderer : Node
             }
         }
 
-        if (!particlesOnly) RdSheets.CollectBeams(GetParent() ?? _map.Root);
+        if (!particlesOnly) RdSheets.CollectBeams(_map.LightBeams, _worldPlanes, static (planes, box) => Inside(planes, box));
         frame.Sheets.Clear();
         frame.Sheets.AddRange(draws);
         byte[] bytes = _gpu.RentSheets(vertices.Count);
