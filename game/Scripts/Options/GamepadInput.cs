@@ -116,33 +116,14 @@ public partial class GamepadInput : Node
     /// is in use or no button does it.
     /// </summary>
     public static string? NameOf(string command, bool merc) =>
-        InUse && SettingsStore.Current is { Pad: { Enabled: true, Binds: true } } settings ? NameOf(settings, command, merc) : null;
+        NamedSettings is { } settings ? PadNames.ForCommand(settings, command, merc) : null;
 
-    internal static string? NameOf(GameSettings settings, string command, bool merc)
-    {
-        string[] actions = command switch
-        {
-            "bUsing" => ["Action:use", "bUsing"],
-            "AltFire" => [merc ? PadSettings.MercGadgetAction : PadSettings.SpyGadgetAction, "Action:altfire", "bAltFire", "AltFire"],
-            _ => ["Action:" + command, command],
-        };
-        Dictionary<string, string> buttons = settings.Pad.ButtonsOf(merc);
-        LookSettings look = settings.LookOf(merc, pad: true);
-        foreach (string action in actions)
-        {
-            foreach (string control in PadSettings.Controls)
-            {
-                if (buttons.TryGetValue(control, out string? bound) && bound == action)
-                {
-                    // The names the bindings page shows.
-                    return string.Join(" + ", control.Split('+').Select(part => part.EndsWith(":Hold", StringComparison.Ordinal)
-                        ? "Hold " + look.PhysicalControl(part[..^5]) : look.PhysicalControl(part))).Replace("Dpad", "D-pad ", StringComparison.Ordinal);
-                }
-            }
-        }
+    /// <summary>The same for one of <see cref="UI.ControlActions"/> by its id.</summary>
+    public static string? NameOfAction(string actionId, bool merc) =>
+        NamedSettings is { } settings ? PadNames.ForAction(settings, actionId, merc) : null;
 
-        return null;
-    }
+    private static GameSettings? NamedSettings =>
+        InUse && SettingsStore.Current is { Pad: { Enabled: true, Binds: true } } settings ? settings : null;
 
     public override void _Process(double delta)
     {

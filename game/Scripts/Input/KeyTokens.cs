@@ -99,8 +99,10 @@ public static class KeyTokens
     /// <summary>
     /// Loading and tutorial hints follow the action editor's bindings and preferred input order. Modern layouts
     /// can split the original command groups, combine actions, or omit the original aliases entirely.
+    /// <paramref name="buttonName"/> gives the controller button of an action, or null to name the key.
     /// </summary>
-    public static string ExpandHint(string text, KeyLayout layout, bool merc, Func<string, string>? keyName = null)
+    public static string ExpandHint(string text, KeyLayout layout, bool merc, Func<string, string>? keyName = null,
+        Func<string, string?>? buttonName = null)
     {
         ArgumentNullException.ThrowIfNull(layout);
         return Expand(text, binding =>
@@ -122,6 +124,7 @@ public static class KeyTokens
                 "DisplayHud" => "hudhelp", "ShowMenu" => "menu",
                 _ => throw new InvalidOperationException("Missing hint action for " + binding),
             };
+            if (buttonName?.Invoke(actionId) is { } button) return button;
             ControlAction action = ControlActions.All.First(a => a.Id == actionId);
             string? key = layout.InputOrder(action.Id, layout.Bindings
                 .Where(b => layout.Expanded(b.Value).Any(action.Matches)).Select(b => b.Key)).FirstOrDefault();

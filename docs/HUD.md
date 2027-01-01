@@ -479,6 +479,9 @@ bindings does not change controller behavior. Existing unversioned settings reta
 **Zoom:** in a zoom view (sniper scope, binoculars, sticky camera, camera network) D-pad up zooms in and D-pad down
 zooms out, in place of their usual actions. A direction the player gave another action keeps that action.
 
+**Prompts** name the button while a controller is in use and the key otherwise (`HudOptions.InputName`, `PadNames`).
+An action without a button, such as moving, keeps its key name.
+
 Voice, change gear, strategic map, Enhanced Reality, teammate names and the screenshot can be given a button too. They
 have none by default.
 

@@ -47,6 +47,12 @@ public sealed class HudOptions
     /// <summary>The name of the controller button for a command while a controller is in use, or null.</summary>
     public Func<string, string?>? PadName { get; set; }
 
+    /// <summary>The same for one of the key bindings page's actions, by its id.</summary>
+    public Func<string, string?>? PadActionName { get; set; }
+
+    /// <summary>What a prompt names for a command: the button while a controller is in use, else the key. Null when neither has it.</summary>
+    public string? InputName(string command) => PadName?.Invoke(command) ?? KeyName?.Invoke(command);
+
     /// <summary>The active input layout, including changes made during the round.</summary>
     public Func<InputBindings?>? CurrentBindings { get; set; }
 }
@@ -106,7 +112,7 @@ public abstract class HudPage
             TextureSize = assets.TextureSize,
             MeasureText = (font, text, height, tracking) => assets.Font(font)?.Measure(text, height, 1f, tracking) ?? 0f,
             ExpandText = text => Options.CurrentBindings?.Invoke() is { } bindings
-                ? KeyTokens.ExpandHint(text, bindings.Layout, bindings.Side == PlaySide.Merc, assets.KeyDisplayName)
+                ? KeyTokens.ExpandHint(text, bindings.Layout, bindings.Side == PlaySide.Merc, assets.KeyDisplayName, Options.PadActionName)
                 : text,
         };
         // The first update stops every top-level area at frame 0 (the native shared init) and the page inits hide
@@ -117,6 +123,16 @@ public abstract class HudPage
             child.Playing = false;
             child.SetVisible(false);
         }
+    }
+
+    /// <summary>
+    /// The button or key for <paramref name="command"/>, or empty when the player bound none. Without a layout it is
+    /// the stock key.
+    /// </summary>
+    protected string KeyName(string command, string stockKey)
+    {
+        if (Options.InputName(command) is { } name) return name;
+        return Options.KeyName is not null || stockKey.Length == 0 ? "" : Assets.KeyDisplayName(stockKey);
     }
 
     public HudAssets Assets { get; }

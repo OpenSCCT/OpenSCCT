@@ -142,7 +142,7 @@ public sealed class SpyHudPage : HudPage
     [Provenance(ProvenanceKind.Estimated, "Double Agent draws strip and bars on the unit in the spy's hand. Here they stand on the HUD")]
     private void DrawRemoteHack(HudRemoteHack hack, MagmaAnchor anchor)
     {
-        string use = Options.KeyName is { } name ? name("bUsing") ?? "" : Assets.KeyDisplayName("Shift");
+        string use = KeyName("bUsing", "Shift");
         string text = !hack.Running ? (use.Length > 0 ? use + " - Hack" : "Hack") :
             hack.Percent >= 0 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Hacking {hack.Percent}%") : "Hacking";
         ExtraText("RemoteHack/Label", text, new Rect4(240f, 386f, 400f, 401f), anchor, MagmaAlign.Center, HudK.SpyColour);
@@ -174,7 +174,7 @@ public sealed class SpyHudPage : HudPage
 
         string Bound(string command, string stockKey)
         {
-            string key = Options.PadName?.Invoke(command) ?? (Options.KeyName is { } name ? name(command) ?? "" : Assets.KeyDisplayName(stockKey));
+            string key = KeyName(command, stockKey);
             return key.Length > 0 ? key + " - " : "";
         }
     }

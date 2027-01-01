@@ -93,7 +93,7 @@ public sealed class SpectatorHudPage : HudPage
             int i = panel.Area.WidgetIndex(w);
             if (i >= 0)
             {
-                SetText(panel, w, ReplaceKeys(panel.Area.Widgets[i].Text, Options.KeyName));
+                SetText(panel, w, ReplaceKeys(panel.Area.Widgets[i].Text, Options.InputName));
             }
         }
 
