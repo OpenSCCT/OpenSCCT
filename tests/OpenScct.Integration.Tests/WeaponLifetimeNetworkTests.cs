@@ -131,6 +131,48 @@ public sealed class WeaponLifetimeNetworkTests
     }
 
     [Theory]
+    [InlineData("s_Interacting")]
+    [InlineData("s_DropMine_Grab")]
+    [InlineData("s_IdleInHolster")]
+    public void ShotsAfterAReloadThatWasCutOffCount(string by)
+    {
+        var clock = new VirtualClock();
+        var network = new SimLinkNetwork(clock, 619, new SimLinkProfile("cut off", 200, 20, 0f));
+        using var match = new BotMatch(new BotMatchSettings
+        {
+            Map = MapCatalog.TestBox, Maps = WalkerRig.Maps, Classes = WalkerRig.Classes,
+            Bots = [new BotSpec("Merc", BotTeam.Merc, () => new IdleBrain())],
+        }, network.Bind, "server", 0);
+        long frame = 0;
+        void Tick(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                clock.AdvanceTo(VirtualClock.TickToMicroseconds(++frame, Sim.Hz));
+                match.Step(clock.NowMicroseconds);
+            }
+        }
+
+        Tick(900);
+        var bot = match.Bots[0];
+        var gun = Assert.IsAssignableFrom<SWeaponDefense>(((SBasePawn)bot.Controller!.Pawn!).MyWeapon);
+        var authority = Assert.IsAssignableFrom<SWeaponDefense>(((SBasePawn)match.ServerController(bot)!.Pawn!).MyWeapon);
+        gun.FireWeapon();
+        Tick(60);
+        Assert.True(gun.eventReload());
+        Tick(20);
+        gun.GotoState(new Name(by));
+        Tick(20);
+        gun.GotoState(new Name("s_Selected"));
+        int clip = gun.ClipAmmo;
+        gun.FireWeapon();
+        Tick(200);
+        Assert.Equal(0, match.Server.World.Level.GetService<NetCombatBridge>()!.Guards[NetGuard.CombatShotReload]);
+        Assert.Equal(clip - 1, gun.ClipAmmo);
+        Assert.Equal((gun.ClipAmmo, gun.Ammo), (authority.ClipAmmo, authority.Ammo));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void TheSpysShotIsRepeatedInTheNextPackets(bool lost)

@@ -23,7 +23,7 @@ public partial class SProjFlashBang
             return;
         }
 
-        PlaySound(SoundLaunch, ESoundSlot.SLOT_None, 1f, false, K.GrenadeSoundRadius);
+        PlayLaunchSound(1f, K.GrenadeSoundRadius);
     }
 
     /// <summary>

@@ -17,6 +17,9 @@ public partial class SGadGrenLauncher
     private static readonly Name CNAME_s_FireGrenade = new("s_FireGrenade");
     private static readonly Name CNAME_s_ElbowShocking = new("s_ElbowShocking");
     private static readonly Name CNAME_ThrowGren = new("ThrowGren");
+    private static readonly Name CNAME_ThrowRefused = new("ThrowRefused");
+
+    private SProjGrenade? _standIn;
 
     private SProjGrenade? _projectileDefaults;
 
@@ -192,24 +195,48 @@ public partial class SGadGrenLauncher
                 Rotation = Rotation,
                 Bool1 = bQuickLaunch,
             });
+            _standIn = SpawnGrenade(Force, Origin, Rotation, bQuickLaunch);
+            _standIn?.BecomeStandIn();
             return;
         }
 
-        var origin = new FVector(SvmMath.Round(Origin.X), SvmMath.Round(Origin.Y), SvmMath.Round(Origin.Z));
-        var rotation = new FRotator(Rotation.Pitch & 0xFF00, Rotation.Yaw & 0xFF00, Rotation.Roll & 0xFF00);
-        if (DeviceClasses.Spawn(this, ProjectileClass, OwnerPawn, default, origin, rotation) is SProjGrenade grenade)
+        if (SpawnGrenade(Force, Origin, Rotation, bQuickLaunch) is { LaunchEffect.IsNone: false } grenade)
         {
-            grenade.Instigator = OwnerPawn;
-            grenade.QuickLaunch = bQuickLaunch;
-            grenade.Launch(Force, bQuickLaunch);
-            if (!grenade.LaunchEffect.IsNone)
-            {
-                DeviceClasses.Spawn(this, grenade.LaunchEffect, OwnerPawn, default, origin, rotation);
-            }
+            DeviceClasses.Spawn(this, grenade.LaunchEffect, OwnerPawn, default, grenade.Location, grenade.Rotation);
         }
 
         DecCharge();
         LastUsed = Level.TimeSeconds;
+    }
+
+    private SProjGrenade? SpawnGrenade(int Force, FVector Origin, FRotator Rotation, bool bQuickLaunch)
+    {
+        var origin = new FVector(SvmMath.Round(Origin.X), SvmMath.Round(Origin.Y), SvmMath.Round(Origin.Z));
+        var rotation = new FRotator(Rotation.Pitch & 0xFF00, Rotation.Yaw & 0xFF00, Rotation.Roll & 0xFF00);
+        if (DeviceClasses.Spawn(this, ProjectileClass, OwnerPawn, default, origin, rotation) is not SProjGrenade grenade)
+        {
+            return null;
+        }
+
+        grenade.Instigator = OwnerPawn;
+        grenade.QuickLaunch = bQuickLaunch;
+        grenade.Launch(Force, bQuickLaunch);
+        return grenade;
+    }
+
+    /// <summary>Client: the server refused the last throw.</summary>
+    internal void ThrowRefused()
+    {
+        _standIn?.Destroy();
+        _standIn = null;
+    }
+
+    private void TellThrowRefused()
+    {
+        if (OwnerPawn?.Controller is PlayerController { IsRemotePlayer: true } thrower)
+        {
+            CombatServices.Net(this).ClientCall(thrower, new CombatCall(CNAME_ThrowRefused) { Target = this });
+        }
     }
 
     /// <summary>
@@ -223,11 +250,13 @@ public partial class SGadGrenLauncher
         if (OwnerPawn is not { } pawn || (bQuickLaunch && !CanQuickLaunch))
         {
             OwnerCallGuard.Refuse(this, OwnerCheck.GadgetState);
+            TellThrowRefused();
             return;
         }
 
         if (!TakeOwnerUse(needsCharge: Charge != K.UnlimitedCharge))
         {
+            TellThrowRefused();
             return;
         }
 

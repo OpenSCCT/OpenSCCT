@@ -797,6 +797,7 @@ public sealed partial class EffectViews : Node3D
     {
         string? cls = a switch
         {
+            SProjGrenade { bHidden: true } => null,
             SProjFrag => "SBase.SFragLaunchEmitter",
             SProjGrenade { QuickLaunch: true } => null,
             SProjSmoke or SProjChaffe or SProjFlashBang or SProjPhospho => "SBase.SSmokeLaunchEmitter",

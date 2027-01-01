@@ -28,7 +28,7 @@ public partial class SProjFrag
     [Provenance(ProvenanceKind.Decoded, "Reloaded.Core 0x1001a940 -> 0x1001a8e0 in SProjFrag's Tick slot (game 0x10bfac14): bCollideActors = TimerCounter != 0, then the original Tick")]
     protected override void NativeTick(float DeltaSeconds)
     {
-        bCollideActors = TimerCounter != 0f;
+        bCollideActors = TimerCounter != 0f && TouchesActors;
         base.NativeTick(DeltaSeconds);
     }
 
@@ -39,7 +39,7 @@ public partial class SProjFrag
     {
         base.PostBeginPlay();
         ThrowerStatsOwner = Instigator?.PlayerReplicationInfo ?? (Owner as Pawn)?.PlayerReplicationInfo;
-        PlaySound(SoundLaunch, ESoundSlot.SLOT_None, null, false, K.GrenadeSoundRadius);
+        PlayLaunchSound(null, K.GrenadeSoundRadius);
     }
 
     /// <summary>Explode (native 0x10ab4780, spec/native/natives2-damage.md rule 4), once.</summary>

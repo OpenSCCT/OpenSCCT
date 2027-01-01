@@ -123,7 +123,7 @@ public partial class SPlayerController
                 DestroyGPO(c.Actor1 as SBasicGamePlayObject, c.Int1, c.DamageType);
                 break;
             case "ReloadCarriedPrimary" when target is SWeaponDefense primary:
-                primary.ReceiveOwnerReload(c.Int1);
+                primary.ReceiveOwnerReload(c.Int1, c.Bool1);
                 break;
             case "ServerSetAccurateRotation" when target is SWeaponDefense rifle:
                 rifle.ServerSetAccurateRotation(c.Rotation.Yaw, c.Rotation.Pitch, c.Rotation.Roll);
@@ -281,6 +281,9 @@ public partial class SPlayerController
                 break;
             case "PCChangeClientStateForMercGrabbedFromLedge" when c.Actor1 is SBasePawn ledgeSpy:
                 PCChangeClientStateForMercGrabbedFromLedge(c.Vector2.X, c.Vector2.Y, ledgeSpy, c.Vector1, c.Int1);
+                break;
+            case "ThrowRefused" when c.Target is SGadGrenLauncher launcher:
+                launcher.ThrowRefused();
                 break;
             case "TellClientToStickyBlast":
                 TellClientToStickyBlast(c.Actor1);

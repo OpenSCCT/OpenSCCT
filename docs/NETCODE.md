@@ -156,7 +156,11 @@ The modern gameplay registry opts all `SProjGrenade` subclasses into
 network layer uses a normal channel: reliable opening, property updates, and reliable destruction.
 The original disposable opening could disappear entirely under packet loss/reordering, making a
 damaging grenade invisible to a player. Cosmetic temporaries retain the one-shot behavior described
-above. This delivery policy participates in the compatibility hash (`persistent-actor-channel-1`).
+above. The thrower's own client shows a stand-in from the moment of the throw (`SProjGrenade.StandIn.cs`). It bounces
+off the world, touches no actor and never explodes. The server's grenade stays unseen behind it, and the stand-in goes
+when that grenade goes, when the server answers `ThrowRefused` or after 1.5 s without a grenade. The launch sound is a
+`PlayOwnedSound`, so the thrower hears it once.
+The delivery policy participates in the compatibility hash (`persistent-actor-channel-1`).
 Loss tests cover an opening dropped during an outage, a dropped destruction, and a projectile that
 expires before its opening arrives; recovery creates at most one copy and leaves no surviving ghost.
 
@@ -624,12 +628,19 @@ reference cannot stand in for an unpossessed sender. Pending outgoing calls also
 
 The owner's reload can end a few ticks before the server's. A shot that comes up to 6 ticks early finishes the
 server's reload and counts. The next reload then starts from the full time, so nothing is saved up. An earlier shot is
-refused and counted (`CombatShotReload`). The authority cancels a pending reload when the weapon is no longer usable. Shotgun reload completion
+refused and counted (`CombatShotReload`). When something cuts the owner's reload off, his machine says so with the
+same call (`ReloadCarriedPrimary`, `Bool1`) and the server drops its reload without loading anything. The authority cancels a pending reload when the weapon is no longer usable. Shotgun reload completion
 uses the authored shell notify and frame-39 skip, matching the owner's shortened animation; it does not
 replay the owner's reload sound or action merely to update server ammunition.
 
 A panel hack counts when the server's own timer ends (`SwitchHackRules.UseTimer`). The owner then hears of it, and the
 answer finds no session and does nothing. In the original it counts with that answer, a round trip later.
+
+The walk to a panel, hold switch or terminal starts on the owner's machine when Use is released
+(`SPlayerController.UseWalk.cs`). The server's order for the same walk only confirms it. It keeps the old acknowledgement
+time, so the states the owner has asked for since then stay valid. A walking state as the answer is a refusal: the owner
+stands where they are and a drawn gun comes back out. Without any answer the walk ends after 2 s. Progress, alarms and
+success still come from the server.
 
 `NetDriver.ProcessRemoteFunction(actor, name, args)` is `AActor::ProcessRemoteFunction`: static, standalone
 and dying actors run locally; a non-simulated, non-native call on a proxy is swallowed; a net function whose

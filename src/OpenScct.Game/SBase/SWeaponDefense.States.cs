@@ -85,6 +85,7 @@ public partial class SWeaponDefense
     {
         ViewAnim.SetAlpha(ACTIONCHANNEL, 0f);
         ViewAnim.Stop(ACTIONCHANNEL);
+        CutOffCarriedReload();
         if (OwnerPC is { } pc)
         {
             pc.RallumeLaserEteint();
@@ -331,9 +332,13 @@ public partial class SWeaponDefense
         public override void AnimEnd(Actor self, int Channel)
         {
             var w = (SWeaponDefense)self;
-            if (Channel == ACTIONCHANNEL && w.MaxAmmo > 0)
+            if (Channel == ACTIONCHANNEL)
             {
-                w.ClipAmmo = SvmMath.Min(w.Ammo, w.ClipMaxAmmo);
+                w._ownReloadRuns = false;
+                if (w.MaxAmmo > 0)
+                {
+                    w.ClipAmmo = SvmMath.Min(w.Ammo, w.ClipMaxAmmo);
+                }
             }
 
             w.ReloadEnd(Channel);

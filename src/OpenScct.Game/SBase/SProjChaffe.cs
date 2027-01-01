@@ -31,7 +31,7 @@ public partial class SProjChaffe
             return;
         }
 
-        PlaySound(SoundLaunch, ESoundSlot.SLOT_None, 1f, false, K.GrenadeSoundRadius);
+        PlayLaunchSound(1f, K.GrenadeSoundRadius);
     }
 
     /// <summary>The fuse: a client copy goes; the server stops, hides and bursts the grenade.</summary>
