@@ -637,6 +637,10 @@ public static partial class K
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
         public const float LedgePipeBehind = 2f;
 
+        /// <summary>How near the hands come to their place inside a ledge before the keys count again.</summary>
+        [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
+        public const float LedgeIntoTolerance = 0.25f;
+
         /// <summary>The speed round a bend between two ledges, twice the shimmy's.</summary>
         [Provenance(ProvenanceKind.Estimated, "OpenSCCT")]
         public const float RoundLedgeBendSpeed = 160f;
