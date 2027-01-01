@@ -28,6 +28,10 @@ public partial class SProjGrenade
         float pitch = K.SpinPitchBase + K.SpinPitchRandom * FRand();
         fVitesseRotationYaw = yaw;
         fVitesseRotationPitch = pitch;
+        if (Role < ENetRole.ROLE_Authority)
+        {
+            ArriveOnClient();
+        }
     }
 
     [UcNative("ASProjGrenade::Tick", Exe = 0x10ab8990)]
@@ -123,7 +127,7 @@ public partial class SProjGrenade
         }
         else
         {
-            Destroy();
+            EndCopy();
         }
 
         return true;
@@ -227,7 +231,7 @@ public partial class SProjGrenade
         }
         else
         {
-            Destroy();
+            EndCopy();
         }
     }
 

@@ -156,7 +156,11 @@ The modern gameplay registry opts all `SProjGrenade` subclasses into
 network layer uses a normal channel: reliable opening, property updates, and reliable destruction.
 The original disposable opening could disappear entirely under packet loss/reordering, making a
 damaging grenade invisible to a player. Cosmetic temporaries retain the one-shot behavior described
-above. This delivery policy participates in the compatibility hash (`persistent-actor-channel-1`).
+above. The thrower's own client shows a stand-in from the moment of the throw (`SProjGrenade.StandIn.cs`). It bounces
+off the world, touches no actor and never explodes. The server's grenade stays unseen behind it, and the stand-in goes
+when that grenade goes, when the server answers `ThrowRefused` or after 1.5 s without a grenade. The launch sound is a
+`PlayOwnedSound`, so the thrower hears it once.
+The delivery policy participates in the compatibility hash (`persistent-actor-channel-1`).
 Loss tests cover an opening dropped during an outage, a dropped destruction, and a projectile that
 expires before its opening arrives; recovery creates at most one copy and leaves no surviving ghost.
 

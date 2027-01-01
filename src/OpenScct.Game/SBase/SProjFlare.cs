@@ -17,7 +17,7 @@ public partial class SProjFlare
     protected override void PostBeginPlay()
     {
         base.PostBeginPlay();
-        PlaySound(SoundLaunch, ESoundSlot.SLOT_None, 1f, false, K.FlareLaunchSoundRadius);
+        PlayLaunchSound(1f, K.FlareLaunchSoundRadius);
         if (Level.NetMode != ENetMode.NM_DedicatedServer)
         {
             CourseEmitter = Spawn<SFlareCourseEmitter>(this);
@@ -96,6 +96,18 @@ public partial class SProjFlare
 
         Spawn<SFlareBurnProjector>(null, default, at, (-HitNormal).Rotation());
         CourseEmitter?.Destroy();
-        Destroy();
+        EndCopy();
+    }
+
+    private protected override void Vanish()
+    {
+        CourseEmitter?.Destroy();
+        base.Vanish();
+    }
+
+    protected override void Destroyed()
+    {
+        CourseEmitter?.Destroy();
+        base.Destroyed();
     }
 }

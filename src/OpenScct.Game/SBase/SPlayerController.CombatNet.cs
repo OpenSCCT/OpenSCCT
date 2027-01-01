@@ -282,6 +282,9 @@ public partial class SPlayerController
             case "PCChangeClientStateForMercGrabbedFromLedge" when c.Actor1 is SBasePawn ledgeSpy:
                 PCChangeClientStateForMercGrabbedFromLedge(c.Vector2.X, c.Vector2.Y, ledgeSpy, c.Vector1, c.Int1);
                 break;
+            case "ThrowRefused" when c.Target is SGadGrenLauncher launcher:
+                launcher.ThrowRefused();
+                break;
             case "TellClientToStickyBlast":
                 TellClientToStickyBlast(c.Actor1);
                 break;
