@@ -20,6 +20,9 @@ public static class DefaultKeyLayout
     public const string MuteKey = "M";
     public const string MuteCommand = "ToggleVoiceMute";
     public const string MuteBindingMarker = "; OpenSCCT mute binding v1";
+    public const string PingKey = "G";
+    public const string PingCommand = "TeamPing";
+    public const string PingBindingMarker = "; OpenSCCT team ping binding v1";
     public const string EnhancedDefaultsMarker = "; OpenSCCT Enhanced keyboard defaults v1";
 
     /// <summary>Written by the builds that had a hub. Its presence still tells that Enter was offered as a chat key.</summary>
@@ -67,7 +70,7 @@ public static class DefaultKeyLayout
             (GearKey, "ChangeGear"), ("G", "SwapWeapon"), ("N", "ToggleTeammateNames"),
             ("CapsLock", "PushToTalk"), ("Y", "TeamPushToTalk"),
             (SpyPerspectiveKey, "SwitchSpyPerspective"), (CloakKey, "Button bCloak"), (ScreenshotKey, ScreenshotCommand),
-            (MuteKey, MuteCommand),
+            (MuteKey, MuteCommand), (PingKey, PingCommand),
             // The old preset hacks on numpad minus; its double tap is the auto hack default added on load.
             (new BindingKey("GreyMinus", BindingModifiers.Double).Canonical, AutoHackCommand),
         })
@@ -116,7 +119,9 @@ public static class DefaultKeyLayout
         if (saved?.Contains(MuteBindingMarker, StringComparison.Ordinal) != true) SplitOldMutePair(layout);
         if (saved?.Contains(HubBindingMarker, StringComparison.Ordinal) != true && !layout.Bindings.ContainsKey("Enter"))
             layout.Bind("Enter", "Talk");
+        // Swap weapon used to hold the key that the team ping takes.
         RemoveCommand(layout, "SwapWeapon");
+        if (saved?.Contains(PingBindingMarker, StringComparison.Ordinal) != true) AddIfFree(layout, PingKey, PingCommand);
         layout.UpgradeWheelBindings(wheelMode);
         return layout;
     }

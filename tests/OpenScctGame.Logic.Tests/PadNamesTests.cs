@@ -17,6 +17,7 @@ public sealed class PadNamesTests
     [InlineData("bUseBackToWall", false, "D-pad Down")]
     [InlineData("WheelUp", false, "D-pad Up")]
     [InlineData("WheelDown", true, "D-pad Down")]
+    [InlineData("TeamPing", false, "LB + D-pad Up")]
     [InlineData("QuickChat", false, null)]
     public void EachPromptNamesTheDefaultButton(string command, bool merc, string? name) =>
         Assert.Equal(name, PadNames.ForCommand(new GameSettings(), command, merc));

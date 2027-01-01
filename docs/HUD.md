@@ -451,7 +451,8 @@ the original install or downloaded content: older public content packs contain v
 merc preset. First load and Reset now use the same Enhanced defaults (WASD, Space jump, C crouch,
 Shift use, E flashlight, Q laser, F rate of fire, R reload). Exact untouched old merc-default snapshots
 upgrade automatically; customized bindings and edited input orders remain authoritative. New snapshots
-carry a defaults-version marker so subsequent intentional arrow/numpad layouts are preserved.
+carry a defaults-version marker so subsequent intentional arrow/numpad layouts are preserved. The team ping is an
+addition on **G**. A saved layout gets it only while G is unused and the ping has no key.
 `DefaultKeyLayoutTests` compares every binding against installed Enhanced Beta 3 and Beta 5 presets,
 and tests migration using the old public pack's actual merc INI.
 
@@ -472,6 +473,7 @@ bindings does not change controller behavior. Existing unversioned settings reta
 | Back / Start | Hack communications / menu | Hack communications / menu |
 | Left stick click + Y / X / B / A | Select gadget slot 1 / 2 / 3 / 4 | Select gadget slot 1 / 2 / 3 / 4 |
 | LB + Y / X / B / A | Select and fire gadget slot 1 / 2 / 3 / 4 (gun drawn) | Unassigned in Reloaded's native bindings |
+| LB + D-pad up | Team ping (hold for the wheel) | Team ping (hold for the wheel) |
 | LB + D-pad down | Binoculars | Rate of fire |
 | LB + Back | Session status | Session status |
 | Hold B (200 ms) | Long roll | Unassigned |

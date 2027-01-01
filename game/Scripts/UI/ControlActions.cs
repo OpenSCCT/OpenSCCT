@@ -19,7 +19,7 @@ public static class ControlActions
 {
     public const string PingId = "ping";
     public const string MineHackId = "gadget_minehack";
-    public const string PingCommand = "TeamPing";
+    public const string PingCommand = DefaultKeyLayout.PingCommand;
     public const string AutoHackId = "autohack";
     public const string AutoHackCommand = DefaultKeyLayout.AutoHackCommand;
 
@@ -101,7 +101,7 @@ public static class ControlActions
         A("chat", "Communication", "Chat", "Open public text chat.", "Talk", "Talk"),
         A("teamchat", "Communication", "Team chat", "Open team text chat.", "TeamTalk", "TeamTalk"),
         A("quickchat", "Communication", "Quick chat", "Open team quick chat, choose a category, then a phrase with 1-4 or the D-pad. Escape / B goes back. Starts unbound.", "QuickChat", "QuickChat"),
-        A(PingId, "Communication", "Team ping", "Tap to mark the point you are looking at for your team. Hold to open the wheel, select with the mouse or right stick, and release to send.", PingCommand, PingCommand),
+        A(PingId, "Communication", "Team ping", "Tap to mark the point you are looking at for your team. Hold for the wheel, choose with the mouse or right stick, and release to send.", PingCommand, PingCommand),
         A("voice", "Communication", "Push to talk", "Hold to transmit on the all channel; also forces transmission in voice activation mode.", "PushToTalk", "PushToTalk"),
         A("teamvoice", "Communication", "Team push to talk", "Hold to transmit to your team only.", "TeamPushToTalk", "TeamPushToTalk"),
         A("mute", "Communication", "Toggle microphone mute", "Mute or unmute your microphone.", "ToggleVoiceMute", "ToggleVoiceMute"),

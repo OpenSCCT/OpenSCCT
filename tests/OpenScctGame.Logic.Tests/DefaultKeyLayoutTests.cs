@@ -57,7 +57,7 @@ public sealed class DefaultKeyLayoutTests
 
         Assert.Equal(snapshot, reloaded.ToIni());
         Assert.Equal("ChangeGear", Assert.Single(reloaded.Resolve("I")).Name);
-        Assert.Empty(reloaded.Resolve("G"));
+        Assert.Equal("TeamPing", Assert.Single(reloaded.Resolve("G")).Name);
         Assert.Equal("PushToTalk", Assert.Single(reloaded.Resolve("CapsLock")).Name);
         Assert.Equal("TeamPushToTalk", Assert.Single(reloaded.Resolve("Y")).Name);
         Assert.Equal("DisplaySessionStatus", Assert.Single(reloaded.Resolve("F8")).Name);
@@ -105,6 +105,25 @@ public sealed class DefaultKeyLayoutTests
         Assert.Equal(new[] { "PushToTalk" }, loaded.Resolve("U").Select(a => a.Name));
         Assert.Equal("CustomStatus", Assert.Single(loaded.Resolve("F8")).Name);
         Assert.Equal("ToggleVoiceMute", Assert.Single(loaded.Resolve("M")).Name);
+    }
+
+    [Theory]
+    [InlineData("", "", "TeamPing")]
+    [InlineData("SwapWeapon", "", "TeamPing")]
+    [InlineData("CustomAction", "", "CustomAction")]
+    [InlineData("", "TeamPing", "")]
+    public void ASavedLayoutGetsThePingKeyOnlyWhenItIsFreeAndThePingHasNone(string g, string p, string expectedG)
+    {
+        KeyLayout saved = DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), null, "Gadget");
+        saved.Bind("G", g);
+        saved.Bind("P", p);
+        string before = saved.ToIni().Replace(DefaultKeyLayout.PingBindingMarker + "\n", "", StringComparison.Ordinal);
+        KeyLayout loaded = DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), before, "Gadget");
+        Assert.Equal(expectedG, string.Join(",", loaded.Resolve("G").Select(a => a.Name)));
+
+        // A ping that the player cleared stays cleared.
+        loaded.Bind("G", "");
+        Assert.Empty(DefaultKeyLayout.ApplyProfile(DefaultKeyLayout.Create(), loaded.ToIni(), "Gadget").Resolve("G"));
     }
 
     [Theory]
