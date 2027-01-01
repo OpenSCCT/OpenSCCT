@@ -238,8 +238,7 @@ public sealed class LauncherGuardTests
         // The new launcher goes on with the maps by itself, and the one after it does not.
         shell.Before = null;
         shell.Restart();
-        shell.Pass(4);
-        shell.Until(() => shell.Map(A).State == MapCardState.Installed);
+        shell.Until(() => { shell.Time.Advance(TimeSpan.FromSeconds(1)); return shell.State.Maps.Cards.Any(c => c.Code == A && c.State == MapCardState.Installed); });
         Assert.Empty(Directory.GetFiles(shell.Layout.Cache, "maps-go-on"));
     }
 
