@@ -1352,7 +1352,7 @@ rate (looping or once, UE2 normalized frame) and `Ue2PoseApplier` writes the sam
 scales into the `Skeleton3D`. Placement is UE2's: `Location + PrePivot`, the actor's yaw, then the mesh's RotOrigin
 and scale. Materials are the actor-lit template, with the spy's masked self-illumination and the skins' heat and EMF
 textures (`SPersoTextures` modifiers: Shadw_agent_Heat, DEF_01_Body_Heat... HEATTEX_Cool). `SetVision` writes a
-pawn's vision values. `Views/PawnView` wraps one pawn for views. The core animation channels will replace the sampler.
+pawn's vision values. In play `Views/SimPawnView` poses the pawn from the core animation channels instead.
 OpenSCCT's cosmetics (`svm_tint`, `svm_glow_hue`, the camo finish mask and sheen) are compiled only into materials of
 compilers with `MaterialCompiler.Cosmetics` (`SVM_COSMETIC`): the model's own, and the sticky, wet and goggle skins put
 over its surfaces. Map and gameplay materials draw as if those held their defaults, with less code; the instance

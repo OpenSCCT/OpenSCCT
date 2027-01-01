@@ -223,24 +223,17 @@ methods.
 
 ## HUD
 
-`VoiceChat` keeps `Speakers` (local player first, then talkers in the order they spoke; a row stays while speaking
-or muted) and raises `SpeakerChanged(VoiceSpeaker)` on the main thread whenever a row changes: talker id, name, team,
-local or remote, speaking, channel, muted, volume. Names and teams come from the client world's replicated players
-(`VoiceHosting.Bind`). `VoiceIndicator` is a plain overlay drawn from that list (top right, team coloured, "(team)",
-"muted", "Your microphone is muted") until the Magma HUD draws its own from the same event.
+`OnlineVoiceChat` draws the speaker overlay in a round: who is speaking and at which volume, "(team)", "(muted)" and
+"Your microphone is muted". A click on a name mutes, the scroll wheel sets the volume. `OnlineVoice` keeps both by
+player name. The lobby lists talkers in its player list.
 
 ## Hosting
 
-`VoiceHosting` connects voice transport to game hosts and clients. Online sessions already use this
-integration; see [the online session](#in-the-online-session). The lower-level setup is:
-
-- Dedicated server: `var t = VoiceHosting.Wrap(udp); var host = new ServerHost(t, settings);
-  var relay = VoiceHosting.CreateRelay(host, t, clock);`
-- Listen server with remote players: pass `VoiceHosting.WrapListenRemote(udp)` as the ListenServer's remote
-  transport, create the relay with it, and connect the host's own player with `VoiceHosting.AttachLocalPlayer`.
-- Client of a remote host: `new ClientSession(VoiceHosting.Wrap(udp), ...)`, then `VoiceHosting.AttachRemotePlayer`.
-- Routing reads the server's world through `NetDriverVoiceDirectory` (each connection's PlayerController and
-  PlayerReplicationInfo, the GRI's voice mode and switches) and the SBase special cases through `SBaseVoiceLinks`.
+`OnlineServer` wraps each map's transport in a `VoiceTransport` and creates the `VoiceRelay` with it. In a round the
+relay routes with `NetDriverVoiceDirectory` (each connection's PlayerController and PlayerReplicationInfo, the GRI's
+voice mode and switches) and takes the SBase special cases from `SessionVoiceLinks`. In the lobby it uses the session's
+own player list. `OnlineClient` wraps its transport the same way, and `OnlineVoiceChat` connects a `VoiceClient` to it.
+See [the online session](#in-the-online-session).
 
 ## Bandwidth
 
@@ -268,8 +261,8 @@ bandwidth away from replication); the cap and the rate limit bound it instead.
   limit, forged ids, the local link, death in Classic, a lossy SimLink C, bandwidth, activation, 44.1 kHz capture),
   plus voice on real `NetDriver`s routed by `NetDriverVoiceDirectory`.
 - `pwsh tools/ci/godot-smoke.ps1 -Tests voice`: the loopback smoke. A 440 Hz tone plays on the capture bus, player
-  1's chat captures and sends it, the relay routes it to player 2 (same team) and not to player 3, and player 2 must
-  hear 440 Hz; the speaking indicator must go on and off with push to talk and the uplink stay within budget. When the
+  1's client captures and sends it, the relay routes it to player 2 (same team) and not to player 3, and player 2 must
+  hear 440 Hz; player 1 must show as speaking only while the talk key is down and the uplink stay within budget. When the
   audio driver does not mix (headless), the tone is fed to the client directly and the detail says so.
 - `pwsh tools/ci/godot-smoke.ps1 -Tests voice-lifecycle`: repeated online and direct voice attach/detach,
   same-client assignment, session replacement and native generator retirement. The process also exits with active

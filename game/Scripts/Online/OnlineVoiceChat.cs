@@ -52,6 +52,9 @@ public partial class OnlineVoiceChat : Node
     /// <summary>Tests: the frequency of a synthetic microphone tone, 0 for off.</summary>
     public double ToneHz { get; set; }
 
+    /// <summary>One above the HUD (HudLayer.DefaultLayer).</summary>
+    private const int OverlayLayer = 11;
+
     private const float ToneAmplitude = 0.3f;
 
     /// <summary>Tests: how the synthetic microphone reaches the client ("bus" or "direct").</summary>
@@ -79,7 +82,7 @@ public partial class OnlineVoiceChat : Node
             Audio.Pacing = VoicePlaybackPacing.Clock;
         }
 
-        _overlay = new CanvasLayer { Name = "VoiceOverlay", Layer = VoiceIndicator.DefaultLayer, Visible = false };
+        _overlay = new CanvasLayer { Name = "VoiceOverlay", Layer = OverlayLayer, Visible = false };
         _overlayRows = new VBoxContainer
         {
             Name = "Rows", Position = new Vector2(-330f, 12f), CustomMinimumSize = new Vector2(320f, 0f), Theme = UiStyle.Theme,
