@@ -34,6 +34,7 @@ public sealed class ControllerDefaultsSmoke : SmokeTest
                     CheckInterfaceAndRelease(rig);
                     if (!merc) CheckCloak(rig);
                     CheckWalk(rig);
+                    CheckZoom(rig);
                 }
             return SmokeResult.Pass("spy/merc defaults with stock and empty keyboards: actions, modifier chords, hold/release, vision, interface isolation, disconnect and analog walk");
         }
@@ -273,6 +274,22 @@ public sealed class ControllerDefaultsSmoke : SmokeTest
             r.Release();
             r.Require(r.Local.Get("bCloak") == 0, "keyboard cloak remained held");
         }
+    }
+
+    private static void CheckZoom(Rig r)
+    {
+        r.Controller.bBinocularVision = true;
+        r.Tick("DpadUp");
+        r.Button("bZoomIn");
+        r.NoCommand(r.Merc ? "GadTorcheSwitch" : "PrevStickyCam");
+        r.Release();
+        r.Tick("DpadDown");
+        r.Button("bZoomOut");
+        r.NoCommand("GadLaserSwitch");
+        r.Require(r.Local.Get("bUseBackToWall") == 0, "zooming out also entered back-to-wall");
+        r.Controller.bBinocularVision = false;
+        r.Release();
+        r.Require(r.Local.Get("bZoomOut") == 0, "leaving the scope left the zoom held");
     }
 
     private static void CheckWalk(Rig r)

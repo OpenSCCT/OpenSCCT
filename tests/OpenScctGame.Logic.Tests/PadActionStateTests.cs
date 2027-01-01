@@ -17,6 +17,25 @@ public sealed class PadActionStateTests
         Assert.Equal([E("RT", "Action:fire", false)], state.Update([E("RT", "Pad:spyfire", false)], 0.2, new()));
     }
 
+    [Theory]
+    [InlineData("DpadUp", "Action:sticky", "Action:zoomin")]
+    [InlineData("DpadUp", "Action:torch", "Action:zoomin")]
+    [InlineData("DpadDown", "Pad:walllaser", "Action:zoomout")]
+    [InlineData("DpadDown", "Action:laser", "Action:zoomout")]
+    public void TheDpadZoomsInAZoomViewAndKeepsItsActionOutsideOne(string control, string action, string zoom)
+    {
+        var state = new PadActionState();
+        Assert.Equal([E(control, zoom, true)], state.Update([E(control, action, true)], 0, new(Zooming: true)));
+        // Leaving the view while the direction is held still lets go of the zoom.
+        Assert.Equal([E(control, zoom, false)], state.Update([E(control, action, false)], 0.1, new()));
+        Assert.Equal([E(control, action, true)], state.Update([E(control, action, true)], 0, new()));
+    }
+
+    [Fact]
+    public void ADpadDirectionThePlayerRebindsKeepsItsActionWhileZooming() =>
+        Assert.Equal([E("DpadUp", "Action:ping", true)],
+            new PadActionState().Update([E("DpadUp", "Action:ping", true)], 0, new(Zooming: true)));
+
     [Fact]
     public void SpyGadgetTapQuickUsesSecondSlotOnlyWhenUnarmed()
     {

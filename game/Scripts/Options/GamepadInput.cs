@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using OpenScct.Game.Equipment;
 using OpenScct.Game.SBase;
 using OpenScct.Provenance;
 using OpenScctGame.Controls;
@@ -274,7 +275,8 @@ public partial class GamepadInput : Node
         SBasePawn? pawn = pc?.SBPawn;
         var context = new PadActionContext(InCamera: pc is not null && PlayerCommands.InCamera(pc), IsSpy: !merc,
             WeaponDrawn: pawn?.WeaponLoaded == 2, Scoped: pc?.bBinocularVision == true,
-            CameraTransition: pc?.IsInState("s_UseObject_StickyCam_SmoothToPosition") == true);
+            CameraTransition: pc?.IsInState("s_UseObject_StickyCam_SmoothToPosition") == true,
+            Zooming: pc is not null && (PlayerCommands.InCamera(pc) || pc.bBinocularVision || pc.IsInState(GadgetStates.s_Binoculars_Att)));
         foreach (PadBindingEvent ev in _actionState.Update(_buttonsState.Update(Settings.Pad.ButtonsOf(merc), down, delta), delta, context))
         {
             if (ev.Pressed && !input.Enabled) continue;
